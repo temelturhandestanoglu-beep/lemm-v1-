@@ -71,8 +71,20 @@ ComPtr<ID3D12Resource> Buffer(ID3D12Device* device, D3D12_HEAP_TYPE heap, UINT64
 
 // Optical flow also runs with NR disabled when XeFG needs motion guides, as on D3D11/12.
 void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool ready,
-                         const AmdPresentExperimental::Guides& guides, double renderMs)
+                         const AmdPresentExperimental::Guides& offeredGuides, double renderMs)
 {
+    // Lemmylevni 1.1.8 (OpenNR's policy): withheld guides keep frame generation on with this frame's own textures
+    // and an interpolation reset; only a frame without guide textures switches it off.
+    auto guides = offeredGuides;
+    if (!ready && !(guides.lowConfidence && guides.motion && guides.depth) && guides.resetOnlyMotion &&
+        guides.resetOnlyDepth && Config::Instance()->FGEnabled.value_or_default())
+    {
+        guides.motion = guides.resetOnlyMotion;
+        guides.depth = guides.resetOnlyDepth;
+        guides.reset = guides.bridgeReset = guides.lowConfidence = true;
+        Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::GuideGapReset);
+    }
+
     auto fg = State::Instance().currentFG;
 
     if (fg == nullptr)

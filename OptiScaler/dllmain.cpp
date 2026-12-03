@@ -314,6 +314,15 @@ void LoadAsiPlugins()
 
             HMODULE hMod = nullptr;
 
+            // Lemmylevni 1.1.8: XeMFG's unlock and pacing are built in (as in OpenNR). The MFG Unlocker plugin
+            // re-armed AMD flip metering on every frame without a generated frame; load it only when asked.
+            if (fileName == L"mfgunlocker.asi" && !Config::Instance()->LoadMfgUnlocker.value_or_default())
+            {
+                LOG_INFO(L"Skipped: {} (built-in XeMFG unlock in use; [Plugins] LoadMfgUnlocker=true loads it)",
+                         entry.path().wstring());
+                continue;
+            }
+
             if (fileName.rfind(L"-loadlate") != std::wstring::npos)
                 _lateLoadingEntries.push_back(entry);
             else

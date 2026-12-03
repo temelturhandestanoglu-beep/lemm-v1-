@@ -1127,7 +1127,7 @@ bool Util::MfgUnlockerOwnsProvider()
     if (KernelBaseProxy::GetModuleHandleW_()(L"MFGUnlocker.asi") != nullptr)
         return true;
 
-    if (!Config::Instance()->LoadAsiPlugins.value_or_default())
+    if (!Config::Instance()->LoadAsiPlugins.value_or_default() || !Config::Instance()->LoadMfgUnlocker.value_or_default())
         return false;
 
     // Ordinary startup loads the provider before LoadAsiPlugins. Reserve

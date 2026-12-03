@@ -1000,19 +1000,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         // times a second. Frames without valid motion must still suppress interpolation; the bridge's temporary
         // guide gaps use XeFG's confirmed-Off admission recovery instead of retiring the local provider.
         const bool guidesUsable = ready || (guides.lowConfidence && guides.motion && guides.depth);
-        // Lemmylevni 1.1.7.3: a short gap of withheld guides (late F5 decision or cut while the GPU is behind, 4K)
-        // keeps XeMFG/ANR running on this frame's own textures with an interpolation reset instead of an Off/On
-        // switch, which stalled Present 80-140 ms each time. Longer gaps still take the Off path below.
+        // Lemmylevni 1.1.8 (OpenNR's policy): a frame whose guides were withheld (late F5 decision, F5 low confidence,
+        // a cut, or an FFX export rejected for timing) keeps XeMFG/ANR running on its own textures with an
+        // interpolation reset. Frame generation is never switched Off and On over guide quality; only a frame with no
+        // guide textures at all takes the Off path below. Each Off/On re-created the provider's pacing (80-140 ms).
         const bool gapReader = !guides.estimate.confidence.sampleSerial ||
             (xeReader && xeReader == _fg && fgReadQueue && fgReadQueue == xeReader->GuideReadQueue(_fgSwapChain));
-        bool resetOnly = false;
-        if (guidesUsable)
-            _guideGap.Usable();
-        else if (_fg && Config::Instance()->FGEnabled.value_or_default() && Config::Instance()->IsFGEnabled() &&
-                 _fg->IsActive() && !_fg->IsPaused() && !State::Instance().fgChanged &&
-                 !State::Instance().isShuttingDown && guides.resetOnlyMotion && guides.resetOnlyDepth && gapReader &&
-                 (!fgReadQueue || fgReadQueue == _fg->GetCommandQueue()))
-            resetOnly = _guideGap.Admit(GetTickCount64());
+        const bool resetOnly = !guidesUsable && _fg && Config::Instance()->FGEnabled.value_or_default() &&
+                               guides.resetOnlyMotion && guides.resetOnlyDepth && gapReader &&
+                               (!fgReadQueue || fgReadQueue == _fg->GetCommandQueue());
         if (resetOnly)
         {
             // This frame's own textures, tagged only with an interpolation reset: nothing is interpolated across it.

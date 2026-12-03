@@ -1234,6 +1234,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             OpenSrHistoryFilter.set_from_config(readBool("OpenSR", "HistoryFilter"));
             OpenSrFast.set_from_config(readBool("OpenSR", "Fast"));
             LoadAsiPlugins.set_from_config(readBool("Plugins", "LoadAsiPlugins"));
+            LoadMfgUnlocker.set_from_config(readBool("Plugins", "LoadMfgUnlocker"));
             LateAsiPluginsDelay.set_from_config(readInt("Plugins", "LateAsiPluginsDelay"));
         }
 
@@ -2547,6 +2548,7 @@ bool Config::SaveIni()
         ini.SetValue("OpenSR", "HistoryFilter", GetBoolValue(Instance()->OpenSrHistoryFilter.value_for_config()).c_str());
         ini.SetValue("OpenSR", "Fast", GetBoolValue(Instance()->OpenSrFast.value_for_config()).c_str());
         ini.SetValue("Plugins", "LoadAsiPlugins", GetBoolValue(Instance()->LoadAsiPlugins.value_for_config()).c_str());
+        ini.SetValue("Plugins", "LoadMfgUnlocker", GetBoolValue(Instance()->LoadMfgUnlocker.value_for_config()).c_str());
         ini.SetValue("Plugins", "LateAsiPluginsDelay",
                      GetIntValue(Instance()->LateAsiPluginsDelay.value_for_config()).c_str());
     }

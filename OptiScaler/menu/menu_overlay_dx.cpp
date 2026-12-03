@@ -1740,6 +1740,19 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     // Valid textures may seed history even if interpolation is unsafe. Keep the
     // provider alive, then reset that frame below; never interpolate stale history
     // merely to avoid a disable/enable transition.
+    // Lemmylevni 1.1.8 (OpenNR's policy): withheld guides (late F5 decision, F5 low confidence, a cut, or an export
+    // rejected for timing) keep frame generation on with this frame's own textures and an interpolation reset.
+    // Only a frame without guide textures takes the Off/pause path below. Render waited for this frame on `queue`
+    // (or, ordered, FG reads on that same queue), so the textures are this frame's own work.
+    if (!ready && !(guides.lowConfidence && guides.motion && guides.depth) && fgEnabled &&
+        guides.resetOnlyMotion && guides.resetOnlyDepth)
+    {
+        guides.motion = guides.resetOnlyMotion;
+        guides.depth = guides.resetOnlyDepth;
+        guides.reset = guides.bridgeReset = guides.lowConfidence = true;
+        guides.f5LocalConfidence = guides.f5CleanRecovery = false;
+        Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::GuideGapReset);
+    }
     const bool lowConfidence = !ready && guides.lowConfidence && guides.motion && guides.depth;
     const bool usable = ready || lowConfidence;
     if (!cutOwner)

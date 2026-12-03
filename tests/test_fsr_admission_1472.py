@@ -342,7 +342,6 @@ struct Presenter {
  Swapchain swap;FG* _fg=nullptr;Swapchain* _fgSwapChain=&swap;ID3D12Device* _dx12Device=&deviceA;
  bool _upscaleActive=false;Upscale* _upscale=nullptr;Crossing _depthCrossing;double _presentReturnedMs=0;
  unsigned _guideMisses=0;UINT64 _lastGuideWarningMs=0;
- struct {void Usable(){} bool Admit(UINT64){return false;}} _guideGap; // 1.1.7.3 short-gap hold: tested by test_guide_gap1173
  std::atomic<std::uint32_t> _anrFirstUseStages{0};
  Lemmylevni::Telemetry::FrameDrop::Frame trace;
  bool Present(ID3D12Resource* realDepth){

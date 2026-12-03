@@ -1302,6 +1302,8 @@ class Config
     CustomOptional<bool> OpenSrFast { true };
 
     CustomOptional<bool> LoadAsiPlugins { false };
+    // Lemmylevni 1.1.8: MFGUnlocker.asi is not loaded by default; XeMFG uses the built-in (OpenNR) unlock and pacing.
+    CustomOptional<bool> LoadMfgUnlocker { false };
     CustomOptional<int> LateAsiPluginsDelay { 30 };
 
     // Frame Generation

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1.1.7.3: short guide gaps keep XeMFG/ANR running with a reset instead of Off/On.
+"""1.1.8: withheld guides keep XeMFG/ANR running with a reset instead of Off/On (OpenNR policy).
 
 BO2 at 4K with NR (logs of 2026-12-03): the GPU fell behind, F5 withheld a frame's guides
 every few frames (late decision or cut) and the D3D11 bridge switched the provider Off and
@@ -7,8 +7,9 @@ On again each time: about 15 ANR Off/On switches in 5 s, XeMFG flip metering re-
 10 times in 7 s, Present 80-140 ms at every switch.
 
 RED  (--source = 1.1.7.2 bridge): the production decision block switches Off on every gap.
-GREEN (this tree): gaps up to GuideGapHold's bound keep FG on with a reset; a longer gap,
-a cross-queue reader or missing own textures still take the Off path.
+GREEN (this tree): any run of withheld frames keeps FG on with a reset (as OpenNR never switches
+FG off over guide quality); a cross-queue reader or a frame without its own textures still take
+the Off path.
 """
 import argparse
 import subprocess
@@ -38,7 +39,6 @@ driver = r'''
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
-#include "framegen/GuideGapHold.h"
 struct ID3D12CommandQueue {} producer, foreign;
 struct Tex {};
 struct Ptr { Tex* p=nullptr; explicit operator bool() const { return p!=nullptr; } };
@@ -62,7 +62,6 @@ static std::uint64_t GetTickCount64() { return nowMs; }
 static Tex tex;
 
 struct Bridge {
-    Lemmylevni::GuideGapHold::Tracker _guideGap;
     Fg fgObject; Fg* _fg=&fgObject; void* _fgSwapChain=nullptr;
     XeReader reader; XeReader* xeReader=nullptr; ID3D12CommandQueue* fgReadQueue=nullptr;
     // Returns true when the provider keeps generating on this frame (no Off switch).
@@ -107,19 +106,14 @@ int main(int argc, char** argv) {
     }
     if (!green) { std::puts("RED: 1.1.7.2 switches FG Off on every withheld frame"); return 0; }
     {
-        // A sustained gap (40 frames, 1.3 s) is not hidden: one Off once the bound is crossed, none before.
+        // A sustained gap (40 frames, 1.3 s): still no Off; every frame carries a reset (OpenNR policy).
         Bridge b; unsigned resets=0;
         std::string_view longGap = "rrrrggggggggggggggggggggggggggggggggggggggggrrrr";
         std::string pattern(longGap);
         const unsigned offs=Offs(b, pattern.c_str(), 33, &resets);
         std::printf("long gap: Off switches=%u reset frames=%u\n", offs, resets);
-        Require(offs==1, "a sustained gap must take the Off path exactly once");
-        Require(resets>0 && resets<=Lemmylevni::GuideGapHold::Tracker::MaxFrames, "reset frames exceed the bound");
-    }
-    {
-        // A usable frame re-arms the hold.
-        Bridge b; Offs(b, "rggggggggggggggggggggr", 33);
-        unsigned resets=0; Require(Offs(b, "grrr", 33, &resets)==0 && resets==1, "usable frame did not re-arm the hold");
+        Require(offs==0, "a sustained gap switched frame generation Off");
+        Require(resets==40, "every withheld frame of a sustained gap must carry a reset");
     }
     {
         // No own textures: Off as before.
@@ -138,11 +132,12 @@ int main(int argc, char** argv) {
         Require(b.Frame(false, true, 7, reset) && reset, "same-queue XeFG reader lost the short-gap hold");
     }
     {
-        // Provider already paused/inactive (an earlier Off): stays on the existing path.
-        Bridge b; b.fgObject.active=false; bool reset=false; nowMs+=33;
-        Require(!b.Frame(false, true, 0, reset), "an inactive provider was tagged");
+        // Frame generation switched off in the menu: no reset-only frames.
+        Bridge b; cfg.FGEnabled.v=false; bool reset=false; nowMs+=33;
+        Require(!b.Frame(false, true, 0, reset) && !reset, "reset-only frames with frame generation off");
+        cfg.FGEnabled.v=true;
     }
-    std::puts("GREEN: short gaps keep FG on with a reset; sustained gaps still switch Off");
+    std::puts("GREEN: withheld guides keep FG on with a reset; only missing textures switch Off");
     return 0;
 }
 '''

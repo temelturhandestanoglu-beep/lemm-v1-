@@ -7676,7 +7676,20 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         ShowTooltip("Açık: MFG Unlocker 1.7.1'in AMD zamanlayıcısı. RX 9000'de (Adrenalin 26.10.1+) 2X'te\n"
                     "sürücünün flip meter'ı, 2X üstünde MFG Unlocker'ın flip queue'su her kareyi zamanlar.\n"
                     "Kapalı: XeFG'nin kendi zamanlaması (önceki sürümlerin varsayılanı).\n"
-                    "Kaydedilir; oyun yeniden başlatılınca geçerli olur. Vulkan oyunlarında FPS düşerse kapatın.");
+                    "Kaydedilir; oyun yeniden başlatılınca geçerli olur. Vulkan oyunlarında FPS düşerse kapatın.\n"
+                    "Yalnız MFG Unlocker eklentisi yüklüyken geçerlidir.");
+
+        // Lemmylevni 1.1.8: the plugin is off by default; the built-in (OpenNR) unlock and pacing run instead.
+        if (bool mfgPlugin = config->LoadMfgUnlocker.value_or_default();
+            ImGui::Checkbox("MFG Unlocker eklentisini yükle (eski yol)##mfgplugin", &mfgPlugin))
+        {
+            config->LoadMfgUnlocker = mfgPlugin;
+            config->SaveIni();
+        }
+        ShowTooltip("Kapalı (varsayılan): XeMFG'nin 2X üstü kilidi ve kare zamanlaması OptiScaler'ın kendi\n"
+                    "kodundan gelir (OpenNR ile aynı). Açık: 1.1.7.x'teki MFG Unlocker eklentisi yüklenir;\n"
+                    "eklenti, ara kare üretilmeyen her karede AMD sürücü zamanlamasını kapatıp açar.\n"
+                    "Kaydedilir; oyun yeniden başlatılınca geçerli olur.");
 
         if (dynamicMFG)
         {
