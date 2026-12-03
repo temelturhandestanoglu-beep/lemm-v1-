@@ -2,6 +2,7 @@ param([Parameter(Mandatory)][string]$Package,[Parameter(Mandatory)][string]$Outp
 # Exercises the shipped installer's undo preservation (H200-PreserveUserFiles)
 # against generated-model ownership. Runs the packaged script, not a copy.
 $ErrorActionPreference='Stop'
+trap{Write-Host ('ERROR '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage);exit 2}
 . (Join-Path $Package 'installer/modern.ps1')
 . (Join-Path $Package 'installer/common.ps1')
 . (Join-Path $Package 'installer/h024/transaction.ps1')
@@ -30,7 +31,7 @@ $cases=@(
  @{name='no-installed-state-keeps-all';receipt='nostate'},
  @{name='private-files-still-kept';receipt='valid'}
 )
-$results=New-Object 'System.Collections.Generic.List[object]'
+$results=@()
 foreach($bit in @(64,32)){
  foreach($case in $cases){
   $name=$case.name+$(if($bit -eq 32){'-x86'}else{'-x64'})
@@ -100,12 +101,13 @@ foreach($bit in @(64,32)){
    $record.passed=$true
   }catch{$record.error=$_.Exception.Message}
   finally{if(Test-Path -LiteralPath $tmp){Remove-Item -LiteralPath $tmp -Recurse -Force}}
-  $results.Add([pscustomobject]$record)
+  $results+=[pscustomobject]@{name=[string]$record.name;passed=[bool]$record.passed;error=[string]$record.error}
   Write-Host ('{0} {1} {2}' -f $(if($record.passed){'PASS'}else{'FAIL'}),$record.name,$record.error)
  }
 }
-$failed=@($results|Where-Object {-not $_.passed})
 [IO.Directory]::CreateDirectory($Output)|Out-Null
-ConvertTo-Json -InputObject @($results) -Depth 4|Set-Content -LiteralPath (Join-Path $Output 'model-ownership117.json') -Encoding UTF8
-Write-Host ('model ownership: {0} passed, {1} failed' -f ($results.Count-$failed.Count),$failed.Count)
-if($failed.Count){exit 1}
+$json=ConvertTo-Json -InputObject $results -Depth 4
+[IO.File]::WriteAllText((Join-Path $Output 'model-ownership117.json'),$json)
+$failedCount=0;foreach($row in $results){if(-not $row.passed){$failedCount++}}
+Write-Host ('model ownership: '+($results.Count-$failedCount)+' passed, '+$failedCount+' failed')
+if($failedCount){exit 1}
