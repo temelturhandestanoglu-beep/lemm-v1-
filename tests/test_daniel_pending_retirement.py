@@ -60,7 +60,7 @@ def compose(repo):
         fixture=fixture.replace('/* DERIVED_OPTIONS */','bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr) override; bool PrepareDanielPresentation() override;')
         for signature in ['bool DLSSG_Dx12::ApplyOptions(', 'bool DLSSG_Dx12::PrepareDanielPresentation(']:
             functions.append(function(dx,signature))
-    return fixture+'\n'+'\n'.join(functions), functions
+    return 'constexpr int S_OK=0;\n'+fixture+'\n'+'\n'.join(functions), functions
 
 
 def main():

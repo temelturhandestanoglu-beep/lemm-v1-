@@ -101,6 +101,7 @@ public:
     UINT64 _frameCount=20;
     std::atomic<bool> _hudlessFormatPending{};
     bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
+ struct { void reset(){} } _guideRetireIdle;
     /* GUIDE_PUBLICATION */
     std::map<FG_ResourceType,bool> _resourceReady[4];
     std::map<FG_ResourceType,TestResource> _frameResources[4];

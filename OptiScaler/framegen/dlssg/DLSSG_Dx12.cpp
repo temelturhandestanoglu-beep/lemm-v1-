@@ -307,7 +307,10 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
                 failed = true;
             }
             else
+            {
                 _guideHolding = _guideRetiring = false;
+                _guideRetireIdle.reset();
+            }
         }
         if (failed)
         {
@@ -1171,6 +1174,9 @@ void DLSSG_Dx12::PauseForMissingHostGuides()
             if (!_isActive)
                 return;
             _guideHolding = true;
+            const auto& state = State::Instance();
+            _guideHoldUsesPoll = state.activeFgNvngx == FGNvngxReplacement::Custom &&
+                                 state.activeFgNvngxCustom == "Apex Neural Rendering FG";
             _guideOffConfirmed = false;
             _guideHoldSince = GetTickCount();
             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::AnrGuidePause);
@@ -1211,12 +1217,30 @@ void DLSSG_Dx12::ReleaseGuideHold(bool forceRetry)
         return;
     // Keep allocations retained until the presenting client queue is proven idle.
     // This matches the integration's eBlockPresentingClientQueue contract.
-    _guideOffConfirmed = DisableInterpolation(true);
-    if (!_guideOffConfirmed || !_gameCommandQueue)
-        return;
-    QueueIdle queue(_gameCommandQueue);
-    if (FAILED(queue.Wait(50)))
-        return;
+    if (_guideHoldUsesPoll)
+    {
+        if (!_gameCommandQueue || (_guideRetireIdle && _guideRetireIdle->Queue() != _gameCommandQueue))
+            _guideRetireIdle.reset();
+        if (!_guideRetireIdle)
+        {
+            _guideOffConfirmed = DisableInterpolation(true);
+            if (!_guideOffConfirmed || !_gameCommandQueue)
+                return;
+            _guideRetireIdle.emplace(_gameCommandQueue);
+        }
+        if (_guideRetireIdle->Poll() != S_OK)
+            return;
+        _guideRetireIdle.reset();
+    }
+    else
+    {
+        _guideOffConfirmed = DisableInterpolation(true);
+        if (!_guideOffConfirmed || !_gameCommandQueue)
+            return;
+        QueueIdle queue(_gameCommandQueue);
+        if (FAILED(queue.Wait(50)))
+            return;
+    }
     if (!DisableInterpolation(false) || !FreeGuideResources())
         return;
     LOG_DEBUG("ANR-GUIDE retired suspended resources");
@@ -1295,7 +1319,10 @@ bool DLSSG_Dx12::FreeGuideResources()
     // caller fences its copy and provider queue before entering here.
     const bool freed = free && free(sl::kFeatureDLSS_G, _viewport) == sl::Result::eOk;
     if (freed)
+    {
         _guideHolding = _guideRetiring = false;
+        _guideRetireIdle.reset();
+    }
     return freed;
 }
 

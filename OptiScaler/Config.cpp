@@ -542,6 +542,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             DlssNrReleaseOnIdle.set_from_config(readBool("DlssNr", "ReleaseOnIdle"));
             DlssNrEnabled.set_from_config(readBool("DlssNr", "Enabled"));
             DlssNrPresent.set_from_config(readBool("DlssNr", "PresentWithoutUpscaler"));
+            NrDx12OrderedGuides.set_from_config(readBool("DlssNr", "Dx12OrderedGuides"));
             if(auto value=readInt("DlssNr","NrQueueBudgetMs");value.has_value())
                 NrQueueBudgetMs.set_from_config(*value>=0&&*value<=16?*value:-1);
             if(auto value=readInt("DlssNr","NrPresentWaitCapMs");value.has_value())
@@ -1898,6 +1899,7 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->DlssNrPresent.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrHudLayers", GetBoolValue(Instance()->NrHudLayers.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrExposureGuard", GetBoolValue(Instance()->NrExposureGuard.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "Dx12OrderedGuides", GetBoolValue(Instance()->NrDx12OrderedGuides.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrQueueBudgetMs", GetIntValue(Instance()->NrQueueBudgetMs.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrPresentWaitCapMs", GetIntValue(Instance()->NrPresentWaitCapMs.value_for_config()).c_str());
         ini.SetValue("DlssNr", "F5AutoFfxPercent", GetIntValue(Instance()->F5AutoFfxPercent.value_for_config()).c_str());

@@ -340,6 +340,7 @@ struct Context {
     struct {bool depthReversed=false;} heldNative;
     CutProbe cutPrefix;
     bool completePipelined=false,orderedFg=false;
+    bool dx12OrderedGuides=false,dx12OrderedFrame=false;
     Ptr<ID3D12Resource> crossQueueMotion,crossQueueDepth;
     bool CanRecordNext(){
         // @@PRODUCTION_CROSS_QUEUE_REUSE@@
@@ -551,6 +552,33 @@ int main(int argc,char** argv){
     try {
         Require(argc==2,"A case is required");const std::string test=argv[1];Context c;context=&c;
         if(test.starts_with("e2-")){F5AutoFfxCase(c,test);}
+        else if(test.starts_with("dx12-ordered-")){
+            c.orderedFg=true;c.dx12OrderedGuides=true;c.completePipelined=true;
+            if(test=="dx12-ordered-ffx")Config::Instance()->LegacyFlowEngine.value=0;
+            c.Step({71,3},true);
+            Require(c.waits>0 && !c.dx12OrderedFrame,"cold frame skipped its completion wait");
+            if(test=="dx12-ordered-ffx"){
+                const auto before=c.waits;c.Step({71,3},true);
+                Require(c.waits==before+1 && !c.dx12OrderedFrame,"FFX skipped its completion wait");
+            } else {
+                bool delayed=false;
+                for(unsigned i=0;i<12;++i){
+                    const auto before=c.waits;
+                    c.Step({71,3},true);
+                    Guides g;const bool ready=ExportSwap(&g,false,1,c.queue.Get());
+                    if(c.dx12OrderedFrame){
+                        Require(c.waits==before && ready && g.estimate.confidence.sampleSerial+1==c.serial,
+                                "ordered read lacks a valid previous confidence sample and current guides");
+                        delayed=true;break;
+                    }
+                }
+                Require(delayed,"healthy F5 sequence never reached the ordered path");
+                const auto before=c.waits;
+                c.Step({71,4},true);
+                Require(c.waits==before+1 && !c.dx12OrderedFrame,"source reset reused stale confidence");
+            }
+            std::cout << "PASS " << test << "\n";
+        }
         else if(test.starts_with("b1-")){
             if(test=="b1-legacy")Config::Instance()->LegacyFlowEngine.value=0;
             // Initialize the optical pair and export layout before counting a steady stream.

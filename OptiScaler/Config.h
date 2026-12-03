@@ -329,6 +329,7 @@ class Config
     CustomOptional<bool> DlssNrPresent { false };
     CustomOptional<bool> NrHudLayers { false };
     CustomOptional<bool> NrExposureGuard { false };
+    CustomOptional<bool> NrDx12OrderedGuides { false }; // Experimental native DX12 F5 guide delivery.
     CustomOptional<int> NrQueueBudgetMs { -1 }; // -1 keeps the established fence wait; 0..16 is opt-in.
     // Present wait cap for the previous NR/guide frame when NrQueueBudgetMs<0 (FG on or off since 1.1.7.2). 16..4000 ms.
     CustomOptional<int> NrPresentWaitCapMs { 100 };

@@ -70,6 +70,7 @@ struct DLSSG_Dx12{
  StreamlineInputGeneration streamlineInputGeneration; GuideFormatState _guideFormat; std::atomic<unsigned> _pendingDisable{};
  bool _waitingNewFrameData=false;bool DisableInterpolation(bool){return true;}
  ID3D12Device*_device=nullptr;bool _isActive=false,_guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;sl::ViewportHandle _viewport{0};
+ struct { void reset(){} } _guideRetireIdle;
  // @GUIDE_PUBLICATION@
  struct{void Reset(){}}_presentedRate;std::array<Dummy*,4>dlssgFence{};
  std::unique_ptr<Dummy>_renderUI,_hudlessCompare,_mvFlip,_depthFlip;

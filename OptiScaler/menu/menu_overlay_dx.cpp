@@ -1622,9 +1622,64 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
                 }
             }
         }
+        auto* finalImageLease = AmdPresentExperimental::FinalImageGuideReadScope::Current();
+        const bool orderedRequested = config.NrDx12OrderedGuides.value_or_default() && wantGuides;
+        ID3D12CommandQueue* fgReadQueue = nullptr;
+        const char* orderedFallback = nullptr;
+        if (orderedRequested)
+        {
+            if (sourceLease != fg || !finalImageLease)
+                orderedFallback = "source-lease-unavailable";
+            else if (!dlssg)
+            {
+                auto* reader = dynamic_cast<XeFG_Dx12*>(fg);
+                fgReadQueue = reader ? reader->GuideReadQueue(fgSwapChain) : nullptr;
+                if (!fgReadQueue)
+                    orderedFallback = "xefg-reader-unavailable";
+            }
+            else if (state.activeFgNvngx == FGNvngxReplacement::Daniel)
+                orderedFallback = "daniel-out-of-scope";
+            else if (config.FGResourceFlip.value_or_default())
+                orderedFallback = "resource-flip";
+            else if (state.activeFgNvngx != FGNvngxReplacement::Custom ||
+                     state.activeFgNvngxCustom != "Apex Neural Rendering FG")
+                orderedFallback = "unsupported-dlssg-provider";
+            else if (auto* anr = dynamic_cast<DLSSG_Dx12*>(fg))
+            {
+                if (anr->GuideHoldActive())
+                    orderedFallback = "anr-guide-hold";
+                else
+                    fgReadQueue = queue;
+            }
+            else
+                orderedFallback = "unsupported-dlssg-provider";
+            if (fgReadQueue && fgReadQueue != queue)
+            {
+                fgReadQueue = nullptr;
+                orderedFallback = "queue-mismatch";
+            }
+        }
+        const bool ordered = fgReadQueue != nullptr;
         ready = AmdPresentExperimental::Render(fgSwapChain, queue, Util::DllPath().parent_path(), settings,
-                                               wantGuides ? &guides : nullptr, neural, false,
-                                               DlssNr::LegacyFrame::FrameUse::Automatic, nullptr, &layer,false,&sceneDepth);
+                                               wantGuides ? &guides : nullptr, neural, ordered,
+                                               DlssNr::LegacyFrame::FrameUse::Automatic, nullptr, &layer,false,&sceneDepth,
+                                               FrameLifecycle::FrameIdentity{}, nullptr, fgReadQueue,
+                                               ordered ? finalImageLease : nullptr, false, ordered);
+        if (orderedRequested)
+        {
+            // FinalImageFrameGen runs across different Present threads. The
+            // lease is scoped to the call; deduplication is thread-local too.
+            static thread_local std::string_view lastOrderedStatus;
+            const std::string_view status = ordered ? providerName : orderedFallback;
+            if (status != lastOrderedStatus)
+            {
+                lastOrderedStatus = status;
+                if (ordered)
+                    LOG_INFO("DX12-ORDERED-1173 on provider={}",providerName);
+                else
+                    LOG_INFO("DX12-ORDERED-1173 off reason={}",orderedFallback);
+            }
+        }
     }
     else
     {

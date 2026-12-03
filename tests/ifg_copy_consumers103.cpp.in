@@ -123,6 +123,7 @@ class DLSSG_Dx12:public IFGFeature_Dx12,public DLSSG_Common {
     bool _noDistortionField[BUFFER_COUNT]{true,true,true,true};
     uint64_t _frameCount=4;
     bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
+ struct { void reset(){} } _guideRetireIdle;
     std::atomic<bool> _danielOffConfirmed{false};
     std::optional<bool> _haveHudless;
     std::map<FG_ResourceType,bool> _resourceReady[BUFFER_COUNT];

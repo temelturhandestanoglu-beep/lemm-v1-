@@ -3,6 +3,7 @@
 #include <framegen/IFGFeature_Dx12.h>
 #include <framegen/dlssg/DLSSG_Common.h>
 #include <framegen/dlssg/DLSSGInputUses103.h>
+#include <misc/QueueIdle.h>
 
 // DLSSG_Common overriding IFGFeature next to the API base is intended (C4250)
 #pragma warning(push)
@@ -24,6 +25,7 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
     bool _guideHolding = false;
     bool _guideOffConfirmed = false;
     bool _guideRetiring = false;
+    bool _guideHoldUsesPoll = false;
     enum class GuidePresentState : unsigned char { Open, NeedsOff, Changing };
     std::atomic<GuidePresentState> _guidePresentState { GuidePresentState::Open };
     // The FG owner keeps the lifecycle fields above under its existing lease.
@@ -68,6 +70,7 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
     };
     uint32_t _guideHoldSince = 0;
     uint32_t _guideFreeAttempt = 0;
+    std::optional<QueueIdle> _guideRetireIdle;
     bool GuideHoldExpired() const;
     void ReleaseGuideHold(bool forceRetry);
     void DeactivateUnderLock();
@@ -103,6 +106,8 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
     // current-frame recovery, then free after the existing bounded hold expires.
     void PauseForMissingHostGuides();
     bool HostGuidePresentSafe() const;
+    // The native caller holds this provider's Present lease.
+    bool GuideHoldActive() const { return _guideHolding || _pendingDisable.load(std::memory_order_acquire) != 0; }
     bool PrepareDanielPresentation() override final;
     void Deactivate() override final;
     bool SuspendForHostSwitch();

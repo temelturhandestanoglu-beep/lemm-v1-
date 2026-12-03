@@ -2,6 +2,7 @@
 #include <low_latency/LegacyLatency.h>
 #include "FG_Hooks.h"
 #include "PresentRecursion.h"
+#include <dlssnr/amd/GuideReadLease.h>
 #include <telemetry/FrameDropTrace.h>
 #include <diagnostics/FrameLifecycle103.h>
 #include <diagnostics/HostProgress.h>
@@ -1686,6 +1687,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         nativeSourceLease = native;
     }
     // Final-image NR on the game's frame and XeFG's inputs, before anything below reads FG state
+    AmdPresentExperimental::FinalImageGuideReadScope finalImageGuides(
+        willPresent && nativeSourceLease && config->NrDx12OrderedGuides.value_or_default());
     if (willPresent)
         MenuOverlayDx::FinalImageFrameGen(This,nativeSourceLease);
 

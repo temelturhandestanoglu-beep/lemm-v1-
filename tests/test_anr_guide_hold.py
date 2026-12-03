@@ -81,7 +81,13 @@ bool traceEnabled=true;
 std::vector<char> events;std::function<void()> beforeEnable,beforeOptions,beforeReflex;
 }
 auto GetTickCount(){return sim::now;}
-struct QueueIdle{QueueIdle(void*){} int Wait(int n){assert(n==50);++sim::waits;sim::events.push_back('W');return sim::wait;}};
+struct QueueIdle{
+ void* queue;
+ QueueIdle(void* q):queue(q){}
+ void* Queue()const{return queue;}
+ int Wait(int n){assert(n==50);++sim::waits;sim::events.push_back('W');return sim::wait;}
+ int Poll(){++sim::waits;sim::events.push_back('W');return sim::wait;}
+};
 struct ScopedOptiScalerReflex{~ScopedOptiScalerReflex(){}};
 namespace ReflexHooks{bool gameIsSendingMarkers(){return true;}}
 struct StreamlineProxy{
@@ -145,7 +151,8 @@ struct Probe{~Probe(){++sim::destroyed;}};
 struct DLSSG_Dx12:DLSSG_Common {
 StreamlineInputGeneration streamlineInputGeneration;DummyMutex _hudlessWrite;enum{DXGI_FORMAT_UNKNOWN=0};int _hudlessFormat=0;std::atomic<bool> _hudlessFormatPending{};
 bool _previousDanielIdle=false;bool DeactivateForIdle(bool);
-bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
+bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false,_guideHoldUsesPoll=false;
+std::optional<QueueIdle> _guideRetireIdle;
 /* GUIDE_PRESENT_PUBLICATION */
 uint32_t _guideHoldSince=0,_guideFreeAttempt=0;
 UINT64 _lastDispatchedFrame=29;
@@ -631,7 +638,7 @@ int main(){
   assert(OuterPresent(f)==0&&sim::presents==1&&sim::acks==1);
  }
 #endif
- puts("PASS: production retained off, exact-current tags/constants/token recovery, no warmup, multiplier/target, 2000ms expiry, 250ms retry, 50ms fence, all SDK failures, explicit off, provider switch, shutdown/destructor quarantine, tick wrap, bridge scope, failed-off Present/Present1 admission and hidden fallback");
+ puts("PASS: production retained off, exact-current tags/constants/token recovery, no warmup, multiplier/target, 2000ms expiry, 250ms retry, fence completion, all SDK failures, explicit off, provider switch, shutdown/destructor quarantine, tick wrap, bridge scope, failed-off Present/Present1 admission and hidden fallback");
 }
 '''
 if 'uint64_t dispatchEpoch' not in common:
