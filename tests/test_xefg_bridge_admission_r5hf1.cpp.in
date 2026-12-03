@@ -125,7 +125,7 @@ struct Guides {
     FrameLifecycle::MotionEstimate estimate{};
     FrameLifecycle::ResourceReceipt deliveredMotion{};
     FrameLifecycle::ResetReason resetReason=FrameLifecycle::ResetReason::None;
-    Ptr<Resource> motion,depth;
+    Ptr<Resource> motion,depth,resetOnlyMotion,resetOnlyDepth;
     bool ResetForNativeFg()const{return reset||bridgeReset;}
 // @@PRODUCTION_FINISH_EXPORT@@
 };

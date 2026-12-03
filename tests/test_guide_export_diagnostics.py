@@ -115,7 +115,7 @@ struct OriginalGuides {
     FrameLifecycle::ResetReason resetReason=FrameLifecycle::ResetReason::None;
     FrameLifecycle::ResourceReceipt deliveredMotion{};
     LegacyGuideSafety::FrameStamp submittedFrame{};
-    Ptr<Texture> motion,depth;
+    Ptr<Texture> motion,depth,resetOnlyMotion,resetOnlyDepth;
     bool preparedMotion=true,preparedDepth=true,nativeGuideLayout=false;
 // @ORIGINAL@
 };
@@ -124,7 +124,7 @@ struct CandidateGuides {
     FrameLifecycle::ResetReason resetReason=FrameLifecycle::ResetReason::None;
     FrameLifecycle::ResourceReceipt deliveredMotion{};
     LegacyGuideSafety::FrameStamp submittedFrame{};
-    Ptr<Texture> motion,depth;
+    Ptr<Texture> motion,depth,resetOnlyMotion,resetOnlyDepth;
     bool preparedMotion=true,preparedDepth=true,nativeGuideLayout=false;
 // @CANDIDATE@
 };
