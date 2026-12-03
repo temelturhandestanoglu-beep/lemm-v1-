@@ -21,7 +21,7 @@ import build as package
 import mfg173
 import ffx240
 
-VERSION = '1.1.7.1'
+VERSION = '1.1.7.2'
 BASE_MANIFEST = '3339385a9ff0926c9ebdc3457ad57a19f9a0ac277a290ab89cab0e2d1d931f37'
 
 

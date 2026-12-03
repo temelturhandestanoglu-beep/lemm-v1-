@@ -1,7 +1,7 @@
 name: Lemmylevni 1.1.7 bridge
 on:
   push:
-    branches: [work/lemmylevni-1.1.7.1]
+    branches: [work/lemmylevni-1.1.7.2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,6 +51,14 @@ jobs:
           python3 tests/test_game_configs1171.py
           g++ -std=c++20 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
             tests/dynamic_mfg_invariants1171.cpp -o "$RUNNER_TEMP/dynamic_mfg_invariants" && "$RUNNER_TEMP/dynamic_mfg_invariants"
+          # 1.1.7.2: RED on the 1.1.7.1 source (a3f52507), GREEN on this commit.
+          base=a3f52507fe59c2525579ab1c5d38b19e4163c910
+          git show "$base:OptiScaler/dlssnr/amd/PresentExperimental.h" > "$RUNNER_TEMP/pe1171.h"
+          git show "$base:OptiScaler/framegen/xefg/XeFG_Dx12.cpp" > "$RUNNER_TEMP/xefg1171.cpp"
+          python3 tests/test_nr_guide_wait1172.py --out "$RUNNER_TEMP/guide-wait" --mode red --source "$RUNNER_TEMP/pe1171.h"
+          python3 tests/test_nr_guide_wait1172.py --out "$RUNNER_TEMP/guide-wait" --mode green
+          python3 tests/test_xefg_admission_recovery1172.py --out "$RUNNER_TEMP/xefg-recovery" --mode red --source "$RUNNER_TEMP/xefg1171.cpp"
+          python3 tests/test_xefg_admission_recovery1172.py --out "$RUNNER_TEMP/xefg-recovery" --mode green
       - name: Build bridge
         run: |
           bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"
