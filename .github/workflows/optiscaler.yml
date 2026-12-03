@@ -2,7 +2,7 @@ name: Lemmylevni cekirdek, paket ve kurucu
 on:
   push:
     branches: ['work/**']
-    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml', 'tests/test_installer_windows117.py', 'tests/installer_model_ownership117.ps1', 'tests/check_model_ownership117.py']
+    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml', 'tests/test_installer_windows117.py', 'tests/installer_model_ownership117.ps1', 'tests/check_model_ownership117.py', 'tests/test_installer_recovery1171.py', 'tests/installer_crash_wrapper1171.ps1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -115,7 +115,7 @@ jobs:
     if: github.ref == 'refs/heads/work/lemmylevni-1.1.7.1'
     needs: build
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -145,6 +145,13 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B tests/test_installer_windows117.py --package $package --out $evidence --route ${{ matrix.route }}
           exit $LASTEXITCODE
+      - name: Kurucu kesinti ve kurtarma (her commit noktasi)
+        if: matrix.route == 'x64-dxgi' || matrix.route == 'x86-d3d9'
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'lemmylevni-installer'
+          python -B tests/test_installer_recovery1171.py --package $package --route ${{ matrix.route }} --out (Join-Path $env:RUNNER_TEMP 'lemmylevni-recovery-evidence')
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -152,6 +159,7 @@ jobs:
           path: |
             ${{ runner.temp }}/lemmylevni-installer-evidence/
             ${{ runner.temp }}/lemmylevni-ownership-evidence/
+            ${{ runner.temp }}/lemmylevni-recovery-evidence/
           if-no-files-found: ignore
 
   release-draft:
