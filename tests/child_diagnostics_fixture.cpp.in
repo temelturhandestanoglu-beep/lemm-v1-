@@ -157,7 +157,7 @@ auto RealDestroyContext(){return Destroy;}auto RealSetSleepMode(){return Sleep;}
 }
 @SETTINGS@
 namespace AmdPresentExperimental {
-struct Guides {Lemmylevni::FrameProvenance::Token provenance{};ComPtr<ID3D12Resource>motion,depth;unsigned width=1280,height=720,outputWidth=0,outputHeight=0;bool reset=false,lowConfidence=false,bridgeReset=false,depthReversed=false;
+struct Guides {Lemmylevni::FrameProvenance::Token provenance{};ComPtr<ID3D12Resource>motion,depth,resetOnlyMotion,resetOnlyDepth;unsigned width=1280,height=720,outputWidth=0,outputHeight=0;bool reset=false,lowConfidence=false,bridgeReset=false,depthReversed=false;
 LegacyGuideSafety::FrameStamp submittedFrame{};
 bool f5QualityResume=false,f5LocalConfidence=false,preparedMotion=false,preparedDepth=false;
 // Current motion receipt validation is exercised by test_present_guide_safety;
