@@ -172,6 +172,8 @@ if args.mode == 'green':
     present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text(encoding='utf-8')
     keep = 'if(!guides->motion && ownMotion && ownDepth){guides->resetOnlyMotion=ownMotion;guides->resetOnlyDepth=ownDepth;}'
     assert present.count(keep) == 2, 'both F5 export sites must keep this frame\'s own textures for a reset'
+    assert 'exported.receiptStatus==Rejection::ProducerPending)){resetOnlyMotion=motion;resetOnlyDepth=depth;}' in present, \
+        'an FFX export rejected for timing (BO2 4K, provider=ffx) must keep its own pair for a reset'
     assert 'kısa kılavuz boşluğu FG açık=' in present
     host = (ROOT / 'tools/dx9-x86/host.cpp').read_text(encoding='utf-8')
     assert 'hr == DXGI_ERROR_WAS_STILL_DRAWING && attempt < 100' in host, 'dx9 host still gives up on a busy resize'

@@ -3245,6 +3245,10 @@ struct Guides
                 (exported.result==GuideExportResult::MissingTextures && !submittedFrame.serial);
             LmvEvidence::Decision(LmvEvidence::Site::GuideExportDecision,key,d,pending?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed);
             if(observation)*observation=exported;
+            // 1.1.7.3: a timing rejection (the GPU behind, e.g. 4K) keeps this frame's own pair for a reset-only
+            // short gap; stale, foreign or missing resources never do.
+            if(motion && depth && (exported.receiptStatus==Rejection::FrameMismatch ||
+                                   exported.receiptStatus==Rejection::ProducerPending)){resetOnlyMotion=motion;resetOnlyDepth=depth;}
             motion.Reset();depth.Reset();preparedMotion=preparedDepth=false;
             return false;
         }
