@@ -105,6 +105,8 @@ struct XeFG_Dx12 {
  void EvaluateState(ID3D12Device*,FG_Constants&);
  // Adapter querying is exercised independently by the XeFG memory fixture.
  void ObserveMemoryBudget(ID3D12Device*){}
+ // Admission retries are covered with the real provider bodies in test_xefg_admission_recovery1172.py.
+ bool TryRecoverAdmission(){return false;}
  void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);
 };
 '''+function(provider,'void XeFG_Dx12::EvaluateState(')+'\n'+function(provider,'void XeFG_Dx12::EvaluateStateUnderLock(')+r'''

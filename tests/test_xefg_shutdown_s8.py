@@ -109,6 +109,8 @@ class XeFG_Dx12 {public:
  void UpdateTarget(){++targetUpdates;paused=true;}void ReleaseResourceCopies(){++copiesReleased;events.push_back("copies-release");}
  // Adapter querying is exercised independently by the XeFG memory fixture.
  void ObserveMemoryBudget(ID3D12Device*){}
+ // Admission retries are covered with the real provider bodies in test_xefg_admission_recovery1172.py.
+ bool TryRecoverAdmission(){return false;}
  void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);
  int GetIndex(){return 2;}
  bool SubmitUICommandList(UINT index){if(index!=2)std::abort();++uiSubmits;events.push_back("ui-submit");return uiSucceeds;}
