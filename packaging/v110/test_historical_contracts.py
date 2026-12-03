@@ -17,7 +17,7 @@ class CurrentVersionContract(unittest.TestCase):
     def test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate(self):
         header = ROOT / 'OptiScaler/resource.h'
         text = header.read_text(encoding='utf-8-sig')
-        for name, expected in [('VER_FORK_VERSION', '1.1.7'), ('VER_FORK_RELEASE_BUILD', 'release-1.1.7')]:
+        for name, expected in [('VER_FORK_VERSION', '1.1.7.1'), ('VER_FORK_RELEASE_BUILD', 'release-1.1.7.1')]:
             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
         compiler = shutil.which('c++')
         self.assertIsNotNone(compiler)
@@ -27,15 +27,15 @@ class CurrentVersionContract(unittest.TestCase):
 #include <string_view>
 constexpr unsigned file[] = {VER_FILE_VERSION};
 constexpr unsigned product[] = {VER_PRODUCT_VERSION};
-static_assert(file[0] == 1 && file[1] == 1 && file[2] == 7 && file[3] == 0);
-static_assert(product[0] == 1 && product[1] == 1 && product[2] == 7 && product[3] == 0);
+static_assert(file[0] == 1 && file[1] == 1 && file[2] == 7 && file[3] == 1);
+static_assert(product[0] == 1 && product[1] == 1 && product[2] == 7 && product[3] == 1);
 static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
-static_assert(std::string_view(VER_FORK_VERSION) == "1.1.7");
-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "release-1.1.7");
-static_assert(std::string_view(VER_FILE_VERSION_STR) == "1.1.7");
-static_assert(std::string_view(VER_PRODUCT_VERSION_STR) == "1.1.7");
-static_assert(std::string_view(VER_FORK_LABEL) == "1.1.7");
-static_assert(std::string_view(VER_DISPLAY_VERSION_STR) == "1.1.7-lemmylevni (Debug) (Debug Build)");
+static_assert(std::string_view(VER_FORK_VERSION) == "1.1.7.1");
+static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "release-1.1.7.1");
+static_assert(std::string_view(VER_FILE_VERSION_STR) == "1.1.7.1");
+static_assert(std::string_view(VER_PRODUCT_VERSION_STR) == "1.1.7.1");
+static_assert(std::string_view(VER_FORK_LABEL) == "1.1.7.1");
+static_assert(std::string_view(VER_DISPLAY_VERSION_STR) == "1.1.7.1-lemmylevni (Debug) (Debug Build)");
 '''
         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
                                  '-I', str(header.parent), '-'], input=source, text=True,
