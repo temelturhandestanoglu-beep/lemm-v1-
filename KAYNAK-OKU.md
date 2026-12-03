@@ -1,7 +1,20 @@
 # Lemmylevni kaynak kodu
 
-Bu depo / arşiv Lemmylevni Edition'ın (OptiScaler çatalı + Mochizuki NR + MFG Unlocker + XeFG/XeLL + ANR FG
-bağlantısı) kaynağıdır. Bu kaynak arşivi **Lemmylevni 1.5.9** sürümüne aittir.
+Bu depo / arşiv Lemmylevni Edition'ın (OptiScaler çatalı + Mochizuki NR + Daniel NR/MFG + MFG Unlocker +
+XeFG/XeLL + ANR FG bağlantısı + F5 hareket motoru + OpenSR) kaynağıdır. Bu kaynak arşivi **Lemmylevni 1.1.7**
+sürümüne aittir (sabit dal `kaynak/1.1.7`). Sürüm numaralandırması 1.5.x serisinden sonra 1.1.x olarak yeniden
+başlamıştır; 1.1.x daha yenidir.
+
+## 1.1.7 derleme ve paket
+- Çekirdek ve x86 köprüler: `.github/workflows/optiscaler.yml` (`build` işi) ve `.github/workflows/bridge-117.yml`.
+- Paket: `packaging/v117/assemble.py` mühürlü 1.1.6 tam paketinden 1.1.7'yi kurar; kurucu düzeltmesi
+  `packaging/v117/model-ownership.ps1` buradan paketteki `installer/h024/transaction.ps1` dosyasına eklenir.
+- Testler: `tests/test_installer_windows117.py` (gerçek Windows kurucu işlemleri, 4 yol),
+  `tests/installer_model_ownership117.ps1` + `tests/check_model_ownership117.py` (RED/GREEN),
+  `packaging/v117/check-package.ps1`.
+- Yayın: `release-draft-117` işi yalnız taslak oluşturur; yayımlama elle yapılır.
+
+Aşağıdaki bölümler 1.5.x döneminden kalmıştır ve tarihsel bilgidir.
 
 ## Kimlik
 - Git deposunda kimlik `git rev-parse HEAD`'dir.
