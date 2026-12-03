@@ -239,7 +239,7 @@ namespace AmdPresentExperimental {
  }
  struct Guides {Lemmylevni::Telemetry::GuideStage stage=Lemmylevni::Telemetry::GuideStage::Ready;
  bool preparedMotion=true,preparedDepth=true;DlssNr::LegacyFrame::SourceStamp attemptedSource{7,9};
- Ptr<ID3D12Resource> motion,depth;UINT width=1920,height=1080,outputWidth=0,outputHeight=0;
+ Ptr<ID3D12Resource> motion,depth,resetOnlyMotion,resetOnlyDepth;UINT width=1920,height=1080,outputWidth=0,outputHeight=0;
   bool lowConfidence=false,reset=false,bridgeReset=true,depthReversed=false;
   bool f5QualityResume=false,f5LocalConfidence=false;
   // @GUIDE_RESET@
@@ -342,6 +342,7 @@ struct Presenter {
  Swapchain swap;FG* _fg=nullptr;Swapchain* _fgSwapChain=&swap;ID3D12Device* _dx12Device=&deviceA;
  bool _upscaleActive=false;Upscale* _upscale=nullptr;Crossing _depthCrossing;double _presentReturnedMs=0;
  unsigned _guideMisses=0;UINT64 _lastGuideWarningMs=0;
+ struct {void Usable(){} bool Admit(UINT64){return false;}} _guideGap; // 1.1.7.3 short-gap hold: tested by test_guide_gap1173
  std::atomic<std::uint32_t> _anrFirstUseStages{0};
  Lemmylevni::Telemetry::FrameDrop::Frame trace;
  bool Present(ID3D12Resource* realDepth){

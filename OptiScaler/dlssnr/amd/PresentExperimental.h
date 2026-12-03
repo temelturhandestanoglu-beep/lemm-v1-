@@ -1789,12 +1789,12 @@ struct Context
                                 const auto d=now-previous[i];previous[i]=now;return d;};
                             const auto busy=delta(M::NrQueueBusy),cap=delta(M::NrCapSkip),stopped=delta(M::NrTimedOut),
                                 late=delta(M::F5CutLate),withheld=delta(M::F5Withheld),xeFail=delta(M::XefgAdmissionFailed),
-                                xeRecovered=delta(M::XefgAdmissionRecovered),anrPause=delta(M::AnrGuidePause);
-                            if(busy||cap||stopped||late||withheld||xeFail||xeRecovered||anrPause)
+                                xeRecovered=delta(M::XefgAdmissionRecovered),anrPause=delta(M::AnrGuidePause),gapReset=delta(M::GuideGapReset);
+                            if(busy||cap||stopped||late||withheld||xeFail||xeRecovered||anrPause||gapReset)
                                 LOG_WARN("GUIDE-HEALTH-1172 ctx={} son 2 sn: kare atlandı (kuyruk)={} kare atlandı (bekleme sınırı {} ms)={} NR durdu={} "
                                          "F5 kesme geç={} kılavuz verilmedi={} XeMFG SetEnabled hatası={} XeMFG kurtarıldı={} ANR kılavuz duraklaması={} "
-                                         "sağlayıcı={} completionWaitMaxUs={} (atlanan kare NR/F5 geçmişini sıfırlar; FG birkaç kare üretmez) ordered={}",
-                                         value.context,busy,owner.liveGuideBudget,cap,stopped,late,withheld,xeFail,xeRecovered,anrPause,
+                                         "kısa kılavuz boşluğu FG açık={} sağlayıcı={} completionWaitMaxUs={} (atlanan kare NR/F5 geçmişini sıfırlar; FG birkaç kare üretmez) ordered={}",
+                                         value.context,busy,owner.liveGuideBudget,cap,stopped,late,withheld,xeFail,xeRecovered,anrPause,gapReset,
                                          owner.usingNative?"native":owner.lastUsesF5?"f5":owner.lastFlowValid?"ffx":"none",v.completionWaitMaxUs,static_cast<unsigned>(owner.dx12OrderedFrame));
                         }
                         // FinishExport runs after this guard, so the retained export can
@@ -3091,6 +3091,10 @@ struct Guides
     FrameLifecycle::ResetReason resetReason=FrameLifecycle::ResetReason::None;
     xefg::SceneCutEvidence cut{};
     ComPtr<ID3D12Resource> motion, depth;
+    // 1.1.7.3: this frame's own textures when F5 withheld them above (late
+    // decision or cut). A presenter may tag them only with an interpolation
+    // reset, so FG keeps running for a short gap without interpolating them.
+    ComPtr<ID3D12Resource> resetOnlyMotion, resetOnlyDepth;
     UINT width = 0, height = 0; // actual motion/depth extent
     UINT outputWidth = 0, outputHeight = 0; // colour/camera/interpolation extent
     bool nativeGuideLayout = false;
@@ -3449,7 +3453,11 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                 safety.reason==LegacyGuideSafety::Reason::Recovering && safety.currentFrame && !safety.continuityReset &&
                 safety.sampleSerial==guides->submittedFrame.serial &&
                 LegacyGuideSafety::SameFrame(context->lastGuideFrame,guides->submittedFrame);
-            guides->ApplyF5Confidence(context->lastUsesF5,safety,context->lastGuideFrame,context->pipelined);
+            {
+                auto ownMotion=guides->motion;auto ownDepth=guides->depth;
+                guides->ApplyF5Confidence(context->lastUsesF5,safety,context->lastGuideFrame,context->pipelined);
+                if(!guides->motion && ownMotion && ownDepth){guides->resetOnlyMotion=ownMotion;guides->resetOnlyDepth=ownDepth;}
+            }
             if (context->lastMfgEligible) {
                 const bool ready=guides->FinishExport(*context,nrFirst && !guides->nativeGuideLayout,&context->lastGuideExport,fgReader);
                 if(ready && fgReader.queue && guides->estimate.confidence.sampleSerial) {
@@ -3559,7 +3567,11 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             guides->bridgeReset = context->lastBridgeReset || layoutChanged;
             guides->reset = guides->reset || layoutChanged;
             guides->depthReversed = context->lastGuideDepthReversed;
-            guides->ApplyF5Confidence(context->lastUsesF5,context->lastGuideSafety,context->lastGuideFrame,false);
+            {
+                auto ownMotion=guides->motion;auto ownDepth=guides->depth;
+                guides->ApplyF5Confidence(context->lastUsesF5,context->lastGuideSafety,context->lastGuideFrame,false);
+                if(!guides->motion && ownMotion && ownDepth){guides->resetOnlyMotion=ownMotion;guides->resetOnlyDepth=ownDepth;}
+            }
             guides->FinishExport(*context,false,&context->lastGuideExport);
             if (lease && guides->motion && guides->depth)
                 lease->Acquire(context->guidesLeased);

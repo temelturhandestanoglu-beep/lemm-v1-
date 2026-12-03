@@ -53,7 +53,7 @@ namespace AmdPreSr { struct Settings {}; }
 template<class T>struct Ptr {T* value=nullptr;Ptr()=default;Ptr(T* p):value(p){}Ptr& operator=(T* p){value=p;return *this;}operator T*()const{return value;}void Reset(){value=nullptr;}};
 struct Guides { template<class Owner>bool FinishExport(const Owner&,bool,const void* = nullptr){return motion && depth;}
  GuideStage stage=GuideStage::NotRequested;
- Ptr<ID3D12Resource> motion,depth;unsigned width=0,height=0,outputWidth=0,outputHeight=0;
+ Ptr<ID3D12Resource> motion,depth,resetOnlyMotion,resetOnlyDepth;unsigned width=0,height=0,outputWidth=0,outputHeight=0;
  bool nativeGuideLayout=false,reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;
  bool f5LocalConfidence=false,preparedMotion=false,preparedDepth=false;
  LegacyGuideSafety::FrameStamp submittedFrame{};Lemmylevni::FrameProvenance::Token provenance{};

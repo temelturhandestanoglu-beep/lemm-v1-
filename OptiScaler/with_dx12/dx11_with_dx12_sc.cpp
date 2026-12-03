@@ -999,7 +999,29 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         // confidence) keeps XeFG running on them instead of switching it off and on, which reset its pacing several
         // times a second. Frames without valid motion must still suppress interpolation; the bridge's temporary
         // guide gaps use XeFG's confirmed-Off admission recovery instead of retiring the local provider.
-        const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
+        const bool guidesUsable = ready || (guides.lowConfidence && guides.motion && guides.depth);
+        // Lemmylevni 1.1.7.3: a short gap of withheld guides (late F5 decision or cut while the GPU is behind, 4K)
+        // keeps XeMFG/ANR running on this frame's own textures with an interpolation reset instead of an Off/On
+        // switch, which stalled Present 80-140 ms each time. Longer gaps still take the Off path below.
+        const bool gapReader = !guides.estimate.confidence.sampleSerial ||
+            (xeReader && xeReader == _fg && fgReadQueue && fgReadQueue == xeReader->GuideReadQueue(_fgSwapChain));
+        bool resetOnly = false;
+        if (guidesUsable)
+            _guideGap.Usable();
+        else if (_fg && Config::Instance()->FGEnabled.value_or_default() && Config::Instance()->IsFGEnabled() &&
+                 _fg->IsActive() && !_fg->IsPaused() && !State::Instance().fgChanged &&
+                 !State::Instance().isShuttingDown && guides.resetOnlyMotion && guides.resetOnlyDepth && gapReader &&
+                 (!fgReadQueue || fgReadQueue == _fg->GetCommandQueue()))
+            resetOnly = _guideGap.Admit(GetTickCount64());
+        if (resetOnly)
+        {
+            // This frame's own textures, tagged only with an interpolation reset: nothing is interpolated across it.
+            guides.motion = guides.resetOnlyMotion;
+            guides.depth = guides.resetOnlyDepth;
+            guides.reset = guides.bridgeReset = true;
+            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::GuideGapReset);
+        }
+        const bool usable = guidesUsable || resetOnly;
         const bool interpolationReset = Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
             guides.ResetForNativeFg();
         if (traceEnabled) trace.historyReset = interpolationReset;

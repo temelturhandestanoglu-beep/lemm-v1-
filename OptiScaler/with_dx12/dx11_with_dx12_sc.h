@@ -16,6 +16,7 @@
 #include <vector>
 #include "dx11_depth_crossing.h"
 #include "dx11_scene_depth.h"
+#include <framegen/GuideGapHold.h>
 
 using Microsoft::WRL::ComPtr;
 
@@ -177,6 +178,7 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     // Frames in a row Present could not cross to the D3D12 swapchain, and whether the last one failed on its size.
     UINT _presentFallbacks = 0;
     UINT _guideMisses = 0;
+    Lemmylevni::GuideGapHold::Tracker _guideGap;
     ULONGLONG _lastGuideWarningMs = 0;
     // First ANR use only: motion, depth, then the first accepted pair's visible Present.
     std::atomic<std::uint32_t> _anrFirstUseStages { 0 };

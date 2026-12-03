@@ -241,7 +241,7 @@ else:
         out=out.replace('/* FORWARD_GUIDE */', fn(header,'template<class Forward> HRESULT ForwardWithGuideSafety').replace('HRESULT','int').replace('DXGI_ERROR_WAS_STILL_DRAWING','static_cast<int>(0x887A000Au)'))
     out+='\n'+fn(generic,'int IFGFeature::GetDispatchIndex(').replace('IFGFeature::','DLSSG_Dx12::')+'\n'
     bridge=(root/'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
-    offset=bridge.index('        const bool usable = ready ||')
+    offset=bridge.index('        const bool usable = ')
     begin=bridge.index('            if (!usable)',offset)
     raw_setting=bridge.rfind('            const bool fgEnabled =',offset,begin)
     if raw_setting >= 0:begin=raw_setting

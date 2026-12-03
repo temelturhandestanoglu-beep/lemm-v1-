@@ -407,7 +407,14 @@ struct Host
             if (desc.Width != request.width || desc.Height != request.height || desc.Format != format ||
                 acceptedGeneration != generation)
             {
-                const HRESULT hr = swap->ResizeBuffers(0, request.width, request.height, format, desc.Flags);
+                HRESULT hr = swap->ResizeBuffers(0, request.width, request.height, format, desc.Flags);
+                // 1.1.7.3: OptiScaler's bridge answers DXGI_ERROR_WAS_STILL_DRAWING while its own GPU copies
+                // drain (4K with frame generation). A busy GPU is not a lost stage: retry for up to 2 s.
+                for (int attempt = 0; hr == DXGI_ERROR_WAS_STILL_DRAWING && attempt < 100; ++attempt)
+                {
+                    Sleep(20);
+                    hr = swap->ResizeBuffers(0, request.width, request.height, format, desc.Flags);
+                }
                 if (FAILED(hr))
                 {
                     Log("ResizeBuffers failed %08lX", hr);

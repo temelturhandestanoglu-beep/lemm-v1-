@@ -28,7 +28,7 @@ struct Guides{
     LG::FrameStamp submittedFrame{};int cut=0;
     bool lowConfidence=false,reset=false,bridgeReset=true,nativeGuideLayout=false,depthReversed=false,f5QualityResume=false,f5CleanRecovery=false,f5LocalConfidence=false;
     bool preparedMotion=false,preparedDepth=false;
-    Resource motion,depth;
+    Resource motion,depth,resetOnlyMotion,resetOnlyDepth;
     UINT width=10,height=10,outputWidth=10,outputHeight=10;
     FrameLifecycle::ResetReason resetReason=FrameLifecycle::ResetReason::None;
     // @METHOD@
