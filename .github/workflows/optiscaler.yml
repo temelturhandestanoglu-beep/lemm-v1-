@@ -160,9 +160,9 @@ jobs:
           $revision = (Get-Content (Join-Path $package 'SOURCE_REVISION.txt') -Raw).Trim()
           if ($revision -cne $env:GITHUB_SHA) { throw 'Installer input revision differs' }
           & ./packaging/v117/check-package.ps1 -Package $package
-          & ./tests/installer_model_ownership117.ps1 -Package $package -Output (Join-Path $evidence 'model-ownership')
+          & ./tests/installer_model_ownership117.ps1 -Package $package -Output (Join-Path $env:RUNNER_TEMP 'lemmylevni-ownership-evidence')
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -B tests/check_model_ownership117.py green (Join-Path $evidence 'model-ownership/model-ownership117.json')
+          python -B tests/check_model_ownership117.py green (Join-Path $env:RUNNER_TEMP 'lemmylevni-ownership-evidence/model-ownership117.json')
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B tests/test_installer_windows117.py --package $package --out $evidence --route ${{ matrix.route }}
           exit $LASTEXITCODE
@@ -170,5 +170,7 @@ jobs:
         if: always()
         with:
           name: windows-installer-1.1.7-${{ matrix.route }}-evidence
-          path: ${{ runner.temp }}/lemmylevni-installer-evidence/
+          path: |
+            ${{ runner.temp }}/lemmylevni-installer-evidence/
+            ${{ runner.temp }}/lemmylevni-ownership-evidence/
           if-no-files-found: ignore
