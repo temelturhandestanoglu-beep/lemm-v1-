@@ -1757,6 +1757,25 @@ struct Context
                             v.lastResetFlags,v.lastResetAt,DroppedLogMessages(),v.stageSamples,v.cpuMaxUs,v.waitMaxUs,v.guideMaxUs,v.recordMaxUs,v.submitMaxUs,v.completionWaitUs,v.completionWaitMaxUs,v.completionWaited,
                             owner.usingNative?"native":owner.lastUsesF5?"f5":owner.lastFlowValid?"ffx":"none",
                             owner.liveGuideBudget,owner.cutDeadline);
+                        {
+                            // 1.1.7.2: why frame generation lost frames in the last two seconds. Counters only,
+                            // written at most every 2 s and only when something happened.
+                            using M=Lemmylevni::Measure::Counter;
+                            static std::uint64_t previous[static_cast<std::size_t>(M::Count)]{};
+                            const auto delta=[&](M c){
+                                const auto i=static_cast<std::size_t>(c);
+                                const auto now=Lemmylevni::Measure::Totals[i].load(std::memory_order_relaxed);
+                                const auto d=now-previous[i];previous[i]=now;return d;};
+                            const auto busy=delta(M::NrQueueBusy),cap=delta(M::NrCapSkip),stopped=delta(M::NrTimedOut),
+                                late=delta(M::F5CutLate),withheld=delta(M::F5Withheld),xeFail=delta(M::XefgAdmissionFailed),
+                                xeRecovered=delta(M::XefgAdmissionRecovered),anrPause=delta(M::AnrGuidePause);
+                            if(busy||cap||stopped||late||withheld||xeFail||xeRecovered||anrPause)
+                                LOG_WARN("GUIDE-HEALTH-1172 ctx={} son 2 sn: kare atlandı (kuyruk)={} kare atlandı (bekleme sınırı {} ms)={} NR durdu={} "
+                                         "F5 kesme geç={} kılavuz verilmedi={} XeMFG SetEnabled hatası={} XeMFG kurtarıldı={} ANR kılavuz duraklaması={} "
+                                         "sağlayıcı={} completionWaitMaxUs={} (atlanan kare NR/F5 geçmişini sıfırlar; FG birkaç kare üretmez)",
+                                         value.context,busy,owner.liveGuideBudget,cap,stopped,late,withheld,xeFail,xeRecovered,anrPause,
+                                         owner.usingNative?"native":owner.lastUsesF5?"f5":owner.lastFlowValid?"ffx":"none",v.completionWaitMaxUs);
+                        }
                         // FinishExport runs after this guard, so the retained export can
                         // be from an earlier input. Its own identity/time stay explicit.
                         const auto& producer=guideSafetyReport;
@@ -1830,15 +1849,19 @@ struct Context
         cutDeadline=orderedFg && F5Requested();
         namespace Pacing=Lemmylevni::FramePacing;
         const int chosenBudget=Config::Instance()->NrQueueBudgetMs.value_or_default();
-        const int waitBudget=guides ? (chosenBudget<0?16:std::clamp(chosenBudget,0,16)) : chosenBudget;
-        // 1.1.4 C1: NR-only shared Present deadline; 4000 restores the established wait path.
+        // 1.1.7.2: -1 ("do not limit the wait", the menu default) is the established wait for guide frames too.
+        // Until 1.1.7.1 a guide frame silently used 16 ms here. A previous frame that finished later skipped this
+        // frame's NR and guides: NR and F5 history were reset and XeFG (Off/probe/On) or ANR (guide pause) stopped
+        // generating for several frames. Heavier GPU work (F5, NR) crossed 16 ms more often. 0..16 stays opt-in.
+        const int waitBudget=guides && chosenBudget>=0 ? std::clamp(chosenBudget,0,16) : chosenBudget;
+        // 1.1.4 C1: shared Present deadline (default 100 ms); 4000 restores the established unbounded wait path.
         const unsigned nrOnlyCap=static_cast<unsigned>(std::clamp(
             Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
-        const bool capNrOnly=!guides && chosenBudget<0 && nrOnlyCap<4000u;
-        liveGuideBudget=guides?static_cast<unsigned>(waitBudget):0u;
+        const bool capNrOnly=chosenBudget<0 && nrOnlyCap<4000u;
+        liveGuideBudget=guides?(waitBudget>=0?static_cast<unsigned>(waitBudget):capNrOnly?nrOnlyCap:4000u):0u;
         liveGuideStart=guides?observation.cpuStartNs:0;
         const auto frameGrant=[&] {
-            if(guides)return MotionEvidence::RemainingMs(static_cast<unsigned>(waitBudget),observation.cpuStartNs,NC::CpuNowNs(),cutDeadline);
+            if(guides && waitBudget>=0)return MotionEvidence::RemainingMs(static_cast<unsigned>(waitBudget),observation.cpuStartNs,NC::CpuNowNs(),cutDeadline);
             if(capNrOnly)return MotionEvidence::RemainingMs(nrOnlyCap,observation.cpuStartNs,NC::CpuNowNs(),true);
             return Pacing::WaitBudget(waitBudget);
         };
@@ -1873,7 +1896,7 @@ struct Context
                         nrOnlyBusySince=0;
                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
                         observation.outcome=NC::Outcome::Timeout;
-                        TimedOut("on the previous frame (NR-only cap held 4 s)");
+                        TimedOut("on the previous frame (wait cap held 4 s)");
                         return false;
                     }
                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);

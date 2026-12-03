@@ -330,7 +330,7 @@ class Config
     CustomOptional<bool> NrHudLayers { false };
     CustomOptional<bool> NrExposureGuard { false };
     CustomOptional<int> NrQueueBudgetMs { -1 }; // -1 keeps the established fence wait; 0..16 is opt-in.
-    // NR-only (no FG guides) Present wait cap when NrQueueBudgetMs<0. 16..4000 ms.
+    // Present wait cap for the previous NR/guide frame when NrQueueBudgetMs<0 (FG on or off since 1.1.7.2). 16..4000 ms.
     CustomOptional<int> NrPresentWaitCapMs { 100 };
     CustomOptional<int> F5AutoFfxPercent { 0 };
     CustomOptional<int> GlFgInputWaitMs { 0 };

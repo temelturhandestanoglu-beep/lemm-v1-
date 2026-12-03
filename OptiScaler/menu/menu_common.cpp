@@ -11626,9 +11626,9 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
                 ctx.config->NrQueueBudgetMs=waitBudget;
             if(!bounded){
                 int cap=ctx.config->NrPresentWaitCapMs.value_or_default();
-                if(ImGui::SliderInt("Yalnız NR: en uzun bekleme (ms)##NrPresentCap114",&cap,16,4000,"%d ms",ImGuiSliderFlags_AlwaysClamp))
+                if(ImGui::SliderInt("Önceki kare için en uzun bekleme (ms)##NrPresentCap114",&cap,16,4000,"%d ms",ImGuiSliderFlags_AlwaysClamp))
                     ctx.config->NrPresentWaitCapMs=cap;
-                ImGui::TextWrapped("FG kapalıyken önceki NR işi bu süreyi aşarsa o kare NR'siz gösterilir, NR kapanmaz. 4 saniye boyunca hiç yetişmezse NR eskisi gibi durur. Varsayılan 100 ms.");
+                ImGui::TextWrapped("FG açık veya kapalı: önceki NR ve kılavuz işi bu süreyi aşarsa o kare NR'siz ve kılavuzsuz gösterilir, NR kapanmaz. 4 saniye boyunca hiç yetişmezse NR eskisi gibi durur. Varsayılan 100 ms. (1.1.7.1'e kadar FG açıkken bu süre gizlice 16 ms idi.)");
             }
             ImGui::TextWrapped("Varsayılan kapalıdır. Açıldığında önceki NR işi bütçede bitmezse yeni kareye NR uygulanmaz. Kalite ayarları değişmez; NR/FG sürekliliği etkilenebilir. Bu sınır bütün GPU beklemelerini veya toplam gecikmeyi sınırlamaz.");
             int glWait=std::clamp(ctx.config->GlFgInputWaitMs.value_or_default(),0,33);
