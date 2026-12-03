@@ -10,6 +10,7 @@
 
 #include <hooks/DxgiFactory_Hooks.h>
 #include <hooks/Streamline_Hooks.h>
+#include <telemetry/LemmylevniMeasure.h>
 #include <dlssnr/amd/AmdBridge.h>
 
 #include <utility>
@@ -1172,6 +1173,7 @@ void DLSSG_Dx12::PauseForMissingHostGuides()
             _guideHolding = true;
             _guideOffConfirmed = false;
             _guideHoldSince = GetTickCount();
+            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::AnrGuidePause);
             _presentedRate.Reset();
             ClearTemporalCamera();
             _waitingNewFrameData = false;

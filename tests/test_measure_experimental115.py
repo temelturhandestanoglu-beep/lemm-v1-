@@ -143,6 +143,11 @@ def normalize(output, case, version, a5):
             if ' | NR ms bilinmiyor |' not in line:
                 raise RuntimeError(f'{case}: expected unknown normal NR without FG-GPU input')
             line = line.replace('atlanan (100 ms sınırı)', 'atlanan (süre sınırı)')
+        if line.startswith('STALL: ') and a5:
+            # 1.1.7.2 appends XeMFG SetEnabled failure/recovery and ANR guide pause counts to the STALL line.
+            line, count = re.subn(r' \| XeMFG SetEnabled hatası 0 / kurtarılan 0 \| ANR kılavuz duraklaması 0(?=\n|$)', '', line)
+            if count != 1:
+                raise RuntimeError(f'{case}: expected the 1.1.7.2 STALL counters (all zero), got {line!r}')
         result.append(line)
     return ''.join(result).encode()
 
@@ -236,7 +241,8 @@ def main():
         'expected_legacy_cases': list(c2.CASES), 'expected_experimental_cases': list(experimental_cases),
         'normalization': ['exact source fork versions', 'header wall-clock date only',
                           'NR label 100 ms sınırı to süre sınırı', 'one experimental summary/log line',
-                          'exact legacy unknown multiplier suffix and exact per-case game FPS presentation'],
+                          'exact legacy unknown multiplier suffix and exact per-case game FPS presentation',
+                          '1.1.7.2 STALL counters (XeMFG/ANR, asserted zero)'],
         'raw_measurement_values_normalized': False,
         'actual_measure_cpp_bytes_unchanged': True,
         'shared_headers': 'Both binaries use actual working-tree headers; only Measure.cpp and version-specific C2 output contracts differ',

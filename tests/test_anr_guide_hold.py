@@ -48,6 +48,7 @@ out=r'''
 #include <framegen/nvngx/DanielEvaluationHealth.h>
 #endif
 #include "telemetry/FrameDropTrace.h"
+#include "telemetry/LemmylevniMeasure.h"
 namespace Drop=Lemmylevni::Telemetry::FrameDrop;
 #define BUFFER_COUNT 4
 #define LOG_DEBUG(...)

@@ -126,7 +126,7 @@ def contracts116(root, legacy):
         'counted_f5_decision': bool(re.search(r'lastGuideFrame.boundaryReason\s*==\s*FrameLifecycle::ResetReason::None\s*&&\s*f5Decision\s*,', update)),
         'transition_counter_once': update.count('Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5AutoFfx);') == 1,
         'transition_log_preserved': 'F5-AUTO-FFX:' in update,
-        'existing_counter_enum_order': bool(re.search(r'Stall,\s*F5AutoFfx,\s*GlInputWait,\s*GlInputLate,\s*Count',
+        'existing_counter_enum_order': bool(re.search(r'Stall,\s*F5AutoFfx,\s*GlInputWait,\s*GlInputLate,(?:\s*\w+,)*\s*Count',
             (root / 'OptiScaler/telemetry/LemmylevniMeasure.h').read_text())),
         'updated_help_text_same_menu_ids': all(part in (root / 'OptiScaler/dlssnr/DlssNr_Menu.cpp').read_text()
             for part in ('art arda üç pencerede (her biri 240 F5 kararı)', 'Sıfırlamadan sonraki 120 karar',

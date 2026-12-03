@@ -169,7 +169,10 @@ void Finish(double nowMs)
          << " | bekleyen " << count(Counter::F5Pending)
          << " | gecikmeli kabul " << count(Counter::F5Delayed)
          << " | kılavuz verilmeyen " << count(Counter::F5Withheld)
-         << "\nSTALL: " << count(Counter::Stall) << '\n';
+         << "\nSTALL: " << count(Counter::Stall)
+         << " | XeMFG SetEnabled hatası " << count(Counter::XefgAdmissionFailed)
+         << " / kurtarılan " << count(Counter::XefgAdmissionRecovered)
+         << " | ANR kılavuz duraklaması " << count(Counter::AnrGuidePause) << '\n';
     text << "Deneysel: F5 eşik %" << config->F5ConfidenceEnterPercent.value_or_default()
          << "/%" << config->F5ConfidenceExitPercent.value_or_default()
          << " | F5->FFX " << (config->F5AutoFfxPercent.value_or_default() ? "%" + std::to_string(config->F5AutoFfxPercent.value_or_default()) : std::string("kapalı"))
