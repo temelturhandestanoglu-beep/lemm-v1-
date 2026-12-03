@@ -97,8 +97,16 @@ jobs:
           printf '%s  %s\n' 004a22747fd00aa0ea906b5d9a6f2f7ef35578631b7f3849da73cba811cd1222 \
             "$mfg/MFGUnlocker-v1.7.3.zip" | sha256sum -c -
           (cd packaging/v117 && LEMMYLEVNI_MFG173="$mfg/MFGUnlocker-v1.7.3.zip" python3 -B -m unittest -v test_mfg173)
+          ffx="$RUNNER_TEMP/ffxsdk"
+          git clone -q --depth 1 --branch v2.4.0 --filter=blob:none --no-checkout \
+            https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK.git "$ffx"
+          test "$(git -C "$ffx" rev-parse HEAD)" = 7539ae8b6568ad29ed78a753404351daf3b5cca7
+          git -C "$ffx" checkout -q HEAD -- Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_dx12.dll \
+            Kits/FidelityFX/signedbin/amd_fidelityfx_loader_dx12.dll
+          (cd packaging/v117 && LEMMYLEVNI_FFX240="$ffx/Kits/FidelityFX/signedbin" python3 -B -m unittest -v test_ffx240)
           python3 packaging/v117/assemble.py "$base/Lemmylevni-1.1.6-Tam" "$RUNNER_TEMP/build" \
             "$RUNNER_TEMP/bridge" "$candidate" --opensr "$RUNNER_TEMP/opensr" --mfg "$mfg/MFGUnlocker-v1.7.3.zip" \
+            --ffx "$ffx/Kits/FidelityFX/signedbin" \
             --inventory "$RUNNER_TEMP/Lemmylevni-1.1.7.1-DOSYA-LISTESI.tsv"
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
           pwsh="$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh"

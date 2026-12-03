@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'packaging/v164'))
 import build as package
 import mfg173
+import ffx240
 
 VERSION = '1.1.7.1'
 BASE_MANIFEST = '3339385a9ff0926c9ebdc3457ad57a19f9a0ac277a290ab89cab0e2d1d931f37'
@@ -102,7 +103,7 @@ def add_model_ownership(data):
     return data[:anchor] + block + data[anchor:]
 
 
-def assemble(base, core, bridge, output, opensr, mfg):
+def assemble(base, core, bridge, output, opensr, mfg, ffx):
     require = package.require
     package.VERSION = VERSION
     require(package.sha(base / 'installer/release-manifest.json') == BASE_MANIFEST, '1.1.6 manifest differs')
@@ -189,6 +190,7 @@ def assemble(base, core, bridge, output, opensr, mfg):
                         base_release_manifest_sha256=BASE_MANIFEST)
         add_opensr(opensr, stage, manifest)
         mfg_record = mfg173.apply(stage, catalog, manifest, info, mfg173.read_archive(mfg), package.common)
+        ffx240.apply(stage, catalog, manifest, info, ffx240.read_sdk(ffx), package.common)
         for path in (payload, info_path):
             package.write(path, info)
         package.write(catalog_path, catalog)
@@ -223,11 +225,12 @@ if __name__ == '__main__':
         parser.add_argument(name, type=Path)
     parser.add_argument("--opensr", type=Path, required=True)
     parser.add_argument("--mfg", type=Path, required=True, help="official MFGUnlocker-v1.7.3.zip")
+    parser.add_argument("--ffx", type=Path, required=True, help="FidelityFX SDK v2.4.0 Kits/FidelityFX/signedbin")
     parser.add_argument("--full-zip", type=Path)
     parser.add_argument("--inventory", type=Path)
     args = parser.parse_args()
     assemble(args.base.resolve(), args.core.resolve(), args.bridge.resolve(), args.output.resolve(), args.opensr.resolve(),
-             args.mfg.resolve())
+             args.mfg.resolve(), args.ffx.resolve())
     if args.full_zip:
         write_full(args.output.resolve(), args.full_zip.resolve())
     if args.inventory:
