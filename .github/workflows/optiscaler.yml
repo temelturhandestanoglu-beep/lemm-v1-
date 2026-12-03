@@ -2,7 +2,7 @@ name: Lemmylevni cekirdek, paket ve kurucu
 on:
   push:
     branches: ['work/**']
-    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml', 'tests/test_installer_windows117.py', 'tests/installer_model_ownership117.ps1', 'tests/check_model_ownership117.py', 'tests/test_installer_recovery1171.py', 'tests/installer_crash_wrapper1171.ps1']
+    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml', 'tests/test_installer_windows117.py', 'tests/installer_model_ownership117.ps1', 'tests/check_model_ownership117.py', 'tests/test_installer_recovery1171.py', 'tests/installer_crash_wrapper1171.ps1', 'tests/present_guide_safety_fixture.cpp.in', 'tests/test_xefg_shutdown_s8.py', 'tests/xefg_cut_ownership_140.py']
   workflow_dispatch:
 permissions:
   contents: read

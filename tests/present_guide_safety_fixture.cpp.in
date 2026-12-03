@@ -794,13 +794,15 @@ int main(int argc,char** argv){
             c.Step({71,3},true,true);c.Step({71,3},true,true);
             c.queue->completeSnapshot=test=="wait-ready";
             c.queue->failSnapshot=test=="wait-signal-failure";
-            // Prior work consumed 13 ms from the real frame start. The shortened
-            // case also exercises the production cap on a configured value of 40.
+            // These fence edge cases use the explicit 16 ms guide limit. The
+            // 1.1.7.2 wait regression exercises the default separately.
+            // Prior work consumed 13 ms. The shortened case supplies 40 to
+            // exercise the production clamp to 16 for a configured limit.
             const bool fractionalEntry=test=="wait-fractional-entry";
             const bool fractionalSetup=test=="wait-fractional-setup";
             const bool fractionalPositive=test=="wait-fractional-positive";
             NC::now=1+(test=="wait-expired"?17000000u:fractionalEntry?15900000u:13000000u);
-            c.BeginGuideBudget(test=="wait-zero"?0:test=="wait-setup-shortened"?40:-1,1);
+            c.BeginGuideBudget(test=="wait-zero"?0:test=="wait-setup-shortened"?40:16,1);
             eventApi.create=test!="wait-create-failure";
             eventApi.reset=test!="wait-reset-failure";
             eventApi.arm=test!="wait-arm-failure";
