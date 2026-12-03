@@ -40,6 +40,8 @@ jobs:
           python3 tests/test_nr_handover1171.py --out "$RUNNER_TEMP/nr-handover" --mode red
           python3 tests/test_nr_handover1171.py --out "$RUNNER_TEMP/nr-handover" --mode green
           python3 tests/test_nr_profile135.py
+          g++ -std=c++20 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
+            tests/dynamic_mfg_invariants1171.cpp -o "$RUNNER_TEMP/dynamic_mfg_invariants" && "$RUNNER_TEMP/dynamic_mfg_invariants"
       - name: Build bridge
         run: |
           bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"
