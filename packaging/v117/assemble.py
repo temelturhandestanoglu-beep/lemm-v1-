@@ -150,6 +150,9 @@ def assemble(base, core, bridge, output, opensr, mfg, ffx):
         info.update(product='Lemmylevni ' + VERSION, product_version=VERSION, release_build=release,
                     release_channel=release, release_title='Lemmylevni ' + VERSION,
                     source_revision=revision, source_tree=tree, binary_source_revision=revision,
+                    binary_source_revision_scope=('OptiScaler.dll, OptiScalerDx9Host.exe ve opennr/x86 köprüleri bu kaynaktan '
+                                                  'derlendi; MochizukiNrRuntime.dll ve diğer sahip olunan dosyalar 1.1.6 paketinden '
+                                                  'sabit SHA-256 ile devralındı (her birinin kaynağı payload_roles altında)'),
                     package_metadata_source_revision=revision, installer_source_revision=revision,
                     core_product_version=VERSION, all_owned_pe_product_version=None,
                     owned_pe_product_versions={package.ROUTES[role]: VERSION for role in inputs},
