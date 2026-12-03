@@ -1,29 +1,41 @@
-name: MFG Unlocker resmi surumunu al
+name: MFG Unlocker resmi surumunu incele
+# Elle calistirilir. Resmi surum dosyalarini indirir ve kimliklerini loga
+# yazar (SHA-256, boyut, ZIP uyeleri, PE surumu). Release olusturmaz.
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'dashdogy/MFG-Unlocker surum etiketi'
+        required: true
+        default: 'v1.7.3'
 permissions:
-  contents: write
+  contents: read
 jobs:
   fetch:
     runs-on: ubuntu-24.04
     steps:
-      - name: Indir (dashdogy/MFG-Unlocker v1.7.1, resmi surum dosyalari)
+      - name: Indir ve kimlikleri yaz
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag }}
         run: |
+          set -euo pipefail
           mkdir mfg && cd mfg
-          gh release view v1.7.1 -R dashdogy/MFG-Unlocker --json assets --jq '.assets[]|[.name,.size]|@tsv'
-          gh release download v1.7.1 -R dashdogy/MFG-Unlocker
+          gh release view "$TAG" -R dashdogy/MFG-Unlocker --json tagName,isPrerelease,publishedAt,targetCommitish,assets \
+            --jq '{tag:.tagName,pre:.isPrerelease,published:.publishedAt,target:.targetCommitish,assets:[.assets[]|{name,size,digest}]}'
+          gh release download "$TAG" -R dashdogy/MFG-Unlocker
           ls -la; sha256sum *
-          for f in *.txt *.sha256; do [ -f "$f" ] && { echo "== $f"; cat "$f"; }; done || true
-          unzip -o MFGUnlocker-v1.7.1.zip -d unz && ls -la unz && sha256sum unz/*
-      - name: Taslak surume yukle
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd mfg
-          if ! gh release create "mfg171-${GITHUB_RUN_ID}" -R "$GITHUB_REPOSITORY" --draft --title "MFG Unlocker 1.7.1 ${GITHUB_RUN_ID}" --notes "$(sha256sum * unz/* 2>/dev/null)" MFGUnlocker-v1.7.1.zip; then
-            echo "release refused; zip follows in the log"
-            echo "===LMV-DLL-BEGIN==="; xz -9e -T0 -c MFGUnlocker-v1.7.1.zip | base64 -w 120; echo "===LMV-DLL-END==="
-            sha256sum MFGUnlocker-v1.7.1.zip
-          fi
+          for z in *.zip; do
+            echo "== $z"; unzip -Z1 "$z"; mkdir -p "unz/$z"; unzip -q -o "$z" -d "unz/$z"
+          done
+          find unz -type f -exec sha256sum {} \; -exec stat -c '%s %n' {} \;
+          git ls-remote --tags https://github.com/dashdogy/MFG-Unlocker.git "refs/tags/$TAG*"
+          python3 - <<'PY'
+          import struct, pathlib
+          for p in pathlib.Path('unz').rglob('*'):
+              if p.suffix.lower() in ('.dll', '.asi', '.exe'):
+                  d = p.read_bytes(); i = d.find(b'\xbd\x04\xef\xfe')
+                  if i > 0:
+                      ms, ls = struct.unpack_from('<II', d, i + 8)
+                      print('PE', p, '%d.%d.%d.%d' % (ms >> 16, ms & 0xffff, ls >> 16, ls & 0xffff), len(d))
+          PY
