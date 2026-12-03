@@ -277,6 +277,7 @@ struct Context {
         AmdPreSr::Frame f{&original,&motion,&depth,width,height,false};
         AmdPreSr::Settings settings;
         bool measure=measureEnabled,useF5=true;
+        const bool dx12OrderedGuides=false;
         namespace Telemetry=Lemmylevni::Telemetry;
         auto& telemetry=Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Neural);
         const auto telemetryId=reinterpret_cast<std::uintptr_t>(this);
