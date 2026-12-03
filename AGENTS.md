@@ -44,7 +44,7 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Bir test geçmezse sürüm üretilmez.
 
 ## 4b. Hangi dal, hangi test, hangi paket (güncel)
-- **Etkin dal:** Yok. 1.1.7.1 kapandı (`kaynak/1.1.7.1` = `work/lemmylevni-1.1.7.1` = `a3f52507`). Sonraki sürüm `kaynak/1.1.7.1`'den yeni bir `work/<sürüm>` dalı olarak açılır. `optiscaler.yml` içindeki `release-draft` işi yalnız `refs/heads/work/lemmylevni-1.1.7.1` için çalışır; yeni dalda bu koşul, sürüm adları ve `assemble.py` `VERSION` birlikte güncellenir.
+- **Etkin dal:** Yok. 1.1.7.2 kapandı (`kaynak/1.1.7.2` = `work/lemmylevni-1.1.7.2` = `ea3f4cb3`). Sonraki sürüm `kaynak/1.1.7.2`'den yeni bir `work/<sürüm>` dalı olarak açılır. `optiscaler.yml` `release-draft` işi yalnız `refs/heads/work/lemmylevni-1.1.7.2` için çalışır ve taslağı `packaging/v117/verify-draft.py` ile geri indirip doğrular; yeni dalda bu koşul, sürüm adları, `resource.h` ve `assemble.py` `VERSION` birlikte güncellenir.
 - **CI:** `.github/workflows/optiscaler.yml`, yalnız `work/**` dallarında çalışır. Sırasıyla:
   1. derleme
   2. paket mührü

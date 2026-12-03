@@ -1,6 +1,6 @@
 # Lemmylevni — proje rehberi
 
-Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. Güncel tarih: 3 Aralık 2026. Güncel sürüm 1.1.7.1'dir (taslak ön sürüm; 1.1.7 de taslakta).
+Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. Güncel tarih: 3 Aralık 2026. Güncel sürüm 1.1.7.2'dir (taslak ön sürüm; 1.1.7 ve 1.1.7.1 de taslakta).
 
 İçerikteki bilgilerin kaynakları:
 - doğrudan kaynak koddan okunanlar,
@@ -60,7 +60,7 @@ Kod hattı `work/*` ve `kaynak/*` dallarındadır. Başlıca dizinler:
 - `tests/`: Python, PowerShell ve C++ testleri. Kurucu ve paket testleri `*117*` adlıdır.
 - `docs/`, `evidence/`, `provenance/`: tarihsel tasarım notları ve kanıtlar.
 
-## 4. Bileşenler ve sürümleri (1.1.7.1)
+## 4. Bileşenler ve sürümleri (1.1.7.2; bileşenler 1.1.7.1 ile aynı)
 
 - **Çekirdek ve köprüler:** OptiScaler.dll, `opennr/x86/{d3d9,dxgi,opengl32}.dll` ve `OptiScalerDx9Host.exe`. Hepsi 1.1.7.1 commit'inden yeniden derlendi; PE sürümü 1.1.7.1. Dört parçalı sürüm için `tools/pe_version.py` ve runtime `ProductVersionAccepted` (`NrEngineAssets.h`) 1.1.N.M kabul eder.
 - **MFG Unlocker:** 1.7.3 (DLL 1.7.3.5, SHA-256 `ae31d1d4…`, kaynak commit `75395377`). Pin ve değiştirme: `packaging/v117/mfg173.py`. 1.1.7'de 1.7.2.19 vardı.
@@ -84,6 +84,8 @@ Kod hattı `work/*` ve `kaynak/*` dallarındadır. Başlıca dizinler:
   Seçim tek başına modelin hazır olduğu anlamına gelmez. Model varlığı `OptiScaler/h024-assets.json` makbuzundan okunur (`NrEngineAssets.h`).
 - **Mochizuki:** Modeller oyun klasöründeki `dlssnr-amd/` altındadır: Silver/Small, FP8, Optimized ve INT4 türleri.
 - **Motor geçişi (`AmdBridge.cpp`, `Live::Owner`):** Yeni motor, eskisi `Quiescent` olunca devralır. 1.1.7.1'den beri kalıcı hata almış, işi olmayan, kapanmayan ve cihazı kaybolmamış Daniel arka ucu "park edilmiş" sayılır ve geçişi engellemez (`dlssnr/backend/NrHandover.h`). Cihaz kaybı ya da durumu bilinmeyen GPU işi varsa güvenli tarafta beklenir. 5 sn'yi aşan bekleme bir kez `NR handover waiting >5s` ile loglanır.
+- **Present beklemesi (1.1.7.2):** Her Present, önceki karenin NR/kılavuz işini bekler. `NrQueueBudgetMs=-1` (varsayılan) iken FG açık veya kapalı ortak son tarih `NrPresentWaitCapMs` (varsayılan 100 ms, 4000 = sınırsız); 4 s yetişmezse NR durur. 0–16 ms yalnız kullanıcı açarsa. 1.1.7.1'e kadar kılavuz karesinde gizlice 16 ms'ydi. Atlanan kare NR/F5 geçmişini sıfırlar ve FG'yi birkaç kare durdurur.
+- **DX12 tamamlanma beklemesi (açık):** `menu_overlay_dx.cpp FinalImageFrameGen` `Render(pipelined=false)` çağırır; `Context::Frame` FG açıkken her karede o karenin GPU işini bekler (CPU ile GPU seri). D3D11 köprüsünde sıralı teslim (`pipelined`, `GuideReadQueue`, `GuideReadLease`) var. Plan: Claude projesi `claude/lemmylevni-dx12-tamamlanma-beklemesi-arastirma.md`.
 - **Daniel:** NeuralHub runtime'ını kullanıcının kendi kurulumundan yükler. `DanielMFG` için `RuntimePath` ve `DataPath` mutlak yol olmalıdır.
 - **G1 komut listesi bölme (`dlssnr/submission`):** NR işinin oyunun komut listesi içinde doğru noktaya yerleştirilmesi için listeleri bölüp sürdürür. Güvenli olmayan bir durumda bölme reddedilir ve sıradan SR yoluna dönülür (fail-closed).
 - **F5:** Oyunun hareket vektörü veya derinlik verisi zayıf ya da yoksa (eski oyunlar) optik akış, sahne kesimi ve güven maskesi üretir. Çıktısı NR ve FG için kılavuz (guide) verisidir. F5'in kendi NVIDIA FG çıktısı ve doğal girdi kancaları alınmamıştır (`legacy_motion/NOTICE.txt`).
@@ -93,6 +95,7 @@ Kod hattı `work/*` ve `kaynak/*` dallarındadır. Başlıca dizinler:
 - **DLSSG yolu:** Oyunun Streamline/DLSSG çağrıları yakalanır (`framegen/dlssg`). Arka uç XeFG/XeMFG olabilir (2x–6x, MFG Unlocker), ANR FG olabilir (`custom/Apex…/dlssg/nvngx_dlssg.dll`) ya da Daniel MFG olabilir.
 - **Legacy ve modern XeMFG profilleri:** Farklı tempolama ve girdi bekleme davranışına sahiptir (`low_latency/Legacy*`, `proxies/XeFGPacing.h`).
 - **Dinamik MFG:** `framegen/xefg/XeFG_Dynamic*.h`. 1.1.7.1'de modellenmiş yüklerle CPU değişmezlik testi eklendi (`tests/dynamic_mfg_invariants1171.cpp`); hata bulunmadı. Gecikme ölçümü oyunda doğrulanmadı.
+- **XeMFG kurtarma (1.1.7.2):** Admission yolunda SetEnabled başarısız olursa `TryRecoverAdmission` önce onaylı Off ister, sonra olağan FG değişiklik yolu yeniden açar (30–480 kare aralık, SDK bağlamı başına en çok 8 deneme; cihaz/bellek/desteklenmeyen hatalar ve sayı değişikliği hatası denenmez). `framegen/xefg/XeFGAdmissionRecovery.h`.
 - **NGX tutamakları:** `CreateFeature` çağıranın verdiği `*OutHandle` değerini okumaz ve ayırmaz; tutamak bağlama aittir ve yalnız başarıda yayımlanır (`tests/xess_supplied22.cpp.in`, `tests/test_ngx_outhandle1171.py`).
 
 ## 6. Grafik API destek matrisi
@@ -127,7 +130,7 @@ Kodda yolun var olduğu = ✓. Oyun testiyle doğrulanmış satır yok.
 | Shader ve WARP | `fg-warp-157.yml`, `hlsl-check.yml`, FSR4 INT8 testi | Shader derlemesi ve WARP üzerinde çalıştırma (fiziksel GPU yok) |
 | Paket | `check-package.ps1`, `test_package_inventory117.py` | Mühür, katalog, envanter |
 | Kurucu | `test_installer_windows117.py` (4 yol), `installer_model_ownership117.ps1` (22 durum), `test_installer_recovery1171.py` (4 kesinti noktası × kur/geri al × 2 yol = 16) | Gerçek Windows'ta kurma, tekrar kurma, geri alma, kullanıcı dosyası koruma ve süreç öldürüldükten sonra kurtarma |
-| Odaklı regresyon | `bridge-117.yml`: NR geçişi 9 senaryo (RED/GREEN), NGX OutHandle (ASan), 0x0 swapchain, oyun ayarları, Dynamic MFG, `nr-profile-135` | CPU, ASan/UBSan |
+| Odaklı regresyon | `bridge-117.yml`: NR kılavuz beklemesi (`test_nr_guide_wait1172`, RED 1.1.7.1), XeMFG kurtarma (`test_xefg_admission_recovery1172`, RED 1.1.7.1), NR geçişi 9 senaryo (RED/GREEN), NGX OutHandle (ASan), 0x0 swapchain, oyun ayarları, Dynamic MFG, `nr-profile-135` | CPU, ASan/UBSan |
 | Oyun ve GPU | Depo sahibi | Kabul matrisi: Claude projesi `claude/lemmylevni-1.1.7-teslim.md` |
 
 ## 10. Geçmişte yaşanan önemli hatalar
@@ -139,6 +142,8 @@ Kodda yolun var olduğu = ✓. Oyun testiyle doğrulanmış satır yok.
 | 1.1.6 | A4 kaynakta vardı ama paketteki x86 ikilileri 1.1.5'tendi (etkisiz) | 1.1.7'de x86 köprüleri aynı commit'ten derlendi |
 | 1.1.6 | Release etiketi `ana` commit'ine bağlandı | `DAL-ENVANTERI.md`'de belgelendi |
 | 1.1.7 RC | Kurucu geri almadan sonra üretilen `CC_*.bin` modelleri kalıyordu ("Undo inventory differs") | Makbuz ve hash'e bağlı model sahipliği (`packaging/v117/model-ownership.ps1`) |
+| 1.1.7.2 | FG açıkken önceki kare beklemesi gizlice 16 ms; aşılınca NR/kılavuz atlanıyor, XeFG/ANR duruyordu | Ortak 100 ms son tarih |
+| 1.1.7.2 | Tek SetEnabled hatası XeMFG'yi oturum boyu kapatıyordu | `TryRecoverAdmission` |
 | 1.1.7.1 | Kalıcı hata almış Daniel arka ucu NR motor geçişini oyun kapanana kadar kilitliyordu | `NrHandover.h` park durumu |
 | 1.1.7.1 | NGX `CreateFeature` çağıranın serbest bıraktığı tutamağa yazıyordu (use-after-free) | Upstream `03ef7fe8` + çağıran adresinin ayrılmaması |
 | 1.1.7.1 | Runtime "1.1.7.1" gibi dört parçalı sürümü reddederdi (Mochi kullanılamaz olurdu); CI yakaladı | `ProductVersionAccepted` |
@@ -164,21 +169,26 @@ Bu yollar testsiz değiştirilmez:
 
 ## 13. Güncel kaynak
 
-- Sabit dal: `kaynak/1.1.7.1`.
-- Commit: `a3f52507fe59c2525579ab1c5d38b19e4163c910`.
-- Tree: `3bcaca85ceef48cd9ed0a44c542c0db24b536964`.
-- Taban: `kaynak/1.1.7` (`cc654188`), üstüne 23 commit.
-- Paket SHA-256 değerleri (taslak release'ten indirildi, `sha256sum -c` ve dosya düzeyinde denetim ile doğrulandı):
+- Sabit dal: `kaynak/1.1.7.2`.
+- Commit: `ea3f4cb3966242bea87a2a82ae680a77571aac33`.
+- Tree: `0bc530d38c4f10332a7af558b2a2495329cc314b`.
+- Taban: `kaynak/1.1.7.1` (`a3f52507`), üstüne 7 commit (Claude 4, ChatGPT 3). Not: `a66a2e59` tek başına derlenmez (sayaçlar `d8669372`'de eklendi); son commit derlenir.
+- Paket SHA-256 değerleri (taslaktan indirildi; SHA256SUMS, ZIP CRC, mühür 4316 dosya, dosya listesi 4318 satır, kaynak ZIP = git ağacı 13565 dosya, PE sürümleri, MFG/FFX pinleri ile doğrulandı):
 
 | Dosya | SHA-256 |
 |---|---|
-| `Lemmylevni-1.1.7.1-Tam.zip` | `c3c220dd6182010248ad126725a8d6ce796eeb6d468e011205a4923fe88388a6` |
-| `Lemmylevni-1.1.7.1-Kaynak.zip` | `20e4b8cff1e30854756327a22f3b9ff69b8aa2e48e51c1e4d3800c83bd039af6` |
-| `1.1.7.1-OKU.md` | `f1783863248487e068db60cfbe4c6435ce06b100fd40dbbac0d151f5624788e6` |
-| `Lemmylevni-1.1.7.1-DOSYA-LISTESI.tsv` | `334be39f1305d3dce5d14662f20eef9f4db12cc1fdaf4edb53427d3885fb10cf` |
+| `Lemmylevni-1.1.7.2-Tam.zip` | `ee4777bb7657dad3972e442d9a9e6b9936f0189768a9885e348abf6ae2fd562a` |
+| `Lemmylevni-1.1.7.2-Kaynak.zip` | `a06cb4f1ea8afbff5a0c6039f2d5e06043eb70535305048f8096b9622257afa5` |
+| `1.1.7.2-OKU.md` | `006fa94917c7fcfd7e7961bc1832b1425c5b284e050b4d2aeb08476d4707227f` |
+| `Lemmylevni-1.1.7.2-DOSYA-LISTESI.tsv` | `8bf093a35864135e1d0055ef2b81f5f40d9cf374d26ce05127dac55fd1a620ec` |
 
-- Etiket: `lemmylevni-1.1.7.1` henüz yok. Bu oturumdan etiket push'u reddedildi; taslak release `a3f52507`'yi hedefler, depo sahibi yayımlayınca GitHub etiketi o commit'te oluşturur.
-- CI kanıtı (hepsi bu commit'te): ana boru hattı `47144226866` (derleme, mühür, 4 Windows yolu, model sahipliği, kesinti/kurtarma, taslak release), köprü ve regresyonlar `47144226758`, birim testleri `47146492229` ve `47146500704`.
+- Etiket `lemmylevni-1.1.7.2` yok; taslak `ea3f4cb3`'i hedefler, yayımlanınca GitHub oluşturur.
+- CI kanıtı (hepsi bu commit'te): ana boru hattı `47166568326`, köprü ve RED/GREEN `47166567672`, birim testleri `47166567704` ve `47166567798`.
+
+### 1.1.7.1 (önceki)
+
+- Dal `kaynak/1.1.7.1`, commit `a3f52507fe59c2525579ab1c5d38b19e4163c910`, tree `3bcaca85ceef48cd9ed0a44c542c0db24b536964`, CI `47144226866`.
+- `Lemmylevni-1.1.7.1-Tam.zip` `c3c220dd6182010248ad126725a8d6ce796eeb6d468e011205a4923fe88388a6`.
 
 ### 1.1.7 (önceki)
 
@@ -197,6 +207,7 @@ Bu yollar testsiz değiştirilmez:
 | 1.1.6 | 1 Ara 2026 | Stabilite ve performans |
 | 1.1.7 RC1/RC2 | 2 Ara 2026 | Adaylar |
 | 1.1.7 | 3 Ara 2026 | OpenSR, XeFG tanılama, optik akış ve FSR4 düzeltmeleri, kurucu geri alma düzeltmesi |
+| 1.1.7.2 | 3 Ara 2026 | FG açıkken gizli 16 ms bekleme düzeltmesi (NR/F5/XeMFG/ANR kesintileri), XeMFG kalıcı kopma kurtarması, GUIDE-HEALTH tanılaması |
 | 1.1.7.1 | 3 Ara 2026 | NR geçiş kilidi, NGX use-after-free, MFG Unlocker 1.7.3, FSR-FG 4.0.2, upstream oyun ve Vulkan düzeltmeleri, kurucu kurtarma testi |
 
 ## 15. Gelecekteki ajanların kuralları

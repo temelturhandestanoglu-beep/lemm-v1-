@@ -10,29 +10,29 @@ Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rend
 
 Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
 
-## Güncel sürüm: 1.1.7.1 (taslak ön sürüm)
+## Güncel sürüm: 1.1.7.2 (taslak ön sürüm)
 
 | Ne | Nerede |
 |---|---|
-| Tam paket, kaynak ZIP, OKU, dosya listesi, SHA256SUMS | Release **`lemmylevni-1.1.7.1`** (taslak, prerelease; yayımlamayı depo sahibi yapar): https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.7.1 |
-| Kaynak (git) | Dal **`kaynak/1.1.7.1`** = commit `a3f52507fe59c2525579ab1c5d38b19e4163c910`, tree `3bcaca85ceef48cd9ed0a44c542c0db24b536964` |
-| Geliştirme dalı | `work/lemmylevni-1.1.7.1` (sonraki sürüm `kaynak/1.1.7.1`'den yeni `work/` dalıyla açılır, bkz. `AGENTS.md`) |
-| Test durumu | CI derlemesi, paket mührü, 4 Windows kurucu yolu (kur, tekrar kur, geri al), model sahipliği 22/22, kurucu kesinti/kurtarma 16/16, birim testleri ve köprü regresyonları geçti. **Fiziksel GPU ve oyun testi yapılmadı.** |
+| Tam paket, kaynak ZIP, OKU, dosya listesi, SHA256SUMS | Release **`lemmylevni-1.1.7.2`** (taslak, prerelease; yayımlamayı depo sahibi yapar): https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.7.2 |
+| Kaynak (git) | Dal **`kaynak/1.1.7.2`** = commit `ea3f4cb3966242bea87a2a82ae680a77571aac33`, tree `0bc530d38c4f10332a7af558b2a2495329cc314b` |
+| Geliştirme dalı | `work/lemmylevni-1.1.7.2` (sonraki sürüm `kaynak/1.1.7.2`'den yeni `work/` dalıyla açılır) |
+| Test durumu | CI: derleme, paket mührü, 4 Windows kurucu yolu, kurtarma, model sahipliği 22/22, 53 CPU grubu, NR bekleme 8/8 ve XeMFG kurtarma 7/7 (RED 1.1.7.1'de) geçti. Taslak indirilip 25 denetimle doğrulandı. **Fiziksel GPU ve oyun testi yapılmadı.** |
 
-1.1.7.1 ile gelenler (1.1.7'ye göre):
-- NR motor geçişi: kalıcı hata almış Daniel arka ucu artık Mochizuki'ye geçişi, NR'yi kapatmayı ve NR talebini bırakmayı engellemiyor.
-- MFG Unlocker 1.7.2 → 1.7.3 (XeMFG'nin 2x'te takılması düzeltildi).
-- FSR Frame Generation 4.0.1 → 4.0.2 ve FidelityFX yükleyici 2.3.0.4555 (AMD FidelityFX SDK 2.4.0).
-- Upstream OptiScaler düzeltmeleri: NGX tutamak use-after-free, 0x0 swapchain, Vulkan DLSSG kuyrukları; Phantom Blade Zero, Hellraiser: Revival ve Metro Redux oyun ayarları.
-- F5/NR zamanlama kaydına kılavuz kaynağı ve Present bekleme bütçesi eklendi (davranış değişmedi).
-- Sürüm kimliği 1.1.7.1 (dört parçalı sürümü runtime da kabul ediyor).
+1.1.7.2 ile gelenler (1.1.7.1'e göre):
+- FG açıkken önceki kareyi bekleme süresi gizlice 16 ms'ydi; aşılınca NR ve kılavuz karesi atlanıyor, NR/F5 geçmişi sıfırlanıyor, XeFG birkaç kare üretmiyor, ANR duraklıyordu. Artık FG açıkken de varsayılan en çok 100 ms bekleniyor (menüden değiştirilebilir).
+- Tek bir SetEnabled hatası XeMFG'yi oturum boyunca kapatıyordu; artık onaylı kapatma ve sınırlı yeniden deneme ile kurtarılıyor.
+- `GUIDE-HEALTH-1172` log satırı ve ölçüm özetinde XeMFG/ANR sayaçları.
 
-Ayrıntı: release içindeki `1.1.7.1-OKU.md`.
+Açık: DX12 son görüntü yolunda FG açıkken her karede GPU tamamlanması bekleniyor (XeFG ve ANR). Plan: Claude projesi `claude/lemmylevni-dx12-tamamlanma-beklemesi-arastirma.md` ve `-anr-ek.md` (1.1.7.3, varsayılan kapalı deneysel seçenek).
+
+Ayrıntı: release içindeki `1.1.7.2-OKU.md`.
 
 ## Önceki sürümler
 
 | Sürüm | Kaynak dalı | Release | Not |
 |---|---|---|---|
+| 1.1.7.1 | `kaynak/1.1.7.1` (`a3f52507`) | `lemmylevni-1.1.7.1` | Release taslak durumda; yayımlanmadı |
 | 1.1.7 | `kaynak/1.1.7` (`cc654188`) | `lemmylevni-1.1.7` | Release taslak durumda; yayımlanmadı |
 | 1.1.6 | `kaynak/1.1.6` (`401258c2`) | `lemmylevni-1.1.6` | Etiket yanlışlıkla `ana` commit'ine (`eca534c7`) bağlı; kaynak için dalı kullanın |
 | 1.1.5 | `kaynak/1.1.5` (`b885f390`) | `lemmylevni-1.1.5` | Etiket doğru commit'te |
