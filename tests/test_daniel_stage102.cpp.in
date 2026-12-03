@@ -141,7 +141,7 @@ struct DanielNrBackend {
         std::atomic<bool> background=false;std::recursive_mutex mutex;std::atomic<bool> exiting{false};
         std::atomic<bool> resetRequested=false;std::atomic<ID3D12CommandList*> watched{nullptr};
         bool recreate=false,destroyFailed=false;uint64_t nextFence=0; FixtureFence actualFence; Ptr<FixtureFence> fence{&actualFence};
-        bool recordDeferred=false,stopped=false,broken=false,reset=true;
+        bool recordDeferred=false,stopped=false,broken=false,reset=true,deviceLost=false;
         std::chrono::steady_clock::time_point retryAfter{},lastFrame{},fastRetryAfter{};
         NrFrameReceipt last;const char* status="";
         ID3D12Device actual;ID3D12CommandQueue ownedQueue;
