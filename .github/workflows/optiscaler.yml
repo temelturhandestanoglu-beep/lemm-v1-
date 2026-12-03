@@ -2,7 +2,7 @@ name: OptiScaler.dll (Lemmylevni 1.4.6)
 on:
   push:
     branches-ignore: ['work/1.5.5-stabilite']
-    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml', 'tests/test_installer_windows117.py']
+    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml', 'tests/test_installer_windows117.py', 'tests/installer_model_ownership117.ps1', 'tests/check_model_ownership117.py']
   workflow_dispatch:
 permissions:
   contents: write
