@@ -61,7 +61,8 @@ def compose(repo, read):
             if depth == 0:
                 entry = table[table.index('{') + 1:-1][start:i + 1]
                 if 'SkipD3D11FeatureLevelElevation' in entry:
-                    entries.append(entry)
+                    # Settings defaults need the whole Config host; only exes and quirks are exercised.
+                    entries.append(re.sub(r'\.defaults\s*=\s*\{[^{}]*\},\s*', '', entry))
     d3d = read('OptiScaler/hooks/D3D11_Hooks.cpp')
     signature = '    if (!(State::Instance().gameQuirks & GameQuirk::SkipD3D11FeatureLevelElevation))'
     first = block(d3d[d3d.index('static HRESULT hkD3D11CreateDevice('):], signature)

@@ -1025,30 +1025,15 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
     }
 
     // OptiScaler internal handling (SuperSampling or RayReconstruction)
-    // Reserve borrowed storage before backend callbacks can create a second context at the same address.
-    // Its incoming ID need not be initialized. An internally allocated handle stays private until publication.
-    auto* localHandle = *OutHandle;
-    const auto* borrowed = localHandle;
-    if (borrowed)
-    {
-        std::scoped_lock lock(handleRegistryMutex);
-        const Dx12HandleRecord reservation {Dx12HandleOwner::PendingLocal, InFeatureID, 0};
-        if (!HandleToFeature.try_emplace(borrowed, reservation).second)
-            return NVSDK_NGX_Result_FAIL_InvalidParameter;
-    }
+    // 1.1.7.1: the incoming *OutHandle is never read or reserved (it may point to a handle the game already
+    // released). The context owns its handle; it stays private until it is published here on success.
+    NVSDK_NGX_Handle* localHandle = nullptr;
     auto tryResult = TryCreateOptiFeature(InCmdList, InFeatureID, InParameters, &localHandle);
 
     if (tryResult == NVSDK_NGX_Result_Success)
     {
         RegisterDx12Handle(localHandle, InFeatureID, Dx12HandleOwner::Local);
         *OutHandle = localHandle;
-    }
-    else if (borrowed)
-    {
-        std::scoped_lock lock(handleRegistryMutex);
-        const auto it = HandleToFeature.find(borrowed);
-        if (it != HandleToFeature.end() && it->second.owner == Dx12HandleOwner::PendingLocal)
-            HandleToFeature.erase(it);
     }
 
     return tryResult;
