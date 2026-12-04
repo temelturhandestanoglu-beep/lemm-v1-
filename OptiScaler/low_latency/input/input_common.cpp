@@ -1816,7 +1816,8 @@ void InputCommon::update()
         // This is one session snapshot of configured/enabled schedulers, not a claim that they all sleep here.
         static std::atomic<uint64_t> inventoryGeneration { UINT64_MAX };
         const auto* fg = state.CurrentFG();
-        const uint64_t generation = fg ? fg->streamlineInputGeneration.Get() : 0;
+        // 1.1.8: OpenNR's FG keeps no input generation; the owner's identity marks a new session
+        const uint64_t generation = reinterpret_cast<uintptr_t>(fg);
         if (inventoryGeneration.exchange(generation, std::memory_order_relaxed) != generation)
         {
             const auto pacingMode = Config::Instance()->LemmylevniXeFgPacing.value_or_default();

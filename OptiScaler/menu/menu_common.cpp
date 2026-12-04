@@ -2906,7 +2906,7 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
 
             // A requested interpolation count is not a measured frame rate.
             // Retain only independently observed cadences and label their origin.
-            auto* dlssgOutput = state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
+            [[maybe_unused]] auto* dlssgOutput = state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
             // Observed FPS text (independent of requested interpolation count).
 
             const double bridgeGameFt = MenuCommon::BridgeGameFrameTime(now);
@@ -2954,18 +2954,7 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             }
 
             std::string dlssgRatePart;
-            if (dlssgOutput != nullptr)
-            {
-                const auto presented = dlssgOutput->PresentedSample(now);
-                dlssgRatePart = presented.fps ? StrFmt("FG sunum FPS (SDK): %.1f", *presented.fps)
-                                             : "FG sunum FPS (SDK): Ölçülemedi";
-                if (!presented.fps && presented.reason==PresentedRate::Reason::WarmingUp)
-                    dlssgRatePart += " (ölçüm başlıyor)";
-                else if (!presented.fps && presented.reason==PresentedRate::Reason::QueryFailed)
-                    dlssgRatePart += " (SDK sayacı alınamadı)";
-                else if (!presented.fps && presented.reason==PresentedRate::Reason::InvalidCount)
-                    dlssgRatePart += " (geçerli sunum sayısı yok)";
-            }
+            // 1.1.8: OpenNR's DLSSG output keeps no SDK presented-rate sample; nothing is shown for it
 
             struct OverlayLine
             {
@@ -11854,7 +11843,7 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
             if(Lemmylevni::UI::DrawFrameDropTrace(dropTrace,ctx.now))
                 ctx.config->FrameDropTraceEnabled=dropTrace;
             if(auto* xefg=dynamic_cast<XeFG_Dx12*>(ctx.state.currentFG)){
-                const auto requested=xefg->RequestedInterpolationCount();
+                const auto requested=static_cast<int>(xefg->GetInterpolatedFrameCount());
                 if(requested>=1&&requested<=5)report.requestedMultiplier=requested+1;
             }
             report.frameDropEnabled=&dropTrace;
