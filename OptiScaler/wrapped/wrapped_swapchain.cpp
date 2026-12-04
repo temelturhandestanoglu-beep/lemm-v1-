@@ -53,6 +53,11 @@
 
 #pragma intrinsic(_ReturnAddress)
 
+// 1.1.8: defined here since OpenNR's Streamline input took the place of the file that held it. Its old body released
+// the native motion-debug renderer's slots (never rendered into: RenderNative103 has no caller) and Lemmylevni's
+// Streamline/FG resize preparation, which OpenNR's FG does not have. Nothing is left to hold the resize.
+bool native::motion_debug::BeforeNativeResize103(IUnknown*) { return true; }
+
 // Used RenderDoc's wrapped object as referance
 // https://github.com/baldurk/renderdoc/blob/v1.x/renderdoc/driver/dxgi/dxgi_wrapped.cpp
 
