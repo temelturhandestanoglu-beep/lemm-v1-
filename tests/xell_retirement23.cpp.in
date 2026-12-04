@@ -490,13 +490,14 @@ void deviceScenario(const std::string& scenario) {
         }
         Vendor::failCreate=false;check(tech.init(&wrapped),"failed create prevented clean device retry");
     }
-    auto* expected= scenario=="device-native" || scenario=="device-owned-reshade" ? &wrapped:&native;
+    // 1.1.9 (#408): ReShade loaded by OptiScaler no longer keeps XeLL on the proxy layer: the real device, as always
+    auto* expected= scenario=="device-native" ? &wrapped:&native;
     auto* input=wrapper(tech.get_tech_context());
     check(input&&input->device==expected&&Vendor::live.at(input->real)==expected,
           "XeLL used a different device layer from the requested render owner");
     check(wrapped.refs==(expected==&wrapped?2:1)&&native.refs==(expected==&native?2:1),
           "XeLL selected-device ownership is not exactly one retained reference");
-    check(wrapped.unwrapQueries==(scenario=="device-owned-reshade"?0:Vendor::creates),
+    check(wrapped.unwrapQueries==Vendor::creates,
           "ReShade ownership policy selected the wrong unwrap branch");
     if(scenario=="device-two-instances"){
         ID3D12Device wrapped2,native2;wrapped2.original=&native2;XeLL other;
