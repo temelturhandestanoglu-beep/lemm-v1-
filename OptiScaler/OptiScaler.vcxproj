@@ -238,6 +238,14 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="framegen\nvngx\Nvngx_Combo.h" />
+    <ClInclude Include="framegen\openfg\OpenFG_Bridge.h" />
+    <ClInclude Include="framegen\openfg\OpenFG_Pacer.h" />
+    <ClInclude Include="framegen\openfg\OpenFG_StallWatch.h" />
+    <ClInclude Include="framegen\openfg\OpenFG_VkMulti.h" />
+    <ClInclude Include="framegen\openfg\OpenFG_VkGuides.h" />
+    <ClInclude Include="framegen\openfg\OpenFG_VkNative.h" />
+    <ClInclude Include="framegen\nvngx\Nvngx_OpenFG.h" />
+    <ClInclude Include="framegen\openfg\openfg_api.h" />
     <ClInclude Include="framegen\reprojection\swapchain\reprojectionSwapchain.h" />
     <ClInclude Include="fsr4\FSR4DriverProvider.h" />
     <ClInclude Include="fsr4\FSR4DriverProviderVk.h" />
@@ -663,6 +671,13 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="framegen\nvngx\Nvngx_Combo.cpp" />
+    <ClCompile Include="framegen\openfg\OpenFG_Bridge.cpp" />
+    <ClCompile Include="framegen\openfg\OpenFG_Pacer.cpp" />
+    <ClCompile Include="framegen\openfg\OpenFG_StallWatch.cpp" />
+    <ClCompile Include="framegen\openfg\OpenFG_VkMulti.cpp" />
+    <ClCompile Include="framegen\openfg\OpenFG_VkNative.cpp" />
+    <ClCompile Include="framegen\openfg\OpenFG_VkGuidesStub.cpp" />
+    <ClCompile Include="framegen\nvngx\Nvngx_OpenFG.cpp" />
     <ClCompile Include="framegen\reprojection\swapchain\reprojectionSwapchain.cpp" />
     <ClCompile Include="fsr4\FSR4DriverProvider.cpp" />
     <ClCompile Include="fsr4\FSR4DriverProviderVk.cpp" />

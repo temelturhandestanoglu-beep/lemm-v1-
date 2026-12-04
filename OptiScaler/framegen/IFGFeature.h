@@ -1,10 +1,6 @@
 #pragma once
 #include "SysUtils.h"
-#include <low_latency/LegacyFrameClock.h>
 #include <OwnedMutex.h>
-#include "FinalImageHistory.h"
-#include "StreamlineInputGeneration.h"
-static_assert(BUFFER_COUNT == fg::FinalImageHistory::SlotCount);
 #include <dxgi1_6.h>
 #include <flag-set-cpp/flag_set.hpp>
 
@@ -53,9 +49,6 @@ enum class FG_ResourceValidity : uint32_t
 
 class IFGFeature
 {
-    fg::FinalImageHistory _finalImageHistory;
-  public:
-    fg::FinalImageHistory& FinalImageHistory() { return _finalImageHistory; }
   protected:
     float _jitterX[BUFFER_COUNT] = {};
     float _jitterY[BUFFER_COUNT] = {};
@@ -70,6 +63,9 @@ class IFGFeature
     float _cameraRight[BUFFER_COUNT][3] {};    ///< The camera right normalized vector in world space.
     float _cameraForward[BUFFER_COUNT][3] {};  ///< The camera forward normalized vector in world space.
     float _meterFactor[BUFFER_COUNT] = {};
+    // ClipToPrevClip / PrevClipToClip as the game gives them (Streamline constants), zero when unknown; OpenFG reads them
+    float _clipToPrevClip[BUFFER_COUNT][16] {};
+    float _prevClipToClip[BUFFER_COUNT][16] {};
     double _ftDelta[BUFFER_COUNT] = {};
     UINT64 _interpolationWidth[BUFFER_COUNT] = {};
     UINT _interpolationHeight[BUFFER_COUNT] = {};
@@ -77,7 +73,6 @@ class IFGFeature
     std::optional<UINT> _interpolationTop[BUFFER_COUNT];
     UINT _reset[BUFFER_COUNT] = {};
 
-    LegacyLatency::FrameIds<BUFFER_COUNT> _legacyLatencyIds;
     UINT64 _frameCount = 0;
     UINT64 _lastDispatchedFrame = 0;
     UINT64 _lastFGFrame = 0;
@@ -105,19 +100,6 @@ class IFGFeature
     bool _reprojectionActive = false;
 
     bool CheckForRealObject(std::string functionName, IUnknown* pObject, IUnknown** ppRealObject);
-
-    template <typename T> void ReplaceWithRealObject(std::string functionName, T*& pObject)
-    {
-        IUnknown* realObject = nullptr;
-        if (!CheckForRealObject(functionName, pObject, &realObject))
-            return;
-
-        // The probe returns a borrowed pointer. Retain it before releasing its proxy.
-        realObject->AddRef();
-        pObject->Release();
-        pObject = static_cast<T*>(realObject);
-    }
-
     int GetDispatchIndex(UINT64& willDispatchFrame);
 
     // The frame's camera and the mouse input since its simulation start, for the reprojection of the presented frame
@@ -136,25 +118,15 @@ class IFGFeature
     virtual void Activate() = 0;
     virtual void Deactivate() = 0;
     virtual void DestroyFGContext() = 0;
-    // Legacy backends expose infallible destruction. Backends with checked
-    // retirement override this adapter so public input handles can be retried.
-    virtual bool TryDestroyFGContext()
-    {
-        DestroyFGContext();
-        return true;
-    }
     virtual bool ReleaseSwapchain(HWND hwnd) = 0;
-    virtual bool PrepareForResize103() { return true; }
     virtual bool Shutdown() = 0;
     virtual bool HasResource(FG_ResourceType type, int index = -1) = 0;
     virtual bool SetInterpolatedFrameCount(UINT interpolatedFrameCount) = 0;
     virtual std::optional<double> ReadGpuTime(void* commandQueue) { return std::nullopt; }
 
-    uint32_t LatencyFrameId(UINT64 frame) const { return _legacyLatencyIds.Resolve(frame); }
-    uint32_t ReserveLatencyFrameId() { return _legacyLatencyIds.ReserveNative(_frameCount + 1); }
     int GetIndex();
     int GetIndexWillBeDispatched();
-    UINT64 StartNewFrame(bool explicitFrameIdentity = false);
+    UINT64 StartNewFrame();
 
     bool IsResourceReady(FG_ResourceType type, int index = -1);
 
@@ -184,6 +156,7 @@ class IFGFeature
                          int index = -1);
     void SetCameraData(float cameraPosition[3], float cameraUp[3], float cameraRight[3], float cameraForward[3],
                        int index = -1);
+    void SetClipMatrices(const float clipToPrevClip[16], const float prevClipToClip[16], int index = -1);
     void SetFrameTimeDelta(double delta, int index = -1);
     void SetReset(UINT reset, int index = -1);
     void SetInterpolationRect(UINT64 width, UINT height, int index = -1);
@@ -207,6 +180,5 @@ class IFGFeature
     virtual const Reproject* GetReproject() const { return nullptr; };
     uint64_t GetLastTimeSinceSimStartNs() const { return _timeSinceSimStart; };
 
-    StreamlineInputGeneration streamlineInputGeneration;
     IFGFeature() {}
 };

@@ -177,12 +177,6 @@ void UpscalerInputsDx11wDx12::UpscaleStart(NVSDK_NGX_Parameter* InParameters, IF
     ID3D12Resource* paramDepth = cache->CurrentDepth().Dx12Resource;
 
     auto cmdList = fg->GetUICommandList();
-    if (cmdList == nullptr)
-    {
-        LOG_ERROR("Dx11wDx12 FG input skipped: UI command list unavailable");
-        Hudfix_Dx11::SetSkipStatus(false);
-        return;
-    }
 
     if (paramVelocity != nullptr)
     {

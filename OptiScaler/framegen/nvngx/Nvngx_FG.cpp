@@ -14,6 +14,7 @@
 #include "Nvngx_FFX.h"
 #include "Nvngx_Combo.h"
 #include "Nvngx_Daniel.h"
+#include "Nvngx_OpenFG.h"
 #include <imgui/ImGuiNotify.hpp>
 #include <nvsdk_ngx_vk.h>
 
@@ -67,6 +68,10 @@ IFGNvngx* Nvngx_FG::getProvider()
         _provider = std::make_unique<Nvngx_Custom>(State::Instance().activeFgNvngxCustom);
         break;
 
+    case FGNvngxReplacement::OpenFG:
+        _provider = std::make_unique<Nvngx_OpenFG>();
+        break;
+
     case FGNvngxReplacement::Daniel:
         _provider = std::make_unique<Nvngx_Daniel>();
         // Daniel has no fallback provider. Discovery can read or hash files
@@ -106,6 +111,8 @@ IFGNvngx* Nvngx_FG::getProvider()
                 return "Combo";
             case FGNvngxReplacement::Custom:
                 return "Custom";
+            case FGNvngxReplacement::OpenFG:
+                return "OpenFG";
             case FGNvngxReplacement::None:
             default:
                 return "???";

@@ -38,7 +38,7 @@ class DLSSG_Vk : public virtual IFGFeature_Vk, public DLSSG_Common
     void EnableFeatures(VkPhysicalDevice physicalDevice, VkDeviceCreateInfo& createInfo);
 
     bool Dispatch();
-    bool TagResources(int fIndex, const sl::FrameToken& frameToken);
+    bool TagResources(int fIndex);
 
   public:
     // IFGFeature

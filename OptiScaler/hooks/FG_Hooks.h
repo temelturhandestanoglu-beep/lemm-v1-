@@ -1,13 +1,8 @@
 #pragma once
 #include "SysUtils.h"
 #include <dxgi1_6.h>
-#include <cstdint>
-#include <memory>
 
 #include "Hook_Utils.h"
-
-class QueueIdleSet;
-struct ID3D12CommandQueue;
 
 class FGHooks
 {
@@ -22,20 +17,6 @@ class FGHooks
 
     // Registers a real FG swapchain created through FGHooks::CreateSwapChain*().
     static void SetFGSwapchain(IDXGISwapChain* pSwapChain, HWND hWnd);
-
-    struct HostQueueOwnership
-    {
-        std::shared_ptr<QueueIdleSet> queues;
-        std::uintptr_t swapchainIdentity = 0;
-    };
-
-    static HRESULT WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue = nullptr);
-    static HostQueueOwnership CaptureHostFGQueueOwnership(IUnknown* swapchain);
-    // Host only, after quiescing submissions: detach before binding another
-    // vtable. Keep the queues until retirement or restoration is certified.
-    static bool ResetHostFGHooks(IDXGISwapChain* retiring, HostQueueOwnership& detached);
-    static bool RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQueueOwnership& detached);
-    static bool HasFGHooks() { return o_FGSCPresent != nullptr; }
 
     // A swapchain for another window while the game's FG swapchain is still up on a visible window: an editor or
     // tool window (BeamNG's ImGui editor). FG stays on the game's window; a second FG context there crashes XeFG.
@@ -75,12 +56,13 @@ class FGHooks
     inline static PFN_Present1 o_FGSCPresent1 = nullptr;
     inline static PFN_Release o_FGRelease = nullptr;
     inline static PFN_GetFrameLatencyWaitableObject o_FGSCGetFrameLatencyWaitableObject = nullptr;
-    inline static bool _hookedXeFGExtras = false, _hookedWaitable = false;
     inline static HWND _hwnd = nullptr;
     inline static IDXGISwapChain* _dx12InteropPresentSC = nullptr;
     inline static HWND _dx12InteropPresentHwnd = nullptr;
-    inline static thread_local bool _skipResize = false;
-    inline static thread_local bool _skipResize1 = false;
+    inline static bool _skipResize = false;
+    inline static bool _skipResize1 = false;
+    inline static bool _skipPresent = false;
+    inline static bool _skipPresent1 = false;
     inline static UINT _lastPresentFlags = 0;
     inline static double _lastFGFrameTime = -1.0;
     inline static std::shared_mutex _resizeMutex;

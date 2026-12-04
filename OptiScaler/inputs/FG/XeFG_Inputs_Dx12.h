@@ -7,7 +7,8 @@
 #include <shaders/camera_motion/CM_Dx12.h>
 #include <DirectXMath.h>
 
-namespace XeFGInputDetail
+// XeFG input: the game's libxess_fg calls feed the selected FG output
+class XeFGInputs
 {
     struct HookEntry
     {
@@ -15,12 +16,6 @@ namespace XeFGInputDetail
         PVOID function;
         PVOID target = nullptr;
     };
-}
-
-// XeFG input: the game's libxess_fg calls feed the selected FG output
-class XeFGInputs
-{
-    using HookEntry = XeFGInputDetail::HookEntry;
 
     // XeFG output: the game's own XeFG and XeLL run on OptiScaler's libraries, as they would without OptiScaler.
     // Like Override DLSSG Ratio, "Override XeFG Ratio" replaces the game's count (0 = off), within what the game's

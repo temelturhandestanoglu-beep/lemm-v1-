@@ -1,5 +1,4 @@
 #include "pch.h"
-#include <misc/GpuRetirement.h>
 #include "reprojectionSwapchain.h"
 
 #include <Util.h>
@@ -48,6 +47,57 @@ const GUID IID_IUnwrappedDXGISwapChain = {
     0xe8a33b4a, 0x1405, 0x424c, { 0xae, 0x88, 0xd, 0x3e, 0x9d, 0x46, 0xc9, 0x14 }
 };
 
+static ID3D12Fence* resizeFence = nullptr;
+static UINT64 resizeFenceValue = 0;
+static HANDLE resizeFenceEvent = nullptr;
+
+static void WaitForGPUIdle(IUnknown* object)
+{
+    if (State::Instance().currentD3D12Device == nullptr || object == nullptr)
+        return;
+
+    ID3D12CommandQueue* queue = nullptr;
+
+    if (object->QueryInterface(IID_PPV_ARGS(&queue)) == S_OK)
+    {
+        LOG_DEBUG("Command queue obtained for GPU idle wait");
+        queue->Release();
+    }
+
+    if (queue != nullptr && resizeFence != nullptr && resizeFenceEvent != nullptr)
+    {
+        if (State::Instance().currentD3D12Device != nullptr)
+        {
+            if (resizeFence != nullptr)
+            {
+                resizeFence->Release();
+                resizeFence = nullptr;
+            }
+
+            if (resizeFenceEvent != nullptr)
+            {
+                CloseHandle(resizeFenceEvent);
+                resizeFenceEvent = nullptr;
+            }
+
+            State::Instance().currentD3D12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&resizeFence));
+            resizeFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+        }
+
+        LOG_DEBUG("Waiting for GPU to finish before resizing buffers");
+
+        resizeFenceValue++;
+        queue->Signal(resizeFence, resizeFenceValue);
+
+        if (resizeFence->GetCompletedValue() < resizeFenceValue)
+        {
+            resizeFence->SetEventOnCompletion(resizeFenceValue, resizeFenceEvent);
+            // Max 5 sec
+            auto waitResult = WaitForSingleObject(resizeFenceEvent, 5000);
+            LOG_DEBUG("WaitForSingleObject result: {:X}", waitResult);
+        }
+    }
+}
 
 #ifdef DXGI_DEBUG_ENABLED
 void ReportDXGILiveObjects()
@@ -124,19 +174,33 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     return presentResult;
 }
 
-ReprojectionDXGISwapChain::ReprojectionDXGISwapChain(IDXGISwapChain* real, ID3D12CommandQueue* queue, HWND hWnd, UINT flags,
+ReprojectionDXGISwapChain::ReprojectionDXGISwapChain(IDXGISwapChain* real, IUnknown* pDevice, HWND hWnd, UINT flags,
                                                      bool isUWP)
-    : _real(real), _idleQueue(queue), _handle(hWnd), _refcount(1), _uwp(isUWP)
+    : _real(real), _device(pDevice), _handle(hWnd), _refcount(1), _uwp(isUWP)
 {
     _id = ++scCount;
     _lastFlags = flags;
 
     _real->QueryInterface(IID_PPV_ARGS(&_real1));
-    _real->QueryInterface(IID_PPV_ARGS(&_real2));
-    _real->QueryInterface(IID_PPV_ARGS(&_real3));
-    _real->QueryInterface(IID_PPV_ARGS(&_real4));
+    if (_real1 != nullptr)
+        _real1->Release();
 
-    LOG_INFO("{} created, real: {:X}", _id, (UINT64) real);
+    _real->QueryInterface(IID_PPV_ARGS(&_real2));
+    if (_real2 != nullptr)
+        _real2->Release();
+
+    _real->QueryInterface(IID_PPV_ARGS(&_real3));
+    if (_real3 != nullptr)
+        _real3->Release();
+
+    _real->QueryInterface(IID_PPV_ARGS(&_real4));
+    if (_real4 != nullptr)
+        _real4->Release();
+
+    _real->AddRef();
+    auto refCount = _real->Release();
+
+    LOG_INFO("{} created, real: {:X}, refCount: {}", _id, (UINT64) real, refCount);
 }
 
 ReprojectionDXGISwapChain::~ReprojectionDXGISwapChain() {}
@@ -247,23 +311,6 @@ ULONG STDMETHODCALLTYPE ReprojectionDXGISwapChain::Release()
 
     if (ret == 0)
     {
-        // The swap chain owns the output textures still referenced by SC draws.
-        // A timeout transfers wrapper ownership to the fence predicate.
-        const HRESULT idle = _retired ? _idleQueue.Poll() : _idleQueue.Wait();
-        if (FAILED(idle) && idle != DXGI_ERROR_DEVICE_REMOVED)
-        {
-            _retired = true;
-            InterlockedIncrement(&_refcount);
-            DeferredRelease::EnqueueWhen([this] {
-                const auto result = _idleQueue.Poll();
-                return SUCCEEDED(result) || result == DXGI_ERROR_DEVICE_REMOVED;
-            }, [this] { Release(); });
-            return 0;
-        }
-        SAFE_RELEASE(_real4);
-        SAFE_RELEASE(_real3);
-        SAFE_RELEASE(_real2);
-        SAFE_RELEASE(_real1);
         auto refCount = _real->Release();
 
         LOG_DEBUG("Real swapchain released, refCount: {}", refCount);
@@ -311,7 +358,7 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::Present(UINT SyncInterval, 
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
-        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _idleQueue.Queue(), _handle, _uwp);
+        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp);
     }
     else
     {
@@ -352,8 +399,7 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::GetDesc(DXGI_SWAP_CHAIN_DES
 HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height,
                                                                    DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
-    const auto idle = _idleQueue.Wait();
-    if (FAILED(idle)) return idle;
+    WaitForGPUIdle(_device);
 
     _lastFlags = SwapChainFlags;
     auto result = _real->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
@@ -411,7 +457,7 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::Present1(UINT SyncInterval,
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
-        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _idleQueue.Queue(), _handle, _uwp);
+        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp);
     }
     else
     {
@@ -510,8 +556,7 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::ResizeBuffers1(UINT BufferC
                                                                     const UINT* pCreationNodeMask,
                                                                     IUnknown* const* ppPresentQueue)
 {
-    const auto idle = _idleQueue.Wait();
-    if (FAILED(idle)) return idle;
+    WaitForGPUIdle(_device);
 
     _lastFlags = SwapChainFlags;
     auto result = _real3->ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags);

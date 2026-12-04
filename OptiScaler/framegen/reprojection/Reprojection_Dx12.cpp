@@ -10,7 +10,19 @@
 
 void Reprojection_Dx12::ReleaseObjects()
 {
-    ReleasePresentCommandLists();
+    for (size_t i = 0; i < BUFFER_COUNT; i++)
+    {
+        SAFE_RELEASE(_uiCommandAllocator[i]);
+        SAFE_RELEASE(_uiCommandList[i]);
+        SAFE_RELEASE(_scCommandAllocator[i]);
+        SAFE_RELEASE(_scCommandList[i]);
+
+        _scCommandListResetted[i] = false;
+        _scAllocatorFenceValues[i] = 0;
+
+        _uiCommandListResetted[i] = false;
+        _uiAllocatorFenceValues[i] = 0;
+    }
 
     _renderUI.reset();
     _hudlessCompare.reset();
@@ -29,7 +41,7 @@ void Reprojection_Dx12::CreateObjects(ID3D12Device* InDevice)
 
     for (size_t i = 0; i < BUFFER_COUNT; i++)
     {
-        _scSlotUnavailable[i] = false;
+        _scCommandListResetted[i] = false;
         _scAllocatorFenceValues[i] = 0;
         _uiCommandListResetted[i] = false;
         _uiAllocatorFenceValues[i] = 0;
@@ -58,9 +70,10 @@ void Reprojection_Dx12::CreateObjects(ID3D12Device* InDevice)
         _scCommandList[i]->SetName(std::format(L"_scCommandList[{}]", i).c_str());
         _scCommandList[i]->Close();
 
-        if (_scFences[i] == nullptr)
+        if (_scFence == nullptr)
         {
-            InDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&_scFences[i]));
+            InDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&_scFence));
+            _scFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
         }
     }
 }
@@ -74,7 +87,7 @@ bool Reprojection_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12Com
     if (result == S_OK && swapChain)
     {
         auto reprojectionSwapchain =
-            new ReprojectionDXGISwapChain(realSwapchain, cmdQueue, desc->OutputWindow, 0, false);
+            new ReprojectionDXGISwapChain(realSwapchain, _device, desc->OutputWindow, 0, false);
 
         *swapChain = reprojectionSwapchain;
 
@@ -102,7 +115,7 @@ bool Reprojection_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12Co
 
     if (result == S_OK && swapChain)
     {
-        auto reprojectionSwapchain1 = new ReprojectionDXGISwapChain(realSwapchain1, cmdQueue, hwnd, 0, false);
+        auto reprojectionSwapchain1 = new ReprojectionDXGISwapChain(realSwapchain1, _device, hwnd, 0, false);
 
         *swapChain = reprojectionSwapchain1;
 
@@ -226,10 +239,6 @@ bool Reprojection_Dx12::Present()
     _reprojectionActive = IsActive();
 
     // 1. Dispatch custom UI and Hudless shaders
-    if (!SubmitUICommandList((UINT) fIndex))
-        return false;
-
-    SCRecording scCommands(*this, fIndex);
     if (Config::Instance()->FGDrawUIOverFG.value_or_default())
     {
         auto ui = GetResource(FG_ResourceType::UIColor, fIndex);
@@ -243,16 +252,8 @@ bool Reprojection_Dx12::Present()
             }
             else if (_renderUI->IsInit())
             {
-                UINT recordingSlot;
-                auto commandList = scCommands.Get(&recordingSlot);
-                if (commandList == nullptr)
-                    return false;
-                if (!_renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state,
-                                         recordingSlot, {}, scCommands.Resources()))
-                {
-                    scCommands.CancelEmpty();
-                    return false;
-                }
+                auto commandList = GetSCCommandList(fIndex);
+                _renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state);
             }
         }
     }
@@ -279,10 +280,7 @@ bool Reprojection_Dx12::Present()
             }
             else if (_reproject->IsInit())
             {
-                UINT recordingSlot;
-                auto commandList = scCommands.Get(&recordingSlot);
-                if (commandList == nullptr)
-                    return false;
+                auto commandList = GetSCCommandList(fIndex);
 
                 ReprojectionParams params {};
 
@@ -315,15 +313,30 @@ bool Reprojection_Dx12::Present()
                 _reproject->FilloutStruct(data, params);
                 _reproject->Dispatch((IDXGISwapChain3*) _swapChain, commandList, params, hudless->GetResource(),
                                      hudless->state, depth->GetResource(), depth->state, velocityResource,
-                                     velocityState, recordingSlot, &scCommands.Resources());
+                                     velocityState);
 
                 _reprojectionActive = !_reproject->IsBypassed();
             }
         }
     }
 
-    if (!scCommands.Submit())
-        return false;
+    // 2. Execute the populated command lists
+    if (_uiCommandListResetted[fIndex])
+    {
+        if (_uiCommandList[fIndex]->Close() == S_OK)
+            _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_uiCommandList[fIndex]);
+
+        _gameCommandQueue->Signal(_uiFence, _uiAllocatorFenceValues[fIndex]);
+        _uiCommandListResetted[fIndex] = false;
+    }
+
+    if (_scCommandListResetted[fIndex])
+    {
+        if (_scCommandList[fIndex]->Close() == S_OK)
+            _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_scCommandList[fIndex]);
+
+        _scCommandListResetted[fIndex] = false;
+    }
 
     // Returning false usually means "I didn't present, the caller still needs to call original Present",
     // which aligns with standard pass-through logic if you are purely injecting shaders before Present.

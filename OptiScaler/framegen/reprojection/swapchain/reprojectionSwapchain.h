@@ -2,7 +2,6 @@
 
 #include "SysUtils.h"
 #include <OwnedMutex.h>
-#include <misc/QueueIdle.h>
 #include <Config.h>
 
 #include "dxgi1_6.h"
@@ -13,7 +12,7 @@ using Microsoft::WRL::ComPtr;
 class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwapChain final : public IDXGISwapChain4
 {
   public:
-    ReprojectionDXGISwapChain(IDXGISwapChain* real, ID3D12CommandQueue* queue, HWND hWnd, UINT flags, bool isUWP);
+    ReprojectionDXGISwapChain(IDXGISwapChain* real, IUnknown* pDevice, HWND hWnd, UINT flags, bool isUWP);
     virtual ~ReprojectionDXGISwapChain();
 
     // implement IUnknown
@@ -79,8 +78,7 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwap
     HRESULT STDMETHODCALLTYPE SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size, void* pMetaData) override;
 
   private:
-    IDXGISwapChain* _real = nullptr; // transferred creation reference
-    // Each successful QueryInterface supplies its own retained reference.
+    IDXGISwapChain* _real = nullptr;
     IDXGISwapChain1* _real1 = nullptr;
     IDXGISwapChain2* _real2 = nullptr;
     IDXGISwapChain3* _real3 = nullptr;
@@ -91,8 +89,7 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwap
     LONG _refcount;
     UINT _lastFlags = 0;
 
-    QueueIdle _idleQueue;
-    bool _retired = false;
+    IUnknown* _device = nullptr;
 
     HWND _handle = nullptr;
 };

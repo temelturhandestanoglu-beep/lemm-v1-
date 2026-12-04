@@ -72,6 +72,8 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
     vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
 
     std::vector<uint32_t> used(familyCount, 0);
+    _gameQueuesAsked.assign(familyCount, 0);
+    _gameQueuesLeft.assign(familyCount, 0);
     _gameQueueFamily = UINT32_MAX;
 
     for (uint32_t i = 0; i < createInfo.queueCreateInfoCount; i++)
@@ -83,6 +85,9 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
 
         used[info.queueFamilyIndex] += info.queueCount;
 
+        if (info.flags == 0)
+            _gameQueuesAsked[info.queueFamilyIndex] = _gameQueuesLeft[info.queueFamilyIndex] = info.queueCount;
+
         // Games present from their graphics queue
         if (_gameQueueFamily == UINT32_MAX && info.flags == 0 &&
             (families[info.queueFamilyIndex].queueFlags & VK_QUEUE_GRAPHICS_BIT))
@@ -90,6 +95,10 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
             _gameQueueFamily = info.queueFamilyIndex;
         }
     }
+
+    for (uint32_t family = 0; family < familyCount; family++)
+        LOG_INFO("Queue family: {}, flags: {:X}, queues: {}, the game asked for: {}", family,
+                 (UINT) families[family].queueFlags, families[family].queueCount, used[family]);
 
     // Graphics and compute queues can always transfer
     auto caps = [](VkQueueFlags flags)
@@ -103,8 +112,9 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
     _queueCreateInfos.assign(createInfo.pQueueCreateInfos,
                              createInfo.pQueueCreateInfos + createInfo.queueCreateInfoCount);
 
-    // A family with enough free queues and the fewest capabilities beyond the needed ones
-    auto pickFamily = [&](const ExtraQueue& queue, uint32_t needed)
+    // A family with a free queue (or, fromGame, one of the game's it can spare) and the fewest capabilities beyond the
+    // needed ones
+    auto pick = [&](const ExtraQueue& queue, bool fromGame)
     {
         uint32_t picked = UINT32_MAX;
         int fewestExtra = INT_MAX;
@@ -113,7 +123,10 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
         {
             auto familyCaps = caps(families[family].queueFlags);
 
-            if ((familyCaps & queue.flags) != queue.flags || used[family] + needed > families[family].queueCount)
+            if ((familyCaps & queue.flags) != queue.flags)
+                continue;
+
+            if (fromGame ? _gameQueuesLeft[family] < 2 : used[family] >= families[family].queueCount)
                 continue;
 
             if (queue.present && !vkGetPhysicalDeviceWin32PresentationSupportKHR(physicalDevice, family))
@@ -129,29 +142,26 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
         return picked;
     };
 
-    // Consecutive queues of the same kind go to one family when one has room for all of them, Streamline uses its
-    // queues of a kind as consecutive ones of one family
-    uint32_t groupFamily = UINT32_MAX;
-    size_t groupEnd = 0;
-
-    for (size_t q = 0; q < _extraQueues.size(); q++)
+    for (auto& queue : _extraQueues)
     {
-        auto& queue = _extraQueues[q];
+        queue.family = pick(queue, false);
 
-        if (q >= groupEnd)
+        // Games asking for every queue (Detroit: Become Human): the highest of theirs in a family goes to the output,
+        // the game's calls for it get the highest one it keeps (hooks\Vulkan_Hooks.cpp, hkvkGetDeviceQueue)
+        if (queue.family == UINT32_MAX)
         {
-            groupEnd = q + 1;
+            queue.family = pick(queue, true);
 
-            while (groupEnd < _extraQueues.size() && _extraQueues[groupEnd].flags == queue.flags &&
-                   _extraQueues[groupEnd].present == queue.present)
+            if (queue.family != UINT32_MAX)
             {
-                groupEnd++;
+                queue.index = --_gameQueuesLeft[queue.family];
+                LOG_INFO("No free queue for flags: {:X}, present: {}, took the game's family: {}, index: {} (it keeps "
+                         "{} of {})",
+                         queue.flags, queue.present, queue.family, queue.index, _gameQueuesLeft[queue.family],
+                         _gameQueuesAsked[queue.family]);
+                continue;
             }
-
-            groupFamily = pickFamily(queue, (uint32_t) (groupEnd - q));
         }
-
-        queue.family = groupFamily != UINT32_MAX ? groupFamily : pickFamily(queue, 1);
 
         if (queue.family == UINT32_MAX)
         {
@@ -209,6 +219,31 @@ void IFGFeature_Vk::OnDeviceCreated(VkDevice device)
         if (queue.family != UINT32_MAX)
             vkGetDeviceQueue(device, queue.family, queue.index, &queue.queue);
     }
+}
+
+bool IFGFeature_Vk::GameQueueIndex(VkDevice device, uint32_t family, uint32_t& index) const
+{
+    if (device == VK_NULL_HANDLE || device != _device || family >= _gameQueuesLeft.size() ||
+        index < _gameQueuesLeft[family] || index >= _gameQueuesAsked[family])
+    {
+        return false;
+    }
+
+    index = _gameQueuesLeft[family] - 1;
+    return true;
+}
+
+std::vector<std::pair<uint32_t, uint32_t>> IFGFeature_Vk::SharedGameQueues() const
+{
+    std::vector<std::pair<uint32_t, uint32_t>> shared;
+
+    for (uint32_t family = 0; family < _gameQueuesLeft.size(); family++)
+    {
+        if (_gameQueuesLeft[family] < _gameQueuesAsked[family])
+            shared.emplace_back(family, _gameQueuesLeft[family] - 1);
+    }
+
+    return shared;
 }
 
 bool IFGFeature_Vk::OwnsQueue(VkQueue queue) const

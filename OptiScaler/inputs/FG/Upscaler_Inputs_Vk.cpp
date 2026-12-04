@@ -13,7 +13,7 @@
 using namespace OptiMath;
 
 static void SetResource(IFGFeature_Vk* fg, NVSDK_NGX_Parameter* parameters, const char* name, FG_ResourceType type,
-                        VkCommandBuffer cmdBuffer, IFeature_Vk* feature)
+                        VkCommandBuffer cmdBuffer, uint32_t width, uint32_t height)
 {
     NVSDK_NGX_Resource_VK* ngxResource = nullptr;
 
@@ -30,14 +30,8 @@ static void SetResource(IFGFeature_Vk* fg, NVSDK_NGX_Parameter* parameters, cons
     resource.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     resource.imageWidth = info.Width;
     resource.imageHeight = info.Height;
-    if (!UpscalerInputs::ReadCurrentFrameRegion(resource, *parameters, feature, type == FG_ResourceType::Depth) ||
-        resource.width == 0 || resource.height == 0 || resource.left >= info.Width || resource.top >= info.Height ||
-        resource.width > info.Width - resource.left || resource.height > info.Height - resource.top)
-        return;
-
-    // The optional flip shader currently reads its input starting at (0, 0).
-    if (Config::Instance()->FGResourceFlip.value_or_default() && (resource.left != 0 || resource.top != 0))
-        return;
+    resource.width = width;
+    resource.height = height;
     resource.cmdBuffer = cmdBuffer;
     resource.validity = FG_ResourceValidity::ValidNow;
 
@@ -92,8 +86,13 @@ void UpscalerInputsVk::UpscaleStart(VkCommandBuffer cmdBuffer, NVSDK_NGX_Paramet
     if (!fg->IsActive() && !fg->IsPaused())
         fg->Activate();
 
-    SetResource(fg, parameters, NVSDK_NGX_Parameter_MotionVectors, FG_ResourceType::Velocity, cmdBuffer, feature);
-    SetResource(fg, parameters, NVSDK_NGX_Parameter_Depth, FG_ResourceType::Depth, cmdBuffer, feature);
+    auto mvWidth = feature->LowResMV() ? feature->RenderWidth() : feature->TargetWidth();
+    auto mvHeight = feature->LowResMV() ? feature->RenderHeight() : feature->TargetHeight();
+
+    SetResource(fg, parameters, NVSDK_NGX_Parameter_MotionVectors, FG_ResourceType::Velocity, cmdBuffer, mvWidth,
+                mvHeight);
+    SetResource(fg, parameters, NVSDK_NGX_Parameter_Depth, FG_ResourceType::Depth, cmdBuffer, feature->RenderWidth(),
+                feature->RenderHeight());
 }
 
 void UpscalerInputsVk::UpscaleEnd(VkCommandBuffer cmdBuffer, const NVSDK_NGX_Resource_VK* output)

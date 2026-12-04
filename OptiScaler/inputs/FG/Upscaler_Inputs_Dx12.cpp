@@ -5,28 +5,23 @@
 #include <resource_tracking/ResTrack_dx12.h>
 #include "shaders/depth_scale/DS_Dx12.h"
 #include "MathUtils.h"
+#include <hooks/Streamline_Hooks.h>
 
 using namespace OptiMath;
 static DS_Dx12* DepthScale = nullptr;
 
-static bool SetCurrentFrameRegion(Dx12Resource& resource, const NVSDK_NGX_Parameter& parameters,
-                                  IFeature_Dx12* feature, bool depth)
+// The game's camera when it also feeds Streamline; the upscaler call carries none
+static bool GetStreamlineCamera(sl::Constants& out)
 {
-    if (!UpscalerInputs::ReadCurrentFrameRegion(resource, parameters, feature, depth))
+    if (!StreamlineHooks::isSetConstantsHooked())
         return false;
-    const bool lowResolution = depth || feature->LowResMV();
-    // Legacy resource flipping reads from origin and dispatches cached feature sizes.
-    // Do not tag a converted region that this optional path cannot produce correctly.
-    if (Config::Instance()->FGResourceFlip.value_or_default() &&
-        (resource.left != 0 || resource.top != 0 ||
-         (lowResolution && (resource.width != feature->RenderWidth() || resource.height != feature->RenderHeight()))))
-        return false;
-    if (resource.resource == nullptr)
-        return false;
-    const auto desc = resource.resource->GetDesc();
-    return desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && resource.width != 0 && resource.height != 0 &&
-           resource.left < desc.Width && resource.top < desc.Height &&
-           resource.width <= desc.Width - resource.left && resource.height <= desc.Height - resource.top;
+
+    const auto snapshot = StreamlineHooks::getSLConstantsSnapshot();
+    out = snapshot.constants;
+
+    return snapshot.frameIndex != UINT32_MAX && out.cameraNear != sl::INVALID_FLOAT &&
+           out.cameraFar != sl::INVALID_FLOAT && out.cameraFOV != sl::INVALID_FLOAT && out.cameraNear > 0.0f &&
+           out.cameraFar >= 0.0f && out.cameraFOV > 0.0f && std::isfinite(out.cameraNear + out.cameraFar + out.cameraFOV);
 }
 
 void UpscalerInputsDx12::Init(ID3D12Device* device)
@@ -67,11 +62,73 @@ void UpscalerInputsDx12::UpscaleStart(ID3D12GraphicsCommandList* InCmdList, NVSD
 
     auto fgConstants = UpscalerInputs::GetFGConstants(feature);
 
+    // FG takes device depth. Linear view depth (OpenRR, FSR-RR) goes to it as the reversed-Z depth of the game's
+    // camera, with the camera and flags the Streamline input would give; without a Streamline camera, of the
+    // default planes. Device depth is untouched.
+    const bool scaleDepth = Config::Instance()->FGEnableDepthScale.value_or_default();
+    bool linearDepth = !scaleDepth && feature->FGLinearDepth();
+    sl::Constants slCamera {};
+    const bool hasSlCamera = linearDepth && GetStreamlineCamera(slCamera);
+    bool infiniteDepth = false;
+
+    if (hasSlCamera)
+    {
+        camera.cameraNear = std::min(slCamera.cameraNear, slCamera.cameraFar);
+        camera.cameraFar = std::max(slCamera.cameraNear, slCamera.cameraFar);
+        camera.cameraVFov =
+            slCamera.cameraFOV < 4.0f ? slCamera.cameraFOV : GetRadiansFromDeg(slCamera.cameraFOV);
+
+        // Zero far is infinite; FSR-FG needs far above near even then, as on the Streamline input
+        infiniteDepth = camera.cameraNear == 0.0f;
+        if (infiniteDepth)
+        {
+            camera.cameraNear = camera.cameraFar;
+            camera.cameraFar = camera.cameraNear + 1.0f;
+        }
+    }
+    else if (linearDepth && camera.cameraNear < camera.cameraFar)
+    {
+        // GetCameraValues' order for reversed Z
+        std::swap(camera.cameraNear, camera.cameraFar);
+    }
+
+    const float zNear = std::min(camera.cameraNear, camera.cameraFar);
+    const float zFar = std::max(camera.cameraNear, camera.cameraFar);
+    linearDepth = linearDepth && zNear > 0.0f && std::isfinite(zFar) && zFar > zNear;
+
+    if (linearDepth)
+    {
+        fgConstants.flags |= FG_Flags::InvertedDepth;
+
+        if (infiniteDepth)
+            fgConstants.flags |= FG_Flags::InfiniteDepth;
+    }
+
+    // XeFG reads it when its swapchain is made, so a change shows the restart note in the menu. Set by
+    // IFeature::SetInitParameters, this only differs when the per-frame depth type disagrees with the one at creation.
+    if (const bool inverted = feature->DepthInverted() || linearDepth;
+        Config::Instance()->FGXeFGDepthInverted.value_or_default() != inverted)
+    {
+        Config::Instance()->FGXeFGDepthInverted = inverted;
+        Config::Instance()->SaveXeFG();
+    }
+
+    if (static bool loggedLinear = false; linearDepth != loggedLinear)
+    {
+        loggedLinear = linearDepth;
+        if (linearDepth)
+            LOG_INFO("FG: the upscaler's depth is linear, FG gets reversed-Z device depth (near {}, far {}, "
+                     "vertical FOV {}, camera from {})",
+                     zNear, infiniteDepth ? "infinite" : std::to_string(zFar), camera.cameraVFov,
+                     hasSlCamera ? "Streamline" : "the defaults");
+        else
+            LOG_INFO("FG: the upscaler's depth is device depth again");
+    }
+
     fg->EvaluateState(_device, fgConstants);
 
     // Not needed while FG or the option is off, its destructor defers the buffer release
-    if (DepthScale != nullptr &&
-        (!Config::Instance()->IsFGEnabled() || !Config::Instance()->FGEnableDepthScale.value_or_default()))
+    if (DepthScale != nullptr && (!Config::Instance()->IsFGEnabled() || (!scaleDepth && !linearDepth)))
     {
         delete DepthScale;
         DepthScale = nullptr;
@@ -89,6 +146,11 @@ void UpscalerInputsDx12::UpscaleStart(ID3D12GraphicsCommandList* InCmdList, NVSD
 
     auto aspectRatio = (float) feature->DisplayWidth() / (float) feature->DisplayHeight();
     fg->SetCameraValues(camera.cameraNear, camera.cameraFar, camera.cameraVFov, aspectRatio, camera.meterFactor);
+
+    if (hasSlCamera)
+        fg->SetCameraData(reinterpret_cast<float*>(&slCamera.cameraPos), reinterpret_cast<float*>(&slCamera.cameraUp),
+                          reinterpret_cast<float*>(&slCamera.cameraRight),
+                          reinterpret_cast<float*>(&slCamera.cameraFwd));
     fg->SetFrameTimeDelta(State::Instance().lastFGFrameTime);
     fg->SetMVScale(mvScaleX, mvScaleY);
     fg->SetJitter(jitterX, jitterY);
@@ -132,12 +194,15 @@ void UpscalerInputsDx12::UpscaleStart(ID3D12GraphicsCommandList* InCmdList, NVSD
                 D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
             setResource.validity = FG_ResourceValidity::ValidNow;
 
-            if (!SetCurrentFrameRegion(setResource, *InParameters, feature, false))
+            if (feature->LowResMV())
             {
-                LOG_WARN("Skipping FG: invalid or unsupported current motion-vector subrect");
-                fg->UpdateTarget();
-                fg->Deactivate();
-                return;
+                setResource.width = feature->RenderWidth();
+                setResource.height = feature->RenderHeight();
+            }
+            else
+            {
+                setResource.width = feature->TargetWidth();
+                setResource.height = feature->TargetHeight();
             }
 
             fg->SetResource(&setResource);
@@ -151,7 +216,7 @@ void UpscalerInputsDx12::UpscaleStart(ID3D12GraphicsCommandList* InCmdList, NVSD
         {
             auto done = false;
 
-            if (Config::Instance()->FGEnableDepthScale.value_or_default())
+            if (scaleDepth || linearDepth)
             {
                 if (DepthScale == nullptr)
                     DepthScale = new DS_Dx12("Depth Scale", _device);
@@ -162,26 +227,22 @@ void UpscalerInputsDx12::UpscaleStart(ID3D12GraphicsCommandList* InCmdList, NVSD
                 {
                     DepthScale->SetBufferState(InCmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-                    Dx12Resource setResource {};
-                    setResource.type = FG_ResourceType::Depth;
-                    setResource.cmdList = commandList;
-                    setResource.resource = DepthScale->Buffer();
-                    setResource.state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-                    setResource.validity = FG_ResourceValidity::UntilPresent;
-                    if (!SetCurrentFrameRegion(setResource, *InParameters, feature, true))
+                    const uint32_t mode = linearDepth ? (fg->IsInvertedDepth() ? 2 : 1) : 0;
+
+                    if (DepthScale->Dispatch(InCmdList, paramDepth, DepthScale->Buffer(), mode, zNear,
+                                             infiniteDepth ? 0.0f : zFar))
                     {
-                        LOG_WARN("Skipping FG: invalid or unsupported current scaled-depth subrect");
-                        fg->UpdateTarget();
-                        fg->Deactivate();
-                        return;
-                    }
-                    // The shader preserves pixel coordinates. Cover the region's far
-                    // edge, including its base, before XeFG receives the converted copy.
-                    if (DepthScale->Dispatch(InCmdList, paramDepth, DepthScale->Buffer(),
-                                             static_cast<UINT>(setResource.left + setResource.width),
-                                             setResource.top + setResource.height))
-                    {
+                        Dx12Resource setResource {};
+                        setResource.type = FG_ResourceType::Depth;
+                        setResource.cmdList = commandList;
+                        setResource.resource = DepthScale->Buffer();
+                        setResource.width = feature->RenderWidth();
+                        setResource.height = feature->RenderHeight();
+                        setResource.state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+                        setResource.validity = FG_ResourceValidity::UntilPresent;
+
                         fg->SetResource(&setResource);
+
                         done = true;
                     }
                 }
@@ -193,17 +254,11 @@ void UpscalerInputsDx12::UpscaleStart(ID3D12GraphicsCommandList* InCmdList, NVSD
                 setResource.type = FG_ResourceType::Depth;
                 setResource.cmdList = commandList;
                 setResource.resource = paramDepth;
+                setResource.width = feature->RenderWidth();
+                setResource.height = feature->RenderHeight();
                 setResource.state = (D3D12_RESOURCE_STATES) Config::Instance()->DepthResourceBarrier.value_or(
                     D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
                 setResource.validity = FG_ResourceValidity::ValidNow;
-
-                if (!SetCurrentFrameRegion(setResource, *InParameters, feature, true))
-                {
-                    LOG_WARN("Skipping FG: invalid or unsupported current depth subrect");
-                    fg->UpdateTarget();
-                    fg->Deactivate();
-                    return;
-                }
 
                 fg->SetResource(&setResource);
             }

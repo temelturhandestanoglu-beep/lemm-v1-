@@ -102,9 +102,6 @@ class Hudfix_Dx12
     static bool CreateBufferResourceWithSize(ID3D12Device* InDevice, ResourceInfo* InSource,
                                              D3D12_RESOURCE_STATES InState, ID3D12Resource** OutResource, UINT InWidth,
                                              UINT InHeight);
-    static bool PrepareCaptureBuffer(ID3D12Device* device, ID3D12GraphicsCommandList* cmdList,
-                                     ID3D12CommandQueue* fgQueue, ResourceInfo* source, UINT index, UINT width,
-                                     UINT height);
     static void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
                                 D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState);
 

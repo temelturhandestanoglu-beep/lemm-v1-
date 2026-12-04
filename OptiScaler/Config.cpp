@@ -190,6 +190,31 @@ bool Config::Reload(std::filesystem::path iniPath)
         // Frame Generation
         {
             FGEnabled.set_from_config(readBool("FrameGen", "Enabled"));
+            OpenFGEnabled.set_from_config(readBool("FrameGen", "OpenFGEnabled"));
+
+            if (auto preset = readString("FrameGen", "OpenFGPreset", true); preset == "a" || preset == "c")
+                OpenFGPreset.set_from_config(*preset == "a" ? 1 : 0);
+            OpenFGMaxGenerated.set_from_config(readInt("FrameGen", "OpenFGMaxGenerated"));
+            OpenFGOwnPacing.set_from_config(readBool("FrameGen", "OpenFGOwnPacing"));
+            OpenFGMultiplier.set_from_config(readInt("FrameGen", "OpenFGMultiplier"));
+            OpenFGAntiLagAt4X.set_from_config(readBool("FrameGen", "OpenFGAntiLagAt4X"));
+            OpenFGFrameBrake.set_from_config(readInt("FrameGen", "OpenFGFrameBrake"));
+            OpenFGAllowTearing.set_from_config(readBool("FrameGen", "OpenFGAllowTearing"));
+            OpenFGEvenSpacing.set_from_config(readBool("FrameGen", "OpenFGEvenSpacing"));
+            OpenFGEarlyStart.set_from_config(readBool("FrameGen", "OpenFGEarlyStart"));
+            OpenFGSpacingRatio.set_from_config(readFloat("FrameGen", "OpenFGSpacingRatio"));
+            OpenFGBrakeMargin.set_from_config(readFloat("FrameGen", "OpenFGBrakeMargin"));
+            OpenFGSharpWarp.set_from_config(readBool("FrameGen", "OpenFGSharpWarp"));
+            OpenFGUiRecompose.set_from_config(readBool("FrameGen", "OpenFGUiRecompose"));
+            OpenFGHdrPQ.set_from_config(readBool("FrameGen", "OpenFGHdrPQ"));
+            OpenFGEstimateCamera.set_from_config(readBool("FrameGen", "OpenFGEstimateCamera"));
+            OpenFGHdrPaperWhite.set_from_config(readFloat("FrameGen", "OpenFGHdrPaperWhite"));
+            OpenFGCubicWarp.set_from_config(readBool("FrameGen", "OpenFGCubicWarp"));
+            OpenFGReflectionGuard.set_from_config(readBool("FrameGen", "OpenFGReflectionGuard"));
+            OpenFGFinalImage.set_from_config(readBool("FrameGen", "OpenFGFinalImage"));
+            OpenFGVulkan.set_from_config(readBool("FrameGen", "OpenFGVulkan"));
+            OpenFGVulkanFinalImage.set_from_config(readBool("FrameGen", "OpenFGVulkanFinalImage"));
+            OpenFGVulkanNative.set_from_config(readBool("FrameGen", "OpenFGVulkanNative"));
             ExternalFrameGeneration.set_from_config(readBool("FrameGen", "External"));
             FGDebugView.set_from_config(readBool("FrameGen", "DebugView"));
 
@@ -217,6 +242,8 @@ bool Config::Reload(std::filesystem::path iniPath)
                     FGNvngxReplacement.set_from_config(FGNvngxReplacement::FFX);
                 else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "combo") == 0)
                     FGNvngxReplacement.set_from_config(FGNvngxReplacement::Combo);
+                else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "openfg") == 0)
+                    FGNvngxReplacement.set_from_config(FGNvngxReplacement::OpenFG);
                 else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "Daniel") == 0)
                 {
                     FGNvngxReplacement.set_from_config(FGNvngxReplacement::Daniel);
@@ -1482,6 +1509,38 @@ bool Config::SaveIni()
     // Frame Generation
     {
         ini.SetValue("FrameGen", "Enabled", GetBoolValue(Instance()->FGEnabled.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGEnabled", GetBoolValue(Instance()->OpenFGEnabled.value_for_config()).c_str());
+        if (auto preset = Instance()->OpenFGPreset.value_for_config(); preset.has_value())
+            ini.SetValue("FrameGen", "OpenFGPreset", *preset == 1 ? "A" : "C");
+        else
+            ini.SetValue("FrameGen", "OpenFGPreset", "auto");
+        ini.SetValue("FrameGen", "OpenFGMaxGenerated", GetIntValue(Instance()->OpenFGMaxGenerated.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGOwnPacing", GetBoolValue(Instance()->OpenFGOwnPacing.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGMultiplier", GetIntValue(Instance()->OpenFGMultiplier.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGAntiLagAt4X", GetBoolValue(Instance()->OpenFGAntiLagAt4X.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGFrameBrake", GetIntValue(Instance()->OpenFGFrameBrake.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGAllowTearing", GetBoolValue(Instance()->OpenFGAllowTearing.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGEvenSpacing", GetBoolValue(Instance()->OpenFGEvenSpacing.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGEarlyStart", GetBoolValue(Instance()->OpenFGEarlyStart.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGSpacingRatio", GetFloatValue(Instance()->OpenFGSpacingRatio.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGBrakeMargin", GetFloatValue(Instance()->OpenFGBrakeMargin.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGSharpWarp", GetBoolValue(Instance()->OpenFGSharpWarp.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGUiRecompose", GetBoolValue(Instance()->OpenFGUiRecompose.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGHdrPQ", GetBoolValue(Instance()->OpenFGHdrPQ.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGEstimateCamera",
+                     GetBoolValue(Instance()->OpenFGEstimateCamera.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGHdrPaperWhite",
+                     GetFloatValue(Instance()->OpenFGHdrPaperWhite.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGCubicWarp", GetBoolValue(Instance()->OpenFGCubicWarp.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGReflectionGuard",
+                     GetBoolValue(Instance()->OpenFGReflectionGuard.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGFinalImage",
+                     GetBoolValue(Instance()->OpenFGFinalImage.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGVulkan", GetBoolValue(Instance()->OpenFGVulkan.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGVulkanFinalImage",
+                     GetBoolValue(Instance()->OpenFGVulkanFinalImage.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGVulkanNative",
+                     GetBoolValue(Instance()->OpenFGVulkanNative.value_for_config()).c_str());
         ini.SetValue("FrameGen", "External",
                      GetBoolValue(Instance()->ExternalFrameGeneration.value_for_config()).c_str());
         ini.SetValue("FrameGen", "DebugView", GetBoolValue(Instance()->FGDebugView.value_for_config()).c_str());
@@ -1510,6 +1569,8 @@ bool Config::SaveIni()
                 FGNvngxReplacementString = "Combo";
             else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Daniel)
                 FGNvngxReplacementString = "Daniel";
+            else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::OpenFG)
+                FGNvngxReplacementString = "OpenFG";
             else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Custom &&
                      !State::Instance().fgNvngxCustom.empty())
                 FGNvngxReplacementString = State::Instance().fgNvngxCustom;
@@ -2741,6 +2802,10 @@ bool Config::IsFGEnabled() const
     // Force DMFG overrides the FG mode
     if (FGDLSSGForceDMFG.value_or_default() && State::Instance().activeFgOutput == FGOutput::DLSSG)
         return true;
+
+    // 1.1.8 (OpenNR): OpenFG on the FSR FG swapchain has its own switch; on the game's DLSS-FG the game's switch rules
+    if (State::Instance().openFgActive && State::Instance().activeFgOutput == FGOutput::FSRFG)
+        return OpenFGEnabled.value_or_default();
 
     if (FGFollowsGame())
         return State::Instance().dlssgInputGameEnabled;

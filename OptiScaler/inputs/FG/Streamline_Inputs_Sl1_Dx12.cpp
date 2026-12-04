@@ -1,8 +1,5 @@
 #include "pch.h"
-#include "StreamlineProjection.h"
-#include "StreamlineXeFGFrame.h"
 #include "Streamline_Inputs_Sl1_Dx12.h"
-#include <framegen/dlssg/DLSSG_Common.h>
 
 #include <Config.h>
 #include <magic_enum.hpp>
@@ -84,14 +81,6 @@ bool Sl1_Inputs_Dx12::setConstants(const sl1::Constants& constants, uint32_t fra
         hasLastConstants = true;
     }
 
-    // SL1 constants can arrive before the resource callback starts this output frame.
-    // Save by the game's explicit frame ID; a later cached replay must not relabel it.
-    if (frameIndex != 0 && id == 0)
-    {
-        if (auto* dlssg = dynamic_cast<DLSSG_Common*>(State::Instance().currentFG))
-            dlssg->SetTemporalCamera(frameIndex, constants);
-    }
-
     return applyConstants(constants, frameIndex, id);
 }
 
@@ -122,9 +111,6 @@ bool Sl1_Inputs_Dx12::applyConstants(const sl1::Constants& values, uint32_t fram
     if (config->FGAsync.value_or_default())
         fgConstants.flags |= FG_Flags::Async;
 
-    if (!IsTrue(data.orthographicProjection))
-        StreamlineProjection::Recover(data, IsTrue(data.depthInverted));
-    const bool infiniteDepth = StreamlineProjection::InfiniteFar(data.cameraNear, data.cameraFar);
     if (infiniteDepth)
         fgConstants.flags |= FG_Flags::InfiniteDepth;
 
@@ -165,8 +151,67 @@ bool Sl1_Inputs_Dx12::applyConstants(const sl1::Constants& values, uint32_t fram
         return true;
     }
 
-    if (infiniteDepth)
-        data.cameraFar = data.cameraNear + 1.f;
+    auto loadCameraMatrix = [&]()
+    {
+        if (IsTrue(data.orthographicProjection))
+            return false;
+
+        float projMatrix[4][4];
+        memcpy(projMatrix, &data.cameraViewToClip, sizeof(projMatrix));
+
+        const bool isEmptyOrIdentityMatrix = [&]()
+        {
+            float m[4][4] = {};
+            if (memcmp(projMatrix, m, sizeof(m)) == 0)
+                return true;
+
+            m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f;
+            return memcmp(projMatrix, m, sizeof(m)) == 0;
+        }();
+
+        if (isEmptyOrIdentityMatrix)
+            return false;
+
+        const double b = projMatrix[1][1];
+        const double c = projMatrix[2][2];
+        const double d = projMatrix[3][2];
+        const double e = projMatrix[2][3];
+
+        if (e < 0.0)
+        {
+            data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (d / c));
+            data.cameraFar = static_cast<float>(d / (c + 1.0));
+        }
+        else
+        {
+            data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (-d / c));
+            data.cameraFar = static_cast<float>(-d / (c - 1.0));
+        }
+
+        if (IsTrue(data.depthInverted))
+            std::swap(data.cameraNear, data.cameraFar);
+
+        data.cameraFOV = static_cast<float>(2.0 * std::atan(1.0 / b));
+        return true;
+    };
+
+    static bool dontRecalc = false;
+
+    LOG_TRACE("SL1 Camera from SL pre recalc near: {}, far: {}, frameIndex: {}, id: {}", data.cameraNear,
+              data.cameraFar, frameIndex, id);
+
+    if (!dontRecalc)
+        loadCameraMatrix();
+
+    if (!dontRecalc && (data.cameraNear < 0.0f || data.cameraFar < 0.0f))
+        dontRecalc = true;
+
+    infiniteDepth = false;
+    if (data.cameraNear != 0.0f && data.cameraFar == 0.0f)
+    {
+        infiniteDepth = true;
+        data.cameraFar = data.cameraNear + 1.0f;
+    }
 
     fgOutput->SetCameraValues(data.cameraNear, data.cameraFar, data.cameraFOV, data.cameraAspectRatio, 0.0f);
     fgOutput->SetJitter(data.jitterOffset.x, data.jitterOffset.y);
@@ -214,11 +259,6 @@ bool Sl1_Inputs_Dx12::reportCachedResource(const CachedTag& tag, ID3D12GraphicsC
     res.cmdList = cmdBuffer;
     res.width = tag.hasExtent ? tag.extent.width : desc.Width;
     res.height = tag.hasExtent ? tag.extent.height : desc.Height;
-    res.left = tag.hasExtent ? tag.extent.left : 0;
-    res.top = tag.hasExtent ? tag.extent.top : 0;
-    if (tag.hasExtent && !slxefg::ValidRect({ res.left, res.top, tag.extent.width, tag.extent.height },
-                                           desc.Width, desc.Height))
-        return false;
     res.state = static_cast<D3D12_RESOURCE_STATES>(tag.resource.state);
     res.validity = FG_ResourceValidity::UntilPresent;
 

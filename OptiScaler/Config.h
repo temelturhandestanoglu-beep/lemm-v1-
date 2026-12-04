@@ -1332,6 +1332,70 @@ class Config
     // OptiFG
     // Unset (auto) follows the game's DLSSG state when FG Input is DLSSG, use IsFGEnabled() to read
     CustomOptional<bool, SoftDefault> FGEnabled { false };
+    // ---- 1.1.8: OpenFG (from OpenNR v0.7.1) ----
+    // FGOutput=OpenFG on the FSR FG swapchain (inputs other than the game's DLSS-FG): its own on/off, on by default
+    CustomOptional<bool> OpenFGEnabled { true };
+    CustomOptional<int> OpenFGPreset { 0 }; // OfgPreset: 0 = C (FG Lite), 1 = A
+    // Most generated frames per real one offered to the game as its DLSS-FG: 2 (3X); 3..5 go through Streamline's
+    // own multi frame pacing, which holds the present ~200 ms per real frame on this route (Cyberpunk, RX 9070 XT)
+    CustomOptional<int> OpenFGMaxGenerated { 2 };
+    // With OpenFGMaxGenerated >= 3: OptiScaler presents and paces 4X and up itself (Streamline is told 2X), the
+    // OpenFG pacer under Streamline's swapchain (framegen/openfg/OpenFG_Pacer.h); false = Streamline's own MFG pacing
+    CustomOptional<bool> OpenFGOwnPacing { true };
+    // FG Input Upscaler / FSR FG (OpenFG on the FSR FG swapchain): output frames per real one, 2..6 (2X..6X). 3 and up
+    // at the swapchain's creation put the OpenFG pacer under the FFX swapchain (it presents the frames, FFX only feeds
+    // them); with it there the multiplier changes live, 2X included. Default 2: the FFX swapchain alone, as before
+    CustomOptional<int> OpenFGMultiplier { 2 };
+    // Anti-Lag 2's latency sleep (game thread, frame start) at OpenFG 4X and up: off by default there (test 15: the game
+    // thread stalled ~190 ms every few seconds at 4X with it on)
+    CustomOptional<bool> OpenFGAntiLagAt4X { false };
+    CustomOptional<int> OpenFGFrameBrake { 0 };
+    // Tearing on the pacer's presents (4X+): false = whole frames, the newest at each refresh above the refresh rate
+    CustomOptional<bool> OpenFGAllowTearing { true };
+    // 4X+ pacer: a real frame's span shortened only for a backlog of the pacer's own, not for the GPU still generating
+    // (GPU-bound: even spacing instead of a saw, the real frame a bit later). Read every real frame (live)
+    CustomOptional<bool> OpenFGEvenSpacing { true };
+    // 4X+ pacer: each generated frame marked done on its own, the first one presented as soon as it is done instead of
+    // after the last (the real frame comes (N - 1) x a generated frame's GPU time earlier; same spacing, same image)
+    CustomOptional<bool> OpenFGEarlyStart { true };
+    // 4X+ pacer with OpenFGEvenSpacing: the longest gap per real frame may be this many times the others
+    // (1 = even; 1.5 / 2: the real frame shows ~1 / ~2 ms sooner at 6X/58, a small saw). Read every real frame (live)
+    CustomOptional<float> OpenFGSpacingRatio { 1.0f };
+    // The frame brake's target (OpenFGFrameBrake 1/2): the GPU still busy this long with the previous frame when the
+    // game's next one comes (ms, 0.5..5)
+    CustomOptional<float> OpenFGBrakeMargin { 2.0f };
+    // Sharper generated frames (preset C): where both moved real frames agree, their blend by t without the DLSS-FG
+    // weights that mix the unmoved frames back in (runtime candidate_blend 0.25; no extra cost). Off by default: with a
+    // low base frame rate and fast motion it leaves trails, and it doubles reflections
+    CustomOptional<bool> OpenFGSharpWarp { false };
+    // Generated frames made from the moved HUD-less with the nearer real frame's UI over it (no HUD moving with the
+    // scene, no ghosted counters). Unset = auto: on when the game gives both a HUD-less and a UI texture
+    CustomOptional<bool> OpenFGUiRecompose { false };
+    // HDR (scRGB or HDR10) worked on in PQ as before 2026-11-14 (default: an SDR-like space, better frames)
+    CustomOptional<bool> OpenFGHdrPQ { false };
+    // No camera matrices from the game (FG Input Upscaler / FSR FG): the runtime fits ClipToPrevClip from depth + MVs
+    CustomOptional<bool> OpenFGEstimateCamera { true };
+    // HDR (scRGB / HDR10, SDR-like space): the game's paper white in nits, worked on as SDR white (default 200)
+    CustomOptional<float> OpenFGHdrPaperWhite { 200.0f };
+    // With OpenFGSharpWarp: where the moved frames agree, Catmull-Rom detail of the nearer frame (sharper, ~+0.02 ms at 1080p)
+    CustomOptional<bool> OpenFGCubicWarp { false };
+    // Reflections and other content the game's MVs do not move show once instead of twice: with OpenFGSharpWarp the
+    // areas the DLSS-FG weights turn down as a whole are left to them (runtime candidate_gate 0.02), and where both moved
+    // frames are taken but still differ (a mirror) the nearer one is used (candidate_pick 0.2); read when it is built.
+    // Only with OpenFGSharpWarp on: without it the DLSS-FG chain runs as is
+    CustomOptional<bool> OpenFGReflectionGuard { true };
+    // OpenFG with final-image NR (PresentWithoutUpscaler, games without an upscaler): FSR FG's swapchain takes the
+    // optical-flow motion and depth XeFG gets there
+    CustomOptional<bool> OpenFGFinalImage { false };
+    // OpenFG on the FSR FG swapchain of a Vulkan game (the game's device gets the runtime's features; OpenFGMultiplier
+    // 3..6 at its creation: OpenFG_VkMulti presents the extra frames between FFX's presents); off = FSR FG
+    CustomOptional<bool> OpenFGVulkan { false };
+    // OpenFG with final-image NR in a Vulkan game (OpenFGFinalImage too): a D3D12 child window over the game's, its
+    // frames presented and paced by the OpenFG pacer (2X..6X with OpenFGMultiplier)
+    CustomOptional<bool> OpenFGVulkanFinalImage { false };
+    // OpenFG on the game's own Vulkan swapchain without an upscaler: FSR FG's swapchain from the game's
+    // vkCreateSwapchainKHR, fed by Vulkan optical-flow guides; wins over OpenFGVulkanFinalImage
+    CustomOptional<bool> OpenFGVulkanNative { false };
     CustomOptional<bool> FGUseMutexForSwapchain { true };
     CustomOptional<bool> FGMakeMVCopy { true };
     CustomOptional<bool> FGMakeDepthCopy { true };

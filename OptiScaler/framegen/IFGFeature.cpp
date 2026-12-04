@@ -1,8 +1,5 @@
 #include "pch.h"
 #include "IFGFeature.h"
-#include "FgWarningLimiter.h"
-#include <chrono>
-#include <low_latency/LegacyLatency.h>
 #include <Config.h>
 #include <low_latency/input/input_common.h>
 #include <shaders/reproject/Reproject.h>
@@ -14,7 +11,7 @@ int IFGFeature::GetIndexWillBeDispatched()
     UINT64 df;
 
     auto diff = _frameCount - _lastDispatchedFrame;
-    if (LegacyLatency::Running() || diff > Config::Instance()->FGAllowedFrameAhead.value_or_default() || diff < 0 || _lastDispatchedFrame == 0)
+    if (diff > Config::Instance()->FGAllowedFrameAhead.value_or_default() || diff < 0 || _lastDispatchedFrame == 0)
     {
         // If current index has resources, skip to it
         if (HasResource(FG_ResourceType::Depth))
@@ -37,23 +34,14 @@ int IFGFeature::GetIndexWillBeDispatched()
     return (df % BUFFER_COUNT);
 }
 
-UINT64 IFGFeature::StartNewFrame(bool explicitFrameIdentity)
+UINT64 IFGFeature::StartNewFrame()
 {
-    LegacyLatency::CheckTimelineOwner();
     _frameCount++;
-    _legacyLatencyIds.Bind(_frameCount, LegacyLatency::FrameId());
 
-    if (!explicitFrameIdentity && (_lastDispatchedFrame == 0 || (_frameCount - _lastDispatchedFrame) > 2))
+    if (_lastDispatchedFrame == 0 || (_frameCount - _lastDispatchedFrame) > 2)
     {
-        if (_isActive)
-        {
-            static thread_local Lemmylevni::FgWarningLimiter frameJumpLog;
-            const auto now = std::chrono::steady_clock::now().time_since_epoch();
-            const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
-            if (const auto count = frameJumpLog.Note(nowMs); count)
-                LOG_WARN("Frame count jumped too much! _frameCount: {}, _lastDispatchedFrame: {}, count={}",
-                         _frameCount, _lastDispatchedFrame, *count);
-        }
+        LOG_WARN("Frame count jumped too much! _frameCount: {}, _lastDispatchedFrame: {}", _frameCount,
+                 _lastDispatchedFrame);
 
         _lastDispatchedFrame = _frameCount - 1;
     }
@@ -156,7 +144,7 @@ int IFGFeature::GetDispatchIndex(UINT64& willDispatchFrame)
     willDispatchFrame = _lastDispatchedFrame + 1; // By default render next one
 
     auto diff = _frameCount - _lastDispatchedFrame;
-    if (LegacyLatency::Running() || diff > Config::Instance()->FGAllowedFrameAhead.value_or_default() || diff < 0 || _lastDispatchedFrame == 0)
+    if (diff > Config::Instance()->FGAllowedFrameAhead.value_or_default() || diff < 0 || _lastDispatchedFrame == 0)
     {
         auto index = GetIndex();
 
@@ -206,7 +194,6 @@ void IFGFeature::SetFrameCount(UINT64 frameId)
     //    LOG_TRACE("Prevented setting frame count! Old: {}, New: {}", _frameCount, frameId);
     //}
 
-    LegacyLatency::ProcessTimeline().ExternalOwner(); // Game SDK IDs must never be remapped.
     _frameCount = frameId;
 }
 
@@ -251,6 +238,15 @@ void IFGFeature::SetCameraData(float cameraPosition[3], float cameraUp[3], float
     std::memcpy(_cameraUp[index], cameraUp, 3 * sizeof(float));
     std::memcpy(_cameraRight[index], cameraRight, 3 * sizeof(float));
     std::memcpy(_cameraForward[index], cameraForward, 3 * sizeof(float));
+}
+
+void IFGFeature::SetClipMatrices(const float clipToPrevClip[16], const float prevClipToClip[16], int index)
+{
+    if (index < 0)
+        index = GetIndex();
+
+    std::memcpy(_clipToPrevClip[index], clipToPrevClip, 16 * sizeof(float));
+    std::memcpy(_prevClipToClip[index], prevClipToClip, 16 * sizeof(float));
 }
 
 void IFGFeature::SetFrameTimeDelta(double delta, int index)
