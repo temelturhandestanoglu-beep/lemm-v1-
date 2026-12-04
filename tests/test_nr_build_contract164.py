@@ -121,8 +121,8 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
         focused_hashes = json.loads(focused.read_text())
         self.assertTrue(set(VERSION_INPUTS).issubset(focused_hashes))
         self.assertEqual(result['version_source_sha256'], {name: snapshot['files'][name] for name in VERSION_INPUTS})
-        self.assertEqual(result['pe_version']['file_version'], [1, 1, 9, 0])
-        self.assertEqual(result['pe_version']['product_version_string'], '1.1.9')
+        self.assertEqual(result['pe_version']['file_version'], [1, 1, 9, 1])
+        self.assertEqual(result['pe_version']['product_version_string'], '1.1.9.1')
         self.assertEqual(result['version_resource_tool_sha256'], hashlib.sha256(
             (self.tools / 'usr/lib/llvm-20/bin/llvm-rc').read_bytes()).hexdigest())
         self.assertEqual(result['compiled_translation_units'], 7)
