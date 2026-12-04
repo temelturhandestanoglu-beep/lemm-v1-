@@ -6,33 +6,7 @@
 
 int IFGFeature::GetIndex() { return (_frameCount % BUFFER_COUNT); }
 
-int IFGFeature::GetIndexWillBeDispatched()
-{
-    UINT64 df;
-
-    auto diff = _frameCount - _lastDispatchedFrame;
-    if (diff > Config::Instance()->FGAllowedFrameAhead.value_or_default() || diff < 0 || _lastDispatchedFrame == 0)
-    {
-        // If current index has resources, skip to it
-        if (HasResource(FG_ResourceType::Depth))
-        {
-            LOG_DEBUG("Skipping not presented frames! _frameCount: {}, _lastDispatchedFrame: {}", _frameCount,
-                      _lastDispatchedFrame);
-
-            df = _frameCount; // Set dispatch frame as new one
-        }
-        else
-        {
-            df = _lastDispatchedFrame + 1; // Render next one
-        }
-    }
-    else
-    {
-        df = _lastDispatchedFrame + 1; // Render next one
-    }
-
-    return (df % BUFFER_COUNT);
-}
+int IFGFeature::GetIndexWillBeDispatched() { return (NextDispatchFrame() % BUFFER_COUNT); }
 
 UINT64 IFGFeature::StartNewFrame()
 {
@@ -141,24 +115,39 @@ int IFGFeature::GetDispatchIndex(UINT64& willDispatchFrame)
     if (_frameCount == _lastDispatchedFrame)
         return -1;
 
-    willDispatchFrame = _lastDispatchedFrame + 1; // By default render next one
+    willDispatchFrame = NextDispatchFrame();
+
+    _lastDispatchedFrame = willDispatchFrame;
+    _lastFGFrame = State::Instance().fgLastFrame;
+
+    return (willDispatchFrame % BUFFER_COUNT);
+}
+
+// 1.1.9 (#392, janblade 0dbb14ce + 442fbed5, upstream 7c261a8c + 4a7795ae2): the "which frame is dispatched next" rule
+// in one place, so GetDispatchIndex and GetIndexWillBeDispatched pick the same slot (the latter looked at Depth only,
+// the dispatch at Depth/Velocity/UI/Hudless). The "diff < 0" tests were dead (unsigned).
+UINT64 IFGFeature::NextDispatchFrame()
+{
+    // Nothing dispatched since (re)activation: +1 would be frame 1 while the tagged frame is the current one, and XeFG
+    // needs the dispatched frame id to match it
+    if (_lastDispatchedFrame == 0)
+        return _frameCount;
+
+    auto frame = _lastDispatchedFrame + 1; // By default render next one
 
     auto diff = _frameCount - _lastDispatchedFrame;
-    if (diff > Config::Instance()->FGAllowedFrameAhead.value_or_default() || diff < 0 || _lastDispatchedFrame == 0)
+    if (diff > Config::Instance()->FGAllowedFrameAhead.value_or_default())
     {
         auto index = GetIndex();
 
         if (HasResource(FG_ResourceType::Depth, index) || HasResource(FG_ResourceType::Velocity, index) ||
             HasResource(FG_ResourceType::UIColor, index) || HasResource(FG_ResourceType::HudlessColor, index))
         {
-            willDispatchFrame = _frameCount; // Set dispatch frame as latest one
+            frame = _frameCount; // Set dispatch frame as latest one
         }
     }
 
-    _lastDispatchedFrame = willDispatchFrame;
-    _lastFGFrame = State::Instance().fgLastFrame;
-
-    return (willDispatchFrame % BUFFER_COUNT);
+    return frame;
 }
 
 bool IFGFeature::IsActive() { return _isActive || _waitingNewFrameData; }

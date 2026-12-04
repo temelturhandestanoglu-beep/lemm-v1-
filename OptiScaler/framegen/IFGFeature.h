@@ -115,6 +115,8 @@ class IFGFeature
     }
 
     int GetDispatchIndex(UINT64& willDispatchFrame);
+    // Shared by GetDispatchIndex and GetIndexWillBeDispatched so they pick the same slot
+    UINT64 NextDispatchFrame();
 
     // The frame's camera and the mouse input since its simulation start, for the reprojection of the presented frame
     // Depth and motion vector sizes are left to the caller
