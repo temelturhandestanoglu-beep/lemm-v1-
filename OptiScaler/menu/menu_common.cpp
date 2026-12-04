@@ -11752,11 +11752,8 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
                 ImGui::TextWrapped("FG açık veya kapalı: önceki NR ve kılavuz işi bu süreyi aşarsa o kare NR'siz ve kılavuzsuz gösterilir, NR kapanmaz. 4 saniye boyunca hiç yetişmezse NR eskisi gibi durur. Varsayılan 100 ms. (1.1.7.1'e kadar FG açıkken bu süre gizlice 16 ms idi.)");
             }
             ImGui::TextWrapped("Varsayılan kapalıdır. Açıldığında önceki NR işi bütçede bitmezse yeni kareye NR uygulanmaz. Kalite ayarları değişmez; NR/FG sürekliliği etkilenebilir. Bu sınır bütün GPU beklemelerini veya toplam gecikmeyi sınırlamaz.");
-            bool ordered=ctx.config->NrDx12OrderedGuides.value_or_default();
-            if(ImGui::Checkbox("DX12: kılavuzu GPU sırasıyla teslim et (deneysel)##Dx12Ordered1173",&ordered))
-                ctx.config->NrDx12OrderedGuides=ordered;
-            ImGui::TextWrapped("DirectX 12, F5 ve XeFG ya da ANR ile. Uygun karelerde tam GPU beklemesi yerine kuyruk sırası kullanılır."
-                               " Ara karelerde hareket veya HUD bozulursa kapat. Görüntü gerçek ekran kartında doğrulanmadı.");
+            // 1.1.8: the DX12 ordered guide hand-off (1.1.7.3, never released) went with Lemmylevni's FG hooks; OpenNR's
+            // FG reads the final image's guides on its own queue. NrDx12OrderedGuides stays readable and has no effect.
             int glWait=std::clamp(ctx.config->GlFgInputWaitMs.value_or_default(),0,33);
             if(ImGui::SliderInt("OpenGL XeFG: giriş meşgulse bekle (deneysel)##GlFgInputWait115",&glWait,0,33,"%d ms",ImGuiSliderFlags_AlwaysClamp))
                 ctx.config->GlFgInputWaitMs=glWait;
