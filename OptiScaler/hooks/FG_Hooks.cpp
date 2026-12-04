@@ -22,6 +22,7 @@
 #include <menu/menu_overlay_dx.h>
 #include <dlssnr/amd/AmdPreSr.h>
 #include <dlssnr/backend/Selector.h>
+#include <dlssnr/backend/LegacyFrameSource.h>
 
 #include <d3d12.h>
 #include <detours/detours.h>
@@ -419,6 +420,10 @@ void FGHooks::SetFGSwapchain(IDXGISwapChain* pSwapChain, HWND hWnd)
         _dx12InteropPresentHwnd = nullptr;
     }
 
+    // 1.1.9.1: the FG swapchain is the final image's NR source (FinalImageFrameGen -> AmdPresentExperimental::Render).
+    // Lemmylevni stamped it here until the 1.1.8 port replaced this file with OpenNR's; without the stamp
+    // FollowSource refused every frame (no source identity), so DX12 final-image NR and its FG guides never ran.
+    DlssNr::LegacyFrame::CreatedColor(pSwapChain);
     State::Instance().currentFGSwapchain = pSwapChain;
     State::Instance().currentSwapchain = pSwapChain;
 
@@ -868,6 +873,9 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
 
     if (result == S_OK)
     {
+        // 1.1.9.1: the NR source follows the new size and format (a new generation; a no-op on an unstamped chain)
+        DlssNr::LegacyFrame::ResizeColor(This);
+
         if (fg != nullptr)
         {
             State::Instance().fgChanged = true;
@@ -1118,6 +1126,9 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
 
     if (result == S_OK)
     {
+        // 1.1.9.1: the NR source follows the new size and format (a new generation; a no-op on an unstamped chain)
+        DlssNr::LegacyFrame::ResizeColor(This);
+
         if (fg != nullptr)
         {
             State::Instance().fgChanged = true;
