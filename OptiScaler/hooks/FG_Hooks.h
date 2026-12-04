@@ -59,8 +59,9 @@ class FGHooks
     inline static HWND _hwnd = nullptr;
     inline static IDXGISwapChain* _dx12InteropPresentSC = nullptr;
     inline static HWND _dx12InteropPresentHwnd = nullptr;
-    inline static bool _skipResize = false;
-    inline static bool _skipResize1 = false;
+    // Lemmylevni 1.03 (kept over OpenNR's version): the recursion guards belong to the resizing thread
+    inline static thread_local bool _skipResize = false;
+    inline static thread_local bool _skipResize1 = false;
     inline static bool _skipPresent = false;
     inline static bool _skipPresent1 = false;
     inline static UINT _lastPresentFlags = 0;

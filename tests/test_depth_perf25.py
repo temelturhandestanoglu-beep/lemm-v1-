@@ -31,7 +31,8 @@ CASES = (
     "descriptor-rearm", "unrelated-fence-no-reuse",
     "caller-off", "caller-null", "caller-target", "caller-feature", "caller-runtime", "caller-no-provider",
     "caller-foreign", "caller-interop", "caller-no-owner", "caller-alias",
-    "caller-dlssg", "caller-anr", "caller-daniel",
+    # 1.1.8: caller-dlssg/anr/daniel retired; they checked the provider label of the DX12 ordered-guide log,
+    # which went with Lemmylevni's FG hooks (tests/RETIRED-1.1.8.md)
     "unsubmitted-list", "unforwarded-guide-discard", "held-guide-no-overwrite", "idle-cleanup",
 )
 MUTATIONS = {
@@ -86,15 +87,13 @@ def native_unit(repo):
 
     menu = sources[PATHS[4]].decode()
     fn = menu[menu.index("void MenuOverlayDx::FinalImageFrameGen("):]
-    qualification = between(fn, "    if (state.swapchainInteropApi", "    // This is a real native outer source entry")
+    # 1.1.8 (OpenNR's FinalImageFrameGen with Lemmylevni's scene depth kept): the eligibility and the source
+    # qualification come first, then the depth tracking before NR's Render, then the disabled path.
+    qualification = between(fn, "    if (state.swapchainInteropApi", "    // The game's queue: XeFG runs")
     eligibility = between(fn, "    if (!AmdPresentExperimental::IsTarget() ||", "        auto settings =")
-    tracking = between(fn, "        const bool depthRequested=", "        AmdPresentExperimental::LayerInput")
+    tracking = between(fn, "        const bool depthRequested", "        ready = AmdPresentExperimental::Render(")
     disabled = between(fn[fn.index("        ready = AmdPresentExperimental::Render("):], "    else\n    {", "    if (!xefg)")
-    # The later guide diagnostics are outside this depth probe's extraction.
-    # Observe their already-computed provider label, with explicit caller cases,
-    # instead of erasing the real expression or suppressing its unused warning.
-    caller = (qualification + eligibility + tracking + "        output = sceneDepth.Source(queue);\n    }\n" +
-              disabled + "\n        observedProvider=providerName;\n")
+    caller = (qualification + eligibility + tracking + "        output = sceneDepth.Source(queue);\n    }\n" + disabled)
     legacy = (TESTS / "depth_perf24_native.cpp.in").read_text()
     caller_fixture = between(legacy, "// Execute the real native source guard", "bool callerTest(")
     caller_fixture = substitute_once(caller_fixture, "// @NATIVE_CALLER@", caller)

@@ -39,7 +39,7 @@ jobs:
           python3 tests/test_amd_replacements117.py
           python3 tests/test_backend_migration117.py
           python3 tests/test_reno_pass_menu117.py
-          python3 tests/test_fg_tag_reject_log116.py
+          # 1.1.8: test_fg_tag_reject_log116 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 tests/test_nr_handover1171.py --out "$RUNNER_TEMP/nr-handover" --mode red
           python3 tests/test_nr_handover1171.py --out "$RUNNER_TEMP/nr-handover" --mode green
           python3 tests/test_nr_profile135.py
@@ -49,33 +49,32 @@ jobs:
           python3 tests/test_overlay_swapchain1171.py
           python3 tests/test_game_configs1171.py --baseline cc654188094b8a3e995bb6cb77f25e6bbf8b73cd
           python3 tests/test_game_configs1171.py
-          g++ -std=c++20 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
-            tests/dynamic_mfg_invariants1171.cpp -o "$RUNNER_TEMP/dynamic_mfg_invariants" && "$RUNNER_TEMP/dynamic_mfg_invariants"
+          # 1.1.8: dynamic_mfg_invariants1171 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           # 1.1.7.2: RED on the 1.1.7.1 source (a3f52507), GREEN on this commit.
           base=a3f52507fe59c2525579ab1c5d38b19e4163c910
           git show "$base:OptiScaler/dlssnr/amd/PresentExperimental.h" > "$RUNNER_TEMP/pe1171.h"
           git show "$base:OptiScaler/framegen/xefg/XeFG_Dx12.cpp" > "$RUNNER_TEMP/xefg1171.cpp"
           python3 tests/test_nr_guide_wait1172.py --out "$RUNNER_TEMP/guide-wait" --mode red --source "$RUNNER_TEMP/pe1171.h"
           python3 tests/test_nr_guide_wait1172.py --out "$RUNNER_TEMP/guide-wait" --mode green
-          python3 tests/test_xefg_admission_recovery1172.py --out "$RUNNER_TEMP/xefg-recovery" --mode red --source "$RUNNER_TEMP/xefg1171.cpp"
-          python3 tests/test_xefg_admission_recovery1172.py --out "$RUNNER_TEMP/xefg-recovery" --mode green
+          # 1.1.8: test_xefg_admission_recovery1172 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           base=ea3f4cb3966242bea87a2a82ae680a77571aac33
           git show "$base:OptiScaler/menu/menu_overlay_dx.cpp" > "$RUNNER_TEMP/overlay1172.cpp"
           git show "$base:OptiScaler/dlssnr/amd/PresentExperimental.h" > "$RUNNER_TEMP/pe1172.h"
           git show "$base:OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp" > "$RUNNER_TEMP/dlssg1172.cpp"
-          python3 tests/test_dx12_ordered_guides1173.py --mode red --source "$RUNNER_TEMP/overlay1172.cpp"
-          python3 tests/test_dx12_ordered_guides1173.py --mode green
+          # 1.1.8: test_dx12_ordered_guides1173 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 tests/test_ordered_completion1173.py --mode red --source "$RUNNER_TEMP/pe1172.h"
           python3 tests/test_ordered_completion1173.py --mode green
           python3 tests/test_present_guide_safety.py --out "$RUNNER_TEMP/dx12-ordered-context" \
             --case dx12-ordered-f5 --case dx12-ordered-ffx
-          python3 tests/test_anr_guide_poll1173.py --mode red --source "$RUNNER_TEMP/dlssg1172.cpp"
-          python3 tests/test_anr_guide_poll1173.py --mode green
-          python3 tests/test_anr_guide_hold.py --out "$RUNNER_TEMP/anr-hold"
+          # 1.1.8: test_anr_guide_poll1173 retired with the code it pinned (tests/RETIRED-1.1.8.md)
+          # 1.1.8: test_anr_guide_hold retired with the code it pinned (tests/RETIRED-1.1.8.md)
           # 1.1.8: withheld guides keep XeMFG/ANR on with a reset, OpenNR policy (BO2 4K Off/On storm).
           git show "$base:OptiScaler/with_dx12/dx11_with_dx12_sc.cpp" > "$RUNNER_TEMP/bridge1172.cpp"
           python3 tests/test_guide_policy118.py --mode red --source "$RUNNER_TEMP/bridge1172.cpp"
           python3 tests/test_guide_policy118.py --mode green
+          # 1.1.8: DX12 final image keeps FG on over withheld guides; FG port source contract
+          python3 tests/test_final_image_policy118.py
+          python3 tests/test_fg_port118.py
       - name: Build bridge
         run: |
           bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"

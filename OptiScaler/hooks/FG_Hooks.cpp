@@ -12,6 +12,7 @@
 
 #include <hudfix/Hudfix_Dx12.h>
 #include <resource_tracking/ResTrack_dx12.h>
+#include <upscalers/IFeature_Dx11.h>
 
 #include <misc/FrameLimit.h>
 
@@ -1269,23 +1270,32 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (auto currentFeature = State::Instance().currentFeature; currentFeature != nullptr)
         {
             std::optional<double> upscalerTimeOpt {};
+            state.detailedGpuTimes.clear();
 
+            // Lemmylevni 2.3 (kept over OpenNR's version): the swapchain's API does not identify the current
+            // upscaler's timing interface, so a D3D11 context only goes to a D3D11 feature and a queue only to a
+            // native D3D12 one.
             if (state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 && state.currentD3D11Device != nullptr)
             {
-                ID3D11DeviceContext* context = nullptr;
-                state.currentD3D11Device->GetImmediateContext(&context);
-
-                if (upscalerTimeOpt = currentFeature->ReadUpscalerTime(context); upscalerTimeOpt.has_value())
-                    currentFeature->ReadDetailedGpuTimes(context, state.detailedGpuTimes);
-
-                context->Release();
+                if (auto* dx11Feature = dynamic_cast<IFeature_Dx11*>(currentFeature))
+                {
+                    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+                    state.currentD3D11Device->GetImmediateContext(context.GetAddressOf());
+                    if (context)
+                    {
+                        upscalerTimeOpt = dx11Feature->ReadUpscalerTime(context.Get());
+                        if (upscalerTimeOpt.has_value())
+                            dx11Feature->ReadDetailedGpuTimes(context.Get(), state.detailedGpuTimes);
+                    }
+                }
             }
             else if (state.swapchainInteropApi == SwapchainInteropApi::None && state.currentCommandQueue != nullptr)
             {
-                if (upscalerTimeOpt = currentFeature->ReadUpscalerTime(state.currentCommandQueue);
-                    upscalerTimeOpt.has_value())
+                if (currentFeature->Api() == API::DX12 && !currentFeature->IsWithDx12())
                 {
-                    currentFeature->ReadDetailedGpuTimes(state.currentCommandQueue, state.detailedGpuTimes);
+                    upscalerTimeOpt = currentFeature->ReadUpscalerTime(state.currentCommandQueue);
+                    if (upscalerTimeOpt.has_value())
+                        currentFeature->ReadDetailedGpuTimes(state.currentCommandQueue, state.detailedGpuTimes);
                 }
 
                 if (auto fgGpuTime = fg->ReadGpuTime(state.currentCommandQueue))

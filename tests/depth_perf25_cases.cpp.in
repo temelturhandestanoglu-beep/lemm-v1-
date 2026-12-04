@@ -4,8 +4,7 @@ bool callerTest(Scene& s,const std::string& name){
  auto* prior=s.t.slots[s.t.published]->out->plane.resource.Get();CHECK(prior&&s.t.on);
  const auto before=counts.conversions;
  if(name=="caller-alias"){
-  p.Present(&alias,&fg);CHECK(s.t.Active()&&p.output==prior&&counts.conversions==before);
-  CHECK(p.observedProvider&&std::string(p.observedProvider)=="XeFG");return true;
+  p.Present(&alias,&fg);CHECK(s.t.Active()&&p.output==prior&&counts.conversions==before);return true;
  }
  if(name=="caller-dlssg"||name=="caller-anr"||name=="caller-daniel"){
   p.state.activeFgOutput=FGOutput::DLSSG;

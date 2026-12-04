@@ -624,24 +624,44 @@ void FSRFG_Vk::ConfigureFramePaceTuning()
 // SDK versions followed by the driver's ML FG
 void FSRFG_Vk::QueryVersions()
 {
+    // Lemmylevni 2.0 (kept over OpenNR's version): the SDK 2.x query needs the live device context and a checked fill
     auto& state = State::Instance();
     state.ffxFGVersionIds.clear();
     state.ffxFGVersionNames.clear();
 
-    if (FfxApiProxy::VULKAN_Query() != nullptr)
+    ffxCreateBackendVKDesc backendDesc {};
+    backendDesc.vkDevice = _device;
+    backendDesc.vkPhysicalDevice = _physicalDevice;
+    backendDesc.vkDeviceProcAddr = &VulkanHooks::GetDeviceProcAddr;
+
+    if (_device != VK_NULL_HANDLE && _physicalDevice != VK_NULL_HANDLE && FfxApiProxy::VULKAN_Query() != nullptr)
     {
         ffxQueryDescGetVersions versionQuery {};
         versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
         versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
+        // The legacy backend fields after the header form the SDK 2.x VkDeviceContext.
+        versionQuery.device = &backendDesc.vkDevice;
         uint64_t versionCount = 0;
         versionQuery.outputCount = &versionCount;
-        FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header);
+        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK && versionCount > 0)
+        {
+            state.ffxFGVersionIds.resize(versionCount);
+            state.ffxFGVersionNames.resize(versionCount);
+            versionQuery.versionIds = state.ffxFGVersionIds.data();
+            versionQuery.versionNames = state.ffxFGVersionNames.data();
 
-        state.ffxFGVersionIds.resize(versionCount);
-        state.ffxFGVersionNames.resize(versionCount);
-        versionQuery.versionIds = state.ffxFGVersionIds.data();
-        versionQuery.versionNames = state.ffxFGVersionNames.data();
-        FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header);
+            if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK &&
+                versionCount > 0 && versionCount <= state.ffxFGVersionIds.size())
+            {
+                state.ffxFGVersionIds.resize(versionCount);
+                state.ffxFGVersionNames.resize(versionCount);
+            }
+            else
+            {
+                state.ffxFGVersionIds.clear();
+                state.ffxFGVersionNames.clear();
+            }
+        }
     }
 
     if (FSR4DriverProviderVk::InitFg())

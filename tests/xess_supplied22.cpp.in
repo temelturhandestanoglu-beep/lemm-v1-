@@ -101,7 +101,7 @@ enum API {DX12}; enum class FGNvngxReplacement {None,Daniel}; enum class FGInput
 enum class VendorId {Nvidia,Other};
 enum class GameQuirk {FSRFGHudlessMismatchFixup,CyberpunkHudlessState};
 struct Quirks { bool operator&(GameQuirk)const{return false;} bool operator[](GameQuirk)const{return false;} };
-struct FG{bool TryDestroyFGContext();};
+struct FG{void DestroyFGContext();};
 struct IFeature_Dx12;
 struct OptBool{bool on=true;bool value_or_default()const{return on;}};
 enum class GameEngineType {Unreal, Other};
@@ -249,7 +249,8 @@ std::unordered_map<unsigned,ContextData<IFeature_Dx12>> Dx12Contexts;
 // @DX12_HANDLE_REGISTRY@
 ID3D12Device* D3D12Device=nullptr; int evalCounter=0; bool shutdown=false;
 FG fg;
-bool FG::TryDestroyFGContext(){++released;return !releaseFails;}
+// 1.1.8: OpenNR's IFGFeature releases its context without a failure result
+void FG::DestroyFGContext(){++released;}
 bool EnsureD3D12Device(ID3D12GraphicsCommandList*){return true;}
 Upscaler GetUpscalerBackend(){return Upscaler::FSR21;}
 namespace FeatureProvider_Dx12{
@@ -407,12 +408,11 @@ int main(int argc,char** argv){
     }else if(name=="recreate"){
         g.Open();g.Init();createFails=true;assert(g.Run()!=XESS_RESULT_SUCCESS);
         assert(!evaluated && !released);createFails=false;assert(g.Run()==XESS_RESULT_SUCCESS);g.CheckMotion(true);
-        g.frame.pDepthTexture=nullptr;releaseFails=true;
-        assert(g.Run()!=XESS_RESULT_SUCCESS && released==1 && evaluated==1 && created==2);
-        g.frame.pDepthTexture=&g.depth;assert(g.Run()==XESS_RESULT_SUCCESS && created==2);
-        g.frame.pDepthTexture=nullptr;releaseFails=false;createFails=true;
-        assert(g.Run()!=XESS_RESULT_SUCCESS && released==2 && created==3 && evaluated==2);
-        createFails=false;assert(g.Run()==XESS_RESULT_SUCCESS && released==2 && created==4);g.CheckMotion(false);g.Close();
+        // 1.1.8: the FG context release cannot fail any more (OpenNR's IFGFeature), so the refused-release step of
+        // this case is retired; the recreation after a failed create is still exercised.
+        g.frame.pDepthTexture=nullptr;createFails=true;
+        assert(g.Run()!=XESS_RESULT_SUCCESS && released==1 && created==3 && evaluated==1);
+        createFails=false;assert(g.Run()==XESS_RESULT_SUCCESS && released==1 && created==4);g.CheckMotion(false);g.Close();
     }else if(name=="supplied"){
         g.Open();g.Init();g.depth.desc.Width=1296;g.frame.inputDepthBase.x=16;
         assert(g.Run()==XESS_RESULT_SUCCESS);g.CheckMotion(true);

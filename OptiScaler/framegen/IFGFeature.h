@@ -100,6 +100,20 @@ class IFGFeature
     bool _reprojectionActive = false;
 
     bool CheckForRealObject(std::string functionName, IUnknown* pObject, IUnknown** ppRealObject);
+
+    // Lemmylevni 1.04 (kept over OpenNR's version): an owned proxy is replaced by the native object it wraps. The
+    // probe returns a borrowed pointer; retain it before releasing the proxy, so neither reference leaks or doubles.
+    template <typename T> void ReplaceWithRealObject(std::string functionName, T*& pObject)
+    {
+        IUnknown* realObject = nullptr;
+        if (!CheckForRealObject(functionName, pObject, &realObject))
+            return;
+
+        realObject->AddRef();
+        pObject->Release();
+        pObject = static_cast<T*>(realObject);
+    }
+
     int GetDispatchIndex(UINT64& willDispatchFrame);
 
     // The frame's camera and the mouse input since its simulation start, for the reprojection of the presented frame

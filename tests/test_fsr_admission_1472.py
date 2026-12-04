@@ -145,15 +145,16 @@ namespace Util {double MillisecondsNow(){return 1;} std::filesystem::path DllPat
 template<class T> struct Option{T v{};T value_or_default()const{return v;}};
 struct Config {
  Option<bool> DlssNrEnabled,FGEnabled,LegacyFsrNative,FGXeFGLegacyNativeGuides; Option<float> AmdNrScale;
+ Option<bool> OpenFGFinalImage,OpenFGEnabled; // 1.1.8: OpenFG on the bridge (off in these cases)
  bool IsFGEnabled()const{return FGEnabled.value_or_default();}
  static Config* Instance(){static Config c;return &c;}
 };
-enum class FGOutput{XeFG,DLSSG,Other}; enum class FGInput{Upscaler,Other};
+enum class FGOutput{XeFG,DLSSG,FSRFG,Other}; enum class FGInput{Upscaler,Other};
 enum class SwapchainInteropApi{Dx11wDx12,None};
 enum class FGNvngxReplacement {None,Daniel,Custom};
 struct State {
  void* currentFGSwapchain=nullptr;void* currentFeature=nullptr;void* currentFG=nullptr;
- bool fgChanged=false,isShuttingDown=false;
+ bool fgChanged=false,isShuttingDown=false,openFgActive=false;
  FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
  std::string activeFgNvngxCustom;
  FGOutput activeFgOutput=FGOutput::XeFG;FGInput activeFgInput=FGInput::Upscaler;
@@ -444,24 +445,19 @@ int main(){
  reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;ID3D12Resource canvas;Upscale up;up.canvas=&canvas;p._upscale=&up;p._upscaleActive=true;
  realDepth.desc.Width=960;realDepth.desc.Height=540;p.Present(&realDepth);
  expect(c.legacyFsr.dispatches==1 && !AmdPresentExperimental::LegacyFsr::PendingSource.canvas && c.backResource.value==99,"upscale source used and cleared after FSR-only frame");
- // A delayed sample may be tagged only with the same proven reader returned at
- // preparation. Current guides retain their existing no-delayed-proof path.
- // Literal expectations catch bypassing readerMatches and releasing the lease
- // before the actual caller's SDK resource-tag boundaries.
- struct ReaderRow{bool sampled,queue,change;int tags;};
- const ReaderRow readers[]={{true,true,false,2},{true,false,false,0},{true,true,true,0},{false,false,false,2}};
+ // 1.1.8 (OpenNR FG): the guides are read on the queue the FG swapchain was made with (IFGFeature's command
+ // queue); there is no separate provider reader that could be missing or change. A delayed sample is tagged under
+ // the guide lease with that queue as the reader; current guides keep the no-delayed-proof path. The lease is
+ // released after Present.
  realDepth.desc.Width=1920;realDepth.desc.Height=1080;
- for(unsigned i=0;i<4;++i){
-  XeFG_Dx12 xe;reset(p,xe);ID3D12CommandQueue originalReader,changedReader;
-  const auto& row=readers[i];Config::Instance()->LegacyFsrNative.v=true;Config::Instance()->FGEnabled.v=true;
-  xe.readerChain=p._fgSwapChain;xe.readerQueue=row.queue?&originalReader:nullptr;
-  xe.readerChanges=row.change;xe.changedReaderQueue=&changedReader;
-  c.guideSampleSerial=row.sampled?12:0;
+ for(unsigned i=0;i<2;++i){
+  const bool sampled=i==0;
+  XeFG_Dx12 xe;reset(p,xe);Config::Instance()->LegacyFsrNative.v=true;Config::Instance()->FGEnabled.v=true;
+  c.guideSampleSerial=sampled?12:0;
   const bool entered=p.Present(&realDepth);
-  expect(entered && c.legacyFsr.dispatches==1 && xe.tags==row.tags &&
-         c.seenReaderQueue==(row.queue?&originalReader:nullptr) &&
-         xe.tagsUnderLease==((row.sampled && row.queue && !row.change)?2:0),
-         "caller sampled-guide reader proof and tag lease "+std::to_string(i));
+  expect(entered && c.legacyFsr.dispatches==1 && xe.tags==2 && c.seenReaderQueue==xe.GetCommandQueue() &&
+         xe.tagsUnderLease==(sampled?2:0),
+         "caller guide reader is the FG queue and tags under the lease "+std::to_string(i));
   expect(!fixtureGuideLease.load(),"caller releases guide lease after Present "+std::to_string(i));
  }
  std::printf("checks=%d failures=%d; CPU boundary fixtures; GPU not executed\n",checks,failures);return failures?1:0;

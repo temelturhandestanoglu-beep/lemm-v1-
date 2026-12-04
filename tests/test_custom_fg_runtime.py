@@ -59,6 +59,8 @@ class Nvngx_FFX : public Nvngx_Custom { public: Nvngx_FFX():Nvngx_Custom("FFX") 
 class Nvngx_Arturs : public Nvngx_Custom { public: Nvngx_Arturs():Nvngx_Custom("Arturs") {} };
 class Nvngx_Combo : public Nvngx_Custom { public: Nvngx_Combo():Nvngx_Custom("Combo") {} };
 class Nvngx_Nukems : public Nvngx_Custom { public: Nvngx_Nukems():Nvngx_Custom("Nukems") {} void setDebugView(bool) {} void setInterpolatedOnly(bool) {} };
+// 1.1.8: OpenNR's OpenFG provider (its own runtime; not exercised by these custom-runtime cases)
+class Nvngx_OpenFG : public Nvngx_Custom { public: Nvngx_OpenFG():Nvngx_Custom("OpenFG") {} };
 NVSDK_NGX_Result TestDanielSettings(NVSDK_NGX_Handle*, NVSDK_NGX_Parameter*);
 class Nvngx_Daniel : public Nvngx_Custom { public: Nvngx_Daniel():Nvngx_Custom("Daniel") {} FGNvngxReplacement getType() override { return FGNvngxReplacement::Daniel; } NVSDK_NGX_Result D3D12_GetCurrentSettings(NVSDK_NGX_Handle* h,NVSDK_NGX_Parameter* p) override { return TestDanielSettings(h,p); } NVSDK_NGX_Result D3D12_ValidateShutdown(ID3D12Device*, const void** identity){if(identity)*identity=this;return 1;} };
 """

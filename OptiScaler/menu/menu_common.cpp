@@ -6300,13 +6300,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     nvngxOptions.back().set_disabled(!danielRouteSupported,
         "Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
 
-    // 1.1.8 (OpenNR v0.7.1): OpenFG as the DLSS-FG provider under Streamline (its pacing, MFG)
-    nvngxOptions.push_back({ FGNvngxReplacement::OpenFG, "OpenFG (deneysel)",
-                             "OpenFG, DLSS-FG'nin açık yeniden yazımı (RX 9000; RX 7000 deneysel)\n\n"
-                             "Streamline takas zincirini kullanır\nOpenFgRuntime.dll ve nvngx_dlssg.dll ister" });
-    nvngxOptions.back().set_disabled(state.swapchainApi == API::Vulkan, "Unsupported API");
-    nvngxOptions.back().set_disabled(!openFgRuntime, "OpenFgRuntime.dll yok");
-
     // Third party ones (custom/<name>/dlssg) use IDs >=100.
     const auto& customFgs = CustomFg::Names();
     const auto anrQuickProvider = std::ranges::find_if(customFgs, [](const std::string& name) {
@@ -6319,6 +6312,13 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                  StrFmt("custom\\%s\\dlssg klasöründeki harici kare üretimi\n"
                                         "Sağlayıcının bildirdiği kapasite kullanılır; oyunda kare üretimini açın.",
                                         customFgs[i].c_str()) });
+
+    // 1.1.8 (OpenNR v0.7.1): OpenFG as the DLSS-FG provider under Streamline (its pacing, MFG)
+    nvngxOptions.push_back({ FGNvngxReplacement::OpenFG, "OpenFG (deneysel)",
+                             "OpenFG, DLSS-FG'nin açık yeniden yazımı (RX 9000; RX 7000 deneysel)\n\n"
+                             "Streamline takas zincirini kullanır\nOpenFgRuntime.dll ve nvngx_dlssg.dll ister" });
+    nvngxOptions.back().set_disabled(state.swapchainApi == API::Vulkan, "Unsupported API");
+    nvngxOptions.back().set_disabled(!openFgRuntime, "OpenFgRuntime.dll yok");
 
     bool replaceFgOutputWithNvngx = false;
     bool showNvngxFgDowndown = false;

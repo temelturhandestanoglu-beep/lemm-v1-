@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "IFGFeature_Dx12.h"
+#include <limits>
+#include <misc/GpuCopyRetirement103.h>
 #include <State.h>
 #include <Config.h>
 
@@ -51,34 +53,35 @@ bool IFGFeature_Dx12::HasResource(FG_ResourceType type, int index)
 
 bool IFGFeature_Dx12::WaitForUIAllocator(UINT index)
 {
-    if (_uiFence == nullptr || _uiFenceEvent == nullptr)
-        return true;
+    // Lemmylevni 1.03 (kept over OpenNR's 5 s wait): the UI allocator is optional work on this Present; a busy
+    // slot is skipped for the frame instead of stalling the game.
+    if (index >= BUFFER_COUNT)
+        return false;
 
     const auto fenceValue = _uiAllocatorFenceValues[index];
     if (fenceValue == 0)
         return true;
+    // Execute succeeded but Signal failed: no completion value proves this slot
+    // safe, even if another slot later signals a larger ordinary value.
+    if (fenceValue == (std::numeric_limits<UINT64>::max)())
+        return false;
+
+    // A missing synchronization object does not prove pending GPU work completed.
+    if (_uiFence == nullptr)
+        return false;
 
     const auto completedValue = _uiFence->GetCompletedValue();
+    if (completedValue == (std::numeric_limits<UINT64>::max)())
+    {
+        LOG_ERROR("UI allocator fence reports device removal. slot {}, fence {}", index, fenceValue);
+        return false;
+    }
     if (completedValue >= fenceValue)
         return true;
-
-    auto result = _uiFence->SetEventOnCompletion(fenceValue, _uiFenceEvent);
-    if (FAILED(result))
-    {
-        LOG_ERROR("UI allocator fence SetEventOnCompletion failed. slot {}, fence {}, completed {}, result {:X}", index,
-                  fenceValue, completedValue, (UINT) result);
-        return false;
-    }
-
-    const auto waitResult = WaitForSingleObject(_uiFenceEvent, 5000);
-    if (waitResult != WAIT_OBJECT_0)
-    {
-        LOG_ERROR("UI allocator fence wait failed. slot {}, fence {}, completed {}, waitResult {:X}", index, fenceValue,
-                  _uiFence->GetCompletedValue(), waitResult);
-        return false;
-    }
-
-    return true;
+    // UI/composition is optional work on this Present. A busy physical slot
+    // remains owned until its real fence completes; never stall the game for
+    // five seconds or reset the allocator because an event happened to wake.
+    return false;
 }
 
 bool IFGFeature_Dx12::SubmitUICommandList(UINT index)
@@ -370,7 +373,9 @@ bool IFGFeature_Dx12::CreateBufferResourceWithSize(ID3D12Device* device, ID3D12R
                                                    D3D12_RESOURCE_STATES state, ID3D12Resource** target, UINT width,
                                                    UINT height, bool UAV, bool depth)
 {
-    if (device == nullptr || source == nullptr)
+    // Lemmylevni 1.03 (kept over OpenNR's version): a replaced copy buffer retires after the GPU is done with it,
+    // and a failed resize keeps the last usable copy for frames already admitted.
+    if (device == nullptr || source == nullptr || target == nullptr)
         return false;
 
     auto inDesc = source->GetDesc();
@@ -385,16 +390,9 @@ bool IFGFeature_Dx12::CreateBufferResourceWithSize(ID3D12Device* device, ID3D12R
     {
         auto bufDesc = (*target)->GetDesc();
 
-        if (bufDesc.Width != width || bufDesc.Height != height || bufDesc.Format != inDesc.Format ||
-            bufDesc.Flags != inDesc.Flags)
-        {
-            // Previous frames can still be using it
-            DeferredRelease::Release(*target);
-        }
-        else
-        {
+        if (bufDesc.Width == width && bufDesc.Height == height && bufDesc.Format == inDesc.Format &&
+            bufDesc.Flags == inDesc.Flags && GpuCopyRetirement103::CanReuse(*target))
             return true;
-        }
     }
 
     D3D12_HEAP_PROPERTIES heapProperties;
@@ -409,14 +407,24 @@ bool IFGFeature_Dx12::CreateBufferResourceWithSize(ID3D12Device* device, ID3D12R
 
     inDesc.Width = width;
     inDesc.Height = height;
+    GpuCopyRetirement103::Replacement ownership(*target,device,inDesc);
+    if(!ownership)return false;
 
+    ID3D12Resource* replacement=nullptr;
     hr = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &inDesc, state, nullptr,
-                                         IID_PPV_ARGS(target));
+                                         IID_PPV_ARGS(&replacement));
 
     if (hr != S_OK)
     {
         LOG_ERROR("CreateCommittedResource result: {:X}", (UINT64) hr);
         return false;
+    }
+
+    if(!ownership.Publish(*target,replacement))
+    {
+        // No command list has seen replacement. Preserve the previous admitted
+        // copy if allocation ownership cannot be established.
+        replacement->Release();return false;
     }
 
     LOG_DEBUG("Created new one: {}x{}", inDesc.Width, inDesc.Height);
@@ -435,8 +443,6 @@ bool IFGFeature_Dx12::InitCopyCmdList()
     if (_copyCommandList[0] == nullptr || _copyCommandAllocator[0] == nullptr)
         DestroyCopyCmdList();
 
-    ID3D12CommandAllocator* allocator = nullptr;
-    ID3D12GraphicsCommandList* cmdList = nullptr;
 
     for (size_t i = 0; i < BUFFER_COUNT; i++)
     {
@@ -449,8 +455,7 @@ bool IFGFeature_Dx12::InitCopyCmdList()
         }
 
         _copyCommandAllocator[i]->SetName(L"_copyCommandAllocator");
-        if (CheckForRealObject(__FUNCTION__, _copyCommandAllocator[i], (IUnknown**) &allocator))
-            _copyCommandAllocator[i] = allocator;
+        ReplaceWithRealObject(__FUNCTION__, _copyCommandAllocator[i]);
 
         result = _device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _copyCommandAllocator[i], NULL,
                                             IID_PPV_ARGS(&_copyCommandList[i]));
@@ -460,8 +465,7 @@ bool IFGFeature_Dx12::InitCopyCmdList()
             return false;
         }
         _copyCommandList[i]->SetName(L"_copyCommandList");
-        if (CheckForRealObject(__FUNCTION__, _copyCommandList[i], (IUnknown**) &cmdList))
-            _copyCommandList[i] = cmdList;
+        ReplaceWithRealObject(__FUNCTION__, _copyCommandList[i]);
 
         result = _copyCommandList[i]->Close();
         if (result != S_OK)
@@ -487,7 +491,9 @@ bool IFGFeature_Dx12::CreateBufferResource(ID3D12Device* device, ID3D12Resource*
                                            D3D12_RESOURCE_STATES initialState, ID3D12Resource** target, bool UAV,
                                            bool depth)
 {
-    if (device == nullptr || source == nullptr)
+    // Lemmylevni 1.03 (kept over OpenNR's version): a replaced copy buffer retires after the GPU is done with it,
+    // and a failed resize keeps the last usable copy for frames already admitted.
+    if (device == nullptr || source == nullptr || target == nullptr)
         return false;
 
     auto inDesc = source->GetDesc();
@@ -502,24 +508,24 @@ bool IFGFeature_Dx12::CreateBufferResource(ID3D12Device* device, ID3D12Resource*
     {
         auto bufDesc = (*target)->GetDesc();
 
-        if (bufDesc.Width != inDesc.Width || bufDesc.Height != inDesc.Height || bufDesc.Format != inDesc.Format ||
-            bufDesc.Flags != inDesc.Flags)
-        {
-            // Previous frames can still be using it
-            DeferredRelease::Release(*target);
-        }
-        else
-        {
+        if (bufDesc.Width == inDesc.Width && bufDesc.Height == inDesc.Height && bufDesc.Format == inDesc.Format &&
+            bufDesc.Flags == inDesc.Flags && GpuCopyRetirement103::CanReuse(*target))
             return true;
-        }
     }
 
-    D3D12_HEAP_PROPERTIES heapProperties;
+    D3D12_HEAP_PROPERTIES heapProperties {};
     D3D12_HEAP_FLAGS heapFlags;
     auto hr = source->GetHeapProperties(&heapProperties, &heapFlags);
 
+    if (hr != S_OK)
+        return false;
+
+    // A failed resize must leave the last usable copy alive for already admitted frames.
+    GpuCopyRetirement103::Replacement ownership(*target,device,inDesc);
+    if(!ownership)return false;
+    ID3D12Resource* replacement = nullptr;
     hr = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &inDesc, initialState, nullptr,
-                                         IID_PPV_ARGS(target));
+                                         IID_PPV_ARGS(&replacement));
 
     if (hr != S_OK)
     {
@@ -527,6 +533,8 @@ bool IFGFeature_Dx12::CreateBufferResource(ID3D12Device* device, ID3D12Resource*
         return false;
     }
 
+    if(!ownership.Publish(*target,replacement))
+    {replacement->Release();return false;}
     LOG_DEBUG("Created new one: {}x{}", inDesc.Width, inDesc.Height);
 
     return true;

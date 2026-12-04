@@ -429,7 +429,8 @@ else:
     if has_uses:
         names+=['heap_move_owner','heap_vector_owner','ae_recording_cycle','hcc_reader','hcc_vendor','hudcopy_reader','hudcopy_vendor',
                 'state_other_recording','state_same_state_retention',
-                'stats_pending','stats_discarded','stats_closed','stats_unknown','stats_removed','stats_completed',
+                # 1.1.8: stats_* retired; they pinned Lemmylevni's Reproject_Dx12 statistics lifetime, replaced by
+                # OpenNR's reprojection shader with its FG (tests/RETIRED-1.1.8.md); the expected case count drops 34 -> 28
                 'nr_stage_device','owner_active_footprint','nr_stage_outputs','owner_admission','owner_release_thread','output_pool','timer_discarded','timer_completed','timer_multiqueue',
                 'menu_cleanup','menu_cleanup_pending','menu_reset_failure','menu_full_cleanup','menu_native_release']
     if a.cases:
@@ -441,7 +442,7 @@ else:
         (a.out/(name+'.log')).write_text(result.stdout+result.stderr)
         print(name,result.returncode,result.stdout+result.stderr,flush=True)
         cases.append({'name':name,'exit_code':result.returncode if 'ERROR: AddressSanitizer' not in result.stderr and 'runtime error:' not in result.stderr else 99})
-passed=build.returncode==0 and len(cases)==(len(a.cases) if a.cases else (34 if has_uses else 5)) and all(x['exit_code']==0 for x in cases)
+passed=build.returncode==0 and len(cases)==(len(a.cases) if a.cases else (28 if has_uses else 5)) and all(x['exit_code']==0 for x in cases)
 (a.out/'results.json').write_text(json.dumps({
     'passed':passed,'build_exit':build.returncode,'command':command,'cases':cases,
     'physical_gpu':False,'source_ref':a.source_ref,

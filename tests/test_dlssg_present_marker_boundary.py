@@ -56,8 +56,10 @@ def compose(repo):
     return fixture, extracted
 
 
+# 1.1.8: "deferred", "repeated-deferred", "guide-deferred" and "later-owner-reentry" retired: they drove the Daniel
+# guide-safety present gate in the swapchain wrapper, removed with the OpenNR FG port (tests/RETIRED-1.1.8.md).
 CASES = (
-    "deferred", "repeated-deferred", "guide-deferred", "accepted", "native-busy", "native-error",
+    "accepted", "native-busy", "native-error",
     "probe", "resize-rejected", "nonblocking", "foreign-chain", "force-vsync-off",
     "force-vsync-on", "shutdown", "xefg", "fsrfg",
     "xefg-to-dlssg", "fsrfg-to-dlssg", "dlssg-to-fsrfg",
@@ -65,7 +67,7 @@ CASES = (
     "unknown-role", "producer-generated", "zero-requested-count",
     "xefg-paused", "xefg-inactive", "xefg-inactive-reflex",
     "consumer-reentry",
-    "early-owner-reentry", "later-owner-reentry", "query-reentry",
+    "early-owner-reentry", "query-reentry",
     "overlay-reentry", "deferred-reentry", "nested-without-producer", "nested-new-producer",
 )
 

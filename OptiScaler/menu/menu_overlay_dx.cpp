@@ -1548,10 +1548,21 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature*)
     const auto& config = *Config::Instance();
     auto fg = state.currentFG;
 
+    // Lemmylevni: only the native FG swapchain's own present (or one with the same source identity) is a final
+    // image. Interop, foreign and owner-less presents leave the native NR depth session untouched.
+    if (state.swapchainInteropApi != SwapchainInteropApi::None || !state.currentFGSwapchain)
+        return;
+    if (fgSwapChain != state.currentFGSwapchain)
+    {
+        const auto source = DlssNr::LegacyFrame::SwapchainSource(fgSwapChain);
+        if (!source.identity || source != DlssNr::LegacyFrame::SwapchainSource(state.currentFGSwapchain))
+            return;
+    }
+
     // The game's queue: XeFG runs its interpolation there too, so NR, the guides and XeFG are ordered
     // by the queue itself.
-    if (!AmdPresentExperimental::IsTarget() || state.swapchainInteropApi != SwapchainInteropApi::None ||
-        state.currentFeature || fg == nullptr || fg->GetCommandQueue() == nullptr ||
+    if (!AmdPresentExperimental::IsTarget() || state.currentFeature || fg == nullptr ||
+        fg->GetCommandQueue() == nullptr ||
         !DlssNr::Backend::PresentRuntimeSupported())
     {
         // Lemmylevni: the next eligible frame starts a fresh NR sampling session.
@@ -1582,8 +1593,22 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature*)
     {
         auto settings = DlssNr::AmdBridge::SettingsFromConfig(config, config.AmdNrScale.value_or_default());
         settings.spinDraw = 0;
+        // Lemmylevni 1.3.1 (kept in 1.1.8): the game's own depth for the guides, found in its command lists
+        const bool depthRequested = wantGuides && config.SceneDepth.value_or_default();
+        const bool nativeDepth = depthRequested && (Dx12SceneDepth::NativeQueue(queue) ||
+                                                    DlssNr::AmdBridge::EnsureSubmissionHook(queue, true));
+        auto sceneDepth = Dx12SceneDepth::Tracker::Instance().Present(
+            queue, desc.BufferDesc.Width, desc.BufferDesc.Height, config.FGXeFGDepthInverted.value_or_default(),
+            nativeDepth);
         ready = AmdPresentExperimental::Render(fgSwapChain, queue, Util::DllPath().parent_path(), settings,
-                                               wantGuides ? &guides : nullptr, neural);
+                                               wantGuides ? &guides : nullptr, neural, false,
+                                               DlssNr::LegacyFrame::FrameUse::Automatic, nullptr, nullptr, false,
+                                               &sceneDepth);
+    }
+    else
+    {
+        AmdPresentExperimental::Bypass(fgSwapChain);
+        Dx12SceneDepth::Tracker::Instance().Present(queue, 0, 0, false, false);
     }
 
     if (!xefg)

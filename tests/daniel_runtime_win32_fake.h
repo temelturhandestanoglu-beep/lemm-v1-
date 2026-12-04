@@ -95,7 +95,7 @@ bool IsNrCarrierLoad(std::wstring_view) noexcept;
 FARPROC GetExport(const char*);bool IsHostCaller(const void*);bool ShouldSuppressOverlayKey(int,const void*);
 std::string Status();std::string RuntimePath();void SetProviderStatus(const std::string&);
 }
-enum class FGNvngxReplacement {None,Nukems,Arturs,FFX,Combo,Custom,Daniel};
+enum class FGNvngxReplacement {None,Nukems,Arturs,FFX,Combo,Custom,Daniel,OpenFG};
 template<class T> struct Opt {
     std::optional<T> value;
     bool has_value()const{return value.has_value();}

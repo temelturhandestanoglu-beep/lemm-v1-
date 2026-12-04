@@ -37,7 +37,7 @@ struct KernelBaseProxy {
 };
 constexpr int LOAD_WITH_ALTERED_SEARCH_PATH = 8;
 enum API { NotSelected, DX11, DX12, Vulkan, DX9, OpenGL };
-enum class FGNvngxReplacement { None, Nukems, Arturs, FFX, Combo, Custom, Daniel };
+enum class FGNvngxReplacement { None, Nukems, Arturs, FFX, Combo, Custom, Daniel, OpenFG };
 enum class FGInput { NoFG, FSRFG, Upscaler, NvngxFG };
 enum class GameQuirk { FSRFGHudlessMismatchFixup, CyberpunkHudlessState };
 struct Quirks { bool operator[](GameQuirk) const { return false; } bool operator&(GameQuirk) const { return false; } };

@@ -62,10 +62,11 @@ static std::uint64_t GetTickCount64() { return nowMs; }
 static Tex tex;
 
 struct Bridge {
-    Fg fgObject; Fg* _fg=&fgObject; void* _fgSwapChain=nullptr;
+    Fg fgObject; Fg* _fg=&fgObject; void* _fgSwapChain=nullptr; bool fgOn=true; // 1.1.8: FG (or OpenFG) switch
     XeReader reader; XeReader* xeReader=nullptr; ID3D12CommandQueue* fgReadQueue=nullptr;
     // Returns true when the provider keeps generating on this frame (no Off switch).
     bool Frame(bool ready, bool ownTextures, std::uint64_t sampleSerial, bool& reset) {
+        fgOn = Config::Instance()->FGEnabled.value_or_default(); // the bridge reads [FrameGen] Enabled (or OpenFG's)
         Guides guides; guides.estimate.confidence.sampleSerial=sampleSerial;
         if (ready) { guides.motion.p=guides.depth.p=&tex; }
         else if (ownTextures) { guides.resetOnlyMotion.p=guides.resetOnlyDepth.p=&tex; }
@@ -160,10 +161,16 @@ if args.mode == 'green':
     assert decision.index('guides.reset = guides.bridgeReset = true;') < decision.index('const bool interpolationReset'), \
         'the reset must be set before the bridge derives interpolationReset'
     tag = bridge[bridge.index('if (usable && readerMatches'):]
-    tag = tag[:tag.index('G3: the 600th rejection')]
-    assert '_fg->SetReset(interpolationReset || historyReset);' in tag
+    tag = tag[:tag.index('    // The game-facing DX11 swapchain is never presented in this wrapper.')]
+    # 1.1.8 (OpenNR feeding): a withheld frame always resets; OpenFG keeps its history over optical-flow cuts
+    assert '_fg->SetReset((interpolationReset && !openFg) || resetOnly);' in tag
     assert 'resource.resource = guides.motion.Get();' in tag and 'resource.resource = guides.depth.Get();' in tag
-    assert '            if (!usable)\n' in bridge
+    # Only a frame with no guide textures at all switches FG off (OpenNR: !ready -> Deactivate)
+    assert '            if (!usable && _fg->IsActive())\n                _fg->Deactivate();' in bridge
+    # No present-time guide-safety gate is left that could switch FG off and on
+    for gone in ('PauseForMissingHostGuides', 'SkipPresentAdmission', 'HostGuidePresentSafe', 'DanielPresentSafe',
+                 'PrepareDanielPresentation'):
+        assert gone not in bridge, gone
     present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text(encoding='utf-8')
     keep = 'if(!guides->motion && ownMotion && ownDepth){guides->resetOnlyMotion=ownMotion;guides->resetOnlyDepth=ownDepth;}'
     assert present.count(keep) == 2, 'both F5 export sites must keep this frame\'s own textures for a reset'

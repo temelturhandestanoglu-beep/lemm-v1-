@@ -254,7 +254,7 @@ struct Scene {
 namespace native::motion_debug { int Selected() {return -1;} }
 enum class SwapchainInteropApi {None,Bridge};
 enum class FGInput {Upscaler};
-enum class FGOutput {XeFG,DLSSG};
+enum class FGOutput {XeFG,DLSSG,FSRFG};
 enum class FGNvngxReplacement : uint32_t {None=0,Custom=5,Daniel=6};
 struct Option { bool value=true; bool value_or_default() const {return value;} };
 struct DXGI_SWAP_CHAIN_DESC { void* OutputWindow{}; struct { UINT Width=16,Height=16; } BufferDesc; };
@@ -285,8 +285,9 @@ struct NativePresenter {
         FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
         std::string activeFgNvngxCustom;
         FGInput activeFgInput=FGInput::Upscaler;
+        bool openFgActive=false; // 1.1.8: OpenFG on FSR FG's swapchain (off here)
     } state;
-    struct { Option DlssNrEnabled{false},FGEnabled,FGXeFGDepthInverted,SceneDepth; } config;
+    struct { Option DlssNrEnabled{false},FGEnabled,FGXeFGDepthInverted,SceneDepth,OpenFGFinalImage{false},OpenFGEnabled; } config;
     ID3D12Resource* output{};
     const char* observedProvider=nullptr;
     void Present(Swap* fgSwapChain, Provider* fg) {

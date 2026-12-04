@@ -33,19 +33,21 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/alpha11-236"
           mkdir -p "$EVIDENCE"
-          python3 tests/test_fg_owned_proxy236.py --out "$EVIDENCE/owned-proxy"
+          # 1.1.8: test_fg_owned_proxy236 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 tests/test_vk_fg_images236.py --out "$EVIDENCE/vulkan-images"
       - name: Python testleri
         run: |
           set -e
           python3 tools/generate-turkish-catalogue.py --check
-          for t in xefg_upscaler_projection_145 pre_sr_parkable_147 pre_sr_recycle_reentry_145 test_turkish_localization; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): xefg_upscaler_projection_145
+          for t in pre_sr_parkable_147 pre_sr_recycle_reentry_145 test_turkish_localization; do
             python3 tests/$t.py > "$RUNNER_TEMP/$t.out" 2>&1 && echo "PASS $t" || { echo "FAIL $t"; tail -5 "$RUNNER_TEMP/$t.out"; exit 1; }
           done
       - name: Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları
         run: |
           set -e
-          for test in test_fg_projection158 test_anr_tag_state158 test_fg_spacing158 test_xefg_pacing158 test_xefg_resume158 test_fg_hud_alpha158 test_fg_temporal_camera158 test_fg_motion_scale158 xefg_streamline_input_140 test_xefg_guides158; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_fg_projection158 test_anr_tag_state158 test_fg_hud_alpha158 test_fg_temporal_camera158 test_fg_motion_scale158 xefg_streamline_input_140 test_xefg_guides158
+          for test in test_fg_spacing158 test_xefg_pacing158 test_xefg_resume158; do
             python3 "tests/$test.py"
           done
       - name: Sunum sahipliği ve bloklamama regresyonları (CPU)
@@ -53,7 +55,8 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s1"
           mkdir -p "$EVIDENCE"
-          for test in test_daniel_wrapped_present test_daniel_present_failure test_daniel_options_cache_s7 test_anr_live_options2381 test_daniel_cache_boundaries_s7 test_owned_mutex_threads_s1 test_wrapper_nonblocking_s1 test_swapchain_reentry_s5 test_streamline_status_s6 test_xefg_shutdown_s8 test_xefg_lifecycle_failures test_xefg_menu_retirement test_xefg_recovery_1472 test_xefg_recovery_liveness test_bridge_final_release_157 test_host_fg_switch test_dynamic_mfg test_mochi_presented_telemetry; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_daniel_wrapped_present test_daniel_present_failure test_daniel_options_cache_s7 test_anr_live_options2381 test_daniel_cache_boundaries_s7 test_streamline_status_s6 test_xefg_shutdown_s8 test_xefg_lifecycle_failures test_xefg_menu_retirement test_xefg_recovery_1472 test_xefg_recovery_liveness test_bridge_final_release_157 test_host_fg_switch test_dynamic_mfg test_mochi_presented_telemetry
+          for test in test_owned_mutex_threads_s1 test_wrapper_nonblocking_s1 test_swapchain_reentry_s5; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)
@@ -61,7 +64,8 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s1"
           mkdir -p "$EVIDENCE"
-          for test in swapchain_interfaces_140 swapchain_lifetime_140 test_xefg_blocking_flags159 test_anr_dispatch_token159; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): swapchain_interfaces_140 swapchain_lifetime_140 test_anr_dispatch_token159
+          for test in test_xefg_blocking_flags159; do
             python3 "tests/$test.py" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)
@@ -69,12 +73,13 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s9"
           mkdir -p "$EVIDENCE"
-          for test in test_f5_photo_cost_s9 test_smooth_region163 test_f5_guide_safety test_f5_repaired_admission test_f5_continuity test_f5_preparation_hf6 test_present_guide_safety test_guide_completion_hf5 test_present_submission_lifetime test_f5_history_reuse_s9 test_ffx_guide_gap test_guide_export_diagnostics; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_f5_continuity
+          for test in test_f5_photo_cost_s9 test_smooth_region163 test_f5_guide_safety test_f5_repaired_admission test_f5_preparation_hf6 test_present_guide_safety test_guide_completion_hf5 test_present_submission_lifetime test_f5_history_reuse_s9 test_ffx_guide_gap test_guide_export_diagnostics; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
           python3 tests/test_f5_smooth_bytecode163.py 2>&1 | tee "$EVIDENCE/test_f5_smooth_bytecode163.log"
-          python3 tests/source_continuity_140.py 2>&1 | tee "$EVIDENCE/source_continuity_140.log"
-          python3 -B tests/xefg_cut_event_140.py 2>&1 | tee "$EVIDENCE/xefg-clean-recovery.log"
+          # 1.1.8: source_continuity_140 retired with the code it pinned (tests/RETIRED-1.1.8.md)
+          # 1.1.8: xefg_cut_event_140 retired with the code it pinned (tests/RETIRED-1.1.8.md)
       - name: Daniel sürüm ve başlangıç uyumluluğu (CPU)
         run: |
           set -euo pipefail
@@ -88,7 +93,8 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s11"
           mkdir -p "$EVIDENCE"
-          for test in test_daniel_dispatch_options test_daniel_inner_nonblocking test_daniel_pending_retirement test_daniel_menu_lease test_daniel_capi_retirement test_daniel_nr_live_menu; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_daniel_dispatch_options test_daniel_inner_nonblocking test_daniel_pending_retirement test_daniel_menu_lease test_daniel_capi_retirement
+          for test in test_daniel_nr_live_menu; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: 2.0 bloklamama ve NGX kapanış regresyonları (CPU)
@@ -96,7 +102,8 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release20"
           mkdir -p "$EVIDENCE"
-          for test in test_xefg_nonblocking_admission_s12 test_daniel_nonblocking_config_s12 test_ngx_retirement_s12 test_ngx_retirement_s12_provider test_ngx_retirement_s12_dx11 test_daniel_shutdown_routes; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_xefg_nonblocking_admission_s12 test_daniel_nonblocking_config_s12 test_ngx_retirement_s12 test_ngx_retirement_s12_dx11
+          for test in test_ngx_retirement_s12_provider test_daniel_shutdown_routes; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: 2.1 Present ve kaynak çıkarma regresyonları (CPU)
@@ -104,7 +111,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release21"
           mkdir -p "$EVIDENCE"
-          python3 -B tests/test_nonblocking_present21.py --out "$EVIDENCE/nonblocking-present" 2>&1 | tee "$EVIDENCE/nonblocking-present.log"
+          # 1.1.8: test_nonblocking_present21 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 -B tests/native_pending_gpu21/test_export_contract21.py --repo . 2>&1 | tee "$EVIDENCE/pending-export-contract.log"
           python3 -B tests/native_pending_gpu21/test_oracle.py 2>&1 | tee "$EVIDENCE/pending-oracle.log"
       - name: FPS incelemesi hareket geçerliliği ve sunum bildirimleri (CPU)
@@ -112,10 +119,11 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/fps-priority"
           mkdir -p "$EVIDENCE"
-          for test in test_nr_motion_validity test_xefg_batch_status test_producer_frame_roles2382 test_dlssg_frame_role_hook test_dlssg_present_marker_boundary test_antilag2_marker_history; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_xefg_batch_status
+          for test in test_nr_motion_validity test_producer_frame_roles2382 test_dlssg_frame_role_hook test_dlssg_present_marker_boundary test_antilag2_marker_history; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
-          python3 -B tests/test_xefg_batch_status.py --probe-producer-roles --out "$EVIDENCE/xefg-producer-consumer" 2>&1 | tee "$EVIDENCE/xefg-producer-consumer.log"
+          # 1.1.8: test_xefg_batch_status retired with the code it pinned (tests/RETIRED-1.1.8.md)
       - name: 2.2 NR oturumu ve kuyruk sahipliği (CPU)
         run: |
           set -euo pipefail
@@ -144,12 +152,13 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release22/fg"
           mkdir -p "$EVIDENCE"
-          python3 -B tests/test_fg_guide_identity_22.py 2>&1 | tee "$EVIDENCE/guide-identity.log"
-          for test in test_xefg_present_safety22 test_overlay_nonblocking_22 test_anr_guide_hold test_native_guide_lease2382 test_native_guide_diagnostics2382 test_native_guide_metrics2382; do
+          # 1.1.8: test_fg_guide_identity_22 retired with the code it pinned (tests/RETIRED-1.1.8.md)
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_xefg_present_safety22 test_anr_guide_hold test_native_guide_lease2382 test_native_guide_diagnostics2382 test_native_guide_metrics2382
+          for test in test_overlay_nonblocking_22; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
-          python3 -B tests/test_anr_guide_hold.py --format-review --out "$EVIDENCE/guide-format" 2>&1 | tee "$EVIDENCE/guide-format.log"
-          python3 -B tests/test_anr_bridge_markers.py 2>&1 | tee "$EVIDENCE/anr-bridge-markers.log"
+          # 1.1.8: test_anr_guide_hold retired with the code it pinned (tests/RETIRED-1.1.8.md)
+          # 1.1.8: test_anr_bridge_markers retired with the code it pinned (tests/RETIRED-1.1.8.md)
       - name: 2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)
         run: |
           set -euo pipefail
@@ -170,7 +179,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release22/round3/native-vulkan"
           mkdir -p "$EVIDENCE"
-          python3 -B tests/test_native_vk_admission23.py --repo . --out "$EVIDENCE/replay" 2>&1 | tee "$EVIDENCE/replay.log"
+          # 1.1.8: test_native_vk_admission23 retired with the code it pinned (tests/RETIRED-1.1.8.md)
       - name: 2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)
         run: |
           set -euo pipefail
@@ -191,13 +200,13 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release22/perf/daniel"
           mkdir -p "$EVIDENCE"
-          python3 -B tests/test_daniel_idle24.py --repo . --out "$EVIDENCE/replay" 2>&1 | tee "$EVIDENCE/replay.log"
+          # 1.1.8: test_daniel_idle24 retired with the code it pinned (tests/RETIRED-1.1.8.md)
       - name: 2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)
         run: |
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release22/perf/fsr-pacing"
           mkdir -p "$EVIDENCE"
-          python3 -B tests/test_fsr_pacing_reset24.py --repo . --out "$EVIDENCE/replay" 2>&1 | tee "$EVIDENCE/replay.log"
+          # 1.1.8: test_fsr_pacing_reset24 retired with the code it pinned (tests/RETIRED-1.1.8.md)
       - name: 2.0 kaynak ve paket sözleşmesi
         run: |
           set -euo pipefail
@@ -232,8 +241,8 @@ jobs:
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_agility_runtime23.py --out "$EVIDENCE/agility" 2>&1 | tee "$EVIDENCE/agility.log"
           python3 -B tests/test_upstream_stability23.py --group all --out "$EVIDENCE/stability" 2>&1 | tee "$EVIDENCE/stability.log"
-          python3 -B tests/test_fg_source_timing159.py 2>&1 | tee "$EVIDENCE/source-timing.log"
-          python3 -B tests/xefg_cut_ownership_140.py 2>&1 | tee "$EVIDENCE/cut-ownership.log"
+          # 1.1.8: test_fg_source_timing159 retired with the code it pinned (tests/RETIRED-1.1.8.md)
+          # 1.1.8: xefg_cut_ownership_140 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 -B tests/test_present_submission_boundary.py --out "$EVIDENCE/present-submission" 2>&1 | tee "$EVIDENCE/present-submission.log"
       - name: 2.1 kurtarma sürümü kaynak ve paket sözleşmesi
         run: |
@@ -276,7 +285,8 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release236"
           mkdir -p "$EVIDENCE"
-          for test in test_nr_engine_dual236 test_nr_engine_menu236 test_nr_seam_selection236 test_nr_evaluate_work236 test_daniel_output_policy test_f5_native_recovery_reset; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_f5_native_recovery_reset
+          for test in test_nr_engine_dual236 test_nr_engine_menu236 test_nr_seam_selection236 test_nr_evaluate_work236 test_daniel_output_policy; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
           openssl_probe() {
@@ -323,7 +333,7 @@ jobs:
           python3 -B tests/test_daniel_carrier_resource_identity.py --out "$EVIDENCE/daniel-carrier-identity"
           python3 -B tests/test_daniel_integrated_paths238.py --out "$EVIDENCE/daniel-integrated-paths"
           python3 -B tests/test_vk_present_queue_family238.py --out "$EVIDENCE/vulkan-present-queue"
-          python3 -B tests/test_fg_nr_combinations238.py --out "$EVIDENCE/fg-nr-combinations"
+          # 1.1.8: test_fg_nr_combinations238 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 -B -m unittest discover -s packaging/v2382 -p 'test_*.py' -v
       - name: 2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)
         run: |
@@ -461,11 +471,11 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release102"
           mkdir -p "$EVIDENCE"
-          python3 -B tests/test_frame_contract102.py --out "$EVIDENCE/frame-contract"
-          python3 -B tests/test_streamline_present_boundary102.py --out "$EVIDENCE/streamline-present-boundary"
+          # 1.1.8: test_frame_contract102 retired with the code it pinned (tests/RETIRED-1.1.8.md)
+          # 1.1.8: test_streamline_present_boundary102 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 -B tests/test_daniel_stage102.py --out "$EVIDENCE/daniel"
           python3 -B tests/test_host_deadline102.py --out "$EVIDENCE/host-deadline"
-          python3 -B tests/test_f5_confidence102.py --out "$EVIDENCE/f5"
+          # 1.1.8: test_f5_confidence102 retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 -B tests/test_dred_diagnostics102.py --out "$EVIDENCE/dred"
           python3 -B tests/test_capture_stability102.py --out "$EVIDENCE/capture"
       - name: 1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)
@@ -473,11 +483,12 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release103"
           mkdir -p "$EVIDENCE"
-          for test in test_frame_lifecycle103 test_frame_lifecycle_dx12_103 test_gpu_uses103 test_native_recording_proof103 test_submission_uses103 test_ifg_copy_consumers103 test_provider_consumers103 test_fsr_owned_slots103 test_fsr_inputs103 test_fsr_conversion103 test_shader_helper_lifetime103 test_hudfix_conversion103 test_shader_helper_callers103 test_helper_pipeline103 test_native_owner103 test_native_owner_entry103 test_sl_native103 test_sl_color103 test_nr_workspace103 test_nr_source_ownership103 test_host_deadline103 test_gpu_retirement103 test_gpu_copy_quarantine103 test_native_debug103 test_native_debug_retirement103 test_stage_timing103 test_frame_trace103; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_ifg_copy_consumers103 test_provider_consumers103 test_fsr_owned_slots103 test_fsr_inputs103 test_fsr_conversion103 test_hudfix_conversion103 test_sl_native103 test_sl_color103 test_native_debug103 test_native_debug_retirement103
+          for test in test_frame_lifecycle103 test_frame_lifecycle_dx12_103 test_gpu_uses103 test_native_recording_proof103 test_submission_uses103 test_shader_helper_lifetime103 test_shader_helper_callers103 test_helper_pipeline103 test_native_owner103 test_native_owner_entry103 test_nr_workspace103 test_nr_source_ownership103 test_host_deadline103 test_gpu_retirement103 test_gpu_copy_quarantine103 test_stage_timing103 test_frame_trace103; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
           python3 -B -m unittest discover -s tests -p 'test_acceptance103.py' -v
-          python3 -B tests/test_acceptance103_faults.py --out "$EVIDENCE/faults"
+          # 1.1.8: test_acceptance103_faults retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 -B -m unittest discover -s packaging/v110 -p 'test_*.py' -v
       - name: 1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)
         run: |
@@ -485,7 +496,8 @@ jobs:
           EVIDENCE="$RUNNER_TEMP/release104"
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_daniel_conversion_prepare104.py --out "$EVIDENCE/daniel-conversion-prepare"
-          for test in test_ae_temporal104 test_fsr_ae_fallback104 test_com_init104 test_dxgi_factory_ownership104 test_swapchain_creation_ownership104 test_swapchain_constructor104 test_submission_owner104 test_submission_lock104 test_dispatch_reentry104 test_unsafe_recording104 test_retired_owner104 test_bridge_queue104 test_mochizuki_adapter_selection104 test_xefg_present_admission104 test_xefg_shared_owner104 test_mochizuki_pending_upload104 test_mochizuki_async_owner104 test_mochizuki_pending_runner104; do
+          # 1.1.8: retired with the code they pinned (tests/RETIRED-1.1.8.md): test_xefg_shared_owner104
+          for test in test_ae_temporal104 test_fsr_ae_fallback104 test_com_init104 test_dxgi_factory_ownership104 test_swapchain_creation_ownership104 test_swapchain_constructor104 test_submission_owner104 test_submission_lock104 test_dispatch_reentry104 test_unsafe_recording104 test_retired_owner104 test_bridge_queue104 test_mochizuki_adapter_selection104 test_xefg_present_admission104 test_mochizuki_pending_upload104 test_mochizuki_async_owner104 test_mochizuki_pending_runner104; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: 1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)
@@ -510,7 +522,7 @@ jobs:
           python3 -B tests/test_mochi110_xefg_reset_order.py --out "$EVIDENCE/xefg-native-reset-order"
           python3 -B tests/test_mochi110_xefg_optional_frames.py --out "$EVIDENCE/xefg-optional-frames"
           python3 -B tests/test_mochi110_xefg_status.py --out "$EVIDENCE/xefg-native-status"
-          python3 -B tests/test_mochi110_xefg_admission_status.py --out "$EVIDENCE/xefg-admission-status"
+          # 1.1.8: test_mochi110_xefg_admission_status retired with the code it pinned (tests/RETIRED-1.1.8.md)
           python3 -B tests/test_mochi110_hotfix_geometry.py --out "$EVIDENCE/hotfix-geometry"
           python3 -B tests/test_mochi110_hotfix_hooks.py --out "$EVIDENCE/hotfix-hooks"
           python3 -B tests/test_daniel_carrier_isolation.py --out "$EVIDENCE/daniel-carrier-isolation"
@@ -534,7 +546,7 @@ jobs:
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_host_progress_hf4.py --out "$EVIDENCE/host-progress"
           python3 -B tests/test_fault_evidence_hf6.py --out "$EVIDENCE/fault-evidence"
-          python3 -B tests/test_fault_evidence_integration_hf6.py --out "$EVIDENCE/fault-integration"
+          # 1.1.8: test_fault_evidence_integration_hf6 retired with the code it pinned (tests/RETIRED-1.1.8.md)
       - name: HF7 süreç başına Daniel ayar dosyaları (CPU)
         run: |
           python3 -B tests/test_daniel_session_hf7.py --out "$RUNNER_TEMP/release110-hf7/session"
@@ -543,7 +555,7 @@ jobs:
           python3 -B tests/test_daniel_preparation_hf7.py --out "$RUNNER_TEMP/release110-hf7/preparation"
       - name: HF7 Present kilit sahipliği (CPU)
         run: |
-          python3 -B tests/test_fg_present_lock_hf7.py --out "$RUNNER_TEMP/release110-hf7/present"
+          # 1.1.8: test_fg_present_lock_hf7 retired with the code it pinned (tests/RETIRED-1.1.8.md)
       - name: HF7 hazırlık ve doktor raporları (CPU)
         run: |
           python3 -B tests/test_fault_evidence_hf7.py --out "$RUNNER_TEMP/release110-hf7/doctor"
