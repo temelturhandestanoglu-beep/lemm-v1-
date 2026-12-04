@@ -78,7 +78,7 @@ jobs:
             unzip -qn Tam-2.zip
           )
           bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"
-          candidate="$RUNNER_TEMP/Lemmylevni-1.1.8-Tam"
+          candidate="$RUNNER_TEMP/Lemmylevni-1.1.9-Tam"
           glslang="$RUNNER_TEMP/glslang"
           mkdir "$glslang"
           curl -fsSL --retry 2 \
@@ -107,7 +107,7 @@ jobs:
           python3 packaging/v117/assemble.py "$base/Lemmylevni-1.1.6-Tam" "$RUNNER_TEMP/build" \
             "$RUNNER_TEMP/bridge" "$candidate" --opensr "$RUNNER_TEMP/opensr" --mfg "$mfg/MFGUnlocker-v1.7.3.zip" \
             --ffx "$ffx/Kits/FidelityFX/signedbin" \
-            --inventory "$RUNNER_TEMP/Lemmylevni-1.1.8-DOSYA-LISTESI.tsv"
+            --inventory "$RUNNER_TEMP/Lemmylevni-1.1.9-DOSYA-LISTESI.tsv"
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
           pwsh="$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh"
           # RED: the unchanged 1.1.6 installer keeps generated models after undo.
@@ -123,7 +123,7 @@ jobs:
         if: github.ref == 'refs/heads/work/lemmylevni-1.1.8'
         with:
           name: sealed-installer-test-input
-          path: ${{ runner.temp }}/Lemmylevni-1.1.8-Tam/
+          path: ${{ runner.temp }}/Lemmylevni-1.1.9-Tam/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 1
@@ -196,7 +196,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: sealed-installer-test-input
-          path: ${{ runner.temp }}/Lemmylevni-1.1.8
+          path: ${{ runner.temp }}/Lemmylevni-1.1.9
       - name: Ayni commit icin CPU ve kopru kabulunu dogrula
         env:
           GH_TOKEN: ${{ github.token }}
@@ -216,12 +216,12 @@ jobs:
             fi
             echo "$workflow: $result"
           done
-      - name: 1.1.8 taslak surumunu hazirla (yayimlamaz)
+      - name: 1.1.9 taslak surumunu hazirla (yayimlamaz)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          stage="$RUNNER_TEMP/Lemmylevni-1.1.8"
+          stage="$RUNNER_TEMP/Lemmylevni-1.1.9"
           out="$RUNNER_TEMP/out"
           mkdir "$out"
           test "$(tr -d '\r\n' < "$stage/SOURCE_REVISION.txt")" = "$GITHUB_SHA"
@@ -231,19 +231,19 @@ jobs:
           sys.path.insert(0, 'packaging/v117')
           import assemble
           stage, out = Path(sys.argv[1]), Path(sys.argv[2])
-          assemble.write_full(stage, out / 'Lemmylevni-1.1.8-Tam.zip')
-          print(assemble.write_inventory(stage, out / 'Lemmylevni-1.1.8-DOSYA-LISTESI.tsv'))
+          assemble.write_full(stage, out / 'Lemmylevni-1.1.9-Tam.zip')
+          print(assemble.write_inventory(stage, out / 'Lemmylevni-1.1.9-DOSYA-LISTESI.tsv'))
           PY
-          git archive --format=zip --prefix=Lemmylevni-1.1.8-Kaynak/ -o "$out/Lemmylevni-1.1.8-Kaynak.zip" "$GITHUB_SHA"
-          cp packaging/v117/1.1.8-OKU.md "$out/1.1.8-OKU.md"
+          git archive --format=zip --prefix=Lemmylevni-1.1.9-Kaynak/ -o "$out/Lemmylevni-1.1.9-Kaynak.zip" "$GITHUB_SHA"
+          cp packaging/v117/1.1.9-OKU.md "$out/1.1.9-OKU.md"
           (
             cd "$out"
-            sha256sum Lemmylevni-1.1.8-Tam.zip Lemmylevni-1.1.8-Kaynak.zip 1.1.8-OKU.md \
-              Lemmylevni-1.1.8-DOSYA-LISTESI.tsv > SHA256SUMS.txt
+            sha256sum Lemmylevni-1.1.9-Tam.zip Lemmylevni-1.1.9-Kaynak.zip 1.1.9-OKU.md \
+              Lemmylevni-1.1.9-DOSYA-LISTESI.tsv > SHA256SUMS.txt
             cat SHA256SUMS.txt
             ls -l
           )
-          tag=lemmylevni-1.1.8
+          tag=lemmylevni-1.1.9
           marker='<!-- lemmylevni-ci-draft -->'
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
             --jq ".[]|select(.tag_name==\"$tag\")|[.id,.draft,((.body//\"\")|contains(\"$marker\"))]|@tsv" > "$RUNNER_TEMP/existing.tsv"
@@ -258,20 +258,20 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done < "$RUNNER_TEMP/existing.tsv"
           {
-            cat packaging/v117/1.1.8-OKU.md
+            cat packaging/v117/1.1.9-OKU.md
             printf '\nKaynak commit: `%s`\n\n%s\n' "$GITHUB_SHA" "$marker"
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-            --title 'Lemmylevni 1.1.8' --notes-file "$RUNNER_TEMP/notes.md" \
-            "$out/Lemmylevni-1.1.8-Tam.zip" "$out/Lemmylevni-1.1.8-Kaynak.zip" "$out/1.1.8-OKU.md" \
-            "$out/Lemmylevni-1.1.8-DOSYA-LISTESI.tsv" "$out/SHA256SUMS.txt"
+            --title 'Lemmylevni 1.1.9' --notes-file "$RUNNER_TEMP/notes.md" \
+            "$out/Lemmylevni-1.1.9-Tam.zip" "$out/Lemmylevni-1.1.9-Kaynak.zip" "$out/1.1.9-OKU.md" \
+            "$out/Lemmylevni-1.1.9-DOSYA-LISTESI.tsv" "$out/SHA256SUMS.txt"
           echo "TASLAK HAZIR: $tag"
       - name: Taslak dosyalarini GitHub REST uzerinden indir ve dogrula
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=lemmylevni-1.1.8
+          tag=lemmylevni-1.1.9
           release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
             --jq ".[] | select(.tag_name==\"$tag\" and .draft and .prerelease and .target_commitish==\"$GITHUB_SHA\") | .id")"
           [[ "$release_id" =~ ^[0-9]+$ ]]

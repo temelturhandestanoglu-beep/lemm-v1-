@@ -21,7 +21,7 @@ import build as package
 import mfg173
 import ffx240
 
-VERSION = '1.1.8'
+VERSION = '1.1.9'
 BASE_MANIFEST = '3339385a9ff0926c9ebdc3457ad57a19f9a0ac277a290ab89cab0e2d1d931f37'
 
 
@@ -127,7 +127,7 @@ def assemble(base, core, bridge, output, opensr, mfg, ffx):
         require(identity['architecture'] == prior_files[relative]['architecture'],
                 'binary architecture differs: ' + role)
         require(report['pe_version']['file_version'] == ([int(part) for part in VERSION.split('.')] + [0, 0, 0])[:4],
-                'PE version differs: ' + role)  # 1.1.8 is 1.1.8.0 in the PE
+                'PE version differs: ' + role)  # 1.1.9 is 1.1.9.0 in the PE
         replacements[role] = candidate, report, identity
 
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
