@@ -2442,6 +2442,27 @@ bool StreamlineHooks::hkcommon_slOnPluginLoad(sl::param::IParameters* params, co
     return result;
 }
 
+// The game's options as a full current struct: a game built against an older sl_dlss_g.h passes a smaller one, so only
+// its own size is read (fields it does not have keep their defaults). 1.1.9 (#392, janblade 4ec8a30d, upstream
+// ccf3b8c6a): shared with RecordGameDlssgOptions, which copied the game's struct whole.
+static sl::DLSSGOptions CopyGameDlssgOptions(const sl::DLSSGOptions& options)
+{
+    sl::DLSSGOptions copy {};
+    const auto currentStructVersion = copy.structVersion;
+
+    if (options.structVersion == 1)
+        memcpy(&copy, &options, 104);
+    else if (options.structVersion == 2 || options.structVersion == 3)
+        memcpy(&copy, &options, 112);
+    else if (options.structVersion == 4 || options.structVersion == 5)
+        memcpy(&copy, &options, 120);
+    else
+        copy = options;
+
+    copy.structVersion = currentStructVersion;
+    return copy;
+}
+
 sl::Result StreamlineHooks::hkslDLSSGSetOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options)
 {
     DlssgOptions::MutationClock::Mutation externalMutation;
@@ -2451,19 +2472,7 @@ sl::Result StreamlineHooks::hkslDLSSGSetOptions(const sl::ViewportHandle& viewpo
     lastDlssgViewport = viewport;
 
     // Avoid reading past the game's struct's size
-    sl::DLSSGOptions newOptions {};
-    auto newStructVer = newOptions.structVersion;
-
-    if (options.structVersion == 1)
-        memcpy(&newOptions, &options, 104);
-    else if (options.structVersion == 2 || options.structVersion == 3)
-        memcpy(&newOptions, &options, 112);
-    else if (options.structVersion == 4 || options.structVersion == 5)
-        memcpy(&newOptions, &options, 120);
-    else
-        newOptions = options;
-
-    newOptions.structVersion = newStructVer;
+    sl::DLSSGOptions newOptions = CopyGameDlssgOptions(options);
 
     // Snapshot only the fields available in the game's layout, before our overrides.
     lastDlssgOptions = newOptions;
@@ -3185,7 +3194,9 @@ void StreamlineHooks::updateDlssgOptions()
 void StreamlineHooks::RecordGameDlssgOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options)
 {
     lastDlssgViewport = viewport;
-    lastDlssgOptions = options;
+
+    // A copy of the game's struct itself read past a smaller, older one
+    lastDlssgOptions = CopyGameDlssgOptions(options);
 
     // Only on change - the game re-applies its options every time the settings are touched, and
     // this needs to say what the game asked for, not how often it said it.
