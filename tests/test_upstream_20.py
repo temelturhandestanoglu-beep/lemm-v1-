@@ -30,6 +30,9 @@ def compose(repo, read):
     hooks = read('OptiScaler/hooks/Streamline_Hooks.cpp')
     sl = (repo/'tests/upstream_20_streamline.cpp.in').read_text()
     setter = block(hooks, 'sl::Result StreamlineHooks::hkslDLSSGSetOptions(')
+    # 1.1.9: the size-safe copy the setter calls is production code too (CopyGameDlssgOptions)
+    if 'static sl::DLSSGOptions CopyGameDlssgOptions(' in hooks:
+        setter = block(hooks, 'static sl::DLSSGOptions CopyGameDlssgOptions(') + '\n' + setter
     lookup = block(hooks, 'void* StreamlineHooks::hkdlssg_slGetPluginFunction(')
     # Windows accepts function pointers as void* here. ISO C++ requires an
     # explicit cast; adapt only those return conversions, not lookup decisions.
