@@ -42,7 +42,6 @@ GetClipCursor_t o_GetClipCursor = ::GetClipCursor;
 SetWindowsHookExA_t o_SetWindowsHookExA = ::SetWindowsHookExA;
 SetWindowsHookExW_t o_SetWindowsHookExW = ::SetWindowsHookExW;
 UnhookWindowsHookEx_t o_UnhookWindowsHookEx = ::UnhookWindowsHookEx;
-GameInputCreate_t o_GameInputCreate = nullptr;
 XInputGetState_t o_XInputGetState = nullptr;
 XInputGetState_t o_XInputGetStateEx = nullptr;
 XInputGetKeystroke_t o_XInputGetKeystroke = nullptr;
