@@ -31,14 +31,16 @@ bool XeLL::ResolveDevice(IUnknown* source, ID3D12Device** selected)
 {
     *selected = nullptr;
     if (!source) return false;
-    // OptiScaler upstream 14f8e39a (GPL-3.0): use the same ReShade layer as
-    // Streamline/FG queues. ReShade 6.7+ returns an owned original via this IID.
+    // ReShade 6.7+ returns an owned original via this IID (OptiScaler upstream 14f8e39a, GPL-3.0).
+    // 1.1.9 (janblade #408, e9fb8c73): XeLL only times frames and draws nothing ReShade has to see, so its context is
+    // made on the real device behind ReShade's proxy in every load order. With ReShade loaded by OptiScaler, a context
+    // on ReShade's proxy device crashed in D3D12 on the first Reflex markers after a resize (FF7 Rebirth, address -1 in
+    // D3D12Core from xellAddMarkerData).
     static constexpr GUID unwrappedObject = {
         0x7f2c9a11, 0x3b4e, 0x4d6a, { 0x81, 0x2f, 0x5e, 0x9c, 0xd3, 0x7a, 0x1b, 0x42 }
     };
     Microsoft::WRL::ComPtr<IUnknown> originalDevice;
-    if (reshadeModule == nullptr &&
-        source->QueryInterface(unwrappedObject, reinterpret_cast<void**>(originalDevice.GetAddressOf())) != S_OK)
+    if (source->QueryInterface(unwrappedObject, reinterpret_cast<void**>(originalDevice.GetAddressOf())) != S_OK)
         originalDevice.Reset();
 
     auto device = originalDevice != nullptr ? originalDevice.Get() : source;
