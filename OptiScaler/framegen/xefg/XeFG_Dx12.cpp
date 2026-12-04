@@ -95,6 +95,7 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
     }
 
     auto createResult = false;
+    auto xellAcquired = false;
 
 #ifndef DONT_USE_XMX
     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
@@ -107,6 +108,9 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
         if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
         {
             LOG_ERROR("D3D12CreateContext error: {} ({})", magic_enum::enum_name(result), (UINT) result);
+
+            // No context: a handle the failed create may have written is not one
+            _swapChainContext = nullptr;
             return false;
         }
 
@@ -128,18 +132,42 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
             if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
             {
                 LOG_ERROR("SetLatencyReduction error: {} ({})", magic_enum::enum_name(result), (UINT) result);
-                return false;
+
+                // No XeFG paces with it: it must not stay the output (given back below, after the context is gone)
+                xellAcquired = true;
+                break;
             }
         }
         else
         {
             LOG_ERROR("Couldn't create XeLL");
-            return false;
+            break;
         }
 
         createResult = true;
 
     } while (false);
+
+    // 1.1.9 (#392, janblade ea527c9a, upstream b7b07d2d1): the callers take a non-null _swapChainContext as created, so
+    // a half initialised one (no XeLL linked: XeFG without the XeLL it paces with) was used and never made again. It is
+    // destroyed, so the next try starts over. One XeFG refuses to destroy is let go rather than used (we have no parking
+    // list for it).
+    if (!createResult && _swapChainContext != nullptr)
+    {
+        auto context = _swapChainContext;
+        _swapChainContext = nullptr;
+
+        auto result = XeFGProxy::Destroy()(context);
+        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+            LOG_WARN("Half initialised context {:X}: Destroy refused ({}), not used", (size_t) context,
+                     magic_enum::enum_name(result));
+        else
+            LOG_DEBUG("Destroyed the half initialised context");
+    }
+
+    // The XeLL it could not link: release_xefg_xell expects the XeFG context gone first
+    if (!createResult && xellAcquired)
+        InputCommon::release_xefg_xell();
 
     return createResult;
 }
