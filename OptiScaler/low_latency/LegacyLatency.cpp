@@ -40,7 +40,8 @@ void Stop() {
 }
 struct Sink {
     bool ok=true;
-    uint32_t ReserveId() { return owner ? owner->ReserveLatencyFrameId() : 0; }
+    // 1.1.8: OpenNR's XeFG shares no frame-id ledger with this producer; no id, so the producer stays off.
+    uint32_t ReserveId() { return 0; }
     void Emit(Event event,uint32_t id) {
         if(!ok) return;
         InputResult result;

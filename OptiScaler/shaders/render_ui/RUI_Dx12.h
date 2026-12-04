@@ -1,7 +1,6 @@
 #pragma once
 
 #include "SysUtils.h"
-#include <misc/PresentDrawResources.h>
 
 #include <d3d12.h>
 #include <d3dx/d3dx12.h>
@@ -9,33 +8,30 @@
 #include <shaders/Shader_Dx12Utils.h>
 #include <shaders/Shader_Dx12.h>
 
-struct RuiRegion
-{
-    UINT left = 0, top = 0;
-    UINT64 width = 0;
-    UINT height = 0, targetLeft = 0, targetTop = 0;
-};
+#define HC_NUM_OF_HEAPS 2
 
 class RUI_Dx12 : public Shader_Dx12
 {
   private:
     bool _pm = false;
-    DXGI_FORMAT _pipelineFormat = DXGI_FORMAT_UNKNOWN;
-    FrameDescriptorHeap _frameHeaps[BUFFER_COUNT];
-    ID3D12Resource* _buffer[BUFFER_COUNT] {};
-    ID3D12Resource* _uiBuffer[BUFFER_COUNT] {};
+    FrameDescriptorHeap _frameHeaps[HC_NUM_OF_HEAPS];
 
-    bool EnsurePipeline(DXGI_FORMAT format);
-    static void ResourceBarrier(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* resource,
-                                D3D12_RESOURCE_STATES beforeState, D3D12_RESOURCE_STATES afterState);
+    ID3D12Resource* _buffer[HC_NUM_OF_HEAPS] = {};
+    D3D12_RESOURCE_STATES _bufferState[HC_NUM_OF_HEAPS] = { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COMMON };
+
+    static void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
+                                D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState);
 
   public:
-    bool Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, ID3D12Resource* ui,
-                  D3D12_RESOURCE_STATES state, UINT recordingSlot, RuiRegion region,
-                  PresentDrawResources& resources);
+    bool CreateBufferResource(UINT index, ID3D12Device* InDevice, ID3D12Resource* InSource,
+                              D3D12_RESOURCE_STATES InState);
+    void SetBufferState(UINT index, ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState);
+    bool Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, ID3D12Resource* hudless,
+                  D3D12_RESOURCE_STATES state);
 
     bool IsPreMultipliedAlpha() const { return _pm; }
 
     RUI_Dx12(std::string InName, ID3D12Device* InDevice, bool preMultipliedAlpha);
+
     ~RUI_Dx12();
 };

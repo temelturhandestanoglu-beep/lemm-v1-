@@ -1082,7 +1082,6 @@ sl::Result StreamlineHooks::hkslInit(const sl::Preferences& pref, uint64_t sdkVe
 
     // renderAPI is optional so need to be careful, should only matter for Vulkan
     renderApi = localPref.renderAPI;
-    State::Instance().slFGInputs.reportRenderApi(renderApi);
 
     State::Instance().slFGInputs.reportEngineType(localPref.engine);
 
@@ -1351,10 +1350,7 @@ static void FillDlssgInputState(sl::DLSSGState& state)
 
     if (fg != nullptr && fg->IsActive() && !fg->IsPaused())
     {
-        // XeFG's accepted interpolation target is not a presentation observation.
-        auto* xefg = dynamic_cast<XeFG_Dx12*>(fg);
-        state.numFramesActuallyPresented = xefg != nullptr ? xefg->LastPresentedFrameCount()
-                                                         : fg->GetInterpolatedFrameCount() + 1;
+        state.numFramesActuallyPresented = fg->GetInterpolatedFrameCount() + 1;
     }
     else
         state.numFramesActuallyPresented = 1;
@@ -1410,8 +1406,6 @@ sl::Result StreamlineHooks::dummy_slDLSSGSetOptions(const sl::ViewportHandle& vi
     // OptiScaler keeps driving frame generation itself. But the request is the game's own, and it is
     // the only copy of it that exists on this path, so it has to be kept.
     RecordGameDlssgOptions(viewport, options);
-    if(renderApi==sl::RenderAPI::eD3D12 && state.slFGInputs.modernRoute())
-        state.slFGInputs.selectModernViewport(static_cast<uint32_t>(viewport),enabled);
 
     if (o_slDLSSGSetOptions != nullptr &&
         State::Instance().activeFgOutput != FGOutput::XeFG &&
@@ -1471,7 +1465,6 @@ sl::Result StreamlineHooks::hkslSetTag(const sl::ViewportHandle& viewport, const
     if (renderApi == sl::RenderAPI::eCount)
         LOG_WARN("Incomplete Streamline hooks");
 
-    const bool scopedFg = renderApi == sl::RenderAPI::eD3D12 && State::Instance().slFGInputs.modernRoute();
     // This rule is about what OptiScaler reports as FG input, and it must not gate the
     // inventory probes in the loop below. The batch it matches is a DLSS call rather than an
     // FG frame, but it is still a tagging call, and it is often the only one that carries the
@@ -1508,17 +1501,11 @@ sl::Result StreamlineHooks::hkslSetTag(const sl::ViewportHandle& viewport, const
             skipFgTagging = true;
     }
 
-    // Skipped FG input must not select a viewport, but the full-call legacy lease still applies.
-    const auto fgBatch = State::Instance().slFGInputs.beginGlobalTags(static_cast<uint32_t>(viewport), scopedFg, !skipFgTagging);
-
-    // Logging can synchronously invoke the game's NGX callback; keep that reentry under the lease.
     if (skipFgTagging)
         LOG_DEBUG("Skipping the FG tagging of potential DLSS resources");
 
     if (tags == nullptr)
     {
-        if(scopedFg)
-            State::Instance().slFGInputs.modernClear(std::nullopt,static_cast<uint32_t>(viewport),fgBatch);
         LOG_WARN("Game trying to remove a tag");
         return o_slSetTag(viewport, tags, numTags, cmdBuffer);
     }
@@ -1532,18 +1519,6 @@ sl::Result StreamlineHooks::hkslSetTag(const sl::ViewportHandle& viewport, const
         }
 
         const auto typeEnum = (BufferType) tags[i].type;
-        if(scopedFg)
-        {
-            if(!skipFgTagging)
-            {
-                if(State::Instance().gameQuirks & GameQuirk::CyberpunkHudlessState && tags[i].resource &&
-                    tags[i].type==sl::kBufferTypeHUDLessColor && tags[i].resource->state==
-                    (D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE))
-                    tags[i].resource->state=D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-                State::Instance().slFGInputs.modernResource(tags[i],cmdBuffer,std::nullopt,static_cast<uint32_t>(viewport),fgBatch);
-            }
-            continue;
-        }
 
 
         if (tags[i].resource == nullptr || tags[i].resource->native == nullptr)
@@ -1574,7 +1549,7 @@ sl::Result StreamlineHooks::hkslSetTag(const sl::ViewportHandle& viewport, const
              tags[i].type == sl::kBufferTypeMotionVectors || tags[i].type == sl::kBufferTypeUIColorAndAlpha ||
              tags[i].type == sl::kBufferTypeBidirectionalDistortionField))
         {
-            State::Instance().slFGInputs.reportResource(tags[i], cmdBuffer, std::nullopt);
+            State::Instance().slFGInputs.reportResource(tags[i], cmdBuffer, 0);
         }
         else if (State::Instance().activeFgInput == FGInput::NvngxFG)
         {
@@ -1603,8 +1578,6 @@ sl::Result StreamlineHooks::hkslSetTagForFrame(const sl::FrameToken& frame, cons
 
     if (resources == nullptr)
     {
-        if(renderApi==sl::RenderAPI::eD3D12 && State::Instance().slFGInputs.modernRoute())
-            State::Instance().slFGInputs.modernClear(static_cast<uint32_t>(frame),static_cast<uint32_t>(viewport));
         LOG_WARN("Game trying to remove a tag");
         return o_slSetTagForFrame(frame, viewport, resources, numResources, cmdBuffer);
     }
@@ -1655,18 +1628,6 @@ sl::Result StreamlineHooks::hkslSetTagForFrame(const sl::FrameToken& frame, cons
         }
 
         const auto typeEnum = (BufferType) resources[i].type;
-        if(renderApi==sl::RenderAPI::eD3D12 && State::Instance().slFGInputs.modernRoute())
-        {
-            if(!skipFgTagging)
-            {
-                if(State::Instance().gameQuirks & GameQuirk::CyberpunkHudlessState && resources[i].resource &&
-                    resources[i].type==sl::kBufferTypeHUDLessColor && resources[i].resource->state==
-                    (D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE))
-                    resources[i].resource->state=D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-                State::Instance().slFGInputs.modernResource(resources[i],cmdBuffer,static_cast<uint32_t>(frame),static_cast<uint32_t>(viewport));
-            }
-            continue;
-        }
 
 
         if (resources[i].resource == nullptr || resources[i].resource->native == nullptr)
@@ -1768,9 +1729,7 @@ sl::Result StreamlineHooks::hkslEvaluateFeature(sl::Feature feature, const sl::F
                                        RRTagSource::EvaluateFeature);
                 }
 
-                if(renderApi==sl::RenderAPI::eD3D12 && State::Instance().slFGInputs.modernRoute())
-                    State::Instance().slFGInputs.modernResource(*tag,cmdBuffer,static_cast<uint32_t>(frame),activeViewport==UINT32_MAX?0:activeViewport);
-                else if (State::Instance().activeFgInput == FGInput::DLSSG &&
+                if (State::Instance().activeFgInput == FGInput::DLSSG &&
                     (tag->type == sl::kBufferTypeHUDLessColor || tag->type == sl::kBufferTypeDepth ||
                      tag->type == sl::kBufferTypeHiResDepth || tag->type == sl::kBufferTypeLinearDepth ||
                      tag->type == sl::kBufferTypeMotionVectors || tag->type == sl::kBufferTypeUIColorAndAlpha ||
@@ -2421,7 +2380,6 @@ sl::Result StreamlineHooks::hkslSetConstants(const sl::Constants& values, const 
 
     LOG_TRACE("called with frameIndex: {}, viewport: {}", (unsigned int) frame, (unsigned int) viewport);
 
-    const bool modern=renderApi==sl::RenderAPI::eD3D12 && State::Instance().slFGInputs.modernRoute();
     {
         std::scoped_lock lock(setConstantsMutex);
         State::Instance().slLastConstants = values;
@@ -2431,10 +2389,9 @@ sl::Result StreamlineHooks::hkslSetConstants(const sl::Constants& values, const 
 
     // Collector evaluation calls the SDK and can reenter this hook. Only the
     // saved game constants above belong under setConstantsMutex.
-    if (!modern && State::Instance().activeFgInput == FGInput::DLSSG)
-        State::Instance().slFGInputs.setConstants(values, (uint32_t) frame, (uint32_t) viewport);
+    if (State::Instance().activeFgInput == FGInput::DLSSG)
+        State::Instance().slFGInputs.setConstants(values, (uint32_t) frame);
 
-    if(modern)State::Instance().slFGInputs.modernConstants(values,static_cast<uint32_t>(frame),static_cast<uint32_t>(viewport));
     return o_slSetConstants(values, frame, viewport);
 }
 
@@ -3060,13 +3017,11 @@ sl::Result StreamlineHooks::hkslPCLSetMarker(sl::PCLMarker marker, const sl::Fra
         {
             if (marker == sl::PCLMarker::eRenderSubmitStart)
             {
-                if(!State::Instance().slFGInputs.modernRoute())State::Instance().slFGInputs.evaluateState();
+                State::Instance().slFGInputs.evaluateState();
             }
             else if (marker == sl::PCLMarker::ePresentStart)
             {
-                if(renderApi==sl::RenderAPI::eD3D12 && State::Instance().slFGInputs.modernRoute())
-                    State::Instance().slFGInputs.modernMarkPresent(static_cast<uint32_t>(frame));
-                else State::Instance().slFGInputs.markPresent(frame);
+                State::Instance().slFGInputs.markPresent(frame);
             }
         }
     }

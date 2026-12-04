@@ -1216,8 +1216,6 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
         {
             ScopedFGCall fgCall {};
             fgSwapchain = fg->CreateSwapchain(device, pCreateInfo, pAllocator, pSwapchain);
-            if (fgSwapchain)
-                fg->streamlineInputGeneration.Renew();
         }
 
         if (!fgSwapchain)

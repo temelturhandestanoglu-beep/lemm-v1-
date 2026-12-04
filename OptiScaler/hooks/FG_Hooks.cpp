@@ -1258,8 +1258,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     }
 
     // Final-image NR on the game's frame and XeFG's inputs, before anything below reads FG state
-    if (willPresent && (config->DlssNrPresent.value_or_default() ||
-                        DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::Present))
+    // Lemmylevni: called on every present; it decides itself (scene depth tracking and the AMD bypass run there too)
+    if (willPresent)
         MenuOverlayDx::FinalImageFrameGen(This);
 
     IFGFeature* fg = state.currentFG;
@@ -1409,6 +1409,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     uint32_t frameMultiplier = 1;
     void* xefgContext = nullptr;
     uint64_t xefgFrameId = 0;
+    InputCommon::XeFGBatchStatusTicket xefgBatchTicket {};
 
     if (auto fg = state.currentFG; willPresent && fg != nullptr &&
                                    (state.activeFgOutput == FGOutput::FSRFG || state.activeFgOutput == FGOutput::XeFG))
@@ -1421,28 +1422,24 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         {
             xefgContext = fg->SwapchainContext();
             xefgFrameId = InputCommon::xefg_marked_frame_id();
+            xefgBatchTicket = InputCommon::capture_xefg_batch_status((uint32_t) xefgFrameId);
         }
     }
 
-    const bool finalImage = willPresent && config->DlssNrPresent.value_or_default();
+    const bool finalImage =
+        willPresent && (config->DlssNrPresent.value_or_default() || DlssNr::Backend::PresentWorkRequested());
     if (finalImage)
-        MenuOverlayDx::FrameGenerationPresent(false);
+        MenuOverlayDx::FrameGenerationPresent();
 
     HRESULT result;
     const auto presentStart = Util::MillisecondsNow();
-    // NeuralHub 0.8.0 as NGX host (its DLSS-FG behind OptiScaler's own Streamline, or the D3D11 bridge): its present
-    // stage, as in wrapped_swapchain.cpp. A present reaching both counts once.
-    if (willPresent)
-        AmdPreSr::NgxPresentBefore(This);
     if (pPresentParameters == nullptr)
         result = o_FGSCPresent(This, SyncInterval, Flags);
     else
         result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
-    if (willPresent)
-        AmdPreSr::NgxPresentAfter(This, result);
 
     if (finalImage)
-        MenuOverlayDx::FrameGenerationPresent(true);
+        MenuOverlayDx::FrameGenerationReturned({});
 
     if (gameQueue != nullptr)
         InputCommon::fg_game_present(gameQueue, true, frameMultiplier);
@@ -1455,7 +1452,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (XeFGProxy::GetLastPresentStatus()((xefg_swapchain_handle_t) xefgContext, &status) ==
             XEFG_SWAPCHAIN_RESULT_SUCCESS)
         {
-            InputCommon::xefg_present_status(xefgFrameId, status.framesPresented);
+            InputCommon::xefg_present_status(xefgBatchTicket, status.framesPresented);
         }
     }
 

@@ -1,6 +1,5 @@
 #include "pch.h"
 #include <framegen/xefg/XeFG_Dx12.h>
-#include <framegen/xefg/XeFGRejectReport.h>
 #include <misc/GpuFence.h>
 #include "dx9_with_dx12.h"
 #include "with_dx12.h"
@@ -73,18 +72,19 @@ ComPtr<ID3D12Resource> Buffer(ID3D12Device* device, D3D12_HEAP_TYPE heap, UINT64
 void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool ready,
                          const AmdPresentExperimental::Guides& offeredGuides, double renderMs)
 {
-    // Lemmylevni 1.1.8 (OpenNR's policy): withheld guides keep frame generation on with this frame's own textures
-    // and an interpolation reset; only a frame without guide textures switches it off.
+    // 1.1.8: OpenNR v0.7.1's D3D9 frame generation feed, with Lemmylevni's withheld-guide policy: such a frame keeps
+    // frame generation on with its own textures and a reset instead of switching it off.
     auto guides = offeredGuides;
-    if (!ready && !(guides.lowConfidence && guides.motion && guides.depth) && guides.resetOnlyMotion &&
-        guides.resetOnlyDepth && Config::Instance()->FGEnabled.value_or_default())
+    if (!ready && guides.lowConfidence && guides.motion && guides.depth)
+        ready = true, guides.reset = true;
+    else if (!ready && guides.resetOnlyMotion && guides.resetOnlyDepth && Config::Instance()->FGEnabled.value_or_default())
     {
         guides.motion = guides.resetOnlyMotion;
         guides.depth = guides.resetOnlyDepth;
-        guides.reset = guides.bridgeReset = guides.lowConfidence = true;
+        guides.reset = true;
+        ready = true;
         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::GuideGapReset);
     }
-
     auto fg = State::Instance().currentFG;
 
     if (fg == nullptr)
@@ -100,14 +100,9 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     }
 
     const bool enabled = Config::Instance()->FGEnabled.value_or_default();
-    // Lemmylevni 1.3: a frame whose guides the safety check did not pass still carries the last valid motion and
-    // depth. XeFG keeps running on them instead of being switched off and on, which restarts its pacing.
-    const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
-    fg->FinalImageHistory().Observe(guides.ResetForNativeFg() || !usable || !enabled ||
-                                    fg->IsPaused() || !fg->IsActive());
 
     // A frame is only counted when it carries guides; counting the others makes XeFG warn about every skipped one.
-    if (enabled && usable)
+    if (enabled && ready)
     {
         fg->StartNewFrame();
 
@@ -116,35 +111,24 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
             fg->SetFrameTimeDelta(renderMs);
     }
 
-    if (!usable && fg->IsActive())
-    {
-        const auto& state = State::Instance();
-        const bool evaluateOff = state.activeFgOutput == FGOutput::DLSSG &&
-                                 state.activeFgNvngx == FGNvngxReplacement::Daniel && !enabled &&
-                                 !Config::Instance()->IsFGEnabled() && !state.isShuttingDown && state.currentFGSwapchain;
-        if (!evaluateOff)
-            fg->Deactivate();
-    }
+    if (!ready && fg->IsActive())
+        fg->Deactivate();
 
     FG_Constants constants {};
-    // Native 1x optical flow is not a pre-dilated display-resolution field.
-    if (guides.depthReversed)
-        constants.flags |= FG_Flags::InvertedDepth;
-    constants.displayWidth = usable ? guides.width : width;
-    constants.displayHeight = usable ? guides.height : height;
+    constants.flags |= FG_Flags::DisplayResolutionMVs;
+    constants.displayWidth = ready ? guides.width : width;
+    constants.displayHeight = ready ? guides.height : height;
 
-    if (usable || fg->FrameGenerationContext() == nullptr || !enabled)
+    if (ready || fg->FrameGenerationContext() == nullptr || !enabled)
         fg->EvaluateState(device, constants);
 
-    if (!usable || !fg->IsActive() || fg->IsPaused())
+    if (!ready || !fg->IsActive() || fg->IsPaused())
         return;
 
     fg->SetCameraValues(0.1f, 1000.0f, 1.5707963f, float(guides.width) / float(guides.height));
     fg->SetMVScale(1.0f, 1.0f);
     fg->SetJitter(0.0f, 0.0f);
-    // A reset seeds current history without tearing down the FG provider.
-    const bool historyReset = fg->FinalImageHistory().Prepare(fg->FrameCount(), fg->GetIndex());
-    fg->SetReset(guides.ResetForNativeFg() || historyReset);
+    fg->SetReset(guides.reset);
     fg->SetInterpolationRect(guides.width, guides.height);
 
     Dx12Resource resource {};
@@ -158,18 +142,10 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     resource.type = FG_ResourceType::Depth;
     resource.resource = guides.depth.Get();
 
-    const bool depthTagged = fg->SetResource(&resource);
-    if (!motionTagged || !depthTagged)
+    if (!motionTagged || !fg->SetResource(&resource))
     {
-        auto* xefgProvider = dynamic_cast<XeFG_Dx12*>(fg);
-        // G2: first rejection at once, then at most one reasoned summary every 10 s.
-        if (auto line = Lemmylevni::FgTagReject::Describe(Lemmylevni::FgTagReject::Route::Dx9, fg, xefgProvider,
-                xefgProvider ? "XeFG" : "FG", motionTagged, depthTagged))
-        {
-            LOG_WARN("D3D9 {}", *line);
-        }
-        if (!xefgProvider || !xefgProvider->RecoverableAdmission())
-            fg->Deactivate();
+        LOG_WARN("D3D9 XeFG rejected the motion or depth guides");
+        fg->Deactivate();
     }
 }
 

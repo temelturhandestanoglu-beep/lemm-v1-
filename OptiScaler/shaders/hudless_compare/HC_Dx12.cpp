@@ -91,12 +91,12 @@ bool HC_Dx12::CreateBufferResource(UINT index, ID3D12Device* InDevice, ID3D12Res
 
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
 
-    auto result = Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer[index], resourceFlags,
-                                                   0, 0, DXGI_FORMAT_UNKNOWN, &_bufferState[index]);
+    auto result = Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer[index], resourceFlags);
 
     if (result)
     {
         _buffer[index]->SetName(L"HC_Buffer");
+        _bufferState[index] = InState;
     }
 
     return result;
@@ -190,7 +190,7 @@ HC_Dx12::HC_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx12(InNam
         Shader_Dx12::TranslateTypelessFormats(scDesc.BufferDesc.Format); // match swapchain RTV format (can be *_SRGB)
     graphicsPsoDesc.SampleDesc = { 1, 0 };
 
-    auto result = CreateShaderOwned(&_pipelineState, [&] { return InDevice->CreateGraphicsPipelineState(&graphicsPsoDesc, IID_PPV_ARGS(&_pipelineState)); });
+    auto result = InDevice->CreateGraphicsPipelineState(&graphicsPsoDesc, IID_PPV_ARGS(&_pipelineState));
     if (result != S_OK)
     {
         LOG_ERROR("CreateGraphicsPipelineState error: {:X}", (unsigned long) result);
@@ -202,8 +202,8 @@ HC_Dx12::HC_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx12(InNam
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
 
     result =
-        CreateShaderOwned(&_constantBuffer, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                          nullptr, IID_PPV_ARGS(&_constantBuffer)); });
+        InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                          nullptr, IID_PPV_ARGS(&_constantBuffer));
 
     if (result != S_OK)
     {
@@ -211,29 +211,16 @@ HC_Dx12::HC_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx12(InNam
         return;
     }
 
-    if (!InitHeaps(InDevice, _frameHeaps, BUFFER_COUNT))
-        return;
-
-    // Immutable compare constants: write once before publishing the shader.
-    InternalCompareParams constants {};
-    constants.DiffThreshold = 0.003f;
-    constants.PinkAmount = 0.6f;
-    for (auto& heap : _frameHeaps)
-    {
-        if (!CreateConstantsBuffer(_device, _constantBuffer, constants, heap.GetCbvCPU(0)))
-            return;
-    }
-    _init = true;
+    _init = InitHeaps(InDevice, _frameHeaps, HC_NUM_OF_HEAPS);
 }
 
 bool HC_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, ID3D12Resource* hudless,
-                       D3D12_RESOURCE_STATES state, UINT recordingSlot, PresentDrawResources& resources)
+                       D3D12_RESOURCE_STATES state)
 {
-    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
-    if (!recordingLock)
+    if (sc == nullptr || hudless == nullptr || !_init)
         return false;
-    if (sc == nullptr || hudless == nullptr || !cmdList || !_init || recordingSlot >= BUFFER_COUNT)
-        return false;
+
+    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), cmdList);
 
     DXGI_SWAP_CHAIN_DESC scDesc {};
     if (sc->GetDesc(&scDesc) != S_OK)
@@ -247,7 +234,7 @@ bool HC_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, 
     auto scIndex = sc->GetCurrentBackBufferIndex();
     auto result = sc->GetBuffer(scIndex, IID_PPV_ARGS(&scBuffer));
 
-    if (result != S_OK || !scBuffer || hudless == scBuffer.Get())
+    if (result != S_OK)
     {
         LOG_ERROR("sc->GetBuffer({}) error: {:X}", scIndex, (unsigned long) result);
         return false;
@@ -262,29 +249,24 @@ bool HC_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, 
         return false;
     }
 
-    if (!CreateBufferResource(recordingSlot, _device, scBuffer.Get(), D3D12_RESOURCE_STATE_COPY_DEST))
+    _counter++;
+    _counter = _counter % HC_NUM_OF_HEAPS;
+
+    if (!CreateBufferResource(_counter, _device, scBuffer.Get(), D3D12_RESOURCE_STATE_COPY_DEST))
     {
         LOG_ERROR("CreateBufferResource error!");
         return false;
     }
 
-    auto& currentHeap = _frameHeaps[recordingSlot];
-    // The borrowed native backbuffer is serialized by SCRecording on the
-    // swapchain's actual queue. Retain it; the helper only owns its scratch slot.
-    if (!KeepShaderRecording(cmdList, currentHeap, {_constantBuffer, _buffer[recordingSlot], hudless, scBuffer.Get()},
-                             {_buffer[recordingSlot]}))
-        return false;
-    // All draw resources were atomically retained by KeepShaderRecording above.
-
     // Copy Swapchain Buffer to read buffer
-    SetBufferState(recordingSlot, cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
+    SetBufferState(_counter, cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
     ResourceBarrier(cmdList, scBuffer.Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
-    if (_buffer[recordingSlot] != nullptr)
-        cmdList->CopyResource(_buffer[recordingSlot], scBuffer.Get());
+    if (_buffer[_counter] != nullptr)
+        cmdList->CopyResource(_buffer[_counter], scBuffer.Get());
 
     ResourceBarrier(cmdList, scBuffer.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
-    SetBufferState(recordingSlot, cmdList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    SetBufferState(_counter, cmdList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
     if (state != D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)
         ResourceBarrier(cmdList, hudless, state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -293,6 +275,8 @@ bool HC_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, 
     UINT outWidth = scDesc.BufferDesc.Width;
     UINT outHeight = scDesc.BufferDesc.Height;
 
+    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
+
     // Create views
     // Fix for typeless formats, e.g. R8G8B8A8_TYPELESS, which can be used for both SRGB and UNORM
     if (CompareResourceFormats(scDesc.BufferDesc.Format, hudlessDesc.Format))
@@ -300,8 +284,18 @@ bool HC_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, 
     else
         CreateShaderResourceView(_device, hudless, currentHeap.GetSrvCPU(0));
 
-    CreateShaderResourceView(_device, _buffer[recordingSlot], currentHeap.GetSrvCPU(1));
+    CreateShaderResourceView(_device, _buffer[_counter], currentHeap.GetSrvCPU(1));
     CreateRenderTargetView(_device, scBuffer.Get(), currentHeap.GetRtvCPU(0), 0);
+
+    InternalCompareParams constants {};
+    constants.DiffThreshold = 0.003f;
+    constants.PinkAmount = 0.6f;
+
+    if (!CreateConstantsBuffer(_device, _constantBuffer, constants, currentHeap.GetCbvCPU(0)))
+    {
+        LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
+        return false;
+    }
 
     ID3D12DescriptorHeap* heaps[] = { currentHeap.GetHeapCSU() };
     cmdList->SetDescriptorHeaps(_countof(heaps), heaps);
@@ -344,12 +338,12 @@ HC_Dx12::~HC_Dx12()
     if (State::Instance().isShuttingDown)
         return;
 
-    ReleaseShaderOwned(_rootSignature);
-    ReleaseShaderOwned(_constantBuffer);
+    DeferredRelease::Release(_rootSignature);
+    DeferredRelease::Release(_constantBuffer);
 
-    for (int i = 0; i < BUFFER_COUNT; i++)
+    for (int i = 0; i < HC_NUM_OF_HEAPS; i++)
     {
         _frameHeaps[i].ReleaseHeaps();
-        ReleaseShaderOwned(_buffer[i]);
+        DeferredRelease::Release(_buffer[i]);
     }
 }

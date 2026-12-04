@@ -215,6 +215,17 @@ bool Config::Reload(std::filesystem::path iniPath)
             OpenFGVulkan.set_from_config(readBool("FrameGen", "OpenFGVulkan"));
             OpenFGVulkanFinalImage.set_from_config(readBool("FrameGen", "OpenFGVulkanFinalImage"));
             OpenFGVulkanNative.set_from_config(readBool("FrameGen", "OpenFGVulkanNative"));
+            // Lemmylevni 1.1.8: OpenNR's OpenFG pacer (4X and up, and 3X+ on FSR FG's swapchain) needs swapchain
+            // hooks this build does not carry yet. OpenFG runs 2X on FSR FG's swapchain and under Streamline's own
+            // MFG pacing as the DLSS-FG provider.
+            if (OpenFGMultiplier.value_or_default() > 2)
+                OpenFGMultiplier.set_volatile_value(2);
+            if (OpenFGOwnPacing.value_or_default())
+                OpenFGOwnPacing.set_volatile_value(false);
+            if (OpenFGVulkanFinalImage.value_or_default())
+                OpenFGVulkanFinalImage.set_volatile_value(false);
+            if (OpenFGVulkanNative.value_or_default())
+                OpenFGVulkanNative.set_volatile_value(false);
             ExternalFrameGeneration.set_from_config(readBool("FrameGen", "External"));
             FGDebugView.set_from_config(readBool("FrameGen", "DebugView"));
 

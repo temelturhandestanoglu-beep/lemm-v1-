@@ -113,7 +113,11 @@ class IFeature
     // turn: it is the half that does the enlarging, and it writes at display resolution.
     bool _isEnlargementStage = false;
 
+    // OpenNR's FG inputs: linear view depth (OpenRR, FSR-RR) instead of device depth. No Lemmylevni upscaler sets it.
+    bool _fgLinearDepth = false;
+
   public:
+    bool FGLinearDepth() const { return _fgLinearDepth; }
     NVSDK_NGX_Handle* Handle() const { return _handle; };
     static unsigned int GetNextHandleId() { return handleCounter++; }
     int GetFeatureFlags() const { return _featureFlags; }

@@ -98,8 +98,8 @@ bool Reproject_Dx12::CreateStatsResources()
         CD3DX12_RESOURCE_DESC::Buffer(StatsCount * sizeof(uint32_t), D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
     auto result =
-        CreateShaderOwned(&_statsOutput, [&] { return _device->CreateCommittedResource(&defaultHeapProps, D3D12_HEAP_FLAG_NONE, &outputDesc,
-                                         D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&_statsOutput)); });
+        _device->CreateCommittedResource(&defaultHeapProps, D3D12_HEAP_FLAG_NONE, &outputDesc,
+                                         D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&_statsOutput));
 
     if (result != S_OK)
     {
@@ -115,8 +115,8 @@ bool Reproject_Dx12::CreateStatsResources()
     for (uint32_t i = 0; i < StatsLatency; i++)
     {
         result =
-            CreateShaderOwned(&_statsReadback[i], [&] { return _device->CreateCommittedResource(&readbackHeapProps, D3D12_HEAP_FLAG_NONE, &readbackDesc,
-                                             D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&_statsReadback[i])); });
+            _device->CreateCommittedResource(&readbackHeapProps, D3D12_HEAP_FLAG_NONE, &readbackDesc,
+                                             D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&_statsReadback[i]));
 
         if (result != S_OK)
         {
@@ -164,15 +164,15 @@ bool Reproject_Dx12::CreateCacheResources(uint32_t size, DXGI_FORMAT colorFormat
         auto geoDesc = CD3DX12_RESOURCE_DESC::Tex2D(DXGI_FORMAT_R16G16_FLOAT, size, size, 6, 1, 1, 0,
                                                     D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
-        auto result = CreateShaderOwned(&_cacheColor[i], [&] { return _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &colorDesc,
+        auto result = _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &colorDesc,
                                                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr,
-                                                       IID_PPV_ARGS(&_cacheColor[i])); });
+                                                       IID_PPV_ARGS(&_cacheColor[i]));
 
         if (result == S_OK)
         {
-            result = CreateShaderOwned(&_cacheGeo[i], [&] { return _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &geoDesc,
+            result = _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &geoDesc,
                                                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr,
-                                                      IID_PPV_ARGS(&_cacheGeo[i])); });
+                                                      IID_PPV_ARGS(&_cacheGeo[i]));
         }
 
         if (result != S_OK)
@@ -195,8 +195,8 @@ void Reproject_Dx12::ReleaseCacheResources()
 {
     for (int i = 0; i < 2; i++)
     {
-        ReleaseShaderOwned(_cacheColor[i]);
-        ReleaseShaderOwned(_cacheGeo[i]);
+        DeferredRelease::Release(_cacheColor[i]);
+        DeferredRelease::Release(_cacheGeo[i]);
     }
 
     _cacheValid = false;
@@ -227,7 +227,7 @@ bool Reproject_Dx12::CreateMaskResource(ID3D12Resource** resource, uint32_t widt
             return true;
 
         LOG_WARN("[{0}] Release {1}x{2}, new one: {3}x{4}", _name, desc.Width, desc.Height, width, height);
-        ReleaseShaderOwned(*resource);
+        DeferredRelease::Release(*resource);
     }
 
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
@@ -235,8 +235,8 @@ bool Reproject_Dx12::CreateMaskResource(ID3D12Resource** resource, uint32_t widt
                                              D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
     auto result =
-        CreateShaderOwned(resource, [&] { return _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                         nullptr, IID_PPV_ARGS(resource)); });
+        _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                         nullptr, IID_PPV_ARGS(resource));
 
     if (result != S_OK)
     {
@@ -281,11 +281,11 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
     D3D12_RESOURCE_DESC desc = CD3DX12_RESOURCE_DESC::Buffer(sizeof(ReprojectionParams));
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
 
-    for (int i = 0; i < BUFFER_COUNT; i++)
+    for (int i = 0; i < Reproject_NUM_OF_HEAPS; i++)
     {
-        auto result = CreateShaderOwned(&_constantBuffers[i], [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
+        auto result = InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
                                                         D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                        IID_PPV_ARGS(&_constantBuffers[i])); });
+                                                        IID_PPV_ARGS(&_constantBuffers[i]));
 
         if (result != S_OK)
         {
@@ -341,8 +341,8 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
     // Live mouse input, stays mapped for the whole lifetime so the input thread can write into it at any time
     auto liveDesc = CD3DX12_RESOURCE_DESC::Buffer(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
     auto result =
-        CreateShaderOwned(&_liveInput, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &liveDesc,
-                                          D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&_liveInput)); });
+        InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &liveDesc,
+                                          D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&_liveInput));
 
     if (result != S_OK)
     {
@@ -365,8 +365,8 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
     // Result of the latch pass, 3 rotation rows + used mouse delta
     auto latchedDesc = CD3DX12_RESOURCE_DESC::Buffer(4 * sizeof(XMFLOAT4), D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
     auto defaultHeapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
-    result = CreateShaderOwned(&_latchedOutput, [&] { return InDevice->CreateCommittedResource(&defaultHeapProps, D3D12_HEAP_FLAG_NONE, &latchedDesc,
-                                               D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&_latchedOutput)); });
+    result = InDevice->CreateCommittedResource(&defaultHeapProps, D3D12_HEAP_FLAG_NONE, &latchedDesc,
+                                               D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&_latchedOutput));
 
     if (result != S_OK)
     {
@@ -376,7 +376,7 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
 
     _latchedOutput->SetName(L"Reproject_LatchedOutput");
 
-    _init = InitHeaps(InDevice, _frameHeaps, BUFFER_COUNT);
+    _init = InitHeaps(InDevice, _frameHeaps, Reproject_NUM_OF_HEAPS);
 
     if (_init)
         InputCollection::getInstance().registerLiveSink(_liveInputMapped);
@@ -391,17 +391,15 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
                               ID3D12Resource* fakePresent, D3D12_RESOURCE_STATES fakePresentState,
                               ID3D12Resource* hudless, D3D12_RESOURCE_STATES hudlessState, ID3D12Resource* depth,
                               D3D12_RESOURCE_STATES depthState, ID3D12Resource* velocity,
-                              D3D12_RESOURCE_STATES velocityState, UINT recordingSlot, PresentDrawResources* resources)
+                              D3D12_RESOURCE_STATES velocityState)
 {
-    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
-    if (!recordingLock)
-        return false;
     if (!_init || !_device || !realPresent || !hudless || !cmdList || !depth)
         return false;
 
-    if (resources && recordingSlot >= BUFFER_COUNT)
-        return false;
-    _counter = resources ? static_cast<int>(recordingSlot) : (_counter + 1) % ReprojectCallbackSlots;
+    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), cmdList);
+
+    _counter++;
+    _counter = _counter % Reproject_NUM_OF_HEAPS;
     FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
     auto& currentBuffer = _buffer[_counter];
 
@@ -455,30 +453,6 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     if (!Config::Instance()->ReprojectionDirectionCache.value_or_default() && _cacheColor[0] != nullptr)
         ReleaseCacheResources();
     auto plan = PlanDispatch(params, cacheReady, velocity != nullptr);
-
-    if (!KeepShaderRecording(cmdList, currentHeap,
-            {realPresent, fakePresent, hudless, depth, velocity, currentBuffer,
-             _latchPipeline, _maskPipelineH, _maskPipelineV, _statsPipeline, _cachePipeline,
-             _depthMask, _depthMaskTemp, _liveInput, _latchedOutput, _statsOutput,
-             plan.statsUpdate ? _statsReadback[plan.statsSlot] : nullptr,
-             _cacheColor[0], _cacheColor[1], _cacheGeo[0], _cacheGeo[1]},
-            {realPresent, currentBuffer, _depthMask, _depthMaskTemp, _latchedOutput,
-             plan.statsUpdate ? _statsOutput : nullptr,
-             plan.statsUpdate ? _statsReadback[plan.statsSlot] : nullptr,
-             plan.cacheUpdate ? _cacheColor[plan.newestCache] : nullptr,
-             plan.cacheUpdate ? _cacheGeo[plan.newestCache] : nullptr}, _constantBuffers[_counter]))
-        return false;
-
-    if (plan.statsUpdate && !RecordStatsReadback103(cmdList, plan.statsSlot))
-        return false;
-
-    if (!CreateConstantsBuffer(_device, currentHeap.Constants(), params, currentHeap.GetCbvCPU(0)))
-    {
-        LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
-        return false;
-    }
-
-    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), cmdList);
 
     ResourceBarrier(cmdList, currentBuffer, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
     ResourceBarrier(cmdList, realPresent, realPresentState, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -572,6 +546,12 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     latchedUavDesc.Buffer.NumElements = 4;
     latchedUavDesc.Buffer.StructureByteStride = sizeof(XMFLOAT4);
     _device->CreateUnorderedAccessView(_latchedOutput, nullptr, &latchedUavDesc, currentHeap.GetUavCPU(3));
+
+    if (!CreateConstantsBuffer(_device, _constantBuffers[_counter], params, currentHeap.GetCbvCPU(0)))
+    {
+        LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
+        return false;
+    }
 
     D3D12_CONSTANT_BUFFER_VIEW_DESC liveCbvDesc {};
     liveCbvDesc.BufferLocation = _liveInput->GetGPUVirtualAddress();
@@ -670,7 +650,7 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
 bool Reproject_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, ReprojectionParams& params,
                               ID3D12Resource* hudless, D3D12_RESOURCE_STATES hudlessState, ID3D12Resource* depth,
                               D3D12_RESOURCE_STATES depthState, ID3D12Resource* velocity,
-                              D3D12_RESOURCE_STATES velocityState, UINT recordingSlot, PresentDrawResources* resources)
+                              D3D12_RESOURCE_STATES velocityState)
 {
     if (!_init || !sc)
         return false;
@@ -692,11 +672,9 @@ bool Reproject_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cm
     }
 
     auto present = scBuffer.Get();
-    if (!present || present == hudless || present == depth || present == velocity)
-        return false;
     auto presentState = D3D12_RESOURCE_STATE_PRESENT;
     auto result = Dispatch(cmdList, params, present, presentState, nullptr, D3D12_RESOURCE_STATE_COMMON, hudless,
-                           hudlessState, depth, depthState, velocity, velocityState, recordingSlot, resources);
+                           hudlessState, depth, depthState, velocity, velocityState);
 
     if (result)
     {
@@ -715,26 +693,6 @@ bool Reproject_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cm
 
 ID3D12Resource* Reproject_Dx12::GetCurrentBuffer() { return _buffer[_counter]; }
 
-bool Reproject_Dx12::StatsReady(uint32_t slot) const
-{
-    auto& uses = FrameLifecycle::Dx12::Uses();
-    return slot < StatsLatency && _statsReadback[slot] != nullptr && _statsRecordings103[slot] &&
-           uses.CompletedExecution(_statsRecordings103[slot]) && uses.CanReuse(_statsReadback[slot]);
-}
-
-bool Reproject_Dx12::RecordStatsReadback103(ID3D12GraphicsCommandList* cmdList, uint32_t slot)
-{
-    if (slot >= StatsLatency || !cmdList || !_statsReadback[slot])
-        return false;
-    auto& uses = FrameLifecycle::Dx12::Uses();
-    const auto list = reinterpret_cast<std::uintptr_t>(cmdList);
-    auto recording = uses.CaptureRecording(list, uses.Generation(list));
-    if (!recording)
-        return false;
-    _statsRecordings103[slot] = std::move(recording);
-    return true;
-}
-
 Reproject_Dx12::~Reproject_Dx12()
 {
     // Always stop the input thread from writing into the mapped memory
@@ -743,34 +701,34 @@ Reproject_Dx12::~Reproject_Dx12()
     if (State::Instance().isShuttingDown)
         return;
 
-    ReleaseShaderOwned(_rootSignature);
-    ReleaseShaderOwned(_constantBuffer);
-    ReleaseShaderOwned(_maskPipelineH);
-    ReleaseShaderOwned(_maskPipelineV);
-    ReleaseShaderOwned(_latchPipeline);
-    ReleaseShaderOwned(_cachePipeline);
-    ReleaseShaderOwned(_statsPipeline);
-    ReleaseShaderOwned(_statsOutput);
+    DeferredRelease::Release(_rootSignature);
+    DeferredRelease::Release(_constantBuffer);
+    DeferredRelease::Release(_maskPipelineH);
+    DeferredRelease::Release(_maskPipelineV);
+    DeferredRelease::Release(_latchPipeline);
+    DeferredRelease::Release(_cachePipeline);
+    DeferredRelease::Release(_statsPipeline);
+    DeferredRelease::Release(_statsOutput);
 
     for (uint32_t i = 0; i < StatsLatency; i++)
     {
         if (_statsMapped[i])
             _statsReadback[i]->Unmap(0, nullptr);
 
-        ReleaseShaderOwned(_statsReadback[i]);
+        DeferredRelease::Release(_statsReadback[i]);
     }
 
     ReleaseCacheResources();
-    ReleaseShaderOwned(_liveInput);
-    ReleaseShaderOwned(_latchedOutput);
-    ReleaseShaderOwned(_depthMaskTemp);
-    ReleaseShaderOwned(_depthMask);
+    DeferredRelease::Release(_liveInput);
+    DeferredRelease::Release(_latchedOutput);
+    DeferredRelease::Release(_depthMaskTemp);
+    DeferredRelease::Release(_depthMask);
 
-    for (int i = 0; i < BUFFER_COUNT; i++)
+    for (int i = 0; i < Reproject_NUM_OF_HEAPS; i++)
     {
         _frameHeaps[i].ReleaseHeaps();
-        ReleaseShaderOwned(_buffer[i]);
-        ReleaseShaderOwned(_constantBuffers[i]);
+        DeferredRelease::Release(_buffer[i]);
+        DeferredRelease::Release(_constantBuffers[i]);
     }
 
     RawInputHook::getInstance().stop();

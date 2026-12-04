@@ -8,7 +8,7 @@
 #include <shaders/Shader_Dx12Utils.h>
 #include <shaders/Shader_Dx12.h>
 
-#include <misc/PresentDrawResources.h>
+#define HC_NUM_OF_HEAPS 2
 
 class HC_Dx12 : public Shader_Dx12
 {
@@ -20,10 +20,10 @@ class HC_Dx12 : public Shader_Dx12
         float InvOutputSize[2] = { 0, 0 };
     };
 
-    FrameDescriptorHeap _frameHeaps[BUFFER_COUNT];
+    FrameDescriptorHeap _frameHeaps[HC_NUM_OF_HEAPS];
 
-    ID3D12Resource* _buffer[BUFFER_COUNT] = {};
-    D3D12_RESOURCE_STATES _bufferState[BUFFER_COUNT] = { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COMMON };
+    ID3D12Resource* _buffer[HC_NUM_OF_HEAPS] = {};
+    D3D12_RESOURCE_STATES _bufferState[HC_NUM_OF_HEAPS] = { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COMMON };
 
     static void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
                                 D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState);
@@ -33,7 +33,7 @@ class HC_Dx12 : public Shader_Dx12
                               D3D12_RESOURCE_STATES InState);
     void SetBufferState(UINT index, ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState);
     bool Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, ID3D12Resource* hudless,
-                  D3D12_RESOURCE_STATES state, UINT recordingSlot, PresentDrawResources& resources);
+                  D3D12_RESOURCE_STATES state);
 
     HC_Dx12(std::string InName, ID3D12Device* InDevice);
 

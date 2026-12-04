@@ -1,7 +1,6 @@
 #pragma once
 
 #include <algorithm>
-#include "XeFG_DynamicTiming.h"
 
 // Dynamic MFG with "Use target as cap": picks the interpolated frame count every real frame so the presented frame
 // rate reaches the target, up to the count set in the Frame Gen slider. OptiScaler holds the presented frame rate at
@@ -15,7 +14,7 @@
 //  - A step down after which the presented rate stays more than 7% under the target is undone (judged on the frames
 //    after the 3 still in flight for the old count, at least 6 and 0.4 s, nothing else decided for 1.5 s), and so is
 //    one whose mean over those 1.5 s is more than 3% under (the bar Up uses, or the two take turns). The next waits
-//    twice as long (5 s up to 600 s), unless the reachable rate has since grown by 10%: a GPU bound game's low
+//    twice as long (5 s up to 60 s), unless the reachable rate has since grown by 10%: a GPU bound game's low
 //    latency sleep also holds the CPU while the GPU works, so that measure can promise more than the GPU gives.
 class XeFG_DynamicCap
 {
@@ -28,7 +27,6 @@ class XeFG_DynamicCap
         double targetFps = 0.0; // presented frames per second wanted
         int maxCount = 1;       // most interpolated frames allowed
         int currentCount = 1;   // interpolated frames in use
-        double sdkQueuedFrames = -1.0; // Successful SDK batch; 0 is known zero, <0 is unavailable.
     };
 
     enum class Reason
@@ -46,14 +44,9 @@ class XeFG_DynamicCap
         const int maxCount = std::max(s.maxCount, 1);
         const int count = std::clamp(s.currentCount, 1, maxCount);
 
-        if (!xefg::DynamicFinite(s.nowMs) || !xefg::DynamicFinite(s.frameMs) ||
-            !xefg::DynamicFinite(s.targetFps) || !xefg::DynamicFinite(s.sleepMs) ||
-            !xefg::DynamicFinite(s.sdkQueuedFrames) || s.nowMs < 0 || s.targetFps <= 0 || s.frameMs <= 0 ||
-            s.sdkQueuedFrames < 0 || s.sdkQueuedFrames > count + 1 || s.nowMs < _lastSampleMs)
+        // No target, or a hitch / load screen frame: keep the count and the averages.
+        if (s.targetFps <= 0.0 || s.frameMs <= 0.0 || s.frameMs > 250.0)
             return count;
-        if (!_frameFilter.Accept(s.frameMs, _frameMs))
-            return count;
-        _lastSampleMs = s.nowMs;
 
         const double work = std::max(s.frameMs - std::max(s.sleepMs, 0.0), 0.5);
         _sleepShare += kAlpha * ((s.sleepMs > 0.1 ? 1.0 : 0.0) - _sleepShare);
@@ -63,7 +56,6 @@ class XeFG_DynamicCap
         {
             _frameMs = s.frameMs;
             _workMs = work;
-            _queuedFrames = s.sdkQueuedFrames;
             _lastChangeMs = s.nowMs;
             _cappedSinceMs = s.nowMs;
         }
@@ -71,10 +63,9 @@ class XeFG_DynamicCap
         {
             _frameMs += kAlpha * (s.frameMs - _frameMs);
             _workMs += kAlpha * (work - _workMs);
-            _queuedFrames += kAlpha * (s.sdkQueuedFrames - _queuedFrames);
         }
 
-        const double presented = 1000.0 * _queuedFrames / _frameMs;
+        const double presented = 1000.0 * (count + 1) / _frameMs;
         const double reachable = 1000.0 / _workMs; // real frames per second without the limiter's sleep
         const double sinceChange = s.nowMs - _lastChangeMs;
         _presented = presented;
@@ -88,30 +79,29 @@ class XeFG_DynamicCap
             if (++_checkFrames > kCheckSkipFrames)
             {
                 _checkSumMs += s.frameMs;
-                _checkQueuedSum += s.sdkQueuedFrames;
                 ++_checkCount;
             }
 
             if (_checkCount >= kCheckMinFrames && sinceChange >= kCheckMinMs &&
-                1000.0 * _checkQueuedSum / _checkSumMs < s.targetFps * 0.93 && count < maxCount)
+                1000.0 * (count + 1) * _checkCount / _checkSumMs < s.targetFps * 0.93 && count < maxCount)
             {
                 _backoffMs = std::min(_backoffMs * 2.0, kMaxBackoffMs);
                 _downBlockedUntilMs = s.nowMs + _backoffMs;
-                _failedReachable = std::max(_failedReachable, _downReachable); // 1.1.6 H6: highest failed rate
+                _failedReachable = _downReachable;
                 return Change(count + 1, s.nowMs, Reason::Undo, reachable);
             }
 
-            if (s.nowMs < _checkUntilMs || _checkCount < kCheckMinFrames || sinceChange < kCheckMinMs)
+            if (s.nowMs < _checkUntilMs)
                 return count;
 
             // At the end it has to hold the rate Up asks for, else the next Up takes it back and it is tried again
             // and again: undone, so the back-off grows.
-            if (1000.0 * _checkQueuedSum / _checkSumMs < s.targetFps * 0.97 &&
+            if (_checkCount > 0 && 1000.0 * (count + 1) * _checkCount / _checkSumMs < s.targetFps * 0.97 &&
                 count < maxCount)
             {
                 _backoffMs = std::min(_backoffMs * 2.0, kMaxBackoffMs);
                 _downBlockedUntilMs = s.nowMs + _backoffMs;
-                _failedReachable = std::max(_failedReachable, _downReachable); // 1.1.6 H6: highest failed rate
+                _failedReachable = _downReachable;
                 return Change(count + 1, s.nowMs, Reason::Undo, reachable);
             }
 
@@ -186,42 +176,10 @@ class XeFG_DynamicCap
 
     void Reset() { *this = XeFG_DynamicCap {}; }
 
-    // 1.1.6 H6 (F5 26ee8a06): FG back on or the cap starting again: the averages start over, what failed step downs
-    // taught stays (back-off, its block, the highest failed reachable rate, the limiter sleep share).
-    void Resume()
-    {
-        const auto blockedUntil = _downBlockedUntilMs;
-        const auto backoff = _backoffMs;
-        const auto failed = _failedReachable;
-        const auto sleepShare = _sleepShare;
-        const auto sleepSeen = _sleepSeen;
-        Reset();
-        _downBlockedUntilMs = blockedUntil;
-        _backoffMs = backoff;
-        _failedReachable = failed;
-        _sleepShare = sleepShare;
-        _sleepSeen = sleepSeen;
-    }
-
-    // A missing/stale input restarts timing windows without shortening the
-    // already earned failed-step back-off.
-    void Restart()
-    {
-        _frameMs = _workMs = _queuedFrames = 0;
-        _lastSampleMs = -1;
-        _frameFilter.Reset();
-        _lowSinceMs = _highSinceMs = _cappedSinceMs = -1;
-        _checkUntilMs = 0; _checkFrames = _checkCount = 0;
-        _checkSumMs = _checkQueuedSum = 0;
-        _sleepShare = 0; _sleepSeen = false;
-        _presented = _reachable = 0;
-    }
-
     Reason LastReason() const { return _reason; }
     // The reachable real frame rate the last change was decided on
     double DecisionReachableFps() const { return _decisionReachable; }
-    // For the log: SDK queued-present rate (not screen scanout), reachable game
-    // rate and the failed-step back-off.
+    // For the log: the presented rate and the reachable real frame rate now, the step-down back-off
     double PresentedFps() const { return _presented; }
     double ReachableFps() const { return _reachable; }
     double BackoffMs() const { return _backoffMs; }
@@ -237,7 +195,7 @@ class XeFG_DynamicCap
     static constexpr double kCheckMinMs = 400.0;
     static constexpr double kCheckMs = 1500.0;
     static constexpr double kMinBackoffMs = 5000.0;
-    static constexpr double kMaxBackoffMs = 600000.0;
+    static constexpr double kMaxBackoffMs = 60000.0;
 
     int Change(int count, double nowMs, Reason reason, double reachable)
     {
@@ -253,7 +211,6 @@ class XeFG_DynamicCap
         _checkFrames = 0;
         _checkCount = 0;
         _checkSumMs = 0.0;
-        _checkQueuedSum = 0.0;
 
         // The real frame time changes with the count, start the averages over.
         _frameMs = 0.0;
@@ -262,8 +219,6 @@ class XeFG_DynamicCap
     }
 
     double _frameMs = 0.0;
-    xefg::DynamicFrameFilter _frameFilter;
-    double _lastSampleMs = -1.0, _queuedFrames = 0.0;
     double _workMs = 0.0;
     double _lastChangeMs = 0.0;
     double _lowSinceMs = -1.0;
@@ -273,7 +228,6 @@ class XeFG_DynamicCap
     int _checkFrames = 0; // frames since a step down
     int _checkCount = 0;  // of them averaged
     double _checkSumMs = 0.0;
-    double _checkQueuedSum = 0.0;
     double _downBlockedUntilMs = 0.0;
     double _backoffMs = kMinBackoffMs;
     double _downReachable = 0.0;   // reachable rate a step down was taken on

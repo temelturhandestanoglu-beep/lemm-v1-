@@ -1,7 +1,5 @@
 #pragma once
 
-#include "XeFG_DynamicTiming.h"
-
 #include <algorithm>
 #include <cmath>
 
@@ -45,7 +43,7 @@
 //    or a limiter elsewhere and its headroom can't be seen. A GPU bound game's waits also hold the CPU while the GPU
 //    works, so they promise more than the GPU gives; only the wait between tries limits those.
 //  - Tries wait 3 s. Each step down keeps its own wait and the presented rate it failed at: after a failure the wait
-//    doubles (quadruples after falling more than 15% short or failing early, up to 600 s), and the step stays
+//    doubles (quadruples after falling more than 15% short or failing early, up to 60 s), and the step stays
 //    blocked while the game is no lighter (presents at most 8% more at that count). A step that holds at a lighter
 //    load doesn't clear it, and an up step that helped blocks the step back down at the same load for 20 s.
 //  - Each change is judged on the frames after the 3 still in flight for the old count, for 1.5 s. A step down is
@@ -76,7 +74,6 @@ class XeFG_DynamicCount
         int currentCount = 1;    // interpolated frames in use
         int rounding = 1;        // Rounding: 0 down, 1 nearest, 2 up
         int minCount = 1;        // fewest interpolated frames: 0 allows 1X (frame generation off)
-        double sdkQueuedFrames = -1.0; // This successful SDK batch; 0 is known zero, <0 is unavailable.
     };
 
     enum class Rounding
@@ -103,16 +100,9 @@ class XeFG_DynamicCount
         const int minCount = std::clamp(s.minCount, 0, 1);
         const int count = std::clamp(s.currentCount, minCount, maxCount);
 
-        // No valid observation: hold the count; never replace an unavailable SDK
-        // query with a fabricated (count + 1) sample.
-        if (!xefg::DynamicFinite(s.nowMs) || !xefg::DynamicFinite(s.frameMs) ||
-            !xefg::DynamicFinite(s.targetFps) || !xefg::DynamicFinite(s.waitMs) ||
-            !xefg::DynamicFinite(s.sdkQueuedFrames) || s.nowMs < 0 || s.targetFps <= 0 || s.frameMs <= 0 ||
-            s.sdkQueuedFrames < 0 || s.sdkQueuedFrames > count + 1 || s.nowMs < _lastSampleMs)
+        // No target, or a hitch / load screen frame: keep the count and the averages.
+        if (s.targetFps <= 0.0 || s.frameMs <= 0.0 || s.frameMs > 250.0)
             return count;
-        if (!_frameFilter.Accept(s.frameMs, _frameMs))
-            return count;
-        _lastSampleMs = s.nowMs;
 
         const double nowMs = s.nowMs;
         const double work = std::max(s.frameMs - std::clamp(s.waitMs, 0.0, s.frameMs), 0.5);
@@ -136,7 +126,6 @@ class XeFG_DynamicCount
         {
             _frameMs = s.frameMs;
             _workMs = work;
-            _queuedFrames = s.sdkQueuedFrames;
 
             // Just started: let the frame rate settle before deciding
             if (_fresh)
@@ -148,10 +137,9 @@ class XeFG_DynamicCount
         {
             _frameMs += kAlpha * (s.frameMs - _frameMs);
             _workMs += kAlpha * (work - _workMs);
-            _queuedFrames += kAlpha * (s.sdkQueuedFrames - _queuedFrames);
         }
 
-        const double presented = 1000.0 * _queuedFrames / _frameMs;
+        const double presented = 1000.0 * (count + 1) / _frameMs;
         // Presented at one step less: from 2X to 1X frame generation stops altogether, which saves more than a frame
         const bool toOff = count == 1;
         const double saved = toOff && _offSamples > 0 ? _offMs : _genMs;
@@ -201,14 +189,13 @@ class XeFG_DynamicCount
             if (++_checkFrames > kCheckSkipFrames)
             {
                 _checkSumMs += s.frameMs;
-                _checkQueuedSum += s.sdkQueuedFrames;
                 _checkWorkSumMs += work;
                 ++_checkCount;
             }
 
             const bool enough = _checkCount >= kCheckMinFrames && sinceChange >= kCheckMinMs;
             const bool end = enough && nowMs >= _checkUntilMs;
-            const double mean = enough ? 1000.0 * _checkQueuedSum / _checkSumMs : 0.0;
+            const double mean = enough ? 1000.0 * (count + 1) * _checkCount / _checkSumMs : 0.0;
 
             if (_checkFree)
             {
@@ -407,10 +394,6 @@ class XeFG_DynamicCount
     {
         _frameMs = 0.0;
         _workMs = 0.0;
-        _queuedFrames = 0.0;
-        _frameFilter.Reset();
-        _lastSampleMs = -1.0;
-        _presented = _lower = _target = _waitShare = 0.0;
         _lowSinceMs = -1.0;
         _downHold = Hold {};
         _tryHold = Hold {};
@@ -422,7 +405,7 @@ class XeFG_DynamicCount
 
     Reason LastReason() const { return _reason; }
 
-    // SDK queued-present rate, not independently observed screen presentation.
+    // State after the last Update, for logging
     double PresentedFps() const { return _presented; }
     double LowerFps() const { return _lower; } // expected presented rate at one step less
     double TargetFps() const { return _target; }
@@ -470,7 +453,6 @@ class XeFG_DynamicCount
     static constexpr double kCapRetestMs = 20000.0;
     static constexpr double kMinBackoffMs = 3000.0;
     static constexpr double kMaxBackoffMs = 60000.0;
-    static constexpr double kMaxDownBackoffMs = 600000.0;
     static constexpr double kNearMargin = 0.03;    // share of the target a step has to land nearer by, without a cap
     static constexpr double kSideMargin = 0.01;    // up / down without a cap: kept from the side they avoid
     static constexpr double kAtMost = 1.03;        // down rounding without a cap: at or below the target up to here
@@ -613,20 +595,17 @@ class XeFG_DynamicCount
     // Presented rate one step less (n times the real rate) is expected to reach for a step down: n / (n + 0.2 + o)
     double DownShare(int n) const { return n / (n + 1.0 - kHysteresis + _offset); }
 
-    double Held(Hold& hold, bool condition, double nowMs)
+    static double Held(Hold& hold, bool condition, double nowMs)
     {
-        // A genuinely slow game still supplies consecutive samples. A fixed
-        // 300 ms gap would prevent every decision at 500 ms/frame.
-        const double grace = std::max(kGraceMs, _frameMs * 2.0);
         if (!condition)
         {
-            if (hold.sinceMs >= 0.0 && nowMs - hold.lastMs > grace)
+            if (hold.sinceMs >= 0.0 && nowMs - hold.lastMs > kGraceMs)
                 hold = Hold {};
 
             return -1.0;
         }
 
-        if (hold.sinceMs < 0.0 || nowMs - hold.lastMs > grace)
+        if (hold.sinceMs < 0.0 || nowMs - hold.lastMs > kGraceMs)
             hold.sinceMs = nowMs;
 
         hold.lastMs = nowMs;
@@ -650,7 +629,7 @@ class XeFG_DynamicCount
     void FailedDown(int from, double nowMs, bool farShort, double fromFps)
     {
         Step& step = StepFrom(from);
-        step.backoffMs = std::min(step.backoffMs * (farShort ? 4.0 : 2.0), kMaxDownBackoffMs);
+        step.backoffMs = std::min(step.backoffMs * (farShort ? 4.0 : 2.0), kMaxBackoffMs);
         step.blockedUntilMs = nowMs + step.backoffMs;
         step.failFps = fromFps;
         _lastDownMs = -1.0;
@@ -754,7 +733,6 @@ class XeFG_DynamicCount
         _checkFrames = 0;
         _checkCount = 0;
         _checkSumMs = 0.0;
-        _checkQueuedSum = 0.0;
         _checkWorkSumMs = 0.0;
 
         // The real frame time changes with the count, start the averages over.
@@ -764,8 +742,6 @@ class XeFG_DynamicCount
     }
 
     bool _fresh = true; // no frame seen since a (re)start
-    xefg::DynamicFrameFilter _frameFilter;
-    double _lastSampleMs = -1.0, _queuedFrames = 0.0;
     double _frameMs = 0.0;
     double _workMs = 0.0;
     double _lastChangeMs = 0.0;
@@ -791,7 +767,6 @@ class XeFG_DynamicCount
     int _checkFrames = 0; // frames since the change
     int _checkCount = 0;  // of them averaged
     double _checkSumMs = 0.0;
-    double _checkQueuedSum = 0.0;
     double _checkWorkSumMs = 0.0;
 
     double _goalFps = 0.0; // target and rounding, for noticing new ones

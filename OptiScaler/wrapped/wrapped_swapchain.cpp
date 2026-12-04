@@ -505,19 +505,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     // This can be an inner Streamline Present. Only observe the safety receipt:
     // applying options here could re-enter the native present lock.
+    // 1.1.8: OpenNR's DLSSG output has no Daniel guide-safety present gate; the present is always forwarded.
     auto& state = State::Instance();
-    DLSSG_Dx12* danielPresentOwner = nullptr;
-    if (willPresent && fg != nullptr && fg == state.currentFG && state.activeFgOutput == FGOutput::DLSSG)
-    {
-        const auto finalImageChain = state.currentFGSwapchain;
-        const auto finalImageSource = DlssNr::LegacyFrame::SwapchainSource(pSwapChain);
-        const auto finalImageOwnerSource = DlssNr::LegacyFrame::SwapchainSource(finalImageChain);
-        const bool finalImageOwned = finalImageChain &&
-            (pSwapChain == finalImageChain ||
-             (finalImageSource.identity && finalImageSource == finalImageOwnerSource));
-        if (finalImageOwned)
-            danielPresentOwner = dynamic_cast<DLSSG_Dx12*>(fg);
-    }
     bool nativeForwarded = false;
     const auto forwardNative = [&]() -> HRESULT {
         FrameLifecycle::Dx12::NativeForwardScope ownerForward(pSwapChain);
@@ -552,7 +541,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // The SDK's output worker reaches this inner wrapper independently of the
     // game's outer FG Present. Retain the guide-native-use proof through the
     // actual call; a refused transition must consume neither role nor sequence.
-    presentResult = danielPresentOwner ? danielPresentOwner->ForwardWithGuideSafety(forwardNative) : forwardNative();
+    presentResult = forwardNative();
     const bool danielPresentationDeferred = !nativeForwarded;
 
     DeferredRelease::Process();

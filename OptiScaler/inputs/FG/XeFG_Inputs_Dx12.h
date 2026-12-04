@@ -8,14 +8,20 @@
 #include <DirectXMath.h>
 
 // XeFG input: the game's libxess_fg calls feed the selected FG output
+// clang-cl: a nested struct's default member initializer cannot be used by the enclosing class's static array
+namespace XeFGInputDetail
+{
+struct HookEntry
+{
+    const char* name;
+    PVOID function;
+    PVOID target = nullptr;
+};
+} // namespace XeFGInputDetail
+
 class XeFGInputs
 {
-    struct HookEntry
-    {
-        const char* name;
-        PVOID function;
-        PVOID target = nullptr;
-    };
+    using HookEntry = XeFGInputDetail::HookEntry;
 
     // XeFG output: the game's own XeFG and XeLL run on OptiScaler's libraries, as they would without OptiScaler.
     // Like Override DLSSG Ratio, "Override XeFG Ratio" replaces the game's count (0 = off), within what the game's

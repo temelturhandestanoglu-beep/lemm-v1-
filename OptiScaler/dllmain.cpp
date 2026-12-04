@@ -1,6 +1,7 @@
 #include "pch.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/Nvngx_Custom.h>
+#include <framegen/openfg/OpenFG_Bridge.h>
 #include <dlssnr/backend/Selector.h>
 #include <dlssnr/backend/MochizukiIdle.h>
 #include "diagnostics/FaultEvidence.h"
@@ -1948,7 +1949,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         }
         // image's optical-flow guides as their input.
         const auto finalImageFgOutput = Config::Instance()->FGOutput.value_or_default();
-        const bool finalImageFgCapable = finalImageFgOutput == FGOutput::XeFG || finalImageFgOutput == FGOutput::DLSSG;
+        const bool finalImageFgCapable =
+            finalImageFgOutput == FGOutput::XeFG || finalImageFgOutput == FGOutput::DLSSG ||
+            (finalImageFgOutput == FGOutput::OpenFG && Config::Instance()->OpenFGFinalImage.value_or_default());
         if (Config::Instance()->DlssNrPresent.value_or_default() && finalImageFgCapable &&
             Config::Instance()->FGInput.value_or_default() == FGInput::NoFG)
         {
@@ -1969,6 +1972,19 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         }
         State::Instance().activeFgInput = Config::Instance()->FGInput.value_or_default();
         State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();
+
+        // 1.1.8 (OpenNR v0.7.1) OpenFG: on the game's DLSS-FG it serves Streamline's DLSS-FG calls as the NGX provider
+        // (the game's own switch and multiplier, Streamline's pacing), anywhere else it rides on the FSR FG swapchain
+        const bool openFgOutput = State::Instance().activeFgOutput == FGOutput::OpenFG;
+        if (openFgOutput && OpenFG::OnGameDlssg(State::Instance().activeFgInput))
+        {
+            State::Instance().activeFgInput = FGInput::NvngxFG;
+            State::Instance().activeFgOutput = FGOutput::NoFG;
+        }
+        else if (openFgOutput)
+        {
+            State::Instance().activeFgOutput = FGOutput::FSRFG;
+        }
         // FGNvngxReplacement=<folder in custom/>: only when that folder has a dlssg dll
         if (Config::Instance()->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Custom &&
             !CustomFg::Has(State::Instance().fgNvngxCustom))
@@ -2014,7 +2030,11 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         if (State::Instance().activeFgInput != FGInput::NvngxFG && State::Instance().activeFgOutput != FGOutput::DLSSG)
             State::Instance().activeFgNvngx = FGNvngxReplacement::None;
 
+        if (openFgOutput && State::Instance().activeFgInput == FGInput::NvngxFG)
+            State::Instance().activeFgNvngx = FGNvngxReplacement::OpenFG;
 
+        State::Instance().openFgActive = (openFgOutput && State::Instance().activeFgOutput == FGOutput::FSRFG) ||
+                                         State::Instance().activeFgNvngx == FGNvngxReplacement::OpenFG;
 
         if (State::Instance().activeFgInput == FGInput::NvngxFG)
             State::Instance().activeFgOutput = FGOutput::NoFG;

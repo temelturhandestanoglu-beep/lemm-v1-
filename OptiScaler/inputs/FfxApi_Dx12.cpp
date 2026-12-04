@@ -14,6 +14,7 @@
 #include "dx12/ffx_api_dx12.h"
 
 #include <magic_enum.hpp>
+#include <intrin.h>
 
 static std::unordered_map<ffxContext, ffxCreateContextDescUpscale> _initParams;
 static std::unordered_map<ffxContext, NVSDK_NGX_Parameter*> _nvParams;
@@ -330,7 +331,7 @@ ffxReturnCode_t ffxDestroyContext_Dx12(ffxContext* context, const ffxAllocationC
     if (_gameDenoiserContexts.erase(*context) != 0)
         return FfxApiProxy::GameDenoiserDx12()->DestroyContext(context, memCb);
 
-    if (IsFfxInputContext(*context))
+    if (*context == (void*) scContext || *context == (void*) fgContext)
     {
         auto result = ffxDestroyContext_Dx12FG(context, memCb);
 
@@ -371,7 +372,7 @@ ffxReturnCode_t ffxDestroyContext_Dx12(ffxContext* context, const ffxAllocationC
     {
         auto result = ffxDestroyContext_Dx12FG(context, memCb);
 
-        if (result != PASSTHRU_RETURN_CODE)
+        if (result != rcContinue)
             return result;
     }
 
@@ -386,10 +387,6 @@ ffxReturnCode_t ffxConfigure_Dx12(ffxContext* context, ffxConfigureDescHeader* d
         return FFX_API_RETURN_ERROR_PARAMETER;
 
     LOG_DEBUG("type: {}", FfxApiProxy::GetTypeName(desc->type));
-
-    // Ownership precedes effect/provider routing, including captured swapchains under other FG inputs.
-    if (context && IsFfxInputContext(*context))
-        return ffxConfigure_Dx12FG(context, desc);
 
     auto type = FfxApiProxy::GetType(desc->type);
     if (auto game = GameDenoiserFor(context, type))
@@ -476,10 +473,6 @@ ffxReturnCode_t ffxQuery_Dx12(ffxContext* context, ffxQueryDescHeader* desc)
 
     if (desc == nullptr)
         return FFX_API_RETURN_ERROR_PARAMETER;
-
-    // Ownership precedes effect/provider routing, including captured swapchains under other FG inputs.
-    if (context && IsFfxInputContext(*context))
-        return ffxQuery_Dx12FG(context, desc);
 
     auto type = FfxApiProxy::GetIndirectType(desc);
     LOG_DEBUG("Header type: {}, Indirect type: {}", FfxApiProxy::GetTypeName(desc->type), magic_enum::enum_name(type));
@@ -647,10 +640,6 @@ ffxReturnCode_t ffxDispatch_Dx12(ffxContext* context, ffxDispatchDescHeader* des
         return FFX_API_RETURN_ERROR_PARAMETER;
 
     LOG_DEBUG("context: {:X}, type: {}", (size_t) *context, FfxApiProxy::GetTypeName(desc->type));
-
-    // Ownership precedes effect/provider routing, including captured swapchains under other FG inputs.
-    if (context && IsFfxInputContext(*context))
-        return ffxDispatch_Dx12FG(context, desc);
 
     auto type = FfxApiProxy::GetType(desc->type);
     if (auto game = GameDenoiserFor(context, type))

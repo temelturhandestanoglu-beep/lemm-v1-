@@ -107,7 +107,7 @@ void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)
     // (The Sims 4: every feature after the switch released after 0 evaluates).
     if (config->FGDLSSGForceDMFG.value_or_default())
     {
-        const bool neuralHubFg = DlssNr::AmdBridge::NeuralHubFgInstalled();
+        const bool neuralHubFg = false; // Lemmylevni has no NeuralHub NGX host
         if (_supportsDMFG && !neuralHubFg)
         {
             options.mode = sl::DLSSGMode::eDynamic;

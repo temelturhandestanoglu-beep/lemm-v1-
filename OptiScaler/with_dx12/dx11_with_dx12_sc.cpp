@@ -8,7 +8,6 @@
 #include <misc/QueueIdle.h>
 #include <misc/HiddenWindow.h>
 #include <framegen/xefg/XeFG_Dx12.h>
-#include <framegen/xefg/XeFGRejectReport.h>
 #include <misc/GpuFence.h>
 #include <misc/GpuRetirement.h>
 #include <diagnostics/HostProgress.h>
@@ -665,13 +664,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             trace.providerFrame = _fg ? _fg->FrameCount() : 0;
             if (trace.provider == Drop::Provider::XeFG)
             {
-                if (auto* xefg = dynamic_cast<XeFG_Dx12*>(_fg))
-                {
-                    trace.xeRequestedInterpolations = xefg->RequestedInterpolationCount();
-                    trace.xeAcceptedInterpolations = xefg->AcceptedInterpolationCount();
-                    trace.xeDynamicRequested = Config::Instance()->FGXeFGDynamicMFG.value_or_default();
-                    trace.xeDynamicKnown = true;
-                }
+                // 1.1.8: OpenNR's XeFG keeps no requested/accepted counts; the trace has its own count only
+                trace.xeRequestedInterpolations = static_cast<int>(_fg->GetInterpolatedFrameCount());
+                trace.xeDynamicRequested = Config::Instance()->FGXeFGDynamicMFG.value_or_default();
+                trace.xeDynamicKnown = true;
             }
             if (trace.visibleAccepted && trace.provider == Drop::Provider::XeFG)
             {
@@ -684,11 +680,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             else if (trace.visibleAccepted &&
                      (trace.provider == Drop::Provider::ANR || trace.provider == Drop::Provider::Daniel))
             {
-                if (auto* anr = dynamic_cast<DLSSG_Dx12*>(_fg))
-                {
-                    const auto sample = anr->PresentedSample(now);
-                    if (sample.fps) { trace.sdkFps = *sample.fps; trace.sdkObservedAt = sample.atMs; }
-                }
+                // 1.1.8: OpenNR's DLSSG output keeps no presented-rate sample
             }
             Drop::Published.Observe(trace);
         }
@@ -812,6 +804,11 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // Entered with NR and frame generation both off as well: EvaluateState below is what turns XeFG off (as on D3D12),
     // and skipping it left XeFG generating, and the pacing hooks on, after Active was unticked.
     const bool dlssg = State::Instance().activeFgOutput == FGOutput::DLSSG;
+    // 1.1.8 (OpenNR): OpenFG on FSR FG's swapchain with [FrameGen] OpenFGFinalImage, its own switch; FFX and OpenFG pace it
+    const bool openFg = State::Instance().activeFgOutput == FGOutput::FSRFG && State::Instance().openFgActive &&
+                        Config::Instance()->OpenFGFinalImage.value_or_default();
+    const bool fgOn = openFg ? Config::Instance()->OpenFGEnabled.value_or_default()
+                             : Config::Instance()->FGEnabled.value_or_default();
     const auto& anrState = State::Instance();
     const bool traceAnrFirstUse = dlssg && Dx11DepthCrossing::BridgeHost() &&
         anrState.activeFgInput == FGInput::Upscaler && anrState.currentFG == _fg &&
@@ -828,7 +825,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             return call();
         const DWORD beforeError = GetLastError();
         const auto identity = FrameLifecycle::ImportedFrame().value_or(FrameLifecycle::FrameIdentity{});
-        const auto providerGeneration = _fg->streamlineInputGeneration.Get();
+        const std::uint64_t providerGeneration = 0; // 1.1.8: OpenNR's FG keeps no Streamline input generation
         const auto fgFrame = _fg->FrameCount();
         const auto owner = reinterpret_cast<std::uintptr_t>(this);
         const auto thread = GetCurrentThreadId();
@@ -874,16 +871,16 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     UINT64 deliveryId=0;
     bool attemptedOwnedRender = false;
     AmdPresentExperimental::GuideReadLease fgReadLease;
-    if (fgHookedPresenter && _fg && (State::Instance().activeFgOutput == FGOutput::XeFG || dlssg) &&
+    if (fgHookedPresenter && _fg && (State::Instance().activeFgOutput == FGOutput::XeFG || dlssg || openFg) &&
         !State::Instance().currentFeature &&
         AmdPresentExperimental::IsTarget() && (fsr || DlssNr::Backend::PresentRuntimeSupported()))
     {
         bool ready = false;
-        auto* xeReader=dlssg ? nullptr : dynamic_cast<XeFG_Dx12*>(_fg);
-        auto* fgReadQueue=xeReader ? xeReader->GuideReadQueue(_fgSwapChain) : nullptr;
+        // 1.1.8: OpenNR's XeFG and FSR FG (OpenFG) read the guides on the queue the FG swapchain was made with
+        auto* xeReader=dlssg ? nullptr : _fg;
+        auto* fgReadQueue=xeReader ? xeReader->GetCommandQueue() : nullptr;
         AmdPresentExperimental::Guides guides;
-        if (neural || fsr ||
-            (Config::Instance()->FGEnabled.value_or_default() && State::Instance().activeFgInput == FGInput::Upscaler))
+        if (neural || fsr || (fgOn && State::Instance().activeFgInput == FGInput::Upscaler))
         {
             auto settings = DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(),
                                                                   Config::Instance()->AmdNrScale.value_or_default());
@@ -953,7 +950,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             // The depth texture is drawn again only after this frame's guides have read it.
             if (realDepth)
                 _depthCrossing.Used(_fg->GetCommandQueue());
-            if (!Config::Instance()->FGEnabled.value_or_default())
+            if (!fgOn)
             {
                 _guideMisses = 0;
                 _lastGuideWarningMs = 0;
@@ -1005,8 +1002,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         // interpolation reset. Frame generation is never switched Off and On over guide quality; only a frame with no
         // guide textures at all takes the Off path below. Each Off/On re-created the provider's pacing (80-140 ms).
         const bool gapReader = !guides.estimate.confidence.sampleSerial ||
-            (xeReader && xeReader == _fg && fgReadQueue && fgReadQueue == xeReader->GuideReadQueue(_fgSwapChain));
-        const bool resetOnly = !guidesUsable && _fg && Config::Instance()->FGEnabled.value_or_default() &&
+            (xeReader && xeReader == _fg && fgReadQueue && fgReadQueue == xeReader->GetCommandQueue());
+        const bool resetOnly = !guidesUsable && _fg && fgOn &&
                                guides.resetOnlyMotion && guides.resetOnlyDepth && gapReader &&
                                (!fgReadQueue || fgReadQueue == _fg->GetCommandQueue());
         if (resetOnly)
@@ -1021,67 +1018,22 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         const bool interpolationReset = Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
             guides.ResetForNativeFg();
         if (traceEnabled) trace.historyReset = interpolationReset;
-        // G3: after persistent guide rejection by an XeFG that never dispatched, this swapchain presents on the
-        // existing FG-off path: no StartNewFrame, tagging or EvaluateState (which would Activate again).
-        const bool finalImageRetired = _fg &&
-            Lemmylevni::FinalImageRetire::Skip(Lemmylevni::FinalImageRetire::Route::Dx11, _fgSwapChain,
-                dynamic_cast<XeFG_Dx12*>(_fg), static_cast<int>(State::Instance().activeFgOutput),
-                Config::Instance()->FGEnabled.value_or_default(), State::Instance().isShuttingDown);
-        if (_fg && State::Instance().activeFgInput == FGInput::Upscaler && !finalImageRetired)
+        // 1.1.8: OpenNR's FG feeding (v0.7.1). OptiScaler's own spacing for XeFG; Streamline paces DLSSG (ANR, OpenFG
+        // as the DLSS-FG provider); FFX and OpenFG pace OpenFG on FSR FG's swapchain ([FrameGen] OpenFGFinalImage).
+        if (_fg && State::Instance().activeFgInput == FGInput::Upscaler)
         {
-            _fg->FinalImageHistory().Observe(interpolationReset || !usable ||
-                                             !Config::Instance()->FGEnabled.value_or_default() ||
-                                             _fg->IsPaused() || !_fg->IsActive());
-            if (Config::Instance()->FGEnabled.value_or_default())
+            if (fgOn)
             {
-                deliveryId=_fg->StartNewFrame();
+                deliveryId = _fg->StartNewFrame();
                 // XeFG paces with this, as on the D3D9 route. The time between Presents holds XeFG's own wait and
                 // grows without end (Cities: Skylines held at 23 fps from 79).
                 if (_presentReturnedMs > 0)
                     _fg->SetFrameTimeDelta(std::clamp(Util::MillisecondsNow() - _presentReturnedMs, 1.0, 100.0));
             }
-            const bool fgEnabled = Config::Instance()->FGEnabled.value_or_default();
-            if (!usable)
-            {
-                auto* xefg = !dlssg && Dx11DepthCrossing::BridgeHost() ?
-                    dynamic_cast<XeFG_Dx12*>(_fg) : nullptr;
-                auto* anr = dlssg && Dx11DepthCrossing::BridgeHost() ?
-                    dynamic_cast<DLSSG_Dx12*>(_fg) : nullptr;
-                if (xefg && xefg->IsActive() && fgEnabled &&
-                    Config::Instance()->IsFGEnabled() && !State::Instance().fgChanged &&
-                    !State::Instance().isShuttingDown)
-                {
-                    // Suppression clears admission slots. Serialize that change with native FG Present,
-                    // but never wait on a busy/reentrant provider or carry this lease into EvaluateState.
-                    auto admissionLock = Lemmylevni::Diagnostics::HostProgress::Call(
-                        Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
-                        [&] { return OwnedTryLockGuard(xefg->Mutex, 2); });
-                    if (!admissionLock)
-                    {
-                        if (dx11HudfixPresent)
-                            Hudfix_Dx11::PresentEnd();
-                        return finishTrace(DXGI_ERROR_WAS_STILL_DRAWING, Drop::Failure::GuideSuspension);
-                    }
-                    xefg->SkipPresentAdmission();
-                }
-                else if (anr && fgEnabled &&
-                    Config::Instance()->IsFGEnabled() && !State::Instance().fgChanged &&
-                    !State::Instance().isShuttingDown)
-                    anr->PauseForMissingHostGuides();
-                else if (_fg->IsActive() || anr)
-                {
-                    const auto& state = State::Instance();
-                    // The disabled evaluation below owns Daniel's full Off and its acknowledgement.
-                    const bool evaluateOff = dlssg && state.activeFgNvngx == FGNvngxReplacement::Daniel &&
-                                             !fgEnabled && !Config::Instance()->IsFGEnabled() &&
-                                             !state.isShuttingDown && state.currentFGSwapchain;
-                    if (!evaluateOff)
-                        _fg->Deactivate();
-                }
-            }
+            if (!usable && _fg->IsActive())
+                _fg->Deactivate();
             FG_Constants constants {};
-            // Native 1x, non-dilated optical-flow guides. DisplayResolutionMVs
-            // also tells the ANR/Streamline path that dilation was already done.
+            constants.flags |= FG_Flags::DisplayResolutionMVs;
             if (guides.depthReversed)
                 constants.flags |= FG_Flags::InvertedDepth;
             DXGI_SWAP_CHAIN_DESC desc {};
@@ -1090,27 +1042,21 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             const UINT guideOutputHeight = guides.outputHeight ? guides.outputHeight : guides.height;
             constants.displayWidth = usable ? guideOutputWidth : desc.BufferDesc.Width;
             constants.displayHeight = usable ? guideOutputHeight : desc.BufferDesc.Height;
-            if (usable || !_fg->FrameGenerationContext() || !fgEnabled)
-                Lemmylevni::Diagnostics::HostProgress::Call(
-                    Lemmylevni::Diagnostics::HostProgress::Phase::CoreEvaluate,
-                    [&] { _fg->EvaluateState(_dx12Device, constants); });
+            if (usable || !_fg->FrameGenerationContext() || !fgOn)
+                _fg->EvaluateState(_dx12Device, constants);
             const bool readerMatches=!guides.estimate.confidence.sampleSerial ||
-                (xeReader && xeReader==_fg && fgReadQueue && fgReadQueue==xeReader->GuideReadQueue(_fgSwapChain));
+                (xeReader && xeReader==_fg && fgReadQueue && fgReadQueue==xeReader->GetCommandQueue());
             if (usable && readerMatches && _fg->IsActive() && !_fg->IsPaused())
             {
-                // As on D3D12: OptiScaler spaces XeFG's presents and the pacing hooks only forward. Their period, fed
-                // back as XeFG's frame time, held the game at it above 2X (Cities: Skylines, 68 fps to 18). Streamline
-                // paces DLSSG's presents itself.
-                if (!dlssg)
+                if (!dlssg && !openFg)
                     MenuOverlayDx::SpaceFrameGeneration();
                 _fg->SetCameraValues(0.1f, 1000.0f, 1.5707963f, float(guideOutputWidth) / float(guideOutputHeight));
                 _fg->SetMVScale(1.0f, 1.0f);
                 _fg->SetJitter(0.0f, 0.0f);
-                // Keep the provider/context alive but do not interpolate across
-                // a source discontinuity or unavailable motion evidence.
-                const bool historyReset = _fg->FinalImageHistory().Prepare(_fg->FrameCount(), _fg->GetIndex());
-                _fg->SetReset(interpolationReset || historyReset);
-                if (traceEnabled) trace.historyReset = interpolationReset || historyReset;
+                // OpenFG keeps its history over the optical flow's scene cuts (as in OpenNR); a frame whose guides
+                // were withheld always resets (its motion is unverified).
+                _fg->SetReset((interpolationReset && !openFg) || resetOnly);
+                if (traceEnabled) trace.historyReset = (interpolationReset && !openFg) || resetOnly;
                 _fg->SetInterpolationRect(guideOutputWidth, guideOutputHeight);
                 Dx12Resource resource {};
                 resource.width = guides.width;
@@ -1120,39 +1066,28 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 resource.type = FG_ResourceType::Velocity;
                 resource.resource = guides.motion.Get();
                 const bool motionTagged = firstAnrCall(1u, "motion-tag", traceAnrFirstUse,
-                    [&] { return Lemmylevni::Diagnostics::HostProgress::Call(
-                        Lemmylevni::Diagnostics::HostProgress::Phase::CoreMotion,
-                        [&] { return _fg->SetResource(&resource); }); });
+                    [&] { return _fg->SetResource(&resource); });
                 resource.type = FG_ResourceType::Depth;
                 resource.resource = guides.depth.Get();
                 const bool depthTagged = firstAnrCall(2u, "depth-tag", traceAnrFirstUse,
-                    [&] { return Lemmylevni::Diagnostics::HostProgress::Call(
-                        Lemmylevni::Diagnostics::HostProgress::Phase::CoreDepth,
-                        [&] { return _fg->SetResource(&resource); }); });
+                    [&] { return _fg->SetResource(&resource); });
                 anrTagsAcceptedThisFrame = traceAnrFirstUse && motionTagged && depthTagged;
-                if (motionTagged && depthTagged) {
-                    deliveredFrame=guides.provenance;
-                    Lemmylevni::FrameProvenance::Published.Handoff(deliveredFrame,deliveryId,GetTickCount64());
-                }
-                // G3: the 600th rejection in a row by an XeFG that never dispatched deactivates it once here.
-                const auto retiredLine = Lemmylevni::FinalImageRetire::Offer(
-                    Lemmylevni::FinalImageRetire::Route::Dx11, _fg, dynamic_cast<XeFG_Dx12*>(_fg),
-                    motionTagged && depthTagged);
-                if (retiredLine)
-                {
-                    LOG_WARN("{}", *retiredLine);
-                }
+                static bool reported = false;
                 if (!motionTagged || !depthTagged)
                 {
-                    auto* xefgProvider = dynamic_cast<XeFG_Dx12*>(_fg);
-                    // G2: first rejection at once, then at most one reasoned summary every 10 s.
-                    if (auto line = Lemmylevni::FgTagReject::Describe(Lemmylevni::FgTagReject::Route::Dx11, _fg, xefgProvider,
-                            xefgProvider ? "XeFG" : "FG", motionTagged, depthTagged))
+                    LOG_WARN("Final-image NR: frame generation rejected motion or depth guides");
+                    _fg->Deactivate();
+                }
+                else
+                {
+                    deliveredFrame = guides.provenance;
+                    Lemmylevni::FrameProvenance::Published.Handoff(deliveredFrame, deliveryId, GetTickCount64());
+                    if (!reported)
                     {
-                        LOG_WARN("Final-image NR: {}", *line);
+                        reported = true;
+                        LOG_INFO("Final-image NR: frame generation takes optical-flow motion and depth at {}x{} "
+                                 "(D3D11 bridge)", guides.width, guides.height);
                     }
-                    if (!retiredLine && (!xefgProvider || !xefgProvider->RecoverableAdmission()))
-            _fg->Deactivate();
                 }
             }
         }
@@ -1193,12 +1128,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             LOG_WARN("hidden real DX11 Present failed: {:X}", (UINT) realPresentResult);
     }
 
-    auto* anrGuideOwner = dlssg && Dx11DepthCrossing::BridgeHost() ? dynamic_cast<DLSSG_Dx12*>(_fg) : nullptr;
-    auto* danielPresentOwner = dlssg ? dynamic_cast<DLSSG_Dx12*>(_fg) : nullptr;
-    if (danielPresentOwner && !danielPresentOwner->PrepareDanielPresentation())
-        return presentReal("Daniel interpolation suspension", Drop::Failure::GuideSuspension);
-    if (anrGuideOwner && !anrGuideOwner->HostGuidePresentSafe())
-        return presentReal("ANR guide suspension", Drop::Failure::GuideSuspension);
+    // 1.1.8 (OpenNR): no guide-safety suspension around the visible present; frame generation is never paused here
     const auto visibleStarted = traceEnabled ? Util::MillisecondsNow() : 0;
     DanielSwapchainInterop::RetryPending(_fgSwapChain);
     auto result = firstAnrCall(4u, "visible-present", anrTagsAcceptedThisFrame,
@@ -1211,10 +1141,6 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         trace.visibleResult = result;
         trace.visibleResultKnown = true;
     }
-    if (anrGuideOwner && !anrGuideOwner->HostGuidePresentSafe())
-        return presentReal("ANR guide recovery", Drop::Failure::GuideSuspension);
-    if (danielPresentOwner && !danielPresentOwner->DanielPresentSafe())
-        return presentReal("Daniel interpolation recovery", Drop::Failure::GuideSuspension);
     Lemmylevni::FrameProvenance::Published.Present(deliveredFrame,GetTickCount64(),SUCCEEDED(result));
     _presentReturnedMs = Util::MillisecondsNow();
 
@@ -1379,287 +1305,13 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
     // A menu choice normally saves directly and never enters this mailbox.
     // Also fence off old/programmatic queued requests before any vendor call:
     // SDK Off/free/Release have no cancellable bound on this Present thread.
-    if (!LiveProviderTransitionsEnabled())
-    {
-        RestoreSettings(request->requested);
-        const bool saved = SaveSelection();
-        Control.Finish(*request, saved ? Status::RestartRequired : Status::Kept);
-        LOG_INFO("HOST-FG-RESTART serial={} saved={}; active presenter retained", request->serial, saved);
-        return uint32_t(Control.GetStatus());
-    }
-    if (request->owner != reinterpret_cast<uintptr_t>(this) || request->generation != generation ||
-        request->before != Current() || request->before != Selected() || !Supported(request->requested))
-    {
-        RestoreSettings(request->before);
-        Control.Finish(*request, Status::Stale);
-        (void)SaveCommittedSelection(false);
-        return uint32_t(Status::Stale);
-    }
-
-    // Locate the target's carrier without changing the live routing or draining
-    // the current XeFG queue. Opening the file does not initialize an SDK.
-    std::optional<std::filesystem::path> anrCarrier;
-    if (request->requested.output == uint32_t(FGOutput::DLSSG))
-    {
-        anrCarrier = Util::FindFilePath(Util::DllPath().parent_path(), L"nvngx_dlss.dll", true);
-        if (!HostAnrCarrierReady(anrCarrier))
-        {
-            Control.Finish(*request, Status::Kept);
-            (void)SaveCommittedSelection(false);
-            LOG_WARN("HOST-FG-LIVE ANR carrier missing or unreadable; retaining current presenter");
-            return uint32_t(Status::Kept);
-        }
-    }
-
-    const auto before = request->before;
-    const auto previousCarrier = state.nvngxReplacement;
-    auto* previous = state.currentFG;
-    const bool previousIsXeFG = dynamic_cast<XeFG_Dx12*>(previous) != nullptr;
-    const bool wasActive = previous && previous->IsActive();
-    const auto guides = AmdPresentExperimental::LastGuides(); // retained until SDK retirement completes
-    DXGI_SWAP_CHAIN_DESC1 desc {};
-    DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreen {};
-    ComPtr<IDXGIFactory2> factory;
-    std::unique_lock<std::shared_mutex> nativePresent(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
-    FGHooks::HostQueueOwnership retirementQueues;
-    bool heldMenu = false, retireDamaged = false, disabledXeFG = false;
-    // Each provider name can be initialized once in this host's NGX singleton.
-    static std::string initializedAnr;
-    if (initializedAnr.empty() && before.replacement == uint32_t(FGNvngxReplacement::Custom) &&
-        StreamlineProxy::IsD3D12Inited()) initializedAnr = before.custom;
-
-    const auto restoreWrapper = [&] {
-        // The provider's nested DXGI factory publishes its native D3D12 chain.
-        // This outer bridge still prepares the game's image and guides before Present.
-        state.swapchainInteropApi = SwapchainInteropApi::Dx11wDx12;
-        state.currentSwapchain = this;
-        state.currentWrappedSwapchain = this;
-        state.currentRealSwapchain = _real;
-        state.currentFGSwapchain = _fgSwapChain;
-        _fg = state.currentFG;
-        _presentReturnedMs = 0;
-        _fgSizeDiffers = false;
-        state.fgChanged = true;
-        state.fgResetCapturedResources = true;
-        state.fgOnlyUseCapturedResources = false;
-    };
-    const auto prepare = [&] {
-        if (!_fgSwapChain || !_dx12Device || !_dx12CommandQueue ||
-            FAILED(_fgSwapChain->GetDesc1(&desc)) ||
-            FAILED(_real->GetParent(IID_PPV_ARGS(&factory)))) return false;
-        _fgSwapChain->GetFullscreenDesc(&fullscreen);
-        fullscreen.Windowed = TRUE; // the host surface is always the producer's child window
-        if (!_PrepareHostNativeFallback()) return false;
-        if (FAILED(MenuOverlayDx::PrepareRenderTargetCleanup(false))) return false;
-        MenuOverlayDx::HoldForResize(true); heldMenu = true;
-        if (auto* sl = dynamic_cast<DLSSG_Dx12*>(previous)) {
-            if (!sl->SuspendForHostSwitch()) return false;
-        } else if (previous) {
-            const bool stoppingActiveXeFG = previousIsXeFG && wasActive && previous->IsActive();
-            if (stoppingActiveXeFG)
-            {
-                retirementQueues = FGHooks::CaptureHostFGQueueOwnership(_fgSwapChain);
-                if (!retirementQueues.queues) return false;
-            }
-            previous->Deactivate();
-            if (previous->IsActive()) return false;
-            disabledXeFG = stoppingActiveXeFG;
-        }
-        // Do not wait indefinitely for an SDK present thread. A busy boundary
-        // leaves the previous provider intact and the user can explicitly retry.
-        const auto deadline = GetTickCount64() + 1000;
-        while (!nativePresent.try_lock()) {
-            if (GetTickCount64() >= deadline) return false;
-            Sleep(1);
-        }
-        if (!_WaitForCopyQueueIdle()) return false;
-        if (previous)
-        {
-            if (FAILED(FGHooks::WaitForFGOwner(_fgSwapChain, _dx12CommandQueue))) return false;
-        }
-        else
-        {
-            QueueIdle queue(_dx12CommandQueue);
-            if (FAILED(queue.Wait())) return false;
-        }
-        if (FAILED(MenuOverlayDx::CleanupRenderTarget(false, _handle))) return false;
-
-        // Bootstrap uses the requested ANR routing only while all host submissions
-        // are quiescent. The previous active tuple is restored before retirement.
-        SetActive(request->requested);
-        RestoreSettings(request->requested);
-        bool ready = false;
-        if (request->requested.output == uint32_t(FGOutput::XeFG))
-            ready = XeFGProxy::InitXeFG();
-        else if (initializedAnr.empty() || initializedAnr == request->requested.custom)
-        {
-            state.nvngxReplacement = anrCarrier->wstring();
-            ready = StreamlineProxy::LoadStreamline() && StreamlineProxy::InitWithD3D12(_dx12Device) &&
-                    Nvngx_FG::isDx12Available() && state.activeFgNvngx == FGNvngxReplacement::Custom &&
-                    state.activeFgNvngxCustom == request->requested.custom;
-            if (ready) initializedAnr = request->requested.custom;
-        }
-        SetActive(before);
-        RestoreSettings(before);
-        return ready;
-    };
-    const auto retire = [&] {
-        if (!BeginFGCreation()) return false;
-        struct RetirementScope { ~RetirementScope() { Dx11wDx12SC::EndFGCreation(); } } retirement;
-        auto* fg = state.currentFG;
-        if (auto* sl = dynamic_cast<DLSSG_Dx12*>(fg); sl && !sl->FreeForHostSwitch()) return false;
-        auto* xe = dynamic_cast<XeFG_Dx12*>(fg);
-        const auto xeContext = xe ? static_cast<xefg_swapchain_handle_t>(xe->SwapchainContext()) : nullptr;
-        const auto xeGeneration = xe ? xe->SdkContextGeneration() : 0;
-        // Only the producer calls the outer provider swapchain. All its calls
-        // returned before this export; native callbacks have crossed the barrier.
-        if (!FGHooks::ResetHostFGHooks(_fgSwapChain, retirementQueues)) return false;
-        if (nativePresent.owns_lock()) nativePresent.unlock();
-        // Let an SDK's internal presentation worker finish during destruction;
-        // the menu stays held and the previous state/guides remain valid.
-        FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
-        state.currentFGSwapchain = nullptr;
-        SafeRelease(_fgSwapChain);
-        if (fg)
-        {
-            const bool released = fg->Hwnd() ? fg->ReleaseSwapchain(fg->Hwnd()) : fg->Shutdown();
-            if (!released)
-            {
-                bool restoredXeFG = false;
-                const auto getProxy = XeFGProxy::D3D12GetSwapChainPtr();
-                if (xe && xe->CanRestoreRetainedSwapchain() && xe->SwapchainContext() == xeContext &&
-                    xe->SdkContextGeneration() == xeGeneration && getProxy && retirementQueues.queues)
-                {
-                    ComPtr<IDXGISwapChain4> proxy;
-                    const auto result = getProxy(xeContext, IID_PPV_ARGS(&proxy));
-                    if (result >= 0 && xe->RebindRetainedSwapchain(proxy.Get(), xeContext, xeGeneration,
-                                                                  retirementQueues.swapchainIdentity))
-                    {
-                        // Keep the provider's recovered alias alive even if hook setup fails.
-                        _fgSwapChain = proxy.Detach();
-                        restoredXeFG = FGHooks::RestoreHostFGSwapchain(_fgSwapChain, _handle, retirementQueues);
-                    }
-                }
-                retireDamaged = !restoredXeFG;
-                restoreWrapper();
-                return false;
-            }
-            state.currentFG = nullptr; _fg = nullptr;
-            delete fg;
-        }
-        retirementQueues.queues.reset();
-        return true;
-    };
-    const auto create = [&](const Selection& selection, bool plain) {
-        SetActive(selection);
-        RestoreSettings(selection);
-        auto createDesc = desc;
-        ComPtr<IDXGISwapChain1> candidate;
-        HRESULT result = E_FAIL;
-        {
-            DxgiFactoryHooks::ScopedSkipFGSCCreation skipFG;
-            if (plain) {
-                ScopedSkipParentWrapping skipWrapping;
-                result = factory->CreateSwapChainForHwnd(_dx12CommandQueue, _handle, &createDesc,
-                                                         &fullscreen, nullptr, &candidate);
-            } else {
-                result = FGHooks::CreateSwapChainForHwnd(factory.Get(), _dx12CommandQueue, _handle, &createDesc,
-                                                        &fullscreen, nullptr, &candidate);
-            }
-        }
-        // Retain even a failed hook-registration result so cleanup can retire the
-        // actual created swapchain before rollback touches the same HWND.
-        if (candidate) candidate->QueryInterface(IID_PPV_ARGS(&_fgSwapChain));
-        if (plain && _fgSwapChain) FGHooks::SetDx12InteropPresentSC(_fgSwapChain, _handle);
-        restoreWrapper();
-        const bool requestedProvider = selection.output == uint32_t(FGOutput::DLSSG)
-                                           ? dynamic_cast<DLSSG_Dx12*>(_fg) != nullptr
-                                           : dynamic_cast<XeFG_Dx12*>(_fg) != nullptr;
-        const bool created = SUCCEEDED(result) && _fgSwapChain &&
-                             (plain || (requestedProvider && Current() == selection &&
-                                        _fg->Hwnd() == _handle && FGHooks::HasFGHooks()));
-        if (created) {
-            DlssNr::LegacyFrame::CreatedColor(_fgSwapChain);
-            _bridgeRecovery.Succeeded();
-        }
-        return created;
-    };
-    const auto cleanup = [&] {
-        if (!BeginFGCreation()) return false;
-        struct RetirementScope { ~RetirementScope() { Dx11wDx12SC::EndFGCreation(); } } retirement;
-        // Candidate creation has not submitted a frame. Still retire the SDK
-        // context explicitly; a failed Destroy prevents another allocation.
-        if (!FGHooks::ResetHostFGHooks(_fgSwapChain, retirementQueues)) return false;
-        FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
-        state.currentFGSwapchain = nullptr;
-        SafeRelease(_fgSwapChain);
-        if (auto* fg = state.currentFG) {
-            if (!fg->Shutdown()) return false;
-            state.currentFG = nullptr; _fg = nullptr;
-            delete fg;
-        }
-        retirementQueues.queues.reset();
-        return true;
-    };
-    auto plainSelection = before;
-    plainSelection.output = uint32_t(FGOutput::NoFG);
-    plainSelection.replacement = uint32_t(FGNvngxReplacement::None);
-    plainSelection.custom.clear();
-    const auto status = Transition(prepare, retire,
-        [&] { return create(request->requested, false); }, cleanup,
-        [&] { return create(before, false); }, [&] { return create(plainSelection, true); });
-    auto reported = status;
-    if (nativePresent.owns_lock()) nativePresent.unlock();
-    if (status != Status::Applied)
-    {
-        state.nvngxReplacement = previousCarrier;
-        RestoreSettings(before);
-        if (status == Status::Kept) {
-            SetActive(before);
-            if (!retireDamaged && wasActive && state.currentFG && !state.currentFG->IsActive())
-                state.currentFG->Activate();
-            if (retireDamaged || (disabledXeFG && (state.currentFG != previous || !previous->IsActive())))
-                reported = Status::Failed;
-        }
-    }
-    if (reported == Status::Failed)
-    {
-        // Never manufacture DEVICE_REMOVED for a failed provider transition.
-        // The original D3D11 presenter is independent of the SDK's HWND binding.
-        // Keep a failed SDK alive, disable further transitions, and use that
-        // already-existing host window for visible native presentation.
-        _hostUnsafeProvider = state.currentFG;
-        _hostUnsafeChain = _fgSwapChain;
-        state.currentFG = nullptr; _fg = nullptr; _fgSwapChain = nullptr;
-        SetActive(plainSelection);
-        Control.Observe(0, 0);
-        // A terminal native route never re-enters the null-D3D12 DEVICE_REMOVED
-        // guard. Actual window/Present errors retain their real HRESULT.
-        _hostNativeFallback = true;
-        const bool visible = _EnableHostNativeFallback();
-        if (visible) reported = Status::NativeFallback;
-        // An unsafe SDK may still own the producer's guides and presenting queues.
-        struct RetainedHostResources
-        {
-            AmdPresentExperimental::Guides guides;
-            std::shared_ptr<QueueIdleSet> queues;
-        };
-        (void)new RetainedHostResources { guides, std::move(retirementQueues.queues) };
-        LOG_ERROR("HOST-FG-LIVE native D3D11 recovery: visible={} FG=disabled NR-D3D12=unavailable; unsafe SDK retained, further switches blocked", visible);
-    }
-    else
-        _RestoreHostHiddenWindow();
-    // Only a successfully created and hooked presenter persists the new choice.
-    // A subsequent real frame/SDK counter determines whether it is generating.
-    const bool saved = SaveCommittedSelection(status == Status::Applied);
-    if (heldMenu) MenuOverlayDx::HoldForResize(false);
-    if (reported != Status::Kept) restoreWrapper();
-    state.fgSettingsChanged = Current() != Selected();
-    Control.Finish(*request, reported);
-    LOG_INFO("HOST-FG-LIVE serial={} pid={} generation={} wrapper={:X} provider={} chain={:X} status={} iniSaved={}",
-             request->serial, GetCurrentProcessId(), generation, (size_t)this,
-             magic_enum::enum_name(state.activeFgOutput), (size_t)_fgSwapChain, uint32_t(reported), saved);
-    return uint32_t(reported);
+    // 1.1.8: live provider transitions were already disabled (LiveProviderTransitionsEnabled() is false); the
+    // OpenNR FG port removed the provider calls they used. A choice is saved and applies at the next start.
+    RestoreSettings(request->requested);
+    const bool saved = SaveSelection();
+    Control.Finish(*request, saved ? Status::RestartRequired : Status::Kept);
+    LOG_INFO("HOST-FG-RESTART serial={} saved={}; active presenter retained", request->serial, saved);
+    return uint32_t(Control.GetStatus());
 }
 
 extern "C" __declspec(dllexport) uint32_t OptiScalerHostPresentBoundary(IUnknown* wrapper, uint64_t generation)

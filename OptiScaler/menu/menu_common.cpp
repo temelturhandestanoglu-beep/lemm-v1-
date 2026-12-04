@@ -11,6 +11,7 @@
 #include <menu/LemmylevniStatusLine.h>
 #include <diagnostics/XeFgFallback116.h>
 #include <framegen/xefg/XeFGFinalImageRetire.h>
+#include <framegen/openfg/OpenFG_Bridge.h>
 #include "NoUpscalerHint116.h"
 #include "DiagnosticReportMenu.h"
 #include "PresentationObserverHost.h"
@@ -6150,6 +6151,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         { FGOutput::DLSSG, "DLSSG", "DLSSG output\nCan be used in conjuction with Nukem's for example" },
         { FGOutput::XeFG, "XeFG", "XeFG - heaviest, but best universal FG\n\nXeFG 3 overall deals best with HUD\n\nEnable UI Composition if HUD ghosting" },
         { FGOutput::Reprojection, "Reprojection (WIP)", "Reprojects the game image using new mouse data\nKinda like Reflex 2, perceived latency improvement\n\n- REQUIRES DLSSG VIA STREAMLINE AS INPUT\n- Only works with first person perspective games\n- Only mouse, no controller\n- If possible, disable any mouse/camera smoothing in the game\n" },
+        { FGOutput::OpenFG, "OpenFG (deneysel)", "OpenFG (OpenNR v0.7.1): DLSS-FG'nin açık yeniden yazımı, RX 9000 ve RX 7000 (RX 7000 deneysel)\nOyun klasöründe nvngx_dlssg.dll ister (ağırlıklar ondan okunur)\nOptiScaler klasöründe OpenFgRuntime.dll ve openfg klasörü gerekir\n\nFG Girişi DLSSG: oyunun DLSS Frame Generation'ı olarak çalışır, Streamline hızlandırır\nDiğer girişler: FSR FG takas zincirinde 2X" },
     };
 
     // clang-format on
@@ -6218,14 +6220,38 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     outputOptions[dlssgOutputIndex].set_disabled(d3d9Route && !d3d9CustomDlssg,
                                                  "Unsupported API (D3D9: ANR / Daniel DLSS MFG only)");
 
+    // 1.1.8 (OpenNR v0.7.1) OpenFG output: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output.
+    // Vulkan is not in this build (its guides need FFX SDK 2.4). The runtime is a separate GPL-3.0 download.
+    auto constexpr openfgOutputIndex = (uint32_t) FGOutput::OpenFG;
+    const bool openFgDx11 =
+        state.swapchainApi == API::DX11 || state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12;
+    std::error_code openFgEc;
+    const bool openFgRuntime =
+        std::filesystem::exists(Util::DllPath().parent_path() / L"OpenFgRuntime.dll", openFgEc);
+    outputOptions[openfgOutputIndex].set_disabled((state.swapchainApi != API::DX12 && !openFgDx11) || d3d9Route,
+                                                  "D3D12 ve D3D11 oyunları (D3D9 ve Vulkan bu sürümde yok)");
+    outputOptions[openfgOutputIndex].set_disabled(!openFgRuntime,
+                                                  "OpenFgRuntime.dll yok (OptiScaler klasörüne OpenNR v0.7.1 paketinden "
+                                                  "OpenFgRuntime.dll ve openfg klasörünü kopyalayın)");
+
     if (finalImageOptiFg && !danielSelected)
     {
         const std::string xefgOnly = "With NR without upscaling, OptiFG runs on XeFG or DLSSG only";
         outputOptions[fsrfgOutputIndex].set_disabled(true, xefgOnly);
 
+        // OpenFG takes the same guides on D3D12 and on the D3D11 -> D3D12 bridge with "OpenFG son görüntüde"
+        const bool openFgFinalImage =
+            config->OpenFGFinalImage.value_or_default() &&
+            ((state.swapchainApi == API::DX12 && state.swapchainInteropApi == SwapchainInteropApi::None) ||
+             state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12);
+        outputOptions[openfgOutputIndex].set_disabled(!openFgFinalImage,
+                                                      "Son görüntüde OpenFG için aşağıdaki \"OpenFG son görüntüde\" "
+                                                      "kutusunu açın (D3D12 / D3D11 köprüsü)");
+
         const auto output = config->FGOutput.value_or_default();
         const bool finalImageOutput =
-            output == FGOutput::XeFG || (output == FGOutput::DLSSG && !outputOptions[dlssgOutputIndex].disabled);
+            output == FGOutput::XeFG || (output == FGOutput::DLSSG && !outputOptions[dlssgOutputIndex].disabled) ||
+            (output == FGOutput::OpenFG && !outputOptions[openfgOutputIndex].disabled);
         if (!finalImageOutput && !outputOptions[xefgOutputIndex].disabled)
             config->FGOutput = FGOutput::XeFG;
     }
@@ -6284,6 +6310,13 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                              "Daniel DLSS MFG. Seçerken ve ayrılırken oyunu yeniden başlatın." });
     nvngxOptions.back().set_disabled(!danielRouteSupported,
         "Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
+
+    // 1.1.8 (OpenNR v0.7.1): OpenFG as the DLSS-FG provider under Streamline (its pacing, MFG)
+    nvngxOptions.push_back({ FGNvngxReplacement::OpenFG, "OpenFG (deneysel)",
+                             "OpenFG, DLSS-FG'nin açık yeniden yazımı (RX 9000; RX 7000 deneysel)\n\n"
+                             "Streamline takas zincirini kullanır\nOpenFgRuntime.dll ve nvngx_dlssg.dll ister" });
+    nvngxOptions.back().set_disabled(state.swapchainApi == API::Vulkan, "Unsupported API");
+    nvngxOptions.back().set_disabled(!openFgRuntime, "OpenFgRuntime.dll yok");
 
     // Third party ones (custom/<name>/dlssg) use IDs >=100.
     const auto& customFgs = CustomFg::Names();
@@ -6478,8 +6511,111 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             state.activeFgInput == FGInput::NoFG)
             configFgOutput = FGOutput::NoFG;
 
-        state.fgSettingsChanged = state.activeFgOutput != configFgOutput ||
-                                  state.activeFgInput != config->FGInput.value_or_default() || nvngxFgChanged;
+        // 1.1.8 (OpenNR v0.7.1): OpenFG runs as the game's DLSS-FG provider (NvngxFG input) or on the FSR FG output,
+        // as DllMain sets it
+        auto configFgInput = config->FGInput.value_or_default();
+        bool configNvngxChanged = nvngxFgChanged;
+        bool configOpenFg = (replaceFgOutputWithNvngx || showNvngxFgDowndown) &&
+                            config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::OpenFG;
+
+        if (configFgOutput == FGOutput::OpenFG)
+        {
+            configOpenFg = true;
+
+            if (OpenFG::OnGameDlssg(configFgInput))
+            {
+                configFgInput = FGInput::NvngxFG;
+                configFgOutput = FGOutput::NoFG;
+                configNvngxChanged = state.activeFgNvngx != FGNvngxReplacement::OpenFG;
+            }
+            else
+            {
+                configFgOutput = FGOutput::FSRFG;
+            }
+        }
+
+        state.fgSettingsChanged = state.activeFgOutput != configFgOutput || state.openFgActive != configOpenFg ||
+                                  state.activeFgInput != configFgInput || configNvngxChanged;
+
+        // OpenFG on the final image (NR without upscaling, D3D12 or the D3D11 -> D3D12 bridge): its own switch
+        if (finalImageOptiFg)
+        {
+            ConfigCheckbox("OpenFG son görüntüde (deneysel)", config->OpenFGFinalImage,
+                           "FG Çıkışı listesinde OpenFG'yi son görüntü yolunda (NR, yükseltme olmadan) seçilebilir yapar.\n"
+                           "OpenFG, XeFG ile aynı optik akış kılavuzlarını alır; FSR FG takas zincirinde 2X çalışır.\n"
+                           "Ayarları kaydedip oyunu yeniden başlatın.");
+        }
+
+        if (state.openFgActive)
+        {
+            if (state.activeFgOutput == FGOutput::FSRFG)
+            {
+                bool openFgOn = config->OpenFGEnabled.value_or_default();
+
+                if (ImGui::Checkbox("OpenFG", &openFgOn))
+                {
+                    config->OpenFGEnabled = openFgOn;
+
+                    if (openFgOn)
+                        state.fgChanged = true;
+                }
+
+                ShowTooltip("FSR FG takas zincirinde gerçek kareler arasına kare üretir (2X).\n"
+                            "3X ve üstü OpenNR'nin kendi hızlandırıcısını ister; bu sürümde yok.\n"
+                            "FG Girişi DLSSG ile OpenFG oyunun DLSS Frame Generation'ını izler.");
+                ImGui::SameLine(0.0f, 12.0f);
+                ImGui::TextDisabled("2X");
+            }
+            else
+            {
+                ImGui::Text("OpenFG: oyunun DLSS Frame Generation'ını izler (açık/kapalı ve çarpan)");
+            }
+
+            static std::vector<MenuOption<int>> presetOptions;
+            presetOptions = { { 0, "Lite (C)", "FG Lite ağı, en ucuzu" },
+                              { 1, "Full (A)", "Üstüne ikinci ağ: daha iyi kalite, üretilen kare başına yaklaşık 4 kat maliyet" } };
+
+            if (!config->OpenFGPreset.has_value())
+                config->OpenFGPreset = config->OpenFGPreset.value_or_default();
+
+            ImGui::PushItemWidth(150.0f * menuResScale);
+            PopulateCombo("OpenFG kalite", config->OpenFGPreset, presetOptions);
+            ImGui::PopItemWidth();
+            ShowTooltip("Değiştirmek OpenFG'yi yeniden kurar (ilk seferde birkaç saniye)");
+
+            ConfigCheckbox("Daha keskin warp (deneysel)", config->OpenFGSharpWarp,
+                           "Yüksek temel kare hızında daha keskin\n"
+                           "Hızlı harekette veya düşük temel kare hızında iz bırakabilir");
+            ImGui::SameLine(0.0f, 6.0f);
+            // unset = auto: the box shows what the runtime does (on when the game gives a HUD-less and a UI texture)
+            bool hudRecompose = config->OpenFGUiRecompose.has_value() ? config->OpenFGUiRecompose.value()
+                                                                      : OpenFG::UiRecomposeActive();
+
+            if (ImGui::Checkbox("HUD yeniden birleştirme", &hudRecompose))
+                config->OpenFGUiRecompose = hudRecompose;
+
+            ShowTooltip("HUD'un hayalet bırakmasını önler");
+
+            const bool sharpWarp = config->OpenFGSharpWarp.value_or_default();
+            ImGui::BeginDisabled(!sharpWarp);
+            ConfigCheckbox("Yansıma koruması", config->OpenFGReflectionGuard,
+                           "Daha keskin warp ile: yansımalar iki kez değil bir kez görünür (ıslak zemin, cam, ayna)\n"
+                           "Değiştirmek OpenFG'yi yeniden kurar");
+            ImGui::EndDisabled();
+
+            if (const auto status = OpenFG::Status(); status.starts_with("not running"))
+                ImGui::TextColored(StatusError(), "OpenFG %s", status.c_str());
+            else
+                ImGui::Text("OpenFG: %s", status.c_str());
+
+            float realMs = 0.0f, generatedMs = 0.0f;
+            uint32_t count = 0;
+            OpenFG::Timings(realMs, generatedMs, count);
+
+            if (realMs > 0.0f)
+                ImGui::Text("OpenFG GPU: gerçek kare başına %.2f ms + üretilen başına %.2f ms (%uX)", realMs,
+                            generatedMs, count + 1);
+        }
 
         // Lemmylevni 1.4.7: one click switch between XeMFG and a third party DLSSG replacement
         // (Apex Neural Rendering FG) installed in custom/<name>/dlssg. Preserve the active provider and save for the next start.
@@ -6497,6 +6633,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 {
                     if (output == FGOutput::XeFG)
                         return "XeMFG";
+                    if (output == FGOutput::OpenFG || nvngx == FGNvngxReplacement::OpenFG ||
+                        (output == FGOutput::FSRFG && state.openFgActive))
+                        return "OpenFG";
                     if (nvngx == FGNvngxReplacement::Daniel)
                         return "Daniel DLSS MFG";
                     if (nvngx == FGNvngxReplacement::Custom && !custom.empty())
@@ -6562,6 +6701,30 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             ShowTooltip(anrQuickProvider == customFgs.end()
                 ? "Apex Neural Rendering FG sağlayıcısı bulunamadı. Diğer özel sağlayıcılar aşağıdaki listeden seçilebilir."
                 : "Apex Neural Rendering FG sağlayıcısını OptiScaler girişiyle seçer.");
+            // 1.1.8 (OpenNR v0.7.1): OpenFG on the FSR FG swapchain, with the final image's guides when NR runs without
+            // upscaling
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!openFgRuntime || d3d9Route);
+            if (ImGui::Button("OpenFG##quickfg"))
+            {
+                state.fgNvngxCustom.clear();
+                config->FGNvngxReplacement = FGNvngxReplacement::None;
+                config->FGInput = FGInput::Upscaler;
+                config->FGOutput = FGOutput::OpenFG;
+                config->OpenFGEnabled = true;
+                if (finalImageOptiFg)
+                    config->OpenFGFinalImage = true;
+                customFgSaveFailed = !saveFgSelection();
+                customFgSaved = !customFgSaveFailed;
+                LOG_INFO("Menu: OpenFG selected for the next start, saved: {}", customFgSaved);
+            }
+            ImGui::EndDisabled();
+            ShowTooltip(!openFgRuntime
+                ? "OpenFgRuntime.dll bulunamadı. OpenNR v0.7.1 paketindeki OpenFgRuntime.dll ve openfg klasörünü "
+                  "OptiScaler klasörüne kopyalayın."
+                : d3d9Route ? "OpenFG D3D9 yolunda bu sürümde yok."
+                            : "FG Girişi = Upscaler, FG Çıkışı = OpenFG (2X). Seçim sonraki açılış için kaydedilir; "
+                              "oyunu tamamen kapatıp açın. Oyun klasöründe nvngx_dlssg.dll gerekir.");
             ImGui::SameLine();
             ImGui::BeginDisabled(!danielRouteSupported);
             if (ImGui::Button("Daniel DLSS MFG##quickfg"))
@@ -7407,6 +7570,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                         {
                             config->FGFramePacingTuning = fptEnabled;
                             FsrFramePacingTuning::Publish(FsrFramePacingTuning::ReadSettings(*config));
+                            state.fsrfgFramePaceTuningChanged = true; // 1.1.8: OpenNR's FSR FG reads this
                         }
 
                         ImGui::BeginDisabled(!config->FGFramePacingTuning.value_or_default());
@@ -7457,6 +7621,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
                         if (ImGui::Button("Apply Timing Changes"))
                             FsrFramePacingTuning::Publish(FsrFramePacingTuning::ReadSettings(*config));
+                            state.fsrfgFramePaceTuningChanged = true; // 1.1.8: OpenNR's FSR FG reads this
 
                         ImGui::EndDisabled();
                         ImGui::TreePop();
@@ -7586,10 +7751,8 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                         "It might cause crashes and bad IQ!");
         }
 
-        auto* initializedXeFG=dynamic_cast<XeFG_Dx12*>(fgOutput);
-        const int maxCount = initializedXeFG ? initializedXeFG->InitializedCapacity()
-            : fgOutput->GetMaxInterpolationCount();
-        const bool useObservedState = initializedXeFG != nullptr;
+        // 1.1.8: OpenNR's XeFG output; its count is the one it was asked for (no SDK queue observation)
+        const int maxCount = fgOutput->GetMaxInterpolationCount();
         const bool dynamicMFG = maxCount >= 1 && config->FGXeFGDynamicMFG.value_or_default();
 
         // Frame Gen at 2X: Dynamic MFG only switches between off and 2X
@@ -7604,46 +7767,15 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         }
         else
         {
-            // Dynamic MFG's 1X keeps FG running with no generated frames
-            const auto observed = initializedXeFG ? initializedXeFG->ObservedPresentedFrameCount() : 0;
-            if (useObservedState && observed == 0)
-                ImGui::TextDisabled("ON (present not observed)");
-            else
-            {
-                const auto count = useObservedState ? observed - 1 : fgOutput->GetInterpolatedFrameCount();
-                const auto color = count > 0 ? ImVec4(0.f, 1.f, 0.25f, 1.f) : ImVec4(1.0f, 0.647f, 0.0f, 1.f);
-                ImGui::TextColored(toneMapColor(color), DisplayFormat("ON {}x", count + 1).c_str());
-            }
+            const auto count = fgOutput->GetInterpolatedFrameCount();
+            const auto color = count > 0 ? ImVec4(0.f, 1.f, 0.25f, 1.f) : ImVec4(1.0f, 0.647f, 0.0f, 1.f);
+            ImGui::TextColored(toneMapColor(color), DisplayFormat("ON {}x", count + 1).c_str());
 
             if (dynamicMFG)
             {
                 ImGui::SameLine();
                 ImGui::TextDisabled("(Dynamic)");
             }
-        }
-
-        // Every D3D12 XeFG output uses the same status contract, regardless of
-        if (initializedXeFG != nullptr)
-        {
-            if (const auto requested = initializedXeFG->RequestedInterpolationCount(); requested > 0)
-                ImGui::Text("Requested FG: %dx", requested + 1);
-            else
-                ImGui::TextDisabled("Requested FG: waiting for frame inputs");
-            if (const auto accepted = initializedXeFG->AcceptedInterpolationCount(); accepted > 0)
-                ImGui::Text("API-accepted FG: %dx", accepted + 1);
-            else
-                ImGui::TextDisabled("API-accepted FG: not confirmed");
-            if (const auto observed = initializedXeFG->ObservedPresentedFrameCount(); observed > 0)
-                ImGui::Text("Son SDK sunum kuyruğu: %u kare", observed);
-            else
-                ImGui::TextDisabled("Son SDK sunum kuyruğu: Ölçülemedi");
-            ImGui::TextWrapped("SDK kuyruk sayısı, karelerin fiziksel ekrana ulaştığını veya kaç ara kare üretildiğini tek başına doğrulamaz.");
-            if (initializedXeFG->HasInitializedCapacity())
-                ImGui::Text("Initialized FG capacity: %dx", initializedXeFG->InitializedCapacity() + 1);
-            else
-                ImGui::TextDisabled("Initialized FG capacity: not confirmed");
-            if (XeFGProxy::SetNumInterpolatedFrames() == nullptr && initializedXeFG->HasInitializedCapacity())
-                ImGui::TextWrapped("This XeFG provider applies the multiplier at initialization. Save Settings and restart the game after changing it.");
         }
 
         ImGui::BeginDisabled(!correctMVs || cantActivate);
@@ -8878,20 +9010,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
         auto fgOutput = reinterpret_cast<IFGFeature_Dx12*>(state.currentFG);
 
-        const auto inputStatus=state.slFGInputs.modernInputStatus();
-        if (inputStatus!=Sl_Inputs::InputStatus::Legacy)
-        {
-            ImGui::Text("Modern Streamline input state:");
-            ImGui::SameLine();
-            if (inputStatus==Sl_Inputs::InputStatus::Prepared)
-                ImGui::TextColored(toneMapColor(ImVec4(0.f, 1.f, 0.25f, 1.f)), "Input prepared");
-            else if (inputStatus==Sl_Inputs::InputStatus::Received)
-                ImGui::TextColored(toneMapColor(ImVec4(1.0f, 0.647f, 0.0f, 1.f)), "Input received");
-            else
-                ImGui::TextColored(toneMapColor(ImVec4(1.0f, 0.647f, 0.0f, 1.f)), "Waiting for input");
-            ImGui::Text("Input status does not prove displayed frame generation.");
-        }
-        else if (!ReflexHooks::isReflexHooked())
+        if (!ReflexHooks::isReflexHooked())
         {
             ImGui::TextColored(StatusError(), "Reflex not hooked");
             ImGui::Text("If you are using an AMD/Intel GPU, then make sure you have fakenvapi");

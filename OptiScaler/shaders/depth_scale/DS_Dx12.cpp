@@ -10,20 +10,18 @@
 bool DS_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSource, uint32_t InWidth,
                                    uint32_t InHeight, D3D12_RESOURCE_STATES InState)
 {
-    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
-    if (!recordingLock)
-        return false;
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS |
                          D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
 
     auto resourceFormat = DXGI_FORMAT_R32_FLOAT;
 
-    auto result = PrepareOutputBuffer103(InDevice, InSource, InState, &_buffer, resourceFlags, InWidth,
-                                                    InHeight, resourceFormat, &_bufferState);
+    auto result = Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer, resourceFlags, InWidth,
+                                                    InHeight, resourceFormat);
 
     if (result)
     {
         _buffer->SetName(L"Upscaled_Depth_Buffer");
+        _bufferState = InState;
     }
 
     return result;
@@ -32,36 +30,35 @@ bool DS_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSou
         return false;
 }
 
-bool DS_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState)
+void DS_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState)
 {
     return Shader_Dx12::SetBufferState(InCommandList, InState, _buffer, &_bufferState);
 }
 
 bool DS_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InResource, ID3D12Resource* OutResource,
-                        UINT coverageWidth, UINT coverageHeight)
+                       uint32_t InMode, float InNear, float InFar)
 {
-    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
-    if (!recordingLock)
-        return false;
     if (!_init || _device == nullptr || InCmdList == nullptr || InResource == nullptr || OutResource == nullptr)
         return false;
 
     LOG_DEBUG("[{0}] Start!", _name);
 
-    auto* acquired = AcquireShaderHeap(InCmdList, _frameHeaps, DS_NUM_OF_HEAPS,
-                                      {InResource, OutResource}, {OutResource}, _constantBuffer);
-    if (!acquired)
-        return false;
-    FrameDescriptorHeap& currentHeap = *acquired;
     ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), InCmdList);
+
+    _counter++;
+    _counter = _counter % DS_NUM_OF_HEAPS;
+    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
     CreateShaderResourceView(_device, InResource, currentHeap.GetSrvCPU(0));
     CreateUnorderedAccessView(_device, OutResource, currentHeap.GetUavCPU(0), 0);
 
     DSConstants constants {};
     constants.DepthScale = Config::Instance()->FGDepthScaleMax.value_or_default();
+    constants.Near = InNear;
+    constants.Far = InFar;
+    constants.Mode = InMode;
 
-    if (!CreateConstantsBuffer(_device, currentHeap.Constants(), constants, currentHeap.GetCbvCPU(0)))
+    if (!CreateConstantsBuffer(_device, _constantBuffer, constants, currentHeap.GetCbvCPU(0)))
     {
         LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
         return false;
@@ -78,19 +75,7 @@ bool DS_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InR
     UINT dispatchWidth = 0;
     UINT dispatchHeight = 0;
 
-    if (coverageWidth != 0 || coverageHeight != 0)
-    {
-        const auto input = InResource->GetDesc();
-        const auto output = OutResource->GetDesc();
-        if (coverageWidth == 0 || coverageHeight == 0 || coverageWidth > input.Width ||
-            coverageWidth > output.Width || coverageHeight > input.Height || coverageHeight > output.Height)
-            return false;
-        dispatchWidth = (coverageWidth + InNumThreadsX - 1) / InNumThreadsX;
-        dispatchHeight = (coverageHeight + InNumThreadsY - 1) / InNumThreadsY;
-    }
-    else if (State::Instance().currentFeature == nullptr)
-        return false;
-    else if ((State::Instance().currentFeature->GetFeatureFlags() & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) == 0)
+    if ((State::Instance().currentFeature->GetFeatureFlags() & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) == 0)
     {
         dispatchWidth =
             static_cast<UINT>((State::Instance().currentFeature->DisplayWidth() + InNumThreadsX - 1) / InNumThreadsX);
@@ -128,8 +113,8 @@ DS_Dx12::DS_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx12(InNam
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
 
     auto result =
-        CreateShaderOwned(&_constantBuffer, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                          nullptr, IID_PPV_ARGS(&_constantBuffer)); });
+        InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                          nullptr, IID_PPV_ARGS(&_constantBuffer));
 
     if (result != S_OK)
     {
@@ -156,5 +141,5 @@ DS_Dx12::~DS_Dx12()
         _frameHeaps[i].ReleaseHeaps();
     }
 
-    _buffer = nullptr; // The base owns the bounded output slots.
+    DeferredRelease::Release(_buffer);
 }

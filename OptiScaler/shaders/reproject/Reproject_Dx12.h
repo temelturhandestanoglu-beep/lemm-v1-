@@ -9,13 +9,12 @@
 #include <shaders/Shader_Dx12.h>
 #include "Reproject.h"
 
-// Direct Present uses a fenced physical slot. SDK callback callers still rotate three heaps.
-inline constexpr UINT ReprojectCallbackSlots = 3;
+#define Reproject_NUM_OF_HEAPS 3
 
 class Reproject_Dx12 : public Shader_Dx12, public Reproject
 {
   private:
-    FrameDescriptorHeap _frameHeaps[BUFFER_COUNT];
+    FrameDescriptorHeap _frameHeaps[Reproject_NUM_OF_HEAPS];
 
     // Late latching
     ID3D12PipelineState* _latchPipeline = nullptr;
@@ -23,8 +22,8 @@ class Reproject_Dx12 : public Shader_Dx12, public Reproject
     void* _liveInputMapped = nullptr;
     ID3D12Resource* _latchedOutput = nullptr; // rotation rows + used mouse delta, written by the latch pass
 
-    ID3D12Resource* _buffer[BUFFER_COUNT] = {};
-    ID3D12Resource* _constantBuffers[BUFFER_COUNT] = {};
+    ID3D12Resource* _buffer[Reproject_NUM_OF_HEAPS] = {};
+    ID3D12Resource* _constantBuffers[Reproject_NUM_OF_HEAPS] = {};
 
     // Depth cutout mask prepass, separable dilation by CutoffExpandPx
     // Both are kept in D3D12_RESOURCE_STATE_UNORDERED_ACCESS between dispatches
@@ -37,9 +36,6 @@ class Reproject_Dx12 : public Shader_Dx12, public Reproject
     ID3D12PipelineState* _statsPipeline = nullptr;
     ID3D12Resource* _statsOutput = nullptr; // kept in D3D12_RESOURCE_STATE_UNORDERED_ACCESS
     ID3D12Resource* _statsReadback[StatsLatency] = {};
-    FrameLifecycle::Dx12::RecordingUse103 _statsRecordings103[StatsLatency] = {};
-    bool StatsReady(uint32_t slot) const override;
-    bool RecordStatsReadback103(ID3D12GraphicsCommandList* cmdList, uint32_t slot);
 
     // Direction cache, ping-ponged cubemaps, color + (distance, confidence)
     // Kept in D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE between dispatches
@@ -67,14 +63,12 @@ class Reproject_Dx12 : public Shader_Dx12, public Reproject
                   D3D12_RESOURCE_STATES realPresentState, ID3D12Resource* fakePresent,
                   D3D12_RESOURCE_STATES fakePresentState, ID3D12Resource* hudless, D3D12_RESOURCE_STATES hudlessState,
                   ID3D12Resource* depth, D3D12_RESOURCE_STATES depthState, ID3D12Resource* velocity = nullptr,
-                  D3D12_RESOURCE_STATES velocityState = D3D12_RESOURCE_STATE_COMMON,
-                  UINT recordingSlot = BUFFER_COUNT, PresentDrawResources* resources = nullptr);
+                  D3D12_RESOURCE_STATES velocityState = D3D12_RESOURCE_STATE_COMMON);
 
     bool Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, ReprojectionParams& params,
                   ID3D12Resource* hudless, D3D12_RESOURCE_STATES state, ID3D12Resource* depth,
                   D3D12_RESOURCE_STATES depthState, ID3D12Resource* velocity = nullptr,
-                  D3D12_RESOURCE_STATES velocityState = D3D12_RESOURCE_STATE_COMMON,
-                  UINT recordingSlot = BUFFER_COUNT, PresentDrawResources* resources = nullptr);
+                  D3D12_RESOURCE_STATES velocityState = D3D12_RESOURCE_STATE_COMMON);
 
     // Can be called only after Dispatch
     // Expected to be in D3D12_RESOURCE_STATE_COPY_SOURCE

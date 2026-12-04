@@ -493,7 +493,7 @@ static NVSDK_NGX_Result PrepareDanielDx12Shutdown(ID3D12Device* device, bool typ
 
     if (fg)
     {
-        const bool retired = exiting ? fg->Shutdown() : fg->TryDestroyFGContext();
+        const bool retired = exiting ? fg->Shutdown() : (fg->DestroyFGContext(), true);
         if (!retired) return NVSDK_NGX_Result_FAIL_Denied;
     }
     const auto cleanupEpoch = DlssgOptions::MutationClock::Snapshot();
@@ -1054,9 +1054,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
     const bool providerHandle = call.record.owner == Dx12HandleOwner::FrameGeneration;
     // Do not drop exposure refs, source inputs/params, or the SR feature when
     // the checked FG cleanup refuses. The caller can retry the same handle.
-    if (!providerHandle && State::Instance().currentFG != nullptr && State::Instance().activeFgInput == FGInput::Upscaler &&
-        !State::Instance().currentFG->TryDestroyFGContext())
-        return NVSDK_NGX_Result_FAIL_Denied;
+    if (!providerHandle && State::Instance().currentFG != nullptr && State::Instance().activeFgInput == FGInput::Upscaler)
+        State::Instance().currentFG->DestroyFGContext();
 
     // Capture the actual native/GPU state before releasing the source feature.
     // Diagnostic only: do not infer that game-owned work has retired here.

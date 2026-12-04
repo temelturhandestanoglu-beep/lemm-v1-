@@ -9,9 +9,9 @@ using namespace DirectX;
 
 void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
 {
-    // Ring age is not GPU completion. Only consume an API-proven readback;
-    // unsubmitted, replayable or failed submissions cannot change the camera.
-    if (_statsWritten[_statsSlot] && StatsReady(_statsSlot))
+    // Written StatsLatency stats dispatches ago, the next one reuses the slot
+    // Before the camera is used, the stats can turn it around
+    if (_statsWritten[_statsSlot])
     {
         ProcessStats(_statsMapped[_statsSlot], _statsOrbit[_statsSlot], _statsFlip[_statsSlot]);
         _statsWritten[_statsSlot] = false;
