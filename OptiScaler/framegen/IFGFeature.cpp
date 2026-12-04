@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "IFGFeature.h"
+#include "FgWarningLimiter.h"
+#include <chrono>
 #include <Config.h>
 #include <low_latency/input/input_common.h>
 #include <shaders/reproject/Reproject.h>
@@ -14,8 +16,18 @@ UINT64 IFGFeature::StartNewFrame()
 
     if (_lastDispatchedFrame == 0 || (_frameCount - _lastDispatchedFrame) > 2)
     {
-        LOG_WARN("Frame count jumped too much! _frameCount: {}, _lastDispatchedFrame: {}", _frameCount,
-                 _lastDispatchedFrame);
+        // 1.1.9.1: frames started while nothing dispatches (FG inactive or paused, or a frame without guides) meet this
+        // every other frame. Lemmylevni 1.1.7 logged it only while FG generates and at most every 10 s with a count
+        // (FgWarningLimiter); the 1.1.8 port brought back a warning line on every second present.
+        if (IsActive() && !IsPaused())
+        {
+            static thread_local Lemmylevni::FgWarningLimiter frameJumpLog;
+            const auto now = std::chrono::steady_clock::now().time_since_epoch();
+            const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+            if (const auto count = frameJumpLog.Note(static_cast<std::uint64_t>(nowMs)); count)
+                LOG_WARN("Frame count jumped too much! _frameCount: {}, _lastDispatchedFrame: {}, count={}",
+                         _frameCount, _lastDispatchedFrame, *count);
+        }
 
         _lastDispatchedFrame = _frameCount - 1;
     }
