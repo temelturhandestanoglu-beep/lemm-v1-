@@ -126,7 +126,8 @@ def assemble(base, core, bridge, output, opensr, mfg, ffx):
                 'unverified binary or mixed build revision: ' + role)
         require(identity['architecture'] == prior_files[relative]['architecture'],
                 'binary architecture differs: ' + role)
-        require(report['pe_version']['file_version'] == [int(part) for part in VERSION.split('.')], 'PE version differs: ' + role)
+        require(report['pe_version']['file_version'] == ([int(part) for part in VERSION.split('.')] + [0, 0, 0])[:4],
+                'PE version differs: ' + role)  # 1.1.8 is 1.1.8.0 in the PE
         replacements[role] = candidate, report, identity
 
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
