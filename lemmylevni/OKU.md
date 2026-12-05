@@ -15,6 +15,15 @@ mochizuki, lmxxf, Daniel 0.9.0 ve menü aynıdır. Lemmylevni 1.1.x'in diğer ö
 
 Menü başlığında `Lemmylevni 2.0.0 (OpenNR v0.7.1)` yazar.
 
+Paketin içeriği OpenNR'nin kendi paket betiğiyle (`tools/PACKAGE_RELEASE.ps1`) üretilir. Bu yüzden OpenNR'nin kendi
+paketinde olmayan şeyler burada da yok:
+
+- Ayrı depolardan derlenen OpenFG çalışma zamanı (`OpenFgRuntime.dll`); XeFG ile kare üretimi bundan etkilenmez.
+- mochizuki çalışma zamanı.
+- Daniel'in dosyaları.
+
+Oyun klasörünüzde bunlardan olanlar kurulumda silinmez.
+
 ## 1. F5 hareket motoru
 
 Ölçeklemesiz NR'de (eski oyunlar, `PresentWithoutUpscaler`) kare üretiminin hareket bilgisi artık iki kaynaktan birinden

@@ -45,7 +45,7 @@ Check ((Ini $ini 'FrameGen' 'Enabled') -eq 'true' -and (Ini $ini 'FrameGen' 'FGO
 Check ((Ini $ini 'DlssNr' 'NrBackend') -ne 'daniel010') 'koru keeps the package NR backend'
 $record = Join-Path $h 'Lemmylevni-kurulum.txt'
 $lines = [IO.File]::ReadAllLines($record)
-Check ($lines -contains 'ini=yeni' -and $lines -contains 'yedek=' -and $lines -contains 'dosya=dxgi.dll') 'install record'
+Check ($lines -contains 'ini=yeni' -and -not ($lines -like 'yedek=*') -and $lines -contains 'dosya=dxgi.dll') 'install record'
 Check (-not (Get-ChildItem $game -Directory -Filter 'Lemmylevni-yedek-*')) 'no backup on a fresh install'
 
 Write-Host 'B. second run choosing Daniel 0.10'
@@ -54,6 +54,7 @@ Check ($rc -eq 0) 'Kur.ps1 exit 0'
 Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'daniel010') 'NrBackend=daniel010 written'
 Check ((Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'existing ini otherwise kept'
 Check (-not (Get-ChildItem $game -Directory -Filter 'Lemmylevni-yedek-*')) 'identical files are not backed up'
+Check ([IO.File]::ReadAllLines($record) -contains 'ini=yeni') 'a rerun keeps that the first install made the ini'
 
 Write-Host 'C. a foreign dxgi.dll stops the install'
 $game2 = Join-Path $root 'Game2'
@@ -96,6 +97,24 @@ Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini still there'
 Check (Test-Path (Join-Path $h3 'MochizukiNrRuntime.dll')) 'user runtime still there'
 Check (-not (Test-Path (Join-Path $h3 'OptiScaler\Daniel010'))) 'installed carrier removed'
+
+Write-Host 'F. two installs over a foreign OptiScaler.dll: KALDIR puts back the one from before the first'
+$game4 = Join-Path $root 'Game4'
+$h4 = Join-Path $game4 'OptiScaler64'
+New-Item -ItemType Directory -Path $h4 -Force | Out-Null
+Copy-Item $x86 (Join-Path $game4 'Game.exe')
+[IO.File]::WriteAllBytes((Join-Path $h4 'OptiScaler.dll'), [byte[]](20..70))
+$original = Hash (Join-Path $h4 'OptiScaler.dll')
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game4, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+Check ($rc -eq 0) 'first Kur.ps1 exit 0'
+[IO.File]::WriteAllBytes((Join-Path $h4 'OptiScaler.dll'), [byte[]](30..80))
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game4, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+Check ($rc -eq 0) 'second Kur.ps1 exit 0'
+Check (@(Get-ChildItem $game4 -Directory -Filter 'Lemmylevni-yedek-*').Count -eq 2) 'two separate backups'
+Check (@([IO.File]::ReadAllLines((Join-Path $h4 'Lemmylevni-kurulum.txt')) -like 'yedek=*').Count -eq 2) 'both backups recorded'
+$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game4, '-Sessiz')
+Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
+Check ((Hash (Join-Path $h4 'OptiScaler.dll')) -eq $original) 'the OptiScaler.dll from before the first install is back'
 
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 if ($failures) { Write-Host "$failures check(s) failed" -ForegroundColor Red; exit 1 }

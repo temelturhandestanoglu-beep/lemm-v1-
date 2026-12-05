@@ -176,8 +176,10 @@ $makine = PeMakine $exeYol
 if ($makine -ne 0x14c -and $makine -ne 0x8664) { Hata "Exe okunamadı: $exeYol" }
 Yaz ('Oyun: {0} ({1})' -f (Split-Path -Leaf $exeYol), $(if ($makine -eq 0x14c) { '32-bit' } else { '64-bit' })) 'Green'
 
-$tarih = Get-Date -Format 'yyyyMMdd-HHmmss'
+$tarih = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $yedek = Join-Path $oyun "Lemmylevni-yedek-$tarih"
+# Aynı anda yapılmış iki kurulumun yedeği birbirinin üzerine yazılmasın.
+for ($n = 2; Test-Path -LiteralPath $yedek; $n++) { $yedek = Join-Path $oyun ("Lemmylevni-yedek-$tarih-{0:D2}" -f $n) }
 $kurulanlar = [System.Collections.Generic.List[string]]::new()
 $yedeklendi = $false
 
@@ -297,9 +299,21 @@ if ($secim -eq 'daniel010') {
     Yaz 'NrBackend=daniel010 yazıldı.' 'Green'
 }
 
+# Kayıt, önceki kurulumların kaydıyla birleşir: KALDIR ilk kurulumun yedeğini ve INI'yi kimin oluşturduğunu bilmeli.
 $kayit = Join-Path $oyun "$h\Lemmylevni-kurulum.txt"
-$icerik = @("# Lemmylevni 2.0 kurulumu $tarih", "yedek=$(if ($yedeklendi) { Split-Path -Leaf $yedek } else { '' })",
-            "ini=$(if ($yeniIni) { 'yeni' } else { 'korundu' })") + ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" })
+$yedekler = [System.Collections.Generic.List[string]]::new()
+$iniBizim = $yeniIni
+if (Test-Path -LiteralPath $kayit -PathType Leaf) {
+    foreach ($s in [IO.File]::ReadAllLines($kayit)) {
+        if ($s -like 'yedek=?*') { $yedekler.Add($s.Substring(6)) }
+        elseif ($s -eq 'ini=yeni') { $iniBizim = $true }
+        elseif ($s -like 'dosya=?*') { $kurulanlar.Add($s.Substring(6)) }
+    }
+}
+if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
+$icerik = @("# Lemmylevni 2.0 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
+          ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
+          ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" })
 [IO.File]::WriteAllLines($kayit, $icerik, [Text.UTF8Encoding]::new($false))
 
 Yaz ''

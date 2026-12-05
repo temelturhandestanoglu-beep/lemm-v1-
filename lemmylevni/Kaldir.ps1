@@ -29,7 +29,9 @@ if (-not (Test-Path -LiteralPath $kayit -PathType Leaf)) {
     Hata "Lemmylevni 2.0 kurulum kaydı yok: $kayit. 64-bit oyunlarda Uninstall_OptiScaler_NR.bat kullanın."
 }
 $satirlar = [IO.File]::ReadAllLines($kayit)
-$yedekAdi = ($satirlar | Where-Object { $_ -like 'yedek=*' } | Select-Object -First 1) -replace '^yedek=', ''
+# Birden fazla kurulumun yedekleri: yeniden eskiye geri konur, en eski yedek (ilk kurulumdan önceki asıl dosyalar) son
+# yazılır.
+$yedekAdlari = @($satirlar | Where-Object { $_ -like 'yedek=?*' } | ForEach-Object { $_.Substring(6) } | Sort-Object -Descending)
 $iniDurumu = ($satirlar | Where-Object { $_ -like 'ini=*' } | Select-Object -First 1) -replace '^ini=', ''
 $dosyalar = @($satirlar | Where-Object { $_ -like 'dosya=*' } | ForEach-Object { $_.Substring(6) })
 $silinen = 0
@@ -43,7 +45,7 @@ foreach ($d in $dosyalar) {
 }
 Remove-Item -LiteralPath $kayit -Force
 $geri = 0
-if ($yedekAdi) {
+foreach ($yedekAdi in $yedekAdlari) {
     $yedek = Join-Path $oyun $yedekAdi
     if (Test-Path -LiteralPath $yedek -PathType Container) {
         Get-ChildItem -LiteralPath $yedek -Recurse -File | ForEach-Object {
@@ -64,5 +66,5 @@ if (Test-Path -LiteralPath $h -PathType Container) {
     if (-not (Get-ChildItem -LiteralPath $h -Force)) { Remove-Item -LiteralPath $h -Force }
 }
 Yaz ("Kaldırıldı: {0} dosya silindi, {1} dosya yedekten geri kondu." -f $silinen, $geri) 'Green'
-if ($yedekAdi) { Yaz "Yedek klasörü silinmedi: $yedekAdi" }
+foreach ($yedekAdi in $yedekAdlari) { Yaz "Yedek klasörü silinmedi: $yedekAdi" }
 Bitir 0
