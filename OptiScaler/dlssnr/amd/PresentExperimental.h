@@ -5,6 +5,7 @@
 #include <gpu_time/GpuTime_Dx12.h>
 #include "AmdPreSr.h"
 #include "Foveation.h"
+#include "F5Flow.h"
 #include "ResidualStabilizer.h"
 #include "StallWatch.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
@@ -118,6 +119,10 @@ struct Context
     bool flowCreated = false, flowFailed = false;
     bool sceneReadbackPending = false;
     UINT flowFrames = 0;
+    // Lemmylevni 2.0: F5's optical flow, the other motion engine ([DlssNr] LegacyFlowEngine=1). Made on first use;
+    // a failed one stays failed and FidelityFX Optical Flow makes the guides from then on (F5Flow.h).
+    std::unique_ptr<F5Flow> f5;
+    bool f5Reported = false, f5WasValid = false, lastUsedF5 = false;
     AmdPreSr::Backend* backend = nullptr;
     // mochizuki (NrBackend=mochizuki): its network runs on a Vulkan device between two lists of ours, the producer
     // with the inputs and the consumer with the result (LmxxfBackend's own lists). The second list is made on first
@@ -219,6 +224,9 @@ struct Context
         flowCreated = false;
         flowFrames = 0;
         sceneReadbackPending = false;
+        if (f5)
+            f5->Reset();
+        f5WasValid = false;
         flowInput.Reset();
         flowSparse.Reset();
         flowScd.Reset();
@@ -611,6 +619,77 @@ struct Context
         Transition(cmd.Get(), flowScd.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
         sceneReadbackPending = true;
     }
+    // Lemmylevni 2.0: the motion engine asked for. 1 is F5, anything else FidelityFX Optical Flow (OpenNR's).
+    static bool F5Requested() { return Config::Instance()->LegacyFlowEngine.value_or_default() == 1; }
+    static F5Flow::Settings F5Settings()
+    {
+        const auto& cfg = *Config::Instance();
+        F5Flow::Settings s;
+        s.camera = cfg.LegacyFlowCamera.value_or_default();
+        s.edges = cfg.LegacyFlowEdges.value_or_default();
+        s.stillHud = cfg.LegacyFlowStillHud.value_or_default();
+        s.background = cfg.LegacyFlowBackground.value_or_default();
+        return s;
+    }
+    // F5 made ready on first use. false: FidelityFX makes this frame's guides (F5 not asked for, or it failed).
+    bool F5Ready()
+    {
+        if (!F5Requested())
+            return false;
+        if (!f5)
+        {
+            f5 = std::make_unique<F5Flow>();
+            if (f5->Init(device.Get()))
+                LOG_INFO("NR without upscaling: F5 motion engine ready");
+        }
+        if (f5->Failed())
+        {
+            if (!f5Reported)
+                LOG_WARN("NR without upscaling: F5 motion unavailable ({}); FidelityFX Optical Flow makes the guides",
+                         f5->Error());
+            f5Reported = true;
+            return false;
+        }
+        return f5->Ready();
+    }
+    // One frame's guide motion from the engine asked for. A change of engine starts the new one's history over.
+    void RecordMotion(ID3D12Resource* realDepth, bool& flowValid, bool& sceneCut, bool& justValid, bool& usedF5)
+    {
+        usedF5 = F5Ready();
+        if (usedF5 != lastUsedF5)
+        {
+            if (flowCreated)
+                flowFrames = 0;
+            sceneReadbackPending = false;
+            if (f5)
+                f5->Reset();
+            f5WasValid = false;
+            lastUsedF5 = usedF5;
+        }
+        if (usedF5)
+        {
+            // The cut F5 found on the previous frame, which WaitForFrame saw finish.
+            sceneCut = f5->ReadSceneCut();
+            flowValid = f5->Record(cmd.Get(), input.Get(), format, realDepth ? depth.Get() : nullptr,
+                                   Config::Instance()->FGXeFGDepthInverted.value_or_default(), motion.Get(), width,
+                                   height, F5Settings());
+            if (!f5->Failed())
+            {
+                justValid = flowValid && !f5WasValid;
+                f5WasValid = flowValid;
+                return;
+            }
+            // Failed mid-frame: the guides still come from FidelityFX, from this frame on.
+            F5Ready();
+            usedF5 = lastUsedF5 = false;
+            flowFrames = 0;
+            sceneCut = false;
+        }
+        flowValid = RecordFlow(realDepth != nullptr);
+        sceneCut = ReadSceneCut();
+        QueueSceneCut();
+        justValid = flowValid && flowFrames == 7;
+    }
     // With neural off only the optical-flow guides are made and the frame is left as it is. Without guides a
     // frame the runtime cannot take ends early.
     bool Frame(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, const std::filesystem::path& directory,
@@ -757,9 +836,8 @@ struct Context
             cpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
             gpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         }
-        const bool flowValid = RecordFlow(realDepth != nullptr);
-        const bool sceneCut = ReadSceneCut();
-        QueueSceneCut();
+        bool flowValid = false, sceneCut = false, flowJustValid = false, usedF5 = false;
+        RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);
         const auto grid = FoveationGrid();
         const bool gridChanged = !(grid == foveationGrid);
         if (gridChanged)
@@ -774,7 +852,7 @@ struct Context
         }
         // History that missed frames (scene cut, flow just valid, NR back on, a new foveated grid) starts over.
         if ((backend || mochizuki) &&
-            (sceneCut || (flowValid && flowFrames == 7) || (neural && !lastNeural) || gridChanged))
+            (sceneCut || flowJustValid || (neural && !lastNeural) || gridChanged))
         {
             if (backend)
                 backend->InvalidateHistory();
@@ -914,7 +992,8 @@ struct Context
             ReleaseBackBuffer();
         if (!stopped)
             status = std::string("NR without upscaling (") +
-                     (flowValid    ? "FidelityFX Optical Flow"
+                     (usedF5       ? (flowValid ? "F5 motion" : "F5 warming up")
+                      : flowValid  ? "FidelityFX Optical Flow"
                       : flowFailed ? "synthetic guides; Optical Flow unavailable"
                                    : "Optical Flow warming up") +
                      (realDepth ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +

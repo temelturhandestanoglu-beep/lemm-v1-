@@ -489,6 +489,13 @@ class Config
     // warped copy, full density in the centre. 0 off, 1 light, 2 medium, 3 strong, 4 the four values below (shares of the screen;
     // the fall-off is a share of its height, the edge a density 0.2-1).
     CustomOptional<int> NrFoveation { 0 };
+    // Lemmylevni 2.0: the motion engine of NR without upscaling's guides. 0 FidelityFX Optical Flow (OpenNR's), 1 F5
+    // (legacy_motion/). The four switches tune F5 only.
+    CustomOptional<uint32_t> LegacyFlowEngine { 0 };
+    CustomOptional<bool> LegacyFlowCamera { true };
+    CustomOptional<bool> LegacyFlowEdges { true };
+    CustomOptional<bool> LegacyFlowStillHud { true };
+    CustomOptional<bool> LegacyFlowBackground { true };
     CustomOptional<float> NrFoveationCentreWidth { 0.5f };
     CustomOptional<float> NrFoveationCentreHeight { 0.6f };
     CustomOptional<float> NrFoveationFalloff { 0.12f };

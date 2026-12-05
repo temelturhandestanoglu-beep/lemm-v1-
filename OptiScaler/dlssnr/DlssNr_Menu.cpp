@@ -869,6 +869,40 @@ static void RuntimeCombo(Config* config)
                "\ngame to switch.");
 }
 
+// Lemmylevni 2.0: the motion engine of NR without upscaling's guides (PresentExperimental.h, RecordMotion). Applies
+// from the next frame; a change starts the new engine's history over.
+static void MotionEngineControls(Config* config)
+{
+    static const char* engines[] = { "FidelityFX Optical Flow (OpenNR)", "F5 (janblade)" };
+    int engine = config->LegacyFlowEngine.value_or_default() == 1 ? 1 : 0;
+    if (ImGui::Combo("Motion engine", &engine, engines, IM_ARRAYSIZE(engines)))
+        config->LegacyFlowEngine = (uint32_t) engine;
+    HelpMarker("Where frame generation's motion comes from on NR without upscaling."
+               "\nFidelityFX Optical Flow: OpenNR's default."
+               "\nF5: janblade's block matching with a camera model, still-HUD and"
+               "\nuncovered-background handling. If F5 cannot start, FidelityFX is used.");
+    if (engine != 1)
+        return;
+    ImGui::Indent();
+    bool camera = config->LegacyFlowCamera.value_or_default();
+    if (ImGui::Checkbox("F5 camera model", &camera))
+        config->LegacyFlowCamera = camera;
+    bool edges = config->LegacyFlowEdges.value_or_default();
+    if (ImGui::Checkbox("F5 edge-aware matching", &edges))
+        config->LegacyFlowEdges = edges;
+    bool stillHud = config->LegacyFlowStillHud.value_or_default();
+    if (ImGui::Checkbox("F5 still HUD", &stillHud))
+        config->LegacyFlowStillHud = stillHud;
+    bool background = config->LegacyFlowBackground.value_or_default();
+    if (ImGui::Checkbox("F5 uncovered background", &background))
+        config->LegacyFlowBackground = background;
+    HelpMarker("Camera model: the whole picture's camera motion is tried for every block."
+               "\nEdge-aware matching: depth and brightness keep blocks on their own surface."
+               "\nStill HUD: pixels that stay the same keep zero motion."
+               "\nUncovered background: newly visible background takes its surface's motion.");
+    ImGui::Unindent();
+}
+
 // The Basic page: the few settings people change from game to game. Every one of them is also on the Neural page,
 // with the rest.
 void RenderBasicMenu(Config* config)
@@ -890,6 +924,8 @@ void RenderBasicMenu(Config* config)
                "\nA classic D3D9 device copies each frame through system memory; D3D9Ex shares it with D3D12."
                "\nOpenGL needs OptiScaler installed as opengl32.dll and shares the back buffer with D3D12."
                "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
+    if (present)
+        MotionEngineControls(config);
 
     RuntimeCombo(config);
     const Kind kind = DlssNr::Backend::ActiveKindFromConfig();
@@ -1045,6 +1081,8 @@ void RenderMenu(Config* config, float menuResScale)
                    "\nA classic D3D9 device copies each frame through system memory; D3D9Ex shares it with D3D12."
                    "\nOpenGL needs OptiScaler installed as opengl32.dll and shares the back buffer with D3D12."
                    "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
+        if (present)
+            MotionEngineControls(config);
         if (const auto kind = DlssNr::Backend::ActiveKindFromConfig();
             present && !DlssNr::Backend::PresentRuntimeSupported())
             ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s",

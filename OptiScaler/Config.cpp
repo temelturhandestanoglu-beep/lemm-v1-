@@ -678,6 +678,11 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiStabilizerStrength.set_from_config(readFloat("DlssNr", "MochizukiStabilizerStrength"));
             MochizukiStabilizerThreshold.set_from_config(readFloat("DlssNr", "MochizukiStabilizerThreshold"));
             NrFoveation.set_from_config(readInt("DlssNr", "Foveation"));
+            LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
+            LegacyFlowCamera.set_from_config(readBool("DlssNr", "LegacyFlowCamera"));
+            LegacyFlowEdges.set_from_config(readBool("DlssNr", "LegacyFlowEdges"));
+            LegacyFlowStillHud.set_from_config(readBool("DlssNr", "LegacyFlowStillHud"));
+            LegacyFlowBackground.set_from_config(readBool("DlssNr", "LegacyFlowBackground"));
             NrFoveationCentreWidth.set_from_config(readFloat("DlssNr", "FoveationCentreWidth"));
             NrFoveationCentreHeight.set_from_config(readFloat("DlssNr", "FoveationCentreHeight"));
             NrFoveationFalloff.set_from_config(readFloat("DlssNr", "FoveationFalloff"));
@@ -2063,6 +2068,14 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",
                      GetFloatValue(Instance()->MochizukiStabilizerThreshold.value_for_config()).c_str());
         ini.SetValue("DlssNr", "Foveation", GetIntValue(Instance()->NrFoveation.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LegacyFlowEngine", GetIntValue(Instance()->LegacyFlowEngine.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LegacyFlowCamera",
+                     GetBoolValue(Instance()->LegacyFlowCamera.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LegacyFlowEdges", GetBoolValue(Instance()->LegacyFlowEdges.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LegacyFlowStillHud",
+                     GetBoolValue(Instance()->LegacyFlowStillHud.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LegacyFlowBackground",
+                     GetBoolValue(Instance()->LegacyFlowBackground.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationCentreWidth",
                      GetFloatValue(Instance()->NrFoveationCentreWidth.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationCentreHeight",
