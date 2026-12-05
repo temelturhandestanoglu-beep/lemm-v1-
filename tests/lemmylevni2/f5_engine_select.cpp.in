@@ -1,0 +1,210 @@
+// PresentExperimental's motion engine choice (RecordMotion, extracted from the header by run.py): FidelityFX unless
+// LegacyFlowEngine is 1; F5 failing falls back to FidelityFX for the session with one warning; a change of engine
+// starts the new engine's history over; NR history resets when the engine first gives valid motion.
+#include "common.h"
+#include <memory>
+#include <string>
+struct ID3D12Device {};
+struct ID3D12GraphicsCommandList {};
+struct ID3D12Resource {};
+enum DXGI_FORMAT
+{
+    DXGI_FORMAT_R8G8B8A8_UNORM = 28
+};
+typedef unsigned UINT;
+template <class T> struct Ptr
+{
+    T* p = nullptr;
+    T* Get() const { return p; }
+};
+static int warnings = 0, infos = 0;
+#define LOG_INFO(...) (++infos)
+#define LOG_WARN(...) (++warnings)
+template <class T> struct Opt
+{
+    T v;
+    T value_or_default() const { return v; }
+};
+struct Config
+{
+    Opt<unsigned> LegacyFlowEngine { 0 };
+    Opt<bool> LegacyFlowCamera { true }, LegacyFlowEdges { true }, LegacyFlowStillHud { false },
+        LegacyFlowBackground { true }, FGXeFGDepthInverted { true };
+    static Config* Instance()
+    {
+        static Config c;
+        return &c;
+    }
+};
+namespace AmdPresentExperimental
+{
+struct F5FlowSettings
+{
+    bool camera = true, edges = true, stillHud = true, background = true;
+};
+struct F5Flow
+{
+    using Settings = F5FlowSettings;
+    static inline bool initOk = true, failAtRecord = false, validFromRecord = true, cutNext = false;
+    static inline int inits = 0, records = 0, resets = 0, reads = 0;
+    static inline ID3D12Resource* lastDepth = nullptr;
+    static inline Settings lastSettings {};
+    bool ready = false, failed = false;
+    std::string err = "test failure";
+    bool Init(ID3D12Device*)
+    {
+        ++inits;
+        (initOk ? ready : failed) = true;
+        return ready;
+    }
+    bool Record(ID3D12GraphicsCommandList*, ID3D12Resource*, DXGI_FORMAT, ID3D12Resource* depth, bool,
+                ID3D12Resource*, UINT, UINT, const Settings& s)
+    {
+        ++records;
+        lastDepth = depth;
+        lastSettings = s;
+        if (failAtRecord)
+        {
+            failed = true;
+            ready = false;
+            return false;
+        }
+        return validFromRecord;
+    }
+    bool ReadSceneCut()
+    {
+        ++reads;
+        const bool c = cutNext;
+        cutNext = false;
+        return c;
+    }
+    void Reset() { ++resets; }
+    bool Ready() const { return ready; }
+    bool Failed() const { return failed; }
+    const std::string& Error() const { return err; }
+};
+struct Ctx
+{
+    Ptr<ID3D12Device> device;
+    Ptr<ID3D12GraphicsCommandList> cmd;
+    Ptr<ID3D12Resource> input, motion, depth;
+    DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    UINT width = 1920, height = 1080;
+    bool flowCreated = true;
+    UINT flowFrames = 0;
+    bool sceneReadbackPending = false;
+    std::unique_ptr<F5Flow> f5;
+    bool f5Reported = false, f5WasValid = false, lastUsedF5 = false;
+    int ffxRecords = 0, ffxReads = 0, ffxQueues = 0;
+    bool ffxCut = false;
+    bool RecordFlow(bool)
+    {
+        ++ffxRecords;
+        return flowFrames++ >= 6;
+    }
+    bool ReadSceneCut()
+    {
+        ++ffxReads;
+        const bool c = ffxCut;
+        ffxCut = false;
+        return c;
+    }
+    void QueueSceneCut() { ++ffxQueues; }
+    @RECORD_MOTION@
+};
+} // namespace AmdPresentExperimental
+using namespace AmdPresentExperimental;
+struct Result
+{
+    bool valid = false, cut = false, justValid = false, usedF5 = false;
+};
+static Result Frame(Ctx& c, ID3D12Resource* realDepth = nullptr)
+{
+    Result r;
+    c.RecordMotion(realDepth, r.valid, r.cut, r.justValid, r.usedF5);
+    return r;
+}
+static void Fresh()
+{
+    F5Flow::initOk = true;
+    F5Flow::failAtRecord = false;
+    F5Flow::validFromRecord = true;
+    F5Flow::cutNext = false;
+    F5Flow::inits = F5Flow::records = F5Flow::resets = F5Flow::reads = 0;
+    warnings = infos = 0;
+}
+int main()
+{
+    auto& cfg = *Config::Instance();
+    // 1. Default (0): OpenNR's FidelityFX path, F5 never made.
+    Fresh();
+    {
+        Ctx c;
+        int justValid = 0;
+        for (int i = 1; i <= 9; ++i)
+        {
+            const auto r = Frame(c);
+            CHECK(!r.usedF5);
+            if (r.justValid)
+            {
+                CHECK(i == 7);
+                ++justValid;
+            }
+        }
+        CHECK(justValid == 1 && c.ffxRecords == 9 && c.ffxReads == 9 && c.ffxQueues == 9);
+        CHECK(!c.f5 && F5Flow::inits == 0 && F5Flow::records == 0);
+    }
+    // 2. F5: its flow, its scene cut, its depth only when real; FidelityFX untouched; one history reset.
+    Fresh();
+    cfg.LegacyFlowEngine.v = 1;
+    {
+        Ctx c;
+        ID3D12Resource real;
+        c.depth.p = &real;
+        auto r = Frame(c);
+        CHECK(r.usedF5 && r.valid && r.justValid && !r.cut && F5Flow::inits == 1 && F5Flow::resets == 1);
+        CHECK(F5Flow::lastDepth == nullptr && !F5Flow::lastSettings.stillHud && F5Flow::lastSettings.camera);
+        F5Flow::cutNext = true;
+        r = Frame(c, &real);
+        CHECK(r.usedF5 && r.valid && !r.justValid && r.cut && F5Flow::lastDepth == &real);
+        r = Frame(c);
+        CHECK(!r.cut && !r.justValid);
+        CHECK(c.ffxRecords == 0 && c.ffxReads == 0 && c.ffxQueues == 0 && F5Flow::inits == 1 && warnings == 0);
+        // 3. Back to FidelityFX: its history starts over, F5's is reset.
+        cfg.LegacyFlowEngine.v = 0;
+        c.flowFrames = 40;
+        r = Frame(c);
+        CHECK(!r.usedF5 && c.flowFrames == 1 && F5Flow::resets == 2 && c.ffxRecords == 1);
+    }
+    // 4. F5 failing in a frame: that frame's guides come from FidelityFX, and every frame after; one warning.
+    Fresh();
+    cfg.LegacyFlowEngine.v = 1;
+    {
+        Ctx c;
+        Frame(c);
+        Frame(c);
+        F5Flow::failAtRecord = true;
+        c.flowFrames = 30;
+        auto r = Frame(c);
+        CHECK(!r.usedF5 && c.ffxRecords == 1 && c.flowFrames == 1 && warnings == 1);
+        for (int i = 0; i < 10; ++i)
+            r = Frame(c);
+        CHECK(!r.usedF5 && c.ffxRecords == 11 && F5Flow::records == 3 && warnings == 1 && F5Flow::inits == 1);
+    }
+    // 5. F5 that cannot start: FidelityFX from the first frame, one warning, no retries.
+    Fresh();
+    F5Flow::initOk = false;
+    {
+        Ctx c;
+        for (int i = 0; i < 5; ++i)
+            CHECK(!Frame(c).usedF5);
+        CHECK(c.ffxRecords == 5 && F5Flow::inits == 1 && F5Flow::records == 0 && warnings == 1);
+    }
+    cfg.LegacyFlowEngine.v = 2; // anything but 1 is FidelityFX
+    Fresh();
+    {
+        Ctx c;
+        CHECK(!Frame(c).usedF5 && !c.f5);
+    }
+    PASS("f5_engine_select");
+}

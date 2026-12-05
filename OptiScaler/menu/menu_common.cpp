@@ -12718,7 +12718,7 @@ static void MainMenuLinks()
 
 // The menu's own title bar, a fifth taller than ImGui's and across the whole menu, docked or floating (the dock node
 // shows no tab bar): dragging it moves the floating menu, or takes the docked one out of its node and moves it.
-static constexpr const char* kMenuTitleName = "OpenNR v" VER_FORK_VERSION " OptiScaler";
+static constexpr const char* kMenuTitleName = "Lemmylevni " VER_LEMMYLEVNI_VERSION " (OpenNR v" VER_FORK_VERSION ") OptiScaler";
 
 static void MainMenuTitleBar(const std::string& title)
 {

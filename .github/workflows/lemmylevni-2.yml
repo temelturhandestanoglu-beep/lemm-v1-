@@ -1,5 +1,5 @@
 name: Lemmylevni 2.0 derleme, test ve paket
-# OpenNR v0.7.1 tabanli Lemmylevni 2.0. Yalniz bu dalda calisir.
+# OpenNR v0.7.1 tabanli Lemmylevni 2.0. Yalniz bu dalda calisir. Taslak surum hazirlar, yayimlamaz.
 on:
   push:
     branches: ['work/lemmylevni-2.0']
@@ -10,6 +10,22 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  testler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Birim ve kaynak testleri (2.0)
+        run: python3 -B tests/lemmylevni2/run.py
+      - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi
+        run: |
+          base="$(git log --format=%H --grep='^Import OpenNR-OptiScaler v0.7.1-opennr' | tail -1)"
+          test -n "$base"
+          git worktree add "$RUNNER_TEMP/base" "$base"
+          python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
+
   build:
     runs-on: windows-2022
     timeout-minutes: 180
@@ -59,3 +75,95 @@ jobs:
             dist/Lemmylevni-2.0.0.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
+
+  kurulum-testi:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: ${{ runner.temp }}/build
+      - name: Turkce kurulumun 32-bit yolu (Windows PowerShell 5.1)
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'build\dist\Lemmylevni-2.0.0.zip') -DestinationPath $pkg
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+  taslak:
+    # Every test passed on this commit: a DRAFT release, replaced on each push. A published release or a draft this
+    # job did not make is never changed. Publishing is a manual step on GitHub.
+    if: github.event_name == 'push'
+    needs: [testler, build, kurulum-testi]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: ${{ runner.temp }}/build
+      - name: Taslak surumu hazirla (yayimlamaz)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          mkdir "$out"
+          cp "$RUNNER_TEMP/build/dist/Lemmylevni-2.0.0.zip" "$out/"
+          git archive --format=zip --prefix=Lemmylevni-2.0.0-Kaynak/ -o "$out/Lemmylevni-2.0.0-Kaynak.zip" "$GITHUB_SHA"
+          cp lemmylevni/OKU.md "$out/Lemmylevni-2.0.0-OKU.md"
+          (cd "$out" && sha256sum Lemmylevni-2.0.0.zip Lemmylevni-2.0.0-Kaynak.zip Lemmylevni-2.0.0-OKU.md > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          tag=lemmylevni-2.0.0
+          marker='<!-- lemmylevni-2-ci-draft -->'
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq ".[]|select(.tag_name==\"$tag\")|[.id,.draft,((.body//\"\")|contains(\"$marker\"))]|@tsv" > "$RUNNER_TEMP/existing.tsv"
+          while IFS=$'\t' read -r id draft ours; do
+            if [ "$draft" != true ] || [ "$ours" != true ]; then
+              echo "$tag icin yayimlanmis ya da elle olusturulmus surum var; degistirilmedi."
+              exit 0
+            fi
+          done < "$RUNNER_TEMP/existing.tsv"
+          while IFS=$'\t' read -r id draft ours; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done < "$RUNNER_TEMP/existing.tsv"
+          { cat lemmylevni/OKU.md; printf '\nKaynak commit: `%s`\n\n%s\n' "$GITHUB_SHA" "$marker"; } > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+            --title 'Lemmylevni 2.0.0 (OpenNR v0.7.1 tabanı)' --notes-file "$RUNNER_TEMP/notes.md" \
+            "$out/Lemmylevni-2.0.0.zip" "$out/Lemmylevni-2.0.0-Kaynak.zip" "$out/Lemmylevni-2.0.0-OKU.md" "$out/SHA256SUMS.txt"
+      - name: Taslak dosyalarini REST ile indir ve dogrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=lemmylevni-2.0.0
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq ".[] | select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\") | .id")"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          dl="$RUNNER_TEMP/dl"
+          mkdir "$dl"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[] | [.id,.name] | @tsv' > "$RUNNER_TEMP/assets.tsv"
+          while IFS=$'\t' read -r aid name; do
+            [[ "$aid" =~ ^[0-9]+$ && "$name" =~ ^[A-Za-z0-9_.-]+$ ]]
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$dl/$name"
+          done < "$RUNNER_TEMP/assets.tsv"
+          (cd "$dl" && sha256sum -c SHA256SUMS.txt)
+          python3 - "$dl/Lemmylevni-2.0.0.zip" <<'PY'
+          import re, sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          need = ['OptiScaler.dll', 'OptiScaler.ini', 'KUR.bat', 'Kur.ps1', 'KALDIR.bat', 'Kaldir.ps1', 'OKU.md',
+                  'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
+                  'OptiScaler/Daniel010/amd_fidelityfx_dx12.dll', 'OptiScaler/Daniel010/amd_fidelityfx_dx12.dll.sha256',
+                  'Licenses/F5_LICENSE.txt', 'Licenses/F5_NOTICE.txt', 'Setup.ps1', 'LmxxfNrRuntime.dll']
+          missing = [n for n in need if n not in names]
+          bad = [n for n in names if re.search(r'(?i)(^|/)(nvngx[^/]*\.dll|neuralhub[^/]*|dlssnr_amd_pass[^/]*\.dll|version\.dll)$', n)]
+          print(len(names), 'files; missing:', missing, 'forbidden:', bad)
+          sys.exit(1 if missing or bad else 0)
+          PY
+          echo "Taslak: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases (id $id)"

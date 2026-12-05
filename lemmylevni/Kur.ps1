@@ -122,7 +122,7 @@ function IniOku([string]$ini, [string]$bolum, [string]$anahtar) {
 $neuralHub010Boyut = 15724544
 $neuralHub010Sha = '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89'
 function NeuralHub010Bul([string]$oyun) {
-    $adaylar = @((Join-Path $oyun 'DanielMFG\runtime'))
+    $adaylar = @((Join-Path $oyun 'DanielMFG\runtime'), (Join-Path $oyun 'OptiScaler64\DanielMFG\runtime'))
     try {
         $k = Get-ItemProperty -LiteralPath 'HKCU:\Software\Danielblnc\NeuralHub' -ErrorAction Stop
         if ($k.PSObject.Properties['RuntimePath'] -and $k.RuntimePath) { $adaylar += [string]$k.RuntimePath }

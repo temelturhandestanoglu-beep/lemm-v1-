@@ -1,0 +1,103 @@
+# Lemmylevni 2.0: the Turkish installer's 32-bit route on a real Windows PowerShell, against the built package.
+#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.0.0>
+# Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
+# user's own files, and KALDIR for both. Exit code 0 only when every check holds.
+param([Parameter(Mandatory = $true)][string]$Package)
+$ErrorActionPreference = 'Stop'
+$failures = 0
+function Check([bool]$cond, [string]$what) {
+    if ($cond) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what" -ForegroundColor Red; $script:failures++ }
+}
+function Hash([string]$p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash }
+function RunPs([string]$script, [string[]]$arguments) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Package $script) @arguments | Out-Host
+    return $LASTEXITCODE
+}
+function Ini([string]$path, [string]$section, [string]$key) {
+    $in = $false
+    foreach ($l in [IO.File]::ReadAllLines($path)) {
+        if ($l -match '^\s*\[(.+)\]\s*$') { $in = ($Matches[1] -eq $section); continue }
+        if ($in -and $l -match ('^\s*' + [regex]::Escape($key) + '\s*=\s*(.*)$')) { return $Matches[1].Trim() }
+    }
+    return $null
+}
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ('l2kur-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $root | Out-Null
+$x86 = Join-Path $Package 'x86\dxgi.dll'   # a 32-bit PE: stands in for a 32-bit game exe
+
+Write-Host 'A. fresh 32-bit install'
+$game = Join-Path $root 'Game'
+New-Item -ItemType Directory -Path $game | Out-Null
+Copy-Item $x86 (Join-Path $game 'Game.exe')
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+Check ($rc -eq 0) 'Kur.ps1 exit 0'
+$h = Join-Path $game 'OptiScaler64'
+Check ((Hash (Join-Path $game 'dxgi.dll')) -eq (Hash $x86)) 'proxy dxgi.dll beside the game'
+Check ((Hash (Join-Path $h 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler64\OptiScaler.dll'
+Check (Test-Path (Join-Path $h 'OptiScalerDx9Host.exe')) 'OptiScaler64\OptiScalerDx9Host.exe'
+$carrier = Join-Path $h 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
+Check ((Test-Path $carrier) -and (Test-Path ($carrier + '.sha256'))) 'Daniel 0.10 carrier and sidecar under OptiScaler64\OptiScaler'
+Check ((Get-Content -Raw ($carrier + '.sha256')).Trim() -eq (Hash $carrier).ToLowerInvariant()) 'carrier sidecar matches the carrier'
+$ini = Join-Path $h 'OptiScaler.ini'
+Check ((Ini $ini 'DlssNr' 'Enabled') -eq 'true' -and (Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'new ini: NR on the final image'
+Check ((Ini $ini 'FrameGen' 'Enabled') -eq 'true' -and (Ini $ini 'FrameGen' 'FGOutput') -eq 'xefg') 'new ini: XeFG'
+Check ((Ini $ini 'DlssNr' 'NrBackend') -ne 'daniel010') 'koru keeps the package NR backend'
+$record = Join-Path $h 'Lemmylevni-kurulum.txt'
+$lines = [IO.File]::ReadAllLines($record)
+Check ($lines -contains 'ini=yeni' -and $lines -contains 'yedek=' -and $lines -contains 'dosya=dxgi.dll') 'install record'
+Check (-not (Get-ChildItem $game -Directory -Filter 'Lemmylevni-yedek-*')) 'no backup on a fresh install'
+
+Write-Host 'B. second run choosing Daniel 0.10'
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'daniel010', '-Sessiz')
+Check ($rc -eq 0) 'Kur.ps1 exit 0'
+Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'daniel010') 'NrBackend=daniel010 written'
+Check ((Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'existing ini otherwise kept'
+Check (-not (Get-ChildItem $game -Directory -Filter 'Lemmylevni-yedek-*')) 'identical files are not backed up'
+
+Write-Host 'C. a foreign dxgi.dll stops the install'
+$game2 = Join-Path $root 'Game2'
+New-Item -ItemType Directory -Path $game2 | Out-Null
+Copy-Item $x86 (Join-Path $game2 'Game.exe')
+[IO.File]::WriteAllBytes((Join-Path $game2 'dxgi.dll'), [byte[]](1..64))
+$before = Hash (Join-Path $game2 'dxgi.dll')
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game2, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+Check ($rc -eq 0) 'Kur.ps1 exit 0 (stopped)'
+Check ((Hash (Join-Path $game2 'dxgi.dll')) -eq $before) 'foreign dxgi.dll untouched'
+Check (-not (Test-Path (Join-Path $game2 'OptiScaler64'))) 'nothing installed'
+
+Write-Host 'D. KALDIR after a fresh install'
+$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game, '-Sessiz')
+Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
+Check (-not (Test-Path (Join-Path $game 'dxgi.dll'))) 'proxy removed'
+Check (-not (Test-Path $h)) 'OptiScaler64 removed (it held only installed files)'
+Check (Test-Path (Join-Path $game 'Game.exe')) 'game untouched'
+
+Write-Host 'E. update over an older layout with the user''s files, then KALDIR'
+$game3 = Join-Path $root 'Game3'
+$h3 = Join-Path $game3 'OptiScaler64'
+New-Item -ItemType Directory -Path $h3 -Force | Out-Null
+Copy-Item $x86 (Join-Path $game3 'Game.exe')
+[IO.File]::WriteAllBytes((Join-Path $h3 'OptiScaler.dll'), [byte[]](10..90))
+$oldOpti = Hash (Join-Path $h3 'OptiScaler.dll')
+[IO.File]::WriteAllLines((Join-Path $h3 'OptiScaler.ini'), [string[]]@('[DlssNr]', 'Enabled=true', 'NrBackend=mochizuki', 'PresentWithoutUpscaler=true'))
+[IO.File]::WriteAllBytes((Join-Path $h3 'MochizukiNrRuntime.dll'), [byte[]](5..50))
+Copy-Item $x86 (Join-Path $game3 'dxgi.dll')
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game3, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+Check ($rc -eq 0) 'Kur.ps1 exit 0'
+$backup = @(Get-ChildItem $game3 -Directory -Filter 'Lemmylevni-yedek-*')
+Check ($backup.Count -eq 1 -and (Hash (Join-Path $backup[0].FullName 'OptiScaler64\OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll backed up'
+Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler.dll updated'
+Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini kept'
+Check (Test-Path (Join-Path $h3 'MochizukiNrRuntime.dll')) 'user runtime kept'
+$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game3, '-Sessiz')
+Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
+Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll restored'
+Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini still there'
+Check (Test-Path (Join-Path $h3 'MochizukiNrRuntime.dll')) 'user runtime still there'
+Check (-not (Test-Path (Join-Path $h3 'OptiScaler\Daniel010'))) 'installed carrier removed'
+
+Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+if ($failures) { Write-Host "$failures check(s) failed" -ForegroundColor Red; exit 1 }
+Write-Host 'installer: all checks passed' -ForegroundColor Green
+exit 0
