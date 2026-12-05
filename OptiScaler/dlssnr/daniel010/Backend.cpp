@@ -160,7 +160,7 @@ ID3D12Resource* Backend::Record(ID3D12GraphicsCommandList* list, const AmdPreSr:
     if (!NrReady())
     {
         StartAsync();
-        s.status = Status();
+        s.status = Daniel010::Status();
         if (CurrentPhase() == Phase::Failed && !s.reported)
         {
             s.reported = true;
@@ -272,6 +272,14 @@ bool Backend::Failed() const
 
 std::string Backend::Status() const
 {
+    {
+        std::lock_guard guard(impl->mutex);
+        if (impl->broken)
+            return impl->status;
+    }
+    // Until the host has started (or after it failed to), the runtime's own line says why there is no NR.
+    if (!NrReady())
+        return Daniel010::Status();
     std::lock_guard guard(impl->mutex);
     return impl->status;
 }

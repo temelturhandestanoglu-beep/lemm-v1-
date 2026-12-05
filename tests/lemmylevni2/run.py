@@ -151,6 +151,12 @@ def check_backend_proof(root):
         return 'NR is shown without the host\'s substitution being seen'
     if 'o.frameCookie != cookie' not in text or '!o.copyRecorded' not in text:
         return 'the carrier observation is not checked'
+    # Record holds the backend's own mutex: a member Status()/Failed() call there would lock it again and hang the game.
+    m = re.search(r'ID3D12Resource\* Backend::Record\((.*?)\n(?:void|bool|std::string) Backend::', text, re.S)
+    if not m:
+        return 'Backend::Record not found'
+    if re.search(r'(?<!Daniel010::)(?<!\.)(?<!->)\b(Status|Failed)\(\)', m.group(1)):
+        return 'Backend::Record calls a member that takes the mutex it already holds'
     runtime = read(root, 'OptiScaler/dlssnr/daniel010/Runtime.cpp') or ''
     for n in ['hostBytes != kHostSize', 'host.Open(hostPath, hostBytes, kHostSha256)', 'VerifyCarrier(carrier, CarrierPath())',
               'model.Open(modelPath, modelBytes, binding->nr.sha256)', 'Scope::Install(pinned, carrierModule']:

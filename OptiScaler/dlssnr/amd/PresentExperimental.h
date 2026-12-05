@@ -746,8 +746,13 @@ struct Context
         {
             failedReported = true;
             failedAt = GetTickCount64();
-            LOG_WARN("NR without upscaling: runtime failed, NR off{}: {}",
-                     retries < 3 ? "; retried in 10 s" : " until the game restarts", backend->Status());
+            // Daniel 0.10 is not retried: its host loads once per process.
+            if (daniel010)
+                LOG_WARN("NR without upscaling: runtime failed, NR off until the game restarts: {}",
+                         daniel010->Status());
+            else
+                LOG_WARN("NR without upscaling: runtime failed, NR off{}: {}",
+                         retries < 3 ? "; retried in 10 s" : " until the game restarts", backend->Status());
         }
         if (busy && (++busyFrames <= 3 || busyFrames % 300 == 0))
             LOG_INFO("NR without upscaling: runtime still busy, frame left without NR ({})", busyFrames);
