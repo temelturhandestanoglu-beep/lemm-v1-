@@ -203,6 +203,20 @@ PresentWithoutUpscaler=false
 ; (LmxxfNrRuntime.dll, lmxxf-modules\, shaders\ and native-game-tiled-assets\) or mochizuki
 ; (MochizukiNrRuntime.dll and its dlssnr-amd\ folder). Restart after changing.
 NrBackend=daniel
+; Lemmylevni 2.0: NrBackend=daniel010 runs your own NeuralHub v0.10.0-pre.1 (installed, with an NR model imported)
+; on NR without upscaling only, through OptiScaler\Daniel010. DanielNr* are its settings; [DanielMFG] RuntimePath and
+; DataPath point at it when it is not found by itself.
+DanielNrModel=Auto
+DanielNrQuality=fast
+DanielNrPasses=1
+DanielNrStructure=1
+DanielNrTone=0
+; Lemmylevni 2.0: the motion engine of NR without upscaling's guides: 0 FidelityFX Optical Flow (OpenNR's), 1 F5.
+LegacyFlowEngine=0
+LegacyFlowCamera=true
+LegacyFlowEdges=true
+LegacyFlowStillHud=true
+LegacyFlowBackground=true
 ; lmxxf: fit a render resolution above 1080p onto the 1080 network. Can hitch at ~2K; off by default.
 LmxxfFitLarge=false
 ; lmxxf: each pass reads its own result from the previous frame, moved by the game's motion vectors.
@@ -517,6 +531,25 @@ foreach ($pair in @(@('exports/dx9-x86/d3d9.dll', 'd3d9.dll'), @('exports/dxgi-x
         throw "Missing $from. Build it with tools\build-dx9-x86.cmd."
     }
     Copy-Item -LiteralPath $from -Destination (Join-Path $x86Dir $pair[1]) -Force
+}
+
+# Lemmylevni 2.0: the Daniel 0.10 copy adapter (tools\build-daniel010-carrier.cmd) beside the other dependencies, the
+# F5 licence and notice, and the Turkish installer and notes (lemmylevni\).
+$carrier = Join-Path $root 'exports/daniel010/amd_fidelityfx_dx12.dll'
+foreach ($f in @($carrier, ($carrier + '.sha256'))) {
+    if (!(Test-Path -LiteralPath $f -PathType Leaf)) { throw "Missing $f. Build it with tools\build-daniel010-carrier.cmd." }
+}
+$carrierDir = Join-Path $stage 'OptiScaler/Daniel010'
+New-Item -ItemType Directory -Force -Path $carrierDir | Out-Null
+Copy-Item -LiteralPath $carrier -Destination $carrierDir -Force
+Copy-Item -LiteralPath ($carrier + '.sha256') -Destination $carrierDir -Force
+Copy-Item -LiteralPath (Join-Path $root 'OptiScaler/legacy_motion/LICENSE') -Destination (Join-Path $stage 'Licenses/F5_LICENSE.txt') -Force
+Copy-Item -LiteralPath (Join-Path $root 'OptiScaler/legacy_motion/NOTICE.txt') -Destination (Join-Path $stage 'Licenses/F5_NOTICE.txt') -Force
+$lemmy = Join-Path $root 'lemmylevni'
+foreach ($name in @('KUR.bat', 'Kur.ps1', 'KALDIR.bat', 'Kaldir.ps1', 'OKU.md')) {
+    $from = Join-Path $lemmy $name
+    if (!(Test-Path -LiteralPath $from -PathType Leaf)) { throw "Missing $from" }
+    Copy-Item -LiteralPath $from -Destination (Join-Path $stage $name) -Force
 }
 
 # Installer + README.

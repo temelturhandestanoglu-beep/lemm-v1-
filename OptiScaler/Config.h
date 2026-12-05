@@ -496,6 +496,15 @@ class Config
     CustomOptional<bool> LegacyFlowEdges { true };
     CustomOptional<bool> LegacyFlowStillHud { true };
     CustomOptional<bool> LegacyFlowBackground { true };
+    // Lemmylevni 2.0, NrBackend=daniel010 (dlssnr/daniel010): where the user's NeuralHub v0.10.0-pre.1 and its data are,
+    // when not found by itself ([DanielMFG] RuntimePath / DataPath), and its NR settings ([DlssNr] DanielNr*).
+    CustomOptional<std::wstring, NoDefault> DanielMfgRuntimePath;
+    CustomOptional<std::wstring, NoDefault> DanielMfgDataPath;
+    CustomOptional<std::string> DanielNrModel { "Auto" };
+    CustomOptional<uint32_t> DanielNrPasses { 1 };
+    CustomOptional<std::string> DanielNrQuality { "fast" };
+    CustomOptional<float> DanielNrStructure { 1.0f };
+    CustomOptional<float> DanielNrTone { 0.0f };
     CustomOptional<float> NrFoveationCentreWidth { 0.5f };
     CustomOptional<float> NrFoveationCentreHeight { 0.6f };
     CustomOptional<float> NrFoveationFalloff { 0.12f };

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <dlssnr/daniel010/Runtime.h>
 #include "LibraryLoad_Hooks.h"
 
 #include <Config.h>
@@ -66,6 +67,11 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckA(std::string libName, LPCSTR lpLibFul
 
 HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibFullPath)
 {
+    // Lemmylevni 2.0: the Daniel 0.10 copy adapter is named like an FFX provider; its own verified load is left as
+    // asked instead of being answered with the provider already loaded.
+    if (Daniel010::IsNrCarrierLoad(libName))
+        return nullptr;
+
     auto libNameA = wstring_to_string(libName);
 
 #ifdef LOG_LIB_OPERATIONS

@@ -633,6 +633,9 @@ bool EnsureNgxHost(ID3D12Device* device, ID3D12CommandQueue* q, bool wanted)
     if (Exiting() || !device)
         return false;
     const auto active = DlssNr::Backend::ActiveKindFromConfig();
+    // Lemmylevni 2.0: NeuralHub v0.10.0-pre.1 is a host of its own; a second NeuralHub host must not load beside it.
+    if (active == DlssNr::Backend::Kind::Daniel010)
+        return false;
     // Another NR runtime (or none) is selected: danielblnc's host (0.8.0, 0.9.0) still provides DLSS-SR/DLSS-RR on its
     // own, without its NR, as long as its pass file is installed.
     const bool hostOnly = active != DlssNr::Backend::Kind::Daniel;
@@ -814,6 +817,18 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const auto active = DlssNr::Backend::ActiveKindFromConfig();
     if (active == DlssNr::Backend::Kind::Off)
         return true;
+    // Lemmylevni 2.0: NeuralHub v0.10.0-pre.1 runs on NR without upscaling only; an upscaler's frame passes through.
+    if (active == DlssNr::Backend::Kind::Daniel010)
+    {
+        static bool logged = false;
+        if (!logged)
+        {
+            logged = true;
+            LOG_INFO("AMD pre-SR: NrBackend=daniel010 runs on NR without upscaling only; this upscaler's frame "
+                     "passes without NR");
+        }
+        return true;
+    }
     if (requested == DlssNr::Backend::Kind::Lmxxf && !DlssNr::Backend::LmxxfWired())
     {
         static bool loggedLmxxfFallback = false;

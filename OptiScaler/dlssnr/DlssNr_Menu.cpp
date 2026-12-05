@@ -6,6 +6,7 @@
 #include "amd/AmdLayout.h"
 #include "backend/Selector.h"
 #include "backend/LmxxfBackend.h"
+#include "daniel010/Runtime.h"
 #include "backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "person/PersonSettings.h"
 #include "person/FaceModel.h"
@@ -823,6 +824,8 @@ static void RuntimeCombo(Config* config)
         { Kind::Lmxxf, "lmxxf", "lmxxf", L"LmxxfNrRuntime.dll" },
         { Kind::Mochizuki, "mochizuki", "mochizuki", L"MochizukiNrRuntime.dll" },
         { Kind::Lmxxf, "rdna2", "RDNA2 (HexNeural)", L"Rdna2NrRuntime.dll" },
+        // Lemmylevni 2.0: present when the package's copy adapter is; NeuralHub itself is found when NR starts.
+        { Kind::Daniel010, "daniel010", "Daniel 0.10 (NeuralHub)", L"OptiScaler\\Daniel010\\amd_fidelityfx_dx12.dll" },
     };
     std::error_code ec;
     const auto dir = Util::DllPath().parent_path();
@@ -903,6 +906,62 @@ static void MotionEngineControls(Config* config)
     ImGui::Unindent();
 }
 
+// Lemmylevni 2.0: NeuralHub v0.10.0-pre.1 (NrBackend=daniel010). Its settings go to the host's INI, which it reads
+// while it runs, so a change applies without a restart.
+static void Daniel010Controls(Config* config)
+{
+    HGap(0.12f);
+    ImGui::TextDisabled("Daniel 0.10 (NeuralHub v0.10.0-pre.1)");
+    HelpMarker("Your own NeuralHub v0.10.0-pre.1 (danielblnc) runs the NR, through the copy adapter in"
+               "\nOptiScaler\\Daniel010. It needs NeuralHub installed with an NR model imported."
+               "\nRuns on NR without upscaling only; Enable NR and NR without upscaling must be on."
+               "\nNothing of NeuralHub is shipped or changed.");
+    ImGui::TextWrapped("%s", Daniel010::Status().c_str());
+    if (!AmdPresentExperimental::IsTarget())
+        ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s",
+                           "Daniel 0.10 runs on NR without upscaling only. Turn it on above.");
+    bool changed = false;
+    static const char* modelKeys[] = { "Auto", "HT", "CC" };
+    const auto modelNow = config->DanielNrModel.value_or_default();
+    int model = _stricmp(modelNow.c_str(), "HT") == 0 ? 1 : _stricmp(modelNow.c_str(), "CC") == 0 ? 2 : 0;
+    if (ImGui::Combo("Daniel model", &model, "Auto\0HT\0CC\0"))
+    {
+        config->DanielNrModel = std::string(modelKeys[model]);
+        changed = true;
+    }
+    HelpMarker("Auto: the host's choice. HT: the original network. CC: the faster network, which needs"
+               "\nnvngx_dlssnr.dll 310.9.16 or later imported in NeuralHub.");
+    static const char* qualityKeys[] = { "fast", "reference", "superfast" };
+    const auto qualityNow = config->DanielNrQuality.value_or_default();
+    int quality = _stricmp(qualityNow.c_str(), "reference") == 0   ? 1
+                  : _stricmp(qualityNow.c_str(), "superfast") == 0 ? 2
+                                                                   : 0;
+    if (ImGui::Combo("Daniel quality", &quality, "Fast\0Reference\0Superfast\0"))
+    {
+        config->DanielNrQuality = std::string(qualityKeys[quality]);
+        changed = true;
+    }
+    HelpMarker("Fast: cheaper arithmetic where the difference is barely visible. Reference: full"
+               "\nprecision. Superfast: the host's third level (RX 9000 runs it as Fast).");
+    int passes = std::clamp(int(config->DanielNrPasses.value_or_default()), 1, 3);
+    if (ImGui::SliderInt("Daniel passes", &passes, 1, 3))
+        config->DanielNrPasses = uint32_t(passes);
+    changed |= ImGui::IsItemDeactivatedAfterEdit();
+    float structure = config->DanielNrStructure.value_or_default();
+    if (ImGui::SliderFloat("Daniel structure intensity", &structure, 0.0f, 2.0f, "%.2f"))
+        config->DanielNrStructure = structure;
+    changed |= ImGui::IsItemDeactivatedAfterEdit();
+    float tone = config->DanielNrTone.value_or_default();
+    if (ImGui::SliderFloat("Daniel tone intensity", &tone, 0.0f, 2.0f, "%.2f"))
+        config->DanielNrTone = tone;
+    changed |= ImGui::IsItemDeactivatedAfterEdit();
+    HelpMarker("Passes: how many times the network runs on its own result, each at full cost."
+               "\nStructure and tone: the host's own intensities, 1 and 0 by default.");
+    if (changed && !Daniel010::ApplySettings())
+        ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s",
+                           "Saved; the host takes it once it has started.");
+}
+
 // The Basic page: the few settings people change from game to game. Every one of them is also on the Neural page,
 // with the rest.
 void RenderBasicMenu(Config* config)
@@ -929,6 +988,11 @@ void RenderBasicMenu(Config* config)
 
     RuntimeCombo(config);
     const Kind kind = DlssNr::Backend::ActiveKindFromConfig();
+    if (kind == Kind::Daniel010)
+    {
+        Daniel010Controls(config);
+        return;
+    }
     if (kind == Kind::Mochizuki)
     {
         MochizukiNetworkControls(config);
@@ -1641,6 +1705,12 @@ void RenderMenu(Config* config, float menuResScale)
                 ImGui::TextWrapped("Runs before Super Resolution only. The first start builds the network in about"
                                    " half a minute; later starts take a second or two.");
             }
+            return;
+        }
+
+        if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel010)
+        {
+            Daniel010Controls(config);
             return;
         }
 

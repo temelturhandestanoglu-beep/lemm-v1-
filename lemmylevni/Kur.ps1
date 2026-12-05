@@ -1,0 +1,312 @@
+﻿<#
+.SYNOPSIS
+  Lemmylevni 2.0 kurulumu (OpenNR v0.7.1 tabanı).
+.DESCRIPTION
+  KUR.bat'e çift tıklayın ya da: Kur.ps1 -OyunKlasoru 'D:\Oyunlar\Black Ops II'
+  - 32-bit oyun (D3D9, D3D10, D3D11, OpenGL): oyunun yanına 32-bit köprü (x86\dxgi.dll, d3d9.dll ya da
+    opengl32.dll) ve OptiScaler64\ klasörüne 64-bit OptiScaler ile köprü hostu kurulur.
+  - 64-bit oyun: OpenNR'nin kendi kurulumu (Setup.ps1, İngilizce) açılır.
+  Üzerine yazılan her dosya önce oyun klasöründeki Lemmylevni-yedek-<tarih> klasörüne kopyalanır. Kurulan dosyaların
+  listesi OptiScaler64\Lemmylevni-kurulum.txt (64-bit kurulumda oyun klasörü) dosyasına yazılır; KALDIR.bat onu
+  kullanır. Mevcut OptiScaler.ini korunur; yalnız seçtiğiniz NR motoru yazılır.
+  NeuralHub (danielblnc) dosyalarının hiçbiri pakette yoktur ve hiçbirine dokunulmaz.
+#>
+[CmdletBinding()]
+param(
+    [string]$OyunKlasoru = '',
+    [string]$Exe = '',
+    [ValidateSet('', 'dxgi', 'd3d9', 'opengl32')]
+    [string]$Api = '',
+    [ValidateSet('', 'daniel010', 'koru')]
+    [string]$Motor = '',
+    [switch]$Sessiz
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$paket = $PSScriptRoot
+
+function Yaz([string]$m, [string]$renk = 'Gray') { Write-Host $m -ForegroundColor $renk }
+function Bitir([int]$kod) {
+    if (-not $Sessiz) {
+        Write-Host ''
+        Read-Host 'Kapatmak için Enter tuşuna basın' | Out-Null
+    }
+    exit $kod
+}
+function Hata([string]$m) {
+    Write-Host ''
+    Write-Host "HATA: $m" -ForegroundColor Red
+    Bitir 1
+}
+function Sec([string]$baslik, [string[]]$secenekler, [int]$varsayilan = 1) {
+    if ($Sessiz) { return $varsayilan }
+    Write-Host ''
+    Write-Host $baslik -ForegroundColor Yellow
+    for ($i = 0; $i -lt $secenekler.Count; $i++) { Write-Host ("  [{0}] {1}" -f ($i + 1), $secenekler[$i]) }
+    while ($true) {
+        $cevap = Read-Host "Numara (Enter = $varsayilan)"
+        if ([string]::IsNullOrWhiteSpace($cevap)) { return $varsayilan }
+        $n = 0
+        if ([int]::TryParse($cevap, [ref]$n) -and $n -ge 1 -and $n -le $secenekler.Count) { return $n }
+        Write-Host 'Geçersiz seçim.'
+    }
+}
+function Sha256([string]$yol) {
+    $alg = [System.Security.Cryptography.SHA256]::Create()
+    $fs = [IO.File]::OpenRead($yol)
+    try { return ([BitConverter]::ToString($alg.ComputeHash($fs))).Replace('-', '').ToLowerInvariant() }
+    finally { $fs.Dispose(); $alg.Dispose() }
+}
+# PE başlığındaki makine: 0x14c 32-bit, 0x8664 64-bit, 0 okunamadı.
+function PeMakine([string]$yol) {
+    try {
+        $fs = [IO.File]::OpenRead($yol)
+        try {
+            $br = New-Object IO.BinaryReader($fs)
+            [void]$fs.Seek(0x3C, 'Begin')
+            $pe = $br.ReadInt32()
+            if ($pe -le 0 -or $pe -gt $fs.Length - 6) { return 0 }
+            [void]$fs.Seek($pe, 'Begin')
+            if ($br.ReadUInt32() -ne 0x4550) { return 0 }
+            return [int]$br.ReadUInt16()
+        } finally { $fs.Dispose() }
+    } catch { return 0 }
+}
+function KlasorSec {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dlg.Description = 'Oyunun .exe dosyasının bulunduğu klasörü seçin'
+        $dlg.ShowNewFolderButton = $false
+        if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { return $dlg.SelectedPath }
+    } catch { }
+    return $null
+}
+function IniYaz([string]$ini, [string]$bolum, [System.Collections.IDictionary]$ayarlar) {
+    $satirlar = [System.Collections.Generic.List[string]]::new()
+    if (Test-Path -LiteralPath $ini -PathType Leaf) { $satirlar.AddRange([IO.File]::ReadAllLines($ini)) }
+    $bas = -1
+    for ($i = 0; $i -lt $satirlar.Count; ++$i) {
+        if ($satirlar[$i] -match ('^\s*\[' + [regex]::Escape($bolum) + '\]\s*$')) { $bas = $i; break }
+    }
+    if ($bas -lt 0) {
+        $satirlar.Add('')
+        $satirlar.Add("[$bolum]")
+        foreach ($k in $ayarlar.Keys) { $satirlar.Add("$k=$($ayarlar[$k])") }
+    } else {
+        $son = $bas + 1
+        while ($son -lt $satirlar.Count -and $satirlar[$son] -notmatch '^\s*\[') { ++$son }
+        foreach ($k in $ayarlar.Keys) {
+            $bulundu = $false
+            for ($i = $bas + 1; $i -lt $son; ++$i) {
+                if ($satirlar[$i] -match ('^\s*' + [regex]::Escape($k) + '\s*=')) {
+                    $satirlar[$i] = "$k=$($ayarlar[$k])"; $bulundu = $true; break
+                }
+            }
+            if (-not $bulundu) { $satirlar.Insert($son, "$k=$($ayarlar[$k])"); ++$son }
+        }
+    }
+    [IO.File]::WriteAllLines($ini, $satirlar, [Text.UTF8Encoding]::new($false))
+}
+function IniOku([string]$ini, [string]$bolum, [string]$anahtar) {
+    if (-not (Test-Path -LiteralPath $ini -PathType Leaf)) { return $null }
+    $icinde = $false
+    foreach ($s in [IO.File]::ReadAllLines($ini)) {
+        if ($s -match '^\s*\[(.+)\]\s*$') { $icinde = ($Matches[1] -eq $bolum); continue }
+        if ($icinde -and $s -match ('^\s*' + [regex]::Escape($anahtar) + '\s*=\s*(.*)$')) { return $Matches[1].Trim() }
+    }
+    return $null
+}
+
+# NeuralHub v0.10.0-pre.1: OptiScaler'ın Daniel010 motorunun aradığı yerler (dlssnr\daniel010\Paths.h).
+$neuralHub010Boyut = 15724544
+$neuralHub010Sha = '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89'
+function NeuralHub010Bul([string]$oyun) {
+    $adaylar = @((Join-Path $oyun 'DanielMFG\runtime'))
+    try {
+        $k = Get-ItemProperty -LiteralPath 'HKCU:\Software\Danielblnc\NeuralHub' -ErrorAction Stop
+        if ($k.PSObject.Properties['RuntimePath'] -and $k.RuntimePath) { $adaylar += [string]$k.RuntimePath }
+    } catch { }
+    foreach ($d in $adaylar) {
+        $h = Join-Path $d 'neuralhub_host.dll'
+        if ((Test-Path -LiteralPath $h -PathType Leaf) -and (Get-Item -LiteralPath $h).Length -eq $neuralHub010Boyut -and
+            (Sha256 $h) -eq $neuralHub010Sha) { return $h }
+    }
+    return $null
+}
+
+# --- Paket ---
+Yaz ''
+Yaz 'Lemmylevni 2.0 kurulumu (OpenNR v0.7.1 tabanı)' 'Cyan'
+$gerekli = @('OptiScaler.dll', 'OptiScaler.ini', 'x86\OptiScalerDx9Host.exe', 'x86\dxgi.dll', 'x86\d3d9.dll',
+             'x86\opengl32.dll', 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll',
+             'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll.sha256')
+foreach ($g in $gerekli) {
+    if (-not (Test-Path -LiteralPath (Join-Path $paket $g) -PathType Leaf)) {
+        Hata "Paket eksik: $g. Zip'in tamamını bir klasöre çıkarıp KUR.bat'i oradan çalıştırın."
+    }
+}
+
+# --- Oyun klasörü ve exe ---
+if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) {
+    if ($Sessiz) { Hata 'Sessiz kurulumda -OyunKlasoru gerekir.' }
+    Yaz 'Oyunun .exe dosyasının bulunduğu klasörü seçin...' 'Yellow'
+    $OyunKlasoru = KlasorSec
+    if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) { Yaz 'Klasör seçilmedi; kurulum yapılmadı.'; Bitir 0 }
+}
+if (-not (Test-Path -LiteralPath $OyunKlasoru -PathType Container)) { Hata "Klasör yok: $OyunKlasoru" }
+$oyun = (Resolve-Path -LiteralPath $OyunKlasoru).ProviderPath
+if ($oyun.TrimEnd('\') -ieq $paket.TrimEnd('\')) { Hata 'Paket klasörü oyun klasörü olamaz.' }
+
+if ($Exe) {
+    $exeYol = if ([IO.Path]::IsPathRooted($Exe)) { $Exe } else { Join-Path $oyun $Exe }
+    if (-not (Test-Path -LiteralPath $exeYol -PathType Leaf)) { Hata "Exe yok: $exeYol" }
+} else {
+    $exeler = @(Get-ChildItem -LiteralPath $oyun -Filter '*.exe' -File |
+        Where-Object { $_.Name -notmatch '(?i)^(unins|uninstall|setup|crash|report|launcher|vc_?redist|dxsetup)' } |
+        Sort-Object Length -Descending)
+    if ($exeler.Count -eq 0) { Hata "Bu klasörde oyun .exe dosyası yok: $oyun" }
+    $exeYol = $exeler[0].FullName
+    if ($exeler.Count -gt 1) {
+        $n = Sec 'Hangi .exe oyunun kendisi?' @($exeler | ForEach-Object { '{0} ({1:N0} MB)' -f $_.Name, ($_.Length / 1MB) }) 1
+        $exeYol = $exeler[$n - 1].FullName
+    }
+}
+$makine = PeMakine $exeYol
+if ($makine -ne 0x14c -and $makine -ne 0x8664) { Hata "Exe okunamadı: $exeYol" }
+Yaz ('Oyun: {0} ({1})' -f (Split-Path -Leaf $exeYol), $(if ($makine -eq 0x14c) { '32-bit' } else { '64-bit' })) 'Green'
+
+$tarih = Get-Date -Format 'yyyyMMdd-HHmmss'
+$yedek = Join-Path $oyun "Lemmylevni-yedek-$tarih"
+$kurulanlar = [System.Collections.Generic.List[string]]::new()
+$yedeklendi = $false
+
+function Kopyala([string]$kaynak, [string]$goreli) {
+    $hedef = Join-Path $oyun $goreli
+    if (Test-Path -LiteralPath $hedef -PathType Leaf) {
+        if ((Sha256 $hedef) -eq (Sha256 $kaynak)) { $kurulanlar.Add($goreli); return }
+        $y = Join-Path $yedek $goreli
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $y))
+        Copy-Item -LiteralPath $hedef -Destination $y -Force
+        $script:yedeklendi = $true
+    }
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
+    try { Copy-Item -LiteralPath $kaynak -Destination $hedef -Force }
+    catch [IO.IOException] { Hata "$goreli yazılamadı: $($_.Exception.Message). Oyunu tamamen kapatıp tekrar deneyin." }
+    $kurulanlar.Add($goreli)
+}
+function KlasorKopyala([string]$kaynak, [string]$goreliHedef) {
+    if (-not (Test-Path -LiteralPath $kaynak -PathType Container)) { return }
+    Get-ChildItem -LiteralPath $kaynak -Recurse -File | ForEach-Object {
+        $ic = $_.FullName.Substring($kaynak.Length).TrimStart('\', '/')
+        Kopyala $_.FullName (Join-Path $goreliHedef $ic)
+    }
+}
+
+# --- NR motoru ---
+$nh = NeuralHub010Bul $oyun
+function MotorSec([string]$mevcut) {
+    if ($Motor) { return $Motor }
+    $durum = if ($nh) { "bulundu: $nh" } else { 'bulunamadı; NeuralHub v0.10.0-pre.1 kurulu ve NR modeli içe aktarılmış olmalı' }
+    $koru = if ($mevcut) { "INI'deki seçim kalsın (NrBackend=$mevcut)" } else { 'Paketin varsayılanı kalsın (NrBackend=daniel)' }
+    $n = Sec 'NR motoru:' @("Daniel 0.10 (NeuralHub v0.10.0-pre.1; $durum)", $koru) $(if ($nh) { 1 } else { 2 })
+    if ($n -eq 1) { return 'daniel010' } else { return 'koru' }
+}
+
+if ($makine -eq 0x8664) {
+    # --- 64-bit: OpenNR'nin kurulumu ---
+    Yaz ''
+    Yaz '64-bit oyun: OpenNR''nin kendi kurulumu (Setup.ps1) açılıyor. Soruları İngilizcedir:' 'Cyan'
+    Yaz '  - Proxy için dxgi.dll önerilir (Enter).'
+    Yaz '  - "Enter number" sorularında numarayı yazıp Enter''a basın.'
+    $setup = Join-Path $paket 'Setup.ps1'
+    $args64 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', $setup, '-GameDir', $oyun, '-NoPause')
+    if ($Sessiz) { $args64 += '-NonInteractive' }
+    & powershell.exe @args64
+    if ($LASTEXITCODE -ne 0) { Hata "OpenNR kurulumu hata verdi (çıkış kodu $LASTEXITCODE)." }
+    $ini = Join-Path $oyun 'OptiScaler.ini'
+    $secim = MotorSec (IniOku $ini 'DlssNr' 'NrBackend')
+    if ($secim -eq 'daniel010') {
+        IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = 'daniel010'; PresentWithoutUpscaler = 'true'; Enabled = 'true' })
+        Yaz 'NrBackend=daniel010 yazıldı (NR yalnız ölçeklemesiz yolda çalışır).' 'Green'
+    }
+    $carrier = Join-Path $oyun 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
+    if (-not (Test-Path -LiteralPath $carrier -PathType Leaf)) { Yaz 'UYARI: OptiScaler\Daniel010 kopyalanmadı; Daniel 0.10 çalışmaz.' 'Yellow' }
+    Yaz ''
+    Yaz 'Kurulum bitti.' 'Green'
+    Bitir 0
+}
+
+# --- 32-bit: köprü ---
+$bytes = [IO.File]::ReadAllBytes($exeYol)
+$metin = [Text.Encoding]::ASCII.GetString($bytes)
+$bulunan = @()
+if ($metin -match '(?i)d3d11\.dll|d3d10(_1)?\.dll|dxgi\.dll') { $bulunan += 'dxgi' }
+if ($metin -match '(?i)d3d9\.dll') { $bulunan += 'd3d9' }
+if ($metin -match '(?i)opengl32\.dll') { $bulunan += 'opengl32' }
+$secilenApi = $Api
+if (-not $secilenApi) {
+    if ($bulunan.Count -eq 1) { $secilenApi = $bulunan[0] }
+    else {
+        $varsayilan = if ($bulunan -contains 'dxgi') { 1 } elseif ($bulunan -contains 'd3d9') { 2 } elseif ($bulunan -contains 'opengl32') { 3 } else { 1 }
+        $n = Sec 'Oyunun grafik API''si (exe''de birden fazla ya da hiçbiri bulundu):' @(
+            'Direct3D 10/11 (x86\dxgi.dll)', 'Direct3D 9 (x86\d3d9.dll)', 'OpenGL (x86\opengl32.dll)') $varsayilan
+        $secilenApi = @('dxgi', 'd3d9', 'opengl32')[$n - 1]
+    }
+}
+$proxy = "$secilenApi.dll"
+Yaz "Köprü: x86\$proxy -> oyun klasörü, 64-bit taraf: OptiScaler64\" 'Green'
+
+$mevcutProxy = Join-Path $oyun $proxy
+if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
+    $vi = (Get-Item -LiteralPath $mevcutProxy).VersionInfo
+    $bizim = (Sha256 $mevcutProxy) -eq (Sha256 (Join-Path $paket "x86\$proxy")) -or
+             [string]$vi.FileDescription -match '(?i)optiscaler|bridge|proxy' -or (Test-Path -LiteralPath (Join-Path $oyun 'OptiScaler64'))
+    if (-not $bizim) {
+        $n = Sec "Oyun klasöründe başka bir $proxy var (ReShade ya da başka bir mod olabilir). Yedeklenip değiştirilsin mi?" @('Evet', 'Hayır, kurulumu durdur') 2
+        if ($n -ne 1) { Yaz 'Kurulum durduruldu; hiçbir dosya değişmedi.'; Bitir 0 }
+    }
+}
+
+Kopyala (Join-Path $paket "x86\$proxy") $proxy
+$h = 'OptiScaler64'
+Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
+Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
+# Bağımlılıklar hem OptiScaler64\OptiScaler\ altına (Daniel010 taşıyıcısı dahil) hem de OptiScaler.dll'in yanına.
+KlasorKopyala (Join-Path $paket 'OptiScaler') "$h\OptiScaler"
+Get-ChildItem -LiteralPath (Join-Path $paket 'OptiScaler') -Filter '*.dll' -File | ForEach-Object { Kopyala $_.FullName "$h\$($_.Name)" }
+$lmxxf = Join-Path $paket 'LmxxfNrRuntime.dll'
+if (Test-Path -LiteralPath $lmxxf -PathType Leaf) {
+    Kopyala $lmxxf "$h\LmxxfNrRuntime.dll"
+    foreach ($d in @('lmxxf-modules', 'lmxxf-modules-gfx1200', 'shaders')) { KlasorKopyala (Join-Path $paket $d) "$h\$d" }
+}
+
+$ini = Join-Path $oyun "$h\OptiScaler.ini"
+$yeniIni = -not (Test-Path -LiteralPath $ini -PathType Leaf)
+if ($yeniIni) {
+    Kopyala (Join-Path $paket 'OptiScaler.ini') "$h\OptiScaler.ini"
+    IniYaz $ini 'DlssNr' ([ordered]@{ Enabled = 'true'; PresentWithoutUpscaler = 'true' })
+    IniYaz $ini 'FrameGen' ([ordered]@{ Enabled = 'true'; FGInput = 'upscaler'; FGOutput = 'xefg' })
+    Yaz 'Yeni OptiScaler.ini: NR ölçeklemesiz yolda açık, kare üretimi XeFG.' 'Green'
+} else {
+    Yaz 'Mevcut OptiScaler64\OptiScaler.ini korundu.' 'Green'
+}
+$secim = MotorSec (IniOku $ini 'DlssNr' 'NrBackend')
+if ($secim -eq 'daniel010') {
+    IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = 'daniel010' })
+    Yaz 'NrBackend=daniel010 yazıldı.' 'Green'
+}
+
+$kayit = Join-Path $oyun "$h\Lemmylevni-kurulum.txt"
+$icerik = @("# Lemmylevni 2.0 kurulumu $tarih", "yedek=$(if ($yedeklendi) { Split-Path -Leaf $yedek } else { '' })",
+            "ini=$(if ($yeniIni) { 'yeni' } else { 'korundu' })") + ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" })
+[IO.File]::WriteAllLines($kayit, $icerik, [Text.UTF8Encoding]::new($false))
+
+Yaz ''
+Yaz ('Kurulum bitti: {0} dosya.' -f ($kurulanlar | Sort-Object -Unique).Count) 'Green'
+if ($yedeklendi) { Yaz "Üzerine yazılan dosyaların yedeği: $yedek" }
+if ($secim -eq 'daniel010' -and -not $nh) {
+    Yaz 'UYARI: NeuralHub v0.10.0-pre.1 bulunamadı. NeuralHub''ı kurup bir NR modeli içe aktarın ya da OptiScaler.ini''de [DanielMFG] RuntimePath ve DataPath yazın.' 'Yellow'
+}
+Yaz 'Oyunda menü: Insert. Günlükler: OptiScaler64\OptiScaler.log, dx9-host.log.'
+Bitir 0

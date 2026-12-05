@@ -61,7 +61,7 @@ bool SubmissionHooksWanted()
 bool PresentRuntimeSupported()
 {
     const auto kind = ActiveKindFromConfig();
-    return kind == Kind::Daniel || kind == Kind::Mochizuki;
+    return kind == Kind::Daniel || kind == Kind::Mochizuki || kind == Kind::Daniel010;
 }
 
 MochizukiPlace MochizukiPlacementNow()

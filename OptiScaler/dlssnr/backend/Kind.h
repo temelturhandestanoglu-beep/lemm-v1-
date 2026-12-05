@@ -9,6 +9,8 @@ enum class Kind
     Lmxxf,
     Mochizuki,
     Off,
+    // Lemmylevni 2.0: the user's NeuralHub v0.10.0-pre.1, NR without upscaling only (dlssnr/daniel010).
+    Daniel010,
 };
 
 // Case-insensitive. Missing, empty, "auto", and unknown values are Daniel here; ActiveKindFromConfig
@@ -39,6 +41,8 @@ inline Kind ParseKind(std::string_view raw)
         return Kind::Lmxxf;
     if (eq(raw, "mochizuki"))
         return Kind::Mochizuki;
+    if (eq(raw, "daniel010") || eq(raw, "neuralhub010"))
+        return Kind::Daniel010;
     return Kind::Daniel;
 }
 
@@ -53,6 +57,8 @@ inline Kind ActiveKind(Kind requested)
         return Kind::Lmxxf;
     if (requested == Kind::Mochizuki)
         return Kind::Mochizuki;
+    if (requested == Kind::Daniel010)
+        return Kind::Daniel010;
     return Kind::Daniel;
 }
 } // namespace DlssNr::Backend

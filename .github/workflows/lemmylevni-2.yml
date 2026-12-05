@@ -37,6 +37,12 @@ jobs:
       - name: lmxxf runtime
         shell: cmd
         run: call tools\build-lmxxf-runtime.cmd exports\lmxxf-runtime
+      - name: Daniel 0.10 kopya tasiyicisi
+        shell: cmd
+        run: |
+          call tools\build-daniel010-carrier.cmd || exit /b 1
+          dumpbin /nologo /exports exports\daniel010\amd_fidelityfx_dx12.dll
+          type exports\daniel010\amd_fidelityfx_dx12.dll.sha256
       - name: Paket (OpenNR PACKAGE_RELEASE)
         shell: pwsh
         run: |

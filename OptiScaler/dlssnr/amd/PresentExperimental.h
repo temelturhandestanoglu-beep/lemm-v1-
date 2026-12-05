@@ -6,6 +6,7 @@
 #include "AmdPreSr.h"
 #include "Foveation.h"
 #include "F5Flow.h"
+#include "../daniel010/Backend.h"
 #include "ResidualStabilizer.h"
 #include "StallWatch.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
@@ -128,6 +129,9 @@ struct Context
     // with the inputs and the consumer with the result (LmxxfBackend's own lists). The second list is made on first
     // use.
     std::unique_ptr<DlssNr::Backend::LmxxfBackend> mochizuki;
+    // Lemmylevni 2.0 (NrBackend=daniel010): the user's NeuralHub v0.10.0-pre.1 through the copy carrier, recorded in
+    // this list like danielblnc's runtime (daniel010/Backend.h).
+    std::unique_ptr<Daniel010::Backend> daniel010;
     ComPtr<ID3D12CommandAllocator> allocator2;
     ComPtr<ID3D12GraphicsCommandList> cmd2;
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
@@ -246,6 +250,8 @@ struct Context
             backend->InvalidateHistory();
         if (mochizuki)
             mochizuki->InvalidateHistory();
+        if (daniel010)
+            daniel010->InvalidateHistory();
         if (stabilizer)
             stabilizer->Invalidate();
         stableLast = false;
@@ -734,7 +740,7 @@ struct Context
                     stabilizer->Invalidate();
             }
         }
-        const bool failed = neural && backend && backend->Failed();
+        const bool failed = neural && ((backend && backend->Failed()) || (daniel010 && daniel010->Failed()));
         const bool busy = neural && backend && !failed && !pipelined && !backend->Ready();
         if (failed && !failedReported)
         {
@@ -748,7 +754,7 @@ struct Context
         if ((failed || busy) && !guides)
         {
             stableLast = false;
-            status = backend->Status();
+            status = daniel010 ? daniel010->Status() : backend->Status();
             return false;
         }
         auto desc = back->GetDesc();
@@ -786,16 +792,18 @@ struct Context
             status = "NR without upscaling: output size changed; waiting for swapchain reset";
             return false;
         }
-        if (neural && !backend && !mochizuki && !runtimeLoaded)
+        if (neural && !backend && !mochizuki && !daniel010 && !runtimeLoaded)
         {
             if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)
                 mochizuki = std::make_unique<DlssNr::Backend::LmxxfBackend>(device.Get(), queue.Get(), directory,
                                                                             L"MochizukiNrRuntime.dll", true);
+            else if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel010)
+                daniel010 = std::make_unique<Daniel010::Backend>(device.Get(), queue.Get());
             else // Its own runtime files: the upscaler path may load dlssnr_amd_pass1-3.dll in the same session.
                 backend = new AmdPreSr::Backend(device.Get(), queue.Get(), directory, L"dlssnr_amd_present");
             runtimeLoaded = true;
         }
-        const bool record = neural && (backend || mochizuki) && !failed && !busy;
+        const bool record = neural && (backend || mochizuki || daniel010) && !failed && !busy;
         Check(allocator->Reset());
         Check(cmd->Reset(allocator.Get(), nullptr));
         Transition(cmd.Get(), back, backState, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -851,13 +859,15 @@ struct Context
             foveationGrid = grid;
         }
         // History that missed frames (scene cut, flow just valid, NR back on, a new foveated grid) starts over.
-        if ((backend || mochizuki) &&
+        if ((backend || mochizuki || daniel010) &&
             (sceneCut || flowJustValid || (neural && !lastNeural) || gridChanged))
         {
             if (backend)
                 backend->InvalidateHistory();
-            else
+            else if (mochizuki)
                 mochizuki->InvalidateHistory();
+            else
+                daniel010->InvalidateHistory();
             stabilizer->Invalidate();
         }
         lastNeural = neural;
@@ -917,9 +927,11 @@ struct Context
                     result = nullptr;
             }
         }
+        else if (record && daniel010)
+            result = daniel010->Record(cmd.Get(), in);
         else if (record)
             result = backend->Record(cmd.Get(), in, settings);
-        const bool modified = result && (mochizuki || backend->RecordedFrames() != before);
+        const bool modified = result && (mochizuki || daniel010 || backend->RecordedFrames() != before);
         if (modified && foveated)
             result = foveation->Unwarp(cmd.Get(), f, result);
         if (modified)
@@ -1000,6 +1012,7 @@ struct Context
                      ", stabilized): " +
                      (!neural     ? std::string("NR off, guides only")
                       : mochizuki ? mochizuki->Status()
+                      : daniel010 ? daniel010->Status()
                       : backend   ? backend->Status()
                                   : std::string("NR runs on the game's other D3D12 device; restart the game for NR"));
         return modified && !stopped;
@@ -1202,7 +1215,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         if (!Follow(d.Get(), queue))
             return false;
         // Without the runtime on this device only frame generation's guides are left to make.
-        if (!guides && !context->backend && !context->mochizuki && runtimeLoaded)
+        if (!guides && !context->backend && !context->mochizuki && !context->daniel010 && runtimeLoaded)
         {
             status = "NR without upscaling: NR runs on the game's other D3D12 device; restart the game for NR";
             return false;

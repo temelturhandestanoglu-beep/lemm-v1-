@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <dlssnr/daniel010/Runtime.h>
 #include "Kernel_Hooks.h"
 
 #include "Gdi32_Hooks.h"
@@ -97,6 +98,15 @@ FARPROC WINAPI KernelHooks::hk_K32_GetProcAddress(HMODULE hModule, LPCSTR lpProc
         return o_K32_GetProcAddress(hModule, lpProcName);
     }
 
+    // Lemmylevni 2.0: NeuralHub v0.10.0-pre.1 redirects NGX module lookups to itself. A game's NGX entry points stay
+    // OptiScaler's; the host's own lookups keep its original answer.
+    if (const auto host = Daniel010::Module(); host && hModule == host)
+    {
+        const bool game = !Daniel010::IsHostCaller(_ReturnAddress()) && lpProcName != nullptr &&
+                          std::string_view(lpProcName).starts_with("NVSDK_NGX_");
+        return KernelBaseProxy::GetProcAddress_()(game ? dllModule : host, lpProcName);
+    }
+
     // if (hModule == dllModule && lpProcName != nullptr)
     //{
     //     LOG_TRACE("Trying to get process address of {}, caller: {}", lpProcName,
@@ -125,6 +135,8 @@ FARPROC WINAPI KernelHooks::hk_K32_GetProcAddress(HMODULE hModule, LPCSTR lpProc
 VALIDATE_HOOK(hk_K32_GetModuleHandleA, Kernel32Proxy::PFN_GetModuleHandleA)
 HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleA(LPCSTR lpModuleName)
 {
+    if (Daniel010::IsHostCaller(_ReturnAddress()))
+        return o_K32_GetModuleHandleA(lpModuleName);
     if (lpModuleName != NULL)
     {
         if (strcmp(lpModuleName, "nvngx_dlssg.dll") == 0)
@@ -163,6 +175,8 @@ HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleA(LPCSTR lpModuleName)
 VALIDATE_HOOK(hk_K32_GetModuleHandleW, Kernel32Proxy::PFN_GetModuleHandleW)
 HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleW(LPCWSTR lpModuleName)
 {
+    if (Daniel010::IsHostCaller(_ReturnAddress()))
+        return o_K32_GetModuleHandleW(lpModuleName);
     if (lpModuleName != NULL)
     {
         if (wcscmp(lpModuleName, L"amdxc64.dll") == 0)
@@ -232,6 +246,11 @@ FARPROC WINAPI KernelHooks::hk_KB_GetProcAddress(HMODULE hModule, LPCSTR lpProcN
 
         return o_KB_GetProcAddress(hModule, lpProcName);
     }
+
+    // Lemmylevni 2.0: as in hk_K32_GetProcAddress.
+    if (const auto host = Daniel010::Module(); host && hModule == host && lpProcName != nullptr &&
+        !Daniel010::IsHostCaller(_ReturnAddress()) && std::string_view(lpProcName).starts_with("NVSDK_NGX_"))
+        return o_KB_GetProcAddress(dllModule, lpProcName);
 
     // if (hModule == dllModule && lpProcName != nullptr)
     //{

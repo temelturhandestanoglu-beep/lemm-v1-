@@ -683,6 +683,13 @@ bool Config::Reload(std::filesystem::path iniPath)
             LegacyFlowEdges.set_from_config(readBool("DlssNr", "LegacyFlowEdges"));
             LegacyFlowStillHud.set_from_config(readBool("DlssNr", "LegacyFlowStillHud"));
             LegacyFlowBackground.set_from_config(readBool("DlssNr", "LegacyFlowBackground"));
+            DanielMfgRuntimePath.set_from_config(readWString("DanielMFG", "RuntimePath"));
+            DanielMfgDataPath.set_from_config(readWString("DanielMFG", "DataPath"));
+            DanielNrModel.set_from_config(readString("DlssNr", "DanielNrModel"));
+            DanielNrPasses.set_from_config(readUInt("DlssNr", "DanielNrPasses"));
+            DanielNrQuality.set_from_config(readString("DlssNr", "DanielNrQuality", true));
+            DanielNrStructure.set_from_config(readFloat("DlssNr", "DanielNrStructure"));
+            DanielNrTone.set_from_config(readFloat("DlssNr", "DanielNrTone"));
             NrFoveationCentreWidth.set_from_config(readFloat("DlssNr", "FoveationCentreWidth"));
             NrFoveationCentreHeight.set_from_config(readFloat("DlssNr", "FoveationCentreHeight"));
             NrFoveationFalloff.set_from_config(readFloat("DlssNr", "FoveationFalloff"));
@@ -2076,6 +2083,17 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->LegacyFlowStillHud.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowBackground",
                      GetBoolValue(Instance()->LegacyFlowBackground.value_for_config()).c_str());
+        ini.SetValue("DanielMFG", "RuntimePath",
+                     wstring_to_string(Instance()->DanielMfgRuntimePath.value_for_config_or(L"")).c_str());
+        ini.SetValue("DanielMFG", "DataPath",
+                     wstring_to_string(Instance()->DanielMfgDataPath.value_for_config_or(L"")).c_str());
+        ini.SetValue("DlssNr", "DanielNrModel", Instance()->DanielNrModel.value_for_config().value_or("Auto").c_str());
+        ini.SetValue("DlssNr", "DanielNrPasses", GetIntValue(Instance()->DanielNrPasses.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "DanielNrQuality",
+                     Instance()->DanielNrQuality.value_for_config().value_or("fast").c_str());
+        ini.SetValue("DlssNr", "DanielNrStructure",
+                     GetFloatValue(Instance()->DanielNrStructure.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "DanielNrTone", GetFloatValue(Instance()->DanielNrTone.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationCentreWidth",
                      GetFloatValue(Instance()->NrFoveationCentreWidth.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationCentreHeight",

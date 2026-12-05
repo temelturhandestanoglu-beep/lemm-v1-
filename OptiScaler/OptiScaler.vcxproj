@@ -216,6 +216,9 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
     <ClInclude Include="dlssnr\amd\GLPresentExperimental.h" />
     <ClCompile Include="dlssnr\backend\Selector.cpp" />
     <ClCompile Include="dlssnr\backend\DanielBackend.cpp" />
+    <ClCompile Include="dlssnr\daniel010\Backend.cpp" />
+    <ClCompile Include="dlssnr\daniel010\HostScope.cpp" />
+    <ClCompile Include="dlssnr\daniel010\Runtime.cpp" />
     <ClCompile Include="dlssnr\backend\LmxxfBackend.cpp" />
     <ClInclude Include="dlssnr\backend\Kind.h" />
     <ClInclude Include="dlssnr\backend\Host.h" />
