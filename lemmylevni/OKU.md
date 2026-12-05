@@ -92,7 +92,8 @@ Zip'i bir klasöre çıkarın ve **KUR.bat**'e çift tıklayın. Oyunun .exe dos
   lmxxf.
 - Mevcut `OptiScaler64\OptiScaler.ini` korunur.
 - Yeni kurulumda INI'de NR ölçeklemesiz yolda açılır ve FG olarak XeFG seçilir.
-- Kurucu NR motorunu sorar. NeuralHub v0.10.0-pre.1 bulunduysa Daniel 0.10 önerilir; isterseniz mevcut seçim kalır.
+- Kurucu NR motorunu sorar. Enter'a basarsanız mevcut INI'deki seçim kalır. Yeni kurulumda NeuralHub v0.10.0-pre.1
+  bulunduysa Enter Daniel 0.10'u seçer.
 - Mevcut NR dosyalarınız (mochizuki, Daniel 0.9.0 vb.) silinmez.
 - Üzerine yazılan her dosya `Lemmylevni-yedek-<tarih>` klasörüne kopyalanır.
 - Oyun klasöründe başka bir `dxgi.dll` varsa (ör. ReShade) kurucu önce onay ister.

@@ -211,7 +211,8 @@ function MotorSec([string]$mevcut) {
     if ($Motor) { return $Motor }
     $durum = if ($nh) { "bulundu: $nh" } else { 'bulunamadı; NeuralHub v0.10.0-pre.1 kurulu ve NR modeli içe aktarılmış olmalı' }
     $koru = if ($mevcut) { "INI'deki seçim kalsın (NrBackend=$mevcut)" } else { 'Paketin varsayılanı kalsın (NrBackend=daniel)' }
-    $n = Sec 'NR motoru:' @("Daniel 0.10 (NeuralHub v0.10.0-pre.1; $durum)", $koru) $(if ($nh) { 1 } else { 2 })
+    # Enter: çalışan bir kurulumun seçimi kalır; yeni kurulumda NeuralHub 0.10 bulunduysa Daniel 0.10.
+    $n = Sec 'NR motoru:' @("Daniel 0.10 (NeuralHub v0.10.0-pre.1; $durum)", $koru) $(if ($nh -and -not $mevcut) { 1 } else { 2 })
     if ($n -eq 1) { return 'daniel010' } else { return 'koru' }
 }
 
