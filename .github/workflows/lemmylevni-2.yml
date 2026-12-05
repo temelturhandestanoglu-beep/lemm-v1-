@@ -1,0 +1,47 @@
+name: Lemmylevni 2.0 derleme, test ve paket
+# OpenNR v0.7.1 tabanli Lemmylevni 2.0. Yalniz bu dalda calisir.
+on:
+  push:
+    branches: ['work/lemmylevni-2.0']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: microsoft/setup-msbuild@v2
+      - name: OptiScaler.sln (Release x64)
+        run: msbuild /m /p:Configuration=Release . /verbosity:minimal
+      - name: 32-bit kopru (d3d9, dxgi, opengl32, OptiScalerDx9Host)
+        shell: cmd
+        run: call tools\build-dx9-x86.cmd
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: lmxxf runtime
+        shell: cmd
+        run: call tools\build-lmxxf-runtime.cmd exports\lmxxf-runtime
+      - name: Paket (OpenNR PACKAGE_RELEASE)
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.0.0-lemmylevni -Name Lemmylevni-2.0.0
+          Get-ChildItem dist | Format-Table Name, Length
+      - name: Kimlik
+        shell: pwsh
+        run: |
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.0.0.zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: |
+            dist/Lemmylevni-2.0.0.zip
+            x64/Release/a/OptiScaler.dll
+          if-no-files-found: error
