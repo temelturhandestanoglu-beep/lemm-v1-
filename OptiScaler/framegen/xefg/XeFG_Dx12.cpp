@@ -762,8 +762,8 @@ bool XeFG_Dx12::Dispatch()
                      _maxInterpolationCount);
         }
 
-        int targetCount = Config::Instance()->FGInterpolationCount(
-            Config::Instance()->FGXeFGInterpolationCount.value_or_default());
+        int targetCount =
+            Config::Instance()->FGInterpolationCount(Config::Instance()->FGXeFGInterpolationCount.value_or_default());
 
         // No value set and not following the game through Streamline: games that create DLSS-G through raw NGX
         // report their multiplier directly. A game without an upscaler (NR without upscaling) has no multiplier to

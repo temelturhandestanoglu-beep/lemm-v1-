@@ -485,8 +485,9 @@ inline HMODULE LoadHost(const wchar_t* path, const AmdLayout* layout)
         std::error_code ec;
         const DWORD n = GetModuleFileNameW(loaded, file, MAX_PATH);
         if (n && n < MAX_PATH && std::filesystem::equivalent(file, path, ec))
-            throw std::runtime_error("danielblnc's runtime already runs once in this game (OptiScaler's upscaler side); "
-                                     "it can't run a second time for the final image");
+            throw std::runtime_error(
+                "danielblnc's runtime already runs once in this game (OptiScaler's upscaler side); "
+                "it can't run a second time for the final image");
         throw std::runtime_error("NeuralHub's runtime is already loaded in this game (its own mod loader is "
                                  "installed here): remove it with NeuralHub to use it through OptiScaler");
     }
@@ -509,8 +510,8 @@ inline HMODULE LoadHost(const wchar_t* path, const AmdLayout* layout)
         Detail::PatchEntry(module, layout->nrStageCallback, { 0x48, 0x83, 0xec, 0x38, 0x83, 0xfa, 0x03 },
                            { 0x31, 0xc0, 0xc3 }, "NrStageCallback");
     *reinterpret_cast<volatile std::uint8_t*>(reinterpret_cast<std::uintptr_t>(module) + layout->onceFlag) = 1;
-    reinterpret_cast<void (*)(HMODULE, void*)>(reinterpret_cast<std::uintptr_t>(module) + layout->processInit)(
-        module, nullptr);
+    reinterpret_cast<void (*)(HMODULE, void*)>(reinterpret_cast<std::uintptr_t>(module) + layout->processInit)(module,
+                                                                                                               nullptr);
     return module;
 }
 } // namespace AmdPreSr::RuntimeHostLoad

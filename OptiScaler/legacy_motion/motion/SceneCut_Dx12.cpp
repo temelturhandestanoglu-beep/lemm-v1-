@@ -14,7 +14,7 @@ constexpr uint32_t kPassesPerFrame = 5;     // luma, histograms, divergence, opt
 constexpr uint32_t kFramesInFlight = 16;
 constexpr uint32_t kHeapSize = kDescriptorsPerPass * kPassesPerFrame * kFramesInFlight;
 constexpr DXGI_FORMAT kLumaFormat = DXGI_FORMAT_R32_FLOAT;
-constexpr DXGI_FORMAT kStateFormat = DXGI_FORMAT_R32_UINT;     // typed atomics on this are required of every device
+constexpr DXGI_FORMAT kStateFormat = DXGI_FORMAT_R32_UINT;    // typed atomics on this are required of every device
 constexpr DXGI_FORMAT kDistrustFormat = DXGI_FORMAT_R8_UNORM; // typed UAV stores of this are required too
 constexpr uint32_t kStateRows = 28; // counts9 + histograms9 + scratch1 + optional spatial samples9
 
@@ -38,8 +38,8 @@ void SceneCutDx12::Release()
         retired = Retired {};
     }
 
-    for (ID3D12PipelineState** pso : { &_hist, &_diverge, &_lumaPso[0], &_lumaPso[1], &_lumaPso[2],
-                                      &_transientSample, &_transientApply })
+    for (ID3D12PipelineState** pso :
+         { &_hist, &_diverge, &_lumaPso[0], &_lumaPso[1], &_lumaPso[2], &_transientSample, &_transientApply })
     {
         if (*pso != nullptr)
             (*pso)->Release();
@@ -159,8 +159,10 @@ bool SceneCutDx12::Init(ID3D12Device* device)
     }
     if (FAILED(hr))
     {
-        if (_transientSample != nullptr) _transientSample->Release();
-        if (_transientApply != nullptr) _transientApply->Release();
+        if (_transientSample != nullptr)
+            _transientSample->Release();
+        if (_transientApply != nullptr)
+            _transientApply->Release();
         _transientSample = _transientApply = nullptr;
     }
 
@@ -236,8 +238,8 @@ void SceneCutDx12::Transition(ID3D12GraphicsCommandList* list, Tex& tex, D3D12_R
 void SceneCutDx12::Pass(ID3D12GraphicsCommandList* list, ID3D12PipelineState* pso, ID3D12Resource* source,
                         DXGI_FORMAT format, Tex* target, uint32_t groupsX, uint32_t groupsY, const Constants& constants)
 {
-    // The state stays a UAV for good (the passes only write it); the flag and the distrust are UAVs while the passes run
-    // and textures after.
+    // The state stays a UAV for good (the passes only write it); the flag and the distrust are UAVs while the passes
+    // run and textures after.
     Transition(list, target != nullptr ? *target : _state, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     Transition(list, _flag, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     Transition(list, _distrust, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -349,7 +351,7 @@ bool SceneCutDx12::DetectColor(ID3D12GraphicsCommandList* list, ID3D12Resource* 
     const D3D12_RESOURCE_DESC desc = color->GetDesc();
     const uint32_t width = (uint32_t) desc.Width;
     const uint32_t height = desc.Height;
-    const uint32_t step = (std::max)(1u, (width + kColorLumaWidth - 1) / kColorLumaWidth);
+    const uint32_t step = (std::max) (1u, (width + kColorLumaWidth - 1) / kColorLumaWidth);
     const uint32_t lumaWidth = (width + step - 1) / step;
     const uint32_t lumaHeight = (height + step - 1) / step;
 
@@ -395,10 +397,9 @@ bool SceneCutDx12::DetectColor(ID3D12GraphicsCommandList* list, ID3D12Resource* 
     constants.colorX = width;
     constants.colorY = height;
     constants.step = step;
-    constants.whiteNits = (std::max)(whiteNits, 1.0f);
+    constants.whiteNits = (std::max) (whiteNits, 1.0f);
     Pass(list, _lumaPso[(int) encoding], color, colorFormat, &_luma, (lumaWidth + 7) / 8, (lumaHeight + 7) / 8,
          constants);
 
     return Detect(list, _luma.resource, threshold);
 }
-

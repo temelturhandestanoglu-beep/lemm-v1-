@@ -89,7 +89,10 @@ inline bool CheckboxFlags(const char* label, unsigned int* flags, unsigned int f
 {
     return ::ImGui::CheckboxFlags(MenuLocale::Label(label), flags, flags_value);
 }
-inline bool RadioButton(const char* label, bool active) { return ::ImGui::RadioButton(MenuLocale::Label(label), active); }
+inline bool RadioButton(const char* label, bool active)
+{
+    return ::ImGui::RadioButton(MenuLocale::Label(label), active);
+}
 inline bool RadioButton(const char* label, int* v, int v_button)
 {
     return ::ImGui::RadioButton(MenuLocale::Label(label), v, v_button);
@@ -112,8 +115,8 @@ inline bool Selectable(const char* label, bool* p_selected, ImGuiSelectableFlags
 
 inline bool BeginCombo(const char* label, const char* preview_value, ImGuiComboFlags flags = 0)
 {
-    return ::ImGui::BeginCombo(MenuLocale::Label(label), preview_value != nullptr ? MenuLocale::Text(preview_value) : nullptr,
-                               flags);
+    return ::ImGui::BeginCombo(MenuLocale::Label(label),
+                               preview_value != nullptr ? MenuLocale::Text(preview_value) : nullptr, flags);
 }
 inline bool Combo(const char* label, int* current_item, const char* const items[], int items_count,
                   int popup_max_height_in_items = -1)
@@ -198,7 +201,8 @@ inline bool ColorEdit3(const char* label, float col[3], ImGuiColorEditFlags flag
 inline void TableSetupColumn(const char* label, ImGuiTableColumnFlags flags = 0, float init_width_or_weight = 0.0f,
                              ImGuiID user_id = 0)
 {
-    ::ImGui::TableSetupColumn(label != nullptr ? MenuLocale::Text(label) : nullptr, flags, init_width_or_weight, user_id);
+    ::ImGui::TableSetupColumn(label != nullptr ? MenuLocale::Text(label) : nullptr, flags, init_width_or_weight,
+                              user_id);
 }
 } // namespace MenuLocaleImGui
 

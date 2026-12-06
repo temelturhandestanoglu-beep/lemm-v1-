@@ -62,7 +62,6 @@ bool MenuOverlayGl::Frame()
     if (!_backend || !MenuOverlayBase::IsInited())
         return false;
 
-
     const bool haveFrame = MenuOverlayBase::RenderMenu();
 
     if (MenuOverlayBase::IsVisible() != _visible)

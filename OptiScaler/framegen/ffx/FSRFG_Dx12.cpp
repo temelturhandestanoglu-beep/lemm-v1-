@@ -949,8 +949,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
     // If fg is active but upscaling paused
     if ((state.currentFeature == nullptr && state.activeFgInput == FGInput::Upscaler && !finalImageGuides) ||
-        state.fgChanged ||
-        fIndex < 0 || !IsActive() || (state.currentFeature && state.currentFeature->FrameCount() == 0))
+        state.fgChanged || fIndex < 0 || !IsActive() ||
+        (state.currentFeature && state.currentFeature->FrameCount() == 0))
     {
         LOG_WARN("Upscaling paused! frameID: {}", params->frameID);
         params->numGeneratedFrames = 0;
@@ -1096,13 +1096,14 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
     callbackLock.unlock();
 
-    // OpenFG with its pacer under this swapchain (OpenFGMultiplier 3X+ or the final image at its creation, then 2X..6X live): all the
-    // generated frames and the real one go to the pacer here, it presents them; the FFX swapchain is told 0 generated
-    // frames and presents only the real one, which the pacer drops. A frame not handed over (pacer busy, OpenFG not
-    // ready, FG paused) goes as the FFX swapchain's own present, in order
+    // OpenFG with its pacer under this swapchain (OpenFGMultiplier 3X+ or the final image at its creation, then 2X..6X
+    // live): all the generated frames and the real one go to the pacer here, it presents them; the FFX swapchain is
+    // told 0 generated frames and presents only the real one, which the pacer drops. A frame not handed over (pacer
+    // busy, OpenFG not ready, FG paused) goes as the FFX swapchain's own present, in order
     if (OpenFG::Active() && OpenFG::PacerFed())
     {
-        OpenFG::PacerForwardFrames((uint32_t) std::clamp(Config::Instance()->OpenFGMultiplier.value_or_default(), 2, 6) - 1);
+        OpenFG::PacerForwardFrames(
+            (uint32_t) std::clamp(Config::Instance()->OpenFGMultiplier.value_or_default(), 2, 6) - 1);
         const uint32_t own = OpenFG::PacerOwnFrames();
         auto* backbuffer = (ID3D12Resource*) params->presentColor.resource;
         const auto backbufferState = GetD3D12State((FfxApiResourceState) params->presentColor.state);
@@ -1148,8 +1149,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
             if (!OpenFG::Generate(cmdList, (uint32_t) (params->frameID % BUFFER_COUNT),
                                   (ID3D12Resource*) params->presentColor.resource,
-                                  GetD3D12State((FfxApiResourceState) params->presentColor.state), outputs, outputStates,
-                                  count))
+                                  GetD3D12State((FfxApiResourceState) params->presentColor.state), outputs,
+                                  outputStates, count))
             {
                 params->numGeneratedFrames = 0;
             }

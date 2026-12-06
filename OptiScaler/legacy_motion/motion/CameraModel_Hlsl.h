@@ -194,4 +194,3 @@ void CameraModel(uint t : SV_GroupIndex) {
     }
 }
 )HLSL"
-

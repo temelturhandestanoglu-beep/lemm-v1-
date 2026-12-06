@@ -182,4 +182,3 @@ float2 CameraFuse(int2 p,float2 motion,float structure,float vectorEvidence,bool
     return motion;
 }
 )HLSL"
-

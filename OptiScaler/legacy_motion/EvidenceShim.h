@@ -28,5 +28,8 @@ struct Details
 inline Details Role(int role) { return { role }; }
 template <class F> inline auto HResult(Site, F&& call, Details = {}) { return std::forward<F>(call)(); }
 template <class F> inline auto Lookup(Site, F&& call, Details = {}) { return std::forward<F>(call)(); }
-template <class F> inline bool Boolean(Site, F&& call, Details = {}) { return static_cast<bool>(std::forward<F>(call)()); }
+template <class F> inline bool Boolean(Site, F&& call, Details = {})
+{
+    return static_cast<bool>(std::forward<F>(call)());
+}
 } // namespace LmvEvidence

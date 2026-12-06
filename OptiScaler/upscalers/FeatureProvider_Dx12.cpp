@@ -164,8 +164,8 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
         DlssNr::AmdBridge::NgxHostDeferred())
         DlssNr::AmdBridge::EnsureNgxHost(device, nullptr, true);
 
-    const bool dlssOnNonCapable = !IdentifyGpu::getPrimaryGpu().dlssCapable && !state.NeuralHubArmOk
-                                  && (state.newBackend == Upscaler::DLSS || state.newBackend == Upscaler::DLSSD);
+    const bool dlssOnNonCapable = !IdentifyGpu::getPrimaryGpu().dlssCapable && !state.NeuralHubArmOk &&
+                                  (state.newBackend == Upscaler::DLSS || state.newBackend == Upscaler::DLSSD);
     const bool recreate = state.newBackend == Upscaler::Reset;
     if (recreate || dlssOnNonCapable)
         state.newBackend = cfg.Dx12Upscaler.value_or_default();
@@ -217,8 +217,7 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
 
         state.newBackend = Upscaler::FFX;
     }
-    else if (state.newBackend == Upscaler::OpenSr &&
-             (device == nullptr || !OpenSr::Usable(device->GetAdapterLuid())))
+    else if (state.newBackend == Upscaler::OpenSr && (device == nullptr || !OpenSr::Usable(device->GetAdapterLuid())))
     {
         // OpenSR picked (or recreated) where it cannot run: FSR instead
         LOG_INFO("OpenSR not used: {}", OpenSr::Reason());
@@ -332,7 +331,8 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
             if (state.newBackend == Upscaler::OpenSr)
             {
                 state.newBackend = Upscaler::FFX;
-                ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenSR did not start, FSR instead (see the log)" });
+                ImGui::InsertNotification(
+                    { ImGuiToastType::Warning, 10000, "OpenSR did not start, FSR instead (see the log)" });
             }
             else if (state.newBackend == Upscaler::OpenNrRr)
             {

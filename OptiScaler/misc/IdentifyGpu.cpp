@@ -66,10 +66,12 @@ std::vector<GpuInformation> IdentifyGpu::checkGpuInfo()
         // DXGI can list one GPU twice (seen with a per-app GPU preference), and the EnumAdapters hooks hand this
         // list to the game: a repeated adapter crashed Mass Effect LE
         const bool repeated =
-            result == S_OK &&
-            std::ranges::any_of(localCachedInfo, [&](const GpuInformation& gpu)
-                                { return gpu.luid.LowPart == adapterDesc.AdapterLuid.LowPart &&
-                                         gpu.luid.HighPart == adapterDesc.AdapterLuid.HighPart; });
+            result == S_OK && std::ranges::any_of(localCachedInfo,
+                                                  [&](const GpuInformation& gpu)
+                                                  {
+                                                      return gpu.luid.LowPart == adapterDesc.AdapterLuid.LowPart &&
+                                                             gpu.luid.HighPart == adapterDesc.AdapterLuid.HighPart;
+                                                  });
 
         if (repeated)
         {

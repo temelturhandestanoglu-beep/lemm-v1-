@@ -249,7 +249,8 @@ FARPROC WINAPI KernelHooks::hk_KB_GetProcAddress(HMODULE hModule, LPCSTR lpProcN
 
     // Lemmylevni 2.0: as in hk_K32_GetProcAddress.
     if (const auto host = Daniel010::Module(); host && hModule == host && lpProcName != nullptr &&
-        !Daniel010::IsHostCaller(_ReturnAddress()) && std::string_view(lpProcName).starts_with("NVSDK_NGX_"))
+                                               !Daniel010::IsHostCaller(_ReturnAddress()) &&
+                                               std::string_view(lpProcName).starts_with("NVSDK_NGX_"))
         return o_KB_GetProcAddress(dllModule, lpProcName);
 
     // if (hModule == dllModule && lpProcName != nullptr)

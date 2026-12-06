@@ -97,8 +97,8 @@ std::wstring RegistryPath(const wchar_t* name)
         bytes < sizeof(wchar_t) || bytes > 65536 || bytes % sizeof(wchar_t))
         return {};
     std::wstring value(bytes / sizeof(wchar_t), L'\0');
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Danielblnc\\NeuralHub", name, RRF_RT_REG_SZ, nullptr,
-                     value.data(), &bytes) != ERROR_SUCCESS)
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Danielblnc\\NeuralHub", name, RRF_RT_REG_SZ, nullptr, value.data(),
+                     &bytes) != ERROR_SUCCESS)
         return {};
     const auto zero = value.find(L'\0');
     if (zero == value.npos)
@@ -192,9 +192,8 @@ struct SettingsDirectories
             fs::create_directory(dirs[i], error);
             if (error)
                 throw std::runtime_error("ayar klasörü oluşturulamadı: " + dirs[i].string());
-            pins[i].handle =
-                CreateFileW(dirs[i].c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+            pins[i].handle = CreateFileW(dirs[i].c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                         FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
             BY_HANDLE_FILE_INFORMATION info {};
             if (pins[i].handle == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(pins[i].handle, &info) ||
                 !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
@@ -346,8 +345,8 @@ void Bootstrap()
     const auto hostBytes = fs::file_size(hostPath, error);
     CheckedAsset host, model, carrier;
     if (error || hostBytes != kHostSize || !host.Open(hostPath, hostBytes, kHostSha256))
-        throw std::runtime_error("neuralhub_host.dll " + std::string(kVersion) + " değil (boyut ya da SHA-256 farklı): " +
-                                 hostPath.string());
+        throw std::runtime_error("neuralhub_host.dll " + std::string(kVersion) +
+                                 " değil (boyut ya da SHA-256 farklı): " + hostPath.string());
     const auto modelPath = binding->dataDirectory / binding->nr.file;
     const auto modelBytes = fs::file_size(modelPath, error);
     if (error || !model.Open(modelPath, modelBytes, binding->nr.sha256))
@@ -381,9 +380,9 @@ void Bootstrap()
     s.carrier.store(carrierModule, std::memory_order_release);
     const auto executable = ModulePath(nullptr);
     const auto id = GameId(executable.u16string());
-    s.paths = { Directory(binding->storeDirectory),    Directory(binding->runtimeDirectory),
-                Directory(binding->dataDirectory),     binding->gameIni.wstring(),
-                binding->LogPath().wstring(),          Directory(executable.parent_path()),
+    s.paths = { Directory(binding->storeDirectory), Directory(binding->runtimeDirectory),
+                Directory(binding->dataDirectory),  binding->gameIni.wstring(),
+                binding->LogPath().wstring(),       Directory(executable.parent_path()),
                 std::wstring(id.begin(), id.end()) };
     s.args = { 80,
                1,

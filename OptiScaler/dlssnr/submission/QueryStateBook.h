@@ -101,8 +101,7 @@ class QueryStateBook
         for (const Key& key : open)
             if (!Statistics(key.type))
             {
-                std::snprintf(out, size, "open_query(%s index %u, %zu open)", Name(key.type), key.index,
-                              open.size());
+                std::snprintf(out, size, "open_query(%s index %u, %zu open)", Name(key.type), key.index, open.size());
                 return;
             }
         std::snprintf(out, size, "open_query");

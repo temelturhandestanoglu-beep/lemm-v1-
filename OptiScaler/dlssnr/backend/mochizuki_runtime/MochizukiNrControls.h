@@ -188,7 +188,8 @@ extern "C"
         /* The RenoDX stage's [Preprocess] Inverse (0.0.8.1): 1 (default) the network's change comes back through the
          * bounded inverse of the curve, 0 as its ratio in the picture the network was shown. Per frame. */
         uint32_t preprocess_inverse;
-        /* MochizukiRenoOptions.inc's Passes (fast) block (0.0.8.1): the network once a frame, its change strengthened. */
+        /* MochizukiRenoOptions.inc's Passes (fast) block (0.0.8.1): the network once a frame, its change strengthened.
+         */
         uint32_t reno_passes_mode;
         uint32_t reno_fast_method;
         float reno_fast_passes_0;
@@ -205,9 +206,9 @@ extern "C"
          * Quality, 1 Balanced, 2 Performance, 3 Ultra Performance (default, also for a host whose struct ends before
          * it). A change rebuilds the network. */
         uint32_t optimized_layers;
-        /* Upstream 0.1.0's [CC_SMALL_FP8_OPTIMIZED] Layers, for CC_SMALL_FP8_OPTIMIZED (LMXXF_NR_FRAME_FLAG_EXPERIMENTAL):
-         * 0 or 1 Quality (default, also for a host whose struct ends before it), 2 Performance, 3 Ultra Performance. A
-         * change rebuilds the network. */
+        /* Upstream 0.1.0's [CC_SMALL_FP8_OPTIMIZED] Layers, for CC_SMALL_FP8_OPTIMIZED
+         * (LMXXF_NR_FRAME_FLAG_EXPERIMENTAL): 0 or 1 Quality (default, also for a host whose struct ends before it), 2
+         * Performance, 3 Ultra Performance. A change rebuilds the network. */
         uint32_t small_optimized_layers;
         /* Upstream 0.1.0's [Network] Style Grade Acceleration: 1 (default, also for a host whose struct ends before it)
          * Natural and Cinematic graded in closed form, 0 in the table form as before. Per frame, no rebuild. */
@@ -245,8 +246,8 @@ extern "C"
         uint32_t build_done, build_total;
         uint32_t renodx_effective; /* 1: the network the frames run on is the RenoDX stage's */
         /* The session's network: 0 the FP8 one (RX 9000), 1 the RDNA3 one on FP16 matrices, compiled by the driver
-           (RX 7000, experimental), 2 the RDNA3 one from ACO's gfx11 machine code, 3 the RDNA2 one, its matrices emulated
-           in ALU (RX 6000, experimental). */
+           (RX 7000, experimental), 2 the RDNA3 one from ACO's gfx11 machine code, 3 the RDNA2 one, its matrices
+           emulated in ALU (RX 6000, experimental). */
         uint32_t network;
         /* CC_SMALL_FP8_OPTIMIZED (CC_SMALL_FP8_EXPERIMENTAL's successor): 0 not running, else 1 + its level (1 Quality,
            3 Performance, 4 Ultra Performance) */

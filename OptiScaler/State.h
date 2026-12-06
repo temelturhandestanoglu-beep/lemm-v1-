@@ -416,7 +416,7 @@ class State
     std::deque<double> frameTimes;
     std::vector<DetailedGpuTime> detailedGpuTimes;
     double lastFGFrameTime = 0.0;
-    double lastFGPresentMs = 0.0;                    // FG swapchain present plus the FPS limiter sleep after it
+    double lastFGPresentMs = 0.0; // FG swapchain present plus the FPS limiter sleep after it
     double presentFrameTime = 0.0;
     std::mutex frameTimeMutex;
 

@@ -195,8 +195,8 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibF
     // NvApi64.dll
     if (CheckDllNameW(&libName, &nvapiNamesW))
     {
-        // Once is enough in the log: with no nvapi to find, GTA V Enhanced asked for this dll 10,000 times a second, and
-        // 46 MB of this line pushed the start of the log out of the report.
+        // Once is enough in the log: with no nvapi to find, GTA V Enhanced asked for this dll 10,000 times a second,
+        // and 46 MB of this line pushed the start of the log out of the report.
         static std::atomic_bool logged = false;
         if (!logged.exchange(true))
             LOG_INFO("{} call from {}!", libNameA, LoadCallerName());

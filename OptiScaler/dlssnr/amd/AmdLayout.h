@@ -220,25 +220,25 @@ struct AmdLayout
     std::uint32_t presentCounter = 0;
     std::uint32_t stageDispatch = 0;
     std::uint32_t fgMultiFrameCountMax = 0;
-    // swapchainCreated (0x11f10, void(IUnknown* queue, IDXGISwapChain*)) is what the host's CreateSwapChain detour runs:
-    // it maps the swapchain to its queue, which presentBefore's device check (0x12140) looks up first, and tells the
-    // addons (stage 0 phase 4). Host mode has no such detour, and the game's swapchain under Streamline answers no
+    // swapchainCreated (0x11f10, void(IUnknown* queue, IDXGISwapChain*)) is what the host's CreateSwapChain detour
+    // runs: it maps the swapchain to its queue, which presentBefore's device check (0x12140) looks up first, and tells
+    // the addons (stage 0 phase 4). Host mode has no such detour, and the game's swapchain under Streamline answers no
     // GetDevice(ID3D12CommandQueue), so every present was turned away ("not on our device") until the client called it.
     std::uint32_t swapchainCreated = 0;
     // The settings version every option reader caches against (0.9.0: 0xed4248); its own setters bump it after writing
     // neuralhub.ini, and so does a host that rewrites options there while the game runs.
     std::uint32_t settingsVersion = 0;
-    // 0.9.0's DLSS-FG multiplier ([FrameGeneration] MultiplierMode / Multiplier) is applied by its wrappers of the game's
-    // slDLSSGSetOptions (fgSetOptions; the original in fgSetOptionsOriginal, fgSetOptionsArmed set) and slDLSSGGetState
-    // (fgGetState, original in fgGetStateOriginal), which it installs through a hook of sl.interposer's
+    // 0.9.0's DLSS-FG multiplier ([FrameGeneration] MultiplierMode / Multiplier) is applied by its wrappers of the
+    // game's slDLSSGSetOptions (fgSetOptions; the original in fgSetOptionsOriginal, fgSetOptionsArmed set) and
+    // slDLSSGGetState (fgGetState, original in fgGetStateOriginal), which it installs through a hook of sl.interposer's
     // slGetFeatureFunction that host mode never places; the client hands its own calls through them instead.
     std::uint32_t fgSetOptions = 0;
     std::uint32_t fgSetOptionsOriginal = 0;
     std::uint32_t fgSetOptionsArmed = 0;
     std::uint32_t fgGetState = 0;
     std::uint32_t fgGetStateOriginal = 0;
-    // The host module's MessageBoxA import: its fatal paths (no NR weights, compute failures) show a modal box, which in
-    // host mode would stop the game behind it; the client points it at a logger instead. 0 = not mapped.
+    // The host module's MessageBoxA import: its fatal paths (no NR weights, compute failures) show a modal box, which
+    // in host mode would stop the game behind it; the client points it at a logger instead. 0 = not mapped.
     std::uint32_t messageBoxIat = 0;
     // 0.9.0 and later (abi 3): RX 7000 / RX 9000 run every network on the host's D3D12 compute runtime, and the HIP
     // job builder behind Record is gone. The NR add-on's stage function (nrStage, int(int point, StageContext*))

@@ -135,7 +135,8 @@ struct Gpu
                     vkDestroyShaderModule(d, module, nullptr);
             }
         } o { device };
-        const auto failed = [](const char* what, VkResult r) { return std::string(what) + " VkResult " + std::to_string(r); };
+        const auto failed = [](const char* what, VkResult r)
+        { return std::string(what) + " VkResult " + std::to_string(r); };
         VkShaderModuleCreateInfo smi { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
         smi.codeSize = bytes;
         smi.pCode = code;
@@ -298,8 +299,7 @@ std::string Map(const Gpu& g, const char* name, const uint32_t* code, size_t byt
     else if (len != want)
         std::snprintf(text, sizeof text, "%s: %u components a lane, expected %u", name, len, want);
     else if (total && g12 == total)
-        std::snprintf(text, sizeof text,
-                      "%s: component c of lane l holds element %s (gfx12's map), expected %s", name,
+        std::snprintf(text, sizeof text, "%s: component c of lane l holds element %s (gfx12's map), expected %s", name,
                       kind == Fragment::Accumulator ? "(8(l/16) + c, l%16)"
                       : kind == Fragment::B         ? "(8(l/16) + c, l%16)"
                                                     : "(l%16, 8(l/16) + c)",
@@ -446,10 +446,10 @@ std::map<uint32_t, VkDescriptorType> Bindings(const std::vector<uint32_t>& c)
         if (sc == 2)
             d = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         if (sc == 0)
-            d = kind[t] == 1                ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
-                : kind[t] == 2              ? VK_DESCRIPTOR_TYPE_SAMPLER
-                : imageSampled[t] == 2      ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
-                                            : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+            d = kind[t] == 1           ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
+                : kind[t] == 2         ? VK_DESCRIPTOR_TYPE_SAMPLER
+                : imageSampled[t] == 2 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
+                                       : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
         out[b] = d;
     }
     return out;
@@ -484,7 +484,8 @@ std::vector<std::wstring> ReadList(const std::wstring& path)
 
 bool HasExtension(const std::vector<VkExtensionProperties>& list, const char* e)
 {
-    return std::any_of(list.begin(), list.end(), [e](const VkExtensionProperties& x) { return !std::strcmp(x.extensionName, e); });
+    return std::any_of(list.begin(), list.end(),
+                       [e](const VkExtensionProperties& x) { return !std::strcmp(x.extensionName, e); });
 }
 
 // The child: a device on the adapter, then every listed file compiled on `threads` threads. "start i" before file i
@@ -517,7 +518,8 @@ void Child(const LUID& luid, unsigned threads, const std::wstring& listPath, Lin
         VkPhysicalDeviceIDProperties id { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES };
         VkPhysicalDeviceProperties2 p2 { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &id };
         vkGetPhysicalDeviceProperties2(p, &p2);
-        if (id.deviceLUIDValid && !std::memcmp(id.deviceLUID, &luid, sizeof luid) && p2.properties.apiVersion >= VK_API_VERSION_1_3)
+        if (id.deviceLUIDValid && !std::memcmp(id.deviceLUID, &luid, sizeof luid) &&
+            p2.properties.apiVersion >= VK_API_VERSION_1_3)
         {
             physical = p;
             props = p2.properties;
@@ -531,8 +533,11 @@ void Child(const LUID& luid, unsigned threads, const std::wstring& listPath, Lin
     std::vector<VkExtensionProperties> offered(en);
     vkEnumerateDeviceExtensionProperties(physical, nullptr, &en, offered.data());
     const bool robustExtension = HasExtension(offered, VK_EXT_PIPELINE_ROBUSTNESS_EXTENSION_NAME);
-    VkPhysicalDevicePipelineRobustnessFeaturesEXT hasRobust { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT };
-    VkPhysicalDeviceVulkan12Features has12 { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, robustExtension ? &hasRobust : nullptr };
+    VkPhysicalDevicePipelineRobustnessFeaturesEXT hasRobust {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT
+    };
+    VkPhysicalDeviceVulkan12Features has12 { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+                                             robustExtension ? &hasRobust : nullptr };
     VkPhysicalDeviceFeatures2 has { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &has12 };
     vkGetPhysicalDeviceFeatures2(physical, &has);
     const bool robust = robustExtension && hasRobust.pipelineRobustness && !mirror;
@@ -541,14 +546,18 @@ void Child(const LUID& luid, unsigned threads, const std::wstring& listPath, Lin
     // where the driver has none (an RX 6000: the RDNA2 network has no cooperative matrices).
     const bool coopExtension =
         HasExtension(offered, VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME) && (!mirror || variant == L"-rdna3");
-    VkPhysicalDeviceCooperativeMatrixFeaturesKHR coop { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR };
+    VkPhysicalDeviceCooperativeMatrixFeaturesKHR coop {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR
+    };
     VkPhysicalDeviceVulkan11Features f11 { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES };
     VkPhysicalDeviceVulkan12Features f12 { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
     VkPhysicalDeviceVulkan13Features f13 { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
     VkPhysicalDeviceWorkgroupMemoryExplicitLayoutFeaturesKHR wml {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_WORKGROUP_MEMORY_EXPLICIT_LAYOUT_FEATURES_KHR
     };
-    VkPhysicalDevicePipelineRobustnessFeaturesEXT rob { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT };
+    VkPhysicalDevicePipelineRobustnessFeaturesEXT rob {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT
+    };
     coop.cooperativeMatrix = VK_TRUE;
     f11.storageBuffer16BitAccess = VK_TRUE;
     f12.storageBuffer8BitAccess = f12.shaderFloat16 = f12.shaderInt8 = f12.vulkanMemoryModel = VK_TRUE;
@@ -605,7 +614,8 @@ void Child(const LUID& luid, unsigned threads, const std::wstring& listPath, Lin
         else
         {
             binaries = keep;
-            std::ofstream(std::filesystem::path(keep + L"\\identity.txt"), std::ios::binary) << mzi::BinaryIdentity(physical) << "\n";
+            std::ofstream(std::filesystem::path(keep + L"\\identity.txt"), std::ios::binary)
+                << mzi::BinaryIdentity(physical) << "\n";
         }
     }
     char crash[MAX_PATH] {}, hang[MAX_PATH] {};
@@ -627,7 +637,8 @@ void Child(const LUID& luid, unsigned threads, const std::wstring& listPath, Lin
             {
                 const auto t0 = std::chrono::steady_clock::now();
                 const VkResult r = manifest->Compile(device, files[i], binaries);
-                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                const double ms =
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
                 out.Put(r ? "fail " + std::to_string(i) + " VkResult " + std::to_string(r)
                           : "ok " + std::to_string(i) + " " + std::to_string(int(ms)));
                 continue;
@@ -726,8 +737,8 @@ struct Run
 {
     bool started = false, finished = false, timedOut = false, stopped = false;
     DWORD exit = 0;
-    std::string error;            // the child's "error ..." line
-    std::set<size_t> inFlight;    // started, never finished
+    std::string error;         // the child's "error ..." line
+    std::set<size_t> inFlight; // started, never finished
     std::map<size_t, std::string> failed;
     size_t compiled = 0;
     double slowestMs = 0;
@@ -916,7 +927,8 @@ std::string PipelineCheck(const LUID& luid, const std::vector<std::wstring>& fil
     {
         char text[200];
         std::snprintf(text, sizeof text, "%zu of %zu pipelines compiled in %.1f s on %u threads", run.compiled,
-                      files.size(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), threads);
+                      files.size(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(),
+                      threads);
         note = text;
         if (run.compiled)
             note += ", the slowest " + Leaf(files[run.slowest]) + " " + std::to_string(int(run.slowestMs)) + " ms";
@@ -955,8 +967,9 @@ std::string PipelineCheck(const LUID& luid, const std::vector<std::wstring>& fil
             if (!alone.finished && alone.error.empty())
             {
                 done();
-                return Leaf(files[file]) + (alone.timedOut ? " did not compile in " + std::to_string(timeoutMs / 1000) + " s"
-                                                          : " crashed AMD's shader compiler (" + Exit(alone.exit) + ")");
+                return Leaf(files[file]) + (alone.timedOut
+                                                ? " did not compile in " + std::to_string(timeoutMs / 1000) + " s"
+                                                : " crashed AMD's shader compiler (" + Exit(alone.exit) + ")");
             }
         }
     done();
@@ -985,7 +998,8 @@ extern "C" __declspec(dllexport) void CALLBACK MochizukiNrPipelineCheckW(HWND, H
     luid.HighPart = LONG(id >> 32);
     luid.LowPart = DWORD(id);
     mzr3::Lines out;
-    out.file = CreateFileW(argv[3], GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    out.file =
+        CreateFileW(argv[3], GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (out.file == INVALID_HANDLE_VALUE)
         ExitProcess(3);
     if (n >= 7)

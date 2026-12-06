@@ -76,8 +76,9 @@ bool GenerateIndexed(ID3D12GraphicsCommandList* list, uint32_t slot, uint32_t in
                      D3D12_RESOURCE_STATES outputState);
 
 // The pacer's frames of this real frame into frame.outputs (D3D12_RESOURCE_STATE_COMMON). With [FrameGen]
-// OpenFGEarlyStart (and a runtime with OfgRecordGenerateEach) the pacer's mark after each generated frame, so it presents
-// the first one when that one is done on the GPU; else Generate. The caller adds the real frame's copy and the set's mark.
+// OpenFGEarlyStart (and a runtime with OfgRecordGenerateEach) the pacer's mark after each generated frame, so it
+// presents the first one when that one is done on the GPU; else Generate. The caller adds the real frame's copy and the
+// set's mark.
 bool GenerateForPacer(ID3D12GraphicsCommandList* list, uint32_t slot, ID3D12Resource* backbuffer,
                       D3D12_RESOURCE_STATES backbufferState, const PacerFrame& frame, uint32_t count);
 

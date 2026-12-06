@@ -322,7 +322,8 @@ std::filesystem::path Unused(const std::filesystem::path& folder, const SYSTEMTI
         const auto path = (folder / (i == 0 ? base : std::format(L"{}-{}", base, i))).wstring();
         std::error_code error;
         bool used = false;
-        for (const wchar_t* name : { L".png", L".jxr", L" (menu).png", L" (menu).jxr", L" (overlay).png", L" (overlay).jxr" })
+        for (const wchar_t* name :
+             { L".png", L".jxr", L" (menu).png", L" (menu).jxr", L" (overlay).png", L" (overlay).jxr" })
             used = used || std::filesystem::exists(path + name, error);
         if (!used)
             return path;

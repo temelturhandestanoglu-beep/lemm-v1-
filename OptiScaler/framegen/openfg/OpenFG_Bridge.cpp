@@ -30,8 +30,8 @@ using PFN_Inputs = OfgResult (*)(OfgContext*, void*, uint32_t, const OfgFrameInp
 using PFN_Generate = OfgResult (*)(OfgContext*, void*, uint32_t, const OfgGenerateDesc*, uint32_t*);
 using PFN_Each = OfgResult (*)(OfgContext*, void*, uint32_t, const OfgGenerateDesc*, uint32_t*, OfgAfterFrameFn, void*);
 using PFN_Info = OfgResult (*)(OfgContext*, OfgInfo*);
-using PFN_Indexed = OfgResult (*)(OfgContext*, void*, uint32_t, const OfgTexture*, const OfgTexture*, uint32_t, uint32_t,
-                                  uint32_t*);
+using PFN_Indexed = OfgResult (*)(OfgContext*, void*, uint32_t, const OfgTexture*, const OfgTexture*, uint32_t,
+                                  uint32_t, uint32_t*);
 using PFN_Error = const char* (*) (OfgContext*);
 using PFN_SetOptions = OfgResult (*)(OfgContext*, float, uint32_t);
 using PFN_Download = OfgResult (*)(OfgContext*, const char*, void*, uint64_t*);
@@ -60,7 +60,7 @@ PFN_Info s_info = nullptr;
 PFN_Indexed s_indexed = nullptr;
 PFN_Error s_error = nullptr;
 PFN_SetOptions s_setOptions = nullptr; // older runtimes lack it: the options then rebuild the context
-PFN_Download s_download = nullptr; // validation export of the runtime, for the dump below
+PFN_Download s_download = nullptr;     // validation export of the runtime, for the dump below
 // the Vulkan host: absent in older runtimes, OpenFGVulkan then does nothing
 PFN_PrepareVk s_prepareVk = nullptr;
 PFN_FinishVk s_finishVk = nullptr;
@@ -123,8 +123,9 @@ std::string VramText()
         info.Budget == 0)
         return {};
 
-    return std::format(", VRAM {:.1f} of {:.1f} GB{}", info.CurrentUsage / 1073741824.0, info.Budget / 1073741824.0,
-                       info.CurrentUsage > info.Budget ? " (over budget: expect stutter, try a lower resolution or 2X/3X)" : "");
+    return std::format(
+        ", VRAM {:.1f} of {:.1f} GB{}", info.CurrentUsage / 1073741824.0, info.Budget / 1073741824.0,
+        info.CurrentUsage > info.Budget ? " (over budget: expect stutter, try a lower resolution or 2X/3X)" : "");
 }
 
 // A refusal can come every frame: the same text goes to the log once per 5 s, with the repeats
@@ -203,7 +204,8 @@ bool Load()
     s_createVk = reinterpret_cast<PFN_CreateVk>(GetProcAddress(s_module, "OfgCreateVk"));
     s_destroyNow = reinterpret_cast<PFN_DestroyNow>(GetProcAddress(s_module, "OfgDestroyNow"));
 
-    if (!abi || abi() != OFG_ABI_VERSION || !s_create || !s_destroy || !s_inputs || !s_generate || !s_info || !s_error || !s_indexed)
+    if (!abi || abi() != OFG_ABI_VERSION || !s_create || !s_destroy || !s_inputs || !s_generate || !s_info ||
+        !s_error || !s_indexed)
     {
         s_reason = std::format("OpenFgRuntime.dll does not offer ABI {}", OFG_ABI_VERSION);
         LOG_ERROR("OpenFG: {}", s_reason);
@@ -253,7 +255,8 @@ uint32_t PresetFor(uint32_t height) { return ConfigPresetA() && height <= 1440 ?
 // The guard only patches the sharp warp: without it the chain is the DLSS-FG's own, the guard's pick included off
 bool ConfigGuard()
 {
-    return Config::Instance()->OpenFGReflectionGuard.value_or_default() && Config::Instance()->OpenFGSharpWarp.value_or_default();
+    return Config::Instance()->OpenFGReflectionGuard.value_or_default() &&
+           Config::Instance()->OpenFGSharpWarp.value_or_default();
 }
 
 const char* PresetName(uint32_t preset) { return preset == OFG_PRESET_A ? "A" : "C"; }
@@ -317,8 +320,8 @@ void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORM
     const uint64_t id = ++s_buildId;
     device->AddRef();
 
-    // The final image's guides have no camera to find (flat synthetic depth, optical-flow motion): the fit is identity at
-    // best, and on a still view with a few things moving it came out as a zoom now and then, a second copy of the
+    // The final image's guides have no camera to find (flat synthetic depth, optical-flow motion): the fit is identity
+    // at best, and on a still view with a few things moving it came out as a zoom now and then, a second copy of the
     // picture over the generated frame
     const bool estimate = Config::Instance()->OpenFGEstimateCamera.value_or_default() &&
                           !(Config::Instance()->OpenFGFinalImage.value_or_default() &&
@@ -326,10 +329,10 @@ void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORM
     if (ConfigPresetA() && s_preset != OFG_PRESET_A)
         LOG_INFO("OpenFG: preset A goes up to 1440 lines, preset C at {}x{}", width, height);
 
-    LOG_INFO("OpenFG: building for {}x{} format {}, preset {} with {} (sharp warp {}, reflection guard {}, UI recompose {}, HDR in PQ {}, HDR10 {}, camera fit {})",
-             width, height, (UINT) format, PresetName(s_preset), wstring_to_string(dlssg), s_sharp,
-             s_guard, s_uiRecompose,
-             Config::Instance()->OpenFGHdrPQ.value_or_default(), s_hdr10, estimate);
+    LOG_INFO("OpenFG: building for {}x{} format {}, preset {} with {} (sharp warp {}, reflection guard {}, UI "
+             "recompose {}, HDR in PQ {}, HDR10 {}, camera fit {})",
+             width, height, (UINT) format, PresetName(s_preset), wstring_to_string(dlssg), s_sharp, s_guard,
+             s_uiRecompose, Config::Instance()->OpenFGHdrPQ.value_or_default(), s_hdr10, estimate);
 
     // The shaders beside OptiScaler, not beside the loaded runtime: the RE Engine (with REFramework) loads the game
     // folder's DLLs from copies in _storage_, where the openfg folder is not copied
@@ -343,7 +346,8 @@ void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORM
     }
 
     std::thread(
-        [device, width, height, format, dlssg, id, shaderDir, preset = s_preset, guard = s_guard, hdr10 = s_hdr10, sharp = s_sharp, uiRecompose = s_uiRecompose, estimate]()
+        [device, width, height, format, dlssg, id, shaderDir, preset = s_preset, guard = s_guard, hdr10 = s_hdr10,
+         sharp = s_sharp, uiRecompose = s_uiRecompose, estimate]()
         {
             OfgCreateInfo ci {};
             ci.size = sizeof(ci);
@@ -441,9 +445,9 @@ void DumpPending()
     std::vector<char> buf(256u << 20);
     std::string written;
 
-    for (const char* name : { "in_depth", "in_mv", "in_ui", "bb_raw", "out_raw", "gout8", "M", "r_20", "p2c", "c.0e",
-                              "p.0e", "c.0f", "p.0f", "c.11", "p.11", "c.14", "c.15", "c.21", "p.21", "c.07", "r_16",
-                              "r_17", "k25", "k26", "r_1f" })
+    for (const char* name : { "in_depth", "in_mv", "in_ui", "bb_raw", "out_raw", "gout8", "M",    "r_20", "p2c",
+                              "c.0e",     "p.0e",  "c.0f",  "p.0f",   "c.11",    "p.11",  "c.14", "c.15", "c.21",
+                              "p.21",     "c.07",  "r_16",  "r_17",   "k25",     "k26",   "r_1f" })
     {
         uint64_t size = buf.size();
 
@@ -521,8 +525,8 @@ bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_
     if (!Load() || device == nullptr || list == nullptr)
         return false;
 
-    if (s_phase == Phase::Failed && PresetFor(height) == s_preset && ConfigGuard() == s_guard && device == s_device && width == s_width &&
-        height == s_height && format == s_format)
+    if (s_phase == Phase::Failed && PresetFor(height) == s_preset && ConfigGuard() == s_guard && device == s_device &&
+        width == s_width && height == s_height && format == s_format)
         return false;
 
     if (s_phase == Phase::Building)
@@ -705,9 +709,9 @@ bool GenerateIndexed(ID3D12GraphicsCommandList* list, uint32_t slot, uint32_t in
     const OfgTexture bb { backbuffer, (uint32_t) backbufferState };
     const OfgTexture out { output, (uint32_t) outputState };
     uint32_t interpolated = 0;
-    return Finish(s_indexed(s_ctx, list, slot, &bb, &out, index, std::min<uint32_t>(count, OFG_MAX_GENERATED),
-                            &interpolated),
-                  count, index == 1);
+    return Finish(
+        s_indexed(s_ctx, list, slot, &bb, &out, index, std::min<uint32_t>(count, OFG_MAX_GENERATED), &interpolated),
+        count, index == 1);
 }
 
 bool GenerateForPacer(ID3D12GraphicsCommandList* list, uint32_t slot, ID3D12Resource* backbuffer,
@@ -852,11 +856,11 @@ struct VkSide
     double sumReal = 0.0, sumGenerated = 0.0;
 };
 
-VkSide s_vk;                                    // under s_mutex
+VkSide s_vk; // under s_mutex
 std::atomic<uint64_t> s_vkBuildId { 0 };
 std::atomic<VkDevice> s_vkDevice { VK_NULL_HANDLE }; // made with the runtime's additions
-std::atomic<bool> s_vkUsed { false };           // the menu / timing lines speak of the Vulkan side
-std::string s_nativeOff;                        // under s_mutex: why the native route gave way to the D3D12 window
+std::atomic<bool> s_vkUsed { false };                // the menu / timing lines speak of the Vulkan side
+std::string s_nativeOff;                             // under s_mutex: why the native route gave way to the D3D12 window
 
 // Caller holds s_mutex
 void StartBuildVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetDeviceProcAddr getDeviceProcAddr,
@@ -900,9 +904,10 @@ void StartBuildVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetDev
     if (ConfigPresetA() && s_vk.preset != OFG_PRESET_A)
         LOG_INFO("OpenFG Vulkan: preset A goes up to 1440 lines, preset C at {}x{}", width, height);
 
-    LOG_INFO("OpenFG Vulkan: building for {}x{} VkFormat {}, preset {} with {} (sharp warp {}, UI recompose {}, HDR10 {})",
-             width, height, (int) format, PresetName(s_vk.preset), wstring_to_string(dlssg), s_vk.sharp,
-             s_vk.uiRecompose, hdr10);
+    LOG_INFO(
+        "OpenFG Vulkan: building for {}x{} VkFormat {}, preset {} with {} (sharp warp {}, UI recompose {}, HDR10 {})",
+        width, height, (int) format, PresetName(s_vk.preset), wstring_to_string(dlssg), s_vk.sharp, s_vk.uiRecompose,
+        hdr10);
 
     std::wstring shaderDir;
     {
@@ -1017,9 +1022,9 @@ std::string VkStatus()
     case Phase::Building:
         return std::format("Vulkan: building pipelines for {}x{} (first run: a few seconds)", s_vk.width, s_vk.height);
     case Phase::Ready:
-        return std::format("Vulkan: running at {}x{}, preset {}{} ({}X)", s_vk.width, s_vk.height, PresetName(s_vk.preset),
-                           ConfigPresetA() && s_vk.preset != OFG_PRESET_A ? " (A goes up to 1440 lines)" : "",
-                           s_lastCount + 1);
+        return std::format(
+            "Vulkan: running at {}x{}, preset {}{} ({}X)", s_vk.width, s_vk.height, PresetName(s_vk.preset),
+            ConfigPresetA() && s_vk.preset != OFG_PRESET_A ? " (A goes up to 1440 lines)" : "", s_lastCount + 1);
     default:
         return "Vulkan, off (FSR FG makes the frames): " + s_vk.reason;
     }
@@ -1094,10 +1099,7 @@ void FinishVkDevice(void* setup, VkDevice device)
     }
 }
 
-bool VkEnabled(VkDevice device)
-{
-    return device != VK_NULL_HANDLE && device == s_vkDevice.load() && VkWanted();
-}
+bool VkEnabled(VkDevice device) { return device != VK_NULL_HANDLE && device == s_vkDevice.load() && VkWanted(); }
 
 bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetDeviceProcAddr getDeviceProcAddr,
                     VkCommandBuffer cmd, uint32_t slot, uint32_t width, uint32_t height, VkFormat format, bool hdr10,
@@ -1111,8 +1113,7 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
         return false;
 
     const bool sameSetup = PresetFor(height) == s_vk.preset && ConfigGuard() == s_vk.guard && device == s_vk.device &&
-                           width == s_vk.width &&
-                           height == s_vk.height && format == s_vk.format && hdr10 == s_vk.hdr10;
+                           width == s_vk.width && height == s_vk.height && format == s_vk.format && hdr10 == s_vk.hdr10;
 
     if ((s_vk.phase == Phase::Failed && sameSetup) || s_vk.phase == Phase::Building)
         return false;
@@ -1120,13 +1121,14 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
     if (s_vk.ctx == nullptr || !sameSetup)
     {
         // what a new game shows first: its inputs as the runtime will read them
-        LOG_INFO("OpenFG Vulkan inputs: depth VkFormat {} {}x{} layout {}, MVs VkFormat {} {}x{} layout {}, render {}x{}, "
-                 "MV scale {:.6f} {:.6f}, inverted depth {}, HUD-less {}, UI {}",
-                 (int) in.depth.format, in.depth.width, in.depth.height, (int) in.depth.layout,
-                 (int) in.motionVectors.format, in.motionVectors.width, in.motionVectors.height,
-                 (int) in.motionVectors.layout, in.renderWidth, in.renderHeight, in.mvScale[0], in.mvScale[1],
-                 in.invertedDepth, in.hudless.image != VK_NULL_HANDLE ? (int) in.hudless.format : -1,
-                 in.ui.image != VK_NULL_HANDLE ? (int) in.ui.format : -1);
+        LOG_INFO(
+            "OpenFG Vulkan inputs: depth VkFormat {} {}x{} layout {}, MVs VkFormat {} {}x{} layout {}, render {}x{}, "
+            "MV scale {:.6f} {:.6f}, inverted depth {}, HUD-less {}, UI {}",
+            (int) in.depth.format, in.depth.width, in.depth.height, (int) in.depth.layout,
+            (int) in.motionVectors.format, in.motionVectors.width, in.motionVectors.height,
+            (int) in.motionVectors.layout, in.renderWidth, in.renderHeight, in.mvScale[0], in.mvScale[1],
+            in.invertedDepth, in.hudless.image != VK_NULL_HANDLE ? (int) in.hudless.format : -1,
+            in.ui.image != VK_NULL_HANDLE ? (int) in.ui.format : -1);
         StartBuildVk(physicalDevice, device, getDeviceProcAddr, width, height, format, hdr10);
         return false;
     }
@@ -1226,10 +1228,11 @@ uint32_t GenerateVk(VkCommandBuffer cmd, uint32_t slot, const VkImageIn& backbuf
 
         if (++s_vk.timedFrames >= 300)
         {
-            LOG_INFO("OpenFG Vulkan timing: real {:.3f} ms, generated {:.3f} ms/frame, preset {}, {}x{} VkFormat {} ({} "
-                     "frames, {} interpolated)",
-                     s_vk.sumReal / s_vk.timedFrames, s_vk.sumGenerated / s_vk.timedFrames, PresetName(s_vk.preset),
-                     s_vk.width, s_vk.height, (int) s_vk.format, info.frames, info.interpolated);
+            LOG_INFO(
+                "OpenFG Vulkan timing: real {:.3f} ms, generated {:.3f} ms/frame, preset {}, {}x{} VkFormat {} ({} "
+                "frames, {} interpolated)",
+                s_vk.sumReal / s_vk.timedFrames, s_vk.sumGenerated / s_vk.timedFrames, PresetName(s_vk.preset),
+                s_vk.width, s_vk.height, (int) s_vk.format, info.frames, info.interpolated);
             s_vk.timedFrames = 0;
             s_vk.sumReal = s_vk.sumGenerated = 0.0;
         }

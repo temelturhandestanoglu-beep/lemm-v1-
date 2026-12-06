@@ -634,13 +634,13 @@ void TrackNativeMouseSilenceLocked()
     const bool inWindow = _state.PolledMouseUsedThisFrame && _state.InputHwnd != nullptr &&
                           GetClientRect(_state.InputHwnd, &client) && PtInRect(&client, _state.MouseClientPos);
 
-    if (NativeMouseSilence::Step(_state.NativeMouseSilence, _state.MenuVisible, nativeInput, inWindow,
-                                 GetTickCount()))
+    if (NativeMouseSilence::Step(_state.NativeMouseSilence, _state.MenuVisible, nativeInput, inWindow, GetTickCount()))
     {
         LOG_INFO("menu: the cursor moves but no window/queue/raw input reaches the menu (subclassed:{}); low-level "
                  "mouse hook {}",
                  _state.WndProcSubclassed ? "yes" : "no",
-                 _state.InputThreadId == GetCurrentThreadId() ? "allowed" : "not allowed, frames come from another thread");
+                 _state.InputThreadId == GetCurrentThreadId() ? "allowed"
+                                                              : "not allowed, frames come from another thread");
     }
 }
 

@@ -11,7 +11,7 @@ struct Nvngx_OpenFG_Handle
     unsigned int Id = 0;
     ID3D12Device* device = nullptr;
     uint32_t realFrames = 0;
-    uint32_t slot = 0;     // inputs slot of the current real frame
+    uint32_t slot = 0;                        // inputs slot of the current real frame
     ID3D12Resource* lastBackbuffer = nullptr; // index without DLSSG.MultiFrameIndex
     uint32_t lastIndex = 0;
     uint32_t evals = 0;
@@ -20,8 +20,8 @@ struct Nvngx_OpenFG_Handle
     double maxCpuMs = 0.0;
     std::chrono::steady_clock::time_point lastEval {};
     uint32_t lastCount = 0;
-    uint32_t verbose = 0; // calls still logged one by one
-    uint32_t ownMisses = 0; // 4X+ frames the pacer could not take
+    uint32_t verbose = 0;     // calls still logged one by one
+    uint32_t ownMisses = 0;   // 4X+ frames the pacer could not take
     uint32_t copiesInRow = 0; // frames that got the real frame again
     std::chrono::steady_clock::time_point lastReal {};
     double realFps = 0.0;

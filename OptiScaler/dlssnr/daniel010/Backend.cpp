@@ -131,8 +131,8 @@ struct Backend::Impl
         d.Format = ImageFormat;
         d.SampleDesc.Count = 1;
         d.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-        return SUCCEEDED(
-            device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, ReadState, nullptr, IID_PPV_ARGS(&output)));
+        return SUCCEEDED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, ReadState, nullptr,
+                                                         IID_PPV_ARGS(&output)));
     }
 };
 
@@ -229,8 +229,8 @@ ID3D12Resource* Backend::Record(ID3D12GraphicsCommandList* list, const AmdPreSr:
         {
             // Whatever the host recorded runs with the list; Daniel 0.10 stays off for the session after this.
             s.broken = true;
-            s.status = "Daniel 0.10: dispatch doğrulanamadı (" + std::to_string(dispatched) +
-                       "); bu oturumda NR kapalı";
+            s.status =
+                "Daniel 0.10: dispatch doğrulanamadı (" + std::to_string(dispatched) + "); bu oturumda NR kapalı";
             LOG_WARN("{}", s.status);
             return nullptr;
         }

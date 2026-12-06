@@ -40,11 +40,10 @@ static std::unordered_map<unsigned int, NVSDK_NGX_Feature> HandleToFeature;
 
 static ID3D12Device* D3D12Device = nullptr;
 
-
-// ---- Ray reconstruction from a plugin (plugin API version 4, games that call NGX directly) ---------------------------
-// While a plugin registered an NGX ray reconstruction provider, the DX12 ray reconstruction feature is created,
-// evaluated and released by it. Its handles live above PLUGIN_RR_ID_OFFSET (OptiScaler's own features start at
-// DLSS_MOD_ID_OFFSET, the frame generation provider's at NVNGX_PROVIDER_ID_OFFSET).
+// ---- Ray reconstruction from a plugin (plugin API version 4, games that call NGX directly)
+// --------------------------- While a plugin registered an NGX ray reconstruction provider, the DX12 ray reconstruction
+// feature is created, evaluated and released by it. Its handles live above PLUGIN_RR_ID_OFFSET (OptiScaler's own
+// features start at DLSS_MOD_ID_OFFSET, the frame generation provider's at NVNGX_PROVIDER_ID_OFFSET).
 constexpr unsigned int PLUGIN_RR_ID_OFFSET = 3000000;
 static std::mutex PluginRrMutex;
 static ankerl::unordered_dense::map<unsigned int, void*> PluginRrContexts;
@@ -130,8 +129,8 @@ static bool PluginRrGetFloat(void* block, const char* key, float* value)
 
 static OptiNgxParams PluginRrParams(NVSDK_NGX_Parameter* params)
 {
-    return OptiNgxParams { params, PluginRrGetResource, PluginRrGetPointer, PluginRrGetUInt, PluginRrGetInt,
-                           PluginRrGetFloat };
+    return OptiNgxParams { params,          PluginRrGetResource, PluginRrGetPointer,
+                           PluginRrGetUInt, PluginRrGetInt,      PluginRrGetFloat };
 }
 static int evalCounter = 0;
 static bool shutdown = false;
@@ -840,8 +839,8 @@ static NVSDK_NGX_Result TryCreateOptiFeature(ID3D12GraphicsCommandList* InCmdLis
         {
             if (cfg.OpenNrRrEnabled.value_or_default())
                 LOG_INFO("OpenRR not used: {}", OpenNrRr::SplitReady()
-                                                       ? OpenNrRr::Reason()
-                                                       : "the game's command lists are not split proxies");
+                                                    ? OpenNrRr::Reason()
+                                                    : "the game's command lists are not split proxies");
 
             upscalerBackend = Upscaler::DLSSD;
             LOG_INFO("Creating DLSSD (Ray Reconstruction) feature");
@@ -850,8 +849,8 @@ static NVSDK_NGX_Result TryCreateOptiFeature(ID3D12GraphicsCommandList* InCmdLis
         {
             if (cfg.OpenNrRrEnabled.value_or_default())
                 LOG_INFO("OpenRR not used: {}", OpenNrRr::SplitReady()
-                                                       ? OpenNrRr::Reason()
-                                                       : "the game's command lists are not split proxies");
+                                                    ? OpenNrRr::Reason()
+                                                    : "the game's command lists are not split proxies");
 
             upscalerBackend = Upscaler::FSR_RR;
             LOG_INFO("Creating FSR_RR (Ray Regeneration) feature");
@@ -922,7 +921,8 @@ static NVSDK_NGX_Result TryCreateOptiFeature(ID3D12GraphicsCommandList* InCmdLis
         if (upscalerBackend == Upscaler::OpenSr)
         {
             state.newBackend = Upscaler::FFX;
-            ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenSR did not start, FSR instead (see the log)" });
+            ImGui::InsertNotification(
+                { ImGuiToastType::Warning, 10000, "OpenSR did not start, FSR instead (see the log)" });
         }
         // OpenRR falls back to the provider Ray Reconstruction would have had without it
         else if (upscalerBackend == Upscaler::OpenNrRr)
@@ -1192,7 +1192,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_GetFeatureRequirements(
     const bool isUpscaling = FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_SuperSampling;
     const bool isFG = FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_FrameGeneration;
     const bool neuralHubFg = DlssNr::AmdBridge::NeuralHubFgServed();
-    const bool dlssgAdjacent = Nvngx_FG::isDx12Available() || State::Instance().activeFgInput == FGInput::DLSSG || neuralHubFg;
+    const bool dlssgAdjacent =
+        Nvngx_FG::isDx12Available() || State::Instance().activeFgInput == FGInput::DLSSG || neuralHubFg;
 
     if (isUpscaling || (isFG && dlssgAdjacent))
     {

@@ -80,7 +80,8 @@ void PacerEndFrame(const PacerFrame& frame, uint32_t generated);
 // Right after the generation on the same list: marks the set done when the GPU gets there
 void PacerMarkGenerated(ID3D12GraphicsCommandList* list, const PacerFrame& frame);
 // Before the mark on the same list: the real frame copied out of the game's backbuffer Evaluate got, so the pacer
-// never waits for Streamline's own real present (half a frame later, its copy behind the game's next frame on the queue)
+// never waits for Streamline's own real present (half a frame later, its copy behind the game's next frame on the
+// queue)
 #define OPENFG_PACER_CAPTURES_REAL 1
 void PacerCaptureReal(ID3D12GraphicsCommandList* list, const PacerFrame& frame, ID3D12Resource* backbuffer,
                       D3D12_RESOURCE_STATES state);
@@ -94,9 +95,9 @@ void PacerMarkOne(ID3D12GraphicsCommandList* list, const PacerFrame& frame, uint
 // of Streamline's, fed by the FFX frame generation callback: there all N generated frames and the real one go to the
 // pacer at once (PacerBeginFrame .. PacerEndFrame), the FFX swapchain is told 0 generated frames and its present of
 // the real frame is dropped. FSRFG_Dx12 holds this scope while the FFX swapchain context is created (it creates the
-// real swapchain on that thread, through OptiScaler's factory hook). Installed with [FrameGen] OpenFGMultiplier >= 3, and
-// always on the final image (OpenFGFinalImage with PresentWithoutUpscaler).
-// anyMultiplier: the Vulkan final image's D3D12 window (no FFX swapchain), the pacer presents 2X too.
+// real swapchain on that thread, through OptiScaler's factory hook). Installed with [FrameGen] OpenFGMultiplier >= 3,
+// and always on the final image (OpenFGFinalImage with PresentWithoutUpscaler). anyMultiplier: the Vulkan final image's
+// D3D12 window (no FFX swapchain), the pacer presents 2X too.
 struct FfxSwapchainScope
 {
     explicit FfxSwapchainScope(bool anyMultiplier = false);
@@ -123,7 +124,8 @@ double PacerFrameStart(bool sleep = true);
 // 2 turned off by its watch for the session (`why`)
 void PacerAntiLagAt4X(int state, const char* why = nullptr);
 
-// True on the pacer's own present thread (LocalPresent leaves the 3X drop-instead-of-wait path to Streamline's presents)
+// True on the pacer's own present thread (LocalPresent leaves the 3X drop-instead-of-wait path to Streamline's
+// presents)
 bool PacerPresenting();
 
 // The pacer presented frames of its own within the last 3 s (leaving 4X+: the driver's Anti-Lag stays as it was at

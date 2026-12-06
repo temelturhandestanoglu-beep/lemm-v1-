@@ -181,7 +181,9 @@ std::wstring FindShaderDir(const std::wstring& assets = {})
 {
     const std::wstring dll = DllDirectory();
     const std::wstring candidates[] = {
-        JoinPath(assets, L"shaders"), JoinPath(dll, L"shaders"), L"shaders",
+        JoinPath(assets, L"shaders"),
+        JoinPath(dll, L"shaders"),
+        L"shaders",
         L"third_party\\lmxxf\\shaders", // dev fallback
     };
     for (const auto& c : candidates)
@@ -364,8 +366,8 @@ hip_reference::Options RuntimeOptions(unsigned w, unsigned h, const std::wstring
     // The network reads DLSS5_STYLE as it is built and writes it into the kernels it loads (Style/128 in the
     // preprocess; 1 keeps their built-in value).
     _putenv_s("DLSS5_STYLE", style == 0 ? "0" : style == 2 ? "2" : "1");
-    // Upstream 0.41's default: the lossy fast-numeric twins of the window, ViT and deep kernels (about 53 dB from the exact
-    // ones, closer to NVIDIA with all blocks). A missing *-fast module falls back to the normal one.
+    // Upstream 0.41's default: the lossy fast-numeric twins of the window, ViT and deep kernels (about 53 dB from the
+    // exact ones, closer to NVIDIA with all blocks). A missing *-fast module falls back to the normal one.
     if (!std::getenv("DLSS5_FAST_NUMERIC"))
         _putenv("DLSS5_FAST_NUMERIC=1");
     auto opt = LmxxfProductionOptions(w, h, Utf8(modulesDir), Utf8(weightsDir));
@@ -643,8 +645,8 @@ struct AutoExposure
     ID3D12DescriptorHeap* heap = nullptr;
     ID3D12Resource* value = nullptr; // the exposure, kept in UNORDERED_ACCESS between frames
     UINT increment = 0;
-    UINT slot = 0;           // descriptors rotate over kSlots pairs, so a frame still in flight keeps its own
-    LARGE_INTEGER last {};   // the last measurement, for the easing
+    UINT slot = 0;         // descriptors rotate over kSlots pairs, so a frame still in flight keeps its own
+    LARGE_INTEGER last {}; // the last measurement, for the easing
     static constexpr UINT kSlots = 8;
 
     void Create(ID3D12Device* d)
@@ -656,9 +658,9 @@ struct AutoExposure
         };
         ID3DBlob* code = nullptr;
         ID3DBlob* errors = nullptr;
-        const HRESULT compiled = D3DCompile(kAutoExposureHlsl, sizeof kAutoExposureHlsl - 1, "auto_exposure", nullptr,
-                                            nullptr, "main", "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code,
-                                            &errors);
+        const HRESULT compiled =
+            D3DCompile(kAutoExposureHlsl, sizeof kAutoExposureHlsl - 1, "auto_exposure", nullptr, nullptr, "main",
+                       "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors);
         if (errors)
             errors->Release();
         check(compiled, "shader compile");
@@ -1281,8 +1283,9 @@ int32_t Create(const LmxxfNrCreateInfo* info, void** context)
                 {
                     const std::wstring own = modulesDir + L"-gfx1200";
                     if (!FileExists(JoinPath(own, L"SHA256SUMS")))
-                        return Fail(LMXXF_NR_UNAVAILABLE,
-                                    "Create: this GPU (gfx1200, RX 9060 series) needs the lmxxf-modules-gfx1200 kernels");
+                        return Fail(
+                            LMXXF_NR_UNAVAILABLE,
+                            "Create: this GPU (gfx1200, RX 9060 series) needs the lmxxf-modules-gfx1200 kernels");
                     modulesDir = own;
                 }
                 else if (!arch.empty() && arch != "gfx1201")
@@ -1438,12 +1441,11 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 passes = std::clamp(info->passes, 1u, 3u);
             const bool temporal = info->struct_size >= noSmoothSize && (info->flags & LMXXF_NR_FRAME_FLAG_TEMPORAL) &&
                                   info->motion && !(info->flags & LMXXF_NR_FRAME_FLAG_CODEC_PASSTHROUGH);
-            const uint32_t style = (info->flags & LMXXF_NR_FRAME_FLAG_STYLE) &&
-                                           info->struct_size > noStyleSize
+            const uint32_t style = (info->flags & LMXXF_NR_FRAME_FLAG_STYLE) && info->struct_size > noStyleSize
                                        ? std::min(info->style, 2u)
                                        : 1u;
-            const bool smooth = temporal && info->struct_size >= noStyleSize &&
-                                info->smooth_threshold > 0.f && info->smooth_strength > 0.f;
+            const bool smooth = temporal && info->struct_size >= noStyleSize && info->smooth_threshold > 0.f &&
+                                info->smooth_strength > 0.f;
             if (info->struct_size >= noPassesSize)
             {
                 if (info->flags & LMXXF_NR_FRAME_FLAG_STRENGTH)
@@ -1530,10 +1532,9 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 OutputDebugStringA(session->smallReady ? "lmxxf: Small model found\n"
                                                        : "lmxxf: no Small model; the original one runs\n");
             }
-            const bool smallModel =
-                (info->flags & LMXXF_NR_FRAME_FLAG_CODEC_PASSTHROUGH) && session->hipPrepared
-                    ? session->builtSmall
-                    : session->smallReady && !(info->flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL);
+            const bool smallModel = (info->flags & LMXXF_NR_FRAME_FLAG_CODEC_PASSTHROUGH) && session->hipPrepared
+                                        ? session->builtSmall
+                                        : session->smallReady && !(info->flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL);
             // The network reads the mode as it is built (dlss5_mode::Requested); the geometry follows the model.
             dlss5_mode::Request(smallModel ? 0u : 1u);
             NativeSmallGeometryEnabled() = smallModel;
@@ -1556,8 +1557,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             if (!session->hipPrepared)
             {
                 auto geo = NativeCurrentNetworkGeometry();
-                auto opt = RuntimeOptions(geo.processing_width, geo.processing_height, session->modulesDir, session->weightsDir,
-                                          style);
+                auto opt = RuntimeOptions(geo.processing_width, geo.processing_height, session->modulesDir,
+                                          session->weightsDir, style);
                 if (opt.graph)
                     return Fail(LMXXF_NR_FAILED, "PrepareFrame: graph must stay off");
                 session->bridge = new hip_reference::D3D12Bridge();
@@ -1608,8 +1609,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 if (!session->bridge)
                 {
                     auto geo = NativeCurrentNetworkGeometry();
-                    auto opt = RuntimeOptions(geo.processing_width, geo.processing_height, session->modulesDir, session->weightsDir,
-                                              style);
+                    auto opt = RuntimeOptions(geo.processing_width, geo.processing_height, session->modulesDir,
+                                              session->weightsDir, style);
                     if (opt.graph)
                         return Fail(LMXXF_NR_FAILED, "PrepareFrame: graph must stay off");
                     session->bridge = new hip_reference::D3D12Bridge();
@@ -1637,8 +1638,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 ID3D12Resource* disp = nullptr;
                 try
                 {
-                    const bool privateFloatOutput = cfmt == DXGI_FORMAT_R9G9B9E5_SHAREDEXP ||
-                                                    NativeFallbackColor(cfmt) != DXGI_FORMAT_UNKNOWN;
+                    const bool privateFloatOutput =
+                        cfmt == DXGI_FORMAT_R9G9B9E5_SHAREDEXP || NativeFallbackColor(cfmt) != DXGI_FORMAT_UNKNOWN;
                     if (autoWhite && !session->autoExposure)
                     {
                         auto* meter = new AutoExposure();

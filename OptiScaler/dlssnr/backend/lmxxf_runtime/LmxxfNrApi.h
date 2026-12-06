@@ -116,7 +116,8 @@ extern "C"
 #define LMXXF_NR_FRAME_FLAG_AUTO_WHITE (1u << 15)
 /* mochizuki, RDNA4 with the session's ACO: upstream's CC_SMALL_FP8_OPTIMIZED (CC_SMALL_FP8_EXPERIMENTAL until 0.1.0),
    310.9's new model made faster, the picture somewhat different, at MochizukiNrControls::small_optimized_layers (needs
-   dlssnr-amd\aco\small-optimized*; its weights are made from dlssnr-small.bin on first use). Anything missing: the new model, and the log says why. A change rebuilds the network, as INT4. */
+   dlssnr-amd\aco\small-optimized*; its weights are made from dlssnr-small.bin on first use). Anything missing: the new
+   model, and the log says why. A change rebuilds the network, as INT4. */
 #define LMXXF_NR_FRAME_FLAG_EXPERIMENTAL (1u << 16)
 
     typedef struct LmxxfNrFrameInfo

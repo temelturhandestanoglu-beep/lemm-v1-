@@ -711,7 +711,8 @@ InputResult InputCommon::set_marker(const InputContext& inputContext, IUnknown* 
     // OpenFG's pacer times the game's frame against the GPU (frame timing report, frame brake)
     if (State::Instance().openFgActive && (marker_params.marker_type == MarkerType::SIMULATION_START ||
                                            marker_params.marker_type == MarkerType::RENDERSUBMIT_START))
-        OpenFG::PacerGameMarker(marker_params.marker_type == MarkerType::SIMULATION_START ? 0 : 1, marker_params.frame_id);
+        OpenFG::PacerGameMarker(marker_params.marker_type == MarkerType::SIMULATION_START ? 0 : 1,
+                                marker_params.frame_id);
 
     if (!toOutput)
         return InputResult::Ok;

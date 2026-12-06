@@ -557,8 +557,8 @@ bool NeuralHubFgFilesInstalled()
     static const auto output = Config::Instance()->FGOutput.value_for_config_ignore_default();
     static const bool dlssgOutput = output == FGOutput::DLSSG;
     static const bool otherFgOutput = output.has_value() && *output != FGOutput::DLSSG && *output != FGOutput::NoFG;
-    return NeuralHubFgInstalled(LibraryFolder(), Config::Instance()->HostComputeBackend.value_or_default(),
-                                dlssgOutput, otherFgOutput,
+    return NeuralHubFgInstalled(LibraryFolder(), Config::Instance()->HostComputeBackend.value_or_default(), dlssgOutput,
+                                otherFgOutput,
                                 DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel);
 }
 bool NeuralHubFgInstalled() { return NeuralHubFgFilesInstalled() && HostD3d12Supported(); }
@@ -658,9 +658,10 @@ bool EnsureNgxHost(ID3D12Device* device, ID3D12CommandQueue* q, bool wanted)
         if (!(upscaler == Upscaler::DLSS || upscaler == Upscaler::DLSSD) && !NeuralHubFgInstalled())
         {
             if (!ngxHostDeferred.exchange(true, std::memory_order_relaxed))
-                LOG_INFO("AMD neural: NrBackend={}; danielblnc {} host not loaded, neither its DLSS nor its DLSS-FG was "
-                         "asked for (picking DLSS in the menu loads it)",
-                         Config::Instance()->NrBackend.value_or_default(), build);
+                LOG_INFO(
+                    "AMD neural: NrBackend={}; danielblnc {} host not loaded, neither its DLSS nor its DLSS-FG was "
+                    "asked for (picking DLSS in the menu loads it)",
+                    Config::Instance()->NrBackend.value_or_default(), build);
             return false;
         }
     }
@@ -1305,7 +1306,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         mode > 0 && !afterUpscale && !foveationFailed)
     {
         static const char* loggedOff = nullptr;
-        const char* off = !mochizuki      ? "runs on mochizuki only; this runtime gets the whole frame"
+        const char* off = !mochizuki     ? "runs on mochizuki only; this runtime gets the whole frame"
                           : personWanted ? "is off while person protection runs"
                                          : nullptr;
         if (off && loggedOff != off)
@@ -1315,8 +1316,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         {
             auto params = AmdPreSr::Foveation::Preset(mode);
             if (mode >= 4)
-                params = { cfg.NrFoveationCentreWidth.value_or_default(), cfg.NrFoveationCentreHeight.value_or_default(),
-                           cfg.NrFoveationFalloff.value_or_default(), cfg.NrFoveationEdge.value_or_default() };
+                params = { cfg.NrFoveationCentreWidth.value_or_default(),
+                           cfg.NrFoveationCentreHeight.value_or_default(), cfg.NrFoveationFalloff.value_or_default(),
+                           cfg.NrFoveationEdge.value_or_default() };
             grid = AmdPreSr::Foveation::MakeGrid(f.width, f.height, params);
             fixedGrid = AmdPreSr::Foveation::MakeGrid(gateWidth, gateHeight, params);
         }

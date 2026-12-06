@@ -34,8 +34,8 @@ inline HRESULT AntiLag2::al2_sleep()
     const bool at4X = OpenFG::PacerOwnFrames() >= 3 || OpenFG::PacerOwnRecently() || OpenFG::PacerDynamic() ||
                       (State::Instance().openFgActive && ReflexHooks::dlssgFrameCountToGenerate() >= 3);
 
-    // OpenFGAntiLagAt4X on: the first two holds over 2.5 real frames (and 40 ms) within 10 s turn the driver's sleep off
-    // at 4X+ for the rest of the session (what test 15/16 saw: ~190 ms every few seconds), said in the log
+    // OpenFGAntiLagAt4X on: the first two holds over 2.5 real frames (and 40 ms) within 10 s turn the driver's sleep
+    // off at 4X+ for the rest of the session (what test 15/16 saw: ~190 ms every few seconds), said in the log
     static bool al2At4XGaveUp = false;
     static std::chrono::steady_clock::time_point lastLongHold {};
     static std::chrono::steady_clock::time_point holds[5] {};
@@ -51,8 +51,8 @@ inline HRESULT AntiLag2::al2_sleep()
 
     const auto start = std::chrono::steady_clock::now();
 
-    // with the driver's sleep off at 4X+ OptiScaler's frame brake sleeps here instead (OpenFGFrameBrake, off by default);
-    // with it on the pacer only learns the game sleeps here (no brake at the FFX swapchain's present then)
+    // with the driver's sleep off at 4X+ OptiScaler's frame brake sleeps here instead (OpenFGFrameBrake, off by
+    // default); with it on the pacer only learns the game sleeps here (no brake at the FFX swapchain's present then)
     if (is_enabled() && at4X)
         OpenFG::PacerFrameStart(!enabled);
 
@@ -71,8 +71,8 @@ inline HRESULT AntiLag2::al2_sleep()
         if (lastLongHold.time_since_epoch().count() != 0 && start - lastLongHold < std::chrono::seconds(10))
         {
             al2At4XGaveUp = true;
-            const auto why = std::format("second hold over 2.5 real frames within 10 s ({:.1f} ms, real frame {:.1f} ms)",
-                                         ms, interval);
+            const auto why = std::format(
+                "second hold over 2.5 real frames within 10 s ({:.1f} ms, real frame {:.1f} ms)", ms, interval);
             OpenFG::PacerAntiLagAt4X(2, why.c_str());
             LOG_WARN("Anti-Lag 2: {} at OpenFG 4X+, its sleep stays off at 4X+ for this session", why);
         }
@@ -89,8 +89,8 @@ inline HRESULT AntiLag2::al2_sleep()
         if (oldest.time_since_epoch().count() != 0 && start - oldest < std::chrono::seconds(10))
         {
             al2At4XGaveUp = true;
-            const auto why = std::format("5 holds over 1.5 real frames within 10 s (last {:.1f} ms, real frame {:.1f} ms)",
-                                         ms, interval);
+            const auto why = std::format(
+                "5 holds over 1.5 real frames within 10 s (last {:.1f} ms, real frame {:.1f} ms)", ms, interval);
             OpenFG::PacerAntiLagAt4X(2, why.c_str());
             LOG_WARN("Anti-Lag 2: {} at OpenFG 4X+, its sleep stays off at 4X+ for this session", why);
         }
@@ -290,32 +290,31 @@ void AntiLag2::set_async_marker(IUnknown* pCommandQueue, const MarkerParams& mar
     {
         static uint64_t previous_frame_id = marker_params.frame_id;
 
-        // A repeated frame id means an interpolated frame only while the game's markers advance it. When frame generation
-        // stops, the game's markers can stop with it (DLSSG output's Reflex) and the id freezes: every present was then
-        // marked interpolated and the driver held each one about 100 ms (The Sims 4, RX 9070 XT).
+        // A repeated frame id means an interpolated frame only while the game's markers advance it. When frame
+        // generation stops, the game's markers can stop with it (DLSSG output's Reflex) and the id freezes: every
+        // present was then marked interpolated and the driver held each one about 100 ms (The Sims 4, RX 9070 XT).
         const bool presentMarkersStalled =
             last_present_marker_framecount != 0 &&
             State::Instance().frameCount > last_present_marker_framecount + present_marker_stall_threshold;
 
         // Anti-Lag 2's frame generation type knows one interpolated frame between real ones (FSR FG). Under a game's
-        // multi frame DLSS-FG (Streamline repeats the frame id for every generated present) the driver held the presents
-        // about 100 ms each and the game fell to a few frames per second, staying there (Cyberpunk, OpenFG 3X/4X, RX 9070
-        // XT); with more than one generated frame per real one every present goes as a real frame.
-        // While the OpenFG pacer presents (4X+) and for 3 s after (leaving 4X+ for 2X), every present stays real too:
-        // marked interpolated here, after the pacer's own declaration, its presents went into the driver's wait while
+        // multi frame DLSS-FG (Streamline repeats the frame id for every generated present) the driver held the
+        // presents about 100 ms each and the game fell to a few frames per second, staying there (Cyberpunk, OpenFG
+        // 3X/4X, RX 9070 XT); with more than one generated frame per real one every present goes as a real frame. While
+        // the OpenFG pacer presents (4X+) and for 3 s after (leaving 4X+ for 2X), every present stays real too: marked
+        // interpolated here, after the pacer's own declaration, its presents went into the driver's wait while
         // Streamline's thread was held on them, ~200 ms on going back to 2X (test 24)
         // The same for 3 s after any multiplier change (2X -> 3X: the first 3X presents of Streamline's waited the
         // driver's 200 ms with its pacing thread inside them, test 24 21:35:12 / 21:36:28 / 21:39:54)
-        const bool pacer =
-            OpenFG::PacerOwnFrames() >= 3 || OpenFG::PacerOwnRecently() || OpenFG::MultiplierChangedRecently() ||
-            OpenFG::PacerDynamic();
+        const bool pacer = OpenFG::PacerOwnFrames() >= 3 || OpenFG::PacerOwnRecently() ||
+                           OpenFG::MultiplierChangedRecently() || OpenFG::PacerDynamic();
         const bool multiFrame = ReflexHooks::dlssgFrameCountToGenerate() > 1 || pacer;
         const bool repeated = previous_frame_id == marker_params.frame_id && !presentMarkersStalled;
 
-        // 4X and up: the driver's Anti-Lag waits inside every Present, up to 200 ms, for the GPU to reach the first work
-        // of one of the last 6 presents (amdxc64, OpenFG FASE10-PACING), unless frame generation was declared within
-        // the last 4 presents and this one is real. 4+ presents per real frame fit 6 presents in under 2 real frames
-        // and it stalled. So each present declares frame generation (an interpolated type, which only arms that
+        // 4X and up: the driver's Anti-Lag waits inside every Present, up to 200 ms, for the GPU to reach the first
+        // work of one of the last 6 presents (amdxc64, OpenFG FASE10-PACING), unless frame generation was declared
+        // within the last 4 presents and this one is real. 4+ presents per real frame fit 6 presents in under 2 real
+        // frames and it stalled. So each present declares frame generation (an interpolated type, which only arms that
         // countdown) and then goes as real. 2X / 3X stay as they were.
         if (ReflexHooks::dlssgFrameCountToGenerate() >= 3 || pacer)
             set_fg_type(true, marker_params.frame_id);

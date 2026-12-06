@@ -23,9 +23,9 @@
 // rounded up to 64 within the allocation. The frame's buffers are then keyed on the allocation, each frame copies only
 // its subrect, the part of the bucket past it repeats the subrect's edge, the motion vectors are laid over the subrect
 // in the bucket's uv, and the history restarts whenever the subrect changes. A subrect equal to the bucket runs as it
-// does in exact. A game that reallocates its colour at every step instead (Cyberpunk 2077) engages auto too: allocations
-// of one format and aspect share a bucket held at the largest of them, and the frame's buffers and Super Resolution's
-// texture stay at that size. Always buckets every frame, also across allocations.
+// does in exact. A game that reallocates its colour at every step instead (Cyberpunk 2077) engages auto too:
+// allocations of one format and aspect share a bucket held at the largest of them, and the frame's buffers and Super
+// Resolution's texture stay at that size. Always buckets every frame, also across allocations.
 //
 // Errors (NrError): only a lost device ends the session. It, and a Vulkan side that stops finishing frames (the
 // watchdog), releases every game queue waiting on fromVk. A failed network build or buffer allocation is retried
@@ -240,7 +240,10 @@ const wchar_t* Fp16Tag(nr::Arch arch)
 {
     return arch == nr::Arch::rdna2 ? (nr::rdna2_int8 ? L"rdna2-int8" : L"rdna2") : L"rdna3";
 }
-std::wstring Fp16CheckFile(nr::Arch arch) { return DataDirectory() + L"\\dlssnr-amd\\" + Fp16Tag(arch) + L"-check.txt"; }
+std::wstring Fp16CheckFile(nr::Arch arch)
+{
+    return DataDirectory() + L"\\dlssnr-amd\\" + Fp16Tag(arch) + L"-check.txt";
+}
 
 bool Fp16CheckSkips(nr::Arch arch, bool layout)
 {
@@ -273,8 +276,8 @@ std::vector<std::wstring> Fp16PipelineFiles(nr::Arch arch, std::string& key)
     uint64_t h = 1469598103934665603ull;
     for (const std::wstring& f : files)
     {
-        const std::wstring name = std::filesystem::path(f).filename().wstring() + L"|" +
-                                  std::to_wstring(std::filesystem::file_size(f, ec));
+        const std::wstring name =
+            std::filesystem::path(f).filename().wstring() + L"|" + std::to_wstring(std::filesystem::file_size(f, ec));
         for (wchar_t c : name)
             h = (h ^ uint64_t(c)) * 1099511628211ull;
     }
@@ -664,8 +667,8 @@ struct SessionControls
         r.sdr_black_restore = r.display_pedestal = 3;
         return r;
     }();
-    bool styleGrade = true;  // Runtime::set_style_grade
-    bool historyF16 = true;  // RuntimeConfig::history_f16 (MochizukiNrControls::history_precision)
+    bool styleGrade = true;       // Runtime::set_style_grade
+    bool historyF16 = true;       // RuntimeConfig::history_f16 (MochizukiNrControls::history_precision)
     uint32_t optimizedLayers = 3; // RuntimeConfig::layers (MochizukiNrControls::optimized_layers)
     uint32_t smallLayers = 0;     // RuntimeConfig::layers for CC_SMALL_FP8_OPTIMIZED (small_optimized_layers)
     bool styleGradeAccel = true;  // Runtime::set_style_grade_acceleration
@@ -806,8 +809,8 @@ struct Vulkan
     // The network (RuntimeConfig::arch): rdna4 the FP8 one; with no FP8 on the device rdna3, on FP16 matrices, or
     // rdna2, with no matrices (its fragments emulated in ALU).
     nr::Arch arch = nr::Arch::rdna4;
-    bool rdna3Aco = false; // the RDNA3 network as ACO's gfx11 machine code (Rdna3Aco)
-    bool rdna2Aco = false; // the RDNA2 network as ACO's gfx10.3 machine code (Rdna2Aco)
+    bool rdna3Aco = false;                    // the RDNA3 network as ACO's gfx11 machine code (Rdna3Aco)
+    bool rdna2Aco = false;                    // the RDNA2 network as ACO's gfx10.3 machine code (Rdna2Aco)
     uint32_t deviceId = 0, driverVersion = 0; // as AMD's driver reports them: the key of the FP16 networks' verdicts
     bool Fp16() const { return nr::fp16_network(arch); }
     VkPhysicalDeviceMemoryProperties memory {};
@@ -941,7 +944,8 @@ struct Vulkan
                                [](const VkCooperativeMatrixPropertiesKHR& c)
                                {
                                    return c.MSize == 16 && c.NSize == 16 && c.KSize == 16 &&
-                                          c.scope == VK_SCOPE_SUBGROUP_KHR && c.AType == VK_COMPONENT_TYPE_FLOAT16_KHR &&
+                                          c.scope == VK_SCOPE_SUBGROUP_KHR &&
+                                          c.AType == VK_COMPONENT_TYPE_FLOAT16_KHR &&
                                           c.BType == VK_COMPONENT_TYPE_FLOAT16_KHR &&
                                           c.CType == VK_COMPONENT_TYPE_FLOAT32_KHR &&
                                           c.ResultType == VK_COMPONENT_TYPE_FLOAT32_KHR && !c.saturatingAccumulation;
@@ -1040,9 +1044,9 @@ struct Vulkan
                 fp16 = true;
             if (fp16)
             {
-                fp16Why = forceRdna2          ? "MZ_FORCE_RDNA2=1"
-                          : rdna2             ? "an RDNA2 GPU (gfx103x), which has no FP8 and no matrix instructions"
-                          : forceRdna3        ? "MZ_FORCE_RDNA3=1"
+                fp16Why = forceRdna2         ? "MZ_FORCE_RDNA2=1"
+                          : rdna2            ? "an RDNA2 GPU (gfx103x), which has no FP8 and no matrix instructions"
+                          : forceRdna3       ? "MZ_FORCE_RDNA3=1"
                           : !hasFp8Extension ? "the driver has no VK_EXT_shader_float8"
                                              : "the driver offers no FP8 matrices";
                 if (!forceRdna2 && !rdna2 && hasCoopExtension && hasCoop.cooperativeMatrix && fp16Matrices(p))
@@ -1163,11 +1167,14 @@ struct Vulkan
                 VkPhysicalDeviceVulkan13Features has13 { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
                 VkPhysicalDeviceFeatures2 has { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &has13 };
                 vkGetPhysicalDeviceFeatures2(physical, &has);
-                const bool folder = std::filesystem::is_directory(DataDirectory() + L"\\dlssnr-amd\\shaders-rdna2-int8");
+                const bool folder =
+                    std::filesystem::is_directory(DataDirectory() + L"\\dlssnr-amd\\shaders-rdna2-int8");
                 if (!folder)
-                    nr::logf("[mochizuki] MZ_RDNA2_INT8: dlssnr-amd\\shaders-rdna2-int8 is not installed; the FP16 network");
+                    nr::logf(
+                        "[mochizuki] MZ_RDNA2_INT8: dlssnr-amd\\shaders-rdna2-int8 is not installed; the FP16 network");
                 else if (!has13.shaderIntegerDotProduct)
-                    nr::logf("[mochizuki] MZ_RDNA2_INT8: the driver offers no shaderIntegerDotProduct; the FP16 network");
+                    nr::logf(
+                        "[mochizuki] MZ_RDNA2_INT8: the driver offers no shaderIntegerDotProduct; the FP16 network");
                 else
                 {
                     // A pipeline check this driver failed on the INT8 shaders (rdna2-int8-check.txt): the FP16 ones.
@@ -1179,7 +1186,8 @@ struct Vulkan
                     {
                         nr::rdna2_int8 = false;
                         nr::logf("[mochizuki] MZ_RDNA2_INT8: the INT8 network failed its pipeline check on this driver "
-                                 "(%s); the FP16 network", why.c_str());
+                                 "(%s); the FP16 network",
+                                 why.c_str());
                     }
                     else
                     {
@@ -1222,7 +1230,8 @@ struct Vulkan
         qi.queueFamilyIndex = family;
         qi.queueCount = std::min<uint32_t>(families[family].queueCount, uint32_t(std::size(priorities)));
         // MZ_ONE_QUEUE=1 (diagnostic, the RX 7000 kit 4): no second queue, the builds share the frames' one.
-        if (const char* one = std::getenv("MZ_ONE_QUEUE"); one && std::atoi(one)) qi.queueCount = 1;
+        if (const char* one = std::getenv("MZ_ONE_QUEUE"); one && std::atoi(one))
+            qi.queueCount = 1;
         qi.pQueuePriorities = priorities;
         VkDeviceCreateInfo di { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, chain };
         di.queueCreateInfoCount = 1;
@@ -1253,12 +1262,13 @@ struct Vulkan
             Fp16Checks();
     }
 
-    // ACO for the RDNA3 network, when it was asked for (ConfigureAco set dlssnr-amd\aco up): Mesa ACO gfx11 machine code
-    // in dlssnr-amd\aco-gfx11\. As shipped (tools\build-mochizuki-runtime.cmd) it holds records\ only for the kernels
-    // ACO runs faster on RX 7000 and shaders\ with the ACO SPIR-V of those that differ from shaders-rdna3's
-    // (vitattn's matrix body among them; nr::binary::gfx11_slim); a kit's full bundle is laid out as aco\ is. It is taken when
-    // its records are there and the PAL adapter takes this GPU's code objects (nr::pal::takes_machine); a pipeline
-    // whose record is missing or does not import is compiled by the driver from shaders-rdna3 (nr_pipeline_binary.hpp).
+    // ACO for the RDNA3 network, when it was asked for (ConfigureAco set dlssnr-amd\aco up): Mesa ACO gfx11 machine
+    // code in dlssnr-amd\aco-gfx11\. As shipped (tools\build-mochizuki-runtime.cmd) it holds records\ only for the
+    // kernels ACO runs faster on RX 7000 and shaders\ with the ACO SPIR-V of those that differ from shaders-rdna3's
+    // (vitattn's matrix body among them; nr::binary::gfx11_slim); a kit's full bundle is laid out as aco\ is. It is
+    // taken when its records are there and the PAL adapter takes this GPU's code objects (nr::pal::takes_machine); a
+    // pipeline whose record is missing or does not import is compiled by the driver from shaders-rdna3
+    // (nr_pipeline_binary.hpp).
     void Rdna3Aco()
     {
         const std::string asked = nr::binary::directory();
@@ -1273,17 +1283,17 @@ struct Vulkan
         const char* why = GetFileAttributesA((bundle + "\\records").c_str()) == INVALID_FILE_ATTRIBUTES ||
                                   GetFileAttributesA((bundle + "\\shaders").c_str()) == INVALID_FILE_ATTRIBUTES
                               ? "no gfx11 ACO records (dlssnr-amd\\aco-gfx11\\records\\)"
-                          : !nr::pal::takes_machine(mach)
-                              ? "the PAL adapter does not take this GPU's code objects"
-                              : nullptr;
+                          : !nr::pal::takes_machine(mach) ? "the PAL adapter does not take this GPU's code objects"
+                                                          : nullptr;
         if (why)
         {
             nr::logf("[mochizuki] ACO off for the RDNA3 network: %s; the driver compiles it", why);
             nr::binary::disable(std::string("the RDNA3 network: ") + why);
             return;
         }
-        nr::binary::configure(bundle, { bundle + "\\shell", RootUtf8(DataDirectory()) + "\\dlssnr-amd\\shaders-rdna3",
-                                        RootUtf8(DataDirectory()) + "\\dlssnr-amd\\shaders-rdna3\\temporal" },
+        nr::binary::configure(bundle,
+                              { bundle + "\\shell", RootUtf8(DataDirectory()) + "\\dlssnr-amd\\shaders-rdna3",
+                                RootUtf8(DataDirectory()) + "\\dlssnr-amd\\shaders-rdna3\\temporal" },
                               nr::binary::cache_dir(), {});
         rdna3Aco = true;
         nr::logf("[mochizuki] ACO: the RDNA3 network runs ACO's gfx11 machine code from %s", bundle.c_str());
@@ -1834,11 +1844,11 @@ static std::string Sha256Hex(const std::vector<uint8_t>& bytes)
 }
 
 // A network's own weights, the model pack with a difference file XORed in (upstream's experimental_weights.py, its
-// install.ps1 New-ExperimentalWeights): each entry of the difference XOR the pack's entry of that name, or, for a name the
-// pack does not have ("performance/<name>"), XOR the pack's <name> as it was, added after the pack's own entries. Kept
-// in aco-cache once their SHA-256 is the one beside the difference: what the runtime writes there goes when mochizuki is
-// uninstalled. Made here, at first use, because the difference is all a release ships: none of NVIDIA's weights. False,
-// with the reason logged; the core then builds the network the weights were made from.
+// install.ps1 New-ExperimentalWeights): each entry of the difference XOR the pack's entry of that name, or, for a name
+// the pack does not have ("performance/<name>"), XOR the pack's <name> as it was, added after the pack's own entries.
+// Kept in aco-cache once their SHA-256 is the one beside the difference: what the runtime writes there goes when
+// mochizuki is uninstalled. Made here, at first use, because the difference is all a release ships: none of NVIDIA's
+// weights. False, with the reason logged; the core then builds the network the weights were made from.
 static bool MakeWeights(const char* what, const std::filesystem::path& model, const std::filesystem::path& dir,
                         const wchar_t* deltaName, const wchar_t* hashName, const std::filesystem::path& out)
 {
@@ -2033,9 +2043,9 @@ static bool MakeInt4Weights(const char* what, const std::filesystem::path& pack,
 
 // CC_SMALL_FP8_OPTIMIZED's weights (CC_SMALL_FP8_EXPERIMENTAL's successor, upstream 0.1.0): dlssnr-small.bin with
 // aco\small-optimized's difference (its "performance/" entries added for Performance and Ultra Performance). At Ultra
-// Performance (`layers` 3) also its ViT int4 weights, from those with aco\small-optimized-ultra's tables, and the ones of
-// the 1440p-class frames (vit-sink); `layers` drops to Performance when the int4 ones cannot be made. False when the FP8
-// weights cannot be made (the core then builds CC_SMALL_FP8).
+// Performance (`layers` 3) also its ViT int4 weights, from those with aco\small-optimized-ultra's tables, and the ones
+// of the 1440p-class frames (vit-sink); `layers` drops to Performance when the int4 ones cannot be made. False when the
+// FP8 weights cannot be made (the core then builds CC_SMALL_FP8).
 static bool MakeSmallOptimizedWeights(int& layers)
 {
     namespace fs = std::filesystem;
@@ -2061,8 +2071,8 @@ static bool MakeSmallOptimizedWeights(int& layers)
     return true;
 }
 
-// CC_SILVER_AARDWOLD_OPTIMIZED's weights: dlssnr.bin with aco\optimized's difference (its "performance/" entries added for
-// Performance and Ultra Performance). With `int4`, also its int4 layers' weights, made from those by the core's own
+// CC_SILVER_AARDWOLD_OPTIMIZED's weights: dlssnr.bin with aco\optimized's difference (its "performance/" entries added
+// for Performance and Ultra Performance). With `int4`, also its int4 layers' weights, made from those by the core's own
 // decoder with int4-ultra's tables, which cover every level's (upstream's install.ps1 runs dlssnr-int4-weights.exe the
 // same way), checked against the hash in aco\optimized. Seconds of CPU the first time: the builder thread only. False
 // when the FP8 weights cannot be made (the core then builds CC_SILVER_AARDWOLD); `int4` turns false when the int4 ones
@@ -2119,12 +2129,12 @@ struct NetworkKey
     float scale = 1.f;
     uint32_t maxPasses = 1;
     bool linear = false;
-    bool prep = false;      // RuntimeConfig::preprocess
-    bool int4 = false;      // CC_SILVER_AARDWOLD_OPTIMIZED, int4 mixed's successor (LMXXF_NR_FRAME_FLAG_INT4)
-    bool cascade = false;   // RuntimeConfig::cascade_detail_only (LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL), with passes
-    bool original = false;  // RuntimeConfig::network 0, the 310.8 model (LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL)
-    bool firstPass = false; // RuntimeConfig::first_pass_output (LMXXF_NR_FRAME_FLAG_FIRST_PASS), with passes
-    bool hist16 = true;     // RuntimeConfig::history_f16 (MochizukiNrControls::history_precision)
+    bool prep = false;         // RuntimeConfig::preprocess
+    bool int4 = false;         // CC_SILVER_AARDWOLD_OPTIMIZED, int4 mixed's successor (LMXXF_NR_FRAME_FLAG_INT4)
+    bool cascade = false;      // RuntimeConfig::cascade_detail_only (LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL), with passes
+    bool original = false;     // RuntimeConfig::network 0, the 310.8 model (LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL)
+    bool firstPass = false;    // RuntimeConfig::first_pass_output (LMXXF_NR_FRAME_FLAG_FIRST_PASS), with passes
+    bool hist16 = true;        // RuntimeConfig::history_f16 (MochizukiNrControls::history_precision)
     bool experimental = false; // RuntimeConfig::network 2 (LMXXF_NR_FRAME_FLAG_EXPERIMENTAL)
     // With int4: CC_SILVER_AARDWOLD_OPTIMIZED (RuntimeConfig::network 3) at this level of its Optimized layers
     // (RuntimeConfig::layers, MochizukiNrControls::optimized_layers), 0 Quality .. 3 Ultra Performance.
@@ -2480,7 +2490,8 @@ struct Session
     // What GetInfo reports: atomics and a copy of the last error, never the runtime, since it may ask from any thread.
     std::atomic<bool> infoBuilding { false };
     std::atomic<uint32_t> infoModelWidth { 0 }, infoModelHeight { 0 }, infoFrameWidth { 0 }, infoFrameHeight { 0 },
-        infoMaxPasses { 0 }, infoPasses { 1 }, motionRefused { 0 }, dispatches { 0 }, infoReno { 0 }, infoExperimental { 0 }, infoOptimized { 0 };
+        infoMaxPasses { 0 }, infoPasses { 1 }, motionRefused { 0 }, dispatches { 0 }, infoReno { 0 },
+        infoExperimental { 0 }, infoOptimized { 0 };
     std::atomic<float> infoBuildSeconds { 0 };
     std::atomic<float> infoPrepEv { NAN };
     std::atomic<float> infoWhite { 1.f };
@@ -3317,7 +3328,7 @@ struct Session
     {
         const UINT64 scaled = g.bucketed ? MotionFormat(g.motionFormat).bytes : 0;
         const UINT64 first = g.firstPass ? 32 : 0; // its buffer and texture, RGBA32F
-        const UINT64 net = g.netFormat ? 8 : 0;     // netImage, RGBA16F
+        const UINT64 net = g.netFormat ? 8 : 0;    // netImage, RGBA16F
         return (kFramePixelBytes + scaled + first + net + 2 * DepthFormat(g.depthFormat).bytes) * g.width * g.height;
     }
 
@@ -3823,9 +3834,9 @@ struct Session
                 config.network = 2;
                 config.layers = int(key.layers);
             }
-            // int4 mixed's successor (upstream 0.0.8.3): CC_SILVER_AARDWOLD_OPTIMIZED at its Optimized layers level; its
-            // weights are made on the builder thread (Build), and the core falls back by itself without them. The FP16
-            // networks have neither.
+            // int4 mixed's successor (upstream 0.0.8.3): CC_SILVER_AARDWOLD_OPTIMIZED at its Optimized layers level;
+            // its weights are made on the builder thread (Build), and the core falls back by itself without them. The
+            // FP16 networks have neither.
             if (key.int4 && !vk.Fp16())
             {
                 config.network = 3;
@@ -3875,9 +3886,10 @@ struct Session
                               key.renoHeight, key.maxPasses, key.maxPasses == 1 ? "" : "es");
             nr::logf("[mochizuki] building %s at %ux%u, VkFormat %d%s%s%s",
                      nr::network_label(key.int4 ? nr::network_with_layers(nr::kSilverAardwoldOptimized, int(key.layers))
-                                       : key.original     ? nr::kSilverAardwold
-                                       : key.experimental ? nr::network_with_layers(nr::kSmallFp8Optimized, int(key.layers))
-                                                          : nr::kSmallFp8),
+                                       : key.original ? nr::kSilverAardwold
+                                       : key.experimental
+                                           ? nr::network_with_layers(nr::kSmallFp8Optimized, int(key.layers))
+                                           : nr::kSmallFp8),
                      key.width, key.height, int(key.format), key.linear ? ", linear colour" : "", options,
                      keep ? "; the frames keep the current one meanwhile" : "");
             UseUtf8Paths();
@@ -3969,7 +3981,8 @@ struct Session
             bool ran = false;
             std::string note;
             nr::g_build_stage = 6;
-            const std::wstring data = DataDirectory() + L"\\dlssnr-amd", work = data + L"\\" + Fp16Tag(vk.arch) + L"-check",
+            const std::wstring data = DataDirectory() + L"\\dlssnr-amd",
+                               work = data + L"\\" + Fp16Tag(vk.arch) + L"-check",
                                variant = std::wstring(L"-") + Fp16Tag(vk.arch);
             why = mzr3::PipelineCheck(device->GetAdapterLuid(), files, work, &abandon, ran, note,
                                       vk.arch == nr::Arch::rdna2 ? mzr3::kPipelineTimeoutRdna2Ms
@@ -4337,9 +4350,8 @@ struct Session
         // smaller subrect is. Another format or aspect (a new window size, say) starts over.
         if (mode == 1)
         {
-            const bool sameKind =
-                b.bigFormat == desc.Format && b.bigHeight && allocHeight &&
-                std::abs(double(allocWidth) / allocHeight - double(b.bigWidth) / b.bigHeight) < .02;
+            const bool sameKind = b.bigFormat == desc.Format && b.bigHeight && allocHeight &&
+                                  std::abs(double(allocWidth) / allocHeight - double(b.bigWidth) / b.bigHeight) < .02;
             if (!sameKind)
             {
                 b.bigWidth = allocWidth;
@@ -4373,7 +4385,9 @@ struct Session
         // What the bucket may grow to: this allocation, or the largest of its kind once it is reallocated (auto), or
         // the largest seen (always).
         const auto limit = [&](UINT cap, UINT big, UINT alloc)
-        { return mode == 2 ? cap : b.reallocated ? big : alloc; };
+        {
+            return mode == 2 ? cap : b.reallocated ? big : alloc;
+        };
         const auto extent = [&](UINT seen, UINT most)
         { return std::min(most, (seen + kBucketAlign - 1) / kBucketAlign * kBucketAlign); };
         b.limitWidth = limit(b.capWidth, b.bigWidth, allocWidth);
@@ -4876,8 +4890,9 @@ struct Session
             ImageBarrier(c, netImage.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                          VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                          VK_ACCESS_TRANSFER_READ_BIT);
-            ImageBarrier(c, colour.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                         VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+            ImageBarrier(c, colour.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_ACCESS_TRANSFER_WRITE_BIT);
             Blit(c, netImage.image, colour.image, { 0, 0 }, { int32_t(w), int32_t(h) }, { 0, 0 },
                  { int32_t(w), int32_t(h) }, VK_FILTER_NEAREST);
         }
@@ -5821,7 +5836,7 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         info.renodx_effective = s->infoReno;
         info.network = s->vk.arch == nr::Arch::rdna2   ? 3u
                        : s->vk.arch == nr::Arch::rdna3 ? (s->vk.rdna3Aco ? 2u : 1u)
-                                                        : 0u;
+                                                       : 0u;
         info.experimental = s->infoExperimental;
         info.optimized = s->infoOptimized;
         info.rdna2_int8 = s->vk.arch == nr::Arch::rdna2 && nr::rdna2_int8;

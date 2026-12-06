@@ -29,8 +29,9 @@
 
 static int scCount = 0;
 
-// Bridge wrappers alive, by the D3D12 swapchain they present to. A game that makes a second swapchain on the same window
-// before releasing the first (Watch Dogs) gets FG's swapchain back (FGPreserveSwapChain): both wrappers share it.
+// Bridge wrappers alive, by the D3D12 swapchain they present to. A game that makes a second swapchain on the same
+// window before releasing the first (Watch Dogs) gets FG's swapchain back (FGPreserveSwapChain): both wrappers share
+// it.
 static std::mutex liveMutex;
 static std::vector<std::pair<void*, IDXGISwapChain4*>> live;
 
@@ -149,7 +150,8 @@ void WaitForFgBackBuffers(IDXGISwapChain* swapchain)
 {
     // FSR FG's swapchain faults on GetBuffer past its buffer count instead of failing
     DXGI_SWAP_CHAIN_DESC desc {};
-    const UINT count = SUCCEEDED(swapchain->GetDesc(&desc)) && desc.BufferCount != 0 ? std::min(desc.BufferCount, 8u) : 8;
+    const UINT count =
+        SUCCEEDED(swapchain->GetDesc(&desc)) && desc.BufferCount != 0 ? std::min(desc.BufferCount, 8u) : 8;
     for (int attempt = 0; attempt < 250; ++attempt)
     {
         bool busy = false;
@@ -532,8 +534,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     const bool fgOn = openFg ? Config::Instance()->OpenFGEnabled.value_or_default()
                              : Config::Instance()->FGEnabled.value_or_default();
     if (fgHookedPresenter && (State::Instance().activeFgOutput == FGOutput::XeFG || dlssg || openFg) &&
-        !State::Instance().currentFeature &&
-        AmdPresentExperimental::IsTarget() && DlssNr::Backend::PresentRuntimeSupported())
+        !State::Instance().currentFeature && AmdPresentExperimental::IsTarget() &&
+        DlssNr::Backend::PresentRuntimeSupported())
     {
         bool ready = false;
         AmdPresentExperimental::Guides guides;
@@ -606,8 +608,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 else if (!reported)
                 {
                     reported = true;
-                    LOG_INFO("Final-image NR: frame generation takes optical-flow motion and depth at {}x{} (D3D11 bridge)",
-                             guides.width, guides.height);
+                    LOG_INFO(
+                        "Final-image NR: frame generation takes optical-flow motion and depth at {}x{} (D3D11 bridge)",
+                        guides.width, guides.height);
                 }
             }
         }

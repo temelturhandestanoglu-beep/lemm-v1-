@@ -166,8 +166,8 @@ FSRFG_Vk::FSRFG_Vk() : IFGFeature_Vk(), IFGFeature()
     _extraQueues[PresentQueue].present = true;
     _extraQueues[AsyncComputeQueue].flags = VK_QUEUE_COMPUTE_BIT;
 
-    // Overlays hooked into the driver's present (RTSS) draw on the queue FFX presents from: on a compute-only queue that
-    // crashed the driver. OpenFG (with an upscaler or native) presents from a graphics queue.
+    // Overlays hooked into the driver's present (RTSS) draw on the queue FFX presents from: on a compute-only queue
+    // that crashed the driver. OpenFG (with an upscaler or native) presents from a graphics queue.
     if (OpenFG::VkWanted())
         _extraQueues[PresentQueue].flags = VK_QUEUE_GRAPHICS_BIT;
 

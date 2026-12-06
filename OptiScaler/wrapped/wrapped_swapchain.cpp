@@ -222,7 +222,8 @@ static uint8_t* HookJump(uint8_t* p)
     return nullptr;
 }
 
-// The modules a call through a vtable slot passes: vtable owner, then each patched jump ("dxgi.dll -> DiscordHook64.dll")
+// The modules a call through a vtable slot passes: vtable owner, then each patched jump ("dxgi.dll ->
+// DiscordHook64.dll")
 static std::string MethodOwners(IUnknown* object, int slot)
 {
     auto p = (*reinterpret_cast<uint8_t***>(object))[slot];
@@ -610,7 +611,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
                 UINT before = 0;
                 sc2->GetMaximumFrameLatency(&before);
                 const auto hr = before < 16 ? sc2->SetMaximumFrameLatency(16) : S_OK;
-                LOG_INFO("OpenFG: swapchain frame latency {} -> 16 ({:X}), {} buffers", before, (UINT) hr, d.BufferCount);
+                LOG_INFO("OpenFG: swapchain frame latency {} -> 16 ({:X}), {} buffers", before, (UINT) hr,
+                         d.BufferCount);
                 sc2->Release();
             }
         }
@@ -624,7 +626,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             void* fn = (*reinterpret_cast<void***>(pSwapChain))[8]; // IDXGISwapChain::Present
             HMODULE mod = nullptr;
             wchar_t name[MAX_PATH] = L"?";
-            if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                       GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                                    (LPCWSTR) fn, &mod))
                 GetModuleFileNameW(mod, name, MAX_PATH);
             LOG_INFO("OpenFG: the swapchain's Present at {} is in {}", fn, wstring_to_string(name));
@@ -690,7 +693,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
                 sc2->Release();
             }
 
-            LOG_WARN("OpenFG: present took {:.1f} ms (sync {}, flags {:X}; swapchain {} buffers, flags {:X}, swap effect {}, "
+            LOG_WARN("OpenFG: present took {:.1f} ms (sync {}, flags {:X}; swapchain {} buffers, flags {:X}, swap "
+                     "effect {}, "
                      "max latency {}, tid {})",
                      ms, SyncInterval, Flags, d.BufferCount, d.Flags, (int) d.SwapEffect, latency,
                      GetCurrentThreadId());
@@ -1057,22 +1061,25 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
             {
                 const auto t0 = std::chrono::steady_clock::now();
 
-                while (fence->GetCompletedValue() < 1 && std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(500))
+                while (fence->GetCompletedValue() < 1 &&
+                       std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(500))
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));
 
-                queueState = fence->GetCompletedValue() >= 1
-                                 ? std::format("idle after {:.0f} ms", std::chrono::duration<double, std::milli>(
-                                                                           std::chrono::steady_clock::now() - t0)
-                                                                           .count())
-                                 : std::string("still busy after 500 ms (GPU work waiting on something)");
+                queueState =
+                    fence->GetCompletedValue() >= 1
+                        ? std::format(
+                              "idle after {:.0f} ms",
+                              std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count())
+                        : std::string("still busy after 500 ms (GPU work waiting on something)");
             }
 
             SAFE_RELEASE(fence);
             SAFE_RELEASE(device);
             SAFE_RELEASE(queue);
-            LOG_INFO("Swapchain {} going: buffer references outside the swapchain:{} (before OptiScaler's menu let go:{}); "
-                     "its queue {}",
-                     _id, buffers, before, queueState);
+            LOG_INFO(
+                "Swapchain {} going: buffer references outside the swapchain:{} (before OptiScaler's menu let go:{}); "
+                "its queue {}",
+                _id, buffers, before, queueState);
 
             LOG_INFO("Swapchain {} methods: Release {}; Present {}; ResizeBuffers {}; Present1 {}", _id,
                      MethodOwners(_real, 2), MethodOwners(_real, 8), MethodOwners(_real, 13), MethodOwners(_real, 22));
@@ -1089,8 +1096,9 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
                 const auto hr = _real->ResizeBuffers(1, 0, 0, DXGI_FORMAT_UNKNOWN, d.Flags);
                 std::string after;
                 BufferReferences(_real, after);
-                LOG_INFO("Swapchain {} going with buffers held elsewhere: ResizeBuffers on it {:X}, references after:{}",
-                         _id, (UINT) hr, after);
+                LOG_INFO(
+                    "Swapchain {} going with buffers held elsewhere: ResizeBuffers on it {:X}, references after:{}",
+                    _id, (UINT) hr, after);
             }
         }
 

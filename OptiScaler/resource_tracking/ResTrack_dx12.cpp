@@ -2882,6 +2882,15 @@ uint32_t ResTrack_Dx12::GetRRResourceChannel() { return gRRResourceChannel.load(
 void ResTrack_Dx12::SetRRResourceViewScale(float scale) { gRRResourceViewScale.store(scale); }
 float ResTrack_Dx12::GetRRResourceViewScale() { return gRRResourceViewScale.load(); }
 ID3D12Resource* ResTrack_Dx12::AcquireRRResourceCandidate() { return nullptr; }
-void ResTrack_Dx12::LogRRScalarResourceCandidates(uint32_t, uint32_t) { LOG_INFO("FSR-RR resource inspector: not available"); }
-void ResTrack_Dx12::LogRREmissivePassSnapshot(uint32_t, uint32_t) { LOG_INFO("FSR-RR resource inspector: not available"); }
-void ResTrack_Dx12::LogRRPsoProducerSnapshot(uint32_t, uint32_t) { LOG_INFO("FSR-RR resource inspector: not available"); }
+void ResTrack_Dx12::LogRRScalarResourceCandidates(uint32_t, uint32_t)
+{
+    LOG_INFO("FSR-RR resource inspector: not available");
+}
+void ResTrack_Dx12::LogRREmissivePassSnapshot(uint32_t, uint32_t)
+{
+    LOG_INFO("FSR-RR resource inspector: not available");
+}
+void ResTrack_Dx12::LogRRPsoProducerSnapshot(uint32_t, uint32_t)
+{
+    LOG_INFO("FSR-RR resource inspector: not available");
+}

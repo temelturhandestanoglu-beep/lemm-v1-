@@ -427,8 +427,8 @@ class Config
     // asynchronously (no inline wait, no same-frame result, but no spin/staging deadlock either). Restart.
     CustomOptional<bool> HostZeroCopy { true };
     // danielblnc 0.9.0's DLSS-FG, written to the host's neuralhub.ini and read by the host while the game runs.
-    // Multiplier: Game (the game's own choice), 2x to 6x (fixed) or Dynamic (the largest that fits the display's refresh
-    // rate). Preset: Auto (what the game asks for), A, B or C (Lite). Quality: Fast or Reference.
+    // Multiplier: Game (the game's own choice), 2x to 6x (fixed) or Dynamic (the largest that fits the display's
+    // refresh rate). Preset: Auto (what the game asks for), A, B or C (Lite). Quality: Fast or Reference.
     CustomOptional<std::string> HostFgMultiplier { "Game" };
     CustomOptional<std::string> HostFgPreset { "Auto" };
     CustomOptional<std::string> HostFgQuality { "Fast" };
@@ -486,8 +486,8 @@ class Config
     CustomOptional<float> MochizukiStabilizerStrength { 0.0f };
     CustomOptional<float> MochizukiStabilizerThreshold { 2.0f };
     // Foveated NR (dlssnr/amd/Foveation.h), before SR (mochizuki) and NR without upscaling: the network on a smaller
-    // warped copy, full density in the centre. 0 off, 1 light, 2 medium, 3 strong, 4 the four values below (shares of the screen;
-    // the fall-off is a share of its height, the edge a density 0.2-1).
+    // warped copy, full density in the centre. 0 off, 1 light, 2 medium, 3 strong, 4 the four values below (shares of
+    // the screen; the fall-off is a share of its height, the edge a density 0.2-1).
     CustomOptional<int> NrFoveation { 0 };
     // Lemmylevni 2.0: the motion engine of NR without upscaling's guides. 0 FidelityFX Optical Flow (OpenNR's), 1 F5
     // (legacy_motion/). The four switches tune F5 only.
@@ -496,8 +496,8 @@ class Config
     CustomOptional<bool> LegacyFlowEdges { true };
     CustomOptional<bool> LegacyFlowStillHud { true };
     CustomOptional<bool> LegacyFlowBackground { true };
-    // Lemmylevni 2.0, NrBackend=daniel010 (dlssnr/daniel010): where the user's NeuralHub v0.10.0-pre.1 and its data are,
-    // when not found by itself ([DanielMFG] RuntimePath / DataPath), and its NR settings ([DlssNr] DanielNr*).
+    // Lemmylevni 2.0, NrBackend=daniel010 (dlssnr/daniel010): where the user's NeuralHub v0.10.0-pre.1 and its data
+    // are, when not found by itself ([DanielMFG] RuntimePath / DataPath), and its NR settings ([DlssNr] DanielNr*).
     CustomOptional<std::wstring, NoDefault> DanielMfgRuntimePath;
     CustomOptional<std::wstring, NoDefault> DanielMfgDataPath;
     CustomOptional<std::string> DanielNrModel { "Auto" };
@@ -533,13 +533,13 @@ class Config
     // fitted). The picture differs somewhat. A change rebuilds the network like int4 mixed
     // (LMXXF_NR_FRAME_FLAG_EXPERIMENTAL).
     CustomOptional<bool> MochizukiExperimental { false };
-    // Its level ([CC_SMALL_FP8_OPTIMIZED] Layers): 0 Quality (the default, as upstream's), 2 Performance (fixed attention
-    // on the pre block, pooled ViT keys at 4K-class frames), 3 Ultra Performance (Performance with the ViT's int4
-    // layers); 1 Balanced runs Quality. The words are read too. A change rebuilds.
+    // Its level ([CC_SMALL_FP8_OPTIMIZED] Layers): 0 Quality (the default, as upstream's), 2 Performance (fixed
+    // attention on the pre block, pooled ViT keys at 4K-class frames), 3 Ultra Performance (Performance with the ViT's
+    // int4 layers); 1 Balanced runs Quality. The words are read too. A change rebuilds.
     CustomOptional<uint32_t> MochizukiSmallOptimizedLayers { 0 };
     // Where mochizuki runs in a native D3D12 game with an upscaler, as upstream's Placement: before (the upscaler's
-    // input), after (its output, or Ray Reconstruction's) or present (the finished picture on the back buffer). Anything
-    // else is before. Taken at the game's start. See Backend::MochizukiPlacementNow.
+    // input), after (its output, or Ray Reconstruction's) or present (the finished picture on the back buffer).
+    // Anything else is before. Taken at the game's start. See Backend::MochizukiPlacementNow.
     CustomOptional<std::string> MochizukiPlacement { "before" };
     // No effect while the network runs in the RenoDX stage, which stacks its own passes (RenoPasses) and resolves
     // each itself; kept, out of the menu and the INI, for passes outside it. With two or three passes: the later ones
@@ -581,7 +581,8 @@ class Config
     CustomOptional<uint32_t> MochizukiLayerMode { 0 };
     // Frames without motion vectors: the network's noise seed moves every frame, as NVIDIA's DLL does.
     CustomOptional<bool> MochizukiNoiseEveryFrame { false };
-    // Natural and Cinematic graded after the network, as NVIDIA's DLL does (upstream 0.0.7); off gives the earlier picture.
+    // Natural and Cinematic graded after the network, as NVIDIA's DLL does (upstream 0.0.7); off gives the earlier
+    // picture.
     CustomOptional<bool> MochizukiStyleGrade { true };
     // The grade in closed form (upstream 0.1.0's [Network] Style Grade Acceleration), off the table form as before; the
     // same grade but for float rounding. RX 9000 only; elsewhere the table form runs.
@@ -1189,16 +1190,16 @@ class Config
     CustomOptional<bool> OpenNrRrInvertDisocclusionMask { false };
     CustomOptional<bool> OpenNrRrClampDisocclusionMask { true };
     CustomOptional<float> OpenNrRrDisocclusionMaskScale { 1.0f };
-    // the rest of the DLSS-D inputs nvngx_dlssd.dll feeds rr2 (docs/NOTA-ENTRADAS.md in OpenNR-Denoiser), each used when
-    // the game gives it; off for diagnosis, applied on the next frame
+    // the rest of the DLSS-D inputs nvngx_dlssd.dll feeds rr2 (docs/NOTA-ENTRADAS.md in OpenNR-Denoiser), each used
+    // when the game gives it; off for diagnosis, applied on the next frame
     CustomOptional<bool> OpenNrRrUseResponsivityMask { true };
     CustomOptional<bool> OpenNrRrUseColorBeforeTransparency { true };
     CustomOptional<bool> OpenNrRrUseDepthOfFieldGuide { true };
     CustomOptional<bool> OpenNrRrUseReflectionMotionVectors { true };
     CustomOptional<bool> OpenNrRrUseLayerOpacityAndMotion { true };
 
-    // OpenSR: DLSS Super Resolution (presets K, L, M) on AMD (OpenSrRuntime.dll), D3D12, RDNA4. Off by default: when on, a DLSS
-    // SR request runs it where the runtime takes the GPU and an nvngx_dlss.dll it knows, FSR otherwise
+    // OpenSR: DLSS Super Resolution (presets K, L, M) on AMD (OpenSrRuntime.dll), D3D12, RDNA4. Off by default: when
+    // on, a DLSS SR request runs it where the runtime takes the GPU and an nvngx_dlss.dll it knows, FSR otherwise
     CustomOptional<bool> OpenSrEnabled { false };
     // K, L or M; the menu switches it live (the feature is recreated)
     CustomOptional<std::string> OpenSrPreset { "K" };
@@ -1456,8 +1457,8 @@ class Config
     // at the swapchain's creation put the OpenFG pacer under the FFX swapchain (it presents the frames, FFX only feeds
     // them); with it there the multiplier changes live, 2X included. Default 2: the FFX swapchain alone, as before
     CustomOptional<int> OpenFGMultiplier { 2 };
-    // Anti-Lag 2's latency sleep (game thread, frame start) at OpenFG 4X and up: off by default there (test 15: the game
-    // thread stalled ~190 ms every few seconds at 4X with it on)
+    // Anti-Lag 2's latency sleep (game thread, frame start) at OpenFG 4X and up: off by default there (test 15: the
+    // game thread stalled ~190 ms every few seconds at 4X with it on)
     CustomOptional<bool> OpenFGAntiLagAt4X { false };
     CustomOptional<int> OpenFGFrameBrake { 0 };
     // Tearing on the pacer's presents (4X+): false = whole frames, the newest at each refresh above the refresh rate
@@ -1487,12 +1488,13 @@ class Config
     CustomOptional<bool> OpenFGEstimateCamera { true };
     // HDR (scRGB / HDR10, SDR-like space): the game's paper white in nits, worked on as SDR white (default 200)
     CustomOptional<float> OpenFGHdrPaperWhite { 200.0f };
-    // With OpenFGSharpWarp: where the moved frames agree, Catmull-Rom detail of the nearer frame (sharper, ~+0.02 ms at 1080p)
+    // With OpenFGSharpWarp: where the moved frames agree, Catmull-Rom detail of the nearer frame (sharper, ~+0.02 ms at
+    // 1080p)
     CustomOptional<bool> OpenFGCubicWarp { false };
     // Reflections and other content the game's MVs do not move show once instead of twice: with OpenFGSharpWarp the
-    // areas the DLSS-FG weights turn down as a whole are left to them (runtime candidate_gate 0.02), and where both moved
-    // frames are taken but still differ (a mirror) the nearer one is used (candidate_pick 0.2); read when it is built.
-    // Only with OpenFGSharpWarp on: without it the DLSS-FG chain runs as is
+    // areas the DLSS-FG weights turn down as a whole are left to them (runtime candidate_gate 0.02), and where both
+    // moved frames are taken but still differ (a mirror) the nearer one is used (candidate_pick 0.2); read when it is
+    // built. Only with OpenFGSharpWarp on: without it the DLSS-FG chain runs as is
     CustomOptional<bool> OpenFGReflectionGuard { true };
     // OpenFG with final-image NR (PresentWithoutUpscaler, games without an upscaler): FSR FG's swapchain takes the
     // optical-flow motion and depth XeFG gets there

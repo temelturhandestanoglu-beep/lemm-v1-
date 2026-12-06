@@ -19,7 +19,8 @@ constexpr uint32_t kPassesPerFrame =
     1 + 2 + (OpticalFlowDx12::kLevels - 1) + OpticalFlowDx12::kLevels + 1 + 1 + 1 + 1 + 1;
 constexpr uint32_t kFramesInFlight = 8;
 constexpr DXGI_FORMAT kLumaFormat = DXGI_FORMAT_R32_FLOAT;
-constexpr DXGI_FORMAT kFlowFormat = DXGI_FORMAT_R16G16B16A16_FLOAT; // typed UAV stores of this are required of every device
+constexpr DXGI_FORMAT kFlowFormat =
+    DXGI_FORMAT_R16G16B16A16_FLOAT;                        // typed UAV stores of this are required of every device
 constexpr DXGI_FORMAT kStateFormat = DXGI_FORMAT_R32_UINT; // typed atomics on this are required of every device
 constexpr DXGI_FORMAT kAgeFormat = DXGI_FORMAT_R8_UINT;    // the still age: typed UAV stores of this are required too
 
@@ -101,7 +102,9 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
     ID3DBlob* serialized = nullptr;
     ID3DBlob* messages = nullptr;
 
-    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::FlowSerializeRoot, [&] { return D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &messages); })))
+    if (FAILED(LmvEvidence::HResult(
+            LmvEvidence::Site::FlowSerializeRoot, [&]
+            { return D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &messages); })))
     {
         _error = "serializing the root signature";
         if (messages != nullptr)
@@ -109,8 +112,13 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
         return false;
     }
 
-    const HRESULT rootResult = LmvEvidence::HResult(LmvEvidence::Site::FlowCreateRoot, [&] { return device->CreateRootSignature(0, serialized->GetBufferPointer(),
-                                                           serialized->GetBufferSize(), IID_PPV_ARGS(&_rootSignature)); });
+    const HRESULT rootResult = LmvEvidence::HResult(LmvEvidence::Site::FlowCreateRoot,
+                                                    [&]
+                                                    {
+                                                        return device->CreateRootSignature(
+                                                            0, serialized->GetBufferPointer(),
+                                                            serialized->GetBufferSize(), IID_PPV_ARGS(&_rootSignature));
+                                                    });
     serialized->Release();
 
     if (messages != nullptr)
@@ -130,14 +138,17 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
     };
 
     for (const Entry& entry :
-         { Entry { "Luma", &_luma, 1 }, Entry { "Down", &_down, 2 }, Entry { "Match", &_match, 3 }, Entry { "Median", &_median, 4 },
-           Entry { "Smooth", &_smooth, 5 }, Entry { "Visualise", &_visualise, 6 }, Entry { "Global", &_global, 7 },
-           Entry { "CameraModel", &_cameraModel, 8 } })
+         { Entry { "Luma", &_luma, 1 }, Entry { "Down", &_down, 2 }, Entry { "Match", &_match, 3 },
+           Entry { "Median", &_median, 4 }, Entry { "Smooth", &_smooth, 5 }, Entry { "Visualise", &_visualise, 6 },
+           Entry { "Global", &_global, 7 }, Entry { "CameraModel", &_cameraModel, 8 } })
     {
         // The debug views are their own source (FlowDebug_Hlsl.h), with their own constants, on the same root
         // signature.
         const bool debugView = entry.target == &_visualise;
-        const auto* code = LmvEvidence::Lookup(LmvEvidence::Site::FlowBytecode, [&] { return Compile(entry.name, &_error, debugView ? "FlowDebug" : "OpticalFlow"); }, LmvEvidence::Role(entry.evidenceRole));
+        const auto* code = LmvEvidence::Lookup(
+            LmvEvidence::Site::FlowBytecode,
+            [&] { return Compile(entry.name, &_error, debugView ? "FlowDebug" : "OpticalFlow"); },
+            LmvEvidence::Role(entry.evidenceRole));
 
         if (code == nullptr)
             return false;
@@ -146,7 +157,10 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
         pso.pRootSignature = _rootSignature;
         pso.CS = { code->GetBufferPointer(), code->GetBufferSize() };
 
-        const HRESULT hr = LmvEvidence::HResult(LmvEvidence::Site::FlowCreatePipeline, [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(entry.target)); }, LmvEvidence::Role(entry.evidenceRole));
+        const HRESULT hr = LmvEvidence::HResult(
+            LmvEvidence::Site::FlowCreatePipeline,
+            [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(entry.target)); },
+            LmvEvidence::Role(entry.evidenceRole));
         code->Release();
 
         if (FAILED(hr))
@@ -168,7 +182,9 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
         for (const Variant& variant :
              { Variant { "1", &_lumaSdr, 17 }, Variant { "2", &_lumaScRgb, 18 }, Variant { "3", &_lumaPq, 19 } })
         {
-            const auto* code = LmvEvidence::Lookup(LmvEvidence::Site::FlowBytecode, [&] { return Compile("Luma", &_error, "OpticalFlow", variant.mode); }, LmvEvidence::Role(variant.evidenceRole));
+            const auto* code = LmvEvidence::Lookup(
+                LmvEvidence::Site::FlowBytecode, [&] { return Compile("Luma", &_error, "OpticalFlow", variant.mode); },
+                LmvEvidence::Role(variant.evidenceRole));
 
             if (code == nullptr)
                 return false;
@@ -177,7 +193,10 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
             pso.pRootSignature = _rootSignature;
             pso.CS = { code->GetBufferPointer(), code->GetBufferSize() };
 
-            const HRESULT hr = LmvEvidence::HResult(LmvEvidence::Site::FlowCreatePipeline, [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(variant.target)); }, LmvEvidence::Role(variant.evidenceRole));
+            const HRESULT hr = LmvEvidence::HResult(
+                LmvEvidence::Site::FlowCreatePipeline,
+                [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(variant.target)); },
+                LmvEvidence::Role(variant.evidenceRole));
             code->Release();
 
             if (FAILED(hr))
@@ -188,7 +207,7 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
         }
     }
 
-    if (!LmvEvidence::Boolean(LmvEvidence::Site::F5SceneCut,[&]{return _sceneCut.Init(device);}))
+    if (!LmvEvidence::Boolean(LmvEvidence::Site::F5SceneCut, [&] { return _sceneCut.Init(device); }))
     {
         _error = _sceneCut.Error();
         return false;
@@ -199,7 +218,8 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
     heap.NumDescriptors = kDescriptorsPerPass * kPassesPerFrame * kFramesInFlight;
     heap.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 
-    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::FlowCreateHeap, [&] { return device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&_heap)); })))
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::FlowCreateHeap,
+                                    [&] { return device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&_heap)); })))
     {
         _error = "creating the descriptor heap";
         return false;
@@ -275,8 +295,8 @@ bool OpticalFlowDx12::EnsureSize(uint32_t width, uint32_t height)
     if (width == _width && height == _height && _flow.resource != nullptr)
         return true;
 
-    // The previous work may still be reading these; a size change is rare (a resolution change) and the caller is expected
-    // to have waited, as it does before replacing its own targets.
+    // The previous work may still be reading these; a size change is rare (a resolution change) and the caller is
+    // expected to have waited, as it does before replacing its own targets.
     ReleaseTextures();
     _havePrevious = false;
     _globalReady = false;
@@ -445,7 +465,8 @@ void OpticalFlowDx12::StampEnd(ID3D12GraphicsCommandList* list, ID3D12PipelineSt
 }
 
 bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* color, DXGI_FORMAT colorFormat,
-                               ID3D12Resource* depth, DXGI_FORMAT depthFormat, bool depthReversed, Encoding encoding, ID3D12GraphicsCommandList* cutList)
+                               ID3D12Resource* depth, DXGI_FORMAT depthFormat, bool depthReversed, Encoding encoding,
+                               ID3D12GraphicsCommandList* cutList)
 {
     _previewShown = nullptr;
     if (_device == nullptr || _match == nullptr || list == nullptr || color == nullptr)
@@ -475,7 +496,7 @@ bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* 
     constants.sizeY = current[0].height;
     constants.auxX = (uint32_t) colorDesc.Width;
     constants.auxY = colorDesc.Height;
-    constants.whiteNits = (std::max)(_settings.hdrWhiteNits, 1.0f);
+    constants.whiteNits = (std::max) (_settings.hdrWhiteNits, 1.0f);
     Pass(prefix,
          !_settings.perceptualLuma     ? _luma
          : encoding == Encoding::ScRgb ? _lumaScRgb
@@ -491,8 +512,8 @@ bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* 
     if (_settings.sceneCutDetector)
     {
         StampBegin(prefix);
-        _sceneCutRan = _sceneCut.Detect(prefix, current[0].resource, _settings.sceneCutThreshold,
-                                      _settings.transientCutGuard);
+        _sceneCutRan =
+            _sceneCut.Detect(prefix, current[0].resource, _settings.sceneCutThreshold, _settings.transientCutGuard);
         StampEnd(prefix, nullptr, "scenecut");
     }
     else
@@ -552,8 +573,8 @@ bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* 
 
             // The brightness weights, on the finest level (with depth on top of the depth weights).
             constants.lookWeights = level == 0 && _settings.lookWeights ? 1 : 0;
-            constants.lookRange = (std::max)(_settings.lookRange, 1e-4f);
-            constants.lookDistance = (std::max)(_settings.lookDistance, 0.5f);
+            constants.lookRange = (std::max) (_settings.lookRange, 1e-4f);
+            constants.lookDistance = (std::max) (_settings.lookDistance, 0.5f);
 
             // The finest level's sub-pixel answer is kept only where it matches no worse than the whole-pixel one,
             // within this rounding allowance; the vector's support (.w) is measured against this luma noise floor.
@@ -626,7 +647,8 @@ bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* 
         constants = Constants {};
         constants.sizeX = _flow.width;
         constants.sizeY = _flow.height;
-        constants.radius = std::clamp(_settings.smoothRadius, 0, 4); // the shader's tile holds at most four pixels around a group
+        constants.radius =
+            std::clamp(_settings.smoothRadius, 0, 4); // the shader's tile holds at most four pixels around a group
         constants.depthMatching = depthMatching ? 1 : 0;
         constants.depthX = depthMatching ? (uint32_t) depthDesc.Width : 1;
         constants.depthY = depthMatching ? depthDesc.Height : 1;
@@ -785,4 +807,3 @@ bool OpticalFlowDx12::Visualise(ID3D12GraphicsCommandList* list, const PreviewIn
     _previewShown = &preview;
     return true;
 }
-

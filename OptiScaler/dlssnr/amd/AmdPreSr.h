@@ -22,12 +22,12 @@ bool ArmDlssNgx(HMODULE hostModule, const AmdLayout* layout, const char* tag,
 bool NeuralHubArmOk();
 // danielblnc's NR met the host on D3D12 (DLSS-FG armed) and was refused: Record never runs it there.
 bool NrRefusedOnHostD3d12();
-// 0.8.0 NGX D3D12 SR/RR submission hooks (0.9.0: its HIP runtime's notify on an RX 6000): isolate and notify SR/RR command lists even when NR
-// did not record on that list (or when NR is off / settling / skipped).
+// 0.8.0 NGX D3D12 SR/RR submission hooks (0.9.0: its HIP runtime's notify on an RX 6000): isolate and notify SR/RR
+// command lists even when NR did not record on that list (or when NR is off / settling / skipped).
 int NgxPendingListIndex(UINT count, ID3D12CommandList* const* lists);
 void NgxSubmitted(ID3D12CommandQueue* queue, UINT n, ID3D12CommandList* const* lists);
-// 0.8.0 / 0.9.0 host present stage (AmdLayout.h, presentBefore): what the host's own Present detour runs around every present
-// of the real swapchain, generated frames included. Nothing before the host is armed.
+// 0.8.0 / 0.9.0 host present stage (AmdLayout.h, presentBefore): what the host's own Present detour runs around every
+// present of the real swapchain, generated frames included. Nothing before the host is armed.
 void NgxPresentBefore(IUnknown* swapchain, IUnknown* queueHint = nullptr);
 void NgxPresentAfter(IUnknown* swapchain, HRESULT result);
 // The host's DLSS-FG generated-frame ceiling (DLSSG.MultiFrameCountMax), 0 before the host is armed.

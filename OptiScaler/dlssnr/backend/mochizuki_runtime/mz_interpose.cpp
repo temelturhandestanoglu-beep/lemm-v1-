@@ -584,8 +584,10 @@ struct BinaryApi
     PFN_vkReleaseCapturedPipelineDataKHR release {};
     explicit BinaryApi(VkDevice d)
     {
-        create = reinterpret_cast<PFN_vkCreatePipelineBinariesKHR>(vkGetDeviceProcAddr(d, "vkCreatePipelineBinariesKHR"));
-        destroy = reinterpret_cast<PFN_vkDestroyPipelineBinaryKHR>(vkGetDeviceProcAddr(d, "vkDestroyPipelineBinaryKHR"));
+        create =
+            reinterpret_cast<PFN_vkCreatePipelineBinariesKHR>(vkGetDeviceProcAddr(d, "vkCreatePipelineBinariesKHR"));
+        destroy =
+            reinterpret_cast<PFN_vkDestroyPipelineBinaryKHR>(vkGetDeviceProcAddr(d, "vkDestroyPipelineBinaryKHR"));
         data = reinterpret_cast<PFN_vkGetPipelineBinaryDataKHR>(vkGetDeviceProcAddr(d, "vkGetPipelineBinaryDataKHR"));
         release = reinterpret_cast<PFN_vkReleaseCapturedPipelineDataKHR>(
             vkGetDeviceProcAddr(d, "vkReleaseCapturedPipelineDataKHR"));
@@ -759,7 +761,7 @@ struct mzi::Capture::State
 {
     VkDevice device {};
     VkPhysicalDevice physical {};
-    std::wstring data; // root\dlssnr-amd
+    std::wstring data;    // root\dlssnr-amd
     std::wstring variant; // Capture's: L"" or L"-rdna3"
     State* outer = nullptr;
 
@@ -776,8 +778,8 @@ struct mzi::Capture::State
     std::wstring binaryDir;
     std::unique_ptr<BinaryApi> api;
     uint32_t imported = 0;
-    uint32_t created = 0;                      // the core's vkCreateComputePipelines calls' pipelines...
-    double createSeconds = 0;                  // ... and the time in them: a miss in the cache is a compile
+    uint32_t created = 0;     // the core's vkCreateComputePipelines calls' pipelines...
+    double createSeconds = 0; // ... and the time in them: a miss in the cache is a compile
 
     bool verbose = false;          // Capture::Verbose
     std::vector<File> shaderFiles; // dlssnr-amd\shaders, read once for the verbose lines
@@ -921,8 +923,8 @@ const char* PipelineOf(const mzi::Capture::State& s, const VkComputePipelineCrea
     for (auto* next = static_cast<const VkBaseInStructure*>(ci.stage.pNext); next; next = next->pNext)
     {
         if (next->sType == VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO && !p.subgroup)
-            p.subgroup =
-                reinterpret_cast<const VkPipelineShaderStageRequiredSubgroupSizeCreateInfo*>(next)->requiredSubgroupSize;
+            p.subgroup = reinterpret_cast<const VkPipelineShaderStageRequiredSubgroupSizeCreateInfo*>(next)
+                             ->requiredSubgroupSize;
         else
             return "a shader stage with another pNext than its required subgroup size";
     }
@@ -1001,7 +1003,8 @@ extern "C" VKAPI_ATTR VkResult VKAPI_CALL mzi_vkCreateComputePipelines(VkDevice 
         }
         nr::logf("[mochizuki] core pipeline %u: compiling %s", t_capture->created + 1, what.c_str());
     }
-    const VkPipeline imported = createInfoCount == 1 && !pAllocator ? Imported(device, pCreateInfos[0]) : VK_NULL_HANDLE;
+    const VkPipeline imported =
+        createInfoCount == 1 && !pAllocator ? Imported(device, pCreateInfos[0]) : VK_NULL_HANDLE;
     if (imported)
         pPipelines[0] = imported;
     const VkResult r = imported ? VK_SUCCESS
@@ -1055,7 +1058,8 @@ extern "C" VKAPI_ATTR void VKAPI_CALL mzi_vkDestroyPipelineCache(VkDevice device
 
 namespace mzi
 {
-Capture::Capture(VkDevice device, VkPhysicalDevice physical, const std::wstring& root, const std::wstring& variant) noexcept
+Capture::Capture(VkDevice device, VkPhysicalDevice physical, const std::wstring& root,
+                 const std::wstring& variant) noexcept
 {
     try
     {
@@ -1073,7 +1077,8 @@ Capture::Capture(VkDevice device, VkPhysicalDevice physical, const std::wstring&
         {
             const std::wstring dir = data + L"\\binaries" + variant;
             std::vector<char> id;
-            if (ReadAll(dir + L"\\identity.txt", id) && std::string(id.begin(), id.end()) == BinaryIdentity(physical) + "\n")
+            if (ReadAll(dir + L"\\identity.txt", id) &&
+                std::string(id.begin(), id.end()) == BinaryIdentity(physical) + "\n")
             {
                 auto api = std::make_unique<BinaryApi>(device);
                 if (*api)
@@ -1127,9 +1132,12 @@ void Capture::Finish() noexcept
     if (!state)
         return;
     if (state->created)
-        nr::logf("[mochizuki] the core made %u pipelines (%zu distinct) in %.2f s%s", state->created,
-                 state->pipelines.size(), state->createSeconds,
-                 state->imported ? (", " + std::to_string(state->imported) + " of them from the pipeline check's machine code").c_str() : "");
+        nr::logf(
+            "[mochizuki] the core made %u pipelines (%zu distinct) in %.2f s%s", state->created,
+            state->pipelines.size(), state->createSeconds,
+            state->imported
+                ? (", " + std::to_string(state->imported) + " of them from the pipeline check's machine code").c_str()
+                : "");
     try
     {
         state->SaveCache();
@@ -1557,7 +1565,8 @@ size_t ManifestPipelines::Total() const noexcept
     return n;
 }
 
-VkResult ManifestPipelines::Compile(VkDevice device, const std::wstring& file, const std::wstring& binaries) const noexcept
+VkResult ManifestPipelines::Compile(VkDevice device, const std::wstring& file,
+                                    const std::wstring& binaries) const noexcept
 {
     try
     {
@@ -1658,7 +1667,7 @@ void* BinaryProbe::Prepare(VkPhysicalDevice physical, const std::vector<VkExtens
     {
         if (probe)
             nr::logf("[mochizuki] pipeline binary probe: maintenance5 %u, pipelineBinaries %u; not probed",
-                 hasMaintenance5.maintenance5, hasBinaries.pipelineBinaries);
+                     hasMaintenance5.maintenance5, hasBinaries.pipelineBinaries);
         return next;
     }
     extensions.push_back(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);

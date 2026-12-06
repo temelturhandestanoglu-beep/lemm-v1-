@@ -8,9 +8,9 @@
 #include <string>
 
 // NR on OpenRR's output (NrImage=output): the network reads RR's finished picture scaled to the render size, which has
-// no jitter in it, and its change comes back on that picture. The change is kept as a log delta on the render grid with a
-// history of its own: reprojected with the game's vectors (Catmull-Rom, so a low rate does not blur it) and blended at a
-// low rate, except where the picture says the history is of something else: the reprojected luminance outside this
+// no jitter in it, and its change comes back on that picture. The change is kept as a log delta on the render grid with
+// a history of its own: reprojected with the game's vectors (Catmull-Rom, so a low rate does not blur it) and blended
+// at a low rate, except where the picture says the history is of something else: the reprojected luminance outside this
 // frame's range around the pixel (a moved edge, a disocclusion) takes this frame's delta, so nothing ghosts. Then it is
 // enlarged to the picture joint bilateral on its luminance. Log as OpenRR's post: an edit scales with its pixel and the
 // sum stays positive.
@@ -93,8 +93,9 @@ struct Options
     float logScale = 100.f;
     float sigma = .08f;
     float alphaStill = .1f, alphaMove = .2f; // history rate, still and from half a render pixel of motion up
-    float clip = 100.f;                       // the past delta's range, in spreads of this frame's around the pixel
-    float reject0 = .25f, reject1 = .75f;       // how far outside the picture's range (log2) the history starts to go, is gone
+    float clip = 100.f;                      // the past delta's range, in spreads of this frame's around the pixel
+    float reject0 = .25f,
+          reject1 = .75f; // how far outside the picture's range (log2) the history starts to go, is gone
 };
 
 // Formats the picture may have here: a typed UAV store on every GPU this runs on. Anything else stays on the other hop.
@@ -140,7 +141,8 @@ class Passes
         if (FAILED(hr))
             throw std::runtime_error("NR on the output: D3D12 error " + std::to_string((UINT) hr));
     }
-    static void Barrier(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_STATES b)
+    static void Barrier(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RESOURCE_STATES a,
+                        D3D12_RESOURCE_STATES b)
     {
         if (!r || a == b)
             return;
@@ -173,8 +175,8 @@ class Passes
         rd.Format = format;
         rd.SampleDesc.Count = 1;
         rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-        Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                              nullptr, IID_PPV_ARGS(&r)));
+        Check(device->CreateCommittedResource(
+            &hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr, IID_PPV_ARGS(&r)));
     }
     void Build()
     {
@@ -217,7 +219,8 @@ class Passes
     D3D12_CPU_DESCRIPTOR_HANDLE Cpu(UINT s, UINT slot) const
     {
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
-        cpu.ptr += SIZE_T(s * kViews + slot) * device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        cpu.ptr += SIZE_T(s * kViews + slot) *
+                   device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         return cpu;
     }
     void Srv(UINT s, UINT slot, ID3D12Resource* r, DXGI_FORMAT format)
@@ -242,7 +245,8 @@ class Passes
         c->SetDescriptorHeaps(1, &hh);
         c->SetComputeRootSignature(root.Get());
         auto table = heap->GetGPUDescriptorHandleForHeapStart();
-        table.ptr += UINT64(used * kViews) * device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        table.ptr +=
+            UINT64(used * kViews) * device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         c->SetComputeRootDescriptorTable(0, table);
         c->SetComputeRoot32BitConstants(1, sizeof(k) / 4, &k, 0);
     }
@@ -288,8 +292,8 @@ class Passes
     // After the network's result (the reduced texture's extent at its top left, NON_PIXEL_SHADER_RESOURCE) for the last
     // Reduce: f is that Reduce's picture, with the game's vectors. Returns the picture with the NR, of outFormat (typed
     // UAV stores, PictureFormat), f's extent, in NON_PIXEL_SHADER_RESOURCE.
-    ID3D12Resource* Compose(ID3D12GraphicsCommandList* c, const AmdPreSr::Frame& f, ID3D12Resource* result, DXGI_FORMAT outFormat,
-                            bool reset, const Options& o = {})
+    ID3D12Resource* Compose(ID3D12GraphicsCommandList* c, const AmdPreSr::Frame& f, ID3D12Resource* result,
+                            DXGI_FORMAT outFormat, bool reset, const Options& o = {})
     {
         const UINT w = k.work[0], h = k.work[1];
         Fit(deltaTex, 1, w, h, kFp16);

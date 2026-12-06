@@ -445,11 +445,14 @@ struct Context
     void DumpRecord(ID3D12Resource* back, D3D12_RESOURCE_STATES backState)
     {
         dumpReadbacks.clear();
-        const std::pair<const char*, ID3D12Resource*> items[] = {
-            { "fi_input", input.Get() },      { "fi_back", back },           { "fi_motion", motion.Get() },
-            { "fi_depth", depth.Get() },      { "fi_flow_sparse", flowSparse.Get() },
-            { "fi_flow_input", flowInput.Get() }, { "fi_flow_scd", flowScd.Get() }, { "fi_flow_held", flowHeld.Get() }
-        };
+        const std::pair<const char*, ID3D12Resource*> items[] = { { "fi_input", input.Get() },
+                                                                  { "fi_back", back },
+                                                                  { "fi_motion", motion.Get() },
+                                                                  { "fi_depth", depth.Get() },
+                                                                  { "fi_flow_sparse", flowSparse.Get() },
+                                                                  { "fi_flow_input", flowInput.Get() },
+                                                                  { "fi_flow_scd", flowScd.Get() },
+                                                                  { "fi_flow_held", flowHeld.Get() } };
         for (auto [name, r] : items)
         {
             if (!r)
@@ -479,8 +482,9 @@ struct Context
             dst.PlacedFootprint = fp;
             cmd->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
             Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_COPY_SOURCE, state);
-            dumpReadbacks.emplace_back(name, rb, std::format("{} {} {} {} {}\n", name, desc.Width, desc.Height,
-                                                             (int) desc.Format, fp.Footprint.RowPitch));
+            dumpReadbacks.emplace_back(name, rb,
+                                       std::format("{} {} {} {} {}\n", name, desc.Width, desc.Height, (int) desc.Format,
+                                                   fp.Footprint.RowPitch));
         }
     }
     void DumpWrite(const std::filesystem::path& dir)

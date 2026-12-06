@@ -170,8 +170,8 @@ static void ReleaseView(VkImageView& view)
 }
 
 static FfxResource ffxGetTextureResource_Vk(FfxFsr2Context* context, VkImage imgVk, VkImageView imageView,
-                                            uint32_t width, uint32_t height, VkFormat imgFormat,
-                                            const wchar_t* name, FfxResourceStates state)
+                                            uint32_t width, uint32_t height, VkFormat imgFormat, const wchar_t* name,
+                                            FfxResourceStates state)
 {
     auto result = o_ffxGetTextureResource_Vk(context, imgVk, imageView, width, height, imgFormat, name, state);
 
@@ -499,8 +499,8 @@ static FfxErrorCode ContextDispatch_Vk(PFN_ffxFsr2ContextDispatch original, FfxF
     params->Set(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height, dispatchDescription->renderSize.height);
 
     // Last frame's views: a mask missing this frame must not leave a freed view behind (RDR2 pause menu double free)
-    for (auto view : { &depthImageView, &expImageView, &biasImageView, &colorImageView, &mvImageView,
-                       &outputImageView, &fsrReactiveView, &fsrTransparencyView })
+    for (auto view : { &depthImageView, &expImageView, &biasImageView, &colorImageView, &mvImageView, &outputImageView,
+                       &fsrReactiveView, &fsrTransparencyView })
     {
         ReleaseView(*view);
     }

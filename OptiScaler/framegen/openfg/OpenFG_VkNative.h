@@ -1,9 +1,9 @@
 #pragma once
 
 // OpenFG on a Vulkan game's own swapchain without an upscaler ([FrameGen] OpenFGVulkanNative): FSRFG_Vk wraps the
-// game's swapchain from its vkCreateSwapchainKHR (as with OpenFGVulkan), and at each present the frame's guides are made
-// on the game's queue from the image the game presents, before final-image NR changes it (as on D3D12), then given to
-// the FG output as its motion and depth. The present waits for them instead of the game's semaphores.
+// game's swapchain from its vkCreateSwapchainKHR (as with OpenFGVulkan), and at each present the frame's guides are
+// made on the game's queue from the image the game presents, before final-image NR changes it (as on D3D12), then given
+// to the FG output as its motion and depth. The present waits for them instead of the game's semaphores.
 
 #include <vulkan/vulkan.h>
 

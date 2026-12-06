@@ -127,9 +127,8 @@ void F5Flow::Reset()
     cutRecorded_ = false;
 }
 
-bool F5Flow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colour, DXGI_FORMAT format,
-                    ID3D12Resource* depth, bool depthReversed, ID3D12Resource* motion, UINT width, UINT height,
-                    const Settings& settings)
+bool F5Flow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colour, DXGI_FORMAT format, ID3D12Resource* depth,
+                    bool depthReversed, ID3D12Resource* motion, UINT width, UINT height, const Settings& settings)
 {
     if (!ready_ || failed_ || !list || !colour || !motion || !width || !height)
         return false;

@@ -394,13 +394,20 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     if (only.empty() && wanted == 2 && ImGui::TreeNode("Fast mode options"))
     {
         static constexpr std::string_view keys[] = {
-            "MochizukiRenoFastMethod",           "MochizukiRenoFastExtrapolationPasses",
-            "MochizukiRenoFastFeedbackPasses",   "MochizukiRenoFastHybridPasses",
-            "MochizukiRenoFastExtrapolationHaloLimit", "MochizukiRenoFastFeedbackHaloLimit",
-            "MochizukiRenoFastHybridHaloLimit",  "MochizukiRenoFastExtrapolationFine",
-            "MochizukiRenoFastFeedbackFine",     "MochizukiRenoFastHybridFine",
-            "MochizukiRenoFastEditStrength",     "MochizukiRenoFastInterleavedPasses",
-            "MochizukiRenoFastInterleavedPreset", "MochizukiRenoFastInterleavedDepth",
+            "MochizukiRenoFastMethod",
+            "MochizukiRenoFastExtrapolationPasses",
+            "MochizukiRenoFastFeedbackPasses",
+            "MochizukiRenoFastHybridPasses",
+            "MochizukiRenoFastExtrapolationHaloLimit",
+            "MochizukiRenoFastFeedbackHaloLimit",
+            "MochizukiRenoFastHybridHaloLimit",
+            "MochizukiRenoFastExtrapolationFine",
+            "MochizukiRenoFastFeedbackFine",
+            "MochizukiRenoFastHybridFine",
+            "MochizukiRenoFastEditStrength",
+            "MochizukiRenoFastInterleavedPasses",
+            "MochizukiRenoFastInterleavedPreset",
+            "MochizukiRenoFastInterleavedDepth",
         };
         for (const auto key : keys)
             MochizukiRenoGroup(config, 2, key);
@@ -498,7 +505,8 @@ static void MochizukiNetworkControls(Config* config)
     const auto data = Util::DllPath().parent_path() / L"dlssnr-amd";
     const bool smallModel = std::filesystem::exists(data / L"dlssnr-small.bin", ec);
     const bool experimentalFiles =
-        smallModel && std::filesystem::exists(data / L"aco" / L"small-optimized" / L"shaders" / L"fixed-attention.txt", ec);
+        smallModel &&
+        std::filesystem::exists(data / L"aco" / L"small-optimized" / L"shaders" / L"fixed-attention.txt", ec);
     const bool optimizedFiles = std::filesystem::exists(data / L"aco" / L"optimized" / L"dlssnr-optimized.delta", ec);
 
     const bool int4 = config->MochizukiInt4.value_or_default();
@@ -512,16 +520,19 @@ static void MochizukiNetworkControls(Config* config)
         const char* why; // null: it can run here
     };
     const Choice choices[] = {
-        { "CC_SMALL_FP8", smallModel ? nullptr : "Needs dlssnr-amd\\dlssnr-small.bin, the model of NVIDIA's 310.9.16 DLL." },
-        { "CC_SMALL_FP8_OPTIMIZED", fp16Net             ? "Runs FP8 matrices, which only an RX 9000 has."
-                                    : !aco              ? "Needs ACO machine code (Performance and advanced)."
-                                    : !experimentalFiles ? "Needs dlssnr-amd\\aco\\small-optimized and the 310.9.16 model."
-                                                         : nullptr },
+        { "CC_SMALL_FP8",
+          smallModel ? nullptr : "Needs dlssnr-amd\\dlssnr-small.bin, the model of NVIDIA's 310.9.16 DLL." },
+        { "CC_SMALL_FP8_OPTIMIZED", fp16Net ? "Runs FP8 matrices, which only an RX 9000 has."
+                                    : !aco  ? "Needs ACO machine code (Performance and advanced)."
+                                    : !experimentalFiles
+                                        ? "Needs dlssnr-amd\\aco\\small-optimized and the 310.9.16 model."
+                                        : nullptr },
         { "CC_SILVER_AARDWOLD", nullptr },
-        { "CC_SILVER_AARDWOLD_OPTIMIZED", fp16Net         ? "Made for the RX 9000 only."
-                                          : !aco          ? "Needs ACO machine code (Performance and advanced)."
-                                          : !optimizedFiles ? "Needs dlssnr-amd\\aco\\optimized (update the game in the installer)."
-                                                            : nullptr },
+        { "CC_SILVER_AARDWOLD_OPTIMIZED", fp16Net ? "Made for the RX 9000 only."
+                                          : !aco  ? "Needs ACO machine code (Performance and advanced)."
+                                          : !optimizedFiles
+                                              ? "Needs dlssnr-amd\\aco\\optimized (update the game in the installer)."
+                                              : nullptr },
     };
     if (choices[current].why)
         current = 2; // what actually runs when the chosen one can't
@@ -577,14 +588,13 @@ static void ResetMochizuki(Config* c)
 {
     // The keys the page no longer shows (no effect in the RenoDX stage) go back to their defaults too.
     Unset(c->MochizukiHistoryStrength, c->MochizukiStabilizerStrength, c->MochizukiStabilizerThreshold,
-          c->MochizukiInt4, c->MochizukiOptimizedLayers, c->MochizukiOriginalModel, c->MochizukiExperimental, c->MochizukiSmallOptimizedLayers, c->MochizukiCascadeDetail,
-          c->MochizukiAntiHalo,
-          c->MochizukiJitterHistory, c->MochizukiAntiHaloStrength, c->MochizukiPassEstimate, c->MochizukiApplyModel,
-          c->MochizukiUseDepth, c->MochizukiDynamicResolution, c->MochizukiPreprocess, c->MochizukiPreprocessExposure,
+          c->MochizukiInt4, c->MochizukiOptimizedLayers, c->MochizukiOriginalModel, c->MochizukiExperimental,
+          c->MochizukiSmallOptimizedLayers, c->MochizukiCascadeDetail, c->MochizukiAntiHalo, c->MochizukiJitterHistory,
+          c->MochizukiAntiHaloStrength, c->MochizukiPassEstimate, c->MochizukiApplyModel, c->MochizukiUseDepth,
+          c->MochizukiDynamicResolution, c->MochizukiPreprocess, c->MochizukiPreprocessExposure,
           c->MochizukiPreprocessBias, c->MochizukiPreprocessCurve, c->MochizukiPreprocessContrast,
-          c->MochizukiPreprocessSaturation, c->MochizukiLayerMode, c->MochizukiNoiseEveryFrame,
-          c->MochizukiStyleGrade, c->MochizukiStyleGradeAcceleration, c->MochizukiHistoryPrecision,
-          c->MochizukiPreprocessInverse);
+          c->MochizukiPreprocessSaturation, c->MochizukiLayerMode, c->MochizukiNoiseEveryFrame, c->MochizukiStyleGrade,
+          c->MochizukiStyleGradeAcceleration, c->MochizukiHistoryPrecision, c->MochizukiPreprocessInverse);
 #define MZR_F(name, def, lo, hi, group, label, member, help) Unset(c->name);
 #define MZR_U MZR_F
 #define MZR_B MZR_F
@@ -655,11 +665,10 @@ template <class Reset> static void ResetAllButton(const char* runtime, Config* c
 // without NR (or on the previous network) meanwhile, so say so where the cost will appear.
 static void MochizukiBuildProgress(Config* config, uint32_t network)
 {
-    if (MochizukiNrInfo info {}; config->DlssNrEnabled.value_or_default() &&
-                                 DlssNr::Backend::LmxxfBackend::MochizukiInfo(info) && info.building)
+    if (MochizukiNrInfo info {};
+        config->DlssNrEnabled.value_or_default() && DlssNr::Backend::LmxxfBackend::MochizukiInfo(info) && info.building)
     {
-        const bool fields =
-            info.struct_size >= offsetof(MochizukiNrInfo, build_total) + sizeof info.build_total;
+        const bool fields = info.struct_size >= offsetof(MochizukiNrInfo, build_total) + sizeof info.build_total;
         const uint32_t stage = fields ? info.build_stage : 0;
         // Planning and the weights are quick; the pipelines are most of a build.
         float progress = stage <= 1 || stage == 6 ? 0.02f : stage == 2 ? 0.05f : stage == 3 ? 0.10f : 0.98f;
@@ -697,10 +706,7 @@ static void MochizukiBuildProgress(Config* config, uint32_t network)
 
 // RDNA2 network: the settings Rdna2NrRuntime.dll reads once at game start, from [nr] in Rdna2NrRuntime.ini next to
 // OptiScaler. They apply from the next launch, like NrBackend.
-static std::filesystem::path Rdna2IniPath()
-{
-    return Util::DllPath().parent_path() / L"Rdna2NrRuntime.ini";
-}
+static std::filesystem::path Rdna2IniPath() { return Util::DllPath().parent_path() / L"Rdna2NrRuntime.ini"; }
 
 static std::string Rdna2IniRead(const char* key, const char* fallback)
 {
@@ -745,20 +751,23 @@ static void Rdna2NetworkSection()
 {
     static bool saved = false;
     static constexpr const char* vitValues[] = { "1", "0", "2", "3", "4" };
-    static constexpr const char* vitNames[] = { "Off (cleanest)", "Per model (default)", "Every 2nd job", "Every 3rd job",
-                                                "Every 4th job" };
-    static constexpr const char* resValues[] = { "auto", "3840x2160", "2560x1440", "1920x1080", "1707x960", "1280x720" };
-    static constexpr const char* resNames[] = { "Auto (output size)", "3840 x 2160", "2560 x 1440", "1920 x 1080",
-                                                "1707 x 960", "1280 x 720" };
+    static constexpr const char* vitNames[] = { "Off (cleanest)", "Per model (default)", "Every 2nd job",
+                                                "Every 3rd job", "Every 4th job" };
+    static constexpr const char* resValues[] = {
+        "auto", "3840x2160", "2560x1440", "1920x1080", "1707x960", "1280x720"
+    };
+    static constexpr const char* resNames[] = { "Auto (output size)", "3840 x 2160", "2560 x 1440",
+                                                "1920 x 1080",        "1707 x 960",  "1280 x 720" };
     static constexpr const char* layoutNames[] = { "Hybrid (recommended)", "Classic" };
     static constexpr const char* splitNames[] = { "Off", "2 frames (recommended)", "3 frames (more FPS)" };
 
     if (auto section = ScopedCollapsingHeader("RDNA2 network##rdna2section"); section.IsHeaderOpen())
     {
         size_t vit = Rdna2IndexOf(Rdna2IniRead("vit_every", "0"), vitValues, std::size(vitValues), 1);
-        if (Rdna2Combo("ViT skip", vit, vitNames, std::size(vitNames),
-                       "Reuses the vision transformer's previous result on the jobs in between: faster, slightly less"
-                       "\nexact. Off runs it on every job for the cleanest picture. Per model is the runtime's default."))
+        if (Rdna2Combo(
+                "ViT skip", vit, vitNames, std::size(vitNames),
+                "Reuses the vision transformer's previous result on the jobs in between: faster, slightly less"
+                "\nexact. Off runs it on every job for the cleanest picture. Per model is the runtime's default."))
         {
             Rdna2IniWrite("vit_every", vitValues[vit]);
             saved = true;
@@ -799,7 +808,8 @@ static void Rdna2NetworkSection()
         size_t split = 0;
         ImGui::BeginDisabled();
         Rdna2Combo("Split network", split, splitNames, std::size(splitNames),
-                   "Not available yet: spreading the network over several frames caused quality problems.\nIt will be added in a later version.");
+                   "Not available yet: spreading the network over several frames caused quality problems.\nIt will be "
+                   "added in a later version.");
         ImGui::EndDisabled();
         ImGui::TextDisabled("Coming in a later version (quality problems).");
 
@@ -958,8 +968,7 @@ static void Daniel010Controls(Config* config)
     HelpMarker("Passes: how many times the network runs on its own result, each at full cost."
                "\nStructure and tone: the host's own intensities, 1 and 0 by default.");
     if (changed && !Daniel010::ApplySettings())
-        ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s",
-                           "Saved; the host takes it once it has started.");
+        ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s", "Saved; the host takes it once it has started.");
 }
 
 // The Basic page: the few settings people change from game to game. Every one of them is also on the Neural page,
@@ -1364,20 +1373,22 @@ void RenderMenu(Config* config, float menuResScale)
             else if (network == 3 && MochizukiInt8())
             {
                 ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "RX 6000 (experimental, INT8 network)");
-                HelpMarker("The RX 6000 has neither FP8 nor matrix units, so this runs the RX 7000's network"
-                           "\nwith most of its matrices worked out in 8-bit integer dot products: about a tenth faster"
-                           "\nthan its FP16 form, still much slower than on an RX 9000 or RX 7000. The FP16 form is"
-                           "\nunder Performance and advanced."
-                           "\nExperimental: if the picture looks wrong or the game stutters, turn NR off and report it.");
+                HelpMarker(
+                    "The RX 6000 has neither FP8 nor matrix units, so this runs the RX 7000's network"
+                    "\nwith most of its matrices worked out in 8-bit integer dot products: about a tenth faster"
+                    "\nthan its FP16 form, still much slower than on an RX 9000 or RX 7000. The FP16 form is"
+                    "\nunder Performance and advanced."
+                    "\nExperimental: if the picture looks wrong or the game stutters, turn NR off and report it.");
             }
             else if (network == 3)
             {
                 ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "RX 6000 (experimental, FP16 network)");
-                HelpMarker("The RX 6000 has neither FP8 nor matrix units, so this runs the RX 7000's FP16"
-                           "\nnetwork with its matrices worked out in ordinary FP16 dot products: much slower"
-                           "\nthan on an RX 9000 or RX 7000, and about 2 GB more VRAM at 1080p. Every pipeline"
-                           "\nwas compiled once apart from the game before the first build."
-                           "\nExperimental: if the picture looks wrong or the game stutters, turn NR off and report it.");
+                HelpMarker(
+                    "The RX 6000 has neither FP8 nor matrix units, so this runs the RX 7000's FP16"
+                    "\nnetwork with its matrices worked out in ordinary FP16 dot products: much slower"
+                    "\nthan on an RX 9000 or RX 7000, and about 2 GB more VRAM at 1080p. Every pipeline"
+                    "\nwas compiled once apart from the game before the first build."
+                    "\nExperimental: if the picture looks wrong or the game stutters, turn NR off and report it.");
             }
             else if (network)
             {
@@ -1395,7 +1406,9 @@ void RenderMenu(Config* config, float menuResScale)
             // upscaling, above, is upstream's Present. Read once, at the first frame: changing it needs a restart.
             {
                 const std::string placementKey = config->MochizukiPlacement.value_or_default();
-                int placement = !_stricmp(placementKey.c_str(), "after") ? 1 : !_stricmp(placementKey.c_str(), "present") ? 2 : 0;
+                int placement = !_stricmp(placementKey.c_str(), "after")     ? 1
+                                : !_stricmp(placementKey.c_str(), "present") ? 2
+                                                                             : 0;
                 static const int startedWith = placement;
                 if (ImGui::Combo("Processing point", &placement,
                                  "Before the upscaler\0After the upscaler\0At Present (finished picture)\0"))
@@ -1405,7 +1418,8 @@ void RenderMenu(Config* config, float menuResScale)
                     ImGui::SameLine();
                     ImGui::TextColored(ImVec4(1.f, 0.8f, 0.f, 1.f), "(save and restart)");
                 }
-                else if (placement && DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::BeforeSr)
+                else if (placement &&
+                         DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::BeforeSr)
                     ImGui::TextColored(warning, "This route runs NR before the upscaler.");
                 HelpMarker("With an upscaler, on a native D3D12 game. Without one, NR without upscaling above is At"
                            "\nPresent. The D3D11, Vulkan and D3D9 routes run before the upscaler."
@@ -1570,8 +1584,9 @@ void RenderMenu(Config* config, float menuResScale)
                 bool hist16 = config->MochizukiHistoryPrecision.value_or_default() != 32;
                 if (ImGui::Checkbox("16-bit history", &hist16))
                     config->MochizukiHistoryPrecision = hist16 ? 16u : 32u;
-                HelpMarker("The network's history in RGBA16F, as NVIDIA's DLL keeps it (half the memory). Off keeps"
-                           "\nRGBA32F, the picture before. An RX 9000 with ACO off keeps 32-bit. Rebuilds the network.");
+                HelpMarker(
+                    "The network's history in RGBA16F, as NVIDIA's DLL keeps it (half the memory). Off keeps"
+                    "\nRGBA32F, the picture before. An RX 9000 with ACO off keeps 32-bit. Rebuilds the network.");
                 bool noise = config->MochizukiNoiseEveryFrame.value_or_default();
                 if (ImGui::Checkbox("Vary noise without motion vectors", &noise))
                     config->MochizukiNoiseEveryFrame = noise;
@@ -1609,19 +1624,21 @@ void RenderMenu(Config* config, float menuResScale)
                 const std::string acoOff = MenuLocale::Printf(
                     "Not on this install: dlssnr-amd\\%s is missing, so the driver compiles\nthe %s network.",
                     rx6000 ? "aco-gfx103x" : "aco-gfx11", card);
-                HelpMarker(!acoFiles ? acoOff.c_str()
-                           : rx6000 ? "On the RX 6000: runs ACO's gfx10.3 machine code when dlssnr-amd\\aco-gfx103x is"
-                                      "\ninstalled (experimental); without it, or with this off, the driver compiles the"
-                                      "\nnetwork. Save Settings and start the game again to apply it."
-                           : fp16Net ? "On the RX 7000: ACO's machine code runs the kernels where it is faster, while the"
-                                       "\nnetwork is between 1152x648 and 2560x1440; the driver compiles the rest. Off: the"
-                                       "\ndriver compiles the whole network, slower, useful to rule ACO out when something"
-                                       "\nlooks wrong. Save Settings and start the game again to apply it."
-                                 : "Runs the network as machine code made in advance by ACO, the Linux driver's compiler,"
-                                   "\ninstead of compiling it with AMD's Windows one: about a fifth faster, the same picture."
-                                   "\nCC_SMALL_FP8_OPTIMIZED and CC_SILVER_AARDWOLD_OPTIMIZED need it. Tested by its"
-                                   "\nauthor on AMD Software 26.9.2 only; if the game crashes or the picture is wrong, turn"
-                                   "\nit off. Save Settings and start the game again to apply it.");
+                HelpMarker(
+                    !acoFiles ? acoOff.c_str()
+                    : rx6000  ? "On the RX 6000: runs ACO's gfx10.3 machine code when dlssnr-amd\\aco-gfx103x is"
+                                "\ninstalled (experimental); without it, or with this off, the driver compiles the"
+                                "\nnetwork. Save Settings and start the game again to apply it."
+                    : fp16Net
+                        ? "On the RX 7000: ACO's machine code runs the kernels where it is faster, while the"
+                          "\nnetwork is between 1152x648 and 2560x1440; the driver compiles the rest. Off: the"
+                          "\ndriver compiles the whole network, slower, useful to rule ACO out when something"
+                          "\nlooks wrong. Save Settings and start the game again to apply it."
+                        : "Runs the network as machine code made in advance by ACO, the Linux driver's compiler,"
+                          "\ninstead of compiling it with AMD's Windows one: about a fifth faster, the same picture."
+                          "\nCC_SMALL_FP8_OPTIMIZED and CC_SILVER_AARDWOLD_OPTIMIZED need it. Tested by its"
+                          "\nauthor on AMD Software 26.9.2 only; if the game crashes or the picture is wrong, turn"
+                          "\nit off. Save Settings and start the game again to apply it.");
                 if (rx6000)
                 {
                     bool int8 = config->MochizukiRdna2Int8.value_or_default();
@@ -1721,8 +1738,7 @@ void RenderMenu(Config* config, float menuResScale)
             const bool haveVer = ver && *ver;
             HGap(0.12f);
             ImGui::TextDisabled("%s", haveVer ? ver : "pass1?");
-            HelpMarker(haveVer ? "NR runtime: danielblnc (DLSS-NR-on-AMD)."
-                               : "NR runtime: pass1 not identified yet.");
+            HelpMarker(haveVer ? "NR runtime: danielblnc (DLSS-NR-on-AMD)." : "NR runtime: pass1 not identified yet.");
             ResetAllButton("danielblnc", config, ResetDaniel);
         }
 
@@ -1903,13 +1919,12 @@ void RenderMenu(Config* config, float menuResScale)
                 if (ImGui::Combo("Processing point", &placement, "Before Super Resolution\0After the finished frame\0"))
                     config->DlssNrApplyAfterRR = (placement != 0);
 
-                HelpMarker(placement == 0
-                               ? "The model is handed the render-resolution frame the upscaler is about to"
-                                 "\nread, so the percentage below is of that render resolution. The upscaler"
-                                 "\nthen enlarges the model\'s work along with everything else."
-                               : "The model is handed the finished frame, and the percentage below is of"
-                                 "\nthat frame: at 50% a 4K picture is reduced to 1080p, the model runs on"
-                                 "\nit, and its answer is enlarged back to fill the frame.");
+                HelpMarker(placement == 0 ? "The model is handed the render-resolution frame the upscaler is about to"
+                                            "\nread, so the percentage below is of that render resolution. The upscaler"
+                                            "\nthen enlarges the model\'s work along with everything else."
+                                          : "The model is handed the finished frame, and the percentage below is of"
+                                            "\nthat frame: at 50% a 4K picture is reduced to 1080p, the model runs on"
+                                            "\nit, and its answer is enlarged back to fill the frame.");
 
                 // One slider, bound to whichever placement is live. The two keep separate values, so
                 // switching back and forth does not make you retune each time.
@@ -1995,7 +2010,8 @@ void RenderMenu(Config* config, float menuResScale)
                 // Superfast is Fast on a runtime before 0.9.0.
                 int quality = config->AmdQuality.value_or_default();
                 quality = !hasSuperfast && quality == 2 ? 0 : std::clamp(quality, 0, hasSuperfast ? 2 : 1);
-                if (ImGui::Combo("DLSS 5 mode", &quality, hasSuperfast ? "Fast\0Quality\0Superfast\0" : "Fast\0Quality\0"))
+                if (ImGui::Combo("DLSS 5 mode", &quality,
+                                 hasSuperfast ? "Fast\0Quality\0Superfast\0" : "Fast\0Quality\0"))
                     config->AmdQuality = quality;
                 ImGui::EndDisabled();
                 if (hasSuperfast)

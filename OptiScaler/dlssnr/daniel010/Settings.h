@@ -55,7 +55,9 @@ inline std::string GameSettings(NrSettings raw)
            "[Compatibility]\r\nGpuSpoof=Off\r\n"
            "[DLSS-NR]\r\nModel="
         << nr.model << "\r\nQuality="
-        << (nr.quality == "reference" ? "Reference" : nr.quality == "superfast" ? "Superfast" : "Fast")
+        << (nr.quality == "reference"   ? "Reference"
+            : nr.quality == "superfast" ? "Superfast"
+                                        : "Fast")
         << "\r\nPasses=" << nr.passes << "\r\nStructureIntensity=" << std::setprecision(6) << nr.structure
         << "\r\nToneIntensity=" << nr.tone << "\r\n";
     return out.str();

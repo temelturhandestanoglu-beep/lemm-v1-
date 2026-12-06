@@ -246,9 +246,9 @@ NVSDK_NGX_Result Nvngx_OpenFG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* 
         in.invertedDepth = depthInverted != 0;
         in.reset = reset != 0 && !Config::Instance()->FGSkipReset.value_or_default();
 
-        // MV scale from the game's Streamline constants: DLSSG.MvecScale is that scale times the render size (Cyberpunk:
-        // (1280, 720) for (1, 1)), the image broke with it. The matrices are the same on both (test 3); the Streamline
-        // ones are taken with the scale, the NGX ones only when the game sets no constants.
+        // MV scale from the game's Streamline constants: DLSSG.MvecScale is that scale times the render size
+        // (Cyberpunk: (1280, 720) for (1, 1)), the image broke with it. The matrices are the same on both (test 3); the
+        // Streamline ones are taken with the scale, the NGX ones only when the game sets no constants.
         void* ngxClipToPrevClip = nullptr;
         void* ngxPrevClipToClip = nullptr;
         InParameters->Get("DLSSG.ClipToPrevClip", &ngxClipToPrevClip);
@@ -325,7 +325,8 @@ NVSDK_NGX_Result Nvngx_OpenFG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* 
         const int picked = picker.Update(s);
 
         if (picked != s.currentCount)
-            LOG_DEBUG("OpenFG Dynamic MFG: {}X (real frame {:.2f} ms, target {:.0f} fps)", picked + 1, s.frameMs, target);
+            LOG_DEBUG("OpenFG Dynamic MFG: {}X (real frame {:.2f} ms, target {:.0f} fps)", picked + 1, s.frameMs,
+                      target);
 
         OpenFG::PacerSetFrames((uint32_t) std::max(picked, 1));
     }
@@ -361,13 +362,13 @@ NVSDK_NGX_Result Nvngx_OpenFG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* 
         }
         else if (++h->ownMisses % 300 == 1)
         {
-            LOG_WARN("OpenFG: 4X+ frame not handed to the pacer ({} so far), Streamline presents it as 2X", h->ownMisses);
+            LOG_WARN("OpenFG: 4X+ frame not handed to the pacer ({} so far), Streamline presents it as 2X",
+                     h->ownMisses);
         }
     }
 
-    const bool generated =
-        ownMade ||
-        OpenFG::GenerateIndexed(InCmdList, h->slot, index, count, backbuffer, BackbufferState, output, OutputState);
+    const bool generated = ownMade || OpenFG::GenerateIndexed(InCmdList, h->slot, index, count, backbuffer,
+                                                              BackbufferState, output, OutputState);
 
     // Not running: Streamline presents its generated slot all the same, so it gets the real frame again. Telling
     // Streamline mid-session that FG is gone, or failing the call, are paths no game was tried with; a repeated frame
@@ -395,7 +396,9 @@ NVSDK_NGX_Result Nvngx_OpenFG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* 
     // A slow Evaluate holds Streamline's present lock: report it, and calls out of order, once in a while
     const auto t1 = std::chrono::steady_clock::now();
     const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-    const double gapMs = h->lastEval.time_since_epoch().count() ? std::chrono::duration<double, std::milli>(t0 - h->lastEval).count() : 0.0;
+    const double gapMs = h->lastEval.time_since_epoch().count()
+                             ? std::chrono::duration<double, std::milli>(t0 - h->lastEval).count()
+                             : 0.0;
     h->lastEval = t1;
     h->maxCpuMs = std::max(h->maxCpuMs, ms);
 
@@ -409,8 +412,8 @@ NVSDK_NGX_Result Nvngx_OpenFG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* 
     if (h->verbose > 0)
     {
         --h->verbose;
-        LOG_INFO("OpenFG call {}: index {} of {}, {:.2f} ms here, {:.1f} ms since the last call", h->evals, index, count,
-                 ms, gapMs);
+        LOG_INFO("OpenFG call {}: index {} of {}, {:.2f} ms here, {:.1f} ms since the last call", h->evals, index,
+                 count, ms, gapMs);
     }
 
     if (h->evals % 1000 == 0)

@@ -6,7 +6,8 @@
 // Order:
 //   runtime: [DanielMFG] RuntimePath, else <OptiScaler.dll folder>\DanielMFG\runtime, else the NeuralHub installer's
 //            HKCU\Software\Danielblnc\NeuralHub RuntimePath.
-//   data:    [DanielMFG] DataPath, else <OptiScaler.dll folder>\DanielMFG\data, else <StorePath>\data from the same key.
+//   data:    [DanielMFG] DataPath, else <OptiScaler.dll folder>\DanielMFG\data, else <StorePath>\data from the same
+//   key.
 //            A data folder counts only when its index.ini names a valid [nr] model inside it.
 // An explicit path is authoritative: a bad one never falls through to another installation.
 #include <cstdint>

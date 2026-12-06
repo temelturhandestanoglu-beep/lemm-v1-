@@ -126,10 +126,10 @@ IFGNvngx* Nvngx_FG::getProvider()
 
         LOG_ERROR("Nvngx FG provider {} is not available and can't fallback", formatProvider(selectedProvider));
         const auto missing = formatProvider(selectedProvider);
-        ImGui::InsertNotification({ ImGuiToastType::Error, 20000,
-                                    std::vformat(MenuLocale::Text("{} is not available and can't fallback"),
-                                                 std::make_format_args(missing))
-                                        .c_str() });
+        ImGui::InsertNotification(
+            { ImGuiToastType::Error, 20000,
+              std::vformat(MenuLocale::Text("{} is not available and can't fallback"), std::make_format_args(missing))
+                  .c_str() });
 
         Config::Instance()->FGNvngxReplacement.set_volatile_value(FGNvngxReplacement::None);
         State::Instance().activeFgNvngx = FGNvngxReplacement::None;

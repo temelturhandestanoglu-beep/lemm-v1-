@@ -35,8 +35,10 @@ const F5LowShaderBytecode::Shader* Compile(const char* entry, std::string* error
 
 TrustMaskDx12::~TrustMaskDx12()
 {
-    if(_nrTrust) _nrTrust->Release();
-    if(_nrExposureTrust) _nrExposureTrust->Release();
+    if (_nrTrust)
+        _nrTrust->Release();
+    if (_nrExposureTrust)
+        _nrExposureTrust->Release();
     ReleaseTextures();
 
     for (ID3D12PipelineState** pso :
@@ -97,7 +99,9 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
     ID3DBlob* serialized = nullptr;
     ID3DBlob* messages = nullptr;
 
-    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustSerializeRoot, [&] { return D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &messages); })))
+    if (FAILED(LmvEvidence::HResult(
+            LmvEvidence::Site::TrustSerializeRoot, [&]
+            { return D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &messages); })))
     {
         _error = "serializing the root signature";
         if (messages != nullptr)
@@ -105,8 +109,13 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
         return false;
     }
 
-    const HRESULT rootResult = LmvEvidence::HResult(LmvEvidence::Site::TrustCreateRoot, [&] { return device->CreateRootSignature(0, serialized->GetBufferPointer(),
-                                                           serialized->GetBufferSize(), IID_PPV_ARGS(&_rootSignature)); });
+    const HRESULT rootResult = LmvEvidence::HResult(LmvEvidence::Site::TrustCreateRoot,
+                                                    [&]
+                                                    {
+                                                        return device->CreateRootSignature(
+                                                            0, serialized->GetBufferPointer(),
+                                                            serialized->GetBufferSize(), IID_PPV_ARGS(&_rootSignature));
+                                                    });
     serialized->Release();
 
     if (messages != nullptr)
@@ -127,10 +136,12 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
 
     for (const Entry& entry : { Entry { "DepthProxy", &_depthProxy, 1 }, Entry { "ClearCounter", &_clearCounter, 2 },
                                 Entry { "Trust", &_trust, 3 }, Entry { "CopyFlow", &_copyFlow, 4 },
-                                Entry { "GuideDepth", &_guideDepthPso, 5 }, Entry { "GuideMotion", &_guideMotionPso, 6 },
-                                Entry { "Uncover", &_uncoverPso, 7 } })
+                                Entry { "GuideDepth", &_guideDepthPso, 5 },
+                                Entry { "GuideMotion", &_guideMotionPso, 6 }, Entry { "Uncover", &_uncoverPso, 7 } })
     {
-        const auto* code = LmvEvidence::Lookup(LmvEvidence::Site::TrustBytecode, [&] { return Compile(entry.name, &_error); }, LmvEvidence::Role(entry.evidenceRole));
+        const auto* code = LmvEvidence::Lookup(
+            LmvEvidence::Site::TrustBytecode, [&] { return Compile(entry.name, &_error); },
+            LmvEvidence::Role(entry.evidenceRole));
 
         if (code == nullptr)
             return false;
@@ -139,7 +150,10 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
         pso.pRootSignature = _rootSignature;
         pso.CS = { code->GetBufferPointer(), code->GetBufferSize() };
 
-        const HRESULT hr = LmvEvidence::HResult(LmvEvidence::Site::TrustCreatePipeline, [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(entry.target)); }, LmvEvidence::Role(entry.evidenceRole));
+        const HRESULT hr = LmvEvidence::HResult(
+            LmvEvidence::Site::TrustCreatePipeline,
+            [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(entry.target)); },
+            LmvEvidence::Role(entry.evidenceRole));
         code->Release();
 
         if (FAILED(hr))
@@ -151,19 +165,24 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
 
     // Unsupported SM6 drivers keep the original shader. Never disable F5/FG
     // because an optional NR history guard could not be created.
-    D3D12_COMPUTE_PIPELINE_STATE_DESC nrPso{};
-    nrPso.pRootSignature=_rootSignature;
-    nrPso.CS={NrTrustShader::Bytecode,sizeof(NrTrustShader::Bytecode)};
-    (void)LmvEvidence::HResult(LmvEvidence::Site::TrustCreatePipeline, [&] { return device->CreateComputePipelineState(&nrPso,IID_PPV_ARGS(&_nrTrust)); }, LmvEvidence::Role(8));
-    nrPso.CS={NrExposureTrustShader::Bytecode,sizeof(NrExposureTrustShader::Bytecode)};
-    (void)LmvEvidence::HResult(LmvEvidence::Site::TrustCreatePipeline, [&] { return device->CreateComputePipelineState(&nrPso,IID_PPV_ARGS(&_nrExposureTrust)); }, LmvEvidence::Role(9));
+    D3D12_COMPUTE_PIPELINE_STATE_DESC nrPso {};
+    nrPso.pRootSignature = _rootSignature;
+    nrPso.CS = { NrTrustShader::Bytecode, sizeof(NrTrustShader::Bytecode) };
+    (void) LmvEvidence::HResult(
+        LmvEvidence::Site::TrustCreatePipeline,
+        [&] { return device->CreateComputePipelineState(&nrPso, IID_PPV_ARGS(&_nrTrust)); }, LmvEvidence::Role(8));
+    nrPso.CS = { NrExposureTrustShader::Bytecode, sizeof(NrExposureTrustShader::Bytecode) };
+    (void) LmvEvidence::HResult(
+        LmvEvidence::Site::TrustCreatePipeline, [&]
+        { return device->CreateComputePipelineState(&nrPso, IID_PPV_ARGS(&_nrExposureTrust)); }, LmvEvidence::Role(9));
 
     D3D12_DESCRIPTOR_HEAP_DESC heap {};
     heap.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
     heap.NumDescriptors = kDescriptorsPerPass * kPassesPerFrame * kFramesInFlight;
     heap.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 
-    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateHeap, [&] { return device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&_heap)); })))
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateHeap,
+                                    [&] { return device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&_heap)); })))
     {
         _error = "creating the descriptor heap";
         return false;
@@ -185,8 +204,13 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
     buffer.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     buffer.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
-    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateResource, [&] { return device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &buffer,
-                                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&_counter)); })))
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateResource,
+                                    [&]
+                                    {
+                                        return device->CreateCommittedResource(
+                                            &defaultHeap, D3D12_HEAP_FLAG_NONE, &buffer,
+                                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&_counter));
+                                    })))
     {
         _error = "creating the counter";
         return false;
@@ -195,8 +219,13 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
     buffer.Flags = D3D12_RESOURCE_FLAG_NONE;
 
     for (auto& readback : _readback)
-        if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateResource, [&] { return device->CreateCommittedResource(&readHeap, D3D12_HEAP_FLAG_NONE, &buffer,
-                                                   D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback)); })))
+        if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateResource,
+                                        [&]
+                                        {
+                                            return device->CreateCommittedResource(
+                                                &readHeap, D3D12_HEAP_FLAG_NONE, &buffer,
+                                                D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback));
+                                        })))
         {
             _error = "creating a readback buffer";
             return false;
@@ -237,7 +266,8 @@ void TrustMaskDx12::ReleaseTextures()
     _guideInputs = {};
     _guideDispatchList = nullptr;
     _guideDepthValid = false;
-    for (Tex* tex : { &_depth[0], &_depth[1], &_mask[0], &_mask[1], &_flowBefore, &_guideFlow, &_guideDepth, &_guideMotion })
+    for (Tex* tex :
+         { &_depth[0], &_depth[1], &_mask[0], &_mask[1], &_flowBefore, &_guideFlow, &_guideDepth, &_guideMotion })
     {
         if (tex->resource != nullptr)
             tex->resource->Release();
@@ -416,13 +446,13 @@ bool TrustMaskDx12::Dispatch(ID3D12GraphicsCommandList* list, const Inputs& in)
     constants.hasHistory = _haveHistory ? 1 : 0;
     constants.fullPerFlow = in.fullPerFlow;
     constants.revealTolerance = _settings.revealTolerance;
-    constants.depthCount = (uint32_t) (std::min)(in.depthCount, (int) Inputs::kMaxDepths);
+    constants.depthCount = (uint32_t) (std::min) (in.depthCount, (int) Inputs::kMaxDepths);
     constants.debugView = (uint32_t) _settings.debugView;
     // Depth coming or going compares a real depth with the all-far proxy, which would distrust every pixel.
     constants.depthBoth = in.depthCount > 0 && _hadDepth ? 1 : 0;
     constants.sceneCutEnabled = in.sceneCut != nullptr ? 1 : 0;
-    constants.nrLocalConfidence=_settings.nrLocalConfidence && _nrTrust ? 1u : 0u;
-    constants.nrExposureGuard=constants.nrLocalConfidence && _settings.nrExposureGuard && _nrExposureTrust ? 1u : 0u;
+    constants.nrLocalConfidence = _settings.nrLocalConfidence && _nrTrust ? 1u : 0u;
+    constants.nrExposureGuard = constants.nrLocalConfidence && _settings.nrExposureGuard && _nrExposureTrust ? 1u : 0u;
 
     // 1. the depth proxy at the flow's size
     {
@@ -458,7 +488,11 @@ bool TrustMaskDx12::Dispatch(ID3D12GraphicsCommandList* list, const Inputs& in)
         const DXGI_FORMAT formats[8] = { kFlowFormat,  kFlowFormat,           kDepthFormat,
                                          kDepthFormat, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_FLOAT,
                                          kMaskFormat,  DXGI_FORMAT_R32_UINT };
-        Pass(list, constants.nrExposureGuard ? _nrExposureTrust : constants.nrLocalConfidence ? _nrTrust : _trust, srv, formats, _mask[maskWrite], kMaskFormat, groupsX, groupsY, constants);
+        Pass(list,
+             constants.nrExposureGuard     ? _nrExposureTrust
+             : constants.nrLocalConfidence ? _nrTrust
+                                           : _trust,
+             srv, formats, _mask[maskWrite], kMaskFormat, groupsX, groupsY, constants);
     }
 
     // The counter to a readback slot, to be read a few frames on.
@@ -489,7 +523,7 @@ bool TrustMaskDx12::Dispatch(ID3D12GraphicsCommandList* list, const Inputs& in)
                                          _depth[write].resource,
                                          _depth[write].resource,
                                          _depth[write].resource };
-        const DXGI_FORMAT formats[8] = { kFlowFormat, kDepthFormat, kDepthFormat, kDepthFormat,
+        const DXGI_FORMAT formats[8] = { kFlowFormat,  kDepthFormat, kDepthFormat, kDepthFormat,
                                          kDepthFormat, kDepthFormat, kDepthFormat };
         Pass(list, _copyFlow, srv, formats, _flowBefore, kFlowFormat, groupsX, groupsY, constants);
     }
@@ -499,7 +533,8 @@ bool TrustMaskDx12::Dispatch(ID3D12GraphicsCommandList* list, const Inputs& in)
     _maskIndex = maskWrite;
 
     // The newest mask can be read by a pixel shader too (a menu preview).
-    Transition(list, _mask[_maskIndex], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    Transition(list, _mask[_maskIndex],
+               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     _haveHistory = true;
     _hadDepth = in.depthCount > 0;
     // After a Reset the other proxy is another scene's: not a frame before this one.
@@ -513,11 +548,14 @@ bool TrustMaskDx12::BuildGuides(ID3D12GraphicsCommandList* list, const Inputs& i
 {
     _guideInputs = {};
     const auto& prior = _guideDispatchInputs;
-    bool verified = _guideDispatchList==list && prior.flow==in.flow &&
-        prior.flowWidth==in.flowWidth && prior.flowHeight==in.flowHeight &&
-        prior.depthCount==in.depthCount && prior.depthWidth==in.depthWidth && prior.depthHeight==in.depthHeight &&
-        prior.depthFormat==in.depthFormat && prior.depthReversed==in.depthReversed && prior.fullPerFlow==in.fullPerFlow;
-    for(int i=0;i<Inputs::kMaxDepths;++i)if(prior.depths[i]!=in.depths[i])verified=false;
+    bool verified = _guideDispatchList == list && prior.flow == in.flow && prior.flowWidth == in.flowWidth &&
+                    prior.flowHeight == in.flowHeight && prior.depthCount == in.depthCount &&
+                    prior.depthWidth == in.depthWidth && prior.depthHeight == in.depthHeight &&
+                    prior.depthFormat == in.depthFormat && prior.depthReversed == in.depthReversed &&
+                    prior.fullPerFlow == in.fullPerFlow;
+    for (int i = 0; i < Inputs::kMaxDepths; ++i)
+        if (prior.depths[i] != in.depths[i])
+            verified = false;
     _guideDispatchList = nullptr;
     // in.depthCount == 0 still builds a motion-only guide (GuideMotion(), from the flow alone); the depth guide
     // pass is skipped below and GuideDepth() reports null rather than a previous frame's depth.
@@ -549,7 +587,7 @@ bool TrustMaskDx12::BuildGuides(ID3D12GraphicsCommandList* list, const Inputs& i
     constants.depthX = in.depthWidth != 0 ? in.depthWidth : width;
     constants.depthY = in.depthHeight != 0 ? in.depthHeight : height;
     constants.reversed = in.depthReversed ? 1 : 0;
-    constants.depthCount = (uint32_t) (std::min)(in.depthCount, (int) Inputs::kMaxDepths);
+    constants.depthCount = (uint32_t) (std::min) (in.depthCount, (int) Inputs::kMaxDepths);
 
     const uint32_t groupsX = (width + 7) / 8;
     const uint32_t groupsY = (height + 7) / 8;
@@ -590,10 +628,12 @@ bool TrustMaskDx12::BuildGuides(ID3D12GraphicsCommandList* list, const Inputs& i
         uncover.revealTolerance = _settings.revealTolerance;
         uncover.uncoverReach = _settings.uncoverReach;
 
-        ID3D12Resource* const srv[8] = { in.flow, in.flow, _depth[_depthIndex].resource, _depth[1 - _depthIndex].resource,
-                                         in.flow, in.flow, in.flow,                       in.flow };
+        ID3D12Resource* const srv[8] = {
+            in.flow, in.flow, _depth[_depthIndex].resource, _depth[1 - _depthIndex].resource, in.flow, in.flow,
+            in.flow, in.flow
+        };
         const DXGI_FORMAT formats[8] = { kFlowFormat, kFlowFormat, kDepthFormat, kDepthFormat,
-                                         kFlowFormat, kFlowFormat, kFlowFormat, kFlowFormat };
+                                         kFlowFormat, kFlowFormat, kFlowFormat,  kFlowFormat };
         Pass(list, _uncoverPso, srv, formats, _guideFlow, kFlowFormat, (in.flowWidth + 7) / 8, (in.flowHeight + 7) / 8,
              uncover);
         flow = _guideFlow.resource;
@@ -601,7 +641,8 @@ bool TrustMaskDx12::BuildGuides(ID3D12GraphicsCommandList* list, const Inputs& i
 
     {
         // The flow sits in its combined read state between frames; the pass reads it as a texture. By surface it also
-        // reads the depth guide just written (t2) and this frame's depth proxy at the flow's size (t3, left by Dispatch).
+        // reads the depth guide just written (t2) and this frame's depth proxy at the flow's size (t3, left by
+        // Dispatch).
         const bool surface = _settings.guideSurface && _guideDepthValid && _hadDepth;
         constants.guideSurface = surface ? 1 : 0;
 
@@ -614,12 +655,17 @@ bool TrustMaskDx12::BuildGuides(ID3D12GraphicsCommandList* list, const Inputs& i
                                          kFlowFormat, kFlowFormat, kFlowFormat, kFlowFormat };
         Pass(list, _guideMotionPso, srv, formats, _guideMotion, kFlowFormat, groupsX, groupsY, constants);
         // Set beside the successful producer call, using the actual post-Uncover input.
-        _guideInputs = {flow,in.flow,_guideDepthValid ? _guideDepth.resource : nullptr,
-                        _hadDepth ? _depth[_depthIndex].resource : nullptr,width,height,in.flowWidth,in.flowHeight,
-                        (surface ? 1u : 0u) | (flow!=in.flow ? 2u : 0u) |
-                        (_guideDepthValid && _hadDepth ? 4u : 0u) | (in.depthReversed ? 8u : 0u) | (verified ? 16u : 0u)};
+        _guideInputs = { flow,
+                         in.flow,
+                         _guideDepthValid ? _guideDepth.resource : nullptr,
+                         _hadDepth ? _depth[_depthIndex].resource : nullptr,
+                         width,
+                         height,
+                         in.flowWidth,
+                         in.flowHeight,
+                         (surface ? 1u : 0u) | (flow != in.flow ? 2u : 0u) | (_guideDepthValid && _hadDepth ? 4u : 0u) |
+                             (in.depthReversed ? 8u : 0u) | (verified ? 16u : 0u) };
     }
 
     return true;
 }
-

@@ -1055,4 +1055,3 @@ void Smooth(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint3 loca
 }
 )HLSL" F5LOW_CAMERA_MODEL_HLSL;
 } // namespace OpticalFlowHlsl
-

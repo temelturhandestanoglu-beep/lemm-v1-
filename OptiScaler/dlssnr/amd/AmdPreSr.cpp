@@ -48,7 +48,7 @@ namespace crashsnap
 {
 void EnableCrashSnap();
 }
-}
+} // namespace dlssnr
 namespace AmdPreSr
 {
 namespace
@@ -268,7 +268,8 @@ struct BundleV3
     unsigned char rest[0x648 - 0x1d8] {};
 };
 static_assert(sizeof(BundleV3) == 0x648 && offsetof(BundleV3, context) == 0x70 && offsetof(BundleV3, list) == 0x78);
-static_assert(offsetof(BundleV3, colour) == 0x98 && offsetof(BundleV3, depth) == 0xc0 && offsetof(BundleV3, motion) == 0xe8);
+static_assert(offsetof(BundleV3, colour) == 0x98 && offsetof(BundleV3, depth) == 0xc0 &&
+              offsetof(BundleV3, motion) == 0xe8);
 static_assert(offsetof(BundleV3, exposure) == 0x110 && offsetof(BundleV3, mvScale) == 0x1b0);
 static_assert(offsetof(BundleV3, render) == 0x1c0 && offsetof(BundleV3, preExposure) == 0x1d0);
 // The stage context the host's stage dispatcher hands each add-on (size 0x70 version 1): hook point 1 (upscale),
@@ -330,8 +331,8 @@ static void WriteHostFgSettings(const std::filesystem::path& ini, bool fg)
     std::string preset = cfg->HostFgPreset.value_or_default();
     if (preset != "A" && preset != "B" && preset != "C")
         preset = "Auto";
-    const std::string quality = _stricmp(cfg->HostFgQuality.value_or_default().c_str(), "Reference") == 0 ? "Reference"
-                                                                                                            : "Fast";
+    const std::string quality =
+        _stricmp(cfg->HostFgQuality.value_or_default().c_str(), "Reference") == 0 ? "Reference" : "Fast";
     set("FrameGeneration", "Provider", fg ? "DLSS-FG" : "Off");
     set("FrameGeneration", "MultiplierMode", mode);
     set("FrameGeneration", "Multiplier", fixed);
@@ -344,8 +345,9 @@ bool IsNgxHostAddress(const void* address)
 {
     HMODULE h = g_ngxHostModule.load(std::memory_order_acquire);
     HMODULE owner = nullptr;
-    return h && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                                   static_cast<LPCWSTR>(address), &owner) &&
+    return h &&
+           GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              static_cast<LPCWSTR>(address), &owner) &&
            owner == h;
 }
 
@@ -400,10 +402,8 @@ ID3D12CommandList* MatchNgxPendingLists(HMODULE h, const AmdLayout* L, UINT n, I
         *outIndex = -1;
     if (!lists || !n || !h || !L || !L->ngxNotifyChain)
         return nullptr;
-    ID3D12CommandList* srList =
-        L->ngxSrPendingList ? At<ID3D12CommandList* volatile>(h, L->ngxSrPendingList) : nullptr;
-    ID3D12CommandList* rrList =
-        L->ngxRrPendingList ? At<ID3D12CommandList* volatile>(h, L->ngxRrPendingList) : nullptr;
+    ID3D12CommandList* srList = L->ngxSrPendingList ? At<ID3D12CommandList* volatile>(h, L->ngxSrPendingList) : nullptr;
+    ID3D12CommandList* rrList = L->ngxRrPendingList ? At<ID3D12CommandList* volatile>(h, L->ngxRrPendingList) : nullptr;
     if (!srList && !rrList)
         return nullptr;
     ID3D12CommandList* matched = nullptr;
@@ -542,9 +542,9 @@ static void ReportSlowNgxStage(const char* stage, std::chrono::steady_clock::tim
 {
     const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     static std::atomic<long long> lastReport { 0 };
-    const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                         std::chrono::steady_clock::now().time_since_epoch())
-                         .count();
+    const auto now =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count();
     if (ms > 20.0 && now - lastReport.load() > 1000)
     {
         lastReport = now;
@@ -563,8 +563,8 @@ void NgxPresentBefore(IUnknown* swapchain, IUnknown* queueHint)
         g_ngxArm.load(std::memory_order_acquire) != 1)
         return;
     // The host finds a swapchain's queue in the map its CreateSwapChain detour fills, then asks the swapchain itself;
-    // host mode has no such detour, and under Streamline the swapchain answers no GetDevice(ID3D12CommandQueue), so every
-    // present was turned away ("not on our device") and the FG's frame counters never moved. Tell it once per
+    // host mode has no such detour, and under Streamline the swapchain answers no GetDevice(ID3D12CommandQueue), so
+    // every present was turned away ("not on our device") and the FG's frame counters never moved. Tell it once per
     // swapchain, with the queue the game made it on (or the game's render queue).
     static IUnknown* registered = nullptr;
     if (L->swapchainCreated && swapchain != registered)
@@ -577,7 +577,7 @@ void NgxPresentBefore(IUnknown* swapchain, IUnknown* queueHint)
         if (queue)
         {
             reinterpret_cast<void (*)(IUnknown*, IUnknown*)>(reinterpret_cast<std::uintptr_t>(h) +
-                                                            L->swapchainCreated)(queue, swapchain);
+                                                             L->swapchainCreated)(queue, swapchain);
             queue->Release();
             registered = swapchain;
         }
@@ -595,10 +595,11 @@ void NgxPresentBefore(IUnknown* swapchain, IUnknown* queueHint)
         ID3D12Device* queueDevice = nullptr;
         if (auto* queue = At<ID3D12CommandQueue*>(h, L->queue))
             queue->GetDevice(IID_PPV_ARGS(&queueDevice));
-        LOG_WARN("NeuralHub's present stage turned swapchain {:X} away: host queue {:X} on device {:X}, host seeded with "
-                 "device {:X}",
-                 (size_t) swapchain, (size_t) At<ID3D12CommandQueue*>(h, L->queue), (size_t) queueDevice,
-                 (size_t) At<ID3D12Device*>(h, L->device));
+        LOG_WARN(
+            "NeuralHub's present stage turned swapchain {:X} away: host queue {:X} on device {:X}, host seeded with "
+            "device {:X}",
+            (size_t) swapchain, (size_t) At<ID3D12CommandQueue*>(h, L->queue), (size_t) queueDevice,
+            (size_t) At<ID3D12Device*>(h, L->device));
         if (queueDevice)
             queueDevice->Release();
     }
@@ -634,8 +635,7 @@ void NgxPresentAfter(IUnknown* swapchain, HRESULT result)
     context.queue = At<ID3D12CommandQueue*>(h, L->queue);
     context.result = result;
     const auto start = std::chrono::steady_clock::now();
-    reinterpret_cast<void (*)(int, int, void*)>(reinterpret_cast<std::uintptr_t>(h) + L->stageDispatch)(3, 2,
-                                                                                                         &context);
+    reinterpret_cast<void (*)(int, int, void*)>(reinterpret_cast<std::uintptr_t>(h) + L->stageDispatch)(3, 2, &context);
     ReportSlowNgxStage("after", start);
 }
 
@@ -656,10 +656,7 @@ std::string RvaHex(std::uint32_t rva)
     return out + digits;
 }
 
-bool NeuralHubArmOk()
-{
-    return g_ngxArm.load(std::memory_order_acquire) == 1;
-}
+bool NeuralHubArmOk() { return g_ngxArm.load(std::memory_order_acquire) == 1; }
 
 namespace
 {
@@ -689,8 +686,8 @@ bool ArmDlssNgx(HMODULE hostModule, const AmdLayout* L, const char* tag,
             Sleep(10);
         if (*slot == nullptr)
         {
-            log("AMD NGX arm: " + name + ": host services never wrote the GetState slot " +
-                RvaHex(L->ngxPublishSlot) + "; publish failed");
+            log("AMD NGX arm: " + name + ": host services never wrote the GetState slot " + RvaHex(L->ngxPublishSlot) +
+                "; publish failed");
         }
         else
         {
@@ -698,12 +695,12 @@ bool ArmDlssNgx(HMODULE hostModule, const AmdLayout* L, const char* tag,
             // It writes the published queue (0x1a15628), the wait state (0x1a15620) and
             // ngxPresentFlag (0x1a15630 = the seeded device is set), while the CreateFeature-once
             // functions read exactly that dword at state+0x208.
-            auto* publish = *reinterpret_cast<void* (__fastcall* volatile*)()>(slot);
+            auto* publish = *reinterpret_cast<void*(__fastcall* volatile*) ()>(slot);
             void* state = publish();
             const std::uint32_t presentFlag = At<volatile std::uint32_t>(hostModule, L->ngxPresentFlag);
             log("AMD NGX arm: " + name + ": host GetState -> " +
-                std::to_string(reinterpret_cast<std::uintptr_t>(state)) + " firstPresentFlag=" +
-                std::to_string(presentFlag) + " (" + RvaHex(L->ngxPresentFlag) + ")");
+                std::to_string(reinterpret_cast<std::uintptr_t>(state)) +
+                " firstPresentFlag=" + std::to_string(presentFlag) + " (" + RvaHex(L->ngxPresentFlag) + ")");
             // Step 1c: only a verified publish arms the gates.
             // 0.9.0 maps no gate bytes: its CreateFeature-once functions pass on the published device alone and must
             // run to open their engines.
@@ -725,11 +722,9 @@ bool ArmDlssNgx(HMODULE hostModule, const AmdLayout* L, const char* tag,
                 At<volatile std::uint8_t>(hostModule, L->ngxGateRrInit) = 1;
                 At<volatile std::uint8_t>(hostModule, L->ngxGateRrGpu) = 1;
                 At<volatile std::uint8_t>(hostModule, L->ngxGateRrWeights) = 1;
-                log("AMD NGX arm: " + name + ": gates SR init=1 gpu=1 weights=1 (" +
-                    RvaHex(L->ngxGateSrInit) + "/" + RvaHex(L->ngxGateSrGpu) + "/" +
-                    RvaHex(L->ngxGateSrWeights) + ") RR init=1 gpu=1 weights=1 (" +
-                    RvaHex(L->ngxGateRrInit) + "/" + RvaHex(L->ngxGateRrGpu) + "/" +
-                    RvaHex(L->ngxGateRrWeights) + ")");
+                log("AMD NGX arm: " + name + ": gates SR init=1 gpu=1 weights=1 (" + RvaHex(L->ngxGateSrInit) + "/" +
+                    RvaHex(L->ngxGateSrGpu) + "/" + RvaHex(L->ngxGateSrWeights) + ") RR init=1 gpu=1 weights=1 (" +
+                    RvaHex(L->ngxGateRrInit) + "/" + RvaHex(L->ngxGateRrGpu) + "/" + RvaHex(L->ngxGateRrWeights) + ")");
                 armed = true;
             }
         }
@@ -779,8 +774,8 @@ bool ArmDlssNgx(HMODULE hostModule, const AmdLayout* L, const char* tag,
             State::Instance().NVNGX_DLSSG_Path = dlssg.wstring();
         if (State::Instance().NVNGX_DLSS_Path.has_value() || State::Instance().NVNGX_DLSSD_Path.has_value() ||
             State::Instance().NVNGX_DLSSG_Path.has_value())
-            log("AMD NGX arm: " + name + ": DLSS provider DLLs found next to neuralhub_host: " +
-                HipRuntimeLoad::Utf8(hostFolder.wstring()));
+            log("AMD NGX arm: " + name +
+                ": DLSS provider DLLs found next to neuralhub_host: " + HipRuntimeLoad::Utf8(hostFolder.wstring()));
     }
     else
         log("AMD NGX arm: " + name + ": could not resolve the host module folder for the DLSS DLLs");
@@ -1065,8 +1060,8 @@ struct Backend::Impl
             " NR=" + std::to_string(width) + "x" + std::to_string(height));
         for (UINT i = 0; i < runtime.size(); ++i)
             if (auto h = runtime[i])
-                Log("AMD boundary pass " + std::to_string(i + 1) +
-                    " native=" + std::to_string(NativeJobDone(L, h)) + "/" + std::to_string(traced->jobs[i]) +
+                Log("AMD boundary pass " + std::to_string(i + 1) + " native=" + std::to_string(NativeJobDone(L, h)) +
+                    "/" + std::to_string(traced->jobs[i]) +
                     " nativePending=" + std::to_string(reinterpret_cast<uintptr_t>(NativePending(L, h))) +
                     " timeouts=" + std::to_string(NativeTimeouts(L, h)));
         if (FAILED(removed) && !deviceLostReported)
@@ -1228,9 +1223,8 @@ struct Backend::Impl
                 ++completedFrames;
                 lastCompleted = lastSubmitted;
                 // A hosted runtime (0.8.0 on) runs its passes inside one job: the count is the runtime's.
-                status = "Completed AMD pre-SR passes=" +
-                         std::to_string(L && L->abi >= 2 ? runtimePasses : passCount) + " at " + std::to_string(width) +
-                         "x" + std::to_string(height);
+                status = "Completed AMD pre-SR passes=" + std::to_string(L && L->abi >= 2 ? runtimePasses : passCount) +
+                         " at " + std::to_string(width) + "x" + std::to_string(height);
                 if (completedFrames <= 3 || completedFrames % 120 == 0)
                     Log(status);
             }
@@ -1421,8 +1415,8 @@ struct Backend::Impl
                 continue;
             std::filesystem::copy_file(src, dst, std::filesystem::copy_options::overwrite_existing, ec);
             if (ec)
-                Log("AMD runtime: could not copy " + HipRuntimeLoad::Utf8(src.wstring()) + " to dlssnr_amd_host: " +
-                    ec.message());
+                Log("AMD runtime: could not copy " + HipRuntimeLoad::Utf8(src.wstring()) +
+                    " to dlssnr_amd_host: " + ec.message());
             else
                 Log("AMD runtime: dlssnr_amd_host\\" + HipRuntimeLoad::Utf8(name) + " copied from " +
                     (fromLibrary ? "OptiScaler's library folder" : "game folder"));
@@ -1438,8 +1432,9 @@ struct Backend::Impl
         // "replaced by FSR provider"), so Passthrough stays the fallback.
         const bool armNgx = std::filesystem::exists(folder / L"nvngx_dlss.dll", ec);
         const bool hip = DlssNr::AmdBridge::HostKeptOnHip();
-        // With danielblnc's NR only FGOutput=dlssg (the installer's DLSS-FG box) or HostComputeBackend=D3D12 arms DLSS-FG:
-        // a game's own nvngx_dlssg.dll (Cyberpunk, The Witcher 3) put the host on D3D12 and left the NR off for good.
+        // With danielblnc's NR only FGOutput=dlssg (the installer's DLSS-FG box) or HostComputeBackend=D3D12 arms
+        // DLSS-FG: a game's own nvngx_dlssg.dll (Cyberpunk, The Witcher 3) put the host on D3D12 and left the NR off
+        // for good.
         const LUID luid = device->GetAdapterLuid();
         const bool d3d12Ok = DlssNr::AmdBridge::HostD3d12Supported(&luid);
         const bool armFg = DlssNr::AmdBridge::NeuralHubFgInstalled() && d3d12Ok;
@@ -1477,14 +1472,15 @@ struct Backend::Impl
             hostBackend = "HIP";
             Log("AMD runtime: HostComputeBackend=D3D12 ignored: the host's D3D12 runtime needs an RX 7000 or newer "
                 "(gfx11/gfx12); HIP instead, NeuralHub's DLSS-FG off");
-            LOG_WARN("AMD neural: HostComputeBackend=D3D12 ignored on this GPU (needs gfx11/gfx12), the host runs on HIP");
+            LOG_WARN(
+                "AMD neural: HostComputeBackend=D3D12 ignored on this GPU (needs gfx11/gfx12), the host runs on HIP");
         }
-        ini << "[Enhancement]\r\nProvider=Off\r\n[Compute]\r\nBackend="
-            << hostBackend << "\r\n";
+        ini << "[Enhancement]\r\nProvider=Off\r\n[Compute]\r\nBackend=" << hostBackend << "\r\n";
         if (armFg)
         {
             ini << "[Compatibility]\r\nGpuSpoof=Streamline\r\nIgnoreHagsForFrameGeneration=Auto\r\n";
-            Log("AMD runtime: neuralhub.ini enables GpuSpoof=Streamline and IgnoreHagsForFrameGeneration=Auto for DLSS-FG");
+            Log("AMD runtime: neuralhub.ini enables GpuSpoof=Streamline and IgnoreHagsForFrameGeneration=Auto for "
+                "DLSS-FG");
         }
         else
         {
@@ -1513,8 +1509,9 @@ struct Backend::Impl
         {
             std::ofstream ini(folder / L"neuralhub.ini", std::ios::binary | std::ios::trunc);
             ini << "; Written by OptiScaler on every load: the runtime is hosted.\r\n[Upscaling]\r\nProvider="
-                << (sr ? "DLSS-SR" : "Passthrough") << "\r\n[DLSS-SR]\r\nModel=Auto\r\n[RayReconstruction]\r\nProvider="
-                << (rr ? "DLSS-RR" : "Passthrough") << "\r\n[Enhancement]\r\nProvider=Off\r\n[Compatibility]\r\n"
+                << (sr ? "DLSS-SR" : "Passthrough")
+                << "\r\n[DLSS-SR]\r\nModel=Auto\r\n[RayReconstruction]\r\nProvider=" << (rr ? "DLSS-RR" : "Passthrough")
+                << "\r\n[Enhancement]\r\nProvider=Off\r\n[Compatibility]\r\n"
                 << "GpuSpoof=" << (fg ? "Streamline" : "Off")
                 << "\r\nIgnoreHagsForFrameGeneration=" << (fg ? "Auto" : "Off") << "\r\n";
             if (!ini)
@@ -1525,11 +1522,11 @@ struct Backend::Impl
             ", DLSS-RR " + (rr ? "on" : "off (no nvngx_dlssd.dll)") + ", DLSS-FG " + (fg ? "on" : "off"));
         return folder;
     }
-    // abi 3: the runtime reads its weights from its own folder. Its network is CC (dlssnr_on_amd_weights_cc.bin) when the
-    // nvngx_dlssnr.dll it is given has it (310.9.16 and later), HT (dlssnr_on_amd_weights.bin) otherwise, and with no
-    // DLL at all whichever weights file is there, CC first. The DLL and the weights files come from beside the passes,
-    // OptiScaler's library folder or the game's executable; a DLL is copied again only when it changed. Then the model
-    // is resolved and the weights extracted, as the add-on's first present does.
+    // abi 3: the runtime reads its weights from its own folder. Its network is CC (dlssnr_on_amd_weights_cc.bin) when
+    // the nvngx_dlssnr.dll it is given has it (310.9.16 and later), HT (dlssnr_on_amd_weights.bin) otherwise, and with
+    // no DLL at all whichever weights file is there, CC first. The DLL and the weights files come from beside the
+    // passes, OptiScaler's library folder or the game's executable; a DLL is copied again only when it changed. Then
+    // the model is resolved and the weights extracted, as the add-on's first present does.
     void PrepareD3d12Weights(HMODULE h, const std::filesystem::path& folder)
     {
         wchar_t exe[MAX_PATH] {};
@@ -1551,7 +1548,8 @@ struct Backend::Impl
                     break;
                 std::filesystem::copy_file(src, dst, std::filesystem::copy_options::overwrite_existing, ec);
                 Log("AMD runtime: dlssnr_amd_host\\" + HipRuntimeLoad::Utf8(name) +
-                    (ec ? " could not be copied: " + ec.message() : " copied from " + HipRuntimeLoad::Utf8(src.wstring())));
+                    (ec ? " could not be copied: " + ec.message()
+                        : " copied from " + HipRuntimeLoad::Utf8(src.wstring())));
                 break;
             }
         }
@@ -1568,9 +1566,10 @@ struct Backend::Impl
         reinterpret_cast<void (*)()>(reinterpret_cast<uintptr_t>(h) + L->prepareWeights)();
         if (!std::filesystem::exists(folder / L"dlssnr_on_amd_weights_cc.bin") &&
             !std::filesystem::exists(folder / L"dlssnr_on_amd_weights.bin"))
-            throw std::runtime_error("danielblnc " + std::string(L->name) +
-                                     " has no weights: put nvngx_dlssnr.dll (310.9.16 or later for the CC network) or "
-                                     "dlssnr_on_amd_weights.bin beside OptiScaler (see dlssnr_amd_host\\dlssnr_on_amd.log)");
+            throw std::runtime_error(
+                "danielblnc " + std::string(L->name) +
+                " has no weights: put nvngx_dlssnr.dll (310.9.16 or later for the CC network) or "
+                "dlssnr_on_amd_weights.bin beside OptiScaler (see dlssnr_amd_host\\dlssnr_on_amd.log)");
         Log(std::string("AMD runtime: NR network ") +
             (std::filesystem::exists(folder / L"dlssnr_on_amd_weights_cc.bin") ? "CC" : "HT") +
             " weights ready in dlssnr_amd_host");
@@ -1625,9 +1624,11 @@ struct Backend::Impl
             std::size_t capacity = 15;
         } reason;
         using OpenFn = bool (*)(ID3D12Device*, HostString*);
-        const bool open = reinterpret_cast<OpenFn>(reinterpret_cast<uintptr_t>(h) + L->computeOpen)(device.Get(), &reason);
-        const char* text = reason.capacity >= sizeof(reason.buffer) ? *reinterpret_cast<const char* const*>(reason.buffer)
-                                                                    : reason.buffer;
+        const bool open =
+            reinterpret_cast<OpenFn>(reinterpret_cast<uintptr_t>(h) + L->computeOpen)(device.Get(), &reason);
+        const char* text = reason.capacity >= sizeof(reason.buffer)
+                               ? *reinterpret_cast<const char* const*>(reason.buffer)
+                               : reason.buffer;
         if (!open)
         {
             At<int>(h, L->computeState) = -1;
@@ -1807,8 +1808,9 @@ struct Backend::Impl
                 "no wait); its weights load into VRAM at the first frame");
         else if (hostD3d12)
             Log("AMD runtime: D3D12 compute, the HIP engine's init is skipped (NR weights load at the first upscale)");
-        else if (hipSet(hipDevice) != 0 || !reinterpret_cast<InitFn>(reinterpret_cast<uintptr_t>(h) + L->init)(
-                                               reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(h) + L->engine), &file))
+        else if (hipSet(hipDevice) != 0 ||
+                 !reinterpret_cast<InitFn>(reinterpret_cast<uintptr_t>(h) + L->init)(
+                     reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(h) + L->engine), &file))
             throw std::runtime_error("AMD engine initialization failed");
         // 0.8.0 keeps the inline switch in the engine object, which init constructs with inline on.
         if (host && L->configuredInline)
@@ -2665,304 +2667,308 @@ ID3D12Resource* Backend::Record(ID3D12GraphicsCommandList* cmd, const Frame& inc
                 sl->jobs[0] = 1;
                 if (p->recordCalls <= 3 || p->recordCalls % 300 == 0)
                     p->Log("AMD NR stage ok: n=" + std::to_string(p->recordCalls) +
-                           " call_us=" + std::to_string(callMicros) + " slot=" +
-                           std::to_string(static_cast<UINT>(sl - &p->slots[0])));
+                           " call_us=" + std::to_string(callMicros) +
+                           " slot=" + std::to_string(static_cast<UINT>(sl - &p->slots[0])));
             }
             else if (p->recordCalls <= 3 || p->recordCalls % 300 == 0)
                 p->Log("AMD NR stage: no result this frame (the runtime may still be building its pipelines; see "
                        "dlssnr_amd_host\\dlssnr_on_amd.log)");
         }
         else
-        for (UINT i = 0; i < p->activePasses; ++i)
-        {
-            auto r = p->runtime[i];
-            if (L->spinDraw)
+            for (UINT i = 0; i < p->activePasses; ++i)
             {
-                // New wait only on DIRECT lists. Safe path requires armed restore;
-                // AmdGraphicsUnsafe skips that (dirty insert, no complete restore).
-                const bool unsafe = Config::Instance()->AmdGraphicsUnsafe.value_or_default();
-                int want = Config::Instance()->AmdGraphicsWait.value_or_default() ? 1 : 0;
-                if (want && listType != D3D12_COMMAND_LIST_TYPE_DIRECT)
-                    want = 0;
-                else if (want && !gfx->armed && !unsafe)
-                    want = 0;
-                At<int>(r, L->spinDraw) = want;
-            }
-            // 0x8d9bd is Temporal in the original 0.2.17. Default on (skip-frame path).
-            // Every-frame mode matches author 0.3: skip history inputs, do not
-            // clear history-valid (0x8d018) each frame.
-            At<uint8_t>(r, L->temporal) = cfg.everyFrame ? 0 : 1;
-            if (cfg.fixedSeed && L->seedCounter && L->seedSelfCheck)
-            {
-                if (At<int>(r, L->seedCounter) > 0)
-                    At<int>(r, L->seedSelfCheck) = -1;
-                At<int>(r, L->seedCounter) = 0;
-            }
-            // The history-valid flag and the current borrowed history view (engine
-            // +0x120/+0x118 in 0.3.1, +0x150/+0x148 in 0.4.x). Clear only at a
-            // quiescent frame boundary.
-            if (f.reset || resize || guideChange || passChange || p->resetAfterTimeout || settingsChanged ||
-                explicitReset || gap)
-            {
-                At<uint8_t>(r, L->historyValid) = 0;
-                At<void*>(r, L->historyView) = nullptr;
-            }
-            At<UINT>(r, L->depthInverted) = f.depthInverted;
-            At<uint8_t>(r, L->explicitDepth) = 1; // explicit depth convention, no heuristic
-            At<float>(r, L->tone) = i == 0 ? cfg.tone : 0;
-            At<float>(r, L->structure) = cfg.structure;
-            At<float>(r, L->skin) = cfg.skin;
-            if (L->scale)
-                At<float>(r, L->scale) = cfg.strength * 4.f / 128.f;
-            if (L->quality)
-                At<uint8_t>(r, L->quality) = cfg.fast ? 1 : 0;
-            if (L->style)
-                At<int>(r, L->style) = int(cfg.style);
-            if (L->toneCurve)
-                At<int>(r, L->toneCurve) = int(cfg.toneCurve);
-            // Both reach the network through the job the runtime builds on each Record, as the tone curve does.
-            if (L->toneLift)
-                At<float>(r, L->toneLift) = cfg.toneLift;
-            if (L->useGameExposure)
-                At<uint8_t>(r, L->useGameExposure) = cfg.gameExposure ? 1 : 0;
-            At<UINT>(r, L->toneChannels) = cfg.toneChannels ? 1u : 0u;
-            At<UINT>(r, L->charMask) = 1; // Enable native semantic character-mask channel.
-            if (L->passCount)
-            {
-                // The runtime's own passes take what one module per pass took: the same style, structure and skin,
-                // the tone on the first pass only. A new count rebuilds its staging, as its own settings refresh
-                // does when Passes changes.
-                const int count = static_cast<int>(p->runtimePasses);
-                if (At<int>(r, L->passCount) != count)
+                auto r = p->runtime[i];
+                if (L->spinDraw)
                 {
-                    At<int>(r, L->passCount) = count;
-                    if (L->recreate)
-                        At<uint8_t>(r, L->recreate) = 1;
-                    p->Log("AMD runtime passes: " + std::to_string(count) + " (inside the runtime's job)");
+                    // New wait only on DIRECT lists. Safe path requires armed restore;
+                    // AmdGraphicsUnsafe skips that (dirty insert, no complete restore).
+                    const bool unsafe = Config::Instance()->AmdGraphicsUnsafe.value_or_default();
+                    int want = Config::Instance()->AmdGraphicsWait.value_or_default() ? 1 : 0;
+                    if (want && listType != D3D12_COMMAND_LIST_TYPE_DIRECT)
+                        want = 0;
+                    else if (want && !gfx->armed && !unsafe)
+                        want = 0;
+                    At<int>(r, L->spinDraw) = want;
                 }
-                for (UINT k = 0; k < 3; ++k)
+                // 0x8d9bd is Temporal in the original 0.2.17. Default on (skip-frame path).
+                // Every-frame mode matches author 0.3: skip history inputs, do not
+                // clear history-valid (0x8d018) each frame.
+                At<uint8_t>(r, L->temporal) = cfg.everyFrame ? 0 : 1;
+                if (cfg.fixedSeed && L->seedCounter && L->seedSelfCheck)
                 {
-                    At<int>(r, L->passStyle + 4 * k) = int(cfg.style);
-                    At<float>(r, L->passStructure + 4 * k) = cfg.structure;
-                    At<float>(r, L->passSkin + 4 * k) = cfg.skin;
-                    At<float>(r, L->passTone + 4 * k) = k == 0 ? cfg.tone : 0;
+                    if (At<int>(r, L->seedCounter) > 0)
+                        At<int>(r, L->seedSelfCheck) = -1;
+                    At<int>(r, L->seedCounter) = 0;
                 }
-            }
-            // The old shader ceiling expired at high render resolutions even
-            // when inference finished well inside the original runtime's watchdog.
-            // Scale the spin allowance with pixels, but retain a hard ceiling
-            // in the private shader if notification is lost. This is an
-            // iteration allowance, not a portable millisecond conversion.
-            At<UINT>(r, L->watchdog) =
-                static_cast<UINT>(std::clamp<UINT64>(262144 + (UINT64(w) * h + 1) / 2, 262144, 2097152));
-            Packet packet {};
-            packet.list = cmd;
-            packet.colour = sl->colour.Get();
-            packet.colourState = 4;
-            packet.motion = motion;
-            packet.motionState = 4;
-            packet.depth = depth;
-            packet.depthState = 4;
-            packet.exposure = exposureSource ? sl->exposureCopy.Get() : nullptr;
-            packet.exposureState = 4;
-            packet.scaleX = f.motionScaleX * (resampleMotion ? float(w) / mvW : 1.0f);
-            packet.scaleY = f.motionScaleY * (resampleMotion ? float(h) / mvH : 1.0f);
-            packet.renderWidth = w;
-            packet.renderHeight = h;
-            // Snapshot everything that can explain a refusal, and time the call.
-            // jobId is diagnostic; the pending list is the publication contract.
-            // Notify consumes it, not the worker.
-            const void* pendingBefore = At<ID3D12CommandList*>(r, L->pendingList);
-            const unsigned recreateBefore = L->recreate ? At<volatile uint8_t>(r, L->recreate) : 0;
-            const UINT jobBefore = At<UINT>(r, L->jobId);
-            const UINT doneBefore = At<UINT>(r, L->jobDone);
-            // 0.3.1 and 0.4.x use a blocking mutex. +0x4c is its ownership/recursion
-            // count, not a waiter count or a measure of worker saturation.
-            const UINT lockBefore = L->recordLock ? At<UINT>(r, L->recordLock + 0x4c) : 0;
-            const int gate4c = L->gate4c ? At<int>(r, L->gate4c) : 0;
-            const int gate68 = L->gate68 ? At<int>(r, L->gate68) : 0;
-            const UINT count78 = L->counter78 ? At<UINT>(r, L->counter78) : 0;
-            // Written BEFORE the call, so a process that dies inside Record
-            // leaves this as the last line - which is itself the answer.
-            // Keep startup samples and a sparse heartbeat; refusals retain
-            // their complete diagnostic line below.
-            if (++p->recordCalls <= 3 || p->recordCalls % 300 == 0)
-                p->Log("AMD Record enter: n=" + std::to_string(p->recordCalls) +
-                       " jobBefore=" + std::to_string(jobBefore) + " doneBefore=" + std::to_string(doneBefore) +
-                       " listBefore=" + std::to_string(reinterpret_cast<uintptr_t>(pendingBefore)) +
-                       " recreate=" + std::to_string(recreateBefore) + " lockCount=" + std::to_string(lockBefore) +
-                       " gate4c=" + std::to_string(gate4c) + " gate68=" + std::to_string(gate68) +
-                       " count78=" + std::to_string(count78));
-            const int actualSpin = L->spinDraw ? At<int>(r, L->spinDraw) : 0;
-            const bool aPsoBefore = L->graphicsPso && At<void*>(r, L->graphicsPso) != nullptr;
-            const bool predBefore = L->predicateReady && At<uint8_t>(r, L->predicateReady) == 1;
-            const auto nativeBase = reinterpret_cast<uintptr_t>(r);
-            GraphicsSnap::ScopedNativeDrawObservation draws(
-                listId, L->graphicsWaitBegin ? nativeBase + L->graphicsWaitBegin : 0,
-                L->graphicsWaitEnd ? nativeBase + L->graphicsWaitEnd : 0,
-                { L->waitDispatchInit ? nativeBase + L->waitDispatchInit : 0,
-                  L->waitDispatchFallback ? nativeBase + L->waitDispatchFallback : 0,
-                  L->waitDispatchSlices ? nativeBase + L->waitDispatchSlices : 0,
-                  L->waitDispatchFinish ? nativeBase + L->waitDispatchFinish : 0 });
-            const auto callStart = std::chrono::steady_clock::now();
-            if (L->abi >= 2)
-            {
-                // Every input is in NON_PIXEL_SHADER_RESOURCE here (the barriers above), the state PacketV2 now
-                // states as itself.
-                constexpr auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-                PacketV2 v2 {};
-                v2.list = cmd;
-                v2.listApi = 1;
-                v2.listTag = 3;
-                v2.colour = DescribeV2(r, L, packet.colour, read);
-                v2.motion = DescribeV2(r, L, packet.motion, read);
-                v2.depth = DescribeV2(r, L, packet.depth, read);
-                v2.exposure = DescribeV2(r, L, packet.exposure, read);
-                v2.scaleX = packet.scaleX;
-                v2.scaleY = packet.scaleY;
-                v2.renderWidth = packet.renderWidth;
-                v2.renderHeight = packet.renderHeight;
-                reinterpret_cast<RecordV2Fn>(nativeBase + L->record)(&v2);
-            }
-            else
-                reinterpret_cast<RecordFn>(nativeBase + L->record)(&packet);
-            const auto callMicros =
-                std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - callStart)
-                    .count();
-            p->gfxStartup[i].MarkRecorded();
-            const bool aPsoAfter = L->graphicsPso && At<void*>(r, L->graphicsPso) != nullptr;
-            const bool predAfter = L->predicateReady && At<uint8_t>(r, L->predicateReady) == 1;
-            p->gfxDrawCalls += draws.observation.count;
-            if (actualSpin)
-                ++p->gfxSpin1Calls;
-            else
-                ++p->gfxSpin0Calls;
-            const int nativeMode = draws.observation.count                                                          ? 0
-                                   : draws.observation.dispatchSlices || draws.observation.dispatchFallback         ? 1
-                                   : gfx->requested && (!waitCoverage.drawCovered || !waitCoverage.dispatchCovered) ? 2
-                                   : draws.observation.dispatchWait                                                 ? 3
-                                                                                                                    : 4;
-            static constexpr const char* nativeModes[] = { "graphics_recorded", "compute_wait_recorded",
-                                                           "observation_incomplete", "wait_dispatch_only",
-                                                           "no_wait_calls_observed" };
-            const UINT64 nativeSample = ++p->gfxNativeSamples[i];
-            const UINT64 logNow = GetTickCount64();
-            const bool requestedChanged = p->gfxLastRequested[i] != static_cast<int>(gfx->requested);
-            const bool modeChanged =
-                p->gfxLastSpin[i] != actualSpin || p->gfxLastPso[i] != aPsoAfter || p->gfxLastMode[i] != nativeMode;
-            // User requests always produce one line per active pass. Automatic
-            // fallback chatter is limited per pass, without a lifetime quota.
-            if (nativeSample <= 3 || nativeSample % 300 == 0 || requestedChanged ||
-                (modeChanged && logNow - p->gfxModeLogAt[i] >= 1000))
-            {
-                p->LogDiagnostic(
-                    "AMD graphics native: pass=" + std::to_string(i + 1) + " record=" + std::to_string(p->recordCalls) +
-                    " requested=" + std::to_string(gfx->requested) + " SpinDraw=" + std::to_string(actualSpin) +
-                    " aGraphicsPsoBefore=" + std::to_string(aPsoBefore) +
-                    " aGraphicsPsoAfter=" + std::to_string(aPsoAfter) +
-                    " predReadyBefore=" + std::to_string(predBefore) + " predReadyAfter=" + std::to_string(predAfter) +
-                    " drawObserved=" + std::to_string(draws.observation.count) +
-                    " dispatchWait=" + std::to_string(draws.observation.dispatchWait) +
-                    " dispatchInit=" + std::to_string(draws.observation.dispatchInit) +
-                    " dispatchFallback=" + std::to_string(draws.observation.dispatchFallback) +
-                    " dispatchSlices=" + std::to_string(draws.observation.dispatchSlices) + " dispatchFinish=" +
-                    std::to_string(draws.observation.dispatchFinish) + " mode=" + nativeModes[nativeMode]);
-                p->gfxLastRequested[i] = static_cast<int>(gfx->requested);
-                p->gfxLastSpin[i] = actualSpin;
-                p->gfxLastPso[i] = aPsoAfter;
-                p->gfxLastMode[i] = nativeMode;
-                p->gfxModeLogAt[i] = logNow;
-            }
-            // Address/filter diagnostics are emitted once per category and
-            // pass, keeping failed observation actionable without log floods.
-            std::string detailKinds;
-            const auto addDetail = [&](bool present, UINT bit, const char* name)
-            {
-                if (present && !(p->gfxDetailSeen[i] & bit))
+                // The history-valid flag and the current borrowed history view (engine
+                // +0x120/+0x118 in 0.3.1, +0x150/+0x148 in 0.4.x). Clear only at a
+                // quiescent frame boundary.
+                if (f.reset || resize || guideChange || passChange || p->resetAfterTimeout || settingsChanged ||
+                    explicitReset || gap)
                 {
-                    p->gfxDetailSeen[i] |= bit;
-                    if (!detailKinds.empty())
-                        detailKinds += ',';
-                    detailKinds += name;
+                    At<uint8_t>(r, L->historyValid) = 0;
+                    At<void*>(r, L->historyView) = nullptr;
                 }
-            };
-            addDetail(nativeSample == 1, 1u, "first_sample");
-            addDetail(gfx->requested, 64u, "first_graphics_request");
-            addDetail(gfx->requested && !waitCoverage.drawCovered, 2u, "draw_uncovered");
-            addDetail(gfx->requested && !waitCoverage.dispatchCovered, 4u, "dispatch_uncovered");
-            addDetail(draws.observation.hookHits && !draws.observation.count, 8u, "draw_filtered");
-            addDetail(draws.observation.dispatchHook && !draws.observation.dispatchWait, 16u, "dispatch_filtered");
-            addDetail(actualSpin && aPsoBefore && predBefore && !draws.observation.count, 32u, "graphics_not_observed");
-            if (!detailKinds.empty())
-                p->LogDiagnostic(
-                    "AMD graphics native detail: pass=" + std::to_string(i + 1) +
-                    " record=" + std::to_string(p->recordCalls) + " categories=" + detailKinds +
-                    " requested=" + std::to_string(gfx->requested) + " SpinDraw=" + std::to_string(actualSpin) +
-                    " drawHook=" + std::to_string(draws.observation.hookHits) +
-                    " drawSameList=" + std::to_string(draws.observation.sameList) +
-                    " drawCaller=" + std::to_string(draws.observation.callerMatched) +
-                    " drawObserved=" + std::to_string(draws.observation.count) +
-                    " drawMismatch=" + std::to_string(draws.observation.mismatchReturn) +
-                    " drawMismatchList=" + std::to_string(draws.observation.mismatchList) + " drawTarget=" +
-                    std::to_string(waitCoverage.drawTarget) + " earlyDrawTarget=" + std::to_string(earlyDrawTarget) +
-                    " drawCovered=" + std::to_string(waitCoverage.drawCovered) +
-                    " drawAttachError=" + std::to_string(waitCoverage.drawError) +
-                    " dispatchTarget=" + std::to_string(waitCoverage.dispatchTarget) +
-                    " dispatchCovered=" + std::to_string(waitCoverage.dispatchCovered) +
-                    " dispatchAttachError=" + std::to_string(waitCoverage.dispatchError) +
-                    " dispatchHook=" + std::to_string(draws.observation.dispatchHook) +
-                    " dispatchSameList=" + std::to_string(draws.observation.dispatchSameList) +
-                    " dispatchWait=" + std::to_string(draws.observation.dispatchWait) +
-                    " dispatchInit=" + std::to_string(draws.observation.dispatchInit) +
-                    " dispatchFallback=" + std::to_string(draws.observation.dispatchFallback) +
-                    " dispatchSlices=" + std::to_string(draws.observation.dispatchSlices) +
-                    " dispatchFinish=" + std::to_string(draws.observation.dispatchFinish) +
-                    " dispatchMismatch=" + std::to_string(draws.observation.dispatchMismatchReturn) +
-                    " waitRange=" + std::to_string(nativeBase + (L->graphicsWaitBegin ? L->graphicsWaitBegin : 0)) +
-                    "-" + std::to_string(nativeBase + (L->graphicsWaitEnd ? L->graphicsWaitEnd : 0)) +
-                    " mode=" + nativeModes[nativeMode]);
-            sl->jobs[i] = At<UINT>(r, L->jobId);
-            // Staging recreation resets the native job counter. After a resize,
-            // job 1 can follow job 1, so counter equality does not mean rejection.
-            // The native pending-list pointer is the actual submission contract.
-            const bool recorded = At<ID3D12CommandList*>(r, L->pendingList) == cmd;
-            if (recorded && L->graphicsPso)
-                p->gfxRestart.OnRecorded(i, aPsoAfter);
-            if (recorded)
-            {
-                // Runtime 0.2.17 owns the abort word in its HIP flags buffer.
-                // Native staging rebuilds join workers and clear that buffer.
-                ++accepted;
+                At<UINT>(r, L->depthInverted) = f.depthInverted;
+                At<uint8_t>(r, L->explicitDepth) = 1; // explicit depth convention, no heuristic
+                At<float>(r, L->tone) = i == 0 ? cfg.tone : 0;
+                At<float>(r, L->structure) = cfg.structure;
+                At<float>(r, L->skin) = cfg.skin;
+                if (L->scale)
+                    At<float>(r, L->scale) = cfg.strength * 4.f / 128.f;
+                if (L->quality)
+                    At<uint8_t>(r, L->quality) = cfg.fast ? 1 : 0;
+                if (L->style)
+                    At<int>(r, L->style) = int(cfg.style);
+                if (L->toneCurve)
+                    At<int>(r, L->toneCurve) = int(cfg.toneCurve);
+                // Both reach the network through the job the runtime builds on each Record, as the tone curve does.
+                if (L->toneLift)
+                    At<float>(r, L->toneLift) = cfg.toneLift;
+                if (L->useGameExposure)
+                    At<uint8_t>(r, L->useGameExposure) = cfg.gameExposure ? 1 : 0;
+                At<UINT>(r, L->toneChannels) = cfg.toneChannels ? 1u : 0u;
+                At<UINT>(r, L->charMask) = 1; // Enable native semantic character-mask channel.
+                if (L->passCount)
+                {
+                    // The runtime's own passes take what one module per pass took: the same style, structure and skin,
+                    // the tone on the first pass only. A new count rebuilds its staging, as its own settings refresh
+                    // does when Passes changes.
+                    const int count = static_cast<int>(p->runtimePasses);
+                    if (At<int>(r, L->passCount) != count)
+                    {
+                        At<int>(r, L->passCount) = count;
+                        if (L->recreate)
+                            At<uint8_t>(r, L->recreate) = 1;
+                        p->Log("AMD runtime passes: " + std::to_string(count) + " (inside the runtime's job)");
+                    }
+                    for (UINT k = 0; k < 3; ++k)
+                    {
+                        At<int>(r, L->passStyle + 4 * k) = int(cfg.style);
+                        At<float>(r, L->passStructure + 4 * k) = cfg.structure;
+                        At<float>(r, L->passSkin + 4 * k) = cfg.skin;
+                        At<float>(r, L->passTone + 4 * k) = k == 0 ? cfg.tone : 0;
+                    }
+                }
+                // The old shader ceiling expired at high render resolutions even
+                // when inference finished well inside the original runtime's watchdog.
+                // Scale the spin allowance with pixels, but retain a hard ceiling
+                // in the private shader if notification is lost. This is an
+                // iteration allowance, not a portable millisecond conversion.
+                At<UINT>(r, L->watchdog) =
+                    static_cast<UINT>(std::clamp<UINT64>(262144 + (UINT64(w) * h + 1) / 2, 262144, 2097152));
+                Packet packet {};
+                packet.list = cmd;
+                packet.colour = sl->colour.Get();
+                packet.colourState = 4;
+                packet.motion = motion;
+                packet.motionState = 4;
+                packet.depth = depth;
+                packet.depthState = 4;
+                packet.exposure = exposureSource ? sl->exposureCopy.Get() : nullptr;
+                packet.exposureState = 4;
+                packet.scaleX = f.motionScaleX * (resampleMotion ? float(w) / mvW : 1.0f);
+                packet.scaleY = f.motionScaleY * (resampleMotion ? float(h) / mvH : 1.0f);
+                packet.renderWidth = w;
+                packet.renderHeight = h;
+                // Snapshot everything that can explain a refusal, and time the call.
+                // jobId is diagnostic; the pending list is the publication contract.
+                // Notify consumes it, not the worker.
+                const void* pendingBefore = At<ID3D12CommandList*>(r, L->pendingList);
+                const unsigned recreateBefore = L->recreate ? At<volatile uint8_t>(r, L->recreate) : 0;
+                const UINT jobBefore = At<UINT>(r, L->jobId);
+                const UINT doneBefore = At<UINT>(r, L->jobDone);
+                // 0.3.1 and 0.4.x use a blocking mutex. +0x4c is its ownership/recursion
+                // count, not a waiter count or a measure of worker saturation.
+                const UINT lockBefore = L->recordLock ? At<UINT>(r, L->recordLock + 0x4c) : 0;
+                const int gate4c = L->gate4c ? At<int>(r, L->gate4c) : 0;
+                const int gate68 = L->gate68 ? At<int>(r, L->gate68) : 0;
+                const UINT count78 = L->counter78 ? At<UINT>(r, L->counter78) : 0;
+                // Written BEFORE the call, so a process that dies inside Record
+                // leaves this as the last line - which is itself the answer.
+                // Keep startup samples and a sparse heartbeat; refusals retain
+                // their complete diagnostic line below.
+                if (++p->recordCalls <= 3 || p->recordCalls % 300 == 0)
+                    p->Log("AMD Record enter: n=" + std::to_string(p->recordCalls) +
+                           " jobBefore=" + std::to_string(jobBefore) + " doneBefore=" + std::to_string(doneBefore) +
+                           " listBefore=" + std::to_string(reinterpret_cast<uintptr_t>(pendingBefore)) +
+                           " recreate=" + std::to_string(recreateBefore) + " lockCount=" + std::to_string(lockBefore) +
+                           " gate4c=" + std::to_string(gate4c) + " gate68=" + std::to_string(gate68) +
+                           " count78=" + std::to_string(count78));
+                const int actualSpin = L->spinDraw ? At<int>(r, L->spinDraw) : 0;
+                const bool aPsoBefore = L->graphicsPso && At<void*>(r, L->graphicsPso) != nullptr;
+                const bool predBefore = L->predicateReady && At<uint8_t>(r, L->predicateReady) == 1;
+                const auto nativeBase = reinterpret_cast<uintptr_t>(r);
+                GraphicsSnap::ScopedNativeDrawObservation draws(
+                    listId, L->graphicsWaitBegin ? nativeBase + L->graphicsWaitBegin : 0,
+                    L->graphicsWaitEnd ? nativeBase + L->graphicsWaitEnd : 0,
+                    { L->waitDispatchInit ? nativeBase + L->waitDispatchInit : 0,
+                      L->waitDispatchFallback ? nativeBase + L->waitDispatchFallback : 0,
+                      L->waitDispatchSlices ? nativeBase + L->waitDispatchSlices : 0,
+                      L->waitDispatchFinish ? nativeBase + L->waitDispatchFinish : 0 });
+                const auto callStart = std::chrono::steady_clock::now();
+                if (L->abi >= 2)
+                {
+                    // Every input is in NON_PIXEL_SHADER_RESOURCE here (the barriers above), the state PacketV2 now
+                    // states as itself.
+                    constexpr auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+                    PacketV2 v2 {};
+                    v2.list = cmd;
+                    v2.listApi = 1;
+                    v2.listTag = 3;
+                    v2.colour = DescribeV2(r, L, packet.colour, read);
+                    v2.motion = DescribeV2(r, L, packet.motion, read);
+                    v2.depth = DescribeV2(r, L, packet.depth, read);
+                    v2.exposure = DescribeV2(r, L, packet.exposure, read);
+                    v2.scaleX = packet.scaleX;
+                    v2.scaleY = packet.scaleY;
+                    v2.renderWidth = packet.renderWidth;
+                    v2.renderHeight = packet.renderHeight;
+                    reinterpret_cast<RecordV2Fn>(nativeBase + L->record)(&v2);
+                }
+                else
+                    reinterpret_cast<RecordFn>(nativeBase + L->record)(&packet);
+                const auto callMicros =
+                    std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - callStart)
+                        .count();
+                p->gfxStartup[i].MarkRecorded();
+                const bool aPsoAfter = L->graphicsPso && At<void*>(r, L->graphicsPso) != nullptr;
+                const bool predAfter = L->predicateReady && At<uint8_t>(r, L->predicateReady) == 1;
+                p->gfxDrawCalls += draws.observation.count;
+                if (actualSpin)
+                    ++p->gfxSpin1Calls;
+                else
+                    ++p->gfxSpin0Calls;
+                const int nativeMode = draws.observation.count                                                  ? 0
+                                       : draws.observation.dispatchSlices || draws.observation.dispatchFallback ? 1
+                                       : gfx->requested && (!waitCoverage.drawCovered || !waitCoverage.dispatchCovered)
+                                           ? 2
+                                       : draws.observation.dispatchWait ? 3
+                                                                        : 4;
+                static constexpr const char* nativeModes[] = { "graphics_recorded", "compute_wait_recorded",
+                                                               "observation_incomplete", "wait_dispatch_only",
+                                                               "no_wait_calls_observed" };
+                const UINT64 nativeSample = ++p->gfxNativeSamples[i];
+                const UINT64 logNow = GetTickCount64();
+                const bool requestedChanged = p->gfxLastRequested[i] != static_cast<int>(gfx->requested);
+                const bool modeChanged =
+                    p->gfxLastSpin[i] != actualSpin || p->gfxLastPso[i] != aPsoAfter || p->gfxLastMode[i] != nativeMode;
+                // User requests always produce one line per active pass. Automatic
+                // fallback chatter is limited per pass, without a lifetime quota.
+                if (nativeSample <= 3 || nativeSample % 300 == 0 || requestedChanged ||
+                    (modeChanged && logNow - p->gfxModeLogAt[i] >= 1000))
+                {
+                    p->LogDiagnostic("AMD graphics native: pass=" + std::to_string(i + 1) + " record=" +
+                                     std::to_string(p->recordCalls) + " requested=" + std::to_string(gfx->requested) +
+                                     " SpinDraw=" + std::to_string(actualSpin) + " aGraphicsPsoBefore=" +
+                                     std::to_string(aPsoBefore) + " aGraphicsPsoAfter=" + std::to_string(aPsoAfter) +
+                                     " predReadyBefore=" + std::to_string(predBefore) +
+                                     " predReadyAfter=" + std::to_string(predAfter) +
+                                     " drawObserved=" + std::to_string(draws.observation.count) +
+                                     " dispatchWait=" + std::to_string(draws.observation.dispatchWait) +
+                                     " dispatchInit=" + std::to_string(draws.observation.dispatchInit) +
+                                     " dispatchFallback=" + std::to_string(draws.observation.dispatchFallback) +
+                                     " dispatchSlices=" + std::to_string(draws.observation.dispatchSlices) +
+                                     " dispatchFinish=" + std::to_string(draws.observation.dispatchFinish) +
+                                     " mode=" + nativeModes[nativeMode]);
+                    p->gfxLastRequested[i] = static_cast<int>(gfx->requested);
+                    p->gfxLastSpin[i] = actualSpin;
+                    p->gfxLastPso[i] = aPsoAfter;
+                    p->gfxLastMode[i] = nativeMode;
+                    p->gfxModeLogAt[i] = logNow;
+                }
+                // Address/filter diagnostics are emitted once per category and
+                // pass, keeping failed observation actionable without log floods.
+                std::string detailKinds;
+                const auto addDetail = [&](bool present, UINT bit, const char* name)
+                {
+                    if (present && !(p->gfxDetailSeen[i] & bit))
+                    {
+                        p->gfxDetailSeen[i] |= bit;
+                        if (!detailKinds.empty())
+                            detailKinds += ',';
+                        detailKinds += name;
+                    }
+                };
+                addDetail(nativeSample == 1, 1u, "first_sample");
+                addDetail(gfx->requested, 64u, "first_graphics_request");
+                addDetail(gfx->requested && !waitCoverage.drawCovered, 2u, "draw_uncovered");
+                addDetail(gfx->requested && !waitCoverage.dispatchCovered, 4u, "dispatch_uncovered");
+                addDetail(draws.observation.hookHits && !draws.observation.count, 8u, "draw_filtered");
+                addDetail(draws.observation.dispatchHook && !draws.observation.dispatchWait, 16u, "dispatch_filtered");
+                addDetail(actualSpin && aPsoBefore && predBefore && !draws.observation.count, 32u,
+                          "graphics_not_observed");
+                if (!detailKinds.empty())
+                    p->LogDiagnostic(
+                        "AMD graphics native detail: pass=" + std::to_string(i + 1) +
+                        " record=" + std::to_string(p->recordCalls) + " categories=" + detailKinds +
+                        " requested=" + std::to_string(gfx->requested) + " SpinDraw=" + std::to_string(actualSpin) +
+                        " drawHook=" + std::to_string(draws.observation.hookHits) +
+                        " drawSameList=" + std::to_string(draws.observation.sameList) +
+                        " drawCaller=" + std::to_string(draws.observation.callerMatched) +
+                        " drawObserved=" + std::to_string(draws.observation.count) +
+                        " drawMismatch=" + std::to_string(draws.observation.mismatchReturn) +
+                        " drawMismatchList=" + std::to_string(draws.observation.mismatchList) +
+                        " drawTarget=" + std::to_string(waitCoverage.drawTarget) + " earlyDrawTarget=" +
+                        std::to_string(earlyDrawTarget) + " drawCovered=" + std::to_string(waitCoverage.drawCovered) +
+                        " drawAttachError=" + std::to_string(waitCoverage.drawError) +
+                        " dispatchTarget=" + std::to_string(waitCoverage.dispatchTarget) +
+                        " dispatchCovered=" + std::to_string(waitCoverage.dispatchCovered) +
+                        " dispatchAttachError=" + std::to_string(waitCoverage.dispatchError) +
+                        " dispatchHook=" + std::to_string(draws.observation.dispatchHook) +
+                        " dispatchSameList=" + std::to_string(draws.observation.dispatchSameList) +
+                        " dispatchWait=" + std::to_string(draws.observation.dispatchWait) +
+                        " dispatchInit=" + std::to_string(draws.observation.dispatchInit) +
+                        " dispatchFallback=" + std::to_string(draws.observation.dispatchFallback) +
+                        " dispatchSlices=" + std::to_string(draws.observation.dispatchSlices) +
+                        " dispatchFinish=" + std::to_string(draws.observation.dispatchFinish) +
+                        " dispatchMismatch=" + std::to_string(draws.observation.dispatchMismatchReturn) +
+                        " waitRange=" + std::to_string(nativeBase + (L->graphicsWaitBegin ? L->graphicsWaitBegin : 0)) +
+                        "-" + std::to_string(nativeBase + (L->graphicsWaitEnd ? L->graphicsWaitEnd : 0)) +
+                        " mode=" + nativeModes[nativeMode]);
+                sl->jobs[i] = At<UINT>(r, L->jobId);
+                // Staging recreation resets the native job counter. After a resize,
+                // job 1 can follow job 1, so counter equality does not mean rejection.
+                // The native pending-list pointer is the actual submission contract.
+                const bool recorded = At<ID3D12CommandList*>(r, L->pendingList) == cmd;
+                if (recorded && L->graphicsPso)
+                    p->gfxRestart.OnRecorded(i, aPsoAfter);
+                if (recorded)
+                {
+                    // Runtime 0.2.17 owns the abort word in its HIP flags buffer.
+                    // Native staging rebuilds join workers and clear that buffer.
+                    ++accepted;
+                }
+                if (At<uint8_t>(r, L->nativeFailure))
+                {
+                    p->failed = true;
+                    p->Log("AMD pass native failure: " + std::to_string(i + 1) + " job=" + std::to_string(sl->jobs[i]));
+                    break;
+                }
+                if (!recorded)
+                {
+                    // No matching pending list means we must not claim publication.
+                    // Counters alone cannot establish why Record declined.
+                    p->Log("AMD Record refused: jobBefore=" + std::to_string(jobBefore) + " jobAfter=" +
+                           std::to_string(At<UINT>(r, L->jobId)) + " doneBefore=" + std::to_string(doneBefore) +
+                           " listBefore=" + std::to_string(reinterpret_cast<uintptr_t>(pendingBefore)) + " listAfter=" +
+                           std::to_string(reinterpret_cast<uintptr_t>(At<ID3D12CommandList*>(r, L->pendingList))) +
+                           " recreate_before=" + std::to_string(recreateBefore) +
+                           " lockCount=" + std::to_string(lockBefore) + " gate4c=" + std::to_string(gate4c) +
+                           " gate68=" + std::to_string(gate68) + " count78=" + std::to_string(count78) +
+                           " count78_after=" + std::to_string(L->counter78 ? At<UINT>(r, L->counter78) : 0) +
+                           " call_us=" + std::to_string(callMicros) +
+                           " slot=" + std::to_string(static_cast<UINT>(sl - &p->slots[0])) +
+                           " busy=" + std::to_string(p->AnySlotBusy() ? 1 : 0));
+                    break;
+                }
+                // Healthy calls are logged sparsely so the log still shows whether
+                // the runtime ever blocks, which is what decides if admission control is viable.
+                if (p->recordCalls <= 3 || p->recordCalls % 300 == 0)
+                    p->Log("AMD Record ok: n=" + std::to_string(p->recordCalls) + " jobAfter=" +
+                           std::to_string(At<UINT>(r, L->jobId)) + " call_us=" + std::to_string(callMicros) +
+                           " slot=" + std::to_string(static_cast<UINT>(sl - &p->slots[0])));
             }
-            if (At<uint8_t>(r, L->nativeFailure))
-            {
-                p->failed = true;
-                p->Log("AMD pass native failure: " + std::to_string(i + 1) + " job=" + std::to_string(sl->jobs[i]));
-                break;
-            }
-            if (!recorded)
-            {
-                // No matching pending list means we must not claim publication.
-                // Counters alone cannot establish why Record declined.
-                p->Log("AMD Record refused: jobBefore=" + std::to_string(jobBefore) + " jobAfter=" +
-                       std::to_string(At<UINT>(r, L->jobId)) + " doneBefore=" + std::to_string(doneBefore) +
-                       " listBefore=" + std::to_string(reinterpret_cast<uintptr_t>(pendingBefore)) + " listAfter=" +
-                       std::to_string(reinterpret_cast<uintptr_t>(At<ID3D12CommandList*>(r, L->pendingList))) +
-                       " recreate_before=" + std::to_string(recreateBefore) +
-                       " lockCount=" + std::to_string(lockBefore) + " gate4c=" + std::to_string(gate4c) +
-                       " gate68=" + std::to_string(gate68) + " count78=" + std::to_string(count78) +
-                       " count78_after=" + std::to_string(L->counter78 ? At<UINT>(r, L->counter78) : 0) + " call_us=" +
-                       std::to_string(callMicros) + " slot=" + std::to_string(static_cast<UINT>(sl - &p->slots[0])) +
-                       " busy=" + std::to_string(p->AnySlotBusy() ? 1 : 0));
-                break;
-            }
-            // Healthy calls are logged sparsely so the log still shows whether
-            // the runtime ever blocks, which is what decides if admission control is viable.
-            if (p->recordCalls <= 3 || p->recordCalls % 300 == 0)
-                p->Log("AMD Record ok: n=" + std::to_string(p->recordCalls) +
-                       " jobAfter=" + std::to_string(At<UINT>(r, L->jobId)) + " call_us=" + std::to_string(callMicros) +
-                       " slot=" + std::to_string(static_cast<UINT>(sl - &p->slots[0])));
-        }
         Barrier(cmd, f.motion, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, f.motionState);
         Barrier(cmd, f.depth, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, f.depthState);
         Barrier(cmd, exposureSource, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, f.exposureState);

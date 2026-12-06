@@ -18,10 +18,7 @@ namespace crashsnap
 static PVOID s_handle = nullptr;
 static volatile long s_taken = 0;
 
-static HMODULE ThisModule()
-{
-    return reinterpret_cast<HMODULE>(&__ImageBase);
-}
+static HMODULE ThisModule() { return reinterpret_cast<HMODULE>(&__ImageBase); }
 
 static bool InThisModule(std::uintptr_t pc)
 {
@@ -114,9 +111,8 @@ static LONG WINAPI OnException(EXCEPTION_POINTERS* ptrs)
     // Real crashes and aborts, not the exceptions C++ EH and SEH use for control flow.
     if (code != 0xC0000005 && code != 0xC0000409 && code != 0xC0000417 && code != 0x80000003)
         return EXCEPTION_CONTINUE_SEARCH;
-    std::uintptr_t pc = ptrs->ExceptionRecord
-                            ? reinterpret_cast<std::uintptr_t>(ptrs->ExceptionRecord->ExceptionAddress)
-                            : 0;
+    std::uintptr_t pc =
+        ptrs->ExceptionRecord ? reinterpret_cast<std::uintptr_t>(ptrs->ExceptionRecord->ExceptionAddress) : 0;
     // Faults in this module, and calls through a null or stale pointer (the PC in no module at all).
     const bool strayCall = code == 0xC0000005 && !InAnyModule(pc);
     if (!strayCall && (!pc || !InThisModule(pc)))
@@ -127,7 +123,6 @@ static LONG WINAPI OnException(EXCEPTION_POINTERS* ptrs)
     WriteDump(ptrs);
     return EXCEPTION_CONTINUE_SEARCH;
 }
-
 
 void EnableCrashSnap()
 {

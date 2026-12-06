@@ -63,7 +63,8 @@ class IFGFeature
     float _cameraRight[BUFFER_COUNT][3] {};    ///< The camera right normalized vector in world space.
     float _cameraForward[BUFFER_COUNT][3] {};  ///< The camera forward normalized vector in world space.
     float _meterFactor[BUFFER_COUNT] = {};
-    // ClipToPrevClip / PrevClipToClip as the game gives them (Streamline constants), zero when unknown; OpenFG reads them
+    // ClipToPrevClip / PrevClipToClip as the game gives them (Streamline constants), zero when unknown; OpenFG reads
+    // them
     float _clipToPrevClip[BUFFER_COUNT][16] {};
     float _prevClipToClip[BUFFER_COUNT][16] {};
     double _ftDelta[BUFFER_COUNT] = {};

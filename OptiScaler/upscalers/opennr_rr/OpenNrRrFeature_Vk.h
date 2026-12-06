@@ -10,7 +10,8 @@ namespace OpenNrRr
 {
 // At the game's vkCreateDevice (Vulkan_Hooks): out = the game's create info plus what the kernels need. False when
 // the runtime does not offer it here (the reason is kept for VkUsable).
-bool PrepareVkDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo* in, VkDeviceCreateInfo* out, void** setup);
+bool PrepareVkDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo* in, VkDeviceCreateInfo* out,
+                     void** setup);
 // After the create, with the device (null when it failed) and the instance's API version.
 void FinishVkDevice(void* setup, VkPhysicalDevice physicalDevice, VkDevice device, uint32_t apiVersion);
 // Whether this device was made for OpenRR and the runtime takes the GPU and nvngx_dlssd.dll; why not otherwise.

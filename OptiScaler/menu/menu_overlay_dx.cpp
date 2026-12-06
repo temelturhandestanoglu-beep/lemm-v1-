@@ -835,7 +835,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     }
     // mochizuki's Present placement: on the finished picture of a game whose upscaler runs too.
     const bool mochizukiPresent = DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::Present;
-    if (!_dx10Target && (mochizukiPresent || (AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature)) &&
+    if (!_dx10Target &&
+        (mochizukiPresent || (AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature)) &&
         Config::Instance()->DlssNrEnabled.value_or_default() && !fgPresents &&
         State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx9wDx12 &&
         !(State::Instance().activeFgOutput == FGOutput::XeFG && State::Instance().currentFGSwapchain == pSwapChain &&
@@ -850,8 +851,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
         if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&queue))))
         {
-            auto settings = DlssNr::AmdBridge::SettingsFromConfig(
-                *Config::Instance(), Config::Instance()->AmdNrScale.value_or_default());
+            auto settings = DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(),
+                                                                  Config::Instance()->AmdNrScale.value_or_default());
             settings.spinDraw = 0;
             AmdPresentExperimental::Render(pSwapChain, queue.Get(), Util::DllPath().parent_path(), settings);
         }

@@ -15,7 +15,8 @@ std::string Reason();
 // A failure this session: OpenSR stays off until the game restarts.
 void Block(const std::string& why);
 // Why a feature with these DLSS create flags and sizes cannot run it; empty when it can.
-std::string Refusal(int createFlags, unsigned renderWidth, unsigned renderHeight, unsigned outWidth, unsigned outHeight);
+std::string Refusal(int createFlags, unsigned renderWidth, unsigned renderHeight, unsigned outWidth,
+                    unsigned outHeight);
 // The running context's state, for the menu. False without one.
 bool Info(OsrInfo& info);
 // The nvngx_dlss.dll the weights come from.

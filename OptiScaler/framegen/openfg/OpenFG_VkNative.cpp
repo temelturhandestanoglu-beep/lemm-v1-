@@ -169,8 +169,7 @@ bool Record(VkQueue queue, VkPresentInfoKHR& present, uint32_t index, bool& vali
 {
     valid = false;
 
-    if (!Settle() || vkResetFences(s_device, 1, &s_fence) != VK_SUCCESS ||
-        vkResetCommandBuffer(s_cmd, 0) != VK_SUCCESS)
+    if (!Settle() || vkResetFences(s_device, 1, &s_fence) != VK_SUCCESS || vkResetCommandBuffer(s_cmd, 0) != VK_SUCCESS)
         return false;
 
     VkCommandBufferBeginInfo begin { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };

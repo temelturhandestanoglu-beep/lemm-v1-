@@ -40,7 +40,8 @@ std::atomic<bool> fgLive = false;
 
 LRESULT CALLBACK FgWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-    if (message == WM_NCHITTEST) return HTTRANSPARENT;
+    if (message == WM_NCHITTEST)
+        return HTTRANSPARENT;
     if (message == WM_MOUSEACTIVATE)
         return MA_NOACTIVATE;
     if (message == WM_DESTROY)
@@ -245,7 +246,8 @@ struct FgPresenter
 
     void Show(bool show)
     {
-        if (!window) return;
+        if (!window)
+            return;
         ShowWindowAsync(window, show ? SW_SHOWNA : SW_HIDE);
         visible = fgLive = AmdPresentExperimental::childFgShown = show;
     }
@@ -269,7 +271,8 @@ struct FgPresenter
         if (context && enabled)
             XeFGProxy::SetEnabled()(context, false);
         enabled = false;
-        if (visible) Show(false);
+        if (visible)
+            Show(false);
         resetOnResume = true;
         previous = outputStart = {};
         outputFrames = 0;
@@ -324,10 +327,9 @@ struct FgPresenter
     bool Create(HWND parent, ID3D12Device* device, ID3D12CommandQueue* queue, uint32_t width, uint32_t height,
                 DXGI_FORMAT format, bool immediate)
     {
-        if (!parent || !XeFGProxy::InitXeFG() || !XeFGProxy::D3D12CreateContext() ||
-            !XeFGProxy::GetProperties() || !XeFGProxy::D3D12InitFromSwapChainDesc() ||
-            !XeFGProxy::D3D12GetSwapChainPtr() || !XeFGProxy::D3D12TagFrameResource() ||
-            !XeFGProxy::TagFrameConstants() || !XeFGProxy::SetPresentId() ||
+        if (!parent || !XeFGProxy::InitXeFG() || !XeFGProxy::D3D12CreateContext() || !XeFGProxy::GetProperties() ||
+            !XeFGProxy::D3D12InitFromSwapChainDesc() || !XeFGProxy::D3D12GetSwapChainPtr() ||
+            !XeFGProxy::D3D12TagFrameResource() || !XeFGProxy::TagFrameConstants() || !XeFGProxy::SetPresentId() ||
             !XeFGProxy::SetEnabled() || !XeFGProxy::GetLastPresentStatus())
             return false;
         if (!output.Create(parent, width, height))
@@ -342,9 +344,8 @@ struct FgPresenter
         }
         if (XeFGProxy::SetLoggingCallback())
             XeFGProxy::SetLoggingCallback()(context, XEFG_SWAPCHAIN_LOGGING_LEVEL_WARNING, Log, nullptr);
-        if (!XeLLProxy::InitXeLL() || !XeLLProxy::D3D12CreateContext() ||
-            !XeLLProxy::SetSleepMode() || !XeLLProxy::DestroyContext() ||
-            !XeFGProxy::SetLatencyReduction())
+        if (!XeLLProxy::InitXeLL() || !XeLLProxy::D3D12CreateContext() || !XeLLProxy::SetSleepMode() ||
+            !XeLLProxy::DestroyContext() || !XeFGProxy::SetLatencyReduction())
         {
             LOG_ERROR("Vulkan XeFG: XeLL functions unavailable");
             return false;
@@ -402,8 +403,8 @@ struct FgPresenter
             description.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
         {
             ScopedVulkanCreatingSC creating;
-            const auto initialized = XeFGProxy::D3D12InitFromSwapChainDesc()(
-                context, window, &description, nullptr, queue, factory.Get(), &parameters);
+            const auto initialized = XeFGProxy::D3D12InitFromSwapChainDesc()(context, window, &description, nullptr,
+                                                                             queue, factory.Get(), &parameters);
             if (initialized != XEFG_SWAPCHAIN_RESULT_SUCCESS)
             {
                 LOG_ERROR("Vulkan XeFG: InitFromSwapChainDesc failed ({})", (int) initialized);
@@ -462,19 +463,21 @@ struct FgPresenter
             FAILED(allocator->Reset()) || FAILED(command->Reset(allocator.Get(), nullptr)))
             return false;
         AmdPresentExperimental::Transition(command.Get(), back.Get(), D3D12_RESOURCE_STATE_PRESENT,
-                                            D3D12_RESOURCE_STATE_COPY_DEST);
+                                           D3D12_RESOURCE_STATE_COPY_DEST);
         command->CopyResource(back.Get(), overlaid);
         AmdPresentExperimental::Transition(command.Get(), back.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
-                                            D3D12_RESOURCE_STATE_PRESENT);
+                                           D3D12_RESOURCE_STATE_PRESENT);
         AmdPresentExperimental::Transition(command.Get(), hudless.Get(), D3D12_RESOURCE_STATE_COMMON,
                                            D3D12_RESOURCE_STATE_COPY_DEST);
         command->CopyResource(hudless.Get(), colour);
         AmdPresentExperimental::Transition(command.Get(), hudless.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
                                            D3D12_RESOURCE_STATE_COMMON);
-        if (FAILED(command->Close())) return false;
+        if (FAILED(command->Close()))
+            return false;
         ID3D12CommandList* lists[] { command.Get() };
         queue->ExecuteCommandLists(1, lists);
-        if (FAILED(queue->Signal(fence.Get(), ++serial))) return false;
+        if (FAILED(queue->Signal(fence.Get(), ++serial)))
+            return false;
         used[frameId % 2] = serial;
         return true;
     }
@@ -487,15 +490,15 @@ struct FgPresenter
         if (!settings.Apply(context, maximum, "Vulkan"))
             return false;
         const uint32_t id = ++frameId;
-        auto tag = [&](xefg_swapchain_resource_type_t type, ID3D12Resource* resource) {
+        auto tag = [&](xefg_swapchain_resource_type_t type, ID3D12Resource* resource)
+        {
             xefg_swapchain_d3d12_resource_data_t data {};
             data.type = type;
             data.validity = XEFG_SWAPCHAIN_RV_UNTIL_NEXT_PRESENT;
             data.resourceSize = { guides.width, guides.height };
             data.pResource = resource;
             data.incomingState = D3D12_RESOURCE_STATE_COMMON;
-            return XeFGProxy::D3D12TagFrameResource()(context, nullptr, id, &data) ==
-                   XEFG_SWAPCHAIN_RESULT_SUCCESS;
+            return XeFGProxy::D3D12TagFrameResource()(context, nullptr, id, &data) == XEFG_SWAPCHAIN_RESULT_SUCCESS;
         };
         if (!tag(XEFG_SWAPCHAIN_RES_MOTION_VECTOR, guides.motion.Get()) ||
             !tag(XEFG_SWAPCHAIN_RES_DEPTH, guides.depth.Get()) || !tag(XEFG_SWAPCHAIN_RES_HUDLESS_COLOR, hudless.Get()))
@@ -505,8 +508,9 @@ struct FgPresenter
             constants.viewMatrix[i] = constants.projectionMatrix[i] = 1.0f;
         constants.motionVectorScaleX = constants.motionVectorScaleY = 1.0f;
         const auto now = std::chrono::steady_clock::now();
-        const float elapsed = previous.time_since_epoch().count() ?
-            std::chrono::duration<float, std::milli>(now - previous).count() : 16.7f;
+        const float elapsed = previous.time_since_epoch().count()
+                                  ? std::chrono::duration<float, std::milli>(now - previous).count()
+                                  : 16.7f;
         previous = now;
         constants.frameRenderTime = std::clamp(elapsed, 1.0f, 100.0f);
         XeFGPacing::NoteFedFrameTime(constants.frameRenderTime);
@@ -561,8 +565,7 @@ bool OpenFgWanted()
     const auto& state = State::Instance();
     const auto* config = Config::Instance();
     return config->OpenFGVulkanFinalImage.value_or_default() && !config->OpenFGVulkanNative.value_or_default() &&
-           state.openFgActive &&
-           state.activeFgOutput == FGOutput::FSRFG && state.activeFgInput == FGInput::Upscaler &&
+           state.openFgActive && state.activeFgOutput == FGOutput::FSRFG && state.activeFgInput == FGInput::Upscaler &&
            config->OpenFGEnabled.value_or_default();
 }
 
@@ -636,10 +639,10 @@ struct OpenFgPresenter
             return false;
         ComPtr<IDXGIFactory5> factory5;
         BOOL allowed = FALSE;
-        tearing = immediate && SUCCEEDED(factory.As(&factory5)) &&
-                  SUCCEEDED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowed,
-                                                          sizeof(allowed))) &&
-                  allowed;
+        tearing =
+            immediate && SUCCEEDED(factory.As(&factory5)) &&
+            SUCCEEDED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowed, sizeof(allowed))) &&
+            allowed;
         DXGI_SWAP_CHAIN_DESC1 description {};
         description.Width = width;
         description.Height = height;
@@ -662,8 +665,8 @@ struct OpenFgPresenter
                 LOG_ERROR("Vulkan OpenFG: the pacer is not wanted (OpenFGOwnPacing off?) or has no queue");
                 return false;
             }
-            const auto created = factory->CreateSwapChainForHwnd(presentQueue.Get(), window, &description, nullptr,
-                                                                 nullptr, &inner);
+            const auto created =
+                factory->CreateSwapChainForHwnd(presentQueue.Get(), window, &description, nullptr, nullptr, &inner);
             if (FAILED(created))
             {
                 LOG_ERROR("Vulkan OpenFG: swapchain failed ({:X})", (UINT) created);
@@ -733,8 +736,8 @@ struct OpenFgPresenter
         const uint32_t own = OpenFG::PacerOwnFrames();
         OpenFG::PacerFrame frame;
         const bool begun = inputs && own > 0 && OpenFG::PacerBeginFrame(device.Get(), description, own, frame);
-        const bool made = begun && OpenFG::GenerateForPacer(command.Get(), slot, overlaid, D3D12_RESOURCE_STATE_COMMON,
-                                                            frame, own);
+        const bool made =
+            begun && OpenFG::GenerateForPacer(command.Get(), slot, overlaid, D3D12_RESOURCE_STATE_COMMON, frame, own);
         if (made)
         {
             OpenFG::PacerCaptureReal(command.Get(), frame, overlaid, D3D12_RESOURCE_STATE_COMMON);
@@ -856,11 +859,16 @@ struct Bridge
         sharedImage = overlayImage = VK_NULL_HANDLE;
         sharedMemory = overlayMemory = VK_NULL_HANDLE;
         gpuInterop = sharedInitialized = overlayInitialized = fgPending = false;
-        if (mapped) vkUnmapMemory(device, memory);
+        if (mapped)
+            vkUnmapMemory(device, memory);
         mapped = nullptr;
-        if (buffer) vkDestroyBuffer(device, buffer, nullptr);
-        if (memory) vkFreeMemory(device, memory, nullptr);
-        for (auto s : ready) if (s) vkDestroySemaphore(device, s, nullptr);
+        if (buffer)
+            vkDestroyBuffer(device, buffer, nullptr);
+        if (memory)
+            vkFreeMemory(device, memory, nullptr);
+        for (auto s : ready)
+            if (s)
+                vkDestroySemaphore(device, s, nullptr);
         for (auto s : overlaid)
             if (s)
                 vkDestroySemaphore(device, s, nullptr);
@@ -871,17 +879,20 @@ struct Bridge
                     vkDestroyFence(device, step.fence, nullptr);
                 step = {};
             }
-        if (pool) vkDestroyCommandPool(device, pool, nullptr);
+        if (pool)
+            vkDestroyCommandPool(device, pool, nullptr);
         buffer = VK_NULL_HANDLE;
         memory = VK_NULL_HANDLE;
         pool = VK_NULL_HANDLE;
         ready.clear();
         overlaid.clear();
         images.clear();
-        readback.Reset(); colour.Reset();
+        readback.Reset();
+        colour.Reset();
         swapchain = VK_NULL_HANDLE;
         queue = VK_NULL_HANDLE;
-        copyAllowed = false; stopped = false;
+        copyAllowed = false;
+        stopped = false;
         fgFailed = false;
     }
 
@@ -913,57 +924,62 @@ struct Bridge
     {
         if (!d11)
         {
-        VkPhysicalDeviceIDProperties id { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES };
-        VkPhysicalDeviceProperties2 properties { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2 };
-        properties.pNext = &id;
-        vkGetPhysicalDeviceProperties2(physical, &properties);
-        if (!id.deviceLUIDValid)
-        {
-            AmdPresentExperimental::Report("Vulkan NR: GPU has no Windows adapter LUID");
-            return false;
-        }
-        LUID wanted {};
-        std::memcpy(&wanted, id.deviceLUID, sizeof(wanted));
-        ComPtr<IDXGIFactory1> factory;
-        if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return false;
-        ComPtr<IDXGIAdapter1> adapter;
-        for (UINT i = 0;; ++i)
-        {
-            ComPtr<IDXGIAdapter1> candidate;
-            if (factory->EnumAdapters1(i, &candidate) == DXGI_ERROR_NOT_FOUND) break;
-            DXGI_ADAPTER_DESC1 description {};
-            if (SUCCEEDED(candidate->GetDesc1(&description)) &&
-                description.AdapterLuid.LowPart == wanted.LowPart &&
-                description.AdapterLuid.HighPart == wanted.HighPart)
+            VkPhysicalDeviceIDProperties id { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES };
+            VkPhysicalDeviceProperties2 properties { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2 };
+            properties.pNext = &id;
+            vkGetPhysicalDeviceProperties2(physical, &properties);
+            if (!id.deviceLUIDValid)
             {
-                adapter = candidate;
-                break;
+                AmdPresentExperimental::Report("Vulkan NR: GPU has no Windows adapter LUID");
+                return false;
             }
-        }
-        if (!adapter)
-        {
-            AmdPresentExperimental::Report("Vulkan NR: matching D3D11 adapter unavailable");
-            return false;
-        }
-        const D3D_FEATURE_LEVEL levels[] { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
-        D3D_FEATURE_LEVEL selected {};
-        auto hr = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
-                                    D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 2, D3D11_SDK_VERSION,
-                                    &d11, &selected, &immediate);
-        if (hr == E_INVALIDARG)
-            hr = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
-                                   D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels + 1, 1, D3D11_SDK_VERSION,
-                                   &d11, &selected, &immediate);
-        if (FAILED(hr)) return false;
+            LUID wanted {};
+            std::memcpy(&wanted, id.deviceLUID, sizeof(wanted));
+            ComPtr<IDXGIFactory1> factory;
+            if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))))
+                return false;
+            ComPtr<IDXGIAdapter1> adapter;
+            for (UINT i = 0;; ++i)
+            {
+                ComPtr<IDXGIAdapter1> candidate;
+                if (factory->EnumAdapters1(i, &candidate) == DXGI_ERROR_NOT_FOUND)
+                    break;
+                DXGI_ADAPTER_DESC1 description {};
+                if (SUCCEEDED(candidate->GetDesc1(&description)) && description.AdapterLuid.LowPart == wanted.LowPart &&
+                    description.AdapterLuid.HighPart == wanted.HighPart)
+                {
+                    adapter = candidate;
+                    break;
+                }
+            }
+            if (!adapter)
+            {
+                AmdPresentExperimental::Report("Vulkan NR: matching D3D11 adapter unavailable");
+                return false;
+            }
+            const D3D_FEATURE_LEVEL levels[] { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
+            D3D_FEATURE_LEVEL selected {};
+            auto hr =
+                D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                                  levels, 2, D3D11_SDK_VERSION, &d11, &selected, &immediate);
+            if (hr == E_INVALIDARG)
+                hr =
+                    D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                                      levels + 1, 1, D3D11_SDK_VERSION, &d11, &selected, &immediate);
+            if (FAILED(hr))
+                return false;
         }
         D3D11_TEXTURE2D_DESC desc {};
-        desc.Width = extent.width; desc.Height = extent.height;
+        desc.Width = extent.width;
+        desc.Height = extent.height;
         desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
         desc.Format = format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB
-                          ? DXGI_FORMAT_B8G8R8A8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
+                          ? DXGI_FORMAT_B8G8R8A8_UNORM
+                          : DXGI_FORMAT_R8G8B8A8_UNORM;
         desc.Usage = D3D11_USAGE_DEFAULT;
         desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        if (FAILED(d11->CreateTexture2D(&desc, nullptr, &colour))) return false;
+        if (FAILED(d11->CreateTexture2D(&desc, nullptr, &colour)))
+            return false;
         desc.Usage = D3D11_USAGE_STAGING;
         desc.BindFlags = 0;
         desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
@@ -980,28 +996,33 @@ struct Bridge
             VkPhysicalDeviceProperties2 properties { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2 };
             properties.pNext = &id;
             vkGetPhysicalDeviceProperties2(physical, &properties);
-            if (!id.deviceLUIDValid) return false;
+            if (!id.deviceLUIDValid)
+                return false;
             LUID wanted {};
             std::memcpy(&wanted, id.deviceLUID, sizeof(wanted));
             ComPtr<IDXGIFactory1> factory;
-            if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return false;
+            if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))))
+                return false;
             ComPtr<IDXGIAdapter1> adapter;
             for (UINT i = 0;; ++i)
             {
                 ComPtr<IDXGIAdapter1> candidate;
-                if (factory->EnumAdapters1(i, &candidate) == DXGI_ERROR_NOT_FOUND) break;
+                if (factory->EnumAdapters1(i, &candidate) == DXGI_ERROR_NOT_FOUND)
+                    break;
                 DXGI_ADAPTER_DESC1 description {};
-                if (SUCCEEDED(candidate->GetDesc1(&description)) &&
-                    description.AdapterLuid.LowPart == wanted.LowPart &&
+                if (SUCCEEDED(candidate->GetDesc1(&description)) && description.AdapterLuid.LowPart == wanted.LowPart &&
                     description.AdapterLuid.HighPart == wanted.HighPart)
-                { adapter = candidate; break; }
+                {
+                    adapter = candidate;
+                    break;
+                }
             }
-            if (!adapter || FAILED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0,
-                                                    IID_PPV_ARGS(&d12))))
+            if (!adapter || FAILED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&d12))))
                 return false;
             D3D12_COMMAND_QUEUE_DESC queueDesc {};
             queueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-            if (FAILED(d12->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&queue12)))) return false;
+            if (FAILED(d12->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&queue12))))
+                return false;
         }
         return CreateShared(sharedImage, sharedMemory, shared12);
     }
@@ -1077,10 +1098,12 @@ struct Bridge
         bool success = false;
         do
         {
-            if (vkCreateImage(device, &imageInfo, nullptr, &image) != VK_SUCCESS) break;
+            if (vkCreateImage(device, &imageInfo, nullptr, &image) != VK_SUCCESS)
+                break;
             VkMemoryWin32HandlePropertiesKHR handleProperties { VK_STRUCTURE_TYPE_MEMORY_WIN32_HANDLE_PROPERTIES_KHR };
-            if (getHandleProperties(device, VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_RESOURCE_BIT,
-                                    handle, &handleProperties) != VK_SUCCESS) break;
+            if (getHandleProperties(device, VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_RESOURCE_BIT, handle,
+                                    &handleProperties) != VK_SUCCESS)
+                break;
             VkMemoryRequirements requirements {};
             vkGetImageMemoryRequirements(device, image, &requirements);
             VkPhysicalDeviceMemoryProperties memoryProperties {};
@@ -1090,8 +1113,12 @@ struct Bridge
             for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; ++i)
                 if ((allowed & (1u << i)) &&
                     (memoryProperties.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
-                { type = i; break; }
-            if (type == UINT32_MAX) break;
+                {
+                    type = i;
+                    break;
+                }
+            if (type == UINT32_MAX)
+                break;
             VkMemoryDedicatedAllocateInfo dedicated { VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO };
             dedicated.image = image;
             VkImportMemoryWin32HandleInfoKHR import { VK_STRUCTURE_TYPE_IMPORT_MEMORY_WIN32_HANDLE_INFO_KHR };
@@ -1110,8 +1137,10 @@ struct Bridge
         CloseHandle(handle);
         if (!success)
         {
-            if (image) vkDestroyImage(device, image, nullptr);
-            if (memory) vkFreeMemory(device, memory, nullptr);
+            if (image)
+                vkDestroyImage(device, image, nullptr);
+            if (memory)
+                vkFreeMemory(device, memory, nullptr);
             return false;
         }
         target = image;
@@ -1136,7 +1165,8 @@ struct Bridge
         VkCommandPoolCreateInfo poolInfo { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
         poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         poolInfo.queueFamilyIndex = family;
-        if (vkCreateCommandPool(device, &poolInfo, nullptr, &pool) != VK_SUCCESS) return false;
+        if (vkCreateCommandPool(device, &poolInfo, nullptr, &pool) != VK_SUCCESS)
+            return false;
         VkCommandBufferAllocateInfo alloc { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
         alloc.commandPool = pool;
         alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
@@ -1151,7 +1181,8 @@ struct Bridge
         overlaid.resize(images.size(), VK_NULL_HANDLE);
         VkSemaphoreCreateInfo semaphoreInfo { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
         for (auto& s : ready)
-            if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &s) != VK_SUCCESS) return false;
+            if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &s) != VK_SUCCESS)
+                return false;
         for (auto& s : overlaid)
             if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &s) != VK_SUCCESS)
                 return false;
@@ -1170,7 +1201,8 @@ struct Bridge
         bufferInfo.size = VkDeviceSize(extent.width) * extent.height * 4;
         bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        if (vkCreateBuffer(device, &bufferInfo, nullptr, &buffer) != VK_SUCCESS) return false;
+        if (vkCreateBuffer(device, &bufferInfo, nullptr, &buffer) != VK_SUCCESS)
+            return false;
         VkMemoryRequirements requirements {};
         vkGetBufferMemoryRequirements(device, buffer, &requirements);
         VkPhysicalDeviceMemoryProperties memoryProperties {};
@@ -1180,11 +1212,16 @@ struct Bridge
             if ((requirements.memoryTypeBits & (1u << i)) &&
                 (memoryProperties.memoryTypes[i].propertyFlags &
                  (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) ==
-                 (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT))
-            { type = i; break; }
-        if (type == UINT32_MAX) return false;
+                    (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT))
+            {
+                type = i;
+                break;
+            }
+        if (type == UINT32_MAX)
+            return false;
         VkMemoryAllocateInfo memoryInfo { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
-        memoryInfo.allocationSize = requirements.size; memoryInfo.memoryTypeIndex = type;
+        memoryInfo.allocationSize = requirements.size;
+        memoryInfo.memoryTypeIndex = type;
         if (vkAllocateMemory(device, &memoryInfo, nullptr, &memory) != VK_SUCCESS ||
             vkBindBufferMemory(device, buffer, memory, 0) != VK_SUCCESS ||
             vkMapMemory(device, memory, 0, bufferInfo.size, 0, &mapped) != VK_SUCCESS)
@@ -1196,14 +1233,16 @@ struct Bridge
                       VkAccessFlags source, VkAccessFlags target)
     {
         VkImageMemoryBarrier barrier { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
-        barrier.srcAccessMask = source; barrier.dstAccessMask = target;
-        barrier.oldLayout = before; barrier.newLayout = after;
+        barrier.srcAccessMask = source;
+        barrier.dstAccessMask = target;
+        barrier.oldLayout = before;
+        barrier.newLayout = after;
         barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.image = image;
         barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         barrier.subresourceRange.levelCount = barrier.subresourceRange.layerCount = 1;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             0, 0, nullptr, 0, nullptr, 1, &barrier);
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
+                             nullptr, 1, &barrier);
     }
 
     bool Begin(Step& step)
@@ -1378,8 +1417,8 @@ struct Bridge
             return false;
         sharedInitialized = true;
 
-        auto settings = DlssNr::AmdBridge::SettingsFromConfig(
-            *Config::Instance(), Config::Instance()->AmdNrScale.value_or_default());
+        auto settings = DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(),
+                                                              Config::Instance()->AmdNrScale.value_or_default());
         settings.spinDraw = 0;
         if (link && FAILED(queue12->Wait(link12.Get(), copied)))
             return false;
@@ -1398,14 +1437,14 @@ struct Bridge
         if (fgGuides.motion && fgGuides.depth && !loggedGuides)
         {
             // the optical flow is NR's own motion and depth; the D3D12 FG window takes them as its guides
-            LOG_INFO("Vulkan final-image NR: optical flow motion and depth at {}x{} (also the D3D12 FG window's guides)",
-                     fgGuides.width, fgGuides.height);
+            LOG_INFO(
+                "Vulkan final-image NR: optical flow motion and depth at {}x{} (also the D3D12 FG window's guides)",
+                fgGuides.width, fgGuides.height);
             loggedGuides = true;
         }
         const HWND root = GetAncestor(hwnd, GA_ROOT);
         const HWND foreground = GetForegroundWindow();
-        const bool background = root && IsWindowVisible(root) && foreground &&
-            GetAncestor(foreground, GA_ROOT) != root;
+        const bool background = root && IsWindowVisible(root) && foreground && GetAncestor(foreground, GA_ROOT) != root;
         const bool openFg = wantFg && OpenFgWanted();
         if (!wantFg || background)
         {
@@ -1518,7 +1557,8 @@ struct Bridge
         if (!neural)
             return true;
         const uint32_t imageIndex = present.pImageIndices[0];
-        if (imageIndex >= images.size()) return false;
+        if (imageIndex >= images.size())
+            return false;
         Step& step = steps[0][0];
         if (!Begin(step))
             return false;
@@ -1536,7 +1576,8 @@ struct Bridge
         hostRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         hostRead.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
         hostRead.srcQueueFamilyIndex = hostRead.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        hostRead.buffer = buffer; hostRead.size = VK_WHOLE_SIZE;
+        hostRead.buffer = buffer;
+        hostRead.size = VK_WHOLE_SIZE;
         vkCmdPipelineBarrier(step.buffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1,
                              &hostRead, 0, nullptr);
         if (!Submit(step, { present.pWaitSemaphores, present.pWaitSemaphores + present.waitSemaphoreCount }, {}, {},
@@ -1548,14 +1589,15 @@ struct Bridge
 
         const UINT pitch = extent.width * 4;
         immediate->UpdateSubresource(colour.Get(), 0, nullptr, mapped, pitch, 0);
-        auto settings = DlssNr::AmdBridge::SettingsFromConfig(
-            *Config::Instance(), Config::Instance()->AmdNrScale.value_or_default());
+        auto settings = DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(),
+                                                              Config::Instance()->AmdNrScale.value_or_default());
         settings.spinDraw = 0;
         if (!AmdPresentExperimental::RenderTexture11(colour.Get(), d11.Get(), Util::DllPath().parent_path(), settings))
             stopped = true;
         immediate->CopyResource(readback.Get(), colour.Get());
         D3D11_MAPPED_SUBRESOURCE result {};
-        if (FAILED(immediate->Map(readback.Get(), 0, D3D11_MAP_READ, 0, &result))) return false;
+        if (FAILED(immediate->Map(readback.Get(), 0, D3D11_MAP_READ, 0, &result)))
+            return false;
         for (UINT y = 0; y < extent.height; ++y)
             std::memcpy(static_cast<unsigned char*>(mapped) + size_t(y) * pitch,
                         static_cast<unsigned char*>(result.pData) + size_t(y) * result.RowPitch, pitch);
@@ -1567,7 +1609,8 @@ struct Bridge
         hostWrite.srcAccessMask = VK_ACCESS_HOST_WRITE_BIT;
         hostWrite.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
         hostWrite.srcQueueFamilyIndex = hostWrite.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        hostWrite.buffer = buffer; hostWrite.size = VK_WHOLE_SIZE;
+        hostWrite.buffer = buffer;
+        hostWrite.size = VK_WHOLE_SIZE;
         vkCmdPipelineBarrier(step.buffer, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 1,
                              &hostWrite, 0, nullptr);
         ImageBarrier(step.buffer, image, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
@@ -1586,10 +1629,10 @@ struct Bridge
 std::mutex mutex;
 Bridge bridge;
 Timing nrTiming, fgTiming;
-}
+} // namespace
 
-void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, HWND hwnd,
-             uint32_t graphicsFamily, VkSwapchainKHR swapchain, const VkSwapchainCreateInfoKHR& description)
+void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, HWND hwnd, uint32_t graphicsFamily,
+             VkSwapchainKHR swapchain, const VkSwapchainCreateInfoKHR& description)
 {
     std::lock_guard lock(mutex);
     const bool sameDevice = bridge.device == device;
@@ -1601,19 +1644,20 @@ void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice devi
         bridge.immediate.Reset();
         bridge.d11.Reset();
     }
-    bridge.instance = instance; bridge.physical = physicalDevice; bridge.device = device;
+    bridge.instance = instance;
+    bridge.physical = physicalDevice;
+    bridge.device = device;
     bridge.hwnd = hwnd;
     bridge.enabledFamily = graphicsFamily;
-    bridge.swapchain = swapchain; bridge.extent = description.imageExtent;
+    bridge.swapchain = swapchain;
+    bridge.extent = description.imageExtent;
     bridge.format = description.imageFormat;
     bridge.presentMode = description.presentMode;
-    const bool rgba8 = bridge.format == VK_FORMAT_R8G8B8A8_UNORM ||
-                       bridge.format == VK_FORMAT_R8G8B8A8_SRGB ||
-                       bridge.format == VK_FORMAT_B8G8R8A8_UNORM ||
-                       bridge.format == VK_FORMAT_B8G8R8A8_SRGB;
-    bridge.copyAllowed = rgba8 && (description.imageUsage &
-        (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) ==
-        (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    const bool rgba8 = bridge.format == VK_FORMAT_R8G8B8A8_UNORM || bridge.format == VK_FORMAT_R8G8B8A8_SRGB ||
+                       bridge.format == VK_FORMAT_B8G8R8A8_UNORM || bridge.format == VK_FORMAT_B8G8R8A8_SRGB;
+    bridge.copyAllowed =
+        rgba8 && (description.imageUsage & (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) ==
+                     (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     LOG_INFO("Vulkan final-image bridge: swapchain {}x{}, format {}, transfer {}, present mode {}", bridge.extent.width,
              bridge.extent.height, (int) bridge.format, bridge.copyAllowed, (int) bridge.presentMode);
     uint32_t count = 0;
@@ -1628,7 +1672,8 @@ void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice devi
 void Destroyed(VkDevice device, VkSwapchainKHR swapchain)
 {
     std::lock_guard lock(mutex);
-    if (bridge.device == device && bridge.swapchain == swapchain) bridge.Release();
+    if (bridge.device == device && bridge.swapchain == swapchain)
+        bridge.Release();
 }
 
 bool Process(VkQueue queue, VkPresentInfoKHR& present)
@@ -1661,11 +1706,13 @@ bool Process(VkQueue queue, VkPresentInfoKHR& present)
         return true;
     }
     static std::once_flag logged;
-    std::call_once(logged, [&] {
-        LOG_INFO("Vulkan final-image bridge: enabled {}, final image {}, backend {}, API {}",
-                 config->DlssNrEnabled.value_or_default(), config->DlssNrPresent.value_or_default(),
-                 config->NrBackend.value_or_default(), (int) State::Instance().swapchainApi);
-    });
+    std::call_once(logged,
+                   [&]
+                   {
+                       LOG_INFO("Vulkan final-image bridge: enabled {}, final image {}, backend {}, API {}",
+                                config->DlssNrEnabled.value_or_default(), config->DlssNrPresent.value_or_default(),
+                                config->NrBackend.value_or_default(), (int) State::Instance().swapchainApi);
+                   });
     std::lock_guard lock(mutex);
     bridge.fgPending = false;
     // A game with an upscaler runs NR inside the upscaler call, so the final image stands aside and hides its
@@ -1696,10 +1743,12 @@ bool Process(VkQueue queue, VkPresentInfoKHR& present)
     }
     nrTiming.Add(start, bridge.gpuInterop ? "shared D3D12 image" : "host readback");
     static std::once_flag copiedOnce;
-    std::call_once(copiedOnce, [&] {
-        LOG_INFO("Vulkan final-image bridge: first frame processed using {}",
-                 bridge.gpuInterop ? "shared D3D12 image" : "host readback");
-    });
+    std::call_once(copiedOnce,
+                   [&]
+                   {
+                       LOG_INFO("Vulkan final-image bridge: first frame processed using {}",
+                                bridge.gpuInterop ? "shared D3D12 image" : "host readback");
+                   });
     return true;
 }
 

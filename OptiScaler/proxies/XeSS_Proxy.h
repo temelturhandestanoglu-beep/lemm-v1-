@@ -366,8 +366,8 @@ class XeSSProxy
             _module_hooked.xessSetVelocityScale = (PFN_xessSetVelocityScale) KernelBaseProxy::GetProcAddress_()(
                 _module_hooked.dll, "xessSetVelocityScale");
             _module_hooked.xessSetMaxResponsiveMaskValue =
-                (PFN_xessSetMaxResponsiveMaskValue) KernelBaseProxy::GetProcAddress_()(
-                    _module_hooked.dll, "xessSetMaxResponsiveMaskValue");
+                (PFN_xessSetMaxResponsiveMaskValue) KernelBaseProxy::GetProcAddress_()(_module_hooked.dll,
+                                                                                       "xessSetMaxResponsiveMaskValue");
 
             _module_hooked.xessD3D12GetInitParams = (PFN_xessD3D12GetInitParams) KernelBaseProxy::GetProcAddress_()(
                 _module_hooked.dll, "xessD3D12GetInitParams");
@@ -475,8 +475,7 @@ class XeSSProxy
 
             // The real one would be handed our context handle (BeamNG calls it right after the velocity scale)
             if (_module_hooked.xessSetMaxResponsiveMaskValue != nullptr)
-                DetourAttach(&(PVOID&) _module_hooked.xessSetMaxResponsiveMaskValue,
-                             hk_xessSetMaxResponsiveMaskValue);
+                DetourAttach(&(PVOID&) _module_hooked.xessSetMaxResponsiveMaskValue, hk_xessSetMaxResponsiveMaskValue);
 
             if (_module_hooked.xessD3D12GetInitParams != nullptr)
                 DetourAttach(&(PVOID&) _module_hooked.xessD3D12GetInitParams, hk_xessD3D12GetInitParams);

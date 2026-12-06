@@ -1122,8 +1122,7 @@ sl::Result StreamlineHooks::hkslInit(const sl::Preferences& pref, uint64_t sdkVe
     }
 
     const bool neuralHubFg = IsNeuralHubFgArmed();
-    const bool useNativeDlssg = neuralHubFg &&
-                                State::Instance().activeFgOutput != FGOutput::XeFG &&
+    const bool useNativeDlssg = neuralHubFg && State::Instance().activeFgOutput != FGOutput::XeFG &&
                                 State::Instance().activeFgOutput != FGOutput::FSRFG;
 
     State::Instance().gameDlssgNative = useNativeDlssg;
@@ -1134,7 +1133,8 @@ sl::Result StreamlineHooks::hkslInit(const sl::Preferences& pref, uint64_t sdkVe
             LOG_INFO("hkslInit: the game's DLSS-FG runs on NeuralHub, OptiScaler's DLSSG output stays off");
 
         std::vector<sl::Feature> localFeaturesToLoad(pref.featuresToLoad, pref.featuresToLoad + pref.numFeaturesToLoad);
-        if (std::find(localFeaturesToLoad.begin(), localFeaturesToLoad.end(), sl::kFeatureDLSS_G) == localFeaturesToLoad.end())
+        if (std::find(localFeaturesToLoad.begin(), localFeaturesToLoad.end(), sl::kFeatureDLSS_G) ==
+            localFeaturesToLoad.end())
         {
             localFeaturesToLoad.push_back(sl::kFeatureDLSS_G);
             LOG_INFO("hkslInit: added sl::kFeatureDLSS_G to featuresToLoad for NeuralHub DLSS-FG");
@@ -1268,8 +1268,7 @@ static void FillDlssgInputState(sl::DLSSGState& state)
 sl::Result StreamlineHooks::dummy_slDLSSGGetState(const sl::ViewportHandle& viewport, sl::DLSSGState& state,
                                                   const sl::DLSSGOptions* options)
 {
-    if (o_slDLSSGGetState != nullptr &&
-        State::Instance().activeFgOutput != FGOutput::XeFG &&
+    if (o_slDLSSGGetState != nullptr && State::Instance().activeFgOutput != FGOutput::XeFG &&
         State::Instance().activeFgOutput != FGOutput::FSRFG)
     {
         auto res = o_slDLSSGGetState(viewport, state, options);
@@ -1311,8 +1310,7 @@ sl::Result StreamlineHooks::dummy_slDLSSGSetOptions(const sl::ViewportHandle& vi
     // the only copy of it that exists on this path, so it has to be kept.
     RecordGameDlssgOptions(viewport, options);
 
-    if (o_slDLSSGSetOptions != nullptr &&
-        State::Instance().activeFgOutput != FGOutput::XeFG &&
+    if (o_slDLSSGSetOptions != nullptr && State::Instance().activeFgOutput != FGOutput::XeFG &&
         State::Instance().activeFgOutput != FGOutput::FSRFG)
     {
         return hkslDLSSGSetOptions(viewport, options);
@@ -2062,9 +2060,9 @@ bool StreamlineHooks::hkdlssg_slOnPluginLoad(sl::param::IParameters* params, con
 
     const bool neuralHubFg = IsNeuralHubFgArmed();
 
-    bool shouldSpoofArch =
-        Config::Instance()->StreamlineSpoofing.value_or_default() &&
-        (State::Instance().activeFgInput == FGInput::NvngxFG || State::Instance().activeFgInput == FGInput::DLSSG || neuralHubFg);
+    bool shouldSpoofArch = Config::Instance()->StreamlineSpoofing.value_or_default() &&
+                           (State::Instance().activeFgInput == FGInput::NvngxFG ||
+                            State::Instance().activeFgInput == FGInput::DLSSG || neuralHubFg);
 
     uint32_t currentArch = 0;
     if (shouldSpoofArch)
@@ -2089,12 +2087,12 @@ bool StreamlineHooks::hkdlssg_slOnPluginLoad(sl::param::IParameters* params, con
         return result;
     }
 
-    const bool useNativeDlssg = neuralHubFg &&
-                                State::Instance().activeFgOutput != FGOutput::XeFG &&
+    const bool useNativeDlssg = neuralHubFg && State::Instance().activeFgOutput != FGOutput::XeFG &&
                                 State::Instance().activeFgOutput != FGOutput::FSRFG;
 
     // Kill the DLSSG streamline swapchain hooks
-    if (!useNativeDlssg && (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgOutput == FGOutput::DLSSG))
+    if (!useNativeDlssg &&
+        (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgOutput == FGOutput::DLSSG))
     {
         if (configJson.contains("/hooks"_json_pointer))
             configJson["hooks"].clear();
@@ -2118,7 +2116,8 @@ bool StreamlineHooks::hkdlssg_slOnPluginLoad(sl::param::IParameters* params, con
             configJson["external"]["vk"]["device"]["1.3_features"].clear();
     }
 
-    if (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgInput == FGInput::NvngxFG || neuralHubFg)
+    if (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgInput == FGInput::NvngxFG ||
+        neuralHubFg)
     {
         if (configJson.contains("/vsync/supported"_json_pointer))
             configJson["vsync"]["supported"] = true; // disable eVSyncOffRequired
@@ -2218,10 +2217,11 @@ bool StreamlineHooks::hklocal_dlssg_slOnPluginLoad(sl::param::IParameters* param
     // Once per load: whether the architecture the plugin is about to check was spoofed (the DLSSG output on AMD
     // depends on it).
     if (localSystemCaps)
-        LOG_INFO("local sl.dlss_g slOnPluginLoad: {} GPU(s), adapter 0 vendor {:x} arch {:x} (real {:x}), driver {}, hws {}",
-                 localSystemCaps->gpuCount, (uint32_t) localSystemCaps->adapters[0].vendor,
-                 localSystemCaps->adapters[0].architecture, currentArch, localSystemCaps->driverVersionMajor,
-                 localSystemCaps->hwsSupported);
+        LOG_INFO(
+            "local sl.dlss_g slOnPluginLoad: {} GPU(s), adapter 0 vendor {:x} arch {:x} (real {:x}), driver {}, hws {}",
+            localSystemCaps->gpuCount, (uint32_t) localSystemCaps->adapters[0].vendor,
+            localSystemCaps->adapters[0].architecture, currentArch, localSystemCaps->driverVersionMajor,
+            localSystemCaps->hwsSupported);
     else
         LOG_WARN("local sl.dlss_g slOnPluginLoad: no system caps (spoofing {}), its hardware check sees the real GPU",
                  shouldSpoofArch);

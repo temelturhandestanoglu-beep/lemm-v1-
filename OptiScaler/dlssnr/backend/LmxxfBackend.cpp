@@ -99,13 +99,15 @@ MochizukiFrameSettings MochizukiFrame(const Config& cfg)
     MochizukiFrameSettings s {};
     s.passes = std::clamp(cfg.MochizukiRenoPasses.value_or_default(), 1u,
                           cfg.MochizukiRenoUnlockPasses.value_or_default() ? 30u : 4u);
-    // MochizukiInt4: int4 mixed then, CC_SILVER_AARDWOLD_OPTIMIZED since upstream 0.0.8.3 (at MochizukiOptimizedLayers),
-    // as ACO's machine code only: without ACO the runtime would build the default network anyway.
+    // MochizukiInt4: int4 mixed then, CC_SILVER_AARDWOLD_OPTIMIZED since upstream 0.0.8.3 (at
+    // MochizukiOptimizedLayers), as ACO's machine code only: without ACO the runtime would build the default network
+    // anyway.
     const bool int4 = cfg.MochizukiInt4.value_or_default() && cfg.MochizukiAco.value_or_default();
     // It is made from the 310.8 model only.
     const bool original = int4 || cfg.MochizukiOriginalModel.value_or_default();
     // The new model's faster variant, likewise ACO only; the runtime checks the card and the files.
-    const bool experimental = !original && cfg.MochizukiExperimental.value_or_default() && cfg.MochizukiAco.value_or_default();
+    const bool experimental =
+        !original && cfg.MochizukiExperimental.value_or_default() && cfg.MochizukiAco.value_or_default();
     // Cascade detail, anti-halo and the pass 3 estimate do nothing in the RenoDX stage; they go as before.
     s.flags = (int4 ? LMXXF_NR_FRAME_FLAG_INT4 : 0) | (original ? LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL : 0) |
               (experimental ? LMXXF_NR_FRAME_FLAG_EXPERIMENTAL : 0) |
@@ -355,7 +357,7 @@ bool LmxxfBackend::EnsureRuntime()
         else if (error == ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION || error == ERROR_INVALID_IMAGE_HASH ||
                  error == ERROR_ACCESS_DISABLED_BY_POLICY)
             SetStatus(("lmxxf: Windows blocked " + name + " (error " + std::to_string(error) +
-                      ": Smart App Control or a code integrity policy); allow it or turn Smart App Control off")
+                       ": Smart App Control or a code integrity policy); allow it or turn Smart App Control off")
                           .c_str());
         else
             SetStatus(("lmxxf: " + name + " did not load (error " + std::to_string(error) + ")").c_str());
@@ -544,8 +546,8 @@ bool LmxxfBackend::EnsureSession()
     info.flags = LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK;
     if (!Lmxxf() && Config::Instance()->MochizukiAco.value_or_default())
         info.flags |= LMXXF_NR_CREATE_FLAG_ACO;
-    // mochizuki's RX 6000 network in its INT8 form: read by the runtime (and its pipeline check's child process) when it
-    // picks the RDNA2 network.
+    // mochizuki's RX 6000 network in its INT8 form: read by the runtime (and its pipeline check's child process) when
+    // it picks the RDNA2 network.
     if (!Lmxxf() && Config::Instance()->MochizukiRdna2Int8.value_or_default())
         SetEnvironmentVariableA("MZ_RDNA2_INT8", "1");
     void* ctx = nullptr;
@@ -949,7 +951,8 @@ ID3D12Resource* LmxxfBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPr
             // Whose list it is: the module its methods come from (the driver's for a native list).
             HMODULE owner = nullptr;
             char name[MAX_PATH] {};
-            if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                       GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                                    *reinterpret_cast<LPCSTR*>(cmd), &owner))
                 GetModuleFileNameA(owner, name, MAX_PATH);
             LOG_WARN("lmxxf: Evaluate on cmd {:X}, which is no proxy (methods from {}), likely made before the "

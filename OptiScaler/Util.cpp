@@ -895,7 +895,8 @@ void Util::LogDred(ID3D12Device* pDevice)
                 if (node->pBreadcrumbContexts[c].BreadcrumbIndex == i && node->pBreadcrumbContexts[c].pContextString)
                     context = " " + wstring_to_string(node->pBreadcrumbContexts[c].pContextString);
 
-            LOG_ERROR("DRED   {} {} {}{}", i == done ? ">" : " ", i, magic_enum::enum_name(node->pCommandHistory[i]), context);
+            LOG_ERROR("DRED   {} {} {}{}", i == done ? ">" : " ", i, magic_enum::enum_name(node->pCommandHistory[i]),
+                      context);
         }
     }
 

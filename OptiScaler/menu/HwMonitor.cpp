@@ -19,8 +19,9 @@
 #pragma comment(lib, "pdh.lib")
 
 // The worker thread and the VRAM and RAM readings follow src/sysmon.cpp of NRLive (GPL-3.0,
-// github.com/Caliel666/NRLive); the CPU counters are the ones Task Manager shows. GPU sensors come from ADL in the driver's atiadlxx.dll (headers: AMD display-library,
-// MIT): the PMLog sensors Adrenalin's own overlay shows. Nothing here needs a kernel driver or reads another process.
+// github.com/Caliel666/NRLive); the CPU counters are the ones Task Manager shows. GPU sensors come from ADL in the
+// driver's atiadlxx.dll (headers: AMD display-library, MIT): the PMLog sensors Adrenalin's own overlay shows. Nothing
+// here needs a kernel driver or reads another process.
 
 namespace
 {
@@ -41,8 +42,7 @@ std::atomic<int64_t> lastAskMs { 0 };
 
 int64_t NowMs()
 {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now().time_since_epoch())
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
         .count();
 }
 
@@ -66,9 +66,11 @@ struct Adl
         auto create = (int (*)(ADL_MAIN_MALLOC_CALLBACK, int, ADL_CONTEXT_HANDLE*)) GetProcAddress(
             dll, "ADL2_Main_Control_Create");
         auto count = (int (*)(ADL_CONTEXT_HANDLE, int*)) GetProcAddress(dll, "ADL2_Adapter_NumberOfAdapters_Get");
-        auto info = (int (*)(ADL_CONTEXT_HANDLE, LPAdapterInfo, int)) GetProcAddress(dll, "ADL2_Adapter_AdapterInfo_Get");
+        auto info =
+            (int (*)(ADL_CONTEXT_HANDLE, LPAdapterInfo, int)) GetProcAddress(dll, "ADL2_Adapter_AdapterInfo_Get");
         destroy = (int (*)(ADL_CONTEXT_HANDLE)) GetProcAddress(dll, "ADL2_Main_Control_Destroy");
-        pmLog = (int (*)(ADL_CONTEXT_HANDLE, int, ADLPMLogDataOutput*)) GetProcAddress(dll, "ADL2_New_QueryPMLogData_Get");
+        pmLog =
+            (int (*)(ADL_CONTEXT_HANDLE, int, ADLPMLogDataOutput*)) GetProcAddress(dll, "ADL2_New_QueryPMLogData_Get");
         if (!create || !count || !info || !destroy || !pmLog || create(AdlAlloc, 1, &context) != ADL_OK)
             return false;
 
@@ -136,10 +138,26 @@ struct Adl
 // PCI bus of the adapter, through the same D3DKMT thunk Task Manager uses.
 int BusOf(LUID luid)
 {
-    struct Open { LUID luid; UINT adapter; } open { luid, 0 };
-    struct Close { UINT adapter; };
-    struct Address { UINT bus, device, function; } address {};
-    struct Query { UINT adapter; UINT type; void* data; UINT size; };
+    struct Open
+    {
+        LUID luid;
+        UINT adapter;
+    } open { luid, 0 };
+    struct Close
+    {
+        UINT adapter;
+    };
+    struct Address
+    {
+        UINT bus, device, function;
+    } address {};
+    struct Query
+    {
+        UINT adapter;
+        UINT type;
+        void* data;
+        UINT size;
+    };
     constexpr UINT KMTQAITYPE_ADAPTERADDRESS = 6;
 
     HMODULE gdi = GetModuleHandleW(L"gdi32.dll");
@@ -175,8 +193,8 @@ void Run()
         IDXGIAdapter1* adapter = nullptr;
         DXGI_ADAPTER_DESC1 desc {};
         if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) &&
-            SUCCEEDED(factory->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
-                                                          IID_PPV_ARGS(&adapter))) &&
+            SUCCEEDED(
+                factory->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&adapter))) &&
             SUCCEEDED(adapter->GetDesc1(&desc)) && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE))
         {
             luid = desc.AdapterLuid;
@@ -241,14 +259,15 @@ void Run()
 
             // Task Manager's "Utilization", which counts the time at a higher clock as more work
             PDH_FMT_COUNTERVALUE utility {};
-            if (cpuUtility && PdhGetFormattedCounterValue(cpuUtility, PDH_FMT_DOUBLE, nullptr, &utility) == ERROR_SUCCESS)
+            if (cpuUtility &&
+                PdhGetFormattedCounterValue(cpuUtility, PDH_FMT_DOUBLE, nullptr, &utility) == ERROR_SUCCESS)
                 r.cpuLoad = (float) utility.doubleValue;
 
             // Task Manager's "Speed": the base frequency scaled by the performance counter
             PDH_FMT_COUNTERVALUE performance {}, frequency {};
             if (cpuPerformance && cpuFrequency &&
-                PdhGetFormattedCounterValue(cpuPerformance, PDH_FMT_DOUBLE | PDH_FMT_NOCAP100, nullptr,
-                                            &performance) == ERROR_SUCCESS &&
+                PdhGetFormattedCounterValue(cpuPerformance, PDH_FMT_DOUBLE | PDH_FMT_NOCAP100, nullptr, &performance) ==
+                    ERROR_SUCCESS &&
                 PdhGetFormattedCounterValue(cpuFrequency, PDH_FMT_DOUBLE, nullptr, &frequency) == ERROR_SUCCESS)
                 r.cpuClock = (float) (performance.doubleValue * frequency.doubleValue / 100.0);
         }
@@ -281,7 +300,12 @@ void Run()
     running = false;
 }
 
-std::string Degrees(float c) { return std::format("{:.0f} \xC2\xB0" "C", c); }
+std::string Degrees(float c)
+{
+    return std::format("{:.0f} \xC2\xB0"
+                       "C",
+                       c);
+}
 } // namespace
 
 std::vector<std::string> HwMonitor::Lines(bool gpu, bool cpu, bool ram)

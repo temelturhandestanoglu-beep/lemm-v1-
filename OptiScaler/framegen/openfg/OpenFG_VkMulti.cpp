@@ -18,9 +18,9 @@ namespace OpenFG
 namespace
 {
 
-constexpr uint32_t kSlots = 3;                  // real frames whose extra frames can be in flight
+constexpr uint32_t kSlots = 3;                   // real frames whose extra frames can be in flight
 constexpr uint32_t kMaxExtra = MaxGenerated - 1; // frames 2..5
-constexpr uint32_t kRing = 16;                  // our presents in flight
+constexpr uint32_t kRing = 16;                   // our presents in flight
 
 struct Slot
 {
@@ -84,7 +84,7 @@ double s_currentStart = 0.0, s_currentStep = 0.0; // the entry's generated prese
 uint32_t s_seqAtStart = 0;                        // last finished job then (catch-up without a job of its own)
 uint32_t s_currentEntries[kMaxExtra] {};
 uint32_t s_currentPresented = 0;
-uint32_t s_entryCount = 1; // generated frames of the entry whose real frame comes next
+uint32_t s_entryCount = 1;               // generated frames of the entry whose real frame comes next
 std::atomic<uint32_t> s_lastCount { 1 }; // and of the last real frame presented
 VkSwapchainKHR s_imagesOf = VK_NULL_HANDLE;
 std::vector<VkImage> s_swapchainImages;
@@ -213,8 +213,9 @@ bool GrowSlot(Slot& slot, uint32_t count)
         const int32_t type = MemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
         VkDeviceMemory memory = VK_NULL_HANDLE;
 
-        if (type < 0 || (allocate.memoryTypeIndex = (uint32_t) type,
-                         vkAllocateMemory(s_device, &allocate, nullptr, &memory) != VK_SUCCESS) ||
+        if (type < 0 ||
+            (allocate.memoryTypeIndex = (uint32_t) type,
+             vkAllocateMemory(s_device, &allocate, nullptr, &memory) != VK_SUCCESS) ||
             vkBindImageMemory(s_device, image, memory, 0) != VK_SUCCESS)
         {
             if (memory != VK_NULL_HANDLE)
@@ -305,7 +306,8 @@ VkResult PresentExtra(VkQueue queue, VkSwapchainKHR swapchain, VkImage source, P
     VkImageCopy region {};
     region.srcSubresource = region.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
     region.extent = { s_extent.width, s_extent.height, 1 };
-    vkCmdCopyImage(entry.copy, source, VK_IMAGE_LAYOUT_GENERAL, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    vkCmdCopyImage(entry.copy, source, VK_IMAGE_LAYOUT_GENERAL, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                   &region);
     // released to FFX's present queue when its family differs
     ImageBarrier(entry.copy, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                  VK_ACCESS_TRANSFER_WRITE_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
@@ -369,9 +371,8 @@ void Report()
     LOG_INFO("OpenFG Vulkan pacing: {}X now, {} real, {} generated presented (expected {}: frames per real as made), "
              "{} of ours ({} failed), catch-up {}, skipped {}, real present late avg {:.2f} / max {:.2f} ms, real "
              "interval {:.2f} ms, no free set {}, no images {}",
-             s_lastCount.load() + 1, c.reals, c.generated,
-             c.expected, c.extras, c.extraFailed, c.catchUps, c.skipped, c.lateSum / (double) c.reals, c.lateMax,
-             interval, slotBusy, noImages);
+             s_lastCount.load() + 1, c.reals, c.generated, c.expected, c.extras, c.extraFailed, c.catchUps, c.skipped,
+             c.lateSum / (double) c.reals, c.lateMax, interval, slotBusy, noImages);
     c = {};
     s_lastReport = now;
 }
@@ -412,8 +413,8 @@ void VkMultiDevice(VkPhysicalDevice physicalDevice, VkDevice device, VkQueue que
     {
         VkMemoryRequirements requirements {};
         vkGetBufferMemoryRequirements(device, s_marker, &requirements);
-        const int32_t type = MemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                                                                         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        const int32_t type = MemoryType(requirements.memoryTypeBits,
+                                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
         VkMemoryAllocateInfo allocate { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
         allocate.allocationSize = requirements.size;
         allocate.memoryTypeIndex = (uint32_t) std::max(type, 0);
@@ -653,8 +654,8 @@ void VkMultiEnd(VkCommandBuffer cmd, uint32_t generated)
     vkCmdFillBuffer(cmd, s_marker, 0, 4, s_pendingJob.seq);
     barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &barrier, 0, nullptr,
-                         0, nullptr);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &barrier, 0, nullptr, 0,
+                         nullptr);
 
     s_slots[s_pendingJob.slot].busy = true;
     s_jobs.push_back(s_pendingJob);
@@ -752,8 +753,8 @@ VkResult VkMultiPresent(VkQueue queue, const VkPresentInfoKHR* info, PFN_vkQueue
             c.catchUps++;
 
         uint32_t entry = 0;
-        const VkResult extra = PresentExtra(queue, info->pSwapchains[0], s_slots[s_current.slot].images[k - 2],
-                                            present, acquire, getImages, entry);
+        const VkResult extra = PresentExtra(queue, info->pSwapchains[0], s_slots[s_current.slot].images[k - 2], present,
+                                            acquire, getImages, entry);
         s_currentEntries[s_currentPresented++] = entry;
 
         if (extra != VK_SUCCESS && extra != VK_SUBOPTIMAL_KHR)

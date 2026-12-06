@@ -47,10 +47,12 @@ inline const char* Legend(int view) { return kLegends[Clamp(view)]; }
 } // namespace native::FlowDebugViews
 
 // Final-image diagnostics. The optical estimator tuning previews above retain their original indices.
-namespace native::motion_debug {
-inline constexpr const char* Names[]={"Yerel oyun hareketi", "FFX / F5 hareketi", "Hareket güveni",
-    "Geçmiş ret maskesi", "Gerçek derinlik", "Sahne kesmesi", "Kare kimliği ve nesil"};
-inline std::atomic<int> selected{-1};
-inline void Set(int view){selected.store(view>=0 && view<7?view:-1,std::memory_order_relaxed);}
-inline int Selected(){return selected.load(std::memory_order_relaxed);}
-}
+namespace native::motion_debug
+{
+inline constexpr const char* Names[] = { "Yerel oyun hareketi",  "FFX / F5 hareketi", "Hareket güveni",
+                                         "Geçmiş ret maskesi",   "Gerçek derinlik",   "Sahne kesmesi",
+                                         "Kare kimliği ve nesil" };
+inline std::atomic<int> selected { -1 };
+inline void Set(int view) { selected.store(view >= 0 && view < 7 ? view : -1, std::memory_order_relaxed); }
+inline int Selected() { return selected.load(std::memory_order_relaxed); }
+} // namespace native::motion_debug

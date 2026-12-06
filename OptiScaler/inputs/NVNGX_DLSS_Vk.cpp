@@ -696,7 +696,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_GetFeatureRequirements(
 
     // Ray Reconstruction on AMD: OpenRR on the game's device, when the runtime takes this GPU
     if (FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_RayReconstruction && OutSupported != nullptr &&
-        IdentifyGpu::getPrimaryGpu().vendorId != VendorId::Nvidia && Config::Instance()->OpenNrRrEnabled.value_or_default())
+        IdentifyGpu::getPrimaryGpu().vendorId != VendorId::Nvidia &&
+        Config::Instance()->OpenNrRrEnabled.value_or_default())
     {
         std::string why;
         if (OpenNrRr::VkUsable(VK_NULL_HANDLE, PhysicalDevice, &why))
@@ -890,7 +891,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
     {
         // OpenRR when enabled and the game's device was made for the runtime, otherwise DLSSD (FSR 2.2 without NVIDIA)
         Upscaler rr = Upscaler::DLSSD;
-        if (IdentifyGpu::getPrimaryGpu().vendorId != VendorId::Nvidia && Config::Instance()->OpenNrRrEnabled.value_or_default())
+        if (IdentifyGpu::getPrimaryGpu().vendorId != VendorId::Nvidia &&
+            Config::Instance()->OpenNrRrEnabled.value_or_default())
         {
             std::string why;
             if (OpenNrRr::VkUsable(InDevice, vkPD, &why))

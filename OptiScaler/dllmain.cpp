@@ -1801,7 +1801,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
             Config::Instance()->MainDllPath.set_volatile_value(
                 !std::filesystem::is_directory(besideExe) && std::filesystem::is_directory(besideDll) ? besideDll
-                                                                                                    : besideExe);
+                                                                                                      : besideExe);
         }
 
         // If path is invalid or doesn't exist, use the exe folder as main
@@ -1915,7 +1915,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
             Config::Instance()->FGInput.value_or_default() == FGInput::NoFG)
         {
             Config::Instance()->FGInput.set_volatile_value(FGInput::Upscaler);
-            LOG_INFO("Final-image NR: using optical-flow guides as {} input", magic_enum::enum_name(finalImageFgOutput));
+            LOG_INFO("Final-image NR: using optical-flow guides as {} input",
+                     magic_enum::enum_name(finalImageFgOutput));
         }
         // XeFG keeps the INI's motion vector and depth setup, the one a game's upscaler needs: the final image's
         // optical flow is at output size, which is its render size (as under native AA), and its synthetic depth is a
@@ -1969,8 +1970,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         if (State::Instance().activeFgInput != FGInput::NvngxFG && State::Instance().activeFgOutput != FGOutput::DLSSG)
             State::Instance().activeFgNvngx = FGNvngxReplacement::None;
 
-        // NeuralHub's host serves real DLSS-FG on AMD, as an Ada+ GeForce does: no replacement unless the INI names one.
-        // Files only here; getGpuInfo puts the replacement back on a GPU the host can't serve.
+        // NeuralHub's host serves real DLSS-FG on AMD, as an Ada+ GeForce does: no replacement unless the INI names
+        // one. Files only here; getGpuInfo puts the replacement back on a GPU the host can't serve.
         if (State::Instance().activeFgNvngx != FGNvngxReplacement::None &&
             !Config::Instance()->FGNvngxReplacement.has_value() && DlssNr::AmdBridge::NeuralHubFgFilesInstalled())
         {

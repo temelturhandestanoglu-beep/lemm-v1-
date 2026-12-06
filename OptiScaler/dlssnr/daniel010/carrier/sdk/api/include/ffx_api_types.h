@@ -1,7 +1,7 @@
 // This file is part of the FidelityFX SDK.
 //
 // Copyright (C) 2026 Advanced Micro Devices, Inc.
-// 
+//
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files(the "Software"), to deal
 // in the Software without restriction, including without limitation the rights
@@ -28,105 +28,120 @@
 /// An enumeration of surface formats. Needs to match enum FfxApiSurfaceFormat
 enum FfxApiSurfaceFormat
 {
-    FFX_API_SURFACE_FORMAT_UNKNOWN,                     ///< Unknown format
-    FFX_API_SURFACE_FORMAT_R32G32B32A32_TYPELESS,       ///< 32 bit per channel, 4 channel typeless format
-    FFX_API_SURFACE_FORMAT_R32G32B32A32_UINT,           ///< 32 bit per channel, 4 channel uint format
-    FFX_API_SURFACE_FORMAT_R32G32B32A32_FLOAT,          ///< 32 bit per channel, 4 channel float format
-    FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT,          ///< 16 bit per channel, 4 channel float format
-    FFX_API_SURFACE_FORMAT_R32G32B32_FLOAT,             ///< 32 bit per channel, 3 channel float format
-    FFX_API_SURFACE_FORMAT_R32G32_FLOAT,                ///< 32 bit per channel, 2 channel float format
-    FFX_API_SURFACE_FORMAT_R8_UINT,                     ///< 8 bit per channel, 1 channel float format
-    FFX_API_SURFACE_FORMAT_R32_UINT,                    ///< 32 bit per channel, 1 channel float format
-    FFX_API_SURFACE_FORMAT_R8G8B8A8_TYPELESS,           ///<  8 bit per channel, 4 channel typeless format
-    FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM,              ///<  8 bit per channel, 4 channel unsigned normalized format
-    FFX_API_SURFACE_FORMAT_R8G8B8A8_SNORM,              ///<  8 bit per channel, 4 channel signed normalized format
-    FFX_API_SURFACE_FORMAT_R8G8B8A8_SRGB,               ///<  8 bit per channel, 4 channel srgb normalized
-    FFX_API_SURFACE_FORMAT_B8G8R8A8_TYPELESS,           ///<  8 bit per channel, 4 channel typeless format
-    FFX_API_SURFACE_FORMAT_B8G8R8A8_UNORM,              ///<  8 bit per channel, 4 channel unsigned normalized format
-    FFX_API_SURFACE_FORMAT_B8G8R8A8_SRGB,               ///<  8 bit per channel, 4 channel srgb normalized
-    FFX_API_SURFACE_FORMAT_R11G11B10_FLOAT,             ///< 32 bit 3 channel float format
-    FFX_API_SURFACE_FORMAT_R10G10B10A2_UNORM,           ///< 10 bit per 3 channel, 2 bit for 1 channel normalized format
-    FFX_API_SURFACE_FORMAT_R16G16_FLOAT,                ///< 16 bit per channel, 2 channel float format
-    FFX_API_SURFACE_FORMAT_R16G16_UINT,                 ///< 16 bit per channel, 2 channel unsigned int format
-    FFX_API_SURFACE_FORMAT_R16G16_SINT,                 ///< 16 bit per channel, 2 channel signed int format
-    FFX_API_SURFACE_FORMAT_R16_FLOAT,                   ///< 16 bit per channel, 1 channel float format
-    FFX_API_SURFACE_FORMAT_R16_UINT,                    ///< 16 bit per channel, 1 channel unsigned int format
-    FFX_API_SURFACE_FORMAT_R16_UNORM,                   ///< 16 bit per channel, 1 channel unsigned normalized format
-    FFX_API_SURFACE_FORMAT_R16_SNORM,                   ///< 16 bit per channel, 1 channel signed normalized format
-    FFX_API_SURFACE_FORMAT_R8_UNORM,                    ///<  8 bit per channel, 1 channel unsigned normalized format
-    FFX_API_SURFACE_FORMAT_R8G8_UNORM,                  ///<  8 bit per channel, 2 channel unsigned normalized format
-    FFX_API_SURFACE_FORMAT_R8G8_UINT,                   ///<  8 bit per channel, 2 channel unsigned integer format
-    FFX_API_SURFACE_FORMAT_R32_FLOAT,                   ///< 32 bit per channel, 1 channel float format
-    FFX_API_SURFACE_FORMAT_R9G9B9E5_SHAREDEXP,          ///<  9 bit per channel, 5 bit exponent format
+    FFX_API_SURFACE_FORMAT_UNKNOWN,               ///< Unknown format
+    FFX_API_SURFACE_FORMAT_R32G32B32A32_TYPELESS, ///< 32 bit per channel, 4 channel typeless format
+    FFX_API_SURFACE_FORMAT_R32G32B32A32_UINT,     ///< 32 bit per channel, 4 channel uint format
+    FFX_API_SURFACE_FORMAT_R32G32B32A32_FLOAT,    ///< 32 bit per channel, 4 channel float format
+    FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT,    ///< 16 bit per channel, 4 channel float format
+    FFX_API_SURFACE_FORMAT_R32G32B32_FLOAT,       ///< 32 bit per channel, 3 channel float format
+    FFX_API_SURFACE_FORMAT_R32G32_FLOAT,          ///< 32 bit per channel, 2 channel float format
+    FFX_API_SURFACE_FORMAT_R8_UINT,               ///< 8 bit per channel, 1 channel float format
+    FFX_API_SURFACE_FORMAT_R32_UINT,              ///< 32 bit per channel, 1 channel float format
+    FFX_API_SURFACE_FORMAT_R8G8B8A8_TYPELESS,     ///<  8 bit per channel, 4 channel typeless format
+    FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM,        ///<  8 bit per channel, 4 channel unsigned normalized format
+    FFX_API_SURFACE_FORMAT_R8G8B8A8_SNORM,        ///<  8 bit per channel, 4 channel signed normalized format
+    FFX_API_SURFACE_FORMAT_R8G8B8A8_SRGB,         ///<  8 bit per channel, 4 channel srgb normalized
+    FFX_API_SURFACE_FORMAT_B8G8R8A8_TYPELESS,     ///<  8 bit per channel, 4 channel typeless format
+    FFX_API_SURFACE_FORMAT_B8G8R8A8_UNORM,        ///<  8 bit per channel, 4 channel unsigned normalized format
+    FFX_API_SURFACE_FORMAT_B8G8R8A8_SRGB,         ///<  8 bit per channel, 4 channel srgb normalized
+    FFX_API_SURFACE_FORMAT_R11G11B10_FLOAT,       ///< 32 bit 3 channel float format
+    FFX_API_SURFACE_FORMAT_R10G10B10A2_UNORM,     ///< 10 bit per 3 channel, 2 bit for 1 channel normalized format
+    FFX_API_SURFACE_FORMAT_R16G16_FLOAT,          ///< 16 bit per channel, 2 channel float format
+    FFX_API_SURFACE_FORMAT_R16G16_UINT,           ///< 16 bit per channel, 2 channel unsigned int format
+    FFX_API_SURFACE_FORMAT_R16G16_SINT,           ///< 16 bit per channel, 2 channel signed int format
+    FFX_API_SURFACE_FORMAT_R16_FLOAT,             ///< 16 bit per channel, 1 channel float format
+    FFX_API_SURFACE_FORMAT_R16_UINT,              ///< 16 bit per channel, 1 channel unsigned int format
+    FFX_API_SURFACE_FORMAT_R16_UNORM,             ///< 16 bit per channel, 1 channel unsigned normalized format
+    FFX_API_SURFACE_FORMAT_R16_SNORM,             ///< 16 bit per channel, 1 channel signed normalized format
+    FFX_API_SURFACE_FORMAT_R8_UNORM,              ///<  8 bit per channel, 1 channel unsigned normalized format
+    FFX_API_SURFACE_FORMAT_R8G8_UNORM,            ///<  8 bit per channel, 2 channel unsigned normalized format
+    FFX_API_SURFACE_FORMAT_R8G8_UINT,             ///<  8 bit per channel, 2 channel unsigned integer format
+    FFX_API_SURFACE_FORMAT_R32_FLOAT,             ///< 32 bit per channel, 1 channel float format
+    FFX_API_SURFACE_FORMAT_R9G9B9E5_SHAREDEXP,    ///<  9 bit per channel, 5 bit exponent format
 
-    FFX_API_SURFACE_FORMAT_R16G16B16A16_TYPELESS,       ///< 16 bit per channel, 4 channel typeless format
-    FFX_API_SURFACE_FORMAT_R32G32_TYPELESS,             ///< 32 bit per channel, 2 channel typeless format
-    FFX_API_SURFACE_FORMAT_R10G10B10A2_TYPELESS,        ///< 10 bit per 3 channel, 2 bit for 1 channel typeless format
-    FFX_API_SURFACE_FORMAT_R16G16_TYPELESS,             ///< 16 bit per channel, 2 channel typless format
-    FFX_API_SURFACE_FORMAT_R16_TYPELESS,                ///< 16 bit per channel, 1 channel typeless format
-    FFX_API_SURFACE_FORMAT_R8_TYPELESS,                 ///<  8 bit per channel, 1 channel typeless format
-    FFX_API_SURFACE_FORMAT_R8G8_TYPELESS,               ///<  8 bit per channel, 2 channel typeless format
-    FFX_API_SURFACE_FORMAT_R32_TYPELESS,                ///< 32 bit per channel, 1 channel typeless format
-    FFX_API_SURFACE_FORMAT_R32G32_UINT,                 ///< 32 bit per channel, 2 channel uint format
-    
-    FFX_API_SURFACE_FORMAT_R8_SNORM,                    ///<  8 bit per channel, 1 channel signed normalized format
+    FFX_API_SURFACE_FORMAT_R16G16B16A16_TYPELESS, ///< 16 bit per channel, 4 channel typeless format
+    FFX_API_SURFACE_FORMAT_R32G32_TYPELESS,       ///< 32 bit per channel, 2 channel typeless format
+    FFX_API_SURFACE_FORMAT_R10G10B10A2_TYPELESS,  ///< 10 bit per 3 channel, 2 bit for 1 channel typeless format
+    FFX_API_SURFACE_FORMAT_R16G16_TYPELESS,       ///< 16 bit per channel, 2 channel typless format
+    FFX_API_SURFACE_FORMAT_R16_TYPELESS,          ///< 16 bit per channel, 1 channel typeless format
+    FFX_API_SURFACE_FORMAT_R8_TYPELESS,           ///<  8 bit per channel, 1 channel typeless format
+    FFX_API_SURFACE_FORMAT_R8G8_TYPELESS,         ///<  8 bit per channel, 2 channel typeless format
+    FFX_API_SURFACE_FORMAT_R32_TYPELESS,          ///< 32 bit per channel, 1 channel typeless format
+    FFX_API_SURFACE_FORMAT_R32G32_UINT,           ///< 32 bit per channel, 2 channel uint format
+
+    FFX_API_SURFACE_FORMAT_R8_SNORM, ///<  8 bit per channel, 1 channel signed normalized format
 };
 
 /// An enumeration of resource usage.
 enum FfxApiResourceUsage
 {
-    FFX_API_RESOURCE_USAGE_READ_ONLY = 0,                   ///< No usage flags indicate a resource is read only.
-    FFX_API_RESOURCE_USAGE_RENDERTARGET = (1<<0),           ///< Indicates a resource will be used as render target.
-    FFX_API_RESOURCE_USAGE_UAV = (1<<1),                    ///< Indicates a resource will be used as UAV.
-    FFX_API_RESOURCE_USAGE_DEPTHTARGET = (1<<2),            ///< Indicates a resource will be used as depth target.
-    FFX_API_RESOURCE_USAGE_INDIRECT = (1<<3),               ///< Indicates a resource will be used as indirect argument buffer
-    FFX_API_RESOURCE_USAGE_ARRAYVIEW = (1<<4),              ///< Indicates a resource that will generate array views. Works on 2D and cubemap textures
-    FFX_API_RESOURCE_USAGE_STENCILTARGET = (1<<5),          ///< Indicates a resource will be used as stencil target.
+    FFX_API_RESOURCE_USAGE_READ_ONLY = 0,           ///< No usage flags indicate a resource is read only.
+    FFX_API_RESOURCE_USAGE_RENDERTARGET = (1 << 0), ///< Indicates a resource will be used as render target.
+    FFX_API_RESOURCE_USAGE_UAV = (1 << 1),          ///< Indicates a resource will be used as UAV.
+    FFX_API_RESOURCE_USAGE_DEPTHTARGET = (1 << 2),  ///< Indicates a resource will be used as depth target.
+    FFX_API_RESOURCE_USAGE_INDIRECT = (1 << 3),     ///< Indicates a resource will be used as indirect argument buffer
+    FFX_API_RESOURCE_USAGE_ARRAYVIEW =
+        (1 << 4), ///< Indicates a resource that will generate array views. Works on 2D and cubemap textures
+    FFX_API_RESOURCE_USAGE_STENCILTARGET = (1 << 5), ///< Indicates a resource will be used as stencil target.
 
-    FFX_API_RESOURCE_USAGE_DCC_RENDERTARGET = (1<<15),      ///< Indicates a resource that should specify optimal render target memory access flags (for console use)
+    FFX_API_RESOURCE_USAGE_DCC_RENDERTARGET = (1 << 15), ///< Indicates a resource that should specify optimal render
+                                                         ///< target memory access flags (for console use)
 };
-
 
 /// An enumeration of resource states.
 enum FfxApiResourceState
 {
-    FFX_API_RESOURCE_STATE_COMMON               = (1 << 0),
-    FFX_API_RESOURCE_STATE_UNORDERED_ACCESS     = (1 << 1), ///< Indicates a resource is in the state to be used as UAV.
-    FFX_API_RESOURCE_STATE_COMPUTE_READ         = (1 << 2), ///< Indicates a resource is in the state to be read by compute shaders.
-    FFX_API_RESOURCE_STATE_PIXEL_READ           = (1 << 3), ///< Indicates a resource is in the state to be read by pixel shaders.
-    FFX_API_RESOURCE_STATE_PIXEL_COMPUTE_READ   = (FFX_API_RESOURCE_STATE_PIXEL_READ | FFX_API_RESOURCE_STATE_COMPUTE_READ), ///< Indicates a resource is in the state to be read by pixel or compute shaders.
-    FFX_API_RESOURCE_STATE_COPY_SRC             = (1 << 4), ///< Indicates a resource is in the state to be used as source in a copy command.
-    FFX_API_RESOURCE_STATE_COPY_DEST            = (1 << 5), ///< Indicates a resource is in the state to be used as destination in a copy command.
-    FFX_API_RESOURCE_STATE_GENERIC_READ         = (FFX_API_RESOURCE_STATE_COPY_SRC | FFX_API_RESOURCE_STATE_COMPUTE_READ),  ///< Indicates a resource is in generic (slow) read state.
-    FFX_API_RESOURCE_STATE_INDIRECT_ARGUMENT    = (1 << 6), ///< Indicates a resource is in the state to be used as an indirect command argument
-    FFX_API_RESOURCE_STATE_PRESENT              = (1 << 7), ///< Indicates a resource is in the state to be used to present to the swap chain
-    FFX_API_RESOURCE_STATE_RENDER_TARGET        = (1 << 8), ///< Indicates a resource is in the state to be used as render target
-    FFX_API_RESOURCE_STATE_DEPTH_ATTACHMENT     = (1 << 9), ///< Indicates a resource is in the state to be used as depth attachment
+    FFX_API_RESOURCE_STATE_COMMON = (1 << 0),
+    FFX_API_RESOURCE_STATE_UNORDERED_ACCESS = (1 << 1), ///< Indicates a resource is in the state to be used as UAV.
+    FFX_API_RESOURCE_STATE_COMPUTE_READ =
+        (1 << 2), ///< Indicates a resource is in the state to be read by compute shaders.
+    FFX_API_RESOURCE_STATE_PIXEL_READ = (1 << 3), ///< Indicates a resource is in the state to be read by pixel shaders.
+    FFX_API_RESOURCE_STATE_PIXEL_COMPUTE_READ =
+        (FFX_API_RESOURCE_STATE_PIXEL_READ |
+         FFX_API_RESOURCE_STATE_COMPUTE_READ), ///< Indicates a resource is in the state to be read by pixel or compute
+                                               ///< shaders.
+    FFX_API_RESOURCE_STATE_COPY_SRC =
+        (1 << 4), ///< Indicates a resource is in the state to be used as source in a copy command.
+    FFX_API_RESOURCE_STATE_COPY_DEST =
+        (1 << 5), ///< Indicates a resource is in the state to be used as destination in a copy command.
+    FFX_API_RESOURCE_STATE_GENERIC_READ =
+        (FFX_API_RESOURCE_STATE_COPY_SRC |
+         FFX_API_RESOURCE_STATE_COMPUTE_READ), ///< Indicates a resource is in generic (slow) read state.
+    FFX_API_RESOURCE_STATE_INDIRECT_ARGUMENT =
+        (1 << 6), ///< Indicates a resource is in the state to be used as an indirect command argument
+    FFX_API_RESOURCE_STATE_PRESENT =
+        (1 << 7), ///< Indicates a resource is in the state to be used to present to the swap chain
+    FFX_API_RESOURCE_STATE_RENDER_TARGET =
+        (1 << 8), ///< Indicates a resource is in the state to be used as render target
+    FFX_API_RESOURCE_STATE_DEPTH_ATTACHMENT =
+        (1 << 9), ///< Indicates a resource is in the state to be used as depth attachment
 };
 
 /// An enumeration of surface dimensions.
 enum FfxApiResourceDimension
 {
-    FFX_API_RESOURCE_DIMENSION_TEXTURE_1D,              ///< A resource with a single dimension.
-    FFX_API_RESOURCE_DIMENSION_TEXTURE_2D,              ///< A resource with two dimensions.
+    FFX_API_RESOURCE_DIMENSION_TEXTURE_1D, ///< A resource with a single dimension.
+    FFX_API_RESOURCE_DIMENSION_TEXTURE_2D, ///< A resource with two dimensions.
 };
 
 /// An enumeration of resource flags.
 enum FfxApiResourceFlags
 {
-    FFX_API_RESOURCE_FLAGS_NONE             = 0,            ///< No flags.
-    FFX_API_RESOURCE_FLAGS_ALIASABLE        = (1 << 0),     ///< A bit indicating a resource does not need to persist across frames.
-    FFX_API_RESOURCE_FLAGS_UNDEFINED        = (1 << 1),     ///< Special case flag used internally when importing resources that require additional setup
+    FFX_API_RESOURCE_FLAGS_NONE = 0, ///< No flags.
+    FFX_API_RESOURCE_FLAGS_ALIASABLE =
+        (1 << 0), ///< A bit indicating a resource does not need to persist across frames.
+    FFX_API_RESOURCE_FLAGS_UNDEFINED =
+        (1 << 1), ///< Special case flag used internally when importing resources that require additional setup
 };
 
 // An enumeration for different resource types
 enum FfxApiResourceType
 {
-    FFX_API_RESOURCE_TYPE_BUFFER,                       ///< The resource is a buffer.
-    FFX_API_RESOURCE_TYPE_TEXTURE1D,                    ///< The resource is a 1-dimensional texture.
-    FFX_API_RESOURCE_TYPE_TEXTURE2D,                    ///< The resource is a 2-dimensional texture.
-    FFX_API_RESOURCE_TYPE_TEXTURE_CUBE,                 ///< The resource is a cube map.
-    FFX_API_RESOURCE_TYPE_TEXTURE3D,                    ///< The resource is a 3-dimensional texture.
+    FFX_API_RESOURCE_TYPE_BUFFER,       ///< The resource is a buffer.
+    FFX_API_RESOURCE_TYPE_TEXTURE1D,    ///< The resource is a 1-dimensional texture.
+    FFX_API_RESOURCE_TYPE_TEXTURE2D,    ///< The resource is a 2-dimensional texture.
+    FFX_API_RESOURCE_TYPE_TEXTURE_CUBE, ///< The resource is a cube map.
+    FFX_API_RESOURCE_TYPE_TEXTURE3D,    ///< The resource is a 3-dimensional texture.
 };
 
 enum FfxApiBackbufferTransferFunction
@@ -153,9 +168,9 @@ struct FfxApiFloatCoords2D
 /// A structure encapsulating a 3-dimensional set of floating point coordinates.
 struct FfxApiFloatCoords3D
 {
-    float x;  ///< The x coordinate of a 3-dimensional point.
-    float y;  ///< The y coordinate of a 3-dimensional point.
-    float z;  ///< The z coordinate of a 3-dimensional point.
+    float x; ///< The x coordinate of a 3-dimensional point.
+    float y; ///< The y coordinate of a 3-dimensional point.
+    float z; ///< The z coordinate of a 3-dimensional point.
 };
 
 /// A structure encapsulating a 2-dimensional rect.
@@ -172,26 +187,29 @@ struct FfxApiRect2D
 /// @ingroup SDKTypes
 struct FfxApiResourceDescription
 {
-    uint32_t     type;      ///< The type of the resource.
-    uint32_t     format;    ///< The surface format.
-    union {
-        uint32_t width;     ///< The width of the texture resource.
-        uint32_t size;      ///< The size of the buffer resource.
+    uint32_t type;   ///< The type of the resource.
+    uint32_t format; ///< The surface format.
+    union
+    {
+        uint32_t width; ///< The width of the texture resource.
+        uint32_t size;  ///< The size of the buffer resource.
     };
 
-    union {
-        uint32_t height;    ///< The height of the texture resource.
-        uint32_t stride;    ///< The stride of the buffer resource.
+    union
+    {
+        uint32_t height; ///< The height of the texture resource.
+        uint32_t stride; ///< The stride of the buffer resource.
     };
 
-    union {
+    union
+    {
         uint32_t depth;     ///< The depth of the texture resource.
         uint32_t alignment; ///< The alignment of the buffer resource.
     };
 
-    uint32_t     mipCount;  ///< Number of mips (or 0 for full mipchain).
-    uint32_t     flags;     ///< A set of resource flags.
-    uint32_t     usage;     ///< Resource usage flags.
+    uint32_t mipCount; ///< Number of mips (or 0 for full mipchain).
+    uint32_t flags;    ///< A set of resource flags.
+    uint32_t usage;    ///< Resource usage flags.
 };
 
 #define FFX_RESOURCE_NAME_SIZE 64
@@ -203,7 +221,7 @@ struct FfxApiResource
     uint32_t state;
 };
 
-//struct definition matches FfxApiEffectMemoryUsage
+// struct definition matches FfxApiEffectMemoryUsage
 typedef struct FfxApiEffectMemoryUsage
 {
     uint64_t totalUsageInBytes;
@@ -215,8 +233,8 @@ typedef struct FfxApiEffectMemoryUsage
 /// @ingroup SDKTypes
 typedef struct FfxApiConstantBufferAllocation
 {
-    struct FfxApiResource resource;  ///< The resource representing the constant buffer resource.
-    uint64_t       handle;    ///< The binding handle for the constant buffer
+    struct FfxApiResource resource; ///< The resource representing the constant buffer resource.
+    uint64_t handle;                ///< The binding handle for the constant buffer
 
 } FfxApiConstantBufferAllocation;
 
@@ -227,7 +245,7 @@ typedef struct FfxApiConstantBufferAllocation
 /// @param [in] dataSize                   The size of the constant buffer data.
 ///
 /// @ingroup SDKTypes
-typedef FfxApiConstantBufferAllocation(*FfxApiConstantBufferAllocator)(void* data, const uint64_t dataSize);
+typedef FfxApiConstantBufferAllocation (*FfxApiConstantBufferAllocator)(void* data, const uint64_t dataSize);
 
 /// A 4-component floating point vector
 typedef struct FfxApiFloat4
@@ -240,12 +258,12 @@ typedef struct FfxApiFloat4
 
 /// A 4x4 matrix in row-major layout with row-vector convention.
 /// This is the canonical format expected by FFX APIs.
-/// 
+///
 /// Memory layout: rows[row_index][column_index]
 /// Mathematical convention: v * M (row vector multiplied by matrix)
 typedef struct FfxApiMatrix4x4
 {
-    FfxApiFloat4 rows[4];  ///< Four rows of the matrix. Access as rows[row].x, rows[row].y etc.
+    FfxApiFloat4 rows[4]; ///< Four rows of the matrix. Access as rows[row].x, rows[row].y etc.
 } FfxApiMatrix4x4;
 
 /// An inclusive floating-point interval [min, max].

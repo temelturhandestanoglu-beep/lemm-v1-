@@ -1,7 +1,7 @@
 // This file is part of the FidelityFX SDK.
 //
 // Copyright (C) 2026 Advanced Micro Devices, Inc.
-// 
+//
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files(the "Software"), to deal
 // in the Software without restriction, including without limitation the rights
@@ -28,39 +28,41 @@
 #include <dxgi1_5.h>
 
 /// Resource allocation callback function.
-typedef ffxReturnCode_t(*PfnFfxResourceAllocatorFunc)(uint32_t                         effectId,
-                                                      D3D12_RESOURCE_STATES            initialState,
-                                                      const D3D12_HEAP_PROPERTIES*     pHeapProps,
-                                                      const D3D12_RESOURCE_DESC*       pD3DDesc,
-                                                      const struct FfxApiResourceDescription* pFfxDesc,
-                                                      const D3D12_CLEAR_VALUE*         pOptimizedClear,
-                                                      ID3D12Resource**                 ppD3DResource);
+typedef ffxReturnCode_t (*PfnFfxResourceAllocatorFunc)(uint32_t effectId, D3D12_RESOURCE_STATES initialState,
+                                                       const D3D12_HEAP_PROPERTIES* pHeapProps,
+                                                       const D3D12_RESOURCE_DESC* pD3DDesc,
+                                                       const struct FfxApiResourceDescription* pFfxDesc,
+                                                       const D3D12_CLEAR_VALUE* pOptimizedClear,
+                                                       ID3D12Resource** ppD3DResource);
 
 /// Resource destruction callback function.
-typedef ffxReturnCode_t(*PfnFfxResourceDeallocatorFunc)(uint32_t effectId, ID3D12Resource* pResource);
+typedef ffxReturnCode_t (*PfnFfxResourceDeallocatorFunc)(uint32_t effectId, ID3D12Resource* pResource);
 
 // Heap allocation callback function.
-typedef ffxReturnCode_t(*PfnFfxHeapAllocatorFunc)(uint32_t effectId, const D3D12_HEAP_DESC* pHeapDesc, bool aliasable, ID3D12Heap** ppD3DHeap, uint64_t* pHeapStartOffset);
+typedef ffxReturnCode_t (*PfnFfxHeapAllocatorFunc)(uint32_t effectId, const D3D12_HEAP_DESC* pHeapDesc, bool aliasable,
+                                                   ID3D12Heap** ppD3DHeap, uint64_t* pHeapStartOffset);
 
 // Heap destruction callback function.
-typedef ffxReturnCode_t(*PfnFfxHeapDeallocatorFunc)(uint32_t effectId, ID3D12Heap* pD3DHeap, uint64_t heapStartOffset, uint64_t heapSize);
+typedef ffxReturnCode_t (*PfnFfxHeapDeallocatorFunc)(uint32_t effectId, ID3D12Heap* pD3DHeap, uint64_t heapStartOffset,
+                                                     uint64_t heapSize);
 
 #define FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12 FFX_API_MAKE_BACKEND_SUB_ID(FFX_API_BACKEND_ID_DX12, 0x02)
 struct ffxCreateBackendDX12Desc
 {
     ffxCreateContextDescHeader header;
-    ID3D12Device*              device;  ///< Device on which the backend will run.
+    ID3D12Device* device; ///< Device on which the backend will run.
 };
 
-#define FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12_ALLOCATION_CALLBACKS FFX_API_MAKE_BACKEND_SUB_ID(FFX_API_BACKEND_ID_DX12, 0x03)
+#define FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12_ALLOCATION_CALLBACKS                                             \
+    FFX_API_MAKE_BACKEND_SUB_ID(FFX_API_BACKEND_ID_DX12, 0x03)
 struct ffxCreateBackendDX12AllocationCallbacksDesc
 {
-	ffxCreateContextDescHeader    header;
-    PfnFfxResourceAllocatorFunc   pfnFfxResourceAllocator;        ///< Resource allocation function (can be null)
-    PfnFfxResourceDeallocatorFunc pfnFfxResourceDeallocator;      ///< Resource deallocation function (can be null)
-    PfnFfxHeapAllocatorFunc       pfnFfxHeapAllocator;            ///< Heap allocation function (can be null)
-    PfnFfxHeapDeallocatorFunc     pfnFfxHeapDeallocator;          ///< Heap deallocation function (can be null)
-    FfxApiConstantBufferAllocator pfnFfxConstantBufferAllocator;  ///< Constant buffer allocation function (can be null)
+    ffxCreateContextDescHeader header;
+    PfnFfxResourceAllocatorFunc pfnFfxResourceAllocator;         ///< Resource allocation function (can be null)
+    PfnFfxResourceDeallocatorFunc pfnFfxResourceDeallocator;     ///< Resource deallocation function (can be null)
+    PfnFfxHeapAllocatorFunc pfnFfxHeapAllocator;                 ///< Heap allocation function (can be null)
+    PfnFfxHeapDeallocatorFunc pfnFfxHeapDeallocator;             ///< Heap deallocation function (can be null)
+    FfxApiConstantBufferAllocator pfnFfxConstantBufferAllocator; ///< Constant buffer allocation function (can be null)
 };
 
 #if defined(__cplusplus)
@@ -75,28 +77,28 @@ static inline uint32_t ffxApiGetSurfaceFormatDX12(DXGI_FORMAT format)
         return FFX_API_SURFACE_FORMAT_R32G32B32A32_FLOAT;
     case DXGI_FORMAT_R32G32B32A32_UINT:
         return FFX_API_SURFACE_FORMAT_R32G32B32A32_UINT;
-    //case DXGI_FORMAT_R32G32B32A32_SINT:
-    //case DXGI_FORMAT_R32G32B32_TYPELESS:
-    //case DXGI_FORMAT_R32G32B32_FLOAT:
-    //case DXGI_FORMAT_R32G32B32_UINT:
-    //case DXGI_FORMAT_R32G32B32_SINT:
+        // case DXGI_FORMAT_R32G32B32A32_SINT:
+        // case DXGI_FORMAT_R32G32B32_TYPELESS:
+        // case DXGI_FORMAT_R32G32B32_FLOAT:
+        // case DXGI_FORMAT_R32G32B32_UINT:
+        // case DXGI_FORMAT_R32G32B32_SINT:
 
     case DXGI_FORMAT_R16G16B16A16_TYPELESS:
         return FFX_API_SURFACE_FORMAT_R16G16B16A16_TYPELESS;
     case DXGI_FORMAT_R16G16B16A16_FLOAT:
         return FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT;
-    //case DXGI_FORMAT_R16G16B16A16_UNORM:
-    //case DXGI_FORMAT_R16G16B16A16_UINT:
-    //case DXGI_FORMAT_R16G16B16A16_SNORM:
-    //case DXGI_FORMAT_R16G16B16A16_SINT:
+        // case DXGI_FORMAT_R16G16B16A16_UNORM:
+        // case DXGI_FORMAT_R16G16B16A16_UINT:
+        // case DXGI_FORMAT_R16G16B16A16_SNORM:
+        // case DXGI_FORMAT_R16G16B16A16_SINT:
 
     case DXGI_FORMAT_R32G32_TYPELESS:
         return FFX_API_SURFACE_FORMAT_R32G32_TYPELESS;
     case DXGI_FORMAT_R32G32_FLOAT:
         return FFX_API_SURFACE_FORMAT_R32G32_FLOAT;
-    //case DXGI_FORMAT_R32G32_FLOAT:
-    //case DXGI_FORMAT_R32G32_UINT:
-    //case DXGI_FORMAT_R32G32_SINT:
+        // case DXGI_FORMAT_R32G32_FLOAT:
+        // case DXGI_FORMAT_R32G32_UINT:
+        // case DXGI_FORMAT_R32G32_SINT:
 
     case DXGI_FORMAT_R32G8X24_TYPELESS:
     case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
@@ -116,8 +118,8 @@ static inline uint32_t ffxApiGetSurfaceFormatDX12(DXGI_FORMAT format)
         return FFX_API_SURFACE_FORMAT_R10G10B10A2_TYPELESS;
     case DXGI_FORMAT_R10G10B10A2_UNORM:
         return FFX_API_SURFACE_FORMAT_R10G10B10A2_UNORM;
-    //case DXGI_FORMAT_R10G10B10A2_UINT:
-    
+        // case DXGI_FORMAT_R10G10B10A2_UINT:
+
     case DXGI_FORMAT_R11G11B10_FLOAT:
         return FFX_API_SURFACE_FORMAT_R11G11B10_FLOAT;
 
@@ -127,7 +129,7 @@ static inline uint32_t ffxApiGetSurfaceFormatDX12(DXGI_FORMAT format)
         return FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM;
     case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
         return FFX_API_SURFACE_FORMAT_R8G8B8A8_SRGB;
-    //case DXGI_FORMAT_R8G8B8A8_UINT:
+    // case DXGI_FORMAT_R8G8B8A8_UINT:
     case DXGI_FORMAT_R8G8B8A8_SNORM:
         return FFX_API_SURFACE_FORMAT_R8G8B8A8_SNORM;
 
@@ -142,13 +144,13 @@ static inline uint32_t ffxApiGetSurfaceFormatDX12(DXGI_FORMAT format)
         return FFX_API_SURFACE_FORMAT_R16G16_TYPELESS;
     case DXGI_FORMAT_R16G16_FLOAT:
         return FFX_API_SURFACE_FORMAT_R16G16_FLOAT;
-    //case DXGI_FORMAT_R16G16_UNORM:
+    // case DXGI_FORMAT_R16G16_UNORM:
     case DXGI_FORMAT_R16G16_UINT:
         return FFX_API_SURFACE_FORMAT_R16G16_UINT;
-    //case DXGI_FORMAT_R16G16_SNORM
-    //case DXGI_FORMAT_R16G16_SINT 
+    // case DXGI_FORMAT_R16G16_SNORM
+    // case DXGI_FORMAT_R16G16_SINT
 
-    //case DXGI_FORMAT_R32_SINT:
+    // case DXGI_FORMAT_R32_SINT:
     case DXGI_FORMAT_R32_UINT:
         return FFX_API_SURFACE_FORMAT_R32_UINT;
     case DXGI_FORMAT_R32_TYPELESS:
@@ -163,8 +165,8 @@ static inline uint32_t ffxApiGetSurfaceFormatDX12(DXGI_FORMAT format)
         return FFX_API_SURFACE_FORMAT_R8G8_TYPELESS;
     case DXGI_FORMAT_R8G8_UNORM:
         return FFX_API_SURFACE_FORMAT_R8G8_UNORM;
-    //case DXGI_FORMAT_R8G8_SNORM:
-    //case DXGI_FORMAT_R8G8_SINT:
+        // case DXGI_FORMAT_R8G8_SNORM:
+        // case DXGI_FORMAT_R8G8_SINT:
 
     case DXGI_FORMAT_R16_TYPELESS:
         return FFX_API_SURFACE_FORMAT_R16_TYPELESS;
@@ -177,7 +179,7 @@ static inline uint32_t ffxApiGetSurfaceFormatDX12(DXGI_FORMAT format)
         return FFX_API_SURFACE_FORMAT_R16_UNORM;
     case DXGI_FORMAT_R16_SNORM:
         return FFX_API_SURFACE_FORMAT_R16_SNORM;
-    //case DXGI_FORMAT_R16_SINT:
+        // case DXGI_FORMAT_R16_SINT:
 
     case DXGI_FORMAT_R8_TYPELESS:
         return FFX_API_SURFACE_FORMAT_R8_TYPELESS;
@@ -188,9 +190,9 @@ static inline uint32_t ffxApiGetSurfaceFormatDX12(DXGI_FORMAT format)
         return FFX_API_SURFACE_FORMAT_R8_SNORM;
     case DXGI_FORMAT_R8_UINT:
         return FFX_API_SURFACE_FORMAT_R8_UINT;
-    //case DXGI_FORMAT_R8_SNORM:
-    //case DXGI_FORMAT_R8_SINT:
-    //case DXGI_FORMAT_R1_UNORM:
+        // case DXGI_FORMAT_R8_SNORM:
+        // case DXGI_FORMAT_R8_SINT:
+        // case DXGI_FORMAT_R1_UNORM:
 
     case DXGI_FORMAT_R9G9B9E5_SHAREDEXP:
         return FFX_API_SURFACE_FORMAT_R9G9B9E5_SHAREDEXP;
@@ -201,15 +203,19 @@ static inline uint32_t ffxApiGetSurfaceFormatDX12(DXGI_FORMAT format)
     }
 }
 
-static inline FfxApiResource ffxApiGetResourceDX12(ID3D12Resource* pRes, uint32_t state = FFX_API_RESOURCE_STATE_COMPUTE_READ, uint32_t additionalUsages = 0)
+static inline FfxApiResource ffxApiGetResourceDX12(ID3D12Resource* pRes,
+                                                   uint32_t state = FFX_API_RESOURCE_STATE_COMPUTE_READ,
+                                                   uint32_t additionalUsages = 0)
 {
-    FfxApiResource res{};
+    FfxApiResource res {};
     res.resource = pRes;
     res.state = state;
-    if (!pRes) return res;
+    if (!pRes)
+        return res;
 
     D3D12_RESOURCE_DESC desc = pRes->GetDesc();
-    if (desc.Dimension == D3D12_RESOURCE_DIMENSION_UNKNOWN) {
+    if (desc.Dimension == D3D12_RESOURCE_DIMENSION_UNKNOWN)
+    {
         return res;
     }
 
@@ -239,7 +245,7 @@ static inline FfxApiResource ffxApiGetResourceDX12(ID3D12Resource* pRes, uint32_
 
         if (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)
             res.description.usage |= FFX_API_RESOURCE_USAGE_UAV;
-        
+
         res.description.width = static_cast<uint32_t>(desc.Width);
         res.description.height = static_cast<uint32_t>(desc.Height);
         res.description.depth = static_cast<uint32_t>(desc.DepthOrArraySize);
@@ -260,7 +266,7 @@ static inline FfxApiResource ffxApiGetResourceDX12(ID3D12Resource* pRes, uint32_
             res.description.type = FFX_API_RESOURCE_TYPE_TEXTURE3D;
             break;
         default:
-            break;  // D3D12_RESOURCE_DIMENSION_BUFFER and D3D12_RESOURCE_DIMENSION_UNKNOWN are handled above. 
+            break; // D3D12_RESOURCE_DIMENSION_BUFFER and D3D12_RESOURCE_DIMENSION_UNKNOWN are handled above.
         }
     }
 

@@ -43,9 +43,9 @@ class SceneCutDx12
     bool Init(ID3D12Device* device);
 
     // Records the detector for `luma` (R32_FLOAT, at least 3x3, NON_PIXEL_SHADER_RESOURCE, which it stays in). After it
-    // Flag() and Distrust() hold this frame's answer. The first frame, and the first after Reset(), has nothing to compare
-    // with and is never a cut. `threshold`: the divergence past which the frame is a cut (0 alike .. 1 nothing alike).
-    // transientGuard: optional spatial confirmation for final-image NR's fog/flash inputs.
+    // Flag() and Distrust() hold this frame's answer. The first frame, and the first after Reset(), has nothing to
+    // compare with and is never a cut. `threshold`: the divergence past which the frame is a cut (0 alike .. 1 nothing
+    // alike). transientGuard: optional spatial confirmation for final-image NR's fog/flash inputs.
     bool Detect(ID3D12GraphicsCommandList* list, ID3D12Resource* luma, float threshold, bool transientGuard = false);
     bool TransientGuardAvailable() const { return _transientSample != nullptr && _transientApply != nullptr; }
 
@@ -55,7 +55,11 @@ class SceneCutDx12
                      float whiteNits, float threshold);
 
     // Forget the last frame (a reset the caller knows of, a skipped frame, a size change): the next Detect only stores.
-    void Reset() { _prevValid = _transientPrevValid = false; _historyWidth = _historyHeight = 0; }
+    void Reset()
+    {
+        _prevValid = _transientPrevValid = false;
+        _historyWidth = _historyHeight = 0;
+    }
 
     // The answer of the last Detect, both in the NON_PIXEL_SHADER_RESOURCE state between Detects:
     // - Flag(): 2x1 R32_UINT, texel 0 is 1 on a cut, texel 1 the float bits of the divergence it was judged by.
@@ -114,9 +118,8 @@ class SceneCutDx12
     };
     Retired _retired[4]; // luma textures a size change replaced
 
-    bool _prevValid = false; // _state holds the last frame's histograms
+    bool _prevValid = false;          // _state holds the last frame's histograms
     bool _transientPrevValid = false; // independently invalidated while guard is off/unavailable
     uint32_t _historyWidth = 0, _historyHeight = 0;
     std::string _error;
 };
-

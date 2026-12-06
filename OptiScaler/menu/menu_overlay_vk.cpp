@@ -51,7 +51,8 @@ static void DestroyVulkanObjectsLocked(bool shutdown);
 // first Present sets swapchainApi before vkd3d creates the VkSwapchain inside it.
 static bool DxOverlayOwnsBackend()
 {
-    return State::Instance().swapchainApi == API::DX12 && (IdentifyGpu::gameUsesVkd3dProton() || IdentifyGpu::gameUsesDxvk());
+    return State::Instance().swapchainApi == API::DX12 &&
+           (IdentifyGpu::gameUsesVkd3dProton() || IdentifyGpu::gameUsesDxvk());
 }
 
 // menu background blur

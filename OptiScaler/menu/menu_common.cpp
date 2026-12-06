@@ -977,8 +977,8 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
     {
         // Check if GPU is capable of a given backend; the AmdPreSr NeuralHub host makes DLSS-SR/DLSS-RR a live
         // provider on an AMD GPU once armed. On Vulkan and D3D11 it is armed when a DLSS feature is made, so an
-        // installed host is enough, and it serves D3D12 only: DLSS is offered there as DLSS w/Dx12 alone. On D3D12 a host
-        // left out beside another NR runtime is loaded when DLSS is picked.
+        // installed host is enough, and it serves D3D12 only: DLSS is offered there as DLSS w/Dx12 alone. On D3D12 a
+        // host left out beside another NR runtime is loaded when DLSS is picked.
         const bool bridgedHost = api == API::Vulkan || api == API::DX11;
         if ((opt == Upscaler::DLSS || opt == Upscaler::DLSS_on12) && !primaryGpu.dlssCapable &&
             !(bridgedHost ? DlssNr::AmdBridge::NgxHostInstalled()
@@ -1124,7 +1124,10 @@ static bool OpenNrRrOffered(std::string* reason)
 }
 
 // Vulkan: whether OpenRR runs on the game's device (made for it at vkCreateDevice); reason says why not
-static bool OpenNrRrOfferedVk(std::string* reason) { return OpenNrRr::VkUsable(VK_NULL_HANDLE, VK_NULL_HANDLE, reason); }
+static bool OpenNrRrOfferedVk(std::string* reason)
+{
+    return OpenNrRr::VkUsable(VK_NULL_HANDLE, VK_NULL_HANDLE, reason);
+}
 
 // Whether OpenSR can run this game's Super Resolution; reason says why not. Asks the runtime once.
 static bool OpenSrOffered(std::string* reason)
@@ -1157,8 +1160,8 @@ void MenuCommon::AddDx12Backends(Upscaler upscaler)
 
 void MenuCommon::AddVulkanBackends(Upscaler upscaler)
 {
-    // No FSR w/Dx12 on Vulkan: FFX runs FSR 4 natively there now, and the w/Dx12 copies crashed RDR2. DLSS w/Dx12 stays,
-    // it is how NeuralHub's DLSS reaches a Vulkan game.
+    // No FSR w/Dx12 on Vulkan: FFX runs FSR 4 natively there now, and the w/Dx12 copies crashed RDR2. DLSS w/Dx12
+    // stays, it is how NeuralHub's DLSS reaches a Vulkan game.
     std::vector<Upscaler> options { Upscaler::XeSS, Upscaler::FSR21, Upscaler::FSR22,
                                     Upscaler::FFX,  Upscaler::DLSS,  Upscaler::DLSS_on12 };
 
@@ -2139,7 +2142,7 @@ void MenuCommon::UpdateMenuInputMode(RenderMenuContext& ctx)
         hasGamepad = (io.BackendFlags & ImGuiBackendFlags_HasGamepad) != 0;
         io.BackendFlags &= ~ImGuiBackendFlags_HasGamepad;
         io.ConfigFlags = ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange | ImGuiConfigFlags_NoKeyboard |
-                          ImGuiConfigFlags_DockingEnable;
+                         ImGuiConfigFlags_DockingEnable;
     }
 }
 
@@ -2950,7 +2953,8 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             uint32_t interpolatedFrameCount = 0;
             if (fg != nullptr && fg->IsActive() && !fg->IsPaused())
                 interpolatedFrameCount = fg->GetInterpolatedFrameCount();
-            // OpenFG as the game's DLSS-FG provider: Streamline presents every frame, the multiplier is the one it asked
+            // OpenFG as the game's DLSS-FG provider: Streamline presents every frame, the multiplier is the one it
+            // asked
             else if (activeNvngxFg == FGNvngxReplacement::OpenFG && fakeFramesCount > 0)
                 interpolatedFrameCount = (uint32_t) fakeFramesCount;
 
@@ -3099,9 +3103,9 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
                 lines.push_back(std::move(line));
             }
 
-            for (auto& text : HwMonitor::Lines(config->FpsOverlayGpu.value_or_default(),
-                                               config->FpsOverlayCpu.value_or_default(),
-                                               config->FpsOverlayRam.value_or_default()))
+            for (auto& text :
+                 HwMonitor::Lines(config->FpsOverlayGpu.value_or_default(), config->FpsOverlayCpu.value_or_default(),
+                                  config->FpsOverlayRam.value_or_default()))
                 lines.push_back({ std::move(text) });
 
             const bool horizontal = config->FpsOverlayHorizontal.value_or_default();
@@ -3435,7 +3439,6 @@ void MenuCommon::RenderUpscalerStateMessage(RenderMenuContext& ctx)
 
 static const char* ApiName(API api);
 
-
 void MenuCommon::RenderUpscalerPicker(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -3456,8 +3459,7 @@ void MenuCommon::RenderUpscalerPicker(RenderMenuContext& ctx)
                         currentFeature->GetUpscalerType() == Upscaler::OpenNrRr;
     // Vulkan keeps the game's Ray Reconstruction request in vkFeatureIsRr, also while FSR or XeSS runs it
     const bool vkRr = state.api == Vulkan && state.vkFeatureIsRr;
-    const bool rrOnAmd =
-        primaryGpu.vendorId != VendorId::Nvidia && ((state.api == DX12 && usesRr) || vkRr);
+    const bool rrOnAmd = primaryGpu.vendorId != VendorId::Nvidia && ((state.api == DX12 && usesRr) || vkRr);
     std::string openNrRrReason;
     const bool openNrRrOffered =
         rrOnAmd && (state.api == DX12 ? OpenNrRrOffered(&openNrRrReason) : OpenNrRrOfferedVk(&openNrRrReason));
@@ -3591,13 +3593,13 @@ void MenuCommon::RenderOpenRrModeCombo(RenderMenuContext& ctx)
         ImGui::TextDisabled(fastState == 2 ? "building..." : "not available");
     }
 
-    // FP8 rides on the New/Fast kernels; Legacy has nothing for it to change (left checked there, it can still be cleared).
-    // The ACO set's New/Fast kernels are FP8 already: the box only switches the LLPC set's
+    // FP8 rides on the New/Fast kernels; Legacy has nothing for it to change (left checked there, it can still be
+    // cleared). The ACO set's New/Fast kernels are FP8 already: the box only switches the LLPC set's
     const int fp8State = OpenNrRr::Fp8State();
     OnrRrInfo running {};
     const bool acoRuns = OpenNrRr::Info(running) ? running.compiler != 0 : OpenNrRr::CompilerIsAco();
-    const bool fp8Off = fastState < 0 || fp8State < 0 || acoRuns ||
-                        (mode == 2 && !config->OpenNrRrFp8.value_or_default());
+    const bool fp8Off =
+        fastState < 0 || fp8State < 0 || acoRuns || (mode == 2 && !config->OpenNrRrFp8.value_or_default());
     if (fp8Off)
         ImGui::BeginDisabled();
     ConfigCheckbox("FP8 (experimental)", config->OpenNrRrFp8);
@@ -3631,15 +3633,16 @@ void MenuCommon::RenderOpenRrModeCombo(RenderMenuContext& ctx)
         OpenNrRr::SetCompiler(uint32_t(compiler), ctx.currentFeature->Handle()->Id);
     if (!acoMissing.empty())
         ImGui::EndDisabled();
-    ShowTooltip(!acoMissing.empty() ? (MenuLocale::Text("ACO not available: ") + acoMissing + ".").c_str()
-                                    : "ACO (default): TheAutomatic's kernel set with its offline ACO records. On a\n"
-                                      "synthetic test its New mode is closer to an RTX 50 card's output, LLPC's to an\n"
-                                      "RTX 30's, and New and Fast cost about 10% less GPU time. Legacy runs the LLPC\n"
-                                      "kernels with either choice (the same image, and faster there).\n"
-                                      "LLPC: the kernels of OpenRR 0.1.7, compiled by the driver. Vulkan games run LLPC.\n"
-                                      "Switching recreates OpenRR: a short hitch, the kernels are built again (a few\n"
-                                      "seconds the first time) and the image starts over without history.\n"
-                                      "RX 9000 only; saved with the INI.");
+    ShowTooltip(!acoMissing.empty()
+                    ? (MenuLocale::Text("ACO not available: ") + acoMissing + ".").c_str()
+                    : "ACO (default): TheAutomatic's kernel set with its offline ACO records. On a\n"
+                      "synthetic test its New mode is closer to an RTX 50 card's output, LLPC's to an\n"
+                      "RTX 30's, and New and Fast cost about 10% less GPU time. Legacy runs the LLPC\n"
+                      "kernels with either choice (the same image, and faster there).\n"
+                      "LLPC: the kernels of OpenRR 0.1.7, compiled by the driver. Vulkan games run LLPC.\n"
+                      "Switching recreates OpenRR: a short hitch, the kernels are built again (a few\n"
+                      "seconds the first time) and the image starts over without history.\n"
+                      "RX 9000 only; saved with the INI.");
 }
 
 // The preset is the network: picking another one rebuilds OpenSR (the feature is recreated as on a resolution
@@ -3786,7 +3789,8 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
 
                 if (OpenSr::PresetFromConfig() != OSR_PRESET_K)
                 {
-                    if (bool hist = config->OpenSrHistoryFilter.value_or_default(); ImGui::Checkbox("History filter", &hist))
+                    if (bool hist = config->OpenSrHistoryFilter.value_or_default();
+                        ImGui::Checkbox("History filter", &hist))
                     {
                         config->OpenSrHistoryFilter = hist;
                         state.newBackend = Upscaler::OpenSr;
@@ -3809,9 +3813,10 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
 
             if (OsrInfo info {}; OpenSr::Info(info))
             {
-                ImGui::Text("Preset %s, network %ux%u", info.preset == OSR_PRESET_M   ? "M"
-                                                        : info.preset == OSR_PRESET_L ? "L"
-                                                                                      : "K",
+                ImGui::Text("Preset %s, network %ux%u",
+                            info.preset == OSR_PRESET_M   ? "M"
+                            : info.preset == OSR_PRESET_L ? "L"
+                                                          : "K",
                             info.network_width, info.network_height);
                 ImGui::Text("GPU %.2f ms (average): copies %.2f, input %.2f, network %.2f, output %.2f",
                             info.gpu_ms_average, info.gpu_ms_parts[0], info.gpu_ms_parts[1], info.gpu_ms_parts[2],
@@ -3843,9 +3848,10 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                 if (bool nrOn = config->OpenNrRrNrOnDenoised.value_or_default() == "display";
                     ImGui::Checkbox("NR on denoised image", &nrOn))
                     config->OpenNrRrNrOnDenoised = nrOn ? "display" : "off";
-                ShowTooltip("mochizuki NR (NrBackend=mochizuki and its settings) on the denoised render-size image.\n"
-                            "The NR goes onto the shown image from the first frame and is accumulated over frames as the\n"
-                            "image is; the RR keeps its own history.");
+                ShowTooltip(
+                    "mochizuki NR (NrBackend=mochizuki and its settings) on the denoised render-size image.\n"
+                    "The NR goes onto the shown image from the first frame and is accumulated over frames as the\n"
+                    "image is; the RR keeps its own history.");
 
                 const char* nrImages[] = { "Denoised", "Output (experiment)" };
                 int nrImage = config->OpenNrRrNrImage.value_or_default() == "output" ? 1 : 0;
@@ -3853,11 +3859,12 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                 if (ImGui::Combo("NR image", &nrImage, nrImages, 2))
                     config->OpenNrRrNrImage = nrImage == 1 ? "output" : "denoised";
                 ImGui::PopItemWidth();
-                ShowTooltip("What the NR reads, D3D12 backend.\n"
-                            "Denoised: the network's image before its temporal post; the change is kept with RR's own\n"
-                            "vectors and gates.\n"
-                            "Output: RR's finished picture at the render size, without jitter; the change goes back on\n"
-                            "that picture with a history on OptiScaler's side.");
+                ShowTooltip(
+                    "What the NR reads, D3D12 backend.\n"
+                    "Denoised: the network's image before its temporal post; the change is kept with RR's own\n"
+                    "vectors and gates.\n"
+                    "Output: RR's finished picture at the render size, without jitter; the change goes back on\n"
+                    "that picture with a history on OptiScaler's side.");
 
                 float deltaRate = config->OpenNrRrNrDeltaRate.value_or_default();
                 ImGui::PushItemWidth(150.0f * menuResScale);
@@ -3904,20 +3911,21 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                 if (bool clampMask = config->OpenNrRrClampDisocclusionMask.value_or_default();
                     ImGui::Checkbox("Clamp disocclusion mask to 0..1", &clampMask))
                     config->OpenNrRrClampDisocclusionMask = clampMask;
-                ShowTooltip("Keeps the mask in 0..1 before the network sees it (after the invert).\n"
-                            "Some games (Resident Evil Requiem) write values up to 3000, which DLSS-RR takes as they are\n"
-                            "and which leave trails and shimmering here. Only does something while the mask is in use.");
+                ShowTooltip(
+                    "Keeps the mask in 0..1 before the network sees it (after the invert).\n"
+                    "Some games (Resident Evil Requiem) write values up to 3000, which DLSS-RR takes as they are\n"
+                    "and which leave trails and shimmering here. Only does something while the mask is in use.");
 
                 if (float maskScale = config->OpenNrRrDisocclusionMaskScale.value_or_default();
                     ImGui::SliderFloat("Mask scale", &maskScale, 1e-4f, 1.0f, "%.6f", ImGuiSliderFlags_Logarithmic))
                     config->OpenNrRrDisocclusionMaskScale = maskScale;
-                ShowTooltip("Multiplies the disocclusion mask before the invert and the clamp (1 = as the game gives it).\n"
-                            "Lower it until thin moving objects stay solid without rain trails.\n"
-                            "Ctrl+click to type a value.");
-                const std::pair<const char*, float> scalePresets[] = { { "1", 1.0f },
-                                                                       { "0.1", 0.1f },
-                                                                       { "0.01", 0.01f },
-                                                                       { "1/3000", 1.0f / 3000.0f } };
+                ShowTooltip(
+                    "Multiplies the disocclusion mask before the invert and the clamp (1 = as the game gives it).\n"
+                    "Lower it until thin moving objects stay solid without rain trails.\n"
+                    "Ctrl+click to type a value.");
+                const std::pair<const char*, float> scalePresets[] = {
+                    { "1", 1.0f }, { "0.1", 0.1f }, { "0.01", 0.01f }, { "1/3000", 1.0f / 3000.0f }
+                };
                 for (int i = 0; i < 4; i++)
                 {
                     if (i)
@@ -3926,14 +3934,21 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                         config->OpenNrRrDisocclusionMaskScale = scalePresets[i].second;
                 }
 
-                if (bool useSss = config->OpenNrRrUseSssGuide.value_or_default(); ImGui::Checkbox("Use SSS guide", &useSss))
+                if (bool useSss = config->OpenNrRrUseSssGuide.value_or_default();
+                    ImGui::Checkbox("Use SSS guide", &useSss))
                     config->OpenNrRrUseSssGuide = useSss;
-                ShowTooltip("Feeds the game's subsurface scattering guide (or ColorBeforeFog) to the network, as DLSS-RR does.\n"
+                ShowTooltip("Feeds the game's subsurface scattering guide (or ColorBeforeFog) to the network, as "
+                            "DLSS-RR does.\n"
                             "Diagnostic: turn it off to see whether skin or trails change.\n"
                             "opennr_rr.log gets a summary of what the game puts in the mask and the guide every 3 s.");
 
                 // the other DLSS-D inputs rr2 reads, each used when the game gives it (the log's inventory says which)
-                const struct { CustomOptional<bool>* opt; const char* label; const char* tip; } extras[] = {
+                const struct
+                {
+                    CustomOptional<bool>* opt;
+                    const char* label;
+                    const char* tip;
+                } extras[] = {
                     { &config->OpenNrRrUseResponsivityMask, "Use responsivity mask",
                       "Feeds the game's DLSSD.ResponsivityMask to the network, as DLSS-RR does.\n"
                       "Diagnostic: turn it off to see whether ghosting or smearing change." },
@@ -3948,7 +3963,8 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                       "instead of deriving it from depth, normals and the hit distance.\n"
                       "Diagnostic: turn it off to see whether reflections smear or lag." },
                     { &config->OpenNrRrUseLayerOpacityAndMotion, "Use transparency layer opacity and motion",
-                      "Takes the transparency layer's own opacity and motion vectors when the game gives them, as DLSS-RR does.\n"
+                      "Takes the transparency layer's own opacity and motion vectors when the game gives them, as "
+                      "DLSS-RR does.\n"
                       "Diagnostic: turn it off to see whether particles or transparent effects change." },
                 };
                 for (const auto& e : extras)
@@ -3969,16 +3985,18 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                                         : info.state == ONR_RR_STATE_BUILDING ? "building"
                                                                               : "failed";
                 const int fastLine = OpenNrRr::FastModeState();
-                ImGui::Text("State: %s, GPU %.2f ms (average), mode %s", MenuLocale::Text(stateName), info.gpu_ms_average,
+                ImGui::Text("State: %s, GPU %.2f ms (average), mode %s", MenuLocale::Text(stateName),
+                            info.gpu_ms_average,
                             MenuLocale::Text(fastLine == 1   ? "New"
                                              : fastLine == 4 ? "Fast (experimental)"
                                              : fastLine == 2 ? "New, building"
                                              : fastLine == 3 ? "New not available"
                                                              : "Legacy"));
                 ImGui::Text("Running on: %s",
-                            MenuLocale::Text(info.backend == ONR_RR_BACKEND_D3D12         ? "D3D12 (the game's command list)"
-                                             : info.backend == ONR_RR_BACKEND_VULKAN_HOST ? "Vulkan (the game's command buffer)"
-                                                                                          : "Vulkan"));
+                            MenuLocale::Text(info.backend == ONR_RR_BACKEND_D3D12 ? "D3D12 (the game's command list)"
+                                             : info.backend == ONR_RR_BACKEND_VULKAN_HOST
+                                                 ? "Vulkan (the game's command buffer)"
+                                                 : "Vulkan"));
                 if (info.backend == ONR_RR_BACKEND_VULKAN && info.backend_message[0] != 0)
                     ImGui::TextWrapped("D3D12 not used: %s", info.backend_message);
                 ImGui::Text("Kernels: %s", info.compiler == 2   ? MenuLocale::Text("ACO (Legacy: LLPC)")
@@ -4209,8 +4227,7 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
             if (_showRRAdvancedWindow)
             {
                 ImGui::SetNextWindowSize(ImVec2(560.0f, 640.0f), ImGuiCond_FirstUseEver);
-                if (ImGui::Begin("FSR-RR Advanced Settings", &_showRRAdvancedWindow,
-                                 ImGuiWindowFlags_NoSavedSettings))
+                if (ImGui::Begin("FSR-RR Advanced Settings", &_showRRAdvancedWindow, ImGuiWindowFlags_NoSavedSettings))
                 {
                     ImGui::SeparatorText("Optional Inputs");
 
@@ -4257,13 +4274,12 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                         ImGui::Checkbox("Diagnostics (probe readbacks)", &diagnostics))
                         config->FfxDenoiserDiagnostics = diagnostics;
                     if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip(
-                            "Records the probe readbacks and their log lines: the conversion's inputs\n"
-                            "and outputs, and the frame-wide shares reported\n"
-                            "beside them. Off by default - seven render-target copies per probe, and an\n"
-                            "always-on probe filled the log with a gigabyte of it in one session. The\n"
-                            "numbers this reports are how every tuning decision in this fork was made,\n"
-                            "so turn it on before changing a floor or handover parameter.");
+                        ImGui::SetTooltip("Records the probe readbacks and their log lines: the conversion's inputs\n"
+                                          "and outputs, and the frame-wide shares reported\n"
+                                          "beside them. Off by default - seven render-target copies per probe, and an\n"
+                                          "always-on probe filled the log with a gigabyte of it in one session. The\n"
+                                          "numbers this reports are how every tuning decision in this fork was made,\n"
+                                          "so turn it on before changing a floor or handover parameter.");
 
                     ImGui::Separator();
 
@@ -4503,8 +4519,7 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
 
                             // Checks if the entry with the given name matches the filter - case insensitive
 
-                            const auto GetIsInFilter = [](std::string_view haystack,
-                                                          std::string_view needle) -> bool
+                            const auto GetIsInFilter = [](std::string_view haystack, std::string_view needle) -> bool
 
                             {
                                 if (needle.empty())
@@ -5679,13 +5694,12 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                         ImGui::SliderFloat("Floor Envelope Bias", &v, 0, 1))
                         config->FfxDenoiserFloorEnvelopeBias = v;
                     if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("%s",
-                                          "How far each a-trous pass returns a downward-biased estimate\n"
-                                          "instead of the bilateral mean, which bounds the floor below the\n"
-                                          "raw colour rather than letting it drift above it. Off by default:\n"
-                                          "the crossing it removes measures about 0.1% of a typical frame,\n"
-                                          "with spikes in views where detail boost lifts the floor.\n"
-                                          "Floor Detail Boost is the knob that fixes a soft floor.");
+                        ImGui::SetTooltip("%s", "How far each a-trous pass returns a downward-biased estimate\n"
+                                                "instead of the bilateral mean, which bounds the floor below the\n"
+                                                "raw colour rather than letting it drift above it. Off by default:\n"
+                                                "the crossing it removes measures about 0.1% of a typical frame,\n"
+                                                "with spikes in views where detail boost lifts the floor.\n"
+                                                "Floor Detail Boost is the knob that fixes a soft floor.");
 
                     ImGui::SeparatorText("Floor Correction");
 
@@ -6471,7 +6485,6 @@ static bool RenderRatioOverrideSlider(const char* label, CustomOptional<int, NoD
     return true;
 }
 
-
 void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -6483,8 +6496,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     if (ImGui::Checkbox("External frame generation / MFG unlocker", &external))
         config->ExternalFrameGeneration = external;
     ShowTooltip("Leaves Streamline, Reflex and FG control to the game/external mod."
-                   "\nNR and NGX upscaling remain available. Save Settings and restart."
-                   "\nDoes not install an unlocker or enable FG in unsupported games.");
+                "\nNR and NGX upscaling remain available. Save Settings and restart."
+                "\nDoes not install an unlocker or enable FG in unsupported games.");
     if (external != state.externalFrameGeneration)
         ImGui::TextWrapped("Save Settings and restart to change frame-generation ownership.");
     if (state.externalFrameGeneration)
@@ -6599,10 +6612,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     if (neuralHubDlssg && primaryGpu.vendorId != VendorId::Nvidia)
     {
         const char* hostBuild = DlssNr::AmdBridge::NgxHostBuild();
-        outputOptions[dlssgOutputIndex].tooltip =
-            hostBuild && strcmp(hostBuild, "0.9.0") == 0
-                ? "DLSS-FG served by NeuralHub (danielblnc 0.9.0), up to 6X\nNeeds OptiScaler\\streamline (sl.interposer.dll etc.)"
-                : "DLSS-FG served by NeuralHub (danielblnc 0.8.0)\nNeeds OptiScaler\\streamline (sl.interposer.dll etc.)";
+        outputOptions[dlssgOutputIndex].tooltip = hostBuild && strcmp(hostBuild, "0.9.0") == 0
+                                                      ? "DLSS-FG served by NeuralHub (danielblnc 0.9.0), up to "
+                                                        "6X\nNeeds OptiScaler\\streamline (sl.interposer.dll etc.)"
+                                                      : "DLSS-FG served by NeuralHub (danielblnc 0.8.0)\nNeeds "
+                                                        "OptiScaler\\streamline (sl.interposer.dll etc.)";
     }
     else if (!maySupportDlssg && hasDlssgReplacement)
     {
@@ -6611,9 +6625,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     }
 
     // The child window presents through XeFG only
-    outputOptions[dlssgOutputIndex].set_disabled(state.swapchainApi == API::OpenGL ||
-                                                     (childWindowFinalImageFg && finalImageOptiFg),
-                                                 "Unsupported API");
+    outputOptions[dlssgOutputIndex].set_disabled(
+        state.swapchainApi == API::OpenGL || (childWindowFinalImageFg && finalImageOptiFg), "Unsupported API");
     outputOptions[dlssgOutputIndex].set_disabled(!maySupportDlssg && !hasDlssgReplacement,
                                                  "Unsupported hardware and no replacements");
     // Off NVIDIA nothing creates DLSSG on Vulkan: NeuralHub's host and the Nvngx replacements are D3D12 only
@@ -6642,17 +6655,17 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     const bool d3d9Route = state.swapchainApi == API::DX9 || state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12;
     outputOptions[fsrfgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
 
-    // OpenFG output requirements: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output, or Vulkan with
-    // [FrameGen] OpenFGVulkan (experimental)
+    // OpenFG output requirements: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output, or Vulkan
+    // with [FrameGen] OpenFGVulkan (experimental)
     auto constexpr openfgOutputIndex = (uint32_t) FGOutput::OpenFG;
     const bool openFgVulkan = state.swapchainApi == API::Vulkan && (config->OpenFGVulkan.value_or_default() ||
                                                                     config->OpenFGVulkanFinalImage.value_or_default() ||
                                                                     config->OpenFGVulkanNative.value_or_default());
     const bool openFgDx11 =
         state.swapchainApi == API::DX11 || state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12;
-    outputOptions[openfgOutputIndex].set_disabled(
-        (state.swapchainApi != API::DX12 && !openFgDx11 && !openFgVulkan) || d3d9Route,
-        "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan");
+    outputOptions[openfgOutputIndex].set_disabled((state.swapchainApi != API::DX12 && !openFgDx11 && !openFgVulkan) ||
+                                                      d3d9Route,
+                                                  "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan");
     outputOptions[dlssgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
 
     if (finalImageOptiFg)
@@ -6660,8 +6673,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         const std::string xefgOnly = "With NR without upscaling, OptiFG runs on XeFG or DLSSG only";
         outputOptions[fsrfgOutputIndex].set_disabled(true, xefgOnly);
         // OpenFG takes the same guides on D3D12 and on the D3D11 -> D3D12 bridge with [FrameGen] OpenFGFinalImage
-        // (experimental), and on Vulkan in the D3D12 child window with OpenFGVulkanFinalImage or on the game's swapchain
-        // with OpenFGVulkanNative
+        // (experimental), and on Vulkan in the D3D12 child window with OpenFGVulkanFinalImage or on the game's
+        // swapchain with OpenFGVulkanNative
         const bool openFgFinalImage =
             (config->OpenFGFinalImage.value_or_default() &&
              ((state.swapchainApi == API::DX12 && state.swapchainInteropApi == SwapchainInteropApi::None) ||
@@ -6671,9 +6684,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         outputOptions[openfgOutputIndex].set_disabled(!openFgFinalImage, xefgOnly);
 
         const auto output = config->FGOutput.value_or_default();
-        const bool finalImageOutput =
-            output == FGOutput::XeFG || (output == FGOutput::DLSSG && !outputOptions[dlssgOutputIndex].disabled) ||
-            (output == FGOutput::OpenFG && !outputOptions[openfgOutputIndex].disabled);
+        const bool finalImageOutput = output == FGOutput::XeFG ||
+                                      (output == FGOutput::DLSSG && !outputOptions[dlssgOutputIndex].disabled) ||
+                                      (output == FGOutput::OpenFG && !outputOptions[openfgOutputIndex].disabled);
         if (!finalImageOutput && !outputOptions[xefgOutputIndex].disabled)
             config->FGOutput = FGOutput::XeFG;
     }
@@ -6891,7 +6904,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
                 // 3X and up: the OpenFG pacer under the FFX swapchain, only put there when the swapchain is created
                 static std::vector<MenuOption<int>> multiplierOptions;
-                multiplierOptions = { { 2, "2X", "" }, { 3, "3X", "" }, { 4, "4X", "" }, { 5, "5X", "" }, { 6, "6X", "" } };
+                multiplierOptions = {
+                    { 2, "2X", "" }, { 3, "3X", "" }, { 4, "4X", "" }, { 5, "5X", "" }, { 6, "6X", "" }
+                };
 
                 if (!config->OpenFGMultiplier.has_value())
                     config->OpenFGMultiplier = config->OpenFGMultiplier.value_or_default();
@@ -6913,7 +6928,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
             static std::vector<MenuOption<int>> presetOptions;
             presetOptions = { { 0, "Lite (C)", "FG Lite network, the cheapest" },
-                              { 1, "Full (A)", "Second network on top, better quality, about 4x the cost per generated frame" } };
+                              { 1, "Full (A)",
+                                "Second network on top, better quality, about 4x the cost per generated frame" } };
 
             if (!config->OpenFGPreset.has_value())
                 config->OpenFGPreset = config->OpenFGPreset.value_or_default();
@@ -6928,8 +6944,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                            "Can leave trails in fast motion or with a low base frame rate");
             ImGui::SameLine(0.0f, 6.0f);
             // unset = auto: the box shows what the runtime does (on when the game gives a HUD-less and a UI texture)
-            bool hudRecompose = config->OpenFGUiRecompose.has_value() ? config->OpenFGUiRecompose.value()
-                                                                      : OpenFG::UiRecomposeActive();
+            bool hudRecompose =
+                config->OpenFGUiRecompose.has_value() ? config->OpenFGUiRecompose.value() : OpenFG::UiRecomposeActive();
 
             if (ImGui::Checkbox("HUD recompose", &hudRecompose))
                 config->OpenFGUiRecompose = hudRecompose;
@@ -7023,8 +7039,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             ImGui::Text("NeuralHub DLSS-FG (danielblnc 0.9.0)");
             static const std::vector<MenuOption<std::string>> hostMultipliers = {
                 { "Game", "Game's choice", "The multiplier set in the game's menu" },
-                { "2x", "2X", "" }, { "3x", "3X", "" }, { "4x", "4X", "" },
-                { "5x", "5X", "Needs Streamline 2.14 or later" }, { "6x", "6X", "Needs Streamline 2.14 or later" },
+                { "2x", "2X", "" },
+                { "3x", "3X", "" },
+                { "4x", "4X", "" },
+                { "5x", "5X", "Needs Streamline 2.14 or later" },
+                { "6x", "6X", "Needs Streamline 2.14 or later" },
                 { "Dynamic", "Dynamic", "The largest multiplier that fits the display's refresh rate" }
             };
             static const std::vector<MenuOption<std::string>> hostPresets = {
@@ -7036,9 +7055,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             static const std::vector<MenuOption<std::string>> hostQualities = {
                 { "Fast", "Fast", "Trades a little quality for speed" }, { "Reference", "Reference", "" }
             };
-            const auto before = std::make_tuple(config->HostFgMultiplier.value_or_default(),
-                                                config->HostFgPreset.value_or_default(),
-                                                config->HostFgQuality.value_or_default());
+            const auto before =
+                std::make_tuple(config->HostFgMultiplier.value_or_default(), config->HostFgPreset.value_or_default(),
+                                config->HostFgQuality.value_or_default());
             std::string multiplier = std::get<0>(before), preset = std::get<1>(before), quality = std::get<2>(before);
             ImGui::PushItemWidth(150.0f * menuResScale);
             PopulateCombo("NeuralHub multiplier", multiplier, hostMultipliers);
@@ -7116,11 +7135,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             }
 
             ShowTooltip("Raises the generated frame maximum in nvngx_dlssg.dll and in the count Streamline "
-                           "reports, so the ratio above offers up to 6X on pre-Blackwell cards. Patched in "
-                           "memory; the file on disk is not touched. Takes effect on the next game start.\n\n"
-                           "Pacing above 2X is uneven -- the module expects Blackwell's flip metering hardware. "
-                           "Try DisableFlipMetering under [NvApi] alongside it.\n\n"
-                           "Undocumented and unsupported by NVIDIA.");
+                        "reports, so the ratio above offers up to 6X on pre-Blackwell cards. Patched in "
+                        "memory; the file on disk is not touched. Takes effect on the next game start.\n\n"
+                        "Pacing above 2X is uneven -- the module expects Blackwell's flip metering hardware. "
+                        "Try DisableFlipMetering under [NvApi] alongside it.\n\n"
+                        "Undocumented and unsupported by NVIDIA.");
 
             ImGui::BeginDisabled(state.dlssgLastSetMode != sl::DLSSGMode::eDynamic);
             static float fpsTarget = config->FGDLSSGFramerateTargetDMFG.value_or_default();
@@ -7425,7 +7444,6 @@ void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, i
     else
         ShowTooltip("Frame Generation mode");
 }
-
 
 void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 {
@@ -10477,7 +10495,6 @@ void MenuCommon::RenderLoggingSettings(RenderMenuContext& ctx)
     }
 }
 
-
 void MenuCommon::RenderThemeSettings(RenderMenuContext& ctx)
 {
     auto config = ctx.config;
@@ -11591,7 +11608,8 @@ void MenuCommon::RenderMainMenuStatusPills(RenderMenuContext& ctx)
         list->AddRect(at, end, ImGui::GetColorU32(ImGuiCol_Border), height * 0.5f);
         list->AddCircleFilled({ at.x + pad + dot, at.y + height * 0.5f }, dot, pill.on ? onDot : offDot);
         list->AddText({ at.x + pad + dot * 2.0f + pad * 0.75f, at.y + (height - text.y) * 0.5f },
-                      ImGui::GetColorU32(pill.on ? ImGuiCol_Text : ImGuiCol_TextDisabled), MenuLocale::Text(pill.label));
+                      ImGui::GetColorU32(pill.on ? ImGuiCol_Text : ImGuiCol_TextDisabled),
+                      MenuLocale::Text(pill.label));
         ImGui::Dummy({ width, height });
     };
 
@@ -12098,8 +12116,8 @@ void MenuCommon::RenderMainMenuGraphs(RenderMenuContext& ctx)
     auto item = [&](const char* name, const char* id, CalmTimes& times)
     {
         const std::string text = StrFmt("%.1f ms", times.Value());
-        const float w = ImGui::CalcTextSize(name).x + plotW + ImGui::CalcTextSize(text.c_str()).x +
-                        style.ItemSpacing.x * 2.0f;
+        const float w =
+            ImGui::CalcTextSize(name).x + plotW + ImGui::CalcTextSize(text.c_str()).x + style.ItemSpacing.x * 2.0f;
         if (used > 0.0f && used + gap + w > right)
             return false;
         if (used > 0.0f)
@@ -12109,9 +12127,8 @@ void MenuCommon::RenderMainMenuGraphs(RenderMenuContext& ctx)
         ImGui::TextUnformatted(name);
         ImGui::SameLine();
         ImGui::PlotLines(
-            id, [](void* buffer, int idx) -> float
-            { return static_cast<RingBuffer<float, 40>*>(buffer)->At(idx); }, &times.points, 40, 0, nullptr,
-            FLT_MAX, FLT_MAX, ImVec2(plotW, plotH));
+            id, [](void* buffer, int idx) -> float { return static_cast<RingBuffer<float, 40>*>(buffer)->At(idx); },
+            &times.points, 40, 0, nullptr, FLT_MAX, FLT_MAX, ImVec2(plotW, plotH));
         ImGui::SameLine();
         ImGui::TextUnformatted(text.c_str());
         ImGui::EndGroup();
@@ -12190,7 +12207,6 @@ void MenuCommon::RenderMainMenuGraphs(RenderMenuContext& ctx)
     ImGui::PopStyleColor();
 }
 
-
 void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -12217,8 +12233,8 @@ void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
             : std::string();
     const float avail = ImGui::GetContentRegionAvail().x;
     const float lineRight = ImGui::GetCursorPosX() + avail;
-    const float buttonsW = ImGui::CalcTextSize("Save Settings").x + ImGui::CalcTextSize("Close").x +
-                           style.FramePadding.x * 4.0f + 6.0f;
+    const float buttonsW =
+        ImGui::CalcTextSize("Save Settings").x + ImGui::CalcTextSize("Close").x + style.FramePadding.x * 4.0f + 6.0f;
     const float scaleW = 100.0f * menuResScale + 15.0f;
     const float labelW = style.ItemInnerSpacing.x + ImGui::CalcTextSize("Menu Scale").x;
     const float languageW = LanguageComboWidth() + 15.0f;
@@ -12242,46 +12258,46 @@ void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
 
     if (showScale)
     {
-    ImGui::PushItemWidth(100.0f * menuResScale);
+        ImGui::PushItemWidth(100.0f * menuResScale);
 
-    auto autoText = config->MenuScale.has_value() ? "Auto" : StrFmt("Auto (%3.1f)", menuResScale);
-    // clang-format off
+        auto autoText = config->MenuScale.has_value() ? "Auto" : StrFmt("Auto (%3.1f)", menuResScale);
+        // clang-format off
     const char* uiScales[] = { autoText.c_str(), "0.5", "0.6", "0.7", "0.8", "0.9", "1.0", "1.1",
                                "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0" };
-    // clang-format on
+        // clang-format on
 
-    const char* selectedScaleName = uiScales[_selectedScale];
+        const char* selectedScaleName = uiScales[_selectedScale];
 
-    if (ImGui::BeginCombo(showLabel ? "Menu Scale###menuscale" : "###menuscale", selectedScaleName))
-    {
-        for (int n = 0; n < std::size(uiScales); n++)
+        if (ImGui::BeginCombo(showLabel ? "Menu Scale###menuscale" : "###menuscale", selectedScaleName))
         {
-            if (ImGui::Selectable(uiScales[n], (_selectedScale == n)))
+            for (int n = 0; n < std::size(uiScales); n++)
             {
-                _selectedScale = n;
+                if (ImGui::Selectable(uiScales[n], (_selectedScale == n)))
+                {
+                    _selectedScale = n;
 
-                if (n == 0)
-                    config->MenuScale.reset();
-                else
-                    config->MenuScale = 0.4f + (float) n / 10.0f;
+                    if (n == 0)
+                        config->MenuScale.reset();
+                    else
+                        config->MenuScale = 0.4f + (float) n / 10.0f;
+                }
             }
+
+            ImGui::EndCombo();
         }
 
-        ImGui::EndCombo();
-    }
+        ImGui::PopItemWidth();
 
-    ImGui::PopItemWidth();
-
-    ImGui::SameLine(0.0f, 15.0f);
-
-    if (showLanguage)
-    {
-        RenderLanguageCombo(config, showLabel);
-        ShowTooltip(MenuLocale::FontMissing()
-                        ? "No font for this language on this system, showing English"
-                        : "Auto follows the language of Windows. Translations are machine-made");
         ImGui::SameLine(0.0f, 15.0f);
-    }
+
+        if (showLanguage)
+        {
+            RenderLanguageCombo(config, showLabel);
+            ShowTooltip(MenuLocale::FontMissing()
+                            ? "No font for this language on this system, showing English"
+                            : "Auto follows the language of Windows. Translations are machine-made");
+            ImGui::SameLine(0.0f, 15.0f);
+        }
     }
 
     if (ImGui::Button("Save Settings"))
@@ -12289,8 +12305,8 @@ void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
         const bool saved = config->SaveIni();
 
         if (!config->saveProblem.empty())
-            ImGui::InsertNotification({ saved ? ImGuiToastType::Warning : ImGuiToastType::Error, 20000, "%s",
-                                        config->saveProblem.c_str() });
+            ImGui::InsertNotification(
+                { saved ? ImGuiToastType::Warning : ImGuiToastType::Error, 20000, "%s", config->saveProblem.c_str() });
     }
 
     ImGui::SameLine(0.0f, 6.0f);
@@ -12301,7 +12317,7 @@ void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
         hasGamepad = (io.BackendFlags | ImGuiBackendFlags_HasGamepad) > 0;
         io.BackendFlags &= 30;
         io.ConfigFlags = ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange | ImGuiConfigFlags_NoKeyboard |
-                          ImGuiConfigFlags_DockingEnable;
+                         ImGuiConfigFlags_DockingEnable;
 
         _showMipmapCalcWindow = false;
         _showHudlessWindow = false;
@@ -12718,7 +12734,8 @@ static void MainMenuLinks()
 
 // The menu's own title bar, a fifth taller than ImGui's and across the whole menu, docked or floating (the dock node
 // shows no tab bar): dragging it moves the floating menu, or takes the docked one out of its node and moves it.
-static constexpr const char* kMenuTitleName = "Lemmylevni " VER_LEMMYLEVNI_VERSION " (OpenNR v" VER_FORK_VERSION ") OptiScaler";
+static constexpr const char* kMenuTitleName =
+    "Lemmylevni " VER_LEMMYLEVNI_VERSION " (OpenNR v" VER_FORK_VERSION ") OptiScaler";
 
 static void MainMenuTitleBar(const std::string& title)
 {
@@ -12859,11 +12876,12 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
         if (side != 0)
         {
             const bool across = side == 5 || side == 6;
-            const float ratio = std::clamp(across ? defaultMenuHeight / viewport->Size.y
-                                                  : defaultMenuWidth / viewport->Size.x,
-                                           0.2f, 0.8f);
-            const ImGuiDir dir = side == 1 ? ImGuiDir_Left : side == 2 ? ImGuiDir_Right
-                                 : side == 5 ? ImGuiDir_Up : ImGuiDir_Down;
+            const float ratio = std::clamp(
+                across ? defaultMenuHeight / viewport->Size.y : defaultMenuWidth / viewport->Size.x, 0.2f, 0.8f);
+            const ImGuiDir dir = side == 1   ? ImGuiDir_Left
+                                 : side == 2 ? ImGuiDir_Right
+                                 : side == 5 ? ImGuiDir_Up
+                                             : ImGuiDir_Down;
             ImGuiID node = 0, rest = 0;
             ImGui::DockBuilderSplitNode(dockId, dir, ratio, &node, &rest);
             ImGui::DockBuilderDockWindow(windowTitle.c_str(), node);
@@ -13160,7 +13178,7 @@ void MenuCommon::Init(HWND InHwnd, bool isUWP)
     hasGamepad = (io.BackendFlags | ImGuiBackendFlags_HasGamepad) > 0;
     io.BackendFlags &= 30;
     io.ConfigFlags = ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange | ImGuiConfigFlags_NoKeyboard |
-                          ImGuiConfigFlags_DockingEnable;
+                     ImGuiConfigFlags_DockingEnable;
 
     io.MouseDrawCursor = _isVisible;
     io.WantCaptureKeyboard = _isVisible;

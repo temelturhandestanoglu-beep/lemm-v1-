@@ -85,9 +85,9 @@ struct DenoisedNr
         // a timestamp before EnqueueNetwork and one after EnqueuePost (with the slot's readback), on timed frames
         ID3D12GraphicsCommandList* stampPre = nullptr;
         ID3D12GraphicsCommandList* stampPost = nullptr;
-        std::atomic<uint64_t> busy { 0 };              // fence value that frees the allocator
+        std::atomic<uint64_t> busy { 0 }; // fence value that frees the allocator
         bool timed = false;
-        uint64_t hop = 0; // the runtime's hop number of the timed frame, 0 until the between slot ran it
+        uint64_t hop = 0;                // the runtime's hop number of the timed frame, 0 until the between slot ran it
         std::atomic<bool> ran { false }; // the between slot submitted the lists, so their NR timestamps are real
     };
 
@@ -103,7 +103,7 @@ struct DenoisedNr
         uint64_t qpc[kStamps] {};
     };
 
-    std::mutex mutex; // the armed job, between the render thread and the between slot
+    std::mutex mutex;                            // the armed job, between the render thread and the between slot
     DlssNr::Backend::LmxxfBackend* mz = nullptr; // never destroyed, as the bridge's backend
     // [DlssNr] Foveation on the denoised image: the same warp as the bridge's, around mz
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
@@ -163,11 +163,12 @@ DenoisedNr& Denoised()
     return *d;
 }
 
-// NrImage=output for this frame's picture: the frame is recorded whole and the NR's lists come after it, so this needs the
-// D3D12 backend, and a picture format the composite can write.
+// NrImage=output for this frame's picture: the frame is recorded whole and the NR's lists come after it, so this needs
+// the D3D12 backend, and a picture format the composite can write.
 bool OnOutputFromConfig(const OnrRrFrame& frame)
 {
-    if (_stricmp(Config::Instance()->OpenNrRrNrImage.value_or_default().c_str(), "output") != 0 || Denoised().outputFailed)
+    if (_stricmp(Config::Instance()->OpenNrRrNrImage.value_or_default().c_str(), "output") != 0 ||
+        Denoised().outputFailed)
         return false;
     const auto format = AmdPreSr::ReadFormat(static_cast<ID3D12Resource*>(frame.output.resource)->GetDesc().Format);
     return OpenNrRrOutputNr::PictureFormat(format);
@@ -252,14 +253,15 @@ bool Load()
     OnrRrApi& api = api2.v1;
     // ABI 5, 4, 3 or 2 when the runtime has it, otherwise 1 (no NrOnDenoised)
     int32_t rc = getApi != nullptr ? getApi(ONR_RR_ABI_VERSION_5, &api) : ONR_RR_FAILED;
-    const bool has5 = rc == ONR_RR_OK && api.abi_version == ONR_RR_ABI_VERSION_5 && api5.PrepareVkDevice && api5.FinishVkDevice &&
-                      api5.RecordVk && api4.GetBackend && api4.Record && api4.RecordPost;
+    const bool has5 = rc == ONR_RR_OK && api.abi_version == ONR_RR_ABI_VERSION_5 && api5.PrepareVkDevice &&
+                      api5.FinishVkDevice && api5.RecordVk && api4.GetBackend && api4.Record && api4.RecordPost;
     if (!has5)
     {
         api5 = {};
         rc = getApi != nullptr ? getApi(ONR_RR_ABI_VERSION_4, &api) : ONR_RR_FAILED;
     }
-    if (!has5 && (rc != ONR_RR_OK || api.abi_version != ONR_RR_ABI_VERSION_4 || !api4.GetBackend || !api4.Record || !api4.RecordPost))
+    if (!has5 && (rc != ONR_RR_OK || api.abi_version != ONR_RR_ABI_VERSION_4 || !api4.GetBackend || !api4.Record ||
+                  !api4.RecordPost))
     {
         api5 = {};
         rc = getApi != nullptr ? getApi(ONR_RR_ABI_VERSION_3, &api) : ONR_RR_FAILED;
@@ -276,11 +278,9 @@ bool Load()
         rc = getApi != nullptr ? getApi(ONR_RR_ABI_VERSION, &api) : ONR_RR_FAILED;
     }
 
-    if (rc != ONR_RR_OK ||
-        api.abi_version < ONR_RR_ABI_VERSION || api.abi_version > ONR_RR_ABI_VERSION_5 ||
-        !api.Check || !api.Create || !api.Destroy ||
-        !api.SetMode || !api.RecordInputs || !api.Enqueue || !api.RecordOutput || !api.Cancel || !api.GetInfo ||
-        !api.GetLastError)
+    if (rc != ONR_RR_OK || api.abi_version < ONR_RR_ABI_VERSION || api.abi_version > ONR_RR_ABI_VERSION_5 ||
+        !api.Check || !api.Create || !api.Destroy || !api.SetMode || !api.RecordInputs || !api.Enqueue ||
+        !api.RecordOutput || !api.Cancel || !api.GetInfo || !api.GetLastError)
     {
         s_reason = std::format("OpenNrRrRuntime.dll does not offer ABI {} (rc {}, abi {})", ONR_RR_ABI_VERSION, rc,
                                api.abi_version);
@@ -308,8 +308,8 @@ bool Load()
 }
 
 // Where an nvngx_dlssd.dll to build the weights from may be, in order: a copy kept for them alone, OptiScaler's own
-// lookup, the one the game loaded, the one beside the game's exe. Usable takes the first the runtime accepts: OptiScaler's
-// lookup can name danielblnc's host copy, another version, while the game has the right one.
+// lookup, the one the game loaded, the one beside the game's exe. Usable takes the first the runtime accepts:
+// OptiScaler's lookup can name danielblnc's host copy, another version, while the game has the right one.
 std::vector<std::pair<const char*, std::wstring>> DlssdCandidates()
 {
     std::vector<std::pair<const char*, std::wstring>> found;
@@ -322,7 +322,8 @@ std::vector<std::pair<const char*, std::wstring>> DlssdCandidates()
     };
 
     std::error_code ec;
-    if (const auto own = Util::DllPath().parent_path() / L"opennr-rr" / L"nvngx_dlssd.dll"; std::filesystem::exists(own, ec))
+    if (const auto own = Util::DllPath().parent_path() / L"opennr-rr" / L"nvngx_dlssd.dll";
+        std::filesystem::exists(own, ec))
         add("opennr-rr folder", own.wstring());
 
     if (const auto& known = State::Instance().NVNGX_DLSSD_Path; known.has_value())
@@ -402,25 +403,69 @@ void ReadMatrix(const NVSDK_NGX_Parameter& params, const char* key, float (&out)
 
 // The DLSS-D inputs nvngx_dlssd.dll 310.9.1 reads as textures (its parameter table), for the inventory in the log.
 constexpr const char* kNgxTextures[] = {
-    "Color", "Output", "Depth", "MotionVectors", "ExposureTexture", "TransparencyMask", "GBuffer.Normals",
-    "GBuffer.Roughness", "DLSS.Input.DiffuseAlbedo", "DLSS.Input.SpecularAlbedo", "DLSSD.Alpha", "DLSSD.OutputAlpha",
-    "DLSSD.ReflectedAlbedo", "DLSSD.ColorBeforeParticles", "DLSSD.ColorAfterParticles", "DLSSD.ColorBeforeTransparency",
-    "DLSSD.ColorAfterTransparency", "DLSSD.ColorBeforeFog", "DLSSD.ColorAfterFog",
-    "DLSSD.ScreenSpaceSubsurfaceScatteringGuide", "DLSSD.DepthOfFieldGuide", "DLSSD.DiffuseHitDistance",
-    "DLSSD.SpecularHitDistance", "DLSSD.DiffuseRayDirection", "DLSSD.SpecularRayDirection",
-    "DLSSD.DiffuseRayDirectionHitDistance", "DLSSD.SpecularRayDirectionHitDistance", "DLSS.TransparencyLayer",
-    "DLSS.TransparencyLayerOpacity", "DLSS.TransparencyLayerMvecs", "DLSS.DisocclusionMask", "DLSSD.ResponsivityMask",
-    "GBuffer.IndirectAlbedo", "GBuffer.SpecularMvec", "GBuffer.Emissive", "MotionVectors3D", "IsParticleMask",
-    "AnimatedTextureMask", "DepthHighRes", "Position.ViewSpace", "RayTracingHitDistance", "MotionVectorsReflection",
-    "DLSS.Input.Reduce.Ghost.Mask", "DLSS.Input.Bias.Current.Color.Mask", "GBuffer.Attrib.15",
+    "Color",
+    "Output",
+    "Depth",
+    "MotionVectors",
+    "ExposureTexture",
+    "TransparencyMask",
+    "GBuffer.Normals",
+    "GBuffer.Roughness",
+    "DLSS.Input.DiffuseAlbedo",
+    "DLSS.Input.SpecularAlbedo",
+    "DLSSD.Alpha",
+    "DLSSD.OutputAlpha",
+    "DLSSD.ReflectedAlbedo",
+    "DLSSD.ColorBeforeParticles",
+    "DLSSD.ColorAfterParticles",
+    "DLSSD.ColorBeforeTransparency",
+    "DLSSD.ColorAfterTransparency",
+    "DLSSD.ColorBeforeFog",
+    "DLSSD.ColorAfterFog",
+    "DLSSD.ScreenSpaceSubsurfaceScatteringGuide",
+    "DLSSD.DepthOfFieldGuide",
+    "DLSSD.DiffuseHitDistance",
+    "DLSSD.SpecularHitDistance",
+    "DLSSD.DiffuseRayDirection",
+    "DLSSD.SpecularRayDirection",
+    "DLSSD.DiffuseRayDirectionHitDistance",
+    "DLSSD.SpecularRayDirectionHitDistance",
+    "DLSS.TransparencyLayer",
+    "DLSS.TransparencyLayerOpacity",
+    "DLSS.TransparencyLayerMvecs",
+    "DLSS.DisocclusionMask",
+    "DLSSD.ResponsivityMask",
+    "GBuffer.IndirectAlbedo",
+    "GBuffer.SpecularMvec",
+    "GBuffer.Emissive",
+    "MotionVectors3D",
+    "IsParticleMask",
+    "AnimatedTextureMask",
+    "DepthHighRes",
+    "Position.ViewSpace",
+    "RayTracingHitDistance",
+    "MotionVectorsReflection",
+    "DLSS.Input.Reduce.Ghost.Mask",
+    "DLSS.Input.Bias.Current.Color.Mask",
+    "GBuffer.Attrib.15",
 };
 
 constexpr const char* kNgxScalars[] = {
-    "DLSS.Pre.Exposure", "DLSS.Exposure.Scale", "MV.Scale.X", "MV.Scale.Y", "Jitter.Offset.X", "Jitter.Offset.Y",
-    "DLSS.Input.Bias.Current.Color.Subrect.Base.X", "DLSS.Input.Bias.Current.Color.Subrect.Base.Y",
-    "DLSS.TransparencyLayer.Subrect.Base.X", "DLSS.TransparencyLayer.Subrect.Base.Y", "TonemapperType",
-    "DLSSD.ResponsivityMask.Subrect.Base.X", "DLSSD.ResponsivityMask.Subrect.Base.Y",
-    "DLSS.TransparencyLayerMvecs.Subrect.Base.X", "DLSS.TransparencyLayerMvecs.Subrect.Base.Y",
+    "DLSS.Pre.Exposure",
+    "DLSS.Exposure.Scale",
+    "MV.Scale.X",
+    "MV.Scale.Y",
+    "Jitter.Offset.X",
+    "Jitter.Offset.Y",
+    "DLSS.Input.Bias.Current.Color.Subrect.Base.X",
+    "DLSS.Input.Bias.Current.Color.Subrect.Base.Y",
+    "DLSS.TransparencyLayer.Subrect.Base.X",
+    "DLSS.TransparencyLayer.Subrect.Base.Y",
+    "TonemapperType",
+    "DLSSD.ResponsivityMask.Subrect.Base.X",
+    "DLSSD.ResponsivityMask.Subrect.Base.Y",
+    "DLSS.TransparencyLayerMvecs.Subrect.Base.X",
+    "DLSS.TransparencyLayerMvecs.Subrect.Base.Y",
 };
 
 // Which DLSS-D inputs the game passes: the first frame, then whenever the set changes (at most 20 times), with each
@@ -513,7 +558,7 @@ bool Usable(LUID adapter)
     std::string firstReason;
     s_dlssdPath.clear();
     // none found still asks the runtime, for the answer about the GPU
-    for (size_t i = 0; i < (std::max)(candidates.size(), size_t(1)); ++i)
+    for (size_t i = 0; i < (std::max) (candidates.size(), size_t(1)); ++i)
     {
         const wchar_t* path = candidates.empty() ? nullptr : candidates[i].second.c_str();
         if (path != nullptr)
@@ -614,10 +659,7 @@ std::wstring DlssdPath()
 
 std::string LastError() { return RuntimeError(); }
 
-bool DlssdFound()
-{
-    return !DlssdCandidates().empty();
-}
+bool DlssdFound() { return !DlssdCandidates().empty(); }
 
 void SetInfoContext(void* context)
 {
@@ -678,13 +720,15 @@ const std::string& AcoMissing()
 
 bool CompilerIsAco()
 {
-    return _stricmp(Config::Instance()->OpenNrRrCompiler.value_or_default().c_str(), "llpc") != 0 && AcoMissing().empty();
+    return _stricmp(Config::Instance()->OpenNrRrCompiler.value_or_default().c_str(), "llpc") != 0 &&
+           AcoMissing().empty();
 }
 
 uint32_t CompilerChoice()
 {
-    return _stricmp(Config::Instance()->OpenNrRrCompiler.value_or_default().c_str(), "llpc") == 0 ? ONR_RR_COMPILER_LLPC
-                                                                                                    : ONR_RR_COMPILER_DEFAULT;
+    return _stricmp(Config::Instance()->OpenNrRrCompiler.value_or_default().c_str(), "llpc") == 0
+               ? ONR_RR_COMPILER_LLPC
+               : ONR_RR_COMPILER_DEFAULT;
 }
 
 // not inlined: tests\openrr_compiler_smoke.cpp calls it through the PDB, as the menu does
@@ -874,9 +918,9 @@ bool OpenNrRrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList,
     uint32_t running = ONR_RR_BACKEND_VULKAN;
     if (s_getBackend != nullptr)
         s_getBackend(_context, &running);
-    LOG_INFO("OpenRR: created, render {}x{} -> output {}x{}, backend {} (asked: {}), weights from {}",
-             _maxRenderWidth, _maxRenderHeight, DisplayWidth(), DisplayHeight(),
-             running == ONR_RR_BACKEND_D3D12 ? "D3D12" : "Vulkan", backend, wstring_to_string(dlssd));
+    LOG_INFO("OpenRR: created, render {}x{} -> output {}x{}, backend {} (asked: {}), weights from {}", _maxRenderWidth,
+             _maxRenderHeight, DisplayWidth(), DisplayHeight(), running == ONR_RR_BACKEND_D3D12 ? "D3D12" : "Vulkan",
+             backend, wstring_to_string(dlssd));
 
     if (!LowResMV())
         LOG_WARN("OpenRR: the game declares display-size motion vectors; the runtime reads them at render size");
@@ -928,8 +972,7 @@ void OpenNrRrFeatureDx12::DropStaleJob()
 
         static uint32_t dropped = 0;
         if (++dropped <= 10 || dropped % 300 == 0)
-            LOG_WARN("OpenRR: the list of the previous frame never ran its between slot; job cancelled (#{})",
-                     dropped);
+            LOG_WARN("OpenRR: the list of the previous frame never ran its between slot; job cancelled (#{})", dropped);
     }
 
     _job = nullptr;
@@ -1063,12 +1106,13 @@ bool OpenNrRrFeatureDx12::FillFrame(const NVSDK_NGX_Parameter& params, OnrRrFram
         frame.sss_guide = texture("DLSSD.ScreenSpaceSubsurfaceScatteringGuide", nullptr, nullptr, read);
     frame.sss_guide.x = frame.color.x;
     frame.sss_guide.y = frame.color.y;
-    // The rest nvngx_dlssd.dll feeds rr2: the responsivity mask (its own subrect), ColorBeforeTransparency and the depth
-    // of field guide (at the colour's subrect), the reflections' motion vectors (at the motion vectors' subrect), and
-    // the transparency layer's own motion vectors (its own subrect).
+    // The rest nvngx_dlssd.dll feeds rr2: the responsivity mask (its own subrect), ColorBeforeTransparency and the
+    // depth of field guide (at the colour's subrect), the reflections' motion vectors (at the motion vectors' subrect),
+    // and the transparency layer's own motion vectors (its own subrect).
     frame.responsivity_mask = texture("DLSSD.ResponsivityMask", "DLSSD.ResponsivityMask.Subrect.Base.X",
                                       "DLSSD.ResponsivityMask.Subrect.Base.Y", read);
-    frame.color_before_transparency = texture(NVSDK_NGX_Parameter_DLSSD_ColorBeforeTransparency, nullptr, nullptr, read);
+    frame.color_before_transparency =
+        texture(NVSDK_NGX_Parameter_DLSSD_ColorBeforeTransparency, nullptr, nullptr, read);
     frame.color_before_transparency.x = frame.color.x;
     frame.color_before_transparency.y = frame.color.y;
     frame.depth_of_field_guide = texture(NVSDK_NGX_Parameter_DLSSD_DepthOfFieldGuide, nullptr, nullptr, read);
@@ -1097,10 +1141,11 @@ bool OpenNrRrFeatureDx12::FillFrame(const NVSDK_NGX_Parameter& params, OnrRrFram
     {
         _loggedSwitches = switches;
         _loggedMaskScale = maskScale;
-        LOG_INFO("OpenRR: use disocclusion mask {}, scale it by {}, invert it {}, clamp it to 0..1 {}, use SSS guide {}, "
-                 "use responsivity mask {}, colour before transparency {}, depth of field guide {}, reflection motion "
-                 "vectors {}, transparency layer opacity and motion {}",
-                 useMask, maskScale, invertMask, clampMask, useSss, useResp, useCbt, useDof, useSmv, useLayerExtras);
+        LOG_INFO(
+            "OpenRR: use disocclusion mask {}, scale it by {}, invert it {}, clamp it to 0..1 {}, use SSS guide {}, "
+            "use responsivity mask {}, colour before transparency {}, depth of field guide {}, reflection motion "
+            "vectors {}, transparency layer opacity and motion {}",
+            useMask, maskScale, invertMask, clampMask, useSss, useResp, useCbt, useDof, useSmv, useLayerExtras);
     }
     frame.disocclusion_mask_scale = maskScale > 0.0f ? maskScale : 1.0f;
     if (!useMask)
@@ -1231,8 +1276,8 @@ bool OpenNrRrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandL
     }
 
     // D3D12 backend: the frame goes straight into the game's list, no split (a hop for NrOnDenoised still splits it)
-    if (uint32_t backend = ONR_RR_BACKEND_VULKAN; s_getBackend != nullptr &&
-                                                  s_getBackend(_context, &backend) == ONR_RR_OK && backend == ONR_RR_BACKEND_D3D12)
+    if (uint32_t backend = ONR_RR_BACKEND_VULKAN;
+        s_getBackend != nullptr && s_getBackend(_context, &backend) == ONR_RR_OK && backend == ONR_RR_BACKEND_D3D12)
         return EvaluateD3d12(InCommandList, InParameters);
 
     // The proxy under any layer that wraps the game's list (ReShade as dxgi.dll): the split and the between slot
@@ -1389,7 +1434,8 @@ bool OpenNrRrFeatureDx12::EvaluateD3d12(ID3D12GraphicsCommandList* InCommandList
             _jobList = list;
         }
         else
-            LOG_WARN("OpenRR: the split for the NR on the output was refused (hr {:#x}); frame without NR", (uint32_t) hr);
+            LOG_WARN("OpenRR: the split for the NR on the output was refused (hr {:#x}); frame without NR",
+                     (uint32_t) hr);
     }
     else if (job != nullptr)
     {
@@ -1400,7 +1446,8 @@ bool OpenNrRrFeatureDx12::EvaluateD3d12(ID3D12GraphicsCommandList* InCommandList
         if (split)
             format = RecordDenoisedNr(*InParameters, frame, job, &image);
         else
-            LOG_WARN("OpenRR: the split for the denoised image was refused (hr {:#x}); frame without NR", (uint32_t) hr);
+            LOG_WARN("OpenRR: the split for the denoised image was refused (hr {:#x}); frame without NR",
+                     (uint32_t) hr);
 
         if (const int32_t rc = s_recordPost(_context, job, list, format); rc != ONR_RR_OK)
         {
@@ -1570,8 +1617,8 @@ void OpenNrRrFeatureDx12::ReadNrTime(int slotIndex)
     ID3D12CommandQueue* q = d.queue.load(std::memory_order_acquire);
     UINT64 frequency = 0;
 
-    if (!slot.ran.exchange(false, std::memory_order_acq_rel) || q == nullptr || FAILED(q->GetTimestampFrequency(&frequency)) ||
-        frequency == 0)
+    if (!slot.ran.exchange(false, std::memory_order_acq_rel) || q == nullptr ||
+        FAILED(q->GetTimestampFrequency(&frequency)) || frequency == 0)
         return;
 
     const UINT i = UINT(slotIndex * DenoisedNr::kStamps);
@@ -1679,17 +1726,19 @@ void OpenNrRrFeatureDx12::LogHopTiming(int slotIndex)
         if (runtime)
         {
             // queue -> network, network, -> producer, producer, mochizuki, consumer, -> post, post, -> queue
-            const double v[9] = { at(t[0], h.net_begin),  at(h.net_begin, h.net_end),   at(h.net_end, t[1]),
-                                  at(t[1], t[2]),         at(t[2], t[3]),               at(t[3], t[4]),
-                                  at(t[4], h.post_begin), at(h.post_begin, h.post_end), at(h.post_end, t[5]) };
+            const double v[9] = { at(t[0], h.net_begin),  at(h.net_begin, h.net_end),
+                                  at(h.net_end, t[1]),    at(t[1], t[2]),
+                                  at(t[2], t[3]),         at(t[3], t[4]),
+                                  at(t[4], h.post_begin), at(h.post_begin, h.post_end),
+                                  at(h.post_end, t[5]) };
             for (int i = 0; i < 9; ++i)
                 d.sum[i] += v[i];
         }
         else
         {
             // without ABI 3: the runtime's halves with their hops, from the D3D12 side
-            const double v[9] = { 0, at(t[0], t[1]), 0, at(t[1], t[2]), at(t[2], t[3]), at(t[3], t[4]), 0, at(t[4], t[5]),
-                                  0 };
+            const double v[9] = { 0, at(t[0], t[1]), 0, at(t[1], t[2]), at(t[2], t[3]), at(t[3], t[4]),
+                                  0, at(t[4], t[5]), 0 };
             for (int i = 0; i < 9; ++i)
                 d.sum[i] += v[i];
         }
@@ -1705,17 +1754,19 @@ void OpenNrRrFeatureDx12::LogHopTiming(int slotIndex)
     MochizukiNrInfo mz {};
     const bool mzInfo = DlssNr::Backend::LmxxfBackend::MochizukiInfo(mz);
     if (s_getHopTiming != nullptr)
-        LOG_INFO("OpenRR: hop timeline on the GPU, mean of {} frames (ms): queue -> network {:.3f} | network {:.3f} | "
-                 "-> producer {:.3f} | producer {:.3f} | mochizuki {:.3f} (its network {:.3f}) | consumer {:.3f} | -> post "
-                 "{:.3f} | post {:.3f} | -> queue {:.3f} | total {:.3f}",
-                 d.summed, d.sum[0] / n, d.sum[1] / n, d.sum[2] / n, d.sum[3] / n, d.sum[4] / n,
-                 mzInfo ? mz.gpu_ms_median : 0.f, d.sum[5] / n, d.sum[6] / n, d.sum[7] / n, d.sum[8] / n, d.sum[9] / n);
+        LOG_INFO(
+            "OpenRR: hop timeline on the GPU, mean of {} frames (ms): queue -> network {:.3f} | network {:.3f} | "
+            "-> producer {:.3f} | producer {:.3f} | mochizuki {:.3f} (its network {:.3f}) | consumer {:.3f} | -> post "
+            "{:.3f} | post {:.3f} | -> queue {:.3f} | total {:.3f}",
+            d.summed, d.sum[0] / n, d.sum[1] / n, d.sum[2] / n, d.sum[3] / n, d.sum[4] / n,
+            mzInfo ? mz.gpu_ms_median : 0.f, d.sum[5] / n, d.sum[6] / n, d.sum[7] / n, d.sum[8] / n, d.sum[9] / n);
     else
-        LOG_INFO("OpenRR: hop timeline on the GPU, mean of {} frames (ms; a runtime without ABI 3, its halves with "
-                 "their hops): network {:.3f} | producer {:.3f} | mochizuki {:.3f} (its network {:.3f}) | consumer {:.3f} "
-                 "| post {:.3f} | total {:.3f}",
-                 d.summed, d.sum[1] / n, d.sum[3] / n, d.sum[4] / n, mzInfo ? mz.gpu_ms_median : 0.f, d.sum[5] / n,
-                 d.sum[7] / n, d.sum[9] / n);
+        LOG_INFO(
+            "OpenRR: hop timeline on the GPU, mean of {} frames (ms; a runtime without ABI 3, its halves with "
+            "their hops): network {:.3f} | producer {:.3f} | mochizuki {:.3f} (its network {:.3f}) | consumer {:.3f} "
+            "| post {:.3f} | total {:.3f}",
+            d.summed, d.sum[1] / n, d.sum[3] / n, d.sum[4] / n, mzInfo ? mz.gpu_ms_median : 0.f, d.sum[5] / n,
+            d.sum[7] / n, d.sum[9] / n);
     std::fill(std::begin(d.sum), std::end(d.sum), 0.0);
     d.summed = 0;
 }
@@ -1726,7 +1777,7 @@ void OpenNrRrFeatureDx12::LogHopTiming(int slotIndex)
 // onOutput (NrImage=output, D3D12 backend, the whole frame already recorded): mochizuki reads the output scaled to the
 // render size and the consumer puts its change, with a history of its own, back on the output (OpenNrRrOutputNr.h).
 uint32_t OpenNrRrFeatureDx12::RecordDenoisedNr(const NVSDK_NGX_Parameter& params, const OnrRrFrame& frame, void* job,
-                                                const OnrRrDenoisedImage* given, bool onOutput)
+                                               const OnrRrDenoisedImage* given, bool onOutput)
 {
     auto& d = Denoised();
     std::string why;
@@ -1770,7 +1821,8 @@ uint32_t OpenNrRrFeatureDx12::RecordDenoisedNr(const NVSDK_NGX_Parameter& params
             // One allocator takes one recording list at a time: the producer is closed before the consumer is made.
             for (auto& s : d.slots)
             {
-                if (FAILED(Device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&s.allocator))) ||
+                if (FAILED(
+                        Device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&s.allocator))) ||
                     FAILED(Device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, s.allocator, nullptr,
                                                      IID_PPV_ARGS(&s.producer))))
                     throw std::runtime_error("command lists");
@@ -1838,7 +1890,8 @@ uint32_t OpenNrRrFeatureDx12::RecordDenoisedNr(const NVSDK_NGX_Parameter& params
         image.width = frame.render_width;
         image.height = frame.render_height;
     }
-    else if ((given == nullptr && s_api2.PrepareDenoised(_context, job, edit, &image) != ONR_RR_OK) || image.buffer == nullptr)
+    else if ((given == nullptr && s_api2.PrepareDenoised(_context, job, edit, &image) != ONR_RR_OK) ||
+             image.buffer == nullptr)
     {
         d.SetStatus("waiting for the network");
         return 0;
@@ -1856,8 +1909,8 @@ uint32_t OpenNrRrFeatureDx12::RecordDenoisedNr(const NVSDK_NGX_Parameter& params
     ReadNrTime(slotIndex);
     LogHopTiming(slotIndex);
 
-    if (!onOutput &&
-        (d.colour == nullptr || d.width != image.width || d.height != image.height || d.format != DXGI_FORMAT(image.format)))
+    if (!onOutput && (d.colour == nullptr || d.width != image.width || d.height != image.height ||
+                      d.format != DXGI_FORMAT(image.format)))
     {
         for (auto& s : d.slots)
         {
@@ -1934,9 +1987,11 @@ uint32_t OpenNrRrFeatureDx12::RecordDenoisedNr(const NVSDK_NGX_Parameter& params
         bufferLoc.PlacedFootprint = { 0, { DXGI_FORMAT(image.format), image.width, image.height, 1, image.row_pitch } };
         D3D12_TEXTURE_COPY_LOCATION colourLoc { d.colour, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {} };
         Transition(slot.producer, buffer, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
-        Transition(slot.producer, d.colour, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+        Transition(slot.producer, d.colour, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                   D3D12_RESOURCE_STATE_COPY_DEST);
         slot.producer->CopyTextureRegion(&colourLoc, 0, 0, 0, &bufferLoc, nullptr);
-        Transition(slot.producer, d.colour, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        Transition(slot.producer, d.colour, D3D12_RESOURCE_STATE_COPY_DEST,
+                   D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         Transition(slot.producer, buffer, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
     }
 
@@ -2103,25 +2158,30 @@ uint32_t OpenNrRrFeatureDx12::RecordDenoisedNr(const NVSDK_NGX_Parameter& params
         D3D12_TEXTURE_COPY_LOCATION dstLoc { picture.colour, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {} };
         D3D12_TEXTURE_COPY_LOCATION resultLoc { result, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {} };
         const D3D12_BOX box { 0, 0, 0, picture.width, picture.height, 1 };
-        Transition(slot.consumer, result, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        Transition(slot.consumer, result, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                   D3D12_RESOURCE_STATE_COPY_SOURCE);
         Transition(slot.consumer, picture.colour, picture.colourState, D3D12_RESOURCE_STATE_COPY_DEST);
         slot.consumer->CopyTextureRegion(&dstLoc, 0, 0, 0, &resultLoc, &box);
         Transition(slot.consumer, picture.colour, D3D12_RESOURCE_STATE_COPY_DEST, picture.colourState);
-        Transition(slot.consumer, result, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        Transition(slot.consumer, result, D3D12_RESOURCE_STATE_COPY_SOURCE,
+                   D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     }
     else
     {
         // mochizuki's output (the colour's format) back into the buffer, at offset 0 with the pitch the runtime expects
         D3D12_TEXTURE_COPY_LOCATION outLoc { buffer, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, {} };
-        outLoc.PlacedFootprint = { 0,
-                                   { format, image.width, image.height, 1, (image.width * TexelBytes(format) + 255) & ~255u } };
+        outLoc.PlacedFootprint = {
+            0, { format, image.width, image.height, 1, (image.width * TexelBytes(format) + 255) & ~255u }
+        };
         D3D12_TEXTURE_COPY_LOCATION resultLoc { result, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {} };
         const D3D12_BOX box { 0, 0, 0, image.width, image.height, 1 };
-        Transition(slot.consumer, result, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        Transition(slot.consumer, result, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                   D3D12_RESOURCE_STATE_COPY_SOURCE);
         Transition(slot.consumer, buffer, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
         slot.consumer->CopyTextureRegion(&outLoc, 0, 0, 0, &resultLoc, &box);
         Transition(slot.consumer, buffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COMMON);
-        Transition(slot.consumer, result, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        Transition(slot.consumer, result, D3D12_RESOURCE_STATE_COPY_SOURCE,
+                   D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     }
     slot.consumer->EndQuery(d.stamps, D3D12_QUERY_TYPE_TIMESTAMP, stamp + 4);
     // the NR span's two stamps (a timed frame resolves all of them again after EnqueuePost)

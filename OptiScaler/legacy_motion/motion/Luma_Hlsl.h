@@ -48,4 +48,3 @@ float LumaOf(float3 c)
 
 )HLSL"
 // clang-format on
-

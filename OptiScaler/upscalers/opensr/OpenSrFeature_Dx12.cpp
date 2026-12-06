@@ -103,13 +103,12 @@ std::vector<std::pair<const char*, std::wstring>> DlssCandidates()
     };
 
     std::error_code ec;
-    for (const auto& entry :
-         std::filesystem::directory_iterator(Util::DllPath().parent_path() / L"opensr", ec))
+    for (const auto& entry : std::filesystem::directory_iterator(Util::DllPath().parent_path() / L"opensr", ec))
     {
         const auto name = entry.path().filename().wstring();
         if (entry.is_regular_file(ec) && _wcsnicmp(name.c_str(), L"nvngx_dlss", 10) == 0 &&
-            _wcsicmp(entry.path().extension().c_str(), L".dll") == 0 && _wcsnicmp(name.c_str(), L"nvngx_dlssd", 11) != 0 &&
-            _wcsnicmp(name.c_str(), L"nvngx_dlssg", 11) != 0)
+            _wcsicmp(entry.path().extension().c_str(), L".dll") == 0 &&
+            _wcsnicmp(name.c_str(), L"nvngx_dlssd", 11) != 0 && _wcsnicmp(name.c_str(), L"nvngx_dlssg", 11) != 0)
             add("opensr folder", entry.path().wstring());
     }
 
@@ -247,8 +246,9 @@ bool Usable(LUID adapter)
 
     if (s_dlssPath.empty())
     {
-        s_reason = "no nvngx_dlss.dll found, the weights are built from it (one of 310.5 or newer, as most recent games "
-                   "ship; or put one in the opensr folder)";
+        s_reason =
+            "no nvngx_dlss.dll found, the weights are built from it (one of 310.5 or newer, as most recent games "
+            "ship; or put one in the opensr folder)";
         LOG_INFO("OpenSR: {}", s_reason);
         return false;
     }
@@ -320,7 +320,9 @@ std::string DlssShown()
 uint32_t PresetFromConfig()
 {
     const auto preset = Config::Instance()->OpenSrPreset.value_or_default();
-    return _stricmp(preset.c_str(), "M") == 0 ? OSR_PRESET_M : _stricmp(preset.c_str(), "L") == 0 ? OSR_PRESET_L : OSR_PRESET_K;
+    return _stricmp(preset.c_str(), "M") == 0   ? OSR_PRESET_M
+           : _stricmp(preset.c_str(), "L") == 0 ? OSR_PRESET_L
+                                                : OSR_PRESET_K;
 }
 } // namespace OpenSr
 
@@ -344,10 +346,13 @@ OpenSrFeatureDx12::~OpenSrFeatureDx12()
 
     // The game releases a feature without waiting for its lists (and ChangeFeature's DelayedDestroy only holds the
     // feature two seconds): the context goes two seconds after, once the GPU is surely done with its buffers.
-    std::thread([context = _context] {
-        std::this_thread::sleep_for(std::chrono::seconds(2));
-        s_api.Destroy(context);
-    }).detach();
+    std::thread(
+        [context = _context]
+        {
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+            s_api.Destroy(context);
+        })
+        .detach();
     _context = nullptr;
 }
 
@@ -381,8 +386,8 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
     }
 
     // The feature's own flags, after OptiScaler's [InitFlags] overrides
-    const int flags = (IsHdr() ? NVSDK_NGX_DLSS_Feature_Flags_IsHDR : 0) |
-                      (LowResMV() ? NVSDK_NGX_DLSS_Feature_Flags_MVLowRes : 0);
+    const int flags =
+        (IsHdr() ? NVSDK_NGX_DLSS_Feature_Flags_IsHDR : 0) | (LowResMV() ? NVSDK_NGX_DLSS_Feature_Flags_MVLowRes : 0);
     if (const auto why = OpenSr::Refusal(flags, _maxRenderWidth, _maxRenderHeight, TargetWidth(), TargetHeight());
         !why.empty())
     {
@@ -446,11 +451,13 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
 
     LOG_INFO("OpenSR: created, preset {}, render {}x{} -> output {}x{} (display {}x{}), colour {}, depth {}, MV {} {}, "
              "exposure {}, weights from {}",
-             preset == OSR_PRESET_M ? "M" : preset == OSR_PRESET_L ? "L" : "K", _maxRenderWidth, _maxRenderHeight,
-             TargetWidth(), TargetHeight(), DisplayWidth(), DisplayHeight(), IsHdr() ? "HDR" : "LDR",
-             DepthInverted() ? "reversed Z" : "standard Z", LowResMV() ? "render-size" : "display-size",
-             JitteredMV() ? "jittered" : "not jittered", OsrAutoExposure() ? "auto" : "the game's texture",
-             wstring_to_string(dlss));
+             preset == OSR_PRESET_M   ? "M"
+             : preset == OSR_PRESET_L ? "L"
+                                      : "K",
+             _maxRenderWidth, _maxRenderHeight, TargetWidth(), TargetHeight(), DisplayWidth(), DisplayHeight(),
+             IsHdr() ? "HDR" : "LDR", DepthInverted() ? "reversed Z" : "standard Z",
+             LowResMV() ? "render-size" : "display-size", JitteredMV() ? "jittered" : "not jittered",
+             OsrAutoExposure() ? "auto" : "the game's texture", wstring_to_string(dlss));
 
     if (!IsHdr())
         _warnFloatLdr = true;
@@ -477,7 +484,8 @@ void OpenSrFeatureDx12::FallBack(const std::string& why)
     LOG_ERROR("OpenSR: {}; switching to FSR", why);
     if (Device != nullptr && FAILED(Device->GetDeviceRemovedReason()))
         Util::GetDeviceRemovedReason(Device);
-    ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenSR stopped, the upscaler goes back to FSR (see the log)" });
+    ImGui::InsertNotification(
+        { ImGuiToastType::Warning, 10000, "OpenSR stopped, the upscaler goes back to FSR (see the log)" });
 
     OpenSr::Block(why);
 
@@ -502,11 +510,12 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
         if (s_api.GetInfo(_context, &info) == OSR_OK)
         {
             if (_frameCount % 600 == 0)
-                LOG_INFO("OpenSR: {}, {} frames, GPU {:.2f} ms (avg {:.2f}: copies {:.2f}, input {:.2f}, network {:.2f}, "
-                         "output {:.2f}), network {}x{}",
-                         info.message, info.frames, info.gpu_ms_last, info.gpu_ms_average, info.gpu_ms_parts[0],
-                         info.gpu_ms_parts[1], info.gpu_ms_parts[2], info.gpu_ms_parts[3], info.network_width,
-                         info.network_height);
+                LOG_INFO(
+                    "OpenSR: {}, {} frames, GPU {:.2f} ms (avg {:.2f}: copies {:.2f}, input {:.2f}, network {:.2f}, "
+                    "output {:.2f}), network {}x{}",
+                    info.message, info.frames, info.gpu_ms_last, info.gpu_ms_average, info.gpu_ms_parts[0],
+                    info.gpu_ms_parts[1], info.gpu_ms_parts[2], info.gpu_ms_parts[3], info.network_width,
+                    info.network_height);
 
             if (info.state == OSR_STATE_FAILED)
             {
@@ -543,12 +552,13 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
     // The states FSR assumes: inputs readable by compute, output a UAV; the INI's barriers say otherwise, and Unreal
     // keeps the colour as a render target and the motion vectors as a UAV. The AMD NR replacement colour is already
     // readable and is never moved.
-    const bool unreal = state.NVNGX_Engine == NVSDK_NGX_ENGINE_TYPE_UNREAL || state.gameEngine == GameEngineType::Unreal ||
-                        state.gameQuirks & GameQuirk::ForceUnrealEngine;
+    const bool unreal = state.NVNGX_Engine == NVSDK_NGX_ENGINE_TYPE_UNREAL ||
+                        state.gameEngine == GameEngineType::Unreal || state.gameQuirks & GameQuirk::ForceUnrealEngine;
     const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     const auto uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     const bool amdReplacement = DlssNr::AmdBridge::HasReplacement(InParameters);
-    const auto colorState = amdReplacement ? read : Barrier(cfg.ColorResourceBarrier, unreal ? D3D12_RESOURCE_STATE_RENDER_TARGET : read);
+    const auto colorState =
+        amdReplacement ? read : Barrier(cfg.ColorResourceBarrier, unreal ? D3D12_RESOURCE_STATE_RENDER_TARGET : read);
     const auto motionState = Barrier(cfg.MVResourceBarrier, unreal ? uav : read);
     const auto depthState = Barrier(cfg.DepthResourceBarrier, read);
     const auto exposureState = Barrier(cfg.ExposureResourceBarrier, read);
@@ -585,7 +595,8 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
         !std::isfinite(frame.exposure_scale) || frame.exposure_scale <= 0.0f)
         frame.exposure_scale = 1.0f;
 
-    if (uint32_t reset = 0; InParameters->Get(NVSDK_NGX_Parameter_Reset, &reset) == NVSDK_NGX_Result_Success && reset == 1)
+    if (uint32_t reset = 0;
+        InParameters->Get(NVSDK_NGX_Parameter_Reset, &reset) == NVSDK_NGX_Result_Success && reset == 1)
         frame.flags |= OSR_FRAME_RESET;
 
     const auto subrect = [InParameters](OsrTexture& t, const char* baseX, const char* baseY)
@@ -641,18 +652,20 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
     {
         _warnFloatLdr = false;
         const auto f = color->GetDesc().Format;
-        if (f == DXGI_FORMAT_R16G16B16A16_FLOAT || f == DXGI_FORMAT_R11G11B10_FLOAT || f == DXGI_FORMAT_R32G32B32A32_FLOAT)
-            LOG_WARN("OpenSR: the colour is floating point but the game says LDR; set [InitFlags] HDR=true if the image "
-                     "looks dull");
+        if (f == DXGI_FORMAT_R16G16B16A16_FLOAT || f == DXGI_FORMAT_R11G11B10_FLOAT ||
+            f == DXGI_FORMAT_R32G32B32A32_FLOAT)
+            LOG_WARN(
+                "OpenSR: the colour is floating point but the game says LDR; set [InitFlags] HDR=true if the image "
+                "looks dull");
     }
 
     if (_frameCount == 0)
         LOG_INFO("OpenSR: first frame {}x{} -> {}x{}, colour {} depth {} motion {} output {} exposure {}, pre-exposure "
                  "{:.3f}, MV scale {:.1f} x {:.1f}",
                  frame.render_width, frame.render_height, TargetWidth(), TargetHeight(), (int) color->GetDesc().Format,
-                 depth != nullptr ? (int) depth->GetDesc().Format : -1, (int) motion->GetDesc().Format, (int) output->GetDesc().Format,
-                 exposure != nullptr ? (int) exposure->GetDesc().Format : -1, frame.pre_exposure, frame.mv_scale_x,
-                 frame.mv_scale_y);
+                 depth != nullptr ? (int) depth->GetDesc().Format : -1, (int) motion->GetDesc().Format,
+                 (int) output->GetDesc().Format, exposure != nullptr ? (int) exposure->GetDesc().Format : -1,
+                 frame.pre_exposure, frame.mv_scale_x, frame.mv_scale_y);
 
     _hasColor = true;
     _hasDepth = depth != nullptr;

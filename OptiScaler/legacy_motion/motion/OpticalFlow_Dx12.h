@@ -70,7 +70,8 @@ class OpticalFlowDx12
     // values mean (see Settings::perceptualLuma).
     bool Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* color, DXGI_FORMAT colorFormat,
                   ID3D12Resource* depth = nullptr, DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN,
-                  bool depthReversed = true, Encoding encoding = Encoding::Srgb, ID3D12GraphicsCommandList* cutList = nullptr);
+                  bool depthReversed = true, Encoding encoding = Encoding::Srgb,
+                  ID3D12GraphicsCommandList* cutList = nullptr);
 
     // Forget the previous frame (a scene cut, a resolution change): the next Dispatch only stores its picture.
     void Reset()
@@ -125,8 +126,8 @@ class OpticalFlowDx12
     bool Visualise(ID3D12GraphicsCommandList* list, const PreviewInputs& inputs);
     ID3D12Resource* Preview() const { return _previewShown != nullptr ? _previewShown->resource : nullptr; }
 
-    // The half-resolution luma (R32_FLOAT, NON_PIXEL_SHADER_RESOURCE) of the frame last passed to Dispatch() and of the one
-    // before it; the trust mask compares them. The previous one is only meaningful when FlowValid().
+    // The half-resolution luma (R32_FLOAT, NON_PIXEL_SHADER_RESOURCE) of the frame last passed to Dispatch() and of the
+    // one before it; the trust mask compares them. The previous one is only meaningful when FlowValid().
     ID3D12Resource* LumaOfLastFrame() const { return _pyramid[1 - _current][0].resource; }
     ID3D12Resource* LumaOfFrameBefore() const { return _pyramid[_current][0].resource; }
 
@@ -151,8 +152,8 @@ class OpticalFlowDx12
     uint32_t FlowWidth() const { return _flow.width; }
     uint32_t FlowHeight() const { return _flow.height; }
 
-    // Search radius, in pixels of each level, around the coarser level's answer (coarsest level searches kCoarseRadius).
-    // Penalty added per pixel of distance from that answer, which keeps flat areas from picking noise.
+    // Search radius, in pixels of each level, around the coarser level's answer (coarsest level searches
+    // kCoarseRadius). Penalty added per pixel of distance from that answer, which keeps flat areas from picking noise.
     struct Settings
     {
         // The camera prior: an affine fit of this frame's motion over the picture (CameraModel()), which the smoothing
@@ -162,12 +163,12 @@ class OpticalFlowDx12
         int radius = 1;
         int coarseRadius = 4;
         float lambda = 0.03f;
-        bool useHistory = true;         // last frame's flow as a candidate
-        int coarseCells = 9;            // how many of the coarser level's nearest cells are candidates (1..9: the 3x3)
-        int smoothRadius = 4;           // the edge-aware smoothing of the result, in half-resolution pixels (0 = off)
-        float confidenceKnee = 0.004f;  // how much depth-weighted two-axis picture structure gives confidence
-        bool depthMatching = true;      // with depth: the block match counts the window's samples on this pixel's surface
-        bool globalCandidate = true;    // the last frame's whole-picture motion is a candidate everywhere
+        bool useHistory = true;        // last frame's flow as a candidate
+        int coarseCells = 9;           // how many of the coarser level's nearest cells are candidates (1..9: the 3x3)
+        int smoothRadius = 4;          // the edge-aware smoothing of the result, in half-resolution pixels (0 = off)
+        float confidenceKnee = 0.004f; // how much depth-weighted two-axis picture structure gives confidence
+        bool depthMatching = true;   // with depth: the block match counts the window's samples on this pixel's surface
+        bool globalCandidate = true; // the last frame's whole-picture motion is a candidate everywhere
         bool inverseRefinement = false; // the sub-pixel steps use the current frame's gradients (found once, cheaper)
 
         // Find a hard cut on the frame it happens, on the GPU (see above); the divergence past which a frame is a cut
@@ -317,10 +318,10 @@ class OpticalFlowDx12
     UINT _descriptorSize = 0;
     UINT _heapCursor = 0;
 
-    Tex _pyramid[2][kLevels]; // luma, 1/2 .. 1/64 of the colour; one set is the current frame, the other the previous
+    Tex _pyramid[2][kLevels];   // luma, 1/2 .. 1/64 of the colour; one set is the current frame, the other the previous
     Tex _levelFlow[2][kLevels]; // this frame's flow at each level, and the last frame's (a candidate for this one)
-    Tex _flowMedian; // the median's result, which the smoothing reads
-    Tex _cameraFlow; // see CameraModel()
+    Tex _flowMedian;            // the median's result, which the smoothing reads
+    Tex _cameraFlow;            // see CameraModel()
     Tex _globalFlow; // 1x1: the whole picture's motion in full-resolution pixels, z = 1 when there was enough to say
     Tex _flow;
     Tex _preview;      // the debug views at the flow's size, made on first use
@@ -328,7 +329,7 @@ class OpticalFlowDx12
     Tex* _previewShown = nullptr;
     DebugSettings _debugSettings;
     Tex _age[2]; // R8_UINT, half resolution: the still age (see Settings::stillFrames), this frame's and the last one's
-    bool _ageValid = false; // the last frame's ages are there (not after a Reset or a size change)
+    bool _ageValid = false;       // the last frame's ages are there (not after a Reset or a size change)
     bool _cameraModelRan = false; // the last Dispatch fitted the camera model (the confidence view reads it)
     int _current = 0;
     bool _havePrevious = false;
@@ -350,4 +351,3 @@ class OpticalFlowDx12
     Settings _settings;
     std::string _error;
 };
-
