@@ -32,6 +32,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <algorithm>
@@ -106,6 +107,15 @@ struct Context {
     // cooperative matrices at all. Set before `adopt` (RuntimeConfig::arch; upstream picks it from the
     // device's architecture, nr_gpu_arch.hpp).
     nr::Arch arch = nr::Arch::rdna4;
+    bool set_arch(std::optional<nr::Arch> selected, std::string* why) {
+        if (selected) switch (*selected) {
+        case nr::Arch::rdna2: case nr::Arch::rdna3: case nr::Arch::rdna4:
+            arch = *selected;
+            return true;
+        }
+        if (why) *why = "unsupported NR architecture";
+        return false;
+    }
     bool fp16() const { return nr::fp16_network(arch); }
     const char* target_name() const {
         return arch == nr::Arch::rdna2 ? "RDNA2 (no matrices)"
@@ -418,6 +428,12 @@ struct Context {
             return no("32-lane compute subgroups");
         vkGetPhysicalDeviceMemoryProperties(physical, &mem);
         adopted = true;
+        return true;
+    }
+    bool adopt(VkInstance inst, VkPhysicalDevice phys, VkDevice dev, VkQueue q,
+               uint32_t qfamily, bool robustness_enabled, std::string* why) {
+        if (!adopt(inst, phys, dev, q, qfamily, why)) return false;
+        pipeline_robustness = pipeline_robustness && robustness_enabled;
         return true;
     }
     // `destroy` must not tear down a device it did not create.

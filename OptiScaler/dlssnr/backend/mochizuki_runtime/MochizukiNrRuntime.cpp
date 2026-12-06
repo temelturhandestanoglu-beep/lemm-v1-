@@ -3877,6 +3877,7 @@ struct Session
             host.queue = vk.buildQueue;
             host.queue_family = vk.family;
             host.buffer_device_address = vk.bufferDeviceAddress;
+            host.arch = vk.arch;
             char options[96] = {};
             if (key.scale != 1.f || key.maxPasses > 1)
                 std::snprintf(options, sizeof options, ", model scale %.2f, up to %u passes%s", key.scale,

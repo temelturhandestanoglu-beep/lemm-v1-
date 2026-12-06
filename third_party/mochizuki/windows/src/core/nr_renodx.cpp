@@ -1501,6 +1501,8 @@ void Stage::touch_submission() { impl_->gpu_uses.touch(); }
 
 uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Network& network,
                             const Continuation& continuation) {
+    if (!fr.colour.fits_image() || !fr.output.fits_image())
+        throw std::invalid_argument("frame exceeds its image extent");
     const auto invoke_network = [&](uint32_t pass, const ColourFrame& proxy, const ColourFrame& neural, bool reset) {
         network(pass, proxy, neural, reset);
         if (continuation) {
@@ -1680,9 +1682,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     static const bool sdr_inplace_off = [] { const char* e = std::getenv("NR_RDX_SDR_INPLACE"); return e && e[0] == '0'; }();
     const bool sdr_inplace = !m.hdr && passes == 1 && !sdr_inplace_off;
     if (m.hdr || sdr_inplace) {
-        const bool out_ok = m.decoded_storage && (fr.output.usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
+        const bool out_ok = fr.output.full_image() && m.decoded_storage && (fr.output.usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
                             fr.output.format == m.decoded_fmt && fr.output.width == W && fr.output.height == H;
-        const bool in_ok = (!same || out_ok) && (fr.colour.usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
+        const bool in_ok = fr.colour.full_image() && (!same || out_ok) && (fr.colour.usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
                            fr.colour.format == m.frame_fmt && fr.colour.width == W && fr.colour.height == H;
         if (in_ok || out_ok) {
             borrow = &m.borrow_slot();
@@ -1968,6 +1970,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     m.history_reset = false;
     m.recreate = false;
     ColourFrame p;
+    p.image_width = m.proxy.w; p.image_height = m.proxy.h;
     p.image = m.proxy.handle; p.format = m.proxy.format; p.width = NW; p.height = NH;
     p.before = p.after = VK_IMAGE_LAYOUT_GENERAL;
     p.before_stage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT; p.before_access = VK_ACCESS_SHADER_WRITE_BIT;
@@ -1975,7 +1978,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     p.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
               VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     ColourFrame n = p;
-    n.image = m.neural.handle;
+    n.image = m.neural.handle; n.image_width = m.neural.w; n.image_height = m.neural.h;
     n.before_access = VK_ACCESS_SHADER_READ_BIT;
     int32_t executed = -1;
     uint32_t ran = 0;

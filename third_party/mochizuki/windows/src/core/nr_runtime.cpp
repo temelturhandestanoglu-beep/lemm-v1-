@@ -3827,7 +3827,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                              bool* history_consumed, const EngineFrame* engine) {
     if (stale()) throw std::logic_error("a runtime whose images another one has taken over (Runtime::stale)");
     validate(c);
-    if (!cmd || !frame.image || frame.format != impl_->colour_format ||
+    if (!cmd || !frame.image || !frame.fits_image() || frame.format != impl_->colour_format ||
         frame.width != impl_->width || frame.height != impl_->height ||
         !frame.before_stage || !frame.after_stage || frame.before == VK_IMAGE_LAYOUT_UNDEFINED ||
         frame.before == VK_IMAGE_LAYOUT_PREINITIALIZED || frame.after == VK_IMAGE_LAYOUT_UNDEFINED ||
@@ -3929,7 +3929,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
     const uint32_t passes = std::min<uint32_t>(std::max(effective.passes, 1), impl_->max_passes);
     // a separate answer image (EngineFrame::target).
     const ColourFrame* tgt = engine && engine->target.image && engine->target.image != frame.image ? &engine->target : nullptr;
-    if (tgt && (!c.apply_model || passes != 1 || mask || tgt->format != frame.format ||
+    if (tgt && (!tgt->fits_image() || !c.apply_model || passes != 1 || mask || tgt->format != frame.format ||
                 tgt->width != frame.width || tgt->height != frame.height || !tgt->before_stage || !tgt->after_stage ||
                 tgt->before == VK_IMAGE_LAYOUT_PREINITIALIZED || tgt->after == VK_IMAGE_LAYOUT_UNDEFINED ||
                 tgt->after == VK_IMAGE_LAYOUT_PREINITIALIZED))
@@ -3941,7 +3941,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
     // post_alpha: native compose, one pass, scale 1, and no alpha pass - after
     // the network only the write-back touches the frame.
     const bool colour_direct =
-        NR_DIRECT_SAMPLE && !impl_->direct_src_failed && impl_->post_alpha && !impl_->prep && engine &&
+        frame.full_image() && NR_DIRECT_SAMPLE && !impl_->direct_src_failed && impl_->post_alpha && !impl_->prep && engine &&
         temporal && !mask && passes == 1 &&
         impl_->temporal.pingpong && impl_->transfer != Transfer::Encoded &&
         (frame.usage & VK_IMAGE_USAGE_SAMPLED_BIT) && frame.width == nw && frame.height == nh;
@@ -3968,14 +3968,14 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
     // ties (its copy stays in the cache). NR_DIRECT_STORE=0: never; =1: in place for any format.
     static const int direct_store_env = std::getenv("NR_DIRECT_STORE") ? std::atoi(std::getenv("NR_DIRECT_STORE")) : -1;
     const bool wide = frame.format == VK_FORMAT_R16G16B16A16_SFLOAT || frame.format == VK_FORMAT_R16G16B16A16_UNORM;
-    const bool store_direct = colour_direct && impl_->direct_out && c.apply_model && frame.format == s.surf0.format &&
+    const bool store_direct = (!tgt || tgt->full_image()) && colour_direct && impl_->direct_out && c.apply_model && frame.format == s.surf0.format &&
         !impl_->scaled && direct_store_env != 0 &&
         (tgt ? (tgt->usage & VK_IMAGE_USAGE_STORAGE_BIT) != 0
              : (direct_store_env == 1 || wide) && (frame.usage & VK_IMAGE_USAGE_STORAGE_BIT));
     // the plain path (no temporal, no engine frame) samples the caller's colour in place
     // too - the input copy goes. Research switch NR_PLAIN_DIRECT=0 turns it off.
     static const bool plain_env = !(std::getenv("NR_PLAIN_DIRECT") && !std::atoi(std::getenv("NR_PLAIN_DIRECT")));
-    const bool plain_direct = plain_env && !temporal && !engine && !mask && passes == 1 && impl_->plain_pre &&
+    const bool plain_direct = frame.full_image() && plain_env && !temporal && !engine && !mask && passes == 1 && impl_->plain_pre &&
         impl_->plain_post && !impl_->direct_src_failed && impl_->post_alpha && !impl_->prep && !impl_->linear &&
         impl_->transfer != Transfer::Encoded && (frame.usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
         frame.width == nw && frame.height == nh;
@@ -3995,7 +3995,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
     if (sets && sets->cview) ds = sets;
     // Model resolution with the frame read and written in place (Impl::FrameRw). NR_FRAME_RW=0: never.
     static const bool frame_rw_env = !(std::getenv("NR_FRAME_RW") && !std::atoi(std::getenv("NR_FRAME_RW")));
-    const Impl::FrameRw* fr = frame_rw_env && impl_->store_native && impl_->scaled && !tgt && !mask &&
+    const Impl::FrameRw* fr = frame.full_image() && frame_rw_env && impl_->store_native && impl_->scaled && !tgt && !mask &&
         (frame.usage & VK_IMAGE_USAGE_SAMPLED_BIT) && (frame.usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
         frame.format == impl_->keep_full.format && frame.width == impl_->keep_full.w && frame.height == impl_->keep_full.h
         ? impl_->frame_rw_source(frame.image, frame.format) : nullptr;

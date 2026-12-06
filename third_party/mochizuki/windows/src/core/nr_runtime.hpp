@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace nr {
@@ -155,6 +156,8 @@ struct HostDevice {
     // then reads the activation arena through a buffer_reference where that is faster (Windows
     // network only).
     bool buffer_device_address = false;
+    std::optional<Arch> arch;  // Supplied by the host after architecture selection.
+    bool pipeline_robustness = false;  // Enabled at device creation.
 };
 // [Network] Residency offload: a network held by a core alone (no runtime, no frame of it in flight) moves its weights
 // to RAM and releases its device memory (its weight buffer, its hold on the activation arena); reload_network brings
@@ -317,6 +320,13 @@ struct ColourFrame {
     // With VK_IMAGE_USAGE_SAMPLED_BIT the engine path samples the colour and
     // depth in place instead of copying them (same values, no copy).
     VkImageUsageFlags usage = 0;
+    uint32_t image_width = 0, image_height = 0;  // Allocation extent, zero means frame extent.
+    bool fits_image() const {
+        return (!image_width || width <= image_width) && (!image_height || height <= image_height);
+    }
+    bool full_image() const {
+        return (!image_width || image_width == width) && (!image_height || image_height == height);
+    }
 };
 
 // Explicit engine/integration-provided mask. Linear RGBA32F, TRANSFER_SRC,
