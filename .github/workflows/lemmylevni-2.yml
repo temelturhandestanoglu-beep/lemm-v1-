@@ -27,6 +27,72 @@ jobs:
           git worktree add "$RUNNER_TEMP/base" "$base"
           python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
 
+  # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
+  # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
+  mochizuki-kaynak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      GIT_TERMINAL_PROMPT: '0'
+      NR_VERSION: '0.1.1-alpha'
+      NR_GE_PROTON: 'GE-Proton11-17'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Paket denetleyicisinin negatif ve pozitif testleri
+        run: python3 -B tools/validate-mochizuki011.py --self-test
+      - name: Sabit MIT kaynak agacini al ve dogrula
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/mochizuki011"
+          out="$RUNNER_TEMP/mochizuki011-out"
+          mkdir "$src" "$out"
+          git -C "$src" init -q
+          sha=ca359eeaa47533f7e1929a18b27b27d8efc358da
+          git -C "$src" fetch --no-tags --depth=1 https://gitlab.com/mochizuki0323/DLSSNR-AMD.git "$sha"
+          git -C "$src" checkout --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = "$sha"
+          test "$(git -C "$src" rev-parse HEAD:windows)" = 6b89e50de1d22755edd539765a219d26b0da7f03
+          test "$(git -C "$src" rev-parse HEAD:linux)" = b0c4948e6e3a3216b72e8d05f9a04ea5346faa36
+          test "$(git -C "$src" rev-parse HEAD:LICENSE)" = 9c35cf6e7eed65947fea020e4252bf1462914fde
+          test "$(git -C "$src" rev-parse HEAD:fetch_deps.sh)" = 665e1da2626f537d0107e8481485624d9451d179
+          test "$(git -C "$src" rev-parse HEAD:THIRD_PARTY.md)" = d2ecd8eacf1c3a6cde137000bb8e6062c5339809
+          git -C "$src" archive --format=tar.gz --prefix=DLSSNR-AMD-0.1.1-alpha/ -o "$out/Mochizuki-0.1.1-alpha-source.tar.gz" "$sha"
+          cp "$src/LICENSE" "$out/Mochizuki-LICENSE.txt"
+          cp "$src/THIRD_PARTY.md" "$out/Mochizuki-THIRD_PARTY.md"
+          git -C "$src" ls-tree -r "$sha" > "$out/source-tree.txt"
+          git -C "$src" rev-parse HEAD HEAD^{tree} > "$out/source-identity.txt"
+      - name: Resmi Windows x64 ve x86 kaynak derlemesi
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ca-certificates git curl cmake ninja-build mingw-w64 g++ python3 p7zip-full openssl osslsigncode
+          cd "$RUNNER_TEMP/mochizuki011"
+          export NR_JOBS=$(nproc) NR_SIGN=0 NR_INT4=1
+          unset NR_MODEL_SILVER_AARDWOLD NR_MODEL_SMALL_FP8
+          bash fetch_deps.sh --windows
+          bash windows/build/build_package.sh
+          cp windows/package/DLSSNR-AMD-Vulkan-Windows-0.1.1-alpha-{x86_64,i686}.zip "$RUNNER_TEMP/mochizuki011-out/"
+          git diff --exit-code
+          cp artifacts/ref/dxvk-ge/ge-proton "$RUNNER_TEMP/mochizuki011-out/dxvk-ge-proton.txt"
+          cp artifacts/ref/dxvk-ge/version "$RUNNER_TEMP/mochizuki011-out/dxvk-version.txt"
+      - name: Mimari, shader, ACO, lisans ve model dislama denetimi
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/mochizuki011-out"
+          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-0.1.1-alpha-x86_64.zip" 64
+          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-0.1.1-alpha-i686.zip" 32
+          (cd "$out" && sha256sum -- *.zip *.tar.gz *.txt *.md > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mochizuki-011-upstream-development-only
+          path: ${{ runner.temp }}/mochizuki011-out/
+          if-no-files-found: error
+          retention-days: 1
+
   build:
     runs-on: windows-2022
     timeout-minutes: 180
@@ -101,7 +167,7 @@ jobs:
     # 2.0.1 development hold: preserve the existing 2.0.0 draft on every event.
     # Re-enable only with the final 2.0.1 acceptance workflow, never targeting 2.0.0.
     if: ${{ false }}
-    needs: [testler, build, kurulum-testi]
+    needs: [testler, build, kurulum-testi, mochizuki-kaynak]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
