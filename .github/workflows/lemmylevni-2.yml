@@ -60,6 +60,8 @@ jobs:
           test "$(git -C "$src" rev-parse HEAD:LICENSE)" = 9c35cf6e7eed65947fea020e4252bf1462914fde
           test "$(git -C "$src" rev-parse HEAD:fetch_deps.sh)" = 665e1da2626f537d0107e8481485624d9451d179
           test "$(git -C "$src" rev-parse HEAD:THIRD_PARTY.md)" = d2ecd8eacf1c3a6cde137000bb8e6062c5339809
+          test "$(git rev-parse HEAD:third_party/mochizuki/windows/shaders/frame-reuse)" = "$(git -C "$src" rev-parse HEAD:windows/shaders/frame-reuse)"
+          test "$(git rev-parse HEAD:third_party/mochizuki/windows/build/build_frame_reuse.sh)" = "$(git -C "$src" rev-parse HEAD:windows/build/build_frame_reuse.sh)"
           git -C "$src" archive --format=tar.gz --prefix=DLSSNR-AMD-0.1.1-alpha/ -o "$out/Mochizuki-0.1.1-alpha-source.tar.gz" "$sha"
           cp "$src/LICENSE" "$out/Mochizuki-LICENSE.txt"
           cp "$src/THIRD_PARTY.md" "$out/Mochizuki-THIRD_PARTY.md"
