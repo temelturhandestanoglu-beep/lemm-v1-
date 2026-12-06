@@ -8,7 +8,8 @@ permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep an in-flight build as evidence when the next integration commit arrives.
+  cancel-in-progress: false
 jobs:
   testler:
     runs-on: ubuntu-24.04
