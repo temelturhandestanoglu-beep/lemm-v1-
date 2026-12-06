@@ -54,6 +54,21 @@ cl %CFLAGS% %INCLUDES% /I "%OBJ%\rdna3_probe" /c "OptiScaler\dlssnr\backend\moch
 link /nologo /DLL /OUT:"%OUT%\MochizukiNrRuntime.dll" "%OBJ%\MochizukiNrRuntime.obj" "%OBJ%\mz_interpose.obj" "%OBJ%\mz_rdna3.obj" "%OBJ%\nr_runtime.obj" "%OBJ%\nr_native_plan.obj" "%OBJ%\nr_renodx.obj" "%VULKAN_SDK%\Lib\vulkan-1.lib" d3d12.lib shell32.lib bcrypt.lib || goto fail
 
 python "%UP%\windows\build\build_network.py" rdna4 --out "%OUT%\dlssnr-amd\shaders" || goto fail
+rem Compile the complete upstream frame reuse shader set with this runtime's pinned glslang.
+set "MZ_GIT_EXEC="
+for /f "delims=" %%G in ('git --exec-path') do set "MZ_GIT_EXEC=%%G"
+if not defined MZ_GIT_EXEC goto fail
+set "MZ_BASH=%MZ_GIT_EXEC%/../../../bin/bash.exe"
+if not exist "%MZ_BASH%" (
+  echo FAIL: Git for Windows bash.exe is required for the frame reuse shader build
+  goto fail
+)
+for %%D in ("%OUT%\dlssnr-amd\shaders\frame-reuse") do set "MZ_FRAME_OUT=%%~fD"
+set "NR_GLSLANG=toolchain/glslang/bin/glslang.exe"
+"%MZ_GIT_EXEC%/../../../usr/bin/cygpath.exe" -au "%MZ_FRAME_OUT%" > "%OBJ%\frame-reuse-output.txt" || goto fail
+set /p "MZ_POSIX_OUT="<"%OBJ%\frame-reuse-output.txt"
+"%MZ_BASH%" third_party/mochizuki/windows/build/build_frame_reuse.sh "%MZ_POSIX_OUT%" || goto fail
+
 rem The RDNA3 network (RX 7000, no FP8) in shaders-rdna3\: mauri870/DLSSNR-RDNA3's linux\shaders\rdna3, unrolled for
 rem LLPC as the Windows network is (it crashes on their rolled loops), without the four-wide quantisation.
 python "%UP%\windows\build\build_network.py" rdna3 --tree linux --no-quad --out "%OUT%\dlssnr-amd\shaders-rdna3" || goto fail
