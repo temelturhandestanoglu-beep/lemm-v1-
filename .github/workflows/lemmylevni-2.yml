@@ -97,7 +97,9 @@ jobs:
   taslak:
     # Every test passed on this commit: a DRAFT release, replaced on each push. A published release or a draft this
     # job did not make is never changed. Publishing is a manual step on GitHub.
-    if: github.event_name == 'push'
+    # 2.0.1 development hold: preserve the existing 2.0.0 draft on every event.
+    # Re-enable only with the final 2.0.1 acceptance workflow, never targeting 2.0.0.
+    if: ${{ false }}
     needs: [testler, build, kurulum-testi]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
