@@ -68,7 +68,10 @@ for %%D in ("%OUT%\dlssnr-amd\shaders\frame-reuse") do set "MZ_FRAME_OUT=%%~fD"
 set "NR_GLSLANG=toolchain/glslang/bin/glslang.exe"
 "%MZ_GIT_EXEC%/../../../usr/bin/cygpath.exe" -au "%MZ_FRAME_OUT%" > "%OBJ%\frame-reuse-output.txt" || goto fail
 set /p "MZ_POSIX_OUT="<"%OBJ%\frame-reuse-output.txt"
+setlocal
+set "PATH=%MZ_GIT_EXEC%/../../../usr/bin;%PATH%"
 "%MZ_BASH%" third_party/mochizuki/windows/build/build_frame_reuse.sh "%MZ_POSIX_OUT%" || goto fail
+endlocal
 
 rem The RDNA3 network (RX 7000, no FP8) in shaders-rdna3\: mauri870/DLSSNR-RDNA3's linux\shaders\rdna3, unrolled for
 rem LLPC as the Windows network is (it crashes on their rolled loops), without the four-wide quantisation.

@@ -1,9 +1,14 @@
-#include "../third_party/mochizuki/windows/src/core/nr_runtime.hpp"
+#include "../third_party/mochizuki/windows/src/core/nr_frame_reuse.hpp"
 #include "../third_party/mochizuki/windows/src/core/nrvk.hpp"
 #include <cassert>
 
 int main()
 {
+    using nr::frame_reuse::Stage;
+    assert(Stage::supports(VK_FORMAT_R8G8B8A8_UNORM));
+    assert(!Stage::supports(VK_FORMAT_D32_SFLOAT));
+    assert(!Stage::supports(VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R16G16B16A16_SFLOAT));
+
     nr::ColourFrame frame{};
     frame.width = 1920;
     frame.height = 1080;
