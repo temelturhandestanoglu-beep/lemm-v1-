@@ -1058,3 +1058,10 @@ D3D12 frame before shipping it.
 ## Full upstream source-build gate (development only)
 
 The separate `mochizuki-kaynak` job acquires the entire immutable MIT source tree at `ca359eeaa47533f7e1929a18b27b27d8efc358da`, checks the Windows/Linux tree IDs and license/dependency blobs, archives the source, and builds both official Windows routes from source. GE-Proton11-17 is pinned for upstream's DXVK input; upstream verifies its published checksum. The job audits the two ZIPs (PE machine, 12 unidirectional shaders, RenoDX/wilsjo2, both ACO architectures, license files, no NVIDIA NR weights), archives evidence for one day only, and never installs or releases the upstream package. The official OptiScaler host inside the upstream build is only a build-reference artifact, NOT the host shipped by Lemmylevni. It is still necessary to connect these features to the existing OpenNR host without competing Present/FG hooks and preserve custom RDNA2/3 and runtime patches. No feature-completion or GPU-test claim is made. The existing draft remains disabled.
+
+
+### Frame reuse shader and engine source staging (2026-12-06)
+
+All 11 `windows/shaders/frame-reuse/*.comp` sources and the executable `windows/build/build_frame_reuse.sh` are byte-identical to `ca359eea`; the shader subtree is `bb9ea3e96f20fe47ea3f7280211b19181737939a`. The complete upstream package auditor requires all 32 generated SPIR-V variants, with missing/corrupt variants rejected in fixtures on both architectures.
+
+Exact upstream engine sources staged: `nr_frame_reuse.cpp` (`365b6cd287890a8c544da9fb18502b685157b3ae`), `nr_frame_reuse.hpp` (`3e715947d2b16515526336b709a48505fa91da8f`), `nr_frame_chain.hpp` (`adb4ba9e3cd9c605e033fe2bd37efbc56d74a390`). The local build still does not compile or call these files. The prior local `nr_renodx`, `nr_runtime` and `nrvk` implementations contain custom RDNA2/3, prewarm and host changes; do not replace them wholesale. Port `NetworkSplit`/arena recovery, frame extent and resource ownership contracts, then build and test the local ABI and scheduling paths. The official host build is reference only. No 2.0.1 release or runtime activation.

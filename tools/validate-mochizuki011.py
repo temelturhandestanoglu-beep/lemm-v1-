@@ -14,6 +14,13 @@ UNI = (
     "uni_shown", "uni_shown16u", "uni_quant", "uni_screen", "uni_join",
     "uni_display", "uni_display16u",
 )
+FRAME_SHADERS = UNI + (
+    "guides", "compose", "compose16u", "context", "display", "display10",
+    "speed", "decide", "history_copy", "frame_copy", "history_weight",
+    "frame_copy10", "scrgb_encode", "scrgb_decode", "display16u", "display16f",
+    "display11f", "frame_copy16u", "frame_copy16f", "frame_copy11f",
+)
+assert len(FRAME_SHADERS) == len(set(FRAME_SHADERS)) == 32
 COMMON = (
     "compat.json", "install.ps1", "install.bat",
     "model-tools/dlssnr_extract_model.exe", "dxvk/d3d9.dll", "dxvk/dxgi.dll",
@@ -32,7 +39,7 @@ MODEL = re.compile(
 
 
 def need(bits):
-    required = set(COMMON) | {FRAME + x + ".spv" for x in UNI}
+    required = set(COMMON) | {FRAME + x + ".spv" for x in FRAME_SHADERS}
     binaries = {"dxvk/d3d9.dll", "dxvk/dxgi.dll", "vulkan/vulkan-1.dll"}
     if bits == 64:
         binaries.update({"optiscaler/asi/dlssnr-amd.asi", "reshade/ReShade64.dll",
@@ -105,7 +112,7 @@ def validate(path, bits):
             with z.open(n) as f:
                 if pe_machine(f) != (0x8664 if bits == 64 else 0x14c):
                     raise ValueError("wrong PE machine: " + n)
-        for n in UNI:
+        for n in FRAME_SHADERS:
             info = z.getinfo(FRAME + n + ".spv")
             with z.open(info) as f:
                 if info.file_size < 20 or info.file_size % 4 or f.read(4) != b"\x03\x02\x23\x07":
@@ -125,7 +132,7 @@ def fixture(bits):
     struct.pack_into("<I", head, 60, 64)
     for n in binaries:
         values[n] = bytes(head) + b"PE\0\0" + struct.pack("<H", 0x8664 if bits == 64 else 0x14c)
-    for n in UNI:
+    for n in FRAME_SHADERS:
         values[FRAME + n + ".spv"] = b"\x03\x02\x23\x07" + bytes(16)
     for n in ("rdna3", "rdna4"):
         values["dlssnr-amd/aco/" + n + "/records/fixture.nrp"] = b"fixture"
@@ -152,8 +159,10 @@ def self_test():
         for bits in (32, 64):
             good = fixture(bits)
             run(good, bits)
-            run({n:b for n,b in good.items() if n != FRAME + "uni_display.spv"},
-                bits, "missing required files")
+            for shader in FRAME_SHADERS:
+                name = FRAME + shader + ".spv"
+                run({n:b for n,b in good.items() if n != name}, bits, "missing required files")
+                run({**good, name: b"broken"}, bits, "invalid SPIR-V")
             run({**good, "dlssnr-amd/CC_SMALL_FP8.bin": b"x"}, bits, "proprietary model")
             run({**good, "../escape": b"x"}, bits, "unsafe archive entry")
             run({**good, "DXVK/D3D9.DLL": b"x"}, bits, "duplicate archive entry")
@@ -163,7 +172,7 @@ def self_test():
             run({n:b for n,b in good.items() if not n.startswith("dlssnr-amd/aco/rdna3/")},
                 bits, "ACO records absent")
         run({**fixture(32), "optiscaler/OptiScaler.dll": b"x"}, 32, "64-bit OptiScaler")
-    print("17 package auditor fixture checks passed")
+    print("143 package auditor fixture checks passed (32 shader variants per architecture)")
 
 
 if __name__ == "__main__":
