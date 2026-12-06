@@ -1045,3 +1045,10 @@ only); without `dlssnr-small.bin` the core runs the 310.8 model and logs why. Ha
 
 Copy the paths above from a newer upstream commit, reapply the patches, rebuild, and run the runtime against a
 D3D12 frame before shipping it.
+
+## Lemmylevni 2.0.1 partial import (2026-12-06)
+
+- Upstream target: `ca359eeaa47533f7e1929a18b27b27d8efc358da` (`v0.1.1-alpha`), MIT.
+- `windows/src/core/nr_frame_reuse_policy.hpp`: exact upstream blob `d4a83ed82dc86abc879a59cfb16b991b043f9208`, imported as a standalone policy foundation; no local edits.
+- `tests/lemmylevni2/mochizuki011_policy.cpp`: four mode classification, invalid modes, activity recency and per-thread diagnostics. Targeted RED: header absent at 2.0.0 baseline; GREEN: GCC C++20 ASan/UBSan, leak detection disabled in local container.
+- This does not activate Frame Reuse, Even Frame Pacing or any host behavior. The complete runtime still uses the prior pin and local adaptations until their integration is verified.
