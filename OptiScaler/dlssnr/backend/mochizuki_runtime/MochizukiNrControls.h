@@ -26,6 +26,7 @@ extern "C"
 /* MochizukiNrGetFeatures bits. ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
  * needs no new session. */
 #define MOCHIZUKI_NR_FEATURE_ANY_QUEUE 1u
+#define MOCHIZUKI_NR_FEATURE_FRAME_REUSE 2u
 
     /* One later pass's model controls (MochizukiNrControls::pass[0] is pass 2, pass[1] is pass 3). */
     typedef struct MochizukiNrPassControls
@@ -218,6 +219,9 @@ extern "C"
         uint32_t reno_fast_interleaved_passes;
         uint32_t reno_fast_interleaved_preset;
         uint32_t reno_fast_interleaved_depth;
+        uint32_t reno_frame_reuse;
+        uint32_t reno_frame_reuse_mode;
+        uint32_t reno_frame_reuse_frames;
     } MochizukiNrControls;
 
     /* What the session is doing, for a menu. Safe to ask from any thread, at any rate. */

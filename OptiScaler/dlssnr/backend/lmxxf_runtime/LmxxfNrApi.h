@@ -119,6 +119,9 @@ extern "C"
    dlssnr-amd\aco\small-optimized*; its weights are made from dlssnr-small.bin on first use). Anything missing: the new
    model, and the log says why. A change rebuilds the network, as INT4. */
 #define LMXXF_NR_FRAME_FLAG_EXPERIMENTAL (1u << 16)
+/* Mochizuki extension. The image goes straight to Present without later SR or FG. */
+#define MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE (1u << 17)
+#define MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID (1u << 18)
 
     typedef struct LmxxfNrFrameInfo
     {

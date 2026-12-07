@@ -145,6 +145,7 @@ struct Settings {
     // runs on every other frame (and on every frame in fast motion); the frames between are rebuilt from its last
     // answer along the game's vectors (nr_frame_reuse.hpp). Not a history setting: the stage keeps its histories.
     bool frame_reuse = false;
+    uint32_t frame_reuse_mode = 0, frame_reuse_frames = 1;
 };
 inline uint32_t stack_passes(const Settings& s) {
     if (s.passes_mode == 1u) return 1u;

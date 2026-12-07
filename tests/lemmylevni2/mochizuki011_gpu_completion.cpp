@@ -42,6 +42,21 @@ int main()
     assert(fallback.ready());
     assert(!fallback.proven());
 
+    int primaryKey = 0, tailKey = 0;
+    auto primary = recording(&primaryKey);
+    auto tail = recording(&tailKey);
+    inherit(&primaryKey, &tailKey);
+    bool finished = false;
+    primary->submitted([&] { return finished; }, true);
+    reset(&primaryKey);
+    reset(&tailKey);
+    primary->touched -= std::chrono::seconds(3);
+    tail->touched -= std::chrono::seconds(3);
+    submissions.fetch_add(kFallbackSubmissions);
+    assert(!primary->ready() && !tail->ready());
+    finished = true;
+    assert(primary->ready() && tail->ready());
+
     auto open = std::make_shared<Recording>();
     open->submitted([] { return true; });
     Uses notSealed;

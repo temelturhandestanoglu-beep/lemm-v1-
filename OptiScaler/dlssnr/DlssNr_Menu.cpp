@@ -332,6 +332,8 @@ static bool RenoChoice(std::string_view key, const char* label, int* v, int lo, 
         { "MochizukiRenoSourceEncoding", "From the format\0SDR\0Linear\0PQ\0" },
         { "MochizukiRenoFeedMode", "Auto\0Content meter\0Game exposure\0" },
         { "MochizukiRenoNormGovernor", "Off\0Slew\0Stable\0" },
+        { "MochizukiFrameReuseMode",
+          "Çift yönlü (bölünmüş)\0Tek yönlü (bölünmüş)\0Tek yönlü (tek kare)\0Çift yönlü (tek kare)\0" },
         { "MochizukiRenoPassesMode", "Legacy\0Fast\0" },
         { "MochizukiRenoFastMethod", "Extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0" },
     };
@@ -1466,6 +1468,7 @@ void RenderMenu(Config* config, float menuResScale)
             {
                 ScopedIndent indent {};
                 MochizukiRenoGroup(config, 1);
+                MochizukiRenoGroup(config, 9);
                 bool styleGrade = config->MochizukiStyleGrade.value_or_default();
                 if (ImGui::Checkbox("Style grade", &styleGrade))
                     config->MochizukiStyleGrade = styleGrade;

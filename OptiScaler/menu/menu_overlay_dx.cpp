@@ -854,7 +854,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             auto settings = DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(),
                                                                   Config::Instance()->AmdNrScale.value_or_default());
             settings.spinDraw = 0;
-            AmdPresentExperimental::Render(pSwapChain, queue.Get(), Util::DllPath().parent_path(), settings);
+            AmdPresentExperimental::Render(pSwapChain, queue.Get(), Util::DllPath().parent_path(), settings, nullptr,
+                                           true, false, true);
         }
         else
         {

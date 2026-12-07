@@ -134,6 +134,9 @@ jobs:
           third_party\mochizuki\windows\src\core\nr_frame_reuse.cpp tests\mochizuki_frame_extent.cpp
           /Fe:"%TEMP%\mochizuki-frame-test.exe" /link /LIBPATH:"%VULKAN_SDK%\Lib" vulkan-1.lib delayimp.lib /DELAYLOAD:vulkan-1.dll
           && "%TEMP%\mochizuki-frame-test.exe"
+      - name: Mochizuki oyun runtime ve Frame Reuse shader derlemesi
+        shell: cmd
+        run: call tools\build-mochizuki-runtime.cmd exports\mochizuki-runtime --frame-reuse-ci
       - name: lmxxf runtime
         shell: cmd
         run: call tools\build-lmxxf-runtime.cmd exports\lmxxf-runtime

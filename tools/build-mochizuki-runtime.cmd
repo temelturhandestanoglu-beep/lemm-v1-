@@ -25,7 +25,7 @@ rem %UP%\linux\build\arch\rdna3.sh and rdna2.sh have the same ones and NR_ARCH_R
 rem DLL decides at run time instead (RuntimeConfig::arch), so one DLL runs every network.
 set "NR_DEFINES=/DNR_GEMM_WIDE_MT=64 /DNR_GEMM_WIDE_NT=256 /DNR_GEMM_PROJ_MT=32 /DNR_GEMM_PROJ_NT=128 /DNR_PROJW_MIN_TOKENS=768 /DNR_GEMM_REMAP_HOST=1 /DNR_FFWD_WGW=4 /DNR_FFWD_GMAJOR=1 /DNR_UPSVIEW_VEC=1 /DNR_REPACK_VEC=1 /DNR_WIDE_UPS_MASK=7 /DNR_PERSIST_DF=1 /DNR_DS_FUSE=15 /DNR_DECUPS_VEC=16 /DNR_DECQ_SMALL=1 /DNR_PERSIST_DS_MASK=7 /DNR_PERSIST_UPS_MASK=7 /DNR_REPACK_FOLD=1 /DNR_STRAG_PCT=25 /DNR_PERSIST_ONE_MASK=6 /DNR_NOISE_FIELD=1 /DNR_FFWD_FM2_MIN_TOKENS=2560 /DNR_POST_ALPHA=1 /DNR_TCHAIN_TILES=1"
 set "CFLAGS=/nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /W3 /wd4244 /wd4267 /wd4305 /wd4018 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DNDEBUG /DNR_INT4=1"
-set "INCLUDES=/I "%VULKAN_SDK%\Include" /I "%UP%\windows\src\core" /I "OptiScaler\dlssnr\backend\mochizuki_runtime\compat" /I "OptiScaler\dlssnr\backend\lmxxf_runtime""
+set "INCLUDES=/I external\vulkan\include /I "%VULKAN_SDK%\Include" /I "%UP%\windows\src\core" /I "OptiScaler\dlssnr\backend\mochizuki_runtime\compat" /I "OptiScaler\dlssnr\backend\lmxxf_runtime""
 
 rem The core's pipeline creation goes through mz_interpose.cpp (the parallel prewarm and its manifest): these six
 rem entry points are renamed for nr_runtime.cpp alone, which calls them directly, never through vkGetDeviceProcAddr.
@@ -54,7 +54,9 @@ cl %CFLAGS% %INCLUDES% /DLMXXF_NR_RUNTIME_EXPORTS /c "OptiScaler\dlssnr\backend\
 cl %CFLAGS% %INCLUDES% /I "%OBJ%\rdna3_probe" /c "OptiScaler\dlssnr\backend\mochizuki_runtime\mz_rdna3.cpp" /Fo"%OBJ%\mz_rdna3.obj" || goto fail
 link /nologo /DLL /OUT:"%OUT%\MochizukiNrRuntime.dll" "%OBJ%\MochizukiNrRuntime.obj" "%OBJ%\mz_interpose.obj" "%OBJ%\mz_rdna3.obj" "%OBJ%\nr_runtime.obj" "%OBJ%\nr_native_plan.obj" "%OBJ%\nr_renodx.obj" "%OBJ%\nr_frame_reuse.obj" "%VULKAN_SDK%\Lib\vulkan-1.lib" d3d12.lib shell32.lib bcrypt.lib || goto fail
 
+if /i "%~2"=="--frame-reuse-ci" goto frame_reuse_shaders
 python "%UP%\windows\build\build_network.py" rdna4 --out "%OUT%\dlssnr-amd\shaders" || goto fail
+:frame_reuse_shaders
 rem Compile the complete upstream frame reuse shader set with this runtime's pinned glslang.
 set "MZ_GIT_EXEC="
 for /f "delims=" %%G in ('git --exec-path') do set "MZ_GIT_EXEC=%%G"
@@ -72,6 +74,8 @@ setlocal
 set "PATH=%MZ_GIT_EXEC%/../../../usr/bin;%PATH%"
 "%MZ_BASH%" third_party/mochizuki/windows/build/build_frame_reuse.sh "%MZ_POSIX_OUT%" || goto fail
 endlocal
+
+if /i "%~2"=="--frame-reuse-ci" exit /b 0
 
 rem The RDNA3 network (RX 7000, no FP8) in shaders-rdna3\: mauri870/DLSSNR-RDNA3's linux\shaders\rdna3, unrolled for
 rem LLPC as the Windows network is (it crashes on their rolled loops), without the four-wide quantisation.

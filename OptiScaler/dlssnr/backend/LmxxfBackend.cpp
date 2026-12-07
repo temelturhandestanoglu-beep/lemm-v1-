@@ -1012,6 +1012,13 @@ ID3D12Resource* LmxxfBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPr
     fi.color = frame.colour;
     fi.color_state = static_cast<uint32_t>(frame.colourState);
     fi.flags = LMXXF_NR_FRAME_FLAG_STRENGTH | LMXXF_NR_FRAME_FLAG_DEBUG_VIEW;
+    if (!Lmxxf() && frame.frameReuseEligible && api->getFeatures &&
+        (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))
+    {
+        fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID;
+        if (frame.terminalImage)
+            fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE;
+    }
     if (Lmxxf())
     {
         fi.transfer_strength = std::clamp(Config::Instance()->DlssNrTransferStrength.value_or_default(), 0.0f, 2.0f);

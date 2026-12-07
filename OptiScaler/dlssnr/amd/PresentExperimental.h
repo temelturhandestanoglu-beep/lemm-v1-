@@ -704,7 +704,7 @@ struct Context
     // frame the runtime cannot take ends early.
     bool Frame(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, const std::filesystem::path& directory,
                AmdPreSr::Settings settings, ID3D12Resource* realDepth = nullptr, bool neural = true,
-               bool guides = false)
+               bool guides = false, bool terminal = false)
     {
         if (stopped && !Resume())
             return false;
@@ -916,6 +916,9 @@ struct Context
             foveation->Idle();
         if (record && mochizuki)
         {
+            in.frameReuseEligible = flowValid && !foveated;
+            in.terminalImage = terminal && in.frameReuseEligible &&
+                               Config::Instance()->MochizukiStabilizerStrength.value_or_default() <= 0.f;
             result = mochizuki->Record(cmd.Get(), in, settings);
             if (result)
             {
@@ -1210,7 +1213,8 @@ inline void Report(std::string message)
     status = std::move(message);
 }
 inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::filesystem::path& directory,
-                   AmdPreSr::Settings s, Guides* guides = nullptr, bool neural = true, bool pipelined = false)
+                   AmdPreSr::Settings s, Guides* guides = nullptr, bool neural = true, bool pipelined = false,
+                   bool terminal = false)
 {
     Lock g;
     if (!queue)
@@ -1232,7 +1236,8 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         ComPtr<ID3D12Resource> b;
         Check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&b)));
         context->pipelined = pipelined;
-        context->Frame(b.Get(), D3D12_RESOURCE_STATE_PRESENT, directory, s, nullptr, neural, guides != nullptr);
+        context->Frame(b.Get(), D3D12_RESOURCE_STATE_PRESENT, directory, s, nullptr, neural, guides != nullptr,
+                       terminal);
         if (guides && !context->stopped && context->lastFlowValid)
         {
             guides->motion = context->motion;

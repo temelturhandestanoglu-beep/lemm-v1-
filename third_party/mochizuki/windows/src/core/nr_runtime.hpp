@@ -459,6 +459,13 @@ struct EngineFrame {
     ColourFrame history;
 };
 
+struct NetworkSplit {
+    VkCommandBuffer second = VK_NULL_HANDLE;
+    uint32_t before_step = 0;
+    uint32_t actual_before_step = 0;
+    NetworkSplit* next = nullptr;
+};
+
 struct EngineResult {
     RecordResult frame;
     bool history_consumed{};
@@ -508,6 +515,8 @@ public:
     // Requires a runtime built with TemporalConfig::enable, whose extent matches
     // the render resolution rather than the display one.
     EngineResult record_engine(VkCommandBuffer, const EngineFrame&, const Controls&);
+    EngineResult record_engine_split(VkCommandBuffer, const EngineFrame&, const Controls&, NetworkSplit&);
+    uint32_t network_steps() const;
     // whether record_engine can take EngineFrame::target with these controls
     // (the model applied, one pass). A host asks before it skips its own seed copy.
     bool takes_target(const Controls&) const;
@@ -645,7 +654,7 @@ private:
     // cannot drift apart in barriers or ordering.
     ControlMaskResult record_all(VkCommandBuffer, const ColourFrame&, const Controls&,
                                  const ControlMaskFrame*, const TemporalFrame*, bool*,
-                                 const EngineFrame*);
+                                 const EngineFrame*, NetworkSplit* = nullptr);
 };
 #if NR_INT4
 // An optimized network's int4 weights (what windows/src/tools/nr_int4_weights.cpp writes) from its FP8 pack and an

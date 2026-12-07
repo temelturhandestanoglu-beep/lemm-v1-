@@ -26,6 +26,7 @@ struct Recording {
     std::mutex mutex;
     bool sealed = false;
     bool unknown_submit = false;
+    bool require_proof = false;
     bool ever_submitted = false;   // completed waits are removed; submission history must survive that cleanup
     std::chrono::steady_clock::time_point touched = std::chrono::steady_clock::now();
     uint64_t touched_at = submissions.load();
@@ -42,7 +43,7 @@ struct Recording {
         {
             std::lock_guard<std::mutex> guard(mutex);
             waits.erase(std::remove_if(waits.begin(), waits.end(), [](auto& f) { return f(); }), waits.end());
-            due = fallback_due();
+            due = !require_proof && fallback_due();
             if (!sealed || unknown_submit || !waits.empty()) return due;
             for (const auto& p : parents) if (auto owner = p.lock()) kept.push_back(std::move(owner));
         }
@@ -94,18 +95,19 @@ struct Recording {
         waits.erase(std::remove_if(waits.begin(), waits.end(), [](auto& f) { return f(); }), waits.end());
         return !unknown_submit && waits.empty() && fallback_due();
     }
-    void submitted(std::function<bool()> wait) {
+    void submitted(std::function<bool()> wait, bool proven_queue = false) {
         std::vector<std::shared_ptr<Recording>> kept;
         {
             std::lock_guard<std::mutex> guard(mutex);
             waits.erase(std::remove_if(waits.begin(), waits.end(), [](auto& f) { return f(); }), waits.end());
             kept = children;
             ever_submitted = true;
+            require_proof |= proven_queue;
             if (wait) waits.push_back(wait); else unknown_submit = true;
             touched = std::chrono::steady_clock::now();
             touched_at = ++submissions;
         }
-        for (const auto& child : kept) child->submitted(wait);
+        for (const auto& child : kept) child->submitted(wait, proven_queue);
     }
 };
 using Ticket = std::shared_ptr<Recording>;

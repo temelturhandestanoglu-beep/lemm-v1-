@@ -100,3 +100,7 @@ RDX_U(reno_fast_interleaved_passes, fast_interleaved_passes, 3u, 2, 8)
 RDX_U(reno_fast_interleaved_preset, fast_interleaved_preset, 1u, 1, 2)
 RDX_B(reno_fast_interleaved_depth, fast_interleaved_depth_disocclusion, true, 0, 1)
 RDX_F(reno_fast_edit_strength, fast_edit_strength, 2.0f, 0.0f, 4.0f)
+
+RDX_B(reno_frame_reuse, frame_reuse, 0u, 0, 1)
+RDX_U(reno_frame_reuse_mode, frame_reuse_mode, 0u, 0, 3)
+RDX_U(reno_frame_reuse_frames, frame_reuse_frames, 1u, 1, 7)

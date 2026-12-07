@@ -37,6 +37,7 @@
 #include "MochizukiNrControls.h"
 
 #define WIN32_LEAN_AND_MEAN
+#include <optional>
 #include <windows.h>
 #include <d3d12.h>
 #include <winternl.h> // NTSTATUS, for d3dkmthk.h
@@ -51,9 +52,13 @@
 #include "nr_log.hpp"
 #include "nr_pipeline_binary.hpp"
 #include "nr_renodx.hpp"
+#include "nr_frame_reuse.hpp"
+#include "nr_frame_reuse_policy.hpp"
+#include "nr_gpu_completion.hpp"
 #include "nr_runtime.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <chrono>
@@ -802,6 +807,7 @@ struct Vulkan
     VkInstance instance {};
     VkPhysicalDevice physical {};
     VkDevice device {};
+    bool frameReuseShaders = false;
     VkQueue queue {};      // the frames'
     VkQueue buildQueue {}; // the network builds': a second queue of the family at a lower priority, else `queue`
     uint32_t family = 0;
@@ -1238,6 +1244,11 @@ struct Vulkan
         di.pQueueCreateInfos = &qi;
         di.enabledExtensionCount = uint32_t(enabled.size());
         di.ppEnabledExtensionNames = enabled.data();
+        VkPhysicalDeviceFeatures supported {}, coreFeatures {};
+        vkGetPhysicalDeviceFeatures(physical, &supported);
+        coreFeatures.shaderStorageImageExtendedFormats = supported.shaderStorageImageExtendedFormats;
+        frameReuseShaders = coreFeatures.shaderStorageImageExtendedFormats != VK_FALSE;
+        di.pEnabledFeatures = &coreFeatures;
         // ACO's network (ConfigureAco): pipeline binaries and maintenance5 on this device, when the driver has them.
         nr::binary::Features binaryFeatures;
         binaryFeatures.prepare(physical, di, enabled);
@@ -1783,6 +1794,7 @@ struct Job
     MotionPath motionPath = Uploaded;
     float motionScaleX = 0, motionScaleY = 0;
     bool reset = false;
+    bool terminalImage = false, reuseGuidesValid = false;
     bool firstPass = false;           // the first pass goes out too (LMXXF_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
     nr::Controls controls;            // the frame's, sanitised: validate() cannot refuse them
     float history = 1.f, white = 1.f; // set on the runtime before the frame is recorded
@@ -2154,6 +2166,17 @@ struct NetworkKey
 struct ProductRuntime : nr::Runtime
 {
     std::unique_ptr<nr::renodx::Stage> reno;
+    std::shared_ptr<nr::frame_reuse::Stage> reuse;
+    nr::HostDevice reuseHost;
+    std::string reuseShaders;
+    struct ReuseKey
+    {
+        uint32_t mode, period, width, height, motionWidth, motionHeight, depthWidth, depthHeight;
+        VkFormat colour, motion, depth;
+        bool scrgb;
+        bool operator==(const ReuseKey&) const = default;
+    };
+    std::optional<ReuseKey> reuseKey;
     uint32_t renoPasses = 0; // the stage's passes on the last frame: a pass past them drops its history
     Image exposure;
     // With NetworkKey::firstPass: the stage's pass 1 (StageFrame::first), RGBA32F at the frame's extent, as the
@@ -2166,6 +2189,9 @@ struct ProductRuntime : nr::Runtime
     {
         if (!key.renodx)
             return;
+        reuseHost = host;
+        reuseHost.queue = vk.queue;
+        reuseShaders = config.root + "/dlssnr-amd/shaders/frame-reuse";
         nr::renodx::StageConfig sc;
         sc.shaders = config.root + "/dlssnr-amd/shaders/renodx";
         sc.width = key.width;
@@ -2402,6 +2428,9 @@ struct Session
     uint32_t rereleases = 0;              // Rerelease's signals: the watchdog's, then ~Session's
     VkCommandPool pool {};
     VkCommandBuffer commands[kSlots] {};
+    // A flushed or replaced stage still owns the secondaries referenced by its in-flight primary.
+    using ReuseSlot = std::shared_ptr<nr::frame_reuse::Stage>;
+    std::unique_ptr<std::array<ReuseSlot, kSlots>> reuseSlots;
     VkFence done[kSlots] {};
     bool inFlight[kSlots] {};
     uint32_t nextSlot = 0;
@@ -4537,6 +4566,78 @@ struct Session
         resetPending = true;
     }
 
+    nr::frame_reuse::Stage* SelectFrameReuse(VkCommandBuffer cmd, nr::renodx::StageFrame& frame)
+    {
+        using namespace nr::frame_reuse;
+        const auto& rs = job.reno;
+        const uint32_t mode = rs.frame_reuse_mode;
+        const bool uni = mode_uni(mode);
+        const bool whole = mode_whole(mode);
+        const bool enabled = vk.frameReuseShaders && job.reuseGuidesValid && rs.frame_reuse && rs.nr_enabled &&
+                             job.controls.enabled && job.controls.apply_model && frame.motion.image && !job.firstPass &&
+                             (uni || job.terminalImage) && !(rs.passes_mode == 1 && rs.fast_method == 0) &&
+                             (whole || nr::renodx::stack_passes(rs) == 1) &&
+                             Stage::supports(frame.colour.format, frame.output.format);
+
+        std::optional<ProductRuntime::ReuseKey> key;
+        if (enabled)
+        {
+            const auto units = nr::renodx::frame_units(rs, frame.colour.format, net.linear);
+            key = ProductRuntime::ReuseKey { mode,
+                                             uni ? rs.frame_reuse_frames + 1u : 2u,
+                                             frame.colour.width,
+                                             frame.colour.height,
+                                             frame.motion.width,
+                                             frame.motion.height,
+                                             std::max(1u, frame.depth.width),
+                                             std::max(1u, frame.depth.height),
+                                             frame.colour.format,
+                                             frame.motion.format,
+                                             frame.depth.image ? frame.depth.format : VK_FORMAT_UNDEFINED,
+                                             units.mode == 1 && units.unit_nits == 80.f };
+        }
+        if (key == runtime->reuseKey)
+            return runtime->reuse.get();
+
+        if (runtime->reuse)
+        {
+            runtime->reuse->flush(cmd);
+            runtime->reuse.reset();
+            frame.reset = true;
+        }
+        runtime->reuseKey = key;
+        if (!key)
+            return nullptr;
+
+        Stage::Config config;
+        config.width = key->width;
+        config.height = key->height;
+        config.frame_format = key->colour;
+        config.guides = { key->motionWidth, key->motionHeight, key->depthWidth, key->depthHeight };
+        config.period = key->period;
+        config.bidi = !uni;
+        config.bidi_whole = !uni && whole;
+        config.uni_whole = uni && whole;
+        config.delay = !config.bidi_whole;
+        config.display_filter = !uni;
+        config.context = frame.depth.image != VK_NULL_HANDLE;
+        config.fwd_check = !config.context;
+        config.stay_fixed = 6.f;
+        config.scrgb = key->scrgb;
+        try
+        {
+            runtime->reuse = std::make_shared<Stage>(runtime->reuseHost, config, runtime->reuseShaders);
+            frame.reset = true;
+            nr::logf("[mochizuki] Frame Reuse mode %u, cadence %u, stage %llu MiB", key->mode, key->period,
+                     static_cast<unsigned long long>(runtime->reuse->image_bytes() >> 20));
+        }
+        catch (const std::exception& e)
+        {
+            nr::logf("[mochizuki] Frame Reuse unavailable: %s", e.what());
+        }
+        return runtime->reuse.get();
+    }
+
     // The frame through the RenoDX stage (TheAutomatic/dlss-5-amd-project's MochizukiNrRuntime): RenoDX encodes the
     // frame into the network's proxy and composes each pass's answer back, the network running once per pass of its
     // stack with that pass's own controls and history (feature pass + 1). In place, in the frame's image. Whether a
@@ -4590,14 +4691,28 @@ struct Session
             sf.exposure.width = sf.exposure.height = 1;
             sf.exposure.usage = kImageUsage;
         }
+        auto* reuse = SelectFrameReuse(c, sf);
         uint32_t calls = 0;
         bool consumed = false;
+        VkCommandBuffer netCmd = c;
+        const nr::renodx::StageFrame* reuseFrame = nullptr;
+        nr::frame_reuse::Stage::Split parts;
         const nr::renodx::Stage::Network network =
             [&](uint32_t pass, const nr::ColourFrame& proxy, const nr::ColourFrame& neural, bool reset)
         {
             // The game's depth is at the frame's extent, not the stage's: the history reads the vectors at the pixel.
             nr::EngineFrame e = frame;
             e.depth = {};
+            if (reuseFrame)
+            {
+                e.motion = reuseFrame->motion;
+                e.motion_x = reuseFrame->motion_x;
+                e.motion_y = reuseFrame->motion_y;
+                e.motion_texture_width = e.motion.width;
+                e.motion_texture_height = e.motion.height;
+                e.motion_scale_x = reuseFrame->motion_scale_x;
+                e.motion_scale_y = reuseFrame->motion_scale_y;
+            }
             e.colour = proxy;
             e.target = neural;
             e.reset = reset;
@@ -4606,6 +4721,8 @@ struct Session
             ck.preprocess = {};
             ck.per_pass.clear();
             ck.passes = 1;
+            if (reuseFrame)
+                runtime->set_history_strength(job.history / std::max(1u, reuse->gap()));
             ck.enabled = ck.apply_model = true;
             ck.anti_halo = ck.pass3_estimate = false;
             // Passes 2..4 have their own controls once "Same as pass 1" is off; later ones take pass 4's.
@@ -4641,9 +4758,26 @@ struct Session
                 ck.intensity = 1.f;
                 runtime->set_style_grade(false);
             }
-            if (frame.motion.image)
+            if (e.motion.image)
             {
-                const nr::EngineResult r = runtime->record_engine(c, e, ck);
+                nr::EngineResult r;
+                if (parts.tail)
+                {
+                    std::array<nr::NetworkSplit, nr::frame_reuse::Stage::kMaxPieces - 1> cuts {};
+                    const uint32_t steps = runtime->network_steps();
+                    for (uint32_t i = 0; i <= parts.rest_count; ++i)
+                    {
+                        const float share = parts.cuts ? parts.cuts[i] : parts.share;
+                        cuts[i].second = i ? parts.rest[i - 1] : parts.tail;
+                        cuts[i].before_step = static_cast<uint32_t>(std::lround(share * steps));
+                        if (i < parts.rest_count)
+                            cuts[i].next = &cuts[i + 1];
+                    }
+                    r = runtime->record_engine_split(netCmd, e, ck, cuts.front());
+                    netCmd = cuts[parts.rest_count].second;
+                }
+                else
+                    r = runtime->record_engine(netCmd, e, ck);
                 if (nm.raw)
                     runtime->set_style_grade(job.styleGrade);
                 calls += r.frame.network_dispatches;
@@ -4669,7 +4803,28 @@ struct Session
             if (nm.raw)
                 runtime->set_style_grade(job.styleGrade);
         };
-        runtime->reno->record(c, sf, network);
+        if (reuse)
+        {
+            auto result =
+                reuse->record(c, sf,
+                              [&](VkCommandBuffer head, const nr::renodx::StageFrame& input)
+                              {
+                                  reuseFrame = &input;
+                                  parts = reuse->split();
+                                  netCmd = head;
+                                  const uint32_t count =
+                                      parts.tail ? runtime->reno->record_split(head, input, network,
+                                                                               [&](VkCommandBuffer) { return netCmd; })
+                                                 : runtime->reno->record(head, input, network);
+                                  return count;
+                              },
+                              {});
+            runtime->set_history_strength(job.history);
+            if (!result.ok)
+                resetPending = true;
+        }
+        else
+            runtime->reno->record(c, sf, network);
         dispatches.store(calls, std::memory_order_relaxed);
         return consumed;
     }
@@ -4706,6 +4861,15 @@ struct Session
         nextSlot = (slot + 1) % kSlots;
         VkCommandBuffer c = commands[slot];
         VkCheck(vkResetCommandBuffer(c, 0), "vkResetCommandBuffer");
+        if (runtime->reuse && !reuseSlots)
+            reuseSlots = std::make_unique<std::array<ReuseSlot, kSlots>>();
+        if (reuseSlots)
+            (*reuseSlots)[slot] = runtime->reuse;
+        // One-time primary. Its receipt also covers secondaries executed from it.
+        const auto ticket = runtime->reno && (job.reno.frame_reuse || runtime->reuse)
+                                ? std::make_shared<nr::gpu::Recording>()
+                                : nr::gpu::Ticket {};
+        const nr::gpu::Scope recording(ticket);
         VkCommandBufferBeginInfo bi { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
         bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         VkCheck(vkBeginCommandBuffer(c, &bi), "vkBeginCommandBuffer");
@@ -4942,6 +5106,18 @@ struct Session
         Check(producer->Signal(toVk.fence, sub.produced), "signal after the producer");
         sub.signalled = true;
         lastSignalled = sub.produced;
+        if (ticket)
+        {
+            const UINT64 finished = sub.finished;
+            ticket->submitted(
+                [fence = fromVk.fence, finished]
+                {
+                    const UINT64 completed = fence->GetCompletedValue();
+                    return completed != UINT64_MAX && completed >= finished;
+                },
+                true);
+            ticket->seal();
+        }
         if (call == hooks.dropSubmitAt)
         {
             nr::logf("[mochizuki] MZ_TEST_DROP_SUBMIT_AT: the Vulkan submit of Enqueue %llu is skipped; the game queue "
@@ -4995,6 +5171,7 @@ struct Session
             Rerelease();
             (void) runtime.release();
             (void) built.release();
+            (void) reuseSlots.release();
             for (Retired& r : retired)
                 (void) r.network.release();
             ReleaseGameQueues();
@@ -5005,6 +5182,7 @@ struct Session
         if (runtime)
             LogNetworkTime("session end");
         runtime.reset();
+        reuseSlots.reset();
         built.reset();
         retired.clear();
         ReleaseGeometry();
@@ -5444,6 +5622,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             next.history = history;
             next.white = white;
             next.reno = reno;
+            next.terminalImage = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE) != 0;
+            next.reuseGuidesValid = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) != 0;
             next.renoExposure = exposure;
             next.styleGrade = styleGrade;
             next.styleGradeAccel = styleGradeAccel;
@@ -5745,8 +5925,8 @@ int32_t GetLastError(char* buf, uint32_t chars)
 // MochizukiNrControls.h. Every Controls field is 4 bytes and 4-aligned and the struct ends at its last field, so the
 // whole fields a caller's struct holds are its first struct_size & ~3 bytes.
 static_assert(alignof(MochizukiNrControls) == 4 &&
-              sizeof(MochizukiNrControls) == offsetof(MochizukiNrControls, reno_fast_interleaved_depth) +
-                                                 sizeof(MochizukiNrControls::reno_fast_interleaved_depth) &&
+              sizeof(MochizukiNrControls) == offsetof(MochizukiNrControls, reno_frame_reuse_frames) +
+                                                 sizeof(MochizukiNrControls::reno_frame_reuse_frames) &&
               offsetof(MochizukiNrControls, pass) == 72 && offsetof(MochizukiNrControls, preprocess) == 136 &&
               offsetof(MochizukiNrControls, enlarge_mode) == 164 && offsetof(MochizukiNrControls, renodx) == 176 &&
               sizeof(MochizukiNrPassControls) == 32);
@@ -5959,4 +6139,7 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrDestroyAtExit(void* context)
 }
 
 // ANY_QUEUE: a frame may come from any game queue (Session::Follow), so the host keeps the session on a queue change.
-extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE; }
+extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void)
+{
+    return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE;
+}

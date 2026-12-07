@@ -3822,9 +3822,41 @@ EngineResult Runtime::record_engine(VkCommandBuffer cmd, const EngineFrame& fram
     return result;
 }
 
+uint32_t Runtime::network_steps() const { return uint32_t(impl_->session.steps.size()); }
+
+EngineResult Runtime::record_engine_split(VkCommandBuffer cmd, const EngineFrame& frame,
+                                         const Controls& c, NetworkSplit& split) {
+    if (!impl_->temporal.enabled || !frame.motion.image)
+        throw std::invalid_argument("split NR requires the engine temporal path");
+    if (!split.second || split.second == cmd || !c.enabled || !c.apply_model)
+        throw std::invalid_argument("invalid split NR command buffers or controls");
+    const auto& s = impl_->session;
+    uint32_t floor = 0;   // (each further cut at or after the one before)
+    for (NetworkSplit* cut = &split; cut; cut = cut->next) {
+        if (cut != &split && (!cut->second || cut->second == cmd))
+            throw std::invalid_argument("invalid split NR command buffers or controls");
+        const size_t wanted = std::min<size_t>(std::max(cut->before_step, floor), s.steps.size());
+        // Tile-counter chains are indivisible. A persistent run is already one step.
+        size_t best = 0, distance = s.steps.size() + 1;
+        for (size_t i = 0; i <= s.steps.size(); ++i) {
+            if (i && i < s.steps.size() && i - 1 < s.runner.no_barrier_after.size() && s.runner.no_barrier_after[i - 1])
+                continue;
+            if (i < floor) continue;
+            const size_t d = i > wanted ? i - wanted : wanted - i;
+            if (d < distance) { best = i; distance = d; }
+        }
+        cut->actual_before_step = uint32_t(best); floor = uint32_t(best);
+    }
+    EngineResult result{};
+    result.motion_provider = "engine";
+    TemporalFrame temporal{frame.reset, frame.feature};
+    result.frame = record_all(cmd, frame.colour, c, nullptr, &temporal, &result.history_consumed, &frame, &split).frame;
+    return result;
+}
+
 ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& frame, const Controls& c,
                              const ControlMaskFrame* mask, const TemporalFrame* temporal,
-                             bool* history_consumed, const EngineFrame* engine) {
+                             bool* history_consumed, const EngineFrame* engine, NetworkSplit* split) {
     if (stale()) throw std::logic_error("a runtime whose images another one has taken over (Runtime::stale)");
     validate(c);
     if (!cmd || !frame.image || !frame.fits_image() || frame.format != impl_->colour_format ||
@@ -3870,8 +3902,10 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
         return result;
     }
     // Timed from here: a disabled pass records nothing and is not a cost.
+    const bool split_recording = split != nullptr;
+    const bool timing = impl_->timing_ok && !split_recording;
     const uint32_t timing_slot = impl_->timing_slot;
-    if (impl_->timing_ok) {
+    if (timing) {
         vkCmdResetQueryPool(cmd, impl_->timing, timing_slot * impl_->timing_stride, impl_->timing_stride);
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, impl_->timing, timing_slot * impl_->timing_stride);
     }
@@ -3921,7 +3955,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
     impl_->kcap_write();
     if (!impl_->seq.tried) impl_->seq_setup();
     impl_->seq_run();
-    if (engine && temporal)
+    if (!split_recording && engine && temporal)
         impl_->incheck.begin(s.ctx, cmd, frame, *engine, temporal->feature, impl_->recordings,
                              impl_->temporal.lw[0], impl_->temporal.lh[0], impl_->mw, impl_->mh);
     // The network extent (Model Resolution); the frame is frame.width x frame.height.
@@ -4432,7 +4466,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
         if (pass == 2 && estimate) {
             // The third pass from the first two (runtime_predict_*.comp); its timestamps bracket the estimate, so
             // the network time read back stays whole.
-            const bool time_est = impl_->timing_ok && impl_->split_timing;
+            const bool time_est = timing && impl_->split_timing;
             const uint32_t est_query = timing_slot * impl_->timing_stride + 2 + 2 * pass;
             if (time_est) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, impl_->timing, est_query);
             compute_barrier(cmd);
@@ -4486,12 +4520,12 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
             if (temporal) copy_general(impl_->history_store[pass], t.history);
         }
-        const bool time_net = impl_->timing_ok && impl_->split_timing;
+        const bool time_net = timing && impl_->split_timing;
         const uint32_t net_query = timing_slot * impl_->timing_stride + 2 + 2 * pass;
         if (time_net) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, impl_->timing, net_query);
         static const uint32_t step_want = std::getenv("NR_STEP_TIMES") ? uint32_t(std::atoi(std::getenv("NR_STEP_TIMES"))) : 0u;
         bool time_steps = false;
-        if (step_want && pass == 0 && impl_->timing_ok && !impl_->step_logged) {
+        if (step_want && pass == 0 && timing && !impl_->step_logged) {
             impl_->read_steps();
             if (!impl_->step_pool) {
                 impl_->step_count = uint32_t(s.steps.size());
@@ -4508,7 +4542,14 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                 vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, impl_->step_pool, 0);
             }
         }
+        const auto advance_cut = [&] {
+            compute_barrier(cmd);
+            cmd = split->second;
+            split = split->next;
+            compute_barrier(cmd);
+        };
         for (size_t i = 0; i < s.steps.size(); ++i) {
+            while (split && i == split->actual_before_step) advance_cut();
             const auto& step = s.steps[i];
             const nrvk::Kernel* use = step.k;
             if (mask && step.k==impl_->original_pre) use = &impl_->mask_pre;
@@ -4559,10 +4600,10 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                 std::memcpy(pre_push + kPreNoiseFieldAt, &no_field, 4);
                 push = pre_push;
             }
-            if (impl_->kcap.on && pass == 0) impl_->kcap_take(cmd, i, *use, step, push, false);
-            const bool last = i + 1 >= s.steps.size();
+            if (!split_recording && impl_->kcap.on && pass == 0) impl_->kcap_take(cmd, i, *use, step, push, false);
+            const bool last = i + 1 >= s.steps.size() || (split && i + 1 == split->actual_before_step);
             const bool nobar = !last && i < s.runner.no_barrier_after.size() && s.runner.no_barrier_after[i];
-            if (impl_->seq.on && pass == 0) impl_->seq_take(cmd, i, *use, set, step, push, nobar);
+            if (!split_recording && impl_->seq.on && pass == 0) impl_->seq_take(cmd, i, *use, set, step, push, nobar);
             // RDNA3 (local patch 21): the barrier NR_RDNA3_SYNC names, and with `zero` the scrub before each step.
             const int sync = (s.ctx.arch == nr::Arch::rdna3) ? impl_->rdna3_sync_mode() : int(Impl::kSyncReleased);
             if (sync == Impl::kSyncZero) {
@@ -4584,9 +4625,10 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
             if (sync != Impl::kSyncReleased && sync != Impl::kSyncZero && !last) impl_->sync_barrier(cmd, sync, false, false);
             else compute_barrier(cmd, s.runner.exec_barrier && !last,
                                  s.runner.inv_barrier && !last);
-            if (impl_->stage.on && pass == 0) impl_->stage_take(cmd, i, last);
-            if (impl_->kcap.on && pass == 0) impl_->kcap_take(cmd, i, *use, step, push, true);
+            if (!split_recording && impl_->stage.on && pass == 0) impl_->stage_take(cmd, i, last);
+            if (!split_recording && impl_->kcap.on && pass == 0) impl_->kcap_take(cmd, i, *use, step, push, true);
         }
+        while (split && split->actual_before_step == s.steps.size()) advance_cut();
         if (time_net) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, impl_->timing, net_query + 1);
         if (time_steps) impl_->step_pending = true;
         if (pass == 0) impl_->seq_end_frame();
@@ -4796,11 +4838,11 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
         barrier(cmd, engine->motion.image, VK_IMAGE_LAYOUT_GENERAL, engine->motion.after,
                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT,
                 engine->motion.after_stage, engine->motion.after_access);
-    if (engine && temporal)
+    if (!split_recording && engine && temporal)
         impl_->incheck.end(s.ctx, cmd, tgt && (tgt->usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) ? *tgt : frame, *engine, impl_->temporal.flow[0], impl_->temporal.depth,
                            depth_direct, game_depth && !impl_->depth_unread,
                            history_consumed && *history_consumed, impl_->mw, impl_->mh, mv_direct);
-    if (impl_->timing_ok) {
+    if (timing) {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, impl_->timing,
                             timing_slot * impl_->timing_stride + 1);
         impl_->slot_passes[timing_slot] = impl_->split_timing ? passes : 0;
