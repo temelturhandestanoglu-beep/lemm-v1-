@@ -3645,6 +3645,8 @@ struct Session
     {
         LogNetworkTime(why);
         finished = lastFinished.load();
+        if (runtime->reuse)
+            runtime->reuse->cancel();
         return std::move(runtime);
     }
 
@@ -4477,6 +4479,7 @@ struct Session
         bool followed = false;             // Follow ran for the producer
         bool signalled = false;            // the producer's Signal(toVk, produced) is on the game queue
         bool submitted = false;            // the network's vkQueueSubmit went through
+        bool reuseTouched = false;         // recording may have queued secondary command buffers
     };
 
     // One frame, between the halves of the game's list, from any game queue: the network, or its colour passed
@@ -4497,6 +4500,15 @@ struct Session
         catch (const std::exception& e)
         {
             const NrError::Kind kind = KindOf(e);
+            if (sub.reuseTouched && !sub.submitted && kind != NrError::DeviceLost)
+            {
+                // The abandoned primary may have already changed the stage's CPU history and queued tails.
+                // Retire the runtime on its last real submit; never execute a tail from the abandoned primary.
+                UINT64 finished = 0;
+                auto old = TakeNetwork("discarding a failed Frame Reuse recording", finished);
+                ReleaseLater(std::move(old), finished);
+                resetPending = true;
+            }
             if (!zeroOutputFallback || !input.buffer || kind == NrError::DeviceLost || sub.submitted)
                 throw;
             Passthrough(producer, sub);
@@ -5023,7 +5035,10 @@ struct Session
             }
         }
         if (runtime->reno)
+        {
+            sub.reuseTouched = bool(ticket);
             consumed = RecordReno(c, frame);
+        }
         else if (motion)
         {
             const nr::EngineResult r = runtime->record_engine(c, frame, job.controls);
