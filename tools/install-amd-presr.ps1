@@ -1351,6 +1351,35 @@ if (Test-Path -LiteralPath $deps) {
     }
 }
 
+# Install the packaged Mochizuki adapter alongside the other backends.
+$mzDll = Join-Path $release 'MochizukiNrRuntime.dll'
+if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
+    $mzData = Join-Path $release 'dlssnr-amd'
+    $mzManifest = Join-Path $game 'Mochizuki-install.sha256'
+    $mzOwned = [ordered]@{}
+    if (Test-Path -LiteralPath $mzManifest -PathType Leaf) {
+        foreach ($line in Get-Content -LiteralPath $mzManifest) {
+            if ($line -match '^([a-f0-9]{64}) \*(.+)$') { $mzOwned[$Matches[2]] = $Matches[1] }
+        }
+    }
+    function Install-MochizukiFile([string]$src, [string]$rel) {
+        $dest = Join-Path $game $rel
+        Install-One $src $rel
+        $expected = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
+        if ((Test-Path -LiteralPath $dest -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq $expected) {
+            $mzOwned[$rel] = $expected
+        }
+    }
+    Install-MochizukiFile $mzDll 'MochizukiNrRuntime.dll'
+    Get-ChildItem -LiteralPath $mzData -Recurse -File | ForEach-Object {
+        $rel = Join-Path 'dlssnr-amd' $_.FullName.Substring($mzData.Length).TrimStart('\','/')
+        Install-MochizukiFile $_.FullName $rel
+    }
+    $mzOwned.GetEnumerator() | ForEach-Object { '{0} *{1}' -f $_.Value, $_.Key } |
+        Set-Content -LiteralPath $mzManifest -Encoding UTF8
+}
+
 # --- Install selected backends ---
 if ($installDaniel) {
     if ($single) {

@@ -394,6 +394,22 @@ foreach ($root in $roots) {
         Remove-EmptyDirectory $deps
     }
 
+    $mzManifest = Join-Path $root 'Mochizuki-install.sha256'
+    if ((Test-UninstallPath $mzManifest) -and (Test-Path -LiteralPath $mzManifest -PathType Leaf)) {
+        foreach ($line in Get-Content -LiteralPath $mzManifest) {
+            if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|dlssnr-amd[\\/][A-Za-z0-9_.\\/-]+)$') { continue }
+            $hash = $Matches[1]
+            $rel = $Matches[2]
+            if ($rel -match '(^|[\\/])\.\.([\\/]|$)' -or $rel -match '(?i)\.bin$') { continue }
+            $path = Join-Path $root $rel
+            if ((Test-UninstallPath $path) -and (Test-Path -LiteralPath $path -PathType Leaf) -and
+                (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $hash) {
+                Remove-SafeFile $path 'mochizuki-package-file'
+            }
+        }
+        Remove-SafeFile $mzManifest 'mochizuki-manifest'
+    }
+
     # The RX 9070 series' kernels and the RX 9060 series' beside them.
     foreach ($modsName in 'lmxxf-modules', 'lmxxf-modules-gfx1200') {
         $lmxxfMods = Join-Path $root $modsName

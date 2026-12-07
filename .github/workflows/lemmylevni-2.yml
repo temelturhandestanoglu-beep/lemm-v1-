@@ -136,7 +136,7 @@ jobs:
           && "%TEMP%\mochizuki-frame-test.exe"
       - name: Mochizuki oyun runtime ve Frame Reuse shader derlemesi
         shell: cmd
-        run: call tools\build-mochizuki-runtime.cmd exports\mochizuki-runtime --frame-reuse-ci
+        run: call tools\build-mochizuki-runtime.cmd exports\mochizuki-runtime
       - uses: actions/upload-artifact@v4
         with:
           name: lemmylevni-frame-reuse-runtime-development
@@ -156,17 +156,17 @@ jobs:
       - name: Paket (OpenNR PACKAGE_RELEASE)
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.0.0-lemmylevni -Name Lemmylevni-2.0.0
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.0.1-lemmylevni -Name Lemmylevni-2.0.1
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.0.0.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.0.1.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.0.0.zip
+            dist/Lemmylevni-2.0.1.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
 
@@ -180,11 +180,11 @@ jobs:
         with:
           name: lemmylevni-2-build
           path: ${{ runner.temp }}/build
-      - name: Turkce kurulumun 32-bit yolu (Windows PowerShell 5.1)
+      - name: Turkce kurulumun 32-bit yolu (Windows PowerShell 5.1, x86 ve x64)
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'build\dist\Lemmylevni-2.0.0.zip') -DestinationPath $pkg
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'build\dist\Lemmylevni-2.0.1.zip') -DestinationPath $pkg
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
           if ($LASTEXITCODE -ne 0) { exit 1 }
 

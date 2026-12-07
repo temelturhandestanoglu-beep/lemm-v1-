@@ -35,6 +35,8 @@ Check ($rc -eq 0) 'Kur.ps1 exit 0'
 $h = Join-Path $game 'OptiScaler64'
 Check ((Hash (Join-Path $game 'dxgi.dll')) -eq (Hash $x86)) 'proxy dxgi.dll beside the game'
 Check ((Hash (Join-Path $h 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler64\OptiScaler.dll'
+Check ((Hash (Join-Path $h 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x86 host gets matching Mochizuki runtime'
+Check (@(Get-ChildItem (Join-Path $h 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x86 host gets all Frame Reuse shaders'
 Check (Test-Path (Join-Path $h 'OptiScalerDx9Host.exe')) 'OptiScaler64\OptiScalerDx9Host.exe'
 $carrier = Join-Path $h 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
 Check ((Test-Path $carrier) -and (Test-Path ($carrier + '.sha256'))) 'Daniel 0.10 carrier and sidecar under OptiScaler64\OptiScaler'
@@ -74,6 +76,16 @@ Check (-not (Test-Path (Join-Path $game 'dxgi.dll'))) 'proxy removed'
 Check (-not (Test-Path $h)) 'OptiScaler64 removed (it held only installed files)'
 Check (Test-Path (Join-Path $game 'Game.exe')) 'game untouched'
 
+Write-Host 'G. fresh x64 install with Mochizuki'
+$game64 = Join-Path $root 'Game64'
+New-Item -ItemType Directory -Path $game64 | Out-Null
+Copy-Item (Join-Path $Package 'x86\OptiScalerDx9Host.exe') (Join-Path $game64 'Game.exe')
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
+Check ($rc -eq 0) 'x64 installer exit 0'
+Check ((Hash (Join-Path $game64 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x64 game gets matching Mochizuki runtime'
+Check (@(Get-ChildItem (Join-Path $game64 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x64 game gets all Frame Reuse shaders'
+Check ((Ini (Join-Path $game64 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'Mochizuki selected'
+
 Write-Host 'E. update over an older layout with the user''s files, then KALDIR'
 $game3 = Join-Path $root 'Game3'
 $h3 = Join-Path $game3 'OptiScaler64'
@@ -83,6 +95,7 @@ Copy-Item $x86 (Join-Path $game3 'Game.exe')
 $oldOpti = Hash (Join-Path $h3 'OptiScaler.dll')
 [IO.File]::WriteAllLines((Join-Path $h3 'OptiScaler.ini'), [string[]]@('[DlssNr]', 'Enabled=true', 'NrBackend=mochizuki', 'PresentWithoutUpscaler=true'))
 [IO.File]::WriteAllBytes((Join-Path $h3 'MochizukiNrRuntime.dll'), [byte[]](5..50))
+$oldMochi = Hash (Join-Path $h3 'MochizukiNrRuntime.dll')
 Copy-Item $x86 (Join-Path $game3 'dxgi.dll')
 $rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game3, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
@@ -90,12 +103,12 @@ $backup = @(Get-ChildItem $game3 -Directory -Filter 'Lemmylevni-yedek-*')
 Check ($backup.Count -eq 1 -and (Hash (Join-Path $backup[0].FullName 'OptiScaler64\OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll backed up'
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler.dll updated'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini kept'
-Check (Test-Path (Join-Path $h3 'MochizukiNrRuntime.dll')) 'user runtime kept'
+Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'Mochizuki runtime updated'
 $rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game3, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll restored'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini still there'
-Check (Test-Path (Join-Path $h3 'MochizukiNrRuntime.dll')) 'user runtime still there'
+Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq $oldMochi) 'old Mochizuki runtime restored'
 Check (-not (Test-Path (Join-Path $h3 'OptiScaler\Daniel010'))) 'installed carrier removed'
 
 Write-Host 'F. two installs over a foreign OptiScaler.dll: KALDIR puts back the one from before the first'

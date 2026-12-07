@@ -17,7 +17,7 @@ param(
     [string]$Exe = '',
     [ValidateSet('', 'dxgi', 'd3d9', 'opengl32')]
     [string]$Api = '',
-    [ValidateSet('', 'daniel010', 'koru')]
+    [ValidateSet('', 'daniel010', 'mochizuki', 'koru')]
     [string]$Motor = '',
     [switch]$Sessiz
 )
@@ -138,7 +138,7 @@ function NeuralHub010Bul([string]$oyun) {
 # --- Paket ---
 Yaz ''
 Yaz 'Lemmylevni 2.0 kurulumu (OpenNR v0.7.1 tabanı)' 'Cyan'
-$gerekli = @('OptiScaler.dll', 'OptiScaler.ini', 'x86\OptiScalerDx9Host.exe', 'x86\dxgi.dll', 'x86\d3d9.dll',
+$gerekli = @('OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'dlssnr-amd\shaders\frame-reuse\guides.spv', 'x86\OptiScalerDx9Host.exe', 'x86\dxgi.dll', 'x86\d3d9.dll',
              'x86\opengl32.dll', 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll',
              'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll.sha256')
 foreach ($g in $gerekli) {
@@ -210,10 +210,10 @@ $nh = NeuralHub010Bul $oyun
 function MotorSec([string]$mevcut) {
     if ($Motor) { return $Motor }
     $durum = if ($nh) { "bulundu: $nh" } else { 'bulunamadı; NeuralHub v0.10.0-pre.1 kurulu ve NR modeli içe aktarılmış olmalı' }
-    $koru = if ($mevcut) { "INI'deki seçim kalsın (NrBackend=$mevcut)" } else { 'Paketin varsayılanı kalsın (NrBackend=daniel)' }
+    $koru = if ($mevcut) { "INI'deki seçim kalsın (NrBackend=$mevcut)" } else { 'Paketin varsayılanı kalsın' }
     # Enter: çalışan bir kurulumun seçimi kalır; yeni kurulumda NeuralHub 0.10 bulunduysa Daniel 0.10.
-    $n = Sec 'NR motoru:' @("Daniel 0.10 (NeuralHub v0.10.0-pre.1; $durum)", $koru) $(if ($nh -and -not $mevcut) { 1 } else { 2 })
-    if ($n -eq 1) { return 'daniel010' } else { return 'koru' }
+    $n = Sec 'NR motoru:' @("Daniel 0.10 (NeuralHub v0.10.0-pre.1; $durum)", $koru, 'Mochizuki (Frame Reuse)') $(if ($mevcut) { 2 } elseif ($nh) { 1 } else { 3 })
+    return @('daniel010', 'koru', 'mochizuki')[$n - 1]
 }
 
 if ($makine -eq 0x8664) {
@@ -222,16 +222,18 @@ if ($makine -eq 0x8664) {
     Yaz '64-bit oyun: OpenNR''nin kendi kurulumu (Setup.ps1) açılıyor. Soruları İngilizcedir:' 'Cyan'
     Yaz '  - Proxy için dxgi.dll önerilir (Enter).'
     Yaz '  - "Enter number" sorularında numarayı yazıp Enter''a basın.'
+    $ini = Join-Path $oyun 'OptiScaler.ini'
+    $oncekiMotor = IniOku $ini 'DlssNr' 'NrBackend'
+    $secim = MotorSec $oncekiMotor
     $setup = Join-Path $paket 'Setup.ps1'
     $args64 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', $setup, '-GameDir', $oyun, '-NoPause')
     if ($Sessiz) { $args64 += '-NonInteractive' }
     & powershell.exe @args64
     if ($LASTEXITCODE -ne 0) { Hata "OpenNR kurulumu hata verdi (çıkış kodu $LASTEXITCODE)." }
-    $ini = Join-Path $oyun 'OptiScaler.ini'
-    $secim = MotorSec (IniOku $ini 'DlssNr' 'NrBackend')
-    if ($secim -eq 'daniel010') {
-        IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = 'daniel010'; PresentWithoutUpscaler = 'true'; Enabled = 'true' })
-        Yaz 'NrBackend=daniel010 yazıldı (NR yalnız ölçeklemesiz yolda çalışır).' 'Green'
+    if ($secim -in @('daniel010', 'mochizuki')) {
+        IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim; PresentWithoutUpscaler = 'true'; Enabled = 'true' })
+    } elseif ($oncekiMotor) {
+        IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $oncekiMotor })
     }
     $carrier = Join-Path $oyun 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
     if (-not (Test-Path -LiteralPath $carrier -PathType Leaf)) { Yaz 'UYARI: OptiScaler\Daniel010 kopyalanmadı; Daniel 0.10 çalışmaz.' 'Yellow' }
@@ -284,6 +286,9 @@ if (Test-Path -LiteralPath $lmxxf -PathType Leaf) {
     foreach ($d in @('lmxxf-modules', 'lmxxf-modules-gfx1200', 'shaders')) { KlasorKopyala (Join-Path $paket $d) "$h\$d" }
 }
 
+Kopyala (Join-Path $paket 'MochizukiNrRuntime.dll') "$h\MochizukiNrRuntime.dll"
+KlasorKopyala (Join-Path $paket 'dlssnr-amd') "$h\dlssnr-amd"
+
 $ini = Join-Path $oyun "$h\OptiScaler.ini"
 $yeniIni = -not (Test-Path -LiteralPath $ini -PathType Leaf)
 if ($yeniIni) {
@@ -294,10 +299,10 @@ if ($yeniIni) {
 } else {
     Yaz 'Mevcut OptiScaler64\OptiScaler.ini korundu.' 'Green'
 }
-$secim = MotorSec (IniOku $ini 'DlssNr' 'NrBackend')
-if ($secim -eq 'daniel010') {
-    IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = 'daniel010' })
-    Yaz 'NrBackend=daniel010 yazıldı.' 'Green'
+$secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })
+if ($secim -in @('daniel010', 'mochizuki')) {
+    IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
+    Yaz "NrBackend=$secim yazıldı." 'Green'
 }
 
 # Kayıt, önceki kurulumların kaydıyla birleşir: KALDIR ilk kurulumun yedeğini ve INI'yi kimin oluşturduğunu bilmeli.

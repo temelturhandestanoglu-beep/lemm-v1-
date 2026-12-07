@@ -4,8 +4,7 @@
   Default product: OptiScaler-0.7.1-opennr, the version in OptiScaler/resource.h.
   The danielblnc runtime it drives is 0.9.0 (NeuralHub's neuralhub_host.dll; 0.8.0, 0.6.0, 0.5.1, 0.5.0, 0.4.3, 0.4.2, 0.4.1,
   0.4.0, 0.3.1 and 0.3.0 still accepted), supplied by the user.
-  The mochizuki runtime (MochizukiNrRuntime.dll and dlssnr-amd\) is not packaged: the AMD-NR
-  installer or a local build supplies it, and its model is never in this package.
+  Includes the Mochizuki runtime and its shader bundle. Model weights are supplied by the user.
 
 .EXAMPLE
   .\PACKAGE_RELEASE.ps1
@@ -252,6 +251,9 @@ LmxxfAutoExposure=false
 ; its defaults) further down hold the model, pass, resolution, composition, look and encoding controls.
 ; MochizukiTemporal=auto follows LmxxfTemporal.
 MochizukiTemporal=true
+MochizukiFrameReuse=false
+MochizukiFrameReuseMode=0
+MochizukiFrameReuseFrames=1
 MochizukiHistoryStrength=1
 MochizukiStabilizerStrength=0
 MochizukiStabilizerThreshold=2
@@ -518,6 +520,21 @@ New-Item -ItemType Directory -Path (Join-Path $stage 'shaders') -Force | Out-Nul
 Get-ChildItem -LiteralPath (Join-Path $root 'third_party/lmxxf/shaders') -Filter '*.hlsl' -File |
     Copy-Item -Destination (Join-Path $stage 'shaders') -Force
 
+# Package the matching local adapter and shaders. The upstream ASI and its hosts use a different ABI.
+$mz = Join-Path $root 'exports/mochizuki-runtime'
+$mzFiles = @('MochizukiNrRuntime.dll', 'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv')
+foreach ($rel in $mzFiles) {
+    if (!(Test-Path -LiteralPath (Join-Path $mz $rel) -PathType Leaf)) { throw "Missing Mochizuki component: $rel" }
+}
+$reuse = @(Get-ChildItem (Join-Path $mz 'dlssnr-amd/shaders/frame-reuse') -Filter '*.spv' -File)
+if ($reuse.Count -ne 32) { throw "Expected 32 Frame Reuse shaders, got $($reuse.Count)" }
+Copy-Item -LiteralPath (Join-Path $mz 'MochizukiNrRuntime.dll') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $mz 'dlssnr-amd') -Destination $stage -Recurse
+Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/LICENSE') -Destination (Join-Path $stage 'Licenses/Mochizuki-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/LICENSE-rdna3') -Destination (Join-Path $stage 'Licenses/Mochizuki-RDNA3-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/windows/shaders/renodx/LICENSE') -Destination (Join-Path $stage 'Licenses/Mochizuki-RenoDX-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/windows/shaders/passes/include/fsr1/LICENSE.txt') -Destination (Join-Path $stage 'Licenses/Mochizuki-FSR1-LICENSE.txt')
+
 # The 32-bit proxies and their 64-bit host (tools\build-dx9-x86.cmd): a 32-bit D3D9, D3D10 or D3D11, or OpenGL game
 # gets d3d9.dll, dxgi.dll or opengl32.dll beside it, and everything else here in OptiScaler64\ with
 # OptiScalerDx9Host.exe, which runs OptiScaler.
@@ -603,7 +620,7 @@ Copy-Item $readme (Join-Path $stage 'README.md') -Force
 # NeuralHub (0.8.0): neuralhub_host.dll (the runtime), neuralhub_stub.dll, neuralhub.exe and
 # NeuralHub_v*_setup.exe. dlssnr_amd_host\ is what OptiScaler makes in a game folder for 0.8.0
 # (runtime copy, nvngx copy, built weights): nothing under it may ship, whatever its name.
-$forbidden = '(?i)^(nvngx.*\.dll|dlssnr_amd_pass.*\.dll|dlssnr_on_amd_weights\.bin|version(-[0-9.]+)?\.dll|dlssnr_on_amd_setup\.exe|neuralhub_host\.dll|neuralhub_stub\.dll|neuralhub.*\.exe)$'
+$forbidden = '(?i)^(nvngx.*\.dll|dlssnr_amd_pass.*\.dll|dlssnr_on_amd_weights\.bin|version(-[0-9.]+)?\.dll|dlssnr_on_amd_setup\.exe|neuralhub_host\.dll|neuralhub_stub\.dll|neuralhub.*\.exe|dlssnr(-small)?\.bin|CC_(SILVER_AARDWOLD|SMALL_FP8)[A-Za-z0-9_]*\.bin)$'
 $forbiddenDir = '(?i)(^|[\\/])dlssnr_amd_host([\\/]|$)'
 $badAll = Get-ChildItem -LiteralPath $stage -Recurse -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -match $forbidden -or $_.FullName.Substring($stage.Length) -match $forbiddenDir }
