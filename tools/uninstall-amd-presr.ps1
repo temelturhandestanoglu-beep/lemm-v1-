@@ -193,6 +193,21 @@ if ($recordedProxy) {
     $proxyNames = @($recordedProxy) + @($proxyNames | Where-Object { $_ -ine $recordedProxy })
 }
 
+function Get-MochizukiPackageFiles([string]$root) {
+    $manifest = Join-Path $root 'Mochizuki-install.sha256'
+    if (!(Test-UninstallPath $manifest) -or !(Test-Path -LiteralPath $manifest -PathType Leaf)) { return }
+    foreach ($line in Get-Content -LiteralPath $manifest) {
+        if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|dlssnr-amd[\\/][A-Za-z0-9_.\\/-]+)$') { continue }
+        $hash = $Matches[1]
+        $rel = $Matches[2]
+        if ($rel -match '(^|[\\/])\.\.([\\/]|$)' -or $rel -match '(?i)\.bin$') { continue }
+        $path = Join-Path $root $rel
+        if ((Test-UninstallPath $path) -and (Test-Path -LiteralPath $path -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $hash) { $path }
+    }
+    $manifest
+}
+
 $roots = @($game)
 $storage = Join-Path $game '_storage_'
 if ((Test-UninstallPath $storage) -and (Test-Path -LiteralPath $storage -PathType Container)) {
@@ -211,6 +226,7 @@ foreach ($root in $roots) {
             $kept.Add("left in place (not OptiScaler): $p")
         }
     }
+    foreach ($path in (Get-MochizukiPackageFiles $root)) { Add-PlannedFile $path 'mochizuki-package-file' }
     foreach ($name in $projectLeafNames) {
         Add-PlannedFile (Join-Path $root $name) 'project-file'
     }
@@ -394,22 +410,7 @@ foreach ($root in $roots) {
         Remove-EmptyDirectory $deps
     }
 
-    $mzManifest = Join-Path $root 'Mochizuki-install.sha256'
-    if ((Test-UninstallPath $mzManifest) -and (Test-Path -LiteralPath $mzManifest -PathType Leaf)) {
-        foreach ($line in Get-Content -LiteralPath $mzManifest) {
-            if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|dlssnr-amd[\\/][A-Za-z0-9_.\\/-]+)$') { continue }
-            $hash = $Matches[1]
-            $rel = $Matches[2]
-            if ($rel -match '(^|[\\/])\.\.([\\/]|$)' -or $rel -match '(?i)\.bin$') { continue }
-            $path = Join-Path $root $rel
-            if ((Test-UninstallPath $path) -and (Test-Path -LiteralPath $path -PathType Leaf) -and
-                (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $hash) {
-                Remove-SafeFile $path 'mochizuki-package-file'
-            }
-        }
-        Remove-SafeFile $mzManifest 'mochizuki-manifest'
-    }
-
+    foreach ($path in (Get-MochizukiPackageFiles $root)) { Remove-SafeFile $path 'mochizuki-package-file' }
     # The RX 9070 series' kernels and the RX 9060 series' beside them.
     foreach ($modsName in 'lmxxf-modules', 'lmxxf-modules-gfx1200') {
         $lmxxfMods = Join-Path $root $modsName

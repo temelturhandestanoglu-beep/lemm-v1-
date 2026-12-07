@@ -221,7 +221,7 @@ def check_installer(root):
             return f'{name} copies NeuralHub files'
     kur = (root / 'lemmylevni' / 'Kur.ps1').read_text(encoding='utf-8-sig')
     for n in ["Lemmylevni-yedek-$tarih", 'Lemmylevni-kurulum.txt', "OptiScaler64", "'x86\\OptiScalerDx9Host.exe'",
-              "NrBackend = 'daniel010'", '15724544', '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89']:
+              "@('daniel010', 'mochizuki')", "NrBackend = $secim", '15724544', '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89']:
         if n not in kur:
             return 'Kur.ps1: missing ' + n
     for bat in ['KUR.bat', 'KALDIR.bat']:

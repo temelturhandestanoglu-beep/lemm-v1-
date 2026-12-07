@@ -86,6 +86,18 @@ Check ((Hash (Join-Path $game64 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path 
 Check (@(Get-ChildItem (Join-Path $game64 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x64 game gets all Frame Reuse shaders'
 Check ((Ini (Join-Path $game64 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'Mochizuki selected'
 
+$model64 = Join-Path $game64 'dlssnr-amd\dlssnr.bin'
+[IO.File]::WriteAllBytes($model64, [byte[]](3..55))
+$modelHash = Hash $model64
+$custom = Join-Path $game64 'dlssnr-amd\shaders\frame-reuse\guides.spv'
+[IO.File]::WriteAllBytes($custom, [byte[]](22..64))
+$customHash = Hash $custom
+$rc = RunPs 'Uninstall_OptiScaler_NR.ps1' @('-GameDir', $game64, '-NonInteractive', '-NoPause')
+Check ($rc -eq 0) 'x64 uninstaller exit 0'
+Check (-not (Test-Path (Join-Path $game64 'MochizukiNrRuntime.dll'))) 'x64 installed runtime removed'
+Check ((Hash $model64) -eq $modelHash) 'x64 user model survives uninstall'
+Check ((Hash $custom) -eq $customHash) 'x64 user replacement shader survives uninstall'
+
 Write-Host 'E. update over an older layout with the user''s files, then KALDIR'
 $game3 = Join-Path $root 'Game3'
 $h3 = Join-Path $game3 'OptiScaler64'
