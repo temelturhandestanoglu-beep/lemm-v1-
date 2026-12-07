@@ -547,8 +547,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             // NR runs on the queue the frame generation swapchain was made with, after its wait for the copy above:
             // XeFG takes the frame and the guides in that queue's order, so the frames it generates carry NR. The
             // copy queue is not ordered with XeFG's work.
+            // Deactivation is evaluated after NR. Wait until the presenter has actually stopped generating.
+            const bool terminal = !fgOn && !_fg->IsActive();
             ready = AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
-                                                   settings, &guides, neural, true);
+                                                   settings, &guides, neural, true, terminal);
             static unsigned unavailableFrames = 0;
             if (ready)
                 unavailableFrames = 0;

@@ -570,7 +570,7 @@ struct Bridge
         auto start = Util::MillisecondsNow();
 
         if (!AmdPresentExperimental::RenderResource(frame.Get(), device12, queue12, Util::DllPath().parent_path(),
-                                                    NrSettings()) ||
+                                                    NrSettings(), nullptr, true, false, true) ||
             !AmdPresentExperimental::LastFrameModified())
         {
             spentNeural += Util::MillisecondsNow() - start;
@@ -785,8 +785,11 @@ struct Bridge
         start = Util::MillisecondsNow();
 
         AmdPresentExperimental::Guides guides;
-        const bool ready = NrWanted() && AmdPresentExperimental::Render(
-                                             swap.Get(), queue12, Util::DllPath().parent_path(), NrSettings(), &guides);
+        const auto fg = State::Instance().currentFG;
+        const bool terminal = !Config::Instance()->FGEnabled.value_or_default() && (!fg || !fg->IsActive());
+        const bool ready =
+            NrWanted() && AmdPresentExperimental::Render(swap.Get(), queue12, Util::DllPath().parent_path(),
+                                                         NrSettings(), &guides, true, false, terminal);
         const double renderMs =
             presentReturned > 0 ? std::clamp(Util::MillisecondsNow() - presentReturned, 1.0, 100.0) : 0.0;
         FeedFrameGeneration(device12, width, height, ready, guides, renderMs);

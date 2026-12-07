@@ -1039,7 +1039,7 @@
 "Motion",
 "Motion Adaptive Sharpness",
 "Motion engine",
-"Motion vectors required. Bidirectional modes require Present placement without frame generation or the temporal stabilizer.",
+"Motion vectors required. Bidirectional modes process the final image with frame generation and the temporal stabilizer off.",
 "Multiplier",
 "Multiplies the disocclusion mask before the invert and the clamp (1 = as the game gives it).\nLower it until thin moving objects stay solid without rain trails.\nCtrl+click to type a value.",
 "My 8 points are floating",

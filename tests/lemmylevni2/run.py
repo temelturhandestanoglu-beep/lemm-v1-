@@ -120,6 +120,32 @@ def check_present_wiring(root):
     return None
 
 
+def check_legacy_frame_reuse(root):
+    files = {
+        'OptiScaler/dlssnr/amd/PresentExperimental.h': [
+            r'in\.terminalImage\s*=\s*terminal && in\.frameReuseEligible &&',
+            r'realDepth \? sharedDepth12\.Get\(\) : nullptr, true, false, terminal',
+            r'FrameTexture\(back\.Get\(\), device, directory, settings, true, true\)',
+            r'FrameTexture\(texture, device, directory, settings, false, true\)',
+        ],
+        'OptiScaler/with_dx12/dx9_with_dx12.cpp': [
+            r'NrSettings\(\), nullptr, true, false, true',
+            r'!Config::Instance\(\)->FGEnabled\.value_or_default\(\) && \(!fg \|\| !fg->IsActive\(\)\)',
+            r'NrSettings\(\),\s*&guides, true, false, terminal',
+        ],
+        'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp': [
+            r'const bool terminal = !fgOn && !_fg->IsActive\(\)',
+            r'settings, &guides, neural, true, terminal',
+        ],
+    }
+    for path, joins in files.items():
+        source = read(root, path) or ''
+        for join in joins:
+            if not re.search(join, source):
+                return f'{path}: missing legacy Frame Reuse wiring {join}'
+    return None
+
+
 def check_upscaler_guard(root):
     text = read(root, 'OptiScaler/dlssnr/amd/AmdBridge.cpp')
     if text is None:
@@ -236,7 +262,7 @@ def check_config(root):
 
 
 STATIC = [check_vcxproj, check_f5_sources, check_present_wiring, check_upscaler_guard, check_hooks,
-          check_backend_proof, check_package, check_installer, check_menu_turkish, check_config]
+          check_backend_proof, check_package, check_installer, check_menu_turkish, check_config, check_legacy_frame_reuse]
 
 
 def main():

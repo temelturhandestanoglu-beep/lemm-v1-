@@ -1260,7 +1260,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
 // the GPU and returns at once; otherwise this waits for the frame, since Vulkan copies the image back next.
 inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D12CommandQueue* queue,
                            const std::filesystem::path& directory, AmdPreSr::Settings settings,
-                           Guides* guides = nullptr, bool neural = true, bool pipelined = false)
+                           Guides* guides = nullptr, bool neural = true, bool pipelined = false, bool terminal = false)
 {
     Lock g;
     if (guides)
@@ -1275,7 +1275,8 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             return false;
         }
         context->pipelined = pipelined;
-        context->Frame(resource, D3D12_RESOURCE_STATE_COMMON, directory, settings, nullptr, neural, guides != nullptr);
+        context->Frame(resource, D3D12_RESOURCE_STATE_COMMON, directory, settings, nullptr, neural, guides != nullptr,
+                       terminal);
         if (!pipelined && !context->stopped && !context->WaitForFrame())
             context->TimedOut("on NR's frame");
         if (guides && !context->stopped && context->lastFlowValid)
@@ -1561,7 +1562,7 @@ struct Bridge11
         }
     }
     void FrameTexture(ID3D11Texture2D* back, ID3D11Device* device, const std::filesystem::path& directory,
-                      AmdPreSr::Settings settings, bool captureDepth)
+                      AmdPreSr::Settings settings, bool captureDepth, bool terminal)
     {
         // After a timeout NR goes on once both its frame and the D3D11 side's wait on it are done.
         if (stopped || (engine && engine->stopped && fence12 && fence12->GetCompletedValue() < fenceValue) ||
@@ -1629,7 +1630,7 @@ struct Bridge11
             if (!Wait11())
                 throw std::runtime_error("NR without upscaling: D3D11 input copy timed out");
             const bool modified = engine->Frame(shared12.Get(), D3D12_RESOURCE_STATE_COMMON, directory, settings,
-                                                realDepth ? sharedDepth12.Get() : nullptr);
+                                                realDepth ? sharedDepth12.Get() : nullptr, true, false, terminal);
             if (!engine->WaitForFrame())
             {
                 engine->TimedOut("on NR's frame");
@@ -1645,7 +1646,7 @@ struct Bridge11
         immediate->Flush();
         Check(queue->Wait(fence12.Get(), fenceValue));
         const bool modified = engine->Frame(shared12.Get(), D3D12_RESOURCE_STATE_COMMON, directory, settings,
-                                            realDepth ? sharedDepth12.Get() : nullptr);
+                                            realDepth ? sharedDepth12.Get() : nullptr, true, false, terminal);
         Check(queue->Signal(fence12.Get(), ++fenceValue));
         Check(immediate4->Wait(fence11.Get(), fenceValue));
         if (modified)
@@ -1658,7 +1659,7 @@ struct Bridge11
         const UINT index = SUCCEEDED(sc->QueryInterface(IID_PPV_ARGS(&swap3))) ? swap3->GetCurrentBackBufferIndex() : 0;
         ComPtr<ID3D11Texture2D> back;
         Check(sc->GetBuffer(index, IID_PPV_ARGS(&back)));
-        FrameTexture(back.Get(), device, directory, settings, true);
+        FrameTexture(back.Get(), device, directory, settings, true, true);
     }
 };
 inline Bridge11* bridge11 = nullptr;
@@ -1688,7 +1689,7 @@ inline bool RenderTexture11(ID3D11Texture2D* texture, ID3D11Device* device, cons
     {
         if (!bridge11)
             bridge11 = new Bridge11;
-        bridge11->FrameTexture(texture, device, directory, settings, false);
+        bridge11->FrameTexture(texture, device, directory, settings, false, true);
         return !bridge11->stopped && !(bridge11->engine && bridge11->engine->stopped);
     }
     catch (const std::exception& e)

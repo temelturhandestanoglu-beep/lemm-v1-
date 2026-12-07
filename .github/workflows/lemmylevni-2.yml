@@ -137,6 +137,13 @@ jobs:
       - name: Mochizuki oyun runtime ve Frame Reuse shader derlemesi
         shell: cmd
         run: call tools\build-mochizuki-runtime.cmd exports\mochizuki-runtime --frame-reuse-ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lemmylevni-frame-reuse-runtime-development
+          path: |
+            exports/mochizuki-runtime/MochizukiNrRuntime.dll
+            exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
+          if-no-files-found: error
       - name: lmxxf runtime
         shell: cmd
         run: call tools\build-lmxxf-runtime.cmd exports\lmxxf-runtime

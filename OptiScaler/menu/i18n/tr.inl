@@ -1038,7 +1038,7 @@
 { "Motion", "Hareket" },
 { "Motion Adaptive Sharpness", "Harekete uyarlı keskinlik" },
 { "Motion engine", "Hareket motoru" },
-{ "Motion vectors required. Bidirectional modes require Present placement without frame generation or the temporal stabilizer.", "Hareket vektörleri gerekir. Çift yönlü modlar, Present yerleşiminde kare üretimi ve zamansal sabitleyici kapalıyken çalışır." },
+{ "Motion vectors required. Bidirectional modes process the final image with frame generation and the temporal stabilizer off.", "Hareket vektörleri gerekir. Çift yönlü modlar, kare üretimi ve zamansal sabitleyici kapalıyken son görüntüyü işler." },
 { "Multiplier", "Çarpan" },
 { "Multiplies the disocclusion mask before the invert and the clamp (1 = as the game gives it).\nLower it until thin moving objects stay solid without rain trails.\nCtrl+click to type a value.", "Disocclusion mask'i ters çevirme ve sınırlamadan önce çarpar (1 = oyunun verdiği gibi).\nİnce hareketli nesneler yağmur izi bırakmadan dolu kalana kadar düşürün.\nDeğer yazmak için Ctrl+tık." },
 { "My 8 points are floating", "My 8 points are floating" },

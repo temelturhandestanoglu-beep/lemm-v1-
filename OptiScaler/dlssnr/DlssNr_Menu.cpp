@@ -1469,8 +1469,8 @@ void RenderMenu(Config* config, float menuResScale)
                 bool reuse = config->MochizukiFrameReuse.value_or_default();
                 if (ImGui::Checkbox("Frame Reuse (experimental)", &reuse))
                     config->MochizukiFrameReuse = reuse;
-                HelpMarker("Motion vectors required. Bidirectional modes require Present placement without frame "
-                           "generation or the temporal stabilizer.");
+                HelpMarker("Motion vectors required. Bidirectional modes process the final image with frame generation "
+                           "and the temporal stabilizer off.");
                 if (reuse)
                 {
                     int mode = int(std::min(config->MochizukiFrameReuseMode.value_or_default(), 3u));
