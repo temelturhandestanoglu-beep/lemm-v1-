@@ -16,6 +16,12 @@ inline thread_local char last_blocked[192] = {};
 // pacing holds the others)
 inline constexpr bool mode_uni(uint32_t m) { return m == 1u || m == 2u; }
 inline constexpr bool mode_whole(uint32_t m) { return m == 2u || m == 3u; }
+// Lemmylevni's Vulkan bridge has no matching delayed guides outside a terminal Present.
+inline constexpr bool bridge_allows(uint32_t mode, bool terminal, uint32_t passes, bool interleaved, bool exports_first) {
+    return mode <= 3 && !interleaved && !exports_first && (mode_uni(mode) || terminal) &&
+           (mode_whole(mode) || passes == 1);
+}
+
 // When a frame reuse stage last ran on any route (the Vulkan stage, the D3D12 Direct one: a frame recorded; steady clock ms,
 // 0: never). FidelityFX frame generation's frame pacing is tuned only while frame reuse runs (nr_ffx_pacing.hpp).
 inline std::atomic<int64_t> ran_at_ms{0};

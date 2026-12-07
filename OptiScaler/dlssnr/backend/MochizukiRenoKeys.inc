@@ -198,9 +198,6 @@ MZR_F(MochizukiRenoFastHybridFine, 1.0f, 0.0f, 2.0f, 2, "Hybrid fine detail", re
 MZR_F(MochizukiRenoFastEditStrength, 2.0f, 0.0f, 4.0f, 2, "Edit strength", reno_fast_edit_strength,
       "Edit strength's multiplier on the network's change, in stops of the look's edit.")
 
-MZR_B(MochizukiFrameReuse, false, 0, 1, 9, "Kare yeniden kullanımı (deneysel)", reno_frame_reuse,
-      "Mochizuki Frame Reuse. Hareket vektörü gerekir. Çift yönlü modlar yalnızca FG kapalı ve Present yerleşiminde çalışır.")
-MZR_U(MochizukiFrameReuseMode, 0u, 0, 3, 9, "Kare yeniden kullanım modu", reno_frame_reuse_mode,
-      "Çift yönlü modlar görüntüyü 1 veya 2 kare geciktirir. Tek yönlü modlar görüntüyü geciktirmez.")
-MZR_U(MochizukiFrameReuseFrames, 1u, 1, 7, 9, "Yeniden kullanılan kare", reno_frame_reuse_frames,
-      "Tek yönlü modlarda iki NR çalışması arasındaki kare sayısı.")
+MZR_B(MochizukiFrameReuse, false, 0, 1, 9, "Frame Reuse (experimental)", reno_frame_reuse, "")
+MZR_U(MochizukiFrameReuseMode, 0u, 0, 3, 9, "Frame Reuse mode", reno_frame_reuse_mode, "")
+MZR_U(MochizukiFrameReuseFrames, 1u, 1, 7, 9, "Reused frames", reno_frame_reuse_frames, "")

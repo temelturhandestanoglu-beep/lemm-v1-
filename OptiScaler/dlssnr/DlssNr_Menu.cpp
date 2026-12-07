@@ -332,8 +332,6 @@ static bool RenoChoice(std::string_view key, const char* label, int* v, int lo, 
         { "MochizukiRenoSourceEncoding", "From the format\0SDR\0Linear\0PQ\0" },
         { "MochizukiRenoFeedMode", "Auto\0Content meter\0Game exposure\0" },
         { "MochizukiRenoNormGovernor", "Off\0Slew\0Stable\0" },
-        { "MochizukiFrameReuseMode",
-          "Çift yönlü (bölünmüş)\0Tek yönlü (bölünmüş)\0Tek yönlü (tek kare)\0Çift yönlü (tek kare)\0" },
         { "MochizukiRenoPassesMode", "Legacy\0Fast\0" },
         { "MochizukiRenoFastMethod", "Extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0" },
     };
@@ -1468,7 +1466,27 @@ void RenderMenu(Config* config, float menuResScale)
             {
                 ScopedIndent indent {};
                 MochizukiRenoGroup(config, 1);
-                MochizukiRenoGroup(config, 9);
+                bool reuse = config->MochizukiFrameReuse.value_or_default();
+                if (ImGui::Checkbox("Frame Reuse (experimental)", &reuse))
+                    config->MochizukiFrameReuse = reuse;
+                HelpMarker("Motion vectors required. Bidirectional modes require Present placement without frame "
+                           "generation or the temporal stabilizer.");
+                if (reuse)
+                {
+                    int mode = int(std::min(config->MochizukiFrameReuseMode.value_or_default(), 3u));
+                    if (ImGui::Combo("Frame Reuse mode", &mode,
+                                     "Bidirectional (split)\0Unidirectional (split)\0Unidirectional (single "
+                                     "frame)\0Bidirectional (single frame)\0"))
+                        config->MochizukiFrameReuseMode = uint32_t(mode);
+                    if (mode == 1 || mode == 2)
+                    {
+                        int frames = int(std::clamp(config->MochizukiFrameReuseFrames.value_or_default(), 1u, 7u));
+                        if (ImGui::SliderInt("Reused frames", &frames, 1, 7))
+                            config->MochizukiFrameReuseFrames = uint32_t(frames);
+                    }
+                    if (mode == 0 || mode == 1)
+                        HelpMarker("Split modes require one NR pass.");
+                }
                 bool styleGrade = config->MochizukiStyleGrade.value_or_default();
                 if (ImGui::Checkbox("Style grade", &styleGrade))
                     config->MochizukiStyleGrade = styleGrade;

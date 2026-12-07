@@ -4573,11 +4573,12 @@ struct Session
         const uint32_t mode = rs.frame_reuse_mode;
         const bool uni = mode_uni(mode);
         const bool whole = mode_whole(mode);
-        const bool enabled = vk.frameReuseShaders && job.reuseGuidesValid && rs.frame_reuse && rs.nr_enabled &&
-                             job.controls.enabled && job.controls.apply_model && frame.motion.image && !job.firstPass &&
-                             (uni || job.terminalImage) && !(rs.passes_mode == 1 && rs.fast_method == 0) &&
-                             (whole || nr::renodx::stack_passes(rs) == 1) &&
-                             Stage::supports(frame.colour.format, frame.output.format);
+        const bool interleaved = rs.passes_mode == 1 && rs.fast_method == 0;
+        const bool enabled =
+            vk.frameReuseShaders && job.reuseGuidesValid && rs.frame_reuse && rs.nr_enabled && job.controls.enabled &&
+            job.controls.apply_model && frame.motion.image &&
+            bridge_allows(mode, job.terminalImage, nr::renodx::stack_passes(rs), interleaved, job.firstPass) &&
+            Stage::supports(frame.colour.format, frame.output.format);
 
         std::optional<ProductRuntime::ReuseKey> key;
         if (enabled)

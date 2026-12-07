@@ -6,6 +6,17 @@
 
 int main() {
     using namespace nr::frame_reuse;
+    static_assert(bridge_allows(0, true, 1, false, false));
+    static_assert(bridge_allows(1, false, 1, false, false));
+    static_assert(bridge_allows(2, false, 3, false, false));
+    static_assert(bridge_allows(3, true, 3, false, false));
+    static_assert(!bridge_allows(0, false, 1, false, false));
+    static_assert(!bridge_allows(3, false, 1, false, false));
+    static_assert(!bridge_allows(1, true, 2, false, false));
+    static_assert(!bridge_allows(2, true, 1, true, false));
+    static_assert(!bridge_allows(2, true, 1, false, true));
+    static_assert(!bridge_allows(4, true, 1, false, false));
+
     for (uint32_t mode = 0; mode < 4; ++mode) {
         assert(mode_uni(mode) == (mode == 1 || mode == 2));
         assert(mode_whole(mode) == (mode == 2 || mode == 3));
