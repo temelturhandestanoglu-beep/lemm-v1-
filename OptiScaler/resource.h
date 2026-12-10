@@ -31,9 +31,9 @@
 // upstream's latest release, and they are the DLL's file version.
 #define VER_FORK_VERSION "0.7.2"
 // Lemmylevni 2.0: OpenNR v0.7.2 with F5 motion and Daniel NeuralHub v0.10.0-pre.1 (dlssnr/daniel010).
-#define VER_LEMMYLEVNI_VERSION "2.0.6"
+#define VER_LEMMYLEVNI_VERSION "2.1.0"
 #ifndef VER_FORK_TAG
-#define VER_FORK_TAG "-opennr+lemmylevni-2.0.6"
+#define VER_FORK_TAG "-opennr+lemmylevni-2.1.0"
 #endif
 
 #define VER_FILE_VERSION VER_MAJOR_VERSION, VER_MINOR_VERSION, VER_HOTFIX_VERSION, VER_BUILD_NUMBER

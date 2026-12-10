@@ -1,4 +1,4 @@
-# Lemmylevni 2.0.6 (deneysel, OpenNR 0.7.2 tabanı)
+# Lemmylevni 2.1.0 (deneysel, OpenNR 0.7.2 tabanı)
 
 ## Kurulum
 
@@ -16,7 +16,12 @@ Mevcut bir kuruluma yalnız modelleri eklemek ya da bozuk modelleri onarmak içi
 
 Daniel 0.10 için NeuralHub ayrıca gerekir.
 
-## Bu sürümde değişenler (2.0.5'e göre)
+## Bu sürümde değişenler (2.0.6 Stable Base'e göre)
+
+- Geliştirme sürümü. Oyunda çalışan davranış 2.0.6 ile aynı; yalnız sürüm numarası değişti.
+- 2.0.6 Stable Base `kaynak/2.0.6-stable-base` dalında donduruldu. Sorun olursa 2.0.6 Tam paketine dönülür.
+
+## 2.0.6'da değişenler (2.0.5'e göre)
 
 - Düzeltme: 2.0.5 kurulumu gerçek NVIDIA dosyalarını "dosya nvngx_dlssg.dll değil (OriginalFilename: CL ...)" diyerek reddediyordu. NVIDIA bu alana dosya adı değil derleme numarası yazıyor; ad artık dosya adından denetleniyor. Başka değişiklik yok.
 

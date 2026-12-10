@@ -1,8 +1,10 @@
-name: Lemmylevni 2.0 derleme, test ve paket
-# OpenNR v0.7.2 tabanli Lemmylevni 2.0. Yalniz bu dalda calisir. Taslak surum hazirlar, yayimlamaz.
+name: Lemmylevni 2.1 derleme, test ve paket
+# Lemmylevni 2.1 (taban: 2.0.6 Stable Base, kaynak/2.0.6-stable-base). Yalniz bu dalda calisir.
+# Her push derler, test eder, tam paketi 2.0.6 ile karsilastirir ve raporu is ozetine yazar.
+# Taslak surum yalniz commit mesajinda [taslak] varsa hazirlanir; hicbir zaman yayimlamaz.
 on:
   push:
-    branches: ['work/lemmylevni-2.0']
+    branches: ['work/lemmylevni-2.1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -271,24 +273,24 @@ jobs:
       - name: Paket (OpenNR PACKAGE_RELEASE)
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.0.6-lemmylevni -Name Lemmylevni-2.0.6
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.0-lemmylevni -Name Lemmylevni-2.1.0
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.0.6.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.0.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.0.6.zip
+            dist/Lemmylevni-2.1.0.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
 
   # The full installer: the CI package plus the two Mochizuki models taken byte for byte from the previous full
-  # installer (2.0.5 draft), audited against it, installed by the Turkish installer, and put on a DRAFT release.
+  # installer (2.0.6 Stable Base draft), audited against it, installed by the Turkish installer, and put on a DRAFT release.
   # The models never go into git or a CI artifact. A published release or a draft this job did not make is never
-  # changed; 2.0.0 to 2.0.5 are only read. Publishing is a manual step on GitHub.
+  # changed; 2.0.0 to 2.0.6 are only read. Publishing is a manual step on GitHub.
   tam-paket:
     needs: [testler, build, mochizuki-kaynak, open-runtimes]
     runs-on: windows-2022
@@ -298,11 +300,15 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      ONCEKI_ETIKET: lemmylevni-2.0.5
-      ONCEKI_ZIP: Lemmylevni-2.0.5-Tam-Kurulum.zip
-      ONCEKI_SHA: 5687ae98bdeb2d884920ad4716afd9d9dbad9d634e9e5bee242c7c08e457c8d1
-      ETIKET: lemmylevni-2.0.6
-      AD: Lemmylevni-2.0.6
+      ONCEKI_ETIKET: lemmylevni-2.0.6
+      ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
+      ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
+      ONCEKI_SURUM: 2.0.6-lemmylevni
+      YENI_SURUM: 2.1.0-lemmylevni
+      ETIKET: lemmylevni-2.1.0
+      AD: Lemmylevni-2.1.0
+      BASLIK: 'Lemmylevni 2.1.0 (taban: 2.0.6 Stable Base)'
+      TASLAK: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[taslak]') }}
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
     steps:
@@ -315,7 +321,7 @@ jobs:
         with:
           name: open-runtimes
           path: ${{ runner.temp }}/open-runtimes
-      - name: Onceki tam paketi (2.0.5) REST ile al ve dogrula
+      - name: Onceki tam paketi (2.0.6 Stable Base) REST ile al ve dogrula
         shell: bash
         run: |
           set -euo pipefail
@@ -331,13 +337,14 @@ jobs:
           export aid
           tries bash -c 'gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/onceki.zip" && echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -' 
           echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -
-      - name: Tam paketi olustur ve 2.0.5 ile karsilastir
+      - name: Tam paketi olustur ve 2.0.6 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
-          python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" 2.0.5-lemmylevni 2.0.6-lemmylevni "$RUNNER_TEMP/karsilastirma.md"
+          python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
+          { printf '## Tam paket: 2.0.6 Stable Base ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
         shell: pwsh
         run: |
@@ -346,7 +353,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Taslak surumu hazirla (yayimlamaz)
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ env.TASLAK == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -368,16 +375,16 @@ jobs:
           done < "$RUNNER_TEMP/existing.tsv"
           sum="$(cut -d' ' -f1 < <(grep "$AD-Tam-Kurulum.zip" "$out/SHA256SUMS.txt"))"
           { cat lemmylevni/OKU.md
-            printf '\n## Paket denetimi (CI, 2.0.5 tam paketiyle karşılaştırma)\n\n'
+            printf '\n## Paket denetimi (CI, 2.0.6 Stable Base tam paketiyle karşılaştırma)\n\n'
             cat "$RUNNER_TEMP/karsilastirma.md"
             printf '\nKaynak commit `%s`. [Derleme kaydı](%s/%s/actions/runs/%s)\n\n`%s-Tam-Kurulum.zip` SHA-256 `%s`\n\n%s\n' \
               "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$AD" "$sum" "$marker"
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-            --title 'Lemmylevni 2.0.6 (OpenNR 0.7.2 tabanı, OpenFG 0.1.1 ve OpenSR 0.1.2)' --notes-file "$RUNNER_TEMP/notes.md" \
+            --title "$BASLIK" --notes-file "$RUNNER_TEMP/notes.md" \
             "$out/$AD-Tam-Kurulum.zip" "$out/$AD-Kaynak.zip" "$out/$AD-OKU.md" "$out/SHA256SUMS.txt"
       - name: Taslak dosyalarini REST ile indir ve dogrula
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ env.TASLAK == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -392,8 +399,8 @@ jobs:
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$dl/$name"
           done < "$RUNNER_TEMP/assets.tsv"
           (cd "$dl" && sha256sum -c SHA256SUMS.txt)
-          python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$dl/$AD-Tam-Kurulum.zip" 2.0.5-lemmylevni 2.0.6-lemmylevni "$RUNNER_TEMP/indirilen.md"
-          for t in lemmylevni-2.0.0 lemmylevni-2.0.1 lemmylevni-2.0.2 lemmylevni-2.0.3 lemmylevni-2.0.4 lemmylevni-2.0.5; do
+          python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$dl/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/indirilen.md"
+          for t in lemmylevni-2.0.0 lemmylevni-2.0.1 lemmylevni-2.0.2 lemmylevni-2.0.3 lemmylevni-2.0.4 lemmylevni-2.0.5 lemmylevni-2.0.6; do
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$t\") | [.tag_name,.draft,(.assets|length)] | @tsv"
           done
           echo "Taslak: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases (id $id)"

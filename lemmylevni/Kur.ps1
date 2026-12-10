@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Lemmylevni 2.0.6 kurulumu (OpenNR v0.7.2 tabanı).
+  Lemmylevni 2.1.0 kurulumu (OpenNR v0.7.2 tabanı).
 .DESCRIPTION
   KUR.bat'e çift tıklayın ya da: Kur.ps1 -OyunKlasoru 'D:\Oyunlar\Black Ops II'
   - 32-bit oyun (D3D9, D3D10, D3D11, OpenGL): oyunun yanına 32-bit köprü (x86\dxgi.dll, d3d9.dll ya da
@@ -139,7 +139,7 @@ function NeuralHub010Bul([string]$oyun) {
 
 # --- Paket ---
 Yaz ''
-Yaz 'Lemmylevni 2.0.6 kurulumu (OpenNR v0.7.2 tabanı)' 'Cyan'
+Yaz 'Lemmylevni 2.1.0 kurulumu (OpenNR v0.7.2 tabanı)' 'Cyan'
 $gerekli = @('OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'dlssnr-amd\shaders\frame-reuse\guides.spv', 'x86\OptiScalerDx9Host.exe', 'x86\dxgi.dll', 'x86\d3d9.dll',
              'x86\opengl32.dll', 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll',
              'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll.sha256')
@@ -411,7 +411,7 @@ if (Test-Path -LiteralPath $kayit -PathType Leaf) {
     }
 }
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
-$icerik = @("# Lemmylevni 2.0.6 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
+$icerik = @("# Lemmylevni 2.1.0 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" })
 [IO.File]::WriteAllLines($kayit, $icerik, [Text.UTF8Encoding]::new($false))
