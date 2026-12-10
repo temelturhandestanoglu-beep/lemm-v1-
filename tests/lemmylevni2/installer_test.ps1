@@ -37,6 +37,9 @@ Check ((Hash (Join-Path $game 'dxgi.dll')) -eq (Hash $x86)) 'proxy dxgi.dll besi
 Check ((Hash (Join-Path $h 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler64\OptiScaler.dll'
 Check ((Hash (Join-Path $h 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x86 host gets matching Mochizuki runtime'
 Check (@(Get-ChildItem (Join-Path $h 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x86 host gets all Frame Reuse shaders'
+foreach ($m in @('dlssnr.bin', 'dlssnr-small.bin')) {
+    Check ((Hash (Join-Path $h "dlssnr-amd\$m")) -eq (Hash (Join-Path $Package "dlssnr-amd\$m"))) "x86 host gets the packaged model $m"
+}
 Check (Test-Path (Join-Path $h 'OptiScalerDx9Host.exe')) 'OptiScaler64\OptiScalerDx9Host.exe'
 $carrier = Join-Path $h 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
 Check ((Test-Path $carrier) -and (Test-Path ($carrier + '.sha256'))) 'Daniel 0.10 carrier and sidecar under OptiScaler64\OptiScaler'
@@ -84,6 +87,9 @@ $rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', '
 Check ($rc -eq 0) 'x64 installer exit 0'
 Check ((Hash (Join-Path $game64 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x64 game gets matching Mochizuki runtime'
 Check (@(Get-ChildItem (Join-Path $game64 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x64 game gets all Frame Reuse shaders'
+foreach ($m in @('dlssnr.bin', 'dlssnr-small.bin')) {
+    Check ((Hash (Join-Path $game64 "dlssnr-amd\$m")) -eq (Hash (Join-Path $Package "dlssnr-amd\$m"))) "x64 game gets the packaged model $m"
+}
 Check ((Ini (Join-Path $game64 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'Mochizuki selected'
 
 $model64 = Join-Path $game64 'dlssnr-amd\dlssnr.bin'

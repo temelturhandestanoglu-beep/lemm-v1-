@@ -563,7 +563,7 @@ Copy-Item -LiteralPath ($carrier + '.sha256') -Destination $carrierDir -Force
 Copy-Item -LiteralPath (Join-Path $root 'OptiScaler/legacy_motion/LICENSE') -Destination (Join-Path $stage 'Licenses/F5_LICENSE.txt') -Force
 Copy-Item -LiteralPath (Join-Path $root 'OptiScaler/legacy_motion/NOTICE.txt') -Destination (Join-Path $stage 'Licenses/F5_NOTICE.txt') -Force
 $lemmy = Join-Path $root 'lemmylevni'
-foreach ($name in @('KUR.bat', 'Kur.ps1', 'KALDIR.bat', 'Kaldir.ps1', 'OKU.md')) {
+foreach ($name in @('KUR.bat', 'Kur.ps1', 'KALDIR.bat', 'Kaldir.ps1', 'OKU.md', 'MOCHIZUKI-ONAR.bat', 'ONAR.ps1')) {
     $from = Join-Path $lemmy $name
     if (!(Test-Path -LiteralPath $from -PathType Leaf)) { throw "Missing $from" }
     Copy-Item -LiteralPath $from -Destination (Join-Path $stage $name) -Force

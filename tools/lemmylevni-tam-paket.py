@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Lemmylevni full installer: assemble it from the CI package and audit it against the previous full installer.
+
+    lemmylevni-tam-paket.py assemble CI_ZIP PREVIOUS_TAM_ZIP OUT_ZIP
+    lemmylevni-tam-paket.py compare  PREVIOUS_TAM_ZIP NEW_TAM_ZIP OLD_VERSION NEW_VERSION REPORT_MD
+
+The CI package (tools/PACKAGE_RELEASE.ps1) refuses model weights. The full installer is that package plus the two
+Mochizuki models, taken byte for byte from the previous full installer and checked against the SHA-256 values that
+Kur.ps1 and ONAR.ps1 pin. The models are never in git and never in a CI artifact; this runs inside the job that
+uploads the draft.
+
+compare fails when:
+- a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer (upstream
+  v0.1.1-alpha-hotfix changed no shader, build script or data),
+- a frame generation binary (OptiScaler/*fg*, *framegeneration*, *xell*) or any prebuilt OptiScaler/ dependency
+  differs,
+- OptiScaler.ini differs other than the product version,
+- a required file is missing, a forbidden file is present, or the inner SHA256SUMS.txt does not verify.
+"""
+import hashlib
+import re
+import sys
+import zipfile
+
+MODELS = {
+    'dlssnr-amd/dlssnr.bin': '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd',
+    'dlssnr-amd/dlssnr-small.bin': '7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33',
+}
+REQUIRED = ['OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'LmxxfNrRuntime.dll', 'KUR.bat', 'Kur.ps1',
+            'KALDIR.bat', 'Kaldir.ps1', 'OKU.md', 'MOCHIZUKI-ONAR.bat', 'ONAR.ps1', 'Setup.ps1', 'SHA256SUMS.txt',
+            'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
+            'OptiScaler/Daniel010/amd_fidelityfx_dx12.dll', 'Licenses/F5_LICENSE.txt', 'Licenses/Mochizuki-LICENSE.txt',
+            'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv'] + list(MODELS)
+FORBIDDEN = re.compile(r'(?i)(^|/)(nvngx[^/]*\.dll|neuralhub[^/]*|dlssnr_amd_pass[^/]*\.dll|dlssnr_on_amd_weights\.bin|'
+                       r'version(-[0-9.]+)?\.dll)$|(^|/)dlssnr_amd_host/')
+FG = re.compile(r'(?i)(fg|framegeneration|xell|reflex|antilag)[^/]*\.dll$')
+# Built in CI from this repository: expected to change between builds.
+BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|LmxxfNrRuntime\.dll|x86/.*|'
+                   r'OptiScaler/Daniel010/.*|SHA256SUMS\.txt|OKU\.md|README\.md|Kur\.ps1|Setup\.ps1|'
+                   r'Uninstall_OptiScaler_NR\.ps1)$')
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def files(z):
+    return {i.filename: i for i in z.infolist() if not i.filename.endswith('/')}
+
+
+def assemble(ci_zip, old_zip, out_zip):
+    with zipfile.ZipFile(old_zip) as old:
+        models = {}
+        for name, want in MODELS.items():
+            data = old.read(name)
+            if sha(data) != want:
+                sys.exit(f'{name}: previous full installer has {sha(data)}, expected {want}')
+            models[name] = data
+    with zipfile.ZipFile(ci_zip) as ci, zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as out:
+        names = files(ci)
+        clash = [n for n in MODELS if n in names]
+        if clash:
+            sys.exit(f'CI package already holds {clash}: PACKAGE_RELEASE.ps1 must refuse models')
+        contents = {n: ci.read(n) for n in names if n != 'SHA256SUMS.txt'}
+        contents.update(models)
+        sums = ''.join(f'{sha(contents[n]).upper()} *{n}\n' for n in sorted(contents))
+        contents['SHA256SUMS.txt'] = sums.encode('utf-8')
+        for n in sorted(contents):
+            out.writestr(n, contents[n])
+    print(f'{out_zip}: {len(contents)} files, models {", ".join(MODELS)} added')
+
+
+def compare(old_zip, new_zip, old_ver, new_ver, report):
+    problems, lines = [], []
+    with zipfile.ZipFile(old_zip) as old, zipfile.ZipFile(new_zip) as new:
+        a, b = files(old), files(new)
+        for n in REQUIRED:
+            if n not in b:
+                problems.append(f'missing: {n}')
+        for n in b:
+            if FORBIDDEN.search(n):
+                problems.append(f'forbidden: {n}')
+        reuse = [n for n in b if n.startswith('dlssnr-amd/shaders/frame-reuse/') and n.endswith('.spv')]
+        if len(reuse) != 32:
+            problems.append(f'{len(reuse)} Frame Reuse shaders, expected 32')
+        dll = new.read('MochizukiNrRuntime.dll')
+        if dll[:2] != b'MZ' or dll[dll.find(b'PE\0\0') + 4:dll.find(b'PE\0\0') + 6] != b'\x64\x86':
+            problems.append('MochizukiNrRuntime.dll is not an x64 PE')
+        for n, want in MODELS.items():
+            if n in b and sha(new.read(n)) != want:
+                problems.append(f'{n}: wrong model')
+        # Inner checksum list.
+        listed = {}
+        for row in new.read('SHA256SUMS.txt').decode('utf-8').splitlines():
+            h, _, p = row.partition(' *')
+            listed[p] = h.lower()
+        for n in b:
+            if n != 'SHA256SUMS.txt' and listed.get(n) != sha(new.read(n)):
+                problems.append(f'SHA256SUMS.txt does not verify {n}')
+        if set(listed) != set(b) - {'SHA256SUMS.txt'}:
+            problems.append('SHA256SUMS.txt lists files the ZIP does not hold')
+        added = sorted(set(b) - set(a))
+        removed = sorted(set(a) - set(b))
+        same, changed = [], []
+        for n in sorted(set(a) & set(b)):
+            (same if old.read(n) == new.read(n) else changed).append(n)
+        for n in changed:
+            if n.startswith('dlssnr-amd/'):
+                problems.append(f'dlssnr-amd changed: {n}')
+            elif FG.search(n):
+                problems.append(f'frame generation binary changed: {n}')
+            elif n.startswith('OptiScaler/') and not BUILT.match(n):
+                problems.append(f'prebuilt dependency changed: {n}')
+        for n in removed:
+            if n.startswith('dlssnr-amd/') or FG.search(n):
+                problems.append(f'removed: {n}')
+        ini_old = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
+        ini_new = new.read('OptiScaler.ini').decode('utf-8')
+        if ini_old != ini_new:
+            problems.append('OptiScaler.ini differs from the previous full installer beyond the version')
+        dl = [n for n in b if n.startswith('dlssnr-amd/')]
+        fg = sorted(n for n in b if FG.search(n))
+        lines += [
+            f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
+            f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
+            f'{"evet" if not [n for n in changed if n.startswith("dlssnr-amd/")] else "HAYIR"} '
+            f'(iki model, {len(reuse)} Frame Reuse shader, ağ/RenoDX shader, ACO kayıtları)',
+            f'- Kare üretimi dosyaları ({len(fg)}) birebir aynı: '
+            f'{"evet" if not [n for n in changed if FG.search(n)] else "HAYIR"}: ' + ', '.join(f'`{n}`' for n in fg),
+            f'- `OptiScaler.ini` sürüm satırı dışında aynı: {"evet" if ini_old == ini_new else "HAYIR"}',
+            '- Değişenler: ' + (', '.join(f'`{n}`' for n in changed) or 'yok'),
+            '- Eklenenler: ' + (', '.join(f'`{n}`' for n in added) or 'yok'),
+            '- Çıkanlar: ' + (', '.join(f'`{n}`' for n in removed) or 'yok'),
+        ]
+    text = '\n'.join(lines) + '\n'
+    if problems:
+        text += '\nSORUNLAR:\n' + '\n'.join(f'- {p}' for p in problems) + '\n'
+    open(report, 'w', encoding='utf-8').write(text)
+    print(text)
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 5 and sys.argv[1] == 'assemble':
+        assemble(*sys.argv[2:])
+    elif len(sys.argv) == 7 and sys.argv[1] == 'compare':
+        sys.exit(compare(*sys.argv[2:]))
+    else:
+        sys.exit(__doc__)
