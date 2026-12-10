@@ -11,6 +11,7 @@ read DIR's sources and package scripts.
 the OpenNR v0.7.1 import and green on Lemmylevni 2.0.
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -320,9 +321,44 @@ def check_opennr072_picks(root):
     return None
 
 
+def check_frame_reuse_anchor(root):
+    """Mochizuki Frame Reuse: the network's history and its motion start from the same frame on every path our host
+    can take (frame_reuse_anchor/anchor_test.cpp runs the real stage on a Vulkan stub), and the stage's own restarts
+    that would break that stay out of reach (the host never records on a compute-only list, never hands the stage a
+    submit_now, its network never reports failure)."""
+    core = root / 'third_party/mochizuki/windows/src/core'
+    if not (core / 'nr_frame_reuse.cpp').is_file():
+        return 'no Frame Reuse stage'
+    host = read(root, 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp') or ''
+    for bad, why in [('ComputeOnly', 'records NR on a compute-only list'), ('submit_now', 'hands the stage submit_now'),
+                     ('failed_calls', 'lets the network report failure')]:
+        if bad in host:
+            return f'the host {why}: the stage would restart without resetting the network (see anchor_test.cpp)'
+    if 'if (!result.ok)\n                resetPending = true;' not in host:
+        return 'the host does not reset the next job after a Frame Reuse recording that is not ok'
+    headers = os.environ.get('LEMMYLEVNI_VULKAN_HEADERS', '')
+    if not (Path(headers) / 'vulkan/vulkan_core.h').is_file():
+        return 'LEMMYLEVNI_VULKAN_HEADERS does not point at Vulkan-Headers/include'
+    d = HERE / 'frame_reuse_anchor'
+    with tempfile.TemporaryDirectory() as work:
+        exe = Path(work) / 'anchor.bin'
+        built = subprocess.run(CXX + ['-Wno-unused-variable', '-Wno-sign-compare', '-Wno-missing-field-initializers',
+                                      '-I', headers, '-I', str(core), '-I', str(d), str(d / 'anchor_test.cpp'),
+                                      str(core / 'nr_frame_reuse.cpp'), str(d / 'vk_stub.cpp'), '-o', str(exe),
+                                      '-lpthread'], capture_output=True, text=True)
+        if built.returncode:
+            return 'build failed:\n' + built.stderr[-3000:]
+        ran = subprocess.run([str(exe)], capture_output=True, text=True, timeout=600)
+        lines = [l for l in ran.stdout.splitlines() if not l.startswith('[nr]')]
+        if ran.returncode:
+            return 'mismatch:\n' + '\n'.join(lines)[-4000:]
+        print('\n'.join('    ' + l for l in lines))
+    return None
+
+
 STATIC = [check_vcxproj, check_f5_sources, check_present_wiring, check_upscaler_guard, check_hooks,
           check_backend_proof, check_package, check_installer, check_menu_turkish, check_config, check_legacy_frame_reuse,
-          check_fg_preserved, check_mochizuki_hotfix, check_opennr072_picks]
+          check_fg_preserved, check_mochizuki_hotfix, check_opennr072_picks, check_frame_reuse_anchor]
 
 
 def main():
