@@ -549,6 +549,12 @@ foreach ($pair in @(@('exports/dx9-x86/d3d9.dll', 'd3d9.dll'), @('exports/dxgi-x
     }
     Copy-Item -LiteralPath $from -Destination (Join-Path $x86Dir $pair[1]) -Force
 }
+# Lemmylevni 2.1: kare kaydı sürümü (tools\build-kare-kaydi-x86.cmd), isteğe bağlı; KUR.bat sorar.
+$kayit = Join-Path $root 'exports/dx9-x86-kayit/d3d9.dll'
+if (Test-Path -LiteralPath $kayit -PathType Leaf) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $x86Dir 'kare-kaydi') | Out-Null
+    Copy-Item -LiteralPath $kayit -Destination (Join-Path $x86Dir 'kare-kaydi/d3d9.dll') -Force
+}
 
 # Lemmylevni 2.0: the Daniel 0.10 copy adapter (tools\build-daniel010-carrier.cmd) beside the other dependencies, the
 # F5 licence and notice, and the Turkish installer and notes (lemmylevni\).

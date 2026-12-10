@@ -240,6 +240,9 @@ jobs:
       - name: 32-bit kopru (d3d9, dxgi, opengl32, OptiScalerDx9Host)
         shell: cmd
         run: call tools\build-dx9-x86.cmd
+      - name: Kare kaydi surumu (32-bit d3d9, istege bagli; normal kopru degismez)
+        shell: cmd
+        run: call tools\build-kare-kaydi-x86.cmd
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64

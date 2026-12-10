@@ -19,21 +19,18 @@ Daniel 0.10 için NeuralHub ayrıca gerekir.
 ## Bu sürümde değişenler (2.0.6 Stable Base'e göre)
 
 - Geliştirme sürümü. Oyunda çalışan davranış 2.0.6 ile aynı.
-- **Kare kaydı (yalnız 32-bit oyunlar: World at War, BO2 gibi):** Oyun içinde **Ctrl + F12**'ye basınca bir bip sesi
-  gelir ve oyunun sonraki 45 karesi kaydedilir (60 FPS'te yaklaşık 0,75 saniye). Yazma bitince ikinci bip gelir.
-  - Kareler NR'den ve kare üretiminden önceki, oyunun kendi görüntüsüdür.
-  - Klasör: oyun klasöründe `OptiScaler64\Lemmylevni-Kareler\<tarih-saat>`. İçinde 45 gri kare (`kare-000.png` ...),
-    bir renkli kare (`renk-000.png`) ve `bilgi.txt` var. Bir kayıt 1440p'de yaklaşık 15–25 MB.
-  - Tuşa basılmadıkça hiçbir şey yapmaz. Kayıt sırasında oyun bir an takılabilir (kopyalar okunurken).
-  - Amaç: hareket araştırması (N3). Kayıt klasörünü ZIP'leyip gönder.
-- **Kare kaydı B: renk + derinlik (yalnız 32-bit DirectX 9 oyunları: World at War gibi):** **Ctrl + F11**. Sonraki
-  30 karenin rengini ve derinliğini kaydeder; başlarken ve yazma bitince bip sesi gelir. Klasör adı `-derinlik` ile biter.
-  - **Oyunda kenar yumuşatma (Anti-Aliasing) kapalı olmalı.** Açıksa kayıt başlamaz, hata bip sesi gelir.
-  - Derinliği okuyabilmek için kayıt süresince oyunun derinlik tamponu geçici olarak okunabilen bir kopyayla
-    değiştirilir; kayıt bitince oyunun kendi tamponu geri konur. Kayıt sırasında oyun yavaşlar.
-  - Kayıttan sonra oyunda bir bozukluk görürsen (gölge, sis, siyah ekran) oyunu yeniden başlat ve bana yaz.
-  - Kayıt sırasında oyundaki görüş açısını (FOV) not et.
-  - Tuşa basılmadıkça hiçbir şey yapmaz.
+- **Kare kaydı sürümü (araştırma; yalnız 32-bit Direct3D 9 oyunları: World at War gibi):** `KUR.bat` Direct3D 9
+  köprüsünü kurarken "Kare kaydı sürümü kurulsun mu?" diye sorar. Varsayılan "Hayır": normal köprü kurulur, hiçbir şey
+  değişmez. "Evet" seçilirse oyun içinde iki tuş çalışır:
+  - **Ctrl + F12 (A, yalnız renk):** sonraki 45 karenin görüntüsü.
+  - **Ctrl + F11 (B, renk + derinlik):** sonraki 30 karenin görüntüsü ve derinliği. **Oyunda kenar yumuşatma
+    (Anti-Aliasing) kapalı olmalı**; açıksa kayıt başlamaz, hata bip sesi gelir. Derinliği okuyabilmek için kayıt
+    süresince oyunun derinlik tamponu okunabilen bir kopyayla değiştirilir, kayıt bitince geri konur.
+  - Başlarken ve yazma bitince bip sesi gelir. Kayıt sırasında oyun yavaşlar.
+  - Klasör: oyun klasöründe `OptiScaler64\Lemmylevni-Kareler\<tarih-saat>-renk` ya da `-derinlik`. Klasörü ZIP'leyip
+    gönder; kayıt sırasındaki görüş açısını (FOV) da yaz.
+  - Kayıttan sonra oyunda bozukluk görürsen (gölge, sis, siyah ekran) oyunu yeniden başlat ve bana yaz.
+  - Normal köprüye dönmek için `KUR.bat`'i yeniden çalıştırıp "Hayır" de.
 - 2.0.6 Stable Base `kaynak/2.0.6-stable-base` dalında donduruldu. Sorun olursa 2.0.6 Tam paketine dönülür.
 
 ## 2.0.6'da değişenler (2.0.5'e göre)

@@ -14,7 +14,6 @@ constexpr wchar_t LogName[] = L"dx9-x86.log", Section[] = L"Dx9X86", SurfaceName
                   PipePrefix[] = L"\\\\.\\pipe\\opti-dx9-x86-";
 }
 #include "bridge.h"
-#include "depth_capture9.h"
 
 namespace
 {
@@ -262,7 +261,6 @@ bool Bridged(IDirect3DDevice9* game, IDirect3DSwapChain9* chain, HWND target, co
         return false;
     }
     inPresent = true;
-    derinlik::OnPresent(game, back.Get()); // Lemmylevni kare kaydı B (Ctrl+F11); basılmadıkça hiçbir şey yapmaz
     const bool done = bridge.Present(game, back.Get(), source, dest);
     inPresent = false;
     if (!done)
@@ -338,8 +336,6 @@ UINT Prepare(D3DPRESENT_PARAMETERS* params, bool& borderless)
 void PrepareReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params)
 {
     std::lock_guard guard(lock);
-    if (device == derinlik::state.device)
-        derinlik::Stop("oyun aygıtı sıfırlandı (Reset)");
     if (device == bridge.device)
         bridge.Drop();
     bool borderless = false;

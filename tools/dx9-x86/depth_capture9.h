@@ -1,6 +1,7 @@
-// Lemmylevni kare kaydı B: renk + derinlik, yalnız D3D9 (32-bit). proxy.cpp içinde, bridge.h'den sonra dahil edilir.
+// Lemmylevni kare kaydı, yalnız D3D9 (32-bit), ayrı d3d9.dll sürümü (proxy_kayit.cpp; KUR.bat'te isteğe bağlı).
 //
-// Ctrl+F11 oyunun sonraki 30 karesinin rengini ve derinliğini kaydeder (N3 hareket araştırması). D3D9'da derinlik
+// A: Ctrl+F12 oyunun sonraki 45 karesinin rengini kaydeder.
+// B: Ctrl+F11 oyunun sonraki 30 karesinin rengini ve derinliğini kaydeder (N3 hareket araştırması). D3D9'da derinlik
 // tamponu okunamaz; okunabilmesi için kayıt süresince oyunun ana derinlik tamponunun yerine aynı boyutta bir INTZ
 // dokusu konur (AMD ve NVIDIA sürücülerinin desteklediği, gölgelendiriciden okunabilen derinlik biçimi; 24-bit
 // derinlik + 8-bit stencil). Oyun o dokuya yazar; Present'te doku bir gölgelendiriciyle R32F hedefe çizilip okunur.
@@ -25,7 +26,7 @@ namespace
 namespace derinlik
 {
 constexpr D3DFORMAT INTZ = static_cast<D3DFORMAT>(MAKEFOURCC('I', 'N', 'T', 'Z'));
-constexpr uint32_t Count = 30;
+constexpr uint32_t CountA = 45, CountB = 30;
 
 using SetDS = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, IDirect3DSurface9*);
 using GetDS = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, IDirect3DSurface9**);
@@ -35,7 +36,8 @@ GetDS getDS = nullptr;
 struct State
 {
     IDirect3DDevice9* device = nullptr;
-    bool active = false, keyDown = false;
+    bool active = false, keyDownA = false, keyDownB = false, depthMode = false;
+    uint32_t count = 0;
     uint32_t frame = 0, saved = 0;
     UINT width = 0, height = 0;
     ComPtr<IDirect3DSurface9> original;      // oyunun derinlik tamponu
@@ -78,12 +80,12 @@ void Stop(const char* why)
     if (!s.active)
         return;
     ComPtr<IDirect3DSurface9> current;
-    if (getDS && SUCCEEDED(getDS(s.device, &current)) && current.Get() == s.ours.Get())
+    if (s.depthMode && getDS && SUCCEEDED(getDS(s.device, &current)) && current.Get() == s.ours.Get())
         setDS(s.device, s.original.Get());
     s.active = false;
     s.ours.Reset(), s.intz.Reset(), s.original.Reset();
     s.depthRt.Reset(), s.depthSys.Reset(), s.colorRt.Reset(), s.colorSys.Reset();
-    Log("kare kaydı (derinlik) bitti: %s, %u kare", why, s.saved);
+    Log("kare kaydı (%s) bitti: %s, %u kare", s.depthMode ? "derinlik" : "renk", why, s.saved);
 }
 
 bool Png(const std::filesystem::path& path, const void* data, UINT w, UINT h, UINT stride, REFWICPixelFormatGUID pixel)
@@ -131,7 +133,7 @@ bool CompileShader(IDirect3DDevice9* device)
     return true;
 }
 
-bool Start(IDirect3DDevice9* device, IDirect3DSurface9* back)
+bool Start(IDirect3DDevice9* device, IDirect3DSurface9* back, bool depthMode)
 {
     auto& s = state;
     if (s.writer.joinable())
@@ -145,76 +147,98 @@ bool Start(IDirect3DDevice9* device, IDirect3DSurface9* back)
     }
     ComPtr<IDirect3DSurface9> original;
     D3DSURFACE_DESC ds {}, bb {};
-    if (FAILED(device->GetDepthStencilSurface(&original)) || !original || FAILED(original->GetDesc(&ds)) ||
-        FAILED(back->GetDesc(&bb)))
+    if (FAILED(back->GetDesc(&bb)))
+        return false;
+    const UINT hw = bb.Width / 2, hh = bb.Height / 2;
+    if (!depthMode)
+    {
+        if (FAILED(device->CreateRenderTarget(bb.Width, bb.Height, D3DFMT_A8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE,
+                                              &s.colorRt, nullptr)) ||
+            FAILED(device->CreateOffscreenPlainSurface(bb.Width, bb.Height, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM,
+                                                       &s.colorSys, nullptr)))
+        {
+            s.colorRt.Reset(), s.colorSys.Reset();
+            Log("kare kaydı (renk): dokular oluşturulamadı");
+            return false;
+        }
+        s.width = bb.Width, s.height = bb.Height;
+    }
+    else if (FAILED(device->GetDepthStencilSurface(&original)) || !original || FAILED(original->GetDesc(&ds)))
     {
         Log("kare kaydı (derinlik): oyunun ana derinlik tamponu yok");
         return false;
     }
-    if (ds.MultiSampleType != D3DMULTISAMPLE_NONE)
+    if (depthMode && ds.MultiSampleType != D3DMULTISAMPLE_NONE)
     {
         Log("kare kaydı (derinlik): derinlik tamponu çoklu örnekli (oyunda kenar yumuşatma açık); kapatıp tekrar dene");
         return false;
     }
-    D3DDEVICE_CREATION_PARAMETERS creation {};
-    ComPtr<IDirect3D9> api;
-    D3DDISPLAYMODE mode {};
-    if (FAILED(device->GetCreationParameters(&creation)) || FAILED(device->GetDirect3D(&api)) ||
-        FAILED(device->GetDisplayMode(0, &mode)) ||
-        FAILED(api->CheckDeviceFormat(creation.AdapterOrdinal, creation.DeviceType, mode.Format, D3DUSAGE_DEPTHSTENCIL,
-                                      D3DRTYPE_TEXTURE, INTZ)))
+    if (depthMode)
     {
-        Log("kare kaydı (derinlik): sürücü INTZ derinlik dokusu vermiyor");
-        return false;
-    }
-    if (!s.shader && !CompileShader(device))
-        return false;
-    s.width = ds.Width, s.height = ds.Height;
-    const UINT hw = bb.Width / 2, hh = bb.Height / 2;
-    if (FAILED(device->CreateTexture(ds.Width, ds.Height, 1, D3DUSAGE_DEPTHSTENCIL, INTZ, D3DPOOL_DEFAULT, &s.intz,
-                                     nullptr)) ||
-        FAILED(s.intz->GetSurfaceLevel(0, &s.ours)) ||
-        FAILED(device->CreateRenderTarget(hw, hh, D3DFMT_R32F, D3DMULTISAMPLE_NONE, 0, FALSE, &s.depthRt, nullptr)) ||
-        FAILED(device->CreateOffscreenPlainSurface(hw, hh, D3DFMT_R32F, D3DPOOL_SYSTEMMEM, &s.depthSys, nullptr)) ||
-        FAILED(device->CreateRenderTarget(bb.Width, bb.Height, D3DFMT_A8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE,
-                                          &s.colorRt, nullptr)) ||
-        FAILED(device->CreateOffscreenPlainSurface(bb.Width, bb.Height, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM,
-                                                   &s.colorSys, nullptr)))
-    {
-        s.ours.Reset(), s.intz.Reset(), s.depthRt.Reset(), s.depthSys.Reset(), s.colorRt.Reset(), s.colorSys.Reset();
-        Log("kare kaydı (derinlik): dokular oluşturulamadı");
-        return false;
-    }
-    // Kancalar ilk kayıtta kurulur; kayıt dışında çağrıları değiştirmez.
-    auto table = *reinterpret_cast<void***>(device);
-    Hook(&table[39], reinterpret_cast<void*>(HookSet), reinterpret_cast<void**>(&setDS));
-    Hook(&table[40], reinterpret_cast<void*>(HookGet), reinterpret_cast<void**>(&getDS));
-    if (!setDS || !getDS)
-    {
-        s.ours.Reset(), s.intz.Reset(), s.depthRt.Reset(), s.depthSys.Reset(), s.colorRt.Reset(), s.colorSys.Reset();
-        Log("kare kaydı (derinlik): derinlik çağrıları kancalanamadı");
-        return false;
+        D3DDEVICE_CREATION_PARAMETERS creation {};
+        ComPtr<IDirect3D9> api;
+        D3DDISPLAYMODE mode {};
+        if (FAILED(device->GetCreationParameters(&creation)) || FAILED(device->GetDirect3D(&api)) ||
+            FAILED(device->GetDisplayMode(0, &mode)) ||
+            FAILED(api->CheckDeviceFormat(creation.AdapterOrdinal, creation.DeviceType, mode.Format, D3DUSAGE_DEPTHSTENCIL,
+                                          D3DRTYPE_TEXTURE, INTZ)))
+        {
+            Log("kare kaydı (derinlik): sürücü INTZ derinlik dokusu vermiyor");
+            return false;
+        }
+        if (!s.shader && !CompileShader(device))
+            return false;
+        s.width = ds.Width, s.height = ds.Height;
+        if (FAILED(device->CreateTexture(ds.Width, ds.Height, 1, D3DUSAGE_DEPTHSTENCIL, INTZ, D3DPOOL_DEFAULT, &s.intz,
+                                         nullptr)) ||
+            FAILED(s.intz->GetSurfaceLevel(0, &s.ours)) ||
+            FAILED(device->CreateRenderTarget(hw, hh, D3DFMT_R32F, D3DMULTISAMPLE_NONE, 0, FALSE, &s.depthRt, nullptr)) ||
+            FAILED(device->CreateOffscreenPlainSurface(hw, hh, D3DFMT_R32F, D3DPOOL_SYSTEMMEM, &s.depthSys, nullptr)) ||
+            FAILED(device->CreateRenderTarget(bb.Width, bb.Height, D3DFMT_A8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE,
+                                              &s.colorRt, nullptr)) ||
+            FAILED(device->CreateOffscreenPlainSurface(bb.Width, bb.Height, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM,
+                                                       &s.colorSys, nullptr)))
+        {
+            s.ours.Reset(), s.intz.Reset(), s.depthRt.Reset(), s.depthSys.Reset(), s.colorRt.Reset(), s.colorSys.Reset();
+            Log("kare kaydı (derinlik): dokular oluşturulamadı");
+            return false;
+        }
+        // Kancalar ilk kayıtta kurulur; kayıt dışında çağrıları değiştirmez.
+        auto table = *reinterpret_cast<void***>(device);
+        Hook(&table[39], reinterpret_cast<void*>(HookSet), reinterpret_cast<void**>(&setDS));
+        Hook(&table[40], reinterpret_cast<void*>(HookGet), reinterpret_cast<void**>(&getDS));
+        if (!setDS || !getDS)
+        {
+            s.ours.Reset(), s.intz.Reset(), s.depthRt.Reset(), s.depthSys.Reset(), s.colorRt.Reset(), s.colorSys.Reset();
+            Log("kare kaydı (derinlik): derinlik çağrıları kancalanamadı");
+            return false;
+        }
     }
     s.device = device;
     s.original = original;
     s.active = true;
+    s.depthMode = depthMode;
+    s.count = depthMode ? CountB : CountA;
     s.frame = 0, s.saved = 0;
-    s.gray.assign(Count, std::vector<uint8_t>(size_t(hw) * hh));
-    s.depth.assign(Count, std::vector<uint8_t>(size_t(hw) * hh * 3));
+    s.gray.assign(s.count, std::vector<uint8_t>(size_t(hw) * hh));
+    s.depth.assign(depthMode ? CountB : 0, std::vector<uint8_t>(size_t(hw) * hh * 3));
     s.color.assign(size_t(bb.Width) * bb.Height * 3, 0);
-    s.when.assign(Count, 0);
+    s.when.assign(s.count, 0);
     SYSTEMTIME t {};
     GetLocalTime(&t);
     wchar_t name[48] {};
-    swprintf_s(name, L"%04u%02u%02u-%02u%02u%02u-derinlik", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    swprintf_s(name, depthMode ? L"%04u%02u%02u-%02u%02u%02u-derinlik" : L"%04u%02u%02u-%02u%02u%02u-renk", t.wYear,
+               t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
     s.dir = hostFolder / L"Lemmylevni-Kareler" / name;
     std::error_code error;
     std::filesystem::create_directories(s.dir, error);
     // Bu Present'ten sonra oyunun derinliği bizim dokumuza yazılır.
-    setDS(device, s.ours.Get());
+    if (depthMode)
+        setDS(device, s.ours.Get());
     Beep(true);
-    Log("kare kaydı (derinlik) başladı: derinlik %ux%u biçim %u, renk %ux%u biçim %u, %u kare", ds.Width, ds.Height,
-        static_cast<unsigned>(ds.Format), bb.Width, bb.Height, static_cast<unsigned>(bb.Format), Count);
+    Log("kare kaydı (%s) başladı: derinlik %ux%u biçim %u, renk %ux%u biçim %u, %u kare", depthMode ? "derinlik" : "renk",
+        ds.Width, ds.Height, static_cast<unsigned>(ds.Format), bb.Width, bb.Height, static_cast<unsigned>(bb.Format),
+        s.count);
     return true;
 }
 
@@ -278,29 +302,35 @@ bool DrawDepth(IDirect3DDevice9* device)
 void OnPresent(IDirect3DDevice9* device, IDirect3DSurface9* back)
 {
     auto& s = state;
-    const bool pressed = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_F11) & 0x8000);
-    const bool edge = pressed && !s.keyDown;
-    s.keyDown = pressed;
+    const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool a = ctrl && (GetAsyncKeyState(VK_F12) & 0x8000), b = ctrl && (GetAsyncKeyState(VK_F11) & 0x8000);
+    const bool edgeA = a && !s.keyDownA, edgeB = b && !s.keyDownB;
+    s.keyDownA = a, s.keyDownB = b;
     if (!s.active)
     {
-        if (edge && !Start(device, back))
+        if ((edgeA || edgeB) && !Start(device, back, edgeB))
             Beep(false);
         return;
     }
     if (device != s.device)
         return;
-    // İlk kare atlanır: kayıt başladığında o karenin derinliği zaten oyunun tamponundaydı.
-    if (s.frame++ == 0)
+    // Derinlik kaydında ilk kare atlanır: kayıt başladığında o karenin derinliği oyunun kendi tamponundaydı.
+    if (s.frame++ == 0 && s.depthMode)
         return;
     const uint32_t i = s.saved;
     D3DSURFACE_DESC bb {}, dd {};
     back->GetDesc(&bb);
-    s.depthRt->GetDesc(&dd);
+    if (s.depthMode)
+        s.depthRt->GetDesc(&dd);
     D3DLOCKED_RECT lock {};
-    bool ok = DrawDepth(device) && SUCCEEDED(device->GetRenderTargetData(s.depthRt.Get(), s.depthSys.Get())) &&
+    bool ok = (!s.depthMode ||
+               (DrawDepth(device) && SUCCEEDED(device->GetRenderTargetData(s.depthRt.Get(), s.depthSys.Get())))) &&
               SUCCEEDED(device->StretchRect(back, nullptr, s.colorRt.Get(), nullptr, D3DTEXF_NONE)) &&
               SUCCEEDED(device->GetRenderTargetData(s.colorRt.Get(), s.colorSys.Get()));
-    if (ok && SUCCEEDED(s.depthSys->LockRect(&lock, nullptr, D3DLOCK_READONLY)))
+    if (ok && !s.depthMode)
+    {
+    }
+    else if (ok && SUCCEEDED(s.depthSys->LockRect(&lock, nullptr, D3DLOCK_READONLY)))
     {
         auto& out = s.depth[i];
         for (UINT y = 0; y < dd.Height; ++y)
@@ -356,20 +386,21 @@ void OnPresent(IDirect3DDevice9* device, IDirect3DSurface9* back)
     LARGE_INTEGER now {};
     QueryPerformanceCounter(&now);
     s.when[i] = now.QuadPart;
-    if (++s.saved < Count)
+    if (++s.saved < s.count)
         return;
     // Bitti: tamponu geri koy, dosyaları ayrı iş parçacığında yaz.
     Stop("tamamlandı");
     LARGE_INTEGER freq {};
     QueryPerformanceFrequency(&freq);
-    std::string info = "Lemmylevni 2.1 kare kaydı B: renk + derinlik (N3 hareket araştırması)\n";
+    std::string info = s.depthMode ? "Lemmylevni 2.1 kare kaydı B: renk + derinlik (N3 hareket araştırması)\n"
+                                   : "Lemmylevni 2.1 kare kaydı A: yalnız renk (N3 hareket araştırması)\n";
     char line[200];
     sprintf_s(line, "renk %ux%u, kayıt %ux%u gri (2x2 ortalama); derinlik %ux%u (oyunun tamponu %ux%u), "
                     "24-bit: d = (R*65536 + G*256 + B) / 16777215\n",
               bb.Width, bb.Height, bb.Width / 2, bb.Height / 2, dd.Width, dd.Height, s.width, s.height);
     info += line;
     info += "kare  ms (ilk kareden)\n";
-    for (uint32_t k = 0; k < Count; ++k)
+    for (uint32_t k = 0; k < s.count; ++k)
     {
         sprintf_s(line, "%03u  %.3f\n", k, double(s.when[k] - s.when[0]) * 1000.0 / double(freq.QuadPart));
         info += line;
@@ -387,8 +418,11 @@ void OnPresent(IDirect3DDevice9* device, IDirect3DSurface9* back)
             wchar_t name[32] {};
             swprintf_s(name, L"kare-%03u.png", k);
             good = Png(out / name, (*gray)[k].data(), hw, hh, hw, GUID_WICPixelFormat8bppGray) && good;
-            swprintf_s(name, L"derinlik-%03u.png", k);
-            good = Png(out / name, (*depth)[k].data(), dw, dh, dw * 3, GUID_WICPixelFormat24bppBGR) && good;
+            if (k < depth->size())
+            {
+                swprintf_s(name, L"derinlik-%03u.png", k);
+                good = Png(out / name, (*depth)[k].data(), dw, dh, dw * 3, GUID_WICPixelFormat24bppBGR) && good;
+            }
         }
         FILE* file = nullptr;
         if (_wfopen_s(&file, (out / L"bilgi.txt").c_str(), L"wb") == 0 && file)

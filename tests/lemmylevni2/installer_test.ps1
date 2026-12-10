@@ -216,6 +216,23 @@ Check (-not (Test-Path (Join-Path $game6 'opensr\nvngx_dlss.dll'))) 'x64: the co
 Check (-not (Test-Path (Join-Path $game6 'Lemmylevni-nvngx.sha256'))) 'x64: its list removed'
 Check ((Hash (Join-Path $game6 'nvngx_dlssg.dll')) -eq $gameDlssg) 'x64: the game''s own nvngx_dlssg.dll survives uninstall'
 
+Write-Host 'I. the frame capture build of the D3D9 bridge (optional, research)'
+$kayitPkg = Join-Path $Package 'x86\kare-kaydi\d3d9.dll'
+Check (Test-Path -LiteralPath $kayitPkg -PathType Leaf) 'package carries x86\kare-kaydi\d3d9.dll'
+$game7 = Join-Path $root 'Game7'
+New-Item -ItemType Directory -Path $game7 | Out-Null
+Copy-Item $x86 (Join-Path $game7 'Game.exe')
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game7, '-Exe', 'Game.exe', '-Api', 'd3d9', '-Motor', 'koru', '-Sessiz')
+Check ($rc -eq 0) 'd3d9: Kur.ps1 without -KareKaydi exit 0'
+Check ((Hash (Join-Path $game7 'd3d9.dll')) -eq (Hash (Join-Path $Package 'x86\d3d9.dll'))) 'd3d9: the normal bridge by default'
+$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game7, '-Sessiz')
+Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll'))) 'd3d9: removed'
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game7, '-Exe', 'Game.exe', '-Api', 'd3d9', '-Motor', 'koru', '-Sessiz', '-KareKaydi')
+Check ($rc -eq 0) 'd3d9: Kur.ps1 -KareKaydi exit 0'
+Check ((Hash (Join-Path $game7 'd3d9.dll')) -eq (Hash $kayitPkg)) 'd3d9: the frame capture build with -KareKaydi'
+$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game7, '-Sessiz')
+Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (Test-Path (Join-Path $game7 'OptiScaler64'))) 'd3d9: the capture build is removed with the rest'
+
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 if ($failures) { Write-Host "$failures check(s) failed" -ForegroundColor Red; exit 1 }
 Write-Host 'installer: all checks passed' -ForegroundColor Green

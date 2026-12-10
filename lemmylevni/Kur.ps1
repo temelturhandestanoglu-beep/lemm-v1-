@@ -21,6 +21,7 @@ param(
     [string]$Motor = '',
     [string]$NvngxDlssg = '',
     [string]$NvngxDlss = '',
+    [switch]$KareKaydi,
     [switch]$Sessiz
 )
 $ErrorActionPreference = 'Stop'
@@ -356,7 +357,18 @@ if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
     }
 }
 
-Kopyala (Join-Path $paket "x86\$proxy") $proxy
+# Kare kaydı sürümü (araştırma; yalnız Direct3D 9): normal köprünün üstüne Ctrl+F12 renk, Ctrl+F11 renk + derinlik
+# kaydı ekleyen ayrı d3d9.dll. Varsayılan normal köprü.
+$proxyKaynak = Join-Path $paket "x86\$proxy"
+$kayitDll = Join-Path $paket 'x86\kare-kaydi\d3d9.dll'
+if ($secilenApi -eq 'd3d9' -and (Test-Path -LiteralPath $kayitDll -PathType Leaf)) {
+    $kayit = [bool]$KareKaydi
+    if (-not $kayit -and -not $Sessiz) {
+        $kayit = (Sec 'Kare kaydı sürümü kurulsun mu? (araştırma: Ctrl+F12 renk, Ctrl+F11 renk + derinlik kaydı)' @('Hayır, normal köprü', 'Evet, kare kaydı sürümü') 1) -eq 2
+    }
+    if ($kayit) { $proxyKaynak = $kayitDll; Yaz 'Köprü: kare kaydı sürümü (Ctrl+F12 renk, Ctrl+F11 renk + derinlik).' 'Green' }
+}
+Kopyala $proxyKaynak $proxy
 $h = 'OptiScaler64'
 Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
 Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
