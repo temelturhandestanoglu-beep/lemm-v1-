@@ -172,7 +172,9 @@ function FakeNv([string]$out, [string]$ver) {
 $nvDir = Join-Path $root 'nv'
 $nvOld = Join-Path $root 'nvold'
 New-Item -ItemType Directory -Path $nvDir, $nvOld | Out-Null
-FakeNv (Join-Path $nvDir 'nvngx_dlssg.dll') '310.7.0.0'
+# NVIDIA writes a build number in OriginalFilename ("CL 37453033"): build under another name, then rename.
+FakeNv (Join-Path $nvDir 'CL37453033.dll') '310.7.0.0'
+Rename-Item -LiteralPath (Join-Path $nvDir 'CL37453033.dll') -NewName 'nvngx_dlssg.dll'
 FakeNv (Join-Path $nvDir 'nvngx_dlss.dll') '310.5.0.0'
 FakeNv (Join-Path $nvOld 'nvngx_dlssg.dll') '3.5.0.0'
 $dlssgHash = Hash (Join-Path $nvDir 'nvngx_dlssg.dll')
@@ -186,7 +188,7 @@ $rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game5, '-Exe', 'Game.exe', '-Api', 'dxg
 Check ($rc -ne 0) 'x86: a 3.5.0 nvngx_dlssg.dll is refused'
 Check (-not (Test-Path $h5)) 'x86: refused before anything is installed'
 $rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game5, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz', '-NvngxDlssg', $nvDir, '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
-Check ($rc -eq 0) 'x86: Kur.ps1 with both NVIDIA files exit 0'
+Check ($rc -eq 0) 'x86: Kur.ps1 with both NVIDIA files exit 0 (dlssg with a foreign OriginalFilename accepted)'
 Check ((Test-Path (Join-Path $h5 'nvngx_dlssg.dll')) -and (Hash (Join-Path $h5 'nvngx_dlssg.dll')) -eq $dlssgHash) 'x86: nvngx_dlssg.dll beside the 64-bit OptiScaler (folder path accepted)'
 Check ((Test-Path (Join-Path $h5 'opensr\nvngx_dlss.dll')) -and (Hash (Join-Path $h5 'opensr\nvngx_dlss.dll')) -eq $dlssHash) 'x86: nvngx_dlss.dll in opensr\'
 Check (-not (Test-Path (Join-Path $h5 'nvngx_dlss.dll'))) 'x86: no nvngx_dlss.dll where OptiScaler''s own DLSS lookup goes'
