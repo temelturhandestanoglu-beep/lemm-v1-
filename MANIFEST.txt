@@ -1,0 +1,12 @@
+Lemmylevni 2.0.6 Stable Base - bağımlılık arşivi
+Her klasörün tree SHA'sı upstream commit'in tree'siyle birebir aynıdır.
+
+klasör | upstream | commit | tree
+vulkan | https://github.com/KhronosGroup/Vulkan-Headers.git | 8864cdc896bbc2a9b6eb36b3218fc9ef57908d77 | 25b446994cd7956846e2d07e9958724d78c7ae3d
+nvapi | https://github.com/NVIDIA/nvapi.git | 9b181ea572f680327fe01a14a0f1f41c78034104 | 0377afbc13663983d6585083a1ad9108594a2b6b
+spdlog | https://github.com/gabime/spdlog.git | faa0a7a9c5a3550ed5461fab7d8e31c37fd1a2ef | c97b8b887ee1a893a80d54155b39b220a09cac2f
+simpleini | https://github.com/brofield/simpleini | 6048871ea9ee0ec24be5bd099d161a10567d7dc2 | 8cf841d64dc1d82b713f9b2653ab3c32410fd85b
+magic_enum | https://github.com/Neargye/magic_enum | a733a2ea665ca5d72b7270f0334bf2e7b82bd0cc | 348152ff66186fc3a51d9d7238f28d12185db5d6
+unordered_dense | https://github.com/martinus/unordered_dense.git | 73f3cbb237e84d483afafc743f1f14ec53e12314 | 7a8551555c2ad4f01756cc5e461a049d446dfe68
+OpenFG | https://github.com/OpenNeuralRendering/OpenFG | 83ca4ddbc925d7bc2553e3961b847516f45b02fa | 075dd541c98dcf2a961a184f2602efe99635ea82
+OpenSR | https://github.com/OpenNeuralRendering/OpenSR | 582d0f6f7c6fc3694a21f60316bfeeb35ba96517 | 403290a3df8837414392a992de9dd5f5500c4a16
