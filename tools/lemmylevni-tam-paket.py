@@ -36,8 +36,10 @@ FORBIDDEN = re.compile(r'(?i)(^|/)(nvngx[^/]*\.dll|neuralhub[^/]*|dlssnr_amd_pas
 FG = re.compile(r'(?i)(fg|framegeneration|xell|reflex|antilag)[^/]*\.dll$')
 # Built in CI from this repository: expected to change between builds.
 BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|LmxxfNrRuntime\.dll|x86/.*|'
-                   r'OptiScaler/Daniel010/.*|SHA256SUMS\.txt|OKU\.md|README\.md|Kur\.ps1|Setup\.ps1|'
-                   r'Uninstall_OptiScaler_NR\.ps1)$')
+                   r'OptiScaler/Daniel010/.*|SHA256SUMS\.txt|OKU\.md|README\.md)$')
+# The installers and repair scripts of the previous full installer: equal, Kur.ps1 but for its version text.
+SCRIPTS = ['Kur.ps1', 'KUR.bat', 'Kaldir.ps1', 'KALDIR.bat', 'Setup.ps1', 'Setup.bat', 'Uninstall_OptiScaler_NR.ps1',
+           'Uninstall_OptiScaler_NR.bat', 'ONAR.ps1', 'MOCHIZUKI-ONAR.bat']
 
 
 def sha(b):
@@ -114,6 +116,12 @@ def compare(old_zip, new_zip, old_ver, new_ver, report):
         for n in removed:
             if n.startswith('dlssnr-amd/') or FG.search(n):
                 problems.append(f'removed: {n}')
+        short_old, short_new = old_ver.split('-')[0], new_ver.split('-')[0]
+        for n in SCRIPTS:
+            if n in a and n in b:
+                was = old.read(n).replace(f'Lemmylevni {short_old} '.encode(), f'Lemmylevni {short_new} '.encode())
+                if was != new.read(n):
+                    problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new = new.read('OptiScaler.ini').decode('utf-8')
         if ini_old != ini_new:
@@ -128,6 +136,8 @@ def compare(old_zip, new_zip, old_ver, new_ver, report):
             f'- Kare üretimi dosyaları ({len(fg)}) birebir aynı: '
             f'{"evet" if not [n for n in changed if FG.search(n)] else "HAYIR"}: ' + ', '.join(f'`{n}`' for n in fg),
             f'- `OptiScaler.ini` sürüm satırı dışında aynı: {"evet" if ini_old == ini_new else "HAYIR"}',
+            f'- Kurulum ve onarım betikleri ({len(SCRIPTS)}) sürüm yazısı dışında aynı: '
+            f'{"evet" if not [p for p in problems if p.startswith("installer script")] else "HAYIR"}',
             '- Değişenler: ' + (', '.join(f'`{n}`' for n in changed) or 'yok'),
             '- Eklenenler: ' + (', '.join(f'`{n}`' for n in added) or 'yok'),
             '- Çıkanlar: ' + (', '.join(f'`{n}`' for n in removed) or 'yok'),

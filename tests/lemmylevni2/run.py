@@ -292,6 +292,9 @@ def check_mochizuki_hotfix(root):
         return 'A8B8G8R8 sRGB is not an encoded format (v0.1.1-alpha-hotfix)'
     if 'config.colour_format == VK_FORMAT_E5B9G9R9_UFLOAT_PACK32;' not in runtime:
         return 'R9G9B9E5 store does not match the blit (v0.1.1-alpha-hotfix)'
+    setup = read(root, 'tools/install-amd-presr.ps1') or ''
+    if "if (-not $sameModel) { Install-One $src $rel }" not in setup:
+        return 'the x64 setup copies (and backs up) an identical Mochizuki model again, unlike the 2.0.1 full installer'
     up = read(root, 'third_party/mochizuki/UPSTREAM.md') or ''
     if '94190508acf079c8aa330c7bd2d778fdc0ca24b9' not in up:
         return 'UPSTREAM.md does not record the hotfix pin'

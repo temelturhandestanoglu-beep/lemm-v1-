@@ -1364,8 +1364,11 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
     }
     function Install-MochizukiFile([string]$src, [string]$rel) {
         $dest = Join-Path $game $rel
-        Install-One $src $rel
         $expected = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
+        $sameModel = (Split-Path -Leaf $rel) -in @('dlssnr.bin', 'dlssnr-small.bin') -and
+            (Test-Path -LiteralPath $dest -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq $expected
+        if (-not $sameModel) { Install-One $src $rel }
         if ((Test-Path -LiteralPath $dest -PathType Leaf) -and
             (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq $expected) {
             $mzOwned[$rel] = $expected
