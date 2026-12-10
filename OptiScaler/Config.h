@@ -312,6 +312,9 @@ class Config
     CustomOptional<bool> DlssNrEnabled { false };
     // Run AMD NR (danielblnc) on the final D3D11, D3D12 or Vulkan swapchain image when the game has no upscaler.
     CustomOptional<bool> DlssNrPresent { false };
+    // mochizuki before or after SR on D3D12, with NR on when the game starts: its network is built at the first Present,
+    // before the game sizes its texture streaming to the VRAM left, instead of at the first upscaled frame.
+    CustomOptional<bool> DlssNrReserveAtStart { false };
     // Run the NR pass on the upscaler's colour input, at render resolution, immediately before SR.
     // Off preserves the v0.2.0 post-upscale placement.
     CustomOptional<bool> DlssNrRunBeforeSr { false };
@@ -996,6 +999,8 @@ class Config
     CustomOptional<int> ShortcutKey { VK_INSERT };
     CustomOptional<bool> ExtendedLimits { false };
     CustomOptional<bool> ShowFps { false };
+    // The short "On" / "Off" notice when the Neural Rendering key toggles NR.
+    CustomOptional<bool> NrToggleNotice { true };
     /// 0 Top Left, 1 Top Right, 2 Bottom Left, 3 Bottom Right
     CustomOptional<FpsOverlayPos> FpsOverlayPosition { FpsOverlayPos_TopLeft };
     /// 0 Only FPS, 1 +Avg FPS & Upscaler info 2 +Frame Time,
@@ -1180,6 +1185,11 @@ class Config
     CustomOptional<bool> OpenNrRrUseDepthOfFieldGuide { true };
     CustomOptional<bool> OpenNrRrUseReflectionMotionVectors { true };
     CustomOptional<bool> OpenNrRrUseLayerOpacityAndMotion { true };
+    // diagnostics: the runtime's frame capture (Ctrl+Shift+F9 records CaptureFrames frames into CaptureDir\clip_NNNN,
+    // auto = %LOCALAPPDATA%\OpenRR\captures\<exe>). Off while CaptureDir is unset; read when the runtime loads
+    CustomOptional<std::string> OpenNrRrCaptureDir { "" };
+    CustomOptional<int> OpenNrRrCaptureFrames { 16 };
+    CustomOptional<int> OpenNrRrCaptureRef { 1 };
 
     // OpenSR: DLSS Super Resolution (presets K, L, M) on AMD (OpenSrRuntime.dll), D3D12, RDNA4. Off by default: when on, a DLSS
     // SR request runs it where the runtime takes the GPU and an nvngx_dlss.dll it knows, FSR otherwise
@@ -1403,7 +1413,6 @@ class Config
 
     // Frame Generation
     CustomOptional<FGInput> FGInput { FGInput::NoFG };
-    CustomOptional<bool> ExternalFrameGeneration { false };
     CustomOptional<FGOutput> FGOutput { FGOutput::NoFG };
     CustomOptional<FGNvngxReplacement> FGNvngxReplacement { FGNvngxReplacement::Nukems };
     CustomOptional<bool> FGDrawUIOverFG { false };

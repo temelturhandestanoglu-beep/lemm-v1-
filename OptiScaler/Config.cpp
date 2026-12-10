@@ -189,7 +189,6 @@ bool Config::Reload(std::filesystem::path iniPath)
             OpenFGVulkan.set_from_config(readBool("FrameGen", "OpenFGVulkan"));
             OpenFGVulkanFinalImage.set_from_config(readBool("FrameGen", "OpenFGVulkanFinalImage"));
             OpenFGVulkanNative.set_from_config(readBool("FrameGen", "OpenFGVulkanNative"));
-            ExternalFrameGeneration.set_from_config(readBool("FrameGen", "External"));
             FGDebugView.set_from_config(readBool("FrameGen", "DebugView"));
 
             FGInput.set_from_config(readString("FrameGen", "FGInput").transform(CodeToEnum<enum FGInput>));
@@ -525,6 +524,9 @@ bool Config::Reload(std::filesystem::path iniPath)
             OpenNrRrUseDepthOfFieldGuide.set_from_config(readBool("OpenNR-RR", "UseDepthOfFieldGuide"));
             OpenNrRrUseReflectionMotionVectors.set_from_config(readBool("OpenNR-RR", "UseReflectionMotionVectors"));
             OpenNrRrUseLayerOpacityAndMotion.set_from_config(readBool("OpenNR-RR", "UseLayerOpacityAndMotion"));
+            OpenNrRrCaptureDir.set_from_config(readString("OpenNR-RR", "CaptureDir"));
+            OpenNrRrCaptureFrames.set_from_config(readInt("OpenNR-RR", "CaptureFrames"));
+            OpenNrRrCaptureRef.set_from_config(readInt("OpenNR-RR", "CaptureRef"));
         }
 
         // XeSS
@@ -542,6 +544,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             // --- DLSS 5 Neural Rendering (OptiScaler/dlssnr) ---
             DlssNrEnabled.set_from_config(readBool("DlssNr", "Enabled"));
             DlssNrPresent.set_from_config(readBool("DlssNr", "PresentWithoutUpscaler"));
+            DlssNrReserveAtStart.set_from_config(readBool("DlssNr", "ReserveAtStart"));
             DlssNrRunBeforeSr.set_from_config(readBool("DlssNr", "RunBeforeSR"));
             DlssNrApplyAfterRR.set_from_config(readBool("DlssNr", "ApplyAfterRR"));
             DlssNrRRPasses.set_from_config(readUInt("DlssNr", "RRPasses"));
@@ -963,6 +966,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             ShortcutKey.set_from_config(readShortcut("Menu", "ShortcutKey"));
             ExtendedLimits.set_from_config(readBool("Menu", "ExtendedLimits"));
             ShowFps.set_from_config(readBool("Menu", "ShowFps"));
+            NrToggleNotice.set_from_config(readBool("Menu", "NrToggleNotice"));
             UseHQFont.set_from_config(readBool("Menu", "UseHQFont"));
             DisableSplash.set_from_config(readBool("Menu", "DisableSplash"));
 
@@ -1477,8 +1481,6 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->OpenFGVulkanFinalImage.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGVulkanNative",
                      GetBoolValue(Instance()->OpenFGVulkanNative.value_for_config()).c_str());
-        ini.SetValue("FrameGen", "External",
-                     GetBoolValue(Instance()->ExternalFrameGeneration.value_for_config()).c_str());
         ini.SetValue("FrameGen", "DebugView", GetBoolValue(Instance()->FGDebugView.value_for_config()).c_str());
 
         std::string FGInputString =
@@ -1904,6 +1906,8 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "Enabled", GetBoolValue(Instance()->DlssNrEnabled.value_for_config()).c_str());
         ini.SetValue("DlssNr", "PresentWithoutUpscaler",
                      GetBoolValue(Instance()->DlssNrPresent.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "ReserveAtStart",
+                     GetBoolValue(Instance()->DlssNrReserveAtStart.value_for_config()).c_str());
         ini.SetValue("DlssNr", "RunBeforeSR", GetBoolValue(Instance()->DlssNrRunBeforeSr.value_for_config()).c_str());
         ini.SetValue("DlssNr", "ApplyAfterRR", GetBoolValue(Instance()->DlssNrApplyAfterRR.value_for_config()).c_str());
         ini.SetValue("DlssNr", "RRPasses", GetIntValue(Instance()->DlssNrRRPasses.value_for_config()).c_str());
@@ -2350,6 +2354,7 @@ bool Config::SaveIni()
 
         ini.SetValue("Menu", "ExtendedLimits", GetBoolValue(Instance()->ExtendedLimits.value_for_config()).c_str());
         ini.SetValue("Menu", "ShowFps", GetBoolValue(Instance()->ShowFps.value_for_config()).c_str());
+        ini.SetValue("Menu", "NrToggleNotice", GetBoolValue(Instance()->NrToggleNotice.value_for_config()).c_str());
         ini.SetValue("Menu", "UseHQFont", GetBoolValue(Instance()->UseHQFont.value_for_config()).c_str());
         ini.SetValue("Menu", "DisableSplash", GetBoolValue(Instance()->DisableSplash.value_for_config()).c_str());
 

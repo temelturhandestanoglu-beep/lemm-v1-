@@ -1508,6 +1508,10 @@ static UiTargetMode getUiTargetMode()
         return UiTargetMode::SDR;
     }
 
+    // sRGB target encodes on write, colors need to be linear
+    if (state.menuTargetSrgb)
+        return UiTargetMode::LinearHDR;
+
     const auto& output = state.outputColorSpace;
 
     // If SetColorSpace1 has not provided a known/valid color space,
@@ -2242,10 +2246,13 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
             LOG_DEBUG("Neural Rendering toggle key pressed, setting DlssNrEnabled to {}",
                       config->DlssNrEnabled.value_or_default());
 
-            ImGuiToast toast { ImGuiToastType::Info, 2000 };
-            toast.setTitle("DLSS Neural Rendering");
-            toast.setContent(config->DlssNrEnabled.value_or_default() ? "On" : "Off");
-            ImGui::InsertNotification(toast);
+            if (config->NrToggleNotice.value_or_default())
+            {
+                ImGuiToast toast { ImGuiToastType::Info, 2000 };
+                toast.setTitle("DLSS Neural Rendering");
+                toast.setContent(config->DlssNrEnabled.value_or_default() ? "On" : "Off");
+                ImGui::InsertNotification(toast);
+            }
         }
 
         // The stall watch switched NR off: say so once, since the menu may be closed.
@@ -6478,20 +6485,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     auto config = ctx.config;
     auto& menuResScale = ctx.menuResScale;
     auto& primaryGpu = *ctx.primaryGpu;
-
-    bool external = config->ExternalFrameGeneration.value_or_default();
-    if (ImGui::Checkbox("External frame generation / MFG unlocker", &external))
-        config->ExternalFrameGeneration = external;
-    ShowTooltip("Leaves Streamline, Reflex and FG control to the game/external mod."
-                   "\nNR and NGX upscaling remain available. Save Settings and restart."
-                   "\nDoes not install an unlocker or enable FG in unsupported games.");
-    if (external != state.externalFrameGeneration)
-        ImGui::TextWrapped("Save Settings and restart to change frame-generation ownership.");
-    if (state.externalFrameGeneration)
-    {
-        ImGui::TextWrapped("External FG is active. Set the multiplier in the game or unlocker, not OptiScaler.");
-        return;
-    }
 
     /// FG INPUTS
 
@@ -11137,6 +11130,10 @@ void MenuCommon::RenderKeybindSettings(RenderMenuContext& ctx)
         fgEnable.Render(config->FGShortcutKey);
         dlssNrToggle.Render(config->DlssNrToggleKey);
         screenshot.Render(config->ScreenshotKey);
+
+        bool nrNotice = config->NrToggleNotice.value_or_default();
+        if (ImGui::Checkbox("Show a notice when the Neural Rendering key turns NR on or off", &nrNotice))
+            config->NrToggleNotice = nrNotice;
 
         bool withMenu = config->ScreenshotWithMenu.value_or_default();
         if (ImGui::Checkbox("Also save a copy with the menu or the FPS overlay when shown", &withMenu))
