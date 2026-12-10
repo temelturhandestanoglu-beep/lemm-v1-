@@ -4,32 +4,25 @@ Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rend
 
 Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
 
-## Güncel seri: 2.0.x (OpenNR v0.7.1 tabanı)
+## Güncel seri: 2.0.x (OpenNR tabanı)
 
-2.0 serisi, Lemmylevni 1.1.x yerine [OpenNR-OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) `v0.7.1-opennr` tabanı üzerine kuruludur. Üzerine eklenenler:
+2.0 serisi, Lemmylevni 1.1.x yerine [OpenNR-OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) üzerine kuruludur. 2.0.3'ten itibaren taban **`v0.7.2-opennr`**'dir.
+
+Kare üretimi OpenNR 0.7.2'ninkiyle birebir aynıdır: XeFG/XeMFG, OpenFG, FSR FG, XeLL, Anti-Lag 2, 32-bit köprü ve Streamline.
+
+Üzerine eklenenler:
 
 - F5 hareket motoru (menüden seçilir, varsayılan kapalı)
 - Daniel 0.10 NR (NeuralHub kullanıcıda kurulu olmalı)
-- Mochizuki Frame Reuse (varsayılan kapalı)
+- Mochizuki Frame Reuse (varsayılan kapalı) ve 0.1.1-alpha-hotfix düzeltmeleri
 - Türkçe `KUR.bat` / `KALDIR.bat`
-
-Kare üretimi OpenNR'ninkidir: XeFG/XeMFG ve OpenFG.
 
 | Ne | Nerede |
 |---|---|
-| Güncel sürüm | **2.0.2** (taslak ön sürüm; yayımlamayı depo sahibi yapar). Release **`lemmylevni-2.0.2`**: `Lemmylevni-2.0.2-Tam-Kurulum.zip`, kaynak ZIP, OKU, SHA256SUMS |
+| Güncel sürüm | **2.0.3** (taslak ön sürüm; yayımlamayı depo sahibi yapar). Release **`lemmylevni-2.0.3`**: `Lemmylevni-2.0.3-Tam-Kurulum.zip`, kaynak ZIP, OKU, SHA256SUMS |
 | Kaynak (git) | Dal **`work/lemmylevni-2.0`** (taslağın açıklamasında kaynak commit yazar) |
-| CI | `.github/workflows/lemmylevni-2.yml`: testler, üst kaynak Mochizuki derlemesi, Windows derlemesi, tam paket (2.0.1 ile karşılaştırma, Türkçe kurulum testi, taslak) |
-| Önceki 2.0.x | `lemmylevni-2.0.1` (Mochizuki Frame Reuse, tam kurulum ZIP'i) ve `lemmylevni-2.0.0` taslakları olduğu gibi duruyor |
-
-2.0.2'nin 2.0.1'e göre farkı:
-
-- Mochizuki `v0.1.1-alpha-hotfix`'in çekirdek düzeltmeleri (R9G9B9E5 ve A8B8G8R8 sRGB biçimleri).
-- OpenNR 0.7.2'den iki değişiklik:
-  - Ölçekleyici NR'yi devralınca Mochizuki ağının VRAM'den bırakılması.
-  - Takılan bir kareden sonra Mochizuki'nin kendiliğinden toparlanması.
-
-Kare üretimi, F5, kare zamanlaması ve profiller değişmedi; CI bunu dosya dosya denetliyor.
+| CI | `.github/workflows/lemmylevni-2.yml`. İşleri: testler (kare üretiminin OpenNR 0.7.2 ile, F5'in 2.0.2 ile aynı olduğu dahil), üst kaynak Mochizuki derlemesi, Windows derlemesi, tam paket (2.0.2 ile karşılaştırma, Türkçe kurulum testi, taslak) |
+| Önceki 2.0.x | `lemmylevni-2.0.2` (OpenNR 0.7.1 + seçilmiş 0.7.2 düzeltmeleri), `lemmylevni-2.0.1` ve `lemmylevni-2.0.0` taslakları olduğu gibi duruyor |
 
 **Modeller:** Tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dlssnr-amd/dlssnr-small.bin`) **içerir**. Kurucu onları doğrular ve kopyalar; kullanıcı model sağlamaz.
 
