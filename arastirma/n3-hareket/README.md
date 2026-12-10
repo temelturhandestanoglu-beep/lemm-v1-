@@ -56,3 +56,21 @@ Diğer bölgeler:
 - GPU maliyeti ölçülmedi. Kamera kestirimi blok başına ~2000 gözlemle yapılıyor; CPU'da C++ ile milisaniyenin altında
   olması beklenir (tahmin). Piksel başına hareket ve seçim bir compute geçişi.
 - Hızlı dönüşte ilk kareyi yakalamak, tüm karenin kaba kaymasına dayanıyor. Sahne kesmesinden sonra da gerekir.
+
+## Call of Duty: World at War gerçek kaydı (2026-12-11, RX 9070 XT, 2560x1440)
+
+- Kayıt kodu oyunda çalıştı: Present görüldü, tuşlar algılandı, çökme yok.
+- Scroll Lock kaydı: 30 kare renk ve gerçek derinlik (D24S8, biçim 75). Derinlik renkle hizalı (görsel kontrol). Klasik Z: dünya 0.95–0.99, gök 1.0, eldeki silah ~0.015.
+- Pause kaydı World at War'da işe yaramadı: oyun Pause tuşuyla duraklama menüsünü açıyor, iki renk kaydı da menü görüntüsü.
+- Sahnede kamera neredeyse sabit: ilk 11 karede yarım çözünürlükte ~1 px/kare dikey kayma, sonra durgun. Silah animasyonu hareket ediyor. Bu kayıt kamera dönüşündeki kazancı ölçemez.
+- Bulunan hata: eldeki silah (görüş modeli) dünya kamerasıyla hareket etmiyor ama kamera modeline giriyordu. Kamera neredeyse sabitken model silahın hareketini kameranın yer değiştirmesi sanıyor, öteleme binlerce birime kaçıyor ve silah piksellerine anlamsız büyük hareket veriyordu (ortalama 14.2 px, bir karede 131 px).
+- Düzeltme: derinliği 0.1'in altındaki pikseller kamera modeline girmiyor, blok hareketiyle taşınıyor.
+
+| --fov 80.7 (cg_fov 65, 16:9) | blok | kamera+kalıntı (eski) | kamera+kalıntı (silah ayrık) |
+|---|---|---|---|
+| fotometrik hata | 0.00305 | 0.00365 | 0.00340 |
+| kamera seçilen oran | – | %68 | %83 |
+| kamera modeline uyan blok | – | %96.4 | %97.9 |
+| ortalama hareket | – | 14.2 px | 0.69 px |
+
+Sabit kamerada blok eşleme doğal olarak iyi; fotometrik ölçüt alt piksel farkını göstermiyor. Kamera dönüşlü bir kayıt gerekiyor.

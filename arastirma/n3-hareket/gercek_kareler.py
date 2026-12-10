@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""N3: gerçek oyun kareleriyle karşılaştırma (Ctrl+F12 kaydı: yalnız renk; Ctrl+F11 kaydı: renk + derinlik).
+"""N3: gerçek oyun kareleriyle karşılaştırma (Pause kaydı: yalnız renk; Scroll Lock kaydı: renk + derinlik).
 
 Gerçek karelerde doğru hareket bilinmez. Ölçüt fotometrik: önceki kare bulunan hareketle şimdiki kareye taşınır ve
 ışıklılık farkına bakılır (küçük = hareket görüntüyü iyi açıklıyor). Hareketli nesne, HUD ve açığa çıkan bölgede
 bu ölçüt doğru hareketi de cezalandırabilir; o yüzden ayrıca bloklar arası tutarlılık ve büyük hata oranı raporlanır.
 
-Kullanım: python3 -I gercek_kareler.py <kayıt klasörü> [--fov 65]
+Kullanım: python3 -I gercek_kareler.py <kayıt klasörü> [--fov 80.7]
   --fov: oyunun yatay görüş açısı (derece). Verilmezse kestirilir.
 """
 import json
@@ -18,6 +18,9 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import n3_prototip as n  # noqa: E402
+
+
+SILAH_ESIK = 0.1   # World at War kaydında silah 0.015 civarında, dünya 0.9 üstünde (klasik Z)
 
 
 def yukle(klasor):
@@ -92,11 +95,16 @@ def main():
         blok2 = np.where((sad1 < sad0)[..., None], b1, blok)
         by, bx = blok2.shape[:2]
         vb, ub = np.meshgrid(np.arange(by) * n.BS + n.BS // 2, np.arange(bx) * n.BS + n.BS // 2, indexing='ij')
-        th, oran = n.kamera_kestir(blok2, doku, dbuf[vb, ub], rng,
+        # Görüş modeli (eldeki silah, derinlik < SILAH_ESIK) dünya kamerasıyla hareket etmez: kamera modeline girmez.
+        silah = dbuf < SILAH_ESIK if derinlikler is not None else np.zeros_like(dbuf, bool)
+        doku_k = np.where(dbuf[vb, ub] < SILAH_ESIK, 0.0, doku) if derinlikler is not None else doku
+        th, oran = n.kamera_kestir(blok2, doku_k, dbuf[vb, ub], rng,
                                    f_tahmin=math.exp(onceki_th[6]) if onceki_th is not None else f_tahmin)
         if fov and th is not None:
             th[6] = math.log(f_tahmin)
         kk, sec, _ = n.kamera_kalinti(blok2, cur, prev, dbuf, th)
+        kk = np.where(silah[..., None], n.piksele(blok2), kk)   # silah pikselleri blok hareketiyle
+        sec = sec & ~silah
         if th is not None:
             onceki_th = th
         eb = n.blok_hata(cur, prev, bp)
