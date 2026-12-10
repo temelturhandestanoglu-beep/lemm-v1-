@@ -161,12 +161,13 @@ Check ((Hash (Join-Path $h4 'OptiScaler.dll')) -eq $original) 'the OptiScaler.dl
 
 Write-Host 'H. the user''s own nvngx_dlssg.dll / nvngx_dlss.dll (stand-ins: x64 PE files with an NVIDIA-like version)'
 function FakeNv([string]$out, [string]$ver) {
-    $cp = New-Object System.CodeDom.Compiler.CompilerParameters
-    $cp.OutputAssembly = $out
-    $cp.GenerateInMemory = $false
-    $cp.CompilerOptions = '/platform:x64'
-    $cls = 'N' + [guid]::NewGuid().ToString('N')
-    Add-Type -TypeDefinition "[assembly: System.Reflection.AssemblyFileVersion(`"$ver`")] public class $cls {}" -CompilerParameters $cp
+    # Compiled with csc, not Add-Type: Add-Type loads each assembly, and two with one file name collide.
+    $csc = Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
+    $src = [IO.Path]::ChangeExtension($out, '.cs')
+    [IO.File]::WriteAllText($src, "[assembly: System.Reflection.AssemblyFileVersion(`"$ver`")] class N {}")
+    & $csc /nologo /target:library /platform:x64 "/out:$out" $src | Out-Host
+    Remove-Item -LiteralPath $src
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $out)) { throw "csc failed for $out" }
 }
 $nvDir = Join-Path $root 'nv'
 $nvOld = Join-Path $root 'nvold'
