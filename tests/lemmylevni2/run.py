@@ -261,8 +261,65 @@ def check_config(root):
     return None
 
 
+def check_fg_preserved(root):
+    """Frame generation, F5, frame pacing and the setting profiles are exactly Lemmylevni 2.0.1's (fg-korunan.txt)."""
+    manifest = HERE / 'fg-korunan.txt'
+    rows = [l.split(' ', 1) for l in manifest.read_text(encoding='utf-8').splitlines() if l and not l.startswith('#')]
+    if len(rows) < 100:
+        return 'fg-korunan.txt is incomplete'
+    paths = [p for _, p in rows]
+    missing = [p for p in paths if not (root / p).is_file()]
+    if missing:
+        return f'{len(missing)} preserved FG files missing, first {missing[0]}'
+    out = subprocess.run(['git', 'hash-object', '--'] + paths, cwd=root, capture_output=True, text=True)
+    if out.returncode:
+        return 'git hash-object failed: ' + out.stderr.strip()
+    changed = [p for (blob, p), got in zip(rows, out.stdout.split()) if blob != got]
+    if changed:
+        return f'{len(changed)} FG/F5/pacing/profile files differ from 2.0.1: ' + ', '.join(changed[:5])
+    return None
+
+
+def check_mochizuki_hotfix(root):
+    renodx = read(root, 'third_party/mochizuki/windows/src/core/nr_renodx.cpp') or ''
+    m = re.search(r'uint8_t infer_hdr_mode\(VkFormat f\) \{(.*?)return 1;', renodx, re.S)
+    if not m or 'VK_FORMAT_E5B9G9R9_UFLOAT_PACK32' not in m.group(1):
+        return 'RenoDX does not take R9G9B9E5 as linear HDR (v0.1.1-alpha-hotfix)'
+    if 'fr.colour.format == VK_FORMAT_E5B9G9R9_UFLOAT_PACK32) &&' not in renodx:
+        return 'R9G9B9E5 is not read in place like R11G11B10 (v0.1.1-alpha-hotfix)'
+    runtime = read(root, 'third_party/mochizuki/windows/src/core/nr_runtime.cpp') or ''
+    if 'case VK_FORMAT_A8B8G8R8_SRGB_PACK32:\n            return Transfer::Encoded;' not in runtime:
+        return 'A8B8G8R8 sRGB is not an encoded format (v0.1.1-alpha-hotfix)'
+    if 'config.colour_format == VK_FORMAT_E5B9G9R9_UFLOAT_PACK32;' not in runtime:
+        return 'R9G9B9E5 store does not match the blit (v0.1.1-alpha-hotfix)'
+    up = read(root, 'third_party/mochizuki/UPSTREAM.md') or ''
+    if '94190508acf079c8aa330c7bd2d778fdc0ca24b9' not in up:
+        return 'UPSTREAM.md does not record the hotfix pin'
+    wf = read(root, '.github/workflows/lemmylevni-2.yml') or ''
+    if 'sha=94190508acf079c8aa330c7bd2d778fdc0ca24b9' not in wf:
+        return 'the upstream build is not pinned to the hotfix'
+    return None
+
+
+def check_opennr072_picks(root):
+    bridge = read(root, 'OptiScaler/dlssnr/amd/AmdBridge.cpp') or ''
+    run = re.search(r'static bool Run\(ID3D12GraphicsCommandList\* cmd.*?AmdPresentExperimental::ReleaseForUpscaler\(\);', bridge, re.S)
+    if not run:
+        return 'the upscaler path does not free NR without upscaling\'s network first (OpenNR 0.7.2 1b67442)'
+    present = read(root, 'OptiScaler/dlssnr/amd/PresentExperimental.h') or ''
+    for n in ['inline void ReleaseForUpscaler()', 'bool ReleaseNetwork()', 'holdsNetwork = true;\n            result = mochizuki->Record(',
+              'in.terminalImage = terminal && in.frameReuseEligible &&']:
+        if n not in present:
+            return 'PresentExperimental.h missing: ' + n.splitlines()[0]
+    runtime = read(root, 'third_party/mochizuki/windows/src/core/nr_runtime.cpp') or ''
+    if 'NR_WAIT_RECOVER' not in runtime:
+        return 'the runtime does not recover after a wait runs out (OpenNR 0.7.2 5bcde34)'
+    return None
+
+
 STATIC = [check_vcxproj, check_f5_sources, check_present_wiring, check_upscaler_guard, check_hooks,
-          check_backend_proof, check_package, check_installer, check_menu_turkish, check_config, check_legacy_frame_reuse]
+          check_backend_proof, check_package, check_installer, check_menu_turkish, check_config, check_legacy_frame_reuse,
+          check_fg_preserved, check_mochizuki_hotfix, check_opennr072_picks]
 
 
 def main():
