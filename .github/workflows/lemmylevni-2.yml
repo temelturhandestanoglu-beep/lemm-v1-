@@ -95,12 +95,13 @@ jobs:
         run: |
           set -euo pipefail
           sl="$RUNNER_TEMP/sl"; mkdir -p "$sl"
+          sha() { python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest().upper())" "$1"; }
           curl -fsSL --retry 3 -o "$sl/sl.zip" "$SL_URL"
-          got="$(sha256sum "$sl/sl.zip" | cut -d' ' -f1 | tr a-f A-F)"; echo "Streamline zip $got"
+          got="$(sha "$sl/sl.zip")"; echo "Streamline zip $got"
           test "$got" = "$SL_SHA"
           unzip -l "$sl/sl.zip" | grep -i 'nvngx_dlssg.dll'
           unzip -q -j "$sl/sl.zip" '*bin/x64/nvngx_dlssg.dll' -d "$sl"
-          got="$(sha256sum "$sl/nvngx_dlssg.dll" | cut -d' ' -f1 | tr a-f A-F)"; echo "nvngx_dlssg.dll $got"
+          got="$(sha "$sl/nvngx_dlssg.dll")"; echo "nvngx_dlssg.dll $got"
           test "$got" = "$DLSSG_SHA"
           cd "$RUNNER_TEMP/OpenFG"
           VULKAN_SDK="$VULKAN_SDK" python -B tools/fg_rt.py stage "$RUNNER_TEMP/ofg-pkg" --dll "$sl/nvngx_dlssg.dll"
