@@ -48,6 +48,92 @@ jobs:
           git worktree add "$RUNNER_TEMP/base" "$base"
           python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
 
+  # OpenFG 0.1.1 and OpenSR 0.1.2 (OpenNeuralRendering, GPL-3.0-or-later), built here from their sources at pinned
+  # commits. NVIDIA's nvngx_dlssg.dll (Streamline 2.12.0, pinned SHA-256) is read at build time only, to list the
+  # network shapes OpenFG's kernels are made for; it never enters the artifact or a package. The runtimes read the
+  # weights from the game's own NVIDIA files on the player's PC.
+  open-runtimes:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      OPENFG_SHA: e5507244a136ee4c6b65cd18a4e1d07c85aae3ee
+      OPENSR_SHA: 3c64387128d8b08dd951e224fffce796d5a975d0
+      SL_URL: https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.12.0/streamline-sdk-v2.12.0.zip
+      SL_SHA: F5C0A3D870707DDDC3570FB4BCD3655CF48A8A68C3A9D342910CFA21B77DCF48
+      DLSSG_SHA: 135EAF0733C1E37381A8C28ABCF7A862404A54132B81787C04E35D09EFC5E36F
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.335.0
+          install_runtime: false
+          cache: true
+          stripdown: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kaynaklar (sabit commit)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check -q numpy
+          for r in OpenFG:$OPENFG_SHA OpenSR:$OPENSR_SHA; do
+            n=${r%%:*}; c=${r##*:}; d="$RUNNER_TEMP/$n"
+            git init -q "$d"
+            git -C "$d" fetch -q --depth 1 "https://github.com/OpenNeuralRendering/$n.git" "$c"
+            git -C "$d" checkout -q FETCH_HEAD
+            test "$(git -C "$d" rev-parse HEAD)" = "$c"
+          done
+      - name: OpenFG derlemesi
+        shell: cmd
+        run: |
+          cmake -S "%RUNNER_TEMP%\OpenFG\runtime" -B "%RUNNER_TEMP%\OpenFG\runtime\build" -G "Visual Studio 17 2022" -A x64 || exit /b 1
+          cmake --build "%RUNNER_TEMP%\OpenFG\runtime\build" --config Release --target OpenFgRuntime ofg_net_names -- /m /v:minimal || exit /b 1
+          dir "%RUNNER_TEMP%\OpenFG\runtime\build\stage"
+      - name: OpenFG cekirdekleri (NVIDIA dosyasi yalniz derlemede okunur)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sl="$RUNNER_TEMP/sl"; mkdir -p "$sl"
+          curl -fsSL -o "$sl/sl.zip" "$SL_URL"
+          test "$(sha256sum "$sl/sl.zip" | cut -d' ' -f1 | tr a-f A-F)" = "$SL_SHA"
+          unzip -q -j "$sl/sl.zip" 'bin/x64/nvngx_dlssg.dll' -d "$sl"
+          test "$(sha256sum "$sl/nvngx_dlssg.dll" | cut -d' ' -f1 | tr a-f A-F)" = "$DLSSG_SHA"
+          cd "$RUNNER_TEMP/OpenFG"
+          VULKAN_SDK="$VULKAN_SDK" python -B tools/fg_rt.py stage "$RUNNER_TEMP/ofg-pkg" --dll "$sl/nvngx_dlssg.dll"
+          rm -f "$sl/nvngx_dlssg.dll"
+      - name: OpenSR derlemesi
+        shell: cmd
+        run: |
+          cmake -S "%RUNNER_TEMP%\OpenSR\runtime" -B "%RUNNER_TEMP%\OpenSR\out\rt\build" -G "Visual Studio 17 2022" -A x64 || exit /b 1
+          cmake --build "%RUNNER_TEMP%\OpenSR\out\rt\build" --config Release --target OpenSrRuntime -- /m /v:minimal || exit /b 1
+          dir "%RUNNER_TEMP%\OpenSR\out\rt\build\stage"
+      - name: Calisma zamanlarini topla ve denetle
+        shell: bash
+        run: |
+          set -euo pipefail
+          o="$RUNNER_TEMP/open-runtimes"; mkdir -p "$o/Licenses"
+          cp "$RUNNER_TEMP/OpenFG/runtime/build/stage/OpenFgRuntime.dll" "$o/"
+          cp -r "$RUNNER_TEMP/ofg-pkg/openfg" "$o/openfg"
+          cp "$RUNNER_TEMP/OpenSR/out/rt/build/stage/OpenSrRuntime.dll" "$o/"
+          cp -r "$RUNNER_TEMP/OpenSR/out/rt/build/stage/opensr" "$o/opensr"
+          for n in OpenFG OpenSR; do
+            cp "$RUNNER_TEMP/$n/LICENSE" "$o/Licenses/${n}_LICENSE.txt"
+            cp "$RUNNER_TEMP/$n/THIRD_PARTY.md" "$o/Licenses/${n}_THIRD_PARTY.md"
+            cp "$RUNNER_TEMP/$n/THEAUTOMATIC-PERMISSION.md" "$o/Licenses/${n}_THEAUTOMATIC-PERMISSION.md"
+            cp "$RUNNER_TEMP/$n/MIT-PERMISSION.md" "$o/Licenses/${n}_MIT-PERMISSION.md"
+          done
+          cp "$RUNNER_TEMP/OpenSR/runtime/THIRD_PARTY.md" "$o/Licenses/OpenSR_runtime_THIRD_PARTY.md"
+          if find "$o" -iname 'nvngx*' -o -iname '*dlss*.dll' | grep .; then echo 'NVIDIA dosyasi var'; exit 1; fi
+          (cd "$o" && find . -type f | sort | sed 's|^\./||' > "$RUNNER_TEMP/list.txt" && wc -l < "$RUNNER_TEMP/list.txt" && du -sh .)
+          head -40 "$RUNNER_TEMP/list.txt"
+          printf 'OpenFG %s\nOpenSR %s\n' "$OPENFG_SHA" "$OPENSR_SHA" > "$o/Licenses/OpenFG_OpenSR_KAYNAK.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-runtimes
+          path: ${{ runner.temp }}/open-runtimes/
+          retention-days: 7
+
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
