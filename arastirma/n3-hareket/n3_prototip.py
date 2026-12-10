@@ -23,6 +23,7 @@ np.seterr(all='ignore')
 
 W, H = 480, 272
 GUDUMLU = True   # blok aramasını önceki karenin kamera modelinden başlat
+DERINLIKSIZ = False   # True: oyun derinlik vermiyor; yalnız kameranın dönmesi ve odak (öteleme kalıntıya kalır)
 BS = 8
 NEAR, FAR = 0.1, 1000.0
 FOV_H = math.radians(70.0)
@@ -321,6 +322,8 @@ def gn(th, u, v, d, obs, iters=12, f0=None, lam=1e-3):
         if not np.isfinite(adim).all():
             break
         th = th - adim
+        if DERINLIKSIZ:
+            th[3:6] = 0.0
         th[7] = float(np.clip(th[7], -math.pi / 2 - 0.3, math.pi / 4 + 0.3))
     return th
 
@@ -461,6 +464,8 @@ def calistir(ad, kare=10, tohum=1):
             gt = np.where(hud[..., None], 0.0, gt)
             gecerli = gecerli | hud
         dbuf = derinlik_tamponu(z, cfg.get('ters_z', False))
+        if DERINLIKSIZ:
+            dbuf = np.full_like(dbuf, 0.5)   # derinlik yok: her piksel aynı; öteleme sıfır tutulduğu için değeri önemsiz
         blok, doku, sad0 = blok_akis_ince(lum, lum_o)
         bp = piksele(blok)
         if GUDUMLU and onceki_th is None:
@@ -504,7 +509,10 @@ def calistir(ad, kare=10, tohum=1):
 
 
 def main():
-    adlar = sys.argv[1:] or list(SENARYOLAR)
+    global DERINLIKSIZ
+    adlar = [a for a in sys.argv[1:] if not a.startswith('--')] or list(SENARYOLAR)
+    if '--derinliksiz' in sys.argv:
+        DERINLIKSIZ = True
     tum = {}
     for ad in adlar:
         r = calistir(ad)
@@ -513,7 +521,7 @@ def main():
         print(f"{ad:16s} blok ort {h['blok']['ort']:.2f} p95 {h['blok']['p95']:.2f} | "
               f"kamera ort {h['kamera']['ort']:.2f} p95 {h['kamera']['p95']:.2f} | "
               f"uyum {r['_kamera']['uyum_orani_ort']:.2f} odak hatası {r['_kamera']['odak_hatasi_ort']}", flush=True)
-    json.dump(tum, open('sonuclar.json', 'w'), indent=1, ensure_ascii=False)
+    json.dump(tum, open('sonuclar-derinliksiz.json' if DERINLIKSIZ else 'sonuclar.json', 'w'), indent=1, ensure_ascii=False)
 
 
 if __name__ == '__main__':
