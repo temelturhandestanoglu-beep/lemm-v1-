@@ -119,9 +119,16 @@ extern "C"
    dlssnr-amd\aco\small-optimized*; its weights are made from dlssnr-small.bin on first use). Anything missing: the new
    model, and the log says why. A change rebuilds the network, as INT4. */
 #define LMXXF_NR_FRAME_FLAG_EXPERIMENTAL (1u << 16)
-/* Mochizuki extension. The image goes straight to Present without later SR or FG. */
-#define MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE (1u << 17)
-#define MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID (1u << 18)
+/* mochizuki only: no job. The network for this frame, and its buffers, are built now under the usual VRAM check, so
+   that a later frame like it runs at once. Only the colour's format and size are read (no command list, nothing
+   recorded); the dynamic-resolution bucket and the float-format switch do not count it. OK once it is ready or its
+   build has started; UNAVAILABLE when refused, which, unlike a frame's refusal, holds nothing back from the next
+   frame. */
+#define LMXXF_NR_FRAME_FLAG_RESERVE (1u << 17)
+/* Mochizuki extension (Lemmylevni; after OpenNR 0.7.2's RESERVE took bit 17). The image goes straight to Present
+   without later SR or FG. */
+#define MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE (1u << 18)
+#define MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID (1u << 19)
 
     typedef struct LmxxfNrFrameInfo
     {

@@ -949,8 +949,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
     // If fg is active but upscaling paused
     if ((state.currentFeature == nullptr && state.activeFgInput == FGInput::Upscaler && !finalImageGuides) ||
-        state.fgChanged || fIndex < 0 || !IsActive() ||
-        (state.currentFeature && state.currentFeature->FrameCount() == 0))
+        state.fgChanged ||
+        fIndex < 0 || !IsActive() || (state.currentFeature && state.currentFeature->FrameCount() == 0))
     {
         LOG_WARN("Upscaling paused! frameID: {}", params->frameID);
         params->numGeneratedFrames = 0;
@@ -1096,14 +1096,13 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
     callbackLock.unlock();
 
-    // OpenFG with its pacer under this swapchain (OpenFGMultiplier 3X+ or the final image at its creation, then 2X..6X
-    // live): all the generated frames and the real one go to the pacer here, it presents them; the FFX swapchain is
-    // told 0 generated frames and presents only the real one, which the pacer drops. A frame not handed over (pacer
-    // busy, OpenFG not ready, FG paused) goes as the FFX swapchain's own present, in order
+    // OpenFG with its pacer under this swapchain (OpenFGMultiplier 3X+ or the final image at its creation, then 2X..6X live): all the
+    // generated frames and the real one go to the pacer here, it presents them; the FFX swapchain is told 0 generated
+    // frames and presents only the real one, which the pacer drops. A frame not handed over (pacer busy, OpenFG not
+    // ready, FG paused) goes as the FFX swapchain's own present, in order
     if (OpenFG::Active() && OpenFG::PacerFed())
     {
-        OpenFG::PacerForwardFrames(
-            (uint32_t) std::clamp(Config::Instance()->OpenFGMultiplier.value_or_default(), 2, 6) - 1);
+        OpenFG::PacerForwardFrames((uint32_t) std::clamp(Config::Instance()->OpenFGMultiplier.value_or_default(), 2, 6) - 1);
         const uint32_t own = OpenFG::PacerOwnFrames();
         auto* backbuffer = (ID3D12Resource*) params->presentColor.resource;
         const auto backbufferState = GetD3D12State((FfxApiResourceState) params->presentColor.state);
@@ -1149,8 +1148,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
             if (!OpenFG::Generate(cmdList, (uint32_t) (params->frameID % BUFFER_COUNT),
                                   (ID3D12Resource*) params->presentColor.resource,
-                                  GetD3D12State((FfxApiResourceState) params->presentColor.state), outputs,
-                                  outputStates, count))
+                                  GetD3D12State((FfxApiResourceState) params->presentColor.state), outputs, outputStates,
+                                  count))
             {
                 params->numGeneratedFrames = 0;
             }
@@ -1942,8 +1941,6 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
     do
     {
         HRESULT result;
-        ID3D12CommandAllocator* allocator = nullptr;
-        ID3D12GraphicsCommandList* cmdList = nullptr;
         ID3D12CommandQueue* cmdQueue = nullptr;
 
         // FG
@@ -1965,8 +1962,7 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
             }
 
             _fgCommandAllocator[i]->SetName(std::format(L"_fgCommandAllocator[{}]", i).c_str());
-            if (CheckForRealObject(__FUNCTION__, _fgCommandAllocator[i], (IUnknown**) &allocator))
-                _fgCommandAllocator[i] = allocator;
+            ReplaceWithRealObject(__FUNCTION__, _fgCommandAllocator[i]);
 
             result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _fgCommandAllocator[i], NULL,
                                                  IID_PPV_ARGS(&_fgCommandList[i]));
@@ -1976,8 +1972,7 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
                 break;
             }
             _fgCommandList[i]->SetName(std::format(L"_fgCommandList[{}]", i).c_str());
-            if (CheckForRealObject(__FUNCTION__, _fgCommandList[i], (IUnknown**) &cmdList))
-                _fgCommandList[i] = cmdList;
+            ReplaceWithRealObject(__FUNCTION__, _fgCommandList[i]);
 
             result = _fgCommandList[i]->Close();
             if (result != S_OK)
@@ -1995,8 +1990,7 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
             }
 
             _uiCommandAllocator[i]->SetName(std::format(L"_uiCommandAllocator[{}]", i).c_str());
-            if (CheckForRealObject(__FUNCTION__, _uiCommandAllocator[i], (IUnknown**) &allocator))
-                _uiCommandAllocator[i] = allocator;
+            ReplaceWithRealObject(__FUNCTION__, _uiCommandAllocator[i]);
 
             result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _uiCommandAllocator[i], NULL,
                                                  IID_PPV_ARGS(&_uiCommandList[i]));
@@ -2006,8 +2000,7 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
                 break;
             }
             _uiCommandList[i]->SetName(std::format(L"_uiCommandList[{}]", i).c_str());
-            if (CheckForRealObject(__FUNCTION__, _uiCommandList[i], (IUnknown**) &cmdList))
-                _uiCommandList[i] = cmdList;
+            ReplaceWithRealObject(__FUNCTION__, _uiCommandList[i]);
 
             result = _uiCommandList[i]->Close();
             if (result != S_OK)
@@ -2045,8 +2038,7 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
             }
 
             _scCommandAllocator[i]->SetName(std::format(L"_scCommandAllocator[{}]", i).c_str());
-            if (CheckForRealObject(__FUNCTION__, _scCommandAllocator[i], (IUnknown**) &allocator))
-                _scCommandAllocator[i] = allocator;
+            ReplaceWithRealObject(__FUNCTION__, _scCommandAllocator[i]);
 
             result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _scCommandAllocator[i], NULL,
                                                  IID_PPV_ARGS(&_scCommandList[i]));
@@ -2056,8 +2048,7 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
                 break;
             }
             _scCommandList[i]->SetName(std::format(L"_scCommandList[{}]", i).c_str());
-            if (CheckForRealObject(__FUNCTION__, _scCommandList[i], (IUnknown**) &cmdList))
-                _scCommandList[i] = cmdList;
+            ReplaceWithRealObject(__FUNCTION__, _scCommandList[i]);
 
             result = _scCommandList[i]->Close();
             if (result != S_OK)

@@ -212,7 +212,6 @@ class State
 
     // Frame Generation
     FGInput activeFgInput = FGInput::NoFG;
-    bool externalFrameGeneration = false; // startup-only: do not switch hook ownership live
     FGOutput activeFgOutput = FGOutput::NoFG;
     // OpenFG generates: in the FSR FG callback (activeFgOutput FSRFG) or as the DLSS-FG provider (activeFgNvngx OpenFG)
     bool openFgActive = false;
@@ -416,7 +415,7 @@ class State
     std::deque<double> frameTimes;
     std::vector<DetailedGpuTime> detailedGpuTimes;
     double lastFGFrameTime = 0.0;
-    double lastFGPresentMs = 0.0; // FG swapchain present plus the FPS limiter sleep after it
+    double lastFGPresentMs = 0.0;                    // FG swapchain present plus the FPS limiter sleep after it
     double presentFrameTime = 0.0;
     std::mutex frameTimeMutex;
 
@@ -447,6 +446,7 @@ class State
     std::vector<IUnknown*> scBuffers;
     OutputColorSpace outputColorSpace {};
     bool hdrOutputActive = false;
+    bool menuTargetSrgb = false;
 
     std::optional<ApiUpscalerInput> setInputApiName;
     ApiUpscalerInput currentInputApiName;

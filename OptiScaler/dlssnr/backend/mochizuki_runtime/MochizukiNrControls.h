@@ -26,7 +26,10 @@ extern "C"
 /* MochizukiNrGetFeatures bits. ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
  * needs no new session. */
 #define MOCHIZUKI_NR_FEATURE_ANY_QUEUE 1u
-#define MOCHIZUKI_NR_FEATURE_FRAME_REUSE 2u
+/* RESERVE: PrepareFrame takes LMXXF_NR_FRAME_FLAG_RESERVE. */
+#define MOCHIZUKI_NR_FEATURE_RESERVE 2u
+/* Lemmylevni: Frame Reuse (after OpenNR 0.7.2's RESERVE took 2). */
+#define MOCHIZUKI_NR_FEATURE_FRAME_REUSE 4u
 
     /* One later pass's model controls (MochizukiNrControls::pass[0] is pass 2, pass[1] is pass 3). */
     typedef struct MochizukiNrPassControls

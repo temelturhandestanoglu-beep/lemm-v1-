@@ -727,8 +727,8 @@ ffxReturnCode_t ffxDispatch_Vk(ffxContext* context, ffxDispatchDescHeader* desc)
     params->Set(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height, dispatchDesc->renderSize.height);
 
     // Last frame's views: a mask missing this frame must not leave a freed view behind
-    for (auto view : { &depthImageView, &expImageView, &biasImageView, &colorImageView, &mvImageView, &outputImageView,
-                       &fsrReactiveView, &fsrTransparencyView })
+    for (auto view : { &depthImageView, &expImageView, &biasImageView, &colorImageView, &mvImageView,
+                       &outputImageView, &fsrReactiveView, &fsrTransparencyView })
     {
         ReleaseView(*view);
     }

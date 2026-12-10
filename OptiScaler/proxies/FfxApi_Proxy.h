@@ -500,8 +500,7 @@ class FfxApiProxy
     static bool InitFfxDx12_SR(HMODULE module = nullptr)
     {
         return LoadFfxModuleDx12(
-            upscaling_dx12, ffxDx12UpscalerNamesW, module,
-            [](HMODULE hMod)
+            upscaling_dx12, ffxDx12UpscalerNamesW, module, [](HMODULE hMod)
             {
                 FSR4Presets::Hook(hMod);
                 FSR4Models::Hook(hMod);

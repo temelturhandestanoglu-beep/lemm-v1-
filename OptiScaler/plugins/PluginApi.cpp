@@ -790,10 +790,9 @@ void DrawEntry(PluginTab& tab, float menuScale, ImVec4 (*colorMap)(const ImVec4&
 
     if (tab.faulted)
     {
-        ImGui::TextColored(
-            colorMap(ImVec4(1.0f, 0.4f, 0.4f, 1.0f)), "%s",
-            asCard ? "A plugin crashed while drawing its card and it was disabled.\nCheck the log for details."
-                   : "This plugin crashed while drawing its tab and was disabled.\nCheck the log for details.");
+        ImGui::TextColored(colorMap(ImVec4(1.0f, 0.4f, 0.4f, 1.0f)), "%s",
+                           asCard ? "A plugin crashed while drawing its card and it was disabled.\nCheck the log for details."
+                                  : "This plugin crashed while drawing its tab and was disabled.\nCheck the log for details.");
         return;
     }
 
@@ -818,8 +817,7 @@ void DrawEntry(PluginTab& tab, float menuScale, ImVec4 (*colorMap)(const ImVec4&
 
     if (!finished)
     {
-        LOG_ERROR("[{}] Crashed while drawing {} {}, disabling it", tab.plugin->name, asCard ? "card" : "tab",
-                  tab.name);
+        LOG_ERROR("[{}] Crashed while drawing {} {}, disabling it", tab.plugin->name, asCard ? "card" : "tab", tab.name);
         tab.faulted = true;
 
         // Closes whatever was left open when the plugin crashed, popups of a combo for example.

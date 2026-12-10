@@ -126,7 +126,8 @@ static bool IsRunningOnWine()
 
     if (pWineGetVersion)
     {
-        LOG_INFO("Running on Wine {0}!", pWineGetVersion());
+        const char* build = Util::WineBuildId();
+        LOG_INFO("Running under Wine/Proton {} (build {})", pWineGetVersion(), build ? build : "unknown");
         return true;
     }
 
@@ -1442,6 +1443,9 @@ static void printQuirks(flag_set<GameQuirk>& quirks)
     if (quirks & GameQuirk::MochizukiPreprocessOn)
         stringQuirks.push_back("mochizuki's pre-process on by default");
 
+    if (quirks & GameQuirk::ExtendedSearch)
+        stringQuirks.push_back("Extended DLL search");
+
     state->detectedQuirks.append_range(stringQuirks);
     for (auto& stringQuirk : stringQuirks)
         spdlog::info("Quirk: {}", stringQuirk);
@@ -1801,7 +1805,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
             Config::Instance()->MainDllPath.set_volatile_value(
                 !std::filesystem::is_directory(besideExe) && std::filesystem::is_directory(besideDll) ? besideDll
-                                                                                                      : besideExe);
+                                                                                                    : besideExe);
         }
 
         // If path is invalid or doesn't exist, use the exe folder as main
@@ -1888,23 +1892,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         Config::Instance()->CheckForUpdate.set_volatile_value(false);
 #endif
 
-        // Initial state of FG
-        State::Instance().externalFrameGeneration = Config::Instance()->ExternalFrameGeneration.value_or_default();
-        if (State::Instance().externalFrameGeneration)
-        {
-            // Only runtime overrides: preserve the user's OptiFG configuration for the next
-            // startup with External=false. Do not load a second FG provider or change Reflex.
-            auto* cfg = Config::Instance();
-            cfg->FGInput.set_volatile_value(FGInput::NoFG);
-            cfg->FGOutput.set_volatile_value(FGOutput::NoFG);
-            cfg->FGNvngxReplacement.set_volatile_value(FGNvngxReplacement::None);
-            cfg->FGEnabled.set_volatile_value(false);
-            cfg->ForceXeLL.set_volatile_value(false);
-            cfg->UseFakenvapi.set_volatile_value(false);
-            cfg->FN_ForceReflex.set_volatile_value(ForceReflex::InGame);
-            LOG_INFO("External frame generation: leaving Streamline/Reflex and MFG control to the game or unlocker; "
-                     "NR/SR remain available");
-        }
         // XeFG and the DLSSG output (OptiScaler's own Streamline; on AMD served by NeuralHub's DLSS-FG) take the final
         // image's optical-flow guides as their input.
         const auto finalImageFgOutput = Config::Instance()->FGOutput.value_or_default();
@@ -1915,8 +1902,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
             Config::Instance()->FGInput.value_or_default() == FGInput::NoFG)
         {
             Config::Instance()->FGInput.set_volatile_value(FGInput::Upscaler);
-            LOG_INFO("Final-image NR: using optical-flow guides as {} input",
-                     magic_enum::enum_name(finalImageFgOutput));
+            LOG_INFO("Final-image NR: using optical-flow guides as {} input", magic_enum::enum_name(finalImageFgOutput));
         }
         // XeFG keeps the INI's motion vector and depth setup, the one a game's upscaler needs: the final image's
         // optical flow is at output size, which is its render size (as under native AA), and its synthetic depth is a
@@ -1970,8 +1956,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         if (State::Instance().activeFgInput != FGInput::NvngxFG && State::Instance().activeFgOutput != FGOutput::DLSSG)
             State::Instance().activeFgNvngx = FGNvngxReplacement::None;
 
-        // NeuralHub's host serves real DLSS-FG on AMD, as an Ada+ GeForce does: no replacement unless the INI names
-        // one. Files only here; getGpuInfo puts the replacement back on a GPU the host can't serve.
+        // NeuralHub's host serves real DLSS-FG on AMD, as an Ada+ GeForce does: no replacement unless the INI names one.
+        // Files only here; getGpuInfo puts the replacement back on a GPU the host can't serve.
         if (State::Instance().activeFgNvngx != FGNvngxReplacement::None &&
             !Config::Instance()->FGNvngxReplacement.has_value() && DlssNr::AmdBridge::NeuralHubFgFilesInstalled())
         {

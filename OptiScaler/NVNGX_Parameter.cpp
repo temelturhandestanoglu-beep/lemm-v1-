@@ -908,9 +908,9 @@ void InitNGXParameters(NVSDK_NGX_Parameter* InParams, API api)
 
     const bool neuralHubFg = DlssNr::AmdBridge::NeuralHubFgServed();
 
-    if ((api == API::DX12 || api == API::Vulkan) &&
-        (State::Instance().activeFgInput == FGInput::DLSSG ||
-         State::Instance().activeFgNvngx != FGNvngxReplacement::None || neuralHubFg))
+    if ((api == API::DX12 || api == API::Vulkan) && (State::Instance().activeFgInput == FGInput::DLSSG ||
+                                                     State::Instance().activeFgNvngx != FGNvngxReplacement::None ||
+                                                     neuralHubFg))
     {
         InParams->Set("FrameGeneration.Available", 1);
         InParams->Set("FrameGeneration.NeedsUpdatedDriver", 0);

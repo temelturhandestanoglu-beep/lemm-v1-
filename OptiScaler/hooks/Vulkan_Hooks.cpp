@@ -462,8 +462,8 @@ static void ShareGameQueues(VkDevice device, IFGFeature_Vk* fg)
             if (queue != VK_NULL_HANDLE && !_sharedQueues.contains(queue))
                 _sharedQueues.emplace(queue, std::make_unique<std::recursive_mutex>());
 
-            LOG_INFO("Game queue family: {}, index: {} stands in for the ones FG took, its calls are serialised",
-                     family, index);
+            LOG_INFO("Game queue family: {}, index: {} stands in for the ones FG took, its calls are serialised", family,
+                     index);
         }
     }
 
@@ -951,7 +951,8 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
             }
 
             if (Config::Instance()->DlssNrPresent.value_or_default() &&
-                !DlssNr::VkExt::ListHas(localCreateInfo.ppEnabledExtensionNames, localCreateInfo.enabledExtensionCount,
+                !DlssNr::VkExt::ListHas(localCreateInfo.ppEnabledExtensionNames,
+                                        localCreateInfo.enabledExtensionCount,
                                         VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME) &&
                 DlssNr::VkExt::Contains(supported, VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME))
             {
@@ -977,8 +978,8 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
 
         timelineSemaphoresEnabled = TimelineSemaphoresEnabled(&localCreateInfo);
 
-        // OpenFG in a Vulkan game ([FrameGen] OpenFGVulkan, FSR FG swapchain): its kernels run on this device too,
-        // their extension and features go in first (OpenRR's on top). Refused: made again without, FSR FG as before.
+        // OpenFG in a Vulkan game ([FrameGen] OpenFGVulkan, FSR FG swapchain): its kernels run on this device too, their
+        // extension and features go in first (OpenRR's on top). Refused: made again without, FSR FG as before.
         VkDeviceCreateInfo openFgInfo {};
         void* openFgSetup = nullptr;
         const VkDeviceCreateInfo* createInfo = &localCreateInfo;
@@ -1512,6 +1513,21 @@ static VkResult hkvkGetSwapchainImagesKHR(VkDevice device, VkSwapchainKHR swapch
         fg != nullptr && fg->OwnsSwapchain(swapchain) && !FromFGOutput(_ReturnAddress()))
     {
         ScopedFGCall fgCall {};
+
+        // A count above the swapchain's is legal, Streamline's proxy swapchain then
+        // leaves null images in the array and the game's vkCreateImageView crashes the driver
+        if (pSwapchainImages != nullptr && pSwapchainImageCount != nullptr)
+        {
+            uint32_t available = 0;
+
+            if (fg->GetSwapchainImages(device, swapchain, &available, nullptr) == VK_SUCCESS &&
+                *pSwapchainImageCount > available)
+            {
+                LOG_DEBUG("Clamping the requested swapchain image count {} to {}", *pSwapchainImageCount, available);
+                *pSwapchainImageCount = available;
+            }
+        }
+
         auto result = fg->GetSwapchainImages(device, swapchain, pSwapchainImageCount, pSwapchainImages);
 
         if (result == VK_SUCCESS && pSwapchainImages != nullptr)

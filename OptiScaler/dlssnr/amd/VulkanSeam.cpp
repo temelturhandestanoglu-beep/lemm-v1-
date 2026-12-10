@@ -10,7 +10,9 @@
 #include <Config.h>
 #include <State.h>
 #include <hooks/VulkanwDx12_Hooks.h>
+#include <Util.h>
 #include <misc/DeferredRelease.h>
+#include <misc/IdentifyGpu.h>
 #include <misc/SkipSpoof.h>
 #include <proxies/D3D12_Proxy.h>
 #include <shaders/depth_transfer/DT_Vk.h>
@@ -150,8 +152,8 @@ void Stop(const std::string& why)
 }
 
 // On the thread that submitted the game's command buffer, right after that submit (or after its transaction was
-// abandoned, its D3D12 wait released on the CPU): the frame's D3D12 work goes to the queue. Only the slot's own state
-// is touched, and Before does not reuse the slot until this frame's D3D12 work has finished, so the seam's mutex, which
+// abandoned, its D3D12 wait released on the CPU): the frame's D3D12 work goes to the queue. Only the slot's own state is
+// touched, and Before does not reuse the slot until this frame's D3D12 work has finished, so the seam's mutex, which
 // Before may hold while it waits for an earlier frame, is not taken.
 void Settled(void* context, bool aborted)
 {
@@ -248,6 +250,9 @@ bool IsAmdAdapter(const LUID& luid)
         factory->Release();
     }
     SkipSpoof::RemoveEntry(skip);
+    // Under Wine DXGI's vendor can be spoofed by DXVK itself; IdentifyGpu took it from the Vulkan driver
+    if (!amd && Util::IsWine())
+        amd = IdentifyGpu::isAmdAdapter(luid);
     return amd;
 }
 
@@ -567,12 +572,12 @@ const char* Init(VkPhysicalDevice physical, VkDevice device)
     {
         if (FAILED(seam.d12->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&slot.allocator))))
             return "a D3D12 command allocator could not be created";
-        const HRESULT list =
-            proxied
-                ? Submission::Hooks::CreateProxiedCommandList(seam.d12.Get(), 0, D3D12_COMMAND_LIST_TYPE_DIRECT,
-                                                              slot.allocator.Get(), nullptr, IID_PPV_ARGS(&slot.list))
-                : seam.d12->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, slot.allocator.Get(), nullptr,
-                                              IID_PPV_ARGS(&slot.list));
+        const HRESULT list = proxied ? Submission::Hooks::CreateProxiedCommandList(
+                                           seam.d12.Get(), 0, D3D12_COMMAND_LIST_TYPE_DIRECT, slot.allocator.Get(),
+                                           nullptr, IID_PPV_ARGS(&slot.list))
+                                     : seam.d12->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                                                   slot.allocator.Get(), nullptr,
+                                                                   IID_PPV_ARGS(&slot.list));
         if (FAILED(list) || FAILED(slot.list->Close()))
             return "a D3D12 command list could not be created";
 
@@ -583,8 +588,9 @@ const char* Init(VkPhysicalDevice physical, VkDevice device)
         VkImportSemaphoreWin32HandleInfoKHR import { VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_WIN32_HANDLE_INFO_KHR };
         import.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_D3D12_FENCE_BIT;
         import.handle = handle;
-        const bool linked = CreateTimeline(slot.linkSemaphore) && (import.semaphore = slot.linkSemaphore,
-                                                                   seam.importSemaphore(device, &import)) == VK_SUCCESS;
+        const bool linked = CreateTimeline(slot.linkSemaphore) &&
+                            (import.semaphore = slot.linkSemaphore, seam.importSemaphore(device, &import)) ==
+                                VK_SUCCESS;
         CloseHandle(handle);
         if (!linked)
             return "the shared D3D12 fence could not be imported into Vulkan";
@@ -787,8 +793,8 @@ VkCommandBuffer Before(VkCommandBuffer cmd, NVSDK_NGX_Parameter* params, VkPhysi
                " cannot cross to D3D12");
         return cmd;
     }
-    const DXGI_FORMAT exposureFormat =
-        exposureIn != nullptr ? SharedFormat(exposureIn->Resource.ImageViewInfo.Format) : DXGI_FORMAT_UNKNOWN;
+    const DXGI_FORMAT exposureFormat = exposureIn != nullptr ? SharedFormat(exposureIn->Resource.ImageViewInfo.Format)
+                                                             : DXGI_FORMAT_UNKNOWN;
     if (exposureIn != nullptr && exposureFormat == DXGI_FORMAT_UNKNOWN)
     {
         static bool said = false;
@@ -900,9 +906,9 @@ VkCommandBuffer Before(VkCommandBuffer cmd, NVSDK_NGX_Parameter* params, VkPhysi
                                          VK_QUEUE_FAMILY_EXTERNAL, queueFamily, 0, VK_ACCESS_SHADER_WRITE_BIT);
         // The upscaler of the last frame read the answer; D3D12 writes it next.
         if (seam.answerOwned)
-            barriers[n++] =
-                ImageBarrier(seam.answer.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
-                             queueFamily, VK_QUEUE_FAMILY_EXTERNAL, VK_ACCESS_SHADER_READ_BIT, 0);
+            barriers[n++] = ImageBarrier(seam.answer.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                         VK_IMAGE_LAYOUT_GENERAL, queueFamily, VK_QUEUE_FAMILY_EXTERNAL,
+                                         VK_ACCESS_SHADER_READ_BIT, 0);
         seam.answerOwned = false;
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1,
                              &visible, 0, nullptr, n, barriers);
@@ -911,12 +917,11 @@ VkCommandBuffer Before(VkCommandBuffer cmd, NVSDK_NGX_Parameter* params, VkPhysi
                                   { colourInfo.Width, colourInfo.Height });
         seam.motionCopy->Dispatch(device, cmd, motionInfo.ImageView, seam.motion.view,
                                   { motionInfo.Width, motionInfo.Height });
-        seam.depthCopy->Dispatch(device, cmd, depthInfo.ImageView, seam.depth.view,
-                                 { depthInfo.Width, depthInfo.Height });
+        seam.depthCopy->Dispatch(device, cmd, depthInfo.ImageView, seam.depth.view, { depthInfo.Width, depthInfo.Height });
         if (exposureIn != nullptr)
-            seam.exposureCopy->Dispatch(
-                device, cmd, exposureIn->Resource.ImageViewInfo.ImageView, seam.exposure.view,
-                { exposureIn->Resource.ImageViewInfo.Width, exposureIn->Resource.ImageViewInfo.Height });
+            seam.exposureCopy->Dispatch(device, cmd, exposureIn->Resource.ImageViewInfo.ImageView, seam.exposure.view,
+                                        { exposureIn->Resource.ImageViewInfo.Width,
+                                          exposureIn->Resource.ImageViewInfo.Height });
 
         n = 0;
         for (auto* s : { &seam.colour, &seam.motion, &seam.depth })
@@ -936,9 +941,9 @@ VkCommandBuffer Before(VkCommandBuffer cmd, NVSDK_NGX_Parameter* params, VkPhysi
         return cmd;
     }
     {
-        const auto acquire =
-            ImageBarrier(seam.answer.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                         VK_QUEUE_FAMILY_EXTERNAL, queueFamily, 0, VK_ACCESS_SHADER_READ_BIT);
+        const auto acquire = ImageBarrier(seam.answer.image, VK_IMAGE_LAYOUT_GENERAL,
+                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_QUEUE_FAMILY_EXTERNAL,
+                                          queueFamily, 0, VK_ACCESS_SHADER_READ_BIT);
         vkCmdPipelineBarrier(slot.back, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0,
                              nullptr, 0, nullptr, 1, &acquire);
     }

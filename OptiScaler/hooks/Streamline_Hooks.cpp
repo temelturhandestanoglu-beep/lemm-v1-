@@ -854,6 +854,7 @@ void StreamlineHooks::logRRSignalTagDiagnostics(uint32_t renderWidth, uint32_t r
 #include <shaders/reproject/mouseInputs/InputCollection.h>
 
 #include <intrin.h>
+#include <psapi.h>
 #pragma intrinsic(_ReturnAddress)
 
 static std::wstring GetModulePath(HMODULE module)
@@ -864,6 +865,41 @@ static std::wstring GetModulePath(HMODULE module)
     wchar_t buffer[MAX_PATH * 2] {};
     const auto len = GetModuleFileNameW(module, buffer, static_cast<DWORD>(std::size(buffer)));
     return std::wstring(buffer, len);
+}
+
+// Threads holding the loader lock wait for the plugin mutexes (LoadLibraryCheckW of a nested load), so code holding
+// one must not take the loader lock. GetModuleFileNameW and GetProcAddress can (always under Wine), these two don't.
+
+// NT path of the file mapped at address, empty if nothing is mapped there
+static std::wstring GetMappedPath(const void* address)
+{
+    wchar_t buffer[MAX_PATH * 2] {};
+    const auto len = K32GetMappedFileNameW(GetCurrentProcess(), const_cast<void*>(address), buffer,
+                                           static_cast<DWORD>(std::size(buffer)));
+    return std::wstring(buffer, len);
+}
+
+// Reads the export table directly
+static void* FindExport(HMODULE module, const char* name)
+{
+    struct Context
+    {
+        const char* name;
+        void* code;
+    } context { name, nullptr };
+
+    DetourEnumerateExports(module, &context,
+                           [](PVOID ctx, ULONG, LPCSTR exportName, PVOID code) -> BOOL
+                           {
+                               auto c = static_cast<Context*>(ctx);
+                               if (exportName == nullptr || strcmp(exportName, c->name) != 0)
+                                   return TRUE;
+
+                               c->code = code;
+                               return FALSE;
+                           });
+
+    return context.code;
 }
 
 // Plugin may fail (denylist etc.) and leave pluginJSON empty
@@ -1122,7 +1158,8 @@ sl::Result StreamlineHooks::hkslInit(const sl::Preferences& pref, uint64_t sdkVe
     }
 
     const bool neuralHubFg = IsNeuralHubFgArmed();
-    const bool useNativeDlssg = neuralHubFg && State::Instance().activeFgOutput != FGOutput::XeFG &&
+    const bool useNativeDlssg = neuralHubFg &&
+                                State::Instance().activeFgOutput != FGOutput::XeFG &&
                                 State::Instance().activeFgOutput != FGOutput::FSRFG;
 
     State::Instance().gameDlssgNative = useNativeDlssg;
@@ -1133,8 +1170,7 @@ sl::Result StreamlineHooks::hkslInit(const sl::Preferences& pref, uint64_t sdkVe
             LOG_INFO("hkslInit: the game's DLSS-FG runs on NeuralHub, OptiScaler's DLSSG output stays off");
 
         std::vector<sl::Feature> localFeaturesToLoad(pref.featuresToLoad, pref.featuresToLoad + pref.numFeaturesToLoad);
-        if (std::find(localFeaturesToLoad.begin(), localFeaturesToLoad.end(), sl::kFeatureDLSS_G) ==
-            localFeaturesToLoad.end())
+        if (std::find(localFeaturesToLoad.begin(), localFeaturesToLoad.end(), sl::kFeatureDLSS_G) == localFeaturesToLoad.end())
         {
             localFeaturesToLoad.push_back(sl::kFeatureDLSS_G);
             LOG_INFO("hkslInit: added sl::kFeatureDLSS_G to featuresToLoad for NeuralHub DLSS-FG");
@@ -1268,7 +1304,8 @@ static void FillDlssgInputState(sl::DLSSGState& state)
 sl::Result StreamlineHooks::dummy_slDLSSGGetState(const sl::ViewportHandle& viewport, sl::DLSSGState& state,
                                                   const sl::DLSSGOptions* options)
 {
-    if (o_slDLSSGGetState != nullptr && State::Instance().activeFgOutput != FGOutput::XeFG &&
+    if (o_slDLSSGGetState != nullptr &&
+        State::Instance().activeFgOutput != FGOutput::XeFG &&
         State::Instance().activeFgOutput != FGOutput::FSRFG)
     {
         auto res = o_slDLSSGGetState(viewport, state, options);
@@ -1310,7 +1347,8 @@ sl::Result StreamlineHooks::dummy_slDLSSGSetOptions(const sl::ViewportHandle& vi
     // the only copy of it that exists on this path, so it has to be kept.
     RecordGameDlssgOptions(viewport, options);
 
-    if (o_slDLSSGSetOptions != nullptr && State::Instance().activeFgOutput != FGOutput::XeFG &&
+    if (o_slDLSSGSetOptions != nullptr &&
+        State::Instance().activeFgOutput != FGOutput::XeFG &&
         State::Instance().activeFgOutput != FGOutput::FSRFG)
     {
         return hkslDLSSGSetOptions(viewport, options);
@@ -1418,6 +1456,9 @@ sl::Result StreamlineHooks::hkslSetTag(const sl::ViewportHandle& viewport, const
 
         const auto typeEnum = (BufferType) tags[i].type;
 
+        if (State::Instance().activeFgInput == FGInput::DLSSG)
+            State::Instance().slFGInputs.reportTagState(tags[i]);
+
         if (tags[i].resource == nullptr || tags[i].resource->native == nullptr)
         {
             LOG_TRACE("Resource of type: {} is null, continuing", magic_enum::enum_name(typeEnum));
@@ -1523,6 +1564,9 @@ sl::Result StreamlineHooks::hkslSetTagForFrame(const sl::FrameToken& frame, cons
         }
 
         const auto typeEnum = (BufferType) resources[i].type;
+
+        if (State::Instance().activeFgInput == FGInput::DLSSG)
+            State::Instance().slFGInputs.reportTagState(resources[i]);
 
         if (resources[i].resource == nullptr || resources[i].resource->native == nullptr)
         {
@@ -2060,9 +2104,9 @@ bool StreamlineHooks::hkdlssg_slOnPluginLoad(sl::param::IParameters* params, con
 
     const bool neuralHubFg = IsNeuralHubFgArmed();
 
-    bool shouldSpoofArch = Config::Instance()->StreamlineSpoofing.value_or_default() &&
-                           (State::Instance().activeFgInput == FGInput::NvngxFG ||
-                            State::Instance().activeFgInput == FGInput::DLSSG || neuralHubFg);
+    bool shouldSpoofArch =
+        Config::Instance()->StreamlineSpoofing.value_or_default() &&
+        (State::Instance().activeFgInput == FGInput::NvngxFG || State::Instance().activeFgInput == FGInput::DLSSG || neuralHubFg);
 
     uint32_t currentArch = 0;
     if (shouldSpoofArch)
@@ -2087,12 +2131,12 @@ bool StreamlineHooks::hkdlssg_slOnPluginLoad(sl::param::IParameters* params, con
         return result;
     }
 
-    const bool useNativeDlssg = neuralHubFg && State::Instance().activeFgOutput != FGOutput::XeFG &&
+    const bool useNativeDlssg = neuralHubFg &&
+                                State::Instance().activeFgOutput != FGOutput::XeFG &&
                                 State::Instance().activeFgOutput != FGOutput::FSRFG;
 
     // Kill the DLSSG streamline swapchain hooks
-    if (!useNativeDlssg &&
-        (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgOutput == FGOutput::DLSSG))
+    if (!useNativeDlssg && (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgOutput == FGOutput::DLSSG))
     {
         if (configJson.contains("/hooks"_json_pointer))
             configJson["hooks"].clear();
@@ -2116,8 +2160,7 @@ bool StreamlineHooks::hkdlssg_slOnPluginLoad(sl::param::IParameters* params, con
             configJson["external"]["vk"]["device"]["1.3_features"].clear();
     }
 
-    if (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgInput == FGInput::NvngxFG ||
-        neuralHubFg)
+    if (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgInput == FGInput::NvngxFG || neuralHubFg)
     {
         if (configJson.contains("/vsync/supported"_json_pointer))
             configJson["vsync"]["supported"] = true; // disable eVSyncOffRequired
@@ -2217,11 +2260,10 @@ bool StreamlineHooks::hklocal_dlssg_slOnPluginLoad(sl::param::IParameters* param
     // Once per load: whether the architecture the plugin is about to check was spoofed (the DLSSG output on AMD
     // depends on it).
     if (localSystemCaps)
-        LOG_INFO(
-            "local sl.dlss_g slOnPluginLoad: {} GPU(s), adapter 0 vendor {:x} arch {:x} (real {:x}), driver {}, hws {}",
-            localSystemCaps->gpuCount, (uint32_t) localSystemCaps->adapters[0].vendor,
-            localSystemCaps->adapters[0].architecture, currentArch, localSystemCaps->driverVersionMajor,
-            localSystemCaps->hwsSupported);
+        LOG_INFO("local sl.dlss_g slOnPluginLoad: {} GPU(s), adapter 0 vendor {:x} arch {:x} (real {:x}), driver {}, hws {}",
+                 localSystemCaps->gpuCount, (uint32_t) localSystemCaps->adapters[0].vendor,
+                 localSystemCaps->adapters[0].architecture, currentArch, localSystemCaps->driverVersionMajor,
+                 localSystemCaps->hwsSupported);
     else
         LOG_WARN("local sl.dlss_g slOnPluginLoad: no system caps (spoofing {}), its hardware check sees the real GPU",
                  shouldSpoofArch);
@@ -2370,6 +2412,7 @@ sl::Result StreamlineHooks::hkslDLSSGSetOptions(const sl::ViewportHandle& viewpo
     newOptions.structVersion = newStructVer;
 
     auto& state = State::Instance();
+    state.slFGInputs.reportGameMode(newOptions.mode);
 
     // Disable game's DLSSG when we are trying to create our own instance of DLSSG. Without an FG input there is no
     // instance of ours, so the game's DLSS-FG stays on (on AMD it runs on NeuralHub's NGX host).
@@ -3209,14 +3252,44 @@ void StreamlineHooks::unhookInterposer()
         o_logCallback = nullptr;
         o_logCallback_sl1 = nullptr;
         hookedInterposerModule = nullptr;
+        hookedInterposerInit = nullptr;
+        hookedInterposerPath.clear();
     }
+}
+
+// The image and its detours are gone, nothing to detach
+void StreamlineHooks::forgetInterposer()
+{
+    o_slInit = nullptr;
+    o_slInit_sl1 = nullptr;
+    o_slSetTag = nullptr;
+    o_slSetTagForFrame = nullptr;
+    o_slEvaluateFeature = nullptr;
+    o_slSetConstants = nullptr;
+    o_slSetTag_sl1 = nullptr;
+    o_slSetConstants_interposer_sl1 = nullptr;
+    o_slEvaluateFeature_sl1 = nullptr;
+    o_slGetNativeInterface = nullptr;
+    o_slSetD3DDevice = nullptr;
+    o_slGetNewFrameToken = nullptr;
+    o_slIsFeatureSupported = nullptr;
+    o_slIsFeatureLoaded = nullptr;
+    o_slGetFeatureRequirements = nullptr;
+    o_slGetFeatureVersion = nullptr;
+    o_slGetFeatureFunction = nullptr;
+    o_slSetFeatureLoaded = nullptr;
+    o_slAllocateResources = nullptr;
+    o_slFreeResources = nullptr;
+    o_logCallback = nullptr;
+    o_logCallback_sl1 = nullptr;
+    hookedInterposerModule = nullptr;
+    hookedInterposerInit = nullptr;
+    hookedInterposerPath.clear();
 }
 
 // Call it just after sl.interposer's load or if sl.interposer is already loaded
 void StreamlineHooks::hookInterposer(HMODULE slInterposer)
 {
-    if (State::Instance().externalFrameGeneration)
-        return;
     LOG_FUNC();
 
     if (!slInterposer)
@@ -3227,7 +3300,17 @@ void StreamlineHooks::hookInterposer(HMODULE slInterposer)
 
     // Interposer needs this or it might end in an infinite loop calling itself
     if (hookedInterposerModule == slInterposer)
-        return;
+    {
+        // Same path at the same address is the same layout, so the export can be read
+        if (hookedInterposerInit == nullptr || (GetModulePath(slInterposer) == hookedInterposerPath &&
+                                                memcmp(hookedInterposerInit, hookedInterposerPatch, kPatchBytes) == 0))
+        {
+            return;
+        }
+
+        LOG_DEBUG("sl.interposer was reloaded without its unload being seen");
+        forgetInterposer();
+    }
 
     // Looks like when reading DLL version load methods are called
     // To prevent loops disabling checks for sl.interposer.dll
@@ -3426,6 +3509,15 @@ void StreamlineHooks::hookInterposer(HMODULE slInterposer)
         }
     }
 
+    if (o_slInit != nullptr || o_slInit_sl1 != nullptr)
+    {
+        hookedInterposerInit = KernelBaseProxy::GetProcAddress_()(slInterposer, "slInit");
+        hookedInterposerPath = GetModulePath(slInterposer);
+
+        if (hookedInterposerInit != nullptr)
+            memcpy(hookedInterposerPatch, hookedInterposerInit, kPatchBytes);
+    }
+
     State::EnableChecks(owner);
 }
 
@@ -3565,7 +3657,7 @@ bool StreamlineHooks::isSlotAlive(const PluginHookSlot& slot)
     if (slot.module == nullptr || slot.target == nullptr || slot.path.empty())
         return false;
 
-    const auto current = GetModulePath(slot.module);
+    const auto current = GetMappedPath(slot.module);
     if (current.empty() || _wcsicmp(current.c_str(), slot.path.c_str()) != 0)
         return false;
 
@@ -3709,8 +3801,7 @@ void StreamlineHooks::hookPlugin(SlPlugin plugin, HMODULE module)
         }
     }
 
-    auto target =
-        reinterpret_cast<PFN_slGetPluginFunction>(KernelBaseProxy::GetProcAddress_()(module, "slGetPluginFunction"));
+    auto target = reinterpret_cast<PFN_slGetPluginFunction>(FindExport(module, "slGetPluginFunction"));
 
     if (target == nullptr)
     {
@@ -3766,7 +3857,7 @@ void StreamlineHooks::hookPlugin(SlPlugin plugin, HMODULE module)
     slot.target = reinterpret_cast<void*>(target);
     slot.module = module;
     slot.imageSize = imageSize;
-    slot.path = GetModulePath(module);
+    slot.path = GetMappedPath(module);
     memcpy(slot.patchBytes, slot.target, kPatchBytes);
 
     activePluginModule(plugin) = module;
@@ -3796,6 +3887,13 @@ void StreamlineHooks::onModuleFreed(PVOID module)
 {
     if (module == nullptr)
         return;
+
+    // A reload at the same address has to be hooked again
+    if ((HMODULE) module == hookedInterposerModule && GetModulePath(hookedInterposerModule).empty())
+    {
+        LOG_DEBUG("sl.interposer unloaded");
+        forgetInterposer();
+    }
 
     for (size_t p = 0; p < (size_t) SlPlugin::Count; p++)
     {
@@ -3835,10 +3933,6 @@ void StreamlineHooks::unhookDlss()
 
 void StreamlineHooks::hookDlss(HMODULE slDlss)
 {
-    // The external FG owner keeps Streamline to itself
-    if (State::Instance().externalFrameGeneration)
-        return;
-
     LOG_FUNC();
     hookPlugin(SlPlugin::Dlss, slDlss);
 }
@@ -3853,10 +3947,6 @@ void StreamlineHooks::unhookDlssg()
 
 void StreamlineHooks::hookDlssg(HMODULE slDlssg)
 {
-    // The external FG owner keeps Streamline to itself
-    if (State::Instance().externalFrameGeneration)
-        return;
-
     LOG_FUNC();
     hookPlugin(SlPlugin::Dlssg, slDlssg);
 }
@@ -3871,10 +3961,6 @@ void StreamlineHooks::unhookLocalDlssg()
 
 void StreamlineHooks::hookLocalDlssg(HMODULE slDlssg)
 {
-    // The external FG owner keeps Streamline to itself
-    if (State::Instance().externalFrameGeneration)
-        return;
-
     LOG_FUNC();
     hookPlugin(SlPlugin::LocalDlssg, slDlssg);
 }
@@ -3889,10 +3975,6 @@ void StreamlineHooks::unhookReflex()
 
 void StreamlineHooks::hookReflex(HMODULE slReflex)
 {
-    // The external FG owner keeps Streamline to itself
-    if (State::Instance().externalFrameGeneration)
-        return;
-
     LOG_FUNC();
     hookPlugin(SlPlugin::Reflex, slReflex);
 }
@@ -3907,10 +3989,6 @@ void StreamlineHooks::unhookPcl()
 
 void StreamlineHooks::hookPcl(HMODULE slPcl)
 {
-    // The external FG owner keeps Streamline to itself
-    if (State::Instance().externalFrameGeneration)
-        return;
-
     LOG_FUNC();
     hookPlugin(SlPlugin::Pcl, slPcl);
 }
@@ -3928,10 +4006,6 @@ void StreamlineHooks::unhookCommon()
 
 void StreamlineHooks::hookCommon(HMODULE slCommon)
 {
-    // The external FG owner keeps Streamline to itself
-    if (State::Instance().externalFrameGeneration)
-        return;
-
     LOG_FUNC();
     hookPlugin(SlPlugin::Common, slCommon);
 }

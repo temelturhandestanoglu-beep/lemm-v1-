@@ -152,9 +152,8 @@ static HRESULT hkD3D11On12CreateDevice(IUnknown* pDevice, UINT Flags, const D3D_
     // Not the OpenFG pacer's queue: the real swapchain presents on it, and RTSS drawing its overlay into that
     // swapchain's buffer from another queue removed the device (DXGI_ERROR_ACCESS_DENIED).
     if (State::Instance().currentCommandQueue != nullptr && !copyCommandQueues.empty() &&
-        copyCommandQueues[0] != State::Instance().currentCommandQueue &&
-        !OpenFG::PacerPresentsOn(copyCommandQueues[0]) && GetModuleHandle(L"RTSSHooks64.dll") != nullptr &&
-        pDevice == State::Instance().currentD3D12Device)
+        copyCommandQueues[0] != State::Instance().currentCommandQueue && !OpenFG::PacerPresentsOn(copyCommandQueues[0]) &&
+        GetModuleHandle(L"RTSSHooks64.dll") != nullptr && pDevice == State::Instance().currentD3D12Device)
     {
         LOG_INFO("Replaced RTSS CommandQueue with correct one {0:X} -> {1:X}", (UINT64) *ppCommandQueues,
                  (UINT64) State::Instance().currentCommandQueue);
@@ -165,8 +164,7 @@ static HRESULT hkD3D11On12CreateDevice(IUnknown* pDevice, UINT Flags, const D3D_
     }
     else if (!copyCommandQueues.empty() && OpenFG::PacerPresentsOn(copyCommandQueues[0]))
     {
-        LOG_INFO("D3D11On12 device on the OpenFG pacer's present queue {:X} (RTSS), kept",
-                 (UINT64) copyCommandQueues[0]);
+        LOG_INFO("D3D11On12 device on the OpenFG pacer's present queue {:X} (RTSS), kept", (UINT64) copyCommandQueues[0]);
     }
 
     HRESULT result = E_FAIL;

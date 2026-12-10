@@ -2,7 +2,7 @@
 """Lemmylevni full installer: assemble it from the CI package and audit it against the previous full installer.
 
     lemmylevni-tam-paket.py assemble CI_ZIP PREVIOUS_TAM_ZIP OUT_ZIP
-    lemmylevni-tam-paket.py compare  PREVIOUS_TAM_ZIP NEW_TAM_ZIP OLD_VERSION NEW_VERSION REPORT_MD
+    lemmylevni-tam-paket.py compare  PREVIOUS_TAM_ZIP NEW_TAM_ZIP OLD_VERSION NEW_VERSION REPORT_MD [UPSTREAM_INI_DIFF]
 
 The CI package (tools/PACKAGE_RELEASE.ps1) refuses model weights. The full installer is that package plus the two
 Mochizuki models, taken byte for byte from the previous full installer and checked against the SHA-256 values that
@@ -14,7 +14,9 @@ compare fails when:
   v0.1.1-alpha-hotfix changed no shader, build script or data),
 - a frame generation binary (OptiScaler/*fg*, *framegeneration*, *xell*) or any prebuilt OptiScaler/ dependency
   differs,
-- OptiScaler.ini differs other than the product version,
+- OptiScaler.ini differs other than the product version - or, given UPSTREAM_INI_DIFF (the base's own INI moved to a
+  new OpenNR: a file of "+[Section] Key" / "-[Section] Key" lines), loses a key that list does not remove or gains one it
+  does not add,
 - a required file is missing, a forbidden file is present, or the inner SHA256SUMS.txt does not verify.
 """
 import hashlib
@@ -72,7 +74,18 @@ def assemble(ci_zip, old_zip, out_zip):
     print(f'{out_zip}: {len(contents)} files, models {", ".join(MODELS)} added')
 
 
-def compare(old_zip, new_zip, old_ver, new_ver, report):
+def ini_keys(text):
+    keys, sec = set(), ''
+    for line in text.splitlines():
+        t = line.strip()
+        if t.startswith('[') and t.endswith(']'):
+            sec = t
+        elif t and not t.startswith(';') and '=' in t:
+            keys.add(f'{sec} {t.split("=", 1)[0].strip()}')
+    return keys
+
+
+def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
     problems, lines = [], []
     with zipfile.ZipFile(old_zip) as old, zipfile.ZipFile(new_zip) as new:
         a, b = files(old), files(new)
@@ -120,11 +133,23 @@ def compare(old_zip, new_zip, old_ver, new_ver, report):
         for n in SCRIPTS:
             if n in a and n in b:
                 was = old.read(n).replace(f'Lemmylevni {short_old} '.encode(), f'Lemmylevni {short_new} '.encode())
+                if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
+                    was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(n):
                     problems.append(f'installer script differs from the previous full installer: {n}')
+        ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
+        ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
+        ini_added, ini_removed = [], []
+        if upstream_ini:
+            allowed = {l[1:].strip() for l in open(upstream_ini, encoding='utf-8') if l[:1] in '+-'}
+            ka, kb = ini_keys(ini_old_text), ini_keys(ini_new_text)
+            ini_removed, ini_added = sorted(ka - kb), sorted(kb - ka)
+            for k in ini_removed + ini_added:
+                if k not in allowed:
+                    problems.append(f'OptiScaler.ini key {"removed" if k in ka else "added"} not by OpenNR: {k}')
         ini_old = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new = new.read('OptiScaler.ini').decode('utf-8')
-        if ini_old != ini_new:
+        if not upstream_ini and ini_old != ini_new:
             problems.append('OptiScaler.ini differs from the previous full installer beyond the version')
         dl = [n for n in b if n.startswith('dlssnr-amd/')]
         fg = sorted(n for n in b if FG.search(n))
@@ -135,7 +160,10 @@ def compare(old_zip, new_zip, old_ver, new_ver, report):
             f'(iki model, {len(reuse)} Frame Reuse shader, ağ/RenoDX shader, ACO kayıtları)',
             f'- Kare üretimi dosyaları ({len(fg)}) birebir aynı: '
             f'{"evet" if not [n for n in changed if FG.search(n)] else "HAYIR"}: ' + ', '.join(f'`{n}`' for n in fg),
-            f'- `OptiScaler.ini` sürüm satırı dışında aynı: {"evet" if ini_old == ini_new else "HAYIR"}',
+            (f'- `OptiScaler.ini`: OpenNR 0.7.2 ile gelen anahtarlar eklendi ({", ".join(ini_added) or "yok"}), kaldırılanlar '
+             f'({", ".join(ini_removed) or "yok"}); başka anahtar değişmedi'
+             if upstream_ini else
+             f'- `OptiScaler.ini` sürüm satırı dışında aynı: {"evet" if ini_old == ini_new else "HAYIR"}'),
             f'- Kurulum ve onarım betikleri ({len(SCRIPTS)}) sürüm yazısı dışında aynı: '
             f'{"evet" if not [p for p in problems if p.startswith("installer script")] else "HAYIR"}',
             '- Değişenler: ' + (', '.join(f'`{n}`' for n in changed) or 'yok'),
@@ -154,7 +182,7 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     if len(sys.argv) == 5 and sys.argv[1] == 'assemble':
         assemble(*sys.argv[2:])
-    elif len(sys.argv) == 7 and sys.argv[1] == 'compare':
+    elif len(sys.argv) in (7, 8) and sys.argv[1] == 'compare':
         sys.exit(compare(*sys.argv[2:]))
     else:
         sys.exit(__doc__)

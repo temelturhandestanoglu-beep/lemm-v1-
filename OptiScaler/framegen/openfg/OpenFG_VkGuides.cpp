@@ -83,8 +83,7 @@ struct VkGuides::State
         VkMemoryAllocateInfo alloc { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
         alloc.allocationSize = req.size;
         alloc.memoryTypeIndex = MemoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        if (alloc.memoryTypeIndex == UINT32_MAX ||
-            vkAllocateMemory(device, &alloc, nullptr, &out.memory) != VK_SUCCESS ||
+        if (alloc.memoryTypeIndex == UINT32_MAX || vkAllocateMemory(device, &alloc, nullptr, &out.memory) != VK_SUCCESS ||
             vkBindImageMemory(device, out.image, out.memory, 0) != VK_SUCCESS)
             return false;
         VkImageViewCreateInfo view { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
@@ -135,9 +134,8 @@ struct VkGuides::State
         if (vkCreateShaderModule(device, &moduleInfo, nullptr, &module) != VK_SUCCESS)
             return false;
         VkComputePipelineCreateInfo info { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
-        info.stage = {
-            VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_COMPUTE_BIT, module, "main"
-        };
+        info.stage = { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_COMPUTE_BIT,
+                       module, "main" };
         info.layout = out.layout;
         const bool made =
             vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &info, nullptr, &out.pipeline) == VK_SUCCESS;
@@ -169,16 +167,16 @@ struct VkGuides::State
         for (auto v : sampled)
         {
             infos[n] = { VK_NULL_HANDLE, v, n == 0 ? firstLayout : VK_IMAGE_LAYOUT_GENERAL };
-            writes[n] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr,  p.set, T0 + i++, 0, 1,
-                          VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,       &infos[n] };
+            writes[n] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, p.set, T0 + i++, 0, 1,
+                          VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &infos[n] };
             n++;
         }
         i = 0;
         for (auto v : storage)
         {
             infos[n] = { VK_NULL_HANDLE, v, VK_IMAGE_LAYOUT_GENERAL };
-            writes[n] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr,  p.set, U0 + i++, 0, 1,
-                          VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,       &infos[n] };
+            writes[n] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, p.set, U0 + i++, 0, 1,
+                          VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &infos[n] };
             n++;
         }
         vkUpdateDescriptorSets(device, n, writes, 0, nullptr);
@@ -186,9 +184,9 @@ struct VkGuides::State
 
     FfxApiResource Resource(const Image& i, const wchar_t* name)
     {
-        return OptiFfxVkGetResourceVK(
-            (void*) i.image, OptiFfxVkGetImageResourceDescriptionVK(i.image, i.info, FFX_API_RESOURCE_USAGE_UAV), name,
-            FFX_API_RESOURCE_STATE_COMMON);
+        return OptiFfxVkGetResourceVK((void*) i.image,
+                                      OptiFfxVkGetImageResourceDescriptionVK(i.image, i.info, FFX_API_RESOURCE_USAGE_UAV),
+                                      name, FFX_API_RESOURCE_STATE_COMMON);
     }
 };
 

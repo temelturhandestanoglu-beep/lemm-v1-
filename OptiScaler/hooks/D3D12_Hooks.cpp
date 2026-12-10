@@ -640,8 +640,7 @@ static HRESULT hkReset(ID3D12GraphicsCommandList* commandList, ID3D12CommandAllo
         RecordReset(commandList, pInitialState);
 
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().OnReset(AmdListId(commandList), SUCCEEDED(result),
-                                                          reinterpret_cast<uint64_t>(pInitialState));
+        AmdPreSr::GraphicsSnap::GraphicsTracker().OnReset(AmdListId(commandList), SUCCEEDED(result), reinterpret_cast<uint64_t>(pInitialState));
 
     return result;
 }
@@ -651,8 +650,7 @@ static void hkSetPipelineState(ID3D12GraphicsCommandList* commandList, ID3D12Pip
 {
     RecordPipelineState(commandList, pPipelineState);
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportPso(AmdListId(commandList),
-                                                            reinterpret_cast<uint64_t>(pPipelineState));
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportPso(AmdListId(commandList), reinterpret_cast<uint64_t>(pPipelineState));
 
     s_SetPipelineState.o_earlyHook(commandList, pPipelineState);
 }
@@ -682,8 +680,7 @@ static void hkSetComputeRootSignature(ID3D12GraphicsCommandList* commandList, ID
 {
     RecordRootSignature<Pipeline::Compute>(commandList, pRootSignature);
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportComputeRootSignature(
-            AmdListId(commandList), reinterpret_cast<uint64_t>(pRootSignature));
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportComputeRootSignature(AmdListId(commandList), reinterpret_cast<uint64_t>(pRootSignature));
 
     s_SetComputeRootSignature.o_earlyHook(commandList, pRootSignature);
 }
@@ -694,8 +691,7 @@ static void hkSetComputeRootDescriptorTable(ID3D12GraphicsCommandList* commandLi
 {
     RecordRootTable<Pipeline::Compute>(commandList, RootParameterIndex, BaseDescriptor);
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootTable(AmdListId(commandList), false, RootParameterIndex,
-                                                                  BaseDescriptor.ptr);
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootTable(AmdListId(commandList), false, RootParameterIndex, BaseDescriptor.ptr);
 
     s_SetComputeRootDescriptorTable.o_earlyHook(commandList, RootParameterIndex, BaseDescriptor);
 }
@@ -708,8 +704,7 @@ static void hkSetComputeRoot32BitConstants(ID3D12GraphicsCommandList* commandLis
                                            DestOffsetIn32BitValues);
     if (AmdGfxTrackerOn() && commandList != nullptr && pSrcData)
         AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootConstants(AmdListId(commandList), false, RootParameterIndex,
-                                                                      static_cast<const uint32_t*>(pSrcData),
-                                                                      Num32BitValuesToSet, DestOffsetIn32BitValues);
+            static_cast<const uint32_t*>(pSrcData), Num32BitValuesToSet, DestOffsetIn32BitValues);
 
     s_SetComputeRoot32BitConstants.o_earlyHook(commandList, RootParameterIndex, Num32BitValuesToSet, pSrcData,
                                                DestOffsetIn32BitValues);
@@ -721,8 +716,7 @@ static void hkSetComputeRoot32BitConstant(ID3D12GraphicsCommandList* commandList
 {
     RecordRootConstant<Pipeline::Compute>(commandList, RootParameterIndex, SrcData, DestOffsetIn32BitValues);
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootConstant(AmdListId(commandList), false, RootParameterIndex,
-                                                                     SrcData, DestOffsetIn32BitValues);
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootConstant(AmdListId(commandList), false, RootParameterIndex, SrcData, DestOffsetIn32BitValues);
 
     s_SetComputeRoot32BitConstant.o_earlyHook(commandList, RootParameterIndex, SrcData, DestOffsetIn32BitValues);
 }
@@ -734,8 +728,7 @@ static void hkSetComputeRootConstantBufferView(ID3D12GraphicsCommandList* comman
     RecordRootView<Pipeline::Compute>(RootEntryType::CBV, commandList, RootParameterIndex, BufferLocation);
     if (AmdGfxTrackerOn() && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootGpuVa(AmdListId(commandList), false, RootParameterIndex,
-                                                                  AmdPreSr::GraphicsSnap::RootEntryType::CBV,
-                                                                  BufferLocation);
+            AmdPreSr::GraphicsSnap::RootEntryType::CBV, BufferLocation);
 
     s_SetComputeRootConstantBufferView.o_earlyHook(commandList, RootParameterIndex, BufferLocation);
 }
@@ -747,8 +740,7 @@ static void hkSetComputeRootShaderResourceView(ID3D12GraphicsCommandList* comman
     RecordRootView<Pipeline::Compute>(RootEntryType::SRV, commandList, RootParameterIndex, BufferLocation);
     if (AmdGfxTrackerOn() && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootGpuVa(AmdListId(commandList), false, RootParameterIndex,
-                                                                  AmdPreSr::GraphicsSnap::RootEntryType::SRV,
-                                                                  BufferLocation);
+            AmdPreSr::GraphicsSnap::RootEntryType::SRV, BufferLocation);
 
     s_SetComputeRootShaderResourceView.o_earlyHook(commandList, RootParameterIndex, BufferLocation);
 }
@@ -760,8 +752,7 @@ static void hkSetComputeRootUnorderedAccessView(ID3D12GraphicsCommandList* comma
     RecordRootView<Pipeline::Compute>(RootEntryType::UAV, commandList, RootParameterIndex, BufferLocation);
     if (AmdGfxTrackerOn() && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootGpuVa(AmdListId(commandList), false, RootParameterIndex,
-                                                                  AmdPreSr::GraphicsSnap::RootEntryType::UAV,
-                                                                  BufferLocation);
+            AmdPreSr::GraphicsSnap::RootEntryType::UAV, BufferLocation);
 
     s_SetComputeRootUnorderedAccessView.o_earlyHook(commandList, RootParameterIndex, BufferLocation);
 }
@@ -771,8 +762,7 @@ static void hkSetGraphicsRootSignature(ID3D12GraphicsCommandList* commandList, I
 {
     RecordRootSignature<Pipeline::Graphics>(commandList, pRootSignature);
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportGraphicsRootSignature(
-            AmdListId(commandList), reinterpret_cast<uint64_t>(pRootSignature));
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportGraphicsRootSignature(AmdListId(commandList), reinterpret_cast<uint64_t>(pRootSignature));
 
     s_SetGraphicsRootSignature.o_earlyHook(commandList, pRootSignature);
 }
@@ -783,8 +773,7 @@ static void hkSetGraphicsRootDescriptorTable(ID3D12GraphicsCommandList* commandL
 {
     RecordRootTable<Pipeline::Graphics>(commandList, RootParameterIndex, BaseDescriptor);
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootTable(AmdListId(commandList), true, RootParameterIndex,
-                                                                  BaseDescriptor.ptr);
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootTable(AmdListId(commandList), true, RootParameterIndex, BaseDescriptor.ptr);
 
     s_SetGraphicsRootDescriptorTable.o_earlyHook(commandList, RootParameterIndex, BaseDescriptor);
 }
@@ -798,8 +787,7 @@ static void hkSetGraphicsRoot32BitConstants(ID3D12GraphicsCommandList* commandLi
                                             DestOffsetIn32BitValues);
     if (AmdGfxTrackerOn() && commandList != nullptr && pSrcData)
         AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootConstants(AmdListId(commandList), true, RootParameterIndex,
-                                                                      static_cast<const uint32_t*>(pSrcData),
-                                                                      Num32BitValuesToSet, DestOffsetIn32BitValues);
+            static_cast<const uint32_t*>(pSrcData), Num32BitValuesToSet, DestOffsetIn32BitValues);
 
     s_SetGraphicsRoot32BitConstants.o_earlyHook(commandList, RootParameterIndex, Num32BitValuesToSet, pSrcData,
                                                 DestOffsetIn32BitValues);
@@ -811,8 +799,7 @@ static void hkSetGraphicsRoot32BitConstant(ID3D12GraphicsCommandList* commandLis
 {
     RecordRootConstant<Pipeline::Graphics>(commandList, RootParameterIndex, SrcData, DestOffsetIn32BitValues);
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootConstant(AmdListId(commandList), true, RootParameterIndex,
-                                                                     SrcData, DestOffsetIn32BitValues);
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootConstant(AmdListId(commandList), true, RootParameterIndex, SrcData, DestOffsetIn32BitValues);
 
     s_SetGraphicsRoot32BitConstant.o_earlyHook(commandList, RootParameterIndex, SrcData, DestOffsetIn32BitValues);
 }
@@ -824,8 +811,7 @@ static void hkSetGraphicsRootConstantBufferView(ID3D12GraphicsCommandList* comma
     RecordRootView<Pipeline::Graphics>(RootEntryType::CBV, commandList, RootParameterIndex, BufferLocation);
     if (AmdGfxTrackerOn() && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootGpuVa(AmdListId(commandList), true, RootParameterIndex,
-                                                                  AmdPreSr::GraphicsSnap::RootEntryType::CBV,
-                                                                  BufferLocation);
+            AmdPreSr::GraphicsSnap::RootEntryType::CBV, BufferLocation);
 
     s_SetGraphicsRootConstantBufferView.o_earlyHook(commandList, RootParameterIndex, BufferLocation);
 }
@@ -837,8 +823,7 @@ static void hkSetGraphicsRootShaderResourceView(ID3D12GraphicsCommandList* comma
     RecordRootView<Pipeline::Graphics>(RootEntryType::SRV, commandList, RootParameterIndex, BufferLocation);
     if (AmdGfxTrackerOn() && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootGpuVa(AmdListId(commandList), true, RootParameterIndex,
-                                                                  AmdPreSr::GraphicsSnap::RootEntryType::SRV,
-                                                                  BufferLocation);
+            AmdPreSr::GraphicsSnap::RootEntryType::SRV, BufferLocation);
 
     s_SetGraphicsRootShaderResourceView.o_earlyHook(commandList, RootParameterIndex, BufferLocation);
 }
@@ -850,8 +835,7 @@ static void hkSetGraphicsRootUnorderedAccessView(ID3D12GraphicsCommandList* comm
     RecordRootView<Pipeline::Graphics>(RootEntryType::UAV, commandList, RootParameterIndex, BufferLocation);
     if (AmdGfxTrackerOn() && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().ReportRootGpuVa(AmdListId(commandList), true, RootParameterIndex,
-                                                                  AmdPreSr::GraphicsSnap::RootEntryType::UAV,
-                                                                  BufferLocation);
+            AmdPreSr::GraphicsSnap::RootEntryType::UAV, BufferLocation);
 
     s_SetGraphicsRootUnorderedAccessView.o_earlyHook(commandList, RootParameterIndex, BufferLocation);
 }
@@ -1294,8 +1278,7 @@ static void hkSetPipelineStateLate(ID3D12GraphicsCommandList* commandList, ID3D1
     RecordPipelineState(commandList, pPipelineState);
     SuppressRecordingScope suppress;
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportPso(AmdListId(commandList),
-                                                            reinterpret_cast<uint64_t>(pPipelineState));
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportPso(AmdListId(commandList), reinterpret_cast<uint64_t>(pPipelineState));
 
     s_SetPipelineState.o_lateHook(commandList, pPipelineState);
 }
@@ -1315,8 +1298,7 @@ static void hkSetComputeRootSignatureLate(ID3D12GraphicsCommandList* commandList
     RecordRootSignature<Pipeline::Compute>(commandList, pRootSignature);
     SuppressRecordingScope suppress;
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportComputeRootSignature(
-            AmdListId(commandList), reinterpret_cast<uint64_t>(pRootSignature));
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportComputeRootSignature(AmdListId(commandList), reinterpret_cast<uint64_t>(pRootSignature));
 
     s_SetComputeRootSignature.o_lateHook(commandList, pRootSignature);
 }
@@ -1384,8 +1366,7 @@ static void hkSetGraphicsRootSignatureLate(ID3D12GraphicsCommandList* commandLis
     RecordRootSignature<Pipeline::Graphics>(commandList, pRootSignature);
     SuppressRecordingScope suppress;
     if (AmdGfxTrackerOn() && commandList != nullptr)
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportGraphicsRootSignature(
-            AmdListId(commandList), reinterpret_cast<uint64_t>(pRootSignature));
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportGraphicsRootSignature(AmdListId(commandList), reinterpret_cast<uint64_t>(pRootSignature));
 
     s_SetGraphicsRootSignature.o_lateHook(commandList, pRootSignature);
 }
@@ -1742,8 +1723,7 @@ static bool RestoreDescriptorHeaps(ID3D12GraphicsCommandList* cmdList, const Com
     if (AmdGfxTrackerOn())
     {
         uint64_t handles[2] { reinterpret_cast<uint64_t>(heaps[0]), reinterpret_cast<uint64_t>(heaps[1]) };
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportHeaps(AmdListId(cmdList), state.numDescriptorHeaps, handles,
-                                                              true);
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportHeaps(AmdListId(cmdList), state.numDescriptorHeaps, handles, true);
     }
 
     return true;
@@ -1764,8 +1744,7 @@ static bool RestorePipelineState(ID3D12GraphicsCommandList* cmdList, const Comma
     hook(cmdList, state.pipelineState);
 
     if (AmdGfxTrackerOn())
-        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportPso(
-            AmdListId(cmdList), reinterpret_cast<uint64_t>(state.pipelineState), /*fromRestore=*/true);
+        AmdPreSr::GraphicsSnap::GraphicsTracker().ReportPso(AmdListId(cmdList), reinterpret_cast<uint64_t>(state.pipelineState), /*fromRestore=*/true);
 
     return true;
 }
@@ -1843,8 +1822,7 @@ static void RestoreBindings(ID3D12GraphicsCommandList* cmdList, const RootBindin
 
                     hook(cmdList, i, dw - start, &arg.constants[start], start);
                     if (trackerOn)
-                        tracker.ReportRootConstants(listId, graphics, i, &arg.constants[start], dw - start, start,
-                                                    true);
+                        tracker.ReportRootConstants(listId, graphics, i, &arg.constants[start], dw - start, start, true);
                 }
             }
             else
@@ -2341,7 +2319,7 @@ static HRESULT hkCreateDevice(ID3D12DeviceFactory* pFactory, IUnknown* pAdapter,
         return o_CreateDevice(pFactory, pAdapter, MinimumFeatureLevel, riid, ppDevice);
     }
 
-    DlssNr::Submission::Hooks::NoteDeviceCaller(_ReturnAddress());
+DlssNr::Submission::Hooks::NoteDeviceCaller(_ReturnAddress());
 
 #ifdef ENABLE_DEBUG_LAYER_DX12
     LOG_WARN("Debug layers active!");

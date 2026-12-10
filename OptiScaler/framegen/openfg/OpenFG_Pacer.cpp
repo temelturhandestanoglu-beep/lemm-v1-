@@ -27,14 +27,14 @@ namespace
 
 using Clock = std::chrono::steady_clock;
 
-constexpr uint32_t Sets = 6;   // real frames in flight: generated, waiting for the GPU, being presented, spares
-constexpr uint32_t Lists = 16; // command allocators per ring
+constexpr uint32_t Sets = 6;     // real frames in flight: generated, waiting for the GPU, being presented, spares
+constexpr uint32_t Lists = 16;   // command allocators per ring
 constexpr uint32_t MaxGen = 5;
 constexpr uint32_t PrepareGen = 3; // generated frames' textures made ahead per set (4X); more only when a count asks
-constexpr uint32_t Loose = 4;      // copies of Streamline's own presents that come while the pacer is in charge
+constexpr uint32_t Loose = 4;    // copies of Streamline's own presents that come while the pacer is in charge
 constexpr uint32_t LooseSet = ~0u;
 constexpr uint64_t MaxCopiesAhead = 4;
-constexpr double CopyLeadMs = 4.0; // the copy's head start on its Present, at most (and 0.9 of a step)
+constexpr double CopyLeadMs = 4.0;    // the copy's head start on its Present, at most (and 0.9 of a step)
 
 thread_local bool t_presenting = false;
 thread_local bool t_ffxCreating = false; // FSRFG_Dx12 is creating the FFX swapchain on this thread
@@ -161,8 +161,8 @@ class FrameGenDeclaration
 #ifndef OPENFG_PACER_STANDALONE
         Amdxc64Hooks::giveGameAl2Proxy = true;
 #endif
-        LOG_INFO("OpenFG pacer: driver Anti-Lag interface {}",
-                 _api ? "found, frame generation declared per present" : "not found");
+        LOG_INFO("OpenFG pacer: driver Anti-Lag interface {}", _api ? "found, frame generation declared per present"
+                                                                   : "not found");
     }
 
     void BeforePresent()
@@ -319,16 +319,16 @@ struct Job
     double interval = 0.0;      // real frame interval then (ms)
     UINT sync = 0;
     UINT flags = 0;
-    uint64_t gensReady = 0;              // game queue point after the generation
-    uint32_t token = 0;                  // written by the generation list when it is done (0: not marked)
-    uint64_t realReady = 0;              // game queue point after the real frame's copy
-    uint32_t genMarks = 0;               // generated frames marked one by one (bit k: frame k, PacerMarkOne)
-    uint32_t loose = 0;                  // set == LooseSet: Streamline's own present, in _loose[loose]
-    Clock::time_point realArrived {};    // Streamline handed the real frame over
-    Clock::time_point evaluated {};      // Evaluate handed the frames over (the game's present)
+    uint64_t gensReady = 0;     // game queue point after the generation
+    uint32_t token = 0;         // written by the generation list when it is done (0: not marked)
+    uint64_t realReady = 0;     // game queue point after the real frame's copy
+    uint32_t genMarks = 0;      // generated frames marked one by one (bit k: frame k, PacerMarkOne)
+    uint32_t loose = 0;         // set == LooseSet: Streamline's own present, in _loose[loose]
+    Clock::time_point realArrived {}; // Streamline handed the real frame over
+    Clock::time_point evaluated {};   // Evaluate handed the frames over (the game's present)
     Clock::time_point sim {}, submit {}; // the game's simulation start and render submit start of this frame (markers)
-    bool hasReal = false;                // the real frame is in the set's copy
-    bool noReal = false;                 // it will not come (Streamline went straight through)
+    bool hasReal = false;      // the real frame is in the set's copy
+    bool noReal = false;        // it will not come (Streamline went straight through)
 };
 
 class Pacer;
@@ -588,18 +588,17 @@ class Pacer final : public IDXGISwapChain4
         D3D12_HEAP_PROPERTIES heap { D3D12_HEAP_TYPE_DEFAULT };
 
         // as many per set as the counts asked so far (at least PrepareGen); a higher count adds the rest (GrowGens)
-        const uint32_t n = std::clamp(
-            std::max({ _gensN, PrepareGen, s_gameFrames.load(), s_dynamic.load() ? s_dynMax.load() : 0u }), 1u, MaxGen);
+        const uint32_t n = std::clamp(std::max({ _gensN, PrepareGen, s_gameFrames.load(), s_dynamic.load() ? s_dynMax.load() : 0u }), 1u, MaxGen);
         _gensN = 0;
 
         for (uint32_t i = 0; i < Sets; ++i)
             for (uint32_t k = 0; k < n; ++k)
-                if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COMMON,
-                                                           nullptr, IID_PPV_ARGS(&_gens[i][k]))))
+                if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d,
+                                                           D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                                           IID_PPV_ARGS(&_gens[i][k]))))
                 {
                     if (!_gensFailed)
-                        LOG_ERROR("OpenFG pacer: can't create the generated frame textures (out of VRAM?), trying "
-                                  "again every 2 s");
+                        LOG_ERROR("OpenFG pacer: can't create the generated frame textures (out of VRAM?), trying again every 2 s");
                     _genFormat = DXGI_FORMAT_UNKNOWN;
                     _gensFailed = true;
                     _gensFailedAt = Clock::now();
@@ -638,16 +637,13 @@ class Pacer final : public IDXGISwapChain4
                                                            nullptr, IID_PPV_ARGS(&_gens[i][k]))))
                 {
                     if (!_gensFailed)
-                        LOG_ERROR("OpenFG pacer: can't create the generated frame textures for {} frames (out of "
-                                  "VRAM?), trying again every 2 s",
-                                  count);
+                        LOG_ERROR("OpenFG pacer: can't create the generated frame textures for {} frames (out of VRAM?), trying again every 2 s", count);
                     _gensFailed = true;
                     _gensFailedAt = Clock::now();
                     return false;
                 }
 
-        LOG_INFO("OpenFG pacer: generated frame textures {} -> {} per set ({:.1f} ms)", _gensN, count,
-                 Ms(Clock::now() - t0));
+        LOG_INFO("OpenFG pacer: generated frame textures {} -> {} per set ({:.1f} ms)", _gensN, count, Ms(Clock::now() - t0));
         _gensN = count;
         _gensFailed = false;
         return true;
@@ -885,18 +881,9 @@ class Pacer final : public IDXGISwapChain4
 
     // ---- IDXGIObject / IDXGIDeviceSubObject -------------------------------------------------------------------
 
-    HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID n, UINT s, const void* d) override
-    {
-        return _inner->SetPrivateData(n, s, d);
-    }
-    HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(REFGUID n, const IUnknown* u) override
-    {
-        return _inner->SetPrivateDataInterface(n, u);
-    }
-    HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID n, UINT* s, void* d) override
-    {
-        return _inner->GetPrivateData(n, s, d);
-    }
+    HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID n, UINT s, const void* d) override { return _inner->SetPrivateData(n, s, d); }
+    HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(REFGUID n, const IUnknown* u) override { return _inner->SetPrivateDataInterface(n, u); }
+    HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID n, UINT* s, void* d) override { return _inner->GetPrivateData(n, s, d); }
     HRESULT STDMETHODCALLTYPE GetParent(REFIID r, void** p) override { return _inner->GetParent(r, p); }
     HRESULT STDMETHODCALLTYPE GetDevice(REFIID r, void** p) override { return _inner->GetDevice(r, p); }
 
@@ -1040,14 +1027,8 @@ class Pacer final : public IDXGISwapChain4
     }
 
     HANDLE STDMETHODCALLTYPE GetFrameLatencyWaitableObject() override { return _waitable; }
-    HRESULT STDMETHODCALLTYPE SetMatrixTransform(const DXGI_MATRIX_3X2_F* m) override
-    {
-        return _inner3->SetMatrixTransform(m);
-    }
-    HRESULT STDMETHODCALLTYPE GetMatrixTransform(DXGI_MATRIX_3X2_F* m) override
-    {
-        return _inner3->GetMatrixTransform(m);
-    }
+    HRESULT STDMETHODCALLTYPE SetMatrixTransform(const DXGI_MATRIX_3X2_F* m) override { return _inner3->SetMatrixTransform(m); }
+    HRESULT STDMETHODCALLTYPE GetMatrixTransform(DXGI_MATRIX_3X2_F* m) override { return _inner3->GetMatrixTransform(m); }
 
     UINT STDMETHODCALLTYPE GetCurrentBackBufferIndex() override { return _index; }
 
@@ -1163,8 +1144,8 @@ class Pacer final : public IDXGISwapChain4
             // GPU-bound: the game must not run ahead of the GPU. With the generated presents answered at once
             // nothing held it, the GPU queue grew to 30-110 ms of work (test 20, ~120 real/s asked without path
             // tracing) and everything was dropped. Like a swapchain's frame latency: while more than one real frame's
-            // generation is still not done on the GPU (this one included), Streamline's thread waits here on the CPU.
-            // No fps target, nothing capped: the real fps becomes what the GPU does with FG.
+            // generation is still not done on the GPU (this one included), Streamline's thread waits here on the CPU. No fps target,
+            // nothing capped: the real fps becomes what the GPU does with FG.
             ThrottleToGpu();
             return OwnStatus();
         }
@@ -1357,8 +1338,8 @@ class Pacer final : public IDXGISwapChain4
             const auto markStart = Clock::now();
             // every generated frame marked on its own (PacerMarkOne): the grid starts when the first one is done
             const uint32_t allGens = (1u << std::min(job.generated, MaxGen)) - 1u;
-            const bool perGen =
-                job.token != 0 && _marksMapped != nullptr && job.generated > 1 && (job.genMarks & allGens) == allGens;
+            const bool perGen = job.token != 0 && _marksMapped != nullptr && job.generated > 1 &&
+                                (job.genMarks & allGens) == allGens;
             const uint32_t firstMark = perGen ? GenMark(job.set, 0) : job.set;
             _stats.early += perGen ? 1u : 0u;
             // done on the GPU already at the pick-up: only then is a late pick-up a backlog of ours (else the GPU is)
@@ -1477,8 +1458,8 @@ class Pacer final : public IDXGISwapChain4
 
             auto spot = [&](uint32_t k)
             {
-                return base +
-                       std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double, std::milli>(step * k));
+                return base + std::chrono::duration_cast<Clock::duration>(
+                                  std::chrono::duration<double, std::milli>(step * k));
             };
 
             auto waitFor = [&](Clock::time_point target)
@@ -1550,10 +1531,10 @@ class Pacer final : public IDXGISwapChain4
                                std::max(realTarget, Clock::now()));
                 ++_stats.shownReal;
 #ifdef OPENFG_PACER_STANDALONE
-                // after the real frame's P line: hand-over -> generated ready, -> real present, picked up late, ready
-                // then
+                // after the real frame's P line: hand-over -> generated ready, -> real present, picked up late, ready then
                 if (FILE* f = Trace())
-                    fprintf(f, "R %.3f %.3f %.3f %d %u\n", readyMs, Ms(Clock::now() - job.start),
+                    fprintf(f, "R %.3f %.3f %.3f %d %u\n", readyMs,
+                            Ms(Clock::now() - job.start),
                             Ms(markStart - job.start), (int) readyAtPickup, gens);
 #endif
 
@@ -1687,6 +1668,7 @@ class Pacer final : public IDXGISwapChain4
         return mode;
 #endif
     }
+
 
     void GameMarker(uint32_t type, uint64_t id, bool ours = false)
     {
@@ -1897,8 +1879,7 @@ class Pacer final : public IDXGISwapChain4
     static bool BrakeWanted()
     {
         const int mode = BrakeMode();
-        return (mode == 1 || mode == 2) && !s_brakeOff.load() &&
-               (OpenFG::PacerOwnFrames() >= 3 || OpenFG::PacerDynamic());
+        return (mode == 1 || mode == 2) && !s_brakeOff.load() && (OpenFG::PacerOwnFrames() >= 3 || OpenFG::PacerDynamic());
     }
 
     static double Median(double* v, uint32_t n)
@@ -2296,8 +2277,7 @@ class Pacer final : public IDXGISwapChain4
         {
             std::unique_lock gpu(_presentMutex);
 
-            if (_present.value > MaxCopiesAhead &&
-                _present.fence->GetCompletedValue() < _present.value - MaxCopiesAhead)
+            if (_present.value > MaxCopiesAhead && _present.fence->GetCompletedValue() < _present.value - MaxCopiesAhead)
             {
                 const auto t = Clock::now();
                 WaitFence(_present.fence, _present.value - MaxCopiesAhead, 100);
@@ -2324,8 +2304,7 @@ class Pacer final : public IDXGISwapChain4
                     if (_tsNext - _tsDone < TsSlots)
                     {
                         list->EndQuery(_tsHeap, D3D12_QUERY_TYPE_TIMESTAMP, tsSlot);
-                        list->ResolveQueryData(_tsHeap, D3D12_QUERY_TYPE_TIMESTAMP, tsSlot, 1, _tsReadback,
-                                               tsSlot * 8ull);
+                        list->ResolveQueryData(_tsHeap, D3D12_QUERY_TYPE_TIMESTAMP, tsSlot, 1, _tsReadback, tsSlot * 8ull);
                     }
                     else
                     {
@@ -2408,8 +2387,8 @@ class Pacer final : public IDXGISwapChain4
             _stats.presentMs += Ms(Clock::now() - callStart);
 
         if (ms > 30.0 && _slowLogged++ < 8)
-            LOG_WARN("OpenFG pacer: Present took {:.1f} ms (flags {:X}, {}, game asks {} generated, thread {})", ms,
-                     flags, !protect ? "own" : "straight through", s_gameFrames.load(), GetCurrentThreadId());
+            LOG_WARN("OpenFG pacer: Present took {:.1f} ms (flags {:X}, {}, game asks {} generated, thread {})", ms, flags,
+                     !protect ? "own" : "straight through", s_gameFrames.load(), GetCurrentThreadId());
 
         if (!protect)
         {
@@ -2543,8 +2522,9 @@ class Pacer final : public IDXGISwapChain4
                 d.Flags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
                 D3D12_HEAP_PROPERTIES heap { D3D12_HEAP_TYPE_DEFAULT };
 
-                if (FAILED(_device->CreateCommittedResource(
-                        &heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_PRESENT, nullptr, IID_PPV_ARGS(&mine))))
+                if (FAILED(_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d,
+                                                            D3D12_RESOURCE_STATE_PRESENT, nullptr,
+                                                            IID_PPV_ARGS(&mine))))
                     LOG_ERROR("OpenFG pacer: can't create buffer {}", i);
                 else
                     mine->SetName(std::format(L"OpenFG pacer buffer {}", i).c_str());
@@ -2647,8 +2627,7 @@ class Pacer final : public IDXGISwapChain4
         const double qf = s.qfCount ? s.qfSum / s.qfCount : 0.0;
         const double qe = s.qeCount ? s.qeSum / s.qeCount : 0.0;
 
-        // with the brake's proof (mode 2) that decides; else the GPU done before the game's next Evaluate in most
-        // frames
+        // with the brake's proof (mode 2) that decides; else the GPU done before the game's next Evaluate in most frames
         const bool overloaded = s.proofOk + s.proofFail > 0 ? s.proofOk >= s.proofFail : notBound * 2 <= samples;
 
         if (samples == 0)
@@ -2724,54 +2703,46 @@ class Pacer final : public IDXGISwapChain4
         FILETIME c, e, k, u;
         GetThreadTimes(_thread.native_handle(), &c, &e, &k, &u); // the pacer thread's, whoever reports
         const double cpuNow = ((double) (((uint64_t) k.dwHighDateTime << 32) | k.dwLowDateTime) +
-                               (double) (((uint64_t) u.dwHighDateTime << 32) | u.dwLowDateTime)) /
-                              1e4;
+                               (double) (((uint64_t) u.dwHighDateTime << 32) | u.dwLowDateTime)) / 1e4;
         const double cpuMs = _cpuLast > 0.0 ? cpuNow - _cpuLast : 0.0;
         _cpuLast = cpuNow;
 
         if (_stats.presents > 0 || _stats.through > 0)
-            LOG_INFO(
-                "OpenFG pacer: last {:.1f} s: {:.0f} presents/s ({:.0f} real/s, {} generated, {} real shown, {} real "
-                "lost, {} late), {} straight through, {} catch-up, late avg {:.2f} ms max {:.1f}, Present max "
-                "{:.1f} ms, GPU wait {:.1f} ms, game queue late {}, generated not ready {}, set busy {}, interval "
-                "{:.2f} ms, "
-                "real frame delay avg {:.1f} ms max {:.1f}, generated ready {:.1f} ms after hand-over, grid start "
-                "+{:.1f} ms, dropped {}, Streamline's own presents skipped {}, game held for the GPU {:.0f} ms, marked "
-                "{}; "
-                "game present -> real shown avg {:.1f} ms max {:.1f}; pacer thread ms: idle {:.0f}, picked up late "
-                "avg {:.1f}, generated wait {:.0f}, real hand-over wait {:.0f}, real copy wait {:.0f}, grid wait "
-                "{:.0f}, "
-                "presenting {:.0f}; frames queued avg {:.2f} max {}; copy to the swapchain done on the GPU after the "
-                "Present call (the flip held by it) avg {:.2f} ms max {:.1f}, over 1 ms {}, flips' spacing off by "
-                "{:.2f} ms (rms); "
-                "spans shortened to catch up {:.0f} ms; pacer thread CPU {:.0f} ms/s; own presents occluded {}; "
-                "own presents' spacing per real frame: longest avg {:.2f} ms, shortest avg {:.2f}, before the first "
-                "generated avg {:.2f} (the longest in {} of {}), generated already done at the pick-up {}, even "
-                "spacing {}, longest gap {:.1f}, early start in {} of {} real frames",
-                secs, _stats.presents / secs, _stats.real / secs, _stats.generated, _stats.shownReal, _stats.lostReal,
-                _stats.lateReal, _stats.through, _stats.catchUp,
-                _stats.lateCount ? _stats.lateSum / _stats.lateCount : 0.0, _stats.lateMax, _stats.presentMax,
-                _stats.gpuWaitMs, _stats.gameLate, _stats.gensStale, _stats.busy, _frameInterval,
-                _stats.delayCount ? _stats.delaySum / _stats.delayCount : 0.0, _stats.delayMax,
-                _stats.readyCount ? _stats.readySum / _stats.readyCount : 0.0,
-                _stats.readyCount ? _stats.baseSum / _stats.readyCount : 0.0, _stats.dropped, _stats.looseDropped,
-                _stats.throttleMs, _stats.marked, _stats.e2rCount ? _stats.e2rSum / _stats.e2rCount : 0.0,
-                _stats.e2rMax, _stats.idleMs, _stats.readyCount ? _stats.pickSum / _stats.readyCount : 0.0,
-                _stats.markMs, _stats.handMs, _stats.realCopyMs, _stats.gridMs, _stats.presentMs,
-                _stats.readyCount ? (double) _stats.queuedSum / _stats.readyCount : 0.0, _stats.queuedMax,
-                _stats.copyLagCount ? _stats.copyLagSum / _stats.copyLagCount : 0.0,
-                _stats.copyLagCount ? _stats.copyLagMax : 0.0, _stats.copyLagOver1,
-                _stats.gapCount ? std::sqrt(_stats.gapDevSum / _stats.gapCount) : 0.0, _stats.squeezeMs, cpuMs / secs,
-                _stats.occluded, _stats.gapJobs ? _stats.gapLongSum / _stats.gapJobs : 0.0,
-                _stats.gapJobs ? _stats.gapShortSum / _stats.gapJobs : 0.0,
-                _stats.gapJobs ? _stats.gapFirstSum / _stats.gapJobs : 0.0, _stats.gapFirstLongest, _stats.gapJobs,
-                _stats.readyFirst, EvenSpacing() != 0, SpacingRatio(), _stats.early, _stats.readyCount);
+            LOG_INFO("OpenFG pacer: last {:.1f} s: {:.0f} presents/s ({:.0f} real/s, {} generated, {} real shown, {} real "
+                     "lost, {} late), {} straight through, {} catch-up, late avg {:.2f} ms max {:.1f}, Present max "
+                     "{:.1f} ms, GPU wait {:.1f} ms, game queue late {}, generated not ready {}, set busy {}, interval {:.2f} ms, "
+                     "real frame delay avg {:.1f} ms max {:.1f}, generated ready {:.1f} ms after hand-over, grid start "
+                     "+{:.1f} ms, dropped {}, Streamline's own presents skipped {}, game held for the GPU {:.0f} ms, marked {}; "
+                     "game present -> real shown avg {:.1f} ms max {:.1f}; pacer thread ms: idle {:.0f}, picked up late "
+                     "avg {:.1f}, generated wait {:.0f}, real hand-over wait {:.0f}, real copy wait {:.0f}, grid wait {:.0f}, "
+                     "presenting {:.0f}; frames queued avg {:.2f} max {}; copy to the swapchain done on the GPU after the "
+                     "Present call (the flip held by it) avg {:.2f} ms max {:.1f}, over 1 ms {}, flips' spacing off by {:.2f} ms (rms); "
+                     "spans shortened to catch up {:.0f} ms; pacer thread CPU {:.0f} ms/s; own presents occluded {}; "
+                     "own presents' spacing per real frame: longest avg {:.2f} ms, shortest avg {:.2f}, before the first "
+                     "generated avg {:.2f} (the longest in {} of {}), generated already done at the pick-up {}, even "
+                     "spacing {}, longest gap {:.1f}, early start in {} of {} real frames",
+                     secs, _stats.presents / secs, _stats.real / secs, _stats.generated, _stats.shownReal,
+                     _stats.lostReal, _stats.lateReal, _stats.through, _stats.catchUp,
+                     _stats.lateCount ? _stats.lateSum / _stats.lateCount : 0.0, _stats.lateMax, _stats.presentMax,
+                     _stats.gpuWaitMs, _stats.gameLate, _stats.gensStale, _stats.busy, _frameInterval,
+                     _stats.delayCount ? _stats.delaySum / _stats.delayCount : 0.0, _stats.delayMax,
+                     _stats.readyCount ? _stats.readySum / _stats.readyCount : 0.0,
+                     _stats.readyCount ? _stats.baseSum / _stats.readyCount : 0.0, _stats.dropped, _stats.looseDropped,
+                     _stats.throttleMs, _stats.marked, _stats.e2rCount ? _stats.e2rSum / _stats.e2rCount : 0.0,
+                     _stats.e2rMax, _stats.idleMs, _stats.readyCount ? _stats.pickSum / _stats.readyCount : 0.0,
+                     _stats.markMs, _stats.handMs, _stats.realCopyMs, _stats.gridMs, _stats.presentMs,
+                     _stats.readyCount ? (double) _stats.queuedSum / _stats.readyCount : 0.0, _stats.queuedMax,
+                     _stats.copyLagCount ? _stats.copyLagSum / _stats.copyLagCount : 0.0,
+                     _stats.copyLagCount ? _stats.copyLagMax : 0.0, _stats.copyLagOver1, _stats.gapCount ? std::sqrt(_stats.gapDevSum / _stats.gapCount) : 0.0, _stats.squeezeMs, cpuMs / secs, _stats.occluded,
+                     _stats.gapJobs ? _stats.gapLongSum / _stats.gapJobs : 0.0,
+                     _stats.gapJobs ? _stats.gapShortSum / _stats.gapJobs : 0.0,
+                     _stats.gapJobs ? _stats.gapFirstSum / _stats.gapJobs : 0.0, _stats.gapFirstLongest, _stats.gapJobs,
+                     _stats.readyFirst, EvenSpacing() != 0, SpacingRatio(), _stats.early, _stats.readyCount);
 
         // the game's frame against the GPU (latency markers): how far it runs ahead, what the frame brake takes off
         if (_stats.qeCount + _stats.freeBefore + _stats.inexact > 0)
             LOG_INFO("OpenFG pacer: game frame: simulation start -> Evaluate avg {:.1f} ms ({}, render submit start -> "
-                     "Evaluate {:.1f}), simulation start -> real shown avg {:.1f} ms max {:.1f} ({}); GPU still on the "
-                     "previous frame at Evaluate avg {:.1f} ms max "
+                     "Evaluate {:.1f}), simulation start -> real shown avg {:.1f} ms max {:.1f} ({}); GPU still on the previous frame at Evaluate avg {:.1f} ms max "
                      "{:.1f} ({}), at render submit start avg {:.1f} ms max {:.1f} ({}); GPU done before the next "
                      "Evaluate {}, not GPU-bound {}; frame brake {} slept avg {:.2f} ms ({}, at the "
                      "game's present {}), now {:.2f} ms",
@@ -2798,9 +2769,9 @@ class Pacer final : public IDXGISwapChain4
     ID3D12Device* _device = nullptr;
     std::atomic<ULONG> _refs { 1 };
 
-    Ring _game;                      // the queue Streamline and the game use (where it writes our buffers)
-    Ring _present;                   // the real swapchain's queue
-    Clock::time_point _lastShown {}; // our last present
+    Ring _game;    // the queue Streamline and the game use (where it writes our buffers)
+    Ring _present; // the real swapchain's queue
+    Clock::time_point _lastShown {};    // our last present
     double _jobGapMin = 1e9, _jobGapMax = 0.0, _jobGapFirst = -1.0; // the current real frame's present spacing
     Clock::time_point _declareUntil {}; // frame generation declared to the driver until then
     FrameGenDeclaration _declare;
@@ -2899,8 +2870,8 @@ class Pacer final : public IDXGISwapChain4
     std::atomic<int64_t> _frameStartAt { 0 }; // the game's last frame start sleep call (Anti-Lag 2's place)
     std::atomic<double> _brakeMs { 0.0 };
     Clock::time_point _brakePauseUntil {};
-    std::atomic<double> _sleptMs { 0.0 }; // the brake's last sleep
-    std::atomic<int64_t> _sleptEnd { 0 }; // and when it ended (steady clock ticks)
+    std::atomic<double> _sleptMs { 0.0 };    // the brake's last sleep
+    std::atomic<int64_t> _sleptEnd { 0 };    // and when it ended (steady clock ticks)
     // a growth of the brake waiting for the next Evaluate's proof that the GPU is overloaded (under _jobMutex)
     bool _proofPending = false;
     Clock::time_point _proofDeadline {};
@@ -2956,11 +2927,10 @@ class Pacer final : public IDXGISwapChain4
         double copyLagSum = 0.0, copyLagMax = 0.0, gapDevSum = 0.0;
         uint32_t copyLagCount = 0, copyLagOver1 = 0, gapCount = 0, occluded = 0;
         // the game's frame (markers) against the GPU: frame timing report and frame brake
-        double s2eSum = 0.0, f2eSum = 0.0, s2rSum = 0.0, s2rMax = 0.0, qeSum = 0.0, qeMax = 0.0, qfSum = 0.0,
-               qfMax = 0.0, brakeMs = 0.0;
+        double s2eSum = 0.0, f2eSum = 0.0, s2rSum = 0.0, s2rMax = 0.0, qeSum = 0.0, qeMax = 0.0, qfSum = 0.0, qfMax = 0.0, brakeMs = 0.0;
         uint32_t early = 0;
-        uint32_t s2eCount = 0, f2eCount = 0, s2rCount = 0, qeCount = 0, qfCount = 0, freeBefore = 0, inexact = 0,
-                 brakeCount = 0, brakeAtPresent = 0;
+        uint32_t s2eCount = 0, f2eCount = 0, s2rCount = 0, qeCount = 0, qfCount = 0, freeBefore = 0, inexact = 0, brakeCount = 0,
+                 brakeAtPresent = 0;
         double brakeMax = 0.0;
         uint32_t proofOk = 0, proofFail = 0, waitedAfterSleep = 0;
     } _stats;

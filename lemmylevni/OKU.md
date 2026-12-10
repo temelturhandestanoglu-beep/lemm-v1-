@@ -1,4 +1,4 @@
-# Lemmylevni 2.0.2 (deneysel)
+# Lemmylevni 2.0.3 (deneysel, OpenNR 0.7.2 tabanı)
 
 ## Kurulum
 
@@ -16,33 +16,41 @@ Mevcut bir kuruluma yalnız modelleri eklemek ya da bozuk modelleri onarmak içi
 
 Daniel 0.10 için NeuralHub ayrıca gerekir.
 
-## Bu sürümde değişenler (2.0.1'e göre)
+## Bu sürümde değişenler (2.0.2'ye göre)
 
-- **Mochizuki 0.1.1-alpha-hotfix:** Üst kaynağın düzeltmelerinden bu paketin kullandığı çekirdeğe uyanlar alındı:
-  - R9G9B9E5 ve RGB kayan nokta kareleri artık HDR olarak okunuyor. RE Engine oyunlarında (Resident Evil Requiem, Monster Hunter Wilds) yanlış renk ve parlak alan halkaları düzelmeli.
-  - A8B8G8R8 sRGB biçimi de doğru işleniyor.
-  - Hotfix shader'ları ve modelleri değiştirmedi. Paketteki shader'lar ve iki model 2.0.1'dekiyle birebir aynı; bunu CI denetliyor.
-- **OpenNR 0.7.2'den seçilenler:**
-  - Oyunun ölçekleyicisi NR'yi devraldığında, "ölçeklemesiz NR"nin kurduğu Mochizuki ağı VRAM'den bırakılıyor. Böylece iki ağ aynı anda VRAM'de tutulmuyor ve "yetersiz VRAM" hatası önleniyor.
-  - Mochizuki bir bekleme zaman aşımından (takılan kare) sonra kendi kendine toparlanıyor. Daha önce ağ yeniden kurulana kadar her kare yaklaşık 1 saniye sürebiliyordu. `NR_WAIT_RECOVER=0` ortam değişkeni bunu kapatır.
+Taban OpenNR 0.7.1'den **OpenNR 0.7.2**'ye geçti. 0.7.2'nin 50 değişikliğinin tamamı alındı:
 
-## Değişmeyenler
+- **Kare üretimi:** OpenNR 0.7.2'ninkiyle birebir aynı. Bu XeFG, OpenFG, FSR FG, DLSSG, XeLL, Anti-Lag 2, 32-bit köprü, Streamline ve swapchain kodunu kapsıyor. Öne çıkan düzeltmeler:
+  - yarım kalmış XeFG bağlamının temizlenmesi;
+  - FG kendi swapchain'ini kurarken oyunun GPU kuyruğunun korunması;
+  - oyun DLSSG'yi kapatınca FG'nin durması;
+  - Vulkan FG'de swapchain görüntü sayısının sınırlanması;
+  - Streamline kilitlenmesi;
+  - 32-bit köprüde kanca çakışması (GTA IV) ve menüde fare girişi.
+- **Diğer düzeltmeler:**
+  - Vulkan'da kapanış çökmesi;
+  - NGX çalışma zamanlarına doğru argüman geçirilmesi;
+  - sRGB'de soluk menü;
+  - Phantom Blade Zero ve Metro Redux düzeltmeleri.
+- **Mochizuki:**
+  - İş grubu sayısı ekran kartına göre ayarlanıyor.
+  - Ultra Performance modu düzeltildi.
+  - "ReserveAtStart" seçeneği eklendi (varsayılan kapalı).
+- **Menü:** NR tuşunun Açık/Kapalı bildirimini kapatma seçeneği eklendi (Türkçe).
+- **Kaldırılan:** "Harici FG / MFG unlocker" seçeneği (OpenNR 0.7.2 kaldırdı).
 
-Kare üretimi (XeFG/XeMFG, OpenFG ve çarpanları), F5 hareket motoru, kare zamanlaması, Frame Reuse ve ayar profilleri 2.0.1 ile aynı. Bunu CI şöyle denetliyor:
+## Korunanlar
 
-- Kare üretimi, F5, kare zamanlaması, kare sınırlayıcı, düşük gecikme, ayarlar ve 32-bit köprü kaynaklarından oluşan 139 dosya 2.0.1 ile birebir aynı.
-- Paketteki kare üretimi DLL'leri 2.0.1 ile birebir aynı.
-- `OptiScaler.ini` dosyası sürüm satırı dışında 2.0.1 ile aynı.
-
-## Alınmayanlar
-
-- OpenNR 0.7.2'nin OpenFG ve komut kuyruğu değişiklikleri.
-- OpenSR 0.1.2 ve OpenRR 0.2.0: Bu çalışma zamanları pakette yok; OptiScaler tarafında yalnız sürüm numarası değişiyor.
-- Mochizuki hotfix'in RDNA3 varsayılanı, üst kaynağın kendi OptiScaler/ASI ana programı ve Streamline düzeltmeleri.
+- F5 hareket motoru (2.0.2 ile birebir aynı).
+- Daniel 0.10 NR.
+- Mochizuki Frame Reuse (dört mod).
+- Mochizuki 0.1.1-alpha-hotfix düzeltmeleri.
+- Türkçe kurucu.
+- Paketteki iki model ve bütün shader'lar 2.0.2 ile birebir aynı. Kare üretimi DLL'leri de değişmedi; OpenNR 0.7.2 onları değiştirmedi.
 
 ## Test durumu
 
-- Oyun içi test yapılmadı (BO2, RX 9070 XT).
+- Oyun içi test yapılmadı.
 - Fiziksel GPU testi yapılmadı.
 - FPS ölçülmedi.
 

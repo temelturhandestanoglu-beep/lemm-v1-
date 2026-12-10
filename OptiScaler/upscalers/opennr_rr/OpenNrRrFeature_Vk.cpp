@@ -62,15 +62,13 @@ void ReadMatrix(const NVSDK_NGX_Parameter& params, const char* key, float (&out)
 NVSDK_NGX_Resource_VK* VkResource(const NVSDK_NGX_Parameter& params, const char* key)
 {
     void* resource = nullptr;
-    return params.Get(key, &resource) == NVSDK_NGX_Result_Success ? static_cast<NVSDK_NGX_Resource_VK*>(resource)
-                                                                  : nullptr;
+    return params.Get(key, &resource) == NVSDK_NGX_Result_Success ? static_cast<NVSDK_NGX_Resource_VK*>(resource) : nullptr;
 }
 
 bool IsDepthFormat(VkFormat format)
 {
-    return format == VK_FORMAT_D32_SFLOAT || format == VK_FORMAT_D32_SFLOAT_S8_UINT ||
-           format == VK_FORMAT_D24_UNORM_S8_UINT || format == VK_FORMAT_X8_D24_UNORM_PACK32 ||
-           format == VK_FORMAT_D16_UNORM || format == VK_FORMAT_D16_UNORM_S8_UINT;
+    return format == VK_FORMAT_D32_SFLOAT || format == VK_FORMAT_D32_SFLOAT_S8_UINT || format == VK_FORMAT_D24_UNORM_S8_UINT ||
+           format == VK_FORMAT_X8_D24_UNORM_PACK32 || format == VK_FORMAT_D16_UNORM || format == VK_FORMAT_D16_UNORM_S8_UINT;
 }
 
 // Which DLSS-D inputs a Vulkan game passes and in what: the first frame, then whenever the set changes (at most 20
@@ -98,10 +96,9 @@ void LogNgxInputsVk(const NVSDK_NGX_Parameter& params)
             continue;
         }
         const auto& v = resource->Resource.ImageViewInfo;
-        lines.push_back(std::format("{} image {:p} view {:p} {}x{} VkFormat {} aspect {:#x} mip {} layer {}{}", key,
-                                    (void*) v.Image, (void*) v.ImageView, v.Width, v.Height, (int) v.Format,
-                                    v.SubresourceRange.aspectMask, v.SubresourceRange.baseMipLevel,
-                                    v.SubresourceRange.baseArrayLayer, resource->ReadWrite ? " read-write" : ""));
+        lines.push_back(std::format("{} image {:p} view {:p} {}x{} VkFormat {} aspect {:#x} mip {} layer {}{}", key, (void*) v.Image,
+                                    (void*) v.ImageView, v.Width, v.Height, (int) v.Format, v.SubresourceRange.aspectMask,
+                                    v.SubresourceRange.baseMipLevel, v.SubresourceRange.baseArrayLayer, resource->ReadWrite ? " read-write" : ""));
     }
 
     if (set == lastSet || logs >= 20)
@@ -121,14 +118,8 @@ void LogNgxInputsVk(const NVSDK_NGX_Parameter& params)
     }
     float* m = nullptr;
     LOG_INFO("OpenRR:   WorldToView matrix {}, ViewToClip matrix {}",
-             params.Get(NVSDK_NGX_Parameter_DLSS_WORLD_TO_VIEW_MATRIX, reinterpret_cast<void**>(&m)) ==
-                         NVSDK_NGX_Result_Success &&
-                     m
-                 ? "given"
-                 : "absent",
-             (m = nullptr, params.Get(NVSDK_NGX_Parameter_DLSS_VIEW_TO_CLIP_MATRIX, reinterpret_cast<void**>(&m)) ==
-                                   NVSDK_NGX_Result_Success &&
-                               m)
+             params.Get(NVSDK_NGX_Parameter_DLSS_WORLD_TO_VIEW_MATRIX, reinterpret_cast<void**>(&m)) == NVSDK_NGX_Result_Success && m ? "given" : "absent",
+             (m = nullptr, params.Get(NVSDK_NGX_Parameter_DLSS_VIEW_TO_CLIP_MATRIX, reinterpret_cast<void**>(&m)) == NVSDK_NGX_Result_Success && m)
                  ? "given"
                  : "absent");
 }
@@ -151,8 +142,7 @@ const char* StateName(uint32_t state)
 
 namespace OpenNrRr
 {
-bool PrepareVkDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo* in, VkDeviceCreateInfo* out,
-                     void** setup)
+bool PrepareVkDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo* in, VkDeviceCreateInfo* out, void** setup)
 {
     *setup = nullptr;
 
@@ -222,8 +212,8 @@ void FinishVkDevice(void* setup, VkPhysicalDevice physicalDevice, VkDevice devic
     s_vkQueueIndex = index;
     s_vkApiVersion = apiVersion;
     s_vkReason.clear();
-    LOG_INFO("OpenRR Vulkan: device {:p} made for the runtime, its queue: family {} index {}, instance API {}.{}",
-             (void*) device, family, index, VK_API_VERSION_MAJOR(apiVersion), VK_API_VERSION_MINOR(apiVersion));
+    LOG_INFO("OpenRR Vulkan: device {:p} made for the runtime, its queue: family {} index {}, instance API {}.{}", (void*) device, family,
+             index, VK_API_VERSION_MAJOR(apiVersion), VK_API_VERSION_MINOR(apiVersion));
 }
 
 bool VkUsable(VkDevice device, VkPhysicalDevice physicalDevice, std::string* why)
@@ -233,8 +223,7 @@ bool VkUsable(VkDevice device, VkPhysicalDevice physicalDevice, std::string* why
     {
         std::lock_guard lock(s_vkMutex);
         if (s_vkDevice == VK_NULL_HANDLE && (s_vkSeen || device != VK_NULL_HANDLE))
-            reason =
-                s_vkReason.empty() ? "the game's Vulkan device was not created through OptiScaler's hook" : s_vkReason;
+            reason = s_vkReason.empty() ? "the game's Vulkan device was not created through OptiScaler's hook" : s_vkReason;
         else if (device != VK_NULL_HANDLE && device != s_vkDevice)
             reason = "this is not the device made for the runtime";
         if (physicalDevice == VK_NULL_HANDLE)
@@ -382,9 +371,9 @@ bool OpenNrRrFeatureVk::InitInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Para
 
     uint32_t running = 0;
     _api->v4.GetBackend(_context, &running);
-    LOG_INFO("OpenRR: created on the game's Vulkan device, render {}x{} -> output {}x{}, backend {}, weights from {}",
-             _maxRenderWidth, _maxRenderHeight, DisplayWidth(), DisplayHeight(),
-             running == ONR_RR_BACKEND_VULKAN_HOST ? "Vulkan host" : "other", wstring_to_string(dlssd));
+    LOG_INFO("OpenRR: created on the game's Vulkan device, render {}x{} -> output {}x{}, backend {}, weights from {}", _maxRenderWidth,
+             _maxRenderHeight, DisplayWidth(), DisplayHeight(), running == ONR_RR_BACKEND_VULKAN_HOST ? "Vulkan host" : "other",
+             wstring_to_string(dlssd));
 
     if (!LowResMV())
         LOG_WARN("OpenRR: the game declares display-size motion vectors; the runtime reads them at render size");
@@ -427,8 +416,7 @@ bool OpenNrRrFeatureVk::FillFrame(const NVSDK_NGX_Parameter& params, OnrRrFrame&
     // NGX on Vulkan takes its inputs readable by shaders and the output in GENERAL; VkInputLayout=general says the
     // game keeps its inputs in GENERAL instead
     const auto inputLayout = cfg.OpenNrRrVkInputLayout.value_or_default();
-    const uint32_t read = _stricmp(inputLayout.c_str(), "general") == 0 ? VK_IMAGE_LAYOUT_GENERAL
-                                                                        : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    const uint32_t read = _stricmp(inputLayout.c_str(), "general") == 0 ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     const uint32_t outputLayout = VK_IMAGE_LAYOUT_GENERAL;
 
     const auto texture = [this, &params](const char* key, const char* baseX, const char* baseY, uint32_t layout)
@@ -436,14 +424,20 @@ bool OpenNrRrFeatureVk::FillFrame(const NVSDK_NGX_Parameter& params, OnrRrFrame&
         OnrRrTexture t {};
         NVSDK_NGX_Resource_VK* resource = VkResource(params, key);
 
-        if (resource == nullptr || resource->Type != NVSDK_NGX_RESOURCE_VK_TYPE_VK_IMAGEVIEW ||
-            resource->Resource.ImageViewInfo.Image == VK_NULL_HANDLE || _nimages >= (int) std::size(_images))
+        if (resource == nullptr ||
+            resource->Type != NVSDK_NGX_RESOURCE_VK_TYPE_VK_IMAGEVIEW || resource->Resource.ImageViewInfo.Image == VK_NULL_HANDLE ||
+            _nimages >= (int) std::size(_images))
             return t;
 
         const auto& v = resource->Resource.ImageViewInfo;
         OnrRrVkImage& image = _images[_nimages++];
-        image = { reinterpret_cast<uint64_t>(v.Image), reinterpret_cast<uint64_t>(v.ImageView), (uint32_t) v.Format,
-                  v.Width, v.Height, v.SubresourceRange.baseMipLevel, v.SubresourceRange.baseArrayLayer,
+        image = { reinterpret_cast<uint64_t>(v.Image),
+                  reinterpret_cast<uint64_t>(v.ImageView),
+                  (uint32_t) v.Format,
+                  v.Width,
+                  v.Height,
+                  v.SubresourceRange.baseMipLevel,
+                  v.SubresourceRange.baseArrayLayer,
                   // NGX hands it to shaders; ReadWrite says it takes stores too
                   uint32_t(VK_IMAGE_USAGE_SAMPLED_BIT | (resource->ReadWrite ? VK_IMAGE_USAGE_STORAGE_BIT : 0)) };
         t.resource = &image;
@@ -486,9 +480,8 @@ bool OpenNrRrFeatureVk::FillFrame(const NVSDK_NGX_Parameter& params, OnrRrFrame&
     if (frame.transparency_layer.resource == nullptr)
         frame.transparency_layer = texture("DLSS.TransparencyLayer", "DLSS.TransparencyLayer.Subrect.Base.X",
                                            "DLSS.TransparencyLayer.Subrect.Base.Y", read);
-    frame.transparency_opacity =
-        texture("DLSS.TransparencyLayerOpacity", "DLSS.TransparencyLayerOpacity.Subrect.Base.X",
-                "DLSS.TransparencyLayerOpacity.Subrect.Base.Y", read);
+    frame.transparency_opacity = texture("DLSS.TransparencyLayerOpacity", "DLSS.TransparencyLayerOpacity.Subrect.Base.X",
+                                         "DLSS.TransparencyLayerOpacity.Subrect.Base.Y", read);
     frame.disocclusion_mask = texture("DLSS.DisocclusionMask", "DLSS.DisocclusionMask.Subrect.Base.X",
                                       "DLSS.DisocclusionMask.Subrect.Base.Y", read);
     frame.sss_guide = texture("DLSSD.ColorBeforeFog", nullptr, nullptr, read);
@@ -498,8 +491,7 @@ bool OpenNrRrFeatureVk::FillFrame(const NVSDK_NGX_Parameter& params, OnrRrFrame&
     frame.sss_guide.y = frame.color.y;
     frame.responsivity_mask = texture("DLSSD.ResponsivityMask", "DLSSD.ResponsivityMask.Subrect.Base.X",
                                       "DLSSD.ResponsivityMask.Subrect.Base.Y", read);
-    frame.color_before_transparency =
-        texture(NVSDK_NGX_Parameter_DLSSD_ColorBeforeTransparency, nullptr, nullptr, read);
+    frame.color_before_transparency = texture(NVSDK_NGX_Parameter_DLSSD_ColorBeforeTransparency, nullptr, nullptr, read);
     frame.color_before_transparency.x = frame.color.x;
     frame.color_before_transparency.y = frame.color.y;
     frame.depth_of_field_guide = texture(NVSDK_NGX_Parameter_DLSSD_DepthOfFieldGuide, nullptr, nullptr, read);
@@ -544,18 +536,16 @@ bool OpenNrRrFeatureVk::FillFrame(const NVSDK_NGX_Parameter& params, OnrRrFrame&
     if (!guidesLogged)
     {
         guidesLogged = true;
-        LOG_INFO(
-            "OpenRR: guides diffuse albedo {}, specular albedo {}, normals {}, roughness {}, specular hit distance {}, "
-            "transparency layer {}, disocclusion mask {}, SSS guide {}, responsivity mask {}, colour before "
-            "transparency "
-            "{}, depth of field guide {}, reflection motion vectors {}; input layout {} ({}), output GENERAL",
-            frame.diffuse_albedo.resource != nullptr, frame.specular_albedo.resource != nullptr,
-            frame.normals.resource != nullptr, frame.roughness.resource != nullptr,
-            frame.specular_hit_distance.resource != nullptr, frame.transparency_layer.resource != nullptr,
-            frame.disocclusion_mask.resource != nullptr, frame.sss_guide.resource != nullptr,
-            frame.responsivity_mask.resource != nullptr, frame.color_before_transparency.resource != nullptr,
-            frame.depth_of_field_guide.resource != nullptr, frame.specular_motion.resource != nullptr,
-            read == VK_IMAGE_LAYOUT_GENERAL ? "GENERAL" : "SHADER_READ_ONLY_OPTIMAL", inputLayout);
+        LOG_INFO("OpenRR: guides diffuse albedo {}, specular albedo {}, normals {}, roughness {}, specular hit distance {}, "
+                 "transparency layer {}, disocclusion mask {}, SSS guide {}, responsivity mask {}, colour before transparency "
+                 "{}, depth of field guide {}, reflection motion vectors {}; input layout {} ({}), output GENERAL",
+                 frame.diffuse_albedo.resource != nullptr, frame.specular_albedo.resource != nullptr, frame.normals.resource != nullptr,
+                 frame.roughness.resource != nullptr, frame.specular_hit_distance.resource != nullptr,
+                 frame.transparency_layer.resource != nullptr, frame.disocclusion_mask.resource != nullptr,
+                 frame.sss_guide.resource != nullptr, frame.responsivity_mask.resource != nullptr,
+                 frame.color_before_transparency.resource != nullptr, frame.depth_of_field_guide.resource != nullptr,
+                 frame.specular_motion.resource != nullptr, read == VK_IMAGE_LAYOUT_GENERAL ? "GENERAL" : "SHADER_READ_ONLY_OPTIMAL",
+                 inputLayout);
     }
 
     if (_roughnessPacked < 0)
@@ -617,9 +607,9 @@ bool OpenNrRrFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_
         if (_api->v4.v3.v2.v1.GetInfo(_context, &info) == ONR_RR_OK)
         {
             if (_frameCount % 300 == 0)
-                LOG_INFO("OpenRR: {} ({}), {} network frames, GPU {:.2f} ms (avg {:.2f}), {}x{} -> {}x{}, Vulkan",
-                         StateName(info.state), info.message, info.frames, info.gpu_ms_last, info.gpu_ms_average,
-                         info.render_width, info.render_height, info.output_width, info.output_height);
+                LOG_INFO("OpenRR: {} ({}), {} network frames, GPU {:.2f} ms (avg {:.2f}), {}x{} -> {}x{}, Vulkan", StateName(info.state),
+                         info.message, info.frames, info.gpu_ms_last, info.gpu_ms_average, info.render_width, info.render_height,
+                         info.output_width, info.output_height);
 
             if (info.state == ONR_RR_STATE_FAILED)
             {

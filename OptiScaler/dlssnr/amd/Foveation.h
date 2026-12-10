@@ -256,8 +256,9 @@ class Passes
         rd.SampleDesc.Count = 1;
         rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         Resource r;
-        Check(device->CreateCommittedResource(
-            &hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr, IID_PPV_ARGS(&r)));
+        Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd,
+                                              D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr,
+                                              IID_PPV_ARGS(&r)));
         return r;
     }
     void Fit(Resource& r, UINT slot, UINT w, UINT h, DXGI_FORMAT format)
@@ -346,8 +347,8 @@ class Passes
   public:
     explicit Passes(ID3D12Device* d) : device(d) {}
     // Before SR: the step from the last frame's jitter to this one's in full pixels, folded into the warped motion
-    // (the caller then hands the runtime no jitter), and the extent the warped textures are allocated at, so a smaller
-    // frame under dynamic resolution is a subrect of the same textures.
+    // (the caller then hands the runtime no jitter), and the extent the warped textures are allocated at, so a smaller frame
+    // under dynamic resolution is a subrect of the same textures.
     struct Options
     {
         float jitterStepX = 0, jitterStepY = 0;
@@ -364,7 +365,7 @@ class Passes
         for (auto& r : retired[set])
             r.Reset();
         const UINT w = grid.workWidth, h = grid.workHeight;
-        const UINT aw = (std::max) (w, o.allocWidth), ah = (std::max) (h, o.allocHeight);
+        const UINT aw = (std::max)(w, o.allocWidth), ah = (std::max)(h, o.allocHeight);
         const DXGI_FORMAT colourFormat = ReadFormat(f.colour->GetDesc().Format);
         Fit(warpedColour, 0, aw, ah, WarpFormat(colourFormat));
         Fit(warpedMotion, 1, aw, ah, DXGI_FORMAT_R16G16_FLOAT);
@@ -389,7 +390,7 @@ class Passes
         const UINT gh = f.afterUpscale && f.guideHeight ? f.guideHeight : f.height;
         k = { { f.width, f.height },
               { w, h },
-              { (std::max) (gw, 1u), (std::max) (gh, 1u) },
+              { (std::max)(gw, 1u), (std::max)(gh, 1u) },
               { float(f.motionWidth ? f.motionWidth : gw), float(f.motionHeight ? f.motionHeight : gh) },
               { f.motionScaleX, f.motionScaleY },
               (depth ? 1u : 0u) | (f.motion ? 2u : 0u),
@@ -441,7 +442,7 @@ class Passes
     ID3D12Resource* Unwarp(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, UINT allocWidth = 0,
                            UINT allocHeight = 0)
     {
-        Fit(output, 3, (std::max) (f.width, allocWidth), (std::max) (f.height, allocHeight),
+        Fit(output, 3, (std::max)(f.width, allocWidth), (std::max)(f.height, allocHeight),
             DXGI_FORMAT_R16G16B16A16_FLOAT);
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         const UINT used = (set + kSets - 1) % kSets;

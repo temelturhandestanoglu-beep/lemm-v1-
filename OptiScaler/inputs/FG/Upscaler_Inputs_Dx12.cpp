@@ -21,8 +21,7 @@ static bool GetStreamlineCamera(sl::Constants& out)
 
     return snapshot.frameIndex != UINT32_MAX && out.cameraNear != sl::INVALID_FLOAT &&
            out.cameraFar != sl::INVALID_FLOAT && out.cameraFOV != sl::INVALID_FLOAT && out.cameraNear > 0.0f &&
-           out.cameraFar >= 0.0f && out.cameraFOV > 0.0f &&
-           std::isfinite(out.cameraNear + out.cameraFar + out.cameraFOV);
+           out.cameraFar >= 0.0f && out.cameraFOV > 0.0f && std::isfinite(out.cameraNear + out.cameraFar + out.cameraFOV);
 }
 
 void UpscalerInputsDx12::Init(ID3D12Device* device)
@@ -76,7 +75,8 @@ void UpscalerInputsDx12::UpscaleStart(ID3D12GraphicsCommandList* InCmdList, NVSD
     {
         camera.cameraNear = std::min(slCamera.cameraNear, slCamera.cameraFar);
         camera.cameraFar = std::max(slCamera.cameraNear, slCamera.cameraFar);
-        camera.cameraVFov = slCamera.cameraFOV < 4.0f ? slCamera.cameraFOV : GetRadiansFromDeg(slCamera.cameraFOV);
+        camera.cameraVFov =
+            slCamera.cameraFOV < 4.0f ? slCamera.cameraFOV : GetRadiansFromDeg(slCamera.cameraFOV);
 
         // Zero far is infinite; FSR-FG needs far above near even then, as on the Streamline input
         infiniteDepth = camera.cameraNear == 0.0f;

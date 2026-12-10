@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d12.h>
+#include <dxgi.h>
 #include <nvsdk_ngx.h>
 #include <filesystem>
 #include <string>
@@ -12,16 +13,16 @@ namespace DlssNr::AmdBridge
 {
 AmdPreSr::Settings SettingsFromConfig(const Config& cfg, float modelScale);
 bool HasFiles();
-// NeuralHub 0.8.0 or 0.9.0 serves DLSS Frame Generation: its host module sits in dlssnr_amd_host\ beside this DLL and
-// an nvngx_dlssg.dll beside the host or the game. Only files and the INI are checked, so it answers before the host
-// loads (slInit, the INI); a game that ships nvngx_dlssg.dll without the host is not taken for one. With danielblnc as
-// the NR runtime only FGOutput=dlssg (the installer's Streamline/DLSS-FG box) or HostComputeBackend=D3D12 asks for it:
-// the game's own nvngx_dlssg.dll would put the host on D3D12 and take the NR away (0.8.0; 0.9.0 runs both on D3D12).
-// Never with the 0.8.0 host kept on HIP, nor on a GPU before RDNA3 (HostD3d12Supported).
+// NeuralHub 0.8.0 or 0.9.0 serves DLSS Frame Generation: its host module sits in dlssnr_amd_host\ beside this DLL and an
+// nvngx_dlssg.dll beside the host or the game. Only files and the INI are checked, so it answers before the host loads
+// (slInit, the INI); a game that ships nvngx_dlssg.dll without the host is not taken for one. With danielblnc as the NR
+// runtime only FGOutput=dlssg (the installer's Streamline/DLSS-FG box) or HostComputeBackend=D3D12 asks for it: the
+// game's own nvngx_dlssg.dll would put the host on D3D12 and take the NR away (0.8.0; 0.9.0 runs both on D3D12). Never
+// with the 0.8.0 host kept on HIP, nor on a GPU before RDNA3 (HostD3d12Supported).
 bool NeuralHubFgInstalled();
 // The same with OptiScaler's library folder, HostComputeBackend, FGOutput=dlssg, an FGOutput set to another FG (FSR FG,
-// XeFG, reprojection) and the NR runtime given, and no GPU check: Config's own load asks this way, since
-// LibraryFolder() reads Config and would construct it again from inside its constructor.
+// XeFG, reprojection) and the NR runtime given, and no GPU check: Config's own load asks this way, since LibraryFolder()
+// reads Config and would construct it again from inside its constructor.
 bool NeuralHubFgInstalled(const std::filesystem::path& library, const std::string& backend, bool dlssgOutput,
                           bool otherFgOutput, bool danielNr);
 // The host's D3D12 compute runtime has code for gfx11 and gfx12 only: an RX 6000 (gfx10.3) gets 0x887a0005 from the
@@ -37,8 +38,7 @@ const char* NgxHostBuild();
 bool NeuralHubFgFilesInstalled();
 // The armed host found an nvngx_dlssg.dll, or NeuralHubFgInstalled(): DLSS-FG is offered on AMD.
 bool NeuralHubFgServed();
-// [DlssNr] HostComputeBackend=HIP: the 0.8.0 host stays on HIP for danielblnc's NR, and its DLSS-FG (D3D12 only) is
-// off.
+// [DlssNr] HostComputeBackend=HIP: the 0.8.0 host stays on HIP for danielblnc's NR, and its DLSS-FG (D3D12 only) is off.
 bool HostKeptOnHip();
 // OptiScaler's library folder ([Libraries] OptiDllPath, OptiScaler\ beside this DLL by default). NVIDIA's
 // nvngx_dlss(.d/.g).dll placed there feed NeuralHub ahead of the game's own copies.
@@ -50,12 +50,15 @@ bool EnsureSubmissionHook(ID3D12CommandQueue*);
 bool EnsureNgxHost(ID3D12Device*, ID3D12CommandQueue* = nullptr, bool wanted = false);
 // The host was left out for that reason: DLSS is still offered on D3D12, and picking it loads the host.
 bool NgxHostDeferred();
-// NeuralHub 0.8.0 or 0.9.0 is installed beside this DLL on an AMD GPU (or already armed): its host can serve
-// DLSS-SR/DLSS-RR.
+// NeuralHub 0.8.0 or 0.9.0 is installed beside this DLL on an AMD GPU (or already armed): its host can serve DLSS-SR/DLSS-RR.
 bool NgxHostInstalled();
 // For a Vulkan or D3D11 game, whose NGX calls never reach EnsureNgxHost: arms the host on OptiScaler's D3D12 device
 // before a w/Dx12 DLSS feature is made. True when armed.
 bool EnsureNgxHostForInterop();
+// [DlssNr] ReserveAtStart, from the game's first D3D12 Present: with NR on and mochizuki before or after the upscaler,
+// its backend starts on this queue and builds the network for a frame of the swapchain's size, before the game sizes
+// its streaming to the VRAM left. Once per process; a refusal leaves NR to start at its first frame as before.
+void ReserveAtStart(IDXGISwapChain*, ID3D12CommandQueue*);
 bool Before(ID3D12GraphicsCommandList*, NVSDK_NGX_Parameter*, ID3D12CommandQueue*);
 // Post-upscale placement: runs the model over the frame the upscaler (or Ray Reconstruction) has
 // already finished, and hands its answer back instead of substituting the upscaler's input. The
@@ -69,8 +72,7 @@ void InvalidateHistory();
 std::string PersonStatus();
 void TraceContextRelease(unsigned int handle, bool after);
 std::string Status();
-// A note from a path in front of the bridge (the Vulkan seam), shown as Status until the next frame reaches the
-// runtime.
+// A note from a path in front of the bridge (the Vulkan seam), shown as Status until the next frame reaches the runtime.
 void Note(const std::string& text);
 // When the stall watch (StallWatch.h) tripped: NR goes off for this session (the INI keeps it), the note below says
 // why and the watch is cleared, so NR switched on again retries. Otherwise the note is cleared. True when it stood

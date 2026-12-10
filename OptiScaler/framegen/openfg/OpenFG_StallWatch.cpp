@@ -39,8 +39,8 @@ constexpr size_t StackCopySlack = 64 * 1024; // zeros past the copy, room for th
 bool InImage(DWORD64 address)
 {
     MEMORY_BASIC_INFORMATION mbi {};
-    return VirtualQuery(reinterpret_cast<void*>(address), &mbi, sizeof(mbi)) == sizeof(mbi) &&
-           mbi.State == MEM_COMMIT && mbi.Type == MEM_IMAGE;
+    return VirtualQuery(reinterpret_cast<void*>(address), &mbi, sizeof(mbi)) == sizeof(mbi) && mbi.State == MEM_COMMIT &&
+           mbi.Type == MEM_IMAGE;
 }
 
 struct Reach
@@ -96,11 +96,11 @@ bool UnwindReach(DWORD64 base, const RUNTIME_FUNCTION* fe, Reach& r)
             case 3: // UWOP_SET_FPREG
                 break;
             case 4: // UWOP_SAVE_NONVOL
-                saves = (std::max) (saves, slot(1) * 8 + 8);
+                saves = (std::max)(saves, slot(1) * 8 + 8);
                 i += 1;
                 break;
             case 5: // UWOP_SAVE_NONVOL_FAR
-                saves = (std::max) (saves, (slot(1) | (slot(2) << 16)) + 8);
+                saves = (std::max)(saves, (slot(1) | (slot(2) << 16)) + 8);
                 i += 2;
                 break;
             case 6: // version 2: UWOP_EPILOG
@@ -108,11 +108,11 @@ bool UnwindReach(DWORD64 base, const RUNTIME_FUNCTION* fe, Reach& r)
                     return false;
                 break;
             case 8: // UWOP_SAVE_XMM128
-                saves = (std::max) (saves, slot(1) * 16 + 16);
+                saves = (std::max)(saves, slot(1) * 16 + 16);
                 i += 1;
                 break;
             case 9: // UWOP_SAVE_XMM128_FAR
-                saves = (std::max) (saves, (slot(1) | (slot(2) << 16)) + 16);
+                saves = (std::max)(saves, (slot(1) | (slot(2) << 16)) + 16);
                 i += 2;
                 break;
             case 10: // UWOP_PUSH_MACHFRAME
@@ -125,7 +125,7 @@ bool UnwindReach(DWORD64 base, const RUNTIME_FUNCTION* fe, Reach& r)
 
         if (!(flags & UNW_FLAG_CHAININFO))
         {
-            r.bytes = (std::max) (frame + 8, saves) + 8;
+            r.bytes = (std::max)(frame + 8, saves) + 8;
             return true;
         }
 
@@ -346,12 +346,11 @@ Described Describe(DWORD64 pc)
 
     const DWORD64 offset = pc - reinterpret_cast<DWORD64>(module);
     const auto exp = ExportNear(module, offset);
-    const bool interesting =
-        lower.find("sl.") != std::string::npos || lower.find("dxgi") != std::string::npos ||
-        lower.find("d3d12") != std::string::npos || lower.find("amdx") != std::string::npos ||
-        lower.find("nvngx") != std::string::npos || lower.find("gameoverlay") != std::string::npos ||
-        lower.find("reshade") != std::string::npos || lower.find("openfg") != std::string::npos ||
-        lower.find("optiscaler") != std::string::npos || lower.find("amdanti") != std::string::npos;
+    const bool interesting = lower.find("sl.") != std::string::npos || lower.find("dxgi") != std::string::npos ||
+                             lower.find("d3d12") != std::string::npos || lower.find("amdx") != std::string::npos ||
+                             lower.find("nvngx") != std::string::npos || lower.find("gameoverlay") != std::string::npos ||
+                             lower.find("reshade") != std::string::npos || lower.find("openfg") != std::string::npos ||
+                             lower.find("optiscaler") != std::string::npos || lower.find("amdanti") != std::string::npos;
 
     return { exp.empty() ? std::format("{}+{:X}", name, offset) : std::format("{}+{:X} ({})", name, offset, exp),
              interesting };
@@ -400,7 +399,7 @@ void Report(DWORD stuck, double ms, bool everyone)
 {
     if (stuck != 0)
         LOG_WARN("OpenFG stall: a Present on thread {} has been running {:.0f} ms, call stacks follow{}", stuck, ms,
-                 everyone ? " (that thread, then the other threads in swapchain / Streamline / driver modules)" : "");
+             everyone ? " (that thread, then the other threads in swapchain / Streamline / driver modules)" : "");
 
     if (stuck != 0)
     {
@@ -457,8 +456,9 @@ void Watch()
             continue;
 
         const uint64_t seq = s_seq.load();
-        const double ms =
-            std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch() - Clock::duration(start)).count();
+        const double ms = std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch() -
+                                                                     Clock::duration(start))
+                              .count();
 
         if (ms > 35.0 && seq != reportedSeq) // 35: the ~40 ms first presents after a resize get their stacks too
         {
@@ -505,9 +505,8 @@ void Snapshot(const char* why)
 
     ++count;
     last = Clock::now();
-    LOG_WARN(
-        "OpenFG stall: {} (thread {}), call stacks of the threads in swapchain / Streamline / driver modules follow",
-        why, GetCurrentThreadId());
+    LOG_WARN("OpenFG stall: {} (thread {}), call stacks of the threads in swapchain / Streamline / driver modules follow",
+             why, GetCurrentThreadId());
     Report(0, 0.0, true);
 }
 

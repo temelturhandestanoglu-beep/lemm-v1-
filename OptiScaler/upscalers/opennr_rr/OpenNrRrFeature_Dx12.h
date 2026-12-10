@@ -29,8 +29,7 @@ const OnrRrApi5* Api5();
 // The nvngx_dlssd.dll Usable settled on, and the runtime's last error on this thread.
 std::wstring DlssdPath();
 std::string LastError();
-// Whether an nvngx_dlssd.dll to build the weights from is there (the opennr-rr folder, OptiScaler's lookup, the
-// game's).
+// Whether an nvngx_dlssd.dll to build the weights from is there (the opennr-rr folder, OptiScaler's lookup, the game's).
 bool DlssdFound();
 // The context the menu's Info reads.
 void SetInfoContext(void* context);
@@ -91,7 +90,7 @@ class OpenNrRrFeatureDx12 : public IFeature_Dx12
     bool _hasNGXDepthType = false;
     int _roughnessPacked = -1; // -1 until the create params or the first frame settle it
     int _loggedHWDepth = -1;
-    int _loggedSwitches = -1; // the diagnostic switches last logged
+    int _loggedSwitches = -1;   // the diagnostic switches last logged
     float _loggedMaskScale = 0.0f;
     bool _fellBack = false;
 
@@ -101,8 +100,8 @@ class OpenNrRrFeatureDx12 : public IFeature_Dx12
     // NrOnDenoised: mochizuki's lists for this job, run by the between slot from EnqueueNetwork to EnqueuePost (D3D12:
     // between the halves of the game's list); image: the one Record gave (D3D12), null to ask PrepareDenoised. The
     // DXGI format the lists write back into the image, 0 when none were armed.
-    uint32_t RecordDenoisedNr(const NVSDK_NGX_Parameter& params, const OnrRrFrame& frame, void* job,
-                              const OnrRrDenoisedImage* image, bool onOutput = false);
+    uint32_t RecordDenoisedNr(const NVSDK_NGX_Parameter& params, const OnrRrFrame& frame, void* job, const OnrRrDenoisedImage* image,
+                              bool onOutput = false);
     // the hop's GPU timeline of a timed frame of this slot into the log (render thread)
     void LogHopTiming(int slotIndex);
     // the NR span of a slot whose lists are done (render thread); the last one, when recent

@@ -246,15 +246,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_Ext(unsigned long long InApp
     return NVSDK_NGX_Result_Success;
 }
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init(unsigned long long InApplicationId,
-                                                    const wchar_t* InApplicationDataPath, ID3D11Device* InDevice,
-                                                    const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo,
-                                                    NVSDK_NGX_Version InSDKVersion)
+// The runtime export takes 4 args, the header only declares the 5-arg SDK form
+#pragma comment(linker, "/EXPORT:NVSDK_NGX_D3D11_Init=Nvngx_D3D11_Init")
+extern "C" NVSDK_NGX_Result Nvngx_D3D11_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,
+                                             ID3D11Device* InDevice, NVSDK_NGX_Version InSDKVersion)
 {
     NVSDK_NGX_FeatureCommonInfo localFeatureInfo = {};
-
-    if (InFeatureInfo != nullptr)
-        std::memcpy(&localFeatureInfo, InFeatureInfo, sizeof(NVSDK_NGX_FeatureCommonInfo));
 
     if (!_skipInit)
         UpdateInitPaths(&localFeatureInfo);
@@ -271,8 +268,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init(unsigned long long InApplica
         {
             LOG_INFO("calling NVNGXProxy::D3D11_Init");
 
-            auto result = NVNGXProxy::D3D11_Init()(InApplicationId, InApplicationDataPath, InDevice, &localFeatureInfo,
-                                                   InSDKVersion);
+            auto result = NVNGXProxy::D3D11_Init()(InApplicationId, InApplicationDataPath, InDevice, InSDKVersion);
 
             LOG_INFO("calling NVNGXProxy::D3D11_Init result: {0:X}", (UINT) result);
 
@@ -403,7 +399,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Shutdown1(ID3D11Device* InDevice)
     if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::IsDx11Inited() &&
         NVNGXProxy::D3D11_Shutdown1() != nullptr)
     {
-        auto result = NVNGXProxy::D3D11_Shutdown1()(InDevice);
+        unsigned int remaining = 0;
+        auto result = NVNGXProxy::D3D11_Shutdown1()(InDevice, &remaining);
         NVNGXProxy::SetDx11Inited(false);
     }
 
@@ -601,8 +598,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_CreateFeature(ID3D11DeviceContext
         // The model has no path on a native D3D11 upscaler, so with NR on it would just never run, and any save writes
         // the native default into the Dx11Upscaler key. The same upscaler over the D3D12 bridge carries NR.
         if (Config::Instance()->DlssNrEnabled.value_or_default() &&
-            (upscalerChoice == Upscaler::FSR22 || upscalerChoice == Upscaler::FSR31 ||
-             upscalerChoice == Upscaler::XeSS))
+            (upscalerChoice == Upscaler::FSR22 || upscalerChoice == Upscaler::FSR31 || upscalerChoice == Upscaler::XeSS))
         {
             const auto bridged = upscalerChoice == Upscaler::XeSS ? Upscaler::XeSS_on12 : Upscaler::FFX_on12;
             LOG_INFO("NR is on: using {} instead of native {}", UpscalerDisplayName(bridged),
@@ -734,11 +730,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetFeatureRequirements(
 {
     LOG_FUNC();
 
+    if (FeatureDiscoveryInfo == nullptr || OutSupported == nullptr)
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+
     if (FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_SuperSampling)
     {
-        if (OutSupported == nullptr)
-            OutSupported = new NVSDK_NGX_FeatureRequirement();
-
         OutSupported->FeatureSupported = NVSDK_NGX_FeatureSupportResult_Supported;
         OutSupported->MinHWArchitecture = 0;
 
