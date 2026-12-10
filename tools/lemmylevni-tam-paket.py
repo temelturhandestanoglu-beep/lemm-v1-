@@ -138,6 +138,8 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         for n in changed:
             if n.startswith('dlssnr-amd/'):
                 problems.append(f'dlssnr-amd changed: {n}')
+            elif n in RUNTIME_FILES and _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1':
+                pass   # OpenFG / OpenSR: rebuilt by CI from the pinned source commit each run, never byte-identical
             elif FG.search(n):
                 problems.append(f'frame generation binary changed: {n}')
             elif n.startswith('OptiScaler/') and not BUILT.match(n):
@@ -172,14 +174,17 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         if not upstream_ini and ini_old != ini_new:
             problems.append('OptiScaler.ini differs from the previous full installer beyond the version')
         dl = [n for n in b if n.startswith('dlssnr-amd/')]
-        fg = sorted(n for n in b if FG.search(n))
+        fg = sorted(n for n in b if FG.search(n) and n not in RUNTIME_FILES)
         lines += [
             f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
             f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
             f'{"evet" if not [n for n in changed if n.startswith("dlssnr-amd/")] else "HAYIR"} '
             f'(iki model, {len(reuse)} Frame Reuse shader, ağ/RenoDX shader, ACO kayıtları)',
             f'- Kare üretimi dosyaları ({len(fg)}) birebir aynı: '
-            f'{"evet" if not [n for n in changed if FG.search(n)] else "HAYIR"}: ' + ', '.join(f'`{n}`' for n in fg),
+            f'{"evet" if not [n for n in changed if n in fg] else "HAYIR"}: ' + ', '.join(f'`{n}`' for n in fg),
+            *([f'- OpenFG / OpenSR runtime: CI sabit kaynak commit\'inden yeniden derledi; bayt olarak '
+               f'{"aynı" if not [n for n in changed if n in RUNTIME_FILES] else "farklı (derleme tekrarlanabilir değil)"}']
+              if _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1' else []),
             (f'- `OptiScaler.ini`: OpenNR 0.7.2 ile gelen anahtarlar eklendi ({", ".join(ini_added) or "yok"}), kaldırılanlar '
              f'({", ".join(ini_removed) or "yok"}); başka anahtar değişmedi'
              if upstream_ini else
