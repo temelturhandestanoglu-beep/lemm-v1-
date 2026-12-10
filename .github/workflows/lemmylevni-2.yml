@@ -95,10 +95,13 @@ jobs:
         run: |
           set -euo pipefail
           sl="$RUNNER_TEMP/sl"; mkdir -p "$sl"
-          curl -fsSL -o "$sl/sl.zip" "$SL_URL"
-          test "$(sha256sum "$sl/sl.zip" | cut -d' ' -f1 | tr a-f A-F)" = "$SL_SHA"
-          unzip -q -j "$sl/sl.zip" 'bin/x64/nvngx_dlssg.dll' -d "$sl"
-          test "$(sha256sum "$sl/nvngx_dlssg.dll" | cut -d' ' -f1 | tr a-f A-F)" = "$DLSSG_SHA"
+          curl -fsSL --retry 3 -o "$sl/sl.zip" "$SL_URL"
+          got="$(sha256sum "$sl/sl.zip" | cut -d' ' -f1 | tr a-f A-F)"; echo "Streamline zip $got"
+          test "$got" = "$SL_SHA"
+          unzip -l "$sl/sl.zip" | grep -i 'nvngx_dlssg.dll'
+          unzip -q -j "$sl/sl.zip" '*bin/x64/nvngx_dlssg.dll' -d "$sl"
+          got="$(sha256sum "$sl/nvngx_dlssg.dll" | cut -d' ' -f1 | tr a-f A-F)"; echo "nvngx_dlssg.dll $got"
+          test "$got" = "$DLSSG_SHA"
           cd "$RUNNER_TEMP/OpenFG"
           VULKAN_SDK="$VULKAN_SDK" python -B tools/fg_rt.py stage "$RUNNER_TEMP/ofg-pkg" --dll "$sl/nvngx_dlssg.dll"
           rm -f "$sl/nvngx_dlssg.dll"
