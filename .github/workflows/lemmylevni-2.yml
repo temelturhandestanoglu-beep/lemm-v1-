@@ -223,11 +223,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$ONCEKI_ETIKET\") | .id")"
+          # GitHub's API now and then answers with something that is not JSON: a few tries before failing.
+          tries() { for n in 1 2 3 4 5; do "$@" && return 0; echo "deneme $n basarisiz, tekrar"; sleep $((n * 10)); done; return 1; }
+          tries bash -c 'gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$ONCEKI_ETIKET\") | .id" > "$RUNNER_TEMP/onceki-id"'
+          id="$(cat "$RUNNER_TEMP/onceki-id")"
           [[ "$id" =~ ^[0-9]+$ ]]
-          aid="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq ".[] | select(.name==\"$ONCEKI_ZIP\") | .id")"
+          export id
+          tries bash -c 'gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq ".[] | select(.name==\"$ONCEKI_ZIP\") | .id" > "$RUNNER_TEMP/onceki-aid"'
+          aid="$(cat "$RUNNER_TEMP/onceki-aid")"
           [[ "$aid" =~ ^[0-9]+$ ]]
-          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/onceki.zip"
+          export aid
+          tries bash -c 'gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/onceki.zip" && echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -' 
           echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -
       - name: Tam paketi olustur ve 2.0.2 ile karsilastir
         shell: bash
