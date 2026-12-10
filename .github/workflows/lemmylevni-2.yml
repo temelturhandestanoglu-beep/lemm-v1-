@@ -52,6 +52,9 @@ jobs:
           git -C "$src" ls-tree -r "$b" > "$out/tree-b.txt"
           git -C "$src" archive --format=tar.gz -o "$out/hotfix-windows.tar.gz" "$b" windows LICENSE THIRD_PARTY.md fetch_deps.sh
           cat "$out/identity.txt" "$out/stat.txt"
+          git -C "$src" log -1 --format='%B' "$b"
+          echo '--- windows/src/core, windows/shaders, windows/build, windows/data'
+          git -C "$src" diff "$a" "$b" -- windows/src/core windows/shaders windows/build windows/data
       - uses: actions/upload-artifact@v4
         with:
           name: mochizuki-hotfix-fark
