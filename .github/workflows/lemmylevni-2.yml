@@ -27,6 +27,37 @@ jobs:
           git worktree add "$RUNNER_TEMP/base" "$base"
           python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
 
+  # Read-only evidence: what upstream's v0.1.1-alpha-hotfix changed over v0.1.1-alpha (no build, no release).
+  mochizuki-hotfix-fark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GIT_TERMINAL_PROMPT: '0'
+    steps:
+      - name: v0.1.1-alpha ve v0.1.1-alpha-hotfix farki
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/up"; out="$RUNNER_TEMP/fark"
+          mkdir "$src" "$out"
+          git -C "$src" init -q
+          git -C "$src" fetch --no-tags --depth=60 https://gitlab.com/mochizuki0323/DLSSNR-AMD.git \
+            'refs/tags/v0.1.1-alpha:refs/tags/v0.1.1-alpha' 'refs/tags/v0.1.1-alpha-hotfix:refs/tags/v0.1.1-alpha-hotfix'
+          a="$(git -C "$src" rev-parse 'v0.1.1-alpha^{commit}')"; b="$(git -C "$src" rev-parse 'v0.1.1-alpha-hotfix^{commit}')"
+          test "$a" = ca359eeaa47533f7e1929a18b27b27d8efc358da
+          case "$b" in 94190508*) ;; *) echo "hotfix commit $b"; exit 1;; esac
+          { echo "a=$a"; echo "b=$b"; git -C "$src" rev-parse "$b^{tree}" "$b:windows" "$b:linux" "$b:LICENSE" "$b:fetch_deps.sh" "$b:THIRD_PARTY.md"; } > "$out/identity.txt"
+          git -C "$src" log --format='%H %ad %s%n%b' --date=iso "$a..$b" > "$out/log.txt"
+          git -C "$src" diff --stat=200 "$a" "$b" > "$out/stat.txt"
+          git -C "$src" diff "$a" "$b" > "$out/fark.diff"
+          git -C "$src" ls-tree -r "$b" > "$out/tree-b.txt"
+          git -C "$src" archive --format=tar.gz -o "$out/hotfix-windows.tar.gz" "$b" windows LICENSE THIRD_PARTY.md fetch_deps.sh
+          cat "$out/identity.txt" "$out/stat.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mochizuki-hotfix-fark
+          path: ${{ runner.temp }}/fark/
+          retention-days: 3
+
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
