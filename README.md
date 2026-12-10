@@ -1,16 +1,45 @@
 # Lemmylevni — depo rehberi
 
-Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rendering ve kare üretimi kullanmak için yapılmış bir OptiScaler çatalıdır. Bileşenleri:
-
-- Mochizuki NR ve Daniel (NeuralHub) NR/MFG
-- XeFG/XeMFG ve ANR FG
-- F5 hareket motoru
-- OpenSR
-- x86 köprüleri
+Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rendering ve kare üretimi kullanmak için yapılmış bir OptiScaler çatalıdır.
 
 Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
 
-## Güncel sürüm: 1.1.7.2 (taslak ön sürüm)
+## Güncel seri: 2.0.x (OpenNR v0.7.1 tabanı)
+
+2.0 serisi, Lemmylevni 1.1.x yerine [OpenNR-OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) `v0.7.1-opennr` tabanı üzerine kuruludur. Üzerine eklenenler:
+
+- F5 hareket motoru (menüden seçilir, varsayılan kapalı)
+- Daniel 0.10 NR (NeuralHub kullanıcıda kurulu olmalı)
+- Mochizuki Frame Reuse (varsayılan kapalı)
+- Türkçe `KUR.bat` / `KALDIR.bat`
+
+Kare üretimi OpenNR'ninkidir: XeFG/XeMFG ve OpenFG.
+
+| Ne | Nerede |
+|---|---|
+| Güncel sürüm | **2.0.2** (taslak ön sürüm; yayımlamayı depo sahibi yapar). Release **`lemmylevni-2.0.2`**: `Lemmylevni-2.0.2-Tam-Kurulum.zip`, kaynak ZIP, OKU, SHA256SUMS |
+| Kaynak (git) | Dal **`work/lemmylevni-2.0`** (taslağın açıklamasında kaynak commit yazar) |
+| CI | `.github/workflows/lemmylevni-2.yml`: testler, üst kaynak Mochizuki derlemesi, Windows derlemesi, tam paket (2.0.1 ile karşılaştırma, Türkçe kurulum testi, taslak) |
+| Önceki 2.0.x | `lemmylevni-2.0.1` (Mochizuki Frame Reuse, tam kurulum ZIP'i) ve `lemmylevni-2.0.0` taslakları olduğu gibi duruyor |
+
+2.0.2'nin 2.0.1'e göre farkı:
+
+- Mochizuki `v0.1.1-alpha-hotfix`'in çekirdek düzeltmeleri (R9G9B9E5 ve A8B8G8R8 sRGB biçimleri).
+- OpenNR 0.7.2'den iki değişiklik:
+  - Ölçekleyici NR'yi devralınca Mochizuki ağının VRAM'den bırakılması.
+  - Takılan bir kareden sonra Mochizuki'nin kendiliğinden toparlanması.
+
+Kare üretimi, F5, kare zamanlaması ve profiller değişmedi; CI bunu dosya dosya denetliyor.
+
+**Modeller:** Tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dlssnr-amd/dlssnr-small.bin`) **içerir**. Kurucu onları doğrular ve kopyalar; kullanıcı model sağlamaz.
+
+**Test durumu:** CI'ın her işinin sonucu taslağın açıklamasında yazar. **Fiziksel GPU testi ve oyun testi yapılmadı.**
+
+## Önceki seri: 1.1.x
+
+1.1.x serisi kendi tabanında duruyor; dalları, etiketleri ve taslakları korunuyor. 1.1.7.2'den sonra `work/lemmylevni-1.1.8` dalında 1.1.8, 1.1.9 ve 1.1.9.1 taslakları hazırlandı (`lemmylevni-1.1.8`, `lemmylevni-1.1.9`, `lemmylevni-1.1.9.1`).
+
+### 1.1.7.2 (taslak ön sürüm)
 
 | Ne | Nerede |
 |---|---|
@@ -28,7 +57,7 @@ Açık: DX12 son görüntü yolunda FG açıkken her karede GPU tamamlanması be
 
 Ayrıntı: release içindeki `1.1.7.2-OKU.md`.
 
-## Önceki sürümler
+### Daha eski sürümler
 
 | Sürüm | Kaynak dalı | Release | Not |
 |---|---|---|---|
@@ -50,7 +79,8 @@ Ayrıntı: release içindeki `1.1.7.2-OKU.md`.
 ## Dağıtım ve lisans
 
 - OptiScaler tabanı GPL-3.0, Mochizuki NR kodu MIT'tir.
-- Paket ayrıca NVIDIA (`nvngx_dlss`, `nvngx_dlssg`, `nvngx_dlssnr`), Daniel NeuralHub ve Apex Neural Rendering FG dosyalarını içerir. Bunlar sahiplerinin lisanslarına tabidir; depo sahibinin kararıyla pakette tutulur.
-- Bu dosyalar git deposunda bulunmaz.
+- 1.1.x paketleri ayrıca NVIDIA (`nvngx_dlss`, `nvngx_dlssg`, `nvngx_dlssnr`), Daniel NeuralHub ve Apex Neural Rendering FG dosyalarını içerir.
+- 2.0.x paketlerinde NVIDIA DLL'leri ve NeuralHub yoktur. Ancak tam kurulum ZIP'i, NVIDIA'nın DLSS-NR ağırlıklarından üretilen iki Mochizuki modelini içerir.
+- Bu dosyalar sahiplerinin lisanslarına tabidir ve depo sahibinin kararıyla pakette tutulur. Hiçbiri git deposunda bulunmaz.
 
 Çevrim içi veya hile korumalı oyunlarda kullanmayın.
