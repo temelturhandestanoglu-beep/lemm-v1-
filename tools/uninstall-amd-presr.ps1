@@ -197,7 +197,7 @@ function Get-MochizukiPackageFiles([string]$root) {
     $manifest = Join-Path $root 'Mochizuki-install.sha256'
     if (!(Test-UninstallPath $manifest) -or !(Test-Path -LiteralPath $manifest -PathType Leaf)) { return }
     foreach ($line in Get-Content -LiteralPath $manifest) {
-        if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|dlssnr-amd[\\/][A-Za-z0-9_.\\/-]+)$') { continue }
+        if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|OpenFgRuntime\.dll|OpenSrRuntime\.dll|(dlssnr-amd|openfg|opensr)[\\/][A-Za-z0-9_.\\/-]+)$') { continue }
         $hash = $Matches[1]
         $rel = $Matches[2]
         if ($rel -match '(^|[\\/])\.\.([\\/]|$)' -or $rel -match '(?i)\.bin$') { continue }

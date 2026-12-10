@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Lemmylevni full installer: assemble it from the CI package and audit it against the previous full installer.
 
-    lemmylevni-tam-paket.py assemble CI_ZIP PREVIOUS_TAM_ZIP OUT_ZIP
+    lemmylevni-tam-paket.py assemble CI_ZIP PREVIOUS_TAM_ZIP OUT_ZIP [RUNTIMES_DIR]
     lemmylevni-tam-paket.py compare  PREVIOUS_TAM_ZIP NEW_TAM_ZIP OLD_VERSION NEW_VERSION REPORT_MD [UPSTREAM_INI_DIFF]
 
 The CI package (tools/PACKAGE_RELEASE.ps1) refuses model weights. The full installer is that package plus the two
 Mochizuki models, taken byte for byte from the previous full installer and checked against the SHA-256 values that
-Kur.ps1 and ONAR.ps1 pin. The models are never in git and never in a CI artifact; this runs inside the job that
+Kur.ps1 and ONAR.ps1 pin, and (RUNTIMES_DIR) the CI-built OpenFG / OpenSR runtimes with their licences. The models are never in git and never in a CI artifact; this runs inside the job that
 uploads the draft.
 
 compare fails when:
@@ -33,6 +33,8 @@ REQUIRED = ['OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'Lmxxf
             'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
             'OptiScaler/Daniel010/amd_fidelityfx_dx12.dll', 'Licenses/F5_LICENSE.txt', 'Licenses/Mochizuki-LICENSE.txt',
             'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv'] + list(MODELS)
+# Required once the package carries them (LEMMYLEVNI_RUNTIMES=1): OpenFG and OpenSR, built from source in CI.
+RUNTIME_FILES = ['OpenFgRuntime.dll', 'OpenSrRuntime.dll', 'Licenses/OpenFG_LICENSE.txt', 'Licenses/OpenSR_LICENSE.txt']
 FORBIDDEN = re.compile(r'(?i)(^|/)(nvngx[^/]*\.dll|neuralhub[^/]*|dlssnr_amd_pass[^/]*\.dll|dlssnr_on_amd_weights\.bin|'
                        r'version(-[0-9.]+)?\.dll)$|(^|/)dlssnr_amd_host/')
 FG = re.compile(r'(?i)(fg|framegeneration|xell|reflex|antilag)[^/]*\.dll$')
@@ -40,6 +42,9 @@ FG = re.compile(r'(?i)(fg|framegeneration|xell|reflex|antilag)[^/]*\.dll$')
 BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|LmxxfNrRuntime\.dll|x86/.*|'
                    r'OptiScaler/Daniel010/.*|SHA256SUMS\.txt|OKU\.md|README\.md)$')
 # The installers and repair scripts of the previous full installer: equal, Kur.ps1 but for its version text.
+# Scripts this version changes on purpose (LEMMYLEVNI_SCRIPTS_CHANGED, comma separated): reported, not refused.
+import os as _os
+CHANGED_SCRIPTS = {x.strip() for x in _os.environ.get('LEMMYLEVNI_SCRIPTS_CHANGED', '').split(',') if x.strip()}
 SCRIPTS = ['Kur.ps1', 'KUR.bat', 'Kaldir.ps1', 'KALDIR.bat', 'Setup.ps1', 'Setup.bat', 'Uninstall_OptiScaler_NR.ps1',
            'Uninstall_OptiScaler_NR.bat', 'ONAR.ps1', 'MOCHIZUKI-ONAR.bat']
 
@@ -52,7 +57,7 @@ def files(z):
     return {i.filename: i for i in z.infolist() if not i.filename.endswith('/')}
 
 
-def assemble(ci_zip, old_zip, out_zip):
+def assemble(ci_zip, old_zip, out_zip, runtimes=None):
     with zipfile.ZipFile(old_zip) as old:
         models = {}
         for name, want in MODELS.items():
@@ -67,11 +72,22 @@ def assemble(ci_zip, old_zip, out_zip):
             sys.exit(f'CI package already holds {clash}: PACKAGE_RELEASE.ps1 must refuse models')
         contents = {n: ci.read(n) for n in names if n != 'SHA256SUMS.txt'}
         contents.update(models)
+        if runtimes:
+            import os
+            for base, _, names in os.walk(runtimes):
+                for n in names:
+                    full = os.path.join(base, n)
+                    rel = os.path.relpath(full, runtimes).replace(os.sep, '/')
+                    if FORBIDDEN.search(rel):
+                        sys.exit(f'runtimes hold a forbidden file: {rel}')
+                    if rel in contents:
+                        sys.exit(f'runtimes would replace a package file: {rel}')
+                    contents[rel] = open(full, 'rb').read()
         sums = ''.join(f'{sha(contents[n]).upper()} *{n}\n' for n in sorted(contents))
         contents['SHA256SUMS.txt'] = sums.encode('utf-8')
         for n in sorted(contents):
             out.writestr(n, contents[n])
-    print(f'{out_zip}: {len(contents)} files, models {", ".join(MODELS)} added')
+    print(f'{out_zip}: {len(contents)} files, models {", ".join(MODELS)} added' + (f', runtimes from {runtimes}' if runtimes else ''))
 
 
 def ini_keys(text):
@@ -89,7 +105,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
     problems, lines = [], []
     with zipfile.ZipFile(old_zip) as old, zipfile.ZipFile(new_zip) as new:
         a, b = files(old), files(new)
-        for n in REQUIRED:
+        for n in REQUIRED + (RUNTIME_FILES if _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1' else []):
             if n not in b:
                 problems.append(f'missing: {n}')
         for n in b:
@@ -130,13 +146,17 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             if n.startswith('dlssnr-amd/') or FG.search(n):
                 problems.append(f'removed: {n}')
         short_old, short_new = old_ver.split('-')[0], new_ver.split('-')[0]
+        scripts_changed = []
         for n in SCRIPTS:
             if n in a and n in b:
                 was = old.read(n).replace(f'Lemmylevni {short_old} '.encode(), f'Lemmylevni {short_new} '.encode())
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(n):
-                    problems.append(f'installer script differs from the previous full installer: {n}')
+                    if n in CHANGED_SCRIPTS:
+                        scripts_changed.append(n)
+                    else:
+                        problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
         ini_added, ini_removed = [], []
@@ -165,7 +185,8 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
              if upstream_ini else
              f'- `OptiScaler.ini` sürüm satırı dışında aynı: {"evet" if ini_old == ini_new else "HAYIR"}'),
             f'- Kurulum ve onarım betikleri ({len(SCRIPTS)}) sürüm yazısı dışında aynı: '
-            f'{"evet" if not [p for p in problems if p.startswith("installer script")] else "HAYIR"}',
+            f'{"evet" if not [p for p in problems if p.startswith("installer script")] else "HAYIR"}'
+            + (f' (bilerek değişenler: {", ".join(f"`{n}`" for n in scripts_changed)})' if scripts_changed else ''),
             '- Değişenler: ' + (', '.join(f'`{n}`' for n in changed) or 'yok'),
             '- Eklenenler: ' + (', '.join(f'`{n}`' for n in added) or 'yok'),
             '- Çıkanlar: ' + (', '.join(f'`{n}`' for n in removed) or 'yok'),
@@ -180,7 +201,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
-    if len(sys.argv) == 5 and sys.argv[1] == 'assemble':
+    if len(sys.argv) in (5, 6) and sys.argv[1] == 'assemble':
         assemble(*sys.argv[2:])
     elif len(sys.argv) in (7, 8) and sys.argv[1] == 'compare':
         sys.exit(compare(*sys.argv[2:]))

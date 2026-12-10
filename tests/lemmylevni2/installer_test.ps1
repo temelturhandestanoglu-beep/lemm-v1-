@@ -41,6 +41,11 @@ foreach ($m in @('dlssnr.bin', 'dlssnr-small.bin')) {
     Check ((Hash (Join-Path $h "dlssnr-amd\$m")) -eq (Hash (Join-Path $Package "dlssnr-amd\$m"))) "x86 host gets the packaged model $m"
 }
 Check (Test-Path (Join-Path $h 'OptiScalerDx9Host.exe')) 'OptiScaler64\OptiScalerDx9Host.exe'
+foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'opensr'))) {
+    Check ((Hash (Join-Path $h $rt[0])) -eq (Hash (Join-Path $Package $rt[0]))) "x86 host gets $($rt[0])"
+    $n = @(Get-ChildItem -LiteralPath (Join-Path $Package $rt[1]) -Recurse -File).Count
+    Check ($n -gt 0 -and @(Get-ChildItem -LiteralPath (Join-Path $h $rt[1]) -Recurse -File).Count -eq $n) "x86 host gets all of $($rt[1])\ ($n files)"
+}
 $carrier = Join-Path $h 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
 Check ((Test-Path $carrier) -and (Test-Path ($carrier + '.sha256'))) 'Daniel 0.10 carrier and sidecar under OptiScaler64\OptiScaler'
 Check ((Get-Content -Raw ($carrier + '.sha256')).Trim() -eq (Hash $carrier).ToLowerInvariant()) 'carrier sidecar matches the carrier'
@@ -91,6 +96,11 @@ foreach ($m in @('dlssnr.bin', 'dlssnr-small.bin')) {
     Check ((Hash (Join-Path $game64 "dlssnr-amd\$m")) -eq (Hash (Join-Path $Package "dlssnr-amd\$m"))) "x64 game gets the packaged model $m"
 }
 Check ((Ini (Join-Path $game64 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'Mochizuki selected'
+foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'opensr'))) {
+    Check ((Hash (Join-Path $game64 $rt[0])) -eq (Hash (Join-Path $Package $rt[0]))) "x64 game gets $($rt[0])"
+    $n = @(Get-ChildItem -LiteralPath (Join-Path $Package $rt[1]) -Recurse -File).Count
+    Check (@(Get-ChildItem -LiteralPath (Join-Path $game64 $rt[1]) -Recurse -File).Count -eq $n) "x64 game gets all of $($rt[1])\"
+}
 
 $model64 = Join-Path $game64 'dlssnr-amd\dlssnr.bin'
 [IO.File]::WriteAllBytes($model64, [byte[]](3..55))
@@ -101,6 +111,8 @@ $customHash = Hash $custom
 $rc = RunPs 'Uninstall_OptiScaler_NR.ps1' @('-GameDir', $game64, '-NonInteractive', '-NoPause')
 Check ($rc -eq 0) 'x64 uninstaller exit 0'
 Check (-not (Test-Path (Join-Path $game64 'MochizukiNrRuntime.dll'))) 'x64 installed runtime removed'
+Check (-not (Test-Path (Join-Path $game64 'OpenFgRuntime.dll')) -and -not (Test-Path (Join-Path $game64 'OpenSrRuntime.dll'))) 'x64 OpenFG / OpenSR removed'
+Check (@(Get-ChildItem -LiteralPath (Join-Path $game64 'openfg'), (Join-Path $game64 'opensr') -Recurse -File -ErrorAction SilentlyContinue).Count -eq 0) 'x64 openfg\ and opensr\ files removed'
 Check ((Hash $model64) -eq $modelHash) 'x64 user model survives uninstall'
 Check ((Hash $custom) -eq $customHash) 'x64 user replacement shader survives uninstall'
 

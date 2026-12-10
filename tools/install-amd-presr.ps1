@@ -1379,6 +1379,17 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
         $rel = Join-Path 'dlssnr-amd' $_.FullName.Substring($mzData.Length).TrimStart('\','/')
         Install-MochizukiFile $_.FullName $rel
     }
+    # Lemmylevni: OpenFG and OpenSR (OpenNeuralRendering, built from source) beside OptiScaler, in the same manifest so
+    # the uninstaller takes back exactly what this put there.
+    foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'opensr'))) {
+        $rtDll = Join-Path $release $rt[0]
+        $rtDir = Join-Path $release $rt[1]
+        if (!(Test-Path -LiteralPath $rtDll -PathType Leaf) -or !(Test-Path -LiteralPath $rtDir -PathType Container)) { continue }
+        Install-MochizukiFile $rtDll $rt[0]
+        Get-ChildItem -LiteralPath $rtDir -Recurse -File | ForEach-Object {
+            Install-MochizukiFile $_.FullName (Join-Path $rt[1] $_.FullName.Substring($rtDir.Length).TrimStart('\','/'))
+        }
+    }
     $mzOwned.GetEnumerator() | ForEach-Object { '{0} *{1}' -f $_.Value, $_.Key } |
         Set-Content -LiteralPath $mzManifest -Encoding UTF8
 }

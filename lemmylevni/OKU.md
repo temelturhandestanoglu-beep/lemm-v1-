@@ -1,4 +1,4 @@
-# Lemmylevni 2.0.3 (deneysel, OpenNR 0.7.2 tabanı)
+# Lemmylevni 2.0.4 (deneysel, OpenNR 0.7.2 tabanı)
 
 ## Kurulum
 
@@ -16,37 +16,27 @@ Mevcut bir kuruluma yalnız modelleri eklemek ya da bozuk modelleri onarmak içi
 
 Daniel 0.10 için NeuralHub ayrıca gerekir.
 
-## Bu sürümde değişenler (2.0.2'ye göre)
+## Bu sürümde değişenler (2.0.3'e göre)
 
-Taban OpenNR 0.7.1'den **OpenNR 0.7.2**'ye geçti. 0.7.2'nin 50 değişikliğinin tamamı alındı:
-
-- **Kare üretimi:** OpenNR 0.7.2'ninkiyle birebir aynı. Bu XeFG, OpenFG, FSR FG, DLSSG, XeLL, Anti-Lag 2, 32-bit köprü, Streamline ve swapchain kodunu kapsıyor. Öne çıkan düzeltmeler:
-  - yarım kalmış XeFG bağlamının temizlenmesi;
-  - FG kendi swapchain'ini kurarken oyunun GPU kuyruğunun korunması;
-  - oyun DLSSG'yi kapatınca FG'nin durması;
-  - Vulkan FG'de swapchain görüntü sayısının sınırlanması;
-  - Streamline kilitlenmesi;
-  - 32-bit köprüde kanca çakışması (GTA IV) ve menüde fare girişi.
-- **Diğer düzeltmeler:**
-  - Vulkan'da kapanış çökmesi;
-  - NGX çalışma zamanlarına doğru argüman geçirilmesi;
-  - sRGB'de soluk menü;
-  - Phantom Blade Zero ve Metro Redux düzeltmeleri.
-- **Mochizuki:**
-  - İş grubu sayısı ekran kartına göre ayarlanıyor.
-  - Ultra Performance modu düzeltildi.
-  - "ReserveAtStart" seçeneği eklendi (varsayılan kapalı).
-- **Menü:** NR tuşunun Açık/Kapalı bildirimini kapatma seçeneği eklendi (Türkçe).
-- **Kaldırılan:** "Harici FG / MFG unlocker" seçeneği (OpenNR 0.7.2 kaldırdı).
+- **OpenFG 0.1.1 eklendi** (DLSS Frame Generation'ın AMD'de çalışan açık kaynak karşılığı, GPL-3.0). `OpenFgRuntime.dll` ve `openfg\` klasörü pakette; `KUR.bat` onları OptiScaler'ın yanına kurar.
+  - Seçmek için Insert menüsündeki FG çıkışı seçeneğinden OpenFG'yi seçin ya da INI'de `[FrameGen] FGOutput=openfg` yazın.
+  - Varsayılan FG değişmedi; kurulum yine XeFG'yi seçer.
+  - Oyunun kendi `nvngx_dlssg.dll`'i gerekir. OpenFG ağırlıkları oradan okur; NVIDIA dosyası pakette yoktur.
+  - Asıl hedefi DLSS-FG'li D3D12 oyunlar. D3D11, Vulkan, ölçekleyicisi olmayan oyunlar ve 32-bit oyunlar OpenNR'nin kendi tanımıyla deneysel ve varsayılan kapalıdır.
+- **OpenSR 0.1.2 eklendi** (DLSS Super Resolution K, L ve M ön ayarları AMD'de, GPL-3.0). `OpenSrRuntime.dll` ve `opensr\` klasörü pakette; varsayılan kapalı.
+  - Açmak için Insert menüsünden ya da INI'de `[OpenSR]` bölümünden.
+  - Oyunun `nvngx_dlss.dll` 310.5 veya üstü gerekir.
+- İkisi de OpenNeuralRendering'in kaynak kodundan CI'da derlendi: OpenFG 0.1.1 (`83ca4ddb`), OpenSR 0.1.2 (`582d0f6f`). Lisansları `Licenses\` altında.
+- OpenRR eklenmedi.
 
 ## Korunanlar
 
-- F5 hareket motoru (2.0.2 ile birebir aynı).
+- Kare üretimi kodu OpenNR 0.7.2 ile birebir aynı. F5 hareket motoru 2.0.2 ile birebir aynı.
 - Daniel 0.10 NR.
 - Mochizuki Frame Reuse (dört mod).
 - Mochizuki 0.1.1-alpha-hotfix düzeltmeleri.
 - Türkçe kurucu.
-- Paketteki iki model ve bütün shader'lar 2.0.2 ile birebir aynı. Kare üretimi DLL'leri de değişmedi; OpenNR 0.7.2 onları değiştirmedi.
+- Paketteki iki model ve bütün shader'lar 2.0.3 ile birebir aynı. Kare üretimi DLL'leri de değişmedi.
 
 ## Test durumu
 
