@@ -27,40 +27,6 @@ jobs:
           git worktree add "$RUNNER_TEMP/base" "$base"
           python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
 
-  # Read-only evidence: what upstream's v0.1.1-alpha-hotfix changed over v0.1.1-alpha (no build, no release).
-  mochizuki-hotfix-fark:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      GIT_TERMINAL_PROMPT: '0'
-    steps:
-      - name: v0.1.1-alpha ve v0.1.1-alpha-hotfix farki
-        run: |
-          set -euo pipefail
-          src="$RUNNER_TEMP/up"; out="$RUNNER_TEMP/fark"
-          mkdir "$src" "$out"
-          git -C "$src" init -q
-          git -C "$src" fetch --no-tags --depth=60 https://gitlab.com/mochizuki0323/DLSSNR-AMD.git \
-            'refs/tags/v0.1.1-alpha:refs/tags/v0.1.1-alpha' 'refs/tags/v0.1.1-alpha-hotfix:refs/tags/v0.1.1-alpha-hotfix'
-          a="$(git -C "$src" rev-parse 'v0.1.1-alpha^{commit}')"; b="$(git -C "$src" rev-parse 'v0.1.1-alpha-hotfix^{commit}')"
-          test "$a" = ca359eeaa47533f7e1929a18b27b27d8efc358da
-          case "$b" in 94190508*) ;; *) echo "hotfix commit $b"; exit 1;; esac
-          { echo "a=$a"; echo "b=$b"; git -C "$src" rev-parse "$b^{tree}" "$b:windows" "$b:linux" "$b:LICENSE" "$b:fetch_deps.sh" "$b:THIRD_PARTY.md"; } > "$out/identity.txt"
-          git -C "$src" log --format='%H %ad %s%n%b' --date=iso "$a..$b" > "$out/log.txt"
-          git -C "$src" diff --stat=200 "$a" "$b" > "$out/stat.txt"
-          git -C "$src" diff "$a" "$b" > "$out/fark.diff"
-          git -C "$src" ls-tree -r "$b" > "$out/tree-b.txt"
-          git -C "$src" archive --format=tar.gz -o "$out/hotfix-windows.tar.gz" "$b" windows LICENSE THIRD_PARTY.md fetch_deps.sh
-          cat "$out/identity.txt" "$out/stat.txt"
-          git -C "$src" log -1 --format='%B' "$b"
-          echo '--- windows/src/core, windows/shaders, windows/build, windows/data'
-          git -C "$src" diff "$a" "$b" -- windows/src/core windows/shaders windows/build windows/data
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mochizuki-hotfix-fark
-          path: ${{ runner.temp }}/fark/
-          retention-days: 3
-
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
@@ -70,7 +36,7 @@ jobs:
       contents: read
     env:
       GIT_TERMINAL_PROMPT: '0'
-      NR_VERSION: '0.1.1-alpha'
+      NR_VERSION: '0.1.1-alpha-hotfix'
       NR_GE_PROTON: 'GE-Proton11-17'
     steps:
       - uses: actions/checkout@v4
@@ -85,12 +51,13 @@ jobs:
           out="$RUNNER_TEMP/mochizuki011-out"
           mkdir "$src" "$out"
           git -C "$src" init -q
-          sha=ca359eeaa47533f7e1929a18b27b27d8efc358da
+          sha=94190508acf079c8aa330c7bd2d778fdc0ca24b9
           git -C "$src" fetch --no-tags --depth=1 https://gitlab.com/mochizuki0323/DLSSNR-AMD.git "$sha"
           git -C "$src" checkout --detach FETCH_HEAD
           test "$(git -C "$src" rev-parse HEAD)" = "$sha"
-          test "$(git -C "$src" rev-parse HEAD:windows)" = 6b89e50de1d22755edd539765a219d26b0da7f03
-          test "$(git -C "$src" rev-parse HEAD:linux)" = b0c4948e6e3a3216b72e8d05f9a04ea5346faa36
+          test "$(git -C "$src" rev-parse HEAD^{tree})" = c47fe9e0cd1b26c2f00ff6787d2614f8d5e9490f
+          test "$(git -C "$src" rev-parse HEAD:windows)" = 4e8ab0bea54a3ff4df07926a477813a589d4d07e
+          test "$(git -C "$src" rev-parse HEAD:linux)" = 9b230306333adf310c1be1d21baecf3f358699fa
           test "$(git -C "$src" rev-parse HEAD:LICENSE)" = 9c35cf6e7eed65947fea020e4252bf1462914fde
           test "$(git -C "$src" rev-parse HEAD:fetch_deps.sh)" = 665e1da2626f537d0107e8481485624d9451d179
           test "$(git -C "$src" rev-parse HEAD:THIRD_PARTY.md)" = d2ecd8eacf1c3a6cde137000bb8e6062c5339809
@@ -103,7 +70,7 @@ jobs:
           for f in nr_frame_reuse.hpp nr_frame_chain.hpp; do
             test "$(git rev-parse "HEAD:third_party/mochizuki/windows/src/core/$f")" = "$(git -C "$src" rev-parse "HEAD:windows/src/core/$f")"
           done
-          git -C "$src" archive --format=tar.gz --prefix=DLSSNR-AMD-0.1.1-alpha/ -o "$out/Mochizuki-0.1.1-alpha-source.tar.gz" "$sha"
+          git -C "$src" archive --format=tar.gz --prefix="DLSSNR-AMD-$NR_VERSION/" -o "$out/Mochizuki-$NR_VERSION-source.tar.gz" "$sha"
           cp "$src/LICENSE" "$out/Mochizuki-LICENSE.txt"
           cp "$src/THIRD_PARTY.md" "$out/Mochizuki-THIRD_PARTY.md"
           git -C "$src" ls-tree -r "$sha" > "$out/source-tree.txt"
@@ -118,7 +85,10 @@ jobs:
           unset NR_MODEL_SILVER_AARDWOLD NR_MODEL_SMALL_FP8
           bash fetch_deps.sh --windows
           bash windows/build/build_package.sh
-          cp windows/package/DLSSNR-AMD-Vulkan-Windows-0.1.1-alpha-{x86_64,i686}.zip "$RUNNER_TEMP/mochizuki011-out/"
+          for a in x86_64 i686; do
+            z=(windows/package/DLSSNR-AMD-Vulkan-Windows-*-"$a".zip); test "${#z[@]}" = 1 && test -f "${z[0]}"
+            cp "${z[0]}" "$RUNNER_TEMP/mochizuki011-out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-$a.zip"
+          done
           git diff --exit-code
           cp artifacts/ref/dxvk-ge/ge-proton "$RUNNER_TEMP/mochizuki011-out/dxvk-ge-proton.txt"
           cp artifacts/ref/dxvk-ge/version "$RUNNER_TEMP/mochizuki011-out/dxvk-version.txt"
@@ -126,8 +96,8 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/mochizuki011-out"
-          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-0.1.1-alpha-x86_64.zip" 64
-          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-0.1.1-alpha-i686.zip" 32
+          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-x86_64.zip" 64
+          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-i686.zip" 32
           (cd "$out" && sha256sum -- *.zip *.tar.gz *.txt *.md > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:

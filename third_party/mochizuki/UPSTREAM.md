@@ -1065,3 +1065,26 @@ The separate `mochizuki-kaynak` job acquires the entire immutable MIT source tre
 All 11 `windows/shaders/frame-reuse/*.comp` sources and the executable `windows/build/build_frame_reuse.sh` are byte-identical to `ca359eea`; the shader subtree is `bb9ea3e96f20fe47ea3f7280211b19181737939a`. The complete upstream package auditor requires all 32 generated SPIR-V variants, with missing/corrupt variants rejected in fixtures on both architectures.
 
 Exact upstream engine sources staged: `nr_frame_reuse.cpp` (`365b6cd287890a8c544da9fb18502b685157b3ae`), `nr_frame_reuse.hpp` (`3e715947d2b16515526336b709a48505fa91da8f`), `nr_frame_chain.hpp` (`adb4ba9e3cd9c605e033fe2bd37efbc56d74a390`). The local build still does not compile or call these files. The prior local `nr_renodx`, `nr_runtime` and `nrvk` implementations contain custom RDNA2/3, prewarm and host changes; do not replace them wholesale. Port `NetworkSplit`/arena recovery, frame extent and resource ownership contracts, then build and test the local ABI and scheduling paths. The official host build is reference only. No 2.0.1 release or runtime activation.
+
+## Lemmylevni 2.0.2: v0.1.1-alpha-hotfix (2026-12-10)
+
+- Upstream target: `94190508acf079c8aa330c7bd2d778fdc0ca24b9` (`v0.1.1-alpha-hotfix`, tree `c47fe9e0cd1b26c2f00ff6787d2614f8d5e9490f`),
+  MIT. Over `v0.1.1-alpha` (`ca359eea`) it changes 28 files; `windows/shaders`, `windows/build` and `windows/data` are
+  unchanged, so the frame reuse shaders (still byte-identical, CI-checked), the network shaders, the ACO records and
+  the models (`dlssnr.bin`, `dlssnr-small.bin`) stay as they were.
+- Taken (core, three-way by hand onto our copies):
+  - `nr_renodx.cpp`: R9G9B9E5 (and RGB32F, RGB16F) frames are linear HDR in `infer_hdr_mode`, and R9G9B9E5 joins
+    R11G11B10 for the in-place work0 read. Our host already hands `DXGI_FORMAT_R9G9B9E5_SHAREDEXP` to the runtime as
+    `VK_FORMAT_E5B9G9R9_UFLOAT_PACK32` (MochizukiNrRuntime.cpp), so these frames were read as SDR before.
+  - `nr_runtime.cpp`: A8B8G8R8 sRGB is an encoded 8-bit format like the other two; R9G9B9E5 joins the formats whose
+    store matches the blit.
+- Not taken:
+  - `nr_graph.cpp` (persistent Swin runs on by default on RDNA3): OpenNR's own RDNA3 rule is different and measured
+    (`NR_RDNA3_PERSIST`, FP16 network); it stays. RDNA4 is unaffected either way.
+  - `windows/src/pe/*` (upstream's own ASI host: Streamline proxies, NR Control, D3D12 passthrough, wilsjo2, HUD
+    capture, screenshots) and `linux/*`: OpenNR's OptiScaler is the host here, not upstream's ASI.
+- The `mochizuki-kaynak` CI job now builds and audits the complete upstream tree at the hotfix (development artifact
+  only, never packaged).
+- Also in 2.0.2, from OpenNR v0.7.2-opennr: `5bcde34` (the runtime recovers after a wait runs out, `NR_WAIT_RECOVER=0`
+  turns it off) in `nr_runtime.cpp`.
+- Not verified on a GPU.
