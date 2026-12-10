@@ -1,7 +1,7 @@
 name: Lemmylevni 2.1 derleme, test ve paket
 # Lemmylevni 2.1 (taban: 2.0.6 Stable Base, kaynak/2.0.6-stable-base). Yalniz bu dalda calisir.
 # Her push derler, test eder, tam paketi 2.0.6 ile karsilastirir ve raporu is ozetine yazar.
-# Taslak surum yalniz commit mesajinda [taslak] varsa hazirlanir; hicbir zaman yayimlamaz.
+# Taslak surum yalniz commit mesaji "[taslak]" ile BASLIYORSA hazirlanir; hicbir zaman yayimlamaz.
 on:
   push:
     branches: ['work/lemmylevni-2.1']
@@ -308,7 +308,7 @@ jobs:
       ETIKET: lemmylevni-2.1.0
       AD: Lemmylevni-2.1.0
       BASLIK: 'Lemmylevni 2.1.0 (taban: 2.0.6 Stable Base)'
-      TASLAK: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[taslak]') }}
+      TASLAK: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, '[taslak]') }}
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
     steps:
