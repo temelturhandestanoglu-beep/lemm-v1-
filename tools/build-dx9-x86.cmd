@@ -26,7 +26,7 @@ set "FLAGS=/nologo /std:c++20 /EHsc /O2 /MT /W4 /utf-8 /DWIN32_LEAN_AND_MEAN /DN
 setlocal
 call "%VS_ROOT%\VC\Auxiliary\Build\vcvarsall.bat" x86 -vcvars_ver=14.44 >nul
 if errorlevel 1 exit /b 1
-cl %FLAGS% /LD tools\dx9-x86\proxy.cpp /Fe"%OUT%\d3d9.dll" /Fo"%OUT%\obj32\\" /link /DEF:tools\dx9-x86\exports.def dxgi.lib user32.lib dxguid.lib
+cl %FLAGS% /LD tools\dx9-x86\proxy.cpp /Fe"%OUT%\d3d9.dll" /Fo"%OUT%\obj32\\" /link /DEF:tools\dx9-x86\exports.def dxgi.lib user32.lib dxguid.lib ole32.lib windowscodecs.lib
 if errorlevel 1 exit /b 1
 cl %FLAGS% tests\dx9_x86_smoke.cpp /Fe"%OUT%\dx9_x86_smoke.exe" /Fo"%OUT%\obj32\\" /link user32.lib gdi32.lib
 if errorlevel 1 exit /b 1

@@ -26,6 +26,14 @@ Daniel 0.10 için NeuralHub ayrıca gerekir.
     bir renkli kare (`renk-000.png`) ve `bilgi.txt` var. Bir kayıt 1440p'de yaklaşık 15–25 MB.
   - Tuşa basılmadıkça hiçbir şey yapmaz. Kayıt sırasında oyun bir an takılabilir (kopyalar okunurken).
   - Amaç: hareket araştırması (N3). Kayıt klasörünü ZIP'leyip gönder.
+- **Kare kaydı B: renk + derinlik (yalnız 32-bit DirectX 9 oyunları: World at War gibi):** **Ctrl + F11**. Sonraki
+  30 karenin rengini ve derinliğini kaydeder; başlarken ve yazma bitince bip sesi gelir. Klasör adı `-derinlik` ile biter.
+  - **Oyunda kenar yumuşatma (Anti-Aliasing) kapalı olmalı.** Açıksa kayıt başlamaz, hata bip sesi gelir.
+  - Derinliği okuyabilmek için kayıt süresince oyunun derinlik tamponu geçici olarak okunabilen bir kopyayla
+    değiştirilir; kayıt bitince oyunun kendi tamponu geri konur. Kayıt sırasında oyun yavaşlar.
+  - Kayıttan sonra oyunda bir bozukluk görürsen (gölge, sis, siyah ekran) oyunu yeniden başlat ve bana yaz.
+  - Kayıt sırasında oyundaki görüş açısını (FOV) not et.
+  - Tuşa basılmadıkça hiçbir şey yapmaz.
 - 2.0.6 Stable Base `kaynak/2.0.6-stable-base` dalında donduruldu. Sorun olursa 2.0.6 Tam paketine dönülür.
 
 ## 2.0.6'da değişenler (2.0.5'e göre)

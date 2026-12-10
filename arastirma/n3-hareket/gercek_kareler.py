@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""N3: gerçek oyun kareleriyle karşılaştırma (Ctrl+F12 kaydı, derinlik yok).
+"""N3: gerçek oyun kareleriyle karşılaştırma (Ctrl+F12 kaydı: yalnız renk; Ctrl+F11 kaydı: renk + derinlik).
 
 Gerçek karelerde doğru hareket bilinmez. Ölçüt fotometrik: önceki kare bulunan hareketle şimdiki kareye taşınır ve
 ışıklılık farkına bakılır (küçük = hareket görüntüyü iyi açıklıyor). Hareketli nesne, HUD ve açığa çıkan bölgede
@@ -23,6 +23,21 @@ import n3_prototip as n  # noqa: E402
 def yukle(klasor):
     kareler = sorted(Path(klasor).glob('kare-*.png'))
     return [np.asarray(Image.open(k), dtype=np.float32) / 255.0 for k in kareler]
+
+
+def derinlik_yukle(klasor, h, w):
+    """derinlik-NNN.png: 24-bit derinlik RGB'ye paketli, d = (R*65536 + G*256 + B) / 16777215. Yoksa None."""
+    dosyalar = sorted(Path(klasor).glob('derinlik-*.png'))
+    if not dosyalar:
+        return None
+    out = []
+    for f in dosyalar:
+        a = np.asarray(Image.open(f).convert('RGB'), dtype=np.uint32)
+        d = (a[..., 0] * 65536 + a[..., 1] * 256 + a[..., 2]) / 16777215.0
+        if d.shape != (h, w):   # oyunun derinlik tamponu renkten farklı boyutta olabilir
+            d = np.asarray(Image.fromarray(d.astype(np.float32)).resize((w, h), Image.NEAREST))
+        out.append(d)
+    return out
 
 
 def akis_renk(akis, olcek):
@@ -51,8 +66,12 @@ def main():
     kareler = yukle(klasor)
     h, w = kareler[0].shape
     n.H, n.W = h - h % (n.BS * 4), w - w % (n.BS * 4)
+    derinlikler = derinlik_yukle(klasor, h, w)
     kareler = [k[:n.H, :n.W] for k in kareler]
-    n.DERINLIKSIZ = True
+    if derinlikler is not None:
+        derinlikler = [d[:n.H, :n.W] for d in derinlikler]
+    n.DERINLIKSIZ = derinlikler is None
+    print('derinlik:', 'var (tam yöntem)' if derinlikler is not None else 'yok (yalnız kamera dönmesi)')
     f_tahmin = (n.W / 2) / math.tan(math.radians(fov) / 2) if fov else (n.W / 2) / math.tan(math.radians(70) / 2)
     rng = np.random.default_rng(1)
     dbuf = np.full((n.H, n.W), 0.5)
@@ -64,13 +83,16 @@ def main():
     cikti.mkdir(exist_ok=True)
     for t in range(1, len(kareler)):
         cur, prev = kareler[t], kareler[t - 1]
+        if derinlikler is not None:
+            dbuf = derinlikler[t]
         blok, doku, sad0 = n.blok_akis_ince(cur, prev)
         bp = n.piksele(blok)
         tahmin = n.kamera_akisi(onceki_th, uu, vv, dbuf) if onceki_th is not None else n.kuresel_kayma(cur, prev)
         b1, _, sad1 = n.blok_akis_ince(cur, prev, tahmin=tahmin)
         blok2 = np.where((sad1 < sad0)[..., None], b1, blok)
         by, bx = blok2.shape[:2]
-        th, oran = n.kamera_kestir(blok2, doku, np.full((by, bx), 0.5), rng,
+        vb, ub = np.meshgrid(np.arange(by) * n.BS + n.BS // 2, np.arange(bx) * n.BS + n.BS // 2, indexing='ij')
+        th, oran = n.kamera_kestir(blok2, doku, dbuf[vb, ub], rng,
                                    f_tahmin=math.exp(onceki_th[6]) if onceki_th is not None else f_tahmin)
         if fov and th is not None:
             th[6] = math.log(f_tahmin)
