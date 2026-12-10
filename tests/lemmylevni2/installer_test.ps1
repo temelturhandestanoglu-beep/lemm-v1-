@@ -159,6 +159,60 @@ $rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game4, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
 Check ((Hash (Join-Path $h4 'OptiScaler.dll')) -eq $original) 'the OptiScaler.dll from before the first install is back'
 
+Write-Host 'H. the user''s own nvngx_dlssg.dll / nvngx_dlss.dll (stand-ins: x64 PE files with an NVIDIA-like version)'
+function FakeNv([string]$out, [string]$ver) {
+    $cp = New-Object System.CodeDom.Compiler.CompilerParameters
+    $cp.OutputAssembly = $out
+    $cp.GenerateInMemory = $false
+    $cp.CompilerOptions = '/platform:x64'
+    $cls = 'N' + [guid]::NewGuid().ToString('N')
+    Add-Type -TypeDefinition "[assembly: System.Reflection.AssemblyFileVersion(`"$ver`")] public class $cls {}" -CompilerParameters $cp
+}
+$nvDir = Join-Path $root 'nv'
+$nvOld = Join-Path $root 'nvold'
+New-Item -ItemType Directory -Path $nvDir, $nvOld | Out-Null
+FakeNv (Join-Path $nvDir 'nvngx_dlssg.dll') '310.7.0.0'
+FakeNv (Join-Path $nvDir 'nvngx_dlss.dll') '310.5.0.0'
+FakeNv (Join-Path $nvOld 'nvngx_dlssg.dll') '3.5.0.0'
+$dlssgHash = Hash (Join-Path $nvDir 'nvngx_dlssg.dll')
+$dlssHash = Hash (Join-Path $nvDir 'nvngx_dlss.dll')
+
+$game5 = Join-Path $root 'Game5'
+$h5 = Join-Path $game5 'OptiScaler64'
+New-Item -ItemType Directory -Path $game5 | Out-Null
+Copy-Item $x86 (Join-Path $game5 'Game.exe')
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game5, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz', '-NvngxDlssg', (Join-Path $nvOld 'nvngx_dlssg.dll'))
+Check ($rc -ne 0) 'x86: a 3.5.0 nvngx_dlssg.dll is refused'
+Check (-not (Test-Path $h5)) 'x86: refused before anything is installed'
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game5, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz', '-NvngxDlssg', $nvDir, '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
+Check ($rc -eq 0) 'x86: Kur.ps1 with both NVIDIA files exit 0'
+Check ((Test-Path (Join-Path $h5 'nvngx_dlssg.dll')) -and (Hash (Join-Path $h5 'nvngx_dlssg.dll')) -eq $dlssgHash) 'x86: nvngx_dlssg.dll beside the 64-bit OptiScaler (folder path accepted)'
+Check ((Test-Path (Join-Path $h5 'opensr\nvngx_dlss.dll')) -and (Hash (Join-Path $h5 'opensr\nvngx_dlss.dll')) -eq $dlssHash) 'x86: nvngx_dlss.dll in opensr\'
+Check (-not (Test-Path (Join-Path $h5 'nvngx_dlss.dll'))) 'x86: no nvngx_dlss.dll where OptiScaler''s own DLSS lookup goes'
+$lines5 = [IO.File]::ReadAllLines((Join-Path $h5 'Lemmylevni-kurulum.txt'))
+Check ($lines5 -contains 'dosya=OptiScaler64\nvngx_dlssg.dll' -and $lines5 -contains 'dosya=OptiScaler64\opensr\nvngx_dlss.dll') 'x86: both recorded for KALDIR'
+$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game5, '-Sessiz')
+Check ($rc -eq 0) 'x86: Kaldir.ps1 exit 0'
+Check (-not (Test-Path $h5)) 'x86: KALDIR removes the NVIDIA copies with the rest'
+Check ((Hash (Join-Path $nvDir 'nvngx_dlssg.dll')) -eq $dlssgHash) 'the user''s source file is untouched'
+
+$game6 = Join-Path $root 'Game6'
+New-Item -ItemType Directory -Path $game6 | Out-Null
+Copy-Item (Join-Path $Package 'x86\OptiScalerDx9Host.exe') (Join-Path $game6 'Game.exe')
+[IO.File]::WriteAllBytes((Join-Path $game6 'nvngx_dlssg.dll'), [byte[]](40..99))
+$gameDlssg = Hash (Join-Path $game6 'nvngx_dlssg.dll')
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game6, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz', '-NvngxDlssg', (Join-Path $nvDir 'nvngx_dlssg.dll'), '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
+Check ($rc -eq 0) 'x64: Kur.ps1 with both NVIDIA files exit 0'
+Check ((Hash (Join-Path $game6 'nvngx_dlssg.dll')) -eq $gameDlssg) 'x64: the game''s own nvngx_dlssg.dll is not overwritten'
+Check ((Hash (Join-Path $game6 'opensr\nvngx_dlss.dll')) -eq $dlssHash) 'x64: nvngx_dlss.dll in opensr\'
+$nvList = [IO.File]::ReadAllLines((Join-Path $game6 'Lemmylevni-nvngx.sha256'))
+Check ($nvList.Count -eq 1 -and $nvList[0] -like '* *opensr\nvngx_dlss.dll') 'x64: only the copied file is listed'
+$rc = RunPs 'Uninstall_OptiScaler_NR.ps1' @('-GameDir', $game6, '-NonInteractive', '-NoPause')
+Check ($rc -eq 0) 'x64: uninstaller exit 0'
+Check (-not (Test-Path (Join-Path $game6 'opensr\nvngx_dlss.dll'))) 'x64: the copied nvngx_dlss.dll removed'
+Check (-not (Test-Path (Join-Path $game6 'Lemmylevni-nvngx.sha256'))) 'x64: its list removed'
+Check ((Hash (Join-Path $game6 'nvngx_dlssg.dll')) -eq $gameDlssg) 'x64: the game''s own nvngx_dlssg.dll survives uninstall'
+
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 if ($failures) { Write-Host "$failures check(s) failed" -ForegroundColor Red; exit 1 }
 Write-Host 'installer: all checks passed' -ForegroundColor Green

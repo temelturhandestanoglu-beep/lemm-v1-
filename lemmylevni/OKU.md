@@ -1,4 +1,4 @@
-# Lemmylevni 2.0.4 (deneysel, OpenNR 0.7.2 tabanı)
+# Lemmylevni 2.0.5 (deneysel, OpenNR 0.7.2 tabanı)
 
 ## Kurulum
 
@@ -16,17 +16,22 @@ Mevcut bir kuruluma yalnız modelleri eklemek ya da bozuk modelleri onarmak içi
 
 Daniel 0.10 için NeuralHub ayrıca gerekir.
 
-## Bu sürümde değişenler (2.0.3'e göre)
+## Bu sürümde değişenler (2.0.4'e göre)
 
-- **OpenFG 0.1.1 eklendi** (DLSS Frame Generation'ın AMD'de çalışan açık kaynak karşılığı, GPL-3.0). `OpenFgRuntime.dll` ve `openfg\` klasörü pakette; `KUR.bat` onları OptiScaler'ın yanına kurar.
-  - Seçmek için Insert menüsündeki FG çıkışı seçeneğinden OpenFG'yi seçin ya da INI'de `[FrameGen] FGOutput=openfg` yazın.
-  - Varsayılan FG değişmedi; kurulum yine XeFG'yi seçer.
-  - Oyunun kendi `nvngx_dlssg.dll`'i gerekir. OpenFG ağırlıkları oradan okur; NVIDIA dosyası pakette yoktur.
-  - Asıl hedefi DLSS-FG'li D3D12 oyunlar. D3D11, Vulkan, ölçekleyicisi olmayan oyunlar ve 32-bit oyunlar OpenNR'nin kendi tanımıyla deneysel ve varsayılan kapalıdır.
-- **OpenSR 0.1.2 eklendi** (DLSS Super Resolution K, L ve M ön ayarları AMD'de, GPL-3.0). `OpenSrRuntime.dll` ve `opensr\` klasörü pakette; varsayılan kapalı.
-  - Açmak için Insert menüsünden ya da INI'de `[OpenSR]` bölümünden.
-  - Oyunun `nvngx_dlss.dll` 310.5 veya üstü gerekir.
-- İkisi de OpenNeuralRendering'in kaynak kodundan CI'da derlendi: OpenFG 0.1.1 (`83ca4ddb`), OpenSR 0.1.2 (`582d0f6f`). Lisansları `Licenses\` altında.
+- **`KUR.bat` NVIDIA dosyalarını soruyor.** OpenFG `nvngx_dlssg.dll`'e, OpenSR `nvngx_dlss.dll`'e ihtiyaç duyar; ikisi de NVIDIA'nındır ve pakette yoktur. Kurulum sırasında sırayla sorulur:
+  - Dosyanın ya da bulunduğu klasörün yolunu yazın veya dosyayı pencereye sürükleyin. Enter atlar.
+  - Denetim: 64-bit DLL olmalı, adı (ya da iç adı) doğru olmalı, sürümü 310.x veya üstü olmalı. `nvngx_dlssg.dll` 3.5.0 farklı bir ağdır, OpenFG onu kullanamaz; reddedilir.
+  - `nvngx_dlssg.dll` OptiScaler'ın yanına kopyalanır (32-bit oyunda `OptiScaler64\`, 64-bit oyunda oyun klasörü). 64-bit oyunun kendi `nvngx_dlssg.dll`'i varsa ona dokunulmaz; OpenFG onu kullanır.
+  - `nvngx_dlss.dll` `opensr\` klasörüne kopyalanır. OptiScaler'ın kendi DLSS araması oraya bakmaz; yalnız OpenSR kullanır.
+  - `KALDIR.bat` (64-bit oyunda `Uninstall_OptiScaler_NR.bat`) bu kopyaları da siler. Oyunun kendi dosyası silinmez.
+  - Sessiz kurulum: `Kur.ps1 ... -NvngxDlssg <yol> -NvngxDlss <yol>`.
+- Başka değişiklik yok. OpenFG ve OpenSR yine varsayılan kapalı (FG varsayılanı XeFG).
+
+## Önceki sürüm (2.0.4)
+
+- OpenFG 0.1.1 ve OpenSR 0.1.2 eklendi (OpenNeuralRendering, GPL-3.0, CI'da kaynaktan derlendi: `83ca4ddb`, `582d0f6f`). Lisansları `Licenses\` altında.
+  - OpenFG: Insert menüsündeki FG çıkışı seçeneğinden ya da INI'de `[FrameGen] FGOutput=openfg`. Asıl hedefi DLSS-FG'li D3D12 oyunlar; D3D11, Vulkan ve 32-bit oyunlar OpenNR'nin kendi tanımıyla deneysel.
+  - OpenSR: Insert menüsünden ya da INI'de `[OpenSR]` bölümünden. 310.5 ve üstü `nvngx_dlss.dll` K, L ve M ön ayarlarını taşır.
 - OpenRR eklenmedi.
 
 ## Korunanlar
@@ -36,7 +41,7 @@ Daniel 0.10 için NeuralHub ayrıca gerekir.
 - Mochizuki Frame Reuse (dört mod).
 - Mochizuki 0.1.1-alpha-hotfix düzeltmeleri.
 - Türkçe kurucu.
-- Paketteki iki model ve bütün shader'lar 2.0.3 ile birebir aynı. Kare üretimi DLL'leri de değişmedi.
+- Paketteki iki model, bütün shader'lar, OptiScaler dışındaki bütün DLL'ler ve OpenFG/OpenSR dosyaları 2.0.4 ile aynı kaynaktan.
 
 ## Test durumu
 

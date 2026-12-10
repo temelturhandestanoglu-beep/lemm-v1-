@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Lemmylevni 2.0.4 kurulumu (OpenNR v0.7.2 tabanı).
+  Lemmylevni 2.0.5 kurulumu (OpenNR v0.7.2 tabanı).
 .DESCRIPTION
   KUR.bat'e çift tıklayın ya da: Kur.ps1 -OyunKlasoru 'D:\Oyunlar\Black Ops II'
   - 32-bit oyun (D3D9, D3D10, D3D11, OpenGL): oyunun yanına 32-bit köprü (x86\dxgi.dll, d3d9.dll ya da
@@ -19,6 +19,8 @@ param(
     [string]$Api = '',
     [ValidateSet('', 'daniel010', 'mochizuki', 'koru')]
     [string]$Motor = '',
+    [string]$NvngxDlssg = '',
+    [string]$NvngxDlss = '',
     [switch]$Sessiz
 )
 $ErrorActionPreference = 'Stop'
@@ -137,7 +139,7 @@ function NeuralHub010Bul([string]$oyun) {
 
 # --- Paket ---
 Yaz ''
-Yaz 'Lemmylevni 2.0.4 kurulumu (OpenNR v0.7.2 tabanı)' 'Cyan'
+Yaz 'Lemmylevni 2.0.5 kurulumu (OpenNR v0.7.2 tabanı)' 'Cyan'
 $gerekli = @('OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'dlssnr-amd\shaders\frame-reuse\guides.spv', 'x86\OptiScalerDx9Host.exe', 'x86\dxgi.dll', 'x86\d3d9.dll',
              'x86\opengl32.dll', 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll',
              'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll.sha256')
@@ -216,6 +218,50 @@ function KlasorKopyala([string]$kaynak, [string]$goreliHedef) {
     }
 }
 
+# --- NVIDIA dosyaları (kullanıcının kendi kopyası; pakette yok) ---
+# OpenFG ağ ağırlıklarını nvngx_dlssg.dll'den, OpenSR nvngx_dlss.dll'den okur. Dosya kullanıcıdan istenir, denetlenir
+# ve yalnız runtime'ların baktığı yere kopyalanır: dlssg OptiScaler'ın yanına, dlss opensr\ klasörüne (OptiScaler'ın
+# kendi DLSS araması oraya bakmaz).
+function NvngxDenetle([string]$yol, [string]$ad) {
+    if (-not (Test-Path -LiteralPath $yol -PathType Leaf)) { return 'dosya yok' }
+    if ((PeMakine $yol) -ne 0x8664) { return '64-bit bir DLL değil' }
+    $vi = [Diagnostics.FileVersionInfo]::GetVersionInfo($yol)
+    $asil = [string]$vi.OriginalFilename
+    if ((Split-Path -Leaf $yol) -ine $ad -and $asil -ine $ad) { return "dosya $ad değil (OriginalFilename: $asil)" }
+    if ($asil -and $asil -ine $ad) { return "dosya $ad değil (OriginalFilename: $asil)" }
+    if ($vi.FileMajorPart -lt 310) { return "sürüm $($vi.FileVersion); 310.x ya da yenisi gerekir" }
+    return $null
+}
+function NvngxSor([string]$ad, [string]$kim, [string]$verilen) {
+    if ($verilen) {
+        $y = $verilen.Trim().Trim('"')
+        if (Test-Path -LiteralPath $y -PathType Container) { $y = Join-Path $y $ad }
+        $neden = NvngxDenetle $y $ad
+        if ($neden) { Hata "$ad kullanılamaz: $neden ($y)" }
+        return (Resolve-Path -LiteralPath $y).ProviderPath
+    }
+    if ($Sessiz) { return $null }
+    Write-Host ''
+    Write-Host "$kim için $ad (isteğe bağlı, pakette yok)." -ForegroundColor Yellow
+    Write-Host '  Dosyanın ya da içinde bulunduğu klasörün yolunu yazın veya dosyayı bu pencereye sürükleyin.'
+    Write-Host '  Enter: atla.'
+    while ($true) {
+        $cevap = Read-Host "$ad yolu"
+        if ([string]::IsNullOrWhiteSpace($cevap)) { Yaz "$ad atlandı."; return $null }
+        $y = $cevap.Trim().Trim('"').Trim("'")
+        if (Test-Path -LiteralPath $y -PathType Container) { $y = Join-Path $y $ad }
+        $neden = NvngxDenetle $y $ad
+        if (-not $neden) { $y = (Resolve-Path -LiteralPath $y).ProviderPath; Yaz ("{0}: {1} (sürüm {2})" -f $ad, $y, [Diagnostics.FileVersionInfo]::GetVersionInfo($y).FileVersion) 'Green'; return $y }
+        Write-Host "Kullanılamaz: $neden. Tekrar deneyin ya da Enter ile atlayın." -ForegroundColor Red
+    }
+}
+$nvRuntimeVar = Test-Path -LiteralPath (Join-Path $paket 'OpenFgRuntime.dll') -PathType Leaf
+$nvDlssg = $null; $nvDlss = $null
+if ($nvRuntimeVar) {
+    $nvDlssg = NvngxSor 'nvngx_dlssg.dll' 'OpenFG (kare üretimi)' $NvngxDlssg
+    $nvDlss = NvngxSor 'nvngx_dlss.dll' 'OpenSR (ölçekleme)' $NvngxDlss
+}
+
 # --- NR motoru ---
 $nh = NeuralHub010Bul $oyun
 function MotorSec([string]$mevcut) {
@@ -245,6 +291,32 @@ if ($makine -eq 0x8664) {
         IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim; PresentWithoutUpscaler = 'true'; Enabled = 'true' })
     } elseif ($oncekiMotor) {
         IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $oncekiMotor })
+    }
+    # Kullanıcının NVIDIA dosyaları. Oyunun kendi nvngx_dlssg.dll'ine dokunulmaz; KALDIR yalnız bu listedekini,
+    # özeti tutuyorsa siler.
+    if ($nvDlssg -or $nvDlss) {
+        $nvListe = Join-Path $oyun 'Lemmylevni-nvngx.sha256'
+        $nvBizim = @{}
+        if (Test-Path -LiteralPath $nvListe -PathType Leaf) {
+            foreach ($s in [IO.File]::ReadAllLines($nvListe)) { if ($s -match '^([a-f0-9]{64}) \*(.+)$') { $nvBizim[$Matches[2]] = $Matches[1] } }
+        }
+        foreach ($nv in @(@($nvDlssg, 'nvngx_dlssg.dll'), @($nvDlss, 'opensr\nvngx_dlss.dll'))) {
+            if (-not $nv[0]) { continue }
+            if (-not (Test-Path -LiteralPath (Join-Path $oyun 'OpenSrRuntime.dll') -PathType Leaf)) { Yaz "UYARI: OpenFG/OpenSR kurulmamış; $($nv[1]) kopyalanmadı." 'Yellow'; break }
+            $hedef = Join-Path $oyun $nv[1]
+            if ((Test-Path -LiteralPath $hedef -PathType Leaf) -and -not $nvBizim.ContainsKey($nv[1])) {
+                Yaz "Oyunda zaten $($nv[1]) var; ona dokunulmadı, runtime onu kullanır." 'Yellow'
+                continue
+            }
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
+            try { Copy-Item -LiteralPath $nv[0] -Destination $hedef -Force }
+            catch [IO.IOException] { Hata "$($nv[1]) yazılamadı: $($_.Exception.Message). Oyunu tamamen kapatıp tekrar deneyin." }
+            $nvBizim[$nv[1]] = Sha256 $hedef
+            Yaz "$($nv[1]) kopyalandı." 'Green'
+        }
+        if ($nvBizim.Count) {
+            [IO.File]::WriteAllLines($nvListe, [string[]]@($nvBizim.Keys | Sort-Object | ForEach-Object { '{0} *{1}' -f $nvBizim[$_], $_ }), [Text.UTF8Encoding]::new($false))
+        }
     }
     $carrier = Join-Path $oyun 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
     if (-not (Test-Path -LiteralPath $carrier -PathType Leaf)) { Yaz 'UYARI: OptiScaler\Daniel010 kopyalanmadı; Daniel 0.10 çalışmaz.' 'Yellow' }
@@ -307,6 +379,9 @@ foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'open
         KlasorKopyala (Join-Path $paket $rt[1]) "$h\$($rt[1])"
     }
 }
+# Kullanıcının verdiği NVIDIA dosyaları: kayda girer, KALDIR siler; üzerine yazılan önceki kopya yedeklenir.
+if ($nvDlssg) { Kopyala $nvDlssg "$h\nvngx_dlssg.dll"; Yaz 'nvngx_dlssg.dll kopyalandı (OpenFG).' 'Green' }
+if ($nvDlss) { Kopyala $nvDlss "$h\opensr\nvngx_dlss.dll"; Yaz 'nvngx_dlss.dll kopyalandı (OpenSR).' 'Green' }
 
 $ini = Join-Path $oyun "$h\OptiScaler.ini"
 $yeniIni = -not (Test-Path -LiteralPath $ini -PathType Leaf)
@@ -336,7 +411,7 @@ if (Test-Path -LiteralPath $kayit -PathType Leaf) {
     }
 }
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
-$icerik = @("# Lemmylevni 2.0.4 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
+$icerik = @("# Lemmylevni 2.0.5 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" })
 [IO.File]::WriteAllLines($kayit, $icerik, [Text.UTF8Encoding]::new($false))
