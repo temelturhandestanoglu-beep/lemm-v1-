@@ -99,8 +99,8 @@ jobs:
           curl -fsSL --retry 3 -o "$sl/sl.zip" "$SL_URL"
           got="$(sha "$sl/sl.zip")"; echo "Streamline zip $got"
           test "$got" = "$SL_SHA"
-          unzip -l "$sl/sl.zip" | grep -i 'nvngx_dlssg.dll'
-          unzip -q -j "$sl/sl.zip" '*bin/x64/nvngx_dlssg.dll' -d "$sl"
+          # (windows runner images no longer always carry unzip: extract with Python)
+          python -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); m=[n for n in z.namelist() if n.lower().endswith('bin/x64/nvngx_dlssg.dll')]; print(m); assert len(m)==1; open(sys.argv[2],'wb').write(z.read(m[0]))" "$sl/sl.zip" "$sl/nvngx_dlssg.dll"
           got="$(sha "$sl/nvngx_dlssg.dll")"; echo "nvngx_dlssg.dll $got"
           test "$got" = "$DLSSG_SHA"
           cd "$RUNNER_TEMP/OpenFG"
