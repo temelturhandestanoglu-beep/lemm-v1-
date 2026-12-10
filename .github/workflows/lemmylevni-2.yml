@@ -191,6 +191,7 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: '1'
       ONCEKI_ETIKET: lemmylevni-2.0.1
       ONCEKI_ZIP: Lemmylevni-2.0.1-Tam-Kurulum.zip
       ONCEKI_SHA: 48e3ee9f58309d6396adfdc7b410609926e0c48c0ab745ced5aa3b706bd417ab

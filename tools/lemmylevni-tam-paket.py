@@ -141,6 +141,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
     if len(sys.argv) == 5 and sys.argv[1] == 'assemble':
         assemble(*sys.argv[2:])
     elif len(sys.argv) == 7 and sys.argv[1] == 'compare':
