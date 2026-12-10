@@ -30,7 +30,7 @@ Daniel 0.10 için NeuralHub ayrıca gerekir.
 
 Kare üretimi (XeFG/XeMFG, OpenFG ve çarpanları), F5 hareket motoru, kare zamanlaması, Frame Reuse ve ayar profilleri 2.0.1 ile aynı. Bunu CI şöyle denetliyor:
 
-- 141 kaynak dosyası 2.0.1 ile birebir aynı.
+- Kare üretimi, F5, kare zamanlaması, kare sınırlayıcı, düşük gecikme, ayarlar ve 32-bit köprü kaynaklarından oluşan 139 dosya 2.0.1 ile birebir aynı.
 - Paketteki kare üretimi DLL'leri 2.0.1 ile birebir aynı.
 - `OptiScaler.ini` dosyası sürüm satırı dışında 2.0.1 ile aynı.
 
