@@ -357,16 +357,16 @@ if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
     }
 }
 
-# Kare kaydı sürümü (araştırma; yalnız Direct3D 9): normal köprünün üstüne Ctrl+F12 renk, Ctrl+F11 renk + derinlik
+# Kare kaydı sürümü (araştırma; yalnız Direct3D 9): normal köprünün üstüne Pause renk, Scroll Lock renk + derinlik
 # kaydı ekleyen ayrı d3d9.dll. Varsayılan normal köprü.
 $proxyKaynak = Join-Path $paket "x86\$proxy"
 $kayitDll = Join-Path $paket 'x86\kare-kaydi\d3d9.dll'
 if ($secilenApi -eq 'd3d9' -and (Test-Path -LiteralPath $kayitDll -PathType Leaf)) {
     $kayit = [bool]$KareKaydi
     if (-not $kayit -and -not $Sessiz) {
-        $kayit = (Sec 'Kare kaydı sürümü kurulsun mu? (araştırma: Ctrl+F12 renk, Ctrl+F11 renk + derinlik kaydı)' @('Hayır, normal köprü', 'Evet, kare kaydı sürümü') 1) -eq 2
+        $kayit = (Sec 'Kare kaydı sürümü kurulsun mu? (araştırma: Pause renk, Scroll Lock renk + derinlik kaydı)' @('Hayır, normal köprü', 'Evet, kare kaydı sürümü') 1) -eq 2
     }
-    if ($kayit) { $proxyKaynak = $kayitDll; Yaz 'Köprü: kare kaydı sürümü (Ctrl+F12 renk, Ctrl+F11 renk + derinlik).' 'Green' }
+    if ($kayit) { $proxyKaynak = $kayitDll; Yaz 'Köprü: kare kaydı sürümü (Pause renk, Scroll Lock renk + derinlik).' 'Green' }
 }
 Kopyala $proxyKaynak $proxy
 $h = 'OptiScaler64'

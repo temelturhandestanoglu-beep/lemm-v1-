@@ -1,7 +1,7 @@
 // Lemmylevni kare kaydı, yalnız D3D9 (32-bit), ayrı d3d9.dll sürümü (proxy_kayit.cpp; KUR.bat'te isteğe bağlı).
 //
-// A: Ctrl+F12 oyunun sonraki 45 karesinin rengini kaydeder.
-// B: Ctrl+F11 oyunun sonraki 30 karesinin rengini ve derinliğini kaydeder (N3 hareket araştırması). D3D9'da derinlik
+// A: Pause/Break oyunun sonraki 45 karesinin rengini kaydeder.
+// B: Scroll Lock oyunun sonraki 30 karesinin rengini ve derinliğini kaydeder (N3 hareket araştırması). D3D9'da derinlik
 // tamponu okunamaz; okunabilmesi için kayıt süresince oyunun ana derinlik tamponunun yerine aynı boyutta bir INTZ
 // dokusu konur (AMD ve NVIDIA sürücülerinin desteklediği, gölgelendiriciden okunabilen derinlik biçimi; 24-bit
 // derinlik + 8-bit stencil). Oyun o dokuya yazar; Present'te doku bir gölgelendiriciyle R32F hedefe çizilip okunur.
@@ -302,10 +302,19 @@ bool DrawDepth(IDirect3DDevice9* device)
 void OnPresent(IDirect3DDevice9* device, IDirect3DSurface9* back)
 {
     auto& s = state;
-    const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-    const bool a = ctrl && (GetAsyncKeyState(VK_F12) & 0x8000), b = ctrl && (GetAsyncKeyState(VK_F11) & 0x8000);
+    // Tuşlar: Pause/Break = A (yalnız renk), Scroll Lock = B (renk + derinlik). F11 ve F12 kullanılmaz: Call of Duty'de
+    // F12 oyunun kendi ekran görüntüsü tuşu (World at War'da Ctrl+F12 oyunu ana menüye attı).
+    static bool seen = false;
+    if (!seen)
+    {
+        seen = true;
+        Log("kare kaydı: ilk Present görüldü (aygıt %p); Pause = renk, Scroll Lock = renk + derinlik", device);
+    }
+    const bool a = (GetAsyncKeyState(VK_PAUSE) & 0x8000) != 0, b = (GetAsyncKeyState(VK_SCROLL) & 0x8000) != 0;
     const bool edgeA = a && !s.keyDownA, edgeB = b && !s.keyDownB;
     s.keyDownA = a, s.keyDownB = b;
+    if (edgeA || edgeB)
+        Log("kare kaydı: %s tuşu algılandı%s", edgeB ? "Scroll Lock" : "Pause", s.active ? " (kayıt zaten sürüyor)" : "");
     if (!s.active)
     {
         if ((edgeA || edgeB) && !Start(device, back, edgeB))

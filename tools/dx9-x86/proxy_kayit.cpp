@@ -1,5 +1,5 @@
 // Lemmylevni kare kaydı sürümü (araştırma) için 32-bit d3d9.dll. proxy.cpp'yi değiştirmeden olduğu gibi içerir ve
-// üstüne kare kaydını ekler (depth_capture9.h): Ctrl+F12 yalnız renk (A), Ctrl+F11 renk + derinlik (B).
+// üstüne kare kaydını ekler (depth_capture9.h): Pause yalnız renk (A), Scroll Lock renk + derinlik (B).
 //
 // proxy.cpp'nin vtable kancaları (Present, Reset, PresentEx, ResetEx) kurulduktan sonra aynı yuvalara bu dosyanın
 // sarmalayıcıları konur; sarmalayıcı kaydı çalıştırıp proxy.cpp'nin kancasını çağırır. Bu dll yalnız KUR.bat'te
@@ -15,6 +15,7 @@ Create9 nextCreate = nullptr;
 Create9Ex nextCreateEx = nullptr;
 Present9 nextPresent = nullptr;
 Present9Ex nextPresentEx = nullptr;
+PresentChain nextChain = nullptr;
 Reset9 nextReset = nullptr;
 Reset9Ex nextResetEx = nullptr;
 
@@ -47,6 +48,15 @@ HRESULT STDMETHODCALLTYPE PresentEx(IDirect3DDevice9Ex* device, const RECT* sour
         Grab(device);
     return nextPresentEx(device, source, dest, window, dirty, flags);
 }
+// Takas zincirinin kendi Present'i: bazı oyunlar kareyi aygıt yerine buradan sunar.
+HRESULT STDMETHODCALLTYPE ChainPresent(IDirect3DSwapChain9* chain, const RECT* source, const RECT* dest, HWND window,
+                                       const RGNDATA* dirty, DWORD flags)
+{
+    ComPtr<IDirect3DDevice9> device;
+    if (!inPresent && SUCCEEDED(chain->GetDevice(&device)))
+        Grab(device.Get());
+    return nextChain(chain, source, dest, window, dirty, flags);
+}
 HRESULT STDMETHODCALLTYPE Reset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params)
 {
     Drop(device);
@@ -65,6 +75,10 @@ void Wrap(IDirect3DDevice9* device)
     auto table = *reinterpret_cast<void***>(device);
     Hook(&table[17], reinterpret_cast<void*>(Present), reinterpret_cast<void**>(&nextPresent));
     Hook(&table[16], reinterpret_cast<void*>(Reset), reinterpret_cast<void**>(&nextReset));
+    ComPtr<IDirect3DSwapChain9> chain;
+    if (SUCCEEDED(device->GetSwapChain(0, &chain)))
+        Hook(&(*reinterpret_cast<void***>(chain.Get()))[3], reinterpret_cast<void*>(ChainPresent),
+             reinterpret_cast<void**>(&nextChain));
     ComPtr<IDirect3DDevice9Ex> ex;
     if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&ex))))
     {
@@ -72,7 +86,7 @@ void Wrap(IDirect3DDevice9* device)
         Hook(&entries[121], reinterpret_cast<void*>(PresentEx), reinterpret_cast<void**>(&nextPresentEx));
         Hook(&entries[132], reinterpret_cast<void*>(ResetEx), reinterpret_cast<void**>(&nextResetEx));
     }
-    Log("kare kaydı sürümü: aygıt %p, Ctrl+F12 renk, Ctrl+F11 renk + derinlik", device);
+    Log("kare kaydı sürümü: aygıt %p, Pause renk, Scroll Lock renk + derinlik", device);
 }
 HRESULT STDMETHODCALLTYPE Create(IDirect3D9* api, UINT adapter, D3DDEVTYPE type, HWND window, DWORD flags,
                                  D3DPRESENT_PARAMETERS* params, IDirect3DDevice9** out)

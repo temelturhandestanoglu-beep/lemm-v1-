@@ -22,13 +22,14 @@ Daniel 0.10 için NeuralHub ayrıca gerekir.
 - **Kare kaydı sürümü (araştırma; yalnız 32-bit Direct3D 9 oyunları: World at War gibi):** `KUR.bat` Direct3D 9
   köprüsünü kurarken "Kare kaydı sürümü kurulsun mu?" diye sorar. Varsayılan "Hayır": normal köprü kurulur, hiçbir şey
   değişmez. "Evet" seçilirse oyun içinde iki tuş çalışır:
-  - **Ctrl + F12 (A, yalnız renk):** sonraki 45 karenin görüntüsü.
-  - **Ctrl + F11 (B, renk + derinlik):** sonraki 30 karenin görüntüsü ve derinliği. **Oyunda kenar yumuşatma
+  - **Pause/Break (A, yalnız renk):** sonraki 45 karenin görüntüsü.
+  - **Scroll Lock (B, renk + derinlik):** sonraki 30 karenin görüntüsü ve derinliği. **Oyunda kenar yumuşatma
     (Anti-Aliasing) kapalı olmalı**; açıksa kayıt başlamaz, hata bip sesi gelir. Derinliği okuyabilmek için kayıt
     süresince oyunun derinlik tamponu okunabilen bir kopyayla değiştirilir, kayıt bitince geri konur.
   - Başlarken ve yazma bitince bip sesi gelir. Kayıt sırasında oyun yavaşlar.
   - Klasör: oyun klasöründe `OptiScaler64\Lemmylevni-Kareler\<tarih-saat>-renk` ya da `-derinlik`. Klasörü ZIP'leyip
-    gönder; kayıt sırasındaki görüş açısını (FOV) da yaz.
+    gönder; kayıt sırasındaki görüş açısını (FOV) da yaz. Tuşa basınca `OptiScaler64\\dx9-x86.log`'a "tuşu algılandı" yazılır.
+  - F11/F12 kullanılmaz: Call of Duty'de F12 oyunun kendi ekran görüntüsü tuşu.
   - Kayıttan sonra oyunda bozukluk görürsen (gölge, sis, siyah ekran) oyunu yeniden başlat ve bana yaz.
   - Normal köprüye dönmek için `KUR.bat`'i yeniden çalıştırıp "Hayır" de.
 - 2.0.6 Stable Base `kaynak/2.0.6-stable-base` dalında donduruldu. Sorun olursa 2.0.6 Tam paketine dönülür.
