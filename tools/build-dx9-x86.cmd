@@ -44,7 +44,7 @@ endlocal
 setlocal
 call "%VS_ROOT%\VC\Auxiliary\Build\vcvarsall.bat" x64 -vcvars_ver=14.44 >nul
 if errorlevel 1 exit /b 1
-cl %FLAGS% tools\dx9-x86\host.cpp /Fe"%OUT%\OptiScaler64\OptiScalerDx9Host.exe" /Fo"%OUT%\obj64\\" /link d3d11.lib dxgi.lib user32.lib
+cl %FLAGS% tools\dx9-x86\host.cpp /Fe"%OUT%\OptiScaler64\OptiScalerDx9Host.exe" /Fo"%OUT%\obj64\\" /link d3d11.lib dxgi.lib user32.lib ole32.lib windowscodecs.lib
 if errorlevel 1 exit /b 1
 endlocal
 

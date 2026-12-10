@@ -13,8 +13,13 @@
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
+#include <memory>
 #include <string>
+#include <thread>
+#include <vector>
+#include <wincodec.h>
 #include "dx9_wire.h"
 
 using Microsoft::WRL::ComPtr;
@@ -74,6 +79,215 @@ void WaitForOptiScalerThreads(HMODULE opti)
     }
 }
 
+// Lemmylevni kare kaydı (araştırma; N3 hareket çalışması). Ctrl+F12 oyunun sonraki 45 karesini, OptiScaler'ın NR'si ve
+// kare üretimi onlara dokunmadan önce, geldikleri gibi kaydeder: yarım çözünürlükte 8-bit gri PNG (kare-NNN.png), ilk
+// kare ayrıca tam çözünürlükte renkli (renk-000.png) ve her karenin geliş zamanı (bilgi.txt). Klasör:
+// OptiScaler64\Lemmylevni-Kareler\<tarih-saat>. Tuşa basılmadıkça hiçbir şey yapmaz: kare başına iki tuş sorgusu.
+// Kopyalar CPU'da okunabilen dokulara yapılır; kayıt bitince bir kez okunur ve PNG'ler ayrı bir iş parçacığında yazılır,
+// D3D bağlamı o iş parçacığına geçmez.
+struct Capture
+{
+    static constexpr uint32_t Count = 45;
+    std::vector<ComPtr<ID3D11Texture2D>> stage;
+    std::vector<LONGLONG> when;
+    uint32_t next = 0, width = 0, height = 0;
+    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    bool active = false, keyDown = false;
+    std::filesystem::path dir;
+    std::thread writer;
+
+    static bool Supported(DXGI_FORMAT f)
+    {
+        return f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8X8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM ||
+               f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ||
+               f == DXGI_FORMAT_R10G10B10A2_UNORM;
+    }
+
+    // Piksel: 0-255 aralığında R, G, B.
+    static void Pixel(DXGI_FORMAT f, const uint8_t* p, int& r, int& g, int& b)
+    {
+        if (f == DXGI_FORMAT_R10G10B10A2_UNORM)
+        {
+            uint32_t v;
+            memcpy(&v, p, 4);
+            r = (v & 1023) >> 2, g = ((v >> 10) & 1023) >> 2, b = ((v >> 20) & 1023) >> 2;
+        }
+        else if (f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)
+            r = p[0], g = p[1], b = p[2];
+        else
+            r = p[2], g = p[1], b = p[0];
+    }
+
+    static bool Png(const std::filesystem::path& path, const void* data, UINT w, UINT h, UINT stride,
+                    REFWICPixelFormatGUID pixel)
+    {
+        ComPtr<IWICImagingFactory> factory;
+        ComPtr<IWICStream> stream;
+        ComPtr<IWICBitmapEncoder> encoder;
+        ComPtr<IWICBitmapFrameEncode> frame;
+        WICPixelFormatGUID format = pixel;
+        return SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                          IID_PPV_ARGS(&factory))) &&
+               SUCCEEDED(factory->CreateStream(&stream)) &&
+               SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+               SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
+               SUCCEEDED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) &&
+               SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
+               SUCCEEDED(frame->SetSize(w, h)) && SUCCEEDED(frame->SetPixelFormat(&format)) && format == pixel &&
+               SUCCEEDED(frame->WritePixels(h, stride, stride * h, static_cast<BYTE*>(const_cast<void*>(data)))) &&
+               SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
+    }
+
+    void Abort(const char* why)
+    {
+        if (active)
+            Log("kare kaydı durdu: %s (%u kare alınmıştı)", why, next);
+        active = false;
+        stage.clear();
+        when.clear();
+    }
+
+    // Her karede, oyunun karesi arka tampona kopyalandıktan sonra ve Present'ten önce.
+    void Grab(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D* back, uint32_t w, uint32_t h,
+              DXGI_FORMAT f)
+    {
+        const bool pressed = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_F12) & 0x8000);
+        const bool edge = pressed && !keyDown;
+        keyDown = pressed;
+        if (active && (w != width || h != height || f != format))
+            return Abort("kare boyutu ya da biçimi değişti");
+        if (!active && edge)
+        {
+            if (writer.joinable())
+            {
+                Log("kare kaydı: önceki kayıt hâlâ yazılıyor");
+                return;
+            }
+            if (!Supported(f))
+            {
+                Log("kare kaydı: biçim %u desteklenmiyor", static_cast<unsigned>(f));
+                return;
+            }
+            SYSTEMTIME t {};
+            GetLocalTime(&t);
+            wchar_t name[32] {};
+            swprintf_s(name, L"%04u%02u%02u-%02u%02u%02u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+            dir = folder / L"Lemmylevni-Kareler" / name;
+            std::error_code error;
+            std::filesystem::create_directories(dir, error);
+            D3D11_TEXTURE2D_DESC desc {};
+            desc.Width = w, desc.Height = h, desc.MipLevels = 1, desc.ArraySize = 1, desc.Format = f;
+            desc.SampleDesc.Count = 1, desc.Usage = D3D11_USAGE_STAGING, desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            stage.assign(Count, nullptr);
+            for (auto& texture : stage)
+                if (error || FAILED(device->CreateTexture2D(&desc, nullptr, &texture)))
+                {
+                    active = true;
+                    return Abort("kopya dokuları oluşturulamadı");
+                }
+            when.assign(Count, 0);
+            width = w, height = h, format = f, next = 0, active = true;
+            MessageBeep(MB_ICONASTERISK);
+            Log("kare kaydı başladı: %ux%u biçim %u, %u kare", w, h, static_cast<unsigned>(f), Count);
+        }
+        if (!active)
+            return;
+        context->CopyResource(stage[next].Get(), back);
+        LARGE_INTEGER now {};
+        QueryPerformanceCounter(&now);
+        when[next] = now.QuadPart;
+        if (++next < Count)
+            return;
+        // Bitti: bir kez oku, yazmayı ayrı iş parçacığına bırak.
+        active = false;
+        const uint32_t hw = width / 2, hh = height / 2;
+        auto gray = std::make_shared<std::vector<std::vector<uint8_t>>>(Count, std::vector<uint8_t>(size_t(hw) * hh));
+        auto color = std::make_shared<std::vector<uint8_t>>(size_t(width) * height * 3);
+        uint32_t read = 0;
+        for (uint32_t i = 0; i < Count; ++i)
+        {
+            D3D11_MAPPED_SUBRESOURCE map {};
+            if (FAILED(context->Map(stage[i].Get(), 0, D3D11_MAP_READ, 0, &map)))
+                continue;
+            const auto* rows = static_cast<const uint8_t*>(map.pData);
+            auto& g = (*gray)[i];
+            for (uint32_t y = 0; y < hh; ++y)
+                for (uint32_t x = 0; x < hw; ++x)
+                {
+                    int sum = 0;
+                    for (uint32_t dy = 0; dy < 2; ++dy)
+                        for (uint32_t dx = 0; dx < 2; ++dx)
+                        {
+                            int r, gg, b;
+                            Pixel(format, rows + size_t(2 * y + dy) * map.RowPitch + size_t(2 * x + dx) * 4, r, gg, b);
+                            sum += (r * 299 + gg * 587 + b * 114) / 1000;
+                        }
+                    g[size_t(y) * hw + x] = static_cast<uint8_t>(sum / 4);
+                }
+            if (i == 0)
+                for (uint32_t y = 0; y < height; ++y)
+                    for (uint32_t x = 0; x < width; ++x)
+                    {
+                        int r, gg, b;
+                        Pixel(format, rows + size_t(y) * map.RowPitch + size_t(x) * 4, r, gg, b);
+                        uint8_t* o = color->data() + (size_t(y) * width + x) * 3;
+                        o[0] = uint8_t(b), o[1] = uint8_t(gg), o[2] = uint8_t(r);
+                    }
+            context->Unmap(stage[i].Get(), 0);
+            ++read;
+        }
+        stage.clear();
+        LARGE_INTEGER freq {};
+        QueryPerformanceFrequency(&freq);
+        std::string info = "Lemmylevni 2.1 kare kaydı (N3 hareket araştırması)\n";
+        char line[160];
+        sprintf_s(line, "oyun karesi %ux%u, biçim %u; kayıt %ux%u gri (2x2 ortalama), renk-000.png tam çözünürlük\n",
+                  width, height, static_cast<unsigned>(format), hw, hh);
+        info += line;
+        info += "kare  ms (ilk kareden)\n";
+        for (uint32_t i = 0; i < Count; ++i)
+        {
+            sprintf_s(line, "%03u  %.3f\n", i, double(when[i] - when[0]) * 1000.0 / double(freq.QuadPart));
+            info += line;
+        }
+        Log("kare kaydı bitti: %u/%u kare okundu, yazılıyor: %ls", read, Count, dir.c_str());
+        const auto out = dir;
+        const uint32_t w0 = width, h0 = height;
+        writer = std::thread([gray, color, info, out, hw, hh, w0, h0] {
+            const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+            bool ok = Png(out / L"renk-000.png", color->data(), w0, h0, w0 * 3, GUID_WICPixelFormat24bppBGR);
+            for (uint32_t i = 0; i < gray->size(); ++i)
+            {
+                wchar_t name[32] {};
+                swprintf_s(name, L"kare-%03u.png", i);
+                ok = Png(out / name, (*gray)[i].data(), hw, hh, hw, GUID_WICPixelFormat8bppGray) && ok;
+            }
+            FILE* file = nullptr;
+            if (_wfopen_s(&file, (out / L"bilgi.txt").c_str(), L"wb") == 0 && file)
+            {
+                fwrite(info.data(), 1, info.size(), file);
+                fclose(file);
+            }
+            if (com)
+                CoUninitialize();
+            MessageBeep(ok ? MB_ICONASTERISK : MB_ICONHAND);
+        });
+    }
+
+    ~Capture()
+    {
+        if (writer.joinable())
+            writer.join();
+    }
+
+    // Yazma bittiyse iş parçacığını topla (bir sonraki kayıt için).
+    void Reap()
+    {
+        if (writer.joinable() && WaitForSingleObject(writer.native_handle(), 0) == WAIT_OBJECT_0)
+            writer.join();
+    }
+};
+
 struct Host
 {
     Handle pipe, game;
@@ -93,9 +307,12 @@ struct Host
     bool built = false;
     uint64_t presented = 0;
 
+    Capture capture;
+
     void Release()
     {
         built = false;
+        capture.Abort("sahne yeniden kuruldu");
         shared.Reset();
         if (view)
             UnmapViewOfFile(view);
@@ -269,6 +486,9 @@ struct Host
                 context->CopyResource(back.Get(), shared.Get());
             else
                 context->UpdateSubresource(back.Get(), 0, nullptr, view, build.pitch, 0);
+            capture.Reap();
+            capture.Grab(device.Get(), context.Get(), back.Get(), build.width, build.height,
+                         static_cast<DXGI_FORMAT>(build.format));
             context->End(copied.Get());
         }
         const HRESULT hr =
