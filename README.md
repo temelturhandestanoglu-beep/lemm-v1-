@@ -20,10 +20,10 @@ Kare üretimi OpenNR 0.7.2'ninkiyle birebir aynıdır: XeFG/XeMFG, OpenFG, FSR F
 
 | Ne | Nerede |
 |---|---|
-| Güncel sürüm | **2.0.5** (taslak ön sürüm; yayımlamayı depo sahibi yapar). Release **`lemmylevni-2.0.5`**: `Lemmylevni-2.0.5-Tam-Kurulum.zip` (OpenFG 0.1.1 ve OpenSR 0.1.2 dahil; kurulum NVIDIA dosyalarını sorar), kaynak ZIP, OKU, SHA256SUMS |
+| Güncel sürüm | **2.0.6** (taslak ön sürüm; yayımlamayı depo sahibi yapar). Release **`lemmylevni-2.0.6`**: `Lemmylevni-2.0.6-Tam-Kurulum.zip` (OpenFG 0.1.1 ve OpenSR 0.1.2 dahil; kurulum NVIDIA dosyalarını sorar), kaynak ZIP, OKU, SHA256SUMS |
 | Kaynak (git) | Dal **`work/lemmylevni-2.0`** (taslağın açıklamasında kaynak commit yazar) |
 | CI | `.github/workflows/lemmylevni-2.yml`. İşleri: testler (kare üretiminin OpenNR 0.7.2 ile, F5'in 2.0.2 ile aynı olduğu dahil), üst kaynak Mochizuki derlemesi, Windows derlemesi, tam paket (2.0.2 ile karşılaştırma, Türkçe kurulum testi, taslak) |
-| Önceki 2.0.x | `lemmylevni-2.0.4` (kurulum NVIDIA dosyalarını sormuyordu), `lemmylevni-2.0.3` (OpenNR 0.7.2, OpenFG/OpenSR yok), `lemmylevni-2.0.2` (OpenNR 0.7.1 + seçilmiş 0.7.2 düzeltmeleri), `lemmylevni-2.0.1` ve `lemmylevni-2.0.0` taslakları olduğu gibi duruyor |
+| Önceki 2.0.x | `lemmylevni-2.0.5` (gerçek NVIDIA dosyalarını yanlışlıkla reddediyordu), `lemmylevni-2.0.4` (kurulum NVIDIA dosyalarını sormuyordu), `lemmylevni-2.0.3` (OpenNR 0.7.2, OpenFG/OpenSR yok), `lemmylevni-2.0.2` (OpenNR 0.7.1 + seçilmiş 0.7.2 düzeltmeleri), `lemmylevni-2.0.1` ve `lemmylevni-2.0.0` taslakları olduğu gibi duruyor |
 
 **Modeller:** Tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dlssnr-amd/dlssnr-small.bin`) **içerir**. Kurucu onları doğrular ve kopyalar; kullanıcı model sağlamaz.
 
