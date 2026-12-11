@@ -242,8 +242,8 @@ class GoruntuKoruma
         if (output && width == w && height == h)
             return;
         auto& r = retired[set];
-        Resource* all[] = { &blockFrame, &blockAnswer, &share, &output, &mask[0], &mask[1], &previous[0],
-                            &previous[1], &answerCopy };
+        Resource* all[] = { &blockFrame, &blockAnswer, &share,       &output,    &mask[0],
+                            &mask[1],    &previous[0], &previous[1], &answerCopy };
         for (size_t i = 0; i < std::size(all); ++i)
             r[i] = std::move(*all[i]);
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
@@ -354,8 +354,8 @@ class GoruntuKoruma
             Microsoft::WRL::ComPtr<IWICBitmapEncoder> encoder;
             Microsoft::WRL::ComPtr<IWICBitmapFrameEncode> frame;
             WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
-            if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                           IID_PPV_ARGS(&factory))) &&
+            if (SUCCEEDED(
+                    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) &&
                 SUCCEEDED(factory->CreateStream(&stream)) &&
                 SUCCEEDED(stream->InitializeFromFilename(file.c_str(), GENERIC_WRITE)) &&
                 SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
@@ -545,8 +545,18 @@ class GoruntuKoruma
             UINT w, h, bw, bh;
             float tone, colour, hud, sigma;
             UINT flags, frameIndex, pad0, pad1;
-        } k { w, h, bw, bh, std::clamp(s.tone, 0.f, 1.f), std::clamp(s.colour, 0.f, 1.f), std::clamp(s.hud, 0.f, 1.f),
-              .1f, flags, frameIndex++, 0, 0 };
+        } k { w,
+              h,
+              bw,
+              bh,
+              std::clamp(s.tone, 0.f, 1.f),
+              std::clamp(s.colour, 0.f, 1.f),
+              std::clamp(s.hud, 0.f, 1.f),
+              .1f,
+              flags,
+              frameIndex++,
+              0,
+              0 };
         static_assert(sizeof(k) == 12 * sizeof(UINT));
         const auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         auto hh = heap.Get();
@@ -590,7 +600,8 @@ class GoruntuKoruma
             // The game's frame as this pass saw it (the previous-frame copy just written), NR's answer, the screen.
             Pending& p = pending[pendingSlot];
             pendingSlot = 1 - pendingSlot;
-            ID3D12Resource* sources[3] = { prevNext, answerCopy.Get(), shown == result ? answerCopy.Get() : output.Get() };
+            ID3D12Resource* sources[3] = { prevNext, answerCopy.Get(),
+                                           shown == result ? answerCopy.Get() : output.Get() };
             for (int i = 0; i < 3; ++i)
             {
                 Barrier(c, sources[i], kRead, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -618,8 +629,8 @@ class GoruntuKoruma
     {
         if (output && ++idle > kSets)
         {
-            Resource* all[] = { &blockFrame, &blockAnswer, &share, &output, &mask[0], &mask[1], &previous[0],
-                                &previous[1], &answerCopy };
+            Resource* all[] = { &blockFrame, &blockAnswer, &share,       &output,    &mask[0],
+                                &mask[1],    &previous[0], &previous[1], &answerCopy };
             for (auto* r : all)
                 r->Reset();
             for (auto& s : retired)

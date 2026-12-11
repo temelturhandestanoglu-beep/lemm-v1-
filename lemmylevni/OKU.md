@@ -18,18 +18,34 @@ Daniel 0.10 için NeuralHub ayrıca gerekir.
 
 ## Bu sürümde değişenler (2.0.6 Stable Base'e göre)
 
-- Geliştirme sürümü. Oyunda çalışan davranış 2.0.6 ile aynı.
+- Geliştirme sürümü. Yeni ayarlar kapalıyken oyunda çalışan davranış 2.0.6 ile aynı.
+- **Görüntü koruması (yeni, hepsi varsayılan kapalı; yalnız eski oyunlardaki "NR without upscaling" yolu):** Insert
+  menüsü, DLSS Neural Rendering sayfası, **Lemmylevni image guard (old games)** başlığı. NR'den sonra, kare üretiminden
+  önce çalışır. Menü İngilizce; karşılıkları:
+  - **Tone fidelity (ton sadakati), 0–1:** NR'nin değiştirdiği siyah seviyesini ve genel parlaklık dengesini oyunun
+    kendi karesine geri çeker (16 piksellik alanlar ölçeğinde). NR'nin ince ayrıntısı ve kenarları kalır. 1 = oyunun tonu.
+  - **Colour fidelity (renk sadakati), 0–1:** Aynısı renk için: NR'nin kaydırdığı doygunluk ve renk tonu oyununkine döner.
+    Sahne geçişlerinden sonraki ton sıçramasını da bastırır.
+  - **HUD guard (HUD koruması), 0–1:** Kamera hareket ederken hiç değişmeyen kenar pikselleri (harita, cephane, yazı)
+    HUD sayılır ve oraya oyunun kendi pikseli konur. Birkaç kare kamera hareketinden sonra devreye girer.
+  - **Dither (bantlaşma önleme):** NR'nin sonucu ekranın 8 bitine yuvarlanmadan önce görünmez bir gürültü ekler;
+    gökyüzü, sis ve karanlık geçişlerde basamak basamak bantlar oluşmaz.
+  - İşlemci karşılığıyla sınandı (yapay NR kaymasında kaba renk farkı 0,047 → 0,0008, NR ayrıntısının %99,7'si kaldı);
+    GPU kodu GitHub'da yazılım GPU'su (WARP) üstünde aynı sonuçla sınandı. **Oyunda denenmedi, FPS ölçülmedi.**
 - **Kare kaydı sürümü (araştırma; yalnız 32-bit Direct3D 9 oyunları: World at War gibi):** `KUR.bat` Direct3D 9
   köprüsünü kurarken "Kare kaydı sürümü kurulsun mu?" diye sorar. Varsayılan "Hayır": normal köprü kurulur, hiçbir şey
   değişmez. "Evet" seçilirse oyun içinde iki tuş çalışır:
   - **Pause/Break (A, yalnız renk):** sonraki 45 karenin görüntüsü.
-  - **Scroll Lock (B, renk + derinlik):** sonraki 30 karenin görüntüsü ve derinliği. **Oyunda kenar yumuşatma
+  - **Scroll Lock (B, renk + derinlik + NR çiftleri):** sonraki 30 karenin görüntüsü ve derinliği; ayrıca NR açıksa
+    sonraki 4 karenin NR'den önceki hâli, NR'nin cevabı ve ekrana giden hâli ayrı bir klasöre (`<tarih-saat>-nr`:
+    `giris-NNN.png`, `nr-NNN.png`, `cikis-NNN.png`) yazılır. Bu çiftler siyah, renk, HUD, bantlaşma ve hale ölçümü içindir. **Oyunda kenar yumuşatma
     (Anti-Aliasing) kapalı olmalı**; açıksa kayıt başlamaz, hata bip sesi gelir. Derinliği okuyabilmek için kayıt
     süresince oyunun derinlik tamponu okunabilen bir kopyayla değiştirilir, kayıt bitince geri konur.
   - Başlarken ve yazma bitince bip sesi gelir. Kayıt sırasında oyun yavaşlar.
   - Klasör: oyun klasöründe `OptiScaler64\Lemmylevni-Kareler\<tarih-saat>-renk` ya da `-derinlik`. Klasörü ZIP'leyip
     gönder; kayıt sırasındaki görüş açısını (FOV) da yaz. Tuşa basınca `OptiScaler64\\dx9-x86.log`'a "tuşu algılandı" yazılır.
   - F11/F12 kullanılmaz: Call of Duty'de F12 oyunun kendi ekran görüntüsü tuşu.
+  - World at War'da Pause oyunu duraklatır (menü açılır); orada yalnız Scroll Lock kullanın.
   - Kayıttan sonra oyunda bozukluk görürsen (gölge, sis, siyah ekran) oyunu yeniden başlat ve bana yaz.
   - Normal köprüye dönmek için `KUR.bat`'i yeniden çalıştırıp "Hayır" de.
 - 2.0.6 Stable Base `kaynak/2.0.6-stable-base` dalında donduruldu. Sorun olursa 2.0.6 Tam paketine dönülür.

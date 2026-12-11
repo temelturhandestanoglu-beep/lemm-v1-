@@ -221,24 +221,19 @@ static void GoruntuKorumaControls(Config* config)
     };
     slider("Tone fidelity", config->LemmyToneFidelity);
     HelpMarker("Puts back the game's own black level and brightness balance where NR moved them, over areas of"
-               "
-about 16 pixels. NR's fine detail and edges stay. 0 off, 1 the game's tone. After NR, before"
-               "
-frame generation. NR without upscaling only.");
+               "\nabout 16 pixels. NR's fine detail and edges stay. 0 off, 1 the game's tone. After NR, before"
+               "\nframe generation. NR without upscaling only.");
     slider("Colour fidelity", config->LemmyColourFidelity);
     HelpMarker("The same for colour: saturation and hue NR shifted go back to the game's, NR's detail stays."
-               "
-0 off, 1 the game's colours.");
+               "\n0 off, 1 the game's colours.");
     slider("HUD guard", config->LemmyHudGuard);
-    HelpMarker("While the camera moves, pixels that never change are taken for the HUD (map, ammo, text) and"
-               "
-get the game's own pixels back, without NR. Builds up over a few frames of camera motion.");
+    HelpMarker("While the camera moves, pixels on edges that never change are taken for the HUD (map, ammo,"
+               "\ntext) and get the game's own pixels back, without NR. Builds up over a few frames of motion.");
     bool dither = config->LemmyDither.value_or_default();
     if (ImGui::Checkbox("Dither (no banding)", &dither))
         config->LemmyDither = dither;
     HelpMarker("Adds invisible noise of half a step before NR's result is rounded to the screen's 8 bits, so"
-               "
-smooth gradients (sky, fog, dark scenes) show no bands.");
+               "\nsmooth gradients (sky, fog, dark scenes) show no bands.");
     ImGui::TreePop();
 }
 

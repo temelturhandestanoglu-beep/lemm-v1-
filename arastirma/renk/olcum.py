@@ -13,6 +13,7 @@ korumadan sonra) vardır. Hepsi aynı karedir, birebir hizalı.
 - bantlaşma: girişte yumuşak geçişli bölgelerde, çıktının komşu pikseller arası tam 1/255 basamak oranı
 - HUD: bütün karelerde girişte hiç değişmeyen ve çevresi değişen pikseller; orada çıktı girişten ne kadar farklı
 - titreşim: girişte değişmeyen piksellerde çıktının kareden kareye değişimi
+- hale: girişin güçlü kenarları çevresinde çıktının, girişin 5x5 yerel en küçük..en büyük aralığını aşması
 
 Kullanım: python3 -I olcum.py <klasör> [--json çıktı.json]
 """
@@ -72,6 +73,17 @@ def olc(giris, cikti, statik=None, hud=None):
         g8 = np.round(lg * 255)
         r['giris_bant_basamak_orani'] = float(((np.abs(np.diff(g8, axis=1)) == 1) & yumusak[:, 1:]).sum()
                                               / yumusak[:, 1:].sum())
+    # hale: girişin güçlü kenarları çevresinde, çıktının girişin yerel aralığını (5x5 en küçük..en büyük) aşması
+    from scipy.ndimage import maximum_filter, minimum_filter
+    gy2, gx2 = np.gradient(lg)
+    kenar = binary_dilation(np.hypot(gx2, gy2) > 0.08, iterations=3)
+    if kenar.sum() > 1000:
+        ust, alt = maximum_filter(lg, 5), minimum_filter(lg, 5)
+        asim = (np.maximum(lc - ust, 0) + np.maximum(alt - lc, 0))[kenar] * 255
+        r['hale_ort_255'] = float(asim.mean())
+        r['hale_4ustu_orani'] = float((asim > 4).mean())
+        r['hale_parlak_yan_255'] = float(np.maximum(lc - ust, 0)[kenar].mean() * 255)
+        r['hale_koyu_yan_255'] = float(np.maximum(alt - lc, 0)[kenar].mean() * 255)
     if hud is not None and hud.sum() > 50:
         r['hud_piksel'] = int(hud.sum())
         r['hud_fark_255'] = float(np.abs(cikti - giris).max(-1)[hud].mean() * 255)
@@ -130,6 +142,10 @@ def main():
         if 'bant_basamak_orani' in o:
             print(f"  bantlaşma (1/255 basamak oranı, yumuşak bölge) {o['bant_basamak_orani']:.3f} "
                   f"(giriş {o['giris_bant_basamak_orani']:.3f})")
+        if 'hale_ort_255' in o:
+            print(f"  hale (kenar çevresinde girişin aralığını aşma) ort {o['hale_ort_255']:.2f}/255, 4/255 üstü "
+                  f"{o['hale_4ustu_orani']*100:.1f}% (parlak yan {o['hale_parlak_yan_255']:.2f}, koyu yan "
+                  f"{o['hale_koyu_yan_255']:.2f})")
         if 'hud_fark_255' in o:
             print(f"  HUD pikselleri {int(o['hud_piksel'])}: girişten ortalama fark {o['hud_fark_255']:.1f}/255")
         if sonuc[f'titresim_{ad}_255'] is not None:

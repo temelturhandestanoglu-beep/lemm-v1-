@@ -258,7 +258,7 @@ jobs:
         shell: cmd
         run: >-
           python -m pip install --quiet numpy &&
-          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\lemmylevni2\goruntu_koruma_warp.cpp
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\goruntu_koruma_warp.cpp
           /Fe:"%TEMP%\gk-warp.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib windowscodecs.lib ole32.lib
           && python -I arastirma\renk\warp_karsilastir.py "%TEMP%\gk-warp.exe" "%TEMP%\gk-warp"
       - name: Mochizuki oyun runtime ve Frame Reuse shader derlemesi

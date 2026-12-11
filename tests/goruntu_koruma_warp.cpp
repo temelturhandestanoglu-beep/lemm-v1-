@@ -11,7 +11,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
-#include "../../OptiScaler/dlssnr/amd/GoruntuKoruma.h"
+#include "../OptiScaler/dlssnr/amd/GoruntuKoruma.h"
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
