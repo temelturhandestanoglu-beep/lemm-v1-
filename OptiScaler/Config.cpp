@@ -683,6 +683,10 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiStabilizerStrength.set_from_config(readFloat("DlssNr", "MochizukiStabilizerStrength"));
             MochizukiStabilizerThreshold.set_from_config(readFloat("DlssNr", "MochizukiStabilizerThreshold"));
             NrFoveation.set_from_config(readInt("DlssNr", "Foveation"));
+            LemmyToneFidelity.set_from_config(readFloat("DlssNr", "LemmyToneFidelity"));
+            LemmyColourFidelity.set_from_config(readFloat("DlssNr", "LemmyColourFidelity"));
+            LemmyHudGuard.set_from_config(readFloat("DlssNr", "LemmyHudGuard"));
+            LemmyDither.set_from_config(readBool("DlssNr", "LemmyDither"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
             LegacyFlowCamera.set_from_config(readBool("DlssNr", "LegacyFlowCamera"));
             LegacyFlowEdges.set_from_config(readBool("DlssNr", "LegacyFlowEdges"));
@@ -2098,6 +2102,12 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",
                      GetFloatValue(Instance()->MochizukiStabilizerThreshold.value_for_config()).c_str());
         ini.SetValue("DlssNr", "Foveation", GetIntValue(Instance()->NrFoveation.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyToneFidelity",
+                     GetFloatValue(Instance()->LemmyToneFidelity.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyColourFidelity",
+                     GetFloatValue(Instance()->LemmyColourFidelity.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyHudGuard", GetFloatValue(Instance()->LemmyHudGuard.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyDither", GetBoolValue(Instance()->LemmyDither.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine",
                      GetIntValue(Instance()->LegacyFlowEngine.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowCamera",

@@ -302,8 +302,9 @@ bool DrawDepth(IDirect3DDevice9* device)
 void OnPresent(IDirect3DDevice9* device, IDirect3DSurface9* back)
 {
     auto& s = state;
-    // Tuşlar: Pause/Break = A (yalnız renk), Scroll Lock = B (renk + derinlik). F11 ve F12 kullanılmaz: Call of Duty'de
-    // F12 oyunun kendi ekran görüntüsü tuşu (World at War'da Ctrl+F12 oyunu ana menüye attı).
+    // Tuşlar: Pause/Break = A (yalnız renk), Scroll Lock = B (renk + derinlik + NR çiftleri). F11 ve F12 kullanılmaz:
+    // Call of Duty'de F12 oyunun kendi ekran görüntüsü tuşu (World at War'da Ctrl+F12 oyunu ana menüye attı). World at
+    // War Pause ile duraklama menüsünü açar; orada yalnız Scroll Lock kullanılır.
     static bool seen = false;
     if (!seen)
     {
@@ -315,6 +316,14 @@ void OnPresent(IDirect3DDevice9* device, IDirect3DSurface9* back)
     s.keyDownA = a, s.keyDownB = b;
     if (edgeA || edgeB)
         Log("kare kaydı: %s tuşu algılandı%s", edgeB ? "Scroll Lock" : "Pause", s.active ? " (kayıt zaten sürüyor)" : "");
+    // NR öncesi/sonrası çiftleri: 64-bit taraf (GoruntuKoruma.h) bu olayı görünce sonraki karelerin NR girişini,
+    // NR çıktısını ve ekrana gideni yazar. Olay yalnız kare kaydı sürümünde vardır.
+    static HANDLE pairs = CreateEventW(nullptr, FALSE, FALSE, L"Local\\Lemmylevni-KareKaydi");
+    if (edgeB && !s.active && pairs)
+    {
+        SetEvent(pairs);
+        Log("kare kaydı: NR öncesi/sonrası çiftleri istendi");
+    }
     if (!s.active)
     {
         if ((edgeA || edgeB) && !Start(device, back, edgeB))

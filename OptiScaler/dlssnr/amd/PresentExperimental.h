@@ -13,6 +13,7 @@
 #include <Config.h>
 #include <State.h>
 #include <Logger.h>
+#include "GoruntuKoruma.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
 #include <d3d10.h>
@@ -139,6 +140,8 @@ struct Context
     ComPtr<ID3D12CommandAllocator> allocator2;
     ComPtr<ID3D12GraphicsCommandList> cmd2;
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
+    // Lemmylevni 2.1 image guard and frame pairs (GoruntuKoruma.h), after the stabilizer.
+    std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
     // Foveated NR ([DlssNr] Foveation): the runtime gets a warped copy of the frame and its answer is put back on the
     // full one. The grid is made every frame from the settings; a new one restarts the history.
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
@@ -258,6 +261,8 @@ struct Context
             daniel010->InvalidateHistory();
         if (stabilizer)
             stabilizer->Invalidate();
+        if (koruma)
+            koruma->Invalidate();
         stableLast = false;
         lastFlowValid = false;
     }
@@ -271,6 +276,7 @@ struct Context
         ResetSize();
         mochizuki.reset();
         stabilizer.reset();
+        koruma.reset();
         foveation.reset();
         neuralTimer.reset();
         return true;
@@ -743,6 +749,9 @@ struct Context
             return false;
         }
         heldBack.Reset();
+        if (!koruma)
+            koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
+        koruma->FrameFinished(directory);
         if (serial >= retiredUntil)
         {
             retired[0].Reset();
@@ -993,6 +1002,30 @@ struct Context
         else
             stabilizer->Invalidate();
         stableLast = modified;
+        if (modified)
+        {
+            const auto& cfg = *Config::Instance();
+            AmdPreSr::GoruntuKoruma::Settings guard;
+            guard.tone = cfg.LemmyToneFidelity.value_or_default();
+            guard.colour = cfg.LemmyColourFidelity.value_or_default();
+            guard.hud = cfg.LemmyHudGuard.value_or_default();
+            guard.dither = cfg.LemmyDither.value_or_default();
+            try
+            {
+                result = koruma->Record(cmd.Get(), input.Get(), result, width, height, guard, f.reset,
+                                        format == DXGI_FORMAT_R10G10B10A2_UNORM);
+            }
+            catch (const std::exception& e)
+            {
+                // A guard that cannot run (its shaders, a texture) leaves NR's result as it was; reported once.
+                static bool reported = false;
+                if (!reported)
+                    LOG_ERROR("Lemmylevni image guard off: {}", e.what());
+                reported = true;
+            }
+        }
+        else
+            koruma->Invalidate();
         // Composition uses a separate heap: guide descriptors must remain unchanged.
         // A skipped record is allowed; never reuse an old neural frame.
         Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);

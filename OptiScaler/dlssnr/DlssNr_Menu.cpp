@@ -207,6 +207,41 @@ static void FoveationControls(Config* config)
                "\nCustom takes FoveationCentreWidth/Height, FoveationFalloff and FoveationEdge from the INI.");
 }
 
+// Lemmylevni 2.1: NR without upscaling's image guard (dlssnr/amd/GoruntuKoruma.h). Old games: the frame NR changes
+// is the final image, so its tone, colour and HUD can be checked against the game's own.
+static void GoruntuKorumaControls(Config* config)
+{
+    if (!ImGui::TreeNodeEx("Lemmylevni image guard (old games)", ImGuiTreeNodeFlags_DefaultOpen))
+        return;
+    const auto slider = [](const char* label, CustomOptional<float>& option)
+    {
+        float value = std::clamp(option.value_or_default(), 0.f, 1.f);
+        if (ImGui::SliderFloat(label, &value, 0.f, 1.f, "%.2f"))
+            option = value;
+    };
+    slider("Tone fidelity", config->LemmyToneFidelity);
+    HelpMarker("Puts back the game's own black level and brightness balance where NR moved them, over areas of"
+               "
+about 16 pixels. NR's fine detail and edges stay. 0 off, 1 the game's tone. After NR, before"
+               "
+frame generation. NR without upscaling only.");
+    slider("Colour fidelity", config->LemmyColourFidelity);
+    HelpMarker("The same for colour: saturation and hue NR shifted go back to the game's, NR's detail stays."
+               "
+0 off, 1 the game's colours.");
+    slider("HUD guard", config->LemmyHudGuard);
+    HelpMarker("While the camera moves, pixels that never change are taken for the HUD (map, ammo, text) and"
+               "
+get the game's own pixels back, without NR. Builds up over a few frames of camera motion.");
+    bool dither = config->LemmyDither.value_or_default();
+    if (ImGui::Checkbox("Dither (no banding)", &dither))
+        config->LemmyDither = dither;
+    HelpMarker("Adds invisible noise of half a step before NR's result is rounded to the screen's 8 bits, so"
+               "
+smooth gradients (sky, fog, dark scenes) show no bands.");
+    ImGui::TreePop();
+}
+
 // RenoDX's composition (RenoComposition.h): shared by the three runtimes, drawn in each one's Effect section.
 // danielblnc's Effect strength is its intensity, so its page draws no second slider for it.
 static void RenoCompositionControls(Config* config, bool withIntensity = true)
@@ -1508,6 +1543,7 @@ void RenderMenu(Config* config, float menuResScale)
                                "\ntime, the picture the same but for rounding. RX 9000 only. No rebuild.");
                 }
                 FoveationControls(config);
+                GoruntuKorumaControls(config);
             }
             if (auto section = ScopedCollapsingHeader("Passes##mzsection", ImGuiTreeNodeFlags_DefaultOpen);
                 section.IsHeaderOpen())
@@ -1902,6 +1938,7 @@ void RenderMenu(Config* config, float menuResScale)
             if (ImGui::IsItemDeactivatedAfterEdit())
                 config->AmdNrScale = scale;
             FoveationControls(config);
+            GoruntuKorumaControls(config);
             NeuralPassLine(config, "GPU time the model takes on each frame, all passes together:"
                                    "\ncopying its inputs, waiting for its result and applying it."
                                    "\n\nThe fps is 1000 divided by that time: how many frames per second the"

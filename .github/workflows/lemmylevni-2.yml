@@ -254,6 +254,13 @@ jobs:
           third_party\mochizuki\windows\src\core\nr_frame_reuse.cpp tests\mochizuki_frame_extent.cpp
           /Fe:"%TEMP%\mochizuki-frame-test.exe" /link /LIBPATH:"%VULKAN_SDK%\Lib" vulkan-1.lib delayimp.lib /DELAYLOAD:vulkan-1.dll
           && "%TEMP%\mochizuki-frame-test.exe"
+      - name: Goruntu korumasi (renk/ton sadakati, HUD, dither) WARP uzerinde, islemci karsiligiyla
+        shell: cmd
+        run: >-
+          python -m pip install --quiet numpy &&
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\lemmylevni2\goruntu_koruma_warp.cpp
+          /Fe:"%TEMP%\gk-warp.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib windowscodecs.lib ole32.lib
+          && python -I arastirma\renk\warp_karsilastir.py "%TEMP%\gk-warp.exe" "%TEMP%\gk-warp"
       - name: Mochizuki oyun runtime ve Frame Reuse shader derlemesi
         shell: cmd
         run: call tools\build-mochizuki-runtime.cmd exports\mochizuki-runtime

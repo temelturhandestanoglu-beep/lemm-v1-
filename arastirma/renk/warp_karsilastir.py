@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""GoruntuKoruma.h'nin WARP üstündeki çıktısını işlemci karşılığıyla (koruma_ref.py) karşılaştırır.
+
+Kullanım: python3 -I warp_karsilastir.py <goruntu_koruma_warp.exe> <çalışma klasörü>
+Sentetik, hareket eden bir sahne kurar (geçişler, kenarlar, renkli alanlar, sabit bir HUD kutusu), yapay bir NR kayması
+uygular, exe'yi üç durumda çalıştırır ve sınar:
+  A. ton=1 renk=1: çıktı işlemci karşılığına eşit (en fazla 2/255)
+  B. yalnız dither: çıktı - NR farkı ±0.5/255 içinde (+ FP16 yuvarlaması), ortalaması ~0, gerçekten gürültü var
+  C. yalnız HUD, 12 kare kamera kayarken: HUD yazısında çıktı = oyunun karesi, HUD kutusundan uzakta çıktı = NR
+     (düz alanlar, kayan sahnede değişmese de, HUD sayılmaz)
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import koruma_ref as k  # noqa: E402
+
+W, H = 320, 192
+
+
+def sahne(kayma):
+    y, x = np.mgrid[0:H, 0:W].astype(np.float64)
+    x = x + kayma
+    y = y + kayma * 2 / 3
+    r = 0.5 + 0.45 * np.sin(x / 23.0) * np.cos(y / 31.0)
+    g = np.clip(x / 400.0, 0, 1)
+    b = 0.3 + 0.3 * ((np.floor(x / 16) + np.floor(y / 16)) % 2)
+    img = np.stack([r, g, b], -1)
+    img[(x % 97 < 30) & (y > 120)] = [0.02, 0.02, 0.03]            # koyu bölgeler
+    img[(x % 131 < 20) & (y < 60)] = [0.85, 0.2, 0.15]             # doygun kırmızı
+    img[150:180, 10:90] = [0.95, 0.9, 0.2]                         # HUD kutusu (kaymaz)
+    yazi = img[160:170, 20:80]
+    yazi[:, ::2] = [0.1, 0.1, 0.1]                                 # HUD içinde yazı: ince çizgiler
+    return np.clip(img, 0, 1)
+
+
+def nr_yap(g):
+    lab = k.lab(k.s2l(g))
+    lab[..., 0] = 0.05 + 0.95 * lab[..., 0]
+    lab[..., 1:] *= 1.25
+    lab[..., 2] += 0.02
+    return np.clip(k.l2s(k.unlab(lab)), 0, 1)
+
+
+def q8(x):
+    return np.round(np.clip(x, 0, 1) * 255) / 255
+
+
+def yaz(d, ad, img):
+    rgba = np.concatenate([np.round(np.clip(img, 0, 1) * 255), np.full(img.shape[:2] + (1,), 255)], -1)
+    (d / ad).write_bytes(rgba.astype(np.uint8).tobytes())
+
+
+def oku(d, i):
+    a = np.frombuffer((d / f'cikis-{i:03d}.f16').read_bytes(), dtype=np.float16).reshape(H, W, 4)
+    return a[..., :3].astype(np.float64)
+
+
+def calistir(exe, d, n, ton, renk, hud, dither):
+    for f in d.glob('cikis-*'):
+        f.unlink()
+    r = subprocess.run([exe, str(d), str(W), str(H), str(n), str(ton), str(renk), str(hud), str(dither)],
+                       capture_output=True, text=True)
+    print(r.stdout.strip(), r.stderr.strip())
+    if r.returncode != 0:
+        raise SystemExit(f'exe başarısız ({r.returncode})')
+
+
+def main():
+    exe, d = sys.argv[1], Path(sys.argv[2])
+    d.mkdir(parents=True, exist_ok=True)
+    kareler = [q8(sahne(3 * i)) for i in range(12)]
+    nrler = [q8(nr_yap(g)) for g in kareler]
+    for i, (g, n) in enumerate(zip(kareler, nrler)):
+        yaz(d, f'giris-{i:03d}.rgba', g)
+        yaz(d, f'nr-{i:03d}.rgba', n)
+    hata = []
+
+    calistir(exe, d, 1, 1, 1, 0, 0)
+    gpu = oku(d, 0)
+    ref = k.koru(kareler[0], nrler[0], 1, 1, 0)
+    fark = np.abs(gpu - ref).max(-1) * 255
+    print(f'A. renk+ton sadakati: işlemciyle fark ortalama {fark.mean():.3f}/255, en fazla {fark.max():.3f}/255')
+    if fark.max() > 2.0:
+        hata.append('A: GPU çıktısı işlemci karşılığından 2/255 fazla farklı')
+    dE_once = np.linalg.norm(k.lab(k.s2l(nrler[0])) - k.lab(k.s2l(kareler[0])), axis=-1).mean()
+    dE_sonra = np.linalg.norm(k.lab(k.s2l(np.clip(gpu, 0, 1))) - k.lab(k.s2l(kareler[0])), axis=-1).mean()
+    print(f'   oyuna göre ΔE: NR {dE_once:.4f} -> koruma {dE_sonra:.4f}')
+    if not dE_sonra < dE_once * 0.3:
+        hata.append('A: koruma NR kaymasını yeterince geri çekmedi')
+
+    calistir(exe, d, 1, 0, 0, 0, 1)
+    gpu = oku(d, 0)
+    f = (gpu - nrler[0]) * 255
+    print(f'B. dither: fark ortalama {f.mean():+.3f}, std {f.std():.3f}, aralık [{f.min():.3f}, {f.max():.3f}] (/255)')
+    if not (abs(f.mean()) < 0.05 and 0.2 < f.std() < 0.4 and f.min() > -0.6 and f.max() < 0.6):
+        hata.append('B: dither gürültüsü beklenen aralıkta değil')
+
+    calistir(exe, d, 12, 0, 0, 1, 0)
+    gpu = oku(d, 11)
+    hud = np.zeros((H, W), bool)
+    hud[160:170, 20:80] = True                                     # yazı (her pikseli kenar üstünde)
+    dis = np.ones((H, W), bool)
+    dis[146:184, 6:94] = False
+    fh = np.abs(gpu - kareler[11]).max(-1)[hud] * 255
+    fd = np.abs(gpu - nrler[11]).max(-1)[dis] * 255
+    print(f'C. HUD: kutuda oyunun karesinden fark en fazla {fh.max():.3f}/255; dışarıda NR\'den fark en fazla '
+          f'{fd.max():.3f}/255')
+    if fh.max() > 1.0:
+        hata.append('C: HUD yazısında oyunun karesi geri konmadı')
+    if fd.max() > 1.0:
+        hata.append('C: HUD dışında NR değişti')
+    if hata:
+        print('BAŞARISIZ:\n  ' + '\n  '.join(hata))
+        sys.exit(1)
+    print('WARP karşılaştırması geçti')
+
+
+if __name__ == '__main__':
+    main()
