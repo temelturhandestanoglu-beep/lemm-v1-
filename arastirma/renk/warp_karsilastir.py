@@ -96,7 +96,8 @@ def main():
     gpu = oku(d, 0)
     f = (gpu - nrler[0]) * 255
     print(f'B. dither: fark ortalama {f.mean():+.3f}, std {f.std():.3f}, aralık [{f.min():.3f}, {f.max():.3f}] (/255)')
-    if not (abs(f.mean()) < 0.05 and 0.2 < f.std() < 0.4 and f.min() > -0.6 and f.max() < 0.6):
+    # ±0.5 adım gürültü, artı çıktının FP16 yuvarlaması: 1'e yakın değerlerde FP16 aralığı 2^-11 = 0.125/255.
+    if not (abs(f.mean()) < 0.05 and 0.2 < f.std() < 0.4 and f.min() > -0.5 - 0.13 and f.max() < 0.5 + 0.13):
         hata.append('B: dither gürültüsü beklenen aralıkta değil')
 
     calistir(exe, d, 12, 0, 0, 1, 0)
