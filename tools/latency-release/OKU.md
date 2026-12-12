@@ -1,26 +1,27 @@
-# Lemmylevni 2.1.2 • XeFG E2
+# Lemmylevni 2.1.2 • XeFG E3
 
 Bu sürüm yalnız 32 bit D3D9, DXGI ve OpenGL köprüsü için deneysel bir seçenek ekler. Varsayılan kurulum ve oyun profilleri aynıdır.
 
 - Normal kurulum veya geri dönüş için oyun kapalıyken **KUR.bat** çalıştırın. Aynı API'yi ve mevcut motoru koruyun.
 - Deneysel köprü için **DENEYSEL-KUR.bat** çalıştırın. Oyunda **Insert → Neural / NR → Lemmylevni | XeFG gecikme (deneysel)** bölümünü açın. Ayarlar yalnız o host oturumu boyunca geçerlidir. Host yeniden başlarsa tekrar kapalı gelir.
 - **Asama kaydi** yalnız süre ve durum kaydeder. Tuş, metin veya görüntü saklamaz. Bunu kapatmanız iki deneyi de durdurur.
-- **Uyarlamali giris beklemesi** yalnız tek iş parçacığında gözlenen GetAsyncKeyState veya GetKeyboardState sorgularından hemen önce, boş zaman varsa çalışır. E2 yalnız ölçülen çevrim en az 20 ms ve yanıtta kalan boşluk en az 12 ms olduğunda, istikrarlı bir dizi sonrasında en fazla 0,8 ms bekler. Daha kısa çevrimlerde bekleme yapmaz. Diğer giriş yollarında, menüde, düzensiz karelerde, düşük bekleme payında, dinamik MFG veya algılanan sınırlayıcı varken pasif kalabilir. DirectInput veya Raw Input kullanan bir oyunda gerçek örnekleme anı farklı olabilir.
+- **Uyarlamali giris beklemesi** yalnız tek iş parçacığında gözlenen GetAsyncKeyState veya GetKeyboardState sorgularından hemen önce, boş zaman varsa çalışır. E3 yalnız ölçülen çevrim en az 30 ms ve yanıtta kalan boşluk en az 20 ms olduğunda, istikrarlı bir dizi sonrasında en fazla 0,8 ms bekler. Daha kısa çevrimlerde bekleme yapmaz. Diğer giriş yollarında, menüde, düzensiz karelerde, düşük bekleme payında, dinamik MFG veya algılanan sınırlayıcı varken pasif kalabilir. DirectInput veya Raw Input kullanan bir oyunda gerçek örnekleme anı farklı olabilir.
 - **VRR denemesi** ayrı bir seçenektir. FreeSync'in etkin olduğunu doğrulamaz. Pencereli, tearing destekli zincirde zorlanmış VSync ayarı yoksa interval 0 ister. Yırtılma olabilir. İki deney aynı anda açılamaz.
-- E2 ile ayrı D3D9 kare kaydı vekili birlikte kurulmaz. Standart paketteki kare kaydı seçeneği korunur. Geri dönüşten sonra eski CSV dosyaları kullanıcıya aittir.
+- E3 ile ayrı D3D9 kare kaydı vekili birlikte kurulmaz. Standart paketteki kare kaydı seçeneği korunur. Geri dönüşten sonra eski CSV dosyaları kullanıcıya aittir.
 
-## E2 ve kararlılık
+## E3 ve kararlılık
 
-**Benzetimde/WARP'ta ölçüldü** — E1 denemesinde bazı yük değişimlerinde ek uzun kare aralıkları görüldü. E2 bu nedenle daha dar koşullarda çalışır. 2.130 eşleştirilmiş senaryoda 258 milyon kapalı ve 258 milyon açık kaynak karesi benzetildi. 804 senaryoda bekleme pasif kaldı. Modelde ek uzun aralık sayısı artmadı. Değişken yenilemeli fiziksel ekran bu teste dahil değildir. E1 yerine E2 kullanın.
+**Benzetimde/WARP'ta ölçüldü** — E1 bazı yük değişimlerinde ek uzun aralıklar oluşturdu. E2 ilk 2.130 senaryoyu geçti, ancak ayrıca denenen düzensiz CPU ve NR sıçramalarında 7 ek uzun aralık görüldü. E3 bütün bu senaryoları birlikte denetler. Önceki deneme paketleri yerine E3 kullanın.
+
+E3 için 2.382 senaryoda 510 milyon kapalı ve 510 milyon açık kaynak karesi benzetildi. 1.272 senaryoda bekleme hiç uygulanmadı. Seçilen yüklerde ek uzun aralık sayısı artmadı. 2×–8× çarpan, 50–360 Hz, varsayımsal 0–2 çıkış aralığı kadar erken yanıt, normalde 6 ms NR ve değişen CPU/GPU süreleri kullanıldı. Uzun aralık eşiği nominal çıkış aralığının 1,5 katı. Çıktıların aynı grup içinde eşit aralıklı olduğu varsayılıyor. Sürücü, ekran, gerçek XeFG ve giriş kaynağı bu modeli doğrulamadı. Bu karşılaştırma sabit yenilemeli sunum ve uyarlamalı giriş içindir. VRR için kazanç veya yırtılmasız görüntü garantisi yoktur.
 
 **Kodda doğrulandı** — [26/26 kontrol ile 112 FG ve 30 F5 dosyasının korunması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48988055521) geçti. Standart kurulum 2.1.2 dosyalarını kullanır. Deneysel kurulumun ikili dosyaları farklıdır. Menü seçeneklerini kapatmak için kayıt işaretini kaldırın. Özgün ikili dosyalara dönmek için standart kurulumu kullanın.
 
-**Benzetimde/WARP'ta ölçüldü** — [Windows'ta paralel iki 10 dakikalık koşu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48989166720) tamamlandı.
+**Benzetimde/WARP'ta ölçüldü** — Deneyler aynı bilgisayarda oynanan oyunun yerini tutmaz.
 
-- Köprüde 35.592 kare, 60 mod değişimi, 36 gecikmiş yanıt, 1.136 gerçek bekleme ve sıfır günlük kaybı görüldü. 31.391 kayıt çifti eşleşti. Kayıt kapalı bölümler bu sayının dışında. Windows süreçleri ve boru aktarımı gerçek, ön plan ve XeFG olayları benzetildi.
-- D3D12 WARP üzerinde 257×145 test görüntüsünde 84.544 kare, 10.568 değişim döngüsü ve 3.134.880.952 piksel denetlendi. Açık ve kapalı yollar, 8×8 ile 16×16 blok, geçmiş sıfırlama ve etkin alan değişimleri sınandı. Bu test, fiziksel GPU'da performans ölçmez.
-- [Hata ve süre testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48990104208) 256 iptal sonrası yeniden denemeyi, bilerek taşırılan tamponda kayıt kaybının sayılmasını ve dosya sınırında kapanmayı doğruladı. 2×–8× için ayrı ayrı 3.456.000 zaman örneği ve çarpan başına 3.467 kesinti sınandı. Bu sayı 25 ms nominal çevrimle 24 saatlik model girdisine karşılık gelir.
-- [Kısa WARP karşılaştırmaları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48989166630) HUD, gölge, hale ve zamansal değişim örneklerini de kapsıyor.
+- [Windows'ta paralel iki 10 dakikalık koşu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48990636659) köprüde mod değişimlerini, aralıklı geç yanıtları ve iki işlem arasındaki günlük eşleşmesini sınar. Windows süreçleri ve boru aktarımı gerçek, ön plan ve XeFG olayları benzetildi. D3D12 WARP üzerinde 257×145 görüntüde 8×8 ile 16×16 blok, geçmiş sıfırlama, etkin alan değişimi ve piksel karşılaştırması yapılır.
+- [Hata ve süre testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48990927933) 256 iptal sonrası yeniden denemeyi, taşırılan tamponda kayıt kaybının sayılmasını ve dosya sınırında kapanmayı denetler. 2×–8× için ayrı ayrı 2.592.000 zaman örneği ve çarpan başına 2.600 kesinti sınanır. Bu sayı saniyede 30 kaynak karesi varsayımıyla çarpan başına 24 saatlik model girdisine karşılık gelir.
+- [Kısa WARP karşılaştırmaları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48990636657) HUD, gölge, hale ve zamansal değişim örneklerini de kapsıyor.
 
 **Oyunda doğrulanmadı** — Gerçek oyundaki gecikme kazancı, kare akıcılığı, GPU davranışı ve FreeSync sonucu bilinmiyor.
 
