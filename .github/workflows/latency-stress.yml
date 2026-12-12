@@ -1,0 +1,40 @@
+name: XeFG E2 fault injection and paired replay
+on:
+  push:
+    branches: [work/latency-212]
+    paths: ['tests/latency-stress/**', '.github/workflows/latency-stress.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/latency
+            tests/latency-stress
+      - run: |
+          g++ -Wall -Wextra -std=c++20 -O3 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie tests/latency-stress/Replay.cpp -o replay
+          ASAN_OPTIONS=detect_leaks=1 ./replay
+  recovery:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tests/latency-stress
+            tools/latency
+            tools/dx9-x86
+            OptiScaler/latency
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Cancel, reconnect, overflow and exhaust the recorder
+        shell: cmd
+        run: >-
+          cl /std:c++20 /utf-8 /O2 /MT /EHsc /DWIN32_LEAN_AND_MEAN /DNOMINMAX /DUNICODE /D_UNICODE
+          tests\latency-stress\Faults.cpp /Fe:check.exe /link d3d11.lib dxgi.lib user32.lib
+          /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup && check.exe
