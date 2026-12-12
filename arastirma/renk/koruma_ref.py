@@ -109,12 +109,14 @@ def spatial(frame, answer, shadow=True, halo=True):
         u = np.clip((x - a) / (b - a), 0, 1)
         return u * u * (3 - 2 * u)
     delta = np.zeros_like(y)
+    p = np.pad(y, 2, mode='edge')
+    v = np.lib.stride_tricks.sliding_window_view(p, (5, 5))
+    lo, hi = v.min((-2, -1)), v.max((-2, -1))
     if shadow:
         d = y - z
-        delta += (1-smooth(.055, .18, y))*np.clip(d-np.clip(d, -1/255, 1/255), -2/255, 2/255)
+        weight = (1-smooth(.055, .18, y))*(1-smooth(.035, .08, hi-lo))
+        delta += weight*np.clip(d-np.clip(d, -1/255, 1/255), -2/255, 2/255)
     if halo:
-        p = np.pad(y, 2, mode='edge')
-        v = np.lib.stride_tricks.sliding_window_view(p, (5, 5))
-        lo, hi = v.min((-2, -1)), v.max((-2, -1))
-        delta -= smooth(.08, .20, hi-lo)*(z-np.clip(z, lo-3/255, hi+3/255))*.5
+        excess = z-np.clip(z, lo-3/255, hi+3/255)
+        delta -= smooth(.08, .20, hi-lo)*np.clip(.5*excess, -.5/255, .5/255)
     return np.clip(answer+np.clip(delta, -2/255, 2/255)[..., None], 0, 1)

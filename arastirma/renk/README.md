@@ -28,3 +28,23 @@ Sorun: eski oyunlarda NR açılınca siyah seviyesi, ton eğrisi ve renkler oyun
   NR'den fark 0.125/255; dither aralığı [-0.623, 0.500]/255.
 - Bilinen sınır: düz, kenarsız HUD alanları (tek renk kutu içi) HUD sayılmaz; NR orada kalır. Kayan sahnede kenar boyunca
   hiç değişmeyen uzun düz kenarlar (kusursuz yatay çizgi, yatay dönüş) HUD sanılabilir.
+
+## 2.1.1 deneysel
+
+- Yeni ayarlar 8 bit SDR, ölçeklemesiz NR ile sınırlıdır ve varsayılan kapalıdır.
+- HUD hareket eşiği yarım kod seviyesidir. Maskeyi değişen pikselde aynı karede temizler. Açma, kapama, boyut değişikliği ve sahne kesimi geçmişi geçersiz kılar.
+- Zamansal filtre değişmemiş 5×5 komşulukta, dithering öncesi FP16 geçmişin farkını ±4/255 ile sınırlayıp %85 uygular. İki ek RGBA16F tampon 2560×1440 için toplam 56,25 MiB tutar. HUD geçmişi ayrıca gerekir.
+- Gölge düzeltmesi düşük kontrastta en fazla 2/255 uygulanır. Yerel aralık 0,035 ile 0,08 arasındayken giderek azalır. Hale düzeltmesi yalnız yüksek kontrastta 5×5 giriş aralığının 3/255 dışına taşan parlaklığa en fazla 0,5/255 müdahale eder.
+- 8×8 seçimi grup boyutunu ve enterpolasyon ölçeğini birlikte değiştirir. Varsayılan 16×16 kalır. WARP süresi, derleme ve disk erişimi hariç komut gönderimi, kopyalar ve beklemeyi kapsar. Fiziksel ekran kartının FPS değeri değildir.
+
+### Pozlama ve siyah seviyesi incelemesi
+
+PresentExperimental.h ölçeklemesiz yolda Frame nesnesine oyun pozlama dokusu bağlamaz. LmxxfBackend.cpp GameExposure bu durumda 0 döndürür.
+MochizukiNrRuntime.cpp yalnız pozlama pozitifken beyaz değerini pozlamaya böler. MochizukiRenoKeys.inc varsayılan Codec 2 (Auto), SDR black restore 0 (Auto) ve Neural floor guard açık değerlerini verir.
+MochizukiNrRuntime.cpp Auto değerini 3, Off değerini 0 olarak dönüştürür. nr_renodx.cpp içindeki SDR geri yükleme koşulu codec_mode ve sdr_black_restore değerlerinin ikisinin de sıfırdan farklı olmasını ister.
+SDR (legacy codec) günlük metni tek başına Classic seçildiğini göstermez. Yeni kod pozlamayı, codec seçimini ve model girişini değiştirmez.
+
+### Doğrulama
+
+WARP testinde çift boyutlu blok karşılaştırması, tek seviyelik değişim, maske bırakma, 5×5 alan sınırı, sahne sıfırlama, karanlık dokuda ayrıntı koruma ve hale sınırı denetlenir.
+Yapay bozulmalara karşı işlemci testleri gerçek oyun ve fiziksel GPU kabulünün yerini tutmaz.

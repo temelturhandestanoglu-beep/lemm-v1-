@@ -123,19 +123,21 @@ groupshared float gS[256];
  if(flags&192){
   float3 luma=float3(.2126,.7152,.0722);
   float y=dot(f,luma),z=dot(e,luma);
+  // Use the same source range for both gates. Do not flatten dark texture.
+  float lo=y,hi=y;
+  [unroll]for(int j=-2;j<=2;++j)[unroll]for(int i=-2;i<=2;++i){
+   int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
+   float v=dot(frame.Load(int3(q,0)).rgb,luma);lo=min(lo,v);hi=max(hi,v);
+  }
   float correction=0;
   if(flags&64){
    float drift=y-z;
-   correction=(1-smoothstep(.055,.18,y))*clamp(drift-clamp(drift,-1./255,1./255),-2./255,2./255);
+   float weight=(1-smoothstep(.055,.18,y))*(1-smoothstep(.035,.08,hi-lo));
+   correction=weight*clamp(drift-clamp(drift,-1./255,1./255),-2./255,2./255);
   }
   if(flags&128){
-   float lo=y,hi=y;
-   [unroll]for(int j=-2;j<=2;++j)[unroll]for(int i=-2;i<=2;++i){
-    int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
-    float v=dot(frame.Load(int3(q,0)).rgb,luma);lo=min(lo,v);hi=max(hi,v);
-   }
    float excess=z-clamp(z,lo-3./255,hi+3./255);
-   correction-=smoothstep(.08,.20,hi-lo)*excess*.5;
+   correction-=smoothstep(.08,.20,hi-lo)*clamp(excess*.5,-.5/255,.5/255);
   }
   e=saturate(e+clamp(correction,-2./255,2./255));
  }
@@ -543,7 +545,7 @@ class GoruntuKoruma
         const bool hudOn = s.hud > 0 || s.temporal || dump;
         const bool hudReset = invalid.exchange(false) || !hudHistory || reset || last.temporal != s.temporal ||
                               last.tone != s.tone || last.colour != s.colour || last.hud != s.hud ||
-                              last.shadow != s.shadow || last.halo != s.halo;
+                              last.shadow != s.shadow || last.halo != s.halo || last.dither != s.dither;
         last = s;
         hudHistory = hudOn;
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);

@@ -150,7 +150,42 @@ def main():
     expected = k.spatial(g, a)
     assert np.abs(oku(d, 0)-expected).max() < .2/255
     assert abs(oku(d, 0)[40, 40, 0]*255 - 6) < .2
-    assert abs(oku(d, 0)[40, 160, 0]*255 - 202) < .2
+    assert abs(oku(d, 0)[40, 160, 0]*255 - 203.5) < .2
+    # A dark, textured region must keep its NR detail even when shadow protection is enabled.
+    g[:, ::2] = 40/255
+    g[:, 1::2] = 8/255
+    a = g + 6/255
+    yaz(d, 'giris-000.rgba', g)
+    yaz(d, 'nr-000.rgba', a)
+    calistir(exe, d, 1, 0, 0, 0, 0, 4)
+    assert np.max(np.abs(oku(d, 0)-a)) < .2/255
+    # HUD text changes by exactly one code after the mask has reached full confidence.
+    for i in range(11):
+        g = q8(sahne(i*3))
+        if i == 10:
+            g[160:170, 20:80] += 1/255
+        yaz(d, f'giris-{i:03d}.rgba', g)
+        yaz(d, f'nr-{i:03d}.rgba', np.full_like(g, .4))
+    calistir(exe, d, 11, 0, 0, 1, 0)
+    assert abs(oku(d, 9)[164, 40, 0]-26/255) < 1/255
+    assert abs(oku(d, 10)[164, 40, 0]-.4) < 1/255
+    # Alternate a small pulse on a stationary frame. Reject history after a cut.
+    for i in range(32):
+        yaz(d, f'giris-{i:03d}.rgba', np.full_like(g, .4))
+        yaz(d, f'nr-{i:03d}.rgba', np.full_like(g, (100 + 4*(i%2))/255))
+    calistir(exe, d, 32, 0, 0, 0, 0, 2)
+    levels = np.array([oku(d, i)[20, 20, 0]*255 for i in range(32)])
+    assert np.abs(np.diff(levels)).mean() < .5
+    assert levels[-1] > 101
+    # 1440p software benchmark. Warm up once per process. The timer excludes disk and shader compilation.
+    W, H = 2560, 1440
+    for name, img in [('giris', kareler[0]), ('nr', nrler[0])]:
+        yaz(d, name+'-000.rgba', np.tile(img, (8, 8, 1))[:H])
+        for i in range(1, 4):
+            (d / f'{name}-{i:03d}.rgba').write_bytes((d / (name+'-000.rgba')).read_bytes())
+    for mode in [0, 1, 1, 0]:
+        calistir(exe, d, 4, 1, 1, 0, 0, mode)
+        assert np.isfinite(oku(d, 3)).all()
     print('D. 8x8, temporal, one-code motion, reset, shadows and halos OK')
     if hata:
         print('BAŞARISIZ:\n  ' + '\n  '.join(hata))
