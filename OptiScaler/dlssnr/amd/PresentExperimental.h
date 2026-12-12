@@ -1010,6 +1010,14 @@ struct Context
             guard.colour = cfg.LemmyColourFidelity.value_or_default();
             guard.hud = cfg.LemmyHudGuard.value_or_default();
             guard.dither = cfg.LemmyDither.value_or_default();
+            // The experimental gates compare 8-bit SDR code values. Leave 10-bit and float paths alone.
+            if (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM)
+            {
+                guard.temporal = cfg.LemmyGuardTemporal.value_or_default();
+                guard.shadow = cfg.LemmyGuardShadow.value_or_default();
+                guard.halo = cfg.LemmyGuardHalo.value_or_default();
+                guard.fine = cfg.LemmyGuardFine.value_or_default();
+            }
             try
             {
                 result = koruma->Record(cmd.Get(), input.Get(), result, width, height, guard, f.reset,

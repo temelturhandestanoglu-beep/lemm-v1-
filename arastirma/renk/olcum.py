@@ -104,7 +104,7 @@ def main():
         sabit = np.ones(G[0].shape[:2], bool)
         degisen = []
         for a, b in zip(G, G[1:]):
-            d = np.abs(a - b).max(-1) >= 1 / 255
+            d = np.abs(a - b).max(-1) >= .5 / 255
             sabit &= ~d
             degisen.append(d.mean())
         if np.mean(degisen) > 0.3:
@@ -117,7 +117,7 @@ def main():
     for ad, X in (('nr', N), ('cikis', C)):
         t = []
         for i in range(1, len(G)):
-            sab = np.abs(G[i] - G[i - 1]).max(-1) < 1 / 255
+            sab = np.abs(G[i] - G[i - 1]).max(-1) < .5 / 255
             if sab.sum() > 1000:
                 t.append(float(np.abs(X[i] - X[i - 1]).max(-1)[sab].mean() * 255))
         sonuc[f'titresim_{ad}_255'] = float(np.mean(t)) if t else None

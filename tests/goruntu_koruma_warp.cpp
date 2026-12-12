@@ -1,3 +1,4 @@
+#include <chrono>
 // Lemmylevni 2.1: GoruntuKoruma.h's shaders run on WARP (D3D12's software device), frame by frame, as Context::Frame
 // records them. Inputs and outputs are raw files; arastirma/renk/warp_karsilastir.py makes the inputs and checks the
 // outputs against the CPU reference (koruma_ref.py).
@@ -111,6 +112,12 @@ int main(int argc, char** argv)
     s.colour = float(std::atof(argv[6]));
     s.hud = float(std::atof(argv[7]));
     s.dither = std::atoi(argv[8]) != 0;
+    const int mode = argc > 9 ? std::atoi(argv[9]) : 0;
+    s.fine = (mode & 1) != 0;
+    s.temporal = (mode & 2) != 0;
+    s.shadow = (mode & 4) != 0;
+    s.halo = (mode & 8) != 0;
+    double elapsed = 0;
     Gpu g;
     ComPtr<IDXGIFactory4> factory;
     Check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)), "CreateDXGIFactory1");
@@ -179,7 +186,7 @@ int main(int argc, char** argv)
         ID3D12Resource* result = nullptr;
         try
         {
-            result = guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), w, h, s, i == 0, false);
+            result = guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), w, h, s, i == 0 || ((mode & 16) && i == 3), false);
         }
         catch (const std::exception& e)
         {
@@ -203,8 +210,11 @@ int main(int argc, char** argv)
         Barrier(g.cmd.Get(), result, D3D12_RESOURCE_STATE_COPY_SOURCE, resultState);
         Check(g.cmd->Close(), "Close");
         ID3D12CommandList* lists[] = { g.cmd.Get() };
+        const auto start = std::chrono::steady_clock::now();
         g.queue->ExecuteCommandLists(1, lists);
         g.Wait();
+        if (i > 0)
+            elapsed += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         Check(g.device->GetDeviceRemovedReason(), "device removed");
         unsigned char* data = nullptr;
         Check(readback->Map(0, nullptr, reinterpret_cast<void**>(&data)), "Map readback");
@@ -214,6 +224,8 @@ int main(int argc, char** argv)
         const D3D12_RANGE none { 0, 0 };
         readback->Unmap(0, &none);
     }
+    if (frames > 1)
+        std::printf("WARP submit+copies+wait mode=%d mean_ms=%.4f\n", mode, elapsed / (frames - 1));
     // Everything off: the result itself, nothing recorded.
     Check(g.allocator->Reset(), "Allocator reset");
     Check(g.cmd->Reset(g.allocator.Get(), nullptr), "List reset");

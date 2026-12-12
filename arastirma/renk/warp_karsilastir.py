@@ -59,10 +59,10 @@ def oku(d, i):
     return a[..., :3].astype(np.float64)
 
 
-def calistir(exe, d, n, ton, renk, hud, dither):
+def calistir(exe, d, n, ton, renk, hud, dither, mode=0):
     for f in d.glob('cikis-*'):
         f.unlink()
-    r = subprocess.run([exe, str(d), str(W), str(H), str(n), str(ton), str(renk), str(hud), str(dither)],
+    r = subprocess.run([exe, str(d), str(W), str(H), str(n), str(ton), str(renk), str(hud), str(dither), str(mode)],
                        capture_output=True, text=True)
     print(r.stdout.strip(), r.stderr.strip())
     if r.returncode != 0:
@@ -70,6 +70,7 @@ def calistir(exe, d, n, ton, renk, hud, dither):
 
 
 def main():
+    global W, H
     exe, d = sys.argv[1], Path(sys.argv[2])
     d.mkdir(parents=True, exist_ok=True)
     kareler = [q8(sahne(3 * i)) for i in range(12)]
@@ -114,6 +115,43 @@ def main():
         hata.append('C: HUD yazısında oyunun karesi geri konmadı')
     if fd.max() > 1.0:
         hata.append('C: HUD dışında NR değişti')
+    # Odd edges and non-uniform colour. Compare both block sizes on identical inputs.
+    W, H = 323, 193
+    g = q8(sahne(0))
+    a = q8(nr_yap(g))
+    for i in range(9):
+        yaz(d, f'giris-{i:03d}.rgba', g)
+        yaz(d, f'nr-{i:03d}.rgba', a)
+    for mode in [0, 1, 1, 0]:
+        k.BS = 8 if mode else 16
+        calistir(exe, d, 9, 1, 1, 0, 0, mode)
+        assert np.max(np.abs(oku(d, 8) - k.koru(g, a, 1, 1, 0))) < 2/255
+    k.BS = 16
+    # The guard must back off on the very first code change, even without camera motion.
+    for i in range(4):
+        g = np.full((H, W, 3), 80/255)
+        if i >= 2:
+            g[40, 40] += 1/255
+        yaz(d, f'giris-{i:03d}.rgba', g)
+        yaz(d, f'nr-{i:03d}.rgba', np.full_like(g, (80 + i*3)/255))
+    calistir(exe, d, 4, 0, 0, 0, 0, 18)
+    assert abs(oku(d, 1)[40, 40, 0]*255 - 80.45) < .2
+    assert abs(oku(d, 2)[42, 42, 0]*255 - 86) < .2
+    assert abs(oku(d, 2)[43, 43, 0]*255 - 82.6) < .2
+    assert abs(oku(d, 3)[43, 43, 0]*255 - 89) < .2
+    g = np.full((H, W, 3), 12/255)
+    g[:, 160:] = 190/255
+    a = g.copy()
+    a[:, :80] -= 8/255
+    a[:, 160] += 14/255
+    yaz(d, 'giris-000.rgba', g)
+    yaz(d, 'nr-000.rgba', a)
+    calistir(exe, d, 1, 0, 0, 0, 0, 12)
+    expected = k.spatial(g, a)
+    assert np.abs(oku(d, 0)-expected).max() < .2/255
+    assert abs(oku(d, 0)[40, 40, 0]*255 - 6) < .2
+    assert abs(oku(d, 0)[40, 160, 0]*255 - 202) < .2
+    print('D. 8x8, temporal, one-code motion, reset, shadows and halos OK')
     if hata:
         print('BAŞARISIZ:\n  ' + '\n  '.join(hata))
         sys.exit(1)

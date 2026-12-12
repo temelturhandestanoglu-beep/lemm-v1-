@@ -498,6 +498,10 @@ class Config
     CustomOptional<float> LemmyToneFidelity { 0.0f };
     CustomOptional<float> LemmyColourFidelity { 0.0f };
     CustomOptional<float> LemmyHudGuard { 0.0f };
+    CustomOptional<bool> LemmyGuardTemporal { false };
+    CustomOptional<bool> LemmyGuardShadow { false };
+    CustomOptional<bool> LemmyGuardHalo { false };
+    CustomOptional<bool> LemmyGuardFine { false };
     CustomOptional<bool> LemmyDither { false };
     // Lemmylevni 2.0: the motion engine of NR without upscaling's guides. 0 FidelityFX Optical Flow (OpenNR's), 1 F5
     // (legacy_motion/). The four switches tune F5 only.

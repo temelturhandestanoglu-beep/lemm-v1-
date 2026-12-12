@@ -91,14 +91,30 @@ def koru(orig, nr, ton=1.0, renk=1.0, dither_levels=255, sigma=0.1):
 
 
 def hud_maske(onceki_maske, orig, onceki, hareket_var):
-    """Kamera hareket ederken: değişen piksel -0.5, değişmeyen ve kenarda olan +1/8, düz ve değişmeyen aynen kalır."""
-    if not hareket_var:
-        return onceki_maske
-    changed = np.abs(orig - onceki).max(-1) >= 1 / 255
+    """Kamera hareket ederken: değişen piksel sıfırlanır, değişmeyen ve kenarda olan +1/8, düz ve değişmeyen aynen kalır."""
+    changed = np.abs(orig - onceki).max(-1) >= .5 / 255
     p = np.pad(orig, ((1, 1), (1, 1), (0, 0)), mode='edge')
     e = np.zeros(orig.shape[:2])
     for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         n = p[1 + dy:1 + dy + orig.shape[0], 1 + dx:1 + dx + orig.shape[1]]
         e = np.maximum(e, np.abs(n - orig).max(-1))
-    return np.where(changed, np.maximum(0, onceki_maske - 0.5),
-                    np.where(e >= 6 / 255, np.minimum(1, onceki_maske + 1 / 8), onceki_maske))
+    return np.where(changed, 0.0,
+                    np.where(hareket_var & (e >= 5.5 / 255), np.minimum(1, onceki_maske + 1 / 8), onceki_maske))
+
+
+def spatial(frame, answer, shadow=True, halo=True):
+    """Bounded SDR shadow and edge corrections, before temporal filtering."""
+    y, z = (x @ np.array([.2126, .7152, .0722]) for x in (frame, answer))
+    def smooth(a, b, x):
+        u = np.clip((x - a) / (b - a), 0, 1)
+        return u * u * (3 - 2 * u)
+    delta = np.zeros_like(y)
+    if shadow:
+        d = y - z
+        delta += (1-smooth(.055, .18, y))*np.clip(d-np.clip(d, -1/255, 1/255), -2/255, 2/255)
+    if halo:
+        p = np.pad(y, 2, mode='edge')
+        v = np.lib.stride_tricks.sliding_window_view(p, (5, 5))
+        lo, hi = v.min((-2, -1)), v.max((-2, -1))
+        delta -= smooth(.08, .20, hi-lo)*(z-np.clip(z, lo-3/255, hi+3/255))*.5
+    return np.clip(answer+np.clip(delta, -2/255, 2/255)[..., None], 0, 1)

@@ -45,10 +45,12 @@ inline constexpr char GoruntuKorumaShader[] = R"(
 Texture2D<float4> frame:register(t0);Texture2D<float4> answer:register(t1);Texture2D<float4> previous:register(t2);
 Texture2D<float4> blockFrame:register(t3);Texture2D<float4> blockAnswer:register(t4);Texture2D<float> maskIn:register(t5);
 Texture2D<float> share:register(t6);
+Texture2D<float4> historyIn:register(t7);
+RWTexture2D<float4> historyOut:register(u7);
 RWTexture2D<float4> blockFrameW:register(u0);RWTexture2D<float4> blockAnswerW:register(u1);RWTexture2D<float> shareW:register(u2);
 RWTexture2D<float4> output:register(u3);RWTexture2D<float> maskOut:register(u4);RWTexture2D<float4> previousW:register(u5);
 RWTexture2D<float4> answerCopy:register(u6);
-cbuffer Params:register(b0){uint w,h,bw,bh;float tone,colour,hud,sigma;uint flags,frameIndex,pad0,pad1;}
+cbuffer Params:register(b0){uint w,h,bw,bh;float tone,colour,hud,sigma;uint flags,frameIndex,blockSize,pad1;}
 float3 S2L(float3 c){c=saturate(c);return c<=.04045?c/12.92:pow((c+.055)/1.055,2.4);}
 float3 L2S(float3 c){c=saturate(c);return c<=.0031308?c*12.92:1.055*pow(c,1/2.4)-.055;}
 float Cbrt(float x){return x<0?-pow(-x,1./3):pow(x,1./3);}
@@ -63,16 +65,18 @@ float3 Unlab(float3 c){
  l*=l*l;m*=m*m;s*=s*s;
  return float3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,
   -.0041960863*l-.7034186147*m+1.7076147010*s);}
-bool Changed(uint2 p){return any(abs(frame.Load(int3(p,0)).rgb-previous.Load(int3(p,0)).rgb)>=1./255);}
+bool Changed(uint2 p){return any(abs(frame.Load(int3(p,0)).rgb-previous.Load(int3(p,0)).rgb)>=.5/255);}
 groupshared float4 gF[256];groupshared float4 gA[256];
-[numthreads(16,16,1)]void Blocks(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){
+void Reduce(uint3 g,uint t,uint3 id,uint halfCount){
  bool inside=id.x<w&&id.y<h;
  gF[t]=inside?float4(Lab(S2L(frame.Load(int3(id.xy,0)).rgb)),Changed(id.xy)?1:0):0;
  gA[t]=inside?float4(Lab(S2L(answer.Load(int3(id.xy,0)).rgb)),1):0;
  GroupMemoryBarrierWithGroupSync();
- [unroll]for(uint s=128;s>0;s>>=1){if(t<s){gF[t]+=gF[t+s];gA[t]+=gA[t+s];}GroupMemoryBarrierWithGroupSync();}
+ [unroll]for(uint s=halfCount;s>0;s>>=1){if(t<s){gF[t]+=gF[t+s];gA[t]+=gA[t+s];}GroupMemoryBarrierWithGroupSync();}
  if(t==0){float n=max(gA[0].w,1);blockFrameW[g.xy]=gF[0]/n;blockAnswerW[g.xy]=float4(gA[0].xyz/n,n);}
 }
+[numthreads(16,16,1)]void Blocks(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){Reduce(g,t,id,128);}
+[numthreads(8,8,1)]void Blocks8(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){Reduce(g,t,id,32);}
 groupshared float gS[256];
 [numthreads(16,16,1)]void Share(uint t:SV_GroupIndex){
  float s=0;for(uint i=t;i<bw*bh;i+=256){uint2 b=uint2(i%bw,i/bw);s+=blockFrame.Load(int3(b,0)).w>.25?1:0;}
@@ -87,7 +91,7 @@ groupshared float gS[256];
  float3 lf=S2L(f),la=S2L(a.rgb),res=la;
  if(flags&1){
   float3 Lf=Lab(lf),La=Lab(la);
-  float2 b=(float2(id.xy)+.5)/16-.5;int2 b0=int2(floor(b));float2 tt=b-b0;
+  float2 b=(float2(id.xy)+.5)/blockSize-.5;int2 b0=int2(floor(b));float2 tt=b-b0;
   float3 d=0;float ws=0;
   [unroll]for(int j=0;j<2;++j)[unroll]for(int i=0;i<2;++i){
    int2 q=clamp(b0+int2(i,j),0,int2(bw-1,bh-1));float4 bf=blockFrame.Load(int3(q,0));
@@ -100,20 +104,53 @@ groupshared float gS[256];
   float m=maskIn.Load(int3(id.xy,0));
   bool moving=share.Load(int3(0,0,0))>.3;
   if(flags&8)m=0;
+  else if(Changed(id.xy))m=0;
   else if(moving){
    // Only a still pixel on an edge counts: flat areas (sky, a plain wall) stay the same between frames as well.
    float e=0;int2 p=int2(id.xy);
    [unroll]for(int k=0;k<4;++k){int2 o=k==0?int2(1,0):k==1?int2(-1,0):k==2?int2(0,1):int2(0,-1);
     float3 n=frame.Load(int3(clamp(p+o,0,int2(w-1,h-1)),0)).rgb;e=max(e,max(abs(n.r-f.r),max(abs(n.g-f.g),abs(n.b-f.b))));}
-   m=Changed(id.xy)?max(m-.5,0):e>=6./255?min(m+.125,1):m;}
+   m=e>=5.5/255?min(m+.125,1):m;}
   maskOut[id.xy]=m;
   float wide=m;
-  if(!(flags&8))[unroll]for(int j=-1;j<=1;++j)[unroll]for(int i=-1;i<=1;++i)
+  if(!(flags&8)&&!Changed(id.xy))[unroll]for(int j=-1;j<=1;++j)[unroll]for(int i=-1;i<=1;++i)
    wide=max(wide,maskIn.Load(int3(clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1)),0)));
   res=lerp(res,lf,hud*smoothstep(.5,1,wide));
   previousW[id.xy]=float4(f,1);
  }
  float3 e=L2S(res);
+ // SDR only. Preserve small residuals. Limit the total spatial correction to two codes.
+ if(flags&192){
+  float3 luma=float3(.2126,.7152,.0722);
+  float y=dot(f,luma),z=dot(e,luma);
+  float correction=0;
+  if(flags&64){
+   float drift=y-z;
+   correction=(1-smoothstep(.055,.18,y))*clamp(drift-clamp(drift,-1./255,1./255),-2./255,2./255);
+  }
+  if(flags&128){
+   float lo=y,hi=y;
+   [unroll]for(int j=-2;j<=2;++j)[unroll]for(int i=-2;i<=2;++i){
+    int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
+    float v=dot(frame.Load(int3(q,0)).rgb,luma);lo=min(lo,v);hi=max(hi,v);
+   }
+   float excess=z-clamp(z,lo-3./255,hi+3./255);
+   correction-=smoothstep(.08,.20,hi-lo)*excess*.5;
+  }
+  e=saturate(e+clamp(correction,-2./255,2./255));
+ }
+ // Filter only unchanged neighborhoods. Never feed dither into the next frame.
+ if(flags&256){
+  if(!(flags&8)){
+   bool still=true;
+   [unroll]for(int j=-2;j<=2;++j)[unroll]for(int i=-2;i<=2;++i){
+    int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
+    still=still&&!Changed(q);
+   }
+   if(still)e+=.85*clamp(historyIn.Load(int3(id.xy,0)).rgb-e,-4./255,4./255);
+  }
+  historyOut[id.xy]=float4(e,1);
+ }
  if(flags&2){
   float n=frac(52.9829189*frac(.06711056*id.x+.00583715*id.y));
   e+=(n-.5)/((flags&32)?1023.:255.);
@@ -125,24 +162,26 @@ groupshared float gS[256];
 class GoruntuKoruma
 {
     using Resource = Microsoft::WRL::ComPtr<ID3D12Resource>;
-    static constexpr UINT kSets = 8, kViews = 14, kBlock = 16;
+    static constexpr UINT kSets = 8, kViews = 16;
 
   public:
     static constexpr UINT kDumpFrames = 4;
     struct Settings
     {
         float tone = 0, colour = 0, hud = 0;
-        bool dither = false;
-        bool Any() const { return tone > 0 || colour > 0 || hud > 0 || dither; }
+        bool dither = false, temporal = false, shadow = false, halo = false, fine = false;
+        bool Any() const { return tone > 0 || colour > 0 || hud > 0 || dither || temporal || shadow || halo; }
     };
 
   private:
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, shares, apply;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, blocks8, shares, apply;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
-    Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], answerCopy;
-    Resource retired[kSets][9];
+    Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], answerCopy, history[2];
+    Settings last {};
+    UINT blockSize = 16;
+    Resource retired[kSets][11];
     UINT current = 0, set = 0, idle = 0, frameIndex = 0, width = 0, height = 0;
     bool hudHistory = false;
     bool broken = false;
@@ -215,8 +254,8 @@ class GoruntuKoruma
     }
     void Build()
     {
-        D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 7, 0, 0, 0 },
-                                             { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 7, 0, 0, 7 } };
+        D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 8, 0, 0, 0 },
+                                             { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 8, 0, 0, 8 } };
         D3D12_ROOT_PARAMETER params[2] {};
         params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         params[0].DescriptorTable = { 2, ranges };
@@ -237,13 +276,13 @@ class GoruntuKoruma
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
     }
-    void Size(UINT w, UINT h)
+    void Size(UINT w, UINT h, UINT kBlock)
     {
-        if (output && width == w && height == h)
+        if (output && width == w && height == h && blockSize == kBlock)
             return;
         auto& r = retired[set];
         Resource* all[] = { &blockFrame, &blockAnswer, &share,       &output,    &mask[0],
-                            &mask[1],    &previous[0], &previous[1], &answerCopy };
+                            &mask[1],    &previous[0], &previous[1], &answerCopy, &history[0], &history[1] };
         for (size_t i = 0; i < std::size(all); ++i)
             r[i] = std::move(*all[i]);
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
@@ -251,6 +290,7 @@ class GoruntuKoruma
         blockAnswer = Make(bw, bh, DXGI_FORMAT_R32G32B32A32_FLOAT);
         share = Make(1, 1, DXGI_FORMAT_R32_FLOAT);
         output = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
+        blockSize = kBlock;
         width = w;
         height = h;
         hudHistory = false;
@@ -457,9 +497,11 @@ class GoruntuKoruma
         const bool dump = dumpLeft > 0;
         if (broken || (!s.Any() && !dump))
         {
+            hudHistory = false;
             Idle();
             return result;
         }
+        const UINT kBlock = s.fine ? 8 : 16;
         // Everything that can fail comes before the first command: a failure leaves the list as it was.
         try
         {
@@ -467,8 +509,15 @@ class GoruntuKoruma
                 Build();
             for (auto& r : retired[set])
                 r.Reset();
-            Size(w, h);
-            if (s.hud > 0 || dump)
+            if (s.fine && !blocks8)
+                blocks8 = Compile("Blocks8", "Lemmylevni image guard: fine blocks");
+            Size(w, h, kBlock);
+            if (s.temporal && !history[0])
+            {
+                history[0] = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
+                history[1] = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
+            }
+            if (s.hud > 0 || s.temporal || dump)
                 EnsureHud();
             if (dump && !answerCopy)
                 answerCopy = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
@@ -491,8 +540,12 @@ class GoruntuKoruma
             dumpLeft = 0;
             throw;
         }
-        const bool hudOn = s.hud > 0 || dump;
-        const bool hudReset = !hudHistory || invalid.exchange(false) || reset;
+        const bool hudOn = s.hud > 0 || s.temporal || dump;
+        const bool hudReset = invalid.exchange(false) || !hudHistory || reset || last.temporal != s.temporal ||
+                              last.tone != s.tone || last.colour != s.colour || last.hud != s.hud ||
+                              last.shadow != s.shadow || last.halo != s.halo;
+        last = s;
+        hudHistory = hudOn;
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
@@ -529,6 +582,7 @@ class GoruntuKoruma
         srv(blockAnswer.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
         srv(maskIn, DXGI_FORMAT_R16_FLOAT);
         srv(share.Get(), DXGI_FORMAT_R32_FLOAT);
+        srv(s.temporal ? history[current].Get() : nullptr, DXGI_FORMAT_R16G16B16A16_FLOAT);
         uav(blockFrame.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
         uav(blockAnswer.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
         uav(share.Get(), DXGI_FORMAT_R32_FLOAT);
@@ -536,10 +590,13 @@ class GoruntuKoruma
         uav(maskNext, DXGI_FORMAT_R16_FLOAT);
         uav(prevNext, DXGI_FORMAT_R8G8B8A8_UNORM);
         uav(answerCopy.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
+        auto* nextHistory = s.temporal ? history[1 - current].Get() : nullptr;
+        uav(nextHistory, DXGI_FORMAT_R16G16B16A16_FLOAT);
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
         // A frame pair only reads: the guard's own parts stay as the settings have them.
         const UINT flags = (s.tone > 0 || s.colour > 0 ? 1u : 0u) | (s.dither ? 2u : 0u) | (hudOn ? 4u : 0u) |
-                           (hudOn && hudReset ? 8u : 0u) | (dump ? 16u : 0u) | (bits10 ? 32u : 0u);
+                           (hudOn && hudReset ? 8u : 0u) | (dump ? 16u : 0u) | (bits10 ? 32u : 0u) |
+                           (s.shadow ? 64u : 0u) | (s.halo ? 128u : 0u) | (s.temporal ? 256u : 0u);
         struct
         {
             UINT w, h, bw, bh;
@@ -555,7 +612,7 @@ class GoruntuKoruma
               .1f,
               flags,
               frameIndex++,
-              0,
+              kBlock,
               0 };
         static_assert(sizeof(k) == 12 * sizeof(UINT));
         const auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
@@ -567,7 +624,7 @@ class GoruntuKoruma
         Barrier(c, blockFrame.Get(), kRead, write);
         Barrier(c, blockAnswer.Get(), kRead, write);
         Barrier(c, share.Get(), kRead, write);
-        c->SetPipelineState(blocks.Get());
+        c->SetPipelineState(s.fine ? blocks8.Get() : blocks.Get());
         c->Dispatch(bw, bh, 1);
         // The share pass reads the block means as a texture (no typed UAV load of RGBA32F).
         Barrier(c, blockFrame.Get(), write, kRead);
@@ -583,8 +640,12 @@ class GoruntuKoruma
         }
         if (dump)
             Barrier(c, answerCopy.Get(), kRead, write);
+        if (nextHistory)
+            Barrier(c, nextHistory, kRead, write);
         c->SetPipelineState(apply.Get());
         c->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
+        if (nextHistory)
+            Barrier(c, nextHistory, write, kRead);
         Barrier(c, output.Get(), write, kRead);
         if (hudOn)
         {
@@ -630,7 +691,7 @@ class GoruntuKoruma
         if (output && ++idle > kSets)
         {
             Resource* all[] = { &blockFrame, &blockAnswer, &share,       &output,    &mask[0],
-                                &mask[1],    &previous[0], &previous[1], &answerCopy };
+                                &mask[1],    &previous[0], &previous[1], &answerCopy, &history[0], &history[1] };
             for (auto* r : all)
                 r->Reset();
             for (auto& s : retired)

@@ -1,4 +1,18 @@
-# Lemmylevni 2.1.0 (deneysel, OpenNR 0.7.2 tabanı)
+# Lemmylevni 2.1.1 (deneysel, OpenNR 0.7.2 tabanı)
+
+## 2.1.1 deneysel görüntü ayarları
+
+Insert → DLSS Neural Rendering → Lemmylevni görüntü koruması. Yeni seçenekler kapalı gelir.
+Yalnız 8 bit SDR ve ölçeklemesiz NR yolunda çalışır. Oyun yeniden başlatılmadan değiştirilebilir.
+
+- Sabit bölgelerde titreşim azaltma, çevredeki 5×5 piksel değişmediyse önceki sonucu sınırlı oranda kullanır. Sahne kesiminde ve koruma ayarı değiştiğinde geçmiş sıfırlanır.
+- Gölge ayrıntılarını koru, koyu alanlarda oyundan sapmayı en fazla iki seviye azaltır. Kaybolmuş ayrıntıyı yeniden üretemez.
+- Kenar halelerini azalt, yüksek kontrastlı kenarlarda yerel parlaklık aralığının dışına taşan değerleri yumuşatır.
+- İnce ton ve renk blokları, 16×16 yerine 8×8 kullanır. Ton veya renk sadakati açıkken karşılaştırın.
+- HUD artık tek seviyelik 8 bit değişimleri algılar. Değişen piksel eski HUD maskesinden hemen çıkar.
+
+Önerilen başlangıç ayarı ton ve renk sadakati 1, gölge koruması açık. Diğer seçenekleri ihtiyaca göre açın.
+RX 9070 XT oyun performansı ölçülmedi. WARP süreleri yazılım tabanlıdır.
 
 ## Kurulum
 
@@ -21,7 +35,7 @@ Daniel 0.10 için NeuralHub ayrıca gerekir.
 - Geliştirme sürümü. Yeni ayarlar kapalıyken oyunda çalışan davranış 2.0.6 ile aynı.
 - **Görüntü koruması (yeni, hepsi varsayılan kapalı; yalnız eski oyunlardaki "NR without upscaling" yolu):** Insert
   menüsü, DLSS Neural Rendering sayfası, **Lemmylevni image guard (old games)** başlığı. NR'den sonra, kare üretiminden
-  önce çalışır. Menü İngilizce; karşılıkları:
+  önce çalışır. İngilizce menüdeki karşılıkları:
   - **Tone fidelity (ton sadakati), 0–1:** NR'nin değiştirdiği siyah seviyesini ve genel parlaklık dengesini oyunun
     kendi karesine geri çeker (16 piksellik alanlar ölçeğinde). NR'nin ince ayrıntısı ve kenarları kalır. 1 = oyunun tonu.
   - **Colour fidelity (renk sadakati), 0–1:** Aynısı renk için: NR'nin kaydırdığı doygunluk ve renk tonu oyununkine döner.
