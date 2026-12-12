@@ -71,6 +71,7 @@ float2 refine(int2 p, float2 v, float c) {
 
     float oldSum = errorAt(p,v,c), goalSum = errorAt(p,m,c);
     if (oldSum <= 12./255. || goalSum >= 15./255.) return v;
+    float centreError = oldSum;
     float worst = goalSum, low = c, high = c;
     const int2 offsets[8] = { int2(2,0),int2(-2,0),int2(0,2),int2(0,-2),
                               int2(1,1),int2(-1,1),int2(1,-1),int2(-1,-1) };
@@ -94,7 +95,16 @@ float2 refine(int2 p, float2 v, float c) {
                  + (int)(length(mv(p+int2(0,1))-v) < 1.6) + (int)(length(mv(p-int2(0,1))-v) < 1.6);
     float cap = adjacent >= 2 ? .125 : .375;
     float2 trial = f16tof32(f32tof16(v + (m-v)*(cap/delta)));
-    return length(trial-v) < .48 ? trial : v;
+    if (length(trial-v) >= .48 || !inside(p+trial)) return v;
+    // Moving towards a correct but distant target can cross a different
+    // surface. Test the rounded displacement that XeFG will actually see.
+    float trialSum = errorAt(p,trial,c);
+    if (trialSum >= centreError - 1.5/255.) return v;
+    [unroll] for (uint n=0; n<8; ++n) {
+        int2 q = p+offsets[n];
+        trialSum += errorAt(q,trial,luma(q));
+    }
+    return trialSum < oldSum - 4.5/255. ? trial : v;
 }
 
 [numthreads(8,8,1)]

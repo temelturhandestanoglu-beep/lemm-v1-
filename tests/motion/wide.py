@@ -63,7 +63,7 @@ if __name__=="__main__":
                 # Synthetic input only. Preserve the raw field even when an acceptance criterion fails.
                 np.savez_compressed(sys.argv[2],frames=frames,flow=np.array([p[0] for p in pairs],"<f2"),
                                     changed=np.array([np.any(p[0]!=p[1],axis=-1) for p in pairs]))
-            results.append(compare(str(h)+"p",pairs,truth))
+            results.append(compare(str(h)+"p",pairs,truth,frames))
             del pairs
             del frames,truth
     for r in results:

@@ -8,8 +8,27 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import measure as test
 
-def compare(name, pairs, truth):
+def brightness(cur, prev, raw, adjusted, changes):
+    # Independent bilinear reference in 8-bit code values, after half precision rounding.
+    y,x = np.nonzero(changes)
+    if not len(y):
+        return np.zeros(5)
+    def residual(flow, dx, dy):
+        u,v = x+dx+flow[y,x,0],y+dy+flow[y,x,1]
+        i,j = u.astype(int),v.astype(int)
+        assert ((i>=0)&(j>=0)&(i+1<cur.shape[1])&(j+1<cur.shape[0])).all()
+        a,b = u-i,v-j
+        warped = ((1-a)*prev[j,i]+a*prev[j,i+1])*(1-b)+((1-a)*prev[j+1,i]+a*prev[j+1,i+1])*b
+        return np.abs(warped-cur[y+dy,x+dx])
+    offsets = ((0,0), (2,0), (-2,0), (0,2), (0,-2), (1,1), (1,-1), (-1,1), (-1,-1))
+    before,after = [np.stack([residual(f,dx,dy) for dx,dy in offsets]) for f in (raw,adjusted)]
+    return np.array([len(x),before[0].sum(),after[0].sum(),(after[0]>before[0]).sum(),
+                     (after.mean(0)>before.mean(0)).sum()])
+
+
+def compare(name, pairs, truth, frames):
     total = np.zeros(14, dtype=np.int64)
+    samples = np.zeros(5)
     last = None
     for i, (raw, adjusted) in enumerate(pairs):
         if i == 0:
@@ -18,6 +37,7 @@ def compare(name, pairs, truth):
         gt, vis, obj = truth[i-1]
         y, x = np.indices(vis.shape)
         changes = np.any(raw != adjusted, axis=-1)
+        samples += brightness(frames[i],frames[i-1],raw,adjusted,changes)
         valid = changes & vis
         v, w = raw - gt, adjusted - gt
         a, b = test.norm(v), test.norm(w)
@@ -50,6 +70,8 @@ def compare(name, pairs, truth):
         last = v,w,vis
     print("H1",name,"visible changed unknown object better worse old4 new4 tracked old1 new1 added(on/enter/leave)",
           *total,flush=True)
+    print("PATCH",name,"changed centre_sum_before centre_sum_after centre_worse patch_worse",*samples.round(3),flush=True)
+    assert samples[3] == 0 and samples[4] == 0
     return total
 
 def room(angles, motion=.11, pitch=.15, speed=.01, lateral=0, seed=0):
@@ -84,7 +106,7 @@ if __name__=="__main__":
     with TemporaryDirectory() as temp:
         folder=Path(temp)
         for name,(frames,truth) in cases():
-            outputs.append(compare(name,test.render(folder,frames,True),truth))
+            outputs.append(compare(name,test.render(folder,frames,True),truth,frames))
     for values in outputs:
         assert values[5] == 0 and values[11:].sum() == 0
         assert values[6] >= values[7] and values[9] >= values[10]
