@@ -39,6 +39,8 @@ rem opengl32.dll imports nothing of OpenGL (that name is itself); D3D11 and DXGI
 if not exist "%OUT_GL%\obj32" mkdir "%OUT_GL%\obj32"
 cl %FLAGS% /LD /DLEM_GL tools\latency\Proxy.cpp /Fe"%OUT_GL%\opengl32.dll" /Fo"%OUT_GL%\obj32\\" /link /DEF:tools\dx9-x86\exports_opengl32.def user32.lib gdi32.lib dxguid.lib d3d11.lib dxgi.lib delayimp.lib /DELAYLOAD:d3d11.dll /DELAYLOAD:dxgi.dll
 if errorlevel 1 exit /b 1
+cl %FLAGS% tools\latency\WireTest.cpp /Fe:exports\wire32.exe /link dxgi.lib user32.lib dxguid.lib
+if errorlevel 1 exit /b 1
 endlocal
 
 setlocal
@@ -54,6 +56,12 @@ if errorlevel 1 exit /b 1
 cl %FLAGS% tools\latency\GateTest.cpp /Fe:exports\gate.exe
 if errorlevel 1 exit /b 1
 exports\gate.exe
+if errorlevel 1 exit /b 1
+cl %FLAGS% tools\latency\WireTest.cpp /Fe:exports\wire64.exe /link d3d11.lib dxgi.lib user32.lib /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup
+if errorlevel 1 exit /b 1
+exports\wire64.exe
+if errorlevel 1 exit /b 1
+python tools\latency\verify.py
 if errorlevel 1 exit /b 1
 mkdir exports\latency
 copy "%OUT%\d3d9.dll" exports\latency\
