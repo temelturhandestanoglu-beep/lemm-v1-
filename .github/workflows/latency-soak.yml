@@ -1,0 +1,49 @@
+name: XeFG E1 long Windows stability
+on:
+  push:
+    branches: [work/latency-212]
+    paths: ['tests/latency-e1/**', '.github/workflows/latency-soak.yml']
+permissions:
+  contents: read
+jobs:
+  soak:
+    runs-on: windows-2022
+    timeout-minutes: 23
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [image, wire]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tests
+            tools/latency
+            tools/dx9-x86
+            OptiScaler
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: matrix.test == 'wire'
+        with:
+          arch: x86
+      - name: Compile 32-bit sender
+        if: matrix.test == 'wire'
+        shell: cmd
+        run: >-
+          cl /std:c++20 /utf-8 /O2 /MT /EHsc /DWIN32_LEAN_AND_MEAN /DNOMINMAX /DUNICODE /D_UNICODE
+          tests\latency-e1\Wire.cpp /Fe:wire32.exe /Fo:wire32.obj /link dxgi.lib user32.lib dxguid.lib
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: WARP pixel and resource soak
+        if: matrix.test == 'image'
+        shell: cmd
+        run: >-
+          cl /std:c++20 /utf-8 /O2 /MT /EHsc /DNOMINMAX tests\latency-e1\Image.cpp /Fe:image.exe
+          /link windowscodecs.lib && image.exe
+      - name: Exercise bridge for ten minutes
+        if: matrix.test == 'wire'
+        shell: cmd
+        run: >-
+          cl /std:c++20 /utf-8 /O2 /MT /EHsc /DWIN32_LEAN_AND_MEAN /DNOMINMAX /DUNICODE /D_UNICODE
+          tests\latency-e1\Wire.cpp /Fe:wire64.exe /Fo:wire64.obj /link d3d11.lib dxgi.lib user32.lib
+          /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup && wire64.exe && python tests\latency-e1\check.py
