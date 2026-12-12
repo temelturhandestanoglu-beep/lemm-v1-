@@ -16,7 +16,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-public static class E1Report
+public static class E2Report
 {
     class Group
     {
@@ -79,7 +79,7 @@ public static class E1Report
             if(first)
             {
                 first=false;
-                if(!line.StartsWith("side,hz,generation,id,t0,") || !line.EndsWith(",v19,drops")) throw new FormatException("E1 CSV bekleniyor.");
+                if(!line.StartsWith("side,hz,generation,id,t0,") || !line.EndsWith(",v19,drops")) throw new FormatException("E2 CSV bekleniyor.");
                 continue;
             }
             string[] x=line.Split(',');
@@ -102,7 +102,7 @@ public static class E1Report
             groups[(int)r[35]].Pair(side==1?r:other,side==1?other:r);
         }
         var sb=new StringBuilder();
-        sb.AppendLine("Lemmylevni 2.1.2 XeFG E1 | Aşama süreleri");
+        sb.AppendLine("Lemmylevni 2.1.2 XeFG E2 | Aşama süreleri");
         sb.AppendLine("Fiziksel giriş gecikmesi ölçülmedi. Örtüşen aşamalar toplanmaz. Eksik zamanlar hariçtir.");
         sb.AppendFormat("Eşleşmeyen {0}   Eksik veya geçersiz {1}   Mod geçişi {2}   Bildirilen kayıt kaybı {3}\n",pending.Count,partial,switched,drops[0]+drops[1]);
         groups[1].Print(sb,"Yalnız kayıt");
@@ -112,7 +112,7 @@ public static class E1Report
     }
 }
 '@
-$summary = [E1Report]::Run($Csv)
+$summary = [E2Report]::Run($Csv)
 $outFile = [IO.Path]::ChangeExtension($Csv, ('ozet-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.txt'))
 $stream = [IO.File]::Open($outFile, [IO.FileMode]::CreateNew)
 try {

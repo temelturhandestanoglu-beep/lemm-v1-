@@ -1,13 +1,19 @@
-# Lemmylevni 2.1.2 • XeFG E1
+# Lemmylevni 2.1.2 • XeFG E2
 
 Bu sürüm yalnız 32 bit D3D9, DXGI ve OpenGL köprüsü için deneysel bir seçenek ekler. Varsayılan kurulum ve oyun profilleri aynıdır.
 
 - Normal kurulum veya geri dönüş için oyun kapalıyken **KUR.bat** çalıştırın. Aynı API'yi ve mevcut motoru koruyun.
 - Deneysel köprü için **DENEYSEL-KUR.bat** çalıştırın. Oyunda **Insert → Neural / NR → Lemmylevni | XeFG gecikme (deneysel)** bölümünü açın. Ayarlar yalnız o host oturumu boyunca geçerlidir. Host yeniden başlarsa tekrar kapalı gelir.
 - **Asama kaydi** yalnız süre ve durum kaydeder. Tuş, metin veya görüntü saklamaz. Bunu kapatmanız iki deneyi de durdurur.
-- **Uyarlamali giris beklemesi** yalnız tek iş parçacığında gözlenen GetAsyncKeyState veya GetKeyboardState sorgularından hemen önce, boş zaman varsa çalışır. En fazla 0,8 ms. Diğer giriş yollarında, menüde, düzensiz karelerde, düşük bekleme payında, dinamik MFG veya algılanan sınırlayıcı varken pasif kalabilir. DirectInput veya Raw Input kullanan bir oyunda gerçek örnekleme anı farklı olabilir.
+- **Uyarlamali giris beklemesi** yalnız tek iş parçacığında gözlenen GetAsyncKeyState veya GetKeyboardState sorgularından hemen önce, boş zaman varsa çalışır. E2 yalnız ölçülen çevrim en az 20 ms ve yanıtta kalan boşluk en az 12 ms olduğunda, istikrarlı bir dizi sonrasında en fazla 0,8 ms bekler. Daha kısa çevrimlerde bekleme yapmaz. Diğer giriş yollarında, menüde, düzensiz karelerde, düşük bekleme payında, dinamik MFG veya algılanan sınırlayıcı varken pasif kalabilir. DirectInput veya Raw Input kullanan bir oyunda gerçek örnekleme anı farklı olabilir.
 - **VRR denemesi** ayrı bir seçenektir. FreeSync'in etkin olduğunu doğrulamaz. Pencereli, tearing destekli zincirde zorlanmış VSync ayarı yoksa interval 0 ister. Yırtılma olabilir. İki deney aynı anda açılamaz.
-- E1 ile ayrı D3D9 kare kaydı vekili birlikte kurulmaz. Standart paketteki kare kaydı seçeneği korunur. Geri dönüşten sonra eski CSV dosyaları kullanıcıya aittir.
+- E2 ile ayrı D3D9 kare kaydı vekili birlikte kurulmaz. Standart paketteki kare kaydı seçeneği korunur. Geri dönüşten sonra eski CSV dosyaları kullanıcıya aittir.
+
+## E2 ve kararlılık
+
+**Benzetimde/WARP'ta ölçüldü** — E1 denemesinde bazı yük değişimlerinde ek uzun kare aralıkları görüldü. E2 bu nedenle daha dar koşullarda çalışır. 2.130 eşleştirilmiş senaryoda 258 milyon kapalı ve 258 milyon açık kaynak karesi benzetildi. 804 senaryoda bekleme pasif kaldı. Modelde ek uzun aralık sayısı artmadı. Değişken yenilemeli fiziksel ekran bu teste dahil değildir. E1 yerine E2 kullanın.
+
+**Oyunda doğrulanmadı** — Gerçek oyundaki gecikme kazancı, kare akıcılığı, GPU davranışı ve FreeSync sonucu bilinmiyor.
 
 ## Günlüğü özetleme
 

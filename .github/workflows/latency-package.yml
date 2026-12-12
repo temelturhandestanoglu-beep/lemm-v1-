@@ -1,4 +1,4 @@
-name: XeFG E1 installer and draft
+name: XeFG E2 installer and draft
 on:
   push:
     branches: [work/latency-212]
@@ -14,14 +14,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
       CORE: '48988055521'
-      BRIDGE: '48988178212'
+      BRIDGE: '48989166630'
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
             tools/latency-release
             tests/lemmylevni2
-          fetch-depth: 12
+          fetch-depth: 24
       - name: Verify build provenance
         shell: bash
         run: |
@@ -61,7 +61,7 @@ jobs:
           [[ "$id" =~ ^[0-9]+$ ]]
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" >base.zip
           python -B tools/latency-release/package.py
-          cat XeFG-E1-SHA256.txt
+          cat XeFG-E2-SHA256.txt
       - name: Installer, all proxies and exact rollback
         shell: pwsh
         run: |
@@ -70,15 +70,29 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           pwsh -NoProfile -ExecutionPolicy Bypass -File tools\latency-release\install-test.ps1 -Package $pkg
           if ($LASTEXITCODE) { exit 1 }
+      - name: Require completed E2 stability checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          for run in 48989166720 48989397116; do
+            for i in {1..70}; do
+              state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.status')"
+              if [[ "$state" == completed ]]; then break; fi
+              sleep 10
+            done
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq 'select(.conclusion=="success") | .head_sha')
+            test -n "$sha"
+            git diff --exit-code "$sha" HEAD -- OptiScaler tools/latency tools/dx9-x86
+          done
       - name: Private draft and readback
         if: startsWith(github.event.head_commit.message, '[taslak]')
         shell: bash
         run: |
           set -euo pipefail
-          tag=lemmylevni-2.1.2-xefg-e1
-          name=Lemmylevni-2.1.2-XeFG-E1-Tam-Kurulum.zip
-          cp tools/latency-release/OKU.md XeFG-E1-OKU.md
-          gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" --title 'Lemmylevni 2.1.2 XeFG E1 — Deneysel gecikme' --notes-file XeFG-E1-OKU.md "$name" XeFG-E1-OKU.md XeFG-E1-SHA256.txt
+          tag=lemmylevni-2.1.2-xefg-e2
+          name=Lemmylevni-2.1.2-XeFG-E2-Tam-Kurulum.zip
+          cp tools/latency-release/OKU.md XeFG-E2-OKU.md
+          gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" --title 'Lemmylevni 2.1.2 XeFG E2 — Deneysel gecikme' --notes-file XeFG-E2-OKU.md "$name" XeFG-E2-OKU.md XeFG-E2-SHA256.txt
           rid=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\")|.id")
           [[ "$rid" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/releases/$rid" --jq '.html_url'
