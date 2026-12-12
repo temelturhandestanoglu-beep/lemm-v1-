@@ -74,7 +74,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for run in 48989166720 48989397116; do
+          for run in 48989166720 48990104208; do
             for i in {1..70}; do
               state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.status')"
               if [[ "$state" == completed ]]; then break; fi
@@ -85,6 +85,7 @@ jobs:
             git diff --exit-code "$sha" HEAD -- OptiScaler tools/latency tools/dx9-x86
           done
       - name: Private draft and readback
+        id: private_release
         if: startsWith(github.event.head_commit.message, '[taslak]')
         shell: bash
         run: |
@@ -92,6 +93,7 @@ jobs:
           tag=lemmylevni-2.1.2-xefg-e2
           name=Lemmylevni-2.1.2-XeFG-E2-Tam-Kurulum.zip
           cp tools/latency-release/OKU.md XeFG-E2-OKU.md
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" --title 'Lemmylevni 2.1.2 XeFG E2 — Deneysel gecikme' --notes-file XeFG-E2-OKU.md "$name" XeFG-E2-OKU.md XeFG-E2-SHA256.txt
           rid=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\")|.id")
           [[ "$rid" =~ ^[0-9]+$ ]]
@@ -106,3 +108,15 @@ jobs:
           done <assets.tsv
           echo "Verified draft $rid"
           cat assets.tsv
+      - name: Preserve verified installer on draft delivery failure
+        if: failure() && steps.private_release.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lemmylevni-2.1.2-XeFG-E2
+          path: |
+            Lemmylevni-2.1.2-XeFG-E2-Tam-Kurulum.zip
+            XeFG-E2-OKU.md
+            XeFG-E2-SHA256.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

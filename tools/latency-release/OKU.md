@@ -13,6 +13,15 @@ Bu sürüm yalnız 32 bit D3D9, DXGI ve OpenGL köprüsü için deneysel bir se�
 
 **Benzetimde/WARP'ta ölçüldü** — E1 denemesinde bazı yük değişimlerinde ek uzun kare aralıkları görüldü. E2 bu nedenle daha dar koşullarda çalışır. 2.130 eşleştirilmiş senaryoda 258 milyon kapalı ve 258 milyon açık kaynak karesi benzetildi. 804 senaryoda bekleme pasif kaldı. Modelde ek uzun aralık sayısı artmadı. Değişken yenilemeli fiziksel ekran bu teste dahil değildir. E1 yerine E2 kullanın.
 
+**Kodda doğrulandı** — [26/26 kontrol ile 112 FG ve 30 F5 dosyasının korunması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48988055521) geçti. Standart kurulum 2.1.2 dosyalarını kullanır. Deneysel kurulumun ikili dosyaları farklıdır. Menü seçeneklerini kapatmak için kayıt işaretini kaldırın. Özgün ikili dosyalara dönmek için standart kurulumu kullanın.
+
+**Benzetimde/WARP'ta ölçüldü** — [Windows'ta paralel iki 10 dakikalık koşu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48989166720) tamamlandı.
+
+- Köprüde 35.592 kare, 60 mod değişimi, 36 gecikmiş yanıt, 1.136 gerçek bekleme ve sıfır günlük kaybı görüldü. 31.391 kayıt çifti eşleşti. Kayıt kapalı bölümler bu sayının dışında. Windows süreçleri ve boru aktarımı gerçek, ön plan ve XeFG olayları benzetildi.
+- D3D12 WARP üzerinde 257×145 test görüntüsünde 84.544 kare, 10.568 değişim döngüsü ve 3.134.880.952 piksel denetlendi. Açık ve kapalı yollar, 8×8 ile 16×16 blok, geçmiş sıfırlama ve etkin alan değişimleri sınandı. Bu test, fiziksel GPU'da performans ölçmez.
+- [Hata ve süre testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48990104208) 256 iptal sonrası yeniden denemeyi, bilerek taşırılan tamponda kayıt kaybının sayılmasını ve dosya sınırında kapanmayı doğruladı. 2×–8× için ayrı ayrı 3.456.000 zaman örneği ve çarpan başına 3.467 kesinti sınandı. Bu sayı 25 ms nominal çevrimle 24 saatlik model girdisine karşılık gelir.
+- [Kısa WARP karşılaştırmaları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48989166630) HUD, gölge, hale ve zamansal değişim örneklerini de kapsıyor.
+
 **Oyunda doğrulanmadı** — Gerçek oyundaki gecikme kazancı, kare akıcılığı, GPU davranışı ve FreeSync sonucu bilinmiyor.
 
 ## Günlüğü özetleme
