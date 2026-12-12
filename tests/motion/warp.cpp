@@ -130,9 +130,10 @@ int main(int argc, char** argv)
     constexpr UINT64 alignment = D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT;
     inBytes = (inBytes + alignment - 1) & ~(alignment - 1);
     auto upload = g.Buffer(inBytes * 2, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
-    D3D12_RESOURCE_DESC f16 = desc;
-    f16.Format = DXGI_FORMAT_R16G16_FLOAT;
+    auto f16 = answer->GetDesc();
     g.device->GetCopyableFootprints(&f16, 0, 1, 0, &out, nullptr, nullptr, &outBytes);
+    if (outBytes > inBytes || in.Footprint.RowPitch != out.Footprint.RowPitch)
+        return 9;
     auto readback = g.Buffer(inBytes * 2, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
     const auto readState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     D3D12_RESOURCE_STATES frameState = D3D12_RESOURCE_STATE_COPY_DEST;
@@ -165,7 +166,7 @@ int main(int argc, char** argv)
         for (UINT y = 0; y < h; ++y)
         {
             std::memcpy(map + in.Offset + size_t(y) * in.Footprint.RowPitch, gi.data() + size_t(y) * w * 4, w * 4);
-            std::memcpy(map + inBytes + size_t(y) * in.Footprint.RowPitch, nr.data() + size_t(y) * w * 4, w * 4);
+            std::memcpy(map + inBytes + size_t(y) * out.Footprint.RowPitch, nr.data() + size_t(y) * w * 4, w * 4);
         }
         upload->Unmap(0, nullptr);
         Check(g.allocator->Reset(), "Allocator reset");
@@ -182,7 +183,7 @@ int main(int argc, char** argv)
             dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
             src.pResource = upload.Get();
             src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-            src.PlacedFootprint = in;
+            src.PlacedFootprint = k ? out : in;
             src.PlacedFootprint.Offset = k ? inBytes : in.Offset;
             g.cmd->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
         }
