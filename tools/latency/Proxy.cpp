@@ -40,12 +40,18 @@ inline void beforePoll(bool menu)
     if (menu || !channel || armedAt != end || t - end > frequency / 250) return;
     row.stamp[3] = t;
     // Never wait inside a Present, a pipe call or an input poll from another thread.
-    if (allowance > 0 && !foreign.load() && read(channel->mode) == 3 &&
-        read(channel->allowed) && read(channel->serial) == revision)
+    if (row.data[0] == 3 && !foreign.load() && read(channel->mode) == 3 &&
+        read(channel->serial) == revision)
     {
         DWORD pid = 0;
         GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-        if (pid == GetCurrentProcessId())
+        row.data[10] = pid == GetCurrentProcessId();
+        // The poll owner alone can enter here. The shared lock excludes post/collect.
+        // Do not learn a spare-time history while the game is in the background.
+        if (!row.data[10])
+            gate.reset();
+        else if (allowance > 0 && read(channel->allowed) && read(channel->mode) == 3 &&
+                 read(channel->serial) == revision && !foreign.load())
         {
             const U limit = t + U(allowance * double(frequency) / 1000.);
             if (tick() < limit)
@@ -86,7 +92,11 @@ inline bool post(HANDLE pipe, HANDLE peer, dx9wire::Kind kind, const void* bytes
     bool ok = dx9wire::Post(pipe, peer, kind, bytes, n);
     U returned = tick();
     const DWORD tid = GetCurrentThreadId();
-    if (!ok || revision != read(channel->serial) || owner.load() != tid ||
+    // A capture, blocked write or pause after the previous acknowledgement is
+    // outside the interval measured by collect(). Never carry its budget across
+    // a gap longer than the existing four millisecond input observation window.
+    const bool stale = !start || returned - start > frequency / 250;
+    if (!ok || stale || revision != read(channel->serial) || owner.load() != tid ||
         f.generation != row.generation || f.id != row.id + 1 || mode != 3 || !pipelined)
         gate.reset();
     revision = read(channel->serial);
@@ -100,6 +110,7 @@ inline bool post(HANDLE pipe, HANDLE peer, dx9wire::Kind kind, const void* bytes
     row.data[1] = tid;
     row.data[2] = f.syncInterval;
     row.data[8] = pipelined;
+    row.data[11] = stale;
     start = 0;
     end = returned;
     owner.store(tid);
@@ -123,7 +134,8 @@ inline bool collect(HANDLE pipe, HANDLE peer, dx9wire::Kind kind, dx9wire::Ack& 
     const double spent = row.data[9] ? double(row.stamp[4] - row.stamp[3]) * scale : 0.;
     const bool other = foreign.exchange(false);
     const LONG outputs = read(channel->outputs);
-    const bool valid = match && !other && row.stamp[3] && owner.load() == GetCurrentThreadId() &&
+    const bool valid = match && !other && row.stamp[3] && row.data[10] && !row.data[11] &&
+        owner.load() == GetCurrentThreadId() &&
         read(channel->mode) == 3 && read(channel->serial) == revision && read(channel->allowed) &&
         !(ack.state & dx9wire::StateMenu) && (ack.state & dx9wire::StateFrameGen);
     gate.observe(valid, outputs, double(start - end) * scale, double(start - t) * scale, spent);

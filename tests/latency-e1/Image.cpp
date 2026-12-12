@@ -165,7 +165,7 @@ int main()
         readback->Unmap(0,&none);
         i++;
         monitor.sample(GetCurrentProcess(),i,"WARP");
-    } while (GetTickCount64()-monitor.begin<600000 || i%8);
+    } while (GetTickCount64()-monitor.begin<720000 || i%8);
     monitor.sample(GetCurrentProcess(),i,"WARP",true);
     printf("WARP_PASS frames=%u pixels=%llu cycles=%u completed=%llu\n",i,pixels,i/8,g.fence->GetCompletedValue());
     assert(i>=4096 && g.fence->GetCompletedValue()==i);

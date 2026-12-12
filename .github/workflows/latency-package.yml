@@ -8,6 +8,8 @@ permissions:
   contents: write
 jobs:
   verify:
+    # Pin the tested artifacts in the package commit after building the binaries.
+    if: startsWith(github.event.head_commit.message, '[taslak]') || startsWith(github.event.head_commit.message, '[paket]')
     runs-on: windows-2022
     timeout-minutes: 30
     env:

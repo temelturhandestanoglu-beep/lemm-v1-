@@ -10,9 +10,10 @@
 // This runner has no interactive desktop. Only the foreground-owner query is
 // simulated on this test sender. IPC, input gate, QPC and the writer are real.
 #include <windows.h>
+static bool foreground = true;
 static DWORD TestOwner(HWND,DWORD* pid)
 {
-    if(pid) *pid=GetCurrentProcessId();
+    if(pid) *pid=foreground ? GetCurrentProcessId() : 0;
     return GetCurrentThreadId();
 }
 #define GetWindowThreadProcessId TestOwner
@@ -80,7 +81,7 @@ int main()
         due.QuadPart=-(stall?850000LL:((i/900)%2 ? 330000LL:85000LL));
         assert(SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE));
         assert(WaitForSingleObject(timer,5000)==WAIT_OBJECT_0);
-        close=GetTickCount64()-host.begin>=600000;
+        close=GetTickCount64()-host.begin>=720000;
         host.sample(GetCurrentProcess(),i,"HOST",close);
         client.sample(proc.hProcess,i,"PROXY",close);
         Ack a;
@@ -123,6 +124,8 @@ int main(int argc,char** argv)
         f.generation=1+i/1741;
         f.id=i;
         f.syncInterval=1;
+        foreground = i%1601>=12;
+        if (i%1009==0) Sleep(12);
         assert(latency::post(p,peer,Kind::Frame,&f,sizeof(f),i%1777!=0));
         latency::beforePoll(i%1999==0);
         latency::beforePoll(false);

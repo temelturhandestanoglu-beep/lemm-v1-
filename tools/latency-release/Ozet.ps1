@@ -16,7 +16,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-public static class E3Report
+public static class E4Report
 {
     class Group
     {
@@ -69,7 +69,12 @@ public static class E3Report
     }
     public static string Run(string path)
     {
+        // Bounded FIFO for orphaned observations. Removing an actual pair also
+        // removes its index, so one-sided logs cannot pin the reader forever.
         var pending=new Dictionary<string,ulong[]>();
+        var order=new LinkedList<string>();
+        var position=new Dictionary<string,LinkedListNode<string>>();
+        int retired=0;
         var groups=new Group[]{null,new Group(),null,new Group(),null,new Group()};
         ulong[] drops=new ulong[2];
         int partial=0, switched=0;
@@ -79,7 +84,7 @@ public static class E3Report
             if(first)
             {
                 first=false;
-                if(!line.StartsWith("side,hz,generation,id,t0,") || !line.EndsWith(",v19,drops")) throw new FormatException("E3 CSV bekleniyor.");
+                if(!line.StartsWith("side,hz,generation,id,t0,") || !line.EndsWith(",v19,drops")) throw new FormatException("E4 CSV bekleniyor.");
                 continue;
             }
             string[] x=line.Split(',');
@@ -90,21 +95,34 @@ public static class E3Report
             if(!ok || r[0]==0 || r[35]>=6 || groups[(int)r[35]]==null) {partial++;continue;}
             int side=x[0]=="host"?1:0;
             drops[side]=Math.Max(drops[side],r[55]);
-            string key=x[2]+"."+x[3]+".";
+            string key=r[1]+"."+r[2]+".";
+            string mine=key+side, peer=key+(1-side);
             ulong[] other;
-            if(!pending.TryGetValue(key+(1-side),out other))
+            if(!pending.TryGetValue(peer,out other))
             {
-                if(pending.Count<4096) pending[key+side]=r; else partial++;
+                if(pending.ContainsKey(mine)) {partial++;continue;}
+                if(pending.Count==4096)
+                {
+                    string oldest=order.First.Value;
+                    order.RemoveFirst();
+                    position.Remove(oldest);
+                    pending.Remove(oldest);
+                    retired++;
+                }
+                pending.Add(mine,r);
+                position.Add(mine,order.AddLast(mine));
                 continue;
             }
-            pending.Remove(key+(1-side));
+            order.Remove(position[peer]);
+            position.Remove(peer);
+            pending.Remove(peer);
             if(other[0]!=r[0] || other[35]!=r[35]) {switched++;continue;}
             groups[(int)r[35]].Pair(side==1?r:other,side==1?other:r);
         }
         var sb=new StringBuilder();
-        sb.AppendLine("Lemmylevni 2.1.2 XeFG E3 | Aşama süreleri");
+        sb.AppendLine("Lemmylevni 2.1.2 XeFG E4 | Aşama süreleri");
         sb.AppendLine("Fiziksel giriş gecikmesi ölçülmedi. Örtüşen aşamalar toplanmaz. Eksik zamanlar hariçtir.");
-        sb.AppendFormat("Eşleşmeyen {0}   Eksik veya geçersiz {1}   Mod geçişi {2}   Bildirilen kayıt kaybı {3}\n",pending.Count,partial,switched,drops[0]+drops[1]);
+        sb.AppendFormat("Eşleşmeyen {0}   Eksik veya geçersiz {1}   Mod geçişi {2}   Bildirilen kayıt kaybı {3}\n",retired+pending.Count,partial,switched,drops[0]+drops[1]);
         groups[1].Print(sb,"Yalnız kayıt");
         groups[3].Print(sb,"Uyarlamalı giriş seçili");
         groups[5].Print(sb,"VRR denemesi seçili");
@@ -112,7 +130,7 @@ public static class E3Report
     }
 }
 '@
-$summary = [E3Report]::Run($Csv)
+$summary = [E4Report]::Run($Csv)
 $outFile = [IO.Path]::ChangeExtension($Csv, ('ozet-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.txt'))
 $stream = [IO.File]::Open($outFile, [IO.FileMode]::CreateNew)
 try {

@@ -1,4 +1,4 @@
-name: XeFG E3 fault injection and paired replay
+name: XeFG E4 fault injection and paired replay
 on:
   push:
     branches: [work/latency-212]
