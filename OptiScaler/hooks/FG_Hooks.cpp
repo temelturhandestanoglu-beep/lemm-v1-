@@ -1,5 +1,5 @@
 #include "pch.h"
-#include <latency/Trace.h>
+#include <latency/Present.h>
 #include "FG_Hooks.h"
 #include <Config.h>
 
@@ -1425,21 +1425,23 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         }
     }
 
-    if (LemmyTrace::active() && willPresent && xefgContext && fgFeatureActive)
+    bool vrrRequested = false;
+    if (LemmyTrace::recording() && willPresent && xefgContext && fgFeatureActive)
     {
         const auto ll = config->LowLatencyOutput.value_or_default();
-        const bool eligible = !config->FGXeFGDynamicMFG.value_or_default() &&
-            config->FramerateLimit.value_or_default() <= 0 && !state.reflexLimitsFps && !RtssLoaded() &&
-            (ll == LowLatencyMode::Auto || ll == LowLatencyMode::XeLL);
+        const bool uncapped = !config->FGXeFGDynamicMFG.value_or_default() &&
+                              config->FramerateLimit.value_or_default() <= 0 && !state.reflexLimitsFps && !RtssLoaded();
+        const bool eligible = uncapped && (ll == LowLatencyMode::Auto || ll == LowLatencyMode::XeLL);
         LemmyTrace::event(25, xefgFrameId, eligible);
+        LemmyTrace::sample(This);
         DXGI_SWAP_CHAIN_DESC desc {};
         if (SUCCEEDED(This->GetDesc(&desc)))
         {
             LemmyTrace::event(26, desc.BufferCount, desc.Flags);
-            if ((LemmyTrace::mode.load() & 4u) && SyncInterval == 1 && !config->ForceVsync.has_value() &&
-                state.SCAllowTearing && !state.realExclusiveFullscreen && desc.Windowed &&
-                (desc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) && !(Flags & DXGI_PRESENT_TEST))
+            if (LemmyTrace::requestVrr(SyncInterval, Flags, config->ForceVsync.has_value(), state.SCAllowTearing,
+                                       state.realExclusiveFullscreen, desc))
             {
+                vrrRequested = true;
                 SyncInterval = 0;
                 Flags |= DXGI_PRESENT_ALLOW_TEARING;
                 LemmyTrace::event(27);
@@ -1463,6 +1465,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     if (willPresent)
         AmdPreSr::NgxPresentAfter(This, result);
+    LemmyTrace::presented(result, vrrRequested);
 
     if (finalImage)
         MenuOverlayDx::FrameGenerationPresent(true);
