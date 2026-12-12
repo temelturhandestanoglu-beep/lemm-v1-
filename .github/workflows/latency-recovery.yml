@@ -1,0 +1,68 @@
+name: XeFG interruption and log recovery
+on:
+  push:
+    branches: [work/latency-212]
+    paths: ['tests/latency-recovery/**', 'tools/latency/**', 'tools/latency-release/Ozet.ps1', '.github/workflows/latency-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tests/latency-recovery
+            tools/latency-release
+            tools/latency
+            tools/dx9-x86
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Check stale waits on x86
+        shell: cmd
+        run: >-
+          cl /std:c++20 /utf-8 /O2 /MT /EHsc /DWIN32_LEAN_AND_MEAN /DNOMINMAX /DUNICODE /D_UNICODE
+          tests\latency-recovery\Resume.cpp /Fe:resume.exe /link dxgi.lib user32.lib dxguid.lib && resume.exe
+      - name: Recover the recorder after orphan saturation
+        if: always()
+        shell: pwsh
+        run: ./tests/latency-recovery/Log.ps1
+  testler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Vulkan-Headers (sabit commit; Frame Reuse capa testi icin)
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/vulkan-headers"
+          git init -q "$d"
+          git -C "$d" fetch -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          git -C "$d" checkout -q FETCH_HEAD
+          test "$(git -C "$d" rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          echo "LEMMYLEVNI_VULKAN_HEADERS=$d/include" >> "$GITHUB_ENV"
+      - name: Birim ve kaynak testleri (2.0)
+        run: python3 -B tests/lemmylevni2/run.py
+      - name: Kare uretimi OpenNR 0.7.2 ile, F5 2.0.2 ile birebir ayni
+        run: |
+          set -euo pipefail
+          imp="$(git log --format=%H --grep='^Import OpenNR-OptiScaler v0.7.2-opennr over v0.7.1-opennr' | tail -1)"
+          test -n "$imp"
+          f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
+          grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
+          grep -Ev "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/fg.txt"
+          grep -E "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/f5.txt"
+          git diff --exit-code --stat "$imp" HEAD -- $(cat "$RUNNER_TEMP/fg.txt")
+          git diff --exit-code --stat 35870e5c HEAD -- $(cat "$RUNNER_TEMP/f5.txt")
+          echo "$(wc -l < "$RUNNER_TEMP/fg.txt") FG dosyasi OpenNR 0.7.2 ($imp) ile, $(wc -l < "$RUNNER_TEMP/f5.txt") F5 dosyasi 2.0.2 ile ayni"
+      - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi
+        run: |
+          base="$(git log --format=%H --grep='^Import OpenNR-OptiScaler v0.7.1-opennr' | tail -1)"
+          test -n "$base"
+          git worktree add "$RUNNER_TEMP/base" "$base"
+          python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
+
