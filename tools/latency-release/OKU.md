@@ -9,6 +9,8 @@ Bu sürüm yalnız 32 bit D3D9, DXGI ve OpenGL köprüsü için deneysel bir se�
 - **VRR denemesi** ayrı bir seçenektir. FreeSync'in etkin olduğunu doğrulamaz. Pencereli, tearing destekli zincirde zorlanmış VSync ayarı yoksa interval 0 ister. Yırtılma olabilir. İki deney aynı anda açılamaz.
 - E4 ile ayrı D3D9 kare kaydı vekili birlikte kurulmaz. Standart paketteki kare kaydı seçeneği korunur. Geri dönüşten sonra eski CSV dosyaları kullanıcıya aittir.
 
+**Kodda doğrulandı** — Mevcut menü, bir kısayol eyleminden sonraki ilk 1.000 ms içinde ikinci kısayol eylemini engeller. İkinci Insert basışı bu sürenin içinde kalırsa menü açık kalabilir. Bu sürüm söz konusu süreyi değiştirmez.
+
 ## E4 ile düzeltilen sorunlar
 
 **Kodda doğrulandı** — Köprü, önceki yanıt alındıktan sonraki hazırlık ve gönderim 4 ms'yi aşarsa eski bekleme kararını iptal eder. Giriş örneklenirken oyun ön planda değilse kararlılık geçmişi de sıfırlanır. Bekleme yeniden başlamadan önce 180 uygun örnek gereklidir. İki düzeltme de yalnız deneysel köprüdedir.
@@ -25,7 +27,7 @@ E4 için 2.382 senaryoda 510 milyon kapalı ve 510 milyon açık kaynak karesi b
 
 **Benzetimde/WARP'ta ölçüldü** — Deneyler aynı bilgisayarda oynanan oyunun yerini tutmaz.
 
-- [D3D9 test penceresinde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48993401916) gerçek 32 bit vekil, 64 bit host, OptiScaler ve paylaşılan bellek kullanılır. Bu sınamada NR, XeFG ve gecikme deneyleri kapalıdır. Tam ekran isteği, sunum aralığı 1, cihaz kaybı, boyut değişimi, menü girişi ve host yeniden başlatma sınanır.
+- [D3D9 test penceresinde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48993949594) gerçek 32 bit vekil, 64 bit host, OptiScaler ve paylaşılan bellek kullanılır. Bu sınamada NR, XeFG ve gecikme deneyleri kapalıdır. Tam ekran isteği, sunum aralığı 1, cihaz kaybı, boyut değişimi, menü girişi ve host yeniden başlatma sınanır.
 - [Windows'ta paralel iki 12 dakikalık koşu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48992865422) köprüde mod değişimlerini, aralıklı geç yanıtları ve iki işlem arasındaki günlük eşleşmesini sınar. Windows süreçleri ve boru aktarımı gerçek, ön plan ve XeFG olayları benzetildi. D3D12 WARP üzerinde 257×145 görüntüde 8×8 ile 16×16 blok, geçmiş sıfırlama, etkin alan değişimi ve piksel karşılaştırması yapılır.
 - [Hata ve süre testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48992865397) 256 iptal sonrası yeniden denemeyi, taşırılan tamponda kayıt kaybının sayılmasını ve dosya sınırında kapanmayı denetler. 2×–8× için ayrı ayrı 2.592.000 zaman örneği ve çarpan başına 2.600 kesinti sınanır. Bu sayı saniyede 30 kaynak karesi varsayımıyla çarpan başına 24 saatlik model girdisine karşılık gelir.
 - [Kısa WARP karşılaştırmaları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/48992865464) HUD, gölge, hale ve zamansal değişim örneklerini de kapsıyor.

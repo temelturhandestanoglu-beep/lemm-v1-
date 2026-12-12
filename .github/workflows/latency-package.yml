@@ -84,7 +84,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for run in 48992865422 48992865397 48992865451 48993401916; do
+          for run in 48992865422 48992865397 48992865451 48993949594; do
             for i in {1..70}; do
               state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.status')"
               if [[ "$state" == completed ]]; then break; fi
