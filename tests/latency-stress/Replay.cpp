@@ -75,6 +75,10 @@ struct Run
 
 int main()
 {
+    // Aggregate counts can hide a late frame compensated by an earlier one.
+    // A vsync miss shifts the entire group, since the model spaces the
+    // other outputs at exactly one refresh interval.
+    long long changed = 0, stretched = 0, deferred = 0;
     long long cases = 0, frames = 0, waits = 0, worse = 0, missed = 0, dormant = 0;
     for (int suite : {0,1,2})
     {
@@ -92,6 +96,7 @@ int main()
             std::normal_distribution<double> jitter(0,1);
             Run a,b;
             int n = shock ? 1000000 : holdout ? 100000 : 200000;
+            long long previousShift = 0;
             a.samples.reserve(n);
             b.samples.reserve(n);
             for (int i = 0; i < n; ++i)
@@ -127,6 +132,14 @@ int main()
                 const bool valid = i%4001>2 && i%19451>6;
                 a.Frame(1000./hz,m,q,game,nr,capture,fg,valid,false);
                 b.Frame(1000./hz,m,q,game,nr,capture,fg,valid,true);
+                const auto shift = std::llround(b.first * hz / 1000.) - std::llround(a.first * hz / 1000.);
+                if (!changed && !deferred && (shift > 0 || (i && shift != previousShift)))
+                    std::printf("First pacing change suite=%d hz=%d M=%d q=%d load=%d i=%d shift=%lld previous=%lld\n",
+                                suite,hz,m,q,load,i,shift,previousShift);
+                changed += i && shift != previousShift;
+                stretched += i && shift > previousShift;
+                deferred += shift > 0;
+                previousShift = shift;
             }
             const double p95a = a.P95(), p95b = b.P95();
             const double sda = a.Deviation(m), sdb = b.Deviation(m);
@@ -148,7 +161,10 @@ int main()
         }
         std::printf("Cumulative paired cases=%lld frames/arm=%lld waits=%lld dormant=%lld worse=%lld extra_long=%lld\n",
                     cases,frames,waits,dormant,worse,missed);
+        std::printf("Per-frame comparison: changed_intervals=%lld longer_intervals=%lld later_groups=%lld\n",
+                    changed,stretched,deferred);
         std::fflush(stdout);
     }
-    return cases == 2382 && frames == 510000000 && waits > 0 && !worse ? 0 : 1;
+    return cases == 2382 && frames == 510000000 && waits > 0 && !worse &&
+           !changed && !stretched && !deferred ? 0 : 1;
 }

@@ -2,7 +2,7 @@ name: XeFG E3 fault injection and paired replay
 on:
   push:
     branches: [work/latency-212]
-    paths: ['tests/latency-stress/**', '.github/workflows/latency-stress.yml']
+    paths: ['tools/latency/**', 'tests/latency-stress/**', '.github/workflows/latency-stress.yml']
 permissions:
   contents: read
 jobs:
