@@ -8,6 +8,9 @@ namespace latency
 // Only spend already observed slack, never impose a target FPS.
 struct Gate
 {
+    // Reserve at least a full 50 Hz source period and 12 ms of measured spare
+    // time. A smooth short window alone cannot predict a one-off CPU stall.
+    static constexpr double minPeriod = 20.0, reserve = 12.0;
     int stable = 0, cooldown = 0, outputs = 0;
     double period = 0, floor = 0, budget = 0;
     void reset(int frames = 90)
@@ -18,8 +21,9 @@ struct Gate
     }
     void observe(bool safe, int count, double elapsed, double slack, double spent)
     {
-        if (!safe || count < 2 || count > 8 || elapsed < 4 || elapsed > 100 ||
-            slack < 2.5 || slack > elapsed || spent > 1.2 ||
+        if (!safe || !std::isfinite(elapsed) || !std::isfinite(slack) || !std::isfinite(spent) || spent < 0 ||
+            count < 2 || count > 8 || elapsed < minPeriod || elapsed > 100 ||
+            slack < reserve || slack > elapsed || spent > 1.2 ||
             (outputs && count != outputs) || (period && std::abs(period - elapsed) > std::min(1.0, period * .06)))
         {
             reset();
@@ -30,7 +34,7 @@ struct Gate
         floor = floor ? std::min(slack, floor + .015) : slack;
         if (cooldown > 0) { --cooldown; return; }
         if (stable < 90) { ++stable; return; }
-        budget = std::min({budget + .025, .8, (floor - 2.5) * .25, period * .05});
+        budget = std::min({budget + .025, .8, (floor - reserve) * .125, period * .05});
     }
 };
 }

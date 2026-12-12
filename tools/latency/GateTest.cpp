@@ -7,18 +7,38 @@ int main()
     latency::Gate g;
     for (int n=0;n<5000;++n)
     {
-        g.observe(true,2,16.67,6,0);
+        g.observe(true,2,25.,20.,0);
         if (n<90) assert(!g.budget);
         assert(g.budget>=0 && g.budget<=.8);
     }
     assert(g.budget==.8);
     for (int i=0;i<6;++i)
     {
-        g.observe(i!=0,i==1?3:2,i==2?18:16.67,i==3?.2:6,i==4?2:0);
-        if (i==5) g.observe(true,1,16.67,6,0);
+        g.observe(i!=0,i==1?3:2,i==2?18:25,i==3?.2:20,i==4?2:0);
+        if (i==5) g.observe(true,1,25.,20.,0);
         assert(!g.budget);
-        for(int n=0;n<250;++n) g.observe(true,2,16.67,6,0);
+        for(int n=0;n<250;++n) g.observe(true,2,25.,20.,0);
         assert(g.budget==.8);
+    }
+    for (int n=0;n<5000;++n)
+    {
+        g.observe(true,2,16.67,6,0);
+        assert(!g.budget);
+    }
+    for (int n=0;n<5000;++n)
+    {
+        g.observe(true,2,25,11.99,0);
+        assert(!g.budget);
+    }
+    for (int n=0;n<5000;++n)
+    {
+        g.observe(true,2,19.99,18,0);
+        assert(!g.budget);
+    }
+    for (double invalid : {NAN, INFINITY, -INFINITY, -1.f})
+    {
+        g.observe(true,2,25,20,invalid);
+        assert(!g.budget);
     }
     // Matched synthetic workload. Hold only in a known idle interval and check every deadline.
     int count=0;

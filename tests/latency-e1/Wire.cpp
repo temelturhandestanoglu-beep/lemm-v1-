@@ -7,7 +7,17 @@
 #include "../../tools/latency/Host.cpp"
 #include "../../OptiScaler/latency/Present.h"
 #else
+// This runner has no interactive desktop. Only the foreground-owner query is
+// simulated on this test sender. IPC, input gate, QPC and the writer are real.
+#include <windows.h>
+static DWORD TestOwner(HWND,DWORD* pid)
+{
+    if(pid) *pid=GetCurrentProcessId();
+    return GetCurrentThreadId();
+}
+#define GetWindowThreadProcessId TestOwner
 #include "../../tools/latency/Proxy.cpp"
+#undef GetWindowThreadProcessId
 #undef Collect
 #undef Post
 #endif
@@ -67,7 +77,7 @@ int main()
         LemmyLatencyV1(29,i,mult[(i/1201)%5]);
         LemmyLatencyV1(24,0,0);
         LARGE_INTEGER due;
-        due.QuadPart=-(stall?850000LL:((i/900)%2 ? 85000LL:55000LL));
+        due.QuadPart=-(stall?850000LL:((i/900)%2 ? 245000LL:85000LL));
         assert(SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE));
         assert(WaitForSingleObject(timer,5000)==WAIT_OBJECT_0);
         close=GetTickCount64()-host.begin>=600000;

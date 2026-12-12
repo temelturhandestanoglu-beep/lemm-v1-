@@ -6,7 +6,7 @@
 #include "Monitor.h"
 int main()
 {
-    constexpr UINT w = 131, h = 83, mode = 36;
+    constexpr UINT w = 257, h = 145, mode = 36;
     AmdPreSr::GoruntuKoruma::Settings s;
     s.shadow = true;
     double elapsed = 0;
