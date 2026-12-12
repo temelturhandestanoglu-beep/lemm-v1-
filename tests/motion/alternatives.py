@@ -52,7 +52,7 @@ def alternatives(cur, prev, base):
     def offset(dx,dy):
         return np.roll(base,(-dy,-dx),(0,1))
 
-    def propose(goal, select, axis=None):
+    def propose(goal, select, axis=None, strict=False):
         delta = length(goal-base)
         y,x = np.nonzero(allow & select & valid(goal) & (delta>.65) & (delta<w*.18))
         output = base.copy()
@@ -76,6 +76,10 @@ def alternatives(cur, prev, base):
               &(target.mean(0)<before.mean(0)*.45)&(before.mean(0)>.045))
         step = (a + (b-a)*(.375/delta[y,x,None])).astype("e").astype("f")
         ok &= length(step-a)<.48
+        if strict:
+            tested = residuals(step)
+            ok &= ((tested[0] < before[0]-.018) & (tested.mean(0) < before.mean(0)-.012)
+                   & (target.max(0)<.06) & (target.mean(0)<.027))
         output[y[ok],x[ok]] = step[ok]
         return output
 
@@ -86,6 +90,8 @@ def alternatives(cur, prev, base):
     med = np.median(neighbours, axis=0)
     support = (length(neighbours-med)<1.2).sum(0)
     yield "local", propose(med, support>=5)
+    nearby = sum((length(offset(i,j)-med)<.8).astype(int) for i,j in ((0,3),(0,-3),(3,0),(-3,0)))
+    yield "checked", propose(med, (support>=6)&(nearby>=3)&(length(med-base)>.85), strict=True)
 
     a,b,c,d = offset(3,0),offset(-3,0),offset(0,3),offset(0,-3)
     horizontal = length(a-b)>=length(c-d)

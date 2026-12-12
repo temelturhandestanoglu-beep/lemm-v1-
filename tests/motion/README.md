@@ -8,10 +8,11 @@ GitHub Actions içinde `hareket` işi koruma listesindeki F5Flow ve üç hareket
 
 ## Benzetimde/WARP'ta ölçüldü
 
-`measure.py` N3 kamerasını yavaş ve hızlı döndürür, yönünü değiştirir. Dördüncü sahnede zıt yönlerde ilerleyen bir fon, kalın bir nesne ve altı piksel genişliğinde üç ince şerit vardır. Her konumda doğru önceki konum bilinir. Görünmeyen noktalar başarıya eklenmez. `F5` satırları özgün F5 ve sınırlı D3D12 adımını karşılaştırır. `CPU` satırları aynı ham F5 alanı üzerinden çevrimdışı üç ayrı yöntemi dener. Hiçbiri tahmini kurarken sahnenin gerçek hareketini kullanmaz.
+`measure.py` N3 kamerasını yavaş ve hızlı döndürür, yönünü değiştirir. Dördüncü sahnede zıt yönlerde ilerleyen bir fon, kalın bir nesne ve altı piksel genişliğinde üç ince şerit vardır. Her konumda doğru önceki konum bilinir. Görünmeyen noktalar başarıya eklenmez. `F5` satırları özgün F5 ve sınırlı D3D12 adımını karşılaştırır. `CPU` satırları aynı ham F5 alanı üzerinden çevrimdışı dört ayrı yöntemi dener. Hiçbiri tahmini kurarken sahnenin gerçek hareketini kullanmaz.
 
 - `camera` kamera hareketini ikinci dereceden bir yüzeyle yaklaşıklar. Uyum zayıfsa vazgeçer.
 - `local` çevredeki sekiz örneğin en az beşinin desteklediği hareketi dener.
+- `checked` merkeze daha yakın üç destek noktası daha arar ve adımın kendisini de görüntüyle doğrular.
 - `edge` farklı yönlerde hareket eden iki yüzey sınırında, merkezin daha yakın olduğu taraftan bir hareket önerir.
 
 EPE bir vektörün gerçek hareketten Öklid uzaklığıdır. Toplamlar yalnız değişen ve doğrulanabilen konumlar içindir. Zamansal hata değişimi, gerçek hareketle izlenen aynı noktada peş peşe iki tahmin hatasının farkının uzunluğudur. Özellikle yeni 1 piksel eşiği aşımlarını ve yanlış yöne giden konumları inceleyin. Geniş sahada kötüleşme, düşük kapsama veya tek bir sahneye özgü iyileşme oyun yoluna almak için yetersizdir. 0,48 piksel sınırı gereği iki düzeltmenin farkı 1 pikseli aşamaz. Tek başına bu kontrol kalite kanıtı değildir.

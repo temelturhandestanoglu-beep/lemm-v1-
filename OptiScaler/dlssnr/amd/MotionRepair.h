@@ -137,16 +137,17 @@ class Repair
         rd.MipLevels = rd.DepthOrArraySize = rd.SampleDesc.Count = 1;
         rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         const auto common = D3D12_RESOURCE_STATE_COMMON;
+        auto allocate = [&](ComPtr<ID3D12Resource>& r) {
+            return device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, common, nullptr, IID_PPV_ARGS(&r));
+        };
         rd.Format = DXGI_FORMAT_R8_UNORM;
         for (auto& r : luma)
-            if (FAILED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, common, nullptr,
-                                                        IID_PPV_ARGS(&r))))
+            if (FAILED(allocate(r)))
                 return false;
         rd.Format = DXGI_FORMAT_R16G16_FLOAT;
         w = width;
         h = height;
-        return SUCCEEDED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, common, nullptr,
-                                                          IID_PPV_ARGS(&output)));
+        return SUCCEEDED(allocate(output));
     }
 
     static void Move(ID3D12GraphicsCommandList* list, ID3D12Resource* r, D3D12_RESOURCE_STATES a,
