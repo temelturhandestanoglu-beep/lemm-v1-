@@ -219,6 +219,26 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  hareket:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: F5 hareket vektorleri, 2x gecisi ve goruntu eslesmesi (WARP)
+        shell: cmd
+        run: >-
+          python -m pip install --quiet numpy &&
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\motion\window.cpp
+          /Fe:"%TEMP%\window-test.exe" && "%TEMP%\window-test.exe" &&
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX tests\motion\warp.cpp
+          OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp
+          OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp
+          /Fe:"%TEMP%\motion-warp.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
+          && python -X utf8 -I tests\motion\measure.py "%TEMP%\motion-warp.exe"
+
   build:
     runs-on: windows-2022
     timeout-minutes: 180
@@ -302,7 +322,7 @@ jobs:
   # The models never go into git or a CI artifact. A published release or a draft this job did not make is never
   # changed; 2.0.0 to 2.0.6 are only read. Publishing is a manual step on GitHub.
   tam-paket:
-    needs: [testler, build, mochizuki-kaynak, open-runtimes]
+    needs: [testler, build, mochizuki-kaynak, open-runtimes, hareket]
     runs-on: windows-2022
     timeout-minutes: 60
     permissions:
