@@ -979,7 +979,11 @@ struct Context
                     LOG_INFO("LemmyMotion ready for fixed 3x/4x XeFG, {}x{}", width, height);
             }
             else
+            {
                 repair.Invalidate();
+                if (request.menu)
+                    LemmyMotion::stage.store(LemmyMotion::Stage::Idle);
+            }
         }
         if (record && !neuralTimer)
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());

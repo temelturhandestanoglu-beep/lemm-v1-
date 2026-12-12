@@ -188,7 +188,7 @@ class Repair
     bool Record(ID3D12Device* device, ID3D12GraphicsCommandList* list, ID3D12Resource* colour, ID3D12Resource* motion,
                 UINT width, UINT height, Request request, ID3D12CommandQueue* queue = nullptr)
     {
-        if (failed || !request.Allowed() || width < 17 || height < 17 || !device || !list || !colour || !motion)
+        if (failed || !request.Allowed() || width < 25 || height < 25 || !device || !list || !colour || !motion)
         {
             Invalidate();
             return false;
@@ -211,7 +211,7 @@ class Repair
             }
             return false;
         }
-        if (!Ready() || width != w || height != h)
+        if (!Ready() || width != w || height != h || (queue && !timer.Ready()))
         {
             Invalidate();
             return false;

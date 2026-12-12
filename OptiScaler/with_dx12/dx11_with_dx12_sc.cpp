@@ -556,13 +556,20 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             {
                 const auto config = Config::Instance();
                 const unsigned generated = _fg->GetInterpolatedFrameCount();
-                if (LemmyMotion::Eligible(true, true, State::Instance().activeFgOutput == FGOutput::XeFG &&
-                                                         State::Instance().activeFgInput == FGInput::Upscaler,
-                                          _fg->IsActive() && !_fg->IsPaused() && !config->FGFollowsGame(),
-                                          config->FGXeFGDynamicMFG.value_or_default(), generated,
-                                          config->FGXeFGInterpolationCount.value_or_default()))
-                    motionRequest = { generated, _fg->FrameCount(), GetTickCount64(), epoch, _fgSwapChain,
-                                      MenuCommon::IsVisible() };
+                const auto& state = State::Instance();
+                const bool xe = state.activeFgOutput == FGOutput::XeFG && state.activeFgInput == FGInput::Upscaler;
+                const bool active = _fg->IsActive() && !_fg->IsPaused() && !config->FGFollowsGame();
+                const bool dynamic = config->FGXeFGDynamicMFG.value_or_default();
+                const int requested = config->FGXeFGInterpolationCount.value_or_default();
+                if (LemmyMotion::Eligible(true, true, xe, active, dynamic, generated, requested))
+                {
+                    motionRequest.generated = generated;
+                    motionRequest.number = _fg->FrameCount();
+                    motionRequest.ms = GetTickCount64();
+                    motionRequest.epoch = epoch;
+                    motionRequest.chain = _fgSwapChain;
+                    motionRequest.menu = MenuCommon::IsVisible();
+                }
             }
             if ((epoch & 1) && !motionRequest.Allowed())
                 LemmyMotion::stage.store(LemmyMotion::Stage::Idle, std::memory_order_relaxed);

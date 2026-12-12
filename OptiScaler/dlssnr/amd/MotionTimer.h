@@ -32,10 +32,7 @@ class Timer
                                                          D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&data)));
     }
 
-    void Begin(ID3D12GraphicsCommandList* list)
-    {
-        list->EndQuery(times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0);
-    }
+    void Begin(ID3D12GraphicsCommandList* list) { list->EndQuery(times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0); }
     void End(ID3D12GraphicsCommandList* list)
     {
         list->EndQuery(times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 1);
@@ -59,6 +56,7 @@ class Timer
         data->Unmap(0, &none);
         return ok;
     }
+    bool Ready() const { return times && data && frequency; }
     bool Valid() const { return valid; }
     void Forget() { pending = false; }
 };
