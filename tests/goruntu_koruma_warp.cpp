@@ -140,6 +140,9 @@ int main(int argc, char** argv)
     UINT64 inBytes = 0, outBytes = 0;
     auto desc = frame->GetDesc();
     g.device->GetCopyableFootprints(&desc, 0, 1, 0, &in, nullptr, nullptr, &inBytes);
+    // The last row has no trailing padding. The second placed footprint needs its own aligned start.
+    constexpr UINT64 alignment = D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT;
+    inBytes = (inBytes + alignment - 1) & ~(alignment - 1);
     auto upload = g.Buffer(inBytes * 2, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
     D3D12_RESOURCE_DESC f16 = desc;
     f16.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
