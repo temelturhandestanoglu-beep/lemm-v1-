@@ -5,6 +5,7 @@
 #include <cstdio>
 #ifdef _WIN64
 #include "Host.cpp"
+#include "../../OptiScaler/latency/Present.h"
 #else
 #include "Proxy.cpp"
 #undef Collect
@@ -18,6 +19,12 @@ int main()
     using namespace dx9wire;
     channel = connect(GetCurrentProcessId(), true);
     assert(channel && channel->mode == 0);
+    assert(LemmyTrace::endpoint());
+    assert(!LemmyTrace::recording());
+    DXGI_SWAP_CHAIN_DESC desc{};
+    desc.Windowed = TRUE;
+    desc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+    assert(!LemmyTrace::requestVrr(1,0,false,true,false,desc));
     wchar_t name[100];
     swprintf_s(name, L"\\\\.\\pipe\\lemmy-timing-%lu", GetCurrentProcessId());
     HANDLE p = CreateNamedPipeW(name, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
@@ -44,6 +51,8 @@ int main()
         }
         if (i>1) assert(live);
         LemmyLatencyV1(18,1,1);
+        LemmyLatencyV1(19,i-1,i==9?0:i-1);
+        LemmyLatencyV1(30,10,8);
         LemmyLatencyV1(20,1,1);
         LemmyLatencyV1(25,i,1);
         LemmyLatencyV1(29,i,2);
@@ -60,6 +69,24 @@ int main()
     assert(WaitForSingleObject(proc.hProcess,10000)==WAIT_OBJECT_0);
     DWORD code;
     assert(GetExitCodeProcess(proc.hProcess,&code) && !code);
+    assert(LemmyLatencyV1(96,0,0)==3 && LemmyLatencyV1(97,0,0)==1);
+    LemmyLatencyV1(90,5,0);
+    LemmyTrace::mode.store(5);
+    assert(LemmyTrace::recording());
+    assert(LemmyTrace::requestVrr(1,0,false,true,false,desc));
+    assert(!LemmyTrace::requestVrr(1,0,true,true,false,desc));
+    assert(!LemmyTrace::requestVrr(1,0,false,true,true,desc));
+    assert(!LemmyTrace::requestVrr(1,0,false,false,false,desc));
+    assert(!LemmyTrace::requestVrr(1,DXGI_PRESENT_TEST,false,true,false,desc));
+    desc.Flags=0;
+    assert(!LemmyTrace::requestVrr(1,0,false,true,false,desc));
+    LemmyTrace::presented(DXGI_ERROR_INVALID_CALL, true);
+    assert(channel->mode==1 && LemmyTrace::mode.load()==1);
+    fail();
+    assert(!LemmyTrace::recording() && !LemmyTrace::mode.load());
+    assert(LemmyLatencyV1(90,5,0) && !channel->mode);
+    puts("Counter jump, DXGI sampling, VRR prerequisites and error shutdown passed");
+    InterlockedExchange(&channel->fault,0);
     LemmyLatencyV1(90,0,0);
     stop.store(true);
     writer.join();
@@ -82,7 +109,7 @@ int main(int argc,char** argv)
         f.generation=7;
         f.id=i;
         f.syncInterval=1;
-        assert(latency::post(p,peer,Kind::Frame,&f,sizeof(f),true));
+        assert(latency::post(p,peer,Kind::Frame,&f,sizeof(f),i!=50));
         latency::beforePoll(false);
         Ack a;
         assert(latency::collect(p,peer,Kind::Frame,a,5000));

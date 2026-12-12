@@ -14,9 +14,9 @@ inline U freq() { LARGE_INTEGER v; QueryPerformanceFrequency(&v); return v.QuadP
 inline LONG read(volatile LONG& v) { return InterlockedCompareExchange(&v, 0, 0); }
 struct Row
 {
-    U generation, id, stamp[32], data[16];
+    U generation, id, stamp[32], data[20];
 };
-static_assert(sizeof(Row) == 400);
+static_assert(sizeof(Row) == 432);
 struct Ring
 {
     volatile LONG head, tail, drops;
@@ -40,14 +40,15 @@ struct Ring
 struct Channel
 {
     volatile LONG mode, allowed, outputs, delay, vrr, fault, serial, reserved;
+    volatile LONG depth, jumps, applied, rejected;
     Ring proxy, host;
 };
-static_assert(sizeof(Channel) == 409664);
+static_assert(sizeof(Channel) == 442448);
 inline Channel* channel = nullptr;
 inline Channel* connect(DWORD pid, bool create)
 {
     wchar_t key[96];
-    swprintf_s(key, L"Local\\LemmylevniLatency212_%lu", pid);
+    swprintf_s(key, L"Local\\LemmylevniLatency212E1v2_%lu", pid);
     HANDLE file = create ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Channel), key)
                          : OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, key);
     if (!file) return nullptr;

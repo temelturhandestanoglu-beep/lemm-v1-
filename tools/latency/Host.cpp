@@ -33,7 +33,7 @@ void writeRows() noexcept
     const auto hz = freq();
     fprintf(fp,"side,hz,generation,id");
     for(int i=0;i<32;i++) fprintf(fp,",t%d",i);
-    for(int i=0;i<16;i++) fprintf(fp,",v%d",i);
+    for(int i=0;i<20;i++) fprintf(fp,",v%d",i);
     fprintf(fp,",drops\n");
     for (;;)
     {
@@ -95,12 +95,12 @@ bool send(HANDLE p,HANDLE g,const dx9wire::Ack* a,uint32_t n)
         r.data[3]=a->state;
         r.data[4]=unsigned(a->result);
         bool allow = r.data[0]==3 && r.data[15]==U(read(channel->serial)) &&
-            r.stamp[18] && (r.data[6] & 1) && r.data[7] && r.data[10] &&
+            !r.data[18] && r.stamp[18] && (r.data[6] & 1) && r.data[7] && r.data[10] &&
             r.data[14]>=2 && r.data[14]<=8 && r.stamp[24] && r.stamp[29] &&
             a->result==dx9wire::Result::Presented && !(a->state & dx9wire::StateMenu);
         InterlockedExchange(&channel->outputs,LONG(r.data[14]));
         InterlockedExchange(&channel->allowed,allow);
-        InterlockedExchange(&channel->vrr,r.stamp[27]!=0);
+        InterlockedExchange(&channel->vrr,r.stamp[27]!=0 && !r.data[19] && read(channel->mode)==5);
         live=false;
         bool ok=dx9wire::Send(p,g,a,n);
         r.stamp[2]=tick();
@@ -123,7 +123,12 @@ extern "C" __declspec(dllexport) unsigned __cdecl LemmyLatencyV1(unsigned id, un
         }
         InterlockedIncrement(&channel->serial);
         InterlockedExchange(&channel->allowed,0);
-        InterlockedExchange(&channel->mode,read(channel->fault)?0:LONG(a));
+        InterlockedExchange(&channel->delay,0);
+        InterlockedExchange(&channel->depth,0);
+        InterlockedExchange(&channel->vrr,0);
+        if (!a || a==5) InterlockedExchange(&channel->rejected,0);
+        InterlockedExchange(&channel->mode,LONG(a));
+        if (read(channel->fault)) { fail(); return 1; }
         return 0;
     }
     if (id==91) return read(channel->delay);
@@ -131,6 +136,10 @@ extern "C" __declspec(dllexport) unsigned __cdecl LemmyLatencyV1(unsigned id, un
     if (id==93) return read(channel->proxy.drops)+read(channel->host.drops);
     if (id==94) return read(channel->vrr);
     if (id==95) return read(channel->fault);
+    if (id==96) return read(channel->depth);
+    if (id==97) return read(channel->jumps);
+    if (id==98) return read(channel->applied);
+    if (id==99) return read(channel->rejected);
     if (!live || id>=32) return 0;
     auto& r=current;
     r.stamp[id]=tick();
@@ -139,11 +148,29 @@ extern "C" __declspec(dllexport) unsigned __cdecl LemmyLatencyV1(unsigned id, un
         case 17: r.data[5]=a; break;
         case 18: r.data[6]=a+2*b; break;
         case 20: r.data[7]=a && b; break;
-        case 19: r.data[8]=a; r.data[9]=b; break;
+        case 19:
+            r.data[8]=a;
+            r.data[9]=b;
+            // Values were captured immediately before StartNewFrame increments the count.
+            if (!b || a+1-b>2)
+            {
+                r.data[18]=1;
+                InterlockedIncrement(&channel->jumps);
+            }
+            break;
         case 25: r.data[10]=b; break;
         case 26: r.data[11]=(a<<32)|b; break;
         case 28: r.data[12]=(a<<32)|b; break;
         case 29: r.data[13]=a; r.data[14]=b; break;
+        case 30:
+            r.data[16]=a;
+            r.data[17]=b;
+            InterlockedExchange(&channel->depth, b && a>=b && a-b<256 ? LONG(a-b+1) : 0);
+            break;
+        case 31:
+            r.data[19]=a;
+            InterlockedExchange(&channel->rejected,1);
+            break;
     }
     return 0;
 }

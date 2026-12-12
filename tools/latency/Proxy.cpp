@@ -48,7 +48,12 @@ inline void beforePoll(bool menu)
         if (pid == GetCurrentProcessId())
         {
             const U limit = t + U(allowance * double(frequency) / 1000.);
-            while (tick() < limit) YieldProcessor();
+            if (tick() < limit)
+            {
+                InterlockedIncrement(&channel->applied);
+                row.data[9] = 1;
+                while (tick() < limit) YieldProcessor();
+            }
         }
     }
     row.stamp[4] = tick();
@@ -68,7 +73,7 @@ inline bool post(HANDLE pipe, HANDLE peer, dx9wire::Kind kind, const void* bytes
         start = end = 0;
     }
     const LONG mode = channel ? read(channel->mode) : 0;
-    if (!mode || !pipelined)
+    if (!mode)
     {
         armed = false;
         owner.store(0);
@@ -82,7 +87,7 @@ inline bool post(HANDLE pipe, HANDLE peer, dx9wire::Kind kind, const void* bytes
     U returned = tick();
     const DWORD tid = GetCurrentThreadId();
     if (!ok || revision != read(channel->serial) || owner.load() != tid ||
-        f.generation != row.generation || f.id != row.id + 1 || mode != 3)
+        f.generation != row.generation || f.id != row.id + 1 || mode != 3 || !pipelined)
         gate.reset();
     revision = read(channel->serial);
     row = {};
@@ -94,12 +99,13 @@ inline bool post(HANDLE pipe, HANDLE peer, dx9wire::Kind kind, const void* bytes
     row.data[0] = mode;
     row.data[1] = tid;
     row.data[2] = f.syncInterval;
+    row.data[8] = pipelined;
     start = 0;
     end = returned;
     owner.store(tid);
     allowance = gate.budget;
     armedAt = returned;
-    armed = ok;
+    armed = ok && pipelined;
     return ok;
 }
 inline bool collect(HANDLE pipe, HANDLE peer, dx9wire::Kind kind, dx9wire::Ack& ack, DWORD timeout)
@@ -114,7 +120,7 @@ inline bool collect(HANDLE pipe, HANDLE peer, dx9wire::Kind kind, dx9wire::Ack& 
     const bool match = ok && ack.result == dx9wire::Result::Presented &&
         ack.generation == row.generation && ack.frame == row.id;
     const double scale = 1000. / double(frequency);
-    const double spent = double(row.stamp[4] - row.stamp[3]) * scale;
+    const double spent = row.data[9] ? double(row.stamp[4] - row.stamp[3]) * scale : 0.;
     const bool other = foreign.exchange(false);
     const LONG outputs = read(channel->outputs);
     const bool valid = match && !other && row.stamp[3] && owner.load() == GetCurrentThreadId() &&
