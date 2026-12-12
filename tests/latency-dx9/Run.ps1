@@ -27,6 +27,16 @@ function Invoke-Scene([string]$Name,[string[]]$Options,[int]$N=320) {
             if ($report -notmatch $expected -or $report -notmatch 'unhooked=0' -or $report -cmatch '\bSKIP\b' -or $report -match 'keysSkipped=[1-9]') {
                 throw 'Host did not present without failures on shared memory'
             }
+            if ($Name -eq 'input' -or $Name -eq 'debounce') {
+                if ($report -notmatch 'state=4 menuFrames=(\d+) ') { throw 'Menu did not return to closed state' }
+                $openFrames=[int]$Matches[1]
+                $target=if ($Name -eq 'debounce') {150} else {60}
+                if ([math]::Abs($openFrames-$target) -gt 6) { throw "Unexpected menu duration $openFrames vs $target" }
+                $toggles=@(Select-String -Path "$hostdir\OptiScaler.log" -Pattern 'Menu key pressed, (opening|closing) ImGui')
+                $toggles.Line | Write-Host
+                if ($toggles.Count -ne 2) { throw "Expected two actual toggles, got $($toggles.Count)" }
+                Write-Host "MENU $Name open frames $openFrames, two transitions"
+            }
             if ($Name -eq 'borderless') {
                 if ($report -notmatch 'created with windowed 1' -or !(Select-String -Path "$hostdir\dx9-host.log" -Pattern 'at interval 1,')) {throw 'Unexpected fullscreen conversion'}
             }
@@ -51,7 +61,11 @@ Check-Scene 'resize' @('--reset-at','150','800x450') 480
 Check-Scene 'lost' @('--lose-device-at','120') 450
 Check-Scene 'window' @('--window-thread','--vsync')
 Check-Scene 'recreate' @('--recreate-at','200') 520
-Check-Scene 'input' @('--vsync','--menu-at','80','--poll-key','0x57') 450
+# menu_common.cpp rejects shortcut releases within 1000 ms. This program sends
+# the second Insert 60 frames later. Give that pair >1 second even on fast CI.
+Check-Scene 'input' @('--vsync','--work','22','--menu-at','80','--poll-key','0x57') 450
+# Keep fast polling in its own run. Only keys at 60 and 210 should toggle.
+Check-Scene 'debounce' @('--vsync','--key-at','60','0x2D','--key-at','72','0x2D','--key-at','210','0x2D') 340
 Check-Scene 'minimize' @('--vsync','--minimize-at','120','220') 450
 Check-Scene 'restart' @('--vsync','--work','10','--kill-host-at','200') 900
 Check-Scene 'borderless' @('--fullscreen','--interval','1','--work','3') 7200
