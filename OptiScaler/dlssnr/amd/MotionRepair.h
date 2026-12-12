@@ -30,45 +30,50 @@ cbuffer Settings : register(b0) { uint w, h, paired; }
 
 float luma(int2 p) { return dot(colour.Load(int3(p, 0)).rgb, float3(.2126, .7152, .0722)); }
 float2 mv(int2 p) { return motion.Load(int3(p, 0)); }
-bool inside(float2 p) { return all(p >= 2) && all(p < float2(w,h) - 3); }
+bool inside(float2 p) { return all(p >= 4) && all(p < float2(w,h) - 5); }
 float errorAt(int2 p, float2 v, float current) {
     return abs(previous.SampleLevel(linearClamp, (float2(p) + v + .5) / float2(w,h), 0) - current);
 }
-bool nearFlow(int2 p, float2 v, float margin) { return all(abs(mv(p)-v) < margin); }
+bool nearFlow(int2 p, float2 v) { return length(mv(p)-v) < 1.6; }
 
 float2 refine(int2 p, float2 v, float c) {
-    if (!paired || any(p < 8) || any(p >= int2(w,h)-8) || !inside(p+v)) return v;
-    if (abs(c - previous.Load(int3(p,0))) <= .05) return v;
+    if (!paired || any(p < 12) || any(p >= int2(w,h)-12) || !inside(p+v) || length(v) >= w*.18) return v;
+    if (abs(c - previous.Load(int3(p,0))) <= 8./255.) return v;
 
-    // A lone bad vector must have support from both sides on both axes.
-    const int2 x = int2(8,0), y = int2(0,8);
+    // Two centred estimates cancel a first-order camera gradient. Require both axes,
+    // then independent support closer to the centre to avoid crossing surfaces.
+    const int2 x = int2(12,0), y = int2(0,12);
     float2 a = mv(p+x), b = mv(p-x), d = mv(p+y), e = mv(p-y);
-    float2 m = (a+b+d+e) * .25;
-    float2 spread = max(max(abs(a-m),abs(b-m)), max(abs(d-m),abs(e-m)));
-    if (any(spread >= .7) || !inside(p+m) || length(m) < 2 || length(m) >= max(w,h)*.18 ||
-        length(m-v) <= .75) return v;
-    int agree = (int)nearFlow(p+x/2,m,.85) + (int)nearFlow(p-x/2,m,.85)
-              + (int)nearFlow(p+y/2,m,.85) + (int)nearFlow(p-y/2,m,.85);
+    float2 m = ((a+b)+(d+e)) * .25;
+    float delta = length(m-v);
+    if (delta < .75 || delta >= w*.18 || length(m) < 1.5 || !inside(p+m)) return v;
+    float spread = max(max(length(a-m),length(b-m)),max(length(d-m),length(e-m)));
+    if (spread >= 1.6 || (delta < 3.5 && spread >= .05)) return v;
+    int agree = (int)nearFlow(p+x/2,m) + (int)nearFlow(p-x/2,m)
+              + (int)nearFlow(p+y/2,m) + (int)nearFlow(p-y/2,m);
     if (agree < 3) return v;
 
-    // Validate the actual half-precision step, not only its distant target.
-    float2 trial = f16tof32(f32tof16(v + normalize(m-v)*.375));
-    if (length(trial-v) >= .48 || !inside(p+trial)) return v;
-    float oldSum = errorAt(p,v,c), goalSum = errorAt(p,m,c), stepSum = errorAt(p,trial,c);
-    if (oldSum <= .06 || goalSum >= .03 || stepSum >= oldSum-.026) return v;
-    const int2 offsets[4] = {int2(2,0),int2(-2,0),int2(0,2),int2(0,-2)};
-    float worst = goalSum;
-    [unroll] for (uint k=0; k<4; ++k) {
+    float oldSum = errorAt(p,v,c), goalSum = errorAt(p,m,c);
+    if (oldSum <= 12./255. || goalSum >= 15./255.) return v;
+    float worst = goalSum, low = c, high = c;
+    const int2 offsets[8] = { int2(2,0),int2(-2,0),int2(0,2),int2(0,-2),
+                              int2(1,1),int2(-1,1),int2(1,-1),int2(-1,-1) };
+    [unroll] for (uint k=0; k<8; ++k) {
         int2 q = p+offsets[k];
         float value = luma(q);
+        low = min(low,value);
+        high = max(high,value);
         float err = errorAt(q,m,value);
         worst = max(worst,err);
         goalSum += err;
         oldSum += errorAt(q,v,value);
-        stepSum += errorAt(q,trial,value);
     }
-    if (worst >= .052 || goalSum >= 5*.025 || oldSum <= 5*.055 || stepSum >= oldSum-5*.018) return v;
-    return trial;
+    if (high-low <= 45./255. || worst >= 15./255. ||
+        goalSum >= 9.*9./255. || goalSum >= oldSum*.45) return v;
+    // Small displacements require a rigid field and a virtually exact patch.
+    if (delta < 3.5 && (agree != 4 || worst > .25/255. || spread > .001)) return v;
+    float2 trial = f16tof32(f32tof16(v + (m-v)*(.375/delta)));
+    return length(trial-v) < .48 ? trial : v;
 }
 
 [numthreads(8,8,1)]
