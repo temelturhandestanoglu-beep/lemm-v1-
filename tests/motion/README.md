@@ -1,24 +1,19 @@
-# XeFG kılavuz hareketi araştırması
+# XeFG 3×/4× hareket düzeltmesi
 
-Bu deney oyuna bağlanmaz. Normal 2.1.2, E4, F5, Mochizuki, HUD, INI ve sunum zamanlamasına müdahale etmez. Karar ölçütü yalnız değişen vektörlerin doğruluğu değildir. Kaç hataya erişildiği, hareketli nesneler, görünürlük ve ardışık hataların tutarlılığı birlikte değerlendirilir.
+**Kodda doğrulandı.** H1, yalnız ayrı 32 bit oyun kurulumu ve oturumluk menü seçimiyle kullanılabilir. HAREKET-KUR mevcut standart köprüyle normal H1 çekirdeğini, doğrulanmış E4 köprüsüyle E4 uyumlu H1 çekirdeğini eşleştirir. Dağıtım ZIP’inde KUR ve DENEYSEL-KUR değişmeden kalır. İkinci çekirdek için `tools/motion-release/compose.py` sabit E4 kaynaklarını CI çalışma dizisinde birleştirir. E4 dalına yazmaz. FG ve F5 koruma listesi değişmez.
 
-## Kodda doğrulandı
+## İşleme
 
-GitHub Actions içinde `hareket` işi koruma listesindeki F5Flow ve üç hareket kaynağını doğrudan derler. `window.cpp` sabit çarpanı, 2×, menü, aralık, takas zinciri ve oturum değişikliklerini denetler. `warp.cpp` Windows D3D12 WARP üzerinde ilk önce yapay olarak hatalı vektörlerle, sonra gerçek F5 ile ayrı bir hareket dokusu üretir. Yalnız testte iki doku da okunur. Bir çarpan seçiminin gerçek sunum sayısına dönüştüğü sınanmaz.
+Köprüden gelen SDR renk ve F5 vektörleri okunur. Hareket tahminini doğrulamak için 12 piksel uzaklıktaki yatay ve düşey yönde simetrik örnekler kullanılır. Bu ortalama kamera hareketinin doğrusal değişimini dengeler. 6 piksel yarıçapta üç benzer komşu ve merkezden daha çok ayrışan hiçbir komşu olmaması şarttır. Bu koşul, ön plandaki bir yüzeyin yanında karışan hareketin ara sıra düzeltilmesini sınırlar.
 
-## Benzetimde/WARP'ta ölçüldü
+Doku değişimi düşükse işlem yapılmaz. Aday hareket, önceki karede dokuz konumda özgün hareketle karşılaştırılır. Eşleşme yetersizse özgün vektör korunur. İlk kare, geçiş ve kesimde düzeltme yapılmaz. Her adım yuvarlama öncesinde en çok 0,375 pikseldir. 2× çarpanında GPU geçişi çalışmaz. Mochizuki ve Frame Reuse her zaman orijinal F5 verisini alır. Ayrı doku yalnız XeFG hareket girdisi olarak, gerçek ve istenen çarpan uyuyorsa kullanılır.
 
-`measure.py` N3 kamerasını yavaş ve hızlı döndürür, yönünü değiştirir. Dördüncü sahnede zıt yönlerde ilerleyen bir fon, kalın bir nesne ve altı piksel genişliğinde üç ince şerit vardır. Her konumda doğru önceki konum bilinir. Görünmeyen noktalar başarıya eklenmez. `F5` satırları özgün F5 ve sınırlı D3D12 adımını karşılaştırır. `CPU` satırları aynı ham F5 alanı üzerinden çevrimdışı dört ayrı yöntemi dener. Hiçbiri tahmini kurarken sahnenin gerçek hareketini kullanmaz.
+GPU maliyetini iki zaman damgasıyla izler. Yeni bir bekleme veya arka tampon okuma yoktur. Önceki komut listesinin mevcut tamamlanma denetiminden sonra 16 baytlık süre verisi okunur. Süre koruması ilk sekiz işlemde, her 32 işlemde ve pahalı bir işlemin ardından örnek alır. Donanımda ilk maliyetin veya iki örnek arasında yükselen yükün önce fark edilmesini garanti etmez. Otomatik geri dönüş, ölçüm hatasında veya süre sınırı aşıldığında oturuma ait seçimi kapatır. 2560×1440’ta iki R8 ve bir RG16F dokusunun ham boyutu toplam 21,1 MiB’dir. Kullanılan gerçek bellek sürücüye bağlıdır.
 
-- `camera` kamera hareketini ikinci dereceden bir yüzeyle yaklaşıklar. Uyum zayıfsa vazgeçer.
-- `local` çevredeki sekiz örneğin en az beşinin desteklediği hareketi dener.
-- `checked` merkeze daha yakın üç destek noktası daha arar ve adımın kendisini de görüntüyle doğrular.
-- `edge` farklı yönlerde hareket eden iki yüzey sınırında, merkezin daha yakın olduğu taraftan bir hareket önerir.
+## Denetimler
 
-EPE bir vektörün gerçek hareketten Öklid uzaklığıdır. Toplamlar yalnız değişen ve doğrulanabilen konumlar içindir. Zamansal hata değişimi, gerçek hareketle izlenen aynı noktada peş peşe iki tahmin hatasının farkının uzunluğudur. Özellikle yeni 1 piksel eşiği aşımlarını ve yanlış yöne giden konumları inceleyin. Geniş sahada kötüleşme, düşük kapsama veya tek bir sahneye özgü iyileşme oyun yoluna almak için yetersizdir. 0,48 piksel sınırı gereği iki düzeltmenin farkı 1 pikseli aşamaz. Tek başına bu kontrol kalite kanıtı değildir.
+**Benzetimde/WARP'ta ölçüldü.** `measure.py` ve `warp.cpp` Windows WARP üzerinde korunan F5 kodunu ve H1 shader’ını çalıştırır. `transitions.py` aynı yüzey noktasındaki vektör hatasının ardışık iki karedeki değişimini ölçer. Aynı çift için özgün, iki karede de açık, yalnız ilk karede açık ve yalnız son karede açık sonuçlar hesaplanır. Özgün fark 1 pikseli aşmamışken yeni fark aşarsa kontrol başarısız olur. Önceki karede görünmeyen pikseller ayrıca raporlanır. Kabul için yeni aşım olmaması, konum hatasının kötüleşmemesi ve gerçek bir değişim gerekir. Tüm konumlarda mutlak hata sıfır olamaz.
 
-`f5-synthetic-motion` yalnız yapay gri kareleri ve değiştirilmemiş F5 vektörlerini yedi gün saklar. ML modeli, oyun görüntüsü veya üçüncü taraf çalışma dosyası içermez.
+`wide.py` dönen kameralı 720p ve 1440p sahnelere bir hareketli panel ve ince şeritler ekler. 720p örneğinde ilk yöntemle ön plandaki bir konumda vektör hatası küçüldüğü halde zamansal fark 0,989’dan 1,354 piksele çıktı. Merkezin en belirgin aykırı değer olmasını isteyen kontrol bu yüzden eklendi. `clock.cpp` gerçek D3D12 zaman sorgularını ayrı test eder. WARP yazılımsal olduğundan kalite ölçümünde maliyet koruması etkin değildir. `budget.cpp` ve `window.cpp` değişen koşullarda çalışma iznini ve süre sınırlarını denetler.
 
-## Oyunda doğrulanmadı
-
-XeFG ara kareleri, XeLL, VRR, fiziksel ekran, gerçek NR yükü, RX 9070 XT kare süreleri ve giriş gecikmesi bu düzenekte ölçülmez. EPE iyileşmesi görünür ghosting yüzdesi değildir.
+**Oyunda doğrulanmadı.** Bu düzenek XeFG ara karelerini, NR ile ekrana çıkan sonucu, fiziksel ekranın kare aralıklarını veya giriş gecikmesini ölçmez. H1 küçük ve seçici bir düzeltmedir. Gerçek oyunda algılanabilir katkısı bilinmiyor.

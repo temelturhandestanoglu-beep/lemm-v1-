@@ -450,3 +450,99 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$t\") | [.tag_name,.draft,(.assets|length)] | @tsv"
           done
           echo "Taslak: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases (id $id)"
+
+  h1-draft:
+    if: startsWith(github.event.head_commit.message, '[H1-taslak]')
+    needs: [tam-paket]
+    runs-on: windows-2022
+    timeout-minutes: 50
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require native motion tests and the optional E4 core on this revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..45}; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[] | select(.name=="H1 optional E4 core") | .id')
+            if [[ "$run" =~ ^[0-9]+$ ]]; then
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion // "pending"')
+              [[ "$result" == pending ]] || break
+            fi
+            sleep 20
+          done
+          [[ "${result:-}" == success ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[]|select(.conclusion=="success")|.name' > passed.txt
+          grep -Fx optional-core passed.txt
+          grep -Fx native-motion passed.txt
+          echo "E4_RUN=$run" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: compiled
+      - uses: actions/download-artifact@v4
+        with:
+          name: h1-e4-core
+          github-token: ${{ github.token }}
+          run-id: ${{ env.E4_RUN }}
+          path: e4
+      - name: Verify both cores and keep the full E4 installer intact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir normal
+          cp compiled/x64/Release/a/OptiScaler.dll normal/
+          for i in 1 2 3; do
+            if gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/870741372" >base.zip &&
+              echo '100c42d1ff666e35e60dbb6c01d87e2b976b27097e9e1bd3230f3e487322df24 *base.zip' | sha256sum -c -; then break; fi
+            sleep 10
+          done
+          python -B tools/motion-release/package.py
+          sha256sum -c H1-SHA256SUMS.txt
+      - name: Standard 2.1.2 tests, both H1 routes, refusals and byte-for-byte rollback
+        shell: pwsh
+        run: |
+          $pkg = Resolve-Path pkg
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
+          if ($LASTEXITCODE) { exit 1 }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File tools\motion-release\install-test.ps1 -Package $pkg
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Create a private draft only once and verify every download
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          tag=lemmylevni-2.1.2-xefg-h1
+          name=Lemmylevni-2.1.2-XeFG-H1-Tam-Kurulum.zip
+          test "$(gh api "$repo/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+          gh api "$repo/releases?per_page=100" --paginate --jq '.[].tag_name' > existing.txt
+          if grep -Fxq "$tag" existing.txt; then echo 'Existing draft or release left intact'; exit 1; fi
+          { cat H1-OKU.md
+            printf '\n[Kaynak](%s/%s/tree/%s) · [WARP](%s/%s/actions/runs/%s) · [Kurulum](%s/%s/actions/runs/%s)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$E4_RUN" \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+          } > notes.md
+          gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" --title "Lemmylevni 2.1.2 XeFG H1 — Hareket düzeltmesi (deneysel)" \
+            --notes-file notes.md "$name" H1-OKU.md H1-SHA256SUMS.txt
+          rid=$(gh api "$repo/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\")|.id")
+          [[ "$rid" =~ ^[0-9]+$ ]]
+          mkdir check
+          gh api "$repo/releases/$rid/assets" --jq '.[]|[.id,.name]|@tsv' > assets.tsv
+          test "$(wc -l < assets.tsv)" -eq 3
+          while IFS=$'\t' read -r aid file; do
+            [[ "$aid" =~ ^[0-9]+$ && "$file" =~ ^[a-zA-Z0-9_.-]+$ ]]
+            for i in 1 2 3; do
+              if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$aid" > "check/$file" && cmp "$file" "check/$file"; then break; fi
+              sleep 10
+            done
+            cmp "$file" "check/$file"
+          done <assets.tsv
+          (cd check && sha256sum -c H1-SHA256SUMS.txt)
+          gh api "$repo/releases/$rid" --jq '[.draft,.html_url,.target_commitish]|@tsv'
+          cat H1-SHA256SUMS.txt assets.tsv
+          wc -c "$name"

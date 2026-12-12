@@ -45,7 +45,7 @@ bool inside(float2 p) { return all(p >= 4) && all(p < float2(w,h) - 5); }
 float errorAt(int2 p, float2 v, float current) {
     return abs(previous.SampleLevel(linearClamp, (float2(p) + v + .5) / float2(w,h), 0) - current);
 }
-bool nearFlow(int2 p, float2 v) { return length(mv(p)-v) < 1.6; }
+
 
 float2 refine(int2 p, float2 v, float c) {
     if (!paired || any(p < 12) || any(p >= int2(w,h)-12) || !inside(p+v) || length(v) >= w*.18) return v;
@@ -60,8 +60,13 @@ float2 refine(int2 p, float2 v, float c) {
     if (delta < .75 || delta >= w*.18 || length(m) < 1.5 || !inside(p+m)) return v;
     float spread = max(max(length(a-m),length(b-m)),max(length(d-m),length(e-m)));
     if (spread >= 1.6 || (delta < 3.5 && spread >= .05)) return v;
-    int agree = (int)nearFlow(p+x/2,m) + (int)nearFlow(p-x/2,m)
-              + (int)nearFlow(p+y/2,m) + (int)nearFlow(p-y/2,m);
+    // Three votes alone can straddle a moving edge. The centre must also
+    // be the strongest outlier in the inner cross.
+    float4 inner = float4(length(mv(p+x/2)-m),length(mv(p-x/2)-m),
+                          length(mv(p+y/2)-m),length(mv(p-y/2)-m));
+    if (any(inner >= delta)) return v;
+    int agree = (int)(inner.x < 1.6) + (int)(inner.y < 1.6)
+              + (int)(inner.z < 1.6) + (int)(inner.w < 1.6);
     if (agree < 3) return v;
 
     float oldSum = errorAt(p,v,c), goalSum = errorAt(p,m,c);
