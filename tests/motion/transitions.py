@@ -1,5 +1,4 @@
 """Additional checks on the actual WARP output. No scene geometry is passed to the shader."""
-import importlib.util
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -34,6 +33,18 @@ def compare(name, pairs, truth):
             both = test.norm(w-after[t,u])[common]
             enter = test.norm(w-before[t,u])[common]
             leave = test.norm(v-after[t,u])[common]
+            if np.any((ref<=1)&(enter>1)) or np.any((ref<=1)&(leave>1)):
+                for label,cost in (("on",both),("enter",enter),("leave",leave)):
+                    ix=np.flatnonzero((ref<=1)&(cost>1))[:3]
+                    if not len(ix):
+                        continue
+                    by,bx=np.where(common)
+                    for n in ix:
+                        row,col=by[n],bx[n]
+                        print("transition",name,label,i,row,col,"object",obj[row,col],
+                              "error-1",before[t[row,col],u[row,col]],"error",v[row,col],
+                              "true",gt[row,col],"base",raw[row,col],"alt",adjusted[row,col],
+                              "jump",ref[n],cost[n],flush=True)
             total[8:] += [len(ref),(ref>1).sum(),(both>1).sum(), *[
                 ((ref<=1)&(candidate>1)).sum() for candidate in (both,enter,leave)]]
         last = v,w,vis

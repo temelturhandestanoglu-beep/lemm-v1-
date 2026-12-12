@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   optional-core:
+    if: "!startsWith(github.event.head_commit.message, '[motion-data]')"
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
@@ -65,4 +66,11 @@ jobs:
           OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp
           OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp
           /Fe:"%TEMP%\motion-warp.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
-          && python -X utf8 -I tests\motion\wide.py "%TEMP%\motion-warp.exe"
+          && python -X utf8 -I tests\motion\wide.py "%TEMP%\motion-warp.exe" "%RUNNER_TEMP%\motion-720.npz"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-720
+          path: ${{ runner.temp }}/motion-720.npz
+          if-no-files-found: warn
+          retention-days: 7

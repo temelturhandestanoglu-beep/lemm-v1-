@@ -58,7 +58,13 @@ if __name__=="__main__":
         for w,h,angles in [(1280,720,[0,1,3,6,10,13,13,10,6,3,1,0]),
                            (2560,1440,[-4,-2,0,2,4,3,1,-2])]:
             frames,truth = plane(w,h,angles,w)
-            results.append(compare(str(h)+"p",render(Path(tmp),frames,True),truth))
+            pairs = list(render(Path(tmp),frames,True))
+            if len(sys.argv)>2 and h==720:
+                # Synthetic input only. Preserve the raw field even when an acceptance criterion fails.
+                np.savez_compressed(sys.argv[2],frames=frames,flow=np.array([p[0] for p in pairs],"<f2"),
+                                    changed=np.array([np.any(p[0]!=p[1],axis=-1) for p in pairs]))
+            results.append(compare(str(h)+"p",pairs,truth))
+            del pairs
             del frames,truth
     for r in results:
         assert r[4] > 0 and r[5] == 0
