@@ -21,6 +21,7 @@
 #include <menu/menu_common.h>
 
 #include <imgui/imgui.h>
+#include <latency/Menu.h>
 
 #include <string>
 #include <unordered_map>
@@ -1023,6 +1024,7 @@ static void Daniel010Controls(Config* config)
 // with the rest.
 void RenderBasicMenu(Config* config)
 {
+    LemmyTrace::draw();
     using DlssNr::Backend::Kind;
     bool enabled = config->DlssNrEnabled.value_or_default();
     if (ImGui::Checkbox("Enable NR", &enabled))
@@ -1170,6 +1172,7 @@ void RenderBasicMenu(Config* config)
 
 void RenderMenu(Config* config, float menuResScale)
 {
+    LemmyTrace::draw();
 
     // DLSS Neural Rendering -----------------------------
     ImGui::Spacing();

@@ -1,0 +1,69 @@
+name: Lemmylevni latency core
+on:
+  push:
+    branches: [work/latency-212]
+    paths: ['OptiScaler/**', '.github/workflows/latency.yml']
+permissions:
+  contents: read
+jobs:
+  testler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Vulkan-Headers (sabit commit; Frame Reuse capa testi icin)
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/vulkan-headers"
+          git init -q "$d"
+          git -C "$d" fetch -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          git -C "$d" checkout -q FETCH_HEAD
+          test "$(git -C "$d" rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          echo "LEMMYLEVNI_VULKAN_HEADERS=$d/include" >> "$GITHUB_ENV"
+      - name: Birim ve kaynak testleri (2.0)
+        run: python3 -B tests/lemmylevni2/run.py
+      - name: Kare uretimi OpenNR 0.7.2 ile, F5 2.0.2 ile birebir ayni
+        run: |
+          set -euo pipefail
+          imp="$(git log --format=%H --grep='^Import OpenNR-OptiScaler v0.7.2-opennr over v0.7.1-opennr' | tail -1)"
+          test -n "$imp"
+          f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
+          grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
+          grep -Ev "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/fg.txt"
+          grep -E "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/f5.txt"
+          git diff --exit-code --stat "$imp" HEAD -- $(cat "$RUNNER_TEMP/fg.txt")
+          git diff --exit-code --stat 35870e5c HEAD -- $(cat "$RUNNER_TEMP/f5.txt")
+          echo "$(wc -l < "$RUNNER_TEMP/fg.txt") FG dosyasi OpenNR 0.7.2 ($imp) ile, $(wc -l < "$RUNNER_TEMP/f5.txt") F5 dosyasi 2.0.2 ile ayni"
+      - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi
+        run: |
+          base="$(git log --format=%H --grep='^Import OpenNR-OptiScaler v0.7.1-opennr' | tail -1)"
+          test -n "$base"
+          git worktree add "$RUNNER_TEMP/base" "$base"
+          python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
+
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: microsoft/setup-msbuild@v2
+      # OptiScaler.vcxproj compiles OpenFG's SPIR-V guides with the Vulkan SDK's dxc and spirv-dis.
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+      - name: OptiScaler (Release x64)
+        # Only the DLL the package ships; person_worker needs the v145 (VS 2026) tools and is not packaged.
+        run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latency-core
+          path: x64/Release/a/OptiScaler.dll
+          if-no-files-found: error
+          retention-days: 5

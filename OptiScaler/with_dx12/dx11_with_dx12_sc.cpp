@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <latency/Trace.h>
 #include "dx11_with_dx12_sc.h"
 
 #include <with_dx12/with_dx12.h>
@@ -501,6 +502,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     if (!_InitInteropObjects())
         return presentReal("interop setup");
 
+    LemmyTrace::event(10);
     auto dx11Index = _GetDx11BackBufferIndexForPresent();
 
     if (!_RequestSharedBackBuffer(dx11Index))
@@ -509,14 +511,18 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     if (!_CopyDx11BackBufferToShared(dx11Index))
         return presentReal("D3D11 copy");
 
+    LemmyTrace::event(11);
     if (!_WaitDx11ThenDx12())
         return presentReal("D3D11 to D3D12 wait");
 
+    LemmyTrace::event(12);
     if (!_CopyDx11SharedToDx12FGBackBuffer(dx11Index))
         return presentReal("D3D12 copy");
 
+    LemmyTrace::event(13);
     if (!_WaitForInteropCopyOnPresentQueue())
         return presentReal("present queue wait");
+    LemmyTrace::event(14);
     _presentFallbacks = 0;
 
     const bool fgHookedPresenter =
@@ -551,6 +557,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             const bool terminal = !fgOn && !_fg->IsActive();
             ready = AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
                                                    settings, &guides, neural, true, terminal);
+            LemmyTrace::event(18, ready, neural);
             static unsigned unavailableFrames = 0;
             if (ready)
                 unavailableFrames = 0;
@@ -561,6 +568,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         {
             if (fgOn)
             {
+                if (LemmyTrace::active())
+                    LemmyTrace::event(19, _fg->FrameCount(), _fg->LastDispatchedFrame());
                 _fg->StartNewFrame();
                 // XeFG paces with this, as on the D3D9 route. The time between Presents holds XeFG's own wait and
                 // grows without end (Cities: Skylines held at 23 fps from 79).
@@ -601,6 +610,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 resource.type = FG_ResourceType::Depth;
                 resource.resource = guides.depth.Get();
                 const bool depthTagged = _fg->SetResource(&resource);
+                LemmyTrace::event(20, motionTagged, depthTagged);
                 static bool reported = false;
                 if (!motionTagged || !depthTagged)
                 {
@@ -637,13 +647,17 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         UINT realFlags = Flags;
 
         // Do not wait for it
+        LemmyTrace::event(21);
         auto realPresentResult = _real->Present(0, realFlags);
+        LemmyTrace::event(22, static_cast<UINT>(realPresentResult));
 
         if (FAILED(realPresentResult))
             LOG_WARN("hidden real DX11 Present failed: {:X}", (UINT) realPresentResult);
     }
 
+    LemmyTrace::event(23, SyncInterval, Flags);
     auto result = _fgSwapChain->Present(SyncInterval, Flags);
+    LemmyTrace::event(24, static_cast<UINT>(result));
     _presentReturnedMs = Util::MillisecondsNow();
 
     if (dx11HudfixPresent)

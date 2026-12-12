@@ -1,4 +1,5 @@
 #pragma once
+#include <latency/Trace.h>
 #include "AmdBridge.h"
 #include "../backend/LmxxfBackend.h"
 #include "../backend/Selector.h"
@@ -749,11 +750,13 @@ struct Context
             neural = false;
         }
         // The previous frame ran on the GPU while the game prepared this one; its list and descriptors are reused now.
+        LemmyTrace::event(15);
         if (!WaitForFrame())
         {
             TimedOut("on the previous frame");
             return false;
         }
+        LemmyTrace::event(16);
         heldBack.Reset();
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
@@ -1060,7 +1063,10 @@ struct Context
             neuralTimer->End(cmd.Get());
             // A refused record puts nothing between the timestamps: that frame ran no model.
             if (auto ms = neuralTimer->ReadGpuTime(queue.Get()); ms.has_value() && ms.value() > .1)
+            {
                 DlssNr::AmdBridge::ReportNeuralMs(static_cast<float>(ms.value()));
+                LemmyTrace::event(17, static_cast<unsigned long long>(ms.value() * 1000.0));
+            }
         }
         const auto dumpDir = OpenFG::DumpFolder();
         if (!dumpDir.empty())
