@@ -6,6 +6,7 @@
 #include "AmdPreSr.h"
 #include "Foveation.h"
 #include "F5Flow.h"
+#include "MotionRepair.h"
 #include "../daniel010/Backend.h"
 #include "ResidualStabilizer.h"
 #include "StallWatch.h"
@@ -97,7 +98,9 @@ struct Context
     UINT64 startSerial = 0;
     ComPtr<ID3D12Resource> input, motion, depth, output, heldBack;
     // Guides frame generation may still hold from before a resize, kept until two frames after it.
-    ComPtr<ID3D12Resource> retired[2];
+    ComPtr<ID3D12Resource> retired[2], retiredRepair;
+    LemmyMotion::Repair repair;
+    bool repaired = false;
     UINT64 retiredUntil = 0;
     UINT busyFrames = 0;
     bool failedReported = false, formatReported = false;
@@ -251,6 +254,9 @@ struct Context
         {
             retired[0] = std::move(motion);
             retired[1] = std::move(depth);
+            retiredRepair = std::move(repair.output);
+            repair = {};
+            repaired = false;
             retiredUntil = serial + 2;
         }
         width = height = 0;
@@ -730,11 +736,18 @@ struct Context
     // frame the runtime cannot take ends early.
     bool Frame(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, const std::filesystem::path& directory,
                AmdPreSr::Settings settings, ID3D12Resource* realDepth = nullptr, bool neural = true,
-               bool guides = false, bool terminal = false)
+               bool guides = false, bool terminal = false, LemmyMotion::Request request = {})
     {
-        if (stopped && !Resume())
-            return false;
+        if (stopped)
+        {
+            repair.Invalidate();
+            if (!Resume())
+                return false;
+        }
         lastFlowValid = false;
+        repaired = false;
+        if (!request.Allowed())
+            repair.Invalidate();
         // One job the GPU held for seconds switches NR off, as on the upscaler path: Enable NR turns it on again.
         // Frame generation's guides are still made from this frame.
         if (neural && DlssNr::AmdBridge::StandDownIfTripped())
@@ -762,6 +775,7 @@ struct Context
         {
             retired[0].Reset();
             retired[1].Reset();
+            retiredRepair.Reset();
         }
         // A failed runtime and a busy one skip this frame: the frame goes without NR and only frame generation's
         // guides are left to make. A pipelined frame leaves busy slots to the runtime, as with an upscaler.
@@ -934,6 +948,39 @@ struct Context
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.
         settings.strength = std::clamp(Config::Instance()->AmdEffectStrength.value_or_default(), 0.f, 2.f);
         const auto before = record && backend ? backend->RecordedFrames() : 0;
+        // Use pre-NR colour and read-only F5 vectors, after the existing fence. No history reaches NR.
+        // A request belongs only to the colour-only D3D11 bridge present below.
+        if (request.Allowed())
+        {
+            if (guides && record && mochizuki && !realDepth && usedF5 && flowValid && !flowJustValid &&
+                !grid.Active() && !gridChanged && !f.reset &&
+                (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM))
+            {
+                const bool failedBefore = repair.Failed();
+                const bool readyBefore = repair.Ready();
+                repaired = repair.Record(device.Get(), cmd.Get(), input.Get(), motion.Get(), width, height, request,
+                                         queue.Get());
+                if (repair.Suspended() || repair.Failed())
+                {
+                    uint64_t epoch = request.epoch;
+                    if (LemmyMotion::session.compare_exchange_strong(epoch, request.epoch + 1))
+                    {
+                        LemmyMotion::stage.store(repair.Failed() ? LemmyMotion::Stage::Unavailable
+                                                                 : LemmyMotion::Stage::Cost);
+                        if (repair.Suspended())
+                            LOG_WARN("LemmyMotion stopped by GPU cost guard, retaining F5 vectors");
+                    }
+                }
+                else if (repair.Ready() && request.menu)
+                    LemmyMotion::stage.store(LemmyMotion::Stage::Prepared);
+                if (!failedBefore && repair.Failed())
+                    LOG_WARN("LemmyMotion unavailable, retaining F5 vectors");
+                if (!readyBefore && repair.Ready())
+                    LOG_INFO("LemmyMotion ready for fixed 3x/4x XeFG, {}x{}", width, height);
+            }
+            else
+                repair.Invalidate();
+        }
         if (record && !neuralTimer)
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());
         if (record)
@@ -983,6 +1030,11 @@ struct Context
         else if (record)
             result = backend->Record(cmd.Get(), in, settings);
         const bool modified = result && (mochizuki || daniel010 || backend->RecordedFrames() != before);
+        if (repaired && !modified)
+        {
+            repaired = false;
+            repair.Invalidate();
+        }
         if (modified && foveated)
             result = foveation->Unwarp(cmd.Get(), f, result);
         if (modified)
@@ -1261,6 +1313,7 @@ struct Guides
     ComPtr<ID3D12Resource> motion, depth;
     UINT width = 0, height = 0;
     bool reset = false;
+    ComPtr<ID3D12Resource> refined;
 };
 inline std::mutex shownMutex;
 inline std::string shown = status;
@@ -1287,7 +1340,7 @@ inline void Report(std::string message)
 }
 inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::filesystem::path& directory,
                    AmdPreSr::Settings s, Guides* guides = nullptr, bool neural = true, bool pipelined = false,
-                   bool terminal = false)
+                   bool terminal = false, LemmyMotion::Request request = {})
 {
     Lock g;
     if (!queue)
@@ -1310,10 +1363,14 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         Check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&b)));
         context->pipelined = pipelined;
         context->Frame(b.Get(), D3D12_RESOURCE_STATE_PRESENT, directory, s, nullptr, neural, guides != nullptr,
-                       terminal);
+                       terminal, request);
         if (guides && !context->stopped && context->lastFlowValid)
         {
             guides->motion = context->motion;
+            if (context->repaired)
+                guides->refined = context->repair.output;
+            else
+                guides->refined.Reset();
             guides->depth = context->depth;
             guides->width = context->width;
             guides->height = context->height;
@@ -2001,6 +2058,7 @@ inline Guides LastGuides()
     if (context)
     {
         guides.motion = context->motion;
+        guides.refined = context->repair.output;
         guides.depth = context->depth;
     }
     return guides;

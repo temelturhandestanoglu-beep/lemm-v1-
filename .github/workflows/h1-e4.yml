@@ -1,0 +1,40 @@
+name: H1 optional E4 core
+on:
+  push:
+    branches: [work/lemmylevni-2.1]
+    paths: ['OptiScaler/**', 'tools/motion-release/compose.py', '.github/workflows/h1-e4.yml']
+permissions:
+  contents: read
+jobs:
+  optional-core:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Compose the optional core with the pinned E4 sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth 1 origin 93a482092afdccdf755eb90e1071276b0b96eb03 9e646f829d9e07571339341cbda979b306fd0c4f
+          python -X utf8 -B tools/motion-release/compose.py
+          git diff --exit-code -- tests/lemmylevni2 tools/dx9-x86
+          grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/protected.txt"
+          git diff --exit-code 93a482092afdccdf755eb90e1071276b0b96eb03 -- $(cat "$RUNNER_TEMP/protected.txt")
+          python -X utf8 -B tools/i18n/i18n.py check
+      - uses: microsoft/setup-msbuild@v2
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+      - name: E4 and H1 (x64)
+        run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h1-e4-core
+          path: x64/Release/a/OptiScaler.dll
+          if-no-files-found: error
+          retention-days: 14

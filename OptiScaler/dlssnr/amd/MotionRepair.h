@@ -2,6 +2,7 @@
 // The owner serializes recording and completes the prior list before descriptor reuse.
 #pragma once
 #include "MotionWindow.h"
+#include "MotionTimer.h"
 #include <atomic>
 #include <initializer_list>
 #include <windows.h>
@@ -13,6 +14,16 @@ namespace LemmyMotion
 {
 using Microsoft::WRL::ComPtr;
 inline std::atomic<uint64_t> session { 0 };
+enum class Stage : unsigned
+{
+    Idle,
+    Prepared,
+    Active,
+    Cost,
+    Unavailable
+};
+inline std::atomic<Stage> stage { Stage::Idle };
+
 inline bool IsBridge()
 {
     static const bool bridge = GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr);
@@ -94,6 +105,10 @@ class Repair
     ComPtr<ID3D12Resource> luma[2];
     UINT w = 0, h = 0, index = 0;
     Window window;
+    Timer timer;
+    Budget budget;
+    uint64_t epoch = 0;
+    unsigned samples = 0;
     bool failed = false;
 
     bool Init(ID3D12Device* device, UINT width, UINT height)
@@ -166,21 +181,30 @@ class Repair
     ComPtr<ID3D12Resource> output;
     void Invalidate() { window.Clear(); }
     bool Failed() const { return failed; }
+    bool Suspended() const { return budget.suspended; }
     bool Ready() const { return output && !failed; }
 
     // Only the open menu may pay for setup. No retries in a frame loop on allocation or shader failure.
     bool Record(ID3D12Device* device, ID3D12GraphicsCommandList* list, ID3D12Resource* colour, ID3D12Resource* motion,
-                UINT width, UINT height, Request request)
+                UINT width, UINT height, Request request, ID3D12CommandQueue* queue = nullptr)
     {
         if (failed || !request.Allowed() || width < 17 || height < 17 || !device || !list || !colour || !motion)
         {
             Invalidate();
             return false;
         }
+        if (epoch != request.epoch)
+        {
+            Invalidate();
+            epoch = request.epoch;
+            samples = 0;
+            budget = {};
+            timer.Forget();
+        }
         if (request.menu)
         {
             Invalidate();
-            if (!Ready() && !Init(device, width, height))
+            if (!Ready() && (!Init(device, width, height) || (queue && !timer.Init(device, queue))))
             {
                 *this = Repair {};
                 failed = true;
@@ -192,6 +216,14 @@ class Repair
             Invalidate();
             return false;
         }
+        // A missing queue is reserved for the isolated WARP quality test.
+        if (queue && !timer.Consume(budget))
+        {
+            Invalidate();
+            return false;
+        }
+        const bool sample = queue && (samples < 8 || budget.over || (samples & 31u) == 0);
+        ++samples;
         const UINT constants[] = { w, h, window.Advance(request) ? 1u : 0u };
         const auto increment = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
@@ -210,6 +242,8 @@ class Repair
         constexpr auto common = D3D12_RESOURCE_STATE_COMMON;
         constexpr auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
         constexpr auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        if (sample)
+            timer.Begin(list);
         Move(list, before, common, read);
         Move(list, after, common, write);
         Move(list, output.Get(), common, write);
@@ -223,6 +257,8 @@ class Repair
         Move(list, output.Get(), write, common);
         Move(list, after, write, common);
         Move(list, before, read, common);
+        if (sample)
+            timer.End(list);
         index ^= 1;
         return constants[2] != 0;
     }
