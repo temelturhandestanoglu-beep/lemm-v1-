@@ -1,0 +1,41 @@
+name: E4 full x86 D3D9 path with optional features off
+on:
+  push:
+    branches: [work/latency-212]
+    paths: ['tests/latency-dx9/**', '.github/workflows/latency-dx9.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  dx9:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tests
+            tools/dx9-x86
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Build repository test program
+        shell: cmd
+        run: >-
+          cl /std:c++20 /utf-8 /O2 /MT /EHsc /DWIN32_LEAN_AND_MEAN /DNOMINMAX /DUNICODE /D_UNICODE
+          tests\dx9_x86_smoke.cpp /Fe:dx9_x86_smoke.exe /link user32.lib gdi32.lib
+      - uses: actions/download-artifact@v4
+        with:
+          name: latency-core
+          github-token: ${{ github.token }}
+          run-id: 48988055521
+          path: bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: latency-bridge
+          github-token: ${{ github.token }}
+          run-id: 48992865464
+          path: bin
+      - name: Native, shared memory, reset, lost device, thread and window recreation
+        shell: pwsh
+        run: ./tests/latency-dx9/Run.ps1
