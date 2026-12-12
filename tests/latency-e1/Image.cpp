@@ -81,12 +81,12 @@ int main()
         Barrier(g.cmd.Get(), answer.Get(), D3D12_RESOURCE_STATE_COPY_DEST, readState);
         frameState = readState;
         ID3D12Resource* result = nullptr;
+        UINT activeW = w, activeH = h;
         try
         {
             // Each previous submission has completed at g.Wait(). Vary the active extent inside
             // the same source allocation, and verify the output can be reused across grid changes.
             const UINT phase = i % 8;
-            UINT activeW = w, activeH = h;
             if (mode & 32)
             {
                 s.temporal = phase != 5;
