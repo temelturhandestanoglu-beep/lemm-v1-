@@ -31,7 +31,7 @@ struct Run
         const double elapsed = collected-post;
         gate.observe(valid, m, elapsed, slack, wait);
         assert(std::isfinite(gate.budget) && gate.budget >= 0 && gate.budget <= .8);
-        if (!valid || slack < 12 || elapsed < 20 || elapsed > 100)
+        if (!valid || slack < 20 || elapsed < 30 || elapsed > 100)
             assert(!gate.budget);
         if (!samples.empty())
         {
@@ -65,21 +65,22 @@ struct Run
 int main()
 {
     long long cases = 0, frames = 0, waits = 0, worse = 0, missed = 0, dormant = 0;
-    for (bool holdout : { false, true })
+    for (int suite : {0,1,2})
     {
-        std::vector<int> hzList = holdout ?
+        const bool holdout = suite==1, shock = suite==2;
+        std::vector<int> hzList = shock ? std::vector<int>{60,120,144,165} : holdout ?
             std::vector<int>{50,59,72,75,85,100,119,135,150,180,200,215,225,280,300,360} :
             std::vector<int>{60,90,120,144,165,240};
         for (int hz : hzList)
         for (int m = 2; m <= 8; ++m)
         for (int q = 0; q <= 2; ++q)
-        for (int load = 0; load < 5; ++load)
+        for (int load = 0; load < (shock ? 3 : 5); ++load)
         {
-            if (!holdout && (m == 5 || m == 7)) continue;
-            std::mt19937_64 rng((holdout ? 841347 : 212000) + hz*1000 + m*100 + q*10 + load);
+            if (!suite && (m == 5 || m == 7)) continue;
+            std::mt19937_64 rng((shock ? 13122026 : holdout ? 841347 : 212000) + hz*1000 + m*100 + q*10 + load);
             std::normal_distribution<double> jitter(0,1);
             Run a,b;
-            int n = holdout ? 100000 : 200000;
+            int n = shock ? 1000000 : holdout ? 100000 : 200000;
             a.samples.reserve(n);
             b.samples.reserve(n);
             for (int i = 0; i < n; ++i)
@@ -88,16 +89,29 @@ int main()
                 double nr = std::max(.2,(load==4?9.:6.)+.45*jitter(rng));
                 double capture = std::max(.1,.55+.1*jitter(rng));
                 double fg = std::max(.1,1.1+.22*(m-2)+.13*jitter(rng));
-                if (load == 1 || load == 4)
+                if (shock)
                 {
-                    if (i%41 == 0) game += 6;
-                    if (i%83 == 0) nr += 7;
+                    // Isolated, independent CPU stalls or simultaneous CPU + NR stalls.
+                    if (load==1 && rng()%1931==0) game+=double(rng()%3400)/100.;
+                    if (load==2 && rng()%1777==0)
+                    {
+                        nr+=3+double(rng()%1700)/100.;
+                        game+=3+double(rng()%1450)/100.;
+                    }
                 }
-                if (load == 2 && i%1237 == 0) game += 1.+double(rng()%2400)/100.;
-                if (load == 3)
+                else
                 {
-                    if (i%3211 == 0) nr += 8+double(rng()%2900)/100.;
-                    if (i%5511 == 0) game += 23;
+                    if (load == 1 || load == 4)
+                    {
+                        if (i%41 == 0) game += 6;
+                        if (i%83 == 0) nr += 7;
+                    }
+                    if (load == 2 && i%1237 == 0) game += 1.+double(rng()%2400)/100.;
+                    if (load == 3)
+                    {
+                        if (i%3211 == 0) nr += 8+double(rng()%2900)/100.;
+                        if (i%5511 == 0) game += 23;
+                    }
                 }
                 const bool valid = i%4001>2 && i%19451>6;
                 a.Frame(1000./hz,m,q,game,nr,capture,fg,valid,false);
@@ -119,5 +133,5 @@ int main()
                     cases,frames,waits,dormant,worse,missed);
         std::fflush(stdout);
     }
-    return cases == 2130 && frames == 258000000 && waits > 0 && !worse ? 0 : 1;
+    return cases == 2382 && frames == 510000000 && waits > 0 && !worse ? 0 : 1;
 }
