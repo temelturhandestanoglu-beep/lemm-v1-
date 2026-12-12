@@ -1,0 +1,34 @@
+# Lemmylevni 2.1.2 • XeFG E1
+
+Bu sürüm yalnız 32 bit D3D9, DXGI ve OpenGL köprüsü için deneysel bir seçenek ekler. Varsayılan kurulum ve oyun profilleri aynıdır.
+
+- Normal kurulum veya geri dönüş için oyun kapalıyken **KUR.bat** çalıştırın. Aynı API'yi ve mevcut motoru koruyun.
+- Deneysel köprü için **DENEYSEL-KUR.bat** çalıştırın. Oyunda **Insert → Neural / NR → Lemmylevni | XeFG gecikme (deneysel)** bölümünü açın. Ayarlar yalnız o host oturumu boyunca geçerlidir. Host yeniden başlarsa tekrar kapalı gelir.
+- **Asama kaydi** yalnız süre ve durum kaydeder. Tuş, metin veya görüntü saklamaz. Bunu kapatmanız iki deneyi de durdurur.
+- **Uyarlamali giris beklemesi** yalnız tek iş parçacığında gözlenen GetAsyncKeyState veya GetKeyboardState sorgularından hemen önce, boş zaman varsa çalışır. En fazla 0,8 ms. Diğer giriş yollarında, menüde, düzensiz karelerde, düşük bekleme payında, dinamik MFG veya algılanan sınırlayıcı varken pasif kalabilir. DirectInput veya Raw Input kullanan bir oyunda gerçek örnekleme anı farklı olabilir.
+- **VRR denemesi** ayrı bir seçenektir. FreeSync'in etkin olduğunu doğrulamaz. Pencereli, tearing destekli zincirde zorlanmış VSync ayarı yoksa interval 0 ister. Yırtılma olabilir. İki deney aynı anda açılamaz.
+- E1 ile ayrı D3D9 kare kaydı vekili birlikte kurulmaz. Standart paketteki kare kaydı seçeneği korunur. Geri dönüşten sonra eski CSV dosyaları kullanıcıya aittir.
+
+## Günlüğü özetleme
+
+İsterseniz paket klasöründeki **OZET.bat** ile bir XeFG CSV dosyası seçin. Aynı klasörde tarihli bir metin özeti oluşur. Dosya gönderilmez. Yalnız kayıt, uyarlamalı giriş ve VRR bölümleri ayrı hesaplanır. Deneyin seçilmiş olması her karede uygulandığı anlamına gelmez. “Bekleme uygulanan” sıfırsa o aralıkta giriş beklemesi yapılmamıştır. Sayaç koşulu, kaynak kodun uyarı eşiğini izler. Başlangıç ve sıfırlama da bu koşulu oluşturabilir. Bu sayı kayıp kare sayısı değildir.
+
+## Kayıt
+
+OptiScaler64 altında XeFG-işlemKimliği-saat.csv oluşur. Eşleştirme aynı dosyada generation ve id ile yapılır. Yazıcı 80 ms aralıkla boşaltır, 128 MiB civarında durur. Zorla kapanışta son satırlar eksik kalabilir. drops kayıp gözlem sayısıdır. t alanları ortak QPC değerleri, süre ms = 1000 × fark / hz. Sıfır damga eksik aşamadır. İki taraf farklı hızlarda yazılabilir.
+
+| Satır | Alanlar |
+|---|---|
+| proxy | t0 önceki yanıt alındı, t1 gönderim başı, t2 sonu, t3–4 sonraki gözlenen giriş sorgusunun önü, t5–6 bu karenin yanıtını toplama |
+| proxy | v0 mod, v1 iş parçacığı, v2 interval, v3 eşleşme, v4 uygunluk, v5 sonraki bütçe µs, v6 başka giriş iş parçacığı, v7 çıkış sayısı, v8 örtüşmeli aktarım, v9 giriş beklemesi uygulandı |
+| host | t0 istek alındı, t1–2 yanıt gönderimi, t10–14 interop kopya ve kuyruk sıralaması, t15–16 önceki NR fence denetimi, t17 mevcut GPU zaman örneği okundu, t18 NR ve kılavuz çağrısı döndü |
+| host | t19 sayaç kontrolü, t20 kılavuz etiketleri, t21–22 gizli sunum, t23–24 FG sunumu, t25–29 XeFG bağlamı, tanım, VRR dalı, son bayraklar, SDK durumu |
+| host | v0 mod (1 kayıt, 3 giriş, 5 VRR), v1 taşıma (1 doku, 2 bellek), v2 istenen interval, v3 yanıt durumu bitleri, v4 sonuç, v5 son okunabilen GPU NR örneği µs, v6 bit0 hazır ve bit1 NR istendi, v7 kılavuz kabulü |
+| host | v8–9 StartNewFrame öncesi sayaçlar, v10 sınırlayıcı kontrolü, v11 üst 32 bit tampon sayısı ve alt 32 bit zincir bayrakları, v12 aynı biçimde son interval ve sunum bayrakları, v13 XeFG işaret kimliği, v14 bildirilen çıkış sayısı, v15 ayar değişiklik sayacı |
+| host | t30 her 32 uygun karede DXGI örnekleme, t31 VRR hata anı, v16–17 son gönderim ve sunum sayaçları, v18 FG uyarı koşulu, v19 VRR sunum hatası |
+
+DXGI farkı yalnız iki sayaç da okunabiliyorsa gösterilir. Bu değer gerçek sürücü kuyruğunun uzunluğunu vermez. Sunum başarısız olursa VRR isteği geri alınır. Kayıt hatasında denemeler devreden çıkar.
+
+t0–t1 proxy tarafında yakalamayı da içeren aralıktır. Host t0–t10 kopya çağrısını ve sunuma girişi içerir. t24–t1 kopya denetimini ve yanıt hazırlığını içerir. GPU NR örneği gecikmeli okunabilir. Bunlar ekranın fiziksel tepki süresi değildir. İşaret kimliği XeLL Sleep zamanını kanıtlamaz. Sürücü profili, Anti-Lag, XeLL, kılavuz kaynakları, sıra derinliği ve çözünürlük değiştirilmez.
+
+Fiziksel oyun kabulü yoktur. Bu bir deneme paketidir.
