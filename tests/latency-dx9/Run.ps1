@@ -24,7 +24,7 @@ function Invoke-Scene([string]$Name,[string[]]$Options,[int]$N=320) {
         if ($rc -ne 0) { throw "$Name exit $rc" }
         if ($Name -ne 'native') {
             $expected=if ($Name -eq 'restart') { 'hostStarts=2 faults=1 disabled=0 transport=2' } else { 'faults=0 disabled=0 transport=2' }
-            if ($report -notmatch $expected -or $report -notmatch 'unhooked=0' -or $report -match 'SKIP') {
+            if ($report -notmatch $expected -or $report -notmatch 'unhooked=0' -or $report -cmatch '\bSKIP\b' -or $report -match 'keysSkipped=[1-9]') {
                 throw 'Host did not present without failures on shared memory'
             }
             if ($Name -eq 'borderless') {
@@ -40,14 +40,20 @@ function Invoke-Scene([string]$Name,[string[]]$Options,[int]$N=320) {
         Pop-Location
     }
 }
-Invoke-Scene 'native' @('--native') 120
-Invoke-Scene 'pipelined' @('--vsync')
-Invoke-Scene 'resize' @('--reset-at','150','800x450') 480
-Invoke-Scene 'lost' @('--lose-device-at','120') 450
-Invoke-Scene 'window' @('--window-thread','--vsync')
-Invoke-Scene 'recreate' @('--recreate-at','200') 520
-Invoke-Scene 'input' @('--vsync','--menu-at','80','--poll-key','0x57') 450
-Invoke-Scene 'minimize' @('--vsync','--minimize-at','120','220') 450
-Invoke-Scene 'restart' @('--vsync','--work','10','--kill-host-at','200') 900
-Invoke-Scene 'borderless' @('--fullscreen','--interval','1','--work','3') 7200
+$caseFailures = [System.Collections.Generic.List[string]]::new()
+function Check-Scene([string]$Name,[string[]]$Options,[int]$N=320) {
+    try { Invoke-Scene $Name $Options $N }
+    catch { $caseFailures.Add("$Name failed with $($_.Exception.Message)") }
+}
+Check-Scene 'native' @('--native') 120
+Check-Scene 'pipelined' @('--vsync')
+Check-Scene 'resize' @('--reset-at','150','800x450') 480
+Check-Scene 'lost' @('--lose-device-at','120') 450
+Check-Scene 'window' @('--window-thread','--vsync')
+Check-Scene 'recreate' @('--recreate-at','200') 520
+Check-Scene 'input' @('--vsync','--menu-at','80','--poll-key','0x57') 450
+Check-Scene 'minimize' @('--vsync','--minimize-at','120','220') 450
+Check-Scene 'restart' @('--vsync','--work','10','--kill-host-at','200') 900
+Check-Scene 'borderless' @('--fullscreen','--interval','1','--work','3') 7200
+if ($caseFailures.Count) { throw ($caseFailures -join ' / ') }
 Write-Host 'D3D9 end-to-end passed with NR, FG and experiments off'
