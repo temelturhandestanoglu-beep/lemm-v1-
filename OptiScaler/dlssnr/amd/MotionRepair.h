@@ -88,7 +88,12 @@ float2 refine(int2 p, float2 v, float c) {
         goalSum >= 9.*9./255. || goalSum >= oldSum*.45) return v;
     // Small displacements require a rigid field and a virtually exact patch.
     if (delta < 3.5 && (agree != 4 || worst > .25/255. || spread > .001)) return v;
-    float2 trial = f16tof32(f32tof16(v + (m-v)*(.375/delta)));
+    // A coherent block can carry a similar error into the next frame. Do
+    // not give a block boundary the same step as an isolated outlier.
+    int adjacent = (int)(length(mv(p+int2(1,0))-v) < 1.6) + (int)(length(mv(p-int2(1,0))-v) < 1.6)
+                 + (int)(length(mv(p+int2(0,1))-v) < 1.6) + (int)(length(mv(p-int2(0,1))-v) < 1.6);
+    float cap = adjacent >= 2 ? .125 : .375;
+    float2 trial = f16tof32(f32tof16(v + (m-v)*(cap/delta)));
     return length(trial-v) < .48 ? trial : v;
 }
 
