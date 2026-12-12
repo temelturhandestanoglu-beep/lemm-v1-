@@ -193,6 +193,8 @@ struct Context
         if (!timedOut || completed == UINT64_MAX || completed < serial)
             return false;
         heldBack.Reset();
+        if (koruma)
+            koruma->Invalidate();
         stopped = timedOut = false;
         // A resize that came while the frame was out still has to drop the old size, or every frame after it waits
         // for a swapchain reset that already happened.
@@ -739,7 +741,11 @@ struct Context
         {
             status = "NR without upscaling: " + DlssNr::AmdBridge::StandDownNote();
             if (!guides)
+            {
+                if (koruma)
+                    koruma->Invalidate();
                 return false;
+            }
             neural = false;
         }
         // The previous frame ran on the GPU while the game prepared this one; its list and descriptors are reused now.
@@ -789,6 +795,7 @@ struct Context
             LOG_INFO("NR without upscaling: runtime still busy, frame left without NR ({})", busyFrames);
         if ((failed || busy) && !guides)
         {
+            koruma->Idle();
             stableLast = false;
             status = daniel010 ? daniel010->Status() : backend->Status();
             return false;
@@ -800,6 +807,7 @@ struct Context
             if (!formatReported)
                 LOG_WARN("NR without upscaling: backbuffer format {} is {}; no NR and no XeFG guides",
                          (UINT) desc.Format, UnsupportedNote(desc.Format));
+            koruma->Idle();
             formatReported = true;
             status = "NR without upscaling: unsupported backbuffer format";
             return false;
@@ -808,6 +816,7 @@ struct Context
         {
             if (desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM && !(desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
             {
+                koruma->Idle();
                 status = "NR without upscaling: BGRA backbuffer cannot be a render target";
                 return false;
             }
@@ -825,6 +834,7 @@ struct Context
         }
         if (desc.Width != width || desc.Height != height || desc.Format != format)
         {
+            koruma->Idle();
             status = "NR without upscaling: output size changed; waiting for swapchain reset";
             return false;
         }
@@ -905,6 +915,7 @@ struct Context
             else
                 daniel010->InvalidateHistory();
             stabilizer->Invalidate();
+            koruma->Invalidate();
         }
         lastNeural = neural;
         AmdPreSr::Frame f {};
@@ -977,6 +988,8 @@ struct Context
         if (modified)
         {
             const auto now = GetTickCount64();
+            if (!stableLast || now - lastModifiedTick >= 250)
+                koruma->Invalidate();
             const auto& cfg = *Config::Instance();
             // mochizuki keeps a history of its own and its page has its own stabilizer (off by default): danielblnc's
             // 0.8 here smeared its edit along the optical flow's misses (foliage).
@@ -1033,7 +1046,7 @@ struct Context
             }
         }
         else
-            koruma->Invalidate();
+            koruma->Idle();
         // Composition uses a separate heap: guide descriptors must remain unchanged.
         // A skipped record is allowed; never reuse an old neural frame.
         Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);

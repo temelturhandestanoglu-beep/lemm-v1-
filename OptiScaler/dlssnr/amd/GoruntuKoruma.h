@@ -183,7 +183,6 @@ class GoruntuKoruma
     Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], answerCopy, history[2];
     Settings last {};
     UINT blockSize = 16;
-    Resource retired[kSets][11];
     UINT current = 0, set = 0, idle = 0, frameIndex = 0, width = 0, height = 0;
     bool hudHistory = false;
     bool broken = false;
@@ -278,24 +277,49 @@ class GoruntuKoruma
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
     }
+    // Context::Frame has already waited for the preceding submission. Do not keep old full-size
+    // render targets for another descriptor ring, or replace them when only the block grid changes.
     void Size(UINT w, UINT h, UINT kBlock)
     {
         if (output && width == w && height == h && blockSize == kBlock)
             return;
-        auto& r = retired[set];
-        Resource* all[] = { &blockFrame, &blockAnswer, &share,       &output,    &mask[0],
-                            &mask[1],    &previous[0], &previous[1], &answerCopy, &history[0], &history[1] };
-        for (size_t i = 0; i < std::size(all); ++i)
-            r[i] = std::move(*all[i]);
+        if (!output || width != w || height != h)
+        {
+            ReleaseTextures();
+            share = Make(1, 1, DXGI_FORMAT_R32_FLOAT);
+            output = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
+            width = w;
+            height = h;
+        }
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
         blockFrame = Make(bw, bh, DXGI_FORMAT_R32G32B32A32_FLOAT);
         blockAnswer = Make(bw, bh, DXGI_FORMAT_R32G32B32A32_FLOAT);
-        share = Make(1, 1, DXGI_FORMAT_R32_FLOAT);
-        output = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
         blockSize = kBlock;
-        width = w;
-        height = h;
         hudHistory = false;
+    }
+    void ReleaseTextures()
+    {
+        blockFrame.Reset();
+        blockAnswer.Reset();
+        share.Reset();
+        output.Reset();
+        answerCopy.Reset();
+        ReleaseHistory(false, false);
+        width = height = current = 0;
+    }
+    void ReleaseHistory(bool keepHud, bool keepTemporal)
+    {
+        if (!keepTemporal)
+            for (auto& t : history)
+                t.Reset();
+        if (!keepHud)
+        {
+            for (auto& t : mask)
+                t.Reset();
+            for (auto& t : previous)
+                t.Reset();
+            hudHistory = false;
+        }
     }
     void EnsureHud()
     {
@@ -433,15 +457,16 @@ class GoruntuKoruma
         static const char* names[3] = { "giris", "nr", "cikis" };
         for (int i = 0; i < 3; ++i)
         {
-            if (!p.buffer[i])
+            auto buffer = std::move(p.buffer[i]);
+            if (!buffer)
                 continue;
             void* data = nullptr;
-            const D3D12_RANGE range { 0, SIZE_T(p.layout[i].Footprint.RowPitch) * p.layout[i].Footprint.Height };
-            if (FAILED(p.buffer[i]->Map(0, &range, &data)))
+            const D3D12_RANGE range { 0, SIZE_T(buffer->GetDesc().Width) };
+            if (FAILED(buffer->Map(0, &range, &data)))
                 continue;
             auto rgb = Rgb(static_cast<unsigned char*>(data), p.layout[i], p.format[i]);
             const D3D12_RANGE none { 0, 0 };
-            p.buffer[i]->Unmap(0, &none);
+            buffer->Unmap(0, &none);
             const UINT w = p.layout[i].Footprint.Width, h = p.layout[i].Footprint.Height;
             char file[64];
             std::snprintf(file, sizeof file, "%s-%03u.png", names[i], p.index);
@@ -471,7 +496,7 @@ class GoruntuKoruma
     {
         for (auto& p : pending)
             Collect(p);
-        if (dumpLeft == 0 && DumpRequested())
+        if (!broken && dumpLeft == 0 && DumpRequested())
         {
             const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
             tm local {};
@@ -499,7 +524,6 @@ class GoruntuKoruma
         const bool dump = dumpLeft > 0;
         if (broken || (!s.Any() && !dump))
         {
-            hudHistory = false;
             Idle();
             return result;
         }
@@ -509,8 +533,9 @@ class GoruntuKoruma
         {
             if (!pipeline())
                 Build();
-            for (auto& r : retired[set])
-                r.Reset();
+            ReleaseHistory(s.hud > 0 || s.temporal || dump, s.temporal);
+            if (!dump)
+                answerCopy.Reset();
             if (s.fine && !blocks8)
                 blocks8 = Compile("Blocks8", "Lemmylevni image guard: fine blocks");
             Size(w, h, kBlock);
@@ -538,6 +563,11 @@ class GoruntuKoruma
         }
         catch (...)
         {
+            ReleaseTextures();
+            for (auto& p : pending)
+                if (!p.used)
+                    for (auto& buffer : p.buffer)
+                        buffer.Reset();
             broken = true;
             dumpLeft = 0;
             throw;
@@ -687,20 +717,12 @@ class GoruntuKoruma
     bool pipeline() const { return apply != nullptr; }
     // Any thread: the HUD mask starts again.
     void Invalidate() { invalid = true; }
-    // A frame without the pass: the textures go once no list that used them can still be pending.
+    // Only after the previous GPU submission has finished. Keep short interruptions cheap.
     void Idle()
     {
+        hudHistory = false;
         if (output && ++idle > kSets)
-        {
-            Resource* all[] = { &blockFrame, &blockAnswer, &share,       &output,    &mask[0],
-                                &mask[1],    &previous[0], &previous[1], &answerCopy, &history[0], &history[1] };
-            for (auto* r : all)
-                r->Reset();
-            for (auto& s : retired)
-                for (auto& r : s)
-                    r.Reset();
-            width = height = 0;
-        }
+            ReleaseTextures();
     }
 };
 } // namespace AmdPreSr

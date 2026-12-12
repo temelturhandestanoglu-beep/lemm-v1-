@@ -151,6 +151,7 @@ int main(int argc, char** argv)
     const auto readState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     D3D12_RESOURCE_STATES frameState = D3D12_RESOURCE_STATE_COPY_DEST;
     AmdPreSr::GoruntuKoruma guard(g.device.Get());
+    ID3D12Resource* priorOutput = nullptr;
     for (UINT i = 0; i < frames; ++i)
     {
         char name[64];
@@ -189,7 +190,35 @@ int main(int argc, char** argv)
         ID3D12Resource* result = nullptr;
         try
         {
-            result = guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), w, h, s, i == 0 || ((mode & 16) && i == 3), false);
+            // Each previous submission has completed at g.Wait(). Vary the active extent inside
+            // the same source allocation, and verify the output can be reused across grid changes.
+            const UINT phase = i % 8;
+            UINT activeW = w, activeH = h;
+            if (mode & 32)
+            {
+                s.temporal = phase != 5;
+                s.fine = phase >= 2 && phase <= 4;
+                if (phase == 3)
+                    guard.Invalidate();
+                if (phase == 4)
+                    guard.Idle();
+                if (phase == 6)
+                {
+                    activeW -= 5;
+                    activeH -= 3;
+                }
+                if (phase == 7)
+                    for (int j = 0; j < 9; ++j)
+                        guard.Idle();
+            }
+            result = guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), activeW, activeH, s,
+                                  i == 0 || ((mode & 16) && i == 3), false);
+            if ((mode & 32) && phase == 2 && result != priorOutput)
+            {
+                std::fprintf(stderr, "Full-size output replaced on block switch\n");
+                return 1;
+            }
+            priorOutput = result;
         }
         catch (const std::exception& e)
         {

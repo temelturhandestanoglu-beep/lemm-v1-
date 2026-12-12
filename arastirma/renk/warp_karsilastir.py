@@ -177,6 +177,23 @@ def main():
     levels = np.array([oku(d, i)[20, 20, 0]*255 for i in range(32)])
     assert np.abs(np.diff(levels)).mean() < .5
     assert levels[-1] > 101
+    # Reuse one guard for 32 cycles. Only phases 0 (after the first cycle) and 1 blend with history.
+    W, H = 67, 47
+    for i in range(256):
+        yaz(d, f'giris-{i:03d}.rgba', np.full((H, W, 3), .4))
+        yaz(d, f'nr-{i:03d}.rgba', np.full((H, W, 3), (100 + 4*(i%2))/255))
+    calistir(exe, d, 256, 0, 0, 0, 0, 36)
+    for i in range(256):
+        expected = 100 + 4*(i % 2)
+        if i % 8 == 1:
+            expected = 100.6 if i == 1 else 103.49
+        # When phase 7 clears all buffers, phase 0 follows the last valid phase 7 frame.
+        if i and i % 8 == 0:
+            expected = 103.4
+        actual = oku(d, i)[:H-3, :W-5]
+        assert np.isfinite(actual).all()
+        assert np.max(np.abs(actual*255 - expected)) < .25, (i, actual[0, 0], expected)
+    print('E. 256 frames: grid reuse, invalidation, missed frame, temporal toggle, resize and idle recovery OK')
     # 1440p software benchmark. Warm up once per process. The timer excludes disk and shader compilation.
     W, H = 2560, 1440
     for name, img in [('giris', kareler[0]), ('nr', nrler[0])]:

@@ -2111,8 +2111,10 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "LemmyColourFidelity",
                      GetFloatValue(Instance()->LemmyColourFidelity.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyHudGuard", GetFloatValue(Instance()->LemmyHudGuard.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LemmyGuardTemporal", GetBoolValue(Instance()->LemmyGuardTemporal.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LemmyGuardShadow", GetBoolValue(Instance()->LemmyGuardShadow.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyGuardTemporal",
+                     GetBoolValue(Instance()->LemmyGuardTemporal.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyGuardShadow",
+                     GetBoolValue(Instance()->LemmyGuardShadow.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardFine", GetBoolValue(Instance()->LemmyGuardFine.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyDither", GetBoolValue(Instance()->LemmyDither.value_for_config()).c_str());

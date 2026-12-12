@@ -1,4 +1,11 @@
-# Lemmylevni 2.1.1 (deneysel, OpenNR 0.7.2 tabanı)
+# Lemmylevni 2.1.2 (deneysel, OpenNR 0.7.2 tabanı)
+
+## 2.1.2 kararlılık düzeltmeleri
+
+- 8×8 ve 16×16 arasında geçişte yalnız blok tabloları yeniden oluşturulur. Tam ekran dokuları korunur.
+- Koruma geçmişi, NR kare atladığında, zaman aşımından dönüşte, hareket verisi hazır olduğunda ve işlem ızgarası değiştiğinde sıfırlanır.
+- Zamansal filtre kapatılınca artık kullanılmayan geçmiş dokuları bırakılır. Kare kaydında okuma tamponları kopyalama sonrası serbest bırakılır.
+- Menü ve varsayılan ayarlar 2.1.1 ile aynıdır. Fiziksel GPU ve oyun performansı ölçülmedi.
 
 ## 2.1.1 deneysel görüntü ayarları
 

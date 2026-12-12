@@ -283,17 +283,17 @@ jobs:
       - name: Paket (OpenNR PACKAGE_RELEASE)
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.1-lemmylevni -Name Lemmylevni-2.1.1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.2-lemmylevni -Name Lemmylevni-2.1.2
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.1.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.2.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.1.zip
+            dist/Lemmylevni-2.1.2.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
 
@@ -314,10 +314,10 @@ jobs:
       ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
       ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
       ONCEKI_SURUM: 2.0.6-lemmylevni
-      YENI_SURUM: 2.1.1-lemmylevni
-      ETIKET: lemmylevni-2.1.1
-      AD: Lemmylevni-2.1.1
-      BASLIK: 'Lemmylevni 2.1.1 Deneysel (taban: 2.0.6 Stable Base)'
+      YENI_SURUM: 2.1.2-lemmylevni
+      ETIKET: lemmylevni-2.1.2
+      AD: Lemmylevni-2.1.2
+      BASLIK: 'Lemmylevni 2.1.2 Deneysel (taban: 2.0.6 Stable Base)'
       TASLAK: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, '[taslak]') }}
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
