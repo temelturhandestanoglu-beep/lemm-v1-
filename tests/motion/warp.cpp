@@ -49,7 +49,11 @@ struct Gpu
         Check(queue->Signal(fence.Get(), ++value), "Signal");
         HANDLE e = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         Check(fence->SetEventOnCompletion(value, e), "SetEventOnCompletion");
-        WaitForSingleObject(e, INFINITE);
+        if (!e || WaitForSingleObject(e, 30000) != WAIT_OBJECT_0)
+        {
+            std::fprintf(stderr, "WARP fence timeout\n");
+            std::exit(10);
+        }
         CloseHandle(e);
     }
     ComPtr<ID3D12Resource> Buffer(UINT64 bytes, D3D12_HEAP_TYPE type, D3D12_RESOURCE_STATES state)
@@ -160,13 +164,14 @@ int main(int argc, char** argv)
         char name[64];
         std::snprintf(name, sizeof name, "%03u", i);
         const auto gi = Read(dir + "/giris-" + name + ".rgba", size_t(w) * h * 4);
-        const auto nr = actual ? std::vector<unsigned char>(size_t(w)*h*4) : Read(dir + "/mv-" + name + ".f16", size_t(w)*h*4);
+        const auto vectors = actual ? std::vector<unsigned char>(size_t(w) * h * 4)
+                                    : Read(dir + "/mv-" + name + ".f16", size_t(w) * h * 4);
         unsigned char* map = nullptr;
         Check(upload->Map(0, nullptr, reinterpret_cast<void**>(&map)), "Map upload");
         for (UINT y = 0; y < h; ++y)
         {
             std::memcpy(map + in.Offset + size_t(y) * in.Footprint.RowPitch, gi.data() + size_t(y) * w * 4, w * 4);
-            std::memcpy(map + inBytes + size_t(y) * out.Footprint.RowPitch, nr.data() + size_t(y) * w * 4, w * 4);
+            std::memcpy(map + inBytes + size_t(y) * out.Footprint.RowPitch, vectors.data() + size_t(y) * w * 4, w * 4);
         }
         upload->Unmap(0, nullptr);
         Check(g.allocator->Reset(), "Allocator reset");

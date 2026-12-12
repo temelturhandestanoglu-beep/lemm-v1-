@@ -3,6 +3,7 @@
 #pragma once
 #include "MotionWindow.h"
 #include <atomic>
+#include <initializer_list>
 #include <windows.h>
 #include <d3d12.h>
 #include <d3dcompiler.h>
@@ -92,10 +93,9 @@ class Repair
 
     bool Init(ID3D12Device* device, UINT width, UINT height)
     {
-        D3D12_DESCRIPTOR_RANGE ranges[2] = {
-            { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 3, 0, 0, 0 },
-            { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 0, 0, 3 }
-        };
+        D3D12_DESCRIPTOR_RANGE ranges[2] {};
+        ranges[0] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 3, 0, 0, 0 };
+        ranges[1] = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 0, 0, 3 };
         D3D12_ROOT_PARAMETER parameters[2] {};
         parameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         parameters[0].DescriptorTable = { 2, ranges };
@@ -136,16 +136,17 @@ class Repair
         rd.Height = height;
         rd.MipLevels = rd.DepthOrArraySize = rd.SampleDesc.Count = 1;
         rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+        const auto common = D3D12_RESOURCE_STATE_COMMON;
         rd.Format = DXGI_FORMAT_R8_UNORM;
         for (auto& r : luma)
-            if (FAILED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd,
-                                                        D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&r))))
+            if (FAILED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, common, nullptr,
+                                                        IID_PPV_ARGS(&r))))
                 return false;
         rd.Format = DXGI_FORMAT_R16G16_FLOAT;
         w = width;
         h = height;
-        return SUCCEEDED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd,
-                                                          D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&output)));
+        return SUCCEEDED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, common, nullptr,
+                                                          IID_PPV_ARGS(&output)));
     }
 
     static void Move(ID3D12GraphicsCommandList* list, ID3D12Resource* r, D3D12_RESOURCE_STATES a,
@@ -164,8 +165,8 @@ class Repair
     bool Ready() const { return output && !failed; }
 
     // Only the open menu may pay for setup. No retries in a frame loop on allocation or shader failure.
-    bool Record(ID3D12Device* device, ID3D12GraphicsCommandList* list, ID3D12Resource* colour,
-                ID3D12Resource* motion, UINT width, UINT height, Request request)
+    bool Record(ID3D12Device* device, ID3D12GraphicsCommandList* list, ID3D12Resource* colour, ID3D12Resource* motion,
+                UINT width, UINT height, Request request)
     {
         if (failed || !request.Allowed() || width < 17 || height < 17 || !device || !list || !colour || !motion)
         {
