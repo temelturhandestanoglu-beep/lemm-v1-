@@ -12,7 +12,7 @@ struct Run
     latency::Gate gate;
     long long waits = 0, late = 0;
     double post = 0, reply = 0, prevNr = 0, gpu = 0, first = 0, previous = 0;
-    double squared = 0, longest = 0, duration = 0, eventSum = 0;
+    double excess = 0, squared = 0, longest = 0, duration = 0, eventSum = 0;
     std::vector<double> samples;
 
     void Frame(double t, int m, int q, double game, double nr, double capture, double fg, bool valid, bool active)
@@ -38,6 +38,7 @@ struct Run
             const double extra = display - first - m*t;
             const double step = sample - previous;
             assert(extra >= -1e-7 && step > 0);
+            excess += extra;
             squared += extra*extra;
             if (extra > .5*t) ++late;
             if (wait > 0) ++waits;
@@ -52,6 +53,16 @@ struct Run
         post = sent;
         gpu = done;
         prevNr = nextNr;
+    }
+
+    // Within each batch the m-1 generated intervals are nominal. All
+    // deviations occur between batches. Include every interval except the
+    // nonexistent interval before the first displayed frame.
+    double Deviation(int m) const
+    {
+        const double n = double(samples.size())*m - 1;
+        const double mean = excess / n;
+        return std::sqrt(std::max(0.,squared/n - mean*mean));
     }
 
     double P95()
@@ -117,8 +128,14 @@ int main()
                 a.Frame(1000./hz,m,q,game,nr,capture,fg,valid,false);
                 b.Frame(1000./hz,m,q,game,nr,capture,fg,valid,true);
             }
+            const double p95a = a.P95(), p95b = b.P95();
+            const double sda = a.Deviation(m), sdb = b.Deviation(m);
+            if (shock && q==1)
+                std::printf("MODEL hz=%d M=%d load=%d waits=%lld event_ms=%.6f/%.6f p95_ms=%.6f/%.6f sd_ms=%.6f/%.6f late=%lld/%lld\n",
+                            hz,m,load,b.waits,a.eventSum/a.duration,b.eventSum/b.duration,
+                            p95a,p95b,sda,sdb,a.late,b.late);
             if (b.late > a.late || b.squared > a.squared+.01 || b.longest > a.longest+.0001 ||
-                b.eventSum/b.duration > a.eventSum/a.duration+.0001 || b.P95() > a.P95()+.0001)
+                b.eventSum/b.duration > a.eventSum/a.duration+.0001 || p95b > p95a+.0001 || sdb > sda+.0001)
             {
                 ++worse;
                 std::printf("Regression hz=%d M=%d q=%d load=%d late=%lld/%lld\n",hz,m,q,load,a.late,b.late);

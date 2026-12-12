@@ -53,7 +53,7 @@ int main(){
             }
             if(stable<=180) assert(g.budget==0);
             else assert(g.budget>0);
-            if(stable>=212) assert(g.budget>=.70-1e-9 && g.budget<=(slack-12)*.125+1e-9);
+            if(stable>=212) assert(g.budget>=.70-1e-9 && g.budget<=(slack-20)*.125+1e-9);
             hi=std::max(hi,g.budget);
             time+=g.budget;
             active+=g.budget!=0;
