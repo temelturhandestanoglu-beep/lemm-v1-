@@ -1,4 +1,4 @@
-name: XeFG E2 long Windows stability
+name: XeFG E3 long Windows stability
 on:
   push:
     branches: [work/latency-212]

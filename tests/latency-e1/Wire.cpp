@@ -77,7 +77,7 @@ int main()
         LemmyLatencyV1(29,i,mult[(i/1201)%5]);
         LemmyLatencyV1(24,0,0);
         LARGE_INTEGER due;
-        due.QuadPart=-(stall?850000LL:((i/900)%2 ? 245000LL:85000LL));
+        due.QuadPart=-(stall?850000LL:((i/900)%2 ? 330000LL:85000LL));
         assert(SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE));
         assert(WaitForSingleObject(timer,5000)==WAIT_OBJECT_0);
         close=GetTickCount64()-host.begin>=600000;

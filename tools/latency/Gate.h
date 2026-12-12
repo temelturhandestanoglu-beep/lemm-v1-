@@ -8,9 +8,10 @@ namespace latency
 // Only spend already observed slack, never impose a target FPS.
 struct Gate
 {
-    // Reserve at least a full 50 Hz source period and 12 ms of measured spare
-    // time. A smooth short window alone cannot predict a one-off CPU stall.
-    static constexpr double minPeriod = 20.0, reserve = 12.0;
+    // A short history cannot predict an isolated CPU+NR stall. Require 30 ms
+    // from post to acknowledgement and 20 ms of spare time before budgeting a poll.
+    // This targets slow source cadences, not any specific display or multiplier.
+    static constexpr double minPeriod = 30.0, reserve = 20.0;
     int stable = 0, cooldown = 0, outputs = 0;
     double period = 0, floor = 0, budget = 0;
     void reset(int frames = 90)
