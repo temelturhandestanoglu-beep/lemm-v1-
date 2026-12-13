@@ -85,8 +85,8 @@ try
     std::vector<std::unique_ptr<Variant213>> variants;
     if (series)
     {
-        for (unsigned choice : {16u, 4u, 8u, 12u, 14u})
-            if (!f5 || choice != 14)
+        for (unsigned choice : {16u, 4u, 8u, 12u, 14u, 2u})
+            if (!f5 || !(choice & LemmyMotion::Expand))
                 variants.push_back(std::make_unique<Variant213>(g, dir, bytes, choice));
     }
     LemmyMotion::EdgeGuide camera;

@@ -22,6 +22,9 @@ REGIONS = ('all', 'thin', 'moving_edge', 'revealed', 'HUD', 'entering', 'panel',
 def scene(name, height):
     s.H, s.W = height, height*16//9
     cross.setup()
+    if name == 'unseen':
+        import holdout213
+        return holdout213.setup(height)
     s.F = np.float32(1720 * height/1440)
     s.X = (np.arange(s.W, dtype='f')+.5-s.W/2)/s.F
     s.Y = (np.arange(s.H, dtype='f')[:, None]+.5-s.H/2)/s.F
@@ -56,6 +59,8 @@ def depth(t):
     x, y = s.surface(NAME, t, 1)
     plane[((np.abs(x+2.06)<.139) | (np.abs(x-1.81)<.111)) & (y> -1.27)] = 1
     ids = s.labels(NAME, t)
+    if s.labels.__module__ == 'holdout213':
+        plane = np.minimum(s.labels(NAME, t, False), 2)
     assert ((ids == -2) | (plane == np.minimum(ids, 2))).all()
     z = (np.array(s.WORLD, 'f')[plane]-dz)/(c-sn*s.X)
     d = np.float32(1000/999.9)*(1-np.float32(.1)/z)
@@ -164,6 +169,8 @@ def series(tmp, exe, runner, engine, name, images, truth):
     modes = dict(raw=0, camera=16, objects=4, reverse=8, trusted=12)
     if engine != 'f5':
         modes.update(combined=14)
+        if name == 'unseen':
+            modes.update(expand=2)
     for mode, flags in modes.items():
         arr = raw if not flags else np.fromfile(tmp/f'guide{flags}.bin', '<f2').reshape(raw.shape)
         assert np.isfinite(arr).all()
@@ -180,6 +187,8 @@ def series(tmp, exe, runner, engine, name, images, truth):
             print('REUSE', mode, signature, flush=True)
         frames[mode] = cache[signature]
         print('PAIR', mode, signature, lab.digest(frames[mode]), flush=True)
+    if name == 'unseen':
+        frames['depth'] = capture(tmp, exe, images, raw, True)
     # Post-interpolation test only. No reference labels until scoring.
     masks = []
     for t in range(1, len(images)):
@@ -208,6 +217,18 @@ def main(exe, engine, height, mode, section="both"):
             print('SCENE', name, engine, height, flush=True)
             images, truth = scene(name, height)
             if mode == 'series':
+                if name == 'unseen':
+                    import importlib.util
+                    spec = importlib.util.spec_from_file_location("old", Path('baseline/arastirma/akis/build.py').resolve())
+                    orig = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(orig)
+                    with TemporaryDirectory() as folder:
+                        old = orig.build(Path(folder), portable=engine=='ffx64')
+                        before = motion(tmp, old, engine, images)
+                    off = motion(tmp, runner, engine, images)
+                    assert off.tobytes() == before.tobytes()
+                    print('CTRL OFF-BYTES', s.H, engine, lab.digest(off), flush=True)
+                    del off, before
                 series(tmp, exe, runner, engine, name, images, truth)
                 continue
             if mode == 'depth':

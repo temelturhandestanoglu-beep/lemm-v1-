@@ -6,12 +6,12 @@ permissions:
   contents: read
 jobs:
   trial:
-    if: startsWith(github.event.head_commit.message, '[mask213]')
+    if: startsWith(github.event.head_commit.message, '[mask213]') || startsWith(github.event.head_commit.message, '[hold213]')
     strategy:
       fail-fast: false
       matrix:
         engine: [f5, ffx, ffx64]
-        section: [materials, noise, fog, dark]
+        section: ${{ fromJSON(startsWith(github.event.head_commit.message, '[hold213]') && '["unseen"]' || '["materials","noise","fog","dark"]') }}
         height: [1440, 2160]
     runs-on: windows-2025
     timeout-minutes: 70
@@ -55,6 +55,21 @@ jobs:
             git -C "$path" checkout -q --detach FETCH_HEAD
             test "$(git -C "$path" rev-parse HEAD)" = "$commit"
           done
+      - name: Verify the frozen product and extract 2.1.2 separately
+        if: matrix.section == 'unseen'
+        shell: bash
+        run: |
+          set -eu
+          original=0efe3cab07788441f3d9352b92b46064f74bb016
+          frozen=ed1037117226ce1411f13d5f59b4330b3f47e8a0
+          git fetch -q --depth 1 --no-tags origin "$original" "$frozen"
+          git diff --exit-code --stat "$frozen" HEAD -- OptiScaler tools tests arastirma/akis/hud213.py
+          mkdir baseline
+          git archive "$original" OptiScaler/dlssnr/amd OptiScaler/legacy_motion OptiScaler/OptiScaler.vcxproj tools/gen_ffx_opticalflow.ps1 arastirma/akis tests/motion | tar -xf - -C baseline
+      - name: Link pinned SDKs for the previous engine
+        if: matrix.section == 'unseen'
+        shell: cmd
+        run: mklink /J baseline\external "%CD%\external"
       - name: Compare isolated filters, combined guide and post-interpolation HUD
         shell: cmd
         env:
@@ -66,4 +81,32 @@ jobs:
         with:
           name: trial-${{ matrix.section }}-${{ matrix.engine }}-${{ matrix.height }}
           path: scores/*.json
+          if-no-files-found: error
+  standard-core:
+    if: startsWith(github.event.head_commit.message, '[hold213]')
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: microsoft/setup-msbuild@v2
+      # OptiScaler.vcxproj compiles OpenFG's SPIR-V guides with the Vulkan SDK's dxc and spirv-dis.
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+      - name: OptiScaler (Release x64)
+        # Only the DLL the package ships; person_worker needs the v145 (VS 2026) tools and is not packaged.
+        run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+      - name: Fingerprint the standard core
+        shell: bash
+        run: sha256sum x64/Release/a/OptiScaler.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quality213-standard-core
+          path: x64/Release/a/OptiScaler.dll
+          retention-days: 5
           if-no-files-found: error

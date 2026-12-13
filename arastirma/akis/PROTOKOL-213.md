@@ -21,3 +21,7 @@ Derinlik önceliği için önerilen eşik iki çözünürlükte de aynı gerçek
 - hud ve hud_all. Ara kare üretimi bittikten sonra sırasıyla ham ve birleşik çıktıya gerçek kareden sabit görüntü geri koyma deneyi. İlk çift ısınma, sonrasında önceki ve güncel görüntülerde sabit, keskin ayrıntılar seçilir. Etiketler yalnız puanlamada. Deney çevrimdışıdır.
 
 Her seçenek oturum başında kapalı. İki kamera koruması ayrı menü seçenekleridir ve seçimleri birbirinden bağımsızdır. Tüm ölçümler 8 bit gri kanallı sentetik sahneler kullanır. GPU kesme eşiği kalite ölçümünde devre dışı, oyunda değişmedi.
+
+## Kör doğrulama
+
+Ürün kuralları ve deneysel HUD algılayıcısı ed1037117226ce1411f13d5f59b4330b3f47e8a0 ile donduruldu. Daha sonra üretilen unseen dizisinde ters yönde başlayan kamera, öteleme, farklı görüş açısı ve mesafeler, yanal yürüyen siluet, çapraz şerit, değişen yüzey deseni ve başka konumlarda sabit HUD kullanılır. Beş ara kare sabit sete katılmaz. İş akışı bu denemeden önce dondurulan dosyaları karşılaştırır ve önceki motoru ayrı derler.
