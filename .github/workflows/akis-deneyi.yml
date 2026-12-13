@@ -68,3 +68,23 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: warn
+
+  f5-probe:
+    if: startsWith(github.event.head_commit.message, '[f5-probe]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Inspect F5 alone on WARP, with a separate dispatch trace
+        shell: pwsh
+        run: |
+          (Get-Item "$env:WINDIR/System32/d3d10warp.dll").VersionInfo.FileVersion
+          python -m pip install --quiet numpy==2.3.5
+          python -B -I -X utf8 arastirma/akis/f5_probe.py
