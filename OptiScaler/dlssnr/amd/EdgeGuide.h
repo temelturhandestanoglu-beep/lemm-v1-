@@ -73,7 +73,7 @@ class EdgeGuide
         rd.MipLevels = rd.DepthOrArraySize = rd.SampleDesc.Count = 1;
         rd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
         rd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-        rd.Width = 8192;
+        rd.Width = 32768;
         rd.Height = 1;
         rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         auto alloc = [&](ComPtr<ID3D12Resource>& target, D3D12_RESOURCE_STATES state) {
@@ -224,10 +224,13 @@ class EdgeGuide
                 list->ResourceBarrier(1, &sync);
             };
             run(fit.Get(), 1);
-            run(search.Get(), 576);
+            run(search.Get(), 161 * 13 * 2);
+            run(refit.Get(), 1);
+            list->SetComputeRoot32BitConstant(3, 1, 7);
+            run(search.Get(), 25 * 13);
             run(refit.Get(), 1);
             list->SetPipelineState(vote.Get());
-            list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
+            list->Dispatch((w + 15) / 16, (h + 15) / 16, 1);
             Move(list, votes.Get(), write, read);
             list->SetPipelineState(select.Get());
             list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);

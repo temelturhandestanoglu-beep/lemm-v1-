@@ -11,7 +11,7 @@ RWByteAddressBuffer Stats : register(u1);
 RWTexture2D<float2> Output : register(u2);
 RWTexture2D<uint> Accepted : register(u3);
 SamplerState LinearClamp : register(s0);
-cbuffer Params : register(b0) { uint width, height, reset; float seed; uint f5, hasAge, hasMask, unused; }
+cbuffer Params : register(b0) { uint width, height, reset; float seed; uint f5, hasAge, hasMask, phase; }
 
 groupshared float acc[64 * 16];
 groupshared float3 rot[3];
@@ -19,7 +19,7 @@ groupshared float focal, prior;
 groupshared uint failed;
 static const float scales[8] = {32, 12, 5, 2, 1, .75, .75, 0};
 
-void updateModel(bool retry, bool last)
+void updateModel()
 {
     float a[20];
     uint k = 0;
@@ -35,13 +35,6 @@ void updateModel(bool retry, bool last)
     }
     a[18] += 50;
     a[19] += 50*log(prior/focal);
-    // The focal step and rotation step are coupled. Constrain the whole
-    // update on a retry, then settle the rotation at the recovered focal.
-    if (retry && last)
-    {
-        a[3]=a[8]=a[13]=a[15]=a[16]=a[17]=a[19]=0;
-        a[18]=1;
-    }
     for (int col=0; col<4; col++)
     {
         int p = col;
@@ -68,7 +61,6 @@ void updateModel(bool retry, bool last)
         delta[row] = z/a[row*5+row];
     }
     if (!all(isfinite(delta))) { failed=1; return; }
-    if (retry) delta*=min(1.,.2/max(1e-6,abs(delta.w)));
     float theta = length(delta.xyz);
     if (theta>1e-10)
     {
@@ -93,13 +85,13 @@ bool cut()
     return f5 ? first!=0 : ((Scene.Load(int3(1,0,0))&1)!=0 || asfloat(first)>.45);
 }
 
-void solve(uint lane, bool retry)
+void solve(uint lane)
 {
     if (lane==0)
     {
         rot[0]=float3(1,0,0); rot[1]=float3(0,1,0); rot[2]=float3(0,0,1);
         prior = seed;
-        if (!retry && !reset && Model[10]>=.55 && isfinite(Model[9])) prior=Model[9];
+        if (!reset && Model[11]==0 && Model[10]>=.55 && isfinite(Model[9])) prior=Model[9];
         focal=prior;
         failed=0;
     }
@@ -113,11 +105,6 @@ void solve(uint lane, bool retry)
         {
             uint2 pix = samplePixel(idx);
             float2 obs=Flow.Load(int3(pix,0));
-            if (retry)
-            {
-                if (Model[16+idx*3+2]==0) continue;
-                obs=float2(Model[16+idx*3],Model[17+idx*3]);
-            }
             if (!all(isfinite(obs))) continue;
             if (any(abs(obs)*float2(32,18)>=float2(width,height))) partial[15]+=1;
             float2 uv=float2(pix)+.5-float2(width,height)*.5;
@@ -151,7 +138,7 @@ void solve(uint lane, bool retry)
         if (lane==0)
         {
             if (acc[14]<32) failed=1;
-            if (iteration!=7 && !failed) updateModel(retry,iteration==6);
+            if (iteration!=7 && !failed) updateModel();
             if (iteration==7)
             {
                 float support=acc[0]+acc[1]+acc[2]+acc[3];
@@ -160,7 +147,7 @@ void solve(uint lane, bool retry)
                     [unroll] for (uint k=0;k<3;k++) Model[j*3+k]=rot[j][k];
                 Model[9]=failed ? seed : focal;
                 Model[10]=failed ? 0 : support/576.0;
-                Model[11]=retry ? 2 : (Model[10]<.55 && acc[15]>288 ? 1 : 0);
+                Model[11]=Model[10]<.55 && acc[15]>288 ? 1 : 0;
             }
         }
         GroupMemoryBarrierWithGroupSync();
@@ -187,79 +174,82 @@ void Fit(uint lane:SV_GroupIndex)
         if (lane==0) { Model[9]=seed; Model[10]=0; Model[11]=0; }
         return;
     }
-    solve(lane,false);
+    solve(lane);
 }
 
 float luma(float4 rgb) { return dot(rgb.rgb,float3(.2126,.7152,.0722))*255; }
 float old(float2 q) { return luma(Previous.SampleLevel(LinearClamp,(q+.5)/float2(width,height),0)); }
 
-// Half resolution texels are box averages of four source pixels. There is no CPU
-// proposal, frame readback or saved velocity. Search only on a weak, fast frame.
-groupshared float refBlock[25];
-groupshared float costs[64];
-groupshared float2 shifts[64];
-groupshared float2 origin;
-groupshared float usable;
+// Test a family of yaw, pitch and pure pan transforms on the current image
+// pair. A candidate is described by centre displacement in half-resolution
+// pixels, inverse focal length in screen widths, and the dominant axis.
+static const uint wideCount=161*13*2;
+static const uint fineCount=25*13;
+groupshared float4 totals[64];
+groupshared float2 winners[64];
+
+float3 hypothesis(uint index)
+{
+    if (phase==0) return float3((int(index%161)-80)*2, ((index/161)%13)*.25, index/(161*13));
+    return float3(Model[12]+(int(index%25)-12)*.125,
+                  max(0.,Model[13]+(int(index/25)-6)*.025),Model[14]);
+}
+
+// Each half-resolution texel is an exact 2x2 box on the source. Interpolate
+// four of those texels during refinement, with no full CPU or GPU image copy.
+float halfOld(float2 uv, float2 size)
+{
+    float2 base=floor(uv-.5)+.5;
+    float2 f=uv-base;
+    float a=luma(Previous.SampleLevel(LinearClamp,base/size,0));
+    float b=luma(Previous.SampleLevel(LinearClamp,(base+float2(1,0))/size,0));
+    float c=luma(Previous.SampleLevel(LinearClamp,(base+float2(0,1))/size,0));
+    float d=luma(Previous.SampleLevel(LinearClamp,(base+1)/size,0));
+    return lerp(lerp(a,b,f.x),lerp(c,d,f.x),f.y);
+}
+
 [numthreads(64,1,1)]
-void Search(uint lane:SV_GroupIndex, uint3 block:SV_GroupID)
+void Search(uint lane:SV_GroupIndex, uint3 groupId:SV_GroupID)
 {
     if (Model[11]!=1) return;
-    uint idx=block.x;
-    float2 size=float2(width,height);
-    float2 centre=floor(float2(samplePixel(idx))*.5)*2+1;
-    if (lane==0) origin=0;
-    if (lane<25)
+    uint idx=groupId.x;
+    float3 h=hypothesis(idx);
+    float2 size=.5*float2(width,height);
+    float inv=h.y/size.x;
+    float tangent=h.x*inv;
+    float4 sum=0;
+    // Subsample only the broad scan. All 576 cells take part in the final check.
+    uint step=phase==0 ? 3 : 1;
+    [loop] for (uint k=lane*step;k<576;k+=64*step)
     {
-        float2 p=centre+(float2(lane%5,lane/5)-2)*4;
-        refBlock[lane]=luma(Current.SampleLevel(LinearClamp,p/size,0));
+        float2 pos=floor(float2(samplePixel(k))*.5)+.5;
+        float2 uv=pos-size*.5;
+        if (h.z!=0) uv=uv.yx;
+        float z=1-uv.x*tangent*inv;
+        float2 dst=float2(uv.x+h.x,uv.y*sqrt(1+tangent*tangent))/max(z,.1);
+        dst=(h.z!=0 ? dst.yx : dst)+size*.5;
+        bool valid=z>.1 && all(dst>=.5) && all(dst<=size-.5);
+        float cur=luma(Current.SampleLevel(LinearClamp,pos/size,0));
+        float e=abs(cur-halfOld(dst,size));
+        float idle=abs(cur-luma(Previous.SampleLevel(LinearClamp,pos/size,0)));
+        sum+=float4(valid?min(e,16.):10.,valid && e<5 ? 1:0,min(idle,16.),valid && e+2<idle ? 1:0);
     }
+    totals[lane]=sum;
     GroupMemoryBarrierWithGroupSync();
-    if (lane==0)
+    [unroll] for (uint s=32;s>0;s>>=1)
     {
-        float lo=255,hi=0;
-        [unroll] for(uint i=0;i<25;i++){lo=min(lo,refBlock[i]);hi=max(hi,refBlock[i]);}
-        usable=hi-lo>12 ? 1 : 0;
-    }
-    GroupMemoryBarrierWithGroupSync();
-    // A coarse two-dimensional scan followed by shorter and subpixel steps.
-    // All coordinates except texture lookups are in half-resolution pixels.
-    [loop] for (uint level=0;level<6;++level)
-    {
-        const float stepSize=8.0/float(1u<<level);
-        uint diameter=level==0 ? 33 : 5;
-        float best=1e8;
-        float2 win=0;
-        [loop] for (uint j=lane;j<diameter*diameter;j+=64)
-        {
-            float2 shift=origin+(float2(j%diameter,j/diameter)-float(diameter/2))*stepSize;
-            float2 dst=centre+2*shift;
-            if (usable==0 || any(dst<9) || any(dst>=size-9)) continue;
-            float sum=0;
-            [loop] for (uint k=0;k<25;k+=(level==0?2:1))
-            {
-                float2 q=dst+(float2(k%5,k/5)-2)*4;
-                sum+=abs(luma(Previous.SampleLevel(LinearClamp,q/size,0))-refBlock[k]);
-            }
-            sum+=.001*length(shift);
-            if (sum<best) {best=sum;win=shift;}
-        }
-        costs[lane]=best; shifts[lane]=win;
-        GroupMemoryBarrierWithGroupSync();
-        [unroll] for (uint stride=32;stride>0;stride>>=1)
-        {
-            if (lane<stride && costs[min(63u,lane+stride)]<costs[lane])
-            {
-                costs[lane]=costs[lane+stride]; shifts[lane]=shifts[lane+stride];
-            }
-            GroupMemoryBarrierWithGroupSync();
-        }
-        if (lane==0) origin=shifts[0];
+        if (lane<s) totals[lane]+=totals[lane+s];
         GroupMemoryBarrierWithGroupSync();
     }
-    if (lane==0)
+    if (!lane)
     {
-        Model[16+idx*3]=2*origin.x; Model[17+idx*3]=2*origin.y;
-        Model[18+idx*3]=costs[0]<300 ? 1 : 0;
+        Model[16+idx]=totals[0].x;
+        if (phase!=0)
+        {
+            Model[16+wideCount+idx]=totals[0].y;
+            Model[16+wideCount+fineCount+idx]=totals[0].z;
+            Model[16+wideCount+fineCount*2+idx]=totals[0].w;
+        }
     }
 }
 
@@ -267,45 +257,48 @@ void Search(uint lane:SV_GroupIndex, uint3 block:SV_GroupID)
 void Refit(uint lane:SV_GroupIndex)
 {
     if (Model[11]!=1) return;
-    // A flat pan has no observable focal length. Try a translation only
-    // when a supermajority of all samples agree to half a full pixel.
-    // The nine independent seeds are from the current pair, never history.
-    if (lane<9)
+    float best=1e9;
+    uint chosen=0;
+    [loop] for (uint i=lane;i<(phase==0?wideCount:fineCount);i+=64)
     {
-        uint base=16+3*(uint((lane/3)*6+3)*32+(lane%3)*10+5);
-        float2 shift=float2(Model[base],Model[base+1]);
-        float n=0;
-        if (Model[base+2]!=0)
+        float cost=Model[16+i];
+        if (cost<best) { best=cost; chosen=i; }
+    }
+    winners[lane]=float2(best,chosen);
+    GroupMemoryBarrierWithGroupSync();
+    [unroll] for (uint s=32;s>0;s>>=1)
+    {
+        if (lane<s)
         {
-            [loop] for (uint i=16;i<16+576*3;i+=3)
-            {
-                float2 d=float2(Model[i],Model[i+1])-shift;
-                if (Model[i+2]!=0 && dot(d,d)<=.25) ++n;
-            }
+            float2 a=winners[lane],b=winners[lane+s];
+            if (b.x<a.x || (b.x==a.x && b.y<a.y)) winners[lane]=b;
         }
-        costs[lane]=n;
-        shifts[lane]=shift;
+        GroupMemoryBarrierWithGroupSync();
     }
-    GroupMemoryBarrierWithGroupSync();
-    if (lane==0)
+    if (lane!=0) return;
+    uint idx=uint(winners[0].y);
+    float3 h=hypothesis(idx);
+    if (phase==0)
     {
-        uint best=0;
-        [unroll] for (uint k=1;k<9;k++) if (costs[k]>costs[best]) best=k;
-        usable=costs[best]/576.;
-        origin=shifts[best];
+        Model[12]=h.x; Model[13]=h.y; Model[14]=h.z;
+        return;
     }
-    GroupMemoryBarrierWithGroupSync();
-    if (usable<.75) solve(lane,true);
-    else if (lane==0)
-    {
-        Model[0]=Model[4]=Model[8]=1;
-        Model[1]=Model[3]=Model[6]=Model[7]=0;
-        Model[2]=origin.x/seed;
-        Model[5]=origin.y/seed;
-        Model[9]=seed;
-        Model[10]=usable;
-        Model[11]=2;
-    }
+    float support=Model[16+wideCount+idx]/576.;
+    float idle=Model[16+wideCount+fineCount+idx];
+    float wins=Model[16+wideCount+fineCount*2+idx];
+    // Reject weak, static or ambiguous pairs before considering local votes.
+    Model[11]=2;
+    Model[10]=0;
+    if (support<.55 || abs(h.x)<1 || winners[0].x>=.65*idle || wins<144) return;
+    float f=h.y>0 ? width/max(h.y,.001) : seed;
+    float t=2*h.x/f;
+    float z=h.y>0 ? t : 0;
+    float scale=sqrt(1+z*z);
+    Model[0]=h.z==0?1:scale; Model[1]=0; Model[2]=h.z==0?t:0;
+    Model[3]=0; Model[4]=h.z==0?scale:1; Model[5]=h.z==0?0:t;
+    Model[6]=h.z==0?-z:0; Model[7]=h.z==0?0:-z; Model[8]=1;
+    Model[9]=f;
+    Model[10]=support;
 }
 
 float2 project(int2 p)
@@ -321,48 +314,65 @@ bool protectedPixel(int2 p)
     return false;
 }
 
-bool eligible(int2 p)
-{
-    if (Model[10]<.55 || protectedPixel(p)) return false;
-    float2 v=Flow.Load(int3(p,0));
-    if (!all(isfinite(v))) return false;
-    bool edge=!inside(p+v);
-    if (!edge && (Model[11]!=2 || all(abs(v)<.75))) return false;
-    float2 m=project(p);
-    if (!inside(p+m) || all(v==m)) return false;
-    float sum=0,sq=0,cost=0,rawCost=0,wins=0;
-    [loop] for(int y=-2;y<=2;++y)
-        [loop] for(int x=-2;x<=2;++x)
-        {
-            int2 q=clamp(p+int2(x,y),int2(0,0),int2(width,height)-1);
-            float2 dst=q+project(q);
-            if (!inside(dst)) return false;
-            float cur=luma(Current.Load(int3(q,0)));
-            float e=abs(cur-old(dst));
-            if (edge)
-            {
-                if (x==0 && y==0 && e>=20) return false;
-                wins+=e<12 ? 1 : 0;
-            }
-            else
-            {
-                float2 src=q+Flow.Load(int3(q,0));
-                if (!inside(src)) return false;
-                float r=abs(cur-old(src));
-                if (x==0 && y==0 && e>r+1) return false;
-                wins+=e<r ? 1 : 0;
-                rawCost+=r;
-            }
-            sum+=cur; sq+=cur*cur; cost+=e;
-        }
-    return sq/25-(sum/25)*(sum/25)>9 && cost<300 && wins>14 &&
-           (edge || (rawCost-cost>37.5 && cost<.75*rawCost));
-}
+// Cache a two-texel apron around each tile. Re-project once per texel
+// instead of once for every centre whose patch contains the texel.
+groupshared float4 patchData[20*20];
 
-[numthreads(8,8,1)]
-void Vote(uint3 tid:SV_DispatchThreadID)
+[numthreads(16,16,1)]
+void Vote(uint3 group:SV_GroupID, uint3 tid:SV_DispatchThreadID, uint lane:SV_GroupIndex)
 {
-    if (tid.x<width && tid.y<height) Accepted[tid.xy]=eligible(tid.xy)?1:0;
+    int2 p=tid.xy;
+    bool valid=all(tid.xy < uint2(width,height));
+    bool strong=Model[10]>=.55;
+    bool retry=Model[11]==2;
+    bool outside=valid && !inside(p+Flow.Load(int3(p,0)));
+    // On a well-supported engine field skip whole tiles with no bad endpoint.
+    if (lane==0) failed=0;
+    GroupMemoryBarrierWithGroupSync();
+    if (outside) InterlockedOr(failed,1);
+    GroupMemoryBarrierWithGroupSync();
+    if (strong && (retry || failed!=0))
+    {
+        [loop] for (uint k=lane;k<400;k+=256)
+        {
+            int2 q=clamp(int2(group.xy)*16+int2(k%20,k/20)-2,int2(0,0),int2(width,height)-1);
+            float2 v=Flow.Load(int3(q,0)), m=project(q);
+            float c=luma(Current.Load(int3(q,0)));
+            float e=inside(q+m) ? abs(c-old(q+m)) : 1000;
+            float r=inside(q+v) ? abs(c-old(q+v)) : 1000;
+            patchData[k]=float4(c,e,r,any(m!=v)?1:0);
+        }
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (!valid) return;
+    Accepted[p]=0;
+    if (!strong || (!outside && !retry) || protectedPixel(p)) return;
+    float2 v=Flow.Load(int3(p,0));
+    if (!all(isfinite(v)) || (!outside && all(abs(v)<.75))) return;
+    uint start=(lane/16)*20+lane%16;
+    float4 mid=patchData[start+42];
+    if (!mid.w || (outside ? mid.y>=20 : mid.y>mid.z+1)) return;
+    float sum=0,sq=0,cost=0,rawCost=0,wins=0;
+    [unroll] for (uint y=0;y<5;++y)
+        [unroll] for (uint x=0;x<5;++x)
+        {
+            float4 d=patchData[start+y*20+x];
+            sum+=d.x; sq+=d.x*d.x; cost+=d.y;
+            rawCost+=d.z;
+            wins+=(outside ? d.y<12 : d.y<d.z) ? 1 : 0;
+        }
+    // A single invalid colour score (1000) rejects that entire candidate.
+    if (sq/25-(sum/25)*(sum/25)>9 && cost<300 && wins>14 &&
+        (outside || (rawCost-cost>37.5 && cost<.75*rawCost)))
+    {
+        if (!outside)
+        {
+            [loop] for (uint row=0;row<5;row++)
+                [loop] for (uint col=0;col<5;col++)
+                    if (patchData[start+row*20+col].z>=1000) return;
+        }
+        Accepted[p]=1;
+    }
 }
 
 [numthreads(8,8,1)]

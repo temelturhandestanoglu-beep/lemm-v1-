@@ -74,3 +74,31 @@ jobs:
           name: edge-scores-${{ matrix.engine }}
           path: edge-scores.json
           if-no-files-found: error
+  standard-core:
+    if: startsWith(github.event.head_commit.message, '[edge]')
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: microsoft/setup-msbuild@v2
+      # OptiScaler.vcxproj compiles OpenFG's SPIR-V guides with the Vulkan SDK's dxc and spirv-dis.
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+      - name: OptiScaler (Release x64)
+        # Only the DLL the package ships; person_worker needs the v145 (VS 2026) tools and is not packaged.
+        run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+      - name: Fingerprint the standard core
+        shell: bash
+        run: sha256sum x64/Release/a/OptiScaler.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edge-standard-core
+          path: x64/Release/a/OptiScaler.dll
+          retention-days: 5
+          if-no-files-found: error
