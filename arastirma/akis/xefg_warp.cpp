@@ -3,11 +3,18 @@
 #include <wrl/client.h>
 #include <xefg_swapchain_d3d12.h>
 #include <cstdio>
+#include <xell_d3d12.h>
+
+static void logMessage(const char* message, xefg_swapchain_logging_level_t, void*)
+{
+    std::printf("XeFG SDK: %s\n", message);
+}
 
 using Microsoft::WRL::ComPtr;
 
 int main()
 {
+    setvbuf(stdout, nullptr, _IONBF, 0);
     ComPtr<IDXGIFactory4> factory;
     ComPtr<IDXGIAdapter1> adapter;
     ComPtr<ID3D12Device> device;
@@ -35,6 +42,12 @@ int main()
     }
     if (create < 0 || !ctx)
         return 5;
+    xefgSwapChainSetLoggingCallback(ctx, XEFG_SWAPCHAIN_LOGGING_LEVEL_DEBUG, logMessage, nullptr);
+    xell_context_handle_t latency = nullptr;
+    auto latencyResult = xellD3D12CreateContext(device.Get(), &latency);
+    std::printf("XeLL CreateContext=%d handle=%d\n", int(latencyResult), latency != nullptr);
+    if (latency)
+        std::printf("XeFG attach XeLL=%d\n", int(xefgSwapChainSetLatencyReduction(ctx, latency)));
     xefg_swapchain_properties_t properties {};
     auto result = xefgSwapChainGetProperties(ctx, &properties);
     std::printf("XeFG GetProperties=%d maxInterpolated=%u\n", int(result), properties.maxSupportedInterpolations);
@@ -46,5 +59,45 @@ int main()
     std::fflush(stdout);
     result = xefgSwapChainD3D12BuildPipelines(ctx, nullptr, 1, params.initFlags);
     std::printf("XeFG BuildPipelines=%d (no generated frames in this probe)\n", int(result));
-    return xefgSwapChainDestroy(ctx) < 0 ? 6 : 0;
+    ComPtr<ID3D12CommandQueue> queue;
+    D3D12_COMMAND_QUEUE_DESC queueDesc {};
+    if (FAILED(device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&queue))))
+        return 7;
+    HWND window = CreateWindowExW(0, L"STATIC", L"XeFG lab", WS_OVERLAPPEDWINDOW, 0, 0, 640, 360,
+                                  nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!window)
+        return 8;
+    DXGI_SWAP_CHAIN_DESC1 desc1 {};
+    desc1.Width = 640;
+    desc1.Height = 360;
+    desc1.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc1.SampleDesc.Count = 1;
+    desc1.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    desc1.BufferCount = 3;
+    desc1.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    ComPtr<IDXGISwapChain1> raw;
+    auto hr = factory->CreateSwapChainForHwnd(queue.Get(), window, &desc1, nullptr, nullptr, &raw);
+    std::printf("DXGI raw swapchain=0x%08lx\n", (unsigned long) hr);
+    if (FAILED(hr))
+        return 9;
+    params.pApplicationSwapChain = raw.Get();
+    result = xefgSwapChainD3D12InitFromSwapChain(ctx, queue.Get(), &params);
+    std::printf("XeFG InitFromSwapChain=%d\n", int(result));
+    raw.Reset();
+    if (result >= 0)
+    {
+        ComPtr<IDXGISwapChain3> proxy;
+        result = xefgSwapChainD3D12GetSwapChainPtr(ctx, IID_PPV_ARGS(&proxy));
+        std::printf("XeFG proxy=%d handle=%d\n", int(result), proxy != nullptr);
+        if (proxy)
+        {
+            auto enabled = xefgSwapChainSetEnabled(ctx, 1);
+            std::printf("XeFG enabled=%d\n", int(enabled));
+        }
+    }
+    const auto destroyed = xefgSwapChainDestroy(ctx);
+    if (latency)
+        xellDestroyContext(latency);
+    DestroyWindow(window);
+    return destroyed < 0 ? 6 : 0;
 }
