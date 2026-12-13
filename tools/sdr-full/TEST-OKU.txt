@@ -1,0 +1,31 @@
+LEMMYLEVNI 2.1.2   |   WORLD AT WAR   |   SDR RENK TESTİ
+
+KURULUM
+1. Oyunu kapat. Eski Lemmylevni kuruluysa kaldırma.
+2. ZIP'in tamamını oyun klasörünün dışında yeni bir klasöre çıkar.
+   KUR.bat ile Paket klasörü yan yana kalsın.
+3. KUR.bat'a çift tıkla. Açılan pencerede oyunun klasörüne git.
+   Tek oyunculu oyun için CoDWaW.exe dosyasını seç ve Aç'a bas.
+4. “Pasif SDR renk ölçümü” sorusunda 2 yaz ve Enter'a bas.
+   1 kapalı demek. İlk kurulumda boş bırakırsan ölçüm açılmaz.
+5. “Kurulum tamamlandı” yazısını görünce Enter'a bas.
+
+OYUNDA
+Oyunu normal şekilde aç. SDR'de, yükseltme olmadan NR açıkken oyna.
+En az 20 dakika, mümkünse 30 dakika oyna. Karanlık bir iç mekânda,
+aydınlık bir dış mekânda ve sisli bir sahnede birkaç dakika geçir.
+Tuşa basman veya ekran görüntüsü alman gerekmiyor. Ayarlarını değiştirme.
+Ölçüm sadece sayıları kaydeder. Görüntü kaydetmez.
+
+OYUNDAN ÇIKINCA
+Tekrar oyuna girmeden CoDWaW.exe'nin yanındaki OptiScaler64 klasörünü aç.
+Bana bu iki dosyayı gönder.
+  OptiScaler.log     (renk ölçümleri)
+  OptiScaler.ini     (kullandığın ayarlar)
+Oyun açılmazsa veya günlük yoksa varsa aynı klasördeki dx9-host.log
+dosyasını da gönder. Günlükte LemmySDR satırı yoksa yine gönder.
+
+GERİ DÖNÜŞ
+Oyun kapalıyken aynı CoDWaW.exe dosyasını seç.
+GERI-AL.bat son kurulumu geri alır. KALDIR.bat modu kaldırır.
+Geri almak istiyorsan Lemmylevni-Test-Yedek klasörünü silme.

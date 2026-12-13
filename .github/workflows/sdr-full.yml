@@ -1,0 +1,129 @@
+name: SDR full offline test installer
+on:
+  push:
+    branches: ['work/lemmylevni-2.1']
+    paths: ['tools/sdr-full/**', '.github/workflows/sdr-full.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  offline:
+    if: startsWith(github.event.head_commit.message, '[sdr-full]')
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      ONCEKI_ETIKET: lemmylevni-2.0.6
+      ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
+      ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
+      PRODUCT: 0e15a3f77980f07c045c77f09e37aed65e1a1a58
+      PREVIOUS: 93a482092afdccdf755eb90e1071276b0b96eb03
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify commits, protected files and Smooth shader
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code --stat "$PRODUCT" HEAD -- OptiScaler third_party tools/dx9-x86 lemmylevni
+          python -X utf8 -I -B tests/lemmylevni2/smooth_lock.py
+          python -X utf8 -I -B tools/build-f5-smooth-shader.py
+          for pair in "49106462517:$PRODUCT" "48975261720:$PREVIOUS"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${pair%:*}" --jq '.head_sha')" = "${pair#*:}"
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: ${{ runner.temp }}/build
+          github-token: ${{ github.token }}
+          run-id: 49106462517
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-runtimes
+          path: ${{ runner.temp }}/open
+          github-token: ${{ github.token }}
+          run-id: 49106462517
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: ${{ runner.temp }}/prior
+          github-token: ${{ github.token }}
+          run-id: 48975261720
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-runtimes
+          path: ${{ runner.temp }}/prior-open
+          github-token: ${{ github.token }}
+          run-id: 48975261720
+      - name: Onceki tam paketi (2.0.6 Stable Base) REST ile al ve dogrula
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # GitHub's API now and then answers with something that is not JSON: a few tries before failing.
+          tries() { for n in 1 2 3 4 5; do "$@" && return 0; echo "deneme $n basarisiz, tekrar"; sleep $((n * 10)); done; return 1; }
+          tries bash -c 'gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$ONCEKI_ETIKET\") | .id" > "$RUNNER_TEMP/onceki-id"'
+          id="$(cat "$RUNNER_TEMP/onceki-id")"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          export id
+          tries bash -c 'gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq ".[] | select(.name==\"$ONCEKI_ZIP\") | .id" > "$RUNNER_TEMP/onceki-aid"'
+          aid="$(cat "$RUNNER_TEMP/onceki-aid")"
+          [[ "$aid" =~ ^[0-9]+$ ]]
+          export aid
+          tries bash -c 'gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/onceki.zip" && echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -'
+      - name: Assemble offline archive and verify unpacked files
+        shell: bash
+        run: python -X utf8 -I -B tools/sdr-full/build.py "$RUNNER_TEMP"
+      - name: Test actual BAT files on clean and prior x86 and x64 installations
+        shell: powershell
+        run: .\tools\sdr-full\verify.ps1
+      - name: Create one draft with one ZIP and compare the downloaded asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          tag="lemmylevni-2.1.2-sdr-tam-test-$GITHUB_RUN_ID"
+          file=Lemmylevni-2.1.2-SDR-Tam-Test.zip
+          repo="repos/$GITHUB_REPOSITORY"
+          sha=$(sha256sum "$file" | cut -d' ' -f1)
+          size=$(wc -c < "$file" | tr -d ' ')
+          echo "CANDIDATE $file $sha $size"
+          gh api "$repo/releases?per_page=100" --paginate --jq '.[].tag_name' > tags.txt
+          if grep -Fxq "$tag" tags.txt; then echo 'Existing release left intact'; exit 1; fi
+          cat > notes.md <<EOF
+          **World at War • Tam test kurulumu**
+
+          ZIP'in tamamını oyun klasörünün dışında yeni bir klasöre çıkarın. KUR.bat ile CoDWaW.exe dosyasını seçin. Renk ölçümü için 2 yazıp Enter'a basın. Ayrıntılar TEST-OKU.txt içinde.
+
+          Standart 2.1.2 ($PRODUCT), F5 Smooth düzeltmesi ve iki Mochizuki modeli dahildir. Pasif SDR ölçümü ilk kurulumda kapalıdır. Yeni kurulumda FidelityFX kullanılır. Mevcut ayarlar korunur. Karma hareket ve ayrı deneme çekirdekleri yoktur.
+
+          Windows Server 2022 üzerinde 32 ve 64 bit örnek oyun klasörlerinde temiz kurulum, 93a4820 üzerine kurulum, geri alma ve kaldırma geçti. Gerçek oyunda ve RX 9070 XT üzerinde bu paket henüz denenmedi.
+
+          **$file** · $size bayt
+
+          SHA-256 $sha
+          EOF
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Lemmylevni 2.1.2 • SDR tam test paketi" --notes-file notes.md "$file"
+          rid=$(gh api "$repo/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\")|.id")
+          [[ "$rid" =~ ^[0-9]+$ ]]
+          echo "FINAL_ID=$rid"
+          gh api "$repo/releases/$rid" --jq '[.draft,.html_url,.target_commitish,(.assets|length)]|@tsv'
+          test "$(gh api "$repo/releases/$rid/assets" --jq 'length')" = 1
+          aid=$(gh api "$repo/releases/$rid/assets" --jq ".[]|select(.name==\"$file\" and .state==\"uploaded\" and .size==$size)|.id")
+          [[ "$aid" =~ ^[0-9]+$ ]]
+          for n in 1 2 3 4; do
+            if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$aid" > check.zip && cmp "$file" check.zip; then break; fi
+            sleep $((n*5))
+          done
+          echo "$sha *check.zip" | sha256sum -c -
+          echo "FINAL_URL=$(gh api "$repo/releases/$rid" --jq '.html_url')"
+          echo "FINAL_SIZE=$size"
+          echo "FINAL_SHA=$sha"
+          echo "FINAL_ASSET=$aid"
