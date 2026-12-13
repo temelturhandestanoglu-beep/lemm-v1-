@@ -7,11 +7,11 @@ permissions:
   contents: read
 jobs:
   compare:
-    if: startsWith(github.event.head_commit.message, '[akis]')
+    if: startsWith(github.event.head_commit.message, '[akis]') || startsWith(github.event.head_commit.message, '[smooth-probe] [cross]')
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        os: ${{ fromJSON(startsWith(github.event.head_commit.message, '[akis]') && '["windows-2022","windows-2025"]' || '["windows-2022"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -41,6 +41,10 @@ jobs:
         shell: cmd
         run: |
           python -m pip install --quiet numpy==2.3.5 || exit /b 1
+          if /I "${{ startsWith(github.event.head_commit.message, '[smooth-probe] [cross]') }}"=="true" (
+            python -X utf8 -I -B arastirma\akis\cross.py "%RUNNER_TEMP%\motion-study" --capture
+            exit /b
+          )
           python -X utf8 -I -B arastirma\akis\run.py "%RUNNER_TEMP%\motion-study" --gpu --group-64 --ffx-only
       - uses: actions/upload-artifact@v4
         if: always()
@@ -48,7 +52,8 @@ jobs:
           name: motion-study-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/motion-study/*.npz
-            !${{ runner.temp }}/motion-study/*1440.npz
+            !${{ runner.temp }}/motion-study/*-turn1440.npz
+            !${{ runner.temp }}/motion-study/*-pass1440.npz
           compression-level: 0
           retention-days: 7
           if-no-files-found: warn
@@ -88,7 +93,7 @@ jobs:
           (Get-Item "$env:WINDIR/System32/d3d10warp.dll").VersionInfo.FileVersion
           python -m pip install --quiet numpy==2.3.5
           if ("${{ startsWith(github.event.head_commit.message, '[smooth-probe]') }}" -eq "true") {
-            python -B -I -X utf8 arastirma/akis/smooth_probe.py
+            python -B -I -X utf8 arastirma/akis/smooth_probe.py --after
           } else {
             python -B -I -X utf8 arastirma/akis/f5_probe.py
           }

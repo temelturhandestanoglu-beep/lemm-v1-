@@ -58,6 +58,13 @@ def variant(source,axis):
         body=body[:a]+'    if (any(id.xy>=size)) return;\n    OutFlow[id.xy]=FlowIn.Load(int3(id.xy,0));'+body[b+len('OutFlow[id.xy]=float4(filtered,centre.z,support);'):]
     elif axis=='load':
         body=body.replace('[loop] for (uint e = t;','[unroll(3)] for (uint e = t;')
+    elif axis=='after':
+        start=body.index('    // Off:')
+        end=body.index('    int2 hi = int2(size) - 1;')
+        sync='GroupMemoryBarrierWithGroupSync();'
+        assert body.split("float4 regional=SmoothRegion")[0].count(sync)==1
+        off=body[body.index('    if (radius == 0)',start):end]
+        body=(body[:start]+body[end:]).replace(sync,sync+'\n'+off,1)
     elif axis=='early':
         # With the default nonzero radius remove the uniform pre-barrier fast exit.
         body=body[:body.index('    // Off:')]+body[body.index('    int2 hi = int2(size) - 1;'):]
@@ -98,6 +105,9 @@ def build(tmp):
     assert src.count('pso == _smooth ? 16u : 8u')==1
     src=src.replace('pso == _smooth ? 16u : 8u',
                     'pso == _smooth ? unsigned(std::atoi(std::getenv("PROBE_GROUP"))) : 8u')
+    src=src.replace('std::clamp(_settings.smoothRadius, 0, 4)',
+                    'std::clamp(std::atoi(std::getenv("PROBE_RADIUS")), 0, 4)')
+    assert src.count('PROBE_RADIUS')==1
     path=tmp/'OpticalFlow_Dx12.cpp'
     path.write_text('#include <d3dcompiler.h>\n#include <fstream>\n#include <wrl/client.h>\n'+
                     src.replace(hook,custom,1),encoding='utf8')
@@ -110,6 +120,7 @@ def build(tmp):
 
 
 def run(tmp):
+    os.environ["PROBE_RADIUS"]="4"
     src=expanded()
     exe=build(tmp)
     images=np.asarray(f.scenes.small('fast'))
@@ -135,7 +146,7 @@ def run(tmp):
             print('Paired scalars',a.size,'different',np.count_nonzero(diff),'max',diff.max(),flush=True)
     original=attempt('stock',frames)
     passed=[]
-    axes=('','j','i','ji') if '--loops' in sys.argv else ('compact','eight','four','early','load','no_fusion','no_region','identity')
+    axes=('after',) if '--after' in sys.argv else ('','j','i','ji') if '--loops' in sys.argv else ('compact','eight','four','early','load','no_fusion','no_region','identity')
     for axis in axes:
         out=attempt(axis,frames)
         compare(original,out)
@@ -151,6 +162,14 @@ def run(tmp):
         alt=attempt(candidate,seq)
         if alt is None or not alt.any(): raise SystemExit('No valid field')
         compare(ref,alt)
+    if candidate=='after':
+        for radius in (0,1,2,3):
+            os.environ['PROBE_RADIUS']=str(radius)
+            print('Radius',radius,flush=True)
+            ref=attempt('stock',frames[:10])
+            alt=attempt(candidate,frames[:10])
+            if alt is None or not alt.any(): raise SystemExit('No radius control')
+            compare(ref,alt)
     print('Control completed',candidate,'stock available',original is not None,flush=True)
 
 
