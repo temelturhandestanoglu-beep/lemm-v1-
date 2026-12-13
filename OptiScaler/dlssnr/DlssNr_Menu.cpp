@@ -31,6 +31,11 @@
 
 #include <menu/i18n/MenuLocaleImGui.h>
 
+namespace LemmyHud213
+{
+extern std::atomic<uint64_t> session;
+}
+
 namespace DlssNr
 {
 
@@ -979,6 +984,10 @@ static void MotionEngineControls(Config* config)
         ImGui::EndDisabled();
         toggle("Camera correction with moving object rejection (experimental)", LemmyMotion::Background);
         toggle("Camera correction with reverse matching (experimental)", LemmyMotion::ReverseCheck);
+        auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
+        bool restoreHud = (hudVersion & 1) != 0;
+        if (ImGui::Checkbox("Restore opaque HUD on generated frames (experimental)", &restoreHud))
+            LemmyHud213::session.compare_exchange_strong(hudVersion, hudVersion + 1);
         const bool motionRepair = (epoch & 1) != 0;
         HelpMarker("This session only. Uses FidelityFX or F5 for XeFG. Keep the menu open until ready.");
         const auto stage = LemmyMotion::stage.load();

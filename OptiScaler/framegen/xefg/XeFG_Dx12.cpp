@@ -13,6 +13,253 @@
 #include <DirectXMath.h>
 
 using namespace DirectX;
+// LEMMY_HUD213_BEGIN
+#include <atomic>
+#include <d3dcompiler.h>
+#include <wrl/client.h>
+
+namespace LemmyHud213
+{
+using Microsoft::WRL::ComPtr;
+std::atomic<uint64_t> session { 0 };
+
+// Opaque UI only. The three dispatches use no CPU readback, frame copy to the
+// host, waits or other queues. Clear and Update precede Resolve on the same list.
+static constexpr char program[] = R"hud(
+Texture2D<float4> source : register(t0);
+RWTexture2D<uint> history : register(u0);
+RWTexture2D<uint> mask : register(u1);
+RWTexture2D<float4> ui : register(u2);
+RWByteAddressBuffer count : register(u3);
+cbuffer Params : register(b0) { uint w,h,reset,required; }
+groupshared uint moving;
+[numthreads(1,1,1)]
+void Clear() { count.Store(0,0); }
+
+[numthreads(16,16,1)]
+void Update(uint3 id:SV_DispatchThreadID, uint lane:SV_GroupIndex)
+{
+    if (!lane) moving=0;
+    GroupMemoryBarrierWithGroupSync();
+    if (id.x<w && id.y<h)
+    {
+        uint3 c=(uint3)round(255.*source.Load(int3(id.xy,0)).rgb);
+        uint rgb=c.r|(c.g<<8)|(c.b<<16);
+        uint prev=reset ? 0 : history[id.xy];
+        uint age=(!reset && (prev&0xffffff)==rgb) ? min(4u,(prev>>24)+1) : 0;
+        int3 old=int3(prev&255,(prev>>8)&255,(prev>>16)&255);
+        if (any(abs(int3(c)-old)>=8)) InterlockedAdd(moving,1);
+        history[id.xy]=rgb|(age<<24);
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (!lane) count.InterlockedAdd(0,moving);
+}
+
+// The 5 pixel apron covers both the stable 3x3 seed test and four
+// single-pixel dilations. Never expand through a changing sample.
+groupshared uint tile[676];
+groupshared uint seeds[676];
+groupshared uint temp[676];
+[numthreads(16,16,1)]
+void Resolve(uint3 group:SV_GroupID, uint3 id:SV_DispatchThreadID, uint lane:SV_GroupIndex)
+{
+    int2 p=id.xy;
+    int2 size=int2(w,h);
+    bool valid=all(p<size);
+    bool scan=count.Load(0)*100>=w*h*6;
+    [loop] for (uint k=lane;k<676;k+=256)
+    {
+        int2 s=clamp(int2(group.xy)*16+int2(k%26,k/26)-5,0,size-1);
+        tile[k]=history[s];
+    }
+    GroupMemoryBarrierWithGroupSync();
+    [loop] for (uint i=lane;i<676;i+=256)
+    {
+        uint value=0;
+        if (scan && i>=26 && i<650 && i%26!=0 && i%26!=25)
+        {
+            uint low=255,high=0,age=4;
+            [unroll] for(int a=-1;a<=1;a++)
+                [unroll] for(int b=-1;b<=1;b++)
+                {
+                    uint v=tile[int(i)+a*26+b];
+                    uint y=(54*(v&255)+183*((v>>8)&255)+19*((v>>16)&255))>>8;
+                    low=min(low,y); high=max(high,y); age=min(age,v>>24);
+                }
+            value=(age>=required && high-low>=40) ? 1 : 0;
+        }
+        seeds[i]=value; temp[i]=0;
+    }
+    GroupMemoryBarrierWithGroupSync();
+    [unroll] for (uint iter=0;iter<4;iter++)
+    {
+        [loop] for (uint j=lane;j<676;j+=256)
+        {
+            uint on=0;
+            if (scan && j>=26 && j<650 && j%26!=0 && j%26!=25 && (tile[j]>>24)>=required)
+            {
+                [unroll] for(int a=-1;a<=1;a++)
+                    [unroll] for(int b=-1;b<=1;b++)
+                    {
+                        int q=int(j)+a*26+b;
+                        on|=(iter&1)?temp[q]:seeds[q];
+                    }
+            }
+            if (iter&1) seeds[j]=on; else temp[j]=on;
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+    if (!valid) return;
+    uint center=(lane/16+5)*26+lane%16+5;
+    bool keep=scan ? seeds[center]!=0 : (!reset && mask[p]!=0 && (tile[center]>>24)>=required);
+    mask[p]=keep ? 1 : 0;
+    ui[p]=keep ? float4(source.Load(int3(p,0)).rgb,1) : float4(0,0,0,0);
+}
+)hud";
+
+struct Layer
+{
+    ComPtr<ID3D12RootSignature> root;
+    ComPtr<ID3D12PipelineState> kernels[3];
+    ComPtr<ID3D12DescriptorHeap> heap;
+    ComPtr<ID3D12Resource> source, history, mask, ui, counter;
+    UINT w = 0, h = 0, age = 0;
+    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    UINT64 frame = 0, epoch = 0;
+    UINT64 tagged = 0;
+    bool started = false, enabled = false;
+
+    bool Init(ID3D12Device* device, const D3D12_RESOURCE_DESC& back)
+    {
+        w = UINT(back.Width);
+        h = back.Height;
+        format = back.Format;
+        D3D12_DESCRIPTOR_RANGE ranges[] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 },
+                                           { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 3, 0, 0, 1 } };
+        D3D12_ROOT_PARAMETER params[3] {};
+        params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        params[0].DescriptorTable = { 2, ranges };
+        params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
+        params[1].Descriptor = { 3, 0 };
+        params[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+        params[2].Constants = { 0, 0, 4 };
+        D3D12_ROOT_SIGNATURE_DESC sig { 3, params, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE };
+        ComPtr<ID3DBlob> blob;
+        if (FAILED(D3D12SerializeRootSignature(&sig, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr)) ||
+            FAILED(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root))))
+            return false;
+        const char* names[] = { "Clear", "Update", "Resolve" };
+        for (UINT i = 0; i < 3; ++i)
+        {
+            blob.Reset();
+            ComPtr<ID3DBlob> errors;
+            if (FAILED(D3DCompile(program, sizeof(program) - 1, "LemmyHud213", nullptr, nullptr, names[i], "cs_5_0",
+                                  D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &blob, &errors)))
+            {
+                if (errors)
+                    LOG_ERROR("LemmyHUD compilation: {}", static_cast<const char*>(errors->GetBufferPointer()));
+                return false;
+            }
+            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+            pd.pRootSignature = root.Get();
+            pd.CS = { blob->GetBufferPointer(), blob->GetBufferSize() };
+            if (FAILED(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&kernels[i]))))
+                return false;
+        }
+        D3D12_DESCRIPTOR_HEAP_DESC hd { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 4,
+                                        D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0 };
+        if (FAILED(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap))))
+            return false;
+        D3D12_HEAP_PROPERTIES hp {};
+        hp.Type = D3D12_HEAP_TYPE_DEFAULT;
+        D3D12_RESOURCE_DESC desc {};
+        desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        desc.Width = w;
+        desc.Height = h;
+        desc.DepthOrArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
+        desc.Format = format;
+        auto allocate = [&](auto& r, D3D12_RESOURCE_STATES state) {
+            return SUCCEEDED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &desc, state, nullptr,
+                                                             IID_PPV_ARGS(&r)));
+        };
+        if (!allocate(source, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE))
+            return false;
+        desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+        desc.Format = DXGI_FORMAT_R32_UINT;
+        constexpr auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        if (!allocate(history, write) || !allocate(mask, write))
+            return false;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        if (!allocate(ui, write))
+            return false;
+        desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        desc.Format = DXGI_FORMAT_UNKNOWN;
+        desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        desc.Width = 256;
+        desc.Height = 1;
+        if (!allocate(counter, write))
+            return false;
+        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
+        device->CreateShaderResourceView(source.Get(), nullptr, cpu);
+        for (auto* r : { history.Get(), mask.Get(), ui.Get() })
+        {
+            cpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+            device->CreateUnorderedAccessView(r, nullptr, nullptr, cpu);
+        }
+        return true;
+    }
+
+    template <class Tag>
+    bool Record(ID3D12GraphicsCommandList* list, ID3D12Resource* back, UINT64 id, UINT64 version, bool reset, Tag tag)
+    {
+        constexpr auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+        constexpr auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        auto move = [&](ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_STATES b) {
+            D3D12_RESOURCE_BARRIER barrier {};
+            barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            barrier.Transition = { r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, a, b };
+            list->ResourceBarrier(1, &barrier);
+        };
+        move(source.Get(), read, D3D12_RESOURCE_STATE_COPY_DEST);
+        move(back, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        list->CopyResource(source.Get(), back);
+        move(back, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_PRESENT);
+        move(source.Get(), D3D12_RESOURCE_STATE_COPY_DEST, read);
+        const bool clear = reset || !started || frame + 1 != id || epoch != version;
+        frame = id;
+        epoch = version;
+        started = true;
+        age = clear ? 0 : (std::min)(age + 1, 4u);
+        const UINT data[] = { w, h, UINT(clear), (std::max)(age, 2u) };
+        ID3D12DescriptorHeap* heaps[] = { heap.Get() };
+        list->SetDescriptorHeaps(1, heaps);
+        list->SetComputeRootSignature(root.Get());
+        list->SetComputeRootDescriptorTable(0, heap->GetGPUDescriptorHandleForHeapStart());
+        list->SetComputeRootUnorderedAccessView(1, counter->GetGPUVirtualAddress());
+        list->SetComputeRoot32BitConstants(2, 4, data, 0);
+        D3D12_RESOURCE_BARRIER sync {};
+        sync.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+        list->ResourceBarrier(1, &sync);
+        for (UINT i = 0; i < 3; ++i)
+        {
+            list->SetPipelineState(kernels[i].Get());
+            list->Dispatch(i ? (w + 15) / 16 : 1, i ? (h + 15) / 16 : 1, 1);
+            list->ResourceBarrier(1, &sync);
+        }
+        move(ui.Get(), write, read);
+        xefg_swapchain_d3d12_resource_data_t layer {};
+        layer.type = XEFG_SWAPCHAIN_RES_UI;
+        layer.validity = XEFG_SWAPCHAIN_RV_ONLY_NOW;
+        layer.resourceSize = { w, h };
+        layer.pResource = ui.Get();
+        layer.incomingState = read;
+        const bool ok = tag(list, UINT(id), &layer) == XEFG_SWAPCHAIN_RESULT_SUCCESS;
+        move(ui.Get(), read, write);
+        return ok;
+    }
+};
+} // namespace LemmyHud213
+// LEMMY_HUD213_END
 
 // Interpolation count requested by the game's own frame generation setting, in XeFG's unit
 // (interpolation count == multiplier - 1, the same convention as DLSSG.MultiFrameCount and
@@ -1348,6 +1595,11 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
 void XeFG_Dx12::ReleaseObjects()
 {
+    // LEMMY_HUD213_BEGIN
+    if (_hud213 && _hud213->enabled && _swapChainContext && XeFGProxy::SetUiCompositionState())
+        XeFGProxy::SetUiCompositionState()(_swapChainContext, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED);
+    _hud213.reset();
+    // LEMMY_HUD213_END
     for (size_t i = 0; i < BUFFER_COUNT; i++)
     {
         SAFE_RELEASE(_uiCommandAllocator[i]);
@@ -1496,6 +1748,66 @@ void XeFG_Dx12::CreateObjects(ID3D12Device* InDevice)
     } while (false);
 }
 
+// LEMMY_HUD213_BEGIN
+bool XeFG_Dx12::RecordOpaqueHud(int index, UINT64 version)
+{
+    // Only the final-colour bridge owns this source. Do not steal a native UI
+    // tag, change a game setting, infer a delayed frame ID, or wait for a slot.
+    if (!IsActive() || IsPaused() || !_swapChain || !_swapChainContext || !_gameCommandQueue || !_device ||
+        State::Instance().activeFgInput != FGInput::Upscaler || State::Instance().currentFeature != nullptr ||
+        GetModuleHandleW(L"OptiScalerDx9Host.exe") != GetModuleHandleW(nullptr) ||
+        _uiComposition || !XeFGProxy::SetUiCompositionState() || !XeFGProxy::D3D12TagFrameResource() ||
+        index != GetIndex() || _frameCount == _lastDispatchedFrame ||
+        (_lastDispatchedFrame && _frameCount != _lastDispatchedFrame + 1) ||
+        !HasResource(FG_ResourceType::Velocity, index) || !HasResource(FG_ResourceType::Depth, index) ||
+        IsUsingUIAny() || IsUsingHudlessAny() || !_uiFence || !_uiCommandAllocator[0] ||
+        !_uiCommandAllocator[index] || !_uiCommandList[index] || _uiCommandListResetted[index] ||
+        _uiCommandListResetted[(index + 1) % BUFFER_COUNT] || _uiFence->GetCompletedValue() < _uiAllocatorFenceValues[index])
+        return false;
+    Microsoft::WRL::ComPtr<IDXGISwapChain3> chain;
+    Microsoft::WRL::ComPtr<ID3D12Resource> back;
+    if (FAILED(_swapChain->QueryInterface(IID_PPV_ARGS(&chain))) ||
+        FAILED(chain->GetBuffer(chain->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&back))))
+        return false;
+    auto desc = back->GetDesc();
+    if (desc.SampleDesc.Count != 1 || desc.Width != _width || desc.Height != _height ||
+        (desc.Format != DXGI_FORMAT_R8G8B8A8_UNORM && desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM))
+        return false;
+    auto stop = [&]() {
+        LOG_WARN("LemmyHUD disabled after initialization or SDK failure");
+        LemmyHud213::session.compare_exchange_strong(version, version + 1);
+        return false;
+    };
+    if (!_hud213)
+    {
+        auto layer = std::make_shared<LemmyHud213::Layer>();
+        if (!layer->Init(_device, desc))
+            return stop();
+        _hud213 = std::move(layer);
+    }
+    if (_hud213->format != desc.Format || _hud213->w != desc.Width || _hud213->h != desc.Height)
+        return false;
+    auto list = GetUICommandList(index);
+    if (!list)
+        return false;
+    if (!_hud213->enabled)
+    {
+        if (XeFGProxy::SetUiCompositionState()(_swapChainContext, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED) !=
+            XEFG_SWAPCHAIN_RESULT_SUCCESS)
+            return stop();
+        _hud213->enabled = true;
+    }
+    if (!_hud213->Record(list, back.Get(), _frameCount, version, _reset[index],
+                         [&](auto* cmd, UINT id, auto* data) {
+                             return XeFGProxy::D3D12TagFrameResource()(_swapChainContext, cmd, id, data);
+                         }))
+        return stop();
+    if (++_hud213->tagged == 1 || _hud213->tagged % 60 == 0)
+        LOG_INFO("LemmyHUD active=1 tagged={} size={}x{}", _hud213->tagged, _hud213->w, _hud213->h);
+    return true;
+}
+
+// LEMMY_HUD213_END
 bool XeFG_Dx12::Present()
 {
     auto fIndex = GetIndexWillBeDispatched();
@@ -1565,6 +1877,22 @@ bool XeFG_Dx12::Present()
         }
     }
 
+    // LEMMY_HUD213_BEGIN
+    const auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
+    if (!((hudVersion & 1) && RecordOpaqueHud(fIndex, hudVersion)) && _hud213 && _hud213->enabled)
+    {
+        _hud213->started = false;
+        if (_swapChainContext && XeFGProxy::SetUiCompositionState() &&
+            XeFGProxy::SetUiCompositionState()(_swapChainContext, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED) ==
+                XEFG_SWAPCHAIN_RESULT_SUCCESS)
+        {
+            _hud213->enabled = false;
+            LOG_INFO("LemmyHUD active=0 tagged={}", _hud213->tagged);
+        }
+        else
+            LOG_WARN("LemmyHUD could not restore default UI composition");
+    }
+    // LEMMY_HUD213_END
     bool result = false;
 
     // if (IsActive() && !IsPaused())

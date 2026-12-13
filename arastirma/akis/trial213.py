@@ -209,13 +209,25 @@ def main(exe, engine, height, mode, section="both"):
             runs = run.run(runner, tmp, tmp, 'pan', False, [engine])
             if engine == 'ffx64':
                 assert runs > .75
-        if mode == 'series':
+        if mode in ('series', 'sdk'):
             names = [section]
         else:
             names = SUITE if section == 'both' else SUITE[int(section)::2]
         for name in names:
             print('SCENE', name, engine, height, flush=True)
             images, truth = scene(name, height)
+            if mode == 'sdk':
+                # Independent contexts use identical images, motion and flat depth
+                # as the no-UI jobs. Verify their SHA-256s before comparing.
+                raw = motion(tmp, runner, engine, images, 'series')
+                flags = 12 if engine == 'f5' else 14
+                joined = np.fromfile(tmp/f'guide{flags}.bin', '<f2').reshape(raw.shape)
+                frames = {}
+                for key, field in [('hud_sdk', raw), ('hud_sdk_all', joined)]:
+                    frames[key] = capture(tmp, exe, images, field, False)
+                    print('PAIR', key, lab.digest(field), lab.digest(frames[key]), flush=True)
+                save(engine, name, images, truth, frames)
+                continue
             if mode == 'series':
                 if name == 'unseen':
                     import importlib.util

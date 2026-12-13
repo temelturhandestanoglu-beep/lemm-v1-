@@ -521,6 +521,7 @@
 "Edge and reversal motion correction (experimental)",
 "Camera correction with moving object rejection (experimental)",
 "Camera correction with reverse matching (experimental)",
+"Restore opaque HUD on generated frames (experimental)",
 "FidelityFX edge-aware motion expansion (experimental)",
 "Edge fill mode",
 "Edge-aware",

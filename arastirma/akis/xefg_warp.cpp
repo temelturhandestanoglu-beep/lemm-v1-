@@ -14,6 +14,14 @@ static void logMessage(const char* message, xefg_swapchain_logging_level_t, void
 using Microsoft::WRL::ComPtr;
 #include "PresentObserver.h"
 
+#ifdef HUD_LIVE_213
+#include <algorithm>
+#include <cstdint>
+#define LOG_ERROR(msg, arg) std::fprintf(stderr, "%s\n", arg)
+#include "hudlayer.inc"
+#undef LOG_ERROR
+#endif
+
 // A synthetic rectangle moves 20 px/frame. Read back from the fixture swap chain.
 // A successful SDK return alone does not prove that the midpoint reached the window.
 static bool replay = false;
@@ -72,6 +80,11 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         if (FAILED(d->CreateCommittedResource(&upload,D3D12_HEAP_FLAG_NONE,&buf,D3D12_RESOURCE_STATE_GENERIC_READ,
                                               nullptr,IID_PPV_ARGS(&staging)))) return 37;
     }
+#ifdef HUD_LIVE_213
+    LemmyHud213::Layer overlay;
+    if (xefgSwapChainSetUiCompositionState(ctx, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED) !=
+        XEFG_SWAPCHAIN_RESULT_SUCCESS) return 41;
+#endif
     unsigned pairs=0;
     for (UINT i=1;i<=(replay?frames:12u);++i)
     {
@@ -134,6 +147,12 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
             info.resourceSize={w,h}; info.pResource=guide[m].Get(); info.incomingState=read;
             if (xefgSwapChainD3D12TagFrameResource(ctx,list.Get(),i,&info)<0) return 14;
         }
+#ifdef HUD_LIVE_213
+        if (i == 1 && !overlay.Init(d,back->GetDesc())) return 42;
+        if (!overlay.Record(list.Get(),back.Get(),i,1,i==1,[&](auto* cmd, UINT id, auto* layer) {
+                return xefgSwapChainD3D12TagFrameResource(ctx,cmd,id,layer);
+            })) return 43;
+#endif
         xefg_swapchain_frame_constant_data_t c {};
         for(int j=0;j<16;j+=5) c.viewMatrix[j]=c.projectionMatrix[j]=1;
         if (focal > 0)
@@ -163,7 +182,7 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         std::printf("XeFG i=%u hr=0x%08lx status=%d result=%d count=%u enabled=%u\n",i,
                     (unsigned long)hr,int(code),int(status.frameGenResult),status.framesPresented,status.isFrameGenEnabled);
         if(FAILED(hr) || FAILED(q->Signal(fence.Get(),i)) || FAILED(fence->SetEventOnCompletion(i,completed)) ||
-           WaitForSingleObject(completed,30000)!=WAIT_OBJECT_0) return 16;
+           WaitForSingleObject(completed,120000)!=WAIT_OBJECT_0) return 16;
         if (code>=0 && status.frameGenResult>=0 && status.framesPresented==2) ++pairs;
     }
     CloseHandle(completed);

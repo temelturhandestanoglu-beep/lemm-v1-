@@ -1841,6 +1841,7 @@
 { "Edge and reversal motion correction (experimental)", "Kenar ve ters dönüş hareket düzeltmesi (deneysel)" },
 { "Camera correction with moving object rejection (experimental)", "Hareketli nesneleri koruyan kamera düzeltmesi (deneysel)" },
 { "Camera correction with reverse matching (experimental)", "Çift yönlü doğrulamalı kamera düzeltmesi (deneysel)" },
+{ "Restore opaque HUD on generated frames (experimental)", "Ara karelerde sabit HUD’u geri yükle (deneysel)" },
 { "FidelityFX edge-aware motion expansion (experimental)", "FidelityFX kenar duyarlı hareket genişletme (deneysel)" },
 { "XeFG Settings", "XeFG ayarları" },
 { "XeFG is King but who's the Queen?", "XeFG kral, peki kraliçe kim?" },

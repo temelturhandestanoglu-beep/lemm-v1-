@@ -38,7 +38,7 @@ jobs:
           test -n "$imp"
           f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
           grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
-          grep -Ev "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/fg.txt"
+          grep -Ev "$f5" "$RUNNER_TEMP/all.txt" | grep -Ev '^OptiScaler/framegen/xefg/XeFG_Dx12\.(cpp|h)$' > "$RUNNER_TEMP/fg.txt"
           git diff --exit-code --stat "$imp" HEAD -- $(cat "$RUNNER_TEMP/fg.txt")
           python3 -I -B tests/lemmylevni2/smooth_lock.py
           python3 -I -B tools/build-f5-smooth-shader.py

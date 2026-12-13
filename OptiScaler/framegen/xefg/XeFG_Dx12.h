@@ -15,6 +15,12 @@
 #include <xefg_swapchain_d3d12.h>
 #include <xefg_swapchain_debug.h>
 
+// LEMMY_HUD213_BEGIN
+namespace LemmyHud213
+{
+struct Layer;
+}
+// LEMMY_HUD213_END
 class XeFG_Dx12 : public virtual IFGFeature_Dx12
 {
   private:
@@ -26,6 +32,10 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool _infiniteDepth = false;
     std::optional<bool> _haveHudless = std::nullopt;
     bool _uiComposition = false;
+    // LEMMY_HUD213_BEGIN
+    std::shared_ptr<LemmyHud213::Layer> _hud213;
+    bool RecordOpaqueHud(int index, UINT64 version);
+    // LEMMY_HUD213_END
 
     // Dynamic MFG
     XeFG_DynamicCount _dynamicCount;

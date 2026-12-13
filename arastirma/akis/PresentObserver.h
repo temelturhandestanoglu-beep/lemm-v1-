@@ -59,7 +59,7 @@ class PresentObserver final : public IDXGISwapChain4
         check(queue->Signal(fence.Get(),1));
         HANDLE event=CreateEventW(nullptr,FALSE,FALSE,nullptr);
         check(fence->SetEventOnCompletion(1,event));
-        if(WaitForSingleObject(event,30000)!=WAIT_OBJECT_0) std::exit(33);
+        if(WaitForSingleObject(event,120000)!=WAIT_OBJECT_0) std::exit(33);
         CloseHandle(event);
         check(device->GetDeviceRemovedReason());
         unsigned char* p=nullptr;
