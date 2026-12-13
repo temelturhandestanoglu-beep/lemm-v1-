@@ -366,7 +366,9 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     permissions:
-      contents: read
+      # Write only because the 2.0.6 models sit on a draft release, and GitHub lists drafts only to tokens with
+      # push access. This job creates, edits and deletes no release.
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
