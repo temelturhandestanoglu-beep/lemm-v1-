@@ -8,15 +8,17 @@
 #define LOG_WARN(...) std::fprintf(stderr, "%s\n", std::format(__VA_ARGS__).c_str())
 #include "product.h"
 #undef LOG_WARN
+#include "GpuCamera.h"
 
 int main(int argc, char** argv)
 try
 {
-    if (argc != 6)
+    if (argc != 6 && argc != 7)
         return 2;
     const std::string dir = argv[1];
     const UINT w = std::atoi(argv[2]), h = std::atoi(argv[3]), count = std::atoi(argv[4]);
     const bool f5 = std::string(argv[5]) == "f5";
+    const bool compute = argc == 7 && std::string(argv[6]) == "--gpu";
     Gpu g;
     ComPtr<IDXGIFactory4> factory;
     ComPtr<IDXGIAdapter> warp;
@@ -55,6 +57,17 @@ try
         fx.Setup(g.device.Get());
         fx.depth = fx.Texture(DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_NONE);
         if (!fx.FlowReady()) throw std::runtime_error("FidelityFX failed to initialize");
+    }
+    GpuCamera camera;
+    ComPtr<ID3D12Resource> guideTest, modelTest;
+    std::ofstream models, guides;
+    if (compute)
+    {
+        camera.Setup(fx,dir);
+        guideTest=g.Buffer(bytes,D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST);
+        modelTest=g.Buffer(256,D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST);
+        models.open(dir+"/model.bin",std::ios::binary);
+        guides.open(dir+"/guide.bin",std::ios::binary);
     }
     std::ifstream src(dir + "/input.bin", std::ios::binary);
     std::ofstream dst(dir + "/motion.bin", std::ios::binary);
@@ -96,6 +109,20 @@ try
             fx.QueueSceneCut();
         }
         if (i >= warm && !valid) throw std::runtime_error("missing motion after warm-up");
+        const bool applied=camera.Record(fx,compute && i>=warm,cut || i==warm);
+        if (applied)
+        {
+            // QA exports start only after both compute dispatches. Nothing here feeds the fit or vote.
+            Barrier(g.cmd.Get(),camera.output.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_COPY_SOURCE);
+            a.pResource=camera.output.Get();
+            b.pResource=guideTest.Get();
+            b.PlacedFootprint=out;
+            g.cmd->CopyTextureRegion(&b,0,0,0,&a,nullptr);
+            Barrier(g.cmd.Get(),camera.output.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_COMMON);
+            Barrier(g.cmd.Get(),camera.model.Get(),D3D12_RESOURCE_STATE_UNORDERED_ACCESS,D3D12_RESOURCE_STATE_COPY_SOURCE);
+            g.cmd->CopyBufferRegion(modelTest.Get(),0,camera.model.Get(),0,44);
+            Barrier(g.cmd.Get(),camera.model.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        }
         if (i >= warm)
         {
             Barrier(g.cmd.Get(), motion.Get(), sr, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -115,6 +142,23 @@ try
         for (UINT y = 0; y < h; ++y)
             dst.write(reinterpret_cast<char*>(p + size_t(y)*out.Footprint.RowPitch), w*4);
         exportData->Unmap(0, nullptr);
+        if (compute)
+        {
+            float coeffs[11] {};
+            if (applied)
+            {
+                Check(modelTest->Map(0,nullptr,reinterpret_cast<void**>(&p)),"model QA");
+                std::memcpy(coeffs,p,sizeof(coeffs));
+                modelTest->Unmap(0,nullptr);
+            }
+            models.write(reinterpret_cast<const char*>(coeffs),sizeof(coeffs));
+            auto checkGuide=applied ? guideTest.Get() : exportData.Get();
+            Check(checkGuide->Map(0,nullptr,reinterpret_cast<void**>(&p)),"guide QA");
+            for (UINT y=0;y<h;++y)
+                guides.write(reinterpret_cast<char*>(p+size_t(y)*out.Footprint.RowPitch),w*4);
+            checkGuide->Unmap(0,nullptr);
+            if (!guides || !models) throw std::runtime_error("QA export failed");
+        }
         if (!dst) throw std::runtime_error("output write");
         std::printf("%s %u cut=%d\n", argv[5], i-warm, int(cut));
     }

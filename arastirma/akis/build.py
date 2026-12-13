@@ -1,6 +1,7 @@
 """Extract exact product methods at build time. Do not patch the engine, SDK or H1."""
 from pathlib import Path
 import subprocess
+import os
 import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
@@ -46,6 +47,9 @@ def generate(tmp):
 
 def build(tmp):
     generate(tmp)
+    dxc = sorted((Path(os.environ['WindowsSdkDir'])/'bin').glob('*/x64/dxc.exe'))[-1]
+    for entry in ('Fit','Select'):
+        subprocess.run([dxc,'-T','cs_6_2','-E',entry,'-O3','-Ges','-Fo',tmp/(entry+'.dxil'),HERE/'camera.hlsl'],check=True)
     project = ET.parse(OPTI/'OptiScaler.vcxproj')
     target, = [el for el in project.iter() if el.tag.endswith('}ClCompile')
                and 'FidelityFX-SDK-v2\\' in el.get('Include', '') and 'ffx_opticalflow.cpp' in el.get('Include', '')]

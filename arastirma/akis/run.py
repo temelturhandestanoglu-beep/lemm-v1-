@@ -11,7 +11,7 @@ import build
 import scenes
 
 
-def run(exe,tmp,out,name):
+def run(exe,tmp,out,name,gpu):
     print('Rendering',name,flush=True)
     frames = np.array(list(scenes.render(name)) if name in scenes.NEW else scenes.small(name))
     count,h,w = frames.shape
@@ -21,14 +21,26 @@ def run(exe,tmp,out,name):
             rgba[...,3] = 255
             rgba.tofile(f)
     for mode in ('ffx','f5'):
-        result = subprocess.run([exe,tmp,str(w),str(h),str(count),mode],text=True,stdout=subprocess.PIPE,
+        result = subprocess.run([exe,tmp,str(w),str(h),str(count),mode]+(['--gpu'] if gpu else []),text=True,stdout=subprocess.PIPE,
                                 timeout=420,check=True)
         print(result.stdout,flush=True)
         cuts = np.array([int(s.split('cut=')[1]) for s in result.stdout.splitlines() if s.startswith(mode+' ')])
         flow = np.fromfile(tmp/'motion.bin','<f2').reshape(count,h,w,2)
         assert cuts.size==count and np.isfinite(flow).all() and flow[1:].any()
+        extra = {}
+        if gpu:
+            models = np.fromfile(tmp/'model.bin','<f4').reshape(count,11)
+            guide = np.fromfile(tmp/'guide.bin','<f2').reshape(flow.shape)
+            assert np.isfinite(models).all() and np.isfinite(guide).all()
+            t,y,x = np.nonzero(np.any(guide!=flow,axis=3))
+            sx,sy=x+flow[t,y,x,0],y+flow[t,y,x,1]
+            assert np.all((sx<0)|(sx>w-1)|(sy<0)|(sy>h-1))
+            assert np.all(t>0) and not cuts[t].any()
+            assert np.all(models[t,10]>=.55)
+            extra=dict(models=models,index=((t*h+y)*w+x).astype('u4'),replacement=guide[t,y,x])
+            print('GPU',mode,name,len(t),'changed',flush=True)
         np.savez_compressed(out/(mode+'-'+name+'.npz'), flow=flow, cuts=cuts,
-                            sha256=hashlib.sha256(frames.tobytes()).hexdigest())
+                            sha256=hashlib.sha256(frames.tobytes()).hexdigest(),**extra)
         print('Raw',mode,name,flow.shape,'cut flags',cuts.sum(),flush=True)
 
 
@@ -39,4 +51,4 @@ if __name__=='__main__':
         tmp = Path(root)
         exe = build.build(tmp)
         for scene in ('fast',*scenes.NEW,*scenes.SMALL[1:]):
-            run(exe,tmp,folder,scene)
+            run(exe,tmp,folder,scene,'--gpu' in sys.argv)
