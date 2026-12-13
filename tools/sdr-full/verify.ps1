@@ -123,3 +123,14 @@ $before=Snapshot $game
 Run-Batch KUR.bat $file '' $true
 Require ((Snapshot $game) -ceq $before) 'corrupt model accepted'
 Write-Host 'PASS foreign proxy and corrupt model rejected before writing'
+
+# End with a real successful BAT call, so Actions cannot inherit the expected
+# nonzero native exit status from the deliberate corruption case.
+[IO.File]::Copy("$old\dlssnr-amd\dlssnr-small.bin","$payload\dlssnr-amd\dlssnr-small.bin",$true)
+Require ((Digest "$payload\dlssnr-amd\dlssnr-small.bin") -eq $small) 'restore test copy'
+Run-Batch KUR.bat $file 'ac'
+Installed "$game\OptiScaler64" "$game\OptiScaler64\OptiScaler.dll" 'true' 0
+Run-Batch GERI-AL.bat $file
+Require ((Snapshot $game) -ceq $before) 'fresh rollback after repair'
+Write-Host 'PASS recovered package, clean World at War layout, SDR enabled, FidelityFX and exact rollback'
+exit 0
