@@ -174,7 +174,22 @@ groupshared float gS[256];
    float gain=uniformity*smoothstep(.88,.98,agree)*smoothstep(18./255,48./255,y);
    float3 d=now/max(length(now),1e-5)*(min(7./255,.55*max(0,loss-1./255))*gain);
    float3 room=max(0,lerp(e,1-e,step(0,d)))/max(abs(d),1e-6);
-   e+=d*min(1,min(room.x,min(room.y,room.z)));
+   float3 moveRGB=d*min(1,min(room.x,min(room.y,room.z)));
+   float3 desired=(e+moveRGB)*255;
+   // The nearest RGB8 triplet can move Y even for a zero-luma edit. Pick among the
+   // enclosing lattice points. Leave quantization to the later pass with history or dither.
+   [branch] if(!(flags&258) && dot(moveRGB,moveRGB)>.25/(255.*255.)){
+    float targetY=dot(round(e*255),luma);
+    targetY+=clamp(y*255-targetY,-.28,.28);
+    float3 best=0;float cost=1e6;
+    [unroll]for(uint k=0;k<8;k++){
+     float3 q=lerp(floor(desired),ceil(desired),float3(k&1,(k>>1)&1,(k>>2)&1));
+     float3 dist=q-desired;
+     float score=abs(dot(q,luma)-targetY)+.04*dot(dist,dist);
+     if(score<cost){best=q;cost=score;}
+    }
+    e=best/255.;
+   }else e+=moveRGB;
   }
  }
 #endif

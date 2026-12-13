@@ -10,6 +10,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 AMD = ROOT / 'OptiScaler/dlssnr/amd'
 Y = np.array([.2126, .7152, .0722], 'f')
+PAIRS = 4
 BLACK, LIGHT, UPSCALE, LATE, PRESENT = 512, 1024, 2048, 4096, 8192
 BOTH = BLACK | LIGHT
 
@@ -34,16 +35,19 @@ def compile_test(tmp, prior):
     out = tmp / ('before.exe' if prior else 'after.exe')
     (tmp / 'run.cpp').write_text(src, encoding='utf-8')
     subprocess.run(['cl', '/nologo', '/std:c++20', '/O2', '/EHsc', '/MT', '/utf-8', '/DNOMINMAX',
-                    'run.cpp', '/Fe:' + str(out), '/link', 'windowscodecs.lib'], cwd=tmp, check=True)
+                    '/I'+str(AMD), 'run.cpp', '/Fe:' + str(out), '/link', 'windowscodecs.lib'], cwd=tmp, check=True)
     return out
 
 
 def sample(w, h, k):
-    # Three pairs: lifted, crushed and a held-out scene with opposing local errors.
+    # Lifted, crushed, locally mixed and an independent warm/cool gradient after quantizer tuning.
     x = np.arange(w, dtype='f')[None, :] / w
     y = np.arange(h, dtype='f')[:, None] / h
-    rng = np.random.default_rng([107, 319, 7661][k])
-    if k == 2:
+    rng = np.random.default_rng([107, 319, 7661, 11867][k])
+    if k == 3:
+        t = .5 + .46*np.sin(8*x+3*y+1.5*np.sin(7*y))
+        hue = np.where((y < .53)[..., None], [39, -7, -35], [-33, 7, 29]).astype('f')
+    elif k == 2:
         t = .5 + .26*np.cos(13*x+1.2*np.sin(9*y)) + .23*np.sin(18*y+5*x)
         hue = np.array([-38, 11, 19], 'f')
     else:
@@ -56,10 +60,10 @@ def sample(w, h, k):
     src[..., :3] = rgb
     src[..., 3] = (np.arange(w) % 256)[None, :]
     nr = src.copy()
-    lift = (6, -6, np.where(y < .5, 5, -7).astype('f'))[k]
+    lift = (6, -6, np.where(y < .5, 5, -7).astype('f'), np.where(x < .46, -5, 4).astype('f'))[k]
     drift = np.where(l < 53, lift, np.where(l >= 172, -22, 0))
     mean = rgb @ Y
-    edited = mean[..., None]+.73*(rgb-mean[..., None])+drift[..., None]
+    edited = mean[..., None]+(.81 if k == 3 else .73)*(rgb-mean[..., None])+drift[..., None]
     nr[..., :3] = np.rint(edited).clip(0, 255)
     # Unchanged HUD strokes and a bright one-pixel world edge over a moving field.
     src[30:66, 30:300, :3] = nr[30:66, 30:300, :3] = 29
@@ -88,7 +92,7 @@ def metrics(src, out):
 
 def compare(root, prior, current, h):
     w = h*16//9
-    for i in range(3):
+    for i in range(PAIRS):
         f, a = sample(w, h, i)
         f.tofile(root / f'giris-{i:03d}.rgba')
         a.tofile(root / f'nr-{i:03d}.rgba')
@@ -96,9 +100,9 @@ def compare(root, prior, current, h):
 
     def run(exe, mode, legacy=False):
         args = ['.35', '.25', '.4', '1'] if legacy else ['0']*4
-        subprocess.run([exe, root, str(w), str(h), '3', *args, str(mode)], cwd=root,
+        subprocess.run([exe, root, str(w), str(h), str(PAIRS), *args, str(mode)], cwd=root,
                        stdout=subprocess.DEVNULL, check=True, timeout=420)
-        return [root / f'cikis-{i:03d}.f16' for i in range(3)]
+        return [root / f'cikis-{i:03d}.f16' for i in range(PAIRS)]
 
     def signatures(exe, mode, legacy=False):
         return [hashlib.sha256(p.read_bytes()).hexdigest() for p in run(exe, mode, legacy)]
@@ -113,7 +117,7 @@ def compare(root, prior, current, h):
     def read(name, k):
         return np.fromfile(root / f'{name}-{k:03d}.rgba', 'u1').reshape(h, w, 4)
 
-    for k in range(3):
+    for k in range(PAIRS):
         print('SCORE', h, k, 'nr', *metrics(read('giris', k), read('nr', k)), flush=True)
     for guard in [0, 4]:
         scores = {}
@@ -121,7 +125,7 @@ def compare(root, prior, current, h):
             if guard or flag:
                 run(current, guard | flag)
             values = []
-            for k in range(3):
+            for k in range(PAIRS):
                 src, nr = read('giris', k), read('nr', k)
                 if guard or flag:
                     data = np.fromfile(root / f'cikis-{k:03d}.f16', '<f2').reshape(h, w, 4)

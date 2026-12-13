@@ -131,7 +131,7 @@ jobs:
           retention-days: 5
           if-no-files-found: error
   scene-sdr:
-    if: startsWith(github.event.head_commit.message, '[scene213]')
+    if: startsWith(github.event.head_commit.message, '[color213]') || startsWith(github.event.head_commit.message, '[scene213]')
     runs-on: windows-2025
     timeout-minutes: 30
     strategy:
