@@ -63,29 +63,29 @@ class SdrMeter
         log << std::fixed << std::setprecision(5);
         for (UINT i = 0; i < 3; ++i)
         {
-            const auto* a = data.data() + stride*i;
+            const auto* a = data.data() + stride * i;
             UINT n = 0;
             for (UINT j = 0; j < 256; ++j)
                 n += a[j];
             if (!n || n > 36864 || a[267])
                 throw std::runtime_error("invalid SDR histogram");
-            auto percentile = [&](UINT divisor) {
+            auto percentile = [&](UINT divisor)
+            {
                 UINT acc = 0;
                 for (UINT k = 0; k < 256; ++k)
-                    if ((acc += a[k])*divisor >= n)
+                    if ((acc += a[k]) * divisor >= n)
                         return k;
                 return 255u;
             };
-            const auto avg = [&](UINT pos, double scale) {
-                return a[pos+1] ? a[pos]/(scale*a[pos+1]) : -1.;
-            };
-            log << (i == 0 ? " in[" : i == 1 ? " nr[" : " out[") << "n=" << n
-                << " p0.1=" << percentile(1000) << " p1=" << percentile(100)
-                << " Y=" << a[256]/(256.*n) << " C=" << a[257]/(65536.*n)
-                << " dE=" << a[258]/(32768.*n) << " hue=" << avg(259,256.)
-                << " dark=" << avg(261,256.) << " darkN=" << a[262]
-                << " excess=" << avg(263,256.) << " edgeN=" << a[264]
-                << " step1=" << avg(265,1.) << " rampN=" << a[266] << "]";
+            const auto avg = [&](UINT pos, double scale) { return a[pos + 1] ? a[pos] / (scale * a[pos + 1]) : -1.; };
+            log << (i == 0   ? " in["
+                    : i == 1 ? " nr["
+                             : " out[")
+                << "n=" << n << " p0.1=" << percentile(1000) << " p1=" << percentile(100)
+                << " Y=" << a[256] / (256. * n) << " C=" << a[257] / (65536. * n) << " dE=" << a[258] / (32768. * n)
+                << " hue=" << avg(259, 256.) << " dark=" << avg(261, 256.) << " darkN=" << a[262]
+                << " excess=" << avg(263, 256.) << " edgeN=" << a[264] << " step1=" << avg(265, 1.)
+                << " rampN=" << a[266] << "]";
         }
         return log.str();
     }
@@ -101,12 +101,12 @@ class SdrMeter
         if (FAILED(hr))
             throw std::runtime_error(name);
     }
-    static void Barrier(ID3D12GraphicsCommandList* list, ID3D12Resource* r,
-                        D3D12_RESOURCE_STATES from, D3D12_RESOURCE_STATES to)
+    static void Barrier(ID3D12GraphicsCommandList* list, ID3D12Resource* r, D3D12_RESOURCE_STATES from,
+                        D3D12_RESOURCE_STATES to)
     {
         D3D12_RESOURCE_BARRIER b {};
         b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        b.Transition = {r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, from, to};
+        b.Transition = { r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, from, to };
         list->ResourceBarrier(1, &b);
     }
     static DXGI_FORMAT View(DXGI_FORMAT f)
@@ -117,7 +117,8 @@ class SdrMeter
   public:
     void Create(ID3D12Device* d)
     {
-        const auto bufferFor = [d](UINT size, D3D12_HEAP_TYPE type, D3D12_RESOURCE_STATES state) {
+        const auto bufferFor = [d](UINT size, D3D12_HEAP_TYPE type, D3D12_RESOURCE_STATES state)
+        {
             D3D12_HEAP_PROPERTIES props {};
             props.Type = type;
             D3D12_RESOURCE_DESC desc {};
@@ -126,8 +127,8 @@ class SdrMeter
             desc.Height = desc.DepthOrArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
             desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
             ComPtr<ID3D12Resource> r;
-            Check(d->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, state, nullptr,
-                                             IID_PPV_ARGS(&r)), "meter staging");
+            Check(d->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, state, nullptr, IID_PPV_ARGS(&r)),
+                  "meter staging");
             return r;
         };
         D3D12_DESCRIPTOR_RANGE range { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 3, 0, 0, 0 };
@@ -239,7 +240,7 @@ void Meter(uint3 tid : SV_DispatchThreadID)
         zeros = bufferFor(bytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
         readback = bufferFor(bytes, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
         void* ptr = nullptr;
-        D3D12_RANGE none {0, 0};
+        D3D12_RANGE none { 0, 0 };
         Check(zeros->Map(0, &none, &ptr), "map zero");
         std::memset(ptr, 0, bytes);
         zeros->Unmap(0, nullptr);
@@ -247,13 +248,14 @@ void Meter(uint3 tid : SV_DispatchThreadID)
         buffer.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         D3D12_HEAP_PROPERTIES hp {};
         hp.Type = D3D12_HEAP_TYPE_DEFAULT;
-        Check(d->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &buffer, D3D12_RESOURCE_STATE_COMMON,
-                                          nullptr, IID_PPV_ARGS(&stats)), "meter buffer");
+        Check(d->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &buffer, D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                         IID_PPV_ARGS(&stats)),
+              "meter buffer");
     }
 
   public:
-    bool Record(ID3D12Device* d, ID3D12GraphicsCommandList* list, UINT64 now, UINT w, UINT h, ID3D12Resource* source, ID3D12Resource* nr,
-                ID3D12Resource* output, bool sdr)
+    bool Record(ID3D12Device* d, ID3D12GraphicsCommandList* list, UINT64 now, UINT w, UINT h, ID3D12Resource* source,
+                ID3D12Resource* nr, ID3D12Resource* output, bool sdr)
     {
         if (!timer.Due(now, sdr && source && nr && output && w && h))
             return false;
@@ -263,7 +265,8 @@ void Meter(uint3 tid : SV_DispatchThreadID)
             auto desc = r->GetDesc();
             auto format = View(desc.Format);
             if (desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || desc.DepthOrArraySize != 1 ||
-                (desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) || w > desc.Width || h > desc.Height || desc.SampleDesc.Count != 1 ||
+                (desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) || w > desc.Width || h > desc.Height ||
+                desc.SampleDesc.Count != 1 ||
                 (format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_B8G8R8A8_UNORM &&
                  format != DXGI_FORMAT_R16G16B16A16_FLOAT))
                 return false;
@@ -281,7 +284,7 @@ void Meter(uint3 tid : SV_DispatchThreadID)
             d->CreateShaderResourceView(r, &view, cpu);
             cpu.ptr += d->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         }
-        const UINT constants[] = {w,h,std::min(w,256u),std::min(h,144u),seed++};
+        const UINT constants[] = { w, h, std::min(w, 256u), std::min(h, 144u), seed++ };
         auto* descriptors = heap.Get();
         const auto copy = D3D12_RESOURCE_STATE_COPY_DEST, write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         const auto common = D3D12_RESOURCE_STATE_COMMON;
@@ -294,7 +297,7 @@ void Meter(uint3 tid : SV_DispatchThreadID)
         list->SetComputeRootDescriptorTable(0, heap->GetGPUDescriptorHandleForHeapStart());
         list->SetComputeRootUnorderedAccessView(1, stats->GetGPUVirtualAddress());
         list->SetComputeRoot32BitConstants(2, 5, constants, 0);
-        list->Dispatch((constants[2]+7)/8, (constants[3]+7)/8, 1);
+        list->Dispatch((constants[2] + 7) / 8, (constants[3] + 7) / 8, 1);
         Barrier(list, stats.Get(), write, D3D12_RESOURCE_STATE_COPY_SOURCE);
         list->CopyBufferRegion(readback.Get(), 0, stats.Get(), 0, bytes);
         Barrier(list, stats.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, common);
@@ -311,7 +314,7 @@ void Meter(uint3 tid : SV_DispatchThreadID)
         UINT64 done = fence->GetCompletedValue();
         if (done == UINT64_MAX || done < submitted)
             return false;
-        D3D12_RANGE range {0, bytes}, none {0, 0};
+        D3D12_RANGE range { 0, bytes }, none { 0, 0 };
         void* data = nullptr;
         Check(readback->Map(0, &range, &data), "meter read");
         std::memcpy(out.data(), data, bytes);

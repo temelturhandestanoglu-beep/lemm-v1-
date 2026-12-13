@@ -10,10 +10,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent))
 import koruma_ref as ref
+sys.path.insert(0,str(HERE))
+import review
 
 
 def build(work):
     text = (ROOT / "tests/goruntu_koruma_warp.cpp").read_text(encoding="utf-8-sig")
+    assert text.count('g.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM)') == 2
+    text = text.replace('g.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM)',
+                        'g.Texture(w, h, (mode & 128) ? DXGI_FORMAT_B8G8R8A8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM)')
     # Test-only taps. The pre-existing read of the complete image is the bitwise control.
     def insert(anchor, extra):
         nonlocal text
@@ -44,6 +49,8 @@ def build(work):
             if (line.find("passes=2 ") == std::string::npos || line.find("preprocess=0 curve=-1 frameReuse=1 mode=2 cycle=4") == std::string::npos ||
                 line.find(char(10)) != std::string::npos || (i == 0 && line.find("p1=12 Y=12.00000") == std::string::npos)) return 30;
             if (i == 0) std::puts(line.c_str());
+            std::ofstream summary(dir+"/sample-"+name+".log");
+            summary << "[I] test " << line << std::endl;
             std::ofstream counters(dir+"/sample-"+name+".bin",std::ios::binary);
             counters.write(reinterpret_cast<const char*>(dataBlock.data()),sizeof(dataBlock));
             if (!counters) return 26;
@@ -125,9 +132,10 @@ def check_sample(path, src, nr, w, h, i, frame):
         assert raw[1,265]>0 and raw[1,266]>0
 
 
-def trial(exe, work, w, h, n):
-    folder = work / str(w)
-    folder.mkdir()
+def trial(exe, work, w, h, n, bgra=False):
+    print("format", "BGRA" if bgra else "RGBA", flush=True)
+    folder = work / ("bgra" if bgra else "rgba") / str(w)
+    folder.mkdir(parents=True)
     for i in range(n):
         src = np.zeros((h,w,4),dtype="u1")
         src[...,3] = 255
@@ -148,11 +156,14 @@ def trial(exe, work, w, h, n):
         else:
             src[...,:3]=np.random.default_rng(41).integers(0,234,(h,w,3),dtype="u1")
             nr[...,:3]=src[...,:3]+[8,3,12]
+        if bgra:
+            src = src[..., [2,1,0,3]]
+            nr = nr[..., [2,1,0,3]]
         src.tofile(folder/f"giris-{i:03}.rgba")
         nr.tofile(folder/f"nr-{i:03}.rgba")
     control=[]
     for mode in ("0","64"):
-        subprocess.run([exe,folder,str(w),str(h),str(n),"0.58","0.66","0","0",mode],cwd=HERE,check=True,timeout=180)
+        subprocess.run([exe,folder,str(w),str(h),str(n),"0.58","0.66","0","0",str(int(mode)+(128 if bgra else 0))],cwd=HERE,check=True,timeout=180)
         for i in range(n):
             path=folder/f"sample-{i:03}.bin"
             result=(folder/f"cikis-{i:03}.f16").read_bytes()
@@ -161,9 +172,19 @@ def trial(exe, work, w, h, n):
                 control.append(result)
             else:
                 assert control[i]==result
-                load=lambda name: np.fromfile(folder/f"{name}-{i:03}.rgba","u1").reshape(h,w,4)
+                def load(name):
+                    data = np.fromfile(folder/f"{name}-{i:03}.rgba","u1").reshape(h,w,4)
+                    return data[..., [2,1,0,3]] if bgra else data
                 frame=np.frombuffer(result,"<f2").reshape(h,w,4)
                 check_sample(path,load("giris"),load("nr"),w,h,i,frame)
+                line = path.with_suffix(".log").read_text()
+                verdict = review.review([line, "unrelated entry", line[:-12]])
+                assert verdict["invalid_rows"] == 1
+                row, = verdict["groups"]
+                assert row["settings"]["mode"] == "2" and row["frames"] == 1
+                if i == 0:
+                    assert row["summary"]["dark_nr_minus_in"]["median"] == 12
+                    assert "hue_nr_vs_in" not in row["summary"]
     print("Matched full frame bytes",sum(map(len,control)),flush=True)
 
 
@@ -173,3 +194,8 @@ if __name__ == "__main__":
         exe=build(work)
         trial(exe,work,321,183,5)
         trial(exe,work,2560,1440,2)
+        trial(exe,work,2560,1440,2,bgra=True)
+        for i in range(2):
+            for name in (f"sample-{i:03}.bin",f"cikis-{i:03}.f16"):
+                assert (work/"bgra"/"2560"/name).read_bytes() == (work/"rgba"/"2560"/name).read_bytes()
+        print("BGRA/RGBA counters and output bytes equal",flush=True)

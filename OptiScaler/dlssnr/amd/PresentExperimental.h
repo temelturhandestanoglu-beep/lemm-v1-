@@ -1153,17 +1153,20 @@ struct Context
                     {
                         std::ostringstream label;
                         label.imbue(std::locale::classic());
-                        label << "engine=" << (mochizuki ? "mochizuki" : daniel010 ? "daniel010" : "amd")
-                              << " size=" << width << "x" << height << " foveated=" << foveated
-                              << " stable=" << (mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
-                                                         : cfg.AmdStabilizerStrength.has_value()
-                                                           ? cfg.AmdStabilizerStrength.value_or_default() : .8f)
+                        label << "engine="
+                              << (mochizuki   ? "mochizuki"
+                                  : daniel010 ? "daniel010"
+                                              : "amd")
+                              << " size=" << width << "x" << height << " foveated=" << foveated << " stable="
+                              << (mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
+                                  : cfg.AmdStabilizerStrength.has_value() ? cfg.AmdStabilizerStrength.value_or_default()
+                                                                          : .8f)
                               << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
                               << " dither=" << guard.dither << " temporal=" << guard.temporal
                               << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
                         meter->settings = label.str();
-                        sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height,
-                                                 input.Get(), nrAnswer, result, true);
+                        sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height, input.Get(), nrAnswer,
+                                                 result, true);
                         if (!sampling)
                             meter->timer.deadline = tick + 180000;
                     }

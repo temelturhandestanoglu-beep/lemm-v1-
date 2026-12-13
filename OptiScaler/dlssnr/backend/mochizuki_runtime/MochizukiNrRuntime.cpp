@@ -4883,14 +4883,13 @@ struct Session
         bool styled = rs.style != 0;
         for (uint32_t k = 1; k < std::min(count, 4u); ++k)
             styled |= !rs.pass_follow[k - 1] && rs.pass_style[k - 1] != 0;
-        const uint32_t bits =
-            (count & 31u) | ((rs.style & 3u) << 5) | (uint32_t(sf.style_grade) << 7) |
-            (uint32_t(sf.preprocess.active()) << 8) | ((uint32_t(sf.preprocess.curve) & 7u) << 9) |
-            (uint32_t(runtime->network() == nr::NetworkModel::SmallFp8) << 12) |
-            (uint32_t(runtime->optimized() || runtime->small_fp8_optimized()) << 13) |
-            (uint32_t(reuse != nullptr) << 14) | ((rs.frame_reuse_mode & 3u) << 15) |
-            ((cycle & 15u) << 17) | (uint32_t(completed) << 21) | (std::min(late, 3u) << 22) |
-            (uint32_t(apply) << 24) | (uint32_t(styled) << 25) | (1u << 26);
+        const uint32_t bits = (count & 31u) | ((rs.style & 3u) << 5) | (uint32_t(sf.style_grade) << 7) |
+                              (uint32_t(sf.preprocess.active()) << 8) | ((uint32_t(sf.preprocess.curve) & 7u) << 9) |
+                              (uint32_t(runtime->network() == nr::NetworkModel::SmallFp8) << 12) |
+                              (uint32_t(runtime->optimized() || runtime->small_fp8_optimized()) << 13) |
+                              (uint32_t(reuse != nullptr) << 14) | ((rs.frame_reuse_mode & 3u) << 15) |
+                              ((cycle & 15u) << 17) | (uint32_t(completed) << 21) | (std::min(late, 3u) << 22) |
+                              (uint32_t(apply) << 24) | (uint32_t(styled) << 25) | (1u << 26);
         infoSdrFrame.store(bits, std::memory_order_relaxed);
         return consumed;
     }
