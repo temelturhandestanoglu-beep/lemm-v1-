@@ -15,7 +15,7 @@ BLACK, LIGHT, UPSCALE, LATE, PRESENT = 512, 1024, 2048, 4096, 8192
 BOTH = BLACK | LIGHT
 
 
-def compile_test(tmp, prior):
+def compile_test(tmp, prior, header=None):
     src = (ROOT / 'tests/goruntu_koruma_warp.cpp').read_text(encoding='utf-8-sig')
     if not prior:
         anchor = '    double elapsed = 0;'
@@ -30,7 +30,7 @@ def compile_test(tmp, prior):
     }
 ''' + anchor)
         src = '#include "' + (AMD / 'SceneSdr.h').as_posix() + '"\n' + src
-    hdr = tmp / 'prior.h' if prior else AMD / 'GoruntuKoruma.h'
+    hdr = header or (tmp / 'prior.h' if prior else AMD / 'GoruntuKoruma.h')
     src = src.replace('../OptiScaler/dlssnr/amd/GoruntuKoruma.h', hdr.as_posix())
     out = tmp / ('before.exe' if prior else 'after.exe')
     (tmp / 'run.cpp').write_text(src, encoding='utf-8')

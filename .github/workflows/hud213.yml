@@ -155,6 +155,17 @@ jobs:
           git show "$original":OptiScaler/dlssnr/amd/GoruntuKoruma.h > prior.h
           python -m pip install --quiet numpy==2.3.5
           python -X utf8 -I -B arastirma/renk/sahne/warp.py prior.h ${{ matrix.height }}
+      - name: Exhaustive grey pairs and clipped colour regression
+        if: matrix.height == 1440
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          set -euo pipefail
+          original=028c32f82ffad2c2294b37c0fb7ea71be3dc3f31
+          git fetch -q --no-tags --depth 1 origin "$original"
+          git show "$original":OptiScaler/dlssnr/amd/GoruntuKoruma.h > initial.h
+          python -X utf8 -I -B arastirma/renk/sahne/gamut.py initial.h
       - name: Test upscaler, encoding and delayed-frame combinations
         shell: cmd
         run: cl /nologo /std:c++20 /W4 /WX /O2 /EHsc arastirma\renk\sahne\routes.cpp && routes.exe

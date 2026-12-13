@@ -149,7 +149,7 @@ jobs:
 
           İki Mochizuki modeli, F5 Smooth, varsayılan FidelityFX ve mevcut 2.1.3 hareket ve HUD seçenekleri korunuyor. Yeni hareket deneyi hedefe ulaşamadı. Sabit HUD koruması tekrarlı dünya desenlerini yanlış seçebiliyor. Bu nedenle deneysel seçenekler kapalı başlar. Gecikme, VSync, kuyruk ve çarpan ayarları değişmedi.
 
-          WARP ile 1440p ve 4K karşılaştırmaları, uzun RGBA ve BGRA kontrolleri, temiz 32 ve 64 bit kurulum, yükseltme, geri alma ve kaldırma sınandı. XeFG WARP yalnız 2× destekledi. Fiziksel GPU'da performans, renk kazancı ve oyun kararlılığı bilinmiyor.
+          WARP ile 1440p ve 4K karşılaştırmaları, 65.536 gri çifti, 786.432 renk örneği, uzun RGBA ve BGRA kontrolleri, temiz 32 ve 64 bit kurulum, yükseltme, geri alma ve kaldırma sınandı. XeFG WARP yalnız 2× destekledi. Fiziksel GPU'da performans, renk kazancı ve oyun kararlılığı bilinmiyor.
 
           [Ürün CI](https://github.com/$GITHUB_REPOSITORY/actions/runs/$MAIN_RUN) · [XeFG WARP](https://github.com/$GITHUB_REPOSITORY/actions/runs/$TEST_RUN) · [Ölçüm ve kaynak kontrolü](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GAME_RUN) · [SDR](https://github.com/$GITHUB_REPOSITORY/actions/runs/$SDR_RUN)
 

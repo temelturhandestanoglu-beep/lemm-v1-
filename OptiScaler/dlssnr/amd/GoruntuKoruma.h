@@ -160,11 +160,15 @@ groupshared float gS[256];
   // Do not undo detail that differs from the neighborhood, or overshoot after older guards.
   float support=uniformity*(1-smoothstep(2./255,7./255,abs(dot(f-a.rgb,luma)-drift)));
   float cap=0;
-  if(flags&512)cap=(1-smoothstep(18./255,60./255,y))*5./255;
+  // A clipped black plateau must not get darker as the actual game ramp rises.
+  if(flags&512)cap=(1-smoothstep(18./255,60./255,min(y,z+18./255)))*5./255;
   if((flags&1024)&&delta>0)cap+=smoothstep(155./255,210./255,y)*10./255;
   float stepY=sign(delta)*min(min(abs(delta),max(0,sign(delta)*drift-.5/255))*.72,cap)*support;
   float down=min(e.r,min(e.g,e.b)),up=1-max(e.r,max(e.g,e.b));
-  e+=clamp(stepY,-down,up);
+  float shift=clamp(stepY,-down,up);
+  // A single rounded offset keeps RGB together even at half-precision rounding boundaries.
+  bool finalRGB=!(flags&258);
+  e=saturate(e+(finalRGB ? round(shift*255.)/255. : shift));
   if(flags&1024){
    // Recover only lost chroma in the same hue direction. Limit the vector as a whole to fit RGB.
    float3 src=f-y,now=e-dot(e,luma);
@@ -175,10 +179,10 @@ groupshared float gS[256];
    float3 d=now/max(length(now),1e-5)*(min(7./255,.55*max(0,loss-1./255))*gain);
    float3 room=max(0,lerp(e,1-e,step(0,d)))/max(abs(d),1e-6);
    float3 moveRGB=d*min(1,min(room.x,min(room.y,room.z)));
-   float3 desired=(e+moveRGB)*255;
+   float3 desired=saturate(e+moveRGB)*255;
    // The nearest RGB8 triplet can move Y even for a zero-luma edit. Pick among the
    // enclosing lattice points. Leave quantization to the later pass with history or dither.
-   [branch] if(!(flags&258) && dot(moveRGB,moveRGB)>.25/(255.*255.)){
+   [branch] if(finalRGB && dot(moveRGB,moveRGB)>.25/(255.*255.)){
     float targetY=dot(round(e*255),luma);
     targetY+=clamp(y*255-targetY,-.28,.28);
     float3 best=0;float cost=1e6;
@@ -188,8 +192,12 @@ groupshared float gS[256];
      float score=abs(dot(q,luma)-targetY)+.04*dot(dist,dist);
      if(score<cost){best=q;cost=score;}
     }
-    e=best/255.;
-   }else e+=moveRGB;
+    float3 prior=round(e*255.);
+    float3 c0=prior-dot(prior,luma)-src*255.;
+    float3 c1=best-dot(best,luma)-src*255.;
+    if(dot(c1,c1)<=dot(c0,c0) && abs(dot(best,luma)-y*255.)<=abs(dot(prior,luma)-y*255.)+.1)
+     e=best/255.;
+   }else if(!finalRGB)e=desired/255.;
   }
  }
 #endif
