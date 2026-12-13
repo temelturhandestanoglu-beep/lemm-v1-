@@ -44,11 +44,6 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
     }
     HANDLE completed=CreateEventW(nullptr,FALSE,FALSE,nullptr);
     if (!completed) return 12;
-    if (ll) {
-        xell_sleep_params_t sleep {};
-        sleep.bLowLatencyMode=1;
-        std::printf("XeLL mode=%d\n",int(xellSetSleepMode(ll,&sleep)));
-    }
     std::printf("XeFG set count=%d\n",int(xefgSwapChainSetNumInterpolatedFrames(ctx,1)));
     auto mark=[&](UINT i,auto marker) { if(ll) xellAddMarkerData(ll,i,marker); };
     auto change=[&](ID3D12Resource* r,D3D12_RESOURCE_STATES before,D3D12_RESOURCE_STATES after) {
@@ -217,6 +212,11 @@ int main()
         std::printf("XeFG proxy=%d handle=%d\n", int(result), proxy != nullptr);
         if (proxy)
         {
+            if (latency) {
+                xell_sleep_params_t sleep {};
+                sleep.bLowLatencyMode=1;
+                std::printf("XeLL mode=%d\n",int(xellSetSleepMode(latency,&sleep)));
+            }
             auto enabled = xefgSwapChainSetEnabled(ctx, 1);
             std::printf("XeFG enabled=%d\n", int(enabled));
             if (enabled >= 0)

@@ -33,3 +33,14 @@ jobs:
           arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check.exe
           /link user32.lib gdi32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
           && external\xess\bin\check.exe
+  sdr:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Check passive counters, bitwise output and CPU reference
+        shell: cmd
+        run: |
+          python -m pip install --quiet numpy==2.3.5 || exit /b 1
+          python -X utf8 -I -B arastirma\renk\pasif\check.py
