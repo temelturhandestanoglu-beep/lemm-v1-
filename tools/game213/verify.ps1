@@ -103,6 +103,25 @@ foreach ($bits in @(32,64)) {
     Run-Batch KALDIR.bat $file
     Require ((Snapshot $game) -ceq $before) 'SDR uninstall differs'
     Write-Host "PASS $bits SDR + edge -> blind trial, exact settings, byte rollback and full removal"
+
+    & "$Work\previous\KUR.bat" -Exe $file -Sessiz -TestModu ac
+    Require ($LASTEXITCODE -eq 0 -and (Digest $core) -eq 'ccbd5bb88e9462d5b124d5d1850d6f17e7a3c3397216e42dc518c08f80cb9929') 'previous trial core'
+    # Exercise the key spacing written on game exit and the automatic XeFG multiplier.
+    $custom=[IO.File]::ReadAllText($ini).Replace('InterpolationCount=auto','InterpolationCount = auto').Replace('LemmyGameTest=true','LemmyGameTest = false').Replace('LemmyPassiveSdr=true','LemmyPassiveSdr = false')
+    Require ($custom.Contains('InterpolationCount = auto')) 'missing automatic interpolation key'
+    [IO.File]::WriteAllText($ini,$custom)
+    $snapshot=Snapshot $game
+    & "$pkg\KUR.bat" -Exe $file -Sessiz -TestModu ac
+    Require ($LASTEXITCODE -eq 0) 'same version upgrade'
+    Installed $dir $core 'true' 0
+    $check=[IO.File]::ReadAllLines($ini)
+    Require ($check -contains 'InterpolationCount = auto' -and $check -contains 'LemmyGameTest=true') 'trial or auto changed'
+    Require (@($check -match '^LemmyGameTest\s*=').Count -eq 1 -and @($check -match '^LemmyPassiveSdr\s*=').Count -eq 1) 'duplicate test switches'
+    Run-Batch GERI-AL.bat $file
+    Require ((Snapshot $game) -ceq $snapshot) 'previous trial rollback differs'
+    Run-Batch KALDIR.bat $file
+    Require ((Snapshot $game) -ceq $before) 'previous trial uninstall differs'
+    Write-Host "PASS $bits previous 2.1.3 -> corrected trial, auto count, spaced keys, rollback and removal"
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Collect([string]$answer,[string]$name) {

@@ -562,8 +562,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 const bool xe = state.activeFgOutput == FGOutput::XeFG && state.activeFgInput == FGInput::Upscaler;
                 const bool active = _fg->IsActive() && !_fg->IsPaused() && !config->FGFollowsGame();
                 const bool dynamic = config->FGXeFGDynamicMFG.value_or_default();
-                const int requested = config->FGXeFGInterpolationCount.value_or_default();
-                if (LemmyMotion::Eligible(true, true, xe, active, dynamic, generated, requested, true))
+                if (LemmyMotion::EligibleEdge(xe, active, dynamic, generated, config->FGXeFGInterpolationCount))
                 {
                     motionRequest.edge = true;
                     motionRequest.generated = generated;

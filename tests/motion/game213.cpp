@@ -1,5 +1,7 @@
 // GPL-3.0. Deterministic clock, blinded order and recovery tests, no game needed.
 #include "../../OptiScaler/dlssnr/amd/GameTrial.h"
+#include "../../OptiScaler/dlssnr/amd/MotionWindow.h"
+#include "../../OptiScaler/dlssnr/amd/SdrSchedule.h"
 #include <cassert>
 #include <chrono>
 #include <cstdio>
@@ -8,6 +10,28 @@
 int main()
 {
     using namespace Game213;
+    // The observed WaW 3x case has no explicit count and generates two frames.
+    assert(LemmyMotion::EligibleEdge(true, true, false, 2, std::nullopt));
+    assert(!LemmyMotion::EligibleEdge(true, true, false, 2, 1));
+    assert(!LemmyMotion::EligibleEdge(true, true, true, 2, std::nullopt));
+    assert(!LemmyMotion::EligibleEdge(true, false, false, 2, std::nullopt));
+    for (unsigned n = 0; n <= 8; ++n)
+    {
+        assert(LemmyMotion::EligibleEdge(true, true, false, n, std::nullopt) == (n >= 1 && n <= 5));
+        for (int wanted = 1; wanted <= 8; ++wanted)
+            assert(LemmyMotion::EligibleEdge(true, true, false, n, wanted) == (n <= 5 && int(n) == wanted));
+    }
+    // Keep old passive deadlines outside the trial. In the trial, the first request
+    // occurs within the initial 15 seconds and subsequent ones are 30 seconds apart.
+    LemmySdr::Schedule meter { true, 15000, false };
+    assert(!meter.Due(9000, true) && meter.Due(15000, true) && !meter.Due(9000, false, true));
+    assert(meter.Due(9000, true, true));
+    meter.Recorded(9000);
+    assert(!meter.Due(99000, true, true));
+    meter.pending = false;
+    assert(!meter.Due(188999, true) && meter.Due(189000, true));
+    meter = { true, 15000, false };
+    unsigned checkpoints = 0;
     std::ofstream log("session.log");
     int summaries = 0, valid = 0, editsSeen = 0, resets = 0, marks = 0;
     auto emit = [&](const std::string& row)
@@ -21,6 +45,12 @@ int main()
         {
             ++marks;
             valid += row.find("valid=1") != std::string::npos;
+        }
+        if (row.starts_with("LemmyTest checkpoint"))
+        {
+            ++checkpoints;
+            assert(row.find(" sdr_read=") != std::string::npos);
+            assert(row.find(" hud_ok=") != std::string::npos && row.find(" edge_ok=") != std::string::npos);
         }
         if (row.starts_with("LemmyTest summary"))
         {
@@ -44,7 +74,7 @@ int main()
     Frame f;
     f.motion = { true, true, 0, 0 };
     f.context = 10;
-    f.shown = 2;
+    f.shown = 3;
     auto step = [&]()
     {
         f.now += 20;
@@ -93,13 +123,23 @@ int main()
             assert(s.reversed && s.wasFast);
         if (s.SdrDue())
         {
+            auto now = uint64_t(f.now) + 3940;
+            if (samples == 0)
+                assert(now < 15000);
+            assert(!meter.Due(now, true));
+            assert(meter.Due(now, true, s.SdrDue()));
+            meter.Recorded(now);
+            assert(!meter.Due(now, true, true));
             s.SdrSent();
             ++samples;
+            meter.pending = false;
+            ++s.stats.sdrRead;
         }
     }
     auto us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t).count();
     assert(s.done && s.Mode() == 'A' && !blind && notice == 2 && summaries == 8 && valid == 8 && marks == 9 &&
-           samples == 48 && editsSeen == 1 && resets == 1);
+           samples == 48 && checkpoints == 80 && editsSeen == 1 && resets == 1);
     std::cout << "controller OK order=" << order << " blocks=" << summaries << " samples=" << samples
-              << " marks=" << valid << " ticks=" << frames << " us/tick=" << us / frames << std::endl;
+              << " checkpoints=" << checkpoints << " marks=" << valid << " ticks=" << frames
+              << " us/tick=" << us / frames << std::endl;
 }

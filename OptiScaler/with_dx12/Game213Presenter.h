@@ -16,9 +16,8 @@ namespace Game213
 inline void Write(const std::string& line)
 {
     LOG_INFO("{}", line);
-    if (line.starts_with("LemmyTest summary") || line.starts_with("LemmyTest end") ||
-        line.starts_with("LemmyTest mark"))
-        spdlog::default_logger()->flush();
+    // This sparse stream contains section boundaries, user events and 15 s checkpoints only.
+    spdlog::default_logger()->flush();
 }
 
 inline std::string Hardware(ID3D12Device* device)
@@ -145,6 +144,24 @@ struct PresentTrial
                             Hardware(dev),
                         Write);
             Apply();
+        }
+        // Requested model controls can change while a previous network is still active.
+        // Actual runtime choices are reported separately by the SDR meter.
+        static uint64_t lastSettings = UINT64_MAX;
+        const unsigned passes = cfg->MochizukiRenoPasses.value_or_default();
+        const bool aco = cfg->MochizukiAco.value_or_default();
+        const bool int4 = aco && cfg->MochizukiInt4.value_or_default();
+        const bool original = int4 || cfg->MochizukiOriginalModel.value_or_default();
+        const bool optimized = int4 || (!original && aco && cfg->MochizukiExperimental.value_or_default());
+        const uint64_t settings = (uint64_t(passes) << 2) | (unsigned(optimized) << 1) | unsigned(original);
+        if (settings != lastSettings)
+        {
+            if (lastSettings != UINT64_MAX && !f.edited)
+                ++f.edited;
+            lastSettings = settings;
+            Write("LemmyTest model_request" + trial.Fields() +
+                  std::format(" t_ms={} model={} passes={} optimized={}", trial.stats.ms,
+                              original ? "SilverAardwold" : "SmallFp8", passes, int(optimized)));
         }
         static unsigned lastEngine = cfg->LegacyFlowEngine.value_or_default();
         auto current = cfg->LegacyFlowEngine.value_or_default();

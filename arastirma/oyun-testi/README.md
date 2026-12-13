@@ -31,7 +31,15 @@ Her oturum ayrı değerlendirilir. Sekiz bölümün her birinde 165 saniye etkin
 - Eksik özet, sıra hatası, geçersiz süre, menü değişikliği, bağlam değişikliği, kapanan hareket koruması veya istenen katmanın %95 altında etiketlenmesi karşılaştırmayı geçersiz kılar. JSON içinde bu bölümlerin ham özeti korunur. Renk ölçümü eksikse ayrı işaretlenir. Başka bir oturumun A bölümü ödünç alınmaz.
 - Sabit dünya ayrıntılarının HUD sanılıp sanılmadığını yalnız sayılardan kesin olarak belirlemek mümkün değildir. B ve D işaretlerini, hareketli ve durağan maske oranlarını ve oyuncunun notlarını birlikte inceleyin. Farklı oyun sahneleri ve az sayıda işaret kesin bir kalite sıralamasına yetmeyebilir.
 
-## Laboratuvar kapsamı
+## Kısa oturumlar ve ölçüm düzeltmesi
+
+- `events` alanındaki işaretler, bölüm tamamlanmasa bile görünür. `valid` tek bir işaretin zaman aralığını belirtir. Bölümün tamamının karşılaştırmaya uygun olduğunu göstermez. `hud_applied` ile `edge_applied` ilgili kılavuzun o karede gönderildiğini gösterir. Bir pikselin değiştiği veya bozukluğun giderildiği sonucuna tek başına yetmez. İlk pakette bu iki alan yoktur.
+- `model_request` menüde istenen modeli ve geçiş sayısını verir. Gerçekte işlenen model için aynı bölümdeki LemmySDR satırlarına bakın. Farklı model veya geçiş sayılarıyla yapılan bölümleri karşılaştırmayın.
+- Her 15 saniyede bir toplamlar kaydedilir. Bölümün son özeti yoksa araç yalnız en yeni ara kaydı `partial` altında gösterir. Bu kayıtlar A farkına katılmaz. Ara kayıtlar için en düşük FPS yüzdelikleri hesaplanmaz.
+- Oyunun otomatik 3× seçimi iki ara kare demektir. Dinamik çarpanlar ve açıkça seçilen sayı ile etkin sayının uyuşmadığı kareler hareket düzeltmesinin dışında kalır. Yazılım sürücüsünde 3× denetimi sentetik sayaçla yapılır. SDK ile gerçek WARP sunumu 2× ile sınırlıdır.
+- Testte SDR takvimi beş etkin saniyelik ısınmadan sonra başlar, 30 saniyede bir ilerler. `sdr_read` tamamlanan GPU okumalarını sayar. Test dışı pasif ölçümün ilk 15 saniyelik beklemesi ve 180 saniyelik aralığı korunur.
+
+## İlk 2.1.3 paketinin laboratuvar kapsamı
 
 - [XeFG karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49143078470) 1440p ve 2160p malzeme sahnesinde FidelityFX ve F5 kullanır. 2× WARP üzerinde 4×9 sunumun RGBA özeti 2.1.2 kontrolüyle aynı çıktı. Açma ve kapatma denemelerinde yalnız 3 numaralı ara kare değişti.
 - [Kontrolcü ve D3D12 testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49143078553) 66.007 sentetik zaman adımı, sekiz özet ve 48 renk isteği denedi. Ayrı WARP çalışmasında 320×192 dokularda 127 okuma, 64 HUD ölçümü, 32 hareket uygulaması ve kapanışta sıfır dış referansa dönen 22 kaynak görüldü. Zaman hızlandırıldı, SDK etiketleme çağrısı burada bir doğrulayıcıya yönlendirildi. Gerçek XeFG sunumu yukarıdaki ayrı karşılaştırmadadır. Yazılım sürücüsünde maliyet sınırına takılmadan tüm seçenekleri çalıştırmak için hareket çiftleri bağımsız üretildi. Ürün koruması aynıdır.

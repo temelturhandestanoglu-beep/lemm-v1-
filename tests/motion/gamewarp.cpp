@@ -51,7 +51,7 @@ int main()
     };
     trial.Start(213111, "synthetic_clock=1", emit);
     Frame f;
-    f.shown = 2;
+    f.shown = 3;
     f.generated = true;
     f.context = 100;
     f.motion = { true, true, 0, 0 };
@@ -60,7 +60,9 @@ int main()
     for (int block = 0; block < 8; ++block)
     {
         const auto mode = trial.Mode();
-        const bool hud = trial.Hud(), repair = trial.Edge();
+        const bool hud = trial.Hud();
+        const bool repair = trial.Edge() && LemmyMotion::EligibleEdge(true, true, false, f.shown - 1, std::nullopt);
+        assert(repair == trial.Edge());
         assert(trial.On());
         if (hud && !layer)
         {
@@ -108,9 +110,9 @@ int main()
             }
             upload->Unmap(0, nullptr);
             // Short pairs keep edge samples observable under WARP's software-only timing limit.
-            LemmyMotion::Request req { 1,          id,
-                                       33ull * id, LemmyMotion::NextSession(32ull * (id / 2), LemmyMotion::Camera),
-                                       &g,         !edge.Ready(),
+            LemmyMotion::Request req { f.shown - 1, id,
+                                       33ull * id,  LemmyMotion::NextSession(32ull * (id / 2), LemmyMotion::Camera),
+                                       &g,          !edge.Ready(),
                                        true };
             auto record = [&]()
             { return edge.Record(d, c, image.Get(), field.Get(), w, h, req, q, false, cut.Get(), nullptr, nullptr); };

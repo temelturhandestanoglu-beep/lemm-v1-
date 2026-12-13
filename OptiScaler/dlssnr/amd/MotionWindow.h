@@ -1,6 +1,7 @@
 // GPL-3.0. A session-only experiment for the colour-only bridge.
 #pragma once
 #include <cstdint>
+#include <optional>
 
 namespace LemmyMotion
 {
@@ -46,6 +47,13 @@ inline bool Eligible(bool enabled, bool bridge, bool xe, bool active, bool dynam
 {
     return enabled && bridge && xe && active && !dynamic && FixedCount(current, edge) &&
            requested == static_cast<int>(current);
+}
+
+// Auto has no requested count. XeFG resolves it on the swapchain, including the
+// two-interpolation default on the legacy presenter. An explicit count still has to match.
+inline bool EligibleEdge(bool xe, bool active, bool dynamic, unsigned current, const std::optional<int>& configured)
+{
+    return Eligible(true, true, xe, active, dynamic, current, configured.value_or(static_cast<int>(current)), true);
 }
 
 struct Window

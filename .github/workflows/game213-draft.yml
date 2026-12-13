@@ -8,14 +8,12 @@ permissions:
   contents: write
 jobs:
   offline:
-    if: startsWith(github.event.head_commit.message, '[game213-draft]')
+    if: startsWith(github.event.head_commit.message, '[switch213] [game213-draft]')
     runs-on: windows-2022
     timeout-minutes: 80
     env:
-      PRODUCT: d6f23afaf6fd3c61c34c875dfddd69b4621f99ee
-      TEST_RUN: '49143078470'
-      GAME_RUN: '49143078553'
-      CORE_SHA: ccbd5bb88e9462d5b124d5d1850d6f17e7a3c3397216e42dc518c08f80cb9929
+      PRODUCT: ${{ github.sha }}
+      PREVIOUS_SHA: 3254a9f5de6645957370185e5511b2bd8303c96fadab4981aff7809d73871258
       SDR_SHA: b2df108a2922c9ddd528d9d9e3c03f88e235c79eac72caa47674f11a2ad5f49c
     steps:
       - uses: actions/checkout@v4
@@ -31,17 +29,47 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git diff --exit-code --stat "$PRODUCT" HEAD -- OptiScaler third_party tools/dx9-x86 tools/gen-edge-guide.ps1 arastirma/akis lemmylevni external tests/lemmylevni2 tests/motion
+          test "$(git rev-parse HEAD)" = "$PRODUCT"
           python -X utf8 -I -B tests/lemmylevni2/smooth_lock.py
           python -X utf8 -I -B tools/build-f5-smooth-shader.py
           repo="repos/$GITHUB_REPOSITORY"
           api() { for n in 1 2 3; do gh api "$@" && return 0; sleep $((n*5)); done; return 1; }
-          test "$(api "$repo/actions/runs/$TEST_RUN" --jq '.head_sha + "/" + .conclusion')" = "$PRODUCT/success"
-          git diff --exit-code --stat 311875c1997a406dd464dc8ec5553ecfd5453f59 HEAD -- arastirma/renk/pasif OptiScaler/dlssnr/amd/PassiveSdr.h
           python -X utf8 -I -B tools/i18n/i18n.py check
           python -X utf8 -I -B arastirma/oyun-testi/test_review.py
-          test "$(api "$repo/actions/runs/$GAME_RUN" --jq '.head_sha + "/" + .conclusion')" = "$PRODUCT/success"
-          test "$(api "$repo/actions/runs/49142548761" --jq '.head_sha + "/" + .conclusion')" = '311875c1997a406dd464dc8ec5553ecfd5453f59/success'
+          # Use only successful push runs of this exact tree. Never fall back to an earlier core.
+          await_run() {
+            local key="$1" workflow="$2" count="$3" runid="" state="" jobs
+            for i in {1..100}; do
+              if [[ -z "$runid" ]]; then
+                runid=$(api "$repo/actions/workflows/$workflow/runs?head_sha=$PRODUCT&event=push" --jq '.workflow_runs[]|select(.head_branch=="work/lemmylevni-2.1")|.id')
+                if [[ -z "$runid" ]]; then sleep 20; continue; fi
+                [[ "$runid" =~ ^[0-9]+$ ]] || return 1
+              fi
+              state=$(api "$repo/actions/runs/$runid" --jq '.head_sha + "/" + (.conclusion // .status)')
+              echo "$workflow $runid $state"
+              case "$state" in
+                "$PRODUCT/success")
+                  jobs=$(api "$repo/actions/runs/$runid/jobs" --jq '[.jobs[]|select(.conclusion=="success")]|length')
+                  [[ "$jobs" -ge "$count" ]] || return 1
+                  echo "$key=$runid" >> "$GITHUB_ENV"
+                  return 0 ;;
+                "$PRODUCT/in_progress"|"$PRODUCT/queued"|"$PRODUCT/pending"|"$PRODUCT/waiting") sleep 25 ;;
+                *) return 1 ;;
+              esac
+            done
+            return 1
+          }
+          await_run GAME_RUN gamewarp.yml 1
+          await_run SDR_RUN renk-lab.yml 3
+          await_run TEST_RUN hud213.yml 5
+          test "$(api "$repo/releases/assets/875841077" --jq '.name')" = Lemmylevni-2.1.3-Tam-Test.zip
+          for n in 1 2 3 4; do
+            if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/875841077" > "$RUNNER_TEMP/previous.zip" &&
+              echo "$PREVIOUS_SHA *$RUNNER_TEMP/previous.zip" | sha256sum -c -; then break; fi
+            sleep $((n*5))
+          done
+          echo "$PREVIOUS_SHA *$RUNNER_TEMP/previous.zip" | sha256sum -c -
+          python -m zipfile -e "$RUNNER_TEMP/previous.zip" "$RUNNER_TEMP/previous"
           test "$(api "$repo/releases/assets/875103121" --jq '.name')" = Lemmylevni-2.1.2-SDR-Hareket-Tam-Test.zip
           for n in 1 2 3 4; do
             if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/875103121" > "$RUNNER_TEMP/base.zip" &&
@@ -57,7 +85,13 @@ jobs:
           run-id: ${{ env.TEST_RUN }}
       - name: Validate both models and build one offline ZIP
         shell: bash
-        run: python -X utf8 -I -B tools/game213/build.py "$RUNNER_TEMP"
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/core" && sha256sum -c OptiScaler.dll.sha256)
+          CORE_SHA=$(cut -d' ' -f1 "$RUNNER_TEMP/core/OptiScaler.dll.sha256")
+          [[ "$CORE_SHA" =~ ^[0-9a-f]{64}$ ]]
+          export CORE_SHA
+          python -X utf8 -I -B tools/game213/build.py "$RUNNER_TEMP"
       - name: Install, upgrade, collect and undo using Windows PowerShell 5.1
         shell: powershell
         run: .\tools\game213\verify.ps1
@@ -98,7 +132,9 @@ jobs:
           gh api "$repo/releases?per_page=100" --paginate --jq '.[].tag_name' > tags.txt
           if grep -Fxq "$tag" tags.txt; then echo 'Existing release left intact'; exit 1; fi
           cat > notes.md <<EOF
-          **World at War · 32 bit DX9 · Tek dosyalı test kurulumu**
+          **World at War · 32 bit DX9 · Ölçüm düzeltmesi**
+
+          Otomatik 3× seçiminde hareket düzeltmesinin devreye girmesini engelleyen kontrol düzeltildi. Kör testte renk okuma zamanını bölüm saati belirler. 15 saniyede bir ara kayıt alınır. Scroll Lock satırında o karede hangi katmanların uygulandığı da yazılır. Gerçek kartta görüntü kalitesine etkisi bilinmiyor.
 
           ZIP'i oyun klasörü dışında açın. KUR.bat ile CoDWaW.exe dosyasını seçin. Oyun içi test modu sorusuna E deyin. Pasif SDR ölçümü de açılır. Kamerayı çevirip başlama bildirimini bekleyin.
 
@@ -106,16 +142,16 @@ jobs:
 
           Standart 2.1.3 çekirdeği, iki Mochizuki modeli, F5 Smooth, pasif SDR, deneysel sabit HUD ve hareket düzeltmesi dahildir. Temiz kurulumda FidelityFX seçilidir. Test kapalıyken iki seçenek Insert → Neural → Temel altında bulunur. Üç laboratuvar seçeneği menüde ve döngüde yoktur.
 
-          Windows 32/64 bit temiz kurulum, 2.1.2 SDR + Hareket üstüne kurulum, ayar koruma, geri alma, kaldırma ve sonuç toplama denendi. RX 9070 XT sonuçları bilinmiyor. WaW kendi menü durumunu bildirmediğinden hareketli yükleme ekranları zaman hesabına girebilir. Görüntü kaydı yapılmaz.
+          Windows 32/64 bit temiz kurulum, 2.1.2 SDR + Hareket ve önceki 2.1.3 üstüne kurulum, ayar koruma, geri alma, kaldırma ve sonuç toplama denendi. RX 9070 XT sonuçları bilinmiyor. WaW kendi menü durumunu bildirmediğinden hareketli yükleme ekranları zaman hesabına girebilir. Görüntü kaydı yapılmaz.
 
-          [Ürün CI](https://github.com/$GITHUB_REPOSITORY/actions/runs/$MAIN_RUN) · [XeFG WARP](https://github.com/$GITHUB_REPOSITORY/actions/runs/$TEST_RUN) · [Ölçüm ve kaynak kontrolü](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GAME_RUN)
+          [Ürün CI](https://github.com/$GITHUB_REPOSITORY/actions/runs/$MAIN_RUN) · [XeFG WARP](https://github.com/$GITHUB_REPOSITORY/actions/runs/$TEST_RUN) · [Ölçüm ve kaynak kontrolü](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GAME_RUN) · [SDR](https://github.com/$GITHUB_REPOSITORY/actions/runs/$SDR_RUN)
 
           **$file** · $size bayt
 
           SHA-256 $sha
           EOF
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-            --title "Lemmylevni 2.1.3 · World at War · Tam test" --notes-file notes.md "$file"
+            --title "Lemmylevni 2.1.3 · World at War · Tam test · Ölçüm düzeltmesi" --notes-file notes.md "$file"
           rid=$(gh api "$repo/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\")|.id")
           [[ "$rid" =~ ^[0-9]+$ ]]
           echo "FINAL_ID=$rid"

@@ -1,6 +1,7 @@
 #pragma once
 // Read-only measurement on the same command list, before composition.
 // The host already owns the completion fence. Never wait here or issue a separate queue submission.
+#include "SdrSchedule.h"
 #include <array>
 #include <cstdint>
 
@@ -16,20 +17,6 @@
 namespace LemmySdr
 {
 using Microsoft::WRL::ComPtr;
-struct Schedule
-{
-    bool enabled = false;
-    UINT64 deadline = 0;
-    bool pending = false;
-
-    bool Due(UINT64 now, bool valid) const { return enabled && valid && !pending && now >= deadline; }
-    void Recorded(UINT64 now)
-    {
-        pending = true;
-        deadline = now + 180000;
-    }
-};
-
 class SdrMeter
 {
   public:
@@ -261,9 +248,9 @@ void Meter(uint3 tid : SV_DispatchThreadID)
 
   public:
     bool Record(ID3D12Device* d, ID3D12GraphicsCommandList* list, UINT64 now, UINT w, UINT h, ID3D12Resource* source,
-                ID3D12Resource* nr, ID3D12Resource* output, bool sdr)
+                ID3D12Resource* nr, ID3D12Resource* output, bool sdr, bool trialSlot = false)
     {
-        if (!timer.Due(now, sdr && source && nr && output && w && h))
+        if (!timer.Due(now, sdr && source && nr && output && w && h, trialSlot))
             return false;
         ID3D12Resource* images[] = { source, nr, output };
         for (auto* r : images)

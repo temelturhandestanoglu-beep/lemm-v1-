@@ -30,12 +30,15 @@ def build(work):
     SdrMeter meter;
     if (meter.timer.Due(0,true)) return 21;
     meter.timer.enabled = (mode & 64) != 0;
+    const bool trial = (mode & 256) != 0;
+    if (trial) meter.timer.deadline=15000;
     SdrMeter::Sample dataBlock {};
 """)
     insert("        const auto resultState =", """
-        const UINT64 now = UINT64(i)*180000;
+        const UINT64 now = trial ? 8940+UINT64(i)*30000 : UINT64(i)*180000;
+        if (trial && meter.timer.Due(now,true)) return 31;
         auto tap = [&](bool sdr) {
-            return meter.Record(g.device.Get(), g.cmd.Get(), now, w, h, frame.Get(), answer.Get(), result, sdr);
+            return meter.Record(g.device.Get(), g.cmd.Get(), now, w, h, frame.Get(), answer.Get(), result, sdr, trial);
         };
         if (tap(false) || tap(true) != meter.timer.enabled || tap(true)) return 22;
         if (meter.Collect(g.fence.Get(),g.value+1,dataBlock)) return 23;
@@ -165,7 +168,11 @@ def trial(exe, work, w, h, n, bgra=False):
         src.tofile(folder/f"giris-{i:03}.rgba")
         nr.tofile(folder/f"nr-{i:03}.rgba")
     control=[]
-    for mode in ("0","64"):
+    for mode in ("0","64","320"):
+        if mode=="320":
+            for file in folder.glob("sample-*"):
+                file.unlink()
+            print("Trial SDR slots, first within 15s, then at 30s",flush=True)
         subprocess.run([exe,folder,str(w),str(h),str(n),"0.58","0.66","0","0",str(int(mode)+(128 if bgra else 0))],cwd=HERE,check=True,timeout=180)
         for i in range(n):
             path=folder/f"sample-{i:03}.bin"

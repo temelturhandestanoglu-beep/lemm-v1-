@@ -108,6 +108,7 @@ def combine(mode, rows):
 def review(path):
     groups=defaultdict(lambda:dict(samples=[],issues=[]))
     meta={}
+    events=[]
     bad=0
     for raw in read_lines(path):
         m=EVENT.search(raw.decode('utf-8','replace'))
@@ -129,8 +130,19 @@ def review(path):
             group=groups[sid,i]
             if group.setdefault('mode',mode)!=mode: group['issues'].append('yapılandırma uyuşmuyor')
             if event=='edit': group['issues'].append('menü değişikliği')
-            if event=='summary':
+            if event in ('mark','model_request','sdr_unavailable','engine_change'):
+                fields=('t_ms','fast','reverse','valid','hud_applied','edge_applied','blocked',
+                        'passes','optimized','retry_ms','value')
+                detail={k:number(cfg[k]) for k in fields if k in cfg}
+                if event=='model_request':
+                    detail['model']=cfg.get('model','?')
+                events.append(dict(sid=sid,part=i,mode=mode,event=event,**detail))
+            if event in ('summary','checkpoint'):
                 stats={k:number(v) for k,v in cfg.items() if k not in ('mode','sid','part')}
+                if event=='checkpoint':
+                    if stats['t_ms']>group.get('checkpoint',{}).get('t_ms',0):
+                        group['checkpoint']=stats
+                    continue
                 if 'summary' in group and group['summary']!=stats: group['issues'].append('çelişen özetler')
                 group['summary']=stats
             if kind=='SDR':
@@ -142,7 +154,7 @@ def review(path):
                 group['samples'].append((cfg,stages))
         except (ValueError,KeyError,OverflowError):
             bad+=1
-    report={'sessions':{},'invalid':[],'incomplete_sdr':[],'bad_rows':bad}
+    report={'sessions':{},'invalid':[],'incomplete_sdr':[],'partial':[],'events':events,'bad_rows':bad}
     for sid in sorted(set(meta)|{s for s,i in groups}):
         info=meta.get(sid,{})
         order=info.get('order','')
@@ -167,6 +179,9 @@ def review(path):
                         reasons.append(key+' etkinliği %95 altında')
                 if m in 'CD' and s.get('blocked'): reasons.append('hareket koruması devrede')
             row={'sid':sid,'part':i,'mode':m}
+            if not s and 'checkpoint' in group:
+                report['partial'].append(dict(row,checkpoint=group['checkpoint'],colour=colours(group['samples']),
+                                              sdr_samples=len(group['samples'])))
             if reasons:
                 report['invalid'].append(dict(row,reasons=sorted(set(reasons)),summary=s))
                 continue
@@ -196,6 +211,14 @@ def show(report):
             for key,v in r['colour'].items():
                 print('  ',key,' → '.join(fmt(v[k]) for k in STAGES),
                       'NR−giriş',fmt(v['nr_minus_in']),'çıkış−NR',fmt(v['out_minus_nr']),'koruma sonrası sapma' if v['guard']!='kapalı' else 'koruma',v['guard'])
+    for entry in report['events']:
+        print(entry['event'],entry['sid'],entry['part'],entry['mode'],
+              *[f'{k}={v}' for k,v in entry.items() if k not in ('sid','part','mode','event')])
+    for row in report['partial']:
+        stats=row['checkpoint']
+        print('Son ara kayıt (karşılaştırma dışı)',row['sid'],row['part'],row['mode'],
+              *[f'{k}={fmt(stats[k])}' for k in ('t_ms','frames','hud_frames','edge_frames','sdr_read',
+                                                'sdr_retries','hud_ok','edge_ok') if k in stats])
     for k,title in [('invalid','Geçersiz bölüm'),('incomplete_sdr','Eksik renk ölçümü')]:
         for r in report[k]:
             print(title,r['sid'],r['part'],r['mode'],', '.join(r['reasons']) if 'reasons' in r else r['samples'])

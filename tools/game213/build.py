@@ -69,7 +69,7 @@ def build(root):
     core = root/'core/OptiScaler.dll'
     data = core.read_bytes()
     check(sha(core)==os.environ['CORE_SHA'] and data[:2]==b'MZ','CI core SHA')
-    check(all(b in data for b in [b'LemmySDR v=1',b'LemmyTest summary',b'LemmyHUD',b'LemmyEdge active=1',b'2.1.3']), 'trial code absent')
+    check(all(b in data for b in [b'LemmySDR v=1',b'LemmyTest summary',b'LemmyTest checkpoint',b' edge_applied=',b'LemmyHUD',b'LemmyEdge active=1',b'2.1.3']), 'trial code absent')
     with ZipFile(root/'base.zip') as base:
         base.extractall(root/'today')
         original = {line.split(' *',1)[1]:line[:64].lower() for line in base.read('Paket/Dosyalar.sha256').decode().splitlines()}

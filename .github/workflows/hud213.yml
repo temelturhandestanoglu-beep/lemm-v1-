@@ -110,10 +110,14 @@ jobs:
         run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
       - name: Fingerprint the standard core
         shell: bash
-        run: sha256sum x64/Release/a/OptiScaler.dll
+        run: |
+          cd x64/Release/a
+          sha256sum OptiScaler.dll | tee OptiScaler.dll.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: hud213-standard-core
-          path: x64/Release/a/OptiScaler.dll
+          path: |
+            x64/Release/a/OptiScaler.dll
+            x64/Release/a/OptiScaler.dll.sha256
           retention-days: 5
           if-no-files-found: error

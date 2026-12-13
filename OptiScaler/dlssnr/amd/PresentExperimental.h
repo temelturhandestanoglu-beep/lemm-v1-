@@ -149,6 +149,7 @@ struct Context
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
     std::unique_ptr<LemmySdr::SdrMeter> meter;
     bool meterFailed = false;
+    unsigned meterPart = 0;
     Game213::Probe trialProbe;
     unsigned edgeSection = 0;
     bool edgeMeasuring = false;
@@ -174,7 +175,11 @@ struct Context
         {
             LemmySdr::SdrMeter::Sample values {};
             if (meter->Collect(fence.Get(), meter->ticket, values))
+            {
+                if (Game213::trial.On() && meterPart == Game213::trial.part)
+                    ++Game213::trial.stats.sdrRead;
                 LOG_INFO("{}", meter->Line(values));
+            }
         }
         catch (const std::exception& e)
         {
@@ -1209,10 +1214,21 @@ struct Context
                                   << " trial_mode=" << Game213::trial.Mode() << " t_ms=" << Game213::trial.stats.ms;
                         meter->settings = label.str();
                         sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height, input.Get(), nrAnswer,
-                                                 result, true);
-                        if (sampling && test)
-                            Game213::trial.SdrSent();
-                        if (!sampling)
+                                                 result, true, test);
+                        if (test)
+                        {
+                            auto& run = Game213::trial;
+                            meterPart = run.part;
+                            if (sampling)
+                                run.SdrSent();
+                            else
+                            {
+                                run.SdrRetry();
+                                LOG_WARN("LemmyTest sdr_unavailable{} t_ms={} retry_ms=1000", run.Fields(),
+                                         run.stats.ms);
+                            }
+                        }
+                        else if (!sampling)
                             meter->timer.deadline = tick + 180000;
                     }
                 }

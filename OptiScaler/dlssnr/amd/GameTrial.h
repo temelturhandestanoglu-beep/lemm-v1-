@@ -33,7 +33,7 @@ struct Phase
     uint64_t edgePixels = 0, memory = 0, maskChanges = 0, hudPixels[2] {}, samples[2] {}, area[2] {};
     unsigned presented = 0, fast = 0, reversals = 0, marks = 0, markedFast = 0, markedReverse = 0;
     unsigned edited = 0, contexts = 0, longGaps = 0, drops = 0, failures = 0, notes = 0, edgeFrames = 0, hudFrames = 0;
-    unsigned hudTagged = 0, edgeTagged = 0;
+    unsigned hudTagged = 0, edgeTagged = 0, sdrRead = 0, sdrSkipped = 0;
     unsigned stalls = 0, unavailable = 0, late = 0;
     bool conflict = false, blocked = false;
     std::vector<float> times;
@@ -88,6 +88,7 @@ struct Session
     unsigned part = 0;
     double last = 0, nextSdr = 0, previousSpeed = 0, directionAge = 0, directionX = 0, directionY = 0;
     bool paired = false, wasFast = false, reversed = false, sampling = false, done = false, turning = false;
+    double nextReport = 0, retrySdr = 0;
     uintptr_t context = 0;
     Phase stats;
 
@@ -129,35 +130,44 @@ struct Session
         sampling = paired = wasFast = reversed = turning = false;
         previousSpeed = directionAge = 0;
         nextSdr = warmup;
+        retrySdr = 0;
+        nextReport = 15000;
         emit("LemmyTest begin" + Fields());
     }
 
-    bool SdrDue() const { return On() && sampling && stats.ms >= nextSdr; }
+    bool SdrDue() const { return On() && sampling && stats.ms >= nextSdr && stats.ms >= retrySdr; }
+    void SdrRetry()
+    {
+        retrySdr = stats.ms + 1000;
+        ++stats.sdrSkipped;
+    }
     void SdrSent() { nextSdr += 30000; }
 
-    template <class Emit> void End(Emit emit)
+    template <class Emit> void Report(bool complete, Emit emit)
     {
         auto& s = stats;
         auto& v = s.times;
-        std::sort(v.begin(), v.end(), std::greater<float>());
+        // Checkpoints never sort or copy the frame history on a running section.
+        if (complete)
+            std::sort(v.begin(), v.end(), std::greater<float>());
         const auto ratio = [](double a, double b) { return b > 0 ? a / b : -1.; };
         const auto low = [&](double share)
         {
-            if (v.empty())
+            if (!complete || v.empty())
                 return -1.;
             auto n = size_t(std::ceil(v.size() * share));
             return ratio(1000. * n, std::accumulate(v.begin(), v.begin() + n, 0.0));
         };
         std::ostringstream o;
         o.imbue(std::locale::classic());
-        o << std::fixed << std::setprecision(6) << "LemmyTest summary" << Fields() << " ms=" << s.measured
-          << " frames=" << v.size() << " shown=" << s.presented << " fps=" << ratio(v.size() * 1000., s.measured)
-          << " display=" << ratio(s.presented * 1000., s.measured) << " mean_ms=" << ratio(s.measured, v.size())
-          << " low1=" << low(.01) << " low01=" << low(.001) << " max_ms=" << s.longest << " stalls=" << s.stalls
-          << " errors=" << s.failures << " warnings=" << s.notes << " gaps=" << s.longGaps << " drops=" << s.drops
-          << " hud_frames=" << s.hudFrames << " stationary=" << ratio(s.hudPixels[0], s.area[0])
-          << " moving=" << ratio(s.hudPixels[1], s.area[1]) << " still_n=" << s.samples[0]
-          << " moving_n=" << s.samples[1] << " flips=" << s.maskChanges
+        o << std::fixed << std::setprecision(6) << (complete ? "LemmyTest summary" : "LemmyTest checkpoint") << Fields()
+          << " ms=" << s.measured << " frames=" << v.size() << " shown=" << s.presented
+          << " fps=" << ratio(v.size() * 1000., s.measured) << " display=" << ratio(s.presented * 1000., s.measured)
+          << " mean_ms=" << ratio(s.measured, v.size()) << " low1=" << low(.01) << " low01=" << low(.001)
+          << " max_ms=" << s.longest << " stalls=" << s.stalls << " errors=" << s.failures << " warnings=" << s.notes
+          << " gaps=" << s.longGaps << " drops=" << s.drops << " hud_frames=" << s.hudFrames
+          << " stationary=" << ratio(s.hudPixels[0], s.area[0]) << " moving=" << ratio(s.hudPixels[1], s.area[1])
+          << " still_n=" << s.samples[0] << " moving_n=" << s.samples[1] << " flips=" << s.maskChanges
           << " flip_ratio=" << ratio(s.maskChanges, s.area[0] + s.area[1])
           << " flips_s=" << ratio(s.maskChanges * 1000., s.measured) << " hud_avg_ms=" << ratio(s.hudMs, s.hudFrames)
           << " hud_max_ms=" << s.hudMax << " hud_bytes=" << s.memory << " edge_frames=" << s.edgeFrames
@@ -167,8 +177,12 @@ struct Session
           << " fast_marks=" << s.markedFast << " reverse_marks=" << s.markedReverse << " edited=" << s.edited
           << " resets=" << s.contexts << " transition_ms=" << s.transitionMs << " conflict=" << s.conflict
           << " hud_tagged=" << s.hudTagged << " edge_tagged=" << s.edgeTagged << " blocked=" << s.blocked
-          << " unavailable=" << s.unavailable << " late=" << s.late;
+          << " unavailable=" << s.unavailable << " late=" << s.late << " t_ms=" << s.ms << " sdr_read=" << s.sdrRead
+          << " sdr_retries=" << s.sdrSkipped << " hud_ok=" << (!Hud() || (s.hudFrames && s.hudTagged >= .95 * v.size()))
+          << " edge_ok=" << (!Edge() || (s.edgeFrames && !s.blocked && s.edgeTagged >= .95 * v.size()));
         emit(o.str());
+        if (!complete)
+            return;
         if (part < 8)
             Begin(emit);
         else
@@ -306,11 +320,19 @@ struct Session
             }
             emit("LemmyTest mark" + Fields() + " t_ms=" + std::to_string(s.ms) + " clock_ms=" + std::to_string(f.now) +
                  " valid=" + std::to_string(sampling) + " fast=" + std::to_string(wasFast) +
-                 " reverse=" + std::to_string(reversed));
+                 " reverse=" + std::to_string(reversed) + " hud_applied=" + std::to_string(f.hud) +
+                 " edge_applied=" + std::to_string(f.edge) + " blocked=" + std::to_string(f.blocked));
         }
         if (s.ms < duration)
+        {
+            if (s.ms >= nextReport)
+            {
+                nextReport += 15000;
+                Report(false, emit);
+            }
             return false;
-        End(emit);
+        }
+        Report(true, emit);
         return true;
     }
 };
