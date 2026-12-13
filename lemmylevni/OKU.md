@@ -1,4 +1,14 @@
-# Lemmylevni 2.1.2 (deneysel, OpenNR 0.7.2 tabanı)
+# Lemmylevni 2.1.3 (deneysel, OpenNR 0.7.2 tabanı)
+
+## 2.1.3 ara kare deneyleri
+
+World at War’ın 32 bit köprüsünde Insert → Neural → Temel yolunu açın. “Upscaling olmadan NR” açıkken “Hareket motoru” satırının altında deneysel seçenekler görünür. Tümü her oturumda kapalı başlar. FidelityFX varsayılandır.
+
+- **Ara karelerde sabit HUD’u geri yükle (deneysel)** sabit, opak arayüz ayrıntılarını ayrı bir katmanda XeFG’ye verir. Tek başına kullanılabilir. Sabit sahne ayrıntıları da seçilebilir.
+- **FidelityFX kenar duyarlı hareket genişletme (deneysel)** yalnız FidelityFX ile kullanılabilir.
+- **Hareketli nesneleri koruyan kamera düzeltmesi (deneysel)** ve **Çift yönlü doğrulamalı kamera düzeltmesi (deneysel)** ayrı ayrı ya da birlikte çalışır. Eski “Kenar ve ters dönüş hareket düzeltmesi” kutusunu ayrıca açmanız gerekmez.
+
+Windows WARP 2× deneyinde sabit HUD hatası düştü. Hareket değişiklikleri %15 iz azaltma hedefine ulaşmadı. Bazı sahnelerde ince şerit ve hareketli kenar hatası arttı. Fiziksel ekran kartında oyun sonucu henüz yok.
 
 ## 2.1.2 kararlılık düzeltmeleri
 
