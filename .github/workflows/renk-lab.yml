@@ -1,0 +1,35 @@
+name: SDR counters and XeFG WARP capability
+on:
+  push:
+    branches: [work/lemmylevni-2.1]
+    paths: ['arastirma/akis/xefg_warp.cpp', 'arastirma/renk/pasif/**', '.github/workflows/renk-lab.yml']
+permissions:
+  contents: read
+jobs:
+  xefg:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Check the product SDK and use the unmodified XeFG library
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=$(git rev-parse HEAD:external/xess)
+          git init -q external/xess
+          git -C external/xess fetch -q --no-tags --depth 1 https://github.com/intel/xess.git "$rev"
+          git -C external/xess checkout -q --detach FETCH_HEAD
+          test "$(git -C external/xess rev-parse HEAD)" = "$rev"
+          echo 'ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27  external/xess/bin/libxess_fg.dll' | sha256sum -c -
+      - name: Create a context on the software adapter
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /Iexternal\xess\inc\xess_fg
+          arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check.exe
+          /link dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
+          && external\xess\bin\check.exe
