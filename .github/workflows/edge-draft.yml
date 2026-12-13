@@ -1,0 +1,129 @@
+name: Full SDR motion test draft
+on:
+  push:
+    branches: ['work/lemmylevni-2.1']
+    paths: ['tools/edge-full/**', '.github/workflows/edge-draft.yml', 'tools/sdr-full/verify.ps1']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  offline:
+    if: startsWith(github.event.head_commit.message, '[edge-draft]')
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      PRODUCT: daf545c4d38596bb44d29cb346d3c58a57038987
+      TEST_RUN: '49124812320'
+      CORE_SHA: ab665f8a4d480936b491a5a20795b886409e44770622cab819458e5c3cfa8251
+      PREVIOUS: 93a482092afdccdf755eb90e1071276b0b96eb03
+      SDR_SHA: c59f18f19d0dfa140aef653373c720c32c0621b1b3010514f824b543354393b4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require matching successful material, baseline and standard DLL checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code --stat "$PRODUCT" HEAD -- OptiScaler third_party tools/dx9-x86 tools/gen-edge-guide.ps1 arastirma lemmylevni
+          python -X utf8 -I -B tests/lemmylevni2/smooth_lock.py
+          python -X utf8 -I -B tools/build-f5-smooth-shader.py
+          repo="repos/$GITHUB_REPOSITORY"
+          api() { for n in 1 2 3; do gh api "$@" && return 0; sleep $((n*5)); done; return 1; }
+          test "$(api "$repo/actions/runs/$TEST_RUN" --jq '.head_sha + "/" + .conclusion')" = "$PRODUCT/success"
+          test "$(api "$repo/actions/runs/48975261720" --jq '.head_sha')" = "$PREVIOUS"
+          test "$(api "$repo/releases/assets/874761159" --jq '.name')" = Lemmylevni-2.1.2-SDR-Tam-Test.zip
+          for n in 1 2 3 4; do
+            if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/874761159" > "$RUNNER_TEMP/base.zip" &&
+              echo "$SDR_SHA *$RUNNER_TEMP/base.zip" | sha256sum -c -; then break; fi
+            sleep $((n*5))
+          done
+          echo "$SDR_SHA *$RUNNER_TEMP/base.zip" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          name: edge-standard-core
+          path: ${{ runner.temp }}/build/x64/Release/a
+          github-token: ${{ github.token }}
+          run-id: ${{ env.TEST_RUN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: ${{ runner.temp }}/prior
+          github-token: ${{ github.token }}
+          run-id: 48975261720
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-runtimes
+          path: ${{ runner.temp }}/prior-open
+          github-token: ${{ github.token }}
+          run-id: 48975261720
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: edge-scores-*
+          path: ${{ runner.temp }}/scores
+          github-token: ${{ github.token }}
+          run-id: ${{ env.TEST_RUN }}
+      - name: Record measurements before packaging
+        shell: bash
+        run: python -X utf8 -I -B tools/edge-full/results.py "$RUNNER_TEMP"
+      - name: Inspect model hashes, installer inventory and byte-identical payloads
+        shell: bash
+        run: python -X utf8 -I -B tools/edge-full/build.py "$RUNNER_TEMP"
+      - name: Verify clean installs, both upgrade paths, settings, undo and removal
+        shell: powershell
+        run: .\tools\sdr-full\verify.ps1 -Edge
+      - name: Create one draft with one ZIP and compare the downloaded asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          tag="lemmylevni-2.1.2-sdr-hareket-tam-test-$GITHUB_RUN_ID"
+          file=Lemmylevni-2.1.2-SDR-Hareket-Tam-Test.zip
+          mv candidate.zip "$file"
+          repo="repos/$GITHUB_REPOSITORY"
+          sha=$(sha256sum "$file" | cut -d' ' -f1)
+          size=$(wc -c < "$file" | tr -d ' ')
+          echo "CANDIDATE $file $sha $size"
+          gh api "$repo/releases?per_page=100" --paginate --jq '.[].tag_name' > tags.txt
+          if grep -Fxq "$tag" tags.txt; then echo 'Existing release left intact'; exit 1; fi
+          cat > notes.md <<EOF
+          **World at War • Tam test kurulumu**
+
+          ZIP'in tamamını oyun klasörünün dışında yeni bir klasöre çıkarın. KUR.bat ile CoDWaW.exe dosyasını seçin. Renk ölçümü için 2 yazıp Enter'a basın. Ayrıntılar TEST-OKU.txt içinde.
+
+          Standart 2.1.2 çekirdeği ($PRODUCT), F5 Smooth ve iki Mochizuki modeli dahildir. Yeni kurulumda varsayılan motor FidelityFX. Mevcut ayarlar korunur.
+
+          İlk 15 dakika hareket düzeltmesi kapalı oynayın. Ardından Insert → Neural → Temel yolunu izleyip Hareket motoru satırının hemen altında “Kenar ve ters dönüş hareket düzeltmesi (deneysel)” seçeneğini açın. Hazır yazısını gördükten sonra menüyü kapatıp 15 dakika daha oynayın.
+
+          Bu ayar her oturumda kapalı başlar. World at War köprüsünde sabit XeFG ile FidelityFX ve F5 desteklenir. Kamera tahmini, kenar kuralı, yarı çözünürlükte yedek arama ve 5×5 seçim GPU'da çalışır. Yalnızca XeFG kılavuzu değişir. GPU süre koruması seçeneği kapatabilir.
+
+          Windows 32/64 bit temiz kurulum, önceki 2.1.2 ve SDR üstüne kurulum, ayar koruma, geri alma ve kaldırma denendi. [XeFG WARP karşılaştırması](https://github.com/$GITHUB_REPOSITORY/actions/runs/$TEST_RUN). RX 9070 XT üzerinde gerçek oyun sonucu henüz yok.
+
+          **$file** · $size bayt
+
+          SHA-256 $sha
+          EOF
+          cat results.md >> notes.md
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Lemmylevni 2.1.2 • SDR ve deneysel hareket • Tam test" --notes-file notes.md "$file"
+          rid=$(gh api "$repo/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\")|.id")
+          [[ "$rid" =~ ^[0-9]+$ ]]
+          echo "FINAL_ID=$rid"
+          gh api "$repo/releases/$rid" --jq '[.draft,.html_url,.target_commitish,(.assets|length)]|@tsv'
+          test "$(gh api "$repo/releases/$rid/assets" --jq 'length')" = 1
+          aid=$(gh api "$repo/releases/$rid/assets" --jq ".[]|select(.name==\"$file\" and .state==\"uploaded\" and .size==$size)|.id")
+          [[ "$aid" =~ ^[0-9]+$ ]]
+          for n in 1 2 3 4; do
+            if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$aid" > check.zip && cmp "$file" check.zip; then break; fi
+            sleep $((n*5))
+          done
+          echo "$sha *check.zip" | sha256sum -c -
+          echo "FINAL_URL=$(gh api "$repo/releases/$rid" --jq '.html_url')"
+          echo "FINAL_SIZE=$size"
+          echo "FINAL_SHA=$sha"
+          echo "FINAL_ASSET=$aid"

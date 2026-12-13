@@ -1,11 +1,16 @@
 # Run the actual .bat entry points from the extracted release ZIP on Windows.
-param([string]$Work=$env:RUNNER_TEMP)
+param([string]$Work=$env:RUNNER_TEMP,[switch]$Edge)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $pkg=Join-Path $Work 'test package'
 $payload=Join-Path $pkg 'Paket'
 $old=Join-Path $Work 'old'
 $newSha='b53b7a662b23e8bf3f4f4ad698d8664f80003119533ff90c0ab1537dfcbc2101'
+$todaySha=$newSha
+if ($Edge) {
+    $newSha=(Get-FileHash -LiteralPath "$Work\build\x64\Release\a\OptiScaler.dll" -Algorithm SHA256).Hash
+    if ($newSha -eq $todaySha) { throw 'missing new core' }
+}
 $oldSha='ed5de6b47f59eb39c91419a659904152180b8e92cc2fa057cc2ed6e0cbbc804d'
 $big='2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd'
 $small='7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33'
@@ -79,6 +84,30 @@ foreach ($bits in @(32,64)) {
     Require ((Snapshot $game) -ceq $before) 'fresh uninstall'
     Write-Host "PASS $bits fresh from ZIP, FidelityFX, opt-in off, settings, two models, uninstall"
 
+    if ($Edge) {
+        $game=Join-Path $Work "SDR game $bits"
+        $file=Clean-Exe $game $x86
+        $clean=Snapshot $game
+        $dir=if ($x86) { "$game\OptiScaler64" } else { $game }
+        $core=if ($x86) { "$dir\OptiScaler.dll" } else { "$game\$proxy" }
+        & "$Work\today\KUR.bat" -Exe $file -Sessiz -Olcum kapat
+        Require ($LASTEXITCODE -eq 0 -and (Digest $core) -eq $todaySha) 'SDR baseline install'
+        $ini="$dir\OptiScaler.ini"
+        $custom=[IO.File]::ReadAllText($ini).Replace('ForceVsync=auto','ForceVsync=true').Replace('LowLatencyInput=auto','LowLatencyInput=false').Replace('InterpolationCount=auto','InterpolationCount=2')
+        [IO.File]::WriteAllText($ini,$custom+[Environment]::NewLine+"[UserSettings]"+[Environment]::NewLine+"Queue=3")
+        $snapshot=Snapshot $game
+        $settings=Settings $ini
+        Run-Batch KUR.bat $file 'ac'
+        Installed $dir $core 'true' 0
+        Require ((Settings $ini) -ceq $settings) 'SDR settings changed'
+        Run-Batch GERI-AL.bat $file
+        Require ((Snapshot $game) -ceq $snapshot) 'SDR rollback differs'
+        Run-Batch KUR.bat $file 'ac'
+        Run-Batch KALDIR.bat $file
+        Require ((Snapshot $game) -ceq $clean) 'SDR uninstall differs'
+        Write-Host "PASS $bits today SDR -> edge, exact settings, byte rollback and full removal"
+    }
+
     $game=Join-Path $Work "Existing game $bits"
     $file=Clean-Exe $game $x86
     $dir=if ($x86) { "$game\OptiScaler64" } else { $game }
@@ -104,7 +133,7 @@ foreach ($bits in @(32,64)) {
     }
     Run-Batch GERI-AL.bat $file
     Require ((Snapshot $game) -ceq $before) 'rollback differs from original install'
-    Write-Host "PASS $bits upgrade 93a4820 -> 0e15a3f, logging on, F5 preserved, settings preserved, exact rollback"
+    Write-Host "PASS $bits upgrade 93a4820 -> test core, logging on, F5 preserved, settings preserved, exact rollback"
     Run-Batch KUR.bat $file 'ac'
     Run-Batch KALDIR.bat $file
     Require (-not (Test-Path "$game\$proxy") -and -not (Test-Path $core)) 'older core still active'
