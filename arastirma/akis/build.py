@@ -58,7 +58,7 @@ def build(tmp):
     assert len(sdk_files)==7 and all(Path(f).is_file() for f in sdk_files)
     subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',ROOT/'tools/gen_ffx_opticalflow.ps1',
                     '-SdkDirectory',SDK,'-OutputDirectory',tmp/'ffx-of'],check=True)
-    flags = ['cl','/nologo','/O2','/MD','/DNDEBUG','/std:c++20','/EHsc','/bigobj','/utf-8','/W2','/c']
+    flags = ['cl','/nologo','/O2','/MD','/D_WINDOWS','/DNDEBUG','/std:c++20','/EHsc','/bigobj','/utf-8','/W2','/c']
     subprocess.run(flags+inc+defs+sdk_files,cwd=tmp,check=True)
     legacy = OPTI/'legacy_motion/motion'
     files = [HERE/'dispatch.cpp',AMD/'F5Flow.cpp']+[legacy/(s+'_Dx12.cpp') for s in ['OpticalFlow','SceneCut','TrustMask']]
