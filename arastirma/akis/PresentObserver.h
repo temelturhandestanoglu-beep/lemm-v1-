@@ -64,6 +64,12 @@ class PresentObserver final : public IDXGISwapChain4
         check(device->GetDeviceRemovedReason());
         unsigned char* p=nullptr;
         check(read->Map(0,nullptr,reinterpret_cast<void**>(&p)));
+#ifdef OBSERVE_RGBA
+        std::ofstream full("rgba-"+std::to_string(count)+".bin",std::ios::binary);
+        for (UINT y=0;y<desc.Height;y++)
+            full.write(reinterpret_cast<const char*>(p+layout.Offset+y*layout.Footprint.RowPitch),4*desc.Width);
+        if(!full) std::exit(45);
+#endif
         int first=-1,n=0;
         std::vector<unsigned char> red(size_t(desc.Width)*desc.Height);
         for (UINT y=0;y<desc.Height;y++)

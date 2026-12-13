@@ -6,12 +6,12 @@ permissions:
   contents: read
 jobs:
   trial:
-    if: startsWith(github.event.head_commit.message, '[hud213]')
+    if: startsWith(github.event.head_commit.message, '[hud213]') || startsWith(github.event.head_commit.message, '[switch213]')
     strategy:
       fail-fast: false
       matrix:
         engine: [f5, ffx]
-        section: [materials, noise, fog, dark, unseen]
+        section: ${{ fromJSON(startsWith(github.event.head_commit.message, '[switch213]') && '["materials"]' || '["materials","noise","fog","dark","unseen"]') }}
         height: [1440, 2160]
     runs-on: windows-2025
     timeout-minutes: 70
@@ -40,7 +40,7 @@ jobs:
       - name: Create a context on the software adapter
         shell: cmd
         run: >-
-          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DHUD_LIVE_213 /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DHUD_LIVE_213 ${{ startsWith(github.event.head_commit.message, '[switch213]') && '/DOBSERVE_RGBA' || '' }} /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
           arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check.exe
           /link d3dcompiler.lib user32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
       - name: Check out the two SDK revisions pinned by the product
@@ -61,14 +61,30 @@ jobs:
             git -C "$path" checkout -q --detach FETCH_HEAD
             test "$(git -C "$path" rev-parse HEAD)" = "$commit"
           done
+      - name: Compile 2.1.2 motion and a separate observer with no UI implementation
+        if: startsWith(github.event.head_commit.message, '[switch213]')
+        shell: bash
+        run: |
+          set -eu
+          original=0efe3cab07788441f3d9352b92b46064f74bb016
+          git fetch -q --depth 1 --no-tags origin "$original"
+          mkdir baseline
+          git archive "$original" OptiScaler/dlssnr/amd OptiScaler/legacy_motion OptiScaler/OptiScaler.vcxproj tools/gen_ffx_opticalflow.ps1 arastirma/akis tests/motion | tar -xf - -C baseline
+      - name: Link pinned SDKs and build the control
+        if: startsWith(github.event.head_commit.message, '[switch213]')
+        shell: cmd
+        run: |
+          mklink /J baseline\external "%CD%\external" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DOBSERVE_RGBA /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\prior.exe /link user32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
       - name: Measure UI on actual XeFG presents, alone and combined
         shell: cmd
         env:
           OPENBLAS_NUM_THREADS: 1
         run: |
           python -m pip install --quiet numpy==2.3.5 || exit /b 1
-          python -X utf8 -I -B arastirma\akis\trial213.py external\xess\bin\check.exe ${{ matrix.engine }} ${{ matrix.height }} sdk ${{ matrix.section }}
+          python -X utf8 -I -B arastirma\akis\trial213.py external\xess\bin\check.exe ${{ matrix.engine }} ${{ matrix.height }} ${{ startsWith(github.event.head_commit.message, '[switch213]') && 'switch' || 'sdk' }} ${{ matrix.section }}
       - uses: actions/upload-artifact@v4
+        if: startsWith(github.event.head_commit.message, '[hud213]')
         with:
           name: trial-${{ matrix.section }}-${{ matrix.engine }}-${{ matrix.height }}
           path: scores/*.json

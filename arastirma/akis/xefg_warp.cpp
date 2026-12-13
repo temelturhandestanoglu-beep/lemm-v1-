@@ -82,7 +82,12 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
     }
 #ifdef HUD_LIVE_213
     LemmyHud213::Layer overlay;
-    if (xefgSwapChainSetUiCompositionState(ctx, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED) !=
+    // Fresh process with no selection models the initial menu state.
+    bool active = !std::ifstream("off.test").good();
+    bool cycle = std::ifstream("cycle.test").good();
+    if (active) LemmyHud213::session.store(1);
+    if ((LemmyHud213::session.load() & 1) &&
+        xefgSwapChainSetUiCompositionState(ctx, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED) !=
         XEFG_SWAPCHAIN_RESULT_SUCCESS) return 41;
 #endif
     unsigned pairs=0;
@@ -148,10 +153,19 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
             if (xefgSwapChainD3D12TagFrameResource(ctx,list.Get(),i,&info)<0) return 14;
         }
 #ifdef HUD_LIVE_213
-        if (i == 1 && !overlay.Init(d,back->GetDesc())) return 42;
-        if (!overlay.Record(list.Get(),back.Get(),i,1,i==1,[&](auto* cmd, UINT id, auto* layer) {
-                return xefgSwapChainD3D12TagFrameResource(ctx,cmd,id,layer);
-            })) return 43;
+        if (cycle && i == 4)
+        {
+            LemmyHud213::session.fetch_add(1);
+            if (xefgSwapChainSetUiCompositionState(ctx, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED) !=
+                XEFG_SWAPCHAIN_RESULT_SUCCESS) return 44;
+        }
+        if (LemmyHud213::session.load() & 1)
+        {
+            if (i == 1 && !overlay.Init(d,back->GetDesc())) return 42;
+            if (!overlay.Record(list.Get(),back.Get(),i,1,i==1,[&](auto* cmd, UINT id, auto* layer) {
+                    return xefgSwapChainD3D12TagFrameResource(ctx,cmd,id,layer);
+                })) return 43;
+        }
 #endif
         xefg_swapchain_frame_constant_data_t c {};
         for(int j=0;j<16;j+=5) c.viewMatrix[j]=c.projectionMatrix[j]=1;

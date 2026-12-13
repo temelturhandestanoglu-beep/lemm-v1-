@@ -209,7 +209,7 @@ def main(exe, engine, height, mode, section="both"):
             runs = run.run(runner, tmp, tmp, 'pan', False, [engine])
             if engine == 'ffx64':
                 assert runs > .75
-        if mode in ('series', 'sdk'):
+        if mode in ('series', 'sdk', 'switch'):
             names = [section]
         else:
             names = SUITE if section == 'both' else SUITE[int(section)::2]
@@ -228,8 +228,8 @@ def main(exe, engine, height, mode, section="both"):
                     print('PAIR', key, lab.digest(field), lab.digest(frames[key]), flush=True)
                 save(engine, name, images, truth, frames)
                 continue
-            if mode == 'series':
-                if name == 'unseen':
+            if mode in ('series', 'switch'):
+                if name == 'unseen' or mode == 'switch':
                     import importlib.util
                     spec = importlib.util.spec_from_file_location("old", Path('baseline/arastirma/akis/build.py').resolve())
                     orig = importlib.util.module_from_spec(spec)
@@ -240,6 +240,29 @@ def main(exe, engine, height, mode, section="both"):
                     off = motion(tmp, runner, engine, images)
                     assert off.tobytes() == before.tobytes()
                     print('CTRL OFF-BYTES', s.H, engine, lab.digest(off), flush=True)
+                    if mode == 'switch':
+                        def rgba(program, field):
+                            capture(tmp, program, images, field, False)
+                            records = []
+                            for i in range(2*len(images)-1):
+                                file = tmp/f'rgba-{i}.bin'
+                                assert file.stat().st_size == 4*s.W*s.H
+                                records.append(hashlib.sha256(file.read_bytes()).hexdigest())
+                                file.unlink()
+                            return records
+                        old = rgba(exe.with_name('prior.exe'), before)
+                        (tmp/'off.test').touch()
+                        disabled = rgba(exe, off)
+                        assert disabled == old
+                        print('CTRL RGBA-OFF', s.H, engine, len(old), hashlib.sha256(''.join(old).encode()).hexdigest(), flush=True)
+                        (tmp/'off.test').unlink()
+                        (tmp/'cycle.test').touch()
+                        cycled = rgba(exe, off)
+                        diffs = [i for i, pair in enumerate(zip(old, cycled)) if pair[0] != pair[1]]
+                        print('CTRL RGBA-CYCLE changed', s.H, engine, diffs, flush=True)
+                        # Third input supplies the first opaque layer. Disable before input four.
+                        assert diffs == [3], diffs
+                        continue
                     del off, before
                 series(tmp, exe, runner, engine, name, images, truth)
                 continue
