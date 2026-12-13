@@ -35,8 +35,8 @@ class EdgeGuide
 
     bool Init(ID3D12Device* device, ID3D12Resource* colour, UINT w, UINT h)
     {
-        D3D12_DESCRIPTOR_RANGE ranges[] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 7, 0, 0, 0 },
-                                           { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 2, 0, 7 } };
+        D3D12_DESCRIPTOR_RANGE ranges[] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 8, 0, 0, 0 },
+                                           { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 2, 0, 8 } };
         D3D12_ROOT_PARAMETER args[4] {};
         args[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         args[0].DescriptorTable = { 2, ranges };
@@ -44,7 +44,7 @@ class EdgeGuide
         args[1].Descriptor = { 0, 0 };
         args[2].Descriptor = { 1, 0 };
         args[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        args[3].Constants = { 0, 0, 8 };
+        args[3].Constants = { 0, 0, 9 };
         D3D12_STATIC_SAMPLER_DESC sampler {};
         sampler.Filter = D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
         sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
@@ -61,7 +61,7 @@ class EdgeGuide
             pd.CS = { bytes, sizeof(bytes) };
             return SUCCEEDED(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pso)));
         };
-        D3D12_DESCRIPTOR_HEAP_DESC hd { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 9,
+        D3D12_DESCRIPTOR_HEAP_DESC hd { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 10,
                                         D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0 };
         if (!make(g_edgeFit, fit) || !make(g_edgeSearch, search) || !make(g_edgeRefit, refit) ||
             !make(g_edgeVote, vote) || !make(g_edgeSelect, select) ||
@@ -106,6 +106,7 @@ class EdgeGuide
     ComPtr<ID3D12Resource> output, model;
     uint64_t frames = 0, changed = 0;
     double totalMs = 0, maxMs = 0;
+    unsigned ActiveOptions() const { return Options(epoch); }
     bool Failed() const { return failed; }
     bool Suspended() const { return budget.suspended; }
     bool Ready() const { return output && previous && !failed; }
@@ -133,9 +134,10 @@ class EdgeGuide
 
     bool Record(ID3D12Device* device, ID3D12GraphicsCommandList* list, ID3D12Resource* colour, ID3D12Resource* motion,
                 UINT w, UINT h, Request request, ID3D12CommandQueue* queue, bool f5, ID3D12Resource* scene,
-                ID3D12Resource* age, ID3D12Resource* hud)
+                ID3D12Resource* age, ID3D12Resource* hud, ID3D12Resource* sparse = nullptr)
     {
-        if (failed || !request.edge || !request.Allowed() || !scene || w < 64 || h < 36)
+        const unsigned flags = Options(request.epoch) & (f5 || !sparse ? ~Expand : ~0u);
+        if (!flags || failed || !request.edge || !request.Allowed() || !scene || w < 64 || h < 36)
         {
             Invalidate();
             return false;
@@ -193,12 +195,17 @@ class EdgeGuide
             heldHud = hud;
             srv(hud, DXGI_FORMAT_R16_FLOAT);
             srv(votes.Get(), DXGI_FORMAT_R8_UINT);
+            if (!(flags & Expand))
+                sparse = nullptr;
+            srv(sparse, DXGI_FORMAT_R16G16_SINT);
             device->CreateUnorderedAccessView(output.Get(), nullptr, nullptr, cpu);
             cpu.ptr += stride;
             device->CreateUnorderedAccessView(votes.Get(), nullptr, nullptr, cpu);
             Move(list, previous.Get(), common, read);
             Move(list, output.Get(), common, write);
             Move(list, votes.Get(), common, write);
+            if (sparse)
+                Move(list, sparse, common, read);
             if (!f5)
                 Move(list, scene, common, read);
             ID3D12DescriptorHeap* heaps[] = { heap.Get() };
@@ -211,11 +218,11 @@ class EdgeGuide
             {
                 UINT w, h, reset;
                 float focal;
-                UINT engine, age, mask, pad;
+                UINT engine, age, mask, pad, flags;
             };
             const Params params { w, h, UINT(initial), .8211851f * w, UINT(f5),
-                                  UINT(age != nullptr), UINT(hud != nullptr), 0 };
-            list->SetComputeRoot32BitConstants(3, 8, &params, 0);
+                                  UINT(age != nullptr), UINT(hud != nullptr), 0, flags };
+            list->SetComputeRoot32BitConstants(3, 9, &params, 0);
             D3D12_RESOURCE_BARRIER sync {};
             sync.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
             auto run = [&](ID3D12PipelineState* pso, UINT groups) {
@@ -224,18 +231,23 @@ class EdgeGuide
                 list->ResourceBarrier(1, &sync);
             };
             run(fit.Get(), 1);
-            run(search.Get(), 161 * 13 * 2);
-            run(refit.Get(), 1);
-            list->SetComputeRoot32BitConstant(3, 1, 7);
-            run(search.Get(), 25 * 13);
-            run(refit.Get(), 1);
-            list->SetPipelineState(vote.Get());
-            list->Dispatch((w + 15) / 16, (h + 15) / 16, 1);
+            if (flags & ~Expand)
+            {
+                run(search.Get(), 161 * 13 * 2);
+                run(refit.Get(), 1);
+                list->SetComputeRoot32BitConstant(3, 1, 7);
+                run(search.Get(), 25 * 13);
+                run(refit.Get(), 1);
+                list->SetPipelineState(vote.Get());
+                list->Dispatch((w + 15) / 16, (h + 15) / 16, 1);
+            }
             Move(list, votes.Get(), write, read);
             list->SetPipelineState(select.Get());
             list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
             Move(list, votes.Get(), read, common);
             Move(list, output.Get(), write, common);
+            if (sparse)
+                Move(list, sparse, read, common);
             if (!f5)
                 Move(list, scene, read, common);
             Move(list, previous.Get(), read, common);

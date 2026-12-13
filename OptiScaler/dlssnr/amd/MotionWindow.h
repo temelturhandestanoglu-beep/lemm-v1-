@@ -4,6 +4,25 @@
 
 namespace LemmyMotion
 {
+// Low bit is the existing enable gate. Any menu change advances the generation
+// so a queued guide cannot cross an option change. Epoch 1 is the old H1 fixture.
+constexpr unsigned Camera = 16u;
+constexpr unsigned Expand = 2u;
+constexpr unsigned OptionMask = 30u;
+
+inline unsigned Options(uint64_t epoch)
+{
+    if (!(epoch & 1))
+        return 0;
+    const unsigned flags = unsigned(epoch) & OptionMask;
+    return flags ? flags : Camera;
+}
+
+inline uint64_t NextSession(uint64_t epoch, unsigned flags)
+{
+    return ((epoch | uint64_t(31)) + 1) | (flags & OptionMask) | unsigned((flags & OptionMask) != 0);
+}
+
 inline bool FixedCount(unsigned n, bool edge)
 {
     return edge ? n >= 1 && n <= 5 : n == 2 || n == 3;

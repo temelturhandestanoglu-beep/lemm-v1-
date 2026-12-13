@@ -803,9 +803,9 @@ struct Context
         heldBack.Reset();
         if (repair.Finished() && (repair.frames <= 5 || repair.frames % 60 == 0 || repair.Suspended() ||
                                   !request.Allowed() || request.menu))
-            LOG_INFO("LemmyEdge active=1 engine={} frames={} pixels_changed={} gpu_avg_ms={:.4f} gpu_max_ms={:.4f}",
+            LOG_INFO("LemmyEdge active=1 engine={} frames={} pixels_changed={} gpu_avg_ms={:.4f} gpu_max_ms={:.4f} flags={}",
                      lastUsedF5 ? "F5" : "FidelityFX", repair.frames, repair.changed,
-                     repair.totalMs / double(repair.frames), repair.maxMs);
+                     repair.totalMs / double(repair.frames), repair.maxMs, repair.ActiveOptions());
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
         koruma->FrameFinished(directory);
@@ -999,11 +999,12 @@ struct Context
                 const bool readyBefore = repair.Ready();
                 repaired = repair.Record(device.Get(), cmd.Get(), input.Get(), motion.Get(), width, height, request,
                                          queue.Get(), usedF5, usedF5 ? f5->CutFlag() : flowScd.Get(),
-                                         usedF5 ? f5->StillAge() : nullptr, koruma->HudMask(width, height));
+                                         usedF5 ? f5->StillAge() : nullptr, koruma->HudMask(width, height),
+                                         usedF5 ? nullptr : flowSparse.Get());
                 if (repair.Suspended() || repair.Failed())
                 {
                     uint64_t epoch = request.epoch;
-                    if (LemmyMotion::session.compare_exchange_strong(epoch, request.epoch + 1))
+                    if (LemmyMotion::session.compare_exchange_strong(epoch, LemmyMotion::NextSession(epoch, 0)))
                     {
                         LemmyMotion::stage.store(repair.Failed() ? LemmyMotion::Stage::Unavailable
                                                                  : LemmyMotion::Stage::Cost);

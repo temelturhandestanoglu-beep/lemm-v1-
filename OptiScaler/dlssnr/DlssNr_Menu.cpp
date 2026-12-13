@@ -951,12 +951,33 @@ static void MotionEngineControls(Config* config)
     if (LemmyMotion::IsBridge())
     {
         auto epoch = LemmyMotion::session.load(std::memory_order_relaxed);
-        bool motionRepair = (epoch & 1) != 0;
-        if (ImGui::Checkbox("Edge and reversal motion correction (experimental)", &motionRepair))
+        const auto toggle = [&](const char* label, unsigned option) {
+            const unsigned current = LemmyMotion::Options(epoch);
+            bool checked = (current & option) != 0;
+            if (ImGui::Checkbox(label, &checked))
+            {
+                const auto next = LemmyMotion::NextSession(epoch, current ^ option);
+                if (LemmyMotion::session.compare_exchange_strong(epoch, next))
+                {
+                    epoch = next;
+                    LemmyMotion::stage.store(LemmyMotion::Stage::Idle);
+                }
+            }
+        };
+        toggle("Edge and reversal motion correction (experimental)", LemmyMotion::Camera);
+        if (engine == 1 && (LemmyMotion::Options(epoch) & LemmyMotion::Expand))
         {
-            if (LemmyMotion::session.compare_exchange_strong(epoch, epoch + 1))
+            const auto next = LemmyMotion::NextSession(epoch, LemmyMotion::Options(epoch) & ~LemmyMotion::Expand);
+            if (LemmyMotion::session.compare_exchange_strong(epoch, next))
+            {
+                epoch = next;
                 LemmyMotion::stage.store(LemmyMotion::Stage::Idle);
+            }
         }
+        ImGui::BeginDisabled(engine == 1);
+        toggle("FidelityFX edge-aware motion expansion (experimental)", LemmyMotion::Expand);
+        ImGui::EndDisabled();
+        const bool motionRepair = (epoch & 1) != 0;
         HelpMarker("This session only. Uses FidelityFX or F5 for XeFG. Keep the menu open until ready.");
         const auto stage = LemmyMotion::stage.load();
         if (stage == LemmyMotion::Stage::Cost)

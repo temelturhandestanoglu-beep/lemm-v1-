@@ -63,7 +63,7 @@ def depth(t):
     return d.astype('<f4')
 
 
-def motion(tmp, runner, engine, images):
+def motion(tmp, runner, engine, images, flags=0):
     if engine == 'geometry':
         return lab.vectors(len(images))
     with (tmp/'input.bin').open('wb') as out:
@@ -71,10 +71,21 @@ def motion(tmp, runner, engine, images):
             rgba = np.repeat(im[..., None], 4, axis=2)
             rgba[..., 3] = 255
             rgba.tofile(out)
-    subprocess.run([runner, tmp, str(s.W), str(s.H), str(len(images)), engine],
-                   check=True, timeout=600)
+    cmd = [runner, tmp, str(s.W), str(s.H), str(len(images)), engine]
+    if flags:
+        cmd.append(str(flags))
+    subprocess.run(cmd, check=True, timeout=900)
     field = np.fromfile(tmp/'motion.bin', '<f2').reshape(len(images), s.H, s.W, 2)
     assert np.isfinite(field).all()
+    if flags:
+        guide = np.fromfile(tmp/'guide.bin', '<f2').reshape(field.shape)
+        assert np.isfinite(guide).all()
+        changes = np.any(guide != field, axis=-1)
+        assert not changes[0].any()
+        for t, pixels in enumerate(changes):
+            assert not pixels[s.labels(NAME, t) == -2].any(), 'static HUD changed'
+        print('FIELD', s.H, engine, flags, lab.digest(field), lab.digest(guide), changes.sum(axis=(1, 2)).tolist(), flush=True)
+        return field, guide
     return field
 
 
@@ -140,18 +151,33 @@ def save(engine, name, images, truth, frames):
     (out/f'{engine}-{s.H}-{name}.json').write_text(json.dumps(obj))
 
 
-def main(exe, engine, height, mode):
+FLAGS = {'expand': 2}
+
+
+def main(exe, engine, height, mode, section="both"):
     with TemporaryDirectory() as d:
         tmp = Path(d)
-        runner = None if engine == 'geometry' else build.build(tmp, portable=engine == 'ffx64')
-        for name in SUITE:
+        runner = None if engine == 'geometry' else build.build(tmp, portable=engine == 'ffx64', edge=mode != 'depth')
+        if engine in ('ffx', 'ffx64') and section == '0':
+            import run
+            runs = run.run(runner, tmp, tmp, 'pan', False, [engine])
+            if engine == 'ffx64':
+                assert runs > .75
+        names = SUITE if section == 'both' else SUITE[int(section)::2]
+        for name in names:
             print('SCENE', name, engine, height, flush=True)
             images, truth = scene(name, height)
-            field = motion(tmp, runner, engine, images)
-            assert mode == 'depth'
-            frames = {k: capture(tmp, exe, images, field, k == 'depth') for k in ('raw', 'depth')}
+            if mode == 'depth':
+                field = motion(tmp, runner, engine, images)
+                frames = {k: capture(tmp, exe, images, field, k == 'depth') for k in ('raw', 'depth')}
+            else:
+                raw = motion(tmp, runner, engine, images)
+                active, field = motion(tmp, runner, engine, images, FLAGS[mode])
+                assert raw.tobytes() == active.tobytes(), 'raw engine changed'
+                frames = {mode: capture(tmp, exe, images, field, False)}
+                print('OFF', s.H, engine, name, lab.digest(raw), lab.digest(images), flush=True)
             save(engine, name, images, truth, frames)
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]).resolve(), sys.argv[2], int(sys.argv[3]), sys.argv[4])
+    main(Path(sys.argv[1]).resolve(), sys.argv[2], int(sys.argv[3]), *sys.argv[4:])

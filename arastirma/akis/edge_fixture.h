@@ -53,7 +53,7 @@ static int EdgeFixture(Gpu& g, const std::string& dir, UINT w, UINT h, UINT coun
         upload->Unmap(0,nullptr);
         // Independent pairs. Reset the timing budget between cases, as the
         // WARP adapter is far slower than hardware. Keep real timestamps.
-        req.epoch=1+2*(i/2);
+        req.epoch=LemmyMotion::NextSession(32ull*(i/2), LemmyMotion::Camera);
         req.number=i;
         req.ms=33*i;
         req.menu=false;

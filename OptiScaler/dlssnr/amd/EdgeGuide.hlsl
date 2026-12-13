@@ -10,8 +10,9 @@ Texture2D<uint> Votes : register(t6);
 RWByteAddressBuffer Stats : register(u1);
 RWTexture2D<float2> Output : register(u2);
 RWTexture2D<uint> Accepted : register(u3);
+Texture2D<int2> Sparse : register(t7);
 SamplerState LinearClamp : register(s0);
-cbuffer Params : register(b0) { uint width, height, reset; float seed; uint f5, hasAge, hasMask, phase; }
+cbuffer Params : register(b0) { uint width, height, reset; float seed; uint f5, hasAge, hasMask, phase, options; }
 
 groupshared float acc[64 * 16];
 groupshared float3 rot[3];
@@ -169,7 +170,7 @@ float2 predicted(int2 q, float3 a, float3 b, float3 c, float f)
 void Fit(uint lane:SV_GroupIndex)
 {
     if (lane==0) Stats.Store(0,0);
-    if (cut())
+    if (options == 2u || cut())
     {
         if (lane==0) { Model[9]=seed; Model[10]=0; Model[11]=0; }
         return;
@@ -375,6 +376,57 @@ void Vote(uint3 group:SV_GroupID, uint3 tid:SV_DispatchThreadID, uint lane:SV_Gr
     }
 }
 
+// Only the XeFG guide sees this reconstruction. Preserve the SDK motion near a
+// cut, on a still overlay, or when there is no supported local alternative.
+float patchLoss(int2 p, float2 v)
+{
+    float2 q = p+v;
+    if (any(q<1) || any(q>float2(width,height)-2)) return 1e5;
+    float loss = 0;
+    const int2 taps[5] = { int2(0,0), int2(1,0), int2(-1,0), int2(0,1), int2(0,-1) };
+    [unroll] for (uint k=0; k<5; k++)
+        loss += min(64.,abs(luma(Current.Load(int3(p+taps[k],0)))-old(q+taps[k])));
+    return loss;
+}
+
+float2 expandBlock(int2 p, float2 raw)
+{
+    float2 pos = (p+.5)/8.-.5;
+    int2 base = int2(floor(pos));
+    float2 f = frac(pos);
+    uint sw,sh;
+    Sparse.GetDimensions(sw,sh);
+    float3 centre = Current.Load(int3(p,0)).rgb;
+    float2 total = 0;
+    float weight = 0;
+    float low = 1e6, high = 0;
+    float2 minV = 65504, maxV = -65504;
+    [unroll] for (int i=0; i<4; ++i)
+    {
+        int2 offset = int2(i&1,i>>1);
+        int2 b = clamp(base+offset,0,int2(sw,sh)-1);
+        int2 anchor = min(8*b+4,int2(width,height)-1);
+        float3 diff = abs(Current.Load(int3(anchor,0)).rgb-centre)*255.;
+        float distance = max(max(diff.r,diff.g),diff.b);
+        low=min(low,distance);
+        high=max(high,distance);
+        float2 v = float2(Sparse.Load(int3(b,0)));
+        minV=min(minV,v);
+        maxV=max(maxV,v);
+        float w = (offset.x ? f.x : 1-f.x)*(offset.y ? f.y : 1-f.y);
+        w /= 1.+distance*distance/144.;
+        total+=w*v;
+        weight+=w;
+    }
+    if (low>20 || high<low+22 || all(maxV-minV<2) || weight<.055) return raw;
+    float2 proposal = f16tof32(f32tof16(total/weight));
+    if (all(abs(proposal-raw)<.5)) return raw;
+    float cost = patchLoss(p,proposal);
+    if (cost>=60) return raw;
+    float priorCost = patchLoss(p,raw);
+    return cost+12 < priorCost*.65 ? proposal : raw;
+}
+
 [numthreads(8,8,1)]
 void Select(uint3 tid:SV_DispatchThreadID)
 {
@@ -382,14 +434,22 @@ void Select(uint3 tid:SV_DispatchThreadID)
     int2 p=tid.xy;
     float2 v=Flow.Load(int3(p,0));
     Output[p]=v;
-    if (!Votes.Load(int3(p,0))) return;
-    // Protect unmoving overlays even without a separate HUD plane. The 5x5
-    // consensus is on proposals, not on the post-selection colour veto.
+    if (any(p<2) || any(p>=int2(width,height)-2) || protectedPixel(p)) return;
     if (all(abs(Current.Load(int3(p,0)).rgb-Previous.Load(int3(p,0)).rgb)<=2.01/255)) return;
-    if (any(p<2) || any(p>=int2(width,height)-2)) return;
-    [loop] for(int y=-2;y<=2;y++)
-        [loop] for(int x=-2;x<=2;x++)
-            if (!Votes.Load(int3(p+int2(x,y),0))) return;
-    Output[p]=project(p);
-    Stats.InterlockedAdd(0,1);
+    float2 chosen = v;
+    if ((options & 2u) && !cut())
+        chosen = expandBlock(p,v);
+    if ((options & 28u) && Votes.Load(int3(p,0)))
+    {
+        bool consensus=true;
+        [loop] for(int y=-2;y<=2;y++)
+            [loop] for(int x=-2;x<=2;x++)
+                if (!Votes.Load(int3(p+int2(x,y),0))) consensus=false;
+        if (consensus) chosen=project(p);
+    }
+    if (any(chosen!=v))
+    {
+        Output[p]=chosen;
+        Stats.InterlockedAdd(0,1);
+    }
 }

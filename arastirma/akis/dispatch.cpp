@@ -23,7 +23,8 @@ try
     const std::string dir = argv[1];
     const UINT w = std::atoi(argv[2]), h = std::atoi(argv[3]), count = std::atoi(argv[4]);
     const bool f5 = std::string(argv[5]) == "f5";
-    const bool compute = argc == 7 && std::string(argv[6]) == "--gpu";
+    const bool compute = argc == 7;
+    const unsigned flags = !compute || std::string(argv[6]) == "--gpu" ? 16u : std::stoul(argv[6]);
     std::fprintf(stderr,"Engine %s compute=%d\n",argv[5],int(compute));
     Gpu g;
     ComPtr<IDXGIFactory4> factory;
@@ -80,7 +81,7 @@ try
     std::fprintf(stderr,"Engine ready\n");
 #ifdef TEST_EDGE_GUIDE
     LemmyMotion::EdgeGuide camera;
-    LemmyMotion::Request request {1, 0, 0, 1, &fx, true, true};
+    LemmyMotion::Request request {1, 0, 0, LemmyMotion::NextSession(0, flags), &fx, true, true};
 #else
     GpuCamera camera;
 #endif
@@ -143,7 +144,8 @@ try
         request.number=i;
         auto recordGuide=[&]() {
             return camera.Record(g.device.Get(),g.cmd.Get(),frame.Get(),motion.Get(),w,h,request,nullptr,f5,
-                                 f5 ? other.CutFlag() : fx.flowScd.Get(), f5 ? other.StillAge() : nullptr, nullptr);
+                                 f5 ? other.CutFlag() : fx.flowScd.Get(), f5 ? other.StillAge() : nullptr, nullptr,
+                                 f5 ? nullptr : fx.flowSparse.Get());
         };
         if (i==warm && compute)
         {
