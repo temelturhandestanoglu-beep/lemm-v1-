@@ -2,7 +2,7 @@ name: SDR counters and XeFG WARP capability
 on:
   push:
     branches: [work/lemmylevni-2.1]
-    paths: ['arastirma/akis/PresentObserver.h', 'arastirma/akis/xefg_warp.cpp', 'arastirma/renk/pasif/**', '.github/workflows/renk-lab.yml']
+    paths: ['arastirma/akis/midpoints.py', 'arastirma/akis/PresentObserver.h', 'arastirma/akis/xefg_warp.cpp', 'arastirma/renk/pasif/**', '.github/workflows/renk-lab.yml']
 permissions:
   contents: read
 jobs:
@@ -44,3 +44,54 @@ jobs:
         run: |
           python -m pip install --quiet numpy==2.3.5 || exit /b 1
           python -X utf8 -I -B arastirma\renk\pasif\check.py
+  midpoint:
+    if: startsWith(github.event.head_commit.message, '[midpoint]')
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [f5, ffx64]
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Check the product SDK and use the unmodified XeFG library
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=$(git rev-parse HEAD:external/xess)
+          git init -q external/xess
+          git -C external/xess fetch -q --no-tags --depth 1 https://github.com/intel/xess.git "$rev"
+          git -C external/xess checkout -q --detach FETCH_HEAD
+          test "$(git -C external/xess rev-parse HEAD)" = "$rev"
+          echo 'ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27  external/xess/bin/libxess_fg.dll' | sha256sum -c -
+      - name: Create a context on the software adapter
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
+          arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check.exe
+          /link user32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
+      - uses: actions/download-artifact@v4
+        with:
+          name: motion-study-windows-2022
+          run-id: 49098080351
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/reference
+      - name: Compare native XeFG output to the rendered half-step
+        shell: cmd
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          python -m pip install --quiet numpy==2.3.5 || exit /b 1
+          python -X utf8 -I -B arastirma\akis\midpoints.py "%RUNNER_TEMP%\reference" external\xess\bin\check.exe "%RUNNER_TEMP%\observed" ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xefg-output-${{ matrix.engine }}
+          path: ${{ runner.temp }}/observed/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: warn
