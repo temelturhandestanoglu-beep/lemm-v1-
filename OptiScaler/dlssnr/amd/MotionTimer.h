@@ -48,6 +48,7 @@ class Timer
         if (!pending)
             return !budget.suspended;
         pending = false;
+        valid = false;
         const D3D12_RANGE read { 0, 2 * sizeof(UINT64) + (changed ? sizeof(UINT) : 0) };
         const D3D12_RANGE none { 0, 0 };
         void* p = nullptr;

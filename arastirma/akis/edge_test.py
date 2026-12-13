@@ -35,6 +35,57 @@ def compare(exe, tmp, raw, revised, images, truth):
     return rows
 
 
+def controls(runner,tmp):
+    # Known fields. Keep a good camera majority for the edge cases. Destroy
+    # the majority on the reversal pair so only a new image search can help.
+    w,h=1024,576
+    rng=np.random.default_rng(408)
+    ref=rng.integers(12,228,(h,w),dtype='u1')
+    raw=np.zeros((h,w,2),'<f2')
+    raw[64:160,64:160,0]=-400
+    raw[230:234,230:234,0]=-400
+    age=np.zeros((h//2,w//2),'u1')
+    hud=np.zeros_like(ref)
+    keys=['edge','hud','age','cut','still','reverse','unrelated']
+    expected=[]
+    with (tmp/'fixture.bin').open('wb') as out:
+        for key in keys:
+            flow=raw.copy()
+            mask=hud.copy()
+            ages=age.copy()
+            current=ref+5
+            if key=='hud': mask[64:160,64:160]=255
+            if key=='age': ages[32:80,32:80]=8
+            if key=='still': current=ref
+            if key in ('reverse','unrelated'):
+                flow[:]=rng.integers(-190,191,flow.shape,dtype='i2')
+                current=np.roll(ref,-32,axis=1) if key=='reverse' else rng.integers(12,228,ref.shape,dtype='u1')
+            for frame in (ref,current):
+                rgba=np.repeat(frame[...,None],4,axis=2)
+                rgba[...,3]=255
+                for plane in (rgba,flow,ages,mask,np.array([key=='cut',0],'<u4')):
+                    plane.tofile(out)
+            expected.append(flow)
+    subprocess.run([runner,tmp,str(w),str(h),str(2*len(keys)),'fixture'],check=True,timeout=180)
+    with (tmp/'checked.bin').open('rb') as src:
+        for key,flow in zip(keys,expected):
+            revised=np.fromfile(src,'<f2',flow.size).reshape(flow.shape)
+            model=np.fromfile(src,'<f4',12)
+            n=int(np.fromfile(src,'<u8',1)[0])
+            changed=np.any(revised!=flow,axis=2)
+            print('CONTROL',key,'counter',n,'observed',int(changed.sum()),'support',float(model[10]),
+                  'source',int(model[11]),flush=True)
+            assert n==changed.sum() and np.isfinite(revised).all()
+            if key=='edge':
+                assert n==92*92 and changed[66:158,66:158].all() and not changed[230:234,230:234].any()
+            elif key=='reverse':
+                assert model[11]==2 and model[10]>=.55 and n>0
+                delta=np.linalg.norm(revised[changed].astype('f')-[32,0],axis=1)
+                assert np.percentile(delta,99)<1.5
+            else:
+                assert n==0
+
+
 def test(exe):
     images,truth=lab.prepare('materials')
     results={}
@@ -43,6 +94,7 @@ def test(exe):
         with TemporaryDirectory() as d:
             tmp=Path(d)
             runner=build.build(tmp, portable=portable, edge=True)
+            if not portable: controls(runner,tmp)
             with (tmp/'input.bin').open('wb') as out:
                 for im in images:
                     rgba=np.repeat(im[...,None],4,axis=2)

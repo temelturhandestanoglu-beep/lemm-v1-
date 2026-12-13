@@ -1,6 +1,7 @@
 // GPL-3.0. Experimental XeFG-only guide, recorded on the existing graphics list.
 #pragma once
 #include "MotionRepair.h"
+#include <algorithm>
 #include <EdgeFit.h>
 #include <EdgeSearch.h>
 #include <EdgeRefit.h>
@@ -14,7 +15,7 @@ class EdgeGuide
     ComPtr<ID3D12RootSignature> root;
     ComPtr<ID3D12PipelineState> fit, search, refit, vote, select;
     ComPtr<ID3D12DescriptorHeap> heap;
-    ComPtr<ID3D12Resource> previous, votes, counter;
+    ComPtr<ID3D12Resource> previous, votes, counter, heldHud;
     Window window;
     Timer timer;
     Budget budget;
@@ -81,17 +82,21 @@ class EdgeGuide
         };
         constexpr auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         constexpr auto common = D3D12_RESOURCE_STATE_COMMON;
-        if (!alloc(model, write)) return false;
+        if (!alloc(model, write))
+            return false;
         rd.Width = 256;
-        if (!alloc(counter, write)) return false;
+        if (!alloc(counter, write))
+            return false;
         rd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
         rd.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
         rd.Width = width = w;
         rd.Height = height = h;
         rd.Format = DXGI_FORMAT_R8_UINT;
-        if (!alloc(votes, common)) return false;
+        if (!alloc(votes, common))
+            return false;
         rd.Format = DXGI_FORMAT_R16G16_FLOAT;
-        if (!alloc(output, common)) return false;
+        if (!alloc(output, common))
+            return false;
         rd.Format = format = colour->GetDesc().Format;
         rd.Flags = D3D12_RESOURCE_FLAG_NONE;
         return alloc(previous, common);
@@ -109,10 +114,12 @@ class EdgeGuide
     // Only called after the owner's normal submission fence. No extra signal, poll or wait.
     bool Finished()
     {
-        if (!timer.Pending()) return false;
+        heldHud.Reset();
+        if (!timer.Pending())
+            return false;
         double ms = 0;
         UINT pixels = 0;
-        timer.Consume(budget, &ms, &pixels);
+        timer.Consume(budget, &ms, warm ? nullptr : &pixels);
         if (!warm && timer.Valid())
         {
             ++frames;
@@ -163,7 +170,8 @@ class EdgeGuide
         constexpr auto src = D3D12_RESOURCE_STATE_COPY_SOURCE;
         constexpr auto dst = D3D12_RESOURCE_STATE_COPY_DEST;
         warm = !window.Advance(request);
-        if (queue) timer.Begin(list);
+        if (queue)
+            timer.Begin(list);
         if (!warm)
         {
             auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
@@ -182,6 +190,7 @@ class EdgeGuide
             srv(previous.Get(), format);
             srv(age, DXGI_FORMAT_R8_UINT);
             srv(scene, DXGI_FORMAT_R32_UINT);
+            heldHud = hud;
             srv(hud, DXGI_FORMAT_R16_FLOAT);
             srv(votes.Get(), DXGI_FORMAT_R8_UINT);
             device->CreateUnorderedAccessView(output.Get(), nullptr, nullptr, cpu);
@@ -190,15 +199,22 @@ class EdgeGuide
             Move(list, previous.Get(), common, read);
             Move(list, output.Get(), common, write);
             Move(list, votes.Get(), common, write);
-            if (!f5) Move(list, scene, common, read);
+            if (!f5)
+                Move(list, scene, common, read);
             ID3D12DescriptorHeap* heaps[] = { heap.Get() };
             list->SetDescriptorHeaps(1, heaps);
             list->SetComputeRootSignature(root.Get());
             list->SetComputeRootDescriptorTable(0, heap->GetGPUDescriptorHandleForHeapStart());
             list->SetComputeRootUnorderedAccessView(1, model->GetGPUVirtualAddress());
             list->SetComputeRootUnorderedAccessView(2, counter->GetGPUVirtualAddress());
-            struct Params { UINT w, h, reset; float focal; UINT engine, age, mask, pad; };
-            const Params params { w, h, UINT(initial), .8211851f*w, UINT(f5), UINT(age!=nullptr), UINT(hud!=nullptr), 0 };
+            struct Params
+            {
+                UINT w, h, reset;
+                float focal;
+                UINT engine, age, mask, pad;
+            };
+            const Params params { w, h, UINT(initial), .8211851f * w, UINT(f5),
+                                  UINT(age != nullptr), UINT(hud != nullptr), 0 };
             list->SetComputeRoot32BitConstants(3, 8, &params, 0);
             D3D12_RESOURCE_BARRIER sync {};
             sync.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
@@ -211,13 +227,14 @@ class EdgeGuide
             run(search.Get(), 576);
             run(refit.Get(), 1);
             list->SetPipelineState(vote.Get());
-            list->Dispatch((w+7)/8, (h+7)/8, 1);
+            list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
             Move(list, votes.Get(), write, read);
             list->SetPipelineState(select.Get());
-            list->Dispatch((w+7)/8, (h+7)/8, 1);
+            list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
             Move(list, votes.Get(), read, common);
             Move(list, output.Get(), write, common);
-            if (!f5) Move(list, scene, read, common);
+            if (!f5)
+                Move(list, scene, read, common);
             Move(list, previous.Get(), read, common);
             list->ResourceBarrier(1, &sync);
         }

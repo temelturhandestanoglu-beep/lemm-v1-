@@ -800,12 +800,12 @@ struct Context
             TimedOut("on the previous frame");
             return false;
         }
+        heldBack.Reset();
         if (repair.Finished() && (repair.frames <= 5 || repair.frames % 60 == 0 || repair.Suspended() ||
                                   !request.Allowed() || request.menu))
             LOG_INFO("LemmyEdge active=1 engine={} frames={} pixels_changed={} gpu_avg_ms={:.4f} gpu_max_ms={:.4f}",
                      lastUsedF5 ? "F5" : "FidelityFX", repair.frames, repair.changed,
                      repair.totalMs / double(repair.frames), repair.maxMs);
-        heldBack.Reset();
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
         koruma->FrameFinished(directory);

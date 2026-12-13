@@ -10,6 +10,7 @@
 #undef LOG_WARN
 #ifdef TEST_EDGE_GUIDE
 #include "OptiScaler/dlssnr/amd/EdgeGuide.h"
+#include "edge_fixture.h"
 #else
 #include "GpuCamera.h"
 #endif
@@ -44,6 +45,9 @@ try
     Check(g.device->CreateCommandList(0, qd.Type, g.allocator.Get(), nullptr, IID_PPV_ARGS(&g.cmd)), "list");
     Check(g.cmd->Close(), "init");
     Check(g.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&g.fence)), "fence");
+#ifdef TEST_EDGE_GUIDE
+    if (std::string(argv[5])=="fixture") return EdgeFixture(g,dir,w,h,count);
+#endif
     auto frame = g.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM);
     auto motion = g.Texture(w, h, DXGI_FORMAT_R16G16_FLOAT);
     auto desc = frame->GetDesc();

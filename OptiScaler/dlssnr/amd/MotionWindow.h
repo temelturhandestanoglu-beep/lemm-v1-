@@ -4,6 +4,11 @@
 
 namespace LemmyMotion
 {
+inline bool FixedCount(unsigned n, bool edge)
+{
+    return edge ? n >= 1 && n <= 5 : n == 2 || n == 3;
+}
+
 struct Request
 {
     unsigned generated = 0;
@@ -12,12 +17,13 @@ struct Request
     bool menu = false;
     bool edge = false;
 
-    bool Allowed() const { return (edge ? generated >= 1 && generated <= 5 : (generated == 2 || generated == 3)) && (epoch & 1) && chain; }
+    bool Allowed() const { return FixedCount(generated, edge) && (epoch & 1) && chain; }
 };
 
-inline bool Eligible(bool enabled, bool bridge, bool xe, bool active, bool dynamic, unsigned current, int requested, bool edge = false)
+inline bool Eligible(bool enabled, bool bridge, bool xe, bool active, bool dynamic, unsigned current, int requested,
+                     bool edge = false)
 {
-    return enabled && bridge && xe && active && !dynamic && (edge ? current >= 1 && current <= 5 : (current == 2 || current == 3)) &&
+    return enabled && bridge && xe && active && !dynamic && FixedCount(current, edge) &&
            requested == static_cast<int>(current);
 }
 
