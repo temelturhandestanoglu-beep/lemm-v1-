@@ -1920,3 +1920,6 @@
 { "version unknown", "sürüm bilinmiyor" },
 { "{} is not available and can't fallback", "{} kullanılamıyor ve geri dönüş yapılamıyor" },
 { "{} is not available.\nFalling back to {}.", "{} kullanılamıyor.\nYerine {} kullanılıyor." },
+{ "Adaptive black level (experimental)", "Sahneye göre siyah seviyesini koru (deneysel)" },
+{ "Both options require 8-bit SDR without upscaling. Skipped when Frame Reuse can delay the output.", "İki seçenek de ölçekleme olmadan 8 bit SDR görüntülerde çalışır. Frame Reuse görüntüyü geciktirebiliyorsa ikisi de devre dışı kalır." },
+{ "Recover highlights and colour (experimental)", "Parlak bölgeleri ve renkleri geri kazan (deneysel)" },

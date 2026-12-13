@@ -45,7 +45,7 @@ def generate(tmp):
     (tmp/'product.h').write_text('\n'.join(parts),encoding='utf-8')
 
 
-def build(tmp, portable=False, edge=False):
+def build(tmp, portable=False, edge=False, lab_guide=None):
     from reduction import temporary_sdk
     source=temporary_sdk(SDK,tmp) if portable else SDK
     generate(tmp)
@@ -69,6 +69,13 @@ def build(tmp, portable=False, edge=False):
     if edge:
         subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',ROOT/'tools/gen-edge-guide.ps1',
                         '-OutputDirectory',tmp],check=True)
+        if lab_guide is not None:
+            # A second, private bench. Leave product sources and the control executable unchanged.
+            shader = tmp/'candidate.hlsl'
+            shader.write_text(lab_guide, encoding='utf-8')
+            for entry in ('Fit', 'Search', 'Refit', 'Vote', 'Select'):
+                subprocess.run([dxc, '-T', 'cs_6_2', '-O3', '-Ges', '-E', entry, '-Fh',
+                                tmp/('Edge'+entry+'.h'), '-Vn', 'g_edge'+entry, shader], check=True)
         flags.append('/DTEST_EDGE_GUIDE')
     legacy = OPTI/'legacy_motion/motion'
     files = [HERE/'dispatch.cpp',AMD/'F5Flow.cpp']+[legacy/(s+'_Dx12.cpp') for s in ['OpticalFlow','SceneCut','TrustMask']]

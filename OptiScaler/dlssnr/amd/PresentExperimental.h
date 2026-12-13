@@ -16,6 +16,7 @@
 #include <Logger.h>
 #include "GoruntuKoruma.h"
 #include "PassiveSdr.h"
+#include "SceneSdr.h"
 #include "GameProbe.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
@@ -1170,6 +1171,25 @@ struct Context
                 guard.shadow = cfg.LemmyGuardShadow.value_or_default();
                 guard.halo = cfg.LemmyGuardHalo.value_or_default();
                 guard.fine = cfg.LemmyGuardFine.value_or_default();
+                if (mochizuki && (cfg.LemmyAdaptiveBlack.value_or_default() || cfg.LemmyLightColour.value_or_default()))
+                {
+                    using namespace DlssNr::Backend;
+                    const LemmySdr::ScenePath path { IsTarget(),
+                                                     State::Instance().currentFeature != nullptr,
+                                                     MochizukiPlacementNow() == MochizukiPlace::Present,
+                                                     cfg.LemmyGameTest.value_or_default(),
+                                                     cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u,
+                                                     in.terminalImage,
+                                                     cfg.MochizukiFrameReuse.value_or_default(),
+                                                     cfg.MochizukiFrameReuseMode.value_or_default(),
+                                                     cfg.MochizukiRenoPassesMode.value_or_default(),
+                                                     cfg.MochizukiRenoFastMethod.value_or_default() };
+                    if (path.Allowed())
+                    {
+                        guard.adaptiveBlack = cfg.LemmyAdaptiveBlack.value_or_default();
+                        guard.lightColour = cfg.LemmyLightColour.value_or_default();
+                    }
+                }
             }
             try
             {
@@ -1214,6 +1234,8 @@ struct Context
                               << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
                               << " dither=" << guard.dither << " temporal=" << guard.temporal
                               << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
+                        if (guard.Scene())
+                            label << " adaptiveBlack=" << guard.adaptiveBlack << " lightColour=" << guard.lightColour;
                         if (test)
                             label << " sid=" << Game213::trial.id << " part=" << Game213::trial.part
                                   << " trial_mode=" << Game213::trial.Mode() << " t_ms=" << Game213::trial.stats.ms;

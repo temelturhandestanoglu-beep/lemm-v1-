@@ -500,6 +500,8 @@ class Config
     CustomOptional<float> LemmyHudGuard { 0.0f };
     CustomOptional<bool> LemmyGuardTemporal { false };
     CustomOptional<bool> LemmyGuardShadow { false };
+    CustomOptional<bool> LemmyAdaptiveBlack { false };
+    CustomOptional<bool> LemmyLightColour { false };
     CustomOptional<bool> LemmyGuardHalo { false };
     CustomOptional<bool> LemmyGuardFine { false };
     CustomOptional<bool> LemmyPassiveSdr { false };

@@ -688,6 +688,8 @@ bool Config::Reload(std::filesystem::path iniPath)
             LemmyHudGuard.set_from_config(readFloat("DlssNr", "LemmyHudGuard"));
             LemmyGuardTemporal.set_from_config(readBool("DlssNr", "LemmyGuardTemporal"));
             LemmyGuardShadow.set_from_config(readBool("DlssNr", "LemmyGuardShadow"));
+            LemmyAdaptiveBlack.set_from_config(readBool("DlssNr", "LemmyAdaptiveBlack"));
+            LemmyLightColour.set_from_config(readBool("DlssNr", "LemmyLightColour"));
             LemmyGuardHalo.set_from_config(readBool("DlssNr", "LemmyGuardHalo"));
             LemmyGuardFine.set_from_config(readBool("DlssNr", "LemmyGuardFine"));
             LemmyPassiveSdr.set_from_config(readBool("DlssNr", "LemmyPassiveSdr"));
@@ -2117,6 +2119,10 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->LemmyGuardTemporal.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardShadow",
                      GetBoolValue(Instance()->LemmyGuardShadow.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyAdaptiveBlack",
+                     GetBoolValue(Instance()->LemmyAdaptiveBlack.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyLightColour",
+                     GetBoolValue(Instance()->LemmyLightColour.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardFine", GetBoolValue(Instance()->LemmyGuardFine.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyPassiveSdr", GetBoolValue(Instance()->LemmyPassiveSdr.value_for_config()).c_str());

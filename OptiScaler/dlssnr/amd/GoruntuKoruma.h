@@ -141,6 +141,43 @@ groupshared float gS[256];
   }
   e=saturate(e+clamp(correction,-2./255,2./255));
  }
+#ifdef LEMMY_SCENE_SDR
+ // Require a coherent low-frequency shift in the current pair. No temporal feedback.
+ if(flags&1536){
+  const float3 luma=float3(.2126,.7152,.0722);
+  float3 avgF=0,avgA=0,lo=f,hi=f;
+  [unroll]for(int j=-1;j<=1;++j)[unroll]for(int i=-1;i<=1;++i){
+   int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
+   float3 u=frame.Load(int3(q,0)).rgb;
+   float3 v=answer.Load(int3(q,0)).rgb;
+   avgF+=u;avgA+=v;lo=min(lo,u);hi=max(hi,u);
+  }
+  avgF/=9;avgA/=9;
+  float3 span=hi-lo;
+  float uniformity=1-smoothstep(12./255,36./255,max(span.r,max(span.g,span.b)));
+  float y=dot(f,luma),z=dot(e,luma);
+  float drift=dot(avgF-avgA,luma),delta=y-z;
+  // Do not undo detail that differs from the neighborhood, or overshoot after older guards.
+  float support=uniformity*(1-smoothstep(2./255,7./255,abs(dot(f-a.rgb,luma)-drift)));
+  float cap=0;
+  if(flags&512)cap=(1-smoothstep(18./255,60./255,y))*5./255;
+  if((flags&1024)&&delta>0)cap+=smoothstep(155./255,210./255,y)*10./255;
+  float stepY=sign(delta)*min(min(abs(delta),max(0,sign(delta)*drift-.5/255))*.72,cap)*support;
+  float down=min(e.r,min(e.g,e.b)),up=1-max(e.r,max(e.g,e.b));
+  e+=clamp(stepY,-down,up);
+  if(flags&1024){
+   // Recover only lost chroma in the same hue direction. Limit the vector as a whole to fit RGB.
+   float3 src=f-y,now=e-dot(e,luma);
+   float3 localF=avgF-dot(avgF,luma),localA=avgA-dot(avgA,luma);
+   float loss=min(length(src)-length(now),length(localF)-length(localA));
+   float agree=dot(src,now)/max(length(src)*length(now),1e-6);
+   float gain=uniformity*smoothstep(.88,.98,agree)*smoothstep(18./255,48./255,y);
+   float3 d=now/max(length(now),1e-5)*(min(7./255,.55*max(0,loss-1./255))*gain);
+   float3 room=max(0,lerp(e,1-e,step(0,d)))/max(abs(d),1e-6);
+   e+=d*min(1,min(room.x,min(room.y,room.z)));
+  }
+ }
+#endif
  // Filter only unchanged neighborhoods. Never feed dither into the next frame.
  if(flags&256){
   if(!(flags&8)){
@@ -172,13 +209,18 @@ class GoruntuKoruma
     {
         float tone = 0, colour = 0, hud = 0;
         bool dither = false, temporal = false, shadow = false, halo = false, fine = false;
-        bool Any() const { return tone > 0 || colour > 0 || hud > 0 || dither || temporal || shadow || halo; }
+        bool adaptiveBlack = false, lightColour = false;
+        bool Scene() const { return adaptiveBlack || lightColour; }
+        bool Any() const
+        {
+            return tone > 0 || colour > 0 || hud > 0 || dither || temporal || shadow || halo || Scene();
+        }
     };
 
   private:
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, blocks8, shares, apply;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, blocks8, shares, apply, sceneApply;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], answerCopy, history[2];
     Settings last {};
@@ -238,11 +280,12 @@ class GoruntuKoruma
         Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, kRead, nullptr, IID_PPV_ARGS(&r)));
         return r;
     }
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> Compile(const char* entry, const char* name)
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> Compile(const char* entry, const char* name, bool scene = false)
     {
         Microsoft::WRL::ComPtr<ID3DBlob> b, e;
-        const HRESULT hr = D3DCompile(GoruntuKorumaShader, sizeof(GoruntuKorumaShader), name, nullptr, nullptr, entry,
-                                      "cs_5_0", 0, 0, &b, &e);
+        const D3D_SHADER_MACRO defines[] = { { "LEMMY_SCENE_SDR", "1" }, { nullptr, nullptr } };
+        const HRESULT hr = D3DCompile(GoruntuKorumaShader, sizeof(GoruntuKorumaShader), name, scene ? defines : nullptr,
+                                      nullptr, entry, "cs_5_0", 0, 0, &b, &e);
         if (FAILED(hr))
             throw std::runtime_error(std::string("Lemmylevni image guard shader ") + entry + ": " +
                                      (e ? static_cast<const char*>(e->GetBufferPointer()) : "error"));
@@ -537,6 +580,8 @@ class GoruntuKoruma
         {
             if (!pipeline())
                 Build();
+            if (s.Scene() && !sceneApply)
+                sceneApply = Compile("Apply", "Lemmylevni image guard: scene SDR", true);
             ReleaseHistory(s.hud > 0 || s.temporal || dump, s.temporal);
             if (!dump)
                 answerCopy.Reset();
@@ -579,6 +624,7 @@ class GoruntuKoruma
         const bool hudOn = s.hud > 0 || s.temporal || dump;
         const bool hudReset = invalid.exchange(false) || !hudHistory || reset || last.temporal != s.temporal ||
                               last.tone != s.tone || last.colour != s.colour || last.hud != s.hud ||
+                              last.adaptiveBlack != s.adaptiveBlack || last.lightColour != s.lightColour ||
                               last.shadow != s.shadow || last.halo != s.halo || last.dither != s.dither;
         last = s;
         hudHistory = hudOn;
@@ -632,7 +678,8 @@ class GoruntuKoruma
         // A frame pair only reads: the guard's own parts stay as the settings have them.
         const UINT flags = (s.tone > 0 || s.colour > 0 ? 1u : 0u) | (s.dither ? 2u : 0u) | (hudOn ? 4u : 0u) |
                            (hudOn && hudReset ? 8u : 0u) | (dump ? 16u : 0u) | (bits10 ? 32u : 0u) |
-                           (s.shadow ? 64u : 0u) | (s.halo ? 128u : 0u) | (s.temporal ? 256u : 0u);
+                           (s.shadow ? 64u : 0u) | (s.halo ? 128u : 0u) | (s.temporal ? 256u : 0u) |
+                           (s.adaptiveBlack ? 512u : 0u) | (s.lightColour ? 1024u : 0u);
         struct
         {
             UINT w, h, bw, bh;
@@ -678,7 +725,7 @@ class GoruntuKoruma
             Barrier(c, answerCopy.Get(), kRead, write);
         if (nextHistory)
             Barrier(c, nextHistory, kRead, write);
-        c->SetPipelineState(apply.Get());
+        c->SetPipelineState(s.Scene() ? sceneApply.Get() : apply.Get());
         c->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
         if (nextHistory)
             Barrier(c, nextHistory, write, kRead);

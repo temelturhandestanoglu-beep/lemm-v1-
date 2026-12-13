@@ -9,7 +9,7 @@ from zipfile import ZipFile, is_zipfile
 
 STAGES = ('in', 'nr', 'out')
 BANDS = ('p0.1', 'p1', 'dark', 'mid', 'bright', 'Y', 'C', 'dE', 'hue')
-GUARDS = ('tone','colour','hud','dither','temporal','shadow','halo','fine')
+GUARDS = ('tone','colour','hud','dither','temporal','shadow','halo','fine','adaptiveBlack','lightColour')
 TOKEN = re.compile(r'([a-zA-Z0-9_.]+)=([^\s\]]+)')
 EVENT = re.compile(r'Lemmy(Test|SDR) (.*)')
 LABELS = {'A':'kapalı', 'B':'HUD', 'C':'hareket', 'D':'birlikte'}

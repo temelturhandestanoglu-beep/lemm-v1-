@@ -253,6 +253,20 @@ static void GoruntuKorumaControls(Config* config)
     bool shadowGuard = config->LemmyGuardShadow.value_or_default();
     if (ImGui::Checkbox("Protect shadow detail (SDR)", &shadowGuard))
         config->LemmyGuardShadow = shadowGuard;
+    if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
+        AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
+        DlssNr::Backend::MochizukiPlacementNow() != DlssNr::Backend::MochizukiPlace::Present)
+    {
+        ImGui::BeginDisabled(config->LemmyGameTest.value_or_default());
+        bool black = config->LemmyAdaptiveBlack.value_or_default();
+        if (ImGui::Checkbox("Adaptive black level (experimental)", &black))
+            config->LemmyAdaptiveBlack = black;
+        bool light = config->LemmyLightColour.value_or_default();
+        if (ImGui::Checkbox("Recover highlights and colour (experimental)", &light))
+            config->LemmyLightColour = light;
+        ImGui::EndDisabled();
+        HelpMarker("Both options require 8-bit SDR without upscaling. Skipped when Frame Reuse can delay the output.");
+    }
     bool haloGuard = config->LemmyGuardHalo.value_or_default();
     if (ImGui::Checkbox("Reduce edge halos (SDR)", &haloGuard))
         config->LemmyGuardHalo = haloGuard;
