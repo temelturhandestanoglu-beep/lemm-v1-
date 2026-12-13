@@ -39,6 +39,10 @@ Her oturum ayrı değerlendirilir. Sekiz bölümün her birinde 165 saniye etkin
 - Oyunun otomatik 3× seçimi iki ara kare demektir. Dinamik çarpanlar ve açıkça seçilen sayı ile etkin sayının uyuşmadığı kareler hareket düzeltmesinin dışında kalır. Yazılım sürücüsünde 3× denetimi sentetik sayaçla yapılır. SDK ile gerçek WARP sunumu 2× ile sınırlıdır.
 - Testte SDR takvimi beş etkin saniyelik ısınmadan sonra başlar, 30 saniyede bir ilerler. `sdr_read` tamamlanan GPU okumalarını sayar. Test dışı pasif ölçümün ilk 15 saniyelik beklemesi ve 180 saniyelik aralığı korunur.
 
+## Önceki pasif SDR kayıtları
+
+`python arastirma/renk/pasif/review.py --recover-shadows OptiScaler.log` yalnız önceki ölçümlerdeki belirli sayaç hatasının etkisini tahmin eder. Girişe göre sınıflanan piksel sayıları üç aşamada aynı olmalıdır. Araç, 255 üstündeki hatalı ortalama ile bildirilen gölge sayısının çarpımını girişteki geçerli gölge sayısına böler. Diğer iki bölgenin sayıları eşit olmalı, toplam sayı ve her aşamanın ağırlıklı ortalaması bağımsız parlaklık sayacıyla uyuşmalıdır. Tolerans, beş basamakla yazılan veride 0,00002 SDR düzeyidir. Tahminler `recovered=shadow` ile ayrı tutulur. Varsayılan çözümleme ve kör oyun karşılaştırması bozuk örnekleri dışarıda bırakır.
+
 ## İlk 2.1.3 paketinin laboratuvar kapsamı
 
 - [XeFG karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49143078470) 1440p ve 2160p malzeme sahnesinde FidelityFX ve F5 kullanır. 2× WARP üzerinde 4×9 sunumun RGBA özeti 2.1.2 kontrolüyle aynı çıktı. Açma ve kapatma denemelerinde yalnız 3 numaralı ara kare değişti.

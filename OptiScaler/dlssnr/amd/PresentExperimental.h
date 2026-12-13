@@ -176,10 +176,15 @@ struct Context
             LemmySdr::SdrMeter::Sample values {};
             if (meter->Collect(fence.Get(), meter->ticket, values))
             {
+                const auto line = meter->Line(values);
                 if (Game213::trial.On() && meterPart == Game213::trial.part)
                     ++Game213::trial.stats.sdrRead;
-                LOG_INFO("{}", meter->Line(values));
+                LOG_INFO("{}", line);
             }
+        }
+        catch (const std::domain_error& e)
+        {
+            LOG_WARN("LemmySDR dropped sample: {}", e.what());
         }
         catch (const std::exception& e)
         {

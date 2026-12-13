@@ -49,6 +49,12 @@ def build(work):
             if (meter.timer.Due(now+179999,true) || !meter.timer.Due(now+180000,true)) return 25;
             meter.stage = (1u<<26) | (1u<<24) | (1u<<14) | (2u<<15) | (4u<<17) | (3u<<9) | 2u;
             auto line = meter.Line(dataBlock);
+            auto broken = dataBlock;
+            ++broken[SdrMeter::stride+262];
+            try { meter.Line(broken); return 32; } catch (const std::domain_error&) {}
+            broken = dataBlock;
+            ++broken[SdrMeter::stride*2+261];
+            try { meter.Line(broken); return 33; } catch (const std::domain_error&) {}
             if (line.find("passes=2 ") == std::string::npos || line.find("preprocess=0 curve=-1 frameReuse=1 mode=2 cycle=4") == std::string::npos ||
                 line.find(char(10)) != std::string::npos || (i == 0 && line.find("p1=12 Y=12.00000") == std::string::npos)) return 30;
             if (i == 0) std::puts(line.c_str());
@@ -101,6 +107,7 @@ def check_sample(path, src, nr, w, h, i, frame):
     src = src[y, x, :3].astype("f8") / 255
     a = ref.lab(ref.s2l(src))
     light = np.array([.2126, .7152, .0722])
+    base_y = src @ light * 255
     labels = []
     for label, rgb, bins in zip(["in","nr","out"], [src, nr[y,x,:3]/255, frame[y,x,:3].astype("f8").clip(0,1)], raw):
         assert bins[:256].sum() == count and bins[267] == 0
@@ -108,6 +115,12 @@ def check_sample(path, src, nr, w, h, i, frame):
         assert int(bins[262])+int(bins[269])+int(bins[271]) == count
         assert np.array_equal(bins[[262,269,271]],raw[0,[262,269,271]])
         assert abs(sum(int(bins[j]) for j in (261,268,270))/(256*count)-v.mean()) < .005
+        # Rounding at an exact threshold can vary between CPU and GPU.
+        if np.all(np.abs(base_y-32)>.001) and np.all(np.abs(base_y-192)>.001):
+            for mask,j in ((base_y<=32,261),((base_y>32)&(base_y<192),268),(base_y>=192,270)):
+                assert int(bins[j+1])==int(mask.sum())
+                if mask.any():
+                    assert abs(float(bins[j])/(256*mask.sum())-v[mask].mean())<.005
         mean = bins[256] / (256*count)
         assert abs(mean-v.mean()) < .005, (label,mean,v.mean())
         b = ref.lab(ref.s2l(rgb))
@@ -199,6 +212,7 @@ def trial(exe, work, w, h, n, bgra=False):
 
 
 if __name__ == "__main__":
+    subprocess.run([sys.executable,'-B',str(HERE/'test_bands.py')],check=True)
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp)
         exe=build(work)

@@ -69,6 +69,10 @@ def test(work):
     r=review.review(broken)
     assert r['bad_rows']==6 and r['incomplete_sdr'][0]['part']==1 and r['invalid'][0]['part']==4
     assert r['sessions']['42']['modes']['A']['colour']['dark']['guard']=='kapalı'
+    bad_band=work/'damaged-bands.log'
+    bad_band.write_text(fixture().replace('dark=14 darkN=200','dark=1400 darkN=2'),encoding='utf-8')
+    damaged=review.review(bad_band)
+    assert damaged['bad_rows']==42 and not damaged['sessions']['42']['modes']['B']['colour']
     json.dumps(report,allow_nan=False)
     print('PASS partial input, bad sample, disabled guard and no valid denominator')
 

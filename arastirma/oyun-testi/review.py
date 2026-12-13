@@ -149,6 +149,16 @@ def review(path):
                 stages={a:dict(TOKEN.findall(b)) for a,b in re.findall(r'(in|nr|out)\[([^\]]+)\]',line)}
                 if not all(s in stages and number(stages[s]['n'])>0 for s in STAGES): raise ValueError()
                 if not 5000<=number(cfg['t_ms'])<=165500: continue
+                # Membership comes from the input, even if the neural output is much brighter.
+                for band in ('dark','mid','bright'):
+                    counts=[number(stages[s][band+'N']) for s in STAGES]
+                    if len(set(counts))!=1 or counts[0]<0 or not counts[0].is_integer(): raise ValueError()
+                    for s in STAGES:
+                        value=number(stages[s][band])
+                        if not (0<=value<=255 if counts[0] else value==-1): raise ValueError()
+                for s in STAGES:
+                    if sum(number(stages[s][b+'N']) for b in ('dark','mid','bright'))!=number(stages[s]['n']):
+                        raise ValueError()
                 for k in GUARDS:
                     if k in cfg and cfg[k] not in ('true','false'): number(cfg[k])
                 group['samples'].append((cfg,stages))

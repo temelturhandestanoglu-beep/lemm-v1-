@@ -14,7 +14,43 @@ FIELDS = ('engine','model','apply','optimized','size','foveated','style','styleG
           'tone','colour','hud','dither','temporal','shadow','halo','fine','runtimeSettings')
 
 
-def parse(line):
+def validate_bands(frames, recover):
+    # Older samples only contain the shadow band. They cannot be reconstructed.
+    if not any('midN' in a or 'brightN' in a for a in frames):
+        if any(a['dark']>255 for a in frames):
+            raise ValueError('invalid shadow')
+        return False
+    ref=frames[0]
+    recovered=False
+    for a in frames:
+        for k in ('n','darkN','midN','brightN'):
+            if not 0<=a[k]<=a['n'] or not a[k].is_integer():
+                raise ValueError('invalid count')
+        for k in ('n','midN','brightN'):
+            if a[k]!=ref[k]:
+                raise ValueError('different sampling grid')
+        if a['darkN']!=ref['darkN']:
+            # Admit a legacy estimate only when the original count is complete and
+            # the weighted band sums corroborate the independently logged mean.
+            if not recover or not a['darkN'] or not ref['darkN'] or a['dark']<=255:
+                raise ValueError('ambiguous shadow')
+            a['dark']=a['dark']*a['darkN']/ref['darkN']
+            a['darkN']=ref['darkN']
+            recovered=True
+        if a['darkN']+a['midN']+a['brightN']!=a['n']:
+            raise ValueError('incomplete bands')
+        total=0.
+        for name in ('dark','mid','bright'):
+            n=a[name+'N']
+            if (n and not 0<=a[name]<=255) or (not n and a[name]!=-1):
+                raise ValueError('invalid band')
+            total+=a[name]*n
+        if abs(total/a['n']-a['Y'])>0.00002:
+            raise ValueError('inconsistent luminance')
+    return recovered
+
+
+def parse(line,recover_shadows=False):
     if 'LemmySDR v=' not in line:
         return None
     match = STAGES.fullmatch(line[line.index('LemmySDR v='):].strip())
@@ -36,6 +72,8 @@ def parse(line):
             if not 0 <= a[count] <= a['n'] or (a[count] == 0) != (a[label] < 0):
                 raise ValueError('invalid denominator')
         frames.append(a)
+    if validate_bands(frames,recover_shadows):
+        key+=(('recovered','shadow'),)
     for name in ('n','darkN','edgeN','rampN'):
         if len({a[name] for a in frames}) != 1:
             raise ValueError('inconsistent samples')
@@ -54,17 +92,18 @@ def parse(line):
     return key, result
 
 
-def review(lines):
+def review(lines,recover_shadows=False):
     groups = defaultdict(list)
-    bad = 0
+    bad = recovered = 0
     for line in lines:
         try:
-            sample = parse(line)
+            sample = parse(line,recover_shadows)
         except (KeyError,ValueError):
             bad += 1
             continue
         if sample:
             groups[sample[0]].append(sample[1])
+            recovered+=('recovered','shadow') in sample[0]
     out = []
     for key, samples in groups.items():
         summary = {}
@@ -72,10 +111,12 @@ def review(lines):
             data = [x[metric] for x in samples if metric in x]
             summary[metric] = {'n':len(data),'median':round(statistics.median(data),5)}
         out.append({'settings':dict(key),'frames':len(samples),'summary':summary})
-    return {'invalid_rows':bad,'groups':out}
+    return {'invalid_rows':bad,'recovered_rows':recovered,'groups':out}
 
 
 if __name__ == '__main__':
+    recover='--recover-shadows' in sys.argv[1:]
     for name in sys.argv[1:]:
+        if name=='--recover-shadows': continue
         with Path(name).open(encoding='utf-8-sig',errors='replace') as stream:
-            print(json.dumps(review(stream), indent=2))
+            print(json.dumps(review(stream,recover), indent=2))

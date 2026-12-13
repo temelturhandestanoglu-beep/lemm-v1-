@@ -55,7 +55,12 @@ class SdrMeter
             for (UINT j = 0; j < 256; ++j)
                 n += a[j];
             if (!n || n > 36864 || a[267])
-                throw std::runtime_error("invalid SDR histogram");
+                throw std::domain_error("invalid SDR histogram");
+            // The three bands are a partition by source luminance. Every tap uses the
+            // same denominator and each fixed-point sum must reconcile exactly.
+            if (uint64_t(a[262]) + a[269] + a[271] != n || uint64_t(a[261]) + a[268] + a[270] != a[256] ||
+                a[261] > 65280ull * a[262] || a[268] > 65280ull * a[269] || a[270] > 65280ull * a[271])
+                throw std::domain_error("inconsistent SDR bands");
             auto percentile = [&](UINT divisor)
             {
                 UINT acc = 0;
@@ -172,14 +177,15 @@ void count(uint offset, float3 rgb, float3 original, float baseY, float leftY, f
         InterlockedAdd(stats[offset+259], (uint)round(degrees(angle)*256));
         InterlockedAdd(stats[offset+260], 1u);
     }
+    // Only source luminance determines membership. Count each sample once.
     if (baseY <= 32) {
         InterlockedAdd(stats[offset+261], (uint)round(y*256));
-        InterlockedAdd(stats[offset+262], 1u);
+        if (offset == 0) InterlockedAdd(stats[262], 1u);
     }
     else {
         uint band=baseY<192 ? 268 : 270;
         InterlockedAdd(stats[offset+band], (uint)round(y*256));
-        InterlockedAdd(stats[offset+band+1],1u);
+        if (offset == 0) InterlockedAdd(stats[band+1],1u);
     }
     if (hi-lo > 40) {
         float excess = max(0,max(lo-y,y-hi));
@@ -312,6 +318,10 @@ void Meter(uint3 tid : SV_DispatchThreadID)
         Check(readback->Map(0, &range, &data), "meter read");
         std::memcpy(out.data(), data, bytes);
         readback->Unmap(0, &none);
+        // Preserve the original sample layout for the log and reference tests.
+        for (UINT i = 1; i < 3; ++i)
+            for (UINT k : { 262u, 269u, 271u })
+                out[stride * i + k] = out[k];
         timer.pending = false;
         return true;
     }

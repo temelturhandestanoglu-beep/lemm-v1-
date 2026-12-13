@@ -134,7 +134,7 @@ jobs:
           cat > notes.md <<EOF
           **World at War · 32 bit DX9 · Ölçüm düzeltmesi**
 
-          Otomatik 3× seçiminde hareket düzeltmesinin devreye girmesini engelleyen kontrol düzeltildi. Kör testte renk okuma zamanını bölüm saati belirler. 15 saniyede bir ara kayıt alınır. Scroll Lock satırında o karede hangi katmanların uygulandığı da yazılır. Gerçek kartta görüntü kalitesine etkisi bilinmiyor.
+          Otomatik 3× seçiminde hareket düzeltmesinin devreye girmesini engelleyen kontrol düzeltildi. Kör testte renk okuma zamanını bölüm saati belirler. SDR ölçümünde üç aşama aynı gölge, orta ton ve parlak piksel sayılarını kullanır. Tutarsız örnekler karşılaştırmaya girmez. 15 saniyede bir ara kayıt alınır. Scroll Lock satırında o karede hangi katmanların uygulandığı da yazılır. Gerçek kartta görüntü kalitesine etkisi bilinmiyor.
 
           ZIP'i oyun klasörü dışında açın. KUR.bat ile CoDWaW.exe dosyasını seçin. Oyun içi test modu sorusuna E deyin. Pasif SDR ölçümü de açılır. Kamerayı çevirip başlama bildirimini bekleyin.
 
