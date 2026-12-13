@@ -1,0 +1,70 @@
+"""Extract exact product methods at build time. Do not patch the engine, SDK or H1."""
+from pathlib import Path
+import subprocess
+import xml.etree.ElementTree as ET
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+OPTI = ROOT/'OptiScaler'
+AMD = OPTI/'dlssnr/amd'
+SDK = ROOT/'external/FidelityFX-SDK-v2'
+
+
+def cut(s, start, end):
+    begin = s.index(start)
+    return s[begin:s.index(end, begin)]
+
+
+def generate(tmp):
+    p = (AMD/'PresentExperimental.h').read_text(encoding='utf-8-sig')
+    w = (ROOT/'tests/motion/warp.cpp').read_text(encoding='utf-8-sig')
+    # The copy shader, pipeline layout, resource states, 6-frame warm-up,
+    # scene hold, pyramid and densification are those used by RecordFlow(false).
+    parts = [w[:w.index('int main(')],
+             cut(p, '#define ffxGetCommandListDX12', 'namespace AmdPresentExperimental')
+             .replace('../../../external/', 'external/'),
+             'namespace Extracted {',
+             cut(p, 'inline void Check(HRESULT', '// The backbuffers'),
+             cut(p, 'inline void Transition(', 'struct Context'),
+             """struct Flow {
+    ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12GraphicsCommandList> cmd;
+    ComPtr<ID3D12Resource> input, depth, motion;
+    ComPtr<ID3D12RootSignature> root;
+    ComPtr<ID3D12PipelineState> pipeline;
+    DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    UINT width, height;
+""",
+             cut(p, '    FfxOpticalflowContext flowContext', '    // Lemmylevni 2.0: F5'),
+             '    void Setup(ID3D12Device* d) {',
+             cut(p, '        D3D12_DESCRIPTOR_RANGE ranges[2]', '    ComPtr<ID3D12Resource> Texture('),
+             cut(p, '    ComPtr<ID3D12Resource> Texture(', '    // openfg-dump'),
+             cut(p, '    bool RecordFlow(bool realDepth)', '    // Lemmylevni 2.0: the motion engine asked'),
+             '    ~Flow() { if (flowCreated) OptiFfxOpticalflowContextDestroy(&flowContext); } }; }']
+    (tmp/'product.h').write_text('\n'.join(parts),encoding='utf-8')
+
+
+def build(tmp):
+    generate(tmp)
+    project = ET.parse(OPTI/'OptiScaler.vcxproj')
+    target, = [el for el in project.iter() if el.tag.endswith('}ClCompile')
+               and 'FidelityFX-SDK-v2\\' in el.get('Include', '') and 'ffx_opticalflow.cpp' in el.get('Include', '')]
+    def split(raw):
+        return [x.replace('$(ProjectDir)', str(OPTI)+'\\').replace('$(IntDir)',str(tmp)+'\\')
+                for x in raw.split(';') if x and not x.startswith('%(')]
+    sdk_files = split(target.get('Include'))
+    inc = ['/I'+s for s in split(target.find('{*}AdditionalIncludeDirectories').text)]
+    defs = ['/D'+s for s in split(target.find('{*}PreprocessorDefinitions').text)]
+    assert len(sdk_files)==7 and all(Path(f).is_file() for f in sdk_files)
+    subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',ROOT/'tools/gen_ffx_opticalflow.ps1',
+                    '-SdkDirectory',SDK,'-OutputDirectory',tmp/'ffx-of'],check=True)
+    flags = ['cl','/nologo','/O2','/MD','/DNDEBUG','/std:c++20','/EHsc','/bigobj','/utf-8','/W2','/c']
+    subprocess.run(flags+inc+defs+sdk_files,cwd=tmp,check=True)
+    legacy = OPTI/'legacy_motion/motion'
+    files = [HERE/'dispatch.cpp',AMD/'F5Flow.cpp']+[legacy/(s+'_Dx12.cpp') for s in ['OpticalFlow','SceneCut','TrustMask']]
+    subprocess.run(flags+inc+['/DNOMINMAX','/I'+str(ROOT),'/I'+str(tmp),'/I'+str(ROOT/'tests/motion')]+files,
+                   cwd=tmp,check=True)
+    exe = tmp/'bench.exe'
+    subprocess.run(['link','/nologo','/OUT:'+str(exe),*sorted(tmp.glob('*.obj')),'d3d12.lib','dxgi.lib',
+                    'dxguid.lib','d3dcompiler.lib','ole32.lib','user32.lib','advapi32.lib'],cwd=tmp,check=True)
+    return exe

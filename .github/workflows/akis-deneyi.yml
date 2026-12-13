@@ -1,0 +1,53 @@
+name: Offline motion comparison
+on:
+  push:
+    branches: [work/lemmylevni-2.1]
+    paths: ['arastirma/akis/**', '.github/workflows/akis-deneyi.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: startsWith(github.event.head_commit.message, '[akis]')
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Check out the two SDK revisions pinned by the product
+        shell: bash
+        run: |
+          git submodule update --init --depth 1 external/FidelityFX-SDK-v2 external/FidelityFX-SDK
+          git submodule status external/FidelityFX-SDK-v2 external/FidelityFX-SDK
+      - name: Build the product motion paths and run on WARP
+        shell: cmd
+        run: |
+          python -m pip install --quiet numpy==2.3.5 || exit /b 1
+          python -X utf8 -I -B arastirma\akis\run.py "%RUNNER_TEMP%\motion-study"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-study
+          path: |
+            ${{ runner.temp }}/motion-study/*.npz
+            !${{ runner.temp }}/motion-study/*1440.npz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: turn1440
+          path: ${{ runner.temp }}/motion-study/*-turn1440.npz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pass1440
+          path: ${{ runner.temp }}/motion-study/*-pass1440.npz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: warn

@@ -1,0 +1,127 @@
+// GPL-3.0. Test only. Engine output is sampled after the entire command list has run.
+#include <memory>
+#include <cmath>
+#include <cstring>
+#include <algorithm>
+#include <stdexcept>
+#include <format>
+#define LOG_WARN(...) std::fprintf(stderr, "%s\n", std::format(__VA_ARGS__).c_str())
+#include "product.h"
+#undef LOG_WARN
+
+int main(int argc, char** argv)
+try
+{
+    if (argc != 6)
+        return 2;
+    const std::string dir = argv[1];
+    const UINT w = std::atoi(argv[2]), h = std::atoi(argv[3]), count = std::atoi(argv[4]);
+    const bool f5 = std::string(argv[5]) == "f5";
+    Gpu g;
+    ComPtr<IDXGIFactory4> factory;
+    ComPtr<IDXGIAdapter> warp;
+    Check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)), "factory");
+    Check(factory->EnumWarpAdapter(IID_PPV_ARGS(&warp)), "warp");
+    Check(D3D12CreateDevice(warp.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&g.device)), "device");
+    D3D12_COMMAND_QUEUE_DESC qd {};
+    qd.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
+    Check(g.device->CreateCommandQueue(&qd, IID_PPV_ARGS(&g.queue)), "queue");
+    Check(g.device->CreateCommandAllocator(qd.Type, IID_PPV_ARGS(&g.allocator)), "allocator");
+    Check(g.device->CreateCommandList(0, qd.Type, g.allocator.Get(), nullptr, IID_PPV_ARGS(&g.cmd)), "list");
+    Check(g.cmd->Close(), "init");
+    Check(g.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&g.fence)), "fence");
+    auto frame = g.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM);
+    auto motion = g.Texture(w, h, DXGI_FORMAT_R16G16_FLOAT);
+    auto desc = frame->GetDesc();
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT in {}, out {};
+    UINT64 bytes = 0;
+    g.device->GetCopyableFootprints(&desc, 0, 1, 0, &in, nullptr, nullptr, &bytes);
+    auto md = motion->GetDesc();
+    g.device->GetCopyableFootprints(&md, 0, 1, 0, &out, nullptr, nullptr, nullptr);
+    auto upload = g.Buffer(bytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
+    auto exportData = g.Buffer(bytes, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
+    const auto sr = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    auto engine = std::make_unique<Extracted::Flow>();
+    auto& fx = *engine;
+    fx.width = w; fx.height = h;
+    fx.input = frame; fx.motion = motion; fx.device = g.device; fx.cmd = g.cmd;
+    AmdPresentExperimental::F5Flow other;
+    if (f5)
+    {
+        if (!other.Init(g.device.Get())) throw std::runtime_error(other.Error());
+    }
+    else
+    {
+        fx.Setup(g.device.Get());
+        fx.depth = fx.Texture(DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_NONE);
+        if (!fx.FlowReady()) throw std::runtime_error("FidelityFX failed to initialize");
+    }
+    std::ifstream src(dir + "/input.bin", std::ios::binary);
+    std::ofstream dst(dir + "/motion.bin", std::ios::binary);
+    std::vector<unsigned char> rgba(size_t(w)*h*4);
+    constexpr UINT warm = 6;
+    for (UINT i = 0; i < count + warm; ++i)
+    {
+        if ((!i || i > warm) && !src.read(reinterpret_cast<char*>(rgba.data()), rgba.size()))
+            throw std::runtime_error("missing input");
+        unsigned char* p = nullptr;
+        Check(upload->Map(0, nullptr, reinterpret_cast<void**>(&p)), "upload");
+        for (UINT y = 0; y < h; ++y)
+            std::memcpy(p + size_t(y)*in.Footprint.RowPitch, rgba.data() + size_t(y)*w*4, w*4);
+        upload->Unmap(0, nullptr);
+        Check(g.allocator->Reset(), "allocator reset");
+        Check(g.cmd->Reset(g.allocator.Get(), nullptr), "list reset");
+        if (i)
+            Barrier(g.cmd.Get(), frame.Get(), sr, D3D12_RESOURCE_STATE_COPY_DEST);
+        else
+            Barrier(g.cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_COPY_DEST, sr);
+        D3D12_TEXTURE_COPY_LOCATION a {}, b {};
+        a.pResource = frame.Get();
+        b.pResource = upload.Get();
+        b.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        b.PlacedFootprint = in;
+        g.cmd->CopyTextureRegion(&a, 0, 0, 0, &b, nullptr);
+        Barrier(g.cmd.Get(), frame.Get(), D3D12_RESOURCE_STATE_COPY_DEST, sr);
+        bool valid, cut;
+        if (f5)
+        {
+            cut = other.ReadSceneCut();
+            valid = other.Record(g.cmd.Get(), frame.Get(), desc.Format, nullptr, false, motion.Get(), w, h, {});
+            if (other.Failed()) throw std::runtime_error(other.Error());
+        }
+        else
+        {
+            valid = fx.RecordFlow(false);
+            cut = fx.ReadSceneCut();
+            fx.QueueSceneCut();
+        }
+        if (i >= warm && !valid) throw std::runtime_error("missing motion after warm-up");
+        if (i >= warm)
+        {
+            Barrier(g.cmd.Get(), motion.Get(), sr, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            a.pResource = motion.Get();
+            b.pResource = exportData.Get();
+            b.PlacedFootprint = out;
+            g.cmd->CopyTextureRegion(&b, 0, 0, 0, &a, nullptr);
+            Barrier(g.cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, sr);
+        }
+        Check(g.cmd->Close(), "close");
+        ID3D12CommandList* lists[] = {g.cmd.Get()};
+        g.queue->ExecuteCommandLists(1, lists);
+        g.Wait();
+        Check(g.device->GetDeviceRemovedReason(), "device lost");
+        if (i < warm) continue;
+        Check(exportData->Map(0, nullptr, reinterpret_cast<void**>(&p)), "export");
+        for (UINT y = 0; y < h; ++y)
+            dst.write(reinterpret_cast<char*>(p + size_t(y)*out.Footprint.RowPitch), w*4);
+        exportData->Unmap(0, nullptr);
+        if (!dst) throw std::runtime_error("output write");
+        std::printf("%s %u cut=%d\n", argv[5], i-warm, int(cut));
+    }
+    return 0;
+}
+catch (const std::exception& e)
+{
+    std::fprintf(stderr, "study: %s\n", e.what());
+    return 10;
+}
