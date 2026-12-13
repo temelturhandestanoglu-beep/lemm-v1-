@@ -137,7 +137,8 @@ jobs:
         with:
           name: open-runtimes
           path: ${{ runner.temp }}/open-runtimes/
-          retention-days: 7
+          # The owner's publish workflow reuses this artifact: keep it as long as the build artifact.
+          retention-days: 30
 
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
@@ -352,6 +353,7 @@ jobs:
             dist/Lemmylevni-2.1.3.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
+          retention-days: 30
 
   # The full installer: the CI package plus the two Mochizuki models taken byte for byte from the previous full
   # installer (2.0.6 Stable Base draft), audited against it and installed by the Turkish installer. The models never go
