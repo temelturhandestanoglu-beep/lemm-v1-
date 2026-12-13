@@ -8,7 +8,7 @@
   - 64-bit oyun: OpenNR'nin kendi kurulumu (Setup.ps1, İngilizce) açılır.
   Üzerine yazılan her dosya önce oyun klasöründeki Lemmylevni-yedek-<tarih> klasörüne kopyalanır. Kurulan dosyaların
   listesi OptiScaler64\Lemmylevni-kurulum.txt (64-bit kurulumda oyun klasörü) dosyasına yazılır; KALDIR.bat onu
-  kullanır. Mevcut OptiScaler.ini korunur; yalnız seçtiğiniz NR motoru yazılır.
+  kullanır. Mevcut OptiScaler.ini korunur; seçtiğiniz NR motoru ve isteğe bağlı renk ölçümü yazılır.
   NeuralHub (danielblnc) dosyalarının hiçbiri pakette yoktur ve hiçbirine dokunulmaz.
 #>
 [CmdletBinding()]
@@ -21,6 +21,7 @@ param(
     [string]$Motor = '',
     [string]$NvngxDlssg = '',
     [string]$NvngxDlss = '',
+    [ValidateSet('ac','kapat','koru')][string]$Olcum,
     [switch]$KareKaydi,
     [switch]$Sessiz
 )
@@ -154,13 +155,6 @@ $MochizukiModels = @{
     'dlssnr.bin' = '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd'
     'dlssnr-small.bin' = '7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33'
 }
-foreach ($ad in $MochizukiModels.Keys) {
-    $model = Join-Path $paket "dlssnr-amd\$ad"
-    if (-not (Test-Path -LiteralPath $model -PathType Leaf) -or (Sha256 $model) -ne $MochizukiModels[$ad]) {
-        Hata "Mochizuki modeli eksik veya bozuk: $ad. ZIP'in tamamını yeniden çıkarın."
-    }
-}
-
 # --- Oyun klasörü ve exe ---
 if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) {
     if ($Sessiz) { Hata 'Sessiz kurulumda -OyunKlasoru gerekir.' }
@@ -189,6 +183,21 @@ if ($Exe) {
 $makine = PeMakine $exeYol
 if ($makine -ne 0x14c -and $makine -ne 0x8664) { Hata "Exe okunamadı: $exeYol" }
 Yaz ('Oyun: {0} ({1})' -f (Split-Path -Leaf $exeYol), $(if ($makine -eq 0x14c) { '32-bit' } else { '64-bit' })) 'Green'
+
+# Check both model hashes before writing anything, also for upgrades without bundled models.
+$guncelleme = Test-Path -LiteralPath (Join-Path $paket 'GUNCELLEME.txt') -PathType Leaf
+$modelKoku = if ($makine -eq 0x14c) { Join-Path $oyun 'OptiScaler64' } else { $oyun }
+foreach ($ad in $MochizukiModels.Keys) {
+    $model = Join-Path $paket "dlssnr-amd\$ad"
+    if ($guncelleme) {
+        if (Test-Path -LiteralPath $model) { Hata 'Güncelleme dosyalarını boş bir klasöre çıkarın.' }
+        $model = Join-Path $modelKoku "dlssnr-amd\$ad"
+    }
+    if (-not (Test-Path -LiteralPath $model -PathType Leaf) -or (Sha256 $model) -ne $MochizukiModels[$ad]) {
+        if ($guncelleme) { Hata "Kurulu Mochizuki modeli bulunamadı veya farklı ($ad). Mevcut Lemmylevni kurulumunun olduğu oyun klasörünü seçin." }
+        Hata "Mochizuki modeli eksik veya bozuk: $ad. ZIP'in tamamını yeniden çıkarın."
+    }
+}
 
 $tarih = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $yedek = Join-Path $oyun "Lemmylevni-yedek-$tarih"
@@ -274,6 +283,28 @@ function MotorSec([string]$mevcut) {
     return @('daniel010', 'koru', 'mochizuki')[$n - 1]
 }
 
+function RenkOlcumu([string]$yol, [string]$onceki) {
+    $sec = $Olcum
+    if (-not $sec) {
+        $n = Sec 'Pasif SDR renk ölçümü (ölçeklemesiz 8 bit SDR, görüntü kaydetmez)' @('Kapalı', 'Aç ve OptiScaler.log dosyasına yaz') $(if ($onceki -eq 'true') { 2 } else { 1 })
+        $sec = @('kapat', 'ac')[$n - 1]
+        if ($Sessiz) { $sec = 'koru' }
+    }
+    if ($sec -eq 'koru') {
+        if ($onceki -notin @('true', 'false')) { return }
+        $sec = if ($onceki -eq 'true') { 'ac' } else { 'kapat' }
+    }
+    $deger = if ($sec -eq 'ac') { 'true' } else { 'false' }
+    IniYaz $yol 'DlssNr' ([ordered]@{ LemmyPassiveSdr = $deger })
+    if ($sec -eq 'ac') {
+        $duzey = IniOku $yol 'Log' 'LogLevel'
+        $log = [ordered]@{ LogToFile = 'true' }
+        if ($duzey -notin @('0', '1', '2', 'auto')) { $log['LogLevel'] = '2' }
+        IniYaz $yol 'Log' $log
+        Yaz 'Pasif renk ölçümü açık. Normal oynayın. Ölçümler OptiScaler.log içinde LemmySDR adıyla görünür.' 'Green'
+    }
+}
+
 if ($makine -eq 0x8664) {
     # --- 64-bit: OpenNR'nin kurulumu ---
     Yaz ''
@@ -281,6 +312,7 @@ if ($makine -eq 0x8664) {
     Yaz '  - Proxy için dxgi.dll önerilir (Enter).'
     Yaz '  - "Enter number" sorularında numarayı yazıp Enter''a basın.'
     $ini = Join-Path $oyun 'OptiScaler.ini'
+    $oncekiOlcum = IniOku $ini 'DlssNr' 'LemmyPassiveSdr'
     $oncekiMotor = IniOku $ini 'DlssNr' 'NrBackend'
     $secim = MotorSec $oncekiMotor
     $setup = Join-Path $paket 'Setup.ps1'
@@ -293,6 +325,7 @@ if ($makine -eq 0x8664) {
     } elseif ($oncekiMotor) {
         IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $oncekiMotor })
     }
+    RenkOlcumu $ini $oncekiOlcum
     # Kullanıcının NVIDIA dosyaları. Oyunun kendi nvngx_dlssg.dll'ine dokunulmaz; KALDIR yalnız bu listedekini,
     # özeti tutuyorsa siler.
     if ($nvDlssg -or $nvDlss) {
@@ -405,6 +438,7 @@ if ($yeniIni) {
 } else {
     Yaz 'Mevcut OptiScaler64\OptiScaler.ini korundu.' 'Green'
 }
+RenkOlcumu $ini (IniOku $ini 'DlssNr' 'LemmyPassiveSdr')
 $secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })
 if ($secim -in @('daniel010', 'mochizuki')) {
     IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })

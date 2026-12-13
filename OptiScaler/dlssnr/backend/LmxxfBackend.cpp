@@ -670,9 +670,11 @@ bool LmxxfBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
 }
 
 void LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
-                                  ExecFn exec)
+                                  ExecFn exec, uint32_t* sdrFrame)
 {
     std::lock_guard lock(jobMutex);
+    if (sdrFrame)
+        *sdrFrame = 0;
     const auto run = [&](ID3D12CommandList* list)
     {
         if (exec)
@@ -681,6 +683,7 @@ void LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
             q->ExecuteCommandLists(1, &list);
     };
     run(producer);
+    bool success = false;
     if (pendingJobInfo.job)
     {
         // The network waits for the producer on this queue and the consumer waits for the network; a failed enqueue
@@ -691,8 +694,18 @@ void LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
             api->table.GetLastError(err, sizeof err);
             SetStatus((std::string("lmxxf: EnqueueHip failed: ") + err).c_str());
         }
+        else
+            success = true;
     }
     run(consumer);
+    // This session's submission, not the menu's cached status from half a second ago.
+    if (success && sdrFrame && api->getInfo && !Lmxxf())
+    {
+        MochizukiNrInfo info {};
+        info.struct_size = sizeof info;
+        if (api->getInfo(session, &info) == LMXXF_NR_OK && info.struct_size >= sizeof info && !info.failed)
+            *sdrFrame = info.sdr_frame;
+    }
     if (pendingJobInfo.job)
         api->table.Retire(session, pendingJobInfo.job);
     pendingJobInfo = {};

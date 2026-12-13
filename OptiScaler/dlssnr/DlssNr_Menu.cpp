@@ -219,6 +219,12 @@ static void GoruntuKorumaControls(Config* config)
         if (ImGui::SliderFloat(label, &value, 0.f, 1.f, "%.2f"))
             option = value;
     };
+    bool meter = config->LemmyPassiveSdr.value_or_default();
+    if (ImGui::Checkbox("Passive SDR measurement", &meter))
+        config->LemmyPassiveSdr = meter;
+    HelpMarker("8-bit SDR without upscaling. Logs numbers every 3 minutes, no screenshots.");
+    if (meter && (!config->LogToFile.value_or_default() || config->LogLevel.value_or_default() > 2))
+        ImGui::TextUnformatted("Enable file logging at Info level for SDR measurements.");
     slider("Tone fidelity", config->LemmyToneFidelity);
     HelpMarker("Puts back the game's own black level and brightness balance where NR moved them, over areas of"
                "\nabout 16 pixels. NR's fine detail and edges stay. 0 off, 1 the game's tone. After NR, before"

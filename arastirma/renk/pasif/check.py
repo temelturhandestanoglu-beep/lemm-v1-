@@ -20,7 +20,7 @@ def build(work):
         assert text.count(anchor) == 1
         text = text.replace(anchor, extra + "\n" + anchor)
 
-    insert("int main(int argc", '#include "meter.h"')
+    insert("int main(int argc", '#include "../OptiScaler/dlssnr/amd/PassiveSdr.h"\nusing LemmySdr::SdrMeter;')
     insert("    Gpu g;", """
     SdrMeter meter;
     if (meter.timer.Due(0,true)) return 21;
@@ -30,7 +30,7 @@ def build(work):
     insert("        const auto resultState =", """
         const UINT64 now = UINT64(i)*180000;
         auto tap = [&](bool sdr) {
-            return meter.Record(g, now, w, h, frame.Get(), answer.Get(), result, sdr, L"sdr.hlsl");
+            return meter.Record(g.device.Get(), g.cmd.Get(), now, w, h, frame.Get(), answer.Get(), result, sdr);
         };
         if (tap(false) || tap(true) != meter.timer.enabled || tap(true)) return 22;
         if (meter.Collect(g.fence.Get(),g.value+1,dataBlock)) return 23;
@@ -39,6 +39,11 @@ def build(work):
         if (meter.Collect(g.fence.Get(),g.value,dataBlock) != meter.timer.enabled) return 24;
         if (meter.timer.enabled) {
             if (meter.timer.Due(now+179999,true) || !meter.timer.Due(now+180000,true)) return 25;
+            meter.stage = (1u<<26) | (1u<<24) | (1u<<14) | (2u<<15) | (4u<<17) | (3u<<9) | 2u;
+            auto line = meter.Line(dataBlock);
+            if (line.find("passes=2 ") == std::string::npos || line.find("preprocess=0 curve=-1 frameReuse=1 mode=2 cycle=4") == std::string::npos ||
+                line.find(char(10)) != std::string::npos || (i == 0 && line.find("p1=12 Y=12.00000") == std::string::npos)) return 30;
+            if (i == 0) std::puts(line.c_str());
             std::ofstream counters(dir+"/sample-"+name+".bin",std::ios::binary);
             counters.write(reinterpret_cast<const char*>(dataBlock.data()),sizeof(dataBlock));
             if (!counters) return 26;
@@ -47,7 +52,7 @@ def build(work):
     # If the guard is off, its output aliases the answer; no extra texture should be needed.
     insert("    Check(g.cmd->Close(), \"Close\");\n    std::printf", """
     if (meter.timer.enabled) {
-        if (!meter.Record(g,UINT64(frames)*180000,w,h,frame.Get(),answer.Get(),answer.Get(),true,L"sdr.hlsl")) return 27;
+        if (!meter.Record(g.device.Get(), g.cmd.Get(),UINT64(frames)*180000,w,h,frame.Get(),answer.Get(),answer.Get(),true)) return 27;
         Check(g.cmd->Close(),"Close alias");
         ID3D12CommandList* lists[] = {g.cmd.Get()};
         g.queue->ExecuteCommandLists(1,lists);

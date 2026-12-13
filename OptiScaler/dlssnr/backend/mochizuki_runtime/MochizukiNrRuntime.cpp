@@ -2520,7 +2520,7 @@ struct Session
     std::atomic<bool> infoBuilding { false };
     std::atomic<uint32_t> infoModelWidth { 0 }, infoModelHeight { 0 }, infoFrameWidth { 0 }, infoFrameHeight { 0 },
         infoMaxPasses { 0 }, infoPasses { 1 }, motionRefused { 0 }, dispatches { 0 }, infoReno { 0 },
-        infoExperimental { 0 }, infoOptimized { 0 };
+        infoExperimental { 0 }, infoOptimized { 0 }, infoSdrFrame { 0 };
     std::atomic<float> infoBuildSeconds { 0 };
     std::atomic<float> infoPrepEv { NAN };
     std::atomic<float> infoWhite { 1.f };
@@ -4850,6 +4850,8 @@ struct Session
             if (nm.raw)
                 runtime->set_style_grade(job.styleGrade);
         };
+        bool completed = false;
+        uint32_t late = 0;
         if (reuse)
         {
             auto result =
@@ -4867,12 +4869,29 @@ struct Session
                               },
                               {});
             runtime->set_history_strength(job.history);
+            completed = result.completed;
+            late = result.shown_late;
             if (!result.ok)
                 resetPending = true;
         }
         else
             runtime->reno->record(c, sf, network);
         dispatches.store(calls, std::memory_order_relaxed);
+        // Publish one consistent observation of the selected stage, even during a background rebuild.
+        const uint32_t cycle = nr::frame_reuse::mode_uni(rs.frame_reuse_mode) ? rs.frame_reuse_frames + 1u : 2u;
+        const bool apply = rs.nr_enabled && job.controls.enabled && job.controls.apply_model;
+        bool styled = rs.style != 0;
+        for (uint32_t k = 1; k < std::min(count, 4u); ++k)
+            styled |= !rs.pass_follow[k - 1] && rs.pass_style[k - 1] != 0;
+        const uint32_t bits =
+            (count & 31u) | ((rs.style & 3u) << 5) | (uint32_t(sf.style_grade) << 7) |
+            (uint32_t(sf.preprocess.active()) << 8) | ((uint32_t(sf.preprocess.curve) & 7u) << 9) |
+            (uint32_t(runtime->network() == nr::NetworkModel::SmallFp8) << 12) |
+            (uint32_t(runtime->optimized() || runtime->small_fp8_optimized()) << 13) |
+            (uint32_t(reuse != nullptr) << 14) | ((rs.frame_reuse_mode & 3u) << 15) |
+            ((cycle & 15u) << 17) | (uint32_t(completed) << 21) | (std::min(late, 3u) << 22) |
+            (uint32_t(apply) << 24) | (uint32_t(styled) << 25) | (1u << 26);
+        infoSdrFrame.store(bits, std::memory_order_relaxed);
         return consumed;
     }
 
@@ -5996,14 +6015,16 @@ static_assert(offsetof(MochizukiNrInfo, reserved0) == 44 && offsetof(MochizukiNr
               offsetof(MochizukiNrInfo, preprocess_ev) == 324 && offsetof(MochizukiNrInfo, white_point) == 328 &&
               offsetof(MochizukiNrInfo, build_stage) == 332 && offsetof(MochizukiNrInfo, build_total) == 340 &&
               offsetof(MochizukiNrInfo, renodx_effective) == 344 && offsetof(MochizukiNrInfo, network) == 348 &&
-              offsetof(MochizukiNrInfo, rdna2_int8) == 360 && sizeof(MochizukiNrInfo) == 368);
+              offsetof(MochizukiNrInfo, rdna2_int8) == 360 && offsetof(MochizukiNrInfo, sdr_frame) == 364 &&
+              sizeof(MochizukiNrInfo) == 368);
 
 // The bytes GetInfo writes into a struct of `size` bytes: the whole fields that fit, never part of one, and never
 // Info's tail padding. A host that appends a field there (sizeof does not grow) then sees struct_size end before it.
 size_t InfoBytes(size_t size)
 {
     constexpr size_t ends[] = {
-        offsetof(MochizukiNrInfo, rdna2_int8) + sizeof(MochizukiNrInfo::rdna2_int8), // the last field
+        offsetof(MochizukiNrInfo, sdr_frame) + sizeof(MochizukiNrInfo::sdr_frame),
+        offsetof(MochizukiNrInfo, sdr_frame),
         offsetof(MochizukiNrInfo, rdna2_int8),
         offsetof(MochizukiNrInfo, optimized),
         offsetof(MochizukiNrInfo, experimental),
@@ -6074,6 +6095,7 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         info.preprocess_ev = s->infoPrepEv;
         info.white_point = s->infoWhite;
         info.renodx_effective = s->infoReno;
+        info.sdr_frame = info.renodx_effective ? s->infoSdrFrame.load(std::memory_order_relaxed) : 0;
         info.network = s->vk.arch == nr::Arch::rdna2   ? 3u
                        : s->vk.arch == nr::Arch::rdna3 ? (s->vk.rdna3Aco ? 2u : 1u)
                                                        : 0u;

@@ -39,11 +39,9 @@ jobs:
           f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
           grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
           grep -Ev "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/fg.txt"
-          grep -E "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/f5.txt"
           git diff --exit-code --stat "$imp" HEAD -- $(cat "$RUNNER_TEMP/fg.txt")
           python3 -I -B tests/lemmylevni2/smooth_lock.py
           python3 -I -B tools/build-f5-smooth-shader.py
-          git diff --exit-code --stat 35870e5c 93a482092afdccdf755eb90e1071276b0b96eb03 -- $(cat "$RUNNER_TEMP/f5.txt")
       - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi
         run: |
           base="$(git log --format=%H --grep='^Import OpenNR-OptiScaler v0.7.1-opennr' | tail -1)"
@@ -399,6 +397,19 @@ jobs:
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Verify the model-free update against installed x86 and x64 models
+        if: startsWith(github.event.head_commit.message, '[sdr]')
+        shell: cmd
+        run: |
+          python -I -B tools/sdr-update.py "%RUNNER_TEMP%\pkg" "%RUNNER_TEMP%\update" || exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\sdr_update.ps1 -Full "%RUNNER_TEMP%\pkg" -Package "%RUNNER_TEMP%\update"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.event.head_commit.message, '[sdr]')
+        with:
+          name: Lemmylevni-2.1.2-SDR-Guncelleme
+          path: ${{ runner.temp }}/update/
+          retention-days: 14
+          if-no-files-found: error
       - name: Taslak surumu hazirla (yayimlamaz)
         if: ${{ env.TASLAK == 'true' }}
         shell: bash

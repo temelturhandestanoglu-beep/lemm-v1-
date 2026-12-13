@@ -15,6 +15,7 @@
 #include <State.h>
 #include <Logger.h>
 #include "GoruntuKoruma.h"
+#include "PassiveSdr.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
 #include <d3d10.h>
@@ -145,6 +146,37 @@ struct Context
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
     // Lemmylevni 2.1 image guard and frame pairs (GoruntuKoruma.h), after the stabilizer.
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
+    std::unique_ptr<LemmySdr::SdrMeter> meter;
+    bool meterFailed = false;
+
+    void MeterBegin()
+    {
+        // The owner has already retired its previous command list. No wait, signal or full-frame copy here.
+        if (!Config::Instance()->LemmyPassiveSdr.value_or_default())
+        {
+            meter.reset();
+            meterFailed = false;
+            return;
+        }
+        if (!meter || meterFailed || !meter->timer.pending)
+            return;
+        if (!meter->ticket) // Command list never submitted.
+        {
+            meter->timer.pending = false;
+            return;
+        }
+        try
+        {
+            LemmySdr::SdrMeter::Sample values {};
+            if (meter->Collect(fence.Get(), meter->ticket, values))
+                LOG_INFO("{}", meter->Line(values));
+        }
+        catch (const std::exception& e)
+        {
+            meterFailed = true;
+            LOG_WARN("LemmySDR disabled: {}", e.what());
+        }
+    }
     // Foveated NR ([DlssNr] Foveation): the runtime gets a warped copy of the frame and its answer is put back on the
     // full one. The grid is made every frame from the settings; a new one restarts the history.
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
@@ -285,6 +317,7 @@ struct Context
         mochizuki.reset();
         stabilizer.reset();
         koruma.reset();
+        meter.reset();
         foveation.reset();
         neuralTimer.reset();
         return true;
@@ -771,6 +804,7 @@ struct Context
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
         koruma->FrameFinished(directory);
+        MeterBegin();
         if (serial >= retiredUntil)
         {
             retired[0].Reset();
@@ -1041,6 +1075,8 @@ struct Context
         }
         if (modified && foveated)
             result = foveation->Unwarp(cmd.Get(), f, result);
+        auto* const nrAnswer = result;
+        bool sampling = false;
         if (modified)
         {
             const auto now = GetTickCount64();
@@ -1100,6 +1136,44 @@ struct Context
                     LOG_ERROR("Lemmylevni image guard off: {}", e.what());
                 reported = true;
             }
+            if (!meterFailed && cfg.LemmyPassiveSdr.value_or_default() &&
+                (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM))
+            {
+                try
+                {
+                    const auto tick = GetTickCount64();
+                    if (!meter)
+                    {
+                        meter = std::make_unique<LemmySdr::SdrMeter>();
+                        meter->Create(device.Get());
+                        meter->timer.enabled = true;
+                        meter->timer.deadline = tick + 15000;
+                    }
+                    if (meter->timer.Due(tick, !f.reset))
+                    {
+                        std::ostringstream label;
+                        label.imbue(std::locale::classic());
+                        label << "engine=" << (mochizuki ? "mochizuki" : daniel010 ? "daniel010" : "amd")
+                              << " size=" << width << "x" << height << " foveated=" << foveated
+                              << " stable=" << (mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
+                                                         : cfg.AmdStabilizerStrength.has_value()
+                                                           ? cfg.AmdStabilizerStrength.value_or_default() : .8f)
+                              << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
+                              << " dither=" << guard.dither << " temporal=" << guard.temporal
+                              << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
+                        meter->settings = label.str();
+                        sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height,
+                                                 input.Get(), nrAnswer, result, true);
+                        if (!sampling)
+                            meter->timer.deadline = tick + 180000;
+                    }
+                }
+                catch (const std::exception& e)
+                {
+                    meterFailed = true;
+                    LOG_WARN("LemmySDR disabled: {}", e.what());
+                }
+            }
         }
         else
             koruma->Idle();
@@ -1130,7 +1204,8 @@ struct Context
         if (!pipelined)
             heldBack = back;
         if (producer)
-            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get());
+            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr,
+                                      sampling ? &meter->stage : nullptr);
         else
             queue->ExecuteCommandLists(1, lists);
         if (backend)
@@ -1139,6 +1214,8 @@ struct Context
             backend->Submitted(queue.Get(), 1, lists);
         }
         Check(queue->Signal(fence.Get(), ++serial));
+        if (sampling)
+            meter->ticket = serial;
         if (!dumpDir.empty())
             DumpWrite(dumpDir);
         if (!pipelined)
