@@ -25,7 +25,7 @@ SILAH_ESIK = 0.1   # World at War kaydında silah 0.015 civarında, dünya 0.9 �
 
 def yukle(klasor):
     kareler = sorted(Path(klasor).glob('kare-*.png'))
-    return [np.asarray(Image.open(k), dtype=np.float32) / 255.0 for k in kareler]
+    return [np.asarray(Image.open(k).convert('L'), dtype=np.float32) / 255.0 for k in kareler]
 
 
 def derinlik_yukle(klasor, h, w):
@@ -67,18 +67,22 @@ def main():
     if '--fov' in sys.argv:
         fov = float(sys.argv[sys.argv.index('--fov') + 1])
     kareler = yukle(klasor)
+    if len(kareler) < 2:
+        raise ValueError("At least two captured frames are required")
     h, w = kareler[0].shape
-    n.H, n.W = h - h % (n.BS * 4), w - w % (n.BS * 4)
+    # The pyramid pads incomplete coarse levels. Preserve 720p and 272p.
+    n.H, n.W = h - h % n.BS, w - w % n.BS
     derinlikler = derinlik_yukle(klasor, h, w)
+    if derinlikler is not None and len(derinlikler) != len(kareler):
+        raise ValueError("Missing color or depth frame")
     kareler = [k[:n.H, :n.W] for k in kareler]
     if derinlikler is not None:
         derinlikler = [d[:n.H, :n.W] for d in derinlikler]
     n.DERINLIKSIZ = derinlikler is None
     print('derinlik:', 'var (tam yöntem)' if derinlikler is not None else 'yok (yalnız kamera dönmesi)')
-    f_tahmin = (n.W / 2) / math.tan(math.radians(fov) / 2) if fov else (n.W / 2) / math.tan(math.radians(70) / 2)
+    f_tahmin = n.odak_piksel(w, fov if fov is not None else 70)
     rng = np.random.default_rng(1)
     dbuf = np.full((n.H, n.W), 0.5)
-    uu, vv = np.meshgrid(np.arange(n.W, dtype=float), np.arange(n.H, dtype=float))
     onceki_th = None
     sonuc = {'blok': [], 'kamera': [], 'kamera_secilen': [], 'uyum': [], 'odak': [], 'buyuk_blok': [], 'buyuk_kamera': [],
              'ort_hareket_px': []}
@@ -88,25 +92,9 @@ def main():
         cur, prev = kareler[t], kareler[t - 1]
         if derinlikler is not None:
             dbuf = derinlikler[t]
-        blok, doku, sad0 = n.blok_akis_ince(cur, prev)
-        bp = n.piksele(blok)
-        tahmin = n.kamera_akisi(onceki_th, uu, vv, dbuf) if onceki_th is not None else n.kuresel_kayma(cur, prev)
-        b1, _, sad1 = n.blok_akis_ince(cur, prev, tahmin=tahmin)
-        blok2 = np.where((sad1 < sad0)[..., None], b1, blok)
-        by, bx = blok2.shape[:2]
-        vb, ub = np.meshgrid(np.arange(by) * n.BS + n.BS // 2, np.arange(bx) * n.BS + n.BS // 2, indexing='ij')
-        # Görüş modeli (eldeki silah, derinlik < SILAH_ESIK) dünya kamerasıyla hareket etmez: kamera modeline girmez.
-        silah = dbuf < SILAH_ESIK if derinlikler is not None else np.zeros_like(dbuf, bool)
-        doku_k = np.where(dbuf[vb, ub] < SILAH_ESIK, 0.0, doku) if derinlikler is not None else doku
-        th, oran = n.kamera_kestir(blok2, doku_k, dbuf[vb, ub], rng,
-                                   f_tahmin=math.exp(onceki_th[6]) if onceki_th is not None else f_tahmin)
-        if fov and th is not None:
-            th[6] = math.log(f_tahmin)
-        kk, sec, _ = n.kamera_kalinti(blok2, cur, prev, dbuf, th)
-        kk = np.where(silah[..., None], n.piksele(blok2), kk)   # silah pikselleri blok hareketiyle
-        sec = sec & ~silah
-        if th is not None:
-            onceki_th = th
+        bp, kk, sec, onceki_th, oran = n.kare_akisi(
+            cur, prev, dbuf, onceki_th, rng, f_tahmin, sabit=fov is not None,
+            yakin_esik=SILAH_ESIK if derinlikler is not None else None)
         eb = n.blok_hata(cur, prev, bp)
         ek = n.blok_hata(cur, prev, kk)
         sonuc['blok'].append(float(eb.mean()))
@@ -115,15 +103,19 @@ def main():
         sonuc['buyuk_kamera'].append(float((ek > 0.05).mean()))
         sonuc['kamera_secilen'].append(float(sec.mean()))
         sonuc['uyum'].append(oran)
-        sonuc['odak'].append(math.degrees(2 * math.atan((n.W / 2) / math.exp(th[6]))) if th is not None else None)
+        sonuc['odak'].append(math.degrees(2 * math.atan((n.W / 2) / math.exp(onceki_th[6]))) if onceki_th is not None else None)
         sonuc['ort_hareket_px'].append(float(np.linalg.norm(kk, axis=-1).mean()))
         if t in (1, len(kareler) // 2, len(kareler) - 1):
             olcek = max(4.0, float(np.percentile(np.linalg.norm(kk, axis=-1), 95)))
             yan = np.concatenate([akis_renk(bp, olcek), akis_renk(kk, olcek)], 1)
             Image.fromarray(yan).save(cikti / f'akis-{t:03d}-blok-sol-kamera-sag.png')
-    ozet = {k: (float(np.nanmean([x for x in v if x is not None])) if v else None) for k, v in sonuc.items()}
+    ozet = {}
+    for k, values in sonuc.items():
+        finite = [x for x in values if x is not None and math.isfinite(x)]
+        ozet[k] = float(np.mean(finite)) if finite else None
     print(json.dumps(ozet, indent=1, ensure_ascii=False))
-    json.dump({'ozet': ozet, 'kare': sonuc}, open(cikti / 'sonuc.json', 'w'), indent=1, ensure_ascii=False)
+    with open(cikti / 'sonuc.json', 'w', encoding='utf-8') as out:
+        json.dump({'ozet': ozet, 'kare': sonuc}, out, indent=1, ensure_ascii=False, allow_nan=False)
 
 
 if __name__ == '__main__':

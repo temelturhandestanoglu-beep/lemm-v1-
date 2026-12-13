@@ -1,11 +1,53 @@
-# N3: kamera + kalıntı hareket alanı (prototip, 11 Aralık 2026)
+# N3 hareket araştırması
+
+## 13 Aralık 2026 • Derinliksiz N3 ve F5
+
+Bu değişiklik yalnızca çevrimdışı prototipi kapsıyor. Oyun ve XeFG bu Python kodunu çalıştırmıyor.
+
+- Yerel arama sınırı her yönde 160 piksel. Sınır ve kenar dolgusu aynı sabitten hesaplanıyor.
+- Her karede kılavuzsuz aramayı, varsa önceki kamerayı ve güncel görüntülerden bulunan kaba kaymayı karşılaştırıyoruz. Her blokta en küçük mutlak fark toplamı kazanıyor. Eşitlikte önceki aday korunuyor.
+- `--fov` yatay açıyı derece cinsinden sabitliyor. Sabit odak, Gauss–Newton çözümünde en baştan sabit kalıyor. Derinliksiz kipte yalnızca dönme ve varsa serbest odak çözülüyor. Eski uygulama ötelemeyi de çözüp her adımda sıfırlıyordu. Geçersiz kamera adaylarını eliyoruz. Kestirim başarısız olursa blok hareketi kalıyor ve sonraki çift yeni geçmişle başlıyor.
+
+### Sonuçlar
+
+F5 için [dört WARP dizisinin](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49017610786) ve [720p dizisinin](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49017610808) özgün, H1 öncesi vektörlerini yeniden puanladık. Tüm yöntemler aynı 8 bit kareleri kullandı. Hareketler ölçümden önce FP16'ya yuvarlandı. Derinlik, referans hareket ve nesne kimliği kestirime verilmedi. Profil ayrıca görüş açısını kullanıyor.
+
+| Dizi | F5 hata (px) | N3 otomatik (px) | N3 profil (px) | Sıçrama F5 | Sıçrama otomatik | Sıçrama profil |
+|---|---:|---:|---:|---:|---:|---:|
+| Hızlı dönüş | 0,610 | 0,198 | 0,198 | %5,70 | %2,63 | %2,62 |
+| Yön değişimi | 1,151 | 0,202 | 0,203 | %9,48 | %2,62 | %2,65 |
+| Yavaş dönüş | 0,424 | 0,195 | 0,195 | %4,35 | %2,24 | %2,22 |
+| Zıt katmanlar | 0,702 | 0,330 | 0,332 | %8,80 | %0,38 | %0,74 |
+| 720p dönüş | 4,073 | 0,432 | 0,415 | %7,19 | %1,50 | %1,50 |
+
+Tohum 1. Her iki karede de görülen piksellerde vektör hatasının büyüklüğünü ortalıyoruz. Sıçrama, aynı yüzey noktasında iki ardışık hata vektörünün farkının 1 pikseli aşması. Bu ölçüm XeFG'nin ekranda bıraktığı izi göstermiyor.
+
+Üç oda dizisinde hareketli kutuda 4 piksel üzeri hata oranı F5'te %0,96, otomatik N3'te %9,41. Zıt katmanlardaki ince şeritlerde otomatik N3'te %99,61. Kamera hesabı iyileştiği halde nesneleri ayırma sorunu sürüyor. Yön değişiminde 70° yerine 80° sabitlemek sıçramayı %2,65'ten %18,51'e çıkardı. Açı bilinmiyorsa otomatik kip tercih edilmeli.
+
+### Yeniden çalıştırma
+
+Python 3.12 ve NumPy 2.3.5 kullanıldı. Gerçek kayıt okuyucusu ayrıca Pillow gerektirir. Aşağıdaki komutlar bu dizinden çalışır. İlk giriş, WARP'ın ürettiği `fast.npz`, `reversal.npz`, `slow.npz` ve `layers.npz` dosyalarının klasörüdür. İkinci giriş, `wide.py` ile yazılmış 720p kaydıdır. Her çalıştırmada görüntüler yeniden üretilir ve arşivle birebir eşleştirilir.
+
+```sh
+python3 -B -I test_n3.py
+python3 -B -I f5_karsilastir.py warp wide/motion-720.npz results --mode f5
+python3 -B -I f5_karsilastir.py warp wide/motion-720.npz results --mode auto
+python3 -B -I f5_karsilastir.py warp wide/motion-720.npz results --mode profile
+python3 -B -I f5_karsilastir.py warp wide/motion-720.npz results --mode profile --scene reversal --fov 80
+```
+
+`--seed` yalnızca kamera kestirimindeki örneklemeyi değiştirir. Profil oda için 70°, 720p için 921,6 piksel odak, fiziksel kamera tanımı bulunmayan zıt katmanlar için nominal 70° kullanır. Otomatik kipte ilk odak tahmini 70° karşılığının 1,15 katıdır. `sonuclar-derinliksiz.json` yerleşik sekiz sahnenin otomatik kip sonuçlarıdır. Bu dosya F5 karşılaştırmasından ayrı tutulur.
+
+## Önceki deneyler • 11 Aralık 2026
+
+Aşağıdaki yöntem, sayılar ve World at War gözlemleri önceki prototipe aittir.
 
 Yol haritasındaki N3 önerisinin bilgisayar ortamında, yapay sahnelerle ölçümü. Oyuna, pakete ya da OptiScaler
 koduna hiçbir şey girmedi. GPU kullanılmadı; süre ölçülmedi.
 
 Çalıştırma: `python3 -I n3_prototip.py` (numpy gerekir; sonuçlar `sonuclar.json`). Bir koşu yaklaşık 1 dakika.
 
-## Yöntem
+### Yöntem
 
 - **Sahneler:** Işın izlemeyle çizilen oda: zemin, duvarlar, kutular, dama ve dalga desenli dokular, 4 örnekli kenar
   yumuşatma, 480x272, 10 kare. Kamera ve nesne hareketi bilindiği için her pikselin gerçek hareketi hesaplanır.
@@ -22,7 +64,7 @@ koduna hiçbir şey girmedi. GPU kullanılmadı; süre ölçülmedi.
      nesne, HUD) o blokta blok hareketi kalır.
 - **Ölçüt:** Uç nokta hatası (EPE, piksel). Hareket yönü OpenNR ile aynı: önceki konum eksi şimdiki konum.
 
-## Sonuçlar (sabit sahne pikselleri, tohum 1)
+### Sonuçlar (sabit sahne pikselleri, tohum 1)
 
 | Sahne | Blok ort / p95 (px) | Kamera+kalıntı ort / p95 (px) | Hatası >1 px olan pikseller |
 | --- | --- | --- | --- |
@@ -47,7 +89,7 @@ Diğer bölgeler:
 - **Odak uzaklığı:** İleri yürüyüşte ve dokusuz duvarda yanlış kestirildi (%15–31), ama hareket yine doğru. İleri
   harekette odak ile derinlik ölçeği birbirinden ayrılamıyor; hareket alanı bundan etkilenmiyor.
 
-## Sınırlar
+### Sınırlar
 
 - Sahneler yapay ve basit: kenar yumuşatma var ama hareket bulanıklığı, saydam yüzey, parçacık, ışık değişimi yok.
 - Derinlik tamponu kusursuz. Gerçek oyunda derinlikte HUD, gökyüzü, saydam yüzey ve MSAA sorunları olur. BO2'nin
@@ -57,7 +99,7 @@ Diğer bölgeler:
   olması beklenir (tahmin). Piksel başına hareket ve seçim bir compute geçişi.
 - Hızlı dönüşte ilk kareyi yakalamak, tüm karenin kaba kaymasına dayanıyor. Sahne kesmesinden sonra da gerekir.
 
-## Call of Duty: World at War gerçek kaydı (2026-12-11, RX 9070 XT, 2560x1440)
+### Call of Duty: World at War gerçek kaydı (2026-12-11, RX 9070 XT, 2560x1440)
 
 - Kayıt kodu oyunda çalıştı: Present görüldü, tuşlar algılandı, çökme yok.
 - Scroll Lock kaydı: 30 kare renk ve gerçek derinlik (D24S8, biçim 75). Derinlik renkle hizalı (görsel kontrol). Klasik Z: dünya 0.95–0.99, gök 1.0, eldeki silah ~0.015.

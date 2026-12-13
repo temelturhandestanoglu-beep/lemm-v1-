@@ -14,9 +14,9 @@ Yapay sahnelerde kamera ve nesne hareketi bilindiği için gerçek hareket (grou
 Hareket yönü OpenNR ile aynı: önceki konum eksi şimdiki konum, piksel.
 Hiçbir şey GPU'da çalışmaz; süreler burada ölçülmez.
 """
+import argparse
 import json
 import math
-import sys
 import numpy as np
 
 np.seterr(all='ignore')
@@ -25,6 +25,7 @@ W, H = 480, 272
 GUDUMLU = True   # blok aramasını önceki karenin kamera modelinden başlat
 DERINLIKSIZ = False   # True: oyun derinlik vermiyor; yalnız kameranın dönmesi ve odak (öteleme kalıntıya kalır)
 BS = 8
+LIM = 160
 NEAR, FAR = 0.1, 1000.0
 FOV_H = math.radians(70.0)
 F_TRUE = (W / 2) / math.tan(FOV_H / 2)
@@ -165,7 +166,7 @@ def blok_ara(cur, prev, bs, ilk, r):
     """Her blok için önceki karede en iyi kayma (SAD), ilk tahminin çevresinde ±r. Kayma = önceki - şimdiki."""
     h, w = cur.shape
     by, bx = h // bs, w // bs
-    pad = r + 64
+    pad = r + LIM + 4
     P = np.pad(prev, pad, mode='edge')
     ci = cur[:by * bs, :bx * bs].reshape(by, bs, bx, bs)
     en_iyi = np.full((by, bx), np.inf)
@@ -174,8 +175,8 @@ def blok_ara(cur, prev, bs, ilk, r):
     yy, xx = np.meshgrid(np.arange(by) * bs, np.arange(bx) * bs, indexing='ij')
     for dy in range(-r, r + 1):
         for dx in range(-r, r + 1):
-            oy = np.clip(np.round(ilk[..., 1]).astype(int) + dy, -60, 60)
-            ox = np.clip(np.round(ilk[..., 0]).astype(int) + dx, -60, 60)
+            oy = np.clip(np.round(ilk[..., 1]).astype(int) + dy, -LIM, LIM)
+            ox = np.clip(np.round(ilk[..., 0]).astype(int) + dx, -LIM, LIM)
             # blok başına farklı kayma: dizinleme ile topla
             sy = (yy + oy + pad)[:, :, None, None] + np.arange(bs)[None, None, :, None]
             sx = (xx + ox + pad)[:, :, None, None] + np.arange(bs)[None, None, None, :]
@@ -192,12 +193,12 @@ def sad_at(cur, prev, vec):
     """Blok başına verilen tam sayı kaymada SAD (kayma = önceki - şimdiki)."""
     h, w = cur.shape
     by, bx = h // BS, w // BS
-    pad = 72
+    pad = LIM + 12
     P = np.pad(prev, pad, mode='edge')
     ci = cur[:by * BS, :bx * BS].reshape(by, BS, bx, BS).transpose(0, 2, 1, 3)
     yy, xx = np.meshgrid(np.arange(by) * BS, np.arange(bx) * BS, indexing='ij')
-    ox = np.clip(np.round(vec[..., 0]).astype(int), -64, 64)
-    oy = np.clip(np.round(vec[..., 1]).astype(int), -64, 64)
+    ox = np.clip(np.round(vec[..., 0]).astype(int), -LIM - 4, LIM + 4)
+    oy = np.clip(np.round(vec[..., 1]).astype(int), -LIM - 4, LIM + 4)
     sy = (yy + oy + pad)[:, :, None, None] + np.arange(BS)[None, None, :, None]
     sx = (xx + ox + pad)[:, :, None, None] + np.arange(BS)[None, None, None, :]
     return np.abs(P[sy, sx] - ci).sum((2, 3))
@@ -300,57 +301,87 @@ def kamera_akisi(th, u, v, d):
     return np.stack([up - u, vp - v], -1)
 
 
-def gn(th, u, v, d, obs, iters=12, f0=None, lam=1e-3):
+def odak_piksel(genislik, fov):
+    """Convert a horizontal field of view in degrees to pixels."""
+    if not 0.0 < fov < 180.0:
+        raise ValueError("Horizontal FOV must be between 0 and 180 degrees")
+    tan = math.tan(math.radians(fov) / 2)
+    if not tan or not math.isfinite(genislik / (2 * tan)):
+        raise ValueError("Invalid focal length")
+    return genislik / (2 * tan)
+
+
+def gn(th, u, v, d, obs, iters=12, f0=None, lam=1e-3, sabit=False):
     th = th.copy()
-    for _ in range(iters):
+    # Never solve for a DOF that the camera cannot use. Zeroing translation
+    # after the solve lets it absorb rotation in the normal equations.
+    if DERINLIKSIZ:
+        th[3:6] = 0.0
+    active = [0, 1, 2] if DERINLIKSIZ else [0, 1, 2, 3, 4, 5, 7]
+    if not sabit:
+        active.append(6)
+    # Leave room for the finite-difference perturbation before exp(log f).
+    log_limit = math.log(np.finfo(float).max) - 1.0
+    for step in range(iters + 1):
+        if (not np.isfinite(th).all() or abs(th[6]) >= log_limit
+                or not np.isfinite(np.linalg.norm(th[:3]))):
+            return None
+        if step == iters:
+            return th
         r = (kamera_akisi(th, u, v, d) - obs).reshape(-1)
-        J = np.empty((r.size, th.size))
-        for j in range(th.size):
-            e = np.zeros_like(th); e[j] = 1e-5
-            J[:, j] = ((kamera_akisi(th + e, u, v, d) - obs).reshape(-1) - r) / 1e-5
+        J = np.empty((r.size, len(active)))
+        for col, j in enumerate(active):
+            e = np.zeros_like(th)
+            e[j] = 1e-5
+            J[:, col] = ((kamera_akisi(th + e, u, v, d) - obs).reshape(-1) - r) / 1e-5
         ok = np.isfinite(r) & np.isfinite(J).all(1)
         r, J = r[ok], J[ok]
-        A = J.T @ J + lam * np.eye(th.size)
+        if r.size < len(active):
+            return None
+        A = J.T @ J + lam * np.eye(len(active))
         g = J.T @ r
-        if f0 is not None:   # odak uzaklığına zayıf ön bilgi
-            A[6, 6] += 50.0
-            g[6] += 50.0 * (th[6] - f0)
+        if not sabit and f0 is not None:
+            A[-1, -1] += 50.0
+            g[-1] += 50.0 * (th[6] - f0)
+        if not np.isfinite(A).all() or not np.isfinite(g).all():
+            return None
         try:
             adim = np.linalg.solve(A, g)
         except np.linalg.LinAlgError:
-            break
+            return None
         if not np.isfinite(adim).all():
-            break
-        th = th - adim
-        if DERINLIKSIZ:
-            th[3:6] = 0.0
+            return None
+        th[active] -= adim
         th[7] = float(np.clip(th[7], -math.pi / 2 - 0.3, math.pi / 4 + 0.3))
-    return th
 
 
-def kamera_kestir(blok, doku, d_blok, rng, f_tahmin):
+def kamera_kestir(blok, doku, d_blok, rng, f_tahmin, sabit=False):
     by, bx = blok.shape[:2]
     vv, uu = np.meshgrid(np.arange(by) * BS + BS / 2 - 0.5, np.arange(bx) * BS + BS / 2 - 0.5, indexing='ij')
     sec = (doku > 0.01) & np.isfinite(d_blok) & (d_blok < 0.99999) & np.isfinite(blok).all(-1)
     u, v, d, o = uu[sec], vv[sec], d_blok[sec], blok[sec]
-    if u.size < 30:
+    if u.size < 30 or not math.isfinite(f_tahmin) or f_tahmin <= 0:
         return None, 0.0
     f0 = math.log(f_tahmin)
     en_iyi, en_iyi_n = None, -1
     for deneme in range(60):
         i = rng.choice(u.size, 12, replace=False)
         phi0 = math.pi / 4 if deneme % 2 == 0 else -math.pi / 2   # klasik ve ters Z, sırayla
-        th = gn(np.array([0, 0, 0, 0, 0, 0, f0, phi0]), u[i], v[i], d[i], o[i], iters=8, f0=f0)
+        th = gn(np.array([0, 0, 0, 0, 0, 0, f0, phi0]), u[i], v[i], d[i], o[i], iters=8, f0=f0, sabit=sabit)
+        if th is None:
+            continue
         e = np.linalg.norm(kamera_akisi(th, u, v, d) - o, axis=-1)
         n = int((np.nan_to_num(e, nan=1e9) < 2.0).sum())
         if n > en_iyi_n:
             en_iyi, en_iyi_n = th, n
+    if en_iyi is None:
+        return None, 0.0
     e = np.linalg.norm(kamera_akisi(en_iyi, u, v, d) - o, axis=-1)
     ic = np.nan_to_num(e, nan=1e9) < 2.0
     if ic.sum() < 12:
         return None, 0.0
-    th = gn(en_iyi, u[ic], v[ic], d[ic], o[ic], iters=10, f0=f0)
-    return th, float(ic.mean())
+    th = gn(en_iyi, u[ic], v[ic], d[ic], o[ic], iters=10, f0=f0, sabit=sabit)
+    return (th, float(ic.mean())) if th is not None else (None, 0.0)
 
 
 def bukul(prev, akis):
@@ -387,6 +418,35 @@ def kamera_kalinti(blok, cur, prev, dbuf, th):
     sec = ~(eb < ek * 0.7 - 0.005)
     up = piksele(sec)
     return np.where(up[..., None], kam, bp), up, kam
+
+
+def kare_akisi(cur, prev, dbuf, onceki, rng, ilk_odak, *, sabit=False, yakin_esik=None):
+    """Estimate one pair. The caller owns history and resets it on a failed fit."""
+    if cur.shape != (H, W) or prev.shape != cur.shape or dbuf.shape != cur.shape or H % BS or W % BS:
+        raise ValueError("Expected matching images aligned to the block size")
+    blok, doku, sad = blok_akis_ince(cur, prev)
+    bp = piksele(blok)
+    if GUDUMLU:
+        if onceki is not None:
+            v, u = np.indices(cur.shape, dtype=float)
+            aday, _, maliyet = blok_akis_ince(cur, prev, tahmin=kamera_akisi(onceki, u, v, dbuf))
+            blok = np.where((maliyet < sad)[..., None], aday, blok)
+            sad = np.minimum(sad, maliyet)
+        # The previous camera can be stationary immediately before a reversal.
+        # Compete against BOTH previous costs. A tie keeps the first candidate.
+        aday, _, maliyet = blok_akis_ince(cur, prev, tahmin=kuresel_kayma(cur, prev))
+        blok = np.where((maliyet < sad)[..., None], aday, blok)
+    merkez = dbuf[BS // 2::BS, BS // 2::BS]
+    if yakin_esik is not None:
+        doku = np.where(merkez < yakin_esik, 0.0, doku)
+    odak = ilk_odak if sabit or onceki is None else math.exp(onceki[6])
+    th, oran = kamera_kestir(blok, doku, merkez, rng, odak, sabit=sabit)
+    kk, sec, _ = kamera_kalinti(blok, cur, prev, dbuf, th)
+    if yakin_esik is not None:
+        yakin = dbuf < yakin_esik
+        kk = np.where(yakin[..., None], piksele(blok), kk)
+        sec &= ~yakin
+    return bp, kk, sec, th, oran
 
 
 # ---------------------------------------------------------------- senaryolar
@@ -437,7 +497,7 @@ def istatistik(e):
                 ust1=float((e > 1).mean()), ust3=float((e > 3).mean()))
 
 
-def calistir(ad, kare=10, tohum=1):
+def calistir(ad, kare=10, tohum=1, fov=None):
     cfg = SENARYOLAR[ad]
     sahne = cfg['sahne']()
     rng = np.random.default_rng(tohum)
@@ -455,7 +515,8 @@ def calistir(ad, kare=10, tohum=1):
         kareler.append((lum, z, X, oid))
     toplam = {k: {'blok': [], 'kamera': []} for k in ('hepsi', 'sabit', 'hareketli', 'hud', 'acik')}
     f_hata, oranlar, secimler = [], [], []
-    onceki_th, onceki_kam = None, None
+    onceki_th = None
+    ilk_odak = odak_piksel(W, fov) if fov is not None else F_TRUE * 1.15
     for t in range(1, kare + 1):
         lum, z, X, oid = kareler[t]
         lum_o, z_o = kareler[t - 1][0], kareler[t - 1][1]
@@ -466,28 +527,11 @@ def calistir(ad, kare=10, tohum=1):
         dbuf = derinlik_tamponu(z, cfg.get('ters_z', False))
         if DERINLIKSIZ:
             dbuf = np.full_like(dbuf, 0.5)   # derinlik yok: her piksel aynı; öteleme sıfır tutulduğu için değeri önemsiz
-        blok, doku, sad0 = blok_akis_ince(lum, lum_o)
-        bp = piksele(blok)
-        if GUDUMLU and onceki_th is None:
-            b1, _, sad1 = blok_akis_ince(lum, lum_o, tahmin=kuresel_kayma(lum, lum_o))
-            blok = np.where((sad1 < sad0)[..., None], b1, blok)
-        if GUDUMLU and onceki_th is not None:
-            # önceki karenin kamera modeli bu karenin derinliğiyle: oyun kamerası kareden kareye yumuşak değişir.
-            # Güdümlü ve güdümsüz aramadan blok başına SAD'ı düşük olan alınır; güdüm yanlışsa zarar vermez.
-            uu, vv = np.meshgrid(np.arange(W, dtype=float), np.arange(H, dtype=float))
-            b1, _, sad1 = blok_akis_ince(lum, lum_o, tahmin=kamera_akisi(onceki_th, uu, vv, dbuf))
-            blok = np.where((sad1 < sad0)[..., None], b1, blok)
-        by, bx = blok.shape[:2]
-        vb, ub = np.meshgrid(np.arange(by) * BS + BS // 2, np.arange(bx) * BS + BS // 2, indexing='ij')
-        d_blok = dbuf[vb, ub]
-        f_tahmin = math.exp(onceki_th[6]) if onceki_th is not None else F_TRUE * 1.15   # ilk karede odak %15 yanlış
-        th, oran = kamera_kestir(blok, doku, d_blok, rng, f_tahmin=f_tahmin)
-        kk, secim, onceki_kam = kamera_kalinti(blok, lum, lum_o, dbuf, th)
-        if th is not None:
-            onceki_th = th
+        bp, kk, secim, onceki_th, oran = kare_akisi(
+            lum, lum_o, dbuf, onceki_th, rng, ilk_odak, sabit=fov is not None)
         secimler.append(float(secim.mean()))
-        if th is not None:
-            f_hata.append(abs(math.exp(th[6]) / F_TRUE - 1))
+        if onceki_th is not None:
+            f_hata.append(abs(math.exp(onceki_th[6]) / F_TRUE - 1))
         oranlar.append(oran)
         hareketli = (oid == sahne.hareketli[0]) if sahne.hareketli else np.zeros_like(gecerli)
         hm = hud if hud is not None else np.zeros_like(gecerli)
@@ -510,18 +554,26 @@ def calistir(ad, kare=10, tohum=1):
 
 def main():
     global DERINLIKSIZ
-    adlar = [a for a in sys.argv[1:] if not a.startswith('--')] or list(SENARYOLAR)
-    if '--derinliksiz' in sys.argv:
-        DERINLIKSIZ = True
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("scenes", nargs="*")
+    parser.add_argument("--derinliksiz", action="store_true")
+    parser.add_argument("--fov", type=float, help="Fixed horizontal FOV in degrees")
+    parser.add_argument("--output", help="Output JSON file")
+    args = parser.parse_args()
+    DERINLIKSIZ = args.derinliksiz
     tum = {}
-    for ad in adlar:
-        r = calistir(ad)
+    for ad in args.scenes or SENARYOLAR:
+        if ad not in SENARYOLAR:
+            parser.error("Unknown scene: " + ad)
+        r = calistir(ad, fov=args.fov)
         tum[ad] = r
         h = r['hepsi']
         print(f"{ad:16s} blok ort {h['blok']['ort']:.2f} p95 {h['blok']['p95']:.2f} | "
               f"kamera ort {h['kamera']['ort']:.2f} p95 {h['kamera']['p95']:.2f} | "
               f"uyum {r['_kamera']['uyum_orani_ort']:.2f} odak hatası {r['_kamera']['odak_hatasi_ort']}", flush=True)
-    json.dump(tum, open('sonuclar-derinliksiz.json' if DERINLIKSIZ else 'sonuclar.json', 'w'), indent=1, ensure_ascii=False)
+    name = args.output or ('sonuclar-derinliksiz.json' if DERINLIKSIZ else 'sonuclar.json')
+    with open(name, 'w', encoding='utf-8') as out:
+        json.dump(tum, out, indent=1, ensure_ascii=False, allow_nan=False)
 
 
 if __name__ == '__main__':
