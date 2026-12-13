@@ -1205,7 +1205,8 @@ struct Context
                               << " dither=" << guard.dither << " temporal=" << guard.temporal
                               << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
                         if (test)
-                            label << Game213::trial.Fields() << " t_ms=" << Game213::trial.stats.ms;
+                            label << " sid=" << Game213::trial.id << " part=" << Game213::trial.part
+                                  << " trial_mode=" << Game213::trial.Mode() << " t_ms=" << Game213::trial.stats.ms;
                         meter->settings = label.str();
                         sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height, input.Get(), nrAnswer,
                                                  result, true);

@@ -96,7 +96,7 @@ struct PresentTrial
         f.hud = tagged;
         f.edge = guided;
         f.blocked = guard;
-        f.conflict = conflict;
+        f.conflict = conflict || (isXe && (fg->IsUsingUIAny() || fg->IsUsingHudlessAny()));
         f.edited = edits.exchange(0);
         f.warn = warnings.exchange(0);
         f.bad = errors.exchange(0);
@@ -119,7 +119,13 @@ struct PresentTrial
         }
         if (!trial.On())
         {
-            if (!f.generated || f.shown < 2 || !f.motion.valid || !f.motion.live || f.menu || !f.foreground || cut)
+            // Do not start on a loading spinner or a looping title card. Require three
+            // consecutive generated frames with actual camera displacement first.
+            static unsigned moving = 0;
+            const bool live = f.generated && f.shown >= 2 && f.motion.valid && f.motion.live && !f.menu &&
+                              f.foreground && !cut && f.motion.x * f.motion.x + f.motion.y * f.motion.y >= .25f;
+            moving = live ? moving + 1 : 0;
+            if (moving < 3)
                 return;
             uint64_t seed = GetTickCount64() ^ (uint64_t(GetCurrentProcessId()) << 32) ^
                             uint64_t(std::chrono::high_resolution_clock::now().time_since_epoch().count());

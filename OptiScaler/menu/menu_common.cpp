@@ -13134,8 +13134,6 @@ bool MenuCommon::RenderMenu()
     // 3) Draw lightweight overlay windows first, preserving the original order.
     ctx.menuResScale = MenuResolutionScale(ctx.io);
     RenderSplashWindow(ctx);
-    if (_isVisible && Game213::blind.load() && ImGui::GetCurrentContext()->ActiveIdHasBeenEditedThisFrame)
-        ++Game213::edits;
     RenderNotifications(ctx);
     UpdateFrameTimeAverages(ctx);
     RenderPerformanceOverlay(ctx);
@@ -13143,6 +13141,8 @@ bool MenuCommon::RenderMenu()
 
     // 4) Draw the full settings menu last so popups and child windows keep their existing behavior.
     RenderMainMenuWindow(ctx);
+    if (_isVisible && Game213::blind.load() && ImGui::GetCurrentContext()->ActiveIdHasBeenEditedThisFrame)
+        ++Game213::edits;
 
     if (ctx.newFrame)
         ImGui::EndFrame();

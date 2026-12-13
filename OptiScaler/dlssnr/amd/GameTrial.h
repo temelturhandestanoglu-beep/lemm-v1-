@@ -33,6 +33,7 @@ struct Phase
     uint64_t edgePixels = 0, memory = 0, maskChanges = 0, hudPixels[2] {}, samples[2] {}, area[2] {};
     unsigned presented = 0, fast = 0, reversals = 0, marks = 0, markedFast = 0, markedReverse = 0;
     unsigned edited = 0, contexts = 0, longGaps = 0, drops = 0, failures = 0, notes = 0, edgeFrames = 0, hudFrames = 0;
+    unsigned hudTagged = 0, edgeTagged = 0;
     unsigned stalls = 0, unavailable = 0, late = 0;
     bool conflict = false, blocked = false;
     std::vector<float> times;
@@ -85,7 +86,7 @@ struct Session
     std::string order;
     uint64_t id = 0;
     unsigned part = 0;
-    double last = 0, nextSdr = 0, still = 0, previousSpeed = 0, directionAge = 0, directionX = 0, directionY = 0;
+    double last = 0, nextSdr = 0, previousSpeed = 0, directionAge = 0, directionX = 0, directionY = 0;
     bool paired = false, wasFast = false, reversed = false, sampling = false, done = false, turning = false;
     uintptr_t context = 0;
     Phase stats;
@@ -126,7 +127,7 @@ struct Session
         stats = Phase {};
         stats.times.reserve(20000);
         sampling = paired = wasFast = reversed = turning = false;
-        still = previousSpeed = directionAge = 0;
+        previousSpeed = directionAge = 0;
         nextSdr = warmup;
         emit("LemmyTest begin" + Fields());
     }
@@ -165,7 +166,8 @@ struct Session
           << " reverse_ms=" << s.reverseMs << " speed=" << ratio(s.distance * 1000., s.measured) << " marks=" << s.marks
           << " fast_marks=" << s.markedFast << " reverse_marks=" << s.markedReverse << " edited=" << s.edited
           << " resets=" << s.contexts << " transition_ms=" << s.transitionMs << " conflict=" << s.conflict
-          << " blocked=" << s.blocked << " unavailable=" << s.unavailable << " late=" << s.late;
+          << " hud_tagged=" << s.hudTagged << " edge_tagged=" << s.edgeTagged << " blocked=" << s.blocked
+          << " unavailable=" << s.unavailable << " late=" << s.late;
         emit(o.str());
         if (part < 8)
             Begin(emit);
@@ -196,7 +198,7 @@ struct Session
             s.conflict = true;
             emit("LemmyTest ui_conflict" + Fields() + " action=reject_native_ui");
         }
-        if (f.blocked && !s.blocked)
+        if (Edge() && f.blocked && !s.blocked)
         {
             s.blocked = true;
             emit("LemmyTest guard" + Fields() + " action=retain_raw");
@@ -213,10 +215,6 @@ struct Session
         }
         if (!s.transitionMs && dt > 0 && part > 1)
             s.transitionMs = (std::max) (s.transitionMs, dt);
-        if (f.motion.valid && !f.motion.live)
-            still += (std::max) (0., dt);
-        else
-            still = 0;
         const bool eligible = f.generated && f.shown >= 2 && f.foreground && !f.menu && !f.reset && !rebuilt &&
                               f.motion.valid && f.motion.live;
         if (f.generated && f.shown < 2)
@@ -288,10 +286,12 @@ struct Session
             s.longest = (std::max) (s.longest, dt);
             if (dt > 50)
                 ++s.stalls;
+            s.hudTagged += f.hud;
+            s.edgeTagged += f.edge;
             if ((Hud() && !f.hud) || (Edge() && !f.edge))
                 ++s.unavailable;
         }
-        if (s.ms >= warmup && f.foreground && !f.menu)
+        if (s.ms >= warmup && f.foreground && !f.menu && !f.reset)
         {
             s.failures += f.bad;
             s.notes += f.warn;
@@ -318,6 +318,5 @@ struct Session
 inline Session trial;
 inline Motion sample;
 inline bool tagged = false, guided = false, guard = false, conflict = false;
-inline uint64_t serial = 0;
-inline unsigned activity = 0;
+
 } // namespace Game213
