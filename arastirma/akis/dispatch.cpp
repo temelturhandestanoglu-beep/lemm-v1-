@@ -24,7 +24,11 @@ try
     ComPtr<IDXGIAdapter> warp;
     Check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)), "factory");
     Check(factory->EnumWarpAdapter(IID_PPV_ARGS(&warp)), "warp");
-    Check(D3D12CreateDevice(warp.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&g.device)), "device");
+    Check(D3D12CreateDevice(warp.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&g.device)), "device");
+    D3D12_FEATURE_DATA_SHADER_MODEL sm {D3D_SHADER_MODEL_6_2};
+    Check(g.device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof(sm)),"shader capability");
+    std::fprintf(stderr,"Shader model (up to 6.2) %x\n",unsigned(sm.HighestShaderModel));
+    if (sm.HighestShaderModel<D3D_SHADER_MODEL_6_2) throw std::runtime_error("Shader model 6.2 required");
     D3D12_COMMAND_QUEUE_DESC qd {};
     qd.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
     Check(g.device->CreateCommandQueue(&qd, IID_PPV_ARGS(&g.queue)), "queue");
@@ -95,6 +99,7 @@ try
         b.PlacedFootprint = in;
         g.cmd->CopyTextureRegion(&a, 0, 0, 0, &b, nullptr);
         Barrier(g.cmd.Get(), frame.Get(), D3D12_RESOURCE_STATE_COPY_DEST, sr);
+        if (!i && !f5) Barrier(g.cmd.Get(),fx.depth.Get(),D3D12_RESOURCE_STATE_COMMON,sr);
         bool valid, cut;
         if (f5)
         {
@@ -138,6 +143,16 @@ try
         g.Wait();
         Check(g.device->GetDeviceRemovedReason(), "device lost");
         if (i < warm) continue;
+        if (!f5)
+        {
+            Check(fx.flowScdReadback->Map(0,nullptr,reinterpret_cast<void**>(&p)),"read SCD in test");
+            float score;
+            unsigned flags;
+            std::memcpy(&score,p,4);
+            std::memcpy(&flags,p+4,4);
+            fx.flowScdReadback->Unmap(0,nullptr);
+            std::printf("SCD %u %.6f flag %u\n", i-warm, score, flags);
+        }
         Check(exportData->Map(0, nullptr, reinterpret_cast<void**>(&p)), "export");
         for (UINT y = 0; y < h; ++y)
             dst.write(reinterpret_cast<char*>(p + size_t(y)*out.Footprint.RowPitch), w*4);

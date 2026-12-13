@@ -8,7 +8,7 @@ permissions:
 jobs:
   compare:
     if: startsWith(github.event.head_commit.message, '[akis]')
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

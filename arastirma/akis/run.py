@@ -20,13 +20,16 @@ def run(exe,tmp,out,name,gpu):
             rgba = np.repeat(frame[...,None],4,axis=2)
             rgba[...,3] = 255
             rgba.tofile(f)
-    for mode in ('ffx','f5'):
+    for mode in ('f5','ffx'):
         result = subprocess.run([exe,tmp,str(w),str(h),str(count),mode]+(['--gpu'] if gpu else []),text=True,stdout=subprocess.PIPE,
                                 timeout=420,check=True)
         print(result.stdout,flush=True)
         cuts = np.array([int(s.split('cut=')[1]) for s in result.stdout.splitlines() if s.startswith(mode+' ')])
         flow = np.fromfile(tmp/'motion.bin','<f2').reshape(count,h,w,2)
-        assert cuts.size==count and np.isfinite(flow).all() and flow[1:].any()
+        print('Check',name,mode,cuts.size,count,'finite',np.isfinite(flow).all(),
+              'motion per frame',np.count_nonzero(flow,axis=(1,2,3)).tolist(),flush=True)
+        assert cuts.size==count and np.isfinite(flow).all(), name
+        assert flow[1:].any(), (name,mode,'inactive motion')
         extra = {}
         if gpu:
             models = np.fromfile(tmp/'model.bin','<f4').reshape(count,11)
