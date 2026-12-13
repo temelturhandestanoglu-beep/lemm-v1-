@@ -40,7 +40,7 @@ jobs:
       - name: Create a context on the software adapter
         shell: cmd
         run: >-
-          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DHUD_LIVE_213 ${{ startsWith(github.event.head_commit.message, '[switch213]') && '/DOBSERVE_RGBA' || '' }} /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DHUD_LIVE_213 /IOptiScaler ${{ startsWith(github.event.head_commit.message, '[switch213]') && '/DOBSERVE_RGBA' || '' }} /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
           arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check.exe
           /link d3dcompiler.lib user32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
       - name: Check out the two SDK revisions pinned by the product
@@ -90,7 +90,7 @@ jobs:
           path: scores/*.json
           if-no-files-found: error
   standard-core:
-    if: startsWith(github.event.head_commit.message, '[hud213]') || startsWith(github.event.head_commit.message, '[core213]')
+    if: startsWith(github.event.head_commit.message, '[hud213]') || startsWith(github.event.head_commit.message, '[core213]') || startsWith(github.event.head_commit.message, '[switch213]')
     runs-on: windows-2022
     timeout-minutes: 40
     steps:

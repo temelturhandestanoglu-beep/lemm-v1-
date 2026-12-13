@@ -225,8 +225,10 @@ static void GoruntuKorumaControls(Config* config)
             option = value;
     };
     bool meter = config->LemmyPassiveSdr.value_or_default();
+    ImGui::BeginDisabled(config->LemmyGameTest.value_or_default());
     if (ImGui::Checkbox("Passive SDR measurement", &meter))
         config->LemmyPassiveSdr = meter;
+    ImGui::EndDisabled();
     HelpMarker("8-bit SDR without upscaling. Logs numbers every 3 minutes, no screenshots.");
     if (meter && (!config->LogToFile.value_or_default() || config->LogLevel.value_or_default() > 2))
         ImGui::TextUnformatted("Enable file logging at Info level for SDR measurements.");
@@ -953,7 +955,7 @@ static void MotionEngineControls(Config* config)
                "\nFidelityFX Optical Flow: OpenNR's default."
                "\nF5: janblade's block matching with a camera model, still-HUD and"
                "\nuncovered-background handling. If F5 cannot start, FidelityFX is used.");
-    if (LemmyMotion::IsBridge())
+    if (LemmyMotion::IsBridge() && !config->LemmyGameTest.value_or_default())
     {
         auto epoch = LemmyMotion::session.load(std::memory_order_relaxed);
         const auto toggle = [&](const char* label, unsigned option)
@@ -971,20 +973,6 @@ static void MotionEngineControls(Config* config)
             }
         };
         toggle("Edge and reversal motion correction (experimental)", LemmyMotion::Camera);
-        if (engine == 1 && (LemmyMotion::Options(epoch) & LemmyMotion::Expand))
-        {
-            const auto next = LemmyMotion::NextSession(epoch, LemmyMotion::Options(epoch) & ~LemmyMotion::Expand);
-            if (LemmyMotion::session.compare_exchange_strong(epoch, next))
-            {
-                epoch = next;
-                LemmyMotion::stage.store(LemmyMotion::Stage::Idle);
-            }
-        }
-        ImGui::BeginDisabled(engine == 1);
-        toggle("FidelityFX edge-aware motion expansion (experimental)", LemmyMotion::Expand);
-        ImGui::EndDisabled();
-        toggle("Camera correction with moving object rejection (experimental)", LemmyMotion::Background);
-        toggle("Camera correction with reverse matching (experimental)", LemmyMotion::ReverseCheck);
         auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
         bool restoreHud = (hudVersion & 1) != 0;
         if (ImGui::Checkbox("Restore opaque HUD on generated frames (experimental)", &restoreHud))

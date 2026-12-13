@@ -16,6 +16,7 @@
 #include <Logger.h>
 #include "GoruntuKoruma.h"
 #include "PassiveSdr.h"
+#include "GameProbe.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
 #include <d3d10.h>
@@ -148,6 +149,10 @@ struct Context
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
     std::unique_ptr<LemmySdr::SdrMeter> meter;
     bool meterFailed = false;
+    Game213::Probe trialProbe;
+    unsigned edgeSection = 0;
+    bool edgeMeasuring = false;
+    bool probeFailed = false;
 
     void MeterBegin()
     {
@@ -801,8 +806,12 @@ struct Context
             return false;
         }
         heldBack.Reset();
-        if (repair.Finished() && (repair.frames <= 5 || repair.frames % 60 == 0 || repair.Suspended() ||
-                                  !request.Allowed() || request.menu))
+        const bool measuredEdge = repair.Finished();
+        if (Game213::trial.On() && edgeMeasuring && edgeSection == Game213::trial.part && measuredEdge)
+            Game213::trial.stats.Edge(repair.lastPixels, repair.lastMs);
+        edgeMeasuring = false;
+        if (measuredEdge &&
+            (repair.frames <= 5 || repair.frames % 60 == 0 || repair.Suspended() || !request.Allowed() || request.menu))
             LOG_INFO(
                 "LemmyEdge active=1 engine={} frames={} pixels_changed={} gpu_avg_ms={:.4f} gpu_max_ms={:.4f} flags={}",
                 lastUsedF5 ? "F5" : "FidelityFX", repair.frames, repair.changed, repair.totalMs / double(repair.frames),
@@ -946,6 +955,18 @@ struct Context
         }
         bool flowValid = false, sceneCut = false, flowJustValid = false, usedF5 = false;
         RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);
+        if (Config::Instance()->LemmyGameTest.value_or_default() && LemmyMotion::IsBridge() && !Game213::trial.done &&
+            guides && record && flowValid && mochizuki && !probeFailed)
+        {
+            Game213::sample = trialProbe.Collect(fence.Get());
+            if (!trialProbe.Record(device.Get(), cmd.Get(), input.Get(), motion.Get(), serial + 1,
+                                   sceneCut || flowJustValid))
+            {
+                probeFailed = true;
+                LOG_WARN("LemmyTest probe_unavailable");
+            }
+            cmd->SetDescriptorHeaps(1, heaps);
+        }
         const auto grid = FoveationGrid();
         const bool gridChanged = !(grid == foveationGrid);
         if (gridChanged)
@@ -996,12 +1017,21 @@ struct Context
                 !grid.Active() && !gridChanged && !f.reset &&
                 (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM))
             {
+                if (Game213::trial.On() && !repair.Ready())
+                    request.menu = true; // Automatic setup uses the same preparation path as the manual switch.
                 const bool failedBefore = repair.Failed();
                 const bool readyBefore = repair.Ready();
                 repaired = repair.Record(device.Get(), cmd.Get(), input.Get(), motion.Get(), width, height, request,
                                          queue.Get(), usedF5, usedF5 ? f5->CutFlag() : flowScd.Get(),
                                          usedF5 ? f5->StillAge() : nullptr, koruma->HudMask(width, height),
                                          usedF5 ? nullptr : flowSparse.Get());
+                if (Game213::trial.On())
+                {
+                    edgeSection = Game213::trial.part;
+                    edgeMeasuring = Game213::trial.sampling && repaired;
+                    if (repair.Suspended() || repair.Failed())
+                        Game213::guard = true;
+                }
                 if (repair.Suspended() || repair.Failed())
                 {
                     uint64_t epoch = request.epoch;
@@ -1157,7 +1187,9 @@ struct Context
                         meter->timer.enabled = true;
                         meter->timer.deadline = tick + 15000;
                     }
-                    if (meter->timer.Due(tick, !f.reset))
+                    const bool test = cfg.LemmyGameTest.value_or_default() && LemmyMotion::IsBridge();
+                    if (test ? (Game213::trial.SdrDue() && !f.reset && !meter->timer.pending)
+                             : meter->timer.Due(tick, !f.reset))
                     {
                         std::ostringstream label;
                         label.imbue(std::locale::classic());
@@ -1172,9 +1204,13 @@ struct Context
                               << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
                               << " dither=" << guard.dither << " temporal=" << guard.temporal
                               << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
+                        if (test)
+                            label << Game213::trial.Fields() << " t_ms=" << Game213::trial.stats.ms;
                         meter->settings = label.str();
                         sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height, input.Get(), nrAnswer,
                                                  result, true);
+                        if (sampling && test)
+                            Game213::trial.SdrSent();
                         if (!sampling)
                             meter->timer.deadline = tick + 180000;
                     }

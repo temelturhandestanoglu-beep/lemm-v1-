@@ -17,6 +17,7 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/backend/Selector.h>
 #include <misc/IdentifyGpu.h>
+#include "Game213Presenter.h"
 
 #include <algorithm>
 #include <mutex>
@@ -520,6 +521,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         return presentReal("present queue wait");
     _presentFallbacks = 0;
 
+    Game213::PresentTrial observe(Config::Instance()->LemmyGameTest.value_or_default() && LemmyMotion::IsBridge());
     const bool fgHookedPresenter =
         State::Instance().currentFGSwapchain == _fgSwapChain && !FGHooks::IsDx12InteropPresentSC(_fgSwapChain);
 
@@ -638,6 +640,16 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 resource.type = FG_ResourceType::Depth;
                 resource.resource = guides.depth.Get();
                 const bool depthTagged = _fg->SetResource(&resource);
+                if (observe.enabled)
+                {
+                    observe.ready = depthTagged && motionTagged;
+                    observe.cut = guides.reset;
+                    observe.width = guides.width;
+                    observe.height = guides.height;
+                    Game213::guided = motionTagged && guides.refined && guides.refined.Get() != guides.motion.Get() &&
+                                      motionRequest.generated == _fg->GetInterpolatedFrameCount() &&
+                                      motionRequest.epoch == LemmyMotion::session.load();
+                }
                 static bool reported = false;
                 if (!motionTagged || !depthTagged)
                 {
@@ -682,6 +694,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
 
     auto result = _fgSwapChain->Present(SyncInterval, Flags);
     _presentReturnedMs = Util::MillisecondsNow();
+    if (observe.enabled)
+        observe.After(_fg, _dx12Device, _handle, result);
 
     if (dx11HudfixPresent)
         Hudfix_Dx11::PresentEnd();

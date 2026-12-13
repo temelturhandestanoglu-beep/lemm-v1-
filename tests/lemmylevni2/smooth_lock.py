@@ -6,7 +6,7 @@ import re
 BASE = "93a482092afdccdf755eb90e1071276b0b96eb03"
 LOCK = "tests/lemmylevni2/fg-korunan.txt"
 APPROVED = {
-    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "25bdd4b45de32cf20b0cf020b25ce97efff69a26",
+    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "78837d1cfdc6f6d680dc1f13851d06fbc26e4ba1",
     "OptiScaler/framegen/xefg/XeFG_Dx12.h": "e9c8f79e2be9093851f2a2d9f8d31f46200bad74",
 
     "OptiScaler/dlssnr/amd/F5Flow.h": "ea1dd27a0da6a74503130233a449d55c34e21ee5",

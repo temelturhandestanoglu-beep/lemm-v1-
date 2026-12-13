@@ -33,7 +33,7 @@ struct Schedule
 class SdrMeter
 {
   public:
-    static constexpr UINT stride = 268, bytes = 3 * stride * sizeof(UINT);
+    static constexpr UINT stride = 272, bytes = 3 * stride * sizeof(UINT);
     using Sample = std::array<UINT, 3 * stride>;
     Schedule timer;
     UINT64 ticket = 0;
@@ -85,7 +85,8 @@ class SdrMeter
                 << " Y=" << a[256] / (256. * n) << " C=" << a[257] / (65536. * n) << " dE=" << a[258] / (32768. * n)
                 << " hue=" << avg(259, 256.) << " dark=" << avg(261, 256.) << " darkN=" << a[262]
                 << " excess=" << avg(263, 256.) << " edgeN=" << a[264] << " step1=" << avg(265, 1.)
-                << " rampN=" << a[266] << "]";
+                << " rampN=" << a[266] << " mid=" << avg(268, 256.) << " midN=" << a[269]
+                << " bright=" << avg(270, 256.) << " brightN=" << a[271] << "]";
         }
         return log.str();
     }
@@ -188,6 +189,11 @@ void count(uint offset, float3 rgb, float3 original, float baseY, float leftY, f
         InterlockedAdd(stats[offset+261], (uint)round(y*256));
         InterlockedAdd(stats[offset+262], 1u);
     }
+    else {
+        uint band=baseY<192 ? 268 : 270;
+        InterlockedAdd(stats[offset+band], (uint)round(y*256));
+        InterlockedAdd(stats[offset+band+1],1u);
+    }
     if (hi-lo > 40) {
         float excess = max(0,max(lo-y,y-hi));
         InterlockedAdd(stats[offset+263], (uint)round(excess*256));
@@ -221,8 +227,8 @@ void Meter(uint3 tid : SV_DispatchThreadID)
         lo=min(lo,y); hi=max(hi,y);
     }
     count(0, s,base,sy,y255(source.Load(int3(left,0)).rgb),lo,hi);
-    count(268, neural.Load(int3(p,0)).rgb,base,sy,y255(neural.Load(int3(left,0)).rgb),lo,hi);
-    count(536, guarded.Load(int3(p,0)).rgb,base,sy,y255(guarded.Load(int3(left,0)).rgb),lo,hi);
+    count(272, neural.Load(int3(p,0)).rgb,base,sy,y255(neural.Load(int3(left,0)).rgb),lo,hi);
+    count(544, guarded.Load(int3(p,0)).rgb,base,sy,y255(guarded.Load(int3(left,0)).rgb),lo,hi);
 }
 )SHADER";
         const HRESULT hr = D3DCompile(shader, sizeof shader - 1, nullptr, nullptr, nullptr, "Meter", "cs_5_0",

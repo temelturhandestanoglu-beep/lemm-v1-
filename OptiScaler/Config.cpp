@@ -691,6 +691,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             LemmyGuardHalo.set_from_config(readBool("DlssNr", "LemmyGuardHalo"));
             LemmyGuardFine.set_from_config(readBool("DlssNr", "LemmyGuardFine"));
             LemmyPassiveSdr.set_from_config(readBool("DlssNr", "LemmyPassiveSdr"));
+            LemmyGameTest.set_from_config(readBool("DlssNr", "LemmyGameTest"));
             LemmyDither.set_from_config(readBool("DlssNr", "LemmyDither"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
             LegacyFlowCamera.set_from_config(readBool("DlssNr", "LegacyFlowCamera"));
@@ -2119,6 +2120,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardFine", GetBoolValue(Instance()->LemmyGuardFine.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyPassiveSdr", GetBoolValue(Instance()->LemmyPassiveSdr.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyGameTest", GetBoolValue(Instance()->LemmyGameTest.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyDither", GetBoolValue(Instance()->LemmyDither.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine",
                      GetIntValue(Instance()->LegacyFlowEngine.value_for_config()).c_str());

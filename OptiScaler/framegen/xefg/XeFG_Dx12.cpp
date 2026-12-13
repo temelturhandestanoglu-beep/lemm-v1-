@@ -14,6 +14,7 @@
 
 using namespace DirectX;
 // LEMMY_HUD213_BEGIN
+#include <dlssnr/amd/GameTrial.h>
 #include <atomic>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
@@ -31,10 +32,10 @@ RWTexture2D<uint> history : register(u0);
 RWTexture2D<uint> mask : register(u1);
 RWTexture2D<float4> ui : register(u2);
 RWByteAddressBuffer count : register(u3);
-cbuffer Params : register(b0) { uint w,h,reset,required; }
+cbuffer Params : register(b0) { uint w,h,reset,required,measuring; }
 groupshared uint moving;
 [numthreads(1,1,1)]
-void Clear() { count.Store(0,0); }
+void Clear() { count.Store(0,0); count.Store(4,0); count.Store(8,0); }
 
 [numthreads(16,16,1)]
 void Update(uint3 id:SV_DispatchThreadID, uint lane:SV_GroupIndex)
@@ -112,6 +113,11 @@ void Resolve(uint3 group:SV_GroupID, uint3 id:SV_DispatchThreadID, uint lane:SV_
     if (!valid) return;
     uint center=(lane/16+5)*26+lane%16+5;
     bool keep=scan ? seeds[center]!=0 : (!reset && mask[p]!=0 && (tile[center]>>24)>=required);
+    if (measuring)
+    {
+        if (keep) count.InterlockedAdd(4,1);
+        if (!reset && keep!=(mask[p]!=0)) count.InterlockedAdd(8,1);
+    }
     mask[p]=keep ? 1 : 0;
     ui[p]=keep ? float4(source.Load(int3(p,0)).rgb,1) : float4(0,0,0,0);
 }
@@ -129,6 +135,90 @@ struct Layer
     UINT64 tagged = 0;
     bool started = false, enabled = false;
 
+    UINT64 retire = 0, bytes = 0, frequency = 0;
+    ComPtr<ID3D12QueryHeap> queries;
+    struct Ticket
+    {
+        ComPtr<ID3D12Resource> data;
+        UINT64 fence = 0;
+        unsigned part = 0;
+        bool moving = false;
+    };
+    Ticket tickets[4];
+    int active = -1;
+
+    bool EnableStats(ID3D12Device* d, ID3D12CommandQueue* q)
+    {
+        if (!q || FAILED(q->GetTimestampFrequency(&frequency)) || !frequency)
+            return false;
+        D3D12_QUERY_HEAP_DESC desc { D3D12_QUERY_HEAP_TYPE_TIMESTAMP, 8, 0 };
+        if (FAILED(d->CreateQueryHeap(&desc, IID_PPV_ARGS(&queries))))
+            return false;
+        D3D12_HEAP_PROPERTIES props { D3D12_HEAP_TYPE_READBACK };
+        D3D12_RESOURCE_DESC buffer {};
+        buffer.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        buffer.Width = 24;
+        buffer.MipLevels = buffer.DepthOrArraySize = buffer.Height = buffer.SampleDesc.Count = 1;
+        buffer.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        for (auto& t : tickets)
+        {
+            if (FAILED(d->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &buffer, D3D12_RESOURCE_STATE_COPY_DEST,
+                                                  nullptr, IID_PPV_ARGS(&t.data))))
+                return false;
+            bytes += d->GetResourceAllocationInfo(0, 1, &buffer).SizeInBytes;
+        }
+        return true;
+    }
+
+    // A fence ticket is owned by the existing UI list. No waiting or extra submission.
+    void Arm(UINT64 value)
+    {
+        retire = value;
+        active = -1;
+        if (!Game213::trial.On() || !Game213::trial.sampling || !queries)
+            return;
+        for (int i = 0; i < 4; i++)
+        {
+            auto& t = tickets[i];
+            if (t.fence || !t.data)
+                continue;
+            t.part = Game213::trial.part;
+            t.moving = Game213::trial.turning;
+            t.fence = value;
+            active = i;
+            return;
+        }
+        ++Game213::trial.stats.late;
+    }
+
+    void Poll(UINT64 complete)
+    {
+        if (complete == UINT64_MAX)
+            return;
+        for (auto& t : tickets)
+        {
+            if (!t.fence || t.fence > complete)
+                continue;
+            t.fence = 0;
+            if (!Game213::trial.On() || t.part != Game213::trial.part)
+                continue;
+            void* data = nullptr;
+            D3D12_RANGE readRange { 0, 24 }, none {};
+            if (FAILED(t.data->Map(0, &readRange, &data)))
+            {
+                ++Game213::trial.stats.late;
+                continue;
+            }
+            const auto times = static_cast<const UINT64*>(data);
+            const auto counts = static_cast<const UINT*>(data);
+            double elapsed = times[1] > times[0] ? 1000. * double(times[1] - times[0]) / double(frequency) : 0;
+            Game213::trial.stats.Hud(t.moving, counts[4], w * h, counts[5], elapsed, bytes);
+            t.data->Unmap(0, &none);
+        }
+    }
+
+    bool Retired(UINT64 complete) const { return !enabled && complete != UINT64_MAX && complete >= retire; }
+
     bool Init(ID3D12Device* device, const D3D12_RESOURCE_DESC& back)
     {
         w = UINT(back.Width);
@@ -142,7 +232,7 @@ struct Layer
         params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
         params[1].Descriptor = { 3, 0 };
         params[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        params[2].Constants = { 0, 0, 4 };
+        params[2].Constants = { 0, 0, 5 };
         D3D12_ROOT_SIGNATURE_DESC sig { 3, params, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE };
         ComPtr<ID3DBlob> blob;
         if (FAILED(D3D12SerializeRootSignature(&sig, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr)) ||
@@ -201,6 +291,11 @@ struct Layer
         desc.Height = 1;
         if (!allocate(counter, write))
             return false;
+        for (auto* allocation : { source.Get(), history.Get(), mask.Get(), ui.Get(), counter.Get() })
+        {
+            auto description = allocation->GetDesc();
+            bytes += device->GetResourceAllocationInfo(0, 1, &description).SizeInBytes;
+        }
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         device->CreateShaderResourceView(source.Get(), nullptr, cpu);
         for (auto* r : { history.Get(), mask.Get(), ui.Get() })
@@ -223,6 +318,8 @@ struct Layer
             barrier.Transition = { r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, a, b };
             list->ResourceBarrier(1, &barrier);
         };
+        if (active >= 0)
+            list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 2 * active);
         move(source.Get(), read, D3D12_RESOURCE_STATE_COPY_DEST);
         move(back, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_SOURCE);
         list->CopyResource(source.Get(), back);
@@ -233,13 +330,13 @@ struct Layer
         epoch = version;
         started = true;
         age = clear ? 0 : (std::min) (age + 1, 4u);
-        const UINT data[] = { w, h, UINT(clear), (std::max) (age, 2u) };
+        const UINT data[] = { w, h, UINT(clear), (std::max) (age, 2u), UINT(active >= 0) };
         ID3D12DescriptorHeap* heaps[] = { heap.Get() };
         list->SetDescriptorHeaps(1, heaps);
         list->SetComputeRootSignature(root.Get());
         list->SetComputeRootDescriptorTable(0, heap->GetGPUDescriptorHandleForHeapStart());
         list->SetComputeRootUnorderedAccessView(1, counter->GetGPUVirtualAddress());
-        list->SetComputeRoot32BitConstants(2, 4, data, 0);
+        list->SetComputeRoot32BitConstants(2, 5, data, 0);
         D3D12_RESOURCE_BARRIER sync {};
         sync.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
         list->ResourceBarrier(1, &sync);
@@ -258,6 +355,16 @@ struct Layer
         layer.incomingState = read;
         const bool ok = tag(list, UINT(id), &layer) == XEFG_SWAPCHAIN_RESULT_SUCCESS;
         move(ui.Get(), read, write);
+        if (active >= 0)
+        {
+            auto* dest = tickets[active].data.Get();
+            list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 2 * active + 1);
+            list->ResolveQueryData(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 2 * active, 2, dest, 0);
+            move(counter.Get(), write, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            list->CopyBufferRegion(dest, 16, counter.Get(), 4, 8);
+            move(counter.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, write);
+            active = -1;
+        }
         return ok;
     }
 };
@@ -1786,6 +1893,8 @@ bool XeFG_Dx12::RecordOpaqueHud(int index, UINT64 version)
         auto layer = std::make_shared<LemmyHud213::Layer>();
         if (!layer->Init(_device, desc))
             return stop();
+        if (Game213::trial.On() && !layer->EnableStats(_device, _gameCommandQueue))
+            LOG_WARN("LemmyHUD timestamp queries unavailable");
         _hud213 = std::move(layer);
     }
     if (_hud213->format != desc.Format || _hud213->w != desc.Width || _hud213->h != desc.Height)
@@ -1800,9 +1909,12 @@ bool XeFG_Dx12::RecordOpaqueHud(int index, UINT64 version)
             return stop();
         _hud213->enabled = true;
     }
+    _hud213->Arm(_uiAllocatorFenceValues[index]);
     if (!_hud213->Record(list, back.Get(), _frameCount, version, _reset[index], [&](auto* cmd, UINT id, auto* data)
                          { return XeFGProxy::D3D12TagFrameResource()(_swapChainContext, cmd, id, data); }))
         return stop();
+    if (Game213::trial.On())
+        Game213::tagged = true;
     if (++_hud213->tagged == 1 || _hud213->tagged % 60 == 0)
         LOG_INFO("LemmyHUD active=1 tagged={} size={}x{}", _hud213->tagged, _hud213->w, _hud213->h);
     return true;
@@ -1879,6 +1991,8 @@ bool XeFG_Dx12::Present()
     }
 
     // LEMMY_HUD213_BEGIN
+    if (_hud213 && _uiFence)
+        _hud213->Poll(_uiFence->GetCompletedValue());
     const auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
     if (!((hudVersion & 1) && RecordOpaqueHud(fIndex, hudVersion)) && _hud213 && _hud213->enabled)
     {
@@ -1892,6 +2006,11 @@ bool XeFG_Dx12::Present()
         }
         else
             LOG_WARN("LemmyHUD could not restore default UI composition");
+    }
+    if (!(hudVersion & 1) && _hud213 && _uiFence && _hud213->Retired(_uiFence->GetCompletedValue()))
+    {
+        LOG_INFO("LemmyHUD released_bytes={}", _hud213->bytes);
+        _hud213.reset();
     }
     // LEMMY_HUD213_END
     bool result = false;

@@ -106,6 +106,8 @@ class EdgeGuide
     ComPtr<ID3D12Resource> output, model;
     uint64_t frames = 0, changed = 0;
     double totalMs = 0, maxMs = 0;
+    double lastMs = 0;
+    unsigned lastPixels = 0;
     unsigned ActiveOptions() const { return Options(epoch); }
     bool Failed() const { return failed; }
     bool Suspended() const { return budget.suspended; }
@@ -124,6 +126,8 @@ class EdgeGuide
         if (!warm && timer.Valid())
         {
             ++frames;
+            lastMs = ms;
+            lastPixels = pixels;
             changed += pixels;
             totalMs += ms;
             maxMs = (std::max)(maxMs, ms);
