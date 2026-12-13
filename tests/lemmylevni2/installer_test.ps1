@@ -126,7 +126,7 @@ New-Item -ItemType Directory -Path $h3 -Force | Out-Null
 Copy-Item $x86 (Join-Path $game3 'Game.exe')
 [IO.File]::WriteAllBytes((Join-Path $h3 'OptiScaler.dll'), [byte[]](10..90))
 $oldOpti = Hash (Join-Path $h3 'OptiScaler.dll')
-[IO.File]::WriteAllLines((Join-Path $h3 'OptiScaler.ini'), [string[]]@('[DlssNr]', 'Enabled=true', 'NrBackend=mochizuki', 'PresentWithoutUpscaler=true', 'LemmyPassiveSdr=true'))
+[IO.File]::WriteAllLines((Join-Path $h3 'OptiScaler.ini'), [string[]]@('[DlssNr]', 'Enabled=true', 'NrBackend=mochizuki', 'PresentWithoutUpscaler=true', 'LemmyPassiveSdr=true', 'LemmyGameTest=true'))
 [IO.File]::WriteAllBytes((Join-Path $h3 'MochizukiNrRuntime.dll'), [byte[]](5..50))
 $oldMochi = Hash (Join-Path $h3 'MochizukiNrRuntime.dll')
 Copy-Item $x86 (Join-Path $game3 'dxgi.dll')
@@ -137,6 +137,7 @@ Check ($backup.Count -eq 1 -and (Hash (Join-Path $backup[0].FullName 'OptiScaler
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler.dll updated'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini kept'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'LemmyPassiveSdr') -eq 'true') 'SDR upgrade preserves opt-in'
+Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'LemmyGameTest') -eq 'false') 'main install turns a test package blind trial off'
 Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'Mochizuki runtime updated'
 $rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game3, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'

@@ -284,6 +284,12 @@ function MotorSec([string]$mevcut) {
 }
 
 function RenkOlcumu([string]$yol, [string]$onceki) {
+    # Kör test (LemmyGameTest) yalnız test paketinin kurucusuyla açılır. Ana kurulum onu kapatır; açık kalırsa
+    # oyun sırasında ayarlar kendiliğinden değişir.
+    if ((IniOku $yol 'DlssNr' 'LemmyGameTest') -eq 'true') {
+        IniYaz $yol 'DlssNr' ([ordered]@{ LemmyGameTest = 'false' })
+        Yaz 'Test paketinin kör test modu kapatıldı.' 'Yellow'
+    }
     $sec = $Olcum
     if (-not $sec) {
         $n = Sec 'Pasif SDR renk ölçümü (ölçeklemesiz 8 bit SDR, görüntü kaydetmez)' @('Kapalı', 'Aç ve OptiScaler.log dosyasına yaz') $(if ($onceki -eq 'true') { 2 } else { 1 })

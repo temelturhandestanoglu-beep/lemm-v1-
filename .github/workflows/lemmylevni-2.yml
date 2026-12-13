@@ -352,7 +352,7 @@ jobs:
       YENI_SURUM: 2.1.3-lemmylevni
       ETIKET: lemmylevni-2.1.3
       AD: Lemmylevni-2.1.3
-      BASLIK: 'Lemmylevni 2.1.3 Deneysel (taban: 2.0.6 Stable Base)'
+      BASLIK: 'Lemmylevni 2.1.3'
       TASLAK: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, '[taslak]') }}
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1

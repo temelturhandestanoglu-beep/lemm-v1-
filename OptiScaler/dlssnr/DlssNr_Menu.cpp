@@ -969,39 +969,18 @@ static void MotionEngineControls(Config* config)
                "\nFidelityFX Optical Flow: OpenNR's default."
                "\nF5: janblade's block matching with a camera model, still-HUD and"
                "\nuncovered-background handling. If F5 cannot start, FidelityFX is used.");
+    // Lemmylevni 2.1.3: the experimental motion corrections (LemmyMotion) stay out of the menu. On WARP none of them
+    // removed a measurable share of the trails, so the release offers only the HUD layer here. The code and the
+    // blind trial (Game213Presenter.h) still reach them; LemmyMotion::session starts at 0, so nothing else turns
+    // them on.
     if (LemmyMotion::IsBridge() && !config->LemmyGameTest.value_or_default())
     {
-        auto epoch = LemmyMotion::session.load(std::memory_order_relaxed);
-        const auto toggle = [&](const char* label, unsigned option)
-        {
-            const unsigned current = LemmyMotion::Options(epoch);
-            bool checked = (current & option) != 0;
-            if (ImGui::Checkbox(label, &checked))
-            {
-                const auto next = LemmyMotion::NextSession(epoch, current ^ option);
-                if (LemmyMotion::session.compare_exchange_strong(epoch, next))
-                {
-                    epoch = next;
-                    LemmyMotion::stage.store(LemmyMotion::Stage::Idle);
-                }
-            }
-        };
-        toggle("Edge and reversal motion correction (experimental)", LemmyMotion::Camera);
         auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
         bool restoreHud = (hudVersion & 1) != 0;
         if (ImGui::Checkbox("Restore opaque HUD on generated frames (experimental)", &restoreHud))
             LemmyHud213::session.compare_exchange_strong(hudVersion, hudVersion + 1);
-        const bool motionRepair = (epoch & 1) != 0;
-        HelpMarker("This session only. Uses FidelityFX or F5 for XeFG. Keep the menu open until ready.");
-        const auto stage = LemmyMotion::stage.load();
-        if (stage == LemmyMotion::Stage::Cost)
-            ImGui::TextWrapped("GPU time limit reached. Original motion retained.");
-        else if (stage == LemmyMotion::Stage::Unavailable)
-            ImGui::TextWrapped("Motion correction unavailable. Original motion retained.");
-        else if (motionRepair && (stage == LemmyMotion::Stage::Prepared || stage == LemmyMotion::Stage::Active))
-            ImGui::TextWrapped("Motion repair ready. Close the menu to resume.");
-        else if (motionRepair)
-            ImGui::TextWrapped("Waiting for fixed XeFG, Mochizuki NR and SDR.");
+        HelpMarker("This session only. Still, opaque HUD parts go to XeFG as a separate layer, so generated frames"
+                   "\nkeep them sharp. Repeating world patterns (fences, tiles) can be taken for HUD.");
     }
     if (engine != 1)
         return;
