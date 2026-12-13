@@ -19,6 +19,7 @@ try
     const UINT w = std::atoi(argv[2]), h = std::atoi(argv[3]), count = std::atoi(argv[4]);
     const bool f5 = std::string(argv[5]) == "f5";
     const bool compute = argc == 7 && std::string(argv[6]) == "--gpu";
+    std::fprintf(stderr,"Engine %s compute=%d\n",argv[5],int(compute));
     Gpu g;
     ComPtr<IDXGIFactory4> factory;
     ComPtr<IDXGIAdapter> warp;
@@ -43,7 +44,10 @@ try
     UINT64 bytes = 0;
     g.device->GetCopyableFootprints(&desc, 0, 1, 0, &in, nullptr, nullptr, &bytes);
     auto md = motion->GetDesc();
-    g.device->GetCopyableFootprints(&md, 0, 1, 0, &out, nullptr, nullptr, nullptr);
+    UINT64 outBytes=0;
+    g.device->GetCopyableFootprints(&md,0,1,0,&out,nullptr,nullptr,&outBytes);
+    if (!outBytes || outBytes>bytes || out.Footprint.RowPitch!=in.Footprint.RowPitch) return 9;
+    std::fprintf(stderr,"Textures ready\n");
     auto upload = g.Buffer(bytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
     auto exportData = g.Buffer(bytes, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
     const auto sr = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -62,6 +66,7 @@ try
         fx.depth = fx.Texture(DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_NONE);
         if (!fx.FlowReady()) throw std::runtime_error("FidelityFX failed to initialize");
     }
+    std::fprintf(stderr,"Engine ready\n");
     GpuCamera camera;
     ComPtr<ID3D12Resource> guideTest, modelTest;
     std::ofstream models, guides;
@@ -76,6 +81,7 @@ try
     std::ifstream src(dir + "/input.bin", std::ios::binary);
     std::ofstream dst(dir + "/motion.bin", std::ios::binary);
     std::vector<unsigned char> rgba(size_t(w)*h*4);
+    std::fprintf(stderr,"Begin commands\n");
     constexpr UINT warm = 6;
     for (UINT i = 0; i < count + warm; ++i)
     {
@@ -140,7 +146,9 @@ try
         Check(g.cmd->Close(), "close");
         ID3D12CommandList* lists[] = {g.cmd.Get()};
         g.queue->ExecuteCommandLists(1, lists);
+        if (i==0 || i==warm+1) std::fprintf(stderr,"Submitted %u\n",i);
         g.Wait();
+        if (i==0 || i==warm+1) std::fprintf(stderr,"Completed %u\n",i);
         Check(g.device->GetDeviceRemovedReason(), "device lost");
         if (i < warm) continue;
         if (!f5)

@@ -8,7 +8,11 @@ permissions:
 jobs:
   compare:
     if: startsWith(github.event.head_commit.message, '[akis]')
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -18,8 +22,21 @@ jobs:
       - name: Check out the two SDK revisions pinned by the product
         shell: bash
         run: |
-          git submodule update --init --depth 1 external/FidelityFX-SDK-v2 external/FidelityFX-SDK
-          git submodule status external/FidelityFX-SDK-v2 external/FidelityFX-SDK
+          set -eu
+          for path in external/FidelityFX-SDK-v2 external/FidelityFX-SDK; do
+            commit=$(git rev-parse HEAD:"$path")
+            git init -q "$path"
+            git -C "$path" remote add origin https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK.git
+            git -C "$path" sparse-checkout init --cone
+            if [[ $path == *-v2 ]]; then
+              git -C "$path" sparse-checkout set Kits/FidelityFX/api Kits/FidelityFX/backend/dx12 Kits/FidelityFX/framegeneration/fsr3
+            else
+              git -C "$path" sparse-checkout set sdk/libs/pix
+            fi
+            git -C "$path" fetch -q --no-tags --depth 1 --filter=blob:none origin "$commit"
+            git -C "$path" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$path" rev-parse HEAD)" = "$commit"
+          done
       - name: Build the product motion paths and run on WARP
         shell: cmd
         run: |
@@ -28,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: motion-study
+          name: motion-study-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/motion-study/*.npz
             !${{ runner.temp }}/motion-study/*1440.npz
@@ -38,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: turn1440
+          name: turn1440-${{ matrix.os }}
           path: ${{ runner.temp }}/motion-study/*-turn1440.npz
           compression-level: 0
           retention-days: 7
@@ -46,7 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pass1440
+          name: pass1440-${{ matrix.os }}
           path: ${{ runner.temp }}/motion-study/*-pass1440.npz
           compression-level: 0
           retention-days: 7

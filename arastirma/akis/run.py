@@ -11,7 +11,7 @@ import build
 import scenes
 
 
-def run(exe,tmp,out,name,gpu):
+def run(exe,tmp,out,name,gpu,engines):
     print('Rendering',name,flush=True)
     frames = np.array(list(scenes.render(name)) if name in scenes.NEW else scenes.small(name))
     count,h,w = frames.shape
@@ -20,10 +20,11 @@ def run(exe,tmp,out,name,gpu):
             rgba = np.repeat(frame[...,None],4,axis=2)
             rgba[...,3] = 255
             rgba.tofile(f)
-    for mode in ('f5','ffx'):
+    for mode in engines:
         result = subprocess.run([exe,tmp,str(w),str(h),str(count),mode]+(['--gpu'] if gpu else []),text=True,stdout=subprocess.PIPE,
-                                timeout=420,check=True)
+                                timeout=420)
         print(result.stdout,flush=True)
+        result.check_returncode()
         cuts = np.array([int(s.split('cut=')[1]) for s in result.stdout.splitlines() if s.startswith(mode+' ')])
         flow = np.fromfile(tmp/'motion.bin','<f2').reshape(count,h,w,2)
         print('Check',name,mode,cuts.size,count,'finite',np.isfinite(flow).all(),
@@ -53,5 +54,19 @@ if __name__=='__main__':
     with TemporaryDirectory() as root:
         tmp = Path(root)
         exe = build.build(tmp)
-        for scene in ('fast',*scenes.NEW,*scenes.SMALL[1:]):
-            run(exe,tmp,folder,scene,'--gpu' in sys.argv)
+        import traceback
+        successful = []
+        for mode in ('ffx','f5'):
+            for gpu in (False,True):
+                try:
+                    print('Probe',mode,gpu,flush=True)
+                    run(exe,tmp,folder,'fast',gpu,[mode])
+                    if gpu:
+                        successful.append(mode)
+                except (AssertionError,subprocess.CalledProcessError):
+                    traceback.print_exc()
+        if successful:
+            for scene in (*scenes.NEW,*scenes.SMALL[1:]):
+                run(exe,tmp,folder,scene,True,successful)
+        if len(successful)!=2:
+            raise RuntimeError('Missing required engine or GPU output')
