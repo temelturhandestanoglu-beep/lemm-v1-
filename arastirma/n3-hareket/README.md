@@ -1,5 +1,9 @@
 # N3 hareket araştırması
 
+## 13 Aralık 2026 • Yürüme, yana kayma ve F5 vektörlerinden kamera kestirimi
+
+[14 dizinin karşılaştırması ve çalıştırma adımları](BOLGESEL.md) ayrı bir deneyde yer alıyor. Önceki beş dizinin kapsamını ileri ve yanal öteleme, farklı yüzeyler ve sabit arayüzle genişlettik.
+
 ## 13 Aralık 2026 • Derinliksiz N3 ve F5
 
 Bu değişiklik yalnızca çevrimdışı prototipi kapsıyor. Oyun ve XeFG bu Python kodunu çalıştırmıyor.
