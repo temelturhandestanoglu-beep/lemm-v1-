@@ -13,7 +13,11 @@ import scenes
 
 def run(exe,tmp,out,name,gpu,engines):
     print('Rendering',name,flush=True)
-    frames = np.array(list(scenes.render(name)) if name in scenes.NEW else scenes.small(name))
+    if name=='pan':
+        tile=np.random.default_rng(117).integers(25,240,(272,480),dtype='u1')
+        frames=np.array([np.roll(tile,(-2*t,-3*t),(0,1)) for t in range(8)])
+    else:
+        frames = np.array(list(scenes.render(name)) if name in scenes.NEW else scenes.small(name))
     count,h,w = frames.shape
     with (tmp/'input.bin').open('wb') as f:
         for frame in frames:
@@ -30,6 +34,11 @@ def run(exe,tmp,out,name,gpu,engines):
         print('Check',name,mode,cuts.size,count,'finite',np.isfinite(flow).all(),
               'motion per frame',np.count_nonzero(flow,axis=(1,2,3)).tolist(),flush=True)
         assert cuts.size==count and np.isfinite(flow).all(), name
+        if name=='pan':
+            error=np.linalg.norm(flow[1:,32:-32,32:-32].astype('f')-[3,2],axis=-1)
+            print('Known translation',mode,'median',np.median(error),'within 1 px',float((error<=1).mean()),flush=True)
+            np.savez_compressed(out/(mode+'-pan.npz'),flow=flow,cuts=cuts)
+            return float((error<=1).mean())
         assert flow[1:].any(), (name,mode,'inactive motion')
         extra = {}
         if gpu:
@@ -54,19 +63,18 @@ if __name__=='__main__':
     with TemporaryDirectory() as root:
         tmp = Path(root)
         exe = build.build(tmp)
-        import traceback
-        successful = []
-        for mode in ('ffx','f5'):
-            for gpu in (False,True):
-                try:
-                    print('Probe',mode,gpu,flush=True)
-                    run(exe,tmp,folder,'fast',gpu,[mode])
-                    if gpu:
-                        successful.append(mode)
-                except (AssertionError,subprocess.CalledProcessError):
-                    traceback.print_exc()
-        if successful:
-            for scene in (*scenes.NEW,*scenes.SMALL[1:]):
-                run(exe,tmp,folder,scene,True,successful)
-        if len(successful)!=2:
-            raise RuntimeError('Missing required engine or GPU output')
+        native=run(exe,tmp,folder,'pan',False,['ffx'])
+        if native>.75:
+            engine='ffx'
+        elif '--group-64' in sys.argv:
+            print('Using a labelled shared-memory 64-thread reduction control',flush=True)
+            engine='ffx64'
+            exe=build.build(tmp,portable=True)
+            ratio=run(exe,tmp,folder,'pan',False,[engine])
+            if ratio<=.75:
+                raise ValueError('Control failed its known shift')
+        else:
+            raise ValueError('Native SDK failed the known shift')
+        engines=[engine] if '--ffx-only' in sys.argv else [engine,'f5']
+        for scene in ('fast',*scenes.NEW,*scenes.SMALL[1:]):
+            run(exe,tmp,folder,scene,'--gpu' in sys.argv,engines)

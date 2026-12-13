@@ -41,7 +41,7 @@ jobs:
         shell: cmd
         run: |
           python -m pip install --quiet numpy==2.3.5 || exit /b 1
-          python -X utf8 -I -B arastirma\akis\run.py "%RUNNER_TEMP%\motion-study" --gpu
+          python -X utf8 -I -B arastirma\akis\run.py "%RUNNER_TEMP%\motion-study" --gpu --group-64 --ffx-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:

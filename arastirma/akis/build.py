@@ -45,7 +45,9 @@ def generate(tmp):
     (tmp/'product.h').write_text('\n'.join(parts),encoding='utf-8')
 
 
-def build(tmp):
+def build(tmp, portable=False):
+    from reduction import temporary_sdk
+    source=temporary_sdk(SDK,tmp) if portable else SDK
     generate(tmp)
     dxc = sorted((Path(os.environ['WindowsSdkDir'])/'bin').glob('*/x64/dxc.exe'))[-1]
     for entry in ('Fit','Select'):
@@ -61,7 +63,7 @@ def build(tmp):
     defs = ['/D'+s for s in split(target.find('{*}PreprocessorDefinitions').text)]
     assert len(sdk_files)==7 and all(Path(f).is_file() for f in sdk_files)
     subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',ROOT/'tools/gen_ffx_opticalflow.ps1',
-                    '-SdkDirectory',SDK,'-OutputDirectory',tmp/'ffx-of'],check=True)
+                    '-SdkDirectory',source,'-OutputDirectory',tmp/'ffx-of'],check=True)
     flags = ['cl','/nologo','/O2','/MD','/D_WINDOWS','/DNDEBUG','/std:c++20','/EHsc','/bigobj','/utf-8','/W2','/c']
     subprocess.run(flags+inc+defs+sdk_files,cwd=tmp,check=True)
     legacy = OPTI/'legacy_motion/motion'

@@ -30,6 +30,9 @@ try
     Check(g.device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof(sm)),"shader capability");
     std::fprintf(stderr,"Shader model (up to 6.2) %x\n",unsigned(sm.HighestShaderModel));
     if (sm.HighestShaderModel<D3D_SHADER_MODEL_6_2) throw std::runtime_error("Shader model 6.2 required");
+    D3D12_FEATURE_DATA_D3D12_OPTIONS1 caps {};
+    Check(g.device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS1,&caps,sizeof(caps)),"wave options");
+    std::fprintf(stderr,"Wave lanes %u to %u\n",caps.WaveLaneCountMin,caps.WaveLaneCountMax);
     D3D12_COMMAND_QUEUE_DESC qd {};
     qd.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
     Check(g.device->CreateCommandQueue(&qd, IID_PPV_ARGS(&g.queue)), "queue");
