@@ -12,8 +12,9 @@ static void logMessage(const char* message, xefg_swapchain_logging_level_t, void
 }
 
 using Microsoft::WRL::ComPtr;
+#include "PresentObserver.h"
 
-// A synthetic rectangle moves 20 px/frame. Only check the lab window's middle row.
+// A synthetic rectangle moves 20 px/frame. Read back from the fixture swap chain.
 // A successful SDK return alone does not prove that the midpoint reached the window.
 static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwapChain3* chain,
                    xefg_swapchain_handle_t ctx, xell_context_handle_t ll)
@@ -53,7 +54,7 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         list->ResourceBarrier(1,&b);
     };
     const auto write=D3D12_RESOURCE_STATE_RENDER_TARGET, read=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-    unsigned pairs=0,midpoints=0;
+    unsigned pairs=0;
     for (UINT i=1;i<=12;++i)
     {
         MSG msg;
@@ -110,25 +111,9 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         if(FAILED(hr) || FAILED(q->Signal(fence.Get(),i)) || FAILED(fence->SetEventOnCompletion(i,completed)) ||
            WaitForSingleObject(completed,30000)!=WAIT_OBJECT_0) return 16;
         if (code>=0 && status.frameGenResult>=0 && status.framesPresented==2) ++pairs;
-        Sleep(90);
-        HDC dc=GetDC(window);
-        int first=-1,n=0;
-        if (dc) {
-            for (int col=0;col<640;++col) {
-                auto pixel=GetPixel(dc,col,180);
-                if (pixel!=CLR_INVALID && GetRValue(pixel)>140 && GetGValue(pixel)<110 && GetBValue(pixel)<100) {
-                    if(first<0) first=col;
-                    ++n;
-                }
-            }
-            ReleaseDC(window,dc);
-        }
-        std::printf("Lab row x=%d width=%d expectedSource=%d expectedMid=%d\n",first,n,x,x-10);
-        if(i>6 && code>=0 && status.frameGenResult>=0 && first>=x-13 && first<=x-7 && n>110 && n<146)
-            ++midpoints;
     }
     CloseHandle(completed);
-    std::printf("XeFG pairs=%u midpoints=%u\n",pairs,midpoints);
+    std::printf("XeFG pairs=%u\n",pairs);
     return 0;
 }
 
@@ -201,7 +186,8 @@ int main()
     if (FAILED(hr))
         return 9;
     // Ownership passes to XeFG as in the pinned SDK sample.
-    params.pApplicationSwapChain = raw.Detach();
+    params.pApplicationSwapChain = new PresentObserver(raw.Get(), device.Get(), queue.Get());
+    raw.Reset();
     result = xefgSwapChainD3D12InitFromSwapChain(ctx, queue.Get(), &params);
     std::printf("XeFG InitFromSwapChain=%d\n", int(result));
     int outcome = 17;

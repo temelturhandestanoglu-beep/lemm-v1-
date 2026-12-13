@@ -2,7 +2,7 @@ name: SDR counters and XeFG WARP capability
 on:
   push:
     branches: [work/lemmylevni-2.1]
-    paths: ['arastirma/akis/xefg_warp.cpp', 'arastirma/renk/pasif/**', '.github/workflows/renk-lab.yml']
+    paths: ['arastirma/akis/PresentObserver.h', 'arastirma/akis/xefg_warp.cpp', 'arastirma/renk/pasif/**', '.github/workflows/renk-lab.yml']
 permissions:
   contents: read
 jobs:
@@ -31,7 +31,7 @@ jobs:
         run: >-
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
           arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check.exe
-          /link user32.lib gdi32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
+          /link user32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
           && external\xess\bin\check.exe
   sdr:
     runs-on: windows-2025
