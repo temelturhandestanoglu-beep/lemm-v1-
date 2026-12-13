@@ -64,7 +64,7 @@ foreach ($bits in @(32,64)) {
     Installed $dir $core 'false' 0
     Require (([IO.File]::ReadAllLines("$dir\OptiScaler.ini")) -contains 'LemmyGameTest=false') 'default trial must be off'
     $lines = [IO.File]::ReadAllLines("$dir\OptiScaler.ini")
-    foreach ($key in @('Dither','GuardTemporal','GuardShadow','GuardHalo','GuardFine')) {
+    foreach ($key in @('Dither','GuardTemporal','GuardShadow','GuardHalo','GuardFine','AdaptiveBlack','LightColour')) {
         Require ($lines -contains "Lemmy$key=false") $key
     }
     foreach ($key in @('ToneFidelity','ColourFidelity','HudGuard')) {
@@ -122,6 +122,30 @@ foreach ($bits in @(32,64)) {
     Run-Batch KALDIR.bat $file
     Require ((Snapshot $game) -ceq $before) 'previous trial uninstall differs'
     Write-Host "PASS $bits previous 2.1.3 -> corrected trial, auto count, spaced keys, rollback and removal"
+
+    & "$Work\recent\KUR.bat" -Exe $file -Sessiz -TestModu ac
+    Require ($LASTEXITCODE -eq 0 -and (Digest $core) -eq '3f1892da74c56686c1b0036bbbe821d6dd8a767d93feb5836ea4f0713293d77b') 'recent core'
+    $snapshot=Snapshot $game
+    $settings=Settings $ini
+    Run-Batch KUR.bat $file 'kapat'
+    Installed $dir $core 'false' 0
+    Require ((Settings $ini) -ceq $settings) 'settings changed on upgrade from recent core'
+    Require (([IO.File]::ReadAllLines($ini)) -contains 'LemmyGameTest=false') 'old trial survived normal install'
+    Run-Batch GERI-AL.bat $file
+    Require ((Snapshot $game) -ceq $snapshot) 'recent version rollback differs'
+    Run-Batch KALDIR.bat $file
+    Require ((Snapshot $game) -ceq $before) 'recent uninstall differs'
+    Write-Host "PASS $bits recent 2.1.3 -> normal use, disabled test, settings, byte rollback and removal"
+
+    $source=Join-Path $payload 'OptiScaler.ini'
+    $saved=[IO.File]::ReadAllBytes($source)
+    try {
+        [IO.File]::AppendAllText($source,"; integrity sentinel")
+        Run-Batch KUR.bat $file '' $true
+        Require ((Snapshot $game) -ceq $before) 'damaged package wrote game files'
+    } finally { [IO.File]::WriteAllBytes($source,$saved) }
+    Write-Host "PASS $bits damaged package rejected, game untouched"
+
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Collect([string]$answer,[string]$name) {

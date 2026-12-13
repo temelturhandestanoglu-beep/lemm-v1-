@@ -1,0 +1,32 @@
+Lemmylevni 2.1.3 | Tam kurulum
+
+Normal kullanım
+
+1. Oyunu kapat. ZIP'in tamamını oyun klasörünün dışında yeni bir klasöre çıkar. Bu klasörü sakla.
+2. KUR.bat dosyasına çift tıkla ve oyunun çalıştırma dosyasını seç. World at War için CoDWaW.exe.
+3. Oyun içi test modu sorusuna H de. Pasif renk ölçümünde 1 seç. Ölçüm veya sonuç gönderme gerekmiyor.
+4. Kurulum tamamlanınca oyunu normal aç. INI dosyası düzenlemen gerekmiyor.
+
+Yeni renk seçenekleri
+
+İki seçenek de başlangıçta kapalı. Ölçekleyici kullanıyorsan mevcut ayarları koruyabilirsin.
+Gelişmiş menüde Insert → Neural → DLSS Neural Rendering → Model → Lemmylevni görüntü koruması (eski oyunlar).
+
+• Sahneye göre siyah seviyesini koru (deneysel)
+  Koyu bölgeler NR sonrasında açıldığında veya karardığında kaynak görüntüye doğru sınırlı düzeltme yapar.
+• Parlak bölgeleri ve renkleri geri kazan (deneysel)
+  Sönükleşen parlaklık ve renkleri kaynak görüntüye yaklaştırır.
+
+Bu seçenekler ölçekleme olmadan Mochizuki'nin 8 bit SDR görüntüsünde çalışır.
+Etkin ölçekleyicide, özel DX12 Present yolunda ve kör test sırasında yeni düzeltmeler uygulanmaz.
+Çift yönlü Frame Reuse önceki bir kareyi gösterebildiğinde de düzeltmeler devre dışıdır.
+Gerçek ekran kartındaki kazanç ve maliyet bilinmiyor.
+
+Hareket ve HUD
+
+FidelityFX temiz kurulumda varsayılandır. Deneysel hareket ve sabit HUD seçenekleri kapalı başlar.
+Tekrarlanan desenler bazen oyun arayüzü sanılabilir. Normal kullanım için ikisini de kapalı bırakabilirsin.
+Eski test modu ve sonuç toplama araçları isteğe bağlıdır.
+
+Geri dönmek için oyunu kapat ve GERI-AL.bat dosyasına çift tıkla. Kurulumda seçtiğin aynı oyun dosyasını göster.
+Tamamen kaldırmak için KALDIR.bat kullan.

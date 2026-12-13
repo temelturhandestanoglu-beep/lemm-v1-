@@ -1,4 +1,4 @@
-name: Lemmylevni 2.1.3 WaW full test draft
+name: Lemmylevni 2.1.3 offline installation draft after WARP soak
 on:
   push:
     branches: ['work/lemmylevni-2.1']
@@ -10,9 +10,10 @@ jobs:
   offline:
     if: startsWith(github.event.head_commit.message, '[switch213] [game213-draft]')
     runs-on: windows-2022
-    timeout-minutes: 80
+    timeout-minutes: 155
     env:
       PRODUCT: ${{ github.sha }}
+      RECENT_SHA: a6fc14b1400c786825aa77db24d6d8d73bd3401b6d224ac0192439b27f8049f8
       PREVIOUS_SHA: 3254a9f5de6645957370185e5511b2bd8303c96fadab4981aff7809d73871258
       SDR_SHA: b2df108a2922c9ddd528d9d9e3c03f88e235c79eac72caa47674f11a2ad5f49c
     steps:
@@ -39,7 +40,7 @@ jobs:
           # Use only successful push runs of this exact tree. Never fall back to an earlier core.
           await_run() {
             local key="$1" workflow="$2" count="$3" runid="" state="" jobs
-            for i in {1..100}; do
+            for i in {1..235}; do
               if [[ -z "$runid" ]]; then
                 runid=$(api "$repo/actions/workflows/$workflow/runs?head_sha=$PRODUCT&event=push" --jq '.workflow_runs[]|select(.head_branch=="work/lemmylevni-2.1")|.id')
                 if [[ -z "$runid" ]]; then sleep 20; continue; fi
@@ -59,9 +60,17 @@ jobs:
             done
             return 1
           }
-          await_run GAME_RUN gamewarp.yml 1
+          await_run GAME_RUN gamewarp.yml 5
           await_run SDR_RUN renk-lab.yml 3
-          await_run TEST_RUN hud213.yml 5
+          await_run TEST_RUN hud213.yml 7
+          test "$(api "$repo/releases/assets/876263658" --jq '.name')" = Lemmylevni-2.1.3-Tam-Test.zip
+          for n in 1 2 3 4; do
+            if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/876263658" > "$RUNNER_TEMP/recent.zip" &&
+              echo "$RECENT_SHA *$RUNNER_TEMP/recent.zip" | sha256sum -c -; then break; fi
+            sleep $((n*5))
+          done
+          echo "$RECENT_SHA *$RUNNER_TEMP/recent.zip" | sha256sum -c -
+          python -m zipfile -e "$RUNNER_TEMP/recent.zip" "$RUNNER_TEMP/recent"
           test "$(api "$repo/releases/assets/875841077" --jq '.name')" = Lemmylevni-2.1.3-Tam-Test.zip
           for n in 1 2 3 4; do
             if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/875841077" > "$RUNNER_TEMP/previous.zip" &&
@@ -122,8 +131,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          tag="lemmylevni-2.1.3-tam-test-$GITHUB_RUN_ID"
-          file=Lemmylevni-2.1.3-Tam-Test.zip
+          tag="lemmylevni-2.1.3-tam-kurulum-$GITHUB_RUN_ID"
+          file=Lemmylevni-2.1.3-Tam-Kurulum.zip
           repo="repos/$GITHUB_REPOSITORY"
           test "$(gh api "$repo/git/ref/heads/work/lemmylevni-2.1" --jq .object.sha)" = "$GITHUB_SHA"
           sha=$(sha256sum "$file" | cut -d' ' -f1)
@@ -132,17 +141,15 @@ jobs:
           gh api "$repo/releases?per_page=100" --paginate --jq '.[].tag_name' > tags.txt
           if grep -Fxq "$tag" tags.txt; then echo 'Existing release left intact'; exit 1; fi
           cat > notes.md <<EOF
-          **World at War · 32 bit DX9 · Ölçüm düzeltmesi**
+          **Lemmylevni 2.1.3 · Eski oyunlarda SDR renk koruması**
 
-          Otomatik 3× seçiminde hareket düzeltmesinin devreye girmesini engelleyen kontrol düzeltildi. Kör testte renk okuma zamanını bölüm saati belirler. SDR ölçümünde üç aşama aynı gölge, orta ton ve parlak piksel sayılarını kullanır. Tutarsız örnekler karşılaştırmaya girmez. 15 saniyede bir ara kayıt alınır. Scroll Lock satırında o karede hangi katmanların uygulandığı da yazılır. Gerçek kartta görüntü kalitesine etkisi bilinmiyor.
+          ZIP'i oyun klasörü dışında açın. KUR.bat ile oyunun çalıştırma dosyasını seçin. Normal kullanımda test modu için H, pasif renk ölçümü için 1 seçin. Geri dönüş için GERI-AL.bat, tamamen kaldırmak için KALDIR.bat kullanın.
 
-          ZIP'i oyun klasörü dışında açın. KUR.bat ile CoDWaW.exe dosyasını seçin. Oyun içi test modu sorusuna E deyin. Pasif SDR ölçümü de açılır. Kamerayı çevirip başlama bildirimini bekleyin.
+          İsteğe bağlı iki ayar gelişmiş görünümde Insert → Neural → DLSS Neural Rendering → Model → Lemmylevni görüntü koruması (eski oyunlar) altında. Sahneye göre siyah seviyesini koruma ve parlak bölgelerle renkleri geri kazanma varsayılan olarak kapalı. Mochizuki’nin ölçeklemesiz 8 bit SDR yolunda çalışırlar. Olası gecikmeli karelerde, algılanan ölçekleyicide, özel DX12 Present yolunda ve kör testte iki ayar da atlanır.
 
-          Yaklaşık 22 dakika normal oynayın. Kamerayı hızlıca ve ters yöne çevirin. Bozulma gördüğünüzde Scroll Lock'a basın. Bitiş bildiriminden sonra oyunu kapatın. Test-Sonucunu-Topla.bat dosyasına çift tıklayın ve E deyin. Masaüstüne yazılan ZIP'i kısa notunuzla birlikte gönderin. Önceki kurulum için GERI-AL.bat kullanın.
+          İki Mochizuki modeli, F5 Smooth, varsayılan FidelityFX ve mevcut 2.1.3 hareket ve HUD seçenekleri korunuyor. Yeni hareket deneyi hedefe ulaşamadı. Sabit HUD koruması tekrarlı dünya desenlerini yanlış seçebiliyor. Bu nedenle deneysel seçenekler kapalı başlar. Gecikme, VSync, kuyruk ve çarpan ayarları değişmedi.
 
-          Standart 2.1.3 çekirdeği, iki Mochizuki modeli, F5 Smooth, pasif SDR, deneysel sabit HUD ve hareket düzeltmesi dahildir. Temiz kurulumda FidelityFX seçilidir. Test kapalıyken iki seçenek Insert → Neural → Temel altında bulunur. Üç laboratuvar seçeneği menüde ve döngüde yoktur.
-
-          Windows 32/64 bit temiz kurulum, 2.1.2 SDR + Hareket ve önceki 2.1.3 üstüne kurulum, ayar koruma, geri alma, kaldırma ve sonuç toplama denendi. RX 9070 XT sonuçları bilinmiyor. WaW kendi menü durumunu bildirmediğinden hareketli yükleme ekranları zaman hesabına girebilir. Görüntü kaydı yapılmaz.
+          WARP ile 1440p ve 4K karşılaştırmaları, uzun RGBA ve BGRA kontrolleri, temiz 32 ve 64 bit kurulum, yükseltme, geri alma ve kaldırma sınandı. XeFG WARP yalnız 2× destekledi. Fiziksel GPU'da performans, renk kazancı ve oyun kararlılığı bilinmiyor.
 
           [Ürün CI](https://github.com/$GITHUB_REPOSITORY/actions/runs/$MAIN_RUN) · [XeFG WARP](https://github.com/$GITHUB_REPOSITORY/actions/runs/$TEST_RUN) · [Ölçüm ve kaynak kontrolü](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GAME_RUN) · [SDR](https://github.com/$GITHUB_REPOSITORY/actions/runs/$SDR_RUN)
 
@@ -151,7 +158,7 @@ jobs:
           SHA-256 $sha
           EOF
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-            --title "Lemmylevni 2.1.3 · World at War · Tam test · Ölçüm düzeltmesi" --notes-file notes.md "$file"
+            --title "Lemmylevni 2.1.3 · Tam kurulum · SDR renk koruması" --notes-file notes.md "$file"
           rid=$(gh api "$repo/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\")|.id")
           [[ "$rid" =~ ^[0-9]+$ ]]
           echo "FINAL_ID=$rid"

@@ -2,7 +2,7 @@ name: SDR counters and XeFG WARP capability
 on:
   push:
     branches: [work/lemmylevni-2.1]
-    paths: ['arastirma/akis/extremes.py', 'OptiScaler/dlssnr/amd/PassiveSdr.h', 'arastirma/akis/midpoints.py', 'arastirma/akis/PresentObserver.h', 'arastirma/akis/xefg_warp.cpp', 'arastirma/renk/pasif/**', '.github/workflows/renk-lab.yml']
+    paths: ['arastirma/akis/extremes.py', 'OptiScaler/dlssnr/amd/PassiveSdr.h', 'arastirma/akis/midpoints.py', 'arastirma/akis/PresentObserver.h', 'arastirma/akis/xefg_warp.cpp', 'arastirma/renk/pasif/**', 'arastirma/renk/sahne/**', 'tools/game213/**', '.github/workflows/renk-lab.yml']
 permissions:
   contents: read
 jobs:
