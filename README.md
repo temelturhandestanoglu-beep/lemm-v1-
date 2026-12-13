@@ -4,30 +4,38 @@ Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rend
 
 Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
 
-## Güncel seri: 2.0.x (OpenNR tabanı)
+## Güncel sürüm: 2.1.3
 
-2.0 serisi, Lemmylevni 1.1.x yerine [OpenNR-OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) üzerine kuruludur. 2.0.3'ten itibaren taban **`v0.7.2-opennr`**'dir.
+**İndir:** [Releases → Lemmylevni 2.1.3](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest). Dosya: `Lemmylevni-2.1.3-Tam-Kurulum.zip`. ZIP'i oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
 
-Kare üretimi OpenNR 0.7.2'ninkiyle birebir aynıdır: XeFG/XeMFG, OpenFG, FSR FG, XeLL, Anti-Lag 2, 32-bit köprü ve Streamline.
+2.1.3, 2.0.6 Stable Base üzerine kuruludur. Varsayılan ayarlarla 2.0.6 gibi çalışır. Yeni seçeneklerin hepsi kapalı gelir:
 
-Üzerine eklenenler:
+- **Görüntü ve renk koruması (eski oyunlar):** ton ve renk sadakati, HUD koruması, bantlaşma önleme, gölge ve hale koruması, sahneye göre siyah seviyesi, parlak bölgeler ve renk. NR'nin kaydırdığı siyahları ve renkleri oyunun kendi karesine doğru geri çeker.
+- **XeFG ara karelerinde sabit HUD katmanı (deneysel):** 32 bit köprüdeki oyunlarda HUD'u ara karelerde keskin tutar.
+- **F5 hareket motoru:** gölgelendirici kaynaklı çökme düzeltildi.
 
-- F5 hareket motoru (menüden seçilir, varsayılan kapalı)
-- Daniel 0.10 NR (NeuralHub kullanıcıda kurulu olmalı)
-- Mochizuki Frame Reuse (varsayılan kapalı) ve 0.1.1-alpha-hotfix düzeltmeleri
-- OpenFG 0.1.1 (DLSS-FG, `FGOutput=openfg`) ve OpenSR 0.1.2 (DLSS-SR K/L/M, varsayılan kapalı): OpenNeuralRendering kaynağından CI'da derlenir (2.0.4'ten itibaren). Ağırlıklarını okudukları `nvngx_dlssg.dll` / `nvngx_dlss.dll` pakette yok; `KUR.bat` kurulumda kullanıcıdan ister (2.0.5'ten itibaren)
-- Türkçe `KUR.bat` / `KALDIR.bat`
+Test ve ölçüm araçları, deneysel hareket düzeltmeleri ve kare kaydı sürümü 2.1.3'te kaldırıldı.
 
 | Ne | Nerede |
 |---|---|
-| Güncel sürüm | **2.0.6** (taslak ön sürüm; yayımlamayı depo sahibi yapar). Release **`lemmylevni-2.0.6`**: `Lemmylevni-2.0.6-Tam-Kurulum.zip` (OpenFG 0.1.1 ve OpenSR 0.1.2 dahil; kurulum NVIDIA dosyalarını sorar), kaynak ZIP, OKU, SHA256SUMS |
-| Kaynak (git) | Dal **`work/lemmylevni-2.0`** (taslağın açıklamasında kaynak commit yazar) |
-| CI | `.github/workflows/lemmylevni-2.yml`. İşleri: testler (kare üretiminin OpenNR 0.7.2 ile, F5'in 2.0.2 ile aynı olduğu dahil), üst kaynak Mochizuki derlemesi, Windows derlemesi, tam paket (2.0.2 ile karşılaştırma, Türkçe kurulum testi, taslak) |
-| Önceki 2.0.x | `lemmylevni-2.0.5` (gerçek NVIDIA dosyalarını yanlışlıkla reddediyordu), `lemmylevni-2.0.4` (kurulum NVIDIA dosyalarını sormuyordu), `lemmylevni-2.0.3` (OpenNR 0.7.2, OpenFG/OpenSR yok), `lemmylevni-2.0.2` (OpenNR 0.7.1 + seçilmiş 0.7.2 düzeltmeleri), `lemmylevni-2.0.1` ve `lemmylevni-2.0.0` taslakları olduğu gibi duruyor |
+| Sürüm | Release **`lemmylevni-2.1.3`**: tam kurulum ZIP'i (iki Mochizuki modeli dahil), kaynak ZIP'i, OKU, SHA256SUMS |
+| Kaynak (git) | Dal **`kaynak/2.1.3`** = `work/lemmylevni-2.1` commit `23139d5c` (yayımlama anında açılır) |
+| Taban | `kaynak/2.0.6-stable-base` (2.0.6, oyunda kararlı denendi) |
+| CI | `.github/workflows/lemmylevni-2.yml` (ayrıntı `AGENTS.md` 4b) |
+| Yayımlama | `.github/workflows/surum-yayimla.yml` (`ana` dalında; depo sahibi çalıştırır) |
 
-**Modeller:** Tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dlssnr-amd/dlssnr-small.bin`) **içerir**. Kurucu onları doğrular ve kopyalar; kullanıcı model sağlamaz.
+**Test durumu:**
+- CI: derleme, birim testleri, kurulum ve kaldırma testleri, yazılım GPU'su (WARP) üzerinde görüntü koruması ve F5 testleri.
+- Gerçek kart: RX 9070 XT ve World at War'da 2.1.3 test paketi yaklaşık 4 dakika çalıştı.
+- Yeni renk ve HUD seçeneklerinin oyundaki etkisi ölçülmedi.
 
-**Test durumu:** CI'ın her işinin sonucu taslağın açıklamasında yazar. **Fiziksel GPU testi ve oyun testi yapılmadı.**
+Modeller: tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dlssnr-amd/dlssnr-small.bin`) içerir. Kurucu onları doğrular ve kopyalar.
+
+## Önceki seri: 2.0.x (OpenNR tabanı)
+
+2.0 serisi, Lemmylevni 1.1.x yerine [OpenNR-OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) üzerine kuruldu. 2.0.3'ten itibaren taban **`v0.7.2-opennr`**'dir. Kare üretimi OpenNR 0.7.2'ninkiyle aynıdır. Üzerine eklenenler: F5 hareket motoru, Daniel 0.10 NR, Mochizuki Frame Reuse ve 0.1.1-alpha-hotfix düzeltmeleri, OpenFG 0.1.1 ve OpenSR 0.1.2 (CI'da kaynaktan derlenir), Türkçe `KUR.bat` / `KALDIR.bat`.
+
+2.0.0–2.0.6 ve 2.1.0–2.1.2 taslak olarak duruyor. 2.0.6'nın kaynağı `kaynak/2.0.6-stable-base` dalındadır.
 
 ## Önceki seri: 1.1.x
 
@@ -39,7 +47,7 @@ Kare üretimi OpenNR 0.7.2'ninkiyle birebir aynıdır: XeFG/XeMFG, OpenFG, FSR F
 |---|---|
 | Tam paket, kaynak ZIP, OKU, dosya listesi, SHA256SUMS | Release **`lemmylevni-1.1.7.2`** (taslak, prerelease; yayımlamayı depo sahibi yapar): https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.7.2 |
 | Kaynak (git) | Dal **`kaynak/1.1.7.2`** = commit `ea3f4cb3966242bea87a2a82ae680a77571aac33`, tree `0bc530d38c4f10332a7af558b2a2495329cc314b` |
-| Geliştirme dalı | `work/lemmylevni-1.1.7.2` (sonraki sürüm `kaynak/1.1.7.2`'den yeni `work/` dalıyla açılır) |
+| Geliştirme dalı | `work/lemmylevni-1.1.7.2` `kaynak/1.1.7.2` ile aynı commit'teydi; 14 Aralık temizliğinde silinir |
 | Test durumu | CI: derleme, paket mührü, 4 Windows kurucu yolu, kurtarma, model sahipliği 22/22, 53 CPU grubu, NR bekleme 8/8 ve XeMFG kurtarma 7/7 (RED 1.1.7.1'de) geçti. Taslak indirilip 25 denetimle doğrulandı. **Fiziksel GPU ve oyun testi yapılmadı.** |
 
 1.1.7.2 ile gelenler (1.1.7.1'e göre):

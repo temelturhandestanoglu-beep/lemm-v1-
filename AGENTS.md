@@ -43,26 +43,35 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Hangi dal, hangi test, hangi paket (güncel)
-- **Etkin dal:** Yok. 1.1.7.2 kapandı (`kaynak/1.1.7.2` = `work/lemmylevni-1.1.7.2` = `ea3f4cb3`). Sonraki sürüm `kaynak/1.1.7.2`'den yeni bir `work/<sürüm>` dalı olarak açılır. `optiscaler.yml` `release-draft` işi yalnız `refs/heads/work/lemmylevni-1.1.7.2` için çalışır ve taslağı `packaging/v117/verify-draft.py` ile geri indirip doğrular; yeni dalda bu koşul, sürüm adları, `resource.h` ve `assemble.py` `VERSION` birlikte güncellenir.
-- **CI:** `.github/workflows/optiscaler.yml`, yalnız `work/**` dallarında çalışır. Sırasıyla:
-  1. derleme
-  2. paket mührü
-  3. model sahipliği (RED/GREEN)
-  4. 4 Windows kurucu yolu
-  5. kesinti ve kurtarma testi
-  6. her şey geçerse taslak release
-
-  Ek iş akışları:
-  - `bridge-117.yml`: x86 köprüleri ve odaklı CPU regresyonları (NR geçişi, Dynamic MFG, zamanlama özeti).
-  - `birim-testleri*.yml`: geniş CPU testleri.
-- **Sürüm numarası:** `OptiScaler/resource.h` (`VER_FORK_*`) ve `packaging/v117/assemble.py` (`VERSION`) birlikte değişir. Dört parçalı sürüm kullanılırsa runtime'ın `ProductVersionAccepted` fonksiyonu da onu kabul etmelidir (`tests/mochi_manifest116.cpp`).
-- **Bir push yeni CI başlatır;** aynı dalda eski çalışma iptal edilir (concurrency). Gereksiz push yapma.
+## 4b. Hangi dal, hangi test, hangi paket (güncel: 14 Aralık 2026)
+- **Etkin dal:** `work/lemmylevni-2.1` (2.1.x serisi, taban `kaynak/2.0.6-stable-base`). Güncel sürüm **2.1.3**, commit `23139d5c`. Yayımlamayı depo sahibi `surum-yayimla.yml` ile yapar (aşağıda).
+- **Ana hat:** `.github/workflows/lemmylevni-2.yml`, yalnız `work/lemmylevni-2.1` dalında çalışır. İşleri:
+  1. `testler`: birim ve kaynak testleri (`tests/lemmylevni2/run.py`), OpenNR 0.7.2 kare üretimi kilidi (`fg-korunan.txt`, `smooth_lock.py`)
+  2. `open-runtimes`, `mochizuki-kaynak`: OpenFG, OpenSR ve Mochizuki derlemeleri
+  3. `hareket`: F5 hareket motoru WARP üzerinde (`tests/motion/warp.cpp`, `f5_warp.py`)
+  4. `renk-sahne`: görüntü korumasının sahne seçenekleri, önceki koruma sürümleriyle WARP karşılaştırması
+  5. `build`: Windows derlemesi ve WARP üzerinde görüntü koruması
+  6. `tam-paket`: 2.0.6 tam paketiyle karşılaştırma, Türkçe kurucu testleri (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Release oluşturmaz (`deb63c4f`'ten beri).
+- **Diğer iş akışları:**
+  - `surum-yayimla.yml` (`ana`): depo sahibi Actions'tan çalıştırır, `onay` = `YAYIMLA`. İçindeki sabit `COMMIT`'in başarılı CI çalışmasından `lemmylevni-2-build` ve `open-runtimes` dosyalarını alır (30 gün saklanır). Modelleri 2.0.6 taslağından SHA-256 ile doğrulayarak alır, tam paketi aynı araçla yeniden kurar, 2.0.6 ile karşılaştırır, kurucu testlerini tekrar çalıştırır. Sonra taslak oluşturur, dosyaları indirip doğrular, Latest olarak yayımlar ve `kaynak/<sürüm>` dalını açar. Yayımlanmış bir sürümü, başka commit'teki bir etiketi ya da kendi bırakmadığı bir taslağı değiştirmez.
+  - `depo-temizligi.yml` (`ana`): depo sahibi çalıştırır, `onay` = `SIL`. `docs/arsiv/silinecek-*-20261214.tsv` listelerini siler.
+  - `smooth.yml`: F5 Smooth düzeltmesini WARP'ta doğrular; `legacy_motion` değişince çalışır.
+  - `just_build*.yml`, `release_debug.yml`: üst kaynak derlemeleri.
+- **Kaldırılanlar (2.1.3, `d86b7f7b`):** kör oyun testi, pasif SDR ölçümü, deneysel hareket düzeltmeleri (H1, kenar ve ters dönüş), kare kaydı sürümü, modelsiz güncelleme paketi, yan paket hatları ve araştırma iş akışları (`hud213`, `gamewarp`, `quality213`, `edge-warp`, `renk-lab`, `akis-deneyi`, `h1-e4`, `game213-draft`, `edge-draft`, `sdr-full`). Kodları git geçmişinde (`a24fb9cd`), ölçüm kayıtları `arastirma/` altında.
+- **HUD katmanı:** `XeFG_Dx12.cpp` içindeki `LEMMY_HUD213` blokları kilitli; onaylı özetleri `smooth_lock.py`'dedir. Bloklar `dlssnr/amd/GameTrial.h` içindeki her zaman kapalı ölçüm arayüzünü çağırır.
+- **Bilinen kalıcı kırmızı:** `clang-format Check` OptiScaler'ın tamamını clang-format 22 ile denetler. Son 100 çalışmanın hepsinde başarısız; üst kaynak kodundan gelir. Kilitli dosyalar biçimlendirilmez.
+- **Oturum yetkisi:** Claude oturumları release oluşturamaz, düzenleyemez, silemez. Oturumun push'uyla başlayan CI çalışmaları da release oluşturamaz: `Contents: write` iznine rağmen `HTTP 403: Resource not accessible by integration` (run 49172077132). Yayımlama ve silme depo sahibinin işidir: `surum-yayimla.yml` ve `depo-temizligi.yml`, ikisi de `ana` dalında ve elle çalışır. Ajan bu iş akışlarını kendisi başlatmaz.
+- **Sürüm numarası:** Şunlar birlikte değişir:
+  - `OptiScaler/resource.h` (`VER_LEMMYLEVNI_VERSION`, `VER_FORK_TAG`)
+  - `lemmylevni-2.yml` (`PACKAGE_RELEASE -Version`, `YENI_SURUM`, `AD`)
+  - `ana` dalındaki `surum-yayimla.yml` (`COMMIT`, `ETIKET`, `BASLIK`, `AD`, `KAYNAK_DALI`, `YENI_SURUM`)
+  - `lemmylevni/Kur.ps1` başlığı
+- **Bir push yeni CI başlatır.** Ana hat çalışan işi iptal etmez. Sırada bekleyen eski çalışma ise yeni push gelince iptal edilir. Gereksiz push yapma.
 
 ## 5. Sürüm akışı
 1. Geliştirme `work/<sürüm>` dalında yapılır. CI bu dalda derler, paketi mühürler ve Windows kurucu yollarını çalıştırır.
-2. Bütün işler geçince CI **taslak** release oluşturur. Yayımlamayı depo sahibi elle yapar.
-3. Yayımlandıktan sonra `kaynak/<sürüm>` dalı o commit'te açılır ve `ana` belgeleri güncellenir.
+2. Bütün işler geçince ajan `ana` dalındaki `surum-yayimla.yml` dosyasında `COMMIT` değerini o commit'e sabitler. Depo sahibi iş akışını çalıştırır; iş akışı taslağı oluşturur, indirip doğrular ve yayımlar.
+3. Aynı iş akışı `kaynak/<sürüm>` dalını o commit'te açar. Ardından `ana` belgeleri güncellenir.
 4. Etiket, kaynak dalının ucundaki commit'e bağlanır. `ana` veya yama dalı commit'ine bağlanmaz.
 
 ## 6. Son rapor

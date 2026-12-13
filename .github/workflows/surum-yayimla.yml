@@ -1,0 +1,196 @@
+name: Lemmylevni surum yayimla (elle calistirilir)
+# Yalniz depo sahibi Actions sekmesinden "Run workflow" ile calistirir ve onay alanina YAYIMLA yazar.
+# Claude oturumlari surum olusturamaz; work/lemmylevni-2.1 dalindaki CI (lemmylevni-2.yml) paketi derler ve sinar ama
+# yayimlamaz. Bu is akisi asagidaki sabit commit'in BASARILI CI calismasindaki derleme dosyalarini alir, tam paketi
+# 2.0.6 modelleriyle ayni araclarla yeniden kurar, 2.0.6 ile karsilastirir, Turkce kurucu testlerini tekrar calistirir,
+# once taslak olusturup dosyalari indirerek dogrular, sonra lemmylevni-2.1.3 surumunu en son surum (Latest) olarak
+# yayimlar ve kaynak/2.1.3 dalini acar. Modeller hicbir zaman git'e ya da bir CI artifact'ine girmez.
+# Yayimlanmis bir surum, baska bir commit'teki etiket ya da bu is akisinin birakmadigi bir taslak degistirilmez.
+on:
+  workflow_dispatch:
+    inputs:
+      onay:
+        description: 'Yayimlamak icin YAYIMLA yazin'
+        required: true
+        default: ''
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: surum-yayimla
+  cancel-in-progress: false
+jobs:
+  yayimla:
+    if: github.event.inputs.onay == 'YAYIMLA'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: '1'
+      COMMIT: 23139d5cd82a33fbc9558650b26aa9345585d342
+      DAL: work/lemmylevni-2.1
+      ETIKET: lemmylevni-2.1.3
+      BASLIK: Lemmylevni 2.1.3
+      AD: Lemmylevni-2.1.3
+      KAYNAK_DALI: kaynak/2.1.3
+      ONCEKI_ETIKET: lemmylevni-2.0.6
+      ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
+      ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
+      ONCEKI_SURUM: 2.0.6-lemmylevni
+      YENI_SURUM: 2.1.3-lemmylevni
+      LEMMYLEVNI_RUNTIMES: '1'
+      LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
+    steps:
+      - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          run=$(gh api "repos/$R/actions/workflows/lemmylevni-2.yml/runs?head_sha=$COMMIT&status=success&per_page=20" \
+            --jq '[.workflow_runs[] | select(.event=="push")] | .[0].id // empty')
+          if ! [[ "$run" =~ ^[0-9]+$ ]]; then echo "::error::$COMMIT icin basarili CI calismasi yok"; exit 1; fi
+          echo "RUN=$run" >> "$GITHUB_ENV"
+          echo "CI calismasi: $GITHUB_SERVER_URL/$R/actions/runs/$run"
+          n=$(gh api "repos/$R/actions/runs/$run/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select((.name=="lemmylevni-2-build" or .name=="open-runtimes") and .expired==false)] | length')
+          if [ "$n" != 2 ]; then
+            echo "::error::CI calismasinin derleme dosyalarinin suresi dolmus. Claude'dan ayni commit icin yeni bir CI calismasi isteyin."
+            exit 1
+          fi
+          behind=$(gh api "repos/$R/compare/$COMMIT...$DAL" --jq .behind_by)
+          if [ "$behind" != 0 ]; then echo "::error::$COMMIT $DAL dalinda degil"; exit 1; fi
+          if gh api "repos/$R/releases/tags/$ETIKET" > /dev/null 2>&1; then
+            echo "::error::$ETIKET zaten yayimlanmis; hicbir sey degistirilmedi"; exit 1
+          fi
+          tag=$(gh api "repos/$R/git/matching-refs/tags/$ETIKET" --jq ".[] | select(.ref==\"refs/tags/$ETIKET\") | .object.sha")
+          if [ -n "$tag" ] && [ "$tag" != "$COMMIT" ]; then
+            echo "::error::$ETIKET etiketi baska bir commit'te ($tag); etiket tasinmaz"; exit 1
+          fi
+          # A draft of this tag may only be one this workflow left behind (same title, commit and author).
+          gh api "repos/$R/releases?per_page=100" --paginate \
+            --jq ".[] | select(.tag_name==\"$ETIKET\") | [.id, .draft, .name, .target_commitish, .author.login] | @tsv" > "$RUNNER_TEMP/existing.tsv"
+          while IFS=$'\t' read -r id draft name target author; do
+            if [ "$draft" != true ] || [ "$name" != "$BASLIK" ] || [ "$target" != "$COMMIT" ] || [ "$author" != 'github-actions[bot]' ]; then
+              echo "::error::$ETIKET etiketli baska bir surum var (id $id); hicbir sey degistirilmedi"; exit 1
+            fi
+          done < "$RUNNER_TEMP/existing.tsv"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: ${{ runner.temp }}/build
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-runtimes
+          path: ${{ runner.temp }}/open-runtimes
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN }}
+      - name: Onceki tam paketi (2.0.6 Stable Base) REST ile al ve dogrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          tries() { for n in 1 2 3 4 5; do "$@" && return 0; echo "deneme $n basarisiz, tekrar"; sleep $((n * 10)); done; return 1; }
+          tries bash -c 'gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$ONCEKI_ETIKET\") | .id" > "$RUNNER_TEMP/onceki-id"'
+          id="$(cat "$RUNNER_TEMP/onceki-id")"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          export id
+          tries bash -c 'gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq ".[] | select(.name==\"$ONCEKI_ZIP\") | .id" > "$RUNNER_TEMP/onceki-aid"'
+          aid="$(cat "$RUNNER_TEMP/onceki-aid")"
+          [[ "$aid" =~ ^[0-9]+$ ]]
+          export aid
+          tries bash -c 'gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/onceki.zip" && echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -'
+          echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -
+      - name: Tam paketi olustur ve 2.0.6 ile karsilastir
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
+          python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
+          { printf '## Tam paket: 2.0.6 Stable Base ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Taslak olustur
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          out="$RUNNER_TEMP/out"
+          git archive --format=zip --prefix="$AD-Kaynak/" -o "$out/$AD-Kaynak.zip" "$COMMIT"
+          cp lemmylevni/OKU.md "$out/$AD-OKU.md"
+          (cd "$out" && sha256sum "$AD-Tam-Kurulum.zip" "$AD-Kaynak.zip" "$AD-OKU.md" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          sum=$(grep -F "$AD-Tam-Kurulum.zip" "$out/SHA256SUMS.txt" | cut -d' ' -f1)
+          { cat lemmylevni/OKU.md
+            printf '\n## Paket denetimi (2.0.6 Stable Base tam paketiyle karşılaştırma)\n\n'
+            cat "$RUNNER_TEMP/karsilastirma.md"
+            printf '\nKaynak commit `%s` (dal `%s`). [CI](%s/%s/actions/runs/%s) · [Yayımlama](%s/%s/actions/runs/%s)\n\n`%s-Tam-Kurulum.zip` SHA-256 `%s`\n' \
+              "$COMMIT" "$KAYNAK_DALI" "$GITHUB_SERVER_URL" "$R" "$RUN" "$GITHUB_SERVER_URL" "$R" "$GITHUB_RUN_ID" "$AD" "$sum"
+          } > "$RUNNER_TEMP/notes.md"
+          # Only a draft this workflow left behind on an earlier try (checked above) is replaced.
+          while IFS=$'\t' read -r id draft name target author; do
+            echo "Onceki denemeden kalan taslak siliniyor: $id"
+            gh api -X DELETE "repos/$R/releases/$id"
+          done < "$RUNNER_TEMP/existing.tsv"
+          gh release create "$ETIKET" -R "$R" --draft --target "$COMMIT" --title "$BASLIK" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$out/$AD-Tam-Kurulum.zip" "$out/$AD-Kaynak.zip" "$out/$AD-OKU.md" "$out/SHA256SUMS.txt"
+          id=''
+          for n in 1 2 3 4 5; do
+            id=$(gh api "repos/$R/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$ETIKET\" and .draft==true) | .id")
+            [[ "$id" =~ ^[0-9]+$ ]] && break
+            sleep 5
+          done
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "TASLAK_ID=$id" >> "$GITHUB_ENV"
+      - name: Taslaktaki dosyalari indir ve dogrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          dl="$RUNNER_TEMP/dl"; mkdir "$dl"
+          gh api "repos/$R/releases/$TASLAK_ID/assets" --jq '.[] | [.id,.name] | @tsv' > "$RUNNER_TEMP/assets.tsv"
+          test "$(wc -l < "$RUNNER_TEMP/assets.tsv")" -eq 4
+          while IFS=$'\t' read -r aid name; do
+            [[ "$aid" =~ ^[0-9]+$ && "$name" =~ ^[A-Za-z0-9_.-]+$ ]]
+            gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$aid" > "$dl/$name"
+          done < "$RUNNER_TEMP/assets.tsv"
+          (cd "$dl" && sha256sum -c SHA256SUMS.txt)
+          cmp "$dl/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
+      - name: Yayimla (Latest) ve dogrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -f make_latest=true > /dev/null
+          info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.prerelease) \(.tag_name)"')
+          test "$info" = "false false $ETIKET"
+          tag=''
+          for n in 1 2 3 4 5; do
+            tag=$(gh api "repos/$R/git/ref/tags/$ETIKET" --jq .object.sha 2>/dev/null || true)
+            [ -n "$tag" ] && break
+            sleep 5
+          done
+          test "$tag" = "$COMMIT"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ETIKET"
+          echo "Yayimlandi: $GITHUB_SERVER_URL/$R/releases/tag/$ETIKET" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: kaynak/2.1.3 dalini ac
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          cur=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
+          if [ -z "$cur" ]; then
+            gh api -X POST "repos/$R/git/refs" -f ref="refs/heads/$KAYNAK_DALI" -f sha="$COMMIT" > /dev/null
+            echo "$KAYNAK_DALI = $COMMIT" | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$cur" != "$COMMIT" ]; then
+            echo "::error::$KAYNAK_DALI baska bir commit'te ($cur)"; exit 1
+          fi

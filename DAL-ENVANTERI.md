@@ -1,4 +1,45 @@
-# Dal, etiket ve release envanteri — 3 Aralık 2026
+# Dal, etiket ve release envanteri — 14 Aralık 2026 güncellemesi
+
+## Güvenli temizlik (depo sahibinin onayıyla, 14 Aralık 2026)
+
+Depo sahibi "güvenli temizlik" seçeneğini onayladı. Silinecekler:
+
+- **9 kopya dal.** Her birinin bütün commit'leri korunan bir dalda duruyor (GitHub compare: `ahead_by = 0`). Uç SHA'lar aşağıda. Gerekirse `git push origin <sha>:refs/heads/<dal>` ile geri getirilir.
+- **72 otomatik derleme taslağı** (`derleme-*`, `x86-*`, `mochi-*`, `mfg171-*`).
+- **9 deneme/test taslağı:** 2.1.2 XeFG E1, E3, E4 ve H1; 2.1.2 SDR ve SDR+Hareket test paketleri; iki 2.1.3 test paketi ve 2.1.3 "Tam kurulum" (ChatGPT, a24fb9cd). Bunlar 2.1.3 ana sürümü yayımlanmadan silinmez; temizlik iş akışı bunu denetler.
+
+Dosya adları, boyutları ve SHA-256 değerleri silmeden önce `docs/arsiv/release-envanteri-20261214.tsv` dosyasına yazıldı. Listeler `docs/arsiv/silinecek-dallar-20261214.tsv` ve `docs/arsiv/silinecek-taslaklar-20261214.tsv` dosyalarında.
+
+| Dal | Uç SHA | İçinde bulunduğu dal |
+|---|---|---|
+| `work/lemmylevni-1.1.5` | `b885f390ef6a8266ad364555c2e809855eb46ef7` | `kaynak/1.1.5` |
+| `work/lemmylevni-1.1.6` | `8d38652b92adefd81e071dd0ccfa5e1cf4afb9db` | `kaynak/1.1.6` |
+| `claude/1.1.6-a4-dogrulama` | `401258c262274875673f86e016c39757b64eed04` | `kaynak/1.1.6` |
+| `work/depo-duzeni-ajan-rehberi` | `3afe973d5b5d0df0bb8641c975820b5b276ff5a3` | `arsiv/tum-dallar-20261130` |
+| `arena/74e6c666-lemm-v1` | `c946e051f953a56838defcfbab8f7e83526b4163` | `arsiv/tum-dallar-20261130` |
+| `work/lemmylevni-1.1.7` | `cc654188094b8a3e995bb6cb77f25e6bbf8b73cd` | `kaynak/1.1.7` |
+| `work/lemmylevni-1.1.7.1` | `a3f52507fe59c2525579ab1c5d38b19e4163c910` | `kaynak/1.1.7.1` |
+| `work/lemmylevni-1.1.7.2` | `ea3f4cb3966242bea87a2a82ae680a77571aac33` | `kaynak/1.1.7.2` |
+| `work/lemmylevni-2.0` | `be5b45f693248cf65276e45084b96442370dd60e` | `kaynak/2.0.6-stable-base` |
+
+**Korunanlar:**
+- Yayımlanmış 8 sürüm ve etiketleri.
+- 19 sürüm taslağı (1.0, 1.1, 1.1.2, 1.1.7–1.1.9.1, 2.0.0–2.0.6, 2.1.0–2.1.2).
+- `kaynak/*`, `arsiv/*`, `*-yamalar`, `paket-test-data`.
+- Benzersiz commit taşıyan `work/lemmylevni-1.1.7.3`, `work/lemmylevni-1.1.8`, `work/latency-212` dalları.
+- Etkin geliştirme dalı `work/lemmylevni-2.1`.
+
+**Silmeyi kim yapar:** Claude oturumları release oluşturamaz, düzenleyemez, silemez (GitHub: "not permitted for this session type"). Silme işini depo sahibi yapar:
+1. Actions → "Lemmylevni surum yayimla (elle calistirilir)" → Run workflow → `onay` alanına `YAYIMLA` yazar. 2.1.3 yayımlanır ve `kaynak/2.1.3` dalı açılır.
+2. Actions → "Depo temizligi (elle calistirilir)" → Run workflow → `onay` alanına `SIL` yazar.
+
+İş akışı her öğeyi silmeden önce yeniden doğrular ve 2.1.x test taslaklarını 2.1.3 yayımlanana kadar atlar.
+
+**Silmenin etkisi:** Bu test taslaklarına sabitlenmiş yan paket hatları (`game213-draft`, `edge-draft`, `sdr-full`, `h1-draft`) 2.1.3'te zaten kaldırıldı (`d86b7f7b`). Ana sürüm hattı (`lemmylevni-2.yml` `tam-paket`) ve `surum-yayimla.yml` yalnız korunan 2.0.6 taslağını okur; etkilenmez.
+
+---
+
+# Dal, etiket ve release envanteri — 3 Aralık 2026 (önceki kayıt)
 
 Karşılaştırmalar GitHub compare API ile yapıldı. "a/b" gösterimi şu anlama gelir: dal, karşılaştırılan referansın a commit ilerisinde, b commit gerisinde.
 
