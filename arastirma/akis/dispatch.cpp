@@ -8,7 +8,11 @@
 #define LOG_WARN(...) std::fprintf(stderr, "%s\n", std::format(__VA_ARGS__).c_str())
 #include "product.h"
 #undef LOG_WARN
+#ifdef TEST_EDGE_GUIDE
+#include "OptiScaler/dlssnr/amd/EdgeGuide.h"
+#else
 #include "GpuCamera.h"
+#endif
 
 int main(int argc, char** argv)
 try
@@ -70,12 +74,19 @@ try
         if (!fx.FlowReady()) throw std::runtime_error("FidelityFX failed to initialize");
     }
     std::fprintf(stderr,"Engine ready\n");
+#ifdef TEST_EDGE_GUIDE
+    LemmyMotion::EdgeGuide camera;
+    LemmyMotion::Request request {1, 0, 0, 1, &fx, true, true};
+#else
     GpuCamera camera;
+#endif
     ComPtr<ID3D12Resource> guideTest, modelTest;
     std::ofstream models, guides;
     if (compute)
     {
+#ifndef TEST_EDGE_GUIDE
         camera.Setup(fx,dir);
+#endif
         guideTest=g.Buffer(bytes,D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST);
         modelTest=g.Buffer(256,D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST);
         models.open(dir+"/model.bin",std::ios::binary);
@@ -123,7 +134,23 @@ try
             fx.QueueSceneCut();
         }
         if (i >= warm && !valid) throw std::runtime_error("missing motion after warm-up");
+#ifdef TEST_EDGE_GUIDE
+        request.ms=33*i;
+        request.number=i;
+        auto recordGuide=[&]() {
+            return camera.Record(g.device.Get(),g.cmd.Get(),frame.Get(),motion.Get(),w,h,request,nullptr,f5,
+                                 f5 ? other.CutFlag() : fx.flowScd.Get(), f5 ? other.StillAge() : nullptr, nullptr);
+        };
+        if (i==warm && compute)
+        {
+            if (recordGuide() || !camera.Ready()) throw std::runtime_error("edge setup failed");
+            request.menu=false;
+        }
+        if (cut) camera.Invalidate();
+        const bool applied=compute && i>=warm && !cut && recordGuide();
+#else
         const bool applied=camera.Record(fx,compute && i>=warm,cut || i==warm);
+#endif
         if (applied)
         {
             // QA exports start only after both compute dispatches. Nothing here feeds the fit or vote.
@@ -134,7 +161,7 @@ try
             g.cmd->CopyTextureRegion(&b,0,0,0,&a,nullptr);
             Barrier(g.cmd.Get(),camera.output.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_COMMON);
             Barrier(g.cmd.Get(),camera.model.Get(),D3D12_RESOURCE_STATE_UNORDERED_ACCESS,D3D12_RESOURCE_STATE_COPY_SOURCE);
-            g.cmd->CopyBufferRegion(modelTest.Get(),0,camera.model.Get(),0,44);
+            g.cmd->CopyBufferRegion(modelTest.Get(),0,camera.model.Get(),0,48);
             Barrier(g.cmd.Get(),camera.model.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         }
         if (i >= warm)
@@ -170,14 +197,15 @@ try
         exportData->Unmap(0, nullptr);
         if (compute)
         {
-            float coeffs[11] {};
+            float coeffs[12] {};
             if (applied)
             {
                 Check(modelTest->Map(0,nullptr,reinterpret_cast<void**>(&p)),"model QA");
                 std::memcpy(coeffs,p,sizeof(coeffs));
                 modelTest->Unmap(0,nullptr);
             }
-            models.write(reinterpret_cast<const char*>(coeffs),sizeof(coeffs));
+            models.write(reinterpret_cast<const char*>(coeffs),44);
+            std::printf("support=%.5f source=%.0f active=%u\n", coeffs[10],coeffs[11],unsigned(applied));
             auto checkGuide=applied ? guideTest.Get() : exportData.Get();
             Check(checkGuide->Map(0,nullptr,reinterpret_cast<void**>(&p)),"guide QA");
             for (UINT y=0;y<h;++y)

@@ -139,6 +139,7 @@ class OpticalFlowDx12
     // motion it started from. Fitted only when the camera prior runs (see Settings::cameraPrior); otherwise it holds
     // an earlier frame's.
     ID3D12Resource* CameraModel() const { return _cameraFlow.resource; }
+    ID3D12Resource* StillAge() const { return _ageValid ? _age[1 - _current].resource : nullptr; }
     bool FlowValid() const { return _flowValid; }
     bool UsedDepth() const { return _usedDepth; } // the last Dispatch matched with depth
 

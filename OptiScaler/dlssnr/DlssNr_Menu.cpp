@@ -948,30 +948,29 @@ static void MotionEngineControls(Config* config)
                "\nFidelityFX Optical Flow: OpenNR's default."
                "\nF5: janblade's block matching with a camera model, still-HUD and"
                "\nuncovered-background handling. If F5 cannot start, FidelityFX is used.");
-    if (engine != 1)
-        return;
-    ImGui::Indent();
     if (LemmyMotion::IsBridge())
     {
         auto epoch = LemmyMotion::session.load(std::memory_order_relaxed);
         bool motionRepair = (epoch & 1) != 0;
-        if (ImGui::Checkbox("XeFG 3x/4x motion repair (experimental)", &motionRepair))
+        if (ImGui::Checkbox("Edge and reversal motion correction (experimental)", &motionRepair))
         {
             if (LemmyMotion::session.compare_exchange_strong(epoch, epoch + 1))
                 LemmyMotion::stage.store(LemmyMotion::Stage::Idle);
         }
-        HelpMarker("Session only. Fixed 3x or 4x with F5 and Mochizuki NR. Leave the menu open for setup."
-                   "\nChecks local motion against the previous image. No effect at 2x.");
+        HelpMarker("This session only. Uses FidelityFX or F5 for XeFG. Keep the menu open until ready.");
         const auto stage = LemmyMotion::stage.load();
         if (stage == LemmyMotion::Stage::Cost)
-            ImGui::TextWrapped("Motion repair stopped by the GPU time guard. F5 remains active.");
+            ImGui::TextWrapped("GPU time limit reached. Original motion retained.");
         else if (stage == LemmyMotion::Stage::Unavailable)
-            ImGui::TextWrapped("Motion repair unavailable. Keeping the original F5 motion.");
+            ImGui::TextWrapped("Motion correction unavailable. Original motion retained.");
         else if (motionRepair && (stage == LemmyMotion::Stage::Prepared || stage == LemmyMotion::Stage::Active))
             ImGui::TextWrapped("Motion repair ready. Close the menu to resume.");
         else if (motionRepair)
-            ImGui::TextWrapped("Waiting for fixed 3x or 4x XeFG, F5, Mochizuki NR and SDR.");
+            ImGui::TextWrapped("Waiting for fixed XeFG, Mochizuki NR and SDR.");
     }
+    if (engine != 1)
+        return;
+    ImGui::Indent();
     bool camera = config->LegacyFlowCamera.value_or_default();
     if (ImGui::Checkbox("F5 camera model", &camera))
         config->LegacyFlowCamera = camera;

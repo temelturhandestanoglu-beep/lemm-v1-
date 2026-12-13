@@ -6,7 +6,7 @@
 #include "AmdPreSr.h"
 #include "Foveation.h"
 #include "F5Flow.h"
-#include "MotionRepair.h"
+#include "EdgeGuide.h"
 #include "../daniel010/Backend.h"
 #include "ResidualStabilizer.h"
 #include "StallWatch.h"
@@ -100,7 +100,7 @@ struct Context
     ComPtr<ID3D12Resource> input, motion, depth, output, heldBack;
     // Guides frame generation may still hold from before a resize, kept until two frames after it.
     ComPtr<ID3D12Resource> retired[2], retiredRepair;
-    LemmyMotion::Repair repair;
+    LemmyMotion::EdgeGuide repair;
     bool repaired = false;
     UINT64 retiredUntil = 0;
     UINT busyFrames = 0;
@@ -800,6 +800,11 @@ struct Context
             TimedOut("on the previous frame");
             return false;
         }
+        if (repair.Finished() && (repair.frames <= 5 || repair.frames % 60 == 0 || repair.Suspended() ||
+                                  !request.Allowed() || request.menu))
+            LOG_INFO("LemmyEdge active=1 engine={} frames={} pixels_changed={} gpu_avg_ms={:.4f} gpu_max_ms={:.4f}",
+                     lastUsedF5 ? "F5" : "FidelityFX", repair.frames, repair.changed,
+                     repair.totalMs / double(repair.frames), repair.maxMs);
         heldBack.Reset();
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
@@ -982,18 +987,19 @@ struct Context
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.
         settings.strength = std::clamp(Config::Instance()->AmdEffectStrength.value_or_default(), 0.f, 2.f);
         const auto before = record && backend ? backend->RecordedFrames() : 0;
-        // Use pre-NR colour and read-only F5 vectors, after the existing fence. No history reaches NR.
+        // Use pre-NR colour and read-only engine vectors, after the existing fence. No history reaches NR.
         // A request belongs only to the colour-only D3D11 bridge present below.
         if (request.Allowed())
         {
-            if (guides && record && mochizuki && !realDepth && usedF5 && flowValid && !flowJustValid &&
+            if (guides && record && mochizuki && !realDepth && flowValid && !flowJustValid &&
                 !grid.Active() && !gridChanged && !f.reset &&
                 (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM))
             {
                 const bool failedBefore = repair.Failed();
                 const bool readyBefore = repair.Ready();
                 repaired = repair.Record(device.Get(), cmd.Get(), input.Get(), motion.Get(), width, height, request,
-                                         queue.Get());
+                                         queue.Get(), usedF5, usedF5 ? f5->CutFlag() : flowScd.Get(),
+                                         usedF5 ? f5->StillAge() : nullptr, koruma->HudMask(width, height));
                 if (repair.Suspended() || repair.Failed())
                 {
                     uint64_t epoch = request.epoch;
@@ -1002,15 +1008,15 @@ struct Context
                         LemmyMotion::stage.store(repair.Failed() ? LemmyMotion::Stage::Unavailable
                                                                  : LemmyMotion::Stage::Cost);
                         if (repair.Suspended())
-                            LOG_WARN("LemmyMotion stopped by GPU cost guard, retaining F5 vectors");
+                            LOG_WARN("LemmyMotion stopped by GPU cost guard, retaining engine vectors");
                     }
                 }
                 else if (repair.Ready() && request.menu)
                     LemmyMotion::stage.store(LemmyMotion::Stage::Prepared);
                 if (!failedBefore && repair.Failed())
-                    LOG_WARN("LemmyMotion unavailable, retaining F5 vectors");
+                    LOG_WARN("LemmyMotion unavailable, retaining engine vectors");
                 if (!readyBefore && repair.Ready())
-                    LOG_INFO("LemmyMotion ready for fixed 3x/4x XeFG, {}x{}", width, height);
+                    LOG_INFO("LemmyEdge ready for fixed XeFG, {}x{}", width, height);
             }
             else
             {

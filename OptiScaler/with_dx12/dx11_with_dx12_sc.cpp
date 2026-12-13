@@ -561,8 +561,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 const bool active = _fg->IsActive() && !_fg->IsPaused() && !config->FGFollowsGame();
                 const bool dynamic = config->FGXeFGDynamicMFG.value_or_default();
                 const int requested = config->FGXeFGInterpolationCount.value_or_default();
-                if (LemmyMotion::Eligible(true, true, xe, active, dynamic, generated, requested))
+                if (LemmyMotion::Eligible(true, true, xe, active, dynamic, generated, requested, true))
                 {
+                    motionRequest.edge = true;
                     motionRequest.generated = generated;
                     motionRequest.number = _fg->FrameCount();
                     motionRequest.ms = GetTickCount64();
@@ -632,7 +633,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                     LemmyMotion::stage.load(std::memory_order_relaxed) != LemmyMotion::Stage::Active)
                 {
                     LemmyMotion::stage.store(LemmyMotion::Stage::Active, std::memory_order_relaxed);
-                    LOG_INFO("LemmyMotion H1 active at {}x (XeFG guide only)", motionRequest.generated + 1);
+                    LOG_INFO("LemmyEdge active at {}x (XeFG guide only)", motionRequest.generated + 1);
                 }
                 resource.type = FG_ResourceType::Depth;
                 resource.resource = guides.depth.Get();

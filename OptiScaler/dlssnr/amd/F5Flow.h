@@ -49,6 +49,8 @@ class F5Flow
     // Forget the history (resize, device move). The next frames warm up again.
     void Reset();
 
+    ID3D12Resource* StillAge() const { return flow_.StillAge(); }
+    ID3D12Resource* CutFlag() const { return flow_.SceneCutFlag(); }
     bool Ready() const { return ready_; }
     bool Failed() const { return failed_; }
     const std::string& Error() const { return error_; }

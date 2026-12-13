@@ -12,6 +12,8 @@ int main()
             {
                 const bool ok = Eligible(mask & 1, mask & 2, mask & 4, mask & 8, mask & 16, n, wanted);
                 assert(ok == (mask == 15 && (wanted == 2 || wanted == 3) && wanted == int(n)));
+                const bool edge = Eligible(mask & 1, mask & 2, mask & 4, mask & 8, mask & 16, n, wanted, true);
+                assert(edge == (mask == 15 && wanted >= 1 && wanted <= 5 && wanted == int(n)));
                 ++count;
             }
     Window guard;
@@ -44,6 +46,18 @@ int main()
         assert(!step(3) && step(3));
         guard.Clear();
         assert(!step(3) && step(3) && !step(1));
+    }
+    r.edge = true;
+    for (unsigned n = 1; n <= 5; ++n)
+    {
+        guard.Clear();
+        r.generated = n;
+        assert(!guard.Advance(r));
+        ++r.number;
+        assert(guard.Advance(r));
+        r.menu = true;
+        assert(!guard.Advance(r));
+        r.menu = false;
     }
     std::printf("PASS %d combinations, 108000 2x frames, 10000 transitions\n", count);
 }

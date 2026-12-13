@@ -22,7 +22,7 @@ class Timer
         hp.Type = D3D12_HEAP_TYPE_READBACK;
         D3D12_RESOURCE_DESC desc {};
         desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        desc.Width = 2 * sizeof(UINT64);
+        desc.Width = 2 * sizeof(UINT64) + sizeof(UINT);
         desc.Height = desc.MipLevels = desc.DepthOrArraySize = desc.SampleDesc.Count = 1;
         desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
         return queue && queue->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT &&
@@ -33,25 +33,32 @@ class Timer
     }
 
     void Begin(ID3D12GraphicsCommandList* list) { list->EndQuery(times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0); }
-    void End(ID3D12GraphicsCommandList* list)
+    void End(ID3D12GraphicsCommandList* list, ID3D12Resource* count = nullptr)
     {
         list->EndQuery(times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 1);
         list->ResolveQueryData(times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0, 2, data.Get(), 0);
+        if (count)
+            list->CopyBufferRegion(data.Get(), 16, count, 0, sizeof(UINT));
         pending = true;
     }
 
-    bool Consume(Budget& budget)
+    bool Pending() const { return pending; }
+    bool Consume(Budget& budget, double* ms = nullptr, UINT* changed = nullptr)
     {
         if (!pending)
             return !budget.suspended;
         pending = false;
-        const D3D12_RANGE read { 0, 2 * sizeof(UINT64) };
+        const D3D12_RANGE read { 0, 2 * sizeof(UINT64) + (changed ? sizeof(UINT) : 0) };
         const D3D12_RANGE none { 0, 0 };
         void* p = nullptr;
         if (FAILED(data->Map(0, &read, &p)))
             return budget.Accept(0, 0, 0);
         const auto ticks = static_cast<const UINT64*>(p);
         valid = ticks[1] > ticks[0];
+        if (ms)
+            *ms = valid ? double(ticks[1] - ticks[0]) * 1000. / double(frequency) : 0.;
+        if (changed)
+            *changed = static_cast<const UINT*>(p)[4];
         const bool ok = budget.Accept(ticks[0], ticks[1], frequency);
         data->Unmap(0, &none);
         return ok;

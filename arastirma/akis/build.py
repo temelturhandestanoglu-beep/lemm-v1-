@@ -45,7 +45,7 @@ def generate(tmp):
     (tmp/'product.h').write_text('\n'.join(parts),encoding='utf-8')
 
 
-def build(tmp, portable=False):
+def build(tmp, portable=False, edge=False):
     from reduction import temporary_sdk
     source=temporary_sdk(SDK,tmp) if portable else SDK
     generate(tmp)
@@ -66,6 +66,10 @@ def build(tmp, portable=False):
                     '-SdkDirectory',source,'-OutputDirectory',tmp/'ffx-of'],check=True)
     flags = ['cl','/nologo','/O2','/MD','/D_WINDOWS','/DNDEBUG','/std:c++20','/EHsc','/bigobj','/utf-8','/W2','/c']
     subprocess.run(flags+inc+defs+sdk_files,cwd=tmp,check=True)
+    if edge:
+        subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',ROOT/'tools/gen-edge-guide.ps1',
+                        '-OutputDirectory',tmp],check=True)
+        flags.append('/DTEST_EDGE_GUIDE')
     legacy = OPTI/'legacy_motion/motion'
     files = [HERE/'dispatch.cpp',AMD/'F5Flow.cpp']+[legacy/(s+'_Dx12.cpp') for s in ['OpticalFlow','SceneCut','TrustMask']]
     subprocess.run(flags+inc+['/DNOMINMAX','/I'+str(ROOT),'/I'+str(tmp),'/I'+str(ROOT/'tests/motion')]+files,

@@ -484,6 +484,10 @@ class GoruntuKoruma
     }
 
   public:
+    ID3D12Resource* HudMask(UINT w, UINT h) const
+    {
+        return hudHistory && !invalid.load() && width == w && height == h ? mask[current].Get() : nullptr;
+    }
     explicit GoruntuKoruma(ID3D12Device* d) : device(d) {}
     ~GoruntuKoruma()
     {
