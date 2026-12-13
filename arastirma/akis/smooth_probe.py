@@ -1,5 +1,6 @@
 """A/B the shipped Smooth blob against the same HLSL with loop control changes, in a temporary build."""
 import hashlib
+import os
 import json
 from pathlib import Path
 import re
@@ -26,9 +27,43 @@ def expanded():
     return source
 
 
+def repl_line(body,fragment,replacement):
+    assert body.count(fragment)==1
+    start=body.index(fragment)
+    return body[:start]+replacement+body[body.index(';',start)+1:]
+
+
 def variant(source,axis):
     header,body=source.split('void Smooth(',1)
-    for v in axis:
+    if axis in ('compact','eight','four'):
+        size=4 if axis=='four' else 8
+        header=header.replace('numthreads(16, 16, 1)',f'numthreads({size}, {size}, 1)')
+        header=header.replace('(p>>4)*16-4',f'(p/{size})*{size}-4')
+        body=body.replace('int2(group.xy) * 16',f'int2(group.xy) * {size}')
+        body=body.replace('local.y * 16',f'local.y * {size}').replace('e += 256u', f'e += {size*size}u')
+        if axis=='compact':
+            import re
+            segment,shared=header.split('groupshared float4 gTile',1)
+            shrink=lambda txt: re.sub(r'\b24\b','16',txt.replace('576','256'))
+            header=segment+'groupshared float4 gTile'+shrink(shared)
+            end,rest=body.split('OutFlow[id.xy]=float4(filtered,centre.z,support);',1)
+            body=shrink(end)+'OutFlow[id.xy]=float4(filtered,centre.z,support);'+rest
+    elif axis=='no_fusion':
+        body=repl_line(body,'filtered=CameraFuse(', '')
+    elif axis=='no_region':
+        body=repl_line(body,'float4 regional=SmoothRegion(', 'float4 regional=float4(0,0,0,0);')
+    elif axis=='identity':
+        a=body.index('    // Off:')
+        b=body.index('OutFlow[id.xy]=float4(filtered,centre.z,support);')
+        body=body[:a]+'    if (any(id.xy>=size)) return;\n    OutFlow[id.xy]=FlowIn.Load(int3(id.xy,0));'+body[b+len('OutFlow[id.xy]=float4(filtered,centre.z,support);'):]
+    elif axis=='load':
+        body=body.replace('[loop] for (uint e = t;','[unroll(3)] for (uint e = t;')
+    elif axis=='early':
+        # With the default nonzero radius remove the uniform pre-barrier fast exit.
+        body=body[:body.index('    // Off:')]+body[body.index('    int2 hi = int2(size) - 1;'):]
+    elif axis not in ('','j','i','ji'):
+        raise ValueError(axis)
+    for v in (axis if axis in ('j','i','ji') else ''):
         start='[unroll] for (int '+v+' = -4;'
         assert body.count(start)==1
         body=body.replace(start,start.replace('[unroll]','[loop]'))
@@ -60,6 +95,9 @@ def build(tmp):
             }
         }
 '''
+    assert src.count('pso == _smooth ? 16u : 8u')==1
+    src=src.replace('pso == _smooth ? 16u : 8u',
+                    'pso == _smooth ? unsigned(std::atoi(std::getenv("PROBE_GROUP"))) : 8u')
     path=tmp/'OpticalFlow_Dx12.cpp'
     path.write_text('#include <d3dcompiler.h>\n#include <fstream>\n#include <wrl/client.h>\n'+
                     src.replace(hook,custom,1),encoding='utf8')
@@ -78,6 +116,7 @@ def run(tmp):
     frames=np.concatenate([np.repeat(images[:1],6,axis=0),images])
     shader=tmp/'probe.hlsl'
     def use(axis):
+        os.environ['PROBE_GROUP']=str({'compact':8,'eight':8,'four':4}.get(axis,16))
         if axis=='stock':
             shader.unlink(missing_ok=True)
         else:
@@ -96,11 +135,12 @@ def run(tmp):
             print('Paired scalars',a.size,'different',np.count_nonzero(diff),'max',diff.max(),flush=True)
     original=attempt('stock',frames)
     passed=[]
-    for axis in ('','j','i','ji'):
+    axes=('','j','i','ji') if '--loops' in sys.argv else ('compact','eight','four','early','load','no_fusion','no_region','identity')
+    for axis in axes:
         out=attempt(axis,frames)
         compare(original,out)
-        if axis and out is not None: passed.append(axis)
-    if not passed: raise SystemExit('No loop control completed')
+        if axis not in ('','identity','no_fusion','no_region') and out is not None: passed.append(axis)
+    if not passed: raise SystemExit('No full control completed')
     candidate=passed[0]
     if attempt(candidate,frames,'debug') is None:
         raise SystemExit('Debug validation failed')
