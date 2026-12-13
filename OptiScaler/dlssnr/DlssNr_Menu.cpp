@@ -956,7 +956,8 @@ static void MotionEngineControls(Config* config)
     if (LemmyMotion::IsBridge())
     {
         auto epoch = LemmyMotion::session.load(std::memory_order_relaxed);
-        const auto toggle = [&](const char* label, unsigned option) {
+        const auto toggle = [&](const char* label, unsigned option)
+        {
             const unsigned current = LemmyMotion::Options(epoch);
             bool checked = (current & option) != 0;
             if (ImGui::Checkbox(label, &checked))

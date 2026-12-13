@@ -36,7 +36,7 @@ class EdgeGuide
     bool Init(ID3D12Device* device, ID3D12Resource* colour, UINT w, UINT h)
     {
         D3D12_DESCRIPTOR_RANGE ranges[] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 8, 0, 0, 0 },
-                                           { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 2, 0, 8 } };
+                                            { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 2, 0, 8 } };
         D3D12_ROOT_PARAMETER args[4] {};
         args[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         args[0].DescriptorTable = { 2, ranges };
@@ -220,8 +220,9 @@ class EdgeGuide
                 float focal;
                 UINT engine, age, mask, pad, flags;
             };
-            const Params params { w, h, UINT(initial), .8211851f * w, UINT(f5),
-                                  UINT(age != nullptr), UINT(hud != nullptr), 0, flags };
+            const Params params {
+                w, h, UINT(initial), .8211851f * w, UINT(f5), UINT(age != nullptr), UINT(hud != nullptr), 0, flags
+            };
             list->SetComputeRoot32BitConstants(3, 9, &params, 0);
             D3D12_RESOURCE_BARRIER sync {};
             sync.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;

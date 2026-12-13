@@ -1,4 +1,4 @@
-"""Verify the original manifest and the Smooth change and two read-only F5 view headers, including after E4 composition."""
+"""Pin the baseline, Smooth fix, two read-only F5 views and XeFG HUD insertions, including after E4 composition."""
 from pathlib import Path
 import subprocess
 import re
@@ -6,7 +6,7 @@ import re
 BASE = "93a482092afdccdf755eb90e1071276b0b96eb03"
 LOCK = "tests/lemmylevni2/fg-korunan.txt"
 APPROVED = {
-    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "8f47f3b8df21221364fba5aced6347023e0ff16e",
+    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "25bdd4b45de32cf20b0cf020b25ce97efff69a26",
     "OptiScaler/framegen/xefg/XeFG_Dx12.h": "e9c8f79e2be9093851f2a2d9f8d31f46200bad74",
 
     "OptiScaler/dlssnr/amd/F5Flow.h": "ea1dd27a0da6a74503130233a449d55c34e21ee5",

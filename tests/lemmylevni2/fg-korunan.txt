@@ -1,4 +1,5 @@
-# Kare uretimi OpenNR v0.7.2-opennr ile birebir ayni (framegen, x86 kopru, dusuk gecikme, XeFG pacing, kare
+# OpenNR v0.7.2-opennr baseline except two HUD-only XeFG_Dx12 inserts (cpp and h) and the F5 approvals below.
+# Protected paths (framegen, x86 kopru, dusuk gecikme, XeFG pacing, kare
 # sinirlayici, swapchain, Streamline). F5 = 2.0.2 + only the 2026-12-13 Smooth WARP fix.
 # Approved: move the uniform radius-zero exit past the group barrier (WARP 26100 write fault).
 # Rebuilt Smooth, refreshed shared Match/Smooth source receipts. Match bytecode is unchanged.
@@ -57,7 +58,7 @@ cb2af69d891a143a708f82e5ecef667c05b4b9e0 OptiScaler/framegen/reprojection/Reproj
 ddd03f21d140549c2051a8d3d6390862d5c52528 OptiScaler/framegen/reprojection/Reprojection_Vk.h
 01f9737092d2c4aa6096bacf16a9dee147f13657 OptiScaler/framegen/reprojection/swapchain/reprojectionSwapchain.cpp
 001eabaeb831f66b042aebb4dbb780bfea17c05a OptiScaler/framegen/reprojection/swapchain/reprojectionSwapchain.h
-8f47f3b8df21221364fba5aced6347023e0ff16e OptiScaler/framegen/xefg/XeFG_Dx12.cpp
+25bdd4b45de32cf20b0cf020b25ce97efff69a26 OptiScaler/framegen/xefg/XeFG_Dx12.cpp
 e9c8f79e2be9093851f2a2d9f8d31f46200bad74 OptiScaler/framegen/xefg/XeFG_Dx12.h
 eba2fb2f17d22ddc2a741cccdec967b371bfef8c OptiScaler/framegen/xefg/XeFG_DynamicCap.h
 00fca4352b3f86f4b8f3613320fab56cae4c87ca OptiScaler/framegen/xefg/XeFG_DynamicCount.h

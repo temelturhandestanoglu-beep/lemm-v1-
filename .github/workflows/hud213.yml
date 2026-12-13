@@ -90,7 +90,7 @@ jobs:
           path: scores/*.json
           if-no-files-found: error
   standard-core:
-    if: startsWith(github.event.head_commit.message, '[hud213]')
+    if: startsWith(github.event.head_commit.message, '[hud213]') || startsWith(github.event.head_commit.message, '[core213]')
     runs-on: windows-2022
     timeout-minutes: 40
     steps:

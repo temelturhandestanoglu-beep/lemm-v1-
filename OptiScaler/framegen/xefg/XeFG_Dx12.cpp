@@ -135,7 +135,7 @@ struct Layer
         h = back.Height;
         format = back.Format;
         D3D12_DESCRIPTOR_RANGE ranges[] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 },
-                                           { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 3, 0, 0, 1 } };
+                                            { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 3, 0, 0, 1 } };
         D3D12_ROOT_PARAMETER params[3] {};
         params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         params[0].DescriptorTable = { 2, ranges };
@@ -146,7 +146,8 @@ struct Layer
         D3D12_ROOT_SIGNATURE_DESC sig { 3, params, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE };
         ComPtr<ID3DBlob> blob;
         if (FAILED(D3D12SerializeRootSignature(&sig, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr)) ||
-            FAILED(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root))))
+            FAILED(
+                device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root))))
             return false;
         const char* names[] = { "Clear", "Update", "Resolve" };
         for (UINT i = 0; i < 3; ++i)
@@ -178,9 +179,10 @@ struct Layer
         desc.Height = h;
         desc.DepthOrArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
         desc.Format = format;
-        auto allocate = [&](auto& r, D3D12_RESOURCE_STATES state) {
-            return SUCCEEDED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &desc, state, nullptr,
-                                                             IID_PPV_ARGS(&r)));
+        auto allocate = [&](auto& r, D3D12_RESOURCE_STATES state)
+        {
+            return SUCCEEDED(
+                device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &desc, state, nullptr, IID_PPV_ARGS(&r)));
         };
         if (!allocate(source, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE))
             return false;
@@ -214,7 +216,8 @@ struct Layer
     {
         constexpr auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
         constexpr auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-        auto move = [&](ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_STATES b) {
+        auto move = [&](ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_STATES b)
+        {
             D3D12_RESOURCE_BARRIER barrier {};
             barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
             barrier.Transition = { r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, a, b };
@@ -229,8 +232,8 @@ struct Layer
         frame = id;
         epoch = version;
         started = true;
-        age = clear ? 0 : (std::min)(age + 1, 4u);
-        const UINT data[] = { w, h, UINT(clear), (std::max)(age, 2u) };
+        age = clear ? 0 : (std::min) (age + 1, 4u);
+        const UINT data[] = { w, h, UINT(clear), (std::max) (age, 2u) };
         ID3D12DescriptorHeap* heaps[] = { heap.Get() };
         list->SetDescriptorHeaps(1, heaps);
         list->SetComputeRootSignature(root.Get());
@@ -1755,14 +1758,13 @@ bool XeFG_Dx12::RecordOpaqueHud(int index, UINT64 version)
     // tag, change a game setting, infer a delayed frame ID, or wait for a slot.
     if (!IsActive() || IsPaused() || !_swapChain || !_swapChainContext || !_gameCommandQueue || !_device ||
         State::Instance().activeFgInput != FGInput::Upscaler || State::Instance().currentFeature != nullptr ||
-        GetModuleHandleW(L"OptiScalerDx9Host.exe") != GetModuleHandleW(nullptr) ||
-        _uiComposition || !XeFGProxy::SetUiCompositionState() || !XeFGProxy::D3D12TagFrameResource() ||
-        index != GetIndex() || _frameCount == _lastDispatchedFrame ||
-        (_lastDispatchedFrame && _frameCount != _lastDispatchedFrame + 1) ||
+        GetModuleHandleW(L"OptiScalerDx9Host.exe") != GetModuleHandleW(nullptr) || _uiComposition ||
+        !XeFGProxy::SetUiCompositionState() || !XeFGProxy::D3D12TagFrameResource() || index != GetIndex() ||
+        _frameCount == _lastDispatchedFrame || (_lastDispatchedFrame && _frameCount != _lastDispatchedFrame + 1) ||
         !HasResource(FG_ResourceType::Velocity, index) || !HasResource(FG_ResourceType::Depth, index) ||
-        IsUsingUIAny() || IsUsingHudlessAny() || !_uiFence || !_uiCommandAllocator[0] ||
-        !_uiCommandAllocator[index] || !_uiCommandList[index] || _uiCommandListResetted[index] ||
-        _uiCommandListResetted[(index + 1) % BUFFER_COUNT] || _uiFence->GetCompletedValue() < _uiAllocatorFenceValues[index])
+        IsUsingUIAny() || IsUsingHudlessAny() || !_uiFence || !_uiCommandAllocator[0] || !_uiCommandAllocator[index] ||
+        !_uiCommandList[index] || _uiCommandListResetted[index] || _uiCommandListResetted[(index + 1) % BUFFER_COUNT] ||
+        _uiFence->GetCompletedValue() < _uiAllocatorFenceValues[index])
         return false;
     Microsoft::WRL::ComPtr<IDXGISwapChain3> chain;
     Microsoft::WRL::ComPtr<ID3D12Resource> back;
@@ -1773,7 +1775,8 @@ bool XeFG_Dx12::RecordOpaqueHud(int index, UINT64 version)
     if (desc.SampleDesc.Count != 1 || desc.Width != _width || desc.Height != _height ||
         (desc.Format != DXGI_FORMAT_R8G8B8A8_UNORM && desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM))
         return false;
-    auto stop = [&]() {
+    auto stop = [&]()
+    {
         LOG_WARN("LemmyHUD disabled after initialization or SDK failure");
         LemmyHud213::session.compare_exchange_strong(version, version + 1);
         return false;
@@ -1797,10 +1800,8 @@ bool XeFG_Dx12::RecordOpaqueHud(int index, UINT64 version)
             return stop();
         _hud213->enabled = true;
     }
-    if (!_hud213->Record(list, back.Get(), _frameCount, version, _reset[index],
-                         [&](auto* cmd, UINT id, auto* data) {
-                             return XeFGProxy::D3D12TagFrameResource()(_swapChainContext, cmd, id, data);
-                         }))
+    if (!_hud213->Record(list, back.Get(), _frameCount, version, _reset[index], [&](auto* cmd, UINT id, auto* data)
+                         { return XeFGProxy::D3D12TagFrameResource()(_swapChainContext, cmd, id, data); }))
         return stop();
     if (++_hud213->tagged == 1 || _hud213->tagged % 60 == 0)
         LOG_INFO("LemmyHUD active=1 tagged={} size={}x{}", _hud213->tagged, _hud213->w, _hud213->h);
