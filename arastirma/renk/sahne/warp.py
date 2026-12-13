@@ -21,7 +21,7 @@ def compile_test(tmp, prior, header=None):
         anchor = '    double elapsed = 0;'
         assert src.count(anchor) == 1
         src = src.replace(anchor, '''
-    const LemmySdr::ScenePath path { true, bool(mode & 2048), bool(mode & 8192), false, true,
+    const LemmySdr::ScenePath path { true, bool(mode & 2048), bool(mode & 8192), true,
                                      bool(mode & 4096), true, 0, 0, 0 };
     if (path.Allowed())
     {

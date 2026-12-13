@@ -224,14 +224,6 @@ static void GoruntuKorumaControls(Config* config)
         if (ImGui::SliderFloat(label, &value, 0.f, 1.f, "%.2f"))
             option = value;
     };
-    bool meter = config->LemmyPassiveSdr.value_or_default();
-    ImGui::BeginDisabled(config->LemmyGameTest.value_or_default());
-    if (ImGui::Checkbox("Passive SDR measurement", &meter))
-        config->LemmyPassiveSdr = meter;
-    ImGui::EndDisabled();
-    HelpMarker("8-bit SDR without upscaling. Logs numbers every 3 minutes, no screenshots.");
-    if (meter && (!config->LogToFile.value_or_default() || config->LogLevel.value_or_default() > 2))
-        ImGui::TextUnformatted("Enable file logging at Info level for SDR measurements.");
     slider("Tone fidelity", config->LemmyToneFidelity);
     HelpMarker("Puts back the game's own black level and brightness balance where NR moved them, over areas of"
                "\nabout 16 pixels. NR's fine detail and edges stay. 0 off, 1 the game's tone. After NR, before"
@@ -257,14 +249,12 @@ static void GoruntuKorumaControls(Config* config)
         AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
         DlssNr::Backend::MochizukiPlacementNow() != DlssNr::Backend::MochizukiPlace::Present)
     {
-        ImGui::BeginDisabled(config->LemmyGameTest.value_or_default());
         bool black = config->LemmyAdaptiveBlack.value_or_default();
         if (ImGui::Checkbox("Adaptive black level (experimental)", &black))
             config->LemmyAdaptiveBlack = black;
         bool light = config->LemmyLightColour.value_or_default();
         if (ImGui::Checkbox("Recover highlights and colour (experimental)", &light))
             config->LemmyLightColour = light;
-        ImGui::EndDisabled();
         HelpMarker("Both options require 8-bit SDR without upscaling. Skipped when Frame Reuse can delay the output.");
     }
     bool haloGuard = config->LemmyGuardHalo.value_or_default();
@@ -969,11 +959,11 @@ static void MotionEngineControls(Config* config)
                "\nFidelityFX Optical Flow: OpenNR's default."
                "\nF5: janblade's block matching with a camera model, still-HUD and"
                "\nuncovered-background handling. If F5 cannot start, FidelityFX is used.");
-    // Lemmylevni 2.1.3: the experimental motion corrections (LemmyMotion) stay out of the menu. On WARP none of them
-    // removed a measurable share of the trails, so the release offers only the HUD layer here. The code and the
-    // blind trial (Game213Presenter.h) still reach them; LemmyMotion::session starts at 0, so nothing else turns
-    // them on.
-    if (LemmyMotion::IsBridge() && !config->LemmyGameTest.value_or_default())
+    // Lemmylevni 2.1.3: XeFG's opaque HUD layer (framegen/xefg/XeFG_Dx12.cpp, LEMMY_HUD213), the 32-bit bridge only.
+    // The experimental motion corrections of 2.1.2/2.1.3 were removed: on WARP none of them took away a measurable
+    // share of the trails.
+    static const bool bridge = GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr);
+    if (bridge)
     {
         auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
         bool restoreHud = (hudVersion & 1) != 0;

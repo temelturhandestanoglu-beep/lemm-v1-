@@ -219,6 +219,7 @@ jobs:
           retention-days: 1
 
   hareket:
+    # Lemmylevni 2.1.3: the product F5 engine on WARP (a runtime smoke test; F5's sources are pinned by testler).
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -226,33 +227,56 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: H1 zaman korumasi ve 1440p WARP
-        shell: cmd
-        run: >-
-          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\motion\budget.cpp
-          /Fe:"%TEMP%\budget-test.exe" && "%TEMP%\budget-test.exe" &&
-          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\motion\clock.cpp
-          /Fe:"%TEMP%\clock-test.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
-          && "%TEMP%\clock-test.exe"
-      - name: F5 hareket vektorleri, 2x gecisi ve goruntu eslesmesi (WARP)
+      - name: F5 hareket motoru WARP uzerinde (kayma ve duran goruntu)
         shell: cmd
         run: >-
           python -m pip install --quiet numpy &&
-          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\motion\window.cpp
-          /Fe:"%TEMP%\window-test.exe" && "%TEMP%\window-test.exe" &&
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX tests\motion\warp.cpp
           OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp
           OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp
-          /Fe:"%TEMP%\motion-warp.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
-          && python -X utf8 -I tests\motion\measure.py "%TEMP%\motion-warp.exe" "%RUNNER_TEMP%\motion-data"
-          && python -X utf8 -I tests\motion\transitions.py "%TEMP%\motion-warp.exe"
+          /Fe:"%TEMP%\f5-warp.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
+          && python -X utf8 -I tests\motion\f5_warp.py "%TEMP%\f5-warp.exe"
 
-      - uses: actions/upload-artifact@v4
+  # Lemmylevni 2.1.3: the scene colour options of the image guard (adaptive black, highlights and colour) against
+  # the earlier guards and an independent scene, and the routes that may use them. Formerly hud213.yml scene-sdr.
+  renk-sahne:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        height: [1440, 2160]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/setup-python@v5
         with:
-          name: f5-synthetic-motion
-          path: ${{ runner.temp }}/motion-data/*.npz
-          if-no-files-found: error
-          retention-days: 7
+          python-version: '3.12'
+      - name: Koruma, 2.1.3 referansiyla ayni RGBA ciktiyi vermeli (sahne secenekleri kapali)
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          set -euo pipefail
+          original=7aaf2134c27247aeb922d566c9d258af58826048
+          git fetch -q --no-tags --depth 1 origin "$original"
+          git show "$original":OptiScaler/dlssnr/amd/GoruntuKoruma.h > prior.h
+          python -m pip install --quiet numpy==2.3.5
+          python -X utf8 -I -B arastirma/renk/sahne/warp.py prior.h ${{ matrix.height }}
+      - name: Butun gri ciftler ve kirpilmis renk regresyonu
+        if: matrix.height == 1440
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          set -euo pipefail
+          original=028c32f82ffad2c2294b37c0fb7ea71be3dc3f31
+          git fetch -q --no-tags --depth 1 origin "$original"
+          git show "$original":OptiScaler/dlssnr/amd/GoruntuKoruma.h > initial.h
+          python -X utf8 -I -B arastirma/renk/sahne/gamut.py initial.h
+      - name: Olcekleyici, kodlama ve geciken kare birlesimleri
+        shell: cmd
+        run: cl /nologo /std:c++20 /W4 /WX /O2 /EHsc arastirma\renk\sahne\routes.cpp && routes.exe
 
   build:
     runs-on: windows-2022
@@ -275,9 +299,6 @@ jobs:
       - name: 32-bit kopru (d3d9, dxgi, opengl32, OptiScalerDx9Host)
         shell: cmd
         run: call tools\build-dx9-x86.cmd
-      - name: Kare kaydi surumu (32-bit d3d9, istege bagli; normal kopru degismez)
-        shell: cmd
-        run: call tools\build-kare-kaydi-x86.cmd
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -337,7 +358,7 @@ jobs:
   # The models never go into git or a CI artifact. A published release or a draft this job did not make is never
   # changed; 2.0.0 to 2.0.6 are only read. Publishing is a manual step on GitHub.
   tam-paket:
-    needs: [testler, build, mochizuki-kaynak, open-runtimes, hareket]
+    needs: [testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
     permissions:
@@ -397,19 +418,6 @@ jobs:
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: Verify the model-free update against installed x86 and x64 models
-        if: startsWith(github.event.head_commit.message, '[sdr]')
-        shell: cmd
-        run: |
-          python -I -B tools/sdr-update.py "%RUNNER_TEMP%\pkg" "%RUNNER_TEMP%\update" || exit /b 1
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\sdr_update.ps1 -Full "%RUNNER_TEMP%\pkg" -Package "%RUNNER_TEMP%\update"
-      - uses: actions/upload-artifact@v4
-        if: startsWith(github.event.head_commit.message, '[sdr]')
-        with:
-          name: Lemmylevni-2.1.2-SDR-Guncelleme
-          path: ${{ runner.temp }}/update/
-          retention-days: 14
-          if-no-files-found: error
       - name: Taslak surumu hazirla (yayimlamaz)
         if: ${{ env.TASLAK == 'true' }}
         shell: bash
@@ -462,99 +470,3 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$t\") | [.tag_name,.draft,(.assets|length)] | @tsv"
           done
           echo "Taslak: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases (id $id)"
-
-  h1-draft:
-    if: startsWith(github.event.head_commit.message, '[H1-taslak]')
-    needs: [tam-paket]
-    runs-on: windows-2022
-    timeout-minutes: 50
-    permissions:
-      actions: read
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      PYTHONUTF8: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - name: Require native motion tests and the optional E4 core on this revision
-        shell: bash
-        run: |
-          set -euo pipefail
-          for attempt in {1..45}; do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[] | select(.name=="H1 optional E4 core") | .id')
-            if [[ "$run" =~ ^[0-9]+$ ]]; then
-              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion // "pending"')
-              [[ "$result" == pending ]] || break
-            fi
-            sleep 20
-          done
-          [[ "${result:-}" == success ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[]|select(.conclusion=="success")|.name' > passed.txt
-          grep -Fx optional-core passed.txt
-          grep -Fx native-motion passed.txt
-          echo "E4_RUN=$run" >> "$GITHUB_ENV"
-      - uses: actions/download-artifact@v4
-        with:
-          name: lemmylevni-2-build
-          path: compiled
-      - uses: actions/download-artifact@v4
-        with:
-          name: h1-e4-core
-          github-token: ${{ github.token }}
-          run-id: ${{ env.E4_RUN }}
-          path: e4
-      - name: Verify both cores and keep the full E4 installer intact
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir normal
-          cp compiled/x64/Release/a/OptiScaler.dll normal/
-          for i in 1 2 3; do
-            if gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/870741372" >base.zip &&
-              echo '100c42d1ff666e35e60dbb6c01d87e2b976b27097e9e1bd3230f3e487322df24 *base.zip' | sha256sum -c -; then break; fi
-            sleep 10
-          done
-          python -B tools/motion-release/package.py
-          sha256sum -c H1-SHA256SUMS.txt
-      - name: Standard 2.1.2 tests, both H1 routes, refusals and byte-for-byte rollback
-        shell: pwsh
-        run: |
-          $pkg = Resolve-Path pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
-          if ($LASTEXITCODE) { exit 1 }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File tools\motion-release\install-test.ps1 -Package $pkg
-          if ($LASTEXITCODE) { exit 1 }
-      - name: Create a private draft only once and verify every download
-        shell: bash
-        run: |
-          set -euo pipefail
-          repo="repos/$GITHUB_REPOSITORY"
-          tag=lemmylevni-2.1.2-xefg-h1
-          name=Lemmylevni-2.1.2-XeFG-H1-Tam-Kurulum.zip
-          test "$(gh api "$repo/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          gh api "$repo/releases?per_page=100" --paginate --jq '.[].tag_name' > existing.txt
-          if grep -Fxq "$tag" existing.txt; then echo 'Existing draft or release left intact'; exit 1; fi
-          { cat H1-OKU.md
-            printf '\n[Kaynak](%s/%s/tree/%s) · [WARP](%s/%s/actions/runs/%s) · [Kurulum](%s/%s/actions/runs/%s)\n' \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$E4_RUN" \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
-          } > notes.md
-          gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" --title "Lemmylevni 2.1.2 XeFG H1 — Hareket düzeltmesi (deneysel)" \
-            --notes-file notes.md "$name" H1-OKU.md H1-SHA256SUMS.txt
-          rid=$(gh api "$repo/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\")|.id")
-          [[ "$rid" =~ ^[0-9]+$ ]]
-          mkdir check
-          gh api "$repo/releases/$rid/assets" --jq '.[]|[.id,.name]|@tsv' > assets.tsv
-          test "$(wc -l < assets.tsv)" -eq 3
-          while IFS=$'\t' read -r aid file; do
-            [[ "$aid" =~ ^[0-9]+$ && "$file" =~ ^[a-zA-Z0-9_.-]+$ ]]
-            for i in 1 2 3; do
-              if gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$aid" > "check/$file" && cmp "$file" "check/$file"; then break; fi
-              sleep 10
-            done
-            cmp "$file" "check/$file"
-          done <assets.tsv
-          (cd check && sha256sum -c H1-SHA256SUMS.txt)
-          gh api "$repo/releases/$rid" --jq '[.draft,.html_url,.target_commitish]|@tsv'
-          cat H1-SHA256SUMS.txt assets.tsv
-          wc -c "$name"

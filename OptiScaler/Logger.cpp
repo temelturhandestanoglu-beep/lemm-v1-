@@ -1,7 +1,5 @@
 #include "pch.h"
 #include "Logger.h"
-#include <dlssnr/amd/GameTrial.h>
-#include <string_view>
 #include "Config.h"
 #include <iostream>
 
@@ -138,8 +136,7 @@ void PrepareLogger()
                         logPath = Util::ExePath().parent_path() / L"OptiScaler.log";
                 }
 
-                const bool appendTrial = Config::Instance()->LemmyGameTest.value_or_default();
-                auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, !appendTrial);
+                auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, true);
                 file_sink->set_level(spdlog::level::level_enum::trace);
 #ifdef LOG_ASYNC
                 file_sink->set_pattern("%H:%M:%S.%f\t%L\t%v");
@@ -154,14 +151,6 @@ void PrepareLogger()
             auto callback_sink = std::make_shared<spdlog::sinks::callback_sink_mt>(
                 [](const spdlog::details::log_msg& msg)
                 {
-                    if (msg.level >= spdlog::level::warn && Game213::blind.load() &&
-                        std::string_view(msg.payload.data(), msg.payload.size()).starts_with("XeFG Log:"))
-                    {
-                        if (msg.level == spdlog::level::warn)
-                            ++Game213::warnings;
-                        else
-                            ++Game213::errors;
-                    }
                     if (Config::Instance()->LogToNGX.value_or_default() &&
                         State::Instance().NVNGX_Logger.LoggingCallback != nullptr &&
                         State::Instance().NVNGX_Logger.MinimumLoggingLevel != NVSDK_NGX_LOGGING_LEVEL_OFF &&

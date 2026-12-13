@@ -6,7 +6,6 @@
 #include "AmdPreSr.h"
 #include "Foveation.h"
 #include "F5Flow.h"
-#include "EdgeGuide.h"
 #include "../daniel010/Backend.h"
 #include "ResidualStabilizer.h"
 #include "StallWatch.h"
@@ -15,9 +14,7 @@
 #include <State.h>
 #include <Logger.h>
 #include "GoruntuKoruma.h"
-#include "PassiveSdr.h"
 #include "SceneSdr.h"
-#include "GameProbe.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
 #include <d3d10.h>
@@ -101,9 +98,7 @@ struct Context
     UINT64 startSerial = 0;
     ComPtr<ID3D12Resource> input, motion, depth, output, heldBack;
     // Guides frame generation may still hold from before a resize, kept until two frames after it.
-    ComPtr<ID3D12Resource> retired[2], retiredRepair;
-    LemmyMotion::EdgeGuide repair;
-    bool repaired = false;
+    ComPtr<ID3D12Resource> retired[2];
     UINT64 retiredUntil = 0;
     UINT busyFrames = 0;
     bool failedReported = false, formatReported = false;
@@ -146,53 +141,8 @@ struct Context
     ComPtr<ID3D12CommandAllocator> allocator2;
     ComPtr<ID3D12GraphicsCommandList> cmd2;
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
-    // Lemmylevni 2.1 image guard and frame pairs (GoruntuKoruma.h), after the stabilizer.
+    // Lemmylevni 2.1 image guard (GoruntuKoruma.h), after the stabilizer.
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
-    std::unique_ptr<LemmySdr::SdrMeter> meter;
-    bool meterFailed = false;
-    unsigned meterPart = 0;
-    Game213::Probe trialProbe;
-    unsigned edgeSection = 0;
-    bool edgeMeasuring = false;
-    bool probeFailed = false;
-
-    void MeterBegin()
-    {
-        // The owner has already retired its previous command list. No wait, signal or full-frame copy here.
-        if (!Config::Instance()->LemmyPassiveSdr.value_or_default())
-        {
-            meter.reset();
-            meterFailed = false;
-            return;
-        }
-        if (!meter || meterFailed || !meter->timer.pending)
-            return;
-        if (!meter->ticket) // Command list never submitted.
-        {
-            meter->timer.pending = false;
-            return;
-        }
-        try
-        {
-            LemmySdr::SdrMeter::Sample values {};
-            if (meter->Collect(fence.Get(), meter->ticket, values))
-            {
-                const auto line = meter->Line(values);
-                if (Game213::trial.On() && meterPart == Game213::trial.part)
-                    ++Game213::trial.stats.sdrRead;
-                LOG_INFO("{}", line);
-            }
-        }
-        catch (const std::domain_error& e)
-        {
-            LOG_WARN("LemmySDR dropped sample: {}", e.what());
-        }
-        catch (const std::exception& e)
-        {
-            meterFailed = true;
-            LOG_WARN("LemmySDR disabled: {}", e.what());
-        }
-    }
     // Foveated NR ([DlssNr] Foveation): the runtime gets a warped copy of the frame and its answer is put back on the
     // full one. The grid is made every frame from the settings; a new one restarts the history.
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
@@ -302,9 +252,6 @@ struct Context
         {
             retired[0] = std::move(motion);
             retired[1] = std::move(depth);
-            retiredRepair = std::move(repair.output);
-            repair = {};
-            repaired = false;
             retiredUntil = serial + 2;
         }
         width = height = 0;
@@ -333,7 +280,6 @@ struct Context
         mochizuki.reset();
         stabilizer.reset();
         koruma.reset();
-        meter.reset();
         foveation.reset();
         neuralTimer.reset();
         return true;
@@ -785,18 +731,11 @@ struct Context
     // frame the runtime cannot take ends early.
     bool Frame(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, const std::filesystem::path& directory,
                AmdPreSr::Settings settings, ID3D12Resource* realDepth = nullptr, bool neural = true,
-               bool guides = false, bool terminal = false, LemmyMotion::Request request = {})
+               bool guides = false, bool terminal = false)
     {
-        if (stopped)
-        {
-            repair.Invalidate();
-            if (!Resume())
-                return false;
-        }
+        if (stopped && !Resume())
+            return false;
         lastFlowValid = false;
-        repaired = false;
-        if (!request.Allowed())
-            repair.Invalidate();
         // One job the GPU held for seconds switches NR off, as on the upscaler path: Enable NR turns it on again.
         // Frame generation's guides are still made from this frame.
         if (neural && DlssNr::AmdBridge::StandDownIfTripped())
@@ -817,25 +756,12 @@ struct Context
             return false;
         }
         heldBack.Reset();
-        const bool measuredEdge = repair.Finished();
-        if (Game213::trial.On() && edgeMeasuring && edgeSection == Game213::trial.part && measuredEdge)
-            Game213::trial.stats.Edge(repair.lastPixels, repair.lastMs);
-        edgeMeasuring = false;
-        if (measuredEdge &&
-            (repair.frames <= 5 || repair.frames % 60 == 0 || repair.Suspended() || !request.Allowed() || request.menu))
-            LOG_INFO(
-                "LemmyEdge active=1 engine={} frames={} pixels_changed={} gpu_avg_ms={:.4f} gpu_max_ms={:.4f} flags={}",
-                lastUsedF5 ? "F5" : "FidelityFX", repair.frames, repair.changed, repair.totalMs / double(repair.frames),
-                repair.maxMs, repair.ActiveOptions());
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
-        koruma->FrameFinished(directory);
-        MeterBegin();
         if (serial >= retiredUntil)
         {
             retired[0].Reset();
             retired[1].Reset();
-            retiredRepair.Reset();
         }
         // A failed runtime and a busy one skip this frame: the frame goes without NR and only frame generation's
         // guides are left to make. A pipelined frame leaves busy slots to the runtime, as with an upscaler.
@@ -966,18 +892,6 @@ struct Context
         }
         bool flowValid = false, sceneCut = false, flowJustValid = false, usedF5 = false;
         RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);
-        if (Config::Instance()->LemmyGameTest.value_or_default() && LemmyMotion::IsBridge() && !Game213::trial.done &&
-            guides && record && flowValid && mochizuki && !probeFailed)
-        {
-            Game213::sample = trialProbe.Collect(fence.Get());
-            if (!trialProbe.Record(device.Get(), cmd.Get(), input.Get(), motion.Get(), serial + 1,
-                                   sceneCut || flowJustValid))
-            {
-                probeFailed = true;
-                LOG_WARN("LemmyTest probe_unavailable");
-            }
-            cmd->SetDescriptorHeaps(1, heaps);
-        }
         const auto grid = FoveationGrid();
         const bool gridChanged = !(grid == foveationGrid);
         if (gridChanged)
@@ -1020,54 +934,6 @@ struct Context
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.
         settings.strength = std::clamp(Config::Instance()->AmdEffectStrength.value_or_default(), 0.f, 2.f);
         const auto before = record && backend ? backend->RecordedFrames() : 0;
-        // Use pre-NR colour and read-only engine vectors, after the existing fence. No history reaches NR.
-        // A request belongs only to the colour-only D3D11 bridge present below.
-        if (request.Allowed())
-        {
-            if (guides && record && mochizuki && !realDepth && flowValid && !flowJustValid &&
-                !grid.Active() && !gridChanged && !f.reset &&
-                (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM))
-            {
-                if (Game213::trial.On() && !repair.Ready())
-                    request.menu = true; // Automatic setup uses the same preparation path as the manual switch.
-                const bool failedBefore = repair.Failed();
-                const bool readyBefore = repair.Ready();
-                repaired = repair.Record(device.Get(), cmd.Get(), input.Get(), motion.Get(), width, height, request,
-                                         queue.Get(), usedF5, usedF5 ? f5->CutFlag() : flowScd.Get(),
-                                         usedF5 ? f5->StillAge() : nullptr, koruma->HudMask(width, height),
-                                         usedF5 ? nullptr : flowSparse.Get());
-                if (Game213::trial.On())
-                {
-                    edgeSection = Game213::trial.part;
-                    edgeMeasuring = Game213::trial.sampling && repaired;
-                    if (repair.Suspended() || repair.Failed())
-                        Game213::guard = true;
-                }
-                if (repair.Suspended() || repair.Failed())
-                {
-                    uint64_t epoch = request.epoch;
-                    if (LemmyMotion::session.compare_exchange_strong(epoch, LemmyMotion::NextSession(epoch, 0)))
-                    {
-                        LemmyMotion::stage.store(repair.Failed() ? LemmyMotion::Stage::Unavailable
-                                                                 : LemmyMotion::Stage::Cost);
-                        if (repair.Suspended())
-                            LOG_WARN("LemmyMotion stopped by GPU cost guard, retaining engine vectors");
-                    }
-                }
-                else if (repair.Ready() && request.menu)
-                    LemmyMotion::stage.store(LemmyMotion::Stage::Prepared);
-                if (!failedBefore && repair.Failed())
-                    LOG_WARN("LemmyMotion unavailable, retaining engine vectors");
-                if (!readyBefore && repair.Ready())
-                    LOG_INFO("LemmyEdge ready for fixed XeFG, {}x{}", width, height);
-            }
-            else
-            {
-                repair.Invalidate();
-                if (request.menu)
-                    LemmyMotion::stage.store(LemmyMotion::Stage::Idle);
-            }
-        }
         if (record && !neuralTimer)
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());
         if (record)
@@ -1117,15 +983,8 @@ struct Context
         else if (record)
             result = backend->Record(cmd.Get(), in, settings);
         const bool modified = result && (mochizuki || daniel010 || backend->RecordedFrames() != before);
-        if (repaired && !modified)
-        {
-            repaired = false;
-            repair.Invalidate();
-        }
         if (modified && foveated)
             result = foveation->Unwarp(cmd.Get(), f, result);
-        auto* const nrAnswer = result;
-        bool sampling = false;
         if (modified)
         {
             const auto now = GetTickCount64();
@@ -1177,7 +1036,6 @@ struct Context
                     const LemmySdr::ScenePath path { IsTarget(),
                                                      State::Instance().currentFeature != nullptr,
                                                      MochizukiPlacementNow() == MochizukiPlace::Present,
-                                                     cfg.LemmyGameTest.value_or_default(),
                                                      cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u,
                                                      in.terminalImage,
                                                      cfg.MochizukiFrameReuse.value_or_default(),
@@ -1203,67 +1061,6 @@ struct Context
                 if (!reported)
                     LOG_ERROR("Lemmylevni image guard off: {}", e.what());
                 reported = true;
-            }
-            if (!meterFailed && cfg.LemmyPassiveSdr.value_or_default() &&
-                (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM))
-            {
-                try
-                {
-                    const auto tick = GetTickCount64();
-                    if (!meter)
-                    {
-                        meter = std::make_unique<LemmySdr::SdrMeter>();
-                        meter->Create(device.Get());
-                        meter->timer.enabled = true;
-                        meter->timer.deadline = tick + 15000;
-                    }
-                    const bool test = cfg.LemmyGameTest.value_or_default() && LemmyMotion::IsBridge();
-                    if (test ? (Game213::trial.SdrDue() && !f.reset && !meter->timer.pending)
-                             : meter->timer.Due(tick, !f.reset))
-                    {
-                        std::ostringstream label;
-                        label.imbue(std::locale::classic());
-                        label << "engine="
-                              << (mochizuki   ? "mochizuki"
-                                  : daniel010 ? "daniel010"
-                                              : "amd")
-                              << " size=" << width << "x" << height << " foveated=" << foveated << " stable="
-                              << (mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
-                                  : cfg.AmdStabilizerStrength.has_value() ? cfg.AmdStabilizerStrength.value_or_default()
-                                                                          : .8f)
-                              << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
-                              << " dither=" << guard.dither << " temporal=" << guard.temporal
-                              << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
-                        if (guard.Scene())
-                            label << " adaptiveBlack=" << guard.adaptiveBlack << " lightColour=" << guard.lightColour;
-                        if (test)
-                            label << " sid=" << Game213::trial.id << " part=" << Game213::trial.part
-                                  << " trial_mode=" << Game213::trial.Mode() << " t_ms=" << Game213::trial.stats.ms;
-                        meter->settings = label.str();
-                        sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height, input.Get(), nrAnswer,
-                                                 result, true, test);
-                        if (test)
-                        {
-                            auto& run = Game213::trial;
-                            meterPart = run.part;
-                            if (sampling)
-                                run.SdrSent();
-                            else
-                            {
-                                run.SdrRetry();
-                                LOG_WARN("LemmyTest sdr_unavailable{} t_ms={} retry_ms=1000", run.Fields(),
-                                         run.stats.ms);
-                            }
-                        }
-                        else if (!sampling)
-                            meter->timer.deadline = tick + 180000;
-                    }
-                }
-                catch (const std::exception& e)
-                {
-                    meterFailed = true;
-                    LOG_WARN("LemmySDR disabled: {}", e.what());
-                }
             }
         }
         else
@@ -1295,8 +1092,7 @@ struct Context
         if (!pipelined)
             heldBack = back;
         if (producer)
-            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr,
-                                      sampling ? &meter->stage : nullptr);
+            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get());
         else
             queue->ExecuteCommandLists(1, lists);
         if (backend)
@@ -1305,8 +1101,6 @@ struct Context
             backend->Submitted(queue.Get(), 1, lists);
         }
         Check(queue->Signal(fence.Get(), ++serial));
-        if (sampling)
-            meter->ticket = serial;
         if (!dumpDir.empty())
             DumpWrite(dumpDir);
         if (!pipelined)
@@ -1485,7 +1279,6 @@ struct Guides
     ComPtr<ID3D12Resource> motion, depth;
     UINT width = 0, height = 0;
     bool reset = false;
-    ComPtr<ID3D12Resource> refined;
 };
 inline std::mutex shownMutex;
 inline std::string shown = status;
@@ -1512,7 +1305,7 @@ inline void Report(std::string message)
 }
 inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::filesystem::path& directory,
                    AmdPreSr::Settings s, Guides* guides = nullptr, bool neural = true, bool pipelined = false,
-                   bool terminal = false, LemmyMotion::Request request = {})
+                   bool terminal = false)
 {
     Lock g;
     if (!queue)
@@ -1535,14 +1328,10 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         Check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&b)));
         context->pipelined = pipelined;
         context->Frame(b.Get(), D3D12_RESOURCE_STATE_PRESENT, directory, s, nullptr, neural, guides != nullptr,
-                       terminal, request);
+                       terminal);
         if (guides && !context->stopped && context->lastFlowValid)
         {
             guides->motion = context->motion;
-            if (context->repaired)
-                guides->refined = context->repair.output;
-            else
-                guides->refined.Reset();
             guides->depth = context->depth;
             guides->width = context->width;
             guides->height = context->height;
@@ -2230,7 +2019,6 @@ inline Guides LastGuides()
     if (context)
     {
         guides.motion = context->motion;
-        guides.refined = context->repair.output;
         guides.depth = context->depth;
     }
     return guides;

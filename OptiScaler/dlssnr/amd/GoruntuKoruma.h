@@ -12,16 +12,12 @@
 //    game's own pixel is put back.
 // 3. Dither: before the compose rounds to the backbuffer's 8 or 10 bits, +-0.5 step of interleaved gradient noise,
 //    so NR's smooth gradients do not band.
-// 4. Frame pairs (the capture build): with the named event Local\Lemmylevni-KareKaydi set (proxy_kayit's Scroll
-//    Lock), the next kDumpFrames frames are written as PNG: the game's frame, NR's answer and what goes on screen.
 #include "AmdPreSr.h"
 #include <d3d12.h>
 #include <d3dcompiler.h>
-#include <wincodec.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -30,9 +26,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <vector>
-#pragma comment(lib, "windowscodecs.lib")
 #ifndef LOG_INFO
 #define LOG_INFO(...) ((void) 0)
 #endif
@@ -40,7 +34,7 @@ namespace AmdPreSr
 {
 // t0 frame, t1 NR's answer, t2 the previous frame, t3/t4 block means (frame, answer), t5 previous HUD mask,
 // t6 the frame's share of changed blocks. u0/u1 block means, u2 share, u3 output, u4 next mask, u5 next previous
-// frame, u6 copy of NR's answer (frame pairs only).
+// frame, u6 unused (kept so the register layout stays as tested).
 inline constexpr char GoruntuKorumaShader[] = R"(
 Texture2D<float4> frame:register(t0);Texture2D<float4> answer:register(t1);Texture2D<float4> previous:register(t2);
 Texture2D<float4> blockFrame:register(t3);Texture2D<float4> blockAnswer:register(t4);Texture2D<float> maskIn:register(t5);
@@ -87,7 +81,6 @@ groupshared float gS[256];
 [numthreads(8,8,1)]void Apply(uint3 id:SV_DispatchThreadID){
  if(id.x>=w||id.y>=h)return;
  float4 a=answer.Load(int3(id.xy,0));float3 f=frame.Load(int3(id.xy,0)).rgb;
- if(flags&16)answerCopy[id.xy]=a;
  float3 lf=S2L(f),la=S2L(a.rgb),res=la;
  if(flags&1){
   float3 Lf=Lab(lf),La=Lab(la);
@@ -227,7 +220,6 @@ class GoruntuKoruma
     static constexpr UINT kSets = 8, kViews = 16;
 
   public:
-    static constexpr UINT kDumpFrames = 4;
     struct Settings
     {
         float tone = 0, colour = 0, hud = 0;
@@ -245,30 +237,13 @@ class GoruntuKoruma
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, blocks8, shares, apply, sceneApply;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
-    Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], answerCopy, history[2];
+    Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], history[2];
     Settings last {};
     UINT blockSize = 16;
     UINT current = 0, set = 0, idle = 0, frameIndex = 0, width = 0, height = 0;
     bool hudHistory = false;
     bool broken = false;
     std::atomic<bool> invalid { false };
-    // Frame pairs.
-    HANDLE dumpEvent = nullptr;
-    ULONGLONG dumpEventTry = 0;
-    UINT dumpLeft = 0, dumpIndex = 0;
-    std::filesystem::path dumpDir;
-    struct Pending
-    {
-        Resource buffer[3];
-        D3D12_PLACED_SUBRESOURCE_FOOTPRINT layout[3] {};
-        DXGI_FORMAT format[3] {};
-        UINT index = 0;
-        bool used = false;
-    };
-    Pending pending[2];
-    UINT pendingSlot = 0;
-    std::vector<std::thread> writers;
-
     static void Check(HRESULT hr)
     {
         if (FAILED(hr))
@@ -369,7 +344,6 @@ class GoruntuKoruma
         blockAnswer.Reset();
         share.Reset();
         output.Reset();
-        answerCopy.Reset();
         ReleaseHistory(false, false);
         width = height = current = 0;
     }
@@ -397,202 +371,19 @@ class GoruntuKoruma
         previous[1] = Make(width, height, DXGI_FORMAT_R8G8B8A8_UNORM);
         hudHistory = false;
     }
-    bool DumpRequested()
-    {
-        if (!dumpEvent && GetTickCount64() - dumpEventTry > 2000)
-        {
-            dumpEventTry = GetTickCount64();
-            dumpEvent = OpenEventW(SYNCHRONIZE | EVENT_MODIFY_STATE, FALSE, L"Local\\Lemmylevni-KareKaydi");
-        }
-        return dumpEvent && WaitForSingleObject(dumpEvent, 0) == WAIT_OBJECT_0;
-    }
-    Resource Readback(ID3D12Resource* source, D3D12_PLACED_SUBRESOURCE_FOOTPRINT& layout)
-    {
-        const auto desc = source->GetDesc();
-        UINT64 bytes = 0;
-        device->GetCopyableFootprints(&desc, 0, 1, 0, &layout, nullptr, nullptr, &bytes);
-        D3D12_HEAP_PROPERTIES hp {};
-        hp.Type = D3D12_HEAP_TYPE_READBACK;
-        D3D12_RESOURCE_DESC rd {};
-        rd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        rd.Width = bytes;
-        rd.Height = rd.DepthOrArraySize = rd.MipLevels = 1;
-        rd.SampleDesc.Count = 1;
-        rd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-        Resource r;
-        Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                                              IID_PPV_ARGS(&r)));
-        return r;
-    }
-    static float Half(uint16_t h)
-    {
-        const uint32_t sign = uint32_t(h >> 15) << 31, exp = (h >> 10) & 31, man = h & 1023;
-        uint32_t bits;
-        if (exp == 0)
-            return (sign ? -1.f : 1.f) * std::ldexp(float(man), -24);
-        if (exp == 31)
-            bits = sign | 0x7F800000u | (man << 13);
-        else
-            bits = sign | ((exp + 112) << 23) | (man << 13);
-        float f;
-        std::memcpy(&f, &bits, 4);
-        return f;
-    }
-    // RGB8 rows of one readback, in the formats the copies have (the frame's, RGBA8 of our own or RGBA16F).
-    static std::vector<unsigned char> Rgb(const unsigned char* data, const D3D12_PLACED_SUBRESOURCE_FOOTPRINT& l,
-                                          DXGI_FORMAT f)
-    {
-        const UINT w = l.Footprint.Width, h = l.Footprint.Height, pitch = l.Footprint.RowPitch;
-        std::vector<unsigned char> out(size_t(w) * h * 3);
-        for (UINT y = 0; y < h; ++y)
-            for (UINT x = 0; x < w; ++x)
-            {
-                const unsigned char* p = data + size_t(y) * pitch;
-                unsigned char* o = &out[(size_t(y) * w + x) * 3];
-                float c[3];
-                if (f == DXGI_FORMAT_R16G16B16A16_FLOAT)
-                {
-                    uint16_t v[3];
-                    std::memcpy(v, p + size_t(x) * 8, 6);
-                    for (int i = 0; i < 3; ++i)
-                        c[i] = Half(v[i]);
-                }
-                else if (f == DXGI_FORMAT_R10G10B10A2_UNORM)
-                {
-                    uint32_t v;
-                    std::memcpy(&v, p + size_t(x) * 4, 4);
-                    for (int i = 0; i < 3; ++i)
-                        c[i] = float((v >> (10 * i)) & 1023) / 1023.f;
-                }
-                else
-                {
-                    const unsigned char* q = p + size_t(x) * 4;
-                    const bool bgra = f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB ||
-                                      f == DXGI_FORMAT_B8G8R8A8_TYPELESS;
-                    for (int i = 0; i < 3; ++i)
-                        c[i] = q[bgra ? 2 - i : i] / 255.f;
-                }
-                for (int i = 0; i < 3; ++i)
-                    o[i] = static_cast<unsigned char>(std::lround(std::clamp(c[i], 0.f, 1.f) * 255.f));
-            }
-        return out;
-    }
-    static void WritePng(const std::filesystem::path& file, UINT w, UINT h, const std::vector<unsigned char>& rgb)
-    {
-        const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-        {
-            Microsoft::WRL::ComPtr<IWICImagingFactory> factory;
-            Microsoft::WRL::ComPtr<IWICStream> stream;
-            Microsoft::WRL::ComPtr<IWICBitmapEncoder> encoder;
-            Microsoft::WRL::ComPtr<IWICBitmapFrameEncode> frame;
-            WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
-            if (SUCCEEDED(
-                    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) &&
-                SUCCEEDED(factory->CreateStream(&stream)) &&
-                SUCCEEDED(stream->InitializeFromFilename(file.c_str(), GENERIC_WRITE)) &&
-                SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
-                SUCCEEDED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) &&
-                SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
-                SUCCEEDED(frame->SetSize(w, h)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
-                format == GUID_WICPixelFormat24bppBGR)
-            {
-                // 24bpp BGR, as the capture build writes it (depth_capture9.h).
-                std::vector<unsigned char> bgr(rgb.size());
-                for (size_t i = 0; i < rgb.size(); i += 3)
-                {
-                    bgr[i] = rgb[i + 2];
-                    bgr[i + 1] = rgb[i + 1];
-                    bgr[i + 2] = rgb[i];
-                }
-                if (SUCCEEDED(frame->WritePixels(h, w * 3, UINT(bgr.size()), bgr.data())))
-                {
-                    frame->Commit();
-                    encoder->Commit();
-                }
-            }
-        }
-        if (com)
-            CoUninitialize();
-    }
-    // The readbacks of a finished frame go to a writer thread.
-    void Collect(Pending& p)
-    {
-        if (!p.used)
-            return;
-        p.used = false;
-        static const char* names[3] = { "giris", "nr", "cikis" };
-        for (int i = 0; i < 3; ++i)
-        {
-            auto buffer = std::move(p.buffer[i]);
-            if (!buffer)
-                continue;
-            void* data = nullptr;
-            const D3D12_RANGE range { 0, SIZE_T(buffer->GetDesc().Width) };
-            if (FAILED(buffer->Map(0, &range, &data)))
-                continue;
-            auto rgb = Rgb(static_cast<unsigned char*>(data), p.layout[i], p.format[i]);
-            const D3D12_RANGE none { 0, 0 };
-            buffer->Unmap(0, &none);
-            const UINT w = p.layout[i].Footprint.Width, h = p.layout[i].Footprint.Height;
-            char file[64];
-            std::snprintf(file, sizeof file, "%s-%03u.png", names[i], p.index);
-            writers.emplace_back([path = dumpDir / file, w, h, rgb = std::move(rgb)] { WritePng(path, w, h, rgb); });
-        }
-        if (writers.size() > 32)
-            JoinWriters();
-    }
-    void JoinWriters()
-    {
-        for (auto& t : writers)
-            if (t.joinable())
-                t.join();
-        writers.clear();
-    }
-
   public:
     ID3D12Resource* HudMask(UINT w, UINT h) const
     {
         return hudHistory && !invalid.load() && width == w && height == h ? mask[current].Get() : nullptr;
     }
     explicit GoruntuKoruma(ID3D12Device* d) : device(d) {}
-    ~GoruntuKoruma()
-    {
-        JoinWriters();
-        if (dumpEvent)
-            CloseHandle(dumpEvent);
-    }
-    // Called once the frame before this one finished on the GPU (Context::Frame's wait): its readbacks are written.
-    void FrameFinished(const std::filesystem::path& directory)
-    {
-        for (auto& p : pending)
-            Collect(p);
-        if (!broken && dumpLeft == 0 && DumpRequested())
-        {
-            const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-            tm local {};
-            localtime_s(&local, &now);
-            char stamp[32];
-            std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S-nr", &local);
-            dumpDir = directory / L"Lemmylevni-Kareler" / stamp;
-            std::error_code ec;
-            std::filesystem::create_directories(dumpDir, ec);
-            if (!ec)
-            {
-                dumpLeft = kDumpFrames;
-                dumpIndex = 0;
-                LOG_INFO("Lemmylevni frame pairs: {} frames to {}", kDumpFrames, dumpDir.string());
-            }
-        }
-    }
-    bool Dumping() const { return dumpLeft > 0; }
     // Records the guard over result (read in a shader-readable state, as the compose reads it) and returns an FP16
     // texture of the frame's size in NON_PIXEL | PIXEL_SHADER_RESOURCE, or result itself when nothing is on. frame is
     // the game's frame in NON_PIXEL_SHADER_RESOURCE. bits10: the backbuffer has 10-bit channels.
     ID3D12Resource* Record(ID3D12GraphicsCommandList* c, ID3D12Resource* frame, ID3D12Resource* result, UINT w, UINT h,
                            const Settings& s, bool reset, bool bits10)
     {
-        const bool dump = dumpLeft > 0;
-        if (broken || (!s.Any() && !dump))
+        if (broken || !s.Any())
         {
             Idle();
             return result;
@@ -605,9 +396,7 @@ class GoruntuKoruma
                 Build();
             if (s.Scene() && !sceneApply)
                 sceneApply = Compile("Apply", "Lemmylevni image guard: scene SDR", true);
-            ReleaseHistory(s.hud > 0 || s.temporal || dump, s.temporal);
-            if (!dump)
-                answerCopy.Reset();
+            ReleaseHistory(s.hud > 0 || s.temporal, s.temporal);
             if (s.fine && !blocks8)
                 blocks8 = Compile("Blocks8", "Lemmylevni image guard: fine blocks");
             Size(w, h, kBlock);
@@ -616,35 +405,16 @@ class GoruntuKoruma
                 history[0] = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
                 history[1] = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
             }
-            if (s.hud > 0 || s.temporal || dump)
+            if (s.hud > 0 || s.temporal)
                 EnsureHud();
-            if (dump && !answerCopy)
-                answerCopy = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
-            if (dump)
-            {
-                Pending& p = pending[pendingSlot];
-                Collect(p);
-                ID3D12Resource* sources[3] = { previous[1 - current].Get(), answerCopy.Get(),
-                                               s.Any() ? output.Get() : answerCopy.Get() };
-                for (int i = 0; i < 3; ++i)
-                {
-                    p.buffer[i] = Readback(sources[i], p.layout[i]);
-                    p.format[i] = sources[i]->GetDesc().Format;
-                }
-            }
         }
         catch (...)
         {
             ReleaseTextures();
-            for (auto& p : pending)
-                if (!p.used)
-                    for (auto& buffer : p.buffer)
-                        buffer.Reset();
             broken = true;
-            dumpLeft = 0;
             throw;
         }
-        const bool hudOn = s.hud > 0 || s.temporal || dump;
+        const bool hudOn = s.hud > 0 || s.temporal;
         const bool hudReset = invalid.exchange(false) || !hudHistory || reset || last.temporal != s.temporal ||
                               last.tone != s.tone || last.colour != s.colour || last.hud != s.hud ||
                               last.adaptiveBlack != s.adaptiveBlack || last.lightColour != s.lightColour ||
@@ -694,13 +464,12 @@ class GoruntuKoruma
         uav(output.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
         uav(maskNext, DXGI_FORMAT_R16_FLOAT);
         uav(prevNext, DXGI_FORMAT_R8G8B8A8_UNORM);
-        uav(answerCopy.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
+        uav(nullptr, DXGI_FORMAT_R16G16B16A16_FLOAT); // u6, unused
         auto* nextHistory = s.temporal ? history[1 - current].Get() : nullptr;
         uav(nextHistory, DXGI_FORMAT_R16G16B16A16_FLOAT);
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
-        // A frame pair only reads: the guard's own parts stay as the settings have them.
         const UINT flags = (s.tone > 0 || s.colour > 0 ? 1u : 0u) | (s.dither ? 2u : 0u) | (hudOn ? 4u : 0u) |
-                           (hudOn && hudReset ? 8u : 0u) | (dump ? 16u : 0u) | (bits10 ? 32u : 0u) |
+                           (hudOn && hudReset ? 8u : 0u) | (bits10 ? 32u : 0u) |
                            (s.shadow ? 64u : 0u) | (s.halo ? 128u : 0u) | (s.temporal ? 256u : 0u) |
                            (s.adaptiveBlack ? 512u : 0u) | (s.lightColour ? 1024u : 0u);
         struct
@@ -744,8 +513,6 @@ class GoruntuKoruma
             Barrier(c, maskNext, kRead, write);
             Barrier(c, prevNext, kRead, write);
         }
-        if (dump)
-            Barrier(c, answerCopy.Get(), kRead, write);
         if (nextHistory)
             Barrier(c, nextHistory, kRead, write);
         c->SetPipelineState(s.Scene() ? sceneApply.Get() : apply.Get());
@@ -761,30 +528,6 @@ class GoruntuKoruma
             hudHistory = true;
         }
         ID3D12Resource* shown = s.Any() ? output.Get() : result;
-        if (dump)
-        {
-            Barrier(c, answerCopy.Get(), write, kRead);
-            // The game's frame as this pass saw it (the previous-frame copy just written), NR's answer, the screen.
-            Pending& p = pending[pendingSlot];
-            pendingSlot = 1 - pendingSlot;
-            ID3D12Resource* sources[3] = { prevNext, answerCopy.Get(),
-                                           shown == result ? answerCopy.Get() : output.Get() };
-            for (int i = 0; i < 3; ++i)
-            {
-                Barrier(c, sources[i], kRead, D3D12_RESOURCE_STATE_COPY_SOURCE);
-                D3D12_TEXTURE_COPY_LOCATION dst {}, src {};
-                dst.pResource = p.buffer[i].Get();
-                dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-                dst.PlacedFootprint = p.layout[i];
-                src.pResource = sources[i];
-                src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-                c->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
-                Barrier(c, sources[i], D3D12_RESOURCE_STATE_COPY_SOURCE, kRead);
-            }
-            p.index = dumpIndex++;
-            p.used = true;
-            --dumpLeft;
-        }
         idle = 0;
         return shown;
     }

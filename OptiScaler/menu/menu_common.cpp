@@ -1,5 +1,4 @@
 #include "pch.h"
-#include <dlssnr/amd/GameTrial.h>
 #include "menu_common.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
 #include <framegen/openfg/OpenFG_Pacer.h>
@@ -2328,13 +2327,6 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
 
 void MenuCommon::UpdateVersionAndStartupNotifications(RenderMenuContext& ctx)
 {
-    if (const auto testNotice = Game213::notice.exchange(0))
-    {
-        ImGuiToast toast { ImGuiToastType::Info, 4500 };
-        toast.setTitle("Lemmylevni 2.1.3");
-        toast.setContent(testNotice == 1 ? "Test başladı" : "Test bitti, oyunu kapatabilirsin");
-        ImGui::InsertNotification(toast);
-    }
     auto& state = ctx.state;
     auto config = ctx.config;
     auto& now = ctx.now;
@@ -7978,8 +7970,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                     "NEEDS GAME RESTART TO BE ACTIVE!");
 
         ImGui::SameLine(0.0f, 16.0f);
-        ImGui::BeginDisabled(config->LemmyGameTest.value_or_default() || !fgOutput->IsUsingHudlessAny() ||
-                             XeFGProxy::SetUiCompositionState() == nullptr);
+        ImGui::BeginDisabled(!fgOutput->IsUsingHudlessAny() || XeFGProxy::SetUiCompositionState() == nullptr);
         bool fgCompositeUI = config->FGXeFGUIComposition.value_or_default();
         if (ImGui::Checkbox("UI Composition", &fgCompositeUI))
             config->FGXeFGUIComposition = fgCompositeUI;
@@ -13141,8 +13132,6 @@ bool MenuCommon::RenderMenu()
 
     // 4) Draw the full settings menu last so popups and child windows keep their existing behavior.
     RenderMainMenuWindow(ctx);
-    if (_isVisible && Game213::blind.load() && ImGui::GetCurrentContext()->ActiveIdHasBeenEditedThisFrame)
-        ++Game213::edits;
 
     if (ctx.newFrame)
         ImGui::EndFrame();

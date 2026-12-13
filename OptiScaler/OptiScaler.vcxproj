@@ -1024,14 +1024,6 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
   <Target Name="WriteAmdGraphicsSourceIdentity" BeforeTargets="ClCompile">
     <Exec WorkingDirectory="$(ProjectDir)" Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\tools\write-amd-graphics-source-id.ps1&quot; -ProjectDirectory &quot;$(ProjectDir).&quot; -OutputPath &quot;$(IntDir)amd_graphics_source_id.h&quot;" />
   </Target>
-  <ItemDefinitionGroup>
-    <ClCompile>
-      <AdditionalIncludeDirectories>$(IntDir)edge-guide;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <Target Name="GenerateEdgeGuide" BeforeTargets="ClCompile" Condition="'$(Platform)'=='x64'">
-    <Exec WorkingDirectory="$(ProjectDir)" Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\tools\gen-edge-guide.ps1&quot; -OutputDirectory &quot;$(IntDir)edge-guide&quot;" />
-  </Target>
   <Target Name="GenerateAmdOpticalFlowShaders" BeforeTargets="ClCompile" Condition="'$(Platform)'=='x64'">
     <Exec WorkingDirectory="$(ProjectDir)" Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\tools\gen_ffx_opticalflow.ps1&quot; -SdkDirectory &quot;$(ProjectDir)..\external\FidelityFX-SDK-v2&quot; -OutputDirectory &quot;$(IntDir)ffx-of&quot;" />
   </Target>

@@ -50,7 +50,6 @@ $carrier = Join-Path $h 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
 Check ((Test-Path $carrier) -and (Test-Path ($carrier + '.sha256'))) 'Daniel 0.10 carrier and sidecar under OptiScaler64\OptiScaler'
 Check ((Get-Content -Raw ($carrier + '.sha256')).Trim() -eq (Hash $carrier).ToLowerInvariant()) 'carrier sidecar matches the carrier'
 $ini = Join-Path $h 'OptiScaler.ini'
-Check ((Ini $ini 'DlssNr' 'LemmyPassiveSdr') -ne 'true') 'SDR off by default'
 Check ((Ini $ini 'DlssNr' 'Enabled') -eq 'true' -and (Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'new ini: NR on the final image'
 Check ((Ini $ini 'FrameGen' 'Enabled') -eq 'true' -and (Ini $ini 'FrameGen' 'FGOutput') -eq 'xefg') 'new ini: XeFG'
 Check ((Ini $ini 'DlssNr' 'NrBackend') -ne 'daniel010') 'koru keeps the package NR backend'
@@ -60,8 +59,7 @@ Check ($lines -contains 'ini=yeni' -and -not ($lines -like 'yedek=*') -and $line
 Check (-not (Get-ChildItem $game -Directory -Filter 'Lemmylevni-yedek-*')) 'no backup on a fresh install'
 
 Write-Host 'B. second run choosing Daniel 0.10'
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'daniel010', '-Sessiz', '-Olcum', 'ac')
-Check ((Ini $ini 'DlssNr' 'LemmyPassiveSdr') -eq 'true' -and (Ini $ini 'Log' 'LogToFile') -eq 'true') 'x86 host SDR on'
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'daniel010', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
 Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'daniel010') 'NrBackend=daniel010 written'
 Check ((Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'existing ini otherwise kept'
@@ -90,8 +88,7 @@ Write-Host 'G. fresh x64 install with Mochizuki'
 $game64 = Join-Path $root 'Game64'
 New-Item -ItemType Directory -Path $game64 | Out-Null
 Copy-Item (Join-Path $Package 'x86\OptiScalerDx9Host.exe') (Join-Path $game64 'Game.exe')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz', '-Olcum', 'ac')
-Check ((Ini (Join-Path $game64 'OptiScaler.ini') 'DlssNr' 'LemmyPassiveSdr') -eq 'true') 'x64 SDR on'
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
 Check ($rc -eq 0) 'x64 installer exit 0'
 Check ((Hash (Join-Path $game64 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x64 game gets matching Mochizuki runtime'
 Check (@(Get-ChildItem (Join-Path $game64 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x64 game gets all Frame Reuse shaders'
@@ -126,7 +123,7 @@ New-Item -ItemType Directory -Path $h3 -Force | Out-Null
 Copy-Item $x86 (Join-Path $game3 'Game.exe')
 [IO.File]::WriteAllBytes((Join-Path $h3 'OptiScaler.dll'), [byte[]](10..90))
 $oldOpti = Hash (Join-Path $h3 'OptiScaler.dll')
-[IO.File]::WriteAllLines((Join-Path $h3 'OptiScaler.ini'), [string[]]@('[DlssNr]', 'Enabled=true', 'NrBackend=mochizuki', 'PresentWithoutUpscaler=true', 'LemmyPassiveSdr=true', 'LemmyGameTest=true'))
+[IO.File]::WriteAllLines((Join-Path $h3 'OptiScaler.ini'), [string[]]@('[DlssNr]', 'Enabled=true', 'NrBackend=mochizuki', 'PresentWithoutUpscaler=true'))
 [IO.File]::WriteAllBytes((Join-Path $h3 'MochizukiNrRuntime.dll'), [byte[]](5..50))
 $oldMochi = Hash (Join-Path $h3 'MochizukiNrRuntime.dll')
 Copy-Item $x86 (Join-Path $game3 'dxgi.dll')
@@ -136,8 +133,6 @@ $backup = @(Get-ChildItem $game3 -Directory -Filter 'Lemmylevni-yedek-*')
 Check ($backup.Count -eq 1 -and (Hash (Join-Path $backup[0].FullName 'OptiScaler64\OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll backed up'
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler.dll updated'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini kept'
-Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'LemmyPassiveSdr') -eq 'true') 'SDR upgrade preserves opt-in'
-Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'LemmyGameTest') -eq 'false') 'main install turns a test package blind trial off'
 Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'Mochizuki runtime updated'
 $rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game3, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
@@ -221,23 +216,18 @@ Check (-not (Test-Path (Join-Path $game6 'opensr\nvngx_dlss.dll'))) 'x64: the co
 Check (-not (Test-Path (Join-Path $game6 'Lemmylevni-nvngx.sha256'))) 'x64: its list removed'
 Check ((Hash (Join-Path $game6 'nvngx_dlssg.dll')) -eq $gameDlssg) 'x64: the game''s own nvngx_dlssg.dll survives uninstall'
 
-Write-Host 'I. the frame capture build of the D3D9 bridge (optional, research)'
-$kayitPkg = Join-Path $Package 'x86\kare-kaydi\d3d9.dll'
-Check (Test-Path -LiteralPath $kayitPkg -PathType Leaf) 'package carries x86\kare-kaydi\d3d9.dll'
+Write-Host 'I. Direct3D 9 bridge (World at War route): install and KALDIR'
+Check (-not (Test-Path -LiteralPath (Join-Path $Package 'x86\kare-kaydi'))) 'package carries no frame capture build'
 $game7 = Join-Path $root 'Game7'
 New-Item -ItemType Directory -Path $game7 | Out-Null
 Copy-Item $x86 (Join-Path $game7 'Game.exe')
 $rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game7, '-Exe', 'Game.exe', '-Api', 'd3d9', '-Motor', 'koru', '-Sessiz')
-Check ($rc -eq 0) 'd3d9: Kur.ps1 without -KareKaydi exit 0'
-Check ((Hash (Join-Path $game7 'd3d9.dll')) -eq (Hash (Join-Path $Package 'x86\d3d9.dll'))) 'd3d9: the normal bridge by default'
+Check ($rc -eq 0) 'd3d9: Kur.ps1 exit 0'
+Check ((Hash (Join-Path $game7 'd3d9.dll')) -eq (Hash (Join-Path $Package 'x86\d3d9.dll'))) 'd3d9: the normal bridge'
+$ini7 = Join-Path $game7 'OptiScaler64\OptiScaler.ini'
+Check ((Ini $ini7 'DlssNr' 'LemmyPassiveSdr') -eq $null -and (Ini $ini7 'DlssNr' 'LemmyGameTest') -eq $null) 'd3d9: no measurement or test keys written'
 $rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game7, '-Sessiz')
-Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll'))) 'd3d9: removed'
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game7, '-Exe', 'Game.exe', '-Api', 'd3d9', '-Motor', 'koru', '-Sessiz', '-KareKaydi', '-Olcum', 'kapat')
-Check ((Ini (Join-Path $game7 'OptiScaler64\OptiScaler.ini') 'DlssNr' 'LemmyPassiveSdr') -eq 'false') 'SDR off explicitly'
-Check ($rc -eq 0) 'd3d9: Kur.ps1 -KareKaydi exit 0'
-Check ((Hash (Join-Path $game7 'd3d9.dll')) -eq (Hash $kayitPkg)) 'd3d9: the frame capture build with -KareKaydi'
-$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game7, '-Sessiz')
-Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (Test-Path (Join-Path $game7 'OptiScaler64'))) 'd3d9: the capture build is removed with the rest'
+Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (Test-Path (Join-Path $game7 'OptiScaler64'))) 'd3d9: removed with the rest'
 
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 if ($failures) { Write-Host "$failures check(s) failed" -ForegroundColor Red; exit 1 }

@@ -263,10 +263,7 @@ extern "C"
            Performance) */
         uint32_t optimized;
         uint32_t rdna2_int8; /* 1: the RX 6000 network runs its INT8 form (shaders-rdna2-int8) */
-        /* Frame diagnostics in former tail padding. struct_size < 368 means unavailable.
-           Bits from low to high: passes:5, style:2, grade:1, prep:1, curve:3, small:1, optimized:1,
-           reuse:1, mode:2, cycle:4, completed:1, late:2, enabled:1, graded styles:1, valid:1. */
-        uint32_t sdr_frame;
+        /* The fields end at byte 364; sizeof is 368. */
     } MochizukiNrInfo;
 
     /* All but GetFeatures return an LmxxfNrStatus. SetControls takes effect on the next PrepareFrame; call it on the

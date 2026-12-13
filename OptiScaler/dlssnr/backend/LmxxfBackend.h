@@ -139,7 +139,7 @@ class LmxxfBackend final : public Host
     // so it passes the raw ExecuteCommandLists); null = the queue's own.
     using ExecFn = void(WINAPI*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
     void SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
-                        ExecFn exec = nullptr, uint32_t* sdrFrame = nullptr);
+                        ExecFn exec = nullptr);
     // Own lists that will not be submitted: the job recorded into them is dropped.
     void CancelOwnLists();
 };

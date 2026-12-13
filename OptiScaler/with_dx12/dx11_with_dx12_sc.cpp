@@ -6,7 +6,6 @@
 
 #include <hooks/FG_Hooks.h>
 #include <menu/menu_overlay_dx.h>
-#include <menu/menu_common.h>
 
 #include <hudfix/Hudfix_Dx11.h>
 #include <resource_tracking/ResTrack_dx11.h>
@@ -17,7 +16,6 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/backend/Selector.h>
 #include <misc/IdentifyGpu.h>
-#include "Game213Presenter.h"
 
 #include <algorithm>
 #include <mutex>
@@ -521,7 +519,6 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         return presentReal("present queue wait");
     _presentFallbacks = 0;
 
-    Game213::PresentTrial observe(Config::Instance()->LemmyGameTest.value_or_default() && LemmyMotion::IsBridge());
     const bool fgHookedPresenter =
         State::Instance().currentFGSwapchain == _fgSwapChain && !FGHooks::IsDx12InteropPresentSC(_fgSwapChain);
 
@@ -542,7 +539,6 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     {
         bool ready = false;
         AmdPresentExperimental::Guides guides;
-        LemmyMotion::Request motionRequest {};
         if (neural || (fgOn && State::Instance().activeFgInput == FGInput::Upscaler))
         {
             auto settings = DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(),
@@ -553,30 +549,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             // copy queue is not ordered with XeFG's work.
             // Deactivation is evaluated after NR. Wait until the presenter has actually stopped generating.
             const bool terminal = !fgOn && !_fg->IsActive();
-            const auto epoch = LemmyMotion::session.load(std::memory_order_relaxed);
-            if ((epoch & 1) && neural && fgOn && _fg && LemmyMotion::IsBridge())
-            {
-                const auto config = Config::Instance();
-                const unsigned generated = _fg->GetInterpolatedFrameCount();
-                const auto& state = State::Instance();
-                const bool xe = state.activeFgOutput == FGOutput::XeFG && state.activeFgInput == FGInput::Upscaler;
-                const bool active = _fg->IsActive() && !_fg->IsPaused() && !config->FGFollowsGame();
-                const bool dynamic = config->FGXeFGDynamicMFG.value_or_default();
-                if (LemmyMotion::EligibleEdge(xe, active, dynamic, generated, config->FGXeFGInterpolationCount))
-                {
-                    motionRequest.edge = true;
-                    motionRequest.generated = generated;
-                    motionRequest.number = _fg->FrameCount();
-                    motionRequest.ms = GetTickCount64();
-                    motionRequest.epoch = epoch;
-                    motionRequest.chain = _fgSwapChain;
-                    motionRequest.menu = MenuCommon::IsVisible();
-                }
-            }
-            if ((epoch & 1) && !motionRequest.Allowed())
-                LemmyMotion::stage.store(LemmyMotion::Stage::Idle, std::memory_order_relaxed);
             ready = AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
-                                                   settings, &guides, neural, true, terminal, motionRequest);
+                                                   settings, &guides, neural, true, terminal);
             static unsigned unavailableFrames = 0;
             if (ready)
                 unavailableFrames = 0;
@@ -623,32 +597,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 resource.validity = FG_ResourceValidity::UntilPresent;
                 resource.type = FG_ResourceType::Velocity;
                 resource.resource = guides.motion.Get();
-                // EvaluateState can have changed the active multiplier since recording.
-                if (guides.refined && motionRequest.generated == _fg->GetInterpolatedFrameCount() &&
-                    motionRequest.epoch == LemmyMotion::session.load(std::memory_order_relaxed))
-                {
-                    resource.resource = guides.refined.Get();
-                }
                 const bool motionTagged = _fg->SetResource(&resource);
-                if (motionTagged && guides.refined && resource.resource == guides.refined.Get() &&
-                    LemmyMotion::stage.load(std::memory_order_relaxed) != LemmyMotion::Stage::Active)
-                {
-                    LemmyMotion::stage.store(LemmyMotion::Stage::Active, std::memory_order_relaxed);
-                    LOG_INFO("LemmyEdge active at {}x (XeFG guide only)", motionRequest.generated + 1);
-                }
                 resource.type = FG_ResourceType::Depth;
                 resource.resource = guides.depth.Get();
                 const bool depthTagged = _fg->SetResource(&resource);
-                if (observe.enabled)
-                {
-                    observe.ready = depthTagged && motionTagged;
-                    observe.cut = guides.reset;
-                    observe.width = guides.width;
-                    observe.height = guides.height;
-                    Game213::guided = motionTagged && guides.refined && guides.refined.Get() != guides.motion.Get() &&
-                                      motionRequest.generated == _fg->GetInterpolatedFrameCount() &&
-                                      motionRequest.epoch == LemmyMotion::session.load();
-                }
                 static bool reported = false;
                 if (!motionTagged || !depthTagged)
                 {
@@ -693,8 +645,6 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
 
     auto result = _fgSwapChain->Present(SyncInterval, Flags);
     _presentReturnedMs = Util::MillisecondsNow();
-    if (observe.enabled)
-        observe.After(_fg, _dx12Device, _handle, result);
 
     if (dx11HudfixPresent)
         Hudfix_Dx11::PresentEnd();

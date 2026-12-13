@@ -12,14 +12,12 @@ Eski oyunlarda AMD ekran kartıyla Neural Rendering (Mochizuki) ve XeFG kare ür
    - **64 bit oyunlar:** OpenNR'nin kendi kurulumu açılır; soruları İngilizcedir.
 3. Soruların hepsinde Enter varsayılanı seçer:
    - **NR motoru:** Mevcut kurulumda önceki seçim kalır. Yeni kurulumda Mochizuki seçilir.
-   - **Pasif SDR renk ölçümü:** Kapalı. Açarsanız oyun sırasında renk ölçümleri `OptiScaler.log` dosyasına yazılır. Görüntü kaydedilmez.
    - **NVIDIA dosyaları:** Yalnız OpenFG ve OpenSR için gerekir. Enter atlar.
-   - **Kare kaydı sürümü (yalnız Direct3D 9):** Araştırma aracıdır. "Hayır" kalsın.
 
 Önceki bir Lemmylevni kuruluysa (2.0.x, 2.1.x ya da test paketi) üzerine kurabilirsiniz:
 - Mevcut `OptiScaler.ini` ayarlarınız korunur.
 - Üzerine yazılan dosyalar oyun klasöründeki `Lemmylevni-yedek-<tarih>` klasörüne yedeklenir.
-- Bir test paketinin kör test modu açık kaldıysa kurulum onu kapatır.
+- Test paketlerinden kalan test ve ölçüm ayarları INI'de dursa bile 2.1.3 onları okumaz.
 
 ## Kaldırma
 
@@ -49,7 +47,6 @@ Insert menüsünde gelişmiş görünüm: Neural → DLSS Neural Rendering → M
 - **Sabit bölgelerde titreşim azaltma (deneysel)**, **Gölge ayrıntılarını koru**, **Kenar halelerini azalt**, **İnce ton ve renk blokları (8x8)**.
 - **Sahneye göre siyah seviyesini koru (deneysel):** NR'den sonra açılan ya da kararan düz, koyu alanları kaynağa doğru en fazla 5 ton geri çeker.
 - **Parlak bölgeleri ve renkleri geri kazan (deneysel):** Sönen parlak bölgeleri en fazla 10 ton, kaybolan rengi en fazla 7 ton geri getirir.
-- **Pasif SDR renk ölçümü:** NR'nin rengi nerede değiştirdiğini üç noktada ölçer (oyun, NR sonrası, ekrana gitmeden önce). Sonuçları `OptiScaler.log` dosyasına `LemmySDR` satırları olarak yazar. Görüntüyü değiştirmez.
 
 NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi: Ton sadakati 1, Renk sadakati 1, Gölge ayrıntılarını koru açık. Bu öneri laboratuvar ölçümlerine dayanır; oyunda denenmedi.
 
@@ -64,11 +61,15 @@ NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi
 
 - F5 hareket motorundaki gölgelendirici kaynaklı çökme düzeltildi. Varsayılan motor FidelityFX'tir; F5'i seçmediyseniz bu değişiklik sizi etkilemez.
 
-## Bu sürüme alınmayanlar
+## Kaldırılanlar
 
-- **Deneysel hareket düzeltmeleri** (kenar ve ters dönüş, FidelityFX kenar genişletme, hareketli nesne koruması, çift yönlü doğrulama): Yazılım GPU'sundaki ölçümlerde ara kare izlerini %1–2'den fazla azaltmadılar. Menüde yoklar; kod yalnız test aracı olarak duruyor.
-- **Gecikme deneyleri** (E1–E4) ve ayrı H1/E4 çekirdekleri.
-- **Kör oyun testi ve sonuç toplama araçları:** Yalnız test paketlerinde.
+2.1.x test paketlerindeki şu özellikler 2.1.3'te koddan, menüden ve kurulumdan tamamen çıkarıldı:
+
+- **Deneysel hareket düzeltmeleri:** Kenar ve ters dönüş düzeltmesi, H1, FidelityFX kenar genişletme, hareketli nesne koruması ve çift yönlü doğrulama. Yazılım GPU'sundaki ölçümlerde ara kare izlerini %1–2'den fazla azaltmadılar.
+- **Kör oyun testi ve sonuç toplama aracı.**
+- **Pasif SDR renk ölçümü.**
+- **Kare kaydı sürümü:** Direct3D 9 için araştırma köprüsü ve NR kare çiftleri.
+- **Gecikme deneyleri** (E1–E4) ve modelsiz güncelleme paketi.
 
 ## Korunanlar
 
@@ -82,7 +83,8 @@ OpenFG `nvngx_dlssg.dll`, OpenSR `nvngx_dlss.dll` dosyasına ihtiyaç duyar. İk
 
 ## Test durumu
 
-- **GitHub CI:** Derleme, birim testleri, kurulum ve kaldırma (Windows PowerShell 5.1), yazılım GPU'su (WARP) üzerinde görüntü koruması, HUD katmanı ve F5 testleri. WARP gerçek ekran kartı değildir.
+- **GitHub CI:** Derleme, birim testleri, kurulum ve kaldırma (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Yazılım GPU'su (WARP) üzerinde görüntü koruması (sahne seçenekleri dahil) ve F5 hareket motoru testleri. WARP gerçek ekran kartı değildir.
+- **HUD katmanı:** Kodu, WARP üzerinde ölçülen sürümle bayt bayt aynıdır; kilit testi bunu her derlemede denetler. Bu sürümde ayrıca WARP'ta yeniden ölçülmedi.
 - **Gerçek kart:** RX 9070 XT ve Call of Duty: World at War'da 2.1.3 test paketi yaklaşık 4 dakika çalıştı. 1440p, 3X kare üretimi: 48 gerçek, 144 gösterilen kare/s; takılma ve XeFG hatası olmadı. Oturum HUD deneyinin ortasında kapandı; nedeni bilinmiyor.
 - **Ölçülmeyenler:** Yeni renk ve HUD seçeneklerinin oyundaki etkisi ve GPU maliyeti.
 
