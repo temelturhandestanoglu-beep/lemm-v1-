@@ -146,3 +146,8 @@ if __name__ == "__main__":
         real_flow(folder, "reversal", [0,2,4,8,14,16,12,6,0,-6,-8,-8,-5,-2])
         real_flow(folder, "slow", [-5+1.15*t for t in range(12)])
         real_flow(folder, "layers", [])
+        if len(sys.argv) > 2:
+            # Export the same unmodified F5 fields for the offline N3 parallax controls.
+            sys.path.insert(0, str(Path(scene.__file__).parent))
+            import f5_sahneler
+            f5_sahneler.archive(scene, render, folder, Path(sys.argv[2]))
