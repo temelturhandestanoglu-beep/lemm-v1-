@@ -11,6 +11,7 @@
 #ifdef TEST_EDGE_GUIDE
 #include "OptiScaler/dlssnr/amd/EdgeGuide.h"
 #include "edge_fixture.h"
+#include "variants213.h"
 #else
 #include "GpuCamera.h"
 #endif
@@ -23,7 +24,8 @@ try
     const std::string dir = argv[1];
     const UINT w = std::atoi(argv[2]), h = std::atoi(argv[3]), count = std::atoi(argv[4]);
     const bool f5 = std::string(argv[5]) == "f5";
-    const bool compute = argc == 7;
+    const bool series = argc == 7 && std::string(argv[6]) == "series";
+    const bool compute = argc == 7 && !series;
     const unsigned flags = !compute || std::string(argv[6]) == "--gpu" ? 16u : std::stoul(argv[6]);
     std::fprintf(stderr,"Engine %s compute=%d\n",argv[5],int(compute));
     Gpu g;
@@ -80,6 +82,13 @@ try
     }
     std::fprintf(stderr,"Engine ready\n");
 #ifdef TEST_EDGE_GUIDE
+    std::vector<std::unique_ptr<Variant213>> variants;
+    if (series)
+    {
+        for (unsigned choice : {16u, 4u, 8u, 12u, 14u})
+            if (!f5 || choice != 14)
+                variants.push_back(std::make_unique<Variant213>(g, dir, bytes, choice));
+    }
     LemmyMotion::EdgeGuide camera;
     LemmyMotion::Request request {1, 0, 0, LemmyMotion::NextSession(0, flags), &fx, true, true};
 #else
@@ -140,6 +149,11 @@ try
         }
         if (i >= warm && !valid) throw std::runtime_error("missing motion after warm-up");
 #ifdef TEST_EDGE_GUIDE
+        if (i >= warm)
+            for (auto& variant : variants)
+                variant->Record(g, i-warm, w, h, out, frame.Get(), motion.Get(), cut, f5,
+                                f5 ? other.CutFlag() : fx.flowScd.Get(), f5 ? other.StillAge() : nullptr,
+                                f5 ? nullptr : fx.flowSparse.Get());
         request.ms=33*i;
         request.number=i;
         auto recordGuide=[&]() {
@@ -200,6 +214,10 @@ try
         Check(exportData->Map(0, nullptr, reinterpret_cast<void**>(&p)), "export");
         for (UINT y = 0; y < h; ++y)
             dst.write(reinterpret_cast<char*>(p + size_t(y)*out.Footprint.RowPitch), w*4);
+#ifdef TEST_EDGE_GUIDE
+        for (auto& variant : variants)
+            variant->Export(w, h, out.Footprint.RowPitch, p);
+#endif
         exportData->Unmap(0, nullptr);
         if (compute)
         {

@@ -427,6 +427,65 @@ float2 expandBlock(int2 p, float2 raw)
     return cost+12 < priorCost*.65 ? proposal : raw;
 }
 
+// Veto a separately moving layer even when the centre alone agrees by chance.
+// Require support on both sides at two scales, using the camera to reproject
+// each neighbour. If a coherent, different object flow explains a sample better,
+// keep the engine vector. Never blend object and background velocities.
+bool backgroundPatch(int2 p, float2 m)
+{
+    if (!inside(p+m) || abs(luma(Current.Load(int3(p,0))) - old(p+m)) > 8.) return false;
+    const int2 axis[4] = {int2(-1,0),int2(1,0),int2(0,-1),int2(0,1)};
+    uint agreeing=0, objectVotes=0;
+    [loop] for (uint i=0; i<8; i++)
+    {
+        int2 x=p+axis[i%4]*(i<4 ? 5 : 12);
+        if (!inside(x) || protectedPixel(x)) return false;
+        float2 v=Flow.Load(int3(x,0)), camera=project(x);
+        if (!inside(x+camera)) return false;
+        float c=luma(Current.Load(int3(x,0)));
+        float camError=abs(c-old(x+camera));
+        if (camError<10.) ++agreeing;
+        if (inside(x+v) && length(v-camera)>2.5 &&
+            abs(c-old(x+v))+3. < camError) ++objectVotes;
+    }
+    return agreeing>=7 && objectVotes==0;
+}
+
+// Local reverse block match from the previous endpoint into the current image.
+// The reverse answer is obtained from samples, never by negating the forward
+// vector. Refuse repeating textures, occlusion and a round trip over one pixel.
+bool roundTrip(int2 p, float2 m)
+{
+    float2 q=p+m;
+    if (any(q<2) || any(q>float2(width,height)-3) ||
+        any(p<10) || any(p>=int2(width,height)-10)) return false;
+    const int2 taps[9] = {int2(0,0),int2(-2,0),int2(2,0),int2(0,-2),int2(0,2),
+                          int2(-1,-1),int2(1,1),int2(1,-1),int2(-1,1)};
+    float patch[9];
+    float low=256., high=-1.;
+    [unroll] for (uint j=0; j<9; j++)
+    {
+        float sampleValue=old(q+taps[j]);
+        patch[j]=sampleValue;
+        low=min(low,sampleValue);
+        high=max(high,sampleValue);
+    }
+    if (high-low<12.) return false;
+    float nearCost=1e6, farCost=1e6;
+    [loop] for (int i=0; i<33; i++)
+    {
+        int2 d;
+        if (i<25) d=int2(i%5-2,i/5-2);
+        else d=taps[i-24]*4;
+        float sum=0;
+        [unroll] for (uint j=0; j<9; j++)
+            sum+=min(48.,abs(patch[j]-luma(Current.Load(int3(p+d+taps[j],0)))));
+        if (dot(float2(d),float2(d))<=1.) nearCost=min(nearCost,sum);
+        else farCost=min(farCost,sum);
+    }
+    return nearCost<63. && nearCost+9.<.8*farCost;
+}
+
 [numthreads(8,8,1)]
 void Select(uint3 tid:SV_DispatchThreadID)
 {
@@ -445,7 +504,14 @@ void Select(uint3 tid:SV_DispatchThreadID)
         [loop] for(int y=-2;y<=2;y++)
             [loop] for(int x=-2;x<=2;x++)
                 if (!Votes.Load(int3(p+int2(x,y),0))) consensus=false;
-        if (consensus) chosen=project(p);
+        if (consensus)
+        {
+            float2 proposal=project(p);
+            bool accept=true;
+            [branch] if (options & 4u) accept=backgroundPatch(p,proposal);
+            [branch] if (accept && (options & 8u)) accept=roundTrip(p,proposal);
+            if (accept) chosen=proposal;
+        }
     }
     if (any(chosen!=v))
     {

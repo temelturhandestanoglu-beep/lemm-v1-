@@ -6,12 +6,12 @@ permissions:
   contents: read
 jobs:
   trial:
-    if: startsWith(github.event.head_commit.message, '[expand213]')
+    if: startsWith(github.event.head_commit.message, '[mask213]')
     strategy:
       fail-fast: false
       matrix:
-        engine: [ffx, ffx64]
-        section: [0, 1]
+        engine: [f5, ffx, ffx64]
+        section: [materials, noise, fog, dark]
         height: [1440, 2160]
     runs-on: windows-2025
     timeout-minutes: 70
@@ -55,13 +55,13 @@ jobs:
             git -C "$path" checkout -q --detach FETCH_HEAD
             test "$(git -C "$path" rev-parse HEAD)" = "$commit"
           done
-      - name: Isolate edge-aware expansion and verify source bytes
+      - name: Compare isolated filters, combined guide and post-interpolation HUD
         shell: cmd
         env:
           OPENBLAS_NUM_THREADS: 1
         run: |
           python -m pip install --quiet numpy==2.3.5 || exit /b 1
-          python -X utf8 -I -B arastirma\akis\trial213.py external\xess\bin\check.exe ${{ matrix.engine }} ${{ matrix.height }} expand ${{ matrix.section }}
+          python -X utf8 -I -B arastirma\akis\trial213.py external\xess\bin\check.exe ${{ matrix.engine }} ${{ matrix.height }} series ${{ matrix.section }}
       - uses: actions/upload-artifact@v4
         with:
           name: trial-${{ matrix.section }}-${{ matrix.engine }}-${{ matrix.height }}

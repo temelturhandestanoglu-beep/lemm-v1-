@@ -977,6 +977,8 @@ static void MotionEngineControls(Config* config)
         ImGui::BeginDisabled(engine == 1);
         toggle("FidelityFX edge-aware motion expansion (experimental)", LemmyMotion::Expand);
         ImGui::EndDisabled();
+        toggle("Camera correction with moving object rejection (experimental)", LemmyMotion::Background);
+        toggle("Camera correction with reverse matching (experimental)", LemmyMotion::ReverseCheck);
         const bool motionRepair = (epoch & 1) != 0;
         HelpMarker("This session only. Uses FidelityFX or F5 for XeFG. Keep the menu open until ready.");
         const auto stage = LemmyMotion::stage.load();

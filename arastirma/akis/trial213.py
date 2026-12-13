@@ -77,7 +77,7 @@ def motion(tmp, runner, engine, images, flags=0):
     subprocess.run(cmd, check=True, timeout=900)
     field = np.fromfile(tmp/'motion.bin', '<f2').reshape(len(images), s.H, s.W, 2)
     assert np.isfinite(field).all()
-    if flags:
+    if flags and flags != "series":
         guide = np.fromfile(tmp/'guide.bin', '<f2').reshape(field.shape)
         assert np.isfinite(guide).all()
         changes = np.any(guide != field, axis=-1)
@@ -154,6 +154,43 @@ def save(engine, name, images, truth, frames):
 FLAGS = {'expand': 2}
 
 
+def series(tmp, exe, runner, engine, name, images, truth):
+    # Run isolated variants from a single read-only source and only render each
+    # byte-identical input once. XeFG is recreated for every distinct field.
+    import hud213
+    raw = motion(tmp, runner, engine, images, 'series')
+    print('OFF', s.H, engine, name, lab.digest(raw), lab.digest(images), flush=True)
+    cache, frames = {}, {}
+    modes = dict(raw=0, camera=16, objects=4, reverse=8, trusted=12)
+    if engine != 'f5':
+        modes.update(combined=14)
+    for mode, flags in modes.items():
+        arr = raw if not flags else np.fromfile(tmp/f'guide{flags}.bin', '<f2').reshape(raw.shape)
+        assert np.isfinite(arr).all()
+        changes = np.any(arr != raw, axis=-1)
+        assert not changes[0].any()
+        for t, pixels in enumerate(changes):
+            assert not pixels[s.labels(NAME, t) == -2].any()
+        signature = lab.digest(arr)
+        print('FIELD', s.H, engine, flags, lab.digest(raw), signature,
+              changes.sum(axis=(1,2)).tolist(), flush=True)
+        if signature not in cache:
+            cache[signature] = capture(tmp, exe, images, arr, False)
+        else:
+            print('REUSE', mode, signature, flush=True)
+        frames[mode] = cache[signature]
+        print('PAIR', mode, signature, lab.digest(frames[mode]), flush=True)
+    # Post-interpolation test only. No reference labels until scoring.
+    masks = []
+    for t in range(1, len(images)):
+        masks.append(hud213.opaque_overlay(images, t, masks[-1] if masks else False))
+    for mode, base in [('hud', 'raw'), ('hud_all', 'trusted' if engine == 'f5' else 'combined')]:
+        frames[mode] = hud213.restore(images, frames[base], masks)
+    print('HUD', name, [(int((m & (ids == -2)).sum()), int((m & (ids != -2)).sum()))
+                        for m, (_, ids) in zip(masks, truth)], flush=True)
+    save(engine, name, images, truth, frames)
+
+
 def main(exe, engine, height, mode, section="both"):
     with TemporaryDirectory() as d:
         tmp = Path(d)
@@ -163,10 +200,16 @@ def main(exe, engine, height, mode, section="both"):
             runs = run.run(runner, tmp, tmp, 'pan', False, [engine])
             if engine == 'ffx64':
                 assert runs > .75
-        names = SUITE if section == 'both' else SUITE[int(section)::2]
+        if mode == 'series':
+            names = [section]
+        else:
+            names = SUITE if section == 'both' else SUITE[int(section)::2]
         for name in names:
             print('SCENE', name, engine, height, flush=True)
             images, truth = scene(name, height)
+            if mode == 'series':
+                series(tmp, exe, runner, engine, name, images, truth)
+                continue
             if mode == 'depth':
                 field = motion(tmp, runner, engine, images)
                 frames = {k: capture(tmp, exe, images, field, k == 'depth') for k in ('raw', 'depth')}

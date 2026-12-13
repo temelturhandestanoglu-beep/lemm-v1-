@@ -8,6 +8,8 @@ namespace LemmyMotion
 // so a queued guide cannot cross an option change. Epoch 1 is the old H1 fixture.
 constexpr unsigned Camera = 16u;
 constexpr unsigned Expand = 2u;
+constexpr unsigned Background = 4u;
+constexpr unsigned ReverseCheck = 8u;
 constexpr unsigned OptionMask = 30u;
 
 inline unsigned Options(uint64_t epoch)

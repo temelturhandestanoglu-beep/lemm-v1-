@@ -519,6 +519,8 @@
 "Each render preset has it strengths and weaknesses\nOverride to potentially improve image quality\nPress apply after enable/disable",
 "Early start",
 "Edge and reversal motion correction (experimental)",
+"Camera correction with moving object rejection (experimental)",
+"Camera correction with reverse matching (experimental)",
 "FidelityFX edge-aware motion expansion (experimental)",
 "Edge fill mode",
 "Edge-aware",

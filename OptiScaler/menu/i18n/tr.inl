@@ -1839,6 +1839,8 @@
 { "Writes which side is which onto the frame itself, so a screenshot still\nsays so after it has left this machine. Drawn into the picture's own\nplane: in the wipe the split reveals and hides the label exactly as it\ndoes the images, and there is nothing to drag. Swap sides moves the\nlabels with their pictures.", "Hangi tarafın hangisi olduğunu karenin üzerine yazar; böylece bir ekran görüntüsü\nbu makineden çıktıktan sonra da bunu söyler. Görüntünün kendi düzlemine\nçizilir: perdede ayrım, etiketi tıpkı görüntüler gibi açıp gizler\nve sürüklenecek bir şey yoktur. Yanları değiştir, etiketleri\ngörüntüleriyle birlikte taşır." },
 { "XeFG - heaviest, but best universal FG\n\nXeFG 3 overall deals best with HUD\n\nEnable UI Composition if HUD ghosting", "XeFG - en ağırı, ama en iyi evrensel FG\n\nXeFG 3 genel olarak HUD ile en iyi başa çıkan\n\nHUD'da ghosting varsa UI kompozisyonu'nu açın" },
 { "Edge and reversal motion correction (experimental)", "Kenar ve ters dönüş hareket düzeltmesi (deneysel)" },
+{ "Camera correction with moving object rejection (experimental)", "Hareketli nesneleri koruyan kamera düzeltmesi (deneysel)" },
+{ "Camera correction with reverse matching (experimental)", "Çift yönlü doğrulamalı kamera düzeltmesi (deneysel)" },
 { "FidelityFX edge-aware motion expansion (experimental)", "FidelityFX kenar duyarlı hareket genişletme (deneysel)" },
 { "XeFG Settings", "XeFG ayarları" },
 { "XeFG is King but who's the Queen?", "XeFG kral, peki kraliçe kim?" },
