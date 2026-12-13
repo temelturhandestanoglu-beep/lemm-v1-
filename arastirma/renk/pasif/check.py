@@ -92,7 +92,7 @@ def coords(w, h, seed):
 
 
 def check_sample(path, src, nr, w, h, i, frame):
-    raw = np.fromfile(path, dtype="<u4").reshape(3, 268)
+    raw = np.fromfile(path, dtype="<u4").reshape(3, 272)
     y, x = coords(w, h, i)
     count = x.size
     src = src[y, x, :3].astype("f8") / 255
@@ -102,6 +102,9 @@ def check_sample(path, src, nr, w, h, i, frame):
     for label, rgb, bins in zip(["in","nr","out"], [src, nr[y,x,:3]/255, frame[y,x,:3].astype("f8").clip(0,1)], raw):
         assert bins[:256].sum() == count and bins[267] == 0
         v = rgb @ light * 255
+        assert int(bins[262])+int(bins[269])+int(bins[271]) == count
+        assert np.array_equal(bins[[262,269,271]],raw[0,[262,269,271]])
+        assert abs(sum(int(bins[j]) for j in (261,268,270))/(256*count)-v.mean()) < .005
         mean = bins[256] / (256*count)
         assert abs(mean-v.mean()) < .005, (label,mean,v.mean())
         b = ref.lab(ref.s2l(rgb))
