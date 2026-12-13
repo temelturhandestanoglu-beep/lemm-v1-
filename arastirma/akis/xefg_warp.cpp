@@ -16,6 +16,8 @@ using Microsoft::WRL::ComPtr;
 
 // A synthetic rectangle moves 20 px/frame. Read back from the fixture swap chain.
 // A successful SDK return alone does not prove that the midpoint reached the window.
+static bool replay = false;
+static UINT w = 640, h = 360;
 static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwapChain3* chain,
                    xefg_swapchain_handle_t ctx, xell_context_handle_t ll)
 {
@@ -32,7 +34,7 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
     D3D12_HEAP_PROPERTIES hp {D3D12_HEAP_TYPE_DEFAULT};
     D3D12_RESOURCE_DESC rd {};
     rd.Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    rd.Width=640; rd.Height=360; rd.DepthOrArraySize=1; rd.MipLevels=1;
+    rd.Width=w; rd.Height=h; rd.DepthOrArraySize=1; rd.MipLevels=1;
     rd.SampleDesc.Count=1; rd.Flags=D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
     auto rt=heap->GetCPUDescriptorHandleForHeapStart();
     auto stride=d->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
@@ -54,12 +56,27 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         list->ResourceBarrier(1,&b);
     };
     const auto write=D3D12_RESOURCE_STATE_RENDER_TARGET, read=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    // Fixed 1440p fixture. Both input planes are 4 bytes per pixel and tightly packed.
+    ComPtr<ID3D12Resource> staging;
+    std::ifstream input;
+    const UINT64 plane = UINT64(w)*h*4;
+    if (replay) {
+        input.open("planes.bin",std::ios::binary);
+        if (!input || (w*4)%256 || plane%512) return 36;
+        D3D12_HEAP_PROPERTIES upload {D3D12_HEAP_TYPE_UPLOAD};
+        D3D12_RESOURCE_DESC buf {};
+        buf.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;
+        buf.Width=plane*2; buf.Height=buf.DepthOrArraySize=buf.MipLevels=buf.SampleDesc.Count=1;
+        buf.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        if (FAILED(d->CreateCommittedResource(&upload,D3D12_HEAP_FLAG_NONE,&buf,D3D12_RESOURCE_STATE_GENERIC_READ,
+                                              nullptr,IID_PPV_ARGS(&staging)))) return 37;
+    }
     unsigned pairs=0;
-    for (UINT i=1;i<=12;++i)
+    for (UINT i=1;i<=(replay?9u:12u);++i)
     {
         MSG msg;
         while (PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
-        if (i==7)
+        if (!replay && i==7)
             std::printf("XeFG show only generated=%d\n",int(xefgSwapChainEnableDebugFeature(ctx,
                         XEFG_SWAPCHAIN_DEBUG_FEATURE_SHOW_ONLY_INTERPOLATION,1,nullptr)));
         if (ll) xellSleep(ll,i);
@@ -70,25 +87,48 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         if (FAILED(chain->GetBuffer(chain->GetCurrentBackBufferIndex(),IID_PPV_ARGS(&back))) ||
             FAILED(alloc->Reset()) || FAILED(list->Reset(alloc.Get(),nullptr))) return 13;
         d->CreateRenderTargetView(back.Get(),nullptr,rt);
-        change(back.Get(),D3D12_RESOURCE_STATE_PRESENT,write);
-        const int x=40+20*int(i);
-        const D3D12_RECT box {x,70,x+128,290};
-        float bg[3][4]={{.04f,.08f,.16f,1},{0,0,0,0},{.8f}};
-        float fg[3][4]={{.92f,.2f,.10f,1},{-20,0,0,0},{.2f}};
-        for (int m=0;m<3;++m)
-        {
-            if (m && i>1) change(guide[m-1].Get(),read,write);
-            D3D12_CPU_DESCRIPTOR_HANDLE dst {rt.ptr+stride*m};
-            list->ClearRenderTargetView(dst,bg[m],0,nullptr);
-            list->ClearRenderTargetView(dst,fg[m],1,&box);
-            if (m) change(guide[m-1].Get(),write,read);
+        if (replay) {
+            void* ptr=nullptr;
+            D3D12_RANGE none {0,0};
+            if (FAILED(staging->Map(0,&none,&ptr))) return 38;
+            input.read(static_cast<char*>(ptr),plane*2);
+            staging->Unmap(0,nullptr);
+            if(!input) return 39;
+            for(UINT k=0;k<2;k++) {
+                auto* dst=k?guide[0].Get():back.Get();
+                change(dst,k?(i==1?write:read):D3D12_RESOURCE_STATE_PRESENT,D3D12_RESOURCE_STATE_COPY_DEST);
+                D3D12_TEXTURE_COPY_LOCATION src {}, to {};
+                src.pResource=staging.Get(); src.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+                src.PlacedFootprint={plane*k,{dst->GetDesc().Format,w,h,1,w*4}};
+                to.pResource=dst; to.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+                list->CopyTextureRegion(&to,0,0,0,&src,nullptr);
+                change(dst,D3D12_RESOURCE_STATE_COPY_DEST,k?read:D3D12_RESOURCE_STATE_PRESENT);
+            }
+            if(i>1) change(guide[1].Get(),read,write);
+            const float flat[4]={.5f,0,0,0};
+            list->ClearRenderTargetView({rt.ptr+stride*2},flat,0,nullptr);
+            change(guide[1].Get(),write,read);
+        } else {
+            change(back.Get(),D3D12_RESOURCE_STATE_PRESENT,write);
+            const int x=40+20*int(i);
+            const D3D12_RECT box {x,70,x+128,290};
+            float bg[3][4]={{.04f,.08f,.16f,1},{0,0,0,0},{.8f}};
+            float fg[3][4]={{.92f,.2f,.10f,1},{-20,0,0,0},{.2f}};
+            for (int m=0;m<3;++m)
+            {
+                if (m && i>1) change(guide[m-1].Get(),read,write);
+                D3D12_CPU_DESCRIPTOR_HANDLE dst {rt.ptr+stride*m};
+                list->ClearRenderTargetView(dst,bg[m],0,nullptr);
+                list->ClearRenderTargetView(dst,fg[m],1,&box);
+                if (m) change(guide[m-1].Get(),write,read);
+            }
+            change(back.Get(),write,D3D12_RESOURCE_STATE_PRESENT);
         }
-        change(back.Get(),write,D3D12_RESOURCE_STATE_PRESENT);
         for(int m=0;m<2;++m) {
             xefg_swapchain_d3d12_resource_data_t info {};
             info.type=m?XEFG_SWAPCHAIN_RES_DEPTH:XEFG_SWAPCHAIN_RES_MOTION_VECTOR;
             info.validity=XEFG_SWAPCHAIN_RV_ONLY_NOW;
-            info.resourceSize={640,360}; info.pResource=guide[m].Get(); info.incomingState=read;
+            info.resourceSize={w,h}; info.pResource=guide[m].Get(); info.incomingState=read;
             if (xefgSwapChainD3D12TagFrameResource(ctx,list.Get(),i,&info)<0) return 14;
         }
         xefg_swapchain_frame_constant_data_t c {};
@@ -117,8 +157,10 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
     return 0;
 }
 
-int main()
+int main(int argc,char** argv)
 {
+    replay = argc==2 && std::string(argv[1])=="replay";
+    if (replay) { w=2560; h=1440; }
     setvbuf(stdout, nullptr, _IONBF, 0);
     ComPtr<IDXGIFactory4> factory;
     ComPtr<IDXGIAdapter1> adapter;
@@ -173,23 +215,17 @@ int main()
     if (!window)
         return 8;
     DXGI_SWAP_CHAIN_DESC1 desc1 {};
-    desc1.Width = 640;
-    desc1.Height = 360;
+    desc1.Width = w;
+    desc1.Height = h;
     desc1.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     desc1.SampleDesc.Count = 1;
     desc1.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     desc1.BufferCount = 3;
     desc1.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-    ComPtr<IDXGISwapChain1> raw;
-    auto hr = factory->CreateSwapChainForHwnd(queue.Get(), window, &desc1, nullptr, nullptr, &raw);
-    std::printf("DXGI raw swapchain=0x%08lx\n", (unsigned long) hr);
-    if (FAILED(hr))
-        return 9;
-    // Ownership passes to XeFG as in the pinned SDK sample.
-    params.pApplicationSwapChain = new PresentObserver(raw.Get(), device.Get(), queue.Get());
-    raw.Reset();
-    result = xefgSwapChainD3D12InitFromSwapChain(ctx, queue.Get(), &params);
-    std::printf("XeFG InitFromSwapChain=%d\n", int(result));
+    ComPtr<IDXGIFactory2> observed;
+    observed.Attach(new LabFactory(factory.Get()));
+    result = xefgSwapChainD3D12InitFromSwapChainDesc(ctx,window,&desc1,nullptr,queue.Get(),observed.Get(),&params);
+    std::printf("XeFG InitFromSwapChainDesc=%d\n", int(result));
     int outcome = 17;
     if (result >= 0)
     {
