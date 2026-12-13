@@ -1,0 +1,40 @@
+name: F5 Smooth verification
+on:
+  push:
+    branches: [work/lemmylevni-2.1]
+    paths: ['OptiScaler/legacy_motion/**', 'tools/build-f5-smooth-shader.py', '.github/workflows/smooth.yml', 'arastirma/akis/smooth_probe.py']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Rebuild from pinned original and compare both entry points
+        shell: pwsh
+        run: |
+          if ("${{ startsWith(github.event.head_commit.message, '[smooth-export]') }}" -eq "true") {
+            python -I -B tools/build-f5-smooth-shader.py --export "$env:RUNNER_TEMP/rebuilt"
+          } else {
+            python -I -B tools/build-f5-smooth-shader.py --recompile
+          }
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.event.head_commit.message, '[smooth-export]')
+        with:
+          name: smooth-${{ matrix.os }}
+          path: ${{ runner.temp }}/rebuilt/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify the actual embedded program on WARP
+        if: "!startsWith(github.event.head_commit.message, '[smooth-export]')"
+        shell: cmd
+        run: |
+          python -m pip install --quiet numpy==2.3.5 || exit /b 1
+          python -B -I -X utf8 arastirma/akis/smooth_probe.py --verify
