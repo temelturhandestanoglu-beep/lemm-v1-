@@ -21,8 +21,7 @@ jobs:
           git fetch --no-tags --depth 1 origin 93a482092afdccdf755eb90e1071276b0b96eb03 9e646f829d9e07571339341cbda979b306fd0c4f
           python -X utf8 -B tools/motion-release/compose.py
           git diff --exit-code -- tests/lemmylevni2 tools/dx9-x86
-          grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/protected.txt"
-          git diff --exit-code 93a482092afdccdf755eb90e1071276b0b96eb03 -- $(cat "$RUNNER_TEMP/protected.txt")
+          python -X utf8 -B tests/lemmylevni2/smooth_lock.py
           python -X utf8 -B tools/i18n/i18n.py check
       - uses: microsoft/setup-msbuild@v2
       - uses: jakoch/install-vulkan-sdk-action@v1

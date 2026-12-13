@@ -263,7 +263,7 @@ def check_config(root):
 
 
 def check_fg_preserved(root):
-    """Frame generation is exactly OpenNR v0.7.2-opennr's and F5 exactly Lemmylevni 2.0.2's (fg-korunan.txt)."""
+    """Frame generation is exactly OpenNR v0.7.2-opennr's and F5 is 2.0.2 with the approved Smooth fix (fg-korunan.txt)."""
     manifest = HERE / 'fg-korunan.txt'
     rows = [l.split(' ', 1) for l in manifest.read_text(encoding='utf-8').splitlines() if l and not l.startswith('#')]
     if len(rows) < 100:
@@ -277,7 +277,7 @@ def check_fg_preserved(root):
         return 'git hash-object failed: ' + out.stderr.strip()
     changed = [p for (blob, p), got in zip(rows, out.stdout.split()) if blob != got]
     if changed:
-        return f'{len(changed)} FG/F5 files differ from OpenNR 0.7.2 / 2.0.2: ' + ', '.join(changed[:5])
+        return f'{len(changed)} FG/F5 files differ from the pinned FG / F5 Smooth baseline: ' + ', '.join(changed[:5])
     return None
 
 

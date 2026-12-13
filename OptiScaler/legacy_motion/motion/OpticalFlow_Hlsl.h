@@ -955,23 +955,6 @@ float4 SmoothRegion(int2 at,float4 centre) {
 [numthreads(16, 16, 1)]
 void Smooth(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint3 local : SV_GroupThreadID)
 {
-    // Off: only the centre counts, so the tile is not filled (the radius is the same for the whole group, so every thread
-    // leaves here or none does).
-    if (radius == 0)
-    {
-        if (id.x < size.x && id.y < size.y)
-        {
-            // Rounded as the full pass rounds it (precise keeps the compiler from folding the weight away).
-            float4 sample = FlowIn.Load(int3(id.xy, 0));
-            float3 only = sample.xyz;
-            precise float weight = only.z + 0.05;
-            precise float2 weighted = only.xy * weight;
-            OutFlow[id.xy] = float4(weighted / weight, only.z, max(only.z, sample.w));
-        }
-
-        return;
-    }
-
     int2 hi = int2(size) - 1;
     int2 origin = int2(group.xy) * 16 - 4;
     uint t = local.y * 16 + local.x;
@@ -988,6 +971,22 @@ void Smooth(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint3 loca
     }
 
     GroupMemoryBarrierWithGroupSync();
+
+    // Keep the uniform radius-zero exit after the barrier for WARP 26100.
+    if (radius == 0)
+    {
+        if (id.x < size.x && id.y < size.y)
+        {
+            // Rounded as the full pass rounds it (precise keeps the compiler from folding the weight away).
+            float4 sample = FlowIn.Load(int3(id.xy, 0));
+            float3 only = sample.xyz;
+            precise float weight = only.z + 0.05;
+            precise float2 weighted = only.xy * weight;
+            OutFlow[id.xy] = float4(weighted / weight, only.z, max(only.z, sample.w));
+        }
+
+        return;
+    }
 
     if (id.x >= size.x || id.y >= size.y)
         return;

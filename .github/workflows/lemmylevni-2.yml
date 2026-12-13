@@ -31,7 +31,7 @@ jobs:
           echo "LEMMYLEVNI_VULKAN_HEADERS=$d/include" >> "$GITHUB_ENV"
       - name: Birim ve kaynak testleri (2.0)
         run: python3 -B tests/lemmylevni2/run.py
-      - name: Kare uretimi OpenNR 0.7.2 ile, F5 2.0.2 ile birebir ayni
+      - name: OpenNR 0.7.2 ve F5 2.0.2 + onayli Smooth degisikligi
         run: |
           set -euo pipefail
           imp="$(git log --format=%H --grep='^Import OpenNR-OptiScaler v0.7.2-opennr over v0.7.1-opennr' | tail -1)"
@@ -41,8 +41,9 @@ jobs:
           grep -Ev "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/fg.txt"
           grep -E "$f5" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/f5.txt"
           git diff --exit-code --stat "$imp" HEAD -- $(cat "$RUNNER_TEMP/fg.txt")
-          git diff --exit-code --stat 35870e5c HEAD -- $(cat "$RUNNER_TEMP/f5.txt")
-          echo "$(wc -l < "$RUNNER_TEMP/fg.txt") FG dosyasi OpenNR 0.7.2 ($imp) ile, $(wc -l < "$RUNNER_TEMP/f5.txt") F5 dosyasi 2.0.2 ile ayni"
+          python3 -I -B tests/lemmylevni2/smooth_lock.py
+          python3 -I -B tools/build-f5-smooth-shader.py
+          git diff --exit-code --stat 35870e5c 93a482092afdccdf755eb90e1071276b0b96eb03 -- $(cat "$RUNNER_TEMP/f5.txt")
       - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi
         run: |
           base="$(git log --format=%H --grep='^Import OpenNR-OptiScaler v0.7.1-opennr' | tail -1)"

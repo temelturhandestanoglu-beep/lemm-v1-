@@ -1,5 +1,8 @@
 # Kare uretimi OpenNR v0.7.2-opennr ile birebir ayni (framegen, x86 kopru, dusuk gecikme, XeFG pacing, kare
-# sinirlayici, swapchain, Streamline); F5 (legacy_motion, F5Flow) Lemmylevni 2.0.2 ile ayni. <git blob> <yol>.
+# sinirlayici, swapchain, Streamline). F5 = 2.0.2 + only the 2026-12-13 Smooth WARP fix.
+# Approved: move the uniform radius-zero exit past the group barrier (WARP 26100 write fault).
+# Rebuilt Smooth, refreshed shared Match/Smooth source receipts. Match bytecode is unchanged.
+# All paths stay protected. See tools/build-f5-smooth-shader.py. <git blob> <path>
 b7c6b2022b7a44dd026ba2218e65ec215fb0fe47 OptiScaler/framegen/IFGFeature.cpp
 584f5ab7f025ffbb655e0cbe2eccfee898141a75 OptiScaler/framegen/IFGFeature.h
 5b6cbf03ff8f0181c8e1304367301fc1ff647f43 OptiScaler/framegen/IFGFeature_Dx12.cpp
@@ -128,7 +131,7 @@ f399d88b36bf8bab35835b5ad1fb1a091940abf8 OptiScaler/legacy_motion/motion/NrLocal
 412627d6817e82e3dbb6fbfae98706ce4d7f0849 OptiScaler/legacy_motion/motion/NrTrustShader.h
 114d7a44135895531df518c108c6456da950e78f OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp
 dfbd0f7081d8a5db1dfbe50a8226cffb68d97c1b OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h
-e19569c259120964f227b220fe588140ac4a3c24 OptiScaler/legacy_motion/motion/OpticalFlow_Hlsl.h
+c43f84b70bef8a3d45cd898c8eb87e86dac79b4d OptiScaler/legacy_motion/motion/OpticalFlow_Hlsl.h
 0df877504751ddb8209c4a21fe1b854d787a147a OptiScaler/legacy_motion/motion/SceneCut_Dx12.cpp
 43dd2534ca8603c05d562c002d5b7f801f81f795 OptiScaler/legacy_motion/motion/SceneCut_Dx12.h
 173464542e9af0cc8ddfdd3fb4668fdbb85e6052 OptiScaler/legacy_motion/motion/SceneCut_Hlsl.h
@@ -138,7 +141,7 @@ e1a834d19512af496ad45bc69d0db204c50aea0c OptiScaler/legacy_motion/motion/SceneTr
 de834fb54d2d344629e20ffc69b31c580be36632 OptiScaler/legacy_motion/motion/TrustMask_Dx12.cpp
 77f82b68ca8fa305a291b66718bea472a5e7fff1 OptiScaler/legacy_motion/motion/TrustMask_Dx12.h
 d3b76bbf6ebc613ca3cdc3f3c20a979835c16d7f OptiScaler/legacy_motion/motion/TrustMask_Hlsl.h
-6b40496f38f033b32fc8f23449a534d708217c74 OptiScaler/legacy_motion/native/F5LowShaderBytecode.h
-16e2ef3a20a204205b99b17671873d9cc6823902 OptiScaler/legacy_motion/native/F5MatchShader.json
-53bf065af29ac922d7c73afbc68f3c367ee8c9bf OptiScaler/legacy_motion/native/F5SmoothShader.json
+3aaee05e85a7c49b1e6779f24cabad1a66d284b1 OptiScaler/legacy_motion/native/F5LowShaderBytecode.h
+8fe52d132b28ae9ec75281e138d4567f7347f14a OptiScaler/legacy_motion/native/F5MatchShader.json
+80d030ca457832a3f74aceb5d20838b0b6661599 OptiScaler/legacy_motion/native/F5SmoothShader.json
 0db5300cd13a331299f7bc936a30e4fb3fdd3872 OptiScaler/legacy_motion/native/FlowDebugViews.h

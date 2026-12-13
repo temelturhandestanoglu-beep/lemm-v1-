@@ -106,8 +106,8 @@ def compile_pair(tmp, old, new, header):
 
 def embed(header, code):
     a, b = region(header, "Smooth")
-    lines = [", ".join(f"0x{v:02x}" for v in code[i:i+20]) for i in range(0, len(code), 20)]
-    return header[:a] + ("    " + ",\n    ".join(lines)).encode() + header[b:]
+    lines = [", ".join(f"0x{v:02x}" for v in code[i:i+19]) + "," for i in range(0, len(code), 19)]
+    return header[:a] + ("    " + "\n    ".join(lines)).encode() + header[b:]
 
 
 def main():
@@ -131,7 +131,7 @@ def main():
     else:
         values = {name: blob(HEADER.read_bytes(), name) for name in ("Match", "Smooth")}
     assert values["Match"] == blob(old_header, "Match")
-    assert values["Smooth"] != blob(old_header, "Smooth")
+    assert sha(values["Smooth"]) == "cbd7fefce3a871e224b1cf6b4a9e96b207b92ffb24cee9722254137eefbb24f7"
     files = {HLSL: after[HLSL], HEADER: embed(old_header, values["Smooth"])}
     for name, code in values.items():
         receipt = NATIVE / ("F5" + name + "Shader.json")

@@ -93,7 +93,7 @@ jobs:
           (Get-Item "$env:WINDIR/System32/d3d10warp.dll").VersionInfo.FileVersion
           python -m pip install --quiet numpy==2.3.5
           if ("${{ startsWith(github.event.head_commit.message, '[smooth-probe]') }}" -eq "true") {
-            python -B -I -X utf8 arastirma/akis/smooth_probe.py --after
+            python -B -I -X utf8 arastirma/akis/smooth_probe.py --verify
           } else {
             python -B -I -X utf8 arastirma/akis/f5_probe.py
           }

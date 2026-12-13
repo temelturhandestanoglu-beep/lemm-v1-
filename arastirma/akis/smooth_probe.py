@@ -1,4 +1,4 @@
-"""A/B the shipped Smooth blob against the same HLSL with loop control changes, in a temporary build."""
+"""Check the embedded Smooth blob against a runtime recompile and reproduce the 2.0.2 control."""
 import hashlib
 import os
 import json
@@ -122,6 +122,13 @@ def build(tmp):
 def run(tmp):
     os.environ["PROBE_RADIUS"]="4"
     src=expanded()
+    verify='--verify' in sys.argv
+    if verify:
+        # Also exercise the real, uninstrumented engine before the parameter sweep.
+        raw=f.build(tmp,'original')
+        assert 'GroupMemoryBarrierWithGroupSync' in src.split('void Smooth(',1)[1].split('if (radius == 0)',1)[0]
+    elif '--after' in sys.argv and '    // Off:' not in src.split('void Smooth(',1)[1]:
+        raise SystemExit('The embedded shader has the fix. Use --verify, or run --after at commit 75001b7.')
     exe=build(tmp)
     images=np.asarray(f.scenes.small('fast'))
     frames=np.concatenate([np.repeat(images[:1],6,axis=0),images])
@@ -144,6 +151,30 @@ def run(tmp):
         if a is not None and b is not None:
             diff=np.abs(a.astype('f')-b.astype('f'))
             print('Paired scalars',a.size,'different',np.count_nonzero(diff),'max',diff.max(),flush=True)
+    if verify:
+        if f.probe(tmp,raw,'base',frames):
+            raise RuntimeError('Embedded shader failed')
+        expected=(tmp/'input.rgba.out').read_bytes()
+        cases=[(frames,4)]
+        for w,h in [(512,288),(1280,720),(2560,1440)]:
+            base=np.random.default_rng(2038).integers(20,240,(h,w),dtype='u1')
+            cases.append((np.array([base,base,np.roll(base,-7,1),np.roll(base,4,1)]),4))
+        cases.extend((frames[:10],r) for r in range(4))
+        total=0
+        for i,(seq,r) in enumerate(cases):
+            os.environ['PROBE_RADIUS']=str(r)
+            a=attempt('stock',seq)
+            b=attempt('',seq)
+            if a is None or b is None or not a.any() or a.tobytes()!=b.tobytes():
+                raise RuntimeError(f'Smooth mismatch, case {i}, radius {r}')
+            if not i and a.tobytes()!=expected:
+                raise RuntimeError('Instrumented output differs from the original')
+            total+=a.size
+        os.environ['PROBE_RADIUS']='4'
+        if attempt('stock',frames,'debug') is None:
+            raise RuntimeError('Debug validation failed')
+        print('Embedded Smooth verified',len(cases),'cases',total,'FP16 components',flush=True)
+        return
     original=attempt('stock',frames)
     passed=[]
     axes=('after',) if '--after' in sys.argv else ('','j','i','ji') if '--loops' in sys.argv else ('compact','eight','four','early','load','no_fusion','no_region','identity')
