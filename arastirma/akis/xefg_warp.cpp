@@ -17,7 +17,8 @@ using Microsoft::WRL::ComPtr;
 // A synthetic rectangle moves 20 px/frame. Read back from the fixture swap chain.
 // A successful SDK return alone does not prove that the midpoint reached the window.
 static bool replay = false;
-static UINT w = 640, h = 360;
+static UINT w = 640, h = 360, frames = 9, planes = 2;
+static float focal = 0;
 static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwapChain3* chain,
                    xefg_swapchain_handle_t ctx, xell_context_handle_t ll)
 {
@@ -56,7 +57,7 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         list->ResourceBarrier(1,&b);
     };
     const auto write=D3D12_RESOURCE_STATE_RENDER_TARGET, read=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-    // Fixed 1440p fixture. Both input planes are 4 bytes per pixel and tightly packed.
+    // Replay fixture. Colour, motion and optional D32 planes are 4 bytes per pixel and tightly packed.
     ComPtr<ID3D12Resource> staging;
     std::ifstream input;
     const UINT64 plane = UINT64(w)*h*4;
@@ -66,13 +67,13 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         D3D12_HEAP_PROPERTIES upload {D3D12_HEAP_TYPE_UPLOAD};
         D3D12_RESOURCE_DESC buf {};
         buf.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;
-        buf.Width=plane*2; buf.Height=buf.DepthOrArraySize=buf.MipLevels=buf.SampleDesc.Count=1;
+        buf.Width=plane*planes; buf.Height=buf.DepthOrArraySize=buf.MipLevels=buf.SampleDesc.Count=1;
         buf.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
         if (FAILED(d->CreateCommittedResource(&upload,D3D12_HEAP_FLAG_NONE,&buf,D3D12_RESOURCE_STATE_GENERIC_READ,
                                               nullptr,IID_PPV_ARGS(&staging)))) return 37;
     }
     unsigned pairs=0;
-    for (UINT i=1;i<=(replay?9u:12u);++i)
+    for (UINT i=1;i<=(replay?frames:12u);++i)
     {
         MSG msg;
         while (PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
@@ -91,11 +92,11 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
             void* ptr=nullptr;
             D3D12_RANGE none {0,0};
             if (FAILED(staging->Map(0,&none,&ptr))) return 38;
-            input.read(static_cast<char*>(ptr),plane*2);
+            input.read(static_cast<char*>(ptr),plane*planes);
             staging->Unmap(0,nullptr);
             if(!input) return 39;
-            for(UINT k=0;k<2;k++) {
-                auto* dst=k?guide[0].Get():back.Get();
+            for(UINT k=0;k<planes;k++) {
+                auto* dst=k?guide[k-1].Get():back.Get();
                 change(dst,k?(i==1?write:read):D3D12_RESOURCE_STATE_PRESENT,D3D12_RESOURCE_STATE_COPY_DEST);
                 D3D12_TEXTURE_COPY_LOCATION src {}, to {};
                 src.pResource=staging.Get(); src.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
@@ -104,10 +105,12 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
                 list->CopyTextureRegion(&to,0,0,0,&src,nullptr);
                 change(dst,D3D12_RESOURCE_STATE_COPY_DEST,k?read:D3D12_RESOURCE_STATE_PRESENT);
             }
-            if(i>1) change(guide[1].Get(),read,write);
-            const float flat[4]={.5f,0,0,0};
-            list->ClearRenderTargetView({rt.ptr+stride*2},flat,0,nullptr);
-            change(guide[1].Get(),write,read);
+            if (planes == 2) {
+                if(i>1) change(guide[1].Get(),read,write);
+                const float flat[4]={.5f,0,0,0};
+                list->ClearRenderTargetView({rt.ptr+stride*2},flat,0,nullptr);
+                change(guide[1].Get(),write,read);
+            }
         } else {
             change(back.Get(),D3D12_RESOURCE_STATE_PRESENT,write);
             const int x=40+20*int(i);
@@ -133,6 +136,17 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         }
         xefg_swapchain_frame_constant_data_t c {};
         for(int j=0;j<16;j+=5) c.viewMatrix[j]=c.projectionMatrix[j]=1;
+        if (focal > 0)
+        {
+            // Match a left-handed D3D projection with near 0.1 and far 1000.
+            // The final-colour bridge has no view transform for either arm.
+            c.projectionMatrix[0] = 2 * focal / float(w);
+            c.projectionMatrix[5] = 2 * focal / float(h);
+            c.projectionMatrix[10] = 1000.f / 999.9f;
+            c.projectionMatrix[11] = 1;
+            c.projectionMatrix[14] = -0.1f * c.projectionMatrix[10];
+            c.projectionMatrix[15] = 0;
+        }
         c.motionVectorScaleX=c.motionVectorScaleY=1;
         c.frameRenderTime=16.67f;
         c.resetHistory=i==1;
@@ -161,6 +175,17 @@ int main(int argc,char** argv)
 {
     replay = argc==2 && std::string(argv[1])=="replay";
     if (replay) { w=2560; h=1440; }
+    if (argc == 6 && std::string(argv[1]) == "study")
+    {
+        replay = true;
+        w = std::stoul(argv[2]);
+        h = std::stoul(argv[3]);
+        frames = std::stoul(argv[4]);
+        focal = std::stof(argv[5]);
+        planes = 3;
+        if (!((w == 2560 && h == 1440) || (w == 3840 && h == 2160)) || frames < 2 ||
+            frames > 20 || !(focal > 0)) return 40;
+    }
     setvbuf(stdout, nullptr, _IONBF, 0);
     ComPtr<IDXGIFactory4> factory;
     ComPtr<IDXGIAdapter1> adapter;
@@ -201,8 +226,8 @@ int main(int argc,char** argv)
     xefg_swapchain_d3d12_init_params_t params {};
     params.maxInterpolatedFrames = 1;
     params.initFlags = XEFG_SWAPCHAIN_INIT_FLAG_HIGH_RES_MV;
-    result = xefgSwapChainD3D12GetProperties(ctx, &params, 2560, 1440, DXGI_FORMAT_R8G8B8A8_UNORM, &properties);
-    std::printf("XeFG D3D12GetProperties 1440p=%d\n", int(result));
+    result = xefgSwapChainD3D12GetProperties(ctx, &params, w, h, DXGI_FORMAT_R8G8B8A8_UNORM, &properties);
+    std::printf("XeFG D3D12GetProperties=%d\n", int(result));
     std::fflush(stdout);
     result = xefgSwapChainD3D12BuildPipelines(ctx, nullptr, 1, params.initFlags);
     std::printf("XeFG BuildPipelines=%d\n", int(result));

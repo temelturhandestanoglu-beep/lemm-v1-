@@ -1,0 +1,157 @@
+"""Paired WARP runs. Ground truth is never passed to a motion engine."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build
+import extreme_score as score
+import extremes as lab
+from extremes import s, cross, mid, NAME
+
+ORIGINAL = s.render
+SUITE = ('materials', 'noise', 'fog', 'dark')
+REGIONS = ('all', 'thin', 'moving_edge', 'revealed', 'HUD', 'entering', 'panel', 'trail')
+
+
+def scene(name, height):
+    s.H, s.W = height, height*16//9
+    cross.setup()
+    s.F = np.float32(1720 * height/1440)
+    s.X = (np.arange(s.W, dtype='f')+.5-s.W/2)/s.F
+    s.Y = (np.arange(s.H, dtype='f')[:, None]+.5-s.H/2)/s.F
+    # Moving panel during the stop, fast rotation and reversal from rest.
+    s.YAW = (10., 7.25, 2.5, 2.5, 7.75)
+    if name == 'noise':
+        s.render = ORIGINAL
+    elif name == 'materials':
+        s.render = lab.materials
+    else:
+        assert name in ('fog', 'dark')
+        def light(n):
+            for t, image in enumerate(lab.materials(n)):
+                ids = s.labels(n, t)
+                gain = np.choose(ids.clip(0, 2), [.44, .83, .68]) if name == 'fog' else .42
+                bias = 160 if name == 'fog' else 2
+                out = np.rint((image.astype('f')-bias)*gain+bias).astype('u1')
+                out[ids == -2] = image[ids == -2]
+                yield out
+        s.render = light
+    return np.stack(list(s.render(NAME))), mid.halfway()
+
+
+def depth(t):
+    # Depth under the HUD comes from the underlying opaque surface, as in a depth buffer.
+    c, sn, _, dz = s.pose(NAME, t)
+    plane = np.zeros((s.H, s.W), dtype='i1')
+    x, y = s.surface(NAME, t, 2)
+    local = x - s.actor(t)
+    plane[((np.abs(y-.28)<1.73) & (np.abs(local)<.95)) |
+          ((np.abs(y)<1.3) & (np.abs(local-1.14)<.029))] = 2
+    x, y = s.surface(NAME, t, 1)
+    plane[((np.abs(x+2.06)<.139) | (np.abs(x-1.81)<.111)) & (y> -1.27)] = 1
+    ids = s.labels(NAME, t)
+    assert ((ids == -2) | (plane == np.minimum(ids, 2))).all()
+    z = (np.array(s.WORLD, 'f')[plane]-dz)/(c-sn*s.X)
+    d = np.float32(1000/999.9)*(1-np.float32(.1)/z)
+    assert (0 < d.min() < d.max() < 1) and np.allclose(.1/(1-d/(1000/999.9)), z, rtol=3e-5)
+    return d.astype('<f4')
+
+
+def motion(tmp, runner, engine, images):
+    if engine == 'geometry':
+        return lab.vectors(len(images))
+    with (tmp/'input.bin').open('wb') as out:
+        for im in images:
+            rgba = np.repeat(im[..., None], 4, axis=2)
+            rgba[..., 3] = 255
+            rgba.tofile(out)
+    subprocess.run([runner, tmp, str(s.W), str(s.H), str(len(images)), engine],
+                   check=True, timeout=600)
+    field = np.fromfile(tmp/'motion.bin', '<f2').reshape(len(images), s.H, s.W, 2)
+    assert np.isfinite(field).all()
+    return field
+
+
+def capture(tmp, exe, images, field, real):
+    for p in tmp.glob('buffer-*.u8'):
+        p.unlink()
+    digest = hashlib.sha256()
+    with (tmp/'planes.bin').open('wb') as out:
+        for t, (im, flow) in enumerate(zip(images, field)):
+            rgba = np.repeat(im[..., None], 4, axis=2)
+            rgba[..., 3] = 255
+            rgba.tofile(out)
+            flow.astype('<f2', copy=False).tofile(out)
+            z = depth(t) if real else np.full_like(im, .5, dtype='<f4')
+            z.tofile(out)
+            digest.update(z)
+    p = subprocess.run([exe, 'study', str(s.W), str(s.H), str(len(images)), str(s.F)], cwd=tmp,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=720)
+    lines = p.stdout.splitlines()
+    rows = [x for x in lines if x.startswith('XeFG i=')]
+    if p.returncode or len(rows) != len(images):
+        print(p.stdout[-2600:], flush=True)
+    p.check_returncode()
+    assert len(rows) == len(images) and all('status=0 result=0 count=2 enabled=1' in r for r in rows[1:])
+    print(next(x for x in lines if 'maxInterpolated=' in x), rows[-1], flush=True)
+    assert len(list(tmp.glob('buffer-*.u8'))) == 2*len(images)-1
+    def read(i):
+        return np.fromfile(tmp/f'buffer-{i}.u8', 'u1').reshape(s.H, s.W)
+    for t, image in enumerate(images):
+        assert np.array_equal(read(2*t), image)
+    frames = np.stack([read(2*t+1) for t in range(len(images)-1)])
+    for i, frame in enumerate(frames):
+        assert not np.array_equal(frame, images[i]) and not np.array_equal(frame, images[i+1])
+    print('INPUT', lab.digest(images), lab.digest(field), digest.hexdigest(), 'OUTPUT', lab.digest(frames), flush=True)
+    return frames
+
+
+def evaluate(images, truth, frames):
+    out = {k: {} for k in frames}
+    for t, (target, ids) in enumerate(truth, 1):
+        masks, delta = score.masks(t, ids, target, images)
+        for key, data in frames.items():
+            diff = data[t-1].astype('i2') - target
+            for group in REGIONS:
+                roi = masks[group]
+                v = diff[roi]
+                hits = 0
+                if group == 'trail':
+                    hits = int((2*v*np.sign(delta[roi]) >= np.abs(delta[roi])).sum())
+                out[key].setdefault(group, []).append([v.size, int(np.abs(v).sum()), hits])
+    return out
+
+
+def save(engine, name, images, truth, frames):
+    results = evaluate(images, truth, frames)
+    for key, groups in results.items():
+        flat = {g: np.sum(groups[g], axis=0).tolist() for g in REGIONS}
+        print('SCORE', s.H, engine, name, key, json.dumps(flat, separators=(',', ':')), flush=True)
+    obj = dict(inputs=lab.digest(images), truth=lab.digest(np.stack([i for i, _ in truth])),
+               frames={k: lab.digest(v) for k, v in frames.items()}, scores=results)
+    out = Path('scores')
+    out.mkdir(exist_ok=True)
+    (out/f'{engine}-{s.H}-{name}.json').write_text(json.dumps(obj))
+
+
+def main(exe, engine, height, mode):
+    with TemporaryDirectory() as d:
+        tmp = Path(d)
+        runner = None if engine == 'geometry' else build.build(tmp, portable=engine == 'ffx64')
+        for name in SUITE:
+            print('SCENE', name, engine, height, flush=True)
+            images, truth = scene(name, height)
+            field = motion(tmp, runner, engine, images)
+            assert mode == 'depth'
+            frames = {k: capture(tmp, exe, images, field, k == 'depth') for k in ('raw', 'depth')}
+            save(engine, name, images, truth, frames)
+
+
+if __name__ == '__main__':
+    main(Path(sys.argv[1]).resolve(), sys.argv[2], int(sys.argv[3]), sys.argv[4])
