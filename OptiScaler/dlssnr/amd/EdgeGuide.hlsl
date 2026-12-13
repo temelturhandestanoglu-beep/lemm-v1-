@@ -19,7 +19,7 @@ groupshared float focal, prior;
 groupshared uint failed;
 static const float scales[8] = {32, 12, 5, 2, 1, .75, .75, 0};
 
-void updateModel()
+void updateModel(bool retry, bool last)
 {
     float a[20];
     uint k = 0;
@@ -35,6 +35,13 @@ void updateModel()
     }
     a[18] += 50;
     a[19] += 50*log(prior/focal);
+    // The focal step and rotation step are coupled. Constrain the whole
+    // update on a retry, then settle the rotation at the recovered focal.
+    if (retry && last)
+    {
+        a[3]=a[8]=a[13]=a[15]=a[16]=a[17]=a[19]=0;
+        a[18]=1;
+    }
     for (int col=0; col<4; col++)
     {
         int p = col;
@@ -61,6 +68,7 @@ void updateModel()
         delta[row] = z/a[row*5+row];
     }
     if (!all(isfinite(delta))) { failed=1; return; }
+    if (retry) delta*=min(1.,.2/max(1e-6,abs(delta.w)));
     float theta = length(delta.xyz);
     if (theta>1e-10)
     {
@@ -143,7 +151,7 @@ void solve(uint lane, bool retry)
         if (lane==0)
         {
             if (acc[14]<32) failed=1;
-            if (iteration!=7 && !failed) updateModel();
+            if (iteration!=7 && !failed) updateModel(retry,iteration==6);
             if (iteration==7)
             {
                 float support=acc[0]+acc[1]+acc[2]+acc[3];
@@ -239,7 +247,7 @@ void Search(uint lane:SV_GroupIndex, uint3 block:SV_GroupID)
         GroupMemoryBarrierWithGroupSync();
         [unroll] for (uint stride=32;stride>0;stride>>=1)
         {
-            if (lane<stride && costs[lane+stride]<costs[lane])
+            if (lane<stride && costs[min(63u,lane+stride)]<costs[lane])
             {
                 costs[lane]=costs[lane+stride]; shifts[lane]=shifts[lane+stride];
             }
@@ -258,7 +266,46 @@ void Search(uint lane:SV_GroupIndex, uint3 block:SV_GroupID)
 [numthreads(64,1,1)]
 void Refit(uint lane:SV_GroupIndex)
 {
-    if (Model[11]==1) solve(lane,true);
+    if (Model[11]!=1) return;
+    // A flat pan has no observable focal length. Try a translation only
+    // when a supermajority of all samples agree to half a full pixel.
+    // The nine independent seeds are from the current pair, never history.
+    if (lane<9)
+    {
+        uint base=16+3*(uint((lane/3)*6+3)*32+(lane%3)*10+5);
+        float2 shift=float2(Model[base],Model[base+1]);
+        float n=0;
+        if (Model[base+2]!=0)
+        {
+            [loop] for (uint i=16;i<16+576*3;i+=3)
+            {
+                float2 d=float2(Model[i],Model[i+1])-shift;
+                if (Model[i+2]!=0 && dot(d,d)<=.25) ++n;
+            }
+        }
+        costs[lane]=n;
+        shifts[lane]=shift;
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (lane==0)
+    {
+        uint best=0;
+        [unroll] for (uint k=1;k<9;k++) if (costs[k]>costs[best]) best=k;
+        usable=costs[best]/576.;
+        origin=shifts[best];
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (usable<.75) solve(lane,true);
+    else if (lane==0)
+    {
+        Model[0]=Model[4]=Model[8]=1;
+        Model[1]=Model[3]=Model[6]=Model[7]=0;
+        Model[2]=origin.x/seed;
+        Model[5]=origin.y/seed;
+        Model[9]=seed;
+        Model[10]=usable;
+        Model[11]=2;
+    }
 }
 
 float2 project(int2 p)

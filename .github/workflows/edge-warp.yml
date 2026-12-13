@@ -7,6 +7,10 @@ permissions:
 jobs:
   materials:
     if: startsWith(github.event.head_commit.message, '[edge]')
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [f5, ffx, ffx64]
     runs-on: windows-2025
     timeout-minutes: 35
     steps:
@@ -49,15 +53,24 @@ jobs:
             git -C "$path" checkout -q --detach FETCH_HEAD
             test "$(git -C "$path" rev-parse HEAD)" = "$commit"
           done
+      - name: Extract engines from the original SDR source
+        shell: bash
+        run: |
+          set -eu
+          base=1dd4b40709d751dfff9e73be9cf28ac6a8311a11
+          git fetch -q --depth 1 --no-tags origin "$base"
+          mkdir baseline
+          git archive "$base" OptiScaler/dlssnr/amd OptiScaler/legacy_motion OptiScaler/OptiScaler.vcxproj tools/gen_ffx_opticalflow.ps1 arastirma/akis tests/motion | tar -xf - -C baseline
       - name: Render matched raw and corrected XeFG midpoints
         shell: cmd
         env:
           OPENBLAS_NUM_THREADS: 1
         run: |
+          mklink /J baseline\external "%CD%\external" || exit /b 1
           python -m pip install --quiet numpy==2.3.5 || exit /b 1
-          python -X utf8 -I -B arastirma\akis\edge_test.py external\xess\bin\check.exe
+          python -X utf8 -I -B arastirma\akis\edge_test.py external\xess\bin\check.exe ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
         with:
-          name: edge-scores
+          name: edge-scores-${{ matrix.engine }}
           path: edge-scores.json
           if-no-files-found: error

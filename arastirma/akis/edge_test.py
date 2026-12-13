@@ -1,4 +1,5 @@
 """Same materials, analytic half-step targets and fixed masks as the extremes study."""
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
@@ -86,41 +87,48 @@ def controls(runner,tmp):
                 assert n==0
 
 
-def test(exe):
+def test(exe,engine):
+    spec=importlib.util.spec_from_file_location("original",Path("baseline/arastirma/akis/build.py").resolve())
+    original=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(original)
     images,truth=lab.prepare('materials')
     results={}
     print('Inputs',lab.digest(images),'target',lab.digest(np.stack([t for t,_ in truth])),flush=True)
-    for portable in (False,True):
+    portable=engine=="ffx64"
+    with TemporaryDirectory() as prev:
         with TemporaryDirectory() as d:
             tmp=Path(d)
             runner=build.build(tmp, portable=portable, edge=True)
-            if not portable: controls(runner,tmp)
+            if engine=="f5": controls(runner,tmp)
             with (tmp/'input.bin').open('wb') as out:
                 for im in images:
                     rgba=np.repeat(im[...,None],4,axis=2)
                     rgba[...,3]=255
                     rgba.tofile(out)
-            for engine in (['ffx64'] if portable else ['f5','ffx']):
-                print('ENGINE',engine,flush=True)
-                def run(on):
-                    subprocess.run([runner,tmp,str(s.W),str(s.H),str(len(images)),engine]+(['--gpu'] if on else []),
-                                   check=True,timeout=500)
-                    return np.fromfile(tmp/'motion.bin','<f2').reshape(len(images),s.H,s.W,2)
-                off=run(False)
-                raw=run(True)
-                assert off.tobytes()==raw.tobytes(), 'source modified by guide'
-                fixed=np.fromfile(tmp/'guide.bin','<f2').reshape(raw.shape)
-                assert np.isfinite(fixed).all()
-                changed=np.any(raw!=fixed,axis=3)
-                assert not changed[0].any()
-                for t in range(len(raw)):
-                    assert not changed[t][s.labels(lab.NAME,t)==-2].any(), 'HUD vector modified'
-                counts=changed.sum(axis=(1,2)).tolist()
-                print('PASS unmodified engine bytes',engine,lab.digest(off),'HUD unchanged, changed',counts,flush=True)
-                results[engine]=dict(changed=counts,source=lab.digest(off),guide=lab.digest(fixed),
-                                     regions=compare(exe,tmp,raw,fixed,images,truth))
+            baseline=original.build(Path(prev), portable=portable)
+            print('ENGINE',engine,flush=True)
+            def run(on,program=runner):
+                subprocess.run([program,tmp,str(s.W),str(s.H),str(len(images)),engine]+(['--gpu'] if on else []),
+                               check=True,timeout=500)
+                return np.fromfile(tmp/'motion.bin','<f2').reshape(len(images),s.H,s.W,2)
+            before=run(False,baseline)
+            off=run(False)
+            assert np.array_equal(before.view('u2'),off.view('u2')), 'disabled differs from SDR'
+            print('PASS baseline vs disabled',engine,lab.digest(before),flush=True)
+            raw=run(True)
+            assert off.tobytes()==raw.tobytes(), 'source modified by guide'
+            fixed=np.fromfile(tmp/'guide.bin','<f2').reshape(raw.shape)
+            assert np.isfinite(fixed).all()
+            changed=np.any(raw!=fixed,axis=3)
+            assert not changed[0].any()
+            for t in range(len(raw)):
+                assert not changed[t][s.labels(lab.NAME,t)==-2].any(), 'HUD vector modified'
+            counts=changed.sum(axis=(1,2)).tolist()
+            print('PASS unmodified engine bytes',engine,lab.digest(off),'HUD unchanged, changed',counts,flush=True)
+            results[engine]=dict(changed=counts,source=lab.digest(off),guide=lab.digest(fixed),
+                                 regions=compare(exe,tmp,raw,fixed,images,truth))
     Path('edge-scores.json').write_text(json.dumps(results,indent=2))
 
 
 if __name__=='__main__':
-    test(Path(sys.argv[1]).resolve())
+    test(Path(sys.argv[1]).resolve(),sys.argv[2])
