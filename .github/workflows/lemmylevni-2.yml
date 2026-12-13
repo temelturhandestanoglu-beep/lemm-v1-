@@ -1,7 +1,7 @@
 name: Lemmylevni 2.1 derleme, test ve paket
 # Lemmylevni 2.1 (taban: 2.0.6 Stable Base, kaynak/2.0.6-stable-base). Yalniz bu dalda calisir.
 # Her push derler, test eder, tam paketi 2.0.6 ile karsilastirir ve raporu is ozetine yazar.
-# Taslak surum yalniz commit mesaji "[taslak]" ile BASLIYORSA hazirlanir; hicbir zaman yayimlamaz.
+# Surum olusturmaz. Yayimlamayi depo sahibi ana dalindaki surum-yayimla.yml ile yapar.
 on:
   push:
     branches: ['work/lemmylevni-2.1']
@@ -354,15 +354,17 @@ jobs:
           if-no-files-found: error
 
   # The full installer: the CI package plus the two Mochizuki models taken byte for byte from the previous full
-  # installer (2.0.6 Stable Base draft), audited against it, installed by the Turkish installer, and put on a DRAFT release.
-  # The models never go into git or a CI artifact. A published release or a draft this job did not make is never
-  # changed; 2.0.0 to 2.0.6 are only read. Publishing is a manual step on GitHub.
+  # installer (2.0.6 Stable Base draft), audited against it and installed by the Turkish installer. The models never go
+  # into git or a CI artifact. This job makes no release: runs started by a Claude session's push may not create one
+  # (GitHub answers 403), and the protocol leaves publishing to the owner. The owner's "Lemmylevni surum yayimla"
+  # (surum-yayimla.yml on the default branch, pinned to a commit) repeats these steps on this run's artifacts and
+  # publishes the result.
   tam-paket:
     needs: [testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
     permissions:
-      contents: write
+      contents: read
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
@@ -371,10 +373,7 @@ jobs:
       ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
       ONCEKI_SURUM: 2.0.6-lemmylevni
       YENI_SURUM: 2.1.3-lemmylevni
-      ETIKET: lemmylevni-2.1.3
       AD: Lemmylevni-2.1.3
-      BASLIK: 'Lemmylevni 2.1.3'
-      TASLAK: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, '[taslak]') }}
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
     steps:
@@ -418,55 +417,3 @@ jobs:
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: Taslak surumu hazirla (yayimlamaz)
-        if: ${{ env.TASLAK == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/out"
-          git archive --format=zip --prefix="$AD-Kaynak/" -o "$out/$AD-Kaynak.zip" "$GITHUB_SHA"
-          cp lemmylevni/OKU.md "$out/$AD-OKU.md"
-          (cd "$out" && sha256sum "$AD-Tam-Kurulum.zip" "$AD-Kaynak.zip" "$AD-OKU.md" > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          marker='<!-- lemmylevni-2-ci-draft -->'
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
-            --jq ".[]|select(.tag_name==\"$ETIKET\")|[.id,.draft,((.body//\"\")|contains(\"$marker\"))]|@tsv" > "$RUNNER_TEMP/existing.tsv"
-          while IFS=$'\t' read -r id draft ours; do
-            if [ "$draft" != true ] || [ "$ours" != true ]; then
-              echo "$ETIKET icin yayimlanmis ya da elle olusturulmus surum var; degistirilmedi."
-              exit 1
-            fi
-          done < "$RUNNER_TEMP/existing.tsv"
-          while IFS=$'\t' read -r id draft ours; do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
-          done < "$RUNNER_TEMP/existing.tsv"
-          sum="$(cut -d' ' -f1 < <(grep "$AD-Tam-Kurulum.zip" "$out/SHA256SUMS.txt"))"
-          { cat lemmylevni/OKU.md
-            printf '\n## Paket denetimi (CI, 2.0.6 Stable Base tam paketiyle karşılaştırma)\n\n'
-            cat "$RUNNER_TEMP/karsilastirma.md"
-            printf '\nKaynak commit `%s`. [Derleme kaydı](%s/%s/actions/runs/%s)\n\n`%s-Tam-Kurulum.zip` SHA-256 `%s`\n\n%s\n' \
-              "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$AD" "$sum" "$marker"
-          } > "$RUNNER_TEMP/notes.md"
-          gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-            --title "$BASLIK" --notes-file "$RUNNER_TEMP/notes.md" \
-            "$out/$AD-Tam-Kurulum.zip" "$out/$AD-Kaynak.zip" "$out/$AD-OKU.md" "$out/SHA256SUMS.txt"
-      - name: Taslak dosyalarini REST ile indir ve dogrula
-        if: ${{ env.TASLAK == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
-            --jq ".[] | select(.tag_name==\"$ETIKET\" and .draft and .target_commitish==\"$GITHUB_SHA\") | .id")"
-          [[ "$id" =~ ^[0-9]+$ ]]
-          dl="$RUNNER_TEMP/dl"
-          mkdir "$dl"
-          gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[] | [.id,.name] | @tsv' > "$RUNNER_TEMP/assets.tsv"
-          while IFS=$'\t' read -r aid name; do
-            [[ "$aid" =~ ^[0-9]+$ && "$name" =~ ^[A-Za-z0-9_.-]+$ ]]
-            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$dl/$name"
-          done < "$RUNNER_TEMP/assets.tsv"
-          (cd "$dl" && sha256sum -c SHA256SUMS.txt)
-          python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$dl/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/indirilen.md"
-          for t in lemmylevni-2.0.0 lemmylevni-2.0.1 lemmylevni-2.0.2 lemmylevni-2.0.3 lemmylevni-2.0.4 lemmylevni-2.0.5 lemmylevni-2.0.6; do
-            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$t\") | [.tag_name,.draft,(.assets|length)] | @tsv"
-          done
-          echo "Taslak: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases (id $id)"
