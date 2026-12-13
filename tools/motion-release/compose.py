@@ -20,6 +20,16 @@ def combine(path, source, original, e4):
         new = b"settings, &guides, neural, true, terminal, motionRequest);"
         assert original.count(old) == e4.count(old) == source.count(new) == 1
         original, e4 = original.replace(old,new), e4.replace(old,new)
+        # The opt-in trial and E4 both observe the existing tag result. Anchor event 20
+        # after the trial's read-only bookkeeping, without changing either implementation.
+        anchor = b"                const bool depthTagged = _fg->SetResource(&resource);\n"
+        event = b"                LemmyTrace::event(20, motionTagged, depthTagged);\n"
+        end = b"                static bool reported = false;\n"
+        assert source.count(anchor) == original.count(anchor) == e4.count(anchor + event) == 1
+        observe = source.split(anchor, 1)[1].split(end, 1)[0]
+        assert observe.startswith(b"                if (observe.enabled)") and observe.endswith(b"                }\n")
+        assert len(observe) < 1024 and b"LemmyTrace::" not in observe
+        original, e4 = (v.replace(anchor,anchor+observe) for v in (original,e4))
     with TemporaryDirectory() as d:
         paths = [Path(d)/str(i) for i in range(3)]
         for file, data in zip(paths,[source,original,e4]):
@@ -27,6 +37,7 @@ def combine(path, source, original, e4):
         merged = git("merge-file","-p",*map(str,paths))
     assert merged.count(b"LemmyTrace::") == e4.count(b"LemmyTrace::")
     assert merged.count(b"LemmyMotion::") == source.count(b"LemmyMotion::")
+    assert merged.count(b"Game213::") == source.count(b"Game213::")
     return merged
 
 if __name__ == "__main__":
