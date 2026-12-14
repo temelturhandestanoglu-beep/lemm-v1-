@@ -85,6 +85,7 @@ std::string StandDownNote();
 std::string RuntimeStatus();
 // True once the process-exit hook has run. Everything after it passes the original colour through.
 bool Exiting();
+std::string LocalVram(LUID luid);
 // Smoothed GPU time the neural work takes on the game's queue per frame, all passes; 0 before the
 // first reading.
 float NeuralMs();

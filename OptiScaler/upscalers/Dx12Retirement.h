@@ -34,4 +34,4 @@ inline bool FrameComplete(uint64_t completed, uint64_t submitted)
 {
     return completed != UINT64_MAX && completed >= submitted;
 }
-}
+} // namespace Dx12Retirement

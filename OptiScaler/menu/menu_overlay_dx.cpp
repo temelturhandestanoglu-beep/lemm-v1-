@@ -858,6 +858,9 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     }
     // mochizuki's Present placement: on the finished picture of a game whose upscaler runs too.
     const bool mochizukiPresent = DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::Present;
+    if (mochizukiPresent && !fgPresents && !(Flags & DXGI_PRESENT_TEST) &&
+        !Config::Instance()->DlssNrEnabled.value_or_default())
+        AmdPresentExperimental::ReleaseDisabledPresent();
     if (!_dx10Target &&
         (mochizukiPresent || (AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature)) &&
         Config::Instance()->DlssNrEnabled.value_or_default() && !fgPresents &&
@@ -1027,6 +1030,11 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     if (DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::Present &&
         (state.currentFeature || !AmdPresentExperimental::IsTarget()))
     {
+        if (!config.DlssNrEnabled.value_or_default())
+        {
+            AmdPresentExperimental::ReleaseDisabledPresent();
+            return;
+        }
         DXGI_SWAP_CHAIN_DESC placed {};
         fgSwapChain->GetDesc(&placed);
         if (config.DlssNrEnabled.value_or_default() && fg != nullptr && fg->GetCommandQueue() != nullptr &&

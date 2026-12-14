@@ -399,6 +399,7 @@ std::string VramOverBudget(LUID luid)
     return text;
 }
 } // namespace
+std::string LocalVram(LUID luid) { return VramUsage(luid); }
 bool Exiting() { return DlssNr::Backend::LmxxfCut::g_exiting.load(std::memory_order_acquire); }
 ID3D12CommandQueue* AcquireConfirmedRenderQueue() { return s_confirmedRenderQueue.Get(); }
 void UpdateConfirmedRenderQueue(ID3D12CommandQueue* q) { SetConfirmedRenderQueueInternal(q); }

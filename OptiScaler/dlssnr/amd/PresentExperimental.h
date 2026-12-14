@@ -1,5 +1,7 @@
 #pragma once
 #include "AmdBridge.h"
+#include <upscalers/Dx12Retirement.h>
+#include <misc/DeferredRelease.h>
 #include "../backend/LmxxfBackend.h"
 #include "../backend/Selector.h"
 #include <gpu_time/GpuTime_Dx12.h>
@@ -302,9 +304,9 @@ struct Context
     }
     // The mochizuki network and what NR keeps with it, once the GPU finished this context's last frame. Kept when it
     // has not (a timeout, a removed device): the GPU may still read it.
-    bool ReleaseNetwork()
+    bool ReleaseNetwork(bool wait = true)
     {
-        if (!mochizuki || !WaitForFrame())
+        if (!mochizuki || !(wait ? WaitForFrame() : Dx12Retirement::FrameComplete(fence->GetCompletedValue(), serial)))
             return false;
         heldBack.Reset();
         ResetSize();
@@ -2064,6 +2066,55 @@ inline void BeforeResize()
         context->BeforeResize();
     if (bridge11)
         bridge11->BeforeResize();
+}
+// Only native DX12 Present placement with an upscaler. Here FG obtains
+// its own inputs; never reclaim optical-flow guides used by the legacy path.
+inline void ReleaseDisabledPresent()
+{
+    if (!holdsNetwork.load(std::memory_order_acquire) || !State::Instance().currentFeature ||
+        DlssNr::AmdBridge::Exiting() || State::Instance().isShuttingDown)
+        return;
+    std::unique_lock guard(mutex, std::try_to_lock);
+    if (!guard || Config::Instance()->DlssNrEnabled.value_or_default())
+        return;
+
+    bool pending = false;
+    for (auto* c : contexts)
+    {
+        if (!c || !c->mochizuki)
+            continue;
+        if (c->stopped || !Dx12Retirement::FrameComplete(c->fence->GetCompletedValue(), c->serial))
+        {
+            pending = true;
+            continue;
+        }
+        // A background build may outlive Destroy. Keep its code mapped, as in ReleaseForUpscaler.
+        HMODULE pinned = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"MochizukiNrRuntime.dll", &pinned))
+        {
+            pending = true;
+            continue;
+        }
+        const auto luid = c->device->GetAdapterLuid();
+        const auto before = DlssNr::AmdBridge::LocalVram(luid);
+        if (!c->ReleaseNetwork(false))
+        {
+            pending = true;
+            continue;
+        }
+        LOG_INFO("LemmyNR: disabled Present network released, process before={}, after={}", before,
+                 DlssNr::AmdBridge::LocalVram(luid));
+        DeferredRelease::Enqueue([luid] {
+            if (!DlssNr::AmdBridge::Exiting())
+                LOG_INFO("LemmyNR: post-release process {}, NR enabled={}", DlssNr::AmdBridge::LocalVram(luid),
+                         Config::Instance()->DlssNrEnabled.value_or_default());
+        });
+    }
+    if (!pending)
+    {
+        runtimeLoaded = false;
+        holdsNetwork = false;
+    }
 }
 // The upscaler path is about to run NR (AmdBridge Run, on the game's render thread): the mochizuki network NR without
 // upscaling built is freed first, so the upscaler path's own fits in the VRAM. NR without upscaling stands aside while

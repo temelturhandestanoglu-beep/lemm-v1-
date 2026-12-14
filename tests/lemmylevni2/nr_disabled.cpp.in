@@ -1,0 +1,34 @@
+#include <cassert>
+#include <cstdint>
+namespace Dx12Retirement {
+@DONE@
+}
+struct Context {
+    struct Buffer {
+        bool valid = true;
+        void Reset() { valid=false; }
+        void reset() { Reset(); }
+        explicit operator bool() const { return valid; }
+    } heldBack, mochizuki, stabilizer, koruma, meter, foveation, neuralTimer;
+    struct Fence {
+        uint64_t completed=1;
+        uint64_t GetCompletedValue() { return completed; }
+    } tracker, *fence = &tracker;
+    uint64_t serial=2;
+    bool waited=false, dropped=false;
+    bool WaitForFrame() { waited=true; return tracker.completed>=serial && tracker.completed!=UINT64_MAX; }
+    void ResetSize() { dropped=true; }
+    @RELEASE@
+};
+int main() {
+    Context legacy;
+    assert(!legacy.ReleaseNetwork() && legacy.waited);
+    Context c;
+    assert(!c.ReleaseNetwork(false));
+    assert(!c.waited && !c.dropped && c.mochizuki);
+    c.tracker.completed=UINT64_MAX;
+    assert(!c.ReleaseNetwork(false) && !c.waited && c.mochizuki);
+    c.tracker.completed=2;
+    assert(c.ReleaseNetwork(false) && !c.mochizuki && !c.heldBack && c.dropped);
+    assert(!c.ReleaseNetwork(false));
+}

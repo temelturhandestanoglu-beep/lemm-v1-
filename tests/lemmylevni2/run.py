@@ -38,6 +38,11 @@ def cut(text, start, end):
 
 MOCHI = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
 EXTRACTS = {
+    'nr_disabled.cpp.in': {
+        '@DONE@': ('OptiScaler/upscalers/Dx12Retirement.h', 'inline bool FrameComplete(', '} // namespace Dx12Retirement'),
+        '@RELEASE@': ('OptiScaler/dlssnr/amd/PresentExperimental.h', '    bool ReleaseNetwork(',
+                      '    Context(ID3D12Device* d, ID3D12CommandQueue* q)'),
+    },
     'sr_lifetime.cpp.in': {
         '@ERASE@': ('OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp',
                     '// Remove feature from context map', '// Fallback Error Handling'),
