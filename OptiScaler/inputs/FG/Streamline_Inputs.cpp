@@ -19,8 +19,11 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
 
         _isFrameFinished = false;
 
+        const auto last = _currentIndex;
         fg->StartNewFrame();
         _currentIndex = fg->GetIndex();
+        _previous[_currentIndex] = last < BUFFER_COUNT ? _guides[last] : XeGuide::Frame {};
+        _guides[_currentIndex] = {};
         _currentFrameId++;
         _frameIdIndex[_currentIndex] = _currentFrameId;
     }
@@ -32,8 +35,11 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
         _isFrameFinished = false;
         //_lastPresentFrameId = frameId - 1;
 
+        const auto last = _currentIndex;
         fg->StartNewFrame();
         _currentIndex = fg->GetIndex();
+        _previous[_currentIndex] = last < BUFFER_COUNT ? _guides[last] : XeGuide::Frame {};
+        _guides[_currentIndex] = {};
         _currentFrameId = frameId;
         _frameIdIndex[_currentIndex] = _currentFrameId;
     }
@@ -135,7 +141,9 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
             LOG_TRACE("FG not enabled");
             return true;
         }
-        else if (state.activeFgInput == FGInput::DLSSG && _gameFGOff && _inputsUntagged)
+        else if (state.activeFgInput == FGInput::DLSSG && _gameFGOff &&
+                 ((state.currentFG && state.activeFgOutput == FGOutput::XeFG) ? _missingGuides.load() != 0
+                                                                             : _inputsUntagged.load()))
         {
             // Some games keep tagging with DLSSG off, only stop when the inputs are untagged too
             if (fgOutput->IsActive())
@@ -243,11 +251,9 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
         // Streamline is not 100% clear on if we should multiply by resolution or not.
         // But UE games and Dead Rising expect that multiplication to be done, even if the scale is 1.0.
         // bool multiplyByResolution = dataCopy.mvecScale.x != 1.f || dataCopy.mvecScale.y != 1.f;
-        bool multiplyByResolution = true;
-        if (multiplyByResolution)
+        const bool numberedXe = state.currentFG && state.activeFgOutput == FGOutput::XeFG && frameId != 0;
+        if (!numberedXe)
             fgOutput->SetMVScale(data.mvecScale.x * mvsWidth, data.mvecScale.y * mvsHeight);
-        else
-            fgOutput->SetMVScale(data.mvecScale.x, data.mvecScale.y);
 
         fgOutput->SetCameraData(reinterpret_cast<float*>(&data.cameraPos), reinterpret_cast<float*>(&data.cameraUp),
                                 reinterpret_cast<float*>(&data.cameraRight), reinterpret_cast<float*>(&data.cameraFwd));
@@ -255,7 +261,22 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
         fgOutput->SetClipMatrices(reinterpret_cast<const float*>(&data.clipToPrevClip),
                                   reinterpret_cast<const float*>(&data.prevClipToClip));
 
-        fgOutput->SetReset(data.reset == sl::Boolean::eTrue);
+        bool reset = data.reset == sl::Boolean::eTrue;
+        if (numberedXe)
+        {
+            std::scoped_lock lock(_frameBoundaryMutex);
+            if (frameId == _currentFrameId && _currentIndex < BUFFER_COUNT)
+            {
+                auto& guides = _guides[_currentIndex];
+                guides.constants = true;
+                guides.x = data.mvecScale.x;
+                guides.y = data.mvecScale.y;
+                reset |= guides.reset;
+                if (guides.motion.Valid())
+                    fgOutput->SetMVScale(guides.x * guides.motion.w, guides.y * guides.motion.h, _currentIndex);
+            }
+        }
+        fgOutput->SetReset(reset);
 
         fgOutput->SetFrameTimeDelta(static_cast<float>(State::Instance().lastFGFrameTime));
     }
@@ -321,7 +342,15 @@ void Sl_Inputs::reportTagState(const sl::ResourceTag& tag)
     auto type = GetResourceType(tag.type);
 
     if (type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity)
-        _inputsUntagged = tag.resource == nullptr || tag.resource->native == nullptr;
+    {
+        const bool absent = tag.resource == nullptr || tag.resource->native == nullptr;
+        const unsigned bit = type == FG_ResourceType::Depth ? 1u : 2u;
+        if (absent)
+            _missingGuides.fetch_or(bit);
+        else
+            _missingGuides.fetch_and(~bit);
+        _inputsUntagged = absent;
+    }
 }
 
 bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint32_t frameId)
@@ -350,7 +379,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
 
     CheckForFrame(fgOutput, frameId);
 
-    if (tag.resource->native == nullptr)
+    if (!tag.resource || !tag.resource->native)
     {
         LOG_TRACE("tag.resource->native is null");
         return false;
@@ -381,12 +410,20 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
         validity = FG_ResourceValidity::ValidNow;
     }
 
+    const bool guard = state.currentFG && state.activeFgOutput == FGOutput::XeFG && frameId != 0 &&
+                       (type == FG_ResourceType::Velocity || type == FG_ResourceType::Depth);
+    std::unique_lock boundary(_frameBoundaryMutex, std::defer_lock);
+    if (guard)
+        boundary.lock();
+
     int frameIndex = -1;
 
     if (frameId > 0)
     {
         frameIndex = IndexForFrameId(frameId);
 
+        if (guard && (frameIndex < 0 || frameIndex >= BUFFER_COUNT))
+            return false; // Expired frame. Its guides cannot be assigned to the current frame.
         if (frameIndex < 0)
         {
             LOG_WARN("Frame ID {} not found in tracking, using current index {}", frameId, _currentIndex);
@@ -412,7 +449,18 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
     uint64_t width = tag.extent ? tag.extent.width : (isVulkan ? tag.resource->width : desc.Width);
     uint32_t height = tag.extent ? tag.extent.height : (isVulkan ? tag.resource->height : desc.Height);
 
-    if (type == FG_ResourceType::Velocity)
+    const bool velocity = type == FG_ResourceType::Velocity;
+    const bool separate = guard && (config->FGXeFGHighResMV.value_or_default() ||
+                                    tag.type == sl::kBufferTypeHiResDepth);
+    if (guard)
+    {
+        if ((!cmdBuffer && tag.lifecycle == sl::eOnlyValidNow) ||
+            width > desc.Width || height > desc.Height ||
+            !_guides[frameIndex].Accept(velocity, { width, height }, separate, _previous[frameIndex]))
+            return false;
+    }
+
+    if (velocity && !guard)
     {
         // Track locally for dispatch logic
         mvsWidth = width;
@@ -463,7 +511,26 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
         res.validity = validity;
         res.frameIndex = frameIndex;
 
-        state.currentFG->SetResource(&res);
+        const bool tagged = state.currentFG->SetResource(&res);
+        if (guard)
+        {
+            if (!tagged)
+                return false;
+            auto& guides = _guides[frameIndex];
+            guides.Record(velocity, { width, height }, separate, _previous[frameIndex]);
+            if (velocity)
+            {
+                if (frameId == _currentFrameId)
+                {
+                    mvsWidth = width;
+                    mvsHeight = height;
+                }
+                if (guides.constants)
+                    fgOutput->SetMVScale(guides.x * width, guides.y * height, frameIndex);
+            }
+            if (guides.reset)
+                fgOutput->SetReset(true, frameIndex);
+        }
     }
 
     return true;

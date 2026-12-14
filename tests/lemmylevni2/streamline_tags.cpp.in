@@ -1,0 +1,65 @@
+#include <inputs/FG/XeGuideFrame.h>
+#include <cstdint>
+#include <atomic>
+#include <cassert>
+#include <initializer_list>
+enum class FG_ResourceType { Depth, Velocity, Other };
+enum class FGOutput { XeFG, Other };
+struct State {
+    FGOutput activeFgOutput = FGOutput::XeFG;
+    bool currentFG = true;
+    static State& Instance() { static State s; return s; }
+};
+namespace sl {
+struct Resource { bool* native; };
+struct ResourceTag { FG_ResourceType type; Resource* resource; };
+}
+auto GetResourceType(FG_ResourceType type) { return type; }
+struct Sl_Inputs {
+    std::atomic<bool> _inputsUntagged{false};
+    std::atomic<unsigned> _missingGuides{0};
+    void reportTagState(const sl::ResourceTag&);
+};
+@TAGS@
+int main() {
+    constexpr XeGuide::Size oldSize{2558,1439}, next{1920,1080}, full{3840,2160};
+    XeGuide::Frame previous{oldSize,oldSize};
+    for (bool firstMotion : {true,false}) {
+        XeGuide::Frame frame;
+        assert(!frame.Accept(firstMotion,{},false,previous));
+        assert(frame.Accept(firstMotion,next,false,previous));
+        frame.Record(firstMotion,next,false,previous);
+        assert(!frame.Complete());
+        assert(!frame.Accept(firstMotion,next,false,previous));
+        assert(!frame.Accept(!firstMotion,oldSize,false,previous));
+        assert(frame.Accept(!firstMotion,full,true,previous));
+        assert(frame.Accept(!firstMotion,next,false,previous));
+        frame.Record(!firstMotion,next,false,previous);
+        assert(frame.Complete() && frame.reset);
+        XeGuide::Frame same;
+        same.Record(true,next,false,frame);
+        same.Record(false,next,false,frame);
+        assert(same.Complete() && !same.reset);
+        XeGuide::Frame missing;
+        missing.Record(false,next,false,same);
+        assert(!missing.Complete());
+        XeGuide::Frame recovered;
+        recovered.Record(false,next,false,missing);
+        recovered.Record(true,next,false,missing);
+        assert(recovered.reset);
+    }
+    bool token = true;
+    sl::Resource data{&token}, empty{nullptr};
+    Sl_Inputs in;
+    using T = FG_ResourceType;
+    in.reportTagState({T::Velocity,nullptr});
+    in.reportTagState({T::Depth,&data});
+    assert(in._missingGuides.load()==2);
+    in.reportTagState({T::Velocity,&data});
+    assert(!in._missingGuides && !in._inputsUntagged);
+    in.reportTagState({T::Depth,&empty});
+    in.reportTagState({T::Velocity,&data});
+    assert(in._missingGuides.load()==1);
+    in.reportTagState({T::Depth,&data});
+    assert(!in._missingGuides && !in._inputsUntagged);
+}

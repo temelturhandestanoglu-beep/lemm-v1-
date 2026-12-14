@@ -38,6 +38,10 @@ def cut(text, start, end):
 
 MOCHI = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
 EXTRACTS = {
+    'streamline_tags.cpp.in': {
+        '@TAGS@': ('OptiScaler/inputs/FG/Streamline_Inputs.cpp',
+                   'void Sl_Inputs::reportTagState(', 'bool Sl_Inputs::reportResource('),
+    },
     'fsr_choice.cpp.in': {
         '@OPTION@': ('OptiScaler/Config.h', 'enum HasDefaultValue', 'enum FpsOverlayPos'),
         '@SAVE@': ('OptiScaler/Config.cpp', 'ini.SetValue("FSR", "UpscalerIndex"', 'ini.SetValue("FSR", "FGIndex"'),

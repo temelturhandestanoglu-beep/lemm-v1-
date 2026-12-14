@@ -1,5 +1,6 @@
 #pragma once
 #include "SysUtils.h"
+#include "XeGuideFrame.h"
 #include <sl.h>
 #include <sl_dlss_g.h>
 
@@ -13,6 +14,9 @@ class Sl_Inputs
     sl::EngineType engineType = sl::EngineType::eCount;
     std::atomic<bool> _gameFGOff = false;
     std::atomic<bool> _inputsUntagged = false;
+    std::atomic<unsigned> _missingGuides { 0 };
+    XeGuide::Frame _guides[BUFFER_COUNT] {};
+    XeGuide::Frame _previous[BUFFER_COUNT] {};
 
     std::mutex _frameBoundaryMutex;
     bool _isFrameFinished = true;
