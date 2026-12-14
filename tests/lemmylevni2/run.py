@@ -56,6 +56,8 @@ EXTRACTS = {
         '@SAVE@': ('OptiScaler/Config.cpp', 'ini.SetValue("FSR", "UpscalerIndex"', 'ini.SetValue("FSR", "FGIndex"'),
     },
     'network_switch.cpp.in': {
+        '@DELAYS@': (MOCHI, 'constexpr ULONGLONG kOomRetryMs', '// The VRAM check: what a network costs'),
+        '@HOLD@': (MOCHI, 'template <class Key> struct Hold', 'struct Session\n{'),
         '@ADMIT@': (MOCHI, '    bool VramAdmits(', "    // Passthrough k's copy"),
         '@SWITCH@': (MOCHI, '    bool EnsureNetwork(', '    // A frame like g before it comes'),
     },

@@ -7,6 +7,7 @@
 #include <mutex>
 #include <string>
 #include <cstdint>
+#include <span>
 
 using UINT64 = uint64_t;
 using UINT = unsigned;
@@ -20,6 +21,12 @@ struct ID3D12Resource {};
 struct ProductRuntime {};
 struct FrameBuffers { Geometry geometry; int resultDesc; void Release(int) {} };
 
+using ULONGLONG = uint64_t;
+namespace NrError { enum Kind { Invalid, OutOfMemory }; }
+static ULONGLONG tick = 0;
+ULONGLONG GetTickCount64() { return tick; }
+@DELAYS@
+@HOLD@
 struct Session {
     struct { UINT64 vramBudgetMb = 0; } hooks;
     struct {
@@ -27,12 +34,7 @@ struct Session {
         bool Read(UINT64& u, UINT64& b) { u=usage*MB; b=budget*MB; return true; }
     } vram;
     struct { int queue = 1, buildQueue = 2, device = 0; } vk;
-    struct {
-        bool held = false;
-        std::string message;
-        bool Holds(NetworkKey, int) { return held; }
-        void Refused(NetworkKey, const char* msg) { held = true; message = msg; }
-    } buildHold;
+    Hold<NetworkKey> buildHold;
     std::mutex buildMutex, submitMutex;
     bool buildDone=false, building=false, infoBuilding=false, built=false, started=false;
     std::string fp16Off, buried;
@@ -44,7 +46,6 @@ struct Session {
     UINT64 buildBaseUsage = 0;
     void BuildFailed() { assert(false); }
     void Install() { assert(false); }
-    int GetTickCount64() { return 0; }
     bool Serves(NetworkKey k) { return runtime && k.width==net.width && k.height==net.height; }
     void RetireGeometry() { geometry.width = 0; }
     UINT64 NetworkBytes(NetworkKey) { return 4353*MB; }
@@ -70,7 +71,7 @@ int main() {
         s.vk.buildQueue = queue;
         auto* old = s.runtime.get();
         assert(s.EnsureNetwork(k, {}, nullptr, why));
-        assert(s.runtime.get()==old && !s.started && s.buildHold.held);
+        assert(s.runtime.get()==old && !s.started && s.buildHold.active);
         assert(s.EnsureNetwork(k, {}, nullptr, why)); // retry cooldown
         assert(s.EnsureNetwork(s.net, {}, nullptr, why)); // revert
         assert(s.runtime.get()==old);
@@ -80,12 +81,34 @@ int main() {
     assert(room.EnsureNetwork(k, {}, nullptr, why) && room.started && room.runtime);
     Session reserve;
     assert(!reserve.EnsureNetwork(k, {}, nullptr, why, true));
-    assert(reserve.runtime && !reserve.buildHold.held);
+    assert(reserve.runtime && !reserve.buildHold.active);
     Session first;
     first.runtime.reset();
     assert(!first.EnsureNetwork(k, {}, nullptr, why));
     Session resize;
     resize.vram.usage = 13000;
     assert(!resize.EnsureNetwork({1920,1080,1}, {1920}, nullptr, why));
+    // Virtual clock, no sleeping: pressure, reversion, exact retry boundary,
+    // and a fresh refusal, alternating repeatedly on the same working network.
+    Session stress;
+    auto* old = stress.runtime.get();
+    for (int cycle=0; cycle<10000; ++cycle) {
+        tick = uint64_t(cycle)*20000;
+        stress.vram = {11498,13405};
+        stress.started = false;
+        assert(stress.EnsureNetwork(k, {}, nullptr, why) && !stress.started);
+        stress.vram.usage = 2000;
+        for (unsigned frame=1; frame<=300; ++frame) {
+            tick += 33;
+            assert(stress.EnsureNetwork(frame%41 ? k : stress.net, {}, nullptr, why));
+            assert(stress.runtime.get()==old && !stress.started);
+        }
+        tick = stress.buildHold.until-1;
+        assert(stress.EnsureNetwork(k, {}, nullptr, why) && !stress.started);
+        ++tick;
+        assert(stress.EnsureNetwork(k, {}, nullptr, why) && stress.started);
+        assert(stress.runtime.get()==old);
+    }
+    puts("10000 pressure cycles, 3000000 intervening calls, 10000 exact retry boundaries");
     puts("4K: keep serving on refusal, retry, revert, reservation, admission, first build, incompatible resize");
 }

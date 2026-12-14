@@ -2,13 +2,144 @@
 // the production markers, then unblock it. No game, AMD or Intel DLL required.
 #include <windows.h>
 #include <dxgi1_4.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
 #include "../OptiScaler/upscalers/Dx12Retirement.h"
 #include <cstdio>
 #include <vector>
+#include <utility>
+#include <cstring>
 
 using Microsoft::WRL::ComPtr;
 #define CHECK(expr) do { if (!(expr)) { std::printf("failed line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
-int main()
+
+// Execute real copies on the last usable pixel of a 4K output and two changing
+// guide views. Old and new sets overlap. Check the previous set's readback
+// only after its queue marker, with every second submission artificially gated.
+static int Soak(ID3D12Device* device, ID3D12CommandQueue* queue, ID3D12Fence* gate, HANDLE done, int seconds)
+{
+    using namespace Dx12Retirement;
+    struct Images
+    {
+        ComPtr<ID3D12Resource> tex[3];
+        UINT w[3], h[3];
+        Marker marker;
+    };
+    const DXGI_FORMAT formats[] = {DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R16G16_FLOAT};
+    auto make = [&](D3D12_HEAP_TYPE heap, D3D12_RESOURCE_STATES initial, DXGI_FORMAT format,
+                    UINT w, UINT h, ComPtr<ID3D12Resource>& result)
+    {
+        D3D12_HEAP_PROPERTIES props {};
+        props.Type = heap;
+        props.CreationNodeMask = props.VisibleNodeMask = 1;
+        D3D12_RESOURCE_DESC d {};
+        const bool buffer = format == DXGI_FORMAT_UNKNOWN;
+        d.Dimension = buffer ? D3D12_RESOURCE_DIMENSION_BUFFER : D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        d.Width = w;
+        d.Height = h;
+        d.DepthOrArraySize = d.MipLevels = d.SampleDesc.Count = 1;
+        d.Layout = buffer ? D3D12_TEXTURE_LAYOUT_ROW_MAJOR : D3D12_TEXTURE_LAYOUT_UNKNOWN;
+        d.Format = format;
+        return device->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &d, initial, nullptr,
+                                               IID_PPV_ARGS(&result));
+    };
+    ComPtr<ID3D12Resource> upload, read;
+    CHECK(SUCCEEDED(make(D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ, DXGI_FORMAT_UNKNOWN, 1536, 1, upload)));
+    CHECK(SUCCEEDED(make(D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST, DXGI_FORMAT_UNKNOWN, 1536, 1, read)));
+    ComPtr<ID3D12CommandAllocator> allocator;
+    ComPtr<ID3D12GraphicsCommandList> cmd;
+    CHECK(SUCCEEDED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator))));
+    CHECK(SUCCEEDED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr, IID_PPV_ARGS(&cmd))));
+    CHECK(SUCCEEDED(cmd->Close()));
+    auto create = [&](Images& images, unsigned index)
+    {
+        const bool quality = (index & 1) != 0;
+        const UINT w = quality ? 2558 : 1920, h = quality ? 1439 : 1080;
+        for (unsigned k=0; k<3; ++k)
+        {
+            images.w[k] = k==0 ? 3840 : w;
+            images.h[k] = k==0 ? 2160 : h;
+            const bool pooledDepth = k==1 && (quality || (index%4==2));
+            if (FAILED(make(D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_COPY_DEST, formats[k],
+                            pooledDepth ? 2560 : images.w[k], pooledDepth ? 1440 : images.h[k], images.tex[k])))
+                return false;
+        }
+        return true;
+    };
+    Images active {};
+    CHECK(create(active, 0));
+    unsigned n = 0;
+    const ULONGLONG start = GetTickCount64();
+    ULONGLONG report = start;
+    const auto privateMiB = []() -> unsigned long long {
+        PROCESS_MEMORY_COUNTERS_EX counters {};
+        if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
+                                  sizeof(counters)))
+            return 0;
+        return counters.PrivateUsage >> 20;
+    };
+    do
+    {
+        Images old = std::move(active);
+        CHECK(create(active, ++n));
+        CHECK(SUCCEEDED(allocator->Reset()));
+        CHECK(SUCCEEDED(cmd->Reset(allocator.Get(), nullptr)));
+        D3D12_RANGE none {0, 0};
+        void* mapped = nullptr;
+        CHECK(SUCCEEDED(upload->Map(0, &none, &mapped)));
+        for (UINT k=0; k<3; ++k)
+        {
+            static_cast<UINT*>(mapped)[k*128] = n*4+k;
+            D3D12_TEXTURE_COPY_LOCATION pixel {}, texture {};
+            pixel.pResource = upload.Get();
+            pixel.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+            pixel.PlacedFootprint.Offset = k*512;
+            pixel.PlacedFootprint.Footprint = {formats[k], 1, 1, 1, 256};
+            texture.pResource = old.tex[k].Get();
+            texture.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            const auto x = old.w[k]-1, y = old.h[k]-1;
+            cmd->CopyTextureRegion(&texture, x, y, 0, &pixel, nullptr);
+            D3D12_RESOURCE_BARRIER transition {};
+            transition.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            transition.Transition = {texture.pResource, 0, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE};
+            cmd->ResourceBarrier(1, &transition);
+            pixel.pResource = read.Get();
+            D3D12_BOX region {x,y,0,x+1,y+1,1};
+            cmd->CopyTextureRegion(&pixel, 0, 0, 0, &texture, &region);
+        }
+        upload->Unmap(0, nullptr);
+        const bool gated = n%2==0;
+        if (gated)
+            CHECK(SUCCEEDED(queue->Wait(gate, 20ull+n)));
+        ID3D12CommandList* lists[] = {cmd.Get()};
+        queue->ExecuteCommandLists(1, lists);
+        bool marked = old.marker.Arm(device, queue);
+        const bool pending = old.marker.Pending();
+        if (gated)
+            CHECK(SUCCEEDED(gate->Signal(20ull+n)));
+        CHECK(marked && (!gated || pending));
+        CHECK(SUCCEEDED(old.marker.fence->SetEventOnCompletion(1, done)));
+        CHECK(WaitForSingleObject(done, 10000)==WAIT_OBJECT_0);
+        CHECK(!old.marker.Pending() && FrameComplete(old.marker.fence->GetCompletedValue(), 1));
+        CHECK(SUCCEEDED(device->GetDeviceRemovedReason()));
+        D3D12_RANGE bytes {0, 1028};
+        CHECK(SUCCEEDED(read->Map(0, &bytes, &mapped)));
+        for (UINT k=0; k<3; ++k)
+            CHECK(static_cast<const UINT*>(mapped)[k*128] == n*4+k);
+        read->Unmap(0, &none);
+        if (GetTickCount64() - report >= 30000)
+        {
+            report = GetTickCount64();
+            std::printf("WARP elapsed=%llu ms transitions=%u process-private=%llu MiB\n", report-start, n, privateMiB());
+            std::fflush(stdout);
+        }
+    } while (n < 32 || GetTickCount64()-start < seconds*1000ull);
+    std::printf("WARP elapsed=%llu ms transitions=%u verified pixels=%u gated=%u\n",
+                GetTickCount64()-start, n, 3*n, n/2);
+    return 0;
+}
+
+int main(int argc, char** argv)
 {
     using namespace Dx12Retirement;
     ComPtr<IDXGIFactory4> factory;
@@ -43,6 +174,7 @@ int main()
         for (const auto& m : markers)
             CHECK(!m.Pending() && FrameComplete(m.fence->GetCompletedValue(), 1));
     }
+    CHECK(Soak(device.Get(), queue.Get(), gate.Get(), done, argc>1 && std::strcmp(argv[1], "--long")==0 ? 300 : 0)==0);
     CloseHandle(done);
     std::puts("320 queued retirements pending before signal and complete after signal; removed device rejected");
 }
