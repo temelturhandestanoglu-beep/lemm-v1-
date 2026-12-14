@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <menu/UpscaleWatch.h>
 #include "FfxApi_Dx12.h"
 
 #include "Util.h"
@@ -261,6 +262,8 @@ ffxReturnCode_t ffxCreateContext_Dx12(ffxContext* context, ffxCreateContextDescH
     {
         if (header->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE)
         {
+            if (!LemmySR::ffxSrRequested.exchange(true, std::memory_order_relaxed))
+                LOG_INFO("LemmySR: first DX12 FFX Upscale context request");
             upscaleContext = true;
             createDesc = (ffxCreateContextDescUpscale*) header;
         }

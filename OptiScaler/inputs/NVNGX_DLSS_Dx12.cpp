@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <menu/UpscaleWatch.h>
 #include <framegen/openfg/OpenFG_Pacer.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include "Util.h"
@@ -977,6 +978,10 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
 
     const State& state = State::Instance();
     const Config& cfg = *Config::Instance();
+
+    if (InFeatureID == NVSDK_NGX_Feature_SuperSampling &&
+        !LemmySR::ngxSrRequested.exchange(true, std::memory_order_relaxed))
+        LOG_INFO("LemmySR: first DX12 NGX SuperSampling creation request (may be translated from another input)");
 
     // DLSSG replacements passthrough
     if (State::Instance().activeFgNvngx != FGNvngxReplacement::None && Nvngx_FG::isDx12Available() &&

@@ -14,6 +14,7 @@
 #include <dlssnr/amd/ChildFgSettings.h>
 #include <dlssnr/backend/Selector.h>
 #include "PresentRateMeter.h"
+#include "UpscaleWatch.h"
 #include "HwMonitor.h"
 #include <inputs/FG/XeFG_Inputs_Dx12.h>
 
@@ -2000,6 +2001,54 @@ static double lastTime = 0.0;
 static double lastFrameTime = 0.0;
 static UINT64 uwpTargetFrame = 0;
 
+// Present and the overlay have separate timing paths. Only observe, never initiate an upscale or reset.
+static thread_local LemmySR::Watch upscaleWatch;
+static void ObserveUpscaler(double now, bool fromOverlay)
+{
+    auto& state = State::Instance();
+    const bool dx12 = state.swapchainApi == API::DX12;
+    // Keep the original non-overlay warning on native DX11/Vulkan too. Exclude legacy interop hosts.
+    const bool native = state.swapchainInteropApi == SwapchainInteropApi::None &&
+                        (dx12 || (!fromOverlay && (state.swapchainApi == API::DX11 || state.swapchainApi == API::Vulkan)));
+    auto* feature = state.currentFeature;
+    // The non-overlay Present path can run on another thread. Never dereference its borrowed pointer.
+    const bool active = native && feature && (!fromOverlay || (feature->IsInited() && !feature->IsFrozen()));
+    const auto event = upscaleWatch.Update(now, native, active);
+    if (event == LemmySR::Event::Missing)
+    {
+        // A plugin may run the upscaler itself. Query it only at the warning threshold.
+        if (PluginApi::ReportedUpscaler(nullptr, nullptr))
+        {
+            upscaleWatch = {};
+            return;
+        }
+        if (!dx12)
+        {
+            LOG_WARN("LemmySR: no upscaler detected for 30 s. Check DLSS, FSR or XeSS during gameplay.");
+            return;
+        }
+        auto cfg = Config::Instance();
+        LOG_WARN("LemmySR: no active upscaler for 30 s on DX12. Requests since startup: NGX_SR={} FFX_SR={}. "
+                 "NGX_initialized={} FSR_hooks={} DLSS_input={} FFX_input={} useFFX={} NR_enabled={} "
+                 "without_upscaling={} feature_present={}. Check DLSS, FSR or XeSS during gameplay. "
+                 "Final-image NR can run independently of upscaling.",
+                 LemmySR::ngxSrRequested.load(std::memory_order_relaxed),
+                 LemmySR::ffxSrRequested.load(std::memory_order_relaxed), state.nvngxDx12Inited, state.fsrHooks,
+                 cfg->EnableDlssInputs.value_or_default(), cfg->EnableFfxInputs.value_or_default(),
+                 cfg->UseFfxInputs.value_or_default(), cfg->DlssNrEnabled.value_or_default(),
+                 cfg->DlssNrPresent.value_or_default(), feature != nullptr);
+    }
+    else if (event == LemmySR::Event::Recovered)
+    {
+        if (fromOverlay && feature)
+            LOG_INFO("LemmySR: upscaler active, input={} render={}x{} output={}x{}",
+                     ApiUpscalerInputName(state.currentInputApiName), feature->RenderWidth(), feature->RenderHeight(),
+                     feature->TargetWidth(), feature->TargetHeight());
+        else
+            LOG_INFO("LemmySR: upscaler feature detected after warning");
+    }
+}
+
 void MenuCommon::Present()
 {
     _frameCount++;
@@ -2011,23 +2060,7 @@ void MenuCommon::Present()
 
     lastTime = now;
 
-    // A game that presents for a while without ever handing Opti an upscaler (DLSS, FSR or XeSS) runs
-    // its own path, or a native one straight to the driver: nothing to upscale and no Neural Rendering.
-    // Said once, so a report shows it without guessing from what is missing.
-    static double firstPresent = 0.0;
-    static bool sawUpscaler = false, warned = false;
-    if (firstPresent == 0.0)
-        firstPresent = now;
-    if (State::Instance().currentFeature != nullptr)
-        sawUpscaler = true;
-    else if (!sawUpscaler && !warned && now - firstPresent > 30000.0)
-    {
-        warned = true;
-        LOG_WARN("No upscaler has reached OptiScaler after 30 s of presented frames ({} frames). The game is not "
-                 "using DLSS, FSR or XeSS through Opti: pick one of them in the game's settings (a restart may be "
-                 "needed); a game whose own FSR goes straight to the driver is not seen. Neural Rendering needs it.",
-                 _frameCount);
-    }
+    ObserveUpscaler(now, false);
 
     if (_handle != nullptr)
         UpdateManualInput(_handle);
@@ -2094,6 +2127,7 @@ void MenuCommon::UpdateRenderTiming(RenderMenuContext& ctx)
     if (config->OverlayMenu.value_or_default())
     {
         _frameCount++;
+        ObserveUpscaler(now, true);
 
         // FPS & frame time calculation
         if (lastTime > 0.0)
@@ -11830,6 +11864,15 @@ void MenuCommon::RenderBasicUpscaling(RenderMenuContext& ctx)
 void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
 {
     ImGui::SeparatorText(kTabName[selectedTab]);
+    if (upscaleWatch.missing && selectedTab <= 1 && !PluginUpscaler(ctx.currentFeature))
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, StatusWarn());
+        ImGui::TextWrapped("No active upscaler detected for 30 s. Check DLSS, FSR or XeSS during gameplay.");
+        if (ctx.config->DlssNrEnabled.value_or_default() && ctx.config->DlssNrPresent.value_or_default())
+            ImGui::TextWrapped("NR without upscaling is enabled. It can process the final image even when no upscaler is detected.");
+        ImGui::PopStyleColor();
+    }
+
     // Basic or Advanced: how much of the Neural and Upscaling sections shows
     const bool basic = selectedTab <= 1 && ctx.config->MenuBasic.value_or_default();
     if (selectedTab <= 1)
