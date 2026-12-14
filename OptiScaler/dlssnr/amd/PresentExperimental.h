@@ -304,7 +304,8 @@ struct Context
     }
     // The mochizuki network and what NR keeps with it, once the GPU finished this context's last frame. Kept when it
     // has not (a timeout, a removed device): the GPU may still read it.
-    bool ReleaseNetwork(bool wait = true)
+    bool ReleaseNetwork() { return ReleaseNetwork(true); }
+    bool ReleaseNetwork(bool wait)
     {
         if (!mochizuki || !(wait ? WaitForFrame() : Dx12Retirement::FrameComplete(fence->GetCompletedValue(), serial)))
             return false;
