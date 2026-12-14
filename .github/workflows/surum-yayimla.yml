@@ -27,17 +27,17 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      COMMIT: f20fd66e15ac027374c5f0c5c35de74706a3de27
+      COMMIT: d2c5c2751a3f9e5caeac525b7dba0dab3133d1b4
       DAL: work/lemmylevni-2.1
-      ETIKET: lemmylevni-2.1.4
-      BASLIK: Lemmylevni 2.1.4
-      AD: Lemmylevni-2.1.4
-      KAYNAK_DALI: kaynak/2.1.4
+      ETIKET: lemmylevni-2.1.5
+      BASLIK: Lemmylevni 2.1.5
+      AD: Lemmylevni-2.1.5
+      KAYNAK_DALI: kaynak/2.1.5
       ONCEKI_ETIKET: lemmylevni-2.0.6
       ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
       ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
       ONCEKI_SURUM: 2.0.6-lemmylevni
-      YENI_SURUM: 2.1.4-lemmylevni
+      YENI_SURUM: 2.1.5-lemmylevni
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
     steps:
