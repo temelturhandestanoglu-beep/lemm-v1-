@@ -23,7 +23,7 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
         fg->StartNewFrame();
         _currentIndex = fg->GetIndex();
         _previous[_currentIndex] = last < BUFFER_COUNT ? _guides[last] : XeGuide::Frame {};
-        _guides[_currentIndex] = {};
+        _guides[_currentIndex].Begin(_previous[_currentIndex]);
         _currentFrameId++;
         _frameIdIndex[_currentIndex] = _currentFrameId;
     }
@@ -39,7 +39,7 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
         fg->StartNewFrame();
         _currentIndex = fg->GetIndex();
         _previous[_currentIndex] = last < BUFFER_COUNT ? _guides[last] : XeGuide::Frame {};
-        _guides[_currentIndex] = {};
+        _guides[_currentIndex].Begin(_previous[_currentIndex]);
         _currentFrameId = frameId;
         _frameIdIndex[_currentIndex] = _currentFrameId;
     }

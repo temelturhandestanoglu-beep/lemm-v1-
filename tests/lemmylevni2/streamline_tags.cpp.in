@@ -41,12 +41,35 @@ int main() {
         same.Record(false,next,false,frame);
         assert(same.Complete() && !same.reset);
         XeGuide::Frame missing;
+        missing.Begin(same);
         missing.Record(false,next,false,same);
         assert(!missing.Complete());
+        XeGuide::Frame mixed;
+        mixed.Record(firstMotion,oldSize,false,missing);
+        assert(!mixed.Accept(!firstMotion,next,false,missing)); // same stale view after a gap
         XeGuide::Frame recovered;
         recovered.Record(false,next,false,missing);
         recovered.Record(true,next,false,missing);
         assert(recovered.reset);
+    }
+    for (unsigned i=0; i<1000000; ++i)
+    {
+        const auto active = (i & 1) ? oldSize : next;
+        const auto prior = (i & 1) ? next : oldSize;
+        const bool firstMotion = (i & 2) != 0;
+        XeGuide::Frame gap;
+        gap.Begin(previous);
+        if ((i%3) != 0)
+            gap.Record(firstMotion,prior,false,previous);
+        XeGuide::Frame transition;
+        transition.Begin(gap);
+        assert(transition.Accept(firstMotion,active,false,gap));
+        transition.Record(firstMotion,active,false,gap);
+        assert(!transition.Accept(!firstMotion,prior,false,gap));
+        assert(transition.Accept(!firstMotion,active,false,gap));
+        transition.Record(!firstMotion,active,false,gap);
+        assert(transition.Complete() && transition.reset);
+        previous = transition;
     }
     bool token = true;
     sl::Resource data{&token}, empty{nullptr};

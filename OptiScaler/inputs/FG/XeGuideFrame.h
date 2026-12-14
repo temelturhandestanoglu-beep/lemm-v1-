@@ -21,6 +21,22 @@ struct Frame
     bool constants = false;
     float x = 0, y = 0;
 
+    Size lastMatched {};
+
+    // Losing one or both tags must not make the next stale pair look like a
+    // fresh start. Keep dimensions only; the old buffers are never reused.
+    Size Matched() const
+    {
+        if (!Complete())
+            return lastMatched;
+        return depth == motion ? motion : Size {};
+    }
+    void Begin(const Frame& previous)
+    {
+        *this = Frame {};
+        lastMatched = previous.Matched();
+    }
+
     bool Complete() const { return motion.Valid() && depth.Valid(); }
 
     // Compare effective views, not the size of a pooled UE allocation. When a
@@ -30,9 +46,9 @@ struct Frame
         if (!view.Valid() || (velocity ? motion : depth).Valid())
             return false;
         const Size other = velocity ? depth : motion;
-        return !other.Valid() || other == view || separate || separateDepth ||
-               !previous.Complete() || previous.motion != previous.depth ||
-               (other != previous.motion && view != previous.motion);
+        const Size matched = previous.Matched();
+        return !other.Valid() || other == view || separate || separateDepth || !matched.Valid() ||
+               (other != matched && view != matched);
     }
 
     void Record(bool velocity, Size view, bool separate, const Frame& previous)
