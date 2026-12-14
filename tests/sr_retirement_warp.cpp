@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <vector>
 #include <utility>
+#include <thread>
 #include <cstring>
 
 using Microsoft::WRL::ComPtr;
@@ -109,15 +110,43 @@ static int Soak(ID3D12Device* device, ID3D12CommandQueue* queue, ID3D12Fence* ga
         }
         upload->Unmap(0, nullptr);
         const bool gated = n%2==0;
-        if (gated)
-            CHECK(SUCCEEDED(queue->Wait(gate, 20ull+n)));
+        const UINT64 target = 20ull + 2ull*n;
         ID3D12CommandList* lists[] = {cmd.Get()};
-        queue->ExecuteCommandLists(1, lists);
-        bool marked = old.marker.Arm(device, queue);
-        const bool pending = old.marker.Pending();
+        // ExecuteCommandLists on a software adapter can wait for queue
+        // progress itself. Its prerequisite must not depend on it returning.
+        if (gated && n<=16)
+        {
+            CHECK(SUCCEEDED(queue->Wait(gate, target-1)));
+            HRESULT released = E_FAIL;
+            const auto submitted = GetTickCount64();
+            std::thread producer([&] {
+                Sleep(64);
+                released = gate->Signal(target-1);
+            });
+            queue->ExecuteCommandLists(1, lists);
+            const auto duration = GetTickCount64()-submitted;
+            producer.join();
+            std::printf("WARP pre-submit wait: iteration=%u submit_ms=%llu producer=0x%08X\n",
+                        n, duration, unsigned(released));
+            CHECK(SUCCEEDED(released));
+        }
+        else
+            queue->ExecuteCommandLists(1, lists);
+
+        // Hold retirement separately, behind the actual copies. Always
+        // require a pending fence here, even if submission was synchronous.
         if (gated)
-            CHECK(SUCCEEDED(gate->Signal(20ull+n)));
-        CHECK(marked && (!gated || pending));
+            CHECK(SUCCEEDED(queue->Wait(gate, target)));
+        const bool marked = old.marker.Arm(device, queue);
+        const bool pending = old.marker.Pending();
+        if (!marked || (gated && !pending))
+            std::printf("WARP iteration=%u marked=%d pending=%d gated=%d device=0x%08X gate=%llu target=%llu\n",
+                        n, marked, pending, gated, unsigned(device->GetDeviceRemovedReason()),
+                        gate->GetCompletedValue(), target);
+        if (gated)
+            CHECK(SUCCEEDED(gate->Signal(target)));
+        CHECK(marked);
+        CHECK(!gated || pending);
         CHECK(SUCCEEDED(old.marker.fence->SetEventOnCompletion(1, done)));
         CHECK(WaitForSingleObject(done, 10000)==WAIT_OBJECT_0);
         CHECK(!old.marker.Pending() && FrameComplete(old.marker.fence->GetCompletedValue(), 1));
