@@ -1,14 +1,34 @@
-# Dal, etiket ve release envanteri — 14 Aralık 2026 güncellemesi
+# Lemmylevni depo envanteri
 
-## Güvenli temizlik (depo sahibinin onayıyla, 14 Aralık 2026)
+## 14 Aralık 2026 itibarıyla durum
 
-Depo sahibi "güvenli temizlik" seçeneğini onayladı. Silinecekler:
+| Kayıt | Konum |
+|---|---|
+| Yayımlanmış son sürüm | [2.1.5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.5) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.5) |
+| Geliştirme | [work/lemmylevni-2.1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1) · 2.1.6 için [8f4cdc99](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8f4cdc9956cb04f6a3badaec660e012a628f6a76) · [CI 49365505272](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49365505272) |
+| Sürümler | 11 yayımlanmış sürüm (3 normal, 8 ön sürüm), 19 taslak, 11 Git etiketi |
+| Açık işler | 0 açık PR, 0 açık issue |
 
-- **9 kopya dal.** Her birinin bütün commit'leri korunan bir dalda duruyor (GitHub compare: `ahead_by = 0`). Uç SHA'lar aşağıda. Gerekirse `git push origin <sha>:refs/heads/<dal>` ile geri getirilir.
-- **72 otomatik derleme taslağı** (`derleme-*`, `x86-*`, `mochi-*`, `mfg171-*`).
-- **9 deneme/test taslağı:** 2.1.2 XeFG E1, E3, E4 ve H1; 2.1.2 SDR ve SDR+Hareket test paketleri; iki 2.1.3 test paketi ve 2.1.3 "Tam kurulum" (ChatGPT, a24fb9cd). Bunlar 2.1.3 ana sürümü yayımlanmadan silinmez; temizlik iş akışı bunu denetler.
+### 23 dalın dağılımı
 
-Dosya adları, boyutları ve SHA-256 değerleri silmeden önce `docs/arsiv/release-envanteri-20261214.tsv` dosyasına yazıldı. Listeler `docs/arsiv/silinecek-dallar-20261214.tsv` ve `docs/arsiv/silinecek-taslaklar-20261214.tsv` dosyalarında.
+| Amaç | Sayı | Dallar |
+|---|---:|---|
+| Rehber ve elle çalıştırılan iş akışları | 1 | `ana` |
+| Sabit kaynaklar | 11 | `kaynak/*` |
+| Arşiv ve test verisi | 3 | `arsiv/deps-2.0.6`, `arsiv/tum-dallar-20261130`, `paket-test-data` |
+| Yama kayıtları | 4 | `work/lemmylevni-1.1.3-yamalar` ile `work/lemmylevni-1.1.6-yamalar` arasındaki dört dal |
+| Önceki çalışmalar | 3 | `work/lemmylevni-1.1.7.3`, `work/lemmylevni-1.1.8`, `work/latency-212` |
+| Etkin geliştirme | 1 | `work/lemmylevni-2.1` |
+
+**Paketleme bağımlılığı.** 2.1.x tam kurulumunun iki Mochizuki modeli `lemmylevni-2.0.6` taslağından gelir. Bu taslak ve dosyaları korunur. Diğer 18 taslak da sürüm arşivine aittir. Sürümler ve çalışma dalları için [depo rehberine](README.md) bakın.
+
+## 14 Aralık temizliği tamamlandı
+
+[Temizlik çalışması 49181173976](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49181173976) 9 kopya dalı, 72 otomatik derleme taslağını ve 9 test taslağını kaldırdı. Kayıtlarda 90 `SILINDI`, 0 `ATLANDI` ve 0 `YOK` satırı var. Üç yayımın her biri kendi kaynak dalını ekledi. Başlangıçtaki 29 dal böylece 23 dala, 108 sürüm kaydı 30 kayda indi.
+
+[Dal listesi](docs/arsiv/silinecek-dallar-20261214.tsv), [taslak listesi](docs/arsiv/silinecek-taslaklar-20261214.tsv) ve [dosya adları, boyutları ve SHA-256 değerleri](docs/arsiv/release-envanteri-20261214.tsv) bu işlemin arşiv kayıtlarıdır. Temizliği tekrar çalıştırmaya gerek yok.
+
+### Kaldırılan dalların son commit’leri
 
 | Dal | Uç SHA | İçinde bulunduğu dal |
 |---|---|---|
@@ -21,21 +41,6 @@ Dosya adları, boyutları ve SHA-256 değerleri silmeden önce `docs/arsiv/relea
 | `work/lemmylevni-1.1.7.1` | `a3f52507fe59c2525579ab1c5d38b19e4163c910` | `kaynak/1.1.7.1` |
 | `work/lemmylevni-1.1.7.2` | `ea3f4cb3966242bea87a2a82ae680a77571aac33` | `kaynak/1.1.7.2` |
 | `work/lemmylevni-2.0` | `be5b45f693248cf65276e45084b96442370dd60e` | `kaynak/2.0.6-stable-base` |
-
-**Korunanlar:**
-- Yayımlanmış 8 sürüm ve etiketleri.
-- 19 sürüm taslağı (1.0, 1.1, 1.1.2, 1.1.7–1.1.9.1, 2.0.0–2.0.6, 2.1.0–2.1.2).
-- `kaynak/*`, `arsiv/*`, `*-yamalar`, `paket-test-data`.
-- Benzersiz commit taşıyan `work/lemmylevni-1.1.7.3`, `work/lemmylevni-1.1.8`, `work/latency-212` dalları.
-- Etkin geliştirme dalı `work/lemmylevni-2.1`.
-
-**Silmeyi kim yapar:** Claude oturumları release oluşturamaz, düzenleyemez, silemez (GitHub: "not permitted for this session type"). Silme işini depo sahibi yapar:
-1. Actions → "Lemmylevni surum yayimla (elle calistirilir)" → Run workflow → `onay` alanına `YAYIMLA` yazar. 2.1.3 yayımlanır ve `kaynak/2.1.3` dalı açılır.
-2. Actions → "Depo temizligi (elle calistirilir)" → Run workflow → `onay` alanına `SIL` yazar.
-
-İş akışı her öğeyi silmeden önce yeniden doğrular ve 2.1.x test taslaklarını 2.1.3 yayımlanana kadar atlar.
-
-**Silmenin etkisi:** Bu test taslaklarına sabitlenmiş yan paket hatları (`game213-draft`, `edge-draft`, `sdr-full`, `h1-draft`) 2.1.3'te zaten kaldırıldı (`d86b7f7b`). Ana sürüm hattı (`lemmylevni-2.yml` `tam-paket`) ve `surum-yayimla.yml` yalnız korunan 2.0.6 taslağını okur; etkilenmez.
 
 ---
 

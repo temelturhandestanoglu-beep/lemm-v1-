@@ -2,11 +2,13 @@
 
 Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rendering ve kare üretimi kullanmak için yapılmış bir OptiScaler çatalıdır.
 
-Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
+Bu dalda (`ana`) belgeler ve elle çalıştırılan iş akışları bulunur.
+
+[Son sürümü indir](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest) · [Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1) · [Dal ve sürüm envanteri](DAL-ENVANTERI.md)
 
 ## Güncel sürüm: 2.1.5
 
-**İndir:** [Releases → en son sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest). Dosya: `Lemmylevni-2.1.5-Tam-Kurulum.zip`. ZIP'i oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
+`Lemmylevni-2.1.5-Tam-Kurulum.zip` dosyasını oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
 
 2.1.x, 2.0.6 Stable Base üzerine kuruludur. Varsayılan ayarlarla 2.0.6 gibi çalışır. Yeni seçeneklerin hepsi kapalı gelir:
 
@@ -55,7 +57,7 @@ Modeller: tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dl
 |---|---|
 | Tam paket, kaynak ZIP, OKU, dosya listesi, SHA256SUMS | Release **`lemmylevni-1.1.7.2`** (taslak, prerelease; yayımlamayı depo sahibi yapar): https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.7.2 |
 | Kaynak (git) | Dal **`kaynak/1.1.7.2`** = commit `ea3f4cb3966242bea87a2a82ae680a77571aac33`, tree `0bc530d38c4f10332a7af558b2a2495329cc314b` |
-| Geliştirme dalı | `work/lemmylevni-1.1.7.2` `kaynak/1.1.7.2` ile aynı commit'teydi; 14 Aralık temizliğinde silinir |
+| Geliştirme dalı | `work/lemmylevni-1.1.7.2` `kaynak/1.1.7.2` ile aynı commit'teydi; 14 Aralık temizliğinde silindi |
 | Test durumu | CI: derleme, paket mührü, 4 Windows kurucu yolu, kurtarma, model sahipliği 22/22, 53 CPU grubu, NR bekleme 8/8 ve XeMFG kurtarma 7/7 (RED 1.1.7.1'de) geçti. Taslak indirilip 25 denetimle doğrulandı. **Fiziksel GPU ve oyun testi yapılmadı.** |
 
 1.1.7.2 ile gelenler (1.1.7.1'e göre):
@@ -83,7 +85,7 @@ Ayrıntı: release içindeki `1.1.7.2-OKU.md`.
 
 - `docs/PROJE-REHBERI.md` — mimari, bileşenler, NR/FG mantığı, API matrisi, derleme, paketleme, test, bilinen sorunlar, sürüm geçmişi. Yeni bir ajan buradan başlar.
 - `AGENTS.md` — ajanların uyması gereken çalışma protokolü.
-- `DAL-ENVANTERI.md` — dalların rolleri, ilişkileri ve temizlik önerileri.
+- [Depo envanteri](DAL-ENVANTERI.md) — güncel dal dağılımı, korunan taslaklar ve tamamlanan temizlik kayıtları.
 - `ESKI-DALLAR.md` — 30 Kasım 2026 öncesindeki 153 dalın listesi (`arsiv/tum-dallar-20261130` dalında korunur).
 
 ## Dağıtım ve lisans
