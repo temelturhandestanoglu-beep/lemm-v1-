@@ -3,8 +3,8 @@ name: Lemmylevni surum yayimla (elle calistirilir)
 # Claude oturumlari surum olusturamaz; work/lemmylevni-2.1 dalindaki CI (lemmylevni-2.yml) paketi derler ve sinar ama
 # yayimlamaz. Bu is akisi asagidaki sabit commit'in BASARILI CI calismasindaki derleme dosyalarini alir, tam paketi
 # 2.0.6 modelleriyle ayni araclarla yeniden kurar, 2.0.6 ile karsilastirir, Turkce kurucu testlerini tekrar calistirir,
-# once taslak olusturup dosyalari indirerek dogrular, sonra lemmylevni-2.1.3 surumunu en son surum (Latest) olarak
-# yayimlar ve kaynak/2.1.3 dalini acar. Modeller hicbir zaman git'e ya da bir CI artifact'ine girmez.
+# once taslak olusturup dosyalari indirerek dogrular, sonra ETIKET surumunu en son surum (Latest) olarak
+# yayimlar ve KAYNAK_DALI dalini acar. Yeni surumde yalniz env degerleri degisir. Modeller hicbir zaman git'e ya da bir CI artifact'ine girmez.
 # Yayimlanmis bir surum, baska bir commit'teki etiket ya da bu is akisinin birakmadigi bir taslak degistirilmez.
 on:
   workflow_dispatch:
@@ -27,17 +27,17 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      COMMIT: 23139d5cd82a33fbc9558650b26aa9345585d342
+      COMMIT: f20fd66e15ac027374c5f0c5c35de74706a3de27
       DAL: work/lemmylevni-2.1
-      ETIKET: lemmylevni-2.1.3
-      BASLIK: Lemmylevni 2.1.3
-      AD: Lemmylevni-2.1.3
-      KAYNAK_DALI: kaynak/2.1.3
+      ETIKET: lemmylevni-2.1.4
+      BASLIK: Lemmylevni 2.1.4
+      AD: Lemmylevni-2.1.4
+      KAYNAK_DALI: kaynak/2.1.4
       ONCEKI_ETIKET: lemmylevni-2.0.6
       ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
       ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
       ONCEKI_SURUM: 2.0.6-lemmylevni
-      YENI_SURUM: 2.1.3-lemmylevni
+      YENI_SURUM: 2.1.4-lemmylevni
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
     steps:
@@ -182,7 +182,7 @@ jobs:
           test "$tag" = "$COMMIT"
           test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ETIKET"
           echo "Yayimlandi: $GITHUB_SERVER_URL/$R/releases/tag/$ETIKET" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: kaynak/2.1.3 dalini ac
+      - name: Kaynak dalini ac
         shell: bash
         run: |
           set -euo pipefail

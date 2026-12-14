@@ -44,12 +44,12 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Bir test geçmezse sürüm üretilmez.
 
 ## 4b. Hangi dal, hangi test, hangi paket (güncel: 14 Aralık 2026)
-- **Etkin dal:** `work/lemmylevni-2.1` (2.1.x serisi, taban `kaynak/2.0.6-stable-base`). Güncel sürüm **2.1.3**, commit `23139d5c`. Yayımlamayı depo sahibi `surum-yayimla.yml` ile yapar (aşağıda).
+- **Etkin dal:** `work/lemmylevni-2.1` (2.1.x serisi, taban `kaynak/2.0.6-stable-base`). Güncel sürüm **2.1.4**, commit `f20fd66e` (2.1.3: `kaynak/2.1.3` = `23139d5c`). Yayımlamayı depo sahibi `surum-yayimla.yml` ile yapar (aşağıda).
 - **Ana hat:** `.github/workflows/lemmylevni-2.yml`, yalnız `work/lemmylevni-2.1` dalında çalışır. İşleri:
   1. `testler`: birim ve kaynak testleri (`tests/lemmylevni2/run.py`), OpenNR 0.7.2 kare üretimi kilidi (`fg-korunan.txt`, `smooth_lock.py`)
   2. `open-runtimes`, `mochizuki-kaynak`: OpenFG, OpenSR ve Mochizuki derlemeleri
   3. `hareket`: F5 hareket motoru WARP üzerinde (`tests/motion/warp.cpp`, `f5_warp.py`)
-  4. `renk-sahne`: görüntü korumasının sahne seçenekleri, önceki koruma sürümleriyle WARP karşılaştırması
+  4. `renk-sahne`: görüntü korumasının sahne seçenekleri, önceki koruma sürümleriyle WARP karşılaştırması; pasif renk ölçümü (`arastirma/renk/pasif/check.py`)
   5. `build`: Windows derlemesi ve WARP üzerinde görüntü koruması
   6. `tam-paket`: 2.0.6 tam paketiyle karşılaştırma, Türkçe kurucu testleri (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Release oluşturmaz (`deb63c4f`'ten beri).
 - **Diğer iş akışları:**
@@ -57,7 +57,8 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
   - `depo-temizligi.yml` (`ana`): depo sahibi çalıştırır, `onay` = `SIL`. `docs/arsiv/silinecek-*-20261214.tsv` listelerini siler.
   - `smooth.yml`: F5 Smooth düzeltmesini WARP'ta doğrular; `legacy_motion` değişince çalışır.
   - `just_build*.yml`, `release_debug.yml`: üst kaynak derlemeleri.
-- **Kaldırılanlar (2.1.3, `d86b7f7b`):** kör oyun testi, pasif SDR ölçümü, deneysel hareket düzeltmeleri (H1, kenar ve ters dönüş), kare kaydı sürümü, modelsiz güncelleme paketi, yan paket hatları ve araştırma iş akışları (`hud213`, `gamewarp`, `quality213`, `edge-warp`, `renk-lab`, `akis-deneyi`, `h1-e4`, `game213-draft`, `edge-draft`, `sdr-full`). Kodları git geçmişinde (`a24fb9cd`), ölçüm kayıtları `arastirma/` altında.
+- **Kaldırılanlar (2.1.3, `d86b7f7b`):** kör oyun testi, pasif SDR ölçümünün ayarı ve test zamanlaması (ölçüm 2.1.4'te ayarsız döndü), deneysel hareket düzeltmeleri (H1, kenar ve ters dönüş), kare kaydı sürümü, modelsiz güncelleme paketi, yan paket hatları ve araştırma iş akışları (`hud213`, `gamewarp`, `quality213`, `edge-warp`, `renk-lab`, `akis-deneyi`, `h1-e4`, `game213-draft`, `edge-draft`, `sdr-full`). Kodları git geçmişinde (`a24fb9cd`), ölçüm kayıtları `arastirma/` altında.
+- **Pasif renk ölçümü (2.1.4, `PassiveSdr.h`):** Depo sahibinin isteğiyle (14 Aralık) her zaman açık, menüsüz ve ayarsız. "Yeni özellik varsayılan kapalı" kuralının bilinçli istisnasıdır. Görüntüyü değiştirmez. NR açıkken 15 s sonra, sonra 30 s'de bir `OptiScaler.log`'a `LemmySDR v=1` satırı yazar: `in` oyunun karesi, `nr` korumadan önce NR, `out` ekrana giden kare. Özet: `python arastirma/renk/pasif/review.py OptiScaler.log`.
 - **HUD katmanı:** `XeFG_Dx12.cpp` içindeki `LEMMY_HUD213` blokları kilitli; onaylı özetleri `smooth_lock.py`'dedir. Bloklar `dlssnr/amd/GameTrial.h` içindeki her zaman kapalı ölçüm arayüzünü çağırır.
 - **Bilinen kalıcı kırmızı:** `clang-format Check` OptiScaler'ın tamamını clang-format 22 ile denetler. Son 100 çalışmanın hepsinde başarısız; üst kaynak kodundan gelir. Kilitli dosyalar biçimlendirilmez.
 - **Oturum yetkisi:** Claude oturumları release oluşturamaz, düzenleyemez, silemez. Oturumun push'uyla başlayan CI çalışmaları da release oluşturamaz: `Contents: write` iznine rağmen `HTTP 403: Resource not accessible by integration` (run 49172077132). Yayımlama ve silme depo sahibinin işidir: `surum-yayimla.yml` ve `depo-temizligi.yml`, ikisi de `ana` dalında ve elle çalışır. Ajan bu iş akışlarını kendisi başlatmaz.

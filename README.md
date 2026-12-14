@@ -4,30 +4,34 @@ Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rend
 
 Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
 
-## Güncel sürüm: 2.1.3
+## Güncel sürüm: 2.1.4
 
-**İndir:** [Releases → Lemmylevni 2.1.3](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest). Dosya: `Lemmylevni-2.1.3-Tam-Kurulum.zip`. ZIP'i oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
+**İndir:** [Releases → en son sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest). Dosya: `Lemmylevni-2.1.4-Tam-Kurulum.zip`. ZIP'i oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
 
-2.1.3, 2.0.6 Stable Base üzerine kuruludur. Varsayılan ayarlarla 2.0.6 gibi çalışır. Yeni seçeneklerin hepsi kapalı gelir:
+2.1.x, 2.0.6 Stable Base üzerine kuruludur. Varsayılan ayarlarla 2.0.6 gibi çalışır. Yeni seçeneklerin hepsi kapalı gelir:
 
 - **Görüntü ve renk koruması (eski oyunlar):** ton ve renk sadakati, HUD koruması, bantlaşma önleme, gölge ve hale koruması, sahneye göre siyah seviyesi, parlak bölgeler ve renk. NR'nin kaydırdığı siyahları ve renkleri oyunun kendi karesine doğru geri çeker.
 - **XeFG ara karelerinde sabit HUD katmanı (deneysel):** 32 bit köprüdeki oyunlarda HUD'u ara karelerde keskin tutar.
 - **F5 hareket motoru:** gölgelendirici kaynaklı çökme düzeltildi.
 
-Test ve ölçüm araçları, deneysel hareket düzeltmeleri ve kare kaydı sürümü 2.1.3'te kaldırıldı.
+Test araçları, deneysel hareket düzeltmeleri ve kare kaydı sürümü 2.1.3'te kaldırıldı.
+
+**2.1.4'te yeni:**
+- XeFG çarpanı kaydedildiği gibi açılır. 2.0.6'dan beri menüde seçilen 2X, ayar dosyasına "auto" olarak yazılıyor ve 32 bit köprüde 3X olarak geri geliyordu. Menü, auto durumunda gerçekte çalışan çarpanı gösterir.
+- Her zaman açık, görünmez renk ölçümü: NR açıkken 30 saniyede bir oyunun karesi, NR'nin cevabı ve ekrana giden kare karşılaştırılır; sonuç `OptiScaler.log`'a `LemmySDR` satırı olarak yazılır. Görüntüyü değiştirmez, menüsü ve ayarı yoktur.
 
 | Ne | Nerede |
 |---|---|
-| Sürüm | Release **`lemmylevni-2.1.3`**: tam kurulum ZIP'i (iki Mochizuki modeli dahil), kaynak ZIP'i, OKU, SHA256SUMS |
-| Kaynak (git) | Dal **`kaynak/2.1.3`** = `work/lemmylevni-2.1` commit `23139d5c` (yayımlama anında açılır) |
+| Sürüm | Release **`lemmylevni-2.1.4`**: tam kurulum ZIP'i (iki Mochizuki modeli dahil), kaynak ZIP'i, OKU, SHA256SUMS. Önceki: `lemmylevni-2.1.3` |
+| Kaynak (git) | Dal **`kaynak/2.1.4`** = `work/lemmylevni-2.1` commit `f20fd66e` (yayımlama anında açılır). 2.1.3: `kaynak/2.1.3` |
 | Taban | `kaynak/2.0.6-stable-base` (2.0.6, oyunda kararlı denendi) |
 | CI | `.github/workflows/lemmylevni-2.yml` (ayrıntı `AGENTS.md` 4b) |
 | Yayımlama | `.github/workflows/surum-yayimla.yml` (`ana` dalında; depo sahibi çalıştırır) |
 
 **Test durumu:**
-- CI: derleme, birim testleri, kurulum ve kaldırma testleri, yazılım GPU'su (WARP) üzerinde görüntü koruması ve F5 testleri.
-- Gerçek kart: RX 9070 XT ve World at War'da 2.1.3 test paketi yaklaşık 4 dakika çalıştı.
-- Yeni renk ve HUD seçeneklerinin oyundaki etkisi ölçülmedi.
+- CI: derleme, birim testleri, kurulum ve kaldırma testleri, yazılım GPU'su (WARP) üzerinde görüntü koruması, renk ölçümü ve F5 testleri.
+- Gerçek kart: RX 9070 XT ve World at War'da 2.1.3 38 dakika sorunsuz çalıştı (XeFG açık, HUD katmanı ve görüntü korumasının deneysel seçenekleri dahil). 2.1.4 oyunda denenmedi.
+- Renk seçeneklerinin oyundaki etkisi henüz ölçülmedi; 2.1.4'ün renk ölçümü bunun için eklendi.
 
 Modeller: tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dlssnr-amd/dlssnr-small.bin`) içerir. Kurucu onları doğrular ve kopyalar.
 
