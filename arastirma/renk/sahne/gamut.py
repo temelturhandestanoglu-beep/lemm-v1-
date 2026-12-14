@@ -57,6 +57,15 @@ def measure(tmp, exe, label):
             assert not np.ptp(out, axis=-1).any()
             assert (np.abs(out-src) <= np.abs(answer-src)).all()
             assert ((src-out)*(src-answer) >= 0).all()
+            if label == 'current':
+                # Coherent bright losses like the measured WaW bands, modelled as flat patches.
+                restored = [int(out[nr, game, 0])-nr for game,nr in
+                            ((224,165), (232,168), (240,180), (216,160))]
+                print('HIGHLIGHT recovery in 8-bit levels', restored, flush=True)
+                assert all(20 <= gain <= 26 for gain in restored)
+                assert out[204,224,0] == 214  # Modest loss keeps the original 10-level cap.
+                assert out[100,180,0] <= 110
+                assert out[240,230,0] == 240  # Never lift an already overbright result.
             values = np.arange(SIDE)
             for offset in range(-255, 256):
                 ramp = out[(values+offset).clip(0, 255), values, 0]

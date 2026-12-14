@@ -155,7 +155,13 @@ groupshared float gS[256];
   float cap=0;
   // A clipped black plateau must not get darker as the actual game ramp rises.
   if(flags&512)cap=(1-smoothstep(18./255,60./255,min(y,z+18./255)))*5./255;
-  if((flags&1024)&&delta>0)cap+=smoothstep(155./255,210./255,y)*10./255;
+  if((flags&1024)&&delta>0){
+   cap+=smoothstep(155./255,210./255,y)*10./255;
+   // Extra headroom only for a coherent loss above 24 codes in bright areas.
+   // Keep the existing detail veto, per-channel headroom and chroma safeguards.
+   float extra=smoothstep(192./255,224./255,y)*clamp((drift-24./255)*.5,0.,16./255);
+   cap=min(26./255,cap+extra);
+  }
   float stepY=sign(delta)*min(min(abs(delta),max(0,sign(delta)*drift-.5/255))*.72,cap)*support;
   float down=min(e.r,min(e.g,e.b)),up=1-max(e.r,max(e.g,e.b));
   float shift=clamp(stepY,-down,up);
