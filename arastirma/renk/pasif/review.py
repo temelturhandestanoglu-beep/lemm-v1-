@@ -8,8 +8,8 @@ from collections import defaultdict
 from pathlib import Path
 
 STAGES = re.compile(r"^LemmySDR v=1 (.+?) in\[([^]]+)\] nr\[([^]]+)\] out\[([^]]+)\]$")
-OBS = ('p0.1','p1','Y','C','dE','hue','dark','excess','step1')
-FIELDS = ('engine','model','apply','optimized','size','foveated','style','styleGrade','styledPass',
+OBS = ('p0.1','p1','Y','C','dE','hue','dark','mid','bright','excess','step1')
+FIELDS = ('engine','bits','model','apply','optimized','size','foveated','style','styleGrade','styledPass',
           'preprocess','curve','passes','frameReuse','mode','cycle','anchor','late','stable',
           'tone','colour','hud','dither','temporal','shadow','halo','fine','adaptiveBlack','lightColour','runtimeSettings')
 
@@ -79,6 +79,8 @@ def parse(line,recover_shadows=False):
             raise ValueError('inconsistent samples')
     result = {}
     for k in OBS:
+        if k in ('mid','bright') and any(k not in a for a in frames):
+            continue  # Legacy samples have no midtone or highlight bands.
         raw, nr, out = [a[k] for a in frames]
         if k in ('dE','hue'):
             if nr >= 0:

@@ -270,7 +270,7 @@ void Meter(uint3 tid : SV_DispatchThreadID)
                 (desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) || w > desc.Width || h > desc.Height ||
                 desc.SampleDesc.Count != 1 ||
                 (format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_B8G8R8A8_UNORM &&
-                 format != DXGI_FORMAT_R16G16B16A16_FLOAT))
+                 format != DXGI_FORMAT_R10G10B10A2_UNORM && format != DXGI_FORMAT_R16G16B16A16_FLOAT))
                 return false;
         }
         if (!root)

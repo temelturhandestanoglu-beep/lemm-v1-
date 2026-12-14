@@ -19,6 +19,15 @@ def test():
     good=line.replace('dark=1200 darkN=5','dark=20 darkN=300')
     assert review.review([good])['invalid_rows']==0
     assert len(review.review([good,line],recover_shadows=True)['groups'])==2
+    # Same 0..255 reference units; do not pool RGB10 and legacy SDR8.
+    ten=good.replace("engine=synthetic", "engine=synthetic bits=10")
+    groups=review.review([good,ten])['groups']
+    assert len(groups)==2 and groups[1]['settings']['bits']=='10'
+    assert groups[1]['summary']['bright_out_minus_in']=={'n':1,'median':0.0}
+    dark_only=good.replace('midN=99 bright=200 brightN=1','midN=100 bright=-1 brightN=0')
+    dark_only=dark_only.replace("Y=22.85", "Y=22.5").replace("Y=30.35","Y=30")
+    summary=review.review([dark_only])['groups'][0]['summary']
+    assert 'bright_nr_minus_in' not in summary and 'mid_nr_minus_in' in summary
     for damage in (line.replace('Y=30.35','Y=32'), line.replace('dark=1200','dark=99999'),
                    line.replace('darkN=300','darkN=299'),line.replace('midN=99','midN=97',1),
                    line.replace('darkN=5','darkN=0'),line.replace('bright=200','bright=260')):

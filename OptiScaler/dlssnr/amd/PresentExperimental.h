@@ -146,7 +146,7 @@ struct Context
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
     // Lemmylevni 2.1.4 passive colour measurement (PassiveSdr.h): always on, read-only, one sample every 30 s.
     std::unique_ptr<LemmySdr::SdrMeter> meter;
-    bool meterFailed = false, meterFormatReported = false, meterSkipReported = false;
+    bool meterFailed = false, meterSkipReported = false;
 
     // The previous frame's list has finished (WaitForFrame): log its sample. No wait, signal or copy here.
     void MeterBegin()
@@ -1099,15 +1099,8 @@ struct Context
             }
             // Passive colour measurement: the game's frame, NR's answer and what is shown, at the same points. It
             // reads them in the states the guard and the compose read them in and writes only its own buffer.
-            if (format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_B8G8R8A8_UNORM)
-            {
-                if (!meterFormatReported)
-                    LOG_INFO("LemmySDR off: backbuffer format {} is not 8-bit; the colour measurement and the image "
-                             "guard's 8-bit options do not run",
-                             (UINT) format);
-                meterFormatReported = true;
-            }
-            else if (!meterFailed)
+            // RGB10 is sampled only in full-range SDR Rec.709. Keep the experimental image guards gated above.
+            if (!meterFailed && SdrBackBuffer(format))
             {
                 try
                 {
@@ -1125,6 +1118,7 @@ struct Context
                               << (mochizuki   ? "mochizuki"
                                   : daniel010 ? "daniel010"
                                               : "amd")
+                              << " bits=" << (format == DXGI_FORMAT_R10G10B10A2_UNORM ? 10 : 8)
                               << " size=" << width << "x" << height << " foveated=" << foveated << " stable="
                               << (mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
                                   : cfg.AmdStabilizerStrength.has_value() ? cfg.AmdStabilizerStrength.value_or_default()

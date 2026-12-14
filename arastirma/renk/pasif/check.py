@@ -18,7 +18,10 @@ def build(work):
     text = (ROOT / "tests/goruntu_koruma_warp.cpp").read_text(encoding="utf-8-sig")
     assert text.count('g.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM)') == 2
     text = text.replace('g.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM)',
-                        'g.Texture(w, h, (mode & 128) ? DXGI_FORMAT_B8G8R8A8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM)')
+                        'g.Texture(w, h, (mode & 256) ? DXGI_FORMAT_R10G10B10A2_UNORM : '
+                        '(mode & 128) ? DXGI_FORMAT_B8G8R8A8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM)')
+    assert text.count('i == 3), false);') == 1
+    text = text.replace('i == 3), false);', 'i == 3), (mode & 256) != 0);')
     # Test-only taps. The pre-existing read of the complete image is the bitwise control.
     def insert(anchor, extra):
         nonlocal text
@@ -57,6 +60,7 @@ def build(work):
         if (meter.timer.enabled) {
             if (meter.timer.Due(now+29999,true) || !meter.timer.Due(now+30000,true)) return 25;
             meter.stage = (1u<<26) | (1u<<24) | (1u<<14) | (2u<<15) | (4u<<17) | (3u<<9) | 2u;
+            meter.settings = (mode & 256) ? "bits=10" : "bits=8";
             auto line = meter.Line(dataBlock);
             auto broken = dataBlock;
             ++broken[SdrMeter::stride+262];
@@ -65,7 +69,7 @@ def build(work):
             ++broken[SdrMeter::stride*2+261];
             try { meter.Line(broken); return 33; } catch (const std::domain_error&) {}
             if (line.find("passes=2 ") == std::string::npos || line.find("preprocess=0 curve=-1 frameReuse=1 mode=2 cycle=4") == std::string::npos ||
-                line.find(char(10)) != std::string::npos || (i == 0 && line.find("p1=12 Y=12.00000") == std::string::npos)) return 30;
+                line.find(char(10)) != std::string::npos || (i == 0 && line.find((mode & 256) ? "p1=12 Y=11.96484" : "p1=12 Y=12.00000") == std::string::npos)) return 30;
             if (i == 0) std::puts(line.c_str());
             std::ofstream summary(dir+"/sample-"+name+".log");
             summary << "[I] test " << line << std::endl;
@@ -109,7 +113,7 @@ def coords(w, h, seed):
     return axis(y, gh, h, key >> 16), axis(x, gw, w, key & 65535)
 
 
-def check_sample(path, src, nr, w, h, i, frame):
+def check_sample(path, src, nr, w, h, i, frame, rgb10):
     raw = np.fromfile(path, dtype="<u4").reshape(3, 272)
     y, x = coords(w, h, i)
     count = x.size
@@ -151,7 +155,7 @@ def check_sample(path, src, nr, w, h, i, frame):
     print("SDR", w, h, i, " | ".join(labels), "counters", raw.nbytes, "samples",count)
     if i==0:
         assert raw[0,0]==count and raw[1,12]==count
-        assert raw[0,262]==count and raw[1,261]==12*256*count
+        assert raw[0,262]==count and raw[1,261]==(3063 if rgb10 else 12*256)*count
     if i==1:
         assert raw[1,260]==count and raw[1,259]>0
     if i==2:
@@ -160,9 +164,10 @@ def check_sample(path, src, nr, w, h, i, frame):
         assert raw[1,265]>0 and raw[1,266]>0
 
 
-def trial(exe, work, w, h, n, bgra=False):
-    print("format", "BGRA" if bgra else "RGBA", flush=True)
-    folder = work / ("bgra" if bgra else "rgba") / str(w)
+def trial(exe, work, w, h, n, bgra=False, rgb10=False):
+    fmt = "rgb10" if rgb10 else "bgra" if bgra else "rgba"
+    print("format", fmt, flush=True)
+    folder = work / fmt / str(w)
     folder.mkdir(parents=True)
     for i in range(n):
         src = np.zeros((h,w,4),dtype="u1")
@@ -184,6 +189,16 @@ def trial(exe, work, w, h, n, bgra=False):
         else:
             src[...,:3]=np.random.default_rng(41).integers(0,234,(h,w,3),dtype="u1")
             nr[...,:3]=src[...,:3]+[8,3,12]
+        if rgb10:
+            # Native little-endian R10G10B10A2. Exercise the low two bits, not an 8-bit proxy texture.
+            def pack(data):
+                r,g,b = np.moveaxis(data[...,:3].astype("<u4") * 4, -1, 0)
+                if i in (1,4):
+                    r += 1
+                    g += 2
+                    b += 3
+                return r | (g << 10) | (b << 20) | np.uint32(3 << 30)
+            src,nr = pack(src),pack(nr)
         if bgra:
             src = src[..., [2,1,0,3]]
             nr = nr[..., [2,1,0,3]]
@@ -191,7 +206,7 @@ def trial(exe, work, w, h, n, bgra=False):
         nr.tofile(folder/f"nr-{i:03}.rgba")
     control=[]
     for mode in ("0","64"):
-        subprocess.run([exe,folder,str(w),str(h),str(n),"0.58","0.66","0","0",str(int(mode)+(128 if bgra else 0))],cwd=HERE,check=True,timeout=180)
+        subprocess.run([exe,folder,str(w),str(h),str(n),"0.58","0.66","0","0",str(int(mode)+(256 if rgb10 else 128 if bgra else 0))],cwd=HERE,check=True,timeout=180)
         for i in range(n):
             path=folder/f"sample-{i:03}.bin"
             result=(folder/f"cikis-{i:03}.f16").read_bytes()
@@ -201,17 +216,21 @@ def trial(exe, work, w, h, n, bgra=False):
             else:
                 assert control[i]==result
                 def load(name):
+                    if rgb10:
+                        data = np.fromfile(folder/f"{name}-{i:03}.rgba","<u4").reshape(h,w)
+                        return np.stack([((data >> shift) & 1023) * (255./1023.) for shift in (0,10,20)], -1)
                     data = np.fromfile(folder/f"{name}-{i:03}.rgba","u1").reshape(h,w,4)
                     return data[..., [2,1,0,3]] if bgra else data
                 frame=np.frombuffer(result,"<f2").reshape(h,w,4)
-                check_sample(path,load("giris"),load("nr"),w,h,i,frame)
+                check_sample(path,load("giris"),load("nr"),w,h,i,frame,rgb10)
                 line = path.with_suffix(".log").read_text()
                 verdict = review.review([line, "unrelated entry", line[:-12]])
                 assert verdict["invalid_rows"] == 1
                 row, = verdict["groups"]
                 assert row["settings"]["mode"] == "2" and row["frames"] == 1
+                assert row["settings"]["bits"] == ("10" if rgb10 else "8")
                 if i == 0:
-                    assert row["summary"]["dark_nr_minus_in"]["median"] == 12
+                    assert row["summary"]["dark_nr_minus_in"]["median"] == (11.96484 if rgb10 else 12)
                     assert "hue_nr_vs_in" not in row["summary"]
     print("Matched full frame bytes",sum(map(len,control)),flush=True)
 
@@ -222,6 +241,8 @@ if __name__ == "__main__":
         work=Path(tmp)
         exe=build(work)
         trial(exe,work,321,183,5)
+        trial(exe,work,321,183,5,rgb10=True)
+        trial(exe,work,2560,1440,2,rgb10=True)
         trial(exe,work,2560,1440,2)
         trial(exe,work,2560,1440,2,bgra=True)
         for i in range(2):
