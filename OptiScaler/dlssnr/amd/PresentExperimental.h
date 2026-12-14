@@ -1118,7 +1118,6 @@ struct Context
                               << (mochizuki   ? "mochizuki"
                                   : daniel010 ? "daniel010"
                                               : "amd")
-                              << " bits=" << (format == DXGI_FORMAT_R10G10B10A2_UNORM ? 10 : 8)
                               << " size=" << width << "x" << height << " foveated=" << foveated << " stable="
                               << (mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
                                   : cfg.AmdStabilizerStrength.has_value() ? cfg.AmdStabilizerStrength.value_or_default()
@@ -1126,6 +1125,7 @@ struct Context
                               << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
                               << " dither=" << guard.dither << " temporal=" << guard.temporal
                               << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
+                        label << " bits=" << (format == DXGI_FORMAT_R10G10B10A2_UNORM ? 10 : 8);
                         if (guard.Scene())
                             label << " adaptiveBlack=" << guard.adaptiveBlack << " lightColour=" << guard.lightColour;
                         meter->settings = label.str();

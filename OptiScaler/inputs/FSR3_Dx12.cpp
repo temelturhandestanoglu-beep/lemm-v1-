@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <menu/UpscaleWatch.h>
 #include "FSR3_Dx12.h"
 
 #include "Config.h"
@@ -226,6 +227,9 @@ static Fsr3::FfxErrorCode ffxFsr3ContextCreate_Dx12(Fsr3::FfxFsr3UpscalerContext
         ccResult = o_ffxFsr3UpscalerContextCreate_Dx12(pContext, pContextDescription);
         _skipCreate = false;
 
+        if (!LemmySR::fsr3Requested.exchange(true, std::memory_order_relaxed))
+            LOG_INFO("LemmySR: first DX12 FSR3 upscale context request");
+
         if (ccResult != Fsr3::FFX_OK)
         {
             LOG_ERROR("create error: {}", (UINT) ccResult);
@@ -429,6 +433,9 @@ ffxFsr3ContextCreate_Pattern_Dx12(Fsr3::FfxFsr3UpscalerContext* pContext,
 
         if (_skipCreate)
             return ccResult;
+
+        if (!LemmySR::fsr3Requested.exchange(true, std::memory_order_relaxed))
+            LOG_INFO("LemmySR: first DX12 FSR3 upscale context request");
 
         if (ccResult != Fsr3::FFX_OK)
         {

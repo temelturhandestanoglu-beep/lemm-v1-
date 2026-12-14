@@ -27,6 +27,9 @@ int main()
     assert(w.Update(30001, true, false) == Event::Missing);
     assert(!ngxSrRequested.load() && !ffxSrRequested.load());
     ffxSrRequested.store(true);
-    assert(!ngxSrRequested.load());
+    assert(!ngxSrRequested.load() && !fsr2Requested.load() && !fsr3Requested.load());
+    assert(!fsr2Requested.exchange(true));
+    assert(fsr2Requested.exchange(true) && !fsr3Requested.load());
+    assert(!fsr3Requested.exchange(true) && !ngxSrRequested.load());
     std::puts("PASS SR missing, recovered, late, reset, interop, independent request flags");
 }

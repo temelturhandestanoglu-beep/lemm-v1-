@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <menu/UpscaleWatch.h>
 #include "FSR2_Dx12.h"
 #include "FSR2_Vk.h"
 
@@ -391,6 +392,9 @@ static Fsr212::FfxErrorCode ffxFsr2ContextCreate_Dx12(Fsr212::FfxFsr2Context* co
         ccResult = o_ffxFsr2ContextCreate_Dx12(context, contextDescription);
         _skipCreate = false;
 
+        if (!LemmySR::fsr2Requested.exchange(true, std::memory_order_relaxed))
+            LOG_INFO("LemmySR: first DX12 FSR2 upscale context request");
+
         if (ccResult != Fsr212::FFX_OK)
         {
             LOG_ERROR("ccResult: {:X}", (UINT) ccResult);
@@ -479,6 +483,9 @@ static Fsr212::FfxErrorCode ffxFsr2ContextCreate_Pattern_Dx12(Fsr212::FfxFsr2Con
 
         if (_skipCreate || FSR2Vk_IsVkDescription(contextDescription))
             return ccResult;
+
+        if (!LemmySR::fsr2Requested.exchange(true, std::memory_order_relaxed))
+            LOG_INFO("LemmySR: first DX12 FSR2 upscale context request");
 
         if (ccResult != Fsr212::FFX_OK)
         {

@@ -7,6 +7,8 @@ namespace LemmySR
 // DX12 requests since process start. FFX can itself call NGX, so these are not game menu choices.
 inline std::atomic<bool> ngxSrRequested { false };
 inline std::atomic<bool> ffxSrRequested { false };
+inline std::atomic<bool> fsr2Requested { false };
+inline std::atomic<bool> fsr3Requested { false };
 
 enum class Event
 {

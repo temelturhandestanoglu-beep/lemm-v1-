@@ -2008,8 +2008,8 @@ static void ObserveUpscaler(double now, bool fromOverlay)
     auto& state = State::Instance();
     const bool dx12 = state.swapchainApi == API::DX12;
     // Keep the original non-overlay warning on native DX11/Vulkan too. Exclude legacy interop hosts.
-    const bool native = state.swapchainInteropApi == SwapchainInteropApi::None &&
-                        (dx12 || (!fromOverlay && (state.swapchainApi == API::DX11 || state.swapchainApi == API::Vulkan)));
+    const bool legacyWarning = !fromOverlay && (state.swapchainApi == API::DX11 || state.swapchainApi == API::Vulkan);
+    const bool native = state.swapchainInteropApi == SwapchainInteropApi::None && (dx12 || legacyWarning);
     auto* feature = state.currentFeature;
     // The non-overlay Present path can run on another thread. Never dereference its borrowed pointer.
     const bool active = native && feature && (!fromOverlay || (feature->IsInited() && !feature->IsFrozen()));
@@ -2028,14 +2028,18 @@ static void ObserveUpscaler(double now, bool fromOverlay)
             return;
         }
         auto cfg = Config::Instance();
-        LOG_WARN("LemmySR: no active upscaler for 30 s on DX12. Requests since startup: NGX_SR={} FFX_SR={}. "
-                 "NGX_initialized={} FSR_hooks={} DLSS_input={} FFX_input={} useFFX={} NR_enabled={} "
-                 "without_upscaling={} feature_present={}. Check DLSS, FSR or XeSS during gameplay. "
-                 "Final-image NR can run independently of upscaling.",
+        LOG_WARN("LemmySR: no active upscaler for 30 s on DX12. Requests since startup: NGX_SR={} FFX_SR={} "
+                 "FSR2={} FSR3={}. NGX_initialized={} FSR_hooks={}. Inputs: DLSS={} FFX={}/{} FSR2={}/{} FSR3={}/{} "
+                 "(enabled/use). NR_enabled={} without_upscaling={} feature_present={}. "
+                 "Check DLSS, FSR or XeSS during gameplay. Final-image NR can run independently of upscaling.",
                  LemmySR::ngxSrRequested.load(std::memory_order_relaxed),
-                 LemmySR::ffxSrRequested.load(std::memory_order_relaxed), state.nvngxDx12Inited, state.fsrHooks,
+                 LemmySR::ffxSrRequested.load(std::memory_order_relaxed),
+                 LemmySR::fsr2Requested.load(std::memory_order_relaxed),
+                 LemmySR::fsr3Requested.load(std::memory_order_relaxed), state.nvngxDx12Inited, state.fsrHooks,
                  cfg->EnableDlssInputs.value_or_default(), cfg->EnableFfxInputs.value_or_default(),
-                 cfg->UseFfxInputs.value_or_default(), cfg->DlssNrEnabled.value_or_default(),
+                 cfg->UseFfxInputs.value_or_default(), cfg->EnableFsr2Inputs.value_or_default(),
+                 cfg->UseFsr2Inputs.value_or_default(), cfg->EnableFsr3Inputs.value_or_default(),
+                 cfg->UseFsr3Inputs.value_or_default(), cfg->DlssNrEnabled.value_or_default(),
                  cfg->DlssNrPresent.value_or_default(), feature != nullptr);
     }
     else if (event == LemmySR::Event::Recovered)
@@ -11869,7 +11873,8 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
         ImGui::PushStyleColor(ImGuiCol_Text, StatusWarn());
         ImGui::TextWrapped("No active upscaler detected for 30 s. Check DLSS, FSR or XeSS during gameplay.");
         if (ctx.config->DlssNrEnabled.value_or_default() && ctx.config->DlssNrPresent.value_or_default())
-            ImGui::TextWrapped("NR without upscaling is enabled. It can process the final image even when no upscaler is detected.");
+            ImGui::TextWrapped(
+                "NR without upscaling is enabled. It can process the final image even when no upscaler is detected.");
         ImGui::PopStyleColor();
     }
 
