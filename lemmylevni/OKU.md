@@ -1,8 +1,16 @@
-# Lemmylevni 2.1.5
+# Lemmylevni 2.1.6
 
 OpenNR 0.7.2 tabanlı bu paket iki Mochizuki modelini içerir. Mevcut kurulumun üzerine yükleyebilirsiniz. XeFG çarpanı, gecikme, VSync ve kare zamanlaması ayarları korunur.
 
-## 2.1.5'te yeni
+## 2.1.6 kararlılık güncellemesi
+
+- **FSR seçimi.** DX12'de doğal FP8 desteği olan kartlarda otomatik seçim, sürücü listesinde varsa FSR 4.1.2 veya daha yeni bir 4.x sürücü sağlayıcısına öncelik verir. Daha önce elle bir sürüm seçtiyseniz seçiminiz korunur. Otomatik seçime dönmek için **FFX Upscaler → Auto** seçin. Model ya da önayar doğrulanamadığında menü bunu bildirir. Bu durum tek başına FSR 3'e geçildiğini göstermez.
+- **Mochizuki NR.** Yeni model için yeterli bellek yoksa uyumlu eski model korunur. Yeni model yüklenemezse eski modelle devam edilebilir. Tek Vulkan kuyruğunda yükleme sırasında NR geçici olarak durabilir. Yeni ayar ancak model hazır olduğunda devreye girer.
+- **Çözünürlük geçişleri.** DX12'de yeni yükseltici etkinleştiğinde önceki FFX kaynaklarının bırakılması ertelenir. Uygun komut kuyruğu bulunduğunda GPU işlemlerinin tamamlandığı da kontrol edilir.
+- **XeFG.** Kare numarası gelen DX12 Streamline girişlerinde derinlik ve hareket vektörleri ayrı denetlenir. Eksik veriden sonra geçerli bir çift geldiğinde veya görüntü boyutu değiştiğinde hareket geçmişi sıfırlanır.
+- **Bellek takibi.** Doğrudan DX12 yolunda bir yükselticiyle birlikte son görüntü üzerinde çalışan Mochizuki NR kapatıldığında son kare tamamlanınca ağ serbest bırakılır. `OptiScaler.log` içindeki `LemmyNR` satırları, ölçüm mevcutsa oyun işleminin yerel bellek kullanımını gösterir.
+
+## 2.1.5'ten gelen özellikler
 
 - **Yükseltme bağlantısı.** Doğrudan DX12 kullanan bir oyunda 30 saniye boyunca etkin yükseltici algılanmazsa Neural ve yükseltme sayfalarında uyarı görünür. Oynanış sırasında oyunun DLSS, FSR veya XeSS seçimini kontrol edin. Bağlantı daha sonra kurulursa günlük bunu da bildirir.
 - **Teşhis kaydı.** `OptiScaler.log` içindeki `LemmySR` satırları NGX, FidelityFX API, FSR 2 ve FSR 3 isteklerini ayırır. Bir istek başka bir girişten çevrilmiş olabilir. Bu satırlar oyunun menüsündeki tercihi tek başına kanıtlamaz. Ölçeklemesiz NR, yükseltici olmadan da son görüntüyü işleyebilir. Exodus Demo'daki bağlantı sorununun giderildiği henüz doğrulanmadı.
@@ -32,7 +40,7 @@ OpenNR 0.7.2 tabanlı bu paket iki Mochizuki modelini içerir. Mevcut kurulumun 
 Önceki bir Lemmylevni kuruluysa (2.0.x, 2.1.x ya da test paketi) üzerine kurabilirsiniz:
 - Mevcut `OptiScaler.ini` ayarlarınız korunur.
 - Üzerine yazılan dosyalar oyun klasöründeki `Lemmylevni-yedek-<tarih>` klasörüne yedeklenir.
-- Test paketlerinden kalan test ve ölçüm ayarları INI'de dursa bile 2.1.5 onları okumaz.
+- Eski test paketlerinden kalan test ve ölçüm ayarları INI'de dursa bile 2.1.6 onları okumaz.
 
 ## Kaldırma
 
@@ -88,7 +96,7 @@ NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi
 
 ## Korunanlar
 
-- Kare üretimi kodu OpenNR 0.7.2 ile aynı. Tek değişiklik, yalnız HUD seçeneği açıkken çalışan işaretli bloklar.
+- OpenNR 0.7.2 kare üretimi çekirdeği ve isteğe bağlı HUD düzeltmesi korunur. 2.1.6'daki XeFG kontrolleri Streamline girişinde çalışır.
 - F5 hareket motoru (Smooth düzeltmesi dışında), Daniel 0.10, Mochizuki Frame Reuse, Mochizuki 0.1.1-alpha-hotfix düzeltmeleri, OpenFG 0.1.1, OpenSR 0.1.2, Türkçe kurucu.
 - Gecikme, VSync ve kuyruk ayarları 2.0.6 ile aynı. Çarpanın varsayılanı da aynı; yalnız seçtiğiniz çarpan artık doğru kaydedilir.
 
@@ -97,6 +105,8 @@ NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi
 OpenFG `nvngx_dlssg.dll`, OpenSR `nvngx_dlss.dll` dosyasına ihtiyaç duyar. İkisi de NVIDIA'nındır ve pakette yoktur. `KUR.bat` sorduğunda dosyanın ya da klasörünün yolunu yazın veya dosyayı pencereye sürükleyin; Enter atlar. Dosya 64 bit olmalı ve sürümü 310.x ya da üstü olmalıdır. `KALDIR.bat` bu kopyaları da siler.
 
 ## Test durumu
+
+- **2.1.6.** Windows WARP testinde 4K çıkış sabitken 2558×1439 ve 1920×1080 arasında beş dakikada 177.945 geçiş ve 533.835 piksel denetimi tamamlandı. Cronos'taki çökmenin giderildiği ve NR kapatılınca geri kazanılan VRAM miktarı fiziksel ekran kartında henüz doğrulanmadı.
 
 - **GitHub CI:** Derleme, birim testleri (çarpanın kaydedilip geri okunması dahil), kurulum ve kaldırma (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Yazılım GPU'su (WARP) üzerinde görüntü koruması (sahne seçenekleri dahil), renk ölçümü (sayaçlar işlemci karşılığıyla, ölçüm açıkken ve kapalıyken çıktı baytları aynı) ve F5 hareket motoru testleri. WARP gerçek ekran kartı değildir.
 - **Gerçek kart, 2.1.3:** RX 9070 XT, 1440p, Call of Duty: World at War, 38 dakika. XeFG oturum boyunca açık kaldı; 8 açma ve 7 kapama başarılı. HUD katmanı 3 dakika çalıştı, çarpan değişimlerinde sorun çıkmadı. Görüntü korumasının deneysel seçeneklerinin çoğu açıktı. Çökme kaydı yok.
