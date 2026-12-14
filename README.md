@@ -4,9 +4,9 @@ Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rend
 
 Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
 
-## Güncel sürüm: 2.1.4
+## Güncel sürüm: 2.1.5
 
-**İndir:** [Releases → en son sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest). Dosya: `Lemmylevni-2.1.4-Tam-Kurulum.zip`. ZIP'i oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
+**İndir:** [Releases → en son sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest). Dosya: `Lemmylevni-2.1.5-Tam-Kurulum.zip`. ZIP'i oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
 
 2.1.x, 2.0.6 Stable Base üzerine kuruludur. Varsayılan ayarlarla 2.0.6 gibi çalışır. Yeni seçeneklerin hepsi kapalı gelir:
 
@@ -16,22 +16,26 @@ Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
 
 Test araçları, deneysel hareket düzeltmeleri ve kare kaydı sürümü 2.1.3'te kaldırıldı.
 
-**2.1.4'te yeni:**
-- XeFG çarpanı kaydedildiği gibi açılır. 2.0.6'dan beri menüde seçilen 2X, ayar dosyasına "auto" olarak yazılıyor ve 32 bit köprüde 3X olarak geri geliyordu. Menü, auto durumunda gerçekte çalışan çarpanı gösterir.
-- Her zaman açık, görünmez renk ölçümü: NR açıkken 30 saniyede bir oyunun karesi, NR'nin cevabı ve ekrana giden kare karşılaştırılır; sonuç `OptiScaler.log`'a `LemmySDR` satırı olarak yazılır. Görüntüyü değiştirmez, menüsü ve ayarı yoktur.
+## 2.1.5'te neler değişti?
+
+- DX12 oyunlarında OptiScaler 30 saniye boyunca etkin yükseltici görmezse menüde uyarı verir. `OptiScaler.log` içindeki `LemmySR` satırları NGX, FidelityFX API, FSR 2 ve FSR 3 isteklerini ayrı gösterir. Son görüntüde NR, yükseltici olmadan da çalışabilir.
+- Pasif renk ölçümü artık tam aralıklı Rec.709 SDR kullanan RGB10 görüntüleri de destekler. `LemmySDR` satırındaki `bits` alanı 8 ve 10 bit ölçümleri ayırır.
+- 8 bit SDR'de “Parlak bölgeleri ve renkleri geri kazan” seçeneği, birlikte kararan parlak bölgeleri daha güçlü düzeltir. Varsayılan olarak kapalıdır.
+
+2.1.4'teki XeFG çarpanı kayıt düzeltmesi korunuyor. Gecikme, VSync ve kare zamanlaması ayarları değişmedi.
 
 | Ne | Nerede |
 |---|---|
-| Sürüm | Release **`lemmylevni-2.1.4`**: tam kurulum ZIP'i (iki Mochizuki modeli dahil), kaynak ZIP'i, OKU, SHA256SUMS. Önceki: `lemmylevni-2.1.3` |
-| Kaynak (git) | Dal **`kaynak/2.1.4`** = `work/lemmylevni-2.1` commit `f20fd66e` (yayımlama anında açılır). 2.1.3: `kaynak/2.1.3` |
+| Sürüm | [Lemmylevni 2.1.5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.5) · İki Mochizuki modeliyle tam kurulum ZIP'i, kaynak ZIP'i, OKU ve SHA256SUMS. Önceki sürüm `lemmylevni-2.1.4`. |
+| Kaynak (git) | `kaynak/2.1.5` · [d2c5c275](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/d2c5c2751a3f9e5caeac525b7dba0dab3133d1b4) · [CI 49339210159](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49339210159) · [Yayım 49344807901](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49344807901) |
 | Taban | `kaynak/2.0.6-stable-base` (2.0.6, oyunda kararlı denendi) |
 | CI | `.github/workflows/lemmylevni-2.yml` (ayrıntı `AGENTS.md` 4b) |
 | Yayımlama | `.github/workflows/surum-yayimla.yml` (`ana` dalında; depo sahibi çalıştırır) |
 
 **Test durumu:**
 - CI: derleme, birim testleri, kurulum ve kaldırma testleri, yazılım GPU'su (WARP) üzerinde görüntü koruması, renk ölçümü ve F5 testleri.
-- Gerçek kart: RX 9070 XT ve World at War'da 2.1.3 38 dakika sorunsuz çalıştı (XeFG açık, HUD katmanı ve görüntü korumasının deneysel seçenekleri dahil). 2.1.4 oyunda denenmedi.
-- Renk seçeneklerinin oyundaki etkisi henüz ölçülmedi; 2.1.4'ün renk ölçümü bunun için eklendi.
+- Gerçek kart: RX 9070 XT ve World at War'da 2.1.3 38 dakika sorunsuz çalıştı (XeFG açık, HUD katmanı ve görüntü korumasının deneysel seçenekleri dahil). 2.1.4'te World at War günlüğünden 11 pasif renk örneği alındı.
+- 2.1.5 fiziksel ekran kartında denenmedi. Exodus Demo'da FSR veya DLSS bağlantısının kurulduğu henüz doğrulanmadı.
 
 Modeller: tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dlssnr-amd/dlssnr-small.bin`) içerir. Kurucu onları doğrular ve kopyalar.
 
