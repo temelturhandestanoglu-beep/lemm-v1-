@@ -310,6 +310,12 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: D3D12 yukseltici gecisi ve NR fence kontrolu (WARP)
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\sr_retirement_warp.cpp
+          /Fe:"%TEMP%\retire-warp.exe" /link d3d12.lib dxgi.lib
+          && "%TEMP%\retire-warp.exe"
       - name: Mochizuki Frame Reuse motoru (MSVC x64)
         shell: cmd
         run: >-

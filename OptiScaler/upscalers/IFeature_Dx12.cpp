@@ -551,7 +551,8 @@ IFeature_Dx12::~IFeature_Dx12()
     if (State::Instance().isShuttingDown)
         return;
 
-    Imgui.reset();
+    if (!retiring)
+        Imgui.reset();
     OutputScaler.reset();
     RCAS.reset();
     Bias.reset();

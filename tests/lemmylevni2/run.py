@@ -38,6 +38,10 @@ def cut(text, start, end):
 
 MOCHI = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
 EXTRACTS = {
+    'sr_lifetime.cpp.in': {
+        '@ERASE@': ('OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp',
+                    '// Remove feature from context map', '// Fallback Error Handling'),
+    },
     'streamline_tags.cpp.in': {
         '@TAGS@': ('OptiScaler/inputs/FG/Streamline_Inputs.cpp',
                    'void Sl_Inputs::reportTagState(', 'bool Sl_Inputs::reportResource('),

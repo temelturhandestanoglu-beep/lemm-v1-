@@ -101,5 +101,7 @@ bool GraphicsRestartNeeded(UINT activePasses);
 // pass1 SHA name ("0.3.0" / "0.3.1" / "0.4.0" / "0.4.1" / …) or nullptr if missing/unknown.
 // Cached for menu display until the DLL path, size, or write time changes.
 const char* RuntimeName();
+// One reference, released by the caller. Can be null before an observed submission.
+ID3D12CommandQueue* AcquireConfirmedRenderQueue();
 void UpdateConfirmedRenderQueue(ID3D12CommandQueue* q);
 } // namespace DlssNr::AmdBridge

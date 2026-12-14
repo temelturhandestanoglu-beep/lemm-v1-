@@ -1,0 +1,44 @@
+// Exercise the real ReleaseFeature ownership transfer. The WARP test covers the fence.
+#include <cassert>
+#include <map>
+#include <memory>
+#include <utility>
+enum class Upscaler { FFX, Other };
+enum class API { DX12 };
+struct Feature {
+    Upscaler kind = Upscaler::FFX;
+    Upscaler GetUpscalerType() const { return kind; }
+};
+struct Entry { std::unique_ptr<Feature> feature = std::make_unique<Feature>(); };
+struct State {
+    API api = API::DX12;
+    Feature* currentFeature = nullptr;
+    bool isShuttingDown = false;
+    static State& Instance() { static State state; return state; }
+};
+namespace DlssNr::AmdBridge { void TraceContextRelease(unsigned, bool) {} }
+std::map<unsigned, Entry> Dx12Contexts;
+std::unique_ptr<Feature> held;
+void RetireFfx(std::unique_ptr<Feature> old, unsigned) { held = std::move(old); }
+void Release(unsigned handleId, bool shutdown = false) {
+    @ERASE@
+    assert(false);
+    }
+}
+int main() {
+    auto& current = State::Instance().currentFeature;
+    auto* old = Dx12Contexts[1000001].feature.get();
+    auto* next = current = Dx12Contexts[1000002].feature.get();
+    Release(1000001);
+    assert(current == next && !Dx12Contexts.contains(1000001));
+    assert(held.get() == old);
+    held.reset();
+    Release(1000002);
+    assert(!current && !held);
+    Dx12Contexts[1].feature->kind = Upscaler::Other;
+    current = Dx12Contexts[2].feature.get();
+    Release(1);
+    assert(!held && current);
+    Release(2);
+    assert(!current);
+}

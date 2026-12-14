@@ -29,6 +29,7 @@ class IFeature_Dx12 : public virtual IFeature
 
   protected:
     ID3D12Device* Device = nullptr;
+    bool retiring = false;
     static inline std::unique_ptr<Menu_Dx12> Imgui = nullptr;
     std::unique_ptr<OS_Dx12> OutputScaler = nullptr;
     std::unique_ptr<RCAS_Dx12> RCAS = nullptr;
@@ -53,6 +54,12 @@ class IFeature_Dx12 : public virtual IFeature
     virtual bool EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX_Parameter* InParameters) = 0;
 
   public:
+    // The replacement uses the shared Imgui instance. Its predecessor only owns its own resources.
+    ID3D12Device* BeginRetirement()
+    {
+        retiring = true;
+        return Device;
+    }
     bool Init(ID3D12Device* InDevice, ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX_Parameter* InParameters);
     bool Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX_Parameter* InParameters);
 

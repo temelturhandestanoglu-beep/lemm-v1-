@@ -1,5 +1,7 @@
 #include "pch.h"
 #include <menu/UpscaleWatch.h>
+#include <misc/DeferredRelease.h>
+#include <upscalers/Dx12Retirement.h>
 #include <framegen/openfg/OpenFG_Pacer.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include "Util.h"
@@ -1062,6 +1064,46 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
     return tryResult;
 }
 
+namespace
+{
+// Retain the entire FFX context, including shaders and their descriptors, past
+// the existing deferred-release window. Poll again if queued work is still live.
+struct RetiringFfx
+{
+    std::unique_ptr<IFeature_Dx12> feature;
+    Dx12Retirement::Marker render, present;
+    unsigned id;
+};
+void CollectFfx(std::shared_ptr<RetiringFfx> item)
+{
+    DeferredRelease::Enqueue([item] {
+        if (item->render.Pending() || item->present.Pending())
+            CollectFfx(item);
+        else
+        {
+            item->feature.reset();
+            LOG_INFO("LemmySR: retired FFX context {}", item->id);
+        }
+    });
+}
+void RetireFfx(std::unique_ptr<IFeature_Dx12> old, unsigned id)
+{
+    auto item = std::make_shared<RetiringFfx>();
+    item->id = id;
+    item->feature = std::move(old);
+    auto* device = item->feature->BeginRetirement();
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> render;
+    render.Attach(DlssNr::AmdBridge::AcquireConfirmedRenderQueue());
+    auto* present = State::Instance().currentCommandQueue;
+    const bool markedRender = item->render.Arm(device, render.Get());
+    const bool markedPresent = (markedRender && render.Get() == present) || item->present.Arm(device, present);
+    LOG_INFO("LemmySR: deferring FFX context {}, render fence={}, present fence={}", id, markedRender, markedPresent);
+    if (!markedRender && !markedPresent)
+        LOG_WARN("LemmySR: no compatible queue fence for {}, using the deferred-release window", id);
+    CollectFfx(std::move(item));
+}
+} // namespace
+
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
 {
     LOG_FUNC();
@@ -1160,7 +1202,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
             if (deviceContext == State::Instance().currentFeature)
                 State::Instance().currentFeature = nullptr;
 
-            // Erase from map (smart pointer reset is implicit on erase)
+            else if (!shutdown && !State::Instance().isShuttingDown && State::Instance().api == API::DX12 &&
+                     State::Instance().currentFeature && deviceContext->GetUpscalerType() == Upscaler::FFX)
+                RetireFfx(std::move(entry.feature), handleId);
+
+            // The obsolete handle disappears immediately, even if its GPU resources are still in flight.
             Dx12Contexts.erase(it);
             if (!shutdown)
                 DlssNr::AmdBridge::TraceContextRelease(handleId, true);

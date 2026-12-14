@@ -400,6 +400,7 @@ std::string VramOverBudget(LUID luid)
 }
 } // namespace
 bool Exiting() { return DlssNr::Backend::LmxxfCut::g_exiting.load(std::memory_order_acquire); }
+ID3D12CommandQueue* AcquireConfirmedRenderQueue() { return s_confirmedRenderQueue.Get(); }
 void UpdateConfirmedRenderQueue(ID3D12CommandQueue* q) { SetConfirmedRenderQueueInternal(q); }
 bool EnsureSubmissionHook(ID3D12CommandQueue* q)
 {
