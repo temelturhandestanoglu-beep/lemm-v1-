@@ -14,6 +14,7 @@
 #include <State.h>
 #include <Logger.h>
 #include "GoruntuKoruma.h"
+#include "PassiveSdr.h"
 #include "SceneSdr.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
@@ -143,6 +144,36 @@ struct Context
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
     // Lemmylevni 2.1 image guard (GoruntuKoruma.h), after the stabilizer.
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
+    // Lemmylevni 2.1.4 passive colour measurement (PassiveSdr.h): always on, read-only, one sample every 30 s.
+    std::unique_ptr<LemmySdr::SdrMeter> meter;
+    bool meterFailed = false, meterFormatReported = false, meterSkipReported = false;
+
+    // The previous frame's list has finished (WaitForFrame): log its sample. No wait, signal or copy here.
+    void MeterBegin()
+    {
+        if (!meter || meterFailed || !meter->timer.pending)
+            return;
+        if (!meter->ticket) // Command list never submitted.
+        {
+            meter->timer.pending = false;
+            return;
+        }
+        try
+        {
+            LemmySdr::SdrMeter::Sample values {};
+            if (meter->Collect(fence.Get(), meter->ticket, values))
+                LOG_INFO("{}", meter->Line(values));
+        }
+        catch (const std::domain_error& e)
+        {
+            LOG_WARN("LemmySDR dropped sample: {}", e.what());
+        }
+        catch (const std::exception& e)
+        {
+            meterFailed = true;
+            LOG_WARN("LemmySDR disabled: {}", e.what());
+        }
+    }
     // Foveated NR ([DlssNr] Foveation): the runtime gets a warped copy of the frame and its answer is put back on the
     // full one. The grid is made every frame from the settings; a new one restarts the history.
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
@@ -280,6 +311,7 @@ struct Context
         mochizuki.reset();
         stabilizer.reset();
         koruma.reset();
+        meter.reset();
         foveation.reset();
         neuralTimer.reset();
         return true;
@@ -758,6 +790,7 @@ struct Context
         heldBack.Reset();
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
+        MeterBegin();
         if (serial >= retiredUntil)
         {
             retired[0].Reset();
@@ -1015,6 +1048,7 @@ struct Context
         else
             stabilizer->Invalidate();
         stableLast = modified;
+        bool sampling = false;
         if (modified)
         {
             const auto& cfg = *Config::Instance();
@@ -1049,6 +1083,7 @@ struct Context
                     }
                 }
             }
+            ID3D12Resource* const nrAnswer = result;
             try
             {
                 result = koruma->Record(cmd.Get(), input.Get(), result, width, height, guard, f.reset,
@@ -1061,6 +1096,64 @@ struct Context
                 if (!reported)
                     LOG_ERROR("Lemmylevni image guard off: {}", e.what());
                 reported = true;
+            }
+            // Passive colour measurement: the game's frame, NR's answer and what is shown, at the same points. It
+            // reads them in the states the guard and the compose read them in and writes only its own buffer.
+            if (format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_B8G8R8A8_UNORM)
+            {
+                if (!meterFormatReported)
+                    LOG_INFO("LemmySDR off: backbuffer format {} is not 8-bit; the colour measurement and the image "
+                             "guard's 8-bit options do not run",
+                             (UINT) format);
+                meterFormatReported = true;
+            }
+            else if (!meterFailed)
+            {
+                try
+                {
+                    const auto tick = GetTickCount64();
+                    if (!meter)
+                    {
+                        meter = std::make_unique<LemmySdr::SdrMeter>();
+                        meter->timer.Start(tick);
+                    }
+                    if (meter->timer.Due(tick, !f.reset))
+                    {
+                        std::ostringstream label;
+                        label.imbue(std::locale::classic());
+                        label << "engine="
+                              << (mochizuki   ? "mochizuki"
+                                  : daniel010 ? "daniel010"
+                                              : "amd")
+                              << " size=" << width << "x" << height << " foveated=" << foveated << " stable="
+                              << (mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
+                                  : cfg.AmdStabilizerStrength.has_value() ? cfg.AmdStabilizerStrength.value_or_default()
+                                                                          : .8f)
+                              << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
+                              << " dither=" << guard.dither << " temporal=" << guard.temporal
+                              << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
+                        if (guard.Scene())
+                            label << " adaptiveBlack=" << guard.adaptiveBlack << " lightColour=" << guard.lightColour;
+                        meter->settings = label.str();
+                        sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height, input.Get(), nrAnswer,
+                                                 result, true);
+                        if (!sampling)
+                        {
+                            meter->timer.Skipped(tick);
+                            const auto formatOf = [](ID3D12Resource* r) { return r ? (UINT) r->GetDesc().Format : 0u; };
+                            if (!meterSkipReported)
+                                LOG_INFO("LemmySDR: frame not sampled (formats in={} nr={} out={})",
+                                         formatOf(input.Get()), formatOf(nrAnswer), formatOf(result));
+                            meterSkipReported = true;
+                        }
+                    }
+                }
+                catch (const std::exception& e)
+                {
+                    meterFailed = true;
+                    sampling = false;
+                    LOG_WARN("LemmySDR disabled: {}", e.what());
+                }
             }
         }
         else
@@ -1101,6 +1194,8 @@ struct Context
             backend->Submitted(queue.Get(), 1, lists);
         }
         Check(queue->Signal(fence.Get(), ++serial));
+        if (sampling)
+            meter->ticket = serial;
         if (!dumpDir.empty())
             DumpWrite(dumpDir);
         if (!pipelined)

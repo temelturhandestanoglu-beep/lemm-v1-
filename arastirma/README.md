@@ -3,8 +3,9 @@
 Bu klasör ürün değildir. Pakete girmez. 2.1.x boyunca yapılan ölçümlerin betiklerini, verilerini ve sonuç notlarını tutar.
 
 - `renk/`: Görüntü korumasının CPU karşılığı ve WARP karşılaştırmaları. `renk/warp_karsilastir.py` ile `renk/sahne/` ana iş akışında (`lemmylevni-2.yml`) her push'ta çalışır.
+- `renk/pasif/`: 2.1.4'ün her zaman açık renk ölçümü (`OptiScaler/dlssnr/amd/PassiveSdr.h`). `check.py` ölçümü WARP'ta işlemci karşılığıyla sınar ve `renk-sahne` işinde çalışır. `review.py OptiScaler.log`, günlükteki `LemmySDR` satırlarını ayar grubuna göre özetler: `*_nr_minus_in` NR'nin kaynaktan sapması, `*_out_minus_nr` görüntü korumasının etkisi, `*_out_minus_in` ekrana giden karede kalan sapma.
 - `akis/`: Ara kare ve hareket araştırması. `akis/smooth_probe.py`, F5 Smooth düzeltmesini `smooth.yml` içinde doğrular.
 - `n3-hareket/`: Derinlikli ve derinliksiz kamera hareketi (N3) denemeleri.
 - `oyun-testi/`: 2.1.3 test paketinin kör oyun testi kayıtlarını okuyan araç.
 
-**2.1.3 ana sürümünde kaldırılanlar:** Deneysel hareket düzeltmeleri (H1, kenar ve ters dönüş), kör oyun testi, pasif SDR ölçümü ve kare kaydı sürümü üründen çıkarıldı. Bu klasördeki bazı betikler o kodu derler ya da onun log satırlarını okur. Bu yüzden artık çalışmazlar; sonuçları kayıt olarak duruyor. Kaldırılan kodun son hâli `work/lemmylevni-2.1` dalında `a24fb9cd` commit'indedir.
+**2.1.3 ana sürümünde kaldırılanlar:** Deneysel hareket düzeltmeleri (H1, kenar ve ters dönüş), kör oyun testi, pasif SDR ölçümü ve kare kaydı sürümü üründen çıkarıldı. Pasif SDR ölçümü 2.1.4'te menüsüz ve ayarsız olarak geri geldi. Bu klasördeki bazı betikler o kodu derler ya da onun log satırlarını okur. Bu yüzden artık çalışmazlar; sonuçları kayıt olarak duruyor. Kaldırılan kodun son hâli `work/lemmylevni-2.1` dalında `a24fb9cd` commit'indedir.

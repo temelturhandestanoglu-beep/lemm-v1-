@@ -37,6 +37,13 @@ def cut(text, start, end):
 
 
 EXTRACTS = {
+    'xefg_count_save.cpp.in': {
+        '@CUSTOM_OPTIONAL@': ('OptiScaler/Config.h', 'enum HasDefaultValue', 'enum FpsOverlayPos'),
+        '@LOAD_XEFG@': ('OptiScaler/Config.cpp', 'FGXeFGInterpolationCount.set_from_config(readInt("XeFG"',
+                        'FGXeFGUnlockEnabled.set_from_config(readBool("XeFG"'),
+        '@SAVE_XEFG@': ('OptiScaler/Config.cpp', 'ini.SetValue("XeFG", "InterpolationCount",',
+                        'ini.SetValue("XeFG", "UnlockMFG"'),
+    },
     'f5_engine_select.cpp.in': {
         '@RECORD_MOTION@': ('OptiScaler/dlssnr/amd/PresentExperimental.h',
                             '    // Lemmylevni 2.0: the motion engine asked for.',

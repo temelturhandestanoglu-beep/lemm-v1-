@@ -1611,8 +1611,10 @@ bool Config::SaveIni()
 
     // XeFG output
     {
+        // Lemmylevni 2.1.4: 2X (one generated frame) is the class default but not what auto means on every path:
+        // the D3D9 bridge and NR without upscaling take auto as two. Write what the player picked, even the default.
         ini.SetValue("XeFG", "InterpolationCount",
-                     GetIntValue(Instance()->FGXeFGInterpolationCount.value_for_config()).c_str());
+                     GetIntValue(Instance()->FGXeFGInterpolationCount.value_for_config_ignore_default()).c_str());
         ini.SetValue("XeFG", "UnlockMFG", GetBoolValue(Instance()->FGXeFGUnlockEnabled.value_for_config()).c_str());
         ini.SetValue("XeFG", "MaxInterpolatedFrames",
                      GetIntValue(Instance()->FGXeFGMaxInterpolatedFrames.value_for_config()).c_str());

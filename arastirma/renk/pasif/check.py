@@ -29,16 +29,25 @@ def build(work):
     insert("    Gpu g;", """
     SdrMeter meter;
     if (meter.timer.Due(0,true)) return 21;
+    {
+        // 2.1.4 cadence: first sample 15 s after NR starts, then every 30 s; a frame that cannot be sampled waits 30 s.
+        LemmySdr::Schedule s;
+        s.Start(1000);
+        if (s.Due(15999,true) || !s.Due(16000,true) || s.Due(16000,false)) return 34;
+        s.Recorded(16000);
+        if (s.Due(46000,true)) return 35;
+        s.pending = false;
+        if (s.Due(45999,true) || !s.Due(46000,true)) return 36;
+        s.Skipped(50000);
+        if (s.Due(79999,true) || !s.Due(80000,true)) return 37;
+    }
     meter.timer.enabled = (mode & 64) != 0;
-    const bool trial = (mode & 256) != 0;
-    if (trial) meter.timer.deadline=15000;
     SdrMeter::Sample dataBlock {};
 """)
     insert("        const auto resultState =", """
-        const UINT64 now = trial ? 8940+UINT64(i)*30000 : UINT64(i)*180000;
-        if (trial && meter.timer.Due(now,true)) return 31;
+        const UINT64 now = UINT64(i)*30000;
         auto tap = [&](bool sdr) {
-            return meter.Record(g.device.Get(), g.cmd.Get(), now, w, h, frame.Get(), answer.Get(), result, sdr, trial);
+            return meter.Record(g.device.Get(), g.cmd.Get(), now, w, h, frame.Get(), answer.Get(), result, sdr);
         };
         if (tap(false) || tap(true) != meter.timer.enabled || tap(true)) return 22;
         if (meter.Collect(g.fence.Get(),g.value+1,dataBlock)) return 23;
@@ -46,7 +55,7 @@ def build(work):
     insert("        if (i > 0)", """
         if (meter.Collect(g.fence.Get(),g.value,dataBlock) != meter.timer.enabled) return 24;
         if (meter.timer.enabled) {
-            if (meter.timer.Due(now+179999,true) || !meter.timer.Due(now+180000,true)) return 25;
+            if (meter.timer.Due(now+29999,true) || !meter.timer.Due(now+30000,true)) return 25;
             meter.stage = (1u<<26) | (1u<<24) | (1u<<14) | (2u<<15) | (4u<<17) | (3u<<9) | 2u;
             auto line = meter.Line(dataBlock);
             auto broken = dataBlock;
@@ -68,7 +77,7 @@ def build(work):
     # If the guard is off, its output aliases the answer; no extra texture should be needed.
     insert("    Check(g.cmd->Close(), \"Close\");\n    std::printf", """
     if (meter.timer.enabled) {
-        if (!meter.Record(g.device.Get(), g.cmd.Get(),UINT64(frames)*180000,w,h,frame.Get(),answer.Get(),answer.Get(),true)) return 27;
+        if (!meter.Record(g.device.Get(), g.cmd.Get(),UINT64(frames)*30000,w,h,frame.Get(),answer.Get(),answer.Get(),true)) return 27;
         Check(g.cmd->Close(),"Close alias");
         ID3D12CommandList* lists[] = {g.cmd.Get()};
         g.queue->ExecuteCommandLists(1,lists);
@@ -181,11 +190,7 @@ def trial(exe, work, w, h, n, bgra=False):
         src.tofile(folder/f"giris-{i:03}.rgba")
         nr.tofile(folder/f"nr-{i:03}.rgba")
     control=[]
-    for mode in ("0","64","320"):
-        if mode=="320":
-            for file in folder.glob("sample-*"):
-                file.unlink()
-            print("Trial SDR slots, first within 15s, then at 30s",flush=True)
+    for mode in ("0","64"):
         subprocess.run([exe,folder,str(w),str(h),str(n),"0.58","0.66","0","0",str(int(mode)+(128 if bgra else 0))],cwd=HERE,check=True,timeout=180)
         for i in range(n):
             path=folder/f"sample-{i:03}.bin"

@@ -1,0 +1,116 @@
+// Lemmylevni 2.1.4: the XeFG frame count the player picks must survive a save and a reload.
+// 2X is one generated frame, the class default. The INI writer dropped an explicit 1 as "auto", and on the D3D9 bridge
+// (and NR without upscaling) XeFG takes auto as two generated frames, so 2X came back as 3X at every start.
+// Production code is cut in: CustomOptional (Config.h) and the InterpolationCount load and save lines (Config.cpp).
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+
+@CUSTOM_OPTIONAL@
+
+namespace
+{
+constexpr int32_t XeFGMaxInterpolations = 7;
+
+struct Ini
+{
+    std::map<std::string, std::string> values;
+    void SetValue(const char* section, const char* key, const char* value)
+    {
+        values[std::string(section) + "." + key] = value;
+    }
+} ini;
+
+std::string GetIntValue(std::optional<int> value) { return value ? std::to_string(*value) : "auto"; }
+
+struct Settings
+{
+    CustomOptional<int> FGXeFGInterpolationCount { 1 };
+};
+Settings* current = nullptr;
+Settings* Instance() { return current; }
+
+std::optional<int> readInt(const char*, const char*);
+std::string stored = "auto";
+std::optional<int> readInt(const char*, const char*)
+{
+    if (stored == "auto")
+        return std::nullopt;
+    return std::stoi(stored);
+}
+
+void Load(Settings& s)
+{
+    auto& FGXeFGInterpolationCount = s.FGXeFGInterpolationCount;
+    @LOAD_XEFG@
+}
+
+std::string Save(Settings& s)
+{
+    current = &s;
+    @SAVE_XEFG@
+    current = nullptr;
+    return ini.values.at("XeFG.InterpolationCount");
+}
+
+// XeFG_Dx12.cpp on the D3D9 bridge: no value means two generated frames.
+int Generated(const Settings& s)
+{
+    return s.FGXeFGInterpolationCount.has_value() ? s.FGXeFGInterpolationCount.value() : 2;
+}
+
+// One session: the INI holds `stored`, the menu may pick a count, the INI is saved and read back.
+std::pair<std::string, int> Session(const char* before, std::optional<int> picked)
+{
+    stored = before;
+    Settings first;
+    Load(first);
+    if (picked)
+        first.FGXeFGInterpolationCount = *picked; // the menu slider
+    stored = Save(first);
+    Settings next;
+    Load(next);
+    return { stored, Generated(next) };
+}
+} // namespace
+
+int main()
+{
+    // Never touched: auto stays auto and the bridge keeps its two generated frames.
+    auto r = Session("auto", std::nullopt);
+    assert(r.first == "auto" && r.second == 2);
+    // 2X picked in the menu: written as 1 and back as 2X.
+    r = Session("auto", 1);
+    if (r.first != "1" || r.second != 1)
+    {
+        std::printf("2X picked, saved as %s, next start makes %d generated frames\n", r.first.c_str(), r.second);
+        return 1;
+    }
+    // A saved 2X stays 2X when nothing is changed.
+    r = Session("1", std::nullopt);
+    assert(r.first == "1" && r.second == 1);
+    // 3X to 8X as before.
+    for (int count = 2; count <= XeFGMaxInterpolations; ++count)
+    {
+        r = Session("auto", count);
+        assert(r.first == std::to_string(count) && r.second == count);
+    }
+    // Out of range in the INI: auto.
+    r = Session("9", std::nullopt);
+    assert(r.first == "auto" && r.second == 2);
+    // A count XeFG sets for itself (following the game) is not saved: the INI keeps what it had.
+    for (const char* before : { "auto", "1", "3" })
+    {
+        stored = before;
+        Settings s;
+        Load(s);
+        s.FGXeFGInterpolationCount.set_volatile_value(4);
+        assert(Save(s) == before);
+    }
+    std::puts("PASS XeFG frame count: 2X survives save and reload; auto, 3X-8X, out of range and volatile unchanged");
+    return 0;
+}

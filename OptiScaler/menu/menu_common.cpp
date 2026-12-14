@@ -7351,8 +7351,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
 // Replaces the Active checkbox + MFG combo of FG outputs with a single slider
 // maxInterpolationCount of 0 means the output doesn't generate frames, "On" is shown instead of "2X"
+// autoCount (Lemmylevni 2.1.4): the generated frames the output runs while countConfig is unset (auto), when known.
+// The slider then stands on that count, labelled Auto, instead of on the class default (2X).
 void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, int maxInterpolationCount,
-                                    CustomOptional<int>* countConfig, const char* tooltip)
+                                    CustomOptional<int>* countConfig, const char* tooltip, int autoCount)
 {
     auto& state = ctx.state;
     auto config = ctx.config;
@@ -7375,10 +7377,15 @@ void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, i
     const int maxMode = std::max(maxInterpolationCount, 1);
 
     int current = 0;
+    bool autoShown = false;
     if (config->FGFollowsGame())
         current = -1;
     else if (config->FGEnabled.value_or_default())
-        current = countConfig != nullptr ? std::clamp(countConfig->value_or_default(), 1, maxMode) : 1;
+    {
+        autoShown = countConfig != nullptr && !countConfig->has_value() && autoCount > 0;
+        current = countConfig != nullptr ? std::clamp(autoShown ? autoCount : countConfig->value_or_default(), 1, maxMode)
+                                         : 1;
+    }
 
     // Slider order: Off, (Default), 2X, 3X... up to the output's max
     std::vector<int> modes { 0 };
@@ -7395,6 +7402,12 @@ void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, i
     auto stepName = [&](int step) -> std::string
     {
         const int mode = modes[step];
+        if (autoShown && mode == current)
+        {
+            char text[64];
+            std::snprintf(text, sizeof(text), MenuLocale::Text("Auto (%dX)"), mode + 1);
+            return text;
+        }
         if (mode >= 0)
             return modeName(mode);
 
@@ -7858,7 +7871,8 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             RenderFGModeSlider(ctx, "Max Frame Gen###xefgMode", maxCount, &config->FGXeFGInterpolationCount,
                                "The highest multiplier Dynamic MFG may use");
         else
-            RenderFGModeSlider(ctx, "Frame Gen###xefgMode", maxCount, &config->FGXeFGInterpolationCount);
+            RenderFGModeSlider(ctx, "Frame Gen###xefgMode", maxCount, &config->FGXeFGInterpolationCount, nullptr,
+                               fgOutput->IsActive() ? (int) fgOutput->GetInterpolatedFrameCount() : -1);
 
         if (maxCount >= 1)
         {
