@@ -353,17 +353,17 @@ jobs:
       - name: Paket (OpenNR PACKAGE_RELEASE)
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.5-lemmylevni -Name Lemmylevni-2.1.5
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.6-lemmylevni -Name Lemmylevni-2.1.6
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.5.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.6.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.5.zip
+            dist/Lemmylevni-2.1.6.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -389,8 +389,8 @@ jobs:
       ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
       ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
       ONCEKI_SURUM: 2.0.6-lemmylevni
-      YENI_SURUM: 2.1.5-lemmylevni
-      AD: Lemmylevni-2.1.5
+      YENI_SURUM: 2.1.6-lemmylevni
+      AD: Lemmylevni-2.1.6
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
     steps:
