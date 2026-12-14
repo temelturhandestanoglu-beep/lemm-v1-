@@ -20,4 +20,4 @@ inline int Select(const std::vector<uint64_t>& ids, uint64_t driver, bool native
                 return static_cast<int>(i);
     return fallback;
 }
-}
+} // namespace FsrProvider

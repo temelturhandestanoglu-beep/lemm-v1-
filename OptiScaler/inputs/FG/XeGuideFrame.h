@@ -59,4 +59,4 @@ struct Frame
             reset = !previous.Complete() || previous.motion != motion || previous.depth != depth;
     }
 };
-}
+} // namespace XeGuide

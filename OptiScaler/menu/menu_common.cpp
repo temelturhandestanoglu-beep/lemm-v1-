@@ -5982,7 +5982,8 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                 for (auto n : FfxVersionsNewestFirst(*versions))
                 {
                     if (ImGui::Selectable(StrFmt("FSR %s##%d", versions->names[n], n).c_str(),
-                                          !automatic && ffxIndex == n) && (automatic || ffxIndex != n))
+                                          !automatic && ffxIndex == n) &&
+                        (automatic || ffxIndex != n))
                     {
                         config->FfxUpscalerIndex = n;
                         state.newBackend = currentBackend;

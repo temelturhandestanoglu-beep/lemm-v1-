@@ -3683,8 +3683,9 @@ struct Session
         if (prepared)
             prepared->Release(vk.device);
         prepared = std::move(builtBuffers);
-        const char* const kept = !old ? "" : vk.buildQueue == vk.queue ? "; previous network parked during build"
-                                                                        : "; the frames ran on the old one meanwhile";
+        const char* const kept = !old                        ? ""
+                                 : vk.buildQueue == vk.queue ? "; previous network parked during build"
+                                                             : "; the frames ran on the old one meanwhile";
         if (old)
             ReleaseLater(std::move(old), oldFinished);
         buildHold = {};

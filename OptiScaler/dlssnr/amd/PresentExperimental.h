@@ -2105,11 +2105,13 @@ inline void ReleaseDisabledPresent()
         }
         LOG_INFO("LemmyNR: disabled Present network released, process before={}, after={}", before,
                  DlssNr::AmdBridge::LocalVram(luid));
-        DeferredRelease::Enqueue([luid] {
-            if (!DlssNr::AmdBridge::Exiting())
-                LOG_INFO("LemmyNR: post-release process {}, NR enabled={}", DlssNr::AmdBridge::LocalVram(luid),
-                         Config::Instance()->DlssNrEnabled.value_or_default());
-        });
+        DeferredRelease::Enqueue(
+            [luid]
+            {
+                if (!DlssNr::AmdBridge::Exiting())
+                    LOG_INFO("LemmyNR: post-release process {}, NR enabled={}", DlssNr::AmdBridge::LocalVram(luid),
+                             Config::Instance()->DlssNrEnabled.value_or_default());
+            });
     }
     if (!pending)
     {

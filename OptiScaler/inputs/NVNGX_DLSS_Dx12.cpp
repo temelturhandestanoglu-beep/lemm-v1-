@@ -1076,15 +1076,17 @@ struct RetiringFfx
 };
 void CollectFfx(std::shared_ptr<RetiringFfx> item)
 {
-    DeferredRelease::Enqueue([item] {
-        if (item->render.Pending() || item->present.Pending())
-            CollectFfx(item);
-        else
+    DeferredRelease::Enqueue(
+        [item]
         {
-            item->feature.reset();
-            LOG_INFO("LemmySR: retired FFX context {}", item->id);
-        }
-    });
+            if (item->render.Pending() || item->present.Pending())
+                CollectFfx(item);
+            else
+            {
+                item->feature.reset();
+                LOG_INFO("LemmySR: retired FFX context {}", item->id);
+            }
+        });
 }
 void RetireFfx(std::unique_ptr<IFeature_Dx12> old, unsigned id)
 {

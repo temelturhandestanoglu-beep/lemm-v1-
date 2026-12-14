@@ -616,8 +616,8 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
         if (manual && (*manual < 0 || static_cast<size_t>(*manual) >= versions.ids.size()))
             manual.reset();
         const auto driver = FSR4DriverProviderDx12::VersionId();
-        const int selected = FsrProvider::Select(versions.ids, driver,
-            IdentifyGpu::getPrimaryGpu().realFsr4Support == FSR4Support::FP8, manual, 0);
+        const int selected = FsrProvider::Select(
+            versions.ids, driver, IdentifyGpu::getPrimaryGpu().realFsr4Support == FSR4Support::FP8, manual, 0);
         if (!manual)
             choice.set_volatile_value(selected);
         parse_version(versions.names[selected]);

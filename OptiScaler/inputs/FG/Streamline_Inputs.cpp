@@ -143,7 +143,7 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
         }
         else if (state.activeFgInput == FGInput::DLSSG && _gameFGOff &&
                  ((state.currentFG && state.activeFgOutput == FGOutput::XeFG) ? _missingGuides.load() != 0
-                                                                             : _inputsUntagged.load()))
+                                                                              : _inputsUntagged.load()))
         {
             // Some games keep tagging with DLSSG off, only stop when the inputs are untagged too
             if (fgOutput->IsActive())
@@ -450,12 +450,11 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
     uint32_t height = tag.extent ? tag.extent.height : (isVulkan ? tag.resource->height : desc.Height);
 
     const bool velocity = type == FG_ResourceType::Velocity;
-    const bool separate = guard && (config->FGXeFGHighResMV.value_or_default() ||
-                                    tag.type == sl::kBufferTypeHiResDepth);
+    const bool separate =
+        guard && (config->FGXeFGHighResMV.value_or_default() || tag.type == sl::kBufferTypeHiResDepth);
     if (guard)
     {
-        if ((!cmdBuffer && tag.lifecycle == sl::eOnlyValidNow) ||
-            width > desc.Width || height > desc.Height ||
+        if ((!cmdBuffer && tag.lifecycle == sl::eOnlyValidNow) || width > desc.Width || height > desc.Height ||
             !_guides[frameIndex].Accept(velocity, { width, height }, separate, _previous[frameIndex]))
             return false;
     }
