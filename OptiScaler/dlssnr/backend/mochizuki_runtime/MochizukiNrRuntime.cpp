@@ -3753,8 +3753,13 @@ struct Session
             Install();
         if (runtime && net == key)
             return true;
+        // A settings change can wait. Never serve an incompatible frame or
+        // report a successful reservation for a different network.
+        const bool compatible = Serves(key) && geometry == g;
         if (buildHold.Holds(key, GetTickCount64()))
         {
+            if (compatible && !reserve)
+                return true;
             why = buildHold.message;
             return false;
         }
@@ -3779,6 +3784,17 @@ struct Session
             Drain();
             ReleasesDone(kDrainWaitMs);
             admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage);
+        }
+        // NetworkBytes is an estimate, not a reclaim guarantee. At 4K the
+        // second admission check can fail after dropping the working model.
+        // Keep it, including throughout the normal VRAM retry interval.
+        if (!admitted && compatible)
+        {
+            if (reserve)
+                return false;
+            buildHold.Refused(key, why.c_str());
+            nr::logf("[mochizuki] %s; settings deferred, the current network keeps serving", why.c_str());
+            return true;
         }
         const bool freeGeometry = geometry.width && !(geometry == g);
         if (!admitted && (runtime || freeGeometry))

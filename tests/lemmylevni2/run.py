@@ -36,7 +36,12 @@ def cut(text, start, end):
     return text[i:j]
 
 
+MOCHI = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
 EXTRACTS = {
+    'network_switch.cpp.in': {
+        '@ADMIT@': (MOCHI, '    bool VramAdmits(', "    // Passthrough k's copy"),
+        '@SWITCH@': (MOCHI, '    bool EnsureNetwork(', '    // A frame like g before it comes'),
+    },
     'xefg_count_save.cpp.in': {
         '@CUSTOM_OPTIONAL@': ('OptiScaler/Config.h', 'enum HasDefaultValue', 'enum FpsOverlayPos'),
         '@LOAD_XEFG@': ('OptiScaler/Config.cpp', 'FGXeFGInterpolationCount.set_from_config(readInt("XeFG"',

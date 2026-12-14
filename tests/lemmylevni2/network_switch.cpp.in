@@ -1,0 +1,91 @@
+// Exercise the actual admission and replacement functions. The fake allocator
+// grants less than the predicted reclaim when the only working model goes.
+#include <atomic>
+#include <cassert>
+#include <cstdio>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <cstdint>
+
+using UINT64 = uint64_t;
+using UINT = unsigned;
+constexpr UINT64 MB = 1ull << 20, kVramMarginBytes = 64 * MB;
+constexpr double kVramBudgetShare = .9;
+constexpr int kDrainWaitMs = 1;
+namespace nr { void logf(const char*, ...) {} }
+struct NetworkKey { UINT width=3840, height=2160; int variant=0; bool operator==(const NetworkKey&) const = default; };
+struct Geometry { UINT width=3840; bool operator==(const Geometry&) const = default; };
+struct ID3D12Resource {};
+struct ProductRuntime {};
+struct FrameBuffers { Geometry geometry; int resultDesc; void Release(int) {} };
+
+struct Session {
+    struct { UINT64 vramBudgetMb = 0; } hooks;
+    struct {
+        UINT64 usage = 11498, budget = 13405;
+        bool Read(UINT64& u, UINT64& b) { u=usage*MB; b=budget*MB; return true; }
+    } vram;
+    struct { int queue = 1, buildQueue = 2, device = 0; } vk;
+    struct {
+        bool held = false;
+        std::string message;
+        bool Holds(NetworkKey, int) { return held; }
+        void Refused(NetworkKey, const char* msg) { held = true; message = msg; }
+    } buildHold;
+    std::mutex buildMutex, submitMutex;
+    bool buildDone=false, building=false, infoBuilding=false, built=false, started=false;
+    std::string fp16Off, buried;
+    struct { void join() {} } builder;
+    NetworkKey net, buildKey;
+    Geometry geometry;
+    std::unique_ptr<ProductRuntime> runtime = std::make_unique<ProductRuntime>();
+    std::unique_ptr<FrameBuffers> prepared;
+    UINT64 buildBaseUsage = 0;
+    void BuildFailed() { assert(false); }
+    void Install() { assert(false); }
+    int GetTickCount64() { return 0; }
+    bool Serves(NetworkKey k) { return runtime && k.width==net.width && k.height==net.height; }
+    void RetireGeometry() { geometry.width = 0; }
+    UINT64 NetworkBytes(NetworkKey) { return 4353*MB; }
+    UINT64 FrameBytes(Geometry) { return 0; }
+    bool Releasing() { return false; }
+    void Drain() {}
+    void ReleasesDone(int) { if (!runtime) vram = {10049, 15419}; }
+    void LogNetworkTime(const char*) {}
+    void ReleaseGeometry() { geometry.width = 0; }
+    void NoteError(const char*) {}
+    int ResultDesc(ID3D12Resource*, Geometry) { return 0; }
+    auto TakeNetwork(const char*, UINT64&) { return std::move(runtime); }
+    void StartBuild(std::unique_ptr<ProductRuntime>, UINT64, std::unique_ptr<FrameBuffers>, bool keep)
+    { started=true; assert(keep); }
+    @ADMIT@
+    @SWITCH@
+};
+int main() {
+    NetworkKey k{3840,2160,1};
+    std::string why;
+    for (int queue : {1,2}) {
+        Session s;
+        s.vk.buildQueue = queue;
+        auto* old = s.runtime.get();
+        assert(s.EnsureNetwork(k, {}, nullptr, why));
+        assert(s.runtime.get()==old && !s.started && s.buildHold.held);
+        assert(s.EnsureNetwork(k, {}, nullptr, why)); // retry cooldown
+        assert(s.EnsureNetwork(s.net, {}, nullptr, why)); // revert
+        assert(s.runtime.get()==old);
+    }
+    Session room;
+    room.vram.usage = 2000;
+    assert(room.EnsureNetwork(k, {}, nullptr, why) && room.started && room.runtime);
+    Session reserve;
+    assert(!reserve.EnsureNetwork(k, {}, nullptr, why, true));
+    assert(reserve.runtime && !reserve.buildHold.held);
+    Session first;
+    first.runtime.reset();
+    assert(!first.EnsureNetwork(k, {}, nullptr, why));
+    Session resize;
+    resize.vram.usage = 13000;
+    assert(!resize.EnsureNetwork({1920,1080,1}, {1920}, nullptr, why));
+    puts("4K: keep serving on refusal, retry, revert, reservation, admission, first build, incompatible resize");
+}
