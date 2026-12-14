@@ -1,8 +1,8 @@
 # Lemmylevni — proje rehberi
 
-Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. Güncel tarih: 3 Aralık 2026. Güncel sürüm 1.1.7.2'dir (taslak ön sürüm; 1.1.7 ve 1.1.7.1 de taslakta).
+Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. 3 Aralık 2026 tarihinde 1.1.7.2 taslak ön sürümü için hazırlanmıştır. O tarihte 1.1.7 ve 1.1.7.1 de taslaktaydı.
 
-> **14 Aralık 2026 notu:** Bu rehber 1.1.x serisini anlatır. Güncel sürüm 2.1.5'tir (OpenNR 0.7.2 tabanı, `work/lemmylevni-2.1`). Güncel dal, CI ve sürüm bilgisi için `README.md` ve `AGENTS.md` 4b bölümüne bakın.
+> **14 Aralık 2026 notu:** Bu rehber 1.1.x serisini anlatır. Güncel sürüm 2.1.6'dır (OpenNR 0.7.2 tabanı, `work/lemmylevni-2.1`). Güncel dal, CI ve sürüm bilgisi için `README.md` ve `AGENTS.md` 4b bölümüne bakın.
 
 İçerikteki bilgilerin kaynakları:
 - doğrudan kaynak koddan okunanlar,

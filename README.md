@@ -6,11 +6,11 @@ Bu dalda (`ana`) belgeler ve elle çalıştırılan iş akışları bulunur.
 
 [Son sürümü indir](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest) · [Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1) · [Dal ve sürüm envanteri](DAL-ENVANTERI.md)
 
-## Güncel sürüm: 2.1.5
+## Lemmylevni 2.1.6
 
-`Lemmylevni-2.1.5-Tam-Kurulum.zip` dosyasını oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
+[Lemmylevni-2.1.6-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.6/Lemmylevni-2.1.6-Tam-Kurulum.zip) dosyasını oyun klasörünün dışında bir yere çıkarın, `KUR.bat` ile oyunun `.exe` dosyasını seçin. Kaldırmak için `KALDIR.bat`.
 
-2.1.x, 2.0.6 Stable Base üzerine kuruludur. Varsayılan ayarlarla 2.0.6 gibi çalışır. Yeni seçeneklerin hepsi kapalı gelir:
+2.1.x, 2.0.6 Stable Base üzerine kuruludur. Deneysel görüntü seçenekleri varsayılan olarak kapalıdır.
 
 - **Görüntü ve renk koruması (eski oyunlar):** ton ve renk sadakati, HUD koruması, bantlaşma önleme, gölge ve hale koruması, sahneye göre siyah seviyesi, parlak bölgeler ve renk. NR'nin kaydırdığı siyahları ve renkleri oyunun kendi karesine doğru geri çeker.
 - **XeFG ara karelerinde sabit HUD katmanı (deneysel):** 32 bit köprüdeki oyunlarda HUD'u ara karelerde keskin tutar.
@@ -18,7 +18,15 @@ Bu dalda (`ana`) belgeler ve elle çalıştırılan iş akışları bulunur.
 
 Test araçları, deneysel hareket düzeltmeleri ve kare kaydı sürümü 2.1.3'te kaldırıldı.
 
-## 2.1.5'te neler değişti?
+## 2.1.6 kararlılık güncellemesi
+
+- **Mochizuki NR.** Bellek yetersizse ya da yeni model yüklenemezse uyumlu eski model korunur. Tek Vulkan kuyruğunda yükleme sırasında NR geçici olarak durabilir.
+- **DX12 ve XeFG.** Yükseltici değiştiğinde eski FFX kaynaklarının bırakılması ertelenir. Kare numarası içeren Streamline girişlerinde eksik ve eski hareket verileri denetlenir.
+- **FSR.** DX12’de doğal FP8 desteği olan kartlarda otomatik seçim, sürücü sunuyorsa FSR 4.1.2 veya daha yeni bir 4.x sürümüne öncelik verir. Menü, model bilgisi eksik olduğunda FSR 3’e dönüldüğünü varsaymaz. Elle seçilen sürüm korunur. Otomatiğe dönmek için **FFX Upscaler → Auto** seçin.
+
+[Kurulum ve ayrıntılı sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/kaynak/2.1.6/lemmylevni/OKU.md)
+
+## 2.1.5'ten gelen özellikler
 
 - DX12 oyunlarında OptiScaler 30 saniye boyunca etkin yükseltici görmezse menüde uyarı verir. `OptiScaler.log` içindeki `LemmySR` satırları NGX, FidelityFX API, FSR 2 ve FSR 3 isteklerini ayrı gösterir. Son görüntüde NR, yükseltici olmadan da çalışabilir.
 - Pasif renk ölçümü artık tam aralıklı Rec.709 SDR kullanan RGB10 görüntüleri de destekler. `LemmySDR` satırındaki `bits` alanı 8 ve 10 bit ölçümleri ayırır.
@@ -28,8 +36,8 @@ Test araçları, deneysel hareket düzeltmeleri ve kare kaydı sürümü 2.1.3't
 
 | Ne | Nerede |
 |---|---|
-| Sürüm | [Lemmylevni 2.1.5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.5) · İki Mochizuki modeliyle tam kurulum ZIP'i, kaynak ZIP'i, OKU ve SHA256SUMS. Önceki sürüm `lemmylevni-2.1.4`. |
-| Kaynak (git) | `kaynak/2.1.5` · [d2c5c275](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/d2c5c2751a3f9e5caeac525b7dba0dab3133d1b4) · [CI 49339210159](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49339210159) · [Yayım 49344807901](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49344807901) |
+| Sürüm | [Lemmylevni 2.1.6](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.6) · İki Mochizuki modeliyle tam kurulum, kaynak, OKU ve SHA256SUMS. [Önceki sürüm 2.1.5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.5) |
+| Kaynak (git) | [kaynak/2.1.6](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.6) · [d3eb7e54](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/d3eb7e54b239e5f470f7db103c0e05b544643dbb) · [CI 49374782954](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49374782954) · [Yayım 49380251488](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49380251488) |
 | Taban | `kaynak/2.0.6-stable-base` (2.0.6, oyunda kararlı denendi) |
 | CI | `.github/workflows/lemmylevni-2.yml` (ayrıntı `AGENTS.md` 4b) |
 | Yayımlama | `.github/workflows/surum-yayimla.yml` (`ana` dalında; depo sahibi çalıştırır) |
@@ -37,13 +45,14 @@ Test araçları, deneysel hareket düzeltmeleri ve kare kaydı sürümü 2.1.3't
 **Test durumu:**
 - CI: derleme, birim testleri, kurulum ve kaldırma testleri, yazılım GPU'su (WARP) üzerinde görüntü koruması, renk ölçümü ve F5 testleri.
 - Gerçek kart: RX 9070 XT ve World at War'da 2.1.3 38 dakika sorunsuz çalıştı (XeFG açık, HUD katmanı ve görüntü korumasının deneysel seçenekleri dahil). 2.1.4'te World at War günlüğünden 11 pasif renk örneği alındı.
-- 2.1.5 fiziksel ekran kartında denenmedi. Exodus Demo'da FSR veya DLSS bağlantısının kurulduğu henüz doğrulanmadı.
+- 2.1.6 için WARP testinde 4K çıkış sabitken 2558×1439 ve 1920×1080 arasında beş dakikada 175.060 geçiş yapıldı. 525.180 piksel denetimi geçti.
+- 2.1.6 fiziksel ekran kartında denenmedi. Cronos’taki çökmenin giderilip giderilmediği ve NR kapatıldığında ne kadar VRAM geri kazanıldığı henüz doğrulanmadı. Exodus Demo’daki bağlantı sorunu bu sürümün kapsamı dışında.
 
 Modeller: tam kurulum ZIP'i iki Mochizuki modelini (`dlssnr-amd/dlssnr.bin`, `dlssnr-amd/dlssnr-small.bin`) içerir. Kurucu onları doğrular ve kopyalar.
 
 ## Önceki seri: 2.0.x (OpenNR tabanı)
 
-2.0 serisi, Lemmylevni 1.1.x yerine [OpenNR-OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) üzerine kuruldu. 2.0.3'ten itibaren taban **`v0.7.2-opennr`**'dir. Kare üretimi OpenNR 0.7.2'ninkiyle aynıdır. Üzerine eklenenler: F5 hareket motoru, Daniel 0.10 NR, Mochizuki Frame Reuse ve 0.1.1-alpha-hotfix düzeltmeleri, OpenFG 0.1.1 ve OpenSR 0.1.2 (CI'da kaynaktan derlenir), Türkçe `KUR.bat` / `KALDIR.bat`.
+2.0 serisi, Lemmylevni 1.1.x yerine [OpenNR-OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) üzerine kuruldu. 2.0.3'ten itibaren taban **`v0.7.2-opennr`**'dir. Kare üretimi OpenNR 0.7.2 çekirdeğini kullanır. Üzerine eklenenler: F5 hareket motoru, Daniel 0.10 NR, Mochizuki Frame Reuse ve 0.1.1-alpha-hotfix düzeltmeleri, OpenFG 0.1.1 ve OpenSR 0.1.2 (CI'da kaynaktan derlenir), Türkçe `KUR.bat` / `KALDIR.bat`.
 
 2.0.0–2.0.6 ve 2.1.0–2.1.2 taslak olarak duruyor. 2.0.6'nın kaynağı `kaynak/2.0.6-stable-base` dalındadır.
 

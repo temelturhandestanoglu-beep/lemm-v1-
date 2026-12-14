@@ -4,17 +4,17 @@
 
 | Kayıt | Konum |
 |---|---|
-| Yayımlanmış son sürüm | [2.1.5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.5) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.5) |
-| Geliştirme | [work/lemmylevni-2.1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1) · 2.1.6 için [8f4cdc99](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8f4cdc9956cb04f6a3badaec660e012a628f6a76) · [CI 49365505272](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49365505272) |
-| Sürümler | 11 yayımlanmış sürüm (3 normal, 8 ön sürüm), 19 taslak, 11 Git etiketi |
+| Yayımlanmış son sürüm | [2.1.6](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.6) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.6) |
+| Geliştirme | [work/lemmylevni-2.1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1) · 2.1.6 için [d3eb7e54](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/d3eb7e54b239e5f470f7db103c0e05b544643dbb) · [CI 49374782954](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49374782954) |
+| Sürümler | 12 yayımlanmış sürüm (4 normal, 8 ön sürüm), 19 taslak, 12 Git etiketi |
 | Açık işler | 0 açık PR, 0 açık issue |
 
-### 23 dalın dağılımı
+### 24 dalın dağılımı
 
 | Amaç | Sayı | Dallar |
 |---|---:|---|
 | Rehber ve elle çalıştırılan iş akışları | 1 | `ana` |
-| Sabit kaynaklar | 11 | `kaynak/*` |
+| Sabit kaynaklar | 12 | `kaynak/*` |
 | Arşiv ve test verisi | 3 | `arsiv/deps-2.0.6`, `arsiv/tum-dallar-20261130`, `paket-test-data` |
 | Yama kayıtları | 4 | `work/lemmylevni-1.1.3-yamalar` ile `work/lemmylevni-1.1.6-yamalar` arasındaki dört dal |
 | Önceki çalışmalar | 3 | `work/lemmylevni-1.1.7.3`, `work/lemmylevni-1.1.8`, `work/latency-212` |
@@ -24,7 +24,7 @@
 
 ## 14 Aralık temizliği tamamlandı
 
-[Temizlik çalışması 49181173976](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49181173976) 9 kopya dalı, 72 otomatik derleme taslağını ve 9 test taslağını kaldırdı. Kayıtlarda 90 `SILINDI`, 0 `ATLANDI` ve 0 `YOK` satırı var. Üç yayımın her biri kendi kaynak dalını ekledi. Başlangıçtaki 29 dal böylece 23 dala, 108 sürüm kaydı 30 kayda indi.
+[Temizlik çalışması 49181173976](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49181173976) 9 kopya dalı, 72 otomatik derleme taslağını ve 9 test taslağını kaldırdı. Kayıtlarda 90 `SILINDI`, 0 `ATLANDI` ve 0 `YOK` satırı var. 2.1.3 ile 2.1.6 arasındaki dört yayım birer kaynak dalı ekledi. Dal sayısı 29’dan 24’e, sürüm kaydı sayısı 108’den 31’e düştü.
 
 [Dal listesi](docs/arsiv/silinecek-dallar-20261214.tsv), [taslak listesi](docs/arsiv/silinecek-taslaklar-20261214.tsv) ve [dosya adları, boyutları ve SHA-256 değerleri](docs/arsiv/release-envanteri-20261214.tsv) bu işlemin arşiv kayıtlarıdır. Temizliği tekrar çalıştırmaya gerek yok.
 
