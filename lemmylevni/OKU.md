@@ -1,17 +1,22 @@
-# Lemmylevni 2.1.4
+# Lemmylevni 2.1.5
 
-Eski oyunlarda AMD ekran kartıyla Neural Rendering (Mochizuki) ve XeFG kare üretimi. OpenNR 0.7.2 tabanı, 2.0.6 Stable Base üzerine kurulu.
+OpenNR 0.7.2 tabanlı bu paket iki Mochizuki modelini içerir. Mevcut kurulumun üzerine yükleyebilirsiniz. XeFG çarpanı, gecikme, VSync ve kare zamanlaması ayarları korunur.
 
-**Varsayılan ayarlarla 2.0.6 gibi çalışır.** 2.1.x'te eklenen görüntü ve kare üretimi seçeneklerinin hepsi kapalı gelir ve menüden açılır. Tek istisna, görüntüyü değiştirmeyen renk ölçümüdür (aşağıda).
+## 2.1.5'te yeni
 
-## 2.1.4'te yeni (2.1.3'e göre)
+- **Yükseltme bağlantısı.** Doğrudan DX12 kullanan bir oyunda 30 saniye boyunca etkin yükseltici algılanmazsa Neural ve yükseltme sayfalarında uyarı görünür. Oynanış sırasında oyunun DLSS, FSR veya XeSS seçimini kontrol edin. Bağlantı daha sonra kurulursa günlük bunu da bildirir.
+- **Teşhis kaydı.** `OptiScaler.log` içindeki `LemmySR` satırları NGX, FidelityFX API, FSR 2 ve FSR 3 isteklerini ayırır. Bir istek başka bir girişten çevrilmiş olabilir. Bu satırlar oyunun menüsündeki tercihi tek başına kanıtlamaz. Ölçeklemesiz NR, yükseltici olmadan da son görüntüyü işleyebilir. Exodus Demo'daki bağlantı sorununun giderildiği henüz doğrulanmadı.
+- **10 bit SDR ölçümü.** Pasif renk ölçümü artık tam aralıklı Rec.709 SDR kullanan RGB10 görüntüleri de destekler. HDR kapsam dışındadır. Günlükteki `LemmySDR` satırında `bits=8` veya `bits=10` yazar. Analiz aracı iki grubu ayrı tutar ve orta tonlar ile parlak bölgeleri ayrıca raporlar.
+- **Parlak bölgeler.** 8 bit SDR için “Parlak bölgeleri ve renkleri geri kazan” seçeneği, çevresiyle birlikte belirgin biçimde kararan parlak alanları daha güçlü düzeltir. Bu deneysel seçenek varsayılan olarak kapalıdır. 10 bit ölçüm desteği bu düzeltmeyi 10 bit görüntülerde açmaz.
+
+## 2.1.4'ten gelen özellikler
 
 - **XeFG çarpanı artık kaydedildiği gibi açılır.** 2.0.6'dan beri menüde 2X seçilse bile ayar dosyasına "auto" yazılıyordu. World at War gibi 32 bit köprüdeki oyunlarda auto 3X demek olduğu için oyun her açılışta 3X ile başlıyordu. Seçtiğiniz çarpan artık olduğu gibi kaydedilir.
 - **Menü gerçek çarpanı gösterir.** Çarpan hiç seçilmemişse (auto) kaydırıcı artık "Auto (3X)" gibi gerçekte çalışan değeri gösterir. 2X'i doğrudan seçebilirsiniz.
 - **Renk ölçümü (her zaman açık, görünmez).** NR açıkken ilk 15 saniyeden sonra her 30 saniyede bir kareyi ölçer. Oyunun kendi karesi, NR'nin cevabı ve ekrana giden kare aynı noktalarda karşılaştırılır: siyah seviyesi, parlaklık, renk, renk tonu, hale ve bantlaşma. Sonuç `OptiScaler.log`'a `LemmySDR` satırı olarak yazılır.
   - Görüntüyü değiştirmez, beklemez ve ayrı bir GPU gönderimi yapmaz. Her karede GPU işi eklemez; 30 saniyede bir tek kareye küçük bir ölçüm işi eklenir.
   - Menüde ya da INI'de ayarı yoktur. Bir hata olursa o oturum için kendini kapatır ve günlüğe yazar.
-  - Yalnız 8 bit SDR görüntüde çalışır. 10 bit görüntüde günlüğe bir kez "LemmySDR off" yazar.
+  - Ölçüm 8 bit ve desteklenen 10 bit SDR görüntülerde aynı 0–255 ölçeğini kullanır.
   - Sizin bir şey yapmanız gerekmez. Bir oturumdan sonra `OptiScaler.log` dosyasını gönderirseniz renk seçeneklerinin işe yarayıp yaramadığı bu satırlardan okunur (geliştirici aracı: `arastirma/renk/pasif/review.py`).
 
 ## Kurulum
@@ -27,7 +32,7 @@ Eski oyunlarda AMD ekran kartıyla Neural Rendering (Mochizuki) ve XeFG kare ür
 Önceki bir Lemmylevni kuruluysa (2.0.x, 2.1.x ya da test paketi) üzerine kurabilirsiniz:
 - Mevcut `OptiScaler.ini` ayarlarınız korunur.
 - Üzerine yazılan dosyalar oyun klasöründeki `Lemmylevni-yedek-<tarih>` klasörüne yedeklenir.
-- Test paketlerinden kalan test ve ölçüm ayarları INI'de dursa bile 2.1.4 onları okumaz.
+- Test paketlerinden kalan test ve ölçüm ayarları INI'de dursa bile 2.1.5 onları okumaz.
 
 ## Kaldırma
 
@@ -56,9 +61,9 @@ Insert menüsünde gelişmiş görünüm: Neural → DLSS Neural Rendering → M
 - **Dither (bantlaşma önleme):** Gökyüzü, sis ve karanlık geçişlerde basamaklanmayı önler.
 - **Sabit bölgelerde titreşim azaltma (deneysel)**, **Gölge ayrıntılarını koru**, **Kenar halelerini azalt**, **İnce ton ve renk blokları (8x8)**.
 - **Sahneye göre siyah seviyesini koru (deneysel):** NR'den sonra açılan ya da kararan düz, koyu alanları kaynağa doğru en fazla 5 ton geri çeker.
-- **Parlak bölgeleri ve renkleri geri kazan (deneysel):** Sönen parlak bölgeleri en fazla 10 ton, kaybolan rengi en fazla 7 ton geri getirir.
+- **Parlak bölgeleri ve renkleri geri kazan (deneysel):** Parlaklık kaybı düşükken düzeltme en fazla 10 seviyedir. Düz ve parlak bölgelerde yerel kayıp 24 seviyeyi aşarsa üst sınır kademeli olarak 26 seviyeye çıkar. Renk düzeltmesinin üst sınırı 7 seviyedir.
 
-NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi: Ton sadakati 1, Renk sadakati 1, Gölge ayrıntılarını koru açık. Bu öneri laboratuvar ölçümlerine dayanır. Etkisi oyunda henüz ölçülmedi; 2.1.4'ün renk ölçümü bunun için eklendi.
+NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi: Ton sadakati 1, Renk sadakati 1, Gölge ayrıntılarını koru açık. Bu öneri laboratuvar ölçümlerine dayanır. Sahneye göre sonuç değişebilir.
 
 ### Kare üretimi (XeFG)
 
@@ -95,7 +100,7 @@ OpenFG `nvngx_dlssg.dll`, OpenSR `nvngx_dlss.dll` dosyasına ihtiyaç duyar. İk
 
 - **GitHub CI:** Derleme, birim testleri (çarpanın kaydedilip geri okunması dahil), kurulum ve kaldırma (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Yazılım GPU'su (WARP) üzerinde görüntü koruması (sahne seçenekleri dahil), renk ölçümü (sayaçlar işlemci karşılığıyla, ölçüm açıkken ve kapalıyken çıktı baytları aynı) ve F5 hareket motoru testleri. WARP gerçek ekran kartı değildir.
 - **Gerçek kart, 2.1.3:** RX 9070 XT, 1440p, Call of Duty: World at War, 38 dakika. XeFG oturum boyunca açık kaldı; 8 açma ve 7 kapama başarılı. HUD katmanı 3 dakika çalıştı, çarpan değişimlerinde sorun çıkmadı. Görüntü korumasının deneysel seçeneklerinin çoğu açıktı. Çökme kaydı yok.
-- **Gerçek kart, 2.1.4:** Denenmedi. Çarpan düzeltmesi ve renk ölçümü yalnız CI'da sınandı; renk ölçümünün gerçek kartta çalıştığına dair bir kayıt henüz yok.
-- **Ölçülmeyenler:** Renk seçeneklerinin oyundaki etkisi (2.1.4'ün ölçümü bunu gösterecek) ve GPU maliyeti.
+- **Gerçek kart, 2.1.4:** World at War kaydında 11 pasif renk örneği bulundu. Exodus Demo kaydında son görüntüde NR çalıştı, ancak etkin yükseltme bağlantısı doğrulanamadı.
+- **2.1.5:** WARP üzerinde dört sentetik parlak yüzeyde sırasıyla 26, 26, 26 ve 23 seviye geri kazanıldı. Bu değerler oyun ölçümü değildir. Gerçek kartta görüntü kalitesi, gecikme ve GPU maliyeti henüz ölçülmedi.
 
 Sorun olursa 2.0.6 Stable Base paketine dönebilirsiniz; kaynağı `kaynak/2.0.6-stable-base` dalındadır.
