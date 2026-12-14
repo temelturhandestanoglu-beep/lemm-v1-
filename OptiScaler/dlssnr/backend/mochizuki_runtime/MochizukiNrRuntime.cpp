@@ -3608,9 +3608,8 @@ struct Session
     }
 
     // A build ended without a network. Its key is not built again, except after running out of memory (kOomRetryMs).
-    // The network the frames kept during the build goes (on the releaser thread), and the frame's buffers with it: a
-    // retry then has the VRAM to itself, and meanwhile no frame runs, as when nothing was kept. A build that lost the
-    // device fails the session like any other lost device.
+    // A failed replacement leaves the compatible network and its buffers intact. A build that lost the device
+    // fails the session like any other lost device.
     void BuildFailed()
     {
         if (buildErrorKind == NrError::DeviceLost)
@@ -3624,6 +3623,11 @@ struct Session
             nr::logf("[mochizuki] the network at %ux%u is not built again until the frame's extent, format or settings "
                      "change",
                      buildKey.width, buildKey.height);
+        if (Serves(buildKey))
+        {
+            nr::logf("[mochizuki] replacement failed; keeping the current network and its frame buffers");
+            return;
+        }
         if (runtime)
         {
             std::unique_ptr<ProductRuntime> old;
@@ -3679,7 +3683,8 @@ struct Session
         if (prepared)
             prepared->Release(vk.device);
         prepared = std::move(builtBuffers);
-        const char* const kept = old ? "; the frames ran on the old one meanwhile" : "";
+        const char* const kept = !old ? "" : vk.buildQueue == vk.queue ? "; previous network parked during build"
+                                                                        : "; the frames ran on the old one meanwhile";
         if (old)
             ReleaseLater(std::move(old), oldFinished);
         buildHold = {};
@@ -3733,7 +3738,7 @@ struct Session
             }
             if (building)
             {
-                if (Serves(key))
+                if (vk.buildQueue != vk.queue && Serves(key) && (!reserve || net == key))
                     return true;
                 why = kBuilding;
                 return false;
@@ -3842,11 +3847,12 @@ struct Session
             buffers->geometry = g;
             buffers->resultDesc = ResultDesc(colour, g);
         }
-        // A network the frames do not keep goes on the builder thread before the build, once the Vulkan side has
-        // finished the frames that used it: the render thread waits for neither that nor its release.
+        // On a shared queue an admitted compatible replacement gets its own arena. Park the old network
+        // without using it while the builder owns the queue. Install retires it only after a successful build.
+        // Incompatible networks still go to the builder for release after their last Vulkan submission.
         std::unique_ptr<ProductRuntime> old;
         UINT64 oldFinished = 0;
-        if (runtime && !keep)
+        if (runtime && !keep && !compatible)
         {
             std::lock_guard lock(submitMutex);
             old = TakeNetwork("replacing the network", oldFinished);
@@ -3854,7 +3860,7 @@ struct Session
         buildKey = key;
         StartBuild(std::move(old), oldFinished, std::move(buffers), keep);
         why = kBuilding;
-        return keep;
+        return keep && !reserve;
     }
 
     // A frame like g before it comes (LMXXF_NR_FRAME_FLAG_RESERVE): its network, and the buffers beside it, are built
@@ -3866,7 +3872,7 @@ struct Session
         bool started = false;
         {
             std::lock_guard lock(buildMutex);
-            started = building;
+            started = building && buildKey == key;
         }
         if (ready || started)
         {

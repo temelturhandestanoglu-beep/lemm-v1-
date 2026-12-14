@@ -15,14 +15,28 @@ constexpr UINT64 MB = 1ull << 20, kVramMarginBytes = 64 * MB;
 constexpr double kVramBudgetShare = .9;
 constexpr int kDrainWaitMs = 1;
 namespace nr { void logf(const char*, ...) {} }
-struct NetworkKey { UINT width=3840, height=2160; int variant=0; bool operator==(const NetworkKey&) const = default; };
+struct NetworkKey {
+    UINT width=3840, height=2160;
+    int variant=0, format=1, maxPasses=1;
+    bool operator==(const NetworkKey&) const = default;
+};
 struct Geometry { UINT width=3840; bool operator==(const Geometry&) const = default; };
 struct ID3D12Resource {};
-struct ProductRuntime {};
+struct ProductRuntime {
+    void* reno=nullptr;
+    int model_width() { return 3840; }
+    int model_height() { return 2160; }
+    int layers() { return 0; }
+    bool optimized() { return false; }
+    bool small_fp8_optimized() { return false; }
+};
 struct FrameBuffers { Geometry geometry; int resultDesc; void Release(int) {} };
 
 using ULONGLONG = uint64_t;
-namespace NrError { enum Kind { Invalid, OutOfMemory }; }
+struct NrError {
+    enum Kind { Invalid, OutOfMemory, DeviceLost, Other } kind;
+    NrError(Kind k, const char*) : kind(k) {}
+};
 static ULONGLONG tick = 0;
 ULONGLONG GetTickCount64() { return tick; }
 @DELAYS@
@@ -35,18 +49,28 @@ struct Session {
     } vram;
     struct { int queue = 1, buildQueue = 2, device = 0; } vk;
     Hold<NetworkKey> buildHold;
-    std::mutex buildMutex, submitMutex;
-    bool buildDone=false, building=false, infoBuilding=false, built=false, started=false;
+    std::mutex buildMutex, submitMutex, statsMutex;
+    bool buildDone=false, building=false, infoBuilding=false, started=false;
+    bool resetPending=false;
+    unsigned historyBits=3, historyCount=2, gpuMsCount=10, gpuMsNext=5;
+    unsigned infoFrameWidth, infoFrameHeight, infoModelWidth, infoModelHeight;
+    unsigned infoMaxPasses, infoReno, infoExperimental, infoOptimized;
+    float infoBuildSeconds, buildSeconds=0;
+    UINT64 buildGrowth=0, retiredAt=0;
     std::string fp16Off, buried;
     struct { void join() {} } builder;
     NetworkKey net, buildKey;
     Geometry geometry;
     std::unique_ptr<ProductRuntime> runtime = std::make_unique<ProductRuntime>();
-    std::unique_ptr<FrameBuffers> prepared;
+    std::unique_ptr<ProductRuntime> built, retired;
+    std::unique_ptr<FrameBuffers> prepared, builtBuffers;
     UINT64 buildBaseUsage = 0;
-    void BuildFailed() { assert(false); }
-    void Install() { assert(false); }
-    bool Serves(NetworkKey k) { return runtime && k.width==net.width && k.height==net.height; }
+    NrError::Kind buildErrorKind = NrError::OutOfMemory;
+    const char* buildError = "injected builder failure";
+    void RememberError(const char*) {}
+    void ReleaseLater(std::unique_ptr<ProductRuntime> p, UINT64 end) { retired=std::move(p); retiredAt=end; }
+    void Measured(NetworkKey, UINT64) {}
+    UINT64 NetworkEstimate(NetworkKey) { return 4353*MB; }
     void RetireGeometry() { geometry.width = 0; }
     UINT64 NetworkBytes(NetworkKey) { return 4353*MB; }
     UINT64 FrameBytes(Geometry) { return 0; }
@@ -57,9 +81,11 @@ struct Session {
     void ReleaseGeometry() { geometry.width = 0; }
     void NoteError(const char*) {}
     int ResultDesc(ID3D12Resource*, Geometry) { return 0; }
-    auto TakeNetwork(const char*, UINT64&) { return std::move(runtime); }
+    auto TakeNetwork(const char*, UINT64& end) { end=987; return std::move(runtime); }
     void StartBuild(std::unique_ptr<ProductRuntime>, UINT64, std::unique_ptr<FrameBuffers>, bool keep)
-    { started=true; assert(keep); }
+    { started=true; assert(keep == (vk.buildQueue != vk.queue)); }
+    @FAILED@
+    @INSTALL@
     @ADMIT@
     @SWITCH@
 };
@@ -79,6 +105,58 @@ int main() {
     Session room;
     room.vram.usage = 2000;
     assert(room.EnsureNetwork(k, {}, nullptr, why) && room.started && room.runtime);
+    // A build may still fail AFTER admission. A shared queue must not run
+    // frames on the builder's queue until it has finished, even on rollback.
+    for (int queue : {2,1}) {
+        Session s;
+        s.vk.buildQueue = queue;
+        s.vram.usage = 2000;
+        auto* original = s.runtime.get();
+        for (int attempt=0; attempt<4; ++attempt) {
+            s.started = false;
+            assert(s.EnsureNetwork(k, {}, nullptr, why) == (queue == 2));
+            assert(s.started && s.runtime.get() == original);
+            s.building = true;
+            assert(s.EnsureNetwork(k, {}, nullptr, why) == (queue == 2));
+            s.buildDone = true;
+            assert(s.EnsureNetwork(k, {}, nullptr, why));
+            assert(s.runtime.get()==original && s.geometry.width==3840);
+            assert(s.buildHold.oomFailures==unsigned(attempt+1));
+            assert(!s.EnsureNetwork(k, {}, nullptr, why, true));
+            assert(s.EnsureNetwork(s.net, {}, nullptr, why));
+            tick=s.buildHold.until;
+        }
+        s.started=false;
+        tick+=500000;
+        assert(s.EnsureNetwork(k, {}, nullptr, why) && !s.started && s.runtime.get()==original);
+        assert(!s.EnsureNetwork(k, {1920}, nullptr, why)); // different buffers
+        assert(!s.retired && !s.resetPending);
+        // A different model can succeed immediately after all retries expired.
+        const NetworkKey next{3840,2160,2};
+        assert(s.EnsureNetwork(next, {}, nullptr, why) == (queue == 2));
+        assert(s.started && s.runtime.get()==original && !s.retired);
+        s.building=s.buildDone=true;
+        s.built=std::make_unique<ProductRuntime>();
+        auto* replacement=s.built.get();
+        assert(s.EnsureNetwork(next, {}, nullptr, why));
+        assert(s.runtime.get()==replacement && s.net==next && !s.buildHold.active);
+        assert(s.resetPending && s.historyBits==0 && s.historyCount==0);
+        assert(s.retired.get()==original && s.retiredAt==987);
+    }
+    for (auto error : {NrError::Invalid, NrError::Other, NrError::DeviceLost}) {
+        Session s;
+        s.buildErrorKind=error;
+        s.building=s.buildDone=true;
+        s.buildKey=k;
+        auto* original=s.runtime.get();
+        try {
+            assert(s.EnsureNetwork(k, {}, nullptr, why));
+            assert(error!=NrError::DeviceLost && !s.buildHold.again && s.runtime.get()==original);
+        } catch (const NrError& e) {
+            assert(error==NrError::DeviceLost && e.kind==error);
+        }
+    }
+    tick=0;
     Session reserve;
     assert(!reserve.EnsureNetwork(k, {}, nullptr, why, true));
     assert(reserve.runtime && !reserve.buildHold.active);
@@ -110,5 +188,6 @@ int main() {
         assert(stress.runtime.get()==old);
     }
     puts("10000 pressure cycles, 3000000 intervening calls, 10000 exact retry boundaries");
+    puts("Shared and separate queues: failed replacement, retry exhaustion, install, retirement, device loss");
     puts("4K: keep serving on refusal, retry, revert, reservation, admission, first build, incompatible resize");
 }

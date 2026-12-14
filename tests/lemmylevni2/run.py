@@ -58,6 +58,8 @@ EXTRACTS = {
     'network_switch.cpp.in': {
         '@DELAYS@': (MOCHI, 'constexpr ULONGLONG kOomRetryMs', '// The VRAM check: what a network costs'),
         '@HOLD@': (MOCHI, 'template <class Key> struct Hold', 'struct Session\n{'),
+        '@FAILED@': (MOCHI, '    void BuildFailed()', "    // The frames' network, taken from them"),
+        '@INSTALL@': (MOCHI, '    bool Serves(const NetworkKey&', '    // True once a network for `key` is ready'),
         '@ADMIT@': (MOCHI, '    bool VramAdmits(', "    // Passthrough k's copy"),
         '@SWITCH@': (MOCHI, '    bool EnsureNetwork(', '    // A frame like g before it comes'),
     },
