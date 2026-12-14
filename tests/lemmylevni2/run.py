@@ -38,6 +38,10 @@ def cut(text, start, end):
 
 MOCHI = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
 EXTRACTS = {
+    'fsr_choice.cpp.in': {
+        '@OPTION@': ('OptiScaler/Config.h', 'enum HasDefaultValue', 'enum FpsOverlayPos'),
+        '@SAVE@': ('OptiScaler/Config.cpp', 'ini.SetValue("FSR", "UpscalerIndex"', 'ini.SetValue("FSR", "FGIndex"'),
+    },
     'network_switch.cpp.in': {
         '@ADMIT@': (MOCHI, '    bool VramAdmits(', "    // Passthrough k's copy"),
         '@SWITCH@': (MOCHI, '    bool EnsureNetwork(', '    // A frame like g before it comes'),

@@ -1,0 +1,43 @@
+#include <fsr4/AutoProvider.h>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+@OPTION@
+struct TestConfig {
+    CustomOptional<int> FfxUpscalerIndex{0};
+    TestConfig* Instance() { return this; }
+    struct Ini {
+        std::string result;
+        void SetValue(const char*, const char*, const char* text) { result=text; }
+    } ini;
+    std::string GetIntValue(std::optional<int> n) { return n ? std::to_string(*n) : "auto"; }
+    std::string save() {
+        @SAVE@
+        return ini.result;
+    }
+};
+int main() {
+    using FsrProvider::Select;
+    constexpr uint64_t driver = 0xf5a5ca1e81001002ull;
+    std::vector<uint64_t> ids {9, 8, driver};
+    assert(Select(ids, driver, true, {}, 0)==2);
+    assert(Select(ids, driver, true, 0, 1)==0);
+    assert(Select(ids, driver, true, 1, 0)==1);
+    assert(Select(ids, driver, false, {}, 1)==1);
+    assert(Select(ids, driver+1, true, {}, 0)==0);
+    assert(Select({driver-1}, driver-1, true, {}, -1)==-1);
+    assert(Select({}, 0, true, {}, -1)==-1);
+    assert(Select({driver, 9}, driver, true, {}, 1)==0);
+    TestConfig config;
+    auto& index = config.FfxUpscalerIndex;
+    index.set_volatile_value(1);
+    assert(config.save()=="auto");
+    index=0;
+    assert(config.save()=="0");
+    index=1;
+    assert(config.save()=="1");
+}

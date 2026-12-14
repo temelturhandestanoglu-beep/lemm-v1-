@@ -7,6 +7,8 @@
 #include "FFXFeature_Dx12.h"
 #include <misc/DeferredRelease.h>
 #include <fsr4/FSR4Models.h>
+#include <fsr4/AutoProvider.h>
+#include <misc/IdentifyGpu.h>
 #include "MathUtils.h"
 
 using namespace OptiMath;
@@ -608,22 +610,27 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
 
         _contextDesc.header.pNext = &backendDesc.header;
 
-        if (Config::Instance()->FfxUpscalerIndex.value_or_default() < 0 ||
-            Config::Instance()->FfxUpscalerIndex.value_or_default() >=
-                State::Instance().ffxUpscalerVersionsDx12.ids.size())
-            Config::Instance()->FfxUpscalerIndex.set_volatile_value(0);
-
-        parse_version(
-            State::Instance().ffxUpscalerVersionsDx12.names[Config::Instance()->FfxUpscalerIndex.value_or_default()]);
+        auto& choice = Config::Instance()->FfxUpscalerIndex;
+        const auto& versions = State::Instance().ffxUpscalerVersionsDx12;
+        auto manual = choice.value_as_chosen();
+        if (manual && (*manual < 0 || static_cast<size_t>(*manual) >= versions.ids.size()))
+            manual.reset();
+        const auto driver = FSR4DriverProviderDx12::VersionId();
+        const int selected = FsrProvider::Select(versions.ids, driver,
+            IdentifyGpu::getPrimaryGpu().realFsr4Support == FSR4Support::FP8, manual, 0);
+        if (!manual)
+            choice.set_volatile_value(selected);
+        parse_version(versions.names[selected]);
 
         ffxOverrideVersion override = { 0 };
         override.header.type = FFX_API_DESC_TYPE_OVERRIDE_VERSION;
-        override.versionId =
-            State::Instance().ffxUpscalerVersionsDx12.ids[Config::Instance()->FfxUpscalerIndex.value_or_default()];
+        override.versionId = versions.ids[selected];
         backendDesc.header.pNext = &override.header;
-
         _upscalerModule = FfxApiProxy::UpscalerModule(override.versionId);
+        State::Instance().currentFsr4Preset.reset();
+        LOG_INFO("FSR provider {} ({})", versions.names[selected], manual ? "manual" : "auto");
 
+        const auto originalFlags = _contextDesc.flags;
         // FSR4's own auto exposure reads the whole color texture instead of just renderSize. On UE the padding
         // outside the view can hold garbage that makes it think the scene is very bright and black out the frame.
         // Run our own auto exposure instead and hand FSR4 the result as a regular exposure texture.
@@ -652,6 +659,23 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
 
             auto ret = FfxApiProxy::D3D12_CreateContext(&_context, &_contextDesc.header, NULL);
 
+            // Only an automatic choice may fall back. Never reuse a partially created context.
+            if (ret != FFX_API_RETURN_OK && !_context && !manual && selected != 0 && override.versionId == driver)
+            {
+                LOG_WARN("Automatic FSR driver context failed ({}), trying SDK {}",
+                         FfxApiProxy::ReturnCodeToString(ret), versions.names[0]);
+                choice.set_volatile_value(0);
+                override.versionId = versions.ids[0];
+                parse_version(versions.names[0]);
+                if (Version().major < 4)
+                {
+                    _contextDesc.flags = originalFlags;
+                    _customAutoExposure = false;
+                }
+                _upscalerModule = FfxApiProxy::UpscalerModule(override.versionId);
+                State::Instance().currentFsr4Preset.reset();
+                ret = FfxApiProxy::D3D12_CreateContext(&_context, &_contextDesc.header, NULL);
+            }
             if (ret != FFX_API_RETURN_OK)
             {
                 LOG_ERROR("_createContext error: {0}", FfxApiProxy::ReturnCodeToString(ret));

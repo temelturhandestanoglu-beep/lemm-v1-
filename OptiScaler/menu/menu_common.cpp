@@ -34,7 +34,8 @@
 #include <upscalers/opennr_rr/OpenNrRrFeature_Vk.h>
 #include <upscalers/opensr/OpenSrFeature_Dx12.h>
 #include <fsr4/FSR4Models.h>
-#include <fsr4/FSR4Presets.h>
+#include <fsr4/AutoProvider.h>
+#include <fsr4/FSR4DriverProviderDx12.h>
 #include <fsr4/FSR4DriverProviderVk.h>
 #include <proxies/Streamline_Proxy.h>
 
@@ -1005,6 +1006,10 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
             {
                 // Model names parse as version 0, so the newest is a real FSR even with WrongGPU loaded
                 auto newest = FfxVersionsNewestFirst(*versions)[0];
+                if (api == API::DX12 && opt == Upscaler::FFX)
+                    newest = FsrProvider::Select(versions->ids, FSR4DriverProviderDx12::VersionId(),
+                                                 primaryGpu.realFsr4Support == FSR4Support::FP8,
+                                                 config->FfxUpscalerIndex.value_as_chosen(), newest);
                 entries.push_back({ opt, newest, feature_version(versions->names[newest]) });
 
                 // WrongGPU: its DLSS models get their own entries, after FSR
@@ -1068,7 +1073,12 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
                 MARK_ALL_BACKENDS_CHANGED();
             }
             else if (entry.ffxIndex >= 0 && currentUpscaler != entry.upscaler)
-                config->FfxUpscalerIndex = entry.ffxIndex;
+            {
+                if (api == API::DX12 && entry.upscaler == Upscaler::FFX)
+                    config->FfxUpscalerIndex.set_volatile_value(entry.ffxIndex);
+                else
+                    config->FfxUpscalerIndex = entry.ffxIndex;
+            }
         }
 
         if (noDenoiser(entry.upscaler) && ImGui::IsItemHovered())
@@ -5961,10 +5971,18 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
 
             if (ImGui::BeginCombo("FFX Upscaler", currentName.c_str()))
             {
+                const bool dx12 = currentBackend == Upscaler::FFX && state.api == API::DX12;
+                const bool automatic = dx12 && !config->FfxUpscalerIndex.value_as_chosen().has_value();
+                if (dx12 && ImGui::Selectable("Auto", automatic) && !automatic)
+                {
+                    config->FfxUpscalerIndex = std::optional<int> {};
+                    state.newBackend = currentBackend;
+                    MARK_ALL_BACKENDS_CHANGED();
+                }
                 for (auto n : FfxVersionsNewestFirst(*versions))
                 {
-                    if (ImGui::Selectable(StrFmt("FSR %s##%d", versions->names[n], n).c_str(), ffxIndex == n) &&
-                        ffxIndex != n)
+                    if (ImGui::Selectable(StrFmt("FSR %s##%d", versions->names[n], n).c_str(),
+                                          !automatic && ffxIndex == n) && (automatic || ffxIndex != n))
                     {
                         config->FfxUpscalerIndex = n;
                         state.newBackend = currentBackend;
@@ -6058,10 +6076,8 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
             ImGui::SameLine();
             if (state.currentFsr4Preset.has_value())
                 ImGui::TextDisabled("(Active: %d)", state.currentFsr4Preset.value());
-            else if (FSR4Presets::IsAnyModuleHooked())
-                ImGui::TextColored(StatusWarn(), "(Potential FSR3 fallback)");
             else
-                ImGui::TextDisabled("(Failed to hook)");
+                ImGui::TextDisabled("(Preset not verified)");
 
             // FSR 4 Models of the module running the selected upscaler, only listed when the GPU can run more than one
             HMODULE upscalerModule = nullptr;
@@ -6119,7 +6135,7 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                 if (auto activeModel = FSR4Models::ActiveModel(upscalerModule))
                     ImGui::TextDisabled("(Active: %s)", FSR4Models::Name(*activeModel));
                 else
-                    ImGui::TextColored(StatusWarn(), "(Potential FSR3 fallback)");
+                    ImGui::TextDisabled("(Model not verified)");
             }
         }
 
