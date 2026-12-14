@@ -98,6 +98,7 @@ static int Soak(ID3D12Device* device, ID3D12CommandQueue* queue, ID3D12Fence* ga
             pixel.PlacedFootprint.Footprint = {formats[k], 1, 1, 1, 256};
             texture.pResource = old.tex[k].Get();
             texture.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            texture.SubresourceIndex = 0;
             const auto x = old.w[k]-1, y = old.h[k]-1;
             cmd->CopyTextureRegion(&texture, x, y, 0, &pixel, nullptr);
             D3D12_RESOURCE_BARRIER transition {};
@@ -109,6 +110,9 @@ static int Soak(ID3D12Device* device, ID3D12CommandQueue* queue, ID3D12Fence* ga
             cmd->CopyTextureRegion(&pixel, 0, 0, 0, &texture, &region);
         }
         upload->Unmap(0, nullptr);
+        // Reset reopens the list on every iteration. Both submission paths
+        // require a closed list, including the first ungated copy.
+        CHECK(SUCCEEDED(cmd->Close()));
         const bool gated = n%2==0;
         const UINT64 target = 20ull + 2ull*n;
         ID3D12CommandList* lists[] = {cmd.Get()};
