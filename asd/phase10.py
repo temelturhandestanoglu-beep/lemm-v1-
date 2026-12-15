@@ -38,10 +38,47 @@ def cleanup():
     # Resolve the trusted parent independently while rejecting redirected children.
     require(folder.resolve(strict=True) == ROOT.resolve(strict=True) / name and
             not folder.is_symlink() and not folder.is_junction(), 'not a private directory')
-    invoke(folder, 'remove')
-    require('action=empty apps=0' in invoke(folder, 'empty'), 'registration remained')
+    if (folder / 'separate').exists():
+        remove_owned(folder, 'other-')
+    remove_owned(folder)
     MARK.unlink()
     print('J CLEAN confirmed apps=0')
+
+
+def remove_owned(folder, prefix=''):
+    invoke(folder, prefix+'remove')
+    require('action=empty apps=0' in invoke(folder, prefix+'empty'), 'registration remained')
+
+
+def collisions(folder):
+    # Vary the basename on disk, the declared exe filename and application
+    # name independently. The SODB/PSDBs are kept fixed: these are name
+    # resolution controls only. Never use the altered descriptions at runtime.
+    for mask in range(8):
+        if mask:
+            require('J ADDED' in invoke(folder, 'add'), 'restore baseline')
+        require('J ADDED' in invoke(folder, f'put{mask}'), 'second registration')
+        view = invoke(folder,'scan')
+        found = re.findall(r'J OBS side=([AB]) payload=(full|single)',view)
+        require(len(found) in (1,2), 'unclassified view')
+        print('J MATRIX mask=' + str(mask), 'paths=' + str(len(found)), 'observed=' + str(found))
+        if len(found) == 2:
+            require(found == [('A','full'),('B','single')], 'overlapping components')
+            require('J REMOVED' in invoke(folder,'remove-b'), 'selective removal')
+            require('J VERIFIED explorer=0 mask=7' in invoke(folder,'read'), 'primary changed')
+            print('J RETAINED primary mask=' + str(mask))
+        remove_owned(folder)
+    # Same basename, description and version, now two random user clients.
+    require('J ADDED' in invoke(folder, 'add'), 'restore baseline')
+    (folder/'separate').touch(exist_ok=False)
+    require('action=empty apps=0' in invoke(folder, 'other-empty'), 'second namespace collision')
+    require('J ADDED' in invoke(folder, 'other-put0'), 'second owner')
+    for op in ['read','other-read']:
+        require('J VERIFIED explorer=0 mask=7' in invoke(folder,op), 'owner mapping')
+    remove_owned(folder,'other-')
+    (folder/'separate').unlink()
+    require('J VERIFIED explorer=0 mask=7' in invoke(folder,'read'), 'other removal damaged primary')
+    print('J ISOLATED owners=2 paths=2 files=6 retained=1')
 
 
 def main():
@@ -54,6 +91,7 @@ def main():
         (tree / 'D3D12').mkdir(parents=True)
         for file in ['lab.exe', 'D3D12/D3D12Core.dll']:
             shutil.copyfile(file, tree / file)
+    shutil.copyfile(folder/'B'/'lab.exe', folder/'B'/'alternate.exe')
     for file in DBS:
         shutil.copyfile(file, folder / file)
     def hashes():
@@ -78,10 +116,7 @@ def main():
         require(not failures, failures)
         require('J VERIFIED explorer=0 mask=7' in reports['read'], 'installer view')
         result, unaware = reports['runtime'], reports['unaware']
-        require('J ADDED' in invoke(folder, 'add-b'), 'second registration')
-        require('J DISTINCT paths=2' in invoke(folder, 'pair'), 'path isolation')
-        require('J REMOVED' in invoke(folder, 'remove-b'), 'selective removal')
-        require('J VERIFIED explorer=0 mask=7' in invoke(folder, 'read'), 'primary changed')
+        collisions(folder)
         require(hashes() == before, 'database content changed')
     finally:
         cleanup()

@@ -1,6 +1,6 @@
 // Ephemeral D3DSCR experiment, never linked into a product.
-// The caller is a fresh hosted Windows job. Only one random per-user namespace,
-// two explicit scratch paths and their default components. Never use ClearAllState or a listener.
+// The caller is a fresh hosted Windows job. Only random per-user namespaces,
+// explicit scratch paths and their default components. Never use ClearAllState or a listener.
 struct JClient final : ID3DShaderCacheInstallerClient {
     std::wstring label;
     explicit JClient(std::wstring n) : label(std::move(n)) {}
@@ -178,7 +178,11 @@ int j_test(std::string_view op) {
         j_runtime(files,self,op=="runtime" || op=="unaware",op=="runtime" || op=="control");
         return 0;
     }
-    JClient client(space);
+    // Independent client is a separate control, never a workaround on a user's PC.
+    const bool isolated=op.starts_with("other-");
+    if (isolated) op.remove_prefix(6);
+    JClient client(isolated ? space+L"B" : space);
+    const auto alternatePath=root/L"B"/L"alternate.exe";
     ComPtr<ID3DShaderCacheInstallerFactory> factory;
     j_require("D3D12GetInterface(InstallerFactory)",D3D12GetInterface(CLSID_D3DShaderCacheInstallerFactory,
               IID_PPV_ARGS(&factory)));
@@ -191,14 +195,21 @@ int j_test(std::string_view op) {
         return 0;
     }
     ComPtr<ID3DShaderCacheApplication> a;
-    if (op=="add" || op=="add-b") {
-        const bool alternate=op=="add-b";
-        j_check(count==UINT(alternate),"registration collision");
+    const bool variant=op.size()==4 && op.starts_with("put") && op[3]>='0' && op[3]<='7';
+    if (op=="add" || variant) {
+        const bool alternate=variant;
+        const int mask=variant ? op[3]-'0' : 0;
+        if (mask&1) second.exe=alternatePath;
+        j_check(count==UINT(alternate && !isolated),"registration collision");
         const JFiles& target=alternate ? second : files;
         auto app=c_desc();
         D3D_SHADER_CACHE_APPLICATION_DESC d{};
         d.pExeFilename=app.pExeFilename;
         d.pName=app.pName;
+        if (mask&2) d.pExeFilename=L"alternate.exe";
+        if (mask&4) d.pName=L"AlternateLab";
+        std::printf("J REQUEST scope=%d mask=%d path=%ls exe=%ls name=%ls\n",int(isolated),mask,
+            target.exe.c_str(),d.pExeFilename,d.pName);
         d.pEngineName=app.pEngineName;
         d.Version.Version=app.Version.Version;
         d.EngineVersion.Version=app.EngineVersion.Version;
@@ -219,18 +230,48 @@ int j_test(std::string_view op) {
         j_require("GetApplication",reg->GetApplication(i,IID_PPV_ARGS(&item)));
         const wchar_t* path=nullptr;
         j_require("GetExePath",item->GetExePath(&path));
-        if (j_same(path,files.exe) && !a) a=item;
-        else if (j_same(path,second.exe) && !b) b=item;
+        std::printf("J LIST scope=%d path=%ls\n",int(isolated),path ? path : L"(null)");
+        if (j_same(path,files.exe) && !a && !isolated) a=item;
+        else if ((j_same(path,second.exe) || j_same(path,alternatePath)) && !b) b=item;
         else throw std::runtime_error("unknown or duplicate application");
     }
-    if (op=="read" || op=="pair") {
-        const bool both=op=="pair";
-        j_check(a && bool(b)==both,"unexpected registered paths");
-        files.verify(a.Get(),false);
-        if (both) {
-            second.verify(b.Get(),false);
-            std::puts("J DISTINCT paths=2 same_basename=1 same_identity=1 component_files=6");
-        }
+    if (op=="read") {
+        j_check(count==1 && (isolated ? bool(b) : bool(a)),"unexpected registered paths");
+        if (isolated) second.verify(b.Get(),false);
+        else files.verify(a.Get(),false);
+        return 0;
+    }
+    if (op=="scan") {
+        // Classify what actually survived independently of the path or name
+        // we expected. All six family/file combinations must be coherent.
+        auto inspect_one=[&](ID3DShaderCacheApplication* item,const char* side) {
+            if (!item) return;
+            D3D_SHADER_CACHE_APPLICATION_DESC d{};
+            const wchar_t* path=nullptr;
+            j_require("GetDesc",item->GetDesc(&d));
+            j_require("GetExePath",item->GetExePath(&path));
+            j_check(item->GetComponentCount()==1,"expected exactly one component");
+            ComPtr<ID3DShaderCacheComponent> c;
+            j_require("GetComponent",item->GetComponent(0,IID_PPV_ARGS(&c)));
+            const wchar_t* db=nullptr;
+            j_require("GetStateObjectDatabasePath",c->GetStateObjectDatabasePath(&db));
+            bool full=j_same(db,files.sodb);
+            j_check((full || j_same(db,second.sodb)) && c->GetPrecompiledShaderDatabaseCount()==3,
+                    "wrong component content");
+            auto& stored=full ? files : second;
+            for (UINT i=0;i<3;++i) {
+                const wchar_t* one=nullptr;
+                j_require("Lookup",c->GetPrecompiledCachePath(stored.families[i],&one));
+                j_check(j_same(one,stored.db[i]),"mixed family paths");
+            }
+            j_check(path && d.pExeFilename && d.pName,"missing stored description");
+            std::printf("J OBS side=%s payload=%s path=%ls exe=%ls name=%ls\n",side,full?"full":"single",
+                path,d.pExeFilename,d.pName);
+        };
+        inspect_one(a.Get(),"A");
+        inspect_one(b.Get(),"B");
+        j_check(count>=1,"registration lost");
+        std::printf("J SCAN count=%u a=%d b=%d\n",count,int(bool(a)),int(bool(b)));
         return 0;
     }
     j_check(op=="remove" || op=="remove-b","bad operation");
