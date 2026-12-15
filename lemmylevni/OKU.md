@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.9
+# Lemmylevni 2.1.10
 
 ## Kurulum ve güncelleme
 
@@ -23,6 +23,15 @@
 - **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
 - **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
 - **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.10 değişiklikleri
+
+- Deneysel süreklilik koruması açıkken DX12 FSR girişinde yeni bağlamın hazırlanma süresi ayrı ölçülür. Uyumlu dikey geçişte yalnızca o karedeki hazırlık süresi hesaba katılır. Oyunun kare süresi uzadıysa, son GPU ölçümleri güvenli değilse veya kaynaklar değiştiyse normal yol korunur. Günlükteki `NR continuity: selected` satırı seçimi, `enter` ve `bypass` satırları geçiş kararını gösterir.
+- Uygun 8 bit eski oyunlarda, bellek ve ayrı derleme kuyruğu yeterliyse yeni Foveation ayarı hazırlanırken önceki ağ güncel görüntüleri işler. Hazırlık sırasında eski bir kareyi tekrar göstermez.
+- Streamline üzerinden XeFG kullanırken eksik ve geç gelen kare işaretleri için kaynak kontrolleri eklendi. Gecikme, VSync, kuyruk ve çarpan ayarları değişmedi.
+- Siyah seviyesi koruması tam siyah alanlarda tek tonluk kalıntıyı temizler. Parlak bölge ve renk koruması, zamansal filtre veya renk geçişi yumuşatma ile birlikte kullanıldığında özgün renk yönünü dikkate alır.
+- Türkçe menüde kalan İngilizce etiket, açıklama ve durum metinleri düzeltildi. Aynı giriş uyarısı, durum değişmedikçe sürekli yazılmaz.
+- Bu sürüm henüz fiziksel ekran kartında oyun içinde doğrulanmadı.
 
 ## 2.1.9 değişiklikleri
 

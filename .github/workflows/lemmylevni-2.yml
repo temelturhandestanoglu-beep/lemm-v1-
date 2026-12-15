@@ -30,6 +30,15 @@ jobs:
         run: |
           g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_guard.cpp -o "$RUNNER_TEMP/guard"
           "$RUNNER_TEMP/guard"
+      - name: 2.1.10 NR transitions, XeFG frame tokens and menu regressions
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -no-pie -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/exodus210.cpp -o "$RUNNER_TEMP/exodus"
+          "$RUNNER_TEMP/exodus"
+          python3 -B tests/lemmylevni2/foveation210.py
+          SANITIZE=1 python3 -B tests/lemmylevni2/streamline_cronos.py
+          python3 -B tests/lemmylevni2/input_health.py
+          python3 -B tests/lemmylevni2/menu_tr210.py
       - name: Menu, preferences, history and device-loss tests
         run: |
           python3 -B tests/lemmylevni2/case218.py
@@ -305,6 +314,7 @@ jobs:
           git fetch -q --no-tags --depth 1 origin "$previous"
           git show "$previous":OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-218.h
           python -X utf8 -I -B arastirma/renk/sahne/shadow219.py before-218.h
+          python -X utf8 -I -B arastirma/renk/sahne/sdr210.py
       - name: Olcekleyici, kodlama ve geciken kare birlesimleri
         shell: cmd
         run: cl /nologo /std:c++20 /W4 /WX /O2 /EHsc arastirma\renk\sahne\routes.cpp && routes.exe
@@ -380,19 +390,19 @@ jobs:
         if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.9-lemmylevni -Name Lemmylevni-2.1.9
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.10-lemmylevni -Name Lemmylevni-2.1.10
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.9.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.10.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.9.zip
+            dist/Lemmylevni-2.1.10.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -414,8 +424,8 @@ jobs:
       ONCEKI_ZIP: Lemmylevni-2.1.9-Tam-Kurulum.zip
       ONCEKI_SHA: 742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced
       ONCEKI_SURUM: 2.1.9-lemmylevni
-      YENI_SURUM: 2.1.9-lemmylevni
-      AD: Lemmylevni-2.1.9
+      YENI_SURUM: 2.1.10-lemmylevni
+      AD: Lemmylevni-2.1.10
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4

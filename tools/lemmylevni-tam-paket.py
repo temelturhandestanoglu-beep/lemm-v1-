@@ -221,6 +221,14 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             previous = target if target in a else n
             if previous in a and target in b:
                 was = old.read(previous).replace(f'Lemmylevni {short_old} '.encode(), f'Lemmylevni {short_new} '.encode())
+                # The single launcher and its menu also print the version at end of title or inside quotes.
+                # Match just these two literal banners. All executable statements still compare byte for byte.
+                if n == 'KUR.bat':
+                    was = re.sub(rb'(?m)^title Lemmylevni ' + re.escape(short_old.encode()) + rb'(?=\r?$)',
+                                 b'title Lemmylevni ' + short_new.encode(), was)
+                elif n == 'Kur.ps1':
+                    was = was.replace(f"Yaz 'Lemmylevni {short_old}' 'Cyan'".encode(),
+                                      f"Yaz 'Lemmylevni {short_new}' 'Cyan'".encode())
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(target):
