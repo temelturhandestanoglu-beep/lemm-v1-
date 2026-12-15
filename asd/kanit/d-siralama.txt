@@ -1,0 +1,54 @@
+15 Aralık 2026 · Yerel Python 3.12 deneyi · asd/ çalışma dizini
+Buradaki v0, p0 ve root gibi işaretler yalnız yerel biçim testine aittir.
+DXIL, D3D12, GPU veya AMD derleme ölçümü yoktur. Windows ölçümleri ayrı.
+
+PYTHONDONTWRITEBYTECODE=1 python - <<'PY'
+from ue_fixture import fixture
+from ue_translate import translate
+from ue28 import parse
+from random import Random
+from hashlib import sha1,sha256
+from struct import unpack_from
+def split(batch):
+    n,=unpack_from('<I',batch)
+    off=4
+    data=[]
+    for _ in range(n):
+        length,=unpack_from('<I',batch,off)
+        off+=4
+        data.append(sha256(batch[off:off+length]).digest())
+        off+=length
+    assert off==len(batch) and len(set(data))==n
+    return set(data)
+def trial(count):
+    pairs=[(f'v{i}'.encode(),f'p{i}'.encode()) for i in range(8)]
+    catalog={sha1(x).digest():(stage,x,b'root') for pair in pairs for x,stage in zip(pair,('vs','ps'))}
+    universe=[(i,v) for i in range(8) for v in range(16)]
+    n,m,k=0,0,0
+    for seed in range(count):
+        rng=Random(seed)
+        rows=rng.sample(universe,1+seed%128)
+        a,_=fixture(rows,pairs,2*seed)
+        b,_=fixture(rows,pairs,2*seed+1)
+        expect={(sha1(pairs[i][0]).digest(),sha1(pairs[i][1]).digest(),v) for i,v in rows}
+        assert all({(x.vs,x.ps,x.perm) for x in parse(blob)}==expect for blob in (a,b))
+        n+=len(rows)
+        sets={}
+        for p in ('24','32','both'):
+            l,r=[split(translate(x,catalog,p,192)[0]) for x in (a,b)]
+            assert l==r
+            sets[p]=l
+            m+=len(l)+len(r)
+        assert sets['both']==sets['24']|sets['32']
+        assert len(sets['both'])==len(rows)+sum(v>=8 for i,v in rows)
+        if len(sets['both'])>1:
+            try: translate(a,catalog,'both',len(sets['both'])-1)
+            except ValueError as e: assert str(e)=='candidate limit exceeded'
+            else: raise AssertionError('over budget')
+            k+=1
+    print('seeds',count,'rows',n,'batches',6*count,'records',m,'budget_rejections',k)
+trial(256)
+PY
+
+seeds 256 rows 16512 batches 1536 records 115552 budget_rejections 255
+exit 0

@@ -1,0 +1,2761 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49630402903
+commit 5cb70eb0bcfb7b99b77114c3e8fc0dc84ac0e66c
+ASD • windows-2025 • CI deney adımları. Zaman damgaları, ANSI renkleri, boş satırlar ve runner bakım adımları çıkarıldı.
+##[group]Operating System
+Microsoft Windows Server 2025
+10.0.26100
+Datacenter
+##[group]Runner Image
+Image: windows-2025-vs2026
+Version: 20261213.340.1
+Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+
+Get-CimInstance Win32_Processor | Format-List Name
+Get-CimInstance Win32_Processor | Format-List Name
+Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,BuildNumber
+Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion
+New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\asd" | Out-Null
+Set-Location "$env:RUNNER_TEMP\asd"
+python -u "$env:GITHUB_WORKSPACE\asd\packages.py"
+Name : AMD EPYC 7763 64-Core Processor
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+Windows-2025Server-10.0.26100-SP0 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+build/native/bin/x64/D3D12Core.dll 156098a8827828f378fc62d1a148b44cd062429e7dec14f109540f7b5b2048df
+LICENSE-CODE.txt 903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c
+LICENSE.txt c30b054818f141f016901bbb6260069bed3bdb0ee30bbad52f389258ec1a50af
+build/native/bin/x64/d3d12SDKLayers.dll c88965578df1e99c12beb178c77aee0c0359c85f0f50e506cb08afe12ec10cdd
+build/native/bin/x64/D3D12StateObjectCompiler.dll adf712dbc25bedd5340a7ac03d984296b212520b6e4a56c866fa8587bec76f70
+build/native/bin/x64/D3D12StateObjectCompiler.exe 71bf5c893d4fd06bbd66c4a20b38af3568ef2aabcb6ec9e7cc243d02c8978f8b
+build/native/bin/x64/d3dconfig.exe 552551566935a0fe9494207836c3e2ffaf576fcb085e85362b216851d08d03a1
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+LICENSE.txt 9d07d84589e64d6261c7ac8dcec914c913c2d5ca3c1d373de1f2db476a7046ad
+build/native/bin/x64/amdxc_compiler.dll 82a67041146748747bce7e4872b5b0b6ecf7896a20ce8e5b2191c204cc31791a
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+LICENSE.txt 9d07d84589e64d6261c7ac8dcec914c913c2d5ca3c1d373de1f2db476a7046ad
+build/native/bin/x64/amdxc_compiler.dll 711dadcd2fddc78cb4a5b518ee07e73d403a74d0f4c8ec3916ab16c432203bfd
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --adapters
+Available Adapters for replay by Index:
+0:
+	Description: Microsoft Basic Render Driver
+	Adapter GUID: {71BD8DFD-F413-11F1-8AB9-806E6F6E6963}
+	D3D12 UserMode Driver:
+		D3D12 Supported: <Supported>
+		Version: <Not Found>
+		Name: <Not Found>
+		NameWow: <Not Found>
+		Compiler: <Not Found>
+		CompilerWow: <Not Found>
+	ABI Support:
+		Feature Supported: <Not Supported>
+		Adapter Family:
+		MinimumABISupportVersion: 0
+		MaximumABISupportVersion: 0
+		CompilerVersion: 0.0.0.0
+		ApplicationProfileVersion:  Application Desc was not provided.
+1:
+	Description: Microsoft Basic Render Driver
+	Adapter GUID: {71BD8DEF-F413-11F1-8AB9-806E6F6E6963}
+	D3D12 UserMode Driver:
+		D3D12 Supported: <Supported>
+		Version: <Not Found>
+		Name: <Not Found>
+		NameWow: <Not Found>
+		Compiler: <Not Found>
+		CompilerWow: <Not Found>
+	ABI Support:
+		Feature Supported: <Not Supported>
+		Adapter Family:
+		MinimumABISupportVersion: 0
+		MaximumABISupportVersion: 0
+		CompilerVersion: 0.0.0.0
+		ApplicationProfileVersion:  Application Desc was not provided.
+rc=0 seconds=0.1418
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll
+Available Adapter Families for compile by Index:
+0:
+	Adapter Family: AMD_NAVI31:gfx1100
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+1:
+	Adapter Family: AMD_NAVI32:gfx1101
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+2:
+	Adapter Family: AMD_NAVI33:gfx1102
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+3:
+	Adapter Family: AMD_STRIX1:gfx1150
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+4:
+	Adapter Family: AMD_PHOENIX1:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+5:
+	Adapter Family: AMD_PHOENIX2:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+6:
+	Adapter Family: AMD_HAWKPOINT1:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+7:
+	Adapter Family: AMD_HAWKPOINT2:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+8:
+	Adapter Family: AMD_STRIX_HALO:gfx1151
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+9:
+	Adapter Family: AMD_KRACKAN1:gfx1152
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+10:
+	Adapter Family: AMD_KRACKAN2:gfx1153
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+11:
+	Adapter Family: AMD_NAVI44:gfx1200
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+12:
+	Adapter Family: AMD_NAVI48:gfx1201
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+13:
+	Adapter Family: AMD_GORGON_POINT1:gfx1150
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+14:
+	Adapter Family: AMD_GORGON_POINT2:gfx1152
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+15:
+	Adapter Family: AMD_GORGON_HALO:gfx1151
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+rc=0 seconds=0.1223
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll
+Available Adapter Families for compile by Index:
+0:
+	Adapter Family: AMD_NAVI10:gfx1010
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+1:
+	Adapter Family: AMD_NAVI12:gfx1011
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+2:
+	Adapter Family: AMD_NAVI14:gfx1012
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+3:
+	Adapter Family: AMD_NAVI21:gfx1030
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+4:
+	Adapter Family: AMD_NAVI22:gfx1031
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+5:
+	Adapter Family: AMD_NAVI23:gfx1032
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+6:
+	Adapter Family: AMD_NAVI24:gfx1034
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+7:
+	Adapter Family: AMD_VANGOGH:gfx1033
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+rc=0 seconds=0.0731
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe --help
+D3D12 State Object Compiler
+D3D12StateObjectCompiler.exe [OPTIONS] SUBCOMMANDS
+OPTIONS:
+  -h, --help                            Print this help message and exit
+Commands:
+  compile                               Compile a State Object Database(SODB) into a Precompiled Shader Database(PSDB).
+  replay                                Replay a State Object Database(SODB) to the D3D12 device on the target adapter.
+  list                                  List all adapter families from a plugin and/or installed adapters.
+  merge-sodb                            Update a State Object Database(SODB) by merging in one or more additional SODBs.
+  set-identity                          Update a State Object Database(SODB) with a new application description.
+  get-identity                          Read the application description from a State Object Database (SODB).
+  checkpoint-db                         Checkpoint a database, merging the WAL into the main database file.
+  register                              Register an application.
+  list-registrations                    List all registered applications.
+  clear-registrations                   Clear all installer state.
+rc=0 seconds=0.0121
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --help
+Compile a State Object Database(SODB) into a Precompiled Shader Database(PSDB).
+D3D12StateObjectCompiler.exe compile [OPTIONS] sodb output
+POSITIONALS:
+  sodb <file>                           Input State Object Database.
+  output <string>                       Output Precompiled Shader Database for object code and compiler metadata.
+OPTIONS:
+  -h, --help                            Print this help message and exit
+      --show-info-queue                 Show ID3D12InfoQueue messages.
+      --key <string> [""]               Compile only a single state object by specifying the key in the SODB.
+      --single-threaded                 Run single-threaded.
+      --max-threads <uint>              Maximum number of threads to use, per process. 0 uses a default: the
+                                        single-process default when running alone, or an even share of the machine when
+                                        --processes splits the work.
+      --priority <string> [normal]      Set Process Priority. Allowed values: normal, below, idle.
+      --psos, --no-psos                 Include PSOs in compilation.
+      --state-objects, --no-state-objects
+                                        Include state objects (collections, raytracing, executable) in compilation.
+      --add-to-state-objects, --no-add-to-state-objects
+                                        Include state object additions in compilation.
+      --pdb <string> [""]               Output Precompiled Shader Database for shader PDBs.
+      --perf <string> [""]              Output Precompiled Shader Database for hardware-sepecific performance
+                                        information.
+Multi-Process:
+      --processes <uint> [1]            Split the work across this many shard processes instead of threads in one
+                                        process. 0 selects a count automatically. Useful when the per-process compiler
+                                        does not scale within a process.
+      --shard-log-dir <string>          Write each shard's output to its own log file in this directory. Without it,
+                                        shards write to this process's stdout and stderr.
+      --keep-shard-logs TEXT:{all,failed} [failed]  Needs: --shard-log-dir
+                                        Which shard logs to keep once the work finishes.
+Compiler Plugin (Choose 1):
+      --plugin <file>                   Hardware-specific compiler plugin to use.
+      --adapter <uint>                  Use a local adapter's compiler plugin
+Compiler Target:
+      --adapter-family <string>         Specify Adapter Family by name or index.
+      --abi <uint> [0]                  ABI version of the adapter family to target. Default[0]: use the latest ABI.
+Application Desc:
+      --name <string>                   Application Name
+      --exe-filename <string>           Application Exe Filename
+      --app-version <string> [0x0]      Application Version
+      --engine <string>                 Game Engine
+      --engine-version <string> [0x0]   Game Engine Version
+rc=0 seconds=0.0117
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device --help
+device
+----------------
+device auto-debug-name[=(app-controlled|forced-off|forced-on|force-off|force-on)]  # D3D12 Only
+device background-thread-count[=(<integer>)]  # D3D12 Only. e.g. background-thread-count=16 (0 = runtime default: clamp(hardware_concurrency() / 2, 2, 16))
+device dump-file-driver-options[=(<integer>)]  # D3D12 Only. e.g. dump-file-driver-options=65 (65 = 0x41 = D3D12_DUMP_FILE_DRIVER_OPTION_NO_OVERHEAD | D3D12_DUMP_FILE_DRIVER_OPTION_EVENT_MARKERS)
+device dump-file-logging[=(true|false)]  # D3D12 Only
+device enable-pso-db[=(true|false)]  # D3D12 Only
+device feature-level-limit[=(none|9_1|9_2|9_3|10_0|10_1|11_0|11_1|12_0|12_1|12_2)]  # D3D11 Only
+device force-async-commands-fallback[=(true|false)]  # D3D12 Only
+device force-d3d11on12[=(true|false)]  # D3D11 Only
+device force-driver-retail-annotations[=(true|false)]  # D3D12 Only
+device force-warp[=(true|false)]
+device foreground-thread-count[=(<integer>)]  # D3D12 Only. e.g. foreground-thread-count=16 (0 = runtime default: max(background-thread-count, hardware_concurrency() / 2))
+device no-feature-level-upgrade[=(true|false)]  # D3D11 Only
+device precompiled-db-path[=()]  # D3D12 Only
+device precompiled-db-registration-override[=(true|false)]  # D3D12 Only
+device pso-db-journal-mode[=(wal|default)]  # D3D12 Only
+device pso-db-path[=()]  # D3D12 Only
+device retain-dump-file[=(true|false)]  # D3D12 Only
+rc=0 seconds=0.0240
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe 3c1d8f3aa0d1c970732f14d61d3a4b5dfa8ca4b7c81d567643f39f6cef412010
+
+[A1–C5 için tam Windows iş günlüğüne bakın.]
+
+##[group]Run call asd\build.cmd p4
+call asd\build.cmd p4
+D:\a\lemm-v1-\lemm-v1->setlocal
+D:\a\lemm-v1-\lemm-v1->set "VSWHERE=C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+D:\a\lemm-v1-\lemm-v1->for /F "delims=" %i in ('"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do set "VS=%i"
+D:\a\lemm-v1-\lemm-v1->set "VS=C:\Program Files\Microsoft Visual Studio\18\Enterprise"
+D:\a\lemm-v1-\lemm-v1->if not defined VS exit /b 1
+D:\a\lemm-v1-\lemm-v1->call "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37032 for x64
+Copyright (C) Microsoft Corporation.  All rights reserved.
+lab.cpp
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(111): warning C4324: '`anonymous-namespace'::Stream::add::Item': structure was padded due to alignment specifier
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(111): note: the template instantiation context (the oldest one first) is
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(138): note: see reference to function template instantiation or specialization 'void `anonymous-namespace'::Stream::add<D3D12_BLEND_DESC>(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE,const T &)' being compiled
+        with
+        [
+            T=D3D12_BLEND_DESC
+        ]
+Microsoft (R) Incremental Linker Version 14.52.37032.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+/out:lab.exe
+lab.obj
+   Creating library lab.lib and object lab.exp
+##[group]Run Set-Location "$env:RUNNER_TEMP\asd"
+Set-Location "$env:RUNNER_TEMP\asd"
+python -u "$env:GITHUB_WORKSPACE\asd\phase4.py"
+D START
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\d-vs0.bin shaders\d-vs0.hlsl
+rc=0 seconds=0.0262 bytes=3684 sha256=019592a4c0078cfd333494299374997d8972edb1daae556847d9abd24f3739cc
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\d0.rs shaders\d-vs0.bin
+rc=0 seconds=0.0127 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\d-ps0.bin shaders\d-ps0.hlsl
+rc=0 seconds=0.0399 bytes=3356 sha256=ccaa8113f52a8be32f81aebfbb95bc096fe88d28e37ef8c18f753ec1bc762daf
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\d-vs1.bin shaders\d-vs1.hlsl
+rc=0 seconds=0.0197 bytes=3684 sha256=2d6e8885d14195845375e15fbfcdc7ef99cc6b8f4824d70e6406302da4108b30
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\d1.rs shaders\d-vs1.bin
+rc=0 seconds=0.0121 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\d-ps1.bin shaders\d-ps1.hlsl
+rc=0 seconds=0.0200 bytes=3356 sha256=1ac7d322230602b3c0d09bba494cecca48e06764c15ff8554d807db78815a8a5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\d-vs2.bin shaders\d-vs2.hlsl
+rc=0 seconds=0.0196 bytes=3684 sha256=a6d318b06aebdaa2d07e5ebef77925a414bf06a5a505453d2a9d1c7972d55391
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\d2.rs shaders\d-vs2.bin
+rc=0 seconds=0.0124 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\d-ps2.bin shaders\d-ps2.hlsl
+rc=0 seconds=0.0200 bytes=3356 sha256=e52ae89041e98a86c970301e26aa871143420cdda91d868e6f96439aec6aab37
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\d-vs3.bin shaders\d-vs3.hlsl
+rc=0 seconds=0.0203 bytes=3684 sha256=e4fab1a814656431e3a3d4243c8ebe1bc7ccd39191d5f85f207945b5f998df18
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\d3.rs shaders\d-vs3.bin
+rc=0 seconds=0.0119 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\d-ps3.bin shaders\d-ps3.hlsl
+rc=0 seconds=0.0192 bytes=3356 sha256=71f0719fc55d83412dd44b03d50614d3a0e6a3c3cb43c8ab6664552812588925
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\d-vs4.bin shaders\d-vs4.hlsl
+rc=0 seconds=0.0192 bytes=3684 sha256=25be746821fce77051374edde1204c6e6b2ae263e500d961e783178d8ed9a2af
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\d4.rs shaders\d-vs4.bin
+rc=0 seconds=0.0119 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\d-ps4.bin shaders\d-ps4.hlsl
+rc=0 seconds=0.0195 bytes=3356 sha256=8c3687187fadd4cb476e8c25ccf278df10b9011652c0aab004e7f16f13afba6b
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\d-vs5.bin shaders\d-vs5.hlsl
+rc=0 seconds=0.0202 bytes=3684 sha256=9f677e580893994cd45f0c5b4f14d21147f4a284aca29c7235d390fd078d7014
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\d5.rs shaders\d-vs5.bin
+rc=0 seconds=0.0124 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\d-ps5.bin shaders\d-ps5.hlsl
+rc=0 seconds=0.0199 bytes=3356 sha256=07da17edc0fe4cc2f20537e6773e0c2310c2780559d4d2e34990b6a5064b3c9c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\d-vs6.bin shaders\d-vs6.hlsl
+rc=0 seconds=0.0198 bytes=3684 sha256=6e02c06d544f438f6207bfd713021b308979aafbb9833d44ae543717f247ab4b
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\d6.rs shaders\d-vs6.bin
+rc=0 seconds=0.0119 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\d-ps6.bin shaders\d-ps6.hlsl
+rc=0 seconds=0.0193 bytes=3356 sha256=ceb77957ada49aad25c9c8fb24f386503c771dd1983b7255d328f99790fe35c4
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\d-vs7.bin shaders\d-vs7.hlsl
+rc=0 seconds=0.0193 bytes=3684 sha256=476d3835a63385987d625ed8789c0e133e6cb3e8b1148455d3630e4af4974393
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\d7.rs shaders\d-vs7.bin
+rc=0 seconds=0.0121 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\d-ps7.bin shaders\d-ps7.hlsl
+rc=0 seconds=0.0197 bytes=3356 sha256=7a98321812315a5b9ecf851c500be7580753f7e95110c3efaaec13c2c6bd9180
+UE v28 synthetic vs=8 ps=8 distinctDXIL=16 distinctRoots=1 extractedRoots=8
+D CONTROLS truncated=601 rejected_bits=4776 opaque_key_bits=32
+D CONTROLS rejected duplicate-key body-overlap
+D REJECT wrong-stage missing, changed, or wrong stage
+D REJECT missing-shader missing, changed, or wrong stage
+D REJECT changed-shader missing, changed, or wrong stage
+D REJECT different-root root mismatch
+D REJECT unknown-policy unsupported policy or input budget
+D REJECT candidate-limit candidate limit exceeded
+D REJECT duplicate-logical duplicate logical pipeline
+D REJECT too-large unsupported policy or input budget
+D CONTROLS opaque key relabel leaves batch byte-identical
+FILE d-a.cache 16938 456e0d5ec95fe2e4afc068ca24212f057095a22d2ef1cad83885c39f7af9ce6d
+D FIXTURE a count=32 depth=16
+FILE d-b.cache 16938 7ca21402bd1114f7ebcefe9ad42a2266dd67a9f988b5613485edd786da49e3c4
+D FIXTURE b count=32 depth=16
+FILE d-r.cache 25370 1b17ef07974cc074701dbefb56e6761d69d7d5e112349a1b53e8aa4da4b586bf
+D FIXTURE r count=48 depth=26
+GET https://raw.githubusercontent.com/BlueHeisenberg/SCSKiller/70aa79d9222f8a2c659872a5df1ff519d2ae9674/src/SCSKiller.Core/Unreal/StablePipelineCache.cs
+SCSKiller StablePipelineCache.cs 7551 SHA256 cce91dda3e19e3a09346ce96b4d1be0acca32c6ca0c7a142bb231acf8d4a87a5
+SCSKiller 1.4.10 Copyright (C) 2026 The SCSKiller authors GPL-3.0-or-later
+dotnet --list-sdks
+Selected installed SDK 10.0.405
+dotnet restore StableTest.csproj --configfile NuGet.Config --no-cache
+  Determining projects to restore...
+  Restored D:\a\_temp\asd\stable-reader-nu3rya93\StableTest.csproj (in 82 ms).
+dotnet build StableTest.csproj -c Release --no-restore --disable-build-servers
+  StableTest -> D:\a\_temp\asd\stable-reader-nu3rya93\bin\Release\net10.0\StableTest.dll
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:02.88
+dotnet bin/Release/net10.0/StableTest.dll D:\a\_temp\asd d
+D SCSKiller a rows=32 matched_order_layouts=16 reversed_order_null=16
+D SCSKiller b rows=32 matched_order_layouts=16 reversed_order_null=16
+D SCSKiller r rows=48 matched_order_layouts=24 reversed_order_null=24
+Stable cache reader temporary source and build removed
+CUE4Parse contributors, Apache-2.0, unmodified PSO reader and RHI enums
+GET https://raw.githubusercontent.com/FabianFG/CUE4Parse/cdfa8a2d2cb351331b017f15e0deeca53dc6ea6f/CUE4Parse/UE4/Shaders/PSOPipelineCache/FPipelineCacheFileFormatPSO.cs
+CUE4Parse Shaders/PSOPipelineCache/FPipelineCacheFileFormatPSO.cs 11468 SHA256 41258b6d6484160f5b2536c599c40e1f4b3fcfe7c7ac17f5e48d175adcf0665c
+GET https://raw.githubusercontent.com/FabianFG/CUE4Parse/cdfa8a2d2cb351331b017f15e0deeca53dc6ea6f/CUE4Parse/UE4/Objects/Core/RHI/RHIDefenitions.cs
+CUE4Parse Objects/Core/RHI/RHIDefenitions.cs 6752 SHA256 864ce9a4e389689d33edf7060ecbad8a1fea875aaa75b0eff93e17280990245a
+dotnet --list-sdks
+Selected installed SDK 10.0.405
+dotnet restore CueCheck.csproj --configfile NuGet.Config --no-cache
+  Determining projects to restore...
+  Restored D:\a\_temp\asd\cue-reader-oqaavon_\CueCheck.csproj (in 80 ms).
+dotnet build CueCheck.csproj -c Release --no-restore --disable-build-servers
+  CueCheck -> D:\a\_temp\asd\cue-reader-oqaavon_\bin\Release\net10.0\CueCheck.dll
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:02.77
+dotnet bin/Release/net10.0/CueCheck.dll D:\a\_temp\asd
+D CUE4Parse d-a bodies=32 bytes_each=393 truncated_rejected=1
+D CUE4Parse d-b bodies=32 bytes_each=393 truncated_rejected=1
+D CUE4Parse d-r bodies=48 bytes_each=393 truncated_rejected=1
+CUE4Parse temporary source and build removed
+D CROSSCHECK bodies=112 fields=448 OK
+$ D:\a\_temp\asd\lab.exe d-import d-a-24.batch d-a-24.sodb
+[Başarılı 32 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=32
+rc=0 seconds=0.0697
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-a-24.sodb
+Checkpoint succeeded: d-a-24.sodb
+rc=0 seconds=0.0185
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-a-24.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0176
+FILE d-a-24.sodb 503808 eaf8085e2c1b399b465d08dfe8cdc910d4b2ea220335e0c0d170016a0f0fb42a
+ROWS d-a-24.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 32, 'input_layout_to_input_element_associations': 4, 'groups': 32, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-a-24-read.sodb
+database pso=32 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=32 read=32 created=32 failed=0
+rc=0 seconds=0.0534
+D WARP d-a-24 created=32 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-a-24.sodb d-a-24-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 8 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1153
+FILE d-a-24-RDNA4.psdb 315392 396116816e9bb75c1085036a99c7e05ddd6e89677e75db6ae0998c5d8c03f488
+ROWS d-a-24-RDNA4.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-24-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-24 RDNA4 in=32 keys=32 bytes=315392 seconds=0.1153
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-a-24.sodb d-a-24-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 7 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1231
+FILE d-a-24-RDNA3.psdb 335872 33c13e8a25539213f735d07f22d0ff4b1679be1d231ab518314403aca095943f
+ROWS d-a-24-RDNA3.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-24-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-24 RDNA3 in=32 keys=32 bytes=335872 seconds=0.1231
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-a-24.sodb d-a-24-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 6 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1433
+FILE d-a-24-RDNA2.psdb 380928 a56e0f72b8be424a3e20e8485585999475cd9fead5e9879eb765d9d25985787e
+ROWS d-a-24-RDNA2.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-24-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-24 RDNA2 in=32 keys=32 bytes=380928 seconds=0.1433
+$ D:\a\_temp\asd\lab.exe d-import d-a-32.batch d-a-32.sodb
+[Başarılı 32 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=32
+rc=0 seconds=0.0695
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-a-32.sodb
+Checkpoint succeeded: d-a-32.sodb
+rc=0 seconds=0.0193
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-a-32.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0180
+FILE d-a-32.sodb 503808 e5254e2fea337197a978b3ab509a33456d973767ab1d979e5feaba7fe1e3f32d
+ROWS d-a-32.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 32, 'input_layout_to_input_element_associations': 4, 'groups': 32, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-a-32-read.sodb
+database pso=32 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=32 read=32 created=32 failed=0
+rc=0 seconds=0.0552
+D WARP d-a-32 created=32 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-a-32.sodb d-a-32-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 5 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1130
+FILE d-a-32-RDNA4.psdb 315392 c4e9b9db3cdd23b54d58824717bc19581bab93e0b076b9e9adbf339212c37e5c
+ROWS d-a-32-RDNA4.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-32-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-32 RDNA4 in=32 keys=32 bytes=315392 seconds=0.1130
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-a-32.sodb d-a-32-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1244
+FILE d-a-32-RDNA3.psdb 335872 9f57617b7045abaf403ae88f18135bae6859c23760c88ba2969c5dcf0f623057
+ROWS d-a-32-RDNA3.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-32-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-32 RDNA3 in=32 keys=32 bytes=335872 seconds=0.1244
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-a-32.sodb d-a-32-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1390
+FILE d-a-32-RDNA2.psdb 380928 13439ea5fdbd906ef792d76791cf8bb7504aa6d2ce26aa06dcd8456f22937173
+ROWS d-a-32-RDNA2.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-32-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-32 RDNA2 in=32 keys=32 bytes=380928 seconds=0.1390
+$ D:\a\_temp\asd\lab.exe d-import d-a-both.batch d-a-both.sodb
+[Başarılı 48 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=48
+rc=0 seconds=0.0786
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-a-both.sodb
+Checkpoint succeeded: d-a-both.sodb
+rc=0 seconds=0.0191
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-a-both.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0178
+FILE d-a-both.sodb 507904 544f3b75234cf8ebe8b9b2b48e7189d97474b0ddb8cac5e0d405bbd18e2d332f
+ROWS d-a-both.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 48, 'input_layout_to_input_element_associations': 4, 'groups': 48, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-a-both-read.sodb
+database pso=48 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=48 read=48 created=48 failed=0
+rc=0 seconds=0.0644
+D WARP d-a-both created=48 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-a-both.sodb d-a-both-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1170
+FILE d-a-both-RDNA4.psdb 315392 d5f6fe3db531cbe58c94511220a5bfb8a63c376aa3f2935fced4c0caeab286f0
+ROWS d-a-both-RDNA4.psdb {'keys': 32, 'vals': 64, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-both-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-both RDNA4 in=48 keys=32 bytes=315392 seconds=0.1170
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-a-both.sodb d-a-both-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 5 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1234
+FILE d-a-both-RDNA3.psdb 335872 9c6d2e5555007dc2b0f89a6c4c7e25007d922ee4a4e8e9963fb902ab65d24926
+ROWS d-a-both-RDNA3.psdb {'keys': 32, 'vals': 64, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-both-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-both RDNA3 in=48 keys=32 bytes=335872 seconds=0.1234
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-a-both.sodb d-a-both-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 5 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1525
+FILE d-a-both-RDNA2.psdb 380928 da63d3d509de0286f3e0dd47eceb8b0f5c5c3cbcdb12d57782bb53b0661accb8
+ROWS d-a-both-RDNA2.psdb {'keys': 32, 'vals': 64, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-both-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-both RDNA2 in=48 keys=32 bytes=380928 seconds=0.1525
+$ D:\a\_temp\asd\lab.exe d-import d-b-24.batch d-b-24.sodb
+[Başarılı 32 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=32
+rc=0 seconds=0.0674
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-b-24.sodb
+Checkpoint succeeded: d-b-24.sodb
+rc=0 seconds=0.0192
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-b-24.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0182
+FILE d-b-24.sodb 503808 b54641eb91b490d7d5c00c00681b91da8f60a088b2fb378156b21921c7cbfe59
+ROWS d-b-24.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 32, 'input_layout_to_input_element_associations': 4, 'groups': 32, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-b-24-read.sodb
+database pso=32 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=32 read=32 created=32 failed=0
+rc=0 seconds=0.0540
+D WARP d-b-24 created=32 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-b-24.sodb d-b-24-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 5 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1183
+FILE d-b-24-RDNA4.psdb 315392 64e48da1bdbc5c649ece90a68d33c02f0664b017e53a9fd50f6e095914007661
+ROWS d-b-24-RDNA4.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-24-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-24 RDNA4 in=32 keys=32 bytes=315392 seconds=0.1183
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-b-24.sodb d-b-24-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 1 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1214
+FILE d-b-24-RDNA3.psdb 335872 c3d607078e89d77efa0a9140e655304adf7a7efaa2396b8c7d1c8828db8df612
+ROWS d-b-24-RDNA3.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-24-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-24 RDNA3 in=32 keys=32 bytes=335872 seconds=0.1214
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-b-24.sodb d-b-24-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1442
+FILE d-b-24-RDNA2.psdb 380928 95e7099ca36342a4c008bca7fdf12a8449e9bd94bcea7db315c73b0dd3e7de7d
+ROWS d-b-24-RDNA2.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-24-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-24 RDNA2 in=32 keys=32 bytes=380928 seconds=0.1442
+$ D:\a\_temp\asd\lab.exe d-import d-b-32.batch d-b-32.sodb
+[Başarılı 32 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=32
+rc=0 seconds=0.0685
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-b-32.sodb
+Checkpoint succeeded: d-b-32.sodb
+rc=0 seconds=0.0183
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-b-32.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0175
+FILE d-b-32.sodb 503808 3886949916bb5f488240c1086469df0e62f9f865f489e7b0a52f2415e133b999
+ROWS d-b-32.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 32, 'input_layout_to_input_element_associations': 4, 'groups': 32, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-b-32-read.sodb
+database pso=32 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=32 read=32 created=32 failed=0
+rc=0 seconds=0.0541
+D WARP d-b-32 created=32 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-b-32.sodb d-b-32-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1225
+FILE d-b-32-RDNA4.psdb 315392 384353090c82b1320e39a7594c643ebb6a271eb34751201692df996fd76b7ec4
+ROWS d-b-32-RDNA4.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-32-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-32 RDNA4 in=32 keys=32 bytes=315392 seconds=0.1225
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-b-32.sodb d-b-32-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 7 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1160
+FILE d-b-32-RDNA3.psdb 335872 0e61533aab7e481e9b9449b8095a05c843602ead3333f68582e14219235e6724
+ROWS d-b-32-RDNA3.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-32-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-32 RDNA3 in=32 keys=32 bytes=335872 seconds=0.1160
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-b-32.sodb d-b-32-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 32
+00:00:00: 32 / 32
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 32 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1346
+FILE d-b-32-RDNA2.psdb 380928 d193db2388ed1094e87e2817d5a98554c0b192fdc36582dcfc53c50c7eeddaed
+ROWS d-b-32-RDNA2.psdb {'keys': 32, 'vals': 64, 'groupkeys': 32, 'groups': 32, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-32-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-32 RDNA2 in=32 keys=32 bytes=380928 seconds=0.1346
+$ D:\a\_temp\asd\lab.exe d-import d-b-both.batch d-b-both.sodb
+[Başarılı 48 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=48
+rc=0 seconds=0.0761
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-b-both.sodb
+Checkpoint succeeded: d-b-both.sodb
+rc=0 seconds=0.0192
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-b-both.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0185
+FILE d-b-both.sodb 507904 a7f073af1c6687f3f54ea639732335a699a4ed310681d8d0e6087eb0365c312e
+ROWS d-b-both.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 48, 'input_layout_to_input_element_associations': 4, 'groups': 48, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-b-both-read.sodb
+database pso=48 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=48 read=48 created=48 failed=0
+rc=0 seconds=0.0636
+D WARP d-b-both created=48 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-b-both.sodb d-b-both-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 9 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1207
+FILE d-b-both-RDNA4.psdb 315392 ae745669818231497d8bc40ba69fc4007dbe65152e0524df6b4fe9531491e3df
+ROWS d-b-both-RDNA4.psdb {'keys': 32, 'vals': 64, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-both-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-both RDNA4 in=48 keys=32 bytes=315392 seconds=0.1207
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-b-both.sodb d-b-both-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1188
+FILE d-b-both-RDNA3.psdb 335872 98d7ce4671c319a1919efcd84b9cf182a1dfe79c9c6b7f4ae525a01c5e3d2438
+ROWS d-b-both-RDNA3.psdb {'keys': 32, 'vals': 64, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-both-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-both RDNA3 in=48 keys=32 bytes=335872 seconds=0.1188
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-b-both.sodb d-b-both-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 8 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1432
+FILE d-b-both-RDNA2.psdb 380928 9ae1476efe8600a019f036c7cd8557d037676af5ded4e97aba94d1def51a5aeb
+ROWS d-b-both-RDNA2.psdb {'keys': 32, 'vals': 64, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-both-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-both RDNA2 in=48 keys=32 bytes=380928 seconds=0.1432
+$ D:\a\_temp\asd\lab.exe d-import d-r-24.batch d-r-24.sodb
+[Başarılı 48 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=48
+rc=0 seconds=0.0794
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-r-24.sodb
+Checkpoint succeeded: d-r-24.sodb
+rc=0 seconds=0.0193
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-r-24.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0180
+FILE d-r-24.sodb 503808 a8e382c2244382d5e4ae3425d068e0e88c9f5fbe7f5be6241db545c88f02c012
+ROWS d-r-24.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 48, 'input_layout_to_input_element_associations': 4, 'groups': 48, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-r-24-read.sodb
+database pso=48 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=48 read=48 created=48 failed=0
+rc=0 seconds=0.0686
+D WARP d-r-24 created=48 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-r-24.sodb d-r-24-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1227
+FILE d-r-24-RDNA4.psdb 446464 46455fd015170a7b940c76c87eb1809a02ae086ba0c506d0fae7fbcbdfb3dc4f
+ROWS d-r-24-RDNA4.psdb {'keys': 48, 'vals': 96, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-24-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-24 RDNA4 in=48 keys=48 bytes=446464 seconds=0.1227
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-r-24.sodb d-r-24-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1269
+FILE d-r-24-RDNA3.psdb 475136 d9aec3c47003f34ba5c2cbee83e9477a0dddaf4ba5c9fe5db3b39f0e6ddad727
+ROWS d-r-24-RDNA3.psdb {'keys': 48, 'vals': 96, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-24-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-24 RDNA3 in=48 keys=48 bytes=475136 seconds=0.1269
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-r-24.sodb d-r-24-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1519
+FILE d-r-24-RDNA2.psdb 544768 2f5e4f97bdfa63c8a304fce9ff29dce2475fc280a98ae4cc685e6eac4492d970
+ROWS d-r-24-RDNA2.psdb {'keys': 48, 'vals': 96, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-24-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-24 RDNA2 in=48 keys=48 bytes=544768 seconds=0.1519
+$ D:\a\_temp\asd\lab.exe d-import d-r-32.batch d-r-32.sodb
+[Başarılı 48 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=48
+rc=0 seconds=0.0759
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-r-32.sodb
+Checkpoint succeeded: d-r-32.sodb
+rc=0 seconds=0.0189
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-r-32.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0179
+FILE d-r-32.sodb 503808 7a93526d5aaf25a94fe01d10e19f587fb6598cd92e4d6d7cea24b47a9e9ca9dc
+ROWS d-r-32.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 48, 'input_layout_to_input_element_associations': 4, 'groups': 48, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-r-32-read.sodb
+database pso=48 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=48 read=48 created=48 failed=0
+rc=0 seconds=0.0651
+D WARP d-r-32 created=48 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-r-32.sodb d-r-32-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 1 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1194
+FILE d-r-32-RDNA4.psdb 446464 e40bb56ca0b9a9e4bcac83a21df7b5be34f027496a2d27ec76623e505e776049
+ROWS d-r-32-RDNA4.psdb {'keys': 48, 'vals': 96, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-32-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-32 RDNA4 in=48 keys=48 bytes=446464 seconds=0.1194
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-r-32.sodb d-r-32-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 6 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1279
+FILE d-r-32-RDNA3.psdb 475136 95ca76553694ed41f8e23e6a60f1a5ddb1f3826aa11165e4eb5ea38712352834
+ROWS d-r-32-RDNA3.psdb {'keys': 48, 'vals': 96, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-32-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-32 RDNA3 in=48 keys=48 bytes=475136 seconds=0.1279
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-r-32.sodb d-r-32-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 48
+00:00:00: 48 / 48
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 48 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1493
+FILE d-r-32-RDNA2.psdb 544768 76f9825eebca3f1888641b281f40eeaf74cbf6f4919b16794b672d1163fef84a
+ROWS d-r-32-RDNA2.psdb {'keys': 48, 'vals': 96, 'groupkeys': 48, 'groups': 48, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-32-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-32 RDNA2 in=48 keys=48 bytes=544768 seconds=0.1493
+$ D:\a\_temp\asd\lab.exe d-import d-r-both.batch d-r-both.sodb
+[Başarılı 74 B/G veya B/C satırı birleştirildi.]
+D IMPORT count=74
+rc=0 seconds=0.0964
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-r-both.sodb
+Checkpoint succeeded: d-r-both.sodb
+rc=0 seconds=0.0198
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-r-both.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0178
+FILE d-r-both.sodb 512000 b79e14ac83d1388702b0f47fde8aa0d8e25b4fe1713673dc4c933e4f6240ffb4
+ROWS d-r-both.sodb {'root_signatures': 1, 'input_element_descs': 4, 'shader_bytecode': 16, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 74, 'input_layout_to_input_element_associations': 4, 'groups': 74, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-r-both-read.sodb
+database pso=74 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=74 read=74 created=74 failed=0
+rc=0 seconds=0.0780
+D WARP d-r-both created=74 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-r-both.sodb d-r-both-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 74
+00:00:00: 74 / 74
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 74 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1241
+FILE d-r-both-RDNA4.psdb 446464 660c3cb47d4e77d337c2f2fd3b589670bea12781c93ff5dff35c2938a2a92586
+ROWS d-r-both-RDNA4.psdb {'keys': 48, 'vals': 96, 'groupkeys': 74, 'groups': 74, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-both-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-both RDNA4 in=74 keys=48 bytes=446464 seconds=0.1241
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-r-both.sodb d-r-both-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 74
+00:00:00: 74 / 74
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 74 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1286
+FILE d-r-both-RDNA3.psdb 475136 9e66826323689cedcef3789f70e1afc14f72a234d118814a146a5b29baa11404
+ROWS d-r-both-RDNA3.psdb {'keys': 48, 'vals': 96, 'groupkeys': 74, 'groups': 74, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-both-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-both RDNA3 in=74 keys=48 bytes=475136 seconds=0.1286
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-r-both.sodb d-r-both-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 9 / 74
+00:00:00: 74 / 74
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 74 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1594
+FILE d-r-both-RDNA2.psdb 544768 a274505be06f7dec6abbd08eeb53c717647f8ddc3417f4ee570ea9bc479ae2c6
+ROWS d-r-both-RDNA2.psdb {'keys': 48, 'vals': 96, 'groupkeys': 74, 'groups': 74, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-both-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-both RDNA2 in=74 keys=48 bytes=544768 seconds=0.1594
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0222
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0886
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\d-empty.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\d-empty.sodb
+rc=0 seconds=0.1041
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1066
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\d-empty.sodb
+retain-dump-file=false
+rc=0 seconds=0.0366
+$ D:\a\_temp\asd\lab.exe d-ref d-empty.txt
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+D REFERENCE count=0 depthBits=24
+rc=0 seconds=0.0683
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1043
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0392
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0209
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-empty.sodb
+Checkpoint succeeded: d-empty.sodb
+rc=0 seconds=0.0179
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-empty.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0177
+FILE d-empty.sodb 430080 42073abac55615a11936ebd55754d14693852c5300ed88911f2d06ce16e10a76
+ROWS d-empty.sodb {'root_signatures': 1, 'shader_bytecode': 2, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 1, 'pipeline_states': 2, 'groups': 2, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-empty-read.sodb
+database pso=2 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=2 read=2 created=2 failed=0
+rc=0 seconds=0.0343
+D WARP d-empty created=2 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-empty.sodb d-empty-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0815
+FILE d-empty-RDNA4.psdb 65536 745fb083b983603c5b9abda7792bc90f6e7780b9834c7020a8004423938c042a
+ROWS d-empty-RDNA4.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-empty-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-empty RDNA4 in=2 keys=2 bytes=65536 seconds=0.0815
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-empty.sodb d-empty-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0711
+FILE d-empty-RDNA3.psdb 65536 3c9acf331e22e43b0b8e380e8e928613332951273cfe6bf37e12ea08c995e75f
+ROWS d-empty-RDNA3.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-empty-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-empty RDNA3 in=2 keys=2 bytes=65536 seconds=0.0711
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-empty.sodb d-empty-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0687
+FILE d-empty-RDNA2.psdb 65536 f87ca9b552d29f73e356ef902cc8e5189b4d81184190edda289bad8469977f36
+ROWS d-empty-RDNA2.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-empty-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-empty RDNA2 in=2 keys=2 bytes=65536 seconds=0.0687
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0218
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0973
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\d-a-ref24.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\d-a-ref24.sodb
+rc=0 seconds=0.1039
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1041
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\d-a-ref24.sodb
+retain-dump-file=false
+rc=0 seconds=0.0365
+$ D:\a\_temp\asd\lab.exe d-ref d-a-ref24.txt
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+D REFERENCE count=32 depthBits=24
+rc=0 seconds=0.1073
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1042
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0380
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0214
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-a-ref24.sodb
+Checkpoint succeeded: d-a-ref24.sodb
+rc=0 seconds=0.0186
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-a-ref24.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0179
+FILE d-a-ref24.sodb 507904 03821b9f50fda0c8021ac2094ab035c948a661c6e3043d93d0950975d067c958
+ROWS d-a-ref24.sodb {'root_signatures': 2, 'input_element_descs': 4, 'shader_bytecode': 18, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 3, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 34, 'input_layout_to_input_element_associations': 4, 'groups': 34, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-a-ref24-read.sodb
+database pso=34 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=34 read=34 created=34 failed=0
+rc=0 seconds=0.0601
+D WARP d-a-ref24 created=34 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-a-ref24.sodb d-a-ref24-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1157
+FILE d-a-ref24-RDNA4.psdb 327680 9f3b72b26cfc67f87748ea03306af70733ef695808148b349f9b5ac97fa51bcd
+ROWS d-a-ref24-RDNA4.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-ref24-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-ref24 RDNA4 in=34 keys=34 bytes=327680 seconds=0.1157
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-a-ref24.sodb d-a-ref24-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1200
+FILE d-a-ref24-RDNA3.psdb 352256 9ed30522933ace9426140569712474177610e44420382202d4fe7361e5aaee48
+ROWS d-a-ref24-RDNA3.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-ref24-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-ref24 RDNA3 in=34 keys=34 bytes=352256 seconds=0.1200
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-a-ref24.sodb d-a-ref24-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 5 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1423
+FILE d-a-ref24-RDNA2.psdb 393216 f309940570ca551bb4a6d4096d6698cd6067a35af575e944f6bda09de07950ec
+ROWS d-a-ref24-RDNA2.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-ref24-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-ref24 RDNA2 in=34 keys=34 bytes=393216 seconds=0.1423
+D RAW a 24 count=32 identical=32
+D DB differing columns ['Key', 'RootSignature']
+D TABLE root_signatures 1 2 0
+D TABLE input_element_descs 4 4 4
+D TABLE depth_stencil_op_descs 1 1 1
+D TABLE depth_stencil_descs 2 3 2
+D TABLE render_target_formats 2 2 2
+D TABLE render_target_blend_descs 1 1 1
+D TABLE blend_descs 1 1 1
+D TABLE rasterizer_descs 2 2 2
+D TABLE shader_bytecode 16 18 16
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0222
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0895
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\d-a-ref32.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\d-a-ref32.sodb
+rc=0 seconds=0.1098
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1042
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\d-a-ref32.sodb
+retain-dump-file=false
+rc=0 seconds=0.0363
+$ D:\a\_temp\asd\lab.exe d-ref d-a-ref32.txt
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+D REFERENCE count=32 depthBits=32
+rc=0 seconds=0.1113
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1046
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0383
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0216
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-a-ref32.sodb
+Checkpoint succeeded: d-a-ref32.sodb
+rc=0 seconds=0.0188
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-a-ref32.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0194
+FILE d-a-ref32.sodb 507904 3d26eb97b00ff6a36e6af6abed4438495fa4b8b5bcf10dabbcf413103239bbea
+ROWS d-a-ref32.sodb {'root_signatures': 2, 'input_element_descs': 4, 'shader_bytecode': 18, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 3, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 34, 'input_layout_to_input_element_associations': 4, 'groups': 34, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-a-ref32-read.sodb
+database pso=34 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=34 read=34 created=34 failed=0
+rc=0 seconds=0.0550
+D WARP d-a-ref32 created=34 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-a-ref32.sodb d-a-ref32-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1144
+FILE d-a-ref32-RDNA4.psdb 327680 2d6e09ea2003b66736873c63668c7b0f49aabaa2f017e7e941057143127f45b2
+ROWS d-a-ref32-RDNA4.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-ref32-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-ref32 RDNA4 in=34 keys=34 bytes=327680 seconds=0.1144
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-a-ref32.sodb d-a-ref32-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 9 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1229
+FILE d-a-ref32-RDNA3.psdb 348160 6ab4d4743a11d67ed60cb0caee0d21c61c20a10bb172bc01b5f0aa097ee0f51b
+ROWS d-a-ref32-RDNA3.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-ref32-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-ref32 RDNA3 in=34 keys=34 bytes=348160 seconds=0.1229
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-a-ref32.sodb d-a-ref32-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1487
+FILE d-a-ref32-RDNA2.psdb 393216 f8f36b5596999021d8c917ba709c9fb442db8ac9fddd82c434fa4727be40e8fa
+ROWS d-a-ref32-RDNA2.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-a-ref32-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-a-ref32 RDNA2 in=34 keys=34 bytes=393216 seconds=0.1487
+D RAW a 32 count=32 identical=32
+D DB differing columns ['Key', 'RootSignature']
+D TABLE root_signatures 1 2 0
+D TABLE input_element_descs 4 4 4
+D TABLE depth_stencil_op_descs 1 1 1
+D TABLE depth_stencil_descs 2 3 2
+D TABLE render_target_formats 2 2 2
+D TABLE render_target_blend_descs 1 1 1
+D TABLE blend_descs 1 1 1
+D TABLE rasterizer_descs 2 2 2
+D TABLE shader_bytecode 16 18 16
+D MATCH a SODB actual=24 policy=24 wanted=32 offered=32 common=0 missing=32 extra=32
+D MATCH a SODB actual=24 policy=32 wanted=32 offered=32 common=0 missing=32 extra=32
+D MATCH a SODB actual=24 policy=both wanted=32 offered=48 common=0 missing=32 extra=48
+D MATCH a SODB actual=32 policy=24 wanted=32 offered=32 common=0 missing=32 extra=32
+D MATCH a SODB actual=32 policy=32 wanted=32 offered=32 common=0 missing=32 extra=32
+D MATCH a SODB actual=32 policy=both wanted=32 offered=48 common=0 missing=32 extra=48
+D MATCH a STORED actual=24 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a STORED actual=24 policy=32 wanted=32 offered=32 common=16 missing=16 extra=16
+D MATCH a STORED actual=24 policy=both wanted=32 offered=48 common=32 missing=0 extra=16
+D MATCH a STORED actual=32 policy=24 wanted=32 offered=32 common=16 missing=16 extra=16
+D MATCH a STORED actual=32 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a STORED actual=32 policy=both wanted=32 offered=48 common=32 missing=0 extra=16
+D MATCH a RDNA4 actual=24 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA4 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA4 actual=24 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA4 actual=32 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA4 actual=32 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA4 actual=32 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA4-values actual=24 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA4-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA4-values actual=24 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA4-values actual=32 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA4-values actual=32 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA4-values actual=32 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA3 actual=24 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA3 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA3 actual=24 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA3 actual=32 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA3 actual=32 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA3 actual=32 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA3-values actual=24 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA3-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA3-values actual=24 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA3-values actual=32 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA3-values actual=32 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA3-values actual=32 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA2 actual=24 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA2 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA2 actual=24 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA2 actual=32 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA2 actual=32 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA2 actual=32 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA2-values actual=24 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA2-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA2-values actual=24 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA2-values actual=32 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA2-values actual=32 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA2-values actual=32 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0222
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0882
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\d-b-ref24.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\d-b-ref24.sodb
+rc=0 seconds=0.1037
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1044
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\d-b-ref24.sodb
+retain-dump-file=false
+rc=0 seconds=0.0358
+$ D:\a\_temp\asd\lab.exe d-ref d-b-ref24.txt
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+D REFERENCE count=32 depthBits=24
+rc=0 seconds=0.1121
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1058
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0380
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0217
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-b-ref24.sodb
+Checkpoint succeeded: d-b-ref24.sodb
+rc=0 seconds=0.0188
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-b-ref24.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0182
+FILE d-b-ref24.sodb 507904 b716567aecec5355f49d4fd636c37d38cf9609a8b57ad9c00bf296cef72f9dd9
+ROWS d-b-ref24.sodb {'root_signatures': 2, 'input_element_descs': 4, 'shader_bytecode': 18, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 3, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 34, 'input_layout_to_input_element_associations': 4, 'groups': 34, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-b-ref24-read.sodb
+database pso=34 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=34 read=34 created=34 failed=0
+rc=0 seconds=0.0544
+D WARP d-b-ref24 created=34 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-b-ref24.sodb d-b-ref24-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1213
+FILE d-b-ref24-RDNA4.psdb 327680 87219eb3fa53d7160db425ad263a0680158704a55ef1450ac75bcc5f035b7c16
+ROWS d-b-ref24-RDNA4.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-ref24-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-ref24 RDNA4 in=34 keys=34 bytes=327680 seconds=0.1213
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-b-ref24.sodb d-b-ref24-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 1 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1281
+FILE d-b-ref24-RDNA3.psdb 348160 6344bb4ac383ec0526faeb4d920e643cbe7191fe6e00b4e5df54a72e15ec7877
+ROWS d-b-ref24-RDNA3.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-ref24-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-ref24 RDNA3 in=34 keys=34 bytes=348160 seconds=0.1281
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-b-ref24.sodb d-b-ref24-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1573
+FILE d-b-ref24-RDNA2.psdb 393216 fd19947eaa8b5bcc6ec2693575731f8062d6a6fa8580846820b8e6be9e597b87
+ROWS d-b-ref24-RDNA2.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-ref24-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-ref24 RDNA2 in=34 keys=34 bytes=393216 seconds=0.1573
+D RAW b 24 count=32 identical=32
+D DB differing columns ['Key', 'RootSignature']
+D TABLE root_signatures 1 2 0
+D TABLE input_element_descs 4 4 4
+D TABLE depth_stencil_op_descs 1 1 1
+D TABLE depth_stencil_descs 2 3 2
+D TABLE render_target_formats 2 2 2
+D TABLE render_target_blend_descs 1 1 1
+D TABLE blend_descs 1 1 1
+D TABLE rasterizer_descs 2 2 2
+D TABLE shader_bytecode 16 18 16
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0221
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0884
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\d-b-ref32.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\d-b-ref32.sodb
+rc=0 seconds=0.1031
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1037
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\d-b-ref32.sodb
+retain-dump-file=false
+rc=0 seconds=0.0361
+$ D:\a\_temp\asd\lab.exe d-ref d-b-ref32.txt
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+D REFERENCE count=32 depthBits=32
+rc=0 seconds=0.1077
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1040
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0383
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0203
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-b-ref32.sodb
+Checkpoint succeeded: d-b-ref32.sodb
+rc=0 seconds=0.0181
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-b-ref32.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0178
+FILE d-b-ref32.sodb 507904 eb2e5aec75bbcef09295f805eab2c14e937675136a55dddcf02f98a2c8fd5bac
+ROWS d-b-ref32.sodb {'root_signatures': 2, 'input_element_descs': 4, 'shader_bytecode': 18, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 3, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 34, 'input_layout_to_input_element_associations': 4, 'groups': 34, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-b-ref32-read.sodb
+database pso=34 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=34 read=34 created=34 failed=0
+rc=0 seconds=0.0543
+D WARP d-b-ref32 created=34 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-b-ref32.sodb d-b-ref32-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1163
+FILE d-b-ref32-RDNA4.psdb 327680 4ebe680c0b3ea7700dd998c97c0670c7c0c515ece5a0f7f70b5b703df60752ba
+ROWS d-b-ref32-RDNA4.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-ref32-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-ref32 RDNA4 in=34 keys=34 bytes=327680 seconds=0.1163
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-b-ref32.sodb d-b-ref32-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 1 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1498
+FILE d-b-ref32-RDNA3.psdb 348160 9d199b2c2ed69b1c031a4ff5c83482bed27a87ce2db2bd2e2084eb078215fbe9
+ROWS d-b-ref32-RDNA3.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-ref32-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-ref32 RDNA3 in=34 keys=34 bytes=348160 seconds=0.1498
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-b-ref32.sodb d-b-ref32-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 5 / 34
+00:00:00: 34 / 34
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 34 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1476
+FILE d-b-ref32-RDNA2.psdb 393216 a0680ec6c0d3830b846055589b97e690986f33ebb12cef6273987bcdd2dc98ac
+ROWS d-b-ref32-RDNA2.psdb {'keys': 34, 'vals': 68, 'groupkeys': 34, 'groups': 34, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-b-ref32-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-b-ref32 RDNA2 in=34 keys=34 bytes=393216 seconds=0.1476
+D RAW b 32 count=32 identical=32
+D DB differing columns ['Key', 'RootSignature']
+D TABLE root_signatures 1 2 0
+D TABLE input_element_descs 4 4 4
+D TABLE depth_stencil_op_descs 1 1 1
+D TABLE depth_stencil_descs 2 3 2
+D TABLE render_target_formats 2 2 2
+D TABLE render_target_blend_descs 1 1 1
+D TABLE blend_descs 1 1 1
+D TABLE rasterizer_descs 2 2 2
+D TABLE shader_bytecode 16 18 16
+D MATCH b SODB actual=24 policy=24 wanted=32 offered=32 common=0 missing=32 extra=32
+D MATCH b SODB actual=24 policy=32 wanted=32 offered=32 common=0 missing=32 extra=32
+D MATCH b SODB actual=24 policy=both wanted=32 offered=48 common=0 missing=32 extra=48
+D MATCH b SODB actual=32 policy=24 wanted=32 offered=32 common=0 missing=32 extra=32
+D MATCH b SODB actual=32 policy=32 wanted=32 offered=32 common=0 missing=32 extra=32
+D MATCH b SODB actual=32 policy=both wanted=32 offered=48 common=0 missing=32 extra=48
+D MATCH b STORED actual=24 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b STORED actual=24 policy=32 wanted=32 offered=32 common=16 missing=16 extra=16
+D MATCH b STORED actual=24 policy=both wanted=32 offered=48 common=32 missing=0 extra=16
+D MATCH b STORED actual=32 policy=24 wanted=32 offered=32 common=16 missing=16 extra=16
+D MATCH b STORED actual=32 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b STORED actual=32 policy=both wanted=32 offered=48 common=32 missing=0 extra=16
+D MATCH b RDNA4 actual=24 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA4 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA4 actual=24 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA4 actual=32 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA4 actual=32 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA4 actual=32 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA4-values actual=24 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA4-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA4-values actual=24 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA4-values actual=32 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA4-values actual=32 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA4-values actual=32 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA3 actual=24 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA3 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA3 actual=24 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA3 actual=32 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA3 actual=32 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA3 actual=32 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA3-values actual=24 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA3-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA3-values actual=24 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA3-values actual=32 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA3-values actual=32 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA3-values actual=32 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA2 actual=24 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA2 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA2 actual=24 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA2 actual=32 policy=24 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA2 actual=32 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA2 actual=32 policy=both wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH b RDNA2-values actual=24 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA2-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA2-values actual=24 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA2-values actual=32 policy=24 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA2-values actual=32 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH b RDNA2-values actual=32 policy=both wanted=64 offered=64 common=64 missing=0 extra=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0224
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0882
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\d-r-ref24.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\d-r-ref24.sodb
+rc=0 seconds=0.1032
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1062
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\d-r-ref24.sodb
+retain-dump-file=false
+rc=0 seconds=0.0363
+$ D:\a\_temp\asd\lab.exe d-ref d-r-ref24.txt
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+D REFERENCE count=48 depthBits=24
+rc=0 seconds=0.1290
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1050
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0382
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0210
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-r-ref24.sodb
+Checkpoint succeeded: d-r-ref24.sodb
+rc=0 seconds=0.0183
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-r-ref24.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0175
+FILE d-r-ref24.sodb 512000 56a71af4b67b50c96543f0a69215e899ee66a6c4663fd4216db19a054bb32680
+ROWS d-r-ref24.sodb {'root_signatures': 2, 'input_element_descs': 4, 'shader_bytecode': 18, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 3, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 50, 'input_layout_to_input_element_associations': 4, 'groups': 50, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-r-ref24-read.sodb
+database pso=50 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=50 read=50 created=50 failed=0
+rc=0 seconds=0.0637
+D WARP d-r-ref24 created=50 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-r-ref24.sodb d-r-ref24-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 1 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1271
+FILE d-r-ref24-RDNA4.psdb 458752 9b9b45b259fd9a8cd0f15772c910148ff57016f61cd552b373d0d4164b436665
+ROWS d-r-ref24-RDNA4.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-ref24-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-ref24 RDNA4 in=50 keys=50 bytes=458752 seconds=0.1271
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-r-ref24.sodb d-r-ref24-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 6 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1260
+FILE d-r-ref24-RDNA3.psdb 487424 1b13bfabbc28342838b52dc8eb419cb2f9afe1f56052334b13acf91a6e144b9a
+ROWS d-r-ref24-RDNA3.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-ref24-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-ref24 RDNA3 in=50 keys=50 bytes=487424 seconds=0.1260
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-r-ref24.sodb d-r-ref24-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 5 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1534
+FILE d-r-ref24-RDNA2.psdb 557056 d0051a84600880955a5fbde83c444a8a5dd413f0db50e679b4002ae20ab16a77
+ROWS d-r-ref24-RDNA2.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-ref24-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-ref24 RDNA2 in=50 keys=50 bytes=557056 seconds=0.1534
+D RAW r 24 count=48 identical=48
+D DB differing columns ['Key', 'RootSignature']
+D TABLE root_signatures 1 2 0
+D TABLE input_element_descs 4 4 4
+D TABLE depth_stencil_op_descs 1 1 1
+D TABLE depth_stencil_descs 2 3 2
+D TABLE render_target_formats 2 2 2
+D TABLE render_target_blend_descs 1 1 1
+D TABLE blend_descs 1 1 1
+D TABLE rasterizer_descs 2 2 2
+D TABLE shader_bytecode 16 18 16
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0220
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0883
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\d-r-ref32.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\d-r-ref32.sodb
+rc=0 seconds=0.1050
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1036
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\d-r-ref32.sodb
+retain-dump-file=false
+rc=0 seconds=0.0360
+$ D:\a\_temp\asd\lab.exe d-ref d-r-ref32.txt
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+D REFERENCE count=48 depthBits=32
+rc=0 seconds=0.1373
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1040
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0384
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0214
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db d-r-ref32.sodb
+Checkpoint succeeded: d-r-ref32.sodb
+rc=0 seconds=0.0191
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity d-r-ref32.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+rc=0 seconds=0.0191
+FILE d-r-ref32.sodb 512000 31ba4c349ee1811c57f91d45e0965dcc852f6d049427cbfa03f6e160f8ef24b6
+ROWS d-r-ref32.sodb {'root_signatures': 2, 'input_element_descs': 4, 'shader_bytecode': 18, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 3, 'render_target_formats': 2, 'render_target_blend_descs': 1, 'blend_descs': 1, 'rasterizer_descs': 2, 'pipeline_states': 50, 'input_layout_to_input_element_associations': 4, 'groups': 50, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect d-r-ref32-read.sodb
+database pso=50 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=50 read=50 created=50 failed=0
+rc=0 seconds=0.0660
+D WARP d-r-ref32 created=50 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 d-r-ref32.sodb d-r-ref32-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 1 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1332
+FILE d-r-ref32-RDNA4.psdb 458752 973a900bc40096403f4b520cfb9143cf14851cf1b7293171008e0a9b9a8e5180
+ROWS d-r-ref32-RDNA4.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-ref32-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-ref32 RDNA4 in=50 keys=50 bytes=458752 seconds=0.1332
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 d-r-ref32.sodb d-r-ref32-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1329
+FILE d-r-ref32-RDNA3.psdb 491520 036e48c199c1a88b8123e9cb8e1f1722de10cbfb87569334a9487ee7ff7f1de0
+ROWS d-r-ref32-RDNA3.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-ref32-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-ref32 RDNA3 in=50 keys=50 bytes=491520 seconds=0.1329
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 d-r-ref32.sodb d-r-ref32-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1526
+FILE d-r-ref32-RDNA2.psdb 557056 0d315b936bc8c095ab5c3317f2c123a8fad566a5355fc5176ba29d1d55003c65
+ROWS d-r-ref32-RDNA2.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity d-r-ref32-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+D BUILD d-r-ref32 RDNA2 in=50 keys=50 bytes=557056 seconds=0.1526
+D RAW r 32 count=48 identical=48
+D DB differing columns ['Key', 'RootSignature']
+D TABLE root_signatures 1 2 0
+D TABLE input_element_descs 4 4 4
+D TABLE depth_stencil_op_descs 1 1 1
+D TABLE depth_stencil_descs 2 3 2
+D TABLE render_target_formats 2 2 2
+D TABLE render_target_blend_descs 1 1 1
+D TABLE blend_descs 1 1 1
+D TABLE rasterizer_descs 2 2 2
+D TABLE shader_bytecode 16 18 16
+D MATCH r SODB actual=24 policy=24 wanted=48 offered=48 common=0 missing=48 extra=48
+D MATCH r SODB actual=24 policy=32 wanted=48 offered=48 common=0 missing=48 extra=48
+D MATCH r SODB actual=24 policy=both wanted=48 offered=74 common=0 missing=48 extra=74
+D MATCH r SODB actual=32 policy=24 wanted=48 offered=48 common=0 missing=48 extra=48
+D MATCH r SODB actual=32 policy=32 wanted=48 offered=48 common=0 missing=48 extra=48
+D MATCH r SODB actual=32 policy=both wanted=48 offered=74 common=0 missing=48 extra=74
+D MATCH r STORED actual=24 policy=24 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r STORED actual=24 policy=32 wanted=48 offered=48 common=22 missing=26 extra=26
+D MATCH r STORED actual=24 policy=both wanted=48 offered=74 common=48 missing=0 extra=26
+D MATCH r STORED actual=32 policy=24 wanted=48 offered=48 common=22 missing=26 extra=26
+D MATCH r STORED actual=32 policy=32 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r STORED actual=32 policy=both wanted=48 offered=74 common=48 missing=0 extra=26
+D MATCH r RDNA4 actual=24 policy=24 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA4 actual=24 policy=32 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA4 actual=24 policy=both wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA4 actual=32 policy=24 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA4 actual=32 policy=32 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA4 actual=32 policy=both wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA4-values actual=24 policy=24 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA4-values actual=24 policy=32 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA4-values actual=24 policy=both wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA4-values actual=32 policy=24 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA4-values actual=32 policy=32 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA4-values actual=32 policy=both wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA3 actual=24 policy=24 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA3 actual=24 policy=32 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA3 actual=24 policy=both wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA3 actual=32 policy=24 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA3 actual=32 policy=32 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA3 actual=32 policy=both wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA3-values actual=24 policy=24 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA3-values actual=24 policy=32 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA3-values actual=24 policy=both wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA3-values actual=32 policy=24 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA3-values actual=32 policy=32 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA3-values actual=32 policy=both wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA2 actual=24 policy=24 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA2 actual=24 policy=32 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA2 actual=24 policy=both wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA2 actual=32 policy=24 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA2 actual=32 policy=32 wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA2 actual=32 policy=both wanted=48 offered=48 common=48 missing=0 extra=0
+D MATCH r RDNA2-values actual=24 policy=24 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA2-values actual=24 policy=32 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA2-values actual=24 policy=both wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA2-values actual=32 policy=24 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA2-values actual=32 policy=32 wanted=96 offered=96 common=96 missing=0 extra=0
+D MATCH r RDNA2-values actual=32 policy=both wanted=96 offered=96 common=96 missing=0 extra=0
+D PASS offline comparison only, no hardware lookup, no timing of frames

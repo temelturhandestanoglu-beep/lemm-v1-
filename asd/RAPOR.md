@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[Dördüncü ve beşinci deneylerin raporu](ASAMA-4.md) sentetik v28 önbelleğindeki grafik durumlarını, imzasız shader’lardan kök imzası üretimini ve üç AMD hedefinin sonuçlarını kapsıyor. Gerçek oyun performansı bilinmiyor.
+
 [Üçüncü aşama raporu](ASAMA-3.md) aynı shader’lar için 128 farklı grafik durumunu ve önbellek kullanımının neden henüz doğrulanamadığını inceliyor.
 
 [İkinci aşama raporu](ASAMA-2.md) özgün SCSKiller kayıt okuyucusunu, S tipi akışları ve 128 yeni PSO’yu kapsıyor. Aşağıdaki ölçümler birinci aşamaya ait.
