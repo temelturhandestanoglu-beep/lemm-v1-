@@ -8,9 +8,12 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
 {
     std::scoped_lock lock(_frameBoundaryMutex);
 
+    const auto& state = State::Instance();
+    const bool xe = state.currentFG && state.activeFgOutput == FGOutput::XeFG;
     const bool presentMarked = _isFrameFinished && _lastPresentFrameId == _currentFrameId;
-    const bool fgDispatched =
-        fg->IsActive() && !fg->IsPaused() && fg->IsDispatched() && fg->FrameCount() == _currentFrameId;
+    const bool fgDispatched = fg->IsActive() && !fg->IsPaused() && fg->IsDispatched() &&
+                              (xe ? static_cast<UINT>(fg->GetIndex()) == _currentIndex
+                                  : fg->FrameCount() == _currentFrameId);
 
     if ((presentMarked || fgDispatched) && frameId == 0 && _currentFrameId != 0)
     {
@@ -33,9 +36,20 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
                   _currentFrameId, _lastPresentFrameId, _isFrameFinished);
 
         _isFrameFinished = false;
-        //_lastPresentFrameId = frameId - 1;
-
         const auto last = _currentIndex;
+        // XeFG tags depth and velocity immediately. If Streamline skipped tokens,
+        // align *before* StartNewFrame clears the slot, never after tagging it.
+        // Moving backwards would reuse an ID already submitted to the provider.
+        if (xe && frameId > fg->FrameCount() + 1)
+        {
+            // IFG skips ahead on a gap > 2. For a single missing token with two or
+            // more frames allowed ahead, keep provider IDs consecutive instead:
+            // advancing by two would dispatch the uninitialised intermediate slot.
+            const auto sent = fg->LastDispatchedFrame();
+            LOG_DEBUG("XeFG input gap: SL {}, provider {}, dispatched {}", frameId, fg->FrameCount(), sent);
+            if (!sent || frameId > sent + 2 || Config::Instance()->FGAllowedFrameAhead.value_or_default() == 1)
+                fg->SetFrameCount(frameId - 1);
+        }
         fg->StartNewFrame();
         _currentIndex = fg->GetIndex();
         _previous[_currentIndex] = last < BUFFER_COUNT ? _guides[last] : XeGuide::Frame {};
@@ -410,10 +424,10 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
         validity = FG_ResourceValidity::ValidNow;
     }
 
-    const bool guard = state.currentFG && state.activeFgOutput == FGOutput::XeFG && frameId != 0 &&
-                       (type == FG_ResourceType::Velocity || type == FG_ResourceType::Depth);
+    const bool numberedXe = state.currentFG && state.activeFgOutput == FGOutput::XeFG && frameId != 0;
+    const bool guard = numberedXe && (type == FG_ResourceType::Velocity || type == FG_ResourceType::Depth);
     std::unique_lock boundary(_frameBoundaryMutex, std::defer_lock);
-    if (guard)
+    if (numberedXe)
         boundary.lock();
 
     int frameIndex = -1;
@@ -422,8 +436,24 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
     {
         frameIndex = IndexForFrameId(frameId);
 
-        if (guard && (frameIndex < 0 || frameIndex >= BUFFER_COUNT))
-            return false; // Expired frame. Its guides cannot be assigned to the current frame.
+        if (numberedXe)
+        {
+            // Never redirect expired UI or guides onto another frame. UntilPresent
+            // UI is deferred and can still be replaced until it has been tagged.
+            if (frameIndex < 0 || frameIndex >= BUFFER_COUNT || _currentFrameId - frameId >= BUFFER_COUNT)
+            {
+                LOG_DEBUG("XeFG expired SL resource: frame {}, current {}", frameId, _currentFrameId);
+                return false;
+            }
+            // Map from the SL token to the same provider ID used by XeFG_Dx12::SetResource.
+            const auto age = (fgOutput->GetIndex() + BUFFER_COUNT - frameIndex) % BUFFER_COUNT;
+            if (fgOutput->FrameCount() <= fgOutput->LastDispatchedFrame() + age ||
+                fgOutput->IsResourceReady(*type, frameIndex))
+            {
+                LOG_DEBUG("XeFG resource already dispatched or tagged: frame {}, slot {}", frameId, frameIndex);
+                return false;
+            }
+        }
         if (frameIndex < 0)
         {
             LOG_WARN("Frame ID {} not found in tracking, using current index {}", frameId, _currentIndex);
@@ -467,17 +497,17 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
     }
     else if (type == FG_ResourceType::HudlessColor)
     {
-        fgOutput->SetInterpolationRect(width, height);
+        fgOutput->SetInterpolationRect(width, height, numberedXe ? frameIndex : -1);
     }
     else if (type == FG_ResourceType::UIColor)
     {
         // Fallback size logic
         UINT64 rectWidth = 0;
         UINT rectHeight = 0;
-        fgOutput->GetInterpolationRect(rectWidth, rectHeight, _currentIndex);
+        fgOutput->GetInterpolationRect(rectWidth, rectHeight, numberedXe ? frameIndex : int(_currentIndex));
 
         if (rectWidth == 0)
-            fgOutput->SetInterpolationRect(width, height);
+            fgOutput->SetInterpolationRect(width, height, numberedXe ? frameIndex : -1);
     }
 
     if (isVulkan)
@@ -545,9 +575,18 @@ void Sl_Inputs::markPresent(uint64_t frameId)
 {
     std::scoped_lock lock(_frameBoundaryMutex);
     LOG_TRACE("frameId: {}", frameId);
+    auto& state = State::Instance();
+    const bool numberedXe = state.currentFG && state.activeFgOutput == FGOutput::XeFG && _currentIndex < BUFFER_COUNT;
+    if (numberedXe && frameId < _currentFrameId)
+    {
+        LOG_DEBUG("XeFG late SL marker: frame {}, current {}", frameId, _currentFrameId);
+        return;
+    }
     _isFrameFinished = true;
     _lastPresentFrameId = static_cast<uint32_t>(frameId);
 
-    if (auto fg = State::Instance().CurrentFG(); fg != nullptr)
+    // A Present marker alone does not own a freshly initialized ring slot.
+    // Keep the XeFG ID chosen for the already tagged frame, even on a marker gap.
+    if (auto fg = state.CurrentFG(); fg != nullptr && !numberedXe)
         fg->SetFrameCount(frameId);
 }
