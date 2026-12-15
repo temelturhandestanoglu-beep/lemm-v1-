@@ -176,6 +176,8 @@ jobs:
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase4.py"
       - name: E0 - build DXIL resource reflection experiment
+        env:
+          LINK: /Brepro
         shell: cmd
         run: call asd\build.cmd p5
       - name: E1-E4 - infer signatures from synthetic shaders and compare with stock rule
@@ -193,6 +195,11 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase20.py"
+      - name: W0 - rebuild two pinned historical synthetic profiles
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\w_baseline.py"
       - name: F - missing states, independent profiles and held-out WARP routes
         shell: pwsh
         run: |
