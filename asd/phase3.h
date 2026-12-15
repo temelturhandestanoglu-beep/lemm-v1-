@@ -16,6 +16,9 @@ inline bool c_choose(const std::string& set, unsigned pair, unsigned perm) {
     const unsigned category = ((perm >> 2) + 4 - (pair + 3 * (perm & 3u)) % 4) % 4;
     if (set == "full") return true;
     if (set == "single") return perm == 0;
+    // A controlled, optional hint: which blend/target combinations the renderer
+    // allows per pair. Independent of the sample/depth bits and not inferred from bytecode.
+    if (set == "hint") return (((perm >> 2) ^ perm ^ pair) & 1u) == 0;
     if (set == "a") return category == 0;
     if (set == "b") return category == 1;
     if (set == "partial") return category == 0 && (perm & 2u) == 0;

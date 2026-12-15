@@ -24,3 +24,11 @@ synthetic blob map and WARP device. Neither the temporary source excerpts
 nor the compiled test are published by this repository or as CI artifacts.
 License: https://github.com/BlueHeisenberg/SCSKiller/blob/70aa79d9222f8a2c659872a5df1ff519d2ae9674/LICENSE
 Additional permission: https://github.com/BlueHeisenberg/SCSKiller/blob/70aa79d9222f8a2c659872a5df1ff519d2ae9674/LICENSE-EXCEPTION.txt
+
+Phase 3: stable_test.py compiles the unchanged StablePipelineCache.cs
+reader in a temporary folder alongside a minimal synthetic data harness.
+Same upstream commit and licence as above. No game cache files are used.
+Copyright (C) 2026 The SCSKiller authors
+SPDX-License-Identifier: GPL-3.0-or-later
+https://github.com/BlueHeisenberg/SCSKiller/blob/70aa79d9222f8a2c659872a5df1ff519d2ae9674/src/SCSKiller.Core/Unreal/StablePipelineCache.cs
+SHA-256: cce91dda3e19e3a09346ce96b4d1be0acca32c6ca0c7a142bb231acf8d4a87a5

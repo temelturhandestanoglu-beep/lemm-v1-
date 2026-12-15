@@ -1,12 +1,11 @@
 """Synthetic coverage experiment: same shaders, disjoint graphics-state profiles."""
 from pathlib import Path
-import re
 import shutil
 from compare import fingerprints, ids, keys, rows
 from experiment import TARGETS, lab, inventory, run, soc, plugin
 from states import verify_states
 
-SIZES = {'full':128, 'single':8, 'a':32, 'b':32, 'partial':16, 'compute':64}
+SIZES = {'full':128, 'single':8, 'a':32, 'b':32, 'partial':16, 'hint':64, 'compute':64}
 FAILURES = []
 
 
@@ -69,9 +68,15 @@ def compare(label, get):
         check(v <= data['full'], (label, k,'outside full state set'))
     for profile in ('a','b'):
         wanted = data[profile]
-        for source in ('single','partial','a','b','full'):
+        # Expected coverage is an independent check of the deliberately constructed
+        # two profiles. These are NOT predictions about a commercial title.
+        expected = {'a': dict(single=2,partial=16,hint=32,a=32,b=0,full=32),
+                    'b': dict(single=2,partial=0,hint=0,a=0,b=32,full=32)}
+        check(len(wanted)==32,(label,profile,'profile size'))
+        for source in ('single','partial','hint','a','b','full'):
             offer = data[source]
             common = wanted & offer
+            check(len(common) == expected[profile][source], (label, profile, source, len(common)))
             print(f'C MATRIX {label} profile={profile} source={source} wanted={len(wanted)} '
                   f'provided={len(offer)} common={len(common)} missing={len(wanted-offer)} extra={len(offer-wanted)}')
 
@@ -82,13 +87,21 @@ def main():
         generate(label, count)
     original = fingerprints('c-full')
     check(len(original) == 16, 'eight VS/PS pairs')
-    for k in ('a','b','partial','single'):
+    for k in ('a','b','partial','single','hint'):
         check(original == fingerprints('c-'+k), (k,'shader content changed'))
     check(len(fingerprints('c-compute')) == 64, 'compute programs')
     print('C SHADERS unique', len(original), 'identical across graphics profiles')
     compare('SODB', ids)
     for target in TARGETS:
         compare(target,lambda name: keys(name, target))
+        full = { (key,kind):value for key,kind,value in rows(f'c-full-{target}.psdb',
+            'SELECT k.key,v.type,v.value FROM keys AS k JOIN vals AS v ON k.keyid=v.keyid') }
+        for mode in ['single','partial','hint','a','b']:
+            blobs = rows(f'c-{mode}-{target}.psdb',
+                'SELECT k.key,v.type,v.value FROM keys AS k JOIN vals AS v ON k.keyid=v.keyid')
+            common = sum(full.get((k,t)) == v for k,t,v in blobs)
+            print(f'C PAYLOAD {target} {mode} total={len(blobs)} identical={common}')
+            check(len(blobs) == 2*SIZES[mode] and common==len(blobs), (target,mode,'opaque value comparison'))
     print('C PROBE synthetic only')
     for mode,path,allowed in [('warp','-',(0,11,13)),('warp','c-full-RDNA4.psdb',(11,12,15)),
                               ('amd','-',(10,))]:

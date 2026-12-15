@@ -9,6 +9,8 @@ on:
       - 'asd/*.cpp'
       - 'asd/*.h'
       - 'asd/*.cmd'
+      - 'asd/*.cs'
+      - 'asd/*.csproj'
 permissions:
   contents: read
 jobs:
@@ -66,3 +68,8 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase3.py"
+      - name: C5 - isolated Unreal cache reader on synthetic input
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\stable_test.py"
