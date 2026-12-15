@@ -631,11 +631,13 @@ bool Config::Reload(std::filesystem::path iniPath)
             LemmyColourFidelity.set_from_config(readFloat("DlssNr", "LemmyColourFidelity"));
             LemmyHudGuard.set_from_config(readFloat("DlssNr", "LemmyHudGuard"));
             LemmyGuardTemporal.set_from_config(readBool("DlssNr", "LemmyGuardTemporal"));
-            LemmyGuardShadow.set_from_config(readBool("DlssNr", "LemmyGuardShadow"));
-            LemmyAdaptiveBlack.set_from_config(readBool("DlssNr", "LemmyAdaptiveBlack"));
+            // One shadow correction. A saved explicit choice overrides the retired legacy switch.
+            auto adaptiveBlack = readBool("DlssNr", "LemmyAdaptiveBlack");
+            if (!adaptiveBlack.has_value())
+                adaptiveBlack = readBool("DlssNr", "LemmyGuardShadow");
+            LemmyAdaptiveBlack.set_from_config(adaptiveBlack);
             LemmyLightColour.set_from_config(readBool("DlssNr", "LemmyLightColour"));
             LemmyGuardHalo.set_from_config(readBool("DlssNr", "LemmyGuardHalo"));
-            LemmyGuardFine.set_from_config(readBool("DlssNr", "LemmyGuardFine"));
             LemmyDither.set_from_config(readBool("DlssNr", "LemmyDither"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
             LegacyFlowCamera.set_from_config(readBool("DlssNr", "LegacyFlowCamera"));
@@ -1982,14 +1984,13 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "LemmyHudGuard", GetFloatValue(Instance()->LemmyHudGuard.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardTemporal",
                      GetBoolValue(Instance()->LemmyGuardTemporal.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LemmyGuardShadow",
-                     GetBoolValue(Instance()->LemmyGuardShadow.value_for_config()).c_str());
+        ini.Delete("DlssNr", "LemmyGuardShadow");
+        ini.Delete("DlssNr", "LemmyGuardFine");
         ini.SetValue("DlssNr", "LemmyAdaptiveBlack",
-                     GetBoolValue(Instance()->LemmyAdaptiveBlack.value_for_config()).c_str());
+                     GetBoolValue(Instance()->LemmyAdaptiveBlack.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmyLightColour",
                      GetBoolValue(Instance()->LemmyLightColour.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_as_chosen()).c_str());
-        ini.SetValue("DlssNr", "LemmyGuardFine", GetBoolValue(Instance()->LemmyGuardFine.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyDither", GetBoolValue(Instance()->LemmyDither.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine",
                      GetIntValue(Instance()->LegacyFlowEngine.value_for_config()).c_str());

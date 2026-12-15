@@ -115,15 +115,15 @@ def main():
         hata.append('C: HUD yazısında oyunun karesi geri konmadı')
     if fd.max() > 1.0:
         hata.append('C: HUD dışında NR değişti')
-    # Odd edges and non-uniform colour. Compare both block sizes on identical inputs.
+    # Odd edges and non-uniform colour. Exercise the 16x16 path on identical inputs.
     W, H = 323, 193
     g = q8(sahne(0))
     a = q8(nr_yap(g))
     for i in range(9):
         yaz(d, f'giris-{i:03d}.rgba', g)
         yaz(d, f'nr-{i:03d}.rgba', a)
-    for mode in [0, 1, 1, 0]:
-        k.BS = 8 if mode else 16
+    for mode in [0, 0]:
+        k.BS = 16
         calistir(exe, d, 9, 1, 1, 0, 0, mode)
         assert np.max(np.abs(oku(d, 8) - k.koru(g, a, 1, 1, 0))) < 2/255
     k.BS = 16
@@ -146,18 +146,18 @@ def main():
     a[:, 160] += 14/255
     yaz(d, 'giris-000.rgba', g)
     yaz(d, 'nr-000.rgba', a)
-    calistir(exe, d, 1, 0, 0, 0, 0, 12)
-    expected = k.spatial(g, a)
+    calistir(exe, d, 1, 0, 0, 0, 0, 8)
+    expected = k.spatial(g, a, shadow=False)
     assert np.abs(oku(d, 0)-expected).max() < .2/255
-    assert abs(oku(d, 0)[40, 40, 0]*255 - 6) < .2
+    assert abs(oku(d, 0)[40, 40, 0]*255 - 4) < .2
     assert abs(oku(d, 0)[40, 160, 0]*255 - 203.5) < .2
-    # A dark, textured region must keep its NR detail even when shadow protection is enabled.
+    # A dark, textured region must keep its NR detail even when halo protection is enabled.
     g[:, ::2] = 40/255
     g[:, 1::2] = 8/255
     a = g + 6/255
     yaz(d, 'giris-000.rgba', g)
     yaz(d, 'nr-000.rgba', a)
-    calistir(exe, d, 1, 0, 0, 0, 0, 4)
+    calistir(exe, d, 1, 0, 0, 0, 0, 8)
     assert np.max(np.abs(oku(d, 0)-a)) < .2/255
     # HUD text changes by exactly one code after the mask has reached full confidence.
     for i in range(11):
@@ -182,7 +182,7 @@ def main():
     for i in range(256):
         yaz(d, f'giris-{i:03d}.rgba', np.full((H, W, 3), .4))
         yaz(d, f'nr-{i:03d}.rgba', np.full((H, W, 3), (100 + 4*(i%2))/255))
-    calistir(exe, d, 256, 0, 0, 0, 0, 36)
+    calistir(exe, d, 256, 0, 0, 0, 0, 40)
     for i in range(256):
         expected = 100 + 4*(i % 2)
         if i % 8 == 1:
@@ -200,10 +200,10 @@ def main():
         yaz(d, name+'-000.rgba', np.tile(img, (8, 8, 1))[:H])
         for i in range(1, 4):
             (d / f'{name}-{i:03d}.rgba').write_bytes((d / (name+'-000.rgba')).read_bytes())
-    for mode in [0, 1, 1, 0]:
+    for mode in [0, 0]:
         calistir(exe, d, 4, 1, 1, 0, 0, mode)
         assert np.isfinite(oku(d, 3)).all()
-    print('D. 8x8, temporal, one-code motion, reset, shadows and halos OK')
+    print('D. 16x16, temporal, one-code motion, reset and halos OK')
     if hata:
         print('BAŞARISIZ:\n  ' + '\n  '.join(hata))
         sys.exit(1)

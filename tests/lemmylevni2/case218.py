@@ -39,6 +39,11 @@ def generate(root):
             initial = field[1]
             other = {'true': 'false', 'false': 'true', '1': '2', '0': '2'}[initial]
             tests.append(f'Check("{group}.{name}", &Settings::{member}, {initial}, {other});')
+    fields.append(re.search(r'CustomOptional<bool> LemmyAdaptiveBlack [^;]+;', header)[0])
+    load.append(section(config, '            auto adaptiveBlack = readBool(', '            LemmyLightColour.set_from_config'))
+    save.append(section(config, '        ini.Delete("DlssNr", "LemmyGuardShadow")',
+                        '        ini.SetValue("DlssNr", "LemmyLightColour"'))
+    tests.append('ShadowMigration();')
     read_string = function(config, 'std::optional<std::string> Config::readString')
     read_string = re.sub(r'    _log\.push_back\(.*\);', '', read_string)
     return '\n'.join([
@@ -75,6 +80,7 @@ struct Ini {
         const auto pos = values.find(section + "." + key);
         return pos == values.end() ? fallback : pos->second;
     }
+    void Delete(std::string section, std::string key) { values.erase(section + "." + key); }
     void SetValue(std::string section, std::string key, std::string value) {
         values[section + "." + key] = value;
     }
@@ -119,6 +125,30 @@ void Check(std::string key, Option Settings::*member, T initial, T other) {
     (menu.*member) = initial;
     menu.Save();
     Expect(ini.values.at(key) == Text(initial), key + " explicit menu default");
+}
+
+void ShadowMigration() {
+    for (auto legacy : {"auto", "false", "true"}) {
+        for (auto scene : {"auto", "false", "true"}) {
+            ini.values.clear();
+            ini.values["DlssNr.LemmyGuardFine"] = "true";
+            ini.values["DlssNr.LemmyGuardShadow"] = legacy;
+            ini.values["DlssNr.LemmyAdaptiveBlack"] = scene;
+            Settings current;
+            current.Load();
+            std::string expected = std::string(scene) == "auto" ? legacy : scene;
+            assert(current.LemmyAdaptiveBlack.value_or_default() == (expected == "true"));
+            current.Save();
+            assert(!ini.values.count("DlssNr.LemmyGuardShadow") && !ini.values.count("DlssNr.LemmyGuardFine"));
+            assert(ini.values.at("DlssNr.LemmyAdaptiveBlack") == expected);
+            current.LemmyAdaptiveBlack = false;
+            current.Save();
+            Settings reload;
+            reload.Load();
+            assert(!reload.LemmyAdaptiveBlack.value_or_default());
+        }
+    }
+    std::cout << "PASS 9 shadow profile migrations, one saved key, explicit off survives" << std::endl;
 }
 
 void Grids() {

@@ -56,7 +56,7 @@ def compare_before_after(run, pairs):
         return np.array([np.abs(e).mean(), detail.mean(), np.abs(np.diff(fence, axis=0)).mean(),
                          np.abs(np.diff(fence, axis=2)).mean()])
 
-    for mode in [8, LIGHT, BLACK, BLACK | LIGHT, BLACK | 4 | 8]:
+    for mode in [8, LIGHT, BLACK, BLACK | LIGHT, BLACK | 8]:
         before, after = run(0, mode), run(1, mode)
         assert np.array_equal(nr[..., 3], after[..., 3])
         if not mode & BLACK:
@@ -71,6 +71,12 @@ def compare_before_after(run, pairs):
         assert np.array_equal(before[:, 132:], after[:, 132:]), ('reverse grid / HUD', mode)
         bright = (game[..., 0] == 224)
         assert np.array_equal(before[bright], after[bright]), ('wire colour', mode)
+    # Compare the removed stack using the unmodified 2.1.8 header only.
+    adaptive = measure(run(1, BLACK))
+    legacy = measure(run(0, 4))
+    stacked = measure(run(0, BLACK | 4))
+    print('SHADOW219 retired/stacked/current', legacy, stacked, adaptive, flush=True)
+    assert adaptive[0] < legacy[0] and adaptive[1] < stacked[1] and adaptive[2] < stacked[2]
     print('PASS SHADOW219 disabled/HUD/alpha/moving wires/dark texture')
 
 
@@ -94,6 +100,26 @@ def main(header):
             return np.rint(255*out.astype('f')).clip(0, 255).astype('u1')
 
         compare_before_after(run, pairs)
+        # The finer block grid erases part of a real 16-pixel-period NR detail.
+        # Also exercise the tone-only path with the unused Share dispatch removed.
+        frame = np.full((H, W, 4), 104, 'u1')
+        frame[..., 3] = 255
+        answer = frame.copy()
+        answer[..., :3] = (104 + np.rint(5*np.sin(2*np.pi*(np.arange(W)+.5)/16)))[None, :, None]
+        frame.tofile(tmp / 'giris-000.rgba')
+        answer.tofile(tmp / 'nr-000.rgba')
+
+        def texture(exe, mode):
+            subprocess.run([exe, tmp, str(W), str(H), '1', '1', '1', '0', '0', str(mode)],
+                           cwd=tmp, check=True, stdout=subprocess.DEVNULL, timeout=120)
+            return np.fromfile(tmp / 'cikis-000.f16', '<f2').reshape(H, W, 4)
+        fixed = texture(after, 0)
+        assert np.array_equal(texture(before, 0), fixed)
+        norm = answer[32:-32, 32:-32, 0].std()
+        signal = lambda v: float(v[32:-32, 32:-32, 0].astype(float).std()*255/norm)
+        fine, normal = signal(texture(before, 1)), signal(fixed)
+        print('TEXTURE219 retained 8x8 vs 16x16', fine, normal, flush=True)
+        assert normal > .95 and fine < normal*.9
 
 
 if __name__ == '__main__':

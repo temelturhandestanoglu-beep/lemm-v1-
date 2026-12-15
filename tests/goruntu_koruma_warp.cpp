@@ -113,9 +113,20 @@ int main(int argc, char** argv)
     s.hud = float(std::atof(argv[7]));
     s.dither = std::atoi(argv[8]) != 0;
     const int mode = argc > 9 ? std::atoi(argv[9]) : 0;
-    s.fine = (mode & 1) != 0;
+    // The comparison harness also compiles historical headers with the retired flags.
+    const auto legacy = [](auto& settings, int mask)
+    {
+        if constexpr (requires { settings.fine; settings.shadow; })
+        {
+            settings.fine = (mask & 1) != 0;
+            settings.shadow = (mask & 4) != 0;
+            return true;
+        }
+        return (mask & 5) == 0;
+    };
+    if (!legacy(s, mode))
+        return 40;
     s.temporal = (mode & 2) != 0;
-    s.shadow = (mode & 4) != 0;
     s.halo = (mode & 8) != 0;
     double elapsed = 0;
     Gpu g;
@@ -191,14 +202,13 @@ int main(int argc, char** argv)
         try
         {
             // Each previous submission has completed at g.Wait(). Vary the active extent inside
-            // the same source allocation, and verify the output can be reused across grid changes.
+            // the same source allocation, and verify the output can be reused while the extent is stable.
             const UINT phase = i % 8;
             UINT activeW = w, activeH = h;
             if (mode & 32)
             {
                 s.temporal = phase != 5;
-                s.fine = phase >= 2 && phase <= 4;
-                if (phase == 3)
+                if (phase == 2 || phase == 3)
                     guard.Invalidate();
                 if (phase == 4)
                     guard.Idle();

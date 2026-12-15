@@ -70,7 +70,6 @@ void Reduce(uint3 g,uint t,uint3 id,uint halfCount){
  if(t==0){float n=max(gA[0].w,1);blockFrameW[g.xy]=gF[0]/n;blockAnswerW[g.xy]=float4(gA[0].xyz/n,n);}
 }
 [numthreads(16,16,1)]void Blocks(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){Reduce(g,t,id,128);}
-[numthreads(8,8,1)]void Blocks8(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){Reduce(g,t,id,32);}
 groupshared float gS[256];
 [numthreads(16,16,1)]void Share(uint t:SV_GroupIndex){
  float s=0;for(uint i=t;i<bw*bh;i+=256){uint2 b=uint2(i%bw,i/bw);s+=blockFrame.Load(int3(b,0)).w>.25?1:0;}
@@ -112,27 +111,19 @@ groupshared float gS[256];
   previousW[id.xy]=float4(f,1);
  }
  float3 e=L2S(res);
- // SDR only. Preserve small residuals. Limit the total spatial correction to two codes.
- if(flags&192){
+ // SDR edge halos only. Shadow correction uses the scene-aware path below.
+ if(flags&128){
   float3 luma=float3(.2126,.7152,.0722);
   float y=dot(f,luma),z=dot(e,luma);
-  // Use the same source range for both gates. Do not flatten dark texture.
+  // Measure the source range without flattening dark texture.
   float lo=y,hi=y;
   [unroll]for(int j=-2;j<=2;++j)[unroll]for(int i=-2;i<=2;++i){
    int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
    float v=dot(frame.Load(int3(q,0)).rgb,luma);lo=min(lo,v);hi=max(hi,v);
   }
-  float correction=0;
-  if(flags&64){
-   float drift=y-z;
-   float weight=(1-smoothstep(.055,.18,y))*(1-smoothstep(.035,.08,hi-lo));
-   correction=weight*clamp(drift-clamp(drift,-1./255,1./255),-2./255,2./255);
-  }
-  if(flags&128){
-   float excess=z-clamp(z,lo-3./255,hi+3./255);
-   correction-=smoothstep(.08,.20,hi-lo)*clamp(excess*.5,-.5/255,.5/255);
-  }
-  e=saturate(e+clamp(correction,-2./255,2./255));
+  float excess=z-clamp(z,lo-3./255,hi+3./255);
+  float correction=-smoothstep(.08,.20,hi-lo)*clamp(excess*.5,-.5/255,.5/255);
+  e=saturate(e+correction);
  }
 #ifdef LEMMY_SCENE_SDR
  // Require a coherent low-frequency shift in the current pair. No temporal feedback.
@@ -238,23 +229,23 @@ class GoruntuKoruma
     struct Settings
     {
         float tone = 0, colour = 0, hud = 0;
-        bool dither = false, temporal = false, shadow = false, halo = false, fine = false;
+        bool dither = false, temporal = false, halo = false;
         bool adaptiveBlack = false, lightColour = false;
         bool Scene() const { return adaptiveBlack || lightColour; }
         bool Any() const
         {
-            return tone > 0 || colour > 0 || hud > 0 || dither || temporal || shadow || halo || Scene();
+            return tone > 0 || colour > 0 || hud > 0 || dither || temporal || halo || Scene();
         }
     };
 
   private:
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, blocks8, shares, apply, sceneApply;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, shares, apply, sceneApply;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], history[2];
     Settings last {};
-    UINT blockSize = 16;
+    static constexpr UINT kBlock = 16;
     UINT current = 0, set = 0, idle = 0, frameIndex = 0, width = 0, height = 0;
     bool hudHistory = false;
     bool broken = false;
@@ -333,24 +324,19 @@ class GoruntuKoruma
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
     }
-    // Context::Frame has already waited for the preceding submission. Do not keep old full-size
-    // render targets for another descriptor ring, or replace them when only the block grid changes.
-    void Size(UINT w, UINT h, UINT kBlock)
+    // Context::Frame has already waited for the preceding submission.
+    void Size(UINT w, UINT h)
     {
-        if (output && width == w && height == h && blockSize == kBlock)
+        if (output && width == w && height == h)
             return;
-        if (!output || width != w || height != h)
-        {
-            ReleaseTextures();
-            share = Make(1, 1, DXGI_FORMAT_R32_FLOAT);
-            output = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
-            width = w;
-            height = h;
-        }
+        ReleaseTextures();
+        share = Make(1, 1, DXGI_FORMAT_R32_FLOAT);
+        output = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
+        width = w;
+        height = h;
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
         blockFrame = Make(bw, bh, DXGI_FORMAT_R32G32B32A32_FLOAT);
         blockAnswer = Make(bw, bh, DXGI_FORMAT_R32G32B32A32_FLOAT);
-        blockSize = kBlock;
         hudHistory = false;
     }
     void ReleaseTextures()
@@ -403,7 +389,6 @@ class GoruntuKoruma
             Idle();
             return result;
         }
-        const UINT kBlock = s.fine ? 8 : 16;
         // Everything that can fail comes before the first command: a failure leaves the list as it was.
         try
         {
@@ -412,9 +397,7 @@ class GoruntuKoruma
             if (s.Scene() && !sceneApply)
                 sceneApply = Compile("Apply", "Lemmylevni image guard: scene SDR", true);
             ReleaseHistory(s.hud > 0 || s.temporal, s.temporal);
-            if (s.fine && !blocks8)
-                blocks8 = Compile("Blocks8", "Lemmylevni image guard: fine blocks");
-            Size(w, h, kBlock);
+            Size(w, h);
             if (s.temporal && !history[0])
             {
                 history[0] = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
@@ -433,7 +416,7 @@ class GoruntuKoruma
         const bool hudReset = invalid.exchange(false) || !hudHistory || reset || last.temporal != s.temporal ||
                               last.tone != s.tone || last.colour != s.colour || last.hud != s.hud ||
                               last.adaptiveBlack != s.adaptiveBlack || last.lightColour != s.lightColour ||
-                              last.shadow != s.shadow || last.halo != s.halo || last.dither != s.dither;
+                              last.halo != s.halo || last.dither != s.dither;
         last = s;
         hudHistory = hudOn;
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -484,9 +467,8 @@ class GoruntuKoruma
         uav(nextHistory, DXGI_FORMAT_R16G16B16A16_FLOAT);
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
         const UINT flags = (s.tone > 0 || s.colour > 0 ? 1u : 0u) | (s.dither ? 2u : 0u) | (hudOn ? 4u : 0u) |
-                           (hudOn && hudReset ? 8u : 0u) | (bits10 ? 32u : 0u) |
-                           (s.shadow ? 64u : 0u) | (s.halo ? 128u : 0u) | (s.temporal ? 256u : 0u) |
-                           (s.adaptiveBlack ? 512u : 0u) | (s.lightColour ? 1024u : 0u);
+                           (hudOn && hudReset ? 8u : 0u) | (bits10 ? 32u : 0u) | (s.halo ? 128u : 0u) |
+                           (s.temporal ? 256u : 0u) | (s.adaptiveBlack ? 512u : 0u) | (s.lightColour ? 1024u : 0u);
         struct
         {
             UINT w, h, bw, bh;
@@ -511,17 +493,23 @@ class GoruntuKoruma
         c->SetComputeRootSignature(root.Get());
         c->SetComputeRootDescriptorTable(0, gpu);
         c->SetComputeRoot32BitConstants(1, 12, &k, 0);
-        Barrier(c, blockFrame.Get(), kRead, write);
-        Barrier(c, blockAnswer.Get(), kRead, write);
-        Barrier(c, share.Get(), kRead, write);
-        c->SetPipelineState(s.fine ? blocks8.Get() : blocks.Get());
-        c->Dispatch(bw, bh, 1);
-        // The share pass reads the block means as a texture (no typed UAV load of RGBA32F).
-        Barrier(c, blockFrame.Get(), write, kRead);
-        Barrier(c, blockAnswer.Get(), write, kRead);
-        c->SetPipelineState(shares.Get());
-        c->Dispatch(1, 1, 1);
-        Barrier(c, share.Get(), write, kRead);
+        // Apply reads block means for tone/colour and Share needs them for HUD/history only.
+        if ((flags & 1u) || hudOn)
+        {
+            Barrier(c, blockFrame.Get(), kRead, write);
+            Barrier(c, blockAnswer.Get(), kRead, write);
+            c->SetPipelineState(blocks.Get());
+            c->Dispatch(bw, bh, 1);
+            Barrier(c, blockFrame.Get(), write, kRead);
+            Barrier(c, blockAnswer.Get(), write, kRead);
+        }
+        if (hudOn)
+        {
+            Barrier(c, share.Get(), kRead, write);
+            c->SetPipelineState(shares.Get());
+            c->Dispatch(1, 1, 1);
+            Barrier(c, share.Get(), write, kRead);
+        }
         Barrier(c, output.Get(), kRead, write);
         if (hudOn)
         {

@@ -1009,9 +1009,7 @@ struct Context
             if (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM)
             {
                 guard.temporal = cfg.LemmyGuardTemporal.value_or_default();
-                guard.shadow = cfg.LemmyGuardShadow.value_or_default();
                 guard.halo = cfg.LemmyGuardHalo.value_or_default();
-                guard.fine = cfg.LemmyGuardFine.value_or_default();
                 if (mochizuki && (cfg.LemmyAdaptiveBlack.value_or_default() || cfg.LemmyLightColour.value_or_default()))
                 {
                     using namespace DlssNr::Backend;
@@ -1067,7 +1065,7 @@ struct Context
                               << " stable=" << cfg.MochizukiStabilizerStrength.value_or_default()
                               << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
                               << " dither=" << guard.dither << " temporal=" << guard.temporal
-                              << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
+                              << " shadow=0 halo=" << guard.halo << " fine=0";
                         label << " bits=" << (format == DXGI_FORMAT_R10G10B10A2_UNORM ? 10 : 8);
                         if (guard.Scene())
                             label << " adaptiveBlack=" << guard.adaptiveBlack << " lightColour=" << guard.lightColour;

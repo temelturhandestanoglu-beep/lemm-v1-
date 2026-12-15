@@ -266,9 +266,6 @@ static void GoruntuKorumaControls(Config* config)
     bool temporalGuard = config->LemmyGuardTemporal.value_or_default();
     if (ImGui::Checkbox("Stable still areas (experimental)", &temporalGuard))
         config->LemmyGuardTemporal = temporalGuard;
-    bool shadowGuard = config->LemmyGuardShadow.value_or_default();
-    if (ImGui::Checkbox("Protect shadow detail (SDR)", &shadowGuard))
-        config->LemmyGuardShadow = shadowGuard;
     if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
         AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
         DlssNr::Backend::MochizukiPlacementNow() != DlssNr::Backend::MochizukiPlace::Present)
@@ -284,9 +281,6 @@ static void GoruntuKorumaControls(Config* config)
     bool haloGuard = config->LemmyGuardHalo.value_or_default();
     if (ImGui::Checkbox("Reduce edge halos (SDR)", &haloGuard))
         config->LemmyGuardHalo = haloGuard;
-    bool fineGuard = config->LemmyGuardFine.value_or_default();
-    if (ImGui::Checkbox("Fine tone and colour blocks (8x8)", &fineGuard))
-        config->LemmyGuardFine = fineGuard;
     ImGui::TreePop();
 }
 

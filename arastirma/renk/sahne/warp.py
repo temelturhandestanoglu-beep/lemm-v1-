@@ -107,7 +107,7 @@ def compare(root, prior, current, h):
     def signatures(exe, mode, legacy=False):
         return [hashlib.sha256(p.read_bytes()).hexdigest() for p in run(exe, mode, legacy)]
 
-    for guard, legacy in [(4, False), (15, True)]:
+    for guard, legacy in [(8, False), (10, True)]:
         old = signatures(prior, guard, legacy)
         # Old controls remain enabled while each new option is requested but ineligible.
         for flags in [0, BOTH | UPSCALE, BOTH | LATE, BOTH | PRESENT]:
@@ -119,7 +119,7 @@ def compare(root, prior, current, h):
 
     for k in range(PAIRS):
         print('SCORE', h, k, 'nr', *metrics(read('giris', k), read('nr', k)), flush=True)
-    for guard in [0, 4]:
+    for guard in [0, 8]:
         scores = {}
         for flag in [0, BLACK, LIGHT, BOTH]:
             if guard or flag:
