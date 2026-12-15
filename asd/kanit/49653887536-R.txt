@@ -1,0 +1,305 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49653887536
+commit 8f628ae1a92b64b479548c2983ec95a2c98b0fc7
+GitHub Actions • Windows CI. Seçilen deney adımlarında zaman damgaları, boş satırlar, renk ve ortam satırları çıkarıldı. İşin tüm çıktısı CI bağlantısında.
+Version: 20261207.648
+Microsoft Windows Server 2025
+10.0.26100
+Datacenter
+Image: windows-2025-vs2026
+Version: 20261213.340.1
+Name : AMD EPYC 7763 64-Core Processor                
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+K3 BANK b0 pairs=8 states=128 roots=4 sha256=951dcfe5708cdde096801a1864892741f59f051072459c194aa80f087071d502
+K3 BANK b1 pairs=8 states=128 roots=4 sha256=bc17a99eeadf3cdf9a915655700fca4b55e758ca7b5cbade3acac555c3e66c48
+K3 BANK b2 pairs=8 states=128 roots=4 sha256=a8e9faa7465f3b55d3898e664eb174e2121dc5681cad7dee375bdd30e44f8ea0
+K3 BANKS distinct_dxil=48 distinct_keys=384 overlap=0
+K3 EXE TEST-BASLAT.exe sha256=1bfa0e9bf39022d54c6c9a641e8c03c956a4c544f46b7b27f5d3735041206403
+K3 EXE lab.exe sha256=4b44a70c7944684ad5b63b97c7f162d47b19ac1684372bf3e83c923d678034db
+K3 EXE manager.exe sha256=5d9740f2d3f3d299030c7b8e6fce61bcb6f99234e4ff5d814b835c616399fd49
+K3 BUILT revision=8f628ae1a92b64b479548c2983ec95a2c98b0fc7 manifest=65 files=67 bytes=2396614 manifest_sha256=af61ad7c11e3ac6fff32eb81868874619a9330cb491079856c3b1b2b208a3a57
+K3 START
+K3 CALLER ['7B1 00000000 UNDEF  notype ()    External     | D3D12CreateDevice']
+K3 LAUNCH [] exit= 0 RX 9070 XT   /   Otomatik shader önbelleği testi 3
+Oyun ve mod açılmaz. Yalnızca sentetik test uygulaması için geçici
+kullanıcı kaydı oluşturulur. Kayıt test sonunda silinir ve doğrulanır.
+Zorla kapatırsan aynı klasörden tekrar açarak temizliği tamamla.
+Microsoft ve gerekirse AMD araçları NuGet'ten indirilir (36–87 MB).
+Sonuç otomatik gönderilmez. Lisanslar OKU.txt dosyasında.
+Kabul ediyorsan E yazıp Enter'a bas. Diğer girişler iptal eder.
+K3 LAUNCH [] exit= 1 RX 9070 XT   /   Otomatik shader önbelleği testi 3
+Oyun ve mod açılmaz. Yalnızca sentetik test uygulaması için geçici
+kullanıcı kaydı oluşturulur. Kayıt test sonunda silinir ve doğrulanır.
+Zorla kapatırsan aynı klasörden tekrar açarak temizliği tamamla.
+Microsoft ve gerekirse AMD araçları NuGet'ten indirilir (36–87 MB).
+Sonuç otomatik gönderilmez. Lisanslar OKU.txt dosyasında.
+Kabul ediyorsan E yazıp Enter'a bas. Diğer girişler iptal eder.
+Lemmylevni ASD 3 / RX 9070 XT sentetik test
+Paket denetimi | Test dosyası değişmiş.
+Sonuç dosyası ASD-SONUC-3.txt
+Kapatmak için Enter'a bas.
+K3 BUILD windows=26100 source=8f628ae1a92b64b479548c2983ec95a2c98b0fc7
+K3 ERROR type=InvalidDataException hr=0x80131501
+K3 CLEAN temporary_directory_removed=1
+K3 END exit=1
+K3 LAUNCH [] exit= 2 RX 9070 XT   /   Otomatik shader önbelleği testi 3
+Oyun ve mod açılmaz. Yalnızca sentetik test uygulaması için geçici
+kullanıcı kaydı oluşturulur. Kayıt test sonunda silinir ve doğrulanır.
+Zorla kapatırsan aynı klasörden tekrar açarak temizliği tamamla.
+Microsoft ve gerekirse AMD araçları NuGet'ten indirilir (36–87 MB).
+Sonuç otomatik gönderilmez. Lisanslar OKU.txt dosyasında.
+Kabul ediyorsan E yazıp Enter'a bas. Diğer girişler iptal eder.
+Lemmylevni ASD 3 / RX 9070 XT sentetik test
+Microsoft DirectX araçları doğrulanıyor...
+Microsoft DirectX araçları indiriliyor (yaklaşık 36 MB)...
+Desteklenen RX 9070 XT hedefi bulunamadı. Kayıt açılmadı.
+Sonuç dosyası ASD-SONUC-3-1.txt
+Kapatmak için Enter'a bas.
+K3 BUILD windows=26100 source=8f628ae1a92b64b479548c2983ec95a2c98b0fc7
+K3 INTEGRITY files=65 reader_copies=2 ok
+KIT PACKAGE microsoft.direct3d.d3d12 1.621.0 sha256=560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141
+K3 CLEAN temporary_directory_removed=1
+K3 END exit=2
+K3 LAUNCH ['--ci-journal'] exit= 0 Lemmylevni ASD 3 / CI WARP kontrolü
+Microsoft DirectX araçları doğrulanıyor...
+Microsoft DirectX araçları indiriliyor (yaklaşık 36 MB)...
+Üç sentetik önbellek hazırlanıyor...
+Uyumlu AMD derleyicisi indiriliyor (yaklaşık 51 MB)...
+Sonuç dosyası ASD-SONUC-3-2.txt
+K3 BUILD windows=26100 source=8f628ae1a92b64b479548c2983ec95a2c98b0fc7
+K3 INTEGRITY files=65 reader_copies=2 ok
+KIT PACKAGE microsoft.direct3d.d3d12 1.621.0 sha256=560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141
+KIT PACKAGE amd.asdcompilerplugin 32.0.32029.2010 sha256=bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9
+KIT COMPILE pso=128 abi=9007201353795546 target_ok=True compiler=32.0.32029.2010 profile=0.0.0.0
+KIT COMPILE pso=128 abi=9007201353795546 target_ok=True compiler=32.0.32029.2010 profile=0.0.0.0
+KIT COMPILE pso=128 abi=9007201353795546 target_ok=True compiler=32.0.32029.2010 profile=0.0.0.0
+K3 TRIAL path=A workload=0 role=before
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=before path=A workload=0 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.666400
+K3 TRIAL path=B workload=1 role=before
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=before path=B workload=1 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.891800
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 PATH expanded=0
+K3 INTERRUPT after-application
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 CI interrupt_cleanup=ok
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=0 abi=9007201353795546 profile=0
+K3 SKIP reason=no-targets
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 CI no_target_cleanup=ok
+K3 CI journal_only=1
+K3 END exit=0
+K3 INJECTOR K3 PATH expanded=1
+K3 INTERRUPT after-application
+K3 LAUNCH ['--temizle'] exit= 0 Önceki testin geçici kaydı denetleniyor.
+Geçici D3DSCR kaydı kalmadığı doğrulandı.
+Kurtarma tamamlandı. Yeni ölçüm başlatılmadı.
+Sonuç dosyası ASD-SONUC-3-3.txt
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 FINAL apps=0
+K3 CLEAN temporary_directory_removed=1
+K3 RECOVERED
+K3 END exit=0
+K3 RECOVERY cross_process=1 partial_registration_removed=1 folder_removed=1
+K3 LAUNCH ['--temizle'] exit= 1 Önceki testin geçici kaydı denetleniyor.
+Yarım kalan testin temizliği | Kurtarma bilgisi geçersiz.
+Temizlik doğrulanana kadar bu klasörü ve geçici dosyaları koru.
+Sonuç dosyası ASD-SONUC-3-4.txt
+K3 ERROR type=InvalidDataException hr=0x80131501
+K3 END exit=1
+K3 LAUNCH ['--ci-warp'] exit= 0 Lemmylevni ASD 3 / CI WARP kontrolü
+Microsoft DirectX araçları doğrulanıyor...
+Microsoft DirectX araçları indiriliyor (yaklaşık 36 MB)...
+Üç sentetik önbellek hazırlanıyor...
+Uyumlu AMD derleyicisi indiriliyor (yaklaşık 51 MB)...
+Set 1 | Varsayılan dosya görünmedi | 128 çağrı 5,477000 ms
+Set 2 | Varsayılan dosya görünmedi | 128 çağrı 5,874600 ms
+Set 3 | Varsayılan dosya görünmedi | 128 çağrı 5,424200 ms
+Geçici D3DSCR kaydı kalmadığı doğrulandı.
+Sonuç dosyası ASD-SONUC-3-5.txt
+K3 BUILD windows=26100 source=8f628ae1a92b64b479548c2983ec95a2c98b0fc7
+K3 INTEGRITY files=65 reader_copies=2 ok
+KIT PACKAGE microsoft.direct3d.d3d12 1.621.0 sha256=560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141
+KIT PACKAGE amd.asdcompilerplugin 32.0.32029.2010 sha256=bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9
+KIT COMPILE pso=128 abi=9007201353795546 target_ok=True compiler=32.0.32029.2010 profile=0.0.0.0
+KIT COMPILE pso=128 abi=9007201353795546 target_ok=True compiler=32.0.32029.2010 profile=0.0.0.0
+KIT COMPILE pso=128 abi=9007201353795546 target_ok=True compiler=32.0.32029.2010 profile=0.0.0.0
+K3 TRIAL path=A workload=0 role=before
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=before path=A workload=0 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.930900
+K3 TRIAL path=B workload=1 role=before
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=before path=B workload=1 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.495800
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 PATH expanded=0
+K3 INTERRUPT after-application
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 CI interrupt_cleanup=ok
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=0 abi=9007201353795546 profile=0
+K3 SKIP reason=no-targets
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 CI no_target_cleanup=ok
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 ADDED
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 VERIFIED
+K3 TRIAL path=A workload=0 role=named
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=named path=A workload=0 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.517500
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 ADDED
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 VERIFIED
+K3 PATH expanded=0
+K3 ERROR step=unexpected-executable hr=0x80070057
+K3 PATH expanded=0
+K3 ERROR step=unexpected-database hr=0x80070057
+K3 PATH expanded=0
+K3 ERROR step=unexpected-component hr=0x80070057
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 VERIFIED
+K3 CI rejected_wrong_path_bank_component=3
+K3 TRIAL path=A workload=0 role=match
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=match path=A workload=0 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.477000
+K3 TRIAL path=A workload=1 role=other
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=other path=A workload=1 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.717500
+K3 TRIAL path=B workload=0 role=path
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=path path=B workload=0 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.757200
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 ADDED
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 VERIFIED
+K3 TRIAL path=A workload=1 role=path
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=path path=A workload=1 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.528400
+K3 TRIAL path=B workload=1 role=match
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=match path=B workload=1 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.874600
+K3 TRIAL path=B workload=2 role=other
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=other path=B workload=2 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.627200
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 ADDED
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 VERIFIED
+K3 TRIAL path=A workload=2 role=match
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=match path=A workload=2 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.424200
+K3 TRIAL path=A workload=0 role=other
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=other path=A workload=0 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.394200
+K3 TRIAL path=B workload=2 role=path
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=path path=B workload=2 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.401400
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 TRIAL path=A workload=0 role=after
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=after path=A workload=0 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.598700
+K3 TRIAL path=B workload=1 role=after
+KIT QUALITY stable=1 per_object=1
+K3 OBS role=after path=B workload=1 registered=0 stable=1 made=128 miss=0 all_miss=0 unknown=128 full_consistent=0 ms=5.521200
+K3 SUMMARY runs=14 flagged=0 matching_consistent=0 verified_misses=0 other_total_miss_128=0 uncertain_controls=8 anomalies=0 state=WARP_ONLY
+K3 PATH expanded=0
+K3 REMOVED count=0
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 PATH expanded=0
+K3 ERROR step=sealed hr=0x80070057
+K3 CI late_writer=blocked
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 FINAL apps=0
+K3 CLEAN temporary_directory_removed=1
+K3 END exit=0
+K3 PASS warp_only=1 runs=14 pso=1792 journal_recovery=1 negatives=verified remaining=0
+##[group]Run if (Test-Path "$env:RUNNER_TEMP\asd\Kontrol 3 Türkçe\ASD-KURTARMA-3.txt") {
+if (Test-Path "$env:RUNNER_TEMP\asd\Kontrol 3 Türkçe\ASD-KURTARMA-3.txt") {
+  Set-Location "$env:RUNNER_TEMP\asd"
+  python -u "$env:GITHUB_WORKSPACE\asd\auto_test.py" cleanup
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+Write-Output "K3 FINAL no pending marker"

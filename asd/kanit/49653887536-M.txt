@@ -1,0 +1,828 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49653887536
+commit 8f628ae1a92b64b479548c2983ec95a2c98b0fc7
+GitHub Actions • Windows CI. Seçilen deney adımlarında zaman damgaları, boş satırlar, renk ve ortam satırları çıkarıldı. İşin tüm çıktısı CI bağlantısında.
+Version: 20261207.648
+Microsoft Windows Server 2025
+10.0.26100
+Datacenter
+Image: windows-2025-vs2026
+Version: 20261213.340.1
+Name : AMD EPYC 7763 64-Core Processor                
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+J MOCK normal remove_attempts 9 remaining 0 untouched 0
+J MOCK add-A remove_attempts 1 remaining 0 untouched 0
+J MOCK read-A remove_attempts 1 remaining 0 untouched 0
+J MOCK runtime-A remove_attempts 1 remaining 0 untouched 0
+J MOCK unaware-A remove_attempts 1 remaining 0 untouched 0
+J MOCK plain-B remove_attempts 1 remaining 0 untouched 0
+J MOCK control-B remove_attempts 1 remaining 0 untouched 0
+J MOCK put0-A remove_attempts 1 remaining 0 untouched 0
+J MOCK scan-A remove_attempts 1 remaining 0 untouched 0
+J MOCK remove-b-A remove_attempts 2 remaining 0 untouched 0
+J MOCK final-remove remove_attempts 10 remaining 0 untouched 0
+J MOCK other-put0-A remove_attempts 9 remaining 0 untouched 0
+J MOCK other-read-A remove_attempts 9 remaining 0 untouched 0
+J MOCK primary-collision remove_attempts 0 remaining 0 untouched 1
+J MOCK secondary-collision remove_attempts 9 remaining 0 untouched 1
+J MOCK other-empty-A remove_attempts 9 remaining 0 untouched 0
+J MOCK timeout {'other-remove': 'before'} both_attempted=1 retry_verified=1 pending=0
+J MOCK timeout {'other-remove': 'after'} both_attempted=1 retry_verified=1 pending=0
+J MOCK timeout {'other-empty': 'before'} both_attempted=1 retry_verified=1 pending=0
+J MOCK timeout {'remove': 'before'} both_attempted=1 retry_verified=1 pending=0
+J MOCK timeout {'empty': 'before'} both_attempted=1 retry_verified=1 pending=0
+J MOCK timeout {'other-remove': 'before', 'remove': 'before'} both_attempted=1 retry_verified=1 pending=0
+J CLEAN confirmed apps=0
+J PASS installer=3 explorer_found=0 unaware_found=0 warp_default=0 cleanup=verified
+J FINAL no pending marker
+M START
+M DEPENDENCIES image ['d3d12.dll', 'dxgi.dll', '5 CreateDXGIFactory2']
+M DEPENDENCIES caller ['72B 00000000 UNDEF  notype ()    External     | D3D12CreateDevice', '72C 00000000 UNDEF  notype ()    External     | CreateDXGIFactory2']
+M READER imports=checked source_scan=checked
+M MATCHER boundary_cases=10
+M IMAGES identical=1 independent=1 reader=1f65f474ff3ffe7561fc2121c095600b6b45996f3af68b00698557dc3d089b73 manager=5d62ebb2ee931c43a6cfec101da5417dff0cb05a5468446da753353e5cbb9b7c
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0237
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0901
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\m-empty.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\m-empty.sodb
+rc=0 seconds=0.1039
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1046
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\m-empty.sodb
+retain-dump-file=false
+rc=0 seconds=0.0374
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe empty
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP later default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+rc=0 seconds=0.1918
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1044
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0392
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0223
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\m-empty.sodb
+Checkpoint succeeded: D:\a\_temp\asd\m-empty.sodb
+rc=0 seconds=0.0198
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\m-empty.sodb
+Failed to retrieve application desc.
+rc=0 seconds=0.0196
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0224
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0897
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\m-record.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\m-record.sodb
+rc=0 seconds=0.1047
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.1066
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\m-record.sodb
+retain-dump-file=false
+rc=0 seconds=0.0373
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.1689
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.1058
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0395
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0226
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\m-record.sodb
+Checkpoint succeeded: D:\a\_temp\asd\m-record.sodb
+rc=0 seconds=0.0193
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\m-record.sodb
+Failed to retrieve application desc.
+rc=0 seconds=0.0195
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-empty.sodb m-empty-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0742
+FILE m-empty-RDNA4.psdb 65536 2fec6fc83e3c0b0a3cb6d1b2402b7a739cec6112872563e6f1f4c68fa8da3652
+ROWS m-empty-RDNA4.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-empty-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-empty RDNA4 rc=0 bytes=65536 seconds=0.0742
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-record.sodb m-record-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 130
+00:00:00: 102 / 130
+00:00:00: 130 / 130
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 130 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1841
+FILE m-record-RDNA4.psdb 1228800 77c578b46073db30c938d4abb0485fdde64d47b86e49e182a00a87fdc72e972e
+ROWS m-record-RDNA4.psdb {'keys': 130, 'vals': 260, 'groupkeys': 130, 'groups': 130, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-record-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-record RDNA4 rc=0 bytes=1228800 seconds=0.1841
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-other.sodb m-other-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 9 / 128
+00:00:00: 114 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1986
+FILE m-other-RDNA4.psdb 1241088 88125ca1e8fb91db9df9a65f7afb995fc1c02118f934bc366f9846c6da83d2c0
+ROWS m-other-RDNA4.psdb {'keys': 128, 'vals': 256, 'groupkeys': 128, 'groups': 128, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-other-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-other RDNA4 rc=0 bytes=1241088 seconds=0.1986
+M ORACLE RDNA4 warp_extra=2 captured=130 matched=128 values=256 wrong_overlap=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-empty.sodb m-empty-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0797
+FILE m-empty-RDNA3.psdb 65536 591a59c79f7e4b427ccb1723422605277048537390361cddd6efdff8212c45c0
+ROWS m-empty-RDNA3.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-empty-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-empty RDNA3 rc=0 bytes=65536 seconds=0.0797
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-record.sodb m-record-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 130
+00:00:00: 116 / 130
+00:00:00: 130 / 130
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 130 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1906
+FILE m-record-RDNA3.psdb 1200128 8355ee599d54002567c58ffe42cbfd258ade6a61b56255bf2c078dfb984385ba
+ROWS m-record-RDNA3.psdb {'keys': 130, 'vals': 260, 'groupkeys': 130, 'groups': 130, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-record-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-record RDNA3 rc=0 bytes=1200128 seconds=0.1906
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-other.sodb m-other-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 6 / 128
+00:00:00: 121 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1873
+FILE m-other-RDNA3.psdb 1187840 2f8222b0aff8805649e86cb06cd3928cca04c0109f5c5c58b6bd8a8ad3256a7f
+ROWS m-other-RDNA3.psdb {'keys': 128, 'vals': 256, 'groupkeys': 128, 'groups': 128, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-other-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-other RDNA3 rc=0 bytes=1187840 seconds=0.1873
+M ORACLE RDNA3 warp_extra=2 captured=130 matched=128 values=256 wrong_overlap=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-empty.sodb m-empty-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0769
+FILE m-empty-RDNA2.psdb 65536 96629362ab20bdda3f79bd75f79c37894176f77d718bf168d6aa562bfaf5d20b
+ROWS m-empty-RDNA2.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-empty-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-empty RDNA2 rc=0 bytes=65536 seconds=0.0769
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-record.sodb m-record-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 130
+00:00:00: 103 / 130
+00:00:00: 130 / 130
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 130 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.2259
+FILE m-record-RDNA2.psdb 1384448 5e3e4f6760cd9ced897261ec055920fecedbfae3e8353c3699582a3e29bda328
+ROWS m-record-RDNA2.psdb {'keys': 130, 'vals': 260, 'groupkeys': 130, 'groups': 130, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-record-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-record RDNA2 rc=0 bytes=1384448 seconds=0.2259
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 m-other.sodb m-other-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 1 / 128
+00:00:00: 102 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.2111
+FILE m-other-RDNA2.psdb 1372160 6c7eee2db70752051eacfaadd63d5a7eddc4a27c02be029b2150aafbeb805e3b
+ROWS m-other-RDNA2.psdb {'keys': 128, 'vals': 256, 'groupkeys': 128, 'groups': 128, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity m-other-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT m-other RDNA2 rc=0 bytes=1372160 seconds=0.2111
+M ORACLE RDNA2 warp_extra=2 captured=130 matched=128 values=256 wrong_overlap=0
+M CAPTURE complete configuration=restored
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0696
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0689
+M OBS case=before path=A default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.1781
+M OBS case=before path=B default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0377
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j interrupt
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=interrupt apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+M INJECT registered-without-component
+rc=37 seconds=0.0917
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0776
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0513
+M CLEAN verified=1 removed=1 remaining=0
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0376
+M RECOVERY interrupted_after_application=1 empty_verified=1
+M CASE nondefault files {'c-full.sodb': 'a763e8d8d7d55905ffa49bcbfe0f1180ee48b5e7f0f9369ef33a8e012bfb23d4', 'c-full-RDNA4.psdb': 'a97e6c6199169877f1e8b68513e0e739cef0418ce6a2af60aefdc276ce5e13aa', 'c-full-RDNA3.psdb': 'c8fc5275d33b676c6dcabc4a4e0709497ebaa84989e19326567b18f967639b10', 'c-full-RDNA2.psdb': '21b2d66b30157299efe394e2098f7087c0270597b0333e5ade3fb66cb74c9bea'}
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0563
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j named
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=named apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.1179
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j check-named
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=check-named apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=probe sodb=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+M TARGETS count=0
+rc=0 seconds=0.0397
+M FIT targets=0 compatible_files=0/3
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0696
+M OBS case=nondefault path=A default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0693
+M OBS case=nondefault path=B default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0965
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0397
+M CLEAN verified=1 removed=1 remaining=0
+M CASE wrong-content files {'c-full.sodb': '951dcfe5708cdde096801a1864892741f59f051072459c194aa80f087071d502', 'c-full-RDNA4.psdb': '88125ca1e8fb91db9df9a65f7afb995fc1c02118f934bc366f9846c6da83d2c0', 'c-full-RDNA3.psdb': '2f8222b0aff8805649e86cb06cd3928cca04c0109f5c5c58b6bd8a8ad3256a7f', 'c-full-RDNA2.psdb': '6c7eee2db70752051eacfaadd63d5a7eddc4a27c02be029b2150aafbeb805e3b'}
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0543
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.1335
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+M TARGETS count=0
+rc=0 seconds=0.0393
+M FIT targets=0 compatible_files=0/3
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0726
+M OBS case=wrong-content path=A default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0709
+M OBS case=wrong-content path=B default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.1066
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0376
+M CLEAN verified=1 removed=1 remaining=0
+M CASE full-A files {'c-full.sodb': 'a763e8d8d7d55905ffa49bcbfe0f1180ee48b5e7f0f9369ef33a8e012bfb23d4', 'c-full-RDNA4.psdb': 'a97e6c6199169877f1e8b68513e0e739cef0418ce6a2af60aefdc276ce5e13aa', 'c-full-RDNA3.psdb': 'c8fc5275d33b676c6dcabc4a4e0709497ebaa84989e19326567b18f967639b10', 'c-full-RDNA2.psdb': '21b2d66b30157299efe394e2098f7087c0270597b0333e5ade3fb66cb74c9bea'}
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0614
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.1222
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+M TARGETS count=0
+rc=0 seconds=0.0771
+M FIT targets=0 compatible_files=0/3
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0700
+M OBS case=full-A path=A default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0718
+M OBS case=full-A path=B default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0717
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0527
+M CLEAN verified=1 removed=1 remaining=0
+M CASE full-B files {'c-full.sodb': 'a763e8d8d7d55905ffa49bcbfe0f1180ee48b5e7f0f9369ef33a8e012bfb23d4', 'c-full-RDNA4.psdb': 'a97e6c6199169877f1e8b68513e0e739cef0418ce6a2af60aefdc276ce5e13aa', 'c-full-RDNA3.psdb': 'c8fc5275d33b676c6dcabc4a4e0709497ebaa84989e19326567b18f967639b10', 'c-full-RDNA2.psdb': '21b2d66b30157299efe394e2098f7087c0270597b0333e5ade3fb66cb74c9bea'}
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0399
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j reverse
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=reverse apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.1153
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j check-reverse
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=check-reverse apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+M TARGETS count=0
+rc=0 seconds=0.0660
+M FIT targets=0 compatible_files=0/3
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0701
+M OBS case=full-B path=A default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0793
+M OBS case=full-B path=B default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetInstallerName hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0963
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0373
+M CLEAN verified=1 removed=1 remaining=0
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\A\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0713
+M OBS case=after path=A default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\B\lab.exe
+M WARP pci=1414:008C abi_hr=0x80004005 family= min=0 max=0
+M SNAP before default=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+M SNAP after default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+M SNAP later default=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+rc=0 seconds=0.0706
+M OBS case=after path=B default=0 made=128 psdb_miss=0 total_miss=0 unknown=128 hits=NA
+M IMAGES identical=1 independent=1 reader=1f65f474ff3ffe7561fc2121c095600b6b45996f3af68b00698557dc3d089b73 manager=5d62ebb2ee931c43a6cfec101da5417dff0cb05a5468446da753353e5cbb9b7c
+$ D:\a\_temp\asd\ASDMb23c7ff856ab44bf8e86d5bd4c183dcc\manager\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0572
+M PASS observations=12 created=1536 default=0 unknown=1536 implicit=UNMEASURABLE cleanup=verified
+##[group]Run if (Test-Path "$env:RUNNER_TEMP\asd\m-owned.txt") {
+if (Test-Path "$env:RUNNER_TEMP\asd\m-owned.txt") {
+  Set-Location "$env:RUNNER_TEMP\asd"
+  python -u "$env:GITHUB_WORKSPACE\asd\phase13.py" cleanup
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+Write-Output "M FINAL no pending marker"
