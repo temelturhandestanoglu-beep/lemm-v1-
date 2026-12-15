@@ -164,7 +164,7 @@ using OnG = std::function<void(const Graphics&, View)>;
 
 // A fixture contains its own blob dictionary followed by exactly one pipeline.
 // Shader pointers and input names stay alive until the Store callback returns.
-inline void decode(const Buffer& wire, ID3D12Device* device, const OnC& onC, const OnG& onG) {
+inline void decode(const Buffer& wire, ID3D12Device* device, const OnC& onC, const OnG& onG, bool verbose=true) {
     Cursor file{wire};
     std::map<Key, View> blobs;
     for (;;) {
@@ -200,7 +200,7 @@ inline void decode(const Buffer& wire, ID3D12Device* device, const OnC& onC, con
             Encoder check;
             check.encode(desc, root);
             require(check.db.data == wire, "G/C re-encoding mismatch");
-            std::printf("gc tag=%c payload=%u blobs=%zu bytes=%zu roundtrip=ok\n",
+            if (verbose) std::printf("gc tag=%c payload=%u blobs=%zu bytes=%zu roundtrip=ok\n",
                         tag, size, blobs.size(), wire.size());
             store(desc, root);
         };

@@ -28,10 +28,14 @@ def digest(path):
     return sha256(Path(path).read_bytes()).hexdigest()
 
 
-def capture(name,schedule,pairing):
+def capture(name,schedule,pairing,*,pixels=None):
     """Independent WARP caller. The raw witness is written after each success."""
     path=Path(name+'.txt')
-    lines=[f'{len(schedule)} 24']+[f'{v} {state} {pairing[v]}' for v,state in schedule]
+    require((pairing is None)!=(pixels is None),'one PS source required')
+    if pixels is None:
+        pixels=[pairing[v] for v,_ in schedule]
+    require(len(pixels)==len(schedule),'pixel schedule count')
+    lines=[f'{len(schedule)} 24']+[f'{v} {state} {p}' for (v,state),p in zip(schedule,pixels)]
     path.write_text('\n'.join(lines)+'\n',encoding='ascii')
     db=Path(name+'.sodb').resolve()
     require(not db.exists(),'stale capture')

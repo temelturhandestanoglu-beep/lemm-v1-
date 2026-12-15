@@ -321,6 +321,7 @@ int main(int argc, char** argv) {
 #ifdef LAB_PHASE3
 #ifdef LAB_PHASE4
 #ifdef LAB_PHASE5
+        if (argc == 4 && !std::strcmp(argv[1], "i-stress")) return d_import(argv[2],argv[3],true);
         if (argc == 3 && !std::strcmp(argv[1], "g-check")) return g_check(argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "e-infer")) return e_infer(argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "e-ref")) return d_reference(argv[2],true);

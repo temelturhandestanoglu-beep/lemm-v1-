@@ -77,7 +77,7 @@ int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=fa
 
 // A private length-prefixed batch of synthetic B+B+B+G records. No reference
 // indices or permutation IDs reach this path. Record validation in records.h.
-int d_import(const fs::path& file, const fs::path& output) {
+int d_import(const fs::path& file, const fs::path& output, bool matrix=false) {
     std::ifstream f(file,std::ios::binary|std::ios::ate);
     const std::streamoff length = f.tellg();
     if (length<8 || length>16*1024*1024) throw std::runtime_error("D batch size");
@@ -86,7 +86,9 @@ int d_import(const fs::path& file, const fs::path& output) {
     if (!f.read(reinterpret_cast<char*>(batch.data()),length)) throw std::runtime_error("D batch short read");
     asd_gc::Cursor reader{batch};
     const auto n = reader.get<UINT>();
-    asd_gc::require(n>0 && n<=192,"D batch count");
+    // Keep the normal budget unchanged. The stress test checks exactly three sizes.
+    if (matrix) asd_gc::require(n==352 || n==544 || n==1024,"I matrix count");
+    else asd_gc::require(n>0 && n<=192,"D batch count");
     auto db = open_db(output,true);
     ComPtr<ID3D12StateObjectDatabase1> ext;
     require_ok("Database1", db.As(&ext));
@@ -101,9 +103,10 @@ int d_import(const fs::path& file, const fs::path& output) {
                 Stream stream(root);
                 stream.fill(g);
                 require_ok("D StorePipelineStateDesc",stream.store(db.Get(),"P"+std::to_string(i)));
-            });
+            },!matrix);
     }
     asd_gc::require(reader.rest.empty(),"D batch trailing data");
+    if (matrix) std::printf("I validated raw roundtrips=%u\n",n);
     std::printf("D IMPORT count=%u\n",n);
     return 0;
 }
