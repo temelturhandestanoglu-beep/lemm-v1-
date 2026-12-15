@@ -17,6 +17,8 @@
 #include <magic_enum.hpp>
 #include <intrin.h>
 #include <dlssnr/amd/AmdPreSr.h>
+#include <dlssnr/backend/Continuity.h>
+#include <optional>
 
 static std::unordered_map<ffxContext, ffxCreateContextDescUpscale> _initParams;
 static std::unordered_map<ffxContext, NVSDK_NGX_Parameter*> _nvParams;
@@ -705,8 +707,19 @@ ffxReturnCode_t ffxDispatch_Dx12(ffxContext* context, ffxDispatchDescHeader* des
 
     // If not in contexts list create and add context
     auto contextId = (size_t) *context;
-    if (!_contexts.contains(*context) && _initParams.contains(*context) && !CreateDLSSContext(*context, dispatchDesc))
-        return FFX_API_RETURN_ERROR_RUNTIME_ERROR;
+    DlssNr::Continuity::ContextSetup setup {};
+    if (!_contexts.contains(*context) && _initParams.contains(*context))
+    {
+        if (Config::Instance()->MochizukiContinuity.value_or_default())
+            setup.begin = DlssNr::Continuity::StampUs();
+        if (!CreateDLSSContext(*context, dispatchDesc))
+            return FFX_API_RETURN_ERROR_RUNTIME_ERROR;
+        if (setup.begin)
+        {
+            setup.end = DlssNr::Continuity::StampUs();
+            setup.gameMs = dispatchDesc->frameTimeDelta;
+        }
+    }
 
     NVSDK_NGX_Parameter* params = _nvParams[*context];
     NVSDK_NGX_Handle* handle = _contexts[*context];
@@ -755,6 +768,9 @@ ffxReturnCode_t ffxDispatch_Dx12(ffxContext* context, ffxDispatchDescHeader* des
 
     State::Instance().setInputApiName = ApiUpscalerInput::FFX_DX12;
 
+    std::optional<DlssNr::Continuity::SetupScope> measuredSetup;
+    if (setup.end)
+        measuredSetup.emplace(params, setup);
     auto evalResult = NVSDK_NGX_D3D12_EvaluateFeature((ID3D12GraphicsCommandList*) dispatchDesc->commandList, handle,
                                                       params, nullptr);
 

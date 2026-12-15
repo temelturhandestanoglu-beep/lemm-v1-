@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 
@@ -40,6 +41,48 @@ struct Action
 {
     bool keep = false, reset = false;
     uint32_t capacityHeight = 0;
+    const char* reason = "tracking";
+};
+
+inline uint64_t StampUs()
+{
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                    std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+// A one-shot observation of synchronous SR setup. Neither the game's delta nor the
+// clock used by FG is modified. No GPU wait and no frame or queue reference.
+struct ContextSetup
+{
+    uint64_t begin = 0, end = 0;
+    double gameMs = 0;
+
+    bool Explains(uint64_t last, uint64_t now, double limit) const
+    {
+        return begin && begin >= last && end > begin && end <= now && std::isfinite(gameMs) &&
+               gameMs >= 2. && gameMs <= limit && double((begin - last) + (now - end)) <= limit * 1000.;
+    }
+};
+
+class SetupScope
+{
+    inline static thread_local SetupScope* current = nullptr;
+    SetupScope* previous;
+    const void* params;
+    ContextSetup timing;
+
+  public:
+    SetupScope(const void* key, ContextSetup value) : previous(current), params(key), timing(value) { current = this; }
+    ~SetupScope() { current = previous; }
+    SetupScope(const SetupScope&) = delete;
+    SetupScope& operator=(const SetupScope&) = delete;
+    static ContextSetup Take(const void* key)
+    {
+        if (!current || !key || key != current->params)
+            return {};
+        current->params = nullptr;
+        return current->timing;
+    }
 };
 
 class Monitor
@@ -57,16 +100,18 @@ class Monitor
     // Called under the bridge's frame lock. An early return without Finish disarms the next frame.
     void Finish(bool ok) { delivered = ok; }
     template <class Check>
-    Action Begin(Surface now, uint32_t w, uint32_t h, uint64_t n, uint64_t us, double nrMs, Check ready)
+    Action Begin(Surface now, uint32_t w, uint32_t h, uint64_t n, uint64_t us, double nrMs, Check ready,
+                 ContextSetup setup = {})
     {
-        const bool restart = !delivered || surface != now || serial + 1 != n || us <= tick || us - tick >= 250000 ||
-                             w != width || !std::isfinite(nrMs) || nrMs <= .1;
+        const auto previousTick = tick;
+        const auto serialBefore = serial;
+        const bool deliveredBefore = delivered;
         const double dt = us > tick ? double(us - tick) / 1000. : 0;
         const bool wasCut = cut != 0;
         delivered = false;
         serial = n;
         tick = us;
-        auto start = [&]() -> Action
+        auto start = [&](const char* reason) -> Action
         {
             surface = now;
             width = w;
@@ -74,14 +119,24 @@ class Monitor
             cut = samples = slow = 0;
             period = cost = 0;
             cursor = 0;
-            return { false, wasCut, 0 };
+            return { false, wasCut, 0, reason };
         };
-        if (restart || dt < 2 || dt > 100)
-            return start();
+        if (!deliveredBefore)
+            return start("no-previous-result");
+        if (surface != now)
+            return start("surface-changed");
+        if (serialBefore + 1 != n)
+            return start("sequence-gap");
+        if (w != width)
+            return start("width-changed");
+        if (!std::isfinite(nrMs) || nrMs <= .1)
+            return start("no-gpu-time");
+        if (dt < 2 || dt > 100)
+            return start("clock-gap");
         if (h == height)
         {
             if (wasCut)
-                return start();
+                return start("restored");
             samples = (std::min) (samples + 1, 32u);
             const double k = 1. / samples;
             period += (dt - period) * k;
@@ -91,19 +146,25 @@ class Monitor
             return {};
         }
         if (samples < 32 || !Fits(w, h, width, height) || (wasCut && h != cut))
-            return start();
+            return start(samples < 32 ? "warmup" : "geometry");
         // The newest sample arrives with the first smaller frame. Include it and the preceding
         // 31 samples without decaying a recent spike. Only scan the window when entering a cut.
         const double margin = (std::max) (.5, period * .05);
-        if (nrMs + margin >= period || dt > period * 2)
-            return start();
+        if (nrMs + margin >= period)
+            return start("gpu-load");
+        const double limit = period * 1.08 + .5;
+        // The old 32-sample window must be intact. On entry only, remove *measured*
+        // context creation time if both clocks still fit the original cadence.
+        const bool setupOnly = !wasCut && dt > limit && setup.Explains(previousTick, us, limit);
+        if (!setupOnly && dt > period * 2)
+            return start("frame-gap");
         if (!wasCut)
         {
-            if (dt > period * 1.08 + .5)
-                return start();
+            if (!setupOnly && dt > limit)
+                return start("cadence");
             for (uint32_t i = 0; i < 32; ++i)
                 if (i != cursor && recent[i] + margin >= period)
-                    return start();
+                    return start("recent-gpu-load");
         }
         // Abandon this cut on a large spike or repeated pressure. A failed cut can only be
         // re-armed after the normal path has settled at a new shape and delivered 32 frames.
@@ -112,12 +173,12 @@ class Monitor
             const bool over = dt > period * 1.08 + .5 || nrMs > cost * 1.10 + .35;
             slow = over ? slow + 1 : 0;
             if (slow >= 3)
-                return start();
+                return start("sustained-load");
         }
         if (!ready(height, !wasCut))
-            return start();
+            return start("grid-or-network-not-ready");
         cut = h;
-        return { true, !wasCut, height };
+        return { true, !wasCut, height, setupOnly ? "measured-ffx-setup" : "compatible" };
     }
 };
 } // namespace DlssNr::Continuity

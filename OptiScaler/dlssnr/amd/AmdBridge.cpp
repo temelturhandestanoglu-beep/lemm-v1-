@@ -757,7 +757,18 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     DlssNr::Continuity::Action continuity {};
     const auto& policy = *Config::Instance();
     auto& screen = State::Instance();
-    if (policy.MochizukiContinuity.value_or_default() && dynamicResolution && !afterUpscale &&
+    const bool selected = policy.MochizukiContinuity.value_or_default();
+    static int lastSelection = -1; // Run holds frameMutex.
+    if (mochizuki && !afterUpscale && lastSelection != int(selected))
+    {
+        lastSelection = int(selected);
+        LOG_INFO("NR continuity: selected={}", selected);
+    }
+    const bool verticalCut = !afterUpscale && DlssNr::Continuity::Fits(gateWidth, gateHeight, settlingWidth, settlingHeight);
+    const char* skipped = selected ? "policy-or-input" : "disabled";
+    if (!afterUpscale && (!selected || !dynamicResolution))
+        b->continuity.Finish(false);
+    if (selected && dynamicResolution && !afterUpscale &&
         screen.swapchainApi == API::DX12 && screen.swapchainInteropApi == SwapchainInteropApi::None &&
         policy.MochizukiDynamicResolution.value_or_default() == "auto" &&
         !policy.MochizukiFrameReuse.value_or_default() && !policy.NrPersonPartition.value_or_default() &&
@@ -778,6 +789,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         const auto stamp = neuralAt.load();
         const double cost = stamp && sample >= stamp && sample - stamp <= 100 ? neuralMsLast.load() : 0.;
         const int mode = policy.NrFoveation.value_or_default();
+        skipped = "motion-or-surface";
         if (!motionX && !motionY && motion.Format == DXGI_FORMAT_R16G16_FLOAT && motion.Width >= f.width &&
             motion.Height >= f.height && (!f.motionWidth || f.motionWidth == f.width) &&
             (!f.motionHeight || f.motionHeight == f.height) && mode >= 0 && mode <= 3 && !foveationFailed && chain &&
@@ -790,10 +802,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                                      UINT(gateFormat),
                                                      UINT(motion.Format),
                                                      UINT(mode) };
-            const auto tick = std::chrono::duration_cast<std::chrono::microseconds>(
-                                  std::chrono::steady_clock::now().time_since_epoch())
-                                  .count();
-            continuity = b->continuity.Begin(view, f.width, f.height, runSerial, uint64_t(tick), cost,
+            const auto setup = DlssNr::Continuity::SetupScope::Take(params);
+            const auto tick = DlssNr::Continuity::StampUs();
+            continuity = b->continuity.Begin(view, f.width, f.height, runSerial, tick, cost,
                                              [&](UINT capacity, bool entering)
                                              {
                                                  if (entering && mode)
@@ -807,9 +818,16 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                                          return false;
                                                  }
                                                  return b->CanKeepNetwork(q);
-                                             });
+                                             }, setup);
+            skipped = continuity.reason;
+            if (setup.end && verticalCut)
+                LOG_INFO("NR continuity: FFX setup {:.3f} ms, game {:.3f} ms, GPU {:.3f} ms, decision={}",
+                         double(setup.end - setup.begin) / 1000., setup.gameMs, cost, continuity.reason);
         }
     }
+    if (mochizuki && verticalCut && !continuity.keep)
+        LOG_INFO("NR continuity: bypass {}x{} -> {}x{}, reason={}", settlingWidth, settlingHeight, gateWidth,
+                 gateHeight, skipped);
     if (continuity.keep)
         gateHeight = continuity.capacityHeight;
     if (continuity.reset)
@@ -817,8 +835,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         foveationJitter = false;
         stabilizer->Invalidate();
         b->InvalidateHistory();
-        LOG_INFO("NR continuity: {} at {}x{}, capacity {}x{}", continuity.keep ? "enter" : "leave", f.width, f.height,
-                 gateWidth, gateHeight);
+        LOG_INFO("NR continuity: {} at {}x{}, capacity {}x{}, reason={}", continuity.keep ? "enter" : "leave",
+                 f.width, f.height, gateWidth, gateHeight, continuity.reason);
     }
     static UINT drsWidth = 0, drsHeight = 0;
     static DXGI_FORMAT drsFormat = DXGI_FORMAT_UNKNOWN;
