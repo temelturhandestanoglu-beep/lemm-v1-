@@ -337,6 +337,7 @@ int write_pair_bank(unsigned bank, const fs::path& path) {
 }
 #include "phase5.h"
 #include "u_roots.h"
+#include "v_inspect.h"
 #include "g_check.h"
 #endif
 #endif
@@ -363,6 +364,7 @@ int main(int argc, char** argv) {
         if (argc == 3 && !std::strcmp(argv[1], "o-scan")) return d_reference(argv[2],false,true,OMode::scan);
         if (argc == 4 && !std::strcmp(argv[1], "i-stress")) return d_import(argv[2],argv[3],BatchKind::matrix);
         if (argc == 4 && !std::strcmp(argv[1], "s-merged")) return d_import(argv[2],argv[3],BatchKind::merged);
+        if (argc == 3 && !std::strcmp(argv[1], "v-inspect")) return v_inspect(argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "u-roots")) return u_roots(argv[2]);
         if (argc == 4 && !std::strcmp(argv[1], "u-import")) return d_import(argv[2],argv[3],BatchKind::linked);
         if (argc == 4 && !std::strcmp(argv[1], "t-expand")) return d_import(argv[2],argv[3],BatchKind::expanded);

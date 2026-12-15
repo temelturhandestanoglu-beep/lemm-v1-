@@ -188,6 +188,11 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase19.py"
+      - name: V - prelaunch selection and device-free SDK inspection on synthetic trees
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase20.py"
       - name: F - missing states, independent profiles and held-out WARP routes
         shell: pwsh
         run: |
