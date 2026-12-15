@@ -34,6 +34,11 @@ def measure(pair, routes, offer, mode, count):
     need(offer <= routes['full'] and len(offer) == count, (mode, count, 'invalid selection'))
     groups = Counter(pair[k] for k in offer)
     want = [16]*(count//16) if cluster else [count//8]*8
+    if mode=='keep':
+        k=(count-8)//15
+        q,r=divmod(count-k*16,8-k)
+        want=[q]*(8-k-r)+[q+1]*r+[16]*k
+        need(routes['single'] <= offer, 'existing states not preserved')
     need(sorted(groups.values()) == want, (mode, count, 'selection distribution'))
     common, uncovered = [], []
     for route in ROUTES:
@@ -42,7 +47,10 @@ def measure(pair, routes, offer, mode, count):
         uncovered.append(len({pair[k] for k in selected - offer}))
     need(common == [count, count//4, count//4, count//16 if cluster else 8],
          (mode, count, 'unexpected route overlaps', common))
-    need(uncovered == ([8-count//16]*4 if cluster else [8, 8, 8, 0]),
+    expected = [8-count//16]*4 if cluster else [8,8,8,0]
+    if mode=='keep':
+        expected = [8-k]*3+[0]
+    need(uncovered == expected,
          (mode, count, 'unexpected pair counts', uncovered))
     return common, uncovered
 
@@ -66,7 +74,7 @@ def main():
                  (target, route, 'reference'))
         values[target] = payload('c-full', target, refs[target]['full'])
     for count in (32, 64, 96):
-        for mode in ('cluster', 'spread'):
+        for mode in ('cluster', 'spread','keep'):
             label = f'n-{mode}{count}'
             name = 'c-' + label
             need(not Path(name+'.sodb').exists(), 'stale SODB')
@@ -83,7 +91,7 @@ def main():
                 need(data.items() <= values[target].items(), (name, target, 'different value'))
                 print(f'N AMD {mode} n={count} {target} overlap={overlaps} values_identical={len(data)}')
             print(f'N ROUTES {mode} n={count} common={common} incomplete_pairs={uncovered}')
-    print('N PASS synthetic_only=1 candidates=6 warp=384 amd_builds=18 '
+    print('N PASS synthetic_only=1 candidates=9 warp=576 amd_builds=27 '
           'basis=offline_key_intersections no_runtime_hits_or_frame_times=1')
 
 

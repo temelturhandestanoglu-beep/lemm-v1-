@@ -29,6 +29,12 @@ inline bool c_choose(const std::string& set, unsigned pair, unsigned perm) {
     if (set == "n-spread32") return perm < 4;
     if (set == "n-spread64") return perm < 8;
     if (set == "n-spread96") return perm < 12;
+    // Preserve state zero on all pairs. Finish as many complete pairs as
+    // possible and spread the last 16 slots across the remaining pairs.
+    if (set=="n-keep32" || set=="n-keep64" || set=="n-keep96") {
+        const unsigned k=set=="n-keep32" ? 1u : set=="n-keep64" ? 3u : 5u;
+        return pair<k || (8u-k)*perm+(pair-k)<16u;
+    }
     throw std::runtime_error("unrecognized C set");
 }
 

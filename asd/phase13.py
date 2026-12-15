@@ -77,8 +77,17 @@ def claim(folder):
 
 def sources():
     # Import inspection complements the small, single-purpose source review.
-    imports = Path('m-imports.txt').read_text(encoding='ascii', errors='replace')
-    require('D3D12CreateDevice' in imports and 'D3D12GetInterface' not in imports, 'reader imports')
+    def extract(name):
+        return Path(name).read_bytes().replace(b'\x00',b'').decode('ascii',errors='replace')
+    imports = extract('m-imports.txt')
+    symbols = extract('m-object.txt')
+    calls = [s for s in symbols.splitlines() if 'UNDEF' in s and 'External' in s]
+    for label, lines in [('image',imports.splitlines()),('caller',calls)]:
+        print('M DEPENDENCIES',label,[s.strip() for s in lines if 'D3D12' in s or 'DXGI' in s][:24])
+    # Check the consumer's own undefined functions, independent of DLL import
+    # libraries that may also bring in functions not called by the consumer.
+    require('D3D12CreateDevice' in imports and any('D3D12CreateDevice' in s for s in calls) and
+            not any('D3D12GetInterface' in s for s in calls),'reader calls')
     for name in ['implicit_reader.cpp','cases.h','extended.h','states.h']:
         body = (SOURCE/name).read_text(encoding='utf8')
         for forbidden in ['D3D12GetInterface','SetApplicationIdentity','ShaderCacheSession',

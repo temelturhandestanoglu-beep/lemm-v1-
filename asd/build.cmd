@@ -23,4 +23,6 @@ exit /b %errorlevel%
 cl /EHsc /W4 /std:c++20 /MT /utf-8 /O2 /I"1.621.0\build\native\include" "%~dp0implicit_reader.cpp" /Fe:m-reader.exe
 if errorlevel 1 exit /b 1
 dumpbin /imports m-reader.exe > m-imports.txt
+if errorlevel 1 exit /b 1
+dumpbin /symbols implicit_reader.obj > m-object.txt
 exit /b %errorlevel%
