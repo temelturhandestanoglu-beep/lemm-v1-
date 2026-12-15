@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[Yerel derleme ile Windows kaydını ayıran üçlü deney](ASAMA-16.md) için 384 grafik durumu üç AMD hedefinde derlendi. İki kayıt seçimi ve iki farklı kesintiden kurtarma sınandı. RX 9070 XT’de kayıtlı dosyanın ek katkısı ve oyun içi etkisi henüz bilinmiyor.
+
 [Oyun kaydı olmadan shader eşleştirme ve ilk çağrı karşılaştırması](ASAMA-15.md) raporu, arayüzlerden hangi grafik durumlarını seçebildiğimizi ve RX 9070 XT için dördüncü kitin Windows kontrollerini içeriyor. Gerçek oyunlarda kare süresine etkisi bilinmiyor.
 
 [Otomatik önbellek keşfi, kayıt kurtarma ve aynı bütçeyle grafik durumu seçimi](ASAMA-13.md) raporu M, N ve RX 9070 XT için üçüncü kitin Windows denetimlerini içeriyor. Doğru içeriği farklı shader’lardan ayırdık. WARP, fiziksel AMD sürücüsünün dosyayı kendiliğinden kullanıp kullanmadığını göstermiyor.
