@@ -4,6 +4,9 @@
 #include <windows.h>
 #include <initguid.h>
 #include <d3d12.h>
+#ifdef LAB_PHASE4
+#include <d3d12sdklayers.h>
+#endif
 #ifdef LAB_PHASE10
 #include <d3dshadercacheregistration.h>
 #include <dxcore.h>
@@ -332,6 +335,9 @@ int main(int argc, char** argv) {
 #ifdef LAB_PHASE3
 #ifdef LAB_PHASE4
 #ifdef LAB_PHASE5
+        if (argc == 3 && !std::strcmp(argv[1], "o-ref")) return d_reference(argv[2],false,true,OMode::capture);
+        if (argc == 3 && !std::strcmp(argv[1], "o-rt10")) return d_reference(argv[2],false,true,OMode::rt10);
+        if (argc == 3 && !std::strcmp(argv[1], "o-scan")) return d_reference(argv[2],false,true,OMode::scan);
         if (argc == 4 && !std::strcmp(argv[1], "i-stress")) return d_import(argv[2],argv[3],true);
         if (argc == 3 && !std::strcmp(argv[1], "g-check")) return g_check(argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "e-infer")) return e_infer(argv[2]);
