@@ -360,7 +360,12 @@ int main(int argc, char** argv) {
         if (argc == 3 && !std::strcmp(argv[1], "o-ref")) return d_reference(argv[2],false,true,OMode::capture);
         if (argc == 3 && !std::strcmp(argv[1], "o-rt10")) return d_reference(argv[2],false,true,OMode::rt10);
         if (argc == 3 && !std::strcmp(argv[1], "o-scan")) return d_reference(argv[2],false,true,OMode::scan);
-        if (argc == 4 && !std::strcmp(argv[1], "i-stress")) return d_import(argv[2],argv[3],true);
+        if (argc == 4 && !std::strcmp(argv[1], "i-stress")) return d_import(argv[2],argv[3],BatchKind::matrix);
+        if (argc == 4 && !std::strcmp(argv[1], "s-merged")) return d_import(argv[2],argv[3],BatchKind::merged);
+        if (argc == 3 && !std::strcmp(argv[1], "s-bgra")) return d_reference(argv[2],false,true,OMode::bgra);
+        if (argc == 3 && !std::strcmp(argv[1], "s-srgb")) return d_reference(argv[2],false,true,OMode::srgb);
+        if (argc == 3 && !std::strcmp(argv[1], "s-back")) return d_reference(argv[2],false,true,OMode::back);
+        if (argc == 3 && !std::strcmp(argv[1], "s-reverse")) return d_reference(argv[2],false,true,OMode::reversedDepth);
         if (argc == 3 && !std::strcmp(argv[1], "g-check")) return g_check(argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "e-infer")) return e_infer(argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "e-ref")) return d_reference(argv[2],true);

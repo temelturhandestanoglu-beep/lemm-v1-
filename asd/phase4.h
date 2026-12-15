@@ -1,7 +1,7 @@
 #pragma once
 // Independent WARP reference: consumes only an index list, never a cache,
 // a PSO record or the decoder output. The two depth policies are intentional.
-enum class OMode { off, capture, scan, rt10 };
+enum class OMode { off, capture, scan, rt10, bgra, srgb, back, reversedDepth };
 int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=false,
                 OMode mode=OMode::off) {
     const bool mixed = mode != OMode::off;
@@ -53,12 +53,14 @@ int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=fa
         g.NumRenderTargets = 1;
         g.RTVFormats[0] = (variant & 1) ? DXGI_FORMAT_R16G16B16A16_FLOAT : DXGI_FORMAT_R8G8B8A8_UNORM;
         if (mode == OMode::rt10) g.RTVFormats[0] = DXGI_FORMAT_R10G10B10A2_UNORM;
+        if (mode == OMode::bgra) g.RTVFormats[0] = DXGI_FORMAT_B8G8R8A8_UNORM;
+        if (mode == OMode::srgb) g.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
         g.SampleDesc = {(variant & 2) ? 4u : 1u, 0};
         for (auto& target : g.BlendState.RenderTarget) target = extended_blend(0);
         g.BlendState.RenderTarget[0] = extended_blend((variant & 4) ? 1 : 0);
         auto& r = g.RasterizerState;
         r.FillMode = D3D12_FILL_MODE_SOLID;
-        r.CullMode = D3D12_CULL_MODE_NONE;
+        r.CullMode = mode==OMode::back ? D3D12_CULL_MODE_BACK : D3D12_CULL_MODE_NONE;
         r.DepthClipEnable = TRUE;
         r.MultisampleEnable = g.SampleDesc.Count>1;
         auto& ds = g.DepthStencilState;
@@ -70,7 +72,8 @@ int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=fa
         if (variant & 8) {
             ds.DepthEnable = TRUE;
             ds.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-            ds.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+            ds.DepthFunc = mode==OMode::reversedDepth ? D3D12_COMPARISON_FUNC_GREATER_EQUAL :
+                                                       D3D12_COMPARISON_FUNC_LESS_EQUAL;
             g.DSVFormat = depthBits == 24 ? DXGI_FORMAT_D24_UNORM_S8_UINT : DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
         }
         ComPtr<ID3D12PipelineState> pso;
@@ -96,7 +99,8 @@ int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=fa
 
 // A private length-prefixed batch of synthetic B+B+B+G records. No reference
 // indices or permutation IDs reach this path. Record validation in records.h.
-int d_import(const fs::path& file, const fs::path& output, bool matrix=false) {
+enum class BatchKind { normal, matrix, merged };
+int d_import(const fs::path& file, const fs::path& output, BatchKind kind=BatchKind::normal) {
     std::ifstream f(file,std::ios::binary|std::ios::ate);
     const std::streamoff length = f.tellg();
     if (length<8 || length>16*1024*1024) throw std::runtime_error("D batch size");
@@ -105,8 +109,10 @@ int d_import(const fs::path& file, const fs::path& output, bool matrix=false) {
     if (!f.read(reinterpret_cast<char*>(batch.data()),length)) throw std::runtime_error("D batch short read");
     asd_gc::Cursor reader{batch};
     const auto n = reader.get<UINT>();
-    // Keep the normal budget unchanged. The stress test checks exactly three sizes.
-    if (matrix) asd_gc::require(n==352 || n==544 || n==1024,"I matrix count");
+    // Isolated synthetic experiments. No change to the ordinary batch limit.
+    if (kind==BatchKind::merged)
+        asd_gc::require(n==384 || n==480 || n==576 || n==864 || n==960,"S merged count");
+    else if (kind==BatchKind::matrix) asd_gc::require(n==352 || n==544 || n==1024,"I matrix count");
     else asd_gc::require(n>0 && n<=192,"D batch count");
     auto db = open_db(output,true);
     ComPtr<ID3D12StateObjectDatabase1> ext;
@@ -122,10 +128,11 @@ int d_import(const fs::path& file, const fs::path& output, bool matrix=false) {
                 Stream stream(root);
                 stream.fill(g);
                 require_ok("D StorePipelineStateDesc",stream.store(db.Get(),"P"+std::to_string(i)));
-            },!matrix);
+            },kind==BatchKind::normal);
     }
     asd_gc::require(reader.rest.empty(),"D batch trailing data");
-    if (matrix) std::printf("I validated raw roundtrips=%u\n",n);
+    if (kind==BatchKind::matrix) std::printf("I validated raw roundtrips=%u\n",n);
+    if (kind==BatchKind::merged) std::printf("S validated raw roundtrips=%u\n",n);
     std::printf("D IMPORT count=%u\n",n);
     return 0;
 }
