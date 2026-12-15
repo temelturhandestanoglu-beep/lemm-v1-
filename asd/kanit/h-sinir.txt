@@ -1,0 +1,68 @@
+15 Aralık 2026 · Python 3.12.16 · yerel kombinasyon denetimi · asd/
+Bu hesap yalnız sentetik modelin olası alt kümelerini sayar. Oyun, WARP veya GPU ölçümü yoktur.
+
+PYTHONDONTWRITEBYTECODE=1 python - <<'PY'
+# Independent check under the synthetic experiment's assumptions only.
+# Two unobserved VS. Each may use a different PS among eight.
+# Each selected pair needs four distinct states out of sixteen.
+from itertools import product, permutations
+from math import comb
+from hashlib import sha1
+from h_budget import allocate, POLICIES
+from phase8 import groups
+from f_scenarios import setup,index
+from f_select import choose
+v=[sha1(f'v{i}'.encode()).digest() for i in range(8)]
+p=[sha1(f'p{i}'.encode()).digest() for i in range(8)]
+allowed=set(product(v,p))
+routes=8*7*comb(16,4)**2
+print('hidden routes',routes,'fixed baseline',6*16,'upper bound',6*16+2*8*16)
+def evaluate(offer, hidden):
+    counts=[[sum((vs,ps,x) in offer for x in range(16)) for ps in p] for vs in hidden]
+    missed=0
+    guaranteed=8
+    for a,b in permutations(range(8),2):
+        x,y=counts[0][a],counts[1][b]
+        missed+=comb(16-x,4)*comb(16-y,4)
+        guaranteed=min(guaranteed,max(0,x-12)+max(0,y-12))
+    return guaranteed,missed
+mapping,known,_=setup(150000)
+supplied=set(index(known,v,p,mapping))
+base=choose(supplied,(),96)
+hidden=sorted(set(v)-{a for a,_,_ in base})
+seen={b for _,b,_ in base}
+labels=groups(supplied,v,p,210000)
+cases={'N96':base, 'G160':base|set(product(hidden,set(p)-seen,range(16)))}
+for policy in POLICIES:
+    cases[policy]=allocate(base,allowed,None if policy.startswith('flat') else labels,policy)
+cases['all352']=base|set(product(hidden,p,range(16)))
+for mode,offer in cases.items():
+    sure,missed=evaluate(offer,hidden)
+    print(mode,'candidates',len(offer),'guaranteed_new',sure,'zero_new_cases',missed)
+    if mode=='all352':
+        assert (sure,missed)==(8,0)
+    else:
+        assert sure==0 and missed>0
+# Any 88 additional selections above the fixed 96 can fully cover
+# at most floor(88/13) pair columns up to the threshold of 13 entries.
+# Therefore each row leaves at least two possible PS with <=12 entries.
+for cap in range(96,185):
+    assert 8-(cap-96)//13>=2
+# Every one of the 256 hidden candidates has a witness route; excluding
+# any one of them precludes a universal 38/38 guarantee in this model.
+for k in cases['all352']-base:
+    assert evaluate(cases['all352']-{k},hidden)[0]==7
+print('bounds verified for 89 budgets and 256 single omissions')
+PY
+
+hidden routes 185494400 fixed baseline 96 upper bound 352
+N96 candidates 96 guaranteed_new 0 zero_new_cases 185494400
+G160 candidates 160 guaranteed_new 0 zero_new_cases 99372000
+flat160 candidates 160 guaranteed_new 0 zero_new_cases 13721400
+hint160 candidates 160 guaranteed_new 0 zero_new_cases 21782656
+flip160 candidates 160 guaranteed_new 0 zero_new_cases 21782656
+flat184 candidates 184 guaranteed_new 0 zero_new_cases 30060030
+hint184 candidates 184 guaranteed_new 0 zero_new_cases 33081750
+all352 candidates 352 guaranteed_new 8 zero_new_cases 0
+bounds verified for 89 budgets and 256 single omissions
+exit 0

@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[Eksik önbellek ve görülmemiş shader eşleri](ASAMA-6.md) raporu F–I deneylerini ve sentetik rotalarda tam kapsama ulaşmanın maliyetini açıklıyor. Oyun içi takılma etkisi bilinmiyor.
+
 [Dördüncü ve beşinci deneylerin raporu](ASAMA-4.md) sentetik v28 önbelleğindeki grafik durumlarını, imzasız shader’lardan kök imzası üretimini ve üç AMD hedefinin sonuçlarını kapsıyor. Gerçek oyun performansı bilinmiyor.
 
 [Üçüncü aşama raporu](ASAMA-3.md) aynı shader’lar için 128 farklı grafik durumunu ve önbellek kullanımının neden henüz doğrulanamadığını inceliyor.
