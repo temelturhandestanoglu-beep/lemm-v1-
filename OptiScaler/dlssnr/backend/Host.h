@@ -1,4 +1,5 @@
 #pragma once
+#include "Continuity.h"
 #include "../amd/AmdPreSr.h"
 #include <string>
 
@@ -8,6 +9,10 @@ class Host
 {
   public:
     virtual ~Host() = default;
+    // Only touched by the before-SR bridge, serialized under frameMutex.
+    DlssNr::Continuity::Monitor continuity;
+    virtual bool CanKeepNetwork(ID3D12CommandQueue*) { return false; }
+
     virtual ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&) = 0;
     virtual int PendingListIndex(UINT, ID3D12CommandList* const*) const = 0;
     virtual void Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) = 0;

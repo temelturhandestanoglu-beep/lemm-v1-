@@ -23,6 +23,7 @@ struct Frame
     // cover the colour extent, which is the one rule the pre-SR placement can take for granted.
     bool afterUpscale = false;
     bool frameReuseEligible = true;
+    bool continuityCrop = false;
     bool terminalImage = false; // No downstream temporal consumer uses the current frame guides.
     // Active extent of motion and depth, when it is not the colour's. Zero keeps the pre-SR
     // meaning: the guides share the colour's active extent.

@@ -45,6 +45,8 @@
 #include <bcrypt.h>   // SHA-256, for MakeWeights
 #define VK_USE_PLATFORM_WIN32_KHR
 #include <vulkan/vulkan.h>
+#include "../Continuity.h"
+#include "ContinuityStrip.h"
 
 #include "mz_interpose.h"
 #include "mz_rdna3.h"
@@ -1795,6 +1797,7 @@ struct Job
     float motionScaleX = 0, motionScaleY = 0;
     bool reset = false;
     bool terminalImage = false, reuseGuidesValid = false;
+    bool continuity = false;
     bool firstPass = false;           // the first pass goes out too (MZ_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
     nr::Controls controls;            // the frame's, sanitised: validate() cannot refuse them
     float history = 1.f, white = 1.f; // set on the runtime before the frame is recorded
@@ -3352,6 +3355,41 @@ struct Session
         return measuredKey == key ? std::max(estimate, measuredBytes) : estimate;
     }
 
+    bool MayKeep()
+    {
+        if (!runtime || !runtime->reno || failed || !result || !net.renodx || !net.linear || net.sourceEncoding ||
+            !jobGen || geometry.bucketed || geometry.firstPass || geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
+            geometry.width != geometry.motionWidth || geometry.height != geometry.motionHeight ||
+            geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT ||
+            (geometry.colourFormat != DXGI_FORMAT_R11G11B10_FLOAT &&
+             geometry.colourFormat != DXGI_FORMAT_R16G16B16A16_FLOAT) ||
+            !input.buffer || !motionBuffer.buffer || !motionImage.image || !colourImage.image)
+            return false;
+        {
+            std::unique_lock lock(buildMutex, std::try_to_lock);
+            if (!lock || building || buildDone)
+                return false;
+        }
+        {
+            std::unique_lock lock(jobMutex, std::try_to_lock);
+            if (!lock || !job.enqueued || job.state != MZ_NR_JOB_RETIRED || retiredGen != jobGen)
+                return false;
+        }
+        UINT64 used = 0, total = 0;
+        return vram.Read(used, total) && DlssNr::Continuity::Budget(used, total, hooks.vramBudgetMb << 20);
+    }
+
+    nrfit::Plane CopyPlane(bool vectors) const
+    {
+        const auto& fp = vectors ? motionFootprint : colourFootprint;
+        return { vectors ? motionBuffer.buffer : input.buffer,
+                 vectors ? motionImage.image : colourImage.image,
+                 fp.vk.bufferOffset,
+                 fp.bytes,
+                 fp.vk.bufferRowLength,
+                 vectors ? 4u : ColourFormat(geometry.colourFormat).bytes };
+    }
+
     // The frame's buffers for g; a bucketed geometry with motion adds its bucket-sized motion image.
     static UINT64 FrameBytes(const Geometry& g)
     {
@@ -4721,6 +4759,11 @@ struct Session
         runtime->reno->set(rs);
         nr::renodx::StageFrame sf;
         sf.colour = sf.output = frame.colour;
+        if (job.continuity)
+        {
+            sf.meter_width = job.width;
+            sf.meter_height = job.height;
+        }
         sf.reset = job.reset;
         sf.after_upscale = false; // this runtime runs before Super Resolution only
         sf.motion = frame.motion;
@@ -4978,11 +5021,20 @@ struct Session
         // The frame goes up into our image, the core reads it there (sampled, in place) and writes the answer back
         // into it.
         const Image& colour = colourImage;
-        upload(input, colour, colourFootprint, w, h, padded);
-        if (padded)
+        if (job.continuity)
         {
-            Pad(c, colour.image, w, h, W, H);
-            ready(colour.image);
+            // Both planes were checked with the exact footprints during PrepareFrame.
+            if (!nrfit::send<3>(c, { w, h, W, H }, CopyPlane(false), CopyPlane(true)).commands)
+                throw std::runtime_error("continuity: invalid upload");
+        }
+        else
+        {
+            upload(input, colour, colourFootprint, w, h, padded);
+            if (padded)
+            {
+                Pad(c, colour.image, w, h, W, H);
+                ready(colour.image);
+            }
         }
         // Geometry::netFormat: the network runs on netImage, the frame converted to its format.
         if (netImage.image)
@@ -4999,7 +5051,12 @@ struct Session
         // the vectors laid over the subrect (dynamic resolution).
         VkImage motionSource = motionImage.image;
         uint32_t motionW = job.motionWidth, motionH = job.motionHeight;
-        if (motion && job.motionPath == Job::Uploaded)
+        if (job.continuity)
+        {
+            motionW = W;
+            motionH = H;
+        }
+        else if (motion && job.motionPath == Job::Uploaded)
             upload(motionBuffer, motionImage, motionFootprint, motionW, motionH, false);
         else if (motion && job.motionPath == Job::Padded)
         {
@@ -5537,7 +5594,25 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             // The extent the network and the frame's buffers are built for: the frame's subrect, or with dynamic
             // resolution the bucket, whose motion buffer is the motion allocation's.
             const bool blittable = !drsMode || !mf.vk || s->Blittable(mf.vk);
-            if (reserve)
+            const bool keep = !reserve && (info->flags & MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY) != 0;
+            if (keep)
+            {
+                // No new bucket, model, motion-scaled image or upscaler history. The two exact-mode
+                // planes already have the entire network extent. Reject before touching the DRS tracker.
+                if (drsMode != 1 || !renodx || reno.frame_reuse || reno.follow_input_res ||
+                    // Only a linear HDR stage with automatic source interpretation. SDR black restore
+                    // is a different stage and its Auto enumeration is remapped by ReadControls.
+                    !linear || reno.source_encoding || model.preprocess.active() || !temporal ||
+                    w != info->color_width || h != info->color_height || motionW != w || motionH != h ||
+                    !DlssNr::Continuity::Fits(w, h, s->geometry.width, s->geometry.height) ||
+                    cd.Format != s->geometry.colourFormat || md.Format != s->geometry.motionFormat ||
+                    !nrfit::ready({ w, h, s->geometry.width, s->geometry.height }, s->CopyPlane(false),
+                                  s->CopyPlane(true)))
+                    return Fail(MZ_NR_UNAVAILABLE, "continuity: incompatible active rectangle");
+                g.width = s->geometry.width;
+                g.height = s->geometry.height;
+            }
+            else if (reserve)
             {
                 g.width = w;
                 g.height = h;
@@ -5561,8 +5636,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             if (mf.vk)
             {
                 g.motionFormat = md.Format;
-                g.motionWidth = motionW;
-                g.motionHeight = motionH;
+                g.motionWidth = keep ? g.width : motionW;
+                g.motionHeight = keep ? g.height : motionH;
                 if (g.bucketed)
                 {
                     s->bucket.motionWidth = std::max(s->bucket.motionWidth, UINT(md.Width));
@@ -5642,6 +5717,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             if (reserve)
                 return s->Reserve(key, g, colour);
             std::string why;
+            if (keep && (!(key == s->net) || !(g == s->geometry) || !s->MayKeep()))
+                return Fail(MZ_NR_UNAVAILABLE, "continuity: session, capacity or memory budget changed");
             if (!s->EnsureNetwork(key, g, colour, why))
                 return Fail(MZ_NR_UNAVAILABLE, why.c_str());
             if (!(s->geometry == g))
@@ -5691,6 +5768,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
 
             Job next;
             next.colour = colour;
+            next.continuity = keep;
             next.colourState = static_cast<D3D12_RESOURCE_STATES>(info->color_state);
             next.width = w;
             next.height = h;
@@ -5724,6 +5802,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                     next.depthState = static_cast<D3D12_RESOURCE_STATES>(info->depth_state);
                     next.depthInverted = info->depth_inverted != 0;
                 }
+                if (keep)
+                    next.motionScaleY *= float(h) / float(g.height);
                 if (g.bucketed)
                 {
                     // In the bucket, as uploaded when they span the whole of it as in exact; otherwise laid over the
@@ -6135,6 +6215,18 @@ int32_t GetControlDefaults(MochizukiNrControls* out)
     return MZ_NR_OK;
 }
 } // namespace
+
+extern "C" __declspec(dllexport) int32_t MochizukiNrCanKeep(void* context)
+{
+    try
+    {
+        return context && static_cast<Session*>(context)->MayKeep() ? 1 : 0;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
 
 extern "C" __declspec(dllexport) int32_t MochizukiNrGetApi(uint32_t abi_version, MochizukiNrApi* out)
 {

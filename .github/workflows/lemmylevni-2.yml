@@ -26,6 +26,10 @@ jobs:
           git -C "$d" checkout -q FETCH_HEAD
           test "$(git -C "$d" rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
           echo "LEMMYLEVNI_VULKAN_HEADERS=$d/include" >> "$GITHUB_ENV"
+      - name: NR continuity gate, load and budget limits
+        run: |
+          g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_guard.cpp -o "$RUNNER_TEMP/guard"
+          "$RUNNER_TEMP/guard"
       - name: Birim ve kaynak testleri (2.0)
         run: python3 -B tests/lemmylevni2/run.py
       - name: OpenNR 0.7.2 ve F5 2.0.2 + onayli Smooth degisikligi
@@ -53,7 +57,7 @@ jobs:
   # network shapes OpenFG's kernels are made for; it never enters the artifact or a package. The runtimes read the
   # weights from the game's own NVIDIA files on the player's PC.
   open-runtimes:
-    if: github.ref == 'refs/heads/work/lemmylevni-2.1'
+    if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -344,7 +348,7 @@ jobs:
           $core = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path 'x64\Release\a\OptiScaler.dll').Path))
           $exports = (dumpbin /nologo /exports exports\mochizuki-runtime\MochizukiNrRuntime.dll) -join " "
           if ($LASTEXITCODE -ne 0) { throw 'dumpbin failed' }
-          foreach ($name in 'MochizukiNrGetApi','MochizukiNrDestroyAtExit') {
+          foreach ($name in 'MochizukiNrGetApi','MochizukiNrDestroyAtExit','MochizukiNrCanKeep') {
             if (!$core.Contains($name) -or !$exports.Contains($name)) { throw "Missing paired API $name" }
             Write-Host "PASS $name"
           }
@@ -357,40 +361,38 @@ jobs:
             exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
           if-no-files-found: error
       - name: Paket (OpenNR PACKAGE_RELEASE)
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1'
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.6-lemmylevni -Name Lemmylevni-2.1.6
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.7-lemmylevni -Name Lemmylevni-2.1.7
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1'
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.6.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.7.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1'
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.6.zip
+            dist/Lemmylevni-2.1.7.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
 
-  # The full installer: the CI package plus the two Mochizuki models taken byte for byte from the previous full
-  # installer (2.0.6 Stable Base draft), audited against it and installed by the Turkish installer. The models never go
-  # into git or a CI artifact. This job makes no release: runs started by a Claude session's push may not create one
-  # (GitHub answers 403), and the protocol leaves publishing to the owner. The owner's "Lemmylevni surum yayimla"
-  # (surum-yayimla.yml on the default branch, pinned to a commit) repeats these steps on this run's artifacts and
-  # publishes the result.
+  # A private draft for a marked 2.1.7 build only. The models stay out of git and Actions artifacts.
+  # The separate release workflow remains responsible for public releases.
   tam-paket:
-    if: github.ref == 'refs/heads/work/lemmylevni-2.1'
+    if: >-
+      always() && !cancelled() && needs.testler.result == 'success' && needs.build.result == 'success' &&
+      needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
+      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
     needs: [testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
     permissions:
-      # Write only because the 2.0.6 models sit on a draft release, and GitHub lists drafts only to tokens with
-      # push access. This job creates, edits and deletes no release.
+      # Read the 2.0.6 draft models and optionally store the verified 2.1.7 installer in a new draft.
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -399,8 +401,8 @@ jobs:
       ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
       ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
       ONCEKI_SURUM: 2.0.6-lemmylevni
-      YENI_SURUM: 2.1.6-lemmylevni
-      AD: Lemmylevni-2.1.6
+      YENI_SURUM: 2.1.7-lemmylevni
+      AD: Lemmylevni-2.1.7
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1,Setup.ps1,Uninstall_OptiScaler_NR.ps1
     steps:
@@ -444,3 +446,28 @@ jobs:
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: 2.1.7 taslagi ve geri indirme kontrolu
+        if: github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' && contains(github.event.head_commit.message, '[draft-217]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
+          tag=lemmylevni-2.1.7
+          sum="$(sha256sum "$zip" | cut -d' ' -f1)"
+          echo "INSTALLER_SHA256=$sum"
+          echo "INSTALLER_BYTES=$(wc -c < "$zip")"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | .tag_name' > "$RUNNER_TEMP/release-names"
+          if grep -Fxq "$tag" "$RUNNER_TEMP/release-names"; then echo "Var olan sürüm korunuyor"; exit 1; fi
+          test -z "$(git ls-remote --tags origin "refs/tags/$tag")"
+          printf '%s\n\n%s\n\n%s\n\n%s\n' \
+            "Mochizuki ve iki modeliyle tam kurulum. ZIP dosyasını ayrı klasöre çıkarın ve KUR.bat dosyasını çalıştırın." \
+            "Deneysel süreklilik koruması varsayılan olarak kapalı. DLSS Neural Rendering → Performans ve gelişmiş menüsünden açılabilir. Uyumlu DX12 geçişleriyle sınırlıdır. Gerçek GPU performansı doğrulanmadı." \
+            "Kaynak $GITHUB_SHA" "SHA-256 $sum" > "$RUNNER_TEMP/notes.txt"
+          gh release create "$tag" "$zip" --draft --target "$GITHUB_SHA" --title "Lemmylevni 2.1.7" --notes-file "$RUNNER_TEMP/notes.txt"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.draft and .tag_name==\"$tag\" and .target_commitish==\"$GITHUB_SHA\")" > "$RUNNER_TEMP/draft.json"
+          python -c "import sys,json; d=json.load(open(sys.argv[1],encoding='utf-8')); a,=d['assets']; assert a['name']==sys.argv[2] and a['state']=='uploaded'; print('DRAFT_URL='+d['html_url']); print('DRAFT_ID='+str(d['id'])); print('ASSET_ID='+str(a['id']))" "$RUNNER_TEMP/draft.json" "$AD-Tam-Kurulum.zip" | tee "$RUNNER_TEMP/meta"
+          asset="$(sed -n 's/^ASSET_ID=//p' "$RUNNER_TEMP/meta")"
+          [[ "$asset" =~ ^[0-9]+$ ]]
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/verify.zip"
+          echo "$sum *$RUNNER_TEMP/verify.zip" | sha256sum -c -
+          echo "DRAFT_VERIFIED=$sum"

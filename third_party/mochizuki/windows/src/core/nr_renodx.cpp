@@ -1832,8 +1832,10 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                          fr.exposure_scale);
             }
             const ScalePlan plan = plan_frame_scale(s, m.norm, fr.reset, m.feed, m.recreate || m.history_reset);
+            const bool sub = fr.meter_width && fr.meter_height && fr.meter_width <= W && fr.meter_height <= H;
+            const uint32_t mw = sub ? fr.meter_width : W, mh = sub ? fr.meter_height : H;
             if (m.feed == kFeedV1 || plan.guarded) {
-                V6Constants meter = make_v6(s, m.f6, 1, 1, W, H, 1, 1, 1, 1, 0.f, 0.f, 0.f);
+                V6Constants meter = make_v6(s, m.f6, 1, 1, mw, mh, 1, 1, 1, 1, 0.f, 0.f, 0.f);
                 meter.divisor = 0.f; meter.pedestal_cap = 0.f; meter.encoding = 1u; meter.dark_gate = 0.f;
                 std::memcpy(&meter.slew_stops, plan.governor, sizeof plan.governor);
                 m.dispatch(cmd, Impl::kAutoscale,
@@ -1868,7 +1870,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 const uint32_t feed_constants[7] = {texture ? uint32_t(kFeedTexture) : uint32_t(kFeedFixed),
                                                     bits(fr.pre_exposure > 0.f ? fr.pre_exposure : 1.f),
                                                     bits(fr.exposure_scale > 0.f ? fr.exposure_scale : 1.f),
-                                                    bits(plan.v2_snap ? 1.f : 0.f), plan.guarded ? 1u : 0u, W, H};
+                                                    bits(plan.v2_snap ? 1.f : 0.f), plan.guarded ? 1u : 0u, mw, mh};
                 const VkImageView tex = texture ? m.exposure.view : metered.view;
                 m.dispatch(cmd, Impl::kExposureScale,
                            m.S(Impl::kExposureScale, {{0, tex}, {1, metered.view}, {2, tex}, {3, tex}, {4, m.scale.view},

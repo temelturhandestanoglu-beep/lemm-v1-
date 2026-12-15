@@ -599,6 +599,7 @@ static void ResetMochizuki(Config* c)
 #undef MZR_B
     UnsetPerson(c);
     // Unset, it would fall back to MochizukiTemporal; its default is on.
+    c->MochizukiContinuity = false;
     c->MochizukiTemporal = true;
 }
 
@@ -1195,6 +1196,12 @@ void RenderMenu(Config* config, float menuResScale)
                                "\nor without that folder, the FP16 network runs (with ACO, when it is on above)."
                                "\nSave Settings and start the game again to apply it.");
                 }
+                bool continuity = config->MochizukiContinuity.value_or_default();
+                if (ImGui::Checkbox("NR continuity protection (experimental)", &continuity))
+                    config->MochizukiContinuity = continuity;
+                HelpMarker("Retains the ready network across compatible vertical cuts before DX12 upscaling. "
+                           "Uses the current frame only. A larger network can cost GPU time. "
+                           "Requires Auto dynamic resolution and Frame Reuse off.");
                 // MochizukiDynamicResolution: exact, auto or always; anything else is auto, as the host sends it.
                 const std::string dynamicResolution = config->MochizukiDynamicResolution.value_or_default();
                 int drs = dynamicResolution == "exact" ? 1 : dynamicResolution == "always" ? 2 : 0;

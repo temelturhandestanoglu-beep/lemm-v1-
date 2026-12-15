@@ -222,6 +222,7 @@ struct StageFrame {
     // takes pass 1's result in the frame's own encoding, as the output would be with one pass; with NR off, the
     // frame as it goes out. Read back with Stage::first_written.
     VkImage first = VK_NULL_HANDLE;
+    uint32_t meter_width = 0, meter_height = 0; // Visible area of an opt-in padded frame.
 };
 
 class Stage {

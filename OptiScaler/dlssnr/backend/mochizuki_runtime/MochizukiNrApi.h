@@ -129,6 +129,7 @@ extern "C"
    without later SR or FG. */
 #define MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE (1u << 18)
 #define MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID (1u << 19)
+#define MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY (1u << 20)
 
     typedef struct MochizukiNrFrameInfo
     {

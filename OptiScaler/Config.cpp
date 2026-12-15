@@ -688,6 +688,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiPassEstimate.set_from_config(readBool("DlssNr", "MochizukiPassEstimate"));
             MochizukiApplyModel.set_from_config(readBool("DlssNr", "MochizukiApplyModel"));
             MochizukiUseDepth.set_from_config(readBool("DlssNr", "MochizukiUseDepth"));
+            MochizukiContinuity.set_from_config(readBool("DlssNr", "MochizukiContinuity"));
             MochizukiDynamicResolution.set_from_config(readString("DlssNr", "MochizukiDynamicResolution", true));
             MochizukiPreprocess.set_from_config(readBool("DlssNr", "MochizukiPreprocess"));
             MochizukiPreprocessExposure.set_from_config(readUInt("DlssNr", "MochizukiPreprocessExposure"));
@@ -2034,6 +2035,8 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->MochizukiApplyModel.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiUseDepth",
                      GetBoolValue(Instance()->MochizukiUseDepth.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "MochizukiContinuity",
+                     GetBoolValue(Instance()->MochizukiContinuity.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiDynamicResolution",
                      Instance()->MochizukiDynamicResolution.value_for_config().value_or("auto").c_str());
         ini.SetValue("DlssNr", "MochizukiPreprocess",

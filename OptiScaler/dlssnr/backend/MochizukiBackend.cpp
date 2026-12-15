@@ -24,6 +24,7 @@ struct MochizukiBackend::Api
     PFN_MochizukiNrGetInfo getInfo = nullptr;
     PFN_MochizukiNrGetControlDefaults getControlDefaults = nullptr;
     PFN_MochizukiNrSetExposure setExposure = nullptr;
+    int32_t (*canKeep)(void*) = nullptr;
     PFN_MochizukiNrDestroyAtExit destroyAtExit = nullptr;
     // The game's exposure texture, copied on each frame's list into one slot of a readback ring and read
     // kExposureSlots - 1 frames later, long after the GPU wrote it. Render thread only.
@@ -239,6 +240,20 @@ bool MochizukiBackend::MochizukiInfo(MochizukiNrInfo& out)
 // Render thread, under recordMutex, with a session. The runtime applies the controls from the next PrepareFrame and
 // never fails the session over them. They go only when they change or the session is new: each call sanitises them
 // again, and pass overrides allocate.
+bool MochizukiBackend::CanKeepNetwork(ID3D12CommandQueue* q)
+{
+    std::unique_lock record(recordMutex, std::try_to_lock);
+    if (!record || !sessionReady || !session || !api || !api->canKeep || !api->controlsSentValid || !q ||
+        !SameObject(q, queue) || exiting.load(std::memory_order_acquire))
+        return false;
+    std::unique_lock pending(jobMutex, std::try_to_lock);
+    if (!pending || pendingJobInfo.job || cancelling || migrateTo)
+        return false;
+    MochizukiNrControls requested = api->controlDefaults;
+    FillMochizukiControls(*Config::Instance(), requested);
+    return std::memcmp(&requested, &api->controlsSent, sizeof requested) == 0 && api->canKeep(session) == 1;
+}
+
 void MochizukiBackend::SendControls()
 {
     if (!session || !api->setControls)
@@ -352,6 +367,7 @@ bool MochizukiBackend::EnsureRuntime()
     }
     {
         const auto dll = reinterpret_cast<HMODULE>(runtimeDll);
+        api->canKeep = reinterpret_cast<decltype(api->canKeep)>(GetProcAddress(dll, "MochizukiNrCanKeep"));
         api->getFeatures = reinterpret_cast<PFN_MochizukiNrGetFeatures>(GetProcAddress(dll, "MochizukiNrGetFeatures"));
         api->setControls = reinterpret_cast<PFN_MochizukiNrSetControls>(GetProcAddress(dll, "MochizukiNrSetControls"));
         api->getInfo = reinterpret_cast<PFN_MochizukiNrGetInfo>(GetProcAddress(dll, "MochizukiNrGetInfo"));
@@ -906,6 +922,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     fi.color = frame.colour;
     fi.color_state = static_cast<uint32_t>(frame.colourState);
     fi.flags = MZ_NR_FRAME_FLAG_STRENGTH | MZ_NR_FRAME_FLAG_DEBUG_VIEW;
+    if (frame.continuityCrop)
+        fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY;
     if (frame.frameReuseEligible && api->getFeatures && (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))
     {
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID;

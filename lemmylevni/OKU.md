@@ -1,6 +1,14 @@
-# Lemmylevni 2.1.6
+# Lemmylevni 2.1.7
 
 OpenNR 0.7.2 tabanlı bu paket iki Mochizuki modelini içerir. Mevcut kurulumun üzerine yükleyebilirsiniz. XeFG çarpanı, gecikme, VSync ve kare zamanlaması ayarları korunur.
+
+## 2.1.7 değişiklikleri
+
+- **Tek NR motoru Mochizuki.** Eski motor seçimleri Mochizuki'ye taşınır. NR'yi daha önce kapattıysanız kapalı kalır. Önceki kurulumdan kalan mod dosyaları için kurucu günlüğünü ve yedeği koruyun.
+- **Deneysel süreklilik koruması varsayılan olarak kapalıdır.** DLSS Neural Rendering → Performans ve gelişmiş → Deneysel süreklilik koruması. İptal etmek için aynı seçeneği kapatın. INI anahtarı [DlssNr] bölümünde MochizukiContinuity değeridir.
+- Uyumlu DX12 oyunlarında yükseltmeden önce, genişlik sabitken görüntü yüksekliği küçülürse hazır ağı kullanmayı dener. İki geçişte de sahne geçmişini temizler. Önceki kareyi göstermez. Video oynatılırken oyun NR girdisi göndermiyorsa bu yöntem o aralığı dolduramaz.
+- Dinamik çözünürlük Auto, zamansal işleme açık ve Frame Reuse kapalı olmalıdır. İlk kapsam doğrusal R11G11B10 veya RGBA16F renk, RG16F hareket ve standart Foveation ayarlarıdır. Kişi koruması, özel ön işleme, özel Foveation, jitter düzeltmesi veya uyumsuz ayarlar kullanıldığında normal yol korunur. Ayarlarınız otomatik değiştirilmez.
+- Koruma 32 geçerli süre örneği ve yeterli bellek payı bekler. İkinci model yüklemez. Büyük ağın açık kalması, daha küçük modele geçmeye kıyasla işlem süresini ve o sahnedeki bellek kullanımını artırabilir. Ölçümler kötüleşirse koruma geri çekilir. Gerçek oyunda FPS, VRAM ve kesintisiz geçiş garantisi yoktur. Çekirdeği ve Mochizuki çalışma dosyasını birlikte güncelleyin.
 
 ## 2.1.6 kararlılık güncellemesi
 
@@ -40,7 +48,7 @@ OpenNR 0.7.2 tabanlı bu paket iki Mochizuki modelini içerir. Mevcut kurulumun 
 Önceki bir Lemmylevni kuruluysa (2.0.x, 2.1.x ya da test paketi) üzerine kurabilirsiniz:
 - Mevcut `OptiScaler.ini` ayarlarınız korunur.
 - Üzerine yazılan dosyalar oyun klasöründeki `Lemmylevni-yedek-<tarih>` klasörüne yedeklenir.
-- Eski test paketlerinden kalan test ve ölçüm ayarları INI'de dursa bile 2.1.6 onları okumaz.
+- Eski test paketlerinden kalan test ve ölçüm ayarları INI'de dursa bile 2.1.7 onları okumaz.
 
 ## Kaldırma
 

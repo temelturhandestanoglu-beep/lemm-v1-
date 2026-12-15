@@ -36,7 +36,7 @@ REQUIRED = ['OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'KUR.b
 # Required once the package carries them (LEMMYLEVNI_RUNTIMES=1): OpenFG and OpenSR, built from source in CI.
 RUNTIME_FILES = ['OpenFgRuntime.dll', 'OpenSrRuntime.dll', 'Licenses/OpenFG_LICENSE.txt', 'Licenses/OpenSR_LICENSE.txt']
 FORBIDDEN = re.compile(r'(?i)(^|/)(nvngx[^/]*\.dll|neuralhub[^/]*|dlssnr_amd_pass[^/]*\.dll|dlssnr_on_amd_weights\.bin|'
-                       r'version(-[0-9.]+)?\.dll)$|(^|/)(?:dlssnr_amd_host|Daniel010|DanielMFG|lmxxf-modules[^/]*)/|(^|/)(?:Lmxxf|Rdna2NrRuntime)[^/]*$')
+                       r'version(-[0-9.]+)?\.dll)$|(^|/)(?:dlssnr_amd_host|Daniel010|DanielMFG|lmxxf-modules[^/]*)/|(^|/)(?:Lmxxf|LmxFF|Daniel|NeuralHub|dlssnr_amd_host|Rdna2NrRuntime)[^/]*(?:/|$)')
 FG = re.compile(r'(?i)(fg|framegeneration|xell|reflex|antilag)[^/]*\.dll$')
 # Built in CI from this repository: expected to change between builds.
 BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|x86/.*|'
@@ -187,12 +187,23 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                     r'NeuralLighting(?:Strength)?|StabilizerStrength|StabilizerThreshold)|'
                     r'Reno(?:Composition|Intensity|Guard|Colour|ChromaClamp|Pedestal))=', line):
                     continue
+                if sec == '[DlssNr]' and line == 'MochizukiContinuity=false':
+                    continue
                 if sec == '[DlssNr]' and line == 'NrBackend=daniel':
                     line = 'NrBackend=mochizuki'
                 keep.append(line)
             return keep
         if 'NrBackend=mochizuki' not in ini_new.splitlines() or re.search(r'(?im)^(?:lmxxf|daniel|hostfg|hostcompute)', ini_new):
             problems.append('unexpected NR defaults')
+        if re.findall(r'(?im)^\s*MochizukiContinuity\s*=\s*([^\r\n]*)', ini_new) != ['false']:
+            problems.append('continuity must be opt-in')
+        for dll in ('OptiScaler.dll', 'MochizukiNrRuntime.dll'):
+            body = new.read(dll).lower()
+            for marker in ('lmxxfnr', 'lmxxf-modules', 'neuralhub', 'daniel010', 'dlssnr_amd_pass', 'dlssnr_amd_host'):
+                if marker.encode() in body or marker.encode('utf-16le') in body:
+                    problems.append(f'unexpected runtime reference in {dll}: {marker}')
+            if b'mochizukinrcankeep' not in body:
+                problems.append(f'not a paired continuity build: {dll}')
         if not upstream_ini and active_ini(ini_old) != active_ini(ini_new):
             problems.append('OptiScaler.ini differs from the previous full installer beyond the version')
         dl = [n for n in b if n.startswith('dlssnr-amd/')]

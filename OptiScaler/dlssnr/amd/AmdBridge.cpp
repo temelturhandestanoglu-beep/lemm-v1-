@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <chrono>
 #include "AmdBridge.h"
 #include "AwaitingListTracker.h"
 #include "../submission/SubmissionTls.h"
@@ -763,6 +764,59 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         gateHeight = allocation.Height;
         gateFormat = allocation.Format;
     }
+    DlssNr::Continuity::Action continuity {};
+    const auto& policy = *Config::Instance();
+    auto& screen = State::Instance();
+    if (policy.MochizukiContinuity.value_or_default() && dynamicResolution && !afterUpscale &&
+        screen.swapchainApi == API::DX12 && screen.swapchainInteropApi == SwapchainInteropApi::None &&
+        policy.MochizukiDynamicResolution.value_or_default() == "auto" &&
+        !policy.MochizukiFrameReuse.value_or_default() && !policy.NrPersonPartition.value_or_default() &&
+        !policy.MochizukiPreprocess.value_or_default() && policy.MochizukiTemporal.value_or_default() &&
+        !policy.MochizukiJitterHistory.value_or_default() &&
+        policy.MochizukiRenoSourceEncoding.value_or_default() == 0 &&
+        !policy.MochizukiRenoFollowInputRes.value_or_default() && f.motion && f.colour && q && renderWidth &&
+        renderHeight && gateWidth == f.width && gateHeight == f.height &&
+        (gateFormat == DXGI_FORMAT_R11G11B10_FLOAT || gateFormat == DXGI_FORMAT_R16G16B16A16_FLOAT))
+    {
+        UINT motionX = 0, motionY = 0;
+        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, &motionX);
+        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, &motionY);
+        const auto motion = f.motion->GetDesc();
+        const auto chain = screen.currentRealSwapchain ? screen.currentRealSwapchain : screen.currentSwapchain;
+        const auto& surface = screen.currentSwapchainDesc.BufferDesc;
+        const auto sample = GetTickCount64();
+        const auto stamp = neuralAt.load();
+        const double cost = stamp && sample >= stamp && sample - stamp <= 100 ? neuralMsLast.load() : 0.;
+        const int mode = policy.NrFoveation.value_or_default();
+        if (!motionX && !motionY && motion.Format == DXGI_FORMAT_R16G16_FLOAT && motion.Width >= f.width &&
+            motion.Height >= f.height && (!f.motionWidth || f.motionWidth == f.width) &&
+            (!f.motionHeight || f.motionHeight == f.height) && mode >= 0 && mode <= 3 && !foveationFailed && chain &&
+            surface.Width && surface.Height)
+        {
+            const DlssNr::Continuity::Surface view { reinterpret_cast<uintptr_t>(chain),
+                                                     reinterpret_cast<uintptr_t>(q),
+                                                     surface.Width,
+                                                     surface.Height,
+                                                     UINT(gateFormat),
+                                                     UINT(motion.Format),
+                                                     UINT(mode) };
+            const auto tick = std::chrono::duration_cast<std::chrono::microseconds>(
+                                  std::chrono::steady_clock::now().time_since_epoch())
+                                  .count();
+            continuity = b->continuity.Begin(view, f.width, f.height, runSerial, uint64_t(tick), cost,
+                                             [&] { return b->CanKeepNetwork(q); });
+        }
+    }
+    if (continuity.keep)
+        gateHeight = continuity.capacityHeight;
+    if (continuity.reset)
+    {
+        foveationJitter = false;
+        stabilizer->Invalidate();
+        b->InvalidateHistory();
+        LOG_INFO("NR continuity: {} at {}x{}, capacity {}x{}", continuity.keep ? "enter" : "leave", f.width, f.height,
+                 gateWidth, gateHeight);
+    }
     static UINT drsWidth = 0, drsHeight = 0;
     static DXGI_FORMAT drsFormat = DXGI_FORMAT_UNKNOWN;
     if (dynamicResolution && f.colour && !afterUpscale)
@@ -858,7 +912,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     subrectHeight = f.height;
     f.depthInverted = (flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted) != 0;
     params->Get(NVSDK_NGX_Parameter_Reset, &reset);
-    f.reset = reset != 0;
+    f.reset = reset != 0 || continuity.reset;
     params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
     params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     const auto& cfg = *Config::Instance();
@@ -994,13 +1048,17 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         foveation->Idle();
+    in.continuityCrop = continuity.keep && (!foveated || in.colour != f.colour);
+    if (continuity.keep && !in.continuityCrop)
+        b->continuity.Finish(false);
     auto replacement = b->Record(cmd, in, s);
     if (replacement && in.colour != f.colour)
     {
         try
         {
             const auto allocation = f.colour->GetDesc();
-            replacement = foveation->Unwarp(cmd, source, replacement, UINT(allocation.Width), allocation.Height);
+            replacement = foveation->Unwarp(cmd, source, replacement, UINT(allocation.Width),
+                                            continuity.keep ? continuity.capacityHeight : allocation.Height);
         }
         catch (const std::exception& e)
         {
@@ -1069,6 +1127,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             neuralAt = GetTickCount64();
         }
     }
+    if (policy.MochizukiContinuity.value_or_default() && !afterUpscale)
+        b->continuity.Finish(replacement && (!continuity.keep || in.continuityCrop));
     if (replacement && afterUpscale)
     {
         // Nothing is substituted here: the upscaler has already run. The caller writes this into

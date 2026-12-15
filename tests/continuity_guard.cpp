@@ -1,0 +1,97 @@
+#include "../OptiScaler/dlssnr/backend/Continuity.h"
+#include <cassert>
+#include <cstdio>
+#include <limits>
+#include <random>
+
+using namespace DlssNr::Continuity;
+struct Run
+{
+    Monitor guard;
+    Surface surface { 1, 2, 3840, 2160, 26, 34, 0 };
+    uint64_t frame = 0, us = 0;
+    Action next(uint32_t height, unsigned dt = 16667, double cost = 8., bool ready = true, bool delivered = true)
+    {
+        auto a = guard.Begin(surface, 2239, height, ++frame, us += dt, cost, [=] { return ready; });
+        guard.Finish(delivered);
+        return a;
+    }
+    void warm()
+    {
+        for (int i = 0; i < 33; ++i)
+            assert(!next(1343).keep);
+    }
+};
+
+int main()
+{
+    constexpr uint64_t MiB = 1ull << 20;
+    assert(!Budget(0, 16000 * MiB, 0));
+    assert(!Budget(1, 0, 0));
+    assert(Budget(14336 * MiB, 16000 * MiB, 0));
+    assert(!Budget(14336 * MiB + 1, 16000 * MiB, 0));
+    assert(!Budget(14336 * MiB, 16000 * MiB, 15999 * MiB));
+    assert(!Budget(UINT64_MAX, UINT64_MAX, 0));
+    assert(!Fits(2239, 1343, 2239, 1343));
+    assert(!Fits(2238, 1023, 2239, 1343));
+    assert(!Fits(0, 0, 0, 0));
+    assert(!Fits(1, UINT32_MAX, 1, UINT32_MAX));
+    assert(Fits(10, 200, 10, 300) && !Fits(10, 199, 10, 300));
+    assert(Fits(10, 291, 10, 300) && !Fits(10, 292, 10, 300));
+    Run warm;
+    warm.warm();
+    auto cut = warm.next(1023);
+    assert(cut.keep && cut.reset && cut.capacityHeight == 1343);
+    for (int i = 0; i < 200000; ++i)
+    {
+        const auto a = warm.next(1023);
+        assert(a.keep && !a.reset && a.capacityHeight == 1343);
+    }
+    for (int i = 0; i < 15; ++i)
+    {
+        Run r = warm;
+        switch (i)
+        {
+        case 0: r.surface.swapchain++; break;
+        case 1: r.surface.queue++; break;
+        case 2: r.surface.width--; break;
+        case 3: r.surface.height--; break;
+        case 4: r.surface.format++; break;
+        case 5: r.surface.motion++; break;
+        case 6: r.surface.foveation++; break;
+        case 7: r.frame++; break;
+        case 8: r.guard.Finish(false); break;
+        default: break;
+        }
+        auto a = r.next(i == 9 ? 1343 : i == 10 ? 1019 : 1023, i == 11 ? 300000 : 16667,
+                        i == 12 ? 30. : i == 13 ? std::numeric_limits<double>::quiet_NaN() : 8., i != 14);
+        assert(!a.keep && a.reset);
+        assert(!r.next(1023).keep);
+    }
+    for (int i = 0; i < 32; ++i)
+    {
+        Run r;
+        for (int j = 0; j <= i; ++j)
+            assert(!r.next(1343).keep);
+        assert(!r.next(1023).keep);
+    }
+    Run busy;
+    for (int j = 0; j < 300; ++j)
+        assert(!busy.next(1343, 16667, 16.2).keep);
+    assert(!busy.next(1023).keep);
+    assert(warm.next(1023, 19000).keep && warm.next(1023, 19000).keep);
+    assert(!warm.next(1023, 19000).keep);
+    std::mt19937 rand(217);
+    int accepted = 0;
+    for (int i = 0; i < 100000; ++i)
+    {
+        Run r;
+        r.warm();
+        const auto h = uint32_t(rand() % 1500);
+        const bool ready = rand() % 4 != 0;
+        const auto a = r.next(h, 16667, 8., ready);
+        assert(a.keep == (ready && h >= 896 && h <= 1302));
+        accepted += a.keep;
+    }
+    std::printf("PASS: 200000 retained frames, 100000 transitions, %d accepted, 15 exit conditions\n", accepted);
+}

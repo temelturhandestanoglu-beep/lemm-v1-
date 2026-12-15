@@ -99,6 +99,7 @@ class MochizukiBackend final : public Host
     MochizukiBackend& operator=(const MochizukiBackend&) = delete;
 
     ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&) override;
+    bool CanKeepNetwork(ID3D12CommandQueue*) override;
     int PendingListIndex(UINT, ID3D12CommandList* const*) const override;
     void Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) override;
     void TraceBoundary(const std::string&) override;

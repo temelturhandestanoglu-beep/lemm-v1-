@@ -443,6 +443,7 @@ class Config
     // size of the game's colour buffer; from then on it keeps one network, built for the largest resolution seen, and
     // the frame moves inside it. always does that from the first frame, also when the game reallocates its buffers.
     // Anything else is auto.
+    CustomOptional<bool> MochizukiContinuity { false };
     CustomOptional<std::string> MochizukiDynamicResolution { "auto" };
     // Preprocess (mochizuki0323's): the picture the network is shown, changed before it runs and taken back out of its
     // answer, in the RenoDX stage's encoding. Off by default. Exposure 0 off, 1 auto (a histogram auto exposure, for
