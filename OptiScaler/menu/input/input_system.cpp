@@ -185,6 +185,16 @@ void LogHwndIdentityLocked(const char* label, HWND hwnd)
     LOG_DEBUG("{}: hwnd:{} isWindow:{} root:{} pid:{} tid:{} currentPid:{}", label, static_cast<void*>(hwnd),
               IsWindow(hwnd) ? 1 : 0, static_cast<void*>(rootHwnd), processId, threadId, _state.CurrentProcessId);
 }
+
+// Protected by the input mutex. Keep warning history separate from the input policy.
+struct InputHealthWarnings
+{
+    bool noWindow = false;
+    bool noSubclass = false;
+    bool polling = false;
+    std::uint64_t lastPollOnlyFrame = 0;
+};
+InputHealthWarnings healthWarnings;
 } // namespace
 
 void LogInputHealthSnapshotLocked(const char* origin)
@@ -221,18 +231,19 @@ void LogInputHealthSnapshotLocked(const char* origin)
 
     RefreshInputAcquisitionModeLocked();
 
-    const bool stateChanged =
+    const bool routeChanged =
         lastTargetHwnd != _state.TargetHwnd || lastInputHwnd != _state.InputHwnd ||
-        lastForegroundHwnd != foregroundHwnd || lastFocused != _state.Focused ||
+        lastTargetProcessId != _state.TargetProcessId || lastInputProcessId != _state.InputProcessId ||
+        lastExternalTargetProcess != _state.ExternalTargetProcess;
+    const bool stateChanged =
+        routeChanged || lastForegroundHwnd != foregroundHwnd || lastFocused != _state.Focused ||
         lastMenuVisible != _state.MenuVisible || lastWndProcSubclassed != _state.WndProcSubclassed ||
-        lastExternalTargetProcess != _state.ExternalTargetProcess ||
         lastHasExplicitInputHwnd != _state.HasExplicitInputHwnd || lastPolledInputActive != _state.PolledInputActive ||
         lastExternalVirtualMouseActive != _state.ExternalVirtualMouseActive ||
         lastExternalVirtualMouseAuthoritative != _state.ExternalVirtualMouseAuthoritative ||
         lastExternalLowLevelMouseHookInstalled != _state.ExternalLowLevelMouseHookInstalled ||
         lastExternalRawInputSinkRegistered != _state.ExternalRawInputSinkRegistered ||
-        lastAcquisitionMode != _state.AcquisitionMode || lastTargetProcessId != _state.TargetProcessId ||
-        lastInputProcessId != _state.InputProcessId;
+        lastAcquisitionMode != _state.AcquisitionMode;
 
 #if OPTIINPUT_VERBOSE_LOGGING
     const bool shouldLogHealth =
@@ -326,8 +337,13 @@ void LogInputHealthSnapshotLocked(const char* origin)
 #endif
     }
 
-    if (_state.ExternalTargetProcess && _state.InputHwnd == nullptr && frameIndex - lastNoInputHwndWarnFrame >= 600)
+    // One warning per episode, with the original cooldown if the route keeps flapping.
+    if (routeChanged)
+        healthWarnings = {};
+    if (_state.ExternalTargetProcess && _state.InputHwnd == nullptr && !healthWarnings.noWindow &&
+        frameIndex - lastNoInputHwndWarnFrame >= 600)
     {
+        healthWarnings.noWindow = true;
         lastNoInputHwndWarnFrame = frameIndex;
         LOG_WARN("external target process is active but InputHwnd is null; using polled/raw-sink/virtual mouse "
                  "fallback for menu input. "
@@ -335,9 +351,11 @@ void LogInputHealthSnapshotLocked(const char* origin)
                  "in-process input module.");
     }
 
-    if (_state.InputHwnd != nullptr && _state.UseWndProcSubclass && !_state.WndProcSubclassed &&
-        frameIndex - lastNoSubclassWarnFrame >= 600)
+    if (!_state.InputHwnd || !_state.UseWndProcSubclass || _state.WndProcSubclassed)
+        healthWarnings.noSubclass = false;
+    else if (!healthWarnings.noSubclass && frameIndex - lastNoSubclassWarnFrame >= 600)
     {
+        healthWarnings.noSubclass = true;
         lastNoSubclassWarnFrame = frameIndex;
         LOG_WARN(
             "InputHwnd is set but WndProc is not subclassed: input:{} inputPid:{} useSubclass:{} externalTarget:{}",
@@ -348,11 +366,17 @@ void LogInputHealthSnapshotLocked(const char* origin)
     const bool receivedNativeInputThisFrame = _state.ReceivedWindowMessageThisFrame ||
                                               _state.ReceivedQueueMessageThisFrame || _state.ReceivedRawInputThisFrame;
 
-    // An idle frame without Win32/raw messages is normal.
-    // Only warn when polling actually observed user input while all native message paths saw none
-    if (_state.MenuVisible && _state.Focused && _state.InputHwnd != nullptr && _state.PolledInputUsedThisFrame &&
-        !receivedNativeInputThisFrame && frameIndex - lastPollingFallbackWarnFrame >= 600)
+    // Idle frames and occasional native messages interleaved with polling are not a recovery.
+    const bool pollOnly = _state.MenuVisible && _state.Focused && _state.InputHwnd != nullptr &&
+                          _state.PolledInputUsedThisFrame && !receivedNativeInputThisFrame;
+    if (!_state.MenuVisible || !_state.Focused || lastWndProcSubclassed != _state.WndProcSubclassed ||
+        (receivedNativeInputThisFrame && frameIndex - healthWarnings.lastPollOnlyFrame >= 600))
+        healthWarnings.polling = false;
+    if (pollOnly)
+        healthWarnings.lastPollOnlyFrame = frameIndex;
+    if (pollOnly && !healthWarnings.polling && frameIndex - lastPollingFallbackWarnFrame >= 600)
     {
+        healthWarnings.polling = true;
         lastPollingFallbackWarnFrame = frameIndex;
         LOG_WARN("menu input was acquired by polling but no window/queue/raw input was observed this frame. "
                  "input:{} foreground:{} focused:{} subclassed:{} polledMouse:{} polledKeyboard:{}. The polling "
@@ -375,6 +399,7 @@ void LogInputHealthSnapshotLocked(const char* origin)
     lastExternalVirtualMouseActive = _state.ExternalVirtualMouseActive;
     lastExternalVirtualMouseAuthoritative = _state.ExternalVirtualMouseAuthoritative;
     lastExternalLowLevelMouseHookInstalled = _state.ExternalLowLevelMouseHookInstalled;
+    lastAcquisitionMode = _state.AcquisitionMode;
     lastTargetProcessId = _state.TargetProcessId;
     lastInputProcessId = _state.InputProcessId;
 }
@@ -970,6 +995,7 @@ bool Initialize(HWND targetHwnd, HWND inputHwnd, bool isUwp)
 
 void ResetStateAfterShutdown()
 {
+    healthWarnings = {};
     if ((_state.ImGuiMouseDrawCursorForced || _state.ImGuiNoMouseCursorChangeForced) &&
         ImGui::GetCurrentContext() != nullptr)
     {
