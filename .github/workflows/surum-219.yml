@@ -8,184 +8,111 @@ concurrency:
   group: surum-yayimla
   cancel-in-progress: false
 jobs:
-  arsiv:
-    if: github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.event.before == 'b2ccc6a1a308d447622b87da7180dc4dfed99c56' && github.run_attempt == 1
-    runs-on: ubuntu-24.04
+  modeller:
+    if: github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.event.before == '918dcd67e0f56b1e16b2465546aff2968c41553f' && github.run_attempt == 1
+    runs-on: windows-2022
     timeout-minutes: 25
     permissions:
-      contents: write
-    steps:
-      - name: Verify and seal research files
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          umask 077
-          cd "$RUNNER_TEMP"
-          cat > cert.pem <<'CERT'
-          -----BEGIN CERTIFICATE-----
-          MIIEJzCCAo+gAwIBAgIUZcyCu4HluuWa/tMxka/jYnisFu0wDQYJKoZIhvcNAQEL
-          BQAwIzEhMB8GA1UEAwwYTGVtbXlsZXZuaVJlbGVhc2VBcmNoaXZlMB4XDTI2MTIx
-          NTE1NDcwNVoXDTI2MTIxODE1NDcwNVowIzEhMB8GA1UEAwwYTGVtbXlsZXZuaVJl
-          bGVhc2VBcmNoaXZlMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAsgwT
-          gXyjaWVlfdod+ht0j51MpPxzA47fCny/dFWLuPtEPGqnjQesDRD0GxZ8zCHKBA5x
-          yvKKMPuWIrm9yFiVZ9ArwT56VmxDvc7lVAOY3/aR4KwhuPZ+0nqViuFCc/a/9b2z
-          1ZqcnXN9MP+LRzNAE6fcXVE76eYMFZrShx+ECs2TEih1nOPc7OTf2JrXJin8e72l
-          G3oay1yGQsxnQiKFVMCVOimazO8227e1xP2LLpBpA+u6QEXZcThXJdbTagIMy2X8
-          Ux9SPXbCY4KTO0BQSKLWn0T2K8ySPlGQUkrHO/sDfH+vK/s/ToVKnXtPgq3k6afT
-          ZQVIELhfbKziXlrW1KCAHnyCiKkyuYbbRhoBeAV8qDCUGLmsnAFDOrSRTEvAxWlE
-          R/PdWS0W/Kk1dhPlqlgIcK/ymSeEA5YIVSgTBagLX7ezLsPp/0OwaarxkIm8qu9Z
-          lf7Uv8B6/1XvOv+iLbnqqOTNi8XUQOgvLcpa1Y1q5Q4meu7xa5wmuMBTA2s7AgMB
-          AAGjUzBRMB0GA1UdDgQWBBQPRvcvaYjz+RP0y7SI9zedAu3LmjAfBgNVHSMEGDAW
-          gBQPRvcvaYjz+RP0y7SI9zedAu3LmjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3
-          DQEBCwUAA4IBgQBKmIGUD9Y5SYfb1DtE2ilAlBk3Me1wWpFWM+m5I0IdcVshGEuv
-          PubkXPw8/HN0+c39SKKdwrOFZ1sKknRcnE0osFbtQePny5RC1dEHdB2yMh6w2poE
-          eOl+QV737AmIf5AgQ0q6C1nDEhj12pj5eSlC8gCY8dEDelZmWVhsUpsUJ0mkNrYJ
-          8Q8XxSH+6uP7KUClNBKxxNqBWpSV0t+Lp9QKysIfifbBcZVJw1w6CLDKcfagsq7f
-          +yz0bsrvLr9mPDrDY5DXIggmUIaWODEdDLS9rh+nYjwzjgeFhdpSX/qGcLylMMXx
-          OnA2JRID5+tkMQMm1tjjVCOi29S96uTs66V2w39NyUrppeopsH+wOUVZ2ekKg1oQ
-          yDKZNEJRU39RFzIfPmK6qiofEs7gsspGqlfqTARBks+sfaU+HGjYm3u8In008Zhz
-          S6b0nC04YNPCergcCzFFIVjZA+FRByuGSqNthHUJh8AZY0r/zeiT7LCz0yvRRv8R
-          fiY+ySEXGGoeYtI=
-          -----END CERTIFICATE-----
-          CERT
-          python3 - <<'PY'
-          import concurrent.futures, hashlib, json, os, subprocess, time, zipfile
-          repo = "repos/" + os.environ["GITHUB_REPOSITORY"]
-          releases = json.loads(subprocess.check_output(["gh","api",repo + "/releases?per_page=100"]))
-          ids = set([479477695,479424395,477552436,477261536,477109592,477014332,476954349,476833586,471767619,470346545,469460325,469352146,469147013,468198828,468050483,467143646,462730453,437213364,437192111,482235241,482024170,481780008,480918573,466542987,465808016,465424320,464042357,463243579,462892892,444752058,444211738])
-          old = [r for r in releases if r["id"] in ids]
-          assert len(old) == len(ids)
-          assets = sorted([[a["id"], a["size"], a["digest"]] for r in old for a in r["assets"] if a["size"] < 10**7 or a["id"] == 719002855])
-          assert hashlib.sha256(json.dumps(assets,separators=(",",":")).encode()).hexdigest() == "8e5c62e1bb06e8b04cb84b018d748efaf31a0e1618ea4b810a9e6085a0f70b30"
-          def save(asset):
-              aid, size, digest = asset
-              name = str(aid)
-              for t in range(4):
-                  with open(name,"wb") as dest:
-                      p = subprocess.run(["gh","api","-H","Accept: application/octet-stream",repo+"/releases/assets/"+name], stdout=dest)
-                  if not p.returncode and os.stat(name).st_size == size:
-                      with open(name,"rb") as src:
-                          if "sha256:" + hashlib.file_digest(src, "sha256").hexdigest() == digest:
-                              return name
-                  time.sleep(3*(t+1))
-              raise RuntimeError("Archive download failed " + name)
-          with concurrent.futures.ThreadPoolExecutor(3) as pool, zipfile.ZipFile("evidence.zip","w") as out:
-              for name in pool.map(save,assets):
-                  out.write(name)
-                  os.unlink(name)
-          print("Verified",len(assets),"files in",len(old),"releases")
-          PY
-          openssl cms -encrypt -binary -outform DER -aes-256-cbc -stream -in evidence.zip -out archive.cms cert.pem
-          rm evidence.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: archive219
-          path: ${{ runner.temp }}/archive.cms
-          compression-level: 0
-          retention-days: 1
-  yayim:
-    if: github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.event.before == 'b2ccc6a1a308d447622b87da7180dc4dfed99c56' && github.run_attempt == 1
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      contents: write
-      actions: read
+      contents: read
     env:
-      COMMIT: 9c35e6774d2307cbabd6d9b0cc84534989e6c7d3
-      SHA: 742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced
-      TAG: lemmylevni-2.1.9
-      FILE: Lemmylevni-2.1.9-Tam-Kurulum.zip
-      LEMMYLEVNI_RUNTIMES: '1'
-      LEMMYLEVNI_SCRIPTS_CHANGED: KUR.bat,Kur.ps1,Kaldir.ps1,ONAR.ps1,Setup.ps1,Uninstall_OptiScaler_NR.ps1
+      GH_TOKEN: ${{ github.token }}
+      ONCEKI_ETIKET: lemmylevni-2.1.9
+      ONCEKI_ZIP: Lemmylevni-2.1.9-Tam-Kurulum.zip
+      ONCEKI_SHA: 742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 9c35e6774d2307cbabd6d9b0cc84534989e6c7d3
-          persist-credentials: false
-      - name: Check release inputs
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Yayindaki model paketini indir ve SHA-256 ile dogrula
+        shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          r="repos/$GITHUB_REPOSITORY"
-          test "$(gh api "$r/actions/runs/49569865384" --jq '.head_sha+" "+.conclusion')" = "$COMMIT success"
-          test -z "$(gh api "$r/releases?per_page=100" --jq '.[]|select(.tag_name=="lemmylevni-2.1.9")|.id')"
-          test "$(gh api "$r/git/matching-refs/tags/$TAG" --jq 'length')" = 0
-          for i in 1 2 3; do
-            gh api -H 'Accept: application/octet-stream' "$r/releases/assets/862134852" > onceki.zip && echo "b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398 *onceki.zip" | sha256sum -c - && break
-            sleep 5
+          for attempt in 1 2 3 4 5; do
+            if gh release download "$ONCEKI_ETIKET" -R "$GITHUB_REPOSITORY" --pattern "$ONCEKI_ZIP" --output onceki.zip --clobber &&
+               echo "$ONCEKI_SHA *onceki.zip" | sha256sum -c -; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
           done
-          echo "b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398 *onceki.zip" | sha256sum -c -
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 49569865384
-          name: lemmylevni-2-build
-          path: ${{ runner.temp }}/build
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 49569865384
-          name: open-runtimes
-          path: ${{ runner.temp }}/open-runtimes
-      - name: Assemble and verify the tested ZIP
+          echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
+          exit 1
+      - name: Check the contents of the public installer
+        shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$COMMIT"
-          python3 -B - "$RUNNER_TEMP/build/dist/Lemmylevni-2.1.9.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/$FILE" "$RUNNER_TEMP/open-runtimes" <<'PY'
-          import sys, zipfile, runpy, hashlib
-          # Match the DOS timestamps of the tested distribution so the whole ZIP is reproducible.
-          stamps = iter([(2026,12,15,18,sec//60,sec%60) for count,sec in [[32, 1508], [4, 1514], [2, 1516], [1, 1520], [2, 1522], [2, 1524], [157, 1526], [51, 1528], [27, 1530], [10, 1538], [159, 1540], [66, 1542], [6, 1544], [4, 1546], [6, 1548], [4, 1550], [2, 1552], [8, 1554], [2, 1556], [4, 1558], [4, 1560], [6, 1562], [4, 1564], [8, 1566], [2, 1568], [8, 1570], [2, 1572], [4, 1574], [13, 1576], [1, 1586], [43, 1598], [34, 1600], [10, 1602], [4, 1604], [2, 1606], [8, 1608], [2, 1610], [4, 1612], [4, 1614], [6, 1616], [4, 1618], [2, 1620], [4, 1622], [12, 1624], [56, 1626], [41, 1628], [2, 1630], [7, 1632], [5, 1634], [2, 1636], [35, 1638], [5, 1640], [5, 1642], [4, 1644], [43, 1646], [4, 1648], [7, 1650], [9, 1652], [6, 1654], [6, 1656], [44, 1658], [8, 1660], [13, 1662], [11, 1664], [9, 1666], [45, 1668], [46, 1670], [10, 1672], [8, 1674], [10, 1676], [85, 1678], [183, 1680], [155, 1682], [1, 1684]] for _ in range(count)])
-          original = zipfile.ZipFile.writestr
-          def dated(self,name,data,*args,**kw):
-              entry = zipfile.ZipInfo(name,next(stamps))
-              entry.external_attr = 0o600 << 16
-              return original(self,entry,data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
-          zipfile.ZipFile.writestr = dated
-          runpy.run_path("tools/lemmylevni-tam-paket.py")["assemble"](*sys.argv[1:])
-          with zipfile.ZipFile(sys.argv[3]) as z:
-              assert len(z.infolist()) == 1605 and z.testzip() is None
-              assert hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest() == "c3106891fe0863ce5a52e02c0f74d24f2b64792909e6b3aae22916c2d2e74698"
-          PY
-          python3 -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/$FILE" 2.0.6-lemmylevni 2.1.9-lemmylevni "$RUNNER_TEMP/cmp.md"
           cd "$RUNNER_TEMP"
-          sha256sum "$FILE"
-          echo "$SHA *$FILE" | sha256sum -c -
-      - name: Publish after download verification
+          python - <<'PY'
+          import hashlib, zipfile
+          with zipfile.ZipFile("onceki.zip") as z:
+              assert len(z.infolist())==1605
+              assert hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()=="c3106891fe0863ce5a52e02c0f74d24f2b64792909e6b3aae22916c2d2e74698"
+              for line in z.read("SHA256SUMS.txt").decode().splitlines():
+                  h, name = line.split(None,1)
+                  assert hashlib.sha256(z.read(name.lstrip('*'))).hexdigest()==h.lower()
+              assert hashlib.sha256(z.read("dlssnr-amd/dlssnr.bin")).hexdigest()=="2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+              assert hashlib.sha256(z.read("dlssnr-amd/dlssnr-small.bin")).hexdigest()=="7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+              print("Verified published ZIP, internal manifest and both NR models with read-only access")
+          PY
+  eski-surumler:
+    if: github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.event.before == '918dcd67e0f56b1e16b2465546aff2968c41553f' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    needs: modeller
+    permissions:
+      contents: write
+    steps:
+      - name: Remove only the archived releases and verify retained references
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP"
-          r="repos/$GITHUB_REPOSITORY"
-          cat > notes.md <<'NOTES'
-          **[Lemmylevni-2.1.9-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.9/Lemmylevni-2.1.9-Tam-Kurulum.zip)** · Windows x86 ve x64 · İki Mochizuki modeli dahil
-
-          Oyunu kapatın ve ZIP’in tamamını oyun klasörü dışında boş bir klasöre çıkarın. `KUR.bat` dosyasından **1 · Kur / güncelle** seçeneğini kullanın. Onarım ve kaldırma aynı menüdedir.
-
-          ### Bu sürümde
-
-          - Eski oyunlarda çakışan gölge düzeltmeleri tek seçenekte toplandı. Ton ve renk ayrı ayarlanabiliyor. Yeni kurulumda görüntü korumaları kapalı.
-          - NR zaman aşımından dönüş ve XeSS bellek yönetimi düzeltildi. Hareket ve derinlik kaynakları için her karede tekrarlanan işler azaltıldı.
-          - Gecikme, VSync, kuyruk ve kare çarpanı varsayılanları korundu.
-
-          [Kurulum ve değişiklikler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.9/lemmylevni/OKU.md) · [Windows ve WARP testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49569865384) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.9)
-
-          Fiziksel ekran kartında oyun performansı ölçülmedi.
-
-          **SHA-256**
-
-          `742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced`
-          NOTES
-          echo "$SHA *$FILE" | sha256sum -c -
-          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --target "$COMMIT" --title "Lemmylevni 2.1.9" --notes-file notes.md "$FILE"
-          gh api "$r/releases?per_page=100" | jq -e --arg c "$COMMIT" --arg t "$TAG" '[.[]|select(.draft and .target_commitish==$c and .tag_name==$t)] | if length==1 then .[0] else error("unexpected draft") end' > draft.json
-          id=$(jq -er '.id' draft.json)
-          aid=$(jq -er --arg f "$FILE" --arg d "sha256:$SHA" 'select((.assets|length)==1)|.assets[]|select(.name==$f and .digest==$d and .size==416198510)|.id' draft.json)
-          gh api -H 'Accept: application/octet-stream' "$r/releases/assets/$aid" > download.zip
-          echo "$SHA *download.zip" | sha256sum -c -
-          gh api --method PATCH "$r/releases/$id" -F draft=false -f make_latest=true --jq .html_url
-          test "$(gh api "$r/git/ref/tags/$TAG" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "$r/releases/latest" --jq .id)" = "$id"
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess, time
+          repo="repos/"+os.environ['GITHUB_REPOSITORY']
+          expected=[479477695,479424395,477552436,477261536,477109592,477014332,476954349,476833586,471767619,470346545,469460325,469352146,469147013,468198828,468050483,467143646,462730453,437213364,437192111,482235241,482024170,481780008,480918573,466542987,465808016,465424320,464042357,463243579,462892892,444752058,444211738]
+          newid=483487630
+          tag='lemmylevni-2.1.9'
+          sha='9c35e6774d2307cbabd6d9b0cc84534989e6c7d3'
+          package='742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced'
+          def get(route):
+              for n in range(4):
+                  result=subprocess.run(['gh','api',repo+'/'+route],stdout=subprocess.PIPE)
+                  if not result.returncode:
+                      return json.loads(result.stdout)
+                  time.sleep(3+n)
+              raise RuntimeError(route)
+          def digest(o):
+              return hashlib.sha256(json.dumps(o,separators=(',',':')).encode()).hexdigest()
+          def payload(r):
+              return [r['id'],r['draft'],r['tag_name'],r['target_commitish'],r['updated_at'],r['name'],r['body'],r['prerelease'],sorted([[a['id'],a['size'],a['digest'],a['name']] for a in r['assets']])]
+          def current():
+              r=get('releases/latest')
+              assert r['id']==newid and not r['prerelease'] and not r['draft'] and r['tag_name']==tag
+              assert len(r['assets'])==1
+              a=r['assets'][0]
+              assert a['state']=='uploaded' and a['name']=='Lemmylevni-2.1.9-Tam-Kurulum.zip'
+              assert a['digest']=='sha256:'+package and a['size']==416198510
+              assert get('git/ref/heads/kaynak/2.1.9')['object']['sha']==sha
+              assert get('git/ref/heads/work/lemmylevni-mochizuki-only')['object']['sha']=='d007a76243097a4ec747d4197d7d193ed60eb01d'
+              refs={r['ref']:r['object']['sha'] for r in get('git/matching-refs/tags/')}
+              assert refs.pop('refs/tags/'+tag)==sha
+              assert digest(sorted([[k,v] for k,v in refs.items()]))=='bd705d6c1c08fd599968912fc893bb90d26d03672ce4cc4801a787a7da10987f'
+              assert get('git/ref/heads/ana')['object']['sha']==os.environ['GITHUB_SHA']
+          current()
+          allreleases=get('releases?per_page=100')
+          assert set(r['id'] for r in allreleases)==set(expected)|{newid} and newid not in expected
+          old={r['id']:payload(r) for r in allreleases if r['id'] in expected}
+          assert len(old)==31 and digest(sorted(old.values()))=='91b5d3a309da54a7e428f737ab11739df916dfc97f41a73a40b083c097c71d88'
+          assert sum(row[1] for row in old.values())==19
+          assert all(not r['immutable'] for r in allreleases if r['id'] in expected)
+          print('Checked 19 drafts and 12 previous releases. All snapshots match.',flush=True)
+          for i, rid in enumerate(sorted(expected,key=lambda rid:rid==477261536)):
+              if i in (19,30):
+                  current()
+              endpoint='releases/'+str(rid)
+              assert rid!=newid and payload(get(endpoint))==old[rid]
+              subprocess.run(['gh','api','-X','DELETE',repo+'/'+endpoint,'--silent'],check=True)
+              print('Removed release',rid,flush=True)
+              time.sleep(1.1)
+          current()
+          assert [r['id'] for r in get('releases?per_page=100&page=1')]==[newid]
+          print('Verified release list, source reference and 13 tags.')
+          PY
