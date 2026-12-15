@@ -7,6 +7,7 @@ call "%VS%\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64
 if errorlevel 1 exit /b 1
 cd /d "%RUNNER_TEMP%\asd"
 if "%~1"=="kit" goto build_kit
+if "%~1"=="reader" goto build_reader
 set "EXTRA="
 if "%~1"=="p2" set "EXTRA=/DLAB_PHASE2 /I."
 if "%~1"=="p3" set "EXTRA=/DLAB_PHASE3 /DLAB_PROBE"
@@ -17,4 +18,9 @@ cl %EXTRA% /EHsc /W4 /std:c++20 /utf-8 /O2 /DLAB_SDK=621 /I"1.621.0\build\native
 exit /b %errorlevel%
 :build_kit
 cl /EHsc /W4 /std:c++20 /MT /utf-8 /O2 /I"1.621.0\build\native\include" "%~dp0kit_probe.cpp" /Fe:kit-native.exe
+exit /b %errorlevel%
+:build_reader
+cl /EHsc /W4 /std:c++20 /MT /utf-8 /O2 /I"1.621.0\build\native\include" "%~dp0implicit_reader.cpp" /Fe:m-reader.exe
+if errorlevel 1 exit /b 1
+dumpbin /imports m-reader.exe > m-imports.txt
 exit /b %errorlevel%

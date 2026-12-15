@@ -69,6 +69,11 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase3.py"
+      - name: N - compare equal PSO budgets across full and sparse routes
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase14.py"
       - name: L0 - build isolated native RX 9070 XT test
         shell: cmd
         run: call asd\build.cmd kit
@@ -108,6 +113,28 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase11.py"
+      - name: M0 - build a separate consumer without cache selection
+        shell: cmd
+        run: call asd\build.cmd reader
+      - name: M1 - compare untargeted WARP processes and verify compiled inputs
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase13.py"
+      - name: M2 - verify registration cleanup
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:RUNNER_TEMP\asd\m-owned.txt") {
+            Set-Location "$env:RUNNER_TEMP\asd"
+            python -u "$env:GITHUB_WORKSPACE\asd\phase13.py" cleanup
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Write-Output "M FINAL no pending marker"
       - name: C5 - isolated Unreal cache reader on synthetic input
         shell: pwsh
         run: |

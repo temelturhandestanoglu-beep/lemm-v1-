@@ -22,6 +22,13 @@ inline bool c_choose(const std::string& set, unsigned pair, unsigned perm) {
     if (set == "a") return category == 0;
     if (set == "b") return category == 1;
     if (set == "partial") return category == 0 && (perm & 2u) == 0;
+    // N: select equal counts without consulting the A/B route categories.
+    if (set == "n-cluster32") return pair < 2;
+    if (set == "n-cluster64") return pair < 4;
+    if (set == "n-cluster96") return pair < 6;
+    if (set == "n-spread32") return perm < 4;
+    if (set == "n-spread64") return perm < 8;
+    if (set == "n-spread96") return perm < 12;
     throw std::runtime_error("unrecognized C set");
 }
 

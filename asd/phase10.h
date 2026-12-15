@@ -38,7 +38,7 @@ struct JFiles {
     const wchar_t* families[3]={L"AMD_NAVI48:gfx1201",L"AMD_NAVI31:gfx1100",L"AMD_NAVI21:gfx1030"};
     explicit JFiles(const fs::path& root) : exe(root/L"A"/L"lab.exe"),sodb(root/L"c-full.sodb"),
         db{root/L"c-full-RDNA4.psdb",root/L"c-full-RDNA3.psdb",root/L"c-full-RDNA2.psdb"} {}
-    void verify(ID3DShaderCacheApplication* app, bool explorer) const {
+    void verify(ID3DShaderCacheApplication* app, bool explorer, const wchar_t* component=L"default") const {
         const wchar_t *path=nullptr, *name=nullptr;
         j_require("GetExePath",app->GetExePath(&path));
         j_check(j_same(path,exe),"foreign executable");
@@ -57,7 +57,7 @@ struct JFiles {
         ComPtr<ID3DShaderCacheComponent> comp;
         j_require("GetComponent",app->GetComponent(0,IID_PPV_ARGS(&comp)));
         j_require("GetComponentName",comp->GetComponentName(&name));
-        j_check(name && !wcscmp(name,L"default"),"component name");
+        j_check(name && !wcscmp(name,component),"component name");
         path=nullptr;
         j_require("GetStateObjectDatabasePath",comp->GetStateObjectDatabasePath(&path));
         j_check(j_same(path,sodb),"SODB path");
@@ -163,7 +163,15 @@ int j_test(std::string_view op) {
             !wcscmp(ci,L"true"),"hosted CI only");
     const fs::path self(module),root=self.parent_path().parent_path();
     const std::wstring space=root.filename().wstring();
-    j_check(space.size()==36 && space.starts_with(L"ASDJ") &&
+    auto env_is=[](const wchar_t* key,const wchar_t* value) {
+        wchar_t data[128]{};
+        auto size=GetEnvironmentVariableW(key,data,128);
+        return size && size<128 && !wcscmp(data,value);
+    };
+    j_check(env_is(L"RUNNER_ENVIRONMENT",L"github-hosted") &&
+            env_is(L"GITHUB_REF",L"refs/heads/arastirma/asd"),"dedicated research job only");
+    const bool separate=space.starts_with(L"ASDM");
+    j_check(space.size()==36 && (space.starts_with(L"ASDJ") || separate) &&
             space.find_first_not_of(L"0123456789abcdef",4)==std::wstring::npos &&
             j_same(root.parent_path().c_str(),fs::path(temp)/L"asd"),"unexpected scratch directory");
     JFiles files(root), second(root);
@@ -173,7 +181,15 @@ int j_test(std::string_view op) {
     second.db[1]=root/L"c-single-RDNA3.psdb";
     second.db[2]=root/L"c-single-RDNA2.psdb";
     const bool primary=j_same(self.c_str(),files.exe);
-    j_check(primary || ((op=="control" || op=="plain") && j_same(self.c_str(),root/L"B"/L"lab.exe")),"unexpected runner");
+    if (separate) {
+        j_check(j_same(self.c_str(),root/L"manager"/L"lab.exe"),"wrong manager");
+        j_check(op=="empty" || op=="add" || op=="read" || op=="remove" || op=="interrupt" ||
+                op=="named" || op=="check-named" || op=="reverse" || op=="check-reverse","manager operation");
+        if (op=="reverse" || op=="check-reverse") files.exe=second.exe;
+    } else {
+        j_check(primary || ((op=="control" || op=="plain") && j_same(self.c_str(),root/L"B"/L"lab.exe")),"unexpected runner");
+        j_check(op!="named" && op!="reverse" && op!="interrupt","unexpected manager action");
+    }
     if (op=="runtime" || op=="unaware" || op=="control" || op=="plain") {
         j_runtime(files,self,op=="runtime" || op=="unaware",op=="runtime" || op=="control");
         return 0;
@@ -181,6 +197,15 @@ int j_test(std::string_view op) {
     // Independent client is a separate control, never a workaround on a user's PC.
     const bool isolated=op.starts_with("other-");
     if (isolated) op.remove_prefix(6);
+    const auto component=(op=="named" || op=="check-named") ? L"probe" : L"default";
+    if (op!="empty") {
+        const fs::path marker=root.parent_path()/(separate ? L"m-owned.txt" : L"j-owned.txt");
+        std::ifstream input(marker,std::ios::binary);
+        std::string claim;
+        j_check(input && std::getline(input,claim) && input.eof() && claim==root.filename().string(),
+                "missing ownership marker");
+        j_check(!isolated || fs::is_regular_file(root/L"separate"),"missing second claim");
+    }
     JClient client(isolated ? space+L"B" : space);
     const auto alternatePath=root/L"B"/L"alternate.exe";
     ComPtr<ID3DShaderCacheInstallerFactory> factory;
@@ -196,7 +221,7 @@ int j_test(std::string_view op) {
     }
     ComPtr<ID3DShaderCacheApplication> a;
     const bool variant=op.size()==4 && op.starts_with("put") && op[3]>='0' && op[3]<='7';
-    if (op=="add" || variant) {
+    if (op=="add" || variant || (separate && (op=="named" || op=="reverse" || op=="interrupt"))) {
         const bool alternate=variant;
         const int mask=variant ? op[3]-'0' : 0;
         if (mask&1) second.exe=alternatePath;
@@ -214,12 +239,16 @@ int j_test(std::string_view op) {
         d.Version.Version=app.Version.Version;
         d.EngineVersion.Version=app.EngineVersion.Version;
         j_require("RegisterApplication",reg->RegisterApplication(target.exe.c_str(),&d,IID_PPV_ARGS(&a)));
+        if (op=="interrupt") {
+            std::puts("M INJECT registered-without-component");
+            return 37;
+        }
         std::printf("J TARGETS max=%u application=%u\n",reg->GetMaxPrecompileTargetCount(),
             a->GetPrecompileTargetCount(D3D_SHADER_CACHE_TARGET_FLAG_NONE));
         D3D_SHADER_CACHE_PSDB_PROPERTIES list[3]{};
         for(unsigned i=0;i<3;++i) list[i]={target.families[i],target.db[i].c_str()};
         ComPtr<ID3DShaderCacheComponent> comp;
-        j_require("RegisterComponent",a->RegisterComponent(L"default",target.sodb.c_str(),3,list,IID_PPV_ARGS(&comp)));
+        j_require("RegisterComponent",a->RegisterComponent(component,target.sodb.c_str(),3,list,IID_PPV_ARGS(&comp)));
         std::puts("J ADDED");
         return 0;
     }
@@ -228,6 +257,9 @@ int j_test(std::string_view op) {
     for (UINT i=0;i<count;++i) {
         ComPtr<ID3DShaderCacheApplication> item;
         j_require("GetApplication",reg->GetApplication(i,IID_PPV_ARGS(&item)));
+        const wchar_t* owner=nullptr;
+        j_require("GetInstallerName",item->GetInstallerName(&owner));
+        j_check(owner && client.label==owner,"unexpected application owner");
         const wchar_t* path=nullptr;
         j_require("GetExePath",item->GetExePath(&path));
         std::printf("J LIST scope=%d path=%ls\n",int(isolated),path ? path : L"(null)");
@@ -235,10 +267,25 @@ int j_test(std::string_view op) {
         else if ((j_same(path,second.exe) || j_same(path,alternatePath)) && !b) b=item;
         else throw std::runtime_error("unknown or duplicate application");
     }
-    if (op=="read") {
+    if (op=="read" || (separate && (op=="check-named" || op=="check-reverse"))) {
         j_check(count==1 && (isolated ? bool(b) : bool(a)),"unexpected registered paths");
         if (isolated) second.verify(b.Get(),false);
-        else files.verify(a.Get(),false);
+        else files.verify(a.Get(),false,component);
+        if (separate) {
+            const auto flags=D3D_SHADER_CACHE_TARGET_FLAG_NONE;
+            const UINT targets=a->GetPrecompileTargetCount(flags);
+            j_check(targets<=256,"unexpected target count");
+            std::printf("M TARGETS count=%u\n",targets);
+            if (targets) {
+                std::vector<D3D_SHADER_CACHE_COMPILER_PROPERTIES> props(targets);
+                j_require("GetPrecompileTargets",a->GetPrecompileTargets(targets,props.data(),flags));
+                for (auto& p:props) {
+                    p.szAdapterFamily[127]=0;
+                    std::printf("M TARGET family=%ls min=%llu max=%llu profile=%llu\n",p.szAdapterFamily,
+                        p.MinimumABISupportVersion,p.MaximumABISupportVersion,p.ApplicationProfileVersion.Version);
+                }
+            }
+        }
         return 0;
     }
     if (op=="scan") {
@@ -281,7 +328,8 @@ int j_test(std::string_view op) {
             ComPtr<ID3DShaderCacheComponent> c;
             const wchar_t* name=nullptr;
             if (SUCCEEDED(owned->GetComponent(0,IID_PPV_ARGS(&c))) && c &&
-                SUCCEEDED(c->GetComponentName(&name)) && name && !wcscmp(name,L"default"))
+                SUCCEEDED(c->GetComponentName(&name)) && name &&
+                (!wcscmp(name,L"default") || (separate && !wcscmp(name,L"probe"))))
                 j_hr("RemoveComponent",owned->RemoveComponent(c.Get()));
         }
         j_require("RemoveApplication",reg->RemoveApplication(owned));

@@ -38,9 +38,23 @@ def cleanup():
     # Resolve the trusted parent independently while rejecting redirected children.
     require(folder.resolve(strict=True) == ROOT.resolve(strict=True) / name and
             not folder.is_symlink() and not folder.is_junction(), 'not a private directory')
-    if (folder / 'separate').exists():
-        remove_owned(folder, 'other-')
-    remove_owned(folder)
+    # Never let a failed helper strand the other owner. Keep the journal
+    # until each removal was verified by a fresh process. A retry can
+    # safely repeat removal when a timeout happened after the mutation.
+    failures = []
+    secondary = folder / 'separate'
+    for prefix in (['other-', ''] if secondary.exists() else ['']):
+        try:
+            remove_owned(folder, prefix)
+            if prefix:
+                secondary.unlink()
+        except Exception as exc:
+            print('J CLEAN failed', prefix or 'primary', exc, flush=True)
+            failures.append(exc)
+    if len(failures) == 1:
+        raise failures[0]
+    if failures:
+        raise ExceptionGroup('J cleanup incomplete', failures)
     MARK.unlink()
     print('J CLEAN confirmed apps=0')
 
@@ -70,8 +84,8 @@ def collisions(folder):
         remove_owned(folder)
     # Same basename, description and version, now two random user clients.
     require('J ADDED' in invoke(folder, 'add'), 'restore baseline')
-    (folder/'separate').touch(exist_ok=False)
     require('action=empty apps=0' in invoke(folder, 'other-empty'), 'second namespace collision')
+    (folder/'separate').touch(exist_ok=False)
     require('J ADDED' in invoke(folder, 'other-put0'), 'second owner')
     for op in ['read','other-read']:
         require('J VERIFIED explorer=0 mask=7' in invoke(folder,op), 'owner mapping')
