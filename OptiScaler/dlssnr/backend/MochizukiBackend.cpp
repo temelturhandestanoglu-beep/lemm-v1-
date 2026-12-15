@@ -379,8 +379,8 @@ bool MochizukiBackend::EnsureRuntime()
     {
         const auto dll = reinterpret_cast<HMODULE>(runtimeDll);
         api->canKeep = reinterpret_cast<decltype(api->canKeep)>(GetProcAddress(dll, "MochizukiNrCanKeep"));
-    api->holdPresentGrid =
-        reinterpret_cast<decltype(api->holdPresentGrid)>(GetProcAddress(dll, "MochizukiNrHoldPresentGrid"));
+        api->holdPresentGrid =
+            reinterpret_cast<decltype(api->holdPresentGrid)>(GetProcAddress(dll, "MochizukiNrHoldPresentGrid"));
         api->getFeatures = reinterpret_cast<PFN_MochizukiNrGetFeatures>(GetProcAddress(dll, "MochizukiNrGetFeatures"));
         api->setControls = reinterpret_cast<PFN_MochizukiNrSetControls>(GetProcAddress(dll, "MochizukiNrSetControls"));
         api->getInfo = reinterpret_cast<PFN_MochizukiNrGetInfo>(GetProcAddress(dll, "MochizukiNrGetInfo"));

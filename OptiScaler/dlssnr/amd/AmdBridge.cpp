@@ -764,12 +764,15 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         lastSelection = int(selected);
         LOG_INFO("NR continuity: selected={}", selected);
     }
-    const bool verticalCut = !afterUpscale && DlssNr::Continuity::Fits(gateWidth, gateHeight, settlingWidth, settlingHeight);
+    const bool verticalCut =
+        !afterUpscale && DlssNr::Continuity::Fits(gateWidth, gateHeight, settlingWidth, settlingHeight);
+    static DlssNr::Continuity::TransitionTrace trace;
+    const bool reportCut = trace.Begin(mochizuki && selected && !afterUpscale, verticalCut, runSerial);
     const char* skipped = selected ? "policy-or-input" : "disabled";
     if (!afterUpscale && (!selected || !dynamicResolution))
         b->continuity.Finish(false);
-    if (selected && dynamicResolution && !afterUpscale &&
-        screen.swapchainApi == API::DX12 && screen.swapchainInteropApi == SwapchainInteropApi::None &&
+    if (selected && dynamicResolution && !afterUpscale && screen.swapchainApi == API::DX12 &&
+        screen.swapchainInteropApi == SwapchainInteropApi::None &&
         policy.MochizukiDynamicResolution.value_or_default() == "auto" &&
         !policy.MochizukiFrameReuse.value_or_default() && !policy.NrPersonPartition.value_or_default() &&
         !policy.MochizukiPreprocess.value_or_default() && policy.MochizukiTemporal.value_or_default() &&
@@ -804,28 +807,33 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                                      UINT(mode) };
             const auto setup = DlssNr::Continuity::SetupScope::Take(params);
             const auto tick = DlssNr::Continuity::StampUs();
-            continuity = b->continuity.Begin(view, f.width, f.height, runSerial, tick, cost,
-                                             [&](UINT capacity, bool entering)
-                                             {
-                                                 if (entering && mode)
-                                                 {
-                                                     const auto preset = AmdPreSr::Foveation::Preset(mode);
-                                                     const auto viewGrid =
-                                                         AmdPreSr::Foveation::MakeGrid(f.width, f.height, preset);
-                                                     const auto anchor =
-                                                         AmdPreSr::Foveation::MakeGrid(f.width, capacity, preset);
-                                                     if (!DlssNr::Continuity::CompatibleGrid(viewGrid, anchor))
-                                                         return false;
-                                                 }
-                                                 return b->CanKeepNetwork(q);
-                                             }, setup);
+            continuity = b->continuity.Begin(
+                view, f.width, f.height, runSerial, tick, cost,
+                [&](UINT capacity, bool entering)
+                {
+                    if (entering && mode)
+                    {
+                        const auto preset = AmdPreSr::Foveation::Preset(mode);
+                        const auto viewGrid = AmdPreSr::Foveation::MakeGrid(f.width, f.height, preset);
+                        const auto anchor = AmdPreSr::Foveation::MakeGrid(f.width, capacity, preset);
+                        if (!DlssNr::Continuity::CompatibleGrid(viewGrid, anchor))
+                            return false;
+                    }
+                    return b->CanKeepNetwork(q);
+                },
+                setup);
             skipped = continuity.reason;
-            if (setup.end && verticalCut)
-                LOG_INFO("NR continuity: FFX setup {:.3f} ms, game {:.3f} ms, GPU {:.3f} ms, decision={}",
-                         double(setup.end - setup.begin) / 1000., setup.gameMs, cost, continuity.reason);
+            if (setup.end && reportCut)
+            {
+                const double setupMs = double(setup.end - setup.begin) / 1000.;
+                LOG_INFO("NR continuity: FFX setup {:.3f} ms, game {:.3f} ms, recent GPU {:.3f} ms, "
+                         "interval {:.3f} ms, remainder {:.3f} ms, limit {:.3f} ms, decision={}",
+                         setupMs, setup.gameMs, cost, continuity.intervalMs, continuity.intervalMs - setupMs,
+                         continuity.limitMs, continuity.reason);
+            }
         }
     }
-    if (mochizuki && verticalCut && !continuity.keep)
+    if (reportCut && !continuity.keep)
         LOG_INFO("NR continuity: bypass {}x{} -> {}x{}, reason={}", settlingWidth, settlingHeight, gateWidth,
                  gateHeight, skipped);
     if (continuity.keep)
@@ -835,8 +843,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         foveationJitter = false;
         stabilizer->Invalidate();
         b->InvalidateHistory();
-        LOG_INFO("NR continuity: {} at {}x{}, capacity {}x{}, reason={}", continuity.keep ? "enter" : "leave",
-                 f.width, f.height, gateWidth, gateHeight, continuity.reason);
+        LOG_INFO("NR continuity: {} at {}x{}, capacity {}x{}, reason={}", continuity.keep ? "enter" : "leave", f.width,
+                 f.height, gateWidth, gateHeight, continuity.reason);
     }
     static UINT drsWidth = 0, drsHeight = 0;
     static DXGI_FORMAT drsFormat = DXGI_FORMAT_UNKNOWN;
@@ -1151,6 +1159,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     if (policy.MochizukiContinuity.value_or_default() && !afterUpscale)
         b->continuity.Finish(replacement && measured);
+    uint64_t missedCalls = 0;
+    if (replacement && trace.Result(runSerial, missedCalls))
+        LOG_INFO("NR continuity: bridge calls without replacement before first result={}", missedCalls);
     if (replacement && afterUpscale)
     {
         // Nothing is substituted here: the upscaler has already run. The caller writes this into

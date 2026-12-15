@@ -3946,8 +3946,8 @@ struct Session
             return true;
         lock.unlock();
         if (!runtime || failed || !result || vk.buildQueue == vk.queue || !net.renodx || net.linear ||
-            net.width != oldW || net.height != oldH || net.renoWidth != oldW || net.renoHeight != oldH ||
-            !w || !h || w > 16384 || h > 16384 || !oldW || !oldH || extraBytes > (UINT64(16384) * 16384 * 8) ||
+            net.width != oldW || net.height != oldH || net.renoWidth != oldW || net.renoHeight != oldH || !w || !h ||
+            w > 16384 || h > 16384 || !oldW || !oldH || extraBytes > (UINT64(16384) * 16384 * 8) ||
             geometry.width != oldW || geometry.height != oldH || geometry.bucketed || geometry.firstPass ||
             geometry.colourFormat != DXGI_FORMAT_R8G8B8A8_UNORM || geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
             geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT || geometry.motionWidth != oldW ||
@@ -3965,7 +3965,8 @@ struct Session
         std::string why;
         // Both complete networks, the new colour, motion and depth warp targets, and the usual safety margin.
         // First enable also allocates a full-resolution FP16 unwarp output.
-        const UINT64 need = NetworkBytes(target) + FrameBytes(next) + UINT64(w) * h * 12 + extraBytes + kVramMarginBytes;
+        const UINT64 need =
+            NetworkBytes(target) + FrameBytes(next) + UINT64(w) * h * 12 + extraBytes + kVramMarginBytes;
         if (!VramAdmits(need, w, h, "the optional Present grid", why, &buildBaseUsage) || !buildBaseUsage)
             return false; // no simultaneous build on an unknown or tight budget
         auto buffers = std::make_unique<FrameBuffers>();
@@ -4023,8 +4024,8 @@ struct Session
             builtBuffers->Release(vk.device);
             builtBuffers.reset();
         }
-        nr::logf("[mochizuki] discarded pending Present grid %ux%u; keeping the running network",
-                 buildKey.width, buildKey.height);
+        nr::logf("[mochizuki] discarded pending Present grid %ux%u; keeping the running network", buildKey.width,
+                 buildKey.height);
         return EnsureNetwork(key, g, colour, why);
     }
 
@@ -6319,7 +6320,8 @@ int32_t GetControlDefaults(MochizukiNrControls* out)
 }
 } // namespace
 
-extern "C" __declspec(dllexport) int32_t MochizukiNrHoldPresentGrid(void* context, UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes)
+extern "C" __declspec(dllexport) int32_t MochizukiNrHoldPresentGrid(void* context, UINT oldW, UINT oldH, UINT w, UINT h,
+                                                                    UINT64 extraBytes)
 {
     try
     {

@@ -231,10 +231,10 @@ void LogInputHealthSnapshotLocked(const char* origin)
 
     RefreshInputAcquisitionModeLocked();
 
-    const bool routeChanged =
-        lastTargetHwnd != _state.TargetHwnd || lastInputHwnd != _state.InputHwnd ||
-        lastTargetProcessId != _state.TargetProcessId || lastInputProcessId != _state.InputProcessId ||
-        lastExternalTargetProcess != _state.ExternalTargetProcess;
+    const bool routeChanged = lastTargetHwnd != _state.TargetHwnd || lastInputHwnd != _state.InputHwnd ||
+                              lastTargetProcessId != _state.TargetProcessId ||
+                              lastInputProcessId != _state.InputProcessId ||
+                              lastExternalTargetProcess != _state.ExternalTargetProcess;
     const bool stateChanged =
         routeChanged || lastForegroundHwnd != foregroundHwnd || lastFocused != _state.Focused ||
         lastMenuVisible != _state.MenuVisible || lastWndProcSubclassed != _state.WndProcSubclassed ||

@@ -42,12 +42,43 @@ struct Action
     bool keep = false, reset = false;
     uint32_t capacityHeight = 0;
     const char* reason = "tracking";
+    double intervalMs = 0, limitMs = 0;
+};
+
+// Count NR evaluations only, not generated frames or screen presentations.
+// A flip-flopping allocation must not write a log entry every other frame.
+class TransitionTrace
+{
+    uint64_t start = 0, last = 0;
+
+  public:
+    bool Begin(bool enabled, bool changed, uint64_t call)
+    {
+        if (!enabled)
+        {
+            start = last = 0;
+            return false;
+        }
+        if (!changed || start || !call || (last && call - last < 300))
+            return false;
+        start = last = call;
+        return true;
+    }
+    bool Result(uint64_t call, uint64_t& skipped)
+    {
+        if (!start || call < start)
+            return false;
+        skipped = call - start;
+        start = 0;
+        return true;
+    }
 };
 
 inline uint64_t StampUs()
 {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
-                                    std::chrono::steady_clock::now().time_since_epoch()).count());
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count());
 }
 
 // A one-shot observation of synchronous SR setup. Neither the game's delta nor the
@@ -59,8 +90,8 @@ struct ContextSetup
 
     bool Explains(uint64_t last, uint64_t now, double limit) const
     {
-        return begin && begin >= last && end > begin && end <= now && std::isfinite(gameMs) &&
-               gameMs >= 2. && gameMs <= limit && double((begin - last) + (now - end)) <= limit * 1000.;
+        return begin && begin >= last && end > begin && end <= now && std::isfinite(gameMs) && gameMs >= 2. &&
+               gameMs <= limit && double((begin - last) + (now - end)) <= limit * 1000.;
     }
 };
 
@@ -107,6 +138,7 @@ class Monitor
         const auto serialBefore = serial;
         const bool deliveredBefore = delivered;
         const double dt = us > tick ? double(us - tick) / 1000. : 0;
+        const double limit = samples >= 32 ? period * 1.08 + .5 : 0.;
         const bool wasCut = cut != 0;
         delivered = false;
         serial = n;
@@ -119,7 +151,7 @@ class Monitor
             cut = samples = slow = 0;
             period = cost = 0;
             cursor = 0;
-            return { false, wasCut, 0, reason };
+            return { false, wasCut, 0, reason, dt, limit };
         };
         if (!deliveredBefore)
             return start("no-previous-result");
@@ -152,7 +184,6 @@ class Monitor
         const double margin = (std::max) (.5, period * .05);
         if (nrMs + margin >= period)
             return start("gpu-load");
-        const double limit = period * 1.08 + .5;
         // The old 32-sample window must be intact. On entry only, remove *measured*
         // context creation time if both clocks still fit the original cadence.
         const bool setupOnly = !wasCut && dt > limit && setup.Explains(previousTick, us, limit);
@@ -178,7 +209,7 @@ class Monitor
         if (!ready(height, !wasCut))
             return start("grid-or-network-not-ready");
         cut = h;
-        return { true, !wasCut, height, setupOnly ? "measured-ffx-setup" : "compatible" };
+        return { true, !wasCut, height, setupOnly ? "measured-ffx-setup" : "compatible", dt, limit };
     }
 };
 } // namespace DlssNr::Continuity

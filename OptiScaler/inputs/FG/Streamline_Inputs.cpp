@@ -11,9 +11,9 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
     const auto& state = State::Instance();
     const bool xe = state.currentFG && state.activeFgOutput == FGOutput::XeFG;
     const bool presentMarked = _isFrameFinished && _lastPresentFrameId == _currentFrameId;
-    const bool fgDispatched = fg->IsActive() && !fg->IsPaused() && fg->IsDispatched() &&
-                              (xe ? static_cast<UINT>(fg->GetIndex()) == _currentIndex
-                                  : fg->FrameCount() == _currentFrameId);
+    const bool fgDispatched =
+        fg->IsActive() && !fg->IsPaused() && fg->IsDispatched() &&
+        (xe ? static_cast<UINT>(fg->GetIndex()) == _currentIndex : fg->FrameCount() == _currentFrameId);
 
     if ((presentMarked || fgDispatched) && frameId == 0 && _currentFrameId != 0)
     {

@@ -3,6 +3,7 @@
 #include <upscalers/Dx12Retirement.h>
 #include <misc/DeferredRelease.h>
 #include "../backend/MochizukiBackend.h"
+#include "../backend/Continuity.h"
 #include "../backend/Selector.h"
 #include <gpu_time/GpuTime_Dx12.h>
 #include "AmdPreSr.h"
@@ -171,6 +172,8 @@ struct Context
     // full one. The grid is made every frame from the settings; a new one restarts the history.
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
     AmdPreSr::Foveation::Grid foveationGrid;
+    DlssNr::Continuity::TransitionTrace gridTrace;
+    uint64_t gridSerial = 0;
     // GPU time of the model on this queue, as the upscaler path measures it: the record and the composed result.
     std::unique_ptr<GpuTime_Dx12> neuralTimer;
     bool stableLast = false;
@@ -904,11 +907,11 @@ struct Context
             foveationGrid.height == height &&
             (grid.workWidth != foveationGrid.workWidth || grid.workHeight != foveationGrid.workHeight) &&
             mochizuki->HoldPresentGrid(foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth,
-                                       grid.workHeight, grid.Active() && !foveationGrid.Active()
-                                                            ? UINT64(width) * height * 8
-                                                            : 0))
+                                       grid.workHeight,
+                                       grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0))
             grid = foveationGrid;
         const bool gridChanged = !(grid == foveationGrid);
+        gridTrace.Begin(record, gridChanged && foveationGrid.width && foveationGrid.height, ++gridSerial);
         if (gridChanged)
         {
             if (grid.Active())
@@ -982,6 +985,9 @@ struct Context
             }
         }
         const bool modified = result != nullptr;
+        uint64_t missedCalls = 0;
+        if (modified && gridTrace.Result(gridSerial, missedCalls))
+            LOG_INFO("NR Present: grid change, calls without result={}", missedCalls);
         if (modified && foveated)
             result = foveation->Unwarp(cmd.Get(), f, result);
         if (modified)

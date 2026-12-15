@@ -2963,9 +2963,9 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             else if (state.GameDlssgBlocksOwnFG())
             {
                 const auto multiplier = state.dlssgLastSetFrames + 1;
-                fgText = state.GameDlssgGenerating() ? std::vformat(MenuLocale::Text(" (Game DLSS-FG x{})"),
-                                                                      std::make_format_args(multiplier))
-                                                     : std::string(MenuLocale::Text(" (Game DLSS-FG off)"));
+                fgText = state.GameDlssgGenerating()
+                             ? std::vformat(MenuLocale::Text(" (Game DLSS-FG x{})"), std::make_format_args(multiplier))
+                             : std::string(MenuLocale::Text(" (Game DLSS-FG off)"));
             }
             else if (state.activeFgOutput == FGOutput::DLSSG && fg)
             {
@@ -7101,7 +7101,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 }
                 else
                 {
-                    const char* version = mfg.SnippetVersion.empty() ? MenuLocale::Text("version unknown") : mfg.SnippetVersion.c_str();
+                    const char* version =
+                        mfg.SnippetVersion.empty() ? MenuLocale::Text("version unknown") : mfg.SnippetVersion.c_str();
 
                     if (mfg.AdvertiseMatched && mfg.ValidateMatched)
                         ImGui::TextColored(good, "nvngx_dlssg %s: both gates patched.", version);
@@ -8108,7 +8109,8 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                                    : state.dlssgDetectedInterpolationCount;
             count > 0)
         {
-            ImGui::TextColored(toneMapColor(ImVec4(0.f, 1.f, 0.25f, 1.f)), std::format("{} {}x", MenuLocale::Text("ON"), count + 1).c_str());
+            ImGui::TextColored(toneMapColor(ImVec4(0.f, 1.f, 0.25f, 1.f)),
+                               std::format("{} {}x", MenuLocale::Text("ON"), count + 1).c_str());
         }
         else
         {

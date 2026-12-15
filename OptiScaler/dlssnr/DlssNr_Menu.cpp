@@ -2102,9 +2102,10 @@ void RenderMenu(Config* config, float menuResScale)
                     else if (ex.exposure > 1e-6f)
                     {
                         const float trim = std::clamp(config->DlssNrWhitePointTrim.value_or_default(), 0.25f, 4.0f);
-                        ImGui::TextColored(
-                            ImVec4(0.45f, 0.8f, 0.45f, 1.0f), "Game exposure %.4f  ->  white point %.2f%s", ex.exposure,
-                            ex.preExposure / ex.exposure * trim, ex.offeredNow ? "" : MenuLocale::Text("  (held: absent this frame)"));
+                        ImGui::TextColored(ImVec4(0.45f, 0.8f, 0.45f, 1.0f),
+                                           "Game exposure %.4f  ->  white point %.2f%s", ex.exposure,
+                                           ex.preExposure / ex.exposure * trim,
+                                           ex.offeredNow ? "" : MenuLocale::Text("  (held: absent this frame)"));
                     }
                     else
                         ImGui::TextDisabled("Reading the exposure...");
@@ -2560,10 +2561,10 @@ void RenderMenu(Config* config, float menuResScale)
                                 }
 
                                 // Moving is the whole signal, so it is the thing that is coloured.
-                                ImGui::TextColored(c.moves ? ImVec4(0.45f, 0.8f, 0.45f, 1.0f)
-                                                           : ImVec4(0.6f, 0.6f, 0.6f, 1.0f),
-                                                   "%zu. %s = %.5f  (seen %.5f..%.5f) %s", i + 1, c.shape.c_str(),
-                                                   c.latest, c.lowest, c.highest, MenuLocale::Text(c.moves ? "MOVES" : "flat so far"));
+                                ImGui::TextColored(
+                                    c.moves ? ImVec4(0.45f, 0.8f, 0.45f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f),
+                                    "%zu. %s = %.5f  (seen %.5f..%.5f) %s", i + 1, c.shape.c_str(), c.latest, c.lowest,
+                                    c.highest, MenuLocale::Text(c.moves ? "MOVES" : "flat so far"));
                             }
 
                             ImGui::TextDisabled("Walk from shade into daylight. A real exposure moves.");
