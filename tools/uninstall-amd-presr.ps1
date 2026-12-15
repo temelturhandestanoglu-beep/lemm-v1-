@@ -49,6 +49,9 @@ trap {
     Pause-Exit 1
 }
 
+if ((Split-Path -Leaf $PSScriptRoot) -eq 'kurulum' -and (-not $GameDir -or -not $NonInteractive)) {
+    Fail 'KUR.bat içindeki Kaldır seçeneğini kullanın.'
+}
 if ([string]::IsNullOrWhiteSpace($GameDir)) {
     $GameDir = $PSScriptRoot
 }
@@ -60,12 +63,9 @@ $game = (Resolve-Path -LiteralPath $GameDir).Path
 
 # File names this project installs. Proxy names are deleted only when the file is OptiScaler.
 $proxyNames = @('dxgi.dll','winmm.dll','d3d12.dll','version.dll','winhttp.dll','wininet.dll','dbghelp.dll','d3d9.dll','opengl32.dll')
-$projectLeafNames = @(
-    'OptiScaler.ini','amd-presr-install.txt',
-    'Uninstall_OptiScaler_NR.bat','Uninstall_OptiScaler_NR.ps1',
-    'Uninstall.bat','Uninstall.ps1'
-)
-$selfLeafNames = @('Uninstall_OptiScaler_NR.bat','Uninstall_OptiScaler_NR.ps1','Uninstall.bat','Uninstall.ps1')
+$projectLeafNames = @('amd-presr-install.txt')
+# The package owns no launcher in the game directory. Generic or legacy uninstallers
+# may belong to a different application. Never remove them by name.
 $projectLogPatterns = @('OptiScaler.log*','amd_bridge.log*','amd_presr.log*')
 $dependencyPaths = @(
     'amd_fidelityfx_loader_dx12.dll',
@@ -145,7 +145,8 @@ $installMark = Join-Path $game 'amd-presr-install.txt'
 if ((Test-UninstallPath $installMark) -and (Test-Path -LiteralPath $installMark -PathType Leaf)) {
     try {
         foreach ($line in Get-Content -LiteralPath $installMark) {
-            if ($line -match '^(?i)proxy=(.+)$') { $recordedProxy = $Matches[1].Trim(); break }
+            if ($line -match '^(?i)proxy=(.+)$') { $recordedProxy = $Matches[1].Trim() }
+            if ($line -eq 'ini=created') { $projectLeafNames += 'OptiScaler.ini' }
         }
     } catch { $recordedProxy = $null }
 }
@@ -208,6 +209,7 @@ foreach ($root in $roots) {
     foreach ($path in (Get-LemmylevniNvngxFiles $root)) { Add-PlannedFile $path 'user-nvngx-copy' }
     foreach ($path in (Get-MochizukiPackageFiles $root)) { Add-PlannedFile $path 'mochizuki-package-file' }
     foreach ($name in $projectLeafNames) {
+        if ($root -ine $game -and $name -eq 'OptiScaler.ini') { continue }
         Add-PlannedFile (Join-Path $root $name) 'project-file'
     }
     foreach ($pat in $projectLogPatterns) {
@@ -334,7 +336,7 @@ foreach ($root in $roots) {
         if (Test-OptiProxy $p) { Remove-SafeFile $p 'opti-proxy' }
     }
     foreach ($name in $projectLeafNames) {
-        if ($selfLeafNames -contains $name) { continue }
+        if ($root -ine $game -and $name -eq 'OptiScaler.ini') { continue }
         Remove-SafeFile (Join-Path $root $name) 'project-file'
     }
     foreach ($pat in $projectLogPatterns) {
@@ -355,13 +357,6 @@ foreach ($root in $roots) {
     foreach ($path in (Get-MochizukiPackageFiles $root)) { Remove-SafeFile $path 'mochizuki-package-file' }
     # The RX 9070 series' kernels and the RX 9060 series' beside them.
 }
-foreach ($root in $roots) {
-    if (!(Test-UninstallPath $root)) { continue }
-    foreach ($name in $selfLeafNames) {
-        Remove-SafeFile (Join-Path $root $name) 'project-file'
-    }
-}
-
 if (-not $keepBackups) {
     foreach ($b in $backupDirs) {
         if (!(Test-UninstallPath $b)) { continue }

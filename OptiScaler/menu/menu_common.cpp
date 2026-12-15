@@ -7439,6 +7439,16 @@ void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, i
         ShowTooltip("Frame Generation mode");
 }
 
+// Drivers may expose fewer versions on the next boot. Never index a name without its matching ID,
+// and never rewrite the saved preference merely because the menu was opened.
+static int FgVersionCount(size_t names, size_t ids, int saved, int& selected)
+{
+    const int count = static_cast<int>(std::min(names, ids));
+    if (selected < 0 || selected >= count)
+        selected = saved >= 0 && saved < count ? saved : 0;
+    return count;
+}
+
 void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -7451,6 +7461,8 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
     const UiTargetMode uiTargetMode = getUiTargetMode();
     const bool outputIsHdr = uiTargetMode != UiTargetMode::SDR;
 
+    const bool basic = config->MenuBasic.value_or_default();
+
     // FSR FG controls
     if (ScopedCard::Shows("fg_fsrfg") && state.activeFgOutput == FGOutput::FSRFG &&
         state.activeFgInput != FGInput::NoFG && state.FGSwapchainExists())
@@ -7460,18 +7472,16 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         {
             ScopedCard card { "FSR FG Settings" };
 
-            // The output resets an index from a game with more FFX versions
-            if (_ffxFGIndex < 0 || _ffxFGIndex >= (int) state.ffxFGVersionNames.size())
-                _ffxFGIndex = config->FfxFGIndex.value_or_default();
-
-            if (state.ffxFGVersionNames.size() > 0)
+            const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
+                                                config->FfxFGIndex.value_or_default(), _ffxFGIndex);
+            if (versions > 0)
             {
                 ImGui::PushItemWidth(115.0f * menuResScale);
 
                 auto currentName = StrFmt("FSR %s", state.ffxFGVersionNames[_ffxFGIndex]);
                 if (ImGui::BeginCombo("FFX FG Version", currentName.c_str()))
                 {
-                    for (int n = 0; n < state.ffxFGVersionIds.size(); n++)
+                    for (int n = 0; n < versions; n++)
                     {
                         auto name = StrFmt("FSR %s", state.ffxFGVersionNames[n]);
                         if (ImGui::Selectable(name.c_str(), config->FfxFGIndex.value_or_default() == n))
@@ -7747,13 +7757,17 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                        "Above 4X the generated frames come faster than the display\n"
                        "refreshes, so VSync or a frame rate cap is needed.");
 
-        bool debugView = config->FGXeFGDebugView.value_or_default();
-        if (ImGui::Checkbox("Debug View##VulkanXeFG", &debugView))
-            config->FGXeFGDebugView = debugView;
-        ShowHelpMarker("Enable XeFG Debug view");
-        ImGui::SameLine(0.0f, 16.0f);
-        ImGui::Checkbox("Only FG##VulkanXeFG", &state.fgOnlyGenerated);
-        ShowHelpMarker("Enable XeFG Debug Feature Only FG");
+        if (!basic || config->FGXeFGDebugView.value_or_default() || state.fgOnlyGenerated)
+        {
+            bool debugView = config->FGXeFGDebugView.value_or_default();
+            if (ImGui::Checkbox("Debug View##VulkanXeFG", &debugView))
+                config->FGXeFGDebugView = debugView;
+            ShowHelpMarker("Enable XeFG Debug view");
+            ImGui::SameLine(0.0f, 16.0f);
+            ImGui::Checkbox("Only FG##VulkanXeFG", &state.fgOnlyGenerated);
+            ShowHelpMarker("Enable XeFG Debug Feature Only FG");
+        }
+
         if (live > 0)
             ImGui::TextDisabled("Output: %dX", live + 1);
     }
@@ -7941,59 +7955,64 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             ImGui::EndDisabled();
         }
 
-        bool fgDV = config->FGXeFGDebugView.value_or_default();
-        if (ImGui::Checkbox("Debug View##2", &fgDV))
+        if (!basic || config->FGXeFGDebugView.value_or_default() || state.fgOnlyGenerated)
         {
-            config->FGXeFGDebugView = fgDV;
-
-            if (config->FGXeFGDebugView.value_or_default())
+            bool fgDV = config->FGXeFGDebugView.value_or_default();
+            if (ImGui::Checkbox("Debug View##2", &fgDV))
             {
-                state.fgChanged = true;
-                LOG_DEBUG("DebugView set FGChanged");
+                config->FGXeFGDebugView = fgDV;
+
+                if (config->FGXeFGDebugView.value_or_default())
+                {
+                    state.fgChanged = true;
+                    LOG_DEBUG("DebugView set FGChanged");
+                }
             }
+            ShowTooltip("Enable XeFG Debug view");
+
+            ImGui::SameLine(0.0f, 16.0f);
+            ImGui::Checkbox("Only FG", &state.fgOnlyGenerated);
+            ShowTooltip("Enable XeFG Debug Feature Only FG");
         }
-        ShowTooltip("Enable XeFG Debug view");
-
-        ImGui::SameLine(0.0f, 16.0f);
-        ImGui::Checkbox("Only FG", &state.fgOnlyGenerated);
-        ShowTooltip("Enable XeFG Debug Feature Only FG");
 
         ImGui::EndDisabled();
 
-        ImGui::SameLine(0.0f, 16.0f);
-        bool fgBorderless = config->FGXeFGForceBorderless.value_or_default();
-        if (ImGui::Checkbox("Force Borderless", &fgBorderless))
-            config->FGXeFGForceBorderless = fgBorderless;
+        if (!basic)
+        {
+            bool fgBorderless = config->FGXeFGForceBorderless.value_or_default();
+            if (ImGui::Checkbox("Force Borderless", &fgBorderless))
+                config->FGXeFGForceBorderless = fgBorderless;
 
-        ShowTooltip("Forces Borderless display mode\n\n"
-                    "For best results, set fullscreen \n"
-                    "resolution to your display resolution\n"
-                    "Might cause some instability issues.\n\n"
-                    "NEEDS GAME RESTART TO BE ACTIVE!");
+            ShowTooltip("Forces Borderless display mode\n\n"
+                        "For best results, set fullscreen \n"
+                        "resolution to your display resolution\n"
+                        "Might cause some instability issues.\n\n"
+                        "NEEDS GAME RESTART TO BE ACTIVE!");
 
-        ImGui::SameLine(0.0f, 16.0f);
-        ImGui::BeginDisabled(!fgOutput->IsUsingHudlessAny() || XeFGProxy::SetUiCompositionState() == nullptr);
-        bool fgCompositeUI = config->FGXeFGUIComposition.value_or_default();
-        if (ImGui::Checkbox("UI Composition", &fgCompositeUI))
-            config->FGXeFGUIComposition = fgCompositeUI;
+            ImGui::SameLine(0.0f, 16.0f);
+            ImGui::BeginDisabled(!fgOutput->IsUsingHudlessAny() || XeFGProxy::SetUiCompositionState() == nullptr);
+            bool fgCompositeUI = config->FGXeFGUIComposition.value_or_default();
+            if (ImGui::Checkbox("UI Composition", &fgCompositeUI))
+                config->FGXeFGUIComposition = fgCompositeUI;
 
-        ShowTooltip("Disable HUD/UI interpolation\n"
-                    "Reverts back to previous XeFG 2 behaviour\n\n"
-                    "Fixes artifacting transparent HUD/UI");
-        ImGui::EndDisabled();
+            ShowTooltip("Disable HUD/UI interpolation\n"
+                        "Reverts back to previous XeFG 2 behaviour\n\n"
+                        "Fixes artifacting transparent HUD/UI");
+            ImGui::EndDisabled();
 
-        // Takes effect once, at XeFG init: the pacing hook rewrites the present
-        // thunk, so this cannot be toggled while the game is running.
-        ImGui::SameLine(0.0f, 16.0f);
-        bool fgExtraPacing = config->FGXeFGExtraPacing.value_or_default();
-        if (ImGui::Checkbox("Extra Pacing", &fgExtraPacing))
-            config->FGXeFGExtraPacing = fgExtraPacing;
+            // Takes effect once, at XeFG init: the pacing hook rewrites the present
+            // thunk, so this cannot be toggled while the game is running.
+            ImGui::SameLine(0.0f, 16.0f);
+            bool fgExtraPacing = config->FGXeFGExtraPacing.value_or_default();
+            if (ImGui::Checkbox("Extra Pacing", &fgExtraPacing))
+                config->FGXeFGExtraPacing = fgExtraPacing;
 
-        ShowTooltip("Pace every generated frame above 2X\n\n"
-                    "Without it the provider hands the whole burst of generated\n"
-                    "frames over at once and only spaces out the last one, which\n"
-                    "reads as judder at 4X and above\n\n"
-                    "NEEDS GAME RESTART TO BE ACTIVE!");
+            ShowTooltip("Pace every generated frame above 2X\n\n"
+                        "Without it the provider hands the whole burst of generated\n"
+                        "frames over at once and only spaces out the last one, which\n"
+                        "reads as judder at 4X and above\n\n"
+                        "NEEDS GAME RESTART TO BE ACTIVE!");
+        }
 
         if (config->IsFGEnabled() && FGHooks::RtssLoaded())
         {
@@ -8907,17 +8926,16 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
             if (activeNvngxFg == FGNvngxReplacement::FFX || activeNvngxFg == FGNvngxReplacement::Combo)
             {
-                if (_ffxFGIndex < 0 || _ffxFGIndex >= (int) state.ffxFGVersionNames.size())
-                    _ffxFGIndex = config->FfxFGIndex.value_or_default();
-
-                if (state.ffxFGVersionNames.size() > 0)
+                const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
+                                                    config->FfxFGIndex.value_or_default(), _ffxFGIndex);
+                if (versions > 0)
                 {
                     ImGui::PushItemWidth(135.0f * menuResScale);
 
                     auto currentName = StrFmt("FSR %s", state.ffxFGVersionNames[_ffxFGIndex]);
                     if (ImGui::BeginCombo("FFX FG", currentName.c_str()))
                     {
-                        for (int n = 0; n < state.ffxFGVersionIds.size(); n++)
+                        for (int n = 0; n < versions; n++)
                         {
                             auto name = StrFmt("FSR %s", state.ffxFGVersionNames[n]);
                             if (ImGui::Selectable(name.c_str(), config->FfxFGIndex.value_or_default() == n))
@@ -11663,14 +11681,22 @@ static std::string TabOrderString()
     return text;
 }
 
-// Width of the side bar: its widest label in a button, at the menu's scale.
+// Keep the stable short identifiers in SectionOrder even when translated names fit.
+static bool showTabNames = false;
 static float MainMenuSideBarWidth()
 {
     const auto& style = ImGui::GetStyle();
-    float widest = 0.0f;
-    for (const char* label : kTabShort)
-        widest = std::max(widest, ImGui::CalcTextSize(label).x);
-    return widest + style.FramePadding.x * 4.0f + style.WindowPadding.x * 2.0f;
+    const float padding = style.FramePadding.x * 4.0f + style.WindowPadding.x * 2.0f;
+    auto width = [padding](const auto& labels)
+    {
+        float widest = 0.0f;
+        for (const char* label : labels)
+            widest = std::max(widest, ImGui::CalcTextSize(label).x);
+        return widest + padding;
+    };
+    const float named = width(kTabName);
+    showTabNames = named <= ImGui::GetContentRegionAvail().x * 0.22f;
+    return showTabNames ? named : width(kTabShort);
 }
 
 // The side bar's animation: each section's drawn offset from the top, eased toward its slot, and the section being
@@ -11738,7 +11764,8 @@ void MenuCommon::RenderMainMenuSideBar(RenderMenuContext& ctx)
         ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[selected ? ImGuiCol_TabSelected : ImGuiCol_Tab]);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, style.Colors[ImGuiCol_TabHovered]);
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, style.Colors[ImGuiCol_TabSelected]);
-        const bool pressed = ImGui::Button(kTabShort[i], ImVec2(-FLT_MIN, height));
+        const char* label = showTabNames ? kTabName[i] : kTabShort[i];
+        const bool pressed = ImGui::Button(label, ImVec2(-FLT_MIN, height));
         ImGui::PopStyleColor(3);
         if (pressed && !std::exchange(dragSwallowClick, false))
             selectedTab = i;
@@ -11827,10 +11854,10 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
         ImGui::PopStyleColor();
     }
 
-    // Basic or Advanced: how much of the Neural and Upscaling sections shows
-    const bool basic = selectedTab <= 1 && ctx.config->MenuBasic.value_or_default();
-    if (selectedTab <= 1)
+    // One view preference for the four rendering pages. Read it after the click.
+    if (selectedTab <= 3)
         RenderMainMenuModeSwitch(ctx);
+    const bool basic = ctx.config->MenuBasic.value_or_default();
 
     // Upstream's boxes draw only while an upscaler runs (GetMenuBoxes), the side bar keeps that rule
     const bool upscalerActive = IsUpscalerActive(ctx.currentFeature);
@@ -11888,19 +11915,29 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
         RenderFrameGenerationSelection(ctx);
         RenderFrameGenerationRuntimeSettings(ctx);
         RenderFramerateSettings(ctx);
-        RenderLowLatencySettings(ctx);
-        RenderVsyncSettings(ctx);
+        if (!basic || ctx.state.activeFgInput == FGInput::ForceXeLL)
+        {
+            RenderLowLatencySettings(ctx);
+            RenderVsyncSettings(ctx);
+        }
+        else
+            ImGui::TextDisabled("Everything else is under Advanced.");
         break;
 
     case 3:
         if (upscalerActive)
         {
             RenderActiveImageSettings(ctx);
-            RenderMagnifierSettings(ctx);
+            if (!basic)
+                RenderMagnifierSettings(ctx);
         }
-
-        RenderInitFlagsSettings(ctx);
-        RenderApiAndTextureSettings(ctx);
+        if (!basic)
+            RenderInitFlagsSettings(ctx);
+        // A game without an active upscaler still has its texture settings.
+        if (!basic || !upscalerActive)
+            RenderApiAndTextureSettings(ctx);
+        if (basic)
+            ImGui::TextDisabled("Everything else is under Advanced.");
         break;
 
     case 4:
@@ -12725,7 +12762,7 @@ void MenuCommon::RenderHudlessResourcesWindow(RenderMenuContext& ctx, ImGuiWindo
     }
 }
 
-// The OpenNR Discord and the installer's GitHub, at the top left of every page.
+// Community links and provider diagnostics live on the technical page.
 static void MainMenuLinks()
 {
     auto link = [](const char* label, const char* url, const char* tip)
@@ -12978,10 +13015,11 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
 
         if (ImGui::BeginChild("##menu_body", ImVec2(0.0f, -footerHeight), false))
         {
-            // The community's links on every page, then which of the game's upscaler routes are present, then any
-            // status message, then the page.
-            MainMenuLinks();
-            RenderMainMenuStatusPills(ctx);
+            if (selectedTab == 5)
+            {
+                MainMenuLinks();
+                RenderMainMenuStatusPills(ctx);
+            }
             RenderMainMenuHeaderMessages(ctx);
             RenderMainMenuTabs(ctx);
         }

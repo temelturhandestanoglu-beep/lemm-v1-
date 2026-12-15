@@ -27,6 +27,7 @@ namespace Foveation
 struct Axis
 {
     float a = 1, b = 0, e = 1, g = 1;
+    bool operator==(const Axis&) const = default;
 };
 inline double G(double tau, const Axis& p)
 {
@@ -85,10 +86,8 @@ struct Grid
     Axis x, y;
     bool Active() const { return workWidth != width || workHeight != height; }
     double Share() const { return double(workWidth) * workHeight / (double(width) * height); }
-    bool operator==(const Grid& o) const
-    {
-        return width == o.width && height == o.height && workWidth == o.workWidth && workHeight == o.workHeight;
-    }
+    // Distinct warps can round to the same texture size. History follows the solved axes too.
+    bool operator==(const Grid&) const = default;
 };
 // One axis of `full` pixels: the working extent is the profile's mean density times full, on the multiple of
 // `align` (the network's padding step, so no padded pixel is paid for) either side of it whose solved edge density is

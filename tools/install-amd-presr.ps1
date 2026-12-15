@@ -1,14 +1,14 @@
 ﻿# Install the Mochizuki Vulkan runtime. Preserve existing INI settings on upgrade.
 [CmdletBinding()]
 param(
-    # Empty = open a folder picker (double-click Setup.bat).
+    # Empty = open a folder picker (double-click KUR.bat).
     [string]$GameDir = '',
     # dinput8 is NOT a valid proxy for this OptiScaler build (no DirectInput8Create export).
     [ValidateSet('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll')]
     [string]$Proxy = 'dxgi.dll',
     [string]$Root,
     [switch]$NonInteractive,
-    # Setup.bat owns the final pause; keep all folder/proxy/confirmation prompts.
+    # KUR.bat owns the final pause; keep all folder/proxy/confirmation prompts.
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
@@ -33,7 +33,10 @@ trap { Fail ("Unexpected install error: " + $_.Exception.Message) }
 
 # $Root must not be a param default of $PSScriptRoot: when invoked via powershell -File,
 # $PSScriptRoot is not yet assigned during parameter binding (assigned inside script body).
-# Setup.bat uses -File.
+# KUR.bat uses -File.
+if ((Split-Path -Leaf $PSScriptRoot) -eq 'kurulum' -and (-not $Root -or -not $GameDir -or -not $NonInteractive)) {
+    Fail 'KUR.bat içindeki Kur / güncelle seçeneğini kullanın.'
+}
 if (-not $Root) { $Root = $PSScriptRoot }
 
 # Package layout: everything is in the package root (matching upstream OptiScaler packages).
@@ -47,7 +50,7 @@ if (!(Test-Path -LiteralPath (Join-Path $release 'OptiScaler.dll')) -and
 # Do not use Get-FileHash: it belongs to Microsoft.PowerShell.Utility and relies on module autoloading.
 # When PSModulePath points to PowerShell 7 module directories (e.g. launched from pwsh
 # or in CI within shell: pwsh invoking powershell -File), the 5.1 child process cannot load it
-# and throws CommandNotFoundException. Setup.bat via cmd takes this exact path.
+# and throws CommandNotFoundException. KUR.bat via cmd takes this exact path.
 # Compute SHA256 using .NET directly without module dependencies.
 function Get-Sha256([string]$path) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -208,7 +211,7 @@ public static class AmdFolderPick {
     }
 }
 
-# Double-click Setup.bat: no path argument → open a folder picker.
+# Double-click KUR.bat: no path argument → open a folder picker.
 if ([string]::IsNullOrWhiteSpace($GameDir)) {
     if ($NonInteractive) { Fail 'GameDir is required in -NonInteractive mode.' }
     Write-Host 'Pick the game folder (the one with the game .exe)…' -ForegroundColor Yellow
@@ -279,7 +282,7 @@ if ($locked.Count -gt 0) {
 The game is still running (file lock detected):
   $($locked -join ', ')
 
-Close the game completely, then run Setup.bat again.
+Close the game completely, then run KUR.bat again.
 "@
 }
 # Also flag a live process whose image lives in the game folder.
@@ -295,7 +298,7 @@ if ($gameExes.Count -gt 0) {
 A game process is still running:
   $names
 
-Close the game completely, then run Setup.bat again.
+Close the game completely, then run KUR.bat again.
 "@
     }
 }
@@ -307,8 +310,8 @@ Looked in:
   $release\OptiScaler.dll
   $Root\release\OptiScaler.dll
 
-Run Setup.bat from the folder you unzipped the package into, so that
-OptiScaler.dll sits next to Setup.ps1.
+Run KUR.bat from the folder you unzipped the package into, so that
+OptiScaler.dll sits next to KUR.bat.
 "@
 }
 
@@ -324,6 +327,11 @@ foreach ($item in @('MochizukiNrRuntime.dll','dlssnr-amd','OptiScaler.ini')) {
 }
 $oldIni = Join-Path $game 'OptiScaler.ini'
 $existingIni = Test-Path -LiteralPath $oldIni -PathType Leaf
+$iniOwned = -not $existingIni
+$priorMark = Join-Path $game 'amd-presr-install.txt'
+if ($existingIni -and (Test-Path -LiteralPath $priorMark -PathType Leaf)) {
+    $iniOwned = [IO.File]::ReadAllLines($priorMark) -contains 'ini=created'
+}
 if ($existingIni) {
     $inNr = $false
     foreach ($line in [IO.File]::ReadAllLines($oldIni)) {
@@ -367,8 +375,9 @@ if ($found.Count -eq 0) {
     Write-Host 'For ReShade or another mod: choose Ignore only if you know they can coexist.'
 }
 
-$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $backup = Join-Path $game "backup-amd-presr-$stamp"
+for ($n = 2; Test-Path -LiteralPath $backup; $n++) { $backup = Join-Path $game ("backup-amd-presr-$stamp-{0:D2}" -f $n) }
 $skipBackup = $false
 $backupCreated = $false
 $toMove = @()
@@ -503,7 +512,7 @@ Install failed on $rel :
   $($_.Exception.Message)
 
 The file is probably locked by a running game.
-Close the game completely, then run Setup.bat again.
+Close the game completely, then run KUR.bat again.
 Partial files (if any) are under:
   $backup
 "@
@@ -617,54 +626,8 @@ $settings = [ordered]@{ NrBackend = $activeBackend }
 if (-not $existingIni) { $settings['Enabled'] = 'true'; $settings['RunBeforeSR'] = 'true'; $settings['PresentWithoutUpscaler'] = 'true' }
 Set-IniSettings $gameIni 'DlssNr' $settings
 
-$ps1Src = $null
-foreach ($candidate in @(
-        (Join-Path $Root 'Uninstall_OptiScaler_NR.ps1'),
-        (Join-Path $release 'Uninstall_OptiScaler_NR.ps1'),
-        (Join-Path $PSScriptRoot 'uninstall-amd-presr.ps1')
-    )) {
-    if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-        $ps1Src = $candidate
-        break
-    }
-}
-if (-not $ps1Src) {
-    Fail 'Missing Uninstall_OptiScaler_NR.ps1 next to Setup.ps1. Setup copies it into the game folder.'
-}
-Install-One $ps1Src 'Uninstall_OptiScaler_NR.ps1'
-
-$batSrc = $null
-foreach ($candidate in @(
-        (Join-Path $Root 'Uninstall_OptiScaler_NR.bat'),
-        (Join-Path $release 'Uninstall_OptiScaler_NR.bat')
-    )) {
-    if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-        $batSrc = $candidate
-        break
-    }
-}
-if ($batSrc) {
-    Install-One $batSrc 'Uninstall_OptiScaler_NR.bat'
-} else {
-    $batDest = Join-Path $game 'Uninstall_OptiScaler_NR.bat'
-    @'
-@echo off
-setlocal
-title OptiScaler AMD pre-SR Uninstall
-rem Double-click in the game folder. Optional: Uninstall_OptiScaler_NR.bat "D:\GameFolder"
-if "%~1"=="" (
-  powershell -NoProfile -ExecutionPolicy Bypass -STA -File "%~dp0Uninstall_OptiScaler_NR.ps1" -NoPause
-) else (
-  powershell -NoProfile -ExecutionPolicy Bypass -STA -File "%~dp0Uninstall_OptiScaler_NR.ps1" -GameDir "%~1" -NoPause
-)
-set "EC=%ERRORLEVEL%"
-if not "%EC%"=="0" echo Uninstall failed ^(exit code %EC%^). See the error above.
-pause
-exit /b %EC%
-'@ | Set-Content -LiteralPath $batDest -Encoding ASCII
-    Write-Host "Wrote uninstaller: $batDest" -ForegroundColor Green
-}
-
+# Uninstallation also runs through the package's KUR.bat. Leave the game's own
+# uninstallers untouched and do not install a second set of scripts in the game.
 # Small install record so Uninstall knows which proxy name this install used.
 # Uninstall still verifies OptiScaler by VersionInfo; this is a hint, not a trust root.
 $installMark = Join-Path $game 'amd-presr-install.txt'
@@ -673,6 +636,7 @@ try {
         'project=OptiScaler AMD pre-SR',
         ('proxy=' + $Proxy),
         ('backend=' + $activeBackend),
+        ('ini=' + $(if ($iniOwned) { 'created' } else { 'kept' })),
         ('installed=' + (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK')),
         ('game=' + $game)
     ) -join "`r`n" | Set-Content -LiteralPath $installMark -Encoding ASCII

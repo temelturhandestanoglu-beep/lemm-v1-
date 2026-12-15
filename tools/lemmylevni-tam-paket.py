@@ -28,8 +28,17 @@ MODELS = {
     'dlssnr-amd/dlssnr.bin': '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd',
     'dlssnr-amd/dlssnr-small.bin': '7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33',
 }
-REQUIRED = ['OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'KUR.bat', 'Kur.ps1',
-            'KALDIR.bat', 'Kaldir.ps1', 'OKU.md', 'MOCHIZUKI-ONAR.bat', 'ONAR.ps1', 'Setup.ps1', 'SHA256SUMS.txt',
+# Map the previous installer's components to the single-launcher package.
+SCRIPTS = {
+    'KUR.bat': 'KUR.bat',
+    'Kur.ps1': 'kurulum/Kur.ps1',
+    'Kaldir.ps1': 'kurulum/Kaldir.ps1',
+    'ONAR.ps1': 'kurulum/ONAR.ps1',
+    'Setup.ps1': 'kurulum/install-amd-presr.ps1',
+    'Uninstall_OptiScaler_NR.ps1': 'kurulum/uninstall-amd-presr.ps1',
+}
+REQUIRED = [*SCRIPTS.values(), 'OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll',
+            'OKU.md', 'Licenses/OpenNR_README.md', 'SHA256SUMS.txt',
             'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
             'Licenses/F5_LICENSE.txt', 'Licenses/Mochizuki-LICENSE.txt',
             'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv'] + list(MODELS)
@@ -45,8 +54,14 @@ BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|x86/.*|'
 # Scripts this version changes on purpose (LEMMYLEVNI_SCRIPTS_CHANGED, comma separated): reported, not refused.
 import os as _os
 CHANGED_SCRIPTS = {x.strip() for x in _os.environ.get('LEMMYLEVNI_SCRIPTS_CHANGED', '').split(',') if x.strip()}
-SCRIPTS = ['Kur.ps1', 'KUR.bat', 'Kaldir.ps1', 'KALDIR.bat', 'Setup.ps1', 'Setup.bat', 'Uninstall_OptiScaler_NR.ps1',
-           'Uninstall_OptiScaler_NR.bat', 'ONAR.ps1', 'MOCHIZUKI-ONAR.bat']
+
+def check_entry_points(names):
+    launchers = [n for n in names if '/' not in n and n.lower().endswith(('.bat', '.cmd', '.ps1', '.exe'))]
+    if launchers != ['KUR.bat'] or any(re.search(r'(?i)(?:^|/)setup\.(?:bat|exe|cmd|ps1)$', n) for n in names):
+        raise ValueError(f'expected only KUR.bat, found {launchers}')
+    for n in SCRIPTS.values():
+        if n not in names:
+            raise ValueError(f'missing installer component {n}')
 
 
 def sha(b):
@@ -83,6 +98,7 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
                     if rel in contents:
                         sys.exit(f'runtimes would replace a package file: {rel}')
                     contents[rel] = open(full, 'rb').read()
+        check_entry_points(contents)
         sums = ''.join(f'{sha(contents[n]).upper()} *{n}\n' for n in sorted(contents))
         contents['SHA256SUMS.txt'] = sums.encode('utf-8')
         for n in sorted(contents):
@@ -105,6 +121,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
     problems, lines = [], []
     with zipfile.ZipFile(old_zip) as old, zipfile.ZipFile(new_zip) as new:
         a, b = files(old), files(new)
+        check_entry_points(b)
         for n in REQUIRED + (RUNTIME_FILES if _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1' else []):
             if n not in b:
                 problems.append(f'missing: {n}')
@@ -149,14 +166,15 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 problems.append(f'removed: {n}')
         short_old, short_new = old_ver.split('-')[0], new_ver.split('-')[0]
         scripts_changed = []
-        for n in SCRIPTS:
-            if n in a and n in b:
-                was = old.read(n).replace(f'Lemmylevni {short_old} '.encode(), f'Lemmylevni {short_new} '.encode())
+        for n, target in SCRIPTS.items():
+            previous = target if target in a else n
+            if previous in a and target in b:
+                was = old.read(previous).replace(f'Lemmylevni {short_old} '.encode(), f'Lemmylevni {short_new} '.encode())
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
-                if was != new.read(n):
+                if was != new.read(target):
                     if n in CHANGED_SCRIPTS:
-                        scripts_changed.append(n)
+                        scripts_changed.append(target)
                     else:
                         problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
@@ -222,7 +240,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
              f'({", ".join(ini_removed) or "yok"}); başka anahtar değişmedi'
              if upstream_ini else
              f'- `OptiScaler.ini` etkin ayarları korunuyor: {"evet" if active_ini(ini_old) == active_ini(ini_new) else "HAYIR"}'),
-            f'- Kurulum ve onarım betikleri ({len(SCRIPTS)}) sürüm yazısı dışında aynı: '
+            f'- Tek giriş KUR.bat. Kurulum bileşenleri ({len(SCRIPTS)}) izin verilen değişikliklere uygun: '
             f'{"evet" if not [p for p in problems if p.startswith("installer script")] else "HAYIR"}'
             + (f' (bilerek değişenler: {", ".join(f"`{n}`" for n in scripts_changed)})' if scripts_changed else ''),
             '- Değişenler: ' + (', '.join(f'`{n}`' for n in changed) or 'yok'),

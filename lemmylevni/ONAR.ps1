@@ -1,6 +1,8 @@
 param([string]$GamePath)
 
 $ErrorActionPreference = 'Stop'
+$paket = Split-Path -Parent $PSScriptRoot
+if (-not $GamePath -and (Split-Path -Leaf $PSScriptRoot) -eq 'kurulum') { throw 'KUR.bat ile Onar secenegini kullanin.' }
 if (-not $GamePath) {
     Add-Type -AssemblyName System.Windows.Forms
     $picker = New-Object System.Windows.Forms.FolderBrowserDialog
@@ -23,7 +25,7 @@ $models = @{
     'dlssnr-small.bin' = '7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33'
 }
 foreach ($name in $models.Keys) {
-    $source = Join-Path $PSScriptRoot "dlssnr-amd\$name"
+    $source = Join-Path $paket "dlssnr-amd\$name"
     $dest = Join-Path $target "dlssnr-amd\$name"
     if ((Test-Path -LiteralPath $dest -PathType Leaf) -and (Get-FileHash -LiteralPath $dest).Hash -eq $models[$name]) {
         Write-Host "Dogrulandi: $name"

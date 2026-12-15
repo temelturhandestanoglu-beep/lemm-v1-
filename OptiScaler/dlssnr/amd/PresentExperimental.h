@@ -195,7 +195,8 @@ struct Context
         const bool signaled =
             SUCCEEDED(fence->SetEventOnCompletion(serial, done)) && WaitForSingleObject(done, ms) == WAIT_OBJECT_0;
         CloseHandle(done);
-        return signaled;
+        // Device removal also signals pending events, with the fence at UINT64_MAX.
+        return signaled && Dx12Retirement::FrameComplete(fence->GetCompletedValue(), serial);
     }
     void TimedOut(const char* what)
     {

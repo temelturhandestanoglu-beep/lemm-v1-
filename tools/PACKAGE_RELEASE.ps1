@@ -452,54 +452,20 @@ foreach ($pair in @(@('exports/dx9-x86/d3d9.dll', 'd3d9.dll'), @('exports/dxgi-x
 Copy-Item -LiteralPath (Join-Path $root 'OptiScaler/legacy_motion/LICENSE') -Destination (Join-Path $stage 'Licenses/F5_LICENSE.txt') -Force
 Copy-Item -LiteralPath (Join-Path $root 'OptiScaler/legacy_motion/NOTICE.txt') -Destination (Join-Path $stage 'Licenses/F5_NOTICE.txt') -Force
 $lemmy = Join-Path $root 'lemmylevni'
-foreach ($name in @('KUR.bat', 'Kur.ps1', 'KALDIR.bat', 'Kaldir.ps1', 'OKU.md', 'MOCHIZUKI-ONAR.bat', 'ONAR.ps1')) {
-    $from = Join-Path $lemmy $name
-    if (!(Test-Path -LiteralPath $from -PathType Leaf)) { throw "Missing $from" }
-    Copy-Item -LiteralPath $from -Destination (Join-Path $stage $name) -Force
+# One visible launcher. Stage the existing 32-bit and 64-bit workers as internal scripts.
+foreach ($name in @('KUR.bat', 'OKU.md')) {
+    Copy-Item -LiteralPath (Join-Path $lemmy $name) -Destination $stage -Force
 }
-
-# Installer + README.
-$readme = Join-Path $root 'README.md'
-if (!(Test-Path $readme)) { throw "Missing $readme" }
-$installerSrc = Join-Path $root 'tools/install-amd-presr.ps1'
-if (!(Test-Path $installerSrc)) { throw "Missing $installerSrc" }
-Copy-Item $installerSrc (Join-Path $stage 'Setup.ps1') -Force
-@'
-@echo off
-setlocal
-title OptiScaler AMD pre-SR Setup
-rem No args: Setup.ps1 opens a folder picker and proxy menu.
-rem Optional: Setup.bat "D:\GameFolder" [dxgi.dll]
-if "%~2"=="" (
-  powershell -NoProfile -ExecutionPolicy Bypass -STA -File "%~dp0Setup.ps1" -GameDir "%~1" -NoPause
-) else (
-  powershell -NoProfile -ExecutionPolicy Bypass -STA -File "%~dp0Setup.ps1" -GameDir "%~1" -Proxy "%~2" -NoPause
-)
-set "EC=%ERRORLEVEL%"
-if not "%EC%"=="0" echo Setup failed ^(exit code %EC%^). See the error above.
-pause
-exit /b %EC%
-'@ | Set-Content -LiteralPath (Join-Path $stage 'Setup.bat') -Encoding ASCII
-
-$uninstallSrc = Join-Path $root 'tools/uninstall-amd-presr.ps1'
-if (!(Test-Path $uninstallSrc)) { throw "Missing $uninstallSrc" }
-Copy-Item $uninstallSrc (Join-Path $stage 'Uninstall_OptiScaler_NR.ps1') -Force
-@'
-@echo off
-setlocal
-title OptiScaler AMD pre-SR Uninstall
-rem Double-click in the game folder. Optional: Uninstall_OptiScaler_NR.bat "D:\GameFolder"
-if "%~1"=="" (
-  powershell -NoProfile -ExecutionPolicy Bypass -STA -File "%~dp0Uninstall_OptiScaler_NR.ps1" -NoPause
-) else (
-  powershell -NoProfile -ExecutionPolicy Bypass -STA -File "%~dp0Uninstall_OptiScaler_NR.ps1" -GameDir "%~1" -NoPause
-)
-set "EC=%ERRORLEVEL%"
-if not "%EC%"=="0" echo Uninstall failed ^(exit code %EC%^). See the error above.
-pause
-exit /b %EC%
-'@ | Set-Content -LiteralPath (Join-Path $stage 'Uninstall_OptiScaler_NR.bat') -Encoding ASCII
-Copy-Item $readme (Join-Path $stage 'README.md') -Force
+$helpers = Join-Path $stage 'kurulum'
+[void][IO.Directory]::CreateDirectory($helpers)
+foreach ($name in @('Kur.ps1', 'Kaldir.ps1', 'ONAR.ps1')) {
+    Copy-Item -LiteralPath (Join-Path $lemmy $name) -Destination $helpers -Force
+}
+foreach ($name in @('install-amd-presr.ps1', 'uninstall-amd-presr.ps1')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $helpers -Force
+}
+# Keep upstream attribution without presenting its generic setup instructions at the package root.
+Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination (Join-Path $stage 'Licenses/OpenNR_README.md') -Force
 
 # 绊线：这些文件名一旦出现在 stage 里就拒绝打包（含子目录，例如 Agility 误扫入 version.dll）。
 $forbidden = '(?i)^(Lmxxf.*|Rdna2NrRuntime.*|nvngx.*\.dll|dlssnr_amd_pass.*\.dll|dlssnr_on_amd_weights\.bin|version(-[0-9.]+)?\.dll|dlssnr_on_amd_setup\.exe|neuralhub_host\.dll|neuralhub_stub\.dll|neuralhub.*\.exe|dlssnr(-small)?\.bin|CC_(SILVER_AARDWOLD|SMALL_FP8)[A-Za-z0-9_]*\.bin)$'

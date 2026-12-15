@@ -214,7 +214,7 @@ static void FoveationControls(Config* config)
 // is the final image, so its tone, colour and HUD can be checked against the game's own.
 static void GoruntuKorumaControls(Config* config)
 {
-    if (!ImGui::TreeNodeEx("Lemmylevni image guard (old games)", ImGuiTreeNodeFlags_DefaultOpen))
+    if (!ImGui::TreeNode("Lemmylevni image guard (old games)"))
         return;
     const auto slider = [](const char* label, CustomOptional<float>& option)
     {
@@ -426,8 +426,9 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
             MochizukiRenoGroup(config, 2, key);
         ImGui::TreePop();
     }
-    // Locked again, the stack goes back to RenoDX's own four passes at most.
-    if (!config->MochizukiRenoUnlockPasses.value_or_default() && config->MochizukiRenoPasses.value_or_default() > 4)
+    // Clamp only on an explicit relock. Merely drawing a style or intensity control must not edit the profile.
+    if (unlock && !config->MochizukiRenoUnlockPasses.value_or_default() &&
+        config->MochizukiRenoPasses.value_or_default() > 4)
         config->MochizukiRenoPasses = 4u;
 }
 
@@ -669,7 +670,7 @@ static void MochizukiBuildProgress(Config* config, uint32_t network)
 }
 
 // from the next frame; a change starts the new engine's history over.
-static void MotionEngineControls(Config* config)
+static void MotionEngineControls(Config* config, bool advanced)
 {
     static const char* engines[] = { "FidelityFX Optical Flow (OpenNR)", "F5 (janblade)" };
     int engine = config->LegacyFlowEngine.value_or_default() == 1 ? 1 : 0;
@@ -679,6 +680,8 @@ static void MotionEngineControls(Config* config)
                "\nFidelityFX Optical Flow: OpenNR's default."
                "\nF5: janblade's block matching with a camera model, still-HUD and"
                "\nuncovered-background handling. If F5 cannot start, FidelityFX is used.");
+    if (!advanced)
+        return;
     // Lemmylevni 2.1.3: XeFG's opaque HUD layer (framegen/xefg/XeFG_Dx12.cpp, LEMMY_HUD213), the 32-bit bridge only.
     // The experimental motion corrections of 2.1.2/2.1.3 were removed: on WARP none of them took away a measurable
     // share of the trails.
@@ -692,9 +695,8 @@ static void MotionEngineControls(Config* config)
         HelpMarker("This session only. Still, opaque HUD parts go to XeFG as a separate layer, so generated frames"
                    "\nkeep them sharp. Repeating world patterns (fences, tiles) can be taken for HUD.");
     }
-    if (engine != 1)
+    if (engine != 1 || !ImGui::TreeNode("F5 (janblade)##details"))
         return;
-    ImGui::Indent();
     bool camera = config->LegacyFlowCamera.value_or_default();
     if (ImGui::Checkbox("F5 camera model", &camera))
         config->LegacyFlowCamera = camera;
@@ -711,7 +713,49 @@ static void MotionEngineControls(Config* config)
                "\nEdge-aware matching: depth and brightness keep blocks on their own surface."
                "\nStill HUD: pixels that stay the same keep zero motion."
                "\nUncovered background: newly visible background takes its surface's motion.");
-    ImGui::Unindent();
+    ImGui::TreePop();
+}
+
+// Basic edits only the selected method. In particular, switching back to Fast must preserve the method and
+// fractional strength selected in Advanced. The runtime bounds the saved pass count independently of this UI.
+static void BasicPasses(Config* config)
+{
+    int mode = int(std::min(config->MochizukiRenoPassesMode.value_or_default(), 1u));
+    if (ImGui::Combo("Passes mode", &mode, "Legacy\0Fast\0"))
+        config->MochizukiRenoPassesMode = uint32_t(mode);
+    const uint32_t method = std::min(config->MochizukiRenoFastMethod.value_or_default(), 4u);
+    if (method == 0)
+        HelpMarker("Legacy: the network runs once for every pass, each on the last one's result."
+                   "\nFast: the network runs once a frame and its change is pushed as far as the passes"
+                   "\nwould take it (Extrapolation), for about the cost of one pass.");
+    if (mode == 0)
+    {
+        const int top = config->MochizukiRenoUnlockPasses.value_or_default() ? 30 : 4;
+        int passes = int(std::clamp(config->MochizukiRenoPasses.value_or_default(), 1u, uint32_t(top)));
+        if (RenoChoice("MochizukiRenoPasses", "Passes", &passes, 1, top))
+            config->MochizukiRenoPasses = uint32_t(std::clamp(passes, 1, top));
+        HelpMarker("How many times the network's change is applied. More passes, a stronger effect;"
+                   "\nin Legacy each one costs another run of the network.");
+    }
+    else if (method == 4)
+    {
+        int passes = int(std::clamp(config->MochizukiRenoFastInterleavedPasses.value_or_default(), 2u, 8u));
+        if (RenoChoice("MochizukiRenoFastInterleavedPasses", "Interleaved", &passes, 2, 8))
+            config->MochizukiRenoFastInterleavedPasses = uint32_t(std::clamp(passes, 2, 8));
+    }
+    else
+    {
+        static const char* labels[] = { "Extrapolation", "Feedback", "Hybrid", "Edit strength" };
+        CustomOptional<float>* const options[] = { &config->MochizukiRenoFastExtrapolationPasses,
+                                                   &config->MochizukiRenoFastFeedbackPasses,
+                                                   &config->MochizukiRenoFastHybridPasses,
+                                                   &config->MochizukiRenoFastEditStrength };
+        const float lo = method == 3 ? 0.f : 1.f;
+        const float hi = method == 3 ? 4.f : 8.f;
+        float amount = std::clamp(options[method]->value_or_default(), lo, hi);
+        if (ImGui::SliderFloat(labels[method], &amount, lo, hi, "%.2f"))
+            *options[method] = std::clamp(amount, lo, hi);
+    }
 }
 
 void RenderBasicMenu(Config* config)
@@ -734,22 +778,22 @@ void RenderBasicMenu(Config* config)
                "\nOpenGL needs OptiScaler installed as opengl32.dll and shares the back buffer with D3D12."
                "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
     if (present)
-        MotionEngineControls(config);
+        MotionEngineControls(config, false);
 
     const Kind kind = DlssNr::Backend::ActiveKindFromConfig();
+    if (!enabled || kind == Kind::Off)
+        return;
     if (kind == Kind::Mochizuki)
     {
         MochizukiNetworkControls(config);
         std::string off;
         const char* card = "RX 7000";
         MochizukiBuildProgress(config, MochizukiNetwork(off, card));
-    }
-
-    if (kind == Kind::Mochizuki)
         MochizukiRenoGroup(config, 1, "MochizukiRenoIntensity");
-    if (kind == Kind::Mochizuki)
         MochizukiRenoGroup(config, 1, "MochizukiRenoStyle");
-    if (kind != Kind::Off)
+        BasicPasses(config);
+    }
+    if (ImGui::TreeNode("Image##nrBasic"))
     {
         bool automatic = config->MochizukiPreprocess.value_or_default() &&
                          config->MochizukiPreprocessExposure.value_or_default() == 1u;
@@ -766,38 +810,9 @@ void RenderBasicMenu(Config* config)
         HelpMarker("The brightness the network sees the frame at. Game uses the exposure the game"
                    "\nhands over; Auto measures it from the frame. If the picture turns green, grainy,"
                    "\ntoo dark or too bright, try the other one.");
-    }
-
-    // Passes: Legacy runs the network once a pass, Fast once a frame with its change strengthened (Extrapolation
-    // here; the other methods are under Advanced). One count for both, so switching keeps the same strength.
-    if (kind == Kind::Mochizuki)
-    {
-        int mode = int(std::min(config->MochizukiRenoPassesMode.value_or_default(), 1u));
-        if (ImGui::Combo("Passes mode", &mode, "Legacy\0Fast\0"))
-        {
-            config->MochizukiRenoPassesMode = uint32_t(mode);
-            if (mode == 1)
-                config->MochizukiRenoFastMethod = 0u;
-        }
-        HelpMarker("Legacy: the network runs once for every pass, each on the last one's result."
-                   "\nFast: the network runs once a frame and its change is pushed as far as the passes"
-                   "\nwould take it (Extrapolation), for about the cost of one pass.");
-        static int shown = 1;
-        static bool editing = false;
-        if (!editing)
-            shown = mode == 1 ? int(config->MochizukiRenoFastExtrapolationPasses.value_or_default() + 0.5f)
-                              : int(config->MochizukiRenoPasses.value_or_default());
-        shown = std::clamp(shown, 1, 4);
-        ImGui::SliderInt("Passes", &shown, 1, 4);
-        editing = ImGui::IsItemActive();
-        // Committed on release: a Legacy pass count rebuilds the network.
-        if (ImGui::IsItemDeactivatedAfterEdit())
-        {
-            config->MochizukiRenoPasses = uint32_t(shown);
-            config->MochizukiRenoFastExtrapolationPasses = float(shown);
-        }
-        HelpMarker("How many times the network's change is applied. More passes, a stronger effect;"
-                   "\nin Legacy each one costs another run of the network.");
+        if (kind == Kind::Mochizuki)
+            DeferredSlider("Model resolution", &config->MochizukiRenoResolutionScale, 0.33f, 1.0f, 1.0f);
+        ImGui::TreePop();
     }
     ImGui::Spacing();
     NeuralPassLine(config, nullptr);
@@ -839,7 +854,7 @@ void RenderMenu(Config* config, float menuResScale)
                    "\nOpenGL needs OptiScaler installed as opengl32.dll and shares the back buffer with D3D12."
                    "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
         if (present)
-            MotionEngineControls(config);
+            MotionEngineControls(config, true);
         if (!DlssNr::Backend::PresentRuntimeSupported())
             ImGui::TextDisabled("NrBackend=off");
         if (present && State::Instance().currentFeature != nullptr &&
@@ -986,8 +1001,7 @@ void RenderMenu(Config* config, float menuResScale)
             const bool temporalSet = config->MochizukiTemporal.value_or_default();
             // Each part of the page is a header of its own, the finer groups inside it as tree nodes. "##mzsection"
             // keeps a header's ID apart from a control of the same name inside it (Passes, Person protection).
-            if (auto section = ScopedCollapsingHeader("Model##mzsection", ImGuiTreeNodeFlags_DefaultOpen);
-                section.IsHeaderOpen())
+            if (auto section = ScopedCollapsingHeader("Model##mzsection"); section.IsHeaderOpen())
             {
                 ScopedIndent indent {};
                 MochizukiRenoGroup(config, 1);
@@ -1029,8 +1043,7 @@ void RenderMenu(Config* config, float menuResScale)
                 FoveationControls(config);
                 GoruntuKorumaControls(config);
             }
-            if (auto section = ScopedCollapsingHeader("Passes##mzsection", ImGuiTreeNodeFlags_DefaultOpen);
-                section.IsHeaderOpen())
+            if (auto section = ScopedCollapsingHeader("Passes##mzsection"); section.IsHeaderOpen())
             {
                 ScopedIndent indent {};
                 MochizukiRenoGroup(config, 2);
@@ -1041,8 +1054,7 @@ void RenderMenu(Config* config, float menuResScale)
                 if (renoPasses >= 4)
                     MochizukiRenoTree(config, "Pass 4 and later", 5, "Passes 5 and later take these controls too.");
             }
-            if (auto section = ScopedCollapsingHeader("Composition##mzsection", ImGuiTreeNodeFlags_DefaultOpen);
-                section.IsHeaderOpen())
+            if (auto section = ScopedCollapsingHeader("Composition##mzsection"); section.IsHeaderOpen())
             {
                 ScopedIndent indent {};
                 MochizukiRenoGroup(config, 6);

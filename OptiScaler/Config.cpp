@@ -1545,8 +1545,8 @@ bool Config::SaveIni()
         ini.SetValue("XeFG", "UnlockMFG", GetBoolValue(Instance()->FGXeFGUnlockEnabled.value_for_config()).c_str());
         ini.SetValue("XeFG", "MaxInterpolatedFrames",
                      GetIntValue(Instance()->FGXeFGMaxInterpolatedFrames.value_for_config()).c_str());
-        ini.SetValue("XeFG", "ExtraPacing", GetBoolValue(Instance()->FGXeFGExtraPacing.value_for_config()).c_str());
-        ini.SetValue("XeFG", "DynamicMFG", GetBoolValue(Instance()->FGXeFGDynamicMFG.value_for_config()).c_str());
+        ini.SetValue("XeFG", "ExtraPacing", GetBoolValue(Instance()->FGXeFGExtraPacing.value_as_chosen()).c_str());
+        ini.SetValue("XeFG", "DynamicMFG", GetBoolValue(Instance()->FGXeFGDynamicMFG.value_as_chosen()).c_str());
         ini.SetValue("XeFG", "FramerateTargetDMFG",
                      GetFloatValue(Instance()->FGXeFGFramerateTargetDMFG.value_for_config()).c_str());
         ini.SetValue("XeFG", "RoundingDMFG", GetIntValue(Instance()->FGXeFGRoundingDMFG.value_for_config()).c_str());
@@ -1952,7 +1952,7 @@ bool Config::SaveIni()
                      GetFloatValue(Instance()->DlssNrLocalStructure.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LocalTone", GetFloatValue(Instance()->DlssNrLocalTone.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrPersonPartition",
-                     GetBoolValue(Instance()->NrPersonPartition.value_for_config()).c_str());
+                     GetBoolValue(Instance()->NrPersonPartition.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "NrPersonModel", GetIntValue(Instance()->NrPersonModel.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrFaceInputSize", GetIntValue(Instance()->NrFaceInputSize.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrPersonStrength",
@@ -1974,7 +1974,7 @@ bool Config::SaveIni()
                      GetFloatValue(Instance()->MochizukiStabilizerStrength.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",
                      GetFloatValue(Instance()->MochizukiStabilizerThreshold.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "Foveation", GetIntValue(Instance()->NrFoveation.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "Foveation", GetIntValue(Instance()->NrFoveation.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmyToneFidelity",
                      GetFloatValue(Instance()->LemmyToneFidelity.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyColourFidelity",
@@ -1988,7 +1988,7 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->LemmyAdaptiveBlack.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyLightColour",
                      GetBoolValue(Instance()->LemmyLightColour.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardFine", GetBoolValue(Instance()->LemmyGuardFine.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyDither", GetBoolValue(Instance()->LemmyDither.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine",
@@ -2007,10 +2007,10 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "FoveationFalloff",
                      GetFloatValue(Instance()->NrFoveationFalloff.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationEdge", GetFloatValue(Instance()->NrFoveationEdge.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "MochizukiAco", GetBoolValue(Instance()->MochizukiAco.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "MochizukiAco", GetBoolValue(Instance()->MochizukiAco.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "MochizukiRdna2Int8",
                      GetBoolValue(Instance()->MochizukiRdna2Int8.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "MochizukiInt4", GetBoolValue(Instance()->MochizukiInt4.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "MochizukiInt4", GetBoolValue(Instance()->MochizukiInt4.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "MochizukiOptimizedLayers",
                      GetIntValue(Instance()->MochizukiOptimizedLayers.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiOriginalModel",
@@ -2024,9 +2024,9 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiCascadeDetail",
                      GetBoolValue(Instance()->MochizukiCascadeDetail.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiAntiHalo",
-                     GetBoolValue(Instance()->MochizukiAntiHalo.value_for_config()).c_str());
+                     GetBoolValue(Instance()->MochizukiAntiHalo.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "MochizukiJitterHistory",
-                     GetBoolValue(Instance()->MochizukiJitterHistory.value_for_config()).c_str());
+                     GetBoolValue(Instance()->MochizukiJitterHistory.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "MochizukiAntiHaloStrength",
                      GetFloatValue(Instance()->MochizukiAntiHaloStrength.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiPassEstimate",
@@ -2036,7 +2036,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiUseDepth",
                      GetBoolValue(Instance()->MochizukiUseDepth.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiContinuity",
-                     GetBoolValue(Instance()->MochizukiContinuity.value_for_config()).c_str());
+                     GetBoolValue(Instance()->MochizukiContinuity.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "MochizukiDynamicResolution",
                      Instance()->MochizukiDynamicResolution.value_for_config().value_or("auto").c_str());
         ini.SetValue("DlssNr", "MochizukiPreprocess",

@@ -224,9 +224,12 @@ def check_package(root):
     if text is None:
         return 'PACKAGE_RELEASE.ps1 missing'
     for n in ['MochizukiNrRuntime.dll', 'F5_LICENSE.txt', 'NrBackend=mochizuki', 'LegacyFlowEngine=0',
-              "'KUR.bat', 'Kur.ps1', 'KALDIR.bat', 'Kaldir.ps1', 'OKU.md'"]:
+              "'KUR.bat', 'OKU.md'", "'Kur.ps1', 'Kaldir.ps1', 'ONAR.ps1'",
+              "'install-amd-presr.ps1', 'uninstall-amd-presr.ps1'", "Join-Path $stage 'kurulum'"]:
         if n not in text:
             return 'PACKAGE_RELEASE.ps1: missing ' + n
+    if re.search(r'(?i)(?:setup\.ps1|(?:setup|kaldir|mochizuki-onar|uninstall_optiscaler_nr)\.bat)', text):
+        return 'the package has more than one installer entry point'
     if re.search(r'(?im)^(?!\$forbidden).*?(lmxxf|daniel|neuralhub)', text):
         return 'removed provider still in packaging'
     wf = read(root, '.github/workflows/lemmylevni-2.yml') or ''
@@ -251,10 +254,12 @@ def check_installer(root):
               "NrBackend = $secim", "return 'mochizuki'", "return 'off'"]:
         if n not in kur:
             return 'Kur.ps1: missing ' + n
-    for bat in ['KUR.bat', 'KALDIR.bat']:
-        data = (root / 'lemmylevni' / bat).read_bytes() if (root / 'lemmylevni' / bat).is_file() else None
-        if data is None or any(b > 127 for b in data):
-            return f'{bat} missing or not ASCII'
+    bat = root / 'lemmylevni' / 'KUR.bat'
+    if not bat.is_file() or not bat.read_bytes().isascii() or b'kurulum\\Kur.ps1' not in bat.read_bytes():
+        return 'KUR.bat missing, not ASCII, or not using the packaged controller'
+    for item in ('Kaldir.ps1', 'ONAR.ps1', 'install-amd-presr.ps1', 'uninstall-amd-presr.ps1'):
+        if item not in kur:
+            return 'KUR.bat cannot reach ' + item
     return None
 
 

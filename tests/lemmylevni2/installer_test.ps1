@@ -1,4 +1,4 @@
-# Lemmylevni 2.0: the Turkish installer's 32-bit route on a real Windows PowerShell, against the built package.
+# Exercise the single Turkish entry point on Windows PowerShell, on the actual full package.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.0.0>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
@@ -9,8 +9,8 @@ function Check([bool]$cond, [string]$what) {
     if ($cond) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what" -ForegroundColor Red; $script:failures++ }
 }
 function Hash([string]$p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash }
-function RunPs([string]$script, [string[]]$arguments) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Package $script) @arguments | Out-Host
+function RunInstaller([string[]]$arguments) {
+    & (Join-Path $Package 'KUR.bat') @arguments | Out-Host
     return $LASTEXITCODE
 }
 function Ini([string]$path, [string]$section, [string]$key) {
@@ -26,11 +26,16 @@ $root = Join-Path ([IO.Path]::GetTempPath()) ('l2kur-' + [guid]::NewGuid().ToStr
 New-Item -ItemType Directory -Path $root | Out-Null
 $x86 = Join-Path $Package 'x86\dxgi.dll'   # a 32-bit PE: stands in for a 32-bit game exe
 
+$launchers = @(Get-ChildItem -LiteralPath $Package -File | Where-Object { $_.Extension -in @('.bat', '.cmd', '.ps1', '.exe') })
+Check ($launchers.Count -eq 1 -and $launchers[0].Name -eq 'KUR.bat') 'one KUR.bat launcher at package root'
+Check (-not (Get-ChildItem -LiteralPath $Package -File -Recurse -Filter 'Setup.*')) 'no duplicate Setup files'
+$rc = RunInstaller @('-OyunKlasoru', $root, '-Islem', 'Kaldir', '-Sessiz')
+Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
 Write-Host 'A. fresh 32-bit install'
-$game = Join-Path $root 'Game'
+$game = Join-Path $root ('Game space ' + [char]0x015F + [char]0x0131 + [char]0x00E7)
 New-Item -ItemType Directory -Path $game | Out-Null
 Copy-Item $x86 (Join-Path $game 'Game.exe')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+$rc = RunInstaller @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
 $h = Join-Path $game 'OptiScaler64'
 Check ((Hash (Join-Path $game 'dxgi.dll')) -eq (Hash $x86)) 'proxy dxgi.dll beside the game'
@@ -56,10 +61,18 @@ $lines = [IO.File]::ReadAllLines($record)
 Check ($lines -contains 'ini=yeni' -and -not ($lines -like 'yedek=*') -and $lines -contains 'dosya=dxgi.dll') 'install record'
 Check (-not (Get-ChildItem $game -Directory -Filter 'Lemmylevni-yedek-*')) 'no backup on a fresh install'
 
+Write-Host 'A2. repair a damaged model through the same KUR.bat'
+$damaged = Join-Path $h 'dlssnr-amd\dlssnr-small.bin'
+[IO.File]::WriteAllBytes($damaged, [byte[]](4..48))
+$iniHash = Hash $ini
+$rc = RunInstaller @('-Islem', 'Onar', '-OyunKlasoru', $game, '-Sessiz')
+Check ($rc -eq 0 -and (Hash $damaged) -eq (Hash (Join-Path $Package 'dlssnr-amd\dlssnr-small.bin'))) 'model repaired'
+Check ((Hash $ini) -eq $iniHash) 'model repair keeps existing settings'
+
 Write-Host 'B. migrate a retired engine on upgrade'
 [IO.File]::WriteAllText($ini, ([IO.File]::ReadAllText($ini) -replace '(?im)^NrBackend\s*=\s*mochizuki', 'NrBackend=daniel010'))
 Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'daniel010') 'legacy setup'
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+$rc = RunInstaller @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
 Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'mochizuki') 'retired engine migrated'
 Check ((Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'existing ini otherwise kept'
@@ -72,13 +85,18 @@ New-Item -ItemType Directory -Path $game2 | Out-Null
 Copy-Item $x86 (Join-Path $game2 'Game.exe')
 [IO.File]::WriteAllBytes((Join-Path $game2 'dxgi.dll'), [byte[]](1..64))
 $before = Hash (Join-Path $game2 'dxgi.dll')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game2, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+$rc = RunInstaller @('-OyunKlasoru', $game2, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0 (stopped)'
 Check ((Hash (Join-Path $game2 'dxgi.dll')) -eq $before) 'foreign dxgi.dll untouched'
 Check (-not (Test-Path (Join-Path $game2 'OptiScaler64'))) 'nothing installed'
 
 Write-Host 'D. KALDIR after a fresh install'
-$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game, '-Sessiz')
+$invalidRecord = [IO.File]::ReadAllBytes($record)
+[IO.File]::AppendAllText($record, 'dosya=..\Game2\Game.exe' + [Environment]::NewLine)
+$rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game, '-Sessiz')
+Check ($rc -ne 0 -and (Test-Path -LiteralPath (Join-Path $game2 'Game.exe')) -and (Test-Path -LiteralPath $ini)) 'invalid record stops before deletions'
+[IO.File]::WriteAllBytes($record, $invalidRecord)
+$rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
 Check (-not (Test-Path (Join-Path $game 'dxgi.dll'))) 'proxy removed'
 Check (-not (Test-Path $h)) 'OptiScaler64 removed (it held only installed files)'
@@ -88,7 +106,10 @@ Write-Host 'G. fresh x64 install with Mochizuki'
 $game64 = Join-Path $root 'Game64'
 New-Item -ItemType Directory -Path $game64 | Out-Null
 Copy-Item (Join-Path $Package 'x86\OptiScalerDx9Host.exe') (Join-Path $game64 'Game.exe')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
+$otherUninstaller = Join-Path $game64 'Uninstall_OptiScaler_NR.bat'
+[IO.File]::WriteAllText($otherUninstaller, 'preexisting file')
+$otherHash = Hash $otherUninstaller
+$rc = RunInstaller @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
 Check ($rc -eq 0) 'x64 installer exit 0'
 Check ((Hash (Join-Path $game64 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x64 game gets matching Mochizuki runtime'
 Check (@(Get-ChildItem (Join-Path $game64 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x64 game gets all Frame Reuse shaders'
@@ -102,14 +123,30 @@ foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'open
     Check (@(Get-ChildItem -LiteralPath (Join-Path $game64 $rt[1]) -Recurse -File).Count -eq $n) "x64 game gets all of $($rt[1])\"
 }
 
+Write-Host 'G2. update x64 with an existing nonstandard proxy and custom INI'
+$ini64 = Join-Path $game64 'OptiScaler.ini'
+[IO.File]::WriteAllLines($ini64, [string[]]@('[DlssNr]', 'NrBackend=off', 'Enabled=false', '[XeFG]', 'InterpolationCount=4'))
+$rc = RunInstaller @('-OyunKlasoru', $game64, '-Proxy', 'winmm.dll', '-Sessiz')
+Check ($rc -eq 0 -and (Test-Path -LiteralPath (Join-Path $game64 'winmm.dll')) -and
+    -not (Test-Path -LiteralPath (Join-Path $game64 'dxgi.dll'))) 'x64 replacement proxy'
+$rc = RunInstaller @('-OyunKlasoru', $game64, '-Sessiz')
+Check ($rc -eq 0 -and (Hash (Join-Path $game64 'winmm.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll')) -and
+    -not (Test-Path -LiteralPath (Join-Path $game64 'dxgi.dll'))) 'x64 update preserves previous proxy name'
+Check ((Ini $ini64 'DlssNr' 'NrBackend') -eq 'off' -and (Ini $ini64 'XeFG' 'InterpolationCount') -eq '4') 'x64 update keeps disabled NR and FG settings'
+$foreign = Join-Path $game64 'Uninstall.bat'
+[IO.File]::WriteAllText($foreign, 'unrelated game uninstaller')
+$foreignHash = Hash $foreign
 $model64 = Join-Path $game64 'dlssnr-amd\dlssnr.bin'
 [IO.File]::WriteAllBytes($model64, [byte[]](3..55))
 $modelHash = Hash $model64
 $custom = Join-Path $game64 'dlssnr-amd\shaders\frame-reuse\guides.spv'
 [IO.File]::WriteAllBytes($custom, [byte[]](22..64))
 $customHash = Hash $custom
-$rc = RunPs 'Uninstall_OptiScaler_NR.ps1' @('-GameDir', $game64, '-NonInteractive', '-NoPause')
+$rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game64, '-Sessiz')
 Check ($rc -eq 0) 'x64 uninstaller exit 0'
+Check ((Hash $otherUninstaller) -eq $otherHash) 'preexisting uninstaller untouched across install, update and removal'
+Check ((Hash $foreign) -eq $foreignHash) 'generic game uninstaller untouched'
+Check (@(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*').Count -gt 0) 'x64 backups retained'
 Check (-not (Test-Path (Join-Path $game64 'MochizukiNrRuntime.dll'))) 'x64 installed runtime removed'
 Check (-not (Test-Path (Join-Path $game64 'OpenFgRuntime.dll')) -and -not (Test-Path (Join-Path $game64 'OpenSrRuntime.dll'))) 'x64 OpenFG / OpenSR removed'
 Check (@(Get-ChildItem -LiteralPath (Join-Path $game64 'openfg'), (Join-Path $game64 'opensr') -Recurse -File -ErrorAction SilentlyContinue).Count -eq 0) 'x64 openfg\ and opensr\ files removed'
@@ -127,14 +164,14 @@ $oldOpti = Hash (Join-Path $h3 'OptiScaler.dll')
 [IO.File]::WriteAllBytes((Join-Path $h3 'MochizukiNrRuntime.dll'), [byte[]](5..50))
 $oldMochi = Hash (Join-Path $h3 'MochizukiNrRuntime.dll')
 Copy-Item $x86 (Join-Path $game3 'dxgi.dll')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game3, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+$rc = RunInstaller @('-OyunKlasoru', $game3, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
 $backup = @(Get-ChildItem $game3 -Directory -Filter 'Lemmylevni-yedek-*')
 Check ($backup.Count -eq 1 -and (Hash (Join-Path $backup[0].FullName 'OptiScaler64\OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll backed up'
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler.dll updated'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini kept'
 Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'Mochizuki runtime updated'
-$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game3, '-Sessiz')
+$rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game3, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll restored'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini still there'
@@ -147,14 +184,14 @@ New-Item -ItemType Directory -Path $h4 -Force | Out-Null
 Copy-Item $x86 (Join-Path $game4 'Game.exe')
 [IO.File]::WriteAllBytes((Join-Path $h4 'OptiScaler.dll'), [byte[]](20..70))
 $original = Hash (Join-Path $h4 'OptiScaler.dll')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game4, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+$rc = RunInstaller @('-OyunKlasoru', $game4, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'first Kur.ps1 exit 0'
 [IO.File]::WriteAllBytes((Join-Path $h4 'OptiScaler.dll'), [byte[]](30..80))
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game4, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
+$rc = RunInstaller @('-OyunKlasoru', $game4, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'second Kur.ps1 exit 0'
 Check (@(Get-ChildItem $game4 -Directory -Filter 'Lemmylevni-yedek-*').Count -eq 2) 'two separate backups'
 Check (@([IO.File]::ReadAllLines((Join-Path $h4 'Lemmylevni-kurulum.txt')) -like 'yedek=*').Count -eq 2) 'both backups recorded'
-$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game4, '-Sessiz')
+$rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game4, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
 Check ((Hash (Join-Path $h4 'OptiScaler.dll')) -eq $original) 'the OptiScaler.dll from before the first install is back'
 
@@ -183,17 +220,17 @@ $game5 = Join-Path $root 'Game5'
 $h5 = Join-Path $game5 'OptiScaler64'
 New-Item -ItemType Directory -Path $game5 | Out-Null
 Copy-Item $x86 (Join-Path $game5 'Game.exe')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game5, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz', '-NvngxDlssg', (Join-Path $nvOld 'nvngx_dlssg.dll'))
+$rc = RunInstaller @('-OyunKlasoru', $game5, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz', '-NvngxDlssg', (Join-Path $nvOld 'nvngx_dlssg.dll'))
 Check ($rc -ne 0) 'x86: a 3.5.0 nvngx_dlssg.dll is refused'
 Check (-not (Test-Path $h5)) 'x86: refused before anything is installed'
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game5, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz', '-NvngxDlssg', $nvDir, '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
+$rc = RunInstaller @('-OyunKlasoru', $game5, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz', '-NvngxDlssg', $nvDir, '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
 Check ($rc -eq 0) 'x86: Kur.ps1 with both NVIDIA files exit 0 (dlssg with a foreign OriginalFilename accepted)'
 Check ((Test-Path (Join-Path $h5 'nvngx_dlssg.dll')) -and (Hash (Join-Path $h5 'nvngx_dlssg.dll')) -eq $dlssgHash) 'x86: nvngx_dlssg.dll beside the 64-bit OptiScaler (folder path accepted)'
 Check ((Test-Path (Join-Path $h5 'opensr\nvngx_dlss.dll')) -and (Hash (Join-Path $h5 'opensr\nvngx_dlss.dll')) -eq $dlssHash) 'x86: nvngx_dlss.dll in opensr\'
 Check (-not (Test-Path (Join-Path $h5 'nvngx_dlss.dll'))) 'x86: no nvngx_dlss.dll where OptiScaler''s own DLSS lookup goes'
 $lines5 = [IO.File]::ReadAllLines((Join-Path $h5 'Lemmylevni-kurulum.txt'))
 Check ($lines5 -contains 'dosya=OptiScaler64\nvngx_dlssg.dll' -and $lines5 -contains 'dosya=OptiScaler64\opensr\nvngx_dlss.dll') 'x86: both recorded for KALDIR'
-$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game5, '-Sessiz')
+$rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game5, '-Sessiz')
 Check ($rc -eq 0) 'x86: Kaldir.ps1 exit 0'
 Check (-not (Test-Path $h5)) 'x86: KALDIR removes the NVIDIA copies with the rest'
 Check ((Hash (Join-Path $nvDir 'nvngx_dlssg.dll')) -eq $dlssgHash) 'the user''s source file is untouched'
@@ -202,15 +239,18 @@ $game6 = Join-Path $root 'Game6'
 New-Item -ItemType Directory -Path $game6 | Out-Null
 Copy-Item (Join-Path $Package 'x86\OptiScalerDx9Host.exe') (Join-Path $game6 'Game.exe')
 [IO.File]::WriteAllBytes((Join-Path $game6 'nvngx_dlssg.dll'), [byte[]](40..99))
+$existingIni = Join-Path $game6 'OptiScaler.ini'
+[IO.File]::WriteAllLines($existingIni, [string[]]@('[DlssNr]', 'NrBackend=mochizuki', '[XeFG]', 'InterpolationCount=3'))
 $gameDlssg = Hash (Join-Path $game6 'nvngx_dlssg.dll')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game6, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz', '-NvngxDlssg', (Join-Path $nvDir 'nvngx_dlssg.dll'), '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
+$rc = RunInstaller @('-OyunKlasoru', $game6, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz', '-NvngxDlssg', (Join-Path $nvDir 'nvngx_dlssg.dll'), '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
 Check ($rc -eq 0) 'x64: Kur.ps1 with both NVIDIA files exit 0'
 Check ((Hash (Join-Path $game6 'nvngx_dlssg.dll')) -eq $gameDlssg) 'x64: the game''s own nvngx_dlssg.dll is not overwritten'
 Check ((Hash (Join-Path $game6 'opensr\nvngx_dlss.dll')) -eq $dlssHash) 'x64: nvngx_dlss.dll in opensr\'
 $nvList = [IO.File]::ReadAllLines((Join-Path $game6 'Lemmylevni-nvngx.sha256'))
 Check ($nvList.Count -eq 1 -and $nvList[0] -like '* *opensr\nvngx_dlss.dll') 'x64: only the copied file is listed'
-$rc = RunPs 'Uninstall_OptiScaler_NR.ps1' @('-GameDir', $game6, '-NonInteractive', '-NoPause')
+$rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game6, '-Sessiz')
 Check ($rc -eq 0) 'x64: uninstaller exit 0'
+Check ((Ini $existingIni 'XeFG' 'InterpolationCount') -eq '3') 'x64: preexisting INI is preserved'
 Check (-not (Test-Path (Join-Path $game6 'opensr\nvngx_dlss.dll'))) 'x64: the copied nvngx_dlss.dll removed'
 Check (-not (Test-Path (Join-Path $game6 'Lemmylevni-nvngx.sha256'))) 'x64: its list removed'
 Check ((Hash (Join-Path $game6 'nvngx_dlssg.dll')) -eq $gameDlssg) 'x64: the game''s own nvngx_dlssg.dll survives uninstall'
@@ -220,12 +260,12 @@ Check (-not (Test-Path -LiteralPath (Join-Path $Package 'x86\kare-kaydi'))) 'pac
 $game7 = Join-Path $root 'Game7'
 New-Item -ItemType Directory -Path $game7 | Out-Null
 Copy-Item $x86 (Join-Path $game7 'Game.exe')
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game7, '-Exe', 'Game.exe', '-Api', 'd3d9', '-Motor', 'koru', '-Sessiz')
+$rc = RunInstaller @('-OyunKlasoru', $game7, '-Exe', 'Game.exe', '-Api', 'd3d9', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'd3d9: Kur.ps1 exit 0'
 Check ((Hash (Join-Path $game7 'd3d9.dll')) -eq (Hash (Join-Path $Package 'x86\d3d9.dll'))) 'd3d9: the normal bridge'
 $ini7 = Join-Path $game7 'OptiScaler64\OptiScaler.ini'
 Check ((Ini $ini7 'DlssNr' 'LemmyPassiveSdr') -eq $null -and (Ini $ini7 'DlssNr' 'LemmyGameTest') -eq $null) 'd3d9: no measurement or test keys written'
-$rc = RunPs 'Kaldir.ps1' @('-OyunKlasoru', $game7, '-Sessiz')
+$rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game7, '-Sessiz')
 Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (Test-Path (Join-Path $game7 'OptiScaler64'))) 'd3d9: removed with the rest'
 
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue

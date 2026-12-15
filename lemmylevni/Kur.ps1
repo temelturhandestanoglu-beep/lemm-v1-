@@ -1,14 +1,9 @@
 ﻿<#
 .SYNOPSIS
-  Lemmylevni 2.1.7 kurulumu (OpenNR v0.7.2 tabanı).
+  Lemmylevni 2.1.8 — tek kurulum ve bakım menüsü.
 .DESCRIPTION
-  KUR.bat'e çift tıklayın ya da: Kur.ps1 -OyunKlasoru 'D:\Oyunlar\Black Ops II'
-  - 32-bit oyun (D3D9, D3D10, D3D11, OpenGL): oyunun yanına 32-bit köprü (x86\dxgi.dll, d3d9.dll ya da
-    opengl32.dll) ve OptiScaler64\ klasörüne 64-bit OptiScaler ile köprü hostu kurulur.
-  - 64-bit oyun: OpenNR'nin kendi kurulumu (Setup.ps1, İngilizce) açılır.
-  Üzerine yazılan her dosya önce oyun klasöründeki Lemmylevni-yedek-<tarih> klasörüne kopyalanır. Kurulan dosyaların
-  listesi OptiScaler64\Lemmylevni-kurulum.txt (64-bit kurulumda oyun klasörü) dosyasına yazılır; KALDIR.bat onu
-  kullanır. Güncellemede mevcut ayarlar ve açıkça kapatılmış NR korunur.
+  KUR.bat veya KUR.bat -OyunKlasoru 'D:\Oyunlar\Oyun' -Islem Kur
+  -Islem Onar modelleri doğrular. -Islem Kaldir kurulum kaydına göre 32 veya 64 bit kaldırmayı seçer.
 #>
 [CmdletBinding()]
 param(
@@ -20,11 +15,16 @@ param(
     [string]$Motor = '',
     [string]$NvngxDlssg = '',
     [string]$NvngxDlss = '',
-    [switch]$Sessiz
+    [switch]$Sessiz,
+    [ValidateSet('Kur', 'Onar', 'Kaldir')]
+    [string]$Islem,
+    [ValidateSet('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll')]
+    [string]$Proxy
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$paket = $PSScriptRoot
+$paket = Split-Path -Parent $PSScriptRoot
+$psExe = Join-Path $PSHOME 'powershell.exe'
 
 function Yaz([string]$m, [string]$renk = 'Gray') { Write-Host $m -ForegroundColor $renk }
 function Bitir([int]$kod) {
@@ -39,6 +39,7 @@ function Hata([string]$m) {
     Write-Host "HATA: $m" -ForegroundColor Red
     Bitir 1
 }
+trap { Hata $_.Exception.Message }
 function Sec([string]$baslik, [string[]]$secenekler, [int]$varsayilan = 1) {
     if ($Sessiz) { return $varsayilan }
     Write-Host ''
@@ -79,7 +80,9 @@ function KlasorSec {
         $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
         $dlg.Description = 'Oyunun .exe dosyasının bulunduğu klasörü seçin'
         $dlg.ShowNewFolderButton = $false
-        if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { return $dlg.SelectedPath }
+        try {
+            if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { return $dlg.SelectedPath }
+        } finally { $dlg.Dispose() }
     } catch { }
     return $null
 }
@@ -124,9 +127,59 @@ function AktifDosya([string]$yol) {
     return $yol -notmatch '(?i)(?:^|[\\/])(?:daniel[^\\/]*|neuralhub[^\\/]*|lmxxf[^\\/]*|dlssnr_amd_[^\\/]*|rdna2nrruntime[^\\/]*)(?:[\\/]|$)'
 }
 
-# --- Paket ---
 Yaz ''
-Yaz 'Lemmylevni 2.1.7 kurulumu (OpenNR v0.7.2 tabanı)' 'Cyan'
+Yaz 'Lemmylevni 2.1.8' 'Cyan'
+# A command-line folder keeps its original meaning. A double-click shows the single menu.
+if (-not $Islem) {
+    $Islem = 'Kur'
+    if (-not $OyunKlasoru -and -not $Sessiz) {
+        $n = Sec 'Oyunu kapatın ve işlem seçin' @('Kur / güncelle', 'Mochizuki modellerini onar', 'Kaldır', 'Çıkış')
+        if ($n -eq 4) { exit 0 }
+        $Islem = @('Kur', 'Onar', 'Kaldir')[$n - 1]
+    }
+}
+
+# --- Oyun klasörü ve exe ---
+if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) {
+    if ($Sessiz) { Hata 'Sessiz kurulumda -OyunKlasoru gerekir.' }
+    Yaz 'Oyunun .exe dosyasının bulunduğu klasörü seçin...' 'Yellow'
+    $OyunKlasoru = KlasorSec
+    if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) { Yaz 'Klasör seçilmedi; işlem yapılmadı.'; exit 0 }
+}
+if (-not (Test-Path -LiteralPath $OyunKlasoru -PathType Container)) { Hata "Klasör yok: $OyunKlasoru" }
+$oyun = (Resolve-Path -LiteralPath $OyunKlasoru).ProviderPath
+if ($oyun.TrimEnd('\') -ieq $paket.TrimEnd('\')) { Hata 'Paket klasörü oyun klasörü olamaz.' }
+
+# Maintenance must still work when a model is missing from the distribution.
+if ($Islem -eq 'Onar') {
+    & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'ONAR.ps1') -GamePath $oyun
+    if ($LASTEXITCODE -ne 0) { Hata 'Model onarımı tamamlanamadı.' }
+    Bitir 0
+}
+if ($Islem -eq 'Kaldir') {
+    $x86 = Test-Path -LiteralPath (Join-Path $oyun 'OptiScaler64\Lemmylevni-kurulum.txt') -PathType Leaf
+    $x64 = (Test-Path -LiteralPath (Join-Path $oyun 'amd-presr-install.txt') -PathType Leaf) -or
+           (Test-Path -LiteralPath (Join-Path $oyun 'Mochizuki-install.sha256') -PathType Leaf)
+    if ($x86 -and $x64) { Hata 'Bu klasörde iki kurulum kaydı var. Hiçbir dosya kaldırılmadı.' }
+    if (-not $x86 -and -not $x64) { Hata 'Bu klasörde Lemmylevni kurulum kaydı bulunamadı.' }
+    if (-not $Sessiz) {
+        Yaz "Oyun klasörü  $oyun"
+        if ($x86) { Yaz 'İlk kurulumdan önce yedeklenen dosyalar geri yüklenir.' }
+        else { Yaz '64 bit kurulum kaldırılır. Yedek klasörleri saklanır.' }
+        if ((Sec 'Kayıtlı mod dosyaları ve modun ayarları kaldırılsın mı?' @('Vazgeç', 'Kaldır')) -ne 2) { exit 0 }
+    }
+    if ($x86) {
+        & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Kaldir.ps1') -OyunKlasoru $oyun -Sessiz
+    } else {
+        $log = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'uninstall-amd-presr.ps1') -GameDir $oyun -NonInteractive -NoPause
+        if ($LASTEXITCODE -ne 0) { $log | Out-Host }
+    }
+    if ($LASTEXITCODE -ne 0) { Hata 'Kaldırma tamamlanamadı.' }
+    Yaz 'Kaldırma tamamlandı.' 'Green'
+    Bitir 0
+}
+
+# --- Kurulum paketi ---
 $gerekli = @('OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'dlssnr-amd\shaders\frame-reuse\guides.spv', 'x86\OptiScalerDx9Host.exe', 'x86\dxgi.dll', 'x86\d3d9.dll',
              'x86\opengl32.dll')
 foreach ($g in $gerekli) {
@@ -145,17 +198,6 @@ foreach ($ad in $MochizukiModels.Keys) {
         Hata "Mochizuki modeli eksik veya bozuk: $ad. ZIP'in tamamını yeniden çıkarın."
     }
 }
-
-# --- Oyun klasörü ve exe ---
-if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) {
-    if ($Sessiz) { Hata 'Sessiz kurulumda -OyunKlasoru gerekir.' }
-    Yaz 'Oyunun .exe dosyasının bulunduğu klasörü seçin...' 'Yellow'
-    $OyunKlasoru = KlasorSec
-    if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) { Yaz 'Klasör seçilmedi; kurulum yapılmadı.'; Bitir 0 }
-}
-if (-not (Test-Path -LiteralPath $OyunKlasoru -PathType Container)) { Hata "Klasör yok: $OyunKlasoru" }
-$oyun = (Resolve-Path -LiteralPath $OyunKlasoru).ProviderPath
-if ($oyun.TrimEnd('\') -ieq $paket.TrimEnd('\')) { Hata 'Paket klasörü oyun klasörü olamaz.' }
 
 if ($Exe) {
     $exeYol = if ([IO.Path]::IsPathRooted($Exe)) { $Exe } else { Join-Path $oyun $Exe }
@@ -243,7 +285,8 @@ function NvngxSor([string]$ad, [string]$kim, [string]$verilen) {
 }
 $nvRuntimeVar = Test-Path -LiteralPath (Join-Path $paket 'OpenFgRuntime.dll') -PathType Leaf
 $nvDlssg = $null; $nvDlss = $null
-if ($nvRuntimeVar) {
+if ($nvRuntimeVar -and ($NvngxDlssg -or $NvngxDlss -or
+    (-not $Sessiz -and (Sec 'OpenFG / OpenSR için kendi NVIDIA dosyalarınızı eklemek ister misiniz?' @('Atla', 'Dosyaları seç')) -eq 2))) {
     $nvDlssg = NvngxSor 'nvngx_dlssg.dll' 'OpenFG (kare üretimi)' $NvngxDlssg
     $nvDlss = NvngxSor 'nvngx_dlss.dll' 'OpenSR (ölçekleme)' $NvngxDlss
 }
@@ -255,19 +298,33 @@ function MotorSec([string]$mevcut) {
 }
 
 if ($makine -eq 0x8664) {
-    # --- 64-bit: OpenNR'nin kurulumu ---
-    Yaz ''
-    Yaz '64-bit oyun: OpenNR''nin kendi kurulumu (Setup.ps1) açılıyor. Soruları İngilizcedir:' 'Cyan'
-    Yaz '  - Proxy için dxgi.dll önerilir (Enter).'
-    Yaz '  - "Enter number" sorularında numarayı yazıp Enter''a basın.'
     $ini = Join-Path $oyun 'OptiScaler.ini'
     $oncekiMotor = IniOku $ini 'DlssNr' 'NrBackend'
     $secim = MotorSec $oncekiMotor
-    $setup = Join-Path $paket 'Setup.ps1'
-    $args64 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', $setup, '-GameDir', $oyun, '-NoPause')
-    if ($Sessiz) { $args64 += '-NonInteractive' }
-    & powershell.exe @args64
-    if ($LASTEXITCODE -ne 0) { Hata "OpenNR kurulumu hata verdi (çıkış kodu $LASTEXITCODE)." }
+    if (-not $Proxy) {
+        $adlar = @('dxgi.dll', 'winmm.dll', 'd3d12.dll', 'winhttp.dll', 'wininet.dll', 'dbghelp.dll')
+        $varsayilan = 1
+        $kayit64 = Join-Path $oyun 'amd-presr-install.txt'
+        if (Test-Path -LiteralPath $kayit64 -PathType Leaf) {
+            foreach ($s in [IO.File]::ReadAllLines($kayit64)) {
+                if ($s -match '^proxy=(.+)$') {
+                    $index = [Array]::IndexOf($adlar, $Matches[1].Trim().ToLowerInvariant())
+                    if ($index -ge 0) { $varsayilan = $index + 1 }
+                    break
+                }
+            }
+        }
+        $n = Sec '64 bit bağlantı dosyası (Enter ile önerileni kullanın)' $adlar $varsayilan
+        $Proxy = $adlar[$n - 1]
+    }
+    Yaz "Kuruluyor  $Proxy" 'Cyan'
+    # No second wizard. The worker backs up an older OptiScaler and refuses to replace other mods.
+    $setup = Join-Path $PSScriptRoot 'install-amd-presr.ps1'
+    $log = & $psExe -NoProfile -ExecutionPolicy Bypass -File $setup -Root $paket -GameDir $oyun -Proxy $Proxy -NonInteractive -NoPause
+    if ($LASTEXITCODE -ne 0) {
+        $log | Out-Host
+        Hata "64 bit kurulum tamamlanamadı. $Proxy başka bir moda aitse farklı bir bağlantı dosyası seçin."
+    }
     IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
     # Kullanıcının NVIDIA dosyaları. Oyunun kendi nvngx_dlssg.dll'ine dokunulmaz; KALDIR yalnız bu listedekini,
     # özeti tutuyorsa siler.
@@ -317,21 +374,21 @@ if (-not $secilenApi) {
         $secilenApi = @('dxgi', 'd3d9', 'opengl32')[$n - 1]
     }
 }
-$proxy = "$secilenApi.dll"
-Yaz "Köprü: x86\$proxy -> oyun klasörü, 64-bit taraf: OptiScaler64\" 'Green'
+$kopru = "$secilenApi.dll"
+Yaz "Köprü: x86\$kopru -> oyun klasörü, 64-bit taraf: OptiScaler64\" 'Green'
 
-$mevcutProxy = Join-Path $oyun $proxy
+$mevcutProxy = Join-Path $oyun $kopru
 if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
     $vi = (Get-Item -LiteralPath $mevcutProxy).VersionInfo
-    $bizim = (Sha256 $mevcutProxy) -eq (Sha256 (Join-Path $paket "x86\$proxy")) -or
+    $bizim = (Sha256 $mevcutProxy) -eq (Sha256 (Join-Path $paket "x86\$kopru")) -or
              [string]$vi.FileDescription -match '(?i)optiscaler|bridge|proxy' -or (Test-Path -LiteralPath (Join-Path $oyun 'OptiScaler64'))
     if (-not $bizim) {
-        $n = Sec "Oyun klasöründe başka bir $proxy var (ReShade ya da başka bir mod olabilir). Yedeklenip değiştirilsin mi?" @('Evet', 'Hayır, kurulumu durdur') 2
+        $n = Sec "Oyun klasöründe başka bir $kopru var (ReShade ya da başka bir mod olabilir). Yedeklenip değiştirilsin mi?" @('Evet', 'Hayır, kurulumu durdur') 2
         if ($n -ne 1) { Yaz 'Kurulum durduruldu; hiçbir dosya değişmedi.'; Bitir 0 }
     }
 }
 
-Kopyala (Join-Path $paket "x86\$proxy") $proxy
+Kopyala (Join-Path $paket "x86\$kopru") $kopru
 $h = 'OptiScaler64'
 Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
 Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
@@ -377,7 +434,7 @@ if (Test-Path -LiteralPath $kayit -PathType Leaf) {
     }
 }
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
-$icerik = @("# Lemmylevni 2.1.7 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
+$icerik = @("# Lemmylevni 2.1.8 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" })
 [IO.File]::WriteAllLines($kayit, $icerik, [Text.UTF8Encoding]::new($false))

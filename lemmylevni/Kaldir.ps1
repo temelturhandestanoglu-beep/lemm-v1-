@@ -1,12 +1,4 @@
-﻿<#
-.SYNOPSIS
-  Lemmylevni 2.0'ın 32-bit kurulumunu kaldırır (KUR.bat'in kurduklarını).
-.DESCRIPTION
-  KALDIR.bat'e çift tıklayın ya da: Kaldir.ps1 -OyunKlasoru 'D:\Oyunlar\Black Ops II'
-  OptiScaler64\Lemmylevni-kurulum.txt'deki dosyaları siler ve kurulumun aldığı yedeği geri koyar. Kurulumdan önce
-  var olan OptiScaler.ini ve kurulumun eklemediği dosyalar (NR motorları, modeller, günlükler) yerinde kalır.
-  64-bit oyunlarda OpenNR'nin Uninstall_OptiScaler_NR.bat dosyasını kullanın.
-#>
+﻿# Internal 32-bit bridge removal, called by KUR.bat after confirmation.
 [CmdletBinding()]
 param([string]$OyunKlasoru = '', [switch]$Sessiz)
 $ErrorActionPreference = 'Stop'
@@ -14,19 +6,11 @@ function Yaz([string]$m, [string]$renk = 'Gray') { Write-Host $m -ForegroundColo
 function Bitir([int]$kod) { if (-not $Sessiz) { Write-Host ''; Read-Host 'Kapatmak için Enter tuşuna basın' | Out-Null }; exit $kod }
 function Hata([string]$m) { Write-Host ''; Write-Host "HATA: $m" -ForegroundColor Red; Bitir 1 }
 
-if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) {
-    if ($Sessiz) { Hata 'Sessiz kaldırmada -OyunKlasoru gerekir.' }
-    Add-Type -AssemblyName System.Windows.Forms
-    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dlg.Description = 'Lemmylevni''nin kurulu olduğu oyun klasörünü seçin'
-    $dlg.ShowNewFolderButton = $false
-    if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Yaz 'Klasör seçilmedi.'; Bitir 0 }
-    $OyunKlasoru = $dlg.SelectedPath
-}
+if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) { Hata 'KUR.bat içindeki Kaldır seçeneğini kullanın.' }
 $oyun = (Resolve-Path -LiteralPath $OyunKlasoru).ProviderPath
 $kayit = Join-Path $oyun 'OptiScaler64\Lemmylevni-kurulum.txt'
 if (-not (Test-Path -LiteralPath $kayit -PathType Leaf)) {
-    Hata "Lemmylevni 2.0 kurulum kaydı yok: $kayit. 64-bit oyunlarda Uninstall_OptiScaler_NR.bat kullanın."
+    Hata "32 bit kurulum kaydı bulunamadı: $kayit"
 }
 $satirlar = [IO.File]::ReadAllLines($kayit)
 # Birden fazla kurulumun yedekleri: yeniden eskiye geri konur, en eski yedek (ilk kurulumdan önceki asıl dosyalar) son
@@ -34,6 +18,36 @@ $satirlar = [IO.File]::ReadAllLines($kayit)
 $yedekAdlari = @($satirlar | Where-Object { $_ -like 'yedek=?*' } | ForEach-Object { $_.Substring(6) } | Sort-Object -Descending)
 $iniDurumu = ($satirlar | Where-Object { $_ -like 'ini=*' } | Select-Object -First 1) -replace '^ini=', ''
 $dosyalar = @($satirlar | Where-Object { $_ -like 'dosya=*' } | ForEach-Object { $_.Substring(6) })
+# Validate the complete record before touching a file. Only the 32-bit proxy and our host tree belong here.
+function Kontrol([string]$d) {
+    if ($d -notmatch '^(?:(?:dxgi|d3d9|opengl32)\.dll|OptiScaler64\\.+)$' -or
+        $d -match '[:/]|(?:^|\\)\.{1,2}(?:\\|$)' -or $d -match '[ .](?:\\|$)') {
+        Hata "Geçersiz kurulum kaydı: $d"
+    }
+    $path = $oyun
+    foreach ($part in $d.Split('\')) {
+        $path = Join-Path $path $part
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Hata "Bağlantılı dosya: $path" }
+    }
+}
+foreach ($d in $dosyalar) { Kontrol $d }
+foreach ($yedekAdi in $yedekAdlari) {
+    if ($yedekAdi -notmatch '^Lemmylevni-yedek-\d{8}-\d{6}(?:-\d+)*$') { Hata "Geçersiz yedek adı: $yedekAdi" }
+    $yedek = Join-Path $oyun $yedekAdi
+    $dir = Get-Item -LiteralPath $yedek -Force -ErrorAction SilentlyContinue
+    if ($dir -and ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Hata "Bağlantılı yedek: $yedek" }
+    if ($dir) {
+        Get-ChildItem -LiteralPath $yedek -Recurse -Force | ForEach-Object {
+            if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { Hata "Bağlantılı yedek: $($_.FullName)" }
+            if (-not $_.PSIsContainer) {
+                $goreli = $_.FullName.Substring($yedek.Length).TrimStart('\', '/')
+                Kontrol $goreli
+                if ($dosyalar -notcontains $goreli) { Hata "Kayıt dışı yedek: $goreli" }
+            }
+        }
+    }
+}
 $silinen = 0
 foreach ($d in $dosyalar) {
     if ($d -ieq 'OptiScaler64\OptiScaler.ini' -and $iniDurumu -ne 'yeni') { continue }
@@ -43,7 +57,6 @@ foreach ($d in $dosyalar) {
         catch { Hata "$d silinemedi: $($_.Exception.Message). Oyunu kapatıp tekrar deneyin." }
     }
 }
-Remove-Item -LiteralPath $kayit -Force
 $geri = 0
 foreach ($yedekAdi in $yedekAdlari) {
     $yedek = Join-Path $oyun $yedekAdi
@@ -57,6 +70,7 @@ foreach ($yedekAdi in $yedekAdlari) {
         }
     }
 }
+Remove-Item -LiteralPath $kayit -Force
 # Boşalan klasörler, en derinden başlayarak.
 $h = Join-Path $oyun 'OptiScaler64'
 if (Test-Path -LiteralPath $h -PathType Container) {

@@ -1,6 +1,35 @@
-# Lemmylevni 2.1.7
+# Lemmylevni 2.1.8
 
-OpenNR 0.7.2 tabanlı bu paket iki Mochizuki modelini içerir. Mevcut kurulumun üzerine yükleyebilirsiniz. XeFG çarpanı, gecikme, VSync ve kare zamanlaması ayarları korunur.
+## Kurulum ve güncelleme
+
+1. Oyunu kapatın. ZIP dosyasının tamamını oyun klasörünün dışında, boş bir klasöre çıkarın. Eski kurulum paketiyle karıştırmayın.
+2. **KUR.bat** dosyasını açın. İlk kurulumda ve önceki sürümün üzerine kurarken **1 · Kur / güncelle** seçeneğini kullanın.
+3. Oyunun kendi EXE dosyasının bulunduğu klasörü seçin. Birden fazla aday varsa oyunu başlatan dosyayı seçin. Kurucu 32 veya 64 bit olduğunu otomatik belirler.
+4. OpenFG ve OpenSR için kendi NVIDIA dosyalarınızı eklemek istemiyorsanız Enter ile atlayın. Mochizuki ve XeFG için bu dosyalar gerekmez.
+5. 32 bit oyunda kurucu gerekirse grafik API’sini sorar. 64 bit oyunda önerilen bağlantı dosyasını Enter ile seçebilirsiniz. Başka bir mod o dosyayı kullanıyorsa farklı bir ad seçin.
+
+**İki Mochizuki modeli dahildir.** 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
+
+- **2 · Mochizuki modellerini onar** ile eksik veya bozulmuş modelleri paketten yenileyebilirsiniz.
+- **3 · Kaldır** ile kurulum kaydına göre modu kaldırabilirsiniz. Önce oyun klasörünü ve işlemi doğrulayın. 32 bit kurulumda ilk kurulum öncesi yedeklenen dosyalar geri yüklenir. 64 bit kurulumda yedek klasörleri korunur. 32 bit yedekler `Lemmylevni-yedek-*`, 64 bit yedekler `backup-amd-presr-*` altındadır.
+- **4 · Çıkış** hiçbir işlem yapmadan kapatır.
+
+## Oyun menüsü
+
+**Insert** ile açın. NR, yükseltme, kare üretimi ve görüntü sayfalarında **Temel** ve **Gelişmiş** aynı görünüm tercihini paylaşır. Daha önce Gelişmiş kaydettiyseniz sade görünüme geçmek için Temel’i seçip ayarları kaydedin. Geniş pencerede sayfaların adı, dar pencerede NR / UP / FG / IMG / UI / ADV kısaltmaları görünür.
+
+- **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
+- **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
+- **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.8 değişiklikleri
+
+- Temel görünümde geçiş sayısını değiştirirken diğer yöntemlerin ayarları korunur. Menüye bakmak profilinizi sıfırlamaz.
+- On ayarda varsayılan değeri elle seçmek artık otomatik seçimden ayrı kaydedilir. Önceki sürümün otomatik olarak yazdığı bir değerin aslında elle seçilip seçilmediği geriye dönük anlaşılamaz.
+- Özel Foveation değişikliklerinde aynı boyutlu fakat farklı örnekleme haritaları ayrılır. D3D12 beklemesi bittiğinde kare tamamlanması yeniden kontrol edilir. Sürücünün sunduğu FSR FG sürümleri değiştiğinde menü geçersiz konuma erişmez.
+- Yeni NR motoru veya model eklenmedi. XeFG çarpanı, gecikme, VSync ve kuyruk varsayılanları değişmedi. Yeni sürümün fiziksel ekran kartındaki oyun performansı henüz ölçülmedi.
+
+## Önceki sürümler
 
 ## 2.1.7 değişiklikleri
 
@@ -35,40 +64,13 @@ OpenNR 0.7.2 tabanlı bu paket iki Mochizuki modelini içerir. Mevcut kurulumun 
   - Ölçüm 8 bit ve desteklenen 10 bit SDR görüntülerde aynı 0–255 ölçeğini kullanır.
   - Sizin bir şey yapmanız gerekmez. Bir oturumdan sonra `OptiScaler.log` dosyasını gönderirseniz renk seçeneklerinin işe yarayıp yaramadığı bu satırlardan okunur (geliştirici aracı: `arastirma/renk/pasif/review.py`).
 
-## Kurulum
-
-1. Oyunu kapatın. ZIP'in tamamını oyun klasörünün dışında bir klasöre çıkarın.
-2. `KUR.bat` dosyasını açın ve oyunun kendi `.exe` dosyasını seçin.
-   - **32 bit oyunlar (Direct3D 9, 10, 11, OpenGL):** Oyunun yanına 32 bit köprü kurulur, 64 bit NR bileşenleri `OptiScaler64` klasörüne gider.
-   - **64 bit oyunlar:** OpenNR'nin kendi kurulumu açılır; soruları İngilizcedir.
-3. Soruların hepsinde Enter varsayılanı seçer:
-   - **NR motoru** olarak Mochizuki kullanılır. Eski motor seçimleri Mochizuki’ye taşınır. NR kapalıysa kapalı kalır.
-   - **NVIDIA dosyaları:** Yalnız OpenFG ve OpenSR için gerekir. Enter atlar.
-
-Önceki bir Lemmylevni kuruluysa (2.0.x, 2.1.x ya da test paketi) üzerine kurabilirsiniz:
-- Mevcut `OptiScaler.ini` ayarlarınız korunur.
-- Üzerine yazılan dosyalar oyun klasöründeki `Lemmylevni-yedek-<tarih>` klasörüne yedeklenir.
-- Eski test paketlerinden kalan test ve ölçüm ayarları INI'de dursa bile 2.1.7 onları okumaz.
-
-## Kaldırma
-
-- **32 bit kurulum:** `KALDIR.bat`.
-- **64 bit kurulum:** Oyun klasöründeki `Uninstall_OptiScaler_NR.bat`.
-
-Kendi koyduğunuz model ve shader dosyaları korunur.
-
-## Modeller
-
-İki Mochizuki modeli (`dlssnr-amd/dlssnr.bin` ve `dlssnr-amd/dlssnr-small.bin`) paketin içindedir. `KUR.bat` onları doğrulayıp kopyalar. Eksik ya da bozuk modelleri onarmak için oyun kapalıyken `MOCHIZUKI-ONAR.bat` dosyasını açın.
-
-
 ## 2.1.x'te yeni (2.0.6'ya göre)
 
 Hepsi kapalı gelir. Yalnız eski oyunlardaki "Upscaling olmadan NR" yolunda ve 8 bit SDR görüntüde çalışırlar.
 
 ### Görüntü ve renk koruması
 
-Insert menüsünde gelişmiş görünüm: Neural → DLSS Neural Rendering → Model → **Lemmylevni görüntü koruması (eski oyunlar)**. NR'den sonra, kare üretiminden önce çalışır. Oyunu yeniden başlatmadan açıp kapatabilirsiniz.
+Insert menüsünde gelişmiş görünüm: NR → DLSS Neural Rendering → Model → **Lemmylevni görüntü koruması (eski oyunlar)**. NR'den sonra, kare üretiminden önce çalışır. Oyunu yeniden başlatmadan açıp kapatabilirsiniz.
 
 - **Ton sadakati (0–1):** NR'nin kaydırdığı siyah seviyesini ve genel parlaklık dengesini oyunun kendi karesine geri çeker. NR'nin ince ayrıntısı kalır.
 - **Renk sadakati (0–1):** Aynısını doygunluk ve renk tonu için yapar.
@@ -82,7 +84,7 @@ NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi
 
 ### Kare üretimi (XeFG)
 
-- **Ara karelerde sabit HUD'u geri yükle (deneysel):** 32 bit köprüdeki oyunlarda Insert → Neural → Temel sayfasında, "Upscaling olmadan NR" açıkken "Hareket motoru" satırının altındadır.
+- **Ara karelerde sabit HUD'u geri yükle (deneysel):** 32 bit köprüdeki oyunlarda Insert → NR → Gelişmiş sayfasında, "Yükseltmesiz NR" açıkken "Hareket motoru" satırının altındadır.
   - Sabit ve opak arayüz parçalarını ayrı bir katman olarak XeFG'ye verir; ara karelerde HUD bulanıklaşmaz.
   - Yalnız açıldığı oturum için çalışır.
   - Tekrar eden dünya desenleri (çit, fayans) arayüz sanılıp ara karelerde donuk kalabilir.
@@ -109,7 +111,7 @@ NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi
 
 ## OpenFG ve OpenSR (isteğe bağlı)
 
-OpenFG `nvngx_dlssg.dll`, OpenSR `nvngx_dlss.dll` dosyasına ihtiyaç duyar. İkisi de NVIDIA'nındır ve pakette yoktur. `KUR.bat` sorduğunda dosyanın ya da klasörünün yolunu yazın veya dosyayı pencereye sürükleyin; Enter atlar. Dosya 64 bit olmalı ve sürümü 310.x ya da üstü olmalıdır. `KALDIR.bat` bu kopyaları da siler.
+OpenFG `nvngx_dlssg.dll`, OpenSR `nvngx_dlss.dll` dosyasına ihtiyaç duyar. İkisi de NVIDIA'nındır ve pakette yoktur. `KUR.bat` sorduğunda dosyanın ya da klasörünün yolunu yazın veya dosyayı pencereye sürükleyin; Enter atlar. Dosya 64 bit olmalı ve sürümü 310.x ya da üstü olmalıdır. Kaldır seçeneği kurucunun eklediği kopyaları da kaldırır.
 
 ## Test durumu
 
