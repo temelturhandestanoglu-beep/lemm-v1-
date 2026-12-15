@@ -1,0 +1,971 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49666035708
+commit cda75f2d9d3a7f8597229587ea9139ece253708c
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Name : AMD EPYC 9V45 96-Core Processor
+Caption     : Microsoft Windows Server 2025 Datacenter
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe 3c1d8f3aa0d1c970732f14d61d3a4b5dfa8ca4b7c81d567643f39f6cef412010
+Selected commands, outputs and checks. See full CI run for repetitive SDK messages.
+call asd/build.cmd p5
+python -u asd/phase17.py
+S START
+S REJECT missing S candidate count
+S REJECT boundary S record boundary
+$ D:\a\_temp\asd\lab.exe d-import s-db-compact.batch s-db-compact.sodb
+D IMPORT count=192
+S INPUT compact count=192 bytes=1006724 sha256=2f185a3822f42b1cbcc43345dc3be2620170254a04d2d27cb45cb7ed0cf7fff8
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-db-compact.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-db-compact.sodb
+FILE s-db-compact.sodb 540672 dbfbcf745cdb67e4312d2ff5544795f0611ec00ba8a17213bdcbe534b9d182b7
+$ D:\a\_temp\asd\lab.exe inspect s-db-compact-read.sodb
+replay seen=192 read=192 created=192 failed=0
+D WARP s-db-compact created=192 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-db-compact.sodb s-db-compact-RDNA4.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-compact-RDNA4.psdb 1789952 372914dd4b4213f8436514a9e8e9535dfe07f2c7e6dfa2f59d5d8c6c73309bdc
+D BUILD s-db-compact RDNA4 in=192 keys=192 bytes=1789952 seconds=0.1282
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-db-compact.sodb s-db-compact-RDNA3.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-compact-RDNA3.psdb 1810432 12fb1c9ad8d0b0cac9475b152dcfc17cc4524c608a85b2e2e736c11d90a32f03
+D BUILD s-db-compact RDNA3 in=192 keys=192 bytes=1810432 seconds=0.1444
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-db-compact.sodb s-db-compact-RDNA2.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-compact-RDNA2.psdb 2035712 79942a7f9b3981a04f4c9a8c8ff07581557d1ccaad869737b91efe1637fee34e
+D BUILD s-db-compact RDNA2 in=192 keys=192 bytes=2035712 seconds=0.1590
+$ D:\a\_temp\asd\lab.exe d-import s-db-wide.batch s-db-wide.sodb
+D IMPORT count=192
+S INPUT wide count=192 bytes=1011972 sha256=f98233ca8bf6c13d7c109cd62bdd471ae4f085414b6eab4be8bc532e1da09087
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-db-wide.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-db-wide.sodb
+FILE s-db-wide.sodb 544768 5dac2023c561232b544cec899c3b0a0c41b5af140bf16bd950cdd011143c1ed7
+$ D:\a\_temp\asd\lab.exe inspect s-db-wide-read.sodb
+replay seen=192 read=192 created=192 failed=0
+D WARP s-db-wide created=192 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-db-wide.sodb s-db-wide-RDNA4.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-wide-RDNA4.psdb 1806336 ba08f78c05271305995c8a798b666fb667c1bda41086e5e3e1ca9dcc50657be5
+D BUILD s-db-wide RDNA4 in=192 keys=192 bytes=1806336 seconds=0.1486
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-db-wide.sodb s-db-wide-RDNA3.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-wide-RDNA3.psdb 1810432 9e06d2be42a753b65df416ee9d01aa06bdb3afd1e836a319c6dcbf05eb694b81
+D BUILD s-db-wide RDNA3 in=192 keys=192 bytes=1810432 seconds=0.1549
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-db-wide.sodb s-db-wide-RDNA2.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-wide-RDNA2.psdb 2035712 08a098b392b89630a823a3b9bca26442437e6cf8ebf0a209a67939c0a50a757a
+D BUILD s-db-wide RDNA2 in=192 keys=192 bytes=2035712 seconds=0.1914
+$ D:\a\_temp\asd\lab.exe d-import s-db-color.batch s-db-color.sodb
+D IMPORT count=192
+S INPUT color count=192 bytes=1011972 sha256=edfe390bde8b558e6b77f0424e2614d428b6d0e5956aecc18e6ba0eb9525635b
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-db-color.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-db-color.sodb
+FILE s-db-color.sodb 544768 8afcd36c785a45f7f39f391d66caf00cbd77cb12dd4f7b76ddfffb9f8e22318e
+$ D:\a\_temp\asd\lab.exe inspect s-db-color-read.sodb
+replay seen=192 read=192 created=192 failed=0
+D WARP s-db-color created=192 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-db-color.sodb s-db-color-RDNA4.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-color-RDNA4.psdb 1818624 5f4111b74d341ae5b412f91ad4e2db9690e2af9c17b08f3400388482c60fb04d
+D BUILD s-db-color RDNA4 in=192 keys=192 bytes=1818624 seconds=0.1593
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-db-color.sodb s-db-color-RDNA3.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-color-RDNA3.psdb 1794048 6737ddafd362b5a0b7f1946c196374098666bbc8ef37e51b2a97642f412125bc
+D BUILD s-db-color RDNA3 in=192 keys=192 bytes=1794048 seconds=0.1655
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-db-color.sodb s-db-color-RDNA2.psdb
+Create PSO: 192 (0 failed)
+FILE s-db-color-RDNA2.psdb 2035712 2593a91a0ec7ccc9d5451f74292250aafc570ee56ac37568e44e45ea7774253e
+D BUILD s-db-color RDNA2 in=192 keys=192 bytes=2035712 seconds=0.2049
+$ D:\a\_temp\asd\lab.exe s-merged s-db-basic.batch s-db-basic.sodb
+S validated raw roundtrips=384
+D IMPORT count=384
+S INPUT basic count=384 bytes=2023940 sha256=ee6f4c8288f3bbd1098e1f60b7a3b5954f5480337ad9e5f6518c6e96dab01b3f
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-db-basic.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-db-basic.sodb
+FILE s-db-basic.sodb 598016 bad3a499e41e63ebff8dae1c53a26099f0d011f4ab798ad889b19a4037e33af5
+$ D:\a\_temp\asd\lab.exe inspect s-db-basic-read.sodb
+replay seen=384 read=384 created=384 failed=0
+D WARP s-db-basic created=384 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-db-basic.sodb s-db-basic-RDNA4.psdb
+Create PSO: 384 (0 failed)
+FILE s-db-basic-RDNA4.psdb 3633152 3298146b838a48c15e6d51f69cc055405615ba3be35c945899ff3fe47f80f287
+D BUILD s-db-basic RDNA4 in=384 keys=384 bytes=3633152 seconds=0.2384
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-db-basic.sodb s-db-basic-RDNA3.psdb
+Create PSO: 384 (0 failed)
+FILE s-db-basic-RDNA3.psdb 3600384 5b695c0e36c28936f9db80dcbad408b88b7feebe84077dc19193dabcb4402e1c
+D BUILD s-db-basic RDNA3 in=384 keys=384 bytes=3600384 seconds=0.2366
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-db-basic.sodb s-db-basic-RDNA2.psdb
+Create PSO: 384 (0 failed)
+FILE s-db-basic-RDNA2.psdb 4055040 d06706f36d17ae3497b7713e276910079012d7a1cbfdb660bf00619b9a1b8cc3
+D BUILD s-db-basic RDNA2 in=384 keys=384 bytes=4055040 seconds=0.2677
+$ D:\a\_temp\asd\lab.exe s-merged s-db-merged.batch s-db-merged.sodb
+S validated raw roundtrips=480
+D IMPORT count=480
+S INPUT merged count=480 bytes=2529924 sha256=b789237812321645c913e0e786c06931c7f8a5827941bbbfc3fd5b6e026146ef
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-db-merged.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-db-merged.sodb
+FILE s-db-merged.sodb 618496 e261e0244402aa10f1b0fd2c50246d1c93ff4adec0b751122cf6fc1fbc8528fb
+$ D:\a\_temp\asd\lab.exe inspect s-db-merged-read.sodb
+replay seen=480 read=480 created=480 failed=0
+D WARP s-db-merged created=480 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-db-merged.sodb s-db-merged-RDNA4.psdb
+Create PSO: 480 (0 failed)
+FILE s-db-merged-RDNA4.psdb 4509696 cfe588d1012dac6b0205cec706e82f2d892a3e31a2b53f2795a9c21f1bd81eb4
+D BUILD s-db-merged RDNA4 in=480 keys=480 bytes=4509696 seconds=0.2888
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-db-merged.sodb s-db-merged-RDNA3.psdb
+Create PSO: 480 (0 failed)
+FILE s-db-merged-RDNA3.psdb 4497408 f1ed2166a97411387bc27c5b3071df01949c03bc860cd310cfb2dd498801dcd1
+D BUILD s-db-merged RDNA3 in=480 keys=480 bytes=4497408 seconds=0.2799
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-db-merged.sodb s-db-merged-RDNA2.psdb
+Create PSO: 480 (0 failed)
+FILE s-db-merged-RDNA2.psdb 5042176 23d75a7f6384077befe8d7f5828abe1d685ae322a82613609e64b4d116f1a83e
+D BUILD s-db-merged RDNA2 in=480 keys=480 bytes=5042176 seconds=0.3025
+$ D:\a\_temp\asd\lab.exe s-merged s-db-samples.batch s-db-samples.sodb
+S validated raw roundtrips=576
+D IMPORT count=576
+S INPUT samples count=576 bytes=3035908 sha256=fa9f41795347255d3b7da10b81b1493a843199f3efec017f16b6d767b5fbe130
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-db-samples.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-db-samples.sodb
+FILE s-db-samples.sodb 647168 aef52c8a123a2d280b5ddab6158490a707eaac1fc23655124ab85487ddfa615c
+$ D:\a\_temp\asd\lab.exe inspect s-db-samples-read.sodb
+replay seen=576 read=576 created=576 failed=0
+D WARP s-db-samples created=576 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-db-samples.sodb s-db-samples-RDNA4.psdb
+Create PSO: 576 (0 failed)
+FILE s-db-samples-RDNA4.psdb 5382144 21bc09a3720e33dbf4e21056712414a78d03ede997da1be6f29113e5c6fa059c
+D BUILD s-db-samples RDNA4 in=576 keys=576 bytes=5382144 seconds=0.3198
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-db-samples.sodb s-db-samples-RDNA3.psdb
+Create PSO: 576 (0 failed)
+FILE s-db-samples-RDNA3.psdb 5398528 63fbbaf5444374ab6b3f4cf99c1a6e014719980fc1a9133b3f9265da1332298c
+D BUILD s-db-samples RDNA3 in=576 keys=576 bytes=5398528 seconds=0.3392
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-db-samples.sodb s-db-samples-RDNA2.psdb
+Create PSO: 576 (0 failed)
+FILE s-db-samples-RDNA2.psdb 6041600 0b11f1f3ad89a33a866fec9ff9ba9f88c9cfa845334a176b9bb96d6f3fd9001c
+D BUILD s-db-samples RDNA2 in=576 keys=576 bytes=6041600 seconds=0.3592
+$ D:\a\_temp\asd\lab.exe s-merged s-db-depth.batch s-db-depth.sodb
+S validated raw roundtrips=864
+D IMPORT count=864
+S INPUT depth count=864 bytes=4553860 sha256=9307b82822c7b88d35359cec8f58fc64592bb7dfb6ee3dea358d231be557de9f
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-db-depth.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-db-depth.sodb
+FILE s-db-depth.sodb 724992 2175035ed52da3b5e94c320fe094f4960af424e0e0f73cd1f922b255703e5185
+$ D:\a\_temp\asd\lab.exe inspect s-db-depth-read.sodb
+replay seen=864 read=864 created=864 failed=0
+D WARP s-db-depth created=864 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-db-depth.sodb s-db-depth-RDNA4.psdb
+Create PSO: 864 (0 failed)
+FILE s-db-depth-RDNA4.psdb 5398528 eb57948ea8b28c0ca914052c924e1f900264f1c23b663c18ca05caf75a9f69f6
+D BUILD s-db-depth RDNA4 in=864 keys=576 bytes=5398528 seconds=0.3843
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-db-depth.sodb s-db-depth-RDNA3.psdb
+Create PSO: 864 (0 failed)
+FILE s-db-depth-RDNA3.psdb 5390336 dba795d4d4fbaedaed7b6c2bf47dc37b259312f9dfa43b49f9070b0490f73e3e
+D BUILD s-db-depth RDNA3 in=864 keys=576 bytes=5390336 seconds=0.3736
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-db-depth.sodb s-db-depth-RDNA2.psdb
+Create PSO: 864 (0 failed)
+FILE s-db-depth-RDNA2.psdb 6053888 455c14825c7a67feb1c06fcb9e8e68aacf290430bcc6518c61a847d5833b1228
+D BUILD s-db-depth RDNA2 in=864 keys=576 bytes=6053888 seconds=0.4143
+$ D:\a\_temp\asd\lab.exe s-merged s-db-formats.batch s-db-formats.sodb
+S validated raw roundtrips=960
+D IMPORT count=960
+S INPUT formats count=960 bytes=5059844 sha256=8adfcc96914471d9e33e51f9241aeb6d4ce3fd20cde8fd070855c7434feb9c5a
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-db-formats.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-db-formats.sodb
+FILE s-db-formats.sodb 741376 0afab6f1be4f47847f423c3414b28da0c89b2b9500b003a2007b48c830718a9d
+$ D:\a\_temp\asd\lab.exe inspect s-db-formats-read.sodb
+replay seen=960 read=960 created=960 failed=0
+D WARP s-db-formats created=960 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-db-formats.sodb s-db-formats-RDNA4.psdb
+Create PSO: 960 (0 failed)
+FILE s-db-formats-RDNA4.psdb 8937472 3a3fe060cc53daf68517e5670d3d538bfbc168aeaa5492955713840586cda969
+D BUILD s-db-formats RDNA4 in=960 keys=960 bytes=8937472 seconds=0.5041
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-db-formats.sodb s-db-formats-RDNA3.psdb
+Create PSO: 960 (0 failed)
+FILE s-db-formats-RDNA3.psdb 8916992 464e90d8ac0507cc175e00e8c32d4f1344e58f3ad7bd08faa93d3b3b1e63af11
+D BUILD s-db-formats RDNA3 in=960 keys=960 bytes=8916992 seconds=0.5248
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-db-formats.sodb s-db-formats-RDNA2.psdb
+Create PSO: 960 (0 failed)
+FILE s-db-formats-RDNA2.psdb 10022912 7182c7acc6602a4eb2eeddc9f9b2ec2eb1c016fae46f06e0ebd2786daf4f4ba2
+D BUILD s-db-formats RDNA2 in=960 keys=960 bytes=10022912 seconds=0.5306
+S SEALED 763568bea4946376acbca4e71e125f01838c3986af924425f58b568332cc6568
+S MERGED target=RDNA4 label=basic chunks=2 keys=384 values=768 identical=1
+S MERGED target=RDNA4 label=merged chunks=4 keys=480 values=960 identical=1
+S OUTPUT target=RDNA4 label=compact input=192 keys=192 values=384
+S OUTPUT target=RDNA4 label=wide input=192 keys=192 values=384
+S OUTPUT target=RDNA4 label=color input=192 keys=192 values=384
+S OUTPUT target=RDNA4 label=basic input=384 keys=384 values=768
+S OUTPUT target=RDNA4 label=merged input=480 keys=480 values=960
+S OUTPUT target=RDNA4 label=samples input=576 keys=576 values=1152
+S OUTPUT target=RDNA4 label=depth input=864 keys=576 values=1152
+S OUTPUT target=RDNA4 label=formats input=960 keys=960 values=1920
+S MERGED target=RDNA3 label=basic chunks=2 keys=384 values=768 identical=1
+S MERGED target=RDNA3 label=merged chunks=4 keys=480 values=960 identical=1
+S OUTPUT target=RDNA3 label=compact input=192 keys=192 values=384
+S OUTPUT target=RDNA3 label=wide input=192 keys=192 values=384
+S OUTPUT target=RDNA3 label=color input=192 keys=192 values=384
+S OUTPUT target=RDNA3 label=basic input=384 keys=384 values=768
+S OUTPUT target=RDNA3 label=merged input=480 keys=480 values=960
+S OUTPUT target=RDNA3 label=samples input=576 keys=576 values=1152
+S OUTPUT target=RDNA3 label=depth input=864 keys=576 values=1152
+S OUTPUT target=RDNA3 label=formats input=960 keys=960 values=1920
+S MERGED target=RDNA2 label=basic chunks=2 keys=384 values=768 identical=1
+S MERGED target=RDNA2 label=merged chunks=4 keys=480 values=960 identical=1
+S OUTPUT target=RDNA2 label=compact input=192 keys=192 values=384
+S OUTPUT target=RDNA2 label=wide input=192 keys=192 values=384
+S OUTPUT target=RDNA2 label=color input=192 keys=192 values=384
+S OUTPUT target=RDNA2 label=basic input=384 keys=384 values=768
+S OUTPUT target=RDNA2 label=merged input=480 keys=480 values=960
+S OUTPUT target=RDNA2 label=samples input=576 keys=576 values=1152
+S OUTPUT target=RDNA2 label=depth input=864 keys=576 values=1152
+S OUTPUT target=RDNA2 label=formats input=960 keys=960 values=1920
+S HOLDOUT seed=11712131951126000260 matchings=16 routes=10 mapping=5-1,1-5,4-4,6-6,3-7,7-3,0-0,2-2
+S REQUEST base1-first command=o-ref depth=24 n=8 states=5/1/4,1/5/8,4/4/0,6/6/12,3/7/0,7/3/4,0/0/8,2/2/12
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-base1-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-ref s-ref-base1-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-base1-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-base1-first.sodb
+FILE s-ref-base1-first.sodb 499712 c4d052445ada188fd2a19efbc91bb64e31fa9aaafa2f95ca539976321879feca
+$ D:\a\_temp\asd\lab.exe inspect s-ref-base1-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-base1-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-base1-first.sodb s-ref-base1-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-base1-first-RDNA4.psdb 143360 fae16ef82d09452e990a05e8b090561707d19707652b6d2736061fbaa5971ae2
+D BUILD s-ref-base1-first RDNA4 in=10 keys=10 bytes=143360 seconds=0.0746
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-base1-first.sodb s-ref-base1-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-base1-first-RDNA3.psdb 147456 332397acfbdd6f9164a92b867008137efb1b27e09557163fea1eca0eb5a2e488
+D BUILD s-ref-base1-first RDNA3 in=10 keys=10 bytes=147456 seconds=0.0754
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-base1-first.sodb s-ref-base1-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-base1-first-RDNA2.psdb 147456 ae5859226bdb880116b2b07176b2a17d6748f8e15a86328f057ee46b052818fa
+D BUILD s-ref-base1-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0861
+S COVER base1-first compact need=8 exact=4 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER base1-first wide need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base1-first color need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base1-first basic need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base1-first merged need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base1-first samples need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base1-first depth need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base1-first formats need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST base1-later command=o-ref depth=24 n=24 states=7/3/8,1/5/0,0/0/4,6/6/8,1/5/4,4/4/12,5/1/8,0/0/12,2/2/8,2/2/4,1/5/12,5/1/12,4/4/4,7/3/0,3/7/8,3/7/4,4/4/8,3/7/12,6/6/4,6/6/0,0/0/0,7/3/12,5/1/0,2/2/0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-base1-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-ref s-ref-base1-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-base1-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-base1-later.sodb
+FILE s-ref-base1-later.sodb 507904 cd13e576e546985526ebb7db53a18b734ce5f69fe8d27c1b701ef18fd9dfc839
+$ D:\a\_temp\asd\lab.exe inspect s-ref-base1-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-base1-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-base1-later.sodb s-ref-base1-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-base1-later-RDNA4.psdb 278528 4c27d83462bab9f5bd5a8b659353e6023a5daf80cb509585f631e5c2c5eada37
+D BUILD s-ref-base1-later RDNA4 in=26 keys=26 bytes=278528 seconds=0.0755
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-base1-later.sodb s-ref-base1-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-base1-later-RDNA3.psdb 294912 e6411286f7b47c118a2542a6485c7a0b7ec6cad820958eb291c566af1f02c53f
+D BUILD s-ref-base1-later RDNA3 in=26 keys=26 bytes=294912 seconds=0.0792
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-base1-later.sodb s-ref-base1-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-base1-later-RDNA2.psdb 311296 2c033020a0c4378c994e4b0ac3ca1b365dfa35928be300c19c1e567ce3fc13a9
+D BUILD s-ref-base1-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0903
+S COVER base1-later compact need=24 exact=12 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER base1-later wide need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base1-later color need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base1-later basic need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base1-later merged need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base1-later samples need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base1-later depth need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base1-later formats need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST base4-first command=o-ref depth=24 n=8 states=5/1/6,1/5/10,4/4/2,6/6/14,3/7/2,7/3/6,0/0/10,2/2/14
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-base4-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-ref s-ref-base4-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-base4-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-base4-first.sodb
+FILE s-ref-base4-first.sodb 499712 e846db52388d1ebc4a8604a9e6d6dcff32eaa646e9e69870f94802e214234b90
+$ D:\a\_temp\asd\lab.exe inspect s-ref-base4-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-base4-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-base4-first.sodb s-ref-base4-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-base4-first-RDNA4.psdb 139264 4ea4712342cd51c5acc40e7b51040e2811d67d552715d381c7f0c35da050a441
+D BUILD s-ref-base4-first RDNA4 in=10 keys=10 bytes=139264 seconds=0.0696
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-base4-first.sodb s-ref-base4-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-base4-first-RDNA3.psdb 147456 f059c3be3db687ce315b9df86d95b0d0bdc790b4bd00486beb42140aaaf5b828
+D BUILD s-ref-base4-first RDNA3 in=10 keys=10 bytes=147456 seconds=0.0747
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-base4-first.sodb s-ref-base4-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-base4-first-RDNA2.psdb 147456 3344f06d235fe5e14551f48ef146e550254934b1e90540b0c03b0c50dd9ce315
+D BUILD s-ref-base4-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0846
+S COVER base4-first compact need=8 exact=4 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER base4-first wide need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER base4-first color need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER base4-first basic need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base4-first merged need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base4-first samples need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base4-first depth need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER base4-first formats need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST base4-later command=o-ref depth=24 n=24 states=7/3/10,1/5/2,0/0/6,6/6/10,1/5/6,4/4/14,5/1/10,0/0/14,2/2/10,2/2/6,1/5/14,5/1/14,4/4/6,7/3/2,3/7/10,3/7/6,4/4/10,3/7/14,6/6/6,6/6/2,0/0/2,7/3/14,5/1/2,2/2/2
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-base4-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-ref s-ref-base4-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-base4-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-base4-later.sodb
+FILE s-ref-base4-later.sodb 507904 c7f291acd4755810a5f9e3de27887a9b001ed149970da2961ac4fbed3adba784
+$ D:\a\_temp\asd\lab.exe inspect s-ref-base4-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-base4-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-base4-later.sodb s-ref-base4-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-base4-later-RDNA4.psdb 290816 4a6e507719123d4fe2dbdd203d1c15ee9492d1bf9539ea4373efdc81481f2316
+D BUILD s-ref-base4-later RDNA4 in=26 keys=26 bytes=290816 seconds=0.0765
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-base4-later.sodb s-ref-base4-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-base4-later-RDNA3.psdb 282624 a0f72f17786c5566fb9032b74d1cef5356dee9bc5cf3e8e9732b2a01c041add7
+D BUILD s-ref-base4-later RDNA3 in=26 keys=26 bytes=282624 seconds=0.0806
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-base4-later.sodb s-ref-base4-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-base4-later-RDNA2.psdb 311296 dd810e4c7dd8bb771e031a24a37ae49a2671767feabb0d408ab3732dd00f33ec
+D BUILD s-ref-base4-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0938
+S COVER base4-later compact need=24 exact=12 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER base4-later wide need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER base4-later color need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER base4-later basic need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base4-later merged need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base4-later samples need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base4-later depth need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER base4-later formats need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST rt10x1-first command=o-rt10 depth=24 n=8 states=5/1/4,1/5/8,4/4/0,6/6/12,3/7/0,7/3/4,0/0/8,2/2/12
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-rt10x1-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-rt10 s-ref-rt10x1-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-rt10x1-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-rt10x1-first.sodb
+FILE s-ref-rt10x1-first.sodb 499712 2bea36aa3afb479890d80f16e7b3290239b2908a6eb4996423f64078ce8ecacb
+$ D:\a\_temp\asd\lab.exe inspect s-ref-rt10x1-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-rt10x1-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-rt10x1-first.sodb s-ref-rt10x1-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-rt10x1-first-RDNA4.psdb 135168 b4a416de98bdea6706508813837b643b2c0c63da627d09ed2546b6f4fc0dfbf8
+D BUILD s-ref-rt10x1-first RDNA4 in=10 keys=10 bytes=135168 seconds=0.0703
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-rt10x1-first.sodb s-ref-rt10x1-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-rt10x1-first-RDNA3.psdb 135168 a5a8afdfa17610f7a979c5d231a6fd2a48b695f4746935654c2eb276ff47356f
+D BUILD s-ref-rt10x1-first RDNA3 in=10 keys=10 bytes=135168 seconds=0.0730
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-rt10x1-first.sodb s-ref-rt10x1-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-rt10x1-first-RDNA2.psdb 147456 4a9daf97d41b021bd21002252e7074218388a32ed1fce7b5c4d33ab015201461
+D BUILD s-ref-rt10x1-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0835
+S COVER rt10x1-first compact need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x1-first wide need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x1-first color need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER rt10x1-first basic need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x1-first merged need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER rt10x1-first samples need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER rt10x1-first depth need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER rt10x1-first formats need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST rt10x1-later command=o-rt10 depth=24 n=24 states=7/3/8,1/5/0,0/0/4,6/6/8,1/5/4,4/4/12,5/1/8,0/0/12,2/2/8,2/2/4,1/5/12,5/1/12,4/4/4,7/3/0,3/7/8,3/7/4,4/4/8,3/7/12,6/6/4,6/6/0,0/0/0,7/3/12,5/1/0,2/2/0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-rt10x1-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-rt10 s-ref-rt10x1-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-rt10x1-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-rt10x1-later.sodb
+FILE s-ref-rt10x1-later.sodb 507904 4964b66f453a0f8d8175c8b17f1728ac3fe8f18a1b21d7dfc44d2f43c68c905c
+$ D:\a\_temp\asd\lab.exe inspect s-ref-rt10x1-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-rt10x1-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-rt10x1-later.sodb s-ref-rt10x1-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-rt10x1-later-RDNA4.psdb 286720 b8ef8b103a8ed33495727df42791795e781f7b6bb8c95b5bdd6ddff5f9df88cb
+D BUILD s-ref-rt10x1-later RDNA4 in=26 keys=26 bytes=286720 seconds=0.0753
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-rt10x1-later.sodb s-ref-rt10x1-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-rt10x1-later-RDNA3.psdb 286720 3878c22488c1cb61dc0d2ce15fc7f8fc344ed7960062665bf4968b0ab8b5feef
+D BUILD s-ref-rt10x1-later RDNA3 in=26 keys=26 bytes=286720 seconds=0.0801
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-rt10x1-later.sodb s-ref-rt10x1-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-rt10x1-later-RDNA2.psdb 311296 79e8463bc1d846264924628a1d59af626c7cd8f4891697c16869875559037127
+D BUILD s-ref-rt10x1-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0912
+S COVER rt10x1-later compact need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x1-later wide need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x1-later color need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER rt10x1-later basic need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x1-later merged need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER rt10x1-later samples need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER rt10x1-later depth need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER rt10x1-later formats need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST rt10x4-first command=o-rt10 depth=24 n=8 states=5/1/6,1/5/10,4/4/2,6/6/14,3/7/2,7/3/6,0/0/10,2/2/14
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-rt10x4-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-rt10 s-ref-rt10x4-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-rt10x4-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-rt10x4-first.sodb
+FILE s-ref-rt10x4-first.sodb 499712 1c0755f81481bedbb6761bbd64e5004acbfab68916010b41c995da9a4201b0f3
+$ D:\a\_temp\asd\lab.exe inspect s-ref-rt10x4-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-rt10x4-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-rt10x4-first.sodb s-ref-rt10x4-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-rt10x4-first-RDNA4.psdb 135168 323ee5593bc8f81107b26f4d9e6c04bdf2e7129351c5d7be3642f8c735f66044
+D BUILD s-ref-rt10x4-first RDNA4 in=10 keys=10 bytes=135168 seconds=0.0729
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-rt10x4-first.sodb s-ref-rt10x4-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-rt10x4-first-RDNA3.psdb 139264 0642b22df8b75b7a95bad1935f1210b6a83dc4566262a676c45245131d110314
+D BUILD s-ref-rt10x4-first RDNA3 in=10 keys=10 bytes=139264 seconds=0.0760
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-rt10x4-first.sodb s-ref-rt10x4-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-rt10x4-first-RDNA2.psdb 147456 92c5d9d4f7e4d215f2acfe9dcd34c5823d70e7c3542b2a3ab62caaeeca0d0563
+D BUILD s-ref-rt10x4-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0869
+S COVER rt10x4-first compact need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-first wide need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-first color need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-first basic need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-first merged need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-first samples need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER rt10x4-first depth need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER rt10x4-first formats need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST rt10x4-later command=o-rt10 depth=24 n=24 states=7/3/10,1/5/2,0/0/6,6/6/10,1/5/6,4/4/14,5/1/10,0/0/14,2/2/10,2/2/6,1/5/14,5/1/14,4/4/6,7/3/2,3/7/10,3/7/6,4/4/10,3/7/14,6/6/6,6/6/2,0/0/2,7/3/14,5/1/2,2/2/2
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-rt10x4-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-rt10 s-ref-rt10x4-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-rt10x4-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-rt10x4-later.sodb
+FILE s-ref-rt10x4-later.sodb 507904 dadf9e838f2f039e92d827bb24cb9ae08b89b377d29517ecb057027782d0c4ce
+$ D:\a\_temp\asd\lab.exe inspect s-ref-rt10x4-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-rt10x4-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-rt10x4-later.sodb s-ref-rt10x4-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-rt10x4-later-RDNA4.psdb 286720 8be72b4e82240488ed639a632763622ca2c5845edb6ed4317dd88e9436d01f59
+D BUILD s-ref-rt10x4-later RDNA4 in=26 keys=26 bytes=286720 seconds=0.1460
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-rt10x4-later.sodb s-ref-rt10x4-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-rt10x4-later-RDNA3.psdb 282624 f20ac393b50194045a9b7251d2d6d34bc478c8affb093c8d40cdad8acc976a12
+D BUILD s-ref-rt10x4-later RDNA3 in=26 keys=26 bytes=282624 seconds=0.1397
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-rt10x4-later.sodb s-ref-rt10x4-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-rt10x4-later-RDNA2.psdb 311296 f5cbcc87ae50cdf7e3531a3dc85ffbca88c8604b0f5c761ab209fdc7cbeb9f27
+D BUILD s-ref-rt10x4-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0978
+S COVER rt10x4-later compact need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-later wide need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-later color need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-later basic need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-later merged need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER rt10x4-later samples need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER rt10x4-later depth need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER rt10x4-later formats need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST depth-first command=o-ref depth=24 n=8 states=5/1/12,1/5/9,4/4/8,6/6/13,3/7/8,7/3/12,0/0/9,2/2/13
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-depth-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-ref s-ref-depth-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-depth-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-depth-first.sodb
+FILE s-ref-depth-first.sodb 499712 8aa6f21d5adbaf92fd6ef4221529c01e68a383d7165e1fe9561f34afafaee77a
+$ D:\a\_temp\asd\lab.exe inspect s-ref-depth-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-depth-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-depth-first.sodb s-ref-depth-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-depth-first-RDNA4.psdb 139264 9ddf89f815a28aa9baeeb1d7d61ce62f9d2e8753f5a150c7626ab95c50302714
+D BUILD s-ref-depth-first RDNA4 in=10 keys=10 bytes=139264 seconds=0.0766
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-depth-first.sodb s-ref-depth-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-depth-first-RDNA3.psdb 135168 62617c0976fb87c9b5952e1ef849c9d6ce24f4df3606eb9944e5f489a37dce27
+D BUILD s-ref-depth-first RDNA3 in=10 keys=10 bytes=135168 seconds=0.0756
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-depth-first.sodb s-ref-depth-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-depth-first-RDNA2.psdb 147456 b291bc2d0c5ac2938a91b470545c7483abe593d314409d40e5da4d95861edd87
+D BUILD s-ref-depth-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0877
+S COVER depth-first compact need=8 exact=4 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER depth-first wide need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER depth-first color need=8 exact=4 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER depth-first basic need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER depth-first merged need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER depth-first samples need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER depth-first depth need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER depth-first formats need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST depth-later command=o-ref depth=24 n=24 states=7/3/9,1/5/8,0/0/12,6/6/9,1/5/12,4/4/13,5/1/9,0/0/13,2/2/9,2/2/12,1/5/13,5/1/13,4/4/12,7/3/8,3/7/9,3/7/12,4/4/9,3/7/13,6/6/12,6/6/8,0/0/8,7/3/13,5/1/8,2/2/8
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-depth-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-ref s-ref-depth-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-depth-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-depth-later.sodb
+FILE s-ref-depth-later.sodb 507904 03a7a11b6e6ed3f3ab787c71f3dfddf9d9fb342320c763742329c15bf1d6d899
+$ D:\a\_temp\asd\lab.exe inspect s-ref-depth-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-depth-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-depth-later.sodb s-ref-depth-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-depth-later-RDNA4.psdb 282624 f792d097c4f639ed830b1420db7f39012a93bac0d4e65af572af9ea82ffe902c
+D BUILD s-ref-depth-later RDNA4 in=26 keys=26 bytes=282624 seconds=0.0783
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-depth-later.sodb s-ref-depth-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-depth-later-RDNA3.psdb 278528 c11cc09d30ca31348815fc9c88c4e94f575d3329a71c7ebc6e5b9c8b1f877a98
+D BUILD s-ref-depth-later RDNA3 in=26 keys=26 bytes=278528 seconds=0.0821
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-depth-later.sodb s-ref-depth-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-depth-later-RDNA2.psdb 311296 9742f35b444e07e35171325a1ddd1112fccf96789ebe5e5192cc887fc1a40513
+D BUILD s-ref-depth-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0972
+S COVER depth-later compact need=24 exact=12 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER depth-later wide need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER depth-later color need=24 exact=12 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER depth-later basic need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER depth-later merged need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER depth-later samples need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER depth-later depth need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER depth-later formats need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST d32-first command=o-ref depth=32 n=8 states=5/1/12,1/5/9,4/4/8,6/6/13,3/7/8,7/3/12,0/0/9,2/2/13
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-d32-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-ref s-ref-d32-first.txt
+D REFERENCE count=8 depthBits=32
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-d32-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-d32-first.sodb
+FILE s-ref-d32-first.sodb 499712 dd2c2956c72d34ac47a9bf9ba5fb7f6f9f7626e5d0b044939b8b75da335b0165
+$ D:\a\_temp\asd\lab.exe inspect s-ref-d32-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-d32-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-d32-first.sodb s-ref-d32-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-d32-first-RDNA4.psdb 139264 f5447d69b050fe28c319717a54665d0eb51412848a739d0be85574d8cfce414e
+D BUILD s-ref-d32-first RDNA4 in=10 keys=10 bytes=139264 seconds=0.0789
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-d32-first.sodb s-ref-d32-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-d32-first-RDNA3.psdb 139264 dae8299a11c06e26a2339cce873e37d0095daf0c1dde1aab354de898b63db5d4
+D BUILD s-ref-d32-first RDNA3 in=10 keys=10 bytes=139264 seconds=0.0792
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-d32-first.sodb s-ref-d32-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-d32-first-RDNA2.psdb 147456 b98584dcaba189bc8621fdb7a583e21397f7dea1da12caefe63b18b82669b8ea
+D BUILD s-ref-d32-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0881
+S COVER d32-first compact need=8 exact=0 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER d32-first wide need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER d32-first color need=8 exact=0 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER d32-first basic need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER d32-first merged need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER d32-first samples need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER d32-first depth need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER d32-first formats need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST d32-later command=o-ref depth=32 n=24 states=7/3/9,1/5/8,0/0/12,6/6/9,1/5/12,4/4/13,5/1/9,0/0/13,2/2/9,2/2/12,1/5/13,5/1/13,4/4/12,7/3/8,3/7/9,3/7/12,4/4/9,3/7/13,6/6/12,6/6/8,0/0/8,7/3/13,5/1/8,2/2/8
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-d32-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe o-ref s-ref-d32-later.txt
+D REFERENCE count=24 depthBits=32
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-d32-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-d32-later.sodb
+FILE s-ref-d32-later.sodb 507904 f6d0a09bacebf35109d9a3a67089cf4efe9e392aa7b48da3b9fc13846921a978
+$ D:\a\_temp\asd\lab.exe inspect s-ref-d32-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-d32-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-d32-later.sodb s-ref-d32-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-d32-later-RDNA4.psdb 282624 4e266d282c8bfca32f69b33a314634c7a064d5894e8e0d67d06e43ab9dd009ae
+D BUILD s-ref-d32-later RDNA4 in=26 keys=26 bytes=282624 seconds=0.0769
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-d32-later.sodb s-ref-d32-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-d32-later-RDNA3.psdb 290816 7575ac6f74a6ca1a89d36af2536bc72cb082146b499eed6c7371f8989ff8858f
+D BUILD s-ref-d32-later RDNA3 in=26 keys=26 bytes=290816 seconds=0.0860
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-d32-later.sodb s-ref-d32-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-d32-later-RDNA2.psdb 311296 93d532670e2308ca26078a6642c910361a0aed06e3e4e852a315dadabbdcdb8e
+D BUILD s-ref-d32-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0969
+S COVER d32-later compact need=24 exact=0 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER d32-later wide need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER d32-later color need=24 exact=0 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER d32-later basic need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER d32-later merged need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER d32-later samples need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER d32-later depth need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER d32-later formats need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST bgra-first command=s-bgra depth=24 n=8 states=5/1/4,1/5/8,4/4/0,6/6/12,3/7/0,7/3/4,0/0/8,2/2/12
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-bgra-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe s-bgra s-ref-bgra-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-bgra-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-bgra-first.sodb
+FILE s-ref-bgra-first.sodb 499712 a4094dcf9587670f914c1f92aa4762d1380cfa64b2805ee90aac80e1b278571e
+$ D:\a\_temp\asd\lab.exe inspect s-ref-bgra-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-bgra-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-bgra-first.sodb s-ref-bgra-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-bgra-first-RDNA4.psdb 139264 ab82fa9948860efb8caa26a825c618a36ee659ff5c9109288948549c642cb30e
+D BUILD s-ref-bgra-first RDNA4 in=10 keys=10 bytes=139264 seconds=0.0726
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-bgra-first.sodb s-ref-bgra-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-bgra-first-RDNA3.psdb 135168 c7b4605365b2f3b063e2f4475b0273140836680121408588f0804491ae6669af
+D BUILD s-ref-bgra-first RDNA3 in=10 keys=10 bytes=135168 seconds=0.0777
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-bgra-first.sodb s-ref-bgra-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-bgra-first-RDNA2.psdb 147456 8fe03837070dce04df49ad50013eb21d63c4a2062b54ff864fa729a0be5a084c
+D BUILD s-ref-bgra-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0892
+S COVER bgra-first compact need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-first wide need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-first color need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-first basic need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-first merged need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-first samples need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-first depth need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-first formats need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST bgra-later command=s-bgra depth=24 n=24 states=7/3/8,1/5/0,0/0/4,6/6/8,1/5/4,4/4/12,5/1/8,0/0/12,2/2/8,2/2/4,1/5/12,5/1/12,4/4/4,7/3/0,3/7/8,3/7/4,4/4/8,3/7/12,6/6/4,6/6/0,0/0/0,7/3/12,5/1/0,2/2/0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-bgra-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe s-bgra s-ref-bgra-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-bgra-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-bgra-later.sodb
+FILE s-ref-bgra-later.sodb 507904 6e1947dad40162aba84395c0f100adea1dbd97506d30ac69a4a4fceaad566bf1
+$ D:\a\_temp\asd\lab.exe inspect s-ref-bgra-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-bgra-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-bgra-later.sodb s-ref-bgra-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-bgra-later-RDNA4.psdb 286720 e59d81229acbb914cb7969d78c6a819c2a80b9e443a11c89a1da381dc542667c
+D BUILD s-ref-bgra-later RDNA4 in=26 keys=26 bytes=286720 seconds=0.0776
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-bgra-later.sodb s-ref-bgra-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-bgra-later-RDNA3.psdb 294912 20d69ea8ada1202260e3d116dc46282bd10bebf9699eb1b1a205399d19d4bc91
+D BUILD s-ref-bgra-later RDNA3 in=26 keys=26 bytes=294912 seconds=0.0834
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-bgra-later.sodb s-ref-bgra-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-bgra-later-RDNA2.psdb 311296 c9e0ffac9a052f6a20a8b6f47fa4c5b64cf2a5f7ed655bf3fec58798cbace92c
+D BUILD s-ref-bgra-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0954
+S COVER bgra-later compact need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-later wide need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-later color need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-later basic need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-later merged need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-later samples need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-later depth need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER bgra-later formats need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST srgb-first command=s-srgb depth=24 n=8 states=5/1/4,1/5/8,4/4/0,6/6/12,3/7/0,7/3/4,0/0/8,2/2/12
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-srgb-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe s-srgb s-ref-srgb-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-srgb-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-srgb-first.sodb
+FILE s-ref-srgb-first.sodb 499712 866da4a5cc1bf97aeb0c3aeac848d1c6fe2595c18d7a1b9ac18fb1ff2dac1854
+$ D:\a\_temp\asd\lab.exe inspect s-ref-srgb-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-srgb-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-srgb-first.sodb s-ref-srgb-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-srgb-first-RDNA4.psdb 135168 070e49ad5107b3da74dff9f6b667d6852ea9dd0958d4832eb2ce9fcb008e5e8d
+D BUILD s-ref-srgb-first RDNA4 in=10 keys=10 bytes=135168 seconds=0.0740
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-srgb-first.sodb s-ref-srgb-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-srgb-first-RDNA3.psdb 139264 92ba346d242252d5c39e14261b7f58ac85136809c13decf5a42ea4fc5b8fe7e3
+D BUILD s-ref-srgb-first RDNA3 in=10 keys=10 bytes=139264 seconds=0.1167
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-srgb-first.sodb s-ref-srgb-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-srgb-first-RDNA2.psdb 147456 320ec48e0d6104d2da1997c0f1ddf529df2eda180e0903d1ab66091118ce45a4
+D BUILD s-ref-srgb-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0943
+S COVER srgb-first compact need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-first wide need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-first color need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-first basic need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-first merged need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-first samples need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-first depth need=8 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-first formats need=8 exact=8 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST srgb-later command=s-srgb depth=24 n=24 states=7/3/8,1/5/0,0/0/4,6/6/8,1/5/4,4/4/12,5/1/8,0/0/12,2/2/8,2/2/4,1/5/12,5/1/12,4/4/4,7/3/0,3/7/8,3/7/4,4/4/8,3/7/12,6/6/4,6/6/0,0/0/0,7/3/12,5/1/0,2/2/0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-srgb-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe s-srgb s-ref-srgb-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-srgb-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-srgb-later.sodb
+FILE s-ref-srgb-later.sodb 507904 39aa82f2e90b88981748227f2bdf072d9a7265e17d440f1cf6b7b9eb6a3d8fa2
+$ D:\a\_temp\asd\lab.exe inspect s-ref-srgb-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-srgb-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-srgb-later.sodb s-ref-srgb-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-srgb-later-RDNA4.psdb 286720 9c133aa720f2a8b75a7427afaddfdf993417368b6be66d7dfd1af347bddb4eab
+D BUILD s-ref-srgb-later RDNA4 in=26 keys=26 bytes=286720 seconds=0.0768
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-srgb-later.sodb s-ref-srgb-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-srgb-later-RDNA3.psdb 278528 8f3b92db7dab4473ed2e3be4f15cd29fc5a82ba70996d3d5d4499f13862dcafd
+D BUILD s-ref-srgb-later RDNA3 in=26 keys=26 bytes=278528 seconds=0.0846
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-srgb-later.sodb s-ref-srgb-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-srgb-later-RDNA2.psdb 311296 d68cdcb9e821f76da287a0b6916c1378adf8d0da0e1e868fa7ab584e447c6646
+D BUILD s-ref-srgb-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0949
+S COVER srgb-later compact need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-later wide need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-later color need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-later basic need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-later merged need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-later samples need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-later depth need=24 exact=0 RDNA4=0 RDNA3=0 RDNA2=0
+S COVER srgb-later formats need=24 exact=24 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST back-first command=s-back depth=24 n=8 states=5/1/4,1/5/8,4/4/0,6/6/12,3/7/0,7/3/4,0/0/8,2/2/12
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-back-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe s-back s-ref-back-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-back-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-back-first.sodb
+FILE s-ref-back-first.sodb 499712 c65429445ee04f542848728bae2aecac515fcc3d18b286c966a5a7bf78158bc9
+$ D:\a\_temp\asd\lab.exe inspect s-ref-back-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-back-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-back-first.sodb s-ref-back-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-back-first-RDNA4.psdb 139264 82c37b9318e161a53ad5081fddc15b6f4848a5b447188078ea406e0647731059
+D BUILD s-ref-back-first RDNA4 in=10 keys=10 bytes=139264 seconds=0.0726
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-back-first.sodb s-ref-back-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-back-first-RDNA3.psdb 135168 633090cac44885d1e1acd6797d2f16b1eca1632e19d8523b5e24ca1284d15e6b
+D BUILD s-ref-back-first RDNA3 in=10 keys=10 bytes=135168 seconds=0.0733
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-back-first.sodb s-ref-back-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-back-first-RDNA2.psdb 147456 75bbb8862e561bd7d6cca8051ba2e651bf2d3b76d800aa1133c3019ee68dd051
+D BUILD s-ref-back-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0922
+S COVER back-first compact need=8 exact=0 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER back-first wide need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER back-first color need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER back-first basic need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER back-first merged need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER back-first samples need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER back-first depth need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER back-first formats need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST back-later command=s-back depth=24 n=24 states=7/3/8,1/5/0,0/0/4,6/6/8,1/5/4,4/4/12,5/1/8,0/0/12,2/2/8,2/2/4,1/5/12,5/1/12,4/4/4,7/3/0,3/7/8,3/7/4,4/4/8,3/7/12,6/6/4,6/6/0,0/0/0,7/3/12,5/1/0,2/2/0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-back-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe s-back s-ref-back-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-back-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-back-later.sodb
+FILE s-ref-back-later.sodb 499712 50501698dbdc23aacb2baa3aa113d3aae1eaa7d9e71d8ba3b9c6270952fd8016
+$ D:\a\_temp\asd\lab.exe inspect s-ref-back-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-back-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-back-later.sodb s-ref-back-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-back-later-RDNA4.psdb 282624 2e5292267a2ec70bacb5b41dd250fb90454d1711a479e0b81b222cba4a57da7e
+D BUILD s-ref-back-later RDNA4 in=26 keys=26 bytes=282624 seconds=0.0791
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-back-later.sodb s-ref-back-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-back-later-RDNA3.psdb 286720 81e5d643f25d846b510276b7290e34d8c0d495daa208167f264c2ed820aef8f5
+D BUILD s-ref-back-later RDNA3 in=26 keys=26 bytes=286720 seconds=0.0811
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-back-later.sodb s-ref-back-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-back-later-RDNA2.psdb 311296 7ae5c5a4c92de347d3e64a58348b4efa337dc7c9316fb49e9e8d29005973fe9e
+D BUILD s-ref-back-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0929
+S COVER back-later compact need=24 exact=0 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER back-later wide need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER back-later color need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER back-later basic need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER back-later merged need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER back-later samples need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER back-later depth need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER back-later formats need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S REQUEST reverse-first command=s-reverse depth=24 n=8 states=5/1/12,1/5/9,4/4/8,6/6/13,3/7/8,7/3/12,0/0/9,2/2/13
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-reverse-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe s-reverse s-ref-reverse-first.txt
+D REFERENCE count=8 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-reverse-first.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-reverse-first.sodb
+FILE s-ref-reverse-first.sodb 499712 5f323c14e86b5111fa4d5f71ff2bc63dedd369c0cbb5d539daa7bf71d2bd7a41
+$ D:\a\_temp\asd\lab.exe inspect s-ref-reverse-first-read.sodb
+replay seen=10 read=10 created=10 failed=0
+D WARP s-ref-reverse-first created=10 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-reverse-first.sodb s-ref-reverse-first-RDNA4.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-reverse-first-RDNA4.psdb 135168 ad71f3c721ed4c90deba72dfdcfa0c7c664f1d83bbc9c88d340969d4b865a29d
+D BUILD s-ref-reverse-first RDNA4 in=10 keys=10 bytes=135168 seconds=0.0723
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-reverse-first.sodb s-ref-reverse-first-RDNA3.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-reverse-first-RDNA3.psdb 135168 74f6f0b6d534ceb5d8190a1ec7c6b26fb996d980060941b882897ff7ff5a7302
+D BUILD s-ref-reverse-first RDNA3 in=10 keys=10 bytes=135168 seconds=0.0769
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-reverse-first.sodb s-ref-reverse-first-RDNA2.psdb
+Create PSO: 10 (0 failed)
+FILE s-ref-reverse-first-RDNA2.psdb 147456 3aa0a0d3b134fe0b8b8f1115a23e5a177dfdf04dfb3c8b4dd66cc00274a872bd
+D BUILD s-ref-reverse-first RDNA2 in=10 keys=10 bytes=147456 seconds=0.0885
+S COVER reverse-first compact need=8 exact=0 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER reverse-first wide need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER reverse-first color need=8 exact=0 RDNA4=4 RDNA3=4 RDNA2=4
+S COVER reverse-first basic need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER reverse-first merged need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER reverse-first samples need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER reverse-first depth need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S COVER reverse-first formats need=8 exact=0 RDNA4=8 RDNA3=8 RDNA2=8
+S REQUEST reverse-later command=s-reverse depth=24 n=24 states=7/3/9,1/5/8,0/0/12,6/6/9,1/5/12,4/4/13,5/1/9,0/0/13,2/2/9,2/2/12,1/5/13,5/1/13,4/4/12,7/3/8,3/7/9,3/7/12,4/4/9,3/7/13,6/6/12,6/6/8,0/0/8,7/3/13,5/1/8,2/2/8
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\s-ref-reverse-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe s-reverse s-ref-reverse-later.txt
+D REFERENCE count=24 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db s-ref-reverse-later.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity s-ref-reverse-later.sodb
+FILE s-ref-reverse-later.sodb 507904 8a545f390e2b0f2d2d4fafb8ad93299e75c4415ea367f2cb1e8289ce05c91169
+$ D:\a\_temp\asd\lab.exe inspect s-ref-reverse-later-read.sodb
+replay seen=26 read=26 created=26 failed=0
+D WARP s-ref-reverse-later created=26 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 s-ref-reverse-later.sodb s-ref-reverse-later-RDNA4.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-reverse-later-RDNA4.psdb 282624 0d5f4ff402ec54acb0f5927c85c795290776d862eec9f848b5661aca0ef2f18e
+D BUILD s-ref-reverse-later RDNA4 in=26 keys=26 bytes=282624 seconds=0.0769
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 s-ref-reverse-later.sodb s-ref-reverse-later-RDNA3.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-reverse-later-RDNA3.psdb 290816 f4814e6670a8c4073d31ac1043b9dec0578df01b25ecc11da383af5b0a6676d0
+D BUILD s-ref-reverse-later RDNA3 in=26 keys=26 bytes=290816 seconds=0.0813
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 s-ref-reverse-later.sodb s-ref-reverse-later-RDNA2.psdb
+Create PSO: 26 (0 failed)
+FILE s-ref-reverse-later-RDNA2.psdb 311296 458f7bc8c8267a87327e6a02782b4a275ddeb568932814863bad99d0e8ee65bf
+D BUILD s-ref-reverse-later RDNA2 in=26 keys=26 bytes=311296 seconds=0.0934
+S COVER reverse-later compact need=24 exact=0 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER reverse-later wide need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER reverse-later color need=24 exact=0 RDNA4=12 RDNA3=12 RDNA2=12
+S COVER reverse-later basic need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER reverse-later merged need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER reverse-later samples need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER reverse-later depth need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+S COVER reverse-later formats need=24 exact=0 RDNA4=24 RDNA3=24 RDNA2=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+S IMMUTABLE 763568bea4946376acbca4e71e125f01838c3986af924425f58b568332cc6568
+S PASS synthetic inputs only, no game, no hardware timing, no registration

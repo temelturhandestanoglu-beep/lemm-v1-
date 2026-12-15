@@ -1,6 +1,10 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
-[Yerel derleme ile Windows kaydını ayıran üçlü deney](ASAMA-16.md) için 384 grafik durumu üç AMD hedefinde derlendi. İki kayıt seçimi ve iki farklı kesintiden kurtarma sınandı. RX 9070 XT’de kayıtlı dosyanın ek katkısı ve oyun içi etkisi henüz bilinmiyor.
+[Birleşik grafik ayarları](ASAMA-18.md) deneyinde 4.800 aday, kapsam içindeki 128 sentetik isteğin tamamıyla birebir eşleşti. Kapsam dışı bırakılan 64 istekten hiçbiri tam eşleşmedi. Buna rağmen hepsinin derlenmiş anahtarı dosyada bulunuyordu. Anahtar sayısını çalışma zamanı isabeti olarak kullanmıyoruz.
+
+[Önceden bilinmeyen ilk grafik durumları](ASAMA-17.md) deneyinde sekiz hazırlık yöntemini on sentetik rotada karşılaştırdık. 960 aday, 320 isteğin 224’ünü tam tanımlarıyla karşıladı. Bu iki çalışmada oyun içi kare süresi ölçülmedi.
+
+[Yerel derleme ile Windows kaydını ayıran üçlü deney](ASAMA-16.md) için 384 grafik durumu üç AMD hedefinde derlendi. İki kayıt seçimi ve iki farklı kesintiden kurtarma sınandı. Bu sayfadaki CI verilerinden fiziksel karttaki süre kazancı veya oyun içi etki çıkarılamaz.
 
 [Oyun kaydı olmadan shader eşleştirme ve ilk çağrı karşılaştırması](ASAMA-15.md) raporu, arayüzlerden hangi grafik durumlarını seçebildiğimizi ve RX 9070 XT için dördüncü kitin Windows kontrollerini içeriyor. Gerçek oyunlarda kare süresine etkisi bilinmiyor.
 
