@@ -48,3 +48,15 @@ SHA-256 864ce9a4e389689d33edf7060ecbad8a1fea875aaa75b0eff93e17280990245a
 CueCheck.cs provides synthetic test doubles for the archive, hash, version
 and other referenced types. No UE packages, game content, CUE4Parse sources
 or compiled reader are distributed with this lab.
+
+Phase 5: inline reference tests of selected stock root-signature methods
+and the ue-5.5 rule from SCSKiller 1.4.10, same revision as above.
+Copyright (C) 2026 The SCSKiller authors
+SPDX-License-Identifier: GPL-3.0-or-later
+https://github.com/BlueHeisenberg/SCSKiller/tree/70aa79d9222f8a2c659872a5df1ff519d2ae9674/src/SCSKiller.Core/Planning
+RootSig.cs          5594c45a5af23c4ea901d87551efa2a523ad3dd965eaf31e1a26ba84dcb8eb38
+RootSig.Windows.cs  358fba3a24800815297fc00f78028bc6403b7a71082ab27b53ba81458120d741
+plan-rules.json     ebae319d037c4ccb10dcb3063aa5ac6c7741d7daf6004118c2b72a2299943937
+root_check.py retains attribution in a temporary test build. RootCheck.cs
+supplies only the dependencies needed for the selected synthetic profile.
+No downloaded source, generated root signatures or binaries are published.

@@ -27,6 +27,9 @@
 using Microsoft::WRL::ComPtr;
 #include "cases.h"
 #include "records.h"
+#ifdef LAB_PHASE5
+#include "e_reflect.h"
+#endif
 #ifdef LAB_PHASE3
 #include "states.h"
 #ifdef LAB_PROBE
@@ -301,6 +304,9 @@ int inspect(const fs::path& path) {
 #include "phase3.h"
 #ifdef LAB_PHASE4
 #include "phase4.h"
+#ifdef LAB_PHASE5
+#include "phase5.h"
+#endif
 #endif
 #endif
 #ifdef LAB_PHASE2
@@ -313,6 +319,11 @@ int main(int argc, char** argv) {
     try {
 #ifdef LAB_PHASE3
 #ifdef LAB_PHASE4
+#ifdef LAB_PHASE5
+        if (argc == 3 && !std::strcmp(argv[1], "e-infer")) return e_infer(argv[2]);
+        if (argc == 3 && !std::strcmp(argv[1], "e-ref")) return d_reference(argv[2],true);
+        if (argc == 4 && !std::strcmp(argv[1], "e-cs")) return e_compute(argv[2],argv[3]);
+#endif
         if (argc == 3 && !std::strcmp(argv[1], "d-ref")) return d_reference(argv[2]);
         if (argc == 4 && !std::strcmp(argv[1], "d-import")) return d_import(argv[2],argv[3]);
 #endif

@@ -98,9 +98,12 @@ def audit(tag,depth,projected,captured):
         for x in ref[:2]:
             delta=min((diff(x,y) for y in candidate),key=len)
             print('D RAW differences offset/ref/candidate',delta[:12])
-    sql='SELECT * FROM pipeline_states WHERE ByteCode_VS IS NOT NULL'
+    sql='SELECT * FROM pipeline_states'
     fields=rows(projected+'.sodb','PRAGMA table_info(pipeline_states)')
     a,b=[rows(label+'.sodb',sql) for label in [projected,captured]]
+    empty = ids('e-empty' if tag=='E' else 'd-empty')
+    b = [record for record in b if record[0] not in empty]
+    need(len(a)==len(b)==same,'independent raw witness mismatch')
     print('D DB differing columns', [f[1] for i,f in enumerate(fields)
           if Counter(r[i] for r in a)!=Counter(r[i] for r in b)])
     if not ids(projected)&ids(captured):
@@ -159,7 +162,30 @@ def values(name, target):
     result = rows(f'{name}-{target}.psdb',query)
     out = {(k,kind,sha256(payload).digest()) for k,kind,payload in result if payload}
     need(len(out)==len(result) and {k for k,_,_ in out}==keys(name,target),'empty or repeated values')
-    return out
+    # Exclude by actual baseline keys. Independent key tests check for
+    # their presence in captures and absence from synthetic candidates.
+    base = keys('e-empty' if name.startswith('e-') else 'd-empty',target)
+    selected = {entry for entry in out if entry[0] not in base}
+    need(len(selected)==2*len(keys(name,target)-base),'missing value pairs')
+    return selected
+
+
+def stored(mode):
+    # Verify the stored graphics axes separately from the opaque SODB ID.
+    base = ids('e-empty' if mode.startswith('e-') else 'd-empty')
+    data = rows(mode+'.sodb',"""
+          SELECT p.Key,p.ByteCode_VS,p.ByteCode_PS,p.InputLayout,
+                 f.RTFormat0,p.SampleDesc_Count,p.SampleDesc_Quality,
+                 COALESCE(rt.BlendEnable,0),p.DSVFormat,ds.DepthEnable,ds.DepthWriteMask,
+                 p.PrimitiveTopology,p.SampleMask,p.IBStripCutValue
+          FROM pipeline_states p
+          JOIN render_target_formats f ON f.Key = p.RenderTargetFormats
+          JOIN depth_stencil_descs ds ON ds.Key = p.DepthStencilDesc
+          LEFT JOIN blend_descs b ON b.Key = p.BlendDesc
+          LEFT JOIN render_target_blend_descs rt ON rt.Key = b.RenderTarget0
+          WHERE p.ByteCode_VS IS NOT NULL AND p.ByteCode_PS IS NOT NULL
+            AND f.NumRenderTargets=1 AND ds.StencilEnable=0""")
+    return {r[1:] for r in data if r[0] not in base}
 
 
 def compare(tag, plan, metric, get):
@@ -173,9 +199,15 @@ def compare(tag, plan, metric, get):
         for policy,got in projected.items():
             print(f'D MATCH {tag} {metric} actual={depth} policy={policy} wanted={len(wanted)} '
                   f'offered={len(got)} common={len(got & wanted)} missing={len(wanted-got)} extra={len(got-wanted)}')
-        need(wanted==projected[depth],(tag,metric,depth,'candidate differs from WARP'))
+        # B3 showed distinct opaque SDK keys between automatic capture and
+        # explicit Store calls. Require exact identity on same-path unions,
+        # raw G records, stored state fields, AMD keys and every opaque value.
+        if metric!='SODB':
+            need(wanted==projected[depth],(tag,metric,depth,'candidate differs from WARP'))
+        else:
+            need(len(wanted)==len(projected[depth])==len(plan),'reference sizes')
     need(projected['both']==projected['24']|projected['32'],(tag,metric,'union'))
-    if metric=='SODB':
+    if metric in ('SODB','STORED'):
         need(len(projected['both'])==len(plan)+sum(bool(v&8) for _,v in plan),'SODB coverage')
     return projected
 
@@ -233,7 +265,7 @@ def main():
             compile_db(name,len(plan)+overhead,True)
             if not audit(tag,bits,f'd-{tag}-{bits}',name):
                 failures.append((tag,bits,'raw descriptor'))
-        tests = [('SODB',ids)]
+        tests = [('SODB',ids),('STORED',stored)]
         for target in TARGETS:
             tests.extend([(target,lambda mode,t=target:keys(mode,t)),
                           (target+'-values',lambda mode,t=target:values(mode,t))])
