@@ -306,6 +306,7 @@ int inspect(const fs::path& path) {
 #include "phase4.h"
 #ifdef LAB_PHASE5
 #include "phase5.h"
+#include "g_check.h"
 #endif
 #endif
 #endif
@@ -320,6 +321,7 @@ int main(int argc, char** argv) {
 #ifdef LAB_PHASE3
 #ifdef LAB_PHASE4
 #ifdef LAB_PHASE5
+        if (argc == 3 && !std::strcmp(argv[1], "g-check")) return g_check(argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "e-infer")) return e_infer(argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "e-ref")) return d_reference(argv[2],true);
         if (argc == 4 && !std::strcmp(argv[1], "e-cs")) return e_compute(argv[2],argv[3]);
