@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[İlk açılış öncesi kaynak seçimi](ASAMA-20.md) deneyinde güvenilir sürüm profiliyle sekiz uygun sentetik girdi kümesi üç AMD hedefinde derlendi. 22 hatalı veya belirsiz durumda derleme başlamadı. Aynı uygulama kimliği, aynı shader’lar, aynı boyut ve aynı PSO sayısı farklı grafik durumlarını gizleyebiliyor. Gerçek oyunlar için bağımsız sürüm bilgisi ve kaynak erişimi hâlâ açık.
+
 [Shader kimliğinden karma SODB’ye](ASAMA-19.md) deneyinde, bağımsız kimliklerle eşlenen 48 sentetik programdan 64 grafik ve 16 compute durumu hazırladık. Üç AMD hedefinde 80 derlenmiş anahtar ve 160 değer WARP referansıyla eşleşti. Ham compute SODB anahtarları farklı kaldı. Gerçek oyunlarda gerekli verinin ilk açılıştan önce erişilebilirliği ve kare süresine etkisi bilinmiyor.
 
 [Birleşik grafik ayarları](ASAMA-18.md) deneyinde 4.800 aday, kapsam içindeki 128 sentetik isteğin tamamıyla birebir eşleşti. Kapsam dışı bırakılan 64 istekten hiçbiri tam eşleşmedi. Buna rağmen hepsinin derlenmiş anahtarı dosyada bulunuyordu. Anahtar sayısını çalışma zamanı isabeti olarak kullanmıyoruz.

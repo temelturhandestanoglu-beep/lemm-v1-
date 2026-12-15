@@ -1,0 +1,309 @@
+16 Aralık 2026 · Linux · Python 3.12.16 · asd/ dizini · 38313d0bf1715233ace5a64a685221252eaf4883
+Sentetik veri ve benzetilmiş SDK metni. Bu kontroller AMD derleyicisini, Windows SDK’sını veya bir oyunu çalıştırmaz.
+
+PYTHONDONTWRITEBYTECODE=1 python - <<'PY'
+from collections import Counter
+from dataclasses import asdict, replace
+from itertools import product
+import json
+import os
+from pathlib import Path
+from struct import pack
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from phase20 import enc
+from u_fixture import make, table
+from u_library import digest
+from v_consumer import unpack
+from v_source import BUILD, CACHE, DB, EXE, LIB, SIDECARS, Blocked, Release, Source, select
+
+# No real shader, executable, asset or database is used here.
+def standin(i, stage):
+    kind = {'vs': 1, 'ps': 0, 'cs': 5}[stage]
+    dx = pack('<II4sIII4sI', kind << 16 | 96, 8, b'DXIL', 0, 16, 8, b'BC\xc0\xde', i)
+    psv = bytes(28)+bytes([kind])+bytes(7)
+    return (b'DXBC'+bytes(16)+pack('<5I', 1, 124, 2, 40, 80)+b'DXIL'+pack('<I', 32)+dx
+            +b'PSV0'+pack('<I', 36)+psv)
+
+assert __debug__
+programs = {(i,s):standin(i,s) for i in range(16) for s in ('vs','ps','cs')}
+prof, cache, entries, ix, _ = make(programs, 2409)
+lib = table(entries)
+part = table([e for e in entries if (ix[e[0]], e[1]) not in ((1,0),(5,3))])
+lost = table([e for e in entries if ix[e[0]] != 18])
+exe = b'Executable fixture'
+full = b'mixed database'
+cs = b'compute database'
+complete = Source(digest(full),64,16)
+small = Source(digest(cs),0,16,frozenset(digest(programs[i,'cs']) for i in range(16)))
+trusted = Release(digest(exe),digest(prof.build),(complete,small),prof)
+assert unpack(json.loads(json.dumps(asdict(trusted),default=enc))) == trusted
+runs = Counter()
+reads = Counter()
+
+def expect(own, app, rev, db, library, meta):
+    # Independently ordered expectations. A trusted full file short-circuits the metadata.
+    if own != 'clear': return 'already-managed' if own == 'existing' else 'registration-unknown'
+    if app != exe: return 'executable'
+    if rev != prof.build: return 'revision'
+    if db == full: return ('sodb',64,16)
+    if db not in (cs,None): return 'unapproved-sodb'
+    if library is None:
+        if db == cs: return ('sodb',0,16)
+        return 'missing-library' if meta else 'no-verified-input'
+    if meta and meta != cache: return 'loose-cache revision'
+    if db == cs and (library == lost or not meta): return ('sodb',0,16)
+    return ('loose', (56 if library == part else 64) if meta else 0, 15 if library == lost else 16)
+
+with TemporaryDirectory() as scratch:
+    root = Path(scratch)/'Sentetik dizin ğüşİ'
+    paths = [EXE,BUILD,DB,LIB,CACHE]
+    for name in paths+['Paks/placeholder.ucas','Saved/test.rec.upipelinecache','Other/default.sodb']:
+        (root/name).parent.mkdir(parents=True, exist_ok=True)
+        if name not in paths:
+            (root/name).touch()
+    old = {}
+    def stage(values):
+        for name, data in zip(paths, values):
+            if old.get(name) == data: continue
+            if data is None: (root/name).unlink()
+            else: (root/name).write_bytes(data)
+            old[name] = data
+
+    real_open = Path.open
+    def spy(p, mode='r', *args, **kwargs):
+        key = p.relative_to(root).as_posix()
+        assert key in paths and mode == 'rb', (key, mode)
+        reads[key] += 1
+        return real_open(p, mode, *args, **kwargs)
+
+    def observed(own='clear', release=trusted):
+        with patch.object(Path,'open',spy):
+            try: result = select(root,release,own)
+            except Blocked as why: return str(why)
+            return result.route, result.graphics, result.compute
+
+    for app, rev, db, library, meta, own in product(
+            (exe,b'wrong',None), (prof.build,b'patch',None),
+            (full,cs,b'other',None), (lib,part,lost,None), (cache,cache[:-2],None),
+            ('clear','existing','unknown')):
+        stage((app,rev,db,library,meta))
+        prediction = expect(own,app,rev,db,library,meta)
+        prior = reads.copy()
+        actual = observed(own)
+        assert actual == prediction, (actual,prediction)
+        if own != 'clear': assert reads == prior
+        if db == full: assert all(reads[x] == prior[x] for x in (CACHE,LIB))
+        runs[actual] += 1
+
+    print('matched outcomes',sum(runs.values()),'blocked',sum(n for k,n in runs.items() if type(k)==str))
+    print('approved', sorted((k,n) for k,n in runs.items() if type(k)==tuple))
+    print('read paths', sorted(reads.items()))
+    stage((exe,prof.build,cs,lib,cache))
+    altered = replace(small,compute_hashes=frozenset({bytes(32)}))
+    assert observed(release=replace(trusted,ready=(altered,))) == ('sodb',0,16)
+    assert observed(release=None) == 'no-profile'
+    for side in SIDECARS:
+        (root/side).touch()
+        assert observed() == 'sidecar'
+        (root/side).unlink()
+    ext=Path(scratch)/'outside'
+    ext.write_bytes(cs)
+    (root/DB).unlink()
+    (root/DB).symlink_to(ext)
+    assert observed()=='link'
+    (root/DB).unlink()
+    os.link(ext,root/DB)
+    assert observed()=='file'
+    (root/DB).unlink()
+    (root/'ASD').rmdir()
+    (root/'ASD').symlink_to(Path(scratch),target_is_directory=True)
+    assert observed()=='link'
+    print('independent scope, no profile, 3 sidecars, file symlink, hardlink, directory symlink OK')
+
+from contextlib import chdir
+from v_consumer import scope, GUID
+info = '\n'.join(['Name: LemmylevniASD','Exe Filename: lab.exe','App ID: '+GUID,
+                  'Engine Version: 1.0.0.0','Engine Name: Lab','Version: 1.0.0.0'])
+valid = 'V SDK graphics=64 compute=16'
+n = 0
+for term in ('\n','\r\n','\r\r\n'):
+    for x in (valid,'V SDK graphics=63 compute=17','',valid+term+valid):
+        with TemporaryDirectory() as t, chdir(t), patch('v_consumer.checked',side_effect=[info,x+term]):
+            try:
+                ok = scope(b'X',64,16) == 80
+            except Blocked:
+                ok = False
+            assert ok == (x==valid)
+            n += 1
+print('mocked SDK counter lines LF/CRLF/CRCRLF', n, 'matched')
+
+# Controlled changes at two known moments. Not a claim of race freedom.
+from v_source import read, LIMITS
+with TemporaryDirectory() as scratch:
+    root=Path(scratch)
+    path=root/DB
+    path.parent.mkdir()
+    data=bytes(500)
+    for point in ('replaced','grew','shrunk'):
+        path.write_bytes(data)
+        class Changing:
+            def __enter__(self):
+                self.f=real_open(path,'rb')
+                return self
+            def __exit__(self,*args):
+                self.f.close()
+            def fileno(self):
+                return self.f.fileno()
+            def read(self,n):
+                b=self.f.read(n)
+                if point=='replaced':
+                    t=path.with_suffix('.tmp')
+                    with real_open(t,'wb') as out:
+                        out.write(data)
+                    t.replace(path)
+                else:
+                    with real_open(path,'wb') as out:
+                        out.write(data+b'!' if point=='grew' else data[:-1])
+                return b
+        with patch.object(Path,'open',lambda *a,**kw:Changing()):
+            try:
+                read(root,DB)
+                raise AssertionError('unexpected read')
+            except Blocked as e:
+                assert str(e)=='changed'
+    print('replaced/grew/shrunk after read, before final checks: 3 blocked')
+    for rel,lim in LIMITS.items():
+        x=root/rel
+        x.parent.mkdir(parents=True,exist_ok=True)
+        with x.open('wb') as f: f.truncate(lim+1)
+        with patch.object(Path,'open',side_effect=AssertionError('oversized read')):
+            try:
+                read(root,rel)
+                raise AssertionError('unexpected acceptance')
+            except Blocked as e:
+                assert str(e)=='input-size'
+    print('over size limit by one byte',len(LIMITS),'blocked before read')
+
+# Two synthetic builds, same executable and programs. No approved ready SODB.
+def generation(seed):
+    p,c,items,_,_=make(programs, seed)
+    official=Release(digest(exe),digest(p.build),(),p)
+    return official,p.build,table(items),c
+generations=[generation(i) for i in (2409,2410)]
+assert generations[0][0].exe == generations[1][0].exe
+assert all(generations[0][j]!=generations[1][j] for j in range(4))
+with TemporaryDirectory() as scratch:
+    root=Path(scratch)
+    for name in (EXE, BUILD, LIB, CACHE):
+        (root/name).parent.mkdir(parents=True,exist_ok=True)
+    (root/EXE).write_bytes(exe)
+    counts=Counter()
+    for pi,mi,li,ci in product(range(2),repeat=4):
+        for rel,seq,n in ((BUILD,mi,1),(LIB,li,2),(CACHE,ci,3)):
+            (root/rel).write_bytes(generations[seq][n])
+        got=observed('clear',generations[pi][0])
+        want=('revision' if mi!=pi else 'loose-unapproved mapping' if li!=pi
+              else 'loose-cache revision' if ci!=pi else ('loose',64,16))
+        assert want==got,(want,got)
+        counts[got]+=1
+    print('2 releases / same EXE / 16 combinations:',dict(counts))
+    key=root/'outside-profile.dat'
+    key.write_bytes(b'one')
+    original=select(root,generations[1][0],'clear')
+    key.write_bytes(b'two')
+    assert select(root,generations[1][0],'clear') == original
+    print('intentional limit: alteration outside the five sources is not detected')
+PY
+
+matched outcomes 1296 blocked 1269
+approved [(('loose', 0, 15), 1), (('loose', 0, 16), 2), (('loose', 56, 16), 2), (('loose', 64, 15), 1), (('loose', 64, 16), 2), (('sodb', 0, 16), 7), (('sodb', 64, 16), 12)]
+read paths [('ASD/default.sodb', 36), ('Binaries/Win64/lab.exe', 288), ('Content/Lab.build', 96), ('Content/PipelineCaches/Windows/Lab_PCD3D_SM6.stable.upipelinecache', 12), ('Content/ShaderArchive-Lab-PCD3D_SM6.ushaderbytecode', 18)]
+independent scope, no profile, 3 sidecars, file symlink, hardlink, directory symlink OK
+mocked SDK counter lines LF/CRLF/CRCRLF 12 matched
+replaced/grew/shrunk after read, before final checks: 3 blocked
+over size limit by one byte 5 blocked before read
+2 releases / same EXE / 16 combinations: {('loose', 64, 16): 2, 'loose-cache revision': 2, 'loose-unapproved mapping': 4, 'revision': 8}
+intentional limit: alteration outside the five sources is not detected
+exit 0
+
+Önceki D ve U koşularının günlüklerindeki özetlerle karşılaştırma. Sadece metin, asd/ dizininde.
+PYTHONDONTWRITEBYTECODE=1 python - <<'PY'
+from pathlib import Path
+from itertools import product
+import re
+def files(path):
+    lines = Path('kanit', path).read_text(encoding='utf-8').splitlines()
+    rows = [s.split() for s in lines if s.startswith('FILE ')]
+    out = {name: (int(size), sha) for _,name,size,sha in rows}
+    assert len(rows) == len(out) and all(re.fullmatch('[0-9a-f]{64}',s) for n,s in out.values())
+    return out, lines
+assert __debug__
+d,_ = files('49630402903-D.txt')
+u,previous = files('49672621933-U.txt')
+v,current = files('49675312626-V.txt')
+labels = [f'd-{p}-{b}.sodb' for p in 'abr' for b in ('24','32','both')]
+yes = no = same_size = 0
+for prior,new in product(labels, repeat=2):
+    assert (d[prior][1] == v[new][1]) == (prior == new)
+    if prior == new:
+        assert d[prior] == v[new]
+        yes += 1
+    else:
+        no += 1
+        same_size += int(d[prior][0] == v[new][0])
+print('fixed D: matched',yes,'rejected other labels',no,'including same size',same_size)
+for name in ('all','missing','unknown','compute','capture-c'):
+    key='e-u-'+name+'.sodb'
+    print(key,'same SHA-256',u[key][1] == v[key][1],'bytes',u[key][0],v[key][0])
+for gpu in ('RDNA4','RDNA3','RDNA2'):
+    for data in (previous,current):
+        assert f'U AMD compute {gpu} keys=16 values=32 missing=0 extra=0' in data
+    for name in ('compute','capture-c'):
+        key=f'e-u-{name}-{gpu}.psdb'
+        print(key,'same SHA-256',u[key][1]==v[key][1],'bytes',u[key][0],v[key][0])
+
+from collections import defaultdict
+groups=defaultdict(list)
+for line in current:
+    if line.startswith('V CASE '):
+        case=line.split()[2]
+        source=None
+    if line.startswith('V APPROVED '):
+        source = line.split()[3].split('=')[1]
+    if line.startswith('V BUILD '):
+        assert source is not None
+        gpu=line.split()[2]
+        fields=dict(x.split('=') for x in line.split()[3:])
+        n=int(fields['inputs'])
+        assert f'V MATCH {case} {gpu} sodb={n} keys={n} values={n*2}' in current
+        groups[(gpu,source)].append((case,fields['sha256'],int(fields['bytes'])))
+assert len(groups)==12 and sum(map(len,groups.values()))==24
+for (gpu,src),entries in groups.items():
+    if len(entries)==1:
+        continue
+    tags,hashes,sizes=zip(*entries)
+    assert len(set(hashes))==len(hashes)
+    print(gpu,src[:12],','.join(tags),'distinct PSDB digests',len(set(hashes)),'bytes',sizes)
+PY
+
+fixed D: matched 9 rejected other labels 72 including same size 32
+e-u-all.sodb same SHA-256 False bytes 704512 700416
+e-u-missing.sodb same SHA-256 False bytes 684032 679936
+e-u-unknown.sodb same SHA-256 False bytes 696320 696320
+e-u-compute.sodb same SHA-256 False bytes 507904 503808
+e-u-capture-c.sodb same SHA-256 True bytes 520192 520192
+e-u-compute-RDNA4.psdb same SHA-256 False bytes 118784 118784
+e-u-capture-c-RDNA4.psdb same SHA-256 False bytes 131072 131072
+e-u-compute-RDNA3.psdb same SHA-256 False bytes 118784 118784
+e-u-capture-c-RDNA3.psdb same SHA-256 False bytes 131072 131072
+e-u-compute-RDNA2.psdb same SHA-256 False bytes 118784 118784
+e-u-capture-c-RDNA2.psdb same SHA-256 False bytes 131072 131072
+RDNA4 36076eafd1ab ready,loose,priority,more-complete distinct PSDB digests 4 bytes (667648, 675840, 671744, 675840)
+RDNA3 36076eafd1ab ready,loose,priority,more-complete distinct PSDB digests 4 bytes (667648, 663552, 671744, 671744)
+RDNA2 36076eafd1ab ready,loose,priority,more-complete distinct PSDB digests 4 bytes (835584, 835584, 827392, 831488)
+RDNA4 bbbe33b136ed no-cache,compute-file distinct PSDB digests 2 bytes (118784, 118784)
+RDNA3 bbbe33b136ed no-cache,compute-file distinct PSDB digests 2 bytes (118784, 118784)
+RDNA2 bbbe33b136ed no-cache,compute-file distinct PSDB digests 2 bytes (118784, 118784)
+exit 0
