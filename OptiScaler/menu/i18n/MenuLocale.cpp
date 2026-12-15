@@ -169,7 +169,12 @@ const Table* BuildTable(const char* code)
 {
     auto table = new Table();
     table->code = code;
-    table->items.reserve(Tables::KeyCount());
+    // Labels generated from MochizukiRenoKeys.inc and runtime messages are outside the menu
+    // extractor. Register English IDs in every locale, exactly as for the extracted table below.
+    static constexpr Tables::Entry runtime[] = {
+#include "tr_runtime.inl"
+    };
+    table->items.reserve(Tables::KeyCount() + std::size(runtime));
 
     const auto add = [table](const char* key, const char* text)
     {
@@ -192,6 +197,9 @@ const Table* BuildTable(const char* code)
                 add(entries[i].key, entries[i].text);
         }
     }
+
+    for (const auto& entry : runtime)
+        add(entry.key, table->code == "tr" && TranslationIsSafe(entry.key, entry.text) ? entry.text : entry.key);
 
     return table;
 }
@@ -506,5 +514,71 @@ const char* Label(const char* english)
     out += label.substr(ownId ? id : 0);
 
     return out.c_str();
+}
+
+// Match only display messages produced by the NR/FG backends. Do not localize the values the
+// render paths compare, nor change filenames, error codes or numbers supplied by the runtime.
+std::string StatusText(std::string_view english)
+{
+    if (std::string_view(ActiveCode()) != "tr")
+        return std::string(english);
+
+    const auto display = [](std::string_view text) -> std::string
+    {
+        if (const char* tr = TextOrNull(text))
+            return tr;
+        return std::string(text);
+    };
+
+    std::string out(english);
+    const auto replace = [&out](std::string_view from, std::string_view to)
+    {
+        if (const size_t at = out.find(from); at != std::string::npos)
+            out.replace(at, from.size(), to);
+    };
+    if (english.starts_with("NR without upscaling"))
+    {
+        const size_t at = english.find(": ");
+        out.resize(at == english.npos ? english.size() : at);
+        replace("NR without upscaling", "Yükseltmesiz NR");
+        replace("F5 motion", "F5 hareketi");
+        replace("F5 warming up", "F5 hazırlanıyor");
+        replace("Optical Flow warming up", "Optik akış hazırlanıyor");
+        replace("synthetic guides; Optical Flow unavailable", "yapay kılavuzlar, optik akış kullanılamıyor");
+        replace(", synthetic depth", ", yapay derinlik");
+        replace(", real depth", ", gerçek derinlik");
+        replace(", scene reset", ", sahne sıfırlandı");
+        replace(", stabilized", ", sabitlenmiş");
+        return at == english.npos ? out : out + ": " + display(english.substr(at + 2));
+    }
+    if (english.starts_with("mochizuki ") && english.find(" (model ") != english.npos)
+    {
+        replace(" passes)", " geçiş)");
+        replace(" pass)", " geçiş)");
+        replace(" (dynamic resolution, frame ", " (dinamik çözünürlük, kare ");
+        replace(", network ", ", ağ ");
+        replace(" frames", " kare");
+        return out;
+    }
+
+    constexpr std::string_view vk = "Vulkan: ";
+    const bool vulkan = english.starts_with(vk);
+    const std::string_view fg = vulkan ? english.substr(vk.size()) : english;
+    if (fg.starts_with("running at "))
+    {
+        replace("running at ", "çalışıyor, ");
+        replace(", preset ", ", ön ayar ");
+        return out;
+    }
+    if (fg.starts_with("building pipelines for "))
+    {
+        replace("building pipelines for ", "işlem hatları hazırlanıyor, ");
+        replace(" (first run: a few seconds)", " (ilk çalıştırmada birkaç saniye)");
+        return out;
+    }
+    constexpr std::string_view off = "not running: ";
+    if (fg.starts_with(off))
+        return std::string(vulkan ? vk : "") + "çalışmıyor: " + display(fg.substr(off.size()));
+    return display(english);
 }
 } // namespace MenuLocale

@@ -50,4 +50,7 @@ const char* TextOrNull(std::string_view english);
 // For a widget: the translated display text with an ID that is the same in every language.
 // The pointer is good until 16 more calls of Label with a ##id in them.
 const char* Label(const char* english);
+
+// Translate the visible backend state only. Keep the original for comparisons and logs.
+std::string StatusText(std::string_view english);
 } // namespace MenuLocale

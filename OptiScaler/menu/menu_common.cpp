@@ -2684,8 +2684,8 @@ void MenuCommon::RenderNrCompareTags()
 
     // The left side is the untouched frame unless swapped -- matching the shader's
     // showOriginal = (uv.x < split) != swap.
-    const char* leftText = swap ? "DLSS NR : ON" : "DLSS NR : OFF";
-    const char* rightText = swap ? "DLSS NR : OFF" : "DLSS NR : ON";
+    const char* leftText = MenuLocale::Text(swap ? "DLSS NR : ON" : "DLSS NR : OFF");
+    const char* rightText = MenuLocale::Text(swap ? "DLSS NR : OFF" : "DLSS NR : ON");
 
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     ImFont* font = ImGui::GetFont();
@@ -2957,12 +2957,14 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             else if (activeNvngxFg == FGNvngxReplacement::OpenFG)
             {
                 fgText = fakeFramesCount > 0 && !Nvngx_OpenFG::Generating()
-                             ? std::string(" (OpenFG not running)")
+                             ? std::string(MenuLocale::Text(" (OpenFG not running)"))
                              : formatFg("OpenFG", Nvngx_FG::getMaxFakeFramesCount());
             }
             else if (state.GameDlssgBlocksOwnFG())
             {
-                fgText = state.GameDlssgGenerating() ? std::format(" (Game DLSS-FG x{})", state.dlssgLastSetFrames + 1)
+                const auto multiplier = state.dlssgLastSetFrames + 1;
+                fgText = state.GameDlssgGenerating() ? std::vformat(MenuLocale::Text(" (Game DLSS-FG x{})"),
+                                                                      std::make_format_args(multiplier))
                                                      : std::string(MenuLocale::Text(" (Game DLSS-FG off)"));
             }
             else if (state.activeFgOutput == FGOutput::DLSSG && fg)
@@ -3590,7 +3592,7 @@ void MenuCommon::RenderUpscalerPicker(RenderMenuContext& ctx)
     if (rrOnAmd && !openNrRrOffered)
     {
         ImGui::Spacing();
-        ImGui::TextDisabled("OpenRR: %s", openNrRrReason.c_str());
+        ImGui::TextDisabled("OpenRR: %s", MenuLocale::StatusText(openNrRrReason).c_str());
     }
 
     if (state.api == DX12 && !usesRr && primaryGpu.vendorId != VendorId::Nvidia && currentBackend != Upscaler::OpenSr)
@@ -3598,7 +3600,7 @@ void MenuCommon::RenderUpscalerPicker(RenderMenuContext& ctx)
         if (std::string openSrReason; !OpenSrOffered(&openSrReason))
         {
             ImGui::Spacing();
-            ImGui::TextDisabled("OpenSR: %s", openSrReason.c_str());
+            ImGui::TextDisabled("OpenSR: %s", MenuLocale::StatusText(openSrReason).c_str());
         }
     }
 
@@ -4022,7 +4024,7 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
             }
 
             if (const auto nrStatus = OpenNrRr::DenoisedNrStatus(); !nrStatus.empty())
-                ImGui::TextWrapped("NR: %s", nrStatus.c_str());
+                ImGui::TextWrapped("NR: %s", MenuLocale::StatusText(nrStatus).c_str());
 
             if (OnrRrInfo info {}; OpenNrRr::Info(info))
             {
@@ -4845,7 +4847,7 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
 
                                     StreamlineHooks::getRRPreferredTagFormat(signal),
 
-                                    preferredFormat ? "match" : "different");
+                                    MenuLocale::Text(preferredFormat ? "match" : "different"));
                             }
                         }
 
@@ -7009,9 +7011,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             ImGui::EndDisabled();
 
             if (const auto status = OpenFG::Status(); status.starts_with("not running"))
-                ImGui::TextColored(StatusError(), "OpenFG %s", status.c_str());
+                ImGui::TextColored(StatusError(), "OpenFG %s", MenuLocale::StatusText(status).c_str());
             else
-                ImGui::Text("OpenFG: %s", status.c_str());
+                ImGui::Text("OpenFG: %s", MenuLocale::StatusText(status).c_str());
             float realMs = 0.0f, generatedMs = 0.0f;
             uint32_t count = 0;
             OpenFG::Timings(realMs, generatedMs, count);
@@ -7099,7 +7101,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 }
                 else
                 {
-                    const char* version = mfg.SnippetVersion.empty() ? "version unknown" : mfg.SnippetVersion.c_str();
+                    const char* version = mfg.SnippetVersion.empty() ? MenuLocale::Text("version unknown") : mfg.SnippetVersion.c_str();
 
                     if (mfg.AdvertiseMatched && mfg.ValidateMatched)
                         ImGui::TextColored(good, "nvngx_dlssg %s: both gates patched.", version);
@@ -7107,8 +7109,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                         ImGui::TextColored(bad,
                                            "nvngx_dlssg %s: not recognised (advertise %s, validate %s)."
                                            " Report this version.",
-                                           version, mfg.AdvertiseMatched ? "ok" : "no",
-                                           mfg.ValidateMatched ? "ok" : "no");
+                                           version, MenuLocale::Text(mfg.AdvertiseMatched ? "ok" : "no"),
+                                           MenuLocale::Text(mfg.ValidateMatched ? "ok" : "no"));
 
                     if (mfg.KernelsRewritten > 0)
                         ImGui::TextColored(good, "%u kernel containers run the Blackwell image.", mfg.KernelsRewritten);
@@ -7858,7 +7860,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             // Dynamic MFG's 1X keeps FG running with no generated frames
             const auto count = fgOutput->GetInterpolatedFrameCount();
             const auto color = count > 0 ? ImVec4(0.f, 1.f, 0.25f, 1.f) : ImVec4(1.0f, 0.647f, 0.0f, 1.f);
-            ImGui::TextColored(toneMapColor(color), std::format("ON {}x", count + 1).c_str());
+            ImGui::TextColored(toneMapColor(color), std::format("{} {}x", MenuLocale::Text("ON"), count + 1).c_str());
 
             if (dynamicMFG)
             {
@@ -8106,7 +8108,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                                    : state.dlssgDetectedInterpolationCount;
             count > 0)
         {
-            ImGui::TextColored(toneMapColor(ImVec4(0.f, 1.f, 0.25f, 1.f)), std::format("ON {}x", count + 1).c_str());
+            ImGui::TextColored(toneMapColor(ImVec4(0.f, 1.f, 0.25f, 1.f)), std::format("{} {}x", MenuLocale::Text("ON"), count + 1).c_str());
         }
         else
         {
@@ -8792,7 +8794,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                 if (auto count = state.dlssgDetectedInterpolationCount; count > 0)
                 {
                     ImGui::TextColored(toneMapColor(ImVec4(0.f, 1.f, 0.25f, 1.f)),
-                                       std::format("ON {}x", count + 1).c_str());
+                                       std::format("{} {}x", MenuLocale::Text("ON"), count + 1).c_str());
                 }
                 else
                 {
@@ -9986,7 +9988,7 @@ void MenuCommon::RenderOutputScalingSettings(RenderMenuContext& ctx)
         if (currentFeature != nullptr && !currentFeature->IsFrozen())
         {
             ImGui::Text("Output Scaling is %s, Target Res: %dx%d (%.2f)\nJitter Count: %d",
-                        config->OutputScalingEnabled.value_or_default() ? "ENABLED" : "DISABLED",
+                        MenuLocale::Text(config->OutputScalingEnabled.value_or_default() ? "ENABLED" : "DISABLED"),
                         (uint32_t) (currentFeature->DisplayWidth() * _ssRatio),
                         (uint32_t) (currentFeature->DisplayHeight() * _ssRatio),
                         ((float) currentFeature->DisplayWidth() * _ssRatio) / (float) currentFeature->RenderWidth(),
@@ -12750,7 +12752,7 @@ void MenuCommon::RenderHudlessResourcesWindow(RenderMenuContext& ctx, ImGuiWindo
                     ImGui::Text("%08x, %s->%s, Count: %llu, %s", (size_t) it->first,
                                 GetSourceString(it->second.captureInfo & 0xFF).c_str(),
                                 GetDispatchString(it->second.captureInfo & 0xFF00).c_str(), it->second.usageCount,
-                                it->second.enabled ? "Active" : "Passive");
+                                MenuLocale::Text(it->second.enabled ? "Active" : "Passive"));
 
                     ImGui::TableSetColumnIndex(1);
 

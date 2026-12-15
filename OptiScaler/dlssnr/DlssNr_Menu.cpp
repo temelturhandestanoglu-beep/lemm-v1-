@@ -1285,10 +1285,10 @@ void RenderMenu(Config* config, float menuResScale)
             if (auto section = ScopedCollapsingHeader("Info##mzsection"); section.IsHeaderOpen())
             {
                 ScopedIndent indent {};
-                ImGui::TextWrapped("%s", DlssNr::AmdBridge::Status().c_str());
+                ImGui::TextWrapped("%s", MenuLocale::StatusText(DlssNr::AmdBridge::Status()).c_str());
                 VulkanSeamLine();
                 if (const auto runtimeStatus = DlssNr::AmdBridge::RuntimeStatus(); !runtimeStatus.empty())
-                    ImGui::TextWrapped("%s", runtimeStatus.c_str());
+                    ImGui::TextWrapped("%s", MenuLocale::StatusText(runtimeStatus).c_str());
                 if (MochizukiNrInfo info {}; DlssNr::Backend::MochizukiBackend::MochizukiInfo(info))
                 {
                     if (info.building)
@@ -1467,11 +1467,11 @@ void RenderMenu(Config* config, float menuResScale)
             // a frozen frame) -- it only outputs the clean frame. So the cost is real, and saying so
             // stops the reading looking like a bug. Enable NR off is what zeroes it.
             const char* runSuffix =
-                !config->DlssNrApplyModel.value_or_default() ? "  (model running, edit hidden)" : "";
+                !config->DlssNrApplyModel.value_or_default() ? MenuLocale::Text("  (model running, edit hidden)") : "";
 
             if (ms.has_value())
                 ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.5f, 1.0f), "Running%s - %.2f ms per frame%s",
-                                   vulkan ? " natively on Vulkan" : "", ms.value(), runSuffix);
+                                   vulkan ? MenuLocale::Text(" natively on Vulkan") : "", ms.value(), runSuffix);
             else if (vulkan)
                 // Measured but not yet read: the first few frames are still in the query ring.
                 ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.5f, 1.0f), "Running natively on Vulkan - %llu frames%s",
@@ -2104,7 +2104,7 @@ void RenderMenu(Config* config, float menuResScale)
                         const float trim = std::clamp(config->DlssNrWhitePointTrim.value_or_default(), 0.25f, 4.0f);
                         ImGui::TextColored(
                             ImVec4(0.45f, 0.8f, 0.45f, 1.0f), "Game exposure %.4f  ->  white point %.2f%s", ex.exposure,
-                            ex.preExposure / ex.exposure * trim, ex.offeredNow ? "" : "  (held: absent this frame)");
+                            ex.preExposure / ex.exposure * trim, ex.offeredNow ? "" : MenuLocale::Text("  (held: absent this frame)"));
                     }
                     else
                         ImGui::TextDisabled("Reading the exposure...");
@@ -2563,7 +2563,7 @@ void RenderMenu(Config* config, float menuResScale)
                                 ImGui::TextColored(c.moves ? ImVec4(0.45f, 0.8f, 0.45f, 1.0f)
                                                            : ImVec4(0.6f, 0.6f, 0.6f, 1.0f),
                                                    "%zu. %s = %.5f  (seen %.5f..%.5f) %s", i + 1, c.shape.c_str(),
-                                                   c.latest, c.lowest, c.highest, c.moves ? "MOVES" : "flat so far");
+                                                   c.latest, c.lowest, c.highest, MenuLocale::Text(c.moves ? "MOVES" : "flat so far"));
                             }
 
                             ImGui::TextDisabled("Walk from shade into daylight. A real exposure moves.");

@@ -1,0 +1,115 @@
+"""Check Turkish macro-generated menu text and run the real lookup/format code without Win32 or a GPU."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from run import CXX, cut
+
+root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(root / 'tools/i18n'))
+import i18n
+
+main = i18n.read_table('tr')
+extra = i18n.read_table('tr_runtime')
+src = (root / 'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc').read_text(encoding='utf-8')
+reno = {key for key, _, stack in i18n.literals(src) if key and any(s.startswith('MZR_') for s in stack)}
+assert len(reno) >= 163
+missing = sorted(reno - main.keys() - extra.keys())
+assert not missing, f'{len(missing)} missing RenoDX strings, e.g. {missing[:4]}'
+assert not set(main).intersection(extra)
+for key, text in {**main, **extra}.items():
+    assert text.strip() and not i18n.problems(key, text), (key, text, i18n.problems(key, text))
+for key in reno | {'Upscaler', 'Paper white', 'Floor Filter', 'Frame Reuse mode', 'Preset', 'ON', 'OFF',
+                   'Running.%s', 'Search...', 'Stabilizer', 'DLSS NR : OFF', 'Foveated NR (experimental)'}:
+    assert {**main, **extra}[key] != key, key
+
+cpp = (i18n.I18N / 'MenuLocale.cpp').read_text(encoding='utf-8')
+# Same production lookup/validation. Only Win32 fonts, other locales and the hash-map dependency are omitted.
+program = r'''
+#include <atomic>
+#include <cassert>
+#include <cstdarg>
+#include <cstring>
+#include <deque>
+#include <iostream>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#include "MenuLocale.h"
+namespace MenuLocale {
+namespace Tables {
+struct Entry { const char *key; const char *text; };
+static constexpr const char* keys[] = {
+#include "keys.inl"
+};
+static constexpr Entry turkish[] = {
+#include "tr.inl"
+};
+size_t KeyCount() { return std::size(keys); }
+const char* Key(size_t i) { return keys[i]; }
+const Entry* Find(const char* code, size_t& count) {
+    if (std::strcmp(code,"tr") != 0) return nullptr;
+    count=std::size(turkish);
+    return turkish;
+}
+}
+''' + cut(cpp, 'bool TranslationIsSafe(', 'int LanguageCount()') + r'''
+'''  # The format scanner comes before TranslationIsSafe in the production source.
+scanner = cut(cpp, 'template <typename Out>', 'struct Item')
+program = program.replace('bool TranslationIsSafe(', scanner + 'bool TranslationIsSafe(', 1)
+program += cut(cpp, 'struct Item', 'std::string FontsFolder()').replace(
+    'ankerl::unordered_dense::map', 'std::unordered_map')
+program += cut(cpp, 'const char* ActiveCode()', '} // namespace MenuLocale')
+program += r'''
+}
+int main() {
+    using namespace MenuLocale;
+    const auto* en = BuildTable("en");
+    const auto* tr = BuildTable("tr");
+    active = tr;
+    const auto check = [](const auto& entries) {
+        for (const auto& [key, translated] : entries) {
+            assert(TranslationIsSafe(key, translated));
+            assert(std::string(Text(key)) == translated);
+            assert(std::string(Label(key)) == std::string(translated) + "###" + key);
+        }
+    };
+    constexpr Tables::Entry extra[] = {
+#include "tr_runtime.inl"
+    };
+    check(Tables::turkish);
+    check(extra);
+    assert(std::string(Label("Shadows##x")) == "Gölgeler###Shadows##x");
+    assert(std::string(Label("Shadows###x")) == "Gölgeler###x");
+    assert(std::string(Label("##internal")) == "##internal");
+    assert(std::string(Format("FSR %s##%d")) == "FSR %s##%d");
+    assert(Printf("Running.%s", "") == "Çalışıyor.");
+    assert(std::string(Text("MochizukiRenoIntensity")) == "MochizukiRenoIntensity");
+    const std::string status = "NR without upscaling (F5 motion, synthetic depth, scene reset, stabilized): mochizuki: running";
+    const std::string stats = "mochizuki 1708x960 (model 1708x960, 2 passes) (dynamic resolution, frame 1705x960), network 4.06 ms (p95 4.18), 46750 frames";
+    assert(StatusText(status) == "Yükseltmesiz NR (F5 hareketi, yapay derinlik, sahne sıfırlandı, sabitlenmiş): mochizuki: çalışıyor");
+    assert(StatusText(stats) == "mochizuki 1708x960 (model 1708x960, 2 geçiş) (dinamik çözünürlük, kare 1705x960), ağ 4.06 ms (p95 4.18), 46750 kare");
+    assert(StatusText("running at 1920x1080, preset A") == "çalışıyor, 1920x1080, ön ayar A");
+    assert(StatusText("mochizuki: unknown error 0x21") == "mochizuki: unknown error 0x21");
+    assert(StatusText("D:/games/%s/frames") == "D:/games/%s/frames");
+    active = en;
+    assert(StatusText(stats) == stats && StatusText(status) == status);
+    assert(std::string(Text("Shadows")) == "Shadows");
+    assert(std::string(Label("Shadows##x")) == "Shadows###Shadows##x");
+    active = nullptr;
+    delete en;
+    delete tr;
+    std::cout << "PASS " << std::size(Tables::turkish) << " base and " << std::size(extra)
+              << " extra Turkish display strings, IDs, formats, runtime statuses and English fallback\n";
+}
+'''
+with tempfile.TemporaryDirectory() as d:
+    base = Path(d)
+    path = base / 'menu.cpp'
+    path.write_text(program, encoding='utf-8')
+    exe = base / 'menu'
+    subprocess.run([*CXX, '-no-pie', '-Werror', '-I', str(i18n.I18N), str(path), '-o', str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+print(f'PASS {len(reno)} unique RenoDX macro labels and help strings')
