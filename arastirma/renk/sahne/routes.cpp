@@ -17,6 +17,12 @@ int main()
                     const bool canLag = (bits & 48) == 48 && (mode == 0 || mode >= 3) && !(passes && method == 4);
                     if (path.Allowed() != (target && !canLag))
                         return 1;
+                    float tone = 0.75f, colour = 0.5f;
+                    bool halo = true;
+                    path.CheckReference(tone, colour, halo);
+                    const bool skip = target && canLag;
+                    if (tone != (skip ? 0.f : 0.75f) || colour != (skip ? 0.f : 0.5f) || halo == skip)
+                        return 2;
                     ++cases;
                     allowed += path.Allowed();
                 }

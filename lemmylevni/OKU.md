@@ -99,7 +99,7 @@ Insert menüsünde gelişmiş görünüm: NR → DLSS Neural Rendering → Model
 - **Sahneye göre siyah seviyesini koru (deneysel):** NR'den sonra açılan ya da kararan düz, koyu alanları kaynağa doğru düzeltir. Sınır 5 tondur. 3×3 alandaki ortalama kayma 12 tonu geçerse komşu renkler de hesaba katılır.
 - **Parlak bölgeleri ve renkleri geri kazan (deneysel):** Parlaklık kaybı düşükken düzeltme en fazla 10 seviyedir. Düz ve parlak bölgelerde yerel kayıp 24 seviyeyi aşarsa üst sınır kademeli olarak 26 seviyeye çıkar. Renk düzeltmesinin üst sınırı 7 seviyedir.
 
-Ton veya renk kayması görürseniz önce yalnız ilgili sadakat ayarını kullanın. Sadece koyu veya parlak bölgelerde sorun varsa ilgili sahne ayarını seçin. Sahne ayarları yükseltme, gecikmeli kare kullanımı ve uygun olmayan renk kodlaması sırasında atlanır.
+Ton veya renk kayması görürseniz önce yalnız ilgili sadakat ayarını kullanın. Sadece koyu veya parlak bölgelerde sorun varsa ilgili sahne ayarını seçin. Sahne ayarları yükseltme, gecikmeli kare kullanımı ve uygun olmayan renk kodlaması sırasında atlanır. Yükseltmesiz 8 bit SDR yolunda çift yönlü kare yeniden kullanımı eski bir görüntü döndürebiliyorsa ton, renk ve hale düzeltmeleri de o karede atlanır. Kayıtlı seçimleriniz değişmez.
 
 ### Kare üretimi (XeFG)
 
