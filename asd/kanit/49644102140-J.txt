@@ -1,0 +1,1230 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49644102140
+commit e255c01511c5f14b05f338a1f0c49bc01bbe6e92
+ASD · Windows CI. Zaman damgaları, renk kodları, iş akışının çevre değişkenleri, boş satırlar ve runner bakım adımları çıkarıldı. A–I deneyleri tam CI günlüğünde.
+##[group]Operating System
+Microsoft Windows Server 2025
+10.0.26100
+Datacenter
+##[endgroup]
+##[group]Runner Image
+Image: windows-2025-vs2026
+Version: 20261213.340.1
+Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+Get-CimInstance Win32_Processor | Format-List Name
+Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,BuildNumber
+Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion
+New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\asd" | Out-Null
+Set-Location "$env:RUNNER_TEMP\asd"
+python -u "$env:GITHUB_WORKSPACE\asd\packages.py"
+##[endgroup]
+Name : AMD EPYC 9V74 80-Core Processor
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+Windows-2025Server-10.0.26100-SP0 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+build/native/bin/x64/D3D12Core.dll 156098a8827828f378fc62d1a148b44cd062429e7dec14f109540f7b5b2048df
+LICENSE-CODE.txt 903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c
+LICENSE.txt c30b054818f141f016901bbb6260069bed3bdb0ee30bbad52f389258ec1a50af
+build/native/bin/x64/d3d12SDKLayers.dll c88965578df1e99c12beb178c77aee0c0359c85f0f50e506cb08afe12ec10cdd
+build/native/bin/x64/D3D12StateObjectCompiler.dll adf712dbc25bedd5340a7ac03d984296b212520b6e4a56c866fa8587bec76f70
+build/native/bin/x64/D3D12StateObjectCompiler.exe 71bf5c893d4fd06bbd66c4a20b38af3568ef2aabcb6ec9e7cc243d02c8978f8b
+build/native/bin/x64/d3dconfig.exe 552551566935a0fe9494207836c3e2ffaf576fcb085e85362b216851d08d03a1
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+LICENSE.txt 9d07d84589e64d6261c7ac8dcec914c913c2d5ca3c1d373de1f2db476a7046ad
+build/native/bin/x64/amdxc_compiler.dll 82a67041146748747bce7e4872b5b0b6ecf7896a20ce8e5b2191c204cc31791a
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+LICENSE.txt 9d07d84589e64d6261c7ac8dcec914c913c2d5ca3c1d373de1f2db476a7046ad
+build/native/bin/x64/amdxc_compiler.dll 711dadcd2fddc78cb4a5b518ee07e73d403a74d0f4c8ec3916ab16c432203bfd
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --adapters
+Available Adapters for replay by Index:
+0:
+	Description: Microsoft Basic Render Driver
+	Adapter GUID: {71BD8DFD-F413-11F1-8AB9-806E6F6E6963}
+	D3D12 UserMode Driver:
+		D3D12 Supported: <Supported>
+		Version: <Not Found>
+		Name: <Not Found>
+		NameWow: <Not Found>
+		Compiler: <Not Found>
+		CompilerWow: <Not Found>
+	ABI Support:
+		Feature Supported: <Not Supported>
+		Adapter Family:
+		MinimumABISupportVersion: 0
+		MaximumABISupportVersion: 0
+		CompilerVersion: 0.0.0.0
+		ApplicationProfileVersion:  Application Desc was not provided.
+1:
+	Description: Microsoft Basic Render Driver
+	Adapter GUID: {71BD8DEF-F413-11F1-8AB9-806E6F6E6963}
+	D3D12 UserMode Driver:
+		D3D12 Supported: <Supported>
+		Version: <Not Found>
+		Name: <Not Found>
+		NameWow: <Not Found>
+		Compiler: <Not Found>
+		CompilerWow: <Not Found>
+	ABI Support:
+		Feature Supported: <Not Supported>
+		Adapter Family:
+		MinimumABISupportVersion: 0
+		MaximumABISupportVersion: 0
+		CompilerVersion: 0.0.0.0
+		ApplicationProfileVersion:  Application Desc was not provided.
+rc=0 seconds=0.1291
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll
+Available Adapter Families for compile by Index:
+0:
+	Adapter Family: AMD_NAVI31:gfx1100
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+1:
+	Adapter Family: AMD_NAVI32:gfx1101
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+2:
+	Adapter Family: AMD_NAVI33:gfx1102
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+3:
+	Adapter Family: AMD_STRIX1:gfx1150
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+4:
+	Adapter Family: AMD_PHOENIX1:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+5:
+	Adapter Family: AMD_PHOENIX2:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+6:
+	Adapter Family: AMD_HAWKPOINT1:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+7:
+	Adapter Family: AMD_HAWKPOINT2:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+8:
+	Adapter Family: AMD_STRIX_HALO:gfx1151
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+9:
+	Adapter Family: AMD_KRACKAN1:gfx1152
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+10:
+	Adapter Family: AMD_KRACKAN2:gfx1153
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+11:
+	Adapter Family: AMD_NAVI44:gfx1200
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+12:
+	Adapter Family: AMD_NAVI48:gfx1201
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+13:
+	Adapter Family: AMD_GORGON_POINT1:gfx1150
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+14:
+	Adapter Family: AMD_GORGON_POINT2:gfx1152
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+15:
+	Adapter Family: AMD_GORGON_HALO:gfx1151
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+rc=0 seconds=0.1151
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll
+Available Adapter Families for compile by Index:
+0:
+	Adapter Family: AMD_NAVI10:gfx1010
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+1:
+	Adapter Family: AMD_NAVI12:gfx1011
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+2:
+	Adapter Family: AMD_NAVI14:gfx1012
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+3:
+	Adapter Family: AMD_NAVI21:gfx1030
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+4:
+	Adapter Family: AMD_NAVI22:gfx1031
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+5:
+	Adapter Family: AMD_NAVI23:gfx1032
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+6:
+	Adapter Family: AMD_NAVI24:gfx1034
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+7:
+	Adapter Family: AMD_VANGOGH:gfx1033
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+rc=0 seconds=0.0708
+##[group]Run call asd\build.cmd p10
+call asd\build.cmd p10
+##[endgroup]
+D:\a\lemm-v1-\lemm-v1->setlocal
+D:\a\lemm-v1-\lemm-v1->set "VSWHERE=C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+D:\a\lemm-v1-\lemm-v1->for /F "delims=" %i in ('"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do set "VS=%i"
+D:\a\lemm-v1-\lemm-v1->set "VS=C:\Program Files\Microsoft Visual Studio\18\Enterprise"
+D:\a\lemm-v1-\lemm-v1->if not defined VS exit /b 1
+D:\a\lemm-v1-\lemm-v1->call "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37032 for x64
+Copyright (C) Microsoft Corporation.  All rights reserved.
+lab.cpp
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(116): warning C4324: '`anonymous-namespace'::Stream::add::Item': structure was padded due to alignment specifier
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(116): note: the template instantiation context (the oldest one first) is
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(143): note: see reference to function template instantiation or specialization 'void `anonymous-namespace'::Stream::add<D3D12_BLEND_DESC>(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE,const T &)' being compiled
+        with
+        [
+            T=D3D12_BLEND_DESC
+        ]
+Microsoft (R) Incremental Linker Version 14.52.37032.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+/out:lab.exe
+lab.obj
+   Creating library lab.lib and object lab.exp
+##[group]Run Set-Location "$env:RUNNER_TEMP\asd"
+Set-Location "$env:RUNNER_TEMP\asd"
+python -u "$env:GITHUB_WORKSPACE\asd\phase10_recovery.py"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+python -u "$env:GITHUB_WORKSPACE\asd\phase10.py"
+##[endgroup]
+J MOCK normal remove_attempts 9 remaining 0
+J MOCK add-A remove_attempts 1 remaining 0
+J MOCK read-A remove_attempts 1 remaining 0
+J MOCK runtime-A remove_attempts 1 remaining 0
+J MOCK unaware-A remove_attempts 1 remaining 0
+J MOCK plain-B remove_attempts 1 remaining 0
+J MOCK control-B remove_attempts 1 remaining 0
+J MOCK put0-A remove_attempts 1 remaining 0
+J MOCK scan-A remove_attempts 1 remaining 0
+J MOCK remove-b-A remove_attempts 2 remaining 0
+J MOCK final-remove remove_attempts 10 remaining 0
+J MOCK other-put0-A remove_attempts 9 remaining 0
+J MOCK other-read-A remove_attempts 9 remaining 0
+J START
+J SHA256 {'c-full.sodb': 'a763e8d8d7d55905ffa49bcbfe0f1180ee48b5e7f0f9369ef33a8e012bfb23d4', 'c-full-RDNA4.psdb': '3e99c7dfa0ba22de7eb70d5602a2d69f2249cf7315d26612a2551e09eaa17095', 'c-full-RDNA3.psdb': 'cb1dd4e3901b4fa4803e2d08a7edf672f0ea83a2a03710e0c27b8c26313a61ff', 'c-full-RDNA2.psdb': 'dfb6406cba4f430bb755c0b2ed529a82a2832f32fe7af38c29e4328e13d362ca', 'c-single.sodb': '4bd06c7181f4a33f1d77db4346344326b006446ba18e1545cfdb13aabad0a541', 'c-single-RDNA4.psdb': 'ac8dbf49bec409a9ab91083031c601af8f5b92c842e6eaa1b9df3347a4933484', 'c-single-RDNA3.psdb': '6bd8671ea2ca4814af605531fa42ce4762c226bb70ed9f802621bb7221613e4c', 'c-single-RDNA2.psdb': '78ad1fada375f46645648a04ac18a2e154697a61066f7951ab973fd917d7c033'}
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.1528
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j control
+J API Identity hr=0x00000000
+J API SetIdentity hr=0x00000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+J API DeviceStatistics hr=0x00000000
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=before registered=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=after registered=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+J WARP identity=1 delta=128 unknown=128 default_before=0 default_after=0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API Device hr=0x80004005
+J LOOKUP via=Device own=0 identity=1 explorer=0 found=0
+J API CreateDXGIFactory2 hr=0x00000000
+J API DXGIByLuid hr=0x00000000
+J API DXGI.GetDesc1 hr=0x00000000
+J API DXGI hr=0x80070002
+J LOOKUP via=DXGI own=0 identity=1 explorer=0 found=0
+J API DXCoreFactory hr=0x00000000
+J API DXCoreByLuid hr=0x00000000
+J API DXCore hr=0x80070002
+J LOOKUP via=DXCore own=0 identity=1 explorer=0 found=0
+rc=0 seconds=0.2028
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j plain
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+J API DeviceStatistics hr=0x00000000
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=before registered=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=after registered=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+J WARP identity=0 delta=128 unknown=128 default_before=0 default_after=0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API Device hr=0x80004005
+J LOOKUP via=Device own=0 identity=0 explorer=0 found=0
+J API CreateDXGIFactory2 hr=0x00000000
+J API DXGIByLuid hr=0x00000000
+J API DXGI.GetDesc1 hr=0x00000000
+J API DXGI hr=0x80070002
+J LOOKUP via=DXGI own=0 identity=0 explorer=0 found=0
+J API DXCoreFactory hr=0x00000000
+J API DXCoreByLuid hr=0x00000000
+J API DXCore hr=0x80070002
+J LOOKUP via=DXCore own=0 identity=0 explorer=0 found=0
+rc=0 seconds=0.1066
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0810
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+rc=0 seconds=0.0363
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j runtime
+J API Identity hr=0x00000000
+J API SetIdentity hr=0x00000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+J API DeviceStatistics hr=0x00000000
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=before registered=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=after registered=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+J WARP identity=1 delta=128 unknown=128 default_before=0 default_after=0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API Device hr=0x80004005
+J LOOKUP via=Device own=1 identity=1 explorer=0 found=0
+J API CreateDXGIFactory2 hr=0x00000000
+J API DXGIByLuid hr=0x00000000
+J API DXGI.GetDesc1 hr=0x00000000
+J API DXGI hr=0x80070002
+J LOOKUP via=DXGI own=1 identity=1 explorer=0 found=0
+J API DXCoreFactory hr=0x00000000
+J API DXCoreByLuid hr=0x00000000
+J API DXCore hr=0x80070002
+J LOOKUP via=DXCore own=1 identity=1 explorer=0 found=0
+rc=0 seconds=0.1075
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j unaware
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+J API DeviceStatistics hr=0x00000000
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=before registered=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=after registered=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+J WARP identity=0 delta=128 unknown=128 default_before=0 default_after=0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API Device hr=0x80004005
+J LOOKUP via=Device own=1 identity=0 explorer=0 found=0
+J API CreateDXGIFactory2 hr=0x00000000
+J API DXGIByLuid hr=0x00000000
+J API DXGI.GetDesc1 hr=0x00000000
+J API DXGI hr=0x80070002
+J LOOKUP via=DXGI own=1 identity=0 explorer=0 found=0
+J API DXCoreFactory hr=0x00000000
+J API DXCoreByLuid hr=0x00000000
+J API DXCore hr=0x80070002
+J LOOKUP via=DXCore own=1 identity=0 explorer=0 found=0
+rc=0 seconds=0.1082
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe j plain
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+J API DeviceStatistics hr=0x00000000
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=before registered=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=after registered=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+J WARP identity=0 delta=128 unknown=128 default_before=0 default_after=0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API Device hr=0x80004005
+J LOOKUP via=Device own=0 identity=0 explorer=0 found=0
+J API CreateDXGIFactory2 hr=0x00000000
+J API DXGIByLuid hr=0x00000000
+J API DXGI.GetDesc1 hr=0x00000000
+J API DXGI hr=0x80070002
+J LOOKUP via=DXGI own=0 identity=0 explorer=0 found=0
+J API DXCoreFactory hr=0x00000000
+J API DXCoreByLuid hr=0x00000000
+J API DXCore hr=0x80070002
+J LOOKUP via=DXCore own=0 identity=0 explorer=0 found=0
+rc=0 seconds=0.2016
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe j control
+J API Identity hr=0x00000000
+J API SetIdentity hr=0x00000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+J API DeviceStatistics hr=0x00000000
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=before registered=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=after registered=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+J WARP identity=1 delta=128 unknown=128 default_before=0 default_after=0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API Device hr=0x80004005
+J LOOKUP via=Device own=0 identity=1 explorer=0 found=0
+J API CreateDXGIFactory2 hr=0x00000000
+J API DXGIByLuid hr=0x00000000
+J API DXGI.GetDesc1 hr=0x00000000
+J API DXGI hr=0x80070002
+J LOOKUP via=DXGI own=0 identity=1 explorer=0 found=0
+J API DXCoreFactory hr=0x00000000
+J API DXCoreByLuid hr=0x00000000
+J API DXCore hr=0x80070002
+J LOOKUP via=DXCore own=0 identity=1 explorer=0 found=0
+rc=0 seconds=0.1077
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j put0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put0 apps=1
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0821
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j scan
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=scan apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=B payload=single path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=lab.exe name=LemmylevniASD
+J SCAN count=1 a=0 b=1
+rc=0 seconds=0.0320
+J MATRIX mask=0 paths=1 observed=[('B', 'single')]
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0679
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0325
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0748
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j put1
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put1 apps=1
+J REQUEST scope=0 mask=1 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0697
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j scan
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=scan apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=B payload=single path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe exe=lab.exe name=LemmylevniASD
+J SCAN count=1 a=0 b=1
+rc=0 seconds=0.0313
+J MATRIX mask=1 paths=1 observed=[('B', 'single')]
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0515
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0322
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0862
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j put2
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put2 apps=1
+J REQUEST scope=0 mask=2 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=alternate.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0732
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j scan
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=scan apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=B payload=single path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=alternate.exe name=LemmylevniASD
+J SCAN count=1 a=0 b=1
+rc=0 seconds=0.0371
+J MATRIX mask=2 paths=1 observed=[('B', 'single')]
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0552
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0329
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0767
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j put3
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put3 apps=1
+J REQUEST scope=0 mask=3 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe exe=alternate.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0734
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j scan
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=scan apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=B payload=single path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe exe=alternate.exe name=LemmylevniASD
+J SCAN count=1 a=0 b=1
+rc=0 seconds=0.0330
+J MATRIX mask=3 paths=1 observed=[('B', 'single')]
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0533
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0363
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.1067
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j put4
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put4 apps=1
+J REQUEST scope=0 mask=4 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=lab.exe name=AlternateLab
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0715
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j scan
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=scan apps=2
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=A payload=full path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=B payload=single path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=lab.exe name=AlternateLab
+J SCAN count=2 a=1 b=1
+rc=0 seconds=0.0339
+J MATRIX mask=4 paths=2 observed=[('A', 'full'), ('B', 'single')]
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove-b
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove-b apps=2
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0546
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+rc=0 seconds=0.0344
+J RETAINED primary mask=4
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0682
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0518
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0716
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j put5
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put5 apps=1
+J REQUEST scope=0 mask=5 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe exe=lab.exe name=AlternateLab
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0727
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j scan
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=scan apps=2
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=A payload=full path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=B payload=single path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe exe=lab.exe name=AlternateLab
+J SCAN count=2 a=1 b=1
+rc=0 seconds=0.0332
+J MATRIX mask=5 paths=2 observed=[('A', 'full'), ('B', 'single')]
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove-b
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove-b apps=2
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0565
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+rc=0 seconds=0.0336
+J RETAINED primary mask=5
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0558
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0337
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0886
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j put6
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put6 apps=1
+J REQUEST scope=0 mask=6 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=alternate.exe name=AlternateLab
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0735
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j scan
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=scan apps=2
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=A payload=full path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=B payload=single path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=alternate.exe name=AlternateLab
+J SCAN count=2 a=1 b=1
+rc=0 seconds=0.0344
+J MATRIX mask=6 paths=2 observed=[('A', 'full'), ('B', 'single')]
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove-b
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove-b apps=2
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0631
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+rc=0 seconds=0.0373
+J RETAINED primary mask=6
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0545
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0399
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0842
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j put7
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put7 apps=1
+J REQUEST scope=0 mask=7 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe exe=alternate.exe name=AlternateLab
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0788
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j scan
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=scan apps=2
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=A payload=full path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API GetDesc hr=0x00000000
+J API GetExePath hr=0x00000000
+J API GetComponent hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J API Lookup hr=0x00000000
+J OBS side=B payload=single path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe exe=alternate.exe name=AlternateLab
+J SCAN count=2 a=1 b=1
+rc=0 seconds=0.0315
+J MATRIX mask=7 paths=2 observed=[('A', 'full'), ('B', 'single')]
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove-b
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove-b apps=2
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\alternate.exe
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0515
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+rc=0 seconds=0.0328
+J RETAINED primary mask=7
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0500
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0300
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j add
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=add apps=0
+J REQUEST scope=0 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0729
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j other-empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0308
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j other-put0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=put0 apps=0
+J REQUEST scope=1 mask=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe exe=lab.exe name=LemmylevniASD
+J API RegisterApplication hr=0x00000000
+J TARGETS max=0 application=0
+J API RegisterComponent hr=0x00000000
+J ADDED
+rc=0 seconds=0.0838
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+rc=0 seconds=0.0453
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j other-read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=1 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-single.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-single-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-single-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-single-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+rc=0 seconds=0.0325
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j other-remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=1 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\B\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0517
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j other-empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0462
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j read
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=read apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API GetExePath hr=0x00000000
+J API GetDesc hr=0x00000000
+J APP explorer=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe identity=1 components=1
+J API GetComponent hr=0x00000000
+J API GetComponentName hr=0x00000000
+J API GetStateObjectDatabasePath hr=0x00000000
+J COMPONENT explorer=0 name=default sodb=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full.sodb count=3
+J API GetPrecompiledShaderDatabases hr=0x00000000
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI21:gfx1030 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA2.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI31:gfx1100 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA3.psdb
+J API GetPrecompiledCachePath hr=0x00000000
+J FILE family=AMD_NAVI48:gfx1201 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\c-full-RDNA4.psdb
+J API GetPrecompiledCachePath(unknown) hr=0x887A0002
+J VERIFIED explorer=0 mask=7
+rc=0 seconds=0.0337
+J ISOLATED owners=2 paths=2 files=6 retained=1
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j remove
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=remove apps=1
+J API GetApplication hr=0x00000000
+J API GetExePath hr=0x00000000
+J LIST scope=0 path=D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe
+J API RemoveComponent hr=0x00000000
+J API RemoveApplication hr=0x00000000
+J REMOVED
+rc=0 seconds=0.0527
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j empty
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API CreateInstaller hr=0x00000000
+J NAMESPACE scope=user action=empty apps=0
+rc=0 seconds=0.0318
+J CLEAN confirmed apps=0
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j control
+J API Identity hr=0x00000000
+J API SetIdentity hr=0x00000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+J API DeviceStatistics hr=0x00000000
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=before registered=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=after registered=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+J WARP identity=1 delta=128 unknown=128 default_before=0 default_after=0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API Device hr=0x80004005
+J LOOKUP via=Device own=0 identity=1 explorer=0 found=0
+J API CreateDXGIFactory2 hr=0x00000000
+J API DXGIByLuid hr=0x00000000
+J API DXGI.GetDesc1 hr=0x00000000
+J API DXGI hr=0x80070002
+J LOOKUP via=DXGI own=0 identity=1 explorer=0 found=0
+J API DXCoreFactory hr=0x00000000
+J API DXCoreByLuid hr=0x00000000
+J API DXCore hr=0x80070002
+J LOOKUP via=DXCore own=0 identity=1 explorer=0 found=0
+rc=0 seconds=0.1041
+$ D:\a\_temp\asd\ASDJaf769dbe23e4444e93bc57649c289304\A\lab.exe j plain
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+J API DeviceStatistics hr=0x00000000
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=before registered=0 created=0 psdb_miss=0 total_miss=0 unknown=0
+KIT HR api=GetStateObjectStatistics hr=0x00000000
+KIT STATS point=after registered=0 created=128 psdb_miss=0 total_miss=0 unknown=128
+J WARP identity=0 delta=128 unknown=128 default_before=0 default_after=0
+J API D3D12GetInterface(InstallerFactory) hr=0x00000000
+J API Device hr=0x80004005
+J LOOKUP via=Device own=0 identity=0 explorer=0 found=0
+J API CreateDXGIFactory2 hr=0x00000000
+J API DXGIByLuid hr=0x00000000
+J API DXGI.GetDesc1 hr=0x00000000
+J API DXGI hr=0x80070002
+J LOOKUP via=DXGI own=0 identity=0 explorer=0 found=0
+J API DXCoreFactory hr=0x00000000
+J API DXCoreByLuid hr=0x00000000
+J API DXCore hr=0x80070002
+J LOOKUP via=DXCore own=0 identity=0 explorer=0 found=0
+rc=0 seconds=0.1096
+J PASS installer=3 explorer_found=0 unaware_found=0 warp_default=0 cleanup=verified
+##[group]Run if (Test-Path "$env:RUNNER_TEMP\asd\j-owned.txt") {
+if (Test-Path "$env:RUNNER_TEMP\asd\j-owned.txt") {
+  Set-Location "$env:RUNNER_TEMP\asd"
+  python -u "$env:GITHUB_WORKSPACE\asd\phase10.py" cleanup
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+Write-Output "J FINAL no pending marker"
+##[endgroup]
+J FINAL no pending marker

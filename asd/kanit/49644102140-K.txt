@@ -1,0 +1,657 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49644102140
+commit e255c01511c5f14b05f338a1f0c49bc01bbe6e92
+ASD · Windows CI. Zaman damgaları, renk kodları, iş akışının çevre değişkenleri, boş satırlar ve runner bakım adımları çıkarıldı. A–I deneyleri tam CI günlüğünde.
+##[group]Run Set-Location "$env:RUNNER_TEMP\asd"
+Set-Location "$env:RUNNER_TEMP\asd"
+python -u "$env:GITHUB_WORKSPACE\asd\phase11.py"
+##[endgroup]
+K START
+K WAL before checkpoint 0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db p2-api.sodb
+Checkpoint succeeded: p2-api.sodb
+rc=0 seconds=0.0174
+K WAL after checkpoint absent
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity k-input.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {46BA39AD-8652-4C0C-89E2-EE46988094CA}
+rc=0 seconds=0.0165
+K INPUT k-input.sodb de3490f6608eb6371015fcd811a9148b875d951fa12356367abd5cddeb08edac mixed=128
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 0 k-input.sodb k-auto-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 7 / 128
+00:00:00: 110 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3132
+K BUILD RDNA4 auto profile=0.0.0.0 keys=128 bytes=872448 seconds=0.3132 sha256=82a3ac921cac269c390585d2e1d1148e3c5a2764c98c3818304ca3939247685f
+K META RDNA4 auto {'id': 0, 'exe_path': 'lab.exe', 'app_name': 'LemmylevniASD', 'engine_name': 'Lab', 'app_version': 281474976710656, 'engine_version': 281474976710656, 'app_profile_version': 0} {'id': 0, 'abi': 9007201353795546, 'version': 9007201353795546, 'family': 'AMD_NAVI48:gfx1201'}
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-base-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 6 / 128
+00:00:00: 114 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3114
+K BUILD RDNA4 base profile=0.0.0.0 keys=128 bytes=864256 seconds=0.3114 sha256=b1e14b4ff9a85f89eb03c1f30f2b4e03ba72aa7acd5dd47675c8e452c95a0f2c
+K META RDNA4 base {'id': 0, 'exe_path': 'lab.exe', 'app_name': 'LemmylevniASD', 'engine_name': 'Lab', 'app_version': 281474976710656, 'engine_version': 281474976710656, 'app_profile_version': 0} {'id': 0, 'abi': 9007201353795546, 'version': 9007201353795546, 'family': 'AMD_NAVI48:gfx1201'}
+K MATCH RDNA4 original-auto keys=128 slots=256 identical=256 changed=0 app_equal=1 compiler_equal=1
+K MATCH RDNA4 original-base keys=128 slots=256 identical=256 changed=0 app_equal=1 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename AlternateLab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-exe-filename-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: AlternateLab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 8 / 128
+00:00:00: 111 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3016
+K BUILD RDNA4 exe-filename profile=0.0.0.0 keys=128 bytes=872448 seconds=0.3016 sha256=dde00d7beeb7acd6cfc03b92afbd91e1af7f65b89f316e873036e732e996ec42
+K DELTA RDNA4 --exe-filename {'exe_path': 'AlternateLab.exe'}
+K GUARD expected=base reject= RDNA4 --exe-filename
+K MATCH RDNA4 exe-filename keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename lab.exe --name AlternateLab --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-name-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: AlternateLab
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 7 / 128
+00:00:00: 109 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3203
+K BUILD RDNA4 name profile=0.0.0.0 keys=128 bytes=868352 seconds=0.3203 sha256=a63b3f44c6f16a609d7d248c25d6481c85fc65a51c2a9ee9b1da69ff7c9926d0
+K DELTA RDNA4 --name {'app_name': 'AlternateLab'}
+K GUARD expected=base reject= RDNA4 --name
+K MATCH RDNA4 name keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 2.3.4.5 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-app-version-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 2.3.4.5
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 128
+00:00:00: 105 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3012
+K BUILD RDNA4 app-version profile=0.0.0.0 keys=128 bytes=868352 seconds=0.3012 sha256=be479846563810587b33621a4edfb762ef781b2696ed540770e32762966da3ef
+K DELTA RDNA4 --app-version {'app_version': 562962838585349}
+K GUARD expected=base reject= RDNA4 --app-version
+K MATCH RDNA4 app-version keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine AlternateEngine --engine-version 1.0.0.0 k-input.sodb k-engine-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: AlternateEngine
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 15 / 128
+00:00:00: 118 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3118
+K BUILD RDNA4 engine profile=0.0.0.0 keys=128 bytes=856064 seconds=0.3118 sha256=2ac0d132f11eaef67060ff11ec51f934f9098634a8fa3c5dc32b78439ed31a65
+K DELTA RDNA4 --engine {'engine_name': 'AlternateEngine'}
+K GUARD expected=base reject= RDNA4 --engine
+K MATCH RDNA4 engine keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 6.7.8.9 k-input.sodb k-engine-version-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 6.7.8.9
+Compiling pipeline states...
+00:00:00: 7 / 128
+00:00:00: 107 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.2993
+K BUILD RDNA4 engine-version profile=0.0.0.0 keys=128 bytes=864256 seconds=0.2993 sha256=6a7be7607fbad7d9a57ab8e6bdfcc692eeee2fedce5125d8c49fcb62ec62a378
+K DELTA RDNA4 --engine-version {'engine_version': 1688879925559305}
+K GUARD expected=base reject= RDNA4 --engine-version
+K MATCH RDNA4 engine-version keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 0 k-input.sodb k-auto-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 128
+00:00:00: 113 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3158
+K BUILD RDNA3 auto profile=0.0.0.0 keys=128 bytes=851968 seconds=0.3158 sha256=e49bf25c71824df3f948b2030854008aa4bb81e2415e0b400822cb270bf9357d
+K META RDNA3 auto {'id': 0, 'exe_path': 'lab.exe', 'app_name': 'LemmylevniASD', 'engine_name': 'Lab', 'app_version': 281474976710656, 'engine_version': 281474976710656, 'app_profile_version': 0} {'id': 0, 'abi': 9007201353795546, 'version': 9007201353795546, 'family': 'AMD_NAVI31:gfx1100'}
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-base-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 128
+00:00:00: 105 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3229
+K BUILD RDNA3 base profile=0.0.0.0 keys=128 bytes=851968 seconds=0.3229 sha256=697a0ace7bcdce6c8980cb7936c4ac0d90c7cdebcf37f4fc2b6c133d6704cadf
+K META RDNA3 base {'id': 0, 'exe_path': 'lab.exe', 'app_name': 'LemmylevniASD', 'engine_name': 'Lab', 'app_version': 281474976710656, 'engine_version': 281474976710656, 'app_profile_version': 0} {'id': 0, 'abi': 9007201353795546, 'version': 9007201353795546, 'family': 'AMD_NAVI31:gfx1100'}
+K MATCH RDNA3 original-auto keys=128 slots=256 identical=256 changed=0 app_equal=1 compiler_equal=1
+K MATCH RDNA3 original-base keys=128 slots=256 identical=256 changed=0 app_equal=1 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename AlternateLab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-exe-filename-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: AlternateLab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 128
+00:00:00: 106 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3134
+K BUILD RDNA3 exe-filename profile=0.0.0.0 keys=128 bytes=851968 seconds=0.3134 sha256=43b461f5a9559c15949eb819efd8a6bebc9d42e1fb94ce1985e1004afa773bc8
+K DELTA RDNA3 --exe-filename {'exe_path': 'AlternateLab.exe'}
+K GUARD expected=base reject= RDNA3 --exe-filename
+K MATCH RDNA3 exe-filename keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename lab.exe --name AlternateLab --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-name-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: AlternateLab
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 7 / 128
+00:00:00: 107 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3225
+K BUILD RDNA3 name profile=0.0.0.0 keys=128 bytes=847872 seconds=0.3225 sha256=e34f05c857bc4293893decc011719c4613c60447478504479d0d1cbe4babf736
+K DELTA RDNA3 --name {'app_name': 'AlternateLab'}
+K GUARD expected=base reject= RDNA3 --name
+K MATCH RDNA3 name keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 2.3.4.5 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-app-version-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 2.3.4.5
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 128
+00:00:00: 104 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3114
+K BUILD RDNA3 app-version profile=0.0.0.0 keys=128 bytes=847872 seconds=0.3114 sha256=db1709fdda5a44ea3401df3bb4bc84bf247f09244bf26ef95d6cca7cf511d892
+K DELTA RDNA3 --app-version {'app_version': 562962838585349}
+K GUARD expected=base reject= RDNA3 --app-version
+K MATCH RDNA3 app-version keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine AlternateEngine --engine-version 1.0.0.0 k-input.sodb k-engine-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: AlternateEngine
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 128
+00:00:00: 109 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3212
+K BUILD RDNA3 engine profile=0.0.0.0 keys=128 bytes=851968 seconds=0.3212 sha256=1e6b03e4d600fd63fd47735b2989b15076e29b611d3fae6f0f54c3f7af149d54
+K DELTA RDNA3 --engine {'engine_name': 'AlternateEngine'}
+K GUARD expected=base reject= RDNA3 --engine
+K MATCH RDNA3 engine keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 6.7.8.9 k-input.sodb k-engine-version-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 6.7.8.9
+Compiling pipeline states...
+00:00:00: 5 / 128
+00:00:00: 106 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.3281
+K BUILD RDNA3 engine-version profile=0.0.0.0 keys=128 bytes=851968 seconds=0.3281 sha256=11061c4ee607c6d4f4a22154c144310eb731aa5ebaf935d4b0e8f0191539d86c
+K DELTA RDNA3 --engine-version {'engine_version': 1688879925559305}
+K GUARD expected=base reject= RDNA3 --engine-version
+K MATCH RDNA3 engine-version keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 0 k-input.sodb k-auto-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 128
+00:00:00: 104 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.4389
+K BUILD RDNA2 auto profile=0.0.0.0 keys=128 bytes=901120 seconds=0.4389 sha256=81f1fa089aaeb80b5586eab39cccf55a4fda45ad6eeae2be31803240c9255438
+K META RDNA2 auto {'id': 0, 'exe_path': 'lab.exe', 'app_name': 'LemmylevniASD', 'engine_name': 'Lab', 'app_version': 281474976710656, 'engine_version': 281474976710656, 'app_profile_version': 0} {'id': 0, 'abi': 9007200633975115, 'version': 9007200633975115, 'family': 'AMD_NAVI21:gfx1030'}
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-base-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 128
+00:00:00: 103 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.4358
+K BUILD RDNA2 base profile=0.0.0.0 keys=128 bytes=909312 seconds=0.4358 sha256=f654124e0d9fa6f319caf0b244ebb881783a2e98e92729e1408515d6a3c7c614
+K META RDNA2 base {'id': 0, 'exe_path': 'lab.exe', 'app_name': 'LemmylevniASD', 'engine_name': 'Lab', 'app_version': 281474976710656, 'engine_version': 281474976710656, 'app_profile_version': 0} {'id': 0, 'abi': 9007200633975115, 'version': 9007200633975115, 'family': 'AMD_NAVI21:gfx1030'}
+K MATCH RDNA2 original-auto keys=128 slots=256 identical=256 changed=0 app_equal=1 compiler_equal=1
+K MATCH RDNA2 original-base keys=128 slots=256 identical=256 changed=0 app_equal=1 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename AlternateLab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-exe-filename-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: AlternateLab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 8 / 128
+00:00:00: 112 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.4417
+K BUILD RDNA2 exe-filename profile=0.0.0.0 keys=128 bytes=905216 seconds=0.4417 sha256=8d3eeebd707d41bc1b9c4d11c4c84d361e8e1fc3a3940972cb0d3d0794b5c7a7
+K DELTA RDNA2 --exe-filename {'exe_path': 'AlternateLab.exe'}
+K GUARD expected=base reject= RDNA2 --exe-filename
+K MATCH RDNA2 exe-filename keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename lab.exe --name AlternateLab --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-name-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: AlternateLab
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 6 / 128
+00:00:00: 107 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.4494
+K BUILD RDNA2 name profile=0.0.0.0 keys=128 bytes=905216 seconds=0.4494 sha256=13b671e20176d6c8a50fd25df799709ed4573df13c58253bba65d5300d0fd8b4
+K DELTA RDNA2 --name {'app_name': 'AlternateLab'}
+K GUARD expected=base reject= RDNA2 --name
+K MATCH RDNA2 name keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename lab.exe --name LemmylevniASD --app-version 2.3.4.5 --engine Lab --engine-version 1.0.0.0 k-input.sodb k-app-version-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 2.3.4.5
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 11 / 128
+00:00:00: 111 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.4330
+K BUILD RDNA2 app-version profile=0.0.0.0 keys=128 bytes=905216 seconds=0.4330 sha256=2b6ef7641a51599bd90d786ee54721fad7060f68ef4c2a3c75e06380bfe85b5c
+K DELTA RDNA2 --app-version {'app_version': 562962838585349}
+K GUARD expected=base reject= RDNA2 --app-version
+K MATCH RDNA2 app-version keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine AlternateEngine --engine-version 1.0.0.0 k-input.sodb k-engine-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: AlternateEngine
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 7 / 128
+00:00:00: 108 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.4319
+K BUILD RDNA2 engine profile=0.0.0.0 keys=128 bytes=913408 seconds=0.4319 sha256=070493ee7a5db9a53ba6770656270a4f92a96e389b40f7777298a3af6025f741
+K DELTA RDNA2 --engine {'engine_name': 'AlternateEngine'}
+K GUARD expected=base reject= RDNA2 --engine
+K MATCH RDNA2 engine keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 6.7.8.9 k-input.sodb k-engine-version-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 6.7.8.9
+Compiling pipeline states...
+00:00:00: 4 / 128
+00:00:00: 105 / 128
+00:00:00: 128 / 128
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 128 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.4315
+K BUILD RDNA2 engine-version profile=0.0.0.0 keys=128 bytes=897024 seconds=0.4315 sha256=f2a5de3a79676397a2089db97deb7206df9383aba52b8dca793fd5ca5edae55b
+K DELTA RDNA2 --engine-version {'engine_version': 1688879925559305}
+K GUARD expected=base reject= RDNA2 --engine-version
+K MATCH RDNA2 engine-version keys=128 slots=256 identical=256 changed=0 app_equal=0 compiler_equal=1
+K MATCH RDNA4-RDNA3 keys=0 slots=0 identical=0 changed=0 app_equal=1 compiler_equal=0
+K MATCH RDNA4-RDNA2 keys=0 slots=0 identical=0 changed=0 app_equal=1 compiler_equal=0
+K MATCH RDNA3-RDNA2 keys=0 slots=0 identical=0 changed=0 app_equal=1 compiler_equal=0
+K LOCAL REJECT expected=RDNA4 supplied=RDNA3 shared_abi=9007201353795546 compiler_fields=family
+K LOCAL REJECT expected=RDNA3 supplied=RDNA4 shared_abi=9007201353795546 compiler_fields=family
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975116 k-input.sodb k-reject-rounded2.psdb
+The specified ABI version is not supported by the adapter family. Use LIST to see available families.
+Exception encountered: The object was not found. If calling IDXGIFactory::EnumAdaptes, there is no adapter with the specified ordinal.
+rc=2289696770 seconds=0.0302
+K NEG rounded2 rc=2289696770 file=0 seconds=0.0302
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007200633975115 k-input.sodb k-reject-abi2-on4.psdb
+The specified ABI version is not supported by the adapter family. Use LIST to see available families.
+Exception encountered: The object was not found. If calling IDXGIFactory::EnumAdaptes, there is no adapter with the specified ordinal.
+rc=2289696770 seconds=0.0295
+K NEG abi2-on4 rc=2289696770 file=0 seconds=0.0295
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007201353795546 k-input.sodb k-reject-abi4-on2.psdb
+The specified ABI version is not supported by the adapter family. Use LIST to see available families.
+Exception encountered: The object was not found. If calling IDXGIFactory::EnumAdaptes, there is no adapter with the specified ordinal.
+rc=2289696770 seconds=0.0281
+K NEG abi4-on2 rc=2289696770 file=0 seconds=0.0281
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007200633975115 k-input.sodb k-reject-family4-on2.psdb
+Could not find the --adapter-family for the plugin specified.  Use LIST with --plugin to see available families.
+Exception encountered: The parameter is incorrect.
+rc=2147942487 seconds=0.0183
+K NEG family4-on2 rc=2147942487 file=0 seconds=0.0183
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007201353795546 k-input.sodb k-reject-family2-on4.psdb
+Could not find the --adapter-family for the plugin specified.  Use LIST with --plugin to see available families.
+Exception encountered: The parameter is incorrect.
+rc=2147942487 seconds=0.0203
+K NEG family2-on4 rc=2147942487 file=0 seconds=0.0203
+K PASS offline identity and target controls only

@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[Windows kaydı, aynı adlı uygulamalar ve derleyici kimliği](ASAMA-10.md) raporu J–K sonuçlarını içeriyor. Geçici kaydı başka süreçten okuyabildik. Aynı kurucu adı altında aynı uygulama adının ikinci kayıtta çakıştığını gördük. WARP üzerinde otomatik önbellek kullanımı doğrulanamadı.
+
 [Eksik önbellek ve görülmemiş shader eşleri](ASAMA-6.md) raporu F–I deneylerini ve sentetik rotalarda tam kapsama ulaşmanın maliyetini açıklıyor. Oyun içi takılma etkisi bilinmiyor.
 
 [Dördüncü ve beşinci deneylerin raporu](ASAMA-4.md) sentetik v28 önbelleğindeki grafik durumlarını, imzasız shader’lardan kök imzası üretimini ve üç AMD hedefinin sonuçlarını kapsıyor. Gerçek oyun performansı bilinmiyor.
