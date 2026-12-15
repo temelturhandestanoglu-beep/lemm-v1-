@@ -1,13 +1,14 @@
 #pragma once
 // Independent WARP reference: consumes only an index list, never a cache,
 // a PSO record or the decoder output. The two depth policies are intentional.
-int d_reference(const fs::path& plan) {
+int d_reference(const fs::path& plan, bool rootless=false) {
     auto app = c_desc();
     ComPtr<ID3D12ApplicationIdentity> identity;
     require_ok("ApplicationIdentity", D3D12GetInterface(CLSID_D3D12ApplicationIdentity, IID_PPV_ARGS(&identity)));
     require_ok("SetApplicationIdentity", identity->SetApplicationIdentity(&app, c_id));
     auto device = warp();
     std::ifstream input(plan);
+    std::ofstream witness(plan.string()+".raw",std::ios::binary);
     int size = -1, depthBits = -1;
     if (!(input >> size >> depthBits) || size < 0 || size > 128 || (depthBits != 24 && depthBits != 32))
         throw std::runtime_error("D reference header");
@@ -19,11 +20,12 @@ int d_reference(const fs::path& plan) {
     };
     for (int j=0; j<size; ++j) {
         int i, variant;
-        if (!(input >> i >> variant) || i<0 || i>7 || variant<0 || variant>15)
+        if (!(input >> i >> variant) || i<0 || i>(rootless?15:7) || variant<0 || variant>15)
             throw std::runtime_error("D reference row");
         auto s = std::to_string(i);
-        auto vs = load_shader_blob("d-vs"+s+".bin"), ps = load_shader_blob("d-ps"+s+".bin");
-        auto root = load_shader_blob("d"+s+".rs");
+        std::string prefix=rootless?"e-":"d-";
+        auto vs = load_shader_blob(prefix+"vs"+s+".bin"), ps = load_shader_blob(prefix+"ps"+s+".bin");
+        auto root = load_shader_blob((rootless?"e-ref":"d")+s+".rs");
         ComPtr<ID3D12RootSignature> signature;
         require_ok("D root", device->CreateRootSignature(0,root.data(),root.size(),IID_PPV_ARGS(&signature)));
         D3D12_GRAPHICS_PIPELINE_STATE_DESC g{};
@@ -55,6 +57,12 @@ int d_reference(const fs::path& plan) {
             ds.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
             g.DSVFormat = depthBits == 24 ? DXGI_FORMAT_D24_UNORM_S8_UINT : DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
         }
+        // Save an independent byte-level witness in disposable CI storage.
+        asd_gc::Encoder oracle;
+        oracle.encode(g,root);
+        auto& data=oracle.body.data;
+        witness.write(reinterpret_cast<const char*>(data.data()),data.size());
+        if (!witness) throw std::runtime_error("D reference audit write");
         ComPtr<ID3D12PipelineState> pso;
         require_ok("D CreateGraphicsPipelineState",device->CreateGraphicsPipelineState(&g,IID_PPV_ARGS(&pso)));
     }

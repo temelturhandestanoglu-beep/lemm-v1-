@@ -3,7 +3,7 @@ from hashlib import sha1, sha256
 import os
 from pathlib import Path
 import shutil
-from struct import pack
+from struct import pack,unpack_from
 
 import cue_check
 import stable_test
@@ -73,6 +73,42 @@ def controls(pairs, catalog):
     need(orig[0].key and translate(dup,catalog,'24',2)==translate(changed,catalog,'24',2),
          'record IDs leak into output')
     print('D CONTROLS opaque key relabel leaves batch byte-identical')
+
+
+def audit(tag,depth,projected,captured):
+    from collections import Counter
+    size=548+4+4*37+64
+    data=Path(projected+'.batch').read_bytes()
+    raw=Path(captured+'.txt.raw').read_bytes()
+    n,=unpack_from('<I',data)
+    need(len(raw)==n*size,'raw body audit size')
+    ref=[raw[i:i+size] for i in range(0,len(raw),size)]
+    candidate=[]
+    off=4
+    for j in range(n):
+        length,=unpack_from('<I',data,off)
+        off+=4+length
+        need(data[off-size-5:off-size]==pack('<cI',b'G',size),'raw audit boundary')
+        candidate.append(data[off-size:off])
+    same=len(set(ref)&set(candidate))
+    print(f'D RAW {tag} {depth} count={n} identical={same}')
+    if same!=n:
+        def diff(x,y):
+            return [(i,a,b) for i,(a,b) in enumerate(zip(x,y)) if a!=b]
+        for x in ref[:2]:
+            delta=min((diff(x,y) for y in candidate),key=len)
+            print('D RAW differences offset/ref/candidate',delta[:12])
+    sql='SELECT * FROM pipeline_states WHERE ByteCode_VS IS NOT NULL'
+    fields=rows(projected+'.sodb','PRAGMA table_info(pipeline_states)')
+    a,b=[rows(label+'.sodb',sql) for label in [projected,captured]]
+    print('D DB differing columns', [f[1] for i,f in enumerate(fields)
+          if Counter(r[i] for r in a)!=Counter(r[i] for r in b)])
+    if not ids(projected)&ids(captured):
+        for table in ['root_signatures','input_element_descs','depth_stencil_op_descs','depth_stencil_descs',
+                      'render_target_formats','render_target_blend_descs','blend_descs','rasterizer_descs','shader_bytecode']:
+            left,right=[set(rows(label+'.sodb','SELECT * FROM '+table)) for label in [projected,captured]]
+            print('D TABLE',table,len(left),len(right),len(left&right))
+    return same==n
 
 
 def reference(name, plan, depth):
@@ -183,21 +219,31 @@ def main():
             path.write_bytes(batch)
             result = checked(lab,'d-import',path,name+'.sodb')
             need(f'D IMPORT count={count}' in result and result.count('roundtrip=ok')==count,'G decode')
-            path.unlink()
+            # Retain the local batch through the independent comparison.
             compile_db(name,count)
     reference('d-empty',[],24)
     overhead = rows('d-empty.sodb','SELECT count(*) FROM pipeline_states')[0][0]
     need(overhead==2,('changed empty WARP baseline',overhead))
     compile_db('d-empty',overhead,True)
+    failures = []
     for tag,plan in plans.items():
         for bits in [24,32]:
             name = f'd-{tag}-ref{bits}'
             reference(name,plan,bits)
             compile_db(name,len(plan)+overhead,True)
-        compare(tag,plan,'SODB',ids)
+            if not audit(tag,bits,f'd-{tag}-{bits}',name):
+                failures.append((tag,bits,'raw descriptor'))
+        tests = [('SODB',ids)]
         for target in TARGETS:
-            compare(tag,plan,target,lambda mode:keys(mode,target))
-            compare(tag,plan,target+'-values',lambda mode:values(mode,target))
+            tests.extend([(target,lambda mode,t=target:keys(mode,t)),
+                          (target+'-values',lambda mode,t=target:values(mode,t))])
+        for label,get in tests:
+            try:
+                compare(tag,plan,label,get)
+            except ValueError as e:
+                print('D DIFFERENCE',e)
+                failures.append(str(e))
+    need(not failures,failures)
     print('D PASS offline comparison only, no hardware lookup, no timing of frames')
 
 
