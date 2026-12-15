@@ -1,0 +1,307 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49672621933
+commit b7fab02dd6f5d8ad0366ffd48eff7400d21dd1ce
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Name : AMD EPYC 9V45 96-Core Processor
+Caption     : Microsoft Windows Server 2025 Datacenter
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe 3c1d8f3aa0d1c970732f14d61d3a4b5dfa8ca4b7c81d567643f39f6cef412010
+Selected U commands and results. E generated the lab shaders and WARP baseline in this run.
+call asd/build.cmd p5
+python -u asd/phase5.py
+E shaders distinctDXIL=50 vs=16 ps=16 cs=16 negative=2 embeddedRoots=0
+FILE dxcompiler.dll 14261232 495033935c058fc6d318ac257afdfa910795bf41b7e5ba905a0e7191dc8bd4fa
+E REFLECTION stages=48 matches=48 negative=3
+E ROOT compared=32 identical=32 distinct=24 mesh_flag_control_different=32
+FILE e-empty.sodb 430080 42073abac55615a11936ebd55754d14693852c5300ed88911f2d06ce16e10a76
+FILE e-empty-RDNA4.psdb 65536 ee4a33f2d84d1dffadcb48accb4f28eed5797adf94beaaa9590e1df38849bd30
+D BUILD e-empty RDNA4 in=2 keys=2 bytes=65536 seconds=0.0548
+FILE e-empty-RDNA3.psdb 65536 643d448ad32f800c7ec3d6a12d37e9635769b71a06d4769adbddc2aa178ddb93
+D BUILD e-empty RDNA3 in=2 keys=2 bytes=65536 seconds=0.0550
+FILE e-empty-RDNA2.psdb 65536 39c11ac7f3bcc0547faad209897befbe851d4d25f055b7b5fcefd6cabf1fab30
+D BUILD e-empty RDNA2 in=2 keys=2 bytes=65536 seconds=0.0532
+E MATCH g SODB reference=64 got=64 common=64 missing=0 extra=0 other_mesh_common=0 other_mesh_total=64
+E MATCH c SODB reference=16 got=16 common=0 missing=16 extra=16 other_mesh_common=0 other_mesh_total=16
+E PASS root inference for a restricted synthetic profile only
+python -u asd/phase19.py
+U START
+U REJECT version1 v2 only
+U REJECT negative array length
+U REJECT oversized array length
+U REJECT overlap payload span
+U REJECT compressed compressed
+U REJECT index map profile
+U REJECT preload payload span
+U REJECT stage stage
+U REJECT unsupported frequency
+U REJECT truncated payload bounds
+U REJECT trailing trailing bytes
+U REJECT duplicate ambiguous ID
+U REJECT prefix payload wrapper
+U REJECT same-stage-swap unapproved mapping
+U REJECT stale build
+U REJECT cache-change cache revision
+U REJECT cache-short cache revision
+U REJECT overlap-libraries repeated source
+U REJECT budget candidate limit
+U REJECT ambiguous-inventory inventory
+U REJECT bad-depth depth policy
+U REJECT absent-roots unresolved root
+U REJECT cache-only nothing ready
+U REJECT none nothing ready
+U REJECT graphics-no-cache nothing ready
+U CONTROL rejects=25 reorder=ok split=ok no_opaque_equals_sha1=48
+U SOURCE seed=14197144265791700894 build=64aa23b554366dcc251dd4f2db02465fcba8ce8b412eb5fec27be279dcc88ba6 cache_bytes=33802 cache_sha256=4112050a164aff9ff48d0c8b720efb0b0e04906a1280facf367d8c7ff74a7e98 bytes=212668 sha256=962a049e115e8a8fc5bac9d098bcd360cf1660fd9b4ebefa2cbce203f9f98d78
+U CUE CUE4Parse contributors, Apache-2.0, temporary unmodified source
+U CUE GET https://raw.githubusercontent.com/FabianFG/CUE4Parse/cdfa8a2d2cb351331b017f15e0deeca53dc6ea6f/CUE4Parse/UE4/Shaders/FSerializedShaderArchive.cs
+U CUE file Shaders/FSerializedShaderArchive.cs 2742 SHA256 ec7b5d0962eb7d803a12237e4cb585207e0a8552c6153b2482f12bb87455a40f
+U CUE GET https://raw.githubusercontent.com/FabianFG/CUE4Parse/cdfa8a2d2cb351331b017f15e0deeca53dc6ea6f/CUE4Parse/UE4/Shaders/FShaderCodeArchive.cs
+U CUE file Shaders/FShaderCodeArchive.cs 2801 SHA256 c6fb638f43a13eae1708c93b9db94f57899aea2c317af556fb73190e8fb7f163
+U CUE dotnet --list-sdks
+U CUE SDK 10.0.404
+U CUE dotnet restore UCheck.csproj --configfile NuGet.Config --no-cache
+U CUE dotnet build UCheck.csproj -c Release --no-restore --disable-build-servers
+U CUE dotnet bin/Release/net10.0/UCheck.dll 48 19b6391216f75fe2d34a5ad19959a632e1b35e774fe670c510a72203429fb959
+U CUE PASS count=48 digest=19b6391216f75fe2d34a5ad19959a632e1b35e774fe670c510a72203429fb959 negative=3
+U CUE temporary source and build removed
+U PLAN all compute=16 graphics=64 cache=1 excluded=0 details={}
+$ D:\a\_temp\asd\lab.exe u-roots "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxcompiler.dll"
+U ROOTS count=32
+FILE e-u-all.batch 749132 2179fc2c8fa14814c00bd676dbe4e7c3473b4b46248c89ad35e1063f7f9ac3f5
+$ D:\a\_temp\asd\lab.exe u-import e-u-all.batch e-u-all.sodb
+D IMPORT count=80
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db e-u-all.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity e-u-all.sodb
+FILE e-u-all.sodb 704512 6842a8b22bf3b01145f4761e51600686d2eb9bdc1c77a8811600e7e186308aea
+$ D:\a\_temp\asd\lab.exe inspect e-u-all-read.sodb
+replay seen=80 read=80 created=80 failed=0
+D WARP e-u-all created=80 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 e-u-all.sodb e-u-all-RDNA4.psdb
+Create PSO: 80 (0 failed)
+FILE e-u-all-RDNA4.psdb 679936 2e8383f4be42d18b0b35a224209733143c6612933f610e3ee0da215f991bc8df
+D BUILD e-u-all RDNA4 in=80 keys=80 bytes=679936 seconds=0.1437
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 e-u-all.sodb e-u-all-RDNA3.psdb
+Create PSO: 80 (0 failed)
+FILE e-u-all-RDNA3.psdb 671744 db8d3d50768b54a5292147e093ec259370fc958d18ddff7def0857a7ce96796d
+D BUILD e-u-all RDNA3 in=80 keys=80 bytes=671744 seconds=0.1453
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 e-u-all.sodb e-u-all-RDNA2.psdb
+Create PSO: 80 (0 failed)
+FILE e-u-all-RDNA2.psdb 831488 2cbc36030dcf248fe9943f566343f4f0403de06061e19fd6a3989df65a04b960
+D BUILD e-u-all RDNA2 in=80 keys=80 bytes=831488 seconds=0.1834
+U MATERIALIZED e-u-all records=80 programs=48 groups=32 unique_roots=24
+U PLAN missing compute=16 graphics=56 cache=1 excluded=8 details={'missing program': 8}
+$ D:\a\_temp\asd\lab.exe u-roots "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxcompiler.dll"
+U ROOTS count=30
+FILE e-u-missing.batch 674252 a0402b13e9278880d75608203d5bd52d4bf7e1a8f8e12686d7a1b50af9f49462
+$ D:\a\_temp\asd\lab.exe u-import e-u-missing.batch e-u-missing.sodb
+D IMPORT count=72
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db e-u-missing.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity e-u-missing.sodb
+FILE e-u-missing.sodb 684032 096aaaef9d43a154f1431ab5ed4c5124a14aa5984637aacb78143ee014e90f2f
+$ D:\a\_temp\asd\lab.exe inspect e-u-missing-read.sodb
+replay seen=72 read=72 created=72 failed=0
+D WARP e-u-missing created=72 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 e-u-missing.sodb e-u-missing-RDNA4.psdb
+Create PSO: 72 (0 failed)
+FILE e-u-missing-RDNA4.psdb 598016 9870ebcb01439fd24a797ba395108823e686aa9d6ba69511c9b5bd71f624ada6
+D BUILD e-u-missing RDNA4 in=72 keys=72 bytes=598016 seconds=0.1375
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 e-u-missing.sodb e-u-missing-RDNA3.psdb
+Create PSO: 72 (0 failed)
+FILE e-u-missing-RDNA3.psdb 602112 b186c4e64e9d5c044b1670e56982b127f94b8f440540871aad59a0d3ba62580e
+D BUILD e-u-missing RDNA3 in=72 keys=72 bytes=602112 seconds=0.1511
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 e-u-missing.sodb e-u-missing-RDNA2.psdb
+Create PSO: 72 (0 failed)
+FILE e-u-missing-RDNA2.psdb 745472 ed13516a2f9d3464462ee6a7bcb4add2114413b92117541cb6bf1d58004371bd
+D BUILD e-u-missing RDNA2 in=72 keys=72 bytes=745472 seconds=0.1657
+U MATERIALIZED e-u-missing records=72 programs=44 groups=30 unique_roots=22
+U PLAN unknown compute=16 graphics=32 cache=1 excluded=32 details={'unknown depth': 32}
+$ D:\a\_temp\asd\lab.exe u-roots "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxcompiler.dll"
+U ROOTS count=32
+FILE e-u-unknown.batch 409836 8106c7fa8afdf91dcfae2788c0a408c27055105c3f96334c0a4e96ff01c59981
+$ D:\a\_temp\asd\lab.exe u-import e-u-unknown.batch e-u-unknown.sodb
+D IMPORT count=48
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db e-u-unknown.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity e-u-unknown.sodb
+FILE e-u-unknown.sodb 696320 1afbfae8d0f2d7955ca3b7df8d5bcdff3b49c4aee88069e9c9eca6e1b59c153a
+$ D:\a\_temp\asd\lab.exe inspect e-u-unknown-read.sodb
+replay seen=48 read=48 created=48 failed=0
+D WARP e-u-unknown created=48 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 e-u-unknown.sodb e-u-unknown-RDNA4.psdb
+Create PSO: 48 (0 failed)
+FILE e-u-unknown-RDNA4.psdb 389120 aef5a1f11099384037042ae09ebf240da1d38cf08bad8b53e9101d42fbb356fd
+D BUILD e-u-unknown RDNA4 in=48 keys=48 bytes=389120 seconds=0.1334
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 e-u-unknown.sodb e-u-unknown-RDNA3.psdb
+Create PSO: 48 (0 failed)
+FILE e-u-unknown-RDNA3.psdb 389120 a97a6893c5ba3257d609d8797a14f8a0a77ff92a14e3bf4b9ac0041c586d7c46
+D BUILD e-u-unknown RDNA3 in=48 keys=48 bytes=389120 seconds=0.1360
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 e-u-unknown.sodb e-u-unknown-RDNA2.psdb
+Create PSO: 48 (0 failed)
+FILE e-u-unknown-RDNA2.psdb 475136 fec6f96a244918078f93d95f24d2c502a5c7594bc9fc4cf67fce01bcd81ebe0d
+D BUILD e-u-unknown RDNA2 in=48 keys=48 bytes=475136 seconds=0.1711
+U MATERIALIZED e-u-unknown records=48 programs=48 groups=32 unique_roots=24
+U PLAN compute compute=16 graphics=0 cache=0 excluded=0 details={}
+$ D:\a\_temp\asd\lab.exe u-roots "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxcompiler.dll"
+U ROOTS count=16
+FILE e-u-compute.batch 70540 45c1e26a23ec2211023edf0a284969b19b4d755cc945c9d2611646ab5a1622d8
+$ D:\a\_temp\asd\lab.exe u-import e-u-compute.batch e-u-compute.sodb
+D IMPORT count=16
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db e-u-compute.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity e-u-compute.sodb
+FILE e-u-compute.sodb 507904 519e07d645e8c9974115b0b76a73f5ef5b812e724cd1516471d4d230444812aa
+$ D:\a\_temp\asd\lab.exe inspect e-u-compute-read.sodb
+replay seen=16 read=16 created=16 failed=0
+D WARP e-u-compute created=16 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 e-u-compute.sodb e-u-compute-RDNA4.psdb
+Create PSO: 16 (0 failed)
+FILE e-u-compute-RDNA4.psdb 118784 66a3f81171b749d71279cfa041127410fba25d974a2afc3fd411f385806ee452
+D BUILD e-u-compute RDNA4 in=16 keys=16 bytes=118784 seconds=0.0683
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 e-u-compute.sodb e-u-compute-RDNA3.psdb
+Create PSO: 16 (0 failed)
+FILE e-u-compute-RDNA3.psdb 118784 82e466cf850349425105bc15c18c202daa44646d3128beb6700fe08a9412837f
+D BUILD e-u-compute RDNA3 in=16 keys=16 bytes=118784 seconds=0.0791
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 e-u-compute.sodb e-u-compute-RDNA2.psdb
+Create PSO: 16 (0 failed)
+FILE e-u-compute-RDNA2.psdb 118784 2a67c137e179b723cd667ca53de59c08999c4716c18a65981c7dfbad7e114299
+D BUILD e-u-compute RDNA2 in=16 keys=16 bytes=118784 seconds=0.0725
+U MATERIALIZED e-u-compute records=16 programs=16 groups=16 unique_roots=8
+U SEALED a61784a9be1248ed19989cd70ae130d525073e5f6f06c28d71d1ffbbfa1d4aa9
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\e-u-capture-c.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe e-cs ref -
+E COMPUTE ref count=16
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db e-u-capture-c.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity e-u-capture-c.sodb
+FILE e-u-capture-c.sodb 520192 33784cee054d42b9df282f551a7a23c5d1927d339e22a0ebde2eabf4e002d609
+$ D:\a\_temp\asd\lab.exe inspect e-u-capture-c-read.sodb
+replay seen=18 read=18 created=18 failed=0
+D WARP e-u-capture-c created=18 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 e-u-capture-c.sodb e-u-capture-c-RDNA4.psdb
+Create PSO: 18 (0 failed)
+FILE e-u-capture-c-RDNA4.psdb 131072 d2221fc6ac523648d8145f3c6e6b582c7c84e8142420b94166f999f523de9699
+D BUILD e-u-capture-c RDNA4 in=18 keys=18 bytes=131072 seconds=0.0705
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 e-u-capture-c.sodb e-u-capture-c-RDNA3.psdb
+Create PSO: 18 (0 failed)
+FILE e-u-capture-c-RDNA3.psdb 131072 10468d3471b91e5eae3b3d1044553323726c4c44e7257172aa9bc9345ef3db50
+D BUILD e-u-capture-c RDNA3 in=18 keys=18 bytes=131072 seconds=0.0767
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 e-u-capture-c.sodb e-u-capture-c-RDNA2.psdb
+Create PSO: 18 (0 failed)
+FILE e-u-capture-c-RDNA2.psdb 131072 b9f9578809892a81d7072e07e9772a2473fa3b321df9608c3d94c9a7a68092cd
+D BUILD e-u-capture-c RDNA2 in=18 keys=18 bytes=131072 seconds=0.0720
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\e-u-capture-all.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe e-ref e-u-capture-all.txt
+D REFERENCE count=64 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db e-u-capture-all.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity e-u-capture-all.sodb
+FILE e-u-capture-all.sodb 618496 accd5d262efa9665844640da0c4ac95bd6ec14523d79af1cf17e5724a99e7d9e
+$ D:\a\_temp\asd\lab.exe inspect e-u-capture-all-read.sodb
+replay seen=66 read=66 created=66 failed=0
+D WARP e-u-capture-all created=66 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 e-u-capture-all.sodb e-u-capture-all-RDNA4.psdb
+Create PSO: 66 (0 failed)
+FILE e-u-capture-all-RDNA4.psdb 630784 e8c0264fbc92a20dd53e0e7f3d9e25bb614cecebef06ac7157540b232e208d12
+D BUILD e-u-capture-all RDNA4 in=66 keys=66 bytes=630784 seconds=0.1166
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 e-u-capture-all.sodb e-u-capture-all-RDNA3.psdb
+Create PSO: 66 (0 failed)
+FILE e-u-capture-all-RDNA3.psdb 630784 8b1641fd21c4651bc85c78c8b3d3fe59f9e642147a7004cf7f07ed37e478a300
+D BUILD e-u-capture-all RDNA3 in=66 keys=66 bytes=630784 seconds=0.1355
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 e-u-capture-all.sodb e-u-capture-all-RDNA2.psdb
+Create PSO: 66 (0 failed)
+FILE e-u-capture-all-RDNA2.psdb 782336 6a25712b99ba94e2a659c868261c12a912ffa2462a41d12249cd426729d944bc
+D BUILD e-u-capture-all RDNA2 in=66 keys=66 bytes=782336 seconds=0.1629
+U MATCH all raw_graphics=64 reference_roots=32 shader_hashes=48 store_vs_warp_sodb_keys=64/80
+U AMD all RDNA4 keys=80 values=160 missing=0 extra=0
+U AMD all RDNA3 keys=80 values=160 missing=0 extra=0
+U AMD all RDNA2 keys=80 values=160 missing=0 extra=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\e-u-capture-missing.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe e-ref e-u-capture-missing.txt
+D REFERENCE count=56 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db e-u-capture-missing.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity e-u-capture-missing.sodb
+FILE e-u-capture-missing.sodb 602112 d871b59fbc58678ef3e739908196c59180b98ee0c2425362212f58c6665fe17a
+$ D:\a\_temp\asd\lab.exe inspect e-u-capture-missing-read.sodb
+replay seen=58 read=58 created=58 failed=0
+D WARP e-u-capture-missing created=58 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 e-u-capture-missing.sodb e-u-capture-missing-RDNA4.psdb
+Create PSO: 58 (0 failed)
+FILE e-u-capture-missing-RDNA4.psdb 557056 03f19e3b5faaed90325ac94618228ffb0af968fe05031063106783d970841389
+D BUILD e-u-capture-missing RDNA4 in=58 keys=58 bytes=557056 seconds=0.1236
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 e-u-capture-missing.sodb e-u-capture-missing-RDNA3.psdb
+Create PSO: 58 (0 failed)
+FILE e-u-capture-missing-RDNA3.psdb 561152 6dd897f0412e35285dc9ac9e44235b3802a3aaafd4e470e84f999fefe2c2578c
+D BUILD e-u-capture-missing RDNA3 in=58 keys=58 bytes=561152 seconds=0.1162
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 e-u-capture-missing.sodb e-u-capture-missing-RDNA2.psdb
+Create PSO: 58 (0 failed)
+FILE e-u-capture-missing-RDNA2.psdb 688128 d9c6b6f889abbe19c1f1925a6ba6588d2953de838c6c344e47bfe94a3ced2fe7
+D BUILD e-u-capture-missing RDNA2 in=58 keys=58 bytes=688128 seconds=0.1531
+U MATCH missing raw_graphics=56 reference_roots=30 shader_hashes=44 store_vs_warp_sodb_keys=56/72
+U AMD missing RDNA4 keys=72 values=144 missing=0 extra=0
+U AMD missing RDNA3 keys=72 values=144 missing=0 extra=0
+U AMD missing RDNA2 keys=72 values=144 missing=0 extra=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\e-u-capture-unknown.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+$ D:\a\_temp\asd\lab.exe e-ref e-u-capture-unknown.txt
+D REFERENCE count=32 depthBits=24
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db e-u-capture-unknown.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity e-u-capture-unknown.sodb
+FILE e-u-capture-unknown.sodb 614400 aaf5d682b9c750c96fd3ad2cf5c88ba421793d81d9b080827876e3d418391165
+$ D:\a\_temp\asd\lab.exe inspect e-u-capture-unknown-read.sodb
+replay seen=34 read=34 created=34 failed=0
+D WARP e-u-capture-unknown created=34 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 e-u-capture-unknown.sodb e-u-capture-unknown-RDNA4.psdb
+Create PSO: 34 (0 failed)
+FILE e-u-capture-unknown-RDNA4.psdb 352256 ad686db908c5b82057976ca815068d068aa9c4e3e1c478b903b3d5f9b9c3f312
+D BUILD e-u-capture-unknown RDNA4 in=34 keys=34 bytes=352256 seconds=0.1086
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 e-u-capture-unknown.sodb e-u-capture-unknown-RDNA3.psdb
+Create PSO: 34 (0 failed)
+FILE e-u-capture-unknown-RDNA3.psdb 352256 294b38c48fc403c1d165d6df643e447af9e2ddb4cd28543d2c56791f614f2c25
+D BUILD e-u-capture-unknown RDNA3 in=34 keys=34 bytes=352256 seconds=0.1121
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 e-u-capture-unknown.sodb e-u-capture-unknown-RDNA2.psdb
+Create PSO: 34 (0 failed)
+FILE e-u-capture-unknown-RDNA2.psdb 417792 1fef7d20e60308a5d8fce6bf8c9cd318750891a679cc23fab075f0d060ee2c8d
+D BUILD e-u-capture-unknown RDNA2 in=34 keys=34 bytes=417792 seconds=0.1430
+U MATCH unknown raw_graphics=32 reference_roots=32 shader_hashes=48 store_vs_warp_sodb_keys=32/48
+U AMD unknown RDNA4 keys=48 values=96 missing=0 extra=0
+U AMD unknown RDNA3 keys=48 values=96 missing=0 extra=0
+U AMD unknown RDNA2 keys=48 values=96 missing=0 extra=0
+U MATCH compute raw_graphics=0 reference_roots=16 shader_hashes=16 store_vs_warp_sodb_keys=0/16
+U AMD compute RDNA4 keys=16 values=32 missing=0 extra=0
+U AMD compute RDNA3 keys=16 values=32 missing=0 extra=0
+U AMD compute RDNA2 keys=16 values=32 missing=0 extra=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+U IMMUTABLE a61784a9be1248ed19989cd70ae130d525073e5f6f06c28d71d1ffbbfa1d4aa9
+U PASS synthetic data only, no game, no D3DSCR or frame measurements

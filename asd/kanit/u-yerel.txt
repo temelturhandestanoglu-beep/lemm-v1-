@@ -1,0 +1,121 @@
+16 Aralık 2026 · Python 3.12.16 · asd/ dizininde yerel yapısal kontrol
+Bu kısım küçük yer tutucularla yapılır. DXIL doğrulaması, Windows, derleme veya GPU ölçümü yok.
+Kod sürümü b7fab02dd6f5d8ad0366ffd48eff7400d21dd1ce
+
+PYTHONDONTWRITEBYTECODE=1 python - <<'PY'
+from collections import Counter
+from contextlib import redirect_stdout
+from dataclasses import replace
+from hashlib import sha256
+from io import StringIO
+from itertools import combinations
+from struct import pack, unpack_from
+
+from u_fixture import controls, make, table
+from u_library import digest, emit, read_library, resolve
+
+
+def standin(i, stage):
+    # Intentionally NOT executable shader bytes. Only the fields checked by U.
+    kind = {'vs': 1, 'ps': 0, 'cs': 5}[stage]
+    dx = pack('<II4sIII4sI', kind << 16 | 96, 8, b'DXIL', 0, 16, 8, b'BC\xc0\xde', i)
+    psv = bytes(28)+bytes([kind])+bytes(7)
+    return (b'DXBC'+bytes(16)+pack('<5I', 1, 124, 2, 40, 80)+b'DXIL'+pack('<I', 32)+dx
+            +b'PSV0'+pack('<I', 36)+psv)
+
+
+programs = {(i, s): standin(i, s) for i in range(16) for s in ('vs', 'ps', 'cs')}
+assert __debug__ and len(set(programs.values())) == 48
+profile, cache, entries, index, expected = make(programs, 12345678)
+packed = table(entries)
+original = resolve(profile, profile.build, [packed], cache)
+
+
+def expect_error(reason, f, *args):
+    try:
+        f(*args)
+    except ValueError as exc:
+        assert reason is None or str(exc) == reason, str(exc)
+    else:
+        raise AssertionError('accepted')
+
+
+for j in range(len(packed)):
+    expect_error(None, read_library, packed[:j])
+print('all proper prefixes rejected', len(packed))
+histograms = [Counter(), Counter()]
+for n in (1, 2):
+    for gaps in combinations(range(48), n):
+        remaining = [e for i, e in enumerate(entries) if i not in gaps]
+        ids = {index[entries[x][0]] for x in gaps}
+        want_cs = {programs[i, 'cs'] for i in range(16) if i+16 not in ids}
+        for depth in (24, 0):
+            p = replace(profile, depth=depth)
+            result = resolve(p, p.build, [table(remaining)], cache)
+            wanted = {(programs[i, 'vs'], programs[i, 'ps'], v, 45 if v&8 else 0)
+                      for i, v in expected if i not in ids and (depth or not v&8)}
+            assert {blob for k, blob in result.compute} == want_cs
+            assert len(result.compute) == len(want_cs)
+            assert {(v, q, row.perm, fmt) for row, v, q, fmt in result.draws} == wanted
+            assert len(result.draws) == len(wanted) == 64-len(result.excluded)
+            histograms[n-1][depth, len(want_cs), len(wanted)] += 1
+    print('missing', n, 'plans', sum(histograms[n-1].values()),
+          'counts by (depth,cs,gfx)', sorted(histograms[n-1].items()))
+assert [sum(h.values()) for h in histograms] == [96, 2256]
+# Threat to interpretation: if a trusted release mapping does not exist,
+# two valid shaders can trade IDs with no change to file counts or DXIL set.
+tested = silent = 0
+for a, b in combinations(range(48), 2):
+    k, f, x = entries[a]
+    l, g, y = entries[b]
+    if f != g:
+        continue
+    alt = entries.copy()
+    alt[a], alt[b] = (k, f, y), (l, g, x)
+    swapped = table(alt)
+    expect_error('unapproved mapping', resolve, profile, profile.build, [swapped], cache)
+    tested += 1
+    if f == 5:
+        continue
+    # Deliberately incorrect trust source for this control only.
+    insecure = replace(profile, inventory=tuple(sorted((id_,t,digest(z)) for id_,t,z in alt)))
+    wrong = resolve(insecure, profile.build, [swapped], cache)
+    assert len(wrong.draws) == 64
+    assert sum(a != b for a, b in zip(original.draws, wrong.draws)) == 8
+    silent += 1
+assert (tested, silent) == (360, 240)
+print('same-stage swaps blocked', tested, 'graphics swaps with self-trusted inventory', silent,
+      'wrong rows per swap', 8)
+totals = Counter()
+for seed in range(256):
+    p, c, e, ix, states = make(programs, seed)
+    log = StringIO()
+    with redirect_stdout(log):
+        raw, h = controls(p, c, e)
+    assert log.getvalue().count('U REJECT ') == 25
+    totals['negative'] += 25
+    cropped = table([r for r in e if (ix[r[0]], r[1]) not in ((1, 0), (5, 3))])
+    for level, lib, state, draws in ((24, raw, c, 64), (24, cropped, c, 56),
+                                     (0, raw, c, 32), (24, raw, None, 0)):
+        result = resolve(replace(p, depth=level), p.build, [lib], state)
+        assert len(result.compute) == 16 and len(result.draws) == draws
+        # Placeholder nonempty signatures for wire framing only.
+        batch = emit(result, {k:b'root' for k in result.roots()})
+        assert unpack_from('<I', batch)[0] == draws+16
+        pos = 4
+        for i in range(draws+16):
+            pos += 4 + unpack_from('<I', batch, pos)[0]
+            size, kind = (48, b'C') if i < 16 else (764, b'G')
+            assert batch[pos-size-5:pos-size] == pack('<cI',kind,size)
+        assert pos == len(batch)
+        totals['valid_plans'] += 1
+        totals['framed_records'] += draws+16
+print('256 separate fixture seeds', dict(totals))
+PY
+
+all proper prefixes rejected 10444
+missing 1 plans 96 counts by (depth,cs,gfx) [((0, 15, 32), 16), ((0, 16, 30), 32), ((24, 15, 64), 16), ((24, 16, 60), 32)]
+missing 2 plans 2256 counts by (depth,cs,gfx) [((0, 14, 32), 120), ((0, 15, 30), 512), ((0, 16, 28), 480), ((0, 16, 30), 16), ((24, 14, 64), 120), ((24, 15, 60), 512), ((24, 16, 56), 480), ((24, 16, 60), 16)]
+same-stage swaps blocked 360 graphics swaps with self-trusted inventory 240 wrong rows per swap 8
+256 separate fixture seeds {'negative': 6400, 'valid_plans': 1024, 'framed_records': 55296}
+exit 0

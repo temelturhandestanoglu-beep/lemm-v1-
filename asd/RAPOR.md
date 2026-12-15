@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[Shader kimliğinden karma SODB’ye](ASAMA-19.md) deneyinde, bağımsız kimliklerle eşlenen 48 sentetik programdan 64 grafik ve 16 compute durumu hazırladık. Üç AMD hedefinde 80 derlenmiş anahtar ve 160 değer WARP referansıyla eşleşti. Ham compute SODB anahtarları farklı kaldı. Gerçek oyunlarda gerekli verinin ilk açılıştan önce erişilebilirliği ve kare süresine etkisi bilinmiyor.
+
 [Birleşik grafik ayarları](ASAMA-18.md) deneyinde 4.800 aday, kapsam içindeki 128 sentetik isteğin tamamıyla birebir eşleşti. Kapsam dışı bırakılan 64 istekten hiçbiri tam eşleşmedi. Buna rağmen hepsinin derlenmiş anahtarı dosyada bulunuyordu. Anahtar sayısını çalışma zamanı isabeti olarak kullanmıyoruz.
 
 [Önceden bilinmeyen ilk grafik durumları](ASAMA-17.md) deneyinde sekiz hazırlık yöntemini on sentetik rotada karşılaştırdık. 960 aday, 320 isteğin 224’ünü tam tanımlarıyla karşıladı. Bu iki çalışmada oyun içi kare süresi ölçülmedi.
