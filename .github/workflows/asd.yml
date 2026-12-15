@@ -9,6 +9,7 @@ on:
       - 'asd/*.cpp'
       - 'asd/*.h'
       - 'asd/*.cmd'
+      - 'asd/kit_readme.txt'
       - 'asd/*.cs'
       - 'asd/*.csproj'
 permissions:
@@ -68,6 +69,16 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase3.py"
+      - name: L0 - build isolated native RX 9070 XT test
+        shell: cmd
+        run: call asd\build.cmd kit
+      - name: L1 - package synthetic data, verify hashes and run launcher controls
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\kit_build.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u "$env:GITHUB_WORKSPACE\asd\kit_test.py"
       - name: J0 - build isolated per-user D3DSCR probe
         shell: cmd
         run: call asd\build.cmd p10
@@ -138,3 +149,10 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase9.py"
+      - name: L2 - synthetic RX 9070 XT test only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Lemmylevni-ASD-RX9070XT-Test
+          path: ${{ runner.temp }}/asd/out/
+          if-no-files-found: error
+          retention-days: 14
