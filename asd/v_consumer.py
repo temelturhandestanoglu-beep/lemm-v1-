@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import re
 import sys
 
 if __name__ == '__main__':
@@ -48,8 +47,8 @@ def scope(data, graphics, compute):
     except RuntimeError as exc:
         raise Blocked('app-fields') from exc
     output = checked(lab, 'v-inspect', sdk)
-    counted = re.findall(r'^V SDK graphics=(\d+) compute=(\d+)$', output, re.M)
-    need(counted == [(str(graphics), str(compute))], 'scope')
+    counted = [line for line in output.splitlines() if line.startswith('V SDK ')]
+    need(counted == [f'V SDK graphics={graphics} compute={compute}'], 'scope')
     need('WARP name=' not in output, 'unexpected-device')
     return graphics + compute
 
