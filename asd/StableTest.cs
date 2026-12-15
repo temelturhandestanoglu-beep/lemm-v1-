@@ -110,6 +110,35 @@ static class StableTest
 
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[1] == "d")
+        {
+            foreach (var (tag,count) in new[] { ("a",32),("b",32),("r",48) })
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(args[0], $"d-{tag}.cache"));
+                var entries = Cache.Read(bytes) ?? throw new InvalidDataException("v28");
+                Check(entries.Count == count && entries.Select(e=>e.Key).Distinct().Count()==count,
+                      "v28 entry count");
+                int layouts = 0;
+                for (int j=0; j<count; ++j)
+                {
+                    int entry = 49 + count*393 + 17 + 134*j;
+                    int body = checked((int)BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(entry+4)));
+                    var e = entries[j];
+                    string vs = Hex(bytes[(body+4)..(body+24)]);
+                    string ps = Hex(bytes[(body+24)..(body+44)]);
+                    Check(e.Key == BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(entry)) &&
+                          e.Type == Cache.PsoType.Graphics && e.Shaders.Length == 2 &&
+                          e.Shaders.Contains(vs) && e.Shaders.Contains(ps), "v28 TOC mismatch");
+                    if (e.Shaders[0] == vs) {
+                        Check(e.Layout?.SequenceEqual(Expected)==true, "v28 layout mismatch");
+                        ++layouts;
+                    } else Check(e.Layout==null, "v28 reverse TOC layout");
+                }
+                Check(layouts==count/2,"TOC control");
+                Console.WriteLine($"D SCSKiller {tag} rows={count} matched_order_layouts={layouts} reversed_order_null={count-layouts}");
+            }
+            return;
+        }
         string dir = args.Single();
         var hashes = new List<byte[]>();
         for (int i = 0; i < Pairs; ++i)

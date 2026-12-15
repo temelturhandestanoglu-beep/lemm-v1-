@@ -21,7 +21,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def main():
+def main(d=False):
     print("GET", URL)
     with build_opener(NoRedirect()).open(URL, timeout=90) as response:
         source = response.read(SIZE + 1)
@@ -59,7 +59,7 @@ def main():
             {"sdk": {"version": version, "rollForward": "disable"}}), encoding="utf-8")
         run("restore", "StableTest.csproj", "--configfile", "NuGet.Config", "--no-cache")
         run("build", "StableTest.csproj", "-c", "Release", "--no-restore", "--disable-build-servers")
-        run("bin/Release/net10.0/StableTest.dll", str(shaders))
+        run("bin/Release/net10.0/StableTest.dll", *([str(shaders.parent), "d"] if d else [str(shaders)]))
     print("Stable cache reader temporary source and build removed")
 
 

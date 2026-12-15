@@ -32,3 +32,19 @@ Copyright (C) 2026 The SCSKiller authors
 SPDX-License-Identifier: GPL-3.0-or-later
 https://github.com/BlueHeisenberg/SCSKiller/blob/70aa79d9222f8a2c659872a5df1ff519d2ae9674/src/SCSKiller.Core/Unreal/StablePipelineCache.cs
 SHA-256: cce91dda3e19e3a09346ce96b4d1be0acca32c6ca0c7a142bb231acf8d4a87a5
+
+Phase 4: the unchanged StablePipelineCache.cs reader above is also used
+with synthetic v28 fixtures. The independent Python format implementation
+and C# interoperability test refer to the CUE4Parse project.
+CUE4Parse contributors, Apache License 2.0
+https://github.com/FabianFG/CUE4Parse/tree/cdfa8a2d2cb351331b017f15e0deeca53dc6ea6f
+https://github.com/FabianFG/CUE4Parse/blob/cdfa8a2d2cb351331b017f15e0deeca53dc6ea6f/LICENSE
+https://github.com/FabianFG/CUE4Parse/blob/cdfa8a2d2cb351331b017f15e0deeca53dc6ea6f/NOTICE
+cue_check.py retrieves just these two unchanged files during ephemeral CI:
+CUE4Parse/UE4/Shaders/PSOPipelineCache/FPipelineCacheFileFormatPSO.cs
+SHA-256 41258b6d6484160f5b2536c599c40e1f4b3fcfe7c7ac17f5e48d175adcf0665c
+CUE4Parse/UE4/Objects/Core/RHI/RHIDefenitions.cs
+SHA-256 864ce9a4e389689d33edf7060ecbad8a1fea875aaa75b0eff93e17280990245a
+CueCheck.cs provides synthetic test doubles for the archive, hash, version
+and other referenced types. No UE packages, game content, CUE4Parse sources
+or compiled reader are distributed with this lab.

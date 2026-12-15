@@ -1,0 +1,98 @@
+#pragma once
+// Independent WARP reference: consumes only an index list, never a cache,
+// a PSO record or the decoder output. The two depth policies are intentional.
+int d_reference(const fs::path& plan) {
+    auto app = c_desc();
+    ComPtr<ID3D12ApplicationIdentity> identity;
+    require_ok("ApplicationIdentity", D3D12GetInterface(CLSID_D3D12ApplicationIdentity, IID_PPV_ARGS(&identity)));
+    require_ok("SetApplicationIdentity", identity->SetApplicationIdentity(&app, c_id));
+    auto device = warp();
+    std::ifstream input(plan);
+    int size = -1, depthBits = -1;
+    if (!(input >> size >> depthBits) || size < 0 || size > 128 || (depthBits != 24 && depthBits != 32))
+        throw std::runtime_error("D reference header");
+    const D3D12_INPUT_ELEMENT_DESC elements[]{
+        {"ATTRIBUTE",0,DXGI_FORMAT_R32G32B32_FLOAT,0,0,D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,0},
+        {"ATTRIBUTE",1,DXGI_FORMAT_R32G32_FLOAT,0,12,D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,0},
+        {"ATTRIBUTE",2,DXGI_FORMAT_R8G8B8A8_UNORM,1,0,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1},
+        {"ATTRIBUTE",3,DXGI_FORMAT_R32G32_FLOAT,1,4,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1}
+    };
+    for (int j=0; j<size; ++j) {
+        int i, variant;
+        if (!(input >> i >> variant) || i<0 || i>7 || variant<0 || variant>15)
+            throw std::runtime_error("D reference row");
+        auto s = std::to_string(i);
+        auto vs = load_shader_blob("d-vs"+s+".bin"), ps = load_shader_blob("d-ps"+s+".bin");
+        auto root = load_shader_blob("d"+s+".rs");
+        ComPtr<ID3D12RootSignature> signature;
+        require_ok("D root", device->CreateRootSignature(0,root.data(),root.size(),IID_PPV_ARGS(&signature)));
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC g{};
+        g.pRootSignature = signature.Get();
+        g.VS = {vs.data(),vs.size()};
+        g.PS = {ps.data(),ps.size()};
+        g.InputLayout = {elements,4};
+        g.SampleMask = UINT_MAX;
+        g.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+        g.NumRenderTargets = 1;
+        g.RTVFormats[0] = (variant & 1) ? DXGI_FORMAT_R16G16B16A16_FLOAT : DXGI_FORMAT_R8G8B8A8_UNORM;
+        g.SampleDesc = {(variant & 2) ? 4u : 1u, 0};
+        for (auto& target : g.BlendState.RenderTarget) target = extended_blend(0);
+        g.BlendState.RenderTarget[0] = extended_blend((variant & 4) ? 1 : 0);
+        auto& r = g.RasterizerState;
+        r.FillMode = D3D12_FILL_MODE_SOLID;
+        r.CullMode = D3D12_CULL_MODE_NONE;
+        r.DepthClipEnable = TRUE;
+        r.MultisampleEnable = g.SampleDesc.Count>1;
+        auto& ds = g.DepthStencilState;
+        ds.DepthFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+        ds.StencilReadMask = ds.StencilWriteMask = 255;
+        ds.FrontFace = {D3D12_STENCIL_OP_KEEP,D3D12_STENCIL_OP_KEEP,
+                        D3D12_STENCIL_OP_KEEP,D3D12_COMPARISON_FUNC_ALWAYS};
+        ds.BackFace = ds.FrontFace;
+        if (variant & 8) {
+            ds.DepthEnable = TRUE;
+            ds.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
+            ds.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+            g.DSVFormat = depthBits == 24 ? DXGI_FORMAT_D24_UNORM_S8_UINT : DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
+        }
+        ComPtr<ID3D12PipelineState> pso;
+        require_ok("D CreateGraphicsPipelineState",device->CreateGraphicsPipelineState(&g,IID_PPV_ARGS(&pso)));
+    }
+    std::string extra;
+    if (input >> extra) throw std::runtime_error("D extra row");
+    std::printf("D REFERENCE count=%d depthBits=%d\n",size,depthBits);
+    return 0;
+}
+
+// A private length-prefixed batch of synthetic B+B+B+G records. No reference
+// indices or permutation IDs reach this path. Record validation in records.h.
+int d_import(const fs::path& file, const fs::path& output) {
+    std::ifstream f(file,std::ios::binary|std::ios::ate);
+    const std::streamoff length = f.tellg();
+    if (length<8 || length>16*1024*1024) throw std::runtime_error("D batch size");
+    asd_gc::Buffer batch(static_cast<size_t>(length));
+    f.seekg(0);
+    if (!f.read(reinterpret_cast<char*>(batch.data()),length)) throw std::runtime_error("D batch short read");
+    asd_gc::Cursor reader{batch};
+    const auto n = reader.get<UINT>();
+    asd_gc::require(n>0 && n<=192,"D batch count");
+    auto db = open_db(output,true);
+    ComPtr<ID3D12StateObjectDatabase1> ext;
+    require_ok("Database1", db.As(&ext));
+    auto app = c_desc();
+    require_ok("SetApplicationDesc1", ext->SetApplicationDesc1(&app,c_id));
+    for (UINT i=0;i<n;++i) {
+        auto bytes = reader.take(reader.get<UINT>());
+        asd_gc::Buffer record(bytes.begin(),bytes.end());
+        asd_gc::decode(record,nullptr,
+            [](const auto&,Bytes){throw std::runtime_error("D graphics only");},
+            [&](const auto& g,Bytes root){
+                Stream stream(root);
+                stream.fill(g);
+                require_ok("D StorePipelineStateDesc",stream.store(db.Get(),"P"+std::to_string(i)));
+            });
+    }
+    asd_gc::require(reader.rest.empty(),"D batch trailing data");
+    std::printf("D IMPORT count=%u\n",n);
+    return 0;
+}

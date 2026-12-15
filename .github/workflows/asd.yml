@@ -73,3 +73,11 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\stable_test.py"
+      - name: D0 - build independent synthetic graphics reference
+        shell: cmd
+        run: call asd\build.cmd p4
+      - name: D1-D5 - synthetic v28 to PSDB vs WARP reference
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase4.py"

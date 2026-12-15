@@ -299,6 +299,9 @@ int inspect(const fs::path& path) {
 }
 #ifdef LAB_PHASE3
 #include "phase3.h"
+#ifdef LAB_PHASE4
+#include "phase4.h"
+#endif
 #endif
 #ifdef LAB_PHASE2
 #include "phase2.h"
@@ -309,6 +312,10 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     try {
 #ifdef LAB_PHASE3
+#ifdef LAB_PHASE4
+        if (argc == 3 && !std::strcmp(argv[1], "d-ref")) return d_reference(argv[2]);
+        if (argc == 4 && !std::strcmp(argv[1], "d-import")) return d_import(argv[2],argv[3]);
+#endif
         if (argc == 4 && !std::strcmp(argv[1], "states")) return c_write(argv[2], argv[3]);
 #ifdef LAB_PROBE
         if (argc == 5 && !std::strcmp(argv[1], "probe") &&
