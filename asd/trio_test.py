@@ -97,6 +97,49 @@ def check_trial(raw,selected):
     return check_order(raw)
 
 
+def recovery(sealed):
+    """Stop with a real test registration, on either side of the seal rename."""
+    staged = harness.launch(['--ci-journal'],0)
+    require('K3 CI journal_only=1' in staged and 'KIT TRIO ' not in staged and MARK.exists(),
+            'K5 recovery preparation')
+    name = MARK.read_text(encoding='ascii')
+    require(re.fullmatch('ASDT[0-9a-f]{32}',name),'K5 journal name')
+    folder = Path(os.environ['TEMP'])/name
+    manager = folder/'manager.exe'
+    src,dst = folder/'seal.pending',folder/'sealed.txt'
+    require(src.read_bytes()==name.encode('ascii') and not dst.exists() and
+            digest(manager)==digest(ROOT/'Veri/manager.exe'),'K5 seal preparation')
+    try:
+        if sealed:
+            match = re.search(r'KIT COMPILE pso=128 abi=(\d+) target_ok=True compiler=[0-9.]+ profile=([0-9.]+)',staged)
+            require(match,'K5 hosted compiler identity')
+            command = ['add','A','default','1',*match.groups(),'ci']
+        else:
+            command = ['interrupt']
+        proc = subprocess.run([str(manager),*command],cwd=folder,capture_output=True,timeout=40)
+        require(proc.returncode==(0 if sealed else 37) and
+                (b'K3 ADDED' if sealed else b'K3 INTERRUPT after-application') in proc.stdout,
+                'K5 simulated stop')
+        if sealed:
+            src.rename(dst)
+            late = subprocess.run([str(manager),'interrupt'],cwd=folder,capture_output=True,timeout=40)
+            require(late.returncode==14 and b'K3 ERROR step=sealed' in late.stdout,'K5 seal enforcement')
+            log = harness.launch([],0,b'\r\n')
+        else:
+            log = harness.cleanup()
+        for marker in ('K3 RECOVERED','K3 REMOVED count=1','K3 FINAL apps=0',
+                       'K3 CLEAN temporary_directory_removed=1'):
+            require(log.count(marker)==1,('K5 recovery',marker))
+        require('KIT TRIO ' not in log and 'KIT PACKAGE' not in log and
+                not MARK.exists() and not folder.exists(),'K5 recovery residue')
+    finally:
+        if MARK.exists() and manager.is_file():
+            for op in ('remove','empty'):
+                subprocess.run([str(manager),op],cwd=folder,timeout=40,check=True)
+    print(f'K5 RECOVERY sealed={int(sealed)} full_component={int(sealed)} '
+          f'auto_start={int(sealed)} removed=1 remaining=0 measured=0')
+
+
 def main():
     print('K5 START')
     symbols = Path('trio-object.txt').read_bytes().replace(b'\0',b'').decode('ascii',errors='ignore')
@@ -113,7 +156,7 @@ def main():
     shutil.copytree(source,ROOT)
     harness.launch([],0,b'n\r\n')
     # With no journal, cleanup is a no-op. Reject both CI switches outside hosted runners.
-    for flag in ('--temizle',*MODES):
+    for flag in ('--temizle','--ci-journal',*MODES):
         proc = subprocess.run([str(ROOT/'TEST-BASLAT.exe'),flag],cwd=ROOT,input=b'',capture_output=True,
                               timeout=30,env={**os.environ,'RUNNER_ENVIRONMENT':'self-hosted'})
         require(proc.returncode==(0 if flag=='--temizle' else 3), ('K5 mode gate',flag))
@@ -142,6 +185,10 @@ def main():
         require(all(digest(f)==h for f,h in initial.items()), 'K5 overwritten report')
         initial = {f:digest(f) for f in harness.reports()}
     require(len(initial)==5 and schedules[0]==schedules[1], 'K5 reports or schedule changed')
+    for sealed in (False,True):
+        recovery(sealed)
+    require(len(harness.reports())==9 and all(digest(f)==h for f,h in initial.items()),
+            'K5 recovery report collision')
     for name in names:
         require(digest(source/name)==digest(ROOT/name), ('K5 packaged data changed',name))
     print('K5 PASS warp_only=1 measured_processes=2 calls=768 negatives=verified remaining=0')

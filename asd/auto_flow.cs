@@ -42,6 +42,11 @@ internal static partial class Test {
         Empty();
         Check(!File.Exists(Journal),"Önceki testin kurtarma dosyası mevcut.");
         Durable(Local("owned.txt"),leaf);
+#if LAB_TRIO
+        // Finish writing before any D3DSCR mutation. Closing is a rename
+        // within the same directory, never a partially written final file.
+        Durable(Local("seal.pending"),leaf);
+#endif
         string staging=Journal+"."+leaf;
         Durable(staging,leaf);
         File.Move(staging,Journal);
@@ -70,7 +75,15 @@ internal static partial class Test {
         // Once sealed, even a previously queued add is rejected under the native
         // exclusive marker. A mutation already holding it must finish first.
         Regular(work);
+#if LAB_TRIO
+        if(!File.Exists(Local("sealed.txt"))) {
+            Regular(Local("seal.pending"));
+            Check(File.ReadAllText(Local("seal.pending"))==leaf,"Kapanış hazırlığı geçersiz.");
+            File.Move(Local("seal.pending"),Local("sealed.txt"));
+        }
+#else
         if(!File.Exists(Local("sealed.txt"))) Durable(Local("sealed.txt"),leaf);
+#endif
         Regular(Local("sealed.txt"));
         Check(File.ReadAllText(Local("sealed.txt"))==leaf,"Kapanış kaydı geçersiz.");
         armed=true;
@@ -95,6 +108,9 @@ internal static partial class Test {
                        "b2/shaders","tools","D3D12"};
         foreach(string d in dirs) if(Directory.Exists(Local(d))) Regular(Local(d));
         foreach(string f in KitManifest.Files) if(f!="lab.exe") File.Delete(Local(f));
+#if LAB_TRIO
+        File.Delete(Local("seal.pending"));
+#endif
         foreach(string f in new[]{"A/lab.exe","B/lab.exe","A/D3D12/D3D12Core.dll","B/D3D12/D3D12Core.dll",
                "D3D12/D3D12Core.dll","owned.txt","sealed.txt","tools/D3D12Core.dll","tools/D3D12StateObjectCompiler.exe",
                "tools/D3D12StateObjectCompiler.dll","tools/amdxc_compiler.dll",

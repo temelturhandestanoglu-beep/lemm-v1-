@@ -255,7 +255,13 @@ internal static partial class Test {
         int rc = Exec(Soc,"list --adapters",out list);
         int index=rc==0?Adapter(list):-1;
         Note("KIT LOCAL compiler_index=" + index);
+#if LAB_TRIO
+        // Avoid a second compilation of just one bank if the local compiler
+        // starts but fails. The plugin is still used if no local adapter exists.
+        if(!ci && index>=0) return CompileBanks("--adapter " + index);
+#else
         if (!ci && index>=0 && CompileBanks("--adapter " + index)) return true;
+#endif
         if (minAbi>PinnedAbi || maxAbi<PinnedAbi) return false;
         Acquire(true);
         stage="AMD derleyicisi";
