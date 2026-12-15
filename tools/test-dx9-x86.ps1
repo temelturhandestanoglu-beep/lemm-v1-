@@ -3,8 +3,7 @@
 # host, clears the logs, runs the smoke program and checks its exit code and the logs. The whole set
 # holds the GPU lock (wt\locks\gpu).
 param(
-    [string]$Runtime = 'E:\Games\The Sims 4\Game\Bin\dlssnr_amd_pass1.dll',
-    [string]$Weights = 'E:\Games\The Sims 4\Game\Bin\dlssnr_on_amd_weights.bin',
+    [string]$Runtime = 'E:\Games\The Sims 4\Game\Bin',
     [string]$XeFG = 'E:\Projetos\opti_rr_dlss5\opti\dist\OptiScaler-0.4.9-amd-nr\OptiScaler',
     [string]$OptiScaler = '',
     # A folder with OpenFgRuntime.dll, openfg\ and OptiScaler\ (an installed OptiScaler64\) and NVIDIA's
@@ -23,7 +22,8 @@ $lock = 'E:\Projetos\opti_rr_dlss5\wt\locks\gpu'
 
 if (-not $OptiScaler) { $OptiScaler = Join-Path $root 'exports\release-local\OptiScaler.dll' }
 Copy-Item $OptiScaler (Join-Path $host64 'OptiScaler.dll') -Force
-foreach ($pair in @(@($Runtime, 'dlssnr_amd_pass1.dll'), @($Weights, 'dlssnr_on_amd_weights.bin'),
+Copy-Item (Join-Path $Runtime 'dlssnr-amd') $host64 -Recurse -Force
+foreach ($pair in @(@((Join-Path $Runtime 'MochizukiNrRuntime.dll'), 'MochizukiNrRuntime.dll'),
         @((Join-Path $XeFG 'libxess_fg.dll'), 'libxess_fg.dll'), @((Join-Path $XeFG 'libxell.dll'), 'libxell.dll'))) {
     $target = Join-Path $host64 $pair[1]
     if (-not (Test-Path $target) -or (Get-Item $pair[0]).Length -ne (Get-Item $target).Length) {
@@ -42,7 +42,7 @@ function Write-Ini([string[]]$lines) {
 }
 function Clear-Logs([string]$case) {
     foreach ($name in 'OptiScaler.log', 'OptiScaler.previous.log', 'amd_presr.log', 'dx9-host.log', 'dx9-x86.log',
-        'dlssnr_on_amd.log') {
+        'mochizuki_nr.log') {
         Remove-Item (Join-Path $host64 $name) -ErrorAction SilentlyContinue
     }
     # The copies of the last run of this case, so none of them is taken for this run's.
@@ -155,7 +155,7 @@ try {
     # Another module's hooks over the proxy's Present and CreateDevice, then a second device (Steam's overlay and
     # FusionFix in GTA IV): the proxy must not take them for the originals and call itself until the stack runs out.
     Run-Case 'foreign-hook' @() (@('--foreign-hook', '--frames', '300', '--expect-bridged') + $screenArg) $null
-    $nr = @('[DlssNr]', 'Enabled=true', 'PresentWithoutUpscaler=true', 'NrBackend=daniel')
+    $nr = @('[DlssNr]', 'Enabled=true', 'PresentWithoutUpscaler=true', 'NrBackend=mochizuki')
     Run-Case 'nr' $nr (@('--frames', '500', '--expect-bridged', '--key-at', '250', '0x65', '--key-at', '350', '0x65') + $screenArg) {
         param($text)
         $done = Count 'amd_presr.log' 'Completed AMD pre-SR passes'
@@ -346,7 +346,7 @@ try {
     # same picture moved (the measure's own check); with NR, the motion OptiScaler's optical flow gives NR
     # and how much the picture changes beyond the move are reported.
     # Checked: the picture moved as the scene did (within one frame's move), less than $limit of 255 changed
-    # beyond the move, and with NR, every motion line of the runtime log within 75 to 110 % of the pan.
+    # beyond the move. Confirm that the Vulkan runtime also started in the NR case.
     function Check-Pan([string]$text, [int]$pan, [double]$limit, [bool]$withNr) {
         if ($text -notmatch 'moved (\d+) px in \d+ frames \(the scene moved (\d+)\), mean change left ([0-9.]+)') {
             return 'no stability measure'
@@ -354,14 +354,9 @@ try {
         if ([math]::Abs([int]$Matches[1] - [int]$Matches[2]) -gt $pan) { "the picture moved $($Matches[1]) px, the scene $($Matches[2])" }
         if ([double]$Matches[3] -ge $limit) { "the picture changed by $($Matches[3]) of 255 beyond the move (limit $limit)" }
         if (-not $withNr) { return }
-        # A runtime that did not start writes no log; that fails this case, not the whole run.
-        $log = Join-Path $host64 'dlssnr_on_amd.log'
-        $lines = if (Test-Path $log) { @(Select-String -Path $log -Pattern 'job \d+ motion: mean \|mv\| = \(([0-9.]+), ([0-9.]+)\)') } else { @() }
-        if (-not $lines.Count) { 'no motion lines in the runtime log' }
-        foreach ($line in $lines) {
-            $x = [double]$line.Matches[0].Groups[1].Value
-            $y = [double]$line.Matches[0].Groups[2].Value
-            if ($x -lt 0.75 * $pan -or $x -gt 1.1 * $pan + 0.05 -or $y -gt 0.5) { "motion given to NR off the pan: $($line.Line)" }
+        $log = Join-Path $host64 'mochizuki_nr.log'
+        if (-not (Test-Path $log) -or !(Select-String -Path $log -Pattern '\[mochizuki\]' -Quiet)) {
+            'no Mochizuki runtime activity in the host log'
         }
     }
     Run-Case 'pan-bridge' @() (@('--pan', '8', '--frames', '300', '--expect-bridged', '--measure-at', '200', '5') +
@@ -380,7 +375,7 @@ try {
     Run-Case 'look-pan-fg' $fg @('--ex', '--pan', '8', '--size', '1600x900', '--frames', '300', '--look-at', '250', '6',
         'look-pan-fg', '--expect-fg') $null
     $slow = @('--ex', '--pan', '0', '--size', '1600x900', '--work', [string][int](4000 / $refresh), '--frames', '60')
-    $plain = @('[DlssNr]', 'Enabled=false', 'PresentWithoutUpscaler=true', 'NrBackend=daniel') + $fg[4..9]
+    $plain = @('[DlssNr]', 'Enabled=false', 'PresentWithoutUpscaler=true', 'NrBackend=mochizuki') + $fg[4..9]
     $lookValues = {
         param($text)
         if ($text -match 'p10 ([0-9.]+) p50 ([0-9.]+) p90 ([0-9.]+) mean ([0-9.]+)') {

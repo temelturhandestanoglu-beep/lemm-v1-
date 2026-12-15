@@ -923,7 +923,6 @@
 { "NR model scale after RR", "NR modelio mastelis po RR" },
 { "NR on denoised image", "NR ant denoisinto vaizdo" },
 { "NR passes after RR", "NR praėjimai po RR" },
-{ "NR runtime: mochizuki (open-source Vulkan network on a device of its own,\nsame-frame execution). NrBackend in OptiScaler.ini picks the runtime; restart after\nchanging it.", "NR runtime: mochizuki (atviro kodo Vulkan tinklas atskirame device,\nvykdymas tame pačiame kadre). NrBackend faile OptiScaler.ini parenka runtime; pakeitus\npaleisti iš naujo." },
 { "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", "NR be upscalinimo (D3D9/D3D11/D3D12/Vulkan/OpenGL)" },
 { "NR: %s", "NR: %s" },
 { "NVIDIA's internal automatic mask, not the colour-based preview below.\nWith Skin structure=-1 it follows general structure, so the difference may be subtle.\nTry Skin structure=0 versus Local structure=1 to compare. Mask accuracy is model-dependent.", "NVIDIA vidinė automatinė kaukė, ne spalva pagrįsta peržiūra žemiau.\nSu Odos struktūra=-1 ji seka bendrą struktūrą, todėl skirtumas gali būti subtilus.\nPalyginimui išbandykite Odos struktūra=0 ir Vietinė struktūra=1. Kaukės tikslumas priklauso nuo modelio." },

@@ -229,6 +229,9 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: NR installer migration and disabled settings (PowerShell 5.1)
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_migration.ps1
       - name: D3D12 yukseltici gecisi ve NR fence kontrolu (WARP)
         shell: cmd
         run: >-
@@ -335,6 +338,16 @@ jobs:
       - name: Mochizuki oyun runtime ve Frame Reuse shader derlemesi
         shell: cmd
         run: call tools\build-mochizuki-runtime.cmd exports\mochizuki-runtime
+      - name: Verify paired runtime exports and loader (no package)
+        shell: powershell
+        run: |
+          $core = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path 'x64\Release\a\OptiScaler.dll').Path))
+          $exports = (dumpbin /nologo /exports exports\mochizuki-runtime\MochizukiNrRuntime.dll) -join " "
+          if ($LASTEXITCODE -ne 0) { throw 'dumpbin failed' }
+          foreach ($name in 'MochizukiNrGetApi','MochizukiNrDestroyAtExit') {
+            if (!$core.Contains($name) -or !$exports.Contains($name)) { throw "Missing paired API $name" }
+            Write-Host "PASS $name"
+          }
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/work/lemmylevni-2.1'
         with:

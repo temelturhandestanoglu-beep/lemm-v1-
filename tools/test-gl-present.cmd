@@ -2,8 +2,8 @@
 rem OptiScaler as opengl32.dll in a real OpenGL app (tests\gl_present_smoke.cpp): the menu opens and
 rem draws with the Insert key; in nr mode final-image NR runs, in fg mode XeFG presents too.
 rem Builds the app with the x64 MSVC tools, stages exports\release-local\OptiScaler.dll and runs it
-rem under the GPU lock. nr and fg need a danielblnc runtime folder (dlssnr_amd_pass1.dll and
-rem dlssnr_on_amd_weights.bin); fg also needs libxess_fg.dll and libxell.dll in it.
+rem under the GPU lock. nr and fg need a Mochizuki runtime folder (MochizukiNrRuntime.dll and
+rem dlssnr-amd); fg also needs libxess_fg.dll and libxell.dll in it.
 rem threaded renders on a thread that never pumps messages while the window thread moves the window.
 rem   tools\test-gl-present.cmd [menu^|nr^|fg] [runtime folder] [threaded]
 setlocal

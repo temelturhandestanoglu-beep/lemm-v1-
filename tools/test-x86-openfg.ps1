@@ -5,7 +5,7 @@
 # program, show OpenFG generating M-1 frames per real one in OptiScaler.log (the pacer's five-second reports), no device
 # removal, and no host left after the program (the host goes with the game's job).
 # Needs an AMD GPU and a visible desktop; no GPU lock (nothing here is timed). The installed folder needs mochizuki's
-# dlssnr-amd\ with its model files (the installer's), or the danielblnc runtime with -Backend daniel.
+# dlssnr-amd\ with its model files.
 #   powershell -ExecutionPolicy Bypass -File tools\test-x86-openfg.ps1 -Installed <folder> -Dlssg <nvngx_dlssg.dll>
 #     [-Backend mochizuki] [-Multipliers 2,4] [-Only dx9,dx9ex,vsync,look,dx11,gl] [-Seconds 30]
 param(
@@ -39,7 +39,7 @@ function Stage([string]$stage, [int]$m) {
     $built = Join-Path $root 'exports\dx9-x86\OptiScaler64\OptiScalerDx9Host.exe'
     if ($built -ne (Join-Path $h 'OptiScalerDx9Host.exe')) { Copy-Item $built $h -Force }
     Copy-Item $opti $h -Force
-    foreach ($name in 'MochizukiNrRuntime.dll', 'dlssnr_amd_pass1.dll', 'dlssnr_on_amd_weights.bin', 'OpenFgRuntime.dll') {
+    foreach ($name in 'MochizukiNrRuntime.dll', 'OpenFgRuntime.dll') {
         $from = Join-Path $Installed $name
         if (Test-Path $from) { Copy-Item $from $h -Force }
     }

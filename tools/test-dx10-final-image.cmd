@@ -3,7 +3,7 @@ rem D3D10 final-image NR in a small D3D10 game that loads the built OptiScaler a
 rem it needs an x64 MSVC developer environment, an RX 9000 GPU and a visible desktop (it opens a window).
 rem   tools\test-dx10-final-image.cmd <installed folder> [seconds] [d3d10_1^|d3d10] [full^|r10]
 rem <installed folder> is a game folder OptiScaler is installed in with NR without upscaling on: its OptiScaler.ini, the
-rem runtime NrBackend names (MochizukiNrRuntime.dll and dlssnr-amd\, or dlssnr_amd_pass1.dll and its weights) and the
+rem runtime NrBackend names (MochizukiNrRuntime.dll and dlssnr-amd\) and the
 rem OptiScaler\ folder are copied beside the test.
 setlocal
 cd /d "%~dp0.."
@@ -13,7 +13,7 @@ if not defined OPTI_BUILD set "OPTI_BUILD=exports\release-local"
 if not exist "%OUT%" mkdir "%OUT%"
 copy /y "%OPTI_BUILD%\OptiScaler.dll" "%OUT%\dxgi.dll" >nul || exit /b 2
 copy /y "%~1\OptiScaler.ini" "%OUT%\" >nul || exit /b 2
-for %%F in (MochizukiNrRuntime.dll dlssnr_amd_pass1.dll dlssnr_on_amd_weights.bin) do if exist "%~1\%%F" copy /y "%~1\%%F" "%OUT%\" >nul
+for %%F in (MochizukiNrRuntime.dll) do if exist "%~1\%%F" copy /y "%~1\%%F" "%OUT%\" >nul
 if exist "%~1\dlssnr-amd" xcopy /y /e /i /q "%~1\dlssnr-amd" "%OUT%\dlssnr-amd" >nul
 xcopy /y /e /i /q "%~1\OptiScaler" "%OUT%\OptiScaler" >nul || exit /b 2
 if exist "%OUT%\OptiScaler.log" del "%OUT%\OptiScaler.log"

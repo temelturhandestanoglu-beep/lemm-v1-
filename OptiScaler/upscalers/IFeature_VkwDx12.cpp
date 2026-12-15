@@ -1661,7 +1661,7 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
     submission.copyBackCommandBuffer = b.VulkanCopyCommandBuffer[frame];
     submission.barrierCommandBuffer = b.VulkanBarrierCommandBuffer[frame];
 
-    // mochizuki's HIP waits on the CPU, inside ExecuteCommandLists, for the half of the list before NR, which waits on
+    // Mochizuki waits on the CPU, inside ExecuteCommandLists, for the half of the list before NR, which waits on
     // the GPU for the Vulkan copies: queued now, before the game has submitted them, that wait never ends. With those
     // runtimes the D3D12 work goes to the queue once the game's submit is made (Settled).
     auto& deferred = deferredSubmit[frame];

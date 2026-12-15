@@ -141,16 +141,15 @@ and still incurs NR's GPU cost. Successful RR initialization alone does not prov
 
 ## AMD games without an upscaler (experimental)
 
-The final-image route can run the danielblnc AMD runtime at D3D11, D3D12 or Vulkan
-`Present`, without an upscaler call. The lmxxf and mochizuki runtimes run only inside an
-upscaler call; with either one active the Neural tab says the final image is off. Put `dlssnr_amd_pass1.dll` and its
-weights beside the OptiScaler proxy, then enable:
+Mochizuki can process the final image at Present without an upscaler call.
+Install the matching `MochizukiNrRuntime.dll` and `dlssnr-amd` folder beside the proxy.
+For games without an upscaler use the following settings.
 
 ```ini
 [DlssNr]
 Enabled=true
 PresentWithoutUpscaler=true
-NrBackend=daniel
+NrBackend=mochizuki
 ```
 
 The **Neural** tab has the same final-image switch and shows its status. It starts
@@ -171,20 +170,13 @@ background and while frame generation is off; with NR off it keeps generating fr
 guides. Vulkan and D3D12 order their work on the GPU through a shared fence, and XeFG presents from a
 thread of its own, so the game goes on to its next frame while NR and the generated frames run.
 The first six frames after a reset use zero motion while the estimator warms up.
-Its scene-change score resets neural history before a cut frame runs. The noise
-seed is fixed on supported AMD runtime versions (0.4.1 through 0.6.0). On D3D11,
+Its scene-change score can reset neural history at a cut. On D3D11,
 a bound, shader-readable depth buffer at Present is copied as a real depth guide;
 otherwise depth remains synthetic. D3D12 final-image mode uses synthetic depth.
 The look can still differ from the ReShade add-on and
 the ordinary pre-SR path. If Optical Flow fails, the route uses zero motion and
-reports the fallback in the Neural tab. A residual filter smooths small changes
-with default strength 0.8 and threshold 4/255. RenoDX composition does not apply to the final
-image; Effect strength sets the runtime's own strength there. A job the GPU holds for
-`AmdStallStandDownMs` turns the route off until the game restarts, as on the upscaler path. The model keeps its temporal
-history by default. Set `AmdEveryFrame=true` to compare the independent-frame
-path, which can flicker more. ResizeBuffers releases its own
-backbuffer reference after bounded GPU waits. If a wait fails, the route stops
-for that process rather than reusing an unfinished image.
+reports the fallback in the Neural tab. Use the Mochizuki settings for the model,
+temporal history and composition.
 The Neural tab also lets you set one to three passes and a model scale of 50 to 100%.
 
 ### XeFG from a D3D11 final image (experimental)

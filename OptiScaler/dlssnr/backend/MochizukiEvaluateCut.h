@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <mutex>
 
-// Evaluate-time cut for mochizuki: Split the recording proxy, then HIP in the Execute between slot.
+// Evaluate-time cut for mochizuki: Split the recording proxy, then Vulkan in the Execute between slot.
 // Product call site is gated by SubmissionHooksWanted().
 // AmdBridge calls this every Evaluate; no-op unless SubmissionHooksWanted(). Harnesses can call helpers directly.
 namespace DlssNr::Backend::MochizukiCut
@@ -15,16 +15,16 @@ namespace DlssNr::Backend::MochizukiCut
 using EnqueueNetworkFn = int32_t (*)(void* session, void* job, void* command_queue);
 using GetLastErrorFn = int32_t (*)(char* buffer, uint32_t buffer_chars);
 
-// lastEnqueueRc when BetweenThunk ran but Pending was empty (HIP skipped).
+// lastEnqueueRc when BetweenThunk ran but Pending was empty (Vulkan skipped).
 constexpr int32_t kEnqueueSkipped = static_cast<int32_t>(0x534B4950);       // 'SKIP'
 constexpr int32_t kEnqueueQueueMismatch = static_cast<int32_t>(0x514D4953); // 'QMIS'
 
-struct PendingHip
+struct PendingNetwork
 {
     std::mutex mutex;
     void* session = nullptr;
     void* job = nullptr;
-    EnqueueNetworkFn enqueueHip = nullptr;
+    EnqueueNetworkFn enqueueNetwork = nullptr;
     GetLastErrorFn getLastError = nullptr;
     ID3D12CommandList* targetList = nullptr; // Identity only; the backend owns the pending job.
     ID3D12CommandQueue* expectedQueue = nullptr;
@@ -36,11 +36,11 @@ struct PendingHip
     std::atomic<int32_t> lastEnqueueRc { 0 };
 };
 
-inline PendingHip& Pending()
+inline PendingNetwork& Pending()
 {
     // Boundary: process-wide singleton. First product version is one NR session;
     // multi-feature / multi-context must not share this without a map keyed by session.
-    static PendingHip p;
+    static PendingNetwork p;
     return p;
 }
 
@@ -55,7 +55,7 @@ inline void ClearPendingEnqueue()
     std::lock_guard lock(p.mutex);
     p.session = nullptr;
     p.job = nullptr;
-    p.enqueueHip = nullptr;
+    p.enqueueNetwork = nullptr;
     p.getLastError = nullptr;
     p.targetList = nullptr;
     p.expectedQueue = nullptr;
@@ -73,7 +73,7 @@ inline void ClearPendingEnqueueIfSubmitted(UINT count, ID3D12CommandList* const*
         {
             p.session = nullptr;
             p.job = nullptr;
-            p.enqueueHip = nullptr;
+            p.enqueueNetwork = nullptr;
             p.getLastError = nullptr;
             p.targetList = nullptr;
             p.expectedQueue = nullptr;
@@ -94,7 +94,7 @@ inline void ClearPendingEnqueueIf(ID3D12CommandList* list, void* job)
         return;
     p.session = nullptr;
     p.job = nullptr;
-    p.enqueueHip = nullptr;
+    p.enqueueNetwork = nullptr;
     p.getLastError = nullptr;
     p.targetList = nullptr;
     p.expectedQueue = nullptr;
@@ -115,7 +115,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
         std::lock_guard lock(p.mutex);
         if (!p.targetList || p.targetList != list)
             return;
-        if (!(p.enqueueHip && p.session && p.job))
+        if (!(p.enqueueNetwork && p.session && p.job))
         {
             p.skippedHits.fetch_add(1, std::memory_order_relaxed);
             p.lastEnqueueError = {};
@@ -148,11 +148,11 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
         // Consume before call so a nested submission cannot enqueue twice.
         session = p.session;
         job = p.job;
-        fn = p.enqueueHip;
+        fn = p.enqueueNetwork;
         getLastError = p.getLastError;
         p.session = nullptr;
         p.job = nullptr;
-        p.enqueueHip = nullptr;
+        p.enqueueNetwork = nullptr;
         p.getLastError = nullptr;
         p.targetList = nullptr;
         p.expectedQueue = nullptr;
@@ -220,14 +220,14 @@ inline HRESULT TrySplitAtEvaluate(ID3D12GraphicsCommandList* cmd)
     return hr;
 }
 
-inline void SetPendingEnqueue(void* session, void* job, EnqueueNetworkFn enqueueHip, GetLastErrorFn getLastError,
+inline void SetPendingEnqueue(void* session, void* job, EnqueueNetworkFn enqueueNetwork, GetLastErrorFn getLastError,
                               ID3D12CommandList* targetList, ID3D12CommandQueue* expectedQueue = nullptr)
 {
     auto& p = Pending();
     std::lock_guard lock(p.mutex);
     p.session = session;
     p.job = job;
-    p.enqueueHip = enqueueHip;
+    p.enqueueNetwork = enqueueNetwork;
     p.getLastError = getLastError;
     p.targetList = targetList;
     p.expectedQueue = expectedQueue;

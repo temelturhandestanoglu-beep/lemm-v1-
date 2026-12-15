@@ -88,7 +88,7 @@ function IniYaz([string]$ini, [string]$bolum, [System.Collections.IDictionary]$a
     if (Test-Path -LiteralPath $ini -PathType Leaf) { $satirlar.AddRange([IO.File]::ReadAllLines($ini)) }
     $bas = -1
     for ($i = 0; $i -lt $satirlar.Count; ++$i) {
-        if ($satirlar[$i] -match ('^\s*\[' + [regex]::Escape($bolum) + '\]\s*$')) { $bas = $i; break }
+        if ($satirlar[$i] -match ('^\s*\[' + [regex]::Escape($bolum) + '\]\s*(?:[;#].*)?$')) { $bas = $i; break }
     }
     if ($bas -lt 0) {
         $satirlar.Add('')
@@ -113,10 +113,15 @@ function IniOku([string]$ini, [string]$bolum, [string]$anahtar) {
     if (-not (Test-Path -LiteralPath $ini -PathType Leaf)) { return $null }
     $icinde = $false
     foreach ($s in [IO.File]::ReadAllLines($ini)) {
-        if ($s -match '^\s*\[(.+)\]\s*$') { $icinde = ($Matches[1] -eq $bolum); continue }
+        if ($s -match '^\s*\[([^\]]+)\]\s*(?:[;#].*)?$') { $icinde = ($Matches[1] -eq $bolum); continue }
         if ($icinde -and $s -match ('^\s*' + [regex]::Escape($anahtar) + '\s*=\s*(.*)$')) { return $Matches[1].Trim() }
     }
     return $null
+}
+
+# Ignore obsolete runtime files left in a reused installer directory.
+function AktifDosya([string]$yol) {
+    return $yol -notmatch '(?i)(?:^|[\\/])(?:daniel[^\\/]*|neuralhub[^\\/]*|lmxxf[^\\/]*|dlssnr_amd_[^\\/]*|rdna2nrruntime[^\\/]*)(?:[\\/]|$)'
 }
 
 # --- Paket ---
@@ -195,7 +200,7 @@ function KlasorKopyala([string]$kaynak, [string]$goreliHedef) {
     if (-not (Test-Path -LiteralPath $kaynak -PathType Container)) { return }
     Get-ChildItem -LiteralPath $kaynak -Recurse -File | ForEach-Object {
         $ic = $_.FullName.Substring($kaynak.Length).TrimStart('\', '/')
-        Kopyala $_.FullName (Join-Path $goreliHedef $ic)
+        if (AktifDosya $ic) { Kopyala $_.FullName (Join-Path $goreliHedef $ic) }
     }
 }
 
@@ -245,7 +250,7 @@ if ($nvRuntimeVar) {
 
 # --- NR motoru ---
 function MotorSec([string]$mevcut) {
-    if ($Motor -ne 'mochizuki' -and ([string]$mevcut).Trim() -in @('off','none')) { return 'off' }
+    if ($Motor -ne 'mochizuki' -and ([string]$mevcut) -match '^\s*(off|none)\s*(?:[;#].*)?$') { return 'off' }
     return 'mochizuki'
 }
 
@@ -331,7 +336,7 @@ $h = 'OptiScaler64'
 Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
 Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
 KlasorKopyala (Join-Path $paket 'OptiScaler') "$h\OptiScaler"
-Get-ChildItem -LiteralPath (Join-Path $paket 'OptiScaler') -Filter '*.dll' -File | ForEach-Object { Kopyala $_.FullName "$h\$($_.Name)" }
+Get-ChildItem -LiteralPath (Join-Path $paket 'OptiScaler') -Filter '*.dll' -File | Where-Object { AktifDosya $_.Name } | ForEach-Object { Kopyala $_.FullName "$h\$($_.Name)" }
 
 Kopyala (Join-Path $paket 'MochizukiNrRuntime.dll') "$h\MochizukiNrRuntime.dll"
 KlasorKopyala (Join-Path $paket 'dlssnr-amd') "$h\dlssnr-amd"

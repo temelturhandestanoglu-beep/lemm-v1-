@@ -16,7 +16,7 @@ if not exist "%HOST%" mkdir "%HOST%"
 copy /y "exports\dx9-x86\OptiScaler64\OptiScalerDx9Host.exe" "%HOST%\" >nul || exit /b 2
 copy /y "exports\release-local\OptiScaler.dll" "%HOST%\" >nul || exit /b 2
 copy /y "%~1\OptiScaler.ini" "%HOST%\" >nul || exit /b 2
-for %%F in (MochizukiNrRuntime.dll dlssnr_amd_pass1.dll dlssnr_on_amd_weights.bin) do if exist "%~1\%%F" copy /y "%~1\%%F" "%HOST%\" >nul
+for %%F in (MochizukiNrRuntime.dll) do if exist "%~1\%%F" copy /y "%~1\%%F" "%HOST%\" >nul
 if exist "%~1\dlssnr-amd" xcopy /y /e /i /q "%~1\dlssnr-amd" "%HOST%\dlssnr-amd" >nul
 xcopy /y /e /i /q "%~1\OptiScaler" "%HOST%\OptiScaler" >nul || exit /b 2
 for %%F in (OptiScaler.log dx9-host.log dxgi-x86.log) do if exist "%HOST%\%%F" del "%HOST%\%%F"

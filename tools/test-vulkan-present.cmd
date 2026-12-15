@@ -6,10 +6,10 @@ rem borderless window over the whole monitor at model scale 1, where Desktop Dup
 rem generated frames reach the screen and match the FPS overlay, and NR's and XeFG's cost to the game's
 rem real frame rate is measured with vsync off and a 60 fps cap (Detroit: Become Human's settings), and
 rem the same in exclusive fullscreen (VK_EXT_full_screen_exclusive) with vsync.
-rem Not part of the release set: it needs an AMD GPU, the danielblnc runtime, XeFG and an unlocked
+rem Not part of the release set: it needs an AMD GPU, the Mochizuki runtime, XeFG and an unlocked
 rem desktop, since it moves the real cursor and types into its own window.
 rem   tools\test-vulkan-present.cmd <runtime folder> <XeFG folder> [OptiScaler.dll]
-rem The runtime folder holds dlssnr_amd_pass1.dll (or version.dll) and dlssnr_on_amd_weights.bin, the XeFG
+rem The runtime folder holds MochizukiNrRuntime.dll and dlssnr-amd, the XeFG
 rem folder libxess_fg.dll and libxell.dll. Set GPU_LOCK to a lock directory to serialise GPU tests.
 setlocal
 cd /d "%~dp0.."
@@ -28,8 +28,8 @@ call "%VS_ROOT%\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>nul || exit /b 1
 cl /nologo /std:c++20 /EHsc /W4 /utf-8 /Iexternal\vulkan\include tests\vulkan_present_smoke.cpp /Fe"%OUT%\vulkan_present_smoke.exe" /Fo"%OUT%\vulkan_present_smoke.obj" /link OptiScaler\library\vulkan\vulkan-1.lib user32.lib gdi32.lib d3d11.lib dxgi.lib dbghelp.lib
 if not %errorlevel%==0 exit /b 1
 copy /y "%DLL%" "%OUT%\OptiScaler.dll" >nul || exit /b 1
-if exist "%~1\dlssnr_amd_pass1.dll" (copy /y "%~1\dlssnr_amd_pass1.dll" "%OUT%\" >nul) else copy /y "%~1\version.dll" "%OUT%\dlssnr_amd_pass1.dll" >nul
-xcopy /d /y "%~1\dlssnr_on_amd_weights.bin" "%OUT%\" >nul || exit /b 1
+copy /y "%~1\MochizukiNrRuntime.dll" "%OUT%\" >nul || exit /b 1
+xcopy /e /i /y "%~1\dlssnr-amd" "%OUT%\dlssnr-amd" >nul || exit /b 1
 copy /y "%~2\libxess_fg.dll" "%OUT%\" >nul || exit /b 1
 copy /y "%~2\libxell.dll" "%OUT%\" >nul || exit /b 1
 set "OFF=%OUT%-off"
@@ -38,14 +38,14 @@ set "FSE=%OUT%-fse"
 for %%D in ("%OFF%" "%SCREEN%" "%FSE%") do (
   if not exist "%%~D" mkdir "%%~D"
   copy /y "%OUT%\*.dll" "%%~D\" >nul
-  copy /y "%OUT%\*.bin" "%%~D\" >nul
+  xcopy /e /i /y "%OUT%\dlssnr-amd" "%%~D\dlssnr-amd" >nul || exit /b 1
   copy /y "%OUT%\vulkan_present_smoke.exe" "%%~D\" >nul || exit /b 1
 )
 call :ini true 0.5 false > "%OUT%\OptiScaler.ini"
 call :ini false 0.5 false > "%OFF%\OptiScaler.ini"
 call :ini true 1 true > "%SCREEN%\OptiScaler.ini"
 call :ini true 1 true > "%FSE%\OptiScaler.ini"
-for %%D in ("%OUT%" "%OFF%" "%SCREEN%" "%FSE%") do del /q "%%~D\OptiScaler.log" "%%~D\amd_presr.log" "%%~D\dlssnr_on_amd.log" 2>nul
+for %%D in ("%OUT%" "%OFF%" "%SCREEN%" "%FSE%") do del /q "%%~D\OptiScaler.log" "%%~D\amd_presr.log" "%%~D\mochizuki_nr.log" 2>nul
 if not defined GPU_LOCK goto run
 :lock
 mkdir "%GPU_LOCK%" 2>nul && goto run
@@ -82,8 +82,8 @@ echo InterpolationCount=2
 echo [DlssNr]
 echo Enabled=true
 echo PresentWithoutUpscaler=%1
-echo NrBackend=daniel
-echo AmdModelScale=%2
+echo NrBackend=mochizuki
+echo MochizukiRenoResolutionScale=%2
 echo [Menu]
 echo ShowFps=%3
 echo [Log]

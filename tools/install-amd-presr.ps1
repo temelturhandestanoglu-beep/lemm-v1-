@@ -484,18 +484,8 @@ function Install-One([string]$src, [string]$rel) {
             return
         }
     } catch { }
-    # Weights are immutable neural network parameters (~700MB total).
-    # They are not original game files and must never bloat backup directories.
-    $isWeight = ($rel -ieq 'dlssnr_on_amd_weights.bin') -or
-                ($rel -ilike 'native-game-tiled-assets\*') -or
-                ($rel -ilike 'native-game-tiled-assets/*')
-
     try {
         if (Test-Path -LiteralPath $dest) {
-            # If a weight file already exists at the destination, keep it in place (no backup, no re-copy)
-            if ($isWeight) {
-                return
-            }
             if (-not $skipBackup) {
                 $save = Join-Path $backup $rel
                 $sdir = Split-Path -Parent $save
@@ -526,7 +516,7 @@ function Set-IniSettings([string]$iniPath, [string]$sectionName, [System.Collect
     $lines.AddRange([System.IO.File]::ReadAllLines($iniPath))
     $sectionIdx = -1
     for ($i = 0; $i -lt $lines.Count; ++$i) {
-        if ($lines[$i] -match ('^\s*\[' + [regex]::Escape($sectionName) + '\]\s*$')) {
+        if ($lines[$i] -match ('^\s*\[' + [regex]::Escape($sectionName) + '\]\s*(?:[;#].*)?$')) {
             $sectionIdx = $i
             break
         }
@@ -574,7 +564,9 @@ $deps = Join-Path $release 'OptiScaler'
 if (Test-Path -LiteralPath $deps) {
     Get-ChildItem -LiteralPath $deps -Recurse -File | ForEach-Object {
         $rel = Join-Path 'OptiScaler' $_.FullName.Substring($deps.Length).TrimStart('\','/')
-        Install-One $_.FullName $rel
+        if ($rel -notmatch '(?i)(?:^|[\\/])(?:daniel[^\\/]*|neuralhub[^\\/]*|lmxxf[^\\/]*|dlssnr_amd_[^\\/]*|rdna2nrruntime[^\\/]*)(?:[\\/]|$)') {
+            Install-One $_.FullName $rel
+        }
     }
 }
 
@@ -622,7 +614,7 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
 }
 
 $settings = [ordered]@{ NrBackend = $activeBackend }
-if (-not $existingIni) { $settings['Enabled'] = 'true'; $settings['RunBeforeSR'] = 'true' }
+if (-not $existingIni) { $settings['Enabled'] = 'true'; $settings['RunBeforeSR'] = 'true'; $settings['PresentWithoutUpscaler'] = 'true' }
 Set-IniSettings $gameIni 'DlssNr' $settings
 
 $ps1Src = $null

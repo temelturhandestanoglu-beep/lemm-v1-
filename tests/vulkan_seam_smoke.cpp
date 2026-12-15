@@ -647,7 +647,7 @@ int Run(const std::string& label)
         Check(log.find("DLSS-NR: the Vulkan bridge reached the hand-off") != std::string::npos,
               "the w/Dx12 upscaler reached the D3D12 seam");
         Check(log.find("VkwDx12 same-frame NR: submission hook ready, lists proxied") != std::string::npos,
-              "lmxxf and mochizuki get proxied lists in the w/Dx12 upscaler");
+              "mochizuki gets proxied lists in the w/Dx12 upscaler");
         Check(log.find("Aborting Vulkan w/Dx12 submit transaction: unsupported") == std::string::npos,
               "every submit was split");
     }

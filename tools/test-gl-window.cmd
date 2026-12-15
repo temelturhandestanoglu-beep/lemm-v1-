@@ -4,7 +4,7 @@ rem final-image NR on, XeFG too with fg. recreate destroys the window and contex
 rem new window at the same size; resize goes through 150 client sizes, 8 frames apart; two and twosame
 rem present to a second window (640x360, or 1280x720) with the same context and open the menu. Builds the app
 rem with the x64 MSVC tools, stages exports\release-local\OptiScaler.dll and runs it under the GPU
-rem lock. The runtime folder holds dlssnr_amd_pass1.dll and dlssnr_on_amd_weights.bin, and for fg
+rem lock. The runtime folder holds MochizukiNrRuntime.dll and dlssnr-amd, and for fg
 rem libxess_fg.dll and libxell.dll.
 rem   tools\test-gl-window.cmd recreate^|resize^|two^|twosame ^<runtime folder^> [fg]
 setlocal

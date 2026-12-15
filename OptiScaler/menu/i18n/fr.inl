@@ -923,7 +923,6 @@
 { "NR model scale after RR", "Échelle du modèle NR après RR" },
 { "NR on denoised image", "NR sur l'image débruitée" },
 { "NR passes after RR", "Passes NR après RR" },
-{ "NR runtime: mochizuki (open-source Vulkan network on a device of its own,\nsame-frame execution). NrBackend in OptiScaler.ini picks the runtime; restart after\nchanging it.", "Runtime NR : mochizuki (réseau Vulkan open source sur un device à lui,\nexécution dans la même image). NrBackend dans OptiScaler.ini choisit le runtime ; redémarrer\naprès l'avoir changé." },
 { "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", "NR sans upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)" },
 { "NR: %s", "NR: %s" },
 { "NVIDIA's internal automatic mask, not the colour-based preview below.\nWith Skin structure=-1 it follows general structure, so the difference may be subtle.\nTry Skin structure=0 versus Local structure=1 to compare. Mask accuracy is model-dependent.", "Le masque automatique interne de NVIDIA, pas l'aperçu basé sur la couleur ci-dessous.\nAvec Structure de la peau=-1, il suit la structure générale : la différence peut être subtile.\nEssayer Structure de la peau=0 contre Structure locale=1 pour comparer. La précision du masque\ndépend du modèle." },

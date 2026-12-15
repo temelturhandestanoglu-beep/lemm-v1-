@@ -7,8 +7,8 @@ $runtime = if ($args.Count -gt 1) { $args[1] } else { "" }
 # "threaded" renders on a thread of its own, which never pumps messages, while the window thread moves the window.
 $threaded = $args.Count -gt 2 -and $args[2] -eq "threaded"
 if ($mode -notin @("menu", "nr", "fg")) { throw "mode must be menu, nr or fg" }
-if ($mode -ne "menu" -and -not (Test-Path (Join-Path $runtime "dlssnr_amd_pass1.dll"))) {
-    throw "$mode needs a runtime folder with dlssnr_amd_pass1.dll and dlssnr_on_amd_weights.bin"
+if ($mode -ne "menu" -and -not (Test-Path (Join-Path $runtime "MochizukiNrRuntime.dll"))) {
+    throw "$mode needs a runtime folder with MochizukiNrRuntime.dll and dlssnr-amd"
 }
 
 $out = [System.IO.Path]::GetFullPath("exports\gl-present\$mode$(if ($threaded) { "-threaded" })")
@@ -19,8 +19,9 @@ if ($LASTEXITCODE -ne 0) { throw "cl failed" }
 
 Copy-Item -Force "exports\release-local\OptiScaler.dll" "$out\opengl32.dll"
 $files = @()
-if ($mode -ne "menu") { $files += "dlssnr_amd_pass1.dll", "dlssnr_on_amd_weights.bin" }
+if ($mode -ne "menu") { $files += "MochizukiNrRuntime.dll" }
 if ($mode -eq "fg") { $files += "libxess_fg.dll", "libxell.dll" }
+if ($files -contains 'MochizukiNrRuntime.dll') { Copy-Item (Join-Path $runtime 'dlssnr-amd') $out -Recurse -Force }
 foreach ($name in $files) {
     $source = Get-Item (Join-Path $runtime $name)
     $target = Join-Path $out $name
@@ -43,7 +44,7 @@ CheckForUpdate=false
 [DlssNr]
 Enabled=$nr
 PresentWithoutUpscaler=$nr
-NrBackend=daniel
+NrBackend=mochizuki
 
 [FrameGen]
 Enabled=$fg

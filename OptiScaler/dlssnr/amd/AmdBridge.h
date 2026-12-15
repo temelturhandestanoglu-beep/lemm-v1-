@@ -14,7 +14,7 @@ namespace DlssNr::AmdBridge
 AmdPreSr::Settings SettingsFromConfig(const Config& cfg, float modelScale);
 bool HasFiles();
 // The submission hook is shared by Mochizuki and OpenRR.
-// Install submission expansion before the first wrapped list is exposed. No runtime/HIP initialization.
+// Install submission expansion before the first wrapped list is exposed. No runtime/Vulkan initialization.
 bool EnsureSubmissionHook(ID3D12CommandQueue*);
 // [DlssNr] ReserveAtStart, from the game's first D3D12 Present: with NR on and mochizuki before or after the upscaler,
 // its backend starts on this queue and builds the network for a frame of the swapchain's size, before the game sizes

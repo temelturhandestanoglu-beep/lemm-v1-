@@ -18,7 +18,7 @@ struct SuppressProxyWrap
 
 // Detours trampoline captured AFTER a successful attachment transaction.
 // LogicalList must use this for producer/continuation submits so AmdBridge::Submitted
-// does not re-enter and ClearPendingEnqueue before the HIP between-slot runs.
+// does not re-enter and ClearPendingEnqueue before the Vulkan between-slot runs.
 using PFN_RawExecuteCommandLists = void(WINAPI*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
 inline PFN_RawExecuteCommandLists g_rawExecuteCommandLists = nullptr;
 

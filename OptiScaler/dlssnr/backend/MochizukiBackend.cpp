@@ -831,8 +831,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         }
         return declineFrame("mochizuki: previous frame not submitted (original Color; NO NR)");
     }
-    // Crucially before EnsureSession: controls do not load the runtime, prepare HIP,
-    // or submit HIP. split-original only cuts the game list for boundary validation.
+    // Crucially before EnsureSession: controls do not load the runtime, prepare Vulkan,
+    // or submit Vulkan. split-original only cuts the game list for boundary validation.
     // Never substitute Color from an earlier Evaluate to work around an unsubmitted producer.
     // With its own lists (UseOwnLists) the host submits the two halves itself: no game list to split.
     DlssNr::Submission::ILogicalCommandList* logical = nullptr;
@@ -1263,7 +1263,7 @@ void MochizukiBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12Comman
             }
         }
         // Other UE/FG lists may submit before the list containing this Evaluate.
-        // Only that list can retire the pending HIP slot.
+        // Only that list can retire the pending Vulkan slot.
         MochizukiCut::ClearPendingEnqueueIfSubmitted(count, lists);
     }
     if (retireRc != MZ_NR_OK)

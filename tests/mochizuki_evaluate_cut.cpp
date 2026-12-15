@@ -142,7 +142,7 @@ int main()
                                                });
     DlssNr::Backend::MochizukiCut::ClearPendingEnqueueIfSubmitted(1, otherBatch);
     Require(pending.enqueueCalls.load() == 0 && pending.skippedHits.load() == 0,
-            "unrelated split/submit must not consume HIP");
+            "unrelated split/submit must not consume Vulkan");
 
     // Record a trivial clear on continuation side after split
     list->Close();

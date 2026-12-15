@@ -961,7 +961,7 @@ void OpenNrRrFeatureDx12::DropStaleJob()
             stillArmed = true;
             pending.session = nullptr;
             pending.job = nullptr;
-            pending.enqueueHip = nullptr;
+            pending.enqueueNetwork = nullptr;
             pending.getLastError = nullptr;
             pending.targetList = nullptr;
             pending.expectedQueue = nullptr;

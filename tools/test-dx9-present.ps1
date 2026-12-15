@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) { throw "cl failed" }
 
 $opti = [System.IO.Path]::GetFullPath("exports\release-local\OptiScaler.dll")
 $pdb = [System.IO.Path]::ChangeExtension($opti, "pdb")
-foreach ($file in @($opti, $pdb, (Join-Path $Runtime "dlssnr_amd_pass1.dll"), (Join-Path $Runtime "dlssnr_on_amd_weights.bin"))) {
+foreach ($file in @($opti, $pdb, (Join-Path $Runtime "MochizukiNrRuntime.dll"), (Join-Path $Runtime "dlssnr-amd"))) {
     if (-not (Test-Path $file)) { throw "missing $file" }
 }
 
@@ -30,7 +30,7 @@ $nrScript = "90:mark=nr-on,150:motion=nr-on,170:menu,190:shot=menu-open,200:menu
             "230:nr,240:mark=nr-off,300:motion=nr-off,310:nr,320:mark=nr-on-again,380:reset=1600x900," +
             "390:mark=after-reset,400:menu,415:shot=menu-after-reset,425:menu,450:motion=after-reset,460:shot=after-reset"
 # With FG, the menu's Model scale slider is set to 0.51 with the menu open (the value the slider writes).
-$fgScript = "150:mark=fg-on,200:motion=fg-on,220:menu,232:shot=fg-menu-open,235:float=AmdNrScale=0.51," +
+$fgScript = "150:mark=fg-on,200:motion=fg-on,220:menu,232:shot=fg-menu-open,235:float=MochizukiRenoResolutionScale=0.51," +
             "244:shot=fg-scale-set,250:menu,265:shot=fg-menu-closed,280:fg,290:mark=fg-off,330:motion=fg-off," +
             "340:fg,350:mark=fg-on-again,420:motion=fg-on-again,430:nr,440:mark=nr-off,480:motion=nr-off,490:nr," +
             "500:mark=nr-on,580:motion=nr-on,650:reset=1600x900,660:mark=after-reset,760:motion=after-reset," +
@@ -226,10 +226,8 @@ foreach ($c in $cases) {
     Copy-Item $exe $dir
     Copy-Item $opti (Join-Path $dir "d3d9.dll")
     New-Item -ItemType HardLink -Path (Join-Path $dir "OptiScaler.pdb") -Target $pdb | Out-Null
-    foreach ($name in @("dlssnr_amd_pass1.dll", "dlssnr_on_amd_weights.bin", "dlssnr_on_amd.ini")) {
-        $source = Join-Path $Runtime $name
-        if (Test-Path $source) { New-Item -ItemType HardLink -Path (Join-Path $dir $name) -Target ([System.IO.Path]::GetFullPath($source)) | Out-Null }
-    }
+    Copy-Item (Join-Path $Runtime 'MochizukiNrRuntime.dll') $dir -Force
+    Copy-Item (Join-Path $Runtime 'dlssnr-amd') $dir -Recurse -Force
     $fgSection = "[FrameGen]`r`nEnabled=false`r`n"
     if ($c.Fg) {
         foreach ($name in @("libxess_fg.dll", "libxell.dll")) { Copy-Item (Join-Path $XeFG $name) $dir }
@@ -237,7 +235,7 @@ foreach ($c in $cases) {
     }
     Set-Content -Path (Join-Path $dir "OptiScaler.ini") -Encoding ascii -Value (
         "[DlssNr]`r`nEnabled=true`r`nPresentWithoutUpscaler=$(if ($c.Present) { $c.Present } else { 'true' })`r`n" +
-        "NrBackend=daniel`r`n" + $fgSection + $c.Ini + ($ExtraIni -replace '~', "`r`n") + "`r`n" +
+        "NrBackend=mochizuki`r`n" + $fgSection + $c.Ini + ($ExtraIni -replace '~', "`r`n") + "`r`n" +
         "[Log]`r`nLogToFile=true`r`nLogLevel=2`r`nSingleFile=true`r`n")
 
     $arguments = @($c.Args) + @("--frames", $c.Frames, "--shots", "`"$dir`"", "--script", "`"$($c.Script)`"")

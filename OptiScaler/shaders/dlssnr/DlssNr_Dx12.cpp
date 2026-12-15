@@ -3719,7 +3719,7 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
         return;
     }
 
-    // The AMD runtime has a separate HIP pipeline. It consumes the colour input
+    // The AMD runtime has a separate Vulkan pipeline. It consumes the colour input
     // before SR and must never fall through to the NVIDIA NGX backend.
     if (DlssNr::AmdBridge::HasFiles())
     {

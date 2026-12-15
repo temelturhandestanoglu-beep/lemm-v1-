@@ -1,7 +1,7 @@
 #pragma once
 
 /* Versioned C ABI for MochizukiNrRuntime.dll.
- * MSVC host and MinGW runtime must not share a C++ ABI. No STL, exceptions, or
+ * The host and runtime use a C ABI. No STL, exceptions, or
  * CRT-allocated objects cross this boundary. x64 stdcall is the Windows default. */
 
 #include <stdint.h>
@@ -14,7 +14,7 @@ extern "C"
 
 #define MZ_NR_ABI_VERSION 1u
 
-/* Optional recovery when HIP enqueue or the session queue contract fails.
+/* Optional recovery when Vulkan enqueue or the session queue contract fails.
  * On recovery, EnqueueNetwork returns OK only after the private neural output was fully zeroed;
  * GetLastError then contains a recovery diagnostic. The caller must submit its
  * consumer before Retire, Drain, or Destroy. The runtime drains a changed
@@ -63,8 +63,8 @@ extern "C"
     typedef struct MochizukiNrCreateInfo
     {
         uint32_t struct_size;
-        void* device; /* ID3D12Device*; not dereferenced until HIP is wired */
-        void* queue;  /* ID3D12CommandQueue*; must match device when HIP is wired */
+        void* device; /* ID3D12Device* */
+        void* queue;  /* ID3D12CommandQueue*; must match device */
         const wchar_t* assets_directory;
         uint32_t flags; /* MZ_NR_CREATE_FLAG_*; unknown bits are rejected */
     } MochizukiNrCreateInfo;

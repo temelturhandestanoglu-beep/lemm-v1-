@@ -1,8 +1,8 @@
 @echo off
 rem Final-image NR on a real D3D12 app: builds tests\dx12_final_image_smoke.cpp, stages it with the
-rem built OptiScaler.dll as dxgi.dll, the danielblnc runtime and XeFG, and runs the scenarios.
+rem built OptiScaler.dll as dxgi.dll, the Mochizuki runtime and XeFG, and runs the scenarios.
 rem Needs the AMD GPU; each scenario holds wt\locks\gpu while it renders when that folder exists.
-rem   tools\test-dx12-final-image.cmd <dlssnr_amd_pass1.dll or version.dll> <dlssnr_on_amd_weights.bin>
+rem   tools\test-dx12-final-image.cmd <MochizukiNrRuntime.dll> <dlssnr-amd>
 rem                                   <folder with libxess_fg.dll and libxell.dll> [scenario args...]
 rem Without scenario args it runs: nr, fg, fg --bgra, fg --cpu-ms 6 (a game's CPU time per frame),
 rem fg --debug-layer, nr --lifecycle, fg --lifecycle, fg --lifecycle --nr-off-start, nr and fg with
@@ -32,8 +32,8 @@ if errorlevel 1 exit /b 1
 copy /y "%SMOKE%\dx12_final_image_smoke.exe" "%SMOKE%\rdr.exe" >nul || exit /b 1
 copy /y "exports\release-local\OptiScaler.dll" "%SMOKE%\dxgi.dll" >nul || exit /b 1
 copy /y "OptiScaler.ini" "%SMOKE%\OptiScaler.template.ini" >nul || exit /b 1
-copy /y "%~1" "%SMOKE%\dlssnr_amd_pass1.dll" >nul || exit /b 1
-if not exist "%SMOKE%\dlssnr_on_amd_weights.bin" copy /y "%~2" "%SMOKE%\dlssnr_on_amd_weights.bin" >nul || exit /b 1
+copy /y "%~1" "%SMOKE%\MochizukiNrRuntime.dll" >nul || exit /b 1
+xcopy /e /i /y "%~2" "%SMOKE%\dlssnr-amd" >nul || exit /b 1
 copy /y "%~3\libxess_fg.dll" "%SMOKE%\OptiScaler\" >nul || exit /b 1
 copy /y "%~3\libxell.dll" "%SMOKE%\OptiScaler\" >nul || exit /b 1
 copy /y "%~3\amd_fidelityfx_*.dll" "%SMOKE%\OptiScaler\" >nul
@@ -90,5 +90,5 @@ if /i "%SMOKE_EXE%"=="rdr.exe" set "NAME=rdr-%NAME%"
 for %%L in (OptiScaler.log amd_presr.log dx12_smoke_result.txt) do if exist "%SMOKE%\%%L" copy /y "%SMOKE%\%%L" "%SMOKE%\%NAME%-%%L" >nul
 exit /b 0
 :usage
-echo usage: %~nx0 ^<runtime dll^> ^<dlssnr_on_amd_weights.bin^> ^<XeFG folder^> [scenario args...]
+echo usage: %~nx0 ^<runtime dll^> ^<dlssnr-amd^> ^<XeFG folder^> [scenario args...]
 exit /b 2

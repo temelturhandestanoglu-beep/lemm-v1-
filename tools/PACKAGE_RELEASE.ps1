@@ -422,7 +422,6 @@ $mzFiles = @('MochizukiNrRuntime.dll', 'dlssnr-amd/shaders/renodx/renodx_v6_line
 foreach ($rel in $mzFiles) {
     if (!(Test-Path -LiteralPath (Join-Path $mz $rel) -PathType Leaf)) { throw "Missing Mochizuki component: $rel" }
 }
-Copy-Item -LiteralPath (Join-Path $root 'Licenses/Kien-MIT.txt') -Destination (Join-Path $stage 'Licenses/Kien-MIT.txt')
 $reuse = @(Get-ChildItem (Join-Path $mz 'dlssnr-amd/shaders/frame-reuse') -Filter '*.spv' -File)
 if ($reuse.Count -ne 32) { throw "Expected 32 Frame Reuse shaders, got $($reuse.Count)" }
 Copy-Item -LiteralPath (Join-Path $mz 'MochizukiNrRuntime.dll') -Destination $stage

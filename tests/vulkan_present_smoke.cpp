@@ -21,7 +21,7 @@
 #include <vector>
 
 // Regression for the Vulkan final-image route. Run in a folder holding OptiScaler.dll, OptiScaler.ini,
-// a danielblnc runtime and XeFG (tools\test-vulkan-present.cmd prepares one). The window lives on one
+// a Mochizuki runtime and XeFG (tools\test-vulkan-present.cmd prepares one). The window lives on one
 // thread and Vulkan presents from another that never pumps messages, the way emulators such as yuzu
 // work. Real keyboard and mouse input drives NR, XeFG, the menu, focus loss, minimize, resize and the
 // toggles; each step checks OptiScaler.log, the XeFG window and whether the game window still gets
@@ -1277,10 +1277,10 @@ void ScreenRun()
     gpuClears = 0;
 }
 
-// "screen soak <minutes> <menu 0|1> <seconds per Encoding change>": the game of the last ScreenRun steps (60 fps cap,
+// "screen soak <minutes> <menu 0|1> <seconds per pass count change>": the game of the last ScreenRun steps (60 fps cap,
 // 8 ms of CPU and about 4 ms of GPU work a frame, model scale and MFG from the INI) left running with NR and XeFG for a
-// while, the menu open or not, and Encoding stepped through 1, 2, 3 by OptiScaler's PDB (OptiScaler.pdb beside the
-// DLL) as a player clicking the combo does. It prints the runtime's SPIKE lines as they come and stops early when the
+// while, the menu open or not, and pass count stepped through 1, 2, 3 by OptiScaler's PDB (OptiScaler.pdb beside the
+// DLL) as a player clicking the combo does. It stops early when the
 // stall stand-down turns NR off. Exit 0 when it ran to the end, 2 when NR stood down, 1 on a setup failure.
 int Soak(int minutes, bool menu, int cycleSeconds)
 {
@@ -1289,7 +1289,7 @@ int Soak(int minutes, bool menu, int cycleSeconds)
         Print("FAIL soak: NR or XeFG did not start");
         return 1;
     }
-    int* encoding = nullptr;
+    uint32_t* passesSetting = nullptr;
     if (cycleSeconds > 0)
     {
         const HANDLE process = GetCurrentProcess();
@@ -1316,22 +1316,22 @@ int Soak(int minutes, bool menu, int cycleSeconds)
             auto children = (TI_FINDCHILDREN_PARAMS*) list.data();
             children->Count = count;
             SymGetTypeInfo(process, base, type.TypeIndex, TI_FINDCHILDREN, children);
-            for (DWORD i = 0; i < count && config && !encoding; ++i)
+            for (DWORD i = 0; i < count && config && !passesSetting; ++i)
             {
                 WCHAR* name = nullptr;
                 DWORD offset = 0;
                 if (SymGetTypeInfo(process, base, children->ChildId[i], TI_GET_SYMNAME, &name))
                 {
-                    if (!wcscmp(name, L"AmdEncoding") &&
+                    if (!wcscmp(name, L"MochizukiRenoPasses") &&
                         SymGetTypeInfo(process, base, children->ChildId[i], TI_GET_OFFSET, &offset))
-                        encoding = (int*) (config + offset);
+                        passesSetting = (uint32_t*) (config + offset);
                     LocalFree(name);
                 }
             }
         }
-        if (!encoding)
+        if (!passesSetting)
         {
-            Print("FAIL soak: AmdEncoding not found through OptiScaler.pdb");
+            Print("FAIL soak: MochizukiRenoPasses not found through OptiScaler.pdb");
             return 1;
         }
     }
@@ -1348,26 +1348,18 @@ int Soak(int minutes, bool menu, int cycleSeconds)
     const auto start = std::chrono::steady_clock::now();
     auto lastChange = start;
     int step = 0;
-    size_t spikesSeen = 0;
     int result = 0;
     while (std::chrono::steady_clock::now() - start < std::chrono::minutes(minutes))
     {
         Sleep(250);
         const auto now = std::chrono::steady_clock::now();
-        if (encoding && now - lastChange >= std::chrono::seconds(cycleSeconds))
+        if (passesSetting && now - lastChange >= std::chrono::seconds(cycleSeconds))
         {
             lastChange = now;
             const int value = 1 + (++step % 3);
-            std::memcpy(encoding, &value, sizeof(value));
-            ((BYTE*) encoding)[sizeof(int)] = 1;
+            std::memcpy(passesSetting, &value, sizeof(value));
+            ((BYTE*) passesSetting)[sizeof(int)] = 1;
         }
-        std::ifstream runtime("dlssnr_on_amd.log", std::ios::binary);
-        const std::string text((std::istreambuf_iterator<char>(runtime)), {});
-        std::vector<std::string> spikes;
-        for (size_t at = text.find("SPIKE at"); at != std::string::npos; at = text.find("SPIKE at", at + 1))
-            spikes.push_back(text.substr(at, text.find('\n', at) - at));
-        for (; spikesSeen < spikes.size(); ++spikesSeen)
-            Print("soak %.1f min: %s", Micros(start) / 6e7, spikes[spikesSeen].c_str());
         if (Count("off until the game restarts", 0) > 0)
         {
             Print("soak %.1f min: NR stood down", Micros(start) / 6e7);
@@ -1381,8 +1373,8 @@ int Soak(int minutes, bool menu, int cycleSeconds)
             break;
         }
     }
-    Print("SOAK done after %.1f min, %zu spikes, %d Encoding changes, menu %d, result %d", Micros(start) / 6e7,
-          spikesSeen, step, menu ? 1 : 0, result);
+    Print("SOAK done after %.1f min, %d pass-count changes, menu %d, result %d", Micros(start) / 6e7,
+          step, menu ? 1 : 0, result);
     workMs = 0;
     gpuClears = 0;
     return result;

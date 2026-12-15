@@ -1,6 +1,6 @@
 // A D3D11 game stand-in for final-image NR and the D3D11->D3D12 XeFG bridge.
 //
-// Loads OptiScaler as dxgi.dll from its own folder (beside it: OptiScaler.pdb, the danielblnc pass
+// Loads OptiScaler as dxgi.dll from its own folder (beside it: OptiScaler.pdb, the Mochizuki
 // runtime, its weights and the OptiScaler\ folder of a release), renders a panning scene with depth,
 // and drives OptiScaler the way a player does: menu, NR and FG keys with real key input. Settings
 // without a key (NR scale, passes, menu section) are written into OptiScaler's own Config through
@@ -103,7 +103,7 @@ static void WriteIni(bool fg, const wchar_t* logLevel, const std::vector<std::ws
         throw std::runtime_error("OptiScaler.template.ini missing");
     SetIni(lines, "DlssNr", "Enabled", "true");
     SetIni(lines, "DlssNr", "PresentWithoutUpscaler", "true");
-    SetIni(lines, "DlssNr", "NrBackend", "daniel");
+    SetIni(lines, "DlssNr", "NrBackend", "mochizuki");
     SetIni(lines, "FrameGen", "Enabled", fg ? "true" : "false");
     SetIni(lines, "FrameGen", "FGOutput", fg ? "xefg" : "nofg");
     SetIni(lines, "XeFG", "InterpolationCount", "2");
@@ -1503,9 +1503,9 @@ int wmain(int argc, wchar_t** argv)
         expect(Moving(), "image moves after ResizeBuffers");
 
         // NR scale and passes.
-        const float scale0 = opti.Get<float>(L"AmdNrScale");
+        const float scale0 = opti.Get<float>(L"MochizukiRenoResolutionScale");
         const uint32_t passes0 = opti.Get<uint32_t>(L"DlssNrPasses");
-        opti.Set<float>(L"AmdNrScale", 0.5f);
+        opti.Set<float>(L"MochizukiRenoResolutionScale", 0.5f);
         Run("scale settle", 3);
         Stats half = Run("NR scale 0.5", phase);
         expect(half.nr > half.frames * 9 / 10, "NR runs at scale 0.5");
@@ -1519,7 +1519,7 @@ int wmain(int argc, wchar_t** argv)
         if (fg)
             expect(FgShowing(two), "XeFG presents generated frames with 2 NR passes");
         expect(Moving(), "image moves with 2 NR passes");
-        opti.Set<float>(L"AmdNrScale", scale0);
+        opti.Set<float>(L"MochizukiRenoResolutionScale", scale0);
         opti.Set<uint32_t>(L"DlssNrPasses", passes0);
         Run("restore settle", 3, true);
 

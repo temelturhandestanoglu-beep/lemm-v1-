@@ -257,7 +257,7 @@ class LogicalList
             return hr;
 
         // Bypass Detoured ECL (AmdBridge Submitted / expand). Internal producer submit
-        // must not ClearPendingEnqueue before the HIP between-slot runs.
+        // must not ClearPendingEnqueue before the Vulkan between-slot runs.
         LogicalExecuteScope logicalExecScope;
         ID3D12CommandList* first = producer;
         if (g_rawExecuteCommandLists)

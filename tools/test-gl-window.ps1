@@ -6,8 +6,8 @@ $mode = if ($args.Count -gt 0) { $args[0] } else { "recreate" }
 $runtime = if ($args.Count -gt 1) { $args[1] } else { "" }
 $fg = $args.Count -gt 2 -and $args[2] -eq "fg"
 if ($mode -notin @("recreate", "resize", "two", "twosame")) { throw "mode must be recreate, resize, two or twosame" }
-if (-not (Test-Path (Join-Path $runtime "dlssnr_amd_pass1.dll"))) {
-    throw "a runtime folder with dlssnr_amd_pass1.dll and dlssnr_on_amd_weights.bin is needed"
+if (-not (Test-Path (Join-Path $runtime "MochizukiNrRuntime.dll"))) {
+    throw "a runtime folder with MochizukiNrRuntime.dll and dlssnr-amd is needed"
 }
 
 $out = [System.IO.Path]::GetFullPath("exports\gl-window\$mode$(if ($fg) { "-fg" })")
@@ -17,8 +17,9 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "cl failed" }
 
 Copy-Item -Force "exports\release-local\OptiScaler.dll" "$out\opengl32.dll"
-$files = @("dlssnr_amd_pass1.dll", "dlssnr_on_amd_weights.bin")
+$files = @("MochizukiNrRuntime.dll")
 if ($fg) { $files += "libxess_fg.dll", "libxell.dll" }
+if ($files -contains 'MochizukiNrRuntime.dll') { Copy-Item (Join-Path $runtime 'dlssnr-amd') $out -Recurse -Force }
 foreach ($name in $files) {
     $source = Get-Item (Join-Path $runtime $name)
     $target = Join-Path $out $name
@@ -39,7 +40,7 @@ CheckForUpdate=false
 [DlssNr]
 Enabled=true
 PresentWithoutUpscaler=true
-NrBackend=daniel
+NrBackend=mochizuki
 
 [FrameGen]
 Enabled=$(if ($fg) { "true" } else { "false" })

@@ -1,8 +1,4 @@
-# Long runs of the Vulkan final-image route to find what makes a danielblnc network job hold the GPU for
-# seconds (Detroit: Become Human, 2026-10-03: one job of 3646 ms at 4X with the menu open, right after
-# Encoding was changed three times). Each scenario runs the "screen soak" mode of vulkan_present_smoke for
-# the given minutes, restarting the game when the stall stand-down turns NR off, and the summary counts the
-# runtime's SPIKE lines per scenario.
+# Long runs of the Vulkan final-image route with and without the menu. Measure NR stand-downs.
 #   tools\soak-vulkan-nr.ps1 -Minutes 40
 # Needs the folder tools\test-vulkan-present.cmd prepared (exports\vulkan-present-screen) and an unlocked
 # desktop: the game window goes borderless over the monitor and the menu is opened with real key input.
@@ -24,12 +20,13 @@ $build = "call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64 >nul && cl /nologo /
     "/link OptiScaler\library\vulkan\vulkan-1.lib user32.lib gdi32.lib d3d11.lib dxgi.lib dbghelp.lib"
 cmd /c $build | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'soak build failed' }
-Copy-Item "$src\*.dll", "$src\*.bin" $out -Force
+Copy-Item "$src\*.dll" $out -Force
+Copy-Item "$src\dlssnr-amd" $out -Recurse -Force
 Copy-Item 'exports\release-local\OptiScaler.dll', 'exports\release-local\OptiScaler.pdb' $out -Force
 
 function Ini([int]$generated) {
     @('[FrameGen]', 'Enabled=true', 'FGInput=upscaler', 'FGOutput=xefg', '[XeFG]', "InterpolationCount=$generated",
-      '[DlssNr]', 'Enabled=true', 'PresentWithoutUpscaler=true', 'NrBackend=daniel', 'AmdModelScale=1',
+      '[DlssNr]', 'Enabled=true', 'PresentWithoutUpscaler=true', 'NrBackend=mochizuki',
       '[Menu]', 'ShowFps=true', '[Log]', 'LogToFile=true', 'LogLevel=2') -join "`r`n"
 }
 
@@ -40,7 +37,8 @@ foreach ($name in $Scenarios) {
     $cycle = if ($name -like '*cycle*') { 4 } else { 0 }
     $dir = Join-Path $out $name
     New-Item -ItemType Directory -Force $dir | Out-Null
-    Copy-Item "$out\*.dll", "$out\*.bin", "$out\*.pdb", "$out\vulkan_present_smoke.exe" $dir -Force
+    Copy-Item "$out\*.dll", "$out\*.pdb", "$out\vulkan_present_smoke.exe" $dir -Force
+    Copy-Item "$out\dlssnr-amd" $dir -Recurse -Force
     Set-Content -LiteralPath "$dir\OptiScaler.ini" -Value (Ini $generated) -Encoding ascii
     Remove-Item "$dir\*.log" -ErrorAction SilentlyContinue
     $deadline = (Get-Date).AddMinutes($Minutes)
@@ -62,21 +60,12 @@ foreach ($name in $Scenarios) {
         $runs++
         if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 2) { break }
         # The runtime's log goes on in the same folder; keep the session's lines apart before the next start.
-        if (Test-Path "$dir\dlssnr_on_amd.log") { Move-Item "$dir\dlssnr_on_amd.log" "$dir\dlssnr_on_amd.$runs.log" -Force }
+        if (Test-Path "$dir\mochizuki_nr.log") { Move-Item "$dir\mochizuki_nr.log" "$dir\mochizuki_nr.$runs.log" -Force }
         if (Test-Path "$dir\OptiScaler.log") { Move-Item "$dir\OptiScaler.log" "$dir\OptiScaler.$runs.log" -Force }
     }
-    $jobs = 0
-    foreach ($log in Get-ChildItem "$dir\dlssnr_on_amd.*.log") {
-        foreach ($line in Select-String -LiteralPath $log.FullName -Pattern 'SPIKE at .* took (\d+) ms') {
-            $spikes += [int]$line.Matches[0].Groups[1].Value
-        }
-        $last = Select-String -LiteralPath $log.FullName -Pattern 'network job (\d+) done' | Select-Object -Last 1
-        if ($last) { $jobs += [int]$last.Matches[0].Groups[1].Value }
-    }
     $row = [pscustomobject]@{
-        scenario = $name; minutes = $Minutes; runs = $runs; standDowns = $standDowns; jobs = $jobs
-        spikes = $spikes.Count; over1s = @($spikes | Where-Object { $_ -ge 1000 }).Count
-        maxMs = if ($spikes) { ($spikes | Measure-Object -Maximum).Maximum } else { 0 }
+        scenario = $name; minutes = $Minutes; runs = $runs; standDowns = $standDowns
+        lastExit = $p.ExitCode
     }
     $summary += $row
     $row | Format-List | Out-String | Write-Host

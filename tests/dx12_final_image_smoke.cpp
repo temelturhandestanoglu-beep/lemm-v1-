@@ -19,7 +19,7 @@
 // object to WARP and back. Named rdr.exe, the test gets Red Dead Redemption's quirk: a plain first swapchain,
 // XeFG's on the next.
 // --nr-off-start starts with NR off in the INI and turns it on with Numpad 5.
-// --bad-runtime puts another DLL in dlssnr_amd_pass1.dll's place for the run, so the runtime fails to load.
+// --bad-runtime puts another DLL in MochizukiNrRuntime.dll's place for the run, so the runtime fails to load.
 // --r10 presents R10G10B10A2 frames in the default sRGB colour space, which final-image NR takes as it takes 8-bit
 // ones. --hdr10 presents them in HDR10 (ST.2084), which it leaves alone and XeFG gets no guides for.
 // --still holds the scene on one frame, so --dump writes the same picture in every run (one run against another).
@@ -206,7 +206,7 @@ struct Options
 {
     std::string scenario;
     std::wstring logLevel = L"2";
-    std::wstring modelScale = L"auto";  // AmdModelScale at start
+    std::wstring modelScale = L"auto";  // MochizukiRenoResolutionScale at start
     std::vector<std::wstring> settings; // extra INI values, Section/Key=Value
     double cpuMs = 0;                   // simulated game CPU time per frame, before recording
     bool dump = false;                  // writes each phase's first probe frame as <phase>.bmp
@@ -217,7 +217,7 @@ struct Options
     bool debugLayer = false;
     bool lifecycle = false;   // swapchain on a new queue and again, the FG page, minimize, restore (nr: WARP device)
     bool nrOffStart = false;  // NR disabled in the INI and turned on with Numpad 5 later
-    bool badRuntime = false;  // another DLL as dlssnr_amd_pass1.dll: the runtime fails to load
+    bool badRuntime = false;  // another DLL as MochizukiNrRuntime.dll: the runtime fails to load
     bool noProbe = false;     // no probe in the measured phases, so nothing but the game and OptiScaler use the frame
     bool stallStacks = false; // every thread's stack into stall-stacks.txt when a frame takes over 120 ms
     bool expect2x = false;    // XeFG may give one generated frame only (UnlockMFG=false): 2X, not 3X
@@ -1607,7 +1607,7 @@ static void WriteStacks(HANDLE process, DWORD pid, const fs::path& file, const c
 // Another DLL in the runtime's place for one run; the runtime goes back after it.
 struct BadRuntime
 {
-    fs::path runtime = Here() / L"dlssnr_amd_pass1.dll", kept = Here() / L"dlssnr_amd_pass1.kept";
+    fs::path runtime = Here() / L"MochizukiNrRuntime.dll", kept = Here() / L"MochizukiNrRuntime.kept";
     bool swapped = false;
     explicit BadRuntime(bool on)
     {
@@ -1648,12 +1648,12 @@ static int Parent(const Options& options, const std::wstring& lock, DWORD timeou
         { L"Log", { L"LogAsync", L"false" } },
         { L"DlssNr", { L"Enabled", options.nrOffStart ? L"false" : L"true" } },
         { L"DlssNr", { L"PresentWithoutUpscaler", L"true" } },
-        { L"DlssNr", { L"NrBackend", L"daniel" } },
+        { L"DlssNr", { L"NrBackend", L"mochizuki" } },
         { L"FrameGen", { L"Enabled", fg ? L"true" : L"false" } },
         { L"FrameGen", { L"FGInput", fg ? L"upscaler" : L"nofg" } },
         { L"FrameGen", { L"FGOutput", fg ? L"xefg" : L"nofg" } },
         { L"XeFG", { L"InterpolationCount", L"2" } },
-        { L"DlssNr", { L"AmdModelScale", options.modelScale.c_str() } },
+        { L"DlssNr", { L"MochizukiRenoResolutionScale", options.modelScale.c_str() } },
     };
     for (auto& [section, kv] : keys)
         WritePrivateProfileStringW(section, kv.first, kv.second, ini.c_str());

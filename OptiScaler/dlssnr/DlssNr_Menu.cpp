@@ -880,9 +880,6 @@ void RenderMenu(Config* config, float menuResScale)
         {
             HGap(0.12f);
             ImGui::TextDisabled("mochizuki");
-            HelpMarker("NR runtime: mochizuki (open-source Vulkan network on a device of its own,"
-                       "\nsame-frame execution). NrBackend in OptiScaler.ini picks the runtime; restart after"
-                       "\nchanging it.");
             ResetAllButton("mochizuki", config, ResetMochizuki);
             NeuralPassLine(config, "GPU time the game's queue spends on the model each frame: copying its"
                                    "\ninputs, waiting while the Vulkan network runs between the two halves of"

@@ -950,7 +950,6 @@
 "NR model scale after RR",
 "NR on denoised image",
 "NR passes after RR",
-"NR runtime: mochizuki (open-source Vulkan network on a device of its own,\nsame-frame execution). NrBackend in OptiScaler.ini picks the runtime; restart after\nchanging it.",
 "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)",
 "NR without upscaling is enabled. It can process the final image even when no upscaler is detected.",
 "NR: %s",

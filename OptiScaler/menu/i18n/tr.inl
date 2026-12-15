@@ -949,7 +949,6 @@
 { "NR model scale after RR", "RR'den sonra NR model ölçeği" },
 { "NR on denoised image", "Denoise edilmiş görüntüde NR" },
 { "NR passes after RR", "RR'den sonra NR geçişleri" },
-{ "NR runtime: mochizuki (open-source Vulkan network on a device of its own,\nsame-frame execution). NrBackend in OptiScaler.ini picks the runtime; restart after\nchanging it.", "NR runtime: mochizuki (kendine ait bir aygıtta açık kaynak Vulkan ağı,\naynı karede çalıştırma). Runtime'ı OptiScaler.ini içindeki NrBackend seçer;\ndeğiştirdikten sonra yeniden başlatın." },
 { "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", "Upscaling olmadan NR (D3D9/D3D11/D3D12/Vulkan/OpenGL)" },
 { "NR without upscaling is enabled. It can process the final image even when no upscaler is detected.", "Ölçeklemesiz NR açık. Yükseltici algılanmasa da NR son görüntüyü işleyebilir." },
 { "NR: %s", "NR: %s" },

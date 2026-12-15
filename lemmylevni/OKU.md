@@ -34,7 +34,7 @@ OpenNR 0.7.2 tabanlı bu paket iki Mochizuki modelini içerir. Mevcut kurulumun 
    - **32 bit oyunlar (Direct3D 9, 10, 11, OpenGL):** Oyunun yanına 32 bit köprü kurulur, 64 bit NR bileşenleri `OptiScaler64` klasörüne gider.
    - **64 bit oyunlar:** OpenNR'nin kendi kurulumu açılır; soruları İngilizcedir.
 3. Soruların hepsinde Enter varsayılanı seçer:
-   - **NR motoru:** Mevcut kurulumda önceki seçim kalır. Yeni kurulumda Mochizuki seçilir.
+   - **NR motoru** olarak Mochizuki kullanılır. Eski motor seçimleri Mochizuki’ye taşınır. NR kapalıysa kapalı kalır.
    - **NVIDIA dosyaları:** Yalnız OpenFG ve OpenSR için gerekir. Enter atlar.
 
 Önceki bir Lemmylevni kuruluysa (2.0.x, 2.1.x ya da test paketi) üzerine kurabilirsiniz:
@@ -53,7 +53,6 @@ Kendi koyduğunuz model ve shader dosyaları korunur.
 
 İki Mochizuki modeli (`dlssnr-amd/dlssnr.bin` ve `dlssnr-amd/dlssnr-small.bin`) paketin içindedir. `KUR.bat` onları doğrulayıp kopyalar. Eksik ya da bozuk modelleri onarmak için oyun kapalıyken `MOCHIZUKI-ONAR.bat` dosyasını açın.
 
-Daniel 0.10 motoru için NeuralHub v0.10.0-pre.1 ayrıca kurulmalıdır.
 
 ## 2.1.x'te yeni (2.0.6'ya göre)
 
@@ -97,7 +96,7 @@ NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi
 ## Korunanlar
 
 - OpenNR 0.7.2 kare üretimi çekirdeği ve isteğe bağlı HUD düzeltmesi korunur. 2.1.6'daki XeFG kontrolleri Streamline girişinde çalışır.
-- F5 hareket motoru (Smooth düzeltmesi dışında), Daniel 0.10, Mochizuki Frame Reuse, Mochizuki 0.1.1-alpha-hotfix düzeltmeleri, OpenFG 0.1.1, OpenSR 0.1.2, Türkçe kurucu.
+- F5 hareket motoru (Smooth düzeltmesi dışında), Mochizuki Frame Reuse, Mochizuki 0.1.1-alpha-hotfix düzeltmeleri, OpenFG 0.1.1, OpenSR 0.1.2, Türkçe kurucu.
 - Gecikme, VSync ve kuyruk ayarları 2.0.6 ile aynı. Çarpanın varsayılanı da aynı; yalnız seçtiğiniz çarpan artık doğru kaydedilir.
 
 ## OpenFG ve OpenSR (isteğe bağlı)

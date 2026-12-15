@@ -184,7 +184,7 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
     if (b)
         b->Submitting(q, n, c);
     // Execute every game list exactly once. Private runtime Notify callbacks
-    // publish HIP jobs afterwards and have their internal ECL call neutralized.
+    // publish Vulkan jobs afterwards and have their internal ECL call neutralized.
     if (DlssNr::Submission::Hooks::ExpandEnabled())
     {
         // Past the exit hook nothing is enqueued between a list's halves; both still run, in order.
@@ -647,7 +647,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         confirmedQ = nullptr;
     }
     // The hook observes this list when the current frame is submitted and then
-    // binds the actual queue before waking HIP. Engines that rotate command-list
+    // binds the actual queue before waking Vulkan. Engines that rotate command-list
     // objects may never submit the same object twice, so do not require a prior
     // observation here.
     Message("");
@@ -735,7 +735,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         if (!f.motionHeight)
             f.motionHeight = f.motion->GetDesc().Height;
     }
-    // Let SR finish its reconfiguration before rebuilding the private HIP model.
+    // Let SR finish its reconfiguration before rebuilding the private Vulkan model.
     // Do not retain or replay the old image while input sizes are settling.
     static UINT settlingWidth = 0, settlingHeight = 0;
     static DXGI_FORMAT settlingFormat = DXGI_FORMAT_UNKNOWN;
@@ -1174,8 +1174,8 @@ bool StandDownIfTripped()
     const std::string over = VramOverBudget(backendAdapter);
     standDown = std::string("Turned off: the GPU held one NR job for ") + seconds + " s" +
                 (over.empty() ? std::string() : "; VRAM was over budget (" + over + ")") +
-                ", the warning before a freeze that can lock the PC. Turn NR on again to retry, or "
-                "try another runtime. AmdStallStandDownMs=0 turns this check off.";
+                ", the warning before a freeze that can lock the PC. Turn NR on again to retry. "
+                "AmdStallStandDownMs=0 turns this check off.";
     LOG_WARN("AMD neural: {}", standDown);
     Message(standDown.c_str());
     stall.Clear();

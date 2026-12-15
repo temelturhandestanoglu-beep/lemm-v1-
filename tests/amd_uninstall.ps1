@@ -67,11 +67,11 @@ public class UninstallProxyFixture { }
         'backup-amd-presr-fixture\OptiScaler.ini',
         'backup-amd-presr-fixture\OptiScaler\libxess.dll'
     )
-    $removed = @('dxgi.dll', 'dlssnr_amd_pass1.dll', 'dlssnr_amd_pass2.dll',
-        'dlssnr_amd_pass3.dll', 'OptiScaler.ini', 'amd-presr-install.txt',
+    $removed = @('dxgi.dll', 'OptiScaler.ini', 'amd-presr-install.txt',
         'OptiScaler.log.1', 'amd_presr.log', 'amd_bridge.log.2',
-        'Uninstall_OptiScaler_NR.bat', 'Uninstall_OptiScaler_NR.ps1',
-        # Runtime 0.8.0's host folder: OptiScaler's copies and what the runtime wrote there.
+        'Uninstall_OptiScaler_NR.bat', 'Uninstall_OptiScaler_NR.ps1')
+    # Files from older runtimes belong to the user and are outside this installer's manifest.
+    $preserved += @('dlssnr_amd_pass1.dll', 'dlssnr_amd_pass2.dll', 'dlssnr_amd_pass3.dll',
         'dlssnr_amd_host\neuralhub_host.dll', 'dlssnr_amd_host\neuralhub.ini',
         'dlssnr_amd_host\dlssnr_on_amd.log', 'dlssnr_amd_host\dlssnr_on_amd.ini',
         'dlssnr_amd_host\nvngx_dlssnr.dll', 'dlssnr_amd_host\dlssnr_on_amd_weights.bin')
@@ -87,7 +87,6 @@ public class UninstallProxyFixture { }
         foreach ($relative in $preserved) { Assert-Exists (Join-Path $root $relative) }
         foreach ($relative in $removed) { Assert-Removed (Join-Path $root $relative) }
         foreach ($relative in $deps) { Assert-Removed (Join-Path $root ('OptiScaler\' + $relative)) }
-        Assert-Removed (Join-Path $root 'dlssnr_amd_host')
     }
     Copy-Item -LiteralPath $uninstall -Destination (Join-Path $game 'Uninstall_OptiScaler_NR.ps1')
     $inPlace = & $powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $game 'Uninstall_OptiScaler_NR.ps1') -NonInteractive -NoPause 2>&1
@@ -102,7 +101,7 @@ public class UninstallProxyFixture { }
     Put-File (Join-Path $backupGame 'dlssnr_amd_pass1.dll')
     Put-File (Join-Path $backupGame 'backup-amd-presr-fixture\OptiScaler.ini')
     $removeOut = Run-Uninstall -Dir $backupGame -RemoveBackups
-    Assert-Removed (Join-Path $backupGame 'dlssnr_amd_pass1.dll')
+    Assert-Exists (Join-Path $backupGame 'dlssnr_amd_pass1.dll')
     Assert-Removed (Join-Path $backupGame 'backup-amd-presr-fixture')
     if (($removeOut -join '') -notmatch 'backup folder') { throw 'RemoveBackups did not list the backup folder.' }
     Write-Host 'PASS RemoveBackups deletes backup-amd-presr-* folders'

@@ -923,7 +923,6 @@
 { "NR model scale after RR", "RR 之後的 NR 模型縮放" },
 { "NR on denoised image", "對降噪後影像做 NR" },
 { "NR passes after RR", "RR 之後的 NR 遍數" },
-{ "NR runtime: mochizuki (open-source Vulkan network on a device of its own,\nsame-frame execution). NrBackend in OptiScaler.ini picks the runtime; restart after\nchanging it.", "NR runtime：mochizuki（在獨立裝置上執行的開源 Vulkan 網路，\n同影格執行）。runtime 由 OptiScaler.ini 中的 NrBackend 選擇；\n變更後請重新啟動。" },
 { "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", "無升頻的 NR (D3D9/D3D11/D3D12/Vulkan/OpenGL)" },
 { "NR: %s", "NR: %s" },
 { "NVIDIA's internal automatic mask, not the colour-based preview below.\nWith Skin structure=-1 it follows general structure, so the difference may be subtle.\nTry Skin structure=0 versus Local structure=1 to compare. Mask accuracy is model-dependent.", "NVIDIA 內部的自動遮罩，不是下方以顏色為依據的預覽。\n「皮膚結構」=-1 時它會跟隨整體結構，所以差異可能很細微。\n可以試試「皮膚結構」=0 對比「局部結構」=1。遮罩的準確度取決於模型。" },

@@ -28,7 +28,7 @@ ILogicalCommandList : public IUnknown
 {
     virtual HRESULT STDMETHODCALLTYPE SplitSegments(void) = 0;
     virtual HRESULT STDMETHODCALLTYPE ExecuteOn(ID3D12CommandQueue * queue) = 0;
-    // HIP / NR slot between producer and continuation Executes. Pass nullptr for no-op.
+    // NR slot between producer and continuation Executes. Pass nullptr for no-op.
     virtual HRESULT STDMETHODCALLTYPE ExecuteOnWithBetween(ID3D12CommandQueue * queue, BetweenCallback between,
                                                            void* betweenCtx) = 0;
     virtual bool STDMETHODCALLTYPE IsSplitIneligible(void) = 0;
