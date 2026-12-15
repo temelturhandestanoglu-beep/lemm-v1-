@@ -60,3 +60,14 @@ plan-rules.json     ebae319d037c4ccb10dcb3063aa5ac6c7741d7daf6004118c2b72a229994
 root_check.py retains attribution in a temporary test build. RootCheck.cs
 supplies only the dependencies needed for the selected synthetic profile.
 No downloaded source, generated root signatures or binaries are published.
+
+Phase U: the independent synthetic v2 table profile in u_library.py and
+u_fixture.py references CUE4Parse (same Apache-2.0 revision, LICENSE and
+NOTICE as phase 4). u_check.py builds these two unchanged upstream files
+with our UCheck.cs test doubles in a temporary CI folder only.
+CUE4Parse/UE4/Shaders/FSerializedShaderArchive.cs
+SHA-256 ec7b5d0962eb7d803a12237e4cb585207e0a8552c6153b2482f12bb87455a40f
+CUE4Parse/UE4/Shaders/FShaderCodeArchive.cs
+SHA-256 c6fb638f43a13eae1708c93b9db94f57899aea2c317af556fb73190e8fb7f163
+No upstream source, reader binary, game package or shader bytes are
+distributed by this experiment. The root reference uses phase 5 above.

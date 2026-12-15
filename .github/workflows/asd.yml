@@ -183,6 +183,11 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase5.py"
+      - name: U - link opaque synthetic shader IDs, derive roots and verify mixed databases
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase19.py"
       - name: F - missing states, independent profiles and held-out WARP routes
         shell: pwsh
         run: |

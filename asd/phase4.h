@@ -109,7 +109,7 @@ int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=fa
 
 // A private length-prefixed batch of synthetic B+B+B+G records. No reference
 // indices or permutation IDs reach this path. Record validation in records.h.
-enum class BatchKind { normal, matrix, merged, expanded };
+enum class BatchKind { normal, matrix, merged, expanded, linked };
 int d_import(const fs::path& file, const fs::path& output, BatchKind kind=BatchKind::normal) {
     std::ifstream f(file,std::ios::binary|std::ios::ate);
     const std::streamoff length = f.tellg();
@@ -138,7 +138,13 @@ int d_import(const fs::path& file, const fs::path& output, BatchKind kind=BatchK
         auto bytes = reader.take(reader.get<UINT>());
         asd_gc::Buffer record(bytes.begin(),bytes.end());
         asd_gc::decode(record,nullptr,
-            [](const auto&,Bytes){throw std::runtime_error("D graphics only");},
+            [&](const auto& c,Bytes root){
+                asd_gc::require(kind==BatchKind::linked,"D graphics only");
+                Stream stream(root);
+                stream.fill(c);
+                require_ok("U StorePipelineStateDesc",stream.store(db.Get(),"C"+std::to_string(submitted)));
+                ++submitted;
+            },
             [&](const auto& g,Bytes root){
                 auto store=[&](const auto& desc) {
                     if (expanding) {
@@ -173,9 +179,10 @@ int d_import(const fs::path& file, const fs::path& output, BatchKind kind=BatchK
                         }
                     }
                 }
-            },kind==BatchKind::normal);
+            },kind==BatchKind::normal || kind==BatchKind::linked);
     }
     asd_gc::require(reader.rest.empty(),"D batch trailing data");
+    if (kind==BatchKind::linked) asd_gc::require(n==submitted,"U submissions");
     if (kind==BatchKind::matrix) std::printf("I validated raw roundtrips=%u\n",n);
     if (kind==BatchKind::merged) std::printf("S validated raw roundtrips=%u\n",n);
     if (expanding) asd_gc::require(submitted==4800,"T expanded count");
