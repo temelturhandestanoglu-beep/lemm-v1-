@@ -27,6 +27,11 @@
 using Microsoft::WRL::ComPtr;
 #include "cases.h"
 #include "records.h"
+#ifdef LAB_PHASE2
+#include "extended.h"
+#include "streams.h"
+#include "upstream.h"
+#endif
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -274,11 +279,18 @@ int inspect(const fs::path& path) {
     if (!output) throw std::runtime_error("key list write failed");
     return r.read == psos && r.created == psos ? 0 : 1;
 }
+#ifdef LAB_PHASE2
+#include "phase2.h"
+#endif
 } // namespace
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     try {
+#ifdef LAB_PHASE2
+        if ((argc == 3 || argc == 4) && !std::strcmp(argv[1], "p2"))
+            return phase2(argv[2], argc == 4 ? fs::path(argv[3]) : fs::path{});
+#endif
         if (argc == 4 && !std::strcmp(argv[1], "write") && std::strncmp(argv[2], "capture", 7))
             return generate(argv[2], argv[3]);
         if (argc == 2 && !std::strcmp(argv[1], "empty")) { auto device = warp(); return 0; }

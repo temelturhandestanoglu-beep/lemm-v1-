@@ -43,3 +43,18 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\experiment.py"
+      - name: B0 - pin the isolated record reader and build extended shaders
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\upstream.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u "$env:GITHUB_WORKSPACE\asd\extended.py"
+      - name: Build synthetic replay test with the isolated reader
+        shell: cmd
+        run: call asd\build.cmd p2
+      - name: B1 to B5 - extended typed and stream replay
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase2.py"

@@ -13,3 +13,14 @@ Format references for records.h:
 This unofficial interoperability experiment implements the raw B/C/G
 record layout independently using synthetic data. It does not include
 SCSKiller source, binaries, recordings, shader data or community plans.
+
+Phase 2: upstream.py fetches the pinned original proxy/proxy.cpp from
+GitHub, verifies its SHA-256 and selects reader definitions in the
+temporary CI directory. Copyright (C) 2026 The SCSKiller authors.
+SPDX-License-Identifier: GPL-3.0-or-later
+The temporary reference.inc keeps copyright, license and source references.
+The isolated test program uses the original reader functions with our own
+synthetic blob map and WARP device. Neither the temporary source excerpts
+nor the compiled test are published by this repository or as CI artifacts.
+License: https://github.com/BlueHeisenberg/SCSKiller/blob/70aa79d9222f8a2c659872a5df1ff519d2ae9674/LICENSE
+Additional permission: https://github.com/BlueHeisenberg/SCSKiller/blob/70aa79d9222f8a2c659872a5df1ff519d2ae9674/LICENSE-EXCEPTION.txt
