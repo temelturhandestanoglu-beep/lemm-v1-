@@ -839,6 +839,7 @@ struct Context
             width = (UINT) desc.Width;
             height = desc.Height;
             format = desc.Format;
+            foveationGrid = {};
             input = Texture(format, D3D12_RESOURCE_FLAG_NONE);
             // BGRA is drawn back (ComposeBgra); RGBA8 and R10G10B10A2 are written by the compose shader and copied.
             if (format != DXGI_FORMAT_B8G8R8A8_UNORM)
@@ -896,7 +897,17 @@ struct Context
         }
         bool flowValid = false, sceneCut = false, flowJustValid = false, usedF5 = false;
         RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);
-        const auto grid = FoveationGrid();
+        auto grid = FoveationGrid();
+        // Keep processing each fresh frame on the old grid until its replacement is ready.
+        // The swap, history reset and new warp happen together.
+        if (record && lastNeural && format == DXGI_FORMAT_R8G8B8A8_UNORM && foveationGrid.width == width &&
+            foveationGrid.height == height &&
+            (grid.workWidth != foveationGrid.workWidth || grid.workHeight != foveationGrid.workHeight) &&
+            mochizuki->HoldPresentGrid(foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth,
+                                       grid.workHeight, grid.Active() && !foveationGrid.Active()
+                                                            ? UINT64(width) * height * 8
+                                                            : 0))
+            grid = foveationGrid;
         const bool gridChanged = !(grid == foveationGrid);
         if (gridChanged)
         {

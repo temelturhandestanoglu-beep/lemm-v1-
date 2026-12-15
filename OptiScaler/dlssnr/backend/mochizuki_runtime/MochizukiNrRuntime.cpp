@@ -2465,13 +2465,14 @@ struct Session
     // thread: `runtime` is the one the frames record with (for `net`), `built` a finished build's (for buildKey) until
     // EnsureNetwork installs it. With a queue of their own for the builds, a network for another model scale, pass
     // count or colour encoding is built while the frames keep the old one (keep serving); runtime and net change under
-    // submitMutex. Only EnsureNetwork and ~Session join the builder, under buildMutex once buildDone is set.
+    // submitMutex. The render thread and ~Session join the builder only once buildDone is set.
     std::unique_ptr<ProductRuntime> runtime;
     NetworkKey net, buildKey;
     std::thread builder;
     std::mutex buildMutex;
     std::condition_variable buildEnded; // buildDone was set
     bool building = false, buildDone = false;
+    bool gridBuild = false, gridWait = false; // render thread: a speculative Present grid, and this frame's vote
     // Destroy during a build (Abandon): the build stops between two pipelines, and when it has not ended within
     // kAbandonWaitMs its thread owns the session and ends it (EndAbandoned).
     std::atomic<bool> abandon { false };
@@ -3923,6 +3924,108 @@ struct Session
         nr::logf("[mochizuki] reserve at start refused for %ux%u; NR starts at its first frame as before", key.width,
                  key.height);
         return Fail(MZ_NR_UNAVAILABLE, why.c_str());
+    }
+
+    // Only for a change of the final SDR image's foveated working grid. The current model processes real
+    // frames until the requested network AND its frame buffers are ready. No new queue or shader work.
+    bool HoldPresentGrid(UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes)
+    {
+        std::unique_lock lock(buildMutex, std::try_to_lock);
+        if (!lock)
+        {
+            gridWait = gridBuild;
+            return true;
+        }
+        if (gridBuild)
+        {
+            const bool requested = buildKey.width == w && buildKey.height == h;
+            gridWait = requested && !buildDone;
+            return !requested || !buildDone || !built || !builtBuffers;
+        }
+        if (building)
+            return true;
+        lock.unlock();
+        if (!runtime || failed || !result || vk.buildQueue == vk.queue || !net.renodx || net.linear ||
+            net.width != oldW || net.height != oldH || net.renoWidth != oldW || net.renoHeight != oldH ||
+            !w || !h || w > 16384 || h > 16384 || !oldW || !oldH || extraBytes > (UINT64(16384) * 16384 * 8) ||
+            geometry.width != oldW || geometry.height != oldH || geometry.bucketed || geometry.firstPass ||
+            geometry.colourFormat != DXGI_FORMAT_R8G8B8A8_UNORM || geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
+            geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT || geometry.motionWidth != oldW ||
+            geometry.motionHeight != oldH || std::abs(double(w) / h - double(oldW) / oldH) < .02)
+            return false; // same-aspect reallocations may select a dynamic resolution bucket instead
+
+        NetworkKey target = net;
+        target.width = target.renoWidth = w;
+        target.height = target.renoHeight = h;
+        if (buildHold.Holds(target, GetTickCount64()))
+            return true;
+        Geometry next = geometry;
+        next.width = next.motionWidth = w;
+        next.height = next.motionHeight = h;
+        std::string why;
+        // Both complete networks, the new colour, motion and depth warp targets, and the usual safety margin.
+        // First enable also allocates a full-resolution FP16 unwarp output.
+        const UINT64 need = NetworkBytes(target) + FrameBytes(next) + UINT64(w) * h * 12 + extraBytes + kVramMarginBytes;
+        if (!VramAdmits(need, w, h, "the optional Present grid", why, &buildBaseUsage) || !buildBaseUsage)
+            return false; // no simultaneous build on an unknown or tight budget
+        auto buffers = std::make_unique<FrameBuffers>();
+        buffers->geometry = next;
+        buffers->resultDesc = ResultDesc(result, next);
+        buffers->resultDesc.Width = w;
+        buffers->resultDesc.Height = h;
+        buildKey = target;
+        StartBuild({}, 0, std::move(buffers), true);
+        gridBuild = gridWait = true;
+        return true;
+    }
+
+    bool EnsureFrameNetwork(const NetworkKey& key, const Geometry& g, ID3D12Resource* colour, std::string& why)
+    {
+        if (!gridBuild)
+            return EnsureNetwork(key, g, colour, why);
+        const bool keep = std::exchange(gridWait, false);
+        std::unique_lock lock(buildMutex, std::try_to_lock);
+        // The worker can finish after the caller has chosen the old grid. Never install the new network
+        // on that frame. A reverted or superseded selection leaves no vote on the next frame.
+        if (!lock || !buildDone || (keep && built && builtBuffers))
+        {
+            if (Serves(key) && geometry == g)
+                return true;
+            why = "Present grid change in progress";
+            return false;
+        }
+        gridBuild = false;
+        if (built && builtBuffers && buildKey == key && builtBuffers->geometry == g &&
+            SameDesc(builtBuffers->resultDesc, ResultDesc(colour, g)))
+        {
+            lock.unlock();
+            return EnsureNetwork(key, g, colour, why); // normal swap, history reset and resource retirement
+        }
+        // A cancelled or failed speculative build must never uninstall the network the game is still using.
+        builder.join(); // buildDone under buildMutex, as in EnsureNetwork
+        building = buildDone = false;
+        infoBuilding = false;
+        lock.unlock();
+        if (!built)
+        {
+            if (buildErrorKind == NrError::DeviceLost)
+                throw NrError(NrError::DeviceLost, buildError);
+            buildHold.Failed(buildKey, buildErrorKind, buildError);
+        }
+        else
+        {
+            ReleaseLater(std::move(built), 0); // this network never processed a frame
+            if (!builtBuffers)
+                buildHold.Refused(buildKey, "Present grid buffers unavailable");
+        }
+        if (builtBuffers)
+        {
+            builtBuffers->Release(vk.device);
+            builtBuffers.reset();
+        }
+        nr::logf("[mochizuki] discarded pending Present grid %ux%u; keeping the running network",
+                 buildKey.width, buildKey.height);
+        return EnsureNetwork(key, g, colour, why);
     }
 
     // The build for buildKey, on the builder thread (Build). `old`, a network no frame uses any more, is freed there
@@ -5719,7 +5822,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             std::string why;
             if (keep && (!(key == s->net) || !(g == s->geometry) || !s->MayKeep()))
                 return Fail(MZ_NR_UNAVAILABLE, "continuity: session, capacity or memory budget changed");
-            if (!s->EnsureNetwork(key, g, colour, why))
+            if (!s->EnsureFrameNetwork(key, g, colour, why))
                 return Fail(MZ_NR_UNAVAILABLE, why.c_str());
             if (!(s->geometry == g))
             {
@@ -6215,6 +6318,18 @@ int32_t GetControlDefaults(MochizukiNrControls* out)
     return MZ_NR_OK;
 }
 } // namespace
+
+extern "C" __declspec(dllexport) int32_t MochizukiNrHoldPresentGrid(void* context, UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes)
+{
+    try
+    {
+        return context && static_cast<Session*>(context)->HoldPresentGrid(oldW, oldH, w, h, extraBytes) ? 1 : 0;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
 
 extern "C" __declspec(dllexport) int32_t MochizukiNrCanKeep(void* context)
 {

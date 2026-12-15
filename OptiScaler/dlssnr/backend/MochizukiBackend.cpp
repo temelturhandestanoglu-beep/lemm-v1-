@@ -25,6 +25,7 @@ struct MochizukiBackend::Api
     PFN_MochizukiNrGetControlDefaults getControlDefaults = nullptr;
     PFN_MochizukiNrSetExposure setExposure = nullptr;
     int32_t (*canKeep)(void*) = nullptr;
+    int32_t (*holdPresentGrid)(void*, UINT, UINT, UINT, UINT, UINT64) = nullptr;
     PFN_MochizukiNrDestroyAtExit destroyAtExit = nullptr;
     // The game's exposure texture, copied on each frame's list into one slot of a readback ring and read
     // kExposureSlots - 1 frames later, long after the GPU wrote it. Render thread only.
@@ -254,6 +255,16 @@ bool MochizukiBackend::CanKeepNetwork(ID3D12CommandQueue* q)
     return std::memcmp(&requested, &api->controlsSent, sizeof requested) == 0 && api->canKeep(session) == 1;
 }
 
+bool MochizukiBackend::HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes)
+{
+    std::unique_lock record(recordMutex, std::try_to_lock);
+    if (!record)
+        return true;
+    if (!ownLists || !sessionReady || !session || !api || !api->holdPresentGrid || exiting.load())
+        return false;
+    return api->holdPresentGrid(session, oldWidth, oldHeight, width, height, extraBytes) == 1;
+}
+
 void MochizukiBackend::SendControls()
 {
     if (!session || !api->setControls)
@@ -368,6 +379,8 @@ bool MochizukiBackend::EnsureRuntime()
     {
         const auto dll = reinterpret_cast<HMODULE>(runtimeDll);
         api->canKeep = reinterpret_cast<decltype(api->canKeep)>(GetProcAddress(dll, "MochizukiNrCanKeep"));
+    api->holdPresentGrid =
+        reinterpret_cast<decltype(api->holdPresentGrid)>(GetProcAddress(dll, "MochizukiNrHoldPresentGrid"));
         api->getFeatures = reinterpret_cast<PFN_MochizukiNrGetFeatures>(GetProcAddress(dll, "MochizukiNrGetFeatures"));
         api->setControls = reinterpret_cast<PFN_MochizukiNrSetControls>(GetProcAddress(dll, "MochizukiNrSetControls"));
         api->getInfo = reinterpret_cast<PFN_MochizukiNrGetInfo>(GetProcAddress(dll, "MochizukiNrGetInfo"));
