@@ -131,6 +131,55 @@ def check(tmp, exe, mode):
     print('PASS halo210', mode, 'dark/light/dark, real line, colour, alpha', flush=True)
 
 
+def helmet(mode, wide, bright_sky):
+    # The rim is part of the game. The added curved band is only in the NR input to the guard.
+    y, x = np.mgrid[:192, :320]
+    d = np.hypot((x-160)*1.1, y-102)-75
+    hdr = mode != SDR
+    f = np.ones((192, 320, 4), '<f2' if hdr else 'u1')
+    f[..., 3] = .75 if hdr else 137
+    light, dark = (1., .125) if hdr else (160, 32)
+    f[..., :3] = np.where((d > 0) == bright_sky, light, dark)[..., None]
+    visor = (d < -14) & (y > 83) & (y < 112)
+    rim = (d < -7) & (d >= -9) & (y < 70)
+    f[visor, :3] = .03125 if hdr else 8
+    f[rim, :3] = 4 if hdr else 221
+    nr = f.copy()
+    if wide:
+        # 12-pixel falloff on the darker side of the curved edge.
+        t = -d if bright_sky else d
+        strip = (t > 0) & (t < 12)
+        lift = np.rint(12-t[strip]) * (.03125 if hdr else 3)
+        nr[strip, :3] += lift[:, None].astype(f.dtype)
+        line = (t > 0) & (t < 6) & (y < 79)
+    else:
+        line = (np.abs(d) < 1.25) & (y < 79)
+        nr[line, :3] += .375 if hdr else 46
+    nr[rim, :3] = 5 if hdr else 240
+    nr[visor, :3] = .0625 if hdr else 12
+    return f, nr, line, rim | visor
+
+
+def check_helmet(tmp, exe, mode):
+    tests = [helmet(mode, wide, sky) for wide in (False, True) for sky in (False, True)]
+    for i, (f, nr, _, _) in enumerate(tests):
+        (tmp / f'cikis-{i:03d}.f16').unlink(missing_ok=True)
+        f.tofile(tmp / f'giris-{i:03d}.rgba')
+        nr.tofile(tmp / f'nr-{i:03d}.rgba')
+    subprocess.run([exe, tmp, '320', '192', '4', '0', '0', '0', '0', str(mode)],
+                   cwd=tmp, check=True, timeout=180)
+    for i, (f, nr, line, protected) in enumerate(tests):
+        out = np.fromfile(tmp / f'cikis-{i:03d}.f16', '<f2').reshape(f.shape).astype('f')
+        if mode == SDR:
+            out = np.rint(out * 255)
+        np.testing.assert_array_equal(out[..., 3], nr[..., 3])
+        np.testing.assert_allclose(out[protected], nr[protected], rtol=0, atol=1 if mode == SDR else 0)
+        actual = out[line, 0] - f[line, 0].astype('f')
+        added = nr[line, 0].astype('f') - f[line, 0].astype('f')
+        assert actual.min() >= 0 and actual.mean() < .78 * added.mean(), (mode, i, actual.mean(), added.mean())
+        print('PASS helmet', mode, i, 'mean excess', added.mean(), 'to', actual.mean(), flush=True)
+
+
 if __name__ == '__main__':
     with TemporaryDirectory() as folder:
         temp = Path(folder)
@@ -140,3 +189,5 @@ if __name__ == '__main__':
             runner = warp.compile_test(temp, False)
         for flag in (FP16, R11, SDR):
             check(temp, runner, flag)
+        for flag in (FP16, SDR):
+            check_helmet(temp, runner, flag)

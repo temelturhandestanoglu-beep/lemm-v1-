@@ -64,6 +64,8 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
   // Do not remove an existing local peak, e.g. a lit hair or a title stroke.
   float reach=max(y-top,min(a,b)-y);
   float score=gap*(1-smoothstep(.025,.12,max(0.,reach)/max(gap,1e-7)));
+  // A small highlight already above the brighter side can be a real reflection on a hard rim.
+  score*=1-smoothstep(.003,.014,(y-top)/(hdr?max(top,1e-6):1.));
   bool crossing=score>(hdr?top*0.53:.14);
   bool clean=abs(da)<(hdr?max(a*0.027,top*0.0035):3.5/255.)&&abs(db)<(hdr?max(b*0.027,top*0.0035):3.5/255.);
   // For a common offset or gain accept only a centre on one side of the edge.
@@ -80,7 +82,46 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
    base=a<b?lerp(da,db,t):lerp(db,da,t);
   }
  }
- if(axes<2||best<=0)return e;
+ if(axes<2||best<=0){
+  // A diffuse fringe can lift the entire near neighbourhood. Look across the silhouette for
+  // a flat continuation of the darker side whose added light falls off with distance.
+  float minLift=hdr?max(y*.45,1e-6):max(.18*y,8./255.);
+  [branch]if(!(lift>minLift))return e;
+  float safe=hdr?1.-smoothstep(.94,.995,lift/max(z,1e-7)):1.-smoothstep(.25,.45,lift);
+  float first=0,second=0; float nx=0,ny=0,radial=0,weight=0;
+  [unroll]for(int i=0;i<4;++i){
+   int2 d=i==0?int2(16,0):i==1?int2(0,16):i==2?int2(12,12):int2(12,-12);
+   int2 q=clamp(p+d,0,int2(w-1,h-1)),r=clamp(p-d,0,int2(w-1,h-1));
+   float a=dot(frame.Load(int3(q,0)).rgb,luma),b=dot(frame.Load(int3(r,0)).rgb,luma);
+   float lo=min(a,b),hi=max(a,b);
+   float range=hdr?max(y*.65,1e-6):max(.42*y,15./255.);
+   float agree=hdr?max(.44*y,.05*z):max(5./255.,.09*y);
+   float edge=smoothstep(range,range*2.,hi-y)*(1-smoothstep(.55,1.8,abs(lo-y)/agree));
+   int2 farPt=a<b?q:r;
+   int2 step4=i==0?int2(4,0):i==1?int2(0,4):i==2?int2(3,3):int2(3,-3);
+   int2 nearPt=clamp(a<b?p+step4:p-step4,0,int2(w-1,h-1));
+   float m=dot(frame.Load(int3(nearPt,0)).rgb,luma);
+   float dm=dot(answer.Load(int3(nearPt,0)).rgb,luma)-m;
+   float df=dot(answer.Load(int3(farPt,0)).rgb,luma)-lo;
+   float fall=lift-max(df,0.);
+   float shape=smoothstep(.05,.3,dm/lift)*(1-smoothstep(1.2,1.75,dm/lift));
+   float score=edge*shape*(1-smoothstep(.65,2.1,abs(m-y)/agree))*(1-smoothstep(.1,.24,abs(df)/lift));
+   score*=smoothstep(.8,1.42,fall/minLift)*saturate((fall-.35*minLift)/lift);
+   float orient=a>b?score:-score; nx+=orient*d.x;ny+=orient*d.y; radial+=score*dm;weight+=score;
+   second=max(second,min(first,score));first=max(first,score);
+  }
+  [branch]if(!(second>0&&safe>0))return e;
+  // A fringe continues along the edge and decays across it. A round point light tends
+  // to decay in both directions. Only sample the tangent for a two-axis candidate.
+  float norm=3./max(sqrt(nx*nx+ny*ny),1e-7);
+  int2 along=int2(round(-ny*norm),round(nx*norm));
+  int2 u=clamp(p+along,0,int2(w-1,h-1)),v=clamp(p-along,0,int2(w-1,h-1));
+  float au=dot(frame.Load(int3(u,0)).rgb,luma),av=dot(frame.Load(int3(v,0)).rgb,luma);
+  float du=dot(answer.Load(int3(u,0)).rgb,luma)-au,dv=dot(answer.Load(int3(v,0)).rgb,luma)-av;
+  float match=smoothstep(.24,.62,min(du,dv)/lift)*smoothstep(.04,.35,((du+dv)*.5-radial/max(weight,1e-6))/lift);
+  return e+(f-e)*safe*match*(.69*second+.22*min(first,second*4.));
+ }
+
  float unit=hdr?max(peak,1e-6):1.;
  float edge=smoothstep(.09,.28,best/unit);
  float noise=hdr?max(y*.02,unit*.002):2./255.;
