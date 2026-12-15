@@ -324,6 +324,7 @@ int main(int argc, char** argv) {
         if (argc == 3 && !std::strcmp(argv[1], "e-ref")) return d_reference(argv[2],true);
         if (argc == 4 && !std::strcmp(argv[1], "e-cs")) return e_compute(argv[2],argv[3]);
 #endif
+        if (argc == 3 && !std::strcmp(argv[1], "f-ref")) return d_reference(argv[2],false,true);
         if (argc == 3 && !std::strcmp(argv[1], "d-ref")) return d_reference(argv[2]);
         if (argc == 4 && !std::strcmp(argv[1], "d-import")) return d_import(argv[2],argv[3]);
 #endif
