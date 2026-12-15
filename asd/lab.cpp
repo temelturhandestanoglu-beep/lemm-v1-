@@ -4,6 +4,9 @@
 #include <windows.h>
 #include <initguid.h>
 #include <d3d12.h>
+#ifdef LAB_PHASE10
+#include <d3dshadercacheregistration.h>
+#endif
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 #include <algorithm>
@@ -302,6 +305,9 @@ int inspect(const fs::path& path) {
 }
 #ifdef LAB_PHASE3
 #include "phase3.h"
+#ifdef LAB_PHASE10
+#include "phase10.h"
+#endif
 #ifdef LAB_PHASE4
 #include "phase4.h"
 #ifdef LAB_PHASE5
@@ -318,6 +324,9 @@ int inspect(const fs::path& path) {
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     try {
+#ifdef LAB_PHASE10
+        if (argc == 3 && !std::strcmp(argv[1], "j")) return j_test(argv[2]);
+#endif
 #ifdef LAB_PHASE3
 #ifdef LAB_PHASE4
 #ifdef LAB_PHASE5

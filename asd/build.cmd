@@ -11,5 +11,6 @@ if "%~1"=="p2" set "EXTRA=/DLAB_PHASE2 /I."
 if "%~1"=="p3" set "EXTRA=/DLAB_PHASE3 /DLAB_PROBE"
 if "%~1"=="p4" set "EXTRA=/DLAB_PHASE3 /DLAB_PHASE4"
 if "%~1"=="p5" set "EXTRA=/DLAB_PHASE3 /DLAB_PHASE4 /DLAB_PHASE5"
+if "%~1"=="p10" set "EXTRA=/DLAB_PHASE3 /DLAB_PROBE /DLAB_PHASE10"
 cl %EXTRA% /EHsc /W4 /std:c++20 /utf-8 /O2 /DLAB_SDK=621 /I"1.621.0\build\native\include" "%~dp0lab.cpp" /Fe:lab.exe
 exit /b %errorlevel%
