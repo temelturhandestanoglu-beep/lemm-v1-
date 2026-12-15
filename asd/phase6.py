@@ -1,4 +1,5 @@
 """Incomplete catalog experiment. All data synthetic, Windows CI only."""
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 import os
@@ -38,7 +39,7 @@ def capture(name,schedule,pairing):
         response=checked(lab,'f-ref',path)
     require(f'D REFERENCE count={len(schedule)} depthBits=24' in response,'capture incomplete')
     raw=Path(name+'.txt.raw').read_bytes()
-    require(len(witness(raw))==len(schedule),'repeated reference')
+    require(len(raw)==764*len(schedule) and len(witness(raw))==len(schedule),'repeated reference')
     compile_db(name,len(schedule)+2,True)
     return raw
 
@@ -117,7 +118,11 @@ def measure(name,reference):
         normalized=raw-baseline
         vals=rows(f'{name}-{target}.psdb',
                   'SELECT k.key,v.type,v.value FROM keys k JOIN vals v ON v.keyid=k.keyid')
-        payloads={(k,t,sha256(b).digest()) for k,t,b in vals if k not in baseline and b}
+        vals=[(k,t,b) for k,t,b in vals if k not in baseline]
+        require(all(b for k,t,b in vals) and len({(k,t) for k,t,b in vals})==len(vals)
+                and Counter(k for k,t,b in vals)==Counter({k:2 for k in normalized}),
+                (name,target,'empty, duplicate or missing value'))
+        payloads={(k,t,sha256(b).digest()) for k,t,b in vals}
         require(len(payloads)==2*len(normalized) and {k for k,_,_ in payloads}==normalized,
                 (name,target,'payload coverage'))
         data[target]=(normalized,payloads)
@@ -131,6 +136,7 @@ def stage(label,batch,count):
         stream.write(batch)
     output=checked(lab,'d-import',path,name+'.sodb')
     require(f'D IMPORT count={count}' in output and output.count('roundtrip=ok')==count,label)
+    Path(name+'.batch.sha256').write_text(digest(path),encoding='ascii')
     path.unlink()
     compile_db(name,count)
     data=measure(name,False)
@@ -138,9 +144,12 @@ def stage(label,batch,count):
     return data
 
 
-def seal():
+def seal(candidate):
     h=sha256()
     for label in sorted(METHODS):
+        h.update(label.encode('ascii'))
+        h.update(sha256(candidate[label][0]).digest())
+        h.update(b''.join(sorted(candidate[label][1])))
         for suffix in ['.sodb']+[f'-{t}.psdb' for t in TARGETS_ORDER]:
             h.update(bytes.fromhex(digest('f-'+label+suffix)))
     return h.hexdigest()
@@ -202,7 +211,7 @@ def main():
             require(get('N96')|get('T26')==get('P104'),'reserve content')
             require(get('S12')|get('T26')==get('U32'),'combined content')
     print('F TRANSFER raw=26 keys_per_target=26 values_per_target=52 verified=3')
-    locked=seal()
+    locked=seal(candidate)
     print('F SEALED candidate_sets',len(candidate),'digest',locked)
     # Only now derive the holdout from the workflow run ID. It cannot
     # influence the selector, which does not use the environment or files.
@@ -210,7 +219,7 @@ def main():
     print('F HOLDOUT seed',seed)
     for tag,schedule in exam(known,seed).items():
         score(tag,schedule,stage_indices(pairing,known,tag),candidate,actual)
-    require(seal()==locked,'candidates modified during holdout')
+    require(seal(candidate)==locked,'candidates modified during holdout')
     print('F IMMUTABLE',locked)
     simulation()
     print('F PASS synthetic coverage, no driver cache lookup or frame measurement')

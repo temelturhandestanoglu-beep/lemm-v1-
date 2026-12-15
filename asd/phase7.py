@@ -58,10 +58,17 @@ def make(entries,cache,shuffled,allowed):
     return output
 
 
-def fingerprint(labels):
-    packed=''.join(digest('f-'+label+suffix) for label in labels
+def fingerprint(proposals):
+    packed=''.join(digest('f-'+label+suffix) for label in proposals
                    for suffix in ['.sodb']+[f'-{t}.psdb' for t in TARGETS])
-    return sha256(packed.encode('ascii')).hexdigest()
+    h=sha256(packed.encode('ascii'))
+    for label,(batch,offer) in proposals.items():
+        h.update(label.encode('ascii'))
+        h.update(sha256(batch).digest())
+        h.update(b''.join(sorted(offer)))
+        require(Path('f-'+label+'.batch.sha256').read_text(encoding='ascii')==sha256(batch).hexdigest(),
+                'compiled candidate differs from reconstructed batch')
+    return h.hexdigest()
 
 
 def main():
@@ -72,6 +79,7 @@ def main():
     allowed=links()
     expected={(sha1(v).digest(),sha1(p).digest()) for v in vs for p in ps}
     require(allowed==expected,'link ID domain')
+    Path('g-links.txt').write_text(''.join(f'{a.hex()} {b.hex()}\n' for a,b in sorted(allowed)),encoding='ascii')
     pairing,known,_=setup(TRAIN_SEED)
     pairs=[(v,ps[pairing[i]]) for i,v in enumerate(vs)]
     left,right=[fixture(sorted(known),pairs,i)[0] for i in (771,772)]
