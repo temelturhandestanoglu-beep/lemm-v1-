@@ -1,4 +1,5 @@
 """Phase 2. Synthetic input only. Run after the first phase on a fresh Windows job."""
+from collections import Counter
 import contextlib
 import hashlib
 import os
@@ -11,7 +12,8 @@ from experiment import TARGETS, build, config, fail, inventory, lab, run, soc
 
 GUID = '46ba39ad-8652-4c0c-89e2-ee46988094ca'
 N = 128
-CAPTURE = ['empty', 'native', 'stream-warp', 'ref-gc', 'ref-s', 'mixed']
+MIXED = ['mixed', 'reversed']
+CAPTURE = ['empty', 'native', 'stream-warp', 'ref-gc', 'ref-s', *MIXED]
 DIRECT = ['api', 'gc', 'stream', 'changed']
 MODES = DIRECT + CAPTURE
 
@@ -58,7 +60,7 @@ def generate(mode):
     else:
         rc, out, _ = run(lab, 'p2', mode, source)
     want = 0 if mode == 'empty' else N
-    calls = 2 * N if mode == 'mixed' else want
+    calls = 2 * N if mode in MIXED else want
     check(rc == 0 and f'completed={want} calls={calls} rejected=0' in out, (mode, 'generation'))
     if not source.exists():
         fail.append((mode, 'missing SODB'))
@@ -81,11 +83,29 @@ def generate(mode):
     check(rc == 0 and f'replay seen={total} read={total} created={total} failed=0' in report,
           (mode, 'WARP round trip'))
     for target in TARGETS:
-        build(source, name, target, expected=total)
+        # Independent oracle from two single-path compilations on the same family.
+        unique = total
+        if mode in MIXED:
+            union = keys('p2-ref-gc', target) | keys('p2-ref-s', target)
+            unique = len(union)
+            check(ids(name) == ids('p2-ref-gc') | ids('p2-ref-s'), (mode, 'SODB union'))
+        build(source, name, target, expected=total, unique=unique)
         psdb = f'{name}-{target}.psdb'
         if not Path(psdb).exists():
             fail.append((psdb, 'missing PSDB'))
             continue
+        if mode in MIXED:
+            check(keys(name, target) == union, (mode, target, 'PSDB union'))
+            for table in ['groups', 'groupkeys']:
+                check(rows(psdb, f'SELECT count(*) FROM {table}')[0][0] == total, (psdb, table))
+            columns = [r[1] for r in rows(psdb, 'PRAGMA table_info(groupkeys)')]
+            print('P2 GROUP COLUMNS', columns)
+            if 'keyid' in columns:
+                counts = rows(psdb, 'SELECT keyid,count(*) FROM groupkeys GROUP BY keyid')
+                histogram = Counter(n for k, n in counts)
+                print('P2 GROUP LINKS', mode, target, sorted(histogram.items()))
+                check({k for k, n in counts} == {k for k, in rows(psdb, 'SELECT keyid FROM keys')},
+                      (psdb, 'unreferenced key'))
         desc = rows(psdb, 'SELECT exe_path,app_name,engine_name FROM app_id')
         check(desc == [('lab.exe', 'LemmylevniASD', 'Lab')], (psdb, 'output identity'))
 
@@ -121,6 +141,46 @@ def compare(label, get, count):
         check((missing, extra) == expect, (label, mode, 'set difference'))
 
 
+def verify_paths():
+    # A raw SODB key can represent the calling form. Compare actual stored
+    # fields grouped by shader references, separately from database keys.
+    check(ids('p2-native') == ids('p2-ref-gc'), 'typed reader mismatch')
+    check(ids('p2-stream-warp') == ids('p2-ref-s'), 'stream reader mismatch')
+    check(ids('p2-api') == ids('p2-stream'), 'stream serialization mismatch')
+    def records(mode):
+        db = 'p2-' + mode + '.sodb'
+        names = [r[1] for r in rows(db, 'PRAGMA table_info(pipeline_states)')]
+        data = {}
+        for row in rows(db, 'SELECT * FROM pipeline_states'):
+            d = dict(zip(names, row))
+            key = tuple(d['ByteCode_'+stage] for stage in ['CS', 'VS', 'PS'])
+            if key in data:
+                raise RuntimeError('unexpected repeated shader tuple')
+            data[key] = d
+        return data
+    typed, streamed = records('ref-gc'), records('ref-s')
+    check(typed.keys() == streamed.keys(), 'shader references')
+    differences, stages = Counter(), Counter()
+    for k in typed.keys() & streamed.keys():
+        a, b = typed[k], streamed[k]
+        differences.update(n for n in a if a[n] != b[n])
+        if a['Key'] != b['Key']:
+            stages[tuple(bool(t) for t in k)] += 1
+    print('P2 DIFFERENT SODB FIELDS', sorted(differences.items()), 'CS/VS/PS presence', stages)
+
+
+def inspect_values(target):
+    # Compare opaque PSDB value contents in memory. Publish counts only.
+    def payloads(mode):
+        pairs = rows(f'p2-{mode}-{target}.psdb', 'SELECT k.key,v.type,v.value FROM keys k JOIN vals v ON k.keyid=v.keyid')
+        return {(key, kind): hashlib.sha256(blob).digest() for key, kind, blob in pairs}
+    ref = payloads('api')
+    for mode in ['gc', 'stream', 'native', 'ref-gc', 'ref-s', *MIXED]:
+        trial = payloads(mode)
+        matched = sum(trial.get(k) == value for k, value in ref.items())
+        print('P2 VALUES', target, mode, 'reference', len(ref), 'identical', matched, 'different', len(ref)-matched)
+
+
 def main():
     if os.environ.get('GITHUB_REF') != 'refs/heads/arastirma/asd' or os.environ.get('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('Requires isolated ASD runner')
@@ -128,10 +188,12 @@ def main():
     checked(lab, 'p2', 'parser')
     for mode in MODES:
         generate(mode)
+    verify_paths()
     compare('SODB-key', ids, N)
     compare('shader', fingerprints, 192)
     for target in TARGETS:
         compare(target, lambda name: keys(name, target), N)
+        inspect_values(target)
     print('P2 REQUIRED FAILURES', fail)
     return int(bool(fail))
 

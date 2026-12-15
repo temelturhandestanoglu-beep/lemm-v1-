@@ -27,8 +27,9 @@ int phase2(const std::string& mode, const fs::path& path) {
         stream_selftest(c, g);
         return 0;
     }
+    const bool mixed = mode == "mixed" || mode == "reversed";
     bool capture = mode == "empty" || mode == "native" || mode == "stream-warp" ||
-                   mode == "ref-gc" || mode == "ref-s" || mode == "mixed";
+                   mode == "ref-gc" || mode == "ref-s" || mixed;
     bool store = mode == "api" || mode == "gc" || mode == "stream" || mode == "changed";
     if ((!capture && !store) || store == path.empty()) throw std::runtime_error("invalid phase2 arguments");
     auto app = lab_desc();
@@ -86,7 +87,11 @@ int phase2(const std::string& mode, const fs::path& path) {
                                               : device->CreateGraphicsPipelineState(&item.g, IID_PPV_ARGS(&pso)));
                 ++calls;
             } else {
-                if (mode == "ref-gc" || mode == "mixed") {
+                if (mode == "reversed") {
+                    upstream_create(device.Get(), asd_stream::encode(item, variant));
+                    ++calls;
+                }
+                if (mode == "ref-gc" || mixed) {
                     upstream_create(device.Get(), gc_wire(item));
                     ++calls;
                 }
@@ -101,5 +106,5 @@ int phase2(const std::string& mode, const fs::path& path) {
         }
     }
     std::printf("P2 RUN %s expected=%d completed=%d calls=%d rejected=%d\n", mode.c_str(), total, ok, calls, total-ok);
-    return ok == total && calls == (mode == "mixed" ? 2 : 1) * total ? 0 : 1;
+    return ok == total && calls == (mixed ? 2 : 1) * total ? 0 : 1;
 }

@@ -47,7 +47,7 @@ def inventory(file):
     return len(data)
 
 
-def build(src, mode, target, *, wrong_abi=False, override=(), expected=None):
+def build(src, mode, target, *, wrong_abi=False, override=(), expected=None, unique=None):
     version, family, abi = TARGETS[target]
     if wrong_abi:
         abi = '1'
@@ -64,12 +64,16 @@ def build(src, mode, target, *, wrong_abi=False, override=(), expected=None):
     if wrong_abi and (not rc or size or 'ABI version is not supported' not in output):
         fail.append((mode, 'ABI rejection changed'))
     if expected is not None:
+        # Create PSO counts input descriptors. Equivalent descriptions can share
+        # a compiled key. Only phase 2's mixed replay supplies a separate oracle.
+        if unique is None:
+            unique = expected
         ok = rc == 0 and size and f'Create PSO: {expected} (0 failed)' in output
         if ok:
             con = sqlite3.connect(dest.resolve().as_uri() + '?mode=ro', uri=True)
             try:
-                ok = con.execute('SELECT count(*) FROM keys').fetchone()[0] == expected
-                ok &= con.execute('SELECT COUNT(DISTINCT keyid) FROM vals WHERE length(value)>0').fetchone()[0] == expected
+                ok = con.execute('SELECT count(*) FROM keys').fetchone()[0] == unique
+                ok &= con.execute('SELECT COUNT(DISTINCT keyid) FROM vals WHERE length(value)>0').fetchone()[0] == unique
                 ok &= con.execute('PRAGMA quick_check').fetchone()[0] == 'ok'
             finally:
                 con.close()
