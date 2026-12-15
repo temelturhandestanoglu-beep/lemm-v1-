@@ -137,7 +137,7 @@ void corrupt_dxil(std::vector<unsigned char>& cs) {
 }
 
 int generate(const std::string& mode, const fs::path& path) {
-    const bool capture = mode == "capture", sm5 = mode == "sm5", missing = mode == "missing";
+    const bool capture = mode == "capture" || mode == "capture-gc", sm5 = mode == "sm5", missing = mode == "missing";
     const bool both = capture || mode == "gc";
     int cs = (missing || sm5 || mode == "corrupt") ? 1 : (both || mode == "compute") ? 50 : 0;
     int gs = sm5 ? 1 : (both || mode == "graphics") ? 20 : 0;
@@ -174,8 +174,15 @@ int generate(const std::string& mode, const fs::path& path) {
             };
             if (capture) {
                 ComPtr<ID3D12PipelineState> pso;
-                hr = compute ? device->CreateComputePipelineState(&item.c, IID_PPV_ARGS(&pso))
-                             : device->CreateGraphicsPipelineState(&item.g, IID_PPV_ARGS(&pso));
+                auto createC = [&](const auto& desc, Bytes) {
+                    hr = device->CreateComputePipelineState(&desc, IID_PPV_ARGS(&pso));
+                };
+                auto createG = [&](const auto& desc, Bytes) {
+                    hr = device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pso));
+                };
+                if (mode == "capture-gc") gc_roundtrip(item, device.Get(), createC, createG);
+                else if (compute) createC(item.c, item.root);
+                else createG(item.g, item.root);
             } else if (mode == "gc") {
                 gc_roundtrip(item, nullptr, submit, submit);
             } else if (compute) {
@@ -270,12 +277,13 @@ int inspect(const fs::path& path) {
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     try {
-        if (argc == 4 && !std::strcmp(argv[1], "write") && std::strcmp(argv[2], "capture"))
+        if (argc == 4 && !std::strcmp(argv[1], "write") && std::strncmp(argv[2], "capture", 7))
             return generate(argv[2], argv[3]);
         if (argc == 2 && !std::strcmp(argv[1], "empty")) { auto device = warp(); return 0; }
-        if (argc == 2 && !std::strcmp(argv[1], "capture")) return generate("capture", {});
+        if (argc == 2 && (!std::strcmp(argv[1], "capture") || !std::strcmp(argv[1], "capture-gc")))
+            return generate(argv[1], {});
         if (argc == 3 && !std::strcmp(argv[1], "inspect")) return inspect(argv[2]);
-        std::puts("lab.exe write compute|graphics|gc|sm5|corrupt|missing file.sodb | empty | capture | inspect file.sodb");
+        std::puts("lab.exe write compute|graphics|gc|sm5|corrupt|missing file.sodb | empty | capture | capture-gc | inspect file.sodb");
     } catch (const std::exception& e) {
         std::printf("fatal %s\n", e.what());
     }

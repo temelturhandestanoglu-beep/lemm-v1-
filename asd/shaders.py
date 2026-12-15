@@ -100,7 +100,8 @@ def compile_shader(compiler, model, stage, name, code):
 
 
 if __name__ == "__main__":
-    dxc, fxc = sys.argv[1:]
+    from packages import kits
+    dxc, fxc = kits() if len(sys.argv) == 1 else sys.argv[1:]
     OUT.mkdir(exist_ok=True)
     build(dxc, 6, 50, 20)
     build(fxc, 5, 1, 1)
