@@ -94,11 +94,20 @@ def _inspect(blob, stage):
     return root, vary
 
 
-def classify(vs: bytes, ps: bytes) -> str:
+def embedded(code):
+    return _parts(code)[b'RTS0'][1]
+
+
+def classify(vs: bytes, ps: bytes, *, explicit_vs_roots=None) -> str:
     """Allow surplus VS outputs. A compatible signature cannot prove use."""
     vertex_root, outputs = _inspect(vs, 1)
     pixel_root, inputs = _inspect(ps, 0)
-    if vertex_root != pixel_root:
+    if explicit_vs_roots is not None:
+        # O2 only. _inspect has already rejected every bound resource.
+        # Both roots must belong to the two independently built lab layouts.
+        _require(len(explicit_vs_roots)==2 and vertex_root in explicit_vs_roots and
+                 pixel_root in explicit_vs_roots, 'outside explicit root domain')
+    elif vertex_root != pixel_root:
         return 'root'
     for key, (system, reg, mask, read) in inputs.items():
         if not read:

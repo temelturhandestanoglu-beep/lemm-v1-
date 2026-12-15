@@ -13,6 +13,7 @@ from o_select import matrix, proposals, batches, partitions
 import o_fixture
 import o_signature
 from packages import bins, SDK
+from shaders import chunks
 from phase2 import checked, recording
 from phase4 import compile_db
 from phase6 import stage, catalog, measure, witness, digest
@@ -42,10 +43,10 @@ def preflight():
     print('O UNIFORM reflection=64 links=64 raw_states=1024 candidates=1024 cap=192 rejected_before_build=1')
 
 
-def fingerprint(selections):
+def fingerprint(selections, tag='O'):
     h = sha256()
     for label, (batch,bodies) in sorted(selections.items()):
-        name = 'f-O-'+label
+        name = f'f-{tag}-'+label
         h.update(name.encode('ascii'))
         require(sha256(batch).hexdigest()==Path(name+'.batch.sha256').read_text(encoding='ascii'),
                 'O input digest')
@@ -66,7 +67,7 @@ def schedule(name, plan):
     return path
 
 
-def scan(predicted, vs, ps):
+def scan(predicted, revised, vs, ps):
     # This stage has no access to any generated SODB. Check one state for
     # every pair, including deliberately incompatible inputs. No capture.
     debug = bins(SDK)/'d3d12SDKLayers.dll'
@@ -78,11 +79,16 @@ def scan(predicted, vs, ps):
     trials = re.findall(r'^O TRY vs=(\d+) ps=(\d+) hr=(0x[0-9A-F]{8})',output,re.M)
     require([(int(i),int(j)) for i,j,_ in trials]==pairs, 'O incomplete scan')
     by_reason = Counter()
-    linked = []
+    linked, additional = [], []
     for a,b,hr in trials:
         i,j = int(a),int(b)
         reason = predicted[sha1(vs[i]).digest(),sha1(ps[j]).digest()]
         require(reason==o_fixture.expected(i,j), ('O source vs DXIL',i,j,reason))
+        now = revised[sha1(vs[i]).digest(),sha1(ps[j]).digest()]
+        require(now==o_fixture.expected(i,j ^ ((i ^ j)&4)), ('O2 interface',i,j,now))
+        require((now=='link')==(hr=='0x00000000'), ('O2 WARP decision',i,j,hr,now))
+        if reason=='root' and now=='link':
+            additional.append((i,j))
         by_reason[reason,hr] += 1
         if reason=='link':
             require(hr=='0x00000000', ('O WARP rejected a selected pair',i,j,hr))
@@ -90,7 +96,9 @@ def scan(predicted, vs, ps):
     for (reason,hr),count in sorted(by_reason.items()):
         print(f'O SCAN_RESULT filter={reason} hr={hr} count={count}')
     require(len(linked)==12 and sum(i!=j for i,j in linked)==4, 'O surplus VS outputs')
-    return linked
+    require(len(additional)==12, 'O2 count')
+    print('O2 SCAN predicted=24 warp=24 missed=0 false_positive=0 tested=64')
+    return linked,additional
 
 
 def reference(label,plan,rt10=False):
@@ -121,14 +129,14 @@ def trace_keys(universe, parts):
     return mapping
 
 
-def examine(links, selections, result, rng):
+def examine(links, selections, result, rng, tag='O'):
     # After sealing, ask WARP for every state of every valid pair in random order.
     plans = [(i,j,s) for i,j in links for s in range(16)]
     rng.shuffle(plans)
     oracle = {}
     references = []
     for n,plan in enumerate((plans[:96],plans[96:])):
-        raw, data = reference('half'+str(n),plan)
+        raw, data = reference(tag+'-half'+str(n),plan)
         oracle.update(raw)
         references.append(data)
     require(len(oracle)==192 and set(oracle)==selections['full'][1], 'O raw witness')
@@ -136,7 +144,9 @@ def examine(links, selections, result, rng):
         for axis in (0,1):
             a,b = (d[t][axis] for d in references)
             require(a.isdisjoint(b) and a|b==result['full'][t][axis], ('O full reference',t,axis))
-    print('O EXHAUSTIVE descriptors=192 surplus_output_descriptors=64 targets=3 keys_each=192 values_each=384')
+    surplus = 16*sum((i&1) and not (j&1) for i,j in links)
+    require(surplus==64, 'O surplus count')
+    print(f'{tag} EXHAUSTIVE descriptors=192 surplus_output_descriptors={surplus} targets=3 keys_each=192 values_each=384')
     # Re-derive codes from WARP's own witnesses. Never assume input order,
     # opaque key order, or that a SODB ID is an AMD key.
     codes = partitions(oracle)
@@ -145,22 +155,22 @@ def examine(links, selections, result, rng):
         name = 'bit'+str(bit)
         probe = [oracle[k] for k,c in codes.items() if c & (1<<bit)]
         rng.shuffle(probe)
-        raw, data = reference(name,probe)
+        raw, data = reference(tag+'-'+name,probe)
         require(set(raw)==selections[name][1] and result[name]==data, ('O partition mismatch',bit))
         for t in TARGETS:
             require(all(data[t][a] <= result['full'][t][a] for a in (0,1)), 'O partition outside full')
         selected.append(result[name])
         observed.append(data)
-        print(f'O BIT bit={bit} descriptors={len(raw)} exact_targets=3')
+        print(f'{tag} BIT bit={bit} descriptors={len(raw)} exact_targets=3')
     for t in TARGETS:
         left = trace_keys(result['full'][t][0], [d[t][0] for d in selected])
         right = trace_keys(references[0][t][0] | references[1][t][0], [d[t][0] for d in observed])
         require(left==right, 'O code differences')
-        print(f'O KEY_CODES target={t} unique={len(left)} matched={len(right)} bits=8')
+        print(f'{tag} KEY_CODES target={t} unique={len(left)} matched={len(right)} bits=8')
     # Hidden RT axis. Same 12 pairs, 1x MSAA, now an entirely different format.
     probe = [(i,j,s) for i,j in links for s in (0,4,8,12)]
     rng.shuffle(probe)
-    raw, data = reference('rt10',probe,True)
+    raw, data = reference(tag+'-rt10',probe,True)
     require(set(raw).isdisjoint(oracle) and set(raw)==selections['extra'][1]
             and result['extra']==data, 'O unexpected RT10 coverage')
     for t in TARGETS:
@@ -169,7 +179,7 @@ def examine(links, selections, result, rng):
         same = orig & want
         require({a for a in val if a[0] in same}=={a for a in other if a[0] in same},
                 'O shared payload mismatch')
-        print(f'O RT10 target={t} required=48 base_raw=0 base_keys={len(same)} '
+        print(f'{tag} RT10 target={t} required=48 base_raw=0 base_keys={len(same)} '
               f'extra_raw=48 extra_keys={len(want)} extra_values={len(other)} union_keys={len(orig|want)}')
 
 
@@ -190,11 +200,44 @@ def main():
     result = {k:stage('O-'+k,batch,len(bodies)) for k,(batch,bodies) in selections.items()}
     locked = fingerprint(selections)
     print('O SEALED',locked)
+    # Keep O intact. O2 allows only the lab's two resource-free stage layouts
+    # and fixes the serialized root to that of the vertex program.
+    roots = {}
+    for path in sorted(Path('shaders').glob('o[0-7].rs')):
+        root = chunks(path)[b'RTS0']
+        require(roots.setdefault(root,path.read_bytes())==path.read_bytes(), 'O2 root collision')
+    require(len(roots)==2, 'O2 root domain')
+    for bad in ({}, dict.fromkeys(roots,b'invalid')):
+        try:
+            proposals(entries,explicit_vs_roots=bad)
+        except ValueError as e:
+            require('root' in str(e), 'O2 unrelated rejection')
+            print('O2 REJECT',str(e))
+        else:
+            raise ValueError('O2 accepted inconsistent domain')
+    revised, more, formats = proposals(entries,explicit_vs_roots=roots)
+    require((revised,more,formats)==proposals(entries[::-1],explicit_vs_roots=roots),
+            'O2 input order')
+    require(Counter(revised.values())=={'link':24,'varying':40} and len(more)==192 and len(formats)==48
+            and not (more.keys()|formats.keys()) & (ordinary.keys()|extra.keys()), 'O2 disjoint delta')
+    additions = batches(more,formats)
+    second = {k:stage('O2-'+k,batch,len(bodies)) for k,(batch,bodies) in additions.items()}
+    locked2 = fingerprint(additions,'O2')
+    print('O2 SEALED',locked2)
     seed = int.from_bytes(sha256(('O'+os.environ['GITHUB_RUN_ID']).encode()).digest()[:8], 'little')
     print('O HOLDOUT order_seed',seed)
     print('O NEGATIVE rejected',o_signature.selftest(vs[0],ps[0]))
-    links = scan(predicted,vs,ps)
+    links,additional = scan(predicted,revised,vs,ps)
     examine(links,selections,result,Random(seed))
+    examine(additional,additions,second,Random(seed+1),'O2')
+    for t in TARGETS:
+        base = result['full'][t][0] | second['full'][t][0]
+        supplemental = result['extra'][t][0] | second['extra'][t][0]
+        require(len(base)==384 and len(supplemental)==96 and base.isdisjoint(supplemental),
+                ('O2 unexpected alias',t))
+        print(f'O2 UNION target={t} base=384 additional_format=96 all=480 overlap=0')
+    require(locked2==fingerprint(additions,'O2'), 'O2 mutation')
+    print('O2 IMMUTABLE',locked2)
     require(locked==fingerprint(selections), 'O mutation')
     print('O IMMUTABLE',locked)
     print('O PASS original synthetic shaders only, no game, driver lookup or frame timing')
