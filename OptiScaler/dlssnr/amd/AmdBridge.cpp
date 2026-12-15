@@ -804,7 +804,20 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                   std::chrono::steady_clock::now().time_since_epoch())
                                   .count();
             continuity = b->continuity.Begin(view, f.width, f.height, runSerial, uint64_t(tick), cost,
-                                             [&] { return b->CanKeepNetwork(q); });
+                                             [&](UINT capacity, bool entering)
+                                             {
+                                                 if (entering && mode)
+                                                 {
+                                                     const auto preset = AmdPreSr::Foveation::Preset(mode);
+                                                     const auto viewGrid =
+                                                         AmdPreSr::Foveation::MakeGrid(f.width, f.height, preset);
+                                                     const auto anchor =
+                                                         AmdPreSr::Foveation::MakeGrid(f.width, capacity, preset);
+                                                     if (!DlssNr::Continuity::CompatibleGrid(viewGrid, anchor))
+                                                         return false;
+                                                 }
+                                                 return b->CanKeepNetwork(q);
+                                             });
         }
     }
     if (continuity.keep)
@@ -1049,9 +1062,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     else
         foveation->Idle();
     in.continuityCrop = continuity.keep && (!foveated || in.colour != f.colour);
-    if (continuity.keep && !in.continuityCrop)
-        b->continuity.Finish(false);
-    auto replacement = b->Record(cmd, in, s);
+    // If Warp failed after preflight, the unwarped input does not fit the approved network.
+    auto replacement = continuity.keep && !in.continuityCrop ? nullptr : b->Record(cmd, in, s);
     if (replacement && in.colour != f.colour)
     {
         try
@@ -1115,6 +1127,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         stabilizer->Idle();
+    bool measured = false;
     if (neuralTimer)
     {
         neuralTimer->End(cmd);
@@ -1123,12 +1136,13 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         {
             const float now = static_cast<float>(ms.value()), shown = neuralMsNow.load();
             neuralMsNow = shown > 0 ? shown * .9f + now * .1f : now;
+            measured = std::isfinite(now);
             neuralMsLast = now;
             neuralAt = GetTickCount64();
         }
     }
     if (policy.MochizukiContinuity.value_or_default() && !afterUpscale)
-        b->continuity.Finish(replacement && (!continuity.keep || in.continuityCrop));
+        b->continuity.Finish(replacement && measured);
     if (replacement && afterUpscale)
     {
         // Nothing is substituted here: the upscaler has already run. The caller writes this into

@@ -12,7 +12,7 @@ struct Run
     uint64_t frame = 0, us = 0;
     Action next(uint32_t height, unsigned dt = 16667, double cost = 8., bool ready = true, bool delivered = true)
     {
-        auto a = guard.Begin(surface, 2239, height, ++frame, us += dt, cost, [=] { return ready; });
+        auto a = guard.Begin(surface, 2239, height, ++frame, us += dt, cost, [=](uint32_t, bool) { return ready; });
         guard.Finish(delivered);
         return a;
     }
@@ -38,6 +38,17 @@ int main()
     assert(!Fits(1, UINT32_MAX, 1, UINT32_MAX));
     assert(Fits(10, 200, 10, 300) && !Fits(10, 199, 10, 300));
     assert(Fits(10, 291, 10, 300) && !Fits(10, 292, 10, 300));
+    struct Grid
+    {
+        uint32_t workWidth, workHeight;
+        bool active = true;
+        bool Active() const { return active; }
+    };
+    assert(CompatibleGrid(Grid { 2239, 1023 }, Grid { 2239, 1343 }));
+    assert(!CompatibleGrid(Grid { 1855, 767 }, Grid { 1919, 1088 }));
+    assert(!CompatibleGrid(Grid { 2880, 639 }, Grid { 2880, 960 }));
+    assert(!CompatibleGrid(Grid { 2239, 1023, false }, Grid { 2239, 1343 }));
+    assert(!CompatibleGrid(Grid { 2239, 1023 }, Grid { 2239, 1343, false }));
     Run warm;
     warm.warm();
     auto cut = warm.next(1023);
@@ -81,6 +92,27 @@ int main()
     assert(!busy.next(1023).keep);
     assert(warm.next(1023, 19000).keep && warm.next(1023, 19000).keep);
     assert(!warm.next(1023, 19000).keep);
+    // A single late model sample must veto entry even if the average is low. It expires
+    // exactly after 32 newer observations. A slower frame cap is not spare GPU time.
+    for (int age = 0; age <= 64; ++age)
+    {
+        Run r;
+        for (int j = 0; j < 96; ++j)
+            assert(!r.next(1343, 16667, j + age == 96 ? 16.4 : 6.).keep);
+        assert(r.next(1023, 16667, age == 0 ? 24. : 6.).keep == (age >= 32));
+    }
+    for (unsigned dt : { 1u, 1000u, 19000u, 33333u, 49000u, 110000u, 250000u })
+    {
+        Run r;
+        r.warm();
+        assert(!r.next(1023, dt).keep);
+    }
+    Run pressure;
+    pressure.warm();
+    assert(pressure.next(1023).keep);
+    assert(!pressure.next(1023, 16667, 16.1).keep);
+    for (int i = 0; i < 200; ++i)
+        assert(!pressure.next(1023).keep);
     std::mt19937 rand(217);
     int accepted = 0;
     for (int i = 0; i < 100000; ++i)
