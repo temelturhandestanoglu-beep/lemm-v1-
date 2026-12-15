@@ -1,0 +1,29 @@
+name: ASD synthetic lab
+on:
+  push:
+    branches: ['arastirma/asd']
+    paths:
+      - '.github/workflows/asd.yml'
+      - 'asd/*.py'
+      - 'asd/*.json'
+      - 'asd/*.cpp'
+      - 'asd/*.h'
+      - 'asd/*.cmd'
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.ref == 'refs/heads/arastirma/asd'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: asd
+      - name: A0 - package inventory only
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
+          python -u asd/packages.py
