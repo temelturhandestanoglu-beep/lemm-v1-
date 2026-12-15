@@ -1,7 +1,7 @@
 #pragma once
 // Independent WARP reference: consumes only an index list, never a cache,
 // a PSO record or the decoder output. The two depth policies are intentional.
-enum class OMode { off, capture, scan, rt10, bgra, srgb, back, reversedDepth };
+enum class OMode { off, capture, scan, rt10, bgra, srgb, back, reversedDepth, combination };
 int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=false,
                 OMode mode=OMode::off) {
     const bool mixed = mode != OMode::off;
@@ -76,6 +76,16 @@ int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=fa
                                                        D3D12_COMPARISON_FUNC_LESS_EQUAL;
             g.DSVFormat = depthBits == 24 ? DXGI_FORMAT_D24_UNORM_S8_UINT : DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
         }
+        if (mode==OMode::combination) {
+            int fmt, cull, reverse;
+            if (!(input >> fmt >> cull >> reverse) || (variant&1) ||
+                (fmt!=28 && fmt!=10 && fmt!=24 && fmt!=87 && fmt!=29) ||
+                cull<1 || cull>3 || reverse<0 || reverse>1 || (reverse && !ds.DepthEnable))
+                throw std::runtime_error("T request outside reference domain");
+            g.RTVFormats[0]=static_cast<DXGI_FORMAT>(fmt);
+            r.CullMode=static_cast<D3D12_CULL_MODE>(cull);
+            if (reverse) ds.DepthFunc=D3D12_COMPARISON_FUNC_GREATER_EQUAL;
+        }
         ComPtr<ID3D12PipelineState> pso;
         const auto hr=device->CreateGraphicsPipelineState(&g,IID_PPV_ARGS(&pso));
         if (scan) {
@@ -99,7 +109,7 @@ int d_reference(const fs::path& plan, bool rootless=false, bool independentPS=fa
 
 // A private length-prefixed batch of synthetic B+B+B+G records. No reference
 // indices or permutation IDs reach this path. Record validation in records.h.
-enum class BatchKind { normal, matrix, merged };
+enum class BatchKind { normal, matrix, merged, expanded };
 int d_import(const fs::path& file, const fs::path& output, BatchKind kind=BatchKind::normal) {
     std::ifstream f(file,std::ios::binary|std::ios::ate);
     const std::streamoff length = f.tellg();
@@ -110,7 +120,9 @@ int d_import(const fs::path& file, const fs::path& output, BatchKind kind=BatchK
     asd_gc::Cursor reader{batch};
     const auto n = reader.get<UINT>();
     // Isolated synthetic experiments. No change to the ordinary batch limit.
-    if (kind==BatchKind::merged)
+    const bool expanding=kind==BatchKind::expanded;
+    if (expanding) asd_gc::require(n==960,"T source count");
+    else if (kind==BatchKind::merged)
         asd_gc::require(n==384 || n==480 || n==576 || n==864 || n==960,"S merged count");
     else if (kind==BatchKind::matrix) asd_gc::require(n==352 || n==544 || n==1024,"I matrix count");
     else asd_gc::require(n>0 && n<=192,"D batch count");
@@ -119,20 +131,54 @@ int d_import(const fs::path& file, const fs::path& output, BatchKind kind=BatchK
     require_ok("Database1", db.As(&ext));
     auto app = c_desc();
     require_ok("SetApplicationDesc1", ext->SetApplicationDesc1(&app,c_id));
+    std::ofstream audit;
+    if (expanding) audit.open(file.string()+".raw",std::ios::binary);
+    UINT submitted=0;
     for (UINT i=0;i<n;++i) {
         auto bytes = reader.take(reader.get<UINT>());
         asd_gc::Buffer record(bytes.begin(),bytes.end());
         asd_gc::decode(record,nullptr,
             [](const auto&,Bytes){throw std::runtime_error("D graphics only");},
             [&](const auto& g,Bytes root){
-                Stream stream(root);
-                stream.fill(g);
-                require_ok("D StorePipelineStateDesc",stream.store(db.Get(),"P"+std::to_string(i)));
+                auto store=[&](const auto& desc) {
+                    if (expanding) {
+                        asd_gc::require(submitted<4800,"T expanded limit");
+                        asd_gc::Encoder encoder;
+                        encoder.encode(desc,root);
+                        const auto& body=encoder.body.data;
+                        asd_gc::require(body.size()==764,"T unexpected layout");
+                        audit.write(reinterpret_cast<const char*>(body.data()),body.size());
+                        if (!audit) throw std::runtime_error("T audit");
+                    }
+                    Stream stream(root);
+                    stream.fill(desc);
+                    require_ok("D StorePipelineStateDesc",stream.store(db.Get(),"P"+std::to_string(submitted)));
+                    ++submitted;
+                };
+                if (!expanding) { store(g); return; }
+                // Expand fixed states in memory without serializing shader blobs for each variant.
+                asd_gc::require(g.RasterizerState.CullMode==D3D12_CULL_MODE_NONE &&
+                    (!g.DepthStencilState.DepthEnable ||
+                     (g.DSVFormat==DXGI_FORMAT_D24_UNORM_S8_UINT &&
+                      g.DepthStencilState.DepthFunc==D3D12_COMPARISON_FUNC_LESS_EQUAL)),"T source state");
+                for (auto cull : {D3D12_CULL_MODE_NONE,D3D12_CULL_MODE_BACK}) {
+                    auto desc=g;
+                    desc.RasterizerState.CullMode=cull;
+                    if (!desc.DepthStencilState.DepthEnable) { store(desc); continue; }
+                    for (auto depth : {DXGI_FORMAT_D24_UNORM_S8_UINT,DXGI_FORMAT_D32_FLOAT_S8X24_UINT}) {
+                        desc.DSVFormat=depth;
+                        for (auto cmp : {D3D12_COMPARISON_FUNC_LESS_EQUAL,D3D12_COMPARISON_FUNC_GREATER_EQUAL}) {
+                            desc.DepthStencilState.DepthFunc=cmp;
+                            store(desc);
+                        }
+                    }
+                }
             },kind==BatchKind::normal);
     }
     asd_gc::require(reader.rest.empty(),"D batch trailing data");
     if (kind==BatchKind::matrix) std::printf("I validated raw roundtrips=%u\n",n);
     if (kind==BatchKind::merged) std::printf("S validated raw roundtrips=%u\n",n);
-    std::printf("D IMPORT count=%u\n",n);
+    if (expanding) asd_gc::require(submitted==4800,"T expanded count");
+    std::printf("D IMPORT count=%u\n",submitted);
     return 0;
 }
