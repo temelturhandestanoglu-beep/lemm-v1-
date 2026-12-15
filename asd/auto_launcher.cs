@@ -296,6 +296,7 @@ internal static partial class Test {
                 ex is UnauthorizedAccessException?"Yazma izni yok. Kendi kullanıcı klasörünü kullan.":
                 "İşlem tamamlanamadı.";
             Say(stage+" | "+why);
+            if(File.Exists(Journal)) Say("Temizlik doğrulanana kadar bu klasörü ve geçici dosyaları koru.");
             Note("K3 ERROR type="+ex.GetType().Name+" hr=0x"+ex.HResult.ToString("X8"));
             rc=1;
         } finally {

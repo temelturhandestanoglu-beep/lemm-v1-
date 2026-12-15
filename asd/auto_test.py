@@ -94,9 +94,10 @@ def main():
     MARK.unlink()
     smoke=launch(['--ci-warp'],0)
     for line in ['K3 CI interrupt_cleanup=ok','K3 CI no_target_cleanup=ok','K3 CI rejected_wrong_path_bank_component=3',
-                 'K3 SUMMARY runs=14 flagged=0','state=WARP_ONLY','K3 FINAL apps=0','K3 CLEAN temporary_directory_removed=1']:
+                 'K3 CI late_writer=blocked','K3 ERROR step=sealed','K3 SUMMARY runs=14 flagged=0',
+                 'uncertain_controls=8','state=WARP_ONLY','K3 FINAL apps=0','K3 CLEAN temporary_directory_removed=1']:
         require(line in smoke,line)
-    for sub,n in [('K3 ADDED',4),('K3 VERIFIED',5),('K3 CLEAN verified=1',6),('K3 REMOVED count=1',6),
+    for sub,n in [('K3 ADDED',4),('K3 VERIFIED',5),('K3 CLEAN verified=1',7),('K3 REMOVED count=1',6),
                   ('K3 OBS role=match ',3),('K3 OBS role=path ',3),('K3 OBS role=other ',3),
                   ('K3 OBS role=named ',1),('K3 OBS role=before ',2),('K3 OBS role=after ',2),
                   ('KIT TIME ',14),('KIT PSDB size=',3)]:

@@ -182,7 +182,8 @@ struct Marker {
     void hold(const fs::path& root) {
         const auto marker=root/L"owned.txt";
         local(marker,false);
-        file=CreateFileW(marker.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
+        // Serialize mutations even when the launcher terminated while a child was alive.
+        file=CreateFileW(marker.c_str(),GENERIC_READ,0,nullptr,OPEN_EXISTING,
                          FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
         if (file==INVALID_HANDLE_VALUE) winerror("marker-open");
         BY_HANDLE_FILE_INFORMATION info{};
@@ -313,6 +314,11 @@ int run(const Args& a) {
     const auto root=workspace();
     Marker marker;
     if (a.op!="empty") marker.hold(root);
+    if (a.op=="add" || a.op=="interrupt") {
+        const auto seal=root/L"sealed.txt";
+        const auto state=GetFileAttributesW(seal.c_str());
+        check(state==INVALID_FILE_ATTRIBUTES && GetLastError()==ERROR_FILE_NOT_FOUND,"sealed");
+    }
     Client client(root);
     ComPtr<ID3DShaderCacheInstallerFactory> factory;
     api(D3D12GetInterface(CLSID_D3DShaderCacheInstallerFactory,IID_PPV_ARGS(&factory)),"InstallerFactory");

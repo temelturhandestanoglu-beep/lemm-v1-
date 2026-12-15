@@ -9,7 +9,7 @@ using System.Threading;
 using System.Net;
 
 internal static partial class Test {
-    static int observed, flagged, consistent, unexpected, contrasts, coldMissSignals;
+    static int observed, flagged, consistent, unexpected, contrasts, coldMissSignals, uncertainControls;
     static bool simulated;
     static void VerifyTools() {
         foreach(string p in new[]{"","manager.exe","D3D12",@"D3D12\D3D12Core.dll"}) Regular(Local(p));
@@ -64,12 +64,22 @@ internal static partial class Test {
     }
     static void FinishJournal() {
         if(!pending) return;
+        // A late child must not be able to register after the final empty check.
+        // Once sealed, even a previously queued add is rejected under the native
+        // exclusive marker. A mutation already holding it must finish first.
+        Regular(work);
+        if(!File.Exists(Local("sealed.txt"))) Durable(Local("sealed.txt"),leaf);
+        Regular(Local("sealed.txt"));
+        Check(File.ReadAllText(Local("sealed.txt"))==leaf,"Kapanış kaydı geçersiz.");
+        armed=true;
         Remove();
-        Empty();
-        if(File.Exists(Journal)) {
-            Owner();
-            File.Delete(Journal);
+        if(ci) {
+            Check(Manager("interrupt","")==14,"Kapanıştan sonra kayıt açılabildi.");
+            Note("K3 CI late_writer=blocked");
         }
+        Empty();
+        Owner();
+        File.Delete(Journal);
         pending=false;
         Say("Geçici D3DSCR kaydı kalmadığı doğrulandı.");
         Note("K3 FINAL apps=0");
@@ -84,7 +94,7 @@ internal static partial class Test {
         foreach(string d in dirs) if(Directory.Exists(Local(d))) Regular(Local(d));
         foreach(string f in KitManifest.Files) if(f!="lab.exe") File.Delete(Local(f));
         foreach(string f in new[]{"A/lab.exe","B/lab.exe","A/D3D12/D3D12Core.dll","B/D3D12/D3D12Core.dll",
-               "D3D12/D3D12Core.dll","owned.txt","tools/D3D12Core.dll","tools/D3D12StateObjectCompiler.exe",
+               "D3D12/D3D12Core.dll","owned.txt","sealed.txt","tools/D3D12Core.dll","tools/D3D12StateObjectCompiler.exe",
                "tools/D3D12StateObjectCompiler.dll","tools/amdxc_compiler.dll",
                "microsoft.direct3d.d3d12.nupkg","amd.asdcompilerplugin.nupkg"}) File.Delete(Local(f));
         for(int i=0;i<3;i++) foreach(string ext in new[]{".sodb",".psdb"})
@@ -142,6 +152,8 @@ internal static partial class Test {
         bool matched=role=="match", disjoint=role=="other";
         bool full=on && matched && Complete(made,miss,total,unknown,quality);
         if(!stable || (on && !matched && !disjoint)) unexpected++;
+        if(!matched && !disjoint && (!quality || unknown!=0 || miss!=128 || total<0 || total>128))
+            uncertainControls++;
         if(matched && on) flagged++;
         if(full) consistent++;
         if(disjoint && on) {
@@ -243,9 +255,10 @@ internal static partial class Test {
         Check(observed==14,"Eksik ölçüm.");
         string state=ci?"WARP_ONLY":unexpected!=0?"CONFLICT":
                      flagged==0?"NOT_OBSERVED":flagged<3?"PARTIAL":
-                     consistent==3 && contrasts==3?"CONTROLLED_HITS":"DEFAULT_OBSERVED";
+                     consistent==3 && contrasts==3 && uncertainControls==0?"CONTROLLED_HITS":"DEFAULT_OBSERVED";
         Note("K3 SUMMARY runs="+observed+" flagged="+flagged+" matching_consistent="+consistent+
-             " verified_misses="+contrasts+" other_total_miss_128="+coldMissSignals+" anomalies="+unexpected+" state="+state);
+             " verified_misses="+contrasts+" other_total_miss_128="+coldMissSignals+" uncertain_controls="+
+             uncertainControls+" anomalies="+unexpected+" state="+state);
         if(!ci) {
             Say("Doğru yolda varsayılan dosyanın göründüğü deneme sayısı "+flagged+"/3.");
             if(unexpected!=0) Say("Kontroller tutarsız. Otomatik kullanım doğrulanamadı.");
