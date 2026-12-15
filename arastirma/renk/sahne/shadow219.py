@@ -9,74 +9,69 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import warp
 
-W, H, N = 384, 224, 12
+W, H, N = 320, 180, 24
 BLACK, LIGHT = warp.BLACK, warp.LIGHT
-Y = warp.Y.astype('d')
-BANDS = {'lift': np.s_[4:76, 4:188], 'crush': np.s_[4:76, 196:380], 'mixed': np.s_[84:140, 4:380]}
+Y = np.asarray(warp.Y, dtype=float)
 
 
 def sample(k):
-    # Construct an expected image including extra fine NR detail. It must survive correction.
+    # Uncorrelated colour texture above. Below it, two moving wire grids with
+    # opposite contrast and an unshifted HUD strip. Preserve alpha throughout.
+    rng = np.random.default_rng(635981 + k)
     y, x = np.mgrid[:H, :W]
-    pan = 2*min(k, N-k)
-    t = x-pan
-    game = np.where(x < 192, 10, 24)
-    detail = np.where((t+y) % 2, 1, -1)
-    shift = np.where(x < 192, 20, -20)
-    # Independent, nonconstant shadow field and a second amplitude distribution.
-    band = (y >= 80) & (y < 144)
-    game[band] = np.rint(24+14*np.sin(t/36+y/8)+5*np.cos(t/17-y/9))[band]
-    shift[band] = np.rint(17*np.sin(t/23-y/41)+7*np.cos(t/13+y/11))[band]
-    # Preserve HUD strokes, a translating one-pixel silhouette, a neutral field and a mild lift.
-    fence = (y >= 144) & (y < 184)
-    leaf = ((t+np.rint(4*np.sin(y/5))) % 13 == 0) | ((t-y) % 29 == 0)
-    game[fence] = np.where(leaf, 19, 185)[fence]
-    shift[fence] = np.where(leaf, 23, -6)[fence]
-    game[184:204] = np.where(y[184:204] % 3, 12, 246)
-    game[204:] = 14
-    shift[184:] = 0
-    shift[204:, :192] = 6
-    detail[144:] = 0
+    fx, fy, gx, gy = rng.uniform(.015, .15, 4)
+    game = 30 + 11*np.sin(fx*x + gy*y) + 9*np.sin(fy*y - gx*x) + rng.normal(0, 1.5, (H, W))
+    detail = 2.5*np.cos(2.7*x + .3*y) + rng.normal(0, .25, (H, W))
+    shift = (1 if k % 2 else -1)*(17 + 9*np.cos(fx*.5*x)*np.sin(gy*y))
+    hue = np.broadcast_to(rng.integers(-6, 7, 3), (H, W, 3)).copy()
+    hue[80:] = 0
+    u = x - 2*(N//2 - abs(k - N//2))
+    dark = 29 + 10*np.cos(u/17 + y/11) + 5*np.sin(u/30 - y/18)
+    wire = ((u + 2*y) % 27 == 0) | ((u - y) % 37 == 0)
+    game[80:128] = np.where(wire, 224, dark)[80:128]
+    game[128:160] = np.where(wire, dark, 224)[128:160]
+    detail[80:160] = np.where(wire, 0, 2*np.sin(2*y + u*1.4))[80:160]
+    shift[80:160] = (18 + 6*np.cos(u/27 + y/9) + 1.6*np.cos(k*.17))[80:160]
+    game[160:] = np.where(y[160:] % 3, 14, 235)
+    detail[160:] = shift[160:] = 0
 
     def rgba(v):
         out = np.empty((H, W, 4), 'u1')
-        out[..., :3] = np.clip(v, 0, 255)[..., None]
+        out[..., :3] = np.rint(v[..., None] + hue).clip(0, 255)
         out[..., 3] = x % 256
         return out
 
-    return rgba(game), rgba(game+detail+shift), rgba(game+detail)
+    return rgba(game), rgba(game + detail + shift), rgba(game + detail)
 
 
 def compare_before_after(run, pairs):
+    game, nr, target = (np.stack(group) for group in zip(*pairs))
+
     def measure(out):
-        errors = {key: [] for key in BANDS}
-        for i, image in enumerate(out):
-            _, nr, target = pairs[i]
-            assert np.array_equal(image[..., 3], nr[..., 3])
-            diff = np.abs((image[..., :3].astype('d') - target[..., :3]) @ Y)
-            for key, roi in BANDS.items():
-                errors[key].append(diff[roi].mean())
-        return {key: np.asarray(seq) for key, seq in errors.items()}
+        error = ((out[..., :3].astype(float) - target[..., :3]) @ Y)
+        e = error[:, :76]
+        clean = (nr[:, :76, :, :3] > 3).all(-1)
+        detail = np.abs(np.diff(e, axis=2))[clean[..., 1:] & clean[..., :-1]]
+        fence = error[:, 83:125]
+        return np.array([np.abs(e).mean(), detail.mean(), np.abs(np.diff(fence, axis=0)).mean(),
+                         np.abs(np.diff(fence, axis=2)).mean()])
 
     for mode in [8, LIGHT, BLACK, BLACK | LIGHT, BLACK | 4 | 8]:
         before, after = run(0, mode), run(1, mode)
+        assert np.array_equal(nr[..., 3], after[..., 3])
         if not mode & BLACK:
             assert np.array_equal(before, after), ('black guard disabled', mode)
             continue
         a, b = measure(before), measure(after)
-        for key in BANDS:
-            factor = .85 if key != 'mixed' else .97
-            assert (b[key] < factor*a[key]).all(), (mode, key, a[key], b[key])
-            print('SHADOW219', mode, key, 'MAE codes %.4f -> %.4f' % (a[key].mean(), b[key].mean()), flush=True)
-        # Moving thin branches and their borders, HUD, mild and neutral patches must match the old output.
-        assert np.array_equal(before[:, 147:, :, :], after[:, 147:, :, :]), mode
-        # Constant added fine detail on the flat field. Compare adjacent differences, not merely the mean.
-        for roi in (BANDS['lift'], BANDS['crush']):
-            crop = (slice(None), *roi, 0)
-            actual = after[crop].astype('f')
-            target = np.stack([t[roi][..., 0] for _, _, t in pairs]).astype('f')
-            assert np.array_equal(np.diff(actual, axis=2), np.diff(target, axis=2)), ('detail', mode)
-    print('PASS SHADOW219 disabled/HUD/moving edges/mild shadows/neutral/fine texture/alpha')
+        print('SHADOW219', mode, 'luma/detail/wire-time/wire-space', a, '->', b, flush=True)
+        assert b[0] < a[0] and b[1] < .98*a[1], (mode, a, b)
+        # A ten-code cap reduced luma error but introduced a moving halo.
+        # Allow only 0.005 of one 8-bit code of aggregate numerical variation.
+        assert (b[2:] <= a[2:] + .005).all(), (mode, a, b)
+        assert np.array_equal(before[:, 132:], after[:, 132:]), ('reverse grid / HUD', mode)
+        bright = (game[..., 0] == 224)
+        assert np.array_equal(before[bright], after[bright]), ('wire colour', mode)
+    print('PASS SHADOW219 disabled/HUD/alpha/moving wires/dark texture')
 
 
 def main(header):

@@ -29,7 +29,7 @@
 - Yükseltmesiz NR, zaman aşımından sonra eski görüntü geçmişini temizler. Bekleyen çözünürlük değişimini bir kez işler. NR kapatılırsa GPU işi tamamlanmış ağ kaynaklarını serbest bırakabilir.
 - XeSS için ikinci bellek alanı ayrılamadığında ilk alanın iki kez serbest bırakılması önlendi.
 - Hareket ve derinlik kaynaklarına ait sabit D3D12 tanımlayıcıları kaynaklar değiştiğinde hazırlanır. Komut gönderiminde kullanılmayan bir kayıt ve ona ait kilit kaldırıldı.
-- Mevcut deneysel siyah seviyesi koruması, büyük ve tutarlı gölge kaymalarında daha güçlü düzeltme uygular. Varsayılanı kapalıdır. Gecikme, VSync, kuyruk ve çarpan ayarları korunur.
+- Mevcut deneysel siyah seviyesi koruması, koyu dokulardaki ince ayrıntıları korumak için aynı bölgedeki pikselleri birlikte değerlendirir. Varsayılanı kapalıdır. Gecikme, VSync, kuyruk ve çarpan ayarları korunur.
 
 ## 2.1.8 değişiklikleri
 
@@ -93,7 +93,7 @@ Insert menüsünde gelişmiş görünüm: NR → DLSS Neural Rendering → Model
 - **HUD koruması (0–1):** Kamera hareket ederken hiç değişmeyen arayüz piksellerine (harita, cephane, yazı) oyunun kendi pikselini koyar.
 - **Dither (bantlaşma önleme):** Gökyüzü, sis ve karanlık geçişlerde basamaklanmayı önler.
 - **Sabit bölgelerde titreşim azaltma (deneysel)**, **Gölge ayrıntılarını koru**, **Kenar halelerini azalt**, **İnce ton ve renk blokları (8x8)**.
-- **Sahneye göre siyah seviyesini koru (deneysel):** NR'den sonra açılan ya da kararan düz, koyu alanları kaynağa doğru düzeltir. Olağan sınır 5 tondur. 3×3 alandaki ortalama kayma 12 tonu geçerse sınır kademeli olarak en fazla 10 tona çıkar.
+- **Sahneye göre siyah seviyesini koru (deneysel):** NR'den sonra açılan ya da kararan düz, koyu alanları kaynağa doğru düzeltir. Sınır 5 tondur. 3×3 alandaki ortalama kayma 12 tonu geçerse komşu renkler de hesaba katılır.
 - **Parlak bölgeleri ve renkleri geri kazan (deneysel):** Parlaklık kaybı düşükken düzeltme en fazla 10 seviyedir. Düz ve parlak bölgelerde yerel kayıp 24 seviyeyi aşarsa üst sınır kademeli olarak 26 seviyeye çıkar. Renk düzeltmesinin üst sınırı 7 seviyedir.
 
 NR açıkken siyahlar ya da renkler farklı görünüyorsa başlangıç önerisi: Ton sadakati 1, Renk sadakati 1, Gölge ayrıntılarını koru açık. Bu öneri laboratuvar ölçümlerine dayanır. Sahneye göre sonuç değişebilir.

@@ -155,12 +155,12 @@ groupshared float gS[256];
   float cap=0;
   // A clipped black plateau must not get darker as the actual game ramp rises.
   if(flags&512){
-   // Use the 3x3 means for large drifts. Identical neighbours get nearly the same correction even
+   // Use the 3x3 mean for large drifts so neighbours get nearly the same correction even
    // when the centre carries fine NR detail. The seven-code detail veto and edge gate still apply.
    float strong=saturate((abs(drift)-12./255)*(255./10));
    float baseCap=(1-smoothstep(18./255,60./255,min(y,z+18./255)))*5./255;
-   float strongCap=(1-smoothstep(18./255,60./255,min(dot(avgF,luma),dot(avgA,luma)+18./255)))*10./255;
-   cap=lerp(baseCap,strongCap,strong);
+   float strongCap=(1-smoothstep(18./255,60./255,min(y,dot(avgA,luma)+18./255)))*5./255;
+   cap=lerp(baseCap,strongCap,uniformity*strong);
    if(y<60./255)detailFloor+=strong*2./255;
   }
   if((flags&1024)&&delta>0){
