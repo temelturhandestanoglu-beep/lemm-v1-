@@ -57,7 +57,7 @@ struct Session {
  struct {int queue=0,buildQueue=1,device=0;} vk;
  struct {void join(){}} builder;
  bool failed=false,building=false,buildDone=false,infoBuilding=false;
- bool gridBuild=false,gridWait=false;
+ bool gridBuild=false,gridWait=false,gridStale=false;
  std::mutex buildMutex;
  std::string fp16Off;
  NrError::Kind buildErrorKind=NrError::Invalid;
@@ -94,9 +94,10 @@ struct Session {
     return Serves(k);
  }
  @LOGIC@
- bool frame(UINT w=0,UINT h=0){
+ bool frame(UINT w=0,UINT h=0,bool changeModel=false){
     auto g=geometry;
     auto k=net;
+    if(changeModel)k.linear=!k.linear;
     if(w){k.width=k.renoWidth=g.width=g.motionWidth=w;k.height=k.renoHeight=g.height=g.motionHeight=h;}
     std::string why;
     return EnsureFrameNetwork(k,g,&texture,why);
@@ -148,6 +149,12 @@ int main(){
     assert(s.request() && s.frame() && s.runtime.get()==old && !s.gridBuild && s.buildHold.active);
     assert(s.request() && s.frame() && s.launches==1);
  }
+ Session model;
+ assert(model.request() && model.frame());
+ assert(model.request() && model.frame(0,0,true));
+ model.done();
+ assert(model.request() && model.frame(0,0,true));
+ assert(model.runtime && model.retired==1 && !model.installed && !model.gridBuild);
  Session cancel;
  assert(cancel.request() && cancel.frame());cancel.done();
  assert(cancel.frame() && cancel.retired==1 && cancel.installed==0 && !cancel.gridBuild);

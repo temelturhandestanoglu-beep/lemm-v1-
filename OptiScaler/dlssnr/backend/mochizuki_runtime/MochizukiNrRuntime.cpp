@@ -2473,6 +2473,7 @@ struct Session
     std::condition_variable buildEnded; // buildDone was set
     bool building = false, buildDone = false;
     bool gridBuild = false, gridWait = false; // render thread: a speculative Present grid, and this frame's vote
+    bool gridStale = false; // settings changed on the running grid while its replacement was being built
     // Destroy during a build (Abandon): the build stops between two pipelines, and when it has not ended within
     // kAbandonWaitMs its thread owns the session and ends it (EndAbandoned).
     std::atomic<bool> abandon { false };
@@ -3938,7 +3939,7 @@ struct Session
         }
         if (gridBuild)
         {
-            const bool requested = buildKey.width == w && buildKey.height == h;
+            const bool requested = !gridStale && buildKey.width == w && buildKey.height == h;
             gridWait = requested && !buildDone;
             return !requested || !buildDone || !built || !builtBuffers;
         }
@@ -3976,6 +3977,7 @@ struct Session
         buffers->resultDesc.Height = h;
         buildKey = target;
         StartBuild({}, 0, std::move(buffers), true);
+        gridStale = false;
         gridBuild = gridWait = true;
         return true;
     }
@@ -3984,6 +3986,9 @@ struct Session
     {
         if (!gridBuild)
             return EnsureNetwork(key, g, colour, why);
+        // A model change must first be applied at the current extent. Do not commit a grid for the old model.
+        if (Serves(key) && (!(net == key) || !(geometry == g)))
+            gridStale = true;
         const bool keep = std::exchange(gridWait, false);
         std::unique_lock lock(buildMutex, std::try_to_lock);
         // The worker can finish after the caller has chosen the old grid. Never install the new network
