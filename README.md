@@ -1,32 +1,250 @@
 # Lemmylevni
 
-Lemmylevni, AMD ekran kartları için geliştirilmiş Türkçe bir OptiScaler modudur. **Oyunun kendi menüsünde DLSS veya FSR seçeneği olmasa bile** uyumlu oyunlarda görüntüyü yapay zekâyla yeniden işleyebilir ve daha akıcı hareket için ara kareler üretebilir.
+**AMD Radeon ekran kartlarında DLSS 5 Neural Rendering ile görüntü işleme ve ara kare üretimi. DLSS veya FSR desteği bulunmayan eski 32 bit oyunlarda da kullanılabilir. Türkçe menü ve kurulum içerir.**
 
-**[Lemmylevni-2.1.9-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.9/Lemmylevni-2.1.9-Tam-Kurulum.zip)** · 397 MiB · İki Mochizuki modeli dahil
+Lemmylevni, [OptiScaler](https://github.com/optiscaler/OptiScaler) ve AMD Radeon kartları için geliştirilen [OpenNR OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) üzerine kuruludur.
 
+- Açık kaynak [Mochizuki](https://gitlab.com/mochizuki0323/DLSSNR-AMD) motoruyla DLSS 5 Neural Rendering görüntü işlemesini AMD ekran kartlarında çalıştırır.
+- Intel Xe Frame Generation (XeFG) ile ara kareler üretir.
+- Modern oyunlardaki çözünürlük yükseltme teknolojilerini ve eski oyunlar için geliştirilen görüntü işleme yöntemlerini tek pakette sunar.
+<p><strong>Lemmylevni'nin geliştirme odağı eski oyunlardır.</strong></p><p><em>Call of Duty: World at War</em> gibi 32 bit DirectX 9 oyunlarında, oyunun kendi grafik menüsünde DLSS veya FSR bulunmasa bile görüntü işleme ve kare üretimi birlikte kullanılabilir.</p><p>Bu oyunlarda görüntü işleme sırasında ortaya çıkabilen renk kaymalarını, siyah seviyesindeki değişimleri, ayrıntı kaybını ve arayüz bozulmalarını azaltmak için Lemmylevni'ye eklenen görüntü koruma araçları bulunur.</p>
+
+> **Uyarı:** Çevrim içi veya hile korumalı oyunlarda kullanmayın. Hile koruma yazılımları modu tespit edebilir ve hesabınız yasaklanabilir.
+>
+> Lemmylevni'nin NVIDIA, AMD veya Intel ile resmî bir bağlantısı yoktur. DLSS, FSR ve XeSS ilgili şirketlerin ticari markalarıdır.
+## İndir
+| Paket | Boyut |
+|---|---:|
+| [Lemmylevni-2.1.9-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.9/Lemmylevni-2.1.9-Tam-Kurulum.zip) | 397 MiB |
+<p><strong>SHA-256</strong></p><p><code>742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced</code></p><p>İki Mochizuki modeli pakete dahildir. Mochizuki NR ve XeFG için ayrıca NVIDIA dosyası gerekmez.</p>
+
+[Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest) · [Ayrıntılı kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.9/lemmylevni/OKU.md)
 ## Ne işe yarar?
+### Görüntü işleme (NR, Neural Rendering)
+<p>Oyunun çizdiği görüntü bir yapay sinir ağı tarafından yeniden işlenir.</p><p>Model, sahnedeki aydınlatmayı, yüzey ayrıntılarını, renkleri ve parlaklık dağılımını yeniden yorumlar.</p><p>Örneğin bir duvarın yüzeyindeki ayrıntılar, bir karakterin kıyafetindeki dokular veya gölgede kalan nesnelerin görünümü değişebilir.</p>
+<ul><li>Görüntü üzerindeki etkinin gücünü ayarlayabilirsiniz.</li><li>Farklı modelleri ve görüntü stillerini deneyebilirsiniz.</li><li>Oyunun özgün renklerini ve parlaklık dengesini koruyabilirsiniz.</li><li>Tek tuşla NR'yi açıp kapatarak aynı sahneyi karşılaştırabilirsiniz.</li></ul>
 
-- **Görüntü işleme (NR)** — Mochizuki modeli sahnedeki ışığın, gölgelerin ve yüzey ayrıntılarının görünümünü değiştirir. Etkinin gücünü ayarlayabilir, renk kayması veya gölgelerde ayrıntı kaybı görürseniz ilgili görüntü korumasını açabilirsiniz.
-- **Kare üretimi (FG)** — XeFG, oyunun çizdiği iki kare arasına yeni kareler ekler. Örneğin 30 FPS çalışan bir oyunda 2× seçeneğiyle ekranda saniyede 60 kare görebilirsiniz. Oyun motoru saniyede 30 kare üretmeye devam eder.
+Sonuç oyuna, sahneye ve kullanılan ayarlara göre değişir.
+### Ara kare üretimi (FG, Frame Generation)
+<p>Ekran kartı, oyunun çizdiği karelerin arasına yeni görüntüler ekler.</p><p>Amaç kamera hareketlerini ve nesnelerin ekrandaki hareketini daha akıcı göstermektir.</p>
 
-## Standart OptiScaler’dan farkı ne?
+| Oyunun çizdiği FPS | Çarpan | Teorik ekran FPS'si |
+|---:|---:|---:|
+| 30 | 2× | 60 |
+| 30 | 3× | 90 |
+| 30 | 4× | 120 |
+| 60 | 2× | 120 |
+<p>Bu değerler matematiksel örneklerdir. Gerçek performans sonuçlarını göstermez. Çarpanı artırmak gecikmeyi azaltmaz. Çıkış 144 Hz ile sınırlıysa oyun saniyede 2× ile en fazla 72, 4× ile en fazla 36 gerçek kare çizer.</p><p>Kare üretimi oyun motorunun çalışma hızını aynı oranda artırmaz. Tepki süresi, oyunun ürettiği gerçek karelerden ve kullanılan görüntü işleme yöntemlerinden etkilenir.</p>
 
-Lemmylevni, OptiScaler’ın çözünürlük yükseltme seçeneklerini, Mochizuki modellerini ve **eski 32 bit oyunlar için bir köprüyü** tek pakette birleştirir. Örneğin *Call of Duty: World at War* gibi bir DirectX 9 oyununda bu köprü, oyunun çizdiği görüntüyü 64 bit bileşenlere aktarır. Böylece oyunun kendi çözünürlüğünde Mochizuki NR ve XeFG’yi birlikte kullanabilirsiniz.
+### Eski oyun köprüsü
+<p>Birçok eski oyun 32 bit çalışır. Mochizuki NR ve XeFG ise 64 bit bileşenler kullanır.</p><p>OpenNR'den gelen oyun köprüsü bu iki ortam arasında bağlantı kurar.</p>
+<ul><li>Oyunun çizdiği görüntüyü 64 bit yardımcı programa aktarır.</li><li>Görüntü işleme ve kare üretimini burada gerçekleştirir.</li><li>İşlenmiş görüntüyü oyunun penceresinde gösterir.</li></ul>
 
-Köprü DirectX 9, 10, 11 ve OpenGL kullanan uyumlu 32 bit oyunları destekler. Modern 64 bit oyunlarda ise oyunun sunduğu DLSS, FSR veya XeSS bağlantısından yararlanabilirsiniz. Kullanılabilen özellikler oyuna ve ekran kartına göre değişir.
+Desteklenen 32 bit grafik arayüzleri:
+<ul><li>DirectX 9</li><li>DirectX 10</li><li>DirectX 11</li><li>OpenGL</li></ul>
 
+Bu yöntem sayesinde oyunun kendi yükseltme teknolojisine sahip olması gerekmez.
+## Özellikler
+### NR — Görüntü işleme
+Lemmylevni 2.1.7'den itibaren tek NR motoru olarak Vulkan tabanlı Mochizuki kullanır.
+#### Modeller
+| Menüdeki model | Açıklama |
+|---|---|
+| `CC_SMALL_FP8` | Varsayılan, daha yeni ve işlem yükü düşük model. |
+| `CC_SILVER_AARDWOLD` | Önceki model. Farklı bir görüntü sonucu isteyenler için alternatif. |
+
+Her iki modelin de RX 9000 serisine yönelik optimize edilmiş seçenekleri bulunur.
+<ul><li><code>CC_SMALL_FP8_OPTIMIZED</code></li><li><code>CC_SILVER_AARDWOLD_OPTIMIZED</code></li></ul>
+<p>Optimize edilmiş seçenekler ACO desteği gerektirir. ACO, ekran kartının çalıştıracağı işlemleri önceden derleyen bir teknolojidir.</p><p>Bu seçenekler mevcut iki modelden hazırlanır. Dört ayrı model indirmeniz gerekmez.</p>
+
+#### Görüntü ayarları
+<ul><li><strong>Yoğunluk:</strong> Modelin görüntü üzerindeki etkisini ayarlar.</li><li><strong>Stil:</strong> Standart, doğal ve sinematik görüntü seçenekleri sunar.</li><li><strong>Geçiş sayısı:</strong> Modelin aynı görüntüyü kaç kez işleyeceğini belirler.</li><li><strong>Pozlama:</strong> Modelin sahneyi hangi parlaklık seviyesinde değerlendireceğini belirler.</li><li><strong>Model çözünürlüğü:</strong> NR işleminin kullandığı görüntü boyutunu ayarlar.</li><li><strong>RenoDX renk birleştirmesi:</strong> Modelin oluşturduğu değişiklikleri oyunun özgün parlaklık ve renk bilgileriyle birleştirir.</li></ul>
+
+#### Görüntünün işlenme aşaması
+<ul><li><strong>Yükseltmesiz NR:</strong> Oyunun tamamlanmış görüntüsünü işler. Eski oyunlarda kullanılan yöntemdir.</li><li><strong>Yükseltmeden önce NR:</strong> Uyumlu oyunlarda görüntüyü çözünürlük yükseltme işleminden önce işler.</li><li><strong>Yükseltmeden sonra NR:</strong> Uyumlu DirectX 12 oyunlarında yükseltilmiş görüntü üzerinde çalışır.</li></ul>
+
+#### Kare yeniden kullanımı (Frame Reuse)
+<p>Modeli her karede baştan çalıştırmak yerine önceki NR sonuçlarını hareket bilgisi yardımıyla yeni karelere taşır.</p><p>Dört çalışma yöntemi bulunur:</p>
+<ul><li>Çift yönlü, bölünmüş işlem</li><li>Tek yönlü, bölünmüş işlem</li><li>Tek yönlü, tek kare</li><li>Çift yönlü, tek kare</li></ul>
+<p>Bölünmüş yöntemler modelin hesaplamasını birden fazla kareye dağıtır.</p><p>Çift yönlü yöntemler komşu karelerin sonuçlarını kullanır ve görüntüyü geciktirebilir. Tek yönlü yöntemler tamamlanmış son NR sonucunu kullanır.</p><p>Deneyseldir. Hareket verisi gerektirir. Bazı yöntemler kare üretimi ve diğer görüntü seçenekleriyle birlikte çalışamaz.</p>
+
+#### Hareket motorları
+Oyunun hareket verisi sağlamadığı durumlarda görüntüler arasındaki değişimden hareket tahmin edilir. Bu yönteme optik akış denir.
+
+| Motor | Açıklama |
+|---|---|
+| FidelityFX Optical Flow | OpenNR'den gelen varsayılan hareket motoru. |
+| F5 | Kamera hareketini, sabit arayüzü ve hareket sırasında açığa çıkan arka planı ayrıca değerlendiren alternatif yöntem. |
+
+F5 başlatılamazsa FidelityFX kullanılır.
+#### Foveated NR
+<p>Görüntünün merkezini tam yoğunlukta işler. Kenarlara doğru NR'nin hesaplama yoğunluğunu azaltır.</p><p>Hafif, orta ve güçlü seçenekleri bulunur. Deneyseldir ve varsayılan olarak kapalıdır.</p>
+
+#### Deneysel NR süreklilik koruması
+Uyumlu çözünürlük değişimlerinde hazır durumdaki NR ağıyla devam etmeyi dener.
+<ul><li>Yerel DirectX 12 oyunlarında çalışır.</li><li>Yükseltmeden önceki görüntü işleme aşamasını kullanır.</li><li>Dinamik çözünürlük ve uyumlu hareket verileri gerektirir.</li><li>Kare yeniden kullanımıyla birlikte çalışmaz.</li><li>Varsayılan olarak kapalıdır.</li></ul>
+
+Her ara sahnede veya çözünürlük değişiminde kesintisiz çalışma garantisi vermez.
+#### Kısayollar
+| Tuş | İşlev |
+|---|---|
+| Insert | Mod menüsünü açar ve kapatır. |
+| Numpad 5 | NR'yi açar ve kapatır. |
+| F6 | NR uygulanmış ekran görüntüsünü kaydeder. |
+### Görüntü koruması — Eski oyunlar
+<p>Lemmylevni'de geliştirilen görüntü koruma katmanı, oyunun kendi karesiyle NR sonucunu karşılaştırır.</p><p>NR'den sonra ve kare üretiminden önce çalışır.</p><p><strong>Menü konumu:</strong> Insert → NR → Gelişmiş → Model → Lemmylevni görüntü koruması</p>
+
+| Özellik | Ne işe yarar? |
+|---|---|
+| Ton sadakati | Değişen siyah seviyesini ve parlaklık dengesini oyunun özgün görüntüsüne yaklaştırır. |
+| Renk sadakati | Renk tonu ve doygunluk kaymalarını düzeltir. |
+| HUD koruması | Harita, cephane göstergesi ve yazılar gibi sabit arayüz öğelerini korur. |
+| Dither | Gökyüzünde, siste ve karanlık geçişlerde görülen renk basamaklarını azaltır. |
+| Sabit bölgelerde titreşim azaltma | Hareketsiz yüzeylerdeki görüntü dalgalanmalarını azaltmayı hedefler. |
+| Kenar halelerini azalt | Nesne kenarlarında oluşan parlak veya koyu çizgileri hedefler. |
+| Sahneye göre siyah seviyesini koru | Koyu bölgelerdeki parlaklık değişimlerini ince ayrıntıları dikkate alarak düzeltir. |
+| Parlak bölgeleri ve renkleri geri kazan | NR sonrasında parlaklığını veya rengini kaybeden alanları düzeltmeyi hedefler. |
+<p>Bütün görüntü koruma seçenekleri temiz kurulumda kapalıdır.</p><p>Ayarlar oyunu yeniden başlatmadan değiştirilebilir. Yalnız ihtiyaç duyduğunuz düzeltmeleri açabilirsiniz.</p><p>Bu özellikler yükseltmesiz NR ve 8 bit SDR görüntü için geliştirilmiştir.</p>
+
+### Kare üretimi
+#### Intel XeFG
+Tek bir gerçek kare için birden fazla ara kare üretebilir.
+
+| Çalışma yöntemi | Kodun desteklediği çarpan |
+|---|---|
+| 32 bit oyun köprüsü | 2×–8× |
+| DirectX 12 | 2×–8× |
+<p>8× fiziksel ekran kartında denenmedi.</p><p>Kullanılabilen üst sınır donanıma, sürücüye ve çalışan XeFG bileşenine bağlıdır.</p>
+<ul><li>Seçilen çarpan kaydedilir.</li><li>Otomatik seçimde çalışan çarpan menüde gösterilir.</li><li>Desteklenen durumlarda dinamik çarpan kullanılabilir.</li><li>FPS sınırı, kare zamanlaması ve VSync ayarları bulunur.</li></ul>
+
+#### Ara karelerde sabit HUD'u geri yükle
+<p>HUD, oyunun harita, yazı ve durum göstergelerinden oluşan arayüzüdür.</p><p>Bu deneysel özellik, sabit ve opak arayüz parçalarını ayrı bir katman olarak XeFG'ye gönderir.</p><p>Ara karelerde arayüz bulanıklığını azaltmayı hedefler. Yalnız 32 bit oyun köprüsünde ve açıldığı oturum boyunca çalışır.</p>
+
+#### AMD FSR Frame Generation
+<p>Uyumlu oyunlarda AMD'nin kare üretimi teknolojisini kullanır.</p><p>2× kare üretimi sunar. Yükseltmesiz NR ile OptiFG kullanılırken bu seçenek devre dışıdır.</p>
+
+#### OpenFG
+DLSS Frame Generation işlemlerini AMD ekran kartlarında çalıştırmaya yönelik alternatif kare üretimidir.
+<ul><li>2×–6× çarpan seçenekleri bulunur.</li><li>Kullanıcının kendi <code>nvngx_dlssg.dll</code> dosyasını gerektirir.</li><li>DirectX 12 dışındaki çalışma yöntemleri deneyseldir.</li></ul>
+
+### Çözünürlük yükseltme
+OptiScaler, oyunun desteklediği yükseltme teknolojisini başka bir yükselticiyle kullanmanıza imkân verir.
+<ul><li>AMD FidelityFX Super Resolution (FSR)</li><li>Intel Xe Super Sampling (XeSS)</li><li>NVIDIA DLSS girişleri</li><li>OpenSR</li></ul>
+<p>Uyumlu DirectX 12 oyunlarında, FP8 destekleyen ekran kartları için otomatik FSR seçimi sürücünün sunduğu FSR 4.1.2 veya daha yeni 4.x sürümlerine öncelik verir.</p><p><strong>OpenSR</strong>, DLSS Super Resolution modellerini AMD kartlarda çalıştırmaya yönelik isteğe bağlı bir yükselticidir.</p><p>K, L ve M ön ayarlarını destekler. Kullanıcının kendi <code>nvngx_dlss.dll</code> dosyasını gerektirir. Kullanılabilen ön ayarlar dosyanın sürümüne bağlıdır.</p>
+
+### Kurulum ve bakım
+Türkçe kurucu bütün işlemleri `KUR.bat` üzerinden gerçekleştirir.
+<ul><li>Oyunun 32 veya 64 bit olduğunu algılar.</li><li>Gerektiğinde kullanılan grafik arayüzünü sorar.</li><li>Değiştireceği dosyaları yedekler.</li><li>Mevcut kurulumun üzerine güncelleme yapabilir.</li><li>Eksik veya bozuk Mochizuki modellerini onarabilir.</li><li>Kurulum kaydına göre modu kaldırabilir.</li></ul>
+
+64 bit güncellemelerde değişmemiş dosyalar SHA-256 ile tanınır. Aynı dosyaların tekrar yedeklenmesi önlenir.
+### Menü ve kayıtlar
+Türkçe menü iki görünüm sunar.
+<ul><li><strong>Temel:</strong> Sık kullanılan görüntü işleme, yükseltme ve kare üretimi ayarları.</li><li><strong>Gelişmiş:</strong> Ayrıntılı görüntü, performans, zamanlama ve deneysel seçenekler.</li></ul>
+<p>FPS göstergesinde kare hızı, NR işlem süresi, ekran kartı, işlemci ve sistem belleği bilgileri görüntülenebilir.</p><p>Donanım göstergeleri varsayılan olarak kapalıdır.</p>
+
+#### Pasif renk ölçümü
+Lemmylevni, NR açıkken belirli aralıklarla üç görüntüyü karşılaştırır.
+<ul><li>Oyunun özgün karesi</li><li>NR uygulanmış görüntü</li><li>Görüntü korumasından sonraki sonuç</li></ul>
+
+İlk 15 saniyeden sonra 30 saniyede bir ölçüm yapılır. Sonuçlar görüntüyü değiştirmeden `OptiScaler.log` dosyasına yazılır.
+
+| Kayıt | İçerik |
+|---|---|
+| `LemmySDR` | Siyah seviyesi, parlaklık, renk ve görüntü koruması ölçümleri |
+| `LemmySR` | Oyunun kullandığı yükseltme bağlantıları |
+| `LemmyNR` | Desteklenen durumlarda ekran kartı belleği kullanımı |
+## Diğer modlardan farkı
+| Özellik | OptiScaler | OpenNR OptiScaler | Lemmylevni |
+|---|---|---|---|
+| FSR, XeSS ve DLSS bağlantıları | Var | Var | Var |
+| AMD kartta Mochizuki NR | Yok | Var | Var |
+| 32 bit eski oyun köprüsü | Yok | Var | Var |
+| Yükseltici olmadan NR | Yok | Var | Var |
+| RenoDX renk birleştirmesi | Yok | Var | Var |
+| Lemmylevni'nin sekiz seçenekli görüntü koruması | Yok | Yok | Var |
+| 32 bit XeFG sabit HUD katmanı | Yok | Yok | Var |
+| F5 hareket motoru | Yok | Yok | Var |
+| Üç aşamalı pasif renk ölçümü | Yok | Yok | Var |
+| Deneysel Mochizuki süreklilik koruması | Yok | Yok | Var |
+| Türkçe oyun içi menü | Yok | Var | Var |
+| Türkçe kurulum, model onarımı ve kaldırma | Yok | Yok | Var |
+<p><em>Karşılaştırma tarihi: 15 Aralık 2026. Tablo incelenen kaynak sürümlerini kapsar.</em></p><p>Mochizuki, görüntü işleme motorunu sağlar. OpenNR bu teknolojiyi OptiScaler'a ve eski oyun köprüsüne bağlar.</p><p>Lemmylevni ise bu altyapıyı eski oyunlardaki görüntü sorunlarına yönelik düzeltmeler, alternatif hareket tahmini, arayüz koruması ve Türkçe kurulum araçlarıyla genişletir.</p><p>2.1.7 sürümünden itibaren tek NR motoru Mochizuki'dir.</p>
+
+## Hangi kart ve oyunlarda denendi?
+### Lemmylevni 2.1.3
+| Test ortamı | Bilgi |
+|---|---|
+| Ekran kartı | AMD Radeon RX 9070 XT |
+| Çözünürlük | 2560 × 1440 |
+| Oyun | Call of Duty: World at War |
+| Grafik arayüzü | DirectX 9, 32 bit |
+| Oyun süresi | 38 dakika |
+
+XeFG oturum boyunca açık kaldı. Çarpan değişikliklerinde sorun kaydedilmedi. Deneysel HUD katmanı üç dakika çalıştı. Oturumda çökme kaydı bulunmadı.
+### Lemmylevni 2.1.4
+<ul><li>World at War'da pasif renk ölçümü çalıştı.</li><li>Exodus Demo'da NR son görüntü üzerinde çalıştı. Yükseltme bağlantısının etkin olduğu doğrulanamadı.</li></ul>
+
+### Lemmylevni 2.1.9
+<ul><li>Kaynak kodu ve Windows derleme testleri gerçekleştirildi.</li><li>32 ve 64 bit kurulum ve kaldırma GitHub CI'da (Windows sunucusunda) sınandı.</li><li>Görüntü işleme ve hareket testlerinde Windows'un yazılımsal grafik işlemcisi WARP kullanıldı.</li><li>Fiziksel ekran kartında oyun performansı, gecikme ve görüntü kalitesi henüz ölçülmedi.</li></ul>
+
+### Ekran kartı uyumluluğu
+| Ekran kartı | Durum |
+|---|---|
+| RX 9000 serisi | Ana hedef. RX 9070 XT üzerinde önceki sürümlere ait gerçek oyun kayıtları mevcut. |
+| RX 7000 serisi | Deneysel çalışma dosyaları mevcut. Bu paketle gerçek kart doğrulaması yapılmadı. |
+| RX 6000 serisi | Deneysel çalışma dosyaları mevcut. Bu paketle gerçek kart doğrulaması yapılmadı. |
+| Diğer ekran kartları | Doğrulanmadı. |
+
+64 bit Windows gereklidir. 32 bit oyunlarda da görüntü işleme için 64 bit yardımcı program çalışır.
 ## Kurulum
-
-1. Oyunu kapatın. ZIP’in tamamını oyun klasörünün dışında boş bir klasöre çıkarın.
+1. Oyunu kapatın. ZIP dosyasının tamamını oyun klasörü dışında boş bir klasöre çıkarın.
 2. **KUR.bat** dosyasını açın ve **1 · Kur / güncelle** seçeneğini kullanın.
-3. Oyunun çalıştırılabilir dosyasının bulunduğu klasörü seçin. Onarım ve kaldırma için aynı paketi saklayın.
+3. Oyunun çalıştırılabilir dosyasının bulunduğu klasörü seçin.
+<p>Oyun içinde <strong>Insert</strong> tuşuyla menüyü açın. Görüntü işleme için <strong>NR</strong>, kare üretimi için <strong>FG</strong> sayfasını kullanın.</p><p>Onarım ve kaldırma işlemleri için kurulum paketini saklayın.</p>
 
-Oyun içinde **Insert** tuşuyla Türkçe menüyü açın. Görüntü işleme için **NR**, kare üretimi için **FG** sayfasını kullanın.
+[Ayrıntılı kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.9/lemmylevni/OKU.md)
+## Bilinen sınırlar
+- Görüntü koruması yükseltmesiz 8 bit SDR görüntü için geliştirilmiştir. HDR kapsam dışıdır.
+- Sabit HUD katmanı çit ve fayans gibi tekrarlayan desenleri arayüz sanabilir.
+- Kare yeniden kullanımı bazı görüntü işleme seçeneklerinin devre dışı kalmasına neden olabilir.
+- NR'nin ekran kartına getirdiği yük oyuna, modele ve ayarlara göre değişir.
+- Çarpanı artırmak gecikmeyi azaltmaz. Ekranda gösterilen kare sayısı ekran yenileme hızıyla sınırlıysa (VSync açık ya da FPS sınırı ekran hızında), oyunun çizdiği gerçek kare sayısı en fazla ekran hızı ÷ çarpan olur. Örneğin 144 Hz ekranda 2× ile en fazla 72, 4× ile en fazla 36 gerçek kare çizilir.
+- Her oyunda bütün özelliklerin birlikte çalışacağı garanti edilmez.
+## Kullanılan projeler ve teşekkürler
+Lemmylevni, aşağıdaki projelerden ve geliştiricilerin çalışmalarından yararlanır.
 
-[Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.9/lemmylevni/OKU.md) · [Sürüm notları ve SHA-256](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.9)
+| Proje | Katkısı | Lisans |
+|---|---|---|
+| [OptiScaler](https://github.com/optiscaler/OptiScaler) — cdozdil ve katkıcılar | Yükseltme, kare üretimi, menü ve oyun bağlantıları | GPL-3.0 |
+| [OpenNR OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) | AMD NR altyapısı ve 32 bit oyun köprüsü | GPL-3.0 |
+| [Mochizuki DLSSNR-AMD](https://gitlab.com/mochizuki0323/DLSSNR-AMD) — mochizuki0323 | Vulkan tabanlı NR motoru | MIT |
+| [DLSSNR-RDNA3](https://github.com/mauri870/DLSSNR-RDNA3) — mauri870 | Deneysel RDNA3 çalışma altyapısı | MIT |
+| [OpenFG](https://github.com/OpenNeuralRendering/OpenFG) | Alternatif kare üretimi | GPL-3.0-or-later |
+| [OpenSR](https://github.com/OpenNeuralRendering/OpenSR) | Alternatif çözünürlük yükseltme | GPL-3.0-or-later |
+| [OptiScaler-F5-DLSSNR-Multipass](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass) — janblade | Optik akış, sahne kesimi ve hareket güven maskesi | GPL-3.0 |
+| DLSS5-Feeder — Jean-Laurent ROUZIES ve NIGos | F5'in yararlandığı algoritmalar | MIT |
+| [Dagherbou/OptiScaler_DLSSNR](https://github.com/Dagherbou/OptiScaler_DLSSNR) | İlk DLSS-NR entegrasyonu | GPL-3.0 |
+| [wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass](https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass) | Yükseltme öncesi çoklu NR geçişleri | GPL-3.0 |
+| [MatheusGViana](https://github.com/MatheusGViana/dlss-5-amd-project) | AMD bağlantısı ve erken entegrasyon çalışmaları | Belirtilmemiş |
+| [TheAutomatic](https://github.com/TheAutomatic/dlss-5-amd-project) | OpenNR'nin yararlandığı AMD bağlantısı ve işlem zamanlaması çalışmaları | Belirtilmemiş |
+| Kien | Erken entegrasyon çalışmaları | MIT |
+| [OptiScalerDp4aUnlock](https://github.com/Coldwood1026/OptiScalerDp4aUnlock) — Coldwood1026 ve YiBoF | XeFG çoklu kare üretimi ve zamanlama | GPL-3.0 |
+| burak113/OptiScaler | FSR Ray Regeneration entegrasyonu | GPL-3.0 |
+| [RenoDX](https://github.com/clshortfuse/renodx) — clshortfuse | NR sonucunun oyun renkleriyle birleştirilmesi | MIT |
+| PEQHUB/RenoDX-DLSS5-Generic | Renk ve parlaklık birleştirme yöntemleri | MIT |
+| [FoveatedDLSS5](https://github.com/maximedgoulet/FoveatedDLSS5) | Görüntü merkezine öncelik veren hesaplama yöntemi | MIT |
+| [NRLive](https://github.com/Caliel666/NRLive) | FPS göstergesindeki donanım bilgileri | GPL-3.0 |
+| AMD FidelityFX SDK | FSR yükseltme ve kare üretimi | SDK lisansları |
+| [AMD Display Library](https://github.com/GPUOpen-LibrariesAndSDKs/display-library) | Ekran kartı sensörleri | MIT başlık dosyaları |
+| Intel XeSS SDK | XeSS, XeFG ve XeLL | Intel Simplified Software License |
+| Microsoft DirectX Agility SDK | DirectX 12 çalışma bileşenleri | Microsoft lisansı |
+| Dear ImGui | Oyun içi kullanıcı arayüzü | MIT |
+| FreeType | Yazı tipi işleme | FTL |
 
+Bu projelerin geliştiricilerine ve katkıda bulunan herkese teşekkürler.
+## Lisans
+<p>Lemmylevni, OptiScaler ile aynı GPL-3.0 lisansını kullanır.</p><p>Mochizuki NR kodu MIT, F5 optik akış kodu GPL-3.0 lisanslıdır.</p><p>Diğer bileşenlerin lisans ve atıf belgeleri kaynak kodunda ve kurulum paketindeki <code>Licenses</code> klasöründe bulunur.</p>
+
+[GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.9/LICENSE) · [Mochizuki MIT](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.9/third_party/mochizuki/LICENSE) · [F5 lisansı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.9/OptiScaler/legacy_motion/LICENSE)
 ## Geliştirme
-
-[Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-mochizuki-only) · [Araştırmalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.9/arastirma) · [Testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49569865384) · [Proje geçmişi](DAL-ENVANTERI.md)
-
-OptiScaler tabanı GPL-3.0, Mochizuki NR kodu MIT lisanslıdır. Modeller ve diğer bileşenler kendi lisanslarına tabidir. Çevrim içi veya hile korumalı oyunlarda kullanmayın.
+[Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-mochizuki-only) · [Kaynak kodu (2.1.9)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.9) · [Araştırmalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.9/arastirma) · [Testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49569865384) · [Proje geçmişi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/DAL-ENVANTERI.md)
