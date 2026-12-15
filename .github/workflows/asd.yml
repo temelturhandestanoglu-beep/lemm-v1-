@@ -118,6 +118,8 @@ jobs:
         shell: pwsh
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase10_recovery.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -u "$env:GITHUB_WORKSPACE\asd\phase10.py"
       - name: J2 - verify no pending per-user application
         env:

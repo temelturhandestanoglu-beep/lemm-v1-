@@ -7,9 +7,9 @@ struct JClient final : ID3DShaderCacheInstallerClient {
     HRESULT STDMETHODCALLTYPE GetInstallerName(SIZE_T* count, wchar_t* dst) override {
         if (!count) return E_POINTER;
         const SIZE_T length = label.size()+1;
-        const bool small = dst && *count < length;
+        const bool tooShort = dst && *count < length;
         *count = length;
-        if (small) return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+        if (tooShort) return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
         if (dst) std::memcpy(dst,label.c_str(),length*sizeof(wchar_t));
         return S_OK;
     }
@@ -57,7 +57,7 @@ struct JFiles {
         ComPtr<ID3DShaderCacheComponent> comp;
         j_require("GetComponent",app->GetComponent(0,IID_PPV_ARGS(&comp)));
         j_require("GetComponentName",comp->GetComponentName(&name));
-        j_check(name && !_wcsicmp(name,L"default"),"component name");
+        j_check(name && !wcscmp(name,L"default"),"component name");
         path=nullptr;
         j_require("GetStateObjectDatabasePath",comp->GetStateObjectDatabasePath(&path));
         j_check(j_same(path,sodb),"SODB path");
@@ -89,12 +89,34 @@ struct JFiles {
 
 // This runs without an installer object in the process. Read out both the
 // public Explorer view and the independent device flag. Neither proves a hit.
-void j_runtime(ID3DShaderCacheInstallerFactory* factory,const JFiles& files,const fs::path& self,bool present) {
+void j_runtime(const JFiles& files,const fs::path& self,bool present,bool identify) {
+    // In the uncooperative control the first Direct3D call is ordinary device
+    // creation. No app identity or D3DSCR interface is acquired beforehand.
     ComPtr<ID3D12ApplicationIdentity> id;
     auto app=c_desc();
-    j_require("Identity",D3D12GetInterface(CLSID_D3D12ApplicationIdentity,IID_PPV_ARGS(&id)));
-    j_require("SetIdentity",id->SetApplicationIdentity(&app,c_id));
+    if (identify) {
+        j_require("Identity",D3D12GetInterface(CLSID_D3D12ApplicationIdentity,IID_PPV_ARGS(&id)));
+        j_require("SetIdentity",id->SetApplicationIdentity(&app,c_id));
+    }
     auto dev=warp();
+    ComPtr<ID3D12DeviceStatistics> stats;
+    j_require("DeviceStatistics",dev.As(&stats));
+    D3D12_STATE_OBJECT_STATISTICS before{},after{};
+    j_check(kit_probe::snapshot(stats.Get(),"before",before),"statistics before");
+    kit_submit(dev.Get());
+    j_check(kit_probe::snapshot(stats.Get(),"after",after),"statistics after");
+    const auto& a=before.PipelineStateObjectStatistics;
+    const auto& b=after.PipelineStateObjectStatistics;
+    j_check(b.NumCreated>=a.NumCreated && b.NumCreated-a.NumCreated==128 &&
+            b.NumCacheUnknown>=a.NumCacheUnknown,"unexpected PSO delta");
+    std::printf("J WARP identity=%d delta=%u unknown=%u default_before=%d default_after=%d\n",
+        int(identify),b.NumCreated-a.NumCreated,b.NumCacheUnknown-a.NumCacheUnknown,
+        int(before.DefaultPSDBRegistered),int(after.DefaultPSDBRegistered));
+    j_check(!before.DefaultPSDBRegistered && !after.DefaultPSDBRegistered,"unexpected WARP default");
+    // Observe the registration only after the device statistics are final.
+    ComPtr<ID3DShaderCacheInstallerFactory> factory;
+    j_require("D3D12GetInterface(InstallerFactory)",D3D12GetInterface(CLSID_D3DShaderCacheInstallerFactory,
+              IID_PPV_ARGS(&factory)));
     ComPtr<ID3DShaderCacheExplorer> explorer;
     const auto hr=j_hr("CreateExplorer",factory->CreateExplorer(dev.Get(),IID_PPV_ARGS(&explorer)));
     bool found=false;
@@ -108,20 +130,8 @@ void j_runtime(ID3DShaderCacheInstallerFactory* factory,const JFiles& files,cons
             files.verify(result.Get(),true);
         }
     }
-    std::printf("J LOOKUP own=%d explorer=%d found=%d\n",int(present),int(bool(explorer)),int(found));
-    ComPtr<ID3D12DeviceStatistics> stats;
-    j_require("DeviceStatistics",dev.As(&stats));
-    D3D12_STATE_OBJECT_STATISTICS before{},after{};
-    j_check(kit_probe::snapshot(stats.Get(),"before",before),"statistics before");
-    kit_submit(dev.Get());
-    j_check(kit_probe::snapshot(stats.Get(),"after",after),"statistics after");
-    const auto& a=before.PipelineStateObjectStatistics;
-    const auto& b=after.PipelineStateObjectStatistics;
-    j_check(b.NumCreated>=a.NumCreated && b.NumCreated-a.NumCreated==128,"unexpected PSO delta");
-    std::printf("J WARP delta=%u unknown=%u default_before=%d default_after=%d\n",
-        b.NumCreated-a.NumCreated,b.NumCacheUnknown-a.NumCacheUnknown,
-        int(before.DefaultPSDBRegistered),int(after.DefaultPSDBRegistered));
-    j_check(!before.DefaultPSDBRegistered && !after.DefaultPSDBRegistered,"unexpected WARP default");
+    std::printf("J LOOKUP own=%d identity=%d explorer=%d found=%d\n",int(present),int(identify),
+        int(bool(explorer)),int(found));
 }
 
 int j_test(std::string_view op) {
@@ -137,15 +147,15 @@ int j_test(std::string_view op) {
             j_same(root.parent_path().c_str(),fs::path(temp)/L"asd"),"unexpected scratch directory");
     JFiles files(root);
     const bool primary=j_same(self.c_str(),files.exe);
-    j_check(primary || (op=="control" && j_same(self.c_str(),root/L"B"/L"lab.exe")),"unexpected runner");
+    j_check(primary || ((op=="control" || op=="plain") && j_same(self.c_str(),root/L"B"/L"lab.exe")),"unexpected runner");
+    if (op=="runtime" || op=="unaware" || op=="control" || op=="plain") {
+        j_runtime(files,self,op=="runtime" || op=="unaware",op=="runtime" || op=="control");
+        return 0;
+    }
     JClient client(space);
     ComPtr<ID3DShaderCacheInstallerFactory> factory;
     j_require("D3D12GetInterface(InstallerFactory)",D3D12GetInterface(CLSID_D3DShaderCacheInstallerFactory,
               IID_PPV_ARGS(&factory)));
-    if (op=="runtime" || op=="control") {
-        j_runtime(factory.Get(),files,self,op=="runtime");
-        return 0;
-    }
     ComPtr<ID3DShaderCacheInstaller> reg;
     j_require("CreateInstaller",factory->CreateInstaller(&client,IID_PPV_ARGS(&reg)));
     UINT count=reg->GetApplicationCount();
@@ -189,7 +199,7 @@ int j_test(std::string_view op) {
         ComPtr<ID3DShaderCacheComponent> c;
         const wchar_t* name=nullptr;
         if (SUCCEEDED(a->GetComponent(0,IID_PPV_ARGS(&c))) && c &&
-            SUCCEEDED(c->GetComponentName(&name)) && name && !_wcsicmp(name,L"default"))
+            SUCCEEDED(c->GetComponentName(&name)) && name && !wcscmp(name,L"default"))
             j_hr("RemoveComponent",a->RemoveComponent(c.Get()));
     }
     j_require("RemoveApplication",reg->RemoveApplication(a.Get()));

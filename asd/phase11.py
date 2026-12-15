@@ -151,15 +151,29 @@ def main():
          os.environ.get('GITHUB_ACTIONS') == 'true', 'isolated CI only')
     print('K START')
     need(BASE.keys() == FIELDS.keys() == CHANGES.keys(), 'identity axes')
+    # Use the SDK's checkpoint after the read-only inspections of B. An
+    # existing empty WAL is not an active writer and carries no pages.
+    wal = Path(str(SOURCE)+'-wal')
+    print('K WAL before checkpoint', wal.stat().st_size if wal.exists() else 'absent')
+    checked(soc, 'checkpoint-db', SOURCE)
+    print('K WAL after checkpoint', wal.stat().st_size if wal.exists() else 'absent')
     original = sha256(SOURCE.read_bytes()).hexdigest()
     src = Path('k-input.sodb')
-    need(not src.exists() and not Path(str(SOURCE)+'-wal').exists(), 'unexpected input or live WAL')
+    need(not src.exists() and (not wal.exists() or wal.stat().st_size == 0), 'unexpected input or live WAL')
     shutil.copyfile(SOURCE, src)
     out = checked(soc, 'get-identity', src)
     check_desc(out, BASE)
     need(GUID in field(out, 'App ID').lower(), 'source GUID')
     print('K INPUT', src, original, 'mixed=128')
-    observations = {target: identity_cases(src, target) for target in TARGETS}
+    observations = {}
+    errors = []
+    for target in TARGETS:
+        try:
+            observations[target] = identity_cases(src, target)
+        except RuntimeError as err:
+            print('K ERROR',target,str(err))
+            errors.append(str(err))
+    need(not errors, errors)
     for left, right in combinations(TARGETS, 2):
         compare(left+'-'+right, observations[left], observations[right])
     v4, f4, a4 = TARGETS['RDNA4']

@@ -58,20 +58,24 @@ def main():
     print('J SHA256', before)
     require('action=empty apps=0' in invoke(folder, 'empty'), 'pre-existing app')
     invoke(folder, 'control')
+    invoke(folder, 'plain')
     with MARK.open('x', encoding='ascii') as flag:
         flag.write(folder.name)
     try:
         require('J ADDED' in invoke(folder, 'add'), 'register')
         require('J VERIFIED explorer=0 mask=7' in invoke(folder, 'read'), 'installer view')
         result = invoke(folder, 'runtime')
+        unaware = invoke(folder, 'unaware')
+        invoke(folder, 'plain', 'B')
         invoke(folder, 'control', 'B')
         require(hashes() == before, 'database content changed')
     finally:
         cleanup()
     invoke(folder, 'control')
+    invoke(folder, 'plain')
     require(hashes() == before, 'database content changed at cleanup')
     print('J PASS installer=3 explorer_found=' + str(int('found=1' in result)) +
-          ' warp_default=0 cleanup=verified')
+          ' unaware_found=' + str(int('found=1' in unaware)) + ' warp_default=0 cleanup=verified')
 
 
 if __name__ == '__main__':
