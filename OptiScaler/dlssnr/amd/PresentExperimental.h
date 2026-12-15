@@ -1011,8 +1011,8 @@ struct Context
                 guard.temporal = cfg.LemmyGuardTemporal.value_or_default();
                 guard.halo = cfg.LemmyGuardHalo.value_or_default();
                 const bool checkPair = in.terminalImage && (guard.tone > 0 || guard.colour > 0 || guard.halo);
-                if (mochizuki && (checkPair || cfg.LemmyAdaptiveBlack.value_or_default() ||
-                                  cfg.LemmyLightColour.value_or_default()))
+                if (mochizuki &&
+                    (checkPair || cfg.LemmyAdaptiveBlack.value_or_default() || cfg.LemmyLightColour.value_or_default()))
                 {
                     using namespace DlssNr::Backend;
                     const LemmySdr::ScenePath path { IsTarget(),
