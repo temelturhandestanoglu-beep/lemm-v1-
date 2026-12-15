@@ -26,7 +26,8 @@ internal static class Test {
     static StreamWriter log;
     static bool ci;
     static ulong minAbi, maxAbi, compiled;
-    static int hits, unknown, runs;
+    static int bank, runs, uncertain;
+    static readonly int[,] Order=new int[,]{{128,8,0},{8,0,128},{0,128,8}};
     static string results = "";
 
     [DllImport("ntdll.dll", CharSet=CharSet.Unicode)]
@@ -54,7 +55,7 @@ internal static class Test {
         stage = "Paket denetimi";
         work = Path.Combine(Path.GetTempPath(), "Lemmylevni-ASD-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);
-        foreach (string sub in new [] { "shaders", "D3D12", "tools" }) Directory.CreateDirectory(Local(sub));
+        foreach (string sub in new [] { "b0/shaders", "b1/shaders", "b2/shaders", "D3D12", "tools" }) Directory.CreateDirectory(Local(sub));
         for (int i=0; i<KitManifest.Files.Length; i++) {
             string file = KitManifest.Files[i];
             string src = Path.Combine(Home, "Veri", file);
@@ -62,8 +63,8 @@ internal static class Test {
             File.Copy(src, Local(file), false);
             Check(Hash(Local(file)) == KitManifest.Digests[i], "Paketin bütünlük denetimi başarısız. Dosya bozuk veya değişmiş.");
         }
-        Check(KitManifest.Files.Length == 23, "Eksik dosya listesi.");
-        Note("KIT INTEGRITY files=23 ok");
+        Check(KitManifest.Files.Length == 67, "Eksik dosya listesi.");
+        Note("KIT INTEGRITY files=67 ok");
     }
     static void Extract(ZipArchive zip, string file, string dest) {
         ZipArchiveEntry entry = zip.GetEntry("build/native/bin/x64/" + file);
@@ -111,7 +112,7 @@ internal static class Test {
         Note("KIT EXEC " + program + " " + args);
         using (Process p = new Process()) {
             p.StartInfo = new ProcessStartInfo(Local(program), args) {
-                WorkingDirectory = work, UseShellExecute = false, CreateNoWindow = true,
+                WorkingDirectory = program=="lab.exe" ? Local("b"+bank) : work, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true
             };
             var watch = Stopwatch.StartNew();
@@ -149,9 +150,10 @@ internal static class Test {
     }
     static bool Compile(string option, int size) {
         string text;
-        string outFile = size + ".psdb";
+        string stem = "b"+bank+"\\"+size;
+        string outFile = stem + ".psdb";
         if (File.Exists(Local(outFile))) File.Delete(Local(outFile));
-        int rc = Exec(Soc, "compile " + option + " " + size + ".sodb " + outFile, out text);
+        int rc = Exec(Soc, "compile " + option + " " + stem + ".sodb " + outFile, out text);
         ulong abi;
         bool valid = UInt64.TryParse(Field(text,"ABI Version"), out abi);
         string version=Field(text,"Compiler Version");
@@ -171,7 +173,13 @@ internal static class Test {
     }
     static bool Pair(string option) {
         compiled=0;
-        return Compile(option,8) && Compile(option,128);
+        for (int b=0; b<3; b++) {
+            bank=b;
+            Note("KIT BUILD_SET bank="+bank);
+            if (!Compile(option,8) || !Compile(option,128)) return false;
+        }
+        bank=0;
+        return true;
     }
     static bool MakeFiles() {
         stage = "Yerel derleyici";
@@ -186,23 +194,54 @@ internal static class Test {
         return Pair("--plugin tools\\amdxc_compiler.dll --adapter-family " + Family + " --abi " + PinnedAbi);
     }
 
+    // Validate independently of the native probe. Inconsistent counters make
+    // attribution unavailable, not the elapsed time or remaining trials.
+    static string Attribution(int n, bool warp, string output) {
+        Match m=Regex.Match(output,@"KIT RESULT mode=(control|file) warp=(0|1) created=128 psdb_miss=(\d+) total_miss=(\d+) unknown=(\d+) psdb_hits=(NA|\d+) state=(\w+)");
+        if(!m.Success || m.Groups[1].Value!=(n==0?"control":"file") ||
+            m.Groups[2].Value!=(warp?"1":"0")) return null;
+        string state=m.Groups[7].Value;
+        long missed,total,u,h;
+        if(!Int64.TryParse(m.Groups[3].Value,out missed) || !Int64.TryParse(m.Groups[4].Value,out total)
+          || !Int64.TryParse(m.Groups[5].Value,out u) || !Int64.TryParse(m.Groups[6].Value,out h)
+          || missed>128 || total>missed || u>=128 || h>n || h+missed+u!=128 ||
+          state!=(u==0?"consistent":"partial")) return null;
+        return "PSDB isabeti " + h + ", ıskalama " + missed + ", belirsiz " + u;
+    }
+    static void CounterTest() {
+        const string a="KIT RESULT mode=file warp=0 created=128 psdb_miss=";
+        const string b=" total_miss=120 unknown=0 psdb_hits=";
+        int seen=0,valid=0;
+        for(int i=0;i<3;i++) for(int j=0;j<3;j++) {
+            int n=Order[i,j];
+            string record=n==128 ? a+"0 total_miss=0 unknown=0 psdb_hits=128 state=consistent" :
+                n==8 ? a+"0"+b+"NA state=conflict" :
+                a.Replace("file","control")+"128"+b+"0 state=consistent";
+            if (Attribution(n,false,record)!=null) valid++;
+            seen++;
+        }
+        Check(seen==9 && valid==6 && Attribution(8,false,a+"120"+b+"8 state=consistent")!=null &&
+            Attribution(8,false,a+"0"+b+"128 state=consistent")==null &&
+            Attribution(128,false,a+"0"+b+"128 state=consistent")==null &&
+            Attribution(0,false,a.Replace("file","control")+"0 total_miss=0 unknown=0 psdb_hits=128 state=consistent")==null &&
+            Attribution(128,false,a+"0 total_miss=0 unknown=128 psdb_hits=NA state=unknown")==null,"counter regression");
+        Note("KIT MOCK counter_conflicts=3 rows=9 valid=6 PASS");
+    }
     static int Measure(int n,int order, bool warp) {
         string output;
         int rc=Exec("lab.exe",(warp?"warp-measure ":"measure ")+n+" "+(n==0 ? 0UL : compiled)+" "+order, out output);
+        // An attribution-only error in one subprocess must not abort the other conditions.
         if (rc!=0) {
             Note("KIT BLOCK size=" + n + " rc=" + rc);
             return rc;
         }
-        Match m=Regex.Match(output,@"KIT RESULT mode=(control|file) warp=(0|1) created=128 psdb_miss=(\d+) total_miss=(\d+) unknown=(\d+) psdb_hits=(\d+)");
-        Check(m.Success && m.Groups[1].Value==(n==0?"control":"file") &&
-            m.Groups[2].Value==(warp?"1":"0") && output.Contains("KIT TIME "), "Sayaçlar eksik.");
-        int missed=int.Parse(m.Groups[3].Value), total=int.Parse(m.Groups[4].Value);
-        int u=int.Parse(m.Groups[5].Value), h=int.Parse(m.Groups[6].Value);
-        Check(h+u+missed==128 && total<=missed && (n>0 || h==0),"Sayaçlar tutarsız.");
-        if (n>0) { hits+=h; unknown+=u; }
+        Match time=Regex.Match(output,@"KIT TIME median_ms=([0-9.]+) p95_ms=([0-9.]+) max_ms=([0-9.]+) total_ms=([0-9.]+)");
+        if (!time.Success) return 13;
+        string detail=Attribution(n,warp,output);
+        if(detail==null) uncertain++;
         runs++;
-        string line="Tur " + (order+1) + " / " + n + " kayıt  |  " +
-            (u==128 ? "İsabet bilinmiyor" : "PSDB isabeti " + h + ", ıskalama " + missed + ", belirsiz " + u);
+        string line="Set " + (bank+1) + " / " + n + " kayıt  |  " + time.Groups[4].Value + " ms  |  " +
+            (detail ?? "İsabet belirsiz, süre kaydedildi.");
         Say(line);
         results+=line+Environment.NewLine;
         return 0;
@@ -210,6 +249,7 @@ internal static class Test {
     static int Control(string reason) {
         Say("Karşılaştırma yapılamadı. " + reason);
         stage="Kontrol ölçümü";
+        bank=0;
         int rc=Measure(0,0,false);
         if (rc!=0) Say("Kontrol ölçümü de alınamadı. Kod " + rc);
         Say("Sonuç belirsiz. PSDB kullanımı hakkında karar verilemedi.");
@@ -231,11 +271,16 @@ internal static class Test {
             Check(code==0 && info.Contains("KIT ADAPTER warp=1"),"CI WARP adapter");
             minAbi=maxAbi=PinnedAbi;
             Check(MakeFiles(),"CI build");
-            Check(Measure(0,0,true)==0 && Measure(0,1,true)==0 && Measure(0,2,true)==0,"CI WARP control");
-            foreach (int n in new []{8,128}) {
-                int status=Measure(n,0,true);
-                Check(status==11 || status==12,"CI WARP must not load AMD file");
+            CounterTest();
+            for (bank=0;bank<3;bank++) {
+                Check(Measure(0,0,true)==0 && Measure(0,1,true)==0 && Measure(0,2,true)==0,"CI WARP control");
+                foreach (int n in new []{8,128}) {
+                    int status=Measure(n,0,true);
+                    Check(status==11 || status==12,"CI WARP must not load AMD file");
+                }
             }
+            bank=0;
+            Check(runs==9 && uncertain==9,"CI WARP is not an AMD hit");
             string unused;
             Check(Exec("lab.exe","info",out unused)==10, "CI native AMD must be absent");
             Check(Exec("lab.exe","warp-measure 7 0 0",out unused)==14, "CI invalid coverage");
@@ -259,32 +304,35 @@ internal static class Test {
         bool direct=info.Contains("KIT CAP explicit=1 abi=1");
         Say("RX 9070 XT doğrulandı. 8 ve 128 kayıtlı dosyalar hazırlanıyor...");
         if(!MakeFiles()) return Control("Uyumlu bir AMD derleyicisi bulunamadı veya dosyalar doğrulanamadı.");
-        Say("İki önbellek de derlendi.");
+        Say("Üç set için altı önbellek derlendi.");
         if(!direct) return Control("Sürücü bu cihazda doğrudan PSDB dosyası açmayı desteklemiyor.");
         stage="Üçlü karşılaştırma";
-        int[,] order=new int[,]{{128,8,0},{8,0,128},{0,128,8}};
+        int incomplete=0;
         for(int i=0;i<3;i++) {
+            bank=i;
             for(int j=0;j<3;j++) {
-                int n=order[i,j];
+                int n=Order[i,j];
+                Note("KIT TRIAL bank="+i+" position="+j+" coverage="+n+" first_in_set="+(j==0?1:0));
                 int rc=Measure(n,i,false);
                 if(rc!=0) {
                     Say(n+" kayıtlı deneme tamamlanamadı. Kod "+rc+".");
-                    if(runs==0 && (rc==11 || rc==12 || rc==13)) return Control("Dosya oturumu veya sayaçlar kullanılamadı.");
-                    Say("Ölçüm eksik. Sonuç belirsiz.");
-                    return 2;
+                    if(rc!=11 && rc!=12 && rc!=13) {
+                        Say("Cihaz veya işlem hatası. Test güvenli biçimde durduruldu.");
+                        return 2;
+                    }
+                    incomplete++;
                 }
             }
         }
-        Check(runs==9,"Eksik çalışma.");
-        Say(hits>0 ? "Sentetik testte PSDB isabeti bildirildi." :
-            (unknown==768 ? "Tüm dosyalı ölçümlerde isabet bilinmiyor." : "PSDB isabeti doğrulanamadı."));
+        Check(runs+incomplete==9,"Eksik çalışma.");
+        Say("Süre ölçümü " + runs + "/9. İsabet bilgisi belirsiz ölçüm sayısı " + uncertain + ".");
         Say("Bu test oyun içi takılmayı veya FPS değerini ölçmez.");
-        Note("KIT COMPLETE runs="+runs+" file_hits="+hits+" file_unknown="+unknown);
-        return 0;
+        Note("KIT COMPLETE runs="+runs+" uncertain="+uncertain+" incomplete="+incomplete);
+        return incomplete==0 ? 0 : 2;
     }
     static void OpenReport() {
         for (int i=0;i<=99;i++) {
-            string name = "ASD-SONUC" + (i==0?"":"-"+i) + ".txt";
+            string name = "ASD-SONUC-2" + (i==0?"":"-"+i) + ".txt";
             string path=Path.Combine(Home,name);
             if (File.Exists(path)) continue;
             log = new StreamWriter(new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read),new UTF8Encoding(true));
@@ -300,7 +348,7 @@ internal static class Test {
         ci=args.Length==1 && args[0]=="--ci-warp" && Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true";
         if (args.Length!=0 && !ci) return 3;
         int rc=1;
-        Console.WriteLine("Lemmylevni   /   RX 9070 XT   /   ASD testi\n");
+        Console.WriteLine("Lemmylevni   /   RX 9070 XT   /   ASD karşılaştırma testi 2\n");
         if(!ci) {
             Console.WriteLine("Oyun açılmaz. Önbellek silinmez. Sonuç otomatik gönderilmez.");
             Console.WriteLine("Microsoft DirectX paketi ve gerekirse AMD derleyicisi NuGet'ten");

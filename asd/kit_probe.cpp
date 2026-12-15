@@ -156,7 +156,15 @@ struct LocalSession {
 
 struct Counts {
     UINT made = 0, miss = 0, total = 0, unknown = 0;
-    UINT hits() const { return made - miss - unknown; }
+    // Preserve all four raw deltas. Never report hits on contradictory fields.
+    // The total-miss counter is not a substitute for the PSDB miss counter.
+    constexpr bool valid(UINT capacity) const {
+        return made>0 && miss<=made && unknown<=made-miss && total<=miss &&
+               made-miss-unknown<=capacity;
+    }
+    constexpr bool same(const Counts& other) const {
+        return made==other.made && miss==other.miss && total==other.total && unknown==other.unknown;
+    }
     bool add(const Stats& first,const Stats& last,UINT expected) {
         const auto& a = first.PipelineStateObjectStatistics;
         const auto& b = last.PipelineStateObjectStatistics;
@@ -165,18 +173,31 @@ struct Counts {
             return false;
         const UINT n = b.NumCreated-a.NumCreated, m = b.NumPSDBCacheMissed-a.NumPSDBCacheMissed,
                    t = b.NumTotalCacheMissed-a.NumTotalCacheMissed, u = b.NumCacheUnknown-a.NumCacheUnknown;
-        if (n != expected || m > n || u > n-m || t > m) return false;
+        if (n != expected) return false;
         made += n;
         miss += m;
         total += t;
         unknown += u;
         return true;
     }
-    void summary() const {
-        std::printf("created=%u psdb_miss=%u total_miss=%u unknown=%u psdb_hits=%u\n",
-                    made,miss,total,unknown,hits());
+    void summary(UINT capacity, bool stable, bool coherent=true) const {
+        std::printf("created=%u psdb_miss=%u total_miss=%u unknown=%u ",made,miss,total,unknown);
+        if (!stable || !valid(capacity) || !coherent) {
+            std::printf("psdb_hits=NA state=%s\n", stable ? "conflict" : "unstable");
+        } else if (unknown==made) {
+            std::puts("psdb_hits=NA state=unknown");
+        } else {
+            std::printf("psdb_hits=%u state=%s\n",made-miss-unknown,unknown ? "partial" : "consistent");
+        }
     }
 };
+static_assert(Counts{128,0,0,0}.valid(128));
+static_assert(!Counts{128,0,120,0}.valid(8));
+static_assert(!Counts{128,0,0,0}.valid(0));
+static_assert(Counts{128,120,120,0}.valid(8));
+static_assert(Counts{128,128,120,0}.valid(0));
+static_assert(Counts{128,0,0,128}.valid(0));
+static_assert(!Counts{128,128,0,1}.valid(128));
 
 void showStats(const char* point, const Stats& s) {
     const auto& p = s.PipelineStateObjectStatistics;
@@ -190,7 +211,7 @@ int measure(const Options& o, const ComPtr<ID3D12Device2>& device, bool explicit
     auto states = std::make_unique<Case[]>(N);
     for (unsigned i=0; i<N; ++i) make_state(states[i],int(i/16),i%16,device.Get());
     std::array<ComPtr<ID3D12PipelineState>,N> objects;
-    std::array<double,N> times{};
+    std::array<double,N> times{}, byIndex{};
     LARGE_INTEGER freq{};
     if (!QueryPerformanceFrequency(&freq) || freq.QuadPart<=0) return failed;
     ComPtr<ID3D12DeviceStatistics> stats;
@@ -207,7 +228,7 @@ int measure(const Options& o, const ComPtr<ID3D12Device2>& device, bool explicit
     showStats("before",first);
     prev = first;
     Counts members{}, others{}, aggregate{};
-    bool subsets = true;
+    bool subsets = true, perObject = true;
     double sum = 0, memberMs = 0;
     for (unsigned j=0; j<N; ++j) {
         // Reverse and odd-stride permutations preserve all 128 indices.
@@ -223,6 +244,7 @@ int measure(const Options& o, const ComPtr<ID3D12Device2>& device, bool explicit
         // No file IO, root signature creation, stats query or destruction in the timed interval.
         times[j] = 1000.0*double(b.QuadPart-a.QuadPart)/double(freq.QuadPart);
         sum += times[j];
+        byIndex[i] = times[j];
         const bool inEight = (i%16)==0;
         if (inEight) memberMs += times[j];
         Stats now{};
@@ -231,32 +253,45 @@ int measure(const Options& o, const ComPtr<ID3D12Device2>& device, bool explicit
             ok("PerObjectStatistics",hr);
             return inconclusive;
         }
+        Counts delta{};
+        if (!delta.add(prev,now,1)) subsets=false;
+        if (!delta.valid(o.coverage==N || (o.coverage==8 && inEight) ? 1u : 0u)) perObject=false;
         if (!(inEight ? members : others).add(prev,now,1)) subsets = false;
         prev = now;
     }
     showStats("after",prev);
-    if (!local.clear()) return failed;
+    // One additional observation, off the timing path, before unbinding.
+    // Equal snapshots are evidence of stability, not evidence of attribution.
+    Sleep(15);
+    Stats later{};
+    bool sampled=ok("DelayedStatistics",stats->GetStateObjectStatistics(&later));
+    if (sampled) showStats("delayed",later);
+    const bool cleared=local.clear();
     std::sort(times.begin(),times.end());
-    // p95 is the nearest-rank 95th percentile of 128 samples.
     std::printf("KIT TIME median_ms=%.6f p95_ms=%.6f max_ms=%.6f total_ms=%.6f\n",
         (times[63]+times[64])*0.5,times[121],times.back(),sum);
-    if (!aggregate.add(first,prev,N)) {
-        std::puts("KIT SKIP inconsistent counters");
-        return inconclusive;
-    }
-    if (!o.coverage && (aggregate.hits() || first.DefaultPSDBRegistered || prev.DefaultPSDBRegistered)) {
-        std::puts("KIT SKIP unexpected PSDB in control");
-        return inconclusive;
-    }
-    if (subsets && members.made == 8 && others.made == 120) {
+    // Keep times in canonical PSO index order even for reversed/shuffled submissions.
+    std::printf("KIT INDEX_US");
+    for (double ms:byIndex) std::printf(" %.3f",ms*1000.0);
+    std::puts("");
+    if (!cleared) return failed;
+    Counts delayed{};
+    const bool stable=aggregate.add(first,prev,N) && sampled && delayed.add(first,later,N)
+                      && delayed.same(aggregate) && prev.DefaultPSDBRegistered==later.DefaultPSDBRegistered;
+    const bool hasGroups=subsets && members.made==8 && others.made==120;
+    const UINT memberCap=o.coverage ? 8u : 0u;
+    const UINT otherCap=o.coverage==N ? 120u : 0u;
+    if (hasGroups) {
         std::printf("KIT SUBSET in8=1 total_ms=%.6f ",memberMs);
-        members.summary();
+        members.summary(memberCap,stable);
         std::printf("KIT SUBSET in8=0 total_ms=%.6f ",sum-memberMs);
-        others.summary();
-    } else std::puts("KIT NOTE per-object counters unavailable; aggregate only");
-    if (aggregate.unknown) std::puts("KIT NOTE unknown outcomes are neither hits nor misses");
+        others.summary(otherCap,stable);
+    } else std::puts("KIT NOTE per-object counters unavailable");
+    const bool coherent=stable && hasGroups && perObject && members.valid(memberCap) &&
+        others.valid(otherCap) && (o.coverage || (!first.DefaultPSDBRegistered && !prev.DefaultPSDBRegistered));
+    std::printf("KIT QUALITY stable=%d subsets=%d per_object=%d\n",int(stable),int(hasGroups),int(perObject));
     std::printf("KIT RESULT mode=%s warp=%d ",o.coverage ? "file" : "control",int(o.warp));
-    aggregate.summary();
+    aggregate.summary(o.coverage,stable,coherent);
     return measured;
 }
 
