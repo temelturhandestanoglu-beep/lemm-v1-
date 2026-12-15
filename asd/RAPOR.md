@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[İkinci aşama raporu](ASAMA-2.md) özgün SCSKiller kayıt okuyucusunu, S tipi akışları ve 128 yeni PSO’yu kapsıyor. Aşağıdaki ölçümler birinci aşamaya ait.
+
 **Evet.** Kendi yazdığımız SODB’leri fiziksel GPU olmadan AMD PSDB’lerine derledik. Aynı 50 compute ve 20 grafik PSO’sunun tamamı RDNA 4, RDNA 3 ve RDNA 2 hedeflerinde kabul edildi. Her hedefte 70 ayrı PSDB anahtarını doğruladık. Bu sayı oyun içi önbellek isabeti göstermez.
 
 **15 Aralık 2026** · [Başarılı Windows CI çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49622161986) · [Test edilen kod](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/06ebf45b5bb99cf36375912fc18a12949cafad23/asd) · [Komutlar, çıktılar, süreler ve SHA-256 değerleri](kanit/ci-49622161986.txt)

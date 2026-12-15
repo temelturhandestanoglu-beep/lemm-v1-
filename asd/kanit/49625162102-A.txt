@@ -1,0 +1,1924 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49625162102
+commit e928af60f8178937fb9b59c25133ef33f2994366
+ASD • windows-2025 • CI deney adımları. Zaman damgaları, ANSI renkleri, boş satırlar ve runner bakım adımları çıkarıldı.
+##[group]Operating System
+Microsoft Windows Server 2025
+10.0.26100
+Datacenter
+##[group]Runner Image
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261207.335/images/windows/Windows2025-VS2026-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261207.335
+
+Get-CimInstance Win32_Processor | Format-List Name
+Get-CimInstance Win32_Processor | Format-List Name
+Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,BuildNumber
+Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion
+New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\asd" | Out-Null
+Set-Location "$env:RUNNER_TEMP\asd"
+python -u "$env:GITHUB_WORKSPACE\asd\packages.py"
+Name : Intel(R) Xeon(R) 6973P-C
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+Windows-2025Server-10.0.26100-SP0 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+build/native/bin/x64/D3D12Core.dll 156098a8827828f378fc62d1a148b44cd062429e7dec14f109540f7b5b2048df
+LICENSE-CODE.txt 903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c
+LICENSE.txt c30b054818f141f016901bbb6260069bed3bdb0ee30bbad52f389258ec1a50af
+build/native/bin/x64/d3d12SDKLayers.dll c88965578df1e99c12beb178c77aee0c0359c85f0f50e506cb08afe12ec10cdd
+build/native/bin/x64/D3D12StateObjectCompiler.dll adf712dbc25bedd5340a7ac03d984296b212520b6e4a56c866fa8587bec76f70
+build/native/bin/x64/D3D12StateObjectCompiler.exe 71bf5c893d4fd06bbd66c4a20b38af3568ef2aabcb6ec9e7cc243d02c8978f8b
+build/native/bin/x64/d3dconfig.exe 552551566935a0fe9494207836c3e2ffaf576fcb085e85362b216851d08d03a1
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+LICENSE.txt 9d07d84589e64d6261c7ac8dcec914c913c2d5ca3c1d373de1f2db476a7046ad
+build/native/bin/x64/amdxc_compiler.dll 82a67041146748747bce7e4872b5b0b6ecf7896a20ce8e5b2191c204cc31791a
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+LICENSE.txt 9d07d84589e64d6261c7ac8dcec914c913c2d5ca3c1d373de1f2db476a7046ad
+build/native/bin/x64/amdxc_compiler.dll 711dadcd2fddc78cb4a5b518ee07e73d403a74d0f4c8ec3916ab16c432203bfd
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --adapters
+Available Adapters for replay by Index:
+0:
+	Description: Microsoft Basic Render Driver
+	Adapter GUID: {D68ED27D-DEBF-11F1-9A88-806E6F6E6963}
+	D3D12 UserMode Driver:
+		D3D12 Supported: <Supported>
+		Version: <Not Found>
+		Name: <Not Found>
+		NameWow: <Not Found>
+		Compiler: <Not Found>
+		CompilerWow: <Not Found>
+	ABI Support:
+		Feature Supported: <Not Supported>
+		Adapter Family:
+		MinimumABISupportVersion: 0
+		MaximumABISupportVersion: 0
+		CompilerVersion: 0.0.0.0
+		ApplicationProfileVersion:  Application Desc was not provided.
+1:
+	Description: Microsoft Basic Render Driver
+	Adapter GUID: {D68ED26F-DEBF-11F1-9A88-806E6F6E6963}
+	D3D12 UserMode Driver:
+		D3D12 Supported: <Supported>
+		Version: <Not Found>
+		Name: <Not Found>
+		NameWow: <Not Found>
+		Compiler: <Not Found>
+		CompilerWow: <Not Found>
+	ABI Support:
+		Feature Supported: <Not Supported>
+		Adapter Family:
+		MinimumABISupportVersion: 0
+		MaximumABISupportVersion: 0
+		CompilerVersion: 0.0.0.0
+		ApplicationProfileVersion:  Application Desc was not provided.
+rc=0 seconds=0.1181
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll
+Available Adapter Families for compile by Index:
+0:
+	Adapter Family: AMD_NAVI31:gfx1100
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+1:
+	Adapter Family: AMD_NAVI32:gfx1101
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+2:
+	Adapter Family: AMD_NAVI33:gfx1102
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+3:
+	Adapter Family: AMD_STRIX1:gfx1150
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+4:
+	Adapter Family: AMD_PHOENIX1:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+5:
+	Adapter Family: AMD_PHOENIX2:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+6:
+	Adapter Family: AMD_HAWKPOINT1:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+7:
+	Adapter Family: AMD_HAWKPOINT2:gfx1103
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+8:
+	Adapter Family: AMD_STRIX_HALO:gfx1151
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+9:
+	Adapter Family: AMD_KRACKAN1:gfx1152
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+10:
+	Adapter Family: AMD_KRACKAN2:gfx1153
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+11:
+	Adapter Family: AMD_NAVI44:gfx1200
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+12:
+	Adapter Family: AMD_NAVI48:gfx1201
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+13:
+	Adapter Family: AMD_GORGON_POINT1:gfx1150
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+14:
+	Adapter Family: AMD_GORGON_POINT2:gfx1152
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+15:
+	Adapter Family: AMD_GORGON_HALO:gfx1151
+	Compiler Version: 32.0.32029.2010
+	ABI Versions: {9007201353795546}
+	Application Profile Versions: Application Desc was not provided.
+rc=0 seconds=0.1231
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll
+Available Adapter Families for compile by Index:
+0:
+	Adapter Family: AMD_NAVI10:gfx1010
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+1:
+	Adapter Family: AMD_NAVI12:gfx1011
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+2:
+	Adapter Family: AMD_NAVI14:gfx1012
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+3:
+	Adapter Family: AMD_NAVI21:gfx1030
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+4:
+	Adapter Family: AMD_NAVI22:gfx1031
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+5:
+	Adapter Family: AMD_NAVI23:gfx1032
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+6:
+	Adapter Family: AMD_NAVI24:gfx1034
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+7:
+	Adapter Family: AMD_VANGOGH:gfx1033
+	Compiler Version: 32.0.21045.29003
+	ABI Versions: {9007200633975115}
+	Application Profile Versions: Application Desc was not provided.
+rc=0 seconds=0.0657
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe --help
+D3D12 State Object Compiler
+D3D12StateObjectCompiler.exe [OPTIONS] SUBCOMMANDS
+OPTIONS:
+  -h, --help                            Print this help message and exit
+Commands:
+  compile                               Compile a State Object Database(SODB) into a Precompiled Shader Database(PSDB).
+  replay                                Replay a State Object Database(SODB) to the D3D12 device on the target adapter.
+  list                                  List all adapter families from a plugin and/or installed adapters.
+  merge-sodb                            Update a State Object Database(SODB) by merging in one or more additional SODBs.
+  set-identity                          Update a State Object Database(SODB) with a new application description.
+  get-identity                          Read the application description from a State Object Database (SODB).
+  checkpoint-db                         Checkpoint a database, merging the WAL into the main database file.
+  register                              Register an application.
+  list-registrations                    List all registered applications.
+  clear-registrations                   Clear all installer state.
+rc=0 seconds=0.0090
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --help
+Compile a State Object Database(SODB) into a Precompiled Shader Database(PSDB).
+D3D12StateObjectCompiler.exe compile [OPTIONS] sodb output
+POSITIONALS:
+  sodb <file>                           Input State Object Database.
+  output <string>                       Output Precompiled Shader Database for object code and compiler metadata.
+OPTIONS:
+  -h, --help                            Print this help message and exit
+      --show-info-queue                 Show ID3D12InfoQueue messages.
+      --key <string> [""]               Compile only a single state object by specifying the key in the SODB.
+      --single-threaded                 Run single-threaded.
+      --max-threads <uint>              Maximum number of threads to use, per process. 0 uses a default: the
+                                        single-process default when running alone, or an even share of the machine when
+                                        --processes splits the work.
+      --priority <string> [normal]      Set Process Priority. Allowed values: normal, below, idle.
+      --psos, --no-psos                 Include PSOs in compilation.
+      --state-objects, --no-state-objects
+                                        Include state objects (collections, raytracing, executable) in compilation.
+      --add-to-state-objects, --no-add-to-state-objects
+                                        Include state object additions in compilation.
+      --pdb <string> [""]               Output Precompiled Shader Database for shader PDBs.
+      --perf <string> [""]              Output Precompiled Shader Database for hardware-sepecific performance
+                                        information.
+Multi-Process:
+      --processes <uint> [1]            Split the work across this many shard processes instead of threads in one
+                                        process. 0 selects a count automatically. Useful when the per-process compiler
+                                        does not scale within a process.
+      --shard-log-dir <string>          Write each shard's output to its own log file in this directory. Without it,
+                                        shards write to this process's stdout and stderr.
+      --keep-shard-logs TEXT:{all,failed} [failed]  Needs: --shard-log-dir
+                                        Which shard logs to keep once the work finishes.
+Compiler Plugin (Choose 1):
+      --plugin <file>                   Hardware-specific compiler plugin to use.
+      --adapter <uint>                  Use a local adapter's compiler plugin
+Compiler Target:
+      --adapter-family <string>         Specify Adapter Family by name or index.
+      --abi <uint> [0]                  ABI version of the adapter family to target. Default[0]: use the latest ABI.
+Application Desc:
+      --name <string>                   Application Name
+      --exe-filename <string>           Application Exe Filename
+      --app-version <string> [0x0]      Application Version
+      --engine <string>                 Game Engine
+      --engine-version <string> [0x0]   Game Engine Version
+rc=0 seconds=0.0089
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device --help
+device
+----------------
+device auto-debug-name[=(app-controlled|forced-off|forced-on|force-off|force-on)]  # D3D12 Only
+device background-thread-count[=(<integer>)]  # D3D12 Only. e.g. background-thread-count=16 (0 = runtime default: clamp(hardware_concurrency() / 2, 2, 16))
+device dump-file-driver-options[=(<integer>)]  # D3D12 Only. e.g. dump-file-driver-options=65 (65 = 0x41 = D3D12_DUMP_FILE_DRIVER_OPTION_NO_OVERHEAD | D3D12_DUMP_FILE_DRIVER_OPTION_EVENT_MARKERS)
+device dump-file-logging[=(true|false)]  # D3D12 Only
+device enable-pso-db[=(true|false)]  # D3D12 Only
+device feature-level-limit[=(none|9_1|9_2|9_3|10_0|10_1|11_0|11_1|12_0|12_1|12_2)]  # D3D11 Only
+device force-async-commands-fallback[=(true|false)]  # D3D12 Only
+device force-d3d11on12[=(true|false)]  # D3D11 Only
+device force-driver-retail-annotations[=(true|false)]  # D3D12 Only
+device force-warp[=(true|false)]
+device foreground-thread-count[=(<integer>)]  # D3D12 Only. e.g. foreground-thread-count=16 (0 = runtime default: max(background-thread-count, hardware_concurrency() / 2))
+device no-feature-level-upgrade[=(true|false)]  # D3D11 Only
+device precompiled-db-path[=()]  # D3D12 Only
+device precompiled-db-registration-override[=(true|false)]  # D3D12 Only
+device pso-db-journal-mode[=(wal|default)]  # D3D12 Only
+device pso-db-path[=()]  # D3D12 Only
+device retain-dump-file[=(true|false)]  # D3D12 Only
+rc=0 seconds=0.0190
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe 3c1d8f3aa0d1c970732f14d61d3a4b5dfa8ca4b7c81d567643f39f6cef412010
+##[group]Run Set-Location "$env:RUNNER_TEMP\asd"
+Set-Location "$env:RUNNER_TEMP\asd"
+python -u "$env:GITHUB_WORKSPACE\asd\shaders.py"
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_0.bin shaders\cs6_0.hlsl
+rc=0 seconds=1.0872 bytes=2964 sha256=49dcecb8c759726acba47a7b19b90f2b5155a31b1e67a1926deb6d0bd8050831
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\cs6.rs shaders\cs6_0.bin
+rc=0 seconds=0.0097 bytes=92 sha256=4b94992ef5bce3e78811b07764ba223ce616f6e8b412a1d6e79864741710dda5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_1.bin shaders\cs6_1.hlsl
+rc=0 seconds=0.0147 bytes=2960 sha256=682d3107f7b0694ccab1f7564df8c8934718489cd1659f1ff510a638b4f81146
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_2.bin shaders\cs6_2.hlsl
+rc=0 seconds=0.0149 bytes=2964 sha256=17309b1339512a3656d8bab58ec00fa6bf156565137a962bd87051be0dc0b776
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_3.bin shaders\cs6_3.hlsl
+rc=0 seconds=0.0146 bytes=2960 sha256=a070e725e1b7bb4713c4f48b7b289bbc1fef0aac65d32931959676e58e8d7de7
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_4.bin shaders\cs6_4.hlsl
+rc=0 seconds=0.0151 bytes=2964 sha256=781b676bfbbd90365908cf1e01fa0920604f7a72fc2a1da3011a70fc5a76bff5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_5.bin shaders\cs6_5.hlsl
+rc=0 seconds=0.0146 bytes=2964 sha256=ee1e77390af1812e2ddf56c8cbc0250d2178115a39324647e2b98ae0d90521da
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_6.bin shaders\cs6_6.hlsl
+rc=0 seconds=0.0147 bytes=2960 sha256=8e4af85d5a0143e98a7d4d0b2f05b2b655952ca719f73c04d0b0130d0c7f2d34
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_7.bin shaders\cs6_7.hlsl
+rc=0 seconds=0.0154 bytes=2964 sha256=6842c147aa5a52dd099d67a208c5a23d7f54f6fc6dffb671289f48dcc0d7fb52
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_8.bin shaders\cs6_8.hlsl
+rc=0 seconds=0.0149 bytes=2964 sha256=1b35d48958afc3d4559df6f8046b309ec809a615cdc28ec3aa8372e3757b91da
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_9.bin shaders\cs6_9.hlsl
+rc=0 seconds=0.0157 bytes=2960 sha256=f44ef3f8a03e5779faafc34308de7a3e0d607a5528ab8d82dc0ef66f88712546
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_10.bin shaders\cs6_10.hlsl
+rc=0 seconds=0.0145 bytes=2964 sha256=ae654acd80c4e792b1b5f716c92a6526b8bdbbf2d2671b3f735c2578fabbbe92
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_11.bin shaders\cs6_11.hlsl
+rc=0 seconds=0.0147 bytes=2964 sha256=6c8feb8bbd81e724e10dfca02ebaf38366a040f3ed003a31682c415764869b94
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_12.bin shaders\cs6_12.hlsl
+rc=0 seconds=0.0143 bytes=2964 sha256=1a7fafd773405b4fa0e59368f68c3dcaf1982726f923656d486a0ddbb5c27866
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_13.bin shaders\cs6_13.hlsl
+rc=0 seconds=0.0143 bytes=2964 sha256=52c9d861fa6f83f44f31066ea86c22f3a4349dd27848efe5b353ea1e876e26e7
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_14.bin shaders\cs6_14.hlsl
+rc=0 seconds=0.0144 bytes=2960 sha256=47a2027c0c1b3654f96e708930fe6eb44cf6be19f414ad4d93564cc9f7d14467
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_15.bin shaders\cs6_15.hlsl
+rc=0 seconds=0.0144 bytes=2964 sha256=472938aa0c4c864273efff1b759f18d508b1150073533124c68b9d55a602ade6
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_16.bin shaders\cs6_16.hlsl
+rc=0 seconds=0.0146 bytes=2960 sha256=24941d49dc91bcb0f1ebc4e023bfe58d3d252d7185f1aabebba3d6218878934f
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_17.bin shaders\cs6_17.hlsl
+rc=0 seconds=0.0144 bytes=2964 sha256=96cce4b641014ba445e50af6dbabc820e045f27a48c64e14f02e067c9a97c78a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_18.bin shaders\cs6_18.hlsl
+rc=0 seconds=0.0146 bytes=2964 sha256=a165a4b2475e7cffa13a6fa61bd24ffda479c4331a0e5fc5f81347dc06c630b4
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_19.bin shaders\cs6_19.hlsl
+rc=0 seconds=0.0142 bytes=2960 sha256=8466f67ae130fb668dc8c8007e9d77698c07b95b6a4273d70682fc9af58ff862
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_20.bin shaders\cs6_20.hlsl
+rc=0 seconds=0.0149 bytes=2964 sha256=3609e1d6b749dcfefb3b2c54d7524d8273005b0d6635012d5d5684508c5157b8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_21.bin shaders\cs6_21.hlsl
+rc=0 seconds=0.0146 bytes=2964 sha256=e290eb86ce95f264f3b10fd56aa5fa8f120d107c198336f6f2ffe85e40b1234f
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_22.bin shaders\cs6_22.hlsl
+rc=0 seconds=0.0144 bytes=2960 sha256=e137ddb2d3846f9c3c28cfad361c7723d3d1d553dee2e06f4147a1b3b1607814
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_23.bin shaders\cs6_23.hlsl
+rc=0 seconds=0.0144 bytes=2964 sha256=d617d190bfaff94dadb2cdb7ab2026fd57b6bf6dd47be6a72424f215a2fe0249
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_24.bin shaders\cs6_24.hlsl
+rc=0 seconds=0.0143 bytes=2964 sha256=47dec3a1c736734ed83c4943d2328133388b48f78be4b9f5f0bad4e48243882e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_25.bin shaders\cs6_25.hlsl
+rc=0 seconds=0.0144 bytes=2964 sha256=f08d24a33375e87dc8ceee4b6d53515dd72ff8d128bd53e68ce0be978f222f7b
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_26.bin shaders\cs6_26.hlsl
+rc=0 seconds=0.0144 bytes=2964 sha256=21ef76d28941178cfed98ea7a0ecebcc3d494964e2b25eb32e5a2001216d5dd9
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_27.bin shaders\cs6_27.hlsl
+rc=0 seconds=0.0143 bytes=2960 sha256=850a47b29edac598eaed6a8a468a750d5fd07df540b27c47b0b0c385f4fd4222
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_28.bin shaders\cs6_28.hlsl
+rc=0 seconds=0.0147 bytes=2964 sha256=3bc4ccc757d3f278e263e8c31859f92fbecf2bcc523680f04144350675affe43
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_29.bin shaders\cs6_29.hlsl
+rc=0 seconds=0.0144 bytes=2960 sha256=dc67b557626e00aff8514fa8128acaf939f59ab73b23634ced133b12047419d7
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_30.bin shaders\cs6_30.hlsl
+rc=0 seconds=0.0145 bytes=2964 sha256=aae4a38ce0b00150f99195920f574e30454d87cd81be739798eca49cb88a6b18
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_31.bin shaders\cs6_31.hlsl
+rc=0 seconds=0.0144 bytes=2964 sha256=c01d68140836f3fc4119cae7db7caa55697680b0d1b06a7626503085e0877779
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_32.bin shaders\cs6_32.hlsl
+rc=0 seconds=0.0142 bytes=2960 sha256=b6b4f0414812a2b397c80025e60bf3bc7107b20e6a8b96450e06a1048c606a3c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_33.bin shaders\cs6_33.hlsl
+rc=0 seconds=0.0142 bytes=2964 sha256=15699d775e9979344038e145afb204f0c2e6d8db1d18fd0245b05e2833fa2dca
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_34.bin shaders\cs6_34.hlsl
+rc=0 seconds=0.0144 bytes=2964 sha256=84e8e945b8656fdf0f41c7e4fe2b1d0442ba29cb108d4a4d17758713d9065433
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_35.bin shaders\cs6_35.hlsl
+rc=0 seconds=0.0145 bytes=2960 sha256=d9617150f2f7702fdbaa0b31275cabfdfc0fb4670ecef5242988171ad6f1498a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_36.bin shaders\cs6_36.hlsl
+rc=0 seconds=0.0143 bytes=2964 sha256=a11b56ce4f41e1c833fb1806ae2d74a7aecaa943ef2d9ba7187adfbb35a67480
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_37.bin shaders\cs6_37.hlsl
+rc=0 seconds=0.0148 bytes=2964 sha256=77c8130a2679733fe7a17ac50b44795a2be8684e19b7e3c027ec6409aef5642b
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_38.bin shaders\cs6_38.hlsl
+rc=0 seconds=0.0147 bytes=2964 sha256=7bc4629707bc64f71be46d67c339630cd2849e6766cea377f1ecbf1ddd996789
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_39.bin shaders\cs6_39.hlsl
+rc=0 seconds=0.0145 bytes=2964 sha256=34b9f78dfced485c917e7cad899b79432ff8fbeb27df1763ca876fe69b4929c5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_40.bin shaders\cs6_40.hlsl
+rc=0 seconds=0.0144 bytes=2960 sha256=fb91aab9556458e2a2301d0ed0d8b36bf663fed9c867b314b0491fac226da5f8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_41.bin shaders\cs6_41.hlsl
+rc=0 seconds=0.0143 bytes=2964 sha256=2f14494a86c6f35baca04eb38cad967cb587d895c206a64c1c1a7bf5c364d596
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_42.bin shaders\cs6_42.hlsl
+rc=0 seconds=0.0146 bytes=2960 sha256=05650af3745cf8919d47b4d390e210ebe9c0842c5576c77d6dda84c292d8b7e0
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_43.bin shaders\cs6_43.hlsl
+rc=0 seconds=0.0142 bytes=2964 sha256=7a8c66940ffee53408f7e3e50bec724c8e29ef39899e349febbe44def7dac2b4
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_44.bin shaders\cs6_44.hlsl
+rc=0 seconds=0.0143 bytes=2964 sha256=7ee0dfae6fe2c5bb60bd24d6ea21d73a5e8ee746aab60abfda0d1536148b5563
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_45.bin shaders\cs6_45.hlsl
+rc=0 seconds=0.0147 bytes=2960 sha256=f838a6693cc1b625e2bf58195ceee1fbd4c572a9a6d25b93fdbf8f55c3873aea
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_46.bin shaders\cs6_46.hlsl
+rc=0 seconds=0.0143 bytes=2964 sha256=dadf0e06c44d3c7b8741c6e6fed96e7c184cc47b03b0a709fa292a95d37a5277
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_47.bin shaders\cs6_47.hlsl
+rc=0 seconds=0.0147 bytes=2964 sha256=b67dd44e13c7f2970e348ad4add8b77ee7ba6543ddaee998bb406efd764b9073
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_48.bin shaders\cs6_48.hlsl
+rc=0 seconds=0.0144 bytes=2960 sha256=2cbac6b4c2c07026a2cf6341c169122e8acaf48c54656c5b8af87041a82cf917
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_49.bin shaders\cs6_49.hlsl
+rc=0 seconds=0.0145 bytes=2964 sha256=4cd02249085bc2bd37e60ebd4371b577d12a8e3f29d31564a69ae24021ec411a
+cs_6_0 distinct=50 embeddedRoots=50
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_0.bin shaders\vs6_0.hlsl
+rc=0 seconds=0.0201 bytes=3144 sha256=60a466cbd284d3a90a5cf17e263707d79cf247737099414225e5242dfa08ec93
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /dumpbin /extractrootsignature /Fo shaders\gfx6.rs shaders\vs6_0.bin
+rc=0 seconds=0.0091 bytes=68 sha256=a07bc4c218a0f30426899b40a56e6d1b42102cf8948e3a62bb25e507dfd81c9d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_1.bin shaders\vs6_1.hlsl
+rc=0 seconds=0.0160 bytes=3200 sha256=f027669bff75b272aa52684c27600a51898e3dc2bcbe5e5b01d142f12a5156c2
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_2.bin shaders\vs6_2.hlsl
+rc=0 seconds=0.0147 bytes=3144 sha256=c70a0fd61fe94ed2d272cbef0f60485d4f85788730f9b20d63b101af565cf6d9
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_3.bin shaders\vs6_3.hlsl
+rc=0 seconds=0.0145 bytes=3200 sha256=475881727d204e815eb1bec8dd7e42b0827d2f8220dabf1647a00fa6ff7a22fd
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_4.bin shaders\vs6_4.hlsl
+rc=0 seconds=0.0146 bytes=3144 sha256=31df62e6b56e431c78ffdb764d89690e81c05e3163b40fecc726081f97676630
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_5.bin shaders\vs6_5.hlsl
+rc=0 seconds=0.0144 bytes=3200 sha256=c99a4c8cddc1210d3f5eb71dd57d3c97305eb58ce62d753391dad19b7e0194d5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_6.bin shaders\vs6_6.hlsl
+rc=0 seconds=0.0146 bytes=3144 sha256=5c390c6dfec59ed1e8469451018728b9657421a1b427b35cab0fa22638f01009
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_7.bin shaders\vs6_7.hlsl
+rc=0 seconds=0.0146 bytes=3200 sha256=12cf69ea7088637517b6a45cd56e77a69c7ff583acc3fb3f2d589ae28dbeea58
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_8.bin shaders\vs6_8.hlsl
+rc=0 seconds=0.0148 bytes=3144 sha256=87a5359d2cb337dc9897616b54a0e97a217261a480f95f34d43afcd427272236
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_9.bin shaders\vs6_9.hlsl
+rc=0 seconds=0.0145 bytes=3200 sha256=e70d610e9e9290fe675f4e885af9913722837b94adc932a071b7b160d83ead56
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_10.bin shaders\vs6_10.hlsl
+rc=0 seconds=0.0147 bytes=3144 sha256=89061d1bc816140bbde0afee99842e0a19de9c14cc04adea754bdff506117f4d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_11.bin shaders\vs6_11.hlsl
+rc=0 seconds=0.0143 bytes=3200 sha256=0a310bd2370774e44b84f8842bc3fdddc05d280b208e8461f3f5056bd0c54fc8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_12.bin shaders\vs6_12.hlsl
+rc=0 seconds=0.0143 bytes=3144 sha256=4cc52ee4d0ac34647d3f5f0f39b03c03ea7fbc5e3db0b18cb978cc3bf6609b68
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_13.bin shaders\vs6_13.hlsl
+rc=0 seconds=0.0141 bytes=3200 sha256=98d504af207ea7c9edc35fd84de4dcbcc89bbf7c663e7a412b42d027b1ad5dcb
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_14.bin shaders\vs6_14.hlsl
+rc=0 seconds=0.0143 bytes=3144 sha256=9c1d4d916c5721302c807e1d44df8b668c49c089f312468db59849da53859793
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_15.bin shaders\vs6_15.hlsl
+rc=0 seconds=0.0141 bytes=3200 sha256=306fd8e70f91adfb73b799ca03943cd4cb812638c6838fa6d209bb7b9814364e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_16.bin shaders\vs6_16.hlsl
+rc=0 seconds=0.0143 bytes=3144 sha256=69d3afed325a6f276fd07c907472b17cb0d4e074f502991b71e754063f064a1a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_17.bin shaders\vs6_17.hlsl
+rc=0 seconds=0.0142 bytes=3200 sha256=8c79df82c3096c8bf8b474a4593d961431714ae6124941949015b438d82bcac1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_18.bin shaders\vs6_18.hlsl
+rc=0 seconds=0.0142 bytes=3144 sha256=a1460416b4ef9b297aaf17740aa8dc3239f12de583d11ef5d3e34db3acfba37e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_19.bin shaders\vs6_19.hlsl
+rc=0 seconds=0.0141 bytes=3200 sha256=7713c946471f69794b40013943efec6dba470130d31bbe5846d1a70bf44f24f3
+vs_6_0 distinct=20 embeddedRoots=20
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_0.bin shaders\ps6_0.hlsl
+rc=0 seconds=0.0138 bytes=3020 sha256=2856f4e7a6ab325f024eea1aa0066026f9bcd8baf1a6560a37f001f2a6f23e2d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_1.bin shaders\ps6_1.hlsl
+rc=0 seconds=0.0138 bytes=3020 sha256=48edf5d5f8e8ec7f32a51c09e81956c3369fa8af10b232df427176248832ffa0
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_2.bin shaders\ps6_2.hlsl
+rc=0 seconds=0.0139 bytes=3020 sha256=b31dfc6d97e46fef2db48ca1c81c0df033bf3eae45cf7e4b67ea70747c59159f
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_3.bin shaders\ps6_3.hlsl
+rc=0 seconds=0.0137 bytes=3020 sha256=f298e9f73b5f08c3c1880b95896d43e5a0bc33f5bc84107f7f3a8d11786ec022
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_4.bin shaders\ps6_4.hlsl
+rc=0 seconds=0.0141 bytes=3020 sha256=78d1264b09b7789cd7ea812bcaf46daea120786c84dc4082d833eb2ffedda683
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_5.bin shaders\ps6_5.hlsl
+rc=0 seconds=0.0139 bytes=3020 sha256=d1e386e07635b408b06d9819f587c4bc591cc93170a24d803dfbdb4001ce24c2
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_6.bin shaders\ps6_6.hlsl
+rc=0 seconds=0.0140 bytes=3020 sha256=ba37dab9a1b6c172206de18c53a9f47f373ab499734d69fc351c48b3db2b8d21
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_7.bin shaders\ps6_7.hlsl
+rc=0 seconds=0.0140 bytes=3020 sha256=11712b60f5e423dc82fabb081361f26896128d37d55c06f57c3b8c3d860af7ef
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_8.bin shaders\ps6_8.hlsl
+rc=0 seconds=0.0139 bytes=3020 sha256=0ff09046114b250d28c28ee0b203690cf48de3f4a6b911533e68a420c037cc62
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_9.bin shaders\ps6_9.hlsl
+rc=0 seconds=0.0141 bytes=3020 sha256=a474c44438742a60ac6ef90bb2a053c4a430752d533762a5616cfcf2ee7cfef0
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_10.bin shaders\ps6_10.hlsl
+rc=0 seconds=0.0152 bytes=3020 sha256=716afa4ad8a4e99d23ec56d23700c243095867dba12ed933943734640a14f073
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_11.bin shaders\ps6_11.hlsl
+rc=0 seconds=0.0145 bytes=3020 sha256=16b178a9f139a1f7cf51f593f6d6d394e1c651bb936f409d244de31855156dd7
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_12.bin shaders\ps6_12.hlsl
+rc=0 seconds=0.0144 bytes=3020 sha256=c8e6f3d1724f341626d5fe1624e1f26e15f29dc4e3eca1ad7df8a1ba4ad9fcb0
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_13.bin shaders\ps6_13.hlsl
+rc=0 seconds=0.0139 bytes=3020 sha256=0cce97080760d0e32eacf391f48e5326dfb9ecde2563af96332c3e02e08ceb1c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_14.bin shaders\ps6_14.hlsl
+rc=0 seconds=0.0146 bytes=3020 sha256=280b3db5b921af2495f2e52d9940245f1d7b398e95119f348334f606eba64759
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_15.bin shaders\ps6_15.hlsl
+rc=0 seconds=0.0140 bytes=3016 sha256=2c43a0836e7ca2d8f48fe8f7e0275d35d432ff68fb488853cf4deb8b9c8d0031
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_16.bin shaders\ps6_16.hlsl
+rc=0 seconds=0.0140 bytes=3020 sha256=71cd30aa2dd0da89be81a8371d8960227da4717026e81aff1a1466baeab20313
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_17.bin shaders\ps6_17.hlsl
+rc=0 seconds=0.0141 bytes=3020 sha256=88216a0ff9cd107048145971968e7d1d7a53ef6a9b31fb4f233cc3c86d01406b
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_18.bin shaders\ps6_18.hlsl
+rc=0 seconds=0.0140 bytes=3020 sha256=06b5cebcc0ab6cb79336b88f64e349d5abf39bcd43d8e239d189cd8f73efab18
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_19.bin shaders\ps6_19.hlsl
+rc=0 seconds=0.0140 bytes=3020 sha256=39a928f489639741bc6401c08259c0be9a2b3447441774260f17ebda453f3d44
+ps_6_0 distinct=20 embeddedRoots=20
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe" /nologo /T cs_5_0 /E main /Fo shaders\cs5_0.bin shaders\cs5_0.hlsl
+compilation object save succeeded; see D:\a\_temp\asd\shaders\cs5_0.bin
+rc=0 seconds=0.3543 bytes=780 sha256=e939ffe9459de0ca4c7166df2b9a5c0802ef80c5fccfbd391346e4870346b404
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe" /dumpbin /extractrootsignature /Fo shaders\cs5.rs shaders\cs5_0.bin
+Microsoft (R) Direct3D Shader Compiler 10.1
+Copyright (C) 2013 Microsoft. All rights reserved.
+compilation object save succeeded; see D:\a\_temp\asd\shaders\cs5.rs
+rc=0 seconds=0.0067 bytes=92 sha256=f2a9b397120ad2124c452d734051331b656f0a9ff6bd78ee71d77bf9a454a8b3
+cs_5_0 distinct=1 embeddedRoots=1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe" /nologo /T vs_5_0 /E main /Fo shaders\vs5_0.bin shaders\vs5_0.hlsl
+compilation object save succeeded; see D:\a\_temp\asd\shaders\vs5_0.bin
+rc=0 seconds=0.0089 bytes=656 sha256=3d6081d4a3ebc21b936f6041704e3d948248fa833861fc1f940db13efe7de8f2
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe" /dumpbin /extractrootsignature /Fo shaders\gfx5.rs shaders\vs5_0.bin
+Microsoft (R) Direct3D Shader Compiler 10.1
+Copyright (C) 2013 Microsoft. All rights reserved.
+compilation object save succeeded; see D:\a\_temp\asd\shaders\gfx5.rs
+rc=0 seconds=0.0063 bytes=68 sha256=b24495cb09a668a4ba63ab6d0a6c0c3a2c136e34d9a145d0fee53dc714f2d284
+vs_5_0 distinct=1 embeddedRoots=1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe" /nologo /T ps_5_0 /E main /Fo shaders\ps5_0.bin shaders\ps5_0.hlsl
+compilation object save succeeded; see D:\a\_temp\asd\shaders\ps5_0.bin
+rc=0 seconds=0.0082 bytes=576 sha256=955f090c1d409f2afcf2b83ee5f6471acba650e40b7707815d5ab809a5f615ba
+ps_5_0 distinct=1 embeddedRoots=1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E main /Fo shaders\cs6_missing.bin shaders\cs6_missing.hlsl
+rc=0 seconds=0.0158 bytes=2904 sha256=b9d018b21992dc99d192a71f22358b12a9bdf73e72ca512ef12d193d30b7ce4e
+A5 cs_6_0 missing-root control: DXIL present, RTS0 absent
+##[group]Run call asd\build.cmd
+call asd\build.cmd
+D:\a\lemm-v1-\lemm-v1->setlocal
+D:\a\lemm-v1-\lemm-v1->set "VSWHERE=C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+D:\a\lemm-v1-\lemm-v1->for /F "delims=" %i in ('"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do set "VS=%i"
+D:\a\lemm-v1-\lemm-v1->set "VS=C:\Program Files\Microsoft Visual Studio\18\Enterprise"
+D:\a\lemm-v1-\lemm-v1->if not defined VS exit /b 1
+D:\a\lemm-v1-\lemm-v1->call "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+Copyright (C) Microsoft Corporation.  All rights reserved.
+lab.cpp
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(90): warning C4324: '`anonymous-namespace'::Stream::add::Item': structure was padded due to alignment specifier
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(90): note: the template instantiation context (the oldest one first) is
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(117): note: see reference to function template instantiation or specialization 'void `anonymous-namespace'::Stream::add<D3D12_BLEND_DESC>(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE,const T &)' being compiled
+        with
+        [
+            T=D3D12_BLEND_DESC
+        ]
+Microsoft (R) Incremental Linker Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+/out:lab.exe
+lab.obj
+   Creating library lab.lib and object lab.exp
+##[group]Run Set-Location "$env:RUNNER_TEMP\asd"
+Set-Location "$env:RUNNER_TEMP\asd"
+python -u "$env:GITHUB_WORKSPACE\asd\experiment.py"
+A1
+$ D:\a\_temp\asd\lab.exe write compute D:\a\_temp\asd\compute.sodb
+write mode=compute requested=50 stored=50 rejected=0
+rc=0 seconds=0.0537
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\compute.sodb
+Checkpoint succeeded: D:\a\_temp\asd\compute.sodb
+rc=0 seconds=0.0150
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\compute.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0138
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe set-identity --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 D:\a\_temp\asd\compute.sodb
+rc=0 seconds=0.0143
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\compute.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0139
+FILE compute.sodb 634880 e2a20291ccff2ffa8da469e6cc08b181adf648593151fb42785e1aee82996a1b
+ROWS compute.sodb {'root_signatures': 1, 'shader_bytecode': 50, 'pipeline_states': 50, 'groups': 50, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect compute-read.sodb
+database pso=50 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=50 read=50 created=50 failed=0
+rc=0 seconds=0.1163
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\compute.sodb compute-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1373
+FILE compute-RDNA4.psdb 258048 5247d0bb0b7edb0604a85a329fb226132d43b58b49d7a3925192432492e3e16d
+ROWS compute-RDNA4.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity compute-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT compute RDNA4 rc=0 bytes=258048 seconds=0.1373
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 D:\a\_temp\asd\compute.sodb compute-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1238
+FILE compute-RDNA3.psdb 258048 6e8ffdda871d934de838c67b498396a47ba2f8cda24ae9ad5ded2b53e4e937e1
+ROWS compute-RDNA3.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity compute-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT compute RDNA3 rc=0 bytes=258048 seconds=0.1238
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 D:\a\_temp\asd\compute.sodb compute-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1321
+FILE compute-RDNA2.psdb 258048 ef93a9afbcfe8d386b7f0ad66085571446fd10f02628cafd5caeccf9b7685752
+ROWS compute-RDNA2.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity compute-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT compute RDNA2 rc=0 bytes=258048 seconds=0.1321
+A2
+$ D:\a\_temp\asd\lab.exe write graphics D:\a\_temp\asd\graphics.sodb
+write mode=graphics requested=20 stored=20 rejected=0
+rc=0 seconds=0.0385
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\graphics.sodb
+Checkpoint succeeded: D:\a\_temp\asd\graphics.sodb
+rc=0 seconds=0.0144
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\graphics.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0139
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe set-identity --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 D:\a\_temp\asd\graphics.sodb
+rc=0 seconds=0.0139
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\graphics.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0137
+FILE graphics.sodb 593920 4f04e62165f0eae20d0d13269b1ce97c53ba958395b542ddb6e1cec19745ae79
+ROWS graphics.sodb {'root_signatures': 1, 'input_element_descs': 2, 'shader_bytecode': 40, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 1, 'render_target_formats': 2, 'render_target_blend_descs': 2, 'blend_descs': 2, 'rasterizer_descs': 2, 'pipeline_states': 20, 'input_layout_to_input_element_associations': 3, 'groups': 20, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect graphics-read.sodb
+database pso=20 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=20 read=20 created=20 failed=0
+rc=0 seconds=0.0355
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\graphics.sodb graphics-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 7 / 20
+00:00:00: 20 / 20
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 20 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1134
+FILE graphics-RDNA4.psdb 217088 ef555f04fcd17cb64814891a581917b18ca5e5ca9ed4bb8473de8882b317b92a
+ROWS graphics-RDNA4.psdb {'keys': 20, 'vals': 40, 'groupkeys': 20, 'groups': 20, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity graphics-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT graphics RDNA4 rc=0 bytes=217088 seconds=0.1134
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 D:\a\_temp\asd\graphics.sodb graphics-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 20
+00:00:00: 20 / 20
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 20 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1165
+FILE graphics-RDNA3.psdb 217088 1421644dbe046afb3522535b054e3d1d937d2224555dd89f6ab7b6c24bf09fc1
+ROWS graphics-RDNA3.psdb {'keys': 20, 'vals': 40, 'groupkeys': 20, 'groups': 20, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity graphics-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT graphics RDNA3 rc=0 bytes=217088 seconds=0.1165
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 D:\a\_temp\asd\graphics.sodb graphics-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 20
+00:00:00: 20 / 20
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 20 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1311
+FILE graphics-RDNA2.psdb 245760 26d2ebb9fa263c21557b6b42a8aa72665cf9e793515d6add1250e9ce996eed32
+ROWS graphics-RDNA2.psdb {'keys': 20, 'vals': 40, 'groupkeys': 20, 'groups': 20, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity graphics-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT graphics RDNA2 rc=0 bytes=245760 seconds=0.1311
+A3
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0179
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0665
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\empty.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\empty.sodb
+rc=0 seconds=0.0729
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.0722
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0262
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\empty.sodb
+retain-dump-file=false
+rc=0 seconds=0.0262
+$ D:\a\_temp\asd\lab.exe empty
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+rc=0 seconds=0.0448
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.0727
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0277
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0160
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\empty.sodb
+Checkpoint succeeded: D:\a\_temp\asd\empty.sodb
+rc=0 seconds=0.0141
+FILE empty.sodb 430080 b254e8dc03d0d70b575cdbaeddc47b71d26a168419bc3b2984d863ecc5df28ce
+ROWS empty.sodb {'root_signatures': 1, 'shader_bytecode': 2, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 1, 'pipeline_states': 2, 'groups': 2, 'app_id': 0}
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\empty.sodb empty-RDNA4.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0596
+FILE empty-RDNA4.psdb 65536 36f5d808ca3ce45763b82343d6d38a64b5af1438ca2a397e9c0801924b9da22e
+ROWS empty-RDNA4.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity empty-RDNA4.psdb [(None, None, None)]
+RESULT empty RDNA4 rc=0 bytes=65536 seconds=0.0596
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 D:\a\_temp\asd\empty.sodb empty-RDNA3.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0608
+FILE empty-RDNA3.psdb 65536 26d994d9826578cd1e4168008d88267ba28cecf48b08ecbdce771323dbf07750
+ROWS empty-RDNA3.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity empty-RDNA3.psdb [(None, None, None)]
+RESULT empty RDNA3 rc=0 bytes=65536 seconds=0.0608
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 D:\a\_temp\asd\empty.sodb empty-RDNA2.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0587
+FILE empty-RDNA2.psdb 65536 452dbfdd3a19e3513982b85e30d910aafd535e1172df345c342b340e4ca49542
+ROWS empty-RDNA2.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity empty-RDNA2.psdb [(None, None, None)]
+RESULT empty RDNA2 rc=0 bytes=65536 seconds=0.0587
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0164
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0619
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\capture.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\capture.sodb
+rc=0 seconds=0.0715
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.0721
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0259
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\capture.sodb
+retain-dump-file=false
+rc=0 seconds=0.0258
+$ D:\a\_temp\asd\lab.exe capture
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+capture requested=70 created=70 rejected=0
+rc=0 seconds=0.0930
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.0719
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0275
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0160
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\capture.sodb
+Checkpoint succeeded: D:\a\_temp\asd\capture.sodb
+rc=0 seconds=0.0139
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\capture.sodb
+Failed to retrieve application desc.
+rc=0 seconds=0.0137
+FILE capture.sodb 815104 1c6dc8574f7efafb27e75a80980eabfa0d2cf03004399fd2ccc68efec752cfc5
+ROWS capture.sodb {'root_signatures': 3, 'input_element_descs': 2, 'shader_bytecode': 92, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 2, 'blend_descs': 2, 'rasterizer_descs': 2, 'pipeline_states': 72, 'input_layout_to_input_element_associations': 3, 'groups': 72, 'app_id': 0}
+$ D:\a\_temp\asd\lab.exe inspect capture-read.sodb
+database pso=72 so=0
+GetApplicationDesc hr=0x887A0002
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=72 read=72 created=72 failed=0
+rc=0 seconds=0.0404
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\capture.sodb capture-RDNA4.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1808
+FILE capture-RDNA4.psdb 434176 04a1e7c935771d5a632c3385fed581024066a0d1a9b3db18c794d861ef692583
+ROWS capture-RDNA4.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity capture-RDNA4.psdb [(None, None, None)]
+RESULT capture RDNA4 rc=0 bytes=434176 seconds=0.1808
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 D:\a\_temp\asd\capture.sodb capture-RDNA3.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1854
+FILE capture-RDNA3.psdb 434176 aa6b8f945765f9f87647793435f4035552495944766360c0601b3ac3ae069916
+ROWS capture-RDNA3.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity capture-RDNA3.psdb [(None, None, None)]
+RESULT capture RDNA3 rc=0 bytes=434176 seconds=0.1854
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 D:\a\_temp\asd\capture.sodb capture-RDNA2.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1916
+FILE capture-RDNA2.psdb 442368 d5d9b9be6000091e5f47961f55b4216ef820e07bffd8c75cba906859b52cf1fb
+ROWS capture-RDNA2.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity capture-RDNA2.psdb [(None, None, None)]
+RESULT capture RDNA2 rc=0 bytes=442368 seconds=0.1916
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe set-identity --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 normalized.sodb
+rc=0 seconds=0.0189
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity normalized.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0138
+FILE normalized.sodb 815104 def9326b90d9530e951116b1b264b518c4eef411312a28a986ae80292508a42a
+ROWS normalized.sodb {'root_signatures': 3, 'input_element_descs': 2, 'shader_bytecode': 92, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 2, 'blend_descs': 2, 'rasterizer_descs': 2, 'pipeline_states': 72, 'input_layout_to_input_element_associations': 3, 'groups': 72, 'app_id': 1}
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 normalized.sodb normalized-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1792
+FILE normalized-RDNA4.psdb 434176 bf607d14b83c4f0178fd3f4c9cda08f76d626262d68cd6b282308e049a2bb916
+ROWS normalized-RDNA4.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity normalized-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT normalized RDNA4 rc=0 bytes=434176 seconds=0.1792
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 normalized.sodb normalized-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1815
+FILE normalized-RDNA3.psdb 434176 63f5b12c8671bc241e5625686df711fef01425db0c636c8d235442c8c0967905
+ROWS normalized-RDNA3.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity normalized-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT normalized RDNA3 rc=0 bytes=434176 seconds=0.1815
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 normalized.sodb normalized-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 5 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1982
+FILE normalized-RDNA2.psdb 442368 05e1e7da7018d29847e5908ddee4defca82ae5322db955510917b69c4d496d06
+ROWS normalized-RDNA2.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity normalized-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT normalized RDNA2 rc=0 bytes=442368 seconds=0.1982
+KEYS capture api 70 actual 72 intersection 0
+A4
+$ D:\a\_temp\asd\lab.exe write gc D:\a\_temp\asd\gc.sodb
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7049 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+write mode=gc requested=70 stored=70 rejected=0
+rc=0 seconds=0.0640
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\gc.sodb
+Checkpoint succeeded: D:\a\_temp\asd\gc.sodb
+rc=0 seconds=0.0150
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\gc.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0142
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe set-identity --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 D:\a\_temp\asd\gc.sodb
+rc=0 seconds=0.0140
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\gc.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0136
+FILE gc.sodb 806912 837c44b59ea21b03bdd41be9e51ab019835969569f108ab1da4539dc3b63ab92
+ROWS gc.sodb {'root_signatures': 2, 'input_element_descs': 2, 'shader_bytecode': 90, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 1, 'render_target_formats': 2, 'render_target_blend_descs': 2, 'blend_descs': 2, 'rasterizer_descs': 2, 'pipeline_states': 70, 'input_layout_to_input_element_associations': 3, 'groups': 70, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect gc-read.sodb
+database pso=70 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=70 read=70 created=70 failed=0
+rc=0 seconds=0.0422
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\gc.sodb gc-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 70
+00:00:00: 70 / 70
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 70 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1750
+FILE gc-RDNA4.psdb 421888 84067e52c4ac872836c2623d8dd77177f953fe8710b512b9ee75bdbfcc824818
+ROWS gc-RDNA4.psdb {'keys': 70, 'vals': 140, 'groupkeys': 70, 'groups': 70, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity gc-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT gc RDNA4 rc=0 bytes=421888 seconds=0.1750
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 D:\a\_temp\asd\gc.sodb gc-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 3 / 70
+00:00:00: 70 / 70
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 70 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1848
+FILE gc-RDNA3.psdb 421888 923141ff4c005ac663a6f002cb9738408b02976634a502ced40c6bcd3574c47f
+ROWS gc-RDNA3.psdb {'keys': 70, 'vals': 140, 'groupkeys': 70, 'groups': 70, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity gc-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT gc RDNA3 rc=0 bytes=421888 seconds=0.1848
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 D:\a\_temp\asd\gc.sodb gc-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 11 / 70
+00:00:00: 70 / 70
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 70 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1876
+FILE gc-RDNA2.psdb 421888 ce145c80ae15c16017114068f2a1a1edd35aeb6b0eb7f82731c28ad3ef032ed7
+ROWS gc-RDNA2.psdb {'keys': 70, 'vals': 140, 'groupkeys': 70, 'groups': 70, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity gc-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT gc RDNA2 rc=0 bytes=421888 seconds=0.1876
+KEYS gc api 70 actual 70 intersection 70
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0193
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0625
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\capture-gc.sodb
+device
+----------------
+pso-db-path=D:\a\_temp\asd\capture-gc.sodb
+rc=0 seconds=0.0724
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+device
+----------------
+enable-pso-db=true
+rc=0 seconds=0.0721
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+lab.exe
+rc=0 seconds=0.0265
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+device
+----------------
+auto-debug-name=app-controlled
+background-thread-count=0
+dump-file-driver-options=1
+dump-file-logging=false
+enable-pso-db=true
+feature-level-limit=none
+force-async-commands-fallback=false
+force-d3d11on12=false
+force-driver-retail-annotations=false
+force-warp=false
+foreground-thread-count=0
+no-feature-level-upgrade=false
+precompiled-db-path=
+precompiled-db-registration-override=true
+pso-db-journal-mode=wal
+pso-db-path=D:\a\_temp\asd\capture-gc.sodb
+retain-dump-file=false
+rc=0 seconds=0.0262
+$ D:\a\_temp\asd\lab.exe capture-gc
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3155 roundtrip=ok
+gc tag=C payload=48 blobs=2 bytes=3159 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7049 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+gc tag=G payload=652 blobs=3 bytes=6964 roundtrip=ok
+gc tag=G payload=685 blobs=3 bytes=7053 roundtrip=ok
+capture requested=70 created=70 rejected=0
+rc=0 seconds=0.1052
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+device
+----------------
+enable-pso-db=false
+rc=0 seconds=0.0734
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0283
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+apps
+----------------
+<no apps>
+rc=0 seconds=0.0162
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\capture-gc.sodb
+Checkpoint succeeded: D:\a\_temp\asd\capture-gc.sodb
+rc=0 seconds=0.0142
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\capture-gc.sodb
+Failed to retrieve application desc.
+rc=0 seconds=0.0140
+FILE capture-gc.sodb 815104 1c6dc8574f7efafb27e75a80980eabfa0d2cf03004399fd2ccc68efec752cfc5
+ROWS capture-gc.sodb {'root_signatures': 3, 'input_element_descs': 2, 'shader_bytecode': 92, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 2, 'render_target_formats': 2, 'render_target_blend_descs': 2, 'blend_descs': 2, 'rasterizer_descs': 2, 'pipeline_states': 72, 'input_layout_to_input_element_associations': 3, 'groups': 72, 'app_id': 0}
+$ D:\a\_temp\asd\lab.exe inspect capture-gc-read.sodb
+database pso=72 so=0
+GetApplicationDesc hr=0x887A0002
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=72 read=72 created=72 failed=0
+rc=0 seconds=0.0407
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\capture-gc.sodb capture-gc-RDNA4.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1803
+FILE capture-gc-RDNA4.psdb 434176 56f9c8e258f820c06a4d93a23037e11f0d7efa351b89a37debefc24c50e5a116
+ROWS capture-gc-RDNA4.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity capture-gc-RDNA4.psdb [(None, None, None)]
+RESULT capture-gc RDNA4 rc=0 bytes=434176 seconds=0.1803
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 D:\a\_temp\asd\capture-gc.sodb capture-gc-RDNA3.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.2011
+FILE capture-gc-RDNA3.psdb 434176 41a6cece115e18f2cfe2fe595a664aefd728fe4c049288b8a0501082f8c9516f
+ROWS capture-gc-RDNA3.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity capture-gc-RDNA3.psdb [(None, None, None)]
+RESULT capture-gc RDNA3 rc=0 bytes=434176 seconds=0.2011
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 D:\a\_temp\asd\capture-gc.sodb capture-gc-RDNA2.psdb
+Application desc not fully provided and none present in SODB. Executable and name minimally required.
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name:
+	Exe Filename:
+	Version: 0.0.0.0
+	Engine Name:
+	Engine Version: 0.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 72
+00:00:00: 72 / 72
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 72 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1927
+FILE capture-gc-RDNA2.psdb 438272 77c1302a06e0d3733c796671135f3a2ef8c25298691c4e5854bb02db216d3c00
+ROWS capture-gc-RDNA2.psdb {'keys': 72, 'vals': 144, 'groupkeys': 72, 'groups': 72, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity capture-gc-RDNA2.psdb [(None, None, None)]
+RESULT capture-gc RDNA2 rc=0 bytes=438272 seconds=0.1927
+$ D:\a\_temp\asd\lab.exe write sm5 D:\a\_temp\asd\sm5.sodb
+write mode=sm5 requested=2 stored=2 rejected=0
+rc=0 seconds=0.0309
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\sm5.sodb
+Checkpoint succeeded: D:\a\_temp\asd\sm5.sodb
+rc=0 seconds=0.0147
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\sm5.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0141
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe set-identity --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 D:\a\_temp\asd\sm5.sodb
+rc=0 seconds=0.0138
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\sm5.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0138
+FILE sm5.sodb 430080 860b30c3f73549b0e7db38a43f6f76e28156b2070d7cb08b85e53412485d4d3c
+ROWS sm5.sodb {'root_signatures': 2, 'input_element_descs': 1, 'shader_bytecode': 3, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 1, 'render_target_formats': 1, 'rasterizer_descs': 1, 'pipeline_states': 2, 'input_layout_to_input_element_associations': 1, 'groups': 2, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect sm5-read.sodb
+database pso=2 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+replay seen=2 read=2 created=2 failed=0
+rc=0 seconds=0.0853
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\sm5.sodb sm5-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0666
+FILE sm5-RDNA4.psdb 65536 7fdfef1806f862701ef939ac5ffe7fe7d51bb6a967edc7994beaa40c19bfad6f
+ROWS sm5-RDNA4.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity sm5-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT sm5 RDNA4 rc=0 bytes=65536 seconds=0.0666
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 D:\a\_temp\asd\sm5.sodb sm5-RDNA3.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0693
+FILE sm5-RDNA3.psdb 65536 da38bd76065d14a2f33d272a961e7689cf759a0eba843ccc8cfe605e60384b02
+ROWS sm5-RDNA3.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity sm5-RDNA3.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT sm5 RDNA3 rc=0 bytes=65536 seconds=0.0693
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 D:\a\_temp\asd\sm5.sodb sm5-RDNA2.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+00:00:00: 2 / 2
+00:00:00: 2 / 2
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 2 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0692
+FILE sm5-RDNA2.psdb 61440 48201736b2fdd1fd841855f1b4026519b6e00ffecb5172e5885e5d722f5efff5
+ROWS sm5-RDNA2.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity sm5-RDNA2.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT sm5 RDNA2 rc=0 bytes=61440 seconds=0.0692
+A5
+$ D:\a\_temp\asd\lab.exe write corrupt D:\a\_temp\asd\corrupt.sodb
+corrupt DXIL offset=312 BC C0 DE -> XC C0 DE (checksum unchanged)
+write mode=corrupt requested=1 stored=1 rejected=0
+rc=0 seconds=0.0295
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\corrupt.sodb
+Checkpoint succeeded: D:\a\_temp\asd\corrupt.sodb
+rc=0 seconds=0.0140
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\corrupt.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0138
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe set-identity --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 D:\a\_temp\asd\corrupt.sodb
+rc=0 seconds=0.0139
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\corrupt.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0134
+FILE corrupt.sodb 430080 bee49d5ad0136e4a078488e64c11a7c03679b2e4e70acad9c185596d3ad4e83c
+ROWS corrupt.sodb {'root_signatures': 1, 'shader_bytecode': 1, 'pipeline_states': 1, 'groups': 1, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect corrupt-read.sodb
+database pso=1 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+WARP.CreatePipelineState key=200244a6a962f66e59db67cdb833a6ff hr=0x80070057
+replay seen=1 read=1 created=0 failed=1
+rc=1 seconds=0.0274
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\corrupt.sodb corrupt-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+CreatePipelineState Failed: 4330
+00:00:00: 1 / 1
+00:00:00: 1 / 1
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 0 (1 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0450
+FILE corrupt-RDNA4.psdb 53248 49086fb0e389de20cd55c6032cbecaa0d7be61a733ba7362bf81228315fd19ba
+ROWS corrupt-RDNA4.psdb {'keys': 0, 'vals': 0, 'compiler_id': 1, 'app_id': 1}
+PSDB identity corrupt-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT corrupt RDNA4 rc=0 bytes=53248 seconds=0.0450
+$ D:\a\_temp\asd\lab.exe write missing D:\a\_temp\asd\missing.sodb
+write mode=missing requested=1 stored=1 rejected=0
+rc=0 seconds=0.0286
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db D:\a\_temp\asd\missing.sodb
+Checkpoint succeeded: D:\a\_temp\asd\missing.sodb
+rc=0 seconds=0.0136
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\missing.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0137
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe set-identity --exe-filename lab.exe --name LemmylevniASD --app-version 1.0.0.0 --engine Lab --engine-version 1.0.0.0 D:\a\_temp\asd\missing.sodb
+rc=0 seconds=0.0140
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity D:\a\_temp\asd\missing.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0136
+FILE missing.sodb 430080 aa6a1d67261553a6c1b846ce9930d48483a66382740012f90f4d293bc7101eb6
+ROWS missing.sodb {'root_signatures': 0, 'shader_bytecode': 1, 'pipeline_states': 1, 'groups': 1, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect missing-read.sodb
+database pso=1 so=0
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+WARP.CreatePipelineState key=39622766bfa48ebae755827620136fa1 hr=0x80070057
+replay seen=1 read=1 created=0 failed=1
+rc=1 seconds=0.0265
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 D:\a\_temp\asd\missing.sodb missing-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Compiling pipeline states...
+CreatePipelineState Failed: 4330
+00:00:00: 1 / 1
+00:00:00: 1 / 1
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 0 (1 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.0445
+FILE missing-RDNA4.psdb 53248 49086fb0e389de20cd55c6032cbecaa0d7be61a733ba7362bf81228315fd19ba
+ROWS missing-RDNA4.psdb {'keys': 0, 'vals': 0, 'compiler_id': 1, 'app_id': 1}
+PSDB identity missing-RDNA4.psdb [('lab.exe', 'LemmylevniASD', 'Lab')]
+RESULT missing RDNA4 rc=0 bytes=53248 seconds=0.0445
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 --exe-filename Other.exe --name OtherApp --engine OtherEngine --app-version 9.0.0.0 --engine-version 9.0.0.0 compute.sodb conflicting-id-RDNA4.psdb
+Selected Compiler:
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Application Profile Version: 0.0.0.0
+Application Description:
+	Name: OtherApp
+	Exe Filename: Other.exe
+	Version: 9.0.0.0
+	Engine Name: OtherEngine
+	Engine Version: 9.0.0.0
+Compiling pipeline states...
+00:00:00: 4 / 50
+00:00:00: 50 / 50
+Done.
+Compiling state objects...
+00:00:00: 0 / 0
+Done.
+Elapsed time: 0 seconds
+Create PSO: 50 (0 failed)
+Create State Object: 0 (0 failed)
+Add to State Object: 0 (0 failed)
+rc=0 seconds=0.1289
+FILE conflicting-id-RDNA4.psdb 258048 21c6a538525c297c15463a44fc93ca4436cea4ae826cb8a23a36fd6e162ff697
+ROWS conflicting-id-RDNA4.psdb {'keys': 50, 'vals': 100, 'groupkeys': 50, 'groups': 50, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+PSDB identity conflicting-id-RDNA4.psdb [('Other.exe', 'OtherApp', 'OtherEngine')]
+RESULT conflicting-id RDNA4 rc=0 bytes=258048 seconds=0.1289
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity compute.sodb
+Application Description:
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {00000000-0000-0000-0000-000000000000}
+rc=0 seconds=0.0147
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 1 compute.sodb invalid-abi-RDNA4.psdb
+The specified ABI version is not supported by the adapter family. Use LIST to see available families.
+Exception encountered: The object was not found. If calling IDXGIFactory::EnumAdaptes, there is no adapter with the specified ordinal.
+rc=2289696770 seconds=0.0266
+absent invalid-abi-RDNA4.psdb
+RESULT invalid-abi RDNA4 rc=2289696770 bytes=0 seconds=0.0266
+MATCH SODB-PSO gc api 70 total 70 empty 2 empty_overlap 0 remaining 70 intersection 70 same_as_capture False
+MATCH SODB-PSO capture api 70 total 72 empty 2 empty_overlap 2 remaining 70 intersection 0 same_as_capture True
+MATCH SODB-PSO capture-gc api 70 total 72 empty 2 empty_overlap 2 remaining 70 intersection 0 same_as_capture True
+MATCH SODB-shader gc api 90 total 90 empty 2 empty_overlap 0 remaining 90 intersection 90 same_as_capture False
+MATCH SODB-shader capture api 90 total 92 empty 2 empty_overlap 2 remaining 90 intersection 90 same_as_capture True
+MATCH SODB-shader capture-gc api 90 total 92 empty 2 empty_overlap 2 remaining 90 intersection 90 same_as_capture True
+MATCH PSDB RDNA4 gc api 70 total 70 intersection 70 same_as_capture False
+MATCH PSDB RDNA4 capture api 70 total 72 intersection 70 same_as_capture True
+MATCH PSDB RDNA4 capture-gc api 70 total 72 intersection 70 same_as_capture True
+MATCH PSDB RDNA4 normalized api 70 total 72 intersection 70 same_as_capture True
+CONTROL RDNA4 empty 2 overlap 2 capture_minus_empty_equals_api True
+MATCH PSDB RDNA3 gc api 70 total 70 intersection 70 same_as_capture False
+MATCH PSDB RDNA3 capture api 70 total 72 intersection 70 same_as_capture True
+MATCH PSDB RDNA3 capture-gc api 70 total 72 intersection 70 same_as_capture True
+MATCH PSDB RDNA3 normalized api 70 total 72 intersection 70 same_as_capture True
+CONTROL RDNA3 empty 2 overlap 2 capture_minus_empty_equals_api True
+MATCH PSDB RDNA2 gc api 70 total 70 intersection 70 same_as_capture False
+MATCH PSDB RDNA2 capture api 70 total 72 intersection 70 same_as_capture True
+MATCH PSDB RDNA2 capture-gc api 70 total 72 intersection 70 same_as_capture True
+MATCH PSDB RDNA2 normalized api 70 total 72 intersection 70 same_as_capture True
+CONTROL RDNA2 empty 2 overlap 2 capture_minus_empty_equals_api True
+REQUIRED FAILURES []
