@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import re
 import sqlite3
 import sys
 
@@ -30,14 +31,19 @@ def inventory(file):
         con = sqlite3.connect(file.resolve().as_uri() + '?mode=ro', uri=True)
         try:
             tables = con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-            print('ROWS', file.name, {t: con.execute('SELECT count(*) FROM "' + t.replace('"','""') + '"').fetchone()[0]
-                                      for t, in tables})
+            counts = {t: con.execute('SELECT count(*) FROM "' + t.replace('"','""') + '"').fetchone()[0]
+                      for t, in tables}
+            print('ROWS', file.name, {k: v for k, v in counts.items() if v or k in
+                                      ['keys','vals','pipeline_states','app_id','root_signatures']})
+            if file.name in ['compute.sodb', 'compute-RDNA4.psdb']:
+                for table in ('pipeline_states','shader_bytecode','keys','vals','app_id'):
+                    print('COLUMNS', table, [p[1] for p in con.execute(f'PRAGMA table_info("{table}")')])
         finally:
             con.close()
     return len(data)
 
 
-def build(src, mode, target, *, wrong_abi=False, override=(), required=False):
+def build(src, mode, target, *, wrong_abi=False, override=(), expected=None):
     version, family, abi = TARGETS[target]
     if wrong_abi:
         abi = '1'
@@ -48,8 +54,17 @@ def build(src, mode, target, *, wrong_abi=False, override=(), required=False):
                               family, '--abi', abi, *override, src, dest)
     size = inventory(dest)
     print(f'RESULT {mode} {target} rc={rc} bytes={size} seconds={seconds:.4f}')
-    if required and (rc or not size):
-        fail.append((mode, target, 'compiler'))
+    if expected is not None:
+        ok = rc == 0 and size and f'Create PSO: {expected} (0 failed)' in output
+        if ok:
+            con = sqlite3.connect(dest.resolve().as_uri() + '?mode=ro', uri=True)
+            try:
+                ok = con.execute('SELECT count(*) FROM keys').fetchone()[0] == expected
+                ok &= con.execute('PRAGMA quick_check').fetchone()[0] == 'ok'
+            finally:
+                con.close()
+        if not ok:
+            fail.append((mode, target, 'compiler'))
 
 
 def process(mode, count, *, required=False, captured=False):
@@ -71,11 +86,15 @@ def process(mode, count, *, required=False, captured=False):
             fail.append((mode, 'identity'))
         run(soc, 'get-identity', src)
     inventory(src)
-    rc, output, _ = run(lab, 'inspect', src)
+    copy = Path(mode + '-read.sodb')
+    shutil.copy2(src, copy)
+    rc, output, _ = run(lab, 'inspect', copy)
+    if captured and 'database pso=' in output:
+        count = int(re.search('database pso=([0-9]+)', output)[1])
     if required and (rc or f'replay seen={count} read={count} created={count} failed=0' not in output):
         fail.append((mode, 'replay'))
     for target in (TARGETS if count > 1 else ['RDNA4']):
-        build(src, mode, target, required=required)
+        build(src, mode, target, expected=count if required else None)
     if captured:
         # Preserve the original identity measurement and test a normalized copy too.
         dst = Path('normalized.sodb')
@@ -85,8 +104,8 @@ def process(mode, count, *, required=False, captured=False):
         build(dst, 'normalized', 'RDNA4')
 
 
-def capture():
-    path = Path('capture.sodb').resolve()
+def capture(mode, action):
+    path = Path(mode + '.sodb').resolve()
     try:
         for argv in [('apps', '--add', lab.name), ('device', 'pso-db-path='+str(path)),
                      ('device', 'enable-pso-db=true')]:
@@ -95,17 +114,27 @@ def capture():
                 return
         run(config, 'apps')
         run(config, 'device')
-        run(lab, 'capture')
+        run(lab, action)
     finally:
-        if run(config, '--reset')[0]:
-            fail.append(('capture', 'reset'))
-        run(config, 'apps')
-    process('capture', 70, captured=True)
+        run(config, 'device', 'enable-pso-db=false')
+        rc = run(config, '--reset', stdin=b'y\r\n')[0]
+        status, apps, _ = run(config, 'apps')
+        if rc or status or lab.name in apps:
+            raise RuntimeError('d3dconfig cleanup failed')
+    if action == 'empty':
+        if path.exists():
+            run(soc, 'checkpoint-db', path)
+            inventory(path)
+            build(path, mode, 'RDNA4')
+        else:
+            print('No empty-device database')
+    else:
+        process(mode, 70, captured=True)
 
 
 def compare(mode):
     def keys(name):
-        return set(Path(name + '.sodb.keys').read_text().splitlines())
+        return set(Path(name + '-read.sodb.keys').read_text().splitlines())
     try:
         ref = keys('compute') | keys('graphics')
         other = keys(mode)
@@ -125,7 +154,8 @@ def main():
     print('A2')
     process('graphics', 20, required=True)
     print('A3')
-    capture()
+    capture('empty', 'empty')
+    capture('capture', 'capture')
     compare('capture')
     print('A4')
     process('gc', 70, required=True)

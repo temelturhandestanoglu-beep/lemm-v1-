@@ -52,12 +52,12 @@ def get(ver):
                 print(path, sha256(z.read(path)).hexdigest())
 
 
-def run(*args, timeout=120):
+def run(*args, timeout=120, stdin=None):
     cmd = [str(a) for a in args]
     print('$', subprocess.list2cmdline(cmd), flush=True)
     start = time.perf_counter()
     try:
-        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, input=stdin, timeout=timeout)
         rc, raw = p.returncode, p.stdout
     except subprocess.TimeoutExpired as e:
         rc, raw = -1, (e.stdout or b'') + b'\nTIMEOUT'

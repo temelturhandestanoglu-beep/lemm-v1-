@@ -70,7 +70,9 @@ ComPtr<ID3D12StateObjectDatabase> open_db(const fs::path& file, bool write) {
     ComPtr<ID3D12StateObjectDatabaseFactory> factory;
     ComPtr<ID3D12StateObjectDatabase> db;
     require_ok("D3D12GetInterface", D3D12GetInterface(CLSID_D3D12StateObjectFactory, IID_PPV_ARGS(&factory)));
-    auto flags = write ? D3D12_STATE_OBJECT_DATABASE_FLAG_NONE : D3D12_STATE_OBJECT_DATABASE_FLAG_READ_ONLY;
+    if (!write && !fs::is_regular_file(file)) throw std::runtime_error("missing copy for inspection");
+    // SDK 621 returned E_INVALIDARG for READ_ONLY. Inspect only disposable copies.
+    const auto flags = D3D12_STATE_OBJECT_DATABASE_FLAG_NONE;
     require_ok("CreateStateObjectDatabaseFromFile", factory->CreateStateObjectDatabaseFromFile(
         fs::absolute(file).c_str(), flags, IID_PPV_ARGS(&db)));
     return db;
@@ -270,9 +272,10 @@ int main(int argc, char** argv) {
     try {
         if (argc == 4 && !std::strcmp(argv[1], "write") && std::strcmp(argv[2], "capture"))
             return generate(argv[2], argv[3]);
+        if (argc == 2 && !std::strcmp(argv[1], "empty")) { auto device = warp(); return 0; }
         if (argc == 2 && !std::strcmp(argv[1], "capture")) return generate("capture", {});
         if (argc == 3 && !std::strcmp(argv[1], "inspect")) return inspect(argv[2]);
-        std::puts("lab.exe write compute|graphics|gc|sm5|corrupt|missing file.sodb | capture | inspect file.sodb");
+        std::puts("lab.exe write compute|graphics|gc|sm5|corrupt|missing file.sodb | empty | capture | inspect file.sodb");
     } catch (const std::exception& e) {
         std::printf("fatal %s\n", e.what());
     }
