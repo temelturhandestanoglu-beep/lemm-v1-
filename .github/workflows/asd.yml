@@ -58,3 +58,11 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase2.py"
+      - name: C0 - build state experiment with device statistics
+        shell: cmd
+        run: call asd\build.cmd p3
+      - name: C1-C4 - same shaders, different states and isolated device tests
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase3.py"

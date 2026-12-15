@@ -27,6 +27,24 @@
 using Microsoft::WRL::ComPtr;
 #include "cases.h"
 #include "records.h"
+#ifdef LAB_PHASE3
+#include "states.h"
+#ifdef LAB_PROBE
+inline void kit_submit(ID3D12Device2* device) {
+    for (int i = 0; i < 128; ++i) {
+        Case item;
+        make_state(item, i/16, i%16, device);
+        ComPtr<ID3D12PipelineState> pso;
+        HRESULT hr = device->CreateGraphicsPipelineState(&item.g, IID_PPV_ARGS(&pso));
+        if (FAILED(hr)) {
+            std::printf("C DEVICE PSO=%d hr=0x%08lX\n", i, static_cast<unsigned long>(hr));
+            throw std::runtime_error("CreateGraphicsPipelineState");
+        }
+    }
+}
+#include "device_probe.h"
+#endif
+#endif
 #ifdef LAB_PHASE2
 #include "extended.h"
 #include "streams.h"
@@ -279,6 +297,9 @@ int inspect(const fs::path& path) {
     if (!output) throw std::runtime_error("key list write failed");
     return r.read == psos && r.created == psos ? 0 : 1;
 }
+#ifdef LAB_PHASE3
+#include "phase3.h"
+#endif
 #ifdef LAB_PHASE2
 #include "phase2.h"
 #endif
@@ -287,6 +308,17 @@ int inspect(const fs::path& path) {
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     try {
+#ifdef LAB_PHASE3
+        if (argc == 4 && !std::strcmp(argv[1], "states")) return c_write(argv[2], argv[3]);
+#ifdef LAB_PROBE
+        if (argc == 5 && !std::strcmp(argv[1], "probe") &&
+            (!std::strcmp(argv[2], "warp") || !std::strcmp(argv[2], "amd"))) {
+            fs::path psdb;
+            if (std::strcmp(argv[3], "-")) psdb = fs::absolute(argv[3]);
+            return c_probe(argv[2], psdb, std::stoull(argv[4]));
+        }
+#endif
+#endif
 #ifdef LAB_PHASE2
         if ((argc == 3 || argc == 4) && !std::strcmp(argv[1], "p2"))
             return phase2(argv[2], argc == 4 ? fs::path(argv[3]) : fs::path{});
