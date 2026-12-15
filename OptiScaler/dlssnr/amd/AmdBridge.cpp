@@ -7,6 +7,7 @@
 #include "StallWatch.h"
 #include "Foveation.h"
 #include "ResidualStabilizer.h"
+#include "GoruntuKoruma.h"
 #include "DynamicScale.h"
 #include "PresentExperimental.h"
 #include "../person/PersonPartition.h"
@@ -90,6 +91,8 @@ std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
 uint64_t lastStabilizedSerial = 0;
 ULONGLONG lastStabilizedTick = 0;
 bool stabilizerFailed = false;
+std::unique_ptr<AmdPreSr::GoruntuKoruma> edgeGuard;
+bool edgeGuardFailed = false, edgeGuardReported = false;
 // Person protection (NrPersonPartition) between the runtime and the stabilizer, mochizuki before SR, made
 // with the backend; the last Run it composed and when. Record and Idle under frameMutex; Submitted on the submitting
 // thread.
@@ -441,6 +444,8 @@ static DlssNr::Backend::Host* StartBackend(ID3D12Device* device, ID3D12CommandQu
     backendAdapter = adapter;
     // Before the backend is published: InvalidateHistory reaches the stabilizer through it.
     stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device);
+    edgeGuard = std::make_unique<AmdPreSr::GoruntuKoruma>(device);
+    edgeGuardFailed = edgeGuardReported = false;
     person = std::make_unique<DlssNr::Person::Partition>(device);
     foveation = std::make_unique<AmdPreSr::Foveation::Passes>(device);
     backend.store(b);
@@ -1143,6 +1148,29 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         stabilizer->Idle();
+    // Compare the restored render grid, never the foveated network input, with the actual NR output.
+    if (replacement && mochizuki && cfg.LemmyGuardHalo.value_or_default() && !edgeGuardFailed)
+    {
+        try
+        {
+            auto guarded =
+                edgeGuard->RecordSurface(cmd, f, replacement, cfg.MochizukiRenoSourceEncoding.value_or_default());
+            if (guarded != replacement && !edgeGuardReported)
+            {
+                edgeGuardReported = true;
+                LOG_INFO("NR bright edge guard: {}-SR, {}x{}, format {}", afterUpscale ? "post" : "pre", f.width,
+                         f.height, UINT(f.colour->GetDesc().Format));
+            }
+            replacement = guarded;
+        }
+        catch (const std::exception& e)
+        {
+            edgeGuardFailed = true;
+            LOG_ERROR("NR bright edge guard off for this session: {}", e.what());
+        }
+    }
+    else
+        edgeGuard->Idle();
     bool measured = false;
     if (neuralTimer)
     {

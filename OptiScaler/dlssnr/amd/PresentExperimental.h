@@ -1022,31 +1022,32 @@ struct Context
             guard.colour = cfg.LemmyColourFidelity.value_or_default();
             guard.hud = cfg.LemmyHudGuard.value_or_default();
             guard.dither = cfg.LemmyDither.value_or_default();
-            // The experimental gates compare 8-bit SDR code values. Leave 10-bit and float paths alone.
-            if (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM)
+            // Present has already excluded HDR10. Scene/temporal correction still requires 8-bit SDR.
+            const bool sdr8 = format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM;
+            const bool sdr = cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
+            guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
+            guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
+            const bool checkPair = in.terminalImage && (guard.tone > 0 || guard.colour > 0 || guard.halo);
+            if (mochizuki && (checkPair || (sdr8 && (cfg.LemmyAdaptiveBlack.value_or_default() ||
+                                                     cfg.LemmyLightColour.value_or_default()))))
             {
-                guard.temporal = cfg.LemmyGuardTemporal.value_or_default();
-                guard.halo = cfg.LemmyGuardHalo.value_or_default();
-                const bool checkPair = in.terminalImage && (guard.tone > 0 || guard.colour > 0 || guard.halo);
-                if (mochizuki &&
-                    (checkPair || cfg.LemmyAdaptiveBlack.value_or_default() || cfg.LemmyLightColour.value_or_default()))
+                using namespace DlssNr::Backend;
+                const LemmySdr::ScenePath path { IsTarget(),
+                                                 State::Instance().currentFeature != nullptr,
+                                                 MochizukiPlacementNow() == MochizukiPlace::Present,
+                                                 sdr8 && sdr,
+                                                 in.terminalImage,
+                                                 cfg.MochizukiFrameReuse.value_or_default(),
+                                                 cfg.MochizukiFrameReuseMode.value_or_default(),
+                                                 cfg.MochizukiRenoPassesMode.value_or_default(),
+                                                 cfg.MochizukiRenoFastMethod.value_or_default() };
+                path.CheckReference(guard.tone, guard.colour, guard.halo);
+                // Explicit Present can be delayed even if an upscaler is present.
+                guard.halo = guard.halo && path.Aligned();
+                if (path.Allowed())
                 {
-                    using namespace DlssNr::Backend;
-                    const LemmySdr::ScenePath path { IsTarget(),
-                                                     State::Instance().currentFeature != nullptr,
-                                                     MochizukiPlacementNow() == MochizukiPlace::Present,
-                                                     cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u,
-                                                     in.terminalImage,
-                                                     cfg.MochizukiFrameReuse.value_or_default(),
-                                                     cfg.MochizukiFrameReuseMode.value_or_default(),
-                                                     cfg.MochizukiRenoPassesMode.value_or_default(),
-                                                     cfg.MochizukiRenoFastMethod.value_or_default() };
-                    path.CheckReference(guard.tone, guard.colour, guard.halo);
-                    if (path.Allowed())
-                    {
-                        guard.adaptiveBlack = cfg.LemmyAdaptiveBlack.value_or_default();
-                        guard.lightColour = cfg.LemmyLightColour.value_or_default();
-                    }
+                    guard.adaptiveBlack = cfg.LemmyAdaptiveBlack.value_or_default();
+                    guard.lightColour = cfg.LemmyLightColour.value_or_default();
                 }
             }
             ID3D12Resource* const nrAnswer = result;

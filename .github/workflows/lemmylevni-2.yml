@@ -77,8 +77,11 @@ jobs:
   # commits. NVIDIA's nvngx_dlssg.dll (Streamline 2.12.0, pinned SHA-256) is read at build time only, to list the
   # network shapes OpenFG's kernels are made for; it never enters the artifact or a package. The runtimes read the
   # weights from the game's own NVIDIA files on the player's PC.
+  # A [tests only] push still runs the Windows build and WARP, without producing packages.
   open-runtimes:
-    if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
+    if: >-
+      !contains(github.event.head_commit.message, '[tests only]') &&
+      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -168,7 +171,7 @@ jobs:
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
-    if: github.ref == 'refs/heads/work/lemmylevni-2.1'
+    if: github.ref == 'refs/heads/work/lemmylevni-2.1' && !contains(github.event.head_commit.message, '[tests only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
@@ -315,6 +318,7 @@ jobs:
           git show "$previous":OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-218.h
           python -X utf8 -I -B arastirma/renk/sahne/shadow219.py before-218.h
           python -X utf8 -I -B arastirma/renk/sahne/sdr210.py
+          python -X utf8 -I -B arastirma/renk/sahne/halo210.py
       - name: Olcekleyici, kodlama ve geciken kare birlesimleri
         shell: cmd
         run: cl /nologo /std:c++20 /W4 /WX /O2 /EHsc arastirma\renk\sahne\routes.cpp && routes.exe
@@ -379,7 +383,7 @@ jobs:
             Write-Host "PASS $name"
           }
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1'
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1' && !contains(github.event.head_commit.message, '[tests only]')
         with:
           name: lemmylevni-frame-reuse-runtime-development
           path: |
@@ -387,18 +391,24 @@ jobs:
             exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
           if-no-files-found: error
       - name: Paket (OpenNR PACKAGE_RELEASE)
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
+        if: >-
+          !contains(github.event.head_commit.message, '[tests only]') &&
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         shell: pwsh
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.10-lemmylevni -Name Lemmylevni-2.1.10
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
+        if: >-
+          !contains(github.event.head_commit.message, '[tests only]') &&
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         shell: pwsh
         run: |
           Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.10.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
+        if: >-
+          !contains(github.event.head_commit.message, '[tests only]') &&
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         with:
           name: lemmylevni-2-build
           path: |
@@ -411,7 +421,8 @@ jobs:
   # The separate release workflow remains responsible for public releases.
   tam-paket:
     if: >-
-      always() && !cancelled() && needs.testler.result == 'success' && needs.build.result == 'success' &&
+      always() && !cancelled() && !contains(github.event.head_commit.message, '[tests only]') &&
+      needs.testler.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
       (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
     needs: [testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]

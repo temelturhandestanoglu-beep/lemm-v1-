@@ -1,5 +1,5 @@
 #pragma once
-// Lemmylevni 2.1: NR without upscaling's image guard, after the runtime (and the stabilizer) and before the compose.
+// Lemmylevni NR image guard. Record runs at Present. RecordSurface handles the bright edge guard on the SR path.
 // Every part is off by default; with all of them off Record records nothing and returns the result itself, so the
 // frame is bit for bit what it was before. CPU reference and its test: arastirma/renk/koruma_ref.py, koruma_test.py.
 //
@@ -26,6 +26,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 #ifndef LOG_INFO
 #define LOG_INFO(...) ((void) 0)
@@ -45,6 +46,61 @@ RWTexture2D<float4> blockFrameW:register(u0);RWTexture2D<float4> blockAnswerW:re
 RWTexture2D<float4> output:register(u3);RWTexture2D<float> maskOut:register(u4);RWTexture2D<float4> previousW:register(u5);
 RWTexture2D<float4> answerCopy:register(u6);
 cbuffer Params:register(b0){uint w,h,bw,bh;float tone,colour,hud,sigma;uint flags,frameIndex,blockSize,pad1;}
+// HALO_BEGIN
+// Fit the NR edit between opposite sides of the original edge. A normal exposure or colour change
+// follows that fit. An added bright fringe rises above it. Never blend neighbouring pixels into the image.
+float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
+ const float3 luma=float3(.2126,.7152,.0722);
+ float y=dot(f,luma),z=dot(e,luma),lift=z-y;
+ if(!(lift>(hdr?max(y*.012,1e-7):4./255.))||y<0)return e;
+ float best=0,base=0,peak=0; uint axes=0;
+ [unroll]for(int k=0;k<4;++k){
+  int2 d=k==0?int2(4,0):k==1?int2(0,4):k==2?int2(4,4):int2(4,-4);
+  int2 q=clamp(p+d,0,int2(w-1,h-1));
+  int2 r=clamp(p-d,0,int2(w-1,h-1));
+  float a=dot(frame.Load(int3(q,0)).rgb,luma),b=dot(frame.Load(int3(r,0)).rgb,luma);
+  float da=dot(answer.Load(int3(q,0)).rgb,luma)-a,db=dot(answer.Load(int3(r,0)).rgb,luma)-b;
+  float gap=abs(a-b),top=max(a,b);
+  // Do not remove an existing local peak, e.g. a lit hair or a title stroke.
+  float reach=max(y-top,min(a,b)-y);
+  float score=gap*(1-smoothstep(.025,.12,max(0.,reach)/max(gap,1e-7)));
+  bool crossing=score>(hdr?top*0.53:.14);
+  bool clean=abs(da)<(hdr?max(a*0.027,top*0.0035):3.5/255.)&&abs(db)<(hdr?max(b*0.027,top*0.0035):3.5/255.);
+  // For a common offset or gain accept only a centre on one side of the edge.
+  // A clipped white endpoint alone cannot predict the edit on an anti-aliased edge.
+  bool shift=min(da,db)>(hdr?top*.01:3.5/255.)&&max(da,db)<(hdr?top*.04:8.5/255.)&&abs(da-db)<=(hdr?top*.01:2.001/255.);
+  bool gain=min(da,db)>(hdr?top*.0002:.5/255.)&&max(da,db)>top*.06&&max(da,db)<top*.125&&
+    abs(da*b-db*a)<=(hdr?a*b*.01:top*.75/255.);
+  bool side=min(abs(y-a),abs(y-b))<(hdr?max(.025*y,.0005*top):2./255.);
+  clean=(clean&&(hdr||max(a+da,b+db)<.99))||(side&&(shift||gain||clean));
+  if(crossing&&clean)++axes;
+  if(crossing&&clean&&score>best){
+   best=score;peak=top;
+   float t=saturate((y-min(a,b))/max(gap,1e-7));
+   base=a<b?lerp(da,db,t):lerp(db,da,t);
+  }
+ }
+ if(axes<2||best<=0)return e;
+ float unit=hdr?max(peak,1e-6):1.;
+ float edge=smoothstep(.09,.28,best/unit);
+ float noise=hdr?max(y*.02,unit*.002):2./255.;
+ float excess=lift-max(0.,base);
+ float mix=edge*smoothstep(noise*2.5,noise*4.5,excess);
+ // Only retract an increase toward the unmodified centre, never below it. No SDR clamp in linear light.
+ return e+(f-e)*saturate(mix*max(0.,excess-noise)/max(lift,1e-7));
+}
+// HALO_END
+// Preserve NR's alpha and padding. Only the top-left active rect is a valid image.
+[numthreads(8,8,1)]
+void Surface(uint3 id:SV_DispatchThreadID){
+ if(id.x>=bw||id.y>=bh)return;
+ float4 a=answer.Load(int3(id.xy,0));
+ if(id.x<w&&id.y<h){
+  float3 f=frame.Load(int3(id.xy,0)).rgb;
+  a.rgb=ReduceHalo(int2(id.xy),f,a.rgb,(flags&1)!=0);
+ }
+ output[id.xy]=a;
+}
 float3 S2L(float3 c){c=saturate(c);return c<=.04045?c/12.92:pow((c+.055)/1.055,2.4);}
 float3 L2S(float3 c){c=saturate(c);return c<=.0031308?c*12.92:1.055*pow(c,1/2.4)-.055;}
 float Cbrt(float x){return x<0?-pow(-x,1./3):pow(x,1./3);}
@@ -124,6 +180,7 @@ groupshared float gS[256];
   float excess=z-clamp(z,lo-3./255,hi+3./255);
   float correction=-smoothstep(.08,.20,hi-lo)*clamp(excess*.5,-.5/255,.5/255);
   e=saturate(e+correction);
+  if(dot(a.rgb,luma)>y+7./255.)e=ReduceHalo(int2(id.xy),f,e,false);
  }
 #ifdef LEMMY_SCENE_SDR
  // Require a coherent low-frequency shift in the current pair. No temporal feedback.
@@ -245,16 +302,14 @@ class GoruntuKoruma
         bool dither = false, temporal = false, halo = false;
         bool adaptiveBlack = false, lightColour = false;
         bool Scene() const { return adaptiveBlack || lightColour; }
-        bool Any() const
-        {
-            return tone > 0 || colour > 0 || hud > 0 || dither || temporal || halo || Scene();
-        }
+        bool Any() const { return tone > 0 || colour > 0 || hud > 0 || dither || temporal || halo || Scene(); }
     };
 
   private:
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, shares, apply, sceneApply;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, shares, apply, sceneApply, surface;
+    Resource retired[kSets];
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], history[2];
     Settings last {};
@@ -280,7 +335,7 @@ class GoruntuKoruma
     }
     static constexpr D3D12_RESOURCE_STATES kRead =
         D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-    Resource Make(UINT w, UINT h, DXGI_FORMAT f)
+    Resource Make(UINT w, UINT h, DXGI_FORMAT f, D3D12_RESOURCE_STATES initial = kRead)
     {
         D3D12_HEAP_PROPERTIES hp {};
         hp.Type = D3D12_HEAP_TYPE_DEFAULT;
@@ -294,7 +349,7 @@ class GoruntuKoruma
         rd.SampleDesc.Count = 1;
         rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         Resource r;
-        Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, kRead, nullptr, IID_PPV_ARGS(&r)));
+        Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, initial, nullptr, IID_PPV_ARGS(&r)));
         return r;
     }
     Microsoft::WRL::ComPtr<ID3D12PipelineState> Compile(const char* entry, const char* name, bool scene = false)
@@ -313,10 +368,15 @@ class GoruntuKoruma
         Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&p)));
         return p;
     }
-    void Build()
+    void Build(bool sr = false)
     {
         D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 8, 0, 0, 0 },
                                              { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 8, 0, 0, 8 } };
+        if (sr)
+        {
+            ranges[0] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 2, 0, 0, 0 };
+            ranges[1] = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 3, 0, 2 };
+        }
         D3D12_ROOT_PARAMETER params[2] {};
         params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         params[0].DescriptorTable = { 2, ranges };
@@ -328,9 +388,14 @@ class GoruntuKoruma
         Microsoft::WRL::ComPtr<ID3DBlob> b, e;
         Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e));
         Check(device->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)));
-        blocks = Compile("Blocks", "Lemmylevni image guard: blocks");
-        shares = Compile("Share", "Lemmylevni image guard: share");
-        apply = Compile("Apply", "Lemmylevni image guard: apply");
+        if (sr)
+            surface = Compile("Surface", "Lemmylevni NR bright edge guard");
+        else
+        {
+            blocks = Compile("Blocks", "Lemmylevni image guard: blocks");
+            shares = Compile("Share", "Lemmylevni image guard: share");
+            apply = Compile("Apply", "Lemmylevni image guard: apply");
+        }
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
         hd.NumDescriptors = kSets * kViews;
@@ -358,6 +423,8 @@ class GoruntuKoruma
         blockAnswer.Reset();
         share.Reset();
         output.Reset();
+        for (auto& old : retired)
+            old.Reset();
         ReleaseHistory(false, false);
         width = height = current = 0;
     }
@@ -385,12 +452,106 @@ class GoruntuKoruma
         previous[1] = Make(width, height, DXGI_FORMAT_R8G8B8A8_UNORM);
         hudHistory = false;
     }
+
   public:
     ID3D12Resource* HudMask(UINT w, UINT h) const
     {
         return hudHistory && !invalid.load() && width == w && height == h ? mask[current].Get() : nullptr;
     }
     explicit GoruntuKoruma(ID3D12Device* d) : device(d) {}
+    // Separate instance from Present. Both inputs describe the same render rect at (0,0).
+    // The result is already readable. As in ResidualStabilizer, retain old allocations for pending lists.
+    ID3D12Resource* RecordSurface(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, UINT encoding)
+    {
+        if (!c || !result || !f.colour || result == f.colour || !f.width || !f.height || f.terminalImage ||
+            encoding > 2u || broken || apply)
+            return result;
+        const auto src = f.colour->GetDesc(), dst = result->GetDesc();
+        const auto usable = [&](const D3D12_RESOURCE_DESC& d)
+        {
+            if (d.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || d.SampleDesc.Count != 1 ||
+                d.DepthOrArraySize != 1 || (d.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) || d.Width < f.width ||
+                d.Height < f.height)
+                return false;
+            switch (ReadFormat(d.Format))
+            {
+            case DXGI_FORMAT_R16G16B16A16_FLOAT:
+            case DXGI_FORMAT_R11G11B10_FLOAT:
+            case DXGI_FORMAT_R8G8B8A8_UNORM:
+            case DXGI_FORMAT_B8G8R8A8_UNORM:
+                return true;
+            case DXGI_FORMAT_R10G10B10A2_UNORM:
+                return encoding == 1u; // Only when explicitly identified as SDR. Auto cannot exclude PQ here.
+            default:
+                return false;
+            }
+        };
+        if (!usable(src) || !usable(dst))
+            return result;
+        const auto format = ReadFormat(src.Format);
+        const bool hdr =
+            encoding == 2u ||
+            (!encoding && (format == DXGI_FORMAT_R16G16B16A16_FLOAT || format == DXGI_FORMAT_R11G11B10_FLOAT));
+        constexpr auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+        constexpr auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        constexpr auto fp16 = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        if (!surface)
+            Build(true);
+        retired[set].Reset();
+        if (!output || width != dst.Width || height != dst.Height)
+        {
+            // Dynamic resolution often alternates between the same two allocations. Reuse in queue order.
+            Resource next;
+            for (auto& old : retired)
+                if (old && old->GetDesc().Width == dst.Width && old->GetDesc().Height == dst.Height)
+                {
+                    next = std::move(old);
+                    break;
+                }
+            if (!next)
+                next = Make(UINT(dst.Width), dst.Height, fp16, read);
+            retired[set] = std::move(output);
+            output = std::move(next);
+            width = UINT(dst.Width);
+            height = dst.Height;
+        }
+        const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
+        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
+        cpu.ptr += SIZE_T(set) * kViews * stride;
+        gpu.ptr += UINT64(set) * kViews * stride;
+        set = (set + 1) % kSets;
+        auto view = [&](ID3D12Resource* r, DXGI_FORMAT fmt)
+        {
+            D3D12_SHADER_RESOURCE_VIEW_DESC v {};
+            v.Format = fmt;
+            v.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+            v.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+            v.Texture2D.MipLevels = 1;
+            device->CreateShaderResourceView(r, &v, cpu);
+            cpu.ptr += stride;
+        };
+        view(f.colour, format);
+        view(result, ReadFormat(dst.Format));
+        D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
+        u.Format = fp16;
+        u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+        device->CreateUnorderedAccessView(output.Get(), nullptr, &u, cpu);
+        UINT k[12] = { f.width, f.height, width, height, 0, 0, 0, 0, hdr ? 1u : 0u };
+        ID3D12DescriptorHeap* heaps[] = { heap.Get() };
+        Barrier(c, f.colour, f.colourState, read);
+        Barrier(c, output.Get(), read, write);
+        c->SetDescriptorHeaps(1, heaps);
+        c->SetComputeRootSignature(root.Get());
+        c->SetComputeRootDescriptorTable(0, gpu);
+        c->SetComputeRoot32BitConstants(1, 12, k, 0);
+        c->SetPipelineState(surface.Get());
+        c->Dispatch((width + 7) / 8, (height + 7) / 8, 1);
+        Barrier(c, output.Get(), write, read);
+        Barrier(c, f.colour, read, f.colourState);
+        idle = 0;
+        return output.Get();
+    }
     // Records the guard over result (read in a shader-readable state, as the compose reads it) and returns an FP16
     // texture of the frame's size in NON_PIXEL | PIXEL_SHADER_RESOURCE, or result itself when nothing is on. frame is
     // the game's frame in NON_PIXEL_SHADER_RESOURCE. bits10: the backbuffer has 10-bit channels.

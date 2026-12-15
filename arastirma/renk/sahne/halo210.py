@@ -1,0 +1,142 @@
+"""D3D12 WARP. Synthetic pre-SR float surfaces and the separate SDR halo path."""
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import warp
+
+SDR, FP16, R11 = 8, 64, 128
+
+
+def harness():
+    src = (warp.ROOT / 'tests/goruntu_koruma_warp.cpp').read_text(encoding='utf-8-sig')
+    start = src.index('    auto frame = g.Texture(')
+    end = src.index('    D3D12_PLACED_SUBRESOURCE_FOOTPRINT', start)
+    src = src[:start] + '''
+    const bool surface = mode == 64 || mode == 128;
+    const UINT bytes = mode == 64 ? 8 : 4;
+    const auto fmt = mode == 64 ? DXGI_FORMAT_R16G16B16A16_FLOAT :
+                     mode == 128 ? DXGI_FORMAT_R11G11B10_FLOAT : DXGI_FORMAT_R8G8B8A8_UNORM;
+    auto frame = g.Texture(w, h, fmt);
+    auto answer = g.Texture(w, h, fmt);
+''' + src[end:]
+    for old, new in [('size_t(w) * h * 4', 'size_t(w) * h * bytes'),
+                     ('size_t(y) * w * 4, w * 4', 'size_t(y) * w * bytes, w * bytes')]:
+        assert src.count(old) == 2
+        src = src.replace(old, new)
+    start = src.index('            // Each previous submission')
+    end = src.index('        catch (', start)
+    src = src[:start] + '''
+            if (surface)
+            {
+                AmdPreSr::Frame f {};
+                f.colour = frame.Get();
+                f.colourState = readState;
+                f.width = w - 3;
+                f.height = h;
+                if (guard.RecordSurface(g.cmd.Get(), f, answer.Get(), 3u) != answer.Get())
+                    return 42; // PQ
+                f.terminalImage = true;
+                if (guard.RecordSurface(g.cmd.Get(), f, answer.Get(), 0u) != answer.Get())
+                    return 43; // potentially delayed
+                f.terminalImage = false;
+                f.width = w + 1;
+                if (guard.RecordSurface(g.cmd.Get(), f, answer.Get(), 0u) != answer.Get())
+                    return 44;
+                f.width = w - 3;
+                f.afterUpscale = i == 1;
+                result = guard.RecordSurface(g.cmd.Get(), f, answer.Get(), 0u);
+            }
+            else
+                result = guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), w, h, s, i == 0, false);
+            if (!result || result->GetDesc().Format != DXGI_FORMAT_R16G16B16A16_FLOAT ||
+                result->GetDesc().Width != w || result->GetDesc().Height != h)
+                return 41;
+        }
+''' + src[end:]
+    state = 'const auto resultState = '
+    assert src.count(state) == 1
+    return src.replace(state, state + 'surface ? readState : ')
+
+
+def pair(mode, reverse):
+    hdr = mode != SDR
+    h, w = (960, 1708) if hdr else (144, 256)
+    y, x = h//2, w//2
+    f = np.ones((h, w, 4), '<f2' if hdr else 'u1')
+    dark, light = ([.0625, .125, .25], [2, 1.5, 1]) if hdr else ([16, 32, 48], [136, 120, 104])
+    f[:y, :, :3], f[y:, :, :3] = (dark, light) if reverse else (light, dark)
+    f[y, x:3*w//4, :3] = [4, 3, 2] if hdr else [210, 190, 170]  # Real highlight.
+    if hdr:
+        f[:, -16:, :3] = dark
+        # The unchanged bright last pixel creates a false edge if the shader samples the padding.
+        f[:, -3:, :3] = [[8, 6, 4], [8, 6, 4], [7, 8, 9]]
+    nr = f.copy()
+    nr[y, :x, :3] += np.array([.5, .25, .125] if hdr else [80, 48, 24], dtype=f.dtype)
+    nr[y, x:3*w//4, :3] = [5, 4, 3] if hdr else [235, 220, 200]
+    nr[:, 3*w//4:-16, :3] = [1, .25, .5] if hdr else [145, 65, 98]  # Intentional colour.
+    if hdr:
+        nr[:, -4, :3] = [.75, .5, .25]
+        nr[:, -3:, :3] = [[2, 4, 6], [1, 3, 5], [7, 8, 9]]
+    if mode != R11:
+        nr[..., 3] = (np.arange(w) % 4)/4 if hdr else np.arange(w)
+    return f, nr
+
+
+def pixels(a, mode):
+    if mode != R11:
+        return a
+    # All samples exactly representable. R11/G11/B10 share the FP16 exponent.
+    u = a[..., :3].view('<u2').astype('<u4')
+    assert not (u & [15, 15, 31]).any() and (a >= 0).all()
+    r, g, b = u.transpose(2, 0, 1)
+    return (r >> 4) | ((g >> 4) << 11) | ((b >> 5) << 22)
+
+
+def check(tmp, exe, mode):
+    for i in range(3):
+        f, nr = pair(mode, i == 1)
+        (tmp / f'cikis-{i:03d}.f16').unlink(missing_ok=True)
+        pixels(f, mode).tofile(tmp / f'giris-{i:03d}.rgba')
+        pixels(nr, mode).tofile(tmp / f'nr-{i:03d}.rgba')
+    h, w = f.shape[:2]
+    y, x = h//2, w//2
+    subprocess.run([exe, tmp, str(w), str(h), '3', '0', '0', '0', '0', str(mode)],
+                   cwd=tmp, check=True, timeout=180)
+    for i in range(3):
+        f, nr = pair(mode, i == 1)
+        out = np.fromfile(tmp / f'cikis-{i:03d}.f16', '<f2').reshape(h, w, 4)
+        assert np.isfinite(out).all()
+        if mode == SDR:
+            out = np.rint(out.astype('f') * 255)
+        np.testing.assert_array_equal(out[..., 3], nr[..., 3])
+        if mode != SDR:
+            np.testing.assert_array_equal(out[:, -4:], nr[:, -4:])
+        for region in [np.s_[y, x+3:3*w//4-3], np.s_[:, 3*w//4+3:-19], np.s_[y-2:y, :x-3],
+                       np.s_[y+1:y+3, :x-3]]:
+            np.testing.assert_allclose(out[region], nr[region], atol=1 if mode == SDR else 0, rtol=0)
+        line = np.s_[y, :x-3, :3]
+        frac = (out[line].astype('f') - f[line]) / (nr[line].astype('f') - f[line])
+        assert (frac >= 0).all() and (frac < .3).all(), (mode, i, frac.min(), frac.max())
+        assert np.ptp(frac, axis=1).max() < (.04 if mode == SDR else .01), 'unequal RGB retraction'
+        if i == 0:
+            first = out
+        elif i == 2:
+            np.testing.assert_array_equal(first, out)
+    print('PASS halo210', mode, 'dark/light/dark, real line, colour, alpha', flush=True)
+
+
+if __name__ == '__main__':
+    with TemporaryDirectory() as folder:
+        temp = Path(folder)
+        (temp / 'tests').mkdir()
+        (temp / 'tests/goruntu_koruma_warp.cpp').write_text(harness(), encoding='utf-8')
+        with patch.object(warp, 'ROOT', temp):  # Compile the adapted harness against the product header.
+            runner = warp.compile_test(temp, False)
+        for flag in (FP16, R11, SDR):
+            check(temp, runner, flag)

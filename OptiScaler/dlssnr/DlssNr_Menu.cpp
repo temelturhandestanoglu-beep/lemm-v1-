@@ -278,9 +278,6 @@ static void GoruntuKorumaControls(Config* config)
             config->LemmyLightColour = light;
         HelpMarker("Both options require 8-bit SDR without upscaling. Skipped when Frame Reuse can delay the output.");
     }
-    bool haloGuard = config->LemmyGuardHalo.value_or_default();
-    if (ImGui::Checkbox("Reduce edge halos (SDR)", &haloGuard))
-        config->LemmyGuardHalo = haloGuard;
     ImGui::TreePop();
 }
 
@@ -619,6 +616,11 @@ static void MochizukiNetworkControls(Config* config)
                    "\nlayers. Performance: also fixed attention on the first full-resolution layers. Ultra"
                    "\nPerformance (default, the fastest): also more int4 layers. A change rebuilds the network.");
     }
+
+    bool haloGuard = config->LemmyGuardHalo.value_or_default();
+    if (ImGui::Checkbox("Reduce bright edge halos", &haloGuard))
+        config->LemmyGuardHalo = haloGuard;
+    HelpMarker("Targets bright lines added by NR while trying to preserve the game's own lighting.");
 }
 
 static void ResetMochizuki(Config* c)
