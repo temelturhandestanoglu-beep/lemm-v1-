@@ -147,9 +147,22 @@ def main():
     yaz(d, 'giris-000.rgba', g)
     yaz(d, 'nr-000.rgba', a)
     calistir(exe, d, 1, 0, 0, 0, 0, 8)
+    # A single bright column added by NR to the 190 side of a 12/190 step.
+    # The 2.1.9 limiter leaves 203.5. Both sides have zero exposure shift,
+    # so the new full-confidence correction keeps only the two-code noise floor.
     expected = k.spatial(g, a, shadow=False)
+    np.testing.assert_allclose(expected[:, 160] * 255, 203.5)
+    expected[:, 160] = g[:, 160] + 2/255
     assert np.abs(oku(d, 0)-expected).max() < .2/255
     assert abs(oku(d, 0)[40, 40, 0]*255 - 4) < .2
+    assert abs(oku(d, 0)[40, 160, 0]*255 - 192) < .2
+    # Same NR answer, this time with a real specular peak in the input.
+    # The bright-edge pass must now preserve the previous response everywhere.
+    g[:, 160] = 196/255
+    yaz(d, 'giris-000.rgba', g)
+    calistir(exe, d, 1, 0, 0, 0, 0, 8)
+    expected = k.spatial(g, a, shadow=False)
+    assert np.abs(oku(d, 0)-expected).max() < .2/255
     assert abs(oku(d, 0)[40, 160, 0]*255 - 203.5) < .2
     # A dark, textured region must keep its NR detail even when halo protection is enabled.
     g[:, ::2] = 40/255
