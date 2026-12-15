@@ -28,7 +28,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
-#include "LmxxfNrApi.h"
+#include "MochizukiNrApi.h"
 #include "MochizukiNrControls.h"
 #include "../../OptiScaler/dlssnr/amd/Foveation.h"
 #include "../../OptiScaler/upscalers/opennr_rr/OpenNrRrOutputNr.h"
@@ -220,7 +220,7 @@ int main(int argc, char** argv)
     D3D12_RESOURCE_STATES colourNow = D3D12_RESOURCE_STATE_COPY_DEST, motionNow = D3D12_RESOURCE_STATE_COPY_DEST, editedNow = D3D12_RESOURCE_STATE_COPY_DEST;
 
     HMODULE dll = nullptr;
-    LmxxfNrApi api {};
+    MochizukiNrApi api {};
     api.struct_size = sizeof(api);
     void* ctx = nullptr;
     char err[1024] {};
@@ -229,15 +229,15 @@ int main(int argc, char** argv)
     {
         dll = LoadLibraryW(W(argv[1]).c_str());
         Require(dll, "load runtime");
-        auto getApi = reinterpret_cast<int32_t (*)(uint32_t, LmxxfNrApi*)>(GetProcAddress(dll, "LmxxfNrGetApi"));
-        Require(getApi && getApi(LMXXF_NR_ABI_VERSION, &api) == LMXXF_NR_OK, "api");
-        LmxxfNrCreateInfo ci {};
+        auto getApi = reinterpret_cast<int32_t (*)(uint32_t, MochizukiNrApi*)>(GetProcAddress(dll, "MochizukiNrGetApi"));
+        Require(getApi && getApi(MZ_NR_ABI_VERSION, &api) == MZ_NR_OK, "api");
+        MochizukiNrCreateInfo ci {};
         ci.struct_size = sizeof(ci);
         ci.device = device;
         ci.queue = queue;
         ci.assets_directory = modules.c_str();
         ci.flags = uint32_t(envI("SEQ_FLAGS", 2));
-        if (api.Create(&ci, &ctx) != LMXXF_NR_OK || api.PrepareSession(ctx) != LMXXF_NR_OK)
+        if (api.Create(&ci, &ctx) != MZ_NR_OK || api.PrepareSession(ctx) != MZ_NR_OK)
         {
             api.GetLastError(err, sizeof err);
             std::fprintf(stderr, "FAIL: create/prepare: %s\n", err);
@@ -247,12 +247,12 @@ int main(int argc, char** argv)
         auto set = reinterpret_cast<PFN_MochizukiNrSetControls>(GetProcAddress(dll, "MochizukiNrSetControls"));
         MochizukiNrControls c {};
         c.struct_size = sizeof(c);
-        Require(defs && set && defs(&c) == LMXXF_NR_OK, "control defaults");
+        Require(defs && set && defs(&c) == MZ_NR_OK, "control defaults");
         c.renodx = 1;
         c.reno_nr_enabled = 1;
         c.reno_style = uint32_t(envI("SEQ_STYLE", 1));
         c.reno_passes = uint32_t(envI("SEQ_PASSES", 1));
-        Require(set(ctx, &c) == LMXXF_NR_OK, "SetControls");
+        Require(set(ctx, &c) == MZ_NR_OK, "SetControls");
     }
 
     Fov::Passes foveation(device);
@@ -329,7 +329,7 @@ int main(int argc, char** argv)
         lastJy = jy;
 
         ID3D12Resource* result = nullptr;
-        LmxxfNrJob job {};
+        MochizukiNrJob job {};
         if (sharpen)
         {
             // what the network would get, read back, edited, as its answer
@@ -370,7 +370,7 @@ int main(int argc, char** argv)
         }
         else
         {
-            LmxxfNrFrameInfo fi {};
+            MochizukiNrFrameInfo fi {};
             fi.struct_size = sizeof(fi);
             fi.session_id = 1;
             fi.frame_id = ++frameId;
@@ -379,13 +379,13 @@ int main(int argc, char** argv)
             fi.color_height = in.height;
             fi.color = in.colour;
             fi.color_state = SRV;
-            fi.flags = LMXXF_NR_FRAME_FLAG_STRENGTH;
+            fi.flags = MZ_NR_FRAME_FLAG_STRENGTH;
             fi.transfer_strength = fi.color_strength = 1.f;
             fi.model_scale = 1.f;
             fi.passes = 1;
             if (temporal)
             {
-                fi.flags |= LMXXF_NR_FRAME_FLAG_TEMPORAL;
+                fi.flags |= MZ_NR_FRAME_FLAG_TEMPORAL;
                 fi.motion = in.motion;
                 fi.motion_state = SRV;
                 fi.motion_width = in.motionWidth ? in.motionWidth : in.width;
@@ -398,10 +398,10 @@ int main(int argc, char** argv)
             for (int tries = 0;; ++tries)
             {
                 const int32_t rc = api.PrepareFrame(ctx, &fi, &job);
-                if (rc == LMXXF_NR_OK)
+                if (rc == MZ_NR_OK)
                     break;
                 api.GetLastError(err, sizeof err);
-                if (rc == LMXXF_NR_UNAVAILABLE && tries < 9000 && !strstr(err, "build failed") && !strstr(err, "network off"))
+                if (rc == MZ_NR_UNAVAILABLE && tries < 9000 && !strstr(err, "build failed") && !strstr(err, "network off"))
                 {
                     Sleep(100);
                     continue;
@@ -409,19 +409,19 @@ int main(int argc, char** argv)
                 std::fprintf(stderr, "FAIL: PrepareFrame rc=%d: %s\n", rc, err);
                 return 1;
             }
-            Require(api.RecordInputs(ctx, job.handle, list) == LMXXF_NR_OK, "RecordInputs");
+            Require(api.RecordInputs(ctx, job.handle, list) == MZ_NR_OK, "RecordInputs");
             Check(list->Close(), "close in");
             queue->ExecuteCommandLists(1, l);
-            if (api.EnqueueHip(ctx, job.handle, queue) != LMXXF_NR_OK)
+            if (api.EnqueueNetwork(ctx, job.handle, queue) != MZ_NR_OK)
             {
                 api.GetLastError(err, sizeof err);
-                std::fprintf(stderr, "FAIL: EnqueueHip: %s\n", err);
+                std::fprintf(stderr, "FAIL: EnqueueNetwork: %s\n", err);
                 return 1;
             }
             wait();
             Check(alloc->Reset(), "alloc reset 2");
             Check(list->Reset(alloc, nullptr), "list reset 2");
-            Require(api.RecordOutputs(ctx, job.handle, list) == LMXXF_NR_OK, "RecordOutputs");
+            Require(api.RecordOutputs(ctx, job.handle, list) == MZ_NR_OK, "RecordOutputs");
             result = static_cast<ID3D12Resource*>(job.private_output);
         }
         list->EndQuery(qh, D3D12_QUERY_TYPE_TIMESTAMP, 2);
@@ -453,7 +453,7 @@ int main(int argc, char** argv)
         queue->ExecuteCommandLists(1, l);
         wait();
         if (!sharpen)
-            Require(api.Retire(ctx, job.handle) == LMXXF_NR_OK, "Retire");
+            Require(api.Retire(ctx, job.handle) == MZ_NR_OK, "Retire");
         {
             uint64_t* t = nullptr;
             Check(tsRead->Map(0, nullptr, reinterpret_cast<void**>(&t)), "map ts");

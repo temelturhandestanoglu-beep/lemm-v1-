@@ -1,8 +1,6 @@
 #pragma once
 
-/* MochizukiNrRuntime.dll's own C exports, beside LmxxfNrGetApi (LmxxfNrApi.h, which this header leaves untouched, so
- * the lmxxf runtime and hosts that know only that ABI are unaffected). A host resolves each export with
- * GetProcAddress; a missing one means an older runtime.
+/* Additional Vulkan runtime exports, resolved through GetProcAddress; a missing one means an older runtime.
  *
  * Versioning: every struct starts with struct_size, which the caller sets to the size of the struct it knows. A
  * reader uses a field only when struct_size >= offsetof(field) + sizeof(field), so a shorter struct (an older caller)
@@ -13,7 +11,7 @@
  * sizeof: tail padding (MochizukiNrInfo has 4 bytes after network_dispatches) is where the next field goes, so a
  * newer host must not take it for a field an older runtime wrote.
  *
- * LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK, for this runtime: when the network fails on a frame, the frame's
+ * MZ_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK, for this runtime: when the network fails on a frame, the frame's
  * original colour is passed through to Super Resolution; the output is never zeros. */
 
 #include <stdint.h>
@@ -26,7 +24,7 @@ extern "C"
 /* MochizukiNrGetFeatures bits. ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
  * needs no new session. */
 #define MOCHIZUKI_NR_FEATURE_ANY_QUEUE 1u
-/* RESERVE: PrepareFrame takes LMXXF_NR_FRAME_FLAG_RESERVE. */
+/* RESERVE: PrepareFrame takes MZ_NR_FRAME_FLAG_RESERVE. */
 #define MOCHIZUKI_NR_FEATURE_RESERVE 2u
 /* Lemmylevni: Frame Reuse (after OpenNR 0.7.2's RESERVE took 2). */
 #define MOCHIZUKI_NR_FEATURE_FRAME_REUSE 4u
@@ -46,7 +44,7 @@ extern "C"
 
     /* The model's controls. Every value is sanitised by the runtime: NaN or infinity becomes the default, anything
      * else is clamped to the range given. Detail strength, colour strength, model scale and passes come with each
-     * frame in LmxxfNrFrameInfo. */
+     * frame in MochizukiNrFrameInfo. */
     typedef struct MochizukiNrControls
     {
         uint32_t struct_size;
@@ -82,7 +80,7 @@ extern "C"
         uint32_t preprocess_curve;    /* 0 none, 1 neutral, 2 reinhard, 3 filmic (default), 4 gt, 5 aces, 6 agx */
         float preprocess_contrast;    /* about mid grey, 0.5..2, default 1 */
         float preprocess_saturation;  /* 0.05..2, default 1 */
-        /* With LMXXF_NR_FRAME_FLAG_ANTI_HALO: how far past the first pass's local range a pixel may go, as a
+        /* With MZ_NR_FRAME_FLAG_ANTI_HALO: how far past the first pass's local range a pixel may go, as a
          * fraction of it: 0..0.5, default 0.05 (also for a host whose struct ends before it). */
         float anti_halo_margin;
         /* Below 100% model scale, how the model's result is enlarged to the frame: 0 matched residual (default),
@@ -206,12 +204,12 @@ extern "C"
         float reno_fast_fine_1;
         float reno_fast_fine_2;
         float reno_fast_edit_strength;
-        /* Upstream 0.0.8.3's [Network] OptimizedLayers, for CC_SILVER_AARDWOLD_OPTIMIZED (LMXXF_NR_FRAME_FLAG_INT4): 0
+        /* Upstream 0.0.8.3's [Network] OptimizedLayers, for CC_SILVER_AARDWOLD_OPTIMIZED (MZ_NR_FRAME_FLAG_INT4): 0
          * Quality, 1 Balanced, 2 Performance, 3 Ultra Performance (default, also for a host whose struct ends before
          * it). A change rebuilds the network. */
         uint32_t optimized_layers;
         /* Upstream 0.1.0's [CC_SMALL_FP8_OPTIMIZED] Layers, for CC_SMALL_FP8_OPTIMIZED
-         * (LMXXF_NR_FRAME_FLAG_EXPERIMENTAL): 0 or 1 Quality (default, also for a host whose struct ends before it), 2
+         * (MZ_NR_FRAME_FLAG_EXPERIMENTAL): 0 or 1 Quality (default, also for a host whose struct ends before it), 2
          * Performance, 3 Ultra Performance. A change rebuilds the network. */
         uint32_t small_optimized_layers;
         /* Upstream 0.1.0's [Network] Style Grade Acceleration: 1 (default, also for a host whose struct ends before it)
@@ -266,8 +264,8 @@ extern "C"
         /* The fields end at byte 364; sizeof is 368. */
     } MochizukiNrInfo;
 
-    /* All but GetFeatures return an LmxxfNrStatus. SetControls takes effect on the next PrepareFrame; call it on the
-     * thread that calls PrepareFrame. It never fails the session. */
+    /* All but GetFeatures return an MochizukiNrStatus. SetControls takes effect on the next PrepareFrame; call it on
+     * the thread that calls PrepareFrame. It never fails the session. */
     typedef int32_t (*PFN_MochizukiNrSetControls)(void* context, const MochizukiNrControls* controls);
     typedef int32_t (*PFN_MochizukiNrGetInfo)(void* context, MochizukiNrInfo* info);
     typedef int32_t (*PFN_MochizukiNrGetControlDefaults)(MochizukiNrControls* controls);
@@ -280,7 +278,7 @@ extern "C"
     typedef int32_t (*PFN_MochizukiNrSetExposure)(void* context, float exposure);
     /* Process exit, before the loader shuts down, with no other thread inside the session: ends it like Destroy, with
      * a game queue given 2 s to drain instead of 30. During a network build it does nothing and returns
-     * LMXXF_NR_UNAVAILABLE. */
+     * MZ_NR_UNAVAILABLE. */
     typedef int32_t (*PFN_MochizukiNrDestroyAtExit)(void* context);
 
 #ifdef _WIN32

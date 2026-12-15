@@ -5,7 +5,15 @@ import re
 
 BASE = "93a482092afdccdf755eb90e1071276b0b96eb03"
 LOCK = "tests/lemmylevni2/fg-korunan.txt"
+PROVIDER_REMOVAL = {
+    "OptiScaler/framegen/dlssg/DLSSG_Common.cpp": "90abc88c285e4bd3675e12d31417fcb27bbad931",
+    "OptiScaler/hooks/Streamline_Hooks.cpp": "05f6c28e1b792cb98d146a90a20746ddf7ae4e1a",
+    "OptiScaler/low_latency/input/input_common.cpp": "c177b01dfdd03e0f95819143ec716f7798e70c0c",
+    "OptiScaler/low_latency/input/input_common.h": "6b9fcd6c3d5fca365749396dfda3a50e89b87ee0",
+    "OptiScaler/wrapped/wrapped_swapchain.cpp": "0f8ef7318720b1a30964b65965fa0e2426d96caf",
+}
 APPROVED = {
+    **PROVIDER_REMOVAL,
     "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "78837d1cfdc6f6d680dc1f13851d06fbc26e4ba1",
     "OptiScaler/framegen/xefg/XeFG_Dx12.h": "e9c8f79e2be9093851f2a2d9f8d31f46200bad74",
 
@@ -27,6 +35,8 @@ def rows(lines):
 
 
 def check():
+    if Path("tests/lemmylevni2/provider-removal.txt").read_text().splitlines() != list(PROVIDER_REMOVAL):
+        raise SystemExit("Provider-removal scope changed")
     baseline = rows(git("show", BASE + ":" + LOCK))
     # Only allow the reviewed insertions. Removing them must yield the original files byte for byte.
     for suffix, count in (("h", 2), ("cpp", 4)):
@@ -37,7 +47,7 @@ def check():
         if n != count or stripped != raw:
             raise SystemExit("Unapproved change outside HUD inserts: " + path)
     expected = [[APPROVED.get(path, blob), path] for blob, path in baseline]
-    if len(baseline) != 142 or sum(a != b for a, b in zip(baseline, expected)) != 8:
+    if len(baseline) != 142 or sum(a != b for a, b in zip(baseline, expected)) != 13:
         raise SystemExit("Unexpected protected file set")
     if rows(Path(LOCK).read_text(encoding="utf-8").splitlines()) != expected:
         raise SystemExit("Protection list does not match the approved changes")
@@ -48,7 +58,7 @@ def check():
     changed = git("diff", "--name-only", BASE, "--", *paths)
     if sorted(changed) != sorted(APPROVED):
         raise SystemExit("Unexpected protected file diff")
-    print("All 142 files pinned: 134 original, four Smooth blobs, two view headers and two HUD insertions")
+    print("All 142 files pinned: 129 original, five host removals, four Smooth blobs, two view headers and two HUD insertions")
 
 
 if __name__ == "__main__":

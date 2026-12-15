@@ -1,4 +1,4 @@
-// A stand-in for Streamline's sl.interposer.dll for tests\lmxxf_interposer_wrap.cpp: it passes the caller's
+// A stand-in for Streamline's sl.interposer.dll for tests\mochizuki_interposer_wrap.cpp: it passes the caller's
 // CreateCommandList and CreateCommandList1 on to the device, as the interposer does, or makes a list on a thread of its
 // own, with no caller above. Built without optimisation so the calls stay calls, not jumps.
 #define WIN32_LEAN_AND_MEAN

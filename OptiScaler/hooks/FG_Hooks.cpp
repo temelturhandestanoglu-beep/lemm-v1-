@@ -127,7 +127,6 @@ static bool CheckForFGStatus()
     }
     else if (State::Instance().activeFgOutput == FGOutput::DLSSG && !StreamlineProxy::LoadStreamline())
     {
-        // With the game's DLSS-FG on NeuralHub our DLSSG output stays off anyway, nothing is missing
         if (!State::Instance().gameDlssgNative)
         {
             ImGui::InsertNotification(
@@ -1430,16 +1429,10 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
 
     HRESULT result;
     const auto presentStart = Util::MillisecondsNow();
-    // NeuralHub 0.8.0 as NGX host (its DLSS-FG behind OptiScaler's own Streamline, or the D3D11 bridge): its present
-    // stage, as in wrapped_swapchain.cpp. A present reaching both counts once.
-    if (willPresent)
-        AmdPreSr::NgxPresentBefore(This);
     if (pPresentParameters == nullptr)
         result = o_FGSCPresent(This, SyncInterval, Flags);
     else
         result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
-    if (willPresent)
-        AmdPreSr::NgxPresentAfter(This, result);
 
     if (finalImage)
         MenuOverlayDx::FrameGenerationPresent(true);

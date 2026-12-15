@@ -2,8 +2,6 @@
 .SYNOPSIS
   Stage and zip a complete user package (no NVIDIA / author proprietary files).
   Default product: OptiScaler-0.7.2-opennr, the version in OptiScaler/resource.h.
-  The danielblnc runtime it drives is 0.9.0 (NeuralHub's neuralhub_host.dll; 0.8.0, 0.6.0, 0.5.1, 0.5.0, 0.4.3, 0.4.2, 0.4.1,
-  0.4.0, 0.3.1 and 0.3.0 still accepted), supplied by the user.
   Includes the Mochizuki runtime and its shader bundle. Model weights are supplied by the user.
 
 .EXAMPLE
@@ -180,76 +178,23 @@ $ini = $ini -replace '(?m)^LogLevel=.*$', 'LogLevel=2'
 $ini = [regex]::Replace($ini, '(?ms)(\[FrameGen\].*?^Enabled=)[^\r\n]*', '$1false')
 $ini = [regex]::Replace($ini, '(?ms)^\[DlssNr\].*?(?=^\[|\z)', @"
 [DlssNr]
-; Product $Version - NR slots default 3 (2-5 in-game, 1-5 here).
-; Requires DLSS-NR-on-AMD 0.9.0 (NeuralHub; 0.8.0, 0.6.0, 0.5.1, 0.5.0, 0.4.3, 0.4.2, 0.4.1, 0.4.0, 0.3.1 and
-; 0.3.0 still work; https://github.com/danielblnc/DLSS-NR-on-AMD)
-; as dlssnr_amd_pass1.dll (0.9.0 and 0.8.0, one module, hosted from dlssnr_amd_host\) or dlssnr_amd_pass1-3.dll
-; (Setup finds an installed NeuralHub, copies version.dll or neuralhub_host.dll from the package
-; folder, or takes it out of neuralhub.exe or dlssnr_on_amd_setup.exe).
-; AmdEveryFrame=false keeps the model's temporal history (Ins menu: "Disable temporal
-; stabilization", off by default).
-; AmdGraphicsWait=1 is New wait mode (1-pixel draw of 0.3.1 and later; still testing).
-; Set 0 for Original wait.
-; Unsafe dirty insert stays off (AmdGraphicsUnsafe=0).
+; Product $Version - Mochizuki Vulkan NR.
 Enabled=false
 RunBeforeSR=true
-; danielblnc or mochizuki on the final D3D9, D3D10, D3D11, D3D12, Vulkan or OpenGL image of a game without an
+; Mochizuki on the final D3D9, D3D10, D3D11, D3D12, Vulkan or OpenGL image of a game without an
 ; upscaler, HUD included. Off by default; Vulkan needs it on before the game starts. A 32-bit D3D9, D3D10, D3D11 or
 ; OpenGL game runs this from OptiScaler64\, beside x86\d3d9.dll, x86\dxgi.dll or x86\opengl32.dll (the installer puts
 ; them in place).
 PresentWithoutUpscaler=false
-; NR runtime: daniel (dlssnr_amd_pass1-3.dll and dlssnr_on_amd_weights.bin), lmxxf
-; (LmxxfNrRuntime.dll, lmxxf-modules\, shaders\ and native-game-tiled-assets\) or mochizuki
-; (MochizukiNrRuntime.dll and its dlssnr-amd\ folder). Restart after changing.
-NrBackend=daniel
-; Lemmylevni 2.0: NrBackend=daniel010 runs your own NeuralHub v0.10.0-pre.1 (installed, with an NR model imported)
-; on NR without upscaling only, through OptiScaler\Daniel010. DanielNr* are its settings; [DanielMFG] RuntimePath and
-; DataPath point at it when it is not found by itself.
-DanielNrModel=Auto
-DanielNrQuality=fast
-DanielNrPasses=1
-DanielNrStructure=1
-DanielNrTone=0
+NrBackend=mochizuki
 ; Lemmylevni 2.0: the motion engine of NR without upscaling's guides: 0 FidelityFX Optical Flow (OpenNR's), 1 F5.
 LegacyFlowEngine=0
 LegacyFlowCamera=true
 LegacyFlowEdges=true
 LegacyFlowStillHud=true
 LegacyFlowBackground=true
-; lmxxf: fit a render resolution above 1080p onto the 1080 network. Can hitch at ~2K; off by default.
-LmxxfFitLarge=false
-; lmxxf: each pass reads its own result from the previous frame, moved by the game's motion vectors.
-LmxxfTemporal=true
-; lmxxf with LmxxfTemporal: where the result differs from the previous frame's by less than the
-; threshold (in 1/255), blend it toward that frame, by the strength at no difference. 0 turns it off.
-LmxxfSmoothStrength=0.8
-LmxxfSmoothThreshold=10
-; lmxxf smoothing: blend only the model's change toward the previous frame and pass the game's own
-; picture through as it arrived, so the upscaler keeps its sample detail.
-LmxxfSmoothResidual=false
-; lmxxf: the model's Style, 0 Standard (NVIDIA's default), 1 Natural, 2 Cinematic. A change rebuilds the
-; network, a hitch of a second or two.
-LmxxfStyle=1
-; lmxxf: reuse part of the model's work where the picture has not changed (faster on still scenes,
-; slightly lossy, one pass only).
-LmxxfVitReuse=false
-; lmxxf: run the 1080 tier on 1088 rows instead of 1152, about 4% faster, slightly lossy at the bottom.
-LmxxfCompact1080=false
-; lmxxf: the 71-block model instead of the Small one of NVIDIA's 310.9.16 DLL, which runs at any number of passes
-; when native-game-tiled-assets\small\ is there (about a third faster).
-LmxxfOriginalModel=false
-; lmxxf, three passes: run two and work out the third from them, about a third less time, close to a
-; real third pass. Skin protection (two or three passes): skin-coloured areas keep pass 1's result
-; (by colour, so brown and orange surfaces too).
-LmxxfPassEstimate=true
-LmxxfSkinProtect=false
-; lmxxf: give the model a white point measured from the frame instead of a fixed one, for games that
-; hand very dark linear colour (KCD2 at night) where the model shows grain or a green tint.
-LmxxfAutoExposure=false
-; mochizuki's tuning comes only from its own keys below, never the danielblnc, lmxxf or NVIDIA ones.
 ; Its network always runs inside upstream's RenoDX stage, whose MochizukiReno* settings (RenoDX's own,
 ; its defaults) further down hold the model, pass, resolution, composition, look and encoding controls.
-; MochizukiTemporal=auto follows LmxxfTemporal.
 MochizukiTemporal=true
 MochizukiFrameReuse=false
 MochizukiFrameReuseMode=0
@@ -390,35 +335,9 @@ MochizukiRenoNormReleaseStops=0.5
 MochizukiRenoNormSlewStops=0.02
 MochizukiRenoMVecScaleX=1
 MochizukiRenoMVecScaleY=1
-AmdModelScale=1
-AmdDynamicScale=false
-AmdDynamicTargetFps=60
-AmdEncoding=1
-AmdEffectStrength=1.0
-AmdStyle=0
-AmdToneLift=0
-AmdUseGameExposure=true
-AmdEveryFrame=false
-AmdFixedSeed=true
-AmdSlots=3
-AmdGraphicsWait=1
 AmdGraphicsUnsafe=0
-; One danielblnc job the GPU holds this long (ms) switches NR off; switch it on again to retry. 0 turns it off.
 AmdStallStandDownMs=2000
-AmdNeuralLighting=true
-AmdNeuralLightingStrength=0.5
-; auto: 0 and 2 with an upscaler, 0.8 and 4 on the final image (PresentWithoutUpscaler).
-AmdStabilizerStrength=auto
-AmdStabilizerThreshold=auto
-; RenoDX composition after danielblnc and lmxxf (mochizuki has the RenoDX stage): off by default (RenoIntensity 0-2, RenoGuard
-; 1-8x, RenoColour 0-1, RenoChromaClamp 0.25-2 stops, RenoPedestal takes off the black lift).
-RenoComposition=false
-RenoIntensity=1
-RenoGuard=2
-RenoColour=1
-RenoChromaClamp=1
-RenoPedestal=false
-; Person protection, lmxxf and mochizuki: people keep the first pass with 2+ passes; needs person-model\ (installer).
+; Person protection on the first pass, before Super Resolution.
 ; Model 0 PP-HumanSeg, 1 YOLO11n-seg, 2 YuNet (faces, input 320/384/416/448); strength and detail 0-1.
 NrPersonPartition=false
 NrPersonModel=0
@@ -430,16 +349,7 @@ Passes=1
 LocalTone=0
 LocalStructure=1
 SkinStructure=1
-; Run the model over the frame Ray Reconstruction finished instead of over the upscaler's input.
-; This is the placement FSR-RR needs: its denoise and enlargement are one dispatch, so there is no
-; pre-SR seam to attach to. RRWorkingScale is relative to the finished frame (1.0 = every pixel of
-; it); the AMD runtime does not supersample, so it stops at 1.0.
-; RRPasses applies to the NVIDIA feature chain only -- the AMD backend runs one pass chain from
-; Passes above, one runtime module per pass, capped at three by dlssnr_amd_pass1-3.dll.
-; lmxxf reads Passes too, 1 to 3: its network runs again on its own output, each pass at full cost.
-; On the AMD backend this key alone chooses the placement (Ins menu: "Processing point"):
-; false runs the model before Super Resolution, true after the finished frame. RunBeforeSR above
-; is kept for the NVIDIA backend and is not consulted there.
+; NVIDIA placement. Mochizuki uses MochizukiPlacement.
 ApplyAfterRR=false
 RRWorkingScale=1.0
 RRPasses=1
@@ -506,26 +416,13 @@ if (Test-Path $rtgiSrc) {
     Get-ChildItem -LiteralPath $rtgiSrc -File | Copy-Item -Destination $rtgiDst -Force
 }
 
-# The lmxxf runtime is open source and ships in the package; its weights do not.
-$lmxxfDll = Join-Path $root 'exports/lmxxf-runtime/LmxxfNrRuntime.dll'
-if (!(Test-Path -LiteralPath $lmxxfDll -PathType Leaf)) {
-    throw "Missing $lmxxfDll. Build it with tools\build-lmxxf-runtime.cmd exports\lmxxf-runtime."
-}
-Copy-Item -LiteralPath $lmxxfDll -Destination (Join-Path $stage 'LmxxfNrRuntime.dll') -Force
-Copy-Item -Path (Join-Path $root 'third_party/lmxxf/modules') -Destination (Join-Path $stage 'lmxxf-modules') -Recurse -Force
-# The RX 9060 series' kernels; the runtime picks them by GPU.
-Copy-Item -Path (Join-Path $root 'third_party/lmxxf/modules-gfx1200') -Destination (Join-Path $stage 'lmxxf-modules-gfx1200') -Recurse -Force
-# Top-level *.hlsl only: the runtime compiles its own shader-cache\ on first use.
-New-Item -ItemType Directory -Path (Join-Path $stage 'shaders') -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $root 'third_party/lmxxf/shaders') -Filter '*.hlsl' -File |
-    Copy-Item -Destination (Join-Path $stage 'shaders') -Force
-
 # Package the matching local adapter and shaders. The upstream ASI and its hosts use a different ABI.
 $mz = Join-Path $root 'exports/mochizuki-runtime'
 $mzFiles = @('MochizukiNrRuntime.dll', 'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv')
 foreach ($rel in $mzFiles) {
     if (!(Test-Path -LiteralPath (Join-Path $mz $rel) -PathType Leaf)) { throw "Missing Mochizuki component: $rel" }
 }
+Copy-Item -LiteralPath (Join-Path $root 'Licenses/Kien-MIT.txt') -Destination (Join-Path $stage 'Licenses/Kien-MIT.txt')
 $reuse = @(Get-ChildItem (Join-Path $mz 'dlssnr-amd/shaders/frame-reuse') -Filter '*.spv' -File)
 if ($reuse.Count -ne 32) { throw "Expected 32 Frame Reuse shaders, got $($reuse.Count)" }
 Copy-Item -LiteralPath (Join-Path $mz 'MochizukiNrRuntime.dll') -Destination $stage
@@ -550,16 +447,7 @@ foreach ($pair in @(@('exports/dx9-x86/d3d9.dll', 'd3d9.dll'), @('exports/dxgi-x
     Copy-Item -LiteralPath $from -Destination (Join-Path $x86Dir $pair[1]) -Force
 }
 
-# Lemmylevni 2.0: the Daniel 0.10 copy adapter (tools\build-daniel010-carrier.cmd) beside the other dependencies, the
 # F5 licence and notice, and the Turkish installer and notes (lemmylevni\).
-$carrier = Join-Path $root 'exports/daniel010/amd_fidelityfx_dx12.dll'
-foreach ($f in @($carrier, ($carrier + '.sha256'))) {
-    if (!(Test-Path -LiteralPath $f -PathType Leaf)) { throw "Missing $f. Build it with tools\build-daniel010-carrier.cmd." }
-}
-$carrierDir = Join-Path $stage 'OptiScaler/Daniel010'
-New-Item -ItemType Directory -Force -Path $carrierDir | Out-Null
-Copy-Item -LiteralPath $carrier -Destination $carrierDir -Force
-Copy-Item -LiteralPath ($carrier + '.sha256') -Destination $carrierDir -Force
 Copy-Item -LiteralPath (Join-Path $root 'OptiScaler/legacy_motion/LICENSE') -Destination (Join-Path $stage 'Licenses/F5_LICENSE.txt') -Force
 Copy-Item -LiteralPath (Join-Path $root 'OptiScaler/legacy_motion/NOTICE.txt') -Destination (Join-Path $stage 'Licenses/F5_NOTICE.txt') -Force
 $lemmy = Join-Path $root 'lemmylevni'
@@ -613,15 +501,8 @@ exit /b %EC%
 Copy-Item $readme (Join-Path $stage 'README.md') -Force
 
 # 绊线：这些文件名一旦出现在 stage 里就拒绝打包（含子目录，例如 Agility 误扫入 version.dll）。
-# 原作者 pass（dlssnr_amd_pass*.dll）必须不在包内 —— README 明写「包里没有原作者 pass」。
-# Keep this filename-only and case-insensitive: the same expression validates the
-# staged tree and every entry in the finished archive.
-# version-<ver>.dll is an older author runtime that Setup renamed next to Setup.bat.
-# NeuralHub (0.8.0): neuralhub_host.dll (the runtime), neuralhub_stub.dll, neuralhub.exe and
-# NeuralHub_v*_setup.exe. dlssnr_amd_host\ is what OptiScaler makes in a game folder for 0.8.0
-# (runtime copy, nvngx copy, built weights): nothing under it may ship, whatever its name.
-$forbidden = '(?i)^(nvngx.*\.dll|dlssnr_amd_pass.*\.dll|dlssnr_on_amd_weights\.bin|version(-[0-9.]+)?\.dll|dlssnr_on_amd_setup\.exe|neuralhub_host\.dll|neuralhub_stub\.dll|neuralhub.*\.exe|dlssnr(-small)?\.bin|CC_(SILVER_AARDWOLD|SMALL_FP8)[A-Za-z0-9_]*\.bin)$'
-$forbiddenDir = '(?i)(^|[\\/])dlssnr_amd_host([\\/]|$)'
+$forbidden = '(?i)^(Lmxxf.*|Rdna2NrRuntime.*|nvngx.*\.dll|dlssnr_amd_pass.*\.dll|dlssnr_on_amd_weights\.bin|version(-[0-9.]+)?\.dll|dlssnr_on_amd_setup\.exe|neuralhub_host\.dll|neuralhub_stub\.dll|neuralhub.*\.exe|dlssnr(-small)?\.bin|CC_(SILVER_AARDWOLD|SMALL_FP8)[A-Za-z0-9_]*\.bin)$'
+$forbiddenDir = '(?i)(^|[\\/])(dlssnr_amd_host|Daniel010|DanielMFG|lmxxf-modules[^\\/]*)([\\/]|$)'
 $badAll = Get-ChildItem -LiteralPath $stage -Recurse -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -match $forbidden -or $_.FullName.Substring($stage.Length) -match $forbiddenDir }
 if ($badAll) {

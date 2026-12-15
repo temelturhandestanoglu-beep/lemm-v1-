@@ -609,75 +609,19 @@ bool Config::Reload(std::filesystem::path iniPath)
             DlssNrPass3Style.set_from_config(readUInt("DlssNr", "Pass3Style"));
             DlssNrLocalStructure.set_from_config(readFloat("DlssNr", "LocalStructure"));
             DlssNrLocalTone.set_from_config(readFloat("DlssNr", "LocalTone"));
-            AmdNeuralLighting.set_from_config(readBool("DlssNr", "AmdNeuralLighting"));
-            AmdNeuralLightingStrength.set_from_config(readFloat("DlssNr", "AmdNeuralLightingStrength"));
-            // An INI from before 0.4.8 has AmdColourGrade and no AmdStyle. Its AmdEncoding=2 is the sRGB its package
-            // wrote as the default, read as 0.4.8's Linear, and its colour grade became the network's Style. Saving
-            // writes AmdStyle, so this happens until the settings are first saved.
-            const auto oldGrade = readInt("DlssNr", "AmdColourGrade");
-            const bool before048 = oldGrade.has_value() && !readInt("DlssNr", "AmdStyle").has_value();
-            const auto encoding = readInt("DlssNr", "AmdEncoding");
-            AmdEncoding.set_from_config(before048 && encoding == 2 ? std::optional<int> {} : encoding);
-            AmdEffectStrength.set_from_config(readFloat("DlssNr", "AmdEffectStrength"));
-            AmdStabilizerStrength.set_from_config(readFloat("DlssNr", "AmdStabilizerStrength"));
-            AmdStabilizerThreshold.set_from_config(readFloat("DlssNr", "AmdStabilizerThreshold"));
-            DlssNrRenoComposition.set_from_config(readBool("DlssNr", "RenoComposition"));
-            DlssNrRenoIntensity.set_from_config(readFloat("DlssNr", "RenoIntensity"));
-            DlssNrRenoGuard.set_from_config(readFloat("DlssNr", "RenoGuard"));
-            DlssNrRenoColour.set_from_config(readFloat("DlssNr", "RenoColour"));
-            DlssNrRenoChromaClamp.set_from_config(readFloat("DlssNr", "RenoChromaClamp"));
-            DlssNrRenoPedestal.set_from_config(readBool("DlssNr", "RenoPedestal"));
             NrPersonPartition.set_from_config(readBool("DlssNr", "NrPersonPartition"));
             NrPersonModel.set_from_config(readInt("DlssNr", "NrPersonModel"));
             NrFaceInputSize.set_from_config(readInt("DlssNr", "NrFaceInputSize"));
             NrPersonStrength.set_from_config(readFloat("DlssNr", "NrPersonStrength"));
             NrPersonDetailGain.set_from_config(readFloat("DlssNr", "NrPersonDetailGain"));
             NrPersonDebugMask.set_from_config(readBool("DlssNr", "NrPersonDebugMask"));
-            AmdQuality.set_from_config(readInt("DlssNr", "AmdQuality"));
-            AmdToneCurve.set_from_config(readInt("DlssNr", "AmdToneCurve"));
-            AmdToneLift.set_from_config(readFloat("DlssNr", "AmdToneLift"));
-            AmdUseGameExposure.set_from_config(readBool("DlssNr", "AmdUseGameExposure"));
-            AmdStyle.set_from_config(before048 ? oldGrade : readInt("DlssNr", "AmdStyle"));
-            AmdSlots.set_from_config(readInt("DlssNr", "AmdSlots"));
             AmdNrScale.set_from_config(readFloat("DlssNr", "AmdModelScale"));
-            AmdDynamicScale.set_from_config(readBool("DlssNr", "AmdDynamicScale"));
-            AmdDynamicTargetFps.set_from_config(readInt("DlssNr", "AmdDynamicTargetFps"));
-            AmdEveryFrame.set_from_config(readBool("DlssNr", "AmdEveryFrame"));
-            AmdFixedSeed.set_from_config(readBool("DlssNr", "AmdFixedSeed"));
-            AmdSpinDraw.set_from_config(readInt("DlssNr", "AmdSpinDraw"));
             AmdGraphicsWait.set_from_config(readInt("DlssNr", "AmdGraphicsWait"));
             AmdStallStandDownMs.set_from_config(readInt("DlssNr", "AmdStallStandDownMs"));
-            NrBackend.set_from_config(readString("DlssNr", "NrBackend", true));
-            HostComputeBackend.set_from_config(readString("DlssNr", "HostComputeBackend"));
-            HostZeroCopy.set_from_config(readBool("DlssNr", "HostZeroCopy"));
-            HostFgMultiplier.set_from_config(readString("DlssNr", "HostFgMultiplier"));
-            HostFgPreset.set_from_config(readString("DlssNr", "HostFgPreset"));
-            HostFgQuality.set_from_config(readString("DlssNr", "HostFgQuality"));
-            LmxxfDiagnostic.set_from_config(readString("DlssNr", "LmxxfDiagnostic", true));
-            // true/false only; missing or "auto" => false (do not enable FitLarge by accident).
-            {
-                const auto fitRaw = readString("DlssNr", "LmxxfFitLarge", true);
-                if (!fitRaw.has_value() || fitRaw->empty() || _stricmp(fitRaw->c_str(), "auto") == 0)
-                    LmxxfFitLarge.set_from_config(false);
-                else
-                    LmxxfFitLarge.set_from_config(readBool("DlssNr", "LmxxfFitLarge"));
-            }
-            // Runtime reads DLSS5_FIT_LARGE / flags; keep env aligned with ini so QueryCapabilities matches.
-            {
-                const bool fit = LmxxfFitLarge.value_or_default();
-                _putenv(fit ? "DLSS5_FIT_LARGE=1" : "DLSS5_FIT_LARGE=0");
-            }
-            LmxxfTemporal.set_from_config(readBool("DlssNr", "LmxxfTemporal"));
-            LmxxfSmoothStrength.set_from_config(readFloat("DlssNr", "LmxxfSmoothStrength"));
-            LmxxfSmoothThreshold.set_from_config(readFloat("DlssNr", "LmxxfSmoothThreshold"));
-            LmxxfSmoothResidual.set_from_config(readBool("DlssNr", "LmxxfSmoothResidual"));
-            LmxxfStyle.set_from_config(readUInt("DlssNr", "LmxxfStyle"));
-            LmxxfVitReuse.set_from_config(readBool("DlssNr", "LmxxfVitReuse"));
-            LmxxfCompact1080.set_from_config(readBool("DlssNr", "LmxxfCompact1080"));
-            LmxxfOriginalModel.set_from_config(readBool("DlssNr", "LmxxfOriginalModel"));
-            LmxxfPassEstimate.set_from_config(readBool("DlssNr", "LmxxfPassEstimate"));
-            LmxxfSkinProtect.set_from_config(readBool("DlssNr", "LmxxfSkinProtect"));
-            LmxxfAutoExposure.set_from_config(readBool("DlssNr", "LmxxfAutoExposure"));
+            const auto nrSelection = readString("DlssNr", "NrBackend", true).value_or("mochizuki");
+            NrBackend.set_from_config(std::string(
+                _stricmp(nrSelection.c_str(), "off") == 0 || _stricmp(nrSelection.c_str(), "none") == 0 ? "off"
+                                                                                                        : "mochizuki"));
             MochizukiTemporal.set_from_config(readBool("DlssNr", "MochizukiTemporal"));
             MochizukiHistoryStrength.set_from_config(readFloat("DlssNr", "MochizukiHistoryStrength"));
             MochizukiStabilizerStrength.set_from_config(readFloat("DlssNr", "MochizukiStabilizerStrength"));
@@ -698,13 +642,6 @@ bool Config::Reload(std::filesystem::path iniPath)
             LegacyFlowEdges.set_from_config(readBool("DlssNr", "LegacyFlowEdges"));
             LegacyFlowStillHud.set_from_config(readBool("DlssNr", "LegacyFlowStillHud"));
             LegacyFlowBackground.set_from_config(readBool("DlssNr", "LegacyFlowBackground"));
-            DanielMfgRuntimePath.set_from_config(readWString("DanielMFG", "RuntimePath"));
-            DanielMfgDataPath.set_from_config(readWString("DanielMFG", "DataPath"));
-            DanielNrModel.set_from_config(readString("DlssNr", "DanielNrModel"));
-            DanielNrPasses.set_from_config(readUInt("DlssNr", "DanielNrPasses"));
-            DanielNrQuality.set_from_config(readString("DlssNr", "DanielNrQuality", true));
-            DanielNrStructure.set_from_config(readFloat("DlssNr", "DanielNrStructure"));
-            DanielNrTone.set_from_config(readFloat("DlssNr", "DanielNrTone"));
             NrFoveationCentreWidth.set_from_config(readFloat("DlssNr", "FoveationCentreWidth"));
             NrFoveationCentreHeight.set_from_config(readFloat("DlssNr", "FoveationCentreHeight"));
             NrFoveationFalloff.set_from_config(readFloat("DlssNr", "FoveationFalloff"));
@@ -1253,19 +1190,8 @@ bool Config::Reload(std::filesystem::path iniPath)
             // Enable HAGS when DLSS-G will be used
             if (!SpoofHAGS.has_value())
             {
-                // The library folder as the INI names it: Config::Instance() is still being constructed here.
-                std::filesystem::path library(readWString("Libraries", "OptiDllPath").value_or(L"OptiScaler"));
-                if (library.is_relative())
-                    library = Util::DllPath().parent_path() / library;
-                const auto nr = NrBackend.value_or_default();
-                const bool danielNr =
-                    nr.empty() || _stricmp(nr.c_str(), "auto") == 0 || _stricmp(nr.c_str(), "daniel") == 0;
-                const auto output = FGOutput.value_for_config_ignore_default();
-                const bool neuralHubFg = DlssNr::AmdBridge::NeuralHubFgInstalled(
-                    library, HostComputeBackend.value_or_default(), output == FGOutput::DLSSG,
-                    output.has_value() && *output != FGOutput::DLSSG && *output != FGOutput::NoFG, danielNr);
                 SpoofHAGS.set_volatile_value(FGInput.value_or_default() == FGInput::NvngxFG ||
-                                             FGInput.value_or_default() == FGInput::DLSSG || neuralHubFg);
+                                             FGInput.value_or_default() == FGInput::DLSSG);
             }
         }
 
@@ -2024,26 +1950,6 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "LocalStructure",
                      GetFloatValue(Instance()->DlssNrLocalStructure.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LocalTone", GetFloatValue(Instance()->DlssNrLocalTone.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdNeuralLighting",
-                     GetBoolValue(Instance()->AmdNeuralLighting.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdNeuralLightingStrength",
-                     GetFloatValue(Instance()->AmdNeuralLightingStrength.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdEncoding", GetIntValue(Instance()->AmdEncoding.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdEffectStrength",
-                     GetFloatValue(Instance()->AmdEffectStrength.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdStabilizerStrength",
-                     GetFloatValue(Instance()->AmdStabilizerStrength.value_for_config_ignore_default()).c_str());
-        ini.SetValue("DlssNr", "AmdStabilizerThreshold",
-                     GetFloatValue(Instance()->AmdStabilizerThreshold.value_for_config_ignore_default()).c_str());
-        ini.SetValue("DlssNr", "RenoComposition",
-                     GetBoolValue(Instance()->DlssNrRenoComposition.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "RenoIntensity",
-                     GetFloatValue(Instance()->DlssNrRenoIntensity.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "RenoGuard", GetFloatValue(Instance()->DlssNrRenoGuard.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "RenoColour", GetFloatValue(Instance()->DlssNrRenoColour.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "RenoChromaClamp",
-                     GetFloatValue(Instance()->DlssNrRenoChromaClamp.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "RenoPedestal", GetBoolValue(Instance()->DlssNrRenoPedestal.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrPersonPartition",
                      GetBoolValue(Instance()->NrPersonPartition.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrPersonModel", GetIntValue(Instance()->NrPersonModel.value_for_config()).c_str());
@@ -2054,53 +1960,11 @@ bool Config::SaveIni()
                      GetFloatValue(Instance()->NrPersonDetailGain.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrPersonDebugMask",
                      GetBoolValue(Instance()->NrPersonDebugMask.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdQuality", GetIntValue(Instance()->AmdQuality.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdToneCurve", GetIntValue(Instance()->AmdToneCurve.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdToneLift", GetFloatValue(Instance()->AmdToneLift.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdUseGameExposure",
-                     GetBoolValue(Instance()->AmdUseGameExposure.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdStyle", GetIntValue(Instance()->AmdStyle.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdSlots", GetIntValue(Instance()->AmdSlots.value_for_config()).c_str());
         ini.SetValue("DlssNr", "AmdModelScale", GetFloatValue(Instance()->AmdNrScale.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdDynamicScale", GetBoolValue(Instance()->AmdDynamicScale.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdDynamicTargetFps",
-                     GetIntValue(Instance()->AmdDynamicTargetFps.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdEveryFrame", GetBoolValue(Instance()->AmdEveryFrame.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdFixedSeed", GetBoolValue(Instance()->AmdFixedSeed.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "AmdSpinDraw", GetIntValue(Instance()->AmdSpinDraw.value_for_config()).c_str());
         ini.SetValue("DlssNr", "AmdGraphicsWait", GetIntValue(Instance()->AmdGraphicsWait.value_for_config()).c_str());
         ini.SetValue("DlssNr", "AmdStallStandDownMs",
                      GetIntValue(Instance()->AmdStallStandDownMs.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "NrBackend", Instance()->NrBackend.value_for_config().value_or("auto").c_str());
-        ini.SetValue("DlssNr", "HostComputeBackend",
-                     Instance()->HostComputeBackend.value_for_config().value_or("auto").c_str());
-        ini.SetValue("DlssNr", "HostZeroCopy", GetBoolValue(Instance()->HostZeroCopy.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "HostFgMultiplier",
-                     Instance()->HostFgMultiplier.value_for_config().value_or("auto").c_str());
-        ini.SetValue("DlssNr", "HostFgPreset", Instance()->HostFgPreset.value_for_config().value_or("auto").c_str());
-        ini.SetValue("DlssNr", "HostFgQuality", Instance()->HostFgQuality.value_for_config().value_or("auto").c_str());
-        ini.SetValue("DlssNr", "LmxxfDiagnostic",
-                     Instance()->LmxxfDiagnostic.value_for_config().value_or("auto").c_str());
-        ini.SetValue("DlssNr", "LmxxfFitLarge", GetBoolValue(Instance()->LmxxfFitLarge.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfTemporal", GetBoolValue(Instance()->LmxxfTemporal.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfSmoothStrength",
-                     GetFloatValue(Instance()->LmxxfSmoothStrength.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfSmoothThreshold",
-                     GetFloatValue(Instance()->LmxxfSmoothThreshold.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfSmoothResidual",
-                     GetBoolValue(Instance()->LmxxfSmoothResidual.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfStyle", GetIntValue(Instance()->LmxxfStyle.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfVitReuse", GetBoolValue(Instance()->LmxxfVitReuse.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfCompact1080",
-                     GetBoolValue(Instance()->LmxxfCompact1080.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfOriginalModel",
-                     GetBoolValue(Instance()->LmxxfOriginalModel.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfPassEstimate",
-                     GetBoolValue(Instance()->LmxxfPassEstimate.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfSkinProtect",
-                     GetBoolValue(Instance()->LmxxfSkinProtect.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LmxxfAutoExposure",
-                     GetBoolValue(Instance()->LmxxfAutoExposure.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrBackend", Instance()->NrBackend.value_or_default().c_str());
         ini.SetValue("DlssNr", "MochizukiTemporal",
                      GetBoolValue(Instance()->MochizukiTemporal.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiHistoryStrength",
@@ -2135,17 +1999,6 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->LegacyFlowStillHud.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowBackground",
                      GetBoolValue(Instance()->LegacyFlowBackground.value_for_config()).c_str());
-        ini.SetValue("DanielMFG", "RuntimePath",
-                     wstring_to_string(Instance()->DanielMfgRuntimePath.value_for_config_or(L"")).c_str());
-        ini.SetValue("DanielMFG", "DataPath",
-                     wstring_to_string(Instance()->DanielMfgDataPath.value_for_config_or(L"")).c_str());
-        ini.SetValue("DlssNr", "DanielNrModel", Instance()->DanielNrModel.value_for_config().value_or("Auto").c_str());
-        ini.SetValue("DlssNr", "DanielNrPasses", GetIntValue(Instance()->DanielNrPasses.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "DanielNrQuality",
-                     Instance()->DanielNrQuality.value_for_config().value_or("fast").c_str());
-        ini.SetValue("DlssNr", "DanielNrStructure",
-                     GetFloatValue(Instance()->DanielNrStructure.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "DanielNrTone", GetFloatValue(Instance()->DanielNrTone.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationCentreWidth",
                      GetFloatValue(Instance()->NrFoveationCentreWidth.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationCentreHeight",

@@ -116,9 +116,11 @@ def check_vcxproj(root):
               'legacy_motion\\motion\\SceneCut_Dx12.cpp', 'legacy_motion\\motion\\TrustMask_Dx12.cpp']:
         if f'<ClCompile Include="{f}"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>' not in text:
             return f'{f} not built without the precompiled header'
-    for f in ['Backend.cpp', 'HostScope.cpp', 'Runtime.cpp']:
-        if f'<ClCompile Include="dlssnr\\daniel010\\{f}" />' not in text:
-            return f'daniel010\\{f} not built'
+    for f in ['dlssnr\\backend\\MochizukiBackend.cpp', 'dlssnr\\backend\\Selector.cpp']:
+        if f'<ClCompile Include="{f}" />' not in text:
+            return f'{f} not built'
+    if re.search(r'(?i)lmxxf|daniel|neuralhub|AmdPreSr\.cpp', text):
+        return 'a retired engine remains in the build'
     return None
 
 
@@ -144,10 +146,10 @@ def check_present_wiring(root):
         return 'PresentExperimental.h missing'
     need = ['RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);',
             '(sceneCut || flowJustValid || (neural && !lastNeural) || gridChanged)',
-            'else if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel010)',
-            'daniel010 = std::make_unique<Daniel010::Backend>(device.Get(), queue.Get());',
-            'result = daniel010->Record(cmd.Get(), in);',
-            'const bool record = neural && (backend || mochizuki || daniel010) && !failed && !busy;']
+            'std::make_unique<DlssNr::Backend::MochizukiBackend>',
+            'result = mochizuki->Record(cmd.Get(), in, settings);',
+            'mochizuki->SubmitOwnLists(',
+            'const bool record = neural && mochizuki;']
     for n in need:
         if n not in text:
             return 'missing: ' + n
@@ -181,64 +183,55 @@ def check_legacy_frame_reuse(root):
 
 
 def check_upscaler_guard(root):
-    text = read(root, 'OptiScaler/dlssnr/amd/AmdBridge.cpp')
-    if text is None:
-        return 'AmdBridge.cpp missing'
-    if text.count('active == DlssNr::Backend::Kind::Daniel010') != 2:
-        return 'the upscaler path and OpenNR\'s NeuralHub host must both stand aside for daniel010'
+    text = read(root, 'OptiScaler/dlssnr/amd/AmdBridge.cpp') or ''
     sel = read(root, 'OptiScaler/dlssnr/backend/Selector.cpp') or ''
-    if 'kind == Kind::Daniel || kind == Kind::Mochizuki || kind == Kind::Daniel010' not in sel:
-        return 'PresentRuntimeSupported does not include daniel010'
-    return None
+    if 'MochizukiNrRuntime.dll' not in text or 'new DlssNr::Backend::MochizukiBackend' not in text:
+        return 'upscaler path lost Mochizuki'
+    if 'ActiveKindFromConfig() == Kind::Mochizuki || openNrRr' not in sel:
+        return 'OpenRR must keep its submission hooks even if NR is off'
 
 
 def check_hooks(root):
-    kernel = read(root, 'OptiScaler/hooks/Kernel_Hooks.cpp') or ''
-    if kernel.count('Daniel010::IsHostCaller(_ReturnAddress())') < 4 or 'starts_with("NVSDK_NGX_")' not in kernel:
-        return 'kernel hooks do not route NGX lookups on the NeuralHub host'
-    load = read(root, 'OptiScaler/hooks/LibraryLoad_Hooks.cpp') or ''
-    m = re.search(r'LoadLibraryCheckW\(std::wstring libName, LPCWSTR lpLibFullPath\)\s*\{(.*?)auto libNameA', load, re.S)
-    if not m or 'Daniel010::IsNrCarrierLoad(libName)' not in m.group(1):
-        return 'the carrier load is not exempted before any other library check'
-    return None
+    base = root / 'OptiScaler'
+    if not (base / 'hooks/Kernel_Hooks.cpp').exists():
+        return 'hook sources missing'
+    for p in base.rglob('*'):
+        if p.suffix not in ('.h', '.cpp', '.inl', '.inc') or 'include' in p.parts:
+            continue
+        if re.search(r'(?i)daniel010|danielblnc|neuralhub|lmxxf|dlssnr_amd_|Rdna2NrRuntime|hexneural',
+                     p.read_text(encoding='utf-8', errors='replace')):
+            return f'retired engine reference in {p}'
 
 
 def check_backend_proof(root):
-    text = read(root, 'OptiScaler/dlssnr/daniel010/Backend.cpp')
-    if text is None:
-        return 'Backend.cpp missing'
-    if '!o.sourceSubstituted || !IsHostCaller(reinterpret_cast<const void*>(o.dispatchCaller))' not in text:
-        return 'NR is shown without the host\'s substitution being seen'
-    if 'o.frameCookie != cookie' not in text or '!o.copyRecorded' not in text:
-        return 'the carrier observation is not checked'
-    # Record holds the backend's own mutex: a member Status()/Failed() call there would lock it again and hang the game.
-    m = re.search(r'ID3D12Resource\* Backend::Record\((.*?)\n(?:void|bool|std::string) Backend::', text, re.S)
-    if not m:
-        return 'Backend::Record not found'
-    if re.search(r'(?<!Daniel010::)(?<!\.)(?<!->)\b(Status|Failed)\(\)', m.group(1)):
-        return 'Backend::Record calls a member that takes the mutex it already holds'
-    runtime = read(root, 'OptiScaler/dlssnr/daniel010/Runtime.cpp') or ''
-    for n in ['hostBytes != kHostSize', 'host.Open(hostPath, hostBytes, kHostSha256)', 'VerifyCarrier(carrier, CarrierPath())',
-              'model.Open(modelPath, modelBytes, binding->nr.sha256)', 'Scope::Install(pinned, carrierModule']:
-        if n not in runtime:
-            return 'Runtime.cpp: missing ' + n
-    if runtime.find('Scope::Install(pinned') > runtime.find('Contract::Bootstrap(api, s.args)'):
-        return 'HostStart runs before the import scope is installed'
-    return None
+    prefix = 'OptiScaler/dlssnr/backend/'
+    host = read(root, prefix + 'MochizukiBackend.cpp') or ''
+    runtime = read(root, prefix + 'mochizuki_runtime/MochizukiNrRuntime.cpp') or ''
+    if 'directory / L"MochizukiNrRuntime.dll"' not in host or '"MochizukiNrGetApi"' not in host:
+        return 'host does not load the paired Vulkan runtime'
+    if 'int32_t MochizukiNrGetApi(' not in runtime:
+        return 'runtime export missing'
+    if not all(token in host for token in ['MochizukiTemporal', 'MochizukiRdna2Int8', 'MochizukiAco',
+                                            'MOCHIZUKI_NR_FEATURE_FRAME_REUSE', 'MochizukiNrDestroyAtExit']):
+        return 'missing runtime controls or lifecycle'
+    for p in ['third_party/lmxxf', 'OptiScaler/dlssnr/daniel010', prefix + 'lmxxf_runtime']:
+        if (root / p).exists():
+            return 'retired source remains: ' + p
 
 
 def check_package(root):
     text = read(root, 'tools/PACKAGE_RELEASE.ps1')
     if text is None:
         return 'PACKAGE_RELEASE.ps1 missing'
-    for n in ["'exports/daniel010/amd_fidelityfx_dx12.dll'", "'OptiScaler/Daniel010'", 'F5_LICENSE.txt',
-              "'KUR.bat', 'Kur.ps1', 'KALDIR.bat', 'Kaldir.ps1', 'OKU.md'", 'DanielNrModel=Auto', 'LegacyFlowEngine=0',
-              'neuralhub_host\\.dll|neuralhub_stub\\.dll|neuralhub.*\\.exe']:
+    for n in ['MochizukiNrRuntime.dll', 'F5_LICENSE.txt', 'NrBackend=mochizuki', 'LegacyFlowEngine=0',
+              "'KUR.bat', 'Kur.ps1', 'KALDIR.bat', 'Kaldir.ps1', 'OKU.md'"]:
         if n not in text:
             return 'PACKAGE_RELEASE.ps1: missing ' + n
-    carrier = read(root, 'tools/build-daniel010-carrier.cmd') or ''
-    if 'DanielNrFfxIdentity.cpp' not in carrier or '.sha256' not in carrier:
-        return 'carrier build script missing'
+    if re.search(r'(?im)^(?!\$forbidden).*?(lmxxf|daniel|neuralhub)', text):
+        return 'removed provider still in packaging'
+    wf = read(root, '.github/workflows/lemmylevni-2.yml') or ''
+    if 'build-mochizuki-runtime.cmd' not in wf or re.search('(?i)lmxxf|daniel', wf):
+        return 'wrong runtime in CI'
     return None
 
 
@@ -255,7 +248,7 @@ def check_installer(root):
             return f'{name} copies NeuralHub files'
     kur = (root / 'lemmylevni' / 'Kur.ps1').read_text(encoding='utf-8-sig')
     for n in ["Lemmylevni-yedek-$tarih", 'Lemmylevni-kurulum.txt', "OptiScaler64", "'x86\\OptiScalerDx9Host.exe'",
-              "@('daniel010', 'mochizuki')", "NrBackend = $secim", '15724544', '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89']:
+              "NrBackend = $secim", "return 'mochizuki'", "return 'off'"]:
         if n not in kur:
             return 'Kur.ps1: missing ' + n
     for bat in ['KUR.bat', 'KALDIR.bat']:
@@ -270,8 +263,7 @@ def check_menu_turkish(root):
     menu = read(root, 'OptiScaler/dlssnr/DlssNr_Menu.cpp')
     if tr is None or menu is None:
         return 'menu sources missing'
-    for key in ['"Motion engine"', '"F5 camera model"', '"Daniel model"', '"Daniel quality"', '"Daniel passes"',
-                '"Daniel 0.10 (NeuralHub v0.10.0-pre.1)"']:
+    for key in ['"Motion engine"', '"F5 camera model"', '"Enable NR"']:
         if key not in menu:
             return 'menu: missing ' + key
         if '{ ' + key + ', ' not in tr:
@@ -286,17 +278,17 @@ def check_menu_turkish(root):
 def check_config(root):
     h = read(root, 'OptiScaler/Config.h') or ''
     cpp = read(root, 'OptiScaler/Config.cpp') or ''
-    for name, default in [('LegacyFlowEngine', '{ 0 }'), ('DanielNrModel', '{ "Auto" }'), ('DanielNrPasses', '{ 1 }')]:
+    for name, default in [('LegacyFlowEngine', '{ 0 }'), ('NrBackend', '{ "mochizuki" }'), ('MochizukiTemporal', '{ true }')]:
         if not re.search(re.escape(name) + r'\s*' + re.escape(default), h):
             return f'Config.h: {name} default is not {default}'
-    for key in ['"LegacyFlowEngine"', '"LegacyFlowCamera"', '"DanielNrQuality"', '"RuntimePath"', '"DataPath"']:
+    for key in ['"LegacyFlowEngine"', '"LegacyFlowCamera"', '"MochizukiTemporal"', '"NrBackend"']:
         if cpp.count(key) < 2:
             return f'Config.cpp: {key} not both read and saved'
     return None
 
 
 def check_fg_preserved(root):
-    """Frame generation is exactly OpenNR v0.7.2-opennr's and F5 is 2.0.2 with the approved Smooth fix (fg-korunan.txt)."""
+    """Pin every file including the five shared files affected by removing the host."""
     manifest = HERE / 'fg-korunan.txt'
     rows = [l.split(' ', 1) for l in manifest.read_text(encoding='utf-8').splitlines() if l and not l.startswith('#')]
     if len(rows) < 100:

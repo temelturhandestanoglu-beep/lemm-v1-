@@ -103,12 +103,10 @@ void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)
     options.numFramesToGenerate = _framesToInterpolate;
     options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
 
-    // Dynamic MFG only where it is served: NeuralHub's DLSS-FG generated nothing once Streamline was asked for eDynamic
     // (The Sims 4: every feature after the switch released after 0 evaluates).
     if (config->FGDLSSGForceDMFG.value_or_default())
     {
-        const bool neuralHubFg = DlssNr::AmdBridge::NeuralHubFgInstalled();
-        if (_supportsDMFG && !neuralHubFg)
+        if (_supportsDMFG)
         {
             options.mode = sl::DLSSGMode::eDynamic;
             options.dynamicTargetFrameRate = config->FGDLSSGFramerateTargetDMFG.value_or_default();
@@ -119,8 +117,7 @@ void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)
             if (!reported)
             {
                 reported = true;
-                LOG_WARN("Dynamic MFG asked for, but {}: fixed multiplier instead",
-                         neuralHubFg ? "NeuralHub's DLSS-FG does not serve it" : "Streamline reports it unsupported");
+                LOG_WARN("Streamline reports Dynamic MFG unsupported, using a fixed multiplier");
             }
         }
     }

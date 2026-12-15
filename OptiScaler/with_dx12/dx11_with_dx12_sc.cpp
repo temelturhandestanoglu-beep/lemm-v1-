@@ -526,7 +526,6 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     const bool neural = Config::Instance()->DlssNrEnabled.value_or_default();
     // Entered with NR and frame generation both off as well: EvaluateState below is what turns XeFG off (as on D3D12),
     // and skipping it left XeFG generating, and the pacing hooks on, after Active was unticked.
-    // The DLSSG output (OptiScaler's own Streamline; NeuralHub's DLSS-FG on AMD) takes the same guides as XeFG.
     const bool dlssg = State::Instance().activeFgOutput == FGOutput::DLSSG;
     // OpenFG on FSR FG's swapchain with [FrameGen] OpenFGFinalImage: its own switch, FFX and OpenFG pace it
     const bool openFg = State::Instance().activeFgOutput == FGOutput::FSRFG && State::Instance().openFgActive &&

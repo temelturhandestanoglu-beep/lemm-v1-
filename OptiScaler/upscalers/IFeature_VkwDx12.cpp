@@ -1661,8 +1661,8 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
     submission.copyBackCommandBuffer = b.VulkanCopyCommandBuffer[frame];
     submission.barrierCommandBuffer = b.VulkanBarrierCommandBuffer[frame];
 
-    // lmxxf's HIP waits on the CPU, inside ExecuteCommandLists, for the half of the list before NR, which waits on the
-    // GPU for the Vulkan copies: queued now, before the game has submitted them, that wait never ends. With those
+    // mochizuki's HIP waits on the CPU, inside ExecuteCommandLists, for the half of the list before NR, which waits on
+    // the GPU for the Vulkan copies: queued now, before the game has submitted them, that wait never ends. With those
     // runtimes the D3D12 work goes to the queue once the game's submit is made (Settled).
     auto& deferred = deferredSubmit[frame];
     if (deferSubmit)
@@ -1972,7 +1972,7 @@ HRESULT IFeature_VkwDx12::CreateDx12Device()
         }
     }
 
-    // lmxxf and mochizuki run inside this frame's submission, before Super Resolution (the D3D12 seam's evaluate cut).
+    // mochizuki run inside this frame's submission, before Super Resolution (the D3D12 seam's evaluate cut).
     // A Vulkan game reaches the upscaler through these lists on OptiScaler's own D3D12 device, which the game's device
     // hooks never see, so they are made as proxies and their queue gets the submission hook, as the D3D11 bridge does.
     // Without the hook they stay plain lists: the upscaler still runs and those two runtimes stay off.
@@ -1985,13 +1985,9 @@ HRESULT IFeature_VkwDx12::CreateDx12Device()
         LOG_INFO("VkwDx12 same-frame NR: submission hook {}", proxied ? "ready, lists proxied" : "failed, plain lists");
     }
 
-    // danielblnc and the NeuralHub host wait on the CPU too, inside ExecuteCommandLists, when NR and DLSS-SR share
-    // the list: NR has to finish before DLSS-SR is woken, and NR's capture sits behind the wait for the Vulkan copies.
-    // Executed at evaluate time, before the game's submit, every frame ran into the host's 200 ms watchdog (RDR2,
-    // DLSS w/Dx12 at ~1 fps). So with any AMD runtime the work is queued after the game's submit (Settled).
-    deferSubmit = proxied || DlssNr::AmdBridge::HasFiles() || State::Instance().NeuralHubArmOk;
+    deferSubmit = proxied || DlssNr::AmdBridge::HasFiles();
     if (deferSubmit && !proxied)
-        LOG_INFO("VkwDx12: D3D12 work queued after the game's submit (AMD NR runtime / NeuralHub host on plain lists)");
+        LOG_INFO("VkwDx12: D3D12 work queued after the game's submit (AMD NR runtime on plain lists)");
 
     for (size_t i = 0; i < VKDX12_BUFFER_COUNT; i++)
     {

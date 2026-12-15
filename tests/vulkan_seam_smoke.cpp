@@ -612,7 +612,6 @@ int Run(const std::string& label)
     checkpoints.push_back(Sample());
 
     // 2: a quality change, the feature made again at another render size. mochizuki builds a network for the new size
-    // and frames pass through meanwhile; danielblnc and lmxxf keep the larger frame's model and go on answering.
     const std::string beforeChange = ReadLog();
     const size_t answered = Count(beforeChange, "NR answers again");
     const size_t passed = Count(beforeChange, "frames pass through");
@@ -647,8 +646,7 @@ int Run(const std::string& label)
               "the Vulkan seam stayed out of the w/Dx12 upscaler (no NR twice)");
         Check(log.find("DLSS-NR: the Vulkan bridge reached the hand-off") != std::string::npos,
               "the w/Dx12 upscaler reached the D3D12 seam");
-        Check(log.find("NrBackend=daniel runs") != std::string::npos ||
-                  log.find("VkwDx12 same-frame NR: submission hook ready, lists proxied") != std::string::npos,
+        Check(log.find("VkwDx12 same-frame NR: submission hook ready, lists proxied") != std::string::npos,
               "lmxxf and mochizuki get proxied lists in the w/Dx12 upscaler");
         Check(log.find("Aborting Vulkan w/Dx12 submit transaction: unsupported") == std::string::npos,
               "every submit was split");
@@ -663,26 +661,6 @@ int Run(const std::string& label)
               "the twice-recorded command buffer's transaction was released");
         Check(log.find("Aborting Vulkan w/Dx12 submit transaction: unsupported") == std::string::npos,
               "every submit was split");
-    }
-    // VulkanUpscaler=dlss_12 or dlss with danielblnc 0.8.0: DLSS-SR is served by the NeuralHub host on D3D12. Native
-    // Vulkan DLSS is routed to w/Dx12, the host is armed for it, and its jobs never wait on a submit that comes later.
-    char upscalerName[32] {};
-    GetEnvironmentVariableA("UPSCALER", upscalerName, sizeof(upscalerName));
-    if (std::string(upscalerName).rfind("dlss", 0) == 0)
-    {
-        std::ifstream hostFile("dlssnr_amd_host/dlssnr_on_amd.log", std::ios::binary);
-        const std::string host(std::istreambuf_iterator<char>(hostFile), {});
-        if (std::string(upscalerName) == "dlss")
-            Check(log.find("DLSS on Vulkan runs w/Dx12") != std::string::npos, "native Vulkan DLSS went to w/Dx12");
-        Check(log.find("_CreateFeature result: NVSDK_NGX_Result_Success") != std::string::npos &&
-                  log.find("Falling back") == std::string::npos && log.find("init failed") == std::string::npos,
-              "DLSS w/Dx12 created through the NeuralHub host, no fallback");
-        Check(log.find("VkwDx12: D3D12 work queued after the game's submit") != std::string::npos ||
-                  log.find("lists proxied") != std::string::npos,
-              "the w/Dx12 D3D12 work waits for the game's submit");
-        Check(host.find("evaluates now done by DLSS-SR") != std::string::npos, "the host ran DLSS-SR");
-        Check(host.find("host watchdog: job") == std::string::npos && host.find("capture never landed") == std::string::npos,
-              ("no host job outlived its budget (" + std::to_string(Count(host, "host watchdog: job")) + " fired)").c_str());
     }
 
     // The game's copy after its evaluate saw an upscaled frame (it ran after the upscaler, not before).

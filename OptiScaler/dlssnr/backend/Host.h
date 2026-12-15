@@ -4,8 +4,6 @@
 
 namespace DlssNr::Backend
 {
-// Methods AmdBridge already calls on the live Daniel host. New ABI fields for lmxxf
-// are not added here; this increment only isolates the call sites.
 class Host
 {
   public:

@@ -112,7 +112,7 @@ def literals(src):
 
 # Literals that match on status text or that the code draws unchanged.
 NOT_KEYS = {"ON {}x", "OpenNR v", "RDNA3 network off: ", "RDNA2 network off: ", " (NO NR)", " (Game DLSS-FG x{})", "Not on the ",
-            "Pass ", "NR ", ", ACO", "es", "aco", "dlssnr-amd", "libxess", "daniel", "danielblnc", "lmxxf", "mochizuki",
+            "Pass ", "NR ", ", ACO", "es", "aco", "dlssnr-amd", "libxess", "mochizuki",
             # INI values, folders and ID suffixes
             "accent", "bg", "auto", "denoised", "display", "exact", "experimental", "legacy", "new", "optimized",
             "output", "present", "records", "shaders", "vulkan"}
@@ -197,7 +197,7 @@ def write_table(lang, table):
 
 NARROW = re.compile(r"%(?!%)[-+#0]*\d*(?:\.\d+)?[hlzjtLI]*[diouxXeEfFgGaAcsSpn]")
 SPACED = re.compile(r"%(?!%)[-+#0 ]*\d*(?:\.\d+)?[hlzjtLI]*[diouxXeEfFgGaAcsSpn]")
-TERMS = ["OptiScaler", "FSR", "DLSS", "XeSS", "XeFG", "OpenRR", "mochizuki", "lmxxf", "danielblnc", "HUDless",
+TERMS = ["OptiScaler", "FSR", "DLSS", "XeSS", "XeFG", "OpenRR", "mochizuki", "HUDless",
          "Streamline", "Reflex", "NVIDIA", "Nvidia", "AMD", "Intel", "Vulkan", "D3D12", "D3D11", "HDR", "VRAM", "RTSS",
          "OptiScaler.ini", "ReShade", "NGX", "Hudfix", "WrongGPU", "Anti-Lag", "AntiLag", "XeLL", "LatencyFlex", "NRLive"]
 

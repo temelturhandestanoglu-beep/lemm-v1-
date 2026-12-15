@@ -977,16 +977,7 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
 
     for (auto opt : options)
     {
-        // Check if GPU is capable of a given backend; the AmdPreSr NeuralHub host makes DLSS-SR/DLSS-RR a live
-        // provider on an AMD GPU once armed. On Vulkan and D3D11 it is armed when a DLSS feature is made, so an
-        // installed host is enough, and it serves D3D12 only: DLSS is offered there as DLSS w/Dx12 alone. On D3D12 a
-        // host left out beside another NR runtime is loaded when DLSS is picked.
-        const bool bridgedHost = api == API::Vulkan || api == API::DX11;
-        if ((opt == Upscaler::DLSS || opt == Upscaler::DLSS_on12) && !primaryGpu.dlssCapable &&
-            !(bridgedHost ? DlssNr::AmdBridge::NgxHostInstalled()
-                          : State::Instance().NeuralHubArmOk || DlssNr::AmdBridge::NgxHostDeferred()))
-            continue;
-        if (opt == Upscaler::DLSS && bridgedHost && !primaryGpu.dlssCapable)
+        if ((opt == Upscaler::DLSS || opt == Upscaler::DLSS_on12) && !primaryGpu.dlssCapable)
             continue;
 
         // Not all Intel GPUs support native DX11 XeSS but don't think we have a good way to check exactly
@@ -1172,7 +1163,6 @@ void MenuCommon::AddDx12Backends(Upscaler upscaler)
 void MenuCommon::AddVulkanBackends(Upscaler upscaler)
 {
     // No FSR w/Dx12 on Vulkan: FFX runs FSR 4 natively there now, and the w/Dx12 copies crashed RDR2. DLSS w/Dx12
-    // stays, it is how NeuralHub's DLSS reaches a Vulkan game.
     std::vector<Upscaler> options { Upscaler::XeSS, Upscaler::FSR21, Upscaler::FSR22,
                                     Upscaler::FFX,  Upscaler::DLSS,  Upscaler::DLSS_on12 };
 
@@ -2220,7 +2210,6 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
             inputFG = false;
 
             // DLSSG via Nvngx - activeFgOutput is NoFG, game's DLSSG is controlled by Override DLSSG Ratio.
-            // Same for the game's DLSS-FG on NeuralHub, where our DLSSG output is blocked.
             if (state.activeFgInput == FGInput::NvngxFG || state.GameDlssgBlocksOwnFG())
             {
                 if (state.dlssgMfgMax.has_value() && state.dlssgMfgMax.value() >= 1)
@@ -2299,11 +2288,11 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
 
             if (config->NrToggleNotice.value_or_default())
             {
-            ImGuiToast toast { ImGuiToastType::Info, 2000 };
-            toast.setTitle("DLSS Neural Rendering");
-            toast.setContent(config->DlssNrEnabled.value_or_default() ? "On" : "Off");
-            ImGui::InsertNotification(toast);
-        }
+                ImGuiToast toast { ImGuiToastType::Info, 2000 };
+                toast.setTitle("DLSS Neural Rendering");
+                toast.setContent(config->DlssNrEnabled.value_or_default() ? "On" : "Off");
+                ImGui::InsertNotification(toast);
+            }
         }
 
         // The stall watch switched NR off: say so once, since the menu may be closed.
@@ -6592,9 +6581,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     const bool childWindowFgApi = state.swapchainApi == API::Vulkan || state.swapchainApi == API::OpenGL;
     const bool childWindowFinalImageFg =
         childWindowFgApi && config->DlssNrPresent.value_or_default() && DlssNr::Backend::PresentRuntimeSupported();
-    inputOptions[optiFgIndex].set_disabled(
-        state.swapchainApi == API::OpenGL && !childWindowFinalImageFg,
-        "XeFG on OpenGL requires NR without upscaling on the danielblnc or mochizuki runtime");
+    inputOptions[optiFgIndex].set_disabled(state.swapchainApi == API::OpenGL && !childWindowFinalImageFg,
+                                           "XeFG on OpenGL requires NR without upscaling on Mochizuki");
     // NR without upscaling feeds OptiFG to XeFG or the DLSSG output only; any other output switches to XeFG below.
     const bool finalImageOptiFg =
         config->DlssNrPresent.value_or_default() && config->FGInput.value_or_default() == FGInput::Upscaler;
@@ -6651,22 +6639,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // DLSSG output requirements
     auto constexpr dlssgOutputIndex = (uint32_t) FGOutput::DLSSG;
-    // NeuralHub (0.8.0, 0.9.0) serves real DLSS-FG networks on AMD through the same Streamline path.
-    const bool neuralHubDlssg = DlssNr::AmdBridge::NeuralHubFgInstalled();
-    const bool maySupportDlssg = primaryGpu.vendorId == VendorId::Nvidia || neuralHubDlssg;
+    const bool maySupportDlssg = primaryGpu.vendorId == VendorId::Nvidia;
     const bool hasDlssgReplacement =
         state.nukemsFgFileAvailable || state.artursFgFileAvailable || FfxApiProxy::IsFGReady(false);
 
-    if (neuralHubDlssg && primaryGpu.vendorId != VendorId::Nvidia)
-    {
-        const char* hostBuild = DlssNr::AmdBridge::NgxHostBuild();
-        outputOptions[dlssgOutputIndex].tooltip = hostBuild && strcmp(hostBuild, "0.9.0") == 0
-                                                      ? "DLSS-FG served by NeuralHub (danielblnc 0.9.0), up to "
-                                                        "6X\nNeeds OptiScaler\\streamline (sl.interposer.dll etc.)"
-                                                      : "DLSS-FG served by NeuralHub (danielblnc 0.8.0)\nNeeds "
-                                                        "OptiScaler\\streamline (sl.interposer.dll etc.)";
-    }
-    else if (!maySupportDlssg && hasDlssgReplacement)
+    if (!maySupportDlssg && hasDlssgReplacement)
     {
         outputOptions[dlssgOutputIndex].tooltip =
             "No real DLSSG, unsupported hardware\nOnly Nvngx FG replacements available";
@@ -6677,7 +6654,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         state.swapchainApi == API::OpenGL || (childWindowFinalImageFg && finalImageOptiFg), "Unsupported API");
     outputOptions[dlssgOutputIndex].set_disabled(!maySupportDlssg && !hasDlssgReplacement,
                                                  "Unsupported hardware and no replacements");
-    // Off NVIDIA nothing creates DLSSG on Vulkan: NeuralHub's host and the Nvngx replacements are D3D12 only
     outputOptions[dlssgOutputIndex].set_disabled(state.swapchainApi == API::Vulkan &&
                                                      primaryGpu.vendorId != VendorId::Nvidia,
                                                  "No DLSSG on Vulkan without an NVIDIA GPU, use FSR FG");
@@ -6691,9 +6667,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // XeFG output requirements
     auto constexpr xefgOutputIndex = (uint32_t) FGOutput::XeFG;
-    outputOptions[xefgOutputIndex].set_disabled(
-        childWindowFgApi && !childWindowFinalImageFg,
-        "XeFG requires NR without upscaling on the danielblnc runtime on Vulkan and OpenGL");
+    outputOptions[xefgOutputIndex].set_disabled(childWindowFgApi && !childWindowFinalImageFg,
+                                                "XeFG requires NR without upscaling on Mochizuki on Vulkan and OpenGL");
 
     // FSR FG output requirements
     auto constexpr fsrfgOutputIndex = (uint32_t) FGOutput::FSRFG;
@@ -7079,49 +7054,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
         ImGui::EndDisabled();
 
-        // danielblnc 0.9.0's DLSS-FG options, which the host reads from neuralhub.ini while the game runs
-        if (const char* hostBuild = DlssNr::AmdBridge::NgxHostBuild();
-            hostBuild && strcmp(hostBuild, "0.9.0") == 0 && DlssNr::AmdBridge::NeuralHubFgServed() &&
-            IdentifyGpu::getPrimaryGpu().vendorId != VendorId::Nvidia)
-        {
-            ImGui::Text("NeuralHub DLSS-FG (danielblnc 0.9.0)");
-            static const std::vector<MenuOption<std::string>> hostMultipliers = {
-                { "Game", "Game's choice", "The multiplier set in the game's menu" },
-                { "2x", "2X", "" },
-                { "3x", "3X", "" },
-                { "4x", "4X", "" },
-                { "5x", "5X", "Needs Streamline 2.14 or later" },
-                { "6x", "6X", "Needs Streamline 2.14 or later" },
-                { "Dynamic", "Dynamic", "The largest multiplier that fits the display's refresh rate" }
-            };
-            static const std::vector<MenuOption<std::string>> hostPresets = {
-                { "Auto", "Auto", "What the game asks for" },
-                { "A", "A", "" },
-                { "B", "B", "Needs the game's UI layers, otherwise it runs as A" },
-                { "C", "C (Lite)", "About twice as fast" }
-            };
-            static const std::vector<MenuOption<std::string>> hostQualities = {
-                { "Fast", "Fast", "Trades a little quality for speed" }, { "Reference", "Reference", "" }
-            };
-            const auto before =
-                std::make_tuple(config->HostFgMultiplier.value_or_default(), config->HostFgPreset.value_or_default(),
-                                config->HostFgQuality.value_or_default());
-            std::string multiplier = std::get<0>(before), preset = std::get<1>(before), quality = std::get<2>(before);
-            ImGui::PushItemWidth(150.0f * menuResScale);
-            PopulateCombo("NeuralHub multiplier", multiplier, hostMultipliers);
-            ShowTooltip("Generated frames per rendered one; it changes while the game runs");
-            PopulateCombo("NeuralHub preset", preset, hostPresets);
-            PopulateCombo("NeuralHub quality", quality, hostQualities);
-            ImGui::PopItemWidth();
-            if (std::make_tuple(multiplier, preset, quality) != before)
-            {
-                config->HostFgMultiplier = multiplier;
-                config->HostFgPreset = preset;
-                config->HostFgQuality = quality;
-                AmdPreSr::NgxHostFgSettingsChanged();
-            }
-        }
-
         if (state.dlssgGameDMFGSupported && !dlssgInputOrOutput)
         {
             ImGui::SameLine(0.0f, 16.0f);
@@ -7438,8 +7370,9 @@ void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, i
     else if (config->FGEnabled.value_or_default())
     {
         autoShown = countConfig != nullptr && !countConfig->has_value() && autoCount > 0;
-        current = countConfig != nullptr ? std::clamp(autoShown ? autoCount : countConfig->value_or_default(), 1, maxMode)
-                                         : 1;
+        current = countConfig != nullptr
+                      ? std::clamp(autoShown ? autoCount : countConfig->value_or_default(), 1, maxMode)
+                      : 1;
     }
 
     // Slider order: Off, (Default), 2X, 3X... up to the output's max
@@ -9109,7 +9042,6 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         ShowTooltip("Do not use HUDless set at ffxDispatch");
     }
 
-    // Streamline FG Inputs. Not while the game's DLSS-FG runs on NeuralHub: the DLSSG card shows that, and this one
     // flipped between OFF and ACTIVATE FG for an instance of ours that stays off.
     if (ScopedCard::Shows("fg_sl_inputs") && state.currentFGSwapchain != nullptr &&
         state.activeFgInput == FGInput::DLSSG && !state.GameDlssgBlocksOwnFG())

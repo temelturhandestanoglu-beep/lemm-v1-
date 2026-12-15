@@ -1677,22 +1677,12 @@ void CheckMemoryForProxies()
     NVNGXProxy::InitNVNGX();
 }
 
-// The DLSSG replacement DllMain dropped for NeuralHub's DLSS-FG before the GPU was known
-static std::optional<FGNvngxReplacement> neuralHubFgReplacement;
-
 DWORD WINAPI getGpuInfo(LPVOID hModuleVoid)
 {
     // TODO: dxvk deadlocks when the game and identify gpu calls create at the same time
     // Sleep(1000);
 
     auto primaryGpu = IdentifyGpu::getPrimaryGpu();
-
-    if (neuralHubFgReplacement.has_value() && !DlssNr::AmdBridge::HostD3d12Supported() &&
-        State::Instance().activeFgNvngx == FGNvngxReplacement::None)
-    {
-        LOG_INFO("NeuralHub's DLSS-FG needs RDNA3 or newer, DLSSG replacement back on");
-        State::Instance().activeFgNvngx = neuralHubFgReplacement.value();
-    }
 
     if (primaryGpu.vendorId == VendorId::Intel && !Config::Instance()->FGXeFGExtraPacing.has_value())
         Config::Instance()->FGXeFGExtraPacing.set_volatile_value(false);
@@ -1805,7 +1795,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
             Config::Instance()->MainDllPath.set_volatile_value(
                 !std::filesystem::is_directory(besideExe) && std::filesystem::is_directory(besideDll) ? besideDll
-                                                                                                    : besideExe);
+                                                                                                      : besideExe);
         }
 
         // If path is invalid or doesn't exist, use the exe folder as main
@@ -1892,7 +1882,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         Config::Instance()->CheckForUpdate.set_volatile_value(false);
 #endif
 
-        // XeFG and the DLSSG output (OptiScaler's own Streamline; on AMD served by NeuralHub's DLSS-FG) take the final
         // image's optical-flow guides as their input.
         const auto finalImageFgOutput = Config::Instance()->FGOutput.value_or_default();
         const bool finalImageFgCapable =
@@ -1902,7 +1891,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
             Config::Instance()->FGInput.value_or_default() == FGInput::NoFG)
         {
             Config::Instance()->FGInput.set_volatile_value(FGInput::Upscaler);
-            LOG_INFO("Final-image NR: using optical-flow guides as {} input", magic_enum::enum_name(finalImageFgOutput));
+            LOG_INFO("Final-image NR: using optical-flow guides as {} input",
+                     magic_enum::enum_name(finalImageFgOutput));
         }
         // XeFG keeps the INI's motion vector and depth setup, the one a game's upscaler needs: the final image's
         // optical flow is at output size, which is its render size (as under native AA), and its synthetic depth is a
@@ -1946,7 +1936,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         }
 
         // The DLSSG output without an FG input has no instance of ours: the game's DLSS-FG runs as with no output
-        // (on AMD on NeuralHub's NGX host), so the game's multiplier override and 0.5.7's pacing path apply
         if (State::Instance().activeFgOutput == FGOutput::DLSSG && State::Instance().activeFgInput == FGInput::NoFG)
         {
             spdlog::info("FG Output DLSSG without an FG Input, the game's DLSSG runs as with no output");
@@ -1955,16 +1944,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
         if (State::Instance().activeFgInput != FGInput::NvngxFG && State::Instance().activeFgOutput != FGOutput::DLSSG)
             State::Instance().activeFgNvngx = FGNvngxReplacement::None;
-
-        // NeuralHub's host serves real DLSS-FG on AMD, as an Ada+ GeForce does: no replacement unless the INI names one.
-        // Files only here; getGpuInfo puts the replacement back on a GPU the host can't serve.
-        if (State::Instance().activeFgNvngx != FGNvngxReplacement::None &&
-            !Config::Instance()->FGNvngxReplacement.has_value() && DlssNr::AmdBridge::NeuralHubFgFilesInstalled())
-        {
-            spdlog::info("NeuralHub serves DLSS-FG, no DLSSG replacement");
-            neuralHubFgReplacement = State::Instance().activeFgNvngx;
-            State::Instance().activeFgNvngx = FGNvngxReplacement::None;
-        }
 
         if (openFgOutput && State::Instance().activeFgInput == FGInput::NvngxFG)
             State::Instance().activeFgNvngx = FGNvngxReplacement::OpenFG;

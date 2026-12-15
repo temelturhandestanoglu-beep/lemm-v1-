@@ -5,16 +5,11 @@ namespace DlssNr::Backend
 {
 enum class Kind
 {
-    Daniel,
-    Lmxxf,
     Mochizuki,
     Off,
-    // Lemmylevni 2.0: the user's NeuralHub v0.10.0-pre.1, NR without upscaling only (dlssnr/daniel010).
-    Daniel010,
 };
 
-// Case-insensitive. Missing, empty, "auto", and unknown values are Daniel here; ActiveKindFromConfig
-// resolves "auto" against the runtimes present.
+// Legacy and automatic selections use the sole NR engine. Explicit opt-out survives upgrades.
 inline Kind ParseKind(std::string_view raw)
 {
     auto eq = [](std::string_view a, std::string_view b)
@@ -32,33 +27,6 @@ inline Kind ParseKind(std::string_view raw)
         }
         return true;
     };
-    if (raw.empty() || eq(raw, "auto") || eq(raw, "daniel"))
-        return Kind::Daniel;
-    if (eq(raw, "off") || eq(raw, "none"))
-        return Kind::Off;
-    // rdna2 / hexneural: Rdna2NrRuntime.dll, the lmxxf C ABI for RX 6000 (LmxxfRuntimeFile picks the file).
-    if (eq(raw, "lmxxf") || eq(raw, "rdna2") || eq(raw, "hexneural"))
-        return Kind::Lmxxf;
-    if (eq(raw, "mochizuki"))
-        return Kind::Mochizuki;
-    if (eq(raw, "daniel010") || eq(raw, "neuralhub010"))
-        return Kind::Daniel010;
-    return Kind::Daniel;
-}
-
-// lmxxf is available whenever NrBackend asks for it.
-inline bool LmxxfWired() { return true; }
-
-inline Kind ActiveKind(Kind requested)
-{
-    if (requested == Kind::Off)
-        return Kind::Off;
-    if (requested == Kind::Lmxxf && LmxxfWired())
-        return Kind::Lmxxf;
-    if (requested == Kind::Mochizuki)
-        return Kind::Mochizuki;
-    if (requested == Kind::Daniel010)
-        return Kind::Daniel010;
-    return Kind::Daniel;
+    return eq(raw, "off") || eq(raw, "none") ? Kind::Off : Kind::Mochizuki;
 }
 } // namespace DlssNr::Backend

@@ -1,5 +1,5 @@
 // mz_reserve <MochizukiNrRuntime.dll> <dlssnr-amd dir> <match|refuse|mismatch>
-// LMXXF_NR_FRAME_FLAG_RESERVE against the runtime, as OptiScaler's [DlssNr] ReserveAtStart sends it, without a game.
+// MZ_NR_FRAME_FLAG_RESERVE against the runtime, as OptiScaler's [DlssNr] ReserveAtStart sends it, without a game.
 //   match:    reserve 1920x1080 RGBA16F, wait for the build, then 10 frames of that size, a pause (NR off), 10 more.
 //             Every frame must run at its first PrepareFrame and the process must not grow by another network.
 //   refuse:   run with MZ_TEST_VRAM_BUDGET_MB small: the reservation is refused, and the first frame is checked
@@ -16,7 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#include "LmxxfNrApi.h"
+#include "MochizukiNrApi.h"
 #include "MochizukiNrControls.h"
 
 static int g_failed = 0;
@@ -43,7 +43,7 @@ static std::wstring W(const char* s)
 
 struct Harness
 {
-    LmxxfNrApi api {};
+    MochizukiNrApi api {};
     PFN_MochizukiNrGetInfo getInfo = nullptr;
     IDXGIAdapter3* adapter = nullptr;
     ID3D12Device* device = nullptr;
@@ -85,15 +85,15 @@ struct Harness
               "texture");
         return r;
     }
-    LmxxfNrFrameInfo Info(ID3D12Resource* colour, ID3D12Resource* motion, UINT w, UINT h)
+    MochizukiNrFrameInfo Info(ID3D12Resource* colour, ID3D12Resource* motion, UINT w, UINT h)
     {
-        LmxxfNrFrameInfo fi {};
+        MochizukiNrFrameInfo fi {};
         fi.struct_size = sizeof(fi);
         fi.color_width = w;
         fi.color_height = h;
         fi.color = colour;
         fi.color_state = D3D12_RESOURCE_STATE_COMMON;
-        fi.flags = LMXXF_NR_FRAME_FLAG_STRENGTH | LMXXF_NR_FRAME_FLAG_TEMPORAL;
+        fi.flags = MZ_NR_FRAME_FLAG_STRENGTH | MZ_NR_FRAME_FLAG_TEMPORAL;
         fi.transfer_strength = fi.color_strength = fi.model_scale = 1.f;
         fi.passes = 1;
         fi.motion = motion;
@@ -101,18 +101,18 @@ struct Harness
         fi.motion_scale_x = fi.motion_scale_y = 1.f;
         return fi;
     }
-    // What OptiScaler's LmxxfBackend::Reserve sends: fresh stand-ins of the size and format, released after.
+    // What OptiScaler's MochizukiBackend::Reserve sends: fresh stand-ins of the size and format, released after.
     int32_t Reserve(UINT w, UINT h, DXGI_FORMAT f)
     {
         ID3D12Resource* colour = Texture(w, h, f);
         ID3D12Resource* motion = Texture(w, h, DXGI_FORMAT_R16G16_FLOAT);
-        LmxxfNrFrameInfo fi = Info(colour, motion, w, h);
-        fi.flags |= LMXXF_NR_FRAME_FLAG_RESERVE;
-        LmxxfNrJob job {};
-        job.struct_size = uint32_t(offsetof(LmxxfNrJob, first_pass_output));
+        MochizukiNrFrameInfo fi = Info(colour, motion, w, h);
+        fi.flags |= MZ_NR_FRAME_FLAG_RESERVE;
+        MochizukiNrJob job {};
+        job.struct_size = uint32_t(offsetof(MochizukiNrJob, first_pass_output));
         const int32_t rc = api.PrepareFrame(ctx, &fi, &job);
         err[0] = 0;
-        if (rc != LMXXF_NR_OK)
+        if (rc != MZ_NR_OK)
             api.GetLastError(err, sizeof err);
         std::printf("reserve %ux%u DXGI %u: rc %d %s (job %p)\n", w, h, unsigned(f), rc, err, job.handle);
         colour->Release();
@@ -166,8 +166,8 @@ struct Harness
     // One whole frame; `tries` gets how many PrepareFrame calls it took (0 when it never ran within `maxTries`).
     int32_t Frame(ID3D12Resource* colour, ID3D12Resource* motion, UINT w, UINT h, int maxTries, int& tries)
     {
-        LmxxfNrFrameInfo fi = Info(colour, motion, w, h);
-        LmxxfNrJob job {};
+        MochizukiNrFrameInfo fi = Info(colour, motion, w, h);
+        MochizukiNrJob job {};
         job.struct_size = sizeof(job);
         int32_t rc = 0;
         tries = 0;
@@ -179,7 +179,7 @@ struct Harness
             fi.frame_id = ++frameId;
             rc = api.PrepareFrame(ctx, &fi, &job);
             ++tries;
-            if (rc == LMXXF_NR_OK)
+            if (rc == MZ_NR_OK)
                 break;
             api.GetLastError(err, sizeof err);
             if (tries >= maxTries)
@@ -189,19 +189,19 @@ struct Harness
             }
             Sleep(100);
         }
-        Check(api.RecordInputs(ctx, job.handle, list) == LMXXF_NR_OK ? S_OK : E_FAIL, "RecordInputs");
+        Check(api.RecordInputs(ctx, job.handle, list) == MZ_NR_OK ? S_OK : E_FAIL, "RecordInputs");
         Check(list->Close(), "close in");
         ID3D12CommandList* l[] = { list };
         queue->ExecuteCommandLists(1, l);
-        Check(api.EnqueueHip(ctx, job.handle, queue) == LMXXF_NR_OK ? S_OK : E_FAIL, "EnqueueHip");
+        Check(api.EnqueueNetwork(ctx, job.handle, queue) == MZ_NR_OK ? S_OK : E_FAIL, "EnqueueNetwork");
         Wait();
         Check(alloc->Reset(), "alloc reset 2");
         Check(list->Reset(alloc, nullptr), "list reset 2");
-        Check(api.RecordOutputs(ctx, job.handle, list) == LMXXF_NR_OK ? S_OK : E_FAIL, "RecordOutputs");
+        Check(api.RecordOutputs(ctx, job.handle, list) == MZ_NR_OK ? S_OK : E_FAIL, "RecordOutputs");
         Check(list->Close(), "close out");
         queue->ExecuteCommandLists(1, l);
         Wait();
-        Check(api.Retire(ctx, job.handle) == LMXXF_NR_OK ? S_OK : E_FAIL, "Retire");
+        Check(api.Retire(ctx, job.handle) == MZ_NR_OK ? S_OK : E_FAIL, "Retire");
         return rc;
     }
 };
@@ -222,11 +222,11 @@ int main(int argc, char** argv)
         std::printf("FAIL: load runtime: error %lu\n", GetLastError());
         return 1;
     }
-    auto getApi = reinterpret_cast<int32_t (*)(uint32_t, LmxxfNrApi*)>(GetProcAddress(dll, "LmxxfNrGetApi"));
+    auto getApi = reinterpret_cast<int32_t (*)(uint32_t, MochizukiNrApi*)>(GetProcAddress(dll, "MochizukiNrGetApi"));
     auto features = reinterpret_cast<PFN_MochizukiNrGetFeatures>(GetProcAddress(dll, "MochizukiNrGetFeatures"));
     H.getInfo = reinterpret_cast<PFN_MochizukiNrGetInfo>(GetProcAddress(dll, "MochizukiNrGetInfo"));
     H.api.struct_size = sizeof(H.api);
-    if (!getApi || getApi(LMXXF_NR_ABI_VERSION, &H.api) != LMXXF_NR_OK || !features || !H.getInfo)
+    if (!getApi || getApi(MZ_NR_ABI_VERSION, &H.api) != MZ_NR_OK || !features || !H.getInfo)
     {
         std::printf("FAIL: api\n");
         return 1;
@@ -261,12 +261,12 @@ int main(int argc, char** argv)
     Check(H.list->Close(), "close");
 
     const std::wstring modules = W(argv[2]);
-    LmxxfNrCreateInfo ci {};
+    MochizukiNrCreateInfo ci {};
     ci.struct_size = sizeof(ci);
     ci.device = H.device;
     ci.queue = H.queue;
     ci.assets_directory = modules.c_str();
-    if (H.api.Create(&ci, &H.ctx) != LMXXF_NR_OK || H.api.PrepareSession(H.ctx) != LMXXF_NR_OK)
+    if (H.api.Create(&ci, &H.ctx) != MZ_NR_OK || H.api.PrepareSession(H.ctx) != MZ_NR_OK)
     {
         H.api.GetLastError(H.err, sizeof H.err);
         std::printf("FAIL: create/prepare: %s\n", H.err);
@@ -286,21 +286,21 @@ int main(int argc, char** argv)
 
     if (scenario == "refuse")
     {
-        Expect(reserved == LMXXF_NR_UNAVAILABLE && std::strstr(H.err, "insufficient VRAM"),
+        Expect(reserved == MZ_NR_UNAVAILABLE && std::strstr(H.err, "insufficient VRAM"),
                "the reservation is refused by the VRAM check");
         Expect(!H.Info().building, "nothing is built");
         ID3D12Resource* colour = H.Texture(1920, 1080, DXGI_FORMAT_R16G16B16A16_FLOAT);
         ID3D12Resource* motion = H.Texture(1920, 1080, DXGI_FORMAT_R16G16_FLOAT);
         const int32_t rc = H.Frame(colour, motion, 1920, 1080, 1, tries);
         std::printf("first frame: rc %d %s\n", rc, H.err);
-        Expect(rc == LMXXF_NR_UNAVAILABLE && std::strstr(H.err, "insufficient VRAM"),
+        Expect(rc == MZ_NR_UNAVAILABLE && std::strstr(H.err, "insufficient VRAM"),
                "the first frame is refused by the same check, as without the reservation (count the log's lines)");
         colour->Release();
         motion->Release();
     }
     else
     {
-        Expect(reserved == LMXXF_NR_OK, "the reservation starts the network's build");
+        Expect(reserved == MZ_NR_OK, "the reservation starts the network's build");
         Expect(H.WaitBuilt(900), "the build finishes");
         const UINT64 reservedMb = H.UsageMb();
         std::printf("built %.1f s after the reservation; process VRAM %llu MB (+%llu)\n",
@@ -322,7 +322,7 @@ int main(int argc, char** argv)
                 std::printf("pause of 2 s (NR off), then 10 more frames\n");
             }
             const int32_t rc = H.Frame(colour, motion, w, h, same ? 1 : 9000, tries);
-            if (rc != LMXXF_NR_OK)
+            if (rc != MZ_NR_OK)
             {
                 std::printf("frame %d: rc %d %s\n", f, rc, H.err);
                 Expect(false, "every frame runs");

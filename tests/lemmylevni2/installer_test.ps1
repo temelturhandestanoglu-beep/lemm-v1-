@@ -46,22 +46,22 @@ foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'open
     $n = @(Get-ChildItem -LiteralPath (Join-Path $Package $rt[1]) -Recurse -File).Count
     Check ($n -gt 0 -and @(Get-ChildItem -LiteralPath (Join-Path $h $rt[1]) -Recurse -File).Count -eq $n) "x86 host gets all of $($rt[1])\ ($n files)"
 }
-$carrier = Join-Path $h 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
-Check ((Test-Path $carrier) -and (Test-Path ($carrier + '.sha256'))) 'Daniel 0.10 carrier and sidecar under OptiScaler64\OptiScaler'
-Check ((Get-Content -Raw ($carrier + '.sha256')).Trim() -eq (Hash $carrier).ToLowerInvariant()) 'carrier sidecar matches the carrier'
+Check (-not (Test-Path (Join-Path $h 'OptiScaler\Daniel010'))) 'no retired carrier'
 $ini = Join-Path $h 'OptiScaler.ini'
 Check ((Ini $ini 'DlssNr' 'Enabled') -eq 'true' -and (Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'new ini: NR on the final image'
 Check ((Ini $ini 'FrameGen' 'Enabled') -eq 'true' -and (Ini $ini 'FrameGen' 'FGOutput') -eq 'xefg') 'new ini: XeFG'
-Check ((Ini $ini 'DlssNr' 'NrBackend') -ne 'daniel010') 'koru keeps the package NR backend'
+Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'mochizuki') 'Mochizuki is the default'
 $record = Join-Path $h 'Lemmylevni-kurulum.txt'
 $lines = [IO.File]::ReadAllLines($record)
 Check ($lines -contains 'ini=yeni' -and -not ($lines -like 'yedek=*') -and $lines -contains 'dosya=dxgi.dll') 'install record'
 Check (-not (Get-ChildItem $game -Directory -Filter 'Lemmylevni-yedek-*')) 'no backup on a fresh install'
 
-Write-Host 'B. second run choosing Daniel 0.10'
-$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'daniel010', '-Sessiz')
+Write-Host 'B. migrate a retired engine on upgrade'
+[IO.File]::WriteAllText($ini, ([IO.File]::ReadAllText($ini) -replace '(?im)^NrBackend\s*=\s*mochizuki', 'NrBackend=daniel010'))
+Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'daniel010') 'legacy setup'
+$rc = RunPs 'Kur.ps1' @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
-Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'daniel010') 'NrBackend=daniel010 written'
+Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'mochizuki') 'retired engine migrated'
 Check ((Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'existing ini otherwise kept'
 Check (-not (Get-ChildItem $game -Directory -Filter 'Lemmylevni-yedek-*')) 'identical files are not backed up'
 Check ([IO.File]::ReadAllLines($record) -contains 'ini=yeni') 'a rerun keeps that the first install made the ini'
@@ -139,7 +139,6 @@ Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll restored'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini still there'
 Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq $oldMochi) 'old Mochizuki runtime restored'
-Check (-not (Test-Path (Join-Path $h3 'OptiScaler\Daniel010'))) 'installed carrier removed'
 
 Write-Host 'F. two installs over a foreign OptiScaler.dll: KALDIR puts back the one from before the first'
 $game4 = Join-Path $root 'Game4'

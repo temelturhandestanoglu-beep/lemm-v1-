@@ -3,10 +3,8 @@
 #include "amd/AmdBridge.h"
 #include "amd/AmdPreSr.h"
 #include "amd/VulkanSeam.h"
-#include "amd/AmdLayout.h"
 #include "backend/Selector.h"
-#include "backend/LmxxfBackend.h"
-#include "daniel010/Runtime.h"
+#include "backend/MochizukiBackend.h"
 #include "backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "person/PersonSettings.h"
 #include "person/FaceModel.h"
@@ -266,51 +264,7 @@ static void GoruntuKorumaControls(Config* config)
     ImGui::TreePop();
 }
 
-// RenoDX's composition (RenoComposition.h): shared by the three runtimes, drawn in each one's Effect section.
-// danielblnc's Effect strength is its intensity, so its page draws no second slider for it.
-static void RenoCompositionControls(Config* config, bool withIntensity = true)
-{
-    bool on = config->DlssNrRenoComposition.value_or_default();
-    if (ImGui::Checkbox("RenoDX composition", &on))
-        config->DlssNrRenoComposition = on;
-    HelpMarker("Puts the network's change back on the game's own picture as a bounded gain, the way"
-               "\nRenoDX's DLSS Neural Rendering add-on does, instead of taking the network's picture."
-               "\nHighlights the network clipped keep their range, and near-black areas are left alone."
-               "\nMost useful in HDR games. Off by default.");
-    ImGui::BeginDisabled(!on);
-    if (withIntensity)
-    {
-        float intensity = config->DlssNrRenoIntensity.value_or_default();
-        if (ImGui::SliderFloat("Effect intensity", &intensity, 0.0f, 2.0f, "%.2f"))
-            config->DlssNrRenoIntensity = intensity;
-        HelpMarker("The weight of the network's change. 0 is the game's own picture, 1 the change as the"
-                   "\nnetwork made it. Above 1 the brightness change is pushed further, still inside the"
-                   "\nhighlight guard, and the colour change stays as it was.");
-    }
-    float guard = config->DlssNrRenoGuard.value_or_default();
-    if (ImGui::SliderFloat("Highlight guard", &guard, 1.0f, 8.0f, "%.1fx"))
-        config->DlssNrRenoGuard = guard;
-    HelpMarker("The most the composition may brighten or darken a pixel, as a multiple of what it was."
-               "\nOne number from the brightness, applied to the whole colour, so it bounds light without"
-               "\ntouching hue. 2.0x by default; raise it only if bright areas look held back.");
-    float colour = config->DlssNrRenoColour.value_or_default();
-    if (ImGui::SliderFloat("Composition colour", &colour, 0.0f, 1.0f, "%.2f"))
-        config->DlssNrRenoColour = colour;
-    HelpMarker("1 carries the network's colour change; 0 keeps the game's own colour at the network's"
-               "\nbrightness.");
-    float clamp = config->DlssNrRenoChromaClamp.value_or_default();
-    if (ImGui::SliderFloat("Colour limit", &clamp, 0.25f, 2.0f, "%.2f stops"))
-        config->DlssNrRenoChromaClamp = clamp;
-    HelpMarker("The largest colour change the composition lets through, in stops. The brightness change"
-               "\nis held by the highlight guard.");
-    bool pedestal = config->DlssNrRenoPedestal.value_or_default();
-    if (ImGui::Checkbox("Remove black lift", &pedestal))
-        config->DlssNrRenoPedestal = pedestal;
-    HelpMarker("Takes off the brightening the network adds in near-black areas, so blacks stay black.");
-    ImGui::EndDisabled();
-}
-
-// Person protection (NrPersonPartition, person/), drawn in the lmxxf and mochizuki pages: passes are the page's.
+// Person protection (NrPersonPartition, person/), drawn in the mochizuki pages: passes are the page's.
 static void PersonProtectionControls(Config* config, UINT passes)
 {
     bool on = config->NrPersonPartition.value_or_default();
@@ -494,28 +448,10 @@ template <class... Option> static void Unset(Option&... opts)
     ((opts = std::optional<typename Option::value_type> {}), ...);
 }
 
-static void UnsetReno(Config* c)
-{
-    Unset(c->DlssNrRenoComposition, c->DlssNrRenoIntensity, c->DlssNrRenoGuard, c->DlssNrRenoColour,
-          c->DlssNrRenoChromaClamp, c->DlssNrRenoPedestal);
-}
-
 static void UnsetPerson(Config* c)
 {
     Unset(c->NrPersonPartition, c->NrPersonModel, c->NrFaceInputSize, c->NrPersonStrength, c->NrPersonDetailGain,
           c->NrPersonDebugMask);
-}
-
-// Every control a runtime's page shows, except where NR runs (Enable, NR without upscaling, the placement before or
-// after SR and RR, the runtime choice), what needs a restart (MochizukiAco) and the exposure anchors captured in
-// this game.
-static void ResetLmxxf(Config* c)
-{
-    Unset(c->DlssNrPasses, c->DlssNrTransferStrength, c->DlssNrColourStrength, c->DlssNrDebugView, c->LmxxfTemporal,
-          c->LmxxfSmoothStrength, c->LmxxfSmoothThreshold, c->LmxxfSmoothResidual, c->LmxxfStyle, c->LmxxfVitReuse,
-          c->LmxxfCompact1080, c->LmxxfPassEstimate, c->LmxxfSkinProtect, c->LmxxfAutoExposure, c->LmxxfOriginalModel);
-    UnsetReno(c);
-    UnsetPerson(c);
 }
 
 // The mochizuki runtime's network, for its page: 1 the RX 7000 one (RDNA3: FP16 matrices, compiled by the driver), 2
@@ -536,7 +472,7 @@ static uint32_t MochizukiNetwork(std::string& off, const char*& offCard)
                 off.resize(off.size() - kNoNr.size());
         }
     MochizukiNrInfo info {};
-    return DlssNr::Backend::LmxxfBackend::MochizukiInfo(info) &&
+    return DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) &&
                    info.struct_size >= offsetof(MochizukiNrInfo, network) + sizeof info.network
                ? info.network
                : 0;
@@ -546,7 +482,7 @@ static uint32_t MochizukiNetwork(std::string& off, const char*& offCard)
 static bool MochizukiInt8()
 {
     MochizukiNrInfo info {};
-    return DlssNr::Backend::LmxxfBackend::MochizukiInfo(info) &&
+    return DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) &&
            info.struct_size >= offsetof(MochizukiNrInfo, rdna2_int8) + sizeof info.rdna2_int8 && info.rdna2_int8;
 }
 
@@ -662,40 +598,8 @@ static void ResetMochizuki(Config* c)
 #undef MZR_U
 #undef MZR_B
     UnsetPerson(c);
-    // Unset, it would fall back to LmxxfTemporal; its default is on.
+    // Unset, it would fall back to MochizukiTemporal; its default is on.
     c->MochizukiTemporal = true;
-}
-
-static void ResetDaniel(Config* c)
-{
-    Unset(c->AmdEffectStrength, c->AmdEncoding, c->AmdEveryFrame, c->AmdFixedSeed, c->AmdGraphicsWait, c->AmdSlots,
-          c->AmdNrScale, c->AmdDynamicScale, c->AmdDynamicTargetFps, c->AmdQuality, c->AmdStyle, c->AmdToneCurve,
-          c->AmdToneLift, c->AmdUseGameExposure, c->AmdNeuralLighting, c->AmdNeuralLightingStrength,
-          c->AmdStabilizerStrength, c->AmdStabilizerThreshold);
-    Unset(c->AmdLookEnabled, c->AmdLookAppearance, c->AmdLookMix, c->AmdLookMaterialDetail, c->AmdLookShapeDefinition,
-          c->AmdLookLocalLighting, c->AmdLookSkinDetail, c->AmdLookSkinSoftness, c->AmdLookDetectSkin,
-          c->AmdLookSpecularControl, c->AmdLookHighlightRollOff, c->AmdLookColourSeparation, c->AmdLookShadowDepth,
-          c->AmdLookAntiHalo, c->AmdLookFlatAreaProtection, c->AmdLookInspect, c->AmdLookTone, c->AmdLookExposureEV,
-          c->AmdLookContrast, c->AmdLookSaturation, c->AmdLookHighlightCompression);
-    Unset(c->AmdRtgiEnabled, c->AmdRtgiQuality, c->AmdRtgiDenoiser, c->AmdRtgiInspect, c->AmdRtgiContact,
-          c->AmdRtgiSaturation, c->AmdRtgiRadius, c->AmdRtgiMix, c->AmdRtgiLighting, c->AmdRtgiOcclusion,
-          c->AmdRtgiAmbient, c->AmdRtgiThickness, c->AmdRtgiSmoothness, c->AmdRtgiFade, c->AmdRtgiFov,
-          c->AmdRtgiFarPlane);
-    Unset(c->DlssNrPasses, c->DlssNrUnlockPasses, c->DlssNrWorkingScale, c->DlssNrScalingDownscaler,
-          c->DlssNrApplyModel, c->DlssNrPreset, c->DlssNrStyle, c->DlssNrIntensity, c->DlssNrLocalStructure,
-          c->DlssNrLocalTone, c->DlssNrSkinStructure, c->DlssNrAutoMask, c->DlssNrPassOverrides, c->DlssNrPass2Preset,
-          c->DlssNrPass2Style, c->DlssNrPass2Intensity, c->DlssNrPass2LocalStructure, c->DlssNrPass2LocalTone,
-          c->DlssNrPass2SkinStructure, c->DlssNrPass2AutoMask, c->DlssNrPass3Preset, c->DlssNrPass3Style,
-          c->DlssNrPass3Intensity, c->DlssNrPass3LocalStructure, c->DlssNrPass3LocalTone, c->DlssNrPass3SkinStructure,
-          c->DlssNrPass3AutoMask);
-    Unset(c->DlssNrTransfer, c->DlssNrTransferStrength, c->DlssNrColourStrength, c->DlssNrMaxRatio,
-          c->DlssNrReversibleMode, c->DlssNrSkinProtection, c->DlssNrSkinToneEnabled, c->DlssNrSkinDetail,
-          c->DlssNrSkinColour, c->DlssNrEnvironmentDetail, c->DlssNrEnvironmentColour, c->DlssNrShowSkinMask,
-          c->DlssNrWhitePointSource, c->DlssNrWhitePointScale, c->DlssNrWhitePointTrim, c->DlssNrScanMeter,
-          c->DlssNrScanInverted, c->DlssNrScanTrim, c->DlssNrHoldFrame, c->DlssNrCompare, c->DlssNrCompareSplit,
-          c->DlssNrCompareZoom, c->DlssNrCompareSwap, c->DlssNrCompareTags, c->DlssNrTagScale, c->DlssNrDebugView);
-    Unset(c->DlssNrBadge, c->DlssNrBadgeCorner, c->DlssNrBadgeScale);
-    UnsetReno(c);
 }
 
 // Beside the runtime's name, asked once more before it acts.
@@ -724,8 +628,8 @@ template <class Reset> static void ResetAllButton(const char* runtime, Config* c
 // without NR (or on the previous network) meanwhile, so say so where the cost will appear.
 static void MochizukiBuildProgress(Config* config, uint32_t network)
 {
-    if (MochizukiNrInfo info {};
-        config->DlssNrEnabled.value_or_default() && DlssNr::Backend::LmxxfBackend::MochizukiInfo(info) && info.building)
+    if (MochizukiNrInfo info {}; config->DlssNrEnabled.value_or_default() &&
+                                 DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) && info.building)
     {
         const bool fields = info.struct_size >= offsetof(MochizukiNrInfo, build_total) + sizeof info.build_total;
         const uint32_t stage = fields ? info.build_stage : 0;
@@ -763,191 +667,6 @@ static void MochizukiBuildProgress(Config* config, uint32_t network)
     }
 }
 
-// RDNA2 network: the settings Rdna2NrRuntime.dll reads once at game start, from [nr] in Rdna2NrRuntime.ini next to
-// OptiScaler. They apply from the next launch, like NrBackend.
-static std::filesystem::path Rdna2IniPath() { return Util::DllPath().parent_path() / L"Rdna2NrRuntime.ini"; }
-
-static std::string Rdna2IniRead(const char* key, const char* fallback)
-{
-    char buf[512] {};
-    GetPrivateProfileStringA("nr", key, fallback, buf, sizeof buf, Rdna2IniPath().string().c_str());
-    return buf;
-}
-
-static void Rdna2IniWrite(const char* key, const std::string& value)
-{
-    WritePrivateProfileStringA("nr", key, value.c_str(), Rdna2IniPath().string().c_str());
-}
-
-// Index of the entry whose value is current, or fallback when none matches.
-static size_t Rdna2IndexOf(const std::string& current, const char* const* values, size_t count, size_t fallback)
-{
-    for (size_t i = 0; i < count; ++i)
-        if (_stricmp(current.c_str(), values[i]) == 0)
-            return i;
-    return fallback;
-}
-
-// Returns true when the user picked another entry.
-static bool Rdna2Combo(const char* label, size_t& index, const char* const* names, size_t count, const char* help)
-{
-    bool changed = false;
-    if (ImGui::BeginCombo(label, names[index]))
-    {
-        for (size_t i = 0; i < count; ++i)
-            if (ImGui::Selectable(names[i], i == index) && i != index)
-            {
-                index = i;
-                changed = true;
-            }
-        ImGui::EndCombo();
-    }
-    HelpMarker(help);
-    return changed;
-}
-
-static void Rdna2NetworkSection()
-{
-    static bool saved = false;
-    static constexpr const char* vitValues[] = { "1", "0", "2", "3", "4" };
-    static constexpr const char* vitNames[] = { "Off (cleanest)", "Per model (default)", "Every 2nd job",
-                                                "Every 3rd job", "Every 4th job" };
-    static constexpr const char* resValues[] = {
-        "auto", "3840x2160", "2560x1440", "1920x1080", "1707x960", "1280x720"
-    };
-    static constexpr const char* resNames[] = { "Auto (output size)", "3840 x 2160", "2560 x 1440",
-                                                "1920 x 1080",        "1707 x 960",  "1280 x 720" };
-    static constexpr const char* layoutNames[] = { "Hybrid (recommended)", "Classic" };
-    static constexpr const char* splitNames[] = { "Off", "2 frames (recommended)", "3 frames (more FPS)" };
-
-    if (auto section = ScopedCollapsingHeader("RDNA2 network##rdna2section"); section.IsHeaderOpen())
-    {
-        size_t vit = Rdna2IndexOf(Rdna2IniRead("vit_every", "0"), vitValues, std::size(vitValues), 1);
-        if (Rdna2Combo(
-                "ViT skip", vit, vitNames, std::size(vitNames),
-                "Reuses the vision transformer's previous result on the jobs in between: faster, slightly less"
-                "\nexact. Off runs it on every job for the cleanest picture. Per model is the runtime's default."))
-        {
-            Rdna2IniWrite("vit_every", vitValues[vit]);
-            saved = true;
-        }
-
-        size_t res = Rdna2IndexOf(Rdna2IniRead("model_res", "auto"), resValues, std::size(resValues), 0);
-        if (Rdna2Combo("Network resolution", res, resNames, std::size(resNames),
-                       "The resolution the network runs at. Auto takes it from the output size. Lower is faster"
-                       "\nand softer."))
-        {
-            Rdna2IniWrite("model_res", resValues[res]);
-            saved = true;
-        }
-
-        // The layout is the last folder of data_dir (nr_data_h15 or nr_data); only that part is replaced.
-        const std::string dataDir = Rdna2IniRead("data_dir", "");
-        const size_t sep = dataDir.find_last_of("\\/");
-        const std::string leaf = sep == std::string::npos ? dataDir : dataDir.substr(sep + 1);
-        size_t layout = _stricmp(leaf.c_str(), "nr_data") == 0 ? 1 : 0;
-        const bool known = sep != std::string::npos &&
-                           (_stricmp(leaf.c_str(), "nr_data") == 0 || _stricmp(leaf.c_str(), "nr_data_h15") == 0);
-        // Only where the other layout's folder is there too: the installed package carries nr_data_h15 alone, and a
-        // data_dir naming a folder that is missing leaves the runtime without a network.
-        std::filesystem::path other = dataDir.substr(0, sep + 1) + (layout == 1 ? "nr_data_h15" : "nr_data");
-        if (other.is_relative())
-            other = Rdna2IniPath().parent_path() / other;
-        std::error_code otherEc;
-        if (known && std::filesystem::is_directory(other, otherEc) &&
-            Rdna2Combo("Network layout", layout, layoutNames, std::size(layoutNames),
-                       "Hybrid (recommended) runs the nr_data_h15 weights, Classic the nr_data ones. Only the last"
-                       "\nfolder of data_dir changes."))
-        {
-            Rdna2IniWrite("data_dir", dataDir.substr(0, sep + 1) + (layout == 1 ? "nr_data" : "nr_data_h15"));
-            saved = true;
-        }
-
-        // Split is off for the release (picture trails behind in motion); the runtime ignores nr_split too.
-        size_t split = 0;
-        ImGui::BeginDisabled();
-        Rdna2Combo("Split network", split, splitNames, std::size(splitNames),
-                   "Not available yet: spreading the network over several frames caused quality problems.\nIt will be "
-                   "added in a later version.");
-        ImGui::EndDisabled();
-        ImGui::TextDisabled("Coming in a later version (quality problems).");
-
-        if (saved)
-            ImGui::TextColored(ImVec4(.4f, .9f, .4f, 1.f), "Saved - restart the game to apply.");
-    }
-}
-
-// With more than one runtime installed, choose the one the next launch uses. This session keeps the one it started
-// with: each installs its own D3D12 hooks as the device is created.
-static void RuntimeCombo(Config* config)
-{
-    using DlssNr::Backend::Kind;
-    struct Runtime
-    {
-        Kind kind;
-        const char *key, *label;
-        const wchar_t* file;
-    };
-    static constexpr Runtime runtimes[] = {
-        { Kind::Daniel, "daniel", "danielblnc", L"dlssnr_amd_pass1.dll" },
-        { Kind::Lmxxf, "lmxxf", "lmxxf", L"LmxxfNrRuntime.dll" },
-        { Kind::Mochizuki, "mochizuki", "mochizuki", L"MochizukiNrRuntime.dll" },
-        { Kind::Lmxxf, "rdna2", "RDNA2 (HexNeural)", L"Rdna2NrRuntime.dll" },
-        // Lemmylevni 2.0: present when the package's copy adapter is; NeuralHub itself is found when NR starts.
-        { Kind::Daniel010, "daniel010", "Daniel 0.10 (NeuralHub)", L"OptiScaler\\Daniel010\\amd_fidelityfx_dx12.dll" },
-    };
-    std::error_code ec;
-    const auto dir = Util::DllPath().parent_path();
-    bool installed[std::size(runtimes)] {};
-    int count = 0;
-    if (const char* note = DlssNr::Backend::LinuxUnavailableNote())
-    {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, .45f, .35f, 1.f));
-        ImGui::TextWrapped("%s", note);
-        ImGui::PopStyleColor();
-    }
-    for (size_t i = 0; i < std::size(runtimes); ++i)
-        count += installed[i] = std::filesystem::exists(dir / runtimes[i].file, ec);
-    if (count < 2)
-        return;
-    const Kind running = DlssNr::Backend::ActiveKindFromConfig();
-    const std::string raw = config->NrBackend.value_or_default();
-    const Kind picked = DlssNr::Backend::ParseKind(raw);
-    // lmxxf and rdna2 share Kind::Lmxxf: the key tells them apart (hexneural is rdna2's alias).
-    const bool rdna2 = _stricmp(raw.c_str(), "rdna2") == 0 || _stricmp(raw.c_str(), "hexneural") == 0;
-    const auto isPicked = [&](const Runtime& r)
-    { return r.kind == picked && (r.kind != Kind::Lmxxf || rdna2 == (std::strcmp(r.key, "rdna2") == 0)); };
-    const char* preview = runtimes[0].label;
-    for (const auto& r : runtimes)
-        if (isPicked(r))
-            preview = r.label;
-    if (ImGui::BeginCombo("NR runtime", preview))
-    {
-        for (size_t i = 0; i < std::size(runtimes); ++i)
-            if (installed[i] && ImGui::Selectable(runtimes[i].label, isPicked(runtimes[i])))
-                config->NrBackend = std::string(runtimes[i].key);
-        ImGui::EndCombo();
-    }
-    // Same kind but another DLL also needs a restart.
-    const bool fileChanged = picked == Kind::Lmxxf && running == Kind::Lmxxf &&
-                             rdna2 != (std::wcscmp(DlssNr::Backend::LmxxfRuntimeFile(), L"Rdna2NrRuntime.dll") == 0);
-    if (picked != running || fileChanged)
-    {
-        ImGui::SameLine();
-        ImGui::TextColored(ImVec4(1.f, 0.8f, 0.f, 1.f), "(save and restart)");
-    }
-    HelpMarker("danielblnc: the DLSS-NR-on-AMD runtime, every control below."
-               "\nlmxxf: open-source HIP kernels in the game's own queue, before Super"
-               "\nResolution only. Detail, colour and debug view."
-               "\nmochizuki: open-source Vulkan network on its own device. Its own processing"
-               "\npoint, passes, resolution, strengths and model controls."
-               "\nRDNA2 (HexNeural): Rdna2NrRuntime.dll, the lmxxf interface for RX 6000;"
-               "\nthe lmxxf controls apply."
-               "\n\nThe choice is stored as NrBackend. Press Save Settings and restart the"
-               "\ngame to switch.");
-}
-
-// Lemmylevni 2.0: the motion engine of NR without upscaling's guides (PresentExperimental.h, RecordMotion). Applies
 // from the next frame; a change starts the new engine's history over.
 static void MotionEngineControls(Config* config)
 {
@@ -994,63 +713,6 @@ static void MotionEngineControls(Config* config)
     ImGui::Unindent();
 }
 
-// Lemmylevni 2.0: NeuralHub v0.10.0-pre.1 (NrBackend=daniel010). Its settings go to the host's INI, which it reads
-// while it runs, so a change applies without a restart.
-static void Daniel010Controls(Config* config)
-{
-    HGap(0.12f);
-    ImGui::TextDisabled("Daniel 0.10 (NeuralHub v0.10.0-pre.1)");
-    HelpMarker("Your own NeuralHub v0.10.0-pre.1 (danielblnc) runs the NR, through the copy adapter in"
-               "\nOptiScaler\\Daniel010. It needs NeuralHub installed with an NR model imported."
-               "\nRuns on NR without upscaling only; Enable NR and NR without upscaling must be on."
-               "\nNothing of NeuralHub is shipped or changed.");
-    ImGui::TextWrapped("%s", Daniel010::Status().c_str());
-    if (!AmdPresentExperimental::IsTarget())
-        ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s",
-                           "Daniel 0.10 runs on NR without upscaling only. Turn it on above.");
-    bool changed = false;
-    static const char* modelKeys[] = { "Auto", "HT", "CC" };
-    const auto modelNow = config->DanielNrModel.value_or_default();
-    int model = _stricmp(modelNow.c_str(), "HT") == 0 ? 1 : _stricmp(modelNow.c_str(), "CC") == 0 ? 2 : 0;
-    if (ImGui::Combo("Daniel model", &model, "Auto\0HT\0CC\0"))
-    {
-        config->DanielNrModel = std::string(modelKeys[model]);
-        changed = true;
-    }
-    HelpMarker("Auto: the host's choice. HT: the original network. CC: the faster network, which needs"
-               "\nnvngx_dlssnr.dll 310.9.16 or later imported in NeuralHub.");
-    static const char* qualityKeys[] = { "fast", "reference", "superfast" };
-    const auto qualityNow = config->DanielNrQuality.value_or_default();
-    int quality = _stricmp(qualityNow.c_str(), "reference") == 0   ? 1
-                  : _stricmp(qualityNow.c_str(), "superfast") == 0 ? 2
-                                                                   : 0;
-    if (ImGui::Combo("Daniel quality", &quality, "Fast\0Reference\0Superfast\0"))
-    {
-        config->DanielNrQuality = std::string(qualityKeys[quality]);
-        changed = true;
-    }
-    HelpMarker("Fast: cheaper arithmetic where the difference is barely visible. Reference: full"
-               "\nprecision. Superfast: the host's third level (RX 9000 runs it as Fast).");
-    int passes = std::clamp(int(config->DanielNrPasses.value_or_default()), 1, 3);
-    if (ImGui::SliderInt("Daniel passes", &passes, 1, 3))
-        config->DanielNrPasses = uint32_t(passes);
-    changed |= ImGui::IsItemDeactivatedAfterEdit();
-    float structure = config->DanielNrStructure.value_or_default();
-    if (ImGui::SliderFloat("Daniel structure intensity", &structure, 0.0f, 2.0f, "%.2f"))
-        config->DanielNrStructure = structure;
-    changed |= ImGui::IsItemDeactivatedAfterEdit();
-    float tone = config->DanielNrTone.value_or_default();
-    if (ImGui::SliderFloat("Daniel tone intensity", &tone, 0.0f, 2.0f, "%.2f"))
-        config->DanielNrTone = tone;
-    changed |= ImGui::IsItemDeactivatedAfterEdit();
-    HelpMarker("Passes: how many times the network runs on its own result, each at full cost."
-               "\nStructure and tone: the host's own intensities, 1 and 0 by default.");
-    if (changed && !Daniel010::ApplySettings())
-        ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s", "Saved; the host takes it once it has started.");
-}
-
-// The Basic page: the few settings people change from game to game. Every one of them is also on the Neural page,
-// with the rest.
 void RenderBasicMenu(Config* config)
 {
     using DlssNr::Backend::Kind;
@@ -1064,7 +726,7 @@ void RenderBasicMenu(Config* config)
     if (ImGui::Checkbox("NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present))
         config->DlssNrPresent = present;
     HelpMarker("Runs NR on the D3D9, D3D11, D3D12, Vulkan or OpenGL frame when the game has no upscaler."
-               "\nRequires the danielblnc AMD runtime. The HUD is included."
+               "\nRequires Mochizuki. The HUD is included."
                "\nFidelityFX estimates motion. D3D11 uses a bound shader-readable depth buffer when available."
                "\nVulkan shares the image with D3D12 when the driver permits; otherwise host readback adds latency."
                "\nA classic D3D9 device copies each frame through system memory; D3D9Ex shares it with D3D12."
@@ -1073,13 +735,7 @@ void RenderBasicMenu(Config* config)
     if (present)
         MotionEngineControls(config);
 
-    RuntimeCombo(config);
     const Kind kind = DlssNr::Backend::ActiveKindFromConfig();
-    if (kind == Kind::Daniel010)
-    {
-        Daniel010Controls(config);
-        return;
-    }
     if (kind == Kind::Mochizuki)
     {
         MochizukiNetworkControls(config);
@@ -1088,61 +744,14 @@ void RenderBasicMenu(Config* config)
         MochizukiBuildProgress(config, MochizukiNetwork(off, card));
     }
 
-    // How strong the effect is, each runtime's own control
     if (kind == Kind::Mochizuki)
         MochizukiRenoGroup(config, 1, "MochizukiRenoIntensity");
-    else if (kind == Kind::Lmxxf)
-    {
-        float transfer = config->DlssNrTransferStrength.value_or_default();
-        if (ImGui::SliderFloat("Detail strength", &transfer, 0.0f, 2.0f, "%.2f"))
-            config->DlssNrTransferStrength = transfer;
-        HelpMarker("How much of the model's detail reaches the frame. Above 1 it is"
-                   "\nexaggerated, up to twice its size at 2.");
-    }
-    else if (kind == Kind::Daniel)
-    {
-        static float strength = 100.f;
-        static bool editing = false;
-        if (!editing)
-            strength = config->AmdEffectStrength.value_or_default() * 100.f;
-        ImGui::SliderFloat("Effect strength", &strength, 0, 200, "%.0f%%");
-        editing = ImGui::IsItemActive();
-        // Committed on release: each change restarts the model's history.
-        if (ImGui::IsItemDeactivatedAfterEdit())
-            config->AmdEffectStrength = strength / 100.f;
-        HelpMarker("How much of the network's result reaches the frame. 100% is the"
-                   "\nruntime's own default; 0% leaves the frame as the game drew it.");
-    }
-
-    // Style: each runtime's own control, the same help as on the full page
     if (kind == Kind::Mochizuki)
         MochizukiRenoGroup(config, 1, "MochizukiRenoStyle");
-    else if (kind == Kind::Lmxxf)
-    {
-        int style = int(std::min(config->LmxxfStyle.value_or_default(), 2u));
-        if (ImGui::Combo("Style", &style, "Standard\0Natural\0Cinematic\0"))
-            config->LmxxfStyle = uint32_t(style);
-        HelpMarker("The model's own processing profiles. Standard is NVIDIA's default; Natural is"
-                   "\nthe one lmxxf's kernels had built in before. Changing it rebuilds the model,"
-                   "\na pause of a second or two.");
-    }
-    else if (kind == Kind::Daniel)
-    {
-        int style = std::clamp(config->AmdStyle.value_or_default(), 0, 2);
-        if (ImGui::Combo("Style", &style, "Standard\0Natural\0Cinematic\0"))
-            config->AmdStyle = style;
-        HelpMarker("danielblnc's Style: the look the network is asked for, as in his own overlay."
-                   "\nChanging it restarts the model's history."
-                   "\n\nNeeds the danielblnc runtime 0.4.0 or later.");
-    }
-
-    // Exposure: the game's own, or measured from the frame. Which looks right depends on the game.
     if (kind != Kind::Off)
     {
-        bool automatic = kind == Kind::Mochizuki ? config->MochizukiPreprocess.value_or_default() &&
-                                                       config->MochizukiPreprocessExposure.value_or_default() == 1u
-                         : kind == Kind::Lmxxf   ? config->LmxxfAutoExposure.value_or_default()
-                                                 : !config->AmdUseGameExposure.value_or_default();
+        bool automatic = config->MochizukiPreprocess.value_or_default() &&
+                         config->MochizukiPreprocessExposure.value_or_default() == 1u;
         int exposure = automatic ? 1 : 0;
         if (ImGui::Combo("Exposure", &exposure, "Game\0Auto\0"))
         {
@@ -1152,10 +761,6 @@ void RenderBasicMenu(Config* config)
                 if (exposure == 1)
                     config->MochizukiPreprocessExposure = 1u;
             }
-            else if (kind == Kind::Lmxxf)
-                config->LmxxfAutoExposure = exposure == 1;
-            else
-                config->AmdUseGameExposure = exposure == 0;
         }
         HelpMarker("The brightness the network sees the frame at. Game uses the exposure the game"
                    "\nhands over; Auto measures it from the frame. If the picture turns green, grainy,"
@@ -1226,7 +831,7 @@ void RenderMenu(Config* config, float menuResScale)
         if (ImGui::Checkbox("NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present))
             config->DlssNrPresent = present;
         HelpMarker("Runs NR on the D3D9, D3D11, D3D12, Vulkan or OpenGL frame when the game has no upscaler."
-                   "\nRequires the danielblnc AMD runtime. The HUD is included."
+                   "\nRequires Mochizuki. The HUD is included."
                    "\nFidelityFX estimates motion. D3D11 uses a bound shader-readable depth buffer when available."
                    "\nVulkan shares the image with D3D12 when the driver permits; otherwise host readback adds latency."
                    "\nA classic D3D9 device copies each frame through system memory; D3D9Ex shares it with D3D12."
@@ -1234,14 +839,8 @@ void RenderMenu(Config* config, float menuResScale)
                    "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
         if (present)
             MotionEngineControls(config);
-        if (const auto kind = DlssNr::Backend::ActiveKindFromConfig();
-            present && !DlssNr::Backend::PresentRuntimeSupported())
-            ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s",
-                               kind == DlssNr::Backend::Kind::Off
-                                   ? "NR without upscaling runs on the danielblnc and mochizuki runtimes. NrBackend"
-                                     "\nis off, so this session runs no NR."
-                                   : "NR without upscaling runs on the danielblnc and mochizuki runtimes. lmxxf runs"
-                                     "\ninside an upscaler call, so a game without one gets no NR.");
+        if (!DlssNr::Backend::PresentRuntimeSupported())
+            ImGui::TextDisabled("NrBackend=off");
         if (present && State::Instance().currentFeature != nullptr &&
             DlssNr::Backend::MochizukiPlacementNow() != DlssNr::Backend::MochizukiPlace::Present)
             ImGui::TextColored(
@@ -1270,141 +869,6 @@ void RenderMenu(Config* config, float menuResScale)
             float badgeScale = config->DlssNrBadgeScale.value_or_default();
             if (ImGui::SliderFloat("Badge size", &badgeScale, 0.5f, 3.0f, "%.1fx"))
                 config->DlssNrBadgeScale = std::clamp(badgeScale, 0.5f, 3.0f);
-        }
-
-        RuntimeCombo(config);
-
-        // lmxxf picks its own network tier from the input size and runs only before Super
-        // Resolution, so none of the controls below reach it: resolution, slots, wait mode,
-        // encoding and placement all belong to the danielblnc runtime.
-        if (DlssNr::AmdBridge::HasFiles() && DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Lmxxf)
-        {
-            HGap(0.12f);
-            ImGui::TextDisabled("lmxxf");
-            HelpMarker("NR runtime: lmxxf (open-source HIP kernels, same-frame execution)."
-                       "\nNrBackend in OptiScaler.ini picks the runtime; restart after changing it.");
-            ResetAllButton("lmxxf", config, ResetLmxxf);
-
-            NeuralPassLine(config, "GPU time the game's queue spends on the model each frame: copying its"
-                                   "\ninputs, waiting while the HIP kernels run between the two halves of"
-                                   "\nthe game's command list, and applying the result."
-                                   "\n\nThe fps is 1000 divided by that time: how many frames per second the"
-                                   "\nmodel alone could keep up with. The game runs slower than that, because"
-                                   "\nthe rest of the frame takes time too.");
-
-            std::error_code iniEc;
-            if (std::wcscmp(DlssNr::Backend::LmxxfRuntimeFile(), L"Rdna2NrRuntime.dll") == 0 &&
-                std::filesystem::exists(Rdna2IniPath(), iniEc))
-                Rdna2NetworkSection();
-
-            ImGui::SeparatorText("Temporal");
-            bool temporal = config->LmxxfTemporal.value_or_default();
-            if (ImGui::Checkbox("Temporal history", &temporal))
-                config->LmxxfTemporal = temporal;
-            HelpMarker("Each pass also reads its own result from the previous frame, moved along the game's"
-                       "\nmotion vectors. Keeps the effect steadier in motion, most of all with several passes."
-                       "\nOff runs every frame on its own.");
-            ImGui::BeginDisabled(!temporal);
-            float smooth = config->LmxxfSmoothStrength.value_or_default();
-            if (ImGui::SliderFloat("Smoothing", &smooth, 0.0f, 1.0f, "%.2f"))
-                config->LmxxfSmoothStrength = smooth;
-            HelpMarker("Where the result differs little from the previous frame's, blends it toward that frame."
-                       "\nTakes out the small flicker the model leaves from frame to frame; real changes pass"
-                       "\nthrough. 0 turns it off. Higher values can leave a short trail."
-                       "\nWith \"Smooth the effect only\" it acts on the model's change alone.");
-            float threshold = config->LmxxfSmoothThreshold.value_or_default();
-            if (ImGui::SliderFloat("Smoothing threshold", &threshold, 1.0f, 32.0f, "%.0f / 255"))
-                config->LmxxfSmoothThreshold = threshold;
-            HelpMarker("Largest difference, in 1/255 of full brightness, that still counts as flicker.");
-            bool smoothResidual = config->LmxxfSmoothResidual.value_or_default();
-            if (ImGui::Checkbox("Smooth the effect only", &smoothResidual))
-                config->LmxxfSmoothResidual = smoothResidual;
-            HelpMarker("Blends only the model's change toward the previous frame. The game's own picture reaches"
-                       "\nthe upscaler as it arrived, so its detail stays.");
-            ImGui::EndDisabled();
-            ImGui::SeparatorText("Effect");
-            int passes = std::clamp(int(config->DlssNrPasses.value_or_default()), 1, 3);
-            {
-                bool original = config->LmxxfOriginalModel.value_or_default();
-                if (ImGui::Checkbox("Old model", &original))
-                    config->LmxxfOriginalModel = original;
-                HelpMarker("Off: the new model of NVIDIA's 310.9.16 DLL (lmxxf 0.44's Small), about a third"
-                           "\nfaster, when native-game-tiled-assets\\small is installed (without it the old"
-                           "\none runs anyway), with any number of passes."
-                           "\nOn: the 71-block model lmxxf ran before. Switching rebuilds the model.");
-            }
-            if (ImGui::SliderInt("Passes", &passes, 1, 3))
-                config->DlssNrPasses = uint32_t(passes);
-            HelpMarker("Runs the model again on its own output, for a stronger effect."
-                       "\nEach pass adds the model's whole GPU time to every frame.");
-            ImGui::BeginDisabled(passes != 3);
-            bool estimate = config->LmxxfPassEstimate.value_or_default();
-            if (ImGui::Checkbox("Estimate pass 3", &estimate))
-                config->LmxxfPassEstimate = estimate;
-            ImGui::EndDisabled();
-            HelpMarker("With three passes, runs two and works out the third from the change between them:"
-                       "\nabout a third less GPU time, close to a real third pass.");
-            ImGui::BeginDisabled(passes < 2);
-            bool skin = config->LmxxfSkinProtect.value_or_default();
-            if (ImGui::Checkbox("Protect skin", &skin))
-                config->LmxxfSkinProtect = skin;
-            ImGui::EndDisabled();
-            HelpMarker("With two or three passes, skin-coloured areas keep the first pass's result, so faces"
-                       "\ndo not take the extra passes. It goes by colour, not by faces: brown and orange"
-                       "\nsurfaces such as earth, wood or warm shadows are protected too.");
-            int style = int(std::min(config->LmxxfStyle.value_or_default(), 2u));
-            if (ImGui::Combo("Style", &style, "Standard\0Natural\0Cinematic\0"))
-                config->LmxxfStyle = uint32_t(style);
-            HelpMarker("The model's own processing profiles. Standard is NVIDIA's default; Natural is"
-                       "\nthe one lmxxf's kernels had built in before. Changing it rebuilds the model,"
-                       "\na pause of a second or two.");
-            bool autoExposure = config->LmxxfAutoExposure.value_or_default();
-            if (ImGui::Checkbox("Auto exposure", &autoExposure))
-                config->LmxxfAutoExposure = autoExposure;
-            HelpMarker("Auto exposure: gives the model a white point measured from the frame, for games that"
-                       "\nhand very dark linear colour (KCD2 at night) where the model shows grain or a green"
-                       "\ntint. Off by default.");
-            float transfer = config->DlssNrTransferStrength.value_or_default();
-            if (ImGui::SliderFloat("Detail strength", &transfer, 0.0f, 2.0f, "%.2f"))
-                config->DlssNrTransferStrength = transfer;
-            HelpMarker("How much of the model's detail reaches the frame. Above 1 it is"
-                       "\nexaggerated, up to twice its size at 2.");
-            float colour = config->DlssNrColourStrength.value_or_default();
-            if (ImGui::SliderFloat("Colour strength", &colour, 0.0f, 2.0f, "%.2f"))
-                config->DlssNrColourStrength = colour;
-            HelpMarker("How much of the model's colour change reaches the frame. Above 1 it is"
-                       "\nexaggerated, up to twice its size at 2.");
-            RenoCompositionControls(config);
-            ImGui::SeparatorText("Person protection");
-            PersonProtectionControls(config, UINT(passes));
-            ImGui::SeparatorText("Speed");
-            bool vitReuse = config->LmxxfVitReuse.value_or_default();
-            if (ImGui::Checkbox("Reuse on still scenes", &vitReuse))
-                config->LmxxfVitReuse = vitReuse;
-            HelpMarker("Where the picture has not changed, reuses part of the model's previous work instead of"
-                       "\nrunning it again: a few fps more when the camera stands still, nothing in motion."
-                       "\nSlightly lossy. Works with one pass only.");
-            bool compact = config->LmxxfCompact1080.value_or_default();
-            if (ImGui::Checkbox("Compact 1080 tier", &compact))
-                config->LmxxfCompact1080 = compact;
-            HelpMarker("For inputs that use the 1080 tier: runs it on 1088 rows instead of 1152, about 4% faster."
-                       "\nSlightly lossy, most at the bottom of the picture. Changing it rebuilds the model."
-                       "\nThe new model always runs NVIDIA's 1152 rows.");
-            ImGui::SeparatorText("Inspect");
-            int debugView = std::clamp(int(config->DlssNrDebugView.value_or_default()), 0, 4);
-            if (ImGui::Combo("Debug view", &debugView,
-                             "Off\0What the model sees\0Model output alone\0Difference (x20)\0Tint\0"))
-                config->DlssNrDebugView = uint32_t(debugView);
-
-            if (ImGui::TreeNode("Info"))
-            {
-                ImGui::TextWrapped("%s", DlssNr::AmdBridge::Status().c_str());
-                VulkanSeamLine();
-                ImGui::TextWrapped("Runs before Super Resolution only, so a game driving Ray Reconstruction"
-                                   " gets no NR. Built for a render resolution of 1080p or less.");
-                ImGui::TreePop();
-            }
-            return;
         }
 
         // mochizuki's Vulkan network inside upstream's RenoDX stage, with settings of its own (the Mochizuki* keys, and
@@ -1510,19 +974,6 @@ void RenderMenu(Config* config, float menuResScale)
                            "\nHUD fix the generated frames may not carry NR."
                            "\nThe stabilizer, foveated NR and person protection need Before.");
             }
-            // ApplyAfterRR is danielblnc's placement, which mochizuki ignores, so it is only cleared on request.
-            if (config->DlssNrApplyAfterRR.value_or_default())
-            {
-                ImGui::TextColored(warning, "ApplyAfterRR is on. It places danielblnc; mochizuki has its own"
-                                            "\nProcessing point above and ignores it.");
-                if (ImGui::Button("Clear ApplyAfterRR"))
-                {
-                    config->DlssNrApplyAfterRR = false;
-                    DlssNr::AmdBridge::InvalidateHistory();
-                }
-                HelpMarker("Sets ApplyAfterRR to false; danielblnc then runs before Super Resolution / Ray"
-                           "\nReconstruction too, if you switch back to it.");
-            }
 
             const auto liveSlider = [](const char* label, CustomOptional<float>& option, float lo, float hi)
             {
@@ -1534,9 +985,7 @@ void RenderMenu(Config* config, float menuResScale)
             // The network runs inside upstream's RenoDX stage: RenoDX encodes the frame for it and composes each
             // pass back, with the MochizukiReno* settings drawn by group below.
             const uint32_t renoPasses = config->MochizukiRenoPasses.value_or_default();
-            // An INI without MochizukiTemporal follows LmxxfTemporal, as LmxxfBackend::Record does.
-            const bool temporalSet = config->MochizukiTemporal.has_value() ? config->MochizukiTemporal.value()
-                                                                           : config->LmxxfTemporal.value_or_default();
+            const bool temporalSet = config->MochizukiTemporal.value_or_default();
             // Each part of the page is a header of its own, the finer groups inside it as tree nodes. "##mzsection"
             // keeps a header's ID apart from a control of the same name inside it (Passes, Person protection).
             if (auto section = ScopedCollapsingHeader("Model##mzsection", ImGuiTreeNodeFlags_DefaultOpen);
@@ -1773,7 +1222,7 @@ void RenderMenu(Config* config, float menuResScale)
                 VulkanSeamLine();
                 if (const auto runtimeStatus = DlssNr::AmdBridge::RuntimeStatus(); !runtimeStatus.empty())
                     ImGui::TextWrapped("%s", runtimeStatus.c_str());
-                if (MochizukiNrInfo info {}; DlssNr::Backend::LmxxfBackend::MochizukiInfo(info))
+                if (MochizukiNrInfo info {}; DlssNr::Backend::MochizukiBackend::MochizukiInfo(info))
                 {
                     if (info.building)
                         ImGui::TextDisabled("Building the network; frames pass through until it is ready.");
@@ -1821,525 +1270,6 @@ void RenderMenu(Config* config, float menuResScale)
                 }
                 ImGui::TextWrapped("Runs before Super Resolution only. The first start builds the network in about"
                                    " half a minute; later starts take a second or two.");
-            }
-            return;
-        }
-
-        if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel010)
-        {
-            Daniel010Controls(config);
-            return;
-        }
-
-        if (DlssNr::AmdBridge::HasFiles())
-        {
-            // Runtime name belongs with Enable NR — tight pair, not a separate group.
-            const char* ver = DlssNr::AmdBridge::RuntimeName();
-            const bool haveVer = ver && *ver;
-            HGap(0.12f);
-            ImGui::TextDisabled("%s", haveVer ? ver : "pass1?");
-            HelpMarker(haveVer ? "NR runtime: danielblnc (DLSS-NR-on-AMD)." : "NR runtime: pass1 not identified yet.");
-            ResetAllButton("danielblnc", config, ResetDaniel);
-        }
-
-        // The final image runs only in a danielblnc session without an upscaler; otherwise the upscaler path does.
-        const bool finalImage = AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
-                                DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel;
-
-        // Temporal stabilization, frame slots and the wait mode: how the danielblnc runtime schedules its work.
-        auto scheduling = [&]
-        {
-            // Stored as [DlssNr] AmdEveryFrame, the key's original name, so existing INIs keep working.
-            // It switches off the model's temporal history.
-            bool noTemporal = config->AmdEveryFrame.value_or_default();
-            if (ImGui::Checkbox("Disable temporal stabilization", &noTemporal))
-                config->AmdEveryFrame = noTemporal;
-            HelpMarker("Off (default): the model keeps its temporal history, building each frame"
-                       "\non the ones before it, which steadies the image. The upscaler accumulates"
-                       "\ntoo, so some ghosting is possible."
-                       "\n\nOn: every frame is processed on its own, with no history. Less ghosting,"
-                       "\nmore flicker and shimmer. With the INI-only single slot (AmdSlots=1) the"
-                       "\nrender thread also waits for the model every frame."
-                       "\n\nChanging it restarts the model's history.");
-            // NR without upscaling always pins it.
-            if (!finalImage)
-            {
-                bool fixedSeed = config->AmdFixedSeed.value_or_default();
-                if (ImGui::Checkbox("Fixed noise seed", &fixedSeed))
-                    config->AmdFixedSeed = fixedSeed;
-                HelpMarker("On (default): danielblnc's runtime uses the same noise every frame. With a new"
-                           "\nnoise each frame, the model's temporal history shows it as flicker and"
-                           "\nshimmer under an upscaler. danielblnc 0.4.1 to 0.8.0.");
-            }
-            float stabilizer = finalImage && !config->AmdStabilizerStrength.has_value()
-                                   ? .8f
-                                   : config->AmdStabilizerStrength.value_or_default();
-            if (ImGui::SliderFloat("Stabilizer", &stabilizer, 0.0f, 1.0f, "%.2f"))
-                config->AmdStabilizerStrength = stabilizer;
-            HelpMarker("Smooths small frame-to-frame changes of the neural effect along motion"
-                       "\nvectors when available, after the runtime. Changes larger than the threshold"
-                       "\npass through, and the game's own image is untouched. 0 turns it off; higher values can"
-                       "\nsoften fine detail in motion. NR without upscaling defaults to 0.8 with optical flow.");
-            float stabilizerThreshold = finalImage && !config->AmdStabilizerThreshold.has_value()
-                                            ? 4.f
-                                            : config->AmdStabilizerThreshold.value_or_default();
-            if (ImGui::SliderFloat("Stabilizer threshold", &stabilizerThreshold, 0.5f, 8.0f, "%.1f / 255"))
-                config->AmdStabilizerThreshold = stabilizerThreshold;
-            HelpMarker("Largest frame-to-frame change of the effect, in 1/255, that the stabilizer smooths.");
-
-            // A narrow digit combo rather than a full-width bar. The menu offers 2-5; the ini also
-            // accepts 1 (the old single-slot path).
-            const int stored = std::clamp(config->AmdSlots.value_or_default(), 1, 5);
-            const int shown = std::clamp(stored, 2, 5);
-            char slotPreview[8] {};
-            std::snprintf(slotPreview, sizeof(slotPreview), "%d", shown);
-
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted("NR slots");
-            HGap(0.15f);
-            // Width fits one digit plus the arrow, with padding — not a full-width
-            // bar, and not so tight that the arrow covers the number.
-            {
-                const float digitW = ImGui::CalcTextSize(slotPreview).x;
-                const float arrowW = ImGui::GetFrameHeight();
-                const float padX = ImGui::GetStyle().FramePadding.x;
-                const float comboW = digitW + arrowW + padX * 4.0f;
-                ImGui::SetNextItemWidth(std::max(comboW, ImGui::GetFontSize() * 3.2f));
-            }
-            if (ImGui::BeginCombo("##AmdSlots", slotPreview))
-            {
-                for (int s = 2; s <= 5; ++s)
-                {
-                    char item[8] {};
-                    std::snprintf(item, sizeof(item), "%d", s);
-                    if (ImGui::Selectable(item, shown == s))
-                        config->AmdSlots = s;
-                }
-                ImGui::EndCombo();
-            }
-            HelpMarker("How many frames may be running denoise at once, 2-5. A frame that gets"
-                       "\na buffer waits for its own denoise; one that finds all buffers busy is"
-                       "\nrecorded with NO denoise at all - faster, with possible quality loss.\n"
-                       "\n3 (default): on Onimusha no difference from 2 was detected. In one Where"
-                       "\nWinds Meet A/B session, the skip counter rose by about 1200-1440 per"
-                       "\ntwo-slot segment and stayed flat with 3; that log window does not yield"
-                       "\na skip percentage.\n"
-                       "\n2: in that Where Winds Meet session, display latency was 47.6-47.9 ms"
-                       "\nversus 62.9-63.2 ms with 3, but many frames skipped denoise.\n"
-                       "\n4-5: measured in a separate sweep and no faster than 3 in that scene. A"
-                       "\nscene that actually requires a fourth or fifth slot has not been tested.\n"
-                       "\nEach buffer is one FP16 target at the RENDER size (the DLSS input): about"
-                       "\n29 MB when a 4K output renders at 1440p, 66 MB only at a native 4K render."
-                       "\nOnly the selected number is allocated. No restart needed.\n"
-                       "\nThe ini also accepts 1 (the old single-slot path); this menu does not.");
-            if (stored < 2)
-                ImGui::TextDisabled("(ini has NR slots = 1: single-slot mode, not selectable here)");
-
-            bool newWait = config->AmdGraphicsWait.value_or_default() != 0;
-            const bool hooksArmed = D3D12Hooks::IsAmdGraphicsTrackerArmed();
-            const bool restartToTryNewWait =
-                !hooksArmed ||
-                DlssNr::AmdBridge::GraphicsRestartNeeded(std::clamp(config->DlssNrPasses.value_or_default(), 1u, 3u));
-            const bool restartNeeded = newWait && restartToTryNewWait;
-            if (ImGui::Checkbox(restartNeeded ? "New wait mode (restart)" : "New wait mode", &newWait))
-            {
-                config->AmdGraphicsWait = newWait ? 1 : 0;
-                if (newWait && restartToTryNewWait)
-                    ImGui::OpenPopup("New wait restart");
-            }
-            HelpMarker("On: New wait mode (1-pixel draw, runtime 0.3.1 or later). Still being tested."
-                       "\nOff: Original wait mode (switches immediately)."
-                       "\nRestart if prompted: hooks or a pass may not be ready for new wait mode."
-                       "\nFrames that cannot use new wait mode still fall back to original wait.");
-            if (ImGui::BeginPopupModal("New wait restart", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-            {
-                ImGui::TextUnformatted("Some NR processing still uses original wait.");
-                ImGui::TextUnformatted("Restart the game to retry new-wait initialization.");
-                if (ImGui::Button("OK"))
-                    ImGui::CloseCurrentPopup();
-                ImGui::EndPopup();
-            }
-        };
-
-        if (finalImage)
-        {
-            if (DlssNr::AmdBridge::HasFiles())
-                scheduling();
-            static float scale = 1.f;
-            static bool editingScale = false;
-            if (!editingScale)
-                scale = std::clamp(config->AmdNrScale.value_or_default(), .5f, 1.f);
-            ImGui::SliderFloat("Model scale", &scale, .5f, 1.f);
-            editingScale = ImGui::IsItemActive();
-            // Commit once on release: every change rebuilds the model.
-            if (ImGui::IsItemDeactivatedAfterEdit())
-                config->AmdNrScale = scale;
-            FoveationControls(config);
-            GoruntuKorumaControls(config);
-            NeuralPassLine(config, "GPU time the model takes on each frame, all passes together:"
-                                   "\ncopying its inputs, waiting for its result and applying it."
-                                   "\n\nThe fps is 1000 divided by that time: how many frames per second the"
-                                   "\nmodel alone could keep up with.");
-        }
-
-        if (DlssNr::AmdBridge::HasFiles())
-        {
-            // Commit model parameters after editing; each change rebuilds runtime history.
-            auto neuralSlider = [](const char* label, auto& option, float lo, float hi)
-            {
-                auto storage = ImGui::GetStateStorage();
-                const ImGuiID id = ImGui::GetID(label);
-                const ImGuiID activeId = id ^ 0x6e72534cu;
-                float value = storage->GetBool(activeId, false) ? storage->GetFloat(id) : option.value_or_default();
-                ImGui::SliderFloat(label, &value, lo, hi);
-                const bool active = ImGui::IsItemActive();
-                const bool commit = ImGui::IsItemDeactivatedAfterEdit();
-                storage->SetFloat(id, value);
-                storage->SetBool(activeId, active);
-                if (commit)
-                    option = value;
-            };
-            if (!finalImage)
-            {
-                NeuralPassLine(config, "GPU time the game's queue spends on the model each frame, all passes"
-                                       "\ntogether: copying its inputs, waiting for its result and applying it."
-                                       "\n\nThe fps is 1000 divided by that time: how many frames per second the"
-                                       "\nmodel alone could keep up with. The game runs slower than that, because"
-                                       "\nthe rest of the frame takes time too.");
-
-                ImGui::SeparatorText("Processing");
-                // Where the model sits, and what its resolution is a percentage OF. This line used to be
-                // fixed text claiming "before Super Resolution" whichever placement was running, while
-                // the switch that chose it sat in a branch this backend never reaches -- so the
-                // percentage below had no stated frame of reference at all.
-                //
-                // ApplyAfterRR alone decides it, the same key EvaluateAtSeam reads. RunBeforeSR is not
-                // consulted on this backend.
-                int placement = config->DlssNrApplyAfterRR.value_or_default() ? 1 : 0;
-
-                if (ImGui::Combo("Processing point", &placement, "Before Super Resolution\0After the finished frame\0"))
-                    config->DlssNrApplyAfterRR = (placement != 0);
-
-                HelpMarker(placement == 0 ? "The model is handed the render-resolution frame the upscaler is about to"
-                                            "\nread, so the percentage below is of that render resolution. The upscaler"
-                                            "\nthen enlarges the model\'s work along with everything else."
-                                          : "The model is handed the finished frame, and the percentage below is of"
-                                            "\nthat frame: at 50% a 4K picture is reduced to 1080p, the model runs on"
-                                            "\nit, and its answer is enlarged back to fill the frame.");
-
-                // One slider, bound to whichever placement is live. The two keep separate values, so
-                // switching back and forth does not make you retune each time.
-                auto& modelScale = placement == 0 ? config->AmdNrScale : config->DlssNrRRWorkingScale;
-                static float scale = 100.f;
-                static bool editingScale = false;
-                if (!editingScale)
-                    scale = modelScale.value_or_default() * 100.f;
-                // With dynamic resolution on, this is the ceiling it steps down from.
-                const bool dynamicScale = config->AmdDynamicScale.value_or_default();
-                ImGui::SliderFloat(
-                    placement == 0
-                        ? (dynamicScale ? "NR resolution, maximum (% of render)" : "NR resolution (% of render)")
-                        : (dynamicScale ? "NR resolution, maximum (% of frame)" : "NR resolution (% of frame)"),
-                    &scale, 25, 100, "%.0f%%");
-                editingScale = ImGui::IsItemActive();
-                // Commit once after dragging or text entry, not one model rebuild per mouse move.
-                if (ImGui::IsItemDeactivatedAfterEdit())
-                    modelScale = scale / 100.f;
-
-                bool dynamic = dynamicScale;
-                if (ImGui::Checkbox("Dynamic NR resolution", &dynamic))
-                    config->AmdDynamicScale = dynamic;
-                HelpMarker("Lowers the model's resolution while the game runs under the target frame"
-                           "\nrate, in steps of 85%, 70%, 55% and 40% of the resolution above."
-                           "\n\nIt steps down after 2 s under the target and back up after 5 s with 15%"
-                           "\nheadroom, and waits 10 s after every change (60 s after a step down"
-                           "\nbefore it tries to go back up). Each change rebuilds the model, so the"
-                           "\neffect is off for one to five seconds and its history restarts."
-                           "\n\nThe AMD runtime keeps a little more VRAM after every rebuild, so it makes"
-                           "\nat most 8 changes per session and then stays where it is. Turning this"
-                           "\noff and on again resets the count."
-                           "\n\nWith a frame cap, set the target a little below the cap, or it never"
-                           "\nsees the headroom to step back up.");
-                if (dynamic)
-                {
-                    int target = config->AmdDynamicTargetFps.value_or_default();
-                    if (ImGui::SliderInt("Target FPS (rendered)", &target, 30, 240))
-                        config->AmdDynamicTargetFps = target;
-                    if (const auto status = DlssNr::AmdBridge::DynamicStatus(); !status.empty())
-                        ImGui::TextDisabled("%s", status.c_str());
-                }
-                ImGui::SeparatorText("Scheduling");
-                scheduling();
-            }
-            ImGui::SeparatorText("Effect");
-            // Only a runtime whose layout maps its Scale can take a strength.
-            bool hasToneCurve = false;
-            {
-                const char* runtime = DlssNr::AmdBridge::RuntimeName();
-                bool hasScale = false, hasQuality = false, hasSuperfast = false;
-                for (const auto* layout : AmdPreSr::kAmdLayouts)
-                    if (runtime && std::strcmp(layout->name, runtime) == 0)
-                    {
-                        hasScale = layout->scale != 0;
-                        hasQuality = layout->quality != 0;
-                        hasSuperfast = layout->abi >= 3;
-                        hasToneCurve = layout->toneCurve != 0;
-                    }
-                // One strength for both ways of putting the network back: the runtime's Scale, or with the RenoDX
-                // composition on, the composition's intensity.
-                const bool composing = !finalImage && config->DlssNrRenoComposition.value_or_default();
-                ImGui::BeginDisabled(!hasScale && !composing);
-                static float strength = 100.f;
-                static bool editingStrength = false;
-                if (!editingStrength)
-                    strength = config->AmdEffectStrength.value_or_default() * 100.f;
-                ImGui::SliderFloat("Effect strength", &strength, 0, 200, "%.0f%%");
-                editingStrength = ImGui::IsItemActive();
-                // Commit once on release: without the composition every change restarts the model's history.
-                if (ImGui::IsItemDeactivatedAfterEdit())
-                    config->AmdEffectStrength = strength / 100.f;
-                ImGui::EndDisabled();
-                HelpMarker("How much of the network's result reaches the frame. 100% is the"
-                           "\nruntime's own default; 0% leaves the frame as the game drew it while"
-                           "\nthe network still runs. Above 100% the effect is pushed further."
-                           "\n\nWith RenoDX composition on, this is the composition's intensity: above"
-                           "\n100% only the brightness change grows, inside the highlight guard, and"
-                           "\nchanging it keeps the model's history. Off, it sets the runtime's own"
-                           "\nstrength and every change restarts the model's history."
-                           "\n\nNeeds the danielblnc runtime 0.3.1 or later without the composition.");
-                ImGui::BeginDisabled(!hasQuality);
-                // Superfast is Fast on a runtime before 0.9.0.
-                int quality = config->AmdQuality.value_or_default();
-                quality = !hasSuperfast && quality == 2 ? 0 : std::clamp(quality, 0, hasSuperfast ? 2 : 1);
-                if (ImGui::Combo("DLSS 5 mode", &quality,
-                                 hasSuperfast ? "Fast\0Quality\0Superfast\0" : "Fast\0Quality\0"))
-                    config->AmdQuality = quality;
-                ImGui::EndDisabled();
-                if (hasSuperfast)
-                    HelpMarker("Fast: cheaper arithmetic where the difference is barely visible.\nQuality: NVIDIA's "
-                               "own arithmetic.\nSuperfast: faster than Fast on RX 7000 and RX 6000, with a slight "
-                               "brightness\nshift in some scenes (fog can look a little lighter). An RX 9000 runs "
-                               "Fast instead.");
-                else
-                    HelpMarker("Fast: cheaper arithmetic where the difference is barely visible, about 13%"
-                               "\nfaster (RX 9000; on other GPUs only the colour conversion changes)."
-                               "\nQuality: NVIDIA's own arithmetic."
-                               "\n\nNeeds the danielblnc runtime 0.4.2 or later.");
-            }
-            static int passes = 1;
-            static bool editingPasses = false;
-            if (!editingPasses)
-                passes = int(config->DlssNrPasses.value_or_default());
-            ImGui::SliderInt("AMD neural passes", &passes, 1, 3);
-            editingPasses = ImGui::IsItemActive();
-            if (ImGui::IsItemDeactivatedAfterEdit())
-                config->DlssNrPasses = uint32_t(passes);
-            neuralSlider("Lightning Strength", config->AmdNeuralLightingStrength, 0, 1);
-            neuralSlider("AMD structure", config->DlssNrLocalStructure, 0, 2);
-            neuralSlider("AMD character structure", config->DlssNrSkinStructure, 0, 2);
-            ImGui::BeginDisabled(finalImage);
-            RenoCompositionControls(config, false);
-            ImGui::EndDisabled();
-            ImGui::SeparatorText("Colour");
-            ImGui::BeginDisabled(!hasToneCurve);
-            int style = std::clamp(config->AmdStyle.value_or_default(), 0, 2);
-            if (ImGui::Combo("Style", &style, "Standard\0Natural\0Cinematic\0"))
-                config->AmdStyle = style;
-            ImGui::EndDisabled();
-            HelpMarker("danielblnc's Style: the look the network is asked for, as in his own overlay."
-                       "\nChanging it restarts the model's history."
-                       "\n\nNeeds the danielblnc runtime 0.4.0 or later.");
-            ImGui::BeginDisabled(!hasToneCurve);
-            int curve = std::clamp(config->AmdToneCurve.value_or_default(), 0, 1);
-            if (ImGui::Combo("Tone curve", &curve, "Reinhard (soft)\0ACES (filmic)\0"))
-                config->AmdToneCurve = curve;
-            ImGui::EndDisabled();
-            HelpMarker("The display curve the network sees the frame through. Changing it"
-                       "\nrestarts the model's history."
-                       "\n\nNeeds the danielblnc runtime 0.4.0 or later.");
-            ImGui::BeginDisabled(!hasToneCurve);
-            static float lift = 0.f;
-            static bool editingLift = false;
-            if (!editingLift)
-                lift = config->AmdToneLift.value_or_default();
-            ImGui::SliderFloat("Black lift", &lift, 0.0f, 0.25f, "%.3f");
-            editingLift = ImGui::IsItemActive();
-            // Commit once on release: every change restarts the model's history.
-            if (ImGui::IsItemDeactivatedAfterEdit())
-                config->AmdToneLift = lift;
-            int exposure = config->AmdUseGameExposure.value_or_default() ? 0 : 1;
-            if (ImGui::Combo("Exposure", &exposure, "Game\0Auto\0"))
-                config->AmdUseGameExposure = exposure == 0;
-            ImGui::EndDisabled();
-            HelpMarker("Black lift: the runtime's own lift of the darkest tones on the curve above, 0 by"
-                       "\ndefault (none)."
-                       "\n\nExposure: the brightness the network sees the frame at. Game uses the exposure"
-                       "\nthe game hands the upscaler, when it does; Auto is the runtime's own estimate,"
-                       "\nwhich puts the frame's mean at the middle of the curve."
-                       "\n\nBoth are danielblnc's own controls and restart the model's history when"
-                       "\nchanged. Needs the danielblnc runtime 0.4.0 or later.");
-            // The stored value is 1 Linear, 2 sRGB, 3 Gamma 2.2, and the combo index is one below it.
-            // An old INI's 0 (the former Auto) shows as Linear, which is what it runs as.
-            const int stored = config->AmdEncoding.value_or_default();
-            int encoding = (stored == 0 ? 1 : std::clamp(stored, 1, 3)) - 1;
-            if (ImGui::Combo("Encoding", &encoding, "Linear (default)\0sRGB\0Gamma 2.2\0"))
-                config->AmdEncoding = encoding + 1;
-            HelpMarker("Linear hands the frame over unchanged, as danielblnc's own runtime does."
-                       "\nsRGB and Gamma 2.2 decode it to linear light before the model and encode"
-                       "\nits answer back afterwards, which weakens the model's colour and lighting."
-                       "\nSome games may still look better with one of them.");
-            if (ImGui::TreeNode("Appearance and tonemap"))
-            {
-                bool lookEnabled = config->AmdLookEnabled.value_or_default();
-                if (ImGui::Checkbox("Enable appearance filter", &lookEnabled))
-                    config->AmdLookEnabled = lookEnabled;
-                ImGui::BeginDisabled(!lookEnabled);
-                auto slider = [](const char* label, auto& option, float lo, float hi)
-                {
-                    float value = option.value_or_default();
-                    if (ImGui::SliderFloat(label, &value, lo, hi))
-                        option = value;
-                };
-                slider("Effect mix", config->AmdLookMix, 0, 1);
-                slider("Material detail", config->AmdLookMaterialDetail, 0, 2);
-                slider("Shape definition", config->AmdLookShapeDefinition, 0, 2);
-                slider("Local lighting", config->AmdLookLocalLighting, 0, 2);
-                slider("Skin microstructure", config->AmdLookSkinDetail, 0, 2);
-                slider("Skin highlight softness", config->AmdLookSkinSoftness, 0, 1);
-                slider("Plastic/specular reduction", config->AmdLookSpecularControl, 0, 1);
-                slider("Highlight roll-off", config->AmdLookHighlightRollOff, 0, 1);
-                slider("Material colour separation", config->AmdLookColourSeparation, 0, 1);
-                slider("Contact-shadow impression", config->AmdLookShadowDepth, 0, 1);
-                slider("Edge/halo protection", config->AmdLookAntiHalo, 0, 1);
-                slider("Flat/noisy area protection", config->AmdLookFlatAreaProtection, 0, 1);
-                bool detectSkin = config->AmdLookDetectSkin.value_or_default();
-                if (ImGui::Checkbox("Automatic skin mask", &detectSkin))
-                    config->AmdLookDetectSkin = detectSkin;
-                ImGui::Separator();
-                ImGui::TextUnformatted("Tonemap");
-                slider("Tone strength", config->AmdLookTone, 0, 1);
-                slider("Exposure (EV)", config->AmdLookExposureEV, -3, 3);
-                slider("Contrast", config->AmdLookContrast, 0.5, 1.5);
-                slider("Saturation", config->AmdLookSaturation, 0, 2);
-                slider("Highlight compression", config->AmdLookHighlightCompression, 0, 1);
-                int inspect = static_cast<int>(config->AmdLookInspect.value_or_default());
-                if (ImGui::Combo("Inspect", &inspect, "Final image\0Skin mask\0Material residual\0Local lighting\0"))
-                    config->AmdLookInspect = static_cast<uint32_t>(inspect);
-                ImGui::EndDisabled();
-                if (ImGui::Button("Reset to defaults"))
-                {
-                    config->AmdLookEnabled = false;
-                    config->AmdLookAppearance = 2u;
-                    config->AmdLookMix = 1.0f;
-                    config->AmdLookMaterialDetail = 1.15f;
-                    config->AmdLookShapeDefinition = 1.2f;
-                    config->AmdLookLocalLighting = 1.15f;
-                    config->AmdLookSkinDetail = 1.1f;
-                    config->AmdLookSkinSoftness = .486f;
-                    config->AmdLookDetectSkin = true;
-                    config->AmdLookSpecularControl = .58f;
-                    config->AmdLookHighlightRollOff = .9f;
-                    config->AmdLookColourSeparation = 0.0f;
-                    config->AmdLookShadowDepth = .2f;
-                    config->AmdLookAntiHalo = .901f;
-                    config->AmdLookFlatAreaProtection = 0.0f;
-                    config->AmdLookInspect = 0u;
-                    config->AmdLookTone = 0.0f;
-                    config->AmdLookExposureEV = 1.0f;
-                    config->AmdLookContrast = 1.0f;
-                    config->AmdLookSaturation = 1.0f;
-                    config->AmdLookHighlightCompression = 0.0f;
-                    config->DlssNrPasses = 1u;
-                    config->DlssNrLocalStructure = 1.0f;
-                    config->DlssNrSkinStructure = 1.0f;
-                    config->DlssNrApplyAfterRR = false; // before Super Resolution
-                    config->AmdNrScale = 1.0f;
-                    config->AmdDynamicScale = false;
-                    config->AmdDynamicTargetFps = 60;
-                    config->AmdNeuralLighting = true;
-                    config->AmdEncoding = 1;
-                    config->AmdEffectStrength = 1.0f;
-                    config->AmdToneLift = 0.0f;
-                    config->AmdUseGameExposure = true;
-                    config->AmdStyle = 0;
-                    config->AmdNeuralLightingStrength = .5f;
-                    DlssNr::AmdBridge::InvalidateHistory();
-                }
-                ImGui::TreePop();
-            }
-            if (ImGui::TreeNode("Experimental"))
-            {
-                ImGui::PushID("RTGI");
-                bool enabled = config->AmdRtgiEnabled.value_or_default();
-                if (ImGui::Checkbox("Enable effect", &enabled))
-                    config->AmdRtgiEnabled = enabled;
-                auto slider = [](const char* label, auto& option, float lo, float hi)
-                {
-                    float value = option.value_or_default();
-                    if (ImGui::SliderFloat(label, &value, lo, hi))
-                        option = value;
-                };
-                int quality = config->AmdRtgiQuality.value_or_default();
-                if (ImGui::Combo("Quality", &quality, "Very low\0Low\0Medium\0High\0Ultra\0"))
-                    config->AmdRtgiQuality = uint32_t(quality);
-                int denoiser = config->AmdRtgiDenoiser.value_or_default();
-                if (ImGui::Combo("Denoiser", &denoiser, "Low\0Medium\0High\0"))
-                    config->AmdRtgiDenoiser = uint32_t(denoiser);
-                slider("Effect mix", config->AmdRtgiMix, 0, 1);
-                slider("Contact shading", config->AmdRtgiContact, 0, 2);
-                slider("Bounce saturation", config->AmdRtgiSaturation, 0, 2);
-                slider("Sample radius", config->AmdRtgiRadius, .25f, 3);
-                slider("Bounce lighting", config->AmdRtgiLighting, 0, 10);
-                slider("Ambient occlusion", config->AmdRtgiOcclusion, 0, 10);
-                slider("Ambient level", config->AmdRtgiAmbient, .25f, 1);
-                slider("Object thickness", config->AmdRtgiThickness, 0, 1);
-                slider("Smoothness", config->AmdRtgiSmoothness, 0, 1);
-                slider("Fade range", config->AmdRtgiFade, .001f, 1);
-                slider("Camera FOV", config->AmdRtgiFov, 20, 140);
-                slider("Depth range", config->AmdRtgiFarPlane, 10, 10000);
-                int inspect = config->AmdRtgiInspect.value_or_default();
-                if (ImGui::Combo("Inspect", &inspect, "Final image\0Lighting\0"))
-                    config->AmdRtgiInspect = uint32_t(inspect);
-                if (ImGui::Button("Reset to defaults"))
-                {
-                    config->AmdRtgiEnabled = false;
-                    config->AmdRtgiQuality = 2u;
-                    config->AmdRtgiDenoiser = 1u;
-                    config->AmdRtgiInspect = 0u;
-                    config->AmdRtgiContact = 0.0f;
-                    config->AmdRtgiSaturation = 1.0f;
-                    config->AmdRtgiRadius = 1.0f;
-                    config->AmdRtgiMix = 1.0f;
-                    config->AmdRtgiLighting = 5.0f;
-                    config->AmdRtgiOcclusion = 1.0f;
-                    config->AmdRtgiAmbient = 1.0f;
-                    config->AmdRtgiThickness = .1f;
-                    config->AmdRtgiSmoothness = .5f;
-                    config->AmdRtgiFade = .3f;
-                    config->AmdRtgiFov = 60.0f;
-                    config->AmdRtgiFarPlane = 600.0f;
-                }
-                ImGui::PopID();
-                ImGui::TreePop();
-            }
-
-            if (ImGui::TreeNode("Info"))
-            {
-                if (finalImage)
-                {
-                    ImGui::TextWrapped("%s", AmdPresentExperimental::Status().c_str());
-                    ImGui::TextWrapped("NR without upscaling: optical flow, scene resets, fixed noise seed and depth "
-                                       "when available. Includes the game's HUD. D3D9, D3D11, D3D12, Vulkan and "
-                                       "OpenGL. RenoDX composition does not apply here.");
-                }
-                else
-                {
-                    ImGui::TextWrapped("%s", DlssNr::AmdBridge::Status().c_str());
-                    VulkanSeamLine();
-                }
-                ImGui::TextWrapped("AMD HIP backend. Each pass owns independent temporal history. More passes increase "
-                                   "GPU time and memory. Restart the game after a backend failure.");
-                ImGui::TreePop();
             }
             return;
         }
@@ -2431,14 +1361,6 @@ void RenderMenu(Config* config, float menuResScale)
         {
             ImGui::TextDisabled("Off. The model stays loaded, so turning this back on is immediate.");
         }
-        else if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel &&
-                 AmdPreSr::NrRefusedOnHostD3d12())
-        {
-            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.35f, 1.0f),
-                               "danielblnc's NR is off: its host runs on D3D12 for NeuralHub's DLSS-FG.");
-            ImGui::TextDisabled("For NR pick mochizuki or lmxxf, or set [DlssNr] HostComputeBackend=HIP (no DLSS-FG),"
-                                "\nthen restart the game.");
-        }
         else if (!DlssNr::IsRunning() && !vulkan)
         {
             const char* reason = DlssNr::FailureReason();
@@ -2529,7 +1451,6 @@ void RenderMenu(Config* config, float menuResScale)
             ImGui::PushStyleColor(ImGuiCol_Text, colour);
             ImGui::PushStyleColor(ImGuiCol_SliderGrab, colour);
 
-            // The AMD backend loads one runtime module per pass (dlssnr_amd_pass1-3.dll beside the
             // proxy) and holds exactly three, so three is a hard ceiling there rather than a
             // suggestion -- and the lift below, which reaches thirty, would only be silently clamped.
             const bool amdPasses = DlssNr::AmdBridge::HasFiles();

@@ -28,13 +28,11 @@ inline static std::string toLower(std::string s)
 
 inline static bool iequals(const std::string& a, const std::string& b) { return toLower(a) == toLower(b); }
 
-// The graphics runtimes, and the AMD neural runtimes (danielblnc's host neuralhub_host.dll and its dlssnr_amd_* passes),
-// which pick their kernels by the real GPU: told "RTX 5090" the 0.8.0 host found no gfx target and opened no compute.
 inline static bool IsUnspoofedCaller(const std::string& caller)
 {
     const auto lower = toLower(caller);
     return lower == "vulkan-1.dll" || lower == "amdvlk64.dll" || lower == "dxgi.dll" || lower == "d3d12.dll" ||
-           lower == "d3d12core.dll" || lower == "neuralhub_host.dll" || lower.starts_with("dlssnr_amd_");
+           lower == "d3d12core.dll";
 }
 
 #pragma region DXGI Adapter methods

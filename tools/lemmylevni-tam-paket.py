@@ -28,19 +28,19 @@ MODELS = {
     'dlssnr-amd/dlssnr.bin': '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd',
     'dlssnr-amd/dlssnr-small.bin': '7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33',
 }
-REQUIRED = ['OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'LmxxfNrRuntime.dll', 'KUR.bat', 'Kur.ps1',
+REQUIRED = ['OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'KUR.bat', 'Kur.ps1',
             'KALDIR.bat', 'Kaldir.ps1', 'OKU.md', 'MOCHIZUKI-ONAR.bat', 'ONAR.ps1', 'Setup.ps1', 'SHA256SUMS.txt',
             'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
-            'OptiScaler/Daniel010/amd_fidelityfx_dx12.dll', 'Licenses/F5_LICENSE.txt', 'Licenses/Mochizuki-LICENSE.txt',
+            'Licenses/F5_LICENSE.txt', 'Licenses/Mochizuki-LICENSE.txt',
             'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv'] + list(MODELS)
 # Required once the package carries them (LEMMYLEVNI_RUNTIMES=1): OpenFG and OpenSR, built from source in CI.
 RUNTIME_FILES = ['OpenFgRuntime.dll', 'OpenSrRuntime.dll', 'Licenses/OpenFG_LICENSE.txt', 'Licenses/OpenSR_LICENSE.txt']
 FORBIDDEN = re.compile(r'(?i)(^|/)(nvngx[^/]*\.dll|neuralhub[^/]*|dlssnr_amd_pass[^/]*\.dll|dlssnr_on_amd_weights\.bin|'
-                       r'version(-[0-9.]+)?\.dll)$|(^|/)dlssnr_amd_host/')
+                       r'version(-[0-9.]+)?\.dll)$|(^|/)(?:dlssnr_amd_host|Daniel010|DanielMFG|lmxxf-modules[^/]*)/|(^|/)(?:Lmxxf|Rdna2NrRuntime)[^/]*$')
 FG = re.compile(r'(?i)(fg|framegeneration|xell|reflex|antilag)[^/]*\.dll$')
 # Built in CI from this repository: expected to change between builds.
-BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|LmxxfNrRuntime\.dll|x86/.*|'
-                   r'OptiScaler/Daniel010/.*|SHA256SUMS\.txt|OKU\.md|README\.md)$')
+BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|x86/.*|'
+                   r'SHA256SUMS\.txt|OKU\.md|README\.md)$')
 # The installers and repair scripts of the previous full installer: equal, Kur.ps1 but for its version text.
 # Scripts this version changes on purpose (LEMMYLEVNI_SCRIPTS_CHANGED, comma separated): reported, not refused.
 import os as _os
@@ -171,7 +171,29 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                     problems.append(f'OptiScaler.ini key {"removed" if k in ka else "added"} not by OpenNR: {k}')
         ini_old = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new = new.read('OptiScaler.ini').decode('utf-8')
-        if not upstream_ini and ini_old != ini_new:
+        # The previous release carried settings for retired engines. Compare the remaining
+        # sections and keys as ordered lines, including every active FG and latency value.
+        def active_ini(text):
+            keep, sec = [], ''
+            for raw in text.splitlines():
+                line = raw.strip()
+                if not line or line.startswith(';'):
+                    continue
+                if line.startswith('['):
+                    sec = line
+                if sec == '[DlssNr]' and re.match(
+                    r'^(?:DanielNr\w+|Lmxxf\w+|Amd(?:ModelScale|DynamicScale|DynamicTargetFps|Encoding|'
+                    r'EffectStrength|Style|ToneLift|UseGameExposure|EveryFrame|FixedSeed|Slots|GraphicsWait|'
+                    r'NeuralLighting(?:Strength)?|StabilizerStrength|StabilizerThreshold)|'
+                    r'Reno(?:Composition|Intensity|Guard|Colour|ChromaClamp|Pedestal))=', line):
+                    continue
+                if sec == '[DlssNr]' and line == 'NrBackend=daniel':
+                    line = 'NrBackend=mochizuki'
+                keep.append(line)
+            return keep
+        if 'NrBackend=mochizuki' not in ini_new.splitlines() or re.search(r'(?im)^(?:lmxxf|daniel|hostfg|hostcompute)', ini_new):
+            problems.append('unexpected NR defaults')
+        if not upstream_ini and active_ini(ini_old) != active_ini(ini_new):
             problems.append('OptiScaler.ini differs from the previous full installer beyond the version')
         dl = [n for n in b if n.startswith('dlssnr-amd/')]
         fg = sorted(n for n in b if FG.search(n) and n not in RUNTIME_FILES)
@@ -188,7 +210,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             (f'- `OptiScaler.ini`: OpenNR 0.7.2 ile gelen anahtarlar eklendi ({", ".join(ini_added) or "yok"}), kaldırılanlar '
              f'({", ".join(ini_removed) or "yok"}); başka anahtar değişmedi'
              if upstream_ini else
-             f'- `OptiScaler.ini` sürüm satırı dışında aynı: {"evet" if ini_old == ini_new else "HAYIR"}'),
+             f'- `OptiScaler.ini` etkin ayarları korunuyor: {"evet" if active_ini(ini_old) == active_ini(ini_new) else "HAYIR"}'),
             f'- Kurulum ve onarım betikleri ({len(SCRIPTS)}) sürüm yazısı dışında aynı: '
             f'{"evet" if not [p for p in problems if p.startswith("installer script")] else "HAYIR"}'
             + (f' (bilerek değişenler: {", ".join(f"`{n}`" for n in scripts_changed)})' if scripts_changed else ''),

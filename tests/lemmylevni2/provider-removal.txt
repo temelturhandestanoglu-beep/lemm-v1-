@@ -1,0 +1,5 @@
+OptiScaler/framegen/dlssg/DLSSG_Common.cpp
+OptiScaler/hooks/Streamline_Hooks.cpp
+OptiScaler/low_latency/input/input_common.cpp
+OptiScaler/low_latency/input/input_common.h
+OptiScaler/wrapped/wrapped_swapchain.cpp

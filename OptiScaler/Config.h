@@ -310,10 +310,9 @@ class Config
     // DLSS Neural Rendering: a detail-synthesis pass over the upscaler's output. Off by default -- it is
     // an undocumented feature driven directly through its snippet, not something NVIDIA exposes.
     CustomOptional<bool> DlssNrEnabled { false };
-    // Run AMD NR (danielblnc) on the final D3D11, D3D12 or Vulkan swapchain image when the game has no upscaler.
     CustomOptional<bool> DlssNrPresent { false };
-    // mochizuki before or after SR on D3D12, with NR on when the game starts: its network is built at the first Present,
-    // before the game sizes its texture streaming to the VRAM left, instead of at the first upscaled frame.
+    // mochizuki before or after SR on D3D12, with NR on when the game starts: its network is built at the first
+    // Present, before the game sizes its texture streaming to the VRAM left, instead of at the first upscaled frame.
     CustomOptional<bool> DlssNrReserveAtStart { false };
     // Run the NR pass on the upscaler's colour input, at render resolution, immediately before SR.
     // Off preserves the v0.2.0 post-upscale placement.
@@ -337,32 +336,7 @@ class Config
     CustomOptional<uint32_t, NoDefault> DlssNrPass3Style;
     CustomOptional<float> DlssNrLocalStructure { 1.0f };
     CustomOptional<float> DlssNrLocalTone { 1.0f };
-    CustomOptional<bool> AmdNeuralLighting { true };
-    CustomOptional<float> AmdNeuralLightingStrength { .5f };
-    // 1 Linear, 2 sRGB, 3 Gamma 2.2. An old INI's 0 (the former Auto) reads as Linear, the default.
-    // Linear hands the network the frame as danielblnc's own runtime does; decoding it as sRGB first
-    // darkens what the network sees and leaves skin and hair paler than his.
-    CustomOptional<int> AmdEncoding { 1 };
-    // danielblnc's one Effect strength, 0-2. Without the RenoDX composition it is the runtime's Scale as a fraction of
-    // its 4/128 default (0.3.1 and later, the runtimes whose layout maps Scale); with it the runtime keeps its default
-    // and this is the composition's intensity in place of RenoIntensity.
-    CustomOptional<float> AmdEffectStrength { 1.0f };
-    // Stabilizer after the runtime, before SR: along the game's motion vectors it smooths frame-to-frame changes of
-    // the effect smaller than the threshold (1/255 of the tone-mapped sRGB value, 0.5-8) by the strength (0-1, 0 off).
-    CustomOptional<float> AmdStabilizerStrength { 0.0f };
-    CustomOptional<float> AmdStabilizerThreshold { 2.0f };
-    // RenoDX's composition after the runtime (and the stabilizer), before SR, on every runtime: the runtime's edit
-    // put back on the game's own colour as a gain bounded in log2 (RenoComposition.h). Off by default. Intensity (0-2)
-    // and Guard (1-8, the most a pixel's brightness may move, as a multiple either way) are the ReShade add-on's.
-    // Colour 0 keeps the game's hue (the edit's luminance only), 1 the edit's colour too; ChromaClamp bounds the colour
-    // edit in stops (0.25-2); Pedestal takes off the lift the network adds in near-black areas.
-    CustomOptional<bool> DlssNrRenoComposition { false };
-    CustomOptional<float> DlssNrRenoIntensity { 1.0f };
-    CustomOptional<float> DlssNrRenoGuard { 2.0f };
-    CustomOptional<float> DlssNrRenoColour { 1.0f };
-    CustomOptional<float> DlssNrRenoChromaClamp { 1.0f };
-    CustomOptional<bool> DlssNrRenoPedestal { false };
-    // Person protection (NrPersonPartition, from TheAutomatic/dlss-5-amd-project), lmxxf and mochizuki before SR, off
+    // Person protection (NrPersonPartition, from TheAutomatic/dlss-5-amd-project), mochizuki before SR, off
     // by default: a person mask from person-worker.exe (person-model\ beside the DLL's folder) keeps the first pass's
     // answer on people when two or more passes run, the last one elsewhere. Strength and DetailGain (0-1) scale the
     // person's correction and its fine detail; below 1 they apply in single pass too. Model: 0 PP-HumanSeg, 1
@@ -373,119 +347,16 @@ class Config
     CustomOptional<float> NrPersonStrength { 1.0f };
     CustomOptional<float> NrPersonDetailGain { 1.0f };
     CustomOptional<bool> NrPersonDebugMask { false };
-    // The runtime's arithmetic: 0 fast (its default, about 13% faster on RX 9000), 1 quality
-    // (NVIDIA's reference arithmetic). danielblnc 0.4.2 and later.
-    CustomOptional<int> AmdQuality { 0 };
-    // The display curve the danielblnc runtime shows the network the frame through: 0 Reinhard
-    // (its default), 1 ACES. danielblnc 0.4.0 and later.
-    CustomOptional<int> AmdToneCurve { 0 };
-    // The danielblnc runtime's own Black lift (ToneLift, 0-0.25, 0 its default) and exposure source
-    // (UseGameExposure: true the exposure the game hands the upscaler when it does, false its own auto-exposure).
-    // danielblnc 0.4.0 and later.
-    CustomOptional<float> AmdToneLift { 0.0f };
-    CustomOptional<bool> AmdUseGameExposure { true };
-    // danielblnc's Style, the network's style input: 0 Standard, 1 Natural, 2 Cinematic.
-    CustomOptional<int> AmdStyle { 0 };
-    // 1-5 in the ini; the menu offers 2-5. Too few and a frame that finds every
-    // buffer busy carries no NR at all, so this decides whether the mode works
-    // rather than how fast it runs. See AmdPreSr.cpp for the measurements.
-    //
-    // The default has to follow AMD_SINGLESLOT as well, or the control build
-    // contradicts its own banner: AmdBridge overwrites the backend's default
-    // from here on the first frame, so a control build with this left at 3
-    // would announce "default=1" and then run three.
-#ifdef AMD_SINGLESLOT
-    CustomOptional<int> AmdSlots { 1 };
-#else
-    CustomOptional<int> AmdSlots { 3 };
-#endif
     CustomOptional<float> AmdNrScale { 1 };
-    // Dynamic NR resolution: steps the model's scale down from the configured one while the
-    // rendered frame rate stays under AmdDynamicTargetFps. See dlssnr/amd/DynamicScale.h.
-    CustomOptional<bool> AmdDynamicScale { false };
-    CustomOptional<int> AmdDynamicTargetFps { 60 };
-    // true turns the model's temporal history off (and, with a single slot, waits
-    // for the model after every Execute; with more than one slot that wait is
-    // skipped except during a native rebuild). Exposed on the Ins menu as
-    // "Disable temporal stabilization"; the key keeps its original name so
-    // existing INIs still work. Off by default: history on, image steadied.
-    CustomOptional<bool> AmdEveryFrame { false };
-    // danielblnc 0.4.1 to 0.6.0: the runtime's noise seed set back every frame (NR without upscaling always does).
-    CustomOptional<bool> AmdFixedSeed { true };
-    // Legacy INI key. SpinDraw is driven only by AmdGraphicsWait.
-    CustomOptional<int> AmdSpinDraw { 0 };
     // New wait (1) vs original wait (0). Default 1 since 1.8.4; still being tested.
     // Live switching needs installed hooks and a ready 1-pixel-draw PSO; otherwise restart.
     CustomOptional<int> AmdGraphicsWait { 1 };
-    // One danielblnc job the GPU holds this long stands NR down for the session (StallWatch.h). 0 = off.
     CustomOptional<int> AmdStallStandDownMs { 2000 };
-    // NR host: daniel (default), lmxxf, mochizuki, off. Missing key = daniel. Restart to change.
-    CustomOptional<std::string> NrBackend { "daniel" };
-    // Host compute runtime written to dlssnr_amd_host\neuralhub.ini ([Compute] Backend). auto: D3D12 when an
-    // nvngx_dlssg.dll is there for NeuralHub's DLSS-FG (D3D12 only), HIP otherwise. HIP: danielblnc's NR runs (HIP
-    // only on our path) and the FG stays off. D3D12: the kernels run as pipelines in the game's list. Restart.
-    CustomOptional<std::string> HostComputeBackend { "auto" };
-    // Host zero-copy interop ([Debug] HipZeroCopy): true (default) shares the game's textures with HIP and runs the
-    // network inline on the game's queue (the inline wait); false copies the inputs and runs the network
-    // asynchronously (no inline wait, no same-frame result, but no spin/staging deadlock either). Restart.
-    CustomOptional<bool> HostZeroCopy { true };
-    // danielblnc 0.9.0's DLSS-FG, written to the host's neuralhub.ini and read by the host while the game runs.
-    // Multiplier: Game (the game's own choice), 2x to 6x (fixed) or Dynamic (the largest that fits the display's
-    // refresh rate). Preset: Auto (what the game asks for), A, B or C (Lite). Quality: Fast or Reference.
-    CustomOptional<std::string> HostFgMultiplier { "Game" };
-    CustomOptional<std::string> HostFgPreset { "Auto" };
-    CustomOptional<std::string> HostFgQuality { "Fast" };
-    // lmxxf diagnostics: original/copy-current/staging-current/staging-previous,
-    // proxy-original/split-original (NO NR). off requires a same-frame boundary. Restart to change.
-    CustomOptional<std::string> LmxxfDiagnostic { "off" };
-    // Fit Color inputs above 1920x1080 onto the 1080 network (DLSS5_FIT_LARGE).
-    // Default false: missing/auto => false (Palworld: FitLarge+~2K Color same-frame can hitch ~2s/frame).
-    // Opt-in with explicit true; applied to env on Config load / lmxxf backend start; installer writes flags.
-    CustomOptional<bool> LmxxfFitLarge { false };
-    // Each lmxxf pass reads its own output from the previous frame, moved by the game's motion vectors.
-    CustomOptional<bool> LmxxfTemporal { true };
-    // With LmxxfTemporal: where the result differs from the previous frame's by less than the threshold (in 1/255),
-    // it is pulled toward it, by the strength at no difference. Strength 0 turns it off.
-    CustomOptional<float> LmxxfSmoothStrength { 0.8f };
-    CustomOptional<float> LmxxfSmoothThreshold { 10.0f };
-    // The same smoothing on the model's change to the frame only (output minus input, against that change in the
-    // previous frame), so the game's own samples reach the upscaler as they arrived.
-    CustomOptional<bool> LmxxfSmoothResidual { false };
-    // lmxxf's NGX Style: 0 Standard (NVIDIA's default), 1 Natural (the one its kernels had built in), 2 Cinematic.
-    // A change rebuilds the network.
-    CustomOptional<uint32_t> LmxxfStyle { 1 };
-    // Reuse the network's ViT part where the picture has not changed: faster on a still scene, slightly lossy.
-    // One pass only.
-    CustomOptional<bool> LmxxfVitReuse { false };
-    // The 1080 tier on 1920x1088 rows instead of 1152: about 4% faster, slightly lossy at the bottom. Rebuilds the
-    // network when changed.
-    CustomOptional<bool> LmxxfCompact1080 { false };
-    // The 71-block model instead of the Small one of NVIDIA's 310.9.16 DLL (lmxxf 0.44's 0.5x), which runs at any
-    // pass count when native-game-tiled-assets\small is there. A change rebuilds the network
-    // (LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL).
-    CustomOptional<bool> LmxxfOriginalModel { false };
-    // Three passes: run two and extrapolate the third from them, about a third less time, close to a real third
-    // pass (upstream's multi-pass predict). On by default.
-    CustomOptional<bool> LmxxfPassEstimate { true };
-    // Two or three passes: skin-coloured areas go back toward pass 1's result, so faces do not take the extra passes.
-    // By colour (upstream's mask), so brown and orange surfaces are protected too.
-    CustomOptional<bool> LmxxfSkinProtect { false };
-    // The codec's white point measured from the frame's mean luminance instead of a fixed 1.0, for games that hand
-    // very dark linear colour (KCD2 at night: grain, a green tint). Off by default.
-    CustomOptional<bool> LmxxfAutoExposure { false };
-    // mochizuki's settings, the INI key being the member's name. Its tuning comes from these keys only, never from
-    // the danielblnc, lmxxf or NVIDIA ones, so each runtime keeps its own. The network always runs inside upstream's
-    // RenoDX stage, whose MochizukiReno* settings (MochizukiRenoKeys.inc, RenoDX's own, with its defaults) hold the
-    // model, pass, resolution, composition, look and encoding controls; the keys here are what the stage has no
-    // setting for. RenoPasses, RenoResolutionScale and RenoSourceEncoding rebuild the network (a second or two
-    // without NR); the rest apply on the next frame. One leftover: without MochizukiTemporal, LmxxfTemporal decides.
-    //
-    // History from the previous frame, moved along the game's motion vectors. An INI without the key follows
-    // LmxxfTemporal, which switched it before it had its own, so a value set here is always saved, true included.
+    // Legacy selections are mapped to Mochizuki. An explicit opt-out remains off.
+    CustomOptional<std::string> NrBackend { "mochizuki" };
     CustomOptional<bool, SoftDefault> MochizukiTemporal { true };
     // How much of the previous frame's result the network's last block blends into this one, 0..1.
     CustomOptional<float> MochizukiHistoryStrength { 1.0f };
-    // The host stabilizer after the runtime, as AmdStabilizerStrength and AmdStabilizerThreshold are for danielblnc.
     CustomOptional<float> MochizukiStabilizerStrength { 0.0f };
     CustomOptional<float> MochizukiStabilizerThreshold { 2.0f };
     // Foveated NR (dlssnr/amd/Foveation.h), before SR (mochizuki) and NR without upscaling: the network on a smaller
@@ -512,15 +383,6 @@ class Config
     CustomOptional<bool> LegacyFlowEdges { true };
     CustomOptional<bool> LegacyFlowStillHud { true };
     CustomOptional<bool> LegacyFlowBackground { true };
-    // Lemmylevni 2.0, NrBackend=daniel010 (dlssnr/daniel010): where the user's NeuralHub v0.10.0-pre.1 and its data
-    // are, when not found by itself ([DanielMFG] RuntimePath / DataPath), and its NR settings ([DlssNr] DanielNr*).
-    CustomOptional<std::wstring, NoDefault> DanielMfgRuntimePath;
-    CustomOptional<std::wstring, NoDefault> DanielMfgDataPath;
-    CustomOptional<std::string> DanielNrModel { "Auto" };
-    CustomOptional<uint32_t> DanielNrPasses { 1 };
-    CustomOptional<std::string> DanielNrQuality { "fast" };
-    CustomOptional<float> DanielNrStructure { 1.0f };
-    CustomOptional<float> DanielNrTone { 0.0f };
     CustomOptional<float> NrFoveationCentreWidth { 0.5f };
     CustomOptional<float> NrFoveationCentreHeight { 0.6f };
     CustomOptional<float> NrFoveationFalloff { 0.12f };
@@ -542,12 +404,12 @@ class Config
     // default, as upstream's). The words quality, balanced, performance and ultra are read too. A change rebuilds.
     CustomOptional<uint32_t> MochizukiOptimizedLayers { 3 };
     // The 310.8 model instead of 310.9's new one, which runs when dlssnr-amd\dlssnr-small.bin is there; int4 mixed
-    // implies it. A change rebuilds the network (LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL).
+    // implies it. A change rebuilds the network (MZ_NR_FRAME_FLAG_ORIGINAL_MODEL).
     CustomOptional<bool> MochizukiOriginalModel { false };
     // With ACO on an RX 9000, on the new model: upstream's CC_SMALL_FP8_OPTIMIZED (CC_SMALL_FP8_EXPERIMENTAL until
     // upstream 0.1.0), that model made faster (ReLU, fixed attention on three decoder layers, its changed weights
     // fitted). The picture differs somewhat. A change rebuilds the network like int4 mixed
-    // (LMXXF_NR_FRAME_FLAG_EXPERIMENTAL).
+    // (MZ_NR_FRAME_FLAG_EXPERIMENTAL).
     CustomOptional<bool> MochizukiExperimental { false };
     // Its level ([CC_SMALL_FP8_OPTIMIZED] Layers): 0 Quality (the default, as upstream's), 2 Performance (fixed
     // attention on the pre block, pooled ViT keys at 4K-class frames), 3 Ultra Performance (Performance with the ViT's
@@ -559,9 +421,9 @@ class Config
     CustomOptional<std::string> MochizukiPlacement { "before" };
     // No effect while the network runs in the RenoDX stage, which stacks its own passes (RenoPasses) and resolves
     // each itself; kept, out of the menu and the INI, for passes outside it. With two or three passes: the later ones
-    // add only detail (LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL); the result is held inside the first pass's local
-    // brightness range (LMXXF_NR_FRAME_FLAG_ANTI_HALO), 1 holding each pixel to it and 0 letting a quarter past it;
-    // with three, the third is estimated from the first two (LMXXF_NR_FRAME_FLAG_PASS3_ESTIMATE), which may come
+    // add only detail (MZ_NR_FRAME_FLAG_CASCADE_DETAIL); the result is held inside the first pass's local
+    // brightness range (MZ_NR_FRAME_FLAG_ANTI_HALO), 1 holding each pixel to it and 0 letting a quarter past it;
+    // with three, the third is estimated from the first two (MZ_NR_FRAME_FLAG_PASS3_ESTIMATE), which may come
     // back reworked for the stage.
     CustomOptional<bool> MochizukiCascadeDetail { true };
     CustomOptional<bool> MochizukiAntiHalo { true };
@@ -615,7 +477,6 @@ class Config
 #undef MZR_U
 #undef MZR_B
     // Experimental dirty insert: request SpinDraw=1 even when freeze/admission fails.
-    // No complete D3D12 graphics-state restore — risk matches the danielblnc runtime. Default 0.
     CustomOptional<int> AmdGraphicsUnsafe { 0 };
     CustomOptional<bool> AmdRtgiEnabled { false };
     CustomOptional<uint32_t> AmdRtgiQuality { 2 };

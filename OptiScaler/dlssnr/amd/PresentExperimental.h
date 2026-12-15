@@ -2,13 +2,12 @@
 #include "AmdBridge.h"
 #include <upscalers/Dx12Retirement.h>
 #include <misc/DeferredRelease.h>
-#include "../backend/LmxxfBackend.h"
+#include "../backend/MochizukiBackend.h"
 #include "../backend/Selector.h"
 #include <gpu_time/GpuTime_Dx12.h>
 #include "AmdPreSr.h"
 #include "Foveation.h"
 #include "F5Flow.h"
-#include "../daniel010/Backend.h"
 #include "ResidualStabilizer.h"
 #include "StallWatch.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
@@ -103,11 +102,7 @@ struct Context
     // Guides frame generation may still hold from before a resize, kept until two frames after it.
     ComPtr<ID3D12Resource> retired[2];
     UINT64 retiredUntil = 0;
-    UINT busyFrames = 0;
-    bool failedReported = false, formatReported = false;
-    // A failed runtime is retried 10 s after it failed, three times a session at most (Backend::Retry).
-    ULONGLONG failedAt = 0;
-    UINT retries = 0;
+    bool formatReported = false;
     // The D3D11 routes let the GPU run a frame's NR while the game prepares the next one; the runtime then skips a
     // frame it has no free slot for. Otherwise every frame waits for its NR before Present.
     bool pipelined = false;
@@ -133,14 +128,10 @@ struct Context
     // a failed one stays failed and FidelityFX Optical Flow makes the guides from then on (F5Flow.h).
     std::unique_ptr<F5Flow> f5;
     bool f5Reported = false, f5WasValid = false, lastUsedF5 = false;
-    AmdPreSr::Backend* backend = nullptr;
     // mochizuki (NrBackend=mochizuki): its network runs on a Vulkan device between two lists of ours, the producer
-    // with the inputs and the consumer with the result (LmxxfBackend's own lists). The second list is made on first
+    // with the inputs and the consumer with the result (MochizukiBackend's own lists). The second list is made on first
     // use.
-    std::unique_ptr<DlssNr::Backend::LmxxfBackend> mochizuki;
-    // Lemmylevni 2.0 (NrBackend=daniel010): the user's NeuralHub v0.10.0-pre.1 through the copy carrier, recorded in
-    // this list like danielblnc's runtime (daniel010/Backend.h).
-    std::unique_ptr<Daniel010::Backend> daniel010;
+    std::unique_ptr<DlssNr::Backend::MochizukiBackend> mochizuki;
     ComPtr<ID3D12CommandAllocator> allocator2;
     ComPtr<ID3D12GraphicsCommandList> cmd2;
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
@@ -289,12 +280,8 @@ struct Context
         }
         width = height = 0;
         format = DXGI_FORMAT_UNKNOWN;
-        if (backend)
-            backend->InvalidateHistory();
         if (mochizuki)
             mochizuki->InvalidateHistory();
-        if (daniel010)
-            daniel010->InvalidateHistory();
         if (stabilizer)
             stabilizer->Invalidate();
         if (koruma)
@@ -799,43 +786,6 @@ struct Context
             retired[0].Reset();
             retired[1].Reset();
         }
-        // A failed runtime and a busy one skip this frame: the frame goes without NR and only frame generation's
-        // guides are left to make. A pipelined frame leaves busy slots to the runtime, as with an upscaler.
-        if (neural && backend && backend->Failed() && failedReported && retries < 3 &&
-            GetTickCount64() - failedAt >= 10000)
-        {
-            failedAt = GetTickCount64();
-            if (backend->Retry())
-            {
-                failedReported = false;
-                LOG_WARN("NR without upscaling: retrying the runtime after its failure ({} of 3)", ++retries);
-                if (stabilizer)
-                    stabilizer->Invalidate();
-            }
-        }
-        const bool failed = neural && ((backend && backend->Failed()) || (daniel010 && daniel010->Failed()));
-        const bool busy = neural && backend && !failed && !pipelined && !backend->Ready();
-        if (failed && !failedReported)
-        {
-            failedReported = true;
-            failedAt = GetTickCount64();
-            // Daniel 0.10 is not retried: its host loads once per process.
-            if (daniel010)
-                LOG_WARN("NR without upscaling: runtime failed, NR off until the game restarts: {}",
-                         daniel010->Status());
-            else
-                LOG_WARN("NR without upscaling: runtime failed, NR off{}: {}",
-                         retries < 3 ? "; retried in 10 s" : " until the game restarts", backend->Status());
-        }
-        if (busy && (++busyFrames <= 3 || busyFrames % 300 == 0))
-            LOG_INFO("NR without upscaling: runtime still busy, frame left without NR ({})", busyFrames);
-        if ((failed || busy) && !guides)
-        {
-            koruma->Idle();
-            stableLast = false;
-            status = daniel010 ? daniel010->Status() : backend->Status();
-            return false;
-        }
         auto desc = back->GetDesc();
         // Every frame: a game can switch the same backbuffer to HDR10 in its settings.
         if (!SdrBackBuffer(desc.Format))
@@ -874,18 +824,13 @@ struct Context
             status = "NR without upscaling: output size changed; waiting for swapchain reset";
             return false;
         }
-        if (neural && !backend && !mochizuki && !daniel010 && !runtimeLoaded)
+        if (neural && !mochizuki && !runtimeLoaded &&
+            DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)
         {
-            if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)
-                mochizuki = std::make_unique<DlssNr::Backend::LmxxfBackend>(device.Get(), queue.Get(), directory,
-                                                                            L"MochizukiNrRuntime.dll", true);
-            else if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel010)
-                daniel010 = std::make_unique<Daniel010::Backend>(device.Get(), queue.Get());
-            else // Its own runtime files: the upscaler path may load dlssnr_amd_pass1-3.dll in the same session.
-                backend = new AmdPreSr::Backend(device.Get(), queue.Get(), directory, L"dlssnr_amd_present");
+            mochizuki = std::make_unique<DlssNr::Backend::MochizukiBackend>(device.Get(), queue.Get(), directory, true);
             runtimeLoaded = true;
         }
-        const bool record = neural && (backend || mochizuki || daniel010) && !failed && !busy;
+        const bool record = neural && mochizuki;
         Check(allocator->Reset());
         Check(cmd->Reset(allocator.Get(), nullptr));
         Transition(cmd.Get(), back, backState, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -941,15 +886,9 @@ struct Context
             foveationGrid = grid;
         }
         // History that missed frames (scene cut, flow just valid, NR back on, a new foveated grid) starts over.
-        if ((backend || mochizuki || daniel010) &&
-            (sceneCut || flowJustValid || (neural && !lastNeural) || gridChanged))
+        if (mochizuki && (sceneCut || flowJustValid || (neural && !lastNeural) || gridChanged))
         {
-            if (backend)
-                backend->InvalidateHistory();
-            else if (mochizuki)
-                mochizuki->InvalidateHistory();
-            else
-                daniel010->InvalidateHistory();
+            mochizuki->InvalidateHistory();
             stabilizer->Invalidate();
             koruma->Invalidate();
         }
@@ -960,16 +899,10 @@ struct Context
         f.depth = depth.Get();
         f.width = width;
         f.height = height;
-        f.reset = sceneCut || (backend && backend->RecordedFrames() == 0);
+        f.reset = sceneCut;
         lastFlowValid = flowValid;
         // Frame generation resets on scene cuts only: a runtime that never records a frame must not reset it.
         lastReset = sceneCut;
-        settings.passes = std::clamp(settings.passes, 1u, 3u);
-        settings.modelScale = std::clamp(settings.modelScale, 0.5f, 1.f);
-        settings.fixedSeed = true;
-        // No RenoDX composition here, so Effect strength stays the runtime's own strength.
-        settings.strength = std::clamp(Config::Instance()->AmdEffectStrength.value_or_default(), 0.f, 2.f);
-        const auto before = record && backend ? backend->RecordedFrames() : 0;
         if (record && !neuralTimer)
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());
         if (record)
@@ -1014,11 +947,7 @@ struct Context
                     result = nullptr;
             }
         }
-        else if (record && daniel010)
-            result = daniel010->Record(cmd.Get(), in);
-        else if (record)
-            result = backend->Record(cmd.Get(), in, settings);
-        const bool modified = result && (mochizuki || daniel010 || backend->RecordedFrames() != before);
+        const bool modified = result != nullptr;
         if (modified && foveated)
             result = foveation->Unwarp(cmd.Get(), f, result);
         if (modified)
@@ -1027,16 +956,9 @@ struct Context
             if (!stableLast || now - lastModifiedTick >= 250)
                 koruma->Invalidate();
             const auto& cfg = *Config::Instance();
-            // mochizuki keeps a history of its own and its page has its own stabilizer (off by default): danielblnc's
             // 0.8 here smeared its edit along the optical flow's misses (foliage).
-            const float strength = mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
-                                   : cfg.AmdStabilizerStrength.has_value()
-                                       ? cfg.AmdStabilizerStrength.value_or_default()
-                                       : .8f;
-            const float threshold = mochizuki ? cfg.MochizukiStabilizerThreshold.value_or_default()
-                                    : cfg.AmdStabilizerThreshold.has_value()
-                                        ? cfg.AmdStabilizerThreshold.value_or_default()
-                                        : 4.f;
+            const float strength = cfg.MochizukiStabilizerStrength.value_or_default();
+            const float threshold = cfg.MochizukiStabilizerThreshold.value_or_default();
             if (strength > 0)
                 result =
                     stabilizer->Record(cmd.Get(), f, result, stableLast && now - lastModifiedTick < 250 && !f.reset,
@@ -1117,14 +1039,9 @@ struct Context
                     {
                         std::ostringstream label;
                         label.imbue(std::locale::classic());
-                        label << "engine="
-                              << (mochizuki   ? "mochizuki"
-                                  : daniel010 ? "daniel010"
-                                              : "amd")
-                              << " size=" << width << "x" << height << " foveated=" << foveated << " stable="
-                              << (mochizuki ? cfg.MochizukiStabilizerStrength.value_or_default()
-                                  : cfg.AmdStabilizerStrength.has_value() ? cfg.AmdStabilizerStrength.value_or_default()
-                                                                          : .8f)
+                        label << "engine=mochizuki"
+                              << " size=" << width << "x" << height << " foveated=" << foveated
+                              << " stable=" << cfg.MochizukiStabilizerStrength.value_or_default()
                               << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
                               << " dither=" << guard.dither << " temporal=" << guard.temporal
                               << " shadow=" << guard.shadow << " halo=" << guard.halo << " fine=" << guard.fine;
@@ -1176,8 +1093,6 @@ struct Context
         Check(cmd->Close());
         ID3D12CommandList* lists[] = { cmd.Get() };
         Check(queue->Signal(started.Get(), ++startSerial));
-        if (backend)
-            backend->Submitting(queue.Get(), 1, lists);
         // Held only once GPU work reads it: a failure before this point leaves the game's buffer alone.
         if (!pipelined)
             heldBack = back;
@@ -1185,11 +1100,6 @@ struct Context
             mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get());
         else
             queue->ExecuteCommandLists(1, lists);
-        if (backend)
-        {
-            stallwatch::Gate gate(started.Get(), startSerial);
-            backend->Submitted(queue.Get(), 1, lists);
-        }
         Check(queue->Signal(fence.Get(), ++serial));
         if (sampling)
             meter->ticket = serial;
@@ -1207,8 +1117,6 @@ struct Context
                      ", stabilized): " +
                      (!neural     ? std::string("NR off, guides only")
                       : mochizuki ? mochizuki->Status()
-                      : daniel010 ? daniel010->Status()
-                      : backend   ? backend->Status()
                                   : std::string("NR runs on the game's other D3D12 device; restart the game for NR"));
         return modified && !stopped;
     }
@@ -1411,7 +1319,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         if (!Follow(d.Get(), queue))
             return false;
         // Without the runtime on this device only frame generation's guides are left to make.
-        if (!guides && !context->backend && !context->mochizuki && !context->daniel010 && runtimeLoaded)
+        if (!guides && !context->mochizuki && runtimeLoaded)
         {
             status = "NR without upscaling: NR runs on the game's other D3D12 device; restart the game for NR";
             return false;
@@ -2121,8 +2029,6 @@ inline void ReleaseDisabledPresent()
 }
 // The upscaler path is about to run NR (AmdBridge Run, on the game's render thread): the mochizuki network NR without
 // upscaling built is freed first, so the upscaler path's own fits in the VRAM. NR without upscaling stands aside while
-// the upscaler lives and builds its network again at its first frame after it. danielblnc's runtime here
-// (AmdPreSr::Backend) is never unloaded and stays.
 inline void ReleaseForUpscaler()
 {
     if (!holdsNetwork.load(std::memory_order_acquire) ||

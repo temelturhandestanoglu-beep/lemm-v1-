@@ -200,7 +200,6 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
   <ItemGroup>
     <ClCompile Include="dlssnr\amd\RtgiNative.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClInclude Include="dlssnr\amd\RtgiNative.h" />
-    <ClCompile Include="dlssnr\amd\AmdPreSr.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles>$(IntDir)amd_graphics_source_id.h;%(ForcedIncludeFiles)</ForcedIncludeFiles></ClCompile>
     <ClCompile Include="dlssnr\amd\CrashSnap.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="dlssnr\amd\F5Flow.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="legacy_motion\motion\OpticalFlow_Dx12.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
@@ -215,17 +214,12 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
     <ClCompile Include="dlssnr\amd\GLPresentExperimental.cpp" />
     <ClInclude Include="dlssnr\amd\GLPresentExperimental.h" />
     <ClCompile Include="dlssnr\backend\Selector.cpp" />
-    <ClCompile Include="dlssnr\backend\DanielBackend.cpp" />
-    <ClCompile Include="dlssnr\daniel010\Backend.cpp" />
-    <ClCompile Include="dlssnr\daniel010\HostScope.cpp" />
-    <ClCompile Include="dlssnr\daniel010\Runtime.cpp" />
-    <ClCompile Include="dlssnr\backend\LmxxfBackend.cpp" />
+    <ClCompile Include="dlssnr\backend\MochizukiBackend.cpp" />
     <ClInclude Include="dlssnr\backend\Kind.h" />
     <ClInclude Include="dlssnr\backend\Host.h" />
     <ClInclude Include="dlssnr\backend\Selector.h" />
-    <ClInclude Include="dlssnr\backend\DanielBackend.h" />
-    <ClInclude Include="dlssnr\backend\LmxxfBackend.h" />
-    <ClInclude Include="dlssnr\backend\LmxxfEvaluateCut.h" />
+    <ClInclude Include="dlssnr\backend\MochizukiBackend.h" />
+    <ClInclude Include="dlssnr\backend\MochizukiEvaluateCut.h" />
     <ClInclude Include="dlssnr\person\FaceModel.h" />
     <ClInclude Include="dlssnr\person\PersonCapture.h" />
     <ClInclude Include="dlssnr\person\PersonDiagnostics.h" />
@@ -245,9 +239,6 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
     <ClInclude Include="dlssnr\amd\AmdPreSr.h" />
     <ClInclude Include="dlssnr\amd\SubmissionState.h" />
     <ClInclude Include="dlssnr\amd\DynamicScale.h" />
-    <ClInclude Include="dlssnr\amd\RuntimeNotification.h" />
-    <ClInclude Include="dlssnr\amd\RuntimeHostLoad.h" />
-    <ClInclude Include="dlssnr\amd\HipRuntimeLoad.h" />
     <ClInclude Include="dlssnr\amd\AmdBridge.h" />
   </ItemGroup>
   <ItemGroup>
@@ -1021,9 +1012,6 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
     <None Include="Source.def" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Target Name="WriteAmdGraphicsSourceIdentity" BeforeTargets="ClCompile">
-    <Exec WorkingDirectory="$(ProjectDir)" Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\tools\write-amd-graphics-source-id.ps1&quot; -ProjectDirectory &quot;$(ProjectDir).&quot; -OutputPath &quot;$(IntDir)amd_graphics_source_id.h&quot;" />
-  </Target>
   <Target Name="GenerateAmdOpticalFlowShaders" BeforeTargets="ClCompile" Condition="'$(Platform)'=='x64'">
     <Exec WorkingDirectory="$(ProjectDir)" Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\tools\gen_ffx_opticalflow.ps1&quot; -SdkDirectory &quot;$(ProjectDir)..\external\FidelityFX-SDK-v2&quot; -OutputDirectory &quot;$(IntDir)ffx-of&quot;" />
   </Target>

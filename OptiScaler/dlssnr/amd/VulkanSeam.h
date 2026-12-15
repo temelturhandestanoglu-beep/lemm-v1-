@@ -8,7 +8,6 @@
 
 // DLSS-NR on AMD at the seam of OptiScaler's native Vulkan upscalers, before Super Resolution.
 //
-// The AMD runtimes take D3D12 resources (danielblnc, lmxxf, and mochizuki, which imports them into its own Vulkan
 // device), so the frame crosses to OptiScaler's D3D12 device the way the Vk w/Dx12 upscalers cross it: images shared
 // between the two APIs, a D3D12 fence imported as a timeline semaphore, and the game's command buffer split at the
 // evaluate through Vulkan_wDx12's pending submission. The D3D12 seam (DlssNr::EvaluateBeforeUpscale, AmdBridge) runs

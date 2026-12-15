@@ -462,8 +462,8 @@ static void ShareGameQueues(VkDevice device, IFGFeature_Vk* fg)
             if (queue != VK_NULL_HANDLE && !_sharedQueues.contains(queue))
                 _sharedQueues.emplace(queue, std::make_unique<std::recursive_mutex>());
 
-            LOG_INFO("Game queue family: {}, index: {} stands in for the ones FG took, its calls are serialised", family,
-                     index);
+            LOG_INFO("Game queue family: {}, index: {} stands in for the ones FG took, its calls are serialised",
+                     family, index);
         }
     }
 
@@ -605,7 +605,7 @@ static VkResult hkvkCreateWin32SurfaceKHR(VkInstance instance, const VkWin32Surf
 // A Vulkan instance or device created while both flags are set is OptiScaler's own, not the game's, and
 // reaches the original function unchanged -- no DLSS-NR extensions, no AntiLag probe and no State capture.
 // The flags are process-wide, so that is every create made inside both scopes:
-//  - set together directly: mochizuki's NR runtime in PrepareSession (LmxxfBackend.cpp) and IdentifyGpu's
+//  - set together directly: mochizuki's NR runtime in PrepareSession (MochizukiBackend.cpp) and IdentifyGpu's
 //    probe device.
 //  - nested: with_dx12 and VkwDx12 set vulkanSkipHooks and then create a DXGI factory or D3D12 device
 //    through the hooked CreateDXGIFactory* / D3D12CreateDevice, which set creatingD3DDevice; the menu's
@@ -951,8 +951,7 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
             }
 
             if (Config::Instance()->DlssNrPresent.value_or_default() &&
-                !DlssNr::VkExt::ListHas(localCreateInfo.ppEnabledExtensionNames,
-                                        localCreateInfo.enabledExtensionCount,
+                !DlssNr::VkExt::ListHas(localCreateInfo.ppEnabledExtensionNames, localCreateInfo.enabledExtensionCount,
                                         VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME) &&
                 DlssNr::VkExt::Contains(supported, VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME))
             {
@@ -978,8 +977,8 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
 
         timelineSemaphoresEnabled = TimelineSemaphoresEnabled(&localCreateInfo);
 
-        // OpenFG in a Vulkan game ([FrameGen] OpenFGVulkan, FSR FG swapchain): its kernels run on this device too, their
-        // extension and features go in first (OpenRR's on top). Refused: made again without, FSR FG as before.
+        // OpenFG in a Vulkan game ([FrameGen] OpenFGVulkan, FSR FG swapchain): its kernels run on this device too,
+        // their extension and features go in first (OpenRR's on top). Refused: made again without, FSR FG as before.
         VkDeviceCreateInfo openFgInfo {};
         void* openFgSetup = nullptr;
         const VkDeviceCreateInfo* createInfo = &localCreateInfo;

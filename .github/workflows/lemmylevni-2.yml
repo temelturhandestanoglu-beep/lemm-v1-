@@ -1,10 +1,7 @@
-name: Lemmylevni 2.1 derleme, test ve paket
-# Lemmylevni 2.1 (taban: 2.0.6 Stable Base, kaynak/2.0.6-stable-base). Yalniz bu dalda calisir.
-# Her push derler, test eder, tam paketi 2.0.6 ile karsilastirir ve raporu is ozetine yazar.
-# Surum olusturmaz. Yayimlamayi depo sahibi ana dalindaki surum-yayimla.yml ile yapar.
+name: Lemmylevni 2.1 - source checks and release build
 on:
   push:
-    branches: ['work/lemmylevni-2.1']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only']
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +36,9 @@ jobs:
           f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
           grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
           grep -Ev "$f5" "$RUNNER_TEMP/all.txt" | grep -Ev '^OptiScaler/framegen/xefg/XeFG_Dx12\.(cpp|h)$' > "$RUNNER_TEMP/fg.txt"
-          git diff --exit-code --stat "$imp" HEAD -- $(cat "$RUNNER_TEMP/fg.txt")
+          # Exclude the five source files pinned to the provider-removal hashes by smooth_lock.py.
+          grep -vFx -f tests/lemmylevni2/provider-removal.txt "$RUNNER_TEMP/fg.txt" > "$RUNNER_TEMP/upstream-fg.txt"
+          git diff --exit-code --stat "$imp" HEAD -- $(cat "$RUNNER_TEMP/upstream-fg.txt")
           python3 -I -B tests/lemmylevni2/smooth_lock.py
           python3 -I -B tools/build-f5-smooth-shader.py
       - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi
@@ -54,6 +53,7 @@ jobs:
   # network shapes OpenFG's kernels are made for; it never enters the artifact or a package. The runtimes read the
   # weights from the game's own NVIDIA files on the player's PC.
   open-runtimes:
+    if: github.ref == 'refs/heads/work/lemmylevni-2.1'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -143,6 +143,7 @@ jobs:
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
+    if: github.ref == 'refs/heads/work/lemmylevni-2.1'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
@@ -335,31 +336,26 @@ jobs:
         shell: cmd
         run: call tools\build-mochizuki-runtime.cmd exports\mochizuki-runtime
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1'
         with:
           name: lemmylevni-frame-reuse-runtime-development
           path: |
             exports/mochizuki-runtime/MochizukiNrRuntime.dll
             exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
           if-no-files-found: error
-      - name: lmxxf runtime
-        shell: cmd
-        run: call tools\build-lmxxf-runtime.cmd exports\lmxxf-runtime
-      - name: Daniel 0.10 kopya tasiyicisi
-        shell: cmd
-        run: |
-          call tools\build-daniel010-carrier.cmd || exit /b 1
-          dumpbin /nologo /exports exports\daniel010\amd_fidelityfx_dx12.dll
-          type exports\daniel010\amd_fidelityfx_dx12.dll.sha256
       - name: Paket (OpenNR PACKAGE_RELEASE)
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1'
         shell: pwsh
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.6-lemmylevni -Name Lemmylevni-2.1.6
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1'
         shell: pwsh
         run: |
           Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.6.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1'
         with:
           name: lemmylevni-2-build
           path: |
@@ -375,6 +371,7 @@ jobs:
   # (surum-yayimla.yml on the default branch, pinned to a commit) repeats these steps on this run's artifacts and
   # publishes the result.
   tam-paket:
+    if: github.ref == 'refs/heads/work/lemmylevni-2.1'
     needs: [testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
@@ -392,7 +389,7 @@ jobs:
       YENI_SURUM: 2.1.6-lemmylevni
       AD: Lemmylevni-2.1.6
       LEMMYLEVNI_RUNTIMES: '1'
-      LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1
+      LEMMYLEVNI_SCRIPTS_CHANGED: Kur.ps1,Setup.ps1,Uninstall_OptiScaler_NR.ps1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

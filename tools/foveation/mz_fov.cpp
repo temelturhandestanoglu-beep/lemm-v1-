@@ -23,7 +23,7 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
-#include "LmxxfNrApi.h"
+#include "MochizukiNrApi.h"
 #include "MochizukiNrControls.h"
 #include "../../OptiScaler/dlssnr/amd/Foveation.h"
 
@@ -103,10 +103,10 @@ int main(int argc, char** argv)
 
     HMODULE dll = LoadLibraryW(W(argv[1]).c_str());
     Require(dll, "load runtime");
-    auto getApi = reinterpret_cast<int32_t (*)(uint32_t, LmxxfNrApi*)>(GetProcAddress(dll, "LmxxfNrGetApi"));
-    LmxxfNrApi api {};
+    auto getApi = reinterpret_cast<int32_t (*)(uint32_t, MochizukiNrApi*)>(GetProcAddress(dll, "MochizukiNrGetApi"));
+    MochizukiNrApi api {};
     api.struct_size = sizeof(api);
-    Require(getApi && getApi(LMXXF_NR_ABI_VERSION, &api) == LMXXF_NR_OK, "api");
+    Require(getApi && getApi(MZ_NR_ABI_VERSION, &api) == MZ_NR_OK, "api");
 
     IDXGIFactory4* factory = nullptr;
     Check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)), "factory");
@@ -285,7 +285,7 @@ int main(int argc, char** argv)
     wait();
 
     const std::wstring modules = W(argv[2]);
-    LmxxfNrCreateInfo ci {};
+    MochizukiNrCreateInfo ci {};
     ci.struct_size = sizeof(ci);
     ci.device = device;
     ci.queue = queue;
@@ -293,7 +293,7 @@ int main(int argc, char** argv)
     ci.flags = uint32_t(envI("E2E_CREATE_FLAGS", 0)); // 2: ACO
     void* ctx = nullptr;
     char err[1024] {};
-    if (api.Create(&ci, &ctx) != LMXXF_NR_OK || api.PrepareSession(ctx) != LMXXF_NR_OK)
+    if (api.Create(&ci, &ctx) != MZ_NR_OK || api.PrepareSession(ctx) != MZ_NR_OK)
     {
         api.GetLastError(err, sizeof err);
         std::fprintf(stderr, "FAIL: create/prepare: %s\n", err);
@@ -307,9 +307,9 @@ int main(int argc, char** argv)
         auto set = reinterpret_cast<PFN_MochizukiNrSetControls>(GetProcAddress(dll, "MochizukiNrSetControls"));
         MochizukiNrControls c {};
         c.struct_size = sizeof(c);
-        Require(defs && set && defs(&c) == LMXXF_NR_OK, "control defaults");
+        Require(defs && set && defs(&c) == MZ_NR_OK, "control defaults");
         c.reno_feed_mode = uint32_t(envI("E2E_FEED", 0));
-        Require(set(ctx, &c) == LMXXF_NR_OK, "SetControls");
+        Require(set(ctx, &c) == MZ_NR_OK, "SetControls");
         std::printf("controls: feed %u\n", c.reno_feed_mode);
     }
     AmdPreSr::Foveation::Passes passes(device);
@@ -335,7 +335,7 @@ int main(int argc, char** argv)
         if (run)
             in = passes.Warp(list, full, use);
         list->EndQuery(qh, D3D12_QUERY_TYPE_TIMESTAMP, 1);
-        LmxxfNrFrameInfo fi {};
+        MochizukiNrFrameInfo fi {};
         fi.struct_size = sizeof(fi);
         fi.session_id = 1;
         fi.frame_id = uint64_t(f + 1);
@@ -344,7 +344,7 @@ int main(int argc, char** argv)
         fi.color_height = in.height;
         fi.color = in.colour;
         fi.color_state = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-        fi.flags = LMXXF_NR_FRAME_FLAG_STRENGTH | LMXXF_NR_FRAME_FLAG_TEMPORAL;
+        fi.flags = MZ_NR_FRAME_FLAG_STRENGTH | MZ_NR_FRAME_FLAG_TEMPORAL;
         fi.transfer_strength = fi.color_strength = 1.f;
         fi.model_scale = 1.f;
         fi.passes = 1;
@@ -356,15 +356,15 @@ int main(int argc, char** argv)
         fi.motion_scale_y = in.motionScaleY;
         fi.depth = in.depth;
         fi.depth_state = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-        LmxxfNrJob job {};
+        MochizukiNrJob job {};
         job.struct_size = sizeof(job);
         for (int tries = 0;; ++tries)
         {
             const int32_t rc = api.PrepareFrame(ctx, &fi, &job);
-            if (rc == LMXXF_NR_OK)
+            if (rc == MZ_NR_OK)
                 break;
             api.GetLastError(err, sizeof err);
-            if (rc == LMXXF_NR_UNAVAILABLE && tries < 9000 && !strstr(err, "build failed") && !strstr(err, "network off"))
+            if (rc == MZ_NR_UNAVAILABLE && tries < 9000 && !strstr(err, "build failed") && !strstr(err, "network off"))
             {
                 Sleep(100);
                 continue;
@@ -374,19 +374,19 @@ int main(int argc, char** argv)
         }
         if (f == 0)
             std::printf("ready after %.1f s\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
-        Require(api.RecordInputs(ctx, job.handle, list) == LMXXF_NR_OK, "RecordInputs");
+        Require(api.RecordInputs(ctx, job.handle, list) == MZ_NR_OK, "RecordInputs");
         Check(list->Close(), "close in");
         queue->ExecuteCommandLists(1, l);
-        if (api.EnqueueHip(ctx, job.handle, queue) != LMXXF_NR_OK)
+        if (api.EnqueueNetwork(ctx, job.handle, queue) != MZ_NR_OK)
         {
             api.GetLastError(err, sizeof err);
-            std::fprintf(stderr, "FAIL: EnqueueHip: %s\n", err);
+            std::fprintf(stderr, "FAIL: EnqueueNetwork: %s\n", err);
             return 1;
         }
         wait();
         Check(alloc->Reset(), "alloc reset 2");
         Check(list->Reset(alloc, nullptr), "list reset 2");
-        Require(api.RecordOutputs(ctx, job.handle, list) == LMXXF_NR_OK, "RecordOutputs");
+        Require(api.RecordOutputs(ctx, job.handle, list) == MZ_NR_OK, "RecordOutputs");
         auto* out = static_cast<ID3D12Resource*>(job.private_output);
         list->EndQuery(qh, D3D12_QUERY_TYPE_TIMESTAMP, 2);
         if (run)
@@ -410,7 +410,7 @@ int main(int argc, char** argv)
         Check(list->Close(), "close out");
         queue->ExecuteCommandLists(1, l);
         wait();
-        Require(api.Retire(ctx, job.handle) == LMXXF_NR_OK, "Retire");
+        Require(api.Retire(ctx, job.handle) == MZ_NR_OK, "Retire");
         {
             uint64_t* t = nullptr;
             Check(tsRead->Map(0, nullptr, reinterpret_cast<void**>(&t)), "map ts");

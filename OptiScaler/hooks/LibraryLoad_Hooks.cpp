@@ -1,5 +1,4 @@
 #include "pch.h"
-#include <dlssnr/daniel010/Runtime.h>
 #include "LibraryLoad_Hooks.h"
 
 #include <Config.h>
@@ -67,10 +66,6 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckA(std::string libName, LPCSTR lpLibFul
 
 HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibFullPath)
 {
-    // Lemmylevni 2.0: the Daniel 0.10 copy adapter is named like an FFX provider; its own verified load is left as
-    // asked instead of being answered with the provider already loaded.
-    if (Daniel010::IsNrCarrierLoad(libName))
-        return nullptr;
 
     auto libNameA = wstring_to_string(libName);
 
@@ -1145,10 +1140,10 @@ void LibraryLoadHooks::CheckModulesInMemory()
     if (!StreamlineHooks::isDlssHooked())
     {
         if (HMODULE slDlss = GetDllNameWModule(&slDlssNamesW))
-    {
-        std::unique_lock lock(StreamlineHooks::mutexHookDlss, std::try_to_lock);
-        if (lock.owns_lock() && !StreamlineHooks::isDlssHooked())
         {
+            std::unique_lock lock(StreamlineHooks::mutexHookDlss, std::try_to_lock);
+            if (lock.owns_lock() && !StreamlineHooks::isDlssHooked())
+            {
                 LOG_DEBUG("sl.dlss.dll already in memory");
                 StreamlineHooks::hookDlss(slDlss);
             }
@@ -1157,12 +1152,12 @@ void LibraryLoadHooks::CheckModulesInMemory()
 
     // DLSS-G
     if (!StreamlineHooks::isDlssgHooked() || !StreamlineHooks::isLocalDlssgHooked())
-        {
-            HMODULE slDlssg = GetDllNameWModule(&slDlssgNamesW);
+    {
+        HMODULE slDlssg = GetDllNameWModule(&slDlssgNamesW);
 
-            if (slDlssg != nullptr && slDlssg != State::Instance().optiSlDLSSG)
-            {
-                const bool localDlssg = isLocalStreamlineModule(slDlssg);
+        if (slDlssg != nullptr && slDlssg != State::Instance().optiSlDLSSG)
+        {
+            const bool localDlssg = isLocalStreamlineModule(slDlssg);
 
             std::unique_lock lock1(StreamlineHooks::mutexHookDlssg, std::try_to_lock);
             std::unique_lock lock2(StreamlineHooks::mutexHookLocalDlssg, std::try_to_lock);
@@ -1187,15 +1182,15 @@ void LibraryLoadHooks::CheckModulesInMemory()
 
     // Reflex
     if (!StreamlineHooks::isReflexHooked())
+    {
+        HMODULE slReflex = GetDllNameWModule(&slReflexNamesW);
+
+        if (slReflex != nullptr && slReflex != State::Instance().optiSlReflex)
         {
-            HMODULE slReflex = GetDllNameWModule(&slReflexNamesW);
+            const bool localReflex = isLocalStreamlineModule(slReflex);
 
-            if (slReflex != nullptr && slReflex != State::Instance().optiSlReflex)
+            if (!localReflex || State::Instance().activeFgOutput != FGOutput::DLSSG)
             {
-                const bool localReflex = isLocalStreamlineModule(slReflex);
-
-                if (!localReflex || State::Instance().activeFgOutput != FGOutput::DLSSG)
-                {
                 std::unique_lock lock(StreamlineHooks::mutexHookReflex, std::try_to_lock);
                 if (lock.owns_lock() && !StreamlineHooks::isReflexHooked())
                 {
@@ -1212,15 +1207,15 @@ void LibraryLoadHooks::CheckModulesInMemory()
 
     // PCL
     if (!StreamlineHooks::isPclHooked())
+    {
+        HMODULE slPcl = GetDllNameWModule(&slPclNamesW);
+
+        if (slPcl != nullptr && slPcl != State::Instance().optiSlPCL)
         {
-            HMODULE slPcl = GetDllNameWModule(&slPclNamesW);
+            const bool localPcl = isLocalStreamlineModule(slPcl);
 
-            if (slPcl != nullptr && slPcl != State::Instance().optiSlPCL)
+            if (!localPcl || State::Instance().activeFgOutput != FGOutput::DLSSG)
             {
-                const bool localPcl = isLocalStreamlineModule(slPcl);
-
-                if (!localPcl || State::Instance().activeFgOutput != FGOutput::DLSSG)
-                {
                 std::unique_lock lock(StreamlineHooks::mutexHookPcl, std::try_to_lock);
                 if (lock.owns_lock() && !StreamlineHooks::isPclHooked())
                 {
@@ -1240,10 +1235,10 @@ void LibraryLoadHooks::CheckModulesInMemory()
         HMODULE slCommon = GetDllNameWModule(&slCommonNamesW);
 
         if (slCommon != nullptr && slCommon != State::Instance().optiSlCommon)
-    {
-        std::unique_lock lock(StreamlineHooks::mutexHookCommon, std::try_to_lock);
-        if (lock.owns_lock() && !StreamlineHooks::isCommonHooked())
         {
+            std::unique_lock lock(StreamlineHooks::mutexHookCommon, std::try_to_lock);
+            if (lock.owns_lock() && !StreamlineHooks::isCommonHooked())
+            {
                 LOG_DEBUG("sl.common.dll already in memory");
                 StreamlineHooks::hookCommon(slCommon);
             }

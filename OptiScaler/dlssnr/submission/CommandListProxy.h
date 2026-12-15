@@ -13,7 +13,7 @@ namespace DlssNr::Submission::Hooks
 {
 // Called with a proxy whose recording can never be executed: after its Reset succeeds, and at its final Release,
 // before the delete (so the address cannot be reused meanwhile). The listener compares the pointer and must not touch
-// the list. Set by the backend that holds a job recorded on a list (LmxxfBackend). It lives here, not beside the
+// the list. Set by the backend that holds a job recorded on a list (MochizukiBackend). It lives here, not beside the
 // other hooks in SubmissionHooks.h, because that header includes this one. Unset, it costs one atomic load.
 inline std::atomic<void (*)(ID3D12CommandList*)> g_onListRecycled { nullptr };
 } // namespace DlssNr::Submission::Hooks

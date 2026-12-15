@@ -257,11 +257,6 @@ class State
     std::optional<std::wstring> NVNGX_DLSSD_Path;
     std::optional<std::wstring> NVNGX_DLSSG_Path;
 
-    // NeuralHub host (AmdPreSr 0.8.0): the dlssnr_amd_host module was armed as an NGX provider
-    // on this AMD GPU (present published, SR/RR gates written, its NGX exports routed into
-    // NVNGXProxy). Lets DLSS be selectable without NVIDIA hardware; NVIDIA paths never set this.
-    bool NeuralHubArmOk = false;
-
     // optis dlls
     HMODULE optiSlInterposer = nullptr;
     HMODULE optiSlCommon = nullptr;
@@ -322,7 +317,6 @@ class State
     sl::DLSSGMode dlssgLastSetMode = sl::DLSSGMode::eOff;
     // Frames the game's DLSS-G was last asked to generate (with dlssgLastSetMode)
     int dlssgLastSetFrames = 0;
-    // slInit kept the game's own DLSS-G (NeuralHub's NGX host serves DLSS-FG)
     bool gameDlssgNative = false;
     int dlssgDetectedInterpolationCount = 0;
 
@@ -415,7 +409,7 @@ class State
     std::deque<double> frameTimes;
     std::vector<DetailedGpuTime> detailedGpuTimes;
     double lastFGFrameTime = 0.0;
-    double lastFGPresentMs = 0.0;                    // FG swapchain present plus the FPS limiter sleep after it
+    double lastFGPresentMs = 0.0; // FG swapchain present plus the FPS limiter sleep after it
     double presentFrameTime = 0.0;
     std::mutex frameTimeMutex;
 

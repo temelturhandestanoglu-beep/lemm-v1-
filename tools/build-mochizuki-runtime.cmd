@@ -25,7 +25,7 @@ rem %UP%\linux\build\arch\rdna3.sh and rdna2.sh have the same ones and NR_ARCH_R
 rem DLL decides at run time instead (RuntimeConfig::arch), so one DLL runs every network.
 set "NR_DEFINES=/DNR_GEMM_WIDE_MT=64 /DNR_GEMM_WIDE_NT=256 /DNR_GEMM_PROJ_MT=32 /DNR_GEMM_PROJ_NT=128 /DNR_PROJW_MIN_TOKENS=768 /DNR_GEMM_REMAP_HOST=1 /DNR_FFWD_WGW=4 /DNR_FFWD_GMAJOR=1 /DNR_UPSVIEW_VEC=1 /DNR_REPACK_VEC=1 /DNR_WIDE_UPS_MASK=7 /DNR_PERSIST_DF=1 /DNR_DS_FUSE=15 /DNR_DECUPS_VEC=16 /DNR_DECQ_SMALL=1 /DNR_PERSIST_DS_MASK=7 /DNR_PERSIST_UPS_MASK=7 /DNR_REPACK_FOLD=1 /DNR_STRAG_PCT=25 /DNR_PERSIST_ONE_MASK=6 /DNR_NOISE_FIELD=1 /DNR_FFWD_FM2_MIN_TOKENS=2560 /DNR_POST_ALPHA=1 /DNR_TCHAIN_TILES=1"
 set "CFLAGS=/nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /W3 /wd4244 /wd4267 /wd4305 /wd4018 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DNDEBUG /DNR_INT4=1"
-set "INCLUDES=/I external\vulkan\include /I "%VULKAN_SDK%\Include" /I "%UP%\windows\src\core" /I "OptiScaler\dlssnr\backend\mochizuki_runtime\compat" /I "OptiScaler\dlssnr\backend\lmxxf_runtime""
+set "INCLUDES=/I external\vulkan\include /I "%VULKAN_SDK%\Include" /I "%UP%\windows\src\core" /I "OptiScaler\dlssnr\backend\mochizuki_runtime\compat" /I "OptiScaler\dlssnr\backend\mochizuki_runtime""
 
 rem The core's pipeline creation goes through mz_interpose.cpp (the parallel prewarm and its manifest): these six
 rem entry points are renamed for nr_runtime.cpp alone, which calls them directly, never through vkGetDeviceProcAddr.
@@ -50,7 +50,7 @@ rem Upstream's RenoDX stage, which the network always runs in: RenoDX's encode a
 cl %CFLAGS% %NR_DEFINES% %INCLUDES% /c "%UP%\windows\src\core\nr_frame_reuse.cpp" /Fo"%OBJ%\nr_frame_reuse.obj" || goto fail
 cl %CFLAGS% %INCLUDES% /c "%UP%\windows\src\core\nr_renodx.cpp" /Fo"%OBJ%\nr_renodx.obj" || goto fail
 cl %CFLAGS% %INCLUDES% /c "OptiScaler\dlssnr\backend\mochizuki_runtime\mz_interpose.cpp" /Fo"%OBJ%\mz_interpose.obj" || goto fail
-cl %CFLAGS% %INCLUDES% /DLMXXF_NR_RUNTIME_EXPORTS /c "OptiScaler\dlssnr\backend\mochizuki_runtime\MochizukiNrRuntime.cpp" /Fo"%OBJ%\MochizukiNrRuntime.obj" || goto fail
+cl %CFLAGS% %INCLUDES% /DMZ_NR_RUNTIME_EXPORTS /c "OptiScaler\dlssnr\backend\mochizuki_runtime\MochizukiNrRuntime.cpp" /Fo"%OBJ%\MochizukiNrRuntime.obj" || goto fail
 cl %CFLAGS% %INCLUDES% /I "%OBJ%\rdna3_probe" /c "OptiScaler\dlssnr\backend\mochizuki_runtime\mz_rdna3.cpp" /Fo"%OBJ%\mz_rdna3.obj" || goto fail
 link /nologo /DLL /OUT:"%OUT%\MochizukiNrRuntime.dll" "%OBJ%\MochizukiNrRuntime.obj" "%OBJ%\mz_interpose.obj" "%OBJ%\mz_rdna3.obj" "%OBJ%\nr_runtime.obj" "%OBJ%\nr_native_plan.obj" "%OBJ%\nr_renodx.obj" "%OBJ%\nr_frame_reuse.obj" "%VULKAN_SDK%\Lib\vulkan-1.lib" d3d12.lib shell32.lib bcrypt.lib || goto fail
 
@@ -96,14 +96,14 @@ for %%s in (shaders shaders-rdna3 shaders-rdna2 shaders-rdna2-int8) do (
   python -I tools\fp8_mix_check.py "%OUT%\dlssnr-amd\%%s" "%OUT%\dlssnr-amd\%%s\temporal" "%OUT%\dlssnr-amd\%%s\runtime" || goto fail
 )
 python -I tools\fp8_mix_check.py "%OUT%\dlssnr-amd\shaders\renodx" || goto fail
-rem ACO's network (LMXXF_NR_CREATE_FLAG_ACO): the Linux network's SPIR-V, which ACO's records were made from (each
+rem ACO's network (MZ_NR_CREATE_FLAG_ACO): the Linux network's SPIR-V, which ACO's records were made from (each
 rem record is named by the hash of its SPIR-V, so these must build byte for byte as upstream's), and the records.
 python "%UP%\linux\build\build_network.py" rdna4 --out "%OUT%\dlssnr-amd\aco\shaders" || goto fail
 if not exist "%OUT%\dlssnr-amd\aco\records" mkdir "%OUT%\dlssnr-amd\aco\records"
 copy /y "%UP%\windows\data\aco\records\*.nrp" "%OUT%\dlssnr-amd\aco\records\" >nul || goto fail
 copy /y "%UP%\windows\data\aco\shell-aliases.txt" "%OUT%\dlssnr-amd\aco\" >nul || goto fail
 
-rem CC_SILVER_AARDWOLD_OPTIMIZED (LMXXF_NR_FRAME_FLAG_INT4 since upstream 0.0.8.3, int4 mixed's successor), ACO's machine
+rem CC_SILVER_AARDWOLD_OPTIMIZED (MZ_NR_FRAME_FLAG_INT4 since upstream 0.0.8.3, int4 mixed's successor), ACO's machine
 rem code only: at Quality the Linux network built with its changes in aco\optimized\shaders (its records are in
 rem aco\records) beside the difference file its weights are made from and the hashes of those and of its int4 weights;
 rem with int4 layers, each Optimized layers level's network in int4\ (Balanced), int4-performance\ and int4-ultra\, with
@@ -130,7 +130,7 @@ xcopy /e /i /q /y "%OUT%\dlssnr-amd\aco\int4\shaders" "%OUT%\dlssnr-amd\int4\sha
 python "%UP%\linux\build\build_network.py" rdna4 --network CC_SILVER_AARDWOLD_OPTIMIZED-performance --out "%OUT%\dlssnr-amd\int4-performance\shaders" || goto fail
 python "%UP%\linux\build\build_network.py" rdna4 --network CC_SILVER_AARDWOLD_OPTIMIZED-ultra --out "%OUT%\dlssnr-amd\int4-ultra\shaders" || goto fail
 
-rem CC_SMALL_FP8_OPTIMIZED (LMXXF_NR_FRAME_FLAG_EXPERIMENTAL; CC_SMALL_FP8_EXPERIMENTAL until upstream 0.1.0), ACO's
+rem CC_SMALL_FP8_OPTIMIZED (MZ_NR_FRAME_FLAG_EXPERIMENTAL; CC_SMALL_FP8_EXPERIMENTAL until upstream 0.1.0), ACO's
 rem machine code only, at its Optimized layers level (MochizukiSmallOptimizedLayers): Quality the Linux network built
 rem with its changes in aco\small-optimized\shaders (its records are in aco\records, by the SPIR-V's hash) beside the
 rem difference file its weights are made from and their hash, Performance in aco\small-optimized-performance\shaders,

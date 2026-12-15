@@ -11,7 +11,7 @@ cl /nologo /std:c++20 /EHsc /W4 /utf-8 tests\amd_dynamic_scale.cpp /Fe"%AMD_TEST
 if not %errorlevel%==0 exit /b 1
 "%AMD_TEST_OUT%\amd_dynamic_scale.exe"
 if not %errorlevel%==0 exit /b 1
-cl /nologo /std:c++20 /EHsc /W4 tests\nr_backend_selector.cpp /Fe"%AMD_TEST_OUT%\nr_backend_selector.exe" /Fo"%AMD_TEST_OUT%\nr_backend_selector.obj"
+cl /nologo /std:c++20 /EHsc /W4 /IOptiScaler tests\nr_backend_selector.cpp /Fe"%AMD_TEST_OUT%\nr_backend_selector.exe" /Fo"%AMD_TEST_OUT%\nr_backend_selector.obj"
 if not %errorlevel%==0 exit /b 1
 "%AMD_TEST_OUT%\nr_backend_selector.exe"
 if not %errorlevel%==0 exit /b 1
@@ -22,10 +22,6 @@ if not %errorlevel%==0 exit /b 1
 cl /nologo /std:c++20 /EHsc /W4 /utf-8 tests\amd_graphics_snapshot.cpp /Fe"%AMD_TEST_OUT%\amd_graphics_snapshot.exe" /Fo"%AMD_TEST_OUT%\amd_graphics_snapshot.obj"
 if not %errorlevel%==0 exit /b 1
 "%AMD_TEST_OUT%\amd_graphics_snapshot.exe"
-if not %errorlevel%==0 exit /b 1
-cl /nologo /std:c++20 /EHsc /W4 /utf-8 tests\amd_reno_composition.cpp /Fe"%AMD_TEST_OUT%\amd_reno_composition.exe" /Fo"%AMD_TEST_OUT%\amd_reno_composition.obj" /link d3d12.lib dxgi.lib d3dcompiler.lib
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_reno_composition.exe"
 if not %errorlevel%==0 exit /b 1
 cl /nologo /std:c++20 /EHsc /W4 /utf-8 tests\amd_graphics_tracker.cpp /Fe"%AMD_TEST_OUT%\amd_graphics_tracker.exe" /Fo"%AMD_TEST_OUT%\amd_graphics_tracker.obj"
 if not %errorlevel%==0 exit /b 1
@@ -52,46 +48,4 @@ cl /nologo /std:c++20 /EHsc /W4 /O2 /utf-8 /IOptiScaler\include tests\amd_graphi
 if not %errorlevel%==0 exit /b 1
 "%AMD_TEST_OUT%\amd_graphics_native_hooks.exe"
 if not %errorlevel%==0 exit /b 1
-cl /nologo /std:c++20 /EHsc /W4 /utf-8 /IOptiScaler\include tests\amd_runtime_host_load.cpp /Fe"%AMD_TEST_OUT%\amd_runtime_host_load.exe" /Fo"%AMD_TEST_OUT%\amd_runtime_host_load.obj" /link OptiScaler\library\detours\detours.lib
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_PYTHON%" -B tests\amd_runtime_host_fixture.py "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture.dll"
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_runtime_host_load.exe" "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture.dll"
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_PYTHON%" -B tests\amd_runtime_host_fixture.py "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_040.dll" --layout 0.4.0
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_runtime_host_load.exe" "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_040.dll" --layout=0.4.0
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_PYTHON%" -B tests\amd_runtime_host_fixture.py "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_041.dll" --layout 0.4.1
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_runtime_host_load.exe" "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_041.dll" --layout=0.4.1
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_PYTHON%" -B tests\amd_runtime_host_fixture.py "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_042.dll" --layout 0.4.2
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_runtime_host_load.exe" "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_042.dll" --layout=0.4.2
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_PYTHON%" -B tests\amd_runtime_host_fixture.py "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_043.dll" --layout 0.4.3
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_runtime_host_load.exe" "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_043.dll" --layout=0.4.3
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_PYTHON%" -B tests\amd_runtime_host_fixture.py "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_050.dll" --layout 0.5.0
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_runtime_host_load.exe" "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_050.dll" --layout=0.5.0
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_PYTHON%" -B tests\amd_runtime_host_fixture.py "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_051.dll" --layout 0.5.1
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_runtime_host_load.exe" "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_051.dll" --layout=0.5.1
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_PYTHON%" -B tests\amd_runtime_host_fixture.py "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_060.dll" --layout 0.6.0
-if not %errorlevel%==0 exit /b 1
-"%AMD_TEST_OUT%\amd_runtime_host_load.exe" "%AMD_TEST_OUT%\amd_runtime_bootstrap_fixture_060.dll" --layout=0.6.0
-if not %errorlevel%==0 exit /b 1
-rem AmdLayout.h and the bootstrap contracts against the runtime binaries. None ship with the
-rem repository: set AMD_RUNTIME_DIR to a folder holding them (version.dll or dlssnr_amd_pass*.dll,
-rem searched recursively). Without it only the headers are checked.
-if not defined AMD_RUNTIME_DIR goto layout_headers_only
-"%AMD_TEST_PYTHON%" -B tests\amd_layout_binary_check.py "%AMD_RUNTIME_DIR%"
-exit /b %errorlevel%
-:layout_headers_only
-"%AMD_TEST_PYTHON%" -B tests\amd_layout_binary_check.py
-exit /b %errorlevel%
+exit /b 0

@@ -37,7 +37,7 @@ bool IFeature_Dx11wDx12::CreateD3D12Objects()
 {
     HRESULT result;
 
-    // lmxxf and mochizuki run inside this frame's submission, before Super Resolution. A D3D11 game reaches the
+    // mochizuki run inside this frame's submission, before Super Resolution. A D3D11 game reaches the
     // upscaler through these lists on OptiScaler's own D3D12 device, which the game's device hooks never see, so they
     // are made as proxies and their queue gets the submission hook here (Assetto Corsa, GhostNappa's patch). Without
     // the hook they stay plain lists: the upscaler still runs and NR stays off.

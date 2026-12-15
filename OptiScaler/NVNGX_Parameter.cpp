@@ -906,11 +906,8 @@ void InitNGXParameters(NVSDK_NGX_Parameter* InParams, API api)
         InParams->Set("SuperSamplingDenoising.FeatureInitResult", 1);
     }
 
-    const bool neuralHubFg = DlssNr::AmdBridge::NeuralHubFgServed();
-
     if ((api == API::DX12 || api == API::Vulkan) && (State::Instance().activeFgInput == FGInput::DLSSG ||
-                                                     State::Instance().activeFgNvngx != FGNvngxReplacement::None ||
-                                                     neuralHubFg))
+                                                     State::Instance().activeFgNvngx != FGNvngxReplacement::None))
     {
         InParams->Set("FrameGeneration.Available", 1);
         InParams->Set("FrameGeneration.NeedsUpdatedDriver", 0);
@@ -939,12 +936,7 @@ void InitNGXParameters(NVSDK_NGX_Parameter* InParams, API api)
             }
         }
 
-        // NeuralHub's DLSS-FG generates up to its own ceiling ([DLSS-FG] MaxMultiplier, Auto 3: 4x); 1 until the
         // host is armed
-        else if (neuralHubFg)
-        {
-            countMax = std::max(1u, AmdPreSr::NgxFgMultiFrameCountMax());
-        }
         else
             InParams->Get("DLSSG.MultiFrameCountMax", &countMax);
 

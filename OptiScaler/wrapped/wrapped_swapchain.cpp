@@ -598,11 +598,6 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     LOG_DEBUG("Calling original present");
 
-    // NeuralHub 0.8.0 as NGX host: its present stage, which its own Present detour would run (every present, the
-    // generated frames included: its frame counters and DLSS-FG pacing follow them).
-    if (willPresent)
-        AmdPreSr::NgxPresentBefore(pSwapChain, pDevice);
-
     // swapchain present
     const auto presentStart = std::chrono::steady_clock::now();
 
@@ -718,8 +713,6 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
     }
 
-    if (willPresent)
-        AmdPreSr::NgxPresentAfter(pSwapChain, presentResult);
     DeferredRelease::Process();
 
     if (fgPresentQueue != nullptr)
@@ -911,7 +904,7 @@ WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* p
         if (queue)
             queue->Release();
         DlssNr::Submission::Hooks::SetProxyWrap(ready);
-        LOG_INFO("lmxxf ProxyWrap after swapchain {}: {} (early game lists wrapped: {})", _id, ready,
+        LOG_INFO("mochizuki ProxyWrap after swapchain {}: {} (early game lists wrapped: {})", _id, ready,
                  DlssNr::Submission::Hooks::g_earlyWrappedLists.load(std::memory_order_relaxed));
     }
 }

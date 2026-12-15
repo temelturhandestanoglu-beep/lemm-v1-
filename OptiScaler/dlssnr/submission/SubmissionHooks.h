@@ -6,7 +6,7 @@
 #include <intrin.h>
 #include <mutex>
 
-// G1 Create/Execute wrap for lmxxf submission.
+// G1 Create/Execute wrap for mochizuki submission.
 // Default: disarmed. Product must not call Arm until G1/P3 gates.
 // Harness arms on a test device/queue, then uses ordinary CreateCommandList /
 // ExecuteCommandLists so the Detours path matches the game.

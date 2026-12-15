@@ -26,9 +26,8 @@ bool FeatureProvider_Dx12::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NG
     State& state = State::Instance();
     Config& cfg = *Config::Instance();
     auto primaryGpu = IdentifyGpu::getPrimaryGpu();
-    // AmdPreSr NeuralHub host: DLSS-SR/DLSS-RR become providers on an AMD GPU once the host
     // module's present publish and gate arm succeeded; NVIDIA keeps its own dlssCapable path.
-    const bool dlssCapableForThisProcess = primaryGpu.dlssCapable || state.NeuralHubArmOk;
+    const bool dlssCapableForThisProcess = primaryGpu.dlssCapable;
     ScopedSkipHeapCapture skipHeapCapture {};
 
     switch (upscaler)
@@ -159,13 +158,8 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
     if (!state.changeBackend[handleId])
         return false;
 
-    // danielblnc 0.8.0's host left out beside another NR runtime: DLSS picked in the menu loads it now.
-    if ((state.newBackend == Upscaler::DLSS || state.newBackend == Upscaler::DLSSD) &&
-        DlssNr::AmdBridge::NgxHostDeferred())
-        DlssNr::AmdBridge::EnsureNgxHost(device, nullptr, true);
-
-    const bool dlssOnNonCapable = !IdentifyGpu::getPrimaryGpu().dlssCapable && !state.NeuralHubArmOk
-                                  && (state.newBackend == Upscaler::DLSS || state.newBackend == Upscaler::DLSSD);
+    const bool dlssOnNonCapable = !IdentifyGpu::getPrimaryGpu().dlssCapable &&
+                                  (state.newBackend == Upscaler::DLSS || state.newBackend == Upscaler::DLSSD);
     const bool recreate = state.newBackend == Upscaler::Reset;
     if (recreate || dlssOnNonCapable)
         state.newBackend = cfg.Dx12Upscaler.value_or_default();
@@ -173,8 +167,7 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
     if (contextData->featureID == NVSDK_NGX_Feature_RayReconstruction)
     {
         const auto primaryGpu = IdentifyGpu::getPrimaryGpu();
-        const bool dlssdCapable =
-            (primaryGpu.dlssCapable || state.NeuralHubArmOk) && state.NVNGX_DLSSD_Path.has_value();
+        const bool dlssdCapable = (primaryGpu.dlssCapable) && state.NVNGX_DLSSD_Path.has_value();
         const bool fsrRrCapable =
             primaryGpu.vendorId != VendorId::Nvidia && FfxApiProxy::IsDenoiserApiImplementedDx12();
         const bool openNrRrCapable =
@@ -217,8 +210,7 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
 
         state.newBackend = Upscaler::FFX;
     }
-    else if (state.newBackend == Upscaler::OpenSr &&
-             (device == nullptr || !OpenSr::Usable(device->GetAdapterLuid())))
+    else if (state.newBackend == Upscaler::OpenSr && (device == nullptr || !OpenSr::Usable(device->GetAdapterLuid())))
     {
         // OpenSR picked (or recreated) where it cannot run: FSR instead
         LOG_INFO("OpenSR not used: {}", OpenSr::Reason());
@@ -332,7 +324,8 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
             if (state.newBackend == Upscaler::OpenSr)
             {
                 state.newBackend = Upscaler::FFX;
-                ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenSR did not start, FSR instead (see the log)" });
+                ImGui::InsertNotification(
+                    { ImGuiToastType::Warning, 10000, "OpenSR did not start, FSR instead (see the log)" });
             }
             else if (state.newBackend == Upscaler::OpenNrRr)
             {

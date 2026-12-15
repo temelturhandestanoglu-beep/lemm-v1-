@@ -15,7 +15,7 @@ if not exist "%F%\probe" mkdir "%F%\probe"
 set CL_=/nologo /std:c++20 /EHsc /O2 /MT /W3 /D_CRT_SECURE_NO_WARNINGS /Fo"%OBJ%"\
 cl %CL_% /I "%VK%\Include" vkprobe.cpp /Fe"%F%\vkprobe.exe" /link "%VK%\Lib\vulkan-1.lib" dxgi.lib advapi32.lib delayimp.lib /DELAYLOAD:vulkan-1.dll || exit /b 1
 cl %CL_% /I "%VK%\Include" pipecheck.cpp /Fe"%F%\pipecheck.exe" /link "%VK%\Lib\vulkan-1.lib" delayimp.lib /DELAYLOAD:vulkan-1.dll || exit /b 1
-cl %CL_% /I "%OS_%\lmxxf_runtime" /I "%OS_%\mochizuki_runtime" mz_e2e.cpp /Fe"%F%\mz_e2e.exe" /link d3d12.lib dxgi.lib windowscodecs.lib ole32.lib || exit /b 1
+cl %CL_% /I "%OS_%\mochizuki_runtime" /I "%OS_%\mochizuki_runtime" mz_e2e.cpp /Fe"%F%\mz_e2e.exe" /link d3d12.lib dxgi.lib windowscodecs.lib ole32.lib || exit /b 1
 cl %CL_% compare.cpp /Fe"%F%\compare.exe" /link windowscodecs.lib ole32.lib || exit /b 1
 for %%s in (acc32 acc16 fraga fragb halves kswap) do "%GLSLANG%" --target-env vulkan1.3 -o "%F%\probe\%%s.spv" ..\..\OptiScaler\dlssnr\backend\mochizuki_runtime\rdna3_probe\%%s.comp >nul || exit /b 1
 copy /y "%RT%\MochizukiNrRuntime.dll" "%F%\" >nul || exit /b 1

@@ -3,19 +3,15 @@
 #include "AwaitingListTracker.h"
 #include "../submission/SubmissionTls.h"
 #include "AmdPreSr.h"
-#include "AmdLayout.h"
 #include "StallWatch.h"
-#include "RenoComposition.h"
 #include "Foveation.h"
 #include "ResidualStabilizer.h"
 #include "DynamicScale.h"
 #include "PresentExperimental.h"
 #include "../person/PersonPartition.h"
-#include "../backend/DanielBackend.h"
-#include "../backend/LmxxfBackend.h"
+#include "../backend/MochizukiBackend.h"
 #include "../backend/Selector.h"
-#include "../backend/LmxxfEvaluateCut.h"
-#include "../backend/LmxxfGenerationObserver.h"
+#include "../backend/MochizukiEvaluateCut.h"
 #include "../submission/SubmissionHooks.h"
 #include <State.h>
 #include <Util.h>
@@ -41,10 +37,6 @@ namespace
 std::mutex standDownMutex;
 std::string standDown;
 std::atomic<DlssNr::Backend::Host*> backend { nullptr };
-// danielblnc 0.8.0's host loaded only as the NGX DLSS-SR/DLSS-RR provider, when NrBackend is another runtime (lmxxf,
-// mochizuki) or off. It never records NR; the bridge only forwards the host's NGX lists to it. Process lifetime.
-std::atomic<AmdPreSr::Backend*> ngxHostOnly { nullptr };
-std::atomic<bool> ngxHostDeferred { false };
 // COM identity and adapter of the device the backend was built on (guarded by initMutex). The backend lives for
 // the process, so this reference is never released either.
 IUnknown* backendDevice = nullptr;
@@ -83,12 +75,6 @@ FrameIdentity lastFrame {};
 UINT stableFrames = 0;
 uint64_t runSerial = 0;
 
-// Dynamic NR resolution. The controller is stepped under frameMutex; the menu reads the atomics,
-// which stay zero while it is off.
-AmdPreSr::DynamicScale dynamicScale;
-std::atomic<float> dynamicScaleNow { 0 }, dynamicFpsNow { 0 };
-std::atomic<int> dynamicChangesNow { 0 };
-
 // GPU time of everything Record puts on the game's list: the input copies, the wait for the model
 // and the applied result, every pass together. Used under frameMutex; the menu reads neuralMsNow.
 std::unique_ptr<GpuTime_Dx12> neuralTimer;
@@ -100,20 +86,13 @@ std::atomic<UINT64> neuralAt { 0 };
 std::mutex runtimeLabelMutex;
 std::string runtimeLabel;
 
-// The residual stabilizer between the runtime and SR (pre-SR, danielblnc and mochizuki), made with the backend; the
+// The residual stabilizer between the runtime and SR (pre-SR, Mochizuki), made with the backend; the
 // last Run it filtered and when. Used under frameMutex, except Invalidate.
 std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
 uint64_t lastStabilizedSerial = 0;
 ULONGLONG lastStabilizedTick = 0;
 bool stabilizerFailed = false;
-// RenoDX's composition after the runtime and the stabilizer (pre-SR, danielblnc and lmxxf; mochizuki runs inside
-// upstream's RenoDX stage in its runtime), made with the backend; the last Run it composed and when, for its
-// divisor's rate limits. Used under frameMutex.
-std::unique_ptr<AmdPreSr::RenoComposition> composition;
-uint64_t lastComposedSerial = 0;
-ULONGLONG lastComposedTick = 0;
-bool compositionFailed = false;
-// Person protection (NrPersonPartition) between the runtime and the stabilizer, lmxxf and mochizuki before SR, made
+// Person protection (NrPersonPartition) between the runtime and the stabilizer, mochizuki before SR, made
 // with the backend; the last Run it composed and when. Record and Idle under frameMutex; Submitted on the submitting
 // thread.
 std::unique_ptr<DlssNr::Person::Partition> person;
@@ -206,9 +185,6 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
         b->Submitting(q, n, c);
     // Execute every game list exactly once. Private runtime Notify callbacks
     // publish HIP jobs afterwards and have their internal ECL call neutralized.
-    // When lmxxf submission expand is armed, unwrap CommandListProxy (between = HIP slot).
-    // Expand runs for every ExecuteBatch when ExpandEnabled ? independent of PendingListIndex
-    // (Daniel-only isolation of a private neural list).
     if (DlssNr::Submission::Hooks::ExpandEnabled())
     {
         // Past the exit hook nothing is enqueued between a list's halves; both still run, in order.
@@ -230,48 +206,17 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
     }
     if (b)
         b->Submitted(q, n, c);
-    else
-        AmdPreSr::NgxSubmitted(q, n, c);
-    // Another runtime's backend does not know the NGX host's lists: notify them here.
-    if (b && ngxHostOnly.load(std::memory_order_acquire))
-        AmdPreSr::NgxSubmitted(q, n, c);
 }
-void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
-{
-    auto b = backend.load();
-    int index = b ? b->PendingListIndex(n, c) : AmdPreSr::NgxPendingListIndex(n, c);
-    if (index < 0 && b && ngxHostOnly.load(std::memory_order_acquire))
-        index = AmdPreSr::NgxPendingListIndex(n, c);
-    if (n > 1 && index >= 0)
-    {
-        // Separate Execute calls establish an execution boundary around the
-        // interop list. Preserve list order and execute each list exactly once.
-        // Once: Run clears the message every frame, so a note set every frame was a line each frame (29 MB of
-        // amd_bridge.log in one Cyberpunk report).
-        static std::atomic<bool> noted { false };
-        if (!noted.exchange(true))
-            Message("AMD isolated neural command list from a render batch");
-        if (index)
-            ExecuteBatch(q, static_cast<UINT>(index), c);
-        ExecuteBatch(q, 1, c + index);
-        auto remaining = n - static_cast<UINT>(index) - 1;
-        if (remaining)
-            ExecuteBatch(q, remaining, c + index + 1);
-        return;
-    }
-    ExecuteBatch(q, n, c);
-}
+void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c) { ExecuteBatch(q, n, c); }
 void NTAPI Exit(LONG code)
 {
     // The game's other threads still run until exitOriginal terminates them. From here on Run passes the
     // original colour through and nothing new enters the runtime; the backend decides what it can tear down.
-    DlssNr::Backend::LmxxfCut::g_exiting.store(true, std::memory_order_release);
+    DlssNr::Backend::MochizukiCut::g_exiting.store(true, std::memory_order_release);
     s_confirmedRenderQueue.Clear();
     s_awaitingTracker.Clear();
     if (auto b = backend.load())
         b->OnProcessExit();
-    if (auto h = ngxHostOnly.load(std::memory_order_acquire))
-        h->Shutdown();
     exitOriginal(code);
 }
 // Caller holds initMutex. Install once, before any proxy can escape into game submission.
@@ -400,7 +345,7 @@ std::string VramOverBudget(LUID luid)
 }
 } // namespace
 std::string LocalVram(LUID luid) { return VramUsage(luid); }
-bool Exiting() { return DlssNr::Backend::LmxxfCut::g_exiting.load(std::memory_order_acquire); }
+bool Exiting() { return DlssNr::Backend::MochizukiCut::g_exiting.load(std::memory_order_acquire); }
 ID3D12CommandQueue* AcquireConfirmedRenderQueue() { return s_confirmedRenderQueue.Get(); }
 void UpdateConfirmedRenderQueue(ID3D12CommandQueue* q) { SetConfirmedRenderQueueInternal(q); }
 bool EnsureSubmissionHook(ID3D12CommandQueue* q)
@@ -458,129 +403,10 @@ AmdPreSr::Settings SettingsFromConfig(const Config& cfg, float modelScale)
     s.look.saturation = cfg.AmdLookSaturation.value_or_default();
     s.look.highlightCompression = cfg.AmdLookHighlightCompression.value_or_default();
     s.modelScale = modelScale;
-    // One pass chain whatever the placement. The AMD backend runs a separate runtime module per
-    // pass (dlssnr_amd_pass1-3.dll), not an NGX feature chain, and a game only ever reaches one of
-    // the two placements anyway -- a title driving Ray Reconstruction is always post-upscale.
-    // Reading the after-RR count here left the Passes control doing nothing in exactly that case.
     s.passes = cfg.DlssNrPasses.value_or_default();
-    s.everyFrame = cfg.AmdEveryFrame.value_or_default();
-    s.slots = std::clamp(cfg.AmdSlots.value_or_default(), 1, 5);
-    // AmdGraphicsWait=1 requests the 1-pixel draw wait of 0.3.1 and later (this project's New wait).
-    // InitPass/Record still force SpinDraw=0 unless a freeze+restore plan armed.
-    s.spinDraw = cfg.AmdGraphicsWait.value_or_default() ? 1 : 0;
-    // The pinned AMD binary explicitly disables the broad lighting/colour
-    // channels. Its embedded UI warns that nonzero tone mostly darkens frames.
-    // An old INI's 0 (the former Auto, which converted nothing) reads as Linear, the default.
-    const int encoding = cfg.AmdEncoding.value_or_default();
-    s.encoding = encoding == 0 ? 1 : std::clamp(encoding, 1, 3);
-    // tone must be 0 whenever toneChannels is: 0.3.1 zeroed it itself, 0.4.x passes it through.
-    s.toneChannels = cfg.AmdNeuralLightingStrength.value_or_default() > 0;
-    s.tone = s.toneChannels ? std::clamp(cfg.AmdNeuralLightingStrength.value_or_default(), 0.f, 1.f) : 0.f;
-    s.structure = cfg.DlssNrLocalStructure.value_or_default();
-    s.skin = cfg.DlssNrSkinStructure.value_or_default();
-    if (s.skin < 0)
-        s.skin = s.structure;
-    // One Effect strength on danielblnc: with the RenoDX composition the runtime keeps its default and the strength is
-    // the composition's intensity, which moves without restarting the model's history.
-    s.strength = cfg.DlssNrRenoComposition.value_or_default()
-                     ? 1.f
-                     : std::clamp(cfg.AmdEffectStrength.value_or_default(), 0.f, 2.f);
-    s.fast = cfg.AmdQuality.value_or_default() != 1;
-    s.superfast = cfg.AmdQuality.value_or_default() == 2;
-    s.toneCurve = UINT(std::clamp(cfg.AmdToneCurve.value_or_default(), 0, 1));
-    s.toneLift = std::clamp(cfg.AmdToneLift.value_or_default(), 0.f, .25f);
-    s.gameExposure = cfg.AmdUseGameExposure.value_or_default();
-    s.style = UINT(std::clamp(cfg.AmdStyle.value_or_default(), 0, 2));
     return s;
 }
 
-std::filesystem::path LibraryFolder()
-{
-    // Before DllMain resolves OptiDllPath (the INI's first read) the default stands in for it.
-    if (Config::Instance()->MainDllPath.has_value())
-    {
-        std::filesystem::path folder(Config::Instance()->MainDllPath.value());
-        return folder.is_relative() ? Directory() / folder : folder;
-    }
-    return Directory() / L"OptiScaler";
-}
-bool HostKeptOnHip(const std::string& backend) { return _stricmp(backend.c_str(), "HIP") == 0; }
-bool HostKeptOnHip() { return HostKeptOnHip(Config::Instance()->HostComputeBackend.value_or_default()); }
-const char* NgxHostBuild()
-{
-    // danielblnc's host is the danielblnc runtime: HIP, not available under Wine
-    if (Util::IsWine())
-        return nullptr;
-    // By size alone, cheap enough for DllMain and Config's load: the pass the host is copied from, then the copy.
-    std::error_code ec;
-    const auto dir = Directory();
-    for (const auto& file : { dir / L"dlssnr_amd_pass1.dll", dir / L"dlssnr_amd_host" / L"neuralhub_host.dll" })
-    {
-        const auto size = std::filesystem::file_size(file, ec);
-        if (ec)
-            continue;
-        for (const auto* layout : { &AmdPreSr::kAmd080, &AmdPreSr::kAmd090 })
-            if (size == layout->size)
-                return layout->name;
-        return nullptr;
-    }
-    return nullptr;
-}
-bool NeuralHubFgInstalled(const std::filesystem::path& library, const std::string& backend, bool dlssgOutput,
-                          bool otherFgOutput, bool danielNr)
-{
-    // Another FG picked as the output (XeFG, FSR FG): NeuralHub's DLSS-FG would take the game's frames from it
-    if (otherFgOutput)
-        return false;
-    const char* build = NgxHostBuild();
-    if (!build)
-        return false;
-    // 0.8.0 only: its compute runtime is HIP or D3D12 for the whole host, and its FG needs D3D12, where its NR is off.
-    // With danielblnc's NR the game's own nvngx_dlssg.dll does not count: the FG would take its NR away.
-    const bool v080 = std::strcmp(build, "0.8.0") == 0;
-    if (v080 && (HostKeptOnHip(backend) || (danielNr && !dlssgOutput && _stricmp(backend.c_str(), "D3D12") != 0)))
-        return false;
-    std::error_code ec;
-    const auto dir = Directory();
-    const auto host = dir / L"dlssnr_amd_host";
-    return (std::filesystem::exists(host / L"nvngx_dlssg.dll", ec) ||
-            std::filesystem::exists(library / L"nvngx_dlssg.dll", ec) ||
-            std::filesystem::exists(dir / L"nvngx_dlssg.dll", ec));
-}
-static device_info::HwGeneration Generation(const LUID* luid)
-{
-    auto gen = IdentifyGpu::getPrimaryGpu().amdHwGeneration;
-    if (luid)
-        for (const auto& gpu : IdentifyGpu::getAllGpus())
-            if (IsEqualLUID(gpu.luid, *luid))
-                gen = gpu.amdHwGeneration;
-    return gen;
-}
-bool HostD3d12Supported(const LUID* luid)
-{
-    const auto gen = Generation(luid);
-    return gen == device_info::HwGeneration::kUndefinedGeneration || gen >= device_info::HwGeneration::kGfx11;
-}
-bool HostHipSupported(const LUID* luid) { return Generation(luid) == device_info::HwGeneration::kGfx10_3; }
-bool NeuralHubFgFilesInstalled()
-{
-    // The INI's own FGOutput, read once: a volatile override or a menu change mid-game does not move the host.
-    static const auto output = Config::Instance()->FGOutput.value_for_config_ignore_default();
-    static const bool dlssgOutput = output == FGOutput::DLSSG;
-    static const bool otherFgOutput = output.has_value() && *output != FGOutput::DLSSG && *output != FGOutput::NoFG;
-    return NeuralHubFgInstalled(LibraryFolder(), Config::Instance()->HostComputeBackend.value_or_default(), dlssgOutput,
-                                otherFgOutput,
-                                DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel);
-}
-bool NeuralHubFgInstalled() { return NeuralHubFgFilesInstalled() && HostD3d12Supported(); }
-bool NeuralHubFgServed()
-{
-    // OpenFG is the DLSS-FG provider (or the FG) this session
-    if (State::Instance().openFgActive)
-        return false;
-    return (State::Instance().NeuralHubArmOk && State::Instance().NVNGX_DLSSG_Path.has_value() && !HostKeptOnHip()) ||
-           NeuralHubFgInstalled();
-}
 bool HasFiles()
 {
     // Proxy names such as winmm.dll can load before Util::DllPath is finalized.
@@ -590,204 +416,7 @@ bool HasFiles()
     std::error_code ec;
     const auto dir = Directory();
     const auto active = DlssNr::Backend::ActiveKindFromConfig();
-    if (active == DlssNr::Backend::Kind::Lmxxf)
-        return std::filesystem::exists(dir / DlssNr::Backend::LmxxfRuntimeFile(), ec);
-    if (active == DlssNr::Backend::Kind::Mochizuki)
-        return std::filesystem::exists(dir / L"MochizukiNrRuntime.dll", ec);
-    if (active == DlssNr::Backend::Kind::Daniel)
-        return std::filesystem::exists(dir / L"dlssnr_amd_pass1.dll", ec);
-    return std::filesystem::exists(dir / L"LmxxfNrRuntime.dll", ec) ||
-           std::filesystem::exists(dir / L"dlssnr_amd_pass1.dll", ec);
-}
-const char* RuntimeName()
-{
-    // The menu queries this every frame. Cache both known and unknown hashes,
-    // but recheck the path and metadata so an early proxy-path query or a DLL
-    // replacement does not leave a stale display for the rest of the process.
-    // Runtime loading still performs its own full SHA validation.
-    static std::mutex cacheMutex;
-    static std::filesystem::path cachedPath;
-    static std::uintmax_t cachedSize = 0;
-    static std::filesystem::file_time_type cachedWriteTime {};
-    static const char* cachedName = nullptr;
-    static bool cached = false;
-    std::lock_guard lock(cacheMutex);
-    std::error_code ec;
-    const auto path = Directory() / L"dlssnr_amd_pass1.dll";
-    const auto size = std::filesystem::file_size(path, ec);
-    if (ec)
-    {
-        cached = false;
-        return nullptr;
-    }
-    const auto writeTime = std::filesystem::last_write_time(path, ec);
-    if (ec)
-    {
-        cached = false;
-        return nullptr;
-    }
-    if (!cached || path != cachedPath || size != cachedSize || writeTime != cachedWriteTime)
-    {
-        cachedName = AmdPreSr::IdentifyRuntimeName(path);
-        cachedPath = path;
-        cachedSize = size;
-        cachedWriteTime = writeTime;
-        cached = true;
-    }
-    return cachedName;
-}
-bool NgxHostDeferred() { return ngxHostDeferred.load(std::memory_order_relaxed) && !State::Instance().NeuralHubArmOk; }
-bool EnsureNgxHost(ID3D12Device* device, ID3D12CommandQueue* q, bool wanted)
-{
-    if (State::Instance().NeuralHubArmOk)
-        return true;
-    if (Exiting() || !device)
-        return false;
-    const auto active = DlssNr::Backend::ActiveKindFromConfig();
-    // Lemmylevni 2.0: NeuralHub v0.10.0-pre.1 is a host of its own; a second NeuralHub host must not load beside it.
-    if (active == DlssNr::Backend::Kind::Daniel010)
-        return false;
-    // Another NR runtime (or none) is selected: danielblnc's host (0.8.0, 0.9.0) still provides DLSS-SR/DLSS-RR on its
-    // own, without its NR, as long as its pass file is installed.
-    const bool hostOnly = active != DlssNr::Backend::Kind::Daniel;
-    if (hostOnly)
-    {
-        std::error_code ec;
-        if (!std::filesystem::exists(Directory() / L"dlssnr_amd_pass1.dll", ec))
-            return false;
-    }
-    else if (!HasFiles())
-        return false;
-    const char* build = NgxHostBuild();
-    if (!build)
-        return false;
-    if (!IsAmd(device))
-        return false;
-    if (hostOnly && !wanted)
-    {
-        const auto upscaler = Config::Instance()->Dx12Upscaler.value_for_config();
-        if (!(upscaler == Upscaler::DLSS || upscaler == Upscaler::DLSSD) && !NeuralHubFgInstalled())
-        {
-            if (!ngxHostDeferred.exchange(true, std::memory_order_relaxed))
-                LOG_INFO(
-                    "AMD neural: NrBackend={}; danielblnc {} host not loaded, neither its DLSS nor its DLSS-FG was "
-                    "asked for (picking DLSS in the menu loads it)",
-                    Config::Instance()->NrBackend.value_or_default(), build);
-            return false;
-        }
-    }
-
-    ID3D12CommandQueue* confirmedQ = nullptr;
-    if (!q)
-    {
-        confirmedQ = s_confirmedRenderQueue.Get();
-        q = confirmedQ;
-    }
-    if (!q)
-        q = reinterpret_cast<ID3D12CommandQueue*>(State::Instance().currentCommandQueue);
-
-    ID3D12CommandQueue* fallbackQ = nullptr;
-    if (!q)
-    {
-        D3D12_COMMAND_QUEUE_DESC queueDesc {};
-        if (SUCCEEDED(device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&fallbackQ))))
-            q = fallbackQ;
-    }
-    if (!q)
-    {
-        if (confirmedQ)
-            confirmedQ->Release();
-        return false;
-    }
-
-    std::lock_guard initGuard(initMutex);
-    if (hostOnly)
-    {
-        // Once per process: a host that failed to load or arm stays loaded and cannot be loaded again.
-        static bool attempted = false;
-        if (!attempted && InstallSubmissionHook(device, q))
-        {
-            attempted = true;
-            if (DlssNr::Backend::SubmissionHooksWanted() && DlssNr::Submission::Hooks::IsArmed())
-                DlssNr::Submission::Hooks::SetProxyWrap(true);
-            auto* host = new AmdPreSr::Backend(device, q, Directory());
-            ngxHostOnly.store(host, std::memory_order_release);
-            const auto raw = Config::Instance()->NrBackend.value_or_default();
-            LOG_INFO("AMD neural: NrBackend={}; danielblnc {} host loaded for NGX DLSS-SR/DLSS-RR only (armed: {})",
-                     raw, build, State::Instance().NeuralHubArmOk);
-            if (!State::Instance().NeuralHubArmOk)
-                LOG_WARN("AMD neural: danielblnc host for NGX: {}", host->Status());
-        }
-        if (fallbackQ)
-            fallbackQ->Release();
-        if (confirmedQ)
-            confirmedQ->Release();
-        return State::Instance().NeuralHubArmOk;
-    }
-    auto b = backend.load();
-    if (!b)
-    {
-        if (!InstallSubmissionHook(device, q))
-        {
-            if (fallbackQ)
-                fallbackQ->Release();
-            if (confirmedQ)
-                confirmedQ->Release();
-            return false;
-        }
-        if (DlssNr::Backend::SubmissionHooksWanted() && DlssNr::Submission::Hooks::IsArmed())
-            DlssNr::Submission::Hooks::SetProxyWrap(true);
-        b = new DlssNr::Backend::DanielBackend(device, q, Directory());
-        std::string label = build ? std::string("danielblnc ") + build : std::string("danielblnc");
-        {
-            const auto raw = Config::Instance()->NrBackend.value_or_default();
-            LOG_INFO("AMD neural: NrBackend={} runs {} (pre-armed for NGX DLSS-SR/DLSS-RR)", raw, label);
-        }
-        {
-            std::lock_guard guard(runtimeLabelMutex);
-            runtimeLabel = std::move(label);
-        }
-        const auto adapter = device->GetAdapterLuid();
-        device->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&backendDevice));
-        backendAdapter = adapter;
-        stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device);
-        composition = std::make_unique<AmdPreSr::RenoComposition>(device);
-        person = std::make_unique<DlssNr::Person::Partition>(device);
-        foveation = std::make_unique<AmdPreSr::Foveation::Passes>(device);
-        backend.store(b);
-        neuralTimer = std::make_unique<GpuTime_Dx12>(device);
-    }
-
-    if (fallbackQ)
-        fallbackQ->Release();
-    if (confirmedQ)
-        confirmedQ->Release();
-
-    return State::Instance().NeuralHubArmOk;
-}
-bool NgxHostInstalled()
-{
-    if (State::Instance().NeuralHubArmOk)
-        return true;
-    if (IdentifyGpu::getPrimaryGpu().vendorId != VendorId::AMD)
-        return false;
-    return NgxHostBuild() != nullptr;
-}
-bool EnsureNgxHostForInterop()
-{
-    if (State::Instance().NeuralHubArmOk)
-        return true;
-    if (Exiting() || !NgxHostInstalled())
-        return false;
-    ID3D12Device* device = nullptr;
-    {
-        ScopedSkipSpoofingGlobal skipSpoofing {};
-        ScopedSkipVulkanHooks skipVulkanHooks {};
-        device = WithDx12::RequestD3D12Device(D3D_FEATURE_LEVEL_12_0, nullptr);
-    }
-    const bool armed = device && EnsureNgxHost(device, nullptr, true);
-    LOG_INFO("AMD neural: NeuralHub host for a w/Dx12 DLSS feature: {}", armed ? "armed" : "not armed");
-    return armed;
+    return active == DlssNr::Backend::Kind::Mochizuki && std::filesystem::exists(dir / L"MochizukiNrRuntime.dll", ec);
 }
 // The backend for `active` on device and q, and what runs with it, published (caller holds initMutex); null when the
 // submission hook could not be installed.
@@ -799,37 +428,18 @@ static DlssNr::Backend::Host* StartBackend(ID3D12Device* device, ID3D12CommandQu
     DlssNr::Backend::Host* b = nullptr;
     if (DlssNr::Backend::SubmissionHooksWanted() && DlssNr::Submission::Hooks::IsArmed())
         DlssNr::Submission::Hooks::SetProxyWrap(true);
+    if (active != DlssNr::Backend::Kind::Mochizuki)
+        return nullptr;
     std::string label;
-    if (active == DlssNr::Backend::Kind::Lmxxf)
     {
-        const wchar_t* file = DlssNr::Backend::LmxxfRuntimeFile();
-        b = new DlssNr::Backend::LmxxfBackend(device, q, Directory(), file);
-        label = wcscmp(file, L"LmxxfNrRuntime.dll") == 0 ? "lmxxf" : "rdna2 (Rdna2NrRuntime.dll)";
-    }
-    else if (active == DlssNr::Backend::Kind::Mochizuki)
-    {
-        b = new DlssNr::Backend::LmxxfBackend(device, q, Directory(), L"MochizukiNrRuntime.dll");
+        b = new DlssNr::Backend::MochizukiBackend(device, q, Directory());
         label = "mochizuki";
         if (Util::IsWine())
             LOG_WARN("AMD neural: mochizuki under Wine/Proton {}: untested on Linux; its log says how far it got",
                      Util::WineVersion());
     }
-    else
-    {
-        b = new DlssNr::Backend::DanielBackend(device, q, Directory());
-        const char* build = RuntimeName();
-        label = build ? std::string("danielblnc ") + build : std::string("danielblnc");
-    }
-    // Which runtime the INI's NrBackend got, once: a name that is none of them runs danielblnc (Kind.h). lmxxf
-    // and mochizuki refuse a GPU before the RX 9000 series in their own logs.
     {
         const auto raw = Config::Instance()->NrBackend.value_or_default();
-        const bool named = DlssNr::Backend::ParseKind(raw) != DlssNr::Backend::Kind::Daniel || raw.empty() ||
-                           _stricmp(raw.c_str(), "auto") == 0 || _stricmp(raw.c_str(), "daniel") == 0;
-        if (!named)
-            LOG_WARN("AMD neural: NrBackend={} is not a runtime (daniel, lmxxf, rdna2, mochizuki, auto or off); "
-                     "danielblnc runs instead",
-                     raw);
         LOG_INFO("AMD neural: NrBackend={} runs {}", raw, label);
     }
     {
@@ -840,7 +450,6 @@ static DlssNr::Backend::Host* StartBackend(ID3D12Device* device, ID3D12CommandQu
     backendAdapter = adapter;
     // Before the backend is published: InvalidateHistory reaches the stabilizer through it.
     stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device);
-    composition = std::make_unique<AmdPreSr::RenoComposition>(device);
     person = std::make_unique<DlssNr::Person::Partition>(device);
     foveation = std::make_unique<AmdPreSr::Foveation::Passes>(device);
     backend.store(b);
@@ -882,8 +491,8 @@ void ReserveAtStart(IDXGISwapChain* sc, ID3D12CommandQueue* q)
     // FSR native AA) have, and a float colour: the first frame of another size or format rebuilds it, the reserved
     // network freed first when the VRAM asks for it.
     const bool reserved = b->Reserve(desc.BufferDesc.Width, desc.BufferDesc.Height, DXGI_FORMAT_R16G16B16A16_FLOAT);
-    LOG_INFO("AMD neural: mochizuki reservation at start for {}x{}: {}", desc.BufferDesc.Width,
-             desc.BufferDesc.Height, reserved ? "made (see mochizuki_nr.log)" : "not made; NR starts at its first frame");
+    LOG_INFO("AMD neural: mochizuki reservation at start for {}x{}: {}", desc.BufferDesc.Width, desc.BufferDesc.Height,
+             reserved ? "made (see mochizuki_nr.log)" : "not made; NR starts at its first frame");
 }
 
 static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3D12CommandQueue* q, bool afterUpscale,
@@ -919,34 +528,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // Serialize shared settling/identity state; thread-local replacement ownership stays unchanged.
     std::lock_guard frameGuard(frameMutex);
     ++runSerial;
-    DlssNr::Backend::LmxxfProbe::CurrentEvidence() = {};
     if (!HasFiles())
         return false;
-    const auto requested = DlssNr::Backend::RequestedKind();
     const auto active = DlssNr::Backend::ActiveKindFromConfig();
     if (active == DlssNr::Backend::Kind::Off)
         return true;
-    // Lemmylevni 2.0: NeuralHub v0.10.0-pre.1 runs on NR without upscaling only; an upscaler's frame passes through.
-    if (active == DlssNr::Backend::Kind::Daniel010)
-    {
-        static bool logged = false;
-        if (!logged)
-        {
-            logged = true;
-            LOG_INFO("AMD pre-SR: NrBackend=daniel010 runs on NR without upscaling only; this upscaler's frame "
-                     "passes without NR");
-        }
-        return true;
-    }
-    if (requested == DlssNr::Backend::Kind::Lmxxf && !DlssNr::Backend::LmxxfWired())
-    {
-        static bool loggedLmxxfFallback = false;
-        if (!loggedLmxxfFallback)
-        {
-            loggedLmxxfFallback = true;
-            Message("AMD pre-SR: NrBackend=lmxxf is not wired; using daniel");
-        }
-    }
     ID3D12Device* device = nullptr;
     if (!cmd || !params || FAILED(cmd->GetDevice(IID_PPV_ARGS(&device))))
         return true;
@@ -1021,12 +607,12 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     std::lock_guard initGuard(initMutex);
     auto b = backend.load();
     if (!b && !(b = StartBackend(device, q, active)))
-        {
-            device->Release();
-            if (confirmedQ)
-                confirmedQ->Release();
-            return true;
-        }
+    {
+        device->Release();
+        if (confirmedQ)
+            confirmedQ->Release();
+        return true;
+    }
     // The backend and its runtime session belong to the device they were built on. A frame recorded on another
     // one (a second adapter) goes to SR untouched rather than reach resources that device cannot use. A different
     // COM identity on the same adapter is the same device behind a wrapper: D3D12 has one device per adapter.
@@ -1156,11 +742,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     static float settlingScale = 1.f;
     static ULONGLONG settlingSince = 0;
     // mochizuki builds its network from its own keys and swaps a rebuilt one in while the frames keep the old, so
-    // danielblnc's NR resolution (AmdNrScale, INI AmdModelScale) and its dynamic steps (AmdDynamicScale) neither size
-    // it nor settle it: the controller stays off and the gate's scale is constant. With dynamic resolution
-    // (MochizukiDynamicResolution other than exact) it also keeps its network while the render subrect moves inside
-    // one colour allocation, so the gate settles and warms up on that allocation (and its format) instead, and a
-    // subrect change only restarts the history.
     const bool mochizuki = active == DlssNr::Backend::Kind::Mochizuki;
     // After the upscale the vectors are still on the render grid; the runtime would take them for the frame's extent.
     if (mochizuki && afterUpscale && f.motion && !f.motionWidth)
@@ -1170,17 +751,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     const bool dynamicResolution =
         mochizuki && Config::Instance()->MochizukiDynamicResolution.value_or_default() != "exact";
-    // Post-upscale answers to the "after RR" controls, so the two placements can be tuned apart.
-    // The AMD backend never supersamples, so its scale tops out at 1.0 (the frame's own size).
-    const bool dynamicOn = !mochizuki && Config::Instance()->AmdDynamicScale.value_or_default();
-    const float sessionScale = dynamicScale.Step(
-        std::chrono::steady_clock::now(), dynamicOn, Config::Instance()->AmdDynamicTargetFps.value_or_default(),
-        afterUpscale ? std::clamp(Config::Instance()->DlssNrRRWorkingScale.value_or_default(), .25f, 1.f)
-                     : Config::Instance()->AmdNrScale.value_or_default());
-    dynamicScaleNow = dynamicOn ? sessionScale : 0.f;
-    dynamicFpsNow = dynamicOn ? static_cast<float>(dynamicScale.Fps()) : 0.f;
-    dynamicChangesNow = dynamicScale.changes;
-    const float requestedScale = mochizuki ? 1.f : sessionScale;
+    constexpr float sessionScale = 1.f;
+    constexpr float requestedScale = sessionScale;
     // What the gate settles on: the render subrect, or with mochizuki's dynamic resolution the colour allocation.
     UINT gateWidth = f.width, gateHeight = f.height;
     DXGI_FORMAT gateFormat = DXGI_FORMAT_UNKNOWN;
@@ -1191,16 +763,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         gateHeight = allocation.Height;
         gateFormat = allocation.Format;
     }
-    // danielblnc and lmxxf under a game's dynamic resolution (The Witcher 3 reallocates its frame at every step): the
-    // model keeps the largest frame seen at this format and aspect, so a step neither settles nor warms up. danielblnc
-    // resamples a smaller frame up to it; lmxxf's runtime fits it into the network that size chose and rebuilds only
-    // its codec. A larger frame, another format or another aspect settles as before and becomes the new extent.
-    // mochizuki's dynamic resolution, likewise, on the colour allocation (Cyberpunk 2077 makes a new one at every
-    // step): its runtime holds network and buffers at the largest of them (Session::DrsExtent).
     static UINT drsWidth = 0, drsHeight = 0;
     static DXGI_FORMAT drsFormat = DXGI_FORMAT_UNKNOWN;
-    if ((active == DlssNr::Backend::Kind::Daniel || active == DlssNr::Backend::Kind::Lmxxf || dynamicResolution) &&
-        f.colour && !afterUpscale)
+    if (dynamicResolution && f.colour && !afterUpscale)
     {
         const auto format = f.colour->GetDesc().Format;
         const bool sameAspect =
@@ -1209,11 +774,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         {
             gateWidth = drsWidth;
             gateHeight = drsHeight;
-            if (!mochizuki)
-            {
-                f.fixedWidth = drsWidth;
-                f.fixedHeight = drsHeight;
-            }
         }
         else
         {
@@ -1323,14 +883,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (cfg.ExposureResourceBarrier.has_value())
         f.exposureState = static_cast<D3D12_RESOURCE_STATES>(cfg.ExposureResourceBarrier.value());
     auto s = SettingsFromConfig(cfg, sessionScale);
-    s.fixedSeed = cfg.AmdFixedSeed.value_or_default();
-    // Evaluate cut: Split proxy + SetBetween(EnqueueHip). Live only when SubmissionHooksWanted() (NrBackend=lmxxf
-    // or mochizuki).
-    DlssNr::Backend::LmxxfCut::OnEvaluateBeforeRecord(cmd);
+    DlssNr::Backend::MochizukiCut::OnEvaluateBeforeRecord(cmd);
     // The original colour goes to SR.
     if (StandDownIfTripped())
         return true;
-    // Person protection (NrPersonPartition, from TheAutomatic/dlss-5-amd-project): lmxxf and mochizuki before SR. With
+    // Person protection (NrPersonPartition, from TheAutomatic/dlss-5-amd-project): mochizuki before SR. With
     // more than one pass the runtime also hands over its first pass (mochizuki: the RenoDX stage's, in the frame's
     // encoding); in single pass it does something only with Strength or DetailGain below 1, as theirs.
     const auto personSettings =
@@ -1341,7 +898,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                                      cfg.MochizukiRenoUnlockPasses.value_or_default() ? 30u : 4u)
                                         : s.passes;
     const bool personWanted = cfg.NrPersonPartition.value_or_default() && !afterUpscale &&
-                              active != DlssNr::Backend::Kind::Daniel &&
                               (personPasses > 1 || personSettings.ChangesSinglePass());
     const int personModel = std::clamp(cfg.NrPersonModel.value_or_default(), 0, 2);
     const unsigned faceSize = DlssNr::Person::Face::BoundedSize(cfg.NrFaceInputSize.value_or_default());
@@ -1466,18 +1022,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         person->Idle();
-    // lmxxf smooths inside its runtime and has no stabilizer key.
-    float stabilizerStrength = 0, stabilizerThreshold = 2;
-    if (mochizuki)
-    {
-        stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
-        stabilizerThreshold = cfg.MochizukiStabilizerThreshold.value_or_default();
-    }
-    else if (active != DlssNr::Backend::Kind::Lmxxf)
-    {
-        stabilizerStrength = cfg.AmdStabilizerStrength.value_or_default();
-        stabilizerThreshold = cfg.AmdStabilizerThreshold.value_or_default();
-    }
+    const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
+    const float stabilizerThreshold = cfg.MochizukiStabilizerThreshold.value_or_default();
     if (replacement && !afterUpscale && stabilizerStrength > 0 && !stabilizerFailed)
     {
         // The history bridges the runtime's own restarts. A Run that returned early, a reset or a 250 ms gap drops it.
@@ -1511,33 +1057,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         stabilizer->Idle();
-    if (replacement && !afterUpscale && active != DlssNr::Backend::Kind::Mochizuki &&
-        cfg.DlssNrRenoComposition.value_or_default() && !compositionFailed)
-    {
-        // The divisor moves at a rate per second; a gap, a reset or the first frame takes this frame's estimate.
-        const bool continuous = lastComposedSerial == runSerial - 1 && now - lastComposedTick < 250 && !f.reset;
-        try
-        {
-            // danielblnc's answer is in the frame's own transfer (AmdEncoding); lmxxf and mochizuki take and give
-            // the colour as it is.
-            replacement = composition->Record(
-                cmd, f, replacement, active == DlssNr::Backend::Kind::Daniel ? s.encoding : 1u, !continuous,
-                continuous ? float(now - lastComposedTick) / 1000.f : 0.f,
-                active == DlssNr::Backend::Kind::Daniel ? cfg.AmdEffectStrength.value_or_default()
-                                                        : cfg.DlssNrRenoIntensity.value_or_default(),
-                cfg.DlssNrRenoGuard.value_or_default(), cfg.DlssNrRenoColour.value_or_default(),
-                cfg.DlssNrRenoChromaClamp.value_or_default(), cfg.DlssNrRenoPedestal.value_or_default());
-            lastComposedSerial = runSerial;
-            lastComposedTick = now;
-        }
-        catch (const std::exception& e)
-        {
-            compositionFailed = true;
-            LOG_ERROR("AMD pre-SR: RenoDX composition off for this session: {}", e.what());
-        }
-    }
-    else
-        composition->Idle();
     if (neuralTimer)
     {
         neuralTimer->End(cmd);
@@ -1620,38 +1139,14 @@ void ReportNeuralMs(float ms)
     static std::atomic<bool> logged { false };
     if (!logged.exchange(true))
         LOG_INFO("Final-image NR: first GPU time of the model, {:.2f} ms", ms);
-    // No upscaler backend named the final image's runtime: danielblnc or mochizuki.
     std::lock_guard guard(runtimeLabelMutex);
     if (runtimeLabel.empty() && DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)
         runtimeLabel = "mochizuki";
-    else if (runtimeLabel.empty())
-    {
-        const char* build = RuntimeName();
-        runtimeLabel = build ? std::string("danielblnc ") + build : std::string("danielblnc");
-    }
 }
 std::string NeuralRuntime()
 {
     std::lock_guard guard(runtimeLabelMutex);
     return runtimeLabel;
-}
-std::string DynamicStatus()
-{
-    const float scale = dynamicScaleNow.load();
-    if (scale <= 0)
-        return {};
-    const float fps = dynamicFpsNow.load();
-    const int changes = dynamicChangesNow.load();
-    char text[160] {};
-    int n = fps > 0 ? std::snprintf(text, sizeof(text), "Now at %.0f%%, %.0f fps rendered", scale * 100.f, fps)
-                    : std::snprintf(text, sizeof(text), "Now at %.0f%%, measuring", scale * 100.f);
-    if (changes >= AmdPreSr::DynamicScale::kMaxChanges)
-        std::snprintf(text + n, sizeof(text) - n, "\nChange limit reached (%d): it stays here until turned off and on",
-                      changes);
-    else
-        std::snprintf(text + n, sizeof(text) - n, ", %d of %d changes used", changes,
-                      AmdPreSr::DynamicScale::kMaxChanges);
-    return text;
 }
 bool GraphicsRestartNeeded(UINT activePasses)
 {
@@ -1696,7 +1191,7 @@ std::string StandDownNote()
 
 std::string Status()
 {
-    // The final image's status only while it is the path that runs: danielblnc or mochizuki, no upscaler, or
+    // The final image's status only while it is the path that runs: Mochizuki, no upscaler, or
     // mochizuki's Present placement.
     if ((AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
          DlssNr::Backend::PresentRuntimeSupported()) ||

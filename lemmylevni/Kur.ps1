@@ -8,8 +8,7 @@
   - 64-bit oyun: OpenNR'nin kendi kurulumu (Setup.ps1, İngilizce) açılır.
   Üzerine yazılan her dosya önce oyun klasöründeki Lemmylevni-yedek-<tarih> klasörüne kopyalanır. Kurulan dosyaların
   listesi OptiScaler64\Lemmylevni-kurulum.txt (64-bit kurulumda oyun klasörü) dosyasına yazılır; KALDIR.bat onu
-  kullanır. Mevcut OptiScaler.ini korunur; yalnız seçtiğiniz NR motoru yazılır.
-  NeuralHub (danielblnc) dosyalarının hiçbiri pakette yoktur ve hiçbirine dokunulmaz.
+  kullanır. Güncellemede mevcut ayarlar ve açıkça kapatılmış NR korunur.
 #>
 [CmdletBinding()]
 param(
@@ -17,7 +16,7 @@ param(
     [string]$Exe = '',
     [ValidateSet('', 'dxgi', 'd3d9', 'opengl32')]
     [string]$Api = '',
-    [ValidateSet('', 'daniel010', 'mochizuki', 'koru')]
+    [ValidateSet('', 'mochizuki', 'koru')]
     [string]$Motor = '',
     [string]$NvngxDlssg = '',
     [string]$NvngxDlss = '',
@@ -120,29 +119,11 @@ function IniOku([string]$ini, [string]$bolum, [string]$anahtar) {
     return $null
 }
 
-# NeuralHub v0.10.0-pre.1: OptiScaler'ın Daniel010 motorunun aradığı yerler (dlssnr\daniel010\Paths.h).
-$neuralHub010Boyut = 15724544
-$neuralHub010Sha = '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89'
-function NeuralHub010Bul([string]$oyun) {
-    $adaylar = @((Join-Path $oyun 'DanielMFG\runtime'), (Join-Path $oyun 'OptiScaler64\DanielMFG\runtime'))
-    try {
-        $k = Get-ItemProperty -LiteralPath 'HKCU:\Software\Danielblnc\NeuralHub' -ErrorAction Stop
-        if ($k.PSObject.Properties['RuntimePath'] -and $k.RuntimePath) { $adaylar += [string]$k.RuntimePath }
-    } catch { }
-    foreach ($d in $adaylar) {
-        $h = Join-Path $d 'neuralhub_host.dll'
-        if ((Test-Path -LiteralPath $h -PathType Leaf) -and (Get-Item -LiteralPath $h).Length -eq $neuralHub010Boyut -and
-            (Sha256 $h) -eq $neuralHub010Sha) { return $h }
-    }
-    return $null
-}
-
 # --- Paket ---
 Yaz ''
 Yaz 'Lemmylevni 2.1.6 kurulumu (OpenNR v0.7.2 tabanı)' 'Cyan'
 $gerekli = @('OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll', 'dlssnr-amd\shaders\frame-reuse\guides.spv', 'x86\OptiScalerDx9Host.exe', 'x86\dxgi.dll', 'x86\d3d9.dll',
-             'x86\opengl32.dll', 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll',
-             'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll.sha256')
+             'x86\opengl32.dll')
 foreach ($g in $gerekli) {
     if (-not (Test-Path -LiteralPath (Join-Path $paket $g) -PathType Leaf)) {
         Hata "Paket eksik: $g. Zip'in tamamını bir klasöre çıkarıp KUR.bat'i oradan çalıştırın."
@@ -263,14 +244,9 @@ if ($nvRuntimeVar) {
 }
 
 # --- NR motoru ---
-$nh = NeuralHub010Bul $oyun
 function MotorSec([string]$mevcut) {
-    if ($Motor) { return $Motor }
-    $durum = if ($nh) { "bulundu: $nh" } else { 'bulunamadı; NeuralHub v0.10.0-pre.1 kurulu ve NR modeli içe aktarılmış olmalı' }
-    $koru = if ($mevcut) { "INI'deki seçim kalsın (NrBackend=$mevcut)" } else { 'Paketin varsayılanı kalsın' }
-    # Enter: çalışan bir kurulumun seçimi kalır; yeni kurulumda NeuralHub 0.10 bulunduysa Daniel 0.10.
-    $n = Sec 'NR motoru:' @("Daniel 0.10 (NeuralHub v0.10.0-pre.1; $durum)", $koru, 'Mochizuki (Frame Reuse)') $(if ($mevcut) { 2 } elseif ($nh) { 1 } else { 3 })
-    return @('daniel010', 'koru', 'mochizuki')[$n - 1]
+    if ($Motor -ne 'mochizuki' -and ([string]$mevcut).Trim() -in @('off','none')) { return 'off' }
+    return 'mochizuki'
 }
 
 if ($makine -eq 0x8664) {
@@ -287,11 +263,7 @@ if ($makine -eq 0x8664) {
     if ($Sessiz) { $args64 += '-NonInteractive' }
     & powershell.exe @args64
     if ($LASTEXITCODE -ne 0) { Hata "OpenNR kurulumu hata verdi (çıkış kodu $LASTEXITCODE)." }
-    if ($secim -in @('daniel010', 'mochizuki')) {
-        IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim; PresentWithoutUpscaler = 'true'; Enabled = 'true' })
-    } elseif ($oncekiMotor) {
-        IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $oncekiMotor })
-    }
+    IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
     # Kullanıcının NVIDIA dosyaları. Oyunun kendi nvngx_dlssg.dll'ine dokunulmaz; KALDIR yalnız bu listedekini,
     # özeti tutuyorsa siler.
     if ($nvDlssg -or $nvDlss) {
@@ -318,8 +290,6 @@ if ($makine -eq 0x8664) {
             [IO.File]::WriteAllLines($nvListe, [string[]]@($nvBizim.Keys | Sort-Object | ForEach-Object { '{0} *{1}' -f $nvBizim[$_], $_ }), [Text.UTF8Encoding]::new($false))
         }
     }
-    $carrier = Join-Path $oyun 'OptiScaler\Daniel010\amd_fidelityfx_dx12.dll'
-    if (-not (Test-Path -LiteralPath $carrier -PathType Leaf)) { Yaz 'UYARI: OptiScaler\Daniel010 kopyalanmadı; Daniel 0.10 çalışmaz.' 'Yellow' }
     Yaz ''
     Yaz 'Kurulum bitti.' 'Green'
     Bitir 0
@@ -360,14 +330,8 @@ Kopyala (Join-Path $paket "x86\$proxy") $proxy
 $h = 'OptiScaler64'
 Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
 Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
-# Bağımlılıklar hem OptiScaler64\OptiScaler\ altına (Daniel010 taşıyıcısı dahil) hem de OptiScaler.dll'in yanına.
 KlasorKopyala (Join-Path $paket 'OptiScaler') "$h\OptiScaler"
 Get-ChildItem -LiteralPath (Join-Path $paket 'OptiScaler') -Filter '*.dll' -File | ForEach-Object { Kopyala $_.FullName "$h\$($_.Name)" }
-$lmxxf = Join-Path $paket 'LmxxfNrRuntime.dll'
-if (Test-Path -LiteralPath $lmxxf -PathType Leaf) {
-    Kopyala $lmxxf "$h\LmxxfNrRuntime.dll"
-    foreach ($d in @('lmxxf-modules', 'lmxxf-modules-gfx1200', 'shaders')) { KlasorKopyala (Join-Path $paket $d) "$h\$d" }
-}
 
 Kopyala (Join-Path $paket 'MochizukiNrRuntime.dll') "$h\MochizukiNrRuntime.dll"
 KlasorKopyala (Join-Path $paket 'dlssnr-amd') "$h\dlssnr-amd"
@@ -394,10 +358,7 @@ if ($yeniIni) {
     Yaz 'Mevcut OptiScaler64\OptiScaler.ini korundu.' 'Green'
 }
 $secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })
-if ($secim -in @('daniel010', 'mochizuki')) {
-    IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
-    Yaz "NrBackend=$secim yazıldı." 'Green'
-}
+IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
 
 # Kayıt, önceki kurulumların kaydıyla birleşir: KALDIR ilk kurulumun yedeğini ve INI'yi kimin oluşturduğunu bilmeli.
 $kayit = Join-Path $oyun "$h\Lemmylevni-kurulum.txt"
@@ -419,8 +380,5 @@ $icerik = @("# Lemmylevni 2.1.6 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 
 Yaz ''
 Yaz ('Kurulum bitti: {0} dosya.' -f ($kurulanlar | Sort-Object -Unique).Count) 'Green'
 if ($yedeklendi) { Yaz "Üzerine yazılan dosyaların yedeği: $yedek" }
-if ($secim -eq 'daniel010' -and -not $nh) {
-    Yaz 'UYARI: NeuralHub v0.10.0-pre.1 bulunamadı. NeuralHub''ı kurup bir NR modeli içe aktarın ya da OptiScaler.ini''de [DanielMFG] RuntimePath ve DataPath yazın.' 'Yellow'
-}
 Yaz 'Oyunda menü: Insert. Günlükler: OptiScaler64\OptiScaler.log, dx9-host.log.'
 Bitir 0

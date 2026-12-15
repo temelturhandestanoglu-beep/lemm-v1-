@@ -1059,7 +1059,6 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     fgSwapChain->GetDesc(&desc);
     // No NR while the window is minimized, as without frame generation; XeFG keeps its guides.
     const bool neural = config.DlssNrEnabled.value_or_default() && !(desc.OutputWindow && IsIconic(desc.OutputWindow));
-    // XeFG, or the DLSSG output (OptiScaler's own Streamline, which NeuralHub's DLSS-FG serves on AMD), or OpenFG on
     // FSR FG's swapchain ([FrameGen] OpenFGFinalImage, its own switch; FFX and OpenFG pace its presents).
     const bool dlssg = state.activeFgOutput == FGOutput::DLSSG;
     const bool openFg = state.activeFgOutput == FGOutput::FSRFG && state.openFgActive &&

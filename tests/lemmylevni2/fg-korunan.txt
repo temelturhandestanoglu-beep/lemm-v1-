@@ -1,3 +1,4 @@
+# Five shared files pinned after removal of the external host. See provider-removal.txt.
 # OpenNR v0.7.2-opennr baseline except two HUD-only XeFG_Dx12 inserts (cpp and h) and the F5 approvals below.
 # Protected paths (framegen, x86 kopru, dusuk gecikme, XeFG pacing, kare
 # sinirlayici, swapchain, Streamline). F5 = 2.0.2 + only the 2026-12-13 Smooth WARP fix.
@@ -10,7 +11,7 @@ b7c6b2022b7a44dd026ba2218e65ec215fb0fe47 OptiScaler/framegen/IFGFeature.cpp
 3f7782115cd3860437a6d78864beac5f297f6895 OptiScaler/framegen/IFGFeature_Dx12.h
 29ed514419e094a1c8e21b9e2c8bbaf542296cb9 OptiScaler/framegen/IFGFeature_Vk.cpp
 73c74146bbbd106a6cb1f92930a7b8fb674b51e9 OptiScaler/framegen/IFGFeature_Vk.h
-a0acadb3db1433e424f71ae7778c49aef01a0b4c OptiScaler/framegen/dlssg/DLSSG_Common.cpp
+90abc88c285e4bd3675e12d31417fcb27bbad931 OptiScaler/framegen/dlssg/DLSSG_Common.cpp
 493fa7fa8fd168ccb87f76bc7b3ca0166953b807 OptiScaler/framegen/dlssg/DLSSG_Common.h
 fbcf17647494908eec730423f4db40005adec062 OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp
 c98a000bdff920e1f1daac570545abfd95a51baf OptiScaler/framegen/dlssg/DLSSG_Dx12.h
@@ -67,14 +68,14 @@ c03f80c990559e142c5d25d2e43d5f85b2b5e38b OptiScaler/hooks/DxgiFactory_Hooks.cpp
 ae2c64528411016740e8158a79ac96a00a3642c7 OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp
 fda603b583a4e61d34c64975d39dd908c09b7dad OptiScaler/hooks/DxgiFactory_WrappedCalls.h
 120a394cf863e0dfa88f64cd121cb9b65f08ac76 OptiScaler/hooks/DxgiSwapchainSizing.h
-8bc8f11e1e10d43b0224ed164a6d3547471a1622 OptiScaler/hooks/Streamline_Hooks.cpp
+05f6c28e1b792cb98d146a90a20746ddf7ae4e1a OptiScaler/hooks/Streamline_Hooks.cpp
 2139fe9e1cb6a37accc865a659be09e9c551148a OptiScaler/hooks/Streamline_Hooks.h
 be3d6c66e61dd64351a6a966367f5665fdac8d8d OptiScaler/low_latency/input/input_antilag2.cpp
 174e22f49b6fb489801b5e38a0f7ad99b17e5c7c OptiScaler/low_latency/input/input_antilag2.h
 a37bb43bb92702535ce44921b8dc4f787eda1a6b OptiScaler/low_latency/input/input_antilag_vk.cpp
 fb6cf52afd595a9111339e2fc119943ecd361506 OptiScaler/low_latency/input/input_antilag_vk.h
-7a09b0bc5bc89045beef4de5278d49659676198c OptiScaler/low_latency/input/input_common.cpp
-10a7725d95add26b3c4a464a4544c674a0c17cd7 OptiScaler/low_latency/input/input_common.h
+c177b01dfdd03e0f95819143ec716f7798e70c0c OptiScaler/low_latency/input/input_common.cpp
+6b9fcd6c3d5fca365749396dfda3a50e89b87ee0 OptiScaler/low_latency/input/input_common.h
 da7a60df8b6bfba28f66e6ce39a2b71c684d75aa OptiScaler/low_latency/input/input_reflex.cpp
 b3f650ef5a55ea3d0709a30162f121d2857ebcfa OptiScaler/low_latency/input/input_reflex.h
 310621f2e1b03c74d5822692620b75920d7738c0 OptiScaler/low_latency/input/input_reflex_vk.cpp
@@ -103,7 +104,7 @@ e7b6b69c89042e66ce311318d5006cf159f803b1 OptiScaler/low_latency/low_latency_tech
 192b191e185b658f54bbc907d6ab45d62b103ca8 OptiScaler/misc/FrameLimit.cpp
 78895f46c3ebc30bc03aeefda1f645f1a7a669e3 OptiScaler/misc/FrameLimit.h
 77110feed4a281861e8988385ec140ddf85da409 OptiScaler/proxies/XeFGPacing.h
-3a6689f3645cae450fc6b6e4ad65014663a91710 OptiScaler/wrapped/wrapped_swapchain.cpp
+0f8ef7318720b1a30964b65965fa0e2426d96caf OptiScaler/wrapped/wrapped_swapchain.cpp
 7d5660dba34c0bd1dc682cdd67b2fdcc96b4147a OptiScaler/wrapped/wrapped_swapchain.h
 7bf65c0338c32de1c16a87e1a688e19abe449f95 tools/dx9-x86/README.md
 111c081323f781905cd273e216fa883ed941402e tools/dx9-x86/bridge.h

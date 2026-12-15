@@ -1,4 +1,4 @@
-// MochizukiNrRuntime.dll: mochizuki0323's Vulkan network (third_party/mochizuki) behind the lmxxf C ABI.
+// MochizukiNrRuntime.dll: mochizuki0323's Vulkan network (third_party/mochizuki) behind the Mochizuki C ABI.
 //
 // The network runs on a Vulkan device of its own, on the game's adapter. Before the cut, the game's colour and
 // motion vectors are copied into D3D12 buffers that Vulkan imports. Between the two halves of the game's command
@@ -32,7 +32,7 @@
 // when the frame asks for something else, or after a backoff when it ran out of memory; a build or buffers the VRAM
 // budget cannot hold are refused before anything is allocated, and a network whose buffers are refused goes with
 // them; a frame the network fails on passes its colour through.
-#include "LmxxfNrApi.h"
+#include "MochizukiNrApi.h"
 #define MOCHIZUKI_NR_RUNTIME_EXPORTS
 #include "MochizukiNrControls.h"
 
@@ -101,7 +101,7 @@ std::wstring DllDirectory()
 {
     HMODULE mod = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&LmxxfNrGetApi), &mod);
+                       reinterpret_cast<LPCWSTR>(&MochizukiNrGetApi), &mod);
     if (!mod)
         return {};
     // GetModuleFileNameW truncates to the buffer and returns its size then: grow it until the name fits.
@@ -193,7 +193,7 @@ void UseUtf8Paths()
 }
 
 // Fault injection for mz_stress, read once per process at the first Create; nothing happens when unset. N counts a
-// session's Enqueue calls (EnqueueHip) from 1.
+// session's Enqueue calls (EnqueueNetwork) from 1.
 struct TestHooks
 {
     bool failStart = false;      // MZ_TEST_FAIL_START=1: Start throws right after vkCreateInstance
@@ -1777,8 +1777,8 @@ struct Job
         Padded,
         Rescaled,
     };
-    uint32_t state = LMXXF_NR_JOB_NONE;
-    bool enqueued = false; // EnqueueHip ran for it: a second call does nothing
+    uint32_t state = MZ_NR_JOB_NONE;
+    bool enqueued = false; // EnqueueNetwork ran for it: a second call does nothing
     ID3D12Resource* colour {};
     D3D12_RESOURCE_STATES colourState {};
     ID3D12Resource* motion {};
@@ -1795,7 +1795,7 @@ struct Job
     float motionScaleX = 0, motionScaleY = 0;
     bool reset = false;
     bool terminalImage = false, reuseGuidesValid = false;
-    bool firstPass = false;           // the first pass goes out too (LMXXF_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
+    bool firstPass = false;           // the first pass goes out too (MZ_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
     nr::Controls controls;            // the frame's, sanitised: validate() cannot refuse them
     float history = 1.f, white = 1.f; // set on the runtime before the frame is recorded
     nr::renodx::Settings reno;        // for a network in the RenoDX stage (ProductRuntime::reno), in place of controls
@@ -1822,7 +1822,7 @@ struct Geometry
     UINT motionWidth = 0, motionHeight = 0;
     bool bucketed = false; // the motion buffer is the allocation's, and a bucket-sized motion image is made too
     DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN; // the game's depth, its buffers at (width, height)
-    bool firstPass = false;                        // LMXXF_NR_FRAME_FLAG_FIRST_PASS: pass 1's answer has buffers too
+    bool firstPass = false;                        // MZ_NR_FRAME_FLAG_FIRST_PASS: pass 1's answer has buffers too
     bool operator==(const Geometry&) const = default;
 };
 
@@ -2142,12 +2142,12 @@ struct NetworkKey
     uint32_t maxPasses = 1;
     bool linear = false;
     bool prep = false;         // RuntimeConfig::preprocess
-    bool int4 = false;         // CC_SILVER_AARDWOLD_OPTIMIZED, int4 mixed's successor (LMXXF_NR_FRAME_FLAG_INT4)
-    bool cascade = false;      // RuntimeConfig::cascade_detail_only (LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL), with passes
-    bool original = false;     // RuntimeConfig::network 0, the 310.8 model (LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL)
-    bool firstPass = false;    // RuntimeConfig::first_pass_output (LMXXF_NR_FRAME_FLAG_FIRST_PASS), with passes
+    bool int4 = false;         // CC_SILVER_AARDWOLD_OPTIMIZED, int4 mixed's successor (MZ_NR_FRAME_FLAG_INT4)
+    bool cascade = false;      // RuntimeConfig::cascade_detail_only (MZ_NR_FRAME_FLAG_CASCADE_DETAIL), with passes
+    bool original = false;     // RuntimeConfig::network 0, the 310.8 model (MZ_NR_FRAME_FLAG_ORIGINAL_MODEL)
+    bool firstPass = false;    // RuntimeConfig::first_pass_output (MZ_NR_FRAME_FLAG_FIRST_PASS), with passes
     bool hist16 = true;        // RuntimeConfig::history_f16 (MochizukiNrControls::history_precision)
-    bool experimental = false; // RuntimeConfig::network 2 (LMXXF_NR_FRAME_FLAG_EXPERIMENTAL)
+    bool experimental = false; // RuntimeConfig::network 2 (MZ_NR_FRAME_FLAG_EXPERIMENTAL)
     // With int4: CC_SILVER_AARDWOLD_OPTIMIZED (RuntimeConfig::network 3) at this level of its Optimized layers
     // (RuntimeConfig::layers, MochizukiNrControls::optimized_layers), 0 Quality .. 3 Ultra Performance.
     uint32_t layers = 0;
@@ -2411,7 +2411,7 @@ struct Session
     // The last frame handed to the Vulkan side (Submitted), whose finished value fromVk will reach whether or not the
     // game queue's wait went through: Follow's and Drain's waits, the watchdog's log.
     std::atomic<UINT64> lastProduced { 0 }, lastFinished { 0 };
-    // The game queues frames come from (EnqueueHip's), under submitMutex: the last frame's, and every one since the
+    // The game queues frames come from (EnqueueNetwork's), under submitMutex: the last frame's, and every one since the
     // last drain, which Drain and ~Session drain besides `queue`.
     Producer lastProducer;
     bool lastProducerListed = false; // it is in producers
@@ -2452,9 +2452,9 @@ struct Session
     // Set before the first build starts and before every submit. Until then no GPU queue has seen anything of this
     // session, so it can always be freed.
     std::atomic<bool> gpuUsed { false };
-    bool aco = false;                // Create's LMXXF_NR_CREATE_FLAG_ACO (ConfigureAco)
+    bool aco = false;                // Create's MZ_NR_CREATE_FLAG_ACO (ConfigureAco)
     bool atExit = false;             // MochizukiNrDestroyAtExit: a game queue gets kDrainWaitMs to drain, not 30 s
-    bool zeroOutputFallback = false; // Create's LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK: frames pass through
+    bool zeroOutputFallback = false; // Create's MZ_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK: frames pass through
     TestHooks hooks;
     std::atomic<uint32_t> errors { 0 }; // failed calls and passed-through frames, for the log's rate limit
 
@@ -2584,7 +2584,7 @@ struct Session
 
     // The frame's job, one at a time, handed out as JobHandle(jobGen). jobMutex guards its state and the job
     // bookkeeping below against a Retire, Cancel or Poll from another thread; the rest of the job is the host's to
-    // order (PrepareFrame, Record*, EnqueueHip).
+    // order (PrepareFrame, Record*, EnqueueNetwork).
     std::mutex jobMutex;
     Job job;
     uint64_t jobGen = 0;
@@ -3833,8 +3833,8 @@ struct Session
         {
             if (!reserve)
             {
-            buildHold.Refused(key, why.c_str());
-            NoteError(why.c_str());
+                buildHold.Refused(key, why.c_str());
+                NoteError(why.c_str());
             }
             return false;
         }
@@ -3864,7 +3864,7 @@ struct Session
         return keep && !reserve;
     }
 
-    // A frame like g before it comes (LMXXF_NR_FRAME_FLAG_RESERVE): its network, and the buffers beside it, are built
+    // A frame like g before it comes (MZ_NR_FRAME_FLAG_RESERVE): its network, and the buffers beside it, are built
     // now under the usual VRAM check. One line says which; a refusal also logs the check's own line, as a frame's.
     int32_t Reserve(const NetworkKey& key, const Geometry& g, ID3D12Resource* colour)
     {
@@ -3879,12 +3879,12 @@ struct Session
         {
             nr::logf("[mochizuki] reserved at start: the network for %ux%u colour DXGI %u, %s", key.width, key.height,
                      unsigned(g.colourFormat), ready ? "ready" : "building now");
-            return LMXXF_NR_OK;
+            return MZ_NR_OK;
         }
         NoteError(why.c_str());
         nr::logf("[mochizuki] reserve at start refused for %ux%u; NR starts at its first frame as before", key.width,
                  key.height);
-        return Fail(LMXXF_NR_UNAVAILABLE, why.c_str());
+        return Fail(MZ_NR_UNAVAILABLE, why.c_str());
     }
 
     // The build for buildKey, on the builder thread (Build). `old`, a network no frame uses any more, is freed there
@@ -4027,7 +4027,6 @@ struct Session
     // frame's buffers, when asked for: making them takes the render thread longer than a frame. When Destroy has given
     // the session up to this thread (Abandon), it ends it.
     // dlssnr-amd\build.pending while a network build runs. Still there when the next one starts, or renamed
-    // build.failed by the ReShade add-on (mochizuki.inc, which then runs danielblnc instead), it means that build
     // never finished: the game crashed or was closed during it. The next build logs every pipeline it compiles. A
     // build that ends, built or failed, takes both away.
     struct BuildMarker
@@ -4278,7 +4277,7 @@ struct Session
             return true;
         HMODULE self = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           reinterpret_cast<LPCWSTR>(&LmxxfNrGetApi), &self);
+                           reinterpret_cast<LPCWSTR>(&MochizukiNrGetApi), &self);
         builder.detach();
         builderOwnsSession = true;
         nr::logf("[mochizuki] Destroy during the network build: it did not stop within %u s; its thread ends the "
@@ -5290,7 +5289,7 @@ int32_t Failed(Session* s, NrError::Kind kind, const char* what)
         s->NoteError(text);
     else
         nr::logf("[mochizuki] %s", text);
-    return Fail(LMXXF_NR_FAILED, what);
+    return Fail(MZ_NR_FAILED, what);
 }
 
 // whileFailed: the call also runs on a failed session whose device was not lost (Drain, which the host may call
@@ -5298,7 +5297,7 @@ int32_t Failed(Session* s, NrError::Kind kind, const char* what)
 template <class Fn> int32_t Guard(Session* s, Fn&& fn, bool whileFailed = false)
 {
     if (s && s->failed && (!whileFailed || s->deviceLost))
-        return Fail(LMXXF_NR_UNAVAILABLE, "mochizuki session failed earlier; see mochizuki_nr.log");
+        return Fail(MZ_NR_UNAVAILABLE, "mochizuki session failed earlier; see mochizuki_nr.log");
     try
     {
         return fn();
@@ -5313,42 +5312,42 @@ template <class Fn> int32_t Guard(Session* s, Fn&& fn, bool whileFailed = false)
     }
 }
 
-int32_t QueryCapabilities(LmxxfNrCapabilities* out)
+int32_t QueryCapabilities(MochizukiNrCapabilities* out)
 {
-    if (!out || out->struct_size != sizeof(LmxxfNrCapabilities))
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "QueryCapabilities: struct_size mismatch");
-    out->abi_version = LMXXF_NR_ABI_VERSION;
+    if (!out || out->struct_size != sizeof(MochizukiNrCapabilities))
+        return Fail(MZ_NR_INVALID_ARGUMENT, "QueryCapabilities: struct_size mismatch");
+    out->abi_version = MZ_NR_ABI_VERSION;
     out->max_input_width = 16384;
     out->max_input_height = 16384;
     out->history_supported = 1;
     out->overlap_supported = out->graph_supported = out->hip_ready = 0;
     out->gfx1201_target = 1;
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
-int32_t Create(const LmxxfNrCreateInfo* info, void** context)
+int32_t Create(const MochizukiNrCreateInfo* info, void** context)
 {
-    if (!info || !context || info->struct_size != sizeof(LmxxfNrCreateInfo))
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: struct_size mismatch");
+    if (!info || !context || info->struct_size != sizeof(MochizukiNrCreateInfo))
+        return Fail(MZ_NR_INVALID_ARGUMENT, "Create: struct_size mismatch");
     if (!info->device || !info->queue)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: device and queue required");
-    if (info->flags & ~uint32_t(LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK | LMXXF_NR_CREATE_FLAG_ACO))
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: unknown flags");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "Create: device and queue required");
+    if (info->flags & ~uint32_t(MZ_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK | MZ_NR_CREATE_FLAG_ACO))
+        return Fail(MZ_NR_INVALID_ARGUMENT, "Create: unknown flags");
     auto* s = new (std::nothrow) Session;
     if (!s)
-        return Fail(LMXXF_NR_FAILED, "Create: out of memory");
-    s->zeroOutputFallback = (info->flags & LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK) != 0;
-    s->aco = (info->flags & LMXXF_NR_CREATE_FLAG_ACO) != 0;
+        return Fail(MZ_NR_FAILED, "Create: out of memory");
+    s->zeroOutputFallback = (info->flags & MZ_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK) != 0;
+    s->aco = (info->flags & MZ_NR_CREATE_FLAG_ACO) != 0;
     s->hooks = Hooks();
     static_cast<IUnknown*>(info->device)->QueryInterface(IID_PPV_ARGS(&s->device));
     static_cast<IUnknown*>(info->queue)->QueryInterface(IID_PPV_ARGS(&s->queue));
     if (!s->device || !s->queue)
     {
         delete s;
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: device or queue is not a D3D12 object");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "Create: device or queue is not a D3D12 object");
     }
     *context = s;
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 // During a network build, the build is stopped and waited for at most kAbandonWaitMs; one that takes longer ends the
@@ -5357,9 +5356,9 @@ int32_t Destroy(void* context)
 {
     auto* s = static_cast<Session*>(context);
     if (s && !s->Abandon())
-        return LMXXF_NR_OK;
+        return MZ_NR_OK;
     delete s;
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 // A Start that fails is undone and reported UNAVAILABLE without failing the session, so the host may try again
@@ -5368,17 +5367,17 @@ int32_t PrepareSession(void* context)
 {
     auto* s = static_cast<Session*>(context);
     if (!s)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "PrepareSession: no session");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "PrepareSession: no session");
     return Guard(s,
                  [&]
                  {
                      if (s->vk.device)
-                         return int32_t(LMXXF_NR_OK);
+                         return int32_t(MZ_NR_OK);
                      const LUID luid = s->device->GetAdapterLuid();
                      if (const std::string reason = UnsupportedReason(luid); !reason.empty())
                      {
                          s->RememberError(reason.c_str());
-                         return Fail(LMXXF_NR_UNAVAILABLE, reason.c_str());
+                         return Fail(MZ_NR_UNAVAILABLE, reason.c_str());
                      }
                      try
                      {
@@ -5392,28 +5391,28 @@ int32_t PrepareSession(void* context)
                          else
                              nr::logf("[mochizuki] error: %s (the session start was undone)", e.what());
                          s->RememberError(e.what());
-                         return Fail(LMXXF_NR_UNAVAILABLE, e.what());
+                         return Fail(MZ_NR_UNAVAILABLE, e.what());
                      }
                      catch (...)
                      {
                          s->AbandonStart();
                          nr::logf("[mochizuki] error: unhandled exception in Start (the session start was undone)");
                          s->RememberError("PrepareSession: unhandled exception in Start");
-                         return Fail(LMXXF_NR_UNAVAILABLE, "PrepareSession: unhandled exception in Start");
+                         return Fail(MZ_NR_UNAVAILABLE, "PrepareSession: unhandled exception in Start");
                      }
                      s->RememberError(""); // an earlier failed start is over
-                     return int32_t(LMXXF_NR_OK);
+                     return int32_t(MZ_NR_OK);
                  });
 }
 
-int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* job)
+int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiNrJob* job)
 {
     auto* s = static_cast<Session*>(context);
-    // A host from before LMXXF_NR_FRAME_FLAG_FIRST_PASS sends the job without first_pass_output.
-    const bool fullJob = job && job->struct_size == sizeof(LmxxfNrJob);
-    if (!s || !info || !job || (!fullJob && job->struct_size != offsetof(LmxxfNrJob, first_pass_output)) ||
+    // A host from before MZ_NR_FRAME_FLAG_FIRST_PASS sends the job without first_pass_output.
+    const bool fullJob = job && job->struct_size == sizeof(MochizukiNrJob);
+    if (!s || !info || !job || (!fullJob && job->struct_size != offsetof(MochizukiNrJob, first_pass_output)) ||
         info->struct_size < 64)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "PrepareFrame: bad arguments");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "PrepareFrame: bad arguments");
     job->handle = nullptr;
     job->private_output = nullptr;
     if (fullJob)
@@ -5423,23 +5422,23 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
         [&]
         {
             if (!s->vk.device)
-                return Fail(LMXXF_NR_NOT_IMPLEMENTED, "PrepareFrame: call PrepareSession first");
+                return Fail(MZ_NR_NOT_IMPLEMENTED, "PrepareFrame: call PrepareSession first");
             s->FreeBuried(false);
             auto* colour = static_cast<ID3D12Resource*>(info->color);
             if (!colour || !info->color_width || !info->color_height)
-                return Fail(LMXXF_NR_INVALID_ARGUMENT, "PrepareFrame: colour and its size are required");
+                return Fail(MZ_NR_INVALID_ARGUMENT, "PrepareFrame: colour and its size are required");
             const D3D12_RESOURCE_DESC cd = colour->GetDesc();
             const Format cf = ColourFormat(cd.Format);
             if (!cf.vk || (NeedsBlitCheck(cf.vk) && !s->Blittable(cf.vk)))
             {
                 char text[96];
                 std::snprintf(text, sizeof text, "colour format %u is not supported", unsigned(cd.Format));
-                return Fail(LMXXF_NR_UNAVAILABLE, text);
+                return Fail(MZ_NR_UNAVAILABLE, text);
             }
             // The frame's valid extent: its render subrect, at the top-left of the colour allocation.
             const UINT w = std::min<UINT>(info->color_width, UINT(cd.Width));
             const UINT h = std::min<UINT>(info->color_height, cd.Height);
-            const bool reserve = (info->flags & LMXXF_NR_FRAME_FLAG_RESERVE) != 0;
+            const bool reserve = (info->flags & MZ_NR_FRAME_FLAG_RESERVE) != 0;
             Geometry g;
             g.colourFormat = cd.Format;
             // A game that switches its colour between the two float formats (Neverness to Everness, with its phone
@@ -5471,9 +5470,9 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             g.colourWidth = cd.Width;
             g.colourHeight = cd.Height;
             // The motion fields up to reset; a FrameInfo too short for them has no motion.
-            const bool hasMotion = info->struct_size >= offsetof(LmxxfNrFrameInfo, smooth_threshold);
+            const bool hasMotion = info->struct_size >= offsetof(MochizukiNrFrameInfo, smooth_threshold);
             auto* motion = hasMotion ? static_cast<ID3D12Resource*>(info->motion) : nullptr;
-            const bool temporal = (info->flags & LMXXF_NR_FRAME_FLAG_TEMPORAL) && motion;
+            const bool temporal = (info->flags & MZ_NR_FRAME_FLAG_TEMPORAL) && motion;
             Format mf;
             D3D12_RESOURCE_DESC md {};
             UINT motionW = 0, motionH = 0; // the motion's valid extent
@@ -5494,16 +5493,16 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
 
             // The frame's controls, every one sanitised (see San); a FrameInfo without a field gets its default.
             float detail = 1.f, colourStrength = 1.f;
-            if (info->flags & LMXXF_NR_FRAME_FLAG_STRENGTH)
+            if (info->flags & MZ_NR_FRAME_FLAG_STRENGTH)
             {
-                if (MZ_HOLDS(info, LmxxfNrFrameInfo, transfer_strength))
+                if (MZ_HOLDS(info, MochizukiNrFrameInfo, transfer_strength))
                     detail = San(info->transfer_strength, 0.f, 2.f, 1.f);
-                if (MZ_HOLDS(info, LmxxfNrFrameInfo, color_strength))
+                if (MZ_HOLDS(info, MochizukiNrFrameInfo, color_strength))
                     colourStrength = San(info->color_strength, 0.f, 4.f, 1.f);
             }
-            const float scale = MZ_HOLDS(info, LmxxfNrFrameInfo, model_scale) ? ModelScale(info->model_scale) : 1.f;
+            const float scale = MZ_HOLDS(info, MochizukiNrFrameInfo, model_scale) ? ModelScale(info->model_scale) : 1.f;
             const uint32_t framePasses =
-                MZ_HOLDS(info, LmxxfNrFrameInfo, passes) ? std::clamp(info->passes, 1u, kMaxPasses) : 1u; // 0 is 1
+                MZ_HOLDS(info, MochizukiNrFrameInfo, passes) ? std::clamp(info->passes, 1u, kMaxPasses) : 1u; // 0 is 1
             nr::Controls model;
             float history = 1.f, white = 1.f;
             uint32_t linearMode = 0, maxPassesSetting = 0, drsMode = 0;
@@ -5544,7 +5543,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 g.height = h;
             }
             else
-            s->DrsExtent(drsMode, w, h, cd, blittable, g.width, g.height, g.bucketed);
+                s->DrsExtent(drsMode, w, h, cd, blittable, g.width, g.height, g.bucketed);
             // Exact geometry's buffers are the subrect's: a game that renders it into two colour textures of other
             // sizes in turn (Forza Horizon 6) keeps them.
             if (!g.bucketed)
@@ -5587,7 +5586,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             // The game's depth, with its vectors: its top-left w x h, as the colour's.
             ID3D12Resource* depth = nullptr;
             // The RenoDX stage's network reads the vectors at the pixel: no depth is copied for it.
-            if (mf.vk && !renodx && MZ_HOLDS(info, LmxxfNrFrameInfo, depth_inverted) && info->depth)
+            if (mf.vk && !renodx && MZ_HOLDS(info, MochizukiNrFrameInfo, depth_inverted) && info->depth)
             {
                 auto* d = static_cast<ID3D12Resource*>(info->depth);
                 const D3D12_RESOURCE_DESC dd = d->GetDesc();
@@ -5613,18 +5612,18 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             // Neither a network nor buffers that cannot be had now fail the session: the frame goes without NR, and
             // they are tried again as their holds say.
             s->prepWanted = s->prepWanted || model.preprocess.active();
-            const bool int4 = (info->flags & LMXXF_NR_FRAME_FLAG_INT4) != 0;
+            const bool int4 = (info->flags & MZ_NR_FRAME_FLAG_INT4) != 0;
             // One pass has no later pass to change: the flag alone does not rebuild its network.
-            const bool cascade = (info->flags & LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL) != 0 && maxPasses > 1;
-            const bool original = (info->flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) != 0;
+            const bool cascade = (info->flags & MZ_NR_FRAME_FLAG_CASCADE_DETAIL) != 0 && maxPasses > 1;
+            const bool original = (info->flags & MZ_NR_FRAME_FLAG_ORIGINAL_MODEL) != 0;
             // Person protection's first pass: its own buffers and a network that keeps it, with two or more passes
             // (the RenoDX stage's: its pass 1, StageFrame::first).
             const bool firstPass =
-                fullJob && (info->flags & LMXXF_NR_FRAME_FLAG_FIRST_PASS) && (renodx ? passes : maxPasses) > 1;
+                fullJob && (info->flags & MZ_NR_FRAME_FLAG_FIRST_PASS) && (renodx ? passes : maxPasses) > 1;
             g.firstPass = firstPass;
             NetworkKey key { g.width,       g.height, netVk,   scale,    maxPasses, linear,
                              s->prepWanted, int4,     cascade, original, firstPass, historyF16 };
-            key.experimental = !original && !int4 && (info->flags & LMXXF_NR_FRAME_FLAG_EXPERIMENTAL) != 0;
+            key.experimental = !original && !int4 && (info->flags & MZ_NR_FRAME_FLAG_EXPERIMENTAL) != 0;
             // Balanced is CC_SMALL_FP8_OPTIMIZED's Quality: one network for both.
             key.layers = int4 ? optimizedLayers : key.experimental && smallLayers >= 2 ? smallLayers : 0;
             // The RenoDX stage: its own extent, pass count, preprocess and units; the model scale and the pass extras
@@ -5644,12 +5643,12 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 return s->Reserve(key, g, colour);
             std::string why;
             if (!s->EnsureNetwork(key, g, colour, why))
-                return Fail(LMXXF_NR_UNAVAILABLE, why.c_str());
+                return Fail(MZ_NR_UNAVAILABLE, why.c_str());
             if (!(s->geometry == g))
             {
                 s->RetireGeometry();
                 if (!s->MakeGeometry(g, colour, why))
-                    return Fail(LMXXF_NR_UNAVAILABLE, why.c_str());
+                    return Fail(MZ_NR_UNAVAILABLE, why.c_str());
                 if (g.bucketed)
                     nr::logf("[mochizuki] frame buffers %ux%u for dynamic resolution, colour allocation %llux%u DXGI "
                              "%u, motion allocation %ux%u DXGI %u",
@@ -5699,8 +5698,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             next.controls.detail_strength = detail;
             next.controls.colour_strength = colourStrength;
             next.controls.passes = int(served);
-            next.controls.anti_halo = (info->flags & LMXXF_NR_FRAME_FLAG_ANTI_HALO) != 0;
-            next.controls.pass3_estimate = (info->flags & LMXXF_NR_FRAME_FLAG_PASS3_ESTIMATE) != 0;
+            next.controls.anti_halo = (info->flags & MZ_NR_FRAME_FLAG_ANTI_HALO) != 0;
+            next.controls.pass3_estimate = (info->flags & MZ_NR_FRAME_FLAG_PASS3_ESTIMATE) != 0;
             next.history = history;
             next.white = white;
             next.reno = reno;
@@ -5743,7 +5742,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             }
             else
                 s->resetPending = true; // record() neither updates the history nor consumes a reset
-            next.state = LMXXF_NR_JOB_PREPARED;
+            next.state = MZ_NR_JOB_PREPARED;
             {
                 // A new generation: whatever still holds the last job's handle can no longer reach this one.
                 std::lock_guard lock(s->jobMutex);
@@ -5762,25 +5761,25 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 s->job.firstPass = true;
             }
             SetError("");
-            return int32_t(LMXXF_NR_OK);
+            return int32_t(MZ_NR_OK);
         });
 }
 
-// Record*, EnqueueHip and Poll act only on the current job (the handle of the last PrepareFrame); the job's state
+// Record*, EnqueueNetwork and Poll act only on the current job (the handle of the last PrepareFrame); the job's state
 // changes under jobMutex.
 int32_t RecordInputs(void* context, void* job, void* command_list)
 {
     auto* s = static_cast<Session*>(context);
     if (!s)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "RecordInputs: no session");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "RecordInputs: no session");
     return Guard(s,
                  [&]
                  {
                      auto* c = static_cast<ID3D12GraphicsCommandList*>(command_list);
                      std::lock_guard lock(s->jobMutex);
                      Job& j = s->job;
-                     if (!c || job != JobHandle(s->jobGen) || j.state != LMXXF_NR_JOB_PREPARED)
-                         return Fail(LMXXF_NR_INVALID_ARGUMENT, "RecordInputs: job not prepared");
+                     if (!c || job != JobHandle(s->jobGen) || j.state != MZ_NR_JOB_PREPARED)
+                         return Fail(MZ_NR_INVALID_ARGUMENT, "RecordInputs: job not prepared");
                      CopyToBuffer(c, j.colour, j.colourState, s->input.resource, s->colourFootprint, j.width, j.height);
                      if (j.motion)
                          CopyToBuffer(c, j.motion, j.motionState, s->motionBuffer.resource, s->motionFootprint,
@@ -5788,18 +5787,18 @@ int32_t RecordInputs(void* context, void* job, void* command_list)
                      if (j.depth)
                          CopyToBuffer(c, j.depth, j.depthState, s->depthBuffer.resource, s->depthFootprint, j.width,
                                       j.height);
-                     j.state = LMXXF_NR_JOB_PRODUCER_SUBMITTED;
-                     return int32_t(LMXXF_NR_OK);
+                     j.state = MZ_NR_JOB_PRODUCER_SUBMITTED;
+                     return int32_t(MZ_NR_OK);
                  });
 }
 
 // Runs the job's frame once: a second call for it returns OK and does nothing. A frame the network failed on (with
 // ZERO_OUTPUT_FALLBACK) passed its colour through: OK, with the diagnostic in GetLastError.
-int32_t EnqueueHip(void* context, void* job, void* command_queue)
+int32_t EnqueueNetwork(void* context, void* job, void* command_queue)
 {
     auto* s = static_cast<Session*>(context);
     if (!s)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "EnqueueHip: no session");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "EnqueueNetwork: no session");
     return Guard(s,
                  [&]
                  {
@@ -5807,14 +5806,13 @@ int32_t EnqueueHip(void* context, void* job, void* command_queue)
                      {
                          std::lock_guard lock(s->jobMutex);
                          Job& j = s->job;
-                         if (job != JobHandle(s->jobGen) ||
-                             (!j.enqueued && j.state != LMXXF_NR_JOB_PRODUCER_SUBMITTED &&
-                              j.state != LMXXF_NR_JOB_CONSUMER_COMPLETE))
-                             return Fail(LMXXF_NR_INVALID_ARGUMENT, "EnqueueHip: job not recorded");
+                         if (job != JobHandle(s->jobGen) || (!j.enqueued && j.state != MZ_NR_JOB_PRODUCER_SUBMITTED &&
+                                                             j.state != MZ_NR_JOB_CONSUMER_COMPLETE))
+                             return Fail(MZ_NR_INVALID_ARGUMENT, "EnqueueNetwork: job not recorded");
                          if (j.enqueued)
                          {
                              SetError("");
-                             return int32_t(LMXXF_NR_OK);
+                             return int32_t(MZ_NR_OK);
                          }
                          j.enqueued = true;
                      }
@@ -5822,13 +5820,13 @@ int32_t EnqueueHip(void* context, void* job, void* command_queue)
                      const bool ran = s->Enqueue(q, why);
                      {
                          std::lock_guard lock(s->jobMutex);
-                         if (job == JobHandle(s->jobGen) && s->job.state == LMXXF_NR_JOB_PRODUCER_SUBMITTED)
-                             s->job.state = LMXXF_NR_JOB_NR_COMPLETE;
+                         if (job == JobHandle(s->jobGen) && s->job.state == MZ_NR_JOB_PRODUCER_SUBMITTED)
+                             s->job.state = MZ_NR_JOB_NR_COMPLETE;
                      }
                      if (!ran)
                          s->NoteError(why.c_str());
                      SetError(ran ? "" : why.c_str());
-                     return int32_t(LMXXF_NR_OK);
+                     return int32_t(MZ_NR_OK);
                  });
 }
 
@@ -5836,7 +5834,7 @@ int32_t RecordOutputs(void* context, void* job, void* command_list)
 {
     auto* s = static_cast<Session*>(context);
     if (!s)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "RecordOutputs: no session");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "RecordOutputs: no session");
     return Guard(
         s,
         [&]
@@ -5845,8 +5843,8 @@ int32_t RecordOutputs(void* context, void* job, void* command_list)
             std::lock_guard lock(s->jobMutex);
             Job& j = s->job;
             if (!c || job != JobHandle(s->jobGen) ||
-                (j.state != LMXXF_NR_JOB_PRODUCER_SUBMITTED && j.state != LMXXF_NR_JOB_NR_COMPLETE))
-                return Fail(LMXXF_NR_INVALID_ARGUMENT, "RecordOutputs: inputs not recorded");
+                (j.state != MZ_NR_JOB_PRODUCER_SUBMITTED && j.state != MZ_NR_JOB_NR_COMPLETE))
+                return Fail(MZ_NR_INVALID_ARGUMENT, "RecordOutputs: inputs not recorded");
             Transition(c, s->output.resource, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
             Transition(c, s->result, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
             D3D12_TEXTURE_COPY_LOCATION dst { s->result, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {} };
@@ -5874,9 +5872,9 @@ int32_t RecordOutputs(void* context, void* job, void* command_list)
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
                 Transition(c, s->firstOutput.resource, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
             }
-            if (j.state == LMXXF_NR_JOB_PRODUCER_SUBMITTED)
-                j.state = LMXXF_NR_JOB_CONSUMER_COMPLETE;
-            return int32_t(LMXXF_NR_OK);
+            if (j.state == MZ_NR_JOB_PRODUCER_SUBMITTED)
+                j.state = MZ_NR_JOB_CONSUMER_COMPLETE;
+            return int32_t(MZ_NR_OK);
         });
 }
 
@@ -5888,31 +5886,31 @@ int32_t CancelUnsubmitted(void* context, void* job)
     {
         std::lock_guard lock(s->jobMutex);
         if (job != JobHandle(s->jobGen))
-            return LMXXF_NR_OK;
-        if (s->job.state == LMXXF_NR_JOB_PRODUCER_SUBMITTED || s->job.state == LMXXF_NR_JOB_CONSUMER_COMPLETE)
+            return MZ_NR_OK;
+        if (s->job.state == MZ_NR_JOB_PRODUCER_SUBMITTED || s->job.state == MZ_NR_JOB_CONSUMER_COMPLETE)
         {
             s->orphaned = true;
             s->orphanGen = s->jobGen;
         }
-        s->job.state = LMXXF_NR_JOB_RETIRED;
+        s->job.state = MZ_NR_JOB_RETIRED;
         s->resetPending = true;
     }
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 int32_t Poll(void* context, void* job, uint32_t* state)
 {
     auto* s = static_cast<Session*>(context);
     if (state)
-        *state = LMXXF_NR_JOB_NONE;
+        *state = MZ_NR_JOB_NONE;
     if (!s)
-        return LMXXF_NR_OK;
+        return MZ_NR_OK;
     std::lock_guard lock(s->jobMutex);
     if (job != JobHandle(s->jobGen))
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "Poll: not the current job");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "Poll: not the current job");
     if (state)
         *state = s->job.state;
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 // The current job only, once its network and outputs are in: a late Retire of an earlier job leaves the next alone.
@@ -5922,20 +5920,20 @@ int32_t Retire(void* context, void* job)
     {
         std::lock_guard lock(s->jobMutex);
         if (job == JobHandle(s->jobGen) &&
-            (s->job.state == LMXXF_NR_JOB_NR_COMPLETE || s->job.state == LMXXF_NR_JOB_CONSUMER_COMPLETE))
+            (s->job.state == MZ_NR_JOB_NR_COMPLETE || s->job.state == MZ_NR_JOB_CONSUMER_COMPLETE))
         {
-            s->job.state = LMXXF_NR_JOB_RETIRED;
+            s->job.state = MZ_NR_JOB_RETIRED;
             s->retiredGen = s->jobGen;
         }
     }
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 int32_t ResetHistory(void* context)
 {
     if (auto* s = static_cast<Session*>(context))
         s->resetPending = true;
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 // Also on a failed session whose device was not lost.
@@ -5943,13 +5941,13 @@ int32_t Drain(void* context)
 {
     auto* s = static_cast<Session*>(context);
     if (!s)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "Drain: no session");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "Drain: no session");
     return Guard(
         s,
         [&]
         {
             s->Drain();
-            return int32_t(LMXXF_NR_OK);
+            return int32_t(MZ_NR_OK);
         },
         true);
 }
@@ -5957,7 +5955,7 @@ int32_t Drain(void* context)
 int32_t GetStatus(void* context, char* buf, uint32_t chars)
 {
     if (!buf || !chars)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "GetStatus: empty buffer");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "GetStatus: empty buffer");
     auto* s = static_cast<Session*>(context);
     char text[256];
     if (!s)
@@ -5992,16 +5990,16 @@ int32_t GetStatus(void* context, char* buf, uint32_t chars)
     }
     std::strncpy(buf, text, chars - 1);
     buf[chars - 1] = 0;
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 int32_t GetLastError(char* buf, uint32_t chars)
 {
     if (!buf || !chars)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "GetLastError: empty buffer");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "GetLastError: empty buffer");
     std::strncpy(buf, g_lastError, chars - 1);
     buf[chars - 1] = 0;
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 // MochizukiNrControls.h. Every Controls field is 4 bytes and 4-aligned and the struct ends at its last field, so the
@@ -6053,7 +6051,7 @@ int32_t SetControls(void* context, const MochizukiNrControls* in)
 {
     auto* s = static_cast<Session*>(context);
     if (!s || !in || in->struct_size < sizeof(uint32_t))
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "SetControls: bad arguments");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "SetControls: bad arguments");
     try
     {
         MochizukiNrControls c;
@@ -6062,11 +6060,11 @@ int32_t SetControls(void* context, const MochizukiNrControls* in)
         SessionControls sanitised = Sanitise(c);
         std::lock_guard lock(s->controlsMutex);
         s->controls = std::move(sanitised);
-        return int32_t(LMXXF_NR_OK);
+        return int32_t(MZ_NR_OK);
     }
     catch (const std::exception& e)
     {
-        return Fail(LMXXF_NR_FAILED, e.what());
+        return Fail(MZ_NR_FAILED, e.what());
     }
 }
 
@@ -6075,7 +6073,7 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
 {
     auto* s = static_cast<Session*>(context);
     if (!s || !out || out->struct_size < sizeof(uint32_t))
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "GetInfo: bad arguments");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "GetInfo: bad arguments");
     try
     {
         MochizukiNrInfo info {};
@@ -6117,46 +6115,46 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         const size_t bytes = InfoBytes(out->struct_size);
         info.struct_size = uint32_t(bytes);
         std::memcpy(out, &info, bytes);
-        return int32_t(LMXXF_NR_OK);
+        return int32_t(MZ_NR_OK);
     }
     catch (const std::exception& e)
     {
-        return Fail(LMXXF_NR_FAILED, e.what());
+        return Fail(MZ_NR_FAILED, e.what());
     }
 }
 
 int32_t GetControlDefaults(MochizukiNrControls* out)
 {
     if (!out || out->struct_size < sizeof(uint32_t))
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "GetControlDefaults: bad arguments");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "GetControlDefaults: bad arguments");
     MochizukiNrControls c;
     DefaultControls(c);
     const size_t bytes = std::min<size_t>(out->struct_size, sizeof c) & ~size_t(3);
     c.struct_size = uint32_t(bytes);
     std::memcpy(out, &c, bytes);
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 } // namespace
 
-extern "C" __declspec(dllexport) int32_t LmxxfNrGetApi(uint32_t abi_version, LmxxfNrApi* out)
+extern "C" __declspec(dllexport) int32_t MochizukiNrGetApi(uint32_t abi_version, MochizukiNrApi* out)
 {
-    if (!out || out->struct_size != sizeof(LmxxfNrApi))
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "GetApi: struct_size mismatch");
-    if (abi_version != LMXXF_NR_ABI_VERSION)
-        return Fail(LMXXF_NR_UNSUPPORTED_ABI, "GetApi: unsupported abi_version");
+    if (!out || out->struct_size != sizeof(MochizukiNrApi))
+        return Fail(MZ_NR_INVALID_ARGUMENT, "GetApi: struct_size mismatch");
+    if (abi_version != MZ_NR_ABI_VERSION)
+        return Fail(MZ_NR_UNSUPPORTED_ABI, "GetApi: unsupported abi_version");
     nr::set_log_sink(LogLine);
     std::memset(out, 0, sizeof *out);
-    out->struct_size = sizeof(LmxxfNrApi);
-    out->abi_version = LMXXF_NR_ABI_VERSION;
+    out->struct_size = sizeof(MochizukiNrApi);
+    out->abi_version = MZ_NR_ABI_VERSION;
     out->QueryCapabilities = QueryCapabilities;
     out->Create = Create;
     out->Destroy = Destroy;
     out->PrepareSession = PrepareSession;
     out->PrepareFrame = PrepareFrame;
     out->RecordInputs = RecordInputs;
-    out->EnqueueHip = EnqueueHip;
+    out->EnqueueNetwork = EnqueueNetwork;
     out->RecordOutputs = RecordOutputs;
-    out->ExecuteAfterProducer = EnqueueHip;
+    out->ExecuteAfterProducer = EnqueueNetwork;
     out->CancelUnsubmitted = CancelUnsubmitted;
     out->Poll = Poll;
     out->Retire = Retire;
@@ -6164,7 +6162,7 @@ extern "C" __declspec(dllexport) int32_t LmxxfNrGetApi(uint32_t abi_version, Lmx
     out->Drain = Drain;
     out->GetStatus = GetStatus;
     out->GetLastError = GetLastError;
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 // MochizukiNrControls.h: mochizuki's own exports, resolved by the host with GetProcAddress.
@@ -6187,7 +6185,7 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrSetExposure(void* context, f
 {
     auto* s = static_cast<Session*>(context);
     if (!s)
-        return Fail(LMXXF_NR_INVALID_ARGUMENT, "SetExposure: no session");
+        return Fail(MZ_NR_INVALID_ARGUMENT, "SetExposure: no session");
     const float e = std::isfinite(exposure) && exposure > 0.f ? exposure : 0.f;
     if ((e > 0.f) != (s->gameExposure.exchange(e, std::memory_order_relaxed) > 0.f))
     {
@@ -6196,7 +6194,7 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrSetExposure(void* context, f
         else
             nr::logf("[mochizuki] the game's exposure is gone: the white point is the setting alone");
     }
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 // Process exit, from the host's exit hook while the loader is not yet shutting down: the session ends here, so no
@@ -6208,16 +6206,16 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrDestroyAtExit(void* context)
 {
     auto* s = static_cast<Session*>(context);
     if (!s)
-        return LMXXF_NR_OK;
+        return MZ_NR_OK;
     {
         std::lock_guard lock(s->buildMutex);
         if (s->building && !s->buildDone)
-            return Fail(LMXXF_NR_UNAVAILABLE, "DestroyAtExit: a network build is running");
+            return Fail(MZ_NR_UNAVAILABLE, "DestroyAtExit: a network build is running");
     }
     s->atExit = true;
     delete s;
     nr::logf("[mochizuki] process exit: session ended");
-    return LMXXF_NR_OK;
+    return MZ_NR_OK;
 }
 
 // ANY_QUEUE: a frame may come from any game queue (Session::Follow), so the host keeps the session on a queue change.

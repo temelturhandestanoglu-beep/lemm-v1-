@@ -1,6 +1,5 @@
 #pragma once
 // A network job the GPU has not finished long after it was submitted. Two players on an RX 9060 XT
-// with danielblnc's runtime saw single jobs take 3.8 to 4.2 s, every 10 to 30 minutes; the game
 // froze for those seconds and came back, until two came 14 s apart and the whole machine locked,
 // power button included. One is the warning, so the network stands down on it; the player can switch it on again.
 //
