@@ -1,0 +1,15 @@
+SCSKiller 1.4.10
+Copyright (C) 2026 The SCSKiller authors
+SPDX-License-Identifier: GPL-3.0-or-later
+https://github.com/BlueHeisenberg/SCSKiller/tree/70aa79d9222f8a2c659872a5df1ff519d2ae9674
+Upstream licence and additional permission: LICENSE and LICENSE-EXCEPTION.txt
+at the above commit.
+
+Format references for records.h:
+  proxy/proxy.cpp
+  src/SCSKiller.Core/Planning/PsoDb.cs
+  src/SCSKiller.Core/Planning/Planner.cs
+
+This unofficial interoperability experiment implements the raw B/C/G
+record layout independently using synthetic data. It does not include
+SCSKiller source, binaries, recordings, shader data or community plans.

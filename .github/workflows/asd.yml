@@ -21,9 +21,20 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: asd
-      - name: A0 - package inventory only
+      - name: A0 - inspect Windows and pinned compilers
         shell: pwsh
         run: |
-          Get-CimInstance Win32_Processor | Select-Object Name
-          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
-          python -u asd/packages.py
+          Get-CimInstance Win32_Processor | Format-List Name
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,BuildNumber
+          Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\asd" | Out-Null
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\packages.py"
+      - name: Build the original synthetic shaders
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          $env:PYTHONPATH = "$env:GITHUB_WORKSPACE\asd"
+          python -u -c "import packages, shaders; print(packages.kits())"
+          $kit = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\dxc.exe" | Where-Object {Test-Path "$($_.Directory)\fxc.exe"} | Sort-Object {[version]$_.Directory.Parent.Name} | Select-Object -Last 1
+          python -u "$env:GITHUB_WORKSPACE\asd\shaders.py" $kit.FullName "$($kit.Directory)\fxc.exe"
