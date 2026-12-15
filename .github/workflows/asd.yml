@@ -38,3 +38,11 @@ jobs:
           python -u -c "import packages, shaders; print(packages.kits())"
           $kit = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\dxc.exe" | Where-Object {Test-Path "$($_.Directory)\fxc.exe"} | Sort-Object {[version]$_.Directory.Parent.Name} | Select-Object -Last 1
           python -u "$env:GITHUB_WORKSPACE\asd\shaders.py" $kit.FullName "$($kit.Directory)\fxc.exe"
+      - name: Build lab with the pinned SDK and MSVC x64
+        shell: cmd
+        run: call asd\build.cmd
+      - name: A1 to A5 - offline experiment
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\experiment.py"
