@@ -68,7 +68,7 @@ $projectLeafNames = @('amd-presr-install.txt')
 # may belong to a different application. Never remove them by name.
 $projectLogPatterns = @('OptiScaler.log*','amd_bridge.log*','amd_presr.log*')
 $dependencyPaths = @(
-    'amd_fidelityfx_loader_dx12.dll',
+    'amd_fidelityfx_loader_dx12.dll', 'amd_fidelityfx_denoiser_dx12.dll',
     'amd_fidelityfx_upscaler_dx12.dll',
     'amd_fidelityfx_framegeneration_dx12.dll',
     'amd_fidelityfx_vk.dll',
@@ -161,11 +161,19 @@ if ($recordedProxy) {
 function Get-MochizukiPackageFiles([string]$root) {
     $manifest = Join-Path $root 'Mochizuki-install.sha256'
     if (!(Test-UninstallPath $manifest) -or !(Test-Path -LiteralPath $manifest -PathType Leaf)) { return }
-    foreach ($line in Get-Content -LiteralPath $manifest) {
-        if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|OpenFgRuntime\.dll|OpenSrRuntime\.dll|(dlssnr-amd|openfg|opensr)[\\/][A-Za-z0-9_.\\/-]+)$') { continue }
+    $entries = [IO.File]::ReadAllLines($manifest)
+    $tracked = $entries -contains '# Lemmylevni-owned-v1'
+    foreach ($line in $entries) {
+        if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|OpenFgRuntime\.dll|OpenSrRuntime\.dll|(dlssnr-amd|openfg|opensr|OptiScaler)[\\/][A-Za-z0-9_.\\/-]+)$') { continue }
         $hash = $Matches[1]
         $rel = $Matches[2]
-        if ($rel -match '(^|[\\/])\.\.([\\/]|$)' -or $rel -match '(?i)\.bin$') { continue }
+        if ($rel -match '(^|[\\/])\.\.([\\/]|$)') { continue }
+        if ($rel -match '^OptiScaler[\\/]') {
+            if (-not $tracked -or $dependencyPaths -notcontains $rel.Substring(11)) { continue }
+        }
+        if ($rel -match '\.bin$') {
+            if (-not $tracked -or $rel -notmatch '^dlssnr-amd[\\/](dlssnr(-small)?|(aco|int4(-ultra|-performance)?)[\\/].+)\.bin$') { continue }
+        }
         $path = Join-Path $root $rel
         if ((Test-UninstallPath $path) -and (Test-Path -LiteralPath $path -PathType Leaf) -and
             (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $hash) { $path }
@@ -215,12 +223,6 @@ foreach ($root in $roots) {
     foreach ($pat in $projectLogPatterns) {
         Get-ChildItem -LiteralPath $root -Filter $pat -File -ErrorAction SilentlyContinue | ForEach-Object {
             Add-PlannedFile $_.FullName 'project-log'
-        }
-    }
-    $deps = Join-Path $root 'OptiScaler'
-    if ((Test-UninstallPath $deps) -and (Test-Path -LiteralPath $deps -PathType Container)) {
-        foreach ($relative in $dependencyPaths) {
-            Add-PlannedFile (Join-Path $deps $relative) 'project-dependency'
         }
     }
 }
@@ -344,18 +346,13 @@ foreach ($root in $roots) {
             Remove-SafeFile $_.FullName 'project-log'
         }
     }
+    foreach ($path in (Get-LemmylevniNvngxFiles $root)) { Remove-SafeFile $path 'user-nvngx-copy' }
+    foreach ($path in (Get-MochizukiPackageFiles $root)) { Remove-SafeFile $path 'mochizuki-package-file' }
     $deps = Join-Path $root 'OptiScaler'
     if ((Test-UninstallPath $deps) -and (Test-Path -LiteralPath $deps -PathType Container)) {
-        foreach ($relative in $dependencyPaths) {
-            Remove-SafeFile (Join-Path $deps $relative) 'project-dependency'
-        }
         Remove-EmptyDirectory (Join-Path $deps 'D3D12_OptiScaler')
         Remove-EmptyDirectory $deps
     }
-
-    foreach ($path in (Get-LemmylevniNvngxFiles $root)) { Remove-SafeFile $path 'user-nvngx-copy' }
-    foreach ($path in (Get-MochizukiPackageFiles $root)) { Remove-SafeFile $path 'mochizuki-package-file' }
-    # The RX 9070 series' kernels and the RX 9060 series' beside them.
 }
 if (-not $keepBackups) {
     foreach ($b in $backupDirs) {

@@ -6,6 +6,9 @@ import tempfile
 root = pathlib.Path(__file__).resolve().parents[2]
 nr = root / 'OptiScaler/dlssnr'
 menu = (nr / 'DlssNr_Menu.cpp').read_text(encoding='utf-8')
+notices = menu[menu.index('static void ContinuitySettingNotice('):menu.index('// Foveated NR (')]
+assert 'RenderKeybind("Toggle key##DlssNrMenu"' not in menu
+assert menu.count('ImGui::Checkbox("Frame Reuse (experimental)"') == 1
 widgets = menu[menu.index('static bool RenoChoice('):menu.index('static void MochizukiRenoTree(')]
 basic = menu[menu.index('static void MotionEngineControls('):menu.index('void RenderMenu(')]
 
@@ -33,6 +36,9 @@ struct Config{
 #undef MZR_U
 #undef MZR_B
 CustomOptional<bool> DlssNrEnabled{true},DlssNrPresent{true},MochizukiPreprocess{false},LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
+CustomOptional<bool> MochizukiTemporal{true},NrPersonPartition{false},MochizukiJitterHistory{false};
+CustomOptional<int> NrFoveation{0};
+CustomOptional<std::string> MochizukiDynamicResolution{"auto"};
 CustomOptional<uint32_t> LegacyFlowEngine{1},MochizukiPreprocessExposure{1};
 };
 int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
@@ -41,20 +47,24 @@ namespace DlssNr {
 namespace Backend { enum class Kind { Off, Mochizuki }; Kind ActiveKindFromConfig() { return Kind::Mochizuki; } }
 namespace AmdBridge{std::string StandDownNote(){return "";}}
 bool toggle=false,edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
+int controls = 0;
+bool expand = false;
+int hints = 0; const char* notice = nullptr;
 namespace ImGui{
-bool TreeNode(const char*){return false;}
+void TextWrapped(const char* msg){ ++hints; notice = msg; }
+bool TreeNode(const char*){return expand;}
 void TreePop(){} void PushID(const char*){} void PopID(){} void Spacing(){} void Indent(){} void Unindent(){}
 template<class... A>void TextColored(A...){}
 template<class... A>void TextWrapped(A...){}
 template<class... A>void TextDisabled(A...){}
 template<class... A>bool Combo(const char* n,int* v,A...){
- if(!strcmp(n,"Motion engine")) motion++;
+ ++controls; if(!strcmp(n,"Motion engine")) motion++;
  if(toggle && !strcmp(n,"Passes mode")){*v=1-*v;return true;}return false;}
-bool Checkbox(const char*n,bool*v){if(!strncmp(n,"F5 ",3)||!strncmp(n,"Restore",7))details++;if(lock&&!strcmp(n,"Unlock passes")){*v=false;return true;}return false;}
+bool Checkbox(const char*n,bool*v){++controls;if(!strncmp(n,"F5 ",3)||!strncmp(n,"Restore",7))details++;if(lock&&!strcmp(n,"Unlock passes")){*v=false;return true;}return false;}
 ImGuiID GetID(const char*){return 4;}
-bool SliderInt(const char*,int*v,int lo,int hi){if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
+bool SliderInt(const char*,int*v,int lo,int hi){++controls;if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
 bool IsItemActive(){return false;} bool IsItemDeactivatedAfterEdit(){return edited;}
-bool SliderFloat(const char*n,float*v,float lo,float hi,const char* ="%.2f"){if(edit&&strcmp(n,"Intensity")){*v=std::clamp(fv,lo,hi);return true;}return false;}
+bool SliderFloat(const char*n,float*v,float lo,float hi,const char* ="%.2f"){++controls;if(edit&&strcmp(n,"Intensity")){*v=std::clamp(fv,lo,hi);return true;}return false;}
 }
 template<class... A> void DeferredSlider(A...){}
 void MochizukiNetworkControls(Config*){model++;}
@@ -62,7 +72,7 @@ void NeuralPassLine(Config*,const char*){}
 void HelpMarker(const char*){}
 uint32_t MochizukiNetwork(std::string&,const char*&){return 0;}
 void MochizukiBuildProgress(Config*,uint32_t){}
-''' + widgets + basic + r'''
+''' + widgets + notices + basic + r'''
 int run()
 {
     int bad = 0, attempts = 0;
@@ -75,6 +85,53 @@ int run()
             std::cerr << "FAIL " << name << "\n";
         }
     };
+    for (int bits=0; bits < 1024; ++bits)
+    {
+        Config cfg;
+        cfg.MochizukiFrameReuse.v = bits & 2;
+        cfg.MochizukiDynamicResolution.v = bits & 4 ? "exact" : "auto";
+        cfg.MochizukiTemporal.v = !(bits & 8);
+        cfg.NrFoveation.v = bits & 16 ? 4 : 3;
+        cfg.NrPersonPartition.v = bits & 32;
+        cfg.MochizukiPreprocess.v = bits & 64;
+        cfg.MochizukiJitterHistory.v = bits & 128;
+        cfg.MochizukiRenoSourceEncoding.v = bits & 256 ? 1 : 0;
+        cfg.MochizukiRenoFollowInputRes.v = bits & 512;
+        hints = 0;
+        notice = nullptr;
+        ContinuitySettingNotice(&cfg, !(bits & 1));
+        if (hints != (bits != 0) || (bits && (!notice || !*notice))) return 2;
+        if (bits == 2 && !strstr(notice,"Frame Reuse")) return 3;
+    }
+    std::cout << "PASS 1024 continuity settings, at most one blocking reason\n";
+    expand = true;
+    for (int method = 0; method <= 5; ++method) {
+        Config cfg;
+        cfg.MochizukiRenoPassesMode.v = 1;
+        cfg.MochizukiRenoFastMethod.v = method;
+        controls = 0;
+        MochizukiRenoGroup(&cfg, 2);
+        if (controls != (method == 3 ? 3 : 5)) {
+            std::cerr << method << " fast controls " << controls << "\n"; return 4;
+        }
+    }
+    for (int p = 3; p <= 5; ++p) {
+        Config c;
+        controls=0;
+        MochizukiRenoGroup(&c,p);
+        if (controls!=4) return 5;
+        c.MochizukiRenoPass2FollowPass1.v=c.MochizukiRenoPass3FollowPass1.v=c.MochizukiRenoPass4FollowPass1.v=false;
+        controls=0;
+        MochizukiRenoGroup(&c,p);
+        if (controls!=9) return 6;
+    }
+    Config enc;
+    edit=true;
+    MochizukiRenoGroup(&enc,9);
+    edit=false;
+    if(enc.MochizukiFrameReuseMode.writes || enc.MochizukiFrameReuseFrames.writes) return 7;
+    expand = false;
+    std::cout << "PASS selected Fast controls, 3 inherited and independent pass panels, no duplicate Frame Reuse\n";
     Config x;
     x.MochizukiRenoPasses.v = 9;
     RenderBasicMenu(&x);

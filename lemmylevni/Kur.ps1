@@ -227,7 +227,8 @@ $yedeklendi = $false
 function Kopyala([string]$kaynak, [string]$goreli) {
     $hedef = Join-Path $oyun $goreli
     if (Test-Path -LiteralPath $hedef -PathType Leaf) {
-        if ((Sha256 $hedef) -eq (Sha256 $kaynak)) { $kurulanlar.Add($goreli); return }
+        # Kayıtlı dosyalar işlem sonunda eski kayıttan birleştirilir. Kullanıcıya ait aynı dosyayı üstlenme.
+        if ((Sha256 $hedef) -eq (Sha256 $kaynak)) { return }
         $y = Join-Path $yedek $goreli
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $y))
         Copy-Item -LiteralPath $hedef -Destination $y -Force
@@ -377,6 +378,7 @@ if (-not $secilenApi) {
 $kopru = "$secilenApi.dll"
 Yaz "Köprü: x86\$kopru -> oyun klasörü, 64-bit taraf: OptiScaler64\" 'Green'
 
+$nrCopies = @(& (Join-Path $PSScriptRoot 'NrCopies.ps1') -PackageRoot $paket)
 $mevcutProxy = Join-Path $oyun $kopru
 if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
     $vi = (Get-Item -LiteralPath $mevcutProxy).VersionInfo
@@ -397,6 +399,7 @@ Get-ChildItem -LiteralPath (Join-Path $paket 'OptiScaler') -Filter '*.dll' -File
 
 Kopyala (Join-Path $paket 'MochizukiNrRuntime.dll') "$h\MochizukiNrRuntime.dll"
 KlasorKopyala (Join-Path $paket 'dlssnr-amd') "$h\dlssnr-amd"
+foreach ($copy in $nrCopies) { Kopyala $copy.Source (Join-Path $h $copy.Target) }
 # OpenFG ve OpenSR (OpenNeuralRendering, kaynaktan derlendi): 64-bit OptiScaler'ın yanına.
 foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'opensr'))) {
     $rtDll = Join-Path $paket $rt[0]

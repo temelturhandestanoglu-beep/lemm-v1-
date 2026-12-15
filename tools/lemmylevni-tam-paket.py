@@ -37,7 +37,7 @@ SCRIPTS = {
     'Setup.ps1': 'kurulum/install-amd-presr.ps1',
     'Uninstall_OptiScaler_NR.ps1': 'kurulum/uninstall-amd-presr.ps1',
 }
-REQUIRED = [*SCRIPTS.values(), 'OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll',
+REQUIRED = [*SCRIPTS.values(), 'kurulum/NrCopies.ps1', 'kurulum/nr-copies.txt', 'OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll',
             'OKU.md', 'Licenses/OpenNR_README.md', 'SHA256SUMS.txt',
             'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
             'Licenses/F5_LICENSE.txt', 'Licenses/Mochizuki-LICENSE.txt',
@@ -72,6 +72,48 @@ def files(z):
     return {i.filename: i for i in z.infolist() if not i.filename.endswith('/')}
 
 
+# Identical data files are represented once in the download. Never alias executable
+# components, models or user settings. Both install paths expand to the original tree.
+COPY_MAP = 'kurulum/nr-copies.txt'
+COPY_PATH = re.compile(r'(?:aco|int4(?:-ultra|-performance)?)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\.(?:spv|bin)')
+
+
+def compact(contents):
+    seen, rows = {}, []
+    for n in sorted(contents):
+        if not n.startswith('dlssnr-amd/') or not COPY_PATH.fullmatch(n[11:]):
+            continue
+        h = sha(contents[n])
+        first = seen.setdefault(h, n)
+        if first == n:
+            continue
+        if contents[first] != contents[n]:
+            raise ValueError('unequal files share a digest')
+        rows.append(f'{h}\t{first[11:]}\t{n[11:]}\n')
+        del contents[n]
+    contents[COPY_MAP] = ''.join(rows).encode('ascii')
+
+
+def aliases(z):
+    if COPY_MAP not in z.namelist():
+        return {}
+    data = z.read(COPY_MAP)
+    if sha(data).encode() not in z.read('kurulum/NrCopies.ps1'):
+        raise ValueError('wrong NR copy index')
+    out, names = {}, set(z.namelist())
+    for line in data.decode('ascii').splitlines():
+        h, src, dst = line.split('\t')
+        if not COPY_PATH.fullmatch(src) or not COPY_PATH.fullmatch(dst):
+            raise ValueError('invalid NR copy path')
+        src, dst = 'dlssnr-amd/' + src, 'dlssnr-amd/' + dst
+        if src not in names or dst in names or dst in out or sha(z.read(src)) != h:
+            raise ValueError('invalid NR copy mapping')
+        out[dst] = src
+    if len(out) != 863:
+        raise ValueError('incomplete NR copy index')
+    return out
+
+
 def assemble(ci_zip, old_zip, out_zip, runtimes=None):
     with zipfile.ZipFile(old_zip) as old:
         models = {}
@@ -98,6 +140,9 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
                     if rel in contents:
                         sys.exit(f'runtimes would replace a package file: {rel}')
                     contents[rel] = open(full, 'rb').read()
+        compact(contents)
+        if sha(contents[COPY_MAP]).encode() not in contents['kurulum/NrCopies.ps1']:
+            raise ValueError('revalidate the NR file list against the installer before changing the data set')
         check_entry_points(contents)
         sums = ''.join(f'{sha(contents[n]).upper()} *{n}\n' for n in sorted(contents))
         contents['SHA256SUMS.txt'] = sums.encode('utf-8')
@@ -147,11 +192,17 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 problems.append(f'SHA256SUMS.txt does not verify {n}')
         if set(listed) != set(b) - {'SHA256SUMS.txt'}:
             problems.append('SHA256SUMS.txt lists files the ZIP does not hold')
+        # The outer ZIP and its hash manifest were checked above. Compare the full
+        # installed data byte for byte as well, even if only one ZIP uses sharing.
+        packed_count = len(b)
+        old_map, new_map = aliases(old), aliases(new)
+        a.update(old_map)
+        b.update(new_map)
         added = sorted(set(b) - set(a))
         removed = sorted(set(a) - set(b))
         same, changed = [], []
         for n in sorted(set(a) & set(b)):
-            (same if old.read(n) == new.read(n) else changed).append(n)
+            (same if old.read(old_map.get(n, n)) == new.read(new_map.get(n, n)) else changed).append(n)
         for n in changed:
             if n.startswith('dlssnr-amd/'):
                 problems.append(f'dlssnr-amd changed: {n}')
@@ -227,6 +278,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         dl = [n for n in b if n.startswith('dlssnr-amd/')]
         fg = sorted(n for n in b if FG.search(n) and n not in RUNTIME_FILES)
         lines += [
+            f'- ZIP içinde {packed_count} dosya. {len(new_map)} kopya kurulum sırasında oluşturulur.',
             f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
             f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
             f'{"evet" if not [n for n in changed if n.startswith("dlssnr-amd/")] else "HAYIR"} '

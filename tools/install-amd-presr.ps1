@@ -325,6 +325,10 @@ $activeBackend = 'mochizuki'
 foreach ($item in @('MochizukiNrRuntime.dll','dlssnr-amd','OptiScaler.ini')) {
     if (-not (Test-Path -LiteralPath (Join-Path $release $item))) { Fail "Missing $item" }
 }
+$nrCopies = @()
+if ((Split-Path -Leaf $PSScriptRoot) -eq 'kurulum') {
+    $nrCopies = @(& (Join-Path $PSScriptRoot 'NrCopies.ps1') -PackageRoot $release)
+}
 $oldIni = Join-Path $game 'OptiScaler.ini'
 $existingIni = Test-Path -LiteralPath $oldIni -PathType Leaf
 $iniOwned = -not $existingIni
@@ -379,7 +383,6 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $backup = Join-Path $game "backup-amd-presr-$stamp"
 for ($n = 2; Test-Path -LiteralPath $backup; $n++) { $backup = Join-Path $game ("backup-amd-presr-$stamp-{0:D2}" -f $n) }
 $skipBackup = $false
-$backupCreated = $false
 $toMove = @()
 # Files the user chose to keep. The install step must not overwrite these.
 $keep = @{}
@@ -387,6 +390,11 @@ $keep = @{}
 foreach ($f in $found) {
     $isTarget = ($f.Name -ieq $Proxy)
     if ($f.IsOptiScaler) {
+        # A repeated install should neither move nor back up an identical proxy.
+        if ($isTarget -and (Get-Sha256 $f.Path) -eq (Get-Sha256 (Join-Path $release 'OptiScaler.dll'))) {
+            $keep[$f.Name] = $true
+            continue
+        }
         if ($isTarget) {
             if ($NonInteractive) {
                 $toMove += $f
@@ -458,22 +466,11 @@ foreach ($f in $found) {
     }
 }
 
-# Create the backup folder if backup is enabled or if there are files to safely move aside
-if ((-not $skipBackup) -or ($toMove.Count -gt 0)) {
-    if (-not (Test-Path -LiteralPath $backup)) {
-        [void][System.IO.Directory]::CreateDirectory($backup)
-    }
-    $backupCreated = $true
-}
-
-# Any file scheduled for movement is ALWAYS safely backed up to .moved; NEVER silently deleted
+# Lazily create one backup per changed file. Retain the old proxy under its original
+# name in this timestamped subfolder, outside the game's DLL search directory.
 foreach ($f in $toMove) {
-    if (-not (Test-Path -LiteralPath $backup)) {
-        [void][System.IO.Directory]::CreateDirectory($backup)
-        $backupCreated = $true
-    }
-    Copy-Item -LiteralPath $f.Path -Destination (Join-Path $backup $f.Name) -Force
-    Move-Item -LiteralPath $f.Path -Destination (Join-Path $backup ($f.Name + '.moved')) -Force
+    [void][IO.Directory]::CreateDirectory($backup)
+    Move-Item -LiteralPath $f.Path -Destination (Join-Path $backup $f.Name) -ErrorAction Stop
     Write-Host ("Moved {0} -> backup" -f $f.Name)
 }
 
@@ -495,12 +492,13 @@ function Install-One([string]$src, [string]$rel) {
     } catch { }
     try {
         if (Test-Path -LiteralPath $dest) {
+            if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) { Fail "Not a file: $dest" }
+            if ((Get-Sha256 $src) -eq (Get-Sha256 $dest)) { return }
             if (-not $skipBackup) {
                 $save = Join-Path $backup $rel
                 $sdir = Split-Path -Parent $save
                 if ($sdir) { [void][System.IO.Directory]::CreateDirectory($sdir) }
                 Copy-Item -LiteralPath $dest -Destination $save -Force
-                $backupCreated = $true
             }
         }
         $ddir = Split-Path -Parent $dest
@@ -569,16 +567,6 @@ if (Test-Path -LiteralPath $ini -PathType Leaf) {
         Install-One $ini 'OptiScaler.ini'
     }
 }
-$deps = Join-Path $release 'OptiScaler'
-if (Test-Path -LiteralPath $deps) {
-    Get-ChildItem -LiteralPath $deps -Recurse -File | ForEach-Object {
-        $rel = Join-Path 'OptiScaler' $_.FullName.Substring($deps.Length).TrimStart('\','/')
-        if ($rel -notmatch '(?i)(?:^|[\\/])(?:daniel[^\\/]*|neuralhub[^\\/]*|lmxxf[^\\/]*|dlssnr_amd_[^\\/]*|rdna2nrruntime[^\\/]*)(?:[\\/]|$)') {
-            Install-One $_.FullName $rel
-        }
-    }
-}
-
 # Install the packaged Mochizuki adapter alongside the other backends.
 $mzDll = Join-Path $release 'MochizukiNrRuntime.dll'
 if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
@@ -586,27 +574,44 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
     $mzManifest = Join-Path $game 'Mochizuki-install.sha256'
     $mzOwned = [ordered]@{}
     if (Test-Path -LiteralPath $mzManifest -PathType Leaf) {
-        foreach ($line in Get-Content -LiteralPath $mzManifest) {
-            if ($line -match '^([a-f0-9]{64}) \*(.+)$') { $mzOwned[$Matches[2]] = $Matches[1] }
+        # Old installers could list an identical model even if it predated the install.
+        $priorFiles = [IO.File]::ReadAllLines($mzManifest)
+        $tracked = $priorFiles -contains '# Lemmylevni-owned-v1'
+        foreach ($line in $priorFiles) {
+            if ($line -notmatch '^([a-f0-9]{64}) \*(.+)$') { continue }
+            $oldRel = $Matches[2]
+            $oldHash = $Matches[1]
+            if (-not $tracked -and $oldRel -match '(?i)^dlssnr-amd[\\/]dlssnr(-small)?\.bin$|^OptiScaler[\\/]') { continue }
+            $mzOwned[$oldRel] = $oldHash
         }
     }
     function Install-MochizukiFile([string]$src, [string]$rel) {
         $dest = Join-Path $game $rel
-        $expected = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
-        $sameModel = (Split-Path -Leaf $rel) -in @('dlssnr.bin', 'dlssnr-small.bin') -and
-            (Test-Path -LiteralPath $dest -PathType Leaf) -and
-            (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq $expected
-        if (-not $sameModel) { Install-One $src $rel }
-        if ((Test-Path -LiteralPath $dest -PathType Leaf) -and
-            (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq $expected) {
-            $mzOwned[$rel] = $expected
+        $expected = Get-Sha256 $src
+        $sameFile = (Test-Path -LiteralPath $dest -PathType Leaf) -and (Get-Sha256 $dest) -eq $expected
+        if ($sameFile) {
+            if ($mzOwned.Contains($rel)) { $mzOwned[$rel] = $expected }
+            return
         }
+        Install-One $src $rel
+        if ((Get-Sha256 $dest) -ne $expected) { Fail "File verification failed: $rel" }
+        $mzOwned[$rel] = $expected
     }
     Install-MochizukiFile $mzDll 'MochizukiNrRuntime.dll'
+    $deps = Join-Path $release 'OptiScaler'
+    if (Test-Path -LiteralPath $deps) {
+        Get-ChildItem -LiteralPath $deps -Recurse -File | ForEach-Object {
+            $rel = Join-Path 'OptiScaler' $_.FullName.Substring($deps.Length).TrimStart('\','/')
+            if ($rel -notmatch '(?i)(?:^|[\\/])(?:daniel[^\\/]*|neuralhub[^\\/]*|lmxxf[^\\/]*|dlssnr_amd_[^\\/]*|rdna2nrruntime[^\\/]*)(?:[\\/]|$)') {
+                Install-MochizukiFile $_.FullName $rel
+            }
+        }
+    }
     Get-ChildItem -LiteralPath $mzData -Recurse -File | ForEach-Object {
         $rel = Join-Path 'dlssnr-amd' $_.FullName.Substring($mzData.Length).TrimStart('\','/')
         Install-MochizukiFile $_.FullName $rel
     }
+    foreach ($copy in $nrCopies) { Install-MochizukiFile $copy.Source $copy.Target }
     # Lemmylevni: OpenFG and OpenSR (OpenNeuralRendering, built from source) beside OptiScaler, in the same manifest so
     # the uninstaller takes back exactly what this put there.
     foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'opensr'))) {
@@ -618,8 +623,8 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
             Install-MochizukiFile $_.FullName (Join-Path $rt[1] $_.FullName.Substring($rtDir.Length).TrimStart('\','/'))
         }
     }
-    $mzOwned.GetEnumerator() | ForEach-Object { '{0} *{1}' -f $_.Value, $_.Key } |
-        Set-Content -LiteralPath $mzManifest -Encoding UTF8
+    $ownedFiles = @('# Lemmylevni-owned-v1') + @($mzOwned.GetEnumerator() | ForEach-Object { '{0} *{1}' -f $_.Value, $_.Key })
+    [IO.File]::WriteAllLines($mzManifest, [string[]]$ownedFiles, [Text.UTF8Encoding]::new($true))
 }
 
 $settings = [ordered]@{ NrBackend = $activeBackend }

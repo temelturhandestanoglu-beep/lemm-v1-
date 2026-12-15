@@ -458,7 +458,7 @@ foreach ($name in @('KUR.bat', 'OKU.md')) {
 }
 $helpers = Join-Path $stage 'kurulum'
 [void][IO.Directory]::CreateDirectory($helpers)
-foreach ($name in @('Kur.ps1', 'Kaldir.ps1', 'ONAR.ps1')) {
+foreach ($name in @('Kur.ps1', 'Kaldir.ps1', 'ONAR.ps1', 'NrCopies.ps1')) {
     Copy-Item -LiteralPath (Join-Path $lemmy $name) -Destination $helpers -Force
 }
 foreach ($name in @('install-amd-presr.ps1', 'uninstall-amd-presr.ps1')) {

@@ -13,6 +13,27 @@ function RunInstaller([string[]]$arguments) {
     & (Join-Path $Package 'KUR.bat') @arguments | Out-Host
     return $LASTEXITCODE
 }
+function CheckNrCopies([string]$base, [string]$arch) {
+    $nr = Join-Path $base 'dlssnr-amd'
+    $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
+    Check ($total -eq 2088) "$arch NR tree contains 2088 files (found $total)"
+    $seen = @{}
+    $bad = @()
+    foreach ($line in [IO.File]::ReadAllLines($copyList)) {
+        $fields = $line -split '\t'
+        if ($fields.Count -ne 3 -or $fields[0] -notmatch '^[a-f0-9]{64}$') { throw "Invalid NR copy row: $line" }
+        $target = $fields[2]
+        $installed = Join-Path $nr $target
+        if ($seen.ContainsKey($target) -or
+            -not (Test-Path -LiteralPath (Join-Path $packageNr $fields[1]) -PathType Leaf) -or
+            (Test-Path -LiteralPath (Join-Path $packageNr $target)) -or
+            -not (Test-Path -LiteralPath $installed -PathType Leaf) -or
+            (Hash $installed) -ne $fields[0]) { $bad += $target }
+        $seen[$target] = $true
+    }
+    Check ($seen.Count -eq 863 -and $bad.Count -eq 0) "$arch reconstructed NR files: $($seen.Count) distinct targets, $($bad.Count) invalid (expected 863 verified SHA256)"
+    if ($bad.Count) { Write-Host "First invalid target: $($bad[0])" }
+}
 function Ini([string]$path, [string]$section, [string]$key) {
     $in = $false
     foreach ($l in [IO.File]::ReadAllLines($path)) {
@@ -31,6 +52,32 @@ Check ($launchers.Count -eq 1 -and $launchers[0].Name -eq 'KUR.bat') 'one KUR.ba
 Check (-not (Get-ChildItem -LiteralPath $Package -File -Recurse -Filter 'Setup.*')) 'no duplicate Setup files'
 $rc = RunInstaller @('-OyunKlasoru', $root, '-Islem', 'Kaldir', '-Sessiz')
 Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
+$copyList = Join-Path $Package 'kurulum\nr-copies.txt'
+$packageNr = Join-Path $Package 'dlssnr-amd'
+$listBytes = [IO.File]::ReadAllBytes($copyList)
+$listHash = Hash $copyList
+foreach ($fault in @('missing', 'modified')) {
+    $probe = Join-Path $root "Game-$fault"
+    [void][IO.Directory]::CreateDirectory($probe)
+    Copy-Item -LiteralPath $x86 -Destination (Join-Path $probe 'Game.exe')
+    try {
+        if ($fault -eq 'missing') {
+            Remove-Item -LiteralPath $copyList -Force
+        } else {
+            # Keep valid TSV, line endings and length. Change a single checksum digit.
+            $mutated = $listBytes.Clone()
+            $offset = if ($mutated[0] -eq 0xef) { 3 } else { 0 }
+            $mutated[$offset] = if ($mutated[$offset] -eq 48) { 49 } else { 48 }
+            [IO.File]::WriteAllBytes($copyList, $mutated)
+        }
+        $rc = RunInstaller @('-OyunKlasoru', $probe, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Sessiz')
+        Check ($rc -ne 0 -and -not (Get-ChildItem -LiteralPath $probe -File -Filter '*.dll' -Force) -and
+            -not (Test-Path -LiteralPath (Join-Path $probe 'OptiScaler64'))) "$fault NR list rejected before installing a proxy or host"
+    } finally {
+        [IO.File]::WriteAllBytes($copyList, $listBytes)
+    }
+    Check ((Hash $copyList) -eq $listHash) "NR list restored byte for byte after $fault case"
+}
 Write-Host 'A. fresh 32-bit install'
 $game = Join-Path $root ('Game space ' + [char]0x015F + [char]0x0131 + [char]0x00E7)
 New-Item -ItemType Directory -Path $game | Out-Null
@@ -38,6 +85,7 @@ Copy-Item $x86 (Join-Path $game 'Game.exe')
 $rc = RunInstaller @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
 $h = Join-Path $game 'OptiScaler64'
+CheckNrCopies $h 'x86'
 Check ((Hash (Join-Path $game 'dxgi.dll')) -eq (Hash $x86)) 'proxy dxgi.dll beside the game'
 Check ((Hash (Join-Path $h 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler64\OptiScaler.dll'
 Check ((Hash (Join-Path $h 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x86 host gets matching Mochizuki runtime'
@@ -111,6 +159,7 @@ $otherUninstaller = Join-Path $game64 'Uninstall_OptiScaler_NR.bat'
 $otherHash = Hash $otherUninstaller
 $rc = RunInstaller @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
 Check ($rc -eq 0) 'x64 installer exit 0'
+CheckNrCopies $game64 'x64'
 Check ((Hash (Join-Path $game64 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x64 game gets matching Mochizuki runtime'
 Check (@(Get-ChildItem (Join-Path $game64 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x64 game gets all Frame Reuse shaders'
 foreach ($m in @('dlssnr.bin', 'dlssnr-small.bin')) {
@@ -123,16 +172,23 @@ foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'open
     Check (@(Get-ChildItem -LiteralPath (Join-Path $game64 $rt[1]) -Recurse -File).Count -eq $n) "x64 game gets all of $($rt[1])\"
 }
 
+Check (-not (Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*')) 'no empty backup on a fresh x64 install'
 Write-Host 'G2. update x64 with an existing nonstandard proxy and custom INI'
 $ini64 = Join-Path $game64 'OptiScaler.ini'
 [IO.File]::WriteAllLines($ini64, [string[]]@('[DlssNr]', 'NrBackend=off', 'Enabled=false', '[XeFG]', 'InterpolationCount=4'))
 $rc = RunInstaller @('-OyunKlasoru', $game64, '-Proxy', 'winmm.dll', '-Sessiz')
 Check ($rc -eq 0 -and (Test-Path -LiteralPath (Join-Path $game64 'winmm.dll')) -and
     -not (Test-Path -LiteralPath (Join-Path $game64 'dxgi.dll'))) 'x64 replacement proxy'
+$firstBackup = @(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*')
+Check ($firstBackup.Count -eq 1) 'only one x64 backup for changing the proxy'
+$backupFiles = @(Get-ChildItem -LiteralPath $firstBackup[0].FullName -Recurse -File)
+Check ($backupFiles.Count -eq 1 -and $backupFiles[0].Name -eq 'dxgi.dll' -and
+    (Hash $backupFiles[0].FullName) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'x64 moved only the original proxy, verified by hash'
 $rc = RunInstaller @('-OyunKlasoru', $game64, '-Sessiz')
 Check ($rc -eq 0 -and (Hash (Join-Path $game64 'winmm.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll')) -and
     -not (Test-Path -LiteralPath (Join-Path $game64 'dxgi.dll'))) 'x64 update preserves previous proxy name'
 Check ((Ini $ini64 'DlssNr' 'NrBackend') -eq 'off' -and (Ini $ini64 'XeFG' 'InterpolationCount') -eq '4') 'x64 update keeps disabled NR and FG settings'
+Check (@(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*').Count -eq 1) 'same x64 install creates no duplicate backups'
 $foreign = Join-Path $game64 'Uninstall.bat'
 [IO.File]::WriteAllText($foreign, 'unrelated game uninstaller')
 $foreignHash = Hash $foreign
@@ -142,6 +198,9 @@ $modelHash = Hash $model64
 $custom = Join-Path $game64 'dlssnr-amd\shaders\frame-reuse\guides.spv'
 [IO.File]::WriteAllBytes($custom, [byte[]](22..64))
 $customHash = Hash $custom
+$userLibrary = Join-Path $game64 'OptiScaler\libxell.dll'
+[IO.File]::WriteAllBytes($userLibrary, [byte[]](5..88))
+$userLibraryHash = Hash $userLibrary
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game64, '-Sessiz')
 Check ($rc -eq 0) 'x64 uninstaller exit 0'
 Check ((Hash $otherUninstaller) -eq $otherHash) 'preexisting uninstaller untouched across install, update and removal'
@@ -150,6 +209,10 @@ Check (@(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr
 Check (-not (Test-Path (Join-Path $game64 'MochizukiNrRuntime.dll'))) 'x64 installed runtime removed'
 Check (-not (Test-Path (Join-Path $game64 'OpenFgRuntime.dll')) -and -not (Test-Path (Join-Path $game64 'OpenSrRuntime.dll'))) 'x64 OpenFG / OpenSR removed'
 Check (@(Get-ChildItem -LiteralPath (Join-Path $game64 'openfg'), (Join-Path $game64 'opensr') -Recurse -File -ErrorAction SilentlyContinue).Count -eq 0) 'x64 openfg\ and opensr\ files removed'
+Check ((Hash $userLibrary) -eq $userLibraryHash) 'x64 user replacement dependency survives uninstall'
+Check (-not (Test-Path -LiteralPath (Join-Path $game64 'OptiScaler\amd_fidelityfx_denoiser_dx12.dll'))) 'x64 owned denoiser removed'
+Check (-not (Test-Path -LiteralPath (Join-Path $game64 'dlssnr-amd\dlssnr-small.bin'))) 'x64 unchanged installed model removed'
+Check (@(Get-ChildItem -LiteralPath (Join-Path $game64 'dlssnr-amd') -Recurse -File).Count -eq 2) 'x64 only the changed model and shader remain, including after removal of ACO and INT4 data'
 Check ((Hash $model64) -eq $modelHash) 'x64 user model survives uninstall'
 Check ((Hash $custom) -eq $customHash) 'x64 user replacement shader survives uninstall'
 
@@ -173,6 +236,7 @@ Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuk
 Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'Mochizuki runtime updated'
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game3, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
+Check ((Hash (Join-Path $game3 'dxgi.dll')) -eq (Hash $x86)) 'same preexisting x86 proxy left untouched'
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll restored'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini still there'
 Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq $oldMochi) 'old Mochizuki runtime restored'
@@ -241,6 +305,14 @@ Copy-Item (Join-Path $Package 'x86\OptiScalerDx9Host.exe') (Join-Path $game6 'Ga
 [IO.File]::WriteAllBytes((Join-Path $game6 'nvngx_dlssg.dll'), [byte[]](40..99))
 $existingIni = Join-Path $game6 'OptiScaler.ini'
 [IO.File]::WriteAllLines($existingIni, [string[]]@('[DlssNr]', 'NrBackend=mochizuki', '[XeFG]', 'InterpolationCount=3'))
+$previousGuide = Join-Path $game6 'dlssnr-amd\shaders\frame-reuse\guides.spv'
+[void][IO.Directory]::CreateDirectory((Split-Path -Parent $previousGuide))
+Copy-Item -LiteralPath (Join-Path $Package 'dlssnr-amd\shaders\frame-reuse\guides.spv') -Destination $previousGuide
+$previousGuideHash = Hash $previousGuide
+$priorModel = Join-Path $game6 'dlssnr-amd\dlssnr-small.bin'
+Copy-Item -LiteralPath (Join-Path $Package 'dlssnr-amd\dlssnr-small.bin') -Destination $priorModel
+$priorModelHash = Hash $priorModel
+[IO.File]::WriteAllText((Join-Path $game6 'Mochizuki-install.sha256'), $priorModelHash + ' *dlssnr-amd\dlssnr-small.bin')
 $gameDlssg = Hash (Join-Path $game6 'nvngx_dlssg.dll')
 $rc = RunInstaller @('-OyunKlasoru', $game6, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz', '-NvngxDlssg', (Join-Path $nvDir 'nvngx_dlssg.dll'), '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
 Check ($rc -eq 0) 'x64: Kur.ps1 with both NVIDIA files exit 0'
@@ -250,6 +322,8 @@ $nvList = [IO.File]::ReadAllLines((Join-Path $game6 'Lemmylevni-nvngx.sha256'))
 Check ($nvList.Count -eq 1 -and $nvList[0] -like '* *opensr\nvngx_dlss.dll') 'x64: only the copied file is listed'
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game6, '-Sessiz')
 Check ($rc -eq 0) 'x64: uninstaller exit 0'
+Check ((Hash $priorModel) -eq $priorModelHash) 'legacy manifest without model ownership keeps an existing model'
+Check ((Hash $previousGuide) -eq $previousGuideHash) 'identical preexisting shader is not claimed or removed'
 Check ((Ini $existingIni 'XeFG' 'InterpolationCount') -eq '3') 'x64: preexisting INI is preserved'
 Check (-not (Test-Path (Join-Path $game6 'opensr\nvngx_dlss.dll'))) 'x64: the copied nvngx_dlss.dll removed'
 Check (-not (Test-Path (Join-Path $game6 'Lemmylevni-nvngx.sha256'))) 'x64: its list removed'

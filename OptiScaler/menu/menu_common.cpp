@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cmath>
 
 #include <dlssnr/DlssNr.h>
 #include <dlssnr/amd/AmdBridge.h>
@@ -10970,8 +10971,15 @@ void MenuCommon::RenderApiAndTextureSettings(RenderMenuContext& ctx)
         {
             ScopedCard card { "Mipmap Bias" };
             ScopedID sectionId { "Mipmap Bias" };
-            if (config->MipmapBiasOverride.has_value() && _mipBias == 0.0f)
-                _mipBias = config->MipmapBiasOverride.value();
+            // Zero is a valid DLAA result. Refresh only when the saved value changes.
+            static float previousBias = 0.0f;
+            static bool biasLoaded = false;
+            const auto savedBias = config->MipmapBiasOverride.value_or(0.0f);
+            if (!biasLoaded || previousBias != savedBias)
+            {
+                _mipBias = previousBias = savedBias;
+                biasLoaded = true;
+            }
 
             ImGui::SliderFloat("Mipmap Bias##2", &_mipBias, -15.0f, 15.0f, "%.6f");
             ShowTooltip("Can help with blurry textures in broken games\n"
@@ -12403,6 +12411,25 @@ void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
     }
 }
 
+static uint32_t MipRenderWidth(uint32_t width, float ratio)
+{
+    if (!std::isfinite(ratio) || ratio <= 0.0f)
+        return 0;
+    const double scaled = static_cast<double>(width) / ratio;
+    return scaled <= UINT32_MAX ? static_cast<uint32_t>(scaled) : 0u;
+}
+
+static bool CalculatedMipBias(uint32_t render, uint32_t display, float& result)
+{
+    if (!render || !display)
+        return false;
+    const float bias = std::log2(static_cast<float>(render) / static_cast<float>(display));
+    if (bias < -15.0f || bias > 15.0f)
+        return false;
+    result = bias;
+    return true;
+}
+
 void MenuCommon::RenderMipmapBiasWindow(RenderMenuContext& ctx, ImGuiWindowFlags flags)
 {
     auto config = ctx.config;
@@ -12436,7 +12463,6 @@ void MenuCommon::RenderMipmapBiasWindow(RenderMenuContext& ctx, ImGuiWindowFlags
             _renderWidth = static_cast<uint32_t>(_displayWidth / 3.0f);
             _mipmapUpscalerQuality = 0;
             _mipmapUpscalerRatio = 3.0f;
-            _mipBiasCalculated = log2((float) _renderWidth / (float) _displayWidth);
         }
 
         if (ImGui::Begin("Mipmap Bias", nullptr, flags))
@@ -12459,8 +12485,7 @@ void MenuCommon::RenderMipmapBiasWindow(RenderMenuContext& ctx, ImGuiWindowFlags
                     }
                 }
 
-                _renderWidth = static_cast<uint32_t>(_displayWidth / _mipmapUpscalerRatio);
-                _mipBiasCalculated = log2((float) _renderWidth / (float) _displayWidth);
+                _renderWidth = MipRenderWidth(_displayWidth, _mipmapUpscalerRatio);
             }
 
             const char* q[] = { "Ultra Performance", "Performance", "Balanced", "Quality", "Ultra Quality", "DLAA" };
@@ -12512,8 +12537,7 @@ void MenuCommon::RenderMipmapBiasWindow(RenderMenuContext& ctx, ImGuiWindowFlags
                         else
                             _mipmapUpscalerRatio = fr[n];
 
-                        _renderWidth = static_cast<uint32_t>(_displayWidth / _mipmapUpscalerRatio);
-                        _mipBiasCalculated = log2((float) _renderWidth / (float) _displayWidth);
+                        _renderWidth = MipRenderWidth(_displayWidth, _mipmapUpscalerRatio);
                     }
                 }
 
@@ -12526,14 +12550,15 @@ void MenuCommon::RenderMipmapBiasWindow(RenderMenuContext& ctx, ImGuiWindowFlags
             auto maxLimit = config->ExtendedLimits.value_or_default() ? 6.0f : 3.0f;
             if (ImGui::SliderFloat("Upscaler Ratio", &_mipmapUpscalerRatio, minLimit, maxLimit, "%.2f"))
             {
-                _renderWidth = static_cast<uint32_t>(_displayWidth / _mipmapUpscalerRatio);
-                _mipBiasCalculated = log2((float) _renderWidth / (float) _displayWidth);
+                _renderWidth = MipRenderWidth(_displayWidth, _mipmapUpscalerRatio);
             }
 
-            if (ImGui::InputScalar("Render Width", ImGuiDataType_U32, &_renderWidth, NULL, NULL, "%u"))
-                _mipBiasCalculated = log2((float) _renderWidth / (float) _displayWidth);
-
-            ImGui::SliderFloat("Mipmap Bias", &_mipBiasCalculated, -15.0f, 0.0f, "%.6f");
+            ImGui::InputScalar("Render Width", ImGuiDataType_U32, &_renderWidth, NULL, NULL, "%u");
+            const bool valid = CalculatedMipBias(_renderWidth, _displayWidth, _mipBiasCalculated);
+            if (valid)
+                ImGui::Text("%s  %.6f", MenuLocale::Text("Mipmap Bias"), _mipBiasCalculated);
+            else
+                ImGui::TextDisabled("%s  --", MenuLocale::Text("Mipmap Bias"));
 
             // BOTTOM LINE
             ImGui::Spacing();
@@ -12551,11 +12576,13 @@ void MenuCommon::RenderMipmapBiasWindow(RenderMenuContext& ctx, ImGuiWindowFlags
             float avail = ImGui::GetContentRegionAvail().x;
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + avail - textSize.x);
 
-            if (ImGui::Button("Use Value"))
+            ImGui::BeginDisabled(!valid);
+            if (ImGui::Button("Use Value") && valid)
             {
                 _mipBias = _mipBiasCalculated;
                 _showMipmapCalcWindow = false;
             }
+            ImGui::EndDisabled();
 
             ImGui::SameLine(0.0f, spacing);
 

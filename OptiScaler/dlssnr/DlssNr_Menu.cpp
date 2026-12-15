@@ -195,6 +195,32 @@ static void NeuralPassLine(Config* config, const char* help)
         HelpMarker(help);
 }
 
+// Show only the first incompatible setting. A compatible configuration alone cannot prove that the
+// current frame passed the motion, timing, memory and readiness checks in AmdBridge.
+static void ContinuitySettingNotice(Config* config, bool nativeBefore)
+{
+    if (!nativeBefore)
+        ImGui::TextWrapped("Continuity needs native DX12 before upscaling.");
+    else if (config->MochizukiFrameReuse.value_or_default())
+        ImGui::TextWrapped("Frame Reuse is blocking continuity.");
+    else if (config->MochizukiDynamicResolution.value_or_default() != "auto")
+        ImGui::TextWrapped("Continuity needs Auto dynamic resolution.");
+    else if (!config->MochizukiTemporal.value_or_default())
+        ImGui::TextWrapped("Continuity needs temporal processing.");
+    else if (config->NrFoveation.value_or_default() < 0 || config->NrFoveation.value_or_default() > 3)
+        ImGui::TextWrapped("Continuity supports Off, Light, Medium or Strong foveation.");
+    else if (config->NrPersonPartition.value_or_default())
+        ImGui::TextWrapped("Person protection is blocking continuity.");
+    else if (config->MochizukiPreprocess.value_or_default())
+        ImGui::TextWrapped("Preprocessing is blocking continuity.");
+    else if (config->MochizukiJitterHistory.value_or_default())
+        ImGui::TextWrapped("Jitter history correction is blocking continuity.");
+    else if (config->MochizukiRenoSourceEncoding.value_or_default() != 0)
+        ImGui::TextWrapped("Continuity needs source encoding from the format.");
+    else if (config->MochizukiRenoFollowInputRes.value_or_default())
+        ImGui::TextWrapped("Following render resolution is blocking continuity.");
+}
+
 // Foveated NR ([DlssNr] Foveation): before the upscaler (mochizuki) and NR without upscaling.
 static void FoveationControls(Config* config)
 {
@@ -369,10 +395,33 @@ static bool RenoChoice(std::string_view key, const char* label, int* v, int lo, 
 static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only = {}, std::string_view skip = {})
 {
     const bool unlock = config->MochizukiRenoUnlockPasses.value_or_default();
-    // The fast mode's own settings go in a folder under Passes mode, drawn after the group.
-    const auto fast = [](std::string_view key) { return key.starts_with("MochizukiRenoFast"); };
+    // One control per setting. Frame Reuse has its own named, mode-aware controls in Model.
     const auto shown = [&](std::string_view key, int group)
-    { return only.empty() ? group == wanted && key != skip && !fast(key) : key == only; };
+    {
+        if (!only.empty())
+            return key == only;
+        if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))
+            return false;
+        if (group == 2)
+        {
+            if (key == "MochizukiRenoPassesMode")
+                return true;
+            if (key.starts_with("MochizukiRenoFast"))
+                return false;
+            if (config->MochizukiRenoPassesMode.value_or_default() != 0)
+                return false;
+        }
+        if (group >= 3 && group <= 5 && !key.ends_with("Transfer") && !key.ends_with("Color") &&
+            !key.ends_with("Intensity") && !key.ends_with("FollowPass1"))
+        {
+            if (group == 3)
+                return !config->MochizukiRenoPass2FollowPass1.value_or_default();
+            if (group == 4)
+                return !config->MochizukiRenoPass3FollowPass1.value_or_default();
+            return !config->MochizukiRenoPass4FollowPass1.value_or_default();
+        }
+        return true;
+    };
     const auto rebuilds = [](std::string_view key)
     { return key == "MochizukiRenoResolutionScale" || key == "MochizukiRenoLinearUnitNits"; };
 #define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \
@@ -404,26 +453,23 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
-    if (only.empty() && wanted == 2 && ImGui::TreeNode("Fast mode options"))
+    if (only.empty() && wanted == 2 && config->MochizukiRenoPassesMode.value_or_default() != 0 &&
+        ImGui::TreeNode("Fast mode options"))
     {
-        static constexpr std::string_view keys[] = {
-            "MochizukiRenoFastMethod",
-            "MochizukiRenoFastExtrapolationPasses",
-            "MochizukiRenoFastFeedbackPasses",
-            "MochizukiRenoFastHybridPasses",
-            "MochizukiRenoFastExtrapolationHaloLimit",
-            "MochizukiRenoFastFeedbackHaloLimit",
-            "MochizukiRenoFastHybridHaloLimit",
-            "MochizukiRenoFastExtrapolationFine",
-            "MochizukiRenoFastFeedbackFine",
-            "MochizukiRenoFastHybridFine",
-            "MochizukiRenoFastEditStrength",
-            "MochizukiRenoFastInterleavedPasses",
-            "MochizukiRenoFastInterleavedPreset",
-            "MochizukiRenoFastInterleavedDepth",
+        MochizukiRenoGroup(config, 2, "MochizukiRenoFastMethod");
+        static constexpr std::string_view options[][3] = {
+            { "MochizukiRenoFastExtrapolationPasses", "MochizukiRenoFastExtrapolationHaloLimit",
+              "MochizukiRenoFastExtrapolationFine" },
+            { "MochizukiRenoFastFeedbackPasses", "MochizukiRenoFastFeedbackHaloLimit", "MochizukiRenoFastFeedbackFine" },
+            { "MochizukiRenoFastHybridPasses", "MochizukiRenoFastHybridHaloLimit", "MochizukiRenoFastHybridFine" },
+            { "MochizukiRenoFastEditStrength", {}, {} },
+            { "MochizukiRenoFastInterleavedPasses", "MochizukiRenoFastInterleavedPreset",
+              "MochizukiRenoFastInterleavedDepth" },
         };
-        for (const auto key : keys)
-            MochizukiRenoGroup(config, 2, key);
+        const auto method = std::min(config->MochizukiRenoFastMethod.value_or_default(), 4u);
+        for (const auto key : options[method])
+            if (!key.empty())
+                MochizukiRenoGroup(config, 2, key);
         ImGui::TreePop();
     }
     // Clamp only on an explicit relock. Merely drawing a style or intensity control must not edit the profile.
@@ -833,9 +879,9 @@ void RenderMenu(Config* config, float menuResScale)
         bool enabled = config->DlssNrEnabled.value_or_default();
         if (ImGui::Checkbox("Enable NR", &enabled))
             config->DlssNrEnabled = enabled;
-        // The same binding as Neural Rendering in Keybinds, with a state and ID of its own.
-        ImGui::SameLine(0.0f, 16.0f * menuResScale);
-        MenuCommon::RenderKeybind("Toggle key##DlssNrMenu", 16, config->DlssNrToggleKey);
+        // Shortcuts are edited together in Interface. Point to the binding without another editor.
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s / %s", MenuLocale::Text("Interface"), MenuLocale::Text("Toggle key"));
         if (!enabled)
             if (const auto note = DlssNr::AmdBridge::StandDownNote(); !note.empty())
             {
@@ -1041,17 +1087,19 @@ void RenderMenu(Config* config, float menuResScale)
                                "\ntime, the picture the same but for rounding. RX 9000 only. No rebuild.");
                 }
                 FoveationControls(config);
+                if (reuse && present && !State::Instance().currentFeature && config->NrFoveation.value_or_default() > 0)
+                    ImGui::TextWrapped("With NR without upscaling, Frame Reuse skips foveated frames.");
                 GoruntuKorumaControls(config);
             }
             if (auto section = ScopedCollapsingHeader("Passes##mzsection"); section.IsHeaderOpen())
             {
                 ScopedIndent indent {};
                 MochizukiRenoGroup(config, 2);
-                if (renoPasses >= 2)
+                if (!config->MochizukiRenoPassesMode.value_or_default() && renoPasses >= 2)
                     MochizukiRenoTree(config, "Pass 2", 3);
-                if (renoPasses >= 3)
+                if (!config->MochizukiRenoPassesMode.value_or_default() && renoPasses >= 3)
                     MochizukiRenoTree(config, "Pass 3", 4);
-                if (renoPasses >= 4)
+                if (!config->MochizukiRenoPassesMode.value_or_default() && renoPasses >= 4)
                     MochizukiRenoTree(config, "Pass 4 and later", 5, "Passes 5 and later take these controls too.");
             }
             if (auto section = ScopedCollapsingHeader("Composition##mzsection"); section.IsHeaderOpen())
@@ -1225,6 +1273,14 @@ void RenderMenu(Config* config, float menuResScale)
                            "\nlargest resolution's time. Exact: the network is rebuilt for each resolution, a"
                            "\nsecond or two without NR every time. Always: as Auto from the first frame, also"
                            "\nwhen the game makes its buffers again at another size.");
+                if (continuity)
+                {
+                    const auto& screen = State::Instance();
+                    const bool nativeBefore = screen.currentFeature && screen.swapchainApi == API::DX12 &&
+                                              screen.swapchainInteropApi == SwapchainInteropApi::None &&
+                                              Backend::MochizukiPlacementNow() == Backend::MochizukiPlace::BeforeSr;
+                    ContinuitySettingNotice(config, nativeBefore);
+                }
                 bool networkOnly = !config->MochizukiApplyModel.value_or_default();
                 if (ImGui::Checkbox("Network only (no effect)", &networkOnly))
                     config->MochizukiApplyModel = !networkOnly;

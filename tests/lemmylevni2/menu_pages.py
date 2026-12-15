@@ -6,6 +6,9 @@ import subprocess
 from run import CXX, cut
 
 source = (Path(__file__).resolve().parents[2] / 'OptiScaler/menu/menu_common.cpp').read_text(encoding='utf-8')
+calc = cut(source, 'static uint32_t MipRenderWidth(', 'void MenuCommon::RenderMipmapBiasWindow(')
+assert calc and 'SliderFloat("Mipmap Bias",' not in source and '_mipBias == 0.0f' not in source
+assert source.count('dlssNrToggle.Render(config->DlssNrToggleKey)') == 1
 picker = cut(source, 'static int FgVersionCount(', 'void MenuCommon::RenderFrameGenerationRuntimeSettings')
 tabs = cut(source, 'void MenuCommon::RenderMainMenuTabs(', 'void MenuCommon::PlotLinesWithRange(')
 assert picker and tabs and source.count('= FgVersionCount(') == 2
@@ -13,6 +16,8 @@ handlers = sorted(set(re.findall(r'\b(Render\w+)\(ctx\);', tabs)) - {'RenderMain
 shim = r"""
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
+#include <cmath>
 #include <cstddef>
 #include <string>
 #include <set>
@@ -53,6 +58,17 @@ namespace ImGui {
 """
 checks = r"""
 int main() {
+    float bias = 7.0f;
+    assert(!CalculatedMipBias(0, 1440, bias) && !CalculatedMipBias(2560, 0, bias));
+    assert(!CalculatedMipBias(1, UINT32_MAX, bias) && bias == 7.0f);
+    assert(CalculatedMipBias(1920, 3840, bias) && bias == -1.0f);
+    assert(CalculatedMipBias(3840, 3840, bias) && bias == 0.0f);
+    assert(MipRenderWidth(UINT32_MAX, 0.1f) == 0);
+    assert(MipRenderWidth(3840, 0) == 0 && MipRenderWidth(3840, 1.5f) == 2560);
+    for(uint32_t w=1; w<=16384; ++w) {
+        auto half=MipRenderWidth(w, 2.0f);
+        assert(half==w/2 && CalculatedMipBias(half,w,bias)==(w>1));
+    }
     for(int n=0;n<9;n++) for(int ids=0;ids<9;ids++) for(int saved=-3;saved<=10;saved++)
         for(int old=-3;old<=10;old++) {
             int selected=old;
@@ -101,7 +117,7 @@ int main() {
 stubs = ''.join('void '+h+'(RenderMenuContext&) { calls.insert("'+h+'"); }\n' for h in handlers)
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / 'pages'
-    code = shim + stubs + picker + tabs.replace('MenuCommon::', '') + checks
+    code = shim + stubs + calc + picker + tabs.replace('MenuCommon::', '') + checks
     subprocess.run(CXX + ['-no-pie', '-x', 'c++', '-', '-o', str(exe)], check=True, text=True, input=code)
     subprocess.run([str(exe)], check=True, timeout=10)
-print('PASS: 96 menu dispatch combinations and 15876 driver-list/index combinations')
+print('PASS: 16384 mip widths and boundary cases, 96 menu dispatch combinations and 15876 driver-list/index combinations')

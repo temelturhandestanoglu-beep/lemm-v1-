@@ -107,6 +107,29 @@ int main()
         r.warm();
         assert(!r.next(1023, dt).keep);
     }
+    // 30 base FPS at a fixed 2x display multiplier still feeds 30 *source* samples per second.
+    // Exercise 600 virtual cuts at a steady source rate, plus a separate rate change for each.
+    for (int cycle = 0; cycle < 600; ++cycle)
+    {
+        Run stable, changed;
+        for (int j = 0; j < 90; ++j)
+        {
+            assert(!stable.next(1343, 33333 + (j % 3 == 0), 19.).keep);
+            assert(!changed.next(1343, 16667, 8.).keep);
+        }
+        assert(!changed.next(1023, 33333, 8.).keep);
+        auto first = stable.next(1023, 33333, 19.);
+        assert(first.keep && first.reset && first.capacityHeight == 1343);
+        for (int j = 1; j < 90; ++j)
+        {
+            auto during = stable.next(1023, 33333 + (j % 3 == 0), 19.);
+            assert(during.keep && !during.reset);
+        }
+        auto back = stable.next(1343, 33333, 19.);
+        assert(!back.keep && back.reset);
+        assert(!stable.next(1343, 33333, 19.).reset);
+    }
+    std::puts("PASS: 600 steady 30 FPS source cuts (54000 frames), 600 separate 60-to-30 rate changes");
     Run pressure;
     pressure.warm();
     assert(pressure.next(1023).keep);

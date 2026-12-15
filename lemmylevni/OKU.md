@@ -8,7 +8,9 @@
 4. OpenFG ve OpenSR için kendi NVIDIA dosyalarınızı eklemek istemiyorsanız Enter ile atlayın. Mochizuki ve XeFG için bu dosyalar gerekmez.
 5. 32 bit oyunda kurucu gerekirse grafik API’sini sorar. 64 bit oyunda önerilen bağlantı dosyasını Enter ile seçebilirsiniz. Başka bir mod o dosyayı kullanıyorsa farklı bir ad seçin.
 
-**İki Mochizuki modeli dahildir.** 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
+**64 bit güncellemede** değişmemiş dosyalar SHA-256 ile tanınır. Aynı dosyaların tekrar yedeği alınmaz. Daha önce oluşturulmuş yedekler korunur. 64 bit kaldırma sırasında yeni kurucunun eklediği model ve bağımlılıkların içeriği doğrulanır. Sonradan değiştirilmiş dosyalar ile eski kayıtlarda kimin kurduğu belirsiz modeller ve bağımlılıklar korunur.
+
+**İki Mochizuki modeli dahildir.** Aynı içeriğe sahip 863 ACO ve INT4 dosyasını kurucu paketteki doğrulanmış kopyadan gerekli dizinlere yazar. Kurulum için ZIP içeriğini el ile oyuna kopyalamayın. Kurulan 2.088 NR dosyası ve oyun içindeki dizin yapısı korunur. 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
 
 - **2 · Mochizuki modellerini onar** ile eksik veya bozulmuş modelleri paketten yenileyebilirsiniz.
 - **3 · Kaldır** ile kurulum kaydına göre modu kaldırabilirsiniz. Önce oyun klasörünü ve işlemi doğrulayın. 32 bit kurulumda ilk kurulum öncesi yedeklenen dosyalar geri yüklenir. 64 bit kurulumda yedek klasörleri korunur. 32 bit yedekler `Lemmylevni-yedek-*`, 64 bit yedekler `backup-amd-presr-*` altındadır.
@@ -24,12 +26,19 @@
 
 ## 2.1.8 değişiklikleri
 
+- Kare yeniden kullanımı, modu ve tekrar sayısı yalnızca Model bölümünden ayarlanır. Fast seçeneklerinde yalnız seçili yöntemin ayarları görünür. İkinci ve sonraki geçişlerde birinci geçişi kullanan alanlar gizlenir.
+- NR kısayolunu Arayüz sayfasındaki tuş atamalarından değiştirin. Görüntü sayfasındaki Mipmap Bias hesaplayıcısı sonucu gösterir. Elle ayarlamak için ana kaydırıcıyı kullanın.
+- Gelişmiş görünümde süreklilik koruması açıkken çakışan bir ayar varsa tek bir açıklama görünür. Yükseltmesiz NR’de Foveation ile kare yeniden kullanımı arasındaki kısıt da ilgili ayarların yanında görünür. Bu açıklamalar ayarları değiştirmez. Uyarı olmaması korumanın o anda devrede olduğu anlamına gelmez.
 - Temel görünümde geçiş sayısını değiştirirken diğer yöntemlerin ayarları korunur. Menüye bakmak profilinizi sıfırlamaz.
 - On ayarda varsayılan değeri elle seçmek artık otomatik seçimden ayrı kaydedilir. Önceki sürümün otomatik olarak yazdığı bir değerin aslında elle seçilip seçilmediği geriye dönük anlaşılamaz.
 - Özel Foveation değişikliklerinde aynı boyutlu fakat farklı örnekleme haritaları ayrılır. D3D12 beklemesi bittiğinde kare tamamlanması yeniden kontrol edilir. Sürücünün sunduğu FSR FG sürümleri değiştiğinde menü geçersiz konuma erişmez.
 - Yeni NR motoru veya model eklenmedi. XeFG çarpanı, gecikme, VSync ve kuyruk varsayılanları değişmedi. Yeni sürümün fiziksel ekran kartındaki oyun performansı henüz ölçülmedi.
 
-## Önceki sürümler
+## NR sürekliliğinin kapsamı
+
+**Insert → NR → Gelişmiş → Performans ve gelişmiş → Deneysel süreklilik koruması** önceki sürümdeki gibi isteğe bağlıdır. İlk kurulumda kapalıdır. Yerel DX12 oyunlarında yükseltmeden önce işler. 32 bit DX9 köprüsünde ve yükseltmesiz NR yolunda devreye girmez.
+
+Sabit 30 taban FPS ile çalışan oyunda 2× kare üretimi bu korumanın kararına 60 yeni oyun karesi sağlamaz. Karar kaynak kareleri kullanır. Uygun yükseklik değişiminde hazır ağ korunabilir. Ani 60 → 30 düşüşünde, görüntü veya hareket verisi kesildiğinde ve GPU süresi yetersiz kaldığında geçiş atlanabilir. Günlükteki `NR continuity: enter` ve `NR continuity: leave` satırları giriş ve çıkış kararlarını gösterir.
 
 ## 2.1.7 değişiklikleri
 
