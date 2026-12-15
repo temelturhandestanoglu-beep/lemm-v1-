@@ -460,7 +460,8 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
         static constexpr std::string_view options[][3] = {
             { "MochizukiRenoFastExtrapolationPasses", "MochizukiRenoFastExtrapolationHaloLimit",
               "MochizukiRenoFastExtrapolationFine" },
-            { "MochizukiRenoFastFeedbackPasses", "MochizukiRenoFastFeedbackHaloLimit", "MochizukiRenoFastFeedbackFine" },
+            { "MochizukiRenoFastFeedbackPasses", "MochizukiRenoFastFeedbackHaloLimit",
+              "MochizukiRenoFastFeedbackFine" },
             { "MochizukiRenoFastHybridPasses", "MochizukiRenoFastHybridHaloLimit", "MochizukiRenoFastHybridFine" },
             { "MochizukiRenoFastEditStrength", {}, {} },
             { "MochizukiRenoFastInterleavedPasses", "MochizukiRenoFastInterleavedPreset",

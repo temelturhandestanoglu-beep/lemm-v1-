@@ -1,4 +1,4 @@
-"""Exercise the production Present wait on a CPU fence. Run with python3 -B tests/lemmylevni2/nr_fence.py."""
+"""Exercise production Present wait, timeout recovery and disabled NR retirement on a CPU fence."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,16 +11,39 @@ ap.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[2]
 root = ap.parse_args().root / 'OptiScaler'
 done = cut((root / 'upscalers/Dx12Retirement.h').read_text(encoding='utf-8'),
            'inline bool FrameComplete(', '} // namespace Dx12Retirement')
-wait = cut((root / 'dlssnr/amd/PresentExperimental.h').read_text(encoding='utf-8'),
-           '    bool WaitForFrame(', '    void TimedOut(')
-if not done or not wait:
-    raise SystemExit('Missing FrameComplete or WaitForFrame')
+present = (root / 'dlssnr/amd/PresentExperimental.h').read_text(encoding='utf-8')
+wait = cut(present, '    bool WaitForFrame(', '    Context(ID3D12Device* d, ID3D12CommandQueue* q)')
+retire = cut(present, 'inline void ReleaseDisabledPresent()', 'inline void ReleaseForUpscaler()')
+if not done or not wait or not retire:
+    raise SystemExit('Missing Present wait, recovery or retirement code')
 source = r"""
+#include <atomic>
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
 namespace Dx12Retirement {
 @DONE@
 }
+std::string status;
+template<class... T> void Log(T&&...) {}
+#define LOG_WARN Log
+#define LOG_INFO Log
+struct Item {
+    unsigned invalidated = 0;
+    void Invalidate() { ++invalidated; }
+    void InvalidateHistory() { ++invalidated; }
+    void Reset() {}
+    int GetAdapterLuid() { return 1; }
+};
+struct Resource : std::unique_ptr<Item> {
+    Resource(): std::unique_ptr<Item>(new Item) {}
+    void Reset() { reset(); }
+};
 struct Context {
     using DWORD = unsigned;
     using HANDLE = void*;
@@ -29,6 +52,15 @@ struct Context {
     uint64_t serial = 3, completed = 1, onWake = 3;
     unsigned created = 0, closed = 0, waited = 0;
     bool noEvent = false, armFailed = false, timeout = false;
+    bool stopped = false, timedOut = false, stableLast = true, lastFlowValid = true;
+    bool flowCreated = true, sceneReadbackPending = true, f5WasValid = true;
+    unsigned width = 2560, height = 1440, flowFrames = 99;
+    int flowContext = 0, format = 1;
+    static constexpr int DXGI_FORMAT_UNKNOWN = 0;
+    uint64_t retiredUntil = 0;
+    Resource heldBack, device, mochizuki, koruma, stabilizer, foveation, neuralTimer, meter;
+    Resource f5, flowInput, flowSparse, flowScd, flowHeld, flowScdReadback, input, output, motion, depth, retired[2];
+    void OptiFfxOpticalflowContextDestroy(int*) {}
     Context* fence = this;
     uint64_t GetCompletedValue() { return completed; }
     HANDLE CreateEventW(void*, unsigned, unsigned, void*) {
@@ -41,13 +73,14 @@ struct Context {
         return armFailed ? -1 : 0;
     }
     DWORD WaitForSingleObject(HANDLE h, DWORD ms) {
-        assert(h == this && !closed && ms == 17);
+        assert(h == this && !closed && ms == budget);
         ++waited;
         if (timeout) return WAIT_TIMEOUT;
         completed = onWake;
         return WAIT_OBJECT_0;
     }
     void CloseHandle(HANDLE h) { assert(h == this); ++closed; }
+    DWORD budget = 17;
     @WAIT@
     void check(bool success, unsigned waits, unsigned handles) {
         const bool result = WaitForFrame(17);
@@ -55,6 +88,30 @@ struct Context {
         assert(result == success);
     }
 };
+std::mutex mutex;
+std::vector<Context*> contexts;
+std::atomic<bool> holdsNetwork = true;
+bool runtimeLoaded = true, pin = true;
+using HMODULE = void*;
+constexpr int GET_MODULE_HANDLE_EX_FLAG_PIN = 1;
+bool GetModuleHandleExW(int, const wchar_t*, HMODULE*) { return pin; }
+struct State {
+    bool currentFeature = true, isShuttingDown = false;
+    static State& Instance() { static State state; return state; }
+};
+struct Config {
+    struct { bool enabled = false; bool value_or_default() const { return enabled; } } DlssNrEnabled;
+    static Config* Instance() { static Config config; return &config; }
+};
+namespace DlssNr::AmdBridge {
+    bool Exiting() { return false; }
+    int LocalVram(int) { return 0; }
+}
+namespace DeferredRelease {
+    unsigned calls = 0;
+    template<class F> void Enqueue(F fn) { ++calls; fn(); }
+}
+@RETIRE@
 int main() {
     // D3D12 device removal also wakes the event by signalling all fences to UINT64_MAX.
     Context removed; removed.onWake = UINT64_MAX; removed.check(false, 1, 1);
@@ -66,11 +123,79 @@ int main() {
     Context timeout; timeout.timeout = true; timeout.check(false, 1, 1);
     Context noEvent; noEvent.noEvent = true; noEvent.check(false, 0, 0);
     Context failed; failed.armFailed = true; failed.check(false, 0, 1);
+
+    // If no resize was requested, retain the same textures and flow but start fresh neural history.
+    Context c;
+    c.timeout = true;
+    c.ReleaseBackBuffer(17);
+    assert(c.stopped && c.timedOut && c.heldBack);
+    assert(!c.Resume() && c.heldBack && !c.mochizuki->invalidated);
+    c.completed = c.serial;
+    assert(c.Resume() && !c.stopped && !c.timedOut && !c.heldBack);
+    assert(c.Resume() && c.waited == 1 && c.created == c.closed);
+    assert(c.input && c.width == 2560 && c.motion && c.flowFrames == 99);
+    bool stale = c.stableLast || c.lastFlowValid || c.mochizuki->invalidated != 1 ||
+                 c.stabilizer->invalidated != 1 || c.koruma->invalidated != 1;
+    if (stale) std::puts("FAIL: old NR history survived timeout recovery");
+    Context resize;
+    resize.timeout = true;
+    resize.budget = 4000;
+    resize.BeforeResize();
+    assert(resize.resizeMissed && !resize.Resume() && resize.input);
+    resize.completed = resize.serial;
+    assert(resize.Resume() && !resize.input && !resize.width && !resize.resizeMissed);
+    assert(!resize.motion && resize.retired[0] && resize.retiredUntil == resize.serial + 2);
+    assert(resize.mochizuki->invalidated == 1 && resize.stabilizer->invalidated == 1);
+    // The next resize is the first notification after the fence completed.
+    Context retry;
+    retry.timeout = true;
+    retry.budget = 4000;
+    retry.BeforeResize();
+    retry.completed = retry.serial;
+    retry.BeforeResize();
+    assert(!retry.stopped && !retry.resizeMissed && retry.waited == 1 && !retry.input);
+    bool repeated = retry.mochizuki->invalidated != 1 || retry.koruma->invalidated != 1;
+    if (repeated) std::puts("FAIL: repeated history reset on deferred resize");
+
+    // Native DX12 with an upscaler. Disabled NR receives no Frame call to resume a timed-out context.
+    Context disabled, fatal, removedDevice;
+    disabled.TimedOut("pending");
+    fatal.stopped = true;
+    fatal.completed = fatal.serial;
+    removedDevice.TimedOut("pending");
+    removedDevice.completed = UINT64_MAX;
+    assert(!removedDevice.Resume());
+    contexts = { &disabled, &fatal, &removedDevice };
+    for (int i = 0; i < 10000; ++i) ReleaseDisabledPresent();
+    assert(disabled.mochizuki && disabled.heldBack && holdsNetwork && runtimeLoaded);
+    disabled.completed = disabled.serial;
+    pin = false;
+    ReleaseDisabledPresent();
+    assert(disabled.mochizuki);
+    pin = true;
+    State::Instance().currentFeature = false;
+    ReleaseDisabledPresent();
+    assert(disabled.mochizuki);
+    State::Instance().currentFeature = true;
+    Config::Instance()->DlssNrEnabled.enabled = true;
+    ReleaseDisabledPresent();
+    assert(disabled.mochizuki);
+    Config::Instance()->DlssNrEnabled.enabled = false;
+    ReleaseDisabledPresent();
+    assert(fatal.mochizuki && removedDevice.mochizuki && holdsNetwork && runtimeLoaded);
+    contexts = { &disabled };
+    for (int i = 0; i < 10000; ++i) ReleaseDisabledPresent();
+    assert(!disabled.waited && !fatal.waited && !removedDevice.waited);
+    bool pinned = disabled.mochizuki || disabled.heldBack || holdsNetwork || runtimeLoaded ||
+                  DeferredRelease::calls != 1;
+    if (pinned) std::puts("FAIL: completed timeout held disabled NR resources");
+    assert(disabled.Resume());
+    return stale || repeated || pinned;
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / 'test'
     subprocess.run(CXX + ['-no-pie', '-x', 'c++', '-', '-o', str(exe)], check=True, text=True,
-                   input=source.replace('@DONE@', done).replace('@WAIT@', wait))
+                   input=source.replace('@DONE@', done).replace('@WAIT@', wait).replace('@RETIRE@', retire))
     subprocess.run([str(exe)], check=True, timeout=10)
-print('PASS: 9 Present fence states, balanced event lifetime, no extra waits')
+print('PASS: 9 Present fence states, same-size and missed-resize recovery, disabled NR retirement, no added waits')

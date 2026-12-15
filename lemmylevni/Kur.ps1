@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Lemmylevni 2.1.8 — tek kurulum ve bakım menüsü.
+  Lemmylevni 2.1.9 — tek kurulum ve bakım menüsü.
 .DESCRIPTION
   KUR.bat veya KUR.bat -OyunKlasoru 'D:\Oyunlar\Oyun' -Islem Kur
   -Islem Onar modelleri doğrular. -Islem Kaldir kurulum kaydına göre 32 veya 64 bit kaldırmayı seçer.
@@ -128,7 +128,7 @@ function AktifDosya([string]$yol) {
 }
 
 Yaz ''
-Yaz 'Lemmylevni 2.1.8' 'Cyan'
+Yaz 'Lemmylevni 2.1.9' 'Cyan'
 # A command-line folder keeps its original meaning. A double-click shows the single menu.
 if (-not $Islem) {
     $Islem = 'Kur'
@@ -437,7 +437,7 @@ if (Test-Path -LiteralPath $kayit -PathType Leaf) {
     }
 }
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
-$icerik = @("# Lemmylevni 2.1.8 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
+$icerik = @("# Lemmylevni 2.1.9 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" })
 [IO.File]::WriteAllLines($kayit, $icerik, [Text.UTF8Encoding]::new($false))

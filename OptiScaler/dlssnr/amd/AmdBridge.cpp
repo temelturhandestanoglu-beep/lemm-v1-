@@ -28,7 +28,6 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
-#include <unordered_set>
 
 namespace DlssNr::AmdBridge
 {
@@ -50,8 +49,6 @@ bool submissionHookReady = false; // guarded by initMutex
 std::string message = "AMD pre-SR: waiting for an upscaler frame";
 std::mutex messageMutex;
 std::mutex initMutex;
-std::mutex observedMutex;
-std::unordered_set<ID3D12CommandList*> observedLists;
 void Message(const char* s)
 {
     std::lock_guard l(messageMutex);
@@ -198,13 +195,6 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
     // Published before the backend: a capture person protection recorded on one of these lists reads back after this.
     if (b && person)
         person->Submitted(q, n, c);
-    {
-        std::lock_guard guard(observedMutex);
-        if (observedLists.size() > 256)
-            observedLists.clear();
-        for (UINT i = 0; i < n; ++i)
-            observedLists.insert(c[i]);
-    }
     if (b)
         b->Submitted(q, n, c);
 }

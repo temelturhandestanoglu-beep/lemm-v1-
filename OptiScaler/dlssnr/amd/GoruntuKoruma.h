@@ -151,10 +151,18 @@ groupshared float gS[256];
   float y=dot(f,luma),z=dot(e,luma);
   float drift=dot(avgF-avgA,luma),delta=y-z;
   // Do not undo detail that differs from the neighborhood, or overshoot after older guards.
-  float support=uniformity*(1-smoothstep(2./255,7./255,abs(dot(f-a.rgb,luma)-drift)));
+  float detailFloor=2./255;
   float cap=0;
   // A clipped black plateau must not get darker as the actual game ramp rises.
-  if(flags&512)cap=(1-smoothstep(18./255,60./255,min(y,z+18./255)))*5./255;
+  if(flags&512){
+   // Use the 3x3 means for large drifts. Identical neighbours get nearly the same correction even
+   // when the centre carries fine NR detail. The seven-code detail veto and edge gate still apply.
+   float strong=saturate((abs(drift)-12./255)*(255./10));
+   float baseCap=(1-smoothstep(18./255,60./255,min(y,z+18./255)))*5./255;
+   float strongCap=(1-smoothstep(18./255,60./255,min(dot(avgF,luma),dot(avgA,luma)+18./255)))*10./255;
+   cap=lerp(baseCap,strongCap,strong);
+   if(y<60./255)detailFloor+=strong*2./255;
+  }
   if((flags&1024)&&delta>0){
    cap+=smoothstep(155./255,210./255,y)*10./255;
    // Extra headroom only for a coherent loss above 24 codes in bright areas.
@@ -162,6 +170,7 @@ groupshared float gS[256];
    float extra=smoothstep(192./255,224./255,y)*clamp((drift-24./255)*.5,0.,16./255);
    cap=min(26./255,cap+extra);
   }
+  float support=uniformity*(1-smoothstep(detailFloor,7./255,abs(dot(f-a.rgb,luma)-drift)));
   float stepY=sign(delta)*min(min(abs(delta),max(0,sign(delta)*drift-.5/255))*.72,cap)*support;
   float down=min(e.r,min(e.g,e.b)),up=1-max(e.r,max(e.g,e.b));
   float shift=clamp(stepY,-down,up);

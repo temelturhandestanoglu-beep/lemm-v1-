@@ -219,13 +219,13 @@ struct Context
         if (!timedOut || completed == UINT64_MAX || completed < serial)
             return false;
         heldBack.Reset();
-        if (koruma)
-            koruma->Invalidate();
         stopped = timedOut = false;
         // A resize that came while the frame was out still has to drop the old size, or every frame after it waits
         // for a swapchain reset that already happened.
         if (resizeMissed)
             ResetSize();
+        else
+            InvalidateNrHistory(); // The same textures may now contain a different scene. Keep FG's flow warm.
         status = "NR without upscaling: the frame that timed out finished; NR goes on";
         LOG_WARN("{}", status);
         return true;
@@ -247,9 +247,11 @@ struct Context
             LOG_WARN(
                 "NR without upscaling: a resize waits up to 4 s for NR's frame, which holds the game's backbuffer");
         ReleaseBackBuffer();
-        if (stopped && !Resume())
+        if (stopped)
         {
+            // Resume handles this resize once, whether the fence finished already or finishes later.
             resizeMissed = true;
+            Resume();
             return;
         }
         ResetSize();
@@ -281,6 +283,10 @@ struct Context
         }
         width = height = 0;
         format = DXGI_FORMAT_UNKNOWN;
+        InvalidateNrHistory();
+    }
+    void InvalidateNrHistory()
+    {
         if (mochizuki)
             mochizuki->InvalidateHistory();
         if (stabilizer)
@@ -362,6 +368,41 @@ struct Context
         Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &r, D3D12_RESOURCE_STATE_COMMON, nullptr,
                                               IID_PPV_ARGS(&out)));
         return out;
+    }
+    // Bind these views once per resource set. ResetSize retires both guides together,
+    // and composition and flow each use their own heaps.
+    void CreateGuideViews()
+    {
+        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
+        auto clear = clearCpu->GetCPUDescriptorHandleForHeapStart();
+        const auto stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        for (auto r : { motion.Get(), depth.Get() })
+        {
+            D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
+            u.Format = r->GetDesc().Format;
+            u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+            // Distinct descriptors for the two clears, never overwritten while executing.
+            device->CreateUnorderedAccessView(r, nullptr, &u, cpu);
+            device->CreateUnorderedAccessView(r, nullptr, &u, clear);
+            cpu.ptr += stride;
+            clear.ptr += stride;
+        }
+    }
+    void CreateFlowViews()
+    {
+        FlowView(0, input.Get(), format, false);
+        FlowView(1, flowInput.Get(), DXGI_FORMAT_R8G8B8A8_UNORM, true);
+        FlowView(2, flowSparse.Get(), DXGI_FORMAT_R16G16_SINT, false);
+        FlowView(3, depth.Get(), DXGI_FORMAT_R32_FLOAT, false);
+        FlowView(4, motion.Get(), DXGI_FORMAT_R16G16_FLOAT, true);
+        FlowView(5, flowScd.Get(), DXGI_FORMAT_R32_UINT, false);
+        FlowView(6, flowHeld.Get(), DXGI_FORMAT_R32_UINT, true);
+        FlowView(7, flowScd.Get(), DXGI_FORMAT_R32_UINT, true);
+        D3D12_UNORDERED_ACCESS_VIEW_DESC scdView {};
+        scdView.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+        scdView.Format = DXGI_FORMAT_R32_UINT;
+        device->CreateUnorderedAccessView(flowScd.Get(), nullptr, &scdView,
+                                          flowScdClear->GetCPUDescriptorHandleForHeapStart());
     }
     bool FlowReady()
     {
@@ -459,6 +500,7 @@ struct Context
             pd.pRootSignature = flowRoot.Get();
             pd.CS = { b->GetBufferPointer(), b->GetBufferSize() };
             Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&flowDensify)));
+            CreateFlowViews();
             return true;
         }
         catch (...)
@@ -564,19 +606,6 @@ struct Context
             return false;
         auto table = flowHeap->GetGPUDescriptorHandleForHeapStart();
         const auto inc = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        FlowView(0, input.Get(), format, false);
-        FlowView(1, flowInput.Get(), DXGI_FORMAT_R8G8B8A8_UNORM, true);
-        FlowView(2, flowSparse.Get(), DXGI_FORMAT_R16G16_SINT, false);
-        FlowView(3, depth.Get(), DXGI_FORMAT_R32_FLOAT, false);
-        FlowView(4, motion.Get(), DXGI_FORMAT_R16G16_FLOAT, true);
-        FlowView(5, flowScd.Get(), DXGI_FORMAT_R32_UINT, false);
-        FlowView(6, flowHeld.Get(), DXGI_FORMAT_R32_UINT, true);
-        FlowView(7, flowScd.Get(), DXGI_FORMAT_R32_UINT, true);
-        D3D12_UNORDERED_ACCESS_VIEW_DESC scdView {};
-        scdView.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-        scdView.Format = DXGI_FORMAT_R32_UINT;
-        device->CreateUnorderedAccessView(flowScd.Get(), nullptr, &scdView,
-                                          flowScdClear->GetCPUDescriptorHandleForHeapStart());
         ID3D12DescriptorHeap* heaps[] = { flowHeap.Get() };
         cmd->SetDescriptorHeaps(1, heaps);
         // Optical Flow zeroes its vectors for four frames after a scene change it detects, from history bits it keeps
@@ -816,6 +845,7 @@ struct Context
                 output = Texture(format, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             motion = Texture(DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             depth = Texture(DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+            CreateGuideViews();
             if (!stabilizer)
                 stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device.Get());
         }
@@ -842,7 +872,6 @@ struct Context
                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         ID3D12DescriptorHeap* heaps[] = { heap.Get() };
         cmd->SetDescriptorHeaps(1, heaps);
-        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
         auto clear = clearCpu->GetCPUDescriptorHandleForHeapStart();
         for (auto r : { motion.Get(), depth.Get() })
@@ -857,19 +886,12 @@ struct Context
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
                 continue;
             }
-            D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
-            u.Format = r->GetDesc().Format;
-            u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-            // Distinct descriptors for the two clears, never overwritten while executing.
-            device->CreateUnorderedAccessView(r, nullptr, &u, cpu);
-            device->CreateUnorderedAccessView(r, nullptr, &u, clear);
             Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
             float values[4] = { r == depth.Get() ? 0.5f : 0.f, 0, 0, 0 };
             cmd->ClearUnorderedAccessViewFloat(gpu, clear, r, values, 0, nullptr);
             Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
             clear.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-            cpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
             gpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         }
         bool flowValid = false, sceneCut = false, flowJustValid = false, usedF5 = false;
@@ -1993,7 +2015,8 @@ inline void ReleaseDisabledPresent()
     {
         if (!c || !c->mochizuki)
             continue;
-        if (c->stopped || !Dx12Retirement::FrameComplete(c->fence->GetCompletedValue(), c->serial))
+        // No Frame call will resume a disabled network. A completed timeout can retire without waiting.
+        if ((c->stopped && !c->timedOut) || !Dx12Retirement::FrameComplete(c->fence->GetCompletedValue(), c->serial))
         {
             pending = true;
             continue;

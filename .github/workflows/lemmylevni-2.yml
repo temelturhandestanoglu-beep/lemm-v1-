@@ -36,6 +36,12 @@ jobs:
           python3 -B tests/lemmylevni2/nr_fence.py
           python3 -B tests/lemmylevni2/nr_menu218.py
           python3 -B tests/lemmylevni2/menu_pages.py
+      - name: XeSS heap, D3D12 view lifetime and queue submission (2.1.9)
+        run: |
+          set -euo pipefail
+          python3 -B tests/lemmylevni2/xess_heap.py
+          python3 -B tests/lemmylevni2/nr_descriptors.py
+          python3 -B tests/lemmylevni2/bridge_submit.py --bench
       - name: Birim ve kaynak testleri (2.0)
         run: python3 -B tests/lemmylevni2/run.py
       - name: OpenNR 0.7.2 ve F5 2.0.2 + onayli Smooth degisikligi
@@ -295,6 +301,10 @@ jobs:
           git fetch -q --no-tags --depth 1 origin "$original"
           git show "$original":OptiScaler/dlssnr/amd/GoruntuKoruma.h > initial.h
           python -X utf8 -I -B arastirma/renk/sahne/gamut.py initial.h
+          previous=ed962934148018c21f9771b69a51f67b641fc7a6
+          git fetch -q --no-tags --depth 1 origin "$previous"
+          git show "$previous":OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-218.h
+          python -X utf8 -I -B arastirma/renk/sahne/shadow219.py before-218.h
       - name: Olcekleyici, kodlama ve geciken kare birlesimleri
         shell: cmd
         run: cl /nologo /std:c++20 /W4 /WX /O2 /EHsc arastirma\renk\sahne\routes.cpp && routes.exe
@@ -370,19 +380,19 @@ jobs:
         if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.8-lemmylevni -Name Lemmylevni-2.1.8
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.9-lemmylevni -Name Lemmylevni-2.1.9
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.8.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.9.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only'
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.8.zip
+            dist/Lemmylevni-2.1.9.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -407,8 +417,8 @@ jobs:
       ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
       ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
       ONCEKI_SURUM: 2.0.6-lemmylevni
-      YENI_SURUM: 2.1.8-lemmylevni
-      AD: Lemmylevni-2.1.8
+      YENI_SURUM: 2.1.9-lemmylevni
+      AD: Lemmylevni-2.1.9
       LEMMYLEVNI_RUNTIMES: '1'
       LEMMYLEVNI_SCRIPTS_CHANGED: KUR.bat,Kur.ps1,Kaldir.ps1,ONAR.ps1,Setup.ps1,Uninstall_OptiScaler_NR.ps1
     steps:
