@@ -407,20 +407,16 @@ jobs:
     needs: [testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
-    permissions:
-      # GitHub lists private draft models only to tokens with push access. Do not modify any release.
-      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      ONCEKI_ETIKET: lemmylevni-2.0.6
-      ONCEKI_ZIP: Lemmylevni-2.0.6-Tam-Kurulum.zip
-      ONCEKI_SHA: b256e311c39796b1fd44f9000a8c5eb1fa6bacce903dd17fe715ec1a76127398
-      ONCEKI_SURUM: 2.0.6-lemmylevni
+      ONCEKI_ETIKET: lemmylevni-2.1.9
+      ONCEKI_ZIP: Lemmylevni-2.1.9-Tam-Kurulum.zip
+      ONCEKI_SHA: 742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced
+      ONCEKI_SURUM: 2.1.9-lemmylevni
       YENI_SURUM: 2.1.9-lemmylevni
       AD: Lemmylevni-2.1.9
       LEMMYLEVNI_RUNTIMES: '1'
-      LEMMYLEVNI_SCRIPTS_CHANGED: KUR.bat,Kur.ps1,Kaldir.ps1,ONAR.ps1,Setup.ps1,Uninstall_OptiScaler_NR.ps1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -431,30 +427,28 @@ jobs:
         with:
           name: open-runtimes
           path: ${{ runner.temp }}/open-runtimes
-      - name: Onceki tam paketi (2.0.6 Stable Base) REST ile al ve dogrula
+      - name: Yayindaki model paketini indir ve SHA-256 ile dogrula
         shell: bash
         run: |
           set -euo pipefail
-          # GitHub's API now and then answers with something that is not JSON: a few tries before failing.
-          tries() { for n in 1 2 3 4 5; do "$@" && return 0; echo "deneme $n basarisiz, tekrar"; sleep $((n * 10)); done; return 1; }
-          tries bash -c 'gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$ONCEKI_ETIKET\") | .id" > "$RUNNER_TEMP/onceki-id"'
-          id="$(cat "$RUNNER_TEMP/onceki-id")"
-          [[ "$id" =~ ^[0-9]+$ ]]
-          export id
-          tries bash -c 'gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq ".[] | select(.name==\"$ONCEKI_ZIP\") | .id" > "$RUNNER_TEMP/onceki-aid"'
-          aid="$(cat "$RUNNER_TEMP/onceki-aid")"
-          [[ "$aid" =~ ^[0-9]+$ ]]
-          export aid
-          tries bash -c 'gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/onceki.zip" && echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -' 
-          echo "$ONCEKI_SHA *$RUNNER_TEMP/onceki.zip" | sha256sum -c -
-      - name: Tam paketi olustur ve 2.0.6 ile karsilastir
+          cd "$RUNNER_TEMP"
+          for attempt in 1 2 3 4 5; do
+            if gh release download "$ONCEKI_ETIKET" -R "$GITHUB_REPOSITORY" --pattern "$ONCEKI_ZIP" --output onceki.zip --clobber &&
+               echo "$ONCEKI_SHA *onceki.zip" | sha256sum -c -; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
+          exit 1
+      - name: Tam paketi olustur ve 2.1.9 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.0.6 Stable Base ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '## Tam paket: 2.1.9 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
         shell: pwsh
         run: |
