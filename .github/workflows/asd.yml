@@ -12,6 +12,7 @@ on:
       - 'asd/kit_readme.txt'
       - 'asd/auto_readme.txt'
       - 'asd/pair_readme.txt'
+      - 'asd/trio_readme.txt'
       - 'asd/*.cs'
       - 'asd/*.csproj'
 permissions:
@@ -243,5 +244,36 @@ jobs:
         with:
           name: Lemmylevni-ASD-RX9070XT-Test-4
           path: ${{ runner.temp }}/asd/out4/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Q0 - build three-bank reader without cache selection
+        shell: cmd
+        run: call asd\build.cmd trio
+      - name: Q1 - verify all three banks, both registrations and cleanup
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\trio_build.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u "$env:GITHUB_WORKSPACE\asd\trio_test.py"
+      - name: Q2 - check for interrupted registration and retry cleanup
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:RUNNER_TEMP\asd\Kontrol 5 Türkçe\ASD-KURTARMA-5.txt") {
+            Set-Location "$env:RUNNER_TEMP\asd"
+            python -u "$env:GITHUB_WORKSPACE\asd\trio_test.py" cleanup
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Write-Output "K5 FINAL no pending marker"
+      - name: Q3 - three-bank synthetic RX 9070 XT test only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Lemmylevni-ASD-RX9070XT-Test-5
+          path: ${{ runner.temp }}/asd/out5/
           if-no-files-found: error
           retention-days: 14

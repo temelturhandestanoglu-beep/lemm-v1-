@@ -1,4 +1,4 @@
-// Kit 3 consumer (128 graphics PSOs) or the paired Kit 4 consumer (256 PSOs).
+// Kit 3 (128 graphics PSOs), paired Kit 4 (256) or three-bank Kit 5 (384).
 // No knowledge of the manager, selected bank, or registration state at startup.
 // Build as lab.exe, x64, /std:c++20 /MT with Agility SDK 1.621.0.
 #define WIN32_LEAN_AND_MEAN
@@ -14,7 +14,7 @@
 #include <memory>
 #include <string_view>
 #include "states.h"
-#ifdef LAB_PAIR
+#if defined(LAB_PAIR) || defined(LAB_TRIO)
 #include "pair_state.h"
 #endif
 
@@ -108,7 +108,9 @@ static_assert(!Snapshot{0,0,0,0,false}.validStep({1,0,0,0,false}));
 static_assert(!Snapshot{0,0,0,0,true}.validStep({1,1,0,1,true}));
 static_assert(!Snapshot{0,0,0,0,true}.validStep({1,1,0,0,false}));
 
-#ifdef LAB_PAIR
+#ifdef LAB_TRIO
+#include "trio_reader.h"
+#elif defined(LAB_PAIR)
 #include "pair_reader.h"
 #else
 int measure(ID3D12Device* device, ID3D12DeviceStatistics* stats, const Snapshot first) {

@@ -1,4 +1,4 @@
-// Kits 3 and 4. Only this program schedules temporary synthetic registrations.
+// Kits 3–5. Only this program schedules temporary synthetic registrations.
 // Never infer consumption from successful registration or timings alone.
 using System;
 using System.IO;
@@ -132,7 +132,7 @@ internal static partial class Test {
         for(int i=0;i<5;i++) values[i]=UInt32.Parse(rows[0].Groups[1+i].Value);
         return values;
     }
-#if LAB_PAIR
+#if LAB_PAIR && !LAB_TRIO
     // One fresh pair of shaders per arm and group. Slots 1..3 reuse the
     // group's shader programs, so only slot 0 contributes a first-call sample.
     static void ReportPairs(string text) {
@@ -186,7 +186,7 @@ internal static partial class Test {
         if(conflicts!=0) Say("Sayaçlar "+conflicts+" çağrıda tutarsız.");
         Say("İsabet oranı hesaplanmadı. Oyun içi takılma ve FPS ölçülmedi.");
     }
-#else
+#elif !LAB_PAIR
     static bool Complete(long n,long m,long t,long u,bool quality) {
         return quality && n==128 && m==0 && t==0 && u==0;
     }
@@ -231,7 +231,7 @@ internal static partial class Test {
         CheckCancel();
         Empty();
 #if LAB_PAIR
-        Check(side=="A" && component=="default" && idx==0,"Beklenmeyen test hedefi.");
+        Check(side=="A" && component=="default" && idx>=0 && idx<BankCount,"Beklenmeyen test hedefi.");
         string text;
 #endif
         string args=" "+side+" "+component+" "+idx+" "+compiled+" "+Profiles[idx]+(ci?" ci":"");
@@ -243,18 +243,26 @@ internal static partial class Test {
                 return false;
             }
             Check(code==0 && Manager("verify"+args,"K3 VERIFIED")==0,"Dosya eşlemesi doğrulanamadı.");
-            if(ci && component=="default" && idx==0) {
+            if(ci && component=="default" && (idx==0 || KitNumber==5)) {
                 Check(Manager("verify"+args.Replace(" A "," B "),"")==14 &&
-                      Manager("verify"+args.Replace(" default 0 "," default 1 "),"")==14 &&
+                      Manager("verify"+args.Replace(" default "+idx+" "," default "+(1-idx)+" "),"")==14 &&
                       Manager("verify"+args.Replace(" default "," probe "),"")==14 &&
                       Manager("verify"+args,"K3 VERIFIED")==0,"Kayıt eşleştirme kontrolü başarısız.");
                 Note("K3 CI rejected_wrong_path_bank_component=3");
             }
 #if LAB_PAIR
             CheckCancel();
+#if LAB_TRIO
+            Note("K5 TRIAL path=A selected="+idx+" other="+(1-idx)+" uncompiled=2");
+#else
             Note("K4 TRIAL path=A workload=0");
+#endif
             int rc=Exec(@"A\lab.exe",ci?"warp-measure":"measure",out text);
+#if LAB_TRIO
+            Check(rc==0 && text.Contains("KIT ADAPTER warp="+(ci?"1":"0")),"Üçlü ölçüm tamamlanamadı.");
+#else
             Check(rc==0 && text.Contains("KIT ADAPTER warp="+(ci?"1":"0")),"Eşli ölçüm tamamlanamadı.");
+#endif
             if(!ci) Check(text.Contains("KIT ABI family="+Family+" min="+minAbi+" max="+maxAbi),"Sürücü değişti.");
 #else
             if(component=="probe") Measure(side,idx,"named");
@@ -269,7 +277,11 @@ internal static partial class Test {
         } finally { Remove(); }
 #if LAB_PAIR
         CheckCancel();
+#if LAB_TRIO
+        ReportTrio(text,idx);
+#else
         ReportPairs(text);
+#endif
         return true;
 #endif
     }
@@ -299,7 +311,12 @@ internal static partial class Test {
                   UInt64.TryParse(abi.Groups[2].Value,out maxAbi) && minAbi<=maxAbi && maxAbi>0,
                   "Sürücü ABI bilgisi doğrulanamadı.");
         }
-#if LAB_PAIR
+#if LAB_TRIO
+        Say("Aynı derleyiciyle iki sentetik önbellek hazırlanıyor...");
+        Check(MakeFiles(),"Uyumlu iki farklı dosya derlenemedi.");
+        int selected=SelectTrioBank();
+        Say("32 grupta üç farklı hazırlığın ilk çağrıları karşılaştırılıyor...");
+#elif LAB_PAIR
         Say("Tek sentetik önbellek hazırlanıyor...");
         Check(MakeFiles(),"Uyumlu dosya derlenemedi.");
         Say("32 grupta ilk çağrılar karşılaştırılıyor...");
@@ -330,7 +347,9 @@ internal static partial class Test {
                 return 0;
             }
         }
-#if LAB_PAIR
+#if LAB_TRIO
+        if(!Scenario("A","default",selected)) return 2;
+#elif LAB_PAIR
         if(!Scenario("A","default",0)) return 2;
 #else
         if(!Scenario("A","probe",0)) return 2;

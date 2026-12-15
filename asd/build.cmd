@@ -10,6 +10,7 @@ if "%~1"=="kit" goto build_kit
 if "%~1"=="reader" goto build_reader
 if "%~1"=="auto" goto build_auto
 if "%~1"=="pair" goto build_pair
+if "%~1"=="trio" goto build_trio
 set "EXTRA="
 if "%~1"=="p2" set "EXTRA=/DLAB_PHASE2 /I."
 if "%~1"=="p3" set "EXTRA=/DLAB_PHASE3 /DLAB_PROBE"
@@ -39,4 +40,9 @@ exit /b %errorlevel%
 cl /DLAB_PAIR /EHsc /W4 /std:c++20 /MT /utf-8 /O2 /I"1.621.0\build\native\include" "%~dp0auto_reader.cpp" /Fopair-reader.obj /Fe:pair-reader.exe
 if errorlevel 1 exit /b 1
 dumpbin /symbols pair-reader.obj > pair-object.txt
+exit /b %errorlevel%
+:build_trio
+cl /DLAB_TRIO /EHsc /W4 /std:c++20 /MT /utf-8 /O2 /I"1.621.0\build\native\include" "%~dp0auto_reader.cpp" /Fotrio-reader.obj /Fe:trio-reader.exe
+if errorlevel 1 exit /b 1
+dumpbin /symbols trio-reader.obj > trio-object.txt
 exit /b %errorlevel%

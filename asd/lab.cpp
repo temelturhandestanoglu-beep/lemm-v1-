@@ -356,6 +356,7 @@ int main(int argc, char** argv) {
 #ifdef LAB_PHASE5
         if (argc == 3 && !std::strcmp(argv[1], "pair-in")) return write_pair_bank(0,argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "pair-out")) return write_pair_bank(1,argv[2]);
+        if (argc == 3 && !std::strcmp(argv[1], "trio-reference")) return write_pair_bank(2,argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "o-ref")) return d_reference(argv[2],false,true,OMode::capture);
         if (argc == 3 && !std::strcmp(argv[1], "o-rt10")) return d_reference(argv[2],false,true,OMode::rt10);
         if (argc == 3 && !std::strcmp(argv[1], "o-scan")) return d_reference(argv[2],false,true,OMode::scan);

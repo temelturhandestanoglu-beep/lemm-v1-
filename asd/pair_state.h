@@ -1,10 +1,15 @@
 #pragma once
 #include "states.h"
 
-// Each of the 32 matched pairs gets two distinct VS/PS programs. The
-// root, layout and four fixed-function permutations are identical in both arms.
+// Each group has distinct VS/PS programs in each bank. The root, layout
+// and four fixed-function permutations are identical across banks.
 inline void make_paired(Case& out, unsigned index, unsigned slot, ID3D12Device* device) {
-    if (index>=64 || slot>=4) throw std::runtime_error("paired index");
+#if defined(LAB_TRIO) || defined(LAB_PHASE5)
+    constexpr unsigned limit=96;
+#else
+    constexpr unsigned limit=64;
+#endif
+    if (index>=limit || slot>=4) throw std::runtime_error("paired index");
     constexpr unsigned states[]{0,5,10,15};
     make_state(out,static_cast<int>(index%8),states[slot],device);
     const std::string suffix="6_ext"+std::to_string(index)+".bin";

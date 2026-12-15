@@ -71,8 +71,8 @@ def build_inputs(revision):
     print('K4 INPUT distinct_dxil=128 roots=4 overlap_with_previous=0')
 
 
-def verify(name,arm):
-    # Independent content and permutation check. For both arms all four
+def verify(name,arm,bank=BANK,label="K4"):
+    # Independent content and permutation check. For each bank all four
     # state tuples in pair_state.h must occur exactly once per shader pair.
     statement = """
     SELECT vs.Bytecode,ps.Bytecode,r.value,fmt.RTFormat0,p.SampleDesc_Count,
@@ -91,16 +91,16 @@ def verify(name,arm):
     db = name+'.sodb'
     wanted = Counter()
     for i in range(32*arm,32*arm+32):
-        vs,ps = [(BANK/f'shaders/{stage}6_ext{i}.bin').read_bytes() for stage in ('vs','ps')]
-        root = (BANK/ROOTS[i%4]).read_bytes()
+        vs,ps = [(bank/f'shaders/{stage}6_ext{i}.bin').read_bytes() for stage in ('vs','ps')]
+        root = (bank/ROOTS[i%4]).read_bytes()
         for v in ((28,1,0,0,0,0),(10,1,1,0,0,0),(28,4,0,40,1,1),(10,4,1,40,1,1)):
             wanted[vs,ps,root,*v]+=1
-    require(len(wanted)==128 and Counter(rows(db,statement))==wanted,'K4 projection')
+    require(len(wanted)==128 and Counter(rows(db,statement))==wanted,label+' projection')
     require(rows(db,'SELECT count(*) FROM shader_bytecode')==[(64,)] and
             rows(db,'SELECT count(*) FROM root_signatures')==[(4,)] and
             rows(db,'PRAGMA quick_check')==[('ok',)] and not rows(db,'PRAGMA foreign_key_check'),
-            'K4 SODB inventory')
-    print(f'K4 ORACLE arm={arm} states=128 pairs=32 variants=4 sha256={digest(Path(db))}')
+            label+' SODB inventory')
+    print(f'{label} ORACLE arm={arm} states=128 pairs=32 variants=4 sha256={digest(Path(db))}')
 
 
 def prepare():
@@ -119,37 +119,45 @@ def prepare():
     require(digest(BANK/'128.sodb')==digest(Path('paired-0.sodb')),'K4 SODB copy')
 
 
-def package(revision):
-    shutil.copyfile('pair-reader.exe',DATA/'lab.exe')
-    shutil.copyfile('auto-manager.exe',DATA/'manager.exe')
-    hashes = [digest(DATA/name) for name in FILES]
+def package(revision,*,trio=False,out=OUT,files=FILES):
+    data = out/'Veri'
+    label = 'K5' if trio else 'K4'
+    prefix = 'trio' if trio else 'pair'
+    count = 200 if trio else 135
+    flags = ['/define:LAB_PAIR']
+    sources = [SOURCE/'auto_launcher.cs',SOURCE/'auto_flow.cs']
+    if trio:
+        flags = ['/define:LAB_PAIR;LAB_TRIO']
+        sources.append(SOURCE/'trio_flow.cs')
+    shutil.copyfile(prefix+'-reader.exe',data/'lab.exe')
+    shutil.copyfile('auto-manager.exe',data/'manager.exe')
+    hashes = [digest(data/name) for name in files]
     def literals(items):
         return ','.join('"'+s+'"' for s in items)
-    manifest = Path('PairManifest.cs')
+    manifest = Path(prefix.title()+'Manifest.cs')
     manifest.write_text(
         'internal static class KitManifest {\n'
         f'    public const string Revision = "{revision}";\n'
-        '    public static readonly string[] Files = {'+literals(FILES)+'};\n'
+        '    public static readonly string[] Files = {'+literals(files)+'};\n'
         '    public static readonly string[] Digests = {'+literals(hashes)+'};\n'
         '}\n',encoding='ascii')
     csc = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-    launcher = OUT/'TEST-BASLAT.exe'
-    subprocess.run([str(csc),'/nologo','/platform:x64','/optimize+','/define:LAB_PAIR','/codepage:65001',
+    launcher = out/'TEST-BASLAT.exe'
+    subprocess.run([str(csc),'/nologo','/platform:x64','/optimize+',*flags,'/codepage:65001',
                     '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',
-                    '/out:'+str(launcher),str(manifest),str(SOURCE/'auto_launcher.cs'),
-                    str(SOURCE/'auto_flow.cs')],check=True)
-    info = (SOURCE/'pair_readme.txt').read_text(encoding='utf-8-sig')
-    (OUT/'OKU.txt').write_bytes(info.replace('\n','\r\n').encode('utf-8-sig'))
-    contents = {p for p in OUT.rglob('*') if p.is_file()}
-    require(len(FILES)==len(set(FILES))==135 and len(contents)==137 and
-            contents=={DATA/name for name in FILES}|{launcher,OUT/'OKU.txt'} and
-            hashes==[digest(DATA/name) for name in FILES],'K4 payload')
-    for exe in (launcher,DATA/'lab.exe',DATA/'manager.exe'):
+                    '/out:'+str(launcher),str(manifest),*map(str,sources)],check=True)
+    info = (SOURCE/(prefix+'_readme.txt')).read_text(encoding='utf-8-sig')
+    (out/'OKU.txt').write_bytes(info.replace('\n','\r\n').encode('utf-8-sig'))
+    contents = {p for p in out.rglob('*') if p.is_file()}
+    require(len(files)==len(set(files))==count and len(contents)==count+2 and
+            contents=={data/name for name in files}|{launcher,out/'OKU.txt'} and
+            hashes==[digest(data/name) for name in files],label+' payload')
+    for exe in (launcher,data/'lab.exe',data/'manager.exe'):
         image = exe.read_bytes()
         offset = int.from_bytes(image[60:64],'little')
-        require(image[:2]==b'MZ' and image[offset:offset+6]==b'PE\x00\x00\x64\x86','K4 not x64')
-        print(f'K4 EXE {exe.name} sha256={digest(exe)}')
-    print(f'K4 BUILT revision={revision} files=137 manifest_sha256={digest(manifest)}')
+        require(image[:2]==b'MZ' and image[offset:offset+6]==b'PE\x00\x00\x64\x86',label+' not x64')
+        print(f'{label} EXE {exe.name} sha256={digest(exe)}')
+    print(f'{label} BUILT revision={revision} files={count+2} manifest_sha256={digest(manifest)}')
 
 
 if __name__=='__main__':

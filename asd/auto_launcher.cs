@@ -25,7 +25,9 @@ internal static partial class Test {
     static bool ci;
     static ulong minAbi, maxAbi, compiled;
     static int bank;
-#if LAB_PAIR
+#if LAB_TRIO
+    const int KitNumber=5, BankCount=2, FileCount=200;
+#elif LAB_PAIR
     const int KitNumber=4, BankCount=1, FileCount=135;
 #else
     const int KitNumber=3, BankCount=3, FileCount=65;
@@ -163,7 +165,12 @@ internal static partial class Test {
         Note("KIT EXEC " + program + " " + args);
         using (Process p = new Process()) {
             p.StartInfo = new ProcessStartInfo(Local(program), args) {
+#if LAB_TRIO
+                // All three workloads read the same shader folder, independent of registration.
+                WorkingDirectory = program.EndsWith("lab.exe",StringComparison.Ordinal) ? Local("b0") : work, UseShellExecute = false, CreateNoWindow = true,
+#else
                 WorkingDirectory = program.EndsWith("lab.exe",StringComparison.Ordinal) ? Local("b"+bank) : work, UseShellExecute = false, CreateNoWindow = true,
+#endif
                 RedirectStandardOutput = true, RedirectStandardError = true
             };
             var watch = Stopwatch.StartNew();
@@ -219,6 +226,10 @@ internal static partial class Test {
             Field(text,"Engine Version")!="1.0.0.0" ||
             !File.Exists(Local(outFile)) || new FileInfo(Local(outFile)).Length < 4096) return false;
         if(!Regex.IsMatch(profile,@"^[0-9]{1,5}(\.[0-9]{1,5}){3}$")) return false;
+#if LAB_TRIO
+        if(!Regex.IsMatch(version,@"^[0-9]{1,5}(\.[0-9]{1,5}){3}$") || abi==0) return false;
+        CompilerVersions[bank]=version;
+#endif
         Profiles[bank]=profile;
         compiled=abi;
         Note("KIT PSDB size=" + new FileInfo(Local(outFile)).Length + " sha256=" + Hash(Local(outFile)));
@@ -233,6 +244,9 @@ internal static partial class Test {
             if (!Compile(option,128)) return false;
         }
         bank=0;
+#if LAB_TRIO
+        if(!ComparableOutputs()) return false;
+#endif
         return true;
     }
     static bool MakeFiles() {
@@ -263,7 +277,12 @@ internal static partial class Test {
     static int Start(string[] args) {
         bool only=args.Length==1 && args[0]=="--temizle";
         simulated=args.Length==1 && args[0]=="--ci-journal";
+#if LAB_TRIO
+        swap=args.Length==1 && args[0]=="--ci-swap";
+        ci=args.Length==1 && (args[0]=="--ci-warp" || simulated || swap)
+#else
         ci=args.Length==1 && (args[0]=="--ci-warp" || simulated)
+#endif
            && Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"
            && Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")=="github-hosted"
            && Environment.GetEnvironmentVariable("GITHUB_REF")=="refs/heads/arastirma/asd";
@@ -281,7 +300,11 @@ internal static partial class Test {
             } else {
                 if(!ci) {
                     Console.WriteLine("RX 9070 XT   /   Otomatik shader önbelleği testi "+KitNumber);
-#if LAB_PAIR
+#if LAB_TRIO
+                    Console.WriteLine("İki dosya derlenir. Yalnızca rastgele seçilen dosya geçici olarak kaydedilir.");
+                    Console.WriteLine("Üçüncü grup önceden derlenmez. Tek süreçte 32 üçlü karşılaştırma yapılır.");
+                    Console.WriteLine("Sürücü önbelleği temizlenmez. İlk çalıştırmanın sonucunu sakla.");
+#elif LAB_PAIR
                     Console.WriteLine("Tek süreçte 32 eşli karşılaştırma yapılır. İlk çalıştırmanın sonucunu sakla.");
                     Console.WriteLine("Sürücü önbelleği temizlenmez. Tekrar denersen önceki çalıştırma süreleri etkileyebilir.");
 #endif
