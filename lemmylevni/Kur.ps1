@@ -226,18 +226,25 @@ $yedeklendi = $false
 
 function Kopyala([string]$kaynak, [string]$goreli) {
     $hedef = Join-Path $oyun $goreli
+    $ozet = Sha256 $kaynak
     if (Test-Path -LiteralPath $hedef -PathType Leaf) {
-        # Kayıtlı dosyalar işlem sonunda eski kayıttan birleştirilir. Kullanıcıya ait aynı dosyayı üstlenme.
-        if ((Sha256 $hedef) -eq (Sha256 $kaynak)) { return }
+        # Aynı dosya önceden kullanıcıya aitse onu üstlenme.
+        if ((Sha256 $hedef) -eq $ozet) {
+            if ($onceki.ContainsKey($goreli)) { $ozetler[$goreli] = $ozet }
+            return
+        }
         $y = Join-Path $yedek $goreli
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $y))
         Copy-Item -LiteralPath $hedef -Destination $y -Force
+        # Modun önceki sürümünü sakla ama kaldırmada oyuna geri koyma.
+        if ($onceki.ContainsKey($goreli)) { $guncellemeler.Add("$yedekAdi|$goreli") }
         $script:yedeklendi = $true
     }
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
     try { Copy-Item -LiteralPath $kaynak -Destination $hedef -Force }
     catch [IO.IOException] { Hata "$goreli yazılamadı: $($_.Exception.Message). Oyunu tamamen kapatıp tekrar deneyin." }
     $kurulanlar.Add($goreli)
+    $ozetler[$goreli] = $ozet
 }
 function KlasorKopyala([string]$kaynak, [string]$goreliHedef) {
     if (-not (Test-Path -LiteralPath $kaynak -PathType Container)) { return }
@@ -390,8 +397,28 @@ if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
     }
 }
 
-Kopyala (Join-Path $paket "x86\$kopru") $kopru
 $h = 'OptiScaler64'
+# Kayıt, önceki kurulumların kaydıyla birleşir: KALDIR ilk kurulumun yedeğini ve INI'yi kimin oluşturduğunu bilmeli.
+$kayit = Join-Path $oyun "$h\Lemmylevni-kurulum.txt"
+$yedekler = [System.Collections.Generic.List[string]]::new()
+$iniBizim = $false
+$onceki = @{}
+$ozetler = @{}
+$guncellemeler = [System.Collections.Generic.List[string]]::new()
+$yedekAdi = Split-Path -Leaf $yedek
+if (Test-Path -LiteralPath $kayit -PathType Leaf) {
+    foreach ($s in [IO.File]::ReadAllLines($kayit)) {
+        if ($s -like 'yedek=?*') { $yedekler.Add($s.Substring(6)) }
+        elseif ($s -eq 'ini=yeni') { $iniBizim = $true }
+        elseif ($s -like 'dosya=?*') {
+            $onceki[$s.Substring(6)] = $true
+            $kurulanlar.Add($s.Substring(6))
+        }
+        elseif ($s -like 'guncelleme=?*') { $guncellemeler.Add($s.Substring(11)) }
+        elseif ($s -match '^ozet=([a-f0-9]{64}) \*(.+)$') { $ozetler[$Matches[2]] = $Matches[1] }
+    }
+}
+Kopyala (Join-Path $paket "x86\$kopru") $kopru
 Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
 Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
 KlasorKopyala (Join-Path $paket 'OptiScaler') "$h\OptiScaler"
@@ -425,21 +452,15 @@ if ($yeniIni) {
 $secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })
 IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
 
-# Kayıt, önceki kurulumların kaydıyla birleşir: KALDIR ilk kurulumun yedeğini ve INI'yi kimin oluşturduğunu bilmeli.
-$kayit = Join-Path $oyun "$h\Lemmylevni-kurulum.txt"
-$yedekler = [System.Collections.Generic.List[string]]::new()
-$iniBizim = $yeniIni
-if (Test-Path -LiteralPath $kayit -PathType Leaf) {
-    foreach ($s in [IO.File]::ReadAllLines($kayit)) {
-        if ($s -like 'yedek=?*') { $yedekler.Add($s.Substring(6)) }
-        elseif ($s -eq 'ini=yeni') { $iniBizim = $true }
-        elseif ($s -like 'dosya=?*') { $kurulanlar.Add($s.Substring(6)) }
-    }
-}
+# INI değişebilen bir ayar dosyasıdır. Sahipliği ini=yeni ile izlenir.
+$iniBizim = $iniBizim -or $yeniIni
+$ozetler.Remove("$h\OptiScaler.ini")
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
 $icerik = @("# Lemmylevni 2.1.10 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
-          ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" })
+          ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" }) +
+          ($guncellemeler | Sort-Object -Unique | ForEach-Object { "guncelleme=$_" }) +
+          ($ozetler.Keys | Sort-Object | ForEach-Object { "ozet=$($ozetler[$_]) *$_" })
 [IO.File]::WriteAllLines($kayit, $icerik, [Text.UTF8Encoding]::new($false))
 
 Yaz ''

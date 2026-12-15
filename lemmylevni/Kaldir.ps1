@@ -18,6 +18,14 @@ $satirlar = [IO.File]::ReadAllLines($kayit)
 $yedekAdlari = @($satirlar | Where-Object { $_ -like 'yedek=?*' } | ForEach-Object { $_.Substring(6) } | Sort-Object -Descending)
 $iniDurumu = ($satirlar | Where-Object { $_ -like 'ini=*' } | Select-Object -First 1) -replace '^ini=', ''
 $dosyalar = @($satirlar | Where-Object { $_ -like 'dosya=*' } | ForEach-Object { $_.Substring(6) })
+# Bilinen mod güncellemeleri yalnızca yedek olarak tutulur. Eski kayıtların yedekleri aynen geri yüklenir.
+$guncellemeler = @{}
+$ozetler = @{}
+$degisenler = @{}
+foreach ($s in $satirlar) {
+    if ($s -like 'guncelleme=?*') { $guncellemeler[$s.Substring(11)] = $true }
+    elseif ($s -match '^ozet=([a-f0-9]{64}) \*(.+)$') { $ozetler[$Matches[2]] = $Matches[1] }
+}
 # Validate the complete record before touching a file. Only the 32-bit proxy and our host tree belong here.
 function Kontrol([string]$d) {
     if ($d -notmatch '^(?:(?:dxgi|d3d9|opengl32)\.dll|OptiScaler64\\.+)$' -or
@@ -53,6 +61,11 @@ foreach ($d in $dosyalar) {
     if ($d -ieq 'OptiScaler64\OptiScaler.ini' -and $iniDurumu -ne 'yeni') { continue }
     $yol = Join-Path $oyun $d
     if (Test-Path -LiteralPath $yol -PathType Leaf) {
+        if ($ozetler.ContainsKey($d) -and (Get-FileHash -LiteralPath $yol -Algorithm SHA256).Hash -ne $ozetler[$d]) {
+            $degisenler[$d] = $true
+            Yaz "Kurulumdan sonra değişmiş, korundu: $d" 'Yellow'
+            continue
+        }
         try { Remove-Item -LiteralPath $yol -Force; $silinen++ }
         catch { Hata "$d silinemedi: $($_.Exception.Message). Oyunu kapatıp tekrar deneyin." }
     }
@@ -63,6 +76,7 @@ foreach ($yedekAdi in $yedekAdlari) {
     if (Test-Path -LiteralPath $yedek -PathType Container) {
         Get-ChildItem -LiteralPath $yedek -Recurse -File | ForEach-Object {
             $goreli = $_.FullName.Substring($yedek.Length).TrimStart('\', '/')
+            if ($guncellemeler.ContainsKey("$yedekAdi|$goreli") -or $degisenler.ContainsKey($goreli)) { return }
             $hedef = Join-Path $oyun $goreli
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
             Copy-Item -LiteralPath $_.FullName -Destination $hedef -Force

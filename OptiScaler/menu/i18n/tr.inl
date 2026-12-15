@@ -1317,7 +1317,7 @@
 { "Save Settings and restart the game for Enable and Pattern changes to apply", "Etkinleştir ve Desen değişikliklerinin uygulanması için Ayarları kaydet'e basıp oyunu yeniden başlatın" },
 { "Save Settings and restart the game: XeFG keeps the low latency output it started with", "Ayarları kaydet'e basıp oyunu yeniden başlatın: XeFG, başladığı düşük gecikme çıkışını korur" },
 { "Save Settings and restart to apply the changes", "Değişiklikleri uygulamak için Ayarları kaydet'e basıp yeniden başlatın" },
-{ "Save Settings keeps it for the next start.", "Ayarları kaydet, bunu bir sonraki başlatma için saklar." },
+{ "Save Settings keeps it for the next start.", "Değişiklikleri korumak için ayarları kaydedin. Bazı ayarlar oyun yeniden başlayınca uygulanır." },
 { "Scale", "Ölçek" },
 { "Scale Depth to fix DLSS RR", "DLSS RR'yi düzeltmek için derinliği ölçekle" },
 { "Scales the graft weight, so the handover can be applied partially.\n1.000 is the full graft and 0.000 is inert.", "Ayrıntı aktarımının gücünü ayarlar. 1,000 tam etki, 0,000 etkisizdir." },

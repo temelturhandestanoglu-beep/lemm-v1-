@@ -33,11 +33,14 @@ program = r'''
 #include <cstring>
 #include <deque>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <strings.h>
 #include "MenuLocale.h"
+#define _strnicmp strncasecmp
 namespace MenuLocale {
 namespace Tables {
 struct Entry { const char *key; const char *text; };
@@ -47,6 +50,7 @@ static constexpr const char* keys[] = {
 static constexpr Entry turkish[] = {
 #include "tr.inl"
 };
+bool Has(const char* code) { return std::strcmp(code,"tr") == 0; }
 size_t KeyCount() { return std::size(keys); }
 const char* Key(size_t i) { return keys[i]; }
 const Entry* Find(const char* code, size_t& count) {
@@ -61,14 +65,33 @@ scanner = cut(cpp, 'template <typename Out>', 'struct Item')
 program = program.replace('bool TranslationIsSafe(', scanner + 'bool TranslationIsSafe(', 1)
 program += cut(cpp, 'struct Item', 'std::string FontsFolder()').replace(
     'ankerl::unordered_dense::map', 'std::unordered_map')
+program += cut(cpp, 'enum class Script', 'struct FontFile')
+program += cut(cpp, 'const LanguageRow* FindRow(', '} // namespace')
+program += cut(cpp, 'const char* MatchLanguage(', 'const char* DetectSystemLanguage()')
+program += r"""
+const char* DetectSystemLanguage() { return "tr"; }
+bool EnsureFonts(ImFontAtlas*, const LanguageRow&) { return true; }
+"""
+program += cut(cpp, 'void Request(', 'const char* ActiveCode()')
 program += cut(cpp, 'const char* ActiveCode()', '} // namespace MenuLocale')
 program += r'''
 }
 int main() {
     using namespace MenuLocale;
-    const auto* en = BuildTable("en");
-    const auto* tr = BuildTable("tr");
-    active = tr;
+    const auto select = [](const char* language) {
+        Request(language);
+        ApplyPending(nullptr);
+        return active.load();
+    };
+    const auto* en = select("en");
+    const auto* tr = select("tr");
+    const char* original = Label("Reduce bright edge halos");
+    for (int i = 0; i < 128; ++i) {
+        assert(select(("unknown-" + std::to_string(i)).c_str()) == en);
+        assert(select(i % 2 ? "auto" : "tr-TR") == tr);
+        assert(Label("Reduce bright edge halos") == original);
+        assert(std::string(Text("Frame Reuse mode")) != "Frame Reuse mode");
+    }
     const auto check = [](const auto& entries) {
         for (const auto& [key, translated] : entries) {
             assert(TranslationIsSafe(key, translated));
@@ -94,15 +117,23 @@ int main() {
     assert(StatusText("running at 1920x1080, preset A") == "çalışıyor, 1920x1080, ön ayar A");
     assert(StatusText("mochizuki: unknown error 0x21") == "mochizuki: unknown error 0x21");
     assert(StatusText("D:/games/%s/frames") == "D:/games/%s/frames");
+    const std::string stall = "Turned off: the GPU held one NR job for 3.2 s";
+    const std::string warning = ", the warning before a freeze that can lock the PC. Turn NR on again to retry. "
+                                "AmdStallStandDownMs=0 turns this check off.";
+    const auto shortNote = StatusText(stall + warning);
+    assert(shortNote.starts_with("NR kapatıldı.") && shortNote.find("3.2 s.") != std::string::npos);
+    assert(shortNote.find("AmdStallStandDownMs=0") != std::string::npos);
+    const auto over = StatusText(stall + "; VRAM was over budget (15.4/14.9 GB)" + warning);
+    assert(over.find("3.2 s. Ekran belleği sınırı aşıldı (15.4/14.9 GB).") != std::string::npos);
+    assert(StatusText(stall) == stall);
     active = en;
+    assert(StatusText(stall + warning) == stall + warning);
     assert(StatusText(stats) == stats && StatusText(status) == status);
     assert(std::string(Text("Shadows")) == "Shadows");
     assert(std::string(Label("Shadows##x")) == "Shadows###Shadows##x");
     active = nullptr;
-    delete en;
-    delete tr;
     std::cout << "PASS " << std::size(Tables::turkish) << " base and " << std::size(extra)
-              << " extra Turkish display strings, IDs, formats, runtime statuses and English fallback\n";
+              << " extra Turkish display strings, IDs, formats, runtime statuses and 256 language switches\n";
 }
 '''
 with tempfile.TemporaryDirectory() as d:

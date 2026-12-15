@@ -1,0 +1,139 @@
+// Drive the real frame admission and return-to-NR logic with mock textures and a successful fence.
+
+#include <memory>
+#include <cstdint>
+#include <cstdio>
+#include <mutex>
+#include <string>
+using UINT = unsigned;
+namespace DlssNr::AmdBridge
+{
+bool trip;
+bool StandDownIfTripped() { return trip; }
+std::string StandDownNote() { return "hold"; }
+} // namespace DlssNr::AmdBridge
+namespace AmdPreSr
+{
+struct GoruntuKoruma
+{
+    explicit GoruntuKoruma(int) {}
+    void Idle() {}
+    void Invalidate() {}
+};
+struct ResidualStabilizer
+{
+    explicit ResidualStabilizer(int) {}
+    void Invalidate() {}
+};
+} // namespace AmdPreSr
+constexpr int DXGI_FORMAT_B8G8R8A8_UNORM = 2, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET = 1, D3D12_RESOURCE_FLAG_NONE = 0,
+              D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS = 2, DXGI_FORMAT_R16G16_FLOAT = 3, DXGI_FORMAT_R32_FLOAT = 4;
+#define LOG_WARN(...) ((void) 0)
+using DXGI_FORMAT = int;
+constexpr int DXGI_FORMAT_R8G8B8A8_UNORM = 1, DXGI_FORMAT_R10G10B10A2_UNORM = 10,
+              DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709 = 1;
+struct State
+{
+    struct
+    {
+        int dxgiColorSpace = 1;
+    } outputColorSpace;
+    static State& Instance()
+    {
+        static State s;
+        return s;
+    }
+};
+@FORMATS@
+struct Desc
+{
+    unsigned Width = 1920, Height = 1080;
+    int Format = 1, Flags = 0;
+    Desc GetDesc() const { return *this; }
+};
+struct Item
+{
+    void Reset() {}
+    int Get() { return 1; }
+};
+struct Network
+{
+    int invalidations = 0;
+    void InvalidateHistory() { ++invalidations; }
+};
+struct Context
+{
+    std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(1);
+    std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(1);
+    std::unique_ptr<Network> mochizuki = std::make_unique<Network>();
+    Item device, heldBack, retired[2];
+    bool stopped = false, lastFlowValid = true, stableLast = true, lastNeural = true, formatReported = false;
+    int serial = 0, retiredUntil = 0, input = 1, output = 1, motion = 1, depth = 1, format = 1, foveationGrid = 0;
+    unsigned width = 1920, height = 1080;
+    std::string status;
+    bool Resume() { return true; }
+    bool WaitForFrame() { return true; }
+    void TimedOut(const char*) {}
+    void MeterBegin() {}
+
+    int Texture(int, int) { return 1; }
+    void CreateGuideViews() {}
+    bool frame(Desc* back, bool neural = true, bool guides = false)
+    {
+@PRE@
+        const bool sceneCut = false, flowJustValid = false, gridChanged = false;
+@HISTORY@
+        stableLast = neural;
+        return neural;
+    }
+};
+std::mutex mutex;
+Context* context;
+@GETTER@
+int main()
+{
+    int stale = 0, wrongResume = 0, falsePositive = 0, repeated = 0;
+    for (int k = 0; k < 10000; ++k)
+        for (int scenario = 0; scenario < 9; ++scenario)
+        {
+            Context c;
+            context = &c;
+            Desc b;
+            if (scenario == 2)
+                b.Format = c.format = DXGI_FORMAT_R10G10B10A2_UNORM;
+            State::Instance().outputColorSpace.dxgiColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+            c.frame(&b);
+            DlssNr::AmdBridge::trip = (scenario == 0 || scenario == 5);
+            if (scenario == 1)
+                b.Format = 100;
+            if (scenario == 2)
+                State::Instance().outputColorSpace.dxgiColorSpace = 2;
+            if (scenario == 3)
+                b.Width = 1280 + k % 240;
+            if (scenario == 4)
+                b.Height = 720 + k % 90;
+            if (scenario == 6)
+                b.Format = 2;
+            if (scenario == 8)
+            {
+                b.Format = 2;
+                c.input = 0;
+                c.stableLast = false;
+            }
+            const bool output = c.frame(&b, true, scenario == 5);
+            stale += int(output != LastFrameModified());
+            DlssNr::AmdBridge::trip = false;
+            State::Instance().outputColorSpace.dxgiColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+            b = {};
+            b.Format = c.format;
+            c.frame(&b);
+            wrongResume += int(c.mochizuki->invalidations == 0 && scenario != 7);
+            falsePositive += int(c.mochizuki->invalidations != 0 && scenario == 7);
+            c.frame(&b);
+            repeated += int(c.mochizuki->invalidations > 1);
+        }
+    printf("90000 checks: stale LastFrameModified=%d, missed return NR reset=%d, false resets for normal=%d, repeated "
+           "resets=%d\n",
+           stale, wrongResume, falsePositive, repeated);
+    return stale + wrongResume + falsePositive + repeated ? 1 : 0;
+}

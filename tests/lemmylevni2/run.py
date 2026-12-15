@@ -37,7 +37,27 @@ def cut(text, start, end):
 
 
 MOCHI = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
+PRESENT = 'OptiScaler/dlssnr/amd/PresentExperimental.h'
 EXTRACTS = {
+    'present_skip.cpp.in': {
+        '@FORMATS@': (PRESENT, 'inline bool SdrBackBuffer(', 'inline const char* UnsupportedNote('),
+        '@PRE@': (PRESENT, '        if (stopped && !Resume())', '        if (neural && !mochizuki && !runtimeLoaded'),
+        '@HISTORY@': (PRESENT, '        if (mochizuki && (sceneCut ||', '        AmdPreSr::Frame f {};'),
+        '@GETTER@': (PRESENT, 'inline bool LastFrameModified()', 'inline void BeforeResize()'),
+    },
+    'ffx_lifetime.cpp.in': {
+        '@ALLOCATE@': ('OptiScaler/inputs/FfxApi_Dx12.cpp', '    NVSDK_NGX_Parameter* params = nullptr;',
+                       '    ffxCreateContextDescUpscale ccd'),
+        '@RELEASE@': ('OptiScaler/inputs/FfxApi_Dx12.cpp', '    bool upscalerContext =', '    if (upscalerContext &&'),
+    },
+    'optional_inputs.cpp.in': {
+        '@DX_BIAS@': ('OptiScaler/inputs/FfxApi_Dx12.cpp', 'params->Set(NVSDK_NGX_Parameter_ExposureTexture, dispatchDesc->exposure.resource);',
+                      '    params->Set(NVSDK_NGX_Parameter_Color, dispatchDesc->color.resource);'),
+        '@DX_MASKS@': ('OptiScaler/inputs/FfxApi_Dx12.cpp', 'params->Set("FSR.viewSpaceToMetersFactor"',
+                       '    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDesc->sharpness);'),
+        '@VK_MASKS@': ('OptiScaler/inputs/XeSS_Vulkan.cpp', '    if (pExecParams->exposureScaleTexture.image',
+                       '    if (pExecParams->colorTexture.image'),
+    },
     'nr_disabled.cpp.in': {
         '@DONE@': ('OptiScaler/upscalers/Dx12Retirement.h', 'inline bool FrameComplete(', '} // namespace Dx12Retirement'),
         '@RELEASE@': ('OptiScaler/dlssnr/amd/PresentExperimental.h', '    bool ReleaseNetwork(',

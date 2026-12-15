@@ -791,6 +791,14 @@ struct Context
         if (stopped && !Resume())
             return false;
         lastFlowValid = false;
+        // RenderResource can succeed without a write. Do not report the preceding frame as modified,
+        // and restart NR history once when the next usable frame arrives. Leave FG motion alone.
+        const auto skipped = [this]()
+        {
+            stableLast = false;
+            lastNeural = false;
+            return false;
+        };
         // One job the GPU held for seconds switches NR off, as on the upscaler path: Enable NR turns it on again.
         // Frame generation's guides are still made from this frame.
         if (neural && DlssNr::AmdBridge::StandDownIfTripped())
@@ -800,7 +808,7 @@ struct Context
             {
                 if (koruma)
                     koruma->Invalidate();
-                return false;
+                return skipped();
             }
             neural = false;
         }
@@ -829,7 +837,7 @@ struct Context
             koruma->Idle();
             formatReported = true;
             status = "NR without upscaling: unsupported backbuffer format";
-            return false;
+            return skipped();
         }
         if (!input)
         {
@@ -837,7 +845,7 @@ struct Context
             {
                 koruma->Idle();
                 status = "NR without upscaling: BGRA backbuffer cannot be a render target";
-                return false;
+                return skipped();
             }
             width = (UINT) desc.Width;
             height = desc.Height;
@@ -857,7 +865,7 @@ struct Context
         {
             koruma->Idle();
             status = "NR without upscaling: output size changed; waiting for swapchain reset";
-            return false;
+            return skipped();
         }
         if (neural && !mochizuki && !runtimeLoaded &&
             DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)

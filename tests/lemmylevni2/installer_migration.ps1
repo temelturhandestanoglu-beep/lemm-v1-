@@ -9,7 +9,7 @@ if ($errList.Count) { throw $errList[0] }
 # Exercise the actual x86 migration functions without starting the interactive installer.
 foreach ($fn in $ast.FindAll({param($n)
     $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-    $n.Name -in @('MotorSec', 'IniOku', 'IniYaz', 'AktifDosya')
+    $n.Name -in @('MotorSec', 'IniOku', 'IniYaz', 'AktifDosya', 'Sha256', 'Kopyala')
 }, $true)) { . ([scriptblock]::Create($fn.Extent.Text)) }
 $Motor = 'koru'
 $exe = (Get-Process -Id $PID).Path
@@ -62,6 +62,38 @@ try {
             (IniOku $ini 'XeFG' 'InterpolationCount') -ne '3')) { throw "x64 FG changed for $old" }
         Write-Host "PASS migration $old -> $expected"
     }
+
+    # Exercise the x86 copy and removal scripts with tiny stand-ins. One backup
+    # contains both a user file and a replaced mod file; only the former returns.
+    $oyun = Join-Path $temp 'upgrade'
+    $yedekAdi = 'Lemmylevni-yedek-20261216-011000-001'
+    $yedek = Join-Path $oyun $yedekAdi
+    $kurulanlar = [System.Collections.Generic.List[string]]::new()
+    $guncellemeler = [System.Collections.Generic.List[string]]::new()
+    $onceki = @{ 'd3d9.dll' = $true }
+    $ozetler = @{}
+    Put 'upgrade/d3d9.dll' 'old mod'
+    Put 'upgrade/dxgi.dll' 'before mod'
+    Put 'upgrade/opengl32.dll' 'other mod'
+    foreach ($dll in 'd3d9.dll','dxgi.dll','opengl32.dll') {
+        Kopyala (Join-Path $inputDir 'OptiScaler.dll') $dll
+    }
+    Put 'upgrade/opengl32.dll' 'user edit'
+    $lines = @('ini=korundu', "yedek=$yedekAdi") +
+        ($kurulanlar | ForEach-Object { "dosya=$_" }) +
+        ($guncellemeler | ForEach-Object { "guncelleme=$_" }) +
+        ($ozetler.Keys | ForEach-Object { "ozet=$($ozetler[$_]) *$_" })
+    Put 'upgrade/OptiScaler64/Lemmylevni-kurulum.txt' ($lines -join [Environment]::NewLine)
+    $remove = Join-Path $root 'lemmylevni/Kaldir.ps1'
+    $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $remove -OyunKlasoru $oyun -Sessiz
+    if ($LASTEXITCODE -ne 0) { throw ($output -join "`n") }
+    if ((Test-Path -LiteralPath (Join-Path $oyun 'd3d9.dll')) -or
+        [IO.File]::ReadAllText((Join-Path $oyun 'dxgi.dll')) -ne 'before mod' -or
+        [IO.File]::ReadAllText((Join-Path $oyun 'opengl32.dll')) -ne 'user edit' -or
+        [IO.File]::ReadAllText((Join-Path $yedek 'd3d9.dll')) -ne 'old mod') {
+        throw 'x86 upgrade removal left a stale proxy or lost user data'
+    }
+    Write-Host 'PASS x86 upgrade removal, user changes and backup retention'
 } finally {
     if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
 }

@@ -43,6 +43,7 @@ CustomOptional<uint32_t> LegacyFlowEngine{1},MochizukiPreprocessExposure{1};
 };
 int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
 namespace LemmyHud213{std::atomic<uint64_t> session{};}
+namespace MenuLocale { std::string StatusText(std::string_view note) { return std::string(note); } }
 namespace DlssNr {
 namespace Backend { enum class Kind { Off, Mochizuki }; Kind ActiveKindFromConfig() { return Kind::Mochizuki; } }
 namespace AmdBridge{std::string StandDownNote(){return "";}}
@@ -190,3 +191,44 @@ with tempfile.TemporaryDirectory() as tmp:
                     '-fno-sanitize-recover=all', '-I', str(nr), '-x', 'c++', '-', '-o', str(test)],
                    input=driver, text=True, check=True)
     subprocess.run([str(test)], check=True)
+
+# Use the actual options here: the edit counters above cannot distinguish an unset value from a saved default.
+header = (nr.parent / 'Config.h').read_text(encoding='utf-8')
+reset = r'''
+#include <cassert>
+#include <cstdint>
+#include <optional>
+#include <string>
+''' + header[header.index('enum HasDefaultValue'):header.index('constexpr inline int UnboundKey')] + 'struct Config {\n'
+reset += header[header.index('CustomOptional<bool> NrPersonPartition'):header.index('CustomOptional<int> AmdGraphicsUnsafe')]
+reset += '};\n' + menu[menu.index('template <class... Option> static void Unset'):menu.index('static uint32_t MochizukiNetwork(')]
+reset += menu[menu.index('static void ResetMochizuki('):menu.index('// Beside the runtime')] + r'''
+int main() {
+    Config c;
+    c.LemmyGuardHalo = c.LemmyDither = c.LemmyGuardTemporal = true;
+    c.LemmyAdaptiveBlack = c.LemmyLightColour = true;
+    c.LemmyToneFidelity = c.LemmyColourFidelity = c.LemmyHudGuard = 0.8f;
+    c.NrFoveation = 4;
+    c.MochizukiContinuity = c.MochizukiFrameReuse = true;
+    c.LegacyFlowEngine = 1u;
+    c.AmdGraphicsWait = 3;
+    c.MochizukiPlacement = "after";
+    c.MochizukiAco = c.MochizukiRdna2Int8 = false;
+    for (int i = 0; i < 2; ++i) {
+        ResetMochizuki(&c);
+        assert(!c.LemmyGuardHalo && !c.LemmyDither && !c.LemmyGuardTemporal);
+        assert(!c.LemmyAdaptiveBlack && !c.LemmyLightColour && !c.NrFoveation);
+        assert(!c.LemmyToneFidelity && !c.LemmyColourFidelity && !c.LemmyHudGuard);
+        assert(!c.MochizukiContinuity.value_or_default() && !c.MochizukiFrameReuse.value_or_default());
+        assert(c.LegacyFlowEngine == 1u && c.AmdGraphicsWait == 3);
+        assert(!c.MochizukiPlacement && !c.MochizukiAco && !c.MochizukiRdna2Int8);
+    }
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    exe = pathlib.Path(tmp) / 'nr-reset'
+    subprocess.run(['g++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=undefined',
+                    '-fno-sanitize-recover=all', '-I', str(nr), '-I', str(nr.parent), '-x', 'c++', '-', '-o', str(exe)],
+                   input=reset, text=True, check=True)
+    subprocess.run([str(exe)], check=True)
+print('PASS NR page reset, repeated reset and unrelated settings')

@@ -265,21 +265,21 @@ xess_result_t hk_xessVKExecute(xess_context_handle_t hContext, VkCommandBuffer c
     }
 
     if (pExecParams->exposureScaleTexture.image != nullptr)
-    {
         CreateNVRes(&pExecParams->exposureScaleTexture, &expNVRes[index]);
-        params->Set(NVSDK_NGX_Parameter_ExposureTexture, &expNVRes[index]);
-    }
+    params->Set(NVSDK_NGX_Parameter_ExposureTexture,
+                pExecParams->exposureScaleTexture.image ? &expNVRes[index] : nullptr);
 
+    // Never leave the preceding frame's resource view in a reused parameter table.
+    NVSDK_NGX_Resource_VK* mask = nullptr;
     if (pExecParams->responsivePixelMaskTexture.image != nullptr)
     {
-        CreateNVRes(&pExecParams->responsivePixelMaskTexture, &biasNVRes[index]);
-
-        if (feature_version { XeSSProxy::Version().major, XeSSProxy::Version().minor, XeSSProxy::Version().patch } <
-            feature_version { 2, 0, 1 })
-            params->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, &biasNVRes[index]);
-        else
-            params->Set("FSR.reactive", &biasNVRes[index]);
+        mask = &biasNVRes[index];
+        CreateNVRes(&pExecParams->responsivePixelMaskTexture, mask);
     }
+    const bool legacyMask = mask && feature_version { XeSSProxy::Version().major, XeSSProxy::Version().minor,
+                                                      XeSSProxy::Version().patch } < feature_version { 2, 0, 1 };
+    params->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, legacyMask ? mask : nullptr);
+    params->Set("FSR.reactive", legacyMask ? nullptr : mask);
 
     if (pExecParams->colorTexture.image == nullptr)
     {

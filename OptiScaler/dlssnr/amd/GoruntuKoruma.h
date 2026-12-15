@@ -178,6 +178,7 @@ groupshared float gS[256];
  if(id.x>=w||id.y>=h)return;
  float4 a=answer.Load(int3(id.xy,0));float3 f=frame.Load(int3(id.xy,0)).rgb;
  float3 lf=S2L(f),la=S2L(a.rgb),res=la;
+ float hudMix=0;
  if(flags&1){
   float3 Lf=Lab(lf),La=Lab(la);
   float2 b=(float2(id.xy)+.5)/blockSize-.5;int2 b0=int2(floor(b));float2 tt=b-b0;
@@ -204,7 +205,8 @@ groupshared float gS[256];
   float wide=m;
   if(!(flags&8)&&!Changed(id.xy))[unroll]for(int j=-1;j<=1;++j)[unroll]for(int i=-1;i<=1;++i)
    wide=max(wide,maskIn.Load(int3(clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1)),0)));
-  res=lerp(res,lf,hud*smoothstep(.5,1,wide));
+  hudMix=hud*smoothstep(.5,1,wide);
+  res=lerp(res,lf,hudMix);
   previousW[id.xy]=float4(f,1);
  }
  float3 e=L2S(res);
@@ -319,7 +321,8 @@ groupshared float gS[256];
     int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
     still=still&&!Changed(q);
    }
-   if(still)e+=.85*clamp(historyIn.Load(int3(id.xy,0)).rgb-e,-4./255,4./255);
+   // Once a HUD pixel is fully protected, do not reintroduce the previous NR colour.
+   if(still&&hudMix<1.)e+=.85*clamp(historyIn.Load(int3(id.xy,0)).rgb-e,-4./255,4./255);
   }
   historyOut[id.xy]=float4(e,1);
  }

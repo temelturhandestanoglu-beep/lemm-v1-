@@ -199,3 +199,77 @@ with tempfile.TemporaryDirectory() as tmp:
                    input=source.replace('@DONE@', done).replace('@WAIT@', wait).replace('@RETIRE@', retire))
     subprocess.run([str(exe)], check=True, timeout=10)
 print('PASS: 9 Present fence states, same-size and missed-resize recovery, disabled NR retirement, no added waits')
+
+# Invalid timing data is not a frame cost. A failed read must not affect the next sample.
+src = (root / 'gpu_time/GpuTime_Dx12.cpp').read_text(encoding='utf-8')
+begin = src.index('std::optional<double> GpuTime_Dx12::ReadGpuTime')
+read = src[begin:src.index('\n}',begin)+2]
+source = r"""
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <optional>
+#define LOG_WARN(...) ((void) 0)
+#define FAILED(x) ((x)<0)
+#define SUCCEEDED(x) ((x)>=0)
+using UINT64=uint64_t;
+struct D3D12_RANGE { size_t begin,end; };
+struct ID3D12CommandQueue {
+    int fail=0;
+    UINT64 freq=1000000;
+    int GetTimestampFrequency(UINT64* f) { *f=freq; return fail; }
+};
+struct Buffer {
+    int fail=0,mapped=0,unmapped=0;
+    UINT64 ticks[6]{ 0,0,100,4100,0,0 };
+    int Map(unsigned,D3D12_RANGE*,void** dst){
+        if (fail) return fail;
+        *dst=ticks;
+        ++mapped;
+        return 0;
+    }
+    void Unmap(unsigned,D3D12_RANGE*) { ++unmapped; }
+};
+struct GpuTime_Dx12 {
+    static constexpr int QUERY_BUFFER_COUNT = 3;
+    int _currentFrameIndex=0;
+    bool _init=true;
+    int* _queryHeap=&_currentFrameIndex;
+    Buffer b;
+    Buffer* _readbackBuffer=&b;
+    std::array<bool,3> _trigger{false,true,false};
+    std::optional<double> ReadGpuTime(ID3D12CommandQueue* commandQueue);
+};
+@READ@
+int main(){
+    unsigned reported=0,unbalanced=0,stale=0;
+    for(int j=0;j<10000;++j){
+        GpuTime_Dx12 t;
+        ID3D12CommandQueue q;
+        switch (j%5) {
+            case 0: break;
+            case 1: t.b.fail=-1; break;
+            case 2: q.fail=-1; break;
+            case 3: q.freq=0; break;
+            case 4: t.b.ticks[3]=9; break;
+        }
+        auto ms=t.ReadGpuTime(&q);
+        if (j%5==0 && (!ms || *ms!=4.)) return 2;
+        if (j%5 && ms) ++reported;
+        if (t.b.mapped!=t.b.unmapped) ++unbalanced;
+        if (t._trigger[1]) ++stale;
+        t.b.fail = q.fail = 0;
+        q.freq = 1000000;
+        t.b.ticks[3] = 4100;
+        if (t.ReadGpuTime(&q)) ++stale;
+        t._trigger[1] = true;
+        if (t.ReadGpuTime(&q) != 4.0) return 3;
+    }
+    std::printf("10000 reads: invalid samples accepted=%u, unbalanced maps=%u, stale=%u\n",reported,unbalanced,stale);
+    return (reported||unbalanced||stale) ? 1 : 0;
+}
+""".replace('@READ@',read)
+with tempfile.TemporaryDirectory() as d:
+    exe = Path(d) / 'gpu_time'
+    subprocess.run(CXX + ['-no-pie', '-Werror', '-x', 'c++', '-', '-o', str(exe)], input=source, text=True, check=True)
+    subprocess.run([str(exe)], check=True)

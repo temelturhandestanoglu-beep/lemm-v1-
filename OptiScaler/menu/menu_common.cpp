@@ -2304,7 +2304,7 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
             {
                 ImGuiToast toast { ImGuiToastType::Warning, 8000 };
                 toast.setTitle("DLSS Neural Rendering turned off");
-                toast.setContent("%s", note.c_str());
+                toast.setContent("%s", MenuLocale::StatusText(note).c_str());
                 ImGui::InsertNotification(toast);
             }
             shownStandDown = std::move(note);

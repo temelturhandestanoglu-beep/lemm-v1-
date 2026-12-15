@@ -641,6 +641,9 @@ static void ResetMochizuki(Config* c)
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+    Unset(c->MochizukiAco, c->MochizukiRdna2Int8, c->MochizukiPlacement, c->NrFoveation, c->LemmyGuardHalo,
+          c->LemmyToneFidelity, c->LemmyColourFidelity, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal,
+          c->LemmyAdaptiveBlack, c->LemmyLightColour);
     UnsetPerson(c);
     // Unset, it would fall back to MochizukiTemporal; its default is on.
     c->MochizukiContinuity = false;
@@ -809,7 +812,7 @@ void RenderBasicMenu(Config* config)
         config->DlssNrEnabled = enabled;
     if (!enabled)
         if (const auto note = DlssNr::AmdBridge::StandDownNote(); !note.empty())
-            ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", note.c_str());
+            ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", MenuLocale::StatusText(note).c_str());
     bool present = config->DlssNrPresent.value_or_default();
     if (ImGui::Checkbox("NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present))
         config->DlssNrPresent = present;
@@ -883,7 +886,7 @@ void RenderMenu(Config* config, float menuResScale)
             if (const auto note = DlssNr::AmdBridge::StandDownNote(); !note.empty())
             {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, .45f, .35f, 1.f));
-                ImGui::TextWrapped("%s", note.c_str());
+                ImGui::TextWrapped("%s", MenuLocale::StatusText(note).c_str());
                 ImGui::PopStyleColor();
             }
         bool present = config->DlssNrPresent.value_or_default();

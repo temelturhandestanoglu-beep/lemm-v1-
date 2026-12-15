@@ -1,0 +1,65 @@
+// Count the tables owned by FFX contexts, including ones released before first dispatch.
+#include <cassert>
+#include <cstdio>
+#include <unordered_map>
+#include <unordered_set>
+using ffxContext = unsigned;
+constexpr int NVSDK_NGX_Result_Success = 0, FFX_API_RETURN_ERROR_RUNTIME_ERROR = 1;
+struct NVSDK_NGX_Parameter
+{
+    bool active = false;
+};
+std::unordered_map<ffxContext, NVSDK_NGX_Parameter*> _nvParams, _contexts;
+std::unordered_set<ffxContext> _initParams;
+std::unordered_set<NVSDK_NGX_Parameter*> live;
+unsigned released;
+int NVSDK_NGX_D3D12_GetCapabilityParameters(NVSDK_NGX_Parameter** p)
+{
+    *p = new NVSDK_NGX_Parameter;
+    assert(live.insert(*p).second);
+    return 0;
+}
+int NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Parameter* p)
+{
+    assert(live.contains(p) && p->active);
+    p->active = false;
+    ++released;
+    return 0;
+}
+int NVSDK_NGX_D3D12_DestroyParameters(NVSDK_NGX_Parameter* p)
+{
+    assert(live.erase(p) && !p->active);
+    delete p;
+    return 0;
+}
+int create(ffxContext* context)
+{
+@ALLOCATE@
+    _initParams.insert(*context);
+    return 0;
+}
+bool destroy(ffxContext* context)
+{
+@RELEASE@
+    return upscalerContext;
+}
+int main()
+{
+    ffxContext active = 1, unused = 2, foreign = 3;
+    for (unsigned i = 0; i < 10000; ++i)
+    {
+        assert(create(&active) == 0 && create(&unused) == 0);
+        _contexts[active] = _nvParams.at(active);
+        _contexts[active]->active = true;
+        assert(!destroy(&foreign));
+        assert(destroy(&unused) && !destroy(&unused));
+        assert(live.contains(_contexts.at(active)));
+        assert(destroy(&active) && !destroy(&active));
+        assert(_contexts.empty() && _nvParams.empty() && _initParams.empty());
+    }
+    std::printf("FFX DX12: 20000 contexts, released features=%u, outstanding tables=%zu\n", released, live.size());
+    bool ok = released == 10000 && live.empty();
+    for (auto* p : live)
+        delete p;
+    return ok ? 0 : 1;
+}

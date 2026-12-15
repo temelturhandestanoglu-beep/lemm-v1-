@@ -15,6 +15,7 @@
 #include <cstring>
 #include <deque>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -165,9 +166,9 @@ std::atomic<bool> pending { false };
 std::atomic<bool> fontMissing { false };
 std::vector<std::string> loadedFonts;
 
-const Table* BuildTable(const char* code)
+std::unique_ptr<const Table> BuildTable(const char* code)
 {
-    auto table = new Table();
+    auto table = std::make_unique<Table>();
     table->code = code;
     // Labels generated from MochizukiRenoKeys.inc and runtime messages are outside the menu
     // extractor. Register English IDs in every locale, exactly as for the extracted table below.
@@ -176,7 +177,7 @@ const Table* BuildTable(const char* code)
     };
     table->items.reserve(Tables::KeyCount() + std::size(runtime));
 
-    const auto add = [table](const char* key, const char* text)
+    const auto add = [&table](const char* key, const char* text)
     {
         std::string& label = table->labels.emplace_back(text);
         label += "###";
@@ -305,6 +306,22 @@ const LanguageRow* FindRow(std::string_view code)
     return nullptr;
 }
 
+// Text and Label can still point into a previously active language on another thread.
+// Keep one immutable table per supported language, regardless of how often the player switches.
+const Table* CachedTable(std::string_view code)
+{
+    static std::mutex cacheMutex;
+    static std::unique_ptr<const Table> cache[std::size(kRows)];
+    const auto* row = FindRow(code);
+    if (row == nullptr)
+        row = &kRows[0]; // English
+    std::scoped_lock lock(cacheMutex);
+    auto& entry = cache[row - kRows];
+    if (!entry)
+        entry = BuildTable(row->info.code);
+    return entry.get();
+}
+
 bool EqualsNoCase(std::string_view a, std::string_view b)
 {
     return a.size() == b.size() && _strnicmp(a.data(), b.data(), a.size()) == 0;
@@ -415,7 +432,7 @@ void ApplyPending(ImFontAtlas* atlas)
 
     const Table* current = active.load();
     if (current == nullptr || current->code != code)
-        active = BuildTable(code); // Other threads may be reading the old one, it stays.
+        active = CachedTable(code);
 }
 
 const char* ActiveCode()
@@ -536,6 +553,18 @@ std::string StatusText(std::string_view english)
         if (const size_t at = out.find(from); at != std::string::npos)
             out.replace(at, from.size(), to);
     };
+    constexpr std::string_view stall = "Turned off: the GPU held one NR job for ";
+    constexpr std::string_view warning =
+        ", the warning before a freeze that can lock the PC. Turn NR on again to retry. "
+        "AmdStallStandDownMs=0 turns this check off.";
+    if (english.starts_with(stall) && english.ends_with(warning))
+    {
+        replace(stall, "NR kapatıldı. Ekran kartındaki işlemin süresi ");
+        replace("; VRAM was over budget (", ". Ekran belleği sınırı aşıldı (");
+        replace(warning, ". Bu durum bilgisayarı kilitleyebilir. Tekrar denemek için NR’yi açın. "
+                         "AmdStallStandDownMs=0 bu denetimi kapatır.");
+        return out;
+    }
     if (english.starts_with("NR without upscaling"))
     {
         const size_t at = english.find(": ");

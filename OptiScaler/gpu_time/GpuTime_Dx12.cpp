@@ -87,40 +87,23 @@ std::optional<double> GpuTime_Dx12::ReadGpuTime(ID3D12CommandQueue* commandQueue
     if (!_trigger[previousFrameIndex])
         return elapsedTimeMs;
 
-    UINT64* timestampData {};
-
-    // Tell it which timestamps we will be reading
-    D3D12_RANGE readRange = { previousFrameIndex * 2 * sizeof(UINT64), (previousFrameIndex * 2 + 2) * sizeof(UINT64) };
-    _readbackBuffer->Map(0, &readRange, reinterpret_cast<void**>(&timestampData));
-
-    // CPU doesn't write anything
-    D3D12_RANGE writeRange = { 0, 0 };
-
-    if (timestampData != nullptr)
-    {
-        // Get the GPU timestamp frequency (ticks per second)
-        UINT64 gpuFrequency;
-        commandQueue->GetTimestampFrequency(&gpuFrequency);
-
-        // Calculate elapsed time in milliseconds
-        UINT64 startTime = timestampData[previousFrameIndex * 2];
-        UINT64 endTime = timestampData[previousFrameIndex * 2 + 1];
-
-        if (endTime < startTime)
-        {
-            _readbackBuffer->Unmap(0, &writeRange);
-            return elapsedTimeMs;
-        }
-
-        elapsedTimeMs = (endTime - startTime) / static_cast<double>(gpuFrequency) * 1000.0;
-    }
-    else
-    {
-        LOG_WARN("timestampData is null!");
-    }
-
-    _readbackBuffer->Unmap(0, &writeRange);
     _trigger[previousFrameIndex] = false;
 
+    // A failed map must not be unmapped. A failed clock query provides no usable sample.
+    UINT64* timestampData {};
+    D3D12_RANGE readRange = { previousFrameIndex * 2 * sizeof(UINT64), (previousFrameIndex * 2 + 2) * sizeof(UINT64) };
+    if (FAILED(_readbackBuffer->Map(0, &readRange, reinterpret_cast<void**>(&timestampData))))
+        return elapsedTimeMs;
+
+    D3D12_RANGE writeRange = { 0, 0 };
+    if (timestampData && commandQueue)
+    {
+        const UINT64 startTime = timestampData[previousFrameIndex * 2];
+        const UINT64 endTime = timestampData[previousFrameIndex * 2 + 1];
+        UINT64 gpuFrequency = 0;
+        if (endTime >= startTime && SUCCEEDED(commandQueue->GetTimestampFrequency(&gpuFrequency)) && gpuFrequency)
+            elapsedTimeMs = (endTime - startTime) / static_cast<double>(gpuFrequency) * 1000.0;
+    }
+    _readbackBuffer->Unmap(0, &writeRange);
     return elapsedTimeMs;
 }

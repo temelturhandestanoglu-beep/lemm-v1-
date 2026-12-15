@@ -357,7 +357,14 @@ ffxReturnCode_t ffxDestroyContext_Dx12(ffxContext* context, const ffxAllocationC
         NVSDK_NGX_D3D12_ReleaseFeature(_contexts[*context]);
 
     _contexts.erase(*context);
-    _nvParams.erase(*context);
+    // GetCapabilityParameters transfers one table to us, even if no feature was dispatched.
+    if (auto it = _nvParams.find(*context); it != _nvParams.end())
+    {
+        auto* params = it->second;
+        _nvParams.erase(it);
+        if (params)
+            NVSDK_NGX_D3D12_DestroyParameters(params);
+    }
     _initParams.erase(*context);
 
     if (upscalerContext && !Config::Instance()->EnableHotSwapping.value_or_default())
@@ -738,9 +745,15 @@ ffxReturnCode_t ffxDispatch_Dx12(ffxContext* context, ffxDispatchDescHeader* des
     params->Set(NVSDK_NGX_Parameter_Depth, dispatchDesc->depth.resource);
     params->Set(NVSDK_NGX_Parameter_ExposureTexture, dispatchDesc->exposure.resource);
 
-    if (dispatchDesc->reactive.description.width >= dispatchDesc->renderSize.width &&
-        dispatchDesc->reactive.description.height >= dispatchDesc->renderSize.height)
-        params->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, dispatchDesc->reactive.resource);
+    // This table persists across frames. Clear both reactive aliases when the mask disappears or becomes too small.
+    const auto mask = [&](const auto& m)
+    {
+        const bool fits = m.description.width >= dispatchDesc->renderSize.width &&
+                          m.description.height >= dispatchDesc->renderSize.height;
+        return fits ? m.resource : nullptr;
+    };
+    auto* reactive = mask(dispatchDesc->reactive);
+    params->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, reactive);
 
     params->Set(NVSDK_NGX_Parameter_Color, dispatchDesc->color.resource);
     params->Set(NVSDK_NGX_Parameter_MotionVectors, dispatchDesc->motionVectors.resource);
@@ -751,13 +764,8 @@ ffxReturnCode_t ffxDispatch_Dx12(ffxContext* context, ffxDispatchDescHeader* des
     params->Set("FSR.frameTimeDelta", dispatchDesc->frameTimeDelta);
     params->Set("FSR.viewSpaceToMetersFactor", dispatchDesc->viewSpaceToMetersFactor);
 
-    if (dispatchDesc->transparencyAndComposition.description.width >= dispatchDesc->renderSize.width &&
-        dispatchDesc->transparencyAndComposition.description.height >= dispatchDesc->renderSize.height)
-        params->Set("FSR.transparencyAndComposition", dispatchDesc->transparencyAndComposition.resource);
-
-    if (dispatchDesc->reactive.description.width >= dispatchDesc->renderSize.width &&
-        dispatchDesc->reactive.description.height >= dispatchDesc->renderSize.height)
-        params->Set("FSR.reactive", dispatchDesc->reactive.resource);
+    params->Set("FSR.transparencyAndComposition", mask(dispatchDesc->transparencyAndComposition));
+    params->Set("FSR.reactive", reactive);
 
     params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDesc->sharpness);
     params->Set("FSR.upscaleSize.width", dispatchDesc->upscaleSize.width);

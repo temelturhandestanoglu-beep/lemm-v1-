@@ -180,6 +180,29 @@ def check_helmet(tmp, exe, mode):
         print('PASS helmet', mode, i, 'mean excess', added.mean(), 'to', actual.mean(), flush=True)
 
 
+def check_hud_history(tmp, exe):
+    # A moving background builds the HUD mask. The fixed stripe starts with a bright NR edit.
+    # After full protection, temporal filtering must not add any of that edit back.
+    h, w, frames = 25, 40, 12
+    for i in range(frames):
+        frame = np.full((h, w, 4), 255, 'u1')
+        frame[..., :3] = 135 if i % 2 else 65
+        frame[:, 17:, :3] = 205 if i % 2 else 225
+        frame[8:19, 23:32, :3] = 22
+        frame[10:17, 27, :3] = 194
+        nr = frame.copy()
+        nr[10:17, 27, :3] = 254
+        (tmp / f'cikis-{i:03d}.f16').unlink(missing_ok=True)
+        frame.tofile(tmp / f'giris-{i:03d}.rgba')
+        nr.tofile(tmp / f'nr-{i:03d}.rgba')
+    subprocess.run([exe, tmp, str(w), str(h), str(frames), '0', '0', '1', '0', str(SDR | 2)],
+                   cwd=tmp, check=True, timeout=180)
+    for i in range(8, frames):
+        out = np.fromfile(tmp / f'cikis-{i:03d}.f16', '<f2').reshape(h, w, 4)
+        np.testing.assert_allclose(out[13, 27, :3].astype('f') * 255, 194, atol=.25, rtol=0)
+    print('PASS protected HUD with temporal history and halo guard', flush=True)
+
+
 if __name__ == '__main__':
     with TemporaryDirectory() as folder:
         temp = Path(folder)
@@ -191,3 +214,4 @@ if __name__ == '__main__':
             check(temp, runner, flag)
         for flag in (FP16, SDR):
             check_helmet(temp, runner, flag)
+        check_hud_history(temp, runner)

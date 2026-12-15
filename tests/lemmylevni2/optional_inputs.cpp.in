@@ -1,0 +1,123 @@
+// Run the dispatch setters with persistent maps, just as when a game reuses an upscaler context.
+// The resources are opaque tokens. No GPU or vendor runtime is involved.
+#include <compare>
+#include <cstdio>
+#include <string_view>
+#include <cassert>
+
+constexpr auto NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask = "bias";
+constexpr auto NVSDK_NGX_Parameter_ExposureTexture = "exposure";
+struct Params
+{
+    void *bias {}, *reactive {}, *exposure {}, *composition {};
+    void Set(std::string_view name, float) { assert(name == "FSR.viewSpaceToMetersFactor"); }
+    void Set(std::string_view name, void* p)
+    {
+        if (name == "bias")
+            bias = p;
+        else if (name == "FSR.reactive")
+            reactive = p;
+        else if (name == "FSR.transparencyAndComposition")
+            composition = p;
+        else if (name == "exposure")
+            exposure = p;
+        else
+            assert(false);
+    }
+};
+struct Size
+{
+    unsigned width, height;
+};
+struct Mask
+{
+    void* resource;
+    Size description;
+};
+struct Dispatch
+{
+    Size renderSize;
+    Mask transparencyAndComposition, reactive, exposure {};
+    float viewSpaceToMetersFactor {};
+};
+void ffx(Params* params, const Dispatch* dispatchDesc)
+{
+@DX_BIAS@
+@DX_MASKS@
+}
+Mask sample(unsigned kind, void* p, Size s)
+{
+    switch (kind)
+    {
+    case 0:
+        return { p, s };
+    case 1:
+        return { p, { s.width + 16, s.height + 32 } };
+    case 2:
+        return { nullptr, {} };
+    case 3:
+        return { p, { s.width - 1, s.height } };
+    case 4:
+        return { p, { s.width, s.height - 1 } };
+    default:
+        return { nullptr, s };
+    }
+}
+
+struct feature_version
+{
+    int major, minor, patch;
+    auto operator<=>(const feature_version&) const = default;
+};
+namespace XeSSProxy
+{
+feature_version version {};
+auto Version() { return version; }
+} // namespace XeSSProxy
+struct Image
+{
+    void* image;
+};
+using NVSDK_NGX_Resource_VK = Image;
+Image expNVRes[3], biasNVRes[3];
+struct Inputs
+{
+    Image exposureScaleTexture, responsivePixelMaskTexture;
+};
+void CreateNVRes(const Image* src, Image* dst) { *dst = *src; }
+void xess(Params* params, const Inputs* pExecParams, unsigned index)
+{
+@VK_MASKS@
+}
+
+int main()
+{
+    Params dx[2] {}, vk[2] {};
+    int tokens[2][2][2] {};
+    unsigned wrongT = 0, wrongR = 0, wrongB = 0, wrongExposure = 0, wrongMask = 0;
+    for (unsigned i = 0; i < 72000; ++i)
+    {
+        unsigned ctx = i % 2, n = i / 2, t = n % 6, r = (n / 6) % 6;
+        Size size { 1707, (n % 2) ? 727u : 961u };
+        int* p = tokens[ctx][n % 2];
+        Dispatch d { size, sample(t, p, size), sample(r, p + 1, size) };
+        ffx(&dx[ctx], &d);
+        wrongT += dx[ctx].composition != (t < 2 ? p : nullptr);
+        wrongR += dx[ctx].reactive != (r < 2 ? p + 1 : nullptr);
+        wrongB += dx[ctx].bias != dx[ctx].reactive || dx[ctx].bias != (r < 2 ? p + 1 : nullptr);
+
+        const bool legacy = (n / 4) % 2 == 0;
+        XeSSProxy::version = { 2, 0, legacy ? 0 : 1 };
+        Inputs in { { n % 2 ? p : nullptr }, { n % 4 < 2 ? p + 1 : nullptr } };
+        const unsigned index = i % 3;
+        xess(&vk[ctx], &in, index);
+        auto* e = in.exposureScaleTexture.image ? &expNVRes[index] : nullptr;
+        auto* m = in.responsivePixelMaskTexture.image ? &biasNVRes[index] : nullptr;
+        wrongExposure += vk[ctx].exposure != e || (e && e->image != p);
+        wrongMask += vk[ctx].bias != (legacy ? m : nullptr) || vk[ctx].reactive != (legacy ? nullptr : m) ||
+                     (m && m->image != p + 1);
+    }
+    std::printf("72000 calls per path, incorrect DX composition/reactive/bias %u/%u/%u, VK exposure/mask %u/%u\n",
+                wrongT, wrongR, wrongB, wrongExposure, wrongMask);
+    return wrongT || wrongR || wrongB || wrongExposure || wrongMask;
+}
