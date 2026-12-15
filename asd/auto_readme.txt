@@ -8,8 +8,8 @@ takılmalar ölçülmez. Lemmylevni’nin kurulu olması gerekmez.
 
 Nasıl çalıştırılır?
 
-1. ZIP’i masaüstünde boş bir klasöre tamamen ayıkla. Oyun klasörünü veya
-   önceki test kitinin klasörünü kullanma. TEST-BASLAT.exe, OKU.txt ve
+1. ZIP’i boş, yerel ve eşitlenmeyen bir klasöre tamamen ayıkla.
+   Örneğin %LOCALAPPDATA%\ASD3 kullanılabilir. TEST-BASLAT.exe, OKU.txt ve
    Veri klasörü bir arada kalsın.
 2. İnternete bağlıyken TEST-BASLAT.exe’ye çift tıkla. Normal kullanıcı
    olarak aç. Yönetici olarak çalıştırma. Veri içindeki programları
@@ -34,6 +34,8 @@ Geçici kayıt ve temizlik
       TEST-BASLAT.exe --temizle
 
   Temizlik doğrulanmazsa test klasörünü koru. Kayıtları elle silme.
+  Kurtarma, testin ilk klasörüne ve geçici dosyalarına ihtiyaç duyar.
+  Bunlar silinirse yarım kalan kayıt otomatik olarak temizlenemeyebilir.
 
 Ne sınanıyor?
 

@@ -17,14 +17,17 @@ internal static partial class Test {
         Check(slot>=0 && Hash(Local("manager.exe"))==KitManifest.Digests[slot] &&
               Hash(Local(@"D3D12\D3D12Core.dll"))==CoreHash,"Temizlik aracının bütünlüğü doğrulanamadı.");
     }
-    static void Owner() {
+    static void Owner(bool removing=false) {
         VerifyTools();
-        Regular(Journal); Regular(Local("owned.txt"));
-        Check(File.ReadAllText(Journal)==leaf && File.ReadAllText(Local("owned.txt"))==leaf,
+        Regular(Local("owned.txt"));
+        // If the output folder goes offline, keep the verified in-process
+        // claim and the native private marker sufficient for immediate cleanup.
+        if(!removing) Regular(Journal);
+        Check((removing || File.ReadAllText(Journal)==leaf) && File.ReadAllText(Local("owned.txt"))==leaf,
               "Geçici kaydın sahipliği doğrulanamadı.");
     }
     static int Manager(string args,string expected) {
-        if(args=="empty") VerifyTools(); else Owner();
+        if(args=="empty") VerifyTools(); else Owner(args=="remove" && armed && ourFolder);
         string output;
         int rc=Exec("manager.exe",args,out output);
         if(rc==0) Check(output.Contains(expected),"Kayıt işleminin sonucu okunamadı.");
@@ -37,7 +40,9 @@ internal static partial class Test {
         Empty();
         Check(!File.Exists(Journal),"Önceki testin kurtarma dosyası mevcut.");
         Durable(Local("owned.txt"),leaf);
-        Durable(Journal,leaf);
+        string staging=Journal+"."+leaf;
+        Durable(staging,leaf);
+        File.Move(staging,Journal);
         pending=true;
         Owner();
     }
@@ -60,9 +65,11 @@ internal static partial class Test {
     static void FinishJournal() {
         if(!pending) return;
         Remove();
-        Owner();
         Empty();
-        File.Delete(Journal);
+        if(File.Exists(Journal)) {
+            Owner();
+            File.Delete(Journal);
+        }
         pending=false;
         Say("Geçici D3DSCR kaydı kalmadığı doğrulandı.");
         Note("K3 FINAL apps=0");
@@ -98,9 +105,8 @@ internal static partial class Test {
         Regular(Journal);
         Check(new FileInfo(Journal).Length==36,"Kurtarma bilgisi geçersiz.");
         Identify(File.ReadAllText(Journal));
-        pending=true;
         Owner();
-        ourFolder=armed=true;
+        pending=ourFolder=armed=true;
         FinishJournal();
         Tidy();
         Note("K3 RECOVERED");

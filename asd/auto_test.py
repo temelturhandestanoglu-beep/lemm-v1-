@@ -39,6 +39,7 @@ def cleanup():
     if MARK.exists():
         raw=launch(['--temizle'],0)
         require('K3 RECOVERED' in raw and 'K3 FINAL apps=0' in raw and not MARK.exists(),'failed recovery')
+        return raw
 
 
 def main():
@@ -69,8 +70,14 @@ def main():
     require(re.fullmatch('ASDT[0-9a-f]{32}',name),'journal')
     folder=Path(os.environ['TEMP'])/name
     require(folder.is_dir(),'expected journal root')
-    cleanup()
+    require(digest(folder/'manager.exe') == digest(ROOT/'Veri/manager.exe'),'manager mismatch')
+    # Previously we only exercised journal recovery against an empty owner.
+    # Reproduce interruption in a child after the OS accepted the application.
+    p=subprocess.run([str(folder/'manager.exe'),'interrupt'],cwd=folder,timeout=40,capture_output=True)
+    require(p.returncode==37 and b'K3 INTERRUPT after-application' in p.stdout,'injection failed')
+    require('K3 REMOVED count=1' in cleanup(),'partial registration not recovered')
     require(not folder.exists(),'leftover directory')
+    print('K3 RECOVERY cross_process=1 partial_registration_removed=1 folder_removed=1')
     # Invalid journals stop before any native call. Only this fabricated test marker is removed here.
     with MARK.open('x',encoding='ascii') as f:
         f.write('invalid')

@@ -31,7 +31,11 @@ internal static partial class Test {
     static bool ourFolder, armed, pending;
     static readonly string Journal = Path.Combine(Home, "ASD-KURTARMA-3.txt");
     static volatile bool cancel;
-    static void CheckCancel() { if(cancel) throw new OperationCanceledException(); }
+    static bool logFault;
+    static void CheckCancel() {
+        if(cancel) throw new OperationCanceledException();
+        Check(!logFault,"Sonuç dosyasına yazılamadı. Yeni ölçüm başlatılmadı.");
+    }
     static void Regular(string path) {
         Check((File.GetAttributes(path) & FileAttributes.ReparsePoint)==0,"Yönlendirilmiş dosya veya klasör.");
     }
@@ -57,9 +61,13 @@ internal static partial class Test {
         } finally { Marshal.FreeHGlobal(block); }
     }
     static void Note(string text) {
-        if (log != null) log.WriteLine(text);
+        if(log==null || logFault) return;
+        try { log.WriteLine(text); } catch(Exception) { logFault=true; }
     }
-    static void Say(string text) { Console.WriteLine(text); Note(text); }
+    static void Say(string text) {
+        Note(text);
+        try { Console.WriteLine(text); } catch(IOException) {}
+    }
     static void Check(bool ok, string msg) { if (!ok) throw new InvalidDataException(msg); }
     static string Local(string relative) { return Path.Combine(work, relative); }
     static string Hash(string path) {
@@ -255,7 +263,8 @@ internal static partial class Test {
         try {
             if(only || File.Exists(Journal)) {
                 if(!File.Exists(Journal)) { Console.WriteLine("Bekleyen test kaydı yok."); return 0; }
-                OpenReport();
+                // A full disk or exhausted report names must not prevent recovery.
+                try { OpenReport(); } catch(Exception) { logFault=true; }
                 Recover();
                 Say("Kurtarma tamamlandı. Yeni ölçüm başlatılmadı.");
                 rc=0;
@@ -296,11 +305,12 @@ internal static partial class Test {
             }
             if(log!=null) {
                 Note("K3 END exit="+rc);
-                log.Dispose();
+                try { log.Dispose(); } catch(Exception) { logFault=true; }
                 log=null;
-                Console.WriteLine("Sonuç dosyası "+filename);
-                if(!ci && !only) { Console.WriteLine("Kapatmak için Enter'a bas."); Console.ReadLine(); }
+                if(!logFault) Say("Sonuç dosyası "+filename);
             }
+            if(logFault) { Say("Sonuç dosyası tam olarak yazılamadı."); rc=1; }
+            if(!ci && !only && (filename!=null || logFault)) { Say("Kapatmak için Enter'a bas."); Console.ReadLine(); }
         }
         return rc;
     }
