@@ -11,6 +11,7 @@ on:
       - 'asd/*.cmd'
       - 'asd/kit_readme.txt'
       - 'asd/auto_readme.txt'
+      - 'asd/pair_readme.txt'
       - 'asd/*.cs'
       - 'asd/*.csproj'
 permissions:
@@ -211,5 +212,36 @@ jobs:
         with:
           name: Lemmylevni-ASD-RX9070XT-Test-3
           path: ${{ runner.temp }}/asd/out3/
+          if-no-files-found: error
+          retention-days: 14
+      - name: P0 - build paired reader without cache selection
+        shell: cmd
+        run: call asd\build.cmd pair
+      - name: P1 - disjoint programs and one-process matched first calls
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\pair_build.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u "$env:GITHUB_WORKSPACE\asd\pair_test.py"
+      - name: P2 - check for interrupted registration and retry cleanup
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:RUNNER_TEMP\asd\Kontrol 4 Türkçe\ASD-KURTARMA-4.txt") {
+            Set-Location "$env:RUNNER_TEMP\asd"
+            python -u "$env:GITHUB_WORKSPACE\asd\pair_test.py" cleanup
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Write-Output "K4 FINAL no pending marker"
+      - name: P3 - paired synthetic RX 9070 XT test only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Lemmylevni-ASD-RX9070XT-Test-4
+          path: ${{ runner.temp }}/asd/out4/
           if-no-files-found: error
           retention-days: 14

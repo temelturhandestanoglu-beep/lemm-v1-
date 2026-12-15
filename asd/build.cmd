@@ -9,6 +9,7 @@ cd /d "%RUNNER_TEMP%\asd"
 if "%~1"=="kit" goto build_kit
 if "%~1"=="reader" goto build_reader
 if "%~1"=="auto" goto build_auto
+if "%~1"=="pair" goto build_pair
 set "EXTRA="
 if "%~1"=="p2" set "EXTRA=/DLAB_PHASE2 /I."
 if "%~1"=="p3" set "EXTRA=/DLAB_PHASE3 /DLAB_PROBE"
@@ -33,4 +34,9 @@ if errorlevel 1 exit /b 1
 dumpbin /symbols auto_reader.obj > auto-object.txt
 if errorlevel 1 exit /b 1
 cl /EHsc /W4 /std:c++20 /MT /utf-8 /O2 /I"1.621.0\build\native\include" "%~dp0auto_manager.cpp" /Fe:auto-manager.exe
+exit /b %errorlevel%
+:build_pair
+cl /DLAB_PAIR /EHsc /W4 /std:c++20 /MT /utf-8 /O2 /I"1.621.0\build\native\include" "%~dp0auto_reader.cpp" /Fopair-reader.obj /Fe:pair-reader.exe
+if errorlevel 1 exit /b 1
+dumpbin /symbols pair-reader.obj > pair-object.txt
 exit /b %errorlevel%

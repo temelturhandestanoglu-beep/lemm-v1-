@@ -25,11 +25,16 @@ internal static partial class Test {
     static bool ci;
     static ulong minAbi, maxAbi, compiled;
     static int bank;
-    static readonly string[] Profiles = new string[3];
+#if LAB_PAIR
+    const int KitNumber=4, BankCount=1, FileCount=135;
+#else
+    const int KitNumber=3, BankCount=3, FileCount=65;
+#endif
+    static readonly string[] Profiles = new string[BankCount];
     const string CoreHash = "156098a8827828f378fc62d1a148b44cd062429e7dec14f109540f7b5b2048df";
     static string leaf;
     static bool ourFolder, armed, pending;
-    static readonly string Journal = Path.Combine(Home, "ASD-KURTARMA-3.txt");
+    static readonly string Journal = Path.Combine(Home, "ASD-KURTARMA-"+KitNumber+".txt");
     static volatile bool cancel;
     static bool logFault;
     static void CheckCancel() {
@@ -104,8 +109,8 @@ internal static partial class Test {
                 Check(Hash(Local(file))==KitManifest.Digests[i],"Test dosyası değişmiş.");
             }
         }
-        Check(KitManifest.Files.Length==65,"Eksik dosya listesi.");
-        Note("K3 INTEGRITY files=65 reader_copies=2 ok");
+        Check(KitManifest.Files.Length==FileCount,"Eksik dosya listesi.");
+        Note("K3 INTEGRITY files="+FileCount+" reader_copies=2 ok");
     }
     static void Extract(ZipArchive zip, string file, string dest) {
         ZipArchiveEntry entry = zip.GetEntry("build/native/bin/x64/" + file);
@@ -219,9 +224,9 @@ internal static partial class Test {
         Note("KIT PSDB size=" + new FileInfo(Local(outFile)).Length + " sha256=" + Hash(Local(outFile)));
         return true;
     }
-    static bool Triple(string option) {
+    static bool CompileBanks(string option) {
         compiled=0;
-        for (int b=0; b<3; b++) {
+        for (int b=0; b<BankCount; b++) {
             bank=b;
             Note("KIT BUILD_SET bank="+bank);
             CheckCancel();
@@ -236,16 +241,16 @@ internal static partial class Test {
         int rc = Exec(Soc,"list --adapters",out list);
         int index=rc==0?Adapter(list):-1;
         Note("KIT LOCAL compiler_index=" + index);
-        if (!ci && index>=0 && Triple("--adapter " + index)) return true;
+        if (!ci && index>=0 && CompileBanks("--adapter " + index)) return true;
         if (minAbi>PinnedAbi || maxAbi<PinnedAbi) return false;
         Acquire(true);
         stage="AMD derleyicisi";
-        return Triple("--plugin tools\\amdxc_compiler.dll --adapter-family " + Family + " --abi " + PinnedAbi);
+        return CompileBanks("--plugin tools\\amdxc_compiler.dll --adapter-family " + Family + " --abi " + PinnedAbi);
     }
 
     static void OpenReport() {
         for(int i=0;i<=99;i++) {
-            string name="ASD-SONUC-3"+(i==0?"":"-"+i)+".txt";
+            string name="ASD-SONUC-"+KitNumber+(i==0?"":"-"+i)+".txt";
             string path=Path.Combine(Home,name);
             if(File.Exists(path)) continue;
             log=new StreamWriter(new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read),new UTF8Encoding(true));
@@ -275,7 +280,11 @@ internal static partial class Test {
                 rc=0;
             } else {
                 if(!ci) {
-                    Console.WriteLine("RX 9070 XT   /   Otomatik shader önbelleği testi 3");
+                    Console.WriteLine("RX 9070 XT   /   Otomatik shader önbelleği testi "+KitNumber);
+#if LAB_PAIR
+                    Console.WriteLine("Tek süreçte 32 eşli karşılaştırma yapılır. İlk çalıştırmanın sonucunu sakla.");
+                    Console.WriteLine("Sürücü önbelleği temizlenmez. Tekrar denersen önceki çalıştırma süreleri etkileyebilir.");
+#endif
                     Console.WriteLine("Oyun ve mod açılmaz. Yalnızca sentetik test uygulaması için geçici");
                     Console.WriteLine("kullanıcı kaydı oluşturulur. Kayıt test sonunda silinir ve doğrulanır.");
                     Console.WriteLine("Zorla kapatırsan aynı klasörden tekrar açarak temizliği tamamla.");
@@ -285,7 +294,7 @@ internal static partial class Test {
                     if(!String.Equals(Console.ReadLine(),"E",StringComparison.OrdinalIgnoreCase)) return 0;
                 }
                 OpenReport();
-                Say("Lemmylevni ASD 3 / "+(ci?"CI WARP kontrolü":"RX 9070 XT sentetik test"));
+                Say("Lemmylevni ASD "+KitNumber+" / "+(ci?"CI WARP kontrolü":"RX 9070 XT sentetik test"));
                 rc=Run();
             }
         } catch(Exception ex) {

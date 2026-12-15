@@ -40,6 +40,9 @@ using Microsoft::WRL::ComPtr;
 #endif
 #ifdef LAB_PHASE3
 #include "states.h"
+#ifdef LAB_PHASE5
+#include "pair_state.h"
+#endif
 #ifdef LAB_PROBE
 inline void kit_submit(ID3D12Device2* device) {
     for (int i = 0; i < 128; ++i) {
@@ -316,6 +319,22 @@ int inspect(const fs::path& path) {
 #ifdef LAB_PHASE4
 #include "phase4.h"
 #ifdef LAB_PHASE5
+int write_pair_bank(unsigned bank, const fs::path& path) {
+    auto db = open_db(path,true);
+    ComPtr<ID3D12StateObjectDatabase1> ext;
+    require_ok("Database1", db.As(&ext));
+    auto app = c_desc();
+    require_ok("SetApplicationDesc1", ext->SetApplicationDesc1(&app,c_id));
+    for (unsigned i=0;i<128;++i) {
+        Case c;
+        make_paired(c,bank*32+i/4,i%4,nullptr);
+        Stream stream(c.root);
+        stream.fill(c.g);
+        require_ok("StorePipelineStateDesc", stream.store(db.Get(),"K"+std::to_string(i)));
+    }
+    std::printf("K4 STORED arm=%u count=128\n",bank);
+    return 0;
+}
 #include "phase5.h"
 #include "g_check.h"
 #endif
@@ -335,6 +354,8 @@ int main(int argc, char** argv) {
 #ifdef LAB_PHASE3
 #ifdef LAB_PHASE4
 #ifdef LAB_PHASE5
+        if (argc == 3 && !std::strcmp(argv[1], "pair-in")) return write_pair_bank(0,argv[2]);
+        if (argc == 3 && !std::strcmp(argv[1], "pair-out")) return write_pair_bank(1,argv[2]);
         if (argc == 3 && !std::strcmp(argv[1], "o-ref")) return d_reference(argv[2],false,true,OMode::capture);
         if (argc == 3 && !std::strcmp(argv[1], "o-rt10")) return d_reference(argv[2],false,true,OMode::rt10);
         if (argc == 3 && !std::strcmp(argv[1], "o-scan")) return d_reference(argv[2],false,true,OMode::scan);
