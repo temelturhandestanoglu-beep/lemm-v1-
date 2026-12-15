@@ -1,0 +1,411 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49658235482
+commit d59e603655708ae719c0468e8221fa53bee7c60f
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Name : AMD EPYC 7763 64-Core Processor                
+Caption     : Microsoft Windows Server 2025 Datacenter
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+build/native/bin/x64/d3d12SDKLayers.dll c88965578df1e99c12beb178c77aee0c0359c85f0f50e506cb08afe12ec10cdd
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe 3c1d8f3aa0d1c970732f14d61d3a4b5dfa8ca4b7c81d567643f39f6cef412010
+Selected commands, checks, file digests and results. Repetitive lines omitted.
+call asd/build.cmd pair
+python -u asd/pair_build.py
+python -u asd/pair_test.py
+K4 START
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair0.bin shaders\vs6_pair0.hlsl
+rc=0 seconds=0.0223 bytes=4328 sha256=cad872480af2791850885323f5575182784dcce143de026af62a44454bf458af
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair0.bin shaders\ps6_pair0.hlsl
+rc=0 seconds=0.0208 bytes=3960 sha256=66d8be012de2ba3a1a94ceeff703d9855c7c9cb2fcc9a5af368a9e4cd2cc6d86
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair1.bin shaders\vs6_pair1.hlsl
+rc=0 seconds=0.0205 bytes=4328 sha256=02d877cd72988257f015c34ab44e2d43f31ed2140b30cf3acb6de9487a4381c2
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair1.bin shaders\ps6_pair1.hlsl
+rc=0 seconds=0.0204 bytes=3960 sha256=69426a6b54d5f45680261d0287888f8a61e9780ca21986448bd7ba942983f1f0
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair2.bin shaders\vs6_pair2.hlsl
+rc=0 seconds=0.0210 bytes=4344 sha256=bacf2e242891475789b2d42955805de0bea32e460739fffbbffab5ed86eb77ae
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair2.bin shaders\ps6_pair2.hlsl
+rc=0 seconds=0.0213 bytes=3980 sha256=25d7fdc0e5f99dee72b779d10e903ebaaf3eee9c99a34e33aaff3d2cbf780ee6
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair3.bin shaders\vs6_pair3.hlsl
+rc=0 seconds=0.0213 bytes=4328 sha256=f568cf806b5496c4d68d7509462bea8513d7f93ab0b21591c8f21760d5278449
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair3.bin shaders\ps6_pair3.hlsl
+rc=0 seconds=0.0208 bytes=3960 sha256=003798838c347800a9a98f7f6af52e36fe551be9a15bd3da14ff9c49ce2dcd4d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair4.bin shaders\vs6_pair4.hlsl
+rc=0 seconds=0.0212 bytes=4328 sha256=cf70da01ea3f9b66fe04291f6fc16c3dd6000c1b996e3590d8dcc403b4414eac
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair4.bin shaders\ps6_pair4.hlsl
+rc=0 seconds=0.0203 bytes=3960 sha256=9a70204dec3c42e0b16fd1918cc379232a180390bc40728db4fe44fb27b7599c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair5.bin shaders\vs6_pair5.hlsl
+rc=0 seconds=0.0201 bytes=4328 sha256=8cb052d175884ad7f1d43ade4ce154f9d8c907f556b467015ffceb90a3b09506
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair5.bin shaders\ps6_pair5.hlsl
+rc=0 seconds=0.0217 bytes=3960 sha256=f6d1c55cf506ea863516ed7199ed3f0c27b209f8a39519dab8cb5c3efa864d45
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair6.bin shaders\vs6_pair6.hlsl
+rc=0 seconds=0.0232 bytes=4344 sha256=63051cd70c3aa52443a22d2f2e177dcfa2f6e391eee1ff976ada71c818c71639
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair6.bin shaders\ps6_pair6.hlsl
+rc=0 seconds=0.0207 bytes=3980 sha256=0164462bb00147d8de6e0d2d8da9abefbaf5ed62c3916061370da1787200c273
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair7.bin shaders\vs6_pair7.hlsl
+rc=0 seconds=0.0215 bytes=4328 sha256=a483545a3b488fdddf87fc69a160f5e6a39526266d2e806f8d7dfd0f007ba56a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair7.bin shaders\ps6_pair7.hlsl
+rc=0 seconds=0.0203 bytes=3960 sha256=537cb4a96ff3d46443da9a87276277e532f7991ddfe147916e19dda3b7264c42
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair8.bin shaders\vs6_pair8.hlsl
+rc=0 seconds=0.0198 bytes=4328 sha256=0f8bb3106827e0c5a8a612e13d0a2b40542905b47f8db47b824ea96acca46b3e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair8.bin shaders\ps6_pair8.hlsl
+rc=0 seconds=0.0198 bytes=3960 sha256=e030d5615b932f1567b7ee94307c3451dc4d221adb5e9389a963969bd492422a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair9.bin shaders\vs6_pair9.hlsl
+rc=0 seconds=0.0198 bytes=4328 sha256=07020f3295a76490edb9be65c390dcdeed4fcc823cd6205cde92e3b1f6f7089f
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair9.bin shaders\ps6_pair9.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=3d66b659196f15c766509966dd4df3f4994826b48826c43cf173a4ab48a11406
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair10.bin shaders\vs6_pair10.hlsl
+rc=0 seconds=0.0196 bytes=4344 sha256=a0ed2d43cd790273cf31b9997d64203c908cc147a0357504b061c4b2788dab7e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair10.bin shaders\ps6_pair10.hlsl
+rc=0 seconds=0.0200 bytes=3980 sha256=5d22ae5356c45167d19208f6f217176a1c9edcead30b7e85eff6a10716d88667
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair11.bin shaders\vs6_pair11.hlsl
+rc=0 seconds=0.0235 bytes=4328 sha256=dd7ac86594e28645660fc4ea8cd8a4f00b1131502241fd99d0ed479ab078e415
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair11.bin shaders\ps6_pair11.hlsl
+rc=0 seconds=0.0207 bytes=3960 sha256=172f5bb0a4c7f3f30ebd87955f282aa06c5d8af0566578195bc9911f925dd9c7
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair12.bin shaders\vs6_pair12.hlsl
+rc=0 seconds=0.0200 bytes=4328 sha256=9e94d7e64825c8cd9f6fa6237994c184ca9fb7b660af0b595440c803568a976c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair12.bin shaders\ps6_pair12.hlsl
+rc=0 seconds=0.0195 bytes=3960 sha256=8ffdb8e1f8afded055227cad66c705d17b0dceac2d9468be803b4b5461bec8f3
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair13.bin shaders\vs6_pair13.hlsl
+rc=0 seconds=0.0196 bytes=4328 sha256=da806ea66ffa4577f575c87efe6347b8935b60643d57c1226a38aeac60936134
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair13.bin shaders\ps6_pair13.hlsl
+rc=0 seconds=0.0197 bytes=3960 sha256=1a7443c983ce3408e08a9a5b41a8e4b0794f71eb1047a15f64af6f951e96d6c4
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair14.bin shaders\vs6_pair14.hlsl
+rc=0 seconds=0.0197 bytes=4344 sha256=ff8b440af53369e7175417cb7a877202b17331b6993a65014ceb9163dd10baaf
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair14.bin shaders\ps6_pair14.hlsl
+rc=0 seconds=0.0194 bytes=3980 sha256=d129820754d8a1ad8b876d6e3ad5d37aec156f02974a007afd20d4f1815f74c6
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair15.bin shaders\vs6_pair15.hlsl
+rc=0 seconds=0.0197 bytes=4328 sha256=45c29df43a93f077d10f4d84126b9221cbc709af70aaf784744b4c97a75b4bd8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair15.bin shaders\ps6_pair15.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=ab606720ca0e615e325a2fa5490647d4245a6887c0f17d8300544bb7b4a74013
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair16.bin shaders\vs6_pair16.hlsl
+rc=0 seconds=0.0199 bytes=4328 sha256=c3394942ac4d73bdbe92f8f4a21c010994b32ef1cbc861bebbff1ccb70731981
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair16.bin shaders\ps6_pair16.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=bfed0804c5178d4bf6cf79a596437bf9808b9b4d9484a201a40f80079cd897a1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair17.bin shaders\vs6_pair17.hlsl
+rc=0 seconds=0.0201 bytes=4328 sha256=369df073b5a515d7e1a9992b17f0d526d9ab70af5717b19d57353d92365d0c80
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair17.bin shaders\ps6_pair17.hlsl
+rc=0 seconds=0.0200 bytes=3960 sha256=481138125828ba4086408e3a4ec9a25d0fc7dcd4574a9ba097df26b4fc07380a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair18.bin shaders\vs6_pair18.hlsl
+rc=0 seconds=0.0225 bytes=4344 sha256=f14dcbcb6f48b6fedbd892aa19cf3c27d5754b89996ce3d26acea9b72cb25f8b
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair18.bin shaders\ps6_pair18.hlsl
+rc=0 seconds=0.0212 bytes=3980 sha256=645bcdd48247947e9d203017f2609db668ca780e58b4f787148c16d06e614644
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair19.bin shaders\vs6_pair19.hlsl
+rc=0 seconds=0.0204 bytes=4328 sha256=d5ccd535363880148adbad6b808df0f8d1ac7d6154633fd0458e1a17a567ae3d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair19.bin shaders\ps6_pair19.hlsl
+rc=0 seconds=0.0200 bytes=3960 sha256=fbb48a945fb0017a1a6c6c58145dda3a09cae546c039490ee209c8d424c2cc07
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair20.bin shaders\vs6_pair20.hlsl
+rc=0 seconds=0.0198 bytes=4328 sha256=ac62609be5ba88e05619a5bd6c437f9851a54a591a08748dbc5bdeab67bc5ee7
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair20.bin shaders\ps6_pair20.hlsl
+rc=0 seconds=0.0202 bytes=3960 sha256=cd4916aaa1902f59fb54b97124e657270441c8d85dd92ca5d509e570d2a3f0f1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair21.bin shaders\vs6_pair21.hlsl
+rc=0 seconds=0.0203 bytes=4328 sha256=1729fe191db2efb061be6b134462b75c83519c2f4285674dfaf382aea38f44b1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair21.bin shaders\ps6_pair21.hlsl
+rc=0 seconds=0.0198 bytes=3960 sha256=d21adf26674e933bb46aa7843ec9d4d8e7cb95ae65c6f0799811041434b91c36
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair22.bin shaders\vs6_pair22.hlsl
+rc=0 seconds=0.0198 bytes=4344 sha256=03edca871e2919fef5812c612c877784b5ae93fcced40def901d431c84bf9be3
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair22.bin shaders\ps6_pair22.hlsl
+rc=0 seconds=0.0203 bytes=3980 sha256=ffd8c7290e64cf6e8b19c44c20e0512bf00c65de099bb1f83cf76ce28b36ea7b
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair23.bin shaders\vs6_pair23.hlsl
+rc=0 seconds=0.0203 bytes=4328 sha256=e484122d8bbfadff2ce21922e446eaaaef2f99f9f4feb6e2143da5bcafd969bd
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair23.bin shaders\ps6_pair23.hlsl
+rc=0 seconds=0.0198 bytes=3960 sha256=a770d4fdb52c70b1bd68de934a9d046d4420a01a97e682f4137d6c4eefae9678
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair24.bin shaders\vs6_pair24.hlsl
+rc=0 seconds=0.0200 bytes=4328 sha256=561243a38dcf7337c6d781f3a751fcb34278e70141b0cb65d91c3d6a422ff551
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair24.bin shaders\ps6_pair24.hlsl
+rc=0 seconds=0.0194 bytes=3960 sha256=5146520cc729b64a4873730b3beeabeaea1aa94353e5f396e0791f0ccde9e01e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair25.bin shaders\vs6_pair25.hlsl
+rc=0 seconds=0.0201 bytes=4328 sha256=a977379533292f3bb067113d625fe8204a7980a84f493792d52eda649d98e43a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair25.bin shaders\ps6_pair25.hlsl
+rc=0 seconds=0.0197 bytes=3960 sha256=b7a1e36a41341a785983453f6e0bf7cb6cbbff96e182898e66e799d99010118d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair26.bin shaders\vs6_pair26.hlsl
+rc=0 seconds=0.0201 bytes=4344 sha256=75e3acd5c4dd1228cbae49f3f98372746d77f232fa0eeae6e8349b0a9dca8b9e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair26.bin shaders\ps6_pair26.hlsl
+rc=0 seconds=0.0197 bytes=3980 sha256=f913092f2a1638501453ee836fa1bb8a58f2aea63e781a838a4d0b9f7d552b56
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair27.bin shaders\vs6_pair27.hlsl
+rc=0 seconds=0.0198 bytes=4328 sha256=67e38102d402ce5839fa96722f457d7e9b7e2d0cac5dc1f802ae51c82d1726ba
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair27.bin shaders\ps6_pair27.hlsl
+rc=0 seconds=0.0198 bytes=3960 sha256=05345ab706be9c99dd67865df968f2116b401aa5d0821b20920810e30fcd8d77
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair28.bin shaders\vs6_pair28.hlsl
+rc=0 seconds=0.0202 bytes=4328 sha256=790df982ab86bc2bd87acf8dfcec5c29454a863d5a0b73caa2b4a872035b56f7
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair28.bin shaders\ps6_pair28.hlsl
+rc=0 seconds=0.0195 bytes=3960 sha256=65498ea158d74b25d696add2c044a669efd6b333ac4ee31db2a421e8d276298f
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair29.bin shaders\vs6_pair29.hlsl
+rc=0 seconds=0.0199 bytes=4328 sha256=774482c6726d1ff3784cd63abe6f3759527a4f2b40c0bf89d4c8213f69fa11fd
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair29.bin shaders\ps6_pair29.hlsl
+rc=0 seconds=0.0197 bytes=3960 sha256=c80b1f4c75f66fe335e95541faa5ff32d74fa58b7e7ae655dd258a9d4d90e800
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair30.bin shaders\vs6_pair30.hlsl
+rc=0 seconds=0.0205 bytes=4344 sha256=cc07df5229e59c5297e324177e7c0e5b4233569b0e01bd73486ef32c2de15730
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair30.bin shaders\ps6_pair30.hlsl
+rc=0 seconds=0.0199 bytes=3980 sha256=73c1cc61bec815245471ac228acac10f16dd5c0c65b987cab40e95412c8f0f0c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair31.bin shaders\vs6_pair31.hlsl
+rc=0 seconds=0.0251 bytes=4328 sha256=3e6746f5dd22872f923b2279969ac9c6cda4128806de17112c8bf7c5a9eeeb73
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair31.bin shaders\ps6_pair31.hlsl
+rc=0 seconds=0.0208 bytes=3960 sha256=537364c233bdac420257b337a5eedcdc2939427f1bd7ec60e02127915f6130e9
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair32.bin shaders\vs6_pair32.hlsl
+rc=0 seconds=0.0203 bytes=4328 sha256=301e172d895dc1c6ca424442e90627788cacbb6a6ca07066152e47b549592379
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair32.bin shaders\ps6_pair32.hlsl
+rc=0 seconds=0.0202 bytes=3960 sha256=7da34d8b95e0f36b7074a47d7639076e965b399666ca1773cbe1fafc6f483711
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair33.bin shaders\vs6_pair33.hlsl
+rc=0 seconds=0.0202 bytes=4328 sha256=82f25f58365a2878045e2b1f8fd87669600ff5c80b8fd3eeaca8b0d08635c9ae
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair33.bin shaders\ps6_pair33.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=f1e70b03236e02ae4d9f60d212f73266979b955cbc12a703e74f1ea74ca92857
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair34.bin shaders\vs6_pair34.hlsl
+rc=0 seconds=0.0203 bytes=4344 sha256=8ddd04eba2b546f6e52af04766770e40ed0882b14073dea76fa13e323ddda945
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair34.bin shaders\ps6_pair34.hlsl
+rc=0 seconds=0.0207 bytes=3980 sha256=4a50f3514d767620ea1913bf83bb71032f08b81dae62cc912d71d8f712fc20cf
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair35.bin shaders\vs6_pair35.hlsl
+rc=0 seconds=0.0205 bytes=4328 sha256=f6cc929b96a7afcb86047e448492a7e3495e9f5c682cfe734d69bf287f3d07a4
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair35.bin shaders\ps6_pair35.hlsl
+rc=0 seconds=0.0195 bytes=3960 sha256=9c80feee35378b7985529e6a24cc8b86311bc8d3fe8b65344752cb0af2b92bfa
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair36.bin shaders\vs6_pair36.hlsl
+rc=0 seconds=0.0196 bytes=4328 sha256=825fcea24367e0920634f2aa8d5a04833d43221ff6477c372a577dcaebe68d57
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair36.bin shaders\ps6_pair36.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=fc4c67ac02f57b8601a24e0768965840f3d766a57454a4fec02c08dd65579ce1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair37.bin shaders\vs6_pair37.hlsl
+rc=0 seconds=0.0201 bytes=4328 sha256=e6ec6a4952c36865cef9ee2a6ef5e50a57046fc24a143d8da0eff2766f27283c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair37.bin shaders\ps6_pair37.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=1ba91dc8cf66395a2f4acb7140604410ffeecb66cfe4bc8a53940ca596474954
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair38.bin shaders\vs6_pair38.hlsl
+rc=0 seconds=0.0198 bytes=4344 sha256=6e0c653a2a09be288f74b742b4f454951a4125a01e0f05820da0ff1ae2ec5fa8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair38.bin shaders\ps6_pair38.hlsl
+rc=0 seconds=0.0197 bytes=3980 sha256=6407ba4206314e3376649ae046f221be8da565190175608c60791c7fbf0411bc
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair39.bin shaders\vs6_pair39.hlsl
+rc=0 seconds=0.0201 bytes=4328 sha256=f0a30a039970602ddd90b610eaf539110287a3cf5e9b5dd87f4cdc7847dfd10c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair39.bin shaders\ps6_pair39.hlsl
+rc=0 seconds=0.0195 bytes=3960 sha256=0e0a165b5ab0e68ab84a83c4456bcf47af4024be1bc2b6fc6016bafdb4c6b3fd
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair40.bin shaders\vs6_pair40.hlsl
+rc=0 seconds=0.0199 bytes=4328 sha256=480552ee1d2e0b60e7a3ebf521626ce49480c488a564a2606c07509533b3f6a6
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair40.bin shaders\ps6_pair40.hlsl
+rc=0 seconds=0.0199 bytes=3960 sha256=da9565fb4ff46e1295d50cc3156c76c4d818a607744f218a0900cd50e5d3d748
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair41.bin shaders\vs6_pair41.hlsl
+rc=0 seconds=0.0199 bytes=4328 sha256=51173a621f9355206061576557ac8a239baa5fb7b512bf7c3c99906401173d06
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair41.bin shaders\ps6_pair41.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=1fc4f2e75c63e3a7ac789d9a16bb1cde7a0b07c13a957947c11a7dc18be2d9a5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair42.bin shaders\vs6_pair42.hlsl
+rc=0 seconds=0.0200 bytes=4344 sha256=a902c1f4a6a224b3a0a826762bedf329dd0fc47d0a7525ed954d1d71329c15f0
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair42.bin shaders\ps6_pair42.hlsl
+rc=0 seconds=0.0198 bytes=3980 sha256=ad9a1ee767669cbde43afd1e1dff7f00bfcdc7abcad286b8bdaacda25ea73979
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair43.bin shaders\vs6_pair43.hlsl
+rc=0 seconds=0.0203 bytes=4328 sha256=ee107ef60c76825e05b4193ac10aa7aa90a5a7a84e548d0de89ef92ba2bfe4a8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair43.bin shaders\ps6_pair43.hlsl
+rc=0 seconds=0.0197 bytes=3960 sha256=b99616e25c43a14125bfb2be0198f42869feded87244594476949f7e90098981
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair44.bin shaders\vs6_pair44.hlsl
+rc=0 seconds=0.0218 bytes=4328 sha256=8de069471a95b2fef84e022148effc060c0347a42c6fc1ebc08622d2898a6608
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair44.bin shaders\ps6_pair44.hlsl
+rc=0 seconds=0.0246 bytes=3960 sha256=5283da4f42cbecf2465156db4a13c2f7698dd06ec99577be5556f54cfa8fbef0
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair45.bin shaders\vs6_pair45.hlsl
+rc=0 seconds=0.0206 bytes=4328 sha256=492c4ded865dfd334b014da5d8bffaf54e350ac868ae561ff0d7d83a36677622
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair45.bin shaders\ps6_pair45.hlsl
+rc=0 seconds=0.0197 bytes=3960 sha256=2b87d40e2cf6f90044530d40c7aef96891a613b54f688432b3f5037c0fc369e8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair46.bin shaders\vs6_pair46.hlsl
+rc=0 seconds=0.0198 bytes=4344 sha256=69deca27657bacaf41929e7779a347e5c4d36e716eadcef8b46d38b257af0ff4
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair46.bin shaders\ps6_pair46.hlsl
+rc=0 seconds=0.0194 bytes=3980 sha256=2557039819ca1246097204a8f2cc8f51aee81ad440af253b12fd3fc047b031b9
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair47.bin shaders\vs6_pair47.hlsl
+rc=0 seconds=0.0199 bytes=4328 sha256=929a396cbc8185f7247be48197f0da0a4d71084cc80f2f83f379852b31a38175
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair47.bin shaders\ps6_pair47.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=d2af3882e09643352d4686a80ce5b3413821222f25bcd3597320175ce0b23d1e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair48.bin shaders\vs6_pair48.hlsl
+rc=0 seconds=0.0199 bytes=4328 sha256=dbf6290f0213c3e98e3a2b8d8057fb7c0b97b71ddd2b03774c1c03d4b6a4c1b1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair48.bin shaders\ps6_pair48.hlsl
+rc=0 seconds=0.0194 bytes=3960 sha256=f0cf3f394dd40478d0e8e4cd21dc3ed98a117b9b2bf816e7e74b016074f82b5a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair49.bin shaders\vs6_pair49.hlsl
+rc=0 seconds=0.0198 bytes=4328 sha256=e8d3d19a5a566329c52f6323d1fa6ac13547e55b445acc1230ca47c7aea03089
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair49.bin shaders\ps6_pair49.hlsl
+rc=0 seconds=0.0197 bytes=3960 sha256=fef74763876f7cbc09d7b239d94604c8f76b95cd86fff43707b8f9ee3b3636a2
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair50.bin shaders\vs6_pair50.hlsl
+rc=0 seconds=0.0196 bytes=4344 sha256=804d69d17a2756e2d2376d6503cd8c40c97efded3dc427ba4f0ed641cd1f50e1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair50.bin shaders\ps6_pair50.hlsl
+rc=0 seconds=0.0195 bytes=3980 sha256=679ad3336e44efb8df353f4f6029519f2e00585a6414c596c4882a42148f08ad
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair51.bin shaders\vs6_pair51.hlsl
+rc=0 seconds=0.0194 bytes=4328 sha256=223339c4c47cb8885e1a20c03dc24c8c9075fffb537527ad78ac6c109dddd300
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair51.bin shaders\ps6_pair51.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=e94d6f63ff2f7c4f633d3828fae4f92005d3296026565dbe38f358bf9daeb3d1
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair52.bin shaders\vs6_pair52.hlsl
+rc=0 seconds=0.0199 bytes=4328 sha256=58bbccaa31b3d1d1c9a24506d9daa974a12ab227ca33b74448694eea7969d4da
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair52.bin shaders\ps6_pair52.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=167d4ef0cdd8d4b326b9c0049a683b8075bef50e6c454f1871d9d4aa311f1fa6
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair53.bin shaders\vs6_pair53.hlsl
+rc=0 seconds=0.0197 bytes=4328 sha256=01359e9747cf4629050706038025253b4bd597e7fd9d33821b73d3ee2a67a6da
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair53.bin shaders\ps6_pair53.hlsl
+rc=0 seconds=0.0197 bytes=3960 sha256=af65692819dc1fd7c9ffcfa8a01b94a10c72651cea2b2d81a8f88a1103b51eab
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair54.bin shaders\vs6_pair54.hlsl
+rc=0 seconds=0.0202 bytes=4344 sha256=d1558e06f6b846385a1422020af9a382302486e80464024c7005afd3a31d0e44
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair54.bin shaders\ps6_pair54.hlsl
+rc=0 seconds=0.0197 bytes=3980 sha256=f48fd4a58f1e07e260648b088c00ed59f183fdc85aaf8ff9938906283dbccd43
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair55.bin shaders\vs6_pair55.hlsl
+rc=0 seconds=0.0197 bytes=4328 sha256=514ed0a61cc4d8c532af239d6062df49fc1212fa1468bfc0718b1d3369803d06
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair55.bin shaders\ps6_pair55.hlsl
+rc=0 seconds=0.0195 bytes=3960 sha256=9a893326b24e96b70369f34eaeb6c858343919f0ba493429a879b718ae074181
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair56.bin shaders\vs6_pair56.hlsl
+rc=0 seconds=0.0197 bytes=4328 sha256=c885d6337116fa213e7b44bd4535296c14ef698b9c81a01db5c0cce0d3428f53
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair56.bin shaders\ps6_pair56.hlsl
+rc=0 seconds=0.0202 bytes=3960 sha256=000d0167093665f101ac8e15e875cdc94b83849b94227205f4668288eae65e19
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair57.bin shaders\vs6_pair57.hlsl
+rc=0 seconds=0.0206 bytes=4328 sha256=1e219e012111a0c8332232e209bde6c8e16032d0034b1c9c540662e0ed516f50
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair57.bin shaders\ps6_pair57.hlsl
+rc=0 seconds=0.0210 bytes=3960 sha256=fc7567d29fd1bb087a45a5d54f5587a7a852751cd398fc6dfc4d7317468a9ad5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair58.bin shaders\vs6_pair58.hlsl
+rc=0 seconds=0.0214 bytes=4344 sha256=b3432488aab51782119a253906a00d22524c37cb30d379b951a394e0175fe23d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair58.bin shaders\ps6_pair58.hlsl
+rc=0 seconds=0.0202 bytes=3980 sha256=08b7c5fac880ea9b8e17b9c742f3ac9ffe8379d1481017bf54e8068d971c4050
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair59.bin shaders\vs6_pair59.hlsl
+rc=0 seconds=0.0200 bytes=4328 sha256=cc3888a8cf319f6fe683d9621eefea7f04a89146be03db001eef6c6cee3e3a1e
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair59.bin shaders\ps6_pair59.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=b80417787ede5f74631ba93cf6c0d195d8fdd68c9fc5b3390f500f231ea42ac8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair60.bin shaders\vs6_pair60.hlsl
+rc=0 seconds=0.0198 bytes=4328 sha256=8a9bd0e38c5afb41824619a28f25bf1905841f38c65c75c1165a9c1fb77cf3cd
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair60.bin shaders\ps6_pair60.hlsl
+rc=0 seconds=0.0195 bytes=3960 sha256=40a6416a32205b4febb83c6a2ea08e72986778ffa27edc8f9d6f4780d9b4da87
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair61.bin shaders\vs6_pair61.hlsl
+rc=0 seconds=0.0197 bytes=4328 sha256=2ba2e09eb5aaff1fd4ed63b157706299902a62b90c89e3acc2545c557c393c48
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair61.bin shaders\ps6_pair61.hlsl
+rc=0 seconds=0.0192 bytes=3960 sha256=d0dabed858b1518390cbd3f5d7ec318258626fce4a6988483ded123fa07dc214
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair62.bin shaders\vs6_pair62.hlsl
+rc=0 seconds=0.0196 bytes=4344 sha256=8d689589af583397ebf5045c914797c39075c951a47eb1dc6948870d28a0722a
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair62.bin shaders\ps6_pair62.hlsl
+rc=0 seconds=0.0194 bytes=3980 sha256=c4799e3e860fdae31312dc87d60b35509ff2bf704315d0f859a256634b3f566c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /Fo shaders\vs6_pair63.bin shaders\vs6_pair63.hlsl
+rc=0 seconds=0.0197 bytes=4328 sha256=4191b1c6b44d57b9f0b17510b7634b17ac46843b9be755c62e8cd36f2bf22e03
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /Fo shaders\ps6_pair63.bin shaders\ps6_pair63.hlsl
+rc=0 seconds=0.0196 bytes=3960 sha256=74c2d80848b7df340f128416ccab6f91532e3669dfc03bd0ad96d685b651acbe
+K4 INPUT distinct_dxil=128 roots=4 overlap_with_previous=0
+K4 STORED arm=0 count=128
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db paired-0.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity paired-0.sodb
+FILE paired-0.sodb 847872 35414ac38209f218c126ec0e84f077b25d4157cd6b23d8a6f97519e267887fa8
+$ D:\a\_temp\asd\lab.exe inspect paired-0-read.sodb
+replay seen=128 read=128 created=128 failed=0
+D WARP paired-0 created=128 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 paired-0.sodb paired-0-RDNA4.psdb
+Create PSO: 128 (0 failed)
+FILE paired-0-RDNA4.psdb 1306624 366fcb959bd19edf48717d3da2569a6d13fdec5636c33f0d10b9209f294c4de1
+D BUILD paired-0 RDNA4 in=128 keys=128 bytes=1306624 seconds=0.2461
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 paired-0.sodb paired-0-RDNA3.psdb
+Create PSO: 128 (0 failed)
+FILE paired-0-RDNA3.psdb 1187840 ce0ed3da531bbd65435f4b3a6a7bb7e350fa5d89231a53e2c19b9b551f6f40c2
+D BUILD paired-0 RDNA3 in=128 keys=128 bytes=1187840 seconds=0.2547
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 paired-0.sodb paired-0-RDNA2.psdb
+Create PSO: 128 (0 failed)
+FILE paired-0-RDNA2.psdb 1372160 e4f3796d76aaef6921e5448e61c5a0daea0cd9da4d265fd9188c8c232773cdd8
+D BUILD paired-0 RDNA2 in=128 keys=128 bytes=1372160 seconds=0.3493
+K4 ORACLE arm=0 states=128 pairs=32 variants=4 sha256=35414ac38209f218c126ec0e84f077b25d4157cd6b23d8a6f97519e267887fa8
+K4 STORED arm=1 count=128
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db paired-1.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity paired-1.sodb
+FILE paired-1.sodb 847872 0665080ac58c5bec8a7602969f4a6362e8afe3b70fa199bfea631cd2e544206c
+$ D:\a\_temp\asd\lab.exe inspect paired-1-read.sodb
+replay seen=128 read=128 created=128 failed=0
+D WARP paired-1 created=128 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 paired-1.sodb paired-1-RDNA4.psdb
+Create PSO: 128 (0 failed)
+FILE paired-1-RDNA4.psdb 1277952 45899a2d98c736eda580b254829095e07c956df45a14948054a8f47ec0a3f6e4
+D BUILD paired-1 RDNA4 in=128 keys=128 bytes=1277952 seconds=0.2608
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 paired-1.sodb paired-1-RDNA3.psdb
+Create PSO: 128 (0 failed)
+FILE paired-1-RDNA3.psdb 1187840 4fb69ec5ee4bbee8cd75dad2bf5ae230342106f84dac5fe97e7764771a0612f6
+D BUILD paired-1 RDNA3 in=128 keys=128 bytes=1187840 seconds=0.2793
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 paired-1.sodb paired-1-RDNA2.psdb
+Create PSO: 128 (0 failed)
+FILE paired-1-RDNA2.psdb 1372160 7a5e190b361938605ee18c2d6a1a6e52ca2cdc47e4e97c26752f8d58966085cd
+D BUILD paired-1 RDNA2 in=128 keys=128 bytes=1372160 seconds=0.3495
+K4 ORACLE arm=1 states=128 pairs=32 variants=4 sha256=0665080ac58c5bec8a7602969f4a6362e8afe3b70fa199bfea631cd2e544206c
+K4 ARMS RDNA4 included=128 control=128 overlap=0
+K4 ARMS RDNA3 included=128 control=128 overlap=0
+K4 ARMS RDNA2 included=128 control=128 overlap=0
+K4 EXE TEST-BASLAT.exe sha256=0e796ed294ca501b4d2dd72ffe77e05b758b3a378b63b2909e7a9ba01b10c4ee
+K4 EXE lab.exe sha256=6a6db945a3dbbc18e223a62e399dd98e943afac2d3aad9fe428f4ea36dfc045c
+K4 EXE manager.exe sha256=69bccbb53bc8f0fd9a927a9247198a86b8c8af104d22937f969b73cafd60b51d
+K4 BUILT revision=d59e603655708ae719c0468e8221fa53bee7c60f files=137 manifest_sha256=041c39118054d61ef1dc2f44172d3386ab6cd186cb03f4ed14f9ec425a0fdc87
+K4 START
+K3 LAUNCH [] exit= 0 RX 9070 XT   /   Otomatik shader önbelleği testi 4
+K3 LAUNCH [] exit= 1 RX 9070 XT   /   Otomatik shader önbelleği testi 4
+K3 BUILD windows=26100 source=d59e603655708ae719c0468e8221fa53bee7c60f
+K3 ERROR type=InvalidDataException hr=0x80131501
+K3 CLEAN temporary_directory_removed=1
+K3 END exit=1
+K3 LAUNCH [] exit= 2 RX 9070 XT   /   Otomatik shader önbelleği testi 4
+K3 BUILD windows=26100 source=d59e603655708ae719c0468e8221fa53bee7c60f
+K3 INTEGRITY files=135 reader_copies=2 ok
+KIT PACKAGE microsoft.direct3d.d3d12 1.621.0 sha256=560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141
+K3 CLEAN temporary_directory_removed=1
+K3 END exit=2
+K3 LAUNCH ['--ci-warp'] exit= 0 Lemmylevni ASD 4 / CI WARP kontrolü
+K3 BUILD windows=26100 source=d59e603655708ae719c0468e8221fa53bee7c60f
+K3 INTEGRITY files=135 reader_copies=2 ok
+KIT PACKAGE microsoft.direct3d.d3d12 1.621.0 sha256=560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141
+KIT PACKAGE amd.asdcompilerplugin 32.0.32029.2010 sha256=bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9
+KIT COMPILE pso=128 abi=9007201353795546 target_ok=True compiler=32.0.32029.2010 profile=0.0.0.0
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 PATH expanded=0
+K3 INTERRUPT after-application
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 CI interrupt_cleanup=ok
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=0 abi=9007201353795546 profile=0
+K3 SKIP reason=no-targets
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 CI no_target_cleanup=ok
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 ADDED
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 VERIFIED
+K3 PATH expanded=0
+K3 ERROR step=unexpected-executable hr=0x80070057
+K3 PATH expanded=0
+K3 ERROR step=unexpected-database hr=0x80070057
+K3 PATH expanded=0
+K3 ERROR step=unexpected-component hr=0x80070057
+K3 PATH expanded=0
+K3 TARGETS count=0 ci=1 abi=9007201353795546 profile=0
+K3 CI WARP no-target registration control
+K3 VERIFIED
+K3 CI rejected_wrong_path_bank_component=3
+K3 PATH expanded=0
+K3 REMOVED count=1
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 PATH expanded=0
+K3 REMOVED count=0
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 CLEAN verified=1 remaining=0
+K3 PATH expanded=0
+K3 ERROR step=sealed hr=0x80070057
+K3 CI late_writer=blocked
+K3 PATH expanded=0
+K3 EMPTY apps=0
+K3 FINAL apps=0
+K3 CLEAN temporary_directory_removed=1
+K3 END exit=0
+K4 ORDER groups=32 first_per_arm=32 paired_slots=128 balanced_blocks=4 unknown=256
+K4 TRIAL path=A workload=0
+KIT PAIRED calls=256 groups=32 stable=1 conflicts=0
+K4 SUMMARY groups=32 calls=256 registered=0 conflicts=0 state=WARP_ONLY
+K4 FIRST arm=0 n=32 median_us=529.9500 ge4000=0
+K4 FIRST arm=1 n=32 median_us=552.0500 ge4000=0
+K4 PASS warp_only=1 measured_processes=1 calls=256 negatives=verified remaining=0

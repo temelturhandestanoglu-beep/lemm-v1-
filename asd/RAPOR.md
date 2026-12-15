@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[Oyun kaydı olmadan shader eşleştirme ve ilk çağrı karşılaştırması](ASAMA-15.md) raporu, arayüzlerden hangi grafik durumlarını seçebildiğimizi ve RX 9070 XT için dördüncü kitin Windows kontrollerini içeriyor. Gerçek oyunlarda kare süresine etkisi bilinmiyor.
+
 [Otomatik önbellek keşfi, kayıt kurtarma ve aynı bütçeyle grafik durumu seçimi](ASAMA-13.md) raporu M, N ve RX 9070 XT için üçüncü kitin Windows denetimlerini içeriyor. Doğru içeriği farklı shader’lardan ayırdık. WARP, fiziksel AMD sürücüsünün dosyayı kendiliğinden kullanıp kullanmadığını göstermiyor.
 
 [Windows kaydı, aynı adlı uygulamalar ve derleyici kimliği](ASAMA-10.md) raporu J–K sonuçlarını içeriyor. Geçici kaydı başka süreçten okuyabildik. Aynı kurucu adı altında aynı uygulama adının ikinci kayıtta çakıştığını gördük. WARP üzerinde otomatik önbellek kullanımı doğrulanamadı.
