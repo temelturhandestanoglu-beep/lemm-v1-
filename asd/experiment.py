@@ -37,8 +37,11 @@ def inventory(file):
             print('ROWS', file.name, {k: v for k, v in counts.items() if v or k in
                                       ['keys','vals','pipeline_states','app_id','root_signatures']})
             if file.suffix == '.psdb':
-                print('PSDB identity', file.name, con.execute(
-                    'SELECT exe_path, app_name, engine_name FROM app_id').fetchall())
+                desc = con.execute('SELECT exe_path, app_name, engine_name FROM app_id').fetchall()
+                print('PSDB identity', file.name, desc)
+                if file.name.startswith(('compute-', 'graphics-', 'gc-', 'normalized-', 'sm5-')):
+                    if desc != [('lab.exe', 'LemmylevniASD', 'Lab')]:
+                        fail.append((file.name, 'unexpected identity'))
         finally:
             con.close()
     return len(data)
@@ -101,6 +104,8 @@ def process(mode, count, *, required=False, captured=False):
     rc, output, _ = run(lab, 'inspect', copy)
     if captured and 'database pso=' in output:
         count = int(re.search('database pso=([0-9]+)', output)[1])
+    if mode in ('corrupt', 'missing') and (rc != 1 or 'replay seen=1 read=1 created=0 failed=1' not in output):
+        fail.append((mode, 'WARP rejection changed'))
     if required and (rc or f'replay seen={count} read={count} created={count} failed=0' not in output):
         fail.append((mode, 'replay'))
     for target in (TARGETS if count > 1 else ['RDNA4']):
@@ -109,7 +114,8 @@ def process(mode, count, *, required=False, captured=False):
         # Preserve the original identity measurement and test a normalized copy too.
         dst = Path('normalized.sodb')
         shutil.copy2(src, dst)
-        run(soc, 'set-identity', *identity, dst)
+        if run(soc, 'set-identity', *identity, dst)[0]:
+            fail.append(('normalized', 'identity'))
         run(soc, 'get-identity', dst)
         inventory(dst)
         for target in TARGETS:
@@ -118,6 +124,8 @@ def process(mode, count, *, required=False, captured=False):
 
 def capture(mode, action):
     path = Path(mode + '.sodb').resolve()
+    if '<no apps>' not in run(config, 'apps')[1]:
+        raise RuntimeError('requires an unused runner profile')
     try:
         for argv in [('apps', '--add', lab.name), ('device', 'pso-db-path='+str(path)),
                      ('device', 'enable-pso-db=true')]:
@@ -186,7 +194,8 @@ def main():
         build(control, 'conflicting-id', 'RDNA4', override=conflict, expected=50)
         if rows('conflicting-id-RDNA4.psdb','SELECT app_name FROM app_id') != [('OtherApp',)]:
             fail.append(('conflicting-id','CLI identity not written'))
-        run(soc, 'get-identity', control)
+        if 'LemmylevniASD' not in run(soc, 'get-identity', control)[1]:
+            fail.append(('conflicting-id', 'source identity changed'))
         build(control, 'invalid-abi', 'RDNA4', wrong_abi=True)
     fail.extend(check_all(TARGETS))
     print('REQUIRED FAILURES', fail)

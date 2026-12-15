@@ -39,6 +39,10 @@ def check_all(targets):
                   'intersection', len(observed & ref), 'same_as_capture', raw == origin)
             if (mode == 'gc' and raw != ref) or (mode == 'capture-gc' and raw != origin):
                 failures.append((mode, label, 'different from reference'))
+            if label == 'SODB-shader' and (len(ref) != 90 or observed != ref):
+                failures.append((mode, 'shader content'))
+            if mode.startswith('capture') and not extra <= raw:
+                failures.append((mode, label, 'missing WARP baseline'))
     for target in targets:
         ref = keys(api[0], target) | keys(api[1], target)
         origin = keys('capture', target)
@@ -48,9 +52,11 @@ def check_all(targets):
                   'intersection', len(raw & ref), 'same_as_capture', raw == origin)
             if mode == 'gc' and (len(ref) != 70 or raw != ref):
                 failures.append((mode, target, 'PSDB keys'))
-            if mode == 'capture-gc' and raw != origin:
+            if mode in ['capture-gc', 'normalized'] and raw != origin:
                 failures.append((mode, target, 'PSDB capture keys'))
         extra = keys('empty', target)
         print('CONTROL', target, 'empty', len(extra), 'overlap', len(extra & origin),
               'capture_minus_empty_equals_api', (origin - extra) == ref)
+        if not extra <= origin or origin - extra != ref:
+            failures.append((target, 'capture minus baseline'))
     return failures

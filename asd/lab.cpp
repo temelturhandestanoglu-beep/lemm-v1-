@@ -83,6 +83,8 @@ ComPtr<ID3D12StateObjectDatabase> open_db(const fs::path& file, bool write) {
 class Stream {
     std::vector<std::uint64_t> storage;
     template<class T> void add(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE type, const T& value) {
+        // The stream ABI requires exactly this trailing alignment, including for UINT payloads.
+#pragma warning(suppress: 4324)
         struct alignas(void*) Item { D3D12_PIPELINE_STATE_SUBOBJECT_TYPE type; T value; };
         static_assert(sizeof(Item) % 8 == 0);
         const Item item{type, value};
