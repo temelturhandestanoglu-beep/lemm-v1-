@@ -77,6 +77,18 @@ def inspect(db, desc):
     return Snapshot(app, compiler, keys, values)
 
 
+def fixture_fits(snapshot, target):
+    # Strict equality to the pinned synthetic fixture. This intentionally
+    # makes no prediction about a real driver's identity heuristics.
+    version, family, abi = TARGETS[target]
+    c, a = snapshot.compiler, snapshot.app
+    return (c['family'] == family and c['abi'] == int(abi) and
+            version_matches(c['version'], version) and a['app_profile_version'] == 0 and
+            a['exe_path'] == BASE['--exe-filename'] and a['app_name'] == BASE['--name'] and
+            a['engine_name'] == BASE['--engine'] and version_matches(a['app_version'], BASE['--app-version']) and
+            version_matches(a['engine_version'], BASE['--engine-version']))
+
+
 def compare(label, ref, trial):
     shared = ref.keys & trial.keys
     slots = ref.values.keys() & trial.values.keys()
@@ -118,6 +130,7 @@ def identity_cases(src, target):
     explicit = compile_case(src, target, 'base')
     for name, obj in [('auto', auto), ('base', explicit)]:
         need(compare(f'{target} original-{name}', prior, obj), (target, name, 'baseline not repeatable'))
+    need(all(fixture_fits(x, target) for x in (prior, auto, explicit)), (target, 'positive fixture check'))
     # Identify the packed app/engine version columns separately, even if the two
     # original version numbers are equal. No dependency on private column names.
     version_fields = set()
@@ -131,6 +144,8 @@ def identity_cases(src, target):
             need(k not in version_fields and version_matches(v, CHANGES[axis]) and
                  version_matches(explicit.app[k], BASE[axis]), (target, axis, 'version readback'))
             version_fields.add(k)
+        need(not fixture_fits(trial, target), (target, axis, 'identity guard'))
+        print('K GUARD expected=base reject=',target,axis)
         # A profile change may legitimately affect compiled data. Measure, do not assume.
         compare(f'{target} {axis[2:]}', explicit, trial)
     return explicit
@@ -184,7 +199,7 @@ def main():
     for expected, wrong in [('RDNA4', 'RDNA3'), ('RDNA3', 'RDNA4')]:
         ref, other = observations[expected], observations[wrong]
         changed = sorted(k for k in ref.compiler if ref.compiler[k] != other.compiler[k])
-        need(ref.app == other.app and changed, ('shared ABI not discriminated', expected))
+        need(ref.app == other.app and changed == ['family'] and not fixture_fits(other, expected), ('shared ABI not discriminated', expected))
         print(f'K LOCAL REJECT expected={expected} supplied={wrong} shared_abi={a4} '
               f'compiler_fields={",".join(changed)}')
     rounded = str(int(float(a2)))

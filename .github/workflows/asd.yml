@@ -68,6 +68,35 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase3.py"
+      - name: J0 - build isolated per-user D3DSCR probe
+        shell: cmd
+        run: call asd\build.cmd p10
+      - name: J1 - fresh processes, registration, paths and WARP control
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase10_recovery.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u "$env:GITHUB_WORKSPACE\asd\phase10.py"
+      - name: J2 - verify no pending per-user application
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:RUNNER_TEMP\asd\j-owned.txt") {
+            Set-Location "$env:RUNNER_TEMP\asd"
+            python -u "$env:GITHUB_WORKSPACE\asd\phase10.py" cleanup
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Write-Output "J FINAL no pending marker"
+      - name: K - vary application identity, compiler family and ABI
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase11.py"
       - name: C5 - isolated Unreal cache reader on synthetic input
         shell: pwsh
         run: |
@@ -109,33 +138,3 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase9.py"
-      - name: J0 - build isolated per-user D3DSCR probe
-        shell: cmd
-        run: call asd\build.cmd p10
-      - name: J1 - fresh processes, registration, paths and WARP control
-        env:
-          RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        shell: pwsh
-        run: |
-          Set-Location "$env:RUNNER_TEMP\asd"
-          python -u "$env:GITHUB_WORKSPACE\asd\phase10_recovery.py"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -u "$env:GITHUB_WORKSPACE\asd\phase10.py"
-      - name: J2 - verify no pending per-user application
-        env:
-          RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        if: always()
-        shell: pwsh
-        run: |
-          if (Test-Path "$env:RUNNER_TEMP\asd\j-owned.txt") {
-            Set-Location "$env:RUNNER_TEMP\asd"
-            python -u "$env:GITHUB_WORKSPACE\asd\phase10.py" cleanup
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          Write-Output "J FINAL no pending marker"
-      - name: K - vary application identity, compiler family and ABI
-        if: "${{ !cancelled() }}"
-        shell: pwsh
-        run: |
-          Set-Location "$env:RUNNER_TEMP\asd"
-          python -u "$env:GITHUB_WORKSPACE\asd\phase11.py"

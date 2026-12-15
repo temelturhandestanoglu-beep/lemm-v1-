@@ -33,7 +33,10 @@ def cleanup():
     name = MARK.read_text(encoding='ascii')
     require(re.fullmatch(r'ASDJ[0-9a-f]{32}', name), 'namespace')
     folder = ROOT / name
-    require(folder.resolve() == folder, 'not a private directory')
+    # Windows can expand an 8.3 alias in the *parent* of TemporaryDirectory.
+    # Resolve the trusted parent independently while rejecting redirected children.
+    require(folder.resolve(strict=True) == ROOT.resolve(strict=True) / name and
+            not folder.is_symlink() and not folder.is_junction(), 'not a private directory')
     invoke(folder, 'remove')
     require('action=empty apps=0' in invoke(folder, 'empty'), 'registration remained')
     MARK.unlink()
@@ -63,11 +66,17 @@ def main():
         flag.write(folder.name)
     try:
         require('J ADDED' in invoke(folder, 'add'), 'register')
-        require('J VERIFIED explorer=0 mask=7' in invoke(folder, 'read'), 'installer view')
-        result = invoke(folder, 'runtime')
-        unaware = invoke(folder, 'unaware')
-        invoke(folder, 'plain', 'B')
-        invoke(folder, 'control', 'B')
+        reports = {}
+        failures = []
+        for op, side in [('read','A'), ('runtime','A'), ('unaware','A'), ('plain','B'), ('control','B')]:
+            try:
+                reports[op] = invoke(folder, op, side)
+            except RuntimeError as exc:
+                print('J ERROR', exc)
+                failures.append(str(exc))
+        require(not failures, failures)
+        require('J VERIFIED explorer=0 mask=7' in reports['read'], 'installer view')
+        result, unaware = reports['runtime'], reports['unaware']
         require(hashes() == before, 'database content changed')
     finally:
         cleanup()

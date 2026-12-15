@@ -12,7 +12,7 @@ class Injected(Exception):
 
 
 def test(fault):
-    with TemporaryDirectory() as t, chdir(t):
+    with TemporaryDirectory(dir=Path.cwd()) as t, chdir(t):
         root = Path.cwd()
         marker = root / 'j-owned.txt'
         (root/'D3D12').mkdir()
