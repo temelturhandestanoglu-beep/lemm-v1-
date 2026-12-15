@@ -43,28 +43,28 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Hangi dal, hangi test, hangi paket (güncel: 14 Aralık 2026)
-- **Etkin dal:** `work/lemmylevni-2.1` (2.1.x serisi, taban `kaynak/2.0.6-stable-base`). Güncel sürüm **2.1.6**, commit `d3eb7e54` (önceki sürüm `kaynak/2.1.5` = `d2c5c275`). Yayımlamayı depo sahibi `surum-yayimla.yml` ile yapar (aşağıda).
-- **Ana hat:** `.github/workflows/lemmylevni-2.yml`, yalnız `work/lemmylevni-2.1` dalında çalışır. İşleri:
+## 4b. Hangi dal, hangi test, hangi paket (güncel: 15 Aralık 2026)
+- **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.9’un sabit kaynağı `kaynak/2.1.9`, commit `9c35e6774d2307cbabd6d9b0cc84534989e6c7d3`.
+- **Ana hat:** `.github/workflows/lemmylevni-2.yml`, `work/lemmylevni-mochizuki-only` ve `work/lemmylevni-2.1` dal adlarını tanır. Eski dalın kendi CI tanımı tarihsel bir kayıttır. İşleri:
   1. `testler`: birim ve kaynak testleri (`tests/lemmylevni2/run.py`), OpenNR 0.7.2 kare üretimi kilidi (`fg-korunan.txt`, `smooth_lock.py`)
   2. `open-runtimes`, `mochizuki-kaynak`: OpenFG, OpenSR ve Mochizuki derlemeleri
   3. `hareket`: D3D12 kaynak ömrü (`tests/sr_retirement_warp.cpp`) ve F5 hareket motoru (`tests/motion/warp.cpp`, `f5_warp.py`) WARP üzerinde
   4. `renk-sahne`: görüntü korumasının sahne seçenekleri, önceki koruma sürümleriyle WARP karşılaştırması; pasif renk ölçümü (`arastirma/renk/pasif/check.py`)
   5. `build`: Windows derlemesi ve WARP üzerinde görüntü koruması
-  6. `tam-paket`: 2.0.6 tam paketiyle karşılaştırma, Türkçe kurucu testleri (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Release oluşturmaz (`deb63c4f`'ten beri).
+  6. `tam-paket`: 2.1.9 tam paketiyle karşılaştırma, Türkçe kurucu testleri (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Release oluşturmaz (`deb63c4f`'ten beri).
 - **Diğer iş akışları:**
-  - `surum-yayimla.yml` (`ana`): depo sahibi Actions'tan çalıştırır, `onay` = `YAYIMLA`. İçindeki sabit `COMMIT`'in başarılı CI çalışmasından `lemmylevni-2-build` ve `open-runtimes` dosyalarını alır (30 gün saklanır). Modelleri 2.0.6 taslağından SHA-256 ile doğrulayarak alır, tam paketi aynı araçla yeniden kurar, 2.0.6 ile karşılaştırır, kurucu testlerini tekrar çalıştırır. Sonra taslak oluşturur, dosyaları indirip doğrular, Latest olarak yayımlar ve `kaynak/<sürüm>` dalını açar. Yayımlanmış bir sürümü, başka commit'teki bir etiketi ya da kendi bırakmadığı bir taslağı değiştirmez.
-  - `depo-temizligi.yml` (`ana`): depo sahibi çalıştırır, `onay` = `SIL`. `docs/arsiv/silinecek-*-20261214.tsv` listelerini siler.
+  - `surum-yayimla.yml` (`ana`): depo sahibi Actions'tan çalıştırır, `onay` = `YAYIMLA`. İçindeki sabit `COMMIT`'in başarılı CI çalışmasından `lemmylevni-2-build` ve `open-runtimes` dosyalarını alır (30 gün saklanır). Modelleri yayımlanmış 2.1.9 paketinden SHA-256 ile doğrulayarak alır, tam paketi aynı araçla yeniden kurar, 2.1.9 ile karşılaştırır, kurucu testlerini tekrar çalıştırır. Sonra taslak oluşturur, dosyaları indirip doğrular, Latest olarak yayımlar ve `kaynak/<sürüm>` dalını açar. Yayımlanmış bir sürümü, başka commit'teki bir etiketi ya da kendi bırakmadığı bir taslağı değiştirmez.
+  - Eski `depo-temizligi.yml` 14 Aralık listelerine bağlıydı. [Tarihsel kayıt](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/b2ccc6a1a308d447622b87da7180dc4dfed99c56/.github/workflows/depo-temizligi.yml) işlem geçmişini açıklar.
   - `smooth.yml`: F5 Smooth düzeltmesini WARP'ta doğrular; `legacy_motion` değişince çalışır.
   - `just_build*.yml`, `release_debug.yml`: üst kaynak derlemeleri.
 - **Kaldırılanlar (2.1.3, `d86b7f7b`):** kör oyun testi, pasif SDR ölçümünün ayarı ve test zamanlaması (ölçüm 2.1.4'te ayarsız döndü), deneysel hareket düzeltmeleri (H1, kenar ve ters dönüş), kare kaydı sürümü, modelsiz güncelleme paketi, yan paket hatları ve araştırma iş akışları (`hud213`, `gamewarp`, `quality213`, `edge-warp`, `renk-lab`, `akis-deneyi`, `h1-e4`, `game213-draft`, `edge-draft`, `sdr-full`). Kodları git geçmişinde (`a24fb9cd`), ölçüm kayıtları `arastirma/` altında.
 - **Pasif renk ölçümü (2.1.4'ten beri, `PassiveSdr.h`):** 2.1.5 ile 8 bit SDR yanında 10 bit tam aralıklı Rec.709 SDR ölçülür. `bits` alanı bunları ayırır. Depo sahibinin isteğiyle (14 Aralık) her zaman açık, menüsüz ve ayarsız. "Yeni özellik varsayılan kapalı" kuralının bilinçli istisnasıdır. Görüntüyü değiştirmez. NR açıkken 15 s sonra, sonra 30 s'de bir `OptiScaler.log`'a `LemmySDR v=1` satırı yazar: `in` oyunun karesi, `nr` korumadan önce NR, `out` ekrana giden kare. Özet: `python arastirma/renk/pasif/review.py OptiScaler.log`.
 - **HUD katmanı:** `XeFG_Dx12.cpp` içindeki `LEMMY_HUD213` blokları kilitli; onaylı özetleri `smooth_lock.py`'dedir. Bloklar `dlssnr/amd/GameTrial.h` içindeki her zaman kapalı ölçüm arayüzünü çağırır.
 - **Bilinen kalıcı kırmızı:** `clang-format Check` OptiScaler'ın tamamını clang-format 22 ile denetler. Son 100 çalışmanın hepsinde başarısız; üst kaynak kodundan gelir. Kilitli dosyalar biçimlendirilmez.
-- **Oturum yetkisi:** Claude oturumları release oluşturamaz, düzenleyemez, silemez. Oturumun push'uyla başlayan CI çalışmaları da release oluşturamaz: `Contents: write` iznine rağmen `HTTP 403: Resource not accessible by integration` (run 49172077132). Yayımlama ve silme depo sahibinin işidir: `surum-yayimla.yml` ve `depo-temizligi.yml`, ikisi de `ana` dalında ve elle çalışır. Ajan bu iş akışlarını kendisi başlatmaz.
+- **Oturum yetkisi:** Claude oturumları release oluşturamaz, düzenleyemez, silemez. Oturumun push'uyla başlayan CI çalışmaları da release oluşturamaz: `Contents: write` iznine rağmen `HTTP 403: Resource not accessible by integration` (run 49172077132). Yayımlama ve silme depo sahibinin işidir: `surum-yayimla.yml` yalnız `ana` dalında elle çalışır. Ajan bu iş akışını kendisi başlatmaz.
 - **Sürüm numarası:** Şunlar birlikte değişir:
   - `OptiScaler/resource.h` (`VER_LEMMYLEVNI_VERSION`, `VER_FORK_TAG`)
-  - `lemmylevni-2.yml` (`PACKAGE_RELEASE -Version`, `YENI_SURUM`, `AD`)
+  - `lemmylevni-2.yml` (`PACKAGE_RELEASE -Version`, `YENI_SURUM`, `AD`). `ONCEKI_*` değerleri iki iş akışında da doğrulanmış model paketini gösterir. Yeni paket doğrulanana kadar korunur.
   - `ana` dalındaki `surum-yayimla.yml` (`COMMIT`, `ETIKET`, `BASLIK`, `AD`, `KAYNAK_DALI`, `YENI_SURUM`)
   - `lemmylevni/Kur.ps1` başlığı
 - **Bir push yeni CI başlatır.** Ana hat çalışan işi iptal etmez. Sırada bekleyen eski çalışma ise yeni push gelince iptal edilir. Gereksiz push yapma.

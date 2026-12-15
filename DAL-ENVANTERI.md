@@ -1,5 +1,22 @@
 # Lemmylevni depo envanteri
 
+## 15 Aralık 2026
+
+| Kayıt | Konum |
+|---|---|
+| Güncel sürüm | [2.1.9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.9) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.9) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49569865384) |
+| Sabit kaynak | `kaynak/2.1.9` ve `lemmylevni-2.1.9` aynı [9c35e677](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9c35e6774d2307cbabd6d9b0cc84534989e6c7d3) kaydını gösterir. |
+| Geliştirme | [work/lemmylevni-mochizuki-only](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-mochizuki-only) |
+| Araştırma ve belgeler | [Deneyler ve ölçümler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.9/arastirma) · [Yol haritası](docs/1.1.8-ARASTIRMA-VE-YOL-HARITASI.md) · [Teknik rehber](docs/PROJE-REHBERI.md) · [Çalışma kuralları](AGENTS.md) |
+| Yayın doğrulaması | [Kurulum paketinin geri indirilmesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49581457330) · [Windows’ta model denetimi ve sürüm temizliği](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49582695280) |
+| Tarihçe | [Önceki sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/b2ccc6a1a308d447622b87da7180dc4dfed99c56/README.md) · [Eski dallar](ESKI-DALLAR.md) · [Arşiv kayıtları](docs/arsiv) |
+
+Releases sayfasında 2.1.9 ve tek tam kurulum paketi kaldı. 19 eski taslak ve 12 eski yayın kaldırıldı. Önceden var olan 25 dal ile 12 etiket korundu. 2.1.9 için bir sabit kaynak dalı ve bir etiket eklendi. Paketleme artık iki modeli yayımlanmış 2.1.9 ZIP’inden alır ve SHA-256 değerlerini denetler.
+
+## Önceki envanterler
+
+Aşağıdaki kayıtlar kendi tarihlerindeki durumu gösterir. Eski sürüm sayfaları ve taslaklar kaldırıldığı için bazı bağlantılar artık açılmayabilir.
+
 ## 14 Aralık 2026 itibarıyla durum
 
 | Kayıt | Konum |
