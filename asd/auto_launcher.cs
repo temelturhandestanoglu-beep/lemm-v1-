@@ -46,10 +46,15 @@ internal static partial class Test {
             f.Flush(true);
         }
     }
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern uint GetLongPathNameW(string path,StringBuilder output,uint capacity);
     static void Identify(string name) {
         Check(Regex.IsMatch(name,@"\AASDT[0-9a-f]{32}\z"),"Geçersiz kurtarma kaydı.");
         leaf=name;
-        work=Path.Combine(Path.GetTempPath(),name);
+        StringBuilder root=new StringBuilder(32768);
+        uint length=GetLongPathNameW(Path.GetTempPath(),root,32768);
+        Check(length>0 && length<32768,"Geçici klasör yolu doğrulanamadı.");
+        work=Path.Combine(root.ToString(),name);
     }
     [DllImport("ntdll.dll", CharSet=CharSet.Unicode)]
     static extern int RtlGetVersion(IntPtr version);

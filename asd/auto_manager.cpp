@@ -163,9 +163,14 @@ fs::path workspace() {
     const fs::path expected=fs::path(buf.data())/leaf;
     local(expected,true);
     local(self,false);
-    check(same(long_path(root).c_str(),long_path(expected)),"outside-temp");
-    local(root/L"D3D12"/L"D3D12Core.dll",false);
-    return root;
+    // Python may launch this program via an 8.3 temp alias while .NET expands
+    // the parent. Always construct *all* stored paths from the same long root.
+    // Still require exact equality on readback; never accept a basename alone.
+    const auto canonical=long_path(root);
+    check(same(canonical.c_str(),long_path(expected)),"outside-temp");
+    local(canonical/L"D3D12"/L"D3D12Core.dll",false);
+    if (hosted()) std::printf("K3 PATH expanded=%d\n",int(!same(root.c_str(),canonical)));
+    return canonical;
 }
 
 struct Marker {

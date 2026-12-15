@@ -75,7 +75,15 @@ def main():
     # Reproduce interruption in a child after the OS accepted the application.
     p=subprocess.run([str(folder/'manager.exe'),'interrupt'],cwd=folder,timeout=40,capture_output=True)
     require(p.returncode==37 and b'K3 INTERRUPT after-application' in p.stdout,'injection failed')
-    require('K3 REMOVED count=1' in cleanup(),'partial registration not recovered')
+    print('K3 INJECTOR',p.stdout.decode('ascii','replace').strip())
+    try:
+        require('K3 REMOVED count=1' in cleanup(),'partial registration not recovered')
+    finally:
+        if MARK.exists() and folder.exists():
+            # Second attempt in the exact spelling used to create the synthetic
+            # registration. Still go through all native ownership checks.
+            for op in ['remove','empty']:
+                subprocess.run([str(folder/'manager.exe'),op],cwd=folder,timeout=40,check=True)
     require(not folder.exists(),'leftover directory')
     print('K3 RECOVERY cross_process=1 partial_registration_removed=1 folder_removed=1')
     # Invalid journals stop before any native call. Only this fabricated test marker is removed here.
