@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+[Üçüncü aşama raporu](ASAMA-3.md) aynı shader’lar için 128 farklı grafik durumunu ve önbellek kullanımının neden henüz doğrulanamadığını inceliyor.
+
 [İkinci aşama raporu](ASAMA-2.md) özgün SCSKiller kayıt okuyucusunu, S tipi akışları ve 128 yeni PSO’yu kapsıyor. Aşağıdaki ölçümler birinci aşamaya ait.
 
 **Evet.** Kendi yazdığımız SODB’leri fiziksel GPU olmadan AMD PSDB’lerine derledik. Aynı 50 compute ve 20 grafik PSO’sunun tamamı RDNA 4, RDNA 3 ve RDNA 2 hedeflerinde kabul edildi. Her hedefte 70 ayrı PSDB anahtarını doğruladık. Bu sayı oyun içi önbellek isabeti göstermez.
