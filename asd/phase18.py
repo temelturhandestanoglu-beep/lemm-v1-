@@ -99,8 +99,20 @@ def capture(label,bits,plan):
                 'T reference projection')
     compile_db(name,len(plan)+2,True)
     observed=measure(name,True)
-    require(all(len(k)==len(plan) for k,v in observed.values()),'T duplicate reference key')
-    return records,observed
+    grouped={}
+    for t,(keys,values) in observed.items():
+        links=rows(name+'-'+t+'.psdb',
+                   'SELECT g.groupkeyid,k.key FROM groups g JOIN keys k ON k.keyid=g.valuekeyid')
+        # The SDK stores a group for each input. Several groups may point
+        # to one compiled key. Account for the two WARP-only groups separately.
+        counts=Counter(key for _,key in links if key in keys)
+        require(len(links)==len({i for i,key in links})==len(plan)+2 and
+                set(counts)==keys and sum(counts.values())==len(plan) and
+                len({key for _,key in links if key not in keys})==2,'T reference group accounting')
+        print(f'T GROUPS {label} {t} requested={len(plan)} keys={len(keys)} '
+              f'values={len(values)} multiplicities={sorted(Counter(counts.values()).items())}')
+        grouped[t]=counts
+    return records,observed,grouped
 
 
 def main():
@@ -113,14 +125,23 @@ def main():
     print('T SEALED',locked)
     seed=int.from_bytes(sha256(('T-v1-'+os.environ['GITHUB_RUN_ID']).encode()).digest()[:8],'little')
     require(t_routes.selftest()==14,'T matching domain')
-    probes=t_routes.routes(seed)
-    require(set(probes)=={'mixed24','mixed32','outside'},'T scenario domain')
-    print(f'T HOLDOUT seed={seed} matchings=14 routes=3')
+    for trial,number in (('replay',3774484567874326635),('fresh',seed)):
+        probes=t_routes.routes(number)
+        require(set(probes)=={'mixed24','mixed32','outside'},'T scenario domain')
+        print(f'T HOLDOUT seed={number} matchings=14 routes=3 trial={trial}')
+        evaluate(trial,probes,offered)
+    require(locked==seal(offered),'T changed candidates')
+    require('<no apps>' in checked(config,'apps'),'T incomplete cleanup')
+    print('T IMMUTABLE',locked)
+    print('T PASS synthetic combined states, no hardware timing or registration')
+
+
+def evaluate(trial,probes,offered):
     for route,(bits,first,later) in probes.items():
         seen=set()
         for suffix,requests in [('first',first),('later',later)]:
-            label=route+'-'+suffix
-            raw,compiled=capture(label,bits,requests)
+            label=trial+'-'+route+'-'+suffix
+            raw,compiled,groups=capture(label,bits,requests)
             require(seen.isdisjoint(raw),'T duplicate across waves')
             seen.update(raw)
             for source,(proposed,outputs) in offered.items():
@@ -131,15 +152,16 @@ def main():
                 for t in TARGETS:
                     k,v=outputs[t]
                     x,y=compiled[t]
-                    overlap=len(k&x)
-                    require(overlap>=exact and len(v&y)==2*overlap,('T content',t,label,source))
-                    counts.append(f'{t}={overlap}')
+                    shared=k&x
+                    covered=sum(groups[t][key] for key in shared)
+                    require(covered>=exact and len(v&y)==2*len(shared),('T content',t,label,source))
+                    if exact==len(raw):
+                        require(x<=k and y<=v,'T missing key or compiled value for exact route')
+                    if trial=='replay' and route=='mixed24' and suffix=='later':
+                        require(len(x)==23 and len(raw)==24,'T alias regression')
+                    counts.append(f'{t}={covered}/{len(shared)}')
                 print(f'T COVER {label} {source} need={len(raw)} exact={exact} '+' '.join(counts))
         require(len(seen)==32,'T incomplete route')
-    require(locked==seal(offered),'T changed candidates')
-    require('<no apps>' in checked(config,'apps'),'T incomplete cleanup')
-    print('T IMMUTABLE',locked)
-    print('T PASS synthetic combined states, no hardware timing or registration')
 
 
 if __name__=='__main__':
