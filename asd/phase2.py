@@ -49,6 +49,28 @@ def recording(path):
             raise RuntimeError('d3dconfig cleanup failed')
 
 
+def check_groups(psdb, total, unique):
+    # groupkeys.keyid and keys.keyid are independent identifiers. The link is
+    # in groups. Discover its columns from this pinned SDK's actual schema.
+    fields = [r[1] for r in rows(psdb, 'PRAGMA table_info(groups)')]
+    links = rows(psdb, 'SELECT * FROM groups')
+    print('P2 GROUP SCHEMA', rows(psdb, "SELECT sql FROM sqlite_master WHERE name='groups'"))
+    group_ids = {r[0] for r in rows(psdb, 'SELECT keyid FROM groupkeys')}
+    key_ids = {r[0] for r in rows(psdb, 'SELECT keyid FROM keys')}
+    # Each of the 194 input groups must occur exactly once, and the two
+    # single-path compilations establish the full expected output key set.
+    columns = [Counter(col) for col in zip(*links)]
+    group_cols = [i for i, col in enumerate(columns) if set(col) == group_ids]
+    key_cols = [i for i, col in enumerate(columns) if set(col) == key_ids]
+    print('P2 GROUP DOMAINS', psdb, list(zip(fields, map(len, columns))), group_cols, key_cols)
+    check(len(group_ids) == total and len(key_ids) == unique and len(group_cols) == 1
+          and len(key_cols) == 1 and group_cols != key_cols, (psdb, 'group and key coverage'))
+    if len(key_cols) == 1:
+        distribution = Counter(columns[key_cols[0]].values())
+        print('P2 GROUP FANIN', psdb, sorted(distribution.items()))
+        check(distribution == Counter({1: 2 * unique - total, 2: total - unique}), (psdb, 'shared key counts'))
+
+
 def generate(mode):
     name = 'p2-' + mode
     source = Path(name + '.sodb').resolve()
@@ -98,14 +120,7 @@ def generate(mode):
             check(keys(name, target) == union, (mode, target, 'PSDB union'))
             for table in ['groups', 'groupkeys']:
                 check(rows(psdb, f'SELECT count(*) FROM {table}')[0][0] == total, (psdb, table))
-            columns = [r[1] for r in rows(psdb, 'PRAGMA table_info(groupkeys)')]
-            print('P2 GROUP COLUMNS', columns)
-            if 'keyid' in columns:
-                counts = rows(psdb, 'SELECT keyid,count(*) FROM groupkeys GROUP BY keyid')
-                histogram = Counter(n for k, n in counts)
-                print('P2 GROUP LINKS', mode, target, sorted(histogram.items()))
-                check({k for k, n in counts} == {k for k, in rows(psdb, 'SELECT keyid FROM keys')},
-                      (psdb, 'unreferenced key'))
+            check_groups(psdb, total, unique)
         desc = rows(psdb, 'SELECT exe_path,app_name,engine_name FROM app_id')
         check(desc == [('lab.exe', 'LemmylevniASD', 'Lab')], (psdb, 'output identity'))
 
@@ -166,6 +181,7 @@ def verify_paths():
         differences.update(n for n in a if a[n] != b[n])
         if a['Key'] != b['Key']:
             stages[tuple(bool(t) for t in k)] += 1
+    check(stages == Counter({(True, False, False): 64}), 'typed vs stream CS difference')
     print('P2 DIFFERENT SODB FIELDS', sorted(differences.items()), 'CS/VS/PS presence', stages)
 
 
@@ -173,11 +189,15 @@ def inspect_values(target):
     # Compare opaque PSDB value contents in memory. Publish counts only.
     def payloads(mode):
         pairs = rows(f'p2-{mode}-{target}.psdb', 'SELECT k.key,v.type,v.value FROM keys k JOIN vals v ON k.keyid=v.keyid')
-        return {(key, kind): hashlib.sha256(blob).digest() for key, kind, blob in pairs}
+        hashes = {(key, kind): hashlib.sha256(blob).digest() for key, kind, blob in pairs}
+        check(len(hashes) == len(pairs), (mode, target, 'ambiguous payload'))
+        return hashes
     ref = payloads('api')
-    for mode in ['gc', 'stream', 'native', 'ref-gc', 'ref-s', *MIXED]:
+    check(len(ref) == 2 * N, (target, 'reference payload count'))
+    for mode in ['gc', 'stream', 'native', 'stream-warp', 'ref-gc', 'ref-s', *MIXED]:
         trial = payloads(mode)
         matched = sum(trial.get(k) == value for k, value in ref.items())
+        check(matched == len(ref), (mode, target, 'value mismatch'))
         print('P2 VALUES', target, mode, 'reference', len(ref), 'identical', matched, 'different', len(ref)-matched)
 
 
