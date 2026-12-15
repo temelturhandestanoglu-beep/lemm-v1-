@@ -1,6 +1,6 @@
 // Ephemeral D3DSCR experiment, never linked into a product.
 // The caller is a fresh hosted Windows job. Only one random per-user namespace,
-// one app path and one default component. Never use ClearAllState or a listener.
+// two explicit scratch paths and their default components. Never use ClearAllState or a listener.
 struct JClient final : ID3DShaderCacheInstallerClient {
     std::wstring label;
     explicit JClient(std::wstring n) : label(std::move(n)) {}
@@ -117,21 +117,42 @@ void j_runtime(const JFiles& files,const fs::path& self,bool present,bool identi
     ComPtr<ID3DShaderCacheInstallerFactory> factory;
     j_require("D3D12GetInterface(InstallerFactory)",D3D12GetInterface(CLSID_D3DShaderCacheInstallerFactory,
               IID_PPV_ARGS(&factory)));
-    ComPtr<ID3DShaderCacheExplorer> explorer;
-    const auto hr=j_hr("CreateExplorer",factory->CreateExplorer(dev.Get(),IID_PPV_ARGS(&explorer)));
-    bool found=false;
-    if (SUCCEEDED(hr) && explorer) {
-        ComPtr<ID3DShaderCacheApplication> result;
-        const auto r=j_hr("GetApplicationFromExePath",explorer->GetApplicationFromExePath(
-            self.c_str(),IID_PPV_ARGS(&result)));
-        found=SUCCEEDED(r) && result.Get();
-        if (found) {
-            j_check(present,"unexpected lookup outside registered path/time");
-            files.verify(result.Get(),true);
+    auto explore = [&](const char* source,IUnknown* origin) {
+        ComPtr<ID3DShaderCacheExplorer> explorer;
+        auto hr=j_hr(source,factory->CreateExplorer(origin,IID_PPV_ARGS(&explorer)));
+        bool found=false;
+        if (SUCCEEDED(hr) && explorer) {
+            ComPtr<ID3DShaderCacheApplication> result;
+            const auto r=j_hr("GetApplicationFromExePath",explorer->GetApplicationFromExePath(
+                self.c_str(),IID_PPV_ARGS(&result)));
+            found=SUCCEEDED(r) && result.Get();
+            if (found) {
+                j_check(present,"unexpected lookup outside registered path/time");
+                files.verify(result.Get(),true);
+            }
         }
-    }
-    std::printf("J LOOKUP own=%d identity=%d explorer=%d found=%d\n",int(present),int(identify),
-        int(bool(explorer)),int(found));
+        std::printf("J LOOKUP via=%s own=%d identity=%d explorer=%d found=%d\n",source,int(present),
+            int(identify),int(bool(explorer)),int(found));
+    };
+    explore("Device",dev.Get());
+    // Select by the WARP device LUID, never a default physical adapter.
+    const LUID luid=dev->GetAdapterLuid();
+    ComPtr<IDXGIFactory4> dxgi;
+    ComPtr<IDXGIAdapter1> adapter;
+    j_require("CreateDXGIFactory2",CreateDXGIFactory2(0,IID_PPV_ARGS(&dxgi)));
+    if (FAILED(j_hr("DXGIByLuid",dxgi->EnumAdapterByLuid(luid,IID_PPV_ARGS(&adapter)))))
+        j_require("EnumWarpAdapter",dxgi->EnumWarpAdapter(IID_PPV_ARGS(&adapter)));
+    DXGI_ADAPTER_DESC1 info{};
+    j_require("DXGI.GetDesc1",adapter->GetDesc1(&info));
+    j_check((info.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)!=0 && info.AdapterLuid.LowPart==luid.LowPart &&
+            info.AdapterLuid.HighPart==luid.HighPart,"expected same software adapter");
+    explore("DXGI",adapter.Get());
+    ComPtr<IDXCoreAdapterFactory> core;
+    ComPtr<IDXCoreAdapter> coreAdapter;
+    j_require("DXCoreFactory",DXCoreCreateAdapterFactory(IID_PPV_ARGS(&core)));
+    if (SUCCEEDED(j_hr("DXCoreByLuid",core->GetAdapterByLuid(luid,IID_PPV_ARGS(&coreAdapter)))) && coreAdapter)
+        explore("DXCore",coreAdapter.Get());
+    else std::puts("J SKIP no DXCore representation for WARP");
 }
 
 int j_test(std::string_view op) {
@@ -145,7 +166,12 @@ int j_test(std::string_view op) {
     j_check(space.size()==36 && space.starts_with(L"ASDJ") &&
             space.find_first_not_of(L"0123456789abcdef",4)==std::wstring::npos &&
             j_same(root.parent_path().c_str(),fs::path(temp)/L"asd"),"unexpected scratch directory");
-    JFiles files(root);
+    JFiles files(root), second(root);
+    second.exe=root/L"B"/L"lab.exe";
+    second.sodb=root/L"c-single.sodb";
+    second.db[0]=root/L"c-single-RDNA4.psdb";
+    second.db[1]=root/L"c-single-RDNA3.psdb";
+    second.db[2]=root/L"c-single-RDNA2.psdb";
     const bool primary=j_same(self.c_str(),files.exe);
     j_check(primary || ((op=="control" || op=="plain") && j_same(self.c_str(),root/L"B"/L"lab.exe")),"unexpected runner");
     if (op=="runtime" || op=="unaware" || op=="control" || op=="plain") {
@@ -165,8 +191,10 @@ int j_test(std::string_view op) {
         return 0;
     }
     ComPtr<ID3DShaderCacheApplication> a;
-    if (op=="add") {
-        j_check(count==0,"registration collision");
+    if (op=="add" || op=="add-b") {
+        const bool alternate=op=="add-b";
+        j_check(count==UINT(alternate),"registration collision");
+        const JFiles& target=alternate ? second : files;
         auto app=c_desc();
         D3D_SHADER_CACHE_APPLICATION_DESC d{};
         d.pExeFilename=app.pExeFilename;
@@ -174,35 +202,52 @@ int j_test(std::string_view op) {
         d.pEngineName=app.pEngineName;
         d.Version.Version=app.Version.Version;
         d.EngineVersion.Version=app.EngineVersion.Version;
-        j_require("RegisterApplication",reg->RegisterApplication(files.exe.c_str(),&d,IID_PPV_ARGS(&a)));
+        j_require("RegisterApplication",reg->RegisterApplication(target.exe.c_str(),&d,IID_PPV_ARGS(&a)));
         std::printf("J TARGETS max=%u application=%u\n",reg->GetMaxPrecompileTargetCount(),
             a->GetPrecompileTargetCount(D3D_SHADER_CACHE_TARGET_FLAG_NONE));
         D3D_SHADER_CACHE_PSDB_PROPERTIES list[3]{};
-        for(unsigned i=0;i<3;++i) list[i]={files.families[i],files.db[i].c_str()};
+        for(unsigned i=0;i<3;++i) list[i]={target.families[i],target.db[i].c_str()};
         ComPtr<ID3DShaderCacheComponent> comp;
-        j_require("RegisterComponent",a->RegisterComponent(L"default",files.sodb.c_str(),3,list,IID_PPV_ARGS(&comp)));
+        j_require("RegisterComponent",a->RegisterComponent(L"default",target.sodb.c_str(),3,list,IID_PPV_ARGS(&comp)));
         std::puts("J ADDED");
         return 0;
     }
-    if (op=="remove" && !count) return 0;
-    j_check(count==1,"expected own single application");
-    j_require("GetApplication",reg->GetApplication(0,IID_PPV_ARGS(&a)));
-    const wchar_t* path=nullptr;
-    j_require("GetExePath",a->GetExePath(&path));
-    j_check(j_same(path,files.exe),"refuse foreign application");
-    if (op=="read") {
+    j_check(count<=2,"unexpected registration count");
+    ComPtr<ID3DShaderCacheApplication> b;
+    for (UINT i=0;i<count;++i) {
+        ComPtr<ID3DShaderCacheApplication> item;
+        j_require("GetApplication",reg->GetApplication(i,IID_PPV_ARGS(&item)));
+        const wchar_t* path=nullptr;
+        j_require("GetExePath",item->GetExePath(&path));
+        if (j_same(path,files.exe) && !a) a=item;
+        else if (j_same(path,second.exe) && !b) b=item;
+        else throw std::runtime_error("unknown or duplicate application");
+    }
+    if (op=="read" || op=="pair") {
+        const bool both=op=="pair";
+        j_check(a && bool(b)==both,"unexpected registered paths");
         files.verify(a.Get(),false);
+        if (both) {
+            second.verify(b.Get(),false);
+            std::puts("J DISTINCT paths=2 same_basename=1 same_identity=1 component_files=6");
+        }
         return 0;
     }
-    j_check(op=="remove","bad operation");
-    if (a->GetComponentCount()==1) {
-        ComPtr<ID3DShaderCacheComponent> c;
-        const wchar_t* name=nullptr;
-        if (SUCCEEDED(a->GetComponent(0,IID_PPV_ARGS(&c))) && c &&
-            SUCCEEDED(c->GetComponentName(&name)) && name && !wcscmp(name,L"default"))
-            j_hr("RemoveComponent",a->RemoveComponent(c.Get()));
-    }
-    j_require("RemoveApplication",reg->RemoveApplication(a.Get()));
-    std::puts("J REMOVED");
+    j_check(op=="remove" || op=="remove-b","bad operation");
+    auto remove_one=[&](ID3DShaderCacheApplication* owned) {
+        if (!owned) return;
+        if (owned->GetComponentCount()==1) {
+            ComPtr<ID3DShaderCacheComponent> c;
+            const wchar_t* name=nullptr;
+            if (SUCCEEDED(owned->GetComponent(0,IID_PPV_ARGS(&c))) && c &&
+                SUCCEEDED(c->GetComponentName(&name)) && name && !wcscmp(name,L"default"))
+                j_hr("RemoveComponent",owned->RemoveComponent(c.Get()));
+        }
+        j_require("RemoveApplication",reg->RemoveApplication(owned));
+        std::puts("J REMOVED");
+    };
+    if (op=="remove-b") j_check(a && b,"expected two entries");
+    remove_one(b.Get());
+    if (op=="remove") remove_one(a.Get());
     return 0;
 }

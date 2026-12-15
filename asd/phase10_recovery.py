@@ -19,7 +19,7 @@ def test(fault):
         for f in [*j.DBS, 'lab.exe', 'D3D12/D3D12Core.dll']:
             (root/f).write_bytes(b'not executable')
         calls = []
-        registered = False
+        registered = 0
 
         def mock(folder, op, side='A'):
             nonlocal registered
@@ -27,17 +27,19 @@ def test(fault):
                 raise RuntimeError('unexpected path')
             label = op + '-' + side
             calls.append(label)
-            if op == 'add':
+            if op in ('add', 'add-b'):
                 if not marker.exists():
                     raise RuntimeError('missing recovery marker')
-                registered = True
+                registered += 1
             if label == fault or (fault == 'first-remove' and label == 'remove-A' and calls.count(label) == 1):
                 raise Injected()
+            if op == 'remove-b':
+                registered -= 1
             if op == 'remove':
-                registered = False
+                registered = 0
             if op == 'empty' and registered:
                 raise RuntimeError('application remained')
-            return 'J ADDED J VERIFIED explorer=0 mask=7 action=empty apps=0'
+            return 'J DISTINCT paths=2 J REMOVED J ADDED J VERIFIED explorer=0 mask=7 action=empty apps=0'
 
         with patch.object(j, 'ROOT', root), patch.object(j, 'MARK', marker), patch.object(j, 'invoke', mock), \
                 patch.object(j, 'run', side_effect=RuntimeError('no subprocess')), redirect_stdout(StringIO()):
@@ -56,5 +58,5 @@ def test(fault):
 
 
 if __name__ == '__main__':
-    for fault in ['normal','add-A','read-A','runtime-A','unaware-A','plain-B','control-B','first-remove']:
+    for fault in ['normal','add-A','read-A','runtime-A','unaware-A','plain-B','control-B','add-b-A','pair-A','remove-b-A','first-remove']:
         test(fault)

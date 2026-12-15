@@ -12,7 +12,8 @@ from experiment import TARGETS
 
 ROOT = Path.cwd()
 MARK = ROOT / 'j-owned.txt'
-DBS = ['c-full.sodb'] + [f'c-full-{t}.psdb' for t in TARGETS]
+DBS = [file for label in ['full', 'single']
+       for file in [f'c-{label}.sodb', *(f'c-{label}-{t}.psdb' for t in TARGETS)]]
 
 
 def require(ok, reason):
@@ -77,6 +78,10 @@ def main():
         require(not failures, failures)
         require('J VERIFIED explorer=0 mask=7' in reports['read'], 'installer view')
         result, unaware = reports['runtime'], reports['unaware']
+        require('J ADDED' in invoke(folder, 'add-b'), 'second registration')
+        require('J DISTINCT paths=2' in invoke(folder, 'pair'), 'path isolation')
+        require('J REMOVED' in invoke(folder, 'remove-b'), 'selective removal')
+        require('J VERIFIED explorer=0 mask=7' in invoke(folder, 'read'), 'primary changed')
         require(hashes() == before, 'database content changed')
     finally:
         cleanup()

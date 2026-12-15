@@ -6,6 +6,8 @@
 #include <d3d12.h>
 #ifdef LAB_PHASE10
 #include <d3dshadercacheregistration.h>
+#include <dxcore.h>
+#pragma comment(lib, "dxcore.lib")
 #endif
 #include <dxgi1_6.h>
 #include <wrl/client.h>
