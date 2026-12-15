@@ -137,6 +137,16 @@ groupshared float gS[256];
    avgF+=u;avgA+=v;lo=min(lo,u);hi=max(hi,u);
   }
   avgF/=9;avgA/=9;
+  // Preserve flat source black through temporal feedback and dither. Only accept
+  // a one-code residual (with rounding tolerance) on an all-zero 3x3 source.
+  if((flags&512)&&max(hi.r,max(hi.g,hi.b))==0){
+   float3 residual=max(a.rgb,avgA);
+   if(max(residual.r,max(residual.g,residual.b))<=1.01/255){
+    if(flags&256)historyOut[id.xy]=float4(0,0,0,1);
+    output[id.xy]=float4(0,0,0,a.a);
+    return;
+   }
+  }
   float3 span=hi-lo;
   float uniformity=1-smoothstep(12./255,36./255,max(span.r,max(span.g,span.b)));
   float y=dot(f,luma),z=dot(e,luma);
@@ -175,7 +185,10 @@ groupshared float gS[256];
    float loss=min(length(src)-length(now),length(localF)-length(localA));
    float agree=dot(src,now)/max(length(src)*length(now),1e-6);
    float gain=uniformity*smoothstep(.88,.98,agree)*smoothstep(18./255,48./255,y);
-   float3 d=now/max(length(now),1e-5)*(min(7./255,.55*max(0,loss-1./255))*gain);
+   // Before history or dither, recover along the missing chroma vector instead
+   // of amplifying the answer's hue error. Keep the RGB8 lattice path unchanged.
+   float3 direction=finalRGB?now:src-now;
+   float3 d=direction/max(length(direction),1e-5)*(min(7./255,.55*max(0,loss-1./255))*gain);
    float3 room=max(0,lerp(e,1-e,step(0,d)))/max(abs(d),1e-6);
    float3 moveRGB=d*min(1,min(room.x,min(room.y,room.z)));
    float3 desired=saturate(e+moveRGB)*255;
