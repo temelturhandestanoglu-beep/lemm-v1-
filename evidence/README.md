@@ -1,0 +1,49 @@
+# Lemmylevni · Oyun analizleri
+
+**15 rapor · Kasım ve Aralık 2026**  
+Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni üç oyun kaydı [2.1.10 raporunda](2.1.10/oyun-analizi/README.md).
+
+**Grafikleri açmak için** HTML dosyasını indirip tarayıcıda açın. Yazılı raporları doğrudan GitHub’da okuyabilirsiniz.
+
+## Aralık 2026
+
+| Sürüm ve rapor | Oyunlar | Ne ölçüldü? |
+|---|---|---|
+| [2.1.10](2.1.10/oyun-analizi/README.md) · [HTML](2.1.10/oyun-analizi/Lemmylevni-2.1.10-Oyun-Analizi.html) | Cronos, Black Flag Resynced, World at War | 87.922 NR karesi, 4× zamanlama aralıkları, Streamline kayıt yükü ve SDR koruması |
+| [2.1.9](2.1.9/oyun-analizi/README.md) · [HTML](2.1.9/oyun-analizi/Lemmylevni-2.1.9-Oyun-Analizi.html) | Call of Duty 2, AC IV Black Flag, Cronos, EXODUS Demo | 333 köprü örneği, 83 renk ölçümü, Foveation ve çözünürlük geçişleri |
+| [2.1.6](2.1.6/oyun-analizi/README.md) | EXODUS Demo | Dört ara sahne giriş ve dönüşünde ağ hazırlığı, GPU süresi ve bellek payı |
+| [2.1.3 · Yayımlanan sürüm](2.1.3/oyun-analizi/README.md) · [HTML](2.1.3/oyun-analizi/Lemmylevni-2.1.3-World-at-War.html) | World at War | 38 dk 46 sn boyunca 260 sunum örneği ve XeFG çarpan seçimi |
+| [2.1.3 · Test çekirdekleri](2.1.3/oyun-analizi/Lemmylevni-2.1.3-Uc-Oyun-ve-Dogrulama-Raporu.md) | AC IV Black Flag, World at War, Space Marine Remaster | Hareket vektörleri, hızlı dönüşlerde iz ve renk ölçümünde doğru kareyi eşleştirme |
+| [2.1.2](2.1.2/oyun-analizi/README.md) | World at War | 3× ve 4×, FidelityFX ve F5, kare yeniden kullanımının etkinleştiği bölüm |
+
+## Kasım 2026
+
+| Sürüm ve rapor | Oyunlar | İncelemenin konusu |
+|---|---|---|
+| [1.1 Base R5 HF6](1.1-base-r5/oyun-analizi/HF6-Oyun-ve-Daniel-Incelemesi-20261129.md) | Black Ops II | Eşzamanlı iki köprü süreci ve Daniel NR isteğini izleyen zaman aşımı |
+| [1.1 Base R5](1.1-base-r5/oyun-analizi/Lemmylevni-R5-Oyun-Gunlukleri-Inceleme-20261128.md) | Space Marine, Black Ops II | XeFG, kılavuz teslimi ve köprü bağlantısının kesilmesi |
+| [1.0 · caadef6a](1.0/oyun-analizi/README.md) | Warhammer, AC IV Black Flag, Black Flag Resynced | F5 kesintileri, kare eşleştirme ve sağlayıcı değişiminde yanıt kaybı |
+| [2.3.8 raporunda incelenen önceki kayıtlar](2026-11-space-marine/oyun-analizi/2.3.8-Raporu-Space-Marine-ve-Black-Ops-II.md) | Space Marine Remaster, Black Ops II | Daniel NR ve MFG başlangıcı, XeFG’nin kapanıp açıldığı altı aralık |
+| [2.3.1 incelemesi](2026-11-space-marine/oyun-analizi/2.3.1-Space-Marine-FPS.md) | Space Marine | ANR etkinken kabul edilen girişler ve sunum çağrılarındaki dalgalanma |
+| [1.6.4 · D1–D6](1.6.4/oyun-analizi/README.md) | AC IV Black Flag | Yardımcı yüzey kurulumundaki çökmeler ve Daniel MFG başlangıcı |
+| [1.6.3 R3](1.6.3-r3/oyun-analizi/README.md) | AC IV Black Flag | Son beş ölçüm penceresinde 457 tek kareli sunum ve F5 hareket hataları |
+| [1.5.9](1.5.9/oyun-analizi/README.md) | AC IV Black Flag, Call of Duty 2 | XeFG’den Apex’e geçişte kaynak kare başına NR çağrıları |
+| [1.3.5](1.3.5/oyun-analizi/README.md) | Kane & Lynch: Dead Men | Yaklaşık iki saniyede bir yinelenen takılmalar ve NR hazırlığının ayrılması |
+
+## Git geçmişindeki ek kayıtlar
+
+Bu bağlantılar, ilgili tarihteki dosya sürümünü açar. Yukarıdaki rapor sayısına dahil edilmediler.
+
+- **2.1.4** · World at War’da [11 pasif renk örneği](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/b2ccc6a1a308d447622b87da7180dc4dfed99c56/README.md#L47) ve [EXODUS Demo’daki NR gözlemi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/70c5f4f4c08d87e5ff7de68aee4a71341158c420/README.md#L205-L206).
+- **2.1.3 test paketi** · World at War’da [yaklaşık dört dakikalık ön test](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9af68b736a5d38fa68c1049bde5d25e4a42ce678/README.md#L27-L30).
+- **1.04** · [Space Marine ve Black Flag’in ayrı oturumları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea3f4cb3966242bea87a2a82ae680a77571aac33/docs/releases/1.04/UNRELEASED-LOG-FIXES.md).
+- **2.3.8 serisi** · [Black Flag Resynced’de 13 kaydın karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea3f4cb3966242bea87a2a82ae680a77571aac33/docs/superpowers/evidence/2026-11-25-blackflag-logs/BLACKFLAG-LOG-REVIEW.md) ve [F5 başlangıcı ile ANR bulguları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea3f4cb3966242bea87a2a82ae680a77571aac33/docs/superpowers/evidence/2026-11-25-log-findings.md).
+
+## Ölçümleri okurken
+
+- **NR** kaynak görüntüyü işler. **FG** ara kare üretir. NR’nin çalışması, FG’nin de etkin olduğunu göstermez.
+- **Kaynak kare hızı**, köprü veya oyun sayaçlarından hesaplanır. Çarpanla bulunan teorik hız, monitöre ulaşan kare sayısını veya giriş gecikmesini ölçmez.
+- **Sürüm** mümkün olduğunca oyun kaydındaki çekirdeğe aittir. Bir sonraki paketin düzeltmesini sınayan kontrollü deneyler aynı raporda ayrıca belirtilir. Aynı oturumu yeniden inceleyen raporlar ayrı oyun testi olarak sayılmadı.
+- **Oyun adı** önemlidir. AC IV Black Flag’in 32 bit sürümü ve Black Flag Resynced farklı grafik yolları kullanır. Bulguları birbirine aktarmayın.
+
+Bu arşivdeki raporlar mevcut ölçümlerden derlendi. Ham günlükler ve kişisel dosya yolları eklenmedi. Zaman çizelgeleri her raporda belirtilen başlangıca göre okunur.
