@@ -349,3 +349,8 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase23.py"
+      - name: AA - combine output formats and verify offscreen WARP pixels
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase24.py"
