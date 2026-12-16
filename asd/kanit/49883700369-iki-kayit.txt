@@ -1,0 +1,1222 @@
+16 Aralık 2026 · Gerçek kayıt analizi, model ve ayrı WARP ölçümleri
+Araştırma kodu a97fbc134b6bf5b9a037e5b96449da1f1707f224
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49883700369
+Seçilmiş günlük satırları, UTC
+
+JOB 153725836554
+2026-12-16T19:23:22.4679806Z Ran 127 tests in 1.306s
+2026-12-16T19:23:33.5483848Z TRANSITION CPU trace=original seeds=4096 created=90112/86016 allocated=458219323392/428154552320 peak=33554432/33554432 liveSum=1881195675648/1823213617152 wins=4096 losses=0
+2026-12-16T19:23:33.6622051Z TRANSITION CPU trace=zones seeds=4096 created=90338/73081 allocated=649812443136/532538720256 peak=33554432/33554432 liveSum=1999049392128/1939446824960 wins=4005 losses=6
+2026-12-16T19:23:33.7780256Z TRANSITION CPU trace=scatter seeds=4096 created=109261/103634 allocated=954139869184/893820796928 peak=33554432/33554432 liveSum=2481461264384/2457758859264 wins=3009 losses=4
+2026-12-16T19:23:33.8915465Z TRANSITION CPU trace=rising seeds=4096 created=114688/114688 allocated=1027034054656/1027034054656 peak=33554432/33554432 liveSum=2542620639232/2542620639232 wins=0 losses=0
+2026-12-16T19:23:33.9864340Z TRANSITION CPU trace=cycle seeds=4096 created=24576/24576 allocated=133143986176/133143986176 peak=15728640/15728640 liveSum=1692217114624/1692217114624 wins=0 losses=0
+2026-12-16T19:23:33.9929220Z TRANSITION CPU PASS two_lanes=1 hardware=0 game=0
+2026-12-16T19:23:34.5934219Z SEED_WINDOW PASS load=synthetic tests=1 hardware=0 game=0
+2026-12-16T19:23:35.6720520Z SEED PASS pairs=2 plans=3 cases=576 load=synthetic ms=assumed game=0 hardware=0
+
+JOB 153725835851
+2026-12-16T19:23:31.8460644Z SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+2026-12-16T19:24:11.5543837Z DC_SOURCE commit=4f1d9773811a6d8c8444c89c54867cf52fec0f43 version=1.1.5 verified=4
+2026-12-16T19:24:15.0988413Z DC_NATIVE mode=shaders programs=3 roots=1 device=0 created=0
+2026-12-16T19:24:15.0992868Z DC_SHADERS sha256=099d9aeb2a3a38b4c2ae153de234f24cd6451ee5a31f69abf817d91864bf5201 063f6c00471d900734675e24fafa06e833fbb32108978ae5565c482edf81c953 2d060046077799cbbd60f691688de381201421a18da238889644e3daa63187b2 8d05c0db6c9cc1e0e8ef17342e7f964b40e6fa7b4c7ce3e2b48fb848dc0e2180
+2026-12-16T19:24:15.0996552Z DC_READY sha256=b22d049166cbb1a02688344ccadf7b11788bfae533fa826cb752ba8aecb9ac5d
+2026-12-16T19:24:15.3398282Z DC_NATIVE mode=reference requests=8 unique=7 created=8 hits=0 compiled=6 reused=0 adapter=WARP game=0
+2026-12-16T19:24:15.3872783Z DC_NATIVE mode=verify requests=8 unique=7 created=7 hits=8 compiled=0 reused=6 adapter=WARP game=0
+2026-12-16T19:24:15.4520546Z DC_MATCH full=8/8 solid=4/4 wire=4/4 unique=7 rejected=5
+2026-12-16T19:24:17.0338366Z DC_AMD source=7 groups=7 keys=4 values=8 payload=355be11465b4fcabf07e853851bf169770aca1ab48218154803550cc47ac3034
+2026-12-16T19:24:17.2062466Z DC_AMD source=7 groups=7 keys=4 values=8 payload=355be11465b4fcabf07e853851bf169770aca1ab48218154803550cc47ac3034
+2026-12-16T19:24:17.3847143Z DC_AMD source=4 groups=4 keys=4 values=8 payload=355be11465b4fcabf07e853851bf169770aca1ab48218154803550cc47ac3034
+2026-12-16T19:24:17.3916484Z AMD_COMPAT PASS states=4 simulated_driver=32.0.32031.5009 simulated_properties=1 candidates=2 rejected=7 strict_reuse=0 registration=0
+2026-12-16T19:24:17.5635554Z DC_AMD source=3 groups=3 keys=3 values=6 payload=752b321c98ad23427286b03d1040851fe76415990b91e9d27affc9e0a2bef021
+2026-12-16T19:24:17.5671686Z DC_COMPARE sources full=7 reverse=7 partition=7 shared=0
+2026-12-16T19:24:17.5672182Z DC_COMPARE links full=7 reverse=7 partition=7 shared=0
+2026-12-16T19:24:17.5672523Z DC_COMPARE values full=8 reverse=8 partition=8 shared=6
+2026-12-16T19:24:17.5672979Z DC_PASS requests=8 states=7 startup=4 extra=3 repeat_compiles=0 native_equal=1 split_equal=1 adapter=simulated registration=0 game_launch=0
+2026-12-16T19:24:17.6465062Z DC_BINDINGS rows=2 device=0
+2026-12-16T19:24:17.8039694Z DC_NATIVE mode=verify requests=8 unique=7 created=7 hits=8 compiled=0 reused=6 adapter=WARP game=0
+2026-12-16T19:24:17.8171568Z DC_RECOVER sdk_rows=2 roots=1 shaders=3 states=7 unseen=5 hits=8 equal=32768 different=0 runtime_compiles=0
+2026-12-16T19:24:17.9812594Z DC_AMD source=2 groups=2 keys=2 values=4 payload=ee3264ea3f86b38265ee4b25ed7f5a7057dbbfb74bc1326648cde0e9ca61e9eb
+2026-12-16T19:24:18.1553206Z DC_AMD source=5 groups=5 keys=4 values=8 payload=355be11465b4fcabf07e853851bf169770aca1ab48218154803550cc47ac3034
+2026-12-16T19:24:18.1588954Z DC_RECOVER_AMD verified=2 additional=5 repeat=0 union_equal=1 adapter=simulated registration=0
+
+JOB 153725836205
+2026-12-16T19:23:32.7024762Z Ran 127 tests in 3.477s
+2026-12-16T19:23:59.9694890Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
+2026-12-16T19:24:41.1695250Z TRANSITION WARP scratchCap=33554432 fixedReadbackAllocated=33554432
+2026-12-16T19:24:41.1696236Z TRANSITION WARP seed=0 mode=bounded created=22 hits=6 carried=0 peak=33554432 allocated=142147584 liveSum=448987136 verified=170742272 hash=C9F6A8580436AC42 submit_ns=39169700
+2026-12-16T19:24:41.1697490Z TRANSITION WARP seed=0 mode=carry created=18 hits=10 carried=3 peak=31457280 allocated=116719616 liveSum=435093504 verified=170742272 hash=C9F6A8580436AC42 submit_ns=12017800
+2026-12-16T19:24:41.1698684Z TRANSITION WARP seed=1 mode=carry created=20 hits=8 carried=4 peak=33554432 allocated=141426688 liveSum=479985664 verified=174565120 hash=9F736DC516490BF6 submit_ns=12130700
+2026-12-16T19:24:41.1699899Z TRANSITION WARP seed=1 mode=bounded created=24 hits=4 carried=0 peak=33554432 allocated=158203904 liveSum=497811456 verified=174565120 hash=9F736DC516490BF6 submit_ns=13176800
+2026-12-16T19:24:41.1700688Z TRANSITION PASS WARP seeds=2 modes=2 hardware=0 game=0
+
+Yerel doğrulama, ham oyun dosyaları depoya alınmadı
+UE_RESOURCES plunder {"b_space3_ranges": 65, "distinct_vs_ps_programs": 1529, "distinct_vs_ps_rejected": 105, "embedded_roots": 0, "groups_multiple_psv_layouts": 72, "groups_multiple_register_layouts": 0, "no_psv": 351, "packed": 2709, "ps_rejected": 40, "psv_space0_match": 2358, "s_space1000_ranges": 68, "space0_only_rejected": 105, "vs_ps_no_psv": 0, "vs_ps_psv": 1551, "vs_ps_stage_packed_groups": 286, "vs_rejected": 65}
+UE_RESOURCES sm5 {"distinct_vs_ps_programs": 0, "distinct_vs_ps_rejected": 0, "embedded_roots": 0, "groups_multiple_psv_layouts": 0, "groups_multiple_register_layouts": 0, "no_psv": 1478, "packed": 1478, "vs_ps_no_psv": 1117, "vs_ps_stage_packed_groups": 0}
+UE_RESOURCES genome {"b_space3_ranges": 66, "distinct_vs_ps_programs": 1752, "distinct_vs_ps_rejected": 104, "embedded_roots": 0, "groups_multiple_psv_layouts": 71, "groups_multiple_register_layouts": 0, "no_psv": 346, "packed": 3057, "ps_rejected": 38, "psv_space0_match": 2711, "s_space1000_ranges": 66, "space0_only_rejected": 104, "vs_ps_no_psv": 0, "vs_ps_psv": 1752, "vs_ps_stage_packed_groups": 289, "vs_rejected": 66}
+UE_RESOURCES genome5 {"distinct_vs_ps_programs": 0, "distinct_vs_ps_rejected": 0, "embedded_roots": 0, "groups_multiple_psv_layouts": 0, "groups_multiple_register_layouts": 0, "no_psv": 1497, "packed": 1497, "vs_ps_no_psv": 1221, "vs_ps_stage_packed_groups": 0}
+UE_RESOURCES total {"b_space3_ranges": 131, "distinct_vs_ps_programs": 3194, "distinct_vs_ps_rejected": 209, "embedded_roots": 0, "groups_multiple_psv_layouts": 93, "groups_multiple_register_layouts": 0, "no_psv": 3672, "packed": 8741, "ps_rejected": 78, "psv_space0_match": 5069, "s_space1000_ranges": 134, "space0_only_rejected": 209, "vs_ps_no_psv": 2338, "vs_ps_psv": 3303, "vs_ps_stage_packed_groups": 332, "vs_rejected": 131}
+UE_RESOURCES PASS approved_roots=0 emitted_psos=0 driver_calls=0
+
+FIRST com {"known": 0, "positive_binds": 0, "rows": 4835, "runs": null, "version": 28}
+FIRST rogue {"frame0": 308, "known": 386, "later": 54, "next60": 24, "positive_binds": 386, "rows": 386, "runs": [{"cap": 8, "cost": 1, "raw": {"held_frames": 26003, "late": 2, "peak": 8, "ready": 50, "stale": 334, "started": 386}, "shared": {"held_frames": 28442, "late": 0, "peak": 8, "ready": 26, "stale": 0, "started": 26}, "skip": {"held_frames": 28330, "late": 2, "peak": 8, "ready": 54, "stale": 0, "started": 56}}, {"cap": 8, "cost": 8, "raw": {"held_frames": 9815, "late": 0, "peak": 4, "ready": 5, "stale": 381, "started": 386}, "shared": {"held_frames": 27864, "late": 2, "peak": 8, "ready": 24, "stale": 0, "started": 26}, "skip": {"held_frames": 27121, "late": 3, "peak": 8, "ready": 40, "stale": 0, "started": 43}}, {"cap": 8, "cost": 32, "raw": {"held_frames": 626, "late": 0, "peak": 1, "ready": 1, "stale": 179, "started": 180}, "shared": {"held_frames": 25359, "late": 1, "peak": 8, "ready": 24, "stale": 0, "started": 25}, "skip": {"held_frames": 23682, "late": 4, "peak": 8, "ready": 24, "stale": 0, "started": 28}}, {"cap": 2, "cost": 8, "raw": {"held_frames": 5980, "late": 0, "peak": 2, "ready": 5, "stale": 381, "started": 386}, "shared": {"held_frames": 11236, "late": 3, "peak": 2, "ready": 19, "stale": 0, "started": 22}, "skip": {"held_frames": 11108, "late": 9, "peak": 2, "ready": 21, "stale": 0, "started": 30}}, {"cap": 32, "cost": 8, "raw": {"held_frames": 9815, "late": 0, "peak": 4, "ready": 5, "stale": 381, "started": 386}, "shared": {"held_frames": 43616, "late": 3, "peak": 32, "ready": 47, "stale": 0, "started": 50}, "skip": {"held_frames": 43496, "late": 0, "peak": 32, "ready": 54, "stale": 0, "started": 54}}], "shuffled_8_8": {"shared": {"high": 21, "low": 13, "n": 32, "total": 546}, "skip": {"high": 29, "low": 16, "n": 32, "total": 684}}, "skip_at_300_cap8": {"1": {"held_frames": 25955, "late": 0, "peak": 8, "ready": 52, "stale": 0, "started": 52}, "32": {"held_frames": 21282, "late": 4, "peak": 8, "ready": 24, "stale": 0, "started": 28}, "8": {"held_frames": 24721, "late": 3, "peak": 8, "ready": 40, "stale": 0, "started": 43}}, "skip_cost8_caps_1_to_32": [12, 21, 26, 30, 35, 37, 38, 40, 41, 42, 43, 44, 46, 47, 48, 49, 50, 52, 53, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54], "smallest_best_cap": {"cap": 20, "cost": 8, "held_frames": 35816, "late": 0, "peak": 20, "ready": 54, "stale": 0, "started": 54}, "version": 25}
+FIRST weird {"known": 0, "positive_binds": 606, "rows": 642, "runs": null, "version": 29}
+FIRST a2_sm5 {"known": 0, "positive_binds": 0, "rows": 4, "runs": null, "version": 28}
+FIRST a2_sm6 {"known": 0, "positive_binds": 0, "rows": 4, "runs": null, "version": 28}
+FIRST PASS captures=5 simulated=1 game=0 emitted=0 driver_calls=0
+
+ROGUE source=rogue bytes=112252 sha256=4b26787f619839c901b9e1b6602ad3d91e5dccb42b435048a0254a72ae3e9be1
+ROGUE source=gameshk bytes=92712 sha256=8f18707fe81720a7f25624702a41fae625d3784cefc72742bcde08dc9d5b3f14
+ROGUE source=globalshk bytes=208023 sha256=23ecb30a7fdb0704f624c9244d80e95e28e01d4e20eaba5b082773c60bd31f28
+ROGUE source=rogue2 bytes=77902 sha256=9b723ca2556a1e2ffef5a45cc612d44b8bca936bf304b838efe4e1dba1face74
+ROGUE source=gameshk2 bytes=94227 sha256=8be33b9c48673ddcd0d4101ab669feb8077afb0604f2eff56dfdad6e3fe11296
+ROGUE source=globalshk2 bytes=208023 sha256=23ecb30a7fdb0704f624c9244d80e95e28e01d4e20eaba5b082773c60bd31f28
+ROGUE train rows=386 distinct_refs=433 missing_shk_refs=0
+ROGUE test rows=321 distinct_refs=340 missing_shk_refs=0
+ROGUE post_zero=[train,test,shared] budgets=[16, 32, 48, 64, 80, 96, 128]
+ROGUE {"all_train_hits": 71, "hits": {"binds": [14, 27, 43, 51, 55, 55, 59], "first": [10, 18, 31, 41, 56, 67, 71], "first_binds": [14, 28, 44, 52, 59, 66, 71]}, "kind": "graphics", "post_zero": [0, 0, 0], "same_window": 71, "selected": [16, 32, 48, 64, 80, 96, 128], "target": 71, "through": 0, "train_total": 154, "train_window": 102}
+ROGUE {"all_train_hits": 75, "hits": {"binds": [14, 27, 43, 51, 55, 58, 63], "first": [10, 18, 31, 41, 56, 67, 75], "first_binds": [14, 28, 44, 52, 59, 66, 75]}, "kind": "graphics", "post_zero": [1, 4, 0], "same_window": 71, "selected": [16, 32, 48, 64, 80, 96, 128], "target": 75, "through": 300, "train_total": 154, "train_window": 103}
+ROGUE {"all_train_hits": 83, "hits": {"binds": [14, 27, 43, 51, 56, 63, 70], "first": [10, 18, 31, 41, 56, 67, 76], "first_binds": [14, 28, 44, 52, 59, 66, 76]}, "kind": "graphics", "post_zero": [45, 12, 9], "same_window": 80, "selected": [16, 32, 48, 64, 80, 96, 128], "target": 83, "through": 1800, "train_total": 154, "train_window": 147}
+ROGUE {"all_train_hits": 90, "hits": {"binds": [14, 28, 44, 52, 58, 65, 77], "first": [10, 18, 31, 41, 56, 67, 80], "first_binds": [14, 28, 44, 52, 59, 66, 80]}, "kind": "graphics", "post_zero": [52, 19, 19], "same_window": 90, "selected": [16, 32, 48, 64, 80, 96, 128], "target": 90, "through": 5741, "train_total": 154, "train_window": 154}
+ROGUE {"all_train_hits": 206, "hits": {"binds": [16, 32, 46, 62, 78, 94, 126], "first": [16, 32, 48, 64, 79, 95, 127], "first_binds": [16, 32, 48, 64, 80, 96, 128]}, "kind": "compute", "post_zero": [0, 0, 0], "same_window": 205, "selected": [16, 32, 48, 64, 80, 96, 128], "target": 206, "through": 0, "train_total": 232, "train_window": 206}
+ROGUE {"all_train_hits": 229, "hits": {"binds": [16, 32, 48, 64, 80, 96, 128], "first": [16, 32, 48, 64, 79, 95, 127], "first_binds": [16, 32, 48, 64, 80, 96, 128]}, "kind": "compute", "post_zero": [23, 23, 22], "same_window": 228, "selected": [16, 32, 48, 64, 80, 96, 128], "target": 229, "through": 300, "train_total": 232, "train_window": 229}
+ROGUE {"all_train_hits": 229, "hits": {"binds": [16, 32, 48, 64, 80, 96, 128], "first": [16, 32, 48, 64, 79, 95, 127], "first_binds": [16, 32, 48, 64, 80, 96, 128]}, "kind": "compute", "post_zero": [26, 23, 23], "same_window": 229, "selected": [16, 32, 48, 64, 80, 96, 128], "target": 229, "through": 1800, "train_total": 232, "train_window": 232}
+ROGUE {"all_train_hits": 231, "hits": {"binds": [16, 32, 48, 64, 80, 96, 128], "first": [16, 32, 48, 64, 79, 95, 127], "first_binds": [16, 32, 48, 64, 80, 96, 128]}, "kind": "compute", "post_zero": [26, 25, 25], "same_window": 231, "selected": [16, 32, 48, 64, 80, 96, 128], "target": 231, "through": 1865, "train_total": 232, "train_window": 232}
+ROGUE PASS captures=2 metadata=4 driver_calls=0 bytecode=0 game_runs=0
+
+FIRST ORACLE PASS rows=386 comparisons=20
+TRANSFER ORACLE PASS comparisons=90
+SEED ORACLE PASS rng=0x618173 random_scenarios=4096 slots=1..32 rates=24..240 horizons=60,300 lead=0..2000 cost=1..100 synthetic=1
+
+Varsayımsal iş süresi ve yükle iki yönlü ilk kullanım deneyi
+Yerel ve Linux CI satırlarının tamamı eşleşti. Her yön için 96 koşul ve üç plan.
+lead ve cost ms, fps temel kare hızı, busy yüzde. early sayaç 1–60, after60 61–300.
+early planında izlemenin sonu 60. time ve mixed için 300.
+graphics_post0 hem early hem after60 içindeki grafiklerin toplamı.
+direction,mode,n,source_end,lead,fps,cost,busy,started,opening,early,graphics_early,late,after60,graphics_post0,unused
+forward,early,24,7,0,30,2,30,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,2,60,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,2,75,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,2,90,0,0,0,0,0,0,0,0
+forward,early,24,7,0,30,8,30,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,8,60,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,8,75,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,8,90,0,0,0,0,0,0,0,0
+forward,early,24,7,0,30,32,30,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,32,60,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,32,75,1,0,0,0,0,0,0,1
+forward,early,24,7,0,30,32,90,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,2,30,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,2,60,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,2,75,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,2,90,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,8,30,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,8,60,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,8,75,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,8,90,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,32,30,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,32,60,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,32,75,0,0,0,0,0,0,0,0
+forward,early,24,7,0,60,32,90,0,0,0,0,0,0,0,0
+forward,early,24,7,250,30,2,30,18,0,18,0,0,0,0,0
+forward,early,24,7,250,30,2,60,9,0,9,0,0,0,0,0
+forward,early,24,7,250,30,2,75,3,0,3,0,0,0,0,0
+forward,early,24,7,250,30,2,90,0,0,0,0,0,0,0,0
+forward,early,24,7,250,30,8,30,15,0,13,0,1,0,0,1
+forward,early,24,7,250,30,8,60,9,0,7,0,1,0,0,1
+forward,early,24,7,250,30,8,75,3,0,3,0,0,0,0,0
+forward,early,24,7,250,30,8,90,0,0,0,0,0,0,0,0
+forward,early,24,7,250,30,32,30,8,0,6,0,1,0,0,1
+forward,early,24,7,250,30,32,60,8,0,6,0,1,0,0,1
+forward,early,24,7,250,30,32,75,3,0,2,0,1,0,0,0
+forward,early,24,7,250,30,32,90,0,0,0,0,0,0,0,0
+forward,early,24,7,250,60,2,30,12,0,12,0,0,0,0,0
+forward,early,24,7,250,60,2,60,6,0,6,0,0,0,0,0
+forward,early,24,7,250,60,2,75,2,0,2,0,0,0,0,0
+forward,early,24,7,250,60,2,90,0,0,0,0,0,0,0,0
+forward,early,24,7,250,60,8,30,12,0,10,0,1,0,0,1
+forward,early,24,7,250,60,8,60,6,0,6,0,0,0,0,0
+forward,early,24,7,250,60,8,75,2,0,2,0,0,0,0,0
+forward,early,24,7,250,60,8,90,0,0,0,0,0,0,0,0
+forward,early,24,7,250,60,32,30,5,0,4,0,1,0,0,0
+forward,early,24,7,250,60,32,60,5,0,4,0,1,0,0,0
+forward,early,24,7,250,60,32,75,2,0,1,0,1,0,0,0
+forward,early,24,7,250,60,32,90,0,0,0,0,0,0,0,0
+forward,early,24,7,500,30,2,30,23,0,22,0,0,0,0,1
+forward,early,24,7,500,30,2,60,16,0,15,0,0,0,0,1
+forward,early,24,7,500,30,2,75,6,0,5,0,0,0,0,1
+forward,early,24,7,500,30,2,90,0,0,0,0,0,0,0,0
+forward,early,24,7,500,30,8,30,23,0,22,0,0,0,0,1
+forward,early,24,7,500,30,8,60,16,0,15,0,0,0,0,1
+forward,early,24,7,500,30,8,75,6,0,5,0,0,0,0,1
+forward,early,24,7,500,30,8,90,0,0,0,0,0,0,0,0
+forward,early,24,7,500,30,32,30,16,0,14,0,1,0,0,1
+forward,early,24,7,500,30,32,60,16,0,14,0,1,0,0,1
+forward,early,24,7,500,30,32,75,6,0,5,0,0,0,0,1
+forward,early,24,7,500,30,32,90,0,0,0,0,0,0,0,0
+forward,early,24,7,500,60,2,30,23,0,22,0,0,0,0,1
+forward,early,24,7,500,60,2,60,13,0,12,0,0,0,0,1
+forward,early,24,7,500,60,2,75,5,0,4,0,0,0,0,1
+forward,early,24,7,500,60,2,90,0,0,0,0,0,0,0,0
+forward,early,24,7,500,60,8,30,23,0,22,0,0,0,0,1
+forward,early,24,7,500,60,8,60,13,0,12,0,0,0,0,1
+forward,early,24,7,500,60,8,75,5,0,4,0,0,0,0,1
+forward,early,24,7,500,60,8,90,0,0,0,0,0,0,0,0
+forward,early,24,7,500,60,32,30,12,0,11,0,1,0,0,0
+forward,early,24,7,500,60,32,60,12,0,11,0,1,0,0,0
+forward,early,24,7,500,60,32,75,4,0,4,0,0,0,0,0
+forward,early,24,7,500,60,32,90,0,0,0,0,0,0,0,0
+forward,early,24,7,1000,30,2,30,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,30,2,60,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,30,2,75,11,0,10,0,0,0,0,1
+forward,early,24,7,1000,30,2,90,0,0,0,0,0,0,0,0
+forward,early,24,7,1000,30,8,30,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,30,8,60,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,30,8,75,11,0,10,0,0,0,0,1
+forward,early,24,7,1000,30,8,90,0,0,0,0,0,0,0,0
+forward,early,24,7,1000,30,32,30,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,30,32,60,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,30,32,75,11,0,10,0,0,0,0,1
+forward,early,24,7,1000,30,32,90,0,0,0,0,0,0,0,0
+forward,early,24,7,1000,60,2,30,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,60,2,60,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,60,2,75,10,0,9,0,0,0,0,1
+forward,early,24,7,1000,60,2,90,0,0,0,0,0,0,0,0
+forward,early,24,7,1000,60,8,30,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,60,8,60,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,60,8,75,10,0,9,0,0,0,0,1
+forward,early,24,7,1000,60,8,90,0,0,0,0,0,0,0,0
+forward,early,24,7,1000,60,32,30,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,60,32,60,24,1,22,0,0,0,0,1
+forward,early,24,7,1000,60,32,75,9,0,9,0,0,0,0,0
+forward,early,24,7,1000,60,32,90,0,0,0,0,0,0,0,0
+forward,time,32,60,0,30,2,30,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,2,60,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,2,75,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,2,90,0,0,0,0,0,0,0,0
+forward,time,32,60,0,30,8,30,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,8,60,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,8,75,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,8,90,0,0,0,0,0,0,0,0
+forward,time,32,60,0,30,32,30,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,32,60,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,32,75,8,0,0,0,0,1,1,7
+forward,time,32,60,0,30,32,90,0,0,0,0,0,0,0,0
+forward,time,32,60,0,60,2,30,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,2,60,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,2,75,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,2,90,0,0,0,0,0,0,0,0
+forward,time,32,60,0,60,8,30,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,8,60,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,8,75,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,8,90,0,0,0,0,0,0,0,0
+forward,time,32,60,0,60,32,30,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,32,60,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,32,75,8,0,0,0,0,1,1,7
+forward,time,32,60,0,60,32,90,0,0,0,0,0,0,0,0
+forward,time,32,60,250,30,2,30,26,0,18,0,0,1,1,7
+forward,time,32,60,250,30,2,60,17,0,9,0,0,1,1,7
+forward,time,32,60,250,30,2,75,11,0,3,0,0,1,1,7
+forward,time,32,60,250,30,2,90,0,0,0,0,0,0,0,0
+forward,time,32,60,250,30,8,30,22,0,13,0,1,1,1,7
+forward,time,32,60,250,30,8,60,16,0,7,0,1,1,1,7
+forward,time,32,60,250,30,8,75,11,0,3,0,0,1,1,7
+forward,time,32,60,250,30,8,90,0,0,0,0,0,0,0,0
+forward,time,32,60,250,30,32,30,15,0,6,0,1,1,1,7
+forward,time,32,60,250,30,32,60,15,0,6,0,1,1,1,7
+forward,time,32,60,250,30,32,75,11,0,2,0,1,1,1,7
+forward,time,32,60,250,30,32,90,0,0,0,0,0,0,0,0
+forward,time,32,60,250,60,2,30,20,0,12,0,0,1,1,7
+forward,time,32,60,250,60,2,60,14,0,6,0,0,1,1,7
+forward,time,32,60,250,60,2,75,10,0,2,0,0,1,1,7
+forward,time,32,60,250,60,2,90,0,0,0,0,0,0,0,0
+forward,time,32,60,250,60,8,30,19,0,10,0,1,1,1,7
+forward,time,32,60,250,60,8,60,14,0,6,0,0,1,1,7
+forward,time,32,60,250,60,8,75,10,0,2,0,0,1,1,7
+forward,time,32,60,250,60,8,90,0,0,0,0,0,0,0,0
+forward,time,32,60,250,60,32,30,13,0,4,0,1,1,1,7
+forward,time,32,60,250,60,32,60,13,0,4,0,1,1,1,7
+forward,time,32,60,250,60,32,75,10,0,1,0,1,1,1,7
+forward,time,32,60,250,60,32,90,0,0,0,0,0,0,0,0
+forward,time,32,60,500,30,2,30,31,0,23,1,0,1,2,7
+forward,time,32,60,500,30,2,60,23,0,15,0,0,1,1,7
+forward,time,32,60,500,30,2,75,13,0,5,0,0,1,1,7
+forward,time,32,60,500,30,2,90,0,0,0,0,0,0,0,0
+forward,time,32,60,500,30,8,30,31,0,23,1,0,1,2,7
+forward,time,32,60,500,30,8,60,23,0,15,0,0,1,1,7
+forward,time,32,60,500,30,8,75,13,0,5,0,0,1,1,7
+forward,time,32,60,500,30,8,90,0,0,0,0,0,0,0,0
+forward,time,32,60,500,30,32,30,23,0,14,0,1,1,1,7
+forward,time,32,60,500,30,32,60,23,0,14,0,1,1,1,7
+forward,time,32,60,500,30,32,75,13,0,5,0,0,1,1,7
+forward,time,32,60,500,30,32,90,0,0,0,0,0,0,0,0
+forward,time,32,60,500,60,2,30,30,0,22,0,0,1,1,7
+forward,time,32,60,500,60,2,60,20,0,12,0,0,1,1,7
+forward,time,32,60,500,60,2,75,12,0,4,0,0,1,1,7
+forward,time,32,60,500,60,2,90,0,0,0,0,0,0,0,0
+forward,time,32,60,500,60,8,30,30,0,22,0,0,1,1,7
+forward,time,32,60,500,60,8,60,20,0,12,0,0,1,1,7
+forward,time,32,60,500,60,8,75,12,0,4,0,0,1,1,7
+forward,time,32,60,500,60,8,90,0,0,0,0,0,0,0,0
+forward,time,32,60,500,60,32,30,20,0,11,0,1,1,1,7
+forward,time,32,60,500,60,32,60,20,0,11,0,1,1,1,7
+forward,time,32,60,500,60,32,75,12,0,4,0,0,1,1,7
+forward,time,32,60,500,60,32,90,0,0,0,0,0,0,0,0
+forward,time,32,60,1000,30,2,30,32,1,23,1,0,1,2,7
+forward,time,32,60,1000,30,2,60,32,1,23,1,0,1,2,7
+forward,time,32,60,1000,30,2,75,18,0,10,0,0,1,1,7
+forward,time,32,60,1000,30,2,90,0,0,0,0,0,0,0,0
+forward,time,32,60,1000,30,8,30,32,1,23,1,0,1,2,7
+forward,time,32,60,1000,30,8,60,32,1,23,1,0,1,2,7
+forward,time,32,60,1000,30,8,75,18,0,10,0,0,1,1,7
+forward,time,32,60,1000,30,8,90,0,0,0,0,0,0,0,0
+forward,time,32,60,1000,30,32,30,32,1,23,1,0,1,2,7
+forward,time,32,60,1000,30,32,60,32,1,22,0,1,1,1,7
+forward,time,32,60,1000,30,32,75,18,0,10,0,0,1,1,7
+forward,time,32,60,1000,30,32,90,0,0,0,0,0,0,0,0
+forward,time,32,60,1000,60,2,30,32,1,23,1,0,1,2,7
+forward,time,32,60,1000,60,2,60,31,1,22,0,0,1,1,7
+forward,time,32,60,1000,60,2,75,17,0,9,0,0,1,1,7
+forward,time,32,60,1000,60,2,90,0,0,0,0,0,0,0,0
+forward,time,32,60,1000,60,8,30,32,1,23,1,0,1,2,7
+forward,time,32,60,1000,60,8,60,31,1,22,0,0,1,1,7
+forward,time,32,60,1000,60,8,75,17,0,9,0,0,1,1,7
+forward,time,32,60,1000,60,8,90,0,0,0,0,0,0,0,0
+forward,time,32,60,1000,60,32,30,31,1,22,0,0,1,1,7
+forward,time,32,60,1000,60,32,60,31,1,22,0,0,1,1,7
+forward,time,32,60,1000,60,32,75,17,0,9,0,0,1,1,7
+forward,time,32,60,1000,60,32,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,0,30,2,30,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,2,60,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,2,75,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,2,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,0,30,8,30,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,8,60,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,8,75,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,8,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,0,30,32,30,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,32,60,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,32,75,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,30,32,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,0,60,2,30,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,2,60,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,2,75,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,2,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,0,60,8,30,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,8,60,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,8,75,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,8,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,0,60,32,30,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,32,60,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,32,75,8,0,0,0,0,3,3,5
+forward,mixed,32,60,0,60,32,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,250,30,2,30,26,0,18,0,0,3,3,5
+forward,mixed,32,60,250,30,2,60,17,0,9,0,0,3,3,5
+forward,mixed,32,60,250,30,2,75,11,0,3,0,0,3,3,5
+forward,mixed,32,60,250,30,2,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,250,30,8,30,22,0,13,0,1,3,3,5
+forward,mixed,32,60,250,30,8,60,16,0,7,0,1,3,3,5
+forward,mixed,32,60,250,30,8,75,11,0,3,0,0,3,3,5
+forward,mixed,32,60,250,30,8,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,250,30,32,30,15,0,6,0,1,3,3,5
+forward,mixed,32,60,250,30,32,60,15,0,6,0,1,3,3,5
+forward,mixed,32,60,250,30,32,75,11,0,2,0,1,3,3,5
+forward,mixed,32,60,250,30,32,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,250,60,2,30,20,0,12,0,0,3,3,5
+forward,mixed,32,60,250,60,2,60,14,0,6,0,0,3,3,5
+forward,mixed,32,60,250,60,2,75,10,0,2,0,0,3,3,5
+forward,mixed,32,60,250,60,2,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,250,60,8,30,19,0,10,0,1,3,3,5
+forward,mixed,32,60,250,60,8,60,14,0,6,0,0,3,3,5
+forward,mixed,32,60,250,60,8,75,10,0,2,0,0,3,3,5
+forward,mixed,32,60,250,60,8,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,250,60,32,30,13,0,4,0,1,3,3,5
+forward,mixed,32,60,250,60,32,60,13,0,4,0,1,3,3,5
+forward,mixed,32,60,250,60,32,75,10,0,1,0,1,3,3,5
+forward,mixed,32,60,250,60,32,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,500,30,2,30,31,0,23,1,0,3,4,5
+forward,mixed,32,60,500,30,2,60,23,0,15,0,0,3,3,5
+forward,mixed,32,60,500,30,2,75,13,0,5,0,0,3,3,5
+forward,mixed,32,60,500,30,2,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,500,30,8,30,31,0,23,1,0,3,4,5
+forward,mixed,32,60,500,30,8,60,23,0,15,0,0,3,3,5
+forward,mixed,32,60,500,30,8,75,13,0,5,0,0,3,3,5
+forward,mixed,32,60,500,30,8,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,500,30,32,30,23,0,14,0,1,3,3,5
+forward,mixed,32,60,500,30,32,60,23,0,14,0,1,3,3,5
+forward,mixed,32,60,500,30,32,75,13,0,5,0,0,3,3,5
+forward,mixed,32,60,500,30,32,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,500,60,2,30,30,0,22,0,0,3,3,5
+forward,mixed,32,60,500,60,2,60,20,0,12,0,0,3,3,5
+forward,mixed,32,60,500,60,2,75,12,0,4,0,0,3,3,5
+forward,mixed,32,60,500,60,2,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,500,60,8,30,30,0,22,0,0,3,3,5
+forward,mixed,32,60,500,60,8,60,20,0,12,0,0,3,3,5
+forward,mixed,32,60,500,60,8,75,12,0,4,0,0,3,3,5
+forward,mixed,32,60,500,60,8,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,500,60,32,30,20,0,11,0,1,3,3,5
+forward,mixed,32,60,500,60,32,60,20,0,11,0,1,3,3,5
+forward,mixed,32,60,500,60,32,75,12,0,4,0,0,3,3,5
+forward,mixed,32,60,500,60,32,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,1000,30,2,30,32,1,23,1,0,3,4,5
+forward,mixed,32,60,1000,30,2,60,32,1,23,1,0,3,4,5
+forward,mixed,32,60,1000,30,2,75,18,0,10,0,0,3,3,5
+forward,mixed,32,60,1000,30,2,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,1000,30,8,30,32,1,23,1,0,3,4,5
+forward,mixed,32,60,1000,30,8,60,32,1,23,1,0,3,4,5
+forward,mixed,32,60,1000,30,8,75,18,0,10,0,0,3,3,5
+forward,mixed,32,60,1000,30,8,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,1000,30,32,30,32,1,23,1,0,3,4,5
+forward,mixed,32,60,1000,30,32,60,32,1,22,0,1,3,3,5
+forward,mixed,32,60,1000,30,32,75,18,0,10,0,0,3,3,5
+forward,mixed,32,60,1000,30,32,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,1000,60,2,30,32,1,23,1,0,3,4,5
+forward,mixed,32,60,1000,60,2,60,31,1,22,0,0,3,3,5
+forward,mixed,32,60,1000,60,2,75,17,0,9,0,0,3,3,5
+forward,mixed,32,60,1000,60,2,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,1000,60,8,30,32,1,23,1,0,3,4,5
+forward,mixed,32,60,1000,60,8,60,31,1,22,0,0,3,3,5
+forward,mixed,32,60,1000,60,8,75,17,0,9,0,0,3,3,5
+forward,mixed,32,60,1000,60,8,90,0,0,0,0,0,0,0,0
+forward,mixed,32,60,1000,60,32,30,31,1,22,0,0,3,3,5
+forward,mixed,32,60,1000,60,32,60,31,1,22,0,0,3,3,5
+forward,mixed,32,60,1000,60,32,75,17,0,9,0,0,3,3,5
+forward,mixed,32,60,1000,60,32,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,2,30,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,2,60,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,2,75,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,2,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,8,30,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,8,60,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,8,75,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,8,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,32,30,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,32,60,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,32,75,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,30,32,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,2,30,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,2,60,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,2,75,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,2,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,8,30,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,8,60,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,8,75,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,8,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,32,30,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,32,60,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,32,75,0,0,0,0,0,0,0,0
+reverse,early,24,5,0,60,32,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,250,30,2,30,12,0,10,0,0,0,0,2
+reverse,early,24,5,250,30,2,60,6,0,4,0,0,0,0,2
+reverse,early,24,5,250,30,2,75,2,0,0,0,0,0,0,2
+reverse,early,24,5,250,30,2,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,250,30,8,30,12,0,10,0,0,0,0,2
+reverse,early,24,5,250,30,8,60,6,0,4,0,0,0,0,2
+reverse,early,24,5,250,30,8,75,2,0,0,0,0,0,0,2
+reverse,early,24,5,250,30,8,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,250,30,32,30,6,0,2,0,2,0,0,2
+reverse,early,24,5,250,30,32,60,6,0,2,0,2,0,0,2
+reverse,early,24,5,250,30,32,75,2,0,0,0,0,0,0,2
+reverse,early,24,5,250,30,32,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,250,60,2,30,12,0,10,0,0,0,0,2
+reverse,early,24,5,250,60,2,60,6,0,4,0,0,0,0,2
+reverse,early,24,5,250,60,2,75,2,0,0,0,0,0,0,2
+reverse,early,24,5,250,60,2,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,250,60,8,30,8,0,5,0,1,0,0,2
+reverse,early,24,5,250,60,8,60,5,0,2,0,1,0,0,2
+reverse,early,24,5,250,60,8,75,2,0,0,0,0,0,0,2
+reverse,early,24,5,250,60,8,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,250,60,32,30,4,0,1,0,1,0,0,2
+reverse,early,24,5,250,60,32,60,4,0,1,0,1,0,0,2
+reverse,early,24,5,250,60,32,75,2,0,0,0,0,0,0,2
+reverse,early,24,5,250,60,32,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,500,30,2,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,500,30,2,60,15,0,13,0,0,0,0,2
+reverse,early,24,5,500,30,2,75,5,0,3,0,0,0,0,2
+reverse,early,24,5,500,30,2,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,500,30,8,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,500,30,8,60,15,0,13,0,0,0,0,2
+reverse,early,24,5,500,30,8,75,5,0,3,0,0,0,0,2
+reverse,early,24,5,500,30,8,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,500,30,32,30,14,0,10,0,2,0,0,2
+reverse,early,24,5,500,30,32,60,14,0,11,0,1,0,0,2
+reverse,early,24,5,500,30,32,75,5,0,3,0,0,0,0,2
+reverse,early,24,5,500,30,32,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,500,60,2,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,500,60,2,60,12,0,10,0,0,0,0,2
+reverse,early,24,5,500,60,2,75,4,0,2,0,0,0,0,2
+reverse,early,24,5,500,60,2,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,500,60,8,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,500,60,8,60,12,0,10,0,0,0,0,2
+reverse,early,24,5,500,60,8,75,4,0,2,0,0,0,0,2
+reverse,early,24,5,500,60,8,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,500,60,32,30,11,0,8,0,1,0,0,2
+reverse,early,24,5,500,60,32,60,11,0,8,0,1,0,0,2
+reverse,early,24,5,500,60,32,75,4,0,2,0,0,0,0,2
+reverse,early,24,5,500,60,32,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,1000,30,2,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,30,2,60,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,30,2,75,10,0,8,0,0,0,0,2
+reverse,early,24,5,1000,30,2,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,1000,30,8,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,30,8,60,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,30,8,75,10,0,8,0,0,0,0,2
+reverse,early,24,5,1000,30,8,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,1000,30,32,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,30,32,60,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,30,32,75,10,0,8,0,0,0,0,2
+reverse,early,24,5,1000,30,32,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,1000,60,2,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,60,2,60,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,60,2,75,9,0,7,0,0,0,0,2
+reverse,early,24,5,1000,60,2,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,1000,60,8,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,60,8,60,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,60,8,75,9,0,7,0,0,0,0,2
+reverse,early,24,5,1000,60,8,90,0,0,0,0,0,0,0,0
+reverse,early,24,5,1000,60,32,30,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,60,32,60,24,0,22,0,0,0,0,2
+reverse,early,24,5,1000,60,32,75,9,0,7,0,0,0,0,2
+reverse,early,24,5,1000,60,32,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,0,30,2,30,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,2,60,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,2,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,2,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,0,30,8,30,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,8,60,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,8,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,8,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,0,30,32,30,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,32,60,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,32,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,30,32,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,0,60,2,30,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,60,2,60,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,60,2,75,8,0,0,0,0,0,0,8
+reverse,time,32,60,0,60,2,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,0,60,8,30,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,60,8,60,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,60,8,75,8,0,0,0,0,0,0,8
+reverse,time,32,60,0,60,8,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,0,60,32,30,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,60,32,60,10,0,0,0,0,0,0,10
+reverse,time,32,60,0,60,32,75,8,0,0,0,0,0,0,8
+reverse,time,32,60,0,60,32,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,250,30,2,30,20,0,10,0,0,0,0,10
+reverse,time,32,60,250,30,2,60,14,0,4,0,0,0,0,10
+reverse,time,32,60,250,30,2,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,250,30,2,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,250,30,8,30,20,0,10,0,0,0,0,10
+reverse,time,32,60,250,30,8,60,14,0,4,0,0,0,0,10
+reverse,time,32,60,250,30,8,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,250,30,8,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,250,30,32,30,14,0,2,0,2,0,0,10
+reverse,time,32,60,250,30,32,60,14,0,2,0,2,0,0,10
+reverse,time,32,60,250,30,32,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,250,30,32,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,250,60,2,30,20,0,10,0,0,0,0,10
+reverse,time,32,60,250,60,2,60,14,0,4,0,0,0,0,10
+reverse,time,32,60,250,60,2,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,250,60,2,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,250,60,8,30,16,0,5,0,1,0,0,10
+reverse,time,32,60,250,60,8,60,13,0,2,0,1,0,0,10
+reverse,time,32,60,250,60,8,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,250,60,8,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,250,60,32,30,12,0,1,0,1,0,0,10
+reverse,time,32,60,250,60,32,60,12,0,1,0,1,0,0,10
+reverse,time,32,60,250,60,32,75,10,0,0,0,0,0,0,10
+reverse,time,32,60,250,60,32,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,500,30,2,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,500,30,2,60,23,0,13,0,0,0,0,10
+reverse,time,32,60,500,30,2,75,13,0,3,0,0,0,0,10
+reverse,time,32,60,500,30,2,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,500,30,8,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,500,30,8,60,23,0,13,0,0,0,0,10
+reverse,time,32,60,500,30,8,75,13,0,3,0,0,0,0,10
+reverse,time,32,60,500,30,8,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,500,30,32,30,22,0,10,0,2,0,0,10
+reverse,time,32,60,500,30,32,60,22,0,11,0,1,0,0,10
+reverse,time,32,60,500,30,32,75,13,0,3,0,0,0,0,10
+reverse,time,32,60,500,30,32,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,500,60,2,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,500,60,2,60,20,0,10,0,0,0,0,10
+reverse,time,32,60,500,60,2,75,12,0,2,0,0,0,0,10
+reverse,time,32,60,500,60,2,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,500,60,8,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,500,60,8,60,20,0,10,0,0,0,0,10
+reverse,time,32,60,500,60,8,75,12,0,2,0,0,0,0,10
+reverse,time,32,60,500,60,8,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,500,60,32,30,20,0,8,0,2,0,0,10
+reverse,time,32,60,500,60,32,60,20,0,8,0,2,0,0,10
+reverse,time,32,60,500,60,32,75,12,0,2,0,0,0,0,10
+reverse,time,32,60,500,60,32,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,1000,30,2,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,30,2,60,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,30,2,75,18,0,8,0,0,0,0,10
+reverse,time,32,60,1000,30,2,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,1000,30,8,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,30,8,60,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,30,8,75,18,0,8,0,0,0,0,10
+reverse,time,32,60,1000,30,8,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,1000,30,32,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,30,32,60,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,30,32,75,18,0,8,0,0,0,0,10
+reverse,time,32,60,1000,30,32,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,1000,60,2,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,60,2,60,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,60,2,75,17,0,7,0,0,0,0,10
+reverse,time,32,60,1000,60,2,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,1000,60,8,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,60,8,60,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,60,8,75,17,0,7,0,0,0,0,10
+reverse,time,32,60,1000,60,8,90,0,0,0,0,0,0,0,0
+reverse,time,32,60,1000,60,32,30,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,60,32,60,32,0,22,0,0,0,0,10
+reverse,time,32,60,1000,60,32,75,17,0,7,0,0,0,0,10
+reverse,time,32,60,1000,60,32,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,0,30,2,30,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,2,60,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,2,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,2,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,0,30,8,30,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,8,60,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,8,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,8,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,0,30,32,30,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,32,60,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,32,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,30,32,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,0,60,2,30,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,60,2,60,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,60,2,75,8,0,0,0,0,0,0,8
+reverse,mixed,32,60,0,60,2,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,0,60,8,30,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,60,8,60,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,60,8,75,8,0,0,0,0,0,0,8
+reverse,mixed,32,60,0,60,8,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,0,60,32,30,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,60,32,60,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,0,60,32,75,8,0,0,0,0,0,0,8
+reverse,mixed,32,60,0,60,32,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,250,30,2,30,20,0,10,0,0,0,0,10
+reverse,mixed,32,60,250,30,2,60,14,0,4,0,0,0,0,10
+reverse,mixed,32,60,250,30,2,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,250,30,2,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,250,30,8,30,20,0,10,0,0,0,0,10
+reverse,mixed,32,60,250,30,8,60,14,0,4,0,0,0,0,10
+reverse,mixed,32,60,250,30,8,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,250,30,8,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,250,30,32,30,14,0,2,0,2,0,0,10
+reverse,mixed,32,60,250,30,32,60,14,0,2,0,2,0,0,10
+reverse,mixed,32,60,250,30,32,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,250,30,32,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,250,60,2,30,20,0,10,0,0,0,0,10
+reverse,mixed,32,60,250,60,2,60,14,0,4,0,0,0,0,10
+reverse,mixed,32,60,250,60,2,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,250,60,2,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,250,60,8,30,16,0,5,0,1,0,0,10
+reverse,mixed,32,60,250,60,8,60,13,0,2,0,1,0,0,10
+reverse,mixed,32,60,250,60,8,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,250,60,8,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,250,60,32,30,12,0,1,0,1,0,0,10
+reverse,mixed,32,60,250,60,32,60,12,0,1,0,1,0,0,10
+reverse,mixed,32,60,250,60,32,75,10,0,0,0,0,0,0,10
+reverse,mixed,32,60,250,60,32,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,500,30,2,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,500,30,2,60,23,0,13,0,0,0,0,10
+reverse,mixed,32,60,500,30,2,75,13,0,3,0,0,0,0,10
+reverse,mixed,32,60,500,30,2,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,500,30,8,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,500,30,8,60,23,0,13,0,0,0,0,10
+reverse,mixed,32,60,500,30,8,75,13,0,3,0,0,0,0,10
+reverse,mixed,32,60,500,30,8,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,500,30,32,30,22,0,10,0,2,0,0,10
+reverse,mixed,32,60,500,30,32,60,22,0,11,0,1,0,0,10
+reverse,mixed,32,60,500,30,32,75,13,0,3,0,0,0,0,10
+reverse,mixed,32,60,500,30,32,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,500,60,2,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,500,60,2,60,20,0,10,0,0,0,0,10
+reverse,mixed,32,60,500,60,2,75,12,0,2,0,0,0,0,10
+reverse,mixed,32,60,500,60,2,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,500,60,8,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,500,60,8,60,20,0,10,0,0,0,0,10
+reverse,mixed,32,60,500,60,8,75,12,0,2,0,0,0,0,10
+reverse,mixed,32,60,500,60,8,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,500,60,32,30,20,0,8,0,2,0,0,10
+reverse,mixed,32,60,500,60,32,60,20,0,8,0,2,0,0,10
+reverse,mixed,32,60,500,60,32,75,12,0,2,0,0,0,0,10
+reverse,mixed,32,60,500,60,32,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,1000,30,2,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,30,2,60,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,30,2,75,18,0,8,0,0,0,0,10
+reverse,mixed,32,60,1000,30,2,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,1000,30,8,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,30,8,60,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,30,8,75,18,0,8,0,0,0,0,10
+reverse,mixed,32,60,1000,30,8,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,1000,30,32,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,30,32,60,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,30,32,75,18,0,8,0,0,0,0,10
+reverse,mixed,32,60,1000,30,32,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,1000,60,2,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,60,2,60,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,60,2,75,17,0,7,0,0,0,0,10
+reverse,mixed,32,60,1000,60,2,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,1000,60,8,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,60,8,60,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,60,8,75,17,0,7,0,0,0,0,10
+reverse,mixed,32,60,1000,60,8,90,0,0,0,0,0,0,0,0
+reverse,mixed,32,60,1000,60,32,30,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,60,32,60,32,0,22,0,0,0,0,10
+reverse,mixed,32,60,1000,60,32,75,17,0,7,0,0,0,0,10
+reverse,mixed,32,60,1000,60,32,90,0,0,0,0,0,0,0,0
+
+WARP · 4 ayrı koşudan 48 eşleştirilmiş sıra / istek sayısı
+INDEX_RUN süreleri ns, POOLED süreleri µs, PAIRED eşleştirilmiş değişim yüzdesi.
+Dört grup her biri 108 süreç. Sıralama timing.orders(timing.INDEX).
+153717335461 https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49881301390
+153719579976 https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49881927712
+153721060409 https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49882351074
+153724358645 https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49883279666
+POOLED 4 classic prep_us=0.000 first_us=684.900 live_us=1264.150 total_us=1264.150 cycles=3328461.5
+POOLED 4 filtered prep_us=1373.100 first_us=32.100 live_us=90.300 total_us=1463.300 cycles=3849089.0
+POOLED 4 indexed prep_us=1291.450 first_us=1.200 live_us=3.000 total_us=1294.500 cycles=3414909.0
+PAIRED 4 indexed_vs_classic first_ns=-99.829% live_ns=-99.765% total_ns=+2.113% cpu_cycles=+1.695% wins 14
+PAIRED 4 indexed_vs_filtered first_ns=-96.230% live_ns=-96.754% total_ns=-12.122% cpu_cycles=-11.740% wins 46
+POOLED 7 classic prep_us=0.000 first_us=681.500 live_us=1293.250 total_us=1293.250 cycles=3402058.0
+POOLED 7 filtered prep_us=1366.950 first_us=30.400 live_us=122.350 total_us=1491.400 cycles=3913729.5
+POOLED 7 indexed prep_us=1267.850 first_us=1.200 live_us=36.300 total_us=1302.600 cycles=3447098.5
+PAIRED 7 indexed_vs_classic first_ns=-99.827% live_ns=-97.188% total_ns=+0.250% cpu_cycles=+0.630% wins 21
+PAIRED 7 indexed_vs_filtered first_ns=-96.111% live_ns=-70.423% total_ns=-11.671% cpu_cycles=-11.673% wins 47
+POOLED 64 classic prep_us=0.000 first_us=658.850 live_us=1897.800 total_us=1897.800 cycles=4958619.5
+POOLED 64 filtered prep_us=1367.150 first_us=30.000 live_us=726.850 total_us=2096.900 cycles=5487035.5
+POOLED 64 indexed prep_us=1271.000 first_us=1.150 live_us=642.250 total_us=1924.450 cycles=5017513.5
+PAIRED 64 indexed_vs_classic first_ns=-99.826% live_ns=-65.965% total_ns=+1.168% cpu_cycles=+1.258% wins 13
+PAIRED 64 indexed_vs_filtered first_ns=-96.146% live_ns=-10.929% total_ns=-8.715% cpu_cycles=-8.413% wins 48
+
+
+JOB 153717335461
+Ran 16 tests in 0.025s
+INDEX_CHECK hits=4 cold=60 equal=262144 different=0 relocated=1 rejected=11
+ROOT_CHECK roots=2 same_dxil=1 slot_reversal=1 draws=7 equal=28672 different=0 reused=0
+INDEX_CHECK hits=4 cold=60 equal=262144 different=0 relocated=1 rejected=11
+ROOT_CHECK roots=2 same_dxil=1 slot_reversal=1 draws=7 equal=28672 different=0 reused=0
+PGP_PASS inputs=3 partials=3 debug_messages=356 dsv_notices=356 errors=0 game=0 physical=0
+PGP_REJECT reason=offline_tier split_output_accepted=0 retry=whole
+PGP_VERIFIED mode=whole target=AMD_NAVI48:gfx1201 registration=0
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=660200 live_ns=1255800 cpu_cycles=3313700
+INDEX_RUN mode=filtered count=4 prep_ns=1912400 first_ns=51600 live_ns=123100 cpu_cycles=5354960
+INDEX_RUN mode=indexed count=4 prep_ns=1230200 first_ns=1000 live_ns=2400 cpu_cycles=3333720
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=928800 live_ns=1761500 cpu_cycles=4625140
+INDEX_RUN mode=indexed count=4 prep_ns=1356300 first_ns=1200 live_ns=2900 cpu_cycles=3603860
+INDEX_RUN mode=filtered count=4 prep_ns=1619200 first_ns=35100 live_ns=113900 cpu_cycles=4603820
+INDEX_RUN mode=filtered count=4 prep_ns=1707800 first_ns=31200 live_ns=90300 cpu_cycles=4693780
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=958200 live_ns=1698600 cpu_cycles=4501640
+INDEX_RUN mode=indexed count=4 prep_ns=1313500 first_ns=1100 live_ns=2600 cpu_cycles=3562520
+INDEX_RUN mode=filtered count=4 prep_ns=1431500 first_ns=27600 live_ns=89600 cpu_cycles=4094220
+INDEX_RUN mode=indexed count=4 prep_ns=1489800 first_ns=2800 live_ns=5600 cpu_cycles=3974360
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=886600 live_ns=1584100 cpu_cycles=4197180
+INDEX_RUN mode=indexed count=4 prep_ns=1427100 first_ns=1600 live_ns=3700 cpu_cycles=3794700
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=760700 live_ns=1372500 cpu_cycles=3632980
+INDEX_RUN mode=filtered count=4 prep_ns=1742400 first_ns=32300 live_ns=91000 cpu_cycles=4784260
+INDEX_RUN mode=indexed count=4 prep_ns=1390900 first_ns=1800 live_ns=4300 cpu_cycles=3656120
+INDEX_RUN mode=filtered count=4 prep_ns=1639300 first_ns=35200 live_ns=93900 cpu_cycles=4568460
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=875100 live_ns=1505800 cpu_cycles=4008160
+INDEX_RUN mode=indexed count=4 prep_ns=1817000 first_ns=1200 live_ns=3000 cpu_cycles=4783220
+INDEX_RUN mode=filtered count=4 prep_ns=1753200 first_ns=30100 live_ns=88000 cpu_cycles=4702620
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=791300 live_ns=1422200 cpu_cycles=3831620
+INDEX_RUN mode=indexed count=4 prep_ns=1480600 first_ns=2400 live_ns=5000 cpu_cycles=3915080
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=790700 live_ns=1448800 cpu_cycles=3852680
+INDEX_RUN mode=filtered count=4 prep_ns=1507900 first_ns=31600 live_ns=95700 cpu_cycles=4294160
+INDEX_RUN mode=filtered count=4 prep_ns=1472000 first_ns=36800 live_ns=94600 cpu_cycles=4135820
+INDEX_RUN mode=indexed count=4 prep_ns=1285700 first_ns=1200 live_ns=2600 cpu_cycles=3443440
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=727000 live_ns=1259600 cpu_cycles=3367000
+INDEX_RUN mode=filtered count=4 prep_ns=1312300 first_ns=32000 live_ns=82500 cpu_cycles=3793140
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=680600 live_ns=1212700 cpu_cycles=3291080
+INDEX_RUN mode=indexed count=4 prep_ns=1431700 first_ns=1000 live_ns=2700 cpu_cycles=3855020
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=978000 live_ns=1702400 cpu_cycles=4503200
+INDEX_RUN mode=indexed count=4 prep_ns=1966000 first_ns=1600 live_ns=3500 cpu_cycles=5255120
+INDEX_RUN mode=filtered count=4 prep_ns=1560300 first_ns=31600 live_ns=95000 cpu_cycles=4358380
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=765800 live_ns=1363200 cpu_cycles=3651960
+INDEX_RUN mode=filtered count=4 prep_ns=1517700 first_ns=32900 live_ns=92600 cpu_cycles=4246840
+INDEX_RUN mode=indexed count=4 prep_ns=1337100 first_ns=1000 live_ns=2600 cpu_cycles=3619460
+INDEX_TIME mode=classic count=4 pairs=12 prep_us=0.000 first_us=791.000 live_us=1435.500 total_us=1435.500 cpu_cycles=3842150.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=4 pairs=12 prep_us=1589.750 first_us=32.150 live_us=93.250 total_us=1694.200 cpu_cycles=4463420.000 paired_first_delta_pct=-95.991 paired_live_delta_pct=-93.464 paired_total_delta_pct=15.059 paired_cycles_delta_pct=14.617 total_wins=3
+INDEX_TIME mode=indexed count=4 pairs=12 prep_us=1409.000 first_us=1.200 live_us=2.950 total_us=1413.000 cpu_cycles=3725410.000 paired_first_delta_pct=-99.842 paired_live_delta_pct=-99.791 paired_total_delta_pct=0.277 paired_cycles_delta_pct=1.112 total_wins=6
+INDEX_VS_FILTER count=4 paired_first_delta_pct=-96.244 paired_live_delta_pct=-96.659 paired_total_delta_pct=-17.284 paired_cycles_delta_pct=-15.757 total_wins=10
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=717500 live_ns=1402900 cpu_cycles=3686280
+INDEX_RUN mode=filtered count=7 prep_ns=1299100 first_ns=27100 live_ns=106100 cpu_cycles=3833440
+INDEX_RUN mode=indexed count=7 prep_ns=1304500 first_ns=1600 live_ns=38100 cpu_cycles=3549520
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=677600 live_ns=1301800 cpu_cycles=3450720
+INDEX_RUN mode=indexed count=7 prep_ns=1265600 first_ns=1600 live_ns=37800 cpu_cycles=3458780
+INDEX_RUN mode=filtered count=7 prep_ns=1383600 first_ns=28500 live_ns=108900 cpu_cycles=3970980
+INDEX_RUN mode=filtered count=7 prep_ns=1328200 first_ns=26000 live_ns=105200 cpu_cycles=3818360
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=868500 live_ns=1461800 cpu_cycles=3882060
+INDEX_RUN mode=indexed count=7 prep_ns=1244500 first_ns=1700 live_ns=36900 cpu_cycles=3424980
+INDEX_RUN mode=filtered count=7 prep_ns=1463700 first_ns=33300 live_ns=118700 cpu_cycles=4124900
+INDEX_RUN mode=indexed count=7 prep_ns=1220300 first_ns=1200 live_ns=30800 cpu_cycles=3382340
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=643200 live_ns=1267100 cpu_cycles=3342300
+INDEX_RUN mode=indexed count=7 prep_ns=1261100 first_ns=1100 live_ns=31000 cpu_cycles=3448900
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=713800 live_ns=1302300 cpu_cycles=3464760
+INDEX_RUN mode=filtered count=7 prep_ns=1351700 first_ns=28800 live_ns=107800 cpu_cycles=3900780
+INDEX_RUN mode=indexed count=7 prep_ns=1281200 first_ns=1000 live_ns=29600 cpu_cycles=3519360
+INDEX_RUN mode=filtered count=7 prep_ns=1328200 first_ns=31800 live_ns=111100 cpu_cycles=3875040
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=676700 live_ns=1317100 cpu_cycles=3480620
+INDEX_RUN mode=indexed count=7 prep_ns=1295800 first_ns=1000 live_ns=29200 cpu_cycles=3548740
+INDEX_RUN mode=filtered count=7 prep_ns=1365000 first_ns=28600 live_ns=108900 cpu_cycles=3934060
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=666000 live_ns=1238200 cpu_cycles=3344120
+INDEX_RUN mode=indexed count=7 prep_ns=1271600 first_ns=1100 live_ns=30200 cpu_cycles=3471260
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=728500 live_ns=1300900 cpu_cycles=3470740
+INDEX_RUN mode=filtered count=7 prep_ns=1353800 first_ns=38700 live_ns=119200 cpu_cycles=3903380
+INDEX_RUN mode=filtered count=7 prep_ns=1283400 first_ns=28400 live_ns=107500 cpu_cycles=3748940
+INDEX_RUN mode=indexed count=7 prep_ns=1275600 first_ns=1100 live_ns=31500 cpu_cycles=3480360
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=667000 live_ns=1300800 cpu_cycles=3422120
+INDEX_RUN mode=filtered count=7 prep_ns=1366900 first_ns=25600 live_ns=104200 cpu_cycles=3902600
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=678900 live_ns=1226100 cpu_cycles=3285620
+INDEX_RUN mode=indexed count=7 prep_ns=1190200 first_ns=1100 live_ns=28400 cpu_cycles=3297320
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=726800 live_ns=1297400 cpu_cycles=3457740
+INDEX_RUN mode=indexed count=7 prep_ns=1222000 first_ns=1000 live_ns=30500 cpu_cycles=3389880
+INDEX_RUN mode=filtered count=7 prep_ns=1593200 first_ns=37200 live_ns=119500 cpu_cycles=4370080
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=723000 live_ns=1302700 cpu_cycles=3449940
+INDEX_RUN mode=filtered count=7 prep_ns=1352300 first_ns=30200 live_ns=117500 cpu_cycles=3894020
+INDEX_RUN mode=indexed count=7 prep_ns=1282000 first_ns=1100 live_ns=31800 cpu_cycles=3508960
+INDEX_TIME mode=classic count=7 pairs=12 prep_us=0.000 first_us=696.350 live_us=1301.350 total_us=1301.350 cpu_cycles=3454230.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=7 pairs=12 prep_us=1353.050 first_us=28.700 live_us=108.900 total_us=1470.450 cpu_cycles=3901690.000 paired_first_delta_pct=-95.768 paired_live_delta_pct=-91.533 paired_total_delta_pct=13.028 paired_cycles_delta_pct=12.728 total_wins=1
+INDEX_TIME mode=indexed count=7 pairs=12 prep_us=1268.600 first_us=1.100 live_us=30.900 total_us=1302.600 cpu_cycles=3465020.000 paired_first_delta_pct=-99.842 paired_live_delta_pct=-97.599 paired_total_delta_pct=-0.545 paired_cycles_delta_pct=0.295 total_wins=7
+INDEX_VS_FILTER count=7 paired_first_delta_pct=-96.269 paired_live_delta_pct=-72.840 paired_total_delta_pct=-11.042 paired_cycles_delta_pct=-10.686 total_wins=12
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=649900 live_ns=1832900 cpu_cycles=4815720
+INDEX_RUN mode=filtered count=64 prep_ns=1374700 first_ns=31600 live_ns=655800 cpu_cycles=5375760
+INDEX_RUN mode=indexed count=64 prep_ns=1324100 first_ns=2300 live_ns=588000 cpu_cycles=5016180
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=655300 live_ns=1861000 cpu_cycles=4868240
+INDEX_RUN mode=indexed count=64 prep_ns=1285900 first_ns=1700 live_ns=584900 cpu_cycles=4912180
+INDEX_RUN mode=filtered count=64 prep_ns=1363300 first_ns=32300 live_ns=649200 cpu_cycles=5333900
+INDEX_RUN mode=filtered count=64 prep_ns=1301400 first_ns=24700 live_ns=727800 cpu_cycles=5314140
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=650600 live_ns=1886200 cpu_cycles=4913220
+INDEX_RUN mode=indexed count=64 prep_ns=1270800 first_ns=1100 live_ns=571500 cpu_cycles=4886700
+INDEX_RUN mode=filtered count=64 prep_ns=1307400 first_ns=30400 live_ns=708300 cpu_cycles=5306600
+INDEX_RUN mode=indexed count=64 prep_ns=1242500 first_ns=1100 live_ns=578800 cpu_cycles=4839380
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=657500 live_ns=1841700 cpu_cycles=4843020
+INDEX_RUN mode=indexed count=64 prep_ns=1256900 first_ns=1400 live_ns=581100 cpu_cycles=4882800
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=760600 live_ns=2154500 cpu_cycles=5507840
+INDEX_RUN mode=filtered count=64 prep_ns=1364300 first_ns=30100 live_ns=664400 cpu_cycles=5326360
+INDEX_RUN mode=indexed count=64 prep_ns=1287300 first_ns=1400 live_ns=579700 cpu_cycles=4944940
+INDEX_RUN mode=filtered count=64 prep_ns=1381000 first_ns=26300 live_ns=648400 cpu_cycles=5362240
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=660400 live_ns=1827100 cpu_cycles=4803760
+INDEX_RUN mode=indexed count=64 prep_ns=1230600 first_ns=1000 live_ns=679200 cpu_cycles=4998240
+INDEX_RUN mode=filtered count=64 prep_ns=1333000 first_ns=29600 live_ns=646400 cpu_cycles=5250700
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=655700 live_ns=1826000 cpu_cycles=4791280
+INDEX_RUN mode=indexed count=64 prep_ns=1292200 first_ns=1300 live_ns=592500 cpu_cycles=4999020
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=670100 live_ns=1872200 cpu_cycles=4928820
+INDEX_RUN mode=filtered count=64 prep_ns=1323900 first_ns=31700 live_ns=644700 cpu_cycles=5214040
+INDEX_RUN mode=filtered count=64 prep_ns=1367300 first_ns=28300 live_ns=654600 cpu_cycles=5336240
+INDEX_RUN mode=indexed count=64 prep_ns=1287100 first_ns=2000 live_ns=593500 cpu_cycles=4936360
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=648800 live_ns=1798600 cpu_cycles=4713020
+INDEX_RUN mode=filtered count=64 prep_ns=1388600 first_ns=28000 live_ns=665100 cpu_cycles=5405400
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=657600 live_ns=1807600 cpu_cycles=4768660
+INDEX_RUN mode=indexed count=64 prep_ns=1272100 first_ns=1000 live_ns=592400 cpu_cycles=4945980
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=678600 live_ns=1859100 cpu_cycles=4919460
+INDEX_RUN mode=indexed count=64 prep_ns=1222700 first_ns=1000 live_ns=641200 cpu_cycles=4910360
+INDEX_RUN mode=filtered count=64 prep_ns=1394300 first_ns=30200 live_ns=658800 cpu_cycles=5407220
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=644000 live_ns=1799600 cpu_cycles=4712240
+INDEX_RUN mode=filtered count=64 prep_ns=1367900 first_ns=33000 live_ns=637600 cpu_cycles=5262660
+INDEX_RUN mode=indexed count=64 prep_ns=1249000 first_ns=1000 live_ns=625200 cpu_cycles=4936360
+INDEX_TIME mode=classic count=64 pairs=12 prep_us=0.000 first_us=656.600 live_us=1837.300 total_us=1837.300 cpu_cycles=4829370.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=64 pairs=12 prep_us=1365.800 first_us=30.150 live_us=655.200 total_us=2025.300 cpu_cycles=5330130.000 paired_first_delta_pct=-95.518 paired_live_delta_pct=-64.538 paired_total_delta_pct=9.941 paired_cycles_delta_pct=9.752 total_wins=1
+INDEX_TIME mode=indexed count=64 pairs=12 prep_us=1271.450 first_us=1.200 live_us=590.200 total_us=1868.900 cpu_cycles=4936360.000 paired_first_delta_pct=-99.823 paired_live_delta_pct=-68.096 paired_total_delta_pct=1.426 paired_cycles_delta_pct=2.182 total_wins=3
+INDEX_VS_FILTER count=64 paired_first_delta_pct=-95.723 paired_live_delta_pct=-10.122 paired_total_delta_pct=-7.522 paired_cycles_delta_pct=-7.844 total_wins=12
+JOB 153719579976
+Ran 16 tests in 0.042s
+INDEX_CHECK hits=4 cold=60 equal=262144 different=0 relocated=1 rejected=11
+ROOT_CHECK roots=2 same_dxil=1 slot_reversal=1 draws=7 equal=28672 different=0 reused=0
+INDEX_CHECK hits=4 cold=60 equal=262144 different=0 relocated=1 rejected=11
+ROOT_CHECK roots=2 same_dxil=1 slot_reversal=1 draws=7 equal=28672 different=0 reused=0
+PGP_PASS inputs=3 partials=3 debug_messages=356 dsv_notices=356 errors=0 game=0 physical=0
+PGP_REJECT reason=offline_tier split_output_accepted=0 retry=whole
+PGP_VERIFIED mode=whole target=AMD_NAVI48:gfx1201 registration=0
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=678500 live_ns=1251000 cpu_cycles=3317168
+INDEX_RUN mode=filtered count=4 prep_ns=1372600 first_ns=31200 live_ns=89400 cpu_cycles=3837667
+INDEX_RUN mode=indexed count=4 prep_ns=1277900 first_ns=1200 live_ns=2800 cpu_cycles=3367271
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=650000 live_ns=1211000 cpu_cycles=3210733
+INDEX_RUN mode=indexed count=4 prep_ns=1293300 first_ns=1600 live_ns=3200 cpu_cycles=3414260
+INDEX_RUN mode=filtered count=4 prep_ns=1356100 first_ns=29100 live_ns=86600 cpu_cycles=3795352
+INDEX_RUN mode=filtered count=4 prep_ns=1354200 first_ns=31600 live_ns=89900 cpu_cycles=3814562
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=788300 live_ns=1357100 cpu_cycles=3433990
+INDEX_RUN mode=indexed count=4 prep_ns=1299000 first_ns=1400 live_ns=3400 cpu_cycles=3429316
+INDEX_RUN mode=filtered count=4 prep_ns=1423200 first_ns=28500 live_ns=86200 cpu_cycles=3952929
+INDEX_RUN mode=indexed count=4 prep_ns=1258000 first_ns=1000 live_ns=2900 cpu_cycles=3309381
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=655700 live_ns=1231500 cpu_cycles=3266027
+INDEX_RUN mode=indexed count=4 prep_ns=1255700 first_ns=1300 live_ns=3100 cpu_cycles=3341052
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=710300 live_ns=1265500 cpu_cycles=3295363
+INDEX_RUN mode=filtered count=4 prep_ns=1420500 first_ns=29500 live_ns=88400 cpu_cycles=3962275
+INDEX_RUN mode=indexed count=4 prep_ns=1308100 first_ns=1800 live_ns=3900 cpu_cycles=3438662
+INDEX_RUN mode=filtered count=4 prep_ns=1387200 first_ns=35500 live_ns=94500 cpu_cycles=3897115
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=674500 live_ns=1240100 cpu_cycles=3290430
+INDEX_RUN mode=indexed count=4 prep_ns=1278600 first_ns=1500 live_ns=3300 cpu_cycles=3397645
+INDEX_RUN mode=filtered count=4 prep_ns=1357000 first_ns=61600 live_ns=120400 cpu_cycles=3877645
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=686000 live_ns=1259300 cpu_cycles=3343907
+INDEX_RUN mode=indexed count=4 prep_ns=1294500 first_ns=1500 live_ns=3200 cpu_cycles=3415558
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=650400 live_ns=1248600 cpu_cycles=3281344
+INDEX_RUN mode=filtered count=4 prep_ns=1338600 first_ns=32100 live_ns=90500 cpu_cycles=3778478
+INDEX_RUN mode=filtered count=4 prep_ns=1388300 first_ns=31500 live_ns=89400 cpu_cycles=3884914
+INDEX_RUN mode=indexed count=4 prep_ns=1299500 first_ns=1100 live_ns=3200 cpu_cycles=3435546
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=707800 live_ns=1270500 cpu_cycles=3346763
+INDEX_RUN mode=filtered count=4 prep_ns=1392900 first_ns=27100 live_ns=85300 cpu_cycles=3866742
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=654800 live_ns=1271600 cpu_cycles=3328072
+INDEX_RUN mode=indexed count=4 prep_ns=1229700 first_ns=1300 live_ns=3200 cpu_cycles=3295882
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=671200 live_ns=1296600 cpu_cycles=3442296
+INDEX_RUN mode=indexed count=4 prep_ns=1360900 first_ns=2000 live_ns=3900 cpu_cycles=3612593
+INDEX_RUN mode=filtered count=4 prep_ns=1342800 first_ns=30500 live_ns=87900 cpu_cycles=3786266
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=851500 live_ns=1432100 cpu_cycles=3738500
+INDEX_RUN mode=filtered count=4 prep_ns=1388600 first_ns=27400 live_ns=99200 cpu_cycles=3889067
+INDEX_RUN mode=indexed count=4 prep_ns=1268800 first_ns=1400 live_ns=3300 cpu_cycles=3375838
+INDEX_TIME mode=classic count=4 pairs=12 prep_us=0.000 first_us=676.500 live_us=1262.400 total_us=1262.400 cpu_cycles=3322620.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=4 pairs=12 prep_us=1379.900 first_us=30.850 live_us=89.400 total_us=1477.550 cpu_cycles=3872193.500 paired_first_delta_pct=-95.536 paired_live_delta_pct=-92.982 paired_total_delta_pct=16.588 paired_cycles_delta_pct=16.021 total_wins=0
+INDEX_TIME mode=indexed count=4 pairs=12 prep_us=1285.950 first_us=1.400 live_us=3.200 total_us=1289.200 cpu_cycles=3405952.500 paired_first_delta_pct=-99.809 paired_live_delta_pct=-99.748 paired_total_delta_pct=2.381 paired_cycles_delta_pct=1.559 total_wins=4
+INDEX_VS_FILTER count=4 paired_first_delta_pct=-95.448 paired_live_delta_pct=-96.442 paired_total_delta_pct=-12.122 paired_cycles_delta_pct=-12.011 total_wins=12
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=655700 live_ns=1292200 cpu_cycles=3397645
+INDEX_RUN mode=filtered count=7 prep_ns=1346100 first_ns=31100 live_ns=125700 cpu_cycles=3868299
+INDEX_RUN mode=indexed count=7 prep_ns=1278400 first_ns=1700 live_ns=40100 cpu_cycles=3483572
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=676200 live_ns=1326500 cpu_cycles=3487985
+INDEX_RUN mode=indexed count=7 prep_ns=1281900 first_ns=1400 live_ns=36200 cpu_cycles=3474487
+INDEX_RUN mode=filtered count=7 prep_ns=1379600 first_ns=32300 live_ns=128000 cpu_cycles=3953189
+INDEX_RUN mode=filtered count=7 prep_ns=1378300 first_ns=27800 live_ns=121500 cpu_cycles=3943064
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=710400 live_ns=1323100 cpu_cycles=3491361
+INDEX_RUN mode=indexed count=7 prep_ns=1249600 first_ns=1300 live_ns=38000 cpu_cycles=3421008
+INDEX_RUN mode=filtered count=7 prep_ns=1403100 first_ns=34900 live_ns=129700 cpu_cycles=4018608
+INDEX_RUN mode=indexed count=7 prep_ns=1307500 first_ns=2000 live_ns=42200 cpu_cycles=3555222
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=738000 live_ns=1371600 cpu_cycles=3607662
+INDEX_RUN mode=indexed count=7 prep_ns=1291700 first_ns=1600 live_ns=39000 cpu_cycles=3481756
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=692800 live_ns=1301500 cpu_cycles=3436586
+INDEX_RUN mode=filtered count=7 prep_ns=1378600 first_ns=26400 live_ns=119800 cpu_cycles=3957862
+INDEX_RUN mode=indexed count=7 prep_ns=1727400 first_ns=2300 live_ns=49000 cpu_cycles=4649177
+INDEX_RUN mode=filtered count=7 prep_ns=1404700 first_ns=29900 live_ns=125700 cpu_cycles=4018867
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=664900 live_ns=1270500 cpu_cycles=3363377
+INDEX_RUN mode=indexed count=7 prep_ns=1236700 first_ns=1300 live_ns=37900 cpu_cycles=3384924
+INDEX_RUN mode=filtered count=7 prep_ns=1384600 first_ns=29300 live_ns=127800 cpu_cycles=3954746
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=657400 live_ns=1252900 cpu_cycles=3320284
+INDEX_RUN mode=indexed count=7 prep_ns=1273500 first_ns=1500 live_ns=36900 cpu_cycles=3448007
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=738500 live_ns=1341500 cpu_cycles=3467217
+INDEX_RUN mode=filtered count=7 prep_ns=1408400 first_ns=35400 live_ns=132800 cpu_cycles=4030550
+INDEX_RUN mode=filtered count=7 prep_ns=1396000 first_ns=29000 live_ns=123600 cpu_cycles=3980447
+INDEX_RUN mode=indexed count=7 prep_ns=1270100 first_ns=1300 live_ns=37100 cpu_cycles=3459170
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=665800 live_ns=1315200 cpu_cycles=3443074
+INDEX_RUN mode=filtered count=7 prep_ns=1369900 first_ns=30400 live_ns=122400 cpu_cycles=3947478
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=667700 live_ns=1289600 cpu_cycles=3416855
+INDEX_RUN mode=indexed count=7 prep_ns=1277800 first_ns=1300 live_ns=39600 cpu_cycles=3443335
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=696600 live_ns=1313700 cpu_cycles=3465141
+INDEX_RUN mode=indexed count=7 prep_ns=1283400 first_ns=1900 live_ns=40400 cpu_cycles=3459429
+INDEX_RUN mode=filtered count=7 prep_ns=1356500 first_ns=30400 live_ns=125000 cpu_cycles=3896857
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=678000 live_ns=1280000 cpu_cycles=3379473
+INDEX_RUN mode=filtered count=7 prep_ns=1365300 first_ns=32700 live_ns=126900 cpu_cycles=3920738
+INDEX_RUN mode=indexed count=7 prep_ns=1362600 first_ns=1600 live_ns=39600 cpu_cycles=3641150
+INDEX_TIME mode=classic count=7 pairs=12 prep_us=0.000 first_us=677.100 live_us=1307.600 total_us=1307.600 cpu_cycles=3439830.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=7 pairs=12 prep_us=1379.100 first_us=30.400 live_us=125.700 total_us=1503.700 cpu_cycles=3953967.500 paired_first_delta_pct=-95.475 paired_live_delta_pct=-90.418 paired_total_delta_pct=15.008 paired_cycles_delta_pct=15.349 total_wins=0
+INDEX_TIME mode=indexed count=7 pairs=12 prep_us=1280.150 first_us=1.550 live_us=39.300 total_us=1318.300 cpu_cycles=3466958.000 paired_first_delta_pct=-99.781 paired_live_delta_pct=-96.952 paired_total_delta_pct=1.250 paired_cycles_delta_pct=0.621 total_wins=5
+INDEX_VS_FILTER count=7 paired_first_delta_pct=-95.215 paired_live_delta_pct=-68.411 paired_total_delta_pct=-11.833 paired_cycles_delta_pct=-12.069 total_wins=11
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=654200 live_ns=1903000 cpu_cycles=4963811
+INDEX_RUN mode=filtered count=64 prep_ns=1370500 first_ns=37100 live_ns=716200 cpu_cycles=5455234
+INDEX_RUN mode=indexed count=64 prep_ns=1284500 first_ns=1900 live_ns=643100 cpu_cycles=5047922
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=665100 live_ns=1930200 cpu_cycles=5041433
+INDEX_RUN mode=indexed count=64 prep_ns=1239100 first_ns=1300 live_ns=689500 cpu_cycles=5034423
+INDEX_RUN mode=filtered count=64 prep_ns=1350000 first_ns=29200 live_ns=767800 cpu_cycles=5520653
+INDEX_RUN mode=filtered count=64 prep_ns=1352600 first_ns=26600 live_ns=775200 cpu_cycles=5553623
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=662400 live_ns=1944500 cpu_cycles=5099582
+INDEX_RUN mode=indexed count=64 prep_ns=1263100 first_ns=1900 live_ns=679900 cpu_cycles=5071286
+INDEX_RUN mode=filtered count=64 prep_ns=1367000 first_ns=36600 live_ns=775400 cpu_cycles=5590226
+INDEX_RUN mode=indexed count=64 prep_ns=1314400 first_ns=1900 live_ns=634300 cpu_cycles=5106331
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=697000 live_ns=1926300 cpu_cycles=5033384
+INDEX_RUN mode=indexed count=64 prep_ns=1252800 first_ns=1400 live_ns=673800 cpu_cycles=5021443
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=715700 live_ns=1923000 cpu_cycles=5036499
+INDEX_RUN mode=filtered count=64 prep_ns=1373400 first_ns=29100 live_ns=801500 cpu_cycles=5670184
+INDEX_RUN mode=indexed count=64 prep_ns=1295200 first_ns=1700 live_ns=636700 cpu_cycles=5059344
+INDEX_RUN mode=filtered count=64 prep_ns=1403700 first_ns=29000 live_ns=737300 cpu_cycles=5602167
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=654700 live_ns=1915000 cpu_cycles=5007684
+INDEX_RUN mode=indexed count=64 prep_ns=1270200 first_ns=1500 live_ns=668700 cpu_cycles=5071026
+INDEX_RUN mode=filtered count=64 prep_ns=1403700 first_ns=29900 live_ns=767800 cpu_cycles=5680826
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=667900 live_ns=1918000 cpu_cycles=5002492
+INDEX_RUN mode=indexed count=64 prep_ns=1302600 first_ns=1500 live_ns=643300 cpu_cycles=5099063
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=672300 live_ns=1954500 cpu_cycles=5106591
+INDEX_RUN mode=filtered count=64 prep_ns=1398300 first_ns=32700 live_ns=745100 cpu_cycles=5614369
+INDEX_RUN mode=filtered count=64 prep_ns=1451700 first_ns=36400 live_ns=727900 cpu_cycles=5707306
+INDEX_RUN mode=indexed count=64 prep_ns=1271200 first_ns=1300 live_ns=698400 cpu_cycles=5132033
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=665200 live_ns=1940500 cpu_cycles=5078555
+INDEX_RUN mode=filtered count=64 prep_ns=1391200 first_ns=36700 live_ns=716600 cpu_cycles=5516760
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=667100 live_ns=1925900 cpu_cycles=5025596
+INDEX_RUN mode=indexed count=64 prep_ns=1258000 first_ns=1300 live_ns=690500 cpu_cycles=5083227
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=772000 live_ns=1985100 cpu_cycles=5097248
+INDEX_RUN mode=indexed count=64 prep_ns=1479900 first_ns=1700 live_ns=658900 cpu_cycles=5539864
+INDEX_RUN mode=filtered count=64 prep_ns=1413800 first_ns=29400 live_ns=736300 cpu_cycles=5635656
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=661300 live_ns=1899000 cpu_cycles=4953428
+INDEX_RUN mode=filtered count=64 prep_ns=1346400 first_ns=27300 live_ns=757400 cpu_cycles=5484309
+INDEX_RUN mode=indexed count=64 prep_ns=1285500 first_ns=1500 live_ns=677500 cpu_cycles=5133070
+INDEX_TIME mode=classic count=64 pairs=12 prep_us=0.000 first_us=666.150 live_us=1926.100 total_us=1926.100 cpu_cycles=5034941.500 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=64 pairs=12 prep_us=1382.300 first_us=29.650 live_us=751.250 total_us=2141.700 cpu_cycles=5596196.500 paired_first_delta_pct=-95.547 paired_live_delta_pct=-60.860 paired_total_delta_pct=10.252 paired_cycles_delta_pct=10.640 total_wins=0
+INDEX_TIME mode=indexed count=64 pairs=12 prep_us=1277.850 first_us=1.500 live_us=671.250 total_us=1944.450 cpu_cycles=5077256.500 paired_first_delta_pct=-99.776 paired_live_delta_pct=-65.085 paired_total_delta_pct=1.126 paired_cycles_delta_pct=1.100 total_wins=3
+INDEX_VS_FILTER count=64 paired_first_delta_pct=-94.931 paired_live_delta_pct=-11.421 paired_total_delta_pct=-8.988 paired_cycles_delta_pct=-8.746 total_wins=12
+JOB 153721060409
+Ran 16 tests in 0.030s
+INDEX_CHECK hits=4 cold=60 equal=262144 different=0 relocated=1 rejected=11
+ROOT_CHECK roots=2 same_dxil=1 slot_reversal=1 draws=7 equal=28672 different=0 reused=0
+INDEX_CHECK hits=4 cold=60 equal=262144 different=0 relocated=1 rejected=11
+ROOT_CHECK roots=2 same_dxil=1 slot_reversal=1 draws=7 equal=28672 different=0 reused=0
+PGP_PASS inputs=3 partials=3 debug_messages=356 dsv_notices=356 errors=0 game=0 physical=0
+PGP_REJECT reason=offline_tier split_output_accepted=0 retry=whole
+PGP_VERIFIED mode=whole target=AMD_NAVI48:gfx1201 registration=0
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=729700 live_ns=1293200 cpu_cycles=3356628
+INDEX_RUN mode=filtered count=4 prep_ns=1350900 first_ns=27600 live_ns=85000 cpu_cycles=3762902
+INDEX_RUN mode=indexed count=4 prep_ns=1305300 first_ns=1900 live_ns=4200 cpu_cycles=3433210
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=654100 live_ns=1221300 cpu_cycles=3241885
+INDEX_RUN mode=indexed count=4 prep_ns=1225600 first_ns=1000 live_ns=2600 cpu_cycles=3260576
+INDEX_RUN mode=filtered count=4 prep_ns=1354200 first_ns=27600 live_ns=84600 cpu_cycles=3778997
+INDEX_RUN mode=filtered count=4 prep_ns=1328100 first_ns=32800 live_ns=95900 cpu_cycles=3740836
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=645600 live_ns=1203100 cpu_cycles=3189705
+INDEX_RUN mode=indexed count=4 prep_ns=1324700 first_ns=1500 live_ns=3300 cpu_cycles=3498110
+INDEX_RUN mode=filtered count=4 prep_ns=1366400 first_ns=25800 live_ns=84700 cpu_cycles=3815601
+INDEX_RUN mode=indexed count=4 prep_ns=1274900 first_ns=1300 live_ns=3400 cpu_cycles=3368570
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=652100 live_ns=1221700 cpu_cycles=3243183
+INDEX_RUN mode=indexed count=4 prep_ns=1228200 first_ns=1200 live_ns=3000 cpu_cycles=3240586
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=695300 live_ns=1269800 cpu_cycles=3349359
+INDEX_RUN mode=filtered count=4 prep_ns=1336000 first_ns=35000 live_ns=93200 cpu_cycles=3780814
+INDEX_RUN mode=indexed count=4 prep_ns=1212900 first_ns=1200 live_ns=2900 cpu_cycles=3223193
+INDEX_RUN mode=filtered count=4 prep_ns=1302000 first_ns=32500 live_ns=90200 cpu_cycles=3682945
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=693500 live_ns=1252500 cpu_cycles=3284979
+INDEX_RUN mode=indexed count=4 prep_ns=1298200 first_ns=1600 live_ns=3400 cpu_cycles=3432951
+INDEX_RUN mode=filtered count=4 prep_ns=1337900 first_ns=32300 live_ns=90200 cpu_cycles=3752778
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=709800 live_ns=1280900 cpu_cycles=3374281
+INDEX_RUN mode=indexed count=4 prep_ns=1289600 first_ns=1200 live_ns=2900 cpu_cycles=3402317
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=710200 live_ns=1279600 cpu_cycles=3366752
+INDEX_RUN mode=filtered count=4 prep_ns=1380500 first_ns=33000 live_ns=91100 cpu_cycles=3871415
+INDEX_RUN mode=filtered count=4 prep_ns=1373600 first_ns=32100 live_ns=89500 cpu_cycles=3841560
+INDEX_RUN mode=indexed count=4 prep_ns=1252500 first_ns=1000 live_ns=2600 cpu_cycles=3303929
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=667700 live_ns=1249500 cpu_cycles=3293285
+INDEX_RUN mode=filtered count=4 prep_ns=1402300 first_ns=36500 live_ns=95200 cpu_cycles=3872712
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=659200 live_ns=1288200 cpu_cycles=3371424
+INDEX_RUN mode=indexed count=4 prep_ns=1313200 first_ns=1400 live_ns=3500 cpu_cycles=3453719
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=756300 live_ns=1334600 cpu_cycles=3460728
+INDEX_RUN mode=indexed count=4 prep_ns=1353100 first_ns=1700 live_ns=3800 cpu_cycles=3517840
+INDEX_RUN mode=filtered count=4 prep_ns=1371800 first_ns=31700 live_ns=89300 cpu_cycles=3865964
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=659300 live_ns=1276300 cpu_cycles=3328851
+INDEX_RUN mode=filtered count=4 prep_ns=1342700 first_ns=35300 live_ns=93800 cpu_cycles=3784189
+INDEX_RUN mode=indexed count=4 prep_ns=1304600 first_ns=1100 live_ns=3000 cpu_cycles=3432171
+INDEX_TIME mode=classic count=4 pairs=12 prep_us=0.000 first_us=680.600 live_us=1273.050 total_us=1273.050 cpu_cycles=3339105.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=4 pairs=12 prep_us=1352.550 first_us=32.400 live_us=90.200 total_us=1437.650 cpu_cycles=3782501.500 paired_first_delta_pct=-95.334 paired_live_delta_pct=-92.859 paired_total_delta_pct=13.779 paired_cycles_delta_pct=14.274 total_wins=0
+INDEX_TIME mode=indexed count=4 pairs=12 prep_us=1293.900 first_us=1.250 live_us=3.150 total_us=1297.050 cpu_cycles=3417244.000 paired_first_delta_pct=-99.814 paired_live_delta_pct=-99.749 paired_total_delta_pct=1.438 paired_cycles_delta_pct=1.695 total_wins=2
+INDEX_VS_FILTER count=4 paired_first_delta_pct=-96.236 paired_live_delta_pct=-96.670 paired_total_delta_pct=-11.991 paired_cycles_delta_pct=-11.267 total_wins=12
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=723100 live_ns=1344900 cpu_cycles=3536271
+INDEX_RUN mode=filtered count=7 prep_ns=1336700 first_ns=31900 live_ns=124500 cpu_cycles=3861550
+INDEX_RUN mode=indexed count=7 prep_ns=1274500 first_ns=1200 live_ns=36200 cpu_cycles=3446190
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=686300 live_ns=1282000 cpu_cycles=3360002
+INDEX_RUN mode=indexed count=7 prep_ns=1248300 first_ns=1200 live_ns=38500 cpu_cycles=3407510
+INDEX_RUN mode=filtered count=7 prep_ns=1319400 first_ns=30200 live_ns=122000 cpu_cycles=3809370
+INDEX_RUN mode=filtered count=7 prep_ns=1379200 first_ns=27800 live_ns=120700 cpu_cycles=3932939
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=658700 live_ns=1282400 cpu_cycles=3366492
+INDEX_RUN mode=indexed count=7 prep_ns=1241700 first_ns=1300 live_ns=36200 cpu_cycles=3382847
+INDEX_RUN mode=filtered count=7 prep_ns=1368600 first_ns=34700 live_ns=127800 cpu_cycles=3912691
+INDEX_RUN mode=indexed count=7 prep_ns=1288200 first_ns=1200 live_ns=37700 cpu_cycles=3468257
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=700200 live_ns=1297200 cpu_cycles=3418413
+INDEX_RUN mode=indexed count=7 prep_ns=1232200 first_ns=1400 live_ns=35400 cpu_cycles=3360522
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=685800 live_ns=1302800 cpu_cycles=3466439
+INDEX_RUN mode=filtered count=7 prep_ns=1843500 first_ns=41400 live_ns=170200 cpu_cycles=5133072
+INDEX_RUN mode=indexed count=7 prep_ns=1311900 first_ns=1300 live_ns=38900 cpu_cycles=3557559
+INDEX_RUN mode=filtered count=7 prep_ns=1372500 first_ns=33300 live_ns=123900 cpu_cycles=3932421
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=694300 live_ns=1288500 cpu_cycles=3397386
+INDEX_RUN mode=indexed count=7 prep_ns=1259200 first_ns=1300 live_ns=36400 cpu_cycles=3431133
+INDEX_RUN mode=filtered count=7 prep_ns=1390500 first_ns=32100 live_ns=127300 cpu_cycles=3985119
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=695600 live_ns=1287000 cpu_cycles=3392972
+INDEX_RUN mode=indexed count=7 prep_ns=1227500 first_ns=1100 live_ns=35800 cpu_cycles=3352734
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=661300 live_ns=1261400 cpu_cycles=3347023
+INDEX_RUN mode=filtered count=7 prep_ns=1402500 first_ns=31100 live_ns=126100 cpu_cycles=3989273
+INDEX_RUN mode=filtered count=7 prep_ns=1374000 first_ns=26000 live_ns=117100 cpu_cycles=3925412
+INDEX_RUN mode=indexed count=7 prep_ns=1240700 first_ns=900 live_ns=34400 cpu_cycles=3384145
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=655700 live_ns=1294300 cpu_cycles=3392712
+INDEX_RUN mode=filtered count=7 prep_ns=1366100 first_ns=34300 live_ns=125300 cpu_cycles=3917623
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=666000 live_ns=1269700 cpu_cycles=3363637
+INDEX_RUN mode=indexed count=7 prep_ns=1259200 first_ns=1600 live_ns=38900 cpu_cycles=3408028
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=703300 live_ns=1295900 cpu_cycles=3409327
+INDEX_RUN mode=indexed count=7 prep_ns=1228100 first_ns=1100 live_ns=34700 cpu_cycles=3343388
+INDEX_RUN mode=filtered count=7 prep_ns=1301900 first_ns=30200 live_ns=120800 cpu_cycles=3762642
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=668000 live_ns=1317500 cpu_cycles=3463844
+INDEX_RUN mode=filtered count=7 prep_ns=1356900 first_ns=39100 live_ns=134500 cpu_cycles=3944362
+INDEX_RUN mode=indexed count=7 prep_ns=1294500 first_ns=1000 live_ns=34500 cpu_cycles=3499927
+INDEX_TIME mode=classic count=7 pairs=12 prep_us=0.000 first_us=686.050 live_us=1291.400 total_us=1291.400 cpu_cycles=3395179.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=7 pairs=12 prep_us=1370.550 first_us=32.000 live_us=124.900 total_us=1493.900 cpu_cycles=3928916.500 paired_first_delta_pct=-95.341 paired_live_delta_pct=-90.266 paired_total_delta_pct=15.746 paired_cycles_delta_pct=15.725 total_wins=0
+INDEX_TIME mode=indexed count=7 pairs=12 prep_us=1253.750 first_us=1.200 live_us=36.200 total_us=1291.200 cpu_cycles=3407769.000 paired_first_delta_pct=-99.827 paired_live_delta_pct=-97.174 paired_total_delta_pct=0.263 paired_cycles_delta_pct=0.764 total_wins=5
+INDEX_VS_FILTER count=7 paired_first_delta_pct=-96.298 paired_live_delta_pct=-70.774 paired_total_delta_pct=-12.177 paired_cycles_delta_pct=-12.183 total_wins=12
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=659700 live_ns=1883200 cpu_cycles=4917603
+INDEX_RUN mode=filtered count=64 prep_ns=1387200 first_ns=31300 live_ns=718700 cpu_cycles=5510010
+INDEX_RUN mode=indexed count=64 prep_ns=1255800 first_ns=1200 live_ns=687400 cpu_cycles=5065835
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=652000 live_ns=1911900 cpu_cycles=4992886
+INDEX_RUN mode=indexed count=64 prep_ns=1385300 first_ns=1300 live_ns=631100 cpu_cycles=5168375
+INDEX_RUN mode=filtered count=64 prep_ns=1349600 first_ns=34000 live_ns=749700 cpu_cycles=5490280
+INDEX_RUN mode=filtered count=64 prep_ns=1377200 first_ns=27400 live_ns=719200 cpu_cycles=5489762
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=676300 live_ns=1902100 cpu_cycles=4977571
+INDEX_RUN mode=indexed count=64 prep_ns=1275900 first_ns=1000 live_ns=674900 cpu_cycles=5095949
+INDEX_RUN mode=filtered count=64 prep_ns=1357600 first_ns=34900 live_ns=715900 cpu_cycles=5433169
+INDEX_RUN mode=indexed count=64 prep_ns=1242700 first_ns=1200 live_ns=634300 cpu_cycles=4898133
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=646500 live_ns=1857900 cpu_cycles=4864645
+INDEX_RUN mode=indexed count=64 prep_ns=1265900 first_ns=1200 live_ns=629500 cpu_cycles=4969264
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=656000 live_ns=1893900 cpu_cycles=4936553
+INDEX_RUN mode=filtered count=64 prep_ns=1336800 first_ns=30700 live_ns=787800 cpu_cycles=5539344
+INDEX_RUN mode=indexed count=64 prep_ns=1228900 first_ns=900 live_ns=669800 cpu_cycles=4954207
+INDEX_RUN mode=filtered count=64 prep_ns=1368200 first_ns=28100 live_ns=710600 cpu_cycles=5439399
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=700300 live_ns=1915300 cpu_cycles=5019626
+INDEX_RUN mode=indexed count=64 prep_ns=1324300 first_ns=1000 live_ns=657500 cpu_cycles=5196153
+INDEX_RUN mode=filtered count=64 prep_ns=1305700 first_ns=29600 live_ns=757200 cpu_cycles=5377355
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=629200 live_ns=1875000 cpu_cycles=4897613
+INDEX_RUN mode=indexed count=64 prep_ns=1269900 first_ns=1000 live_ns=644100 cpu_cycles=5018847
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=678200 live_ns=1853800 cpu_cycles=4859972
+INDEX_RUN mode=filtered count=64 prep_ns=1333300 first_ns=28800 live_ns=764100 cpu_cycles=5468474
+INDEX_RUN mode=filtered count=64 prep_ns=1336600 first_ns=26900 live_ns=722000 cpu_cycles=5389036
+INDEX_RUN mode=indexed count=64 prep_ns=1214500 first_ns=1100 live_ns=640200 cpu_cycles=4875029
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=644700 live_ns=1886900 cpu_cycles=4919939
+INDEX_RUN mode=filtered count=64 prep_ns=1377800 first_ns=33600 live_ns=744800 cpu_cycles=5538307
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=699200 live_ns=1886600 cpu_cycles=4951090
+INDEX_RUN mode=indexed count=64 prep_ns=1279200 first_ns=1100 live_ns=634200 cpu_cycles=5007424
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=643700 live_ns=1873000 cpu_cycles=4885152
+INDEX_RUN mode=indexed count=64 prep_ns=1246200 first_ns=1000 live_ns=696300 cpu_cycles=4992886
+INDEX_RUN mode=filtered count=64 prep_ns=1338800 first_ns=34000 live_ns=723400 cpu_cycles=5397603
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=660900 live_ns=1871300 cpu_cycles=4892682
+INDEX_RUN mode=filtered count=64 prep_ns=1367800 first_ns=40100 live_ns=726200 cpu_cycles=5490540
+INDEX_RUN mode=indexed count=64 prep_ns=1238600 first_ns=900 live_ns=683700 cpu_cycles=5013395
+INDEX_TIME mode=classic count=64 pairs=12 prep_us=0.000 first_us=657.850 live_us=1884.900 total_us=1884.900 cpu_cycles=4918771.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=64 pairs=12 prep_us=1353.600 first_us=31.000 live_us=724.800 total_us=2095.200 cpu_cycles=5479118.000 paired_first_delta_pct=-95.276 paired_live_delta_pct=-61.285 paired_total_delta_pct=10.910 paired_cycles_delta_pct=11.088 total_wins=0
+INDEX_TIME mode=indexed count=64 pairs=12 prep_us=1260.850 first_us=1.050 live_us=650.800 total_us=1918.150 cpu_cycles=5010409.500 paired_first_delta_pct=-99.842 paired_live_delta_pct=-65.142 paired_total_delta_pct=2.643 paired_cycles_delta_pct=2.292 total_wins=2
+INDEX_VS_FILTER count=64 paired_first_delta_pct=-96.545 paired_live_delta_pct=-11.364 paired_total_delta_pct=-8.432 paired_cycles_delta_pct=-8.456 total_wins=12
+JOB 153724358645
+Ran 16 tests in 0.039s
+INDEX_CHECK hits=4 cold=60 equal=262144 different=0 relocated=1 rejected=11
+ROOT_CHECK roots=2 same_dxil=1 slot_reversal=1 draws=7 equal=28672 different=0 reused=0
+INDEX_CHECK hits=4 cold=60 equal=262144 different=0 relocated=1 rejected=11
+ROOT_CHECK roots=2 same_dxil=1 slot_reversal=1 draws=7 equal=28672 different=0 reused=0
+PGP_PASS inputs=3 partials=3 debug_messages=356 dsv_notices=356 errors=0 game=0 physical=0
+PGP_REJECT reason=offline_tier split_output_accepted=0 retry=whole
+PGP_VERIFIED mode=whole target=AMD_NAVI48:gfx1201 registration=0
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=648000 live_ns=1204900 cpu_cycles=3203984
+INDEX_RUN mode=filtered count=4 prep_ns=1368000 first_ns=34300 live_ns=92300 cpu_cycles=3836369
+INDEX_RUN mode=indexed count=4 prep_ns=1250200 first_ns=1000 live_ns=2600 cpu_cycles=3301073
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=646200 live_ns=1245900 cpu_cycles=3263950
+INDEX_RUN mode=indexed count=4 prep_ns=1268300 first_ns=1000 live_ns=2700 cpu_cycles=3335081
+INDEX_RUN mode=filtered count=4 prep_ns=1378800 first_ns=34100 live_ns=91500 cpu_cycles=3856618
+INDEX_RUN mode=filtered count=4 prep_ns=1341700 first_ns=32100 live_ns=89600 cpu_cycles=3761345
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=641800 live_ns=1193400 cpu_cycles=3166341
+INDEX_RUN mode=indexed count=4 prep_ns=1228900 first_ns=1100 live_ns=2700 cpu_cycles=3263951
+INDEX_RUN mode=filtered count=4 prep_ns=1476500 first_ns=32400 live_ns=90300 cpu_cycles=4007186
+INDEX_RUN mode=indexed count=4 prep_ns=1214600 first_ns=1200 live_ns=2800 cpu_cycles=3226828
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=683800 live_ns=1255100 cpu_cycles=3304967
+INDEX_RUN mode=indexed count=4 prep_ns=1207700 first_ns=1000 live_ns=2600 cpu_cycles=3208916
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=654200 live_ns=1262800 cpu_cycles=3317428
+INDEX_RUN mode=filtered count=4 prep_ns=1378100 first_ns=25800 live_ns=85400 cpu_cycles=3836369
+INDEX_RUN mode=indexed count=4 prep_ns=1263800 first_ns=1100 live_ns=3100 cpu_cycles=3331447
+INDEX_RUN mode=filtered count=4 prep_ns=1308300 first_ns=25400 live_ns=82800 cpu_cycles=3679311
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=646400 live_ns=1237800 cpu_cycles=3244480
+INDEX_RUN mode=indexed count=4 prep_ns=1283100 first_ns=1100 live_ns=2600 cpu_cycles=3369608
+INDEX_RUN mode=filtered count=4 prep_ns=1358900 first_ns=25800 live_ns=82600 cpu_cycles=3781075
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=661100 live_ns=1267200 cpu_cycles=3331708
+INDEX_RUN mode=indexed count=4 prep_ns=1287700 first_ns=1000 live_ns=2700 cpu_cycles=3392712
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=703900 live_ns=1274700 cpu_cycles=3348839
+INDEX_RUN mode=filtered count=4 prep_ns=1362900 first_ns=32600 live_ns=90600 cpu_cycles=3821830
+INDEX_RUN mode=filtered count=4 prep_ns=1368800 first_ns=31900 live_ns=89100 cpu_cycles=3833513
+INDEX_RUN mode=indexed count=4 prep_ns=1307500 first_ns=1100 live_ns=2700 cpu_cycles=3447488
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=693000 live_ns=1238400 cpu_cycles=3241365
+INDEX_RUN mode=filtered count=4 prep_ns=1339500 first_ns=38000 live_ns=95600 cpu_cycles=3784449
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=642900 live_ns=1235300 cpu_cycles=3245260
+INDEX_RUN mode=indexed count=4 prep_ns=1268700 first_ns=1000 live_ns=2700 cpu_cycles=3348840
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=667600 live_ns=1229300 cpu_cycles=3265249
+INDEX_RUN mode=indexed count=4 prep_ns=1311800 first_ns=1200 live_ns=2900 cpu_cycles=3440738
+INDEX_RUN mode=filtered count=4 prep_ns=1381000 first_ns=33200 live_ns=90600 cpu_cycles=3863887
+INDEX_RUN mode=classic count=4 prep_ns=0 first_ns=687600 live_ns=1248500 cpu_cycles=3284719
+INDEX_RUN mode=filtered count=4 prep_ns=1342400 first_ns=60300 live_ns=118600 cpu_cycles=3825985
+INDEX_RUN mode=indexed count=4 prep_ns=1274900 first_ns=1100 live_ns=3300 cpu_cycles=3398423
+INDEX_TIME mode=classic count=4 pairs=12 prep_us=0.000 first_us=657.650 live_us=1242.150 total_us=1242.150 cpu_cycles=3264599.500 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=4 pairs=12 prep_us=1365.450 first_us=32.500 live_us=90.450 total_us=1459.100 cpu_cycles=3829749.000 paired_first_delta_pct=-95.144 paired_live_delta_pct=-92.731 paired_total_delta_pct=17.372 paired_cycles_delta_pct=17.386 total_wins=0
+INDEX_TIME mode=indexed count=4 pairs=12 prep_us=1268.500 first_us=1.100 live_us=2.700 total_us=1271.200 cpu_cycles=3341960.500 paired_first_delta_pct=-99.841 paired_live_delta_pct=-99.782 paired_total_delta_pct=2.365 paired_cycles_delta_pct=2.855 total_wins=2
+INDEX_VS_FILTER count=4 paired_first_delta_pct=-96.562 paired_live_delta_pct=-96.978 paired_total_delta_pct=-11.959 paired_cycles_delta_pct=-11.369 total_wins=12
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=690200 live_ns=1281800 cpu_cycles=3377396
+INDEX_RUN mode=filtered count=7 prep_ns=1342200 first_ns=34200 live_ns=152600 cpu_cycles=3914768
+INDEX_RUN mode=indexed count=7 prep_ns=1306200 first_ns=1000 live_ns=35200 cpu_cycles=3521475
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=661700 live_ns=1252700 cpu_cycles=3323140
+INDEX_RUN mode=indexed count=7 prep_ns=1264300 first_ns=1000 live_ns=36900 cpu_cycles=3449046
+INDEX_RUN mode=filtered count=7 prep_ns=1368900 first_ns=28400 live_ns=120300 cpu_cycles=3908797
+INDEX_RUN mode=filtered count=7 prep_ns=1330800 first_ns=31500 live_ns=122300 cpu_cycles=3876348
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=728500 live_ns=1337600 cpu_cycles=3478121
+INDEX_RUN mode=indexed count=7 prep_ns=1232400 first_ns=1000 live_ns=37500 cpu_cycles=3371685
+INDEX_RUN mode=filtered count=7 prep_ns=1388000 first_ns=35000 live_ns=127000 cpu_cycles=3975774
+INDEX_RUN mode=indexed count=7 prep_ns=1215800 first_ns=1100 live_ns=38000 cpu_cycles=3322102
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=639300 live_ns=1223100 cpu_cycles=3241366
+INDEX_RUN mode=indexed count=7 prep_ns=1263300 first_ns=1100 live_ns=35400 cpu_cycles=3417893
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=677400 live_ns=1274900 cpu_cycles=3354551
+INDEX_RUN mode=filtered count=7 prep_ns=1353800 first_ns=32500 live_ns=124900 cpu_cycles=3894779
+INDEX_RUN mode=indexed count=7 prep_ns=1258200 first_ns=1000 live_ns=35500 cpu_cycles=3402578
+INDEX_RUN mode=filtered count=7 prep_ns=1293800 first_ns=29700 live_ns=129300 cpu_cycles=3776402
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=694200 live_ns=1289200 cpu_cycles=3397904
+INDEX_RUN mode=indexed count=7 prep_ns=1212000 first_ns=1300 live_ns=35400 cpu_cycles=3317688
+INDEX_RUN mode=filtered count=7 prep_ns=1367000 first_ns=26100 live_ns=117700 cpu_cycles=3889586
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=657800 live_ns=1249900 cpu_cycles=3315611
+INDEX_RUN mode=indexed count=7 prep_ns=1282900 first_ns=1000 live_ns=38100 cpu_cycles=3478899
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=690000 live_ns=1288300 cpu_cycles=3393491
+INDEX_RUN mode=filtered count=7 prep_ns=1371400 first_ns=27700 live_ns=118000 cpu_cycles=3898673
+INDEX_RUN mode=filtered count=7 prep_ns=1343800 first_ns=31100 live_ns=121800 cpu_cycles=3850127
+INDEX_RUN mode=indexed count=7 prep_ns=1241900 first_ns=1400 live_ns=36900 cpu_cycles=3385443
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=691600 live_ns=1284100 cpu_cycles=3385443
+INDEX_RUN mode=filtered count=7 prep_ns=1344700 first_ns=34500 live_ns=125200 cpu_cycles=3857397
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=675100 live_ns=1298000 cpu_cycles=3406212
+INDEX_RUN mode=indexed count=7 prep_ns=1270800 first_ns=1000 live_ns=35600 cpu_cycles=3436325
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=684100 live_ns=1277400 cpu_cycles=3364936
+INDEX_RUN mode=indexed count=7 prep_ns=1226200 first_ns=1100 live_ns=35200 cpu_cycles=3341831
+INDEX_RUN mode=filtered count=7 prep_ns=1328700 first_ns=29500 live_ns=226600 cpu_cycles=3906979
+INDEX_RUN mode=classic count=7 prep_ns=0 first_ns=643700 live_ns=1276800 cpu_cycles=3337158
+INDEX_RUN mode=filtered count=7 prep_ns=1373600 first_ns=27700 live_ns=120300 cpu_cycles=3911653
+INDEX_RUN mode=indexed count=7 prep_ns=1285800 first_ns=1100 live_ns=36100 cpu_cycles=3479678
+INDEX_TIME mode=classic count=7 pairs=12 prep_us=0.000 first_us=680.750 live_us=1279.600 total_us=1279.600 cpu_cycles=3371166.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=7 pairs=12 prep_us=1349.250 first_us=30.400 live_us=123.600 total_us=1486.950 cpu_cycles=3896726.000 paired_first_delta_pct=-95.682 paired_live_delta_pct=-90.376 paired_total_delta_pct=16.301 paired_cycles_delta_pct=16.008 total_wins=0
+INDEX_TIME mode=indexed count=7 pairs=12 prep_us=1260.750 first_us=1.050 live_us=35.850 total_us=1296.200 cpu_cycles=3410235.500 paired_first_delta_pct=-99.844 paired_live_delta_pct=-97.185 paired_total_delta_pct=1.257 paired_cycles_delta_pct=1.386 total_wins=4
+INDEX_VS_FILTER count=7 paired_first_delta_pct=-96.547 paired_live_delta_pct=-70.035 paired_total_delta_pct=-12.390 paired_cycles_delta_pct=-11.916 total_wins=12
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=639900 live_ns=1868900 cpu_cycles=4873470
+INDEX_RUN mode=filtered count=64 prep_ns=1355800 first_ns=35000 live_ns=720800 cpu_cycles=5426678
+INDEX_RUN mode=indexed count=64 prep_ns=1296400 first_ns=1000 live_ns=643800 cpu_cycles=5078815
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=662500 live_ns=1913200 cpu_cycles=4995743
+INDEX_RUN mode=indexed count=64 prep_ns=1228600 first_ns=1000 live_ns=637500 cpu_cycles=4918122
+INDEX_RUN mode=filtered count=64 prep_ns=1366600 first_ns=27400 live_ns=715700 cpu_cycles=5456793
+INDEX_RUN mode=filtered count=64 prep_ns=1309100 first_ns=25400 live_ns=758400 cpu_cycles=5394488
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=640700 live_ns=1893000 cpu_cycles=4931881
+INDEX_RUN mode=indexed count=64 prep_ns=1252400 first_ns=1000 live_ns=720000 cpu_cycles=5110227
+INDEX_RUN mode=filtered count=64 prep_ns=1400000 first_ns=26700 live_ns=727500 cpu_cycles=5572833
+INDEX_RUN mode=indexed count=64 prep_ns=1271500 first_ns=1000 live_ns=639300 cpu_cycles=5002233
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=656800 live_ns=1912200 cpu_cycles=5001452
+INDEX_RUN mode=indexed count=64 prep_ns=1246900 first_ns=1000 live_ns=632100 cpu_cycles=4928765
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=639100 live_ns=1863800 cpu_cycles=4884894
+INDEX_RUN mode=filtered count=64 prep_ns=1409800 first_ns=25700 live_ns=715800 cpu_cycles=5565045
+INDEX_RUN mode=indexed count=64 prep_ns=1355400 first_ns=1000 live_ns=641400 cpu_cycles=5182914
+INDEX_RUN mode=filtered count=64 prep_ns=1343300 first_ns=25600 live_ns=847700 cpu_cycles=5671741
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=656300 live_ns=1912700 cpu_cycles=4990810
+INDEX_RUN mode=indexed count=64 prep_ns=1271700 first_ns=1000 live_ns=670000 cpu_cycles=5071027
+INDEX_RUN mode=filtered count=64 prep_ns=1363400 first_ns=33500 live_ns=743500 cpu_cycles=5498847
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=657600 live_ns=1910700 cpu_cycles=4983801
+INDEX_RUN mode=indexed count=64 prep_ns=1253600 first_ns=1000 live_ns=634000 cpu_cycles=4946938
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=656700 live_ns=1907900 cpu_cycles=4983802
+INDEX_RUN mode=filtered count=64 prep_ns=1428100 first_ns=30300 live_ns=897500 cpu_cycles=5989232
+INDEX_RUN mode=filtered count=64 prep_ns=1418400 first_ns=28900 live_ns=760000 cpu_cycles=5621378
+INDEX_RUN mode=indexed count=64 prep_ns=1277300 first_ns=1200 live_ns=654500 cpu_cycles=5037798
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=678500 live_ns=1917000 cpu_cycles=5003530
+INDEX_RUN mode=filtered count=64 prep_ns=1332800 first_ns=28400 live_ns=777500 cpu_cycles=5503779
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=733700 live_ns=1983100 cpu_cycles=5131254
+INDEX_RUN mode=indexed count=64 prep_ns=1298200 first_ns=1100 live_ns=633100 cpu_cycles=5064537
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=658000 live_ns=1896600 cpu_cycles=4966667
+INDEX_RUN mode=indexed count=64 prep_ns=1271400 first_ns=1200 live_ns=715900 cpu_cycles=5123206
+INDEX_RUN mode=filtered count=64 prep_ns=1366200 first_ns=32200 live_ns=720000 cpu_cycles=5465099
+INDEX_RUN mode=classic count=64 prep_ns=0 first_ns=678800 live_ns=1921200 cpu_cycles=5025856
+INDEX_RUN mode=filtered count=64 prep_ns=1707800 first_ns=42600 live_ns=1046800 cpu_cycles=7168333
+INDEX_RUN mode=indexed count=64 prep_ns=1227700 first_ns=1000 live_ns=670000 cpu_cycles=4954466
+INDEX_TIME mode=classic count=64 pairs=12 prep_us=0.000 first_us=657.200 live_us=1911.450 total_us=1911.450 cpu_cycles=4987306.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+INDEX_TIME mode=filtered count=64 pairs=12 prep_us=1366.400 first_us=28.650 live_us=750.950 total_us=2117.950 cpu_cycles=5534412.000 paired_first_delta_pct=-95.802 paired_live_delta_pct=-60.941 paired_total_delta_pct=11.186 paired_cycles_delta_pct=11.388 total_wins=0
+INDEX_TIME mode=indexed count=64 pairs=12 prep_us=1271.450 first_us=1.000 live_us=642.600 total_us=1931.550 cpu_cycles=5051167.500 paired_first_delta_pct=-99.848 paired_live_delta_pct=-65.972 paired_total_delta_pct=0.794 paired_cycles_delta_pct=0.791 total_wins=5
+INDEX_VS_FILTER count=64 paired_first_delta_pct=-96.264 paired_live_delta_pct=-11.908 paired_total_delta_pct=-9.525 paired_cycles_delta_pct=-9.245 total_wins=12
+
+ASD a0a9f3c3d05310c5a414f5016e4b6598e49011ab
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49883279572
+JOB 153724450311
+2026-12-16T19:24:31.5328642Z W0 PASS historical=2 local_psdb=6 references=6 no registration
+2026-12-16T19:24:35.0815403Z W2 PASS originals=4 intact=4 simulated_driver_change=12 no registration or driver calls
+2026-12-16T19:24:38.0378281Z W3 PASS events=27 compiled=9 reused=12 skipped=3 intentional_errors=3 stale_uses=0
+2026-12-16T19:24:38.0575574Z W3 CLEAN temporary cases removed
+2026-12-16T19:26:52.5784664Z K4 FINAL no pending marker
+2026-12-16T19:27:22.7287701Z K5 FINAL no pending marker
