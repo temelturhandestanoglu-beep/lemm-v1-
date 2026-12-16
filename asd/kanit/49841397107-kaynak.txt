@@ -1,0 +1,166 @@
+ASD / DirectCraft++ 1.1.5 / UE SM5 ve SM6
+81576c8f311fcdae0e701784d559afe98eb4d4f3
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49841397107
+CI günlüklerinden seçilmiş satırlar (UTC), üç iş de başarılı.
+
+Ubuntu 24.04 · 153575704616
+2026-12-16T16:06:03.5473198Z Ran 94 tests in 1.158s
+2026-12-16T16:06:12.6020935Z OWNERSHIP CPU PASS claims=12000 published=3000 late=4 stale=0 wrong=0
+2026-12-16T16:06:13.1246793Z CPU TEST PASS windows=100000 invalid=12 hysteresis=1 saturation=1 deadline=1 ownership=1
+
+Windows 2022 · 153575703687
+2026-12-16T16:06:13.0045857Z Ran 94 tests in 2.231s
+2026-12-16T16:06:33.2625995Z GRAPHIC PASS matched_draws=96 pixels=393216 hits=80 fallback=16 negative=6 profiles=2 adapter=WARP game=0
+2026-12-16T16:06:36.1145686Z OWNERSHIP PASS WARP comparisons=3 independent=55 cooperative=36 avoided=19 forced_late_extra=1 pixels=1792 values=28 game=0 hardware=0
+2026-12-16T16:06:42.5496475Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
+
+Windows 2025 · 153575704481
+2026-12-16T16:06:48.5951877Z AMD_INSTALL PASS targets_per_install=1 repeat_compiles=0 lab_snapshot=20 remaining=16/36 exact_keys=1 registration=0 game=0 cleanup=1
+2026-12-16T16:06:50.1927382Z DC_SOURCE commit=4f1d9773811a6d8c8444c89c54867cf52fec0f43 version=1.1.5 verified=4
+2026-12-16T16:06:54.4441856Z DC_NATIVE mode=shaders programs=3 roots=1 device=0 created=0
+2026-12-16T16:06:54.4446099Z DC_SHADERS sha256=099d9aeb2a3a38b4c2ae153de234f24cd6451ee5a31f69abf817d91864bf5201 063f6c00471d900734675e24fafa06e833fbb32108978ae5565c482edf81c953 2d060046077799cbbd60f691688de381201421a18da238889644e3daa63187b2 8d05c0db6c9cc1e0e8ef17342e7f964b40e6fa7b4c7ce3e2b48fb848dc0e2180
+2026-12-16T16:06:54.4450457Z DC_READY sha256=b22d049166cbb1a02688344ccadf7b11788bfae533fa826cb752ba8aecb9ac5d
+2026-12-16T16:06:54.7278128Z DC_NATIVE mode=reference requests=8 unique=7 created=8 hits=0 compiled=6 reused=0 adapter=WARP game=0
+2026-12-16T16:06:54.8220662Z DC_NATIVE mode=verify requests=8 unique=7 created=7 hits=8 compiled=0 reused=6 adapter=WARP game=0
+2026-12-16T16:06:54.8225781Z DC_PIXELS pairs=8 equal=32768 different=0 distinct=7 nonempty=8
+2026-12-16T16:06:54.8998323Z DC_MATCH full=8/8 solid=4/4 wire=4/4 unique=7 rejected=5
+2026-12-16T16:06:54.9510422Z DC_START mode=direct prep_ns=0 call_ns=17303600 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:54.9859224Z DC_START mode=bytecode prep_ns=355900 call_ns=1515600 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.0206176Z DC_START mode=states prep_ns=2001300 call_ns=160800 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.0721816Z DC_START mode=direct prep_ns=0 call_ns=17593700 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:55.1076141Z DC_START mode=states prep_ns=1989100 call_ns=59500 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.1423590Z DC_START mode=bytecode prep_ns=352500 call_ns=1544100 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.1786038Z DC_START mode=bytecode prep_ns=409100 call_ns=1605800 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.2299967Z DC_START mode=direct prep_ns=0 call_ns=17538300 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:55.2655211Z DC_START mode=states prep_ns=1954800 call_ns=56300 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.3006909Z DC_START mode=bytecode prep_ns=350700 call_ns=1503900 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.3368396Z DC_START mode=states prep_ns=2002800 call_ns=60300 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.3879187Z DC_START mode=direct prep_ns=0 call_ns=17605600 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:55.4229288Z DC_START mode=states prep_ns=1979900 call_ns=58900 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.4729051Z DC_START mode=direct prep_ns=0 call_ns=17136000 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:55.5078921Z DC_START mode=bytecode prep_ns=357500 call_ns=1544800 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.5434916Z DC_START mode=states prep_ns=2304500 call_ns=65900 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.5772534Z DC_START mode=bytecode prep_ns=341300 call_ns=1550900 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.6275851Z DC_START mode=direct prep_ns=0 call_ns=17144300 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:55.6628965Z DC_START mode=states prep_ns=1992400 call_ns=56400 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.6973722Z DC_START mode=bytecode prep_ns=376800 call_ns=1513800 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.7478478Z DC_START mode=direct prep_ns=0 call_ns=17418200 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:55.7823059Z DC_START mode=states prep_ns=1947800 call_ns=57400 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.8363585Z DC_START mode=direct prep_ns=0 call_ns=17111100 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:55.8731519Z DC_START mode=bytecode prep_ns=366500 call_ns=1544300 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.9095250Z DC_START mode=bytecode prep_ns=346100 call_ns=1515100 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:55.9480440Z DC_START mode=states prep_ns=1963000 call_ns=56500 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:55.9984994Z DC_START mode=direct prep_ns=0 call_ns=17630300 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:56.0332229Z DC_START mode=bytecode prep_ns=356900 call_ns=1541100 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:56.0841098Z DC_START mode=direct prep_ns=0 call_ns=17430800 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:56.1191436Z DC_START mode=states prep_ns=1961300 call_ns=67300 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:56.1689925Z DC_START mode=direct prep_ns=0 call_ns=17068800 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:56.2038919Z DC_START mode=states prep_ns=1972500 call_ns=57400 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:56.2430789Z DC_START mode=bytecode prep_ns=370000 call_ns=2149700 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:56.2937065Z DC_START mode=direct prep_ns=0 call_ns=17197900 compiler=3 early=0 live=4 hits=0
+2026-12-16T16:06:56.3279672Z DC_START mode=bytecode prep_ns=337600 call_ns=1466800 compiler=0 early=0 live=4 hits=0
+2026-12-16T16:06:56.3617756Z DC_START mode=states prep_ns=1875600 call_ns=54000 compiler=0 early=4 live=0 hits=4
+2026-12-16T16:06:56.3619026Z DC_TIME mode=direct pairs=12 prep_us=0.00 call_us=17360.90 total_us=17360.90 paired_total_delta_pct=0.00
+2026-12-16T16:06:56.3619836Z DC_TIME mode=bytecode pairs=12 prep_us=356.40 call_us=1542.60 total_us=1894.40 paired_total_delta_pct=-89.13
+2026-12-16T16:06:56.3620566Z DC_TIME mode=states pairs=12 prep_us=1976.20 call_us=58.15 total_us=2034.35 paired_total_delta_pct=-88.28
+2026-12-16T16:06:56.7698913Z DC_AMD source=7 groups=7 keys=4 values=8 payload=355be11465b4fcabf07e853851bf169770aca1ab48218154803550cc47ac3034
+2026-12-16T16:06:56.9952321Z DC_AMD source=7 groups=7 keys=4 values=8 payload=355be11465b4fcabf07e853851bf169770aca1ab48218154803550cc47ac3034
+2026-12-16T16:06:57.2181691Z DC_AMD source=4 groups=4 keys=4 values=8 payload=355be11465b4fcabf07e853851bf169770aca1ab48218154803550cc47ac3034
+2026-12-16T16:06:57.4377415Z DC_AMD source=3 groups=3 keys=3 values=6 payload=752b321c98ad23427286b03d1040851fe76415990b91e9d27affc9e0a2bef021
+2026-12-16T16:06:57.4427734Z DC_COMPARE sources full=7 reverse=7 partition=7 shared=0
+2026-12-16T16:06:57.4428419Z DC_COMPARE links full=7 reverse=7 partition=7 shared=0
+2026-12-16T16:06:57.4429037Z DC_COMPARE values full=8 reverse=8 partition=8 shared=6
+2026-12-16T16:06:57.4429857Z DC_PASS requests=8 states=7 startup=4 extra=3 repeat_compiles=0 native_equal=1 split_equal=1 adapter=simulated registration=0 game_launch=0
+
+Yerel incelemeler · UE arşivleri ve sürüm bilgileri
+BIND FOREIGN PASS rows=642 all_refs=48 vs_ps=34 compute=12 vs_only=2 rejected_inputs=3 decode_calls=0 game_psos=0
+TYPES sm5 records=1478 tokens=99 multi=78
+TYPES genome5 records=1497 tokens=88 multi=70
+TYPES sm5->genome5 known_correct=1416 wrong=0 unknown=81 new_ids_correct=1203 shared_same_types=213/213 rotated_wrong=461/1416
+TYPES plunder records=2709 tokens=130 multi=78
+TYPES genome records=3057 tokens=119 multi=70
+TYPES plunder->genome known_correct=2964 wrong=0 unknown=93 new_ids_correct=2842 shared_same_types=122/122 rotated_wrong=1791/2964
+TYPES PASS records=8741 tokens=132 foreign_pairs_sharing_map=34/34 emitted=0
+PAIR archive=project_SM5 maps=302 shaders=8392 indices=11524/19766 unknown_surplus=8242 compute_sm5=4/4 compute_sm6=0/4
+PAIR archive=global_SM5 maps=265 shaders=3022 indices=3032/5913 unknown_surplus=2881 compute_sm5=0/4 compute_sm6=0/4
+PAIR PASS source=third_party_reconstruction revision=0ad0475a1148092768a78b957e53c4978242ca8e game_version=22284 matched_singleton_preloads=4 graphics=0 usage_known=0 strict_eligible=0 decoded=0 emitted=0 driver_calls=0
+
+Tek bit değişimi · bağımsız deneme ve çıktısı
+cd asd/engine
+python3 -B - <<'PY'
+import test_release_bind as t
+import release_bind as rb
+from u_library import digest
+pins,cache,entries,root=t.sample()
+data,info,decode=t.envelope(entries)
+release=rb.Release(pins.profile,pins.root_digest,digest(data),digest(info))
+original=[pins.profile.build,24,cache,data,info,root]
+n=0
+for i,reason in [(0,'build-revision'),(2,'cache-revision'),(3,'archive-revision'),(4,'metadata-revision'),(5,'root-revision')]:
+ b=original[i]
+ for j in range(len(b)):
+  args=original[:]
+  args[i]=b[:j]+bytes([b[j]^1])+b[j+1:]
+  try: rb.bind(release,*args,decode=decode)
+  except ValueError as e:
+   assert str(e)==reason
+   n+=1
+  else: raise ValueError('missed mutation')
+decode.assert_not_called()
+print('BIND MUTATION PASS flips=%d decoded=0'%n)
+PY
+BIND MUTATION PASS flips=17771 decoded=0
+
+Seçici okuma · ilk çalışma
+SELECT plunder maps=126 programs=2709
+SELECT_CPU count=full programs=2709 median_ms=126.764 ns=122054133,129081593,184464409,119878545,126241175,126797624,128943863,126731304
+SELECT_CPU count=16 programs=373 median_ms=37.376 ns=41277620,38538053,43133853,36214444,35721990,42301373,33341938,32651501
+SELECT_CPU count=63 programs=991 median_ms=66.030 ns=63484744,68761059,67516245,64121853,64543811,74900742,60660671,67551633
+SELECT_CPU count=126 programs=2709 median_ms=138.252 ns=147352599,126512269,126747489,139457497,140408442,141166131,137045787,130467596
+SELECT sm5 maps=125 programs=1478
+SELECT_CPU count=full programs=1478 median_ms=56.095 ns=73966988,53571879,55178381,59032167,55765846,60608833,56423494,54197120
+SELECT_CPU count=16 programs=256 median_ms=16.741 ns=16429355,16415964,27763605,18183235,17053263,17076007,16072182,15049521
+SELECT_CPU count=63 programs=613 median_ms=36.292 ns=33607803,34315957,35506330,40927178,42087615,41435535,37078410,31825672
+SELECT_CPU count=125 programs=1478 median_ms=56.721 ns=54144902,53670887,57651973,68628010,55789371,57983967,59716346,53773090
+SELECT genome maps=126 programs=3057
+SELECT_CPU count=full programs=3057 median_ms=138.856 ns=133480600,131575566,132383248,129959199,145211311,145824014,144230983,145479431
+SELECT_CPU count=16 programs=167 median_ms=29.882 ns=31352306,29896119,28412511,28629194,28848119,36275635,37162866,29867997
+SELECT_CPU count=63 programs=1200 median_ms=72.938 ns=78356060,67327785,65866099,73293434,75623814,83875145,72582216,68762010
+SELECT_CPU count=126 programs=3057 median_ms=135.483 ns=129370714,135077007,135888545,130950444,128225719,167341191,151287758,137413514
+SELECT genome5 maps=126 programs=1497
+SELECT_CPU count=full programs=1497 median_ms=55.232 ns=55301624,56497535,55162172,54464388,56007364,56521390,55052894,54336839
+SELECT_CPU count=16 programs=88 median_ms=8.582 ns=8592209,8155319,8368676,8792387,8571728,9454353,9174075,8282708
+SELECT_CPU count=63 programs=581 median_ms=26.832 ns=30745544,24905111,26966429,26697348,27814191,31708728,26165436,26655155
+SELECT_CPU count=126 programs=1497 median_ms=57.150 ns=57402502,52809495,53353766,63257446,57927493,60664617,56898111,54221837
+SELECT_TOTAL mode=baseline programs=8741 median_ms=383.938 trials=8
+SELECT_TOTAL mode=one_eighth programs=884 median_ms=94.378 trials=8
+SELECT_TOTAL mode=half programs=3385 median_ms=200.763 trials=8
+SELECT_TOTAL mode=all programs=8741 median_ms=385.311 trials=8
+SELECT PASS stage_and_digest=equal compiler_calls=0 driver_calls=0
+
+Seçici okuma · ikinci çalışma
+SELECT plunder maps=126 programs=2709
+SELECT_CPU count=full programs=2709 median_ms=114.492 ns=122955044,112457669,114679476,118598359,113941417,114304377,120796601,111652770
+SELECT_CPU count=16 programs=373 median_ms=33.262 ns=35604175,32972788,32581857,33550309,32974421,34882241,34982891,31777910
+SELECT_CPU count=63 programs=991 median_ms=60.485 ns=136361879,66296119,66472992,59398393,59647983,61321741,59332374,57435500
+SELECT_CPU count=126 programs=2709 median_ms=115.296 ns=125601332,112501043,118126816,113273093,116211617,114380620,121367572,111012999
+SELECT sm5 maps=125 programs=1478
+SELECT_CPU count=full programs=1478 median_ms=51.550 ns=51135883,51905349,52951797,50981324,51382972,53515796,51420157,51679612
+SELECT_CPU count=16 programs=256 median_ms=15.159 ns=14748393,15019146,17652670,15521894,15210650,15108238,14899648,15390969
+SELECT_CPU count=63 programs=613 median_ms=31.551 ns=30711022,31726033,32014242,33965786,30891220,31551513,30915377,31551243
+SELECT_CPU count=125 programs=1478 median_ms=53.665 ns=51830848,50638794,56714457,64438870,52278715,55050601,59390811,51553095
+SELECT genome maps=126 programs=3057
+SELECT_CPU count=full programs=3057 median_ms=126.741 ns=127670873,124915773,125073708,125810644,124640473,128121534,130447097,134219530
+SELECT_CPU count=16 programs=167 median_ms=28.924 ns=29599328,28634431,28791996,29302015,28138854,29055158,28413532,30022157
+SELECT_CPU count=63 programs=1200 median_ms=67.123 ns=80042309,64059730,64259208,69172661,65967930,68278370,64374849,75582862
+SELECT_CPU count=126 programs=3057 median_ms=126.747 ns=126295597,125437127,129110366,125887769,124142952,139915249,127199401,140423049
+SELECT genome5 maps=126 programs=1497
+SELECT_CPU count=full programs=1497 median_ms=52.648 ns=52800532,53521464,52065126,56106963,53409829,52495617,51633054,51753072
+SELECT_CPU count=16 programs=88 median_ms=8.076 ns=8539531,8134528,8016863,7964605,10940154,8011584,7882202,8522275
+SELECT_CPU count=63 programs=581 median_ms=25.505 ns=31631011,25224927,24906903,24743891,25402891,25606394,26624139,25689538
+SELECT_CPU count=126 programs=1497 median_ms=52.219 ns=66807751,50357545,51539855,52337723,52099618,55840366,52448057,51845159
+SELECT_TOTAL mode=baseline programs=8741 median_ms=348.871 trials=8
+SELECT_TOTAL mode=one_eighth programs=884 median_ms=86.691 trials=8
+SELECT_TOTAL mode=half programs=3385 median_ms=187.294 trials=8
+SELECT_TOTAL mode=all programs=8741 median_ms=355.714 trials=8
+SELECT PASS stage_and_digest=equal compiler_calls=0 driver_calls=0
