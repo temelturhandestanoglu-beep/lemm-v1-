@@ -340,7 +340,7 @@ jobs:
           python -u "$env:GITHUB_WORKSPACE\asd\packages.py"
       - name: Build the isolated database writer
         shell: cmd
-        run: call asd\build.cmd p4
+        run: call asd\build.cmd p5
       - name: Z0 - build a separate WARP reference for the Microsoft MIT sample
         shell: cmd
         run: call asd\build.cmd z-ref
@@ -354,3 +354,8 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase24.py"
+      - name: AB - verify embedded and engine signatures using MiniEngine MIT shaders
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase25.py"

@@ -83,6 +83,15 @@ profile for z_ref.cpp and phase23.py. z_source.py pins each source file
 and the license. Only Microsoft's unmodified HLSL is compiled in scratch.
 No Microsoft shaders, compiled binaries or sample assets are redistributed.
 
+Phase AB: Microsoft DirectX-Graphics-Samples, MiniEngine/Core.
+Copyright (c) Microsoft. All rights reserved.
+https://github.com/microsoft/DirectX-Graphics-Samples/tree/f07dd946f12850a735847a3eff51e1245a2327aa/MiniEngine/Core
+MIT license below. ab_source.py and ab_gsource.py pin unmodified shader
+sources, headers and LICENSE. No third-party shader bytes are committed
+or uploaded. The reference policy uses Display.cpp, PipelineState.cpp/h,
+GraphicsCommon.cpp, RootSignature.cpp/h, SamplerManager.h and PresentRS.hlsli.
+The offline study does not execute the upstream program.
+
 The MIT License (MIT)
 
 Copyright (c) 2015 Microsoft

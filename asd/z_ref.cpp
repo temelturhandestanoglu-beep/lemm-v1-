@@ -7,6 +7,8 @@
 #undef main
 #include "aa_draw.h"
 #include "aa_replay.h"
+#include "ab_alt.h"
+#include "ab_ref.h"
 
 namespace {
 using Buffer = std::vector<unsigned char>;
@@ -124,6 +126,16 @@ void reference(const Buffer& rs, unsigned route = 0) {
 
 int main(int argc, char** argv) {
     try {
+        if (argc == 2 && std::string(argv[1]) == "ab-alt") {
+            ab::alternate();
+            return 0;
+        }
+        if (argc == 3 && std::string(argv[1]) == "ab") {
+            const std::string route = argv[2];
+            if (route.size()!=1 || route[0]<'0' || route[0]>'9') return 2;
+            ab::reference(unsigned(route[0]-'0'));
+            return 0;
+        }
         const auto root = signature_blob();
         if (argc == 2 && std::string(argv[1]) == "root") {
             std::ofstream dst("z.rs", std::ios::binary);
