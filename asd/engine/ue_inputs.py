@@ -162,7 +162,7 @@ def _compute(data):
     return b'RTS0' in parts
 
 
-def _library(r, item):
+def _library(r, item, *, details=None):
     version, = unpack_from('<I', r.read(0, 4))
     item['version'] = version
     if version != 2:
@@ -234,6 +234,9 @@ def _library(r, item):
                 tally['raw_sm6'] += 1
                 tally['raw_with_rts0_chunk'] += int(embedded)
     item.update(status='table-v2-20', maps=m, shaders=n, compute=tally)
+    if details is not None:
+        details.update(start=pos, maps=frozenset(k for k, in FORMATS[0].iter_unpack(arrays[0])),
+                       code=arrays[3], ids=arrays[1])
     return by_id
 
 

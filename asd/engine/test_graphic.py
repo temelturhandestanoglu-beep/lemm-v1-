@@ -3,6 +3,7 @@ from pathlib import Path
 from struct import unpack_from
 import sys
 import unittest
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import graphic as g
 from test_ue_inputs import compute
@@ -33,6 +34,20 @@ class GraphicTests(unittest.TestCase):
         self.pairs = tuple((dummy(i,1),dummy(i,0)) for i in (21,22))
         self.root = b'root-for-framing-only'
         self.pin,self.cache,self.entries = g.inputs(self.pairs,self.root,24)
+
+    def test_packet_requires_envelope_and_independent_program_pins(self):
+        import cooked
+        expected = g.prepare(self.pin,self.cache,table(self.entries),self.root,24)
+        with patch.object(cooked,'repack',wraps=cooked.repack) as unpack:
+            self.assertEqual(g.packet(self.pairs,self.root,24),expected)
+        unpack.assert_called_once()
+        data,meta,pins = unpack.call_args.args
+        self.assertEqual(pins,self.pin.profile.inventory)
+        self.assertEqual(cooked.inspect(data,meta)[0]['sm6'],4)
+        with self.assertRaisesRegex(ValueError,'unverified-program'):
+            damaged=bytearray(data)
+            damaged[data.index(b'DXBC')+4]^=1
+            cooked.repack(bytes(damaged),meta,pins)
 
     def test_states(self):
         banks=[]

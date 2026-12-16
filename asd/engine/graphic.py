@@ -5,6 +5,7 @@ or root signature is eligible. All files live in a disposable test directory.
 """
 from dataclasses import dataclass
 from hashlib import sha1
+import json
 from pathlib import Path
 from struct import pack
 import subprocess
@@ -12,7 +13,8 @@ import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0,str(HERE.parent))
+sys.path[:0] = [str(HERE),str(HERE.parent)]
+import cooked
 from packages import kits
 from shaders import chunks
 from ue_shaders import vertex, pixel
@@ -82,7 +84,14 @@ def prepare(pins,cache,archive,root,depth):
 def packet(pairs,root,depth):
     """Return an in-memory B/B/B/G batch compatible with lab.exe u-import."""
     pins,cache,entries=inputs(pairs,root,depth)
-    return prepare(pins,cache,table(entries[::-1]),root,depth)
+    # Exercise the envelope reader in both native WARP and AMD runs. These are
+    # controlled inputs: one map per shader, opaque padding, no game assets.
+    wrapped = table([(k,f,bytes(28)+p+pack('<I',4)) for k,f,p in entries[::-1]])
+    maps = [dict(ShaderMapHash=sha1(b'synthetic-map'+k).hexdigest(),Assets=['lab'])
+            for k,_,_ in entries]
+    info = json.dumps(dict(AssetInfoVersion=2,ShaderCodeToAssets=maps)).encode()
+    archive = cooked.repack(wrapped,info,pins.profile.inventory)
+    return prepare(pins,cache,archive,root,depth)
 
 
 def run(work):
