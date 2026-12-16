@@ -1,0 +1,92 @@
+name: Lemmylevni hitch probe
+on:
+  push:
+    branches: ['arastirma/asd']
+    paths:
+      - '.github/workflows/asd-probe.yml'
+      - 'asd/probe/**'
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/arastirma/asd'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: research
+          sparse-checkout: asd/probe
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: candidate
+          ref: 80a5b85bdaa2525faa8dcd9474da319899d9ee8d
+          submodules: ${{ runner.os == 'Windows' }}
+          fetch-depth: ${{ runner.os == 'Linux' && '0' || '1' }}
+          persist-credentials: false
+      - name: Apply checked changes to a fresh pinned worktree
+        shell: bash
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 80a5b85bdaa2525faa8dcd9474da319899d9ee8d
+          cat ../research/asd/probe/{runtime,tests}.diff | tr -d '\r' | git apply --index --whitespace=error -
+          git diff --cached --check
+          git diff --cached --stat
+          test -z "$(git diff --cached --name-only -- OptiScaler/low_latency OptiScaler/framegen OptiScaler/legacy_motion OptiScaler.ini lemmylevni)"
+      - name: CPU timing, NR, resources and regression checks
+        if: runner.os == 'Linux'
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -IOptiScaler -pthread -no-pie -Wall -Wextra -Werror -O2 -fsanitize=address,undefined -fno-sanitize-recover=all tests/hitch/meter.cpp -o "$RUNNER_TEMP/meter"
+          "$RUNNER_TEMP/meter"
+          for test in shader_prep nr_start reuse_foveation queue_init nr_fence nr_descriptors bridge_rebuild bridge_submit foveation210 input_health streamline_cronos xefg_rejection case218 guard_pool xess_heap; do
+            python3 -B "tests/lemmylevni2/$test.py"
+          done
+          python3 -I -B tests/lemmylevni2/smooth_lock.py
+          g++ -std=c++20 -pthread -no-pie -O2 -fsanitize=address,undefined -fno-sanitize-recover=all tests/exodus210.cpp -o "$RUNNER_TEMP/exodus"
+          "$RUNNER_TEMP/exodus"
+      - uses: microsoft/setup-msbuild@v2
+        if: runner.os == 'Windows'
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: x64
+      - name: Validate DXBC parity and PSO creation on WARP
+        if: runner.os == 'Windows'
+        working-directory: candidate
+        shell: cmd
+        run: python -X utf8 -B tests\lemmylevni2\shader_prep.py
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        if: runner.os == 'Windows'
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+      - name: Compile instrumented core and paired Mochizuki runtime without packaging
+        if: runner.os == 'Windows'
+        working-directory: candidate
+        shell: cmd
+        run: >-
+          msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /p:LemmyHitchBase=30 /verbosity:minimal
+          && call tools\build-mochizuki-runtime.cmd exports\mochizuki-runtime
+      - name: Verify bytecode selection, diagnostic build and runtime exports
+        if: runner.os == 'Windows'
+        working-directory: candidate
+        shell: powershell
+        run: |
+          $core = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path 'x64\Release\a\OptiScaler.dll').Path))
+          if (!$core.Contains('LemmyHitch v=1') -or $core.Contains('Final-image compose')) { throw 'Wrong diagnostic or shader selection' }
+          $exports = (dumpbin /nologo /exports exports\mochizuki-runtime\MochizukiNrRuntime.dll) -join ' '
+          if ($LASTEXITCODE -ne 0) { throw 'dumpbin failed' }
+          foreach ($name in 'MochizukiNrGetApi','MochizukiNrDestroyAtExit','MochizukiNrCanKeep','MochizukiNrHoldPresentGrid') {
+            if (!$core.Contains($name) -or !$exports.Contains($name)) { throw "Missing paired API $name" }
+            Write-Host "PASS $name"
+          }

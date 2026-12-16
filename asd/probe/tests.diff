@@ -1,0 +1,675 @@
+diff --git a/tests/hitch/meter.cpp b/tests/hitch/meter.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..eb783a35a19de855dd8ec9b482cbcca1f464dee8
+--- /dev/null
++++ b/tests/hitch/meter.cpp
+@@ -0,0 +1,66 @@
++#include <atomic>
++#include <cassert>
++#include <cstdio>
++#include <thread>
++#include <misc/HitchMeter.h>
++
++using namespace LemmyHitch;
++int main()
++{
++    int a = 0, b = 0;
++    Meter meter;
++    auto at = uint64_t(100);
++    auto tick = [&](uint64_t delta, const void* chain, unsigned fps = 30) {
++        at += delta;
++        return meter.Tick(chain, at, fps);
++    };
++    assert(!tick(1, &a));
++    assert(!tick(50000, &a)); // strictly above
++    meter.Spend(Kind::Nr, 12000);
++    meter.Spend(Kind::Pso, 6000);
++    meter.Spend(Kind::Allocation, 2000);
++    meter.Status(2, 0, true);
++    assert(!tick(54000, &a));
++    meter.Status(1, -1, true);
++    assert(!tick(80000, &a));
++    assert(!tick(33333, &a));
++    assert(!tick(100000, &a));
++    assert(!tick(33333, &a));
++    assert(tick(10000000, &a));
++    const auto s = meter.Completed();
++    assert(s.frames == 7 && s.events == 3 && s.slow == 4 && s.excess == 10034000);
++    assert(s.p99 == 10000000 && s.worst == s.p99 && s.severe == 2);
++    assert(s.nr == 12000 && s.pso == 6000 && s.alloc == 2000);
++    assert(s.sdk == 2 && s.queued == 3 && s.abnormal == 1);
++    assert(tick(10000001, &a) && meter.Completed().events == 0); // same burst across report boundary
++    meter.Spend(Kind::Pso, 10000);
++    assert(!tick(50001, &b)); // never bridge two chains
++    assert(!tick(50000, &b, 60));
++    assert(!tick(25000, &b, 60));
++    assert(!tick(25001, &b, 60));
++    assert(tick(10000000, &b, 60));
++    auto t = meter.Completed();
++    assert(t.frames == 3 && t.events == 1 && t.slow == 2 && !t.pso);
++    assert(!meter.Tick(&b, at - 1, 60));
++    assert(!meter.Tick(&b, at + 1, 0));
++    assert(!tick(20000000, nullptr));
++    assert(!tick(1, &a));
++    for (int i = 0; i < 512; ++i)
++        assert(tick(i < 5 ? 20000 : 5000, &a) == (i == 511));
++    assert(meter.Completed().p99 == 5000 && meter.Completed().worst == 20000);
++    for (int i = 0; i < 512; ++i)
++        assert(tick(i < 6 ? 20000 : 5000, &a) == (i == 511));
++    assert(meter.Completed().p99 == 20000);
++    // Separate FG/base and display callback clocks on each producer thread.
++    auto run = [&]() {
++        auto& m = Base();
++        assert(!m.Tick(&a, 10, 30));
++        assert(!Output().Tick(&b, 11, 60));
++        assert(m.Tick(&a, 10000010, 30) && m.Completed().frames == 1);
++        assert(Output().Tick(&b, 10000012, 60) && Output().Completed().worst == 10000001);
++    };
++    std::thread x(run), y(run);
++    x.join();
++    y.join();
++    std::puts("HITCH meter: thresholds, bursts, p99, chain/fps changes, threads, SDK, spans OK");
++}
+diff --git a/tests/lemmylevni2/nr_start.py b/tests/lemmylevni2/nr_start.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..51bd1a5698f8e27247e7485bc44846b924d32735
+--- /dev/null
++++ b/tests/lemmylevni2/nr_start.py
+@@ -0,0 +1,292 @@
++"""Build the Mochizuki prewarm planner and manifest writer with counted in-memory I/O.
++
++Run with python3 -B tests/lemmylevni2/nr_start.py [source-root]. No Vulkan calls,
++files from a game, or driver cache are needed. Counts measure work, not frame time.
++"""
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++
++root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2]
++source = (root / 'OptiScaler/dlssnr/backend/mochizuki_runtime/mz_interpose.cpp').read_text(encoding='utf-8')
++
++
++def extract(start, end):
++    at = source.index(start)
++    return source[at:source.index(end, at)]
++
++
++test = r"""
++#include <algorithm>
++#include <atomic>
++#include <chrono>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <iterator>
++#include <map>
++#include <string>
++#include <string_view>
++#include <strings.h>
++#include <unordered_map>
++#include <unordered_set>
++#include <utility>
++#include <vector>
++#define _stricmp strcasecmp
++using VkDescriptorType = unsigned;
++using VkShaderStageFlags = unsigned;
++using VkDescriptorSetLayoutCreateFlags = unsigned;
++using VkPipelineLayoutCreateFlags = unsigned;
++using VkPipelineCreateFlags = unsigned;
++using VkShaderStageFlagBits = unsigned;
++using VkPipelineShaderStageCreateFlags = unsigned;
++struct VkPushConstantRange { unsigned stageFlags, offset, size; };
++constexpr unsigned VK_DESCRIPTOR_TYPE_SAMPLER = 0, VK_SHADER_STAGE_COMPUTE_BIT = 32, VK_UUID_SIZE = 16;
++constexpr unsigned INVALID_FILE_ATTRIBUTES = ~0u;
++namespace nr { void logf(const char*, ...) {} }
++@TYPES@
++@FOLDER@
++using Bytes = std::vector<char>;
++std::map<std::wstring, Bytes> disk;
++unsigned scans, shaderReads, writes, cacheSetups, jobsPlanned, tests, failures;
++void reset() { scans = shaderReads = writes = cacheSetups = jobsPlanned = 0; }
++void expect(bool valid, int line, const char* expr) {
++    ++tests;
++    if (!valid) { std::printf("FAIL line %d: %s\n", line, expr); ++failures; }
++}
++#define CHECK(test) expect((test), __LINE__, #test)
++unsigned GetFileAttributesW(const wchar_t* path) {
++    return disk.contains(path) ? 0 : INVALID_FILE_ATTRIBUTES;
++}
++void CreateDirectoryW(const wchar_t*, void*) {}
++bool ReadAll(const std::wstring& path, Bytes& out) {
++    shaderReads += path.ends_with(L".spv");
++    auto it = disk.find(path);
++    if (it == disk.end()) return false;
++    out = it->second;
++    return true;
++}
++bool WriteReplace(const std::wstring& path, const void* src, size_t n) {
++    ++writes;
++    const char* b = static_cast<const char*>(src);
++    disk[path] = Bytes(b, b+n);
++    return true;
++}
++Folder Scan(const std::wstring&) {
++    ++scans;
++    Folder folder;
++    std::string list;
++    for (auto& [path, data] : disk) if (path.ends_with(L".spv")) {
++        std::string rel(path.begin(), path.end());
++        folder.files.push_back({rel, path, data.size()});
++        list += rel + "\t" + std::to_string(data.size()) + "\n";
++    }
++    folder.hash = Hash(list.data(), list.size());
++    return folder;
++}
++@MANIFEST@
++void CacheUuid(unsigned physical, uint8_t* id) { std::memset(id, physical, VK_UUID_SIZE); }
++unsigned threads = 4;
++unsigned CompileThreads() { return threads; }
++std::wstring BinaryFile(const std::wstring&, const Pipeline&) { return L"binary"; }
++struct Capture { struct State {
++    std::wstring data, binaryDir;
++    unsigned physical = 1;
++    bool binaries = false, checked = false;
++    std::string refused;
++    Manifest manifest;
++    std::vector<Pipeline> pipelines;
++    std::unordered_set<std::string> described;
++    std::wstring Shaders() const { return L"."; }
++    std::wstring ManifestPath() const { return L"manifest"; }
++    void Prewarm(const std::atomic<bool>* stop = nullptr);
++    void WriteManifest();
++    void record(const Pipeline& p) {
++        if (described.insert(Describe(p)).second) pipelines.push_back(p);
++    }
++}; };
++@PLAN@
++    // Stop immediately before creation of worker storage and the temporary cache.
++    ++cacheSetups;
++    jobsPlanned += jobs.size();
++    for (auto& j : jobs) {
++        CHECK(j.code->size()*4 == j.pipeline->module.bytes);
++        CHECK(Hash(j.code->data(), j.code->size()*4) == j.pipeline->module.hash);
++    }
++    (void)t0; (void)stop; (void)taken;
++}
++@WRITER@
++Pipeline make(const Bytes& data, unsigned push) {
++    Pipeline p;
++    p.entry = "main";
++    p.module = {Hash(data.data(), data.size()), data.size()};
++    p.layout.push.push_back({32, 0, push});
++    return p;
++}
++int main() {
++    // The first identical file wins. b.spv is unrelated but has the same size.
++    disk[L"a.spv"] = disk[L"alias.spv"] = Bytes(32, 1);
++    disk[L"b.spv"] = Bytes(32, 2);
++    disk[L"c.spv"] = Bytes(64, 3);
++    for (int i = 0; i < 256; ++i) disk[L"z"+std::to_wstring(i)+L".spv"] = Bytes(128+4*i, 4);
++    auto a = make(disk.at(L"a.spv"), 4), a2 = make(disk.at(L"a.spv"), 8), c = make(disk.at(L"c.spv"), 16);
++    const auto folder = Scan(L".");
++    Manifest expected;
++    expected.folderHash = folder.hash;
++    expected.files = unsigned(folder.files.size());
++    CacheUuid(1, expected.uuid);
++    expected.entries = {{"a.spv",a}, {"a.spv",a2}};
++    auto matches = [&] {
++        auto& data = disk.at(L"manifest");
++        return std::string(data.begin(), data.end()) == Write(expected);
++    };
++    reset();
++    Capture::State cold;
++    cold.Prewarm(); cold.record(a); cold.record(a2); cold.WriteManifest();
++    std::printf("cold scans=%u reads=%u writes=%u\n", scans, shaderReads, writes);
++    CHECK(!cold.checked && writes == 1 && matches());
++    CHECK(scans == 1 && shaderReads == 1);
++    reset();
++    for (int i = 0; i < 128; ++i) {
++        Capture::State warm;
++        warm.Prewarm(); warm.record(a); warm.record(a2); warm.WriteManifest();
++        CHECK(warm.checked && matches());
++    }
++    std::printf("warm scans=%u reads=%u writes=%u planned=%u\n", scans, shaderReads, writes, jobsPlanned);
++    CHECK(jobsPlanned == 256 && shaderReads == 128 && scans == 128 && writes == 0);
++
++    // The manifest remains usable when the binary check already has all jobs.
++    disk[L"binary"] = {};
++    Capture::State imported;
++    imported.binaryDir = L"binaries";
++    reset();
++    imported.Prewarm(); imported.record(a); imported.WriteManifest();
++    std::printf("fully imported jobs=%u temporary cache setups=%u\n", jobsPlanned, cacheSetups);
++    CHECK(imported.checked && !jobsPlanned && !cacheSetups && !writes && matches());
++    disk.erase(L"binary");
++
++    // Duplicate layout uses are allowed. Conflicting identities for one path
++    // must fail before scheduling any work, even with a valid checksum.
++    auto saved = disk.at(L"manifest");
++    for (int mode = 0; mode < 2; ++mode) {
++        Manifest bad = expected;
++        auto& m = bad.entries.back().second.module;
++        if (mode) m.bytes += 4;
++        else ++m.hash;
++        auto text = Write(bad);
++        disk[L"manifest"] = Bytes(text.begin(), text.end());
++        std::string why;
++        CHECK(!Check(bad, folder, why, nullptr));
++        Capture::State conflict;
++        reset();
++        conflict.Prewarm();
++        CHECK(!conflict.checked && !jobsPlanned && !cacheSetups);
++    }
++    disk[L"manifest"] = saved;
++    auto stale = folder;
++    disk[L"a.spv"].resize(36);
++    std::string why;
++    CHECK(!Check(expected, stale, why, nullptr));
++    disk[L"a.spv"] = Bytes(32, 9);
++    reset();
++    Capture::State changed;
++    changed.Prewarm();
++    CHECK(!changed.checked && !jobsPlanned);
++    disk[L"a.spv"] = Bytes(32, 1);
++
++    Capture::State more;
++    reset();
++    more.Prewarm(); more.record(c); more.WriteManifest();
++    expected.entries.insert(expected.entries.begin(), {"c.spv",c});
++    CHECK(more.checked && scans == 2 && writes == 1 && matches());
++    Capture::State driver;
++    reset();
++    driver.physical = 2;
++    driver.Prewarm(); driver.record(c); driver.WriteManifest();
++    CacheUuid(2, expected.uuid);
++    CHECK(driver.checked && jobsPlanned == 3 && writes == 1 && matches());
++
++    // With prewarm disabled, Finish must still validate an untrusted on-disk list.
++    threads = 1;
++    Capture::State serial;
++    serial.physical = 2;
++    reset();
++    serial.Prewarm(); serial.record(c); serial.WriteManifest();
++    CHECK(!serial.checked && !cacheSetups && scans == 1 && shaderReads == 2 && !writes && matches());
++    threads = 4;
++    disk[L"manifest"].pop_back();
++    Capture::State truncated;
++    reset();
++    truncated.Prewarm();
++    CHECK(!scans && !truncated.checked && !jobsPlanned);
++    truncated.record(c); truncated.WriteManifest();
++    expected.entries = {{"c.spv",c}};
++    CacheUuid(1, expected.uuid);
++    CHECK(writes == 1 && matches());
++    disk.erase(L"manifest");
++    auto unknown = make(Bytes(32, 8), 4);
++    Capture::State unnamed;
++    unnamed.record(unknown); unnamed.WriteManifest();
++    expected.entries = {{"-",unknown}};
++    CHECK(matches());
++    Capture::State noJobs;
++    reset();
++    noJobs.Prewarm();
++    CHECK(noJobs.checked && !cacheSetups && !jobsPlanned);
++
++    // Every nonempty subset in both orders. Compare with an exhaustive search
++    // of the same folder. Include same-size different bytes, aliases, multiple
++    // layouts, an unnamed module, and a module much later in the file list.
++    const Pipeline pool[] = {a, a2, make(disk.at(L"b.spv"), 4), c, unknown, make(disk.at(L"z99.spv"), 8)};
++    unsigned plans = 0, reads = 0;
++    for (unsigned mask = 1; mask < 64; ++mask) for (unsigned reverse = 0; reverse < 2; ++reverse) {
++        disk.erase(L"manifest");
++        Capture::State variant;
++        expected.entries.clear();
++        for (unsigned i = 0; i < 6; ++i) {
++            unsigned index = reverse ? 5-i : i;
++            if (!(mask & (1u << index))) continue;
++            const Pipeline& candidate = pool[index];
++            variant.record(candidate);
++            std::string file = "-";
++            for (const File& f : folder.files) {
++                const auto& bytes = disk.at(f.path);
++                if (bytes.size() == candidate.module.bytes && Hash(bytes.data(), bytes.size()) == candidate.module.hash) {
++                    file = f.rel;
++                    break;
++                }
++            }
++            expected.entries.emplace_back(file, candidate);
++        }
++        std::stable_sort(expected.entries.begin(), expected.entries.end(), [](const auto& x, const auto& y) {
++            return x.second.module.bytes > y.second.module.bytes;
++        });
++        reset();
++        variant.Prewarm(); variant.WriteManifest();
++        CHECK(writes == 1 && matches());
++        CHECK(scans == 1 && shaderReads <= 5);
++        ++plans;
++        reads += shaderReads;
++    }
++    std::printf("module sets=%u reads=%u\n", plans, reads);
++    std::printf("checks=%u failures=%u\n", tests, failures);
++    return failures != 0;
++}
++"""
++
++for marker, first, last in [
++    ('@TYPES@', 'struct Binding\n', '// ---- files ----'),
++    ('@FOLDER@', 'struct File\n', 'void Walk('),
++    ('@MANIFEST@', 'std::string Hex(', 'void CacheUuid('),
++    ('@PLAN@', 'void Capture::State::Prewarm(', '// Allocated before the cache'),
++    ('@WRITER@', 'void Capture::State::WriteManifest()', 'struct ManifestPipelines::State'),
++]:
++    test = test.replace(marker, extract(first, last))
++
++with tempfile.TemporaryDirectory() as work:
++    exe = Path(work) / 'nr_start'
++    subprocess.run(['g++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1',
++                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-no-pie',
++                    '-x', 'c++', '-', '-o', str(exe)], input=test, text=True, check=True)
++    sys.exit(subprocess.run([str(exe)], timeout=60).returncode)
+diff --git a/tests/lemmylevni2/reuse_foveation.py b/tests/lemmylevni2/reuse_foveation.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..803d67cdd4c19aafeef9f5654d71ff15ccec7bcb
+--- /dev/null
++++ b/tests/lemmylevni2/reuse_foveation.py
+@@ -0,0 +1,181 @@
++"""Replay the actual Warp, allocation and retirement code against counted D3D12 calls."""
++from pathlib import Path
++import re
++import subprocess
++import tempfile
++
++amd = Path(__file__).resolve().parents[2] / 'OptiScaler/dlssnr/amd'
++fov = (amd / 'Foveation.h').read_text(encoding='utf-8')
++frame = (amd / 'AmdPreSr.h').read_text(encoding='utf-8')
++
++
++def part(text, start, end):
++    i = text.index(start)
++    return text[i:text.index(end, i)]
++
++
++shader = part(fov, 'inline constexpr char Shader', 'class Passes')
++assert shader.count('depthOut') == 2 and 'RWTexture2D<float> depthOut:register(u2)' in shader
++assert 'if(flags&1)depthOut[id.xy]=depth.Load(int3(t,0));' in shader
++formats = sorted(set(re.findall(r'DXGI_FORMAT_\w+', frame + fov)) - {'DXGI_FORMAT_UNKNOWN'})
++geometry = ''.join([
++    part(frame, 'struct Frame', 'struct LookSettings'),
++    part(frame, 'inline DXGI_FORMAT DepthReadFormat', '} // namespace'),
++    part(fov, 'struct Axis', 'inline constexpr char Shader'),
++])
++passes = ''.join([
++    part(fov, '    static constexpr UINT kSets', '    Microsoft::WRL::ComPtr<ID3D12Device>'),
++    part(fov, '    Resource warpedColour', '    static void Check'),
++    part(fov, '    static void Barrier', '    Resource Make'),
++    part(fov, '    void Fit(', '    void Build'),
++    part(fov, '    void Srv(', '  public:'),
++    part(fov, '    struct Options', '    // After the runtime').replace('const Options& o = {}', 'const Options& o'),
++    part(fov, '    void Idle()', '} // namespace Foveation'),
++])
++source = r"""
++#include <algorithm>
++#include <cassert>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <memory>
++using UINT = unsigned;
++using UINT64 = uint64_t;
++using SIZE_T = size_t;
++enum DXGI_FORMAT { DXGI_FORMAT_UNKNOWN,
++""" + ','.join(formats) + r"""
++};
++enum D3D12_RESOURCE_STATES { D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
++                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS };
++enum { D3D12_RESOURCE_BARRIER_TYPE_TRANSITION, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
++       D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_UAV_DIMENSION_TEXTURE2D,
++       D3D12_SRV_DIMENSION_TEXTURE2D, D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING };
++struct ID3D12Resource {
++    UINT Width, Height;
++    DXGI_FORMAT Format;
++    auto GetDesc() const {return *this;}
++};
++struct Resource : std::shared_ptr<ID3D12Resource> {
++    using std::shared_ptr<ID3D12Resource>::shared_ptr;
++    auto Get() const {return get();}
++    void Reset() {reset();}
++};
++struct D3D12_RESOURCE_BARRIER {
++    UINT Type;
++    struct {ID3D12Resource* r; UINT sub, from, to;} Transition;
++};
++struct Handle {SIZE_T ptr;};
++using D3D12_CPU_DESCRIPTOR_HANDLE = Handle;
++using D3D12_GPU_DESCRIPTOR_HANDLE = Handle;
++struct View {
++    DXGI_FORMAT Format;
++    UINT ViewDimension, Shader4ComponentMapping;
++    struct {UINT MipLevels;} Texture2D;
++};
++using D3D12_SHADER_RESOURCE_VIEW_DESC = View;
++using D3D12_UNORDERED_ACCESS_VIEW_DESC = View;
++struct Mock {
++    Mock* Get() {return this;}
++    Mock* operator->() {return this;}
++    explicit operator bool() const {return true;}
++    Handle GetCPUDescriptorHandleForHeapStart() {return {};}
++    Handle GetGPUDescriptorHandleForHeapStart() {return {};}
++    UINT GetDescriptorHandleIncrementSize(int) {return 32;}
++    UINT writes=0;
++    ID3D12Resource *t1=nullptr, *u2=nullptr;
++    void CreateShaderResourceView(ID3D12Resource* r, View* v, Handle h) {
++        if ((h.ptr/32)%9==1) {
++            assert(v->Format==DXGI_FORMAT_R32_FLOAT);
++            t1=r; ++writes;
++        }
++    }
++    void CreateUnorderedAccessView(ID3D12Resource* r, void*, View* v, Handle h) {
++        if ((h.ptr/32)%9==7) {
++            assert(v->Format==DXGI_FORMAT_R32_FLOAT && v->ViewDimension==D3D12_UAV_DIMENSION_TEXTURE2D);
++            u2=r; ++writes;
++        }
++    }
++};
++struct ID3D12GraphicsCommandList {
++    UINT depthBarriers=0, barriers=0, dispatches=0, flags=0;
++    void ResourceBarrier(UINT n, D3D12_RESOURCE_BARRIER* b) {
++        assert(n==1 && b->Transition.r && b->Transition.from!=b->Transition.to);
++        ++barriers;
++        if(b->Transition.r->Format==DXGI_FORMAT_R32_FLOAT) ++depthBarriers;
++    }
++    void SetDescriptorHeaps(UINT,Mock**) {}
++    void SetComputeRootSignature(Mock*) {}
++    void SetComputeRootDescriptorTable(UINT,Handle) {}
++    void SetComputeRoot32BitConstants(UINT,UINT,auto* k,UINT) {flags=k->flags;}
++    void SetPipelineState(Mock*) {}
++    void Dispatch(UINT,UINT,UINT) {++dispatches;}
++};
++""" + geometry + r"""
++struct Passes {
++    Mock device, heap, root, warpColour, warpGuides;
++    void Build() {}
++    UINT depthAllocs=0, otherAllocs=0;
++    Resource Make(UINT w,UINT h,DXGI_FORMAT f) {
++        if(f==DXGI_FORMAT_R32_FLOAT) ++depthAllocs;
++        else ++otherAllocs;
++        return Resource(new ID3D12Resource{w,h,f});
++    }
++""" + passes + r"""
++int main() {
++    Passes p;
++    ID3D12Resource colour{3840,2160,DXGI_FORMAT_R8G8B8A8_UNORM};
++    ID3D12Resource motion{3840,2160,DXGI_FORMAT_R16G16_FLOAT};
++    ID3D12Resource depth{3840,2160,DXGI_FORMAT_R32_TYPELESS};
++    auto small=MakeGrid(2560,1440,Preset(2)), large=MakeGrid(3840,2160,Preset(2));
++    auto run=[&](Grid g, ID3D12Resource* d, Passes::Options o={}) {
++        Frame f{};
++        f.width=g.width; f.height=g.height; f.colour=&colour; f.motion=&motion; f.depth=d;
++        ID3D12GraphicsCommandList cmd;
++        p.device.writes=0;
++        Frame out=p.Warp(&cmd,f,g,o);
++        bool use=d==&depth;
++        assert(out.colour && out.motion && out.width==g.workWidth && out.height==g.workHeight);
++        assert(out.depth==(use?p.warpedDepth.Get():nullptr) && bool(out.depth)==use);
++        assert(cmd.flags==(use?3u:2u) && cmd.dispatches==2);
++        assert(p.device.writes==2 && p.device.t1==(use?d:nullptr) && p.device.u2==out.depth);
++        assert(cmd.depthBarriers==2u*use && cmd.barriers==4u+2u*use);
++        if (use) {
++            assert(out.depth->Width==std::max(o.allocWidth,g.workWidth));
++            assert(out.depth->Height==std::max(o.allocHeight,g.workHeight));
++        }
++    };
++    for (auto g : {small,large}) {
++        for (UINT i=0;i<512;++i) run(g,nullptr);
++        run(g,&colour); // unsupported depth format
++        assert(!p.warpedDepth && p.depthAllocs==0);
++        printf("%ux%u work=%ux%u unused R32 bytes avoided=%u\n",
++               g.width,g.height,g.workWidth,g.workHeight,g.workWidth*g.workHeight*4);
++    }
++    assert(p.otherAllocs==4);
++    run(large,&depth);
++    std::weak_ptr<ID3D12Resource> old=p.warpedDepth;
++    for (UINT i=0;i<512;++i)
++        run(small,i%2?&depth:nullptr,{0,0,large.workWidth,large.workHeight});
++    assert(p.depthAllocs==1 && p.otherAllocs==4 && !old.expired());
++    run(small,nullptr); // retire the old allocation without replacing it
++    assert(!p.warpedDepth && p.depthAllocs==1);
++    for (UINT i=1;i<p.kSets;++i) run(small,&depth);
++    assert(!old.expired() && p.depthAllocs==2);
++    run(small,&depth);
++    assert(old.expired());
++    old=p.warpedDepth;
++    run(large,&depth);
++    assert(!old.expired() && p.depthAllocs==3 && p.otherAllocs==8);
++    for (UINT i=0;i<p.kSets;++i) p.Idle();
++    assert(p.warpedDepth && !old.expired());
++    p.Idle();
++    assert(!p.warpedDepth && !p.warpedMotion && !p.warpedColour && old.expired());
++    puts("PASS null/invalid depth, typed u2, real depth reuse, resize retirement, idle");
++}
++"""
++with tempfile.TemporaryDirectory() as tmp:
++    exe = Path(tmp) / 'reuse_foveation'
++    subprocess.run(['g++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1', '-no-pie',
++                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-x', 'c++', '-', '-o', exe],
++                   input=source, text=True, check=True)
++    subprocess.run([exe], check=True)
+diff --git a/tests/lemmylevni2/shader_prep.py b/tests/lemmylevni2/shader_prep.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a25e57dde59953820397bdd996effc0689b1ac1d
+--- /dev/null
++++ b/tests/lemmylevni2/shader_prep.py
+@@ -0,0 +1,112 @@
++"""ASD 31: validate Present's actual compose branches. Windows additionally requires an x64 MSVC prompt."""
++from hashlib import sha256
++from pathlib import Path
++import os
++import re
++import subprocess
++import tempfile
++
++AMD = Path(__file__).resolve().parents[2] / 'OptiScaler/dlssnr/amd'
++TEXT = (AMD / 'PresentExperimental.h').read_text(encoding='utf-8')
++# Literal bytes at cb39d4c801a19bc795b47617f9671749160bd39e, excluding the trailing NUL (strlen).
++STAGES = [
++    ('shader', 'ComposeCS', 'pd.CS', 'Final-image compose', 'cs_5_0',
++     'c3ac8360b70d4b0d778a35be09814e2b3070b44e8ffa53277719baee0829ffec'),
++    ('vs', 'BgraVS', 'pso.VS', 'Final-image VS', 'vs_5_0',
++     '5a42c7a085f9041f28b4715add2d4778a9e1b6605e3a99c5c77c13f33c7cc6f4'),
++    ('ps', 'BgraPS', 'pso.PS', 'Final-image PS', 'ps_5_0',
++     'c08e8a11747a186a2ca965da6bc9b06780dda356c0db6fedf7819e0dfb29e0dd'),
++]
++
++
++def block(start, end):
++    at = TEXT.index(start)
++    return TEXT[at:TEXT.index(end, at)]
++
++
++# Keep the actual root signatures, PSO descriptions and the checked device calls in the WARP probe.
++cs = block('    Context(ID3D12Device* d, ID3D12CommandQueue* q)', '    ComPtr<ID3D12Resource> Texture(')
++cs = cs[cs.index('D3D12_DESCRIPTOR_RANGE ranges'):cs.rindex('    }')]
++bgra = block('    void ComposeBgra(', '            D3D12_DESCRIPTOR_HEAP_DESC heapDesc')
++bgra = bgra[bgra.index('D3D12_DESCRIPTOR_RANGE range'):]
++body = cs + bgra
++checks = []
++for var, symbol, field, name, target, expected in STAGES:
++    literal, = re.findall(r'const char\* ' + var + r' = ((?:"[^"\\\n]*"\s*)+);', body)
++    raw = ''.join(re.findall('"([^"]*)"', literal))
++    if sha256(raw.encode('ascii')).hexdigest() != expected:
++        raise RuntimeError('Present source changed: ' + symbol)
++    checks.append(f'compare({field}, "{raw}", "{name}", "{target}");')
++
++
++def portable():
++    for embed in (False, True):
++        args = ['g++', '-E', '-P', '-x', 'c++', '-']
++        if embed:
++            args.append('-DLEMMY_PRESENT_DXBC')
++        out = subprocess.check_output(args, input=body, text=True)
++        if out.count('D3DCompile(') != (0 if embed else 3):
++            raise RuntimeError('unexpected D3DCompile count for embedded=' + str(embed))
++        for var, symbol, field, name, target, _ in STAGES:
++            token = 'LemmyPresentDxbc::' + symbol
++            wanted = (field + ' = { ' + token + ', sizeof(' + token + ') };' if embed else
++                      f'D3DCompile({var}, strlen({var}), "{name}", nullptr, nullptr, "main", "{target}", 0, 0,')
++            if wanted not in ' '.join(out.split()):
++                raise RuntimeError('wrong shader selection: ' + symbol)
++    print('Present compose source checks passed: 3 pinned inputs, standalone 3 calls, embedded 0. No DXBC or GPU test.')
++
++
++PROBE = r"""
++#include <d3d12.h>
++#include <dxgi1_4.h>
++#include <d3dcompiler.h>
++#include <wrl/client.h>
++#include <cstdio>
++#include <cstring>
++#include <stdexcept>
++#include "ShaderPrepDxbc.h"
++using Microsoft::WRL::ComPtr;
++void Check(HRESULT hr) {
++    if (FAILED(hr)) { std::fprintf(stderr, "HRESULT %08x\n", unsigned(hr)); throw std::runtime_error("D3D"); }
++}
++void compare(D3D12_SHADER_BYTECODE got, const char* source, const char* name, const char* target) {
++    ComPtr<ID3DBlob> blob, errors;
++    Check(D3DCompile(source, strlen(source), name, nullptr, nullptr, "main", target, 0, 0, &blob, &errors));
++    if (got.BytecodeLength != blob->GetBufferSize() ||
++        std::memcmp(got.pShaderBytecode, blob->GetBufferPointer(), got.BytecodeLength))
++        throw std::runtime_error(name);
++    std::printf("Present %s: %zu identical DXBC bytes\n", name, got.BytecodeLength);
++}
++int main() {
++    ComPtr<IDXGIFactory4> factory;
++    ComPtr<IDXGIAdapter> adapter;
++    ComPtr<ID3D12Device> device;
++    Check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)));
++    Check(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)));
++    Check(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)));
++    ID3D12Device* d = device.Get();
++    ComPtr<ID3D12RootSignature> root, graphicsRoot;
++    ComPtr<ID3D12PipelineState> pipeline, graphicsPipeline;
++    // Any compile in the extracted production path fails the build.
++#define D3DCompile(...) PRESENT_MUST_NOT_COMPILE_ON_DEVICE
++@BODY@
++@CHECKS@
++    std::puts("Present WARP: compute and BGRA graphics PSOs created, no runtime source compilation in either path.");
++}
++"""
++
++
++def windows():
++    with tempfile.TemporaryDirectory() as folder:
++        root = Path(folder)
++        subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
++                        str(AMD / 'ShaderPrep.ps1'), '-OutputDirectory', folder], cwd=root, check=True)
++        code = PROBE.replace('@BODY@', body).replace('@CHECKS@', '\n'.join(checks))
++        (root / 'probe.cpp').write_text(code, encoding='utf-8')
++        subprocess.run(['cl.exe', '/nologo', '/EHsc', '/std:c++20', '/utf-8', '/DLEMMY_PRESENT_DXBC',
++                        'probe.cpp', 'd3d12.lib', 'dxgi.lib', 'd3dcompiler.lib'], cwd=root, check=True)
++        subprocess.run([str(root / 'probe.exe')], cwd=root, check=True)
++
++
++if __name__ == '__main__':
++    windows() if os.name == 'nt' else portable()
