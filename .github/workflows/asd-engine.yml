@@ -43,7 +43,7 @@ jobs:
         run: |
           g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all test_slots.cpp -o "$RUNNER_TEMP/slots"
           "$RUNNER_TEMP/slots"
-          for test in first budget large worker; do
+          for test in first budget large worker recurrence; do
             g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all "test_$test.cpp" -o "$RUNNER_TEMP/$test"
             "$RUNNER_TEMP/$test"
           done

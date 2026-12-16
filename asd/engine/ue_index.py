@@ -81,7 +81,7 @@ def _overlap(counter, archive, data, start, count, stages, early):
         counter['first_300'] += int(early)
 
 
-def _parse(data, candidates=None, archive=None):
+def _parse(data, candidates=None, archive=None, *, audit=None):
     _need(type(data) is bytes, 'bytes-required')
     if len(data) > MAX_BYTES:
         raise UnsupportedLayout('index-byte-budget')
@@ -89,7 +89,11 @@ def _parse(data, candidates=None, archive=None):
     _need(end >= _HEADER.size+_PREFIX.size+_ORDER.size, 'short-cache')
     magic, version, _, _, file_guid, toc, _ = _HEADER.unpack_from(data)
     _need(magic == 0x5049504543414348, 'cache-magic')
-    if version != 28:
+    # Two additional observed table layouts are allowed only for retrospective
+    # analysis. Neither runtime ranking nor the ordinary inventory accepts them.
+    if audit is not None:
+        _need(candidates is None and archive is None,'audit-only')
+    if version != 28 and not (audit is not None and version in (25,29)):
         raise UnsupportedLayout('cache-version')
     _need(_HEADER.size <= toc <= end-_PREFIX.size, 'toc-offset')
     _need(_END.unpack_from(data, end)[0] == 0x454F462D4D41524B, 'cache-eof')
@@ -140,6 +144,17 @@ def _parse(data, candidates=None, archive=None):
         if kind_id >= len(_KINDS):
             raise UnsupportedLayout('descriptor-type')
         kind = _KINDS[kind_id]
+        if audit is not None:
+            _need(kind in stages and stats_key in (0,key),'unsupported-audit-row')
+            _need((length==24 if kind_id==0 else length>=104) and 1<=refs<=5,
+                  'unsupported-audit-prefix')
+            # 20-byte compute ID or the five graphic slots in these samples.
+            # The remaining state is opaque. Do not treat it as a valid recipe.
+            prefix = {data[i:i+20] for i in range(at+4,at+(24 if kind_id==0 else 104),20)}
+            prefix.discard(bytes(20))
+            ids = {data[i:i+20] for i in range(start_references,start_references+20*refs,20)}
+            _need(len(ids)==refs and prefix==ids, 'descriptor-index-disagreement')
+            audit.append((first if _has_first(first,last,binds) else None,binds,ids))
         if archive is not None and kind in stages:
             early = stats_key in (0,key) and _has_first(first,last,binds) and first<=300
             _overlap(overlap[kind],archive,data,start_references,refs,stages[kind],early)

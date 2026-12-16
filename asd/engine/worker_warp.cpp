@@ -4,6 +4,8 @@
 #include "scene_warp.cpp"
 #undef main
 #include "worker.h"
+#include "recurrence.h"
+#include <bit>
 #include <optional>
 
 namespace {
@@ -12,17 +14,32 @@ constexpr unsigned Route[]={0,5,10,3,8,2};
 constexpr unsigned Requests=6;
 enum Arm { Direct, Spawn, Persistent };
 constexpr const char* Names[]={"direct","spawn","persistent"};
+constexpr unsigned Keys[]={0,5,10,3,8,2,4,1,9,7,11,6};
+constexpr unsigned Demand[][Requests]={{0,5,10,3,8,2},{4,1,9,7,11,6},{0,1,11,4,10,5}};
+constexpr unsigned Streams[][Regions]={
+    {},
+    {0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1},
+    {1,2,0,1,2,0,1,2,0,1,2,0,1,2,0,1},
+    {0,1,2,0,1,2,0,1,2,2,2,2,0,1,2,0},
+    {1,0,0,2,1,2,0,1,1,2,1,0,2,0,0,1}};
+constexpr const char* StreamNames[]={"same","flip","three","break","irregular"};
+constexpr unsigned FirstSet=[]{
+    unsigned mask=0;
+    for(auto k:Route) mask|=1u<<k;
+    return mask;
+}();
 
 // Each region gets new bytecode. The data dependent branch preserves expected
 // values on this tiny draw/dispatch, but differs off the tested pixel domain.
 // Compile before all timed arms. No device or PSO object crosses an arm.
 struct Catalog {
-    Blob blobs[Regions][Requests];
+    static constexpr unsigned Sources=8;
+    Blob blobs[Regions][Sources];
     Catalog() {
         for (unsigned r=0;r<Regions;++r) {
             const auto limit=std::to_string(64+r);
-            for (unsigned k=0;k<Requests;++k) {
-                Recipe recipe{Route[k]};
+            for (unsigned k=0;k<Sources;++k) {
+                Recipe recipe{k<4?k:k+4};
                 auto& entry=blobs[r][k];
                 if (recipe.compute())
                     entry=compile("RWByteAddressBuffer a:register(u0); [numthreads(1,1,1)]"
@@ -42,8 +59,8 @@ struct Catalog {
         }
     }
     void bind(Lab& lab,unsigned r) const {
-        for (unsigned k=0;k<Requests;++k) {
-            Recipe recipe{Route[k]};
+        for (unsigned k=0;k<Sources;++k) {
+            Recipe recipe{k<4?k:k+4};
             (recipe.compute()?lab.cs:lab.ps)[recipe.effect()]=blobs[r][k];
         }
     }
@@ -56,6 +73,7 @@ struct Totals {
     U64 process=0, worker=0, waiting=0, active=0, submit=0, elapsed=0;
     unsigned threads=0, hits=0, races=0, direct=0, pixels=0, values=0;
     bool counterError=false;
+    unsigned extra=0,starts=0;
     void print(unsigned round,Arm mode) const {
         std::printf("WORKER run=%u arm=%s n=%u threads=%u hits=%u races=%u direct=%u "
                     "pixels=%u values=%u pc=%llu wc=%llu active_cycles=%llu wait_cycles=%llu "
@@ -83,6 +101,7 @@ struct Batch {
     bool start;
     EngineLab::First<State,Count> pending;
     Stats bg;
+    unsigned plan=0,issued=0;
     Batch(Lab& state,Totals& record,bool first) : lab(state),totals(record),start(first) {}
     void operator()() {
         if (start) {
@@ -90,17 +109,22 @@ struct Batch {
             ++totals.threads;
         }
         const auto t=cycles(false);
-        for (unsigned id:Route) {
-            if (!pending.prepare(id,[&](unsigned i) { return lab.make(Recipe{i},bg); })) break;
+        for (unsigned id:Keys) {
+            if (!(plan&(1u<<id))) continue;
+            if (!pending.prepare(id,[&](unsigned i) {
+                issued|=1u<<i;
+                return lab.make(Recipe{i},bg);
+            })) break;
         }
         totals.active+=cycles(false)-t;
     }
 };
 
-Totals trial(const Catalog& shaders,Arm mode) {
+Totals trial(const Catalog& shaders,Arm mode,unsigned stream=0,bool adaptive=false) {
     Lab lab;
     Terrain terrain(1024);
     Totals out;
+    EngineLab::Recurrence recent;
     // Batch remains alive until after worker shutdown, also if the test throws.
     std::optional<Batch> batch;
     std::optional<EngineLab::Worker<Batch,Probe>> resident;
@@ -110,27 +134,30 @@ Totals trial(const Catalog& shaders,Arm mode) {
         shaders.bind(lab,r);
         check(lab.allocator->Reset());
         check(lab.list->Reset(lab.allocator.Get(),nullptr));
-        auto& task=batch.emplace(lab,out,mode==Spawn || !r);
+        auto& task=batch.emplace(lab,out,mode==Spawn || !resident);
         Stats front;
         std::array<State,Requests> live;
         std::exception_ptr failed;
         std::jthread once;
         unsigned mask=0, hits=0;
         const auto begin=Clock::now();
-        if (mode==Spawn) {
+        if (mode!=Direct && (!stream || recent.allowed()))
+            task.plan=adaptive?recent.predict(FirstSet):FirstSet;
+        if(task.plan) ++out.starts;
+        if (task.plan && mode==Spawn) {
             once=std::jthread([&] {
                 try { task(); }
                 catch (...) { failed=std::current_exception(); }
                 Probe{&out}.stopped();
             });
-        } else if (mode==Persistent) {
+        } else if (task.plan && mode==Persistent) {
             if (!resident) resident.emplace(Probe{&out});
             require(resident->post(task),"busy worker");
         }
         const auto mip=terrain.generate();
         task.pending.close();
         for (unsigned k=0;k<Requests;++k) {
-            const auto id=Route[k];
+            const auto id=Demand[Streams[stream][r]][k];
             auto ready=task.pending.take(id);
             if (ready) ++hits;
             else ready=lab.make(Recipe{id},front);
@@ -152,13 +179,22 @@ Totals trial(const Catalog& shaders,Arm mode) {
         out.values+=front.values;
         out.direct+=front.creates;
         out.hits+=hits;
-        out.races+=task.bg.creates-hits; // every scheduled ID was requested exactly once
+        const auto requested=static_cast<unsigned>(std::popcount(task.issued & mask));
+        require(requested>=hits && !(task.issued&~task.plan) &&
+                std::popcount(task.issued)==static_cast<int>(task.bg.creates),"plan accounting");
+        out.races+=requested-hits;
+        out.extra+=task.bg.creates-hits;
+        if(stream && mode!=Direct) {
+            if(task.plan) recent.end(task.bg.creates,hits,requested-hits);
+            recent.observe(mask);
+        }
         batch.reset();
     }
     resident.reset();
     out.elapsed=ns(start,Clock::now());
     out.process=cycles(true)-before;
-    require(!out.counterError && out.threads==(mode==Spawn?Regions:mode==Persistent?1u:0u) &&
+    require(!out.counterError && out.threads==(mode==Spawn?out.starts:mode==Persistent?1u:0u) &&
+            (stream || out.extra==out.races) &&
             out.hits+out.direct==Regions*Requests && out.waiting<=out.worker &&
             out.active<=out.worker,"thread accounting");
     return out;
@@ -176,6 +212,19 @@ int main() try {
     require(r==6,"balanced permutation count");
     std::printf("WORKER PASS adapter=WARP game=0 runs=%u regions=%u pso_per_region=%u "
                 "pixels=%u values=%u\n",r,Regions,Requests,3*r*Regions*4*W*H,3*r*Regions*2);
+    // Same code and input stream for all arms. One native device per arm.
+    constexpr unsigned sequence[][4]={{0,1,3,2},{1,2,0,3},{2,3,1,0},{3,0,2,1}};
+    constexpr Arm policy[]={Direct,Spawn,Persistent,Persistent};
+    constexpr const char* labels[]={"direct","spawn","fixed","cycle"};
+    for(unsigned stream=1;stream<=4;++stream) for(unsigned j=0;j<4;++j)
+        for(auto a:sequence[j]) {
+            auto t=trial(shaders,policy[a],stream,a==3);
+            std::printf("MIXED %s run=%u arm=%s starts=%u threads=%u hits=%u extra=%u races=%u "
+                        "pc=%llu wc=%llu submit_ns=%llu elapsed_ns=%llu\n",
+                        StreamNames[stream],j,labels[a],t.starts,t.threads,t.hits,t.extra,t.races,
+                        t.process,t.worker,t.submit,t.elapsed);
+        }
+    std::puts("MIXED PASS WARP trials=64 regions=1024 requests=6144 game=0");
     return 0;
 } catch (const std::exception& e) {
     std::printf("WORKER FAIL %s\n", e.what());
