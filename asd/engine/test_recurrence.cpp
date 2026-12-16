@@ -14,8 +14,15 @@ int main(){
     }
     history.observe(c);
     assert(history.predict(a)==0);
+    assert(history.predict(a,true)==a);
     history.observe(c);
     assert(history.predict(a)==c);
+    assert(history.predict(a,true)==c);
+    Recurrence fallback;
+    for(unsigned x: {b,c,b,c}) fallback.observe(x);
+    assert(fallback.predict(a,true)==b);
+    fallback.observe(a);
+    assert(fallback.predict(b,true)==b);
     for(unsigned p=2;p<=6;++p){
         Recurrence h;
         for(unsigned i=0;i<20000;++i){

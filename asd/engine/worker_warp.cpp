@@ -120,7 +120,34 @@ struct Batch {
     }
 };
 
-Totals trial(const Catalog& shaders,Arm mode,unsigned stream=0,bool adaptive=false) {
+using TestRoute=std::array<std::array<unsigned,Requests>,Regions>;
+// Unseen sets generated outside the timing interval. The same sequence is
+// replayed for all four strategies and read only after background admission.
+TestRoute unseen(unsigned seed,unsigned family) {
+    unsigned state=0xa5f16d49u+7919u*seed;
+    auto draw=[&] { state=1664525u*state+1013904223u; return state>>8; };
+    const unsigned period=2+seed%5;
+    TestRoute out{};
+    for(unsigned r=0;r<Regions;++r) {
+        if(r>=period && family!=2 && (!family || draw()%5)) {
+            out[r]=out[r%period];
+            continue;
+        }
+        unsigned g[]={0,1,2,3,4,5,6,7}, c[]={8,9,10,11};
+        for(unsigned i=0;i<4;++i) {
+            std::swap(g[i],g[i+draw()%(8-i)]);
+            out[r][i]=g[i];
+        }
+        for(unsigned i=0;i<2;++i) {
+            std::swap(c[i],c[i+draw()%(4-i)]);
+            out[r][4+i]=c[i];
+        }
+    }
+    return out;
+}
+
+Totals trial(const Catalog& shaders,Arm mode,unsigned stream=0,bool adaptive=false,
+             bool fallback=false,const TestRoute* unseenRoute=nullptr) {
     Lab lab;
     Terrain terrain(1024);
     Totals out;
@@ -142,7 +169,7 @@ Totals trial(const Catalog& shaders,Arm mode,unsigned stream=0,bool adaptive=fal
         unsigned mask=0, hits=0;
         const auto begin=Clock::now();
         if (mode!=Direct && (!stream || recent.allowed()))
-            task.plan=adaptive?recent.predict(FirstSet):FirstSet;
+            task.plan=adaptive?recent.predict(FirstSet,fallback):FirstSet;
         if(task.plan) ++out.starts;
         if (task.plan && mode==Spawn) {
             once=std::jthread([&] {
@@ -157,7 +184,7 @@ Totals trial(const Catalog& shaders,Arm mode,unsigned stream=0,bool adaptive=fal
         const auto mip=terrain.generate();
         task.pending.close();
         for (unsigned k=0;k<Requests;++k) {
-            const auto id=Demand[Streams[stream][r]][k];
+            const auto id=unseenRoute?(*unseenRoute)[r][k]:Demand[Streams[stream][r]][k];
             auto ready=task.pending.take(id);
             if (ready) ++hits;
             else ready=lab.make(Recipe{id},front);
@@ -225,6 +252,26 @@ int main() try {
                         t.process,t.worker,t.submit,t.elapsed);
         }
     std::puts("MIXED PASS WARP trials=64 regions=1024 requests=6144 game=0");
+    constexpr const char* versions[]={"direct","fixed","cycle","hybrid"};
+    constexpr const char* families[]={"regular","disrupted","random"};
+    // Eight seeds per family, each paired across all four strategies.
+    for(unsigned group=0;group<7;++group) {
+        const bool fresh=group>=4;
+        const unsigned stream=fresh?1:group+1;
+        const char* name=fresh?families[group-4]:StreamNames[stream];
+        for(unsigned j=0;j<(fresh?8u:4u);++j) {
+            const auto input=unseen(800+group*8+j,fresh?group-4:0u);
+            for(auto a:sequence[j%4]) {
+                const auto t=trial(shaders,a?Persistent:Direct,stream,a>=2,a==3,
+                                   fresh?&input:nullptr);
+                std::printf("COMPARE %s run=%u arm=%s starts=%u threads=%u hits=%u extra=%u races=%u "
+                            "pc=%llu wc=%llu submit_ns=%llu elapsed_ns=%llu\n",
+                            name,j,versions[a],t.starts,t.threads,t.hits,t.extra,t.races,
+                            t.process,t.worker,t.submit,t.elapsed);
+            }
+        }
+    }
+    std::puts("COMPARE PASS WARP trials=160 regions=2560 requests=15360 game=0");
     return 0;
 } catch (const std::exception& e) {
     std::printf("WORKER FAIL %s\n", e.what());

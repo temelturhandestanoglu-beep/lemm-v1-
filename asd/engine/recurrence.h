@@ -16,12 +16,12 @@ public:
         }
         h[n++]=completed;
     }
-    unsigned predict(unsigned cold) const noexcept {
+    unsigned predict(unsigned cold,bool fallback=false) const noexcept {
         if(n<2) return cold;
         for(unsigned p=1;p<=n/2;++p)
             if(std::equal(h.begin()+n-p,h.begin()+n,h.begin()+n-2*p))
                 return h[n-p];
-        return h[n-1]&h[n-2]&(n>=3?h[n-3]:~0u);
+        return fallback?cold:(h[n-1]&h[n-2]&(n>=3?h[n-3]:~0u));
     }
     bool allowed() noexcept {
         if(!skip) return true;
