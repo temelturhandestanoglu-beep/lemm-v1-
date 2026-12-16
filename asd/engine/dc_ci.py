@@ -16,6 +16,7 @@ from urllib.request import build_opener
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE),str(HERE.parent)]
 import dc_plan as dc
+import dc_start
 import amd_install as amd
 from cache_audit import NoRedirect
 from compare import ids,rows
@@ -114,6 +115,8 @@ def produce(work):
     native(work,'verify',True)
     vs.write_bytes(saved)
     print('DC_MATCH full=8/8 solid=4/4 wire=4/4 unique=7 rejected=5')
+    (work/'startup.batch').write_bytes(packet(solid))
+    dc_start.run(work)
     return pins,solid,wire,reference
 
 

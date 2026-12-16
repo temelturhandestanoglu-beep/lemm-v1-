@@ -9,6 +9,7 @@
 #include <d3dcompiler.h>
 #include <dxgi1_4.h>
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <string_view>
 #include <utility>
@@ -73,7 +74,7 @@ Batch loadBatch(const char* path,UINT count) {
     return result;
 }
 
-enum class Mode { Shaders, Reference, Inventory, Verify };
+enum class Mode { Shaders, Reference, Inventory, Verify, Direct, Bytecode };
 
 // The upstream fragment depends on just two device methods. The reference
 // always forwards both. The inventory pass records descriptors without a
@@ -101,7 +102,8 @@ struct Adapter {
             signature.assign(p,p+size);
         }
         require(size==signature.size() && !std::memcmp(data,signature.data(),size),"root changed");
-        if(mode==Mode::Reference) return device->CreateRootSignature(node,data,size,iid,out);
+        if(mode==Mode::Reference || mode==Mode::Direct || mode==Mode::Bytecode)
+            return device->CreateRootSignature(node,data,size,iid,out);
         if(mode==Mode::Verify) return shared->QueryInterface(iid,out);
         *out=nullptr;
         return S_OK;
@@ -110,6 +112,12 @@ struct Adapter {
         require(desc && out && !signature.empty(),"state arguments");
         *out=nullptr;
         if(mode==Mode::Shaders) return S_OK;
+        // These two timing arms issue the application's four API calls without
+        // instrumenting the descriptor encoder on the critical path.
+        if(mode==Mode::Direct || mode==Mode::Bytecode) {
+            ++created;
+            return device->CreateGraphicsPipelineState(desc,iid,out);
+        }
         asd_gc::Encoder encoder;
         encoder.encode(*desc,signature);
         if(mode==Mode::Verify) {
@@ -130,9 +138,11 @@ struct Adapter {
         for(const auto& row:records) ready.try_emplace(row);
         require(ready.size()==Unique,"unexpected descriptor count");
     }
-    void prepare() {
-        require(records==loadBatch("ref.batch",Calls),"reference mismatch");
-        auto inputs=loadBatch("ready.batch",Unique);
+    void prepare(bool startup=false) {
+        const UINT goal=startup?4:Unique;
+        if(!startup) require(records==loadBatch("ref.batch",Calls),"reference mismatch");
+        auto inputs=loadBatch(startup?"startup.batch":"ready.batch",goal);
+        require(ready.size()==goal,"wrong active scope");
         // Compare full permutations, not just cardinalities or shader hashes.
         std::sort(inputs.begin(),inputs.end());
         auto current=ready.begin();
@@ -140,7 +150,7 @@ struct Adapter {
             require(current!=ready.end() && current->first==row,"unknown or repeated descriptor");
             ++current;
         }
-        warp();
+        if(!device) warp();
         check(device->CreateRootSignature(0,signature.data(),signature.size(),IID_PPV_ARGS(&shared)),
               "prepared root");
         for(auto& entry:ready) {
@@ -155,7 +165,7 @@ struct Adapter {
                     ++created;
                 },false);
         }
-        require(created==Unique,"incomplete preparation");
+        require(created==goal,"incomplete preparation");
         mode=Mode::Verify;
     }
 };
@@ -173,7 +183,8 @@ struct D3D12Renderer {
     HRESULT D3DCompileFromFile(LPCWSTR path,const D3D_SHADER_MACRO* macros,ID3DInclude* includes,
                                LPCSTR entry,LPCSTR profile,UINT flags,UINT secondary,
                                ID3DBlob** output,ID3DBlob** errors) {
-        if(device_->mode==Mode::Shaders || device_->mode==Mode::Reference) {
+        if(device_->mode==Mode::Shaders || device_->mode==Mode::Reference ||
+           device_->mode==Mode::Direct) {
             ++compiled;
             return ::D3DCompileFromFile(path,macros,includes,entry,profile,flags,secondary,output,errors);
         }
@@ -196,7 +207,7 @@ struct D3D12Renderer {
             require(bool(input.read(static_cast<char*>(value->GetBufferPointer()),length)),
                     "staged read failed");
         }
-        if(device_->mode==Mode::Verify) ++reused;
+        if(device_->mode==Mode::Verify || device_->mode==Mode::Bytecode) ++reused;
         return value.CopyTo(output);
     }
     ComPtr<ID3DBlob> compileShader(const std::filesystem::path&,const char*,const char*);
@@ -234,11 +245,47 @@ struct D3D12Renderer {
     }
 }
 #undef DIRECTCRAFT_SHADER_DIR
+
+// Fresh WARP device per process. Exclude device startup and readback in all
+// arms. Include file loading, validation and early device work in prep_ns.
+int startup(std::string_view arg) {
+    using Clock=std::chrono::steady_clock;
+    Adapter bridge{Mode::Direct};
+    D3D12Renderer renderer{&bridge};
+    bridge.warp();
+    const auto begin=Clock::now();
+    if(arg!="direct") {
+        bridge.mode=Mode::Inventory;
+        renderer.createPipeline();
+        require(bridge.records.size()==4 && renderer.programs.size()==3,"normal startup only");
+        if(arg=="states") {
+            for(const auto& row:bridge.records) bridge.ready.try_emplace(row);
+            bridge.prepare(true);
+        } else {
+            require(bridge.records==loadBatch("startup.batch",4),"bytecode snapshot");
+            bridge.mode=Mode::Bytecode;
+        }
+    }
+    const auto early=bridge.created;
+    const auto call=arg=="direct"?begin:Clock::now();
+    renderer.createPipeline();
+    const auto end=Clock::now();
+    require(renderer.rootSignature_ && renderer.pipelineState_ && renderer.outlinePipelineState_ &&
+            renderer.overlayPipelineState_ && renderer.packedPipelineState_ &&
+            renderer.compiled+renderer.reused==3 && bridge.created==4,"startup outputs");
+    check(bridge.device->GetDeviceRemovedReason(),"startup device removed");
+    std::printf("DC_START mode=%s prep_ns=%lld call_ns=%lld compiler=%u early=%u live=%u hits=%u\n",
+        arg.data(),std::chrono::duration_cast<std::chrono::nanoseconds>(call-begin).count(),
+        std::chrono::duration_cast<std::chrono::nanoseconds>(end-call).count(),
+        renderer.compiled,early,bridge.created-early,bridge.hits);
+    return 0;
+}
 } // namespace
 
 int main(int argc,char** argv) try {
     require(argc==2,"expected shaders, reference or verify");
     const std::string_view arg(argv[1]);
+    if(arg=="direct" || arg=="bytecode" || arg=="states") return startup(arg);
     Adapter bridge{Mode::Shaders};
     D3D12Renderer renderer{&bridge};
     if(arg=="shaders") {
