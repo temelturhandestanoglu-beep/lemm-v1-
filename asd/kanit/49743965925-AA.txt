@@ -1,0 +1,1002 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49743965925/job/153239033269
+dd15d9a8cbd05637cebf37ef6ae6c14d9a9e4c1b
+arastirma/asd · Windows CI · sample
+Seçili komut ve sonuç satırları. Zaman damgaları ve ANSI renkleri çıkarıldı.
+
+A0
+Version: 20261207.648
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Name : INTEL(R) XEON(R) PLATINUM 8573C
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+Windows-2025Server-10.0.26100-SP0 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(122): warning C4324: '`anonymous-namespace'::Stream::add::Item': structure was padded due to alignment specifier
+Microsoft (R) Incremental Linker Version 14.52.37029.0
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --adapters
+Available Adapters for replay by Index:
+0:
+	Description: Microsoft Basic Render Driver
+	D3D12 UserMode Driver:
+		D3D12 Supported: <Supported>
+		Version: <Not Found>
+		Name: <Not Found>
+		NameWow: <Not Found>
+		Compiler: <Not Found>
+		CompilerWow: <Not Found>
+	ABI Support:
+		Feature Supported: <Not Supported>
+
+call asd\build.cmd p4
+call asd\build.cmd z-ref
+python -u "$env:GITHUB_WORKSPACE\asd\phase23.py"
+Z MIT Copyright (c) 2015 Microsoft f07dd946f12850a735847a3eff51e1245a2327aa
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/LICENSE attempt 1
+Z source LICENSE bytes 1077 SHA256 cf248820bf1178370bb4f1670a59f8748d46bc96d0f64080cd631511c6046409
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/BlitPixelShader.hlsl attempt 1
+Z source BlitPixelShader.hlsl bytes 610 SHA256 7fdfad8b29a8c13309e487fd9dddaa82820dae5c8f213fbaf87d65dc817f8de8
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/BlurPixelShader.hlsl attempt 1
+Z source BlurPixelShader.hlsl bytes 1617 SHA256 d664927d2e452453d92d5cbcb27d68e3c216051bcde5f41beacbd1c3320a1596
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/D3D12PipelineStateCache.cpp attempt 1
+Z source D3D12PipelineStateCache.cpp bytes 27721 SHA256 75e064e60c0cb7b13898c550d51b114bcdf527140ccbddf07aa25a5166c59772
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/D3D12PipelineStateCache.h attempt 1
+Z source D3D12PipelineStateCache.h bytes 3502 SHA256 033e9fcaa95aa7142c14fa1a438386d1d91654be993a7f9a20a3bf9c0d1101d8
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/D3D12PipelineStateCache.vcxproj attempt 1
+Z source D3D12PipelineStateCache.vcxproj bytes 50453 SHA256 5d946b7809da7260d7b2e2faff2a02fc1b5eda5edeabd89e147a13ed94b9c0ba
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/DistortPixelShader.hlsl attempt 1
+Z source DistortPixelShader.hlsl bytes 966 SHA256 a0c52381991dd0fc9eabc56e135f9cdb6c7a3e7b9cd55e111b8ef7b72804162a
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/EdgeDetectPixelShader.hlsl attempt 1
+Z source EdgeDetectPixelShader.hlsl bytes 1710 SHA256 57c14a68961d2e8e74f670429803dc96775a44c5108251ce413b29c7c6262621
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/GrayScalePixelShader.hlsl attempt 1
+Z source GrayScalePixelShader.hlsl bytes 776 SHA256 a57df75f9963f79f8d402abbbcb0aee2e59353b7045f84675923717706e08ec6
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/InvertPixelShader.hlsl attempt 1
+Z source InvertPixelShader.hlsl bytes 659 SHA256 d695dca1eeb5a0616dea5d936a2a65d0d4243d1fd479aa7997b0a086ff3ca8d5
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/PSOLibrary.cpp attempt 1
+Z source PSOLibrary.cpp bytes 12994 SHA256 b55b73d1d4d6d5fe1cac9a538e78376601b4237e800c1c69e2408d7a67d8c107
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/PSOLibrary.h attempt 1
+Z source PSOLibrary.h bytes 8340 SHA256 f55dd1886afe149b2e831679925adf322c24be9d1bf8da27cc08b3fa35c7e390
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/PixelatePixelShader.hlsl attempt 1
+Z source PixelatePixelShader.hlsl bytes 724 SHA256 5c59af74c2081828073c4c7f85f891904739664ccaf2ee37c4ebc33b67ebb41a
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/QuadVertexShader.hlsl attempt 1
+Z source QuadVertexShader.hlsl bytes 838 SHA256 88a87f840169501aecb8085a6e048176387ed252ac85e9ed2d4571da617fe8e1
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/SimplePixelShader.hlsl attempt 1
+Z source SimplePixelShader.hlsl bytes 600 SHA256 1539c091dde419fbba6d0df6dfbc2367fd849125c902aa503540dafac81e62ca
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/SimpleVertexShader.hlsl attempt 1
+Z source SimpleVertexShader.hlsl bytes 839 SHA256 e9f911b53bb67f3a0b6921e46f96986353b87ac082708b6f1494eb0521b129f4
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/UberPixelShader.hlsl attempt 1
+Z source UberPixelShader.hlsl bytes 1933 SHA256 0a139d51def2f69c6b7c927b4cc5cc36012052c8f1003fa46ae612c13433abaf
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/WarpPixelShader.hlsl attempt 1
+Z source WarpPixelShader.hlsl bytes 749 SHA256 b0018c391bc98bdad6648b595ce41e5e84b11f951905fbe32350e467f5dbe253
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/WavePixelShader.hlsl attempt 1
+Z source WavePixelShader.hlsl bytes 821 SHA256 987189f9ce1b8107b8f87a4e0d3018efea844669cc5d0aa90f6870d603c048cd
+Z Windows SDK DXC C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe SHA256 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainBlit /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\BlitPixelShader.bin D:\a\_temp\asd\z-sample\BlitPixelShader.hlsl
+rc=0 seconds=5.1577 bytes=3828 sha256=a2b48eae3044695296d5fbb04032f16e8a6e0c45e4558da91c813984b4dcb1da
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainDistort /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\DistortPixelShader.bin D:\a\_temp\asd\z-sample\DistortPixelShader.hlsl
+rc=0 seconds=0.0320 bytes=4036 sha256=bc3bcd023634ac92e3d27ab13591dfb4f6e6e8ee0fb4b595f1d2d75d1e27dada
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainBlur /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\BlurPixelShader.bin D:\a\_temp\asd\z-sample\BlurPixelShader.hlsl
+rc=0 seconds=0.0306 bytes=4660 sha256=b3034893a4f9b7d279cbabbef1e4a78fe989ab6afb5a6efde1b0b24728f317c5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainEdge /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\EdgeDetectPixelShader.bin D:\a\_temp\asd\z-sample\EdgeDetectPixelShader.hlsl
+rc=0 seconds=0.0264 bytes=4676 sha256=dd98d452d6cbe919fc984cce6937693afe061dadc8e2ec2e1f527efac8217450
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainGray /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\GrayScalePixelShader.bin D:\a\_temp\asd\z-sample\GrayScalePixelShader.hlsl
+rc=0 seconds=0.0219 bytes=3944 sha256=f243d37612efcd71f3619a28302ac377ec5cf90cd15dc836ec682156af8712e8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainInvert /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\InvertPixelShader.bin D:\a\_temp\asd\z-sample\InvertPixelShader.hlsl
+rc=0 seconds=0.0215 bytes=3868 sha256=ac0cb4babc7c1279d12c14d9ec38acecbe67a86dbd6f91b6b1bcc952d44ffced
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainPixel /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\PixelatePixelShader.bin D:\a\_temp\asd\z-sample\PixelatePixelShader.hlsl
+rc=0 seconds=0.0217 bytes=3884 sha256=2df624c615148c84c91c9e62f44db0a6b5efdd21d53e5e641ec58fd1854f99b5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E mainQuad /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\QuadVertexShader.bin D:\a\_temp\asd\z-sample\QuadVertexShader.hlsl
+rc=0 seconds=0.0201 bytes=3112 sha256=23f74bf028d700080c5647458c31d360b3e23e3e712877d27ce785568bee1e75
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\SimplePixelShader.bin D:\a\_temp\asd\z-sample\SimplePixelShader.hlsl
+rc=0 seconds=0.0185 bytes=2960 sha256=1171843283ce0de4124e8247e2157db08cb40fb1e659950e03deb0de52e8ad1c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\SimpleVertexShader.bin D:\a\_temp\asd\z-sample\SimpleVertexShader.hlsl
+rc=0 seconds=0.0202 bytes=4032 sha256=fabf6cac5797bdd6b4ede8b5c7e4bbb0e822c17fc68ec6ad21bf347709e88f6d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainUber /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\UberPixelShader.bin D:\a\_temp\asd\z-sample\UberPixelShader.hlsl
+rc=0 seconds=0.0368 bytes=6748 sha256=af0e3f19e897cd44c0addb3e0c05e3761103a3b3df144cf810155e9fc93b1889
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainWarp /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\WarpPixelShader.bin D:\a\_temp\asd\z-sample\WarpPixelShader.hlsl
+rc=0 seconds=0.0227 bytes=3992 sha256=c9631ddad48906f8e7b30dc183dd1c049b9c4970bb8a4701ec0370d6372277a2
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainWave /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\WavePixelShader.bin D:\a\_temp\asd\z-sample\WavePixelShader.hlsl
+rc=0 seconds=0.0226 bytes=4024 sha256=cd6b9314ed40526746d41d790477e6828877e02d1ce77627832298e2cdeddc67
+Z source PASS files=19 VS=2 PS=11 distinct=13 SM=6.0
+$ D:\a\_temp\asd\z-tools\lab.exe root
+Z ROOT version=1.1 bytes=212 device=0
+rc=0 seconds=0.0377
+Z root SHA256 955bf1c3bc27f03062b58bec5b404fe7c15f3e135538cb3c072896a06fdea051
+Z SELECT programs=13 feasible_pairs=22 linked=11 negative=13 order=ok fixed_state=external root=external
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0223
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0888
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\f-empty.sodb
+rc=0 seconds=0.1034
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1044
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0369
+$ D:\a\_temp\asd\lab.exe f-ref f-empty.txt
+rc=0 seconds=0.1655
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1040
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0398
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0226
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db f-empty.sodb
+rc=0 seconds=0.0196
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity f-empty.sodb
+rc=0 seconds=0.0184
+FILE f-empty.sodb 430080 42073abac55615a11936ebd55754d14693852c5300ed88911f2d06ce16e10a76
+$ D:\a\_temp\asd\lab.exe inspect f-empty-read.sodb
+replay seen=2 read=2 created=2 failed=0
+rc=0 seconds=0.0356
+D WARP f-empty created=2 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 f-empty.sodb f-empty-RDNA4.psdb
+Create PSO: 2 (0 failed)
+rc=0 seconds=0.0865
+FILE f-empty-RDNA4.psdb 65536 4a3816d417e473ee05e532de66043b78d3ef15ca5572b2893b58ba48eeed7b50
+D BUILD f-empty RDNA4 in=2 keys=2 bytes=65536 seconds=0.0865
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 f-empty.sodb f-empty-RDNA3.psdb
+Create PSO: 2 (0 failed)
+rc=0 seconds=0.0869
+FILE f-empty-RDNA3.psdb 65536 b5ac8c36fb48aa4574e31a6aecc3cf59d73a157db9cc61c98de6760fee711b28
+D BUILD f-empty RDNA3 in=2 keys=2 bytes=65536 seconds=0.0869
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 f-empty.sodb f-empty-RDNA2.psdb
+Create PSO: 2 (0 failed)
+rc=0 seconds=0.0833
+FILE f-empty-RDNA2.psdb 65536 296329dcf782c05c36db29a1be0c198d3389ea0974246849f8339e5fbed18247
+D BUILD f-empty RDNA2 in=2 keys=2 bytes=65536 seconds=0.0833
+$ D:\a\_temp\asd\lab.exe d-import f-Z-profile.batch f-Z-profile.sodb
+rc=0 seconds=0.0454
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db f-Z-profile.sodb
+rc=0 seconds=0.0195
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity f-Z-profile.sodb
+rc=0 seconds=0.0190
+FILE f-Z-profile.sodb 495616 c099f2d62b19cc089541bb6a15dcdc55326129e308f90ad41b03ddc8fe1169fd
+$ D:\a\_temp\asd\lab.exe inspect f-Z-profile-read.sodb
+replay seen=11 read=11 created=11 failed=0
+rc=0 seconds=0.0512
+D WARP f-Z-profile created=11 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 f-Z-profile.sodb f-Z-profile-RDNA4.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1233
+FILE f-Z-profile-RDNA4.psdb 147456 4d0de83f683d683e1a5da8f2ea7e62c75adaeef73f52c359cda8facd4937f151
+D BUILD f-Z-profile RDNA4 in=11 keys=11 bytes=147456 seconds=0.1233
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 f-Z-profile.sodb f-Z-profile-RDNA3.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1344
+FILE f-Z-profile-RDNA3.psdb 155648 91549a1f7c26a7e11cbbece064a41cb91e39a43b7bd65794fc67c690b995f5ce
+D BUILD f-Z-profile RDNA3 in=11 keys=11 bytes=155648 seconds=0.1344
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 f-Z-profile.sodb f-Z-profile-RDNA2.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1308
+FILE f-Z-profile-RDNA2.psdb 167936 80baeec43ac29196b0ebc2b426895d3705f970c9a2ea26f548c07383653431b5
+D BUILD f-Z-profile RDNA2 in=11 keys=11 bytes=167936 seconds=0.1308
+$ D:\a\_temp\asd\lab.exe d-import f-Z-fp16.batch f-Z-fp16.sodb
+rc=0 seconds=0.0461
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db f-Z-fp16.sodb
+rc=0 seconds=0.0194
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity f-Z-fp16.sodb
+rc=0 seconds=0.0187
+FILE f-Z-fp16.sodb 495616 6abfc883c4cb58111402d92595157c209b0c79e73b51d55d076fe9ce2a16f83a
+$ D:\a\_temp\asd\lab.exe inspect f-Z-fp16-read.sodb
+replay seen=11 read=11 created=11 failed=0
+rc=0 seconds=0.0446
+D WARP f-Z-fp16 created=11 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 f-Z-fp16.sodb f-Z-fp16-RDNA4.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1170
+FILE f-Z-fp16-RDNA4.psdb 147456 b568974adb983a5a3deb42596dc60e11ba17601a2a860ad27e938c900b52aa21
+D BUILD f-Z-fp16 RDNA4 in=11 keys=11 bytes=147456 seconds=0.1170
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 f-Z-fp16.sodb f-Z-fp16-RDNA3.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1213
+FILE f-Z-fp16-RDNA3.psdb 159744 ae4d127786097d70fd6dbb26baf75c2664ff71f6d8bd0247c1955fa2f9e72e76
+D BUILD f-Z-fp16 RDNA3 in=11 keys=11 bytes=159744 seconds=0.1213
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 f-Z-fp16.sodb f-Z-fp16-RDNA2.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1352
+FILE f-Z-fp16-RDNA2.psdb 167936 9359c669fe1f8be444f188fca909c027080332abac8e96657d9fbc868a962b75
+D BUILD f-Z-fp16 RDNA2 in=11 keys=11 bytes=167936 seconds=0.1352
+Z SEALED 5832afb1f383d0276948290a3ea141ea47354b537ac4d87ab0a49e2db8a9d1bb
+Z HEADER matches=11 startup=2 optional=9 no_sample_executable=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0235
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0885
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\z-reference.sodb
+rc=0 seconds=0.1050
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1065
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0380
+$ D:\a\_temp\asd\z-tools\lab.exe reference
+rc=0 seconds=0.2466
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1042
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0402
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0223
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db z-reference.sodb
+rc=0 seconds=0.0193
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity z-reference.sodb
+rc=0 seconds=0.0191
+FILE z-reference.sodb 495616 673bb0c758f2cd83ded272792c8d9d65cac62e3ff598eb015b60fd17afe918a3
+$ D:\a\_temp\asd\lab.exe inspect z-reference-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0435
+D WARP z-reference created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 z-reference.sodb z-reference-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1265
+FILE z-reference-RDNA4.psdb 159744 406b7ad369da788900b966de5b009a63858eaf46d52f1e3de73e91c7644366a6
+D BUILD z-reference RDNA4 in=13 keys=13 bytes=159744 seconds=0.1265
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 z-reference.sodb z-reference-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1281
+FILE z-reference-RDNA3.psdb 167936 1cc99c2cd8e2b7902dd07900a9ba2fd7ed85912afeebe26d8afd0584c0552e9d
+D BUILD z-reference RDNA3 in=13 keys=13 bytes=167936 seconds=0.1281
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 z-reference.sodb z-reference-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1313
+FILE z-reference-RDNA2.psdb 180224 c8e02811dbf731e26462d2ae91cb260be0dfe441090f414ecf9dd7bda59613e7
+D BUILD z-reference RDNA2 in=13 keys=13 bytes=180224 seconds=0.1313
+Z COMPARE profile RDNA4 raw=11/11 stored=11/11 keys=11/11 values=22/22
+Z COMPARE profile RDNA3 raw=11/11 stored=11/11 keys=11/11 values=22/22
+Z COMPARE profile RDNA2 raw=11/11 stored=11/11 keys=11/11 values=22/22
+Z COMPARE fp16 RDNA4 raw=0/11 stored=0/11 keys=0/11 values=0/22
+Z COMPARE fp16 RDNA3 raw=0/11 stored=0/11 keys=0/11 values=0/22
+Z COMPARE fp16 RDNA2 raw=0/11 stored=0/11 keys=0/11 values=0/22
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0232
+Z PASS Microsoft MIT sample profile, independent native WARP calls, no game or timing
+python -u "$env:GITHUB_WORKSPACE\asd\phase24.py"
+AA PROFILE sources=19 blobs=13 roots=1 negatives=42 reordered=ok
+$ D:\a\_temp\asd\lab.exe d-import aa-2.batch aa-2.sodb
+rc=0 seconds=0.0515
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-2.sodb
+rc=0 seconds=0.0200
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-2.sodb
+rc=0 seconds=0.0189
+FILE aa-2.sodb 495616 32761fafb42bce5c8dce39cbe7833bb5a9662b49812ecdd2ccd31a9b099ad74f
+$ D:\a\_temp\asd\lab.exe inspect aa-2-read.sodb
+replay seen=22 read=22 created=22 failed=0
+rc=0 seconds=0.0526
+D WARP aa-2 created=22 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-2.sodb aa-2-RDNA4.psdb
+Create PSO: 22 (0 failed)
+rc=0 seconds=0.1352
+FILE aa-2-RDNA4.psdb 241664 16fb49cd1357d4933e73bf6aa1b9af7e9d4f9811f420575829e4aeb80f1185f1
+D BUILD aa-2 RDNA4 in=22 keys=22 bytes=241664 seconds=0.1352
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-2.sodb aa-2-RDNA3.psdb
+Create PSO: 22 (0 failed)
+rc=0 seconds=0.1359
+FILE aa-2-RDNA3.psdb 266240 4793198cabd28692e5d75a0704f0f545fd16961d875d52822ef04948d9a979b3
+D BUILD aa-2 RDNA3 in=22 keys=22 bytes=266240 seconds=0.1359
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-2.sodb aa-2-RDNA2.psdb
+Create PSO: 22 (0 failed)
+rc=0 seconds=0.1410
+FILE aa-2-RDNA2.psdb 286720 f2534361428e08fb70435ba321cf7a9a196ab36cb4f5860cdc57da34fc9b6f9d
+D BUILD aa-2 RDNA2 in=22 keys=22 bytes=286720 seconds=0.1410
+AA BUILD name=aa-2 rows=22 batch=185190 sha256=a16794ddcaff856029a697f7169ddcaff16fff304c41a677a9f1f957aeb4c40a writer_s=0.0526 with_validation_s=0.5820
+$ D:\a\_temp\asd\lab.exe d-import aa-4.batch aa-4.sodb
+rc=0 seconds=0.0609
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-4.sodb
+rc=0 seconds=0.0203
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-4.sodb
+rc=0 seconds=0.0193
+FILE aa-4.sodb 503808 9429e08e55191a6c82fe10325239faf55489c4963c9af7d7381ff4e6fe8771d9
+$ D:\a\_temp\asd\lab.exe inspect aa-4-read.sodb
+replay seen=44 read=44 created=44 failed=0
+rc=0 seconds=0.0662
+D WARP aa-4 created=44 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-4.sodb aa-4-RDNA4.psdb
+Create PSO: 44 (0 failed)
+rc=0 seconds=0.1438
+FILE aa-4-RDNA4.psdb 425984 082b8c19dbc458b30b1186ba50a9779812f979255bad8d7b0f5c0e2d1e55a36f
+D BUILD aa-4 RDNA4 in=44 keys=44 bytes=425984 seconds=0.1438
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-4.sodb aa-4-RDNA3.psdb
+Create PSO: 44 (0 failed)
+rc=0 seconds=0.1470
+FILE aa-4-RDNA3.psdb 475136 30d27572866ca4b99f09821a6aaae4c64afb3feef4bedca3ac43a8470002ab9d
+D BUILD aa-4 RDNA3 in=44 keys=44 bytes=475136 seconds=0.1470
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-4.sodb aa-4-RDNA2.psdb
+Create PSO: 44 (0 failed)
+rc=0 seconds=0.1559
+FILE aa-4-RDNA2.psdb 520192 096c83c32ce0ec8ef7fc7f3ad486aad981f45cab025be54694d8a0956a04548a
+D BUILD aa-4 RDNA2 in=44 keys=44 bytes=520192 seconds=0.1559
+AA BUILD name=aa-4 rows=44 batch=370376 sha256=fedb2e5c4f11c003e3e230dc466d85784cef68d122c226db2d0e25eeb454ff77 writer_s=0.0624 with_validation_s=0.6395
+$ D:\a\_temp\asd\lab.exe d-import aa-8.batch aa-8.sodb
+rc=0 seconds=0.0839
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-8.sodb
+rc=0 seconds=0.0200
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-8.sodb
+rc=0 seconds=0.0192
+FILE aa-8.sodb 512000 007b4046d95d3cd6b18580724b5887d4227fb082ab60702c4674915b2dc12086
+$ D:\a\_temp\asd\lab.exe inspect aa-8-read.sodb
+replay seen=88 read=88 created=88 failed=0
+rc=0 seconds=0.0963
+D WARP aa-8 created=88 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-8.sodb aa-8-RDNA4.psdb
+Create PSO: 88 (0 failed)
+rc=0 seconds=0.1751
+FILE aa-8-RDNA4.psdb 823296 a09ad8dd4a33dca79bbdc1f5014fc03e093813399191d1dd4d7d18a4feafcdf6
+D BUILD aa-8 RDNA4 in=88 keys=88 bytes=823296 seconds=0.1751
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-8.sodb aa-8-RDNA3.psdb
+Create PSO: 88 (0 failed)
+rc=0 seconds=0.1806
+FILE aa-8-RDNA3.psdb 888832 e9392ab023df9026e575dbf20b8678108ce1c152b9a9d10d28c54a472364bf67
+D BUILD aa-8 RDNA3 in=88 keys=88 bytes=888832 seconds=0.1806
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-8.sodb aa-8-RDNA2.psdb
+Create PSO: 88 (0 failed)
+rc=0 seconds=0.1909
+FILE aa-8-RDNA2.psdb 974848 ab843d48566b240faa4080a508478e5d14c653259d0572916d26ea453ea9a9d3
+D BUILD aa-8 RDNA2 in=88 keys=88 bytes=974848 seconds=0.1909
+AA BUILD name=aa-8 rows=88 batch=740748 sha256=e0ef35b718b18154a542e53995b8a175efbced0afe8b2e670785b1aa4508ebad writer_s=0.0866 with_validation_s=0.7980
+AA SEALED cdc6f24ca63886a5777da2571f4476b82740189f3dfb73f33b4eb73b104b02be
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0234
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0883
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref0.sodb
+rc=0 seconds=0.1037
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1027
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0372
+$ D:\a\_temp\asd\z-tools\lab.exe aa 0
+rc=0 seconds=0.0777
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1037
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0389
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0219
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref0.sodb
+rc=0 seconds=0.0187
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref0.sodb
+rc=0 seconds=0.0181
+FILE aa-ref0.sodb 495616 673bb0c758f2cd83ded272792c8d9d65cac62e3ff598eb015b60fd17afe918a3
+$ D:\a\_temp\asd\lab.exe inspect aa-ref0-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0434
+D WARP aa-ref0 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref0.sodb aa-ref0-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1205
+FILE aa-ref0-RDNA4.psdb 159744 539d0633d3ec71565b6dff4f3fd150477853a40594e0a825f4800cd80992cfaa
+D BUILD aa-ref0 RDNA4 in=13 keys=13 bytes=159744 seconds=0.1205
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref0.sodb aa-ref0-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1320
+FILE aa-ref0-RDNA3.psdb 172032 aa9e234a67fabe2c3223365b6c5406df5dd80cba3512173d248b6c1c76a364e6
+D BUILD aa-ref0 RDNA3 in=13 keys=13 bytes=172032 seconds=0.1320
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref0.sodb aa-ref0-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1336
+FILE aa-ref0-RDNA2.psdb 180224 4ade57421b5663be38d7c451ca7a808f9fbb7cba5109ef9ca87166a5c813035a
+D BUILD aa-ref0 RDNA2 in=13 keys=13 bytes=180224 seconds=0.1336
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0229
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0880
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref1.sodb
+rc=0 seconds=0.1028
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1020
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0400
+$ D:\a\_temp\asd\z-tools\lab.exe aa 1
+rc=0 seconds=0.0768
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1031
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0391
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0215
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref1.sodb
+rc=0 seconds=0.0189
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref1.sodb
+rc=0 seconds=0.0181
+FILE aa-ref1.sodb 495616 d402084c740f823a1fbd2e2def3a7482bb953462dc076997cbdc88fda01980b7
+$ D:\a\_temp\asd\lab.exe inspect aa-ref1-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0437
+D WARP aa-ref1 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref1.sodb aa-ref1-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1220
+FILE aa-ref1-RDNA4.psdb 163840 e856f550eaab69db419b009d4e1f3ac351ad88b5e20ebb5c531a74ac19680129
+D BUILD aa-ref1 RDNA4 in=13 keys=13 bytes=163840 seconds=0.1220
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref1.sodb aa-ref1-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1337
+FILE aa-ref1-RDNA3.psdb 167936 b41f8304809dc9dbe09f8b43213fd4db0e7f537f5bcffc3fd4a73e566bc77e08
+D BUILD aa-ref1 RDNA3 in=13 keys=13 bytes=167936 seconds=0.1337
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref1.sodb aa-ref1-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1295
+FILE aa-ref1-RDNA2.psdb 180224 b5e5ed93ef5fde681d50ec8c685f24aca1f1fb6d3d22527da52774284913cf96
+D BUILD aa-ref1 RDNA2 in=13 keys=13 bytes=180224 seconds=0.1295
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0230
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0887
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref2.sodb
+rc=0 seconds=0.1041
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1050
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0394
+$ D:\a\_temp\asd\z-tools\lab.exe aa 2
+rc=0 seconds=0.0772
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1033
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0389
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0217
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref2.sodb
+rc=0 seconds=0.0190
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref2.sodb
+rc=0 seconds=0.0184
+FILE aa-ref2.sodb 495616 75ce24c63ef1e18cc9496a76270475f7a7d8e50edbea2df75584e92c3ee2b1ae
+$ D:\a\_temp\asd\lab.exe inspect aa-ref2-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0564
+D WARP aa-ref2 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref2.sodb aa-ref2-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1384
+FILE aa-ref2-RDNA4.psdb 159744 8b3eed86c83f536e3605e4df274331319de31ca68a43e7a9bec60d7aeee8f44c
+D BUILD aa-ref2 RDNA4 in=13 keys=13 bytes=159744 seconds=0.1384
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref2.sodb aa-ref2-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1336
+FILE aa-ref2-RDNA3.psdb 167936 6dfc8a0b0f7cc4d7bc7a07837051e09e2d052f558487431bf6a6b3f7c298b5ef
+D BUILD aa-ref2 RDNA3 in=13 keys=13 bytes=167936 seconds=0.1336
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref2.sodb aa-ref2-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1354
+FILE aa-ref2-RDNA2.psdb 184320 7ef45352d01fb68bcb00232d930ec27b138f745349f46e97a66910080e8bc50a
+D BUILD aa-ref2 RDNA2 in=13 keys=13 bytes=184320 seconds=0.1354
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0233
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0873
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref3.sodb
+rc=0 seconds=0.1035
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1046
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0373
+$ D:\a\_temp\asd\z-tools\lab.exe aa 3
+rc=0 seconds=0.0738
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1044
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0400
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0216
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref3.sodb
+rc=0 seconds=0.0188
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref3.sodb
+rc=0 seconds=0.0185
+FILE aa-ref3.sodb 495616 1b9daeb1db2809fbe114f6145482c29e7de0bc91553980335904841c2a8a6f29
+$ D:\a\_temp\asd\lab.exe inspect aa-ref3-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0436
+D WARP aa-ref3 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref3.sodb aa-ref3-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1295
+FILE aa-ref3-RDNA4.psdb 159744 8b5a384feb7b5ff0276bec35a5c60253acabed22b200984b2068d1a0ce12d2f4
+D BUILD aa-ref3 RDNA4 in=13 keys=13 bytes=159744 seconds=0.1295
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref3.sodb aa-ref3-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1395
+FILE aa-ref3-RDNA3.psdb 167936 4fb896caa64c754e3571a8c3c2e51f24c0b7fb944a5d1d90134c05384303d303
+D BUILD aa-ref3 RDNA3 in=13 keys=13 bytes=167936 seconds=0.1395
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref3.sodb aa-ref3-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1361
+FILE aa-ref3-RDNA2.psdb 180224 6e2a5bda33b075f5dcfaff2ae2175877ac4fcd736bbb40ceefcdfc88c7e87e58
+D BUILD aa-ref3 RDNA2 in=13 keys=13 bytes=180224 seconds=0.1361
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0230
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0880
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref4.sodb
+rc=0 seconds=0.1035
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1084
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0373
+$ D:\a\_temp\asd\z-tools\lab.exe aa 4
+rc=0 seconds=0.0845
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1034
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0393
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0219
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref4.sodb
+rc=0 seconds=0.0191
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref4.sodb
+rc=0 seconds=0.0185
+FILE aa-ref4.sodb 495616 4734c5330b67c10b613d9850874fd3a95b4daa55fbe60fba023e9fe2287f695a
+$ D:\a\_temp\asd\lab.exe inspect aa-ref4-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0440
+D WARP aa-ref4 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref4.sodb aa-ref4-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1257
+FILE aa-ref4-RDNA4.psdb 159744 2d1e219219519d2c089a7040c3895a3e603922500da76adb38bff7a3a22a1d85
+D BUILD aa-ref4 RDNA4 in=13 keys=13 bytes=159744 seconds=0.1257
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref4.sodb aa-ref4-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1350
+FILE aa-ref4-RDNA3.psdb 163840 b23d12725dffe0b0bb695e1d6b2c3df74247d05278334ffeabe3e238f10571f8
+D BUILD aa-ref4 RDNA3 in=13 keys=13 bytes=163840 seconds=0.1350
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref4.sodb aa-ref4-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1304
+FILE aa-ref4-RDNA2.psdb 180224 785fc18be2e33f3202f1336b72e2b428b50204241dd9dc28fd2f0d03ab760922
+D BUILD aa-ref4 RDNA2 in=13 keys=13 bytes=180224 seconds=0.1304
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0235
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0882
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref5.sodb
+rc=0 seconds=0.1028
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1061
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0375
+$ D:\a\_temp\asd\z-tools\lab.exe aa 5
+rc=0 seconds=0.0746
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1032
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0392
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0214
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref5.sodb
+rc=0 seconds=0.0188
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref5.sodb
+rc=0 seconds=0.0182
+FILE aa-ref5.sodb 495616 5e35c19c4d86358565ee67dfaccc95276e5451ca86d7954a3b9fbc8d0a47f2b8
+$ D:\a\_temp\asd\lab.exe inspect aa-ref5-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0425
+D WARP aa-ref5 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref5.sodb aa-ref5-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1339
+FILE aa-ref5-RDNA4.psdb 163840 496695dd72132a0085b6eaf6a438d41f7e8c2dd63966d586df97e9e068f23d16
+D BUILD aa-ref5 RDNA4 in=13 keys=13 bytes=163840 seconds=0.1339
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref5.sodb aa-ref5-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1368
+FILE aa-ref5-RDNA3.psdb 167936 c2d8adf98f969d25fbba620673f99057f6813a076f5ff21fd6c7c3c87b431662
+D BUILD aa-ref5 RDNA3 in=13 keys=13 bytes=167936 seconds=0.1368
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref5.sodb aa-ref5-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1432
+FILE aa-ref5-RDNA2.psdb 180224 e5492c644817de8c9710240c750a46cf48fcef56e784b2b24f4ea381a3577431
+D BUILD aa-ref5 RDNA2 in=13 keys=13 bytes=180224 seconds=0.1432
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0228
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0889
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref6.sodb
+rc=0 seconds=0.1045
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1054
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0378
+$ D:\a\_temp\asd\z-tools\lab.exe aa 6
+rc=0 seconds=0.0763
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1027
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0390
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0220
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref6.sodb
+rc=0 seconds=0.0191
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref6.sodb
+rc=0 seconds=0.0184
+FILE aa-ref6.sodb 495616 a67d1a1f083d524f3a2681680401b076005ca14188f1b3b506e5b7ce90249b5d
+$ D:\a\_temp\asd\lab.exe inspect aa-ref6-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0436
+D WARP aa-ref6 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref6.sodb aa-ref6-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1264
+FILE aa-ref6-RDNA4.psdb 159744 77e25a44e5a49390de67e4bc2745a96c62aaae0f192e114dbe7598f1a735028a
+D BUILD aa-ref6 RDNA4 in=13 keys=13 bytes=159744 seconds=0.1264
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref6.sodb aa-ref6-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1274
+FILE aa-ref6-RDNA3.psdb 167936 7e64f3da45a0817dd546d72132ad111a5f745e3ebbc78de68671e421e2bcb77c
+D BUILD aa-ref6 RDNA3 in=13 keys=13 bytes=167936 seconds=0.1274
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref6.sodb aa-ref6-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1292
+FILE aa-ref6-RDNA2.psdb 180224 fce15353c5fccb98589681d3bc2284651e93659a85eed2ef22c525bd15741cba
+D BUILD aa-ref6 RDNA2 in=13 keys=13 bytes=180224 seconds=0.1292
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0241
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0891
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref7.sodb
+rc=0 seconds=0.1042
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1150
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0379
+$ D:\a\_temp\asd\z-tools\lab.exe aa 7
+rc=0 seconds=0.0755
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1035
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0389
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0215
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref7.sodb
+rc=0 seconds=0.0193
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref7.sodb
+rc=0 seconds=0.0180
+FILE aa-ref7.sodb 495616 cc0671b8589a8265ffed421de572653e69f092bdc54112d8a932227cea3d25e9
+$ D:\a\_temp\asd\lab.exe inspect aa-ref7-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0427
+D WARP aa-ref7 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref7.sodb aa-ref7-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1311
+FILE aa-ref7-RDNA4.psdb 159744 17856d7d5821d582c033222a97469c5f5be374daaf3424743624746a483e78ff
+D BUILD aa-ref7 RDNA4 in=13 keys=13 bytes=159744 seconds=0.1311
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref7.sodb aa-ref7-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1328
+FILE aa-ref7-RDNA3.psdb 167936 8520503b23f0427f020c9231efeb740b25ff00ca9709c6d07f055ca33e1d7708
+D BUILD aa-ref7 RDNA3 in=13 keys=13 bytes=167936 seconds=0.1328
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref7.sodb aa-ref7-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1350
+FILE aa-ref7-RDNA2.psdb 184320 e4a1d21f233fded2828c7db76d154bb973a39a9ad2ed182ff4b0ef936c5a070b
+D BUILD aa-ref7 RDNA2 in=13 keys=13 bytes=184320 seconds=0.1350
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0231
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0881
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref8.sodb
+rc=0 seconds=0.1043
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1065
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0373
+$ D:\a\_temp\asd\z-tools\lab.exe aa 8
+rc=0 seconds=0.0753
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1035
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0391
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0222
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref8.sodb
+rc=0 seconds=0.0190
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref8.sodb
+rc=0 seconds=0.0183
+FILE aa-ref8.sodb 495616 308a8d37d42662724ba368ad58bdbc4c277ea46bc06abfb6c91347fc6e2d1106
+$ D:\a\_temp\asd\lab.exe inspect aa-ref8-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0434
+D WARP aa-ref8 created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref8.sodb aa-ref8-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1288
+FILE aa-ref8-RDNA4.psdb 163840 f5bef352604c21b9344c81490d4d6b67b03fa1ab7a9146beb8ab3a2057e5676f
+D BUILD aa-ref8 RDNA4 in=13 keys=13 bytes=163840 seconds=0.1288
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref8.sodb aa-ref8-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1263
+FILE aa-ref8-RDNA3.psdb 167936 317907a0f1c58d29fa1d9551d65a612a7b7630c13d057ba9b2feffe1db870fe7
+D BUILD aa-ref8 RDNA3 in=13 keys=13 bytes=167936 seconds=0.1263
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref8.sodb aa-ref8-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1326
+FILE aa-ref8-RDNA2.psdb 180224 000e412bca73bfea68d3954e9257547c20b3f5a84ff5a024f9a105bc71765805
+D BUILD aa-ref8 RDNA2 in=13 keys=13 bytes=180224 seconds=0.1326
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0233
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0886
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref9.sodb
+rc=0 seconds=0.1038
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1090
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0368
+$ D:\a\_temp\asd\z-tools\lab.exe aa 9
+rc=0 seconds=0.1177
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1033
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0390
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0212
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref9.sodb
+rc=0 seconds=0.0184
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref9.sodb
+rc=0 seconds=0.0176
+FILE aa-ref9.sodb 479232 1d9bf6718a5cd498c80136cf5bd99ab7ed02896b33523486d400e106c3a5c4e0
+$ D:\a\_temp\asd\lab.exe inspect aa-ref9-read.sodb
+replay seen=50 read=50 created=50 failed=0
+rc=0 seconds=0.0629
+D WARP aa-ref9 created=50 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref9.sodb aa-ref9-RDNA4.psdb
+Create PSO: 50 (0 failed)
+rc=0 seconds=0.1311
+FILE aa-ref9-RDNA4.psdb 483328 0f045be131e4f5c3767f3a3d63a1315827da3d556541734364183a6ea758de61
+D BUILD aa-ref9 RDNA4 in=50 keys=50 bytes=483328 seconds=0.1311
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref9.sodb aa-ref9-RDNA3.psdb
+Create PSO: 50 (0 failed)
+rc=0 seconds=0.1354
+FILE aa-ref9-RDNA3.psdb 520192 8d40576a32f40efa3dbfb42d4305b381c11a3861e14fbdddb47608b94353c871
+D BUILD aa-ref9 RDNA3 in=50 keys=50 bytes=520192 seconds=0.1354
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref9.sodb aa-ref9-RDNA2.psdb
+Create PSO: 50 (0 failed)
+rc=0 seconds=0.1430
+FILE aa-ref9-RDNA2.psdb 565248 0b263fab724d4fa3ac6271a47c1e82ed0557caae388c487bf1eebeceec5fae80
+D BUILD aa-ref9 RDNA2 in=50 keys=50 bytes=565248 seconds=0.1430
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0229
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0883
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref10.sodb
+rc=0 seconds=0.1046
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1027
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0360
+$ D:\a\_temp\asd\z-tools\lab.exe aa 10
+rc=0 seconds=0.1265
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1030
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0384
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0210
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref10.sodb
+rc=0 seconds=0.0190
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref10.sodb
+rc=0 seconds=0.0202
+FILE aa-ref10.sodb 479232 ef582a8e2c6f924a849eadc9b008d3baf94190a2d14eb6f3928e02290c4e0505
+$ D:\a\_temp\asd\lab.exe inspect aa-ref10-read.sodb
+replay seen=50 read=50 created=50 failed=0
+rc=0 seconds=0.0721
+D WARP aa-ref10 created=50 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref10.sodb aa-ref10-RDNA4.psdb
+Create PSO: 50 (0 failed)
+rc=0 seconds=0.1489
+FILE aa-ref10-RDNA4.psdb 503808 641e08d9be6dd2a1fb215e0e27a7d0f4c45d81a8557656194cc6e2b948a2a521
+D BUILD aa-ref10 RDNA4 in=50 keys=50 bytes=503808 seconds=0.1489
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref10.sodb aa-ref10-RDNA3.psdb
+Create PSO: 50 (0 failed)
+rc=0 seconds=0.1522
+FILE aa-ref10-RDNA3.psdb 524288 ea4f23eebbae2a3f9b95b57cbc78c9f37a8a8181c1581b84b8716e2d03ce8427
+D BUILD aa-ref10 RDNA3 in=50 keys=50 bytes=524288 seconds=0.1522
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref10.sodb aa-ref10-RDNA2.psdb
+Create PSO: 50 (0 failed)
+rc=0 seconds=0.1600
+FILE aa-ref10-RDNA2.psdb 589824 49b90f9f9e9149b4075b36b8db91f8fc00c651e5427d71f645f24f31d54323f2
+D BUILD aa-ref10 RDNA2 in=50 keys=50 bytes=589824 seconds=0.1600
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0230
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0881
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref11.sodb
+rc=0 seconds=0.1046
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1039
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0363
+$ D:\a\_temp\asd\z-tools\lab.exe aa 11
+rc=0 seconds=0.0998
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1040
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0391
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0217
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref11.sodb
+rc=0 seconds=0.0189
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref11.sodb
+rc=0 seconds=0.0183
+FILE aa-ref11.sodb 466944 3de90e7c2c1fa60d001fe71baf0419ee9775eff42cf4a5245b8d6bfcf6082695
+$ D:\a\_temp\asd\lab.exe inspect aa-ref11-read.sodb
+replay seen=34 read=34 created=34 failed=0
+rc=0 seconds=0.0571
+D WARP aa-ref11 created=34 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref11.sodb aa-ref11-RDNA4.psdb
+Create PSO: 34 (0 failed)
+rc=0 seconds=0.1156
+FILE aa-ref11-RDNA4.psdb 344064 7ab6e91bcef69da4a896bf7728eee1d4307daeded73ceaa168cb4f6c5217a078
+D BUILD aa-ref11 RDNA4 in=34 keys=34 bytes=344064 seconds=0.1156
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref11.sodb aa-ref11-RDNA3.psdb
+Create PSO: 34 (0 failed)
+rc=0 seconds=0.1212
+FILE aa-ref11-RDNA3.psdb 360448 01e9fdf55d8d519b96b629d621ca20933d20b955a6e63b6dc603733d147e2062
+D BUILD aa-ref11 RDNA3 in=34 keys=34 bytes=360448 seconds=0.1212
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref11.sodb aa-ref11-RDNA2.psdb
+Create PSO: 34 (0 failed)
+rc=0 seconds=0.1306
+FILE aa-ref11-RDNA2.psdb 397312 f55ed6e430840a49dcffe29a95629514acadcd48c45825b26fb931757b417aa0
+D BUILD aa-ref11 RDNA2 in=34 keys=34 bytes=397312 seconds=0.1306
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0225
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0884
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\aa-ref12.sodb
+rc=0 seconds=0.1038
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1048
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0370
+$ D:\a\_temp\asd\z-tools\lab.exe aa 12
+rc=0 seconds=0.0949
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1055
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0393
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0219
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db aa-ref12.sodb
+rc=0 seconds=0.0185
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity aa-ref12.sodb
+rc=0 seconds=0.0182
+FILE aa-ref12.sodb 462848 0c93835c4103a49f092eea26a29976052e37b15d5455a5162b5fbf9b4d05153f
+$ D:\a\_temp\asd\lab.exe inspect aa-ref12-read.sodb
+replay seen=34 read=34 created=34 failed=0
+rc=0 seconds=0.0536
+D WARP aa-ref12 created=34 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 aa-ref12.sodb aa-ref12-RDNA4.psdb
+Create PSO: 34 (0 failed)
+rc=0 seconds=0.1117
+FILE aa-ref12-RDNA4.psdb 327680 3aabc23673a83536738dbf5484f37897b88eeecc469e844375feefc8ee6600d4
+D BUILD aa-ref12 RDNA4 in=34 keys=34 bytes=327680 seconds=0.1117
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 aa-ref12.sodb aa-ref12-RDNA3.psdb
+Create PSO: 34 (0 failed)
+rc=0 seconds=0.1153
+FILE aa-ref12-RDNA3.psdb 364544 5de674dd6631e1113eaeeed77e43c1bda3af2c5ad577ad547f79afd336595344
+D BUILD aa-ref12 RDNA3 in=34 keys=34 bytes=364544 seconds=0.1153
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 aa-ref12.sodb aa-ref12-RDNA2.psdb
+Create PSO: 34 (0 failed)
+rc=0 seconds=0.1281
+FILE aa-ref12-RDNA2.psdb 393216 f21b22dee831513b8251ff2639c8c51a6045e891276a3688ab3c36fb5dc49115
+D BUILD aa-ref12 RDNA2 in=34 keys=34 bytes=393216 seconds=0.1281
+AA GROUPS aa-2 RDNA4 total=22 matched=22
+AA MATCH aa-2 RDNA4 raw=22/88 groups=22 keys=22 aliases=0 values=44
+AA GROUPS aa-4 RDNA4 total=44 matched=44
+AA MATCH aa-4 RDNA4 raw=44/88 groups=44 keys=44 aliases=0 values=88
+AA GROUPS aa-8 RDNA4 total=88 matched=88
+AA MATCH aa-8 RDNA4 raw=88/88 groups=88 keys=88 aliases=0 values=176
+AA OUTSIDE srgb RDNA4 raw=0/11 keys=0/11 values=0/22
+AA GROUPS aa-2 RDNA3 total=22 matched=22
+AA MATCH aa-2 RDNA3 raw=22/88 groups=22 keys=22 aliases=0 values=44
+AA GROUPS aa-4 RDNA3 total=44 matched=44
+AA MATCH aa-4 RDNA3 raw=44/88 groups=44 keys=44 aliases=0 values=88
+AA GROUPS aa-8 RDNA3 total=88 matched=88
+AA MATCH aa-8 RDNA3 raw=88/88 groups=88 keys=88 aliases=0 values=176
+AA OUTSIDE srgb RDNA3 raw=0/11 keys=0/11 values=0/22
+AA GROUPS aa-2 RDNA2 total=22 matched=22
+AA MATCH aa-2 RDNA2 raw=22/88 groups=22 keys=22 aliases=0 values=44
+AA GROUPS aa-4 RDNA2 total=44 matched=44
+AA MATCH aa-4 RDNA2 raw=44/88 groups=44 keys=44 aliases=0 values=88
+AA GROUPS aa-8 RDNA2 total=88 matched=88
+AA MATCH aa-8 RDNA2 raw=88/88 groups=88 keys=88 aliases=0 values=176
+AA OUTSIDE srgb RDNA2 raw=0/11 keys=0/11 values=0/22
+AA SCOPE modes=8 pairs=11 full=88/88 excluded_srgb=0/11 per_descriptor_verified=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0232
+$ D:\a\_temp\asd\z-tools\lab.exe aa 13
+AA DRAW pairs=88 calls=176 mismatch=0
+rc=0 seconds=0.3356
+AA PIXELS scene=13 mode=0 fmt=28 samples=1 same=11/11 unique=10 equal=[(2, 5)] blit_vs_invert=different
+AA PIXELS scene=13 mode=1 fmt=10 samples=1 same=11/11 unique=10 equal=[(2, 5)] blit_vs_invert=different
+AA PIXELS scene=13 mode=2 fmt=24 samples=1 same=11/11 unique=10 equal=[(2, 5)] blit_vs_invert=different
+AA PIXELS scene=13 mode=3 fmt=87 samples=1 same=11/11 unique=10 equal=[(2, 5)] blit_vs_invert=different
+AA PIXELS scene=13 mode=4 fmt=28 samples=4 same=11/11 unique=10 equal=[(2, 5)] blit_vs_invert=different
+AA PIXELS scene=13 mode=5 fmt=10 samples=4 same=11/11 unique=10 equal=[(2, 5)] blit_vs_invert=different
+AA PIXELS scene=13 mode=6 fmt=24 samples=4 same=11/11 unique=10 equal=[(2, 5)] blit_vs_invert=different
+AA PIXELS scene=13 mode=7 fmt=87 samples=4 same=11/11 unique=10 equal=[(2, 5)] blit_vs_invert=different
+AA READBACK scene=13 dimensions=64x64 pairs=88 pixels=360448 compared_bytes=1802240 sha256=74b92507bd597e2af0810ae62b0c03ad3af7480663a89a62f3154bdb71254200
+$ D:\a\_temp\asd\z-tools\lab.exe aa 14
+AA DRAW pairs=88 calls=176 mismatch=0
+rc=0 seconds=0.3497
+AA PIXELS scene=14 mode=0 fmt=28 samples=1 same=11/11 unique=11 equal=[] blit_vs_invert=different
+AA PIXELS scene=14 mode=1 fmt=10 samples=1 same=11/11 unique=11 equal=[] blit_vs_invert=different
+AA PIXELS scene=14 mode=2 fmt=24 samples=1 same=11/11 unique=11 equal=[] blit_vs_invert=different
+AA PIXELS scene=14 mode=3 fmt=87 samples=1 same=11/11 unique=11 equal=[] blit_vs_invert=different
+AA PIXELS scene=14 mode=4 fmt=28 samples=4 same=11/11 unique=11 equal=[] blit_vs_invert=different
+AA PIXELS scene=14 mode=5 fmt=10 samples=4 same=11/11 unique=11 equal=[] blit_vs_invert=different
+AA PIXELS scene=14 mode=6 fmt=24 samples=4 same=11/11 unique=11 equal=[] blit_vs_invert=different
+AA PIXELS scene=14 mode=7 fmt=87 samples=4 same=11/11 unique=11 equal=[] blit_vs_invert=different
+AA READBACK scene=14 dimensions=64x64 pairs=88 pixels=360448 compared_bytes=1802240 sha256=4a8b57981e4e6ffd6d17995d732f1fdf6d9e72248b6d344b0a9d9d069b5c6934
+AA DISTINCT mode=0 two_scenes=11/11
+AA DISTINCT mode=1 two_scenes=11/11
+AA DISTINCT mode=2 two_scenes=11/11
+AA DISTINCT mode=3 two_scenes=11/11
+AA DISTINCT mode=4 two_scenes=11/11
+AA DISTINCT mode=5 two_scenes=11/11
+AA DISTINCT mode=6 two_scenes=11/11
+AA DISTINCT mode=7 two_scenes=11/11
+$ D:\a\_temp\asd\z-tools\lab.exe aa 14
+AA mismatch mode=0 effect=2 slot=8
+Z error AA readback mismatch
+rc=1 seconds=0.0539
+AA SWAP effects=2,5 first_same=1 second_different=1 rejected_at_first_changed_draw=1 restored=1
+AA PASS paired WARP pixels, SDK rows and offline AMD outputs. No hardware hit or timing.

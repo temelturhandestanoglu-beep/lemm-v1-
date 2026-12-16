@@ -110,6 +110,8 @@ Bu iki sentetik sürümde 16 çift korunuyor. Her çifte ait 16 ayarı önceden 
 
 Son çalışmada ana işin 53, Microsoft örneğinin 8 adımı başarılıydı. J, M, K4 ve K5 sonunda bekleyen temizlik işareti görülmedi. X ve Y için 8 turdaki 32 yöntem karşılaştırması dahil 48 sonuç satırı ilk başarıyla aynıydı. [Son kod](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/1a0838a6fee27f2a79a17e86f172547299819362/asd) yalnız araştırma dalında bulunuyor.
 
+**Sonraki doğrulama.** [24. aşamada](ASAMA-24.md) ana laboratuvar 19.52.37029 ve 19.52.37032 ile ayrı Windows koşularında başarıyla tamamlandı. Yukarıdaki yeni imaj belirsizliği giderildi.
+
 ## Çalıştırma ve karar
 
 [İş akışı](../.github/workflows/asd.yml) yalnız `arastirma/asd` dalında çalışır. X ve Y önceki laboratuvarın geçici dosyalarını kullanır. `windows-2025` üzerinde Windows Server 2025 yapı 26100, Intel Xeon Platinum 8573C, Microsoft Hyper-V Video, Microsoft Basic Render Driver, Python 3.12.10, .NET 10.0.404 ve DXC 10.0.26100.0 kullanıldı. Dış ikili paketlerin sürüm, lisans ve SHA-256 kayıtları [A0 bölümünde](RAPOR.md) yer alıyor. Agility SDK 1.621.0, RDNA 4 ve 3 için AMD 32.0.32029.2010, RDNA 2 için AMD 32.0.21045.29003 kullanıldı. [NOTICE](NOTICE) iki C# dosyasının sabitlenmiş Apache-2.0 kaynağını gösterir.

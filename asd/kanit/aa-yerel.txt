@@ -1,0 +1,101 @@
+AA · Yerel mantık ve geometri denetimleri · 16 Aralık 2026
+Bu iki hesap Windows, WARP veya AMD derleyicisi çalıştırmaz.
+İlki sembolik kimliklerle çalışır. İkincisi tek örnek, merkez koordinatları ve
+nokta örnekleme varsayımıyla komşu doku elemanına erişim için üst sınırı hesaplar.
+Gerçek görüntü karşılaştırması Windows günlüğündedir.
+
+cd asd && python -B - <<'PY'
+from collections import Counter
+from copy import deepcopy
+from itertools import product
+from random import Random
+from struct import unpack_from
+import phase24 as a
+
+for mode, layout in product(a.MODES, range(2)):
+    fmt, samples = mode
+    raw, b = a.variant((b'V', b'P', layout), b'R', mode)
+    assert raw.endswith(b) and len(b) == (685,688)[layout]
+    assert unpack_from('<I',b,len(b)-16) == (samples,)
+    assert unpack_from('<I',b,len(b)-52) == (fmt,)
+    assert b[480] == int(samples == 4)
+print('AA framing: 16/16 combinations')
+
+def fake(ids):
+    refs = []
+    for r in range(13):
+        mult = Counter(ids[k] for k in a.schedule(r))
+        payload = {(k, t, k*3+t) for k in mult for t in range(2)}
+        refs.append(({}, {'T':(set(mult),payload)}, {'T':mult}))
+    return refs
+
+def reject(refs):
+    try:
+        a.decode(refs, 'T')
+    except ValueError:
+        return
+    raise AssertionError('False acceptance')
+
+rng = Random(2401)
+rejected = 0
+for trial in range(1000):
+    # Key collisions within one effect are permitted. Different effects are not interchangeable.
+    n = 1+trial%8
+    plan = {(m,i):i*16+rng.randrange(n) for m,i in product(range(9), range(11))}
+    refs = fake(plan)
+    decoded = a.decode(refs,'T')
+    assert decoded == {k:v for k,v in plan.items() if k[0] < 8}
+    # Inject one cross-effect collision, one value change, and one excess group.
+    bad = dict(plan)
+    bad[0,1] = bad[0,0]
+    reject(fake(bad))
+    changed = deepcopy(refs[9])
+    refs[9][1]['T'][1].pop()
+    reject(refs)
+    refs[9] = changed
+    refs[9][2]['T'][plan[0,0]] += 1
+    reject(refs)
+    rejected += 3
+print('AA effect decoding: 1000/1000 exact reconstructions, rejected', rejected)
+print('All inputs symbolic. No D3D calls, no actual AMD payloads in this local test.')
+PY
+
+Çıktı
+
+AA framing: 16/16 combinations
+AA effect decoding: 1000/1000 exact reconstructions, rejected 3000
+All inputs symbolic. No D3D calls, no actual AMD payloads in this local test.
+
+
+Depo kökünden
+
+cd asd && python -B - <<'PY'
+from math import floor
+from itertools import product
+# Geometry and UV values from aa_draw.h; analytical center sampling only.
+for scene, uv in enumerate([((.06,.94),(.50,.06),(.94,.94)),
+                            ((.113,.947),(.351,.039),(.981,.663))]):
+    count = changed = 0
+    margin = 1
+    for x, y in product(range(64), repeat=2):
+        top = (60-(y+.5))/56
+        right = (x+.5-4)/56 - top*.5
+        left = 1-top-right
+        if min(left,top,right) < 0:
+            continue
+        count += 1
+        u,v = (sum(w*p[c] for w,p in zip((left,top,right),uv)) for c in range(2))
+        margin = min(margin, *(abs(64*q-round(64*q)) for q in (u,v)))
+        sample = lambda a,b:(floor(64*a),floor(64*b))
+        # A full local neighborhood is an upper bound on actual displaced texel accesses.
+        changed += any(sample(u+i,v+j) != sample(u,v)
+                       for i,j in product((-.001,0,.001),repeat=2))
+    print('scene',scene+1,'inside',count,'min_texel_margin',round(margin,7),
+          'step_texels',.064,'possible_neighbor_changes',changed)
+    assert count == 1568 and ((scene == 0 and not changed) or (scene == 1 and changed))
+PY
+
+Çıktı
+
+scene 1 inside 1568 min_texel_margin 0.3428571 step_texels 0.064 possible_neighbor_changes 0
+scene 2 inside 1568 min_texel_margin 0.0 step_texels 0.064 possible_neighbor_changes 382

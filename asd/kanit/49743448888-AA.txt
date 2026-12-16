@@ -1,0 +1,76 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49743448888/job/153237324453
+9cec70e2864a62fee2302539720ecc15094a76d5
+arastirma/asd · Windows CI · sample
+Seçili komut ve sonuç satırları. Zaman damgaları ve ANSI renkleri çıkarıldı.
+Version: 20261207.648
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Name : INTEL(R) XEON(R) PLATINUM 8573C
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+Windows-2025Server-10.0.26100-SP0 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+call asd\build.cmd p4
+call asd\build.cmd z-ref
+python -u "$env:GITHUB_WORKSPACE\asd\phase23.py"
+Z source PASS files=19 VS=2 PS=11 distinct=13 SM=6.0
+Z ROOT version=1.1 bytes=212 device=0
+Z root SHA256 955bf1c3bc27f03062b58bec5b404fe7c15f3e135538cb3c072896a06fdea051
+D BUILD f-Z-profile RDNA4 in=11 keys=11 bytes=147456 seconds=0.1245
+D BUILD f-Z-profile RDNA3 in=11 keys=11 bytes=155648 seconds=0.1288
+D BUILD f-Z-profile RDNA2 in=11 keys=11 bytes=167936 seconds=0.1325
+python -u "$env:GITHUB_WORKSPACE\asd\phase24.py"
+AA PROFILE sources=19 blobs=13 roots=1 negatives=42 reordered=ok
+FILE aa-2.sodb 495616 32761fafb42bce5c8dce39cbe7833bb5a9662b49812ecdd2ccd31a9b099ad74f
+D BUILD aa-2 RDNA4 in=22 keys=22 bytes=241664 seconds=0.1305
+D BUILD aa-2 RDNA3 in=22 keys=22 bytes=270336 seconds=0.1316
+D BUILD aa-2 RDNA2 in=22 keys=22 bytes=286720 seconds=0.1433
+AA BUILD name=aa-2 rows=22 batch=185190 sha256=a16794ddcaff856029a697f7169ddcaff16fff304c41a677a9f1f957aeb4c40a writer_s=0.0548 with_validation_s=0.5841
+FILE aa-4.sodb 503808 9429e08e55191a6c82fe10325239faf55489c4963c9af7d7381ff4e6fe8771d9
+D BUILD aa-4 RDNA4 in=44 keys=44 bytes=425984 seconds=0.1443
+D BUILD aa-4 RDNA3 in=44 keys=44 bytes=471040 seconds=0.1386
+D BUILD aa-4 RDNA2 in=44 keys=44 bytes=520192 seconds=0.1576
+AA BUILD name=aa-4 rows=44 batch=370376 sha256=fedb2e5c4f11c003e3e230dc466d85784cef68d122c226db2d0e25eeb454ff77 writer_s=0.0620 with_validation_s=0.6356
+FILE aa-8.sodb 512000 007b4046d95d3cd6b18580724b5887d4227fb082ab60702c4674915b2dc12086
+D BUILD aa-8 RDNA4 in=88 keys=88 bytes=819200 seconds=0.1715
+D BUILD aa-8 RDNA3 in=88 keys=88 bytes=897024 seconds=0.1757
+D BUILD aa-8 RDNA2 in=88 keys=88 bytes=978944 seconds=0.1887
+AA BUILD name=aa-8 rows=88 batch=740748 sha256=e0ef35b718b18154a542e53995b8a175efbced0afe8b2e670785b1aa4508ebad writer_s=0.0812 with_validation_s=0.7822
+AA SEALED e10d1dab6ed59d646274be7f5649de4211d3b8459f2fa44284522d84d4496948
+AA GROUPS aa-2 RDNA4 total=22 matched=22
+AA MATCH aa-2 RDNA4 raw=22/88 groups=22 keys=22 aliases=0 values=44
+AA GROUPS aa-4 RDNA4 total=44 matched=44
+AA MATCH aa-4 RDNA4 raw=44/88 groups=44 keys=44 aliases=0 values=88
+AA GROUPS aa-8 RDNA4 total=88 matched=88
+AA MATCH aa-8 RDNA4 raw=88/88 groups=88 keys=88 aliases=0 values=176
+AA OUTSIDE srgb RDNA4 raw=0/11 keys=0/11 values=0/22
+AA GROUPS aa-2 RDNA3 total=22 matched=22
+AA MATCH aa-2 RDNA3 raw=22/88 groups=22 keys=22 aliases=0 values=44
+AA GROUPS aa-4 RDNA3 total=44 matched=44
+AA MATCH aa-4 RDNA3 raw=44/88 groups=44 keys=44 aliases=0 values=88
+AA GROUPS aa-8 RDNA3 total=88 matched=88
+AA MATCH aa-8 RDNA3 raw=88/88 groups=88 keys=88 aliases=0 values=176
+AA OUTSIDE srgb RDNA3 raw=0/11 keys=0/11 values=0/22
+AA GROUPS aa-2 RDNA2 total=22 matched=22
+AA MATCH aa-2 RDNA2 raw=22/88 groups=22 keys=22 aliases=0 values=44
+AA GROUPS aa-4 RDNA2 total=44 matched=44
+AA MATCH aa-4 RDNA2 raw=44/88 groups=44 keys=44 aliases=0 values=88
+AA GROUPS aa-8 RDNA2 total=88 matched=88
+AA MATCH aa-8 RDNA2 raw=88/88 groups=88 keys=88 aliases=0 values=176
+AA OUTSIDE srgb RDNA2 raw=0/11 keys=0/11 values=0/22
+AA SCOPE modes=8 pairs=11 full=88/88 excluded_srgb=0/11 per_descriptor_verified=1
+AA DRAW pairs=88 calls=176 mismatch=0
+AA PIXELS mode=0 fmt=28 samples=1 same=11/11 unique=10 blit_vs_invert=different
+AA PIXELS mode=1 fmt=10 samples=1 same=11/11 unique=10 blit_vs_invert=different
+AA PIXELS mode=2 fmt=24 samples=1 same=11/11 unique=10 blit_vs_invert=different
+AA PIXELS mode=3 fmt=87 samples=1 same=11/11 unique=10 blit_vs_invert=different
+AA PIXELS mode=4 fmt=28 samples=4 same=11/11 unique=10 blit_vs_invert=different
+AA PIXELS mode=5 fmt=10 samples=4 same=11/11 unique=10 blit_vs_invert=different
+AA PIXELS mode=6 fmt=24 samples=4 same=11/11 unique=10 blit_vs_invert=different
+AA PIXELS mode=7 fmt=87 samples=4 same=11/11 unique=10 blit_vs_invert=different
+AA READBACK dimensions=64x64 pairs=88 pixels=360448 compared_bytes=1802240 sha256=74b92507bd597e2af0810ae62b0c03ad3af7480663a89a62f3154bdb71254200
+AA PASS paired WARP pixels, SDK rows and offline AMD outputs. No hardware hit or timing.
