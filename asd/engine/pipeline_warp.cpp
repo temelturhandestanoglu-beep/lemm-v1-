@@ -10,6 +10,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
+#include <io.h>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -52,7 +54,7 @@ struct Recipe {
 };
 struct Stats {
     unsigned creates = 0, loads = 0, stores = 0, hits = 0, pixels = 0, values = 0;
-    long long ns = 0;
+    long long ns = 0, first = 0;
 };
 
 struct Lab {
@@ -270,16 +272,19 @@ struct Lab {
                 issue(r, live[k]);
             }
             verify(s);
-            if (!round) require(s.hits == 0,"unexpected first pass hit");
+            if (!round) {
+                require(s.hits == 0,"unexpected first pass hit");
+                s.first = s.ns;
+            }
         }
         require(s.pixels == rounds*8*W*H && s.values == rounds*4, "incomplete output");
-        std::printf("PSO %s requests=%u creates=%u retained=%u stores=%u loads=%u pixels=%u values=%u lookup_ns=%lld\n",
-                    name, rounds*Count, s.creates, s.hits, s.stores, s.loads, s.pixels, s.values, s.ns);
+        std::printf("PSO %s requests=%u creates=%u retained=%u stores=%u loads=%u pixels=%u values=%u first_ns=%lld lookup_ns=%lld\n",
+                    name, rounds*Count, s.creates, s.hits, s.stores, s.loads, s.pixels, s.values, s.first, s.ns);
         return s;
     }
 
     // Single producer. Don't issue concurrent loads for the same PSO.
-    void library() {
+    void library(bool exportOnly=false, bool restoreOnly=false) {
         D3D12_FEATURE_DATA_SHADER_CACHE feature{};
         HRESULT hr = d->CheckFeatureSupport(D3D12_FEATURE_SHADER_CACHE,&feature,sizeof(feature));
         std::printf("PSO WARP shader_cache_hr=0x%08x flags=0x%x\n", unsigned(hr), unsigned(feature.SupportFlags));
@@ -288,24 +293,43 @@ struct Lab {
             return;
         }
         check(hr);
-        // In-memory round trip only. Keep backing bytes alive until after library release.
+        // The CI harness can pass its own bytes between isolated processes over a pipe.
+        // No external files. Storage must remain alive until after library release.
         std::vector<unsigned char> storage;
         ComPtr<ID3D12PipelineLibrary> lib;
-        check(d->CreatePipelineLibrary(nullptr, 0, IID_PPV_ARGS(&lib)));
         auto key = [](Recipe r) { return L"fixture_1_" + std::to_wstring(r.id); };
-        auto initial = run("library_seed", 1, [&](Recipe r, Stats& stats) {
-            auto state = make(r,stats);
-            check(lib->StorePipeline(key(r).c_str(),state.Get()));
-            ++stats.stores;
-            return state;
-        });
-        require(initial.stores == Count, "store");
-        auto size = lib->GetSerializedSize();
-        require(size && size < 64*1024*1024, "library size");
-        storage.resize(size);
-        check(lib->Serialize(storage.data(),size));
-        lib.Reset();
-        check(d->CreatePipelineLibrary(storage.data(),size,IID_PPV_ARGS(&lib)));
+        if (!restoreOnly) {
+            check(d->CreatePipelineLibrary(nullptr, 0, IID_PPV_ARGS(&lib)));
+            auto initial = run("library_seed", 1, [&](Recipe r, Stats& stats) {
+                auto state = make(r,stats);
+                check(lib->StorePipeline(key(r).c_str(),state.Get()));
+                ++stats.stores;
+                return state;
+            });
+            require(initial.stores == Count, "store");
+            auto size = lib->GetSerializedSize();
+            require(size && size < 8*1024*1024, "library size");
+            storage.resize(size);
+            check(lib->Serialize(storage.data(),size));
+            lib.Reset();
+            if (exportOnly) {
+                require(std::fflush(stdout) == 0, "flush header");
+                require(_setmode(_fileno(stdout), _O_BINARY) != -1, "binary output");
+                std::printf("WARP_DATA %zu\n", size);
+                require(std::fwrite(storage.data(),1,size,stdout)==size, "pipe write");
+                return;
+            }
+        } else {
+            require(_setmode(_fileno(stdin), _O_BINARY) != -1, "binary input");
+            unsigned length = 0;
+            require(std::fread(&length,4,1,stdin)==1 && length && length<8*1024*1024, "pipe size");
+            storage.resize(length);
+            require(std::fread(storage.data(),1,length,stdin)==length && std::fgetc(stdin)==EOF, "pipe read");
+        }
+        const auto t = Clock::now();
+        check(d->CreatePipelineLibrary(storage.data(),storage.size(),IID_PPV_ARGS(&lib)));
+        const auto init = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-t).count();
+        std::printf("PSO library_init_ns=%lld\n", static_cast<long long>(init));
         auto load = [&](Recipe r, Recipe name, State& pso) {
             if (r.compute()) {
                 auto c = compute(r);
@@ -321,6 +345,7 @@ struct Lab {
             return state;
         });
         require(restored.loads == Rounds*Count && !restored.creates, "reload");
+        if (restoreOnly) return;
         // Simulate a stale name. Change only the render target or compute shader.
         auto stale = run("library_stale", 1, [&](Recipe r, Stats& stats) {
             State state;
@@ -330,14 +355,23 @@ struct Lab {
             return make(r,stats);
         });
         require(stale.creates == Count, "fallback");
-        std::printf("PSO LIBRARY PASS serialized=%zu stale_refused=%u\n", size, stale.creates);
+        std::printf("PSO LIBRARY PASS serialized=%zu stale_refused=%u\n", storage.size(), stale.creates);
     }
 };
 
-int main() try {
+int main(int argc, char** argv) try {
+    const std::string mode = argc == 2 ? argv[1] : "";
+    require(argc == 1 || (argc == 2 && (mode=="seed" || mode=="restore" || mode=="direct" || mode=="hold")), "bad mode");
     Lab lab;
-    auto reference = lab.run("direct", Rounds, [&](Recipe r, Stats& s) { return lab.make(r,s); });
-    require(reference.creates == Rounds*Count, "baseline");
+    if (mode=="seed" || mode=="restore") {
+        lab.library(mode=="seed",mode=="restore");
+        return 0;
+    }
+    if (mode != "hold") {
+        auto reference = lab.run("direct", Rounds, [&](Recipe r, Stats& s) { return lab.make(r,s); });
+        require(reference.creates == Rounds*Count, "baseline");
+        if (mode=="direct") return 0;
+    }
     auto trial = [&]<size_t N>(const char* name) {
         EngineLab::Slots<Recipe,State,N> cache;
         auto s = lab.run(name, Rounds, [&](Recipe r, Stats& stats) {
@@ -348,8 +382,9 @@ int main() try {
         require(s.hits == N*(Rounds-1) && s.creates+s.hits == Rounds*Count, "cache counts");
         cache.reset();
     };
-    trial.operator()<4>("slots4");
+    if (mode.empty()) trial.operator()<4>("slots4");
     trial.operator()<12>("slots12");
+    if (mode=="hold") return 0;
     lab.library();
     std::puts("PSO PASS adapter=WARP hardware=0 game=0");
     return 0;

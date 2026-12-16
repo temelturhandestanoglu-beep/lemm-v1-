@@ -7,6 +7,7 @@ labels are hints. Even matching IDs cannot authenticate a build or prove hits.
 Use with an idle installation. Never pass this report to a cache loader.
 """
 from collections import Counter
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,8 @@ import sys
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ue_index
 import ue28
 from v_source import link, stamp
 from z_select import _parts
@@ -100,8 +103,9 @@ def _files(content, folders):
 
 
 class Budget:
-    def __init__(self):
+    def __init__(self, detail=False):
         self.used = self.compute = self.table = self.rows = self.payload = 0
+        self.detail = detail
 
 
 class Reader:
@@ -242,6 +246,19 @@ def _cache(r, item):
     _, _, game, platform, guid, at, gc = h.unpack(r.read(0, h.size))
     require(h.size <= at <= r.size-end.size-toc.size, 'toc-offset')
     require(end.unpack(r.read(r.size-end.size, end.size))[0] == 0x454F462D4D41524B, 'cache-eof')
+    if r.budget.detail:
+        # Separate opt-in metadata pass. Never feed an index to the PSO decoder,
+        # compiler or driver. Track distinct files with the same recorded name.
+        if r.size > MAX_CACHE:
+            raise Unsupported('cache-size-budget')
+        raw = r.read(0, r.size)
+        try:
+            index = ue_index.inspect_index(raw)
+        except ue_index.UnsupportedLayout as exc:
+            raise Unsupported(str(exc)) from exc
+        item.update(status='index-only', game_version=game, platform=platform,
+                    sha256=sha256(raw).hexdigest(), index=index)
+        return []
     marker, shared, order, count = toc.unpack(r.read(at, toc.size))
     require(marker == 0x544F435354415232, 'toc-marker')
     item.update(game_version=game, platform=platform, sort_order=order)
@@ -302,10 +319,10 @@ def _inspect(path, before, item, budget):
     return result
 
 
-def scan(content: Path) -> dict:
+def scan(content: Path, *, detail=False) -> dict:
     """Summarize named local files. Any link or detected mutation blocks the scan."""
     content = Path(content)
-    budget = Budget()
+    budget = Budget(detail)
     report = dict(schema=1, scope='loose-files-only', build_verified=False,
                   graphics_ready=False, cache_active=False)
     try:
@@ -342,8 +359,8 @@ def scan(content: Path) -> dict:
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        raise SystemExit('usage: python -I -B ue_inputs.py <absolute-Content-directory>')
-    result = scan(Path(sys.argv[1]))
+    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ['--index']):
+        raise SystemExit('usage: python -I -B ue_inputs.py <absolute-Content-directory> [--index]')
+    result = scan(Path(sys.argv[1]), detail=len(sys.argv)==3)
     print(json.dumps(result, sort_keys=True))
     raise SystemExit(2 if result['status'] == 'blocked' else 0)
