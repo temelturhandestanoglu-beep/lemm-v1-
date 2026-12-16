@@ -54,14 +54,14 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     struct CountChange
     {
         int confirmed = 1;
-        bool rejected = false;
         double retryAtMs[8] {}; // 2X..8X, plus a shared slot for larger SDK limits
     } _countChange;
     std::atomic<bool> _countNeedsReinit { false };
 
     void BeginCountSession(int initial, bool reset)
     {
-        if (reset || _countChange.rejected || _countNeedsReinit)
+        // Reuse a known count only if the new swapchain actually starts at that count.
+        if (reset || _framesToInterpolate != initial)
             _framesToInterpolate = -1;
         _countChange = { initial };
         _countNeedsReinit = false;

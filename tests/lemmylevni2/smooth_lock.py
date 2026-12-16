@@ -13,8 +13,8 @@ COUNT_EDITS = {
         (789, 792, 789, 789), (798, 798, 795, 797),  # first init
         (931, 934, 930, 930), (940, 940, 936, 938),  # second init
         (979, 979, 977, 980), (1034, 1035, 1035, 1036),  # activation guards
-        (1280, 1298, 1281, 1329), (1310, 1310, 1341, 1343),  # setter and fatal exit
-        (2069, 2069, 2102, 2106),  # no UI tags on a failed swapchain
+        (1280, 1298, 1281, 1327), (1310, 1310, 1339, 1341),  # setter and fatal exit
+        (2069, 2069, 2100, 2104),  # no UI tags on a failed swapchain
     ]),
 }
 PROVIDER_REMOVAL = {
@@ -27,8 +27,8 @@ PROVIDER_REMOVAL = {
 APPROVED = {
     **PROVIDER_REMOVAL,
     "tools/dx9-x86/host.cpp": "2798a3d1fab492a296450583b603e3a154140388",
-    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "a9271edf39eb2388cfaba5f22dbfdffc689620fa",
-    "OptiScaler/framegen/xefg/XeFG_Dx12.h": "a76ee2e1b66e10f39819ef928ed82d98f826a805",
+    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "21174292fef3325554e562ba66ca1c1bd7791d7b",
+    "OptiScaler/framegen/xefg/XeFG_Dx12.h": "57cc87e2a896305c1132b19d06330c9877cb92c5",
 
     "OptiScaler/dlssnr/amd/F5Flow.h": "ea1dd27a0da6a74503130233a449d55c34e21ee5",
     "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h": "8bbe7cc2e5d2246ab24f898fef091e47e4d4727a",

@@ -1294,7 +1294,6 @@ bool XeFG_Dx12::Dispatch()
                 {
                     LOG_INFO("Interpolation count changed {} -> {}", _framesToInterpolate, targetCount);
                     _framesToInterpolate = _countChange.confirmed = targetCount;
-                    _countChange.rejected = false;
                     retryAt = 0.0;
                     if (!dynamicChange)
                         state.WAR_xefgRequestFGToggle = true;
@@ -1318,7 +1317,6 @@ bool XeFG_Dx12::Dispatch()
                         LOG_ERROR("XeFG refused count {} ({}), keeping {}", targetCount, (int) intResult,
                                   _countChange.confirmed);
                     _framesToInterpolate = _countChange.confirmed;
-                    _countChange.rejected = true;
                     retryAt = Util::MillisecondsNow() + 1000.0;
                 }
             }

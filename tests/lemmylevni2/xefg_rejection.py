@@ -209,6 +209,27 @@ int main() {
         f.Activate();
         assert(f.SetResource(&ui) && f.frame(1,true,0,true) && applied==1 && calls==2);
     }
+    int recreations = 0, wrongCount = 0, missed = 0, redundant = 0;
+    for (bool nr : {false,true}) for (int oldMax=1;oldMax<=7;++oldMax) for (int first=1;first<=oldMax;++first)
+    for (int newMax=1;newMax<=7;++newMax) for (int target=1;target<=newMax;++target) {
+        for (int rc : {0,-4,2,-6}) for (bool dyn : {false,true}) for (bool priorRejection : {false,true}) {
+            Feature f;
+            assert(f.init(oldMax,!nr));
+            if (priorRejection && oldMax>1) assert(f.frame(first==1?2:1,true,-4,true));
+            assert(f.frame(first,dyn,0,dyn));
+            f.Deactivate();
+            assert(f.init(newMax,nr));
+            f.Activate();
+            calls = disables = 0;
+            bool ok = f.frame(target,dyn,rc,dyn);
+            ++recreations;
+            wrongCount += f.GetInterpolatedFrameCount()!=unsigned(applied);
+            missed += (!rc && applied!=target) || (rc==-6 && target!=newMax && ok);
+            if (!nr && first==newMax && first==target) redundant += calls || disables;
+        }
+    }
+    std::fprintf(stderr,"recreated=%d mismatches=%d missed=%d redundant=%d\n",recreations,wrongCount,missed,redundant);
+    assert(recreations==25088 && !wrongCount && !missed && !redundant);
     std::mt19937 rng(2110);
     Feature f;
     assert(f.init(7));
