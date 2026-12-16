@@ -3,7 +3,7 @@
 # (SAOG0721/Magpie@3841698, scripts/Generate-FidelityFXOpticalFlowShaders.ps1, GPLv3), so the flow is
 # compiled exactly as the reference build compiles it: cs_6_2, FP32, wave64 and 16-bit as aliases.
 # -Spirv: the same sources as SPIR-V for the Vulkan backend (OpenFG_VkGuides), with the Vulkan SDK's dxc, plus the
-# guide shaders of the D3D12 final image (densify taken from PresentExperimental.h) in opti_vk_guides_spirv.h.
+# guide shaders of the D3D12 final image (densify taken from PresentShaders212.h) in opti_vk_guides_spirv.h.
 
 param(
     [Parameter(Mandatory = $true)]
@@ -66,7 +66,7 @@ function Get-Sha256([string]$path) {
 # Hash the generator (including its compiler options), SDK includes, and the
 # actual compiler/runtime. Timestamps alone miss restored or switched SDKs.
 $inputs = @($PSCommandPath, $DxcPath)
-$guides = Join-Path $PSScriptRoot '..\OptiScaler\dlssnr\amd\PresentExperimental.h'
+$guides = Join-Path $PSScriptRoot '..\OptiScaler\dlssnr\amd\PresentShaders212.h'
 if ($Spirv) { $inputs += $guides }
 foreach ($dll in @('dxcompiler.dll', 'dxil.dll')) {
     $path = Join-Path (Split-Path $DxcPath) $dll
@@ -362,12 +362,12 @@ typedef struct ${symbol}_PermutationInfo {
 }
 
 if ($Spirv) {
-    # The final image's guide shaders as Vulkan compute: densify exactly as PresentExperimental.h has it, its root
+    # The final image's guide shaders as Vulkan compute: densify exactly as PresentShaders212.h has it, its root
     # constants as push constants; flowInput is the D3D12 compose shader's copy into RGBA8.
     $source = [System.IO.File]::ReadAllText($guides)
-    $densify = [regex]::Match($source, 'const char\* shader = R"\((Texture2D<int2>[\s\S]*?)\)";').Groups[1].Value
+    $densify = [regex]::Match($source, 'inline constexpr char PresentDensify\[\]\s*=\s*R"\((Texture2D<int2>[\s\S]*?)\)";').Groups[1].Value
     $cbuffer = 'cbuffer C:register(b0){uint w,h,useDepth,hold;}'
-    if (-not $densify.Contains($cbuffer)) { throw 'Optical Flow densify shader not found in PresentExperimental.h' }
+    if (-not $densify.Contains($cbuffer)) { throw 'Optical Flow densify shader not found in PresentShaders212.h' }
     $densify = 'struct C{uint w,h,useDepth,hold;};[[vk::push_constant]] C c;' + "`n" +
         $densify.Replace($cbuffer, "`n" + '#define w c.w' + "`n" + '#define h c.h' + "`n" + '#define useDepth c.useDepth' +
             "`n" + '#define hold c.hold' + "`n").Replace('RWTexture2D<float2> dst', '[[vk::image_format("rg16f")]] RWTexture2D<float2> dst')

@@ -84,3 +84,10 @@ for name, body in zip(['PresentCompose','PresentDensify','PresentVS','PresentPS'
     assert 'LemmyGuardDxbc::'+name in present
 assert present.count('LemmyGuardDxbc::PresentVS')==4
 print('All 6 Present stages unchanged, 5 distinct programs now embedded')
+# The Vulkan generator must find exactly the same source as the embedded DXBC compiler.
+vk=(root/'tools/gen_ffx_opticalflow.ps1').read_text(encoding='utf-8-sig')
+guides=re.search(r"\$guides = Join-Path \$PSScriptRoot '([^']+)'",vk)[1]
+source=(root/'tools'/guides.replace('\\','/')).read_text()
+pattern=re.search(r"\$densify = \[regex\]::Match\(\$source, '([^']+)'\)",vk)[1]
+assert re.findall(pattern,source)==[original[1][3:-2]], 'Vulkan generator missed or changed the densify program'
+print('Vulkan generator uses the identical Optical Flow densify source')
