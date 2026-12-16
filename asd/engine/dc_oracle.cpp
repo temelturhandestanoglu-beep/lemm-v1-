@@ -5,6 +5,7 @@
 #define NOMINMAX
 #endif
 #include "../records.h"
+#include "dc_draw.h"
 #include <d3dcompiler.h>
 #include <dxgi1_4.h>
 #include <algorithm>
@@ -164,15 +165,61 @@ struct D3D12Renderer {
     bool wireframe_=false;
     ComPtr<ID3D12RootSignature> rootSignature_;
     State outlinePipelineState_,overlayPipelineState_,pipelineState_,packedPipelineState_;
+    std::map<std::string,ComPtr<ID3DBlob>> programs;
+    UINT compiled=0,reused=0;
+    // Test-only member lookup inside the two isolated source methods. Preserve
+    // the normal compiler in both the baseline and offline producer. Inventory
+    // reads the three staged binaries before any device or PSO is created.
+    HRESULT D3DCompileFromFile(LPCWSTR path,const D3D_SHADER_MACRO* macros,ID3DInclude* includes,
+                               LPCSTR entry,LPCSTR profile,UINT flags,UINT secondary,
+                               ID3DBlob** output,ID3DBlob** errors) {
+        if(device_->mode==Mode::Shaders || device_->mode==Mode::Reference) {
+            ++compiled;
+            return ::D3DCompileFromFile(path,macros,includes,entry,profile,flags,secondary,output,errors);
+        }
+        const std::string_view name(entry);
+        const char* file=name=="VSMain"?"vs.bin":name=="VSMainPacked"?"packed.bin":
+                         name=="PSMain"?"ps.bin":nullptr;
+        require(file && !macros && includes==D3D_COMPILE_STANDARD_FILE_INCLUDE &&
+                flags==D3DCOMPILE_ENABLE_STRICTNESS && !secondary &&
+                std::string_view(profile)==(name=="PSMain"?"ps_5_0":"vs_5_0") &&
+                std::filesystem::path(path)==std::filesystem::path(".")/"voxel.hlsl",
+                "unexpected shader request");
+        auto& value=programs[entry];
+        if(!value) {
+            require(device_->mode==Mode::Inventory,"shader missing at use");
+            std::ifstream input(file,std::ios::binary|std::ios::ate);
+            const std::streamoff length=input.tellg();
+            require(length>0 && length<=(1<<20),"invalid staged size");
+            check(D3DCreateBlob(static_cast<size_t>(length),&value),"shader blob");
+            input.seekg(0);
+            require(bool(input.read(static_cast<char*>(value->GetBufferPointer()),length)),
+                    "staged read failed");
+        }
+        if(device_->mode==Mode::Verify) ++reused;
+        return value.CopyTo(output);
+    }
     ComPtr<ID3DBlob> compileShader(const std::filesystem::path&,const char*,const char*);
     void createPipeline();
     void requests() {
+        Buffer pixels;
         for(bool wire:{false,true}) {
             wireframe_=wire;
             createPipeline();
-            if(device_->mode!=Mode::Inventory)
+            if(device_->mode!=Mode::Inventory) {
                 require(rootSignature_ && outlinePipelineState_ && overlayPipelineState_ &&
                         pipelineState_ && packedPipelineState_,"missing runtime state");
+                for(auto* pso:{outlinePipelineState_.Get(),overlayPipelineState_.Get(),
+                               pipelineState_.Get(),packedPipelineState_.Get()}) {
+                    auto frame=dc_draw::draw(device_->device.Get(),rootSignature_.Get(),pso,
+                                             static_cast<UINT>(pixels.size()/dc_draw::Bytes));
+                    pixels.insert(pixels.end(),frame.begin(),frame.end());
+                }
+            }
+        }
+        if(device_->mode!=Mode::Inventory) {
+            require(pixels.size()==Calls*dc_draw::Bytes,"pixel count");
+            save(device_->mode==Mode::Verify?"verify.rgba":"reference.rgba",pixels);
         }
     }
 };
@@ -196,7 +243,8 @@ int main(int argc,char** argv) try {
     D3D12Renderer renderer{&bridge};
     if(arg=="shaders") {
         renderer.createPipeline();
-        require(!bridge.device && bridge.records.empty() && !bridge.created,"unexpected device");
+        require(!bridge.device && bridge.records.empty() && !bridge.created &&
+                renderer.compiled==3,"unexpected producer");
         std::puts("DC_NATIVE mode=shaders programs=3 roots=1 device=0 created=0");
         return 0;
     }
@@ -216,8 +264,9 @@ int main(int argc,char** argv) try {
         require(bridge.hits==Calls && bridge.created==Unique,"incomplete handoff");
     }
     check(bridge.device->GetDeviceRemovedReason(),"WARP removed");
-    std::printf("DC_NATIVE mode=%s requests=%u unique=%u created=%u hits=%u adapter=WARP game=0\n",
-                argv[1],Calls,Unique,bridge.created,bridge.hits);
+    std::printf("DC_NATIVE mode=%s requests=%u unique=%u created=%u hits=%u compiled=%u reused=%u "
+                "adapter=WARP game=0\n",argv[1],Calls,Unique,bridge.created,bridge.hits,
+                renderer.compiled,renderer.reused);
     return 0;
 } catch(const std::exception& error) {
     std::fprintf(stderr,"DC_NATIVE FAIL %s\n",error.what());

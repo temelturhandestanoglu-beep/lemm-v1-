@@ -8,6 +8,15 @@ from struct import pack, unpack_from
 
 REV = '4f1d9773811a6d8c8444c89c54867cf52fec0f43'
 BUILD = sha256(('duclam2011dz/DirectCraftPP@'+REV+'/sm5/strict/v1').encode()).digest()
+# Independent values sealed before WARP in Windows job 153570404035. Roles in
+# order: serialized root, conventional VS, packed VS, PS. Unknown builds fail.
+PINS = tuple(bytes.fromhex(h) for h in (
+    '099d9aeb2a3a38b4c2ae153de234f24cd6451ee5a31f69abf817d91864bf5201',
+    '063f6c00471d900734675e24fafa06e833fbb32108978ae5565c482edf81c953',
+    '2d060046077799cbbd60f691688de381201421a18da238889644e3daa63187b2',
+    '8d05c0db6c9cc1e0e8ef17342e7f964b40e6fa7b4c7ce3e2b48fb848dc0e2180',
+))
+BATCH = 'b22d049166cbb1a02688344ccadf7b11788bfae533fa826cb752ba8aecb9ac5d'
 FLOAT = ((b'POSITION',6,0),(b'NORMAL',6,12),(b'TEXCOORD',16,24),
          (b'COLOR',2,32),(b'AO',41,48),(b'MATERIAL',42,52))
 PACKED = ((b'PACKED_POSITION',42,0),(b'PACKED_ATTRIBUTES',42,4))
@@ -16,6 +25,16 @@ PACKED = ((b'PACKED_POSITION',42,0),(b'PACKED_ATTRIBUTES',42,4))
 def need(ok, reason):
     if not ok:
         raise ValueError(reason)
+
+
+def links(records, refs):
+    # lab.exe emits P0..Pn anew for every u-import. Recover the exact source
+    # associated with each value even if another descriptor aliases its key.
+    by_name={(name,ver):key for name,ver,key in refs}
+    expected={(f'P{i}'.encode('ascii'),1):r for i,r in enumerate(records)}
+    need(len(refs)==len(records)==len(set(records)) and expected.keys()==by_name.keys(),
+         'missing or duplicate group')
+    return {(sha256(row).digest(),by_name[name]) for name,row in expected.items()}
 
 
 def chunks(data):

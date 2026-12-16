@@ -75,3 +75,20 @@ class DirectCraftTests(unittest.TestCase):
         for bad in (data+b'X',pack('<I',5)+data[4:],data[:4]+bytes(4)+data[8:]):
             with self.assertRaises(ValueError):
                 dc.unpack(bad,4)
+
+    def test_group_ordinals_belong_to_each_compilation(self):
+        solid = self.plan(self.blobs)
+        extra = self.plan(self.blobs,True)[1:]
+        full = solid+extra
+        lookup = dict(zip(full, (b'L',b'U',b'F',b'P',b'U',b'F',b'P')))
+        def refs(seq):
+            return [(f'P{i}'.encode(),1,lookup[row]) for i,row in enumerate(seq)]
+        first = dc.links(full,refs(full))
+        other = full[::-1]
+        self.assertEqual(first,dc.links(other,refs(other)[::-1]))
+        self.assertEqual(first,dc.links(solid,refs(solid))|dc.links(extra,refs(extra)))
+        self.assertNotEqual(first,dc.links(other,refs(full)))
+        for bad in [refs(full)[:-1],refs(full)+refs(full)[:1],
+                    [(b'P0',2,b'L')]+refs(full)[1:],refs(full)[:1]*7]:
+            with self.assertRaises(ValueError):
+                dc.links(full,bad)

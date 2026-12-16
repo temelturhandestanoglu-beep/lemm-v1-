@@ -65,6 +65,9 @@ def native(work, mode, reject=False):
     else:
         print(line)
         need(result.returncode==0 and 'DC_NATIVE mode='+mode+' ' in line,errors)
+        if mode!='shaders':
+            need(('compiled=0 reused=6' if mode=='verify' else 'compiled=6 reused=0') in line,
+                 'unexpected runtime shader compilation')
 
 
 def produce(work):
@@ -75,12 +78,14 @@ def produce(work):
     blobs=tuple((work/(name+'.bin')).read_bytes() for name in ('root','vs','packed','ps'))
     pins=tuple(sha256(blob).digest() for blob in blobs)
     print('DC_SHADERS sha256='+' '.join(p.hex() for p in pins))
+    need(pins==dc.PINS,'compiler or root drift')
     # Independent prediction must be sealed before the first reference capture.
-    solid,wire=[dc.plan(pins,dc.BUILD,blobs[::-1],mode) for mode in (False,True)]
+    solid,wire=[dc.plan(dc.PINS,dc.BUILD,blobs[::-1],mode) for mode in (False,True)]
     unique=tuple(dict.fromkeys(solid+wire))
     need(len(unique)==7 and not (work/'ref.batch').exists(),'premature reference')
     data=packet(unique)
     print('DC_READY sha256='+sha256(data).hexdigest())
+    need(sha256(data).hexdigest()==dc.BATCH,'descriptor pin')
     path=work/'ready.batch'
     path.write_bytes(data)
     native(work,'reference')
@@ -90,12 +95,25 @@ def produce(work):
             offset=next((j for j,(x,y) in enumerate(zip(a,b)) if x!=y),min(len(a),len(b)))
             raise ValueError(f'wrong descriptor row={i} sizes={len(a)},{len(b)} offset={offset}')
     native(work,'verify')
+    expected=(work/'reference.rgba').read_bytes()
+    actual=(work/'verify.rgba').read_bytes()
+    size=64*64*4
+    images=[actual[i:i+size] for i in range(0,len(actual),size)]
+    need(len(actual)==size*8 and actual==expected and len(set(images))==7 and
+         images[0]==images[4], 'rendered frames differ or alias')
+    print('DC_PIXELS pairs=8 equal=32768 different=0 distinct=7 nonempty=8')
     for wrong in (data[:-1],data+b'!',data[:-1]+bytes([data[-1]^1]),
                   packet(unique[:-1]+unique[:1])):
         path.write_bytes(wrong)
         native(work,'verify',True)
     path.write_bytes(data)
-    print('DC_MATCH full=8/8 solid=4/4 wire=4/4 unique=7 rejected=4')
+    # A corrupt, otherwise same-length shader must be rejected before WARP.
+    vs=work/'vs.bin'
+    saved=vs.read_bytes()
+    vs.write_bytes(saved[:-1]+bytes([saved[-1]^1]))
+    native(work,'verify',True)
+    vs.write_bytes(saved)
+    print('DC_MATCH full=8/8 solid=4/4 wire=4/4 unique=7 rejected=5')
     return pins,solid,wire,reference
 
 
@@ -121,10 +139,9 @@ def compile_batch(folder,records,dll):
              'PSDB integrity')
         need(fixture_fits(Snapshot(metadata(path,'app_id'),metadata(path,'compiler_id'),set(),{}),
                           'RDNA4'),'wrong identity')
-        refs=rows(path,'SELECT a.*,b.key FROM groups g JOIN groupkeys a ON a.keyid=g.groupkeyid '
+        refs=rows(path,'SELECT a.key,a.version,b.key FROM groups g JOIN groupkeys a ON a.keyid=g.groupkeyid '
                   'JOIN keys b ON b.keyid=g.valuekeyid')
-        col=[r[1] for r in rows(path,'PRAGMA table_info(groupkeys)')].index('keyid')
-        groups={r[:col]+r[col+1:] for r in refs}
+        groups=dc.links(records,refs)
         keys={key for key, in rows(path,'SELECT key FROM keys')}
         payload=rows(path,'SELECT k.key,v.type,v.value FROM keys k JOIN vals v ON k.keyid=v.keyid')
         values={(k,t,sha256(b).digest()) for k,t,b in payload if b}
@@ -156,13 +173,17 @@ def trial(home):
         args=(directory,gpu,context,records,compile_now,known)
         receipt=amd.install(*args)
         need(receipt and amd.install(*args,previous=receipt)==receipt and len(observed)==1,'reuse')
-        snapshot=amd.Owned(tuple(dict.fromkeys(records)),receipt,directory/(receipt.key+'.psdb'))
-        return observed[0],snapshot if known is None else None
+        snapshot=None if known else amd.Owned(tuple(dict.fromkeys(records)),receipt,
+                                             directory/(receipt.key+'.psdb'))
+        return observed[0],snapshot
     full,_=submit('all',solid+wire)
     observed,_=submit('native',reference[::-1])
     current,owned=submit('startup',solid)
     extra,_=submit('switch',wire,owned)
     need(calls==[('all',7),('native',7),('startup',4),('switch',3)],'ownership')
+    for i,part in enumerate(('sources','links','values')):
+        print(f'DC_COMPARE {part} full={len(full[i])} reverse={len(full[i]&observed[i])} '
+              f'partition={len((current[i]|extra[i])&full[i])} shared={len(current[i]&extra[i])}')
     need(full==observed and not current[0]&extra[0] and
          all(a|b==c for a,b,c in zip(current,extra,full)), 'AMD source/group/value mismatch')
     print('DC_PASS requests=8 states=7 startup=4 extra=3 repeat_compiles=0 '
