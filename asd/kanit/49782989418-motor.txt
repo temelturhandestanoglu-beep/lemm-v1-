@@ -1,0 +1,588 @@
+PUBLIC source=gameshk bytes=92712 sha256=8f18707fe81720a7f25624702a41fae625d3784cefc72742bcde08dc9d5b3f14
+PUBLIC source=globalshk bytes=208023 sha256=23ecb30a7fdb0704f624c9244d80e95e28e01d4e20eaba5b082773c60bd31f28
+PUBLIC source=com bytes=2364436 sha256=8eb00f53ae3f3c5368ca15475496bf8d36720ae0474ae3bedd49c4ac224f88f9
+PUBLIC com {"binds_positive": 0, "by_1800": 0, "compute": 419, "first0": 0, "first60": 0, "first_known": 0, "graphics": 4416, "metadata_matches": null, "ordering_60": {"32": null, "128": null, "256": null, "332": null}, "preparable": 0, "rows": 4835, "unique_refs": 3923, "version": 28}
+PUBLIC source=weird bytes=174963 sha256=4a3662779bd7105bf403804fc8645c76f214079ebe6eb9507cbf0e9be5d9fce0
+PUBLIC weird {"binds_positive": 606, "by_1800": 0, "compute": 409, "first0": 0, "first60": 0, "first_known": 0, "graphics": 233, "metadata_matches": null, "ordering_60": {"32": null, "128": null, "256": null, "332": null}, "preparable": 0, "rows": 642, "unique_refs": 687, "version": 29}
+PUBLIC source=rogue bytes=112252 sha256=4b26787f619839c901b9e1b6602ad3d91e5dccb42b435048a0254a72ae3e9be1
+PUBLIC rogue {"binds_positive": 386, "by_1800": 379, "compute": 232, "first0": 308, "first60": 332, "first_known": 386, "game_only": 49, "global_only": 301, "graphics": 154, "metadata_ids": 433, "metadata_matches": 386, "ordering_60": {"32": {"file_order": 31, "first_upper_bound": 32, "frequent": 32}, "128": {"file_order": 127, "first_upper_bound": 128, "frequent": 127}, "256": {"file_order": 255, "first_upper_bound": 256, "frequent": 255}, "332": {"file_order": 331, "first_upper_bound": 332, "frequent": 283}}, "preparable": 0, "rows": 386, "unique_refs": 433, "version": 25}
+PUBLIC PASS samples=3 metadata=2 bytecode=0 game=0
+
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49782137546/job/153367804630
+Ran 52 tests in 0.877s
+OK
+SLOTS PASS requests=200000 threads=8 resets=1024 wrong=0
+FIRST CPU PASS scenes=500 requests=6000 forcedLate=1 duplicateProducers=0 wrong=0
+BUDGET CPU PASS two lanes, independent fences, device loss, full cap, idle and pressure
+LARGE CPU PASS seeds=64 identities=4 lanes=2 delayed_fence=1
+WORKER CPU PASS transitions=10000 late=1 recovered=1 drained=1
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49782137546/job/153367805242
+Ran 52 tests in 1.070s
+OK
+SCENE PASS processes=104 pixels=13312 values=208 game=0 adapter=WARP
+WINDOW PASS measurements=80 controls=10 game=0 adapter=WARP
+BUDGET PASS WARP runs=3 modes=4 batches=32 outstanding=2 acquireWaits=0
+RECORD fixture digest=69af58ee08090c2312410110b327e0f7c4b7523191a09cdc3c2e75a28c88bc69 bytes=10800 cache_bytes=626 source=lab model=cs_6_0
+RECORD median mode=direct n=4 request_ns=516350.0 combined_ns=526850.0
+RECORD median mode=full n=4 request_ns=50.0 combined_ns=732500.0
+RECORD median mode=limited n=4 request_ns=178900.0 combined_ns=739700.0
+RECORD median mode=partial n=4 request_ns=90500.0 combined_ns=725400.0
+RECORD PASS processes=16 negative=6 verified=64 first_requests=64 prepared_hits=36 fallback=28 adapter=WARP game=0
+LARGE scratchCap=33554432 fixedReadbackAllocated=33554432 batches=28
+LARGE WARP seed=0 mode=fresh jobs=761 created=761 hits=0 peak=35192832 allocated=220200960 liveSum=439353344 afterDrop=3866624 trimmed=0 pressure=0 cold=0 evicted=0 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=54288200 worst_ns=3105000 full_ns=162275200
+LARGE WARP seed=0 mode=packed jobs=761 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=22036500 worst_ns=8265300 full_ns=122196600
+LARGE WARP seed=0 mode=bounded jobs=761 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=51168800 worst_ns=17424200 full_ns=122522800
+LARGE WARP seed=0 mode=exact jobs=761 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=27157400 worst_ns=11872000 full_ns=117913100
+LARGE WARP seed=1 mode=packed jobs=732 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=188000768 hash=7EA34047E1041D61 submit_ns=15533400 worst_ns=5092400 full_ns=107843200
+LARGE WARP seed=1 mode=exact jobs=732 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=188000768 hash=7EA34047E1041D61 submit_ns=15129200 worst_ns=5288900 full_ns=104865800
+LARGE WARP seed=1 mode=fresh jobs=732 created=732 hits=0 peak=35389440 allocated=219283456 liveSum=436076544 afterDrop=3473408 trimmed=0 pressure=0 cold=0 evicted=0 verified=188000768 hash=7EA34047E1041D61 submit_ns=55812600 worst_ns=4983300 full_ns=148076200
+LARGE WARP seed=1 mode=bounded jobs=732 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=188000768 hash=7EA34047E1041D61 submit_ns=13033700 worst_ns=4995400 full_ns=115515000
+LARGE WARP seed=2 mode=exact jobs=719 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=12598800 worst_ns=3176000 full_ns=113601000
+LARGE WARP seed=2 mode=bounded jobs=719 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=12346500 worst_ns=4995500 full_ns=108146600
+LARGE WARP seed=2 mode=packed jobs=719 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=14635400 worst_ns=5002700 full_ns=107568800
+LARGE WARP seed=2 mode=fresh jobs=719 created=719 hits=0 peak=35520512 allocated=217841664 liveSum=434176000 afterDrop=4390912 trimmed=0 pressure=0 cold=0 evicted=0 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=56620000 worst_ns=6079900 full_ns=141656600
+LARGE WARP seed=3 mode=bounded jobs=605 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=17873000 worst_ns=4949200 full_ns=111066600
+LARGE WARP seed=3 mode=fresh jobs=605 created=605 hits=0 peak=34799616 allocated=214106112 liveSum=427032576 afterDrop=3538944 trimmed=0 pressure=0 cold=0 evicted=0 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=55724800 worst_ns=6184500 full_ns=135364700
+LARGE WARP seed=3 mode=exact jobs=605 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=13715600 worst_ns=4701100 full_ns=107379900
+LARGE WARP seed=3 mode=packed jobs=605 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=16521000 worst_ns=5078000 full_ns=113056800
+LARGE PASS WARP seeds=4 modes=4 outstanding=2 acquireWaits=0 hardware=0 game=0
+WORKER run=0 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=267893224 wc=0 active_cycles=0 wait_cycles=0 submit_ns=72561300 elapsed_ns=98201300
+WORKER run=0 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=221851592 wc=33510958 active_cycles=31528484 wait_cycles=0 submit_ns=41011500 elapsed_ns=66124800
+WORKER run=0 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=217397745 wc=32746790 active_cycles=32278271 wait_cycles=237301 submit_ns=40270600 elapsed_ns=65758500
+WORKER run=1 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=209868141 wc=0 active_cycles=0 wait_cycles=0 submit_ns=51868900 elapsed_ns=76281000
+WORKER run=1 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=214017927 wc=32168159 active_cycles=31672108 wait_cycles=234569 submit_ns=40154900 elapsed_ns=64950200
+WORKER run=1 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=220494411 wc=32013254 active_cycles=30194892 wait_cycles=0 submit_ns=40854700 elapsed_ns=66147300
+WORKER run=2 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=216726731 wc=31876493 active_cycles=30120583 wait_cycles=0 submit_ns=40080200 elapsed_ns=65156300
+WORKER run=2 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=208749670 wc=0 active_cycles=0 wait_cycles=0 submit_ns=51147600 elapsed_ns=75649400
+WORKER run=2 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=216364840 wc=30733815 active_cycles=30256223 wait_cycles=243488 submit_ns=40875600 elapsed_ns=66333900
+WORKER run=3 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=221271509 wc=31581211 active_cycles=29451214 wait_cycles=0 submit_ns=41248700 elapsed_ns=66523500
+WORKER run=3 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=221677523 wc=31039131 active_cycles=30555666 wait_cycles=245721 submit_ns=41629200 elapsed_ns=68040700
+WORKER run=3 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=215038007 wc=0 active_cycles=0 wait_cycles=0 submit_ns=52409300 elapsed_ns=77930500
+WORKER run=4 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=216144077 wc=29309877 active_cycles=28813252 wait_cycles=245465 submit_ns=41028400 elapsed_ns=66765200
+WORKER run=4 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=215753112 wc=0 active_cycles=0 wait_cycles=0 submit_ns=52533100 elapsed_ns=78011400
+WORKER run=4 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=230406505 wc=35464104 active_cycles=33158086 wait_cycles=0 submit_ns=41776900 elapsed_ns=68640700
+WORKER run=5 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=214563919 wc=29418893 active_cycles=28945773 wait_cycles=248298 submit_ns=40818500 elapsed_ns=66222500
+WORKER run=5 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=213031353 wc=29728478 active_cycles=27874990 wait_cycles=0 submit_ns=40704700 elapsed_ns=64675800
+WORKER run=5 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=201048112 wc=0 active_cycles=0 wait_cycles=0 submit_ns=49453900 elapsed_ns=72989800
+WORKER PASS adapter=WARP game=0 runs=6 regions=16 pso_per_region=6 pixels=36864 values=576
+ROUTE CPU recurring arm=History visits=9216 requests=55296 hits=14894 extra=9134
+ROUTE CPU recurring arm=Transition visits=9216 requests=55296 hits=50410 extra=1269
+ROUTE CPU interrupted arm=History visits=9216 requests=55296 hits=14105 extra=9821
+ROUTE CPU interrupted arm=Transition visits=9216 requests=55296 hits=19991 extra=5376
+ROUTE CPU uncorrelated arm=History visits=9216 requests=55296 hits=11454 extra=11263
+ROUTE CPU uncorrelated arm=Transition visits=9216 requests=55296 hits=6483 extra=6404
+ROUTE START catalog_ns=655700 admit=1 controls=5
+ROUTE match arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=93919202 feedback_ns=0 with_catalog_ns=51419900
+ROUTE match arm=fixed n=12 starts=12 hits=72 extra=0 races=0 wc=27037712 pc=92839811 feedback_ns=82800 with_catalog_ns=37828900
+ROUTE match arm=previous n=12 starts=12 hits=72 extra=0 races=0 wc=29775980 pc=100291437 feedback_ns=126600 with_catalog_ns=40923800
+ROUTE match arm=cycle n=12 starts=12 hits=72 extra=0 races=0 wc=27787812 pc=93890652 feedback_ns=154700 with_catalog_ns=37756900
+ROUTE flip arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=85604480 feedback_ns=0 with_catalog_ns=46177500
+ROUTE flip arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=27116388 pc=100442340 feedback_ns=82600 with_catalog_ns=40954600
+ROUTE flip arm=previous n=12 starts=2 hits=6 extra=6 races=0 wc=4886674 pc=88294700 feedback_ns=80500 with_catalog_ns=45956700
+ROUTE flip arm=cycle n=12 starts=10 hits=54 extra=6 races=0 wc=21731865 pc=94516679 feedback_ns=143700 with_catalog_ns=42817500
+ROUTE triangle arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=86622068 feedback_ns=0 with_catalog_ns=46671900
+ROUTE triangle arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=27137838 pc=102555023 feedback_ns=82400 with_catalog_ns=41348800
+ROUTE triangle arm=previous n=12 starts=5 hits=6 extra=15 races=0 wc=9335820 pc=92464345 feedback_ns=95200 with_catalog_ns=45440400
+ROUTE triangle arm=cycle n=12 starts=8 hits=42 extra=6 races=0 wc=17625088 pc=92647646 feedback_ns=128000 with_catalog_ns=41917000
+ROUTE branch arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=84973850 feedback_ns=0 with_catalog_ns=45963100
+ROUTE branch arm=fixed n=12 starts=12 hits=45 extra=27 races=0 wc=26500968 pc=97563387 feedback_ns=78000 with_catalog_ns=39577700
+ROUTE branch arm=previous n=12 starts=6 hits=12 extra=12 races=0 wc=11028706 pc=91661960 feedback_ns=93700 with_catalog_ns=44281300
+ROUTE branch arm=cycle n=12 starts=6 hits=24 extra=9 races=0 wc=12829414 pc=90298078 feedback_ns=139800 with_catalog_ns=43059700
+ROUTE shift arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=86002098 feedback_ns=0 with_catalog_ns=46409800
+ROUTE shift arm=fixed n=12 starts=8 hits=24 extra=24 races=0 wc=17148144 pc=92589092 feedback_ns=64000 with_catalog_ns=41746800
+ROUTE shift arm=previous n=12 starts=11 hits=60 extra=6 races=0 wc=23529142 pc=90381120 feedback_ns=123200 with_catalog_ns=38002700
+ROUTE shift arm=cycle n=12 starts=11 hits=60 extra=6 races=0 wc=24297832 pc=91562457 feedback_ns=146400 with_catalog_ns=38470800
+ROUTE broken arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=86131266 feedback_ns=0 with_catalog_ns=46592600
+ROUTE broken arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=26579175 pc=99981463 feedback_ns=84400 with_catalog_ns=40310400
+ROUTE broken arm=previous n=12 starts=9 hits=27 extra=15 races=0 wc=18460962 pc=95897646 feedback_ns=119900 with_catalog_ns=42600700
+ROUTE broken arm=cycle n=12 starts=8 hits=24 extra=18 races=0 wc=16600532 pc=95139691 feedback_ns=132700 with_catalog_ns=43295500
+ROUTE irregular arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=85446400 feedback_ns=0 with_catalog_ns=46261600
+ROUTE irregular arm=fixed n=12 starts=9 hits=21 extra=33 races=0 wc=20164170 pc=98381996 feedback_ns=67900 with_catalog_ns=43000700
+ROUTE irregular arm=previous n=12 starts=10 hits=15 extra=27 races=0 wc=19132542 pc=99184798 feedback_ns=123400 with_catalog_ns=43483200
+ROUTE irregular arm=cycle n=12 starts=8 hits=12 extra=24 races=0 wc=15541864 pc=96927531 feedback_ns=135300 with_catalog_ns=44484700
+ROUTE PASS processes=336 pixels=43008 values=672 game=0 adapter=WARP
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49782989418/job/153370754946
+Ran 56 tests in 0.900s
+OK
+SLOTS PASS requests=200000 threads=8 resets=1024 wrong=0
+FIRST CPU PASS scenes=500 requests=6000 forcedLate=1 duplicateProducers=0 wrong=0
+BUDGET CPU PASS two lanes, independent fences, device loss, full cap, idle and pressure
+LARGE CPU PASS seeds=64 identities=4 lanes=2 delayed_fence=1
+WORKER CPU PASS transitions=10000 late=1 recovered=1 drained=1
+RECURRENCE CPU PASS periods=2..6 visits=120000 break=1 cooldown=1
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49782989418/job/153370755584
+Ran 56 tests in 1.471s
+OK
+SCENE PASS processes=104 pixels=13312 values=208 game=0 adapter=WARP
+WINDOW PASS measurements=80 controls=10 game=0 adapter=WARP
+BUDGET PASS WARP runs=3 modes=4 batches=32 outstanding=2 acquireWaits=0
+RECORD fixture digest=69af58ee08090c2312410110b327e0f7c4b7523191a09cdc3c2e75a28c88bc69 bytes=10800 cache_bytes=626 source=lab model=cs_6_0
+RECORD median mode=direct n=4 request_ns=762100.0 combined_ns=771450.0
+RECORD median mode=full n=4 request_ns=200.0 combined_ns=1008700.0
+RECORD median mode=limited n=4 request_ns=305500.0 combined_ns=1022350.0
+RECORD median mode=partial n=4 request_ns=143050.0 combined_ns=1001750.0
+RECORD PASS processes=16 negative=6 verified=64 first_requests=64 prepared_hits=36 fallback=28 adapter=WARP game=0
+LARGE scratchCap=33554432 fixedReadbackAllocated=33554432 batches=28
+LARGE WARP seed=0 mode=fresh jobs=761 created=761 hits=0 peak=35192832 allocated=220200960 liveSum=439353344 afterDrop=3866624 trimmed=0 pressure=0 cold=0 evicted=0 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=122066300 worst_ns=17611000 full_ns=262470200
+LARGE WARP seed=0 mode=packed jobs=761 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=38282800 worst_ns=14271900 full_ns=209302700
+LARGE WARP seed=0 mode=bounded jobs=761 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=15070400 worst_ns=1790500 full_ns=190829900
+LARGE WARP seed=0 mode=exact jobs=761 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=31046300 worst_ns=9545900 full_ns=186930800
+LARGE WARP seed=1 mode=packed jobs=732 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=188000768 hash=7EA34047E1041D61 submit_ns=30543800 worst_ns=9728400 full_ns=187921600
+LARGE WARP seed=1 mode=exact jobs=732 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=188000768 hash=7EA34047E1041D61 submit_ns=25040800 worst_ns=9608900 full_ns=199561000
+LARGE WARP seed=1 mode=fresh jobs=732 created=732 hits=0 peak=35389440 allocated=219283456 liveSum=436076544 afterDrop=3473408 trimmed=0 pressure=0 cold=0 evicted=0 verified=188000768 hash=7EA34047E1041D61 submit_ns=91913100 worst_ns=10567300 full_ns=238963900
+LARGE WARP seed=1 mode=bounded jobs=732 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=188000768 hash=7EA34047E1041D61 submit_ns=23398900 worst_ns=9557400 full_ns=196109600
+LARGE WARP seed=2 mode=exact jobs=719 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=29854800 worst_ns=9086200 full_ns=196018100
+LARGE WARP seed=2 mode=bounded jobs=719 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=22302800 worst_ns=9699800 full_ns=188193400
+LARGE WARP seed=2 mode=packed jobs=719 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=32949100 worst_ns=9909600 full_ns=187259000
+LARGE WARP seed=2 mode=fresh jobs=719 created=719 hits=0 peak=35520512 allocated=217841664 liveSum=434176000 afterDrop=4390912 trimmed=0 pressure=0 cold=0 evicted=0 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=92132700 worst_ns=11089000 full_ns=236097500
+LARGE WARP seed=3 mode=bounded jobs=605 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=24249100 worst_ns=9723100 full_ns=195079200
+LARGE WARP seed=3 mode=fresh jobs=605 created=605 hits=0 peak=34799616 allocated=214106112 liveSum=427032576 afterDrop=3538944 trimmed=0 pressure=0 cold=0 evicted=0 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=84398100 worst_ns=11601100 full_ns=225255800
+LARGE WARP seed=3 mode=exact jobs=605 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=35119100 worst_ns=9836300 full_ns=181170500
+LARGE WARP seed=3 mode=packed jobs=605 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=29485900 worst_ns=9668600 full_ns=186818900
+LARGE PASS WARP seeds=4 modes=4 outstanding=2 acquireWaits=0 hardware=0 game=0
+WORKER run=0 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=377679708 wc=0 active_cycles=0 wait_cycles=0 submit_ns=111957000 elapsed_ns=155958600
+WORKER run=0 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=311873080 wc=48133436 active_cycles=45480860 wait_cycles=0 submit_ns=62631700 elapsed_ns=104145100
+WORKER run=0 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=310482586 wc=49193098 active_cycles=48600298 wait_cycles=344058 submit_ns=62633400 elapsed_ns=105168500
+WORKER run=1 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=299977240 wc=0 active_cycles=0 wait_cycles=0 submit_ns=81420800 elapsed_ns=122361700
+WORKER run=1 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=310883320 wc=48419188 active_cycles=47769400 wait_cycles=339982 submit_ns=62970000 elapsed_ns=106117800
+WORKER run=1 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=308925220 wc=47648024 active_cycles=45120930 wait_cycles=0 submit_ns=62644100 elapsed_ns=103410200
+WORKER run=2 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=308970592 wc=48129904 active_cycles=45703386 wait_cycles=0 submit_ns=62294400 elapsed_ns=103038500
+WORKER run=2 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=302630994 wc=0 active_cycles=0 wait_cycles=0 submit_ns=81803300 elapsed_ns=123071100
+WORKER run=2 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=302436800 wc=44970006 active_cycles=44338392 wait_cycles=335186 submit_ns=62392000 elapsed_ns=103738100
+WORKER run=3 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=307726936 wc=47776784 active_cycles=45299684 wait_cycles=0 submit_ns=61905700 elapsed_ns=102878300
+WORKER run=3 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=294609410 wc=43971136 active_cycles=43386412 wait_cycles=339468 submit_ns=60727800 elapsed_ns=100786400
+WORKER run=3 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=286512960 wc=0 active_cycles=0 wait_cycles=0 submit_ns=77958900 elapsed_ns=117352900
+WORKER run=4 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=293931704 wc=41949804 active_cycles=41362396 wait_cycles=341500 submit_ns=60675600 elapsed_ns=101474800
+WORKER run=4 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=288809452 wc=0 active_cycles=0 wait_cycles=0 submit_ns=78594000 elapsed_ns=117768600
+WORKER run=4 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=301592688 wc=44276060 active_cycles=41631414 wait_cycles=0 submit_ns=61916400 elapsed_ns=102072100
+WORKER run=5 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=293079636 wc=41256366 active_cycles=40678004 wait_cycles=327528 submit_ns=61084600 elapsed_ns=101289500
+WORKER run=5 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=301030178 wc=44158576 active_cycles=41704004 wait_cycles=0 submit_ns=61837800 elapsed_ns=101821300
+WORKER run=5 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=293376950 wc=0 active_cycles=0 wait_cycles=0 submit_ns=78509000 elapsed_ns=119763100
+WORKER PASS adapter=WARP game=0 runs=6 regions=16 pso_per_region=6 pixels=36864 values=576
+MIXED flip run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=303093976 wc=0 submit_ns=83997000 elapsed_ns=124150400
+MIXED flip run=0 arm=spawn starts=16 threads=16 hits=48 extra=48 races=0 pc=314305060 wc=45852114 submit_ns=65586100 elapsed_ns=106848400
+MIXED flip run=0 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=293716930 wc=36604026 submit_ns=63306300 elapsed_ns=104523500
+MIXED flip run=0 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=301242674 wc=41825220 submit_ns=64260900 elapsed_ns=104761600
+MIXED flip run=1 arm=spawn starts=16 threads=16 hits=48 extra=48 races=0 pc=311616482 wc=44776820 submit_ns=65073200 elapsed_ns=106186500
+MIXED flip run=1 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=302854118 wc=40826982 submit_ns=64565200 elapsed_ns=105516500
+MIXED flip run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=292144508 wc=0 submit_ns=78354900 elapsed_ns=118991000
+MIXED flip run=1 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=296051292 wc=35873754 submit_ns=64831500 elapsed_ns=105392300
+MIXED flip run=2 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=297990234 wc=40255548 submit_ns=63739700 elapsed_ns=103853200
+MIXED flip run=2 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=289455934 wc=36497300 submit_ns=62898900 elapsed_ns=102213400
+MIXED flip run=2 arm=spawn starts=16 threads=16 hits=48 extra=48 races=0 pc=305566040 wc=43684392 submit_ns=64495600 elapsed_ns=103838200
+MIXED flip run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=283766822 wc=0 submit_ns=77280500 elapsed_ns=115948800
+MIXED flip run=3 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=293798252 wc=36467398 submit_ns=63903100 elapsed_ns=103767200
+MIXED flip run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=285103276 wc=0 submit_ns=77271300 elapsed_ns=116926400
+MIXED flip run=3 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=301559272 wc=40900574 submit_ns=64433800 elapsed_ns=104925800
+MIXED flip run=3 arm=spawn starts=16 threads=16 hits=48 extra=48 races=0 pc=312480554 wc=44672250 submit_ns=65943000 elapsed_ns=106375300
+MIXED three run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=283743548 wc=0 submit_ns=78353300 elapsed_ns=116253300
+MIXED three run=0 arm=spawn starts=16 threads=16 hits=45 extra=51 races=0 pc=310048566 wc=43512064 submit_ns=65711900 elapsed_ns=106238300
+MIXED three run=0 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=290143668 wc=30943858 submit_ns=65054800 elapsed_ns=104537000
+MIXED three run=0 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=300947768 wc=41102304 submit_ns=64484600 elapsed_ns=105221100
+MIXED three run=1 arm=spawn starts=16 threads=16 hits=45 extra=51 races=0 pc=309642054 wc=43781992 submit_ns=65301600 elapsed_ns=105514100
+MIXED three run=1 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=302191994 wc=40865490 submit_ns=64690700 elapsed_ns=105352600
+MIXED three run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=291273832 wc=0 submit_ns=78951500 elapsed_ns=118866000
+MIXED three run=1 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=292848390 wc=31633562 submit_ns=65221300 elapsed_ns=105854600
+MIXED three run=2 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=297420184 wc=40579770 submit_ns=64126500 elapsed_ns=104135400
+MIXED three run=2 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=283498800 wc=29455972 submit_ns=63997200 elapsed_ns=103060600
+MIXED three run=2 arm=spawn starts=16 threads=16 hits=45 extra=51 races=0 pc=306959380 wc=42845906 submit_ns=65101700 elapsed_ns=105422400
+MIXED three run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=280772190 wc=0 submit_ns=76765600 elapsed_ns=115031300
+MIXED three run=3 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=286521836 wc=29856640 submit_ns=64616400 elapsed_ns=103633700
+MIXED three run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=280553976 wc=0 submit_ns=76012400 elapsed_ns=114719300
+MIXED three run=3 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=307004064 wc=43469088 submit_ns=65312100 elapsed_ns=106648000
+MIXED three run=3 arm=spawn starts=16 threads=16 hits=45 extra=51 races=0 pc=306538744 wc=43314558 submit_ns=65151700 elapsed_ns=104533700
+MIXED break run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=282545828 wc=0 submit_ns=76619000 elapsed_ns=115244700
+MIXED break run=0 arm=spawn starts=16 threads=16 hits=51 extra=45 races=0 pc=304573346 wc=42385210 submit_ns=64562700 elapsed_ns=104006900
+MIXED break run=0 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=290495368 wc=23096524 submit_ns=69106600 elapsed_ns=108312800
+MIXED break run=0 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=296176794 wc=39756498 submit_ns=63712100 elapsed_ns=103442700
+MIXED break run=1 arm=spawn starts=16 threads=16 hits=51 extra=45 races=0 pc=303952532 wc=42109876 submit_ns=64571200 elapsed_ns=104061500
+MIXED break run=1 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=309033156 wc=40734218 submit_ns=65921500 elapsed_ns=108120500
+MIXED break run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=278812288 wc=0 submit_ns=74966700 elapsed_ns=113179300
+MIXED break run=1 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=290579326 wc=23189398 submit_ns=68665000 elapsed_ns=108529900
+MIXED break run=2 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=300002364 wc=40683586 submit_ns=64256700 elapsed_ns=104346900
+MIXED break run=2 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=288164286 wc=21981942 submit_ns=67861300 elapsed_ns=107805800
+MIXED break run=2 arm=spawn starts=16 threads=16 hits=51 extra=45 races=0 pc=305946630 wc=42754310 submit_ns=64937700 elapsed_ns=104662600
+MIXED break run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=295097560 wc=0 submit_ns=81134800 elapsed_ns=122584900
+MIXED break run=3 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=291711728 wc=22274392 submit_ns=68657800 elapsed_ns=108465300
+MIXED break run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=289271642 wc=0 submit_ns=77774000 elapsed_ns=117645900
+MIXED break run=3 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=300456460 wc=40887394 submit_ns=64468400 elapsed_ns=104756200
+MIXED break run=3 arm=spawn starts=16 threads=16 hits=51 extra=45 races=0 pc=321351348 wc=42970896 submit_ns=68887400 elapsed_ns=110926900
+MIXED irregular run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=280333854 wc=0 submit_ns=76097500 elapsed_ns=114334700
+MIXED irregular run=0 arm=spawn starts=13 threads=13 hits=39 extra=39 races=0 pc=301922550 wc=33995464 submit_ns=67413000 elapsed_ns=107406400
+MIXED irregular run=0 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=319147880 wc=19941556 submit_ns=77472300 elapsed_ns=121341200
+MIXED irregular run=0 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=299733324 wc=33853326 submit_ns=67037700 elapsed_ns=107887300
+MIXED irregular run=1 arm=spawn starts=13 threads=13 hits=39 extra=39 races=0 pc=303570434 wc=36096992 submit_ns=66600500 elapsed_ns=106849500
+MIXED irregular run=1 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=294359670 wc=32655276 submit_ns=66020000 elapsed_ns=105666600
+MIXED irregular run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=280640608 wc=0 submit_ns=76184900 elapsed_ns=114493600
+MIXED irregular run=1 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=289660322 wc=18718694 submit_ns=71156200 elapsed_ns=110300000
+MIXED irregular run=2 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=292204504 wc=32123702 submit_ns=66121200 elapsed_ns=105721500
+MIXED irregular run=2 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=293734560 wc=18505824 submit_ns=71872100 elapsed_ns=112322200
+MIXED irregular run=2 arm=spawn starts=13 threads=13 hits=39 extra=39 races=0 pc=304359320 wc=35007204 submit_ns=67571600 elapsed_ns=108049000
+MIXED irregular run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=286458762 wc=0 submit_ns=77553800 elapsed_ns=117150300
+MIXED irregular run=3 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=294381976 wc=20005892 submit_ns=71403000 elapsed_ns=112004400
+MIXED irregular run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=281366864 wc=0 submit_ns=75582100 elapsed_ns=114511600
+MIXED irregular run=3 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=298457416 wc=33254300 submit_ns=67039500 elapsed_ns=107446700
+MIXED irregular run=3 arm=spawn starts=13 threads=13 hits=39 extra=39 races=0 pc=301801060 wc=35258340 submit_ns=66761200 elapsed_ns=106231700
+MIXED PASS WARP trials=64 regions=1024 requests=6144 game=0
+ROUTE CPU recurring arm=History visits=9216 requests=55296 hits=14894 extra=9134
+ROUTE CPU recurring arm=Transition visits=9216 requests=55296 hits=50410 extra=1269
+ROUTE CPU interrupted arm=History visits=9216 requests=55296 hits=14105 extra=9821
+ROUTE CPU interrupted arm=Transition visits=9216 requests=55296 hits=19991 extra=5376
+ROUTE CPU uncorrelated arm=History visits=9216 requests=55296 hits=11454 extra=11263
+ROUTE CPU uncorrelated arm=Transition visits=9216 requests=55296 hits=6483 extra=6404
+ROUTE START catalog_ns=748900 admit=1 controls=5
+ROUTE match arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=112775706 feedback_ns=0 with_catalog_ns=68456700
+ROUTE match arm=fixed n=12 starts=12 hits=72 extra=0 races=0 wc=35085406 pc=121904598 feedback_ns=83000 with_catalog_ns=55742600
+ROUTE match arm=previous n=12 starts=12 hits=72 extra=0 races=0 wc=34969250 pc=123466008 feedback_ns=131000 with_catalog_ns=56516500
+ROUTE match arm=cycle n=12 starts=12 hits=72 extra=0 races=0 wc=34318516 pc=120678672 feedback_ns=155000 with_catalog_ns=55352000
+ROUTE flip arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=116018414 feedback_ns=0 with_catalog_ns=70644500
+ROUTE flip arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=38187214 pc=137549482 feedback_ns=81400 with_catalog_ns=61377700
+ROUTE flip arm=previous n=12 starts=2 hits=6 extra=6 races=0 wc=5458822 pc=117854904 feedback_ns=75600 with_catalog_ns=68611100
+ROUTE flip arm=cycle n=12 starts=10 hits=54 extra=6 races=0 wc=30406404 pc=125158512 feedback_ns=148900 with_catalog_ns=59727600
+ROUTE triangle arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=112612022 feedback_ns=0 with_catalog_ns=67756300
+ROUTE triangle arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=33916344 pc=132688652 feedback_ns=81600 with_catalog_ns=60280800
+ROUTE triangle arm=previous n=12 starts=5 hits=6 extra=15 races=0 wc=11892340 pc=121831456 feedback_ns=94700 with_catalog_ns=66994000
+ROUTE triangle arm=cycle n=12 starts=8 hits=42 extra=6 races=0 wc=22730274 pc=120018908 feedback_ns=138700 with_catalog_ns=60848500
+ROUTE branch arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=112914356 feedback_ns=0 with_catalog_ns=67931900
+ROUTE branch arm=fixed n=12 starts=12 hits=45 extra=27 races=0 wc=33106126 pc=128582260 feedback_ns=81600 with_catalog_ns=58771800
+ROUTE branch arm=previous n=12 starts=6 hits=12 extra=12 races=0 wc=13678938 pc=121064854 feedback_ns=97900 with_catalog_ns=65365700
+ROUTE branch arm=cycle n=12 starts=6 hits=24 extra=9 races=0 wc=16088500 pc=120168844 feedback_ns=123600 with_catalog_ns=63948900
+ROUTE shift arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=113539502 feedback_ns=0 with_catalog_ns=68694400
+ROUTE shift arm=fixed n=12 starts=8 hits=24 extra=24 races=0 wc=24762824 pc=128534998 feedback_ns=62500 with_catalog_ns=63277700
+ROUTE shift arm=previous n=12 starts=11 hits=60 extra=6 races=0 wc=30812908 pc=121054358 feedback_ns=130700 with_catalog_ns=56687300
+ROUTE shift arm=cycle n=12 starts=11 hits=60 extra=6 races=0 wc=30905688 pc=121585792 feedback_ns=153500 with_catalog_ns=57158900
+ROUTE broken arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=112870190 feedback_ns=0 with_catalog_ns=68725100
+ROUTE broken arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=32908196 pc=130992172 feedback_ns=79600 with_catalog_ns=59720400
+ROUTE broken arm=previous n=12 starts=9 hits=27 extra=15 races=0 wc=21899270 pc=124417786 feedback_ns=114700 with_catalog_ns=62563100
+ROUTE broken arm=cycle n=12 starts=8 hits=24 extra=18 races=0 wc=21401132 pc=124212602 feedback_ns=136200 with_catalog_ns=62279800
+ROUTE irregular arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=115311760 feedback_ns=0 with_catalog_ns=69496600
+ROUTE irregular arm=fixed n=12 starts=9 hits=21 extra=33 races=0 wc=27158806 pc=131630354 feedback_ns=64200 with_catalog_ns=63432200
+ROUTE irregular arm=previous n=12 starts=10 hits=15 extra=27 races=0 wc=24160046 pc=130915802 feedback_ns=119700 with_catalog_ns=64321200
+ROUTE irregular arm=cycle n=12 starts=8 hits=12 extra=24 races=0 wc=19686424 pc=127386036 feedback_ns=138400 with_catalog_ns=65324800
+ROUTE PASS processes=336 pixels=43008 values=672 game=0 adapter=WARP
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49783590447/job/153372832207
+Ran 56 tests in 0.547s
+OK
+SLOTS PASS requests=200000 threads=8 resets=1024 wrong=0
+FIRST CPU PASS scenes=500 requests=6000 forcedLate=1 duplicateProducers=0 wrong=0
+BUDGET CPU PASS two lanes, independent fences, device loss, full cap, idle and pressure
+LARGE CPU PASS seeds=64 identities=4 lanes=2 delayed_fence=1
+WORKER CPU PASS transitions=10000 late=1 recovered=1 drained=1
+RECURRENCE CPU PASS periods=2..6 visits=120000 break=1 cooldown=1
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49783590447/job/153372831722
+Ran 56 tests in 1.356s
+OK
+SCENE PASS processes=104 pixels=13312 values=208 game=0 adapter=WARP
+WINDOW PASS measurements=80 controls=10 game=0 adapter=WARP
+BUDGET PASS WARP runs=3 modes=4 batches=32 outstanding=2 acquireWaits=0
+RECORD fixture digest=69af58ee08090c2312410110b327e0f7c4b7523191a09cdc3c2e75a28c88bc69 bytes=10800 cache_bytes=626 source=lab model=cs_6_0
+RECORD median mode=direct n=4 request_ns=632200.0 combined_ns=640650.0
+RECORD median mode=full n=4 request_ns=100.0 combined_ns=890550.0
+RECORD median mode=limited n=4 request_ns=254650.0 combined_ns=876750.0
+RECORD median mode=partial n=4 request_ns=123400.0 combined_ns=892200.0
+RECORD PASS processes=16 negative=6 verified=64 first_requests=64 prepared_hits=36 fallback=28 adapter=WARP game=0
+LARGE scratchCap=33554432 fixedReadbackAllocated=33554432 batches=28
+LARGE WARP seed=0 mode=fresh jobs=761 created=761 hits=0 peak=35192832 allocated=220200960 liveSum=439353344 afterDrop=3866624 trimmed=0 pressure=0 cold=0 evicted=0 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=83922800 worst_ns=10172000 full_ns=232773900
+LARGE WARP seed=0 mode=packed jobs=761 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=45068500 worst_ns=12512100 full_ns=179244200
+LARGE WARP seed=0 mode=bounded jobs=761 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=23212200 worst_ns=11309200 full_ns=180595000
+LARGE WARP seed=0 mode=exact jobs=761 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=188126976 hash=4A57FDAF2EE780F5 submit_ns=29502200 worst_ns=9915900 full_ns=166358700
+LARGE WARP seed=1 mode=packed jobs=732 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=188000768 hash=7EA34047E1041D61 submit_ns=29733000 worst_ns=10147000 full_ns=172162000
+LARGE WARP seed=1 mode=exact jobs=732 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=188000768 hash=7EA34047E1041D61 submit_ns=31857900 worst_ns=10185000 full_ns=168214500
+LARGE WARP seed=1 mode=fresh jobs=732 created=732 hits=0 peak=35389440 allocated=219283456 liveSum=436076544 afterDrop=3473408 trimmed=0 pressure=0 cold=0 evicted=0 verified=188000768 hash=7EA34047E1041D61 submit_ns=74725400 worst_ns=9724400 full_ns=206761800
+LARGE WARP seed=1 mode=bounded jobs=732 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=188000768 hash=7EA34047E1041D61 submit_ns=22251100 worst_ns=9978500 full_ns=174940600
+LARGE WARP seed=2 mode=exact jobs=719 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=31653600 worst_ns=10157100 full_ns=163556500
+LARGE WARP seed=2 mode=bounded jobs=719 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=11920500 worst_ns=1657500 full_ns=170574300
+LARGE WARP seed=2 mode=packed jobs=719 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=30633900 worst_ns=10040800 full_ns=163143200
+LARGE WARP seed=2 mode=fresh jobs=719 created=719 hits=0 peak=35520512 allocated=217841664 liveSum=434176000 afterDrop=4390912 trimmed=0 pressure=0 cold=0 evicted=0 verified=187980800 hash=D8583FDCEA650EB9 submit_ns=74520700 worst_ns=11106800 full_ns=198829400
+LARGE WARP seed=3 mode=bounded jobs=605 created=22 hits=6 peak=33554432 allocated=111869952 liveSum=459276288 afterDrop=786432 trimmed=56229888 pressure=8126464 cold=10747904 evicted=33554432 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=19389800 worst_ns=9971600 full_ns=165631500
+LARGE WARP seed=3 mode=fresh jobs=605 created=605 hits=0 peak=34799616 allocated=214106112 liveSum=427032576 afterDrop=3538944 trimmed=0 pressure=0 cold=0 evicted=0 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=70353900 worst_ns=11482300 full_ns=197129900
+LARGE WARP seed=3 mode=exact jobs=605 created=27 hits=1 peak=33226752 allocated=181665792 liveSum=529530880 afterDrop=15204352 trimmed=0 pressure=23396352 cold=56295424 evicted=98828288 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=31026500 worst_ns=10207000 full_ns=163257300
+LARGE WARP seed=3 mode=packed jobs=605 created=28 hits=0 peak=33226752 allocated=189005824 liveSum=377421824 afterDrop=786432 trimmed=0 pressure=0 cold=0 evicted=0 verified=187928832 hash=DAF2F2F7B3B3305D submit_ns=28136700 worst_ns=10228100 full_ns=167981000
+LARGE PASS WARP seeds=4 modes=4 outstanding=2 acquireWaits=0 hardware=0 game=0
+WORKER run=0 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=335322598 wc=0 active_cycles=0 wait_cycles=0 submit_ns=90531000 elapsed_ns=122635800
+WORKER run=0 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=280745530 wc=45665074 active_cycles=43496960 wait_cycles=0 submit_ns=51334100 elapsed_ns=82796000
+WORKER run=0 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=276547700 wc=42898934 active_cycles=42381144 wait_cycles=276146 submit_ns=51054500 elapsed_ns=83323000
+WORKER run=1 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=275581176 wc=0 active_cycles=0 wait_cycles=0 submit_ns=68328400 elapsed_ns=99808000
+WORKER run=1 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=275337685 wc=43386303 active_cycles=42877510 wait_cycles=275651 submit_ns=51306300 elapsed_ns=82992400
+WORKER run=1 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=281071986 wc=45212570 active_cycles=43069806 wait_cycles=0 submit_ns=51547400 elapsed_ns=83439900
+WORKER run=2 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=299926978 wc=51338508 active_cycles=48951890 wait_cycles=0 submit_ns=53329500 elapsed_ns=88019500
+WORKER run=2 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=271841466 wc=0 active_cycles=0 wait_cycles=0 submit_ns=66998300 elapsed_ns=98273000
+WORKER run=2 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=270787972 wc=42194698 active_cycles=41673268 wait_cycles=274014 submit_ns=50246600 elapsed_ns=81882800
+WORKER run=3 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=276111056 wc=44017974 active_cycles=41948348 wait_cycles=0 submit_ns=50913600 elapsed_ns=82031300
+WORKER run=3 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=264437575 wc=38410735 active_cycles=37906622 wait_cycles=273493 submit_ns=50059900 elapsed_ns=80903000
+WORKER run=3 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=263549754 wc=0 active_cycles=0 wait_cycles=0 submit_ns=65111500 elapsed_ns=95341100
+WORKER run=4 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=263580615 wc=38372645 active_cycles=37868428 wait_cycles=272765 submit_ns=49828100 elapsed_ns=80546300
+WORKER run=4 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=261370876 wc=0 active_cycles=0 wait_cycles=0 submit_ns=64821800 elapsed_ns=94863300
+WORKER run=4 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=269453105 wc=40131364 active_cycles=38128428 wait_cycles=0 submit_ns=50363700 elapsed_ns=80803300
+WORKER run=5 arm=persistent n=16 threads=1 hits=96 races=0 direct=0 pixels=2048 values=32 pc=273576108 wc=41784886 active_cycles=41325180 wait_cycles=277810 submit_ns=50850500 elapsed_ns=82967900
+WORKER run=5 arm=spawn n=16 threads=16 hits=96 races=0 direct=0 pixels=2048 values=32 pc=270431355 wc=41053844 active_cycles=39119418 wait_cycles=0 submit_ns=50621800 elapsed_ns=81136200
+WORKER run=5 arm=direct n=16 threads=0 hits=0 races=0 direct=96 pixels=2048 values=32 pc=259741404 wc=0 active_cycles=0 wait_cycles=0 submit_ns=64361200 elapsed_ns=94069300
+WORKER PASS adapter=WARP game=0 runs=6 regions=16 pso_per_region=6 pixels=36864 values=576
+MIXED flip run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=270134956 wc=0 submit_ns=67965600 elapsed_ns=97928100
+MIXED flip run=0 arm=spawn starts=16 threads=16 hits=48 extra=48 races=0 pc=275489786 wc=40046968 submit_ns=52693100 elapsed_ns=83223000
+MIXED flip run=0 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=267728058 wc=33920692 submit_ns=52414800 elapsed_ns=83920100
+MIXED flip run=0 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=283514632 wc=41204668 submit_ns=54663900 elapsed_ns=86793000
+MIXED flip run=1 arm=spawn starts=16 threads=16 hits=48 extra=48 races=0 pc=293539688 wc=42907566 submit_ns=55609500 elapsed_ns=88467700
+MIXED flip run=1 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=297018357 wc=43600621 submit_ns=56327200 elapsed_ns=90746100
+MIXED flip run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=337033840 wc=0 submit_ns=79711200 elapsed_ns=120904700
+MIXED flip run=1 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=272594191 wc=35134943 submit_ns=52949700 elapsed_ns=85001900
+MIXED flip run=2 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=280370844 wc=38953824 submit_ns=54185500 elapsed_ns=86576100
+MIXED flip run=2 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=268070529 wc=33781513 submit_ns=52345600 elapsed_ns=83828800
+MIXED flip run=2 arm=spawn starts=16 threads=16 hits=48 extra=48 races=0 pc=281456604 wc=40492582 submit_ns=53490200 elapsed_ns=85007800
+MIXED flip run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=257657426 wc=0 submit_ns=63852400 elapsed_ns=93215600
+MIXED flip run=3 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=270139454 wc=33436286 submit_ns=52746500 elapsed_ns=84691400
+MIXED flip run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=266973642 wc=0 submit_ns=65649200 elapsed_ns=96391500
+MIXED flip run=3 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=275853005 wc=38325637 submit_ns=53419300 elapsed_ns=85275100
+MIXED flip run=3 arm=spawn starts=16 threads=16 hits=48 extra=48 races=0 pc=282386207 wc=40934296 submit_ns=54093200 elapsed_ns=85305800
+MIXED three run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=266235918 wc=0 submit_ns=65982500 elapsed_ns=96267100
+MIXED three run=0 arm=spawn starts=16 threads=16 hits=45 extra=51 races=0 pc=280513142 wc=39667498 submit_ns=54175000 elapsed_ns=85289000
+MIXED three run=0 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=268128718 wc=30032652 submit_ns=54447800 elapsed_ns=85450000
+MIXED three run=0 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=274374100 wc=37452038 submit_ns=53645000 elapsed_ns=84921700
+MIXED three run=1 arm=spawn starts=16 threads=16 hits=45 extra=51 races=0 pc=282126208 wc=40114802 submit_ns=54547700 elapsed_ns=85573800
+MIXED three run=1 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=271252514 wc=37478350 submit_ns=53177300 elapsed_ns=83866300
+MIXED three run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=258655020 wc=0 submit_ns=63649100 elapsed_ns=93491400
+MIXED three run=1 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=262559621 wc=28440853 submit_ns=53471400 elapsed_ns=84230400
+MIXED three run=2 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=282557053 wc=41610971 submit_ns=53380800 elapsed_ns=86504100
+MIXED three run=2 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=259070526 wc=27508390 submit_ns=53402200 elapsed_ns=83206500
+MIXED three run=2 arm=spawn starts=16 threads=16 hits=45 extra=51 races=0 pc=279036706 wc=39811590 submit_ns=53368800 elapsed_ns=84508600
+MIXED three run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=261674608 wc=0 submit_ns=64203000 elapsed_ns=94450800
+MIXED three run=3 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=264116606 wc=28638766 submit_ns=53652300 elapsed_ns=84416100
+MIXED three run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=255028358 wc=0 submit_ns=63012300 elapsed_ns=92373000
+MIXED three run=3 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=274590341 wc=38439205 submit_ns=52999000 elapsed_ns=84625500
+MIXED three run=3 arm=spawn starts=16 threads=16 hits=45 extra=51 races=0 pc=275119025 wc=39181401 submit_ns=53173900 elapsed_ns=83519000
+MIXED break run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=255645546 wc=0 submit_ns=63240600 elapsed_ns=92719400
+MIXED break run=0 arm=spawn starts=16 threads=16 hits=51 extra=45 races=0 pc=291730842 wc=43310540 submit_ns=55258600 elapsed_ns=88120600
+MIXED break run=0 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=258548550 wc=20421440 submit_ns=55933600 elapsed_ns=85775800
+MIXED break run=0 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=264390721 wc=35206051 submit_ns=52058100 elapsed_ns=82167000
+MIXED break run=1 arm=spawn starts=16 threads=16 hits=51 extra=45 races=0 pc=272690392 wc=38147512 submit_ns=52946000 elapsed_ns=83048000
+MIXED break run=1 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=278878444 wc=37968320 submit_ns=54732400 elapsed_ns=86380400
+MIXED break run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=253537908 wc=0 submit_ns=62461300 elapsed_ns=91748500
+MIXED break run=1 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=260384956 wc=20411300 submit_ns=56203500 elapsed_ns=86425900
+MIXED break run=2 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=272354862 wc=36389106 submit_ns=52722300 elapsed_ns=84566500
+MIXED break run=2 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=265091736 wc=21427406 submit_ns=56988300 elapsed_ns=87707500
+MIXED break run=2 arm=spawn starts=16 threads=16 hits=51 extra=45 races=0 pc=281605402 wc=41201082 submit_ns=53459800 elapsed_ns=84972600
+MIXED break run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=263626350 wc=0 submit_ns=64596800 elapsed_ns=95230400
+MIXED break run=3 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=264466072 wc=20519122 submit_ns=56953400 elapsed_ns=87800400
+MIXED break run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=257997064 wc=0 submit_ns=63151600 elapsed_ns=93208200
+MIXED break run=3 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=274363751 wc=39047060 submit_ns=53260700 elapsed_ns=84465600
+MIXED break run=3 arm=spawn starts=16 threads=16 hits=51 extra=45 races=0 pc=280405736 wc=40052090 submit_ns=54133200 elapsed_ns=85162400
+MIXED irregular run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=262705274 wc=0 submit_ns=65261800 elapsed_ns=95166200
+MIXED irregular run=0 arm=spawn starts=13 threads=13 hits=39 extra=39 races=0 pc=271584040 wc=32886438 submit_ns=54874800 elapsed_ns=84908200
+MIXED irregular run=0 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=260663884 wc=16160976 submit_ns=58119700 elapsed_ns=88100100
+MIXED irregular run=0 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=269433320 wc=30586920 submit_ns=54895800 elapsed_ns=85890100
+MIXED irregular run=1 arm=spawn starts=13 threads=13 hits=39 extra=39 races=0 pc=274796808 wc=31946772 submit_ns=55603400 elapsed_ns=86540800
+MIXED irregular run=1 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=273131793 wc=30966155 submit_ns=55389800 elapsed_ns=87083700
+MIXED irregular run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=269094228 wc=0 submit_ns=66501400 elapsed_ns=97402500
+MIXED irregular run=1 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=280505836 wc=17920136 submit_ns=62504100 elapsed_ns=94623500
+MIXED irregular run=2 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=282059881 wc=31503653 submit_ns=57477000 elapsed_ns=90140400
+MIXED irregular run=2 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=285595674 wc=19651372 submit_ns=63578800 elapsed_ns=96453100
+MIXED irregular run=2 arm=spawn starts=13 threads=13 hits=39 extra=39 races=0 pc=276295344 wc=32868446 submit_ns=55655100 elapsed_ns=86450600
+MIXED irregular run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=268478626 wc=0 submit_ns=65951100 elapsed_ns=96957600
+MIXED irregular run=3 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=272156326 wc=17675008 submit_ns=60161900 elapsed_ns=91621300
+MIXED irregular run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=279594510 wc=0 submit_ns=68821100 elapsed_ns=101096600
+MIXED irregular run=3 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=282994868 wc=33095946 submit_ns=57321600 elapsed_ns=89588900
+MIXED irregular run=3 arm=spawn starts=13 threads=13 hits=39 extra=39 races=0 pc=290397562 wc=34027734 submit_ns=58575900 elapsed_ns=91027900
+MIXED PASS WARP trials=64 regions=1024 requests=6144 game=0
+COMPARE flip run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=265268510 wc=0 submit_ns=65258900 elapsed_ns=95843700
+COMPARE flip run=0 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=277645940 wc=38883910 submit_ns=53289200 elapsed_ns=85546200
+COMPARE flip run=0 arm=hybrid starts=16 threads=1 hits=84 extra=12 races=0 pc=276552224 wc=39950716 submit_ns=52607200 elapsed_ns=84618700
+COMPARE flip run=0 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=263249373 wc=31901867 submit_ns=52607000 elapsed_ns=83171000
+COMPARE flip run=1 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=281165117 wc=38231699 submit_ns=54325900 elapsed_ns=86982700
+COMPARE flip run=1 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=279840756 wc=34920340 submit_ns=55459600 elapsed_ns=87973700
+COMPARE flip run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=277592510 wc=0 submit_ns=68162600 elapsed_ns=100437600
+COMPARE flip run=1 arm=hybrid starts=16 threads=1 hits=84 extra=12 races=0 pc=271048544 wc=37765000 submit_ns=52140100 elapsed_ns=83476700
+COMPARE flip run=2 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=267650213 wc=32166393 submit_ns=53109200 elapsed_ns=84356600
+COMPARE flip run=2 arm=hybrid starts=16 threads=1 hits=84 extra=12 races=0 pc=267111103 wc=37401961 submit_ns=51175700 elapsed_ns=82220900
+COMPARE flip run=2 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=272805181 wc=36861759 submit_ns=52833300 elapsed_ns=84442700
+COMPARE flip run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=265047172 wc=0 submit_ns=65118300 elapsed_ns=95878200
+COMPARE flip run=3 arm=hybrid starts=16 threads=1 hits=84 extra=12 races=0 pc=265242744 wc=36757006 submit_ns=50633900 elapsed_ns=81758500
+COMPARE flip run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=261831648 wc=0 submit_ns=64312300 elapsed_ns=94566600
+COMPARE flip run=3 arm=cycle starts=14 threads=1 hits=78 extra=6 races=0 pc=261862847 wc=32635693 submit_ns=51893500 elapsed_ns=82446300
+COMPARE flip run=3 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=271649143 wc=36856299 submit_ns=52610400 elapsed_ns=84209200
+COMPARE three run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=266686758 wc=0 submit_ns=65335000 elapsed_ns=96771900
+COMPARE three run=0 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=270798995 wc=36286249 submit_ns=52889900 elapsed_ns=83942400
+COMPARE three run=0 arm=hybrid starts=16 threads=1 hits=78 extra=18 races=0 pc=268259810 wc=35387664 submit_ns=51153300 elapsed_ns=83287600
+COMPARE three run=0 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=336277682 wc=33872098 submit_ns=67356300 elapsed_ns=108268000
+COMPARE three run=1 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=272683632 wc=37164686 submit_ns=52947800 elapsed_ns=84367100
+COMPARE three run=1 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=263561193 wc=28308513 submit_ns=53919300 elapsed_ns=84496500
+COMPARE three run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=259096240 wc=0 submit_ns=63732900 elapsed_ns=93672000
+COMPARE three run=1 arm=hybrid starts=16 threads=1 hits=78 extra=18 races=0 pc=261450201 wc=34601475 submit_ns=50959800 elapsed_ns=81307600
+COMPARE three run=2 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=266659900 wc=29630406 submit_ns=54030100 elapsed_ns=85218300
+COMPARE three run=2 arm=hybrid starts=16 threads=1 hits=78 extra=18 races=0 pc=264758181 wc=35267361 submit_ns=51178900 elapsed_ns=82043500
+COMPARE three run=2 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=274711085 wc=37703431 submit_ns=53080400 elapsed_ns=84948100
+COMPARE three run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=257246314 wc=0 submit_ns=63200500 elapsed_ns=93033100
+COMPARE three run=3 arm=hybrid starts=16 threads=1 hits=78 extra=18 races=0 pc=261917759 wc=34787895 submit_ns=50953800 elapsed_ns=81518200
+COMPARE three run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=255727212 wc=0 submit_ns=62796200 elapsed_ns=92518700
+COMPARE three run=3 arm=cycle starts=13 threads=1 hits=63 extra=12 races=0 pc=258717497 wc=26717053 submit_ns=52848700 elapsed_ns=83150400
+COMPARE three run=3 arm=fixed starts=16 threads=1 hits=45 extra=51 races=0 pc=268436427 wc=37478245 submit_ns=52481300 elapsed_ns=83015900
+COMPARE break run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=256837334 wc=0 submit_ns=62711200 elapsed_ns=92672600
+COMPARE break run=0 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=273071239 wc=37621817 submit_ns=52852800 elapsed_ns=84223400
+COMPARE break run=0 arm=hybrid starts=16 threads=1 hits=63 extra=33 races=0 pc=280433972 wc=37823006 submit_ns=54534500 elapsed_ns=87105400
+COMPARE break run=0 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=263499314 wc=20138768 submit_ns=56717000 elapsed_ns=87474600
+COMPARE break run=1 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=273643006 wc=37925394 submit_ns=52721100 elapsed_ns=84675600
+COMPARE break run=1 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=265366010 wc=20610694 submit_ns=56954700 elapsed_ns=88053900
+COMPARE break run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=260865644 wc=0 submit_ns=63852900 elapsed_ns=94181500
+COMPARE break run=1 arm=hybrid starts=16 threads=1 hits=63 extra=33 races=0 pc=267176388 wc=34464012 submit_ns=52516500 elapsed_ns=83505000
+COMPARE break run=2 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=267117266 wc=20993206 submit_ns=57045800 elapsed_ns=88344100
+COMPARE break run=2 arm=hybrid starts=16 threads=1 hits=63 extra=33 races=0 pc=266810518 wc=35105486 submit_ns=52384800 elapsed_ns=83123300
+COMPARE break run=2 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=271326951 wc=37532819 submit_ns=52877700 elapsed_ns=83886300
+COMPARE break run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=252951062 wc=0 submit_ns=62085600 elapsed_ns=91610500
+COMPARE break run=3 arm=hybrid starts=16 threads=1 hits=63 extra=33 races=0 pc=263437356 wc=34431358 submit_ns=51867100 elapsed_ns=82089700
+COMPARE break run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=257516714 wc=0 submit_ns=63427600 elapsed_ns=92971200
+COMPARE break run=3 arm=cycle starts=10 threads=1 hits=42 extra=15 races=0 pc=267655492 wc=21185970 submit_ns=57230900 elapsed_ns=88563100
+COMPARE break run=3 arm=fixed starts=16 threads=1 hits=51 extra=45 races=0 pc=273958021 wc=37873211 submit_ns=52781400 elapsed_ns=84720000
+COMPARE irregular run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=270146422 wc=0 submit_ns=66204600 elapsed_ns=97529600
+COMPARE irregular run=0 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=280200050 wc=32704646 submit_ns=56710200 elapsed_ns=88916000
+COMPARE irregular run=0 arm=hybrid starts=13 threads=1 hits=39 extra=39 races=0 pc=284954254 wc=31480540 submit_ns=57870000 elapsed_ns=91273400
+COMPARE irregular run=0 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=277754073 wc=17710003 submit_ns=61550800 elapsed_ns=93657500
+COMPARE irregular run=1 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=277233346 wc=31273164 submit_ns=56424300 elapsed_ns=88404800
+COMPARE irregular run=1 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=283816910 wc=18488184 submit_ns=63670900 elapsed_ns=95896300
+COMPARE irregular run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=264575662 wc=0 submit_ns=64792300 elapsed_ns=95502400
+COMPARE irregular run=1 arm=hybrid starts=13 threads=1 hits=39 extra=39 races=0 pc=272721538 wc=30785480 submit_ns=55196100 elapsed_ns=86803700
+COMPARE irregular run=2 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=266290284 wc=16925558 submit_ns=59203700 elapsed_ns=89840000
+COMPARE irregular run=2 arm=hybrid starts=13 threads=1 hits=39 extra=39 races=0 pc=271113204 wc=30912178 submit_ns=54915100 elapsed_ns=86076200
+COMPARE irregular run=2 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=272020034 wc=30482192 submit_ns=55173600 elapsed_ns=86519600
+COMPARE irregular run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=262074358 wc=0 submit_ns=64446400 elapsed_ns=94786300
+COMPARE irregular run=3 arm=hybrid starts=13 threads=1 hits=39 extra=39 races=0 pc=270582650 wc=30870762 submit_ns=54858400 elapsed_ns=86076900
+COMPARE irregular run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=264469478 wc=0 submit_ns=64834700 elapsed_ns=95624600
+COMPARE irregular run=3 arm=cycle starts=9 threads=1 hits=15 extra=24 races=0 pc=276887676 wc=18110872 submit_ns=60453100 elapsed_ns=93214000
+COMPARE irregular run=3 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=276989362 wc=31159128 submit_ns=56117600 elapsed_ns=88140400
+COMPARE regular run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=253693102 wc=0 submit_ns=62751300 elapsed_ns=91798700
+COMPARE regular run=0 arm=fixed starts=10 threads=1 hits=26 extra=34 races=0 pc=263273478 wc=23366694 submit_ns=56560300 elapsed_ns=86336900
+COMPARE regular run=0 arm=hybrid starts=13 threads=1 hits=61 extra=17 races=0 pc=259843011 wc=27627365 submit_ns=53249300 elapsed_ns=83348800
+COMPARE regular run=0 arm=cycle starts=13 threads=1 hits=57 extra=9 races=0 pc=271459708 wc=25760878 submit_ns=56852900 elapsed_ns=88110700
+COMPARE regular run=1 arm=fixed starts=16 threads=1 hits=54 extra=42 races=0 pc=277795725 wc=38159315 submit_ns=54486400 elapsed_ns=85785100
+COMPARE regular run=1 arm=cycle starts=16 threads=1 hits=57 extra=11 races=0 pc=275121990 wc=29401112 submit_ns=56120000 elapsed_ns=87976400
+COMPARE regular run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=265594394 wc=0 submit_ns=65489200 elapsed_ns=95832100
+COMPARE regular run=1 arm=hybrid starts=16 threads=1 hits=70 extra=26 races=0 pc=277023941 wc=37974351 submit_ns=53793500 elapsed_ns=85521500
+COMPARE regular run=2 arm=cycle starts=16 threads=1 hits=38 extra=15 races=0 pc=276051256 wc=26117338 submit_ns=58137500 elapsed_ns=89851200
+COMPARE regular run=2 arm=hybrid starts=16 threads=1 hits=54 extra=42 races=0 pc=271374688 wc=36726638 submit_ns=53344400 elapsed_ns=84080600
+COMPARE regular run=2 arm=fixed starts=16 threads=1 hits=41 extra=55 races=0 pc=278135078 wc=37908130 submit_ns=54729700 elapsed_ns=86083800
+COMPARE regular run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=258626342 wc=0 submit_ns=63991000 elapsed_ns=93570400
+COMPARE regular run=3 arm=hybrid starts=16 threads=1 hits=84 extra=12 races=0 pc=257718967 wc=32434583 submit_ns=51113200 elapsed_ns=80507100
+COMPARE regular run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=251713748 wc=0 submit_ns=61766900 elapsed_ns=90841600
+COMPARE regular run=3 arm=cycle starts=16 threads=1 hits=80 extra=6 races=0 pc=259693771 wc=29792099 submit_ns=51953700 elapsed_ns=82228900
+COMPARE regular run=3 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=274278496 wc=38527006 submit_ns=53227700 elapsed_ns=84418400
+COMPARE regular run=4 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=259023284 wc=0 submit_ns=63880700 elapsed_ns=93583700
+COMPARE regular run=4 arm=fixed starts=16 threads=1 hits=42 extra=54 races=0 pc=276697486 wc=39471926 submit_ns=54116400 elapsed_ns=85168900
+COMPARE regular run=4 arm=hybrid starts=16 threads=1 hits=76 extra=20 races=0 pc=264593888 wc=36784956 submit_ns=51421900 elapsed_ns=81556300
+COMPARE regular run=4 arm=cycle starts=16 threads=1 hits=69 extra=9 races=0 pc=261601314 wc=30265950 submit_ns=53026900 elapsed_ns=83015400
+COMPARE regular run=5 arm=fixed starts=9 threads=1 hits=19 extra=35 races=0 pc=266606210 wc=21689460 submit_ns=57926800 elapsed_ns=88154200
+COMPARE regular run=5 arm=cycle starts=16 threads=1 hits=60 extra=10 races=0 pc=262827056 wc=27485040 submit_ns=54112800 elapsed_ns=84204600
+COMPARE regular run=5 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=254717294 wc=0 submit_ns=62893700 elapsed_ns=92051800
+COMPARE regular run=5 arm=hybrid starts=10 threads=1 hits=40 extra=20 races=0 pc=260782834 wc=22620780 submit_ns=55788600 elapsed_ns=85699200
+COMPARE regular run=6 arm=cycle starts=16 threads=1 hits=48 extra=12 races=0 pc=258063312 wc=23664186 submit_ns=54635500 elapsed_ns=84040300
+COMPARE regular run=6 arm=hybrid starts=16 threads=1 hits=66 extra=30 races=0 pc=267512881 wc=36571677 submit_ns=52220400 elapsed_ns=82734600
+COMPARE regular run=6 arm=fixed starts=16 threads=1 hits=49 extra=47 races=0 pc=269998637 wc=37235327 submit_ns=52822000 elapsed_ns=83403900
+COMPARE regular run=6 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=252268302 wc=0 submit_ns=62156700 elapsed_ns=91126300
+COMPARE regular run=7 arm=hybrid starts=16 threads=1 hits=66 extra=30 races=0 pc=262313194 wc=36336950 submit_ns=51296300 elapsed_ns=80999100
+COMPARE regular run=7 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=254560124 wc=0 submit_ns=62912200 elapsed_ns=91912300
+COMPARE regular run=7 arm=cycle starts=12 threads=1 hits=35 extra=13 races=0 pc=266221410 wc=21660808 submit_ns=57334400 elapsed_ns=87963400
+COMPARE regular run=7 arm=fixed starts=16 threads=1 hits=55 extra=41 races=0 pc=272259650 wc=38326938 submit_ns=53214300 elapsed_ns=83801700
+COMPARE disrupted run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=263610932 wc=0 submit_ns=65062400 elapsed_ns=95104600
+COMPARE disrupted run=0 arm=fixed starts=16 threads=1 hits=55 extra=41 races=0 pc=274806375 wc=38283543 submit_ns=53187200 elapsed_ns=84645800
+COMPARE disrupted run=0 arm=hybrid starts=16 threads=1 hits=72 extra=24 races=0 pc=262656601 wc=35569845 submit_ns=51381800 elapsed_ns=81225300
+COMPARE disrupted run=0 arm=cycle starts=16 threads=1 hits=60 extra=10 races=0 pc=259049570 wc=28394002 submit_ns=53327200 elapsed_ns=82874700
+COMPARE disrupted run=1 arm=fixed starts=16 threads=1 hits=55 extra=41 races=0 pc=273307112 wc=38956450 submit_ns=53351500 elapsed_ns=84109000
+COMPARE disrupted run=1 arm=cycle starts=16 threads=1 hits=41 extra=12 races=0 pc=259337754 wc=21535332 submit_ns=55939600 elapsed_ns=85475200
+COMPARE disrupted run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=253906172 wc=0 submit_ns=62815600 elapsed_ns=91690600
+COMPARE disrupted run=1 arm=hybrid starts=16 threads=1 hits=60 extra=36 races=0 pc=267430722 wc=35738430 submit_ns=52510800 elapsed_ns=82993000
+COMPARE disrupted run=2 arm=cycle starts=11 threads=1 hits=15 extra=16 races=0 pc=262728050 wc=15199470 submit_ns=59411700 elapsed_ns=89224900
+COMPARE disrupted run=2 arm=hybrid starts=16 threads=1 hits=56 extra=40 races=0 pc=271004213 wc=37191751 submit_ns=53509900 elapsed_ns=83895300
+COMPARE disrupted run=2 arm=fixed starts=16 threads=1 hits=56 extra=40 races=0 pc=269972976 wc=36535538 submit_ns=52991200 elapsed_ns=83696300
+COMPARE disrupted run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=253548776 wc=0 submit_ns=62412800 elapsed_ns=91581700
+COMPARE disrupted run=3 arm=hybrid starts=16 threads=1 hits=54 extra=42 races=0 pc=273060866 wc=37140740 submit_ns=53024600 elapsed_ns=84604700
+COMPARE disrupted run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=261368692 wc=0 submit_ns=64616900 elapsed_ns=94416600
+COMPARE disrupted run=3 arm=cycle starts=12 threads=1 hits=21 extra=17 races=0 pc=266218497 wc=16595487 submit_ns=59445300 elapsed_ns=89855700
+COMPARE disrupted run=3 arm=fixed starts=16 threads=1 hits=54 extra=42 races=0 pc=270009350 wc=37224746 submit_ns=52155000 elapsed_ns=83407900
+COMPARE disrupted run=4 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=252774314 wc=0 submit_ns=62165300 elapsed_ns=91133000
+COMPARE disrupted run=4 arm=fixed starts=16 threads=1 hits=54 extra=42 races=0 pc=270663354 wc=37733826 submit_ns=52822000 elapsed_ns=83701900
+COMPARE disrupted run=4 arm=hybrid starts=16 threads=1 hits=54 extra=42 races=0 pc=270047283 wc=37875005 submit_ns=52545900 elapsed_ns=83002200
+COMPARE disrupted run=4 arm=cycle starts=14 threads=1 hits=16 extra=15 races=0 pc=260997801 wc=15491683 submit_ns=58624300 elapsed_ns=88472600
+COMPARE disrupted run=5 arm=fixed starts=16 threads=1 hits=57 extra=39 races=0 pc=268161036 wc=36632830 submit_ns=52994300 elapsed_ns=82882600
+COMPARE disrupted run=5 arm=cycle starts=16 threads=1 hits=74 extra=6 races=0 pc=255673366 wc=28806726 submit_ns=51684800 elapsed_ns=81219900
+COMPARE disrupted run=5 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=259239084 wc=0 submit_ns=63765200 elapsed_ns=93491700
+COMPARE disrupted run=5 arm=hybrid starts=16 threads=1 hits=80 extra=16 races=0 pc=262373773 wc=34394048 submit_ns=51587100 elapsed_ns=81658500
+COMPARE disrupted run=6 arm=cycle starts=16 threads=1 hits=38 extra=15 races=0 pc=262084056 wc=22143810 submit_ns=56421600 elapsed_ns=86440900
+COMPARE disrupted run=6 arm=hybrid starts=16 threads=1 hits=57 extra=39 races=0 pc=271776465 wc=36170055 submit_ns=53122700 elapsed_ns=84291900
+COMPARE disrupted run=6 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=270713430 wc=36703446 submit_ns=53045900 elapsed_ns=83901900
+COMPARE disrupted run=6 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=258625718 wc=0 submit_ns=63782300 elapsed_ns=93568600
+COMPARE disrupted run=7 arm=hybrid starts=16 threads=1 hits=57 extra=39 races=0 pc=270029708 wc=36959390 submit_ns=52533600 elapsed_ns=83429100
+COMPARE disrupted run=7 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=255013590 wc=0 submit_ns=63006500 elapsed_ns=92000700
+COMPARE disrupted run=7 arm=cycle starts=14 threads=1 hits=34 extra=13 races=0 pc=262144791 wc=20042879 submit_ns=57128100 elapsed_ns=87014100
+COMPARE disrupted run=7 arm=fixed starts=16 threads=1 hits=48 extra=48 races=0 pc=270017461 wc=36786671 submit_ns=52741700 elapsed_ns=83642900
+COMPARE random run=0 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=256176778 wc=0 submit_ns=63543200 elapsed_ns=92803300
+COMPARE random run=0 arm=fixed starts=13 threads=1 hits=39 extra=39 races=0 pc=265937411 wc=30279313 submit_ns=54445600 elapsed_ns=84543300
+COMPARE random run=0 arm=hybrid starts=13 threads=1 hits=39 extra=39 races=0 pc=265581081 wc=29908163 submit_ns=54436900 elapsed_ns=84568600
+COMPARE random run=0 arm=cycle starts=13 threads=1 hits=18 extra=16 races=0 pc=267846722 wc=17473742 submit_ns=59429500 elapsed_ns=90033200
+COMPARE random run=1 arm=fixed starts=13 threads=1 hits=38 extra=40 races=0 pc=268760543 wc=30954975 submit_ns=54757200 elapsed_ns=85385400
+COMPARE random run=1 arm=cycle starts=13 threads=1 hits=20 extra=17 races=0 pc=259682332 wc=17911816 submit_ns=57656200 elapsed_ns=87245200
+COMPARE random run=1 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=251475666 wc=0 submit_ns=62213900 elapsed_ns=90845300
+COMPARE random run=1 arm=hybrid starts=13 threads=1 hits=38 extra=40 races=0 pc=262074201 wc=30137639 submit_ns=53595300 elapsed_ns=83310400
+COMPARE random run=2 arm=cycle starts=10 threads=1 hits=13 extra=15 races=0 pc=259711764 wc=13949390 submit_ns=58936900 elapsed_ns=88542300
+COMPARE random run=2 arm=hybrid starts=13 threads=1 hits=35 extra=43 races=0 pc=266100042 wc=30110548 submit_ns=54891400 elapsed_ns=84832000
+COMPARE random run=2 arm=fixed starts=13 threads=1 hits=35 extra=43 races=0 pc=273369485 wc=32364149 submit_ns=55564400 elapsed_ns=86560100
+COMPARE random run=2 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=253790368 wc=0 submit_ns=62649400 elapsed_ns=91628200
+COMPARE random run=3 arm=hybrid starts=16 threads=1 hits=49 extra=47 races=0 pc=268813428 wc=36718084 submit_ns=52681100 elapsed_ns=83087700
+COMPARE random run=3 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=255199282 wc=0 submit_ns=63266600 elapsed_ns=92416900
+COMPARE random run=3 arm=cycle starts=13 threads=1 hits=14 extra=17 races=0 pc=263858088 wc=16045276 submit_ns=59322700 elapsed_ns=89264900
+COMPARE random run=3 arm=fixed starts=16 threads=1 hits=49 extra=47 races=0 pc=272264096 wc=37370918 submit_ns=53296000 elapsed_ns=84173900
+COMPARE random run=4 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=255538738 wc=0 submit_ns=63031100 elapsed_ns=92269300
+COMPARE random run=4 arm=fixed starts=13 threads=1 hits=42 extra=36 races=0 pc=267414185 wc=31194149 submit_ns=54593100 elapsed_ns=84743100
+COMPARE random run=4 arm=hybrid starts=13 threads=1 hits=42 extra=36 races=0 pc=267670650 wc=30192344 submit_ns=54778600 elapsed_ns=85252200
+COMPARE random run=4 arm=cycle starts=15 threads=1 hits=16 extra=19 races=0 pc=260590355 wc=16715139 submit_ns=58079700 elapsed_ns=87894400
+COMPARE random run=5 arm=fixed starts=15 threads=1 hits=46 extra=44 races=0 pc=270495653 wc=36251253 submit_ns=53790900 elapsed_ns=84023400
+COMPARE random run=5 arm=cycle starts=13 threads=1 hits=18 extra=17 races=0 pc=259959180 wc=16467516 submit_ns=58184400 elapsed_ns=87871500
+COMPARE random run=5 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=251431258 wc=0 submit_ns=62106500 elapsed_ns=90971900
+COMPARE random run=5 arm=hybrid starts=15 threads=1 hits=45 extra=45 races=0 pc=265831176 wc=35285874 submit_ns=52497700 elapsed_ns=82670600
+COMPARE random run=6 arm=cycle starts=12 threads=1 hits=17 extra=17 races=0 pc=259222963 wc=15388203 submit_ns=58605600 elapsed_ns=87807400
+COMPARE random run=6 arm=hybrid starts=13 threads=1 hits=40 extra=38 races=0 pc=264107037 wc=30792865 submit_ns=53795200 elapsed_ns=83781400
+COMPARE random run=6 arm=fixed starts=13 threads=1 hits=40 extra=38 races=0 pc=262639935 wc=29884373 submit_ns=53997400 elapsed_ns=83530800
+COMPARE random run=6 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=251157998 wc=0 submit_ns=62142700 elapsed_ns=90784100
+COMPARE random run=7 arm=hybrid starts=16 threads=1 hits=47 extra=49 races=0 pc=268315762 wc=36194184 submit_ns=53068800 elapsed_ns=83370300
+COMPARE random run=7 arm=direct starts=0 threads=0 hits=0 extra=0 races=0 pc=258195236 wc=0 submit_ns=63917300 elapsed_ns=93670400
+COMPARE random run=7 arm=cycle starts=16 threads=1 hits=23 extra=17 races=0 pc=259424645 wc=19012526 submit_ns=57033200 elapsed_ns=86509800
+COMPARE random run=7 arm=fixed starts=16 threads=1 hits=47 extra=49 races=0 pc=266421064 wc=36539698 submit_ns=52415300 elapsed_ns=82511500
+COMPARE PASS WARP trials=160 regions=2560 requests=15360 game=0
+ROUTE CPU recurring arm=History visits=9216 requests=55296 hits=14894 extra=9134
+ROUTE CPU recurring arm=Transition visits=9216 requests=55296 hits=50410 extra=1269
+ROUTE CPU interrupted arm=History visits=9216 requests=55296 hits=14105 extra=9821
+ROUTE CPU interrupted arm=Transition visits=9216 requests=55296 hits=19991 extra=5376
+ROUTE CPU uncorrelated arm=History visits=9216 requests=55296 hits=11454 extra=11263
+ROUTE CPU uncorrelated arm=Transition visits=9216 requests=55296 hits=6483 extra=6404
+ROUTE START catalog_ns=660000 admit=1 controls=5
+ROUTE match arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=110023290 feedback_ns=0 with_catalog_ns=58759400
+ROUTE match arm=fixed n=12 starts=12 hits=72 extra=0 races=0 wc=33436338 pc=118077648 feedback_ns=78200 with_catalog_ns=47660600
+ROUTE match arm=previous n=12 starts=12 hits=72 extra=0 races=0 wc=34228870 pc=119225288 feedback_ns=121800 with_catalog_ns=47846400
+ROUTE match arm=cycle n=12 starts=12 hits=72 extra=0 races=0 wc=33576634 pc=117936702 feedback_ns=144000 with_catalog_ns=47355700
+ROUTE flip arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=110185842 feedback_ns=0 with_catalog_ns=58767900
+ROUTE flip arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=33720128 pc=126231768 feedback_ns=77400 with_catalog_ns=50396000
+ROUTE flip arm=previous n=12 starts=2 hits=6 extra=6 races=0 wc=5607290 pc=113619350 feedback_ns=71200 with_catalog_ns=58384400
+ROUTE flip arm=cycle n=12 starts=10 hits=54 extra=6 races=0 wc=28473666 pc=118698060 feedback_ns=134600 with_catalog_ns=50067900
+ROUTE triangle arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=110501820 feedback_ns=0 with_catalog_ns=59051700
+ROUTE triangle arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=32184958 pc=125925956 feedback_ns=76900 with_catalog_ns=50882600
+ROUTE triangle arm=previous n=12 starts=5 hits=6 extra=15 races=0 wc=11551514 pc=116954448 feedback_ns=82800 with_catalog_ns=56847800
+ROUTE triangle arm=cycle n=12 starts=8 hits=42 extra=6 races=0 wc=22137700 pc=115276200 feedback_ns=123800 with_catalog_ns=51454900
+ROUTE branch arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=110306664 feedback_ns=0 with_catalog_ns=58718400
+ROUTE branch arm=fixed n=12 starts=12 hits=45 extra=27 races=0 wc=33286916 pc=125445554 feedback_ns=77000 with_catalog_ns=50455800
+ROUTE branch arm=previous n=12 starts=6 hits=12 extra=12 races=0 wc=13734760 pc=117622154 feedback_ns=89000 with_catalog_ns=55965400
+ROUTE branch arm=cycle n=12 starts=6 hits=24 extra=9 races=0 wc=16076294 pc=115524448 feedback_ns=118800 with_catalog_ns=54346200
+ROUTE shift arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=110951880 feedback_ns=0 with_catalog_ns=58900700
+ROUTE shift arm=fixed n=12 starts=8 hits=24 extra=24 races=0 wc=22527908 pc=123493474 feedback_ns=60200 with_catalog_ns=55016300
+ROUTE shift arm=previous n=12 starts=11 hits=60 extra=6 races=0 wc=31090254 pc=119641860 feedback_ns=116500 with_catalog_ns=49289800
+ROUTE shift arm=cycle n=12 starts=11 hits=60 extra=6 races=0 wc=30784182 pc=118979172 feedback_ns=140400 with_catalog_ns=49673300
+ROUTE broken arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=112131422 feedback_ns=0 with_catalog_ns=59645200
+ROUTE broken arm=fixed n=12 starts=12 hits=36 extra=36 races=0 wc=35241856 pc=130696150 feedback_ns=80000 with_catalog_ns=51737900
+ROUTE broken arm=previous n=12 starts=9 hits=27 extra=15 races=0 wc=22241752 pc=121586244 feedback_ns=104300 with_catalog_ns=53754600
+ROUTE broken arm=cycle n=12 starts=8 hits=24 extra=18 races=0 wc=21046792 pc=120425552 feedback_ns=123600 with_catalog_ns=53800100
+ROUTE irregular arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=111428096 feedback_ns=0 with_catalog_ns=59274700
+ROUTE irregular arm=fixed n=12 starts=9 hits=21 extra=33 races=0 wc=25447656 pc=126092356 feedback_ns=62200 with_catalog_ns=54257500
+ROUTE irregular arm=previous n=12 starts=10 hits=15 extra=27 races=0 wc=24772436 pc=129167428 feedback_ns=109000 with_catalog_ns=55759200
+ROUTE irregular arm=cycle n=12 starts=8 hits=12 extra=24 races=0 wc=19586164 pc=124559266 feedback_ns=122800 with_catalog_ns=56216600
+ROUTE PASS processes=336 pixels=43008 values=672 game=0 adapter=WARP
