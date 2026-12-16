@@ -94,7 +94,8 @@ def compile_objects(work):
         source = Path(name+'.sodb')
         path = Path(name+'.psdb')
         checked(soc,'checkpoint-db',source)
-        out = checked(soc,'compile','--plugin',dll,'--adapter-family',family,
+        out = checked(soc,'compile','--show-info-queue','--single-threaded',
+                      '--plugin',dll,'--adapter-family',family,
                       '--abi',abi,source,path)
         check_desc(out,BASE)
         need(tuple(field(out,k) for k in ('Compiler Version','Adapter Family','ABI Version')) ==
@@ -125,6 +126,9 @@ if __name__ == '__main__':
             print('PGP_PROBE',mode)
             return subprocess.run([work/'pgp.exe',mode],timeout=90).returncode
         probes=[probe(mode) for mode in ('bind','normal','check')]
-        compile_objects(work)
+        try:
+            compile_objects(work)
+        finally:
+            if not any(probes):
+                timing.run(work)
         need(not any(probes),'failed comparisons')
-        timing.run(work)

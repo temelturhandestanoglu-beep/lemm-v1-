@@ -118,7 +118,11 @@ struct Scene {
             g=states[1];
             auto& rt=g.BlendState.RenderTarget[0];
             rt.RenderTargetWriteMask=UINT8(1+(i-7)%14+((i-7)%14>=7));
-            rt.SrcBlend=D3D12_BLEND(1+(i-7)/14);
+            // ZERO would make the coverage oracle see an all-black image
+            // over our black clear, even with a perfectly valid draw.
+            constexpr D3D12_BLEND factors[]={D3D12_BLEND_ONE,D3D12_BLEND_SRC_COLOR,
+                D3D12_BLEND_INV_SRC_COLOR,D3D12_BLEND_INV_SRC_ALPHA,D3D12_BLEND_SRC_ALPHA};
+            rt.SrcBlend=factors[(i-7)/14];
         }
     }
 };

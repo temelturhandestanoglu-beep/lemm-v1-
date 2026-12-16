@@ -5,6 +5,7 @@
 #include <d3d12.h>
 #include <wrl/client.h>
 #include <cstring>
+#include <cstdio>
 #include <stdexcept>
 #include <vector>
 
@@ -15,7 +16,10 @@ constexpr DXGI_FORMAT Color=DXGI_FORMAT_R8G8B8A8_UNORM;
 static_assert(Pitch==D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
 
 inline void ok(HRESULT hr,const char* operation) {
-    if(FAILED(hr)) throw std::runtime_error(operation);
+    if(FAILED(hr)) {
+        std::fprintf(stderr,"DRAW_FAIL %s hr=%08lx\n",operation,static_cast<unsigned long>(hr));
+        throw std::runtime_error(operation);
+    }
 }
 
 // Both APIs draw into the same fixture. A generic program needs SetProgram
@@ -61,6 +65,11 @@ inline std::vector<unsigned char> render(ID3D12Device* device,ID3D12RootSignatur
                         D3D12_RESOURCE_FLAG_NONE,D3D12_RESOURCE_STATE_GENERIC_READ);
     auto output=resource(Bytes,1,DXGI_FORMAT_UNKNOWN,D3D12_HEAP_TYPE_READBACK,
                          D3D12_RESOURCE_FLAG_NONE,D3D12_RESOURCE_STATE_COPY_DEST);
+    // Keep the readback mapping stable across submission. The CPU must not
+    // dereference it until the queue's completion and device checks below.
+    const D3D12_RANGE range{0,Bytes};
+    void* readback=nullptr;
+    ok(output->Map(0,&range,&readback),"map before draw");
 
     // CBV at 0, vertices at 256, texture rows at 512 and 768.
     struct Vertex { float xyz[3],normal[3],uv[2],color[4],ao; UINT material; };
@@ -174,10 +183,9 @@ inline std::vector<unsigned char> render(ID3D12Device* device,ID3D12RootSignatur
     ok(device->GetDeviceRemovedReason(),"draw device removed");
     if(fence->GetCompletedValue()!=1) throw std::runtime_error("incomplete draw");
     std::vector<unsigned char> rgba(Bytes);
-    const D3D12_RANGE range{0,Bytes};
-    ok(output->Map(0,&range,&memory),"draw map");
-    std::memcpy(rgba.data(),memory,Bytes);
+    std::memcpy(rgba.data(),readback,Bytes);
     output->Unmap(0,&none);
+    ok(device->GetDeviceRemovedReason(),"draw completion");
     UINT covered=0;
     for(UINT i=0;i<Bytes;i+=4) {
         if(rgba[i] || rgba[i+1] || rgba[i+2]) ++covered;
