@@ -20,6 +20,8 @@ using ns=std::chrono::nanoseconds;
 void verify(Scene& s) {
     std::array<Buffer,64> gold;
     std::set<Buffer> distinct;
+    const auto original=load_shader_blob("sm5.rgba");
+    require(original.size()==7*dc_draw::Bytes,"reference size");
     unsigned sm5diff=0;
     for (UINT i=0;i<64;i++) {
         if (i<7) std::printf("PGP_CHECK base=%u\n",i);
@@ -28,11 +30,9 @@ void verify(Scene& s) {
         gold[i]=p.draw(s,Scene::index(i));
         if (i<7) {
             distinct.insert(gold[i]);
-            Program old;
-            old.classic(s,s.rows[i].sm5);
-            auto pixels=old.draw(s,Scene::index(i));
-            for (unsigned j=0;j<pixels.size();j+=4)
-                sm5diff+=std::memcmp(&pixels[j],&gold[i][j],4)!=0;
+            const auto* pixels=original.data()+i*dc_draw::Bytes;
+            for (unsigned j=0;j<dc_draw::Bytes;j+=4)
+                sm5diff+=std::memcmp(pixels+j,&gold[i][j],4)!=0;
         }
     }
     require(distinct.size()==7,"base images not distinct");

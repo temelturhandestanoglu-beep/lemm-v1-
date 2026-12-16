@@ -56,13 +56,21 @@ def prepare(work):
     dc_ci.inputs(work)
     cl = ['cl','/nologo','/EHsc','/std:c++20','/utf-8','/O2','/DNOMINMAX',
           '/I',work,'/I',work/packages.SDK/'build/native/include']
-    subprocess.run([*cl,ENGINE/'dc_oracle.cpp'],check=True,timeout=60)
+    subprocess.run([*cl,ENGINE/'dc_oracle.cpp'],check=True,timeout=120)
     dc_ci.native(work,'shaders')
     blobs = tuple(Path(name+'.bin').read_bytes() for name in ('root','vs','packed','ps'))
     classic = [dc.plan(dc.PINS,dc.BUILD,blobs,w) for w in (False,True)]
     rows = tuple(dict.fromkeys(classic[0]+classic[1]))
     need(sha256(packet(rows)).hexdigest() == dc.BATCH,'renderer state drift')
     Path('shaders').mkdir()
+    # Keep the legacy renderer on the system WARP path it already uses. The
+    # alternative WARP runtime is loaded explicitly only by pgp.exe for DXIL.
+    dc_ci.native(work,'reference')
+    need(dc.unpack(Path('ref.batch').read_bytes(),8)==classic[0]+classic[1],'wrong SM5 profile')
+    frames = Path('reference.rgba').read_bytes()
+    size = 64*64*4
+    need(len(frames)==8*size and frames[:size]==frames[4*size:5*size],'SM5 outline reuse')
+    Path('shaders/sm5.rgba').write_bytes(frames[:4*size]+frames[5*size:])
     for i,row in enumerate(rows):
         Path('shaders/'+str(i)).write_bytes(row)
     dxc,_ = packages.kits()
