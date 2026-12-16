@@ -4,6 +4,8 @@
 namespace TransitionScratch {
 namespace l = LargeScratch;
 namespace b = EngineBudget;
+enum Policy : unsigned { Bounded, Carry, Resident };
+inline constexpr const char* policies[] = {"bounded","carry","resident"};
 enum Trace : unsigned { Original, Zones, Scatter, Rising, Cycle };
 constexpr const char* names[] = {"original","zones","scatter","rising","cycle"};
 
@@ -51,27 +53,47 @@ struct Layout : l::Layout {
     // Keep the original plan intact for the same trim decision and payload.
     unsigned width=0;
     std::array<unsigned,2> prior{};
-    template<class Pool> void prepare(Pool& pool, unsigned n, bool adaptive) {
+    unsigned oldest=0;
+    b::Bytes allocatedBefore=0;
+    bool unitMatched=true, discardIdle=false;
+    template<class Pool> void prepare(Pool& pool, unsigned n, Policy policy) {
         const bool trim=l::pressure(n) || shrink(n,pool.stats.live);
         pool.collect(n,trim);
+        allocatedBefore=pool.stats.allocated;
         width=plans[n].width;
-        // The previous submission on this lane stayed in flight until now.
-        // Age two is below the eviction age. Never grow a new allocation to
-        // anticipate demand. A trim invalidates the released width immediately.
-        const unsigned ready=prior[n%2];
-        // With a four-batch eviction age, only one older idle slot can
-        // survive. Prefer its normal size on three-way cycles. Wait for a
-        // full history before making the first speculative choice.
-        const bool preferExact=n<3 || plans[n-3].width==width;
-        if (adaptive && !trim && !preferExact && ready>width &&
-            4ull*ready<=5ull*b::roundUp(payload(n)))
-            width=ready;
+        const unsigned retired=prior[n%2];
+        unsigned ready=retired;
+        const auto fits=[&](unsigned size) {
+            return size>=width && 4ull*size<=5ull*b::roundUp(payload(n));
+        };
+        if (!trim && n>=3 && policy!=Bounded) {
+            if (policy==Carry) {
+                // Original heuristic retained as the comparison arm.
+                if (plans[n-3].width==width) ready=width;
+            } else {
+                // A pressure event could not evict the other in-flight lane.
+                // Avoid extending that oversized lease on the next retirement.
+                if (l::pressure(n-1)) ready=width;
+                // Age four is evicted above. Only n-1, n-2 and possibly n-3
+                // remain. A prior request does not imply an idle resource:
+                // prove the third buffer is still charged at its issued width.
+                // Fall back to the newly retired buffer on padded allocations.
+                else if (retired!=width && unitMatched && fits(oldest) &&
+                         pool.stats.live==b::Bytes(prior[0])+prior[1]+oldest)
+                    ready=oldest;
+            }
+            if (fits(ready)) width=ready;
+        }
+        // If the older buffer won, keep the newly retired buffer for the one
+        // other batch that can still reuse it. Pool checks both queue fences.
+        discardIdle=width!=plans[n].width && width==retired;
+        oldest=retired;
         prior[n%2]=width;
     }
-    // When we carry an oversized buffer forward, release other idle buffers
-    // after reacquisition. Both in-flight submissions are protected by Pool.
-    template<class Pool> void submitted(Pool& pool,unsigned n) const {
-        if (width!=plans[n].width) pool.collect(n,true);
+    template<class Pool> void submitted(Pool& pool,unsigned n) {
+        const b::Bytes charged=pool.stats.allocated-allocatedBefore;
+        if (charged && charged!=width) unitMatched=false;
+        if (discardIdle) pool.collect(n,true);
     }
     template<class F> void requests(b::Mode mode,unsigned n,F fn) const {
         if (mode!=b::Budget) throw std::runtime_error("budget mode required");

@@ -8,14 +8,15 @@ namespace t = TransitionScratch;
 namespace l = LargeScratch;
 using Clock = std::chrono::steady_clock;
 
-Result replay(ID3D12Device* dev, const Writer& writer, UINT seed, U64 cap, bool adaptive) {
-    t::Layout layout(seed,t::Zones);
+Result replay(ID3D12Device* dev, const Writer& writer, t::Trace trace, UINT seed,
+              U64 cap, t::Policy policy) {
+    t::Layout layout(seed,trace);
     Scratch pool(b::Budget,cap);
     Flight<t::Layout> first(dev,layout),second(dev,layout);
     Flight<t::Layout>* ring[]={&first,&second};
     Result out;
     U64 liveSum=0, submitNs=0, payload=0;
-    UINT carried=0;
+    UINT carried=0, older=0;
     for (UINT n=0;n<l::Batches;++n) {
         auto& slot=*ring[n%2];
         if (slot.pending) slot.verify(pool,out);
@@ -23,12 +24,18 @@ Result replay(ID3D12Device* dev, const Writer& writer, UINT seed, U64 cap, bool 
         payload+=layout.payload(n);
         const auto start=Clock::now();
         const UINT before=pool.stats.created;
-        layout.prepare(pool,n,adaptive);
+        const UINT retired=layout.prior[n%2];
+        layout.prepare(pool,n,policy);
         slot.issue(dev,writer,pool,b::Budget,n,seed);
         layout.submitted(pool,n);
         submitNs+=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-start).count();
         if (layout.width!=layout.plans[n].width) {
-            check(adaptive && before==pool.stats.created,"carried width caused a new allocation");
+            check(policy!=t::Bounded && before==pool.stats.created,"carried width caused a new allocation");
+            check(layout.width*4ull<=b::roundUp(layout.payload(n))*5ull,"carry limit");
+            if (layout.width!=retired) {
+                check(policy==t::Resident,"unexpected older slot");
+                ++older;
+            }
             ++carried;
         }
         liveSum+=pool.stats.live;
@@ -38,10 +45,11 @@ Result replay(ID3D12Device* dev, const Writer& writer, UINT seed, U64 cap, bool 
     const auto& s=out.counters=pool.stats;
     check(!s.live && s.peak<=cap && s.created+s.hits==l::Batches,"scratch accounting");
     check(out.verified==payload && out.overlaps==l::Batches-1,"partial replay");
-    check(!adaptive || carried,"no carry-over exercised");
-    std::printf("TRANSITION WARP seed=%u mode=%s created=%u hits=%u carried=%u peak=%llu "
+    if (policy==t::Carry || (policy==t::Resident && trace==t::Zones))
+        check(carried,"no carry-over exercised");
+    std::printf("TRANSITION WARP trace=%s seed=%u mode=%s created=%u hits=%u carried=%u older=%u peak=%llu "
                 "allocated=%llu liveSum=%llu verified=%llu hash=%016llX submit_ns=%llu\n",
-                seed,adaptive?"carry":"bounded",s.created,s.hits,carried,s.peak,s.allocated,
+                t::names[trace],seed,t::policies[policy],s.created,s.hits,carried,older,s.peak,s.allocated,
                 liveSum,out.verified,out.hash,submitNs);
     return out;
 }
@@ -61,19 +69,34 @@ int main() try {
     const U64 cap=2*allocation(dev.Get(),buffer(t::Layout::Capacity,D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS));
     const U64 staging=2*allocation(dev.Get(),buffer(t::Layout::Capacity,D3D12_RESOURCE_FLAG_NONE));
     std::printf("TRANSITION WARP scratchCap=%llu fixedReadbackAllocated=%llu\n",cap,staging);
-    for (UINT seed=0;seed<2;++seed) {
-        Result arms[2]{};
-        for (UINT j=0;j<2;++j) {
-            const UINT arm=j^seed;
-            arms[arm]=replay(dev.Get(),writer,seed,cap,arm!=0);
+    // Keep the two original comparisons and replay one old loss of each type.
+    struct Case { t::Trace trace; UINT seed; bool regression; };
+    constexpr Case cases[]={{t::Zones,0,false},{t::Zones,1,false},
+                            {t::Zones,442,true},{t::Scatter,347,true}};
+    for (UINT i=0;i<4;++i) {
+        const auto test=cases[i];
+        Result arms[3]{};
+        for (UINT j=0;j<3;++j) {
+            const auto policy=static_cast<t::Policy>((i+j)%3);
+            arms[policy]=replay(dev.Get(),writer,test.trace,test.seed,cap,policy);
         }
-        const auto& base=arms[0];
-        const auto& carry=arms[1];
-        check(base.hash==carry.hash && base.verified==carry.verified,"different payloads");
-        check(carry.counters.created<base.counters.created &&
-              carry.counters.allocated<base.counters.allocated,"expected reuse");
+        const auto& base=arms[t::Bounded];
+        const auto& carry=arms[t::Carry].counters;
+        const auto& resident=arms[t::Resident].counters;
+        for (auto& r : arms)
+            check(r.hash==base.hash && r.verified==base.verified,"different payloads");
+        if (test.regression) {
+            check(carry.created>base.counters.created,"old regression not reproduced");
+            check(resident.created<=base.counters.created &&
+                  resident.allocated<=base.counters.allocated,"old regression remains");
+        } else {
+            check(carry.created<base.counters.created && carry.allocated<base.counters.allocated,
+                  "expected original reuse");
+            check(resident.created<=carry.created && resident.allocated<=carry.allocated,
+                  "resident policy regression");
+        }
     }
-    std::puts("TRANSITION PASS WARP seeds=2 modes=2 hardware=0 game=0");
+    std::puts("TRANSITION PASS WARP seeds=4 modes=3 hardware=0 game=0");
     return 0;
 } catch (const std::exception& e) {
     std::fprintf(stderr,"TRANSITION FAIL %s\n",e.what());
