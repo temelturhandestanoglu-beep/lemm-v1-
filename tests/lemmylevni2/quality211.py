@@ -1,10 +1,14 @@
 """Compile the scene history weight directly from the shader. Also runs on the 2.1.10 source as a RED control."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
 header = Path(__file__).resolve().parents[2] / 'OptiScaler/dlssnr/amd/GoruntuKoruma.h'
-shader = header.read_text(encoding='utf-8').split('GoruntuKorumaShader[] = R"(')[1].split(')";')[0]
+shader = header.read_text(encoding='utf-8').split('GoruntuKorumaShader[] =')[1].lstrip().split('R"(', 1)[1].split(')";')[0]
+parts = re.split(r'\)"\s+R"\(', shader)
+assert all(len(p.encode("utf-8")) <= 16380 for p in parts), "MSVC C2026 raw string limit"
+shader = "".join(parts)
 if 'float SceneHistoryWeight(' in shader:
     code = shader[shader.index('float SceneHistoryWeight('):].split('}', 1)[0] + '}'
     assert shader.count('SceneHistoryWeight(') == 2

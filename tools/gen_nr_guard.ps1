@@ -6,10 +6,15 @@ $ErrorActionPreference = 'Stop'
 
 $source = Join-Path $PSScriptRoot '../OptiScaler/dlssnr/amd/GoruntuKoruma.h'
 $text = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
-$literal = [regex]::Matches($text, '(?s)inline constexpr char GoruntuKorumaShader\[\] = R"\((.*?)\)";')
+$literal = [regex]::Matches($text, '(?s)inline constexpr char GoruntuKorumaShader\[\] =\s*R"\((.*?)\)";')
 if ($literal.Count -ne 1) { throw 'Expected one GoruntuKorumaShader literal.' }
+# Join adjacent C++ raw strings exactly as the compiler does, without a separator.
+$parts = [regex]::Split($literal[0].Groups[1].Value, '\)"\s+R"\(')
+foreach ($part in $parts) {
+    if ([Text.Encoding]::UTF8.GetByteCount($part) -gt 16380) { throw 'MSVC shader literal too long.' }
+}
 # sizeof(GoruntuKorumaShader) includes the trailing zero.
-$bytes = [Text.Encoding]::UTF8.GetBytes($literal[0].Groups[1].Value + [char]0)
+$bytes = [Text.Encoding]::UTF8.GetBytes(($parts -join '') + [char]0)
 
 Add-Type -TypeDefinition @'
 using System;

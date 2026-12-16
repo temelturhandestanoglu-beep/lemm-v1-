@@ -39,7 +39,10 @@ namespace AmdPreSr
 // t0 frame, t1 NR's answer, t2 the previous frame, t3/t4 block means (frame, answer), t5 previous HUD mask,
 // t6 the frame's share of changed blocks. u0/u1 block means, u2 share, u3 output, u4 next mask, u5 next previous
 // frame, u6 unused (kept so the register layout stays as tested).
-inline constexpr char GoruntuKorumaShader[] = R"(
+// MSVC limits an individual raw literal to 16,380 bytes. Adjacent literals keep
+// the same HLSL and trailing NUL in the reference build and gen_nr_guard.ps1.
+inline constexpr char GoruntuKorumaShader[] =
+    R"(
 Texture2D<float4> frame:register(t0);Texture2D<float4> answer:register(t1);Texture2D<float4> previous:register(t2);
 Texture2D<float4> blockFrame:register(t3);Texture2D<float4> blockAnswer:register(t4);Texture2D<float> maskIn:register(t5);
 Texture2D<float> share:register(t6);
@@ -155,7 +158,8 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
  return e+(f-e)*saturate(mix*max(0.,excess-noise)/max(lift,1e-7));
 }
 // HALO_END
-// Preserve NR's alpha and padding. Only the top-left active rect is a valid image.
+)"
+    R"(// Preserve NR's alpha and padding. Only the top-left active rect is a valid image.
 [numthreads(8,8,1)]
 void Surface(uint3 id:SV_DispatchThreadID){
  if(id.x>=bw||id.y>=bh)return;

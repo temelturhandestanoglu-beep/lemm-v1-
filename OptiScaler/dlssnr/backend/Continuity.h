@@ -83,7 +83,12 @@ class GapTrace
     bool armed = false, announced = false;
 
   public:
-    enum class Event { Quiet, Missing, Recovered };
+    enum class Event
+    {
+        Quiet,
+        Missing,
+        Recovered
+    };
     Event Observe(uint64_t call, bool delivered, uint64_t& skipped)
     {
         skipped = 0;
@@ -255,8 +260,7 @@ class Monitor
             Observe(nrMs);
             return {};
         }
-        const bool resume = restoredFrom && h == restoredFrom && clean && n - entered <= 12 &&
-                            us - enteredUs <= 500000;
+        const bool resume = restoredFrom && h == restoredFrom && clean && n - entered <= 12 && us - enteredUs <= 500000;
         if ((samples < 32 && !resume) || !Fits(w, h, width, height) || (wasCut && h != cut))
             return start(samples < 32 ? "warmup" : "geometry");
         if (resume)
@@ -303,7 +307,7 @@ class Monitor
         Observe(nrMs);
         cut = h;
         return { true, !wasCut, height, resume ? "short-reentry" : setupOnly ? "measured-ffx-setup" : "compatible",
-                 dt, limit };
+                 dt,   limit };
     }
 };
 } // namespace DlssNr::Continuity

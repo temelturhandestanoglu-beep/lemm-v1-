@@ -3814,8 +3814,8 @@ struct Session
         // Settings A -> B -> A while B was building. The parked or still-serving A already has
         // the requested buffers and history. B has never recorded a frame, so retire it off-thread
         // without installing it and rebuilding A. Leave reservations and geometry changes alone.
-        if (built && !reserve && !builtBuffers && runtime && net == key && geometry == g &&
-            Serves(buildKey) && !(buildKey == key))
+        if (built && !reserve && !builtBuffers && runtime && net == key && geometry == g && Serves(buildKey) &&
+            !(buildKey == key))
         {
             ReleaseLater(std::move(built), 0);
             if (buildHold.active && buildHold.key == buildKey)

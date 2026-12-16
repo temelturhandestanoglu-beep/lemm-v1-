@@ -26,7 +26,7 @@
 
 ## 2.1.11 değişiklikleri
 
-- Kısa ara sahne geçişlerinde siyah bantların aynı ölçüde ikinci kez belirmesi, önceki NR geçmişini gereksiz yere sıfırlayabiliyordu. Geçiş süresi, GPU bütçesi ve kare ritmi uygunsa geçmiş korunur. Koruma için mevcut süreklilik seçeneği kullanılır.
+- Kısa ara sahne geçişlerinde siyah bantların aynı ölçüde ikinci kez belirmesi, hazır NR ağının devreden çıkmasına yol açabiliyordu. Geçiş süresi, GPU bütçesi ve kare ritmi uygunsa aynı ağ kullanılmaya devam eder. Koruma için mevcut süreklilik seçeneği kullanılır.
 - Tekrarlayan Streamline kayıtları azaltıldı. Kaynak değişiklikleri ve eksik bağlamalar izlenmeye devam eder. NR kapandığında nedenini ve yeniden görüntü ürettiği anı ayırt etmek kolaylaştı.
 - Mochizuki hazırlanırken büyük geçici bellek kopyaları ve model kilidine erişim azaltıldı. İlk modele hızla dönüldüğünde artık seçili olmayan model devreye alınmaz. Uyumlu bir model çalışıyorsa yetersiz VRAM nedeniyle reddedilen geçişte gereksiz bekleme önlenir.
 - Yükseltmesiz SDR görüntü korumasında ani parlaklık ve HUD değişimlerinde eski kare katkısı kesilir. Renk doygunluğu özgün görüntüye göre düzeltilir. İsteğe bağlı hale koruması, bazı orta şiddetteki parlak kenarları da algılar.
@@ -112,13 +112,15 @@ Hepsi kapalı gelir. Yalnız eski oyunlardaki "Upscaling olmadan NR" yolunda ve 
 
 ### Görüntü ve renk koruması
 
-Insert menüsünde gelişmiş görünüm: NR → DLSS Neural Rendering → Model → **Lemmylevni görüntü koruması (eski oyunlar)**. NR'den sonra, kare üretiminden önce çalışır. Oyunu yeniden başlatmadan açıp kapatabilirsiniz.
+**Parlak kenar halelerini azalt** seçeneği NR sayfasında Mochizuki model seçiminin yanındadır. NR’nin eklediği parlak çizgileri hedefler. Uyumlu yükseltme öncesi ve sonrası görüntülerde de çalışır. Temiz kurulumda kapalıdır.
+
+Yükseltmesiz görüntü için diğer seçeneklere **Insert → NR → Gelişmiş → Model → Lemmylevni görüntü koruması (eski oyunlar)** yoluyla ulaşabilirsiniz. Bu korumalar NR’den sonra ve kare üretiminden önce çalışır. Oyunu yeniden başlatmadan açıp kapatabilirsiniz.
 
 - **Ton sadakati (0–1):** NR'nin kaydırdığı siyah seviyesini ve genel parlaklık dengesini oyunun kendi karesine geri çeker. NR'nin ince ayrıntısı kalır.
 - **Renk sadakati (0–1):** Aynısını doygunluk ve renk tonu için yapar.
 - **HUD koruması (0–1):** Kamera hareket ederken hiç değişmeyen arayüz piksellerine (harita, cephane, yazı) oyunun kendi pikselini koyar.
 - **Dither (bantlaşma önleme):** Gökyüzü, sis ve karanlık geçişlerde basamaklanmayı önler.
-- **Sabit bölgelerde titreşim azaltma (deneysel)** durağan dokulardaki titreşimi azaltır. **Kenar halelerini azalt** yüksek kontrastlı sınırları hedefler.
+- **Sabit bölgelerde titreşim azaltma (deneysel)** durağan dokulardaki titreşimi azaltır. Aşağıdaki sahne seçeneklerinden en az biri 8 bit SDR görüntüde etkinse, filtre ani değişimde eski karenin izini keser. HUD koruması da yer değiştiren bir arayüz kenarının eski konumunu bırakır.
 - **Sahneye göre siyah seviyesini koru (deneysel):** NR'den sonra açılan ya da kararan düz, koyu alanları kaynağa doğru düzeltir. Sınır 5 tondur. 3×3 alandaki ortalama kayma 12 tonu geçerse komşu renkler de hesaba katılır.
 - **Parlak bölgeleri ve renkleri geri kazan (deneysel):** Parlaklık kaybı düşükken düzeltme en fazla 10 seviyedir. Düz ve parlak bölgelerde yerel kayıp 24 seviyeyi aşarsa üst sınır kademeli olarak 26 seviyeye çıkar. Renk düzeltmesinin üst sınırı 7 seviyedir.
 

@@ -35,6 +35,7 @@ def trials(mode):
             single[contour & (abs(x) + abs(y) <= 1), :3] += lift
             yield 'glint', f, single, centre
         # True source highlight and a coherent exposure change must both survive.
+        f = f.copy()  # The batch still holds the bright-side fringe and glint source.
         f[contour, :3] = .75 if hdr else 176
         nr = f.copy()
         nr[contour, :3] += lift
@@ -46,7 +47,9 @@ def trials(mode):
 
 def check(tmp, exe, mode):
     pairs = list(trials(mode))
-    for i, (_, f, nr, _) in enumerate(pairs):
+    for i, (kind, f, nr, mask) in enumerate(pairs):
+        if kind == 'fringe':
+            assert mask.any() and (nr[mask, :3] > f[mask, :3]).all(), (mode, i, 'expected positive lift')
         (tmp / f'cikis-{i:03d}.f16').unlink(missing_ok=True)
         ref.pixels(f, mode).tofile(tmp / f'giris-{i:03d}.rgba')
         ref.pixels(nr, mode).tofile(tmp / f'nr-{i:03d}.rgba')
