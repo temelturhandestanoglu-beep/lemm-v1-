@@ -18,6 +18,7 @@ sys.path[:0] = [str(HERE),str(HERE.parent)]
 import dc_plan as dc
 import dc_start
 import amd_install as amd
+import amd_compat
 from cache_audit import NoRedirect
 from compare import ids,rows
 from dc_plan import need
@@ -182,6 +183,7 @@ def trial(home):
     full,_=submit('all',solid+wire)
     observed,_=submit('native',reference[::-1])
     current,owned=submit('startup',solid)
+    amd_compat.simulate(owned, gpu, context, solid)
     extra,_=submit('switch',wire,owned)
     need(calls==[('all',7),('native',7),('startup',4),('switch',3)],'ownership')
     for i,part in enumerate(('sources','links','values')):

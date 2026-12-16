@@ -18,9 +18,12 @@ inline void ok(HRESULT hr,const char* operation) {
     if(FAILED(hr)) throw std::runtime_error(operation);
 }
 
-inline std::vector<unsigned char> draw(ID3D12Device* device,ID3D12RootSignature* root,
-                                       ID3D12PipelineState* pso,unsigned index) {
-    if(!device || !root || !pso || index>=8) throw std::runtime_error("draw arguments");
+// Both APIs draw into the same fixture. A generic program needs SetProgram
+// on the list, whereas a legacy PSO can be supplied at list creation.
+template<class Bind>
+inline std::vector<unsigned char> render(ID3D12Device* device,ID3D12RootSignature* root,
+                                         ID3D12PipelineState* pso,unsigned index,Bind bind) {
+    if(!device || !root || index>=8) throw std::runtime_error("draw arguments");
     const UINT kind=index%4;
     const bool line=kind==0, overlay=kind==1, packed=kind==3;
     auto resource=[&](UINT width,UINT height,DXGI_FORMAT format,D3D12_HEAP_TYPE type,
@@ -113,6 +116,7 @@ inline std::vector<unsigned char> draw(ID3D12Device* device,ID3D12RootSignature*
     ok(device->CreateCommandQueue(&q,IID_PPV_ARGS(&queue)),"draw queue");
     ok(device->CreateCommandAllocator(q.Type,IID_PPV_ARGS(&allocator)),"draw allocator");
     ok(device->CreateCommandList(0,q.Type,allocator.Get(),pso,IID_PPV_ARGS(&cmd)),"draw list");
+    bind(cmd.Get());
     ok(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&fence)),"draw fence");
     auto barrier=[&](ID3D12Resource* obj,D3D12_RESOURCE_STATES before,D3D12_RESOURCE_STATES after) {
         D3D12_RESOURCE_BARRIER b{};
@@ -176,5 +180,11 @@ inline std::vector<unsigned char> draw(ID3D12Device* device,ID3D12RootSignature*
     if(covered<16 || ((line || index>=4) ? covered>512 : (covered<1024 || covered>3072)))
         throw std::runtime_error("unexpected primitive coverage");
     return rgba;
+}
+
+inline std::vector<unsigned char> draw(ID3D12Device* device,ID3D12RootSignature* root,
+                                      ID3D12PipelineState* pso,unsigned index) {
+    if(!pso) throw std::runtime_error("missing draw PSO");
+    return render(device,root,pso,index,[](ID3D12GraphicsCommandList*){});
 }
 } // namespace dc_draw

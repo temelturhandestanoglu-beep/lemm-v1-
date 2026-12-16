@@ -26,6 +26,8 @@ on:
       - 'asd/u_library.py'
       - 'asd/ue_translate.py'
       - 'asd/packages.py'
+      - 'asd/phase11.py'
+      - 'asd/phase13.py'
       - 'asd/ue_fixture.py'
       - 'asd/x_maps.py'
       - 'asd/o_signature.py'
