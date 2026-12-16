@@ -1,0 +1,72 @@
+{
+  "run": "49677807868",
+  "commit": "c55071fa791c2c5d2d11ff060335a3bc940157da",
+  "exe": "5760def7cade8d99aca8c54ef24c2209f4290515c73efd9fc724f415c150befc",
+  "soc": "71bf5c893d4fd06bbd66c4a20b38af3568ef2aabcb6ec9e7cc243d02c8978f8b",
+  "plugins": {
+    "32.0.32029.2010": "82a67041146748747bce7e4872b5b0b6ecf7896a20ce8e5b2191c204cc31791a",
+    "32.0.21045.29003": "711dadcd2fddc78cb4a5b518ee07e73d403a74d0f4c8ec3916ab16c432203bfd"
+  },
+  "fixed": {
+    "d-a-24": "eaf8085e2c1b399b465d08dfe8cdc910d4b2ea220335e0c0d170016a0f0fb42a",
+    "d-a-32": "e5254e2fea337197a978b3ab509a33456d973767ab1d979e5feaba7fe1e3f32d"
+  },
+  "proofs": {
+    "u": {
+      "RDNA4": {
+        "payload": "e3a976db8af0ba51f7334b2098f081eb75a3b04b658eba4cf93ac80be0ff93e4",
+        "groups": "9b0491b779a92cb7835d6303fa847eab1126f20d82e4fb940b881651e29759c5"
+      },
+      "RDNA3": {
+        "payload": "917b96c251623d43ab86e12d7bc5f2b0a69188a65ee9dab8992d759c2f8ed888",
+        "groups": "8d4e8f4c5f792af08c23b4fff8dde60bbc09494381f6bc144c7fe906cf4b1798"
+      },
+      "RDNA2": {
+        "payload": "8bdc405ec20e0e9a712c4f748cbe3d0f1d2ede7875e7d3f661aa8f226a692744",
+        "groups": "b897146479ae0680e79b2ff51be97f798831c57cd827e6b3ac186530aedea9fb"
+      }
+    },
+    "v": {
+      "RDNA4": {
+        "payload": "07c937ba1dfaf348724f1d57283b1fa0e88ef11651707792ed048ff7182c231e",
+        "groups": "a94c5f4abfafea132d9a1c77ddc45397e734444e57647e32530cedf6ab307acd"
+      },
+      "RDNA3": {
+        "payload": "31089c2b87e37015b257b4343224009492cc5756633c37e398cca0979e7404d0",
+        "groups": "a19f70ef6f9bbb9077710f18e26cf6537d475a83291c79041f70a8810ecacfde"
+      },
+      "RDNA2": {
+        "payload": "93465547538bcf659bd72102e214472920fc31ebe3b9984fe079de33b14dbeb5",
+        "groups": "48fb3895937e4baf0ceb0cb87e44e3f9f07771687e269588c2db159870d614e2"
+      }
+    },
+    "d-a-24": {
+      "RDNA4": {
+        "payload": "2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3",
+        "groups": "23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e"
+      },
+      "RDNA3": {
+        "payload": "3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5",
+        "groups": "c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088"
+      },
+      "RDNA2": {
+        "payload": "1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190",
+        "groups": "74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44"
+      }
+    },
+    "d-a-32": {
+      "RDNA4": {
+        "payload": "2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3",
+        "groups": "23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e"
+      },
+      "RDNA3": {
+        "payload": "3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5",
+        "groups": "c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088"
+      },
+      "RDNA2": {
+        "payload": "1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190",
+        "groups": "74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44"
+      }
+    }
+  }
+}

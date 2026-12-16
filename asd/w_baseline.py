@@ -1,4 +1,5 @@
 """Rebuild earlier synthetic U/V inputs. Only hashes, counts and times leave CI."""
+from collections import Counter
 from contextlib import chdir
 from pathlib import Path
 import json
@@ -52,7 +53,7 @@ def fingerprint(records):
         if isinstance(x,bytes):
             return 'blob:'+digest(x).hex()
         check(x is None or type(x) in (int,str,float),'W scalar')
-        return x
+        return 'text:'+x if type(x) is str else x
     items = sorted(json.dumps([field(x) for x in row],separators=(',',':')) for row in records)
     return digest(json.dumps(items,separators=(',',':')).encode('ascii')).hex()
 
@@ -73,6 +74,7 @@ def witness(path,target,n):
     check(len(groups)==n and len({x[-1] for x in groups})==n and
           len({x[:-1] for x in groups})==n and len(links)==2*n and
           len({(k,t) for k,t,b in links if b})==2*n and
+          set(Counter(k for k,t,b in links).values())=={2} and
           {k for k,t,b in links}=={x[-1] for x in groups},'W bindings')
     return {'payload':fingerprint(links),'groups':fingerprint(groups)}
 
