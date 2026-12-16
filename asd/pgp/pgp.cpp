@@ -42,14 +42,28 @@ void verify(Scene& s) {
         Object collection;
         if (partial) collection=prepare(s);
         std::array<Program,64> programs;
+        UINT wrong=0;
         for (UINT i=0;i<64;i++) {
             programs[i].link(s,i,collection.Get());
             auto actual=programs[i].draw(s,Scene::index(i));
             if (gold[i]!=actual) {
-                std::fprintf(stderr,"PGP_MISMATCH partial=%u index=%u\n",unsigned(partial),i);
-                throw std::runtime_error("image mismatch");
+                UINT different=0,first=dc_draw::Bytes;
+                for (UINT j=0;j<actual.size();j+=4) if (std::memcmp(&actual[j],&gold[i][j],4)) {
+                    ++different;
+                    first=std::min(first,j);
+                }
+                if (wrong<8) {
+                    UINT a=0,v=0;
+                    std::memcpy(&a,actual.data()+first,4);
+                    std::memcpy(&v,gold[i].data()+first,4);
+                    std::printf("PGP_MISMATCH partial=%u index=%u wrong=%u pixel=%u actual=%08x expected=%08x\n",
+                                UINT(partial),i,different,first/4,a,v);
+                }
+                ++wrong;
             }
         }
+        if(wrong) std::printf("PGP_BAD images=%u\n",wrong);
+        require(!wrong,"image mismatch");
         // Reuse in a different order, including the shared line state.
         for (UINT i:{6u,2u,4u,3u,0u,1u,5u,0u})
             require(programs[i].draw(s,Scene::index(i))==gold[i],"repeat mismatch");
@@ -105,9 +119,11 @@ int main(int argc,char** argv) try {
     const bool capture=argc==2 && std::string_view(argv[1])=="capture";
     const bool bind=argc==2 && std::string_view(argv[1])=="bind";
     const bool normal=argc==2 && std::string_view(argv[1])=="normal";
-    if (!verify && !capture && !bind && !normal && argc!=3) return 2;
+    const bool implicit=argc==2 && std::string_view(argv[1])=="implicit";
+    pgp::explicitIO=!implicit;
+    if (!verify && !capture && !bind && !normal && !implicit && argc!=3) return 2;
     pgp::Scene scene(verify || bind);
-    if (verify || normal) pgp::verify(scene);
+    if (verify || normal || implicit) pgp::verify(scene);
     else if (argc==3 && std::string_view(argv[1])=="smoke") {
         const auto code=std::stoul(argv[2]);
         pgp::require(code<14,"smoke index");

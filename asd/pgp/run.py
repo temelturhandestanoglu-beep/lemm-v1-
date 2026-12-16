@@ -144,9 +144,7 @@ if __name__ == '__main__':
             return subprocess.run([work/'pgp.exe',mode],timeout=90).returncode
         probes=[probe(mode) for mode in ('bind','normal','check')]
         if any(probes):
-            for code in ('0','7','2','9','1','3'):
-                print('PGP_TRY',code)
-                subprocess.run([work/'pgp.exe','smoke',code],timeout=30)
+            probe('implicit')
         try:
             compile_objects(work)
         finally:

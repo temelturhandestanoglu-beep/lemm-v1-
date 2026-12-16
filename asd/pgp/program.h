@@ -3,6 +3,7 @@
 #include "offline.h"
 
 namespace pgp {
+inline bool explicitIO=true;
 using Sub=D3D12_STATE_SUBOBJECT;
 using Object=ComPtr<ID3D12StateObject>;
 static constexpr LPCWSTR Pre[]={L"BeforeLine",L"BeforeTriangle",L"BeforePacked"};
@@ -60,7 +61,7 @@ struct Part {
         require(fields.size()<=refs.size(),"partial capacity");
         shader=symbol;
         std::copy(fields.begin(),fields.end(),refs.begin());
-        desc={name,1,&shader,UINT(fields.size()),refs.data(),type};
+        desc={name,1,&shader,UINT(fields.size()-(refs[fields.size()-1]==nullptr)),refs.data(),type};
         b.add(D3D12_STATE_SUBOBJECT_TYPE_PARTIAL_GRAPHICS_PROGRAM,&desc);
     }
 };
@@ -90,13 +91,25 @@ inline Object prepare(Scene& s,Capture* offline=nullptr) {
     fields.LateLinkRasterizerSubobject=TRUE;
     fields.LateLinkDepthStencilSubobject=TRUE;
     auto* controls=b.add(D3D12_STATE_SUBOBJECT_TYPE_PIXEL_SHADER_PARTIAL_PROGRAM_FIELDS,&fields);
+    // This renderer passes the same PixelInput structure from each of its
+    // vertex programs to PSMain. Make the stage boundary explicit.
+    const D3D12_OUTPUT_LINKAGE_ELEMENT_DESC out[]={
+        {"SV_POSITION",0,0,4},{"NORMAL",0,0,3},{"COLOR",0,0,4},
+        {"AO",0,0,1},{"TEXCOORD",0,0,2},{"MATERIAL",0,0,1}};
+    const D3D12_PRERASTERIZATION_OUTPUT_LINKAGE_ELEMENT_DESC in[]={
+        {"SV_POSITION",0,0,4},{"NORMAL",0,0,3},{"COLOR",0,0,4},
+        {"AO",0,0,1},{"TEXCOORD",0,0,2},{"MATERIAL",0,0,1}};
+    const D3D12_OUTPUT_LINKAGE_SIGNATURE_DESC send{out,6};
+    const D3D12_PRERASTERIZATION_OUTPUT_LINKAGE_SIGNATURE_DESC receive{in,6};
+    auto* tx=explicitIO?b.add(D3D12_STATE_SUBOBJECT_TYPE_OUTPUT_LINKAGE_SIGNATURE,&send):nullptr;
+    auto* rx=explicitIO?b.add(D3D12_STATE_SUBOBJECT_TYPE_PRERASTERIZATION_OUTPUT_LINKAGE_SIGNATURE,&receive):nullptr;
     Part pre[3],pixel[2];
     for (int i=0;i<3;i++)
         pre[i].add(b,Pre[i],Vertex[i==2],D3D12_PARTIAL_GRAPHICS_PROGRAM_TYPE_PRERASTERIZATION_SHADER,
-                   {topology[i!=0],input[i==2]});
+                   {topology[i!=0],input[i==2],tx});
     for (int i=0;i<2;i++)
         pixel[i].add(b,Pixel[i],Fragment,D3D12_PARTIAL_GRAPHICS_PROGRAM_TYPE_PIXEL_SHADER,
-                     {topology[i],color,depth,controls});
+                     {topology[i],color,depth,controls,rx});
     return b.create(s,D3D12_STATE_OBJECT_TYPE_COLLECTION,offline);
 }
 
