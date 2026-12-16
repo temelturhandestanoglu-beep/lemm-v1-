@@ -155,5 +155,3 @@ OpenFG `nvngx_dlssg.dll`, OpenSR `nvngx_dlss.dll` dosyasına ihtiyaç duyar. İk
 - **Gerçek kart, 2.1.3:** RX 9070 XT, 1440p, Call of Duty: World at War, 38 dakika. XeFG oturum boyunca açık kaldı; 8 açma ve 7 kapama başarılı. HUD katmanı 3 dakika çalıştı, çarpan değişimlerinde sorun çıkmadı. Görüntü korumasının deneysel seçeneklerinin çoğu açıktı. Çökme kaydı yok.
 - **Gerçek kart, 2.1.4:** World at War kaydında 11 pasif renk örneği bulundu. Exodus Demo kaydında son görüntüde NR çalıştı, ancak etkin yükseltme bağlantısı doğrulanamadı.
 - **2.1.5:** WARP üzerinde dört sentetik parlak yüzeyde sırasıyla 26, 26, 26 ve 23 seviye geri kazanıldı. Bu değerler oyun ölçümü değildir. Gerçek kartta görüntü kalitesi, gecikme ve GPU maliyeti henüz ölçülmedi.
-
-Sorun olursa 2.0.6 Stable Base paketine dönebilirsiniz; kaynağı `kaynak/2.0.6-stable-base` dalındadır.

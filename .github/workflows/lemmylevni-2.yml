@@ -482,7 +482,7 @@ jobs:
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip')
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash

@@ -231,6 +231,10 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 problems.append(f'removed: {n}')
         short_old, short_new = old_ver.split('-')[0], new_ver.split('-')[0]
         upgrade_2110 = (old_ver, new_ver) == ('2.1.9-lemmylevni', '2.1.10-lemmylevni')
+        if upgrade_2110:
+            for n in added:
+                if n.casefold().startswith('dlssnr-amd/') or FG.search(n):
+                    problems.append(f'unexpected NR or frame generation file: {n}')
         scripts_changed = []
         for n, target in SCRIPTS.items():
             previous = target if target in a else n

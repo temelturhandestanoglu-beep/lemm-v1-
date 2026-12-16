@@ -2,7 +2,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.0.0>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
-param([Parameter(Mandatory = $true)][string]$Package)
+param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip)
 $ErrorActionPreference = 'Stop'
 $failures = 0
 function Check([bool]$cond, [string]$what) {
@@ -341,6 +341,53 @@ $ini7 = Join-Path $game7 'OptiScaler64\OptiScaler.ini'
 Check ((Ini $ini7 'DlssNr' 'LemmyPassiveSdr') -eq $null -and (Ini $ini7 'DlssNr' 'LemmyGameTest') -eq $null) 'd3d9: no measurement or test keys written'
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game7, '-Sessiz')
 Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (Test-Path (Join-Path $game7 'OptiScaler64'))) 'd3d9: removed with the rest'
+
+if ($PreviousZip) {
+    Write-Host 'J. Upgrade from the SHA-256 verified published full installer'
+    $previous = Join-Path $root 'previous'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($PreviousZip, $previous)
+    $oldCoreHash = Hash (Join-Path $previous 'OptiScaler.dll')
+    $newCoreHash = Hash (Join-Path $Package 'OptiScaler.dll')
+    Check ($oldCoreHash -ne $newCoreHash) 'upgrade uses two distinct builds'
+    foreach ($arch in @('x86', 'x64')) {
+        $dir = Join-Path $root "Upgrade-$arch"
+        [void][IO.Directory]::CreateDirectory($dir)
+        $opts = @('-OyunKlasoru', $dir, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
+        if ($arch -eq 'x86') {
+            $opts += @('-Api', 'dxgi')
+            $stub = Join-Path $previous 'x86\dxgi.dll'
+            $live = Join-Path $dir 'OptiScaler64'
+            $core = Join-Path $live 'OptiScaler.dll'
+        } else {
+            $opts += @('-Proxy', 'dxgi.dll')
+            $stub = Join-Path $previous 'x86\OptiScalerDx9Host.exe'
+            $live = $dir
+            $core = Join-Path $live 'dxgi.dll'
+        }
+        $gameExe = Join-Path $dir 'Game.exe'
+        Copy-Item -LiteralPath $stub -Destination $gameExe
+        & (Join-Path $previous 'KUR.bat') @opts | Out-Host
+        Check ($LASTEXITCODE -eq 0 -and (Hash $core) -eq $oldCoreHash) "$arch previous release installed"
+        $settings = Join-Path $live 'OptiScaler.ini'
+        $settingsHash = Hash $settings
+        $rc = RunInstaller $opts
+        Check ($rc -eq 0 -and (Hash $core) -eq $newCoreHash) "$arch upgrade installed new core"
+        Check ((Hash $settings) -eq $settingsHash) "$arch upgrade preserved the entire previous INI byte for byte"
+        CheckNrCopies $live "$arch upgrade"
+        foreach ($item in @('MochizukiNrRuntime.dll', 'dlssnr-amd\dlssnr.bin', 'dlssnr-amd\dlssnr-small.bin')) {
+            Check ((Hash (Join-Path $live $item)) -eq (Hash (Join-Path $Package $item))) "$arch upgraded $item"
+        }
+        $damaged = Join-Path $live 'dlssnr-amd\dlssnr-small.bin'
+        [IO.File]::WriteAllBytes($damaged, [byte[]](4..48))
+        $rc = RunInstaller @('-Islem', 'Onar', '-OyunKlasoru', $dir, '-Sessiz')
+        Check ($rc -eq 0 -and (Hash $damaged) -eq (Hash (Join-Path $Package 'dlssnr-amd\dlssnr-small.bin'))) "$arch repair after upgrade"
+        Check ((Hash $settings) -eq $settingsHash) "$arch repair retained the previous INI byte for byte"
+        $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $dir, '-Sessiz')
+        Check ($rc -eq 0 -and -not (Test-Path $core) -and -not (Test-Path (Join-Path $dir 'dxgi.dll'))) "$arch uninstalled after upgrade"
+        Check ((Hash $gameExe) -eq (Hash $stub)) "$arch game executable retained"
+    }
+}
 
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 if ($failures) { Write-Host "$failures check(s) failed" -ForegroundColor Red; exit 1 }
