@@ -38,6 +38,8 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = 80a5b85bdaa2525faa8dcd9474da319899d9ee8d
           cat ../research/asd/probe/{runtime,tests}.diff | tr -d '\r' | git apply --index --whitespace=error -
+          python -I -B ../research/asd/probe/wire_spans.py --scratch
+          git add OptiScaler/misc/{spans.h,span_device.h,HitchTrace.h} OptiScaler/hooks/D3D12_Hooks.cpp
           git diff --cached --check
           git diff --cached --stat
           test -z "$(git diff --cached --name-only -- OptiScaler/low_latency OptiScaler/framegen OptiScaler/legacy_motion OptiScaler.ini lemmylevni)"
@@ -48,6 +50,10 @@ jobs:
           set -euo pipefail
           g++ -std=c++20 -IOptiScaler -pthread -no-pie -Wall -Wextra -Werror -O2 -fsanitize=address,undefined -fno-sanitize-recover=all tests/hitch/meter.cpp -o "$RUNNER_TEMP/meter"
           "$RUNNER_TEMP/meter"
+          g++ -std=c++20 -pthread -no-pie -Wall -Wextra -Werror -O2 -fsanitize=address,undefined -fno-sanitize-recover=all ../research/asd/probe/test_spans.cpp -o "$RUNNER_TEMP/spans"
+          "$RUNNER_TEMP/spans" | tee "$RUNNER_TEMP/spans.log"
+          python3 -I -B ../research/asd/measure/span_review.py "$RUNNER_TEMP/spans.log"
+          python3 -I -B -m unittest discover -s ../research/asd/measure -p 'test_span*.py'
           python3 -B ../research/asd/measure/test_review.py
           for test in menu_tr210 menu_pages nr_menu218 shader_prep nr_start reuse_foveation queue_init nr_fence nr_descriptors bridge_rebuild bridge_submit foveation210 input_health streamline_cronos xefg_rejection case218 guard_pool xess_heap; do
             python3 -B "tests/lemmylevni2/$test.py"
@@ -72,6 +78,16 @@ jobs:
         working-directory: candidate
         shell: cmd
         run: python -X utf8 -B tests\lemmylevni2\shader_prep.py
+      - name: Check DX12 provider offsets, pass-through and two detach cycles on WARP
+        if: runner.os == 'Windows'
+        working-directory: candidate
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /c ..\research\asd\probe\check_device.cpp &&
+          cl /nologo /std:c++20 /O2 /EHsc /utf-8 /IOptiScaler /IOptiScaler\include
+          ..\research\asd\probe\span_warp.cpp /Fe:"%TEMP%\span-warp.exe"
+          /link /LIBPATH:OptiScaler\library\detours detours.lib d3d12.lib dxgi.lib d3dcompiler.lib
+          && "%TEMP%\span-warp.exe"
       - name: Validate real null depth and restored pixels on WARP
         if: runner.os == 'Windows'
         working-directory: candidate
@@ -101,6 +117,7 @@ jobs:
         run: |
           $core = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path 'x64\Release\a\OptiScaler.dll').Path))
           if (!$core.Contains('LemmyHitch v=1') -or $core.Contains('Final-image compose')) { throw 'Wrong diagnostic or shader selection' }
+          if (!$core.Contains('LemmySpan v=1')) { throw 'DX12 interval evidence disabled' }
           $exports = (dumpbin /nologo /exports exports\mochizuki-runtime\MochizukiNrRuntime.dll) -join ' '
           if ($LASTEXITCODE -ne 0) { throw 'dumpbin failed' }
           foreach ($name in 'MochizukiNrGetApi','MochizukiNrDestroyAtExit','MochizukiNrCanKeep','MochizukiNrHoldPresentGrid') {
