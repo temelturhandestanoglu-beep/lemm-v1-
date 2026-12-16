@@ -61,11 +61,25 @@ def context(gpu, pins):
     return sha256(tag.encode('ascii') + b''.join(pins)).digest()
 
 
-def digest(path):
-    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 128*1024*1024:
-        raise ValueError('invalid PSDB file')
+def _hash_file(path, limit):
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= limit:
+        raise ValueError('invalid file size or type')
+    h = sha256()
     with path.open('rb') as f:
-        return sha256(f.read()).digest()
+        while chunk := f.read(1 << 20):
+            limit -= len(chunk)
+            if limit < 0:
+                raise ValueError('file grew beyond limit')
+            h.update(chunk)
+    return h.digest()
+
+
+def digest(path):
+    return _hash_file(path, 128 << 20)
+
+
+def tool_digest(path):
+    return _hash_file(path, 512 << 20)
 
 
 def install(home, gpu, pins, records, compile_checked, owned=None, previous=None):

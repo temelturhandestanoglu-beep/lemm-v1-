@@ -96,7 +96,7 @@ def trial(home, gpu):
     check(family == amd.FAMILY and abi == str(amd.ABI), 'compiler target changed')
     dll = plugin(version)
     lock = json.loads((HERE.parent/'w_lock.json').read_text(encoding='utf-8'))
-    tools = (amd.digest(soc), amd.digest(dll))
+    tools = (amd.tool_digest(soc), amd.tool_digest(dll))
     check(tools[0].hex() == lock['soc'] and tools[1].hex() == lock['plugins'][version],
           'compiler binary pins')
     pairs, root = graphic.build(home)
@@ -111,7 +111,7 @@ def trial(home, gpu):
         compile_checked(directory, records, dll, cs)
 
     def run(depth, done=frozenset()):
-        build = sha256(amd.digest(lab) + graphic.build_id(depth) + record.BUILD).digest()
+        build = sha256(amd.tool_digest(lab) + graphic.build_id(depth) + record.BUILD).digest()
         pins = (build, *tools)
         owned = amd.Owned(amd.context(gpu, pins), done)
         # Add one duplicate request. A repeated installation must invoke no compiler.

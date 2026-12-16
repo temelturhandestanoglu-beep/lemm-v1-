@@ -23,6 +23,15 @@ class InstallTests(unittest.TestCase):
         self.calls.append(records)
         (directory/'local.psdb').write_bytes(b''.join(records))
 
+    def test_tool_digest_does_not_relax_output_limit(self):
+        binary = self.home/'compiler.dll'
+        with binary.open('wb') as f:
+            f.truncate((128 << 20) + 1)
+        with self.assertRaises(ValueError):
+            amd.digest(binary)
+        self.assertEqual(amd.tool_digest(binary).hex(),
+                         '7ea6ce492b9f2e83db0190808df466a16da53a11f25ba786f46c26821243c687')
+
     def test_unknown_and_incompatible_targets_never_compile(self):
         bad = [dict(device=0x7551), dict(vendor=1), dict(name='AMD Radeon RX 9070'),
                dict(driver='0.0.0.0'), dict(driver='1.2.3.65536'), dict(family='gfx1201'),
