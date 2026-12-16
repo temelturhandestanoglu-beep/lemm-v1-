@@ -122,21 +122,49 @@ class PreparationTests(unittest.TestCase):
             self.run_stage()
         self.assertEqual(list(self.stage.iterdir()), [])
 
-    @unittest.skipIf(os.name == 'nt', 'Windows symlink creation needs privileges')
-    def test_symlink(self):
+    def test_redirected_directory(self):
         self.synthetic()
+        outside = self.home/'unrelated'
+        outside.mkdir()
         self.stage.rmdir()
-        self.stage.symlink_to(self.home, target_is_directory=True)
-        with self.assertRaises(ValueError):
-            self.run_stage()
-        self.stage.unlink()
-        self.stage.mkdir()
-        path = self.source/'0.bin'
-        path.rename(self.home/'outside')
-        path.symlink_to(self.home/'outside')
-        with self.assertRaises(ValueError):
-            self.run_stage()
-        self.assertEqual(list(self.stage.iterdir()), [])
+        if os.name == 'nt':
+            # A directory junction exercises the Windows reparse check without
+            # requiring a symbolic-link privilege. Both ends are private scratch.
+            import subprocess
+            subprocess.run(['cmd.exe', '/d', '/c', 'mklink', '/J', 'stage', str(outside)],
+                           cwd=self.home, check=True, stdout=subprocess.DEVNULL)
+        else:
+            self.stage.symlink_to(outside, target_is_directory=True)
+        try:
+            with self.assertRaises(ValueError):
+                self.run_stage()
+            self.assertEqual(list(outside.iterdir()), [])
+        finally:
+            if os.name == 'nt':
+                self.stage.rmdir()
+            else:
+                self.stage.unlink()
+
+    def test_linked_source_and_stage(self):
+        self.synthetic()
+        self.run_stage()
+        final, = self.stage.iterdir()
+        raw = final.read_bytes()
+        for path in (final, self.source/'0.bin'):
+            with self.subTest(name=path.name):
+                other = self.home/'external'
+                path.rename(other)
+                if os.name == 'nt':
+                    os.link(other, path)
+                else:
+                    path.symlink_to(other)
+                for operation in (self.run_stage, lambda: prep.consume(self.home, 'ae-full')):
+                    with self.assertRaises(ValueError):
+                        operation()
+                self.assertEqual(final.read_bytes(), raw)
+                path.unlink()
+                other.rename(path)
+        self.assertEqual(prep.consume(self.home, 'ae-full'), raw)
 
     def test_interruptions(self):
         self.synthetic()
