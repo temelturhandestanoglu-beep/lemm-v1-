@@ -151,7 +151,11 @@ if __name__=='__main__':
         import third_ue
         verify(third_ue.load(sys.argv[2]))
     elif len(sys.argv)==3 and sys.argv[1]=='--ci':
+        import same_frame
         import third_trial
-        verify(third_trial.trial(Path(sys.argv[2]).resolve(),'--pinned-public'))
+        exe = Path(sys.argv[2]).resolve()
+        data = third_trial.trial(exe,'--pinned-public')
+        verify(data)
+        same_frame.trial(exe,data)
     else:
         unittest.main()
