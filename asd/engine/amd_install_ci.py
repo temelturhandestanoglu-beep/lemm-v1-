@@ -15,7 +15,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import amd_install as amd
 import graphic
 import record
-from compare import rows
+from compare import ids, rows
 from experiment import TARGETS, lab, plugin, soc
 from o_select import packet
 from packages import kits
@@ -89,6 +89,12 @@ def compile_checked(work, records, dll, compute_states):
               'uncheckpointed PSDB')
         print(f'AMD_INSTALL graphics={g} compute={c} groups={n} values={2*n} '
               f'payload_sha256={proof["payload"]}')
+        return ids('local')
+
+
+def values(path):
+    return {(k, kind, sha256(blob).digest()) for k, kind, blob in rows(
+        path, 'SELECT k.key,v.type,v.value FROM keys k JOIN vals v ON k.keyid=v.keyid')}
 
 
 def trial(home, gpu):
@@ -104,11 +110,11 @@ def trial(home, gpu):
     batches = {depth: graphics(pairs, root, depth) + cs for depth in (24, 32)}
     shared = frozenset(batches[24]).intersection(batches[32])
     check(len(shared) == 20 and all(len(set(b)) == 36 for b in batches.values()), 'state inventory')
-    calls = []
+    calls, source = [], []
 
     def backend(directory, records):
         calls.append(len(records))
-        compile_checked(directory, records, dll, cs)
+        source.append(compile_checked(directory, records, dll, cs))
 
     def run(depth, done=frozenset()):
         build = sha256(amd.tool_digest(lab) + graphic.build_id(depth) + record.BUILD).digest()
@@ -118,14 +124,25 @@ def trial(home, gpu):
         args = (home, gpu, pins, batches[depth] + cs[:1], backend, owned)
         result = amd.install(*args)
         check(result and amd.install(*args, previous=result) == result, 'repeat install')
-        return {key for key, in rows(home/(result.key+'.psdb'), 'SELECT key FROM keys')}
+        return values(home/(result.key+'.psdb'))
 
     old = run(24)
     full = run(32)
     # Simulate an application reporting these exact states prepared for this build.
     rest = run(32, shared)
-    check(calls == [36, 36, 16] and len(old & full) == 20 and rest == full-old,
-          'missing or redundant AMD output')
+    # DSV format is significant to D3D12 even when the offline compiler emits
+    # identical binaries. Compare source identities before any deduplication.
+    check(calls == [36, 36, 16] and len(source[0] & source[1]) == 20 and
+          source[2] == source[1]-source[0], 'missing or redundant D3D12 states')
+    # Independent reference for the engine's share, outside all install calls.
+    print('AMD_INSTALL reference_only=1')
+    with TemporaryDirectory(dir=home) as ref:
+        common = compile_checked(Path(ref), tuple(r for r in batches[32] if r in shared), dll, cs)
+        prepared = values(Path(ref)/'local.psdb')
+    check(common == source[0] & source[1] and len(old) == len(full) == 72 and old == full
+          and len(rest) == 32 and len(prepared) == 40 and not (prepared & rest)
+          and prepared | rest == full, 'AMD partition or values')
+    print('AMD_INSTALL source_overlap=20/36 amd_overlap=36/36 reconstructed_values=72/72')
 
 
 def main():
