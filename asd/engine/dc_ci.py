@@ -179,8 +179,16 @@ def recover(home, sample):
     for name,blob in zip(('vs','packed','ps'),blobs[1:]):
         (work/(name+'.bin')).write_bytes(blob)
     (work/'ready.batch').write_bytes(data)
+    # The native verifier also checks eight ordered requests (the same
+    # outline in both modes). Derive them from restored inputs, never copy
+    # the reference capture into the replay workspace.
+    ordered=dc.plan(dc.PINS,dc.BUILD,blobs,False)+dc.plan(dc.PINS,dc.BUILD,blobs,True)
+    (work/'ref.batch').write_bytes(packet(ordered))
     native(work,'verify')
+    need((work/'ref.batch').read_bytes()==(home/'ref.batch').read_bytes(),'recovered request order')
     need((work/'verify.rgba').read_bytes()==(home/'reference.rgba').read_bytes(),'recovered pixels')
+    (work/'ref.batch').write_bytes(packet(ordered[::-1]))
+    native(work,'verify',True)
     print('DC_RECOVER sdk_rows=2 roots=1 shaders=3 states=7 unseen=5 hits=8 '
           'equal=32768 different=0 runtime_compiles=0')
     return states
