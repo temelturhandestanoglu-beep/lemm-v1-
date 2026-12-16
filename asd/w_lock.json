@@ -1,7 +1,10 @@
 {
   "run": "49677807868",
   "commit": "c55071fa791c2c5d2d11ff060335a3bc940157da",
-  "exe": "5760def7cade8d99aca8c54ef24c2209f4290515c73efd9fc724f415c150befc",
+  "builds": {
+    "19.52.37029": {"exe": "5760def7cade8d99aca8c54ef24c2209f4290515c73efd9fc724f415c150befc", "run": "49679377925"},
+    "19.52.37032": {"exe": "073ed81a2ddccc4e21b4c60bdd97d886de118792eae4ea5831c8f9efd5bf87c6", "run": "49740065738"}
+  },
   "soc": "71bf5c893d4fd06bbd66c4a20b38af3568ef2aabcb6ec9e7cc243d02c8978f8b",
   "plugins": {
     "32.0.32029.2010": "82a67041146748747bce7e4872b5b0b6ecf7896a20ce8e5b2191c204cc31791a",

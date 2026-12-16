@@ -20,6 +20,14 @@ MARK = b'W synthetic D version shared by both depth policies'
 CATALOG = json.loads(Path(__file__).with_name('w_lock.json').read_text(encoding='utf-8'))
 
 
+def lab_build(sha):
+    # Only the CI harness supplies its executable, never a candidate directory.
+    found = [(version, build) for version, build in CATALOG['builds'].items()
+             if sha == build['exe']]
+    need(len(found) == 1, 'unrecognized-lab-exe')
+    return found[0]
+
+
 @dataclass(frozen=True)
 class Device:
     target: str

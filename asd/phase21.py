@@ -16,7 +16,7 @@ from u_library import digest, check
 from v_source import EXE, BUILD, CACHE, LIB, DB, Blocked
 from w_baseline import TAGS, ROOT, guard, input_files
 from w_reuse import (CATALOG, FIXED, MARK, Device, bind, certify, identify, reuse,
-                     validate)
+                     validate, lab_build)
 
 ALL = (*TAGS,*FIXED)
 
@@ -178,6 +178,8 @@ def scenarios(tmp):
         def reject(why,fn,*args):
             negative(why,fn,*args)
             count[why]+=1
+        other = next(b['exe'] for b in CATALOG['builds'].values() if b['exe'] != scope.exe)
+        reject('binding',reuse,replace(scope,exe=other),proof,data)
         reject('no-receipt',reuse,scope,None,data)
         reject('changed-output',reuse,scope,proof,data[:-1])
         reject('changed-output',reuse,scope,proof,outputs[('u' if tag!='u' else 'v',t)])
@@ -195,7 +197,7 @@ def scenarios(tmp):
             reject(reason,bind,roots[tag],tag,'clear',bad)
         new_driver = bind(roots[tag],tag,'clear',replace(devices[t],driver='lab-driver-B'))
         reject('binding',reuse,new_driver,proof,data)
-    check(sum(count.values())==12*19,'W controls')
+    check(sum(count.values())==12*20,'W controls')
     print('W2 CONTROLS blocked='+str(sum(count.values())),dict(sorted(count.items())))
     for tag,f in inputs.items():
         check(all((roots[tag]/rel).read_bytes()==data for rel,data in f.items()),'W source change')
@@ -274,7 +276,14 @@ def lifecycle(tmp,target):
 
 def main():
     guard()
-    print('W1 START previous='+CATALOG['run']+' exe='+digest(lab.read_bytes()).hex())
+    for version, known in CATALOG['builds'].items():
+        check(lab_build(known['exe']) == (version, known), 'W build pins')
+    negative('unrecognized-lab-exe', lab_build, digest(lab.read_bytes()+b'!').hex())
+    # Select exactly one reviewed build for the whole run, before any fixtures.
+    version, active = lab_build(digest(lab.read_bytes()).hex())
+    CATALOG['exe'] = active['exe']
+    print('W1 START proof_run='+CATALOG['run']+' exe_run='+active['run']+
+          ' msvc_profile='+version+' exe='+active['exe']+' unknown_blocked=1')
     check(digest(lab.read_bytes()).hex()==CATALOG['exe'],'W pinned EXE mismatch')
     with TemporaryDirectory(dir=ROOT) as tmp:
         scenarios(Path(tmp))
