@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from struct import pack
 
-import ab_gsource
+import ae_check
 import ab_source
 import ab_strip
 from ab_plan import graphics, roots, select
@@ -168,6 +168,16 @@ def main(exe, inputs, graphics_root, build, associations, embedded, embedded_val
     require([Path(n).stem for n,_,_ in inputs]==ORDER, 'AD SM6.0 order')
     old = tuple(b for _,b,_ in inputs)
     new = desktop()
+    # AE constructs a batch from the prior run's manifest before deriving any
+    # candidate roots from these desktop shaders or making AD reference calls.
+    local = ab_strip.strip(new,scratch='ae-fixture')
+    trials = {'62':ae_check.trial(exe,'full',new,local,3),
+              'stripped':ae_check.trial(exe,'strip',local,new,4)}
+    ae_built = {tag:build('ae-'+tag,states,new if tag=='62' else local)
+                for tag,states in trials.items()}
+    ae_names = ['ae-'+tag for tag in trials]
+    ae_lock = seal(ae_names)
+    print('AE SEALED',ae_lock)
     # Simulate a known prior build, then a separately stripped local copy.
     predicted = ab_strip.strip(new,scratch='ad-predict')
     catalog = tuple((b,digest(p)) for b,p in zip(new,predicted))
@@ -197,6 +207,9 @@ def main(exe, inputs, graphics_root, build, associations, embedded, embedded_val
     print('AD SEALED',frozen)
     native = {tag:verify(exe,tag,programs[tag],states,built[tag],associations)
               for tag,states in items.items()}
+    for tag,trial in trials.items():
+        ae_check.compare(tag,trial,ae_built[tag],items[tag],built[tag],associations)
+    require(ae_lock == seal(ae_names), 'AE changed plan')
     for family,indices in FAMILIES.items():
         same = sum(embedded[i]==native['60'][i] for i in indices)
         print(f'AD RAW embedded_vs_runtime {family} identical={same}/{len(indices)}')
@@ -208,5 +221,15 @@ def main(exe, inputs, graphics_root, build, associations, embedded, embedded_val
             keys,vals = values[a][t]
             other,more = values[b][t]
             print(f'AD MATCH {a} vs {b} {t} raw={count}/24 keys={len(keys&other)}/24 values={len(vals&more)}/48')
+    for t in TARGETS:
+        engine = associations('ad-60',t,items['60'])
+        for family,indices in FAMILIES.items():
+            keys = {engine[native['60'][i]] for i in indices}
+            shared = len(keys & embedded_values[t][0])
+            print(f'AD FAMILY {t} {family} engine_keys_in_embedded={shared}/{len(indices)}')
+        require(len(embedded_values[t][0] & built['60'][t][0]) == 5, 'AD changed embedded overlap')
+        for left,right in [('60','62'),('62','stripped')]:
+            require(not built[left][t][0] & built[right][t][0], 'AD distinct builds unexpectedly overlap')
     require(seal(names)==frozen and '<no apps>' in checked(config,'apps'), 'AD change or cleanup')
+    print('AE PASS independently_pinned=2 cleanup=1')
     print('AD PASS sealed=1 cleanup=1 engines=3 hardware=0 game=0')

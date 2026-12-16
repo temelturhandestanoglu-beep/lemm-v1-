@@ -133,6 +133,24 @@ int main(int argc, char** argv) {
             ab::alternate();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "ae-roots") {
+            const auto dir = std::filesystem::current_path().filename();
+            asd_gc::require((dir == "ae-full" || dir == "ae-strip") &&
+                            std::filesystem::is_empty(std::filesystem::current_path()), "AE fresh directory");
+            auto write = [](const char* name, const ab::Blob& root) {
+                std::ofstream f(name,std::ios::binary);
+                f.write(reinterpret_cast<const char*>(root.data()),root.size());
+                f.close();
+                asd_gc::require(f.good(), "AE writing root");
+            };
+            write("ssao.rs",ad::engine_root(0));
+            write("bitonic.rs",ad::engine_root(2));
+            write("post.rs",ad::engine_root(7));
+            write("common.rs",ad::engine_root(8));
+            write("display.rs",ab::runtime_root());
+            std::printf("AE ROOTS count=5 device=0\n");
+            return 0;
+        }
         if (argc == 2 && std::string(argv[1]) == "ad-convert") {
             ad::translate();
             return 0;
