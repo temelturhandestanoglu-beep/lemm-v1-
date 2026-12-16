@@ -365,6 +365,7 @@ int main(int argc, char** argv) {
         if (argc == 4 && !std::strcmp(argv[1], "i-stress")) return d_import(argv[2],argv[3],BatchKind::matrix);
         if (argc == 4 && !std::strcmp(argv[1], "s-merged")) return d_import(argv[2],argv[3],BatchKind::merged);
         if (argc == 3 && !std::strcmp(argv[1], "v-inspect")) return v_inspect(argv[2]);
+        if (argc == 2 && !std::strcmp(argv[1], "dc-recover")) return v_inspect("sample.sodb",true);
         if (argc == 3 && !std::strcmp(argv[1], "u-roots")) return u_roots(argv[2]);
         if (argc == 4 && !std::strcmp(argv[1], "u-import")) return d_import(argv[2],argv[3],BatchKind::linked);
         if (argc == 4 && !std::strcmp(argv[1], "t-expand")) return d_import(argv[2],argv[3],BatchKind::expanded);

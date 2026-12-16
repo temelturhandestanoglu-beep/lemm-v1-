@@ -17,6 +17,7 @@ on:
       - 'asd/w_lock.json'
       - 'asd/w_baseline.py'
       - 'asd/v_consumer.py'
+      - 'asd/v_inspect.h'
       - 'asd/experiment.py'
       - 'asd/extended.h'
       - 'asd/cases.h'

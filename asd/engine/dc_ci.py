@@ -16,6 +16,7 @@ from urllib.request import build_opener
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE),str(HERE.parent)]
 import dc_plan as dc
+import dc_recover
 import dc_start
 import amd_install as amd
 import amd_compat
@@ -157,6 +158,34 @@ def compile_batch(folder,records,dll):
         return source,groups,values
 
 
+def recover(home, sample):
+    # Only the SDK export and pinned recipe feed the new planner. There is
+    # no shader source, sidecar root, old batch or reference in the replay dir.
+    src=home/'two-source'
+    src.mkdir()
+    with chdir(src):
+        Path('two.batch').write_bytes(packet(sample))
+        status=checked(lab,'u-import','two.batch','sample.sodb')
+        need(status.count('roundtrip=ok')==2,'two-row sample import')
+        checked(soc,'checkpoint-db','sample.sodb')
+        need('V SDK graphics=2 compute=0' in checked(lab,'dc-recover'),'SDK extraction')
+        extracted=Path('dc-bindings.bin').read_bytes()
+    blobs,states=dc_recover.restore(extracted,dc.PINS,dc.BUILD)
+    data=packet(states)
+    need(sha256(data).hexdigest()==dc.BATCH,'recovered descriptor drift')
+    work=home/'two-replay'
+    work.mkdir()
+    (work/'dc_oracle.exe').write_bytes((home/'dc_oracle.exe').read_bytes())
+    for name,blob in zip(('vs','packed','ps'),blobs[1:]):
+        (work/(name+'.bin')).write_bytes(blob)
+    (work/'ready.batch').write_bytes(data)
+    native(work,'verify')
+    need((work/'verify.rgba').read_bytes()==(home/'reference.rgba').read_bytes(),'recovered pixels')
+    print('DC_RECOVER sdk_rows=2 roots=1 shaders=3 states=7 unseen=5 hits=8 '
+          'equal=32768 different=0 runtime_compiles=0')
+    return states
+
+
 def trial(home):
     pins,solid,wire,reference=produce(home)
     version,family,abi=TARGETS['RDNA4']
@@ -193,6 +222,17 @@ def trial(home):
          all(a|b==c for a,b,c in zip(current,extra,full)), 'AMD source/group/value mismatch')
     print('DC_PASS requests=8 states=7 startup=4 extra=3 repeat_compiles=0 '
           'native_equal=1 split_equal=1 adapter=simulated registration=0 game_launch=0')
+    # Deliberately reverse the two VS variants. A source SODB alone cannot
+    # prove the game already owns compiled results. Use a separate receipt.
+    sample=(reference[3],reference[2])
+    recovered=recover(home,sample)
+    pair,proof=submit('two-owned',sample)
+    remainder,_=submit('two-extra',recovered,proof)
+    need(calls[4:]==[('two-owned',2),('two-extra',5)] and
+         not pair[0]&remainder[0] and
+         all(a|b==c for a,b,c in zip(pair,remainder,full)),'recovered AMD coverage')
+    print('DC_RECOVER_AMD verified=2 additional=5 repeat=0 union_equal=1 '
+          'adapter=simulated registration=0')
 
 
 if __name__=='__main__':
