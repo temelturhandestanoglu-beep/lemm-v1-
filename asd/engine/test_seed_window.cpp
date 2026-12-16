@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdio>
 #include <iostream>
+#include <stdexcept>
 
 using namespace EngineLab::Cpu;
 namespace {
@@ -51,24 +52,25 @@ void tests() {
 // or game bytes. Each input row is a start window with 1..32 ordered slots.
 // A bit observed at the same time a job finishes is already late.
 void replay() {
-    unsigned count,lead,fps,cost,load,deadline;
-    while(std::cin>>count>>lead>>fps>>cost>>load>>deadline) {
+    unsigned count,lead,fps,cost,load,deadline,horizon;
+    while(std::cin>>count>>lead>>fps>>cost>>load>>deadline>>horizon) {
         assert(count>=1 && count<=32 && lead<=2000 && fps>=1 && fps<=240 &&
-               cost>=1 && cost<=100 && load<=100 && deadline>=1 && deadline<=60);
+               cost>=1 && cost<=100 && load<=100 && deadline>=1 && deadline<=60 &&
+               (horizon==60 || horizon==300));
         const unsigned eligibleMask=count==32?~0u:(1u<<count)-1;
         unsigned first[32]{};
         for (unsigned i=0;i<count;++i) {
-            if (!(std::cin>>first[i]) || first[i]>61) throw std::runtime_error("bad arrival");
+            if (!(std::cin>>first[i]) || first[i]>horizon+1) throw std::runtime_error("bad arrival");
         }
         SeedWindow w;
         Reading r{0,0,0,0,0,8};
         w.update(r);
         unsigned issued=0,ready=0,late=0,consumed=0,seen=0,worker=0,end=0;
-        for(unsigned ms=0;ms<=lead+60000/fps;++ms) {
+        for(unsigned ms=0;ms<=lead+1000*horizon/fps;++ms) {
             if(ms && ms%100==0) step(w,r,load);
             unsigned arrived=0;
             for(unsigned i=0;i<count;++i) {
-                if(first[i]<=60 && lead+1000*first[i]/fps==ms) arrived|=1u<<i;
+                if(first[i]<=horizon && lead+1000*first[i]/fps==ms) arrived|=1u<<i;
             }
             consumed|=ready&arrived;
             seen|=arrived;
@@ -77,7 +79,7 @@ void replay() {
                 else ready|=worker;
                 worker=0;
             }
-            // Stop speculation at the last *source* first-use deadline.
+            // Stop speculation when the preselected launch window closes.
             if(!worker && ms+cost<lead+1000*deadline/fps) {
                 worker=w.claim(ms,eligibleMask,seen,0,true);
                 assert(!(worker&(seen|issued)));
