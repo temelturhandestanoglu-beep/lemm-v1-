@@ -58,10 +58,13 @@ jobs:
         run: |
           g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all test_slots.cpp -o "$RUNNER_TEMP/slots"
           "$RUNNER_TEMP/slots"
-          for test in first budget large worker recurrence ownership cpu transition_pool; do
+          for test in first budget large worker recurrence ownership cpu transition_pool seed_window; do
             g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all "test_$test.cpp" -o "$RUNNER_TEMP/$test"
             "$RUNNER_TEMP/$test"
           done
+      - name: Validate CPU admission against two pinned public Unreal recordings
+        if: runner.os == 'Linux'
+        run: python3 -I -B seed_trial.py "$RUNNER_TEMP/seed_window" --pinned-public
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
         with:
