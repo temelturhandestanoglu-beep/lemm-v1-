@@ -6,6 +6,7 @@ if not defined VS exit /b 1
 call "%VS%\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64
 if errorlevel 1 exit /b 1
 cd /d "%RUNNER_TEMP%\asd"
+if "%~1"=="z-ref" goto build_z_ref
 if "%~1"=="kit" goto build_kit
 if "%~1"=="reader" goto build_reader
 if "%~1"=="auto" goto build_auto
@@ -45,4 +46,10 @@ exit /b %errorlevel%
 cl /DLAB_TRIO /EHsc /W4 /std:c++20 /MT /utf-8 /O2 /I"1.621.0\build\native\include" "%~dp0auto_reader.cpp" /Fotrio-reader.obj /Fe:trio-reader.exe
 if errorlevel 1 exit /b 1
 dumpbin /symbols trio-reader.obj > trio-object.txt
+exit /b %errorlevel%
+
+:build_z_ref
+mkdir z-tools
+if errorlevel 1 exit /b 1
+cl /EHsc /W4 /std:c++20 /utf-8 /O2 /DLAB_SDK=621 /I"1.621.0\build\native\include" "%~dp0z_ref.cpp" /Fe:z-tools\lab.exe
 exit /b %errorlevel%

@@ -319,3 +319,33 @@ jobs:
           path: ${{ runner.temp }}/asd/out5/
           if-no-files-found: error
           retention-days: 14
+
+  sample:
+    if: github.ref == 'refs/heads/arastirma/asd'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: asd
+      - name: A0 - inspect Windows and pinned compilers
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Format-List Name
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,BuildNumber
+          Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\asd" | Out-Null
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\packages.py"
+      - name: Build the isolated database writer
+        shell: cmd
+        run: call asd\build.cmd p4
+      - name: Z0 - build a separate WARP reference for the Microsoft MIT sample
+        shell: cmd
+        run: call asd\build.cmd z-ref
+      - name: Z1 - infer links from DXIL and compare the public sample profile
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase23.py"
