@@ -38,6 +38,7 @@ jobs:
         run: |
           python3 -B asd/ci_scope_test.py
           python3 -B -m unittest discover -s asd -p 'a?_test.py'
+          python3 -B asd/install_test.py
       - id: select
         env:
           BEFORE: ${{ github.event.before }}
@@ -386,3 +387,8 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase25.py"
+      - name: Validate installer staging and compare local rebuilds against WARP-backed AE
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -I -B -u "$env:GITHUB_WORKSPACE\asd\install_ci.py"
