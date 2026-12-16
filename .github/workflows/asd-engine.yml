@@ -63,6 +63,9 @@ jobs:
         run: >-
           cl /nologo /EHsc /std:c++20 /O2 /DNOMINMAX /utf-8 scene_warp.cpp /link d3d12.lib dxgi.lib d3dcompiler.lib &&
           python -I -B scene.py
+      - name: Check admission on measured short loads, stale routes and simulated pressure
+        if: runner.os == 'Windows'
+        run: python -I -B window.py
       - name: Compare four allocation strategies with two outstanding batches
         if: always() && runner.os == 'Windows' && !cancelled()
         shell: cmd

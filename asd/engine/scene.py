@@ -90,9 +90,14 @@ def arguments(route, mode, side):
     return [mode,str(side),code(order()[:limit]) if limit else '-',code(ROUTES[route])]
 
 
-def sample(route, mode, side):
+def sample(route, mode, side, *, schedule=None):
     start = perf_counter_ns()
-    args = arguments(route, mode, side)
+    if schedule is None:
+        args = arguments(route, mode, side)
+    else:
+        ids = schedule()
+        mode = 'early' if ids else 'direct'
+        args = [mode, str(side), code(ids), code(ROUTES[route])]
     plan_ns = perf_counter_ns()-start
     result = subprocess.run([str(HERE/'scene_warp.exe'), *args],text=True,capture_output=True,timeout=40)
     if result.returncode or not result.stdout.startswith('SCENE '):
