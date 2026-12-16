@@ -44,6 +44,7 @@ jobs:
           python3 -B tests/lemmylevni2/case218.py
           python3 -B tests/lemmylevni2/nr_fence.py
           python3 -B tests/lemmylevni2/queue_init.py
+          python3 -B tests/lemmylevni2/xefg_rejection.py
           python3 -B tests/lemmylevni2/bridge_rebuild.py
           python3 -B tests/lemmylevni2/guard_pool.py
           python3 -B tests/lemmylevni2/nr_menu218.py

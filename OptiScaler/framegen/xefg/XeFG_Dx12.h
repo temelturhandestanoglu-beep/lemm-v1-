@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <framegen/IFGFeature_Dx12.h>
 
 #include <proxies/XeLL_Proxy.h>
@@ -48,6 +49,23 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     float DisplayRefreshFps(double nowMs);
     void SetGenerationOff(bool off); // Dynamic MFG 1X
     float DynamicTargetFps(double nowMs);
+
+    // Count requests belong to the XeFG swapchain, not the shorter-lived FG context.
+    struct CountChange
+    {
+        int confirmed = 1;
+        bool rejected = false;
+        double retryAtMs[8] {}; // 2X..8X, plus a shared slot for larger SDK limits
+    } _countChange;
+    std::atomic<bool> _countNeedsReinit { false };
+
+    void BeginCountSession(int initial, bool reset)
+    {
+        if (reset || _countChange.rejected || _countNeedsReinit)
+            _framesToInterpolate = -1;
+        _countChange = { initial };
+        _countNeedsReinit = false;
+    }
 
     std::unique_ptr<DI_Dx12> _depthInvert;
 

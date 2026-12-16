@@ -787,15 +787,14 @@ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueu
     }
 
     LOG_INFO("XeFG swapchain created");
-    // A new XeFG swapchain starts at its maximum interpolation count; the next dispatch sets the configured one.
-    if (Config::Instance()->DlssNrPresent.value_or_default())
-        _framesToInterpolate = -1;
     result = XeFGProxy::D3D12GetSwapChainPtr()(_swapChainContext, IID_PPV_ARGS(swapChain));
     if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
         LOG_ERROR("D3D12GetSwapChainPtr error: {} ({})", magic_enum::enum_name(result), (UINT) result);
         return false;
     }
+
+    BeginCountSession(intTarget, Config::Instance()->DlssNrPresent.value_or_default());
 
     // When forcing XeLL, always tell XeFG that FG is active, even tho we don't send anything
     if (State::Instance().activeFgInput == FGInput::ForceXeLL)
@@ -929,15 +928,14 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
     }
 
     LOG_INFO("XeFG swapchain created");
-    // A new XeFG swapchain starts at its maximum interpolation count; the next dispatch sets the configured one.
-    if (Config::Instance()->DlssNrPresent.value_or_default())
-        _framesToInterpolate = -1;
     result = XeFGProxy::D3D12GetSwapChainPtr()(_swapChainContext, IID_PPV_ARGS(swapChain));
     if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
         LOG_ERROR("D3D12GetSwapChainPtr error: {} ({})", magic_enum::enum_name(result), (UINT) result);
         return false;
     }
+
+    BeginCountSession(intTarget, Config::Instance()->DlssNrPresent.value_or_default());
 
     // When forcing XeLL, always tell XeFG that FG is active, even tho we don't send anything
     if (State::Instance().activeFgInput == FGInput::ForceXeLL)
@@ -977,6 +975,9 @@ void XeFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 void XeFG_Dx12::Activate()
 {
     LOG_DEBUG("");
+
+    if (_countNeedsReinit)
+        return;
 
     auto currentFeature = State::Instance().currentFeature;
     bool nativeAA = false;
@@ -1032,7 +1033,7 @@ void XeFG_Dx12::Deactivate()
 
         xefg_swapchain_result_t result = XEFG_SWAPCHAIN_RESULT_SUCCESS;
 
-        if (_swapChainContext != nullptr)
+        if (_swapChainContext != nullptr && !_countNeedsReinit)
         {
             result = XeFGProxy::SetEnabled()(_swapChainContext, false);
             if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS)
@@ -1278,24 +1279,54 @@ bool XeFG_Dx12::Dispatch()
 
         if (_framesToInterpolate != targetCount)
         {
-            LOG_INFO("Interpolation count changed {} -> {}", _framesToInterpolate, targetCount);
-
-            // XeFG 3.x changes the count at the next frame, Dynamic MFG's own changes skip the FG toggle
-            if (!dynamicChange)
-                state.WAR_xefgRequestFGToggle = true;
-
-#ifndef DONT_USE_XMX
-            ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-#endif // !DONT_USE_XMX
-
-            auto intResult = XeFGProxy::SetNumInterpolatedFrames()(_swapChainContext, targetCount);
-
-            _framesToInterpolate = targetCount;
-
-            if (intResult != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+            // A refused count must not affect the limiter, XeLL markers or an independent UI/VSync toggle.
+            auto& retryAt = _countChange.retryAtMs[std::clamp(targetCount - 1, 0, 7)];
+            if (retryAt == 0.0 || Util::MillisecondsNow() >= retryAt)
             {
-                LOG_ERROR("SetNumInterpolatedFrames error: {} ({})", magic_enum::enum_name(intResult),
-                          (UINT) intResult);
+                xefg_swapchain_result_t intResult;
+                {
+#ifndef DONT_USE_XMX
+                    ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+#endif // !DONT_USE_XMX
+                    intResult = XeFGProxy::SetNumInterpolatedFrames()(_swapChainContext, targetCount);
+                }
+                if (intResult == XEFG_SWAPCHAIN_RESULT_SUCCESS)
+                {
+                    LOG_INFO("Interpolation count changed {} -> {}", _framesToInterpolate, targetCount);
+                    _framesToInterpolate = _countChange.confirmed = targetCount;
+                    _countChange.rejected = false;
+                    retryAt = 0.0;
+                    if (!dynamicChange)
+                        state.WAR_xefgRequestFGToggle = true;
+                }
+                else if (intResult < 0 && intResult != XEFG_SWAPCHAIN_RESULT_ERROR_INVALID_ARGUMENT)
+                {
+                    // XeFG disables generation on a non-argument error. Only a new swapchain can recover.
+                    LOG_ERROR("XeFG count error {}, waiting for swapchain reinitialization", (int) intResult);
+                    _countNeedsReinit = true;
+                    Deactivate();
+                    _waitingNewFrameData = false;
+                    _generationOff = true;
+                    _framesToInterpolate = -1;
+                    state.xefgDynamicCapFps = 0.0f;
+                    if (!state.WAR_xefgRequestFGToggle)
+                        return false;
+                }
+                else
+                {
+                    if (retryAt == 0.0)
+                        LOG_ERROR("XeFG refused count {} ({}), keeping {}", targetCount, (int) intResult,
+                                  _countChange.confirmed);
+                    _framesToInterpolate = _countChange.confirmed;
+                    _countChange.rejected = true;
+                    retryAt = Util::MillisecondsNow() + 1000.0;
+                }
+            }
+            if (dynamic && _framesToInterpolate != targetCount)
+            {
+                // Do not evaluate a Dynamic MFG probe which the provider never applied.
+                _dynamicCount.Restart();
+                _dynamicCap.Reset();
             }
         }
     }
@@ -1308,6 +1339,8 @@ bool XeFG_Dx12::Dispatch()
         state.fgChanged = true;
         UpdateTarget();
         Deactivate();
+        if (_countNeedsReinit)
+            return false;
     }
 
     if (!_haveHudless.has_value())
@@ -2066,6 +2099,10 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
     {
         return false;
     }
+
+    // UI is allowed through while inactive, except on a disabled XeFG swapchain.
+    if (inputResource->type == FG_ResourceType::UIColor && _countNeedsReinit)
+        return false;
 
     // For late sent SL resources
     // we use provided frame index

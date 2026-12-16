@@ -1,5 +1,5 @@
 # Five shared files pinned after removal of the external host. See provider-removal.txt.
-# OpenNR v0.7.2-opennr baseline except XeFG HUD inserts, the F5 approvals below and Host::Build format validation.
+# OpenNR v0.7.2-opennr baseline except XeFG HUD/count handling, the F5 approvals below and Host::Build format validation.
 # Protected paths (framegen, x86 kopru, dusuk gecikme, XeFG pacing, kare
 # sinirlayici, swapchain, Streamline). F5 = 2.0.2 + only the 2026-12-13 Smooth WARP fix.
 # Approved: move the uniform radius-zero exit past the group barrier (WARP 26100 write fault).
@@ -59,8 +59,8 @@ cb2af69d891a143a708f82e5ecef667c05b4b9e0 OptiScaler/framegen/reprojection/Reproj
 ddd03f21d140549c2051a8d3d6390862d5c52528 OptiScaler/framegen/reprojection/Reprojection_Vk.h
 01f9737092d2c4aa6096bacf16a9dee147f13657 OptiScaler/framegen/reprojection/swapchain/reprojectionSwapchain.cpp
 001eabaeb831f66b042aebb4dbb780bfea17c05a OptiScaler/framegen/reprojection/swapchain/reprojectionSwapchain.h
-78837d1cfdc6f6d680dc1f13851d06fbc26e4ba1 OptiScaler/framegen/xefg/XeFG_Dx12.cpp
-e9c8f79e2be9093851f2a2d9f8d31f46200bad74 OptiScaler/framegen/xefg/XeFG_Dx12.h
+a9271edf39eb2388cfaba5f22dbfdffc689620fa OptiScaler/framegen/xefg/XeFG_Dx12.cpp
+a76ee2e1b66e10f39819ef928ed82d98f826a805 OptiScaler/framegen/xefg/XeFG_Dx12.h
 eba2fb2f17d22ddc2a741cccdec967b371bfef8c OptiScaler/framegen/xefg/XeFG_DynamicCap.h
 00fca4352b3f86f4b8f3613320fab56cae4c87ca OptiScaler/framegen/xefg/XeFG_DynamicCount.h
 c03f80c990559e142c5d25d2e43d5f85b2b5e38b OptiScaler/hooks/DxgiFactory_Hooks.cpp
