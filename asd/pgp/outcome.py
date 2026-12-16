@@ -6,7 +6,7 @@ def unsupported(output, names, refs, blobs):
     return (not names and not refs and not blobs and
             'Partial graphics programs are not supported on this device.' in output and
             'PartialGraphicsProgramsTier needs to be D3D12_PARTIAL_GRAPHICS_PROGRAMS_TIER_1_0' in output
-            and 'Create State Object: 0 (15 failed)' in output)
+            and 'Create State Object: 0 (13 failed)' in output)
 
 
 def complete(output, names, refs, blobs, *, split):
@@ -14,6 +14,7 @@ def complete(output, names, refs, blobs, *, split):
     # object failed. Do not accept missing, duplicated or unreferenced groups.
     expected={(b'variant'+str(i).encode(),1) for i in range(7)}
     if split:
+        expected.remove((b'variant6',1))
         expected.add((b'shared',1))
     rows=[s.strip() for s in output.splitlines() if s.strip().startswith('Create State Object:')]
     if (rows != [f'Create State Object: {len(expected)} (0 failed)'] or

@@ -99,7 +99,7 @@ def compile_objects(work):
     version,family,abi = TARGETS['RDNA4']
     need(version==packages.NEW,'plugin target')
     subprocess.run([work/'pgp.exe','capture'],check=True,timeout=60)
-    for name,objects in [('split',8),('whole',7)]:
+    for name,objects in [('split',7),('whole',7)]:
         source = Path(name+'.sodb')
         path = Path(name+'.psdb')
         checked(soc,'checkpoint-db',source)
@@ -143,8 +143,6 @@ if __name__ == '__main__':
             print('PGP_PROBE',mode)
             return subprocess.run([work/'pgp.exe',mode],timeout=90).returncode
         probes=[probe(mode) for mode in ('bind','normal','check')]
-        if any(probes):
-            probe('implicit')
         try:
             compile_objects(work)
         finally:

@@ -3,11 +3,10 @@
 #include "offline.h"
 
 namespace pgp {
-inline bool explicitIO=true;
 using Sub=D3D12_STATE_SUBOBJECT;
 using Object=ComPtr<ID3D12StateObject>;
-static constexpr LPCWSTR Pre[]={L"BeforeLine",L"BeforeTriangle",L"BeforePacked"};
-static constexpr LPCWSTR Pixel[]={L"ShadeLine",L"ShadeTriangle"};
+static constexpr LPCWSTR Pre[]={L"BeforeTriangle",L"BeforePacked"};
+static constexpr LPCWSTR Pixel[]={L"ShadeTriangle"};
 static constexpr LPCWSTR Vertex[]={L"FloatVS",L"PackedVS"};
 static constexpr LPCWSTR Fragment=L"VoxelPS";
 
@@ -54,62 +53,47 @@ struct Library {
 
 struct Part {
     LPCWSTR shader{};
-    std::array<const Sub*,6> refs{};
+    std::array<const Sub*,5> refs{};
     D3D12_PARTIAL_GRAPHICS_PROGRAM_DESC desc{};
     void add(Builder& b,LPCWSTR name,LPCWSTR symbol,D3D12_PARTIAL_GRAPHICS_PROGRAM_TYPE type,
              std::initializer_list<const Sub*> fields) {
         require(fields.size()<=refs.size(),"partial capacity");
         shader=symbol;
         std::copy(fields.begin(),fields.end(),refs.begin());
-        desc={name,1,&shader,UINT(fields.size()-(refs[fields.size()-1]==nullptr)),refs.data(),type};
+        desc={name,1,&shader,UINT(fields.size()),refs.data(),type};
         b.add(D3D12_STATE_SUBOBJECT_TYPE_PARTIAL_GRAPHICS_PROGRAM,&desc);
     }
 };
 
-// This grouping is for the pinned renderer ONLY. The line and the triangles
-// differ in topology. The two triangle input layouts use different VS binaries.
-// All three share the same root, formats, samples and PS bytecode.
+// Only the two triangle layouts in the sealed profile are eligible. Line
+// rendering differed in controlled WARP comparisons, even with explicit
+// linkage. Reject it before creating or binding any partial program.
 inline Object prepare(Scene& s,Capture* offline=nullptr) {
     Builder b;
     D3D12_GLOBAL_ROOT_SIGNATURE root{s.root.Get()};
     b.add(D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE,&root);
     Library lib[3];
-    lib[0].add(b,Vertex[0],s.states[0].VS);
+    lib[0].add(b,Vertex[0],s.states[1].VS);
     lib[1].add(b,Vertex[1],s.states[3].VS);
-    lib[2].add(b,Fragment,s.states[0].PS);
-    const Sub* topology[]={
-        b.add(D3D12_STATE_SUBOBJECT_TYPE_PRIMITIVE_TOPOLOGY,&s.states[0].PrimitiveTopologyType),
-        b.add(D3D12_STATE_SUBOBJECT_TYPE_PRIMITIVE_TOPOLOGY,&s.states[1].PrimitiveTopologyType)};
+    lib[2].add(b,Fragment,s.states[1].PS);
+    auto* topology=b.add(D3D12_STATE_SUBOBJECT_TYPE_PRIMITIVE_TOPOLOGY,&s.states[1].PrimitiveTopologyType);
     const Sub* input[]={
-        b.add(D3D12_STATE_SUBOBJECT_TYPE_INPUT_LAYOUT,&s.states[0].InputLayout),
+        b.add(D3D12_STATE_SUBOBJECT_TYPE_INPUT_LAYOUT,&s.states[1].InputLayout),
         b.add(D3D12_STATE_SUBOBJECT_TYPE_INPUT_LAYOUT,&s.states[3].InputLayout)};
-    D3D12_RT_FORMAT_ARRAY rt{{s.states[0].RTVFormats[0]},1};
+    D3D12_RT_FORMAT_ARRAY rt{{s.states[1].RTVFormats[0]},1};
     auto* color=b.add(D3D12_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS,&rt);
-    auto* depth=b.add(D3D12_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT,&s.states[0].DSVFormat);
+    auto* depth=b.add(D3D12_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT,&s.states[1].DSVFormat);
     D3D12_PIXEL_SHADER_PARTIAL_PROGRAM_FIELDS_DESC fields{};
     fields.LateLinkBlendSubobject=TRUE;
     fields.LateLinkRasterizerSubobject=TRUE;
     fields.LateLinkDepthStencilSubobject=TRUE;
     auto* controls=b.add(D3D12_STATE_SUBOBJECT_TYPE_PIXEL_SHADER_PARTIAL_PROGRAM_FIELDS,&fields);
-    // This renderer passes the same PixelInput structure from each of its
-    // vertex programs to PSMain. Make the stage boundary explicit.
-    const D3D12_OUTPUT_LINKAGE_ELEMENT_DESC out[]={
-        {"SV_POSITION",0,0,4},{"NORMAL",0,0,3},{"COLOR",0,0,4},
-        {"AO",0,0,1},{"TEXCOORD",0,0,2},{"MATERIAL",0,0,1}};
-    const D3D12_PRERASTERIZATION_OUTPUT_LINKAGE_ELEMENT_DESC in[]={
-        {"SV_POSITION",0,0,4},{"NORMAL",0,0,3},{"COLOR",0,0,4},
-        {"AO",0,0,1},{"TEXCOORD",0,0,2},{"MATERIAL",0,0,1}};
-    const D3D12_OUTPUT_LINKAGE_SIGNATURE_DESC send{out,6};
-    const D3D12_PRERASTERIZATION_OUTPUT_LINKAGE_SIGNATURE_DESC receive{in,6};
-    auto* tx=explicitIO?b.add(D3D12_STATE_SUBOBJECT_TYPE_OUTPUT_LINKAGE_SIGNATURE,&send):nullptr;
-    auto* rx=explicitIO?b.add(D3D12_STATE_SUBOBJECT_TYPE_PRERASTERIZATION_OUTPUT_LINKAGE_SIGNATURE,&receive):nullptr;
-    Part pre[3],pixel[2];
-    for (int i=0;i<3;i++)
-        pre[i].add(b,Pre[i],Vertex[i==2],D3D12_PARTIAL_GRAPHICS_PROGRAM_TYPE_PRERASTERIZATION_SHADER,
-                   {topology[i!=0],input[i==2],tx});
+    Part pre[2],pixel;
     for (int i=0;i<2;i++)
-        pixel[i].add(b,Pixel[i],Fragment,D3D12_PARTIAL_GRAPHICS_PROGRAM_TYPE_PIXEL_SHADER,
-                     {topology[i],color,depth,controls,rx});
+        pre[i].add(b,Pre[i],Vertex[i],D3D12_PARTIAL_GRAPHICS_PROGRAM_TYPE_PRERASTERIZATION_SHADER,
+                   {topology,input[i]});
+    pixel.add(b,Pixel[0],Fragment,D3D12_PARTIAL_GRAPHICS_PROGRAM_TYPE_PIXEL_SHADER,
+              {topology,color,depth,controls});
     return b.create(s,D3D12_STATE_OBJECT_TYPE_COLLECTION,offline);
 }
 
@@ -123,7 +107,10 @@ struct Program {
     }
     void link(Scene& s,UINT i,ID3D12StateObject* collection,Capture* offline=nullptr) {
         const auto& g=s.states[i];
-        const bool line=g.PrimitiveTopologyType==D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
+        if (collection || (offline && offline->hasCollection)) {
+            require(g.PrimitiveTopologyType==D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
+                    "partial non-triangle");
+        }
         const bool packed=g.InputLayout.NumElements==2;
         Builder b;
         LPCWSTR names[2]={};
@@ -135,8 +122,8 @@ struct Program {
         Library libs[2];
         if (collection || (offline && offline->hasCollection)) {
             b.add(D3D12_STATE_SUBOBJECT_TYPE_EXISTING_COLLECTION,&existing);
-            names[0]=Pre[line?0:packed?2:1];
-            names[1]=Pixel[!line];
+            names[0]=Pre[packed];
+            names[1]=Pixel[0];
         } else {
             b.add(D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE,&root);
             libs[0].add(b,Vertex[packed],g.VS);
@@ -165,6 +152,15 @@ struct Program {
         auto& id=binding.GenericPipeline.ProgramIdentifier;
         id=props->GetProgramIdentifier(program.ProgramName);
         require(std::ranges::any_of(id.OpaqueData,[](UINT64 v){return v!=0;}),"missing program");
+    }
+    bool adaptive(Scene& s,UINT i,ID3D12StateObject* shared) {
+        if (s.states[i].PrimitiveTopologyType!=D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE) {
+            classic(s,s.states[i]);
+            return false;
+        }
+        require(shared!=nullptr,"no collection");
+        link(s,i,shared);
+        return true;
     }
     Buffer draw(Scene& s,unsigned index) const {
         if (legacy) return dc_draw::draw(s.device.Get(),s.root.Get(),legacy.Get(),index);

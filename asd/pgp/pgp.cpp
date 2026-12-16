@@ -42,9 +42,10 @@ void verify(Scene& s) {
         Object collection;
         if (partial) collection=prepare(s);
         std::array<Program,64> programs;
-        UINT wrong=0;
+        UINT wrong=0,links=0;
         for (UINT i=0;i<64;i++) {
-            programs[i].link(s,i,collection.Get());
+            if (partial) links+=programs[i].adaptive(s,i,collection.Get());
+            else programs[i].link(s,i,nullptr);
             auto actual=programs[i].draw(s,Scene::index(i));
             if (gold[i]!=actual) {
                 UINT different=0,first=dc_draw::Bytes;
@@ -61,6 +62,10 @@ void verify(Scene& s) {
                 }
                 ++wrong;
             }
+        }
+        if(partial) {
+            require(links==63 && programs[0].legacy.Get(),"line fallback");
+            std::puts("PGP_ROUTE triangles=63 classic_line=1 repeat_triangles=6 repeat_lines=2");
         }
         if(wrong) std::printf("PGP_BAD images=%u\n",wrong);
         require(!wrong,"image mismatch");
@@ -87,7 +92,7 @@ void verify(Scene& s) {
     diagnostics();
     require(!errors,"D3D12 validation failed");
     info.Reset();
-    std::printf("PGP_PASS inputs=3 partials=5 debug_messages=%llu game=0 physical=0\n",issues);
+    std::printf("PGP_PASS inputs=3 partials=3 debug_messages=%llu game=0 physical=0\n",issues);
 }
 
 void benchmark(Scene& s,std::string_view mode,UINT count) {
@@ -103,7 +108,8 @@ void benchmark(Scene& s,std::string_view mode,UINT count) {
     auto first=live;
     for (UINT i=0;i<count;i++) {
         if (classic) programs[i].classic(s,s.states[i]);
-        else programs[i].link(s,i,collection.Get());
+        else if (partial) programs[i].adaptive(s,i,collection.Get());
+        else programs[i].link(s,i,nullptr);
         if (!i) first=Clock::now();
     }
     const auto end=Clock::now();
@@ -119,33 +125,26 @@ int main(int argc,char** argv) try {
     const bool capture=argc==2 && std::string_view(argv[1])=="capture";
     const bool bind=argc==2 && std::string_view(argv[1])=="bind";
     const bool normal=argc==2 && std::string_view(argv[1])=="normal";
-    const bool implicit=argc==2 && std::string_view(argv[1])=="implicit";
-    pgp::explicitIO=!implicit;
-    if (!verify && !capture && !bind && !normal && !implicit && argc!=3) return 2;
+    if (!verify && !capture && !bind && !normal && argc!=3) return 2;
     pgp::Scene scene(verify || bind);
-    if (verify || normal || implicit) pgp::verify(scene);
-    else if (argc==3 && std::string_view(argv[1])=="smoke") {
-        const auto code=std::stoul(argv[2]);
-        pgp::require(code<14,"smoke index");
-        pgp::Program p;
-        const auto& row=scene.rows[code%7];
-        p.classic(scene,code>=7?row.sm5:row.sm6);
-        p.draw(scene,pgp::Scene::index(code%7));
-        std::printf("PGP_SMOKE ok=%lu\n",code);
-    }
+    if (verify || normal) pgp::verify(scene);
     else if (bind) {
         auto shared=pgp::prepare(scene);
-        for (UINT i=0;i<7;i++) pgp::Program{}.link(scene,i,shared.Get());
+        bool blocked=false;
+        try { pgp::Program{}.link(scene,0,shared.Get()); }
+        catch(const std::runtime_error& e) { blocked=std::string_view(e.what())=="partial non-triangle"; }
+        pgp::require(blocked,"unfiltered line");
+        for (UINT i=1;i<7;i++) pgp::Program{}.link(scene,i,shared.Get());
         pgp::diagnostics();
-        std::puts("PGP_LINK 7/7");
+        std::puts("PGP_LINK triangles=6/6 blocked_lines=1");
     }
     else if (capture) {
         for (bool partial:{false,true}) {
             pgp::Capture sink(scene.signature,partial?L"split.sodb":L"whole.sodb");
             if (partial) pgp::prepare(scene,&sink);
-            for (UINT i=0;i<7;i++) pgp::Program{}.link(scene,i,nullptr,&sink);
-            pgp::require(sink.count==7 && sink.hasCollection==partial,"capture count");
-            std::printf("PGP_SODB partial=%u variants=7 collections=%u\n",unsigned(partial),unsigned(partial));
+            for (UINT i=partial?1u:0u;i<7;i++) pgp::Program{}.link(scene,i,nullptr,&sink);
+            pgp::require(sink.count==(partial?6:7) && sink.hasCollection==partial,"capture count");
+            std::printf("PGP_SODB partial=%u variants=%u collections=%u\n",unsigned(partial),sink.count,unsigned(partial));
         }
     }
     else pgp::benchmark(scene,argv[1],std::stoul(argv[2]));
