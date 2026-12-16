@@ -1,5 +1,5 @@
 # Five shared files pinned after removal of the external host. See provider-removal.txt.
-# OpenNR v0.7.2-opennr baseline except two HUD-only XeFG_Dx12 inserts (cpp and h) and the F5 approvals below.
+# OpenNR v0.7.2-opennr baseline except XeFG HUD inserts, the F5 approvals below and Host::Build format validation.
 # Protected paths (framegen, x86 kopru, dusuk gecikme, XeFG pacing, kare
 # sinirlayici, swapchain, Streamline). F5 = 2.0.2 + only the 2026-12-13 Smooth WARP fix.
 # Approved: move the uniform radius-zero exit past the group barrier (WARP 26100 write fault).
@@ -113,7 +113,7 @@ e7b6b69c89042e66ce311318d5006cf159f803b1 OptiScaler/low_latency/low_latency_tech
 a1b614aa2c014abffc4617d443eaf8ef3c4fd98d tools/dx9-x86/exports_dxgi.def
 ab1afc3f212d3429035865beee77e321cb6212f0 tools/dx9-x86/exports_opengl32.def
 266554b3781d586546fbd1b8a3988f692166a86c tools/dx9-x86/exports_opengl32.inc
-22b422cbe339f647472cf4d7e9f1fa3cbe3d0809 tools/dx9-x86/host.cpp
+2798a3d1fab492a296450583b603e3a154140388 tools/dx9-x86/host.cpp
 113a91b387635345c1521fc67e65ec06fd635e75 tools/dx9-x86/proxy.cpp
 1afb3e44f0b3bfdcdfef4ed4e05693c48908d506 tools/dx9-x86/proxy_dxgi.cpp
 78d518b4dd45a0587e5ec44a3760302dd16071dd tools/dx9-x86/proxy_gl.cpp

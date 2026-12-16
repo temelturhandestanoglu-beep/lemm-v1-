@@ -22,7 +22,21 @@ function Pause-Exit([int]$code) {
     exit $code
 }
 
+$undo = [Collections.Stack]::new()
 function Fail([string]$msg) {
+    # Restore this invocation only. Never remove a replacement made by another program.
+    while ($undo.Count) {
+        $item = $undo.Pop()
+        try {
+            if ($item.Hash -and (Get-Sha256 $item.Path) -ne $item.Hash) { throw 'File changed during setup' }
+            if (!$item.Previous) { [IO.File]::Delete($item.Path) }
+            elseif (!$item.Hash) { [IO.File]::Move($item.Previous, $item.Path) }
+            else { [IO.File]::Replace($item.Previous, $item.Path, [System.Management.Automation.Language.NullString]::Value) }
+        } catch {
+            Write-Host "Restore failed: $($item.Path) (backup: $($item.Previous)) $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
+
     Write-Host "ERROR: $msg" -ForegroundColor Red
     Write-Host ''
     Write-Host 'Install FAILED.' -ForegroundColor Red
@@ -269,17 +283,17 @@ function Test-FileLocked([string]$path) {
         $fs.Close()
         return $false
     } catch [System.IO.IOException] { return $true }
-    catch { return $false }
+    catch { return $true }
 }
 
 $locked = @()
-foreach ($name in @($Proxy, 'MochizukiNrRuntime.dll')) {
+foreach ($name in @($Proxy, 'MochizukiNrRuntime.dll', 'OptiScaler.ini', 'Mochizuki-install.sha256', 'amd-presr-install.txt')) {
     $p = Join-Path $game $name
-    if (Test-FileLocked $p) { $locked += $name }
+    if ((Test-Path -LiteralPath $p -PathType Container) -or (Test-FileLocked $p)) { $locked += $name }
 }
 if ($locked.Count -gt 0) {
     Fail @"
-The game is still running (file lock detected):
+An installation file is locked or unavailable:
   $($locked -join ', ')
 
 Close the game completely, then run KUR.bat again.
@@ -470,13 +484,30 @@ foreach ($f in $found) {
 # name in this timestamped subfolder, outside the game's DLL search directory.
 foreach ($f in $toMove) {
     [void][IO.Directory]::CreateDirectory($backup)
-    Move-Item -LiteralPath $f.Path -Destination (Join-Path $backup $f.Name) -ErrorAction Stop
+    $savedProxy = Join-Path $backup $f.Name
+    Move-Item -LiteralPath $f.Path -Destination $savedProxy -ErrorAction Stop
+    $undo.Push(@{ Path=$f.Path; Previous=$savedProxy; Hash=$null })
     Write-Host ("Moved {0} -> backup" -f $f.Name)
 }
 
-function Install-One([string]$src, [string]$rel) {
-    $leaf = Split-Path -Leaf $rel
-    if ($keep.ContainsKey($leaf)) {
+# Do not truncate an active file if the copy or write fails (e.g. full disk).
+function Write-Staged([string]$path, [scriptblock]$writer, [string]$hash = '') {
+    $tempFile = Join-Path (Split-Path -Parent $path) ([IO.Path]::GetRandomFileName())
+    try {
+        & $writer $tempFile
+        $written = Get-Sha256 $tempFile
+        if ($hash -and $written -ne $hash) { throw "File verification failed: $path" }
+        $previous = $null
+        if ([IO.File]::Exists($path)) {
+            $previous = Join-Path (Split-Path -Parent $path) ([IO.Path]::GetRandomFileName())
+            [IO.File]::Replace($tempFile, $path, $previous)
+        } else { [IO.File]::Move($tempFile, $path) }
+        $undo.Push(@{ Path=$path; Previous=$previous; Hash=$written })
+    } finally { if ([IO.File]::Exists($tempFile)) { [IO.File]::Delete($tempFile) } }
+}
+
+function Install-One([string]$src, [string]$rel, [string]$expectedHash = '') {
+    if ($keep.ContainsKey($rel)) {
         Write-Host ("Skip (user kept existing file): {0}" -f $rel)
         return
     }
@@ -503,7 +534,8 @@ function Install-One([string]$src, [string]$rel) {
         }
         $ddir = Split-Path -Parent $dest
         if ($ddir) { [void][System.IO.Directory]::CreateDirectory($ddir) }
-        Copy-Item -LiteralPath $src -Destination $dest -Force
+        if (-not $expectedHash) { $expectedHash = Get-Sha256 $src }
+        Write-Staged $dest { param($target) [IO.File]::Copy($src, $target) } $expectedHash
     } catch [System.IO.IOException] {
         Fail @"
 Install failed on $rel :
@@ -552,12 +584,11 @@ function Set-IniSettings([string]$iniPath, [string]$sectionName, [System.Collect
             }
         }
     }
-    [System.IO.File]::WriteAllLines($iniPath, $lines, [System.Text.UTF8Encoding]::new($true))
+    Write-Staged $iniPath { param($target) [IO.File]::WriteAllLines($target, $lines, [Text.UTF8Encoding]::new($true)) }
 }
 
 Write-Host ''
 Write-Host "Installing OptiScaler as $Proxy ..." -ForegroundColor Cyan
-Install-One (Join-Path $release 'OptiScaler.dll') $Proxy
 
 $ini = Join-Path $release 'OptiScaler.ini'
 $gameIni = Join-Path $game 'OptiScaler.ini'
@@ -593,8 +624,7 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
             if ($mzOwned.Contains($rel)) { $mzOwned[$rel] = $expected }
             return
         }
-        Install-One $src $rel
-        if ((Get-Sha256 $dest) -ne $expected) { Fail "File verification failed: $rel" }
+        Install-One $src $rel $expected
         $mzOwned[$rel] = $expected
     }
     Install-MochizukiFile $mzDll 'MochizukiNrRuntime.dll'
@@ -624,7 +654,7 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
         }
     }
     $ownedFiles = @('# Lemmylevni-owned-v1') + @($mzOwned.GetEnumerator() | ForEach-Object { '{0} *{1}' -f $_.Value, $_.Key })
-    [IO.File]::WriteAllLines($mzManifest, [string[]]$ownedFiles, [Text.UTF8Encoding]::new($true))
+    Write-Staged $mzManifest { param($target) [IO.File]::WriteAllLines($target, [string[]]$ownedFiles, [Text.UTF8Encoding]::new($true)) }
 }
 
 $settings = [ordered]@{ NrBackend = $activeBackend }
@@ -636,7 +666,8 @@ Set-IniSettings $gameIni 'DlssNr' $settings
 # Small install record so Uninstall knows which proxy name this install used.
 # Uninstall still verifies OptiScaler by VersionInfo; this is a hint, not a trust root.
 $installMark = Join-Path $game 'amd-presr-install.txt'
-try {
+Write-Staged $installMark {
+    param($target)
     @(
         'project=OptiScaler AMD pre-SR',
         ('proxy=' + $Proxy),
@@ -644,12 +675,21 @@ try {
         ('ini=' + $(if ($iniOwned) { 'created' } else { 'kept' })),
         ('installed=' + (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK')),
         ('game=' + $game)
-    ) -join "`r`n" | Set-Content -LiteralPath $installMark -Encoding ASCII
-    Write-Host "Wrote install record: $installMark" -ForegroundColor Green
-} catch {
-    Write-Host "NOTE: could not write install record: $($_.Exception.Message)" -ForegroundColor Yellow
+    ) -join "`r`n" | Set-Content -LiteralPath $target -Encoding ASCII
 }
+Write-Host "Wrote install record: $installMark" -ForegroundColor Green
+
+# Activate only after the runtime, settings and ownership records have been written.
+Install-One (Join-Path $release 'OptiScaler.dll') $Proxy
 
 Write-Host ''
+while ($undo.Count) {
+    $item = $undo.Pop()
+    # A moved proxy is a permanent backup. Only discard the transient Replace backup.
+    if ($item.Previous -and $item.Hash) {
+        try { [IO.File]::Delete($item.Previous) }
+        catch { Write-Host "Temporary backup kept: $($item.Previous)" -ForegroundColor Yellow }
+    }
+}
 Write-Host 'Install SUCCEEDED.' -ForegroundColor Green
 Pause-Exit 0

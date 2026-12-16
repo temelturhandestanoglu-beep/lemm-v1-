@@ -297,6 +297,7 @@ if (-not $NonInteractive) {
     }
 }
 
+$records = New-Object System.Collections.Generic.List[string]
 function Remove-SafeFile([string]$path, [string]$why) {
     if (!(Test-UninstallPath $path)) { return }
     $leaf = Split-Path -Leaf $path
@@ -304,6 +305,10 @@ function Remove-SafeFile([string]$path, [string]$why) {
         return
     }
     if ($protectedNames -contains $leaf -and $why -ne 'opti-proxy') {
+        return
+    }
+    if ($why -ne 'install-record' -and $leaf -in @('amd-presr-install.txt','Mochizuki-install.sha256','Lemmylevni-nvngx.sha256')) {
+        $records.Add($path)
         return
     }
     try {
@@ -354,7 +359,9 @@ foreach ($root in $roots) {
         Remove-EmptyDirectory $deps
     }
 }
-if (-not $keepBackups) {
+# Keep all ownership records until every payload and directory removal has succeeded.
+# KUR.bat needs these records to identify the installation on a second attempt.
+if (-not $keepBackups -and $errors.Count -eq 0) {
     foreach ($b in $backupDirs) {
         if (!(Test-UninstallPath $b)) { continue }
         $leaf = Split-Path -Leaf $b
@@ -371,6 +378,13 @@ if (-not $keepBackups) {
         } catch {
             $errors.Add("$b : $($_.Exception.Message)")
         }
+    }
+}
+
+# Remove the primary marker last, even if another record is itself locked.
+foreach ($name in 'Lemmylevni-nvngx.sha256','Mochizuki-install.sha256','amd-presr-install.txt') {
+    for ($i = $records.Count - 1; $i -ge 0 -and $errors.Count -eq 0; $i--) {
+        if ((Split-Path -Leaf $records[$i]) -eq $name) { Remove-SafeFile $records[$i] 'install-record' }
     }
 }
 

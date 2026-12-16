@@ -29,6 +29,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <wrl/client.h>
 
 namespace DlssNr::AmdBridge
 {
@@ -548,10 +549,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     // NR without upscaling's mochizuki network goes before this path builds its own (or uses the one it kept).
     AmdPresentExperimental::ReleaseForUpscaler();
-    ID3D12CommandQueue* confirmedQ = nullptr;
+    // The submit thread may replace the confirmed queue while this frame still needs it for timing.
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> confirmedQ;
     if (!q)
     {
-        confirmedQ = s_confirmedRenderQueue.Get();
+        confirmedQ.Attach(s_confirmedRenderQueue.Get());
         if (confirmedQ)
         {
             ID3D12Device* qDev = nullptr;
@@ -562,19 +564,12 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                 device->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&devId1));
                 qDev->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&devId2));
                 if (devId1 && devId2 && devId1 == devId2)
-                {
-                    q = confirmedQ;
-                }
+                    q = confirmedQ.Get();
                 if (devId1)
                     devId1->Release();
                 if (devId2)
                     devId2->Release();
                 qDev->Release();
-            }
-            if (!q)
-            {
-                confirmedQ->Release();
-                confirmedQ = nullptr;
             }
         }
     }
@@ -583,11 +578,15 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         // Target list not yet observed on any execution queue.
         // Register cmd as awaiting observation, and bypass NR this frame (original Color to SR).
         s_awaitingTracker.Add(cmd);
-        if (!submissionHookReady)
         {
-            auto* fallback = reinterpret_cast<ID3D12CommandQueue*>(State::Instance().currentCommandQueue);
-            if (fallback)
-                InstallSubmissionHook(device, fallback);
+            // Startup or OpenRR may already be installing the hook. Never wait on this bypassed frame.
+            std::unique_lock initGuard(initMutex, std::try_to_lock);
+            if (initGuard && !submissionHookReady)
+            {
+                auto* fallback = reinterpret_cast<ID3D12CommandQueue*>(State::Instance().currentCommandQueue);
+                if (fallback)
+                    InstallSubmissionHook(device, fallback);
+            }
         }
         device->Release();
         static bool s_loggedWait = false;
@@ -605,8 +604,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (!b && !(b = StartBackend(device, q, active)))
     {
         device->Release();
-        if (confirmedQ)
-            confirmedQ->Release();
         return true;
     }
     // The backend and its runtime session belong to the device they were built on. A frame recorded on another
@@ -631,17 +628,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                          static_cast<uint32_t>(adapter.LowPart), reinterpret_cast<void*>(backendDevice));
             }
             device->Release();
-            if (confirmedQ)
-                confirmedQ->Release();
             return true;
         }
     }
     device->Release();
-    if (confirmedQ)
-    {
-        confirmedQ->Release();
-        confirmedQ = nullptr;
-    }
     // The hook observes this list when the current frame is submitted and then
     // binds the actual queue before waking Vulkan. Engines that rotate command-list
     // objects may never submit the same object twice, so do not require a prior

@@ -9,8 +9,9 @@ if ($errList.Count) { throw $errList[0] }
 # Exercise the actual x86 migration functions without starting the interactive installer.
 foreach ($fn in $ast.FindAll({param($n)
     $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-    $n.Name -in @('MotorSec', 'IniOku', 'IniYaz', 'AktifDosya', 'Sha256', 'Kopyala')
+    $n.Name -in @('MotorSec', 'IniOku', 'IniYaz', 'AktifDosya', 'Sha256', 'Kopyala', 'DosyaYaz', 'NvDosyaBizim', 'Yazilabilir', 'GeriAl', 'Yaz')
 }, $true)) { . ([scriptblock]::Create($fn.Extent.Text)) }
+$geriAl = [Collections.Stack]::new()
 $Motor = 'koru'
 $exe = (Get-Process -Id $PID).Path
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('nr-migration-' + [guid]::NewGuid().ToString('N'))
@@ -63,6 +64,58 @@ try {
         Write-Host "PASS migration $old -> $expected"
     }
 
+    # Force a partial x64 update to fail *after* replacing the runtime and INI creation.
+    $partial = Join-Path $temp 'partial'
+    Put 'partial/MochizukiNrRuntime.dll' 'previous runtime'
+    Put 'partial/dlssnr-amd/dlssnr.bin/block' 'cannot replace directory'
+    $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $setup -Root $inputDir -GameDir $partial -NonInteractive -NoPause
+    if ($LASTEXITCODE -eq 0 -or [IO.File]::ReadAllText((Join-Path $partial 'MochizukiNrRuntime.dll')) -ne 'previous runtime' -or
+        [IO.File]::Exists((Join-Path $partial 'OptiScaler.ini')) -or [IO.File]::Exists((Join-Path $partial 'dxgi.dll'))) {
+        throw "x64 rollback failure: $output"
+    }
+    Write-Host 'PASS x64 rollback of a partial update'
+
+    # Staging cannot replace a working DLL if its hash mismatches or the writer throws.
+    Put 'checks/nvngx_dlssg.dll' 'copied by installer'
+    $dll = Join-Path $temp 'checks/nvngx_dlssg.dll'
+    $known = @{ 'nvngx_dlssg.dll' = Sha256 $dll }
+    if (!(NvDosyaBizim $dll 'nvngx_dlssg.dll' $known)) { throw 'owned DLL rejected' }
+    Put 'checks/nvngx_dlssg.dll' 'replacement from game'
+    if ((NvDosyaBizim $dll 'nvngx_dlssg.dll' $known) -or (NvDosyaBizim $dll 'nvngx_dlssg.dll' @{})) {
+        throw 'changed or untracked DLL accepted'
+    }
+    foreach ($mode in 'partial', 'hash') {
+        $failed = $false
+        try {
+            DosyaYaz $dll {
+                param($p)
+                [IO.File]::WriteAllText($p, 'partial')
+                if ($mode -eq 'partial') { throw 'interrupted' }
+            } $known['nvngx_dlssg.dll']
+        } catch { $failed = $true }
+        if (!$failed -or [IO.File]::ReadAllText($dll) -ne 'replacement from game' -or
+            @(Get-ChildItem -LiteralPath (Split-Path -Parent $dll) -File).Count -ne 1) { throw "staging failed: $mode" }
+    }
+    Write-Host 'PASS changed NVIDIA file, incomplete copy and hash mismatch'
+
+    # The Windows open handle permits hashing, but denies deletion/replacement.
+    if ($env:OS -eq 'Windows_NT') {
+        $remove64 = Join-Path $root 'tools/uninstall-amd-presr.ps1'
+        $runtime = Join-Path $game 'MochizukiNrRuntime.dll'
+        $primary = Join-Path $game 'amd-presr-install.txt'
+        $manifest = Join-Path $game 'Mochizuki-install.sha256'
+        $held = [IO.File]::OpenRead($runtime)
+        try {
+            $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $remove64 -GameDir $game -NonInteractive -NoPause
+            if ($LASTEXITCODE -eq 0 -or ![IO.File]::Exists($primary) -or ![IO.File]::Exists($manifest) -or
+                ![IO.File]::Exists($runtime)) { throw "lost retry records: $output" }
+        } finally { $held.Dispose() }
+        $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $remove64 -GameDir $game -NonInteractive -NoPause
+        if ($LASTEXITCODE -ne 0 -or [IO.File]::Exists($primary) -or [IO.File]::Exists($manifest) -or
+            [IO.File]::Exists($runtime) -or ![IO.File]::Exists($ini)) { throw "retry failed: $output" }
+        Write-Host 'PASS x64 locked file, retry and user INI preservation'
+    }
+
     # Exercise the x86 copy and removal scripts with tiny stand-ins. One backup
     # contains both a user file and a replaced mod file; only the former returns.
     $oyun = Join-Path $temp 'upgrade'
@@ -75,6 +128,20 @@ try {
     Put 'upgrade/d3d9.dll' 'old mod'
     Put 'upgrade/dxgi.dll' 'before mod'
     Put 'upgrade/opengl32.dll' 'other mod'
+    # Simulate a later proxy failure. The previous mod and user files must survive.
+    Kopyala (Join-Path $inputDir 'OptiScaler.dll') 'd3d9.dll'
+    Kopyala (Join-Path $inputDir 'OptiScaler.dll') 'dxgi.dll'
+    Kopyala (Join-Path $inputDir 'OptiScaler.dll') 'new.dll'
+    GeriAl
+    if ([IO.File]::ReadAllText((Join-Path $oyun 'd3d9.dll')) -ne 'old mod' -or
+        [IO.File]::ReadAllText((Join-Path $oyun 'dxgi.dll')) -ne 'before mod' -or
+        [IO.File]::Exists((Join-Path $oyun 'new.dll'))) { throw 'x86 rollback failed' }
+    $kurulanlar.Clear()
+    $guncellemeler.Clear()
+    $ozetler.Clear()
+    $yedekAdi = 'Lemmylevni-yedek-20261216-011001-002'
+    $yedek = Join-Path $oyun $yedekAdi
+    Write-Host 'PASS x86 rollback of a partial update'
     foreach ($dll in 'd3d9.dll','dxgi.dll','opengl32.dll') {
         Kopyala (Join-Path $inputDir 'OptiScaler.dll') $dll
     }

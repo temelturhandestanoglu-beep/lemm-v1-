@@ -61,7 +61,8 @@ def harness():
 ''' + src[end:]
     state = 'const auto resultState = '
     assert src.count(state) == 1
-    return src.replace(state, state + 'surface ? readState : ')
+    defines = '#define LEMMY_GUARD_DXBC 1\n#define LEMMY_VERIFY_GUARD_DXBC 1\n'
+    return defines + src.replace(state, state + 'surface ? readState : ')
 
 
 def pair(mode, reverse):
@@ -206,6 +207,8 @@ def check_hud_history(tmp, exe):
 if __name__ == '__main__':
     with TemporaryDirectory() as folder:
         temp = Path(folder)
+        subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+                        warp.ROOT / 'tools/gen_nr_guard.ps1', '-OutputDirectory', temp], check=True, timeout=90)
         (temp / 'tests').mkdir()
         (temp / 'tests/goruntu_koruma_warp.cpp').write_text(harness(), encoding='utf-8')
         with patch.object(warp, 'ROOT', temp):  # Compile the adapted harness against the product header.
@@ -215,3 +218,7 @@ if __name__ == '__main__':
         for flag in (FP16, SDR):
             check_helmet(temp, runner, flag)
         check_hud_history(temp, runner)
+        # Exercise the fifth variant (LEMMY_SCENE_SDR) on the same 8-bit input.
+        subprocess.run([runner, temp, '40', '25', '2', '0', '0', '0', '0', str(SDR | warp.BLACK)],
+                       cwd=temp, check=True, timeout=180)
+        print('PASS embedded guard bytecode matches D3DCompile for all five variants', flush=True)

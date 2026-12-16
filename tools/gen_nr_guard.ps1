@@ -1,0 +1,89 @@
+# Build the image guard with the same D3DCompiler as the standalone WARP reference.
+# Only the Windows build needs these inputs. No generated files belong beside the game.
+param([Parameter(Mandatory = $true)][string]$OutputDirectory)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$source = Join-Path $PSScriptRoot '../OptiScaler/dlssnr/amd/GoruntuKoruma.h'
+$text = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
+$literal = [regex]::Matches($text, '(?s)inline constexpr char GoruntuKorumaShader\[\] = R"\((.*?)\)";')
+if ($literal.Count -ne 1) { throw 'Expected one GoruntuKorumaShader literal.' }
+# sizeof(GoruntuKorumaShader) includes the trailing zero.
+$bytes = [Text.Encoding]::UTF8.GetBytes($literal[0].Groups[1].Value + [char]0)
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class NrGuardCompiler
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    struct Macro { public string Name, Value; }
+
+    [DllImport("d3dcompiler_47.dll", ExactSpelling = true, CharSet = CharSet.Ansi)]
+    static extern int D3DCompile(byte[] source, UIntPtr length, string name, [In] Macro[] defines,
+        IntPtr include, string entry, string target, uint flags1, uint flags2, out IntPtr code, out IntPtr error);
+
+    // The two ID3DBlob methods follow IUnknown in the vtable.
+    delegate IntPtr BufferPointer(IntPtr self);
+    delegate UIntPtr BufferSize(IntPtr self);
+    static Delegate Method(IntPtr blob, int index, Type type)
+    {
+        var address = Marshal.ReadIntPtr(Marshal.ReadIntPtr(blob), index * IntPtr.Size);
+        return Marshal.GetDelegateForFunctionPointer(address, type);
+    }
+    static IntPtr Pointer(IntPtr blob) { return ((BufferPointer)Method(blob, 3, typeof(BufferPointer)))(blob); }
+
+    public static byte[] Compile(byte[] source, string entry, string name, bool scene)
+    {
+        var macros = new Macro[] { new Macro { Name = "LEMMY_SCENE_SDR", Value = "1" }, new Macro() };
+        IntPtr code, error;
+        int hr = D3DCompile(source, new UIntPtr((uint)source.Length), name, scene ? macros : null,
+                            IntPtr.Zero, entry, "cs_5_0", 0, 0, out code, out error);
+        try
+        {
+            if (hr < 0)
+                throw new Exception(name + ": " + (error == IntPtr.Zero ? hr.ToString() : Marshal.PtrToStringAnsi(Pointer(error))));
+            int size = checked((int)((BufferSize)Method(code, 4, typeof(BufferSize)))(code).ToUInt64());
+            var bytes = new byte[size];
+            Marshal.Copy(Pointer(code), bytes, 0, size);
+            return bytes;
+        }
+        finally
+        {
+            if (error != IntPtr.Zero) Marshal.Release(error);
+            if (code != IntPtr.Zero) Marshal.Release(code);
+        }
+    }
+}
+'@
+
+$header = [Text.StringBuilder]::new()
+[void]$header.AppendLine('#pragma once')
+[void]$header.AppendLine('namespace LemmyGuardDxbc {')
+foreach ($variant in 'Surface', 'Blocks', 'Share', 'Apply', 'Scene') {
+    $scene = $variant -eq 'Scene'
+    $entry = if ($scene) { 'Apply' } else { $variant }
+    $name = switch ($variant) {
+        'Surface' { 'Lemmylevni NR bright edge guard' }
+        'Scene'   { 'Lemmylevni image guard: scene SDR' }
+        default   { 'Lemmylevni image guard: ' + $entry.ToLowerInvariant() }
+    }
+    $code = [NrGuardCompiler]::Compile($bytes, $entry, $name, $scene)
+    if ($code.Length -lt 32 -or [Text.Encoding]::ASCII.GetString($code, 0, 4) -cne 'DXBC') {
+        throw "Invalid shader $variant"
+    }
+    [void]$header.AppendLine("inline constexpr unsigned char $variant[] = {")
+    for ($i = 0; $i -lt $code.Length; $i += 32) {
+        $end = [Math]::Min($i + 31, $code.Length - 1)
+        [void]$header.AppendLine(($code[$i..$end] -join ',') + ',')
+    }
+    [void]$header.AppendLine('};')
+    Write-Host "NR guard $variant $($code.Length) bytes"
+}
+[void]$header.AppendLine('}')
+$dir = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($OutputDirectory))
+$file = Join-Path $dir.FullName 'LemmyGuardDxbc.h'
+if (!(Test-Path -LiteralPath $file) -or [IO.File]::ReadAllText($file) -cne $header.ToString()) {
+    [IO.File]::WriteAllText($file, $header.ToString(), [Text.Encoding]::ASCII)
+}

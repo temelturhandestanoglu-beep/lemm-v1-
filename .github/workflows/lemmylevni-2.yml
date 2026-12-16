@@ -43,6 +43,9 @@ jobs:
         run: |
           python3 -B tests/lemmylevni2/case218.py
           python3 -B tests/lemmylevni2/nr_fence.py
+          python3 -B tests/lemmylevni2/queue_init.py
+          python3 -B tests/lemmylevni2/bridge_rebuild.py
+          python3 -B tests/lemmylevni2/guard_pool.py
           python3 -B tests/lemmylevni2/nr_menu218.py
           python3 -B tests/lemmylevni2/menu_pages.py
       - name: XeSS heap, D3D12 view lifetime and queue submission (2.1.9)
@@ -61,9 +64,12 @@ jobs:
           f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
           grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
           grep -Ev "$f5" "$RUNNER_TEMP/all.txt" | grep -Ev '^OptiScaler/framegen/xefg/XeFG_Dx12\.(cpp|h)$' > "$RUNNER_TEMP/fg.txt"
-          # Exclude the five source files pinned to the provider-removal hashes by smooth_lock.py.
+          # The host resize block has a separate exact pin. Its frame, copy and present paths must match upstream.
+          host='tools/dx9-x86/host.cpp'
+          test "$(git rev-parse "$imp:$host")" = 22b422cbe339f647472cf4d7e9f1fa3cbe3d0809
+          test "$(git rev-parse "HEAD:$host")" = 2798a3d1fab492a296450583b603e3a154140388
           grep -vFx -f tests/lemmylevni2/provider-removal.txt "$RUNNER_TEMP/fg.txt" > "$RUNNER_TEMP/upstream-fg.txt"
-          git diff --exit-code --stat "$imp" HEAD -- $(cat "$RUNNER_TEMP/upstream-fg.txt")
+          git diff --exit-code --stat "$imp" HEAD -- $(grep -vFx "$host" "$RUNNER_TEMP/upstream-fg.txt")
           python3 -I -B tests/lemmylevni2/smooth_lock.py
           python3 -I -B tools/build-f5-smooth-shader.py
       - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi

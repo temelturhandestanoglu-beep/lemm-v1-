@@ -236,14 +236,26 @@ struct Host
         else
         {
             DXGI_SWAP_CHAIN_DESC1 desc {};
-            swap->GetDesc1(&desc);
-            if (desc.Width != request.width || desc.Height != request.height)
+            if (FAILED(swap->GetDesc1(&desc)))
             {
-                const HRESULT hr =
-                    swap->ResizeBuffers(0, request.width, request.height, DXGI_FORMAT_UNKNOWN, desc.Flags);
+                Log("Cannot read the host swap chain description");
+                return Result::Failed;
+            }
+            // A new DXGI generation can change pixel format on the same window at the same resolution.
+            const auto format = static_cast<DXGI_FORMAT>(request.format);
+            if (desc.Width != request.width || desc.Height != request.height || desc.Format != format)
+            {
+                const auto next = desc.Format == format ? DXGI_FORMAT_UNKNOWN : format;
+                const HRESULT hr = swap->ResizeBuffers(0, request.width, request.height, next, desc.Flags);
                 if (FAILED(hr))
                 {
                     Log("ResizeBuffers failed %08lX", hr);
+                    return Result::Failed;
+                }
+                if (FAILED(swap->GetDesc1(&desc)) || desc.Width != request.width || desc.Height != request.height ||
+                    desc.Format != format)
+                {
+                    Log("Host buffer does not match the new frame after resize");
                     return Result::Failed;
                 }
             }

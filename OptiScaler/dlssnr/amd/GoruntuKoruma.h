@@ -13,6 +13,9 @@
 // 3. Dither: before the compose rounds to the backbuffer's 8 or 10 bits, +-0.5 step of interleaved gradient noise,
 //    so NR's smooth gradients do not band.
 #include "AmdPreSr.h"
+#ifdef LEMMY_GUARD_DXBC
+#include "LemmyGuardDxbc.h"
+#endif
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
@@ -398,6 +401,26 @@ class GoruntuKoruma
     }
     Microsoft::WRL::ComPtr<ID3D12PipelineState> Compile(const char* entry, const char* name, bool scene = false)
     {
+        D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+        pd.pRootSignature = root.Get();
+#ifdef LEMMY_GUARD_DXBC
+        // MSBuild embeds the five variants. Driver-specific pipeline creation still runs on the game device.
+        auto use = [&](const auto& code) { pd.CS = { code, sizeof(code) }; };
+        if (scene)
+            use(LemmyGuardDxbc::Scene);
+        else if (std::strcmp(entry, "Apply") == 0)
+            use(LemmyGuardDxbc::Apply);
+        else if (std::strcmp(entry, "Surface") == 0)
+            use(LemmyGuardDxbc::Surface);
+        else if (std::strcmp(entry, "Blocks") == 0)
+            use(LemmyGuardDxbc::Blocks);
+        else if (std::strcmp(entry, "Share") == 0)
+            use(LemmyGuardDxbc::Share);
+        else
+            throw std::runtime_error(name);
+#endif
+#if !defined(LEMMY_GUARD_DXBC) || defined(LEMMY_VERIFY_GUARD_DXBC)
+        // Standalone source tests and the WARP equivalence check use the same reference compiler.
         Microsoft::WRL::ComPtr<ID3DBlob> b, e;
         const D3D_SHADER_MACRO defines[] = { { "LEMMY_SCENE_SDR", "1" }, { nullptr, nullptr } };
         const HRESULT hr = D3DCompile(GoruntuKorumaShader, sizeof(GoruntuKorumaShader), name, scene ? defines : nullptr,
@@ -405,9 +428,14 @@ class GoruntuKoruma
         if (FAILED(hr))
             throw std::runtime_error(std::string("Lemmylevni image guard shader ") + entry + ": " +
                                      (e ? static_cast<const char*>(e->GetBufferPointer()) : "error"));
-        D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
-        pd.pRootSignature = root.Get();
+#ifdef LEMMY_GUARD_DXBC
+        if (pd.CS.BytecodeLength != b->GetBufferSize() ||
+            std::memcmp(pd.CS.pShaderBytecode, b->GetBufferPointer(), b->GetBufferSize()) != 0)
+            throw std::runtime_error(std::string("Guard bytecode differs: ") + name);
+#else
         pd.CS = { b->GetBufferPointer(), b->GetBufferSize() };
+#endif
+#endif
         Microsoft::WRL::ComPtr<ID3D12PipelineState> p;
         Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&p)));
         return p;
@@ -541,10 +569,9 @@ class GoruntuKoruma
         constexpr auto fp16 = DXGI_FORMAT_R16G16B16A16_FLOAT;
         if (!surface)
             Build(true);
-        retired[set].Reset();
         if (!output || width != dst.Width || height != dst.Height)
         {
-            // Dynamic resolution often alternates between the same two allocations. Reuse in queue order.
+            // Search the expiring slot too. A cycle of kSets + 1 different sizes needs exactly that texture.
             Resource next;
             for (auto& old : retired)
                 if (old && old->GetDesc().Width == dst.Width && old->GetDesc().Height == dst.Height)
@@ -552,6 +579,7 @@ class GoruntuKoruma
                     next = std::move(old);
                     break;
                 }
+            retired[set].Reset();
             if (!next)
                 next = Make(UINT(dst.Width), dst.Height, fp16, read);
             retired[set] = std::move(output);
@@ -559,6 +587,8 @@ class GoruntuKoruma
             width = UINT(dst.Width);
             height = dst.Height;
         }
+        else
+            retired[set].Reset();
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();

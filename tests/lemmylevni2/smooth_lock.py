@@ -14,6 +14,7 @@ PROVIDER_REMOVAL = {
 }
 APPROVED = {
     **PROVIDER_REMOVAL,
+    "tools/dx9-x86/host.cpp": "2798a3d1fab492a296450583b603e3a154140388",
     "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "78837d1cfdc6f6d680dc1f13851d06fbc26e4ba1",
     "OptiScaler/framegen/xefg/XeFG_Dx12.h": "e9c8f79e2be9093851f2a2d9f8d31f46200bad74",
 
@@ -38,6 +39,18 @@ def check():
     if Path("tests/lemmylevni2/provider-removal.txt").read_text().splitlines() != list(PROVIDER_REMOVAL):
         raise SystemExit("Provider-removal scope changed")
     baseline = rows(git("show", BASE + ":" + LOCK))
+    # Only the format-aware resize block is allowed to differ. Pin both the new blob and the surrounding code.
+    host = "tools/dx9-x86/host.cpp"
+    original = subprocess.check_output(["git", "show", BASE + ":" + host])
+    current = Path(host).read_bytes().replace(b"\r\n", b"\n")
+
+    def outside_resize(buf):
+        a = buf.index(b"        else\n        {\n            DXGI_SWAP_CHAIN_DESC1 desc {};")
+        b = buf.index(b"        built = true;", a)
+        return buf[:a], buf[b:]
+
+    if outside_resize(original) != outside_resize(current):
+        raise SystemExit("Unexpected host change outside resize")
     # Only allow the reviewed insertions. Removing them must yield the original files byte for byte.
     for suffix, count in (("h", 2), ("cpp", 4)):
         path = "OptiScaler/framegen/xefg/XeFG_Dx12." + suffix
@@ -47,7 +60,7 @@ def check():
         if n != count or stripped != raw:
             raise SystemExit("Unapproved change outside HUD inserts: " + path)
     expected = [[APPROVED.get(path, blob), path] for blob, path in baseline]
-    if len(baseline) != 142 or sum(a != b for a, b in zip(baseline, expected)) != 13:
+    if len(baseline) != 142 or sum(a != b for a, b in zip(baseline, expected)) != 14:
         raise SystemExit("Unexpected protected file set")
     if rows(Path(LOCK).read_text(encoding="utf-8").splitlines()) != expected:
         raise SystemExit("Protection list does not match the approved changes")
@@ -58,7 +71,7 @@ def check():
     changed = git("diff", "--name-only", BASE, "--", *paths)
     if sorted(changed) != sorted(APPROVED):
         raise SystemExit("Unexpected protected file diff")
-    print("All 142 files pinned: 129 original, five host removals, four Smooth blobs, two view headers and two HUD insertions")
+    print("All 142 files pinned: 128 original, five provider removals, four Smooth blobs, two view headers, two HUD insertions and one host resize")
 
 
 if __name__ == "__main__":

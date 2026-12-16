@@ -62,6 +62,8 @@ inline std::mutex mutex;
 inline bool runtimeLoaded = false;
 // A context holds a mochizuki network: read by the upscaler path every frame without taking `mutex`.
 inline std::atomic<bool> holdsNetwork { false };
+// A takeover which already tried its single wait may only poll. A new Present claim cancels that retirement.
+inline std::atomic<bool> takeoverPending { false };
 inline void Check(HRESULT h)
 {
     if (FAILED(h))
@@ -971,6 +973,8 @@ struct Context
             in.frameReuseEligible = flowValid && !foveated;
             in.terminalImage = terminal && in.frameReuseEligible &&
                                Config::Instance()->MochizukiStabilizerStrength.value_or_default() <= 0.f;
+            if (takeoverPending.load(std::memory_order_relaxed))
+                takeoverPending = false;
             holdsNetwork = true;
             result = mochizuki->Record(cmd.Get(), in, settings);
             if (result)
@@ -2075,40 +2079,67 @@ inline void ReleaseDisabledPresent()
     if (!pending)
     {
         runtimeLoaded = false;
+        takeoverPending = false;
         holdsNetwork = false;
     }
 }
 // The upscaler path is about to run NR (AmdBridge Run, on the game's render thread): the mochizuki network NR without
-// upscaling built is freed first, so the upscaler path's own fits in the VRAM. NR without upscaling stands aside while
+// upscaling built is freed first, so the upscaler path's own fits in the VRAM.
 inline void ReleaseForUpscaler()
 {
     if (!holdsNetwork.load(std::memory_order_acquire) ||
         DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::Present)
         return;
-    Lock g;
+    std::unique_lock guard(mutex, std::defer_lock);
+    if (takeoverPending.load(std::memory_order_acquire))
+    {
+        if (!guard.try_lock())
+            return;
+    }
+    else
+        guard.lock();
+    if (!holdsNetwork || DlssNr::AmdBridge::Exiting() || State::Instance().isShuttingDown ||
+        DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::Present)
+        return;
+
+    const bool retry = takeoverPending.load(std::memory_order_relaxed);
     const auto start = GetTickCount64();
-    // The runtime stays loaded for the upscaler path's backend and the next build here.
-    HMODULE pinned = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"MochizukiNrRuntime.dll", &pinned);
-    std::vector<Context*> all = contexts;
-    all.push_back(context);
-    if (bridge11)
-        all.push_back(bridge11->engine);
-    std::sort(all.begin(), all.end());
-    all.erase(std::unique(all.begin(), all.end()), all.end());
+    // Keep the module mapped for a build which can outlive the network. During a retry do no
+    // loader work while the fence is outstanding, and never treat device removal as completion.
     bool kept = false;
-    for (auto c : all)
-        if (c && c->mochizuki && !c->ReleaseNetwork())
+    auto retire = [&](Context* c)
+    {
+        if (!c || !c->mochizuki)
+            return;
+        if ((c->stopped && !c->timedOut) ||
+            (retry && !Dx12Retirement::FrameComplete(c->fence->GetCompletedValue(), c->serial)))
+        {
             kept = true;
-    // Tried once per takeover: a frame that did not finish would make every upscaler frame wait for it. A kept
-    // network serves NR without upscaling again once the upscaler goes.
-    holdsNetwork = false;
+            return;
+        }
+        HMODULE pinned = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"MochizukiNrRuntime.dll", &pinned) ||
+            !c->ReleaseNetwork(!retry))
+            kept = true;
+    };
+    // The current context can also occur in the per-device list. Visit each owner only once.
+    for (auto* c : contexts)
+        retire(c);
+    if (context && std::find(contexts.begin(), contexts.end(), context) == contexts.end())
+        retire(context);
+    if (bridge11 && bridge11->engine != context &&
+        std::find(contexts.begin(), contexts.end(), bridge11->engine) == contexts.end())
+        retire(bridge11->engine);
+    if (retry && kept)
+        return;
+    takeoverPending = kept;
     if (!kept)
+    {
         runtimeLoaded = false;
-    LOG_INFO("NR without upscaling: the upscaler took NR over; {} ({} ms)",
-             kept ? "its mochizuki network is kept, the GPU has not finished its last frame"
-                  : "its mochizuki network was released",
-             GetTickCount64() - start);
+        holdsNetwork = false;
+    }
+    LOG_INFO("NR without upscaling: upscaler takeover {} ({} ms)",
+             kept ? "deferred" : (retry ? "completed after deferral" : "completed"), GetTickCount64() - start);
 }
 // The motion and depth last handed to XeFG, which keeps plain pointers to them and may still read them on its own
 // queue: a resize of XeFG's swapchain holds them until it returns.

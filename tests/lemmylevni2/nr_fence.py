@@ -14,9 +14,13 @@ done = cut((root / 'upscalers/Dx12Retirement.h').read_text(encoding='utf-8'),
 present = (root / 'dlssnr/amd/PresentExperimental.h').read_text(encoding='utf-8')
 wait = cut(present, '    bool WaitForFrame(', '    Context(ID3D12Device* d, ID3D12CommandQueue* q)')
 retire = cut(present, 'inline void ReleaseDisabledPresent()', 'inline void ReleaseForUpscaler()')
-if not done or not wait or not retire:
+takeover = cut(present, 'inline void ReleaseForUpscaler()', '// The motion and depth last handed to XeFG')
+claim = cut(present, '            if (takeoverPending.load(', '            result = mochizuki->Record(') or cut(
+    present, '            holdsNetwork = true;', '            result = mochizuki->Record(')
+if not done or not wait or not retire or not takeover or not claim:
     raise SystemExit('Missing Present wait, recovery or retirement code')
 source = r"""
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <cstdint>
@@ -91,6 +95,17 @@ struct Context {
 std::mutex mutex;
 std::vector<Context*> contexts;
 std::atomic<bool> holdsNetwork = true;
+std::atomic<bool> takeoverPending = false;
+Context* context = nullptr;
+struct Bridge { Context* engine; };
+Bridge* bridge11 = nullptr;
+struct Lock { std::lock_guard<std::mutex> work {mutex}; };
+namespace DlssNr::Backend {
+    enum class MochizukiPlace { Present, BeforeSr };
+    MochizukiPlace current = MochizukiPlace::BeforeSr;
+    MochizukiPlace MochizukiPlacementNow() { return current; }
+}
+uint64_t GetTickCount64() { return 1234; }
 bool runtimeLoaded = true, pin = true;
 using HMODULE = void*;
 constexpr int GET_MODULE_HANDLE_EX_FLAG_PIN = 1;
@@ -112,6 +127,7 @@ namespace DeferredRelease {
     template<class F> void Enqueue(F fn) { ++calls; fn(); }
 }
 @RETIRE@
+@TAKEOVER@
 int main() {
     // D3D12 device removal also wakes the event by signalling all fences to UINT64_MAX.
     Context removed; removed.onWake = UINT64_MAX; removed.check(false, 1, 1);
@@ -190,13 +206,68 @@ int main() {
                   DeferredRelease::calls != 1;
     if (pinned) std::puts("FAIL: completed timeout held disabled NR resources");
     assert(disabled.Resume());
+    // First hand-off may use the existing wait. No second wait, even for duplicate context aliases.
+    using namespace DlssNr::Backend;
+    unsigned leaked = 0, earlyDrop = 0, extraWait = 0;
+    for (unsigned i = 0; i < 30000; ++i) {
+        Context old;
+        old.budget = 4000;
+        old.timeout = true;
+        runtimeLoaded = true;
+        holdsNetwork = true;
+        takeoverPending = false;
+        Bridge bridge {&old};
+        contexts = i % 3 == 0 ? std::vector<Context*>{&old} : std::vector<Context*>{};
+        context = i % 3 == 2 ? nullptr : &old;
+        bridge11 = i % 3 == 2 ? &bridge : nullptr;
+        if (i % 5 == 0) old.completed = old.serial;
+        ReleaseForUpscaler();
+        if (i % 5 == 0) {
+            assert(!old.mochizuki && !runtimeLoaded && !holdsNetwork && !old.waited);
+            continue;
+        }
+        for (int k = 0; k < 12; ++k) ReleaseForUpscaler();
+        if (!old.mochizuki || !old.heldBack) ++earlyDrop;
+        if (old.waited != 1 || old.closed != 1) ++extraWait;
+        old.completed = old.serial;
+        switch (i % 5) {
+        case 1: break;
+        case 2:
+            old.completed = UINT64_MAX;
+            ReleaseForUpscaler();
+            if (!old.mochizuki) ++earlyDrop;
+            continue;
+        case 3:
+            current = MochizukiPlace::Present;
+            ReleaseForUpscaler();
+            if (!old.mochizuki) ++earlyDrop;
+            @CLAIM@
+            assert(!takeoverPending);
+            current = MochizukiPlace::BeforeSr;
+            break;
+        case 4:
+            pin = false;
+            ReleaseForUpscaler();
+            if (!old.mochizuki) ++earlyDrop;
+            pin = true;
+            break;
+        }
+        ReleaseForUpscaler();
+        if (old.mochizuki || old.heldBack || runtimeLoaded || holdsNetwork || takeoverPending) ++leaked;
+        if (old.waited != 1) ++extraWait;
+        ReleaseForUpscaler();
+    }
+    std::printf("30000 takeovers: retained after completion=%u, early releases=%u, extra waits=%u\n",
+                leaked, earlyDrop, extraWait);
+    if (leaked || earlyDrop || extraWait) return 1;
     return stale || repeated || pinned;
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / 'test'
     subprocess.run(CXX + ['-no-pie', '-x', 'c++', '-', '-o', str(exe)], check=True, text=True,
-                   input=source.replace('@DONE@', done).replace('@WAIT@', wait).replace('@RETIRE@', retire))
+                   input=source.replace('@DONE@', done).replace('@WAIT@', wait).replace('@RETIRE@', retire)
+                       .replace('@TAKEOVER@', takeover).replace('@CLAIM@', claim))
     subprocess.run([str(exe)], check=True, timeout=10)
 print('PASS: 9 Present fence states, same-size and missed-resize recovery, disabled NR retirement, no added waits')
 
