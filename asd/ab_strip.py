@@ -7,11 +7,11 @@ from shaders import run
 from z_select import _parts
 
 
-def strip(blobs: tuple[bytes, ...]) -> tuple[bytes, ...]:
+def strip(blobs: tuple[bytes, ...], *, scratch='ab-strip') -> tuple[bytes, ...]:
     """Preserve input order. Expose only the complete rootless containers."""
     if type(blobs) is not tuple or len(blobs) != 25:
         raise ValueError('AB strip expects the 25 trusted sample shaders')
-    folder = init_folder('ab-strip')
+    folder = init_folder(scratch)
     dxc, _ = kits()
     programs = set()
     outputs = []

@@ -20,6 +20,7 @@ import ab_source
 import ab_strip
 import ab_plan
 import phase26
+import phase27
 
 EXE = Path('z-tools/lab.exe').resolve()
 
@@ -43,7 +44,7 @@ def candidate(blobs):
         inp.unlink()
         dest.unlink(missing_ok=True)
     print('AB ROOT embedded', digest(pool[links[0][1].root]).hex(), 'alternate', digest(alternate).hex())
-    return plans(compute, links, pool, alternate), {s.data for pair in links for s in pair}
+    return plans(compute, links, pool, alternate), {s.data for pair in links for s in pair}, alternate
 
 
 def negatives(blobs):
@@ -181,7 +182,7 @@ def validate(proposals, built, refs):
 def main():
     inputs = ab_source.prepare()+ab_gsource.prepare()
     blobs = tuple(sorted((b for _,b,_ in inputs), key=lambda b:digest(b'order'+b)))
-    proposals, graphics = candidate(blobs)
+    proposals, graphics, graphics_root = candidate(blobs)
     negatives(blobs)
     built = {k:build(k, items, graphics if k=='ab-v1' else blobs) for k, items in proposals.items()}
     locked = seal(list(built))
@@ -201,6 +202,7 @@ def main():
     m = re.search(r'AB IMPLICIT created=(\d+) failed=(\d+)', report)
     require(m and sum(map(int,m.groups())) == 24 and report.count('AB IMPLICIT index=') == 24
             and not Path('ab-reference.raw').exists(), 'AB implicit probe')
+    phase27.main(EXE, inputs, graphics_root, build, associations, *refs[0])
     require(locked == seal(list(built)), 'AB seal changed')
     print('AC PASS matrix=48 partitions=6 budget=52 sealed=1 cleanup=1')
     print('AB PASS sealed=1 cleanup=1 native_replay=1 game=0 hardware=0 timing_claim=0')

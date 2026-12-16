@@ -67,17 +67,19 @@ def _fetch(opener, name, files=FILES, src=SRC):
     return raw
 
 
-def compile_stage(dxc: Path, src: Path, stage: str) -> tuple[bytes, bytes, bytes, bytes]:
+def compile_stage(dxc: Path, src: Path, stage: str, *, desktop=False) -> tuple[bytes, bytes, bytes, bytes]:
     """Return DXIL and RTS0 payloads followed by the two complete containers."""
     kind = {'ps': 0, 'vs': 1, 'cs': 5}[stage]
     blob = src.with_suffix('.bin')
     signature = src.with_suffix('.rs')
     # GenerateMipsCS.hlsli uses HLSL 2021 vector select().
-    run(dxc, ['/nologo', '/T', stage + '_6_0', '/E', 'main', '/HV', '2021', '/I', str(src.parent)], src, blob)
+    profile = '_6_2' if desktop else '_6_0'
+    defines = ['/D', '_GAMING_DESKTOP=1'] if desktop else []
+    run(dxc, ['/nologo', '/T', stage + profile, *defines, '/E', 'main', '/HV', '2021', '/I', str(src.parent)], src, blob)
     parts = chunks(blob)
     code = parts.get(b'DXIL', b'')
-    # DXIL ProgramVersion: stage in high word, SM 6.0 in low byte.
-    if len(code) < 24 or int.from_bytes(code[:4], 'little') != (kind << 16 | 0x60):
+    # DXIL ProgramVersion: stage in high word, SM 6.0 or 6.2 in low byte.
+    if len(code) < 24 or int.from_bytes(code[:4], 'little') != (kind << 16 | (0x62 if desktop else 0x60)):
         raise ValueError(f'AB unexpected {stage} DXIL: {src.name}')
     embedded = parts.get(b'RTS0')
     if not embedded:

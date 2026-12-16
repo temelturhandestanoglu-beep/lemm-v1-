@@ -26,13 +26,14 @@ class Shader:
     alpha: bool
 
 
-def inspect(blob):
+def inspect(blob, *, model=0x60):
+    require(model in (0x60,0x62), 'AB unsupported SM')
     parts = _parts(blob)
     dx, psv = (parts[k][1] for k in (b'DXIL', b'PSV0'))
     require(len(dx) >= 28, 'AB program')
     version, words, magic, _, offset, size = unpack_from('<II4sIII', dx)
     kind = version >> 16
-    require(kind in (0, 1, 5) and version & 65535 == 0x60 and words*4 == len(dx)
+    require(kind in (0, 1, 5) and version & 65535 == model and words*4 == len(dx)
             and magic == b'DXIL' and offset == 16 and 4 <= size <= len(dx)-24
             and dx[24:28] == b'BC\xc0\xde', 'AB wrong program framing')
     require(len(psv) >= 36 and psv[28] == kind and
@@ -61,11 +62,12 @@ def inspect(blob):
     return Shader(blob, root, kind, inputs, out[TARGET][3] == 15)
 
 
-def select(blobs):
+def select(blobs, *, model=0x60):
+    require(model in (0x60,0x62), 'AB unsupported SM')
     require(type(blobs) is tuple and 1 <= len(blobs) <= 96 and
             all(type(b) is bytes for b in blobs) and sum(map(len, blobs)) <= 16*1024*1024,
             'AB input budget')
-    items = [inspect(b) for b in sorted(blobs, key=digest)]
+    items = [inspect(b,model=model) for b in sorted(blobs, key=digest)]
     require(len(set(map(digest, blobs))) == len(blobs), 'AB duplicate')
     accepted = [s for s in items if s is not None]
     compute, vertex, pixel = ([s for s in accepted if s.kind == k] for k in (5, 1, 0))

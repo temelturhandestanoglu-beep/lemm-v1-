@@ -10,6 +10,8 @@
 #include "ab_alt.h"
 #include "ab_ref.h"
 #include "ac_ref.h"
+#include "ad_compute.h"
+#include "ad_ref.h"
 
 namespace {
 using Buffer = std::vector<unsigned char>;
@@ -129,6 +131,16 @@ int main(int argc, char** argv) {
     try {
         if (argc == 2 && std::string(argv[1]) == "ab-alt") {
             ab::alternate();
+            return 0;
+        }
+        if (argc == 2 && std::string(argv[1]) == "ad-convert") {
+            ad::translate();
+            return 0;
+        }
+        if (argc == 3 && std::string(argv[1]) == "ad") {
+            const std::string route = argv[2];
+            if (route.size()!=1 || route[0]<'0' || route[0]>'5') return 2;
+            ad::capture(unsigned(route[0]-'0'));
             return 0;
         }
         if (argc == 3 && std::string(argv[1]) == "ac") {

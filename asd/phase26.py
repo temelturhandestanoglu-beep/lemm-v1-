@@ -107,10 +107,11 @@ def implicit(exe, refs):
     count = len(ids(name))
     print(f'AC IMPLICIT created=24 recorded_with_baseline={count} '
           f'shared_sodb_with_baseline={len(ids(name) & ids("ab-ref0"))}')
+    require(ids(name) == ids('ab-ref0'), 'AC implicit SODB changed')
     compile_db(name, 26, True)
     data = measure(name, True)
     for target,(keys,values) in data.items():
         original, payload = refs[0][1][target]
-        require(len(keys) == 24, 'AC implicit key count')
+        require(len(keys) == 24 and (keys,values) == (original,payload), 'AC implicit contents')
         print(f'AC IMPLICIT {target} keys={len(keys & original)}/24 values={len(values & payload)}/48')
     return data

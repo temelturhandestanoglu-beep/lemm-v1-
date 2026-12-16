@@ -20,7 +20,7 @@ class Tests(unittest.TestCase):
                                   ([self.v, ab.Shader(b'v2', b'root', 1, {}, False)]+self.ps,6),
                                   ([ab.Shader(b'v3', b'other', 1, {}, False)]+self.ps,5)]:
             lookup = {s.data:s for s in shaders}
-            with self.subTest(skipped=expected), patch.object(ab,'inspect',lookup.get):
+            with self.subTest(skipped=expected), patch.object(ab,'inspect',lambda blob, **_: lookup[blob]):
                 _, pairs, missing = ab.select(tuple(lookup))
                 self.assertEqual(missing, expected)
                 self.assertEqual(len(pairs), 0 if expected else 4)
