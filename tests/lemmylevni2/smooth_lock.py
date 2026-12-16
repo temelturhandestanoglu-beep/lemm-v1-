@@ -39,6 +39,45 @@ APPROVED = {
 }
 
 
+# Restore the exact 2.1.12 code before applying all historical checks. Also pin the
+# reviewed 2.1.13 output, so neither an extra edit nor a change inside a span is accepted.
+EDITS_213 = {
+    "OptiScaler/framegen/IFGFeature_Dx12.cpp": (
+        "5b6cbf03ff8f0181c8e1304367301fc1ff647f43", "9a149f2c38cc5e4aa4da14f677e7ce7d3f5ef551",
+        [(4, 4, 4, 5), (252, 252, 253, 256)]),
+    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": (
+        "21174292fef3325554e562ba66ca1c1bd7791d7b", "89adae5a2ddfe5636699d15ed9772b548e75e19e",
+        [(2, 2, 2, 3), (472, 472, 473, 475), (1095, 1099, 1098, 1099), (1100, 1101, 1100, 1112), (1103, 1103, 1114, 1116), (1375, 1376, 1388, 1391), (1460, 1461, 1475, 1476), (1594, 1595, 1609, 1619), (1676, 1676, 1700, 1705), (1686, 1686, 1715, 1716), (1695, 1695, 1725, 1726), (1725, 1727, 1756, 1765), (2277, 2281, 2315, 2323), (2282, 2282, 2324, 2327), (2285, 2287, 2330, 2332)]),
+    "OptiScaler/framegen/xefg/XeFG_Dx12.h": (
+        "57cc87e2a896305c1132b19d06330c9877cb92c5", "e8211890fd9433fb35a501d6d0651a7d1d86eef9",
+        [(35, 35, 35, 52)]),
+    "tools/dx9-x86/host.cpp": (
+        "2798a3d1fab492a296450583b603e3a154140388", "120b461138c4e0448c8cc8143bc84eb220d91389",
+        [(18, 18, 18, 19), (295, 299, 296, 299)]),
+    "tools/dx9-x86/proxy.cpp": (
+        "113a91b387635345c1521fc67e65ec06fd635e75", "3815fa47c2aa60319f78dc879fd0d8c72b2cbbd9",
+        [(16, 16, 16, 17), (126, 126, 127, 128), (140, 140, 142, 143), (174, 176, 177, 180), (177, 182, 181, 187), (217, 220, 222, 223)]),
+    "tools/dx9-x86/proxy_dxgi.cpp": (
+        "1afb3e44f0b3bfdcdfef4ed4e05693c48908d506", "23a21116649e33e3fbbd5e2e1d13d06f549bf1f5",
+        [(17, 17, 17, 18), (268, 277, 269, 269), (280, 283, 272, 273), (303, 304, 293, 299), (323, 324, 318, 321)]),
+}
+ADDED_213 = {'tools/dx9-x86/GpuCopy213.h': '4450375cd00b9c6a70e2cecdc04299e1152b3ebb', 'OptiScaler/dlssnr/FrameEvents213.h': 'dcfc32c9c9141e4695724e63b39c33961c5f725c'}
+APPROVED.update({name: spec[1] for name, spec in EDITS_213.items()})
+
+
+def restore_212(path):
+    old, new, spans = EDITS_213[path]
+    if git("hash-object", "--", path) != [new]:
+        raise SystemExit("Unreviewed 2.1.13 blob " + path)
+    prior = subprocess.check_output(["git", "cat-file", "blob", old]).splitlines(True)
+    actual = Path(path).read_bytes().replace(b"\r\n", b"\n").splitlines(True)
+    for a, b, c, d in reversed(spans):
+        actual[c:d] = prior[a:b]
+    if actual != prior:
+        raise SystemExit("Unexpected edit outside reviewed 2.1.13 spans " + path)
+    return b"".join(actual)
+
+
 def git(*args):
     return subprocess.check_output(["git", *args]).decode().splitlines()
 
@@ -48,6 +87,13 @@ def rows(lines):
 
 
 def check():
+    recovered = {p: restore_212(p) for p in EDITS_213}
+    for p, blob in ADDED_213.items():
+        if git("hash-object", "--", p) != [blob]:
+            raise SystemExit("Changed helper " + p)
+    for p in ["OptiScaler/framegen/IFGFeature_Dx12.cpp", "tools/dx9-x86/proxy.cpp", "tools/dx9-x86/proxy_dxgi.cpp"]:
+        if recovered[p] != subprocess.check_output(["git", "show", BASE + ":" + p]):
+            raise SystemExit("Mismatch against original FG source " + p)
     if Path("tests/lemmylevni2/provider-removal.txt").read_text().splitlines() != list(PROVIDER_REMOVAL):
         raise SystemExit("Provider-removal scope changed")
     baseline = rows(git("show", BASE + ":" + LOCK))
@@ -64,7 +110,7 @@ def check():
     # Only the format-aware resize block is allowed to differ. Pin both the new blob and the surrounding code.
     host = "tools/dx9-x86/host.cpp"
     original = subprocess.check_output(["git", "show", BASE + ":" + host])
-    current = Path(host).read_bytes().replace(b"\r\n", b"\n")
+    current = recovered[host]
 
     def outside_resize(buf):
         a = buf.index(b"        else\n        {\n            DXGI_SWAP_CHAIN_DESC1 desc {};")
@@ -77,7 +123,7 @@ def check():
     for suffix, count in (("h", 2), ("cpp", 4)):
         path = "OptiScaler/framegen/xefg/XeFG_Dx12." + suffix
         raw = subprocess.check_output(["git", "show", BASE + ":" + path])
-        cooked = Path(path).read_bytes().replace(b"\r\n", b"\n")
+        cooked = recovered[path]
         blob, spans = COUNT_EDITS[suffix]
         prior = subprocess.check_output(["git", "cat-file", "blob", blob]).splitlines(True)
         restored = cooked.splitlines(True)
@@ -90,7 +136,7 @@ def check():
         if n != count or stripped != raw:
             raise SystemExit("Unapproved change outside HUD inserts: " + path)
     expected = [[APPROVED.get(path, blob), path] for blob, path in baseline]
-    if len(baseline) != 142 or sum(a != b for a, b in zip(baseline, expected)) != 14:
+    if len(baseline) != 142 or sum(a != b for a, b in zip(baseline, expected)) != 17:
         raise SystemExit("Unexpected protected file set")
     if rows(Path(LOCK).read_text(encoding="utf-8").splitlines()) != expected:
         raise SystemExit("Protection list does not match the approved changes")
@@ -101,7 +147,7 @@ def check():
     changed = git("diff", "--name-only", BASE, "--", *paths)
     if sorted(changed) != sorted(APPROVED):
         raise SystemExit("Unexpected protected file diff")
-    print("All 142 files pinned: 128 original, five provider removals, four Smooth blobs, two view headers, two XeFG HUD/count files and one host resize")
+    print("All 142 files pinned: 125 original, 17 reviewed differences; six 2.1.13 edits reversed and two new helpers pinned")
 
 
 if __name__ == "__main__":

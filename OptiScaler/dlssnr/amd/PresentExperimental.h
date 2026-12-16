@@ -1,6 +1,7 @@
 #pragma once
 #include "AmdBridge.h"
 #include <dlssnr/Performance212.h>
+#include <dlssnr/FrameEvents213.h>
 #ifndef LEMMY_GUARD_DXBC
 #include "PresentShaders212.h"
 #endif
@@ -1012,7 +1013,7 @@ struct Context
         if (record && !neuralTimer)
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());
         if (record)
-            neuralTimer->Start(cmd.Get());
+            neuralTimer->StartTagged(cmd.Get(), DlssNr::Events213::Ticket());
         ID3D12Resource* result = nullptr;
         // mochizuki: the inputs close this list, which becomes the producer, and everything after the network goes
         // into the other one, which becomes `cmd` (Compose and the stabilizer record into `cmd`).
@@ -1232,6 +1233,7 @@ struct Context
             if (auto ms = neuralTimer->ReadGpuTime(queue.Get()); ms.has_value() && ms.value() > .1)
             {
                 DlssNr::Perf212::Gpu(ms.value());
+                DlssNr::Events213::Gpu(neuralTimer->ReadTicket(), ms.value());
                 DlssNr::AmdBridge::ReportNeuralMs(static_cast<float>(ms.value()));
             }
         }
@@ -1473,6 +1475,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                    AmdPreSr::Settings s, Guides* guides = nullptr, bool neural = true, bool pipelined = false,
                    bool terminal = false)
 {
+    DlssNr::Events213::Observer sample213(neural ? 2 : 0);
     Lock g;
     if (!queue)
         return false;
@@ -1519,6 +1522,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
                            const std::filesystem::path& directory, AmdPreSr::Settings settings,
                            Guides* guides = nullptr, bool neural = true, bool pipelined = false, bool terminal = false)
 {
+    DlssNr::Events213::Observer sample213(neural ? 2 : 0);
     Lock g;
     if (guides)
         *guides = {};
@@ -1927,6 +1931,7 @@ inline Bridge11* bridge11 = nullptr;
 inline void Render11(IDXGISwapChain* sc, ID3D11Device* device, const std::filesystem::path& directory,
                      AmdPreSr::Settings settings)
 {
+    DlssNr::Events213::Observer sample213(2);
     Lock g;
     try
     {
@@ -1945,6 +1950,7 @@ inline void Render11(IDXGISwapChain* sc, ID3D11Device* device, const std::filesy
 inline bool RenderTexture11(ID3D11Texture2D* texture, ID3D11Device* device, const std::filesystem::path& directory,
                             AmdPreSr::Settings settings)
 {
+    DlssNr::Events213::Observer sample213(2);
     Lock g;
     try
     {

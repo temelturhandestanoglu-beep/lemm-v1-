@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.12
+# Lemmylevni 2.1.13
 
 ## Kurulum ve güncelleme
 
@@ -23,6 +23,15 @@
 - **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
 - **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
 - **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.13 değişiklikleri
+
+- Eski oyunlarda D3D9 kopya sorgusu yeniden kullanılır. D3D9, D3D10 ve D3D11 köprüsü aynı işi beklerken sürücüye daha az gönderim isteği iletir. Bitişik satırlar tek seferde kopyalanır.
+- XeFG, görüntü biçimi değişince eski tampon kaydına takılmaz. Aynı geçiş için yinelenen bekleme istekleri birleştirilir. 10 karelik koruma süresi aynıdır. Hareket veya derinlik verisi kesilip geri geldiğinde geçersiz geçmişin taşınması önlenir.
+- Mochizuki model hazırlığında yinelenen dosya açmaları ve büyük geçici kopyalar azaltıldı. İptal edilen işlerde GPU kaynakları kullanım bitene kadar korunur.
+- 8 bit SDR’de ince parlak kenarlar, duman önündeki parçacıklar ve hareketli ayrıntıların HUD sanılması için düzeltmeler yapıldı. 10 bit SDR denemesi yalnız testlerde. HDR işleme yolu aynı kaldı.
+- Günlükteki `LemmyFrame213` satırları uzun kare aralıklarını ve eşleştirilebilen GPU örneklerini gösterir. NR çağrı aralığı, ekranda gösterilen kare hızı veya giriş gecikmesi ölçümü değildir.
+- Gecikme ayarları, VSync, kuyruk, FPS sınırı ve kare çarpanı korunur. ASD ve oyunun shader derlemesine müdahale bu paketin dışındadır.
 
 ## 2.1.12 değişiklikleri
 

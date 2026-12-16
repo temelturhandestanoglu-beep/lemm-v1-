@@ -60,7 +60,7 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
  float y=dot(f,luma),z=dot(e,luma),lift=z-y;
  if(!(lift>(hdr?max(y*.012,1e-7):4./255.))||y<0)return e;
  float best=0,base=0,peak=0; uint axes=0;
- float gx=0,gy=0,support=0;bool onSide=false;
+ float gx=0,gy=0,support=0;bool onSide=false,flatAxis=false;
  // A softer edge needs two independent crossings AND evidence of a narrow band
  // continuing on both sides along the edge. Reuse this pass's existing samples.
  float softMax=0,softPair=0,bandError=1;
@@ -71,6 +71,7 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
   int2 r=clamp(p-d,0,int2(w-1,h-1));
   float a=dot(frame.Load(int3(q,0)).rgb,luma),b=dot(frame.Load(int3(r,0)).rgb,luma);
   float da=dot(answer.Load(int3(q,0)).rgb,luma)-a,db=dot(answer.Load(int3(r,0)).rgb,luma)-b;
+  if(k<2&&max(abs(a-y),abs(b-y))<flatTolerance)flatAxis=true;
   float gap=abs(a-b),top=max(a,b);
   // Do not remove an existing local peak, e.g. a lit hair or a title stroke.
   float reach=max(y-top,min(a,b)-y);
@@ -133,9 +134,20 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
    // Revisit only hard candidates that still look like isolated glints.
    [branch]if(hard&&support<.25*lift){
     int2 o=bias>0?p-n:p+n;
-    int2 u=clamp(o+left,0,int2(w-1,h-1)),v=clamp(o+right,0,int2(w-1,h-1));
+    // A shallow, one-pixel staircase can miss both rounded tangents. Where
+    // the short sample still matches the centre (or the normal is axial),
+    // try that one-pixel step over twice the distance, with the same two taps.
+    int2 t=int2(-3*n.y,3*n.x);
+    bool axial=flatAxis&&min(abs(gx),abs(gy))<.1*max(abs(gx),abs(gy));
+    bool farL=onSide&&abs(n.x!=0?left.x:left.y)==1&&(axial||abs(a-y)<flatTolerance);
+    bool farR=onSide&&abs(n.x!=0?right.x:right.y)==1&&(axial||abs(b-y)<flatTolerance);
+    int2 u=clamp((farL?p+t:o)+left,0,int2(w-1,h-1));
+    int2 v=clamp((farR?p-t:o)+right,0,int2(w-1,h-1));
     float du=dot(answer.Load(int3(u,0)).rgb-frame.Load(int3(u,0)).rgb,luma);
     float dv=dot(answer.Load(int3(v,0)).rgb-frame.Load(int3(v,0)).rgb,luma);
+    // Ignore an unrelated glint or a partial sample at the active boundary.
+    if(farL&&(abs(du-lift)>.25*lift||abs(n.x!=0?u.y-p.y:u.x-p.x)<6))du=0;
+    if(farR&&(abs(dv-lift)>.25*lift||abs(n.x!=0?v.y-p.y:v.x-p.x)<6))dv=0;
     support=max((u.x!=p.x||u.y!=p.y)?du:0.,(v.x!=p.x||v.y!=p.y)?dv:0.);
    }
    float spread=min(abs(a-y),abs(b-y)),mismatch=max(abs(da-lift),abs(db-lift));
@@ -249,14 +261,24 @@ float SceneMaskUpdate(float m,float edge,bool moving){
  if(edge<3.5f)return 0.f;
  return moving&&edge>=5.5f?min(m+.125f,1.f):m;
 }
+// Require support in the same direction twice. A particle circling a still fog
+// pixel can present a strong edge every frame, but at a different neighbour.
+float SceneStableEdge213(float currentEdge,float oldEdge){
+ return oldEdge>=3.5f?currentEdge:0.f;
+}
 float SceneEdge(int2 p,float3 f){
  float peak=0;
  [unroll]for(int k=0;k<4;++k){
   int2 o=k==0?int2(1,0):k==1?int2(-1,0):k==2?int2(0,1):int2(0,-1);
-  float3 n=frame.Load(int3(clamp(p+o,0,int2(w-1,h-1)),0)).rgb;
-  peak=max(peak,MaxRGB211(abs(n-f)));
+  int2 q=clamp(p+o,0,int2(w-1,h-1));
+  float edge=MaxRGB211(abs(frame.Load(int3(q,0)).rgb-f))*255.;
+  [branch]if(edge>peak&&edge>=3.5){
+   // The caller already checked that the centre was unchanged.
+   float oldEdge=MaxRGB211(abs(previous.Load(int3(q,0)).rgb-f))*255.;
+   peak=max(peak,SceneStableEdge213(edge,oldEdge));
+  }
  }
- return peak*255.;
+ return peak;
 }
 // The central 5x5 can be unchanged while motion uncovers a wider patch. Interpolate
 // the existing block change fractions to avoid a hard decision on a 16-pixel grid.
@@ -276,6 +298,11 @@ float SceneMotionKeep(float jump,float oldError,float newError,float opposition,
  float motion=smoothstep(.2f,.4f,shareChanged)*smoothstep(.15f,.45f,localActivity);
  float reverse=max(1.f-smoothstep(.25f,.75f,newError),smoothstep(.5f,2.5f,opposition));
  return 1.f-motion*reverse*smoothstep(2.25f,3.75f,jump)*smoothstep(2.25f,2.9f,oldError);
+}
+// A small moving object may not trip the camera-wide motion gate. Require both
+// strong local activity and changes on three sides just outside the still 5x5.
+float SceneMotionEvidence213(float shareChanged,float localActivity,float nearChanges){
+ return nearChanges>=3.f?max(shareChanged,.4f*smoothstep(.35f,.6f,localActivity)):shareChanged;
 }
 #endif
 groupshared float4 gF[256];groupshared float4 gA[256];
@@ -473,9 +500,19 @@ groupshared float gS[256];
     float newError=MaxRGB211(abs(e-f))*255.;
     float k=SceneHistoryWeight(jump,oldError,newError,MaxRGB211(f)*255.,hudMix,(flags&512)!=0);
     float activeShare=share.Load(int3(0,0,0));
-    [branch]if(k>0&&jump>2.25&&oldError>2.25&&activeShare>.2){
+    [branch]if(k>0&&jump>2.25&&oldError>2.25&&activeShare>0){
      float opposition=-dot(prior-f,e-f)*(255.*255.);
-     k*=SceneMotionKeep(jump,oldError,newError,opposition,SceneLocalMotion(id.xy),activeShare);
+     [branch]if(opposition>.5||newError<.75){
+      float localActivity=SceneLocalMotion(id.xy),nearChanges=0;
+      [branch]if(activeShare<.4&&localActivity>.35){
+       [unroll]for(int d=0;d<4;++d){
+        int2 o=d==0?int2(3,0):d==1?int2(-3,0):d==2?int2(0,3):int2(0,-3);
+        nearChanges+=Changed(uint2(clamp(int2(id.xy)+o,0,int2(w-1,h-1))))?1.f:0.f;
+       }
+      }
+      float evidence=SceneMotionEvidence213(activeShare,localActivity,nearChanges);
+      k*=SceneMotionKeep(jump,oldError,newError,opposition,localActivity,evidence);
+     }
     }
     e+=k*clamp(prior-e,-4./255,4./255);
    }

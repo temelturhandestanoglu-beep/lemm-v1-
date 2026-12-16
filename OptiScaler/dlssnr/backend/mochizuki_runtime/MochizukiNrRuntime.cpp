@@ -1860,6 +1860,44 @@ static std::string Sha256Hex(const std::vector<uint8_t>& bytes)
     return text;
 }
 
+// The INT4 converter has already written the candidate pack. Verify its entire contents
+// incrementally before promoting it, without a second model-sized allocation on the builder.
+static std::string WeightFileHash(const std::filesystem::path& path)
+{
+    std::vector<uint8_t> block(64 * 1024);
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f)
+        return {};
+    BCRYPT_HASH_HANDLE hash {};
+    if (BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE, &hash, nullptr, 0, nullptr, 0, 0) != 0)
+    {
+        std::fclose(f);
+        return {};
+    }
+    bool any = false, ok = true;
+    while (const size_t bytes = std::fread(block.data(), 1, block.size(), f))
+    {
+        any = true;
+        if (BCryptHashData(hash, block.data(), ULONG(bytes), 0) != 0)
+        {
+            ok = false;
+            break;
+        }
+    }
+    ok = ok && any && std::feof(f) && !std::ferror(f);
+    if (std::fclose(f) != 0)
+        ok = false;
+    uint8_t digest[32] {};
+    ok = ok && BCryptFinishHash(hash, digest, sizeof digest, 0) == 0;
+    BCryptDestroyHash(hash);
+    if (!ok)
+        return {};
+    char text[65] {};
+    for (int i = 0; i < 32; ++i)
+        std::snprintf(text + 2 * i, 3, "%02x", digest[i]);
+    return text;
+}
+
 // A network's own weights, the model pack with a difference file XORed in (upstream's experimental_weights.py, its
 // install.ps1 New-ExperimentalWeights): each entry of the difference XOR the pack's entry of that name, or, for a name
 // the pack does not have ("performance/<name>"), XOR the pack's <name> as it was, added after the pack's own entries.
@@ -2047,13 +2085,15 @@ static bool MakeInt4Weights(const char* what, const std::filesystem::path& pack,
     std::string why;
     if (nr::make_int4_weights(pack, tables, tmp, &why, smallFp8, sink))
     {
-        const std::vector<uint8_t> made = ReadWhole(tmp), wanted = ReadWhole(hash);
-        const std::string hex = made.empty() ? std::string() : Sha256Hex(made);
+        const std::vector<uint8_t> wanted = ReadWhole(hash);
+        const std::string hex = WeightFileHash(tmp);
         if (hex.empty())
             why = "could not read them back";
         else if (wanted.size() < 64 || hex.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))
             why = "SHA-256 " + hex + ", not the one in " + hash.parent_path().filename().string();
     }
+    else if (why.empty())
+        why = "the INT4 conversion failed";
     if (why.empty())
     {
         fs::rename(tmp, out, ec);
@@ -2124,13 +2164,15 @@ static bool MakeOptimizedWeights(bool& int4)
     std::string why;
     if (nr::make_int4_weights(pack, data / L"int4-ultra", tmp, &why))
     {
-        const std::vector<uint8_t> made = ReadWhole(tmp), wanted = ReadWhole(oroot / L"dlssnr-optimized-int4.sha256");
-        const std::string hash = made.empty() ? std::string() : Sha256Hex(made);
+        const std::vector<uint8_t> wanted = ReadWhole(oroot / L"dlssnr-optimized-int4.sha256");
+        const std::string hash = WeightFileHash(tmp);
         if (hash.empty())
             why = "could not read them back";
         else if (wanted.size() < 64 || hash.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))
             why = "SHA-256 " + hash + ", not the one in aco\\optimized";
     }
+    else if (why.empty())
+        why = "the INT4 conversion failed";
     if (why.empty())
     {
         fs::rename(tmp, out, ec);
@@ -2614,8 +2656,15 @@ struct Session
     // buries them in the graveyard (D3D12 references only) instead of freeing them.
     bool orphaned = false;
     uint64_t orphanGen = 0;
-    std::vector<ID3D12Resource*> graveyard;
-    uint64_t graveyardGen = 0; // the newest orphaned job whose buffers are in it
+    // Render-thread only. Keep one generation per geometry: a more recent cancellation cannot
+    // extend an older copy's lifetime once the latter has proof of completion. No auto-release
+    // on device loss: the GPU can still own these references (see ~Session).
+    struct OrphanCopies
+    {
+        uint64_t generation;
+        std::array<ID3D12Resource*, 7> resources;
+    };
+    std::vector<OrphanCopies> graveyard;
     // The frame's buffers from before the frame changed (RetireGeometry), render thread only. They go once the Vulkan
     // side has finished the last frame handed to it (fromVk at `finished`) and the one producer queue has signalled
     // the next frame's produced value (toVk at `nextProduced`), which it does only after running what it had of the
@@ -2742,6 +2791,14 @@ struct Session
     void Drain()
     {
         const auto startTime = MemoryTiming::Clock::now();
+        // A concurrent Retire after the drain starts cannot prove that this drain covers it.
+        // If the host is retiring now, leave those references for a later drain.
+        uint64_t retiredBeforeDrain = 0;
+        {
+            std::unique_lock lock(jobMutex, std::try_to_lock);
+            if (lock)
+                retiredBeforeDrain = retiredGen;
+        }
         Queues queues;
         if (const HRESULT hr = DrainGameQueues(queues); FAILED(hr))
         {
@@ -2772,26 +2829,34 @@ struct Session
         }
         // A job retired after the orphaned one means the game has run its lists past it; this drain then saw the
         // orphaned list's copies finish, if the game ran it at all.
-        std::vector<ID3D12Resource*> released;
+        if (retiredBeforeDrain)
         {
-            std::lock_guard lock(jobMutex);
-            if (orphaned && retiredGen > orphanGen)
-                orphaned = false;
-            if (!graveyard.empty() && retiredGen > graveyardGen)
-                released.swap(graveyard);
+            {
+                std::lock_guard lock(jobMutex);
+                if (orphaned && retiredBeforeDrain > orphanGen)
+                    orphaned = false;
+            }
+            FreeGraveyard(retiredBeforeDrain);
         }
-        for (ID3D12Resource* r : released)
-            r->Release();
         // Both sides idle: every retired set of the frame's buffers can go too.
         FreeBuried(true);
         drainTiming.End("drain", startTime);
     }
 
-    void FreeGraveyard()
+    // Only after a successful drain. A normal drain requires a newer retired job. Shutdown
+    // has no future lists and releases everything after both queues are known idle.
+    void FreeGraveyard(uint64_t before = UINT64_MAX)
     {
-        for (ID3D12Resource* r : graveyard)
-            r->Release();
-        graveyard.clear();
+        const auto gone = [before](const OrphanCopies& copies)
+        {
+            if (copies.generation >= before)
+                return false;
+            for (ID3D12Resource* r : copies.resources)
+                if (r)
+                    r->Release();
+            return true;
+        };
+        graveyard.erase(std::remove_if(graveyard.begin(), graveyard.end(), gone), graveyard.end());
     }
 
     // The retired sets of the frame's buffers the GPU is past (Buried); all of them when `all` (both sides idle).
@@ -2809,9 +2874,14 @@ struct Session
             if (!lock || producers.size() > 1)
                 return;
             produced = toVk.fence->GetCompletedValue();
+            // nextProduced increases with the producer timeline. No set can be ready before the
+            // oldest one reaches it. A removed device returns UINT64_MAX, not a completion.
+            if (produced == UINT64_MAX || produced < buried.front().nextProduced || deviceLost)
+                return;
             // fromVk read through Vulkan: the same value, and it also tells a validation layer that the submits which
             // signalled it are done (it cannot see the D3D12 fence read).
-            if (vkGetSemaphoreCounterValue(vk.device, fromVk.semaphore, &finished) != VK_SUCCESS)
+            if (vkGetSemaphoreCounterValue(vk.device, fromVk.semaphore, &finished) != VK_SUCCESS ||
+                finished == UINT64_MAX || deviceLost)
                 return;
         }
         auto gone = [&](Buried& b)
@@ -3290,13 +3360,14 @@ struct Session
         std::lock_guard lock(jobMutex);
         if (!orphaned)
             return;
-        for (ID3D12Resource* r : { input.resource, motionBuffer.resource, output.resource, result })
+        // RecordInputs may have copied depth, and RecordOutputs may also reference the
+        // first-pass pair. Allocate before AddRef, so an allocation failure leaves no partial hold.
+        graveyard.push_back({ orphanGen,
+                              { input.resource, motionBuffer.resource, depthBuffer.resource, output.resource, result,
+                                firstOutput.resource, firstResult } });
+        for (ID3D12Resource* r : graveyard.back().resources)
             if (r)
-            {
                 r->AddRef();
-                graveyard.push_back(r);
-            }
-        graveyardGen = orphanGen;
         orphaned = false;
     }
 
@@ -5566,7 +5637,8 @@ struct Session
         reuseSlots.reset();
         built.reset();
         retired.clear();
-        ReleaseGeometry();
+        // Already drained. Do not allocate an orphan entry just to destroy it immediately.
+        TakeBuffers().Release(vk.device);
         FreeBuried(true);
         for (std::unique_ptr<FrameBuffers>* b : { &builtBuffers, &prepared })
             if (*b)
@@ -6048,7 +6120,9 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 // value * scale = pixels of the motion extent; the network reads previous uv = uv + mv.
                 next.motionScaleX = info->motion_scale_x / float(motionW);
                 next.motionScaleY = info->motion_scale_y / float(motionH);
-                if (g.depthFormat != DXGI_FORMAT_UNKNOWN)
+                // A frame may keep the previous depth buffers without providing a depth field
+                // in its ABI. Only the validated current pointer authorises reading depth_state.
+                if (depth)
                 {
                     next.depth = depth;
                     next.depthState = static_cast<D3D12_RESOURCE_STATES>(info->depth_state);
@@ -6219,7 +6293,10 @@ int32_t CancelUnsubmitted(void* context, void* job)
         std::lock_guard lock(s->jobMutex);
         if (job != JobHandle(s->jobGen))
             return MZ_NR_OK;
-        if (s->job.state == MZ_NR_JOB_PRODUCER_SUBMITTED || s->job.state == MZ_NR_JOB_CONSUMER_COMPLETE)
+        // Outputs may also be recorded after EnqueueNetwork. RecordOutputs leaves that job
+        // NR_COMPLETE and its consumer can still be submitted after cancellation.
+        if (s->job.state == MZ_NR_JOB_PRODUCER_SUBMITTED || s->job.state == MZ_NR_JOB_CONSUMER_COMPLETE ||
+            s->job.state == MZ_NR_JOB_NR_COMPLETE)
         {
             s->orphaned = true;
             s->orphanGen = s->jobGen;

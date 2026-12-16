@@ -15,6 +15,7 @@ constexpr wchar_t LogName[] = L"dxgi-x86.log", Section[] = L"DxgiX86", SurfaceNa
                   PipePrefix[] = L"\\\\.\\pipe\\opti-dxgi-x86-";
 }
 #include "bridge.h"
+#include "GpuCopy213.h"
 
 namespace
 {
@@ -266,21 +267,10 @@ struct Dxgi
             return SUCCEEDED(owner.As(&d3d10)) && Make10(w, h, cpu);
         }
 
-        // The copy into the shared texture done on the GPU, before the host reads it.
-        template <class Done> static bool Wait(Done done)
-        {
-            const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
-            HRESULT hr = S_FALSE;
-            while ((hr = done()) == S_FALSE && GetTickCount64() < deadline)
-                YieldProcessor();
-            return hr == S_OK;
-        }
         void Store(const void* from, UINT pitch)
         {
             const UINT row = width * 4;
-            for (UINT y = 0; y < height; ++y)
-                std::memcpy(static_cast<BYTE*>(view) + size_t(y) * row,
-                            static_cast<const BYTE*>(from) + size_t(y) * pitch, row);
+            CopyPackedRows(view, from, row, height, pitch);
         }
 
         // DXGI presents the whole back buffer: there are no rectangles.
@@ -301,7 +291,12 @@ struct Dxgi
                 if (shared)
                 {
                     context->End(done11.Get());
-                    return Wait([&] { return context->GetData(done11.Get(), nullptr, 0, 0); });
+                    return WaitForCopy(
+                               [&](bool flush)
+                               {
+                                   return context->GetData(done11.Get(), nullptr, 0,
+                                                           flush ? 0 : D3D11_ASYNC_GETDATA_DONOTFLUSH);
+                               }) == S_OK;
                 }
                 context->CopyResource(readback11.Get(), texture11.Get());
                 D3D11_MAPPED_SUBRESOURCE from {};
@@ -321,7 +316,9 @@ struct Dxgi
             if (shared)
             {
                 done10->End();
-                return Wait([&] { return done10->GetData(nullptr, 0, 0); });
+                return WaitForCopy(
+                           [&](bool flush)
+                           { return done10->GetData(nullptr, 0, flush ? 0 : D3D10_ASYNC_GETDATA_DONOTFLUSH); }) == S_OK;
             }
             d3d10->CopyResource(readback10.Get(), texture10.Get());
             D3D10_MAPPED_TEXTURE2D from {};

@@ -33,6 +33,23 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool _infiniteDepth = false;
     std::optional<bool> _haveHudless = std::nullopt;
     bool _uiComposition = false;
+
+    // XeFG continuity. Slots may receive late resources from different threads.
+    // Only clear the old observations when the swapchain is new or FG has stopped.
+    struct HudlessFormats
+    {
+        std::atomic<DXGI_FORMAT> slots[BUFFER_COUNT] {};
+        std::atomic<bool> blocked { false };
+
+        void Clear()
+        {
+            for (auto& format : slots)
+                format.store(DXGI_FORMAT_UNKNOWN, std::memory_order_relaxed);
+            blocked.store(false, std::memory_order_release);
+        }
+    } _hudlessFormats;
+    UINT64 _guideMisses = 0; // Present thread only, counts incomplete dispatches, not elapsed frames.
+
     // LEMMY_HUD213_BEGIN
     std::shared_ptr<LemmyHud213::Layer> _hud213;
     bool RecordOpaqueHud(int index, UINT64 version);

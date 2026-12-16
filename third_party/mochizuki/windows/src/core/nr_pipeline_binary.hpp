@@ -583,28 +583,37 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
     // The PAL container comes from the driver's own compile of a template SPIR-V with the same interface:
     // the first shell directory holding the name (NR_ACO_SHELL_DIR, or the product's aco/shell then the
     // native network shaders), else the Linux SPIR-V itself.
-    std::string shell_path;
+    // Lemmylevni 2.1.13. Open the selected template once, into aligned storage. Keep the
+    // original directory/alias order, size limit, full-read check and byte-for-byte key.
+    const auto name = path.substr(path.find_last_of("/\\") + 1);
+    const bool temporal = name.rfind("temporal_", 0) == 0;
+    std::vector<uint32_t> words;
+    auto readTemplate = [&](const std::string& file)
     {
-        auto name=path.substr(path.find_last_of("/\\")+1);
-        // The name itself, else the native shader that serves as its template (the bundle's alias list).
-        // A temporal pre/post block's template is looked for in a temporal\ folder first (RDNA3's shells keep them there).
-        const bool temporal=name.rfind("temporal_",0)==0;
-        for(const auto& n:{name,alias_of(name)}) {
-            if(n.empty() || !shell_path.empty())continue;
-            for(const auto& d:shell_dirs()) {
-                for(const auto& f:{temporal?d+"/temporal/"+n:std::string(),d+"/"+n}) {
-                    if(f.empty())continue;
-                    std::ifstream probe(nr::u8::path(f),std::ios::binary);
-                    if(probe) {shell_path=f;break;}
-                }
-                if(!shell_path.empty())break;
-            }
-        }
-    }
-    if(!shell_path.empty()) {
-        auto name=path.substr(path.find_last_of("/\\")+1);
-        auto shell=pal::load(shell_path);
-        pal::require(shell.size()%4==0,"invalid shell SPIR-V size");
+        std::ifstream input(nr::u8::path(file), std::ios::binary);
+        if (!input)
+            return false;
+        input.seekg(0, std::ios::end);
+        const std::streamoff size = input.tellg();
+        pal::require(size > 0 && size <= 64 * 1024 * 1024 && size % 4 == 0, "invalid shell SPIR-V size");
+        words.resize(size_t(size) / 4);
+        input.seekg(0);
+        input.read(reinterpret_cast<char*>(words.data()), std::streamsize(size));
+        pal::require(bool(input), "cannot read binary");
+        return true;
+    };
+    const auto dirs = shell_dirs();
+    auto findTemplate = [&](const std::string& candidate)
+    {
+        if (!candidate.empty())
+            for (const auto& d : dirs)
+                if ((temporal && readTemplate(d + "/temporal/" + candidate)) || readTemplate(d + "/" + candidate))
+                    return true;
+        return false;
+    };
+    if (findTemplate(name) || findTemplate(alias_of(name)))
+    {
+        const size_t shellBytes = words.size() * sizeof(uint32_t);
         const bool native = native_shell(name);
         std::string cache_file;
         if (!native)
@@ -623,7 +632,7 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
                 static const char build[] = "unstamped";
 #endif
                 uint64_t k[7] = { pal::hash(record_bytes.data(), record_bytes.size()),
-                                  pal::hash(shell.data(), shell.size()),
+                                  pal::hash(words.data(), shellBytes),
                                   identity(),
                                   push_bytes,
                                   (uint64_t(workgroup[0]) << 32) | workgroup[1],
@@ -639,10 +648,8 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
                     return VK_SUCCESS;
             }
         }
-        std::vector<uint32_t> words(shell.size() / 4);
-        std::memcpy(words.data(), shell.data(), shell.size());
         VkShaderModuleCreateInfo sm { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
-        sm.codeSize = shell.size();
+        sm.codeSize = shellBytes;
         sm.pCode = words.data();
         VkShaderModule module {};
         check(vkCreateShaderModule(device, &sm, nullptr, &module), "create shell module");

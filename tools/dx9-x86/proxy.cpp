@@ -14,6 +14,7 @@ constexpr wchar_t LogName[] = L"dx9-x86.log", Section[] = L"Dx9X86", SurfaceName
                   PipePrefix[] = L"\\\\.\\pipe\\opti-dx9-x86-";
 }
 #include "bridge.h"
+#include "GpuCopy213.h"
 
 namespace
 {
@@ -124,6 +125,7 @@ struct D3D9
     {
         ComPtr<IDirect3DTexture9> texture;
         ComPtr<IDirect3DSurface9> surface, readback;
+        ComPtr<IDirect3DQuery9> copyDone;
         HANDLE shared = nullptr;
         Handle section;
         void* view = nullptr;
@@ -138,6 +140,7 @@ struct D3D9
                 UnmapViewOfFile(view);
             view = nullptr;
             section.reset();
+            copyDone.Reset();
             readback.Reset();
             surface.Reset();
             texture.Reset();
@@ -172,14 +175,16 @@ struct D3D9
 
         bool Wait9(IDirect3DDevice9* game)
         {
-            ComPtr<IDirect3DQuery9> query;
-            if (FAILED(game->CreateQuery(D3DQUERYTYPE_EVENT, &query)) || FAILED(query->Issue(D3DISSUE_END)))
+            // Stage is serialized by the bridge and released before device resets.
+            // Reissue an event only after S_OK. Never carry failed or timed-out queries across frames.
+            if (!copyDone && FAILED(game->CreateQuery(D3DQUERYTYPE_EVENT, &copyDone)))
                 return false;
-            const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
-            HRESULT done = S_FALSE;
-            while ((done = query->GetData(nullptr, 0, D3DGETDATA_FLUSH)) == S_FALSE && GetTickCount64() < deadline)
-                YieldProcessor();
-            return done == S_OK;
+            if (SUCCEEDED(copyDone->Issue(D3DISSUE_END)) &&
+                WaitForCopy([&](bool flush) { return copyDone->GetData(nullptr, 0, flush ? D3DGETDATA_FLUSH : 0); }) ==
+                    S_OK)
+                return true;
+            copyDone.Reset();
+            return false;
         }
 
         // source and dest are the Present's: the part of the back buffer it shows, and where in the window's
@@ -215,9 +220,7 @@ struct D3D9
                 FAILED(readback->LockRect(&from, nullptr, D3DLOCK_READONLY)))
                 return false;
             const UINT row = width * 4;
-            for (UINT y = 0; y < height; ++y)
-                std::memcpy(static_cast<BYTE*>(view) + size_t(y) * row,
-                            static_cast<const BYTE*>(from.pBits) + size_t(y) * from.Pitch, row);
+            CopyPackedRows(view, from.pBits, row, height, from.Pitch);
             readback->UnlockRect();
             return true;
         }

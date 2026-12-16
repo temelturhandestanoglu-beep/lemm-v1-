@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <string>
 #include "dx9_wire.h"
+#include "GpuCopy213.h"
 
 using Microsoft::WRL::ComPtr;
 using namespace dx9wire;
@@ -293,10 +294,9 @@ struct Host
             return false;
         }
         // The game side writes the shared texture again next frame: the copy out of it must be done.
-        const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
-        HRESULT done = S_FALSE;
-        while ((done = context->GetData(copied.Get(), nullptr, 0, 0)) == S_FALSE && GetTickCount64() < deadline)
-            YieldProcessor();
+        const HRESULT done = WaitForCopy(
+            [&](bool flush)
+            { return context->GetData(copied.Get(), nullptr, 0, flush ? 0 : D3D11_ASYNC_GETDATA_DONOTFLUSH); });
         if (done != S_OK)
         {
             Log("frame %llu: copy out of the game's frame did not finish", frame.id);

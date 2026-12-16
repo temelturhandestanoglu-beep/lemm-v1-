@@ -260,24 +260,25 @@ std::string Utf8(const std::wstring& text)
     return out;
 }
 
-bool ReadAll(const std::wstring& path, std::vector<char>& out)
+// Read SPIR-V directly into the aligned word array used by Compile. Checking the length of
+// the open file also catches a replacement since Scan, before allocating the payload.
+template <class T> bool ReadAll(const std::wstring& path, std::vector<T>& out, uint64_t expectedBytes = 0)
 {
+    static_assert(std::is_same_v<T, char> || std::is_same_v<T, uint32_t>);
     out.clear();
-    FILE* f = _wfopen(path.c_str(), L"rb");
-    if (!f)
+    const auto close = [](FILE* f) { std::fclose(f); };
+    std::unique_ptr<FILE, decltype(close)> file(_wfopen(path.c_str(), L"rb"), close);
+    if (!file || _fseeki64(file.get(), 0, SEEK_END))
         return false;
-    bool ok = !_fseeki64(f, 0, SEEK_END);
-    const long long n = ok ? _ftelli64(f) : -1;
-    ok = n >= 0 && !_fseeki64(f, 0, SEEK_SET);
-    if (ok)
-    {
-        out.resize(size_t(n));
-        ok = !n || std::fread(out.data(), 1, out.size(), f) == out.size();
-    }
-    std::fclose(f);
-    if (!ok)
-        out.clear();
-    return ok;
+    const long long n = _ftelli64(file.get());
+    if (n < 0 || (expectedBytes && uint64_t(n) != expectedBytes) || uint64_t(n) % sizeof(T) ||
+        _fseeki64(file.get(), 0, SEEK_SET))
+        return false;
+    out.resize(size_t(n) / sizeof(T));
+    if (!n || std::fread(out.data(), 1, size_t(n), file.get()) == size_t(n))
+        return true;
+    out.clear();
+    return false;
 }
 
 // Lemmylevni 2.1.12: native driver caches are opaque. Validate the Vulkan v1 header before
@@ -543,24 +544,30 @@ bool Check(const Manifest& m, const Folder& folder, std::string& why,
         return false;
     }
     std::map<std::string, std::vector<uint32_t>> read;
+    std::map<std::string, Module> verified;
     for (const auto& [path, p] : m.entries)
     {
-        if (path == "-" || read.count(path))
+        if (path == "-")
             continue;
+        const auto [entry, fresh] = verified.try_emplace(path, p.module);
+        if (!fresh)
+        {
+            // One shader may have several layouts but cannot have several identities.
+            if (entry->second.hash == p.module.hash && entry->second.bytes == p.module.bytes)
+                continue;
+            why = "shaders/" + path + " has conflicting module identities";
+            return false;
+        }
         const File* f = folder.Find(path);
-        std::vector<char> bytes;
-        if (!f || f->bytes != p.module.bytes || p.module.bytes < 20 || p.module.bytes % 4 || !ReadAll(f->path, bytes) ||
-            Hash(bytes.data(), bytes.size()) != p.module.hash)
+        std::vector<uint32_t> words;
+        if (!f || f->bytes != p.module.bytes || p.module.bytes < 20 || p.module.bytes % 4 ||
+            !ReadAll(f->path, words, f->bytes) || Hash(words.data(), words.size() * sizeof(uint32_t)) != p.module.hash)
         {
             why = "shaders/" + path + " is not the module it lists";
             return false;
         }
-        std::vector<uint32_t>& words = read[path];
         if (code)
-        {
-            words.resize(bytes.size() / 4);
-            std::memcpy(words.data(), bytes.data(), bytes.size());
-        }
+            read.emplace(path, std::move(words));
     }
     if (code)
         *code = std::move(read);
@@ -1217,11 +1224,10 @@ void Capture::State::Prewarm(const std::atomic<bool>* stop)
         nr::logf("[mochizuki] prewarm off (one compile thread); the pipelines are built serially");
         return;
     }
-    const Folder folder = Scan(Shaders());
     std::string why;
     bool missing = false;
     std::map<std::string, std::vector<uint32_t>> code;
-    if (!Read(ManifestPath(), manifest, why, missing) || !Check(manifest, folder, why, &code))
+    if (!Read(ManifestPath(), manifest, why, missing) || !Check(manifest, Scan(Shaders()), why, &code))
     {
         if (missing)
             nr::logf("[mochizuki] no prewarm manifest yet; the pipelines are built serially");
@@ -1500,35 +1506,56 @@ void Capture::State::WriteManifest()
     }
     if (pipelines.empty())
         return;
-    const Folder folder = Scan(Shaders());
     uint8_t uuid[VK_UUID_SIZE];
     CacheUuid(physical, uuid);
 
-    // Up to date: whole, for these shaders, from this driver, and it lists every pipeline of this build.
-    Manifest old;
+    // Prewarm has already verified this exact manifest and its shader bytes. Avoid copying
+    // every pipeline layout and walking the tree again if no rewrite is necessary.
+    Manifest diskManifest;
     std::string why;
     bool missing = false;
-    const bool whole = checked || Read(ManifestPath(), old, why, missing);
+    const bool whole = checked || Read(ManifestPath(), diskManifest, why, missing);
+    const Manifest& old = checked ? manifest : diskManifest;
+    Folder folder;
+    if (!checked)
+        folder = Scan(Shaders());
+    if (whole && (checked || Check(old, folder, why, nullptr)) && SameUuid(uuid, old.uuid))
+    {
+        std::unordered_set<std::string> listed;
+        for (const auto& entry : old.entries)
+            listed.insert(Describe(entry.second));
+        if (std::all_of(described.begin(), described.end(), [&](const std::string& d) { return listed.count(d); }))
+            return;
+    }
     if (checked)
-        old = manifest;
-    const bool current = whole && (checked || Check(old, folder, why, nullptr));
-    std::unordered_set<std::string> listed;
-    for (const auto& entry : old.entries)
-        listed.insert(Describe(entry.second));
-    if (current && SameUuid(uuid, old.uuid) &&
-        std::all_of(described.begin(), described.end(), [&](const std::string& d) { return listed.count(d); }))
-        return;
+        folder = Scan(Shaders());
 
-    // The union of what it lists for these shaders and this build's pipelines, each named by the file that has its
-    // module's bytes now.
-    std::map<std::pair<uint64_t, uint64_t>, std::string> byModule; // the first file in byte order wins
+    // Only files with a requested byte count can match. Still hash the bytes from disk,
+    // preserving the first matching path in byte order. Keep the complete folder identity.
+    std::map<uint64_t, std::unordered_set<uint64_t>> pending;
+    for (const Pipeline& p : pipelines)
+        pending[p.module.bytes].insert(p.module.hash);
+    if (whole && old.folderHash == folder.hash)
+        for (const auto& entry : old.entries)
+            pending[entry.second.module.bytes].insert(entry.second.module.hash);
+
+    std::map<std::pair<uint64_t, uint64_t>, std::string> byModule;
+    std::vector<char> bytes;
     for (const File& f : folder.files)
     {
-        if (f.rel.size() < 4 || _stricmp(f.rel.c_str() + f.rel.size() - 4, ".spv") || !ValidPath(f.rel))
+        if (pending.empty())
+            break;
+        auto match = pending.find(f.bytes);
+        if (match == pending.end() || f.rel.size() < 4 || _stricmp(f.rel.c_str() + f.rel.size() - 4, ".spv") ||
+            !ValidPath(f.rel) || !ReadAll(f.path, bytes, f.bytes))
             continue;
-        std::vector<char> bytes;
-        if (ReadAll(f.path, bytes))
-            byModule.emplace(std::make_pair(Hash(bytes.data(), bytes.size()), uint64_t(bytes.size())), f.rel);
+        const uint64_t hash = Hash(bytes.data(), bytes.size());
+        if (match->second.erase(hash))
+        {
+            byModule.emplace(std::make_pair(hash, f.bytes), f.rel);
+            if (match->second.empty())
+                pending.erase(match);
+        }
     }
     auto fileOf = [&](const Module& m)
     {
@@ -1542,7 +1569,7 @@ void Capture::State::WriteManifest()
     std::unordered_set<std::string> seen;
     uint32_t added = 0, unnamed = 0;
     if (whole && old.folderHash == folder.hash)
-        for (auto& [path, p] : old.entries)
+        for (const auto& [path, p] : old.entries)
         {
             const std::string file = fileOf(p.module);
             if (file != "-" && seen.insert(Describe(p)).second)

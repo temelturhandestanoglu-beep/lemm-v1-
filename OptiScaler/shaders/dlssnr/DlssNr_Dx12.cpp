@@ -7,6 +7,7 @@
 
 #include <dlssnr/NrActivity.h>
 #include <dlssnr/Performance212.h>
+#include <dlssnr/FrameEvents213.h>
 
 #include <dlssnr/DlssNr.h>
 
@@ -2005,6 +2006,7 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
                            ID3D12CommandQueue* timingQueue, std::optional<D3D12_RESOURCE_STATES> callerOutputArrival)
 {
     DlssNr::Perf212::Poll();
+    DlssNr::Events213::Observer sample213(3);
     DlssNr::Perf212::Scope dispatch212(DlssNr::Perf212::Stage::Dispatch);
     DlssNr::Perf212::Scope lock212(DlssNr::Perf212::Stage::Lock);
     std::lock_guard<std::mutex> nrLock(g_nrMutex);
@@ -2850,7 +2852,7 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
         g_ngxTime = std::make_unique<GpuTime_Dx12>(device);
 
     if (g_gpuTime != nullptr)
-        g_gpuTime->Start(cmdList);
+        g_gpuTime->StartTagged(cmdList, DlssNr::Events213::Ticket());
 
     // Copy just the live image, not the stale right/bottom margins. Do this only after model
     // creation/pending-submission early returns, and inside the measured GPU interval. The compact
@@ -3579,6 +3581,7 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
             {
                 g_lastGpuTime = ms;
                 DlssNr::Perf212::Gpu(ms.value());
+                DlssNr::Events213::Gpu(g_gpuTime->ReadTicket(), ms.value());
             }
 
             if (g_ngxTime != nullptr)

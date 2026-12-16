@@ -146,7 +146,14 @@ VkPipeline import_pipeline(Functions&,int,const VkComputePipelineCreateInfo&,con
 """
 exercise = r"""
 int main(){
-    fs::create_directory("cache"); std::ofstream("g.spv").put('x');
+    fs::create_directory("cache");
+    // 2.1.13 reads the selected template directly into aligned storage on its first open.
+    auto writeShell=[] {
+        std::ofstream out("g.spv",std::ios::binary|std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(pal::shell.data()),pal::shell.size());
+        assert(out);
+    };
+    writeShell();
     CacheWork work; cacheWork=&work;
     unsigned push=12;
     auto run=[&] {
@@ -172,7 +179,7 @@ int main(){
         assert(captures==3 && work.rejected==1);
     }
     // GPU/driver identity, layout, push size, template, record and workgroup invalidate independently.
-    ++gpu; run(); ++pushBase; run(); ++push; run(); ++pal::shell.front(); run(); ++pal::record.front(); run();
+    ++gpu; run(); ++pushBase; run(); ++push; run(); ++pal::shell.front(); writeShell(); run(); ++pal::record.front(); run();
     ++code[10]; run();
     assert(captures==9 && work.misses==7 && work.rebuilt==9 && work.saved==9);
     run(); assert(work.hits==258);

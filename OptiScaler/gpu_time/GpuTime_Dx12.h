@@ -10,6 +10,7 @@ class GpuTime_Dx12
     ID3D12Resource* _readbackBuffer = nullptr;
     std::array<bool, QUERY_BUFFER_COUNT> _trigger {};
 
+    std::array<UINT64, QUERY_BUFFER_COUNT> _tickets {};
     int _currentFrameIndex = 0;
     bool _init = false;
 
@@ -19,6 +20,14 @@ class GpuTime_Dx12
 
     void Start(ID3D12GraphicsCommandList* cmdList);
     void End(ID3D12GraphicsCommandList* cmdList);
+
+    // ReadGpuTime uses the next slot, not the last Start. Never issue another query for tracing.
+    void StartTagged(ID3D12GraphicsCommandList* cmdList, UINT64 ticket)
+    {
+        Start(cmdList);
+        _tickets[_currentFrameIndex] = ticket;
+    }
+    UINT64 ReadTicket() const { return _tickets[(_currentFrameIndex + 1) % QUERY_BUFFER_COUNT]; }
 
     std::optional<double> ReadGpuTime(ID3D12CommandQueue* commandQueue);
 };

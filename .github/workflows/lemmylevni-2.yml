@@ -30,6 +30,13 @@ jobs:
         run: |
           g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_guard.cpp -o "$RUNNER_TEMP/guard"
           "$RUNNER_TEMP/guard"
+      - name: 2.1.13 bridge, XeFG, frame intervals, cache, retirement and image history
+        run: |
+          set -euo pipefail
+          export SANITIZE=1
+          for test in bridge213 fg213 events213 model213 memory213 scene213; do
+            python3 -B "tests/lemmylevni2/$test.py"
+          done
       - name: 2.1.12 continuity, VRAM, cache, Present and timing
         run: |
           set -euo pipefail
@@ -84,12 +91,15 @@ jobs:
           f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
           grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
           grep -Ev "$f5" "$RUNNER_TEMP/all.txt" | grep -Ev '^OptiScaler/framegen/xefg/XeFG_Dx12\.(cpp|h)$' > "$RUNNER_TEMP/fg.txt"
-          # The host resize block has a separate exact pin. Its frame, copy and present paths must match upstream.
+          # smooth_lock reconstructs all six 2.1.12 sources and checks them against upstream before checking the new hashes.
           host='tools/dx9-x86/host.cpp'
           test "$(git rev-parse "$imp:$host")" = 22b422cbe339f647472cf4d7e9f1fa3cbe3d0809
-          test "$(git rev-parse "HEAD:$host")" = 2798a3d1fab492a296450583b603e3a154140388
+          test "$(git rev-parse "HEAD:$host")" = 120b461138c4e0448c8cc8143bc84eb220d91389
           grep -vFx -f tests/lemmylevni2/provider-removal.txt "$RUNNER_TEMP/fg.txt" > "$RUNNER_TEMP/upstream-fg.txt"
-          git diff --exit-code --stat "$imp" HEAD -- $(grep -vFx "$host" "$RUNNER_TEMP/upstream-fg.txt")
+          for file in tools/dx9-x86/proxy.cpp tools/dx9-x86/proxy_dxgi.cpp OptiScaler/framegen/IFGFeature_Dx12.cpp; do
+            test "$(git rev-parse "$imp:$file")" = "$(git rev-parse "c3ce96281a32bd9a9a12a50fd21bb0c6003599fb:$file")"
+          done
+          git diff --exit-code --stat "$imp" HEAD -- $(grep -vFx -e "$host" -e tools/dx9-x86/proxy.cpp -e tools/dx9-x86/proxy_dxgi.cpp -e OptiScaler/framegen/IFGFeature_Dx12.cpp "$RUNNER_TEMP/upstream-fg.txt")
           python3 -I -B tests/lemmylevni2/smooth_lock.py
           python3 -I -B tools/build-f5-smooth-shader.py
       - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi
@@ -355,6 +365,12 @@ jobs:
           git show "$previous":OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-212.h
           python -X utf8 -I -B arastirma/renk/sahne/quality212.py before-212.h
           python -X utf8 -I -B tests/lemmylevni2/halo212.py
+          previous=c3ce96281a32bd9a9a12a50fd21bb0c6003599fb
+          git fetch -q --no-tags --depth 1 origin "$previous"
+          git show "$previous":OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-213.h
+          python -X utf8 -I -B arastirma/renk/sahne/quality213.py before-213.h
+          python -X utf8 -I -B tests/lemmylevni2/halo213.py
+          python -X utf8 -I -B arastirma/renk/sahne/sdr10_213.py
       - name: Verify all embedded Present programs against runtime compiler and WARP
         if: matrix.height == 1440
         shell: cmd
@@ -439,7 +455,7 @@ jobs:
           (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.12-lemmylevni -Name Lemmylevni-2.1.12
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.13-lemmylevni -Name Lemmylevni-2.1.13
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: >-
@@ -447,7 +463,7 @@ jobs:
           (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.12.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.13.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
@@ -455,7 +471,7 @@ jobs:
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.12.zip
+            dist/Lemmylevni-2.1.13.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -474,12 +490,12 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      ONCEKI_ETIKET: lemmylevni-2.1.11
-      ONCEKI_ZIP: Lemmylevni-2.1.11-Tam-Kurulum.zip
-      ONCEKI_SHA: 533547a2b967251f7005292162ab3c52fb5368608357e2a07c6b23758b468f34
-      ONCEKI_SURUM: 2.1.11-lemmylevni
-      YENI_SURUM: 2.1.12-lemmylevni
-      AD: Lemmylevni-2.1.12
+      ONCEKI_ETIKET: lemmylevni-2.1.12
+      ONCEKI_ZIP: Lemmylevni-2.1.12-Tam-Kurulum.zip
+      ONCEKI_SHA: d5e764376bee6ec9c3b274302128d42b521448f39f73b352cac7d69c658f5242
+      ONCEKI_SURUM: 2.1.12-lemmylevni
+      YENI_SURUM: 2.1.13-lemmylevni
+      AD: Lemmylevni-2.1.13
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -505,14 +521,14 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.1.11 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.12 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.1.11 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '## Tam paket: 2.1.12 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
         shell: pwsh
         run: |

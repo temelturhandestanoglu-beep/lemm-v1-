@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "XeFG_Dx12.h"
+#include <dlssnr/FrameEvents213.h>
 
 #include <hudfix/Hudfix_Dx11.h>
 #include <hudfix/Hudfix_Dx12.h>
@@ -470,6 +471,8 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
         }
 
         LOG_INFO("XeFG context created");
+        _hudlessFormats.Clear();
+        _guideMisses = 0;
         result = XeFGProxy::SetLoggingCallback()(_swapChainContext, XEFG_SWAPCHAIN_LOGGING_LEVEL_DEBUG, xefgLogCallback,
                                                  nullptr);
 
@@ -1093,14 +1096,24 @@ bool XeFG_Dx12::Dispatch()
 
     LOG_DEBUG("_frameCount: {}, willDispatchFrame: {}, fIndex: {}", _frameCount, willDispatchFrame, fIndex);
 
-    if (!_resourceReady[fIndex].contains(FG_ResourceType::Depth) ||
-        !_resourceReady[fIndex].at(FG_ResourceType::Depth) ||
-        !_resourceReady[fIndex].contains(FG_ResourceType::Velocity) ||
-        !_resourceReady[fIndex].at(FG_ResourceType::Velocity))
+    const auto ready = [this, fIndex](FG_ResourceType type)
     {
-        LOG_WARN("Depth or Velocity is not ready, skipping");
+        const auto& resources = _resourceReady[fIndex];
+        const auto it = resources.find(type);
+        return it != resources.end() && it->second;
+    };
+    const bool depthReady = ready(FG_ResourceType::Depth);
+    const bool motionReady = ready(FG_ResourceType::Velocity);
+    if (!depthReady || !motionReady)
+    {
+        // Never fill a missing guide with data from another frame. Restart temporal history
+        // once on the next complete submission, without disabling XeFG or reallocating.
+        if (++_guideMisses == 1)
+            LOG_WARN("XeFG guide gap at frame {}: depth={}, motion={}", willDispatchFrame, depthReady, motionReady);
         return false;
     }
+    if (_hudlessFormats.blocked.load(std::memory_order_acquire))
+        return false;
 
     auto& state = State::Instance();
 
@@ -1373,7 +1386,9 @@ bool XeFG_Dx12::Dispatch()
         {
             res->validity = FG_ResourceValidity::UntilPresentFromDispatch;
             res->frameIndex = fIndex;
-            SetResource(res);
+            if (!SetResource(res) &&
+                (_hudlessFormats.blocked.load(std::memory_order_acquire) || !IsActive() || IsPaused()))
+                return false;
         }
     }
 
@@ -1458,7 +1473,7 @@ bool XeFG_Dx12::Dispatch()
     constData.motionVectorScaleY = _mvScaleY[fIndex];
 
     if (!Config::Instance()->FGSkipReset.value_or_default())
-        constData.resetHistory = _reset[fIndex];
+        constData.resetHistory = _reset[fIndex] || _guideMisses != 0;
     else
         constData.resetHistory = false;
 
@@ -1592,7 +1607,16 @@ bool XeFG_Dx12::Dispatch()
     }
 
     LOG_DEBUG("Result: Ok");
-
+    if (_isActive && !_generationOff && !IsPaused())
+    {
+        if (_guideMisses)
+        {
+            LOG_INFO("XeFG guides restored at frame {} after {} incomplete dispatches, history reset={}", frameId,
+                     _guideMisses, (UINT) constData.resetHistory);
+            _guideMisses = 0;
+        }
+        DlssNr::Events213::Submitted(frameId, static_cast<IFGFeature_Dx12*>(this));
+    }
     return true;
 }
 
@@ -1674,6 +1698,11 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
     _infiniteDepth = static_cast<bool>(fgConstants.flags & FG_Flags::InfiniteDepth);
 
     // If FG Enabled from menu
+    bool armedHere = false;
+    // On a failed disable, wait out the guard before retrying. Deferred hudless tags
+    // cannot signal another change while Dispatch is blocked.
+    if (_hudlessFormats.blocked.load(std::memory_order_acquire) && !IsPaused())
+        state.fgChanged = true;
     if (Config::Instance()->IsFGEnabled())
     {
         // If FG context is nullptr
@@ -1684,6 +1713,7 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
             // Pause for 10 frames
             UpdateTarget();
+            armedHere = true;
         }
         // If there is a change deactivate it
         else if (state.fgChanged)
@@ -1693,6 +1723,7 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
             // Pause for 10 frames
             UpdateTarget();
+            armedHere = true;
 
             // Destroy if Swapchain has a change destroy FG Context too
             if (state.scChanged)
@@ -1723,8 +1754,15 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
         Hudfix_Dx12::ResetCounters();
         Hudfix_Dx11::ResetCounters();
 
-        // Pause for 10 frames
-        UpdateTarget();
+        // Only coalesce the duplicate request within this evaluation. A later change
+        // still receives the entire safety window, even while a previous pause is active.
+        if (!armedHere)
+            UpdateTarget();
+        if (!_isActive && _hudlessFormats.blocked.load(std::memory_order_acquire))
+        {
+            _hudlessFormats.Clear();
+            LOG_INFO("XeFG hudless format change acknowledged, guard through frame {}", _targetFrame);
+        }
 
         // Release FG mutex
         if (Mutex.getOwner() == 2)
@@ -2275,16 +2313,23 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
 
         if (type == FG_ResourceType::HudlessColor)
         {
-            static DXGI_FORMAT lastFormat[BUFFER_COUNT] = {};
-            auto desc = fResource->GetResource()->GetDesc();
-
-            if (lastFormat[fIndex] != DXGI_FORMAT_UNKNOWN && lastFormat[fIndex] != desc.Format)
+            // Keep the current tag out of the SDK on a format change. A function-static
+            // format would reject the new stream forever, even after the guard expired.
+            const auto format = fResource->GetResource()->GetDesc().Format;
+            auto& slot = _hudlessFormats.slots[fIndex];
+            if (_hudlessFormats.blocked.load(std::memory_order_acquire))
+                return false;
+            const auto prior = slot.load(std::memory_order_relaxed);
+            if (prior != DXGI_FORMAT_UNKNOWN && prior != format)
             {
+                if (!_hudlessFormats.blocked.exchange(true, std::memory_order_acq_rel))
+                    LOG_INFO("XeFG hudless format changed at frame {}, slot {}: {} -> {}", _frameCount, fIndex,
+                             (UINT) prior, (UINT) format);
                 State::Instance().fgChanged = true;
                 return false;
             }
-
-            lastFormat[fIndex] = desc.Format;
+            if (prior == DXGI_FORMAT_UNKNOWN)
+                slot.store(format, std::memory_order_relaxed);
         }
 
         xefg_swapchain_d3d12_resource_data_t resourceParam = GetResourceData(type, fIndex);

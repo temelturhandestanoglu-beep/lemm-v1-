@@ -2,6 +2,7 @@
 #include <chrono>
 #include "AmdBridge.h"
 #include <dlssnr/Performance212.h>
+#include <dlssnr/FrameEvents213.h>
 #include "AwaitingListTracker.h"
 #include "../submission/SubmissionTls.h"
 #include "AmdPreSr.h"
@@ -532,6 +533,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (!afterUpscale && HasReplacement(params))
         return true;
     DlssNr::Perf212::Poll();
+    DlssNr::Events213::Observer sample213(1);
     DlssNr::Perf212::Scope profile212(DlssNr::Perf212::Stage::Bridge);
     // A single backend consumes one SR stream even if the engine rotates worker threads.
     // Serialize shared settling/identity state; thread-local replacement ownership stays unchanged.
@@ -1111,7 +1113,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         stabilizer->Invalidate();
     }
     if (neuralTimer)
-        neuralTimer->Start(cmd);
+        neuralTimer->StartTagged(cmd, DlssNr::Events213::Ticket());
     // The warp reads the game's colour and vectors; mochizuki reads no depth before SR.
     AmdPreSr::Frame in = f, source = f;
     source.depth = nullptr;
@@ -1257,6 +1259,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             measured = std::isfinite(now);
             if (measured)
                 DlssNr::Perf212::Gpu(ms.value());
+            DlssNr::Events213::Gpu(neuralTimer->ReadTicket(), ms.value());
             neuralMsLast = now;
             neuralAt = GetTickCount64();
         }

@@ -2,6 +2,7 @@
 #include "IFGFeature_Dx12.h"
 #include <State.h>
 #include <Config.h>
+#include <dlssnr/FrameEvents213.h>
 
 #include <hudfix/Hudfix_Dx12.h>
 #include <misc/DeferredRelease.h>
@@ -250,6 +251,9 @@ LockedDx12Resource IFGFeature_Dx12::GetResource(FG_ResourceType type, int index)
 
 void IFGFeature_Dx12::NewFrame()
 {
+    if (State::Instance().activeFgOutput == FGOutput::XeFG && State::Instance().currentFG == this)
+        DlssNr::Events213::Source(_frameCount, this);
+
     if (_waitingNewFrameData)
     {
         LOG_DEBUG("Re-activating FG");

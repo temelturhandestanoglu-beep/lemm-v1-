@@ -1,3 +1,4 @@
+# 2.1.13: six files re-pinned for copy polling, XeFG transitions and passive frame IDs. See smooth_lock.py.
 # Five shared files pinned after removal of the external host. See provider-removal.txt.
 # OpenNR v0.7.2-opennr baseline except XeFG HUD/count handling, the F5 approvals below and Host::Build format validation.
 # Protected paths (framegen, x86 kopru, dusuk gecikme, XeFG pacing, kare
@@ -7,7 +8,7 @@
 # All paths stay protected. See tools/build-f5-smooth-shader.py. <git blob> <path>
 b7c6b2022b7a44dd026ba2218e65ec215fb0fe47 OptiScaler/framegen/IFGFeature.cpp
 584f5ab7f025ffbb655e0cbe2eccfee898141a75 OptiScaler/framegen/IFGFeature.h
-5b6cbf03ff8f0181c8e1304367301fc1ff647f43 OptiScaler/framegen/IFGFeature_Dx12.cpp
+9a149f2c38cc5e4aa4da14f677e7ce7d3f5ef551 OptiScaler/framegen/IFGFeature_Dx12.cpp
 3f7782115cd3860437a6d78864beac5f297f6895 OptiScaler/framegen/IFGFeature_Dx12.h
 29ed514419e094a1c8e21b9e2c8bbaf542296cb9 OptiScaler/framegen/IFGFeature_Vk.cpp
 73c74146bbbd106a6cb1f92930a7b8fb674b51e9 OptiScaler/framegen/IFGFeature_Vk.h
@@ -59,8 +60,8 @@ cb2af69d891a143a708f82e5ecef667c05b4b9e0 OptiScaler/framegen/reprojection/Reproj
 ddd03f21d140549c2051a8d3d6390862d5c52528 OptiScaler/framegen/reprojection/Reprojection_Vk.h
 01f9737092d2c4aa6096bacf16a9dee147f13657 OptiScaler/framegen/reprojection/swapchain/reprojectionSwapchain.cpp
 001eabaeb831f66b042aebb4dbb780bfea17c05a OptiScaler/framegen/reprojection/swapchain/reprojectionSwapchain.h
-21174292fef3325554e562ba66ca1c1bd7791d7b OptiScaler/framegen/xefg/XeFG_Dx12.cpp
-57cc87e2a896305c1132b19d06330c9877cb92c5 OptiScaler/framegen/xefg/XeFG_Dx12.h
+89adae5a2ddfe5636699d15ed9772b548e75e19e OptiScaler/framegen/xefg/XeFG_Dx12.cpp
+e8211890fd9433fb35a501d6d0651a7d1d86eef9 OptiScaler/framegen/xefg/XeFG_Dx12.h
 eba2fb2f17d22ddc2a741cccdec967b371bfef8c OptiScaler/framegen/xefg/XeFG_DynamicCap.h
 00fca4352b3f86f4b8f3613320fab56cae4c87ca OptiScaler/framegen/xefg/XeFG_DynamicCount.h
 c03f80c990559e142c5d25d2e43d5f85b2b5e38b OptiScaler/hooks/DxgiFactory_Hooks.cpp
@@ -113,9 +114,9 @@ e7b6b69c89042e66ce311318d5006cf159f803b1 OptiScaler/low_latency/low_latency_tech
 a1b614aa2c014abffc4617d443eaf8ef3c4fd98d tools/dx9-x86/exports_dxgi.def
 ab1afc3f212d3429035865beee77e321cb6212f0 tools/dx9-x86/exports_opengl32.def
 266554b3781d586546fbd1b8a3988f692166a86c tools/dx9-x86/exports_opengl32.inc
-2798a3d1fab492a296450583b603e3a154140388 tools/dx9-x86/host.cpp
-113a91b387635345c1521fc67e65ec06fd635e75 tools/dx9-x86/proxy.cpp
-1afb3e44f0b3bfdcdfef4ed4e05693c48908d506 tools/dx9-x86/proxy_dxgi.cpp
+120b461138c4e0448c8cc8143bc84eb220d91389 tools/dx9-x86/host.cpp
+3815fa47c2aa60319f78dc879fd0d8c72b2cbbd9 tools/dx9-x86/proxy.cpp
+23a21116649e33e3fbbd5e2e1d13d06f549bf1f5 tools/dx9-x86/proxy_dxgi.cpp
 78d518b4dd45a0587e5ec44a3760302dd16071dd tools/dx9-x86/proxy_gl.cpp
 25926c4515345088d7bd23cf8c7d3a850470634e OptiScaler/dlssnr/amd/F5Flow.cpp
 ea1dd27a0da6a74503130233a449d55c34e21ee5 OptiScaler/dlssnr/amd/F5Flow.h
