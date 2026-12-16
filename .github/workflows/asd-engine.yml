@@ -1,0 +1,58 @@
+name: Engine cache lab
+on:
+  push:
+    branches: ['arastirma/asd']
+    paths:
+      - '.github/workflows/asd-engine.yml'
+      - 'asd/engine/*.h'
+      - 'asd/engine/*.cpp'
+      - 'asd/engine/*.py'
+      - 'asd/ue28.py'
+      - 'asd/v_source.py'
+      - 'asd/z_select.py'
+      - 'asd/u_fixture.py'
+      - 'asd/ue_fixture.py'
+      - 'asd/x_maps.py'
+      - 'asd/o_signature.py'
+permissions:
+  contents: read
+jobs:
+  engine:
+    if: github.ref == 'refs/heads/arastirma/asd'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: asd/engine
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: asd
+          persist-credentials: false
+      - name: Read-only UE inventory on synthetic files
+        run: python -B -m unittest discover -s . -p "test_*.py" -v
+      - name: Contention, identity, capacity and invalidation
+        if: runner.os == 'Linux'
+        run: |
+          g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all test_slots.cpp -o "$RUNNER_TEMP/slots"
+          "$RUNNER_TEMP/slots"
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: x64
+      - name: Compare repeated graphics and compute work on WARP
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: >-
+          cl /nologo /EHsc /std:c++20 /O2 /DNOMINMAX /utf-8 pipeline_warp.cpp /link d3d12.lib dxgi.lib d3dcompiler.lib &&
+          pipeline_warp.exe
+      - name: Check memory reuse with direct and copy fences on WARP
+        if: always() && runner.os == 'Windows' && !cancelled()
+        shell: cmd
+        run: >-
+          cl /nologo /EHsc /std:c++20 /O2 /DNOMINMAX /utf-8 heap_warp.cpp /link d3d12.lib dxgi.lib d3dcompiler.lib &&
+          heap_warp.exe
