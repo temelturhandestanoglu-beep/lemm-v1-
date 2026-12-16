@@ -11,6 +11,9 @@ on:
       - 'asd/v_source.py'
       - 'asd/z_select.py'
       - 'asd/u_fixture.py'
+      - 'asd/u_library.py'
+      - 'asd/ue_translate.py'
+      - 'asd/packages.py'
       - 'asd/ue_fixture.py'
       - 'asd/x_maps.py'
       - 'asd/o_signature.py'
@@ -40,7 +43,7 @@ jobs:
         run: |
           g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all test_slots.cpp -o "$RUNNER_TEMP/slots"
           "$RUNNER_TEMP/slots"
-          for test in first budget; do
+          for test in first budget large worker; do
             g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all "test_$test.cpp" -o "$RUNNER_TEMP/$test"
             "$RUNNER_TEMP/$test"
           done
@@ -78,3 +81,21 @@ jobs:
         run: >-
           cl /nologo /EHsc /std:c++20 /O2 /DNOMINMAX /utf-8 heap_warp.cpp /link d3d12.lib dxgi.lib d3dcompiler.lib &&
           heap_warp.exe
+      - name: Prepare approved compute states from a raw lab archive and recorded order
+        if: always() && runner.os == 'Windows' && !cancelled()
+        run: python -I -B record.py
+      - name: Compare bounded workspace allocation for large changing batches
+        if: always() && runner.os == 'Windows' && !cancelled()
+        shell: cmd
+        run: >-
+          cl /nologo /EHsc /std:c++20 /O2 /DNOMINMAX /utf-8 large_warp.cpp /link d3d12.lib dxgi.lib d3dcompiler.lib &&
+          large_warp.exe
+      - name: Compare worker lifetime and total process cycles
+        if: always() && runner.os == 'Windows' && !cancelled()
+        shell: cmd
+        run: >-
+          cl /nologo /EHsc /std:c++20 /O2 /DNOMINMAX /utf-8 worker_warp.cpp /link d3d12.lib dxgi.lib d3dcompiler.lib &&
+          worker_warp.exe
+      - name: Compare recurring and disrupted transitions without future access
+        if: always() && runner.os == 'Windows' && !cancelled()
+        run: python -I -B routes.py
