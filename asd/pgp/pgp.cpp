@@ -17,11 +17,26 @@ namespace pgp {
 using Clock=std::chrono::steady_clock;
 using ns=std::chrono::nanoseconds;
 
-// Conservative comparison against the four likely startup PSOs. Hashing and
-// full descriptor comparison are charged on every lookup, including misses.
+// The optional prefilter can prove a miss but cannot authorize a hit.
+// Retain exact canonical comparison for every possible match.
 struct Staged {
     std::map<Buffer,Program> cache;
-    unsigned hits=0;
+    struct Hint {
+        D3D12_FILL_MODE fill;
+        D3D12_BLEND source;
+        UINT8 mask;
+        bool operator==(const Hint&) const = default;
+    };
+    std::array<Hint,4> hints{};
+    unsigned hits=0,compared=0;
+    bool filtered=false;
+    static Hint hint(const Graphics& g) {
+        const auto& rt=g.BlendState.RenderTarget[0];
+        return {g.RasterizerState.FillMode,rt.SrcBlend,rt.RenderTargetWriteMask};
+    }
+    bool possible(const Graphics& g) const {
+        return std::find(hints.begin(),hints.end(),hint(g))!=hints.end();
+    }
     static Buffer key(const Scene& s, const Graphics& g) {
         require(g.pRootSignature==s.root.Get() && !g.CachedPSO.CachedBlobSizeInBytes &&
                 !g.StreamOutput.NumEntries && !g.StreamOutput.NumStrides,"profile scope");
@@ -29,9 +44,11 @@ struct Staged {
         encoder.encode(g,s.signature);
         return std::move(encoder.db.data);
     }
-    void prepare(Scene& s) {
+    void prepare(Scene& s,bool useFilter) {
+        filtered=useFilter;
         for (UINT i=0;i<4;i++) {
             const auto& g=s.states[i];
+            if (filtered) hints[i]=hint(g);
             auto [it,added]=cache.try_emplace(key(s,g));
             require(added,"duplicate startup PSO");
             it->second.classic(s,g);
@@ -39,7 +56,11 @@ struct Staged {
     }
     void get(Scene& s,UINT i,Program& result) {
         const auto& g=s.states[i];
-        auto existing=cache.find(key(s,g));
+        auto existing=cache.end();
+        if (!filtered || possible(g)) {
+            ++compared;
+            existing=cache.find(key(s,g));
+        }
         if (existing==cache.end()) result.classic(s,g);
         else {
             result.legacy=existing->second.legacy;
@@ -68,15 +89,28 @@ void verify(Scene& s) {
     }
     require(distinct.size()==7,"base images not distinct");
     std::printf("PGP_PORT sm5_sm6_different_pixels=%u total=28672 distinct=7\n",sm5diff);
-    Staged staged;
-    staged.prepare(s);
-    for (UINT i=64;i-- > 0;) {
-        Program out;
-        staged.get(s,i,out);
-        require(out.draw(s,Scene::index(i))==gold[i],"staged mismatch");
+    for (bool filtered:{false,true}) {
+        Staged staged;
+        staged.prepare(s,filtered);
+        for (UINT i=64;i-- > 0;) {
+            Program out;
+            staged.get(s,i,out);
+            require(out.draw(s,Scene::index(i))==gold[i],"staged mismatch");
+        }
+        require(staged.hits==4 && staged.compared==(filtered?4u:64u),"lookup count");
+        if (filtered) {
+            auto different=s.states[2];
+            different.DepthStencilState.DepthFunc=D3D12_COMPARISON_FUNC_GREATER;
+            require(staged.possible(different) &&
+                    !staged.cache.contains(Staged::key(s,different)),"depth collision");
+            different=s.states[2];
+            different.VS=s.states[3].VS;
+            require(staged.possible(different) &&
+                    !staged.cache.contains(Staged::key(s,different)),"shader collision");
+        }
+        std::printf("PGP_STAGED filtered=%u states=64 early_hits=4 cold=60 compared=%u "
+                    "equal=262144 different=0\n",UINT(filtered),staged.compared);
     }
-    require(staged.hits==4,"incorrect early hit");
-    std::puts("PGP_STAGED states=64 early_hits=4 cold=60 equal=262144 different=0");
     for (bool partial:{false,true}) {
         std::printf("PGP_CHECK partial=%u\n",unsigned(partial));
         Object collection;
@@ -140,7 +174,7 @@ void verify(Scene& s) {
 
 void benchmark(Scene& s,std::string_view mode,UINT count) {
     const bool partial=mode=="partial",classic=mode=="classic";
-    const bool early=mode=="staged";
+    const bool early=mode=="staged" || mode=="filtered";
     require((partial || classic || early || mode=="generic") && (count==4 || count==7 || count==64),"args");
     Staged staged;
     Object collection;
@@ -149,7 +183,7 @@ void benchmark(Scene& s,std::string_view mode,UINT count) {
     require(QueryProcessCycleTime(GetCurrentProcess(),&c0)!=0,"cycles start");
     const auto begin=Clock::now();
     if (partial) collection=prepare(s);
-    if (early) staged.prepare(s);
+    if (early) staged.prepare(s,mode=="filtered");
     const auto live=(partial || early)?Clock::now():begin;
     auto first=live;
     for (UINT i=0;i<count;i++) {
@@ -160,7 +194,8 @@ void benchmark(Scene& s,std::string_view mode,UINT count) {
         if (!i) first=Clock::now();
     }
     const auto end=Clock::now();
-    require(!early || staged.hits==4,"unexpected staged hit count");
+    require(!early || (staged.hits==4 && staged.compared==(staged.filtered?4u:count)),
+            "unexpected staged hit or comparison count");
     require(QueryProcessCycleTime(GetCurrentProcess(),&c1)!=0 && c1>c0,"cycles end");
     std::printf("PGP_RUN mode=%s count=%u prep_ns=%lld first_ns=%lld live_ns=%lld cpu_cycles=%llu\n",
         mode.data(),count,ns(live-begin).count(),ns(first-live).count(),ns(end-live).count(),c1-c0);

@@ -10,12 +10,18 @@ import timing
 
 
 def row(mode='classic', count=4):
-    prep = 1200 if mode in ('staged','partial') else 0
+    prep = 1200 if mode in ('staged','partial','filtered') else 0
     return (f'PGP_RUN mode={mode} count={count} prep_ns={prep} first_ns=500 '
             'live_ns=1900 cpu_cycles=24588').encode('ascii')
 
 
 class Timing(unittest.TestCase):
+    def test_filtered_does_not_hide_preparation(self):
+        self.assertEqual(len(timing.orders(timing.FILTER)),12)
+        self.assertEqual(timing.parse(row('filtered'),'filtered',4).total_ns,3100)
+        with self.assertRaises(ValueError):
+            timing.parse(row('classic').replace(b'classic',b'filtered'),'filtered',4)
+
     def test_staged_control(self):
         modes=('classic','partial','staged')
         self.assertEqual(len(timing.orders(modes)),12)

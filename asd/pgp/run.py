@@ -149,4 +149,5 @@ if __name__ == '__main__':
             if not any(probes):
                 timing.run(work)
                 timing.run(work,timing.EARLY)
+                timing.run(work,timing.FILTER)
         need(not any(probes),'failed comparisons')

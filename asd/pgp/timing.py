@@ -9,7 +9,8 @@ import subprocess
 MODES = ('classic', 'generic', 'partial')
 COUNTS = (4, 7, 64)
 EARLY = ('classic', 'partial', 'staged')
-ROW = re.compile(rb'PGP_RUN mode=(classic|generic|partial|staged) count=(4|7|64) '
+FILTER = ('classic', 'staged', 'filtered')
+ROW = re.compile(rb'PGP_RUN mode=(classic|generic|partial|staged|filtered) count=(4|7|64) '
                  rb'prep_ns=([0-9]{1,20}) first_ns=([0-9]{1,20}) '
                  rb'live_ns=([0-9]{1,20}) cpu_cycles=([0-9]{1,20})')
 
@@ -28,7 +29,7 @@ class Reading:
 
 
 def orders(modes=MODES):
-    if modes not in (MODES, EARLY):
+    if modes not in (MODES, EARLY, FILTER):
         raise ValueError('unknown comparison')
     forward = list(permutations(modes))
     return forward + forward[::-1]
@@ -41,7 +42,8 @@ def parse(output, mode, count):
         raise ValueError(f'unexpected PGP_RUN for {mode} {count}: {rows!r}')
     sample = Reading(*map(int, match.groups()[2:]))
     if not (0 < sample.first_ns <= sample.live_ns and sample.total_ns < 2**64
-            and 0 < sample.cpu_cycles < 2**64 and (sample.prep_ns > 0) == (mode in ('partial','staged'))):
+            and 0 < sample.cpu_cycles < 2**64 and
+            (sample.prep_ns > 0) == (mode in ('partial','staged','filtered'))):
         raise ValueError(f'inconsistent {mode} counters: {sample}')
     return sample
 
@@ -65,7 +67,7 @@ def stats(samples, mode, modes=MODES):
 
 def run(work, modes=MODES):
     work = work.resolve()
-    label = 'EARLY' if modes==EARLY else 'PGP'
+    label = {EARLY:'EARLY', FILTER:'FILTER', MODES:'PGP'}[modes]
     for count in COUNTS:
         samples = []
         for order in orders(modes):
