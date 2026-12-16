@@ -25,6 +25,7 @@ from phase2 import checked
 from phase11 import BASE, check_desc, field, fixture_fits, metadata, Snapshot
 import packages
 import timing
+import outcome
 
 WARP = '700769c2beeea43561f0a0e4337532fbd712be37db8a005ab72f17823f34f3f5'
 DLL = '8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d'
@@ -90,7 +91,7 @@ def compile_objects(work):
     version,family,abi = TARGETS['RDNA4']
     need(version==packages.NEW,'plugin target')
     subprocess.run([work/'pgp.exe','capture'],check=True,timeout=60)
-    for name,objects in [('whole',7),('split',8)]:
+    for name,objects in [('split',8),('whole',7)]:
         source = Path(name+'.sodb')
         path = Path(name+'.psdb')
         checked(soc,'checkpoint-db',source)
@@ -111,8 +112,16 @@ def compile_objects(work):
         print(f'PGP_AMD mode={name} sodb={source.stat().st_size} psdb={path.stat().st_size} '
               f'objects={objects} names={names} groups={size("groups")} keys={size("keys")} '
               f'values={len(payload)} bytes={sum(len(x[2]) for x in payload)}')
-        need(f'Create State Object: {objects} (0 failed)' in out and
-             payload and all(x[2] for x in payload),'state object offline compilation')
+        refs = rows(path,'SELECT a.key,a.version,b.key FROM groups g '
+                    'JOIN groupkeys a ON a.keyid=g.groupkeyid JOIN keys b ON b.keyid=g.valuekeyid')
+        if (name=='split' and not size('groups') and not size('keys') and not size('vals')
+                and outcome.unsupported(out,names,refs,payload)):
+            print('PGP_REJECT reason=offline_tier split_output_accepted=0 retry=whole')
+            continue
+        need(outcome.complete(out,names,refs,payload,split=name=='split') and
+             len(refs)==size('groups') and size('keys')*2==size('vals')==len(payload),
+             'state object offline compilation')
+        print('PGP_VERIFIED mode='+name+' target='+family+' registration=0')
 
 
 if __name__ == '__main__':
@@ -126,6 +135,10 @@ if __name__ == '__main__':
             print('PGP_PROBE',mode)
             return subprocess.run([work/'pgp.exe',mode],timeout=90).returncode
         probes=[probe(mode) for mode in ('bind','normal','check')]
+        if any(probes):
+            for code in ('0','7','2','9','1','3'):
+                print('PGP_TRY',code)
+                subprocess.run([work/'pgp.exe','smoke',code],timeout=30)
         try:
             compile_objects(work)
         finally:

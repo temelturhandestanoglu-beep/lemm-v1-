@@ -108,6 +108,15 @@ int main(int argc,char** argv) try {
     if (!verify && !capture && !bind && !normal && argc!=3) return 2;
     pgp::Scene scene(verify || bind);
     if (verify || normal) pgp::verify(scene);
+    else if (argc==3 && std::string_view(argv[1])=="smoke") {
+        const auto code=std::stoul(argv[2]);
+        pgp::require(code<14,"smoke index");
+        pgp::Program p;
+        const auto& row=scene.rows[code%7];
+        p.classic(scene,code>=7?row.sm5:row.sm6);
+        p.draw(scene,pgp::Scene::index(code%7));
+        std::printf("PGP_SMOKE ok=%lu\n",code);
+    }
     else if (bind) {
         auto shared=pgp::prepare(scene);
         for (UINT i=0;i<7;i++) pgp::Program{}.link(scene,i,shared.Get());

@@ -179,7 +179,16 @@ inline std::vector<unsigned char> render(ID3D12Device* device,ID3D12RootSignatur
     queue->ExecuteCommandLists(1,lists);
     // Synchronous readback only in this isolated test. No production frame loop.
     ok(queue->Signal(fence.Get(),1),"draw signal");
-    ok(fence->SetEventOnCompletion(1,nullptr),"draw wait");
+    const HANDLE event=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+    if(!event) throw std::runtime_error("draw event");
+    const auto signal=fence->SetEventOnCompletion(1,event);
+    if(FAILED(signal)) {
+        CloseHandle(event);
+        ok(signal,"draw signal event");
+    }
+    const auto status=WaitForSingleObject(event,15000);
+    CloseHandle(event);
+    if(status!=WAIT_OBJECT_0) throw std::runtime_error("draw wait");
     ok(device->GetDeviceRemovedReason(),"draw device removed");
     if(fence->GetCompletedValue()!=1) throw std::runtime_error("incomplete draw");
     std::vector<unsigned char> rgba(Bytes);
@@ -190,8 +199,11 @@ inline std::vector<unsigned char> render(ID3D12Device* device,ID3D12RootSignatur
     for(UINT i=0;i<Bytes;i+=4) {
         if(rgba[i] || rgba[i+1] || rgba[i+2]) ++covered;
     }
-    if(covered<16 || ((line || index>=4) ? covered>512 : (covered<1024 || covered>3072)))
+    if(covered<16 || ((line || index>=4) ? covered>512 : (covered<1024 || covered>3072))) {
+        std::fprintf(stderr,"DRAW_COVERAGE index=%u rgb=%u alpha=%u first=%u\n",
+                     index,covered,UINT(rgba[3]),UINT(rgba[0]));
         throw std::runtime_error("unexpected primitive coverage");
+    }
     return rgba;
 }
 
