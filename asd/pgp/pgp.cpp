@@ -1,6 +1,8 @@
 // Research only. Compare identical DXIL, roots, draws and fixed states.
 // Nothing here wraps a game command list or returns an ID3D12PipelineState
 // from a generic program.
+#include <windows.h>
+#include <initguid.h> // Define the SDK 621 database factory CLSID in this TU.
 #include "program.h"
 #include <chrono>
 #include <string_view>
@@ -20,6 +22,7 @@ void verify(Scene& s) {
     std::set<Buffer> distinct;
     unsigned sm5diff=0;
     for (UINT i=0;i<64;i++) {
+        if (i<7) std::printf("PGP_CHECK base=%u\n",i);
         Program p;
         p.classic(s,s.states[i]);
         gold[i]=p.draw(s,Scene::index(i));
@@ -35,6 +38,7 @@ void verify(Scene& s) {
     require(distinct.size()==7,"base images not distinct");
     std::printf("PGP_PORT sm5_sm6_different_pixels=%u total=28672 distinct=7\n",sm5diff);
     for (bool partial:{false,true}) {
+        std::printf("PGP_CHECK partial=%u\n",unsigned(partial));
         Object collection;
         if (partial) collection=prepare(s);
         std::array<Program,64> programs;
