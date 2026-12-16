@@ -7,6 +7,8 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 ## Sürüm testleri
 
+[2.1.13 · XeFG, eski oyun köprüsü, kare aralıkları, Mochizuki ve görüntü](2.1.13/README.md) sürümün 2.1.12 ile karşılaştırmasını, 10 bit SDR denemesini ve ölçümlerin sınırlarını içerir.
+
 [2.1.12 · NR toparlanması, işlemci, model önbelleği, VRAM ve görüntü](2.1.12/README.md) işlemci, WARP ve kurulum testlerini, 2.1.11 ile farkları ve açık sınırları içerir.
 
 [2.1.11 · NR, işlemci ve görüntü karşılaştırmaları](2.1.11/README.md) CPU ve Windows WARP sonuçlarını içerir. Yukarıdaki 15 oyun raporundan ayrı tutulmuştur.

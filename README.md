@@ -14,33 +14,32 @@ Lemmylevni, [OptiScaler](https://github.com/optiscaler/OptiScaler) ve AMD Radeon
 > Lemmylevni'nin NVIDIA, AMD veya Intel ile resmî bir bağlantısı yoktur. DLSS, FSR ve XeSS ilgili şirketlerin ticari markalarıdır.
 ## İndir
 
-**[Lemmylevni-2.1.12-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.12/Lemmylevni-2.1.12-Tam-Kurulum.zip)** · 397,0 MiB · Windows 64 bit
+**[Lemmylevni-2.1.13-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.13/Lemmylevni-2.1.13-Tam-Kurulum.zip)** · 397,0 MiB · Windows 64 bit
 
 İlk kurulum ve güncelleme için aynı ZIP’i kullanın. İki Mochizuki modeli dahildir. Mochizuki NR ve XeFG için ayrıca NVIDIA dosyası gerekmez.
 
-[Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.12/lemmylevni/OKU.md) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.12) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.12)
+[Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.13/lemmylevni/OKU.md) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.13) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.13)
 
 <details>
 <summary>İndirilen dosyayı doğrula</summary>
 
-Dosya boyutu 416.263.606 bayt.
+Dosya boyutu 416.272.997 bayt.
 
-SHA-256 `d5e764376bee6ec9c3b274302128d42b521448f39f73b352cac7d69c658f5242`
+SHA-256 `e0b362ece26ad5b1fcb6e5fefb86c8174cb6341285f2b0e7ab5d2c6124483448`
 
 </details>
 
-## 2.1.12’de neler değişti?
+## 2.1.13’te neler değişti?
 
-**30 FPS taban ve 2× kare üretimiyle oynuyorsanız aynı ayarlarla devam edebilirsiniz.** Gecikme, VSync, FPS sınırı, kuyruk ve çarpan ayarları korundu.
+- **Kare üretimi.** XeFG’nin bazı görüntü biçimi geçişlerinde eski biçimi bekleyip yeni kareleri sürekli reddetmesi düzeltildi. Hareket ve derinlik verisi kesildiğinde bir sonraki geçerli gönderimde görüntü geçmişi denetleniyor.
+- **Eski oyunlar.** D3D9 köprüsü aynı kopya sorgusunu yeniden kullanıyor. D3D9, D3D10 ve D3D11 yollarında gereksiz sürücü istekleri azaldı. Bitişik satırlar tek seferde kopyalanıyor.
+- **Mochizuki.** Model hazırlığında yinelenen dosya okumaları ve geçici kopyalar azaltıldı. İptal edilen işlerin kaynakları GPU kullanımı bitene kadar korunuyor.
+- **Görüntü.** 8 bit SDR’de ani hareketten kalan renk izleri, parçacıkların sabit arayüz sanılması ve eğri kenarlardaki ince parlak çizgiler üzerinde çalışıldı.
+- **Tanılama.** Günlükteki `LemmyFrame213` satırları en uzun kare aralığını ve çevresindeki NR işlemlerinin sürelerini gösteriyor.
 
-- **Ara sahneler.** Süreklilik koruması, 60 ve 30 FPS arasındaki geçişlerden sonra yeni kare hızına uyum sağlar. Uygun bir yükseltme işleminde NR üst üste sonuç vermezse görüntü geçmişi bir kez temizlenir.
-- **Eski oyunlar.** Oyun çözünürlük değişikliğini bildirmediğinde mod yeni boyutu üç kez doğrular. Arka arkaya iki değişiklik olursa XeFG’nin kullandığı önceki hareket ve derinlik tamponlarını erken bırakmadan devam edebilir.
-- **İşlemci ve model.** Modun beş görüntü programı kurulum paketi hazırlanırken derlenir. Durum metinleri için bellek yeniden kullanılır. Mochizuki, önbellekten yüklerken gereksiz Vulkan işlemlerini atlar. Eski tamponlar bırakılınca yeterli VRAM açılmışsa çalışan model bellekte kalır.
-- **Görüntü.** Hale filtresi, eğri kenarlarda beliren parlak çizgileri azaltırken ince telleri ve küçük ışıkları korumayı hedefler. Yükseltmesiz 8 bit SDR’de ani kamera dönüşlerindeki renk izleri ve hareketli parçacıkların arayüz sanılması ele alındı.
+Gecikme ayarları, VSync, kuyruk, FPS sınırı ve kare çarpanı aynı kaldı. ASD eklenmedi. 10 bit SDR deneyi testlerle sınırlı. Yeni HDR modu eklenmedi. Ortak hale filtresi desteklenen doğrusal yüzeylerde de çalışır.
 
-İşlemci ve bellek düzeltmeleri otomatik çalışır. Görüntü ve süreklilik seçenekleri isteğe bağlıdır. ASD eklenmedi. Oyunların kendi shader derleme süreci değişmedi.
-
-[Ayarlar ve sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.12) · [Ölçümler ve sınırlar](evidence/2.1.12/README.md) · [2.1.11 sürümü](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.11)
+[Ayarlar ve sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.13) · [Ölçümler ve sınırlar](evidence/2.1.13/README.md) · [2.1.12 sürümü](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.12)
 
 ## Ne işe yarar?
 ### Görüntü işleme (NR, Neural Rendering)
@@ -174,6 +173,10 @@ Türkçe menü iki görünüm sunar.
 
 OptiScaler.log içindeki `NR perf per thread` satırları, NR etkin olduğu sürece iş parçacığı başına yaklaşık 15 saniyede bir yazılır. Her grupta çağrı sayısı, ortalama ve en uzun süre (mikrosaniye), ardından eşiği aşan çağrı sayısı yer alır. İç içe ölçümleri toplamayın. GPU süreleri gecikmeli gelebilir. `NR cache` satırı model önbelleğinin nasıl kullanıldığını gösterir.
 
+#### Uzun kare aralıklarını okuma
+
+`LemmyFrame213` yaklaşık 30 saniyelik etkinlik pencerelerini özetler. Önce `series` alanına bakın. `XeFG-input` üretime giren oyun karelerini, `NR-…-call` ilgili NR çağrılarını izler. Ayrı satırları toplamayın. `over50ms` 50 ms’yi aşan aralıkların sayısıdır. `gap_us` en uzun aralığı mikrosaniye cinsinden verir. Örneğin 30 FPS tabanda olağan kare aralığı yaklaşık 33.333 µs’dir. GPU süreleri yaklaşık değerlerdir. Bu kayıtlar ekrandaki FPS’yi ve giriş gecikmesini ölçmez.
+
 #### Pasif renk ölçümü
 Lemmylevni, NR açıkken belirli aralıklarla üç görüntüyü karşılaştırır.
 <ul><li>Oyunun özgün karesi</li><li>NR uygulanmış görüntü</li><li>Görüntü korumasından sonraki sonuç</li></ul>
@@ -234,6 +237,12 @@ XeFG oturum boyunca açık kaldı. Çarpan değişikliklerinde sorun kaydedilmed
 - WARP’ta 1440p ve 2160p kontrolleri geçti. Ayrı testlerde 108 sentetik yüzey, kamera dönüşü, sabit arayüz ve hareketli parçacıklar karşılaştırıldı. [Ölçüm raporunda](evidence/2.1.12/README.md) tek piksellik keskin kenarlarda kalan parlaklık da yer alıyor.
 - Fiziksel RX 9070 XT’de ve gerçek oyunlarda 2.1.12’nin kare süresi, giriş gecikmesi ve görüntü kalitesi ölçülmedi.
 
+### Lemmylevni 2.1.13
+
+- [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49927390615) içinde 32 ve 64 bit temiz kurulum, 2.1.12’den güncelleme, onarım ve kaldırma dahil 142 kontrol geçti.
+- WARP’ta 1440p ve 2160p karşılaştırmaları yapıldı. [Ölçüm raporu](evidence/2.1.13/README.md) hareket, HUD, hale ve 10 bit SDR deneylerini ayrı ayrı ele alıyor.
+- Fiziksel RX 9070 XT’de ve gerçek oyunlarda FPS, giriş gecikmesi, mikro takılma veya görüntü kalitesi ölçülmedi.
+
 ### Ekran kartı uyumluluğu
 | Ekran kartı | Durum |
 |---|---|
@@ -249,7 +258,7 @@ XeFG oturum boyunca açık kaldı. Çarpan değişikliklerinde sorun kaydedilmed
 3. Oyunun çalıştırılabilir dosyasının bulunduğu klasörü seçin.
 <p>Oyun içinde <strong>Insert</strong> tuşuyla menüyü açın. Görüntü işleme için <strong>NR</strong>, kare üretimi için <strong>FG</strong> sayfasını kullanın.</p><p>Onarım ve kaldırma işlemleri için kurulum paketini saklayın.</p>
 
-[Ayrıntılı kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.12/lemmylevni/OKU.md)
+[Ayrıntılı kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.13/lemmylevni/OKU.md)
 ## Bilinen sınırlar
 - Sahneye göre siyah seviyesi ve renk korumaları yükseltmesiz 8 bit SDR gerektirir. Parlak kenar filtresi ayrıca desteklenen doğrusal yüzeylerde çalışabilir. Bu testler tam HDR uyumluluğunu doğrulamaz.
 - Sabit HUD katmanı çit ve fayans gibi tekrarlayan desenleri arayüz sanabilir.
@@ -292,6 +301,6 @@ Bu projelerin geliştiricilerine ve katkıda bulunan herkese teşekkürler.
 ## Lisans
 <p>Lemmylevni, OptiScaler ile aynı GPL-3.0 lisansını kullanır.</p><p>Mochizuki NR kodu MIT, F5 optik akış kodu GPL-3.0 lisanslıdır.</p><p>Diğer bileşenlerin lisans ve atıf belgeleri kaynak kodunda ve kurulum paketindeki <code>Licenses</code> klasöründe bulunur.</p>
 
-[GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.12/LICENSE) · [Mochizuki MIT](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.12/third_party/mochizuki/LICENSE) · [F5 lisansı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.12/OptiScaler/legacy_motion/LICENSE)
+[GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.13/LICENSE) · [Mochizuki MIT](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.13/third_party/mochizuki/LICENSE) · [F5 lisansı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.13/OptiScaler/legacy_motion/LICENSE)
 ## Geliştirme
-[Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-mochizuki-only) · [Kaynak kodu (2.1.12)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.12) · [Araştırmalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.12/arastirma) · [Testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49911313251) · [Proje geçmişi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/DAL-ENVANTERI.md)
+[Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-mochizuki-only) · [Kaynak kodu (2.1.13)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.13) · [Araştırmalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.13/arastirma) · [Testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49927390615) · [Proje geçmişi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/DAL-ENVANTERI.md)

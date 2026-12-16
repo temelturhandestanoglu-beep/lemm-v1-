@@ -44,19 +44,20 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Bir test geçmezse sürüm üretilmez.
 
 ## 4b. Hangi dal, hangi test, hangi paket (güncel: 17 Aralık 2026)
-- **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.12’nin sabit kaynağı `kaynak/2.1.12`, commit `c3ce96281a32bd9a9a12a50fd21bb0c6003599fb`.
+- **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.13’ün sabit kaynağı `kaynak/2.1.13`, commit `b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c`.
 - **Ana hat:** `.github/workflows/lemmylevni-2.yml`, `work/lemmylevni-mochizuki-only` ve `work/lemmylevni-2.1` dal adlarını tanır. Eski dalın kendi CI tanımı tarihsel bir kayıttır. İşleri:
   1. `testler`: birim ve kaynak testleri (`tests/lemmylevni2/run.py`), OpenNR 0.7.2 kare üretimi kilidi (`fg-korunan.txt`, `smooth_lock.py`)
-  2. `open-runtimes`, `mochizuki-kaynak`: OpenFG, OpenSR ve Mochizuki derlemeleri
+  2. `open-runtimes` OpenFG ve OpenSR derler. Etkin dalda Mochizuki çalışma zamanı `build` içinde derlenir. Ayrı `mochizuki-kaynak` işi bu dalda çalışmaz.
   3. `hareket`: D3D12 kaynak ömrü (`tests/sr_retirement_warp.cpp`) ve F5 hareket motoru (`tests/motion/warp.cpp`, `f5_warp.py`) WARP üzerinde
   4. `renk-sahne`: görüntü korumasının sahne seçenekleri, önceki koruma sürümleriyle WARP karşılaştırması; pasif renk ölçümü (`arastirma/renk/pasif/check.py`)
   5. `build`: Windows derlemesi ve WARP üzerinde görüntü koruması
-  6. `tam-paket`: 2.1.11 tam paketiyle karşılaştırma, Türkçe kurucu testleri (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Release oluşturmaz (`deb63c4f`'ten beri).
+  6. `tam-paket`: 2.1.12 tam paketiyle karşılaştırma, Türkçe kurucu testleri (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Release oluşturmaz (`deb63c4f`'ten beri).
 - **Diğer iş akışları:**
-  - `surum-yayimla.yml` (`ana`): depo sahibi Actions'tan çalıştırır, `onay` = `YAYIMLA`. İçindeki sabit `COMMIT`'in başarılı CI çalışmasından `lemmylevni-2-build` ve `open-runtimes` dosyalarını alır (30 gün saklanır). Modelleri yayımlanmış 2.1.11 paketinden SHA-256 ile doğrulayarak alır, tam paketi aynı araçla yeniden kurar, 2.1.11 ile karşılaştırır, kurucu testlerini tekrar çalıştırır. Sonra taslak oluşturur, dosyaları indirip doğrular, Latest olarak yayımlar ve `kaynak/<sürüm>` dalını açar. Yayımlanmış bir sürümü, başka commit'teki bir etiketi ya da kendi bırakmadığı bir taslağı değiştirmez.
+  - `surum-yayimla.yml` (`ana`): depo sahibi Actions'tan çalıştırır, `onay` = `YAYIMLA`. İçindeki sabit `COMMIT`'in başarılı CI çalışmasından `lemmylevni-2-build` ve `open-runtimes` dosyalarını alır (30 gün saklanır). Modelleri yayımlanmış 2.1.12 paketinden SHA-256 ile doğrulayarak alır, tam paketi aynı araçla yeniden kurar, 2.1.12 ile karşılaştırır, kurucu testlerini tekrar çalıştırır. Sonra taslak oluşturur, dosyaları indirip doğrular, Latest olarak yayımlar ve `kaynak/<sürüm>` dalını açar. Yayımlanmış bir sürümü, başka commit'teki bir etiketi ya da kendi bırakmadığı bir taslağı değiştirmez.
   - Eski `depo-temizligi.yml` 14 Aralık listelerine bağlıydı. [Tarihsel kayıt](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/b2ccc6a1a308d447622b87da7180dc4dfed99c56/.github/workflows/depo-temizligi.yml) işlem geçmişini açıklar.
   - `smooth.yml`: F5 Smooth düzeltmesini WARP'ta doğrular; `legacy_motion` değişince çalışır.
   - `just_build*.yml`, `release_debug.yml`: üst kaynak derlemeleri.
+- `smooth_lock.py` 142 kilitli dosyayı karşılaştırır. 2.1.13 için yeniden sabitlenen altı dosyayı önce 2.1.12 biçimine döndürüp eski kontrolleri uygular. Yeni iki yardımcı başlığın da özeti sabittir.
 - **Kaldırılanlar (2.1.3, `d86b7f7b`):** kör oyun testi, pasif SDR ölçümünün ayarı ve test zamanlaması (ölçüm 2.1.4'te ayarsız döndü), deneysel hareket düzeltmeleri (H1, kenar ve ters dönüş), kare kaydı sürümü, modelsiz güncelleme paketi, yan paket hatları ve araştırma iş akışları (`hud213`, `gamewarp`, `quality213`, `edge-warp`, `renk-lab`, `akis-deneyi`, `h1-e4`, `game213-draft`, `edge-draft`, `sdr-full`). Kodları git geçmişinde (`a24fb9cd`), ölçüm kayıtları `arastirma/` altında.
 - **Pasif renk ölçümü (2.1.4'ten beri, `PassiveSdr.h`):** 2.1.5 ile 8 bit SDR yanında 10 bit tam aralıklı Rec.709 SDR ölçülür. `bits` alanı bunları ayırır. Depo sahibinin isteğiyle (14 Aralık) her zaman açık, menüsüz ve ayarsız. "Yeni özellik varsayılan kapalı" kuralının bilinçli istisnasıdır. Görüntüyü değiştirmez. NR açıkken 15 s sonra, sonra 30 s'de bir `OptiScaler.log`'a `LemmySDR v=1` satırı yazar: `in` oyunun karesi, `nr` korumadan önce NR, `out` ekrana giden kare. Özet: `python arastirma/renk/pasif/review.py OptiScaler.log`.
 - **HUD katmanı:** `XeFG_Dx12.cpp` içindeki `LEMMY_HUD213` blokları kilitli; onaylı özetleri `smooth_lock.py`'dedir. Bloklar `dlssnr/amd/GameTrial.h` içindeki her zaman kapalı ölçüm arayüzünü çağırır.
