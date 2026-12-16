@@ -1,0 +1,25 @@
+name: Partial graphics lab
+on:
+  push:
+    branches: ['arastirma/asd']
+    paths:
+      - '.github/workflows/asd-pgp.yml'
+      - 'asd/pgp/**'
+      - 'asd/packages.py'
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/arastirma/asd'
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: asd
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Inventory official WARP and AMD package metadata without executing downloads
+        run: python -I -B -u asd/pgp/inventory.py
