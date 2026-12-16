@@ -5,6 +5,10 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 **Grafikleri açmak için** HTML dosyasını indirip tarayıcıda açın. Yazılı raporları doğrudan GitHub’da okuyabilirsiniz.
 
+## Sürüm testleri
+
+[2.1.11 · NR, işlemci ve görüntü karşılaştırmaları](2.1.11/README.md) CPU ve Windows WARP sonuçlarını içerir. Yukarıdaki 15 oyun raporundan ayrı tutulmuştur.
+
 ## Aralık 2026
 
 | Sürüm ve rapor | Oyunlar | Ne ölçüldü? |

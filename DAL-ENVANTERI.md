@@ -1,6 +1,20 @@
 # Lemmylevni depo envanteri
 
-## 16 Aralık 2026
+## 17 Aralık 2026
+
+| Kayıt | Konum |
+|---|---|
+| Güncel sürüm | [2.1.11](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.11) · [Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.11/Lemmylevni-2.1.11-Tam-Kurulum.zip) |
+| Sabit kaynak | [kaynak/2.1.11](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.11) ve [lemmylevni-2.1.11](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.11) aynı [`a2fa1804`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/a2fa180418eae5878f8be6e240159ff23c08016c) kaydını gösterir. |
+| Doğrulama | [Derleme, WARP ve Windows kurulum testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49900232399) · [Yayın ve indirme doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49905600329) |
+| Geliştirme | [work/lemmylevni-mochizuki-only](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-mochizuki-only) |
+| Önceki sürüm | [2.1.10](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.10) ve [kaynak dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.10) korundu. |
+
+Tek kurulum ZIP’inin SHA-256 değeri `533547a2b967251f7005292162ab3c52fb5368608357e2a07c6b23758b468f34`.
+
+[2.1.11 ölçüm raporu](evidence/2.1.11/README.md) · [Oyun raporları](evidence/README.md)
+
+## 16 Aralık 2026 · 2.1.10
 
 | Kayıt | Konum |
 |---|---|

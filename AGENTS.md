@@ -43,17 +43,17 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Hangi dal, hangi test, hangi paket (güncel: 16 Aralık 2026)
-- **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.10’un sabit kaynağı `kaynak/2.1.10`, commit `637b9f0336e16de3ee396d0020b5d48096d554e8`.
+## 4b. Hangi dal, hangi test, hangi paket (güncel: 17 Aralık 2026)
+- **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.11’in sabit kaynağı `kaynak/2.1.11`, commit `a2fa180418eae5878f8be6e240159ff23c08016c`.
 - **Ana hat:** `.github/workflows/lemmylevni-2.yml`, `work/lemmylevni-mochizuki-only` ve `work/lemmylevni-2.1` dal adlarını tanır. Eski dalın kendi CI tanımı tarihsel bir kayıttır. İşleri:
   1. `testler`: birim ve kaynak testleri (`tests/lemmylevni2/run.py`), OpenNR 0.7.2 kare üretimi kilidi (`fg-korunan.txt`, `smooth_lock.py`)
   2. `open-runtimes`, `mochizuki-kaynak`: OpenFG, OpenSR ve Mochizuki derlemeleri
   3. `hareket`: D3D12 kaynak ömrü (`tests/sr_retirement_warp.cpp`) ve F5 hareket motoru (`tests/motion/warp.cpp`, `f5_warp.py`) WARP üzerinde
   4. `renk-sahne`: görüntü korumasının sahne seçenekleri, önceki koruma sürümleriyle WARP karşılaştırması; pasif renk ölçümü (`arastirma/renk/pasif/check.py`)
   5. `build`: Windows derlemesi ve WARP üzerinde görüntü koruması
-  6. `tam-paket`: 2.1.9 tam paketiyle karşılaştırma, Türkçe kurucu testleri (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Release oluşturmaz (`deb63c4f`'ten beri).
+  6. `tam-paket`: 2.1.10 tam paketiyle karşılaştırma, Türkçe kurucu testleri (Windows PowerShell 5.1, Direct3D 9 yolu dahil). Release oluşturmaz (`deb63c4f`'ten beri).
 - **Diğer iş akışları:**
-  - `surum-yayimla.yml` (`ana`): depo sahibi Actions'tan çalıştırır, `onay` = `YAYIMLA`. İçindeki sabit `COMMIT`'in başarılı CI çalışmasından `lemmylevni-2-build` ve `open-runtimes` dosyalarını alır (30 gün saklanır). Modelleri yayımlanmış 2.1.9 paketinden SHA-256 ile doğrulayarak alır, tam paketi aynı araçla yeniden kurar, 2.1.9 ile karşılaştırır, kurucu testlerini tekrar çalıştırır. Sonra taslak oluşturur, dosyaları indirip doğrular, Latest olarak yayımlar ve `kaynak/<sürüm>` dalını açar. Yayımlanmış bir sürümü, başka commit'teki bir etiketi ya da kendi bırakmadığı bir taslağı değiştirmez.
+  - `surum-yayimla.yml` (`ana`): depo sahibi Actions'tan çalıştırır, `onay` = `YAYIMLA`. İçindeki sabit `COMMIT`'in başarılı CI çalışmasından `lemmylevni-2-build` ve `open-runtimes` dosyalarını alır (30 gün saklanır). Modelleri yayımlanmış 2.1.10 paketinden SHA-256 ile doğrulayarak alır, tam paketi aynı araçla yeniden kurar, 2.1.10 ile karşılaştırır, kurucu testlerini tekrar çalıştırır. Sonra taslak oluşturur, dosyaları indirip doğrular, Latest olarak yayımlar ve `kaynak/<sürüm>` dalını açar. Yayımlanmış bir sürümü, başka commit'teki bir etiketi ya da kendi bırakmadığı bir taslağı değiştirmez.
   - Eski `depo-temizligi.yml` 14 Aralık listelerine bağlıydı. [Tarihsel kayıt](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/b2ccc6a1a308d447622b87da7180dc4dfed99c56/.github/workflows/depo-temizligi.yml) işlem geçmişini açıklar.
   - `smooth.yml`: F5 Smooth düzeltmesini WARP'ta doğrular; `legacy_motion` değişince çalışır.
   - `just_build*.yml`, `release_debug.yml`: üst kaynak derlemeleri.
