@@ -1,0 +1,93 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49775278707/job/153344180830
+2026-12-16T10:28:59.3745005Z 0c1f3058db93c4462844a418e66bc5bd48ecb592
+2026-12-16T10:29:00.2176139Z 0c1f3058db93c4462844a418e66bc5bd48ecb592
+2026-12-16T10:29:05.3683212Z Ran 22 tests in 1.190s
+2026-12-16T10:29:05.3683473Z OK
+2026-12-16T10:29:24.8823551Z PSO direct requests=72 creates=72 retained=0 stores=0 loads=0 pixels=1536 values=24 first_ns=67171300 lookup_ns=73861100
+2026-12-16T10:29:24.8824859Z PSO slots4 requests=72 creates=52 retained=20 stores=0 loads=0 pixels=1536 values=24 first_ns=1326300 lookup_ns=4638200
+2026-12-16T10:29:24.8825895Z PSO slots12 requests=72 creates=12 retained=60 stores=0 loads=0 pixels=1536 values=24 first_ns=1349300 lookup_ns=1356900
+2026-12-16T10:29:24.8826654Z PSO WARP shader_cache_hr=0x00000000 flags=0x3
+2026-12-16T10:29:24.8827425Z PSO library_seed requests=12 creates=12 retained=0 stores=12 loads=0 pixels=256 values=4 first_ns=1447100 lookup_ns=1447100
+2026-12-16T10:29:24.8828240Z PSO library_init_ns=17300
+2026-12-16T10:29:24.8828966Z PSO library_restored requests=72 creates=0 retained=0 stores=0 loads=72 pixels=1536 values=24 first_ns=1267500 lookup_ns=1391200
+2026-12-16T10:29:24.8829847Z PSO library_stale requests=12 creates=12 retained=0 stores=0 loads=0 pixels=256 values=4 first_ns=10600400 lookup_ns=10600400
+2026-12-16T10:29:24.8830499Z PSO LIBRARY PASS serialized=12528 stale_refused=12
+2026-12-16T10:29:24.8830979Z PSO PASS adapter=WARP hardware=0 game=0
+2026-12-16T10:29:26.4832976Z RESTART trial=0 mode=direct init_ns=0 first_ns=1696500 later_ns=7201800 wall_ns=87240400
+2026-12-16T10:29:26.4833786Z RESTART trial=0 mode=hold init_ns=0 first_ns=1731900 later_ns=8100 wall_ns=52255300
+2026-12-16T10:29:26.4834368Z RESTART trial=0 mode=restore init_ns=29200 first_ns=1750200 later_ns=120700 wall_ns=52345700
+2026-12-16T10:29:26.4834956Z RESTART trial=1 mode=direct init_ns=0 first_ns=1661100 later_ns=6991300 wall_ns=88002400
+2026-12-16T10:29:26.4835604Z RESTART trial=1 mode=restore init_ns=41300 first_ns=1588700 later_ns=122200 wall_ns=53170600
+2026-12-16T10:29:26.4836163Z RESTART trial=1 mode=hold init_ns=0 first_ns=1732100 later_ns=8200 wall_ns=52698400
+2026-12-16T10:29:26.4836689Z RESTART trial=2 mode=hold init_ns=0 first_ns=1731600 later_ns=8400 wall_ns=57489000
+2026-12-16T10:29:26.4837259Z RESTART trial=2 mode=direct init_ns=0 first_ns=1719000 later_ns=7020800 wall_ns=86647100
+2026-12-16T10:29:26.4837834Z RESTART trial=2 mode=restore init_ns=30900 first_ns=1700800 later_ns=120200 wall_ns=53486000
+2026-12-16T10:29:26.4838693Z RESTART trial=3 mode=hold init_ns=0 first_ns=1751100 later_ns=10400 wall_ns=56992000
+2026-12-16T10:29:26.4839262Z RESTART trial=3 mode=restore init_ns=27800 first_ns=1593500 later_ns=118700 wall_ns=53965400
+2026-12-16T10:29:26.4839878Z RESTART trial=3 mode=direct init_ns=0 first_ns=1762200 later_ns=7325600 wall_ns=87710400
+2026-12-16T10:29:26.4840463Z RESTART trial=4 mode=restore init_ns=27600 first_ns=1528900 later_ns=119500 wall_ns=51572100
+2026-12-16T10:29:26.4841035Z RESTART trial=4 mode=direct init_ns=0 first_ns=1738100 later_ns=6928000 wall_ns=86546200
+2026-12-16T10:29:26.4841586Z RESTART trial=4 mode=hold init_ns=0 first_ns=1827000 later_ns=8100 wall_ns=52423800
+2026-12-16T10:29:26.4842139Z RESTART trial=5 mode=restore init_ns=29300 first_ns=1617000 later_ns=119000 wall_ns=51711900
+2026-12-16T10:29:26.4842672Z RESTART trial=5 mode=hold init_ns=0 first_ns=1723300 later_ns=8900 wall_ns=51741500
+2026-12-16T10:29:26.4843238Z RESTART trial=5 mode=direct init_ns=0 first_ns=1676800 later_ns=6762100 wall_ns=85877500
+2026-12-16T10:29:26.4843913Z RESTART medians_us mode=direct first_plus_init=1707.75 later=7006.05 all_plus_init=8702.95 process=86943.75
+2026-12-16T10:29:26.4844592Z RESTART medians_us mode=hold first_plus_init=1732.0 later=8.3 all_plus_init=1740.15 process=52561.1
+2026-12-16T10:29:26.4845264Z RESTART medians_us mode=restore first_plus_init=1638.15 later=119.85 all_plus_init=1758.75 process=52758.15
+2026-12-16T10:29:26.4846189Z RESTART PASS seed_bytes=12528 processes=18 restored=432 direct=432 retained=360 pixels=27648 compute_values=432 adapter=WARP game=0
+2026-12-16T10:29:27.8578923Z HEAP WARP run=0 reuse=0 creates=48 hits=0 pendingMiss=16 replacements=0 verifiedBytes=6030336 scratchAllocatedBytes=6291456 peakScratchBytes=786432 hash=A45C8416B9EF4120
+2026-12-16T10:29:27.8580179Z HEAP WARP run=0 reuse=1 creates=7 hits=41 pendingMiss=2 replacements=1 verifiedBytes=6030336 scratchAllocatedBytes=917504 peakScratchBytes=786432 hash=A45C8416B9EF4120
+2026-12-16T10:29:27.8581259Z HEAP WARP run=1 reuse=1 creates=7 hits=41 pendingMiss=2 replacements=1 verifiedBytes=6030336 scratchAllocatedBytes=917504 peakScratchBytes=786432 hash=3CCFDF7589BDF720
+2026-12-16T10:29:27.8582325Z HEAP WARP run=1 reuse=0 creates=48 hits=0 pendingMiss=16 replacements=0 verifiedBytes=6030336 scratchAllocatedBytes=6291456 peakScratchBytes=786432 hash=3CCFDF7589BDF720
+2026-12-16T10:29:27.8583627Z HEAP WARP run=2 reuse=0 creates=48 hits=0 pendingMiss=16 replacements=0 verifiedBytes=6030336 scratchAllocatedBytes=6291456 peakScratchBytes=786432 hash=0A9ABA0BBAD73EE0
+2026-12-16T10:29:27.8584661Z HEAP WARP run=2 reuse=1 creates=7 hits=41 pendingMiss=2 replacements=1 verifiedBytes=6030336 scratchAllocatedBytes=917504 peakScratchBytes=786432 hash=0A9ABA0BBAD73EE0
+2026-12-16T10:29:27.8585478Z HEAP PASS WARP pairs=3 regionsPerRun=8 direct+copy fullOverwrite=1 acquireWaits=0
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49775278707/job/153344181673
+2026-12-16T10:28:58.7513507Z 0c1f3058db93c4462844a418e66bc5bd48ecb592
+2026-12-16T10:28:59.4286984Z 0c1f3058db93c4462844a418e66bc5bd48ecb592
+2026-12-16T10:29:00.7725017Z Ran 22 tests in 0.353s
+2026-12-16T10:29:00.7725240Z OK
+2026-12-16T10:29:04.3263499Z SLOTS PASS requests=200000 threads=8 resets=1024 wrong=0
+
+Yerel Linux deneyi, yalnız sentetik kayıtlar, gerçek oyun dosyası yok.
+LOCAL synthetic AMD bytes 5798655 rows 11003
+LOCAL synthetic NVD bytes 5704322 rows 10824
+LOCAL synthetic ITL bytes 2935991 rows 5571
+LOCAL synthetic index PASS 1 ms 146.3 bytes_read 14439175 ready=0 active=0
+LOCAL synthetic index PASS 2 ms 141.5 bytes_read 14439175 ready=0 active=0
+LOCAL synthetic index PASS 3 ms 131.4 bytes_read 14439175 ready=0 active=0
+
+Çalışma dizini asd/engine. Python 3 ile çalıştırılan kod.
+
+import ue_inputs, ue_fixture, tempfile, time, pathlib, json, hashlib
+from struct import pack_into
+with tempfile.TemporaryDirectory() as t:
+    root = pathlib.Path(t)/'Content'
+    folder = root/'PipelineCaches'/'Windows'
+    folder.mkdir(parents=True)
+    sizes = {'AMD':11003,'NVD':10824,'ITL':5571}
+    for vendor,rows in sizes.items():
+        content,_=ue_fixture.fixture([(i%1250,i%16) for i in range(rows)],[(('vs'+str(i)).encode(),('ps'+str(i)).encode()) for i in range(1250)],32320+rows)
+        b=bytearray(content)
+        guid=hashlib.sha256(vendor.encode()).digest()[:16]
+        b[17:33]=guid
+        pack_into('<IB',b,12,441,10)
+        for i in range(rows):
+            k=49+393*rows+17+134*i
+            b[k+20:k+36]=guid
+            pack_into('<qqQq',b,k+36,i, i+2,1,i%7)
+        file=folder/('Cronos_PCD3D_SM6_'+vendor+'.recorded.upipelinecache')
+        file.write_bytes(b)
+        print('LOCAL synthetic',vendor,'bytes',len(b),'rows',rows)
+    for i in range(3):
+        started=time.perf_counter()
+        info=ue_inputs.scan(root, detail=True)
+        used=time.perf_counter()-started
+        assert info['status']=='inspected' and len(info['files'])==3
+        assert not any(info[k] for k in ['build_verified','graphics_ready','cache_active'])
+        for rec in info['files']:
+            count=sizes[{'AMD':'AMD','INTEL':'ITL','NVIDIA':'NVD'}[rec['vendor_hint']]]
+            assert rec['index']['descriptors']==dict(compute=0,graphics=count,ray_tracing=0)
+            assert rec['index']['usage']['all']['binds']==sum(j%7 for j in range(count))
+        print('LOCAL synthetic index PASS',i+1,'ms',round(used*1000,1),'bytes_read',info['bytes_read'],'ready=0 active=0')
