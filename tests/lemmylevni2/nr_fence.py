@@ -260,6 +260,39 @@ int main() {
     std::printf("30000 takeovers: retained after completion=%u, early releases=%u, extra waits=%u\n",
                 leaked, earlyDrop, extraWait);
     if (leaked || earlyDrop || extraWait) return 1;
+    // A native Present can be disabled between a timed-out hand-off from another API and its retry.
+    // That Present owns only the listed contexts. It must not forget or destroy the outstanding owner.
+    for (unsigned i = 0; i < 12000; ++i) {
+        Context native, other;
+        native.completed = native.serial;
+        other.budget = 4000;
+        other.timeout = true;
+        Bridge external {&other};
+        contexts = {&native};
+        context = i % 2 ? &native : &other;
+        bridge11 = i % 2 ? &external : nullptr;
+        holdsNetwork = runtimeLoaded = true;
+        takeoverPending = false;
+        current = MochizukiPlace::BeforeSr;
+        Config::Instance()->DlssNrEnabled.enabled = true;
+        ReleaseForUpscaler();
+        assert(takeoverPending && !native.mochizuki && other.waited == 1);
+        current = MochizukiPlace::Present;
+        Config::Instance()->DlssNrEnabled.enabled = false;
+        if (i % 3 == 0) other.completed = other.serial;
+        if (i % 3 == 1) other.completed = UINT64_MAX;
+        ReleaseDisabledPresent();
+        assert(other.mochizuki && takeoverPending && holdsNetwork && runtimeLoaded && other.waited == 1);
+        current = MochizukiPlace::BeforeSr;
+        Config::Instance()->DlssNrEnabled.enabled = true;
+        ReleaseForUpscaler();
+        if (i % 3 != 0) assert(other.mochizuki && takeoverPending && other.waited == 1);
+        if (i % 3 == 1) continue; // removed device
+        other.completed = other.serial;
+        ReleaseForUpscaler();
+        assert(!other.mochizuki && !takeoverPending && !holdsNetwork && !runtimeLoaded && other.waited == 1);
+    }
+    std::puts("PASS 12000 mixed Present hand-offs: unlisted owners preserved, no second wait");
     return stale || repeated || pinned;
 }
 """

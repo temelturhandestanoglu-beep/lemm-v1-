@@ -2078,6 +2078,12 @@ inline void ReleaseDisabledPresent()
     }
     if (!pending)
     {
+        // Listed networks have been released. An interop owner outside that list may still be
+        // waiting for its hand-off. Only ReleaseForUpscaler can retire it and its FG guides.
+        if (takeoverPending.load(std::memory_order_relaxed) &&
+            ((context && context->mochizuki) || (bridge11 && bridge11->engine && bridge11->engine->mochizuki)))
+            return;
+
         runtimeLoaded = false;
         takeoverPending = false;
         holdsNetwork = false;
