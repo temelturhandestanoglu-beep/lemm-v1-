@@ -1,0 +1,183 @@
+16 Aralık 2026 · W · Linux · Python 3.12.16 · SQLite 3.55.0
+
+Yerel kontrol, dört grup ve dört anahtar içeren küçük bir SQLite modeli kurar.
+Her anahtar için iki ayrı değer türü beklenir. Gerçek w_baseline.witness ve
+v_consumer.check_output çağrılır. Şema testin okuduğu sütunlarla sınırlı.
+Windows SDK, AMD eklentisi, oyun, sürücü ve D3DSCR kullanılmadı.
+
+Düzeltme öncesinde iki ayrı kusur gözlendi. Sekiz değerin anahtarlara
+3/1/2/2 dağılması yapısal doğrulamadan geçiyordu. Ayrıca bir BLOB alanının
+yerine kendi özetinin metin gösterimini yazınca iki karşılaştırma özeti de
+aynı kalıyordu. Bu gözlem tüm dosyanın SHA-256 değerini kapsamıyor.
+
+Önceki sürümde aşağıdaki ortak tanımların sonuna eklenen kısa kontrol
+with TemporaryDirectory() as tmp:
+    p,q,r=[Path(tmp,str(i)+'.sqlite') for i in range(3)]
+    make(p)
+    make(q,sql=skew)
+    make(r,sql=as_text,args=(text_value,))
+    assert read(q)['groups']==read(p)['groups']
+    print('3/1/2/2 values passed structural validation')
+    assert read(r)==read(p)
+    print('TEXT substitution for one BLOB produced identical witness')
+
+İlk gözlemde w_baseline.py SHA-256 ve komut çıktısı
+952a9e3a1b2d632a6f020ab17fd716655829a113d9a67446c1711ba92a20aeff  w_baseline.py
+3/1/2/2 values passed structural validation
+TEXT substitution for one BLOB produced identical witness
+
+Düzeltme sonrası asd/ dizininde tekrarlanabilir komut
+
+sha256sum w_baseline.py
+python -B - <<'PY'
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from hashlib import sha256
+from itertools import permutations
+from collections import Counter
+import sqlite3
+from w_baseline import witness
+from v_consumer import check_output
+
+assert __debug__
+n = 4
+base = tuple(range(n))
+def make(path, order=base, groups=base, rekey=False, sql='', args=()):
+    key = (303, 55, 989, 11) if rekey else (10, 20, 30, 40)
+    g = (888, 131, 666, 17) if rekey else (50, 60, 70, 80)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.executescript("""
+          PRAGMA foreign_keys=OFF;
+          CREATE TABLE compiler_id(family TEXT, abi INTEGER, version TEXT);
+          INSERT INTO compiler_id VALUES ('AMD_NAVI48:gfx1201',9007201353795546,'32.0.32029.2010');
+          CREATE TABLE app_id(exe_path TEXT, app_name TEXT, engine_name TEXT,
+                 app_version TEXT, engine_version TEXT, app_profile_version INTEGER);
+          INSERT INTO app_id VALUES ('lab.exe','LemmylevniASD','Lab','1.0.0.0','1.0.0.0',0);
+          CREATE TABLE keys(keyid INTEGER PRIMARY KEY, key BLOB);
+          CREATE TABLE vals(keyid INTEGER, type INTEGER, value BLOB);
+          CREATE TABLE groupkeys(keyid INTEGER PRIMARY KEY, key BLOB);
+          CREATE TABLE groups(groupkeyid INTEGER REFERENCES groupkeys(keyid), valuekeyid INTEGER);
+        """)
+        for i in order:
+            db.execute('INSERT INTO keys VALUES (?,?)',(key[i],bytes([100+i])))
+            db.execute('INSERT INTO groupkeys VALUES (?,?)',(g[i],bytes([200+i])))
+            db.execute('INSERT INTO groups VALUES (?,?)',(g[i],key[groups[i]]))
+            for t in (1,2):
+                db.execute('INSERT INTO vals VALUES (?,?,?)',(key[i],t,bytes([i,t])))
+        if sql:
+            db.execute(sql,args)
+
+def read(path, target='RDNA4'):
+    return witness(path,target,n)
+
+skew = "UPDATE vals SET keyid=10, type=3 WHERE keyid=20 AND type=1"
+as_text = "UPDATE vals SET value=? WHERE keyid=10 AND type=1"
+text_value = 'blob:'+sha256(bytes([0,1])).hexdigest()
+with TemporaryDirectory() as tmp:
+    checked=Counter()
+    def build(**opts):
+        path=Path(tmp,str(checked['files'])+'.sqlite')
+        checked['files'] += 1
+        make(path,**opts)
+        return path
+
+    p=build()
+    baseline=read(p)
+    assert all(len(h)==64 for h in baseline.values())
+    check_output(p,'RDNA4',4)
+    print('reference', baseline['payload'],baseline['groups'])
+
+    for order in permutations(base):
+        for rekey in (False,True):
+            alt=build(order=order,rekey=rekey)
+            assert read(alt)==baseline
+            checked['reordered']+=1
+    print('same witness across row orders and independent key/group ID ranges',checked['reordered'])
+
+    for perm in permutations(base):
+        if perm==base:
+            continue
+        alt=build(groups=perm)
+        check_output(alt,'RDNA4',n)
+        result=read(alt)
+        assert result['payload']==baseline['payload'] and result['groups']!=baseline['groups']
+        checked['rerouted']+=1
+    print('nonidentity group permutations passing counts but changing only groups',checked['rerouted'])
+
+    for i,t in [(i,t) for i in base for t in (1,2)]:
+        alt=build(sql="UPDATE vals SET value=? WHERE keyid=? AND type=?",
+                  args=(bytes([i,t,42]),(i+1)*10,t))
+        result=read(alt)
+        assert result['payload']!=baseline['payload'] and result['groups']==baseline['groups']
+        checked['values']+=1
+    print('nonempty value edits changing only payload',checked['values'])
+
+    def expect_rejection(label,sql='',args=(),target='RDNA4'):
+        alt=build(sql=sql,args=args)
+        try:
+            read(alt,target)
+        except ValueError as err:
+            print('rejected',label,'->',err)
+            checked['reject']+=1
+        else:
+            raise AssertionError(label)
+    expect_rejection('orphan group foreign key','INSERT INTO groups VALUES (999,10)')
+    expect_rejection('orphan value key','INSERT INTO groups VALUES (50,999)')
+    expect_rejection('unlinked group',"INSERT INTO groupkeys VALUES (999,x'ab')")
+    expect_rejection('unlinked key',"INSERT INTO keys VALUES (999,x'cd')")
+    expect_rejection('dangling payload','UPDATE vals SET keyid=999 WHERE keyid=20 AND type=1')
+    expect_rejection('missing payload','DELETE FROM vals WHERE keyid=10 AND type=2')
+    expect_rejection('empty payload',"UPDATE vals SET value=x'' WHERE keyid=10 AND type=2")
+    expect_rejection('repeated type','UPDATE vals SET type=1 WHERE keyid=10')
+    expect_rejection('duplicate key',"UPDATE keys SET key=x'64' WHERE keyid=20")
+    expect_rejection('duplicate group',"UPDATE groupkeys SET key=x'c8' WHERE keyid=60")
+    expect_rejection('many-to-one','UPDATE groups SET valuekeyid=10 WHERE valuekeyid=20')
+    expect_rejection('wrong app',"UPDATE app_id SET app_name='SomeOtherApp'")
+    expect_rejection('wrong profile version','UPDATE app_id SET app_profile_version=1')
+    expect_rejection('wrong ABI','UPDATE compiler_id SET abi=abi+1')
+    expect_rejection('other family, same ABI',target='RDNA3')
+    expect_rejection('3/1/2/2',skew)
+    alt=build(sql=as_text,args=(text_value,))
+    try:
+        result=read(alt)
+    except ValueError as err:
+        print('rejected TEXT substitution ->',err)
+    else:
+        assert result['payload']!=baseline['payload'] and result['groups']==baseline['groups']
+        print('TEXT substitution now changes payload')
+    assert checked==dict(files=97,reordered=48,rerouted=23,values=8,reject=16)
+    print('PASS',dict(checked))
+PY
+
+Komut çıktısı
+d43161b04b217120e9101d946dcddeac91e34a3d8907c669e3a925f21479cb91  w_baseline.py
+reference afe6ab37f7eb49fa12d08ab8108d1a758372e46a7c91831eb36e60afd95df8ea 9e514a79e6eb434e721a8f3a1d2bc18e1fa42dc509f02fafe97e78d7e52ce8a2
+same witness across row orders and independent key/group ID ranges 48
+nonidentity group permutations passing counts but changing only groups 23
+nonempty value edits changing only payload 8
+rejected orphan group foreign key -> W foreign keys
+rejected orphan value key -> W raw count groups
+rejected unlinked group -> W raw count groupkeys
+rejected unlinked key -> W raw count keys
+rejected dangling payload -> W bindings
+rejected missing payload -> W raw count vals
+rejected empty payload -> W bindings
+rejected repeated type -> W bindings
+rejected duplicate key -> W bindings
+rejected duplicate group -> W bindings
+rejected many-to-one -> V group cardinality
+rejected wrong app -> V PSDB identity
+rejected wrong profile version -> V PSDB identity
+rejected wrong ABI -> V compiler identity
+rejected other family, same ABI -> V compiler identity
+rejected 3/1/2/2 -> W bindings
+TEXT substitution now changes payload
+PASS {'files': 97, 'reordered': 48, 'rerouted': 23, 'values': 8, 'reject': 16}
+exit 0
+
+97 dosya bir temel örnek, 48 sıra ve kimlik denemesi, 23 farklı grup
+eşlemesi, sekiz değer değişikliği, 16 ret ve bir metin değişimini içeriyor.
+Sıra ve kimlik denemelerine özgün sıradaki kontrol de dahil. Grup değişikliği
+veya dolu bir değerdeki değişiklik kendi başına biçim hatası sayılmıyor.
+Bunları ayırt etmek için özetler ayrıca güvenilir referansla karşılaştırılmalı.

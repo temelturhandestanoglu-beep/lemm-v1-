@@ -1,0 +1,158 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49677807868
+commit c55071fa791c2c5d2d11ff060335a3bc940157da
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Name : AMD EPYC 7763 64-Core Processor
+Caption     : Microsoft Windows Server 2025 Datacenter
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+Windows-2025Server-10.0.26100-SP0 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+build/native/bin/x64/D3D12Core.dll 156098a8827828f378fc62d1a148b44cd062429e7dec14f109540f7b5b2048df
+build/native/bin/x64/D3D12StateObjectCompiler.exe 71bf5c893d4fd06bbd66c4a20b38af3568ef2aabcb6ec9e7cc243d02c8978f8b
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+build/native/bin/x64/amdxc_compiler.dll 82a67041146748747bce7e4872b5b0b6ecf7896a20ce8e5b2191c204cc31791a
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+build/native/bin/x64/amdxc_compiler.dll 711dadcd2fddc78cb4a5b518ee07e73d403a74d0f4c8ec3916ab16c432203bfd
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe 3c1d8f3aa0d1c970732f14d61d3a4b5dfa8ca4b7c81d567643f39f6cef412010
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+FILE d-a-24.sodb 503808 eaf8085e2c1b399b465d08dfe8cdc910d4b2ea220335e0c0d170016a0f0fb42a
+FILE d-a-32.sodb 503808 e5254e2fea337197a978b3ab509a33456d973767ab1d979e5feaba7fe1e3f32d
+D MATCH a STORED actual=24 policy=32 wanted=32 offered=32 common=16 missing=16 extra=16
+D MATCH a RDNA4 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA4-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA3 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA3-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+D MATCH a RDNA2 actual=24 policy=32 wanted=32 offered=32 common=32 missing=0 extra=0
+D MATCH a RDNA2-values actual=24 policy=32 wanted=64 offered=64 common=64 missing=0 extra=0
+FILE dxcompiler.dll 14261232 495033935c058fc6d318ac257afdfa910795bf41b7e5ba905a0e7191dc8bd4fa
+Selected commands and results. Synthetic inputs only.
+LINK=/Brepro (E0 step only)
+call asd\build.cmd p5
+python -u asd\w_baseline.py
+W0 EXE sha256=5760def7cade8d99aca8c54ef24c2209f4290515c73efd9fc724f415c150befc
+W0 SCHEMA [(0, 'keyid', 'INTEGER', 0, None, 1), (1, 'key', 'BLOB', 0, None, 0), (2, 'version', 'INTEGER', 0, None, 0)]
+W0 SOURCE u 49672621933 19b6391216f75fe2d34a5ad19959a632e1b35e774fe670c510a72203429fb959 962a049e115e8a8fc5bac9d098bcd360cf1660fd9b4ebefa2cbce203f9f98d78 4112050a164aff9ff48d0c8b720efb0b0e04906a1280facf367d8c7ff74a7e98
+V SELECT route=loose graphics=64 compute=16
+$ D:\a\_temp\asd\lab.exe u-roots "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxcompiler.dll"
+U ROOTS count=32
+$ D:\a\_temp\asd\lab.exe u-import input.batch derived.sodb
+D IMPORT count=80
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db derived.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity check-id.sodb
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+$ D:\a\_temp\asd\lab.exe v-inspect check-types.sodb
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+V SDK graphics=64 compute=16
+V APPROVED bytes=704512 sha256=6842a8b22bf3b01145f4761e51600686d2eb9bdc1c77a8811600e7e186308aea count=80
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 input-RDNA4.sodb output-RDNA4.psdb
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Create PSO: 80 (0 failed)
+V BUILD RDNA4 inputs=80 bytes=663552 seconds=0.2123 sha256=929e7b67ade53dc4e608f476ce545b417f342eb33373b2ae12170837ed31905d
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 input-RDNA3.sodb output-RDNA3.psdb
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Create PSO: 80 (0 failed)
+V BUILD RDNA3 inputs=80 bytes=671744 seconds=0.2105 sha256=679d7d8b2f583d8a7488a98b0266c47a8b2465a6733c4467ef830227ce9468d0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 input-RDNA2.sodb output-RDNA2.psdb
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Create PSO: 80 (0 failed)
+V BUILD RDNA2 inputs=80 bytes=831488 seconds=0.2661 sha256=a12883997c724b8e4deed9512a6306d3fe22a305d97b246ffca3b5fca6f6f69d
+V DONE loose 64 16
+W0 REBUILT u 6842a8b22bf3b01145f4761e51600686d2eb9bdc1c77a8811600e7e186308aea
+W0 SOURCE v 49675312626 640aada2ae2924a8b929af5ef4adcf16c1e92289554449e172cf4a805fdbd48a 445a2862b17e63824467d4dfef4e77b59d12773c35136a92b31010559fd4dd07 d279b6f75fbdbf0bbfbe08d770703223710ebb5302f2466c0a141632bec224fb
+V SELECT route=loose graphics=64 compute=16
+$ D:\a\_temp\asd\lab.exe u-roots "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxcompiler.dll"
+U ROOTS count=32
+$ D:\a\_temp\asd\lab.exe u-import input.batch derived.sodb
+D IMPORT count=80
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db derived.sodb
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity check-id.sodb
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+	App ID: {10EE162C-3C8B-477E-9A53-548B4876BAD5}
+$ D:\a\_temp\asd\lab.exe v-inspect check-types.sodb
+identity exe=lab.exe app=LemmylevniASD version=0001000000000000 engine=Lab engineVersion=0001000000000000
+V SDK graphics=64 compute=16
+V APPROVED bytes=700416 sha256=36076eafd1abfefe2ca6961792c72acfc81b22a275d723614523576880935e81 count=80
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 input-RDNA4.sodb output-RDNA4.psdb
+	Adapter Family: AMD_NAVI48:gfx1201
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Create PSO: 80 (0 failed)
+V BUILD RDNA4 inputs=80 bytes=679936 seconds=0.2103 sha256=70a55026d5d8d37c9169cccbfe9998b2113203920f1229e6713e866d5802ca0c
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 input-RDNA3.sodb output-RDNA3.psdb
+	Adapter Family: AMD_NAVI31:gfx1100
+	ABI Version: 9007201353795546
+	Compiler Version: 32.0.32029.2010
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Create PSO: 80 (0 failed)
+V BUILD RDNA3 inputs=80 bytes=667648 seconds=0.2228 sha256=cd5030d84a78206b1c4676c3a08ee33ed08fac53e11f0a5037c3f6523e7f1919
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 input-RDNA2.sodb output-RDNA2.psdb
+	Adapter Family: AMD_NAVI21:gfx1030
+	ABI Version: 9007200633975115
+	Compiler Version: 32.0.21045.29003
+	Name: LemmylevniASD
+	Exe Filename: lab.exe
+	Version: 1.0.0.0
+	Engine Name: Lab
+	Engine Version: 1.0.0.0
+Create PSO: 80 (0 failed)
+V BUILD RDNA2 inputs=80 bytes=843776 seconds=0.2768 sha256=cf4e494c81444011fd79f9f2e0ef772d76924d36c96bc95c83f2354556e4d75b
+V DONE loose 64 16
+W0 REBUILT v 36076eafd1abfefe2ca6961792c72acfc81b22a275d723614523576880935e81
+W0 PROOF u RDNA4 e3a976db8af0ba51f7334b2098f081eb75a3b04b658eba4cf93ac80be0ff93e4 9b0491b779a92cb7835d6303fa847eab1126f20d82e4fb940b881651e29759c5
+W0 PROOF u RDNA3 917b96c251623d43ab86e12d7bc5f2b0a69188a65ee9dab8992d759c2f8ed888 8d4e8f4c5f792af08c23b4fff8dde60bbc09494381f6bc144c7fe906cf4b1798
+W0 PROOF u RDNA2 8bdc405ec20e0e9a712c4f748cbe3d0f1d2ede7875e7d3f661aa8f226a692744 b897146479ae0680e79b2ff51be97f798831c57cd827e6b3ac186530aedea9fb
+W0 PROOF v RDNA4 07c937ba1dfaf348724f1d57283b1fa0e88ef11651707792ed048ff7182c231e a94c5f4abfafea132d9a1c77ddc45397e734444e57647e32530cedf6ab307acd
+W0 PROOF v RDNA3 31089c2b87e37015b257b4343224009492cc5756633c37e398cca0979e7404d0 a19f70ef6f9bbb9077710f18e26cf6537d475a83291c79041f70a8810ecacfde
+W0 PROOF v RDNA2 93465547538bcf659bd72102e214472920fc31ebe3b9984fe079de33b14dbeb5 48fb3895937e4baf0ceb0cb87e44e3f9f07771687e269588c2db159870d614e2
+W0 PROOF d-a-24 RDNA4 2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3 23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e
+W0 PROOF d-a-24 RDNA3 3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5 c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088
+W0 PROOF d-a-24 RDNA2 1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190 74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44
+W0 PROOF d-a-32 RDNA4 2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3 23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e
+W0 PROOF d-a-32 RDNA3 3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5 c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088
+W0 PROOF d-a-32 RDNA2 1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190 74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44
+W0 PASS historical=2 local_psdb=6 references=6 no registration

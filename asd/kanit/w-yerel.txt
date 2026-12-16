@@ -1,0 +1,331 @@
+16 Aralık 2026 · Linux · Python 3.12.16 · asd/ dizini
+
+1. Eski gerçek CI kayıtlarının metin denetimi
+
+python -B - <<'PY'
+from w_baseline import PINS, pinned, TAGS
+from w_reuse import CATALOG
+from pathlib import Path
+import re
+
+assert __debug__
+data=Path('kanit/w-historical.txt').read_text(encoding='utf-8')
+for tag in TAGS:
+    p=PINS[tag]
+    s=data.split('/job/'+str(p['job'])+'\n',1)[1].split('https://github.com/',1)[0]
+    records=re.findall(r'/Fo shaders\\e-((?:vs|ps|cs)\d+)\.bin .*\nrc=0 seconds=\S+ bytes=(\d+) sha256=([a-f0-9]{64})',s)
+    assert len(records)==48 and sum(int(size) for key,size,h in records)==208176
+    assert {key: h for key,size,h in records}==PINS['shaders']
+    assert all(p[t] in s for t in ('build','seed','cache','sodb','lib','cue'))
+    assert pinned(tag).cache.hex()==p['cache']
+    print(tag,p['run'],'verified 48 shaders and profile',p['cue'])
+
+text=Path('kanit',CATALOG['run']+'-W0.txt').read_text(encoding='utf-8')
+assert CATALOG['commit'] in text and ('W0 EXE sha256='+CATALOG['exe']) in text
+for tools in [CATALOG['soc'], *CATALOG['plugins'].values(), *CATALOG['fixed'].values()]:
+    assert len(tools)==64 and tools in text
+expected=CATALOG['proofs']
+for tag, targets in expected.items():
+    assert set(targets)=={'RDNA2','RDNA3','RDNA4'}
+    for family,h in targets.items():
+        assert ' '.join(['W0 PROOF',tag,family,h['payload'],h['groups']]) in text
+assert expected['d-a-24']==expected['d-a-32']
+assert expected['u']!=expected['v']
+print('verified W0 previous executable, tool pins, two sources, and 12 witnesses')
+
+PY
+
+u 49672621933 verified 48 shaders and profile 19b6391216f75fe2d34a5ad19959a632e1b35e774fe670c510a72203429fb959
+v 49675312626 verified 48 shaders and profile 640aada2ae2924a8b929af5ef4adcf16c1e92289554449e172cf4a805fdbd48a
+verified W0 previous executable, tool pins, two sources, and 12 witnesses
+exit 0
+
+2. Yerel model ve kesinti testi
+
+Aşağıdaki ikinci komut gerçek Windows araçlarını veya bir PSDB’yi çalıştırmaz.
+Modelde tüm özet ve içerikler süreç belleğinde yeniden oluşturulur. Kaynak
+ve araç sürüm denetiminin donanım kanıtı değildir. Geçici bir klasörde
+alt süreç yalnız aday dosyaya yazar ve son adımda dosyayı değiştirir.
+Alıcı süreç doğru kayıtları bellekte tutar. Alt süreçte os._exit(73)
+ile kontrollü kesinti uygulanır. Kullanıcının dosyaları okunmaz.
+
+python -B - <<'PY'
+from collections import Counter
+from dataclasses import asdict, replace
+from itertools import product
+import json
+import os
+from pathlib import Path
+from struct import pack
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from u_fixture import make, table
+from u_library import digest
+from v_source import BUILD, CACHE, DB, EXE, LIB, SIDECARS, Blocked, Release, Source, select
+
+# No real shader, executable, asset or database is used here.
+def standin(i, stage):
+    kind = {'vs': 1, 'ps': 0, 'cs': 5}[stage]
+    dx = pack('<II4sIII4sI', kind << 16 | 96, 8, b'DXIL', 0, 16, 8, b'BC\xc0\xde', i)
+    psv = bytes(28)+bytes([kind])+bytes(7)
+    return (b'DXBC'+bytes(16)+pack('<5I', 1, 124, 2, 40, 80)+b'DXIL'+pack('<I', 32)+dx
+            +b'PSV0'+pack('<I', 36)+psv)
+
+assert __debug__
+programs = {(i,s):standin(i,s) for i in range(16) for s in ('vs','ps','cs')}
+
+from contextlib import chdir, closing, redirect_stdout
+from io import StringIO
+import sqlite3
+import phase21 as t
+import w_reuse as gate
+import w_baseline as base
+from experiment import TARGETS
+
+# No Windows tool or real database is involved in this offline model.
+exe = b'Mock lab PE'
+dbs = {tag:tag.encode() for tag in t.ALL}
+pins = gate.CATALOG
+pins['exe']=digest(exe).hex()
+inputs = {}
+for tag in t.TAGS:
+    old = base.PINS[tag]
+    p,raw,entries,_,_=make(programs,int(old['seed']))
+    inputs[tag]={EXE:exe,BUILD:p.build,CACHE:raw,LIB:table(entries)}
+    old['sodb']=digest(dbs[tag]).hex()
+    old['cue']=digest(b''.join(k+bytes([f])+digest(b) for k,f,b in entries)).hex()
+for (i,s),b in programs.items():
+    base.PINS['shaders'][s+str(i)]=digest(b).hex()
+for tag in t.FIXED:
+    inputs[tag]={EXE:exe,BUILD:t.MARK,DB:dbs[tag]}
+    pins['fixed'][tag]=digest(dbs[tag]).hex()
+def device(target):
+    v,f,a=TARGETS[target]
+    return t.Device(target,f,a,v,pins['plugins'][v],pins['soc'],'lab-driver-A')
+def stage_db(p, tag, target):
+    n=32 if tag in t.FIXED else 80
+    v,f,a=TARGETS[target]
+    with closing(sqlite3.connect(p)) as db,db:
+        db.executescript("""
+          CREATE TABLE compiler_id(family TEXT, abi INTEGER, version TEXT);
+          CREATE TABLE app_id(exe_path TEXT, app_name TEXT, engine_name TEXT,
+                 app_version TEXT, engine_version TEXT, app_profile_version INTEGER);
+          INSERT INTO app_id VALUES ('lab.exe','LemmylevniASD','Lab','1.0.0.0','1.0.0.0',0);
+          CREATE TABLE keys(keyid INTEGER PRIMARY KEY, key BLOB);
+          CREATE TABLE vals(keyid INTEGER, type INTEGER, value BLOB);
+          CREATE TABLE groupkeys(keyid INTEGER PRIMARY KEY, key BLOB);
+          CREATE TABLE groups(groupkeyid INTEGER REFERENCES groupkeys(keyid), valuekeyid INTEGER);
+        """)
+        db.execute('INSERT INTO compiler_id VALUES (?,?,?)',(f,int(a),v))
+        for i in range(n):
+            db.execute('INSERT INTO keys VALUES (?,?)',(i,bytes([i,7])))
+            db.execute('INSERT INTO groupkeys VALUES (?,?)',(i+100,tag.encode()+bytes([i])))
+            db.execute('INSERT INTO groups VALUES (?,?)',(i+100,i))
+            for k in (1,2):
+                db.execute('INSERT INTO vals VALUES (?,?,?)',(i,k,bytes([i,k])))
+    return base.witness(p,target,n)
+with TemporaryDirectory() as tmp,chdir(tmp):
+    parent=Path(tmp)
+    paths={}
+    for tag in t.ALL:
+        pins['proofs'][tag]={}
+        src=parent/(tag+'.sodb')
+        src.write_bytes(dbs[tag])
+        for target in TARGETS:
+            path=parent/(tag+'-'+target+'.psdb')
+            pins['proofs'][tag][target]=stage_db(path,tag,target)
+            paths[tag,target]=src,path
+    output=StringIO()
+    with redirect_stdout(output), patch.multiple(t, staged_inputs=inputs.get,compare_depth=lambda:None,
+                        data_paths=lambda k,l:paths[k,l],device=device):
+        t.scenarios(parent)
+
+        def fake_compile(exe,cmd,pFlag,dll,aFlag,family,bFlag,abi,src,dst):
+            if abi=='1':
+                return 1,'ABI version is not supported',0.0
+            tag=src.read_bytes().decode()
+            target=next(k for k,v in TARGETS.items() if v[1]==family)
+            v,_,a=TARGETS[target]
+            assert a==abi
+            dst.write_bytes(paths[tag,target][1].read_bytes())
+            lines=[f'Compiler Version: {v}', f'Adapter Family: {family}', f'ABI Version: {abi}',
+                   'Create PSO: 80 (0 failed)','Name: LemmylevniASD','Exe Filename: lab.exe',
+                   'Engine Version: 1.0.0.0','Engine Name: Lab','Version: 1.0.0.0']
+            return 0,'\r\n'.join(lines),0.0
+        with patch.object(t,'run',side_effect=fake_compile) as fake:
+            for target in TARGETS:
+                group=parent/target
+                group.mkdir()
+                t.lifecycle(group,target)
+            assert fake.call_count==12
+            print('simulated transitions 27, simulated compile attempts 12, passed')
+
+    for line in output.getvalue().splitlines():
+        if line.startswith(('W1 MIX','W2 MATRIX','W2 CONTROLS','simulated transitions')):
+            print('MODEL',line)
+    # Separate Linux child. The parent holds both trusted receipts in
+    # memory, so this examines publication, not persistent authentication.
+    import subprocess
+    import sys
+    writer = """
+import os,sys
+from pathlib import Path
+buf = sys.stdin.buffer.read()
+limit = int(sys.argv[1])
+def cut(at):
+    if limit==at:
+        os._exit(73)
+cut(0)
+with Path('candidate').open('xb') as f:
+    cut(1)
+    n = len(buf)//2
+    f.write(buf[:n])
+    f.flush()
+    cut(2)
+    f.write(buf[n:])
+    f.flush()
+    cut(3)
+    os.fsync(f.fileno())
+    cut(4)
+cut(5)
+os.replace('candidate','selected')
+cut(6)
+"""
+    def bundle(tag, data):
+        return tag.encode()+data
+    def accepted(root,required,pool):
+        file = root/'selected'
+        if not file.is_file():
+            return False
+        b = file.read_bytes()
+        if b[:1] not in (b'u',b'v'):
+            return False
+        proof=pool[b[:1].decode()][1]
+        try:
+            return gate.reuse(pool[required][0],proof,b[1:])
+        except Blocked:
+            return False
+
+    outcomes=Counter()
+    for gpu in TARGETS:
+        pool={}
+        for tag in t.TAGS:
+            scope=gate.bind(parent/tag,tag,'clear',device(gpu))
+            data=paths[tag,gpu][1].read_bytes()
+            proof=gate.certify(scope,dbs[tag],data)
+            pool[tag]=(scope,proof,bundle(tag,data))
+        for before,new in ((None,'u'),('u','v'),('v','u')):
+            for stop in range(8):
+                with TemporaryDirectory(dir=tmp) as folder:
+                    root=Path(folder)
+                    if before:
+                        (root/'selected').write_bytes(pool[before][2])
+                    q=subprocess.run([sys.executable,'-I','-B','-c',writer,str(stop)],
+                                     input=pool[new][2],cwd=folder,timeout=10)
+                    assert q.returncode==(73 if stop<7 else 0)
+                    old_or_new = before if stop<6 else new
+                    actual=(root/'selected').read_bytes() if (root/'selected').exists() else None
+                    assert actual == (pool[old_or_new][2] if old_or_new else None)
+                    for required in t.TAGS:
+                        assert accepted(root,required,pool)==(required==old_or_new)
+                        outcomes['decisions']+=1
+                    outcomes['cut' if stop<7 else 'control']+=1
+                    outcomes['empty' if not old_or_new else 'prior' if stop<6 else 'new']+=1
+        for name,body in [('truncated',pool['u'][2][:-1]),('relabelled',b'v'+pool['u'][2][1:]),
+                          ('unknown',b'x'+pool['u'][2][1:]),('empty',b'')]:
+            with TemporaryDirectory(dir=tmp) as folder:
+                root=Path(folder)
+                (root/'selected').write_bytes(body)
+                for required in t.TAGS:
+                    assert not accepted(root,required,pool)
+                    outcomes['bad_bytes_blocked']+=1
+    print('Linux publication only',dict(outcomes))
+    assert outcomes==dict(cut=63,control=9,decisions=144,empty=18,prior=36,new=18,bad_bytes_blocked=24)
+
+PY
+
+MODEL W1 MIX correct=2 mixed_blocked=12 rollback_blocked=2
+MODEL W2 MATRIX expected=12 reused=12 wrong_scope=132 stale_reused=0
+MODEL W2 CONTROLS blocked=228 {'binding': 48, 'changed-output': 24, 'compiler-target': 36, 'group-links': 12, 'no-receipt': 12, 'ownership': 24, 'source-content': 12, 'tool': 24, 'unknown-device': 24, 'unknown-revision': 12}
+MODEL simulated transitions 27, simulated compile attempts 12, passed
+Linux publication only {'decisions': 144, 'cut': 63, 'empty': 18, 'new': 18, 'control': 9, 'prior': 36, 'bad_bytes_blocked': 24}
+exit 0
+
+3. Sayısal ABI ve uygulama profili karşılaştırması
+
+Linux · GCC 14.2.0 · yalnızca auto_manager.cpp içinden alınan exact ve matches
+fonksiyonları. Yalnız basit aile adları, sayılar ve sentetik sürücü aralıkları.
+Mevcut programın cihaz sorgusu veya Windows API çağrıları çalıştırılmadı.
+
+python -B - <<'PY'
+from ctypes import c_wchar_p, c_uint64, c_int, CDLL
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from itertools import product
+from collections import Counter
+import subprocess
+from experiment import TARGETS
+
+assert __debug__
+s = Path('auto_manager.cpp').read_text(encoding='utf-8')
+def take(start):
+    a = s.index(start)
+    return s[a:s.index('\n}',a)+2]
+code = '#include <cstdint>\n#include <cwchar>\nusing U64=std::uint64_t;\n'
+code += take('bool exact(')+'\n'+take('constexpr bool matches(')
+code += """
+extern "C" int fit(const wchar_t* actual,const wchar_t* requested,
+                   U64 db,U64 profile,U64 lo,U64 hi,U64 reported) {
+  return exact(actual,requested) && matches(db,profile,lo,hi,reported);
+}
+"""
+with TemporaryDirectory() as d:
+    so = Path(d)/'abi.so'
+    subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-fPIC','-shared',
+                    '-fsanitize=undefined','-fno-sanitize-recover=all','-x','c++','-','-o',so],
+                    input=code,text=True,check=True)
+    fun = CDLL(str(so)).fit
+    fun.argtypes = [c_wchar_p,c_wchar_p]+[c_uint64]*5
+    fun.restype = c_int
+    result = Counter()
+    maximum = (1<<64)-1
+    ps = [0,1,(1<<32)-1,1<<32,(1<<32)+1,maximum]
+    for tag,(_,family,number) in TARGETS.items():
+        abi=int(number)
+        assert abi>2**53
+        for a in [0,1,(1<<32)-1,1<<32,2**53-1,2**53,2**53+1,abi-1,abi,abi+1,maximum-1,maximum]:
+            limits = sorted(set([0,1,max(0,a-1),a,min(maximum,a+1),maximum]))
+            families = [x[1] for x in TARGETS.values()]+[family.lower(),None]
+            for gpu,lo,hi,p,q in product(families,limits,limits,ps,ps):
+                # Compare via decimal integers and big-endian bytes, independent of C++ shifts.
+                expected = (gpu==family and a in range(lo,hi+1)
+                            and p.to_bytes(8,'big')[:4] == q.to_bytes(8,'big')[:4])
+                actual = bool(fun(gpu,family,a,p,lo,hi,q))
+                assert actual==expected
+                result['accept' if actual else 'refuse']+=1
+        candidate=[
+            ('same',family,abi,abi,0,True),
+            ('extended',family,abi-1,abi+1,0,True),
+            ('minor-profile',family,abi,abi,4294967295,True),
+            ('major-profile',family,abi,abi,4294967296,False),
+            ('too-old',family,abi+1,abi+4,0,False),
+            ('too-new',family,abi-4,abi-1,0,False),
+            ('inverted',family,abi+1,abi-1,0,False),
+            ('other-family',next(x[1] for x in TARGETS.values() if x[1]!=family),abi,abi,0,False)
+        ]
+        accepted=[]
+        for case,gpu,lo,hi,q,expected in candidate:
+            valid=bool(fun(gpu,family,abi,0,lo,hi,q))
+            assert valid==expected
+            if valid: accepted.append(case)
+        print(tag,number,'compatible subset',accepted,'refused',len(candidate)-len(accepted))
+    print('all scalar combinations',sum(result.values()),'agreed',dict(result))
+
+PY
+
+RDNA4 9007201353795546 compatible subset ['same', 'extended', 'minor-profile'] refused 5
+RDNA3 9007201353795546 compatible subset ['same', 'extended', 'minor-profile'] refused 5
+RDNA2 9007200633975115 compatible subset ['same', 'extended', 'minor-profile'] refused 5
+all scalar combinations 191160 agreed {'accept': 4914, 'refuse': 186246}
+exit 0
