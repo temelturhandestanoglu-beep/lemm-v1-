@@ -94,9 +94,19 @@ void benchmark(Scene& s,std::string_view mode,UINT count) {
 int main(int argc,char** argv) try {
     std::setvbuf(stdout,nullptr,_IONBF,0);
     const bool verify=argc==2 && std::string_view(argv[1])=="check";
-    if (!verify && argc!=3) return 2;
+    const bool capture=argc==2 && std::string_view(argv[1])=="capture";
+    if (!verify && !capture && argc!=3) return 2;
     pgp::Scene scene(verify);
     if (verify) pgp::verify(scene);
+    else if (capture) {
+        for (bool partial:{false,true}) {
+            pgp::Capture sink(scene.signature,partial?L"split.sodb":L"whole.sodb");
+            if (partial) pgp::prepare(scene,&sink);
+            for (UINT i=0;i<7;i++) pgp::Program{}.link(scene,i,nullptr,&sink);
+            pgp::require(sink.count==7 && sink.hasCollection==partial,"capture count");
+            std::printf("PGP_SODB partial=%u variants=7 collections=%u\n",unsigned(partial),unsigned(partial));
+        }
+    }
     else pgp::benchmark(scene,argv[1],std::stoul(argv[2]));
     return 0;
 } catch (const std::exception& error) {

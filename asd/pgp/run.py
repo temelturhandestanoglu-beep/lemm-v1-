@@ -19,11 +19,20 @@ import dc_plan as dc
 from dc_plan import need
 from inventory import get
 from o_select import packet
+from compare import rows
+from experiment import TARGETS
+from phase2 import checked
+from phase11 import BASE, check_desc, field, fixture_fits, metadata, Snapshot
 import packages
 import timing
 
 WARP = '700769c2beeea43561f0a0e4337532fbd712be37db8a005ab72f17823f34f3f5'
 DLL = '8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d'
+DXIL = {
+    'VSMain':'02a1814e59ad9f5b043e00778b9c836f0c44eb7d6cfea5db3a52f88d691e94d7',
+    'VSMainPacked':'6c698babec05a0a38a1c9f405c4509a972ee3c19b329e19c8faa066cb16e33a7',
+    'PSMain':'14f85bde25b036f2be27ed73767e94daff7a0f1515de6851bfc9b901556aed30',
+}
 
 
 def stage():
@@ -67,8 +76,42 @@ def prepare(work):
         need(b'DXIL' in parts and unpack_from('<I',parts[b'DXIL'])[0] ==
              (stage_id << 16 | 0x60),'expected DXIL SM6.0')
         print('PGP_DXIL',entry,profile,sha256(raw).hexdigest())
+        need(sha256(raw).hexdigest() == DXIL[entry], 'DXIL revision changed')
     subprocess.run([*cl,'/W4',HERE/'pgp.cpp','/link','d3d12.lib','dxgi.lib'],
                    check=True,timeout=60)
+
+
+def compile_objects(work):
+    # packages.soc was resolved before chdir. Always use the current pinned
+    # SDK and the plugin verified in this runner's private workspace.
+    packages.get(packages.NEW)
+    soc = packages.bins(packages.SDK) / 'D3D12StateObjectCompiler.exe'
+    dll = packages.plugin(packages.NEW)
+    version,family,abi = TARGETS['RDNA4']
+    need(version==packages.NEW,'plugin target')
+    subprocess.run([work/'pgp.exe','capture'],check=True,timeout=60)
+    for name,objects in [('whole',7),('split',8)]:
+        source = Path(name+'.sodb')
+        path = Path(name+'.psdb')
+        checked(soc,'checkpoint-db',source)
+        out = checked(soc,'compile','--plugin',dll,'--adapter-family',family,
+                      '--abi',abi,source,path)
+        check_desc(out,BASE)
+        need(tuple(field(out,k) for k in ('Compiler Version','Adapter Family','ABI Version')) ==
+             (version,family,abi),'AMD compiler identity')
+        need(rows(path,'PRAGMA quick_check')==[('ok',)] and
+             not rows(path,'PRAGMA foreign_key_check'),'PSDB integrity')
+        need(fixture_fits(Snapshot(metadata(path,'app_id'),metadata(path,'compiler_id'),set(),{}),
+                          'RDNA4'),'wrong target')
+        def size(table):
+            return rows(path,'SELECT count(*) FROM '+table)[0][0]
+        names = rows(path,'SELECT key,version FROM groupkeys')
+        payload = rows(path,'SELECT k.key,v.type,v.value FROM keys k JOIN vals v ON k.keyid=v.keyid')
+        print(f'PGP_AMD mode={name} sodb={source.stat().st_size} psdb={path.stat().st_size} '
+              f'objects={objects} names={names} groups={size("groups")} keys={size("keys")} '
+              f'values={len(payload)} bytes={sum(len(x[2]) for x in payload)}')
+        need(f'Create State Object: {objects} (0 failed)' in out and
+             payload and all(x[2] for x in payload),'state object offline compilation')
 
 
 if __name__ == '__main__':
@@ -78,5 +121,8 @@ if __name__ == '__main__':
         work = Path(tmp).resolve()
         stage()
         prepare(work)
-        subprocess.run([work/'pgp.exe','check'],check=True,timeout=60)
+        try:
+            subprocess.run([work/'pgp.exe','check'],check=True,timeout=90)
+        finally:
+            compile_objects(work)
         timing.run(work)

@@ -63,10 +63,12 @@ struct Row {
 };
 
 struct Scene {
-    ComPtr<ID3D12Device5> device;
+    ComPtr<IDXGIFactory4> factory;
+    ComPtr<IDXGIAdapter> adapter;
+    ComPtr<ID3D12Device16> device;
     ComPtr<ID3D12RootSignature> root;
     std::array<Row,7> rows;
-    Buffer vs,packed,ps;
+    Buffer signature,vs,packed,ps;
     std::array<Graphics,64> states{};
     static unsigned index(unsigned i) { return i<4 ? i : i<7 ? i+1 : 1; }
     static D3D12_SHADER_BYTECODE code(const Buffer& b) { return {b.data(),b.size()}; }
@@ -79,8 +81,6 @@ struct Scene {
             check(D3D12GetDebugInterface(IID_PPV_ARGS(&debug)),"debug");
             debug->EnableDebugLayer();
         }
-        ComPtr<IDXGIFactory4> factory;
-        ComPtr<IDXGIAdapter> adapter;
         check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)),"factory");
         check(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)),"WARP");
         check(D3D12CreateDevice(adapter.Get(),D3D_FEATURE_LEVEL_12_0,IID_PPV_ARGS(&device)),"device");
@@ -90,14 +90,13 @@ struct Scene {
                 && std::filesystem::equivalent(path,loaded),"wrong WARP module");
         D3D12_FEATURE_DATA_PARTIAL_GRAPHICS_PROGRAMS tier{};
         D3D12_FEATURE_DATA_SHADER_MODEL sm{D3D_SHADER_MODEL_6_8};
-        check(device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof(sm)),"SM query");
-        check(device->CheckFeatureSupport(D3D12_FEATURE_PARTIAL_GRAPHICS_PROGRAMS,&tier,sizeof(tier)),
+        check(device->CheckFeatureSupport1(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof(sm),D3D12_SDK_VERSION),"SM query");
+        check(device->CheckFeatureSupport1(D3D12_FEATURE_PARTIAL_GRAPHICS_PROGRAMS,&tier,sizeof(tier),D3D12_SDK_VERSION),
               "PGP query");
         if (validation) std::printf("PGP_DEVICE warp=1.0.23 tier=%u sm68=%u hardware=0\n",
                             UINT(tier.PartialGraphicsProgramsTier),sm.HighestShaderModel>=D3D_SHADER_MODEL_6_8);
         require(tier.PartialGraphicsProgramsTier>=D3D12_PARTIAL_GRAPHICS_PROGRAMS_TIER_1_0 &&
                 sm.HighestShaderModel>=D3D_SHADER_MODEL_6_8,"insufficient generic or partial support");
-        Buffer signature;
         for (unsigned i=0;i<rows.size();++i) rows[i].load(i,signature);
         check(device->CreateRootSignature(0,signature.data(),signature.size(),IID_PPV_ARGS(&root)),
               "root signature");

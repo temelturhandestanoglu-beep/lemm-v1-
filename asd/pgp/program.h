@@ -1,5 +1,6 @@
 #pragma once
 #include "fixture.h"
+#include "offline.h"
 
 namespace pgp {
 using Sub=D3D12_STATE_SUBOBJECT;
@@ -19,8 +20,20 @@ struct Builder {
         items[size]={type,payload};
         return &items[size++];
     }
-    Object create(Scene& s,D3D12_STATE_OBJECT_TYPE type) {
+    Object create(Scene& s,D3D12_STATE_OBJECT_TYPE type,Capture* offline) {
         D3D12_STATE_OBJECT_DESC desc{type,size,items.data()};
+        if (offline) {
+            // Preserve subobject addresses: partial definitions retain pointers
+            // into this exact array. The builder is consumed by this call.
+            for (UINT i=0;i<size;++i) {
+                if (items[i].Type==D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE)
+                    items[i]={D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_SERIALIZED_ROOT_SIGNATURE,&offline->serialized};
+                if (items[i].Type==D3D12_STATE_SUBOBJECT_TYPE_EXISTING_COLLECTION)
+                    items[i]={D3D12_STATE_SUBOBJECT_TYPE_EXISTING_COLLECTION_BY_KEY,&offline->existing};
+            }
+            offline->save(desc);
+            return {};
+        }
         Object result;
         check(s.device->CreateStateObject(&desc,IID_PPV_ARGS(&result)),
               type==D3D12_STATE_OBJECT_TYPE_COLLECTION?"collection":"link");
@@ -55,7 +68,7 @@ struct Part {
 // This grouping is for the pinned renderer ONLY. The line and the triangles
 // differ in topology. The two triangle input layouts use different VS binaries.
 // All three share the same root, formats, samples and PS bytecode.
-inline Object prepare(Scene& s) {
+inline Object prepare(Scene& s,Capture* offline=nullptr) {
     Builder b;
     D3D12_GLOBAL_ROOT_SIGNATURE root{s.root.Get()};
     b.add(D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE,&root);
@@ -84,7 +97,7 @@ inline Object prepare(Scene& s) {
     for (int i=0;i<2;i++)
         pixel[i].add(b,Pixel[i],Fragment,D3D12_PARTIAL_GRAPHICS_PROGRAM_TYPE_PIXEL_SHADER,
                      {topology[i],color,depth,controls});
-    return b.create(s,D3D12_STATE_OBJECT_TYPE_COLLECTION);
+    return b.create(s,D3D12_STATE_OBJECT_TYPE_COLLECTION,offline);
 }
 
 struct Program {
@@ -95,7 +108,7 @@ struct Program {
     void classic(Scene& s,const Graphics& g) {
         check(s.device->CreateGraphicsPipelineState(&g,IID_PPV_ARGS(&legacy)),"classic PSO");
     }
-    void link(Scene& s,UINT i,ID3D12StateObject* collection) {
+    void link(Scene& s,UINT i,ID3D12StateObject* collection,Capture* offline=nullptr) {
         const auto& g=s.states[i];
         const bool line=g.PrimitiveTopologyType==D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
         const bool packed=g.InputLayout.NumElements==2;
@@ -107,7 +120,7 @@ struct Program {
         D3D12_GLOBAL_ROOT_SIGNATURE root{s.root.Get()};
         D3D12_RT_FORMAT_ARRAY rt{{g.RTVFormats[0]},1};
         Library libs[2];
-        if (collection) {
+        if (collection || (offline && offline->hasCollection)) {
             b.add(D3D12_STATE_SUBOBJECT_TYPE_EXISTING_COLLECTION,&existing);
             names[0]=Pre[line?0:packed?2:1];
             names[1]=Pixel[!line];
@@ -131,7 +144,8 @@ struct Program {
         refs[n++]=b.add(D3D12_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL,&g.DepthStencilState);
         D3D12_GENERIC_PROGRAM_DESC program{L"Voxel",2,names,n,refs};
         b.add(D3D12_STATE_SUBOBJECT_TYPE_GENERIC_PROGRAM,&program);
-        object=b.create(s,D3D12_STATE_OBJECT_TYPE_EXECUTABLE);
+        object=b.create(s,D3D12_STATE_OBJECT_TYPE_EXECUTABLE,offline);
+        if (offline) return;
         ComPtr<ID3D12StateObjectProperties1> props;
         check(object.As(&props),"properties");
         binding.Type=D3D12_PROGRAM_TYPE_GENERIC_PIPELINE;

@@ -41,8 +41,13 @@ inline std::vector<unsigned char> render(ID3D12Device* device,ID3D12RootSignatur
         desc.SampleDesc.Count=1;
         desc.Format=format;
         desc.Flags=flags;
+        D3D12_CLEAR_VALUE clear{};
+        clear.Format=format;
+        if (flags&D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL) clear.DepthStencil.Depth=1.0f;
+        const auto* optimized=(flags&(D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL |
+                                      D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)) ? &clear : nullptr;
         ComPtr<ID3D12Resource> object;
-        ok(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,initial,nullptr,
+        ok(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,initial,optimized,
                                             IID_PPV_ARGS(&object)),"draw resource");
         return object;
     };
