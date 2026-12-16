@@ -5,6 +5,11 @@ on:
     paths:
       - '.github/workflows/asd-pgp.yml'
       - 'asd/pgp/**'
+      - 'asd/engine/dc_ci.py'
+      - 'asd/engine/dc_draw.h'
+      - 'asd/engine/dc_plan.py'
+      - 'asd/engine/dc_oracle.cpp'
+      - 'asd/records.h'
       - 'asd/packages.py'
 permissions:
   contents: read
@@ -21,5 +26,7 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Inventory official WARP and AMD package metadata without executing downloads
-        run: python -I -B -u asd/pgp/inventory.py
+      - name: Check balanced sampling and measurement validation
+        run: python -I -B -m unittest discover -s asd/pgp -p "test_*.py" -v
+      - name: Compare traditional PSOs, generic programs and partial graphics programs
+        run: python -I -B -u asd/pgp/run.py

@@ -1,0 +1,106 @@
+// Research only. Compare identical DXIL, roots, draws and fixed states.
+// Nothing here wraps a game command list or returns an ID3D12PipelineState
+// from a generic program.
+#include "program.h"
+#include <chrono>
+#include <string_view>
+
+extern "C" {
+    __declspec(dllexport) extern const UINT D3D12SDKVersion = D3D12_SDK_VERSION;
+    __declspec(dllexport) extern const char* D3D12SDKPath = ".\\D3D12\\";
+}
+static_assert(D3D12_SDK_VERSION==621);
+
+namespace pgp {
+using Clock=std::chrono::steady_clock;
+using ns=std::chrono::nanoseconds;
+
+void verify(Scene& s) {
+    std::array<Buffer,64> gold;
+    std::set<Buffer> distinct;
+    unsigned sm5diff=0;
+    for (UINT i=0;i<64;i++) {
+        Program p;
+        p.classic(s,s.states[i]);
+        gold[i]=p.draw(s,Scene::index(i));
+        if (i<7) {
+            distinct.insert(gold[i]);
+            Program old;
+            old.classic(s,s.rows[i].sm5);
+            auto pixels=old.draw(s,Scene::index(i));
+            for (unsigned j=0;j<pixels.size();j+=4)
+                sm5diff+=std::memcmp(&pixels[j],&gold[i][j],4)!=0;
+        }
+    }
+    require(distinct.size()==7,"base images not distinct");
+    std::printf("PGP_PORT sm5_sm6_different_pixels=%u total=28672 distinct=7\n",sm5diff);
+    for (bool partial:{false,true}) {
+        Object collection;
+        if (partial) collection=prepare(s);
+        std::array<Program,64> programs;
+        for (UINT i=0;i<64;i++) {
+            programs[i].link(s,i,collection.Get());
+            auto actual=programs[i].draw(s,Scene::index(i));
+            if (gold[i]!=actual) {
+                std::fprintf(stderr,"PGP_MISMATCH partial=%u index=%u\n",unsigned(partial),i);
+                throw std::runtime_error("image mismatch");
+            }
+        }
+        // Reuse in a different order, including the shared line state.
+        for (UINT i:{6u,2u,4u,3u,0u,1u,5u,0u})
+            require(programs[i].draw(s,Scene::index(i))==gold[i],"repeat mismatch");
+        std::printf("PGP_PIXELS mode=%s base=7 extra=57 reused=8 draws=72 equal=294912 different=0\n",
+                    partial?"partial":"generic");
+    }
+    auto issues=info->GetNumStoredMessages();
+    bool errors=false;
+    for (UINT64 i=0;i<issues;++i) {
+        SIZE_T n=0;
+        info->GetMessage(i,nullptr,&n);
+        Buffer tmp(n);
+        auto* msg=reinterpret_cast<D3D12_MESSAGE*>(tmp.data());
+        check(info->GetMessage(i,msg,&n),"read validation");
+        if (msg->Severity<=D3D12_MESSAGE_SEVERITY_ERROR) errors=true;
+    }
+    diagnostics();
+    require(!errors,"D3D12 validation failed");
+    info.Reset();
+    std::printf("PGP_PASS inputs=3 partials=5 debug_messages=%llu game=0 physical=0\n",issues);
+}
+
+void benchmark(Scene& s,std::string_view mode,UINT count) {
+    const bool partial=mode=="partial",classic=mode=="classic";
+    require((partial || classic || mode=="generic") && (count==4 || count==7 || count==64),"args");
+    Object collection;
+    std::array<Program,64> programs;
+    ULONG64 c0=0,c1=0;
+    require(QueryProcessCycleTime(GetCurrentProcess(),&c0)!=0,"cycles start");
+    const auto begin=Clock::now();
+    if (partial) collection=prepare(s);
+    const auto live=partial?Clock::now():begin;
+    auto first=live;
+    for (UINT i=0;i<count;i++) {
+        if (classic) programs[i].classic(s,s.states[i]);
+        else programs[i].link(s,i,collection.Get());
+        if (!i) first=Clock::now();
+    }
+    const auto end=Clock::now();
+    require(QueryProcessCycleTime(GetCurrentProcess(),&c1)!=0 && c1>c0,"cycles end");
+    std::printf("PGP_RUN mode=%s count=%u prep_ns=%lld first_ns=%lld live_ns=%lld cpu_cycles=%llu\n",
+        mode.data(),count,ns(live-begin).count(),ns(first-live).count(),ns(end-live).count(),c1-c0);
+}
+} // namespace pgp
+
+int main(int argc,char** argv) try {
+    std::setvbuf(stdout,nullptr,_IONBF,0);
+    const bool verify=argc==2 && std::string_view(argv[1])=="check";
+    if (!verify && argc!=3) return 2;
+    pgp::Scene scene(verify);
+    if (verify) pgp::verify(scene);
+    else pgp::benchmark(scene,argv[1],std::stoul(argv[2]));
+    return 0;
+} catch (const std::exception& error) {
+    pgp::diagnostics();
+    std::fprintf(stderr,"PGP_FAIL %s\n",error.what());
+    return 1;
+}
