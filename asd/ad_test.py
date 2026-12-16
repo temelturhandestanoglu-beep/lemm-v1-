@@ -2,11 +2,24 @@
 from hashlib import sha256
 from random import Random
 import unittest
+from unittest.mock import patch
 
 import phase27 as ad
 
 
 class TransferTests(unittest.TestCase):
+    def test_desktop_catalog(self):
+        # Walk both pinned source tables without a download, compiler or Windows runner.
+        class StopAtCompiler(Exception):
+            pass
+        with patch.object(ad,'kits',return_value=(None,None)), \
+             patch.object(ad.ab_source,'init_folder',side_effect=StopAtCompiler):
+            with self.assertRaises(StopAtCompiler):
+                ad.desktop()
+        names = sorted(n for n in ad.ab_source.FILES if n.endswith('.hlsl'))
+        names.extend(n for n in ad.ab_gsource.FILES if n.endswith('.hlsl'))
+        self.assertEqual([n[:-5] for n in names],ad.ORDER)
+
     def test_link(self):
         rng = Random(2742)
         full = tuple(rng.randbytes(96) for _ in range(25))

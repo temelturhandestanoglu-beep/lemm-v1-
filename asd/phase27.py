@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from struct import pack
 
+import ab_gsource
 import ae_check
 import ab_source
 import ab_strip
