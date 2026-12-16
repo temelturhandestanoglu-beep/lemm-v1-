@@ -1,0 +1,599 @@
+PGP · 16 Aralık 2026 · seçilmiş günlük satırları · UTC
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49852950506
+4afee9f54ab6653958e33d28eaa870add444bd2b
+Windows 2025, 153616977160
+2026-12-16T16:58:50.2039499Z Ran 15 tests in 0.032s
+2026-12-16T16:58:51.8547156Z SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+2026-12-16T16:58:52.0642364Z PGP_RUNTIME SDK=621 WARP=1.0.23 sha256=8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d
+2026-12-16T16:58:53.1329651Z DC_SOURCE commit=4f1d9773811a6d8c8444c89c54867cf52fec0f43 version=1.1.5 verified=4
+2026-12-16T16:59:07.5187535Z DC_NATIVE mode=shaders programs=3 roots=1 device=0 created=0
+2026-12-16T16:59:07.7870543Z DC_NATIVE mode=reference requests=8 unique=7 created=8 hits=0 compiled=6 reused=0 adapter=WARP game=0
+2026-12-16T16:59:09.0296965Z PGP_DXIL VSMain vs_6_0 02a1814e59ad9f5b043e00778b9c836f0c44eb7d6cfea5db3a52f88d691e94d7
+2026-12-16T16:59:09.0747346Z PGP_DXIL VSMainPacked vs_6_0 6c698babec05a0a38a1c9f405c4509a972ee3c19b329e19c8faa066cb16e33a7
+2026-12-16T16:59:09.1053276Z PGP_DXIL PSMain ps_6_0 14f85bde25b036f2be27ed73767e94daff7a0f1515de6851bfc9b901556aed30
+2026-12-16T16:59:14.3528102Z PGP_PROBE bind
+2026-12-16T16:59:14.5127966Z PGP_DEVICE warp=1.0.23 tier=10 sm68=1 hardware=0
+2026-12-16T16:59:14.5191837Z PGP_LINK triangles=6/6 blocked_lines=1
+2026-12-16T16:59:14.5346418Z PGP_PROBE normal
+2026-12-16T16:59:15.0197817Z PGP_PORT sm5_sm6_different_pixels=0 total=28672 distinct=7
+2026-12-16T16:59:15.2139926Z PGP_STAGED filtered=0 states=64 early_hits=4 cold=60 compared=64 equal=262144 different=0
+2026-12-16T16:59:15.4347188Z PGP_STAGED filtered=1 states=64 early_hits=4 cold=60 compared=4 equal=262144 different=0
+2026-12-16T16:59:15.8652091Z PGP_PIXELS mode=generic base=7 extra=57 reused=8 draws=72 equal=294912 different=0
+2026-12-16T16:59:16.0658510Z PGP_ROUTE triangles=63 classic_line=1 repeat_triangles=6 repeat_lines=2
+2026-12-16T16:59:16.0761198Z PGP_PIXELS mode=partial base=7 extra=57 reused=8 draws=72 equal=294912 different=0
+2026-12-16T16:59:16.0788962Z PGP_COMPARE debug=0
+2026-12-16T16:59:16.0855631Z PGP_PROBE check
+2026-12-16T16:59:16.1224973Z PGP_DEVICE warp=1.0.23 tier=10 sm68=1 hardware=0
+2026-12-16T16:59:16.6087852Z PGP_PORT sm5_sm6_different_pixels=0 total=28672 distinct=7
+2026-12-16T16:59:16.8311224Z PGP_STAGED filtered=0 states=64 early_hits=4 cold=60 compared=64 equal=262144 different=0
+2026-12-16T16:59:17.0903177Z PGP_STAGED filtered=1 states=64 early_hits=4 cold=60 compared=4 equal=262144 different=0
+2026-12-16T16:59:17.5686108Z PGP_PIXELS mode=generic base=7 extra=57 reused=8 draws=72 equal=294912 different=0
+2026-12-16T16:59:17.8482261Z PGP_ROUTE triangles=63 classic_line=1 repeat_triangles=6 repeat_lines=2
+2026-12-16T16:59:17.8610331Z PGP_PIXELS mode=partial base=7 extra=57 reused=8 draws=72 equal=294912 different=0
+2026-12-16T16:59:17.8730506Z PGP_PASS inputs=3 partials=3 debug_messages=295 dsv_notices=295 errors=0 game=0 physical=0
+2026-12-16T16:59:18.1276777Z SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+2026-12-16T16:59:19.4815399Z PGP_SODB partial=0 variants=7 collections=0
+2026-12-16T16:59:19.5243301Z PGP_SODB partial=1 variants=6 collections=1
+2026-12-16T16:59:19.6534932Z Create State Object: 0 (13 failed)
+2026-12-16T16:59:19.7342035Z PGP_AMD mode=split sodb=532480 psdb=53248 objects=7 names=[] groups=0 keys=0 values=0 bytes=0
+2026-12-16T16:59:19.7372859Z PGP_REJECT reason=offline_tier split_output_accepted=0 retry=whole
+2026-12-16T16:59:20.0300984Z Create State Object: 7 (0 failed)
+2026-12-16T16:59:20.0349515Z PGP_AMD mode=whole sodb=442368 psdb=86016 objects=7 names=[(b'variant2', 1), (b'variant1', 1), (b'variant0', 1), (b'variant6', 1), (b'variant4', 1), (b'variant3', 1), (b'variant5', 1)] groups=7 keys=4 values=8 bytes=34352
+2026-12-16T16:59:20.0379455Z PGP_VERIFIED mode=whole target=AMD_NAVI48:gfx1201 registration=0
+2026-12-16T16:59:20.0787704Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=895000 live_ns=1630700 cpu_cycles=4048920
+2026-12-16T16:59:20.1228446Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=980000 live_ns=3715200 cpu_cycles=9101513
+2026-12-16T16:59:20.1655571Z PGP_RUN mode=partial count=4 prep_ns=1562900 first_ns=750600 live_ns=953900 cpu_cycles=6217635
+2026-12-16T16:59:20.2123624Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=1276400 live_ns=2392300 cpu_cycles=5821545
+2026-12-16T16:59:20.2578965Z PGP_RUN mode=partial count=4 prep_ns=1610400 first_ns=784400 live_ns=981400 cpu_cycles=6422281
+2026-12-16T16:59:20.3039163Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1111000 live_ns=3731100 cpu_cycles=9161904
+2026-12-16T16:59:20.3497430Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=982400 live_ns=3667900 cpu_cycles=9007135
+2026-12-16T16:59:20.3923026Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=965100 live_ns=1709000 cpu_cycles=4169459
+2026-12-16T16:59:20.4365757Z PGP_RUN mode=partial count=4 prep_ns=1725600 first_ns=776600 live_ns=1010200 cpu_cycles=6762625
+2026-12-16T16:59:20.4807429Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1067100 live_ns=3828100 cpu_cycles=9262638
+2026-12-16T16:59:20.5225552Z PGP_RUN mode=partial count=4 prep_ns=1537100 first_ns=807400 live_ns=1002900 cpu_cycles=6242329
+2026-12-16T16:59:20.5653479Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=917100 live_ns=1672600 cpu_cycles=4142319
+2026-12-16T16:59:20.6102225Z PGP_RUN mode=partial count=4 prep_ns=1519500 first_ns=850300 live_ns=1056200 cpu_cycles=6336461
+2026-12-16T16:59:20.6539419Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=953000 live_ns=1728000 cpu_cycles=4291464
+2026-12-16T16:59:20.6981509Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1107500 live_ns=3727200 cpu_cycles=9152613
+2026-12-16T16:59:20.7405065Z PGP_RUN mode=partial count=4 prep_ns=1456500 first_ns=703800 live_ns=1018000 cpu_cycles=5968001
+2026-12-16T16:59:20.7876014Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1042800 live_ns=3579200 cpu_cycles=8830117
+2026-12-16T16:59:20.8284537Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=872200 live_ns=1573800 cpu_cycles=3922269
+2026-12-16T16:59:20.8703464Z PGP_RUN mode=partial count=4 prep_ns=1530500 first_ns=819100 live_ns=1018800 cpu_cycles=6295874
+2026-12-16T16:59:20.9143537Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=962700 live_ns=3700200 cpu_cycles=9042833
+2026-12-16T16:59:20.9566324Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=809500 live_ns=1530200 cpu_cycles=3833760
+2026-12-16T16:59:20.9973073Z PGP_RUN mode=partial count=4 prep_ns=1446300 first_ns=710100 live_ns=902100 cpu_cycles=5803941
+2026-12-16T16:59:21.0374604Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=845100 live_ns=1542900 cpu_cycles=3822269
+2026-12-16T16:59:21.0808456Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1138300 live_ns=3849200 cpu_cycles=9467040
+2026-12-16T16:59:21.1241481Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1130600 live_ns=3919500 cpu_cycles=9537456
+2026-12-16T16:59:21.1680437Z PGP_RUN mode=partial count=4 prep_ns=1615300 first_ns=809800 live_ns=1015800 cpu_cycles=6482429
+2026-12-16T16:59:21.2115032Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=854900 live_ns=1704900 cpu_cycles=4223982
+2026-12-16T16:59:21.2573760Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1021800 live_ns=3739200 cpu_cycles=9172172
+2026-12-16T16:59:21.3020054Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=1189800 live_ns=2303500 cpu_cycles=5690493
+2026-12-16T16:59:21.3477384Z PGP_RUN mode=partial count=4 prep_ns=1599600 first_ns=834900 live_ns=1060800 cpu_cycles=6573382
+2026-12-16T16:59:21.3906865Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=945400 live_ns=1834500 cpu_cycles=4453811
+2026-12-16T16:59:21.4344787Z PGP_RUN mode=partial count=4 prep_ns=1592000 first_ns=801700 live_ns=1075600 cpu_cycles=6561646
+2026-12-16T16:59:21.4798769Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1041900 live_ns=3718600 cpu_cycles=9156281
+2026-12-16T16:59:21.5214048Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=860800 live_ns=1688100 cpu_cycles=4168969
+2026-12-16T16:59:21.5658114Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1034900 live_ns=3762600 cpu_cycles=9205914
+2026-12-16T16:59:21.6091653Z PGP_RUN mode=partial count=4 prep_ns=1514300 first_ns=779900 live_ns=968800 cpu_cycles=6112256
+2026-12-16T16:59:21.6094073Z PGP_TIME mode=classic count=4 pairs=12 prep_us=0.000 first_us=906.050 live_us=1696.500 total_us=1696.500 cpu_cycles=4169214.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:21.6097215Z PGP_TIME mode=generic count=4 pairs=12 prep_us=0.000 first_us=1042.350 live_us=3729.150 total_us=3729.150 cpu_cycles=9159092.500 paired_first_delta_pct=16.284 paired_live_delta_pct=125.157 paired_total_delta_pct=125.157 paired_cycles_delta_pct=122.215 total_wins=0
+2026-12-16T16:59:21.6098916Z PGP_TIME mode=partial count=4 pairs=12 prep_us=1550.000 first_us=793.050 live_us=1013.000 total_us=2562.500 cpu_cycles=6316167.500 paired_first_delta_pct=-15.587 paired_live_delta_pct=-41.129 paired_total_delta_pct=52.033 paired_cycles_delta_pct=51.271 total_wins=0
+2026-12-16T16:59:21.6516675Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=910800 live_ns=1711500 cpu_cycles=4246476
+2026-12-16T16:59:21.7004120Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1019200 live_ns=6203600 cpu_cycles=15030150
+2026-12-16T16:59:21.7442597Z PGP_RUN mode=partial count=7 prep_ns=1528100 first_ns=772600 live_ns=1072800 cpu_cycles=6363357
+2026-12-16T16:59:21.7860290Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=881600 live_ns=1644000 cpu_cycles=4064813
+2026-12-16T16:59:21.8292662Z PGP_RUN mode=partial count=7 prep_ns=1524800 first_ns=733300 live_ns=1075200 cpu_cycles=6370448
+2026-12-16T16:59:21.8769453Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=998700 live_ns=6148600 cpu_cycles=14984916
+2026-12-16T16:59:21.9252035Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=985800 live_ns=6026100 cpu_cycles=14740416
+2026-12-16T16:59:21.9680475Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=877500 live_ns=1729000 cpu_cycles=4284129
+2026-12-16T16:59:22.0106889Z PGP_RUN mode=partial count=7 prep_ns=1595900 first_ns=767900 live_ns=1082600 cpu_cycles=6548932
+2026-12-16T16:59:22.0638073Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=978900 live_ns=6201900 cpu_cycles=15125748
+2026-12-16T16:59:22.1068890Z PGP_RUN mode=partial count=7 prep_ns=1677900 first_ns=834200 live_ns=1151300 cpu_cycles=6658957
+2026-12-16T16:59:22.1481543Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=869300 live_ns=1706500 cpu_cycles=4223249
+2026-12-16T16:59:22.1915752Z PGP_RUN mode=partial count=7 prep_ns=1655700 first_ns=787800 live_ns=1108600 cpu_cycles=6837199
+2026-12-16T16:59:22.2349363Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=933100 live_ns=1726400 cpu_cycles=4278750
+2026-12-16T16:59:22.2835701Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1058700 live_ns=6378000 cpu_cycles=15497388
+2026-12-16T16:59:22.3282122Z PGP_RUN mode=partial count=7 prep_ns=1631100 first_ns=774000 live_ns=1107700 cpu_cycles=6749422
+2026-12-16T16:59:22.3772292Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1058400 live_ns=6331600 cpu_cycles=15392741
+2026-12-16T16:59:22.4212262Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=853300 live_ns=1748200 cpu_cycles=4341586
+2026-12-16T16:59:22.4655242Z PGP_RUN mode=partial count=7 prep_ns=1591900 first_ns=764700 live_ns=1089700 cpu_cycles=6636952
+2026-12-16T16:59:22.5139642Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1098600 live_ns=6302400 cpu_cycles=15450444
+2026-12-16T16:59:22.5561457Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=936400 live_ns=1763100 cpu_cycles=4367015
+2026-12-16T16:59:22.5990773Z PGP_RUN mode=partial count=7 prep_ns=1578100 first_ns=797800 live_ns=1121000 cpu_cycles=6610058
+2026-12-16T16:59:22.6403837Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=854700 live_ns=1716100 cpu_cycles=4245253
+2026-12-16T16:59:22.6870988Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=926500 live_ns=5796200 cpu_cycles=14147503
+2026-12-16T16:59:22.7342517Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1131500 live_ns=6098800 cpu_cycles=14818900
+2026-12-16T16:59:22.7779904Z PGP_RUN mode=partial count=7 prep_ns=1504800 first_ns=794000 live_ns=1091100 cpu_cycles=6381939
+2026-12-16T16:59:22.8196769Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=912600 live_ns=1720500 cpu_cycles=4196843
+2026-12-16T16:59:22.8658978Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1016000 live_ns=6008000 cpu_cycles=14692494
+2026-12-16T16:59:22.9064462Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=840900 live_ns=1701300 cpu_cycles=4213224
+2026-12-16T16:59:22.9502920Z PGP_RUN mode=partial count=7 prep_ns=1733000 first_ns=780900 live_ns=1078900 cpu_cycles=6723748
+2026-12-16T16:59:22.9936193Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=840200 live_ns=1674300 cpu_cycles=4103199
+2026-12-16T16:59:23.0360304Z PGP_RUN mode=partial count=7 prep_ns=1588700 first_ns=750600 live_ns=1133200 cpu_cycles=6506145
+2026-12-16T16:59:23.0838561Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=993800 live_ns=6308600 cpu_cycles=15447509
+2026-12-16T16:59:23.1260057Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=862800 live_ns=1810400 cpu_cycles=4533275
+2026-12-16T16:59:23.1738593Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1040300 live_ns=6603800 cpu_cycles=15831132
+2026-12-16T16:59:23.2187885Z PGP_RUN mode=partial count=7 prep_ns=1629800 first_ns=824900 live_ns=1134600 cpu_cycles=6674116
+2026-12-16T16:59:23.2189491Z PGP_TIME mode=classic count=7 pairs=12 prep_us=0.000 first_us=873.400 live_us=1718.300 total_us=1718.300 cpu_cycles=4245864.500 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:23.2192065Z PGP_TIME mode=generic count=7 pairs=12 prep_us=0.000 first_us=1017.600 live_us=6202.750 total_us=6202.750 cpu_cycles=15077949.000 paired_first_delta_pct=15.391 paired_live_delta_pct=262.322 paired_total_delta_pct=262.322 paired_cycles_delta_pct=253.871 total_wins=0
+2026-12-16T16:59:23.2193789Z PGP_TIME mode=partial count=7 pairs=12 prep_us=1593.900 first_us=777.450 live_us=1099.400 total_us=2710.500 cpu_cycles=6623505.000 paired_first_delta_pct=-11.577 paired_live_delta_pct=-36.583 paired_total_delta_pct=56.973 paired_cycles_delta_pct=55.582 total_wins=0
+2026-12-16T16:59:23.2613459Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=849600 live_ns=2561600 cpu_cycles=6311279
+2026-12-16T16:59:23.3601225Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1037700 live_ns=48248800 cpu_cycles=117017215
+2026-12-16T16:59:23.4057415Z PGP_RUN mode=partial count=64 prep_ns=1483400 first_ns=832300 live_ns=3132600 cpu_cycles=11318394
+2026-12-16T16:59:23.4496037Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=985700 live_ns=2674900 cpu_cycles=6571915
+2026-12-16T16:59:23.4969213Z PGP_RUN mode=partial count=64 prep_ns=1583400 first_ns=770000 live_ns=3067000 cpu_cycles=11367538
+2026-12-16T16:59:23.5978091Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1107800 live_ns=48511000 cpu_cycles=117732618
+2026-12-16T16:59:23.6971142Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=991400 live_ns=48537600 cpu_cycles=117939217
+2026-12-16T16:59:23.7378266Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=810700 live_ns=2426400 cpu_cycles=5979492
+2026-12-16T16:59:23.7824561Z PGP_RUN mode=partial count=64 prep_ns=1523700 first_ns=749800 live_ns=2862600 cpu_cycles=10772180
+2026-12-16T16:59:23.8786702Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1000400 live_ns=46645700 cpu_cycles=113362912
+2026-12-16T16:59:23.9222585Z PGP_RUN mode=partial count=64 prep_ns=1523500 first_ns=745100 live_ns=3013600 cpu_cycles=11111791
+2026-12-16T16:59:23.9615692Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=882200 live_ns=2554700 cpu_cycles=6223992
+2026-12-16T16:59:24.0042737Z PGP_RUN mode=partial count=64 prep_ns=1521900 first_ns=716400 live_ns=2974500 cpu_cycles=11039664
+2026-12-16T16:59:24.0481932Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=1175800 live_ns=3502400 cpu_cycles=8605911
+2026-12-16T16:59:24.1465070Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1018300 live_ns=48815000 cpu_cycles=118589351
+2026-12-16T16:59:24.1909720Z PGP_RUN mode=partial count=64 prep_ns=1542600 first_ns=828700 live_ns=3082700 cpu_cycles=11314971
+2026-12-16T16:59:24.2852630Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1003300 live_ns=46737500 cpu_cycles=113570005
+2026-12-16T16:59:24.3257401Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=917700 live_ns=2549400 cpu_cycles=6215680
+2026-12-16T16:59:24.3690596Z PGP_RUN mode=partial count=64 prep_ns=1506300 first_ns=882400 live_ns=3154500 cpu_cycles=11413016
+2026-12-16T16:59:24.4656519Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=980200 live_ns=48075900 cpu_cycles=116467575
+2026-12-16T16:59:24.5066600Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=903000 live_ns=2489800 cpu_cycles=6118613
+2026-12-16T16:59:24.5511780Z PGP_RUN mode=partial count=64 prep_ns=1520100 first_ns=877900 live_ns=3277500 cpu_cycles=11653848
+2026-12-16T16:59:24.5960435Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=1215700 live_ns=3597700 cpu_cycles=8878039
+2026-12-16T16:59:24.6928318Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1020900 live_ns=47252900 cpu_cycles=114684192
+2026-12-16T16:59:24.7885083Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1024100 live_ns=46651500 cpu_cycles=113165358
+2026-12-16T16:59:24.8322469Z PGP_RUN mode=partial count=64 prep_ns=1520300 first_ns=771300 live_ns=3126400 cpu_cycles=11395901
+2026-12-16T16:59:24.8733027Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=930100 live_ns=2582000 cpu_cycles=6343307
+2026-12-16T16:59:24.9705755Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1037100 live_ns=47851200 cpu_cycles=116186892
+2026-12-16T16:59:25.0123229Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=917000 live_ns=2529900 cpu_cycles=6192695
+2026-12-16T16:59:25.0575580Z PGP_RUN mode=partial count=64 prep_ns=1587100 first_ns=819100 live_ns=3211300 cpu_cycles=11630131
+2026-12-16T16:59:25.0992668Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=866300 live_ns=2595600 cpu_cycles=6401010
+2026-12-16T16:59:25.1479515Z PGP_RUN mode=partial count=64 prep_ns=2043100 first_ns=1001600 live_ns=4040600 cpu_cycles=14901542
+2026-12-16T16:59:25.2466571Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1062900 live_ns=47882400 cpu_cycles=116290314
+2026-12-16T16:59:25.2888629Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=906600 live_ns=2494500 cpu_cycles=6163845
+2026-12-16T16:59:25.3856360Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1016700 live_ns=47458500 cpu_cycles=115370263
+2026-12-16T16:59:25.4299912Z PGP_RUN mode=partial count=64 prep_ns=1532800 first_ns=796900 live_ns=3072000 cpu_cycles=11262405
+2026-12-16T16:59:25.4301788Z PGP_TIME mode=classic count=64 pairs=12 prep_us=0.000 first_us=911.800 live_us=2558.150 total_us=2558.150 cpu_cycles=6267635.500 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:25.4304062Z PGP_TIME mode=generic count=64 pairs=12 prep_us=0.000 first_us=1019.600 live_us=47866.800 total_us=47866.800 cpu_cycles=116238603.000 paired_first_delta_pct=12.266 paired_live_delta_pct=1739.014 paired_total_delta_pct=1739.014 paired_cycles_delta_pct=1724.270 total_wins=0
+2026-12-16T16:59:25.4306149Z PGP_TIME mode=partial count=64 pairs=12 prep_us=1523.600 first_us=808.000 live_us=3104.550 total_us=4636.000 cpu_cycles=11342966.000 paired_first_delta_pct=-11.388 paired_live_delta_pct=21.002 paired_total_delta_pct=80.487 paired_cycles_delta_pct=79.902 total_wins=0
+2026-12-16T16:59:25.4721529Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=914300 live_ns=1665200 cpu_cycles=4128138
+2026-12-16T16:59:25.5127050Z EARLY_RUN mode=partial count=4 prep_ns=1600000 first_ns=811400 live_ns=1006500 cpu_cycles=6399053
+2026-12-16T16:59:25.5525111Z EARLY_RUN mode=staged count=4 prep_ns=1813600 first_ns=31900 live_ns=101200 cpu_cycles=4724963
+2026-12-16T16:59:25.5927653Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=860700 live_ns=1569400 cpu_cycles=3902464
+2026-12-16T16:59:25.6336406Z EARLY_RUN mode=staged count=4 prep_ns=1770900 first_ns=30600 live_ns=98700 cpu_cycles=4628141
+2026-12-16T16:59:25.6780912Z EARLY_RUN mode=partial count=4 prep_ns=2268100 first_ns=1005200 live_ns=1280100 cpu_cycles=8732318
+2026-12-16T16:59:25.7221253Z EARLY_RUN mode=partial count=4 prep_ns=1484600 first_ns=816100 live_ns=1045900 cpu_cycles=6195386
+2026-12-16T16:59:25.7640265Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=782400 live_ns=1523800 cpu_cycles=3776303
+2026-12-16T16:59:25.8053878Z EARLY_RUN mode=staged count=4 prep_ns=1729000 first_ns=31400 live_ns=100700 cpu_cycles=4532541
+2026-12-16T16:59:25.8469169Z EARLY_RUN mode=partial count=4 prep_ns=1557000 first_ns=720300 live_ns=904600 cpu_cycles=6081938
+2026-12-16T16:59:25.8883821Z EARLY_RUN mode=staged count=4 prep_ns=1813500 first_ns=42600 live_ns=112900 cpu_cycles=4767995
+2026-12-16T16:59:25.9293890Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=914700 live_ns=1635200 cpu_cycles=3996107
+2026-12-16T16:59:25.9708000Z EARLY_RUN mode=staged count=4 prep_ns=1728100 first_ns=29300 live_ns=99600 cpu_cycles=4521294
+2026-12-16T16:59:26.0113222Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=890200 live_ns=1621500 cpu_cycles=4018113
+2026-12-16T16:59:26.0546774Z EARLY_RUN mode=partial count=4 prep_ns=1500400 first_ns=797200 live_ns=1005600 cpu_cycles=6171425
+2026-12-16T16:59:26.0974352Z EARLY_RUN mode=staged count=4 prep_ns=1819800 first_ns=31100 live_ns=101000 cpu_cycles=4746723
+2026-12-16T16:59:26.1404660Z EARLY_RUN mode=partial count=4 prep_ns=1504000 first_ns=935100 live_ns=1134600 cpu_cycles=6386584
+2026-12-16T16:59:26.1826008Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=868500 live_ns=1717100 cpu_cycles=4131561
+2026-12-16T16:59:26.2243714Z EARLY_RUN mode=staged count=4 prep_ns=1786200 first_ns=45000 live_ns=116200 cpu_cycles=4689755
+2026-12-16T16:59:26.2698093Z EARLY_RUN mode=partial count=4 prep_ns=1668800 first_ns=780400 live_ns=994800 cpu_cycles=6591476
+2026-12-16T16:59:26.3138539Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=879100 live_ns=1699100 cpu_cycles=4202955
+2026-12-16T16:59:26.3558204Z EARLY_RUN mode=staged count=4 prep_ns=1776800 first_ns=38300 live_ns=112000 cpu_cycles=4673372
+2026-12-16T16:59:26.3970338Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=878500 live_ns=1629900 cpu_cycles=4085350
+2026-12-16T16:59:26.4396337Z EARLY_RUN mode=partial count=4 prep_ns=1497700 first_ns=811900 live_ns=1008600 cpu_cycles=6110056
+2026-12-16T16:59:26.4805640Z EARLY_RUN mode=partial count=4 prep_ns=1483400 first_ns=721600 live_ns=968400 cpu_cycles=6023258
+2026-12-16T16:59:26.5201453Z EARLY_RUN mode=staged count=4 prep_ns=1726500 first_ns=30200 live_ns=98300 cpu_cycles=4508824
+2026-12-16T16:59:26.5604560Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=817200 live_ns=1672600 cpu_cycles=4166524
+2026-12-16T16:59:26.6021471Z EARLY_RUN mode=partial count=4 prep_ns=1469700 first_ns=787300 live_ns=978300 cpu_cycles=6064578
+2026-12-16T16:59:26.6423908Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=884600 live_ns=1619000 cpu_cycles=4006621
+2026-12-16T16:59:26.6836237Z EARLY_RUN mode=staged count=4 prep_ns=1700700 first_ns=29900 live_ns=98500 cpu_cycles=4448922
+2026-12-16T16:59:26.7236597Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=867500 live_ns=1597900 cpu_cycles=3962611
+2026-12-16T16:59:26.7639334Z EARLY_RUN mode=staged count=4 prep_ns=1664200 first_ns=33400 live_ns=102100 cpu_cycles=4373616
+2026-12-16T16:59:26.8062601Z EARLY_RUN mode=partial count=4 prep_ns=1457500 first_ns=687900 live_ns=869300 cpu_cycles=5747706
+2026-12-16T16:59:26.8470706Z EARLY_RUN mode=classic count=4 prep_ns=0 first_ns=898300 live_ns=1618400 cpu_cycles=4085351
+2026-12-16T16:59:26.8890029Z EARLY_RUN mode=partial count=4 prep_ns=1507500 first_ns=737500 live_ns=934700 cpu_cycles=6043063
+2026-12-16T16:59:26.9301637Z EARLY_RUN mode=staged count=4 prep_ns=1767400 first_ns=29300 live_ns=97300 cpu_cycles=4478017
+2026-12-16T16:59:26.9303584Z EARLY_TIME mode=classic count=4 pairs=12 prep_us=0.000 first_us=878.800 live_us=1625.700 total_us=1625.700 cpu_cycles=4051731.500 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:26.9306607Z EARLY_TIME mode=partial count=4 pairs=12 prep_us=1502.200 first_us=792.250 live_us=1000.200 total_us=2506.150 cpu_cycles=6140740.500 paired_first_delta_pct=-11.113 paired_live_delta_pct=-39.565 paired_total_delta_pct=53.718 paired_cycles_delta_pct=52.893 total_wins=0
+2026-12-16T16:59:26.9308280Z EARLY_TIME mode=staged count=4 pairs=12 prep_us=1769.150 first_us=31.250 live_us=100.850 total_us=1867.150 cpu_cycles=4580341.000 paired_first_delta_pct=-96.362 paired_live_delta_pct=-93.784 paired_total_delta_pct=13.853 paired_cycles_delta_pct=13.458 total_wins=0
+2026-12-16T16:59:26.9708739Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=806800 live_ns=1568900 cpu_cycles=3892440
+2026-12-16T16:59:27.0128317Z EARLY_RUN mode=partial count=7 prep_ns=1477200 first_ns=704200 live_ns=1064000 cpu_cycles=6194896
+2026-12-16T16:59:27.0526246Z EARLY_RUN mode=staged count=7 prep_ns=1618600 first_ns=29800 live_ns=252300 cpu_cycles=4623250
+2026-12-16T16:59:27.0928263Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=864700 live_ns=1751700 cpu_cycles=4341342
+2026-12-16T16:59:27.1337595Z EARLY_RUN mode=staged count=7 prep_ns=1820500 first_ns=37900 live_ns=233800 cpu_cycles=5071664
+2026-12-16T16:59:27.1739966Z EARLY_RUN mode=partial count=7 prep_ns=1464100 first_ns=700000 live_ns=984500 cpu_cycles=6039150
+2026-12-16T16:59:27.2146914Z EARLY_RUN mode=partial count=7 prep_ns=1433000 first_ns=803000 live_ns=1095200 cpu_cycles=6230594
+2026-12-16T16:59:27.2556624Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=863100 live_ns=1735400 cpu_cycles=4291709
+2026-12-16T16:59:27.2961927Z EARLY_RUN mode=staged count=7 prep_ns=1747500 first_ns=37000 live_ns=229400 cpu_cycles=4889022
+2026-12-16T16:59:27.3410120Z EARLY_RUN mode=partial count=7 prep_ns=1602700 first_ns=820800 live_ns=1135700 cpu_cycles=6757247
+2026-12-16T16:59:27.3852904Z EARLY_RUN mode=staged count=7 prep_ns=1868700 first_ns=31700 live_ns=228500 cpu_cycles=5172154
+2026-12-16T16:59:27.4251405Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=890800 live_ns=1655600 cpu_cycles=4103688
+2026-12-16T16:59:27.4657480Z EARLY_RUN mode=staged count=7 prep_ns=1781200 first_ns=33200 live_ns=261600 cpu_cycles=5044524
+2026-12-16T16:59:27.5057933Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=869500 live_ns=1727900 cpu_cycles=4278994
+2026-12-16T16:59:27.5475666Z EARLY_RUN mode=partial count=7 prep_ns=1627300 first_ns=744200 live_ns=1055500 cpu_cycles=6631084
+2026-12-16T16:59:27.5893379Z EARLY_RUN mode=staged count=7 prep_ns=1904600 first_ns=39300 live_ns=243200 cpu_cycles=5229121
+2026-12-16T16:59:27.6317999Z EARLY_RUN mode=partial count=7 prep_ns=1614400 first_ns=792300 live_ns=1104000 cpu_cycles=6704679
+2026-12-16T16:59:27.6746348Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=914600 live_ns=1698500 cpu_cycles=4209068
+2026-12-16T16:59:27.7155046Z EARLY_RUN mode=staged count=7 prep_ns=1695300 first_ns=35700 live_ns=224600 cpu_cycles=4751124
+2026-12-16T16:59:27.7574511Z EARLY_RUN mode=partial count=7 prep_ns=1488700 first_ns=756800 live_ns=1048400 cpu_cycles=6236217
+2026-12-16T16:59:27.7984911Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=866100 live_ns=1605600 cpu_cycles=3978260
+2026-12-16T16:59:27.8399207Z EARLY_RUN mode=staged count=7 prep_ns=1799000 first_ns=28800 live_ns=257800 cpu_cycles=5079243
+2026-12-16T16:59:27.8812029Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=971800 live_ns=1812100 cpu_cycles=4476062
+2026-12-16T16:59:27.9245220Z EARLY_RUN mode=partial count=7 prep_ns=1544600 first_ns=705300 live_ns=980700 cpu_cycles=6225459
+2026-12-16T16:59:27.9651910Z EARLY_RUN mode=partial count=7 prep_ns=1533000 first_ns=802500 live_ns=1103200 cpu_cycles=6459445
+2026-12-16T16:59:28.0055646Z EARLY_RUN mode=staged count=7 prep_ns=1758900 first_ns=30300 live_ns=224300 cpu_cycles=4902714
+2026-12-16T16:59:28.0455683Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=861800 live_ns=1612400 cpu_cycles=3994396
+2026-12-16T16:59:28.0871280Z EARLY_RUN mode=partial count=7 prep_ns=1495200 first_ns=718800 live_ns=1055200 cpu_cycles=6276804
+2026-12-16T16:59:28.1272893Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=822800 live_ns=1584900 cpu_cycles=3962123
+2026-12-16T16:59:28.1676879Z EARLY_RUN mode=staged count=7 prep_ns=1778900 first_ns=39000 live_ns=232900 cpu_cycles=4951369
+2026-12-16T16:59:28.2082239Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=892700 live_ns=1665200 cpu_cycles=4130339
+2026-12-16T16:59:28.2492487Z EARLY_RUN mode=staged count=7 prep_ns=1883800 first_ns=36600 live_ns=230700 cpu_cycles=5220564
+2026-12-16T16:59:28.2915753Z EARLY_RUN mode=partial count=7 prep_ns=1515000 first_ns=789100 live_ns=1084300 cpu_cycles=6412257
+2026-12-16T16:59:28.3328819Z EARLY_RUN mode=classic count=7 prep_ns=0 first_ns=912400 live_ns=1706700 cpu_cycles=4236696
+2026-12-16T16:59:28.3750774Z EARLY_RUN mode=partial count=7 prep_ns=1653800 first_ns=758000 live_ns=1071100 cpu_cycles=6662870
+2026-12-16T16:59:28.4172509Z EARLY_RUN mode=staged count=7 prep_ns=1757000 first_ns=38000 live_ns=229500 cpu_cycles=4917139
+2026-12-16T16:59:28.4174600Z EARLY_TIME mode=classic count=7 pairs=12 prep_us=0.000 first_us=867.800 live_us=1681.850 total_us=1681.850 cpu_cycles=4169703.500 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:28.4177567Z EARLY_TIME mode=partial count=7 pairs=12 prep_us=1524.000 first_us=757.400 live_us=1067.550 total_us=2574.850 cpu_cycles=6344530.500 paired_first_delta_pct=-12.678 paired_live_delta_pct=-34.943 paired_total_delta_pct=58.837 paired_cycles_delta_pct=57.012 total_wins=0
+2026-12-16T16:59:28.4180505Z EARLY_TIME mode=staged count=7 pairs=12 prep_us=1780.050 first_us=36.150 live_us=231.800 total_us=2027.300 cpu_cycles=4997946.500 paired_first_delta_pct=-95.889 paired_live_delta_pct=-86.050 paired_total_delta_pct=19.412 paired_cycles_delta_pct=19.101 total_wins=0
+2026-12-16T16:59:28.4629617Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=851700 live_ns=2504400 cpu_cycles=6208099
+2026-12-16T16:59:28.5095944Z EARLY_RUN mode=partial count=64 prep_ns=1567800 first_ns=768200 live_ns=3065700 cpu_cycles=11370962
+2026-12-16T16:59:28.5552724Z EARLY_RUN mode=staged count=64 prep_ns=1695200 first_ns=27700 live_ns=2586600 cpu_cycles=10328414
+2026-12-16T16:59:28.5980871Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=911500 live_ns=2459400 cpu_cycles=6023991
+2026-12-16T16:59:28.6428360Z EARLY_RUN mode=staged count=64 prep_ns=1693700 first_ns=34800 live_ns=2507100 cpu_cycles=10290761
+2026-12-16T16:59:28.6935250Z EARLY_RUN mode=partial count=64 prep_ns=1530900 first_ns=902100 live_ns=3129000 cpu_cycles=11062403
+2026-12-16T16:59:28.7385997Z EARLY_RUN mode=partial count=64 prep_ns=1501700 first_ns=720800 live_ns=2880600 cpu_cycles=10745776
+2026-12-16T16:59:28.7820313Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=896400 live_ns=2583800 cpu_cycles=6293186
+2026-12-16T16:59:28.8265959Z EARLY_RUN mode=staged count=64 prep_ns=1789600 first_ns=31100 live_ns=2473300 cpu_cycles=10446018
+2026-12-16T16:59:28.8711231Z EARLY_RUN mode=partial count=64 prep_ns=1595600 first_ns=740200 live_ns=2994100 cpu_cycles=11209590
+2026-12-16T16:59:28.9171460Z EARLY_RUN mode=staged count=64 prep_ns=1753300 first_ns=52800 live_ns=2503900 cpu_cycles=10369000
+2026-12-16T16:59:28.9608477Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=932800 live_ns=2612300 cpu_cycles=6409079
+2026-12-16T16:59:29.0075073Z EARLY_RUN mode=staged count=64 prep_ns=1815000 first_ns=34800 live_ns=2494000 cpu_cycles=10527926
+2026-12-16T16:59:29.0514390Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=836400 live_ns=2485200 cpu_cycles=6143796
+2026-12-16T16:59:29.0981240Z EARLY_RUN mode=partial count=64 prep_ns=1558800 first_ns=733000 live_ns=2919500 cpu_cycles=11045043
+2026-12-16T16:59:29.1436041Z EARLY_RUN mode=staged count=64 prep_ns=1772900 first_ns=31000 live_ns=2467900 cpu_cycles=10402253
+2026-12-16T16:59:29.1883849Z EARLY_RUN mode=partial count=64 prep_ns=1642700 first_ns=850400 live_ns=3074300 cpu_cycles=11291743
+2026-12-16T16:59:29.2299000Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=978700 live_ns=2574000 cpu_cycles=6359200
+2026-12-16T16:59:29.2747324Z EARLY_RUN mode=staged count=64 prep_ns=1863600 first_ns=38800 live_ns=2483200 cpu_cycles=10664357
+2026-12-16T16:59:29.3209679Z EARLY_RUN mode=partial count=64 prep_ns=1570500 first_ns=845200 live_ns=3163300 cpu_cycles=11619374
+2026-12-16T16:59:29.3628544Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=911600 live_ns=2497100 cpu_cycles=6050885
+2026-12-16T16:59:29.4074332Z EARLY_RUN mode=staged count=64 prep_ns=1817800 first_ns=29500 live_ns=2499500 cpu_cycles=10476825
+2026-12-16T16:59:29.4506043Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=939000 live_ns=2640400 cpu_cycles=6485607
+2026-12-16T16:59:29.4950100Z EARLY_RUN mode=partial count=64 prep_ns=1539000 first_ns=784600 live_ns=3078600 cpu_cycles=11303724
+2026-12-16T16:59:29.5442190Z EARLY_RUN mode=partial count=64 prep_ns=1608500 first_ns=790800 live_ns=3181600 cpu_cycles=11715951
+2026-12-16T16:59:29.5896285Z EARLY_RUN mode=staged count=64 prep_ns=1774000 first_ns=39700 live_ns=2541600 cpu_cycles=10490762
+2026-12-16T16:59:29.6314764Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=839400 live_ns=2482500 cpu_cycles=6152598
+2026-12-16T16:59:29.6782552Z EARLY_RUN mode=partial count=64 prep_ns=1521300 first_ns=796300 live_ns=3178400 cpu_cycles=11481231
+2026-12-16T16:59:29.7202871Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=858800 live_ns=2414200 cpu_cycles=5962866
+2026-12-16T16:59:29.7634524Z EARLY_RUN mode=staged count=64 prep_ns=1708400 first_ns=31000 live_ns=2463800 cpu_cycles=10255064
+2026-12-16T16:59:29.8061191Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=867400 live_ns=2513800 cpu_cycles=6167757
+2026-12-16T16:59:29.8507828Z EARLY_RUN mode=staged count=64 prep_ns=1767900 first_ns=34900 live_ns=2481800 cpu_cycles=10437705
+2026-12-16T16:59:29.8954968Z EARLY_RUN mode=partial count=64 prep_ns=1575000 first_ns=787600 live_ns=3091500 cpu_cycles=11453114
+2026-12-16T16:59:29.9388384Z EARLY_RUN mode=classic count=64 prep_ns=0 first_ns=887700 live_ns=2510200 cpu_cycles=6157733
+2026-12-16T16:59:29.9855313Z EARLY_RUN mode=partial count=64 prep_ns=1553900 first_ns=747200 live_ns=2875200 cpu_cycles=10876582
+2026-12-16T16:59:30.0306031Z EARLY_RUN mode=staged count=64 prep_ns=1738900 first_ns=38200 live_ns=2526000 cpu_cycles=10452864
+2026-12-16T16:59:30.0307879Z EARLY_TIME mode=classic count=64 pairs=12 prep_us=0.000 first_us=892.050 live_us=2507.300 total_us=2507.300 cpu_cycles=6162745.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:30.0310388Z EARLY_TIME mode=partial count=64 pairs=12 prep_us=1563.300 first_us=786.100 live_us=3076.450 total_us=4646.700 cpu_cycles=11297733.500 paired_first_delta_pct=-11.083 paired_live_delta_pct=20.925 paired_total_delta_pct=84.135 paired_cycles_delta_pct=81.469 total_wins=0
+2026-12-16T16:59:30.0312467Z EARLY_TIME mode=staged count=64 pairs=12 prep_us=1770.400 first_us=34.800 live_us=2496.750 total_us=4263.900 cpu_cycles=10441861.500 paired_first_delta_pct=-96.079 paired_live_delta_pct=-0.101 paired_total_delta_pct=70.354 paired_cycles_delta_pct=69.491 total_wins=0
+2026-12-16T16:59:30.0892029Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=1644100 live_ns=2711100 cpu_cycles=5679490
+2026-12-16T16:59:30.1334219Z FILTER_RUN mode=staged count=4 prep_ns=1850500 first_ns=31200 live_ns=101100 cpu_cycles=4837433
+2026-12-16T16:59:30.1765270Z FILTER_RUN mode=filtered count=4 prep_ns=1854600 first_ns=39300 live_ns=112500 cpu_cycles=4876552
+2026-12-16T16:59:30.2197374Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=915400 live_ns=1671900 cpu_cycles=4145009
+2026-12-16T16:59:30.2616487Z FILTER_RUN mode=filtered count=4 prep_ns=1802200 first_ns=43700 live_ns=114600 cpu_cycles=4720561
+2026-12-16T16:59:30.3037985Z FILTER_RUN mode=staged count=4 prep_ns=1830300 first_ns=48800 live_ns=149200 cpu_cycles=4852837
+2026-12-16T16:59:30.3476848Z FILTER_RUN mode=staged count=4 prep_ns=1830400 first_ns=31500 live_ns=102500 cpu_cycles=4787310
+2026-12-16T16:59:30.3885015Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=839500 live_ns=1566700 cpu_cycles=3912733
+2026-12-16T16:59:30.4307354Z FILTER_RUN mode=filtered count=4 prep_ns=1821700 first_ns=46100 live_ns=120000 cpu_cycles=4786087
+2026-12-16T16:59:30.4729679Z FILTER_RUN mode=staged count=4 prep_ns=1873000 first_ns=32000 live_ns=106400 cpu_cycles=4900024
+2026-12-16T16:59:30.5157694Z FILTER_RUN mode=filtered count=4 prep_ns=1853600 first_ns=37600 live_ns=107000 cpu_cycles=4848435
+2026-12-16T16:59:30.5586742Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=881900 live_ns=1720700 cpu_cycles=4263102
+2026-12-16T16:59:30.6028057Z FILTER_RUN mode=filtered count=4 prep_ns=1834700 first_ns=31600 live_ns=105600 cpu_cycles=4815673
+2026-12-16T16:59:30.6490175Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=940000 live_ns=1718800 cpu_cycles=4257234
+2026-12-16T16:59:30.6950716Z FILTER_RUN mode=staged count=4 prep_ns=2000600 first_ns=36400 live_ns=117500 cpu_cycles=5161394
+2026-12-16T16:59:30.7368724Z FILTER_RUN mode=filtered count=4 prep_ns=1753600 first_ns=28200 live_ns=110300 cpu_cycles=4606624
+2026-12-16T16:59:30.7798520Z FILTER_RUN mode=staged count=4 prep_ns=1742700 first_ns=31400 live_ns=101300 cpu_cycles=4567993
+2026-12-16T16:59:30.8232529Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=872000 live_ns=1617800 cpu_cycles=4017379
+2026-12-16T16:59:30.8666295Z FILTER_RUN mode=filtered count=4 prep_ns=1803500 first_ns=33000 live_ns=102900 cpu_cycles=4692933
+2026-12-16T16:59:30.9094239Z FILTER_RUN mode=staged count=4 prep_ns=1964200 first_ns=29800 live_ns=99100 cpu_cycles=5110049
+2026-12-16T16:59:30.9525254Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=852900 live_ns=1601200 cpu_cycles=3977771
+2026-12-16T16:59:30.9960101Z FILTER_RUN mode=filtered count=4 prep_ns=1742200 first_ns=36900 live_ns=107900 cpu_cycles=4559437
+2026-12-16T16:59:31.0397159Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=887800 live_ns=1697700 cpu_cycles=4203688
+2026-12-16T16:59:31.0845074Z FILTER_RUN mode=staged count=4 prep_ns=1841200 first_ns=38800 live_ns=110800 cpu_cycles=4861149
+2026-12-16T16:59:31.1284153Z FILTER_RUN mode=staged count=4 prep_ns=1789600 first_ns=38500 live_ns=129100 cpu_cycles=4733031
+2026-12-16T16:59:31.1726620Z FILTER_RUN mode=filtered count=4 prep_ns=1879800 first_ns=37600 live_ns=109200 cpu_cycles=4936455
+2026-12-16T16:59:31.2195679Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=868500 live_ns=1844400 cpu_cycles=4460413
+2026-12-16T16:59:31.2684025Z FILTER_RUN mode=staged count=4 prep_ns=1795100 first_ns=32800 live_ns=103300 cpu_cycles=4702224
+2026-12-16T16:59:31.3115317Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=920500 live_ns=1715700 cpu_cycles=4231806
+2026-12-16T16:59:31.3551683Z FILTER_RUN mode=filtered count=4 prep_ns=1764200 first_ns=39400 live_ns=109100 cpu_cycles=4635720
+2026-12-16T16:59:31.3984289Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=895000 live_ns=1724500 cpu_cycles=4283396
+2026-12-16T16:59:31.4421651Z FILTER_RUN mode=filtered count=4 prep_ns=1851600 first_ns=32100 live_ns=102200 cpu_cycles=4837922
+2026-12-16T16:59:31.4844040Z FILTER_RUN mode=staged count=4 prep_ns=1979500 first_ns=43000 live_ns=115100 cpu_cycles=5192691
+2026-12-16T16:59:31.5284986Z FILTER_RUN mode=classic count=4 prep_ns=0 first_ns=920800 live_ns=1669500 cpu_cycles=4144030
+2026-12-16T16:59:31.5712264Z FILTER_RUN mode=staged count=4 prep_ns=1827400 first_ns=29000 live_ns=98400 cpu_cycles=4764816
+2026-12-16T16:59:31.6135147Z FILTER_RUN mode=filtered count=4 prep_ns=1890200 first_ns=33600 live_ns=103400 cpu_cycles=4930343
+2026-12-16T16:59:31.6136480Z FILTER_TIME mode=classic count=4 pairs=12 prep_us=0.000 first_us=891.400 live_us=1706.700 total_us=1706.700 cpu_cycles=4217747.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:31.6140193Z FILTER_TIME mode=staged count=4 pairs=12 prep_us=1835.800 first_us=32.400 live_us=104.850 total_us=1951.800 cpu_cycles=4845135.000 paired_first_delta_pct=-96.310 paired_live_delta_pct=-93.606 paired_total_delta_pct=15.193 paired_cycles_delta_pct=15.310 total_wins=1
+2026-12-16T16:59:31.6143661Z FILTER_TIME mode=filtered count=4 pairs=12 prep_us=1828.200 first_us=37.250 live_us=108.500 total_us=1941.000 cpu_cycles=4800880.000 paired_first_delta_pct=-95.987 paired_live_delta_pct=-93.713 paired_total_delta_pct=13.619 paired_cycles_delta_pct=13.424 total_wins=1
+2026-12-16T16:59:31.6587668Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=883400 live_ns=1733400 cpu_cycles=4302710
+2026-12-16T16:59:31.7027062Z FILTER_RUN mode=staged count=7 prep_ns=1712900 first_ns=32200 live_ns=226300 cpu_cycles=4801980
+2026-12-16T16:59:31.7472636Z FILTER_RUN mode=filtered count=7 prep_ns=1751400 first_ns=29400 live_ns=150200 cpu_cycles=4713226
+2026-12-16T16:59:31.7915621Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=806100 live_ns=1587800 cpu_cycles=3994152
+2026-12-16T16:59:31.8345173Z FILTER_RUN mode=filtered count=7 prep_ns=1749300 first_ns=37100 live_ns=157200 cpu_cycles=4710292
+2026-12-16T16:59:31.8752423Z FILTER_RUN mode=staged count=7 prep_ns=1756900 first_ns=30900 live_ns=220200 cpu_cycles=4886577
+2026-12-16T16:59:31.9161668Z FILTER_RUN mode=staged count=7 prep_ns=1818100 first_ns=40700 live_ns=234500 cpu_cycles=4984866
+2026-12-16T16:59:31.9583534Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=857700 live_ns=1655000 cpu_cycles=4091953
+2026-12-16T16:59:31.9992624Z FILTER_RUN mode=filtered count=7 prep_ns=1749800 first_ns=31900 live_ns=153100 cpu_cycles=4712981
+2026-12-16T16:59:32.0409274Z FILTER_RUN mode=staged count=7 prep_ns=1743600 first_ns=35400 live_ns=227300 cpu_cycles=4878998
+2026-12-16T16:59:32.0837664Z FILTER_RUN mode=filtered count=7 prep_ns=1774500 first_ns=31200 live_ns=155600 cpu_cycles=4774108
+2026-12-16T16:59:32.1258245Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=930900 live_ns=1715200 cpu_cycles=4250143
+2026-12-16T16:59:32.1681712Z FILTER_RUN mode=filtered count=7 prep_ns=1827000 first_ns=36500 live_ns=158300 cpu_cycles=4918605
+2026-12-16T16:59:32.2113607Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=960600 live_ns=1731500 cpu_cycles=4270193
+2026-12-16T16:59:32.2580015Z FILTER_RUN mode=staged count=7 prep_ns=2157200 first_ns=28900 live_ns=233400 cpu_cycles=5847463
+2026-12-16T16:59:32.3021789Z FILTER_RUN mode=filtered count=7 prep_ns=1806300 first_ns=35900 live_ns=159100 cpu_cycles=4855526
+2026-12-16T16:59:32.3438877Z FILTER_RUN mode=staged count=7 prep_ns=2135800 first_ns=31200 live_ns=224300 cpu_cycles=5725700
+2026-12-16T16:59:32.3847993Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=896400 live_ns=1671000 cpu_cycles=4148432
+2026-12-16T16:59:32.4269856Z FILTER_RUN mode=filtered count=7 prep_ns=1749600 first_ns=37500 live_ns=151000 cpu_cycles=4711515
+2026-12-16T16:59:32.4693153Z FILTER_RUN mode=staged count=7 prep_ns=1892500 first_ns=36800 live_ns=235900 cpu_cycles=5254061
+2026-12-16T16:59:32.5118151Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=921800 live_ns=1746200 cpu_cycles=4344521
+2026-12-16T16:59:32.5546469Z FILTER_RUN mode=filtered count=7 prep_ns=1848500 first_ns=32000 live_ns=156900 cpu_cycles=4956749
+2026-12-16T16:59:32.5959709Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=884000 live_ns=1783000 cpu_cycles=4263836
+2026-12-16T16:59:32.6375821Z FILTER_RUN mode=staged count=7 prep_ns=1769400 first_ns=29200 live_ns=225400 cpu_cycles=4941589
+2026-12-16T16:59:32.6821810Z FILTER_RUN mode=staged count=7 prep_ns=2413200 first_ns=42600 live_ns=336700 cpu_cycles=6753090
+2026-12-16T16:59:32.7245854Z FILTER_RUN mode=filtered count=7 prep_ns=1810700 first_ns=31300 live_ns=153000 cpu_cycles=4882909
+2026-12-16T16:59:32.7665316Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=859700 live_ns=1622400 cpu_cycles=4060412
+2026-12-16T16:59:32.8067848Z FILTER_RUN mode=staged count=7 prep_ns=1725800 first_ns=30600 live_ns=224200 cpu_cycles=4822762
+2026-12-16T16:59:32.8490136Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=842200 live_ns=1629600 cpu_cycles=4036450
+2026-12-16T16:59:32.8909590Z FILTER_RUN mode=filtered count=7 prep_ns=1779000 first_ns=29200 live_ns=148400 cpu_cycles=4762126
+2026-12-16T16:59:32.9311302Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=828600 live_ns=1598700 cpu_cycles=4008578
+2026-12-16T16:59:32.9719715Z FILTER_RUN mode=filtered count=7 prep_ns=1658100 first_ns=36100 live_ns=157400 cpu_cycles=4522027
+2026-12-16T16:59:33.0155021Z FILTER_RUN mode=staged count=7 prep_ns=1739500 first_ns=35100 live_ns=231500 cpu_cycles=4870929
+2026-12-16T16:59:33.0561227Z FILTER_RUN mode=classic count=7 prep_ns=0 first_ns=914800 live_ns=1682500 cpu_cycles=4162124
+2026-12-16T16:59:33.1007689Z FILTER_RUN mode=staged count=7 prep_ns=1797900 first_ns=31700 live_ns=226400 cpu_cycles=5005160
+2026-12-16T16:59:33.1435420Z FILTER_RUN mode=filtered count=7 prep_ns=1847200 first_ns=31800 live_ns=160300 cpu_cycles=4968729
+2026-12-16T16:59:33.1436990Z FILTER_TIME mode=classic count=7 pairs=12 prep_us=0.000 first_us=883.700 live_us=1676.750 total_us=1676.750 cpu_cycles=4155278.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:33.1440333Z FILTER_TIME mode=staged count=7 pairs=12 prep_us=1783.650 first_us=31.950 live_us=226.850 total_us=2009.550 cpu_cycles=4963227.500 paired_first_delta_pct=-96.276 paired_live_delta_pct=-86.506 paired_total_delta_pct=22.588 paired_cycles_delta_pct=21.224 total_wins=0
+2026-12-16T16:59:33.1443239Z FILTER_TIME mode=filtered count=7 pairs=12 prep_us=1776.750 first_us=31.950 live_us=156.250 total_us=1928.750 cpu_cycles=4768117.000 paired_first_delta_pct=-96.320 paired_live_delta_pct=-90.803 paired_total_delta_pct=14.818 paired_cycles_delta_pct=15.718 total_wins=0
+2026-12-16T16:59:33.1865998Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=965900 live_ns=2643800 cpu_cycles=6327661
+2026-12-16T16:59:33.2298712Z FILTER_RUN mode=staged count=64 prep_ns=1729800 first_ns=30900 live_ns=2494700 cpu_cycles=10344062
+2026-12-16T16:59:33.2716299Z FILTER_RUN mode=filtered count=64 prep_ns=1748200 first_ns=38000 live_ns=978400 cpu_cycles=6725951
+2026-12-16T16:59:33.3128902Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=954000 live_ns=2598700 cpu_cycles=6342574
+2026-12-16T16:59:33.3555517Z FILTER_RUN mode=filtered count=64 prep_ns=1785100 first_ns=38700 live_ns=932500 cpu_cycles=6691721
+2026-12-16T16:59:33.4021583Z FILTER_RUN mode=staged count=64 prep_ns=1818400 first_ns=30500 live_ns=2469400 cpu_cycles=10382203
+2026-12-16T16:59:33.4466056Z FILTER_RUN mode=staged count=64 prep_ns=1789100 first_ns=31400 live_ns=2393200 cpu_cycles=10322300
+2026-12-16T16:59:33.4884759Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=851300 live_ns=2476600 cpu_cycles=6112011
+2026-12-16T16:59:33.5314599Z FILTER_RUN mode=filtered count=64 prep_ns=1781900 first_ns=32000 live_ns=1037800 cpu_cycles=6907369
+2026-12-16T16:59:33.5753660Z FILTER_RUN mode=staged count=64 prep_ns=1789300 first_ns=28900 live_ns=2481900 cpu_cycles=10476825
+2026-12-16T16:59:33.6172604Z FILTER_RUN mode=filtered count=64 prep_ns=1736800 first_ns=38400 live_ns=998500 cpu_cycles=6730107
+2026-12-16T16:59:33.6596415Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=850600 live_ns=2504600 cpu_cycles=6177781
+2026-12-16T16:59:33.7027590Z FILTER_RUN mode=filtered count=64 prep_ns=1631200 first_ns=36400 live_ns=1010300 cpu_cycles=6492209
+2026-12-16T16:59:33.7435234Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=878500 live_ns=2503000 cpu_cycles=6184138
+2026-12-16T16:59:33.7867095Z FILTER_RUN mode=staged count=64 prep_ns=1691900 first_ns=31400 live_ns=2492200 cpu_cycles=10243327
+2026-12-16T16:59:33.8284243Z FILTER_RUN mode=filtered count=64 prep_ns=1721500 first_ns=34600 live_ns=942900 cpu_cycles=6570204
+2026-12-16T16:59:33.8716260Z FILTER_RUN mode=staged count=64 prep_ns=1838000 first_ns=40300 live_ns=2471300 cpu_cycles=10551397
+2026-12-16T16:59:33.9134290Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=877800 live_ns=2597800 cpu_cycles=6396609
+2026-12-16T16:59:33.9577484Z FILTER_RUN mode=filtered count=64 prep_ns=1668300 first_ns=82100 live_ns=973300 cpu_cycles=6518126
+2026-12-16T16:59:34.0045451Z FILTER_RUN mode=staged count=64 prep_ns=1759500 first_ns=30000 live_ns=2528800 cpu_cycles=10522059
+2026-12-16T16:59:34.0492529Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=840400 live_ns=2491700 cpu_cycles=6153331
+2026-12-16T16:59:34.0910523Z FILTER_RUN mode=filtered count=64 prep_ns=1867600 first_ns=38400 live_ns=942500 cpu_cycles=6892700
+2026-12-16T16:59:34.1336699Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=840300 live_ns=2482000 cpu_cycles=6122769
+2026-12-16T16:59:34.1785205Z FILTER_RUN mode=staged count=64 prep_ns=1795600 first_ns=37000 live_ns=2433100 cpu_cycles=10409099
+2026-12-16T16:59:34.2234141Z FILTER_RUN mode=staged count=64 prep_ns=1795700 first_ns=35400 live_ns=2494300 cpu_cycles=10517655
+2026-12-16T16:59:34.2656439Z FILTER_RUN mode=filtered count=64 prep_ns=1751000 first_ns=38800 live_ns=955400 cpu_cycles=6668738
+2026-12-16T16:59:34.3066264Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=835200 live_ns=2446600 cpu_cycles=6027414
+2026-12-16T16:59:34.3531422Z FILTER_RUN mode=staged count=64 prep_ns=1805400 first_ns=28600 live_ns=2457600 cpu_cycles=10438195
+2026-12-16T16:59:34.3947181Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=821900 live_ns=2426600 cpu_cycles=5990984
+2026-12-16T16:59:34.4368414Z FILTER_RUN mode=filtered count=64 prep_ns=1737300 first_ns=30600 live_ns=928300 cpu_cycles=6567760
+2026-12-16T16:59:34.4788427Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=854100 live_ns=2527200 cpu_cycles=6219591
+2026-12-16T16:59:34.5263975Z FILTER_RUN mode=filtered count=64 prep_ns=2381000 first_ns=55300 live_ns=1559100 cpu_cycles=9417407
+2026-12-16T16:59:34.5689275Z FILTER_RUN mode=staged count=64 prep_ns=1754600 first_ns=41700 live_ns=2466800 cpu_cycles=10338927
+2026-12-16T16:59:34.6090105Z FILTER_RUN mode=classic count=64 prep_ns=0 first_ns=823400 live_ns=2422600 cpu_cycles=5982182
+2026-12-16T16:59:34.6512829Z FILTER_RUN mode=staged count=64 prep_ns=1710500 first_ns=38100 live_ns=2502500 cpu_cycles=10365822
+2026-12-16T16:59:34.6935593Z FILTER_RUN mode=filtered count=64 prep_ns=1773800 first_ns=28300 live_ns=938400 cpu_cycles=6677295
+2026-12-16T16:59:34.6937094Z FILTER_TIME mode=classic count=64 pairs=12 prep_us=0.000 first_us=850.950 live_us=2497.350 total_us=2497.350 cpu_cycles=6165556.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:59:34.6940283Z FILTER_TIME mode=staged count=64 pairs=12 prep_us=1789.200 first_us=31.400 live_us=2476.600 total_us=4245.850 cpu_cycles=10395651.000 paired_first_delta_pct=-96.369 paired_live_delta_pct=-1.438 paired_total_delta_pct=69.624 paired_cycles_delta_pct=69.237 total_wins=0
+2026-12-16T16:59:34.6943301Z FILTER_TIME mode=filtered count=64 pairs=12 prep_us=1749.600 first_us=38.200 live_us=964.350 total_us=2714.900 cpu_cycles=6684508.000 paired_first_delta_pct=-95.900 paired_live_delta_pct=-61.107 paired_total_delta_pct=9.530 paired_cycles_delta_pct=9.284 total_wins=0
+Örnek doğrulama bildirimleri
+2026-12-16T16:59:14.5186695Z PGP_VALIDATION ID3D12Device::CreateStateObject: Program "Voxel": The DSV format is (D32_FLOAT) but the graphics pipeline state does not use depth or stencil (depth/stencil test is disabled and the pixel shader does not write SV_Depth). DSVFormat should be DXGI_FORMAT_UNKNOWN when depth-stencil is not used.
+2026-12-16T16:59:14.5190576Z PGP_VALIDATION ID3D12Device::CreateStateObject: Program "Voxel": The DSV format is (D32_FLOAT) but the graphics pipeline state does not use depth or stencil (depth/stencil test is disabled and the pixel shader does not write SV_Depth). DSVFormat should be DXGI_FORMAT_UNKNOWN when depth-stencil is not used.
+2026-12-16T16:59:17.8656498Z PGP_VALIDATION ID3D12Device::CreateGraphicsPipelineState: The DSV format is (D32_FLOAT) but the graphics pipeline state does not use depth or stencil (depth/stencil test is disabled and the pixel shader does not write SV_Depth). DSVFormat should be DXGI_FORMAT_UNKNOWN when depth-stencil is not used.
+2026-12-16T16:59:19.6441018Z Description: pSubobjects[4]: Partial graphics programs are not supported on this device. D3D12_FEATURE_DATA_PARTIAL_GRAPHICS_PROGRAMS::PartialGraphicsProgramsTier needs to be D3D12_PARTIAL_GRAPHICS_PROGRAMS_TIER_1_0.
+
+Bağımsız ilk tur · https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49851869896
+2026-12-16T16:53:42.0285749Z PGP_RUNTIME SDK=621 WARP=1.0.23 sha256=8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d
+2026-12-16T16:54:02.2301727Z PGP_PIXELS mode=generic base=7 extra=57 reused=8 draws=72 equal=294912 different=0
+2026-12-16T16:54:02.4378551Z PGP_PIXELS mode=partial base=7 extra=57 reused=8 draws=72 equal=294912 different=0
+2026-12-16T16:54:03.5664762Z PGP_PIXELS mode=generic base=7 extra=57 reused=8 draws=72 equal=294912 different=0
+2026-12-16T16:54:03.8713663Z PGP_PIXELS mode=partial base=7 extra=57 reused=8 draws=72 equal=294912 different=0
+2026-12-16T16:54:03.8811426Z PGP_PASS inputs=3 partials=3 debug_messages=177 game=0 physical=0
+2026-12-16T16:54:07.3840051Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=807400 live_ns=1543100 cpu_cycles=3599040
+2026-12-16T16:54:07.4210670Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=983900 live_ns=3357600 cpu_cycles=7790560
+2026-12-16T16:54:07.4581571Z PGP_RUN mode=partial count=4 prep_ns=1415200 first_ns=675900 live_ns=923400 cpu_cycles=5391200
+2026-12-16T16:54:07.4926300Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=1081300 live_ns=1755500 cpu_cycles=4053060
+2026-12-16T16:54:07.5280419Z PGP_RUN mode=partial count=4 prep_ns=1360100 first_ns=777800 live_ns=947300 cpu_cycles=5374410
+2026-12-16T16:54:07.5641340Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=989400 live_ns=3337500 cpu_cycles=7740190
+2026-12-16T16:54:07.6005493Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=906600 live_ns=3243300 cpu_cycles=7572980
+2026-12-16T16:54:07.6340179Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=796700 live_ns=1564300 cpu_cycles=3631700
+2026-12-16T16:54:07.6685283Z PGP_RUN mode=partial count=4 prep_ns=1454600 first_ns=669800 live_ns=843700 cpu_cycles=5368660
+2026-12-16T16:54:07.7041990Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=958200 live_ns=3359900 cpu_cycles=7761810
+2026-12-16T16:54:07.7388014Z PGP_RUN mode=partial count=4 prep_ns=1377800 first_ns=673500 live_ns=909000 cpu_cycles=5282640
+2026-12-16T16:54:07.7723793Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=785400 live_ns=1478900 cpu_cycles=3489330
+2026-12-16T16:54:07.8070587Z PGP_RUN mode=partial count=4 prep_ns=1366600 first_ns=762400 live_ns=942200 cpu_cycles=5367970
+2026-12-16T16:54:07.8403095Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=887000 live_ns=1553800 cpu_cycles=3633770
+2026-12-16T16:54:07.8755901Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=933900 live_ns=3326100 cpu_cycles=7668200
+2026-12-16T16:54:07.9098988Z PGP_RUN mode=partial count=4 prep_ns=1449200 first_ns=689400 live_ns=868600 cpu_cycles=5376710
+2026-12-16T16:54:07.9445233Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=872600 live_ns=3019100 cpu_cycles=7027650
+2026-12-16T16:54:07.9779470Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=850900 live_ns=1498900 cpu_cycles=3526130
+2026-12-16T16:54:08.0137950Z PGP_RUN mode=partial count=4 prep_ns=1359000 first_ns=788000 live_ns=956700 cpu_cycles=5387750
+2026-12-16T16:54:08.0511700Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=937900 live_ns=3275100 cpu_cycles=7574360
+2026-12-16T16:54:08.0847519Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=830400 live_ns=1537900 cpu_cycles=3593980
+2026-12-16T16:54:08.1193045Z PGP_RUN mode=partial count=4 prep_ns=1479900 first_ns=687000 live_ns=863700 cpu_cycles=5478600
+2026-12-16T16:54:08.1524873Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=786300 live_ns=1445400 cpu_cycles=3435740
+2026-12-16T16:54:08.1876268Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=947700 live_ns=3320400 cpu_cycles=7644050
+2026-12-16T16:54:08.2232369Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=969000 live_ns=3332100 cpu_cycles=7689360
+2026-12-16T16:54:08.2583239Z PGP_RUN mode=partial count=4 prep_ns=1467300 first_ns=666100 live_ns=902000 cpu_cycles=5488490
+2026-12-16T16:54:08.2920694Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=808400 live_ns=1527700 cpu_cycles=3570520
+2026-12-16T16:54:08.3312327Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1325100 live_ns=4715700 cpu_cycles=10850250
+2026-12-16T16:54:08.3692346Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=1001900 live_ns=1972600 cpu_cycles=4550780
+2026-12-16T16:54:08.4038329Z PGP_RUN mode=partial count=4 prep_ns=1457100 first_ns=682600 live_ns=853000 cpu_cycles=5404080
+2026-12-16T16:54:08.4372928Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=788200 live_ns=1437200 cpu_cycles=3415730
+2026-12-16T16:54:08.4716176Z PGP_RUN mode=partial count=4 prep_ns=1440300 first_ns=653200 live_ns=909400 cpu_cycles=5389820
+2026-12-16T16:54:08.5074105Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=922200 live_ns=3344700 cpu_cycles=7693730
+2026-12-16T16:54:08.5420635Z PGP_RUN mode=classic count=4 prep_ns=0 first_ns=818800 live_ns=1530900 cpu_cycles=3575580
+2026-12-16T16:54:08.5784538Z PGP_RUN mode=generic count=4 prep_ns=0 first_ns=1015000 live_ns=3401200 cpu_cycles=7897740
+2026-12-16T16:54:08.6128161Z PGP_RUN mode=partial count=4 prep_ns=1381800 first_ns=675100 live_ns=867300 cpu_cycles=5220770
+2026-12-16T16:54:08.6129344Z PGP_TIME mode=classic count=4 pairs=12 prep_us=0.000 first_us=813.600 live_us=1534.400 total_us=1534.400 cpu_cycles=3584780.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:54:08.6131277Z PGP_TIME mode=generic count=4 pairs=12 prep_us=0.000 first_us=952.950 live_us=3334.800 total_us=3334.800 cpu_cycles=7691545.000 paired_first_delta_pct=18.434 paired_live_delta_pct=117.850 paired_total_delta_pct=117.850 paired_cycles_delta_pct=115.910 total_wins=0
+2026-12-16T16:54:08.6132819Z PGP_TIME mode=partial count=4 pairs=12 prep_us=1427.750 first_us=679.250 live_us=905.500 total_us=2312.900 cpu_cycles=5382230.000 paired_first_delta_pct=-16.707 paired_live_delta_pct=-40.601 paired_total_delta_pct=51.064 paired_cycles_delta_pct=49.853 total_wins=0
+2026-12-16T16:54:08.6463352Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=802300 live_ns=1485800 cpu_cycles=3544070
+2026-12-16T16:54:08.6844491Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=968200 live_ns=5591700 cpu_cycles=12886670
+2026-12-16T16:54:08.7178985Z PGP_RUN mode=partial count=7 prep_ns=1351100 first_ns=717000 live_ns=1008200 cpu_cycles=5465720
+2026-12-16T16:54:08.7510475Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=798500 live_ns=1571400 cpu_cycles=3674710
+2026-12-16T16:54:08.7845460Z PGP_RUN mode=partial count=7 prep_ns=1422100 first_ns=672900 live_ns=1014700 cpu_cycles=5612000
+2026-12-16T16:54:08.8226682Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=929500 live_ns=5605600 cpu_cycles=12883450
+2026-12-16T16:54:08.8610876Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=975300 live_ns=5623200 cpu_cycles=12929220
+2026-12-16T16:54:08.8947120Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=803100 live_ns=1442900 cpu_cycles=3396180
+2026-12-16T16:54:08.9299538Z PGP_RUN mode=partial count=7 prep_ns=1457800 first_ns=673000 live_ns=955800 cpu_cycles=5631090
+2026-12-16T16:54:08.9685772Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=970900 live_ns=5625500 cpu_cycles=12974300
+2026-12-16T16:54:09.0028376Z PGP_RUN mode=partial count=7 prep_ns=1349400 first_ns=753800 live_ns=1023700 cpu_cycles=5519080
+2026-12-16T16:54:09.0362303Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=830100 live_ns=1540000 cpu_cycles=3611000
+2026-12-16T16:54:09.0724902Z PGP_RUN mode=partial count=7 prep_ns=1928500 first_ns=946200 live_ns=1292100 cpu_cycles=7387370
+2026-12-16T16:54:09.1099610Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=848200 live_ns=1533500 cpu_cycles=3607090
+2026-12-16T16:54:09.1486070Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1058600 live_ns=5710200 cpu_cycles=13124720
+2026-12-16T16:54:09.1828509Z PGP_RUN mode=partial count=7 prep_ns=1374000 first_ns=735100 live_ns=1000300 cpu_cycles=5515860
+2026-12-16T16:54:09.2209691Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=896100 live_ns=5598200 cpu_cycles=12829170
+2026-12-16T16:54:09.2545417Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=843400 live_ns=1545800 cpu_cycles=3631010
+2026-12-16T16:54:09.2892659Z PGP_RUN mode=partial count=7 prep_ns=1469800 first_ns=665100 live_ns=944800 cpu_cycles=5638450
+2026-12-16T16:54:09.3277969Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=970300 live_ns=5637200 cpu_cycles=12993850
+2026-12-16T16:54:09.3607419Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=843200 live_ns=1610700 cpu_cycles=3731980
+2026-12-16T16:54:09.3949683Z PGP_RUN mode=partial count=7 prep_ns=1360700 first_ns=737900 live_ns=1013300 cpu_cycles=5520000
+2026-12-16T16:54:09.4278193Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=817100 live_ns=1507300 cpu_cycles=3599040
+2026-12-16T16:54:09.4663627Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=991400 live_ns=5784800 cpu_cycles=13352420
+2026-12-16T16:54:09.5047582Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=916900 live_ns=5658500 cpu_cycles=13044220
+2026-12-16T16:54:09.5446557Z PGP_RUN mode=partial count=7 prep_ns=1402100 first_ns=739800 live_ns=1010900 cpu_cycles=5626260
+2026-12-16T16:54:09.5779915Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=818000 live_ns=1577400 cpu_cycles=3688510
+2026-12-16T16:54:09.6167313Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=979100 live_ns=5837300 cpu_cycles=13379330
+2026-12-16T16:54:09.6517613Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=854700 live_ns=1558700 cpu_cycles=3654010
+2026-12-16T16:54:09.6864651Z PGP_RUN mode=partial count=7 prep_ns=1452400 first_ns=697000 live_ns=957300 cpu_cycles=5622580
+2026-12-16T16:54:09.7201231Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=796700 live_ns=1560700 cpu_cycles=3624340
+2026-12-16T16:54:09.7541043Z PGP_RUN mode=partial count=7 prep_ns=1421300 first_ns=673900 live_ns=927200 cpu_cycles=5488490
+2026-12-16T16:54:09.7918760Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=922300 live_ns=5692400 cpu_cycles=13096430
+2026-12-16T16:54:09.8259485Z PGP_RUN mode=classic count=7 prep_ns=0 first_ns=853000 live_ns=1563000 cpu_cycles=3666200
+2026-12-16T16:54:09.8643787Z PGP_RUN mode=generic count=7 prep_ns=0 first_ns=1001100 live_ns=5696400 cpu_cycles=13102410
+2026-12-16T16:54:09.8989763Z PGP_RUN mode=partial count=7 prep_ns=1397500 first_ns=669100 live_ns=1028200 cpu_cycles=5563700
+2026-12-16T16:54:09.8991123Z PGP_TIME mode=classic count=7 pairs=12 prep_us=0.000 first_us=824.050 live_us=1552.250 total_us=1552.250 cpu_cycles=3627675.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:54:09.8993007Z PGP_TIME mode=generic count=7 pairs=12 prep_us=0.000 first_us=970.600 live_us=5647.850 total_us=5647.850 cpu_cycles=13019035.000 paired_first_delta_pct=16.684 paired_live_delta_pct=265.013 paired_total_delta_pct=265.013 paired_cycles_delta_pct=260.323 total_wins=0
+2026-12-16T16:54:09.8994656Z PGP_TIME mode=partial count=7 pairs=12 prep_us=1411.700 first_us=707.000 live_us=1009.550 total_us=2411.350 cpu_cycles=5587850.000 paired_first_delta_pct=-14.127 paired_live_delta_pct=-34.753 paired_total_delta_pct=54.834 paired_cycles_delta_pct=52.780 total_wins=0
+2026-12-16T16:54:09.9334813Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=860000 live_ns=2228000 cpu_cycles=5211570
+2026-12-16T16:54:10.0172802Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=986300 live_ns=43910600 cpu_cycles=100481020
+2026-12-16T16:54:10.0550697Z PGP_RUN mode=partial count=64 prep_ns=1413500 first_ns=664800 live_ns=2557900 cpu_cycles=9174930
+2026-12-16T16:54:10.0898094Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=875100 live_ns=2346600 cpu_cycles=5456060
+2026-12-16T16:54:10.1265754Z PGP_RUN mode=partial count=64 prep_ns=1352300 first_ns=752800 live_ns=2697600 cpu_cycles=9317300
+2026-12-16T16:54:10.2146003Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=904700 live_ns=47686500 cpu_cycles=108957670
+2026-12-16T16:54:10.2997408Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=1014300 live_ns=43077800 cpu_cycles=98656430
+2026-12-16T16:54:10.3357887Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=861700 live_ns=2242700 cpu_cycles=5208350
+2026-12-16T16:54:10.3735043Z PGP_RUN mode=partial count=64 prep_ns=1440700 first_ns=688400 live_ns=2663500 cpu_cycles=9464730
+2026-12-16T16:54:10.4578411Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=978400 live_ns=43068500 cpu_cycles=98555920
+2026-12-16T16:54:10.4965130Z PGP_RUN mode=partial count=64 prep_ns=1410100 first_ns=706600 live_ns=2853000 cpu_cycles=9826980
+2026-12-16T16:54:10.5320656Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=908900 live_ns=2332500 cpu_cycles=5439040
+2026-12-16T16:54:10.5690055Z PGP_RUN mode=partial count=64 prep_ns=1470200 first_ns=682700 live_ns=2590500 cpu_cycles=9364450
+2026-12-16T16:54:10.6027768Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=835200 live_ns=2213300 cpu_cycles=5169940
+2026-12-16T16:54:10.6853733Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=908200 live_ns=43429800 cpu_cycles=99276970
+2026-12-16T16:54:10.7255203Z PGP_RUN mode=partial count=64 prep_ns=1793500 first_ns=1095100 live_ns=3002800 cpu_cycles=10821960
+2026-12-16T16:54:10.8095898Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=875500 live_ns=43031000 cpu_cycles=98368930
+2026-12-16T16:54:10.8455759Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=858300 live_ns=2246100 cpu_cycles=5254120
+2026-12-16T16:54:10.8822246Z PGP_RUN mode=partial count=64 prep_ns=1515400 first_ns=671300 live_ns=2590100 cpu_cycles=9447250
+2026-12-16T16:54:10.9723978Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=948000 live_ns=42600000 cpu_cycles=97392580
+2026-12-16T16:54:11.0089638Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=795800 live_ns=2281500 cpu_cycles=5281720
+2026-12-16T16:54:11.0459873Z PGP_RUN mode=partial count=64 prep_ns=1300400 first_ns=621700 live_ns=2508900 cpu_cycles=8823720
+2026-12-16T16:54:11.0795621Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=801300 live_ns=2223900 cpu_cycles=5152690
+2026-12-16T16:54:11.1633354Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=927800 live_ns=43486300 cpu_cycles=99504440
+2026-12-16T16:54:11.2476582Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=870300 live_ns=42533900 cpu_cycles=97284020
+2026-12-16T16:54:11.2892553Z PGP_RUN mode=partial count=64 prep_ns=1826200 first_ns=887200 live_ns=3157200 cpu_cycles=11457450
+2026-12-16T16:54:11.3244847Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=868300 live_ns=2401700 cpu_cycles=5516090
+2026-12-16T16:54:11.4077017Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=941500 live_ns=42964300 cpu_cycles=98359500
+2026-12-16T16:54:11.4433258Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=812600 live_ns=2253100 cpu_cycles=5221690
+2026-12-16T16:54:11.4802609Z PGP_RUN mode=partial count=64 prep_ns=1414500 first_ns=698200 live_ns=2614000 cpu_cycles=9282800
+2026-12-16T16:54:11.5153927Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=811400 live_ns=2272600 cpu_cycles=5268380
+2026-12-16T16:54:11.5523730Z PGP_RUN mode=partial count=64 prep_ns=1526500 first_ns=690900 live_ns=2641300 cpu_cycles=9605490
+2026-12-16T16:54:11.6356260Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=916200 live_ns=43099400 cpu_cycles=98446900
+2026-12-16T16:54:11.6706475Z PGP_RUN mode=classic count=64 prep_ns=0 first_ns=792000 live_ns=2241700 cpu_cycles=5237100
+2026-12-16T16:54:11.7545025Z PGP_RUN mode=generic count=64 prep_ns=0 first_ns=922700 live_ns=43333300 cpu_cycles=99126320
+2026-12-16T16:54:11.7922687Z PGP_RUN mode=partial count=64 prep_ns=1382900 first_ns=727800 live_ns=2643600 cpu_cycles=9284870
+2026-12-16T16:54:11.7924112Z PGP_TIME mode=classic count=64 pairs=12 prep_us=0.000 first_us=846.750 live_us=2249.600 total_us=2249.600 cpu_cycles=5245610.000 paired_first_delta_pct=0.000 paired_live_delta_pct=0.000 paired_total_delta_pct=0.000 paired_cycles_delta_pct=0.000 total_wins=0
+2026-12-16T16:54:11.7926081Z PGP_TIME mode=generic count=64 pairs=12 prep_us=0.000 first_us=925.250 live_us=43088.600 total_us=43088.600 cpu_cycles=98606175.000 paired_first_delta_pct=13.801 paired_live_delta_pct=1818.305 paired_total_delta_pct=1818.305 paired_cycles_delta_pct=1788.221 total_wins=0
+2026-12-16T16:54:11.7928210Z PGP_TIME mode=partial count=64 pairs=12 prep_us=1427.600 first_us=694.550 live_us=2642.450 total_us=4082.450 cpu_cycles=9405850.000 paired_first_delta_pct=-15.248 paired_live_delta_pct=16.633 paired_total_delta_pct=81.358 paired_cycles_delta_pct=79.771 total_wins=0
+
+Çizgi karşılaştırması
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49851426183
+2026-12-16T16:52:11.9576854Z PGP_PROBE bind
+2026-12-16T16:52:12.1379514Z PGP_PROBE normal
+2026-12-16T16:52:12.7135763Z PGP_PORT sm5_sm6_different_pixels=0 total=28672 distinct=7
+2026-12-16T16:52:13.2757169Z DRAW_COVERAGE index=0 rgb=0 alpha=0 first=0
+2026-12-16T16:52:13.2790286Z PGP_FAIL unexpected primitive coverage
+2026-12-16T16:52:13.2838813Z PGP_PROBE check
+2026-12-16T16:52:13.9118562Z PGP_PORT sm5_sm6_different_pixels=0 total=28672 distinct=7
+2026-12-16T16:52:14.5415219Z PGP_MISMATCH partial=1 index=0 wrong=152 pixel=1796 actual=ff112382 expected=00000000
+2026-12-16T16:52:14.8167252Z PGP_BAD images=1
+2026-12-16T16:52:14.8265819Z PGP_FAIL image mismatch
+2026-12-16T16:52:14.8290885Z PGP_PROBE implicit
+2026-12-16T16:52:15.4077930Z PGP_PORT sm5_sm6_different_pixels=0 total=28672 distinct=7
+2026-12-16T16:52:15.9880146Z PGP_MISMATCH partial=1 index=0 wrong=60 pixel=1860 actual=ff112382 expected=00000000
+2026-12-16T16:52:16.1859338Z PGP_BAD images=1
+2026-12-16T16:52:16.1907785Z PGP_FAIL image mismatch
+
+Önceki olumsuz kontroller
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49850723177
+2026-12-16T16:48:41.3332080Z PGP_PROBE bind
+2026-12-16T16:48:41.4808596Z PGP_PROBE normal
+2026-12-16T16:48:41.5650894Z DRAW_COVERAGE index=0 rgb=0 alpha=0 first=0
+2026-12-16T16:48:41.5816931Z PGP_FAIL unexpected primitive coverage
+2026-12-16T16:48:41.5853286Z PGP_PROBE check
+2026-12-16T16:48:41.6317884Z DRAW_COVERAGE index=0 rgb=0 alpha=0 first=0
+2026-12-16T16:48:41.6331104Z PGP_FAIL unexpected primitive coverage
+2026-12-16T16:48:41.6383795Z PGP_TRY 0
+2026-12-16T16:48:41.6737792Z PGP_SMOKE ok=0
+2026-12-16T16:48:41.6783614Z PGP_TRY 7
+2026-12-16T16:48:41.7122661Z DRAW_COVERAGE index=0 rgb=0 alpha=0 first=0
+2026-12-16T16:48:41.7145621Z PGP_FAIL unexpected primitive coverage
+2026-12-16T16:48:41.7174541Z PGP_TRY 2
+2026-12-16T16:48:41.7526004Z PGP_SMOKE ok=2
+2026-12-16T16:48:41.7572633Z PGP_TRY 9
+2026-12-16T16:48:41.7960954Z DRAW_COVERAGE index=2 rgb=0 alpha=0 first=0
+2026-12-16T16:48:41.7987122Z PGP_FAIL unexpected primitive coverage
+2026-12-16T16:48:41.8028589Z PGP_TRY 1
+2026-12-16T16:48:41.8391468Z PGP_SMOKE ok=1
+2026-12-16T16:48:41.8436735Z PGP_TRY 3
+2026-12-16T16:48:41.8808461Z PGP_SMOKE ok=3
+2026-12-16T16:48:44.3847435Z PGP_REJECT reason=offline_tier split_output_accepted=0 retry=whole
+2026-12-16T16:48:44.6498779Z PGP_VERIFIED mode=whole target=AMD_NAVI48:gfx1201 registration=0
+
+Motor ve uyumluluk · https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49850722988
+09f761f1222df791ff4725260e2f54da5c70bbc0
+Ubuntu 24.04, 153608922612
+2026-12-16T16:48:12.1484214Z Ran 100 tests in 0.765s
+2026-12-16T16:48:22.5198403Z OWNERSHIP CPU PASS claims=12000 published=3000 late=4 stale=0 wrong=0
+2026-12-16T16:48:22.8883441Z CPU TEST PASS windows=100000 invalid=12 hysteresis=1 saturation=1 deadline=1 ownership=1
+Windows 2022, 153608922171
+2026-12-16T16:48:18.3154642Z Ran 100 tests in 3.516s
+2026-12-16T16:48:40.6548249Z GRAPHIC PASS matched_draws=96 pixels=393216 hits=80 fallback=16 negative=6 profiles=2 adapter=WARP game=0
+2026-12-16T16:48:43.3670558Z OWNERSHIP PASS WARP comparisons=3 independent=55 cooperative=36 avoided=19 forced_late_extra=1 pixels=1792 values=28 game=0 hardware=0
+2026-12-16T16:48:49.8090668Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
+Windows 2025, 153608921608
+2026-12-16T16:49:02.1941345Z DC_PIXELS pairs=8 equal=32768 different=0 distinct=7 nonempty=8
+2026-12-16T16:49:02.2615330Z DC_MATCH full=8/8 solid=4/4 wire=4/4 unique=7 rejected=5
+2026-12-16T16:49:03.4897220Z DC_TIME mode=direct pairs=12 prep_us=0.00 call_us=14221.10 total_us=14221.10 paired_total_delta_pct=0.00
+2026-12-16T16:49:03.4897914Z DC_TIME mode=bytecode pairs=12 prep_us=323.85 call_us=1252.70 total_us=1588.70 paired_total_delta_pct=-88.80
+2026-12-16T16:49:03.4898406Z DC_TIME mode=states pairs=12 prep_us=1697.05 call_us=46.85 total_us=1743.70 paired_total_delta_pct=-87.94
+2026-12-16T16:49:04.1536451Z AMD_COMPAT PASS states=4 simulated_driver=32.0.32031.5009 simulated_properties=1 candidates=2 rejected=7 strict_reuse=0 registration=0
+2026-12-16T16:49:04.3352436Z DC_PASS requests=8 states=7 startup=4 extra=3 repeat_compiles=0 native_equal=1 split_equal=1 adapter=simulated registration=0 game_launch=0
+Paket envanteri · https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49847676420
+2026-12-16T16:34:35.0881374Z PGP_INDEX amd.asdcompilerplugin ['32.0.21045.20006', '32.0.21045.29003', '32.0.31021.1015-beta1', '32.0.31021.1015', '32.0.31021.5001', '32.0.31035.1003', '32.0.31041.1004', '32.0.31041.3013', '32.0.32015.2008', '32.0.32015.7029', '32.0.32015.12012', '32.0.32029.2010']
+2026-12-16T16:34:35.1595010Z PGP_INDEX microsoft.direct3d.warp ['1.0.17', '1.0.18', '1.0.19-preview', '1.0.19', '1.0.20-preview', '1.0.20', '1.0.21', '1.0.22', '1.0.23', '1.65535.20-preview', '1.65535.22-preview', '1.65535.23-preview']
+2026-12-16T16:34:35.3698064Z PGP_SHA 1.0.23 700769c2beeea43561f0a0e4337532fbd712be37db8a005ab72f17823f34f3f5 15639213
+
+Yerel arşiv incelemesi
+python3 -I -B asd/pgp/ue_scan.py ../reads
+PGP_UE plunder records=2709 vs66=592 ps66=959 legacy=0 other=1158 roots=0 maps=126 mixed66_maps=121 co_map=79753 same_layout=313
+PGP_UE sm5 records=1478 vs66=0 ps66=0 legacy=1117 other=361 roots=0 maps=125 mixed66_maps=0 co_map=0 same_layout=0
+PGP_UE genome records=3057 vs66=599 ps66=1153 legacy=0 other=1305 roots=0 maps=126 mixed66_maps=123 co_map=70717 same_layout=324
+PGP_UE genome5 records=1497 vs66=0 ps66=0 legacy=1221 other=276 roots=0 maps=126 mixed66_maps=0 co_map=0 same_layout=0
+PGP_UE PASS game_psos=0 driver_calls=0 shader_compiler_calls=0
