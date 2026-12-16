@@ -104,6 +104,12 @@ def sample(route, mode, side, *, schedule=None):
         raise RuntimeError((args, result.returncode, result.stdout[-300:],result.stderr[-200:]))
     row = {k:int(v) for k,v in (w.split('=') for w in result.stdout.split()[1:])}
     limit = 0 if args[2]=='-' else len(args[2])
+    planned = sum(1<<int(i,16) for i in args[2] if i!='-')
+    if not (row['seen']==sum(1<<i for i in ROUTES[route]) and
+            row['issued']>=0 and not row['issued'] & ~planned and
+            row['issued'].bit_count()==row['created'] and
+            (row['issued'] & row['seen']).bit_count()==row['hits']+row['race']):
+        raise ValueError('unexpected preparation or demand mask')
     if not (row['pixels']==128 and row['values']==2 and row['hits']+row['direct']==6 and
             0<=row['hits']+row['race']<=row['created']<=row['limit']==limit and
             row['peak']<=row['workers']<=(4 if mode=='all4' else 1) and
@@ -111,7 +117,7 @@ def sample(route, mode, side, *, schedule=None):
             row['first_ns']<=row['worst_ns']<=row['demand_ns']):
         raise ValueError(row)
     row.update(plan_ns=plan_ns, extra=row['created']-row['hits'], total_ns=plan_ns+row['submit_ns'])
-    if mode in ('early','normal') and row['hits']>{'same':6,'mixed':3,'changed':0}[route]:
+    if schedule is None and mode in ('early','normal') and row['hits']>{'same':6,'mixed':3,'changed':0}[route]:
         raise ValueError('impossible route coverage')
     return row
 

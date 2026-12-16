@@ -162,11 +162,11 @@ int main(int argc, char** argv) try {
     std::printf("SCENE workers=%u limit=%u created=%u hits=%u direct=%u peak=%u race=%u "
                 "load_ns=%llu entry_ns=%llu first_ns=%llu first_total_ns=%llu demand_ns=%llu "
                 "worst_ns=%llu record_ns=%llu submit_ns=%llu cleanup_ns=%llu worker_cycles=%llu process_cycles=%llu "
-                "pixels=%u values=%u mip=%u\n",
+                "pixels=%u values=%u mip=%u seen=%u issued=%u\n",
                 workers,limit,created,prepared,front.creates,peak.load(),duplicate,
                 ns(startedLoad,loaded),ns(begin,loaded),first,firstFromStart,demand,worst,
                 ns(begin,recorded),ns(begin,submitted),ns(submitted,retired),workerCycles,processCycles,
-                front.pixels,front.values,mip);
+                front.pixels,front.values,mip,mask,issued);
     return 0;
 } catch (const std::exception& e) {
     std::printf("SCENE FAIL %s\n",e.what());

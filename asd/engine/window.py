@@ -3,6 +3,7 @@ The comparisons only use preceding observations, never the pending request list.
 The traffic and resource pressure in the experiment are synthetic.
 """
 from pathlib import Path
+from itertools import permutations
 from statistics import median
 import sys
 from time import perf_counter_ns
@@ -38,14 +39,82 @@ class Gate:
             self.bad, self.skip = 0, 3
 
 
-def select(catalog, gate, enough, cpu_idle, memory_ok):
-    if not gate.begin(enough,cpu_idle,memory_ok):
-        return ()
+def eligible(catalog):
     if (not 0 < len(catalog) <= 12 or
             any(type(x) is not int or not 0 <= x < 12 for x in catalog) or
             len(set(catalog))!=len(catalog)):
         return ()
-    return tuple(catalog[:6])
+    return tuple(catalog)
+
+
+def select(catalog, gate, enough, cpu_idle, memory_ok):
+    if not gate.begin(enough,cpu_idle,memory_ok):
+        return ()
+    return eligible(catalog)[:6]
+
+
+class History:
+    """One immutable, validated catalog per context. No persisted game data."""
+    def __init__(self, catalog):
+        self.catalog = eligible(catalog)
+        self.last = ()
+
+    def observed(self, mask):
+        if type(mask) is not int or not 0 < mask < 4096 or mask.bit_count()!=6:
+            raise ValueError('invalid completed WARP observation')
+        self.last = (*self.last[-1:],mask)
+
+    def candidates(self):
+        if len(self.last)<2:
+            return self.catalog[:6]
+        common = self.last[0] & self.last[1]
+        return tuple(k for k in self.catalog if (1<<k) & common)[:6]
+
+
+def compare(catalog, enough, planning):
+    # The route is supplied to the renderer, never to the selection policy.
+    arms = ('direct','guarded','adapt')
+    orders = list(permutations(arms))*2
+    n=0
+    for group, routes in [('same',['same']*12), ('mixed',['mixed']*12),
+                          ('changed',['changed']*12), ('flip',['same','changed']*6),
+                          ('shift',['same']*4+['changed']*8)]:
+        rows = {a:[] for a in arms}
+        gates = {a:Gate() for a in arms}
+        recent = History(catalog)
+        for i,(order,route) in enumerate(zip(orders,routes,strict=True)):
+            for arm in order:
+                gate = gates[arm]
+                if arm=='direct':
+                    z = scene.sample(route,'direct',1024)
+                else:
+                    def schedule():
+                        source = recent.candidates() if arm=='adapt' else catalog
+                        return select(source,gate,enough,True,True)
+                    z = scene.sample(route,'early',1024,schedule=schedule)
+                start = perf_counter_ns()
+                if arm=='adapt':
+                    recent.observed(z['seen'])
+                if z['workers']:
+                    gate.end(z['created'],z['hits'],z['race'])
+                z['feedback_ns'] = perf_counter_ns()-start if arm!='direct' else 0
+                if ((not enough or (arm=='adapt' and group=='flip' and i>=2))
+                        and (z['workers'] or z['created'])):
+                    raise ValueError('inadmissible work')
+                rows[arm].append(z)
+                n += 1
+                print(f'LRAW {group} {arm} {i} '+' '.join(f'{k}={v}' for k,v in z.items()))
+            if len({rows[a][-1]['mip'] for a in arms})!=1:
+                raise ValueError('different load')
+        for arm,batch in rows.items():
+            def total(k):
+                return sum(z[k] for z in batch)
+            cost = total('total_ns')+total('feedback_ns')+(0 if arm=='direct' else planning)
+            print(f'LEARN {group} arm={arm} n={len(batch)} starts={total("workers")} '
+                  f'hits={total("hits")} extra={total("extra")} races={total("race")} '
+                  f'wc={total("worker_cycles")} pc={total("process_cycles")} '
+                  f'feedback_ns={total("feedback_ns")} sum_ns={total("total_ns")} with_catalog_ns={cost}')
+    print(f'LEARN PASS measurements={n} admit={int(enough)} adapter=WARP game=0')
 
 
 def run():
@@ -116,6 +185,7 @@ def run():
                   f'total_us={mid("total_ns")/1000:.1f} sum_ns={total("total_ns")} '
                   f'with_catalog_ns={total("total_ns")+(planning if arm=="guarded" else 0)}')
     print(f'WINDOW PASS measurements={count} controls=10 game=0 adapter=WARP')
+    compare(history,predicted[1024],planning)
 
 
 if __name__=='__main__':
