@@ -152,3 +152,8 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -I -B -u "$env:GITHUB_WORKSPACE\asd\engine\amd_install_ci.py"
+      - name: Compare one pinned game renderer with independently planned SM5 states
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -I -B -u "$env:GITHUB_WORKSPACE\asd\engine\dc_ci.py"
