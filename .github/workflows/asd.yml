@@ -1,11 +1,13 @@
 name: ASD synthetic lab
 on:
+  workflow_dispatch:
   push:
     branches: ['arastirma/asd']
     paths:
       - '.github/workflows/asd.yml'
       - 'asd/*.py'
       - 'asd/*.json'
+      - 'asd/ae_profile.txt'
       - 'asd/*.cpp'
       - 'asd/*.h'
       - 'asd/*.cmd'
@@ -18,8 +20,33 @@ on:
 permissions:
   contents: read
 jobs:
-  offline:
+  scope:
     if: github.ref == 'refs/heads/arastirma/asd'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      suite: ${{ steps.select.outputs.suite }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            asd
+            .github/workflows
+      - name: Offline catalog and routing tests
+        run: |
+          python3 -B asd/ci_scope_test.py
+          python3 -B -m unittest discover -s asd -p 'a?_test.py'
+      - id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+          FULL: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, '[full asd]') }}
+        run: python3 -B asd/ci_scope.py
+
+  offline:
+    needs: scope
+    if: needs.scope.outputs.suite == 'full'
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
@@ -321,7 +348,7 @@ jobs:
           retention-days: 14
 
   sample:
-    if: github.ref == 'refs/heads/arastirma/asd'
+    needs: scope
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
