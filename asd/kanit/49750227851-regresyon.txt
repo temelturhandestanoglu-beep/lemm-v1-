@@ -1,0 +1,33 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49750227851/job/153259571766
+99818d4454b01725b14b7d587b5e580de75894ef
+Windows CI · offline · 53/53 adım başarılı
+Seçili sonuç satırları. Zaman damgaları ve ANSI kodları çıkarıldı.
+REQUIRED FAILURES []
+N PASS synthetic_only=1 candidates=9 warp=576 amd_builds=27 basis=offline_key_intersections no_runtime_hits_or_frame_times=1
+K3 PASS warp_only=1 runs=14 pso=1792 journal_recovery=1 negatives=verified remaining=0
+K3 FINAL no pending marker
+J PASS installer=3 explorer_found=0 unaware_found=0 warp_default=0 cleanup=verified
+J FINAL no pending marker
+K PASS offline identity and target controls only
+M PASS observations=12 created=1536 default=0 unknown=1536 implicit=UNMEASURABLE cleanup=verified
+M FINAL no pending marker
+D PASS offline comparison only, no hardware lookup, no timing of frames
+E PASS root inference for a restricted synthetic profile only
+U PASS synthetic data only, no game, no D3DSCR or frame measurements
+V PASS accepted=8 blocked=22 unchanged=30 no game, no registration, no WARP in V
+W0 PASS historical=2 local_psdb=6 references=6 no registration
+W2 PASS originals=4 intact=4 simulated_driver_change=12 no registration or driver calls
+W3 PASS events=27 compiled=9 reused=12 skipped=3 intentional_errors=3 stale_uses=0
+F PASS synthetic coverage, no driver cache lookup or frame measurement
+G PASS synthetic pairing experiment only
+H PASS synthetic pairing only
+I PASS finite synthetic matrix only
+O PASS original synthetic shaders only, no game, driver lookup or frame timing
+X PASS synthetic shared maps only, no driver hit or frame measurement
+Y PASS fixed synthetic U/V only, no registration or runtime measurement
+S PASS synthetic inputs only, no game, no hardware timing, no registration
+T PASS synthetic combined states, no hardware timing or registration
+K4 PASS warp_only=1 measured_processes=1 calls=256 negatives=verified remaining=0
+K4 FINAL no pending marker
+K5 PASS warp_only=1 measured_processes=2 calls=768 negatives=verified remaining=0
+K5 FINAL no pending marker

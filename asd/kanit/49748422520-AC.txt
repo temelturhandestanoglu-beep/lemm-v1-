@@ -1,0 +1,235 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49748422520/job/153253600406
+f4ea56c1c30b98f94d7961e9edb7daca1ee92cd5
+arastirma/asd · Windows CI · sample · seçili komutlar ve sonuçlar
+Zaman damgaları, ANSI kodları ve yinelenen ortam satırları çıkarıldı.
+
+Version: 20261207.648
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Name : AMD EPYC 7763 64-Core Processor
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+Windows-2025Server-10.0.26100-SP0 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(122): warning C4324: '`anonymous-namespace'::Stream::add::Item': structure was padded due to alignment specifier
+D:\a\lemm-v1-\lemm-v1-\asd\v_inspect.h(35): warning C4324: '`anonymous-namespace'::v_sdk::take::Item': structure was padded due to alignment specifier
+<no apps>
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+AB MIT Copyright (c) 2015 Microsoft f07dd946f12850a735847a3eff51e1245a2327aa
+AB Windows SDK DXC C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe SHA256 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+AB compiled AoPrepareDepthBuffers1CS.hlsl cs shaderSHA256 03ddfea9178cd4f44dfdf6b8e3a98d6953cc40981f7af654e853e3d15e05c808 rootSHA256 0220777a1bca7a5c9839f738e171701d872878be18f8a4e0822bdbd3c6fc70ea
+AB compiled AoPrepareDepthBuffers2CS.hlsl cs shaderSHA256 e76a1df7bb5b07829c75a098c1455eb034a55d5da353aa351cd552ac6c04daf8 rootSHA256 0220777a1bca7a5c9839f738e171701d872878be18f8a4e0822bdbd3c6fc70ea
+AB compiled Bitonic32InnerSortCS.hlsl cs shaderSHA256 f167457b9a6a0fd520561bbcf4b69f4b97c3d113b892ac2dd8609c03f256fda7 rootSHA256 c55251006b1f9283ff18ee2457dc1af263d989bffdeff6038850b99b0de3f0ef
+AB compiled Bitonic32OuterSortCS.hlsl cs shaderSHA256 29a42dd51dc138662021cba5781890c29b8132637b5dd6dd4d6ed30f31334105 rootSHA256 c55251006b1f9283ff18ee2457dc1af263d989bffdeff6038850b99b0de3f0ef
+AB compiled Bitonic32PreSortCS.hlsl cs shaderSHA256 876ba8020b9cec7ab51a22a01837b11639708f7d23fb50be313d4dad846684a0 rootSHA256 c55251006b1f9283ff18ee2457dc1af263d989bffdeff6038850b99b0de3f0ef
+AB compiled Bitonic64OuterSortCS.hlsl cs shaderSHA256 10274974faf68600b468081f07452f61dc6a7e6b7d6bbc196fb3944bb8df30aa rootSHA256 c55251006b1f9283ff18ee2457dc1af263d989bffdeff6038850b99b0de3f0ef
+AB compiled BitonicIndirectArgsCS.hlsl cs shaderSHA256 cdc22b6a7d5236c86b6d3f569c442a07e78223c30561b10b666955ff3d1d8824 rootSHA256 c55251006b1f9283ff18ee2457dc1af263d989bffdeff6038850b99b0de3f0ef
+AB compiled BlurCS.hlsl cs shaderSHA256 483c22f7b80a7646e7dfd0a43f2108e158d21f56dad2b84936fb60c80587f500 rootSHA256 28f2bb0ed1b463960ab34351c5a191f7e818f2eff832526d53bb761875430bd6
+AB compiled BoundNeighborhoodCS.hlsl cs shaderSHA256 c5a72ddb6c392939b2001e13c3ce912ded422c5afe69269fdf717f133c2a9ae8 rootSHA256 91b355d2ff185fa461c62d48f441c3afff941a6220777312a55d5e3790b6c789
+AB compiled CameraVelocityCS.hlsl cs shaderSHA256 1d84dba0be8792273c5a8f6d3babe336d2442351ab66f9f9ed3408a107f4bc77 rootSHA256 91b355d2ff185fa461c62d48f441c3afff941a6220777312a55d5e3790b6c789
+AB compiled DebugDrawHistogramCS.hlsl cs shaderSHA256 f5968ca47342378d584fac3a7f2e5857788cafd657b9decb839aa5fc83b84468 rootSHA256 28f2bb0ed1b463960ab34351c5a191f7e818f2eff832526d53bb761875430bd6
+AB compiled DebugSSAOCS.hlsl cs shaderSHA256 5648caca7e791db7c7851ed7a55b696c4342e1dab5bc659c60a04eccaa35a54c rootSHA256 0220777a1bca7a5c9839f738e171701d872878be18f8a4e0822bdbd3c6fc70ea
+AB compiled DownsampleBloomAllCS.hlsl cs shaderSHA256 1671700c2d5051eeed3bb7f73235468ae61cb22573dfaf00f579b928c09244c0 rootSHA256 28f2bb0ed1b463960ab34351c5a191f7e818f2eff832526d53bb761875430bd6
+AB compiled DownsampleBloomCS.hlsl cs shaderSHA256 2f865bbccbd6fe9e308abd8bb4c783208e0e3f126ee9e90985e13dc2ab4554c9 rootSHA256 28f2bb0ed1b463960ab34351c5a191f7e818f2eff832526d53bb761875430bd6
+AB compiled GenerateHistogramCS.hlsl cs shaderSHA256 e2f05ddad88fce1ae379df729e31928902d8c1e1671f6b497419348bcea716e5 rootSHA256 28f2bb0ed1b463960ab34351c5a191f7e818f2eff832526d53bb761875430bd6
+AB compiled GenerateMipsGammaCS.hlsl cs shaderSHA256 aabe50090ef9a58b8b54a076e01e09bf64bdff1f3362a6129fb287f9b80e29f3 rootSHA256 91b355d2ff185fa461c62d48f441c3afff941a6220777312a55d5e3790b6c789
+AB compiled GenerateMipsLinearCS.hlsl cs shaderSHA256 e8e4074aa251a036cf6365f1537412163f98f1c4d8258dce59208041f3f0145c rootSHA256 91b355d2ff185fa461c62d48f441c3afff941a6220777312a55d5e3790b6c789
+AB compiled LinearizeDepthCS.hlsl cs shaderSHA256 c7347e114d0e552960f055a6430b2ca4fadb3c1de3ad7ec2b00849e4d57d6c32 rootSHA256 0220777a1bca7a5c9839f738e171701d872878be18f8a4e0822bdbd3c6fc70ea
+AB compiled MotionBlurFinalPassCS.hlsl cs shaderSHA256 18c7c49324d2c66fd24ed298a79acfd8529a8b295421c8c3dc4c925853de3ded rootSHA256 91b355d2ff185fa461c62d48f441c3afff941a6220777312a55d5e3790b6c789
+AB compiled UpsampleAndBlurCS.hlsl cs shaderSHA256 16cd19eaec4088d5e52e99b22988fca536e2964e6a8fd9d896be94e1373ad8b3 rootSHA256 28f2bb0ed1b463960ab34351c5a191f7e818f2eff832526d53bb761875430bd6
+AB source PASS files=27 distinctCS=20 distinctRoots=4 SM=6.0
+AB MIT Copyright (c) 2015 Microsoft f07dd946f12850a735847a3eff51e1245a2327aa
+AB Windows SDK DXC C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe SHA256 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+AB compiled ScreenQuadPresentVS.hlsl vs shaderSHA256 485cbd7d1676fadfa51cf68f4bf5009e68da1fc0415326b525fce54612219215 rootSHA256 15964ae0173f5763601a16f6afa36ffc40947d5d51fd00361dcd316f8fd41659
+AB compiled BufferCopyPS.hlsl ps shaderSHA256 8b5cf800ab7cd9f48f8becbd7bdfd35d20445723aae9c293dc1f4e422eda4d4b rootSHA256 15964ae0173f5763601a16f6afa36ffc40947d5d51fd00361dcd316f8fd41659
+AB compiled BlendUIHDRPS.hlsl ps shaderSHA256 bacbebcd46c074a849321f4392377d061c9edc736a8eb11a00d9740ccd8a65b2 rootSHA256 15964ae0173f5763601a16f6afa36ffc40947d5d51fd00361dcd316f8fd41659
+AB compiled PresentSDRPS.hlsl ps shaderSHA256 9e332425071bf6d4d889608d7af89fb328439450b12361ec29c3b13e72c07619 rootSHA256 15964ae0173f5763601a16f6afa36ffc40947d5d51fd00361dcd316f8fd41659
+AB compiled MagnifyPixelsPS.hlsl ps shaderSHA256 3f49cd2d3f30c92ac7be19b95b67745ae9f05f064555b1c0eeb75bb87315173a rootSHA256 15964ae0173f5763601a16f6afa36ffc40947d5d51fd00361dcd316f8fd41659
+AB graphics source PASS files=13 VS=1 PS=4 distinct=5 roots=1 SM=6.0
+AB SELECT blobs=25 cs=20 pairs=4 alpha=2 roots=5 reversed=ok
+AB sampler reg=0 comparison=4 anisotropy=16 border=2
+AB sampler reg=1 comparison=4 anisotropy=16 border=2
+AB alternative from=2 to=1 bytes=296 device=0
+AB ROOT embedded 15964ae0173f5763601a16f6afa36ffc40947d5d51fd00361dcd316f8fd41659 alternate 7fbdfab3762bc322c301cbcd80d1b1e7255ef7c0a1965bc39111541a761099a7
+AB MIT Copyright (c) 2015 Microsoft f07dd946f12850a735847a3eff51e1245a2327aa
+AB strip PASS distinct=25 RTS0=0 DXIL/PSV0/ISG1/OSG1=unchanged
+AB NEGATIVE malformed=5/5 external=13/13 stripped=25/25 mixed=ok unused=5/5
+FILE ab-auto.sodb 581632 22618fc0215cddfbcec5d9c685a7e8b25bb12a37092a585323d811c59aa50778
+D WARP ab-auto created=24 failed=0 recorded=0
+D BUILD ab-auto RDNA4 in=24 keys=24 bytes=176128 seconds=0.2174
+D BUILD ab-auto RDNA3 in=24 keys=24 bytes=172032 seconds=0.2016
+D BUILD ab-auto RDNA2 in=24 keys=24 bytes=176128 seconds=0.1996
+AB BUILD name=ab-auto rows=24 programs=25 batch=148888 sha256=db96e4aa2fc8a9551128b698d9eeaa9082002bf2dc64f65bd52b365ec81f98a7 writer_s=0.0697 with_validation_s=0.8371
+FILE ab-wide.sodb 589824 2de36b44f0d81d7d920dd773abafea6223dcdf68fc74d967eec28bc8d4cc1824
+D WARP ab-wide created=52 failed=0 recorded=0
+D BUILD ab-wide RDNA4 in=52 keys=52 bytes=401408 seconds=0.2135
+D BUILD ab-wide RDNA3 in=52 keys=52 bytes=425984 seconds=0.2247
+D BUILD ab-wide RDNA2 in=52 keys=52 bytes=421888 seconds=0.2158
+AB BUILD name=ab-wide rows=52 programs=25 batch=390276 sha256=2dcec7c2f7cf378531d978ebede28debcee535998c97a4915f0ccffa4cbd58eb writer_s=0.0921 with_validation_s=0.8930
+FILE ab-v1.sodb 454656 0aec1f0ec57408318d4a0eea4547ef7c6754fa37e3242e33766af5071e8a50f2
+D WARP ab-v1 created=4 failed=0 recorded=0
+D BUILD ab-v1 RDNA4 in=4 keys=4 bytes=86016 seconds=0.0870
+D BUILD ab-v1 RDNA3 in=4 keys=4 bytes=90112 seconds=0.1026
+D BUILD ab-v1 RDNA2 in=4 keys=4 bytes=90112 seconds=0.0842
+AB BUILD name=ab-v1 rows=4 programs=5 batch=34440 sha256=406d805444f4b676596d359beb598b9d2a4f96d8b1e37da2eaad675395b295b7 writer_s=0.0564 with_validation_s=0.4367
+FILE ac-dual.sodb 589824 d264641f502671cc67eb49c9f5bb9c64fb1018da1633efe4a1f365cf5ae0a099
+D WARP ac-dual created=52 failed=0 recorded=0
+D BUILD ac-dual RDNA4 in=52 keys=52 bytes=401408 seconds=0.2519
+D BUILD ac-dual RDNA3 in=52 keys=52 bytes=405504 seconds=0.2254
+D BUILD ac-dual RDNA2 in=52 keys=52 bytes=409600 seconds=0.2347
+AB BUILD name=ac-dual rows=52 programs=25 batch=390084 sha256=2636da36ec1e8051e73a0371c446665013853ca804c80b37e449e8b9af7f4cee writer_s=0.0887 with_validation_s=0.9482
+AB SEALED 0a3c169a1cace1d07235f658e5810c7eafd480613ae8c2908138479a90b31e22
+AB MIT Copyright (c) 2015 Microsoft f07dd946f12850a735847a3eff51e1245a2327aa
+FILE ab-ref0.sodb 577536 064c24c7727fabc631c1db54a48f03450fb1f7a85e4c22a050001b65c6be60e7
+D WARP ab-ref0 created=26 failed=0 recorded=1
+D BUILD ab-ref0 RDNA4 in=26 keys=26 bytes=184320 seconds=0.1811
+D BUILD ab-ref0 RDNA3 in=26 keys=26 bytes=184320 seconds=0.2007
+D BUILD ab-ref0 RDNA2 in=26 keys=26 bytes=184320 seconds=0.1889
+FILE ab-ref1.sodb 512000 c79f500b1109a668813ae29287c291e32bb082c9e29e659bfc23917d7539a46c
+D WARP ab-ref1 created=14 failed=0 recorded=1
+D BUILD ab-ref1 RDNA4 in=14 keys=14 bytes=126976 seconds=0.1731
+D BUILD ab-ref1 RDNA3 in=14 keys=14 bytes=126976 seconds=0.1671
+D BUILD ab-ref1 RDNA2 in=14 keys=14 bytes=126976 seconds=0.1503
+FILE ab-ref2.sodb 507904 2bb1626b7778412850239d012f07d512c0b0f08d45bf47ff38e16e468a46eca3
+D WARP ab-ref2 created=14 failed=0 recorded=1
+D BUILD ab-ref2 RDNA4 in=14 keys=14 bytes=122880 seconds=0.1152
+D BUILD ab-ref2 RDNA3 in=14 keys=14 bytes=126976 seconds=0.1412
+D BUILD ab-ref2 RDNA2 in=14 keys=14 bytes=122880 seconds=0.1271
+FILE ab-ref3.sodb 503808 96f9d057bc8881326209e38b48f561d4a8ff64e1d321d1b4c1b14e986f6ba979
+D WARP ab-ref3 created=14 failed=0 recorded=1
+D BUILD ab-ref3 RDNA4 in=14 keys=14 bytes=131072 seconds=0.1763
+D BUILD ab-ref3 RDNA3 in=14 keys=14 bytes=131072 seconds=0.1609
+D BUILD ab-ref3 RDNA2 in=14 keys=14 bytes=135168 seconds=0.1800
+FILE ab-ref4.sodb 487424 4599ca0a5fb1de62709d4bc9694af640be6f3e1898a4e89c0c3c7c1f29cd825a
+D WARP ab-ref4 created=11 failed=0 recorded=1
+D BUILD ab-ref4 RDNA4 in=11 keys=11 bytes=106496 seconds=0.1421
+D BUILD ab-ref4 RDNA3 in=11 keys=11 bytes=106496 seconds=0.1537
+D BUILD ab-ref4 RDNA2 in=11 keys=11 bytes=106496 seconds=0.1467
+FILE ab-ref5.sodb 495616 0f75e6935ffccda38c0cb00a6a1c9be767b777fdc61e6ba1e37b6c76448c552b
+D WARP ab-ref5 created=11 failed=0 recorded=1
+D BUILD ab-ref5 RDNA4 in=11 keys=11 bytes=118784 seconds=0.2008
+D BUILD ab-ref5 RDNA3 in=11 keys=11 bytes=122880 seconds=0.1760
+D BUILD ab-ref5 RDNA2 in=11 keys=11 bytes=126976 seconds=0.1641
+FILE ab-ref6.sodb 458752 4e2c9b801db1cf7b910f837abcbf7eaf8eb9e7a067189c348850ec5108ed318f
+D WARP ab-ref6 created=6 failed=0 recorded=1
+D BUILD ab-ref6 RDNA4 in=6 keys=6 bytes=98304 seconds=0.0963
+D BUILD ab-ref6 RDNA3 in=6 keys=6 bytes=98304 seconds=0.0984
+D BUILD ab-ref6 RDNA2 in=6 keys=6 bytes=98304 seconds=0.1001
+FILE ab-ref7.sodb 458752 f77e0da6b42761e4066c460fcb17784024d3bcd79852fc7dabf15dc41f31fb1a
+D WARP ab-ref7 created=6 failed=0 recorded=1
+D BUILD ab-ref7 RDNA4 in=6 keys=6 bytes=98304 seconds=0.0930
+D BUILD ab-ref7 RDNA3 in=6 keys=6 bytes=98304 seconds=0.0928
+D BUILD ab-ref7 RDNA2 in=6 keys=6 bytes=102400 seconds=0.1077
+FILE ab-ref8.sodb 458752 9f82554d5000855a07c42fec2dfb2a88ab106661a3d3e317ecfd8d543222fca7
+D WARP ab-ref8 created=6 failed=0 recorded=1
+D BUILD ab-ref8 RDNA4 in=6 keys=6 bytes=98304 seconds=0.0990
+D BUILD ab-ref8 RDNA3 in=6 keys=6 bytes=102400 seconds=0.1040
+D BUILD ab-ref8 RDNA2 in=6 keys=6 bytes=98304 seconds=0.1009
+AB EXACT ab-auto embedded=24/24 runtime_root=0/4 blend_off=2/4 srgb=0/4
+AB EXACT ab-wide embedded=24/24 runtime_root=0/4 blend_off=4/4 srgb=0/4
+AB EXACT ab-v1 embedded=0/24 runtime_root=4/4 blend_off=0/4 srgb=0/4
+AB EXACT ac-dual embedded=24/24 runtime_root=4/4 blend_off=4/4 srgb=4/4
+AB MAPPED ab-auto RDNA4 compute=20/20 graphics=4/4 groups=24 keys=24 values=48
+AB CONTROL ab-auto RDNA4 runtime_root keys=0/4 values=0/8
+AB CONTROL ab-auto RDNA4 blend_off keys=2/4 values=4/8
+AB CONTROL ab-auto RDNA4 srgb keys=0/4 values=0/8
+AB MAPPED ab-wide RDNA4 compute=20/20 graphics=4/4 groups=52 keys=52 values=104
+AB CONTROL ab-wide RDNA4 runtime_root keys=0/4 values=0/8
+AB CONTROL ab-wide RDNA4 blend_off keys=4/4 values=8/8
+AB CONTROL ab-wide RDNA4 srgb keys=0/4 values=0/8
+AB CONTROL ab-v1 RDNA4 runtime_root keys=4/4 values=8/8
+AB CONTROL ab-v1 RDNA4 blend_off keys=0/4 values=0/8
+AB CONTROL ab-v1 RDNA4 srgb keys=0/4 values=0/8
+AB MAPPED ac-dual RDNA4 compute=20/20 graphics=4/4 groups=52 keys=52 values=104
+AB CONTROL ac-dual RDNA4 runtime_root keys=4/4 values=8/8
+AB CONTROL ac-dual RDNA4 blend_off keys=4/4 values=8/8
+AB CONTROL ac-dual RDNA4 srgb keys=4/4 values=8/8
+AB MAPPED ab-auto RDNA3 compute=20/20 graphics=4/4 groups=24 keys=24 values=48
+AB CONTROL ab-auto RDNA3 runtime_root keys=0/4 values=0/8
+AB CONTROL ab-auto RDNA3 blend_off keys=2/4 values=4/8
+AB CONTROL ab-auto RDNA3 srgb keys=0/4 values=0/8
+AB MAPPED ab-wide RDNA3 compute=20/20 graphics=4/4 groups=52 keys=52 values=104
+AB CONTROL ab-wide RDNA3 runtime_root keys=0/4 values=0/8
+AB CONTROL ab-wide RDNA3 blend_off keys=4/4 values=8/8
+AB CONTROL ab-wide RDNA3 srgb keys=0/4 values=0/8
+AB CONTROL ab-v1 RDNA3 runtime_root keys=4/4 values=8/8
+AB CONTROL ab-v1 RDNA3 blend_off keys=0/4 values=0/8
+AB CONTROL ab-v1 RDNA3 srgb keys=0/4 values=0/8
+AB MAPPED ac-dual RDNA3 compute=20/20 graphics=4/4 groups=52 keys=52 values=104
+AB CONTROL ac-dual RDNA3 runtime_root keys=4/4 values=8/8
+AB CONTROL ac-dual RDNA3 blend_off keys=4/4 values=8/8
+AB CONTROL ac-dual RDNA3 srgb keys=4/4 values=8/8
+AB MAPPED ab-auto RDNA2 compute=20/20 graphics=4/4 groups=24 keys=24 values=48
+AB CONTROL ab-auto RDNA2 runtime_root keys=0/4 values=0/8
+AB CONTROL ab-auto RDNA2 blend_off keys=2/4 values=4/8
+AB CONTROL ab-auto RDNA2 srgb keys=0/4 values=0/8
+AB MAPPED ab-wide RDNA2 compute=20/20 graphics=4/4 groups=52 keys=52 values=104
+AB CONTROL ab-wide RDNA2 runtime_root keys=0/4 values=0/8
+AB CONTROL ab-wide RDNA2 blend_off keys=4/4 values=8/8
+AB CONTROL ab-wide RDNA2 srgb keys=0/4 values=0/8
+AB CONTROL ab-v1 RDNA2 runtime_root keys=4/4 values=8/8
+AB CONTROL ab-v1 RDNA2 blend_off keys=0/4 values=0/8
+AB CONTROL ab-v1 RDNA2 srgb keys=0/4 values=0/8
+AB MAPPED ac-dual RDNA2 compute=20/20 graphics=4/4 groups=52 keys=52 values=104
+AB CONTROL ac-dual RDNA2 runtime_root keys=4/4 values=8/8
+AB CONTROL ac-dual RDNA2 blend_off keys=4/4 values=8/8
+AB CONTROL ac-dual RDNA2 srgb keys=4/4 values=8/8
+FILE ac-ref0.sodb 466944 e6361e48b86ad5f1b332a0b4b3ecace231663c925b5dd16fa50f782841338ad4
+D WARP ac-ref0 created=50 failed=0 recorded=1
+D BUILD ac-ref0 RDNA4 in=50 keys=50 bytes=458752 seconds=0.1292
+D BUILD ac-ref0 RDNA3 in=50 keys=50 bytes=491520 seconds=0.1609
+D BUILD ac-ref0 RDNA2 in=50 keys=50 bytes=503808 seconds=0.1312
+FILE ac-ref1.sodb 450560 1933bccd1a90ba29c2756119418020f40deae7d756db792376af2f08f03efc13
+D WARP ac-ref1 created=26 failed=0 recorded=1
+D BUILD ac-ref1 RDNA4 in=26 keys=26 bytes=262144 seconds=0.0934
+D BUILD ac-ref1 RDNA3 in=26 keys=26 bytes=262144 seconds=0.1089
+D BUILD ac-ref1 RDNA2 in=26 keys=26 bytes=286720 seconds=0.0981
+FILE ac-ref2.sodb 450560 74d4a2187ded7f2633060711a18208da0f30a31feac5adcc68ad68799cdad43c
+D WARP ac-ref2 created=26 failed=0 recorded=1
+D BUILD ac-ref2 RDNA4 in=26 keys=26 bytes=262144 seconds=0.0997
+D BUILD ac-ref2 RDNA3 in=26 keys=26 bytes=278528 seconds=0.1098
+D BUILD ac-ref2 RDNA2 in=26 keys=26 bytes=274432 seconds=0.1160
+FILE ac-ref3.sodb 458752 03f9b3c6e2b03b0bc71e4bed9f994dd3eae5f9f4612de5e52422098169c0a1bf
+D WARP ac-ref3 created=26 failed=0 recorded=1
+D BUILD ac-ref3 RDNA4 in=26 keys=26 bytes=262144 seconds=0.1048
+D BUILD ac-ref3 RDNA3 in=26 keys=26 bytes=286720 seconds=0.1171
+D BUILD ac-ref3 RDNA2 in=26 keys=26 bytes=278528 seconds=0.1062
+FILE ac-ref4.sodb 458752 067e59611e2a42285483ead0fab15dd974876c3814cf60d750c84a53e268eed1
+D WARP ac-ref4 created=26 failed=0 recorded=1
+D BUILD ac-ref4 RDNA4 in=26 keys=26 bytes=262144 seconds=0.0986
+D BUILD ac-ref4 RDNA3 in=26 keys=26 bytes=282624 seconds=0.1068
+D BUILD ac-ref4 RDNA2 in=26 keys=26 bytes=286720 seconds=0.1028
+FILE ac-ref5.sodb 458752 77840481a271173c27e48a07cde64465e48ec753a91db09361f42b83a5c30e10
+D WARP ac-ref5 created=19 failed=0 recorded=1
+D BUILD ac-ref5 RDNA4 in=19 keys=19 bytes=204800 seconds=0.1008
+D BUILD ac-ref5 RDNA3 in=19 keys=19 bytes=212992 seconds=0.1075
+D BUILD ac-ref5 RDNA2 in=19 keys=19 bytes=221184 seconds=0.1091
+FILE ac-ref6.sodb 458752 3989f63a1479794db5d0e8dca8b4f166603cebd63c39800fbe56b6b62c10c806
+D WARP ac-ref6 created=19 failed=0 recorded=1
+D BUILD ac-ref6 RDNA4 in=19 keys=19 bytes=204800 seconds=0.1038
+D BUILD ac-ref6 RDNA3 in=19 keys=19 bytes=221184 seconds=0.1048
+D BUILD ac-ref6 RDNA2 in=19 keys=19 bytes=221184 seconds=0.1055
+AC MATRIX RDNA4 ab-wide rows=52 graphics=16/48 rgb10=8/16 srgb=0/16 rgba8=8/16 mapped=16 values=32
+AC MATRIX RDNA4 ac-dual rows=52 graphics=32/48 rgb10=16/16 srgb=16/16 rgba8=0/16 mapped=32 values=64
+AC MATRIX RDNA3 ab-wide rows=52 graphics=16/48 rgb10=8/16 srgb=0/16 rgba8=8/16 mapped=16 values=32
+AC MATRIX RDNA3 ac-dual rows=52 graphics=32/48 rgb10=16/16 srgb=16/16 rgba8=0/16 mapped=32 values=64
+AC MATRIX RDNA2 ab-wide rows=52 graphics=16/48 rgb10=8/16 srgb=0/16 rgba8=8/16 mapped=16 values=32
+AC MATRIX RDNA2 ac-dual rows=52 graphics=32/48 rgb10=16/16 srgb=16/16 rgba8=0/16 mapped=32 values=64
+AB IMPLICIT created=24 failed=0
+AC IMPLICIT created=24 recorded_with_baseline=26 shared_sodb_with_baseline=26
+FILE ac-implicit.sodb 577536 064c24c7727fabc631c1db54a48f03450fb1f7a85e4c22a050001b65c6be60e7
+D WARP ac-implicit created=26 failed=0 recorded=1
+D BUILD ac-implicit RDNA4 in=26 keys=26 bytes=184320 seconds=0.1799
+D BUILD ac-implicit RDNA3 in=26 keys=26 bytes=184320 seconds=0.2015
+D BUILD ac-implicit RDNA2 in=26 keys=26 bytes=184320 seconds=0.1704
+AC IMPLICIT RDNA4 keys=24/24 values=48/48
+AC IMPLICIT RDNA3 keys=24/24 values=48/48
+AC IMPLICIT RDNA2 keys=24/24 values=48/48
+AB IMPLICIT created=24 failed=0
+AC PASS matrix=48 partitions=6 budget=52 sealed=1 cleanup=1
+AB PASS sealed=1 cleanup=1 native_replay=1 game=0 hardware=0 timing_claim=0
