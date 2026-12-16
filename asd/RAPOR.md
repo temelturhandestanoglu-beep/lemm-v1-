@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+**16 Aralık 2026 · [29–37. aşamalar ve paket kararı](ASAMA-29-37.md).** [Birleşik Windows ve Linux denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49770764898) geçti. Araştırma adayında DX12 temel kareleri ve FG çıkışı ayrı ölçülüyor. Üç görüntü birleştirme shader'ı derleme sırasında hazırlanıyor. Mochizuki'nin liste hazırlama işi ve gereksiz derinlik dokusu tahsisleri azaltıldı. [ASD hazırlığı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49769939361) iki MiniEngine girdisinde doğrulandı. Cronos için uyumlu tam profil ve fiziksel kartta oyun sonucu eksik. Tek parça paket oluşturulmadı.
+
 **16 Aralık 2026 · [Sabit profille iki ayrı Windows çalışması](ASAMA-28.md).** MiniEngine’in bilinen SM 6.2 programları için gömülü imza varken ve çıkarıldığında iki ayrı SODB’yi birebir yeniden ürettik. Her küme kendi WARP referansında üç AMD hedefinde 24/24 eşleşti. İki kümenin birbiriyle ortak anahtarı sıfırdı. On hatalı girdi çıktı üretilmeden reddedildi. Ticari oyunlarda takılma etkisi bilinmiyor. [Windows doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49750227851).
 
 [Gömülü imzalar](ASAMA-25.md) tek başına kullanıldığında [motor profiliyle](ASAMA-27.md) yalnızca 5/24 derlenmiş anahtar ortak çıktı. [52 kayıtla yapılan karşılaştırmada](ASAMA-26.md) iki imza ve iki renk biçimi 48 grafik durumundan 32’sini karşıladı. Önceki seçimde bu sayı 16’ydı. Hangi biçimlerin dışarıda kaldığı sonuca doğrudan etki ediyor.

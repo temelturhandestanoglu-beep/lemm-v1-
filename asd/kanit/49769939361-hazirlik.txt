@@ -1,0 +1,31 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49768556947/job/153321135362
+2026-12-16T09:52:19.8649738Z ... 2026-12-16T09:52:27.2612430Z
+2026-12-16T09:52:27.1011784Z ASD suite: full
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49768556947/job/153321258061
+2026-12-16T09:52:32.2037550Z ... 2026-12-16T09:54:44.4401188Z
+2026-12-16T09:54:42.1192471Z INSTALL PASS builds=2 targets_per_build=3 cleanup=1 game=0 registration=0 hardware=0
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49768556947/job/153321257694
+2026-12-16T09:52:32.1973306Z ... 2026-12-16T09:59:52.4183996Z
+2026-12-16T09:59:48.9616193Z K5 FINAL no pending marker
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49769939361/job/153325899426
+2026-12-16T10:00:06.3804212Z ... 2026-12-16T10:00:09.5065438Z
+2026-12-16T10:00:09.2954161Z ASD suite: sample
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49769939361/job/153325999444
+2026-12-16T10:00:15.4921954Z ... 2026-12-16T10:02:31.6578922Z
+2026-12-16T10:02:27.0889669Z Ran 12 tests in 1.341s
+2026-12-16T10:02:27.0889915Z OK
+2026-12-16T10:02:27.4104208Z INSTALL34 ae-full records=24 dry_writes=0 rejects=4/4 reuse=1 batch=103b7634e1d9bd95543629a2c21e3e3aa2d4f5e594800dda43c3b1788cf335d1
+2026-12-16T10:02:27.5416212Z INSTALL35 ae-full compute=20 graphics=4 bytes=577536 sodb=7c03e1459dbde5aeb9bbf6e14d7e8fe6098198f745045b969849715c264ff57e
+2026-12-16T10:02:27.7737781Z INSTALL35 ae-full RDNA4 groups=24/24 values=48/48 wrong_build=blocked groups_sha256=9bf49bb777b165b93fbfb6f6be08dce0aa788b54ec98e685c5fae84a84f20d52 payload_sha256=20617d82dd35cb6c79b8352c599c4061f17fe04251d96afad5b3477a20e054b7
+2026-12-16T10:02:28.0142281Z INSTALL35 ae-full RDNA3 groups=24/24 values=48/48 wrong_build=blocked groups_sha256=1c05b5db9a5990ce1ebe09b2363424abcfc7797178778db593efd13b1f5550b8 payload_sha256=26ac59ec4bf895694b21d15d92abb7989fc8f88b96f29a60fb16c13030c27fa0
+2026-12-16T10:02:28.2303180Z INSTALL35 ae-full RDNA2 groups=24/24 values=48/48 wrong_build=blocked groups_sha256=81fa50eb191790e607f61f0504ce57a53398d63e9febbdc50d5988e8054cf119 payload_sha256=1ade6c8cb5a63b9cea104091ae73d94ca5769018bfa8e026b80aadb2244f218d
+2026-12-16T10:02:28.3562089Z INSTALL34 ae-strip records=24 dry_writes=0 rejects=4/4 reuse=1 batch=99e311c3fa0dd5b71617b5cd7f2305d38b0c2577be6ab4c9b4a42d63439e6179
+2026-12-16T10:02:28.4830734Z INSTALL35 ae-strip compute=20 graphics=4 bytes=565248 sodb=0b5e002214b0827d57c2c7b3e10bdf38d1f0fe9d6b474015b4a16712d60a5946
+2026-12-16T10:02:28.7446046Z INSTALL35 ae-strip RDNA4 groups=24/24 values=48/48 wrong_build=blocked groups_sha256=e72b7792de572908bc8ecc900aeb45e30ef3dced7f6841462ef0b884627fde9b payload_sha256=add803ae841577a320b1fbf507947369af94c487619b926c22047a89f5b55fa5
+2026-12-16T10:02:28.9666107Z INSTALL35 ae-strip RDNA3 groups=24/24 values=48/48 wrong_build=blocked groups_sha256=836050ca7cc35e1f305cc7cde0809871daca85aeb69737e2e8aed9e146e396e0 payload_sha256=7c9df2d0b6f306a329e864635ec7e66f19889896f84205165b7823da8822450c
+2026-12-16T10:02:29.1846347Z INSTALL35 ae-strip RDNA2 groups=24/24 values=48/48 wrong_build=blocked groups_sha256=f72836cb6300d847a819e1ee8f65b8d87365d8810829728863dd62ee9d9b3d3d payload_sha256=d8d3d79b8a66b844169f5871adc672d16499c51c813e847e4ff1b00b03316595
+2026-12-16T10:02:29.1933400Z INSTALL PASS builds=2 targets_per_build=3 cleanup=1 game=0 registration=0 hardware=0

@@ -1,0 +1,50 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49770764898/job/153328658350
+2026-12-16T10:04:35.4616192Z fc76419c7d869c8d0c846020add74f73ff1d9249
+2026-12-16T10:04:36.3306549Z fc76419c7d869c8d0c846020add74f73ff1d9249
+2026-12-16T10:04:43.5857596Z 80a5b85bdaa2525faa8dcd9474da319899d9ee8d
+2026-12-16T10:06:00.7718566Z 80a5b85bdaa2525faa8dcd9474da319899d9ee8d
+2026-12-16T10:06:23.2684235Z Present Final-image compose: 892 identical DXBC bytes
+2026-12-16T10:06:23.2684803Z Present Final-image VS: 668 identical DXBC bytes
+2026-12-16T10:06:23.2685159Z Present Final-image PS: 620 identical DXBC bytes
+2026-12-16T10:06:23.2685643Z Present WARP: compute and BGRA graphics PSOs created, no runtime source compilation in either path.
+2026-12-16T10:06:26.4393374Z FOVEATION WARP PASS frames=12 null=8 depth=4 colours=503808 depths=159744 restored=737280 debug=1
+2026-12-16T10:10:17.3756733Z   OptiScaler.vcxproj -> D:\a\lemm-v1-\lemm-v1-\candidate\x64\Release\OptiScaler.dll
+2026-12-16T10:15:04.0379704Z BUILD_OK exports\mochizuki-runtime\MochizukiNrRuntime.dll
+2026-12-16T10:15:04.6523766Z PASS MochizukiNrGetApi
+2026-12-16T10:15:04.6814392Z PASS MochizukiNrDestroyAtExit
+2026-12-16T10:15:04.7113154Z PASS MochizukiNrCanKeep
+2026-12-16T10:15:04.7411353Z PASS MochizukiNrHoldPresentGrid
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49770764898/job/153328659086
+2026-12-16T10:05:03.9440726Z HITCH comparisons=1000000 targets=8
+2026-12-16T10:05:03.9441317Z HITCH meter: thresholds, bursts, p99, chain/fps changes, threads, SDK, spans OK
+2026-12-16T10:05:04.0602791Z Ran 8 tests in 0.071s
+2026-12-16T10:05:04.0603221Z OK
+2026-12-16T10:05:08.6685949Z Present compose source checks passed: 3 pinned inputs, standalone 3 calls, embedded 0. No DXBC or GPU test.
+2026-12-16T10:05:13.8206879Z cold scans=1 reads=1 writes=1
+2026-12-16T10:05:13.8207231Z warm scans=128 reads=128 writes=0 planned=256
+2026-12-16T10:05:13.8207513Z fully imported jobs=0 temporary cache setups=0
+2026-12-16T10:05:13.8207813Z module sets=126 reads=440
+2026-12-16T10:05:13.8208049Z checks=919 failures=0
+2026-12-16T10:05:14.6340799Z 2560x1440 work=1984x1216 unused R32 bytes avoided=9650176
+2026-12-16T10:05:14.6341215Z 3840x2160 work=3008x1856 unused R32 bytes avoided=22331392
+2026-12-16T10:05:14.6341800Z PASS null/invalid depth, typed u2, real depth reuse, resize retirement, idle
+2026-12-16T10:05:16.6956830Z PASS 12000 mixed Present hand-offs: unlisted owners preserved, no second wait
+2026-12-16T10:05:22.5796110Z 30x2 steady=1000000 clocks=0 setters=0 pauses=0, stress=3000000 resets=3005 rejected=124714
+2026-12-16T10:05:23.6176357Z 30x2 steady=1000000 clocks=0 setters=0 pauses=0, stress=3000000 resets=3005 rejected=124714
+2026-12-16T10:05:26.6308817Z All 142 files pinned: 128 original, five provider removals, four Smooth blobs, two view headers, two XeFG HUD/count files and one host resize
+2026-12-16T10:05:27.9617575Z PASS EXODUS 1707x961 -> 727 -> 961, 30/60 base, scope, stale/invalid samples, 300000 timing cases
+2026-12-16T10:06:05.0977108Z 32/32 passed in /home/runner/work/lemm-v1-/lemm-v1-/candidate
+
+Yerel · Python 3, g++ · sentetik zaman ve bellekte dosya girdileri
+python3 -B asd/measure/check_nr_pair.py ../product
+python3 -B asd/measure/check_pair.py ../product
+varied-size
+base cold scans=2 reads=260 writes=1, warm scans=256 reads=128 writes=0 planned=256, fully imported jobs=0 temporary cache setups=1, module sets=126 reads=32760, all-needed reads=260, checks=896 failures=0
+candidate cold scans=1 reads=1 writes=1, warm scans=128 reads=128 writes=0 planned=256, fully imported jobs=0 temporary cache setups=0, module sets=126 reads=440, all-needed reads=260, checks=896 failures=0
+PASS 127 identical manifests 1d749a405e676b0f03f9a910c7048d9eafa797c279163258956af11278243abf
+mostly-same-size
+base cold scans=2 reads=260 writes=1, warm scans=256 reads=128 writes=0 planned=256, fully imported jobs=0 temporary cache setups=1, module sets=126 reads=32760, checks=895 failures=0
+candidate cold scans=1 reads=1 writes=1, warm scans=128 reads=128 writes=0 planned=256, fully imported jobs=0 temporary cache setups=0, module sets=126 reads=16828, checks=895 failures=0
+PASS 126 identical manifests 9c2ea2cc9efb859bcfdae90ebb6de3dcc5cc18da1fba7037c669ca68d801458c
+PASS synthetic logger round-trip: 2000 base, 4000 output, 2 fixed timelines, no game
