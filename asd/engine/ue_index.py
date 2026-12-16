@@ -5,6 +5,7 @@ CUE4Parse/UE4/Shaders/PSOPipelineCache/{FPipelineCacheFile,
 FPipelineCacheFileFormatTOC,FPipelineCacheFileFormatPSO}.cs.
 No descriptor decoding, shader access, claim of compatibility or cache use.
 """
+from hashlib import sha256
 from struct import Struct
 
 MAX_BYTES = 64 << 20
@@ -38,6 +39,11 @@ def _summary():
                 first_frame_at_most={'60':0, '300':0, '1800':0})
 
 
+def _has_first(first, last, binds):
+    # Ignore -1 sentinels and indistinguishable zero-filled metadata.
+    return first > 0 or (first == 0 and (last > 0 or binds > 0))
+
+
 def _add(summary, first, last, creates, binds):
     summary['created_psos'] += creates > 0
     summary['creates'] += creates
@@ -48,8 +54,7 @@ def _add(summary, first, last, creates, binds):
     summary['repeat_psos'] += binds > 1
     summary['repeat_binds'] += max(0, binds-1)
     summary['used_on_distinct_frames'] += 0 <= first < last
-    # Ignore -1 sentinels and indistinguishable zero-filled metadata.
-    if first < 0 or (first == 0 and last <= 0 and binds <= 0):
+    if not _has_first(first, last, binds):
         return
     summary['first_frame_psos'] += 1
     lo, hi = summary['first_frame_min'], summary['first_frame_max']
@@ -59,8 +64,7 @@ def _add(summary, first, last, creates, binds):
         summary['first_frame_at_most'][threshold] += first <= int(threshold)
 
 
-def inspect_index(data: bytes) -> dict:
-    """Return aggregate metadata only. Reject a bad row instead of partial results."""
+def _parse(data, candidates=None):
     _need(type(data) is bytes, 'bytes-required')
     if len(data) > MAX_BYTES:
         raise UnsupportedLayout('index-byte-budget')
@@ -98,7 +102,7 @@ def inspect_index(data: bytes) -> dict:
     counts = dict.fromkeys(_KINDS, 0)
     usage = {kind:_summary() for kind in ('all', *_KINDS)}
     for _ in range(count):
-        key, at, length, entry_guid, first, last, creates, binds, _, refs = take(_META)
+        key, at, length, entry_guid, first, last, creates, binds, stats_key, refs = take(_META)
         _need(key not in seen, 'duplicate-key')
         seen.add(key)
         # v28 still serializes the per-entry GUID in shared mode. A zero
@@ -116,6 +120,9 @@ def inspect_index(data: bytes) -> dict:
             raise UnsupportedLayout('descriptor-type')
         kind = _KINDS[kind_id]
         spans.append((at, at+length))
+        if (candidates is not None and kind != 'ray_tracing' and
+                stats_key in (0, key) and _has_first(first, last, binds)):
+            candidates.append((first, -binds, key, at, at+length))
         counts[kind] += 1
         _add(usage[kind], first, last, creates, binds)
         _add(usage['all'], first, last, creates, binds)
@@ -126,3 +133,39 @@ def inspect_index(data: bytes) -> dict:
         previous = stop
     return dict(version=version, rows=count, shared_guid=bool(shared), sort_order=order,
                 descriptors=counts, usage=usage)
+
+
+def inspect_index(data: bytes) -> dict:
+    """Return aggregate metadata only. Reject a bad row instead of partial results."""
+    return _parse(data)
+
+
+def rank(data: bytes, eligible: dict[int, bytes], limit: int) -> list[int]:
+    """Prioritize independently vetted descriptors in the same trusted capture.
+
+    The caller validates the source, build, shaders and root signatures. Each pin
+    covers the full serialized body including its descriptor tag. Usage metadata
+    is a scheduling hint and cannot authorize a new descriptor. Return only keys.
+    """
+    _need(type(limit) is int and 0 <= limit <= MAX_ROWS, 'invalid-limit')
+    _need(type(eligible) is dict and len(eligible) <= MAX_ROWS, 'invalid-manifest')
+    approved = eligible.copy()
+    for key, pin in approved.items():
+        _need(type(key) is int and 0 <= key <= 0xffffffff, 'invalid-key')
+        _need(type(pin) is bytes and len(pin) == 32, 'invalid-digest')
+
+    # Reject malformed and overlapping spans before hashing. Even a zero budget
+    # checks the complete index, including rows the caller did not approve.
+    candidates = []
+    _parse(data, candidates if limit and approved else None)
+    view = memoryview(data)
+    selected, seen = [], set()
+    for _, _, key, start, stop in sorted(candidates):
+        pin = approved.get(key)
+        if pin is None or pin in seen or sha256(view[start:stop]).digest() != pin:
+            continue
+        selected.append(key)
+        seen.add(pin)
+        if len(selected) == limit:
+            break
+    return selected

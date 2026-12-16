@@ -40,6 +40,10 @@ jobs:
         run: |
           g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all test_slots.cpp -o "$RUNNER_TEMP/slots"
           "$RUNNER_TEMP/slots"
+          for test in first budget; do
+            g++ -std=c++20 -pthread -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all "test_$test.cpp" -o "$RUNNER_TEMP/$test"
+            "$RUNNER_TEMP/$test"
+          done
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
         with:
@@ -53,6 +57,18 @@ jobs:
       - name: Reopen the WARP pipeline library in fresh processes
         if: runner.os == 'Windows'
         run: python -I -B restart.py
+      - name: First use and background pressure across independent WARP scenes
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: >-
+          cl /nologo /EHsc /std:c++20 /O2 /DNOMINMAX /utf-8 scene_warp.cpp /link d3d12.lib dxgi.lib d3dcompiler.lib &&
+          python -I -B scene.py
+      - name: Compare four allocation strategies with two outstanding batches
+        if: always() && runner.os == 'Windows' && !cancelled()
+        shell: cmd
+        run: >-
+          cl /nologo /EHsc /std:c++20 /O2 /DNOMINMAX /utf-8 budget_warp.cpp /link d3d12.lib dxgi.lib d3dcompiler.lib &&
+          budget_warp.exe
       - name: Check memory reuse with direct and copy fences on WARP
         if: always() && runner.os == 'Windows' && !cancelled()
         shell: cmd

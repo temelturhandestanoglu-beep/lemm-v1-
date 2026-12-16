@@ -221,11 +221,14 @@ struct Lab {
         barrier(targets[i].Get(), copy, D3D12_RESOURCE_STATE_RENDER_TARGET);
     }
 
-    void verify(Stats& stats) {
+    void submit() {
         check(list->Close());
         ID3D12CommandList* commands[] = {list.Get()};
         queue->ExecuteCommandLists(1, commands);
         check(queue->Signal(fence.Get(), ++serial));
+    }
+    void verify(Stats& stats, unsigned issued = (1u << Count) - 1u, bool submitted = false) {
+        if (!submitted) submit();
         // Synchronization is for the test harness to inspect a complete batch only.
         HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         require(event != nullptr, "no fence event");
@@ -240,6 +243,7 @@ struct Lab {
         check(readback->Map(0,&range,&mapped));
         bool match = true;
         for (unsigned i = 0; i < Count; ++i) {
+            if (!(issued & (1u << i))) continue;
             const auto* pixel = static_cast<const unsigned char*>(mapped) + i*Stride;
             if (i >= 8) {
                 unsigned got;
@@ -359,6 +363,7 @@ struct Lab {
     }
 };
 
+#ifndef ENGINE_SCENE_FIXTURE
 int main(int argc, char** argv) try {
     const std::string mode = argc == 2 ? argv[1] : "";
     require(argc == 1 || (argc == 2 && (mode=="seed" || mode=="restore" || mode=="direct" || mode=="hold")), "bad mode");
@@ -392,3 +397,4 @@ int main(int argc, char** argv) try {
     std::printf("PSO FAIL %s\n", e.what());
     return 1;
 }
+#endif
