@@ -17,6 +17,37 @@ namespace pgp {
 using Clock=std::chrono::steady_clock;
 using ns=std::chrono::nanoseconds;
 
+// Conservative comparison against the four likely startup PSOs. Hashing and
+// full descriptor comparison are charged on every lookup, including misses.
+struct Staged {
+    std::map<Buffer,Program> cache;
+    unsigned hits=0;
+    static Buffer key(const Scene& s, const Graphics& g) {
+        require(g.pRootSignature==s.root.Get() && !g.CachedPSO.CachedBlobSizeInBytes &&
+                !g.StreamOutput.NumEntries && !g.StreamOutput.NumStrides,"profile scope");
+        asd_gc::Encoder encoder;
+        encoder.encode(g,s.signature);
+        return std::move(encoder.db.data);
+    }
+    void prepare(Scene& s) {
+        for (UINT i=0;i<4;i++) {
+            const auto& g=s.states[i];
+            auto [it,added]=cache.try_emplace(key(s,g));
+            require(added,"duplicate startup PSO");
+            it->second.classic(s,g);
+        }
+    }
+    void get(Scene& s,UINT i,Program& result) {
+        const auto& g=s.states[i];
+        auto existing=cache.find(key(s,g));
+        if (existing==cache.end()) result.classic(s,g);
+        else {
+            result.legacy=existing->second.legacy;
+            ++hits;
+        }
+    }
+};
+
 void verify(Scene& s) {
     std::array<Buffer,64> gold;
     std::set<Buffer> distinct;
@@ -37,6 +68,15 @@ void verify(Scene& s) {
     }
     require(distinct.size()==7,"base images not distinct");
     std::printf("PGP_PORT sm5_sm6_different_pixels=%u total=28672 distinct=7\n",sm5diff);
+    Staged staged;
+    staged.prepare(s);
+    for (UINT i=64;i-- > 0;) {
+        Program out;
+        staged.get(s,i,out);
+        require(out.draw(s,Scene::index(i))==gold[i],"staged mismatch");
+    }
+    require(staged.hits==4,"incorrect early hit");
+    std::puts("PGP_STAGED states=64 early_hits=4 cold=60 equal=262144 different=0");
     for (bool partial:{false,true}) {
         std::printf("PGP_CHECK partial=%u\n",unsigned(partial));
         Object collection;
@@ -81,6 +121,7 @@ void verify(Scene& s) {
     }
     auto issues=info->GetNumStoredMessages();
     bool errors=false;
+    UINT depthNotices=0;
     for (UINT64 i=0;i<issues;++i) {
         SIZE_T n=0;
         info->GetMessage(i,nullptr,&n);
@@ -88,31 +129,38 @@ void verify(Scene& s) {
         auto* msg=reinterpret_cast<D3D12_MESSAGE*>(tmp.data());
         check(info->GetMessage(i,msg,&n),"read validation");
         if (msg->Severity<=D3D12_MESSAGE_SEVERITY_ERROR) errors=true;
+        if (std::strstr(msg->pDescription,"DSVFormat should be DXGI_FORMAT_UNKNOWN")) ++depthNotices;
     }
     diagnostics();
     require(!errors,"D3D12 validation failed");
     info.Reset();
-    std::printf("PGP_PASS inputs=3 partials=3 debug_messages=%llu game=0 physical=0\n",issues);
+    std::printf("PGP_PASS inputs=3 partials=3 debug_messages=%llu dsv_notices=%u errors=0 game=0 physical=0\n",
+                issues,depthNotices);
 }
 
 void benchmark(Scene& s,std::string_view mode,UINT count) {
     const bool partial=mode=="partial",classic=mode=="classic";
-    require((partial || classic || mode=="generic") && (count==4 || count==7 || count==64),"args");
+    const bool early=mode=="staged";
+    require((partial || classic || early || mode=="generic") && (count==4 || count==7 || count==64),"args");
+    Staged staged;
     Object collection;
     std::array<Program,64> programs;
     ULONG64 c0=0,c1=0;
     require(QueryProcessCycleTime(GetCurrentProcess(),&c0)!=0,"cycles start");
     const auto begin=Clock::now();
     if (partial) collection=prepare(s);
-    const auto live=partial?Clock::now():begin;
+    if (early) staged.prepare(s);
+    const auto live=(partial || early)?Clock::now():begin;
     auto first=live;
     for (UINT i=0;i<count;i++) {
         if (classic) programs[i].classic(s,s.states[i]);
+        else if (early) staged.get(s,i,programs[i]);
         else if (partial) programs[i].adaptive(s,i,collection.Get());
         else programs[i].link(s,i,nullptr);
         if (!i) first=Clock::now();
     }
     const auto end=Clock::now();
+    require(!early || staged.hits==4,"unexpected staged hit count");
     require(QueryProcessCycleTime(GetCurrentProcess(),&c1)!=0 && c1>c0,"cycles end");
     std::printf("PGP_RUN mode=%s count=%u prep_ns=%lld first_ns=%lld live_ns=%lld cpu_cycles=%llu\n",
         mode.data(),count,ns(live-begin).count(),ns(first-live).count(),ns(end-live).count(),c1-c0);

@@ -10,12 +10,24 @@ import timing
 
 
 def row(mode='classic', count=4):
-    prep = 1200 if mode == 'partial' else 0
+    prep = 1200 if mode in ('staged','partial') else 0
     return (f'PGP_RUN mode={mode} count={count} prep_ns={prep} first_ns=500 '
             'live_ns=1900 cpu_cycles=24588').encode('ascii')
 
 
 class Timing(unittest.TestCase):
+    def test_staged_control(self):
+        modes=('classic','partial','staged')
+        self.assertEqual(len(timing.orders(modes)),12)
+        self.assertEqual(timing.parse(row('staged'),'staged',4).total_ns,3100)
+        with self.assertRaises(ValueError):
+            timing.parse(row('staged').replace(b'prep_ns=1200',b'prep_ns=0'),'staged',4)
+        trials=[dict(classic=timing.Reading(0,200,1000,3000),
+                     staged=timing.Reading(800,100,200,2900),
+                     partial=timing.Reading(600,100,100,1000)) for _ in timing.orders(modes)]
+        self.assertEqual(timing.stats(trials,'staged',modes)['paired_total_delta_pct'],0)
+        with self.assertRaises(ValueError):
+            timing.stats(trials,'staged')
     def test_balanced_pairs(self):
         orders = timing.orders()
         self.assertEqual(orders[:6], orders[6:][::-1])

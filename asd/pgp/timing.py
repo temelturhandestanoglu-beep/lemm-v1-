@@ -8,7 +8,8 @@ import subprocess
 
 MODES = ('classic', 'generic', 'partial')
 COUNTS = (4, 7, 64)
-ROW = re.compile(rb'PGP_RUN mode=(classic|generic|partial) count=(4|7|64) '
+EARLY = ('classic', 'partial', 'staged')
+ROW = re.compile(rb'PGP_RUN mode=(classic|generic|partial|staged) count=(4|7|64) '
                  rb'prep_ns=([0-9]{1,20}) first_ns=([0-9]{1,20}) '
                  rb'live_ns=([0-9]{1,20}) cpu_cycles=([0-9]{1,20})')
 
@@ -26,8 +27,10 @@ class Reading:
         return self.prep_ns + self.live_ns
 
 
-def orders():
-    forward = list(permutations(MODES))
+def orders(modes=MODES):
+    if modes not in (MODES, EARLY):
+        raise ValueError('unknown comparison')
+    forward = list(permutations(modes))
     return forward + forward[::-1]
 
 
@@ -38,14 +41,14 @@ def parse(output, mode, count):
         raise ValueError(f'unexpected PGP_RUN for {mode} {count}: {rows!r}')
     sample = Reading(*map(int, match.groups()[2:]))
     if not (0 < sample.first_ns <= sample.live_ns and sample.total_ns < 2**64
-            and 0 < sample.cpu_cycles < 2**64 and (sample.prep_ns > 0) == (mode == 'partial')):
+            and 0 < sample.cpu_cycles < 2**64 and (sample.prep_ns > 0) == (mode in ('partial','staged'))):
         raise ValueError(f'inconsistent {mode} counters: {sample}')
     return sample
 
 
-def stats(samples, mode):
-    if (mode not in MODES or len(samples) != len(orders())
-            or any(set(trial) != set(MODES) for trial in samples)):
+def stats(samples, mode, modes=MODES):
+    if (mode not in modes or len(samples) != len(orders(modes))
+            or any(set(trial) != set(modes) for trial in samples)):
         raise ValueError('incomplete PGP trial group')
     pairs = [(trial[mode], trial['classic']) for trial in samples]
     result = {}
@@ -60,20 +63,21 @@ def stats(samples, mode):
     return result
 
 
-def run(work):
+def run(work, modes=MODES):
     work = work.resolve()
+    label = 'EARLY' if modes==EARLY else 'PGP'
     for count in COUNTS:
         samples = []
-        for order in orders():
+        for order in orders(modes):
             trial = {}
             for mode in order:
                 process = subprocess.run([work / 'pgp.exe', mode, str(count)], cwd=work,
                                          stdout=subprocess.PIPE, timeout=45, check=True)
-                print(process.stdout.decode('utf-8', errors='replace').rstrip())
+                print(process.stdout.decode('utf-8', errors='replace').rstrip().replace('PGP_RUN',label+'_RUN'))
                 trial[mode] = parse(process.stdout, mode, count)
             samples.append(trial)
-        for mode in MODES:
-            values = stats(samples, mode)
+        for mode in modes:
+            values = stats(samples, mode, modes)
             fields = ' '.join(f'{k}={v}' if isinstance(v, int) else f'{k}={v:.3f}'
                               for k, v in values.items())
-            print(f'PGP_TIME mode={mode} count={count} pairs={len(samples)} {fields}')
+            print(f'{label}_TIME mode={mode} count={count} pairs={len(samples)} {fields}')
