@@ -26,6 +26,12 @@
 
 ## 2.1.10 değişiklikleri
 
+- **Kare üretimi.** XeFG geçersiz bir çarpan isteğini reddederse son geçerli değer korunur. Aynı değer için en az bir saniye sonra yeniden deneme yapılır. Bu sırada oyun bekletilmez. Oyun görüntü zincirini yeniden oluşturduğunda seçilen çarpan tekrar kontrol edilir. XeFG kendini kapatan bir hata verirse yeni görüntü zinciri kurulana kadar yalnızca oyunun çizdiği kareler gösterilir.
+- **NR ve bellek.** Sahne geçişlerinde ve yükseltici değişiminde, ekran kartının hâlâ kullandığı kaynaklar erken bırakılmaz. Geç tamamlanan işlerin temizliği takip edilir. Aynı kuyruğun iki defa hazırlanması önlenir.
+- **Kask ve nesne kenarları.** Hale koruması, NR'nin eklediği parlak çizgileri azaltırken özgün görüntüdeki yansımaları, ince çizgileri ve arayüzü korumayı hedefler. Bu düzeltme saçla veya tek bir oyunla sınırlı değildir.
+- **Takılmalar.** Görüntü korumasında kullanılan beş gölgelendirici önceden derlenir. Oyunun kendi gölgelendiricilerinin derlenmesinden kaynaklanan takılmalar devam edebilir.
+- **Eski oyunlar.** 32 bit köprü, pencere boyutu veya piksel biçimi değiştiğinde yeni görüntü tamponunu doğrular. Uyuşmayan kareleri kopyalamaz.
+- **Kurulum.** Dosya doğrulaması ve yarıda kalan güncellemelerin geri alınması geliştirildi. Kilitli dosya yüzünden kaldırma tamamlanamazsa yeniden denemek için kurulum kaydı korunur.
 - Deneysel süreklilik koruması açıkken DX12 FSR girişinde yeni bağlamın hazırlanma süresi ayrı ölçülür. Uyumlu dikey geçişte yalnızca o karedeki hazırlık süresi hesaba katılır. Oyunun kare süresi uzadıysa, son GPU ölçümleri güvenli değilse veya kaynaklar değiştiyse normal yol korunur. Günlükteki `NR continuity: selected` satırı seçimi, `enter` ve `bypass` satırları geçiş kararını gösterir.
 - Uygun 8 bit eski oyunlarda, bellek ve ayrı derleme kuyruğu yeterliyse yeni Foveation ayarı hazırlanırken önceki ağ güncel görüntüleri işler. Hazırlık sırasında eski bir kareyi tekrar göstermez.
 - Streamline üzerinden XeFG kullanırken eksik ve geç gelen kare işaretleri için kaynak kontrolleri eklendi. Gecikme, VSync, kuyruk ve çarpan ayarları değişmedi.

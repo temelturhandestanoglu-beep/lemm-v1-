@@ -55,6 +55,20 @@ BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|x86/.*|'
 import os as _os
 CHANGED_SCRIPTS = {x.strip() for x in _os.environ.get('LEMMYLEVNI_SCRIPTS_CHANGED', '').split(',') if x.strip()}
 
+# These four scripts implement rollback and ownership checks. Pin their exact reviewed contents
+# for this upgrade in both the CI and publication comparisons, allowing Windows checkout EOLs.
+INSTALLER_2110 = {
+    'kurulum/Kur.ps1': 'a981318c57bd039c975d9ac91eb12963086ec7560bb603dfbb815d7559475853',
+    'kurulum/Kaldir.ps1': '45b40deed0637c86e978664d730a42052d4ded49494e148288b44b6532f23948',
+    'kurulum/install-amd-presr.ps1': '117bab4d5a3bf69825420913053faf4bb4239832b3c0c48ac3833c5631e3aac8',
+    'kurulum/uninstall-amd-presr.ps1': '310678b18b28d88d32e17b5e97b747db0039b78cd5d50b65a21be5f173a028dd',
+}
+
+
+def reviewed_2110(target, data):
+    return sha(data.replace(b'\r\n', b'\n')) == INSTALLER_2110.get(target)
+
+
 def check_entry_points(names):
     launchers = [n for n in names if '/' not in n and n.lower().endswith(('.bat', '.cmd', '.ps1', '.exe'))]
     if launchers != ['KUR.bat'] or any(re.search(r'(?i)(?:^|/)setup\.(?:bat|exe|cmd|ps1)$', n) for n in names):
@@ -216,9 +230,16 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             if n.startswith('dlssnr-amd/') or FG.search(n):
                 problems.append(f'removed: {n}')
         short_old, short_new = old_ver.split('-')[0], new_ver.split('-')[0]
+        upgrade_2110 = (old_ver, new_ver) == ('2.1.9-lemmylevni', '2.1.10-lemmylevni')
         scripts_changed = []
         for n, target in SCRIPTS.items():
             previous = target if target in a else n
+            if upgrade_2110 and target in INSTALLER_2110:
+                if previous not in a or target not in b or not reviewed_2110(target, new.read(target)):
+                    problems.append(f'installer script missing or not the reviewed 2.1.10 revision: {target}')
+                else:
+                    scripts_changed.append(target)
+                continue
             if previous in a and target in b:
                 was = old.read(previous).replace(f'Lemmylevni {short_old} '.encode(), f'Lemmylevni {short_new} '.encode())
                 # The single launcher and its menu also print the version at end of title or inside quotes.
@@ -232,12 +253,17 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(target):
-                    if n in CHANGED_SCRIPTS:
+                    if not upgrade_2110 and n in CHANGED_SCRIPTS:
                         scripts_changed.append(target)
                     else:
                         problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
+        if upgrade_2110:
+            if ini_old_text.splitlines() != ini_new_text.splitlines() or new_ver not in ini_new_text:
+                problems.append('2.1.10 must preserve the complete 2.1.9 INI except for the product version')
+            if old.read('kurulum/NrCopies.ps1') != new.read('kurulum/NrCopies.ps1'):
+                problems.append('installer script changed: NrCopies.ps1')
         ini_added, ini_removed = [], []
         if upstream_ini:
             allowed = {l[1:].strip() for l in open(upstream_ini, encoding='utf-8') if l[:1] in '+-'}
