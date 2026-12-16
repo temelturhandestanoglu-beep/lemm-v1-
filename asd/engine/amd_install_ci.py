@@ -116,10 +116,12 @@ def trial(home, gpu):
         calls.append(len(records))
         source.append(compile_checked(directory, records, dll, cs))
 
-    def run(depth, done=frozenset()):
+    def identity(depth):
         build = sha256(amd.tool_digest(lab) + graphic.build_id(depth) + record.BUILD).digest()
-        pins = (build, *tools)
-        owned = amd.Owned(amd.context(gpu, pins), done)
+        return (build, *tools)
+
+    def run(depth, owned=None):
+        pins = identity(depth)
         # Add one duplicate request. A repeated installation must invoke no compiler.
         args = (home, gpu, pins, batches[depth] + cs[:1], backend, owned)
         result = amd.install(*args)
@@ -128,17 +130,23 @@ def trial(home, gpu):
 
     old = run(24)
     full = run(32)
-    # Simulate an application reporting these exact states prepared for this build.
-    rest = run(32, shared)
+    # An independent lab producer represents the application's prepared shard.
+    # It must compile and validate the file before the selective install starts.
+    print('AMD_INSTALL producer=lab shard=20')
+    with TemporaryDirectory(dir=home) as ref:
+        prior = tuple(r for r in batches[32] if r in shared)
+        refs = []
+        def produce(directory, records):
+            refs.append(compile_checked(directory, records, dll, cs))
+        receipt = amd.install(Path(ref), gpu, identity(32), prior, produce)
+        owned = amd.Owned(prior, receipt, Path(ref)/(receipt.key+'.psdb'))
+        common, = refs
+        rest = run(32, owned)
+        prepared = values(owned.path)
     # DSV format is significant to D3D12 even when the offline compiler emits
     # identical binaries. Compare source identities before any deduplication.
     check(calls == [36, 36, 16] and len(source[0] & source[1]) == 20 and
           source[2] == source[1]-source[0], 'missing or redundant D3D12 states')
-    # Independent reference for the engine's share, outside all install calls.
-    print('AMD_INSTALL reference_only=1')
-    with TemporaryDirectory(dir=home) as ref:
-        common = compile_checked(Path(ref), tuple(r for r in batches[32] if r in shared), dll, cs)
-        prepared = values(Path(ref)/'local.psdb')
     check(common == source[0] & source[1] and len(old) == len(full) == 72 and old == full
           and len(rest) == 32 and len(prepared) == 40 and not (prepared & rest)
           and prepared | rest == full, 'AMD partition or values')
@@ -160,7 +168,7 @@ def main():
     with TemporaryDirectory(dir=Path.cwd()) as tmp:
         trial(Path(tmp), target)
     check(not Path(tmp).exists(), 'cleanup')
-    print('AMD_INSTALL PASS targets_per_install=1 repeat_compiles=0 simulated_owned=20 '
+    print('AMD_INSTALL PASS targets_per_install=1 repeat_compiles=0 lab_snapshot=20 '
           'remaining=16/36 exact_keys=1 registration=0 game=0 cleanup=1')
 
 

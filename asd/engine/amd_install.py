@@ -29,15 +29,16 @@ class Adapter:
 
 
 @dataclass(frozen=True)
-class Owned:
-    context: bytes
-    records: frozenset
-
-
-@dataclass(frozen=True)
 class Receipt:
     key: str
     digest: bytes
+
+
+@dataclass(frozen=True)
+class Owned:
+    records: tuple
+    receipt: Receipt
+    path: Path
 
 
 def compatible(gpu):
@@ -75,6 +76,11 @@ def _hash_file(path, limit):
 
 
 def digest(path):
+    # A snapshot cannot stand for a mutable SQLite database with pending writes.
+    for ext in ('-wal','-journal'):
+        side = Path(str(path)+ext)
+        if side.is_symlink() or (side.exists() and (not side.is_file() or side.stat().st_size)):
+            raise ValueError('pending PSDB changes')
     return _hash_file(path, 128 << 20)
 
 
@@ -82,18 +88,39 @@ def tool_digest(path):
     return _hash_file(path, 512 << 20)
 
 
+def _validate(records):
+    if (len(records) > 192 or any(type(r) is not bytes or not r for r in records) or
+            4 + sum(4+len(r) for r in records) > 16*1024*1024):
+        raise ValueError('invalid batch')
+
+
+def _key(token, records):
+    return sha256(token + b''.join(sha256(r).digest() for r in records)).hexdigest()
+
+
+def confirmed(owned, token):
+    """Compare a trusted producer's receipt to its still available private snapshot."""
+    if isinstance(owned,Owned) and isinstance(owned.receipt,Receipt) and type(owned.records) is tuple:
+        try:
+            _validate(owned.records)
+            if (owned.receipt.key == _key(token, owned.records) and
+                    owned.receipt.digest == digest(owned.path)):
+                return frozenset(owned.records)
+        except (OSError, ValueError):
+            pass
+    return frozenset()
+
+
 def install(home, gpu, pins, records, compile_checked, owned=None, previous=None):
     if not compatible(gpu):
         return None
     token = context(gpu, pins)
-    if (len(records) > 192 or any(type(r) is not bytes or not r for r in records) or
-            4 + sum(4+len(r) for r in records) > 16*1024*1024):
-        raise ValueError('invalid batch')
-    done = owned.records if owned and owned.context == token else frozenset()
+    _validate(records)
+    done = confirmed(owned, token)
     todo = tuple(r for r in dict.fromkeys(records) if r not in done)
     if not todo:
         return None
-    key = sha256(token + b''.join(sha256(r).digest() for r in todo)).hexdigest()
+    key = _key(token, todo)
     output = home/(key + '.psdb')
     if output.exists() or output.is_symlink():
         if not previous or previous.key != key or previous.digest != digest(output):
@@ -104,6 +131,8 @@ def install(home, gpu, pins, records, compile_checked, owned=None, previous=None
         compile_checked(scratch, todo)
         path = scratch/'local.psdb'
         receipt = Receipt(key, digest(path))
+        if done and confirmed(owned, token) != done:
+            raise ValueError('prepared snapshot changed during compilation')
         # Publish on the same volume, only if no concurrent installer won.
         os.link(path, output)
         return receipt

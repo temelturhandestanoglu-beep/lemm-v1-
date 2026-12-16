@@ -23,6 +23,40 @@ class InstallTests(unittest.TestCase):
         self.calls.append(records)
         (directory/'local.psdb').write_bytes(b''.join(records))
 
+    def prebuilt(self, record):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        store = Path(temp.name)
+        def build(directory, records):
+            (directory/'local.psdb').write_bytes(b'prebuilt:'+b''.join(records))
+        receipt = amd.install(store, GPU, PINS, [record], build)
+        return amd.Owned((record,), receipt, store/(receipt.key+'.psdb'))
+
+    def test_ownership_needs_current_file_and_exact_receipt(self):
+        owned = self.prebuilt(b'A')
+        for other in (replace(owned,records=(b'B',)),
+                      replace(owned,receipt=replace(owned.receipt,digest=bytes(32))),
+                      replace(owned,path=self.home/'missing')):
+            self.assertFalse(amd.confirmed(other,amd.context(GPU,PINS)))
+        self.assertEqual(amd.confirmed(owned,amd.context(GPU,PINS)), {b'A'})
+        wal = Path(str(owned.path)+'-wal')
+        wal.write_bytes(b'pending')
+        self.assertFalse(amd.confirmed(owned,amd.context(GPU,PINS)))
+        wal.unlink()
+        owned.path.write_bytes(b'changed')
+        amd.install(self.home,GPU,PINS,[b'A',b'B'],self.compile,owned)
+        self.assertEqual(self.calls,[(b'A',b'B')])
+
+    def test_changed_ownership_during_compile_never_publishes_partial_set(self):
+        owned = self.prebuilt(b'A')
+        def changed(directory, records):
+            self.compile(directory, records)
+            owned.path.unlink()
+        with self.assertRaisesRegex(ValueError,'changed'):
+            amd.install(self.home,GPU,PINS,[b'A',b'B'],changed,owned)
+        self.assertEqual(self.calls,[(b'B',)])
+        self.assertFalse(list(self.home.iterdir()))
+
     def test_tool_digest_does_not_relax_output_limit(self):
         binary = self.home/'compiler.dll'
         with binary.open('wb') as f:
@@ -43,7 +77,7 @@ class InstallTests(unittest.TestCase):
         self.assertFalse(list(self.home.iterdir()))
 
     def test_exact_ownership_dedup_and_reuse(self):
-        owned = amd.Owned(amd.context(GPU, PINS), frozenset({b'PS:24'}))
+        owned = self.prebuilt(b'PS:24')
         data = [b'PS:24', b'PS:32', b'PS:32', b'CS']
         receipt = amd.install(self.home, GPU, PINS, data, self.compile, owned)
         self.assertEqual(amd.install(self.home, GPU, PINS, data, self.compile,
@@ -53,7 +87,7 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(len(list(self.home.iterdir())), 1)
 
     def test_changed_context_invalidates_ownership_and_reuse(self):
-        owned = amd.Owned(amd.context(GPU, PINS), frozenset({b'A'}))
+        owned = self.prebuilt(b'A')
         receipt = amd.install(self.home, GPU, PINS, [b'A', b'B'], self.compile, owned)
         for gpu,pins in [(replace(GPU, driver='32.0.32029.2011'), PINS)] + [
                 (GPU, PINS[:i] + (bytes(32),) + PINS[i+1:]) for i in range(3)]:
