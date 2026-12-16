@@ -64,7 +64,24 @@ def _add(summary, first, last, creates, binds):
         summary['first_frame_at_most'][threshold] += first <= int(threshold)
 
 
-def _parse(data, candidates=None):
+def _overlap(counter, archive, data, start, count, stages, early):
+    # These are unordered TOC references. Even a full match proves neither
+    # that the body agrees nor that the raw bytecode is available or usable.
+    ids = {data[k:k+20] for k in range(start,start+20*count,20)}
+    if not ids or bytes(20) in ids or len(ids)!=count:
+        counter['invalid_refs'] += 1
+    elif any(k not in archive for k in ids):
+        counter['missing'] += 1
+    elif any(archive[k] is None for k in ids):
+        counter['ambiguous'] += 1
+    elif sorted(archive[k] for k in ids) != stages:
+        counter['other_stages'] += 1
+    else:
+        counter['stage_set'] += 1
+        counter['first_300'] += int(early)
+
+
+def _parse(data, candidates=None, archive=None):
     _need(type(data) is bytes, 'bytes-required')
     if len(data) > MAX_BYTES:
         raise UnsupportedLayout('index-byte-budget')
@@ -100,6 +117,9 @@ def _parse(data, candidates=None):
 
     seen, spans = set(), []
     counts = dict.fromkeys(_KINDS, 0)
+    stages = {'compute':[5], 'graphics':[0,3]}
+    overlap = {k:dict(stage_set=0,first_300=0,missing=0,ambiguous=0,invalid_refs=0,other_stages=0)
+               for k in stages}
     usage = {kind:_summary() for kind in ('all', *_KINDS)}
     for _ in range(count):
         key, at, length, entry_guid, first, last, creates, binds, stats_key, refs = take(_META)
@@ -113,12 +133,16 @@ def _parse(data, candidates=None):
         _need(0 <= refs <= (end-pos-_POST.size)//20, 'reference-extent')
         if refs > 32:
             raise UnsupportedLayout('reference-count')
+        start_references = pos
         pos += refs*20
         take(_POST)  # UsageMask, EngineFlags, LastUsedUnixTime
         kind_id, = _TYPE.unpack_from(data, at)
         if kind_id >= len(_KINDS):
             raise UnsupportedLayout('descriptor-type')
         kind = _KINDS[kind_id]
+        if archive is not None and kind in stages:
+            early = stats_key in (0,key) and _has_first(first,last,binds) and first<=300
+            _overlap(overlap[kind],archive,data,start_references,refs,stages[kind],early)
         spans.append((at, at+length))
         if (candidates is not None and kind != 'ray_tracing' and
                 stats_key in (0, key) and _has_first(first, last, binds)):
@@ -131,13 +155,16 @@ def _parse(data, candidates=None):
     for start, stop in sorted(spans):
         _need(start >= previous, 'overlapping-descriptors')
         previous = stop
-    return dict(version=version, rows=count, shared_guid=bool(shared), sort_order=order,
-                descriptors=counts, usage=usage)
+    result = dict(version=version, rows=count, shared_guid=bool(shared), sort_order=order,
+                  descriptors=counts, usage=usage)
+    if archive is not None:
+        result['id_overlap'] = overlap
+    return result
 
 
-def inspect_index(data: bytes) -> dict:
+def inspect_index(data: bytes, *, archive=None) -> dict:
     """Return aggregate metadata only. Reject a bad row instead of partial results."""
-    return _parse(data)
+    return _parse(data,archive=archive)
 
 
 def rank(data: bytes, eligible: dict[int, bytes], limit: int) -> list[int]:

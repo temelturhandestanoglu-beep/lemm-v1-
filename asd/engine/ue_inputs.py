@@ -106,6 +106,7 @@ class Budget:
     def __init__(self, detail=False):
         self.used = self.compute = self.table = self.rows = self.payload = 0
         self.detail = detail
+        self.archive = {}
 
 
 class Reader:
@@ -253,7 +254,7 @@ def _cache(r, item):
             raise Unsupported('cache-size-budget')
         raw = r.read(0, r.size)
         try:
-            index = ue_index.inspect_index(raw)
+            index = ue_index.inspect_index(raw,archive=r.budget.archive)
         except ue_index.UnsupportedLayout as exc:
             raise Unsupported(str(exc)) from exc
         item.update(status='index-only', game_version=game, platform=platform,
@@ -328,8 +329,12 @@ def scan(content: Path, *, detail=False) -> dict:
     try:
         folders = _dirs(content)
         files = _files(content, folders)
-        ids, caches, inventory = {}, [], []
-        for path, before in files:
+        ids, caches, inventory = budget.archive, [], []
+        # Inspect every available archive before correlating references. Keep
+        # the original result order, read bound and before/after snapshots.
+        order = (sorted(files, key=lambda p: p[0].name.casefold().endswith('.upipelinecache'))
+                 if detail else files)
+        for path, before in order:
             item = _labels(path, content)
             item['size'] = before[2]
             data = _inspect(path, before, item, budget)
@@ -339,6 +344,7 @@ def scan(content: Path, *, detail=False) -> dict:
             elif data:
                 caches.append((item, data))
             inventory.append(item)
+        inventory.sort(key=lambda i:i['path'])
         if folders != _dirs(content) or files != _files(content, folders):
             raise Blocked('changed-tree')
         for item, rows in caches:

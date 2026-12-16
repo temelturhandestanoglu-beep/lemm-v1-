@@ -11,6 +11,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ue_inputs
 import ue_fixture
+import u_fixture
+from test_ue_order import capture
 
 
 def example(shared):
@@ -31,6 +33,83 @@ def example(shared):
 
 
 class ScanIndex(unittest.TestCase):
+    def test_archives_before_index_without_activation(self):
+        # Cache sorts before archive. IDs are opaque and order within a row
+        # must not decide the stage. Compressed code is still just a reference.
+        from hashlib import sha1
+        with TemporaryDirectory() as tmp:
+            content=Path(tmp)/'Content'
+            content.mkdir()
+            path=content/'A_AMD.recorded.upipelinecache'
+            lib=content/'Z.ushaderbytecode'
+            vertex,pixel=[sha1(v).digest() for v in (b'v',b'p')]
+            def read():
+                result=ue_inputs.scan(content,detail=True)
+                self.assertFalse(any(result[k] for k in ('build_verified','graphics_ready','cache_active')))
+                self.assertNotIn(vertex.hex(),json.dumps(result))
+                self.assertNotIn(pixel.hex(),json.dumps(result))
+                self.assertEqual(result['files'][0]['kind'],'cache')
+                return result['files'][0]['index']['id_overlap']['graphics']
+            for shared in (False,True):
+                path.write_bytes(example(shared))
+                self.assertEqual(read()['missing'],2)
+                lib.write_bytes(u_fixture.table([(vertex,0,b'v')]))
+                self.assertEqual(read()['missing'],2)
+                lib.write_bytes(u_fixture.table([(vertex,0,b'v'),(pixel,0,b'p')]))
+                self.assertEqual(read()['other_stages'],2)
+                lib.write_bytes(u_fixture.table([(vertex,0,b'v'),(pixel,3,b'p')]))
+                self.assertEqual(read(),dict(stage_set=2,first_300=2,missing=0,ambiguous=0,
+                                             invalid_refs=0,other_stages=0))
+                copy=content/'Y.ushaderbytecode'
+                copy.write_bytes(u_fixture.table([(pixel,3,b'p')]))
+                self.assertEqual(read()['ambiguous'],2)
+                copy.unlink()
+                lib.unlink()
+
+    def test_no_early_credit_for_unknown_or_conflicting_stats(self):
+        with TemporaryDirectory() as tmp:
+            content=Path(tmp)/'Content'
+            content.mkdir()
+            path=content/'A.upipelinecache'
+            lib=content/'Z.ushaderbytecode'
+            lib.write_bytes(u_fixture.table([(pack('<I',1)+bytes(16),5,b'opaque')]))
+            def read():
+                result=ue_inputs.scan(content,detail=True)
+                self.assertFalse(result['cache_active'])
+                return result['files'][0]['index']['id_overlap']['compute']
+            for first,hits in [(-1,0),(0,1),(300,1),(301,0)]:
+                raw=bytearray(capture([(19,0,first,330,7,1)],shared=False))
+                path.write_bytes(raw)
+                self.assertEqual(read()['stage_set'],1)
+                self.assertEqual(read()['first_300'],hits)
+                start=49+24+17
+                pack_into('<I',raw,start+68,7)
+                path.write_bytes(raw)
+                self.assertEqual(read()['first_300'],0)
+                raw[start+76:start+96]=bytes(20)
+                path.write_bytes(raw)
+                self.assertEqual(read()['invalid_refs'],1)
+                del raw[start+76:start+96]
+                pack_into('<i',raw,start+72,0)
+                path.write_bytes(raw)
+                self.assertEqual(read()['invalid_refs'],1)
+
+    def test_repeated_ref_and_malformed_tail(self):
+        with TemporaryDirectory() as tmp:
+            content=Path(tmp)/'Content'
+            content.mkdir()
+            path=content/'A.upipelinecache'
+            raw=example(False)
+            start=49+393*2+17+76
+            raw[start:start+20]=raw[start+20:start+40]
+            path.write_bytes(raw)
+            f,=ue_inputs.scan(content,detail=True)['files']
+            self.assertEqual(f['index']['id_overlap']['graphics']['invalid_refs'],1)
+            raw[-8] ^= 1
+            path.write_bytes(raw)
+            f,=ue_inputs.scan(content,detail=True)['files']
+            self.assertNotIn('index',f)
+
     def test_readonly_index(self):
         with TemporaryDirectory() as tmp:
             content = Path(tmp)/'Content'
