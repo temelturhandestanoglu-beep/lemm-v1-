@@ -75,7 +75,9 @@ def select(blobs):
         if len(matches) == 1:
             links.append((matches[0], p))
     require(len(compute)+8*len(links) <= 192, 'AB output budget')
-    return compute, links, len(items)-len(accepted)
+    # A valid input can still be unused (no partner, or multiple compatible VS).
+    used = {s.data for s in compute} | {s.data for pair in links for s in pair}
+    return compute, links, len(items)-len(used)
 
 
 def roots(compute, links):
@@ -125,4 +127,8 @@ def plans(compute, links, pool, alternate):
     wide = [graphics(v, p, pool[p.root], fmt, blend)
             for fmt in (28, 10, 24, 87) for blend in (False, True) for v,p in links]
     profile = [graphics(v, p, alternate, 24, p.alpha) for v,p in links]
-    return {'ab-auto': cs+narrow, 'ab-wide': cs+wide, 'ab-v1': profile}
+    # AC trades two of the old format slots for a second root and sRGB.
+    dual = [graphics(v, p, root, fmt, blend)
+            for v,p in links for root in (pool[p.root], alternate)
+            for fmt in (24, 29) for blend in (False, True)]
+    return {'ab-auto': cs+narrow, 'ab-wide': cs+wide, 'ab-v1': profile, 'ac-dual': cs+dual}

@@ -18,6 +18,8 @@ from u_library import digest
 import ab_gsource
 import ab_source
 import ab_strip
+import ab_plan
+import phase26
 
 EXE = Path('z-tools/lab.exe').resolve()
 
@@ -56,7 +58,9 @@ def negatives(blobs):
     stripped = ab_strip.strip(blobs)
     require(select(stripped) == ([], [], 25), 'AB stripped selection')
     require(select(stripped+blobs) == (*select(blobs)[:2], 25), 'AB mixed input')
-    print('AB NEGATIVE malformed=5/5 external=13/13 stripped=25/25 mixed=ok')
+    vertex, pixels = (tuple(b for b in blobs if ab_plan.inspect(b).kind == kind) for kind in (1,0))
+    require(select(vertex) == ([],[],1) and select(pixels) == ([],[],4), 'AB unused inventory')
+    print('AB NEGATIVE malformed=5/5 external=13/13 stripped=25/25 mixed=ok unused=5/5')
 
 
 def build(name, items, programs):
@@ -135,10 +139,12 @@ def validate(proposals, built, refs):
         scores = [len(raw & set(refs[r][0].values())) for r in (0,6,7,8)]
         print(f'AB EXACT {name} embedded={scores[0]}/24 runtime_root={scores[1]}/4 '
               f'blend_off={scores[2]}/4 srgb={scores[3]}/4')
-        if name == 'ab-v1':
-            require(scores[1] == 4, 'AB alternate signature profile')
+        if name == 'ac-dual':
+            require(scores == [24,4,4,4], 'AC dual profile')
+        elif name == 'ab-v1':
+            require(scores == [0,4,0,0], 'AB alternate signature profile')
         else:
-            require(scores[0] == 24 and scores[2] == (2 if name=='ab-auto' else 4)
+            require(scores[0] == 24 and scores[1] == 0 and scores[2] == (2 if name=='ab-auto' else 4)
                     and scores[3] == 0, 'AB hypothesis test')
     for target in TARGETS:
         full, payload = refs[0][1][target]
@@ -188,12 +194,15 @@ def main():
         print('AB ORACLE', i, label)
     refs = [observe(route, inputs) for route in range(9)]
     validate(proposals, built, refs)
+    phase26.compare(EXE, inputs, proposals, built, refs, associations)
+    phase26.implicit(EXE, refs)
     require('<no apps>' in checked(config, 'apps'), 'AB cleanup')
     report = checked(EXE, 'ab', 9)
     m = re.search(r'AB IMPLICIT created=(\d+) failed=(\d+)', report)
     require(m and sum(map(int,m.groups())) == 24 and report.count('AB IMPLICIT index=') == 24
             and not Path('ab-reference.raw').exists(), 'AB implicit probe')
     require(locked == seal(list(built)), 'AB seal changed')
+    print('AC PASS matrix=48 partitions=6 budget=52 sealed=1 cleanup=1')
     print('AB PASS sealed=1 cleanup=1 native_replay=1 game=0 hardware=0 timing_claim=0')
 
 
