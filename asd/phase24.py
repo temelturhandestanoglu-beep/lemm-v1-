@@ -8,7 +8,7 @@ import shutil
 import time
 
 from compare import ids, rows
-from experiment import config, lab, TARGETS
+from experiment import config, lab, TARGETS, run
 from f_select import require
 from o_select import packet
 from phase2 import checked, recording
@@ -200,7 +200,36 @@ def draw(slots):
     shutil.copyfile('aa-8.sodb', 'aa-images.sodb')
     path = Path('aa-images.bin')
     require(not path.exists(), 'AA stale pixels')
-    result = checked(EXE, 'aa', '13')
+    first = render(13, path)
+    second = render(14, path)
+    for m in range(8):
+        combined = list(zip(first[m], second[m]))
+        require(len(set(combined)) == 11, 'AA unresolved visual ambiguity')
+        print(f'AA DISTINCT mode={m} two_scenes=11/11')
+    # If the first scene aliases two post-processing effects, target exactly
+    # that pair. Otherwise use Blit and Invert. Both share a vertex layout.
+    pair = next(((i,j) for i in range(1,11) for j in range(i+1,11)
+                 if first[0][i] == first[0][j]), (2,3))
+    i,j = pair
+    require(second[0][i] != second[0][j], 'AA unsuitable negative pair')
+    wrong = slots.copy()
+    wrong[i], wrong[j] = wrong[j], wrong[i]
+    mapping = Path('aa-slots.txt')
+    try:
+        mapping.write_text(' '.join(map(str, wrong)), encoding='ascii')
+        rc, out, _ = run(EXE, 'aa', '14')
+        require(rc == 1 and f'AA mismatch mode=0 effect={i} slot={wrong[i]}' in out and
+                'AA readback mismatch' in out and 'AA DRAW pairs=' not in out, 'AA wrong swap outcome')
+    finally:
+        mapping.write_text(' '.join(map(str, slots)), encoding='ascii')
+        path.unlink(missing_ok=True)
+    print(f'AA SWAP effects={i},{j} first_same={int(first[0][i]==first[0][j])} '
+          'second_different=1 rejected_at_first_changed_draw=1 restored=1')
+
+
+def render(scene, path):
+    result = checked(EXE, 'aa', scene)
+    all_hashes = []
     require('AA DRAW pairs=88 calls=176 mismatch=0' in result, 'AA missing draws')
     data = path.read_bytes()
     path.unlink()
@@ -217,11 +246,14 @@ def draw(slots):
             digest.update(original)
             pos += size*2
         require(images[2] != images[3] and len(set(images)) >= 5, 'AA image negative control')
-        print(f'AA PIXELS mode={m} fmt={fmt} samples={count} same=11/11 '
-              f'unique={len(set(images))} blit_vs_invert=different')
+        all_hashes.append(images)
+        equal = [(i,j) for i in range(11) for j in range(i+1,11) if images[i]==images[j]]
+        print(f'AA PIXELS scene={scene} mode={m} fmt={fmt} samples={count} same=11/11 '
+              f'unique={len(set(images))} equal={equal} blit_vs_invert=different')
     require(pos == len(data), 'AA excess image bytes')
-    print(f'AA READBACK dimensions=64x64 pairs=88 pixels={4096*88} '
+    print(f'AA READBACK scene={scene} dimensions=64x64 pairs=88 pixels={4096*88} '
           f'compared_bytes={pos//2} sha256={digest.hexdigest()}')
+    return all_hashes
 
 
 def main():

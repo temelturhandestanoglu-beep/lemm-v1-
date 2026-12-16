@@ -114,7 +114,7 @@ class Draw {
         if (fence->GetCompletedValue() != next) throw std::runtime_error("AA incomplete submission");
     }
 
-    void inputs() {
+    void inputs(bool alternate) {
         upload = buffer(imageStart + side * inputPitch, D3D12_HEAP_TYPE_UPLOAD,
                         D3D12_RESOURCE_STATE_GENERIC_READ);
         readback = buffer(side * side * 8, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -134,17 +134,28 @@ class Draw {
             { 0.000f, 0.875f,0.5f,1, 0.50f,0.06f},
             { 0.875f,-0.875f,0.5f,1, 0.94f,0.94f}
         };
+        // Break alignment between sample centers and the 64x64 texel grid.
+        // The original and alternate source use the same immutable pipeline states.
+        const float skew[3][6]{
+            {-0.875f,-0.875f,0.5f,1, 0.113f,0.947f},
+            { 0.000f, 0.875f,0.5f,1, 0.351f,0.039f},
+            { 0.875f,-0.875f,0.5f,1, 0.981f,0.663f}
+        };
         std::array<unsigned char, imageStart + side * inputPitch> bytes{};
         std::memcpy(bytes.data(), &shaderType, sizeof(shaderType));
         std::memcpy(bytes.data()+256, identity, sizeof(identity));
         std::memcpy(bytes.data()+512, colors, sizeof(colors));
-        std::memcpy(bytes.data()+768, coords, sizeof(coords));
+        std::memcpy(bytes.data()+768, alternate ? skew : coords, sizeof(coords));
         for (UINT y = 0; y < side; ++y) {
             for (UINT x = 0; x < side; ++x) {
                 auto pixel = bytes.data() + imageStart + y*inputPitch + x*4;
                 pixel[0] = static_cast<unsigned char>(13*x + 3*y);
                 pixel[1] = static_cast<unsigned char>(5*x + 17*y);
                 pixel[2] = static_cast<unsigned char>(((x/6) ^ (y/6)) & 1 ? 224 : 24);
+                if (alternate) {
+                    pixel[0] = static_cast<unsigned char>(x*73 + y*37 + x*y*19);
+                    pixel[1] ^= static_cast<unsigned char>(x*43 + y*11);
+                }
                 pixel[3] = 255;
             }
         }
@@ -162,7 +173,7 @@ class Draw {
     }
 
 public:
-    Draw(ID3D12Device2* d, ID3D12RootSignature* root) : device(d), signature(root) {
+    Draw(ID3D12Device2* d, ID3D12RootSignature* root, bool alternate) : device(d), signature(root) {
         if (!d || !root) throw std::runtime_error("AA device or root missing");
         event.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
         if (!event) throw std::runtime_error("AA create event");
@@ -180,7 +191,7 @@ public:
         heap.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
         heap.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
         require_ok("AA RTV", device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&outputs)));
-        inputs();
+        inputs(alternate);
     }
 
     std::vector<unsigned char> pixels(ID3D12PipelineState* state, unsigned effect,

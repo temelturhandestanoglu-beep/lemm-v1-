@@ -51,9 +51,9 @@ Buffer read_program(const std::string& name) {
 
 // Modes 0..7 exercise the candidate settings, 8 is an unseen sRGB control.
 // 9..12 select effects by bit to make the key check independent of ordering.
-// 13 runs the offscreen comparison, outside all d3dconfig captures.
+// 13 and 14 run offscreen comparisons, outside all d3dconfig captures.
 void reference(const Buffer& rs, unsigned route = 0) {
-    asd_gc::require(route <= 13, "AA route");
+    asd_gc::require(route <= 14, "AA route");
     const DXGI_FORMAT formats[] = {DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT,
                                   DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM,
                                   DXGI_FORMAT_R8G8B8A8_UNORM_SRGB};
@@ -67,7 +67,7 @@ void reference(const Buffer& rs, unsigned route = 0) {
     const char* effects[] = {"Simple","Uber","Blit","Invert","GrayScale","EdgeDetect",
                              "Blur","Warp","Pixelate","Distort","Wave"};
     std::unique_ptr<aa::ReplayImages> images;
-    if (route == 13) images = std::make_unique<aa::ReplayImages>(device.Get(), root.Get());
+    if (route >= 13) images = std::make_unique<aa::ReplayImages>(device.Get(), root.Get(), route == 14);
     std::ofstream file;
     if (!images) file.open("z-reference.raw", std::ios::binary);
     for (unsigned m = 0; m < 9; ++m) {
@@ -136,7 +136,7 @@ int main(int argc, char** argv) {
         } else if (argc == 3 && std::string(argv[1]) == "aa") {
             const std::string route = argv[2];
             const auto index = std::stoul(route);
-            if (index > 13 || std::to_string(index) != route) return 2;
+            if (index > 14 || std::to_string(index) != route) return 2;
             reference(root, index);
         } else {
             return 2;

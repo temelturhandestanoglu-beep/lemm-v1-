@@ -53,8 +53,8 @@ class ReplayImages {
     }
 
 public:
-    ReplayImages(ID3D12Device2* d, ID3D12RootSignature* root)
-        : draw(d, root), device(d), pixels("aa-images.bin", std::ios::binary) {
+    ReplayImages(ID3D12Device2* d, ID3D12RootSignature* root, bool alternate)
+        : draw(d, root, alternate), device(d), pixels("aa-images.bin", std::ios::binary) {
         auto base = open_db("aa-images.sodb",false);
         require_ok("AA database", base.As(&db));
         require_ok("AA enumerate groups", db->EnumeratePipelineStates(index,this));
