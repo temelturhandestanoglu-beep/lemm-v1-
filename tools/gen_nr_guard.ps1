@@ -39,12 +39,12 @@ public static class NrGuardCompiler
     }
     static IntPtr Pointer(IntPtr blob) { return ((BufferPointer)Method(blob, 3, typeof(BufferPointer)))(blob); }
 
-    public static byte[] Compile(byte[] source, string entry, string name, bool scene)
+    public static byte[] Compile(byte[] source, string entry, string name, bool scene, string profile)
     {
         var macros = new Macro[] { new Macro { Name = "LEMMY_SCENE_SDR", Value = "1" }, new Macro() };
         IntPtr code, error;
         int hr = D3DCompile(source, new UIntPtr((uint)source.Length), name, scene ? macros : null,
-                            IntPtr.Zero, entry, "cs_5_0", 0, 0, out code, out error);
+                            IntPtr.Zero, entry, profile, 0, 0, out code, out error);
         try
         {
             if (hr < 0)
@@ -66,7 +66,9 @@ public static class NrGuardCompiler
 $header = [Text.StringBuilder]::new()
 [void]$header.AppendLine('#pragma once')
 [void]$header.AppendLine('namespace LemmyGuardDxbc {')
-foreach ($variant in 'Surface', 'Blocks', 'Share', 'Apply', 'Scene') {
+$present = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../OptiScaler/dlssnr/amd/PresentShaders212.h')).Replace("`r`n", "`n")
+$programs = [ordered]@{ PresentCompose='cs_5_0'; PresentDensify='cs_5_0'; PresentVS='vs_5_0'; PresentPS='ps_5_0'; PresentDepth='ps_5_0' }
+foreach ($variant in (@('Surface', 'Blocks', 'Share', 'Apply', 'Scene') + @($programs.Keys))) {
     $scene = $variant -eq 'Scene'
     $entry = if ($scene) { 'Apply' } else { $variant }
     $name = switch ($variant) {
@@ -74,7 +76,14 @@ foreach ($variant in 'Surface', 'Blocks', 'Share', 'Apply', 'Scene') {
         'Scene'   { 'Lemmylevni image guard: scene SDR' }
         default   { 'Lemmylevni image guard: ' + $entry.ToLowerInvariant() }
     }
-    $code = [NrGuardCompiler]::Compile($bytes, $entry, $name, $scene)
+    if ($programs.Contains($variant)) {
+        $raw = [regex]::Matches($present, ('(?s)inline constexpr char ' + $variant + '\[\] =\s*R"\((.*?)\)";'))
+        if ($raw.Count -ne 1) { throw "Missing or duplicate source: $variant" }
+        $sourceBytes = [Text.Encoding]::UTF8.GetBytes($raw[0].Groups[1].Value)
+        $code = [NrGuardCompiler]::Compile($sourceBytes, 'main', $variant, $false, $programs[$variant])
+    } else {
+        $code = [NrGuardCompiler]::Compile($bytes, $entry, $name, $scene, 'cs_5_0')
+    }
     if ($code.Length -lt 32 -or [Text.Encoding]::ASCII.GetString($code, 0, 4) -cne 'DXBC') {
         throw "Invalid shader $variant"
     }

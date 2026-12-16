@@ -119,7 +119,8 @@ static RRTaggedResourceDiagnostic live(unsigned i) {
 static void output(const char* mode) {
     auto count=slTagInventoryDiagnostics.generation;
     std::cout<<mode<<" updates="<<count<<" log calls="<<writes.load()<<std::endl;
-    assert(count && writes>0 && writes*20 <= count);
+    // A short capture may have a genuinely new tag on every line.
+    assert(count && writes>0 && writes<=count);
 }
 int main(int argc, char**) {
     if (argc==2) {
@@ -139,6 +140,9 @@ int main(int argc, char**) {
         output("capture");
         reset();
     }
+    for (unsigned t=0;t<6;++t) assert(send(t,live(t),1));
+    assert(slTagInventoryDiagnostics.generation==6 && writes==6);
+    reset();
     for (unsigned f=1;f<=7614;++f) {
         auto v=live(f);
         send(0,v,f);
@@ -151,6 +155,7 @@ int main(int argc, char**) {
         send(2,{},f);
     }
     output("7614 synthetic frames");
+    assert(writes*20 <= slTagInventoryDiagnostics.generation);
     assert(slTagInventoryDiagnostics.generation==60912 && writes==7);
     reset();
     auto v=live(1);
@@ -241,4 +246,6 @@ with tempfile.TemporaryDirectory() as tmp:
         args.extend(["-no-pie", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"])
     subprocess.run(args, input=source.encode(), check=True)
     data = "".join(replay(Path(sys.argv[1]))) if len(sys.argv)>1 else ""
+    if len(sys.argv)>1 and not data:
+        print("No inventory tags in capture; running synthetic checks only", flush=True)
     subprocess.run([str(target)] + (["replay"] if data else []), input=data.encode(), check=True)

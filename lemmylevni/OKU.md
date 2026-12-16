@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.11
+# Lemmylevni 2.1.12
 
 ## Kurulum ve güncelleme
 
@@ -23,6 +23,15 @@
 - **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
 - **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
 - **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.12 değişiklikleri
+
+- **NR sürekliliği.** Oyun 60 ile 30 FPS arasında geçiş yaptıktan sonra yeni hız kararlı hâle gelirse süreklilik denetimi son 32 geçerli aralığı kullanır. Ani düşüşte GPU yükü ve kare süresi sınırları geçerlidir. Kapanan veya GPU korumasıyla durdurulan NR zorla açılmaz.
+- **Görüntüye dönüş.** Uygun yükseltme öncesi işlemlerde art arda çıktı kaybı tespit edilirse bir sonraki uygun denemede eski geçmiş temizlenir. Yükseltmesiz yolda bildirim gelmediyse yeni çıktı boyutu veya biçimi üç kez doğrulanır. GPU hâlâ kullanıyorsa eski kaynaklar bırakılmaz.
+- **Model ve bellek.** Mochizuki önbellek kullanımındaki gereksiz işlemler azaltıldı. Bellek hesabı, girişten büyük olabilen hareket ve çıkış yüzeylerini de dikkate alır. Eski tamponlar serbest kalınca yeterli alan açıldıysa kullanılabilir model korunur.
+- **İşlemci.** Modun beş ek görüntü programı paket hazırlanırken derlenir. Durum mesajları için ayrılan alan yeniden kullanılır. OptiScaler.log içindeki NR perf satırı etkin iş parçacığının sürelerini yaklaşık 15 saniyede bir özetler. İç içe ölçümler toplanmamalıdır. Gecikmeli GPU ölçümü, o sırada kaydedilen CPU zirvesiyle aynı kareye ait olmayabilir.
+- **Görüntü.** Parlak kenar koruması eğri yüzeyler, ince çizgiler ve küçük parlamalar için iyileştirildi. Yükseltmesiz 8 bit SDR sahne koruması, yön değişiminde kalabilen renk izlerini ve hareketli ayrıntıların bıraktığı HUD maskelerini hedefler.
+- **Ayarlar.** İşlemci, önbellek ve bellek düzeltmeleri otomatik çalışır. Görüntü ve süreklilik seçenekleri önceki tercihlerinizi izler. Gecikme, VSync, FPS sınırı, kuyruk ve çarpan ayarları korunur. Oyunların kendi shader derleme sürecine müdahale edilmez. ASD eklenmedi.
 
 ## 2.1.11 değişiklikleri
 

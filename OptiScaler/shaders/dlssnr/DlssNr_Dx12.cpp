@@ -6,6 +6,7 @@
 #include <dlssnr/amd/GraphicsInvocation.h>
 
 #include <dlssnr/NrActivity.h>
+#include <dlssnr/Performance212.h>
 
 #include <dlssnr/DlssNr.h>
 
@@ -1321,6 +1322,7 @@ ID3D12Resource* CreateScratch(ID3D12Device* device, DXGI_FORMAT format, unsigned
     desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
     ID3D12Resource* res = nullptr;
+    DlssNr::Perf212::Scope allocation212(DlssNr::Perf212::Stage::Allocate);
     device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr,
                                     IID_PPV_ARGS(&res));
     return res;
@@ -1415,6 +1417,7 @@ ID3D12Resource* CreateGuideClone(ID3D12Device* device, ID3D12Resource* source)
     heap.Type = D3D12_HEAP_TYPE_DEFAULT;
 
     ID3D12Resource* res = nullptr;
+    DlssNr::Perf212::Scope allocation212(DlssNr::Perf212::Stage::Allocate);
     device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
                                     IID_PPV_ARGS(&res));
     return res;
@@ -1904,9 +1907,11 @@ DlssNr_Dx12::DlssNr_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx
 
     for (uint32_t i = 0; i < DLSSNR_NUM_OF_HEAPS; ++i)
     {
+        DlssNr::Perf212::Scope allocation212(DlssNr::Perf212::Stage::Allocate);
         auto result = InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
                                                         D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
                                                         IID_PPV_ARGS(&_constantBuffers[i]));
+        allocation212.Stop();
 
         if (result != S_OK)
         {
@@ -1999,7 +2004,11 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
                            ID3D12Resource* motion, ID3D12Resource* output, const DlssNrFrameInfo& frame,
                            ID3D12CommandQueue* timingQueue, std::optional<D3D12_RESOURCE_STATES> callerOutputArrival)
 {
+    DlssNr::Perf212::Poll();
+    DlssNr::Perf212::Scope dispatch212(DlssNr::Perf212::Stage::Dispatch);
+    DlssNr::Perf212::Scope lock212(DlssNr::Perf212::Stage::Lock);
     std::lock_guard<std::mutex> nrLock(g_nrMutex);
+    lock212.Stop();
     const Config& cfg = *Config::Instance();
 
     if (g_nr.failed || cmdList == nullptr || colour == nullptr || depth == nullptr || motion == nullptr ||
@@ -2383,9 +2392,11 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
 
         for (auto& rb : g_nr.meterReadback)
         {
+            DlssNr::Perf212::Scope allocation212(DlssNr::Perf212::Stage::Allocate);
             if (FAILED(device->CreateCommittedResource(&readback, D3D12_HEAP_FLAG_NONE, &bufferDesc,
                                                        D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&rb))))
             {
+                allocation212.Stop();
                 rb = nullptr;
                 LOG_WARN("DLSS-NR: the white point meter could not allocate its readback; falling back "
                          "to the paper white slider");
@@ -2444,6 +2455,7 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
 
         SetExtras(cfg, nullptr, nullptr, 0, 0, 0, 0);
         const auto tuning = PassTuning(cfg, 0);
+        DlssNr::Perf212::Scope model212(DlssNr::Perf212::Stage::Model);
         g_nr.feature = g_nr.create(snippet->wstring().c_str(), State::Instance().NVNGX_ApplicationDataPath.c_str(),
                                    device, cmdList, g_nr.capabilityParams, workWidth, workHeight,
                                    (int) PassPreset(cfg, 0), tuning.intensity, (int) PassStyle(cfg, 0),
@@ -2451,6 +2463,7 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
                                    // UI correction at the model's own default: with no UI layer fed to it there
                                    // is nothing for it to correct.
                                    1);
+        model212.Stop();
 
         if (g_nr.feature == nullptr)
         {
@@ -2582,10 +2595,12 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
             {
                 SetExtras(cfg, nullptr, nullptr, 0, 0, 0, 0);
                 const auto tuning = PassTuning(cfg, pass);
+                DlssNr::Perf212::Scope model212(DlssNr::Perf212::Stage::Model);
                 g_nr.passFeature[pass] = g_nr.create(
                     snippet->wstring().c_str(), State::Instance().NVNGX_ApplicationDataPath.c_str(), device, cmdList,
                     g_nr.capabilityParams, workWidth, workHeight, (int) PassPreset(cfg, pass), tuning.intensity,
                     (int) PassStyle(cfg, pass), tuning.structure, tuning.tone, tuning.skin, tuning.autoMask ? 1 : 0, 1);
+                model212.Stop();
 
                 if (g_nr.passFeature[pass] != nullptr)
                 {
@@ -3561,7 +3576,10 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
         if (queue != nullptr)
         {
             if (auto ms = g_gpuTime->ReadGpuTime(queue); ms.has_value())
+            {
                 g_lastGpuTime = ms;
+                DlssNr::Perf212::Gpu(ms.value());
+            }
 
             if (g_ngxTime != nullptr)
             {

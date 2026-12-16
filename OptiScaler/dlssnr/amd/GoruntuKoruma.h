@@ -60,6 +60,7 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
  float y=dot(f,luma),z=dot(e,luma),lift=z-y;
  if(!(lift>(hdr?max(y*.012,1e-7):4./255.))||y<0)return e;
  float best=0,base=0,peak=0; uint axes=0;
+ float gx=0,gy=0,support=0;bool onSide=false;
  // A softer edge needs two independent crossings AND evidence of a narrow band
  // continuing on both sides along the edge. Reuse this pass's existing samples.
  float softMax=0,softPair=0,bandError=1;
@@ -91,7 +92,12 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
    softPair=max(softPair,min(softMax,soft));softMax=max(softMax,soft);
   }
   // A clamped endpoint must not count the centre as its own supporting pixel.
-  if((q.x!=p.x||q.y!=p.y)&&(r.x!=p.x||r.y!=p.y)){
+  bool plus=q.x!=p.x||q.y!=p.y,minus=r.x!=p.x||r.y!=p.y;
+  support=max(support,max(plus?da:0.,minus?db:0.));
+  // Sobel normal from the same eight source samples.
+  float slope=(a-b)*(k<2?2.:1.);
+  gx+=slope*d.x;gy+=slope*d.y;
+  if(plus&&minus){
    // At a staircase step one endpoint may cross the edge. Both must still match the lift.
    float spread=min(abs(a-y),abs(b-y));
    float mismatch=max(abs(da-lift),abs(db-lift));
@@ -100,13 +106,43 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
   clean=(clean&&(hdr||max(a+da,b+db)<.99))||(side&&(shift||gain||clean));
   if(crossing&&clean)++axes;
   if(crossing&&clean&&score>best){
-   best=score;peak=top;
+   best=score;peak=top;onSide=side;
    float t=saturate((y-min(a,b))/max(gap,1e-7));
    base=a<b?lerp(da,db,t):lerp(db,da,t);
   }
  }
- if(axes<2||best<=0){
-  float floorLift=hdr?max(y*.035,1e-6):3.5/255.;
+ bool hard=axes>=2&&best>0;
+ float floorLift=hdr?max(y*.035,1e-6):3.5/255.;
+ // At a bend, the true tangent can lie between the original four directions.
+ // Check it at shorter range only for an unresolved bright edge candidate.
+ bool unresolved=hard?support<.25*lift:(softPair>0&&bandError>.24&&lift>1.6*floorLift);
+ [branch]if(unresolved&&max(abs(gx),abs(gy))>1e-7){
+  float scale=(hard?3.:2.)/max(max(abs(gx),abs(gy)),1e-7);
+  // For a hard edge, look three pixels along the contour with a subpixel bias
+  // toward its boundary. A 3x3 glint alone cannot extend that far.
+  int2 n=abs(gx)>=abs(gy)?int2(gx>0?1:-1,0):int2(0,gy>0?1:-1);
+  float bias=hard?(y<peak-.5*best?.67:-.67):0.;
+  int2 left=int2(round(-gy*scale+bias*n.x),round(gx*scale+bias*n.y));
+  int2 right=int2(round(gy*scale+bias*n.x),round(-gx*scale+bias*n.y));
+  int2 l=clamp(p+left,0,int2(w-1,h-1)),r=clamp(p+right,0,int2(w-1,h-1));
+  if((l.x!=p.x||l.y!=p.y)&&(r.x!=p.x||r.y!=p.y)){
+   float a=dot(frame.Load(int3(l,0)).rgb,luma),b=dot(frame.Load(int3(r,0)).rgb,luma);
+   float da=dot(answer.Load(int3(l,0)).rgb,luma)-a,db=dot(answer.Load(int3(r,0)).rgb,luma)-b;
+   support=max(support,max(da,db));
+   // A one-pixel fringe can fall on the other side of a rounded sample.
+   // Revisit only hard candidates that still look like isolated glints.
+   [branch]if(hard&&support<.25*lift){
+    int2 o=bias>0?p-n:p+n;
+    int2 u=clamp(o+left,0,int2(w-1,h-1)),v=clamp(o+right,0,int2(w-1,h-1));
+    float du=dot(answer.Load(int3(u,0)).rgb-frame.Load(int3(u,0)).rgb,luma);
+    float dv=dot(answer.Load(int3(v,0)).rgb-frame.Load(int3(v,0)).rgb,luma);
+    support=max((u.x!=p.x||u.y!=p.y)?du:0.,(v.x!=p.x||v.y!=p.y)?dv:0.);
+   }
+   float spread=min(abs(a-y),abs(b-y)),mismatch=max(abs(da-lift),abs(db-lift));
+   bandError=min(bandError,max(spread/flatTolerance,mismatch/lift));
+  }
+ }
+ if(!hard){
   float coherent=softPair*(1-smoothstep(.24,.60,bandError))*smoothstep(1.6,3.,lift/floorLift);
   [branch]if(coherent>0)
    return e+(f-e)*(.80*coherent*saturate(1-floorLift/lift));
@@ -149,6 +185,16 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
   return e+(f-e)*safe*match*(.69*second+.22*min(first,second*4.));
  }
 
+ // A small particle can lie right on a silhouette without continuing along it.
+ if(support<.25*lift)return e;
+ // The distant endpoints can straddle a wire close to a brighter background.
+ // If the source is between the two levels, check for a genuine local extremum.
+ [branch]if(!onSide){
+  int2 across=abs(gx)>abs(gy)?int2(1,0):int2(0,1);
+  int2 l=clamp(p+across,0,int2(w-1,h-1)),r=clamp(p-across,0,int2(w-1,h-1));
+  float a=dot(frame.Load(int3(l,0)).rgb,luma),b=dot(frame.Load(int3(r,0)).rgb,luma);
+  if(max(y-max(a,b),min(a,b)-y)>flatTolerance)return e;
+ }
  float unit=hdr?max(peak,1e-6):1.;
  float edge=smoothstep(.09,.28,best/unit);
  float noise=hdr?max(y*.02,unit*.002):2./255.;
@@ -196,6 +242,41 @@ float SceneHistoryWeight(float jump,float oldError,float newError,float sourcePe
  return .85f*keep*(1.f-hudMix);
 }
 float MaxRGB211(float3 v){return max(v.r,max(v.g,v.b));}
+// A stationary fog pixel can outlive a nearby particle or a disappearing HUD stroke.
+// Keep a two-code hysteresis band for antialiased strokes but release a vanished edge
+// even if the camera has stopped. Apply the same test before widening last frame's mask.
+float SceneMaskUpdate(float m,float edge,bool moving){
+ if(edge<3.5f)return 0.f;
+ return moving&&edge>=5.5f?min(m+.125f,1.f):m;
+}
+float SceneEdge(int2 p,float3 f){
+ float peak=0;
+ [unroll]for(int k=0;k<4;++k){
+  int2 o=k==0?int2(1,0):k==1?int2(-1,0):k==2?int2(0,1):int2(0,-1);
+  float3 n=frame.Load(int3(clamp(p+o,0,int2(w-1,h-1)),0)).rgb;
+  peak=max(peak,MaxRGB211(abs(n-f)));
+ }
+ return peak*255.;
+}
+// The central 5x5 can be unchanged while motion uncovers a wider patch. Interpolate
+// the existing block change fractions to avoid a hard decision on a 16-pixel grid.
+float SceneLocalMotion(uint2 p){
+ float2 b=(float2(p)+.5)/blockSize-.5;
+ int2 base=int2(floor(b));float2 t=b-base;
+ float activity=0;
+ [unroll]for(int j=0;j<2;++j)[unroll]for(int i=0;i<2;++i){
+  int2 q=clamp(base+int2(i,j),0,int2(bw-1,bh-1));
+  activity+=(i?t.x:1-t.x)*(j?t.y:1-t.y)*blockFrame.Load(int3(q,0)).w;
+ }
+ return activity;
+}
+// Only suppress a residual that returned to the source or reversed its RGB direction.
+// Quiet jitter, aligned detail and stationary regions during distant motion keep their filter.
+float SceneMotionKeep(float jump,float oldError,float newError,float opposition,float localActivity,float shareChanged){
+ float motion=smoothstep(.2f,.4f,shareChanged)*smoothstep(.15f,.45f,localActivity);
+ float reverse=max(1.f-smoothstep(.25f,.75f,newError),smoothstep(.5f,2.5f,opposition));
+ return 1.f-motion*reverse*smoothstep(2.25f,3.75f,jump)*smoothstep(2.25f,2.9f,oldError);
+}
 #endif
 groupshared float4 gF[256];groupshared float4 gA[256];
 void Reduce(uint3 g,uint t,uint3 id,uint halfCount){
@@ -235,24 +316,39 @@ groupshared float gS[256];
   bool moving=share.Load(int3(0,0,0))>.3;
   if(flags&8)m=0;
   else if(Changed(id.xy))m=0;
+#ifdef LEMMY_SCENE_SDR
+  else if(moving||m>0)m=SceneMaskUpdate(m,SceneEdge(int2(id.xy),f),moving);
+#else
   else if(moving){
    // Only a still pixel on an edge counts: flat areas (sky, a plain wall) stay the same between frames as well.
    float e=0;int2 p=int2(id.xy);
    [unroll]for(int k=0;k<4;++k){int2 o=k==0?int2(1,0):k==1?int2(-1,0):k==2?int2(0,1):int2(0,-1);
     float3 n=frame.Load(int3(clamp(p+o,0,int2(w-1,h-1)),0)).rgb;e=max(e,max(abs(n.r-f.r),max(abs(n.g-f.g),abs(n.b-f.b))));}
    m=e>=5.5/255?min(m+.125,1):m;}
+#endif
   maskOut[id.xy]=m;
   float wide=m;
+#ifdef LEMMY_SCENE_SDR
+  // Temporal-only mode still writes maskOut, but never consumes the widened mask.
+  [branch]if(hud>0){
+#endif
   if(!(flags&8)&&!Changed(id.xy))[unroll]for(int j=-1;j<=1;++j)[unroll]for(int i=-1;i<=1;++i){
    int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
    float adjacent=maskIn.Load(int3(q,0));
 #ifdef LEMMY_SCENE_SDR
    // An old HUD edge that moved must not restore the game pixel one position away.
    // Restrict the extra reads to mask candidates that could affect this output.
-   [branch]if(adjacent>max(wide,.5))if(Changed(q))adjacent=0;
+   [branch]if(adjacent>max(wide,.5)){
+    float3 n=frame.Load(int3(q,0)).rgb;
+    if(any(abs(n-previous.Load(int3(q,0)).rgb)>=.5/255))adjacent=0;
+    else adjacent=SceneMaskUpdate(adjacent,SceneEdge(q,n),false);
+   }
 #endif
    wide=max(wide,adjacent);
   }
+#ifdef LEMMY_SCENE_SDR
+  }
+#endif
   hudMix=hud*smoothstep(.5,1,wide);
   res=lerp(res,lf,hudMix);
   previousW[id.xy]=float4(f,1);
@@ -373,8 +469,14 @@ groupshared float gS[256];
 #ifdef LEMMY_SCENE_SDR
    if(still&&hudMix<1.){
     float3 prior=historyIn.Load(int3(id.xy,0)).rgb;
-    float k=SceneHistoryWeight(MaxRGB211(abs(prior-e))*255.,MaxRGB211(abs(prior-f))*255.,
-                               MaxRGB211(abs(e-f))*255.,MaxRGB211(f)*255.,hudMix,(flags&512)!=0);
+    float jump=MaxRGB211(abs(prior-e))*255.,oldError=MaxRGB211(abs(prior-f))*255.;
+    float newError=MaxRGB211(abs(e-f))*255.;
+    float k=SceneHistoryWeight(jump,oldError,newError,MaxRGB211(f)*255.,hudMix,(flags&512)!=0);
+    float activeShare=share.Load(int3(0,0,0));
+    [branch]if(k>0&&jump>2.25&&oldError>2.25&&activeShare>.2){
+     float opposition=-dot(prior-f,e-f)*(255.*255.);
+     k*=SceneMotionKeep(jump,oldError,newError,opposition,SceneLocalMotion(id.xy),activeShare);
+    }
     e+=k*clamp(prior-e,-4./255,4./255);
    }
 #else

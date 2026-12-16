@@ -1,6 +1,7 @@
 #include "pch.h"
 #include <chrono>
 #include "AmdBridge.h"
+#include <dlssnr/Performance212.h>
 #include "AwaitingListTracker.h"
 #include "../submission/SubmissionTls.h"
 #include "AmdPreSr.h"
@@ -76,6 +77,9 @@ std::mutex frameMutex;
 FrameIdentity lastFrame {};
 UINT stableFrames = 0;
 uint64_t runSerial = 0;
+// A switch or explicit history invalidation may arrive on another thread. The
+// render thread owns the cadence, jitter and loss state under frameMutex.
+std::atomic<bool> historyBreak { false };
 
 // GPU time of everything Record puts on the game's list: the input copies, the wait for the model
 // and the applied result, every pass together. Used under frameMutex; the menu reads neuralMsNow.
@@ -527,9 +531,13 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // seam a second time). Running again would only be refused, and would cost the model its history.
     if (!afterUpscale && HasReplacement(params))
         return true;
+    DlssNr::Perf212::Poll();
+    DlssNr::Perf212::Scope profile212(DlssNr::Perf212::Stage::Bridge);
     // A single backend consumes one SR stream even if the engine rotates worker threads.
     // Serialize shared settling/identity state; thread-local replacement ownership stays unchanged.
+    DlssNr::Perf212::Scope lock212(DlssNr::Perf212::Stage::Lock);
     std::lock_guard frameGuard(frameMutex);
+    lock212.Stop();
     ++runSerial;
     if (!HasFiles())
         return false;
@@ -757,6 +765,31 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     DlssNr::Continuity::Action continuity {};
     const auto& policy = *Config::Instance();
     auto& screen = State::Instance();
+    const auto chain = screen.currentRealSwapchain ? screen.currentRealSwapchain : screen.currentSwapchain;
+    const auto& surface = screen.currentSwapchainDesc.BufferDesc;
+    auto* feature = screen.currentFeature;
+    const auto colourFormat = !dynamicResolution && f.colour ? f.colour->GetDesc().Format : gateFormat;
+    const DlssNr::Continuity::Source sourceKey { reinterpret_cast<uintptr_t>(chain),
+                                                 reinterpret_cast<uintptr_t>(q),
+                                                 surface.Width,
+                                                 surface.Height,
+                                                 UINT(surface.Format),
+                                                 UINT(colourFormat),
+                                                 feature ? UINT(feature->GetUpscalerType()) : UINT(-1),
+                                                 afterUpscale };
+    static DlssNr::Continuity::SourceWatch sources;
+    static DlssNr::Continuity::OutputWatch output;
+    static bool resetNext = false;
+    const bool interrupted = historyBreak.load(std::memory_order_relaxed) && historyBreak.exchange(false);
+    const bool changedSource = sources.Changed(sourceKey, GetTickCount64());
+    if (interrupted || changedSource)
+    {
+        // Time away from the source (load screen, focus loss or another path)
+        // must not be charged to model failure or borrowed from a different path.
+        output = {};
+        resetNext = true;
+        b->continuity.Finish(false);
+    }
     const bool selected = policy.MochizukiContinuity.value_or_default();
     static int lastSelection = -1; // Run holds frameMutex.
     if (mochizuki && !afterUpscale && lastSelection != int(selected))
@@ -786,8 +819,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, &motionX);
         params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, &motionY);
         const auto motion = f.motion->GetDesc();
-        const auto chain = screen.currentRealSwapchain ? screen.currentRealSwapchain : screen.currentSwapchain;
-        const auto& surface = screen.currentSwapchainDesc.BufferDesc;
         const auto sample = GetTickCount64();
         const auto stamp = neuralAt.load();
         const double cost = stamp && sample >= stamp && sample - stamp <= 100 ? neuralMsLast.load() : 0.;
@@ -866,18 +897,23 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         }
     }
     const auto now = GetTickCount64();
-    const auto observeResult = [&](const char* reason)
+    using Completion = DlssNr::Continuity::OutputWatch::State;
+    const auto observeResult = [&](Completion result, const char* reason)
     {
-        if (!mochizuki || afterUpscale)
+        if (!mochizuki)
             return;
-        using Gaps = DlssNr::Continuity::GapTrace;
-        static Gaps gaps; // Protected by frameMutex.
-        uint64_t count = 0;
-        const auto event = gaps.Observe(runSerial, reason == nullptr, count);
-        if (event == Gaps::Event::Missing)
-            LOG_INFO("NR pre-SR: no replacement, reason={}, calls={}, input={}x{}", reason, count, f.width, f.height);
-        else if (event == Gaps::Event::Recovered)
-            LOG_INFO("NR pre-SR: replacement resumed after {} missed bridge calls", count);
+        const auto report = output.Observe(runSerial, GetTickCount64(), result);
+        const char* path = afterUpscale ? "post" : "pre";
+        if (report.began || report.delayed)
+            LOG_INFO("NR {}-SR: {} reason={} calls={} elapsed_ms={} input={}x{}", path,
+                     result == Completion::Waiting ? "waiting" : "no replacement", reason, report.calls,
+                     report.elapsedMs, f.width, f.height);
+        if (report.noOutput)
+            LOG_WARN("NR {}-SR: enabled=true no-output reason={} calls={} elapsed_ms={} failed_ms={} status={}", path,
+                     reason, report.calls, report.elapsedMs, report.failedMs, b->Status());
+        if (report.resumed)
+            LOG_INFO("NR {}-SR: replacement resumed after {} missed bridge calls elapsed_ms={} failed_ms={}", path,
+                     report.calls, report.elapsedMs, report.failedMs);
     };
     // mochizuki: a game that renders into two colour textures in turn (Forza Horizon 6) changes the gate's key every
     // frame, A B A B, and the wait never ended. Back to the key before the last is a flip, not a change: the wait and
@@ -922,7 +958,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (now - settlingSince < 300)
     {
         Message("AMD neural: waiting for resolution settings to settle");
-        observeResult("resolution-settle");
+        observeResult(Completion::Waiting, "resolution-settle");
         return true;
     }
     const FrameIdentity current { f.colour, f.motion, f.depth, gateWidth, gateHeight };
@@ -939,13 +975,13 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         stableFrames = 0;
         b->InvalidateHistory();
         Message("AMD pre-SR: warming up after an upscaler/resource change");
-        observeResult("resource-warmup");
+        observeResult(Completion::Waiting, "resource-warmup");
         return true;
     }
     if (stableFrames < 2 && ++stableFrames < 2)
     {
         Message("AMD pre-SR: warming up after an upscaler/resource change");
-        observeResult("resource-warmup");
+        observeResult(Completion::Waiting, "resource-warmup");
         return true;
     }
     // Keep the wait message through the whole gate. Clearing it before testing
@@ -954,13 +990,14 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // mochizuki's dynamic resolution: a render subrect change inside the allocation needs no settling, only a new
     // history (the runtime restarts it too).
     static UINT subrectWidth = 0, subrectHeight = 0;
-    if (dynamicResolution && (subrectWidth != f.width || subrectHeight != f.height))
+    const bool changedSubrect = dynamicResolution && (subrectWidth != f.width || subrectHeight != f.height);
+    if (changedSubrect)
         b->InvalidateHistory();
     subrectWidth = f.width;
     subrectHeight = f.height;
     f.depthInverted = (flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted) != 0;
     params->Get(NVSDK_NGX_Parameter_Reset, &reset);
-    f.reset = reset != 0 || continuity.reset;
+    f.reset = reset != 0 || continuity.reset || changedSubrect;
     params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
     params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     const auto& cfg = *Config::Instance();
@@ -987,10 +1024,22 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     auto s = SettingsFromConfig(cfg, sessionScale);
     DlssNr::Backend::MochizukiCut::OnEvaluateBeforeRecord(cmd);
     // The original colour goes to SR.
-    if (StandDownIfTripped())
+    if (StandDownIfTripped() || !cfg.DlssNrEnabled.value_or_default() || Exiting())
     {
-        observeResult("stall-watch");
+        observeResult(Completion::Stopped, "inactive");
         return true;
+    }
+    // A normal eligible call may discard stale temporal state once. The host
+    // still owns all pending jobs, memory checks, backoffs and device-loss policy.
+    if (output.TakeReset(runSerial) || resetNext)
+    {
+        resetNext = false;
+        f.reset = true;
+        foveationJitter = false;
+        stabilizer->Invalidate();
+        person->Invalidate();
+        if (!changedSubrect && !continuity.reset)
+            b->InvalidateHistory();
     }
     // Person protection (NrPersonPartition, from TheAutomatic/dlss-5-amd-project): mochizuki before SR. With
     // more than one pass the runtime also hands over its first pass (mochizuki: the RenoDX stage's, in the frame's
@@ -1101,7 +1150,12 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         foveation->Idle();
     in.continuityCrop = continuity.keep && (!foveated || in.colour != f.colour);
     // If Warp failed after preflight, the unwarped input does not fit the approved network.
-    auto replacement = continuity.keep && !in.continuityCrop ? nullptr : b->Record(cmd, in, s);
+    ID3D12Resource* replacement = nullptr;
+    if (!continuity.keep || in.continuityCrop)
+    {
+        DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
+        replacement = b->Record(cmd, in, s);
+    }
     const char* missingReason = continuity.keep && !in.continuityCrop ? "warp" : "backend-no-result";
     if (replacement && in.colour != f.colour)
     {
@@ -1123,7 +1177,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     {
         missingReason = "person-partition";
         ID3D12Resource* first = personPasses > 1 ? b->FirstPass() : replacement;
-        const bool continuous = lastPersonSerial == runSerial - 1 && now - lastPersonTick < 250;
+        const bool continuous = lastPersonSerial == runSerial - 1 && now - lastPersonTick < 250 && !f.reset;
         replacement = person->Record(cmd, f, first, replacement, jitteredMotion, continuous,
                                      DlssNr::Person::Worker().Latest(), personSettings);
         lastPersonSerial = runSerial;
@@ -1201,13 +1255,18 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             const float now = static_cast<float>(ms.value()), shown = neuralMsNow.load();
             neuralMsNow = shown > 0 ? shown * .9f + now * .1f : now;
             measured = std::isfinite(now);
+            if (measured)
+                DlssNr::Perf212::Gpu(ms.value());
             neuralMsLast = now;
             neuralAt = GetTickCount64();
         }
     }
     if (policy.MochizukiContinuity.value_or_default() && !afterUpscale)
         b->continuity.Finish(replacement && measured);
-    observeResult(replacement ? nullptr : missingReason);
+    if (!replacement && (!f.colour || !f.width || !f.height))
+        observeResult(Completion::Waiting, "missing-colour-or-extent");
+    else
+        observeResult(replacement ? Completion::Answer : Completion::Unavailable, missingReason);
     uint64_t missedCalls = 0;
     if (replacement && trace.Result(runSerial, missedCalls))
         LOG_INFO("NR continuity: bridge calls without replacement before first result={}", missedCalls);
@@ -1249,6 +1308,7 @@ void Restore(NVSDK_NGX_Parameter* params)
 }
 void InvalidateHistory()
 {
+    historyBreak.store(true);
     if (auto b = backend.load())
     {
         b->InvalidateHistory();
@@ -1322,6 +1382,7 @@ bool StandDownIfTripped()
     Message(standDown.c_str());
     stall.Clear();
     Config::Instance()->DlssNrEnabled.set_volatile_value(false);
+    historyBreak.store(true);
     return true;
 }
 

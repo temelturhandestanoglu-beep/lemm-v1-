@@ -173,19 +173,18 @@ void MochizukiBackend::SetStatus(const char* s)
 {
     if (!s)
         return;
-    std::string next = s;
     {
         std::lock_guard lock(statusMutex);
-        if (status == next)
+        if (status == s)
             return;
-        status = next;
+        status.assign(s);
     }
     // Surface to OptiScaler.log with progressive rate-limiting on status changes.
     static std::atomic<uint32_t> s_statusLogCount { 0 };
     const uint32_t c = s_statusLogCount.fetch_add(1, std::memory_order_relaxed) + 1;
     if (c <= 10 || (c <= 100 && (c % 20 == 0)) || (c <= 1000 && (c % 100 == 0)) || (c % 1000 == 0))
     {
-        LOG_INFO("mochizuki status: {} (status change #{})", next, c);
+        LOG_INFO("mochizuki status: {} (status change #{})", s, c);
     }
 }
 
@@ -1581,6 +1580,12 @@ std::string MochizukiBackend::Status() const
 {
     std::lock_guard lock(statusMutex);
     return status;
+}
+
+void MochizukiBackend::AppendStatus(std::string& line) const
+{
+    std::lock_guard lock(statusMutex);
+    line.append(status);
 }
 
 std::string MochizukiBackend::RuntimeStatus() const

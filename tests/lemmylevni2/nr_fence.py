@@ -30,6 +30,10 @@ source = r"""
 #include <string>
 #include <utility>
 #include <vector>
+namespace DlssNr::Perf212 {
+enum class Stage { Wait };
+struct Scope { explicit Scope(Stage) {} };
+}
 namespace Dx12Retirement {
 @DONE@
 }

@@ -29,6 +29,7 @@ struct ResidualStabilizer
 constexpr int DXGI_FORMAT_B8G8R8A8_UNORM = 2, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET = 1, D3D12_RESOURCE_FLAG_NONE = 0,
               D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS = 2, DXGI_FORMAT_R16G16_FLOAT = 3, DXGI_FORMAT_R32_FLOAT = 4;
 #define LOG_WARN(...) ((void) 0)
+#define LOG_INFO(...) ((void) 0)
 using DXGI_FORMAT = int;
 constexpr int DXGI_FORMAT_R8G8B8A8_UNORM = 1, DXGI_FORMAT_R10G10B10A2_UNORM = 10,
               DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709 = 1;
@@ -49,6 +50,8 @@ struct Desc
 {
     unsigned Width = 1920, Height = 1080;
     int Format = 1, Flags = 0;
+    struct { unsigned Count = 1; } SampleDesc;
+    unsigned MipLevels = 1, DepthOrArraySize = 1;
     Desc GetDesc() const { return *this; }
 };
 struct Item
@@ -70,6 +73,7 @@ struct Context
     bool stopped = false, lastFlowValid = true, stableLast = true, lastNeural = true, formatReported = false;
     int serial = 0, retiredUntil = 0, input = 1, output = 1, motion = 1, depth = 1, format = 1, foveationGrid = 0;
     unsigned width = 1920, height = 1080;
+    ResizeWatch resizeWatch {};
     std::string status;
     bool Resume() { return true; }
     bool WaitForFrame() { return true; }
@@ -77,6 +81,16 @@ struct Context
     void MeterBegin() {}
 
     int Texture(int, int) { return 1; }
+    unsigned resets = 0;
+    void ResetSize()
+    {
+        ++resets;
+        input = 0;
+        width = height = 0;
+        format = 0;
+        stableLast = false;
+        retiredUntil = serial + 2;
+    }
     void CreateGuideViews() {}
     bool frame(Desc* back, bool neural = true, bool guides = false)
     {
@@ -135,5 +149,42 @@ int main()
     printf("90000 checks: stale LastFrameModified=%d, missed return NR reset=%d, false resets for normal=%d, repeated "
            "resets=%d\n",
            stale, wrongResume, falsePositive, repeated);
+    for (int k = 0; k < 6000; ++k)
+    {
+        Context c;
+        context = &c;
+        Desc b;
+        if (k % 3 == 0) b.Width = 1280;
+        if (k % 3 == 1) b.Height = 720;
+        if (k % 3 == 2) b.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+        for (int i = 0; i < 8; ++i)
+        {
+            Desc unstable = b;
+            unstable.Height += i % 2;
+            if (c.frame(&unstable) || LastFrameModified() || c.resets) return 2;
+        }
+        for (int i = 0; i < 6; ++i)
+        {
+            Desc invalid = b;
+            if (i == 0) invalid.SampleDesc.Count = 4;
+            if (i == 1) invalid.Width = 0;
+            if (i == 2) invalid.Height = 32768;
+            if (i == 3) invalid.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            if (i == 4) invalid.DepthOrArraySize = 2;
+            if (i == 5) invalid.MipLevels = 3;
+            for (int j = 0; j < 4; ++j)
+                if (c.frame(&invalid) || LastFrameModified() || c.resets) return 7;
+        }
+        c.retiredUntil = 5;
+        for (int i = 0; i < 8; ++i)
+            if (c.frame(&b) || LastFrameModified() || c.resets) return 3;
+        c.serial = c.retiredUntil;
+        for (int i = 0; i < 2; ++i)
+            if (c.frame(&b) || LastFrameModified() || c.resets) return 4;
+        if (!c.frame(&b) || !LastFrameModified() || c.resets != 1 || c.width != b.Width ||
+            c.height != b.Height || c.format != b.Format) return 5;
+        if (!c.frame(&b) || c.resets != 1) return 6;
+    }
+    std::puts("6000 stable unannounced resize recoveries; unstable inputs and live guides protected");
     return stale + wrongResume + falsePositive + repeated ? 1 : 0;
 }

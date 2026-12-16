@@ -4,6 +4,8 @@
 #include "nr_log.hpp"
 #include "nr_build_cfg.hpp"
 #include <vulkan/vulkan.h>
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -208,27 +210,97 @@ inline bool native_shell(const std::string& name) {
 // An imported binary kept between runs: the captured template's compile is the slow part of a build
 // (the driver compiles the native template only to get its container). File: "NRAC", version 1, the key
 // size and key, the data size and data, fnv64 of the data. A file that does not check out is ignored.
-inline bool load_cached(const std::string& file,VkPipelineBinaryKeyKHR& key,pal::Bytes& blob) {
-    std::ifstream in(nr::u8::path(file),std::ios::binary);if(!in)return false;
-    char magic[4];uint32_t version=0,key_size=0;uint64_t size=0,check=0;
-    in.read(magic,4);in.read(reinterpret_cast<char*>(&version),4);in.read(reinterpret_cast<char*>(&key_size),4);
-    if(!in || std::memcmp(magic,"NRAC",4)!=0 || version!=1 || !key_size || key_size>VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR)return false;
-    key.keySize=key_size;in.read(reinterpret_cast<char*>(key.key),VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR);
-    in.read(reinterpret_cast<char*>(&size),8);if(!in || !size || size>64*1024*1024)return false;
-    blob.resize(size);in.read(reinterpret_cast<char*>(blob.data()),std::streamsize(size));in.read(reinterpret_cast<char*>(&check),8);
-    return bool(in) && check==pal::hash(blob.data(),blob.size());
-}
-inline void save_cached(const std::string& file,const VkPipelineBinaryKeyKHR& key,const pal::Bytes& blob) {
-    const std::string tmp=file+".tmp";
+// Lemmylevni 2.1.12: local cache changes. Keep the upstream NRAC v1 format and cache identities.
+struct CacheWork
+{
+    uint32_t hits = 0, misses = 0, invalid = 0, rejected = 0, rebuilt = 0, saved = 0, writeFailed = 0;
+    uint64_t hitBytes = 0;
+};
+inline thread_local CacheWork* cacheWork = nullptr;
+
+// The original import key derivation, shared by fresh builds and validation of ACO cache hits.
+inline void import_key(VkPipelineBinaryKeyKHR& key, uint64_t digest, uint64_t spv)
+{
+    uint64_t h = digest ^ spv ^ 0x4e5250414c303031ull;
+    for (uint32_t i = 0; i < key.keySize; ++i)
     {
-        std::ofstream out(nr::u8::path(tmp),std::ios::binary|std::ios::trunc);if(!out)return;
-        const uint32_t version=1,key_size=key.keySize;const uint64_t size=blob.size(),check=pal::hash(blob.data(),blob.size());
-        out.write("NRAC",4);out.write(reinterpret_cast<const char*>(&version),4);out.write(reinterpret_cast<const char*>(&key_size),4);
-        out.write(reinterpret_cast<const char*>(key.key),VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR);
-        out.write(reinterpret_cast<const char*>(&size),8);out.write(reinterpret_cast<const char*>(blob.data()),std::streamsize(size));
-        out.write(reinterpret_cast<const char*>(&check),8);if(!out)return;
+        h ^= i + 1;
+        h *= 1099511628211ull;
+        key.key[i] = uint8_t(h >> (8 * (i % 8)));
     }
-    nr::u8::remove(file);nr::u8::rename(tmp,file);
+}
+
+inline bool load_cached(const std::string& file, VkPipelineBinaryKeyKHR& key, pal::Bytes& blob,
+                        const uint64_t* spv = nullptr, bool* opened = nullptr)
+{
+    std::ifstream in(nr::u8::path(file), std::ios::binary | std::ios::ate);
+    if (!in)
+        return false;
+    if (opened)
+        *opened = true;
+    const std::streamoff length = in.tellg();
+    constexpr std::streamoff overhead = 12 + VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR + 8 + 8;
+    if (length <= overhead || length > overhead + 64 * 1024 * 1024)
+        return false;
+    in.seekg(0);
+    char magic[4];
+    uint32_t version = 0, keySize = 0;
+    uint64_t size = 0, check = 0;
+    in.read(magic, 4);
+    in.read(reinterpret_cast<char*>(&version), 4);
+    in.read(reinterpret_cast<char*>(&keySize), 4);
+    if (!in || std::memcmp(magic, "NRAC", 4) != 0 || version != 1 || !keySize ||
+        keySize > VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR)
+        return false;
+    key.keySize = keySize;
+    in.read(reinterpret_cast<char*>(key.key), VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR);
+    in.read(reinterpret_cast<char*>(&size), 8);
+    if (!in || size != uint64_t(length - overhead))
+        return false;
+    blob.resize(size_t(size));
+    in.read(reinterpret_cast<char*>(blob.data()), std::streamsize(size));
+    in.read(reinterpret_cast<char*>(&check), 8);
+    if (!in || check != pal::hash(blob.data(), blob.size()))
+        return false;
+    if (spv)
+    {
+        auto expected = key;
+        import_key(expected, check, *spv);
+        if (std::memcmp(expected.key, key.key, keySize) != 0)
+            return false;
+    }
+    return true;
+}
+
+inline bool save_cached(const std::string& file, const VkPipelineBinaryKeyKHR& key, const pal::Bytes& blob,
+                        const uint64_t* digest = nullptr) noexcept
+{
+    // Close and atomically replace. A concurrent writer or a full drive must not lose a working cache.
+    try
+    {
+        if (!key.keySize || key.keySize > VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR || blob.empty() ||
+            blob.size() > 64 * 1024 * 1024)
+            return false;
+        static std::atomic<uint32_t> serial { 0 };
+        const auto tick = std::chrono::steady_clock::now().time_since_epoch().count();
+        const auto tmp = file + "." + std::to_string(tick) + "." + std::to_string(++serial) + ".tmp";
+        FILE* out = nr::u8::fopen(tmp, "wbx");
+        if (!out)
+            return false;
+        const uint32_t version = 1, keySize = key.keySize;
+        const uint64_t size = blob.size(), check = digest ? *digest : pal::hash(blob.data(), blob.size());
+        auto write = [out](const void* data, size_t n) { return std::fwrite(data, 1, n, out) == n; };
+        const bool whole = write("NRAC", 4) && write(&version, 4) && write(&keySize, 4) &&
+                           write(key.key, VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR) && write(&size, 8) &&
+                           write(blob.data(), blob.size()) && write(&check, 8);
+        if (std::fclose(out) == 0 && whole && nr::u8::rename(tmp, file) == 0)
+            return true;
+        nr::u8::remove(tmp);
+    }
+    catch (...)
+    {
+    }
+    return false;
 }
 inline VkPipeline import_pipeline(Functions& f,VkDevice device,const VkComputePipelineCreateInfo& ci,
                                   const VkPipelineBinaryKeyKHR& key_in,const pal::Bytes& blob) {
@@ -352,15 +424,52 @@ inline DeviceCode device_code(Functions& f,VkDevice device,const VkComputePipeli
              dc.mach,flags,dc.push_base,limit?"":" (assumed)");
     std::lock_guard<std::mutex> l(devices_mutex);return device_codes.emplace(device,dc).first->second;
 }
+// Lemmylevni 2.1.12: an imported pipeline explicitly clears stage.module. Probe the validated
+// disk cache before allocating, hashing and creating a template module that only a miss needs.
+inline bool try_cached(Functions& f, VkDevice device, const VkComputePipelineCreateInfo& ci, const std::string& file,
+                       uint64_t spv, uint32_t keySize, VkPipeline* out)
+{
+    VkPipelineBinaryKeyKHR key { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+    pal::Bytes blob;
+    bool opened = false;
+    if (!load_cached(file, key, blob, &spv, &opened) || (keySize && key.keySize != keySize))
+    {
+        if (cacheWork)
+            ++(opened ? cacheWork->invalid : cacheWork->misses);
+        return false;
+    }
+    try
+    {
+        *out = import_pipeline(f, device, ci, key, blob);
+        if (cacheWork)
+        {
+            ++cacheWork->hits;
+            cacheWork->hitBytes += blob.size();
+        }
+        return true;
+    }
+    catch (const VkFailure& e)
+    {
+        // A bad cache entry can be rebuilt. Preserve device loss and OOM for the session's recovery path.
+        if (e.result == VK_ERROR_OUT_OF_HOST_MEMORY || e.result == VK_ERROR_OUT_OF_DEVICE_MEMORY ||
+            e.result == VK_ERROR_DEVICE_LOST)
+            throw;
+    }
+    catch (const std::bad_alloc&)
+    {
+        throw;
+    }
+    catch (const std::exception&)
+    {
+    }
+    if (cacheWork)
+        ++cacheWork->rejected;
+    return false;
+}
+
 inline VkPipeline create(VkDevice device,const VkComputePipelineCreateInfo& ci,const pal::Record& record,uint32_t push_bytes,
                          std::array<uint32_t,3> workgroup,const std::string& cache_file={}) {
     Functions f(device);
-    if(!cache_file.empty()) {
-        VkPipelineBinaryKeyKHR key{VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR};pal::Bytes blob;
-        if(load_cached(cache_file,key,blob)) {
-            try{return import_pipeline(f,device,ci,key,blob);}catch(const std::exception&){}   // made again below
-        }
-    }
     const bool trace=std::getenv("NR_ACO_DUMP")!=nullptr;
     auto step=[&](const char* s){if(trace){std::fprintf(stderr,"ACO %s: %s\n",keyname(record.spv_hash).c_str(),s);std::fflush(stderr);}};
     // The caller's pNext chain is retained. Flags2 and binary input are owned here.
@@ -387,12 +496,20 @@ inline VkPipeline create(VkDevice device,const VkComputePipelineCreateInfo& ci,c
     }
     // Domain-separate the imported key and include the complete transformed data.
     pal::require(key.keySize && key.keySize<=VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR,"driver binary key size");
-    uint64_t h=pal::hash(blob.data(),blob.size())^record.spv_hash^0x4e5250414c303031ull;
-    for(uint32_t i=0;i<key.keySize;++i) {h^=i+1;h*=1099511628211ull;key.key[i]=uint8_t(h>>(8*(i%8)));}
+    const uint64_t digest = pal::hash(blob.data(), blob.size()); // use the same digest for NRAC and the key
+    import_key(key, digest, record.spv_hash);
     step("import binary");
-    VkPipeline pipeline=import_pipeline(f,device,ci,key,blob);
+    VkPipeline pipeline = import_pipeline(f, device, ci, key, blob);
     step("pipeline created");
-    if(!cache_file.empty())save_cached(cache_file,key,blob);
+    if (!cache_file.empty())
+    {
+        const bool saved = save_cached(cache_file, key, blob, &digest);
+        if (cacheWork)
+        {
+            ++cacheWork->rebuilt;
+            ++(saved ? cacheWork->saved : cacheWork->writeFailed);
+        }
+    }
     return pipeline;
 }
 // The FP16 networks' bundles (MochizukiNrRuntime.cpp): dlssnr-amd/aco-gfx11 (RDNA3, ACO's gfx11 code) and
@@ -488,39 +605,67 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
         auto name=path.substr(path.find_last_of("/\\")+1);
         auto shell=pal::load(shell_path);
         pal::require(shell.size()%4==0,"invalid shell SPIR-V size");
-        std::vector<uint32_t> words(shell.size()/4);std::memcpy(words.data(),shell.data(),shell.size());
-        VkShaderModuleCreateInfo sm{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};sm.codeSize=shell.size();sm.pCode=words.data();
-        VkShaderModule module{};check(vkCreateShaderModule(device,&sm,nullptr,&module),"create shell module");
-        auto shell_ci=ci;shell_ci.stage.module=module;
-        try{
-            if(native_shell(name)) {
-                std::fprintf(stderr,"ACO diagnostic native shell: %s\n",name.c_str());
-                check(vkCreateComputePipelines(device,cache,1,&shell_ci,nullptr,out),"create native shell pipeline");
-            } else {
-                // The cached import is valid for this record, this template, these push/workgroup values,
-                // this GPU + driver, this build (the splice that made it: a plugin replaced by hand keeps
-                // the folder's aco-cache\ of an older build) and this device's user-data layout (a device with
-                // VK_EXT_vertex_input_dynamic_state puts the push constants one entry later).
-                std::string cache_file;
-                const std::string cache=cache_dir();
-                if(!cache.empty()) {
-                    Functions f(device);
-                    const uint32_t push_base=device_code(f,device,shell_ci,push_bytes).push_base;
+        const bool native = native_shell(name);
+        std::string cache_file;
+        if (!native)
+        {
+            // Preserve upstream keying by record, template, GPU and driver identity, push constants,
+            // workgroup, splice build and the device-specific user-data layout. device_code uses
+            // independent probe modules and import_pipeline clears the original module.
+            const std::string folder = cache_dir();
+            if (!folder.empty())
+            {
+                Functions f(device);
+                const auto dc = device_code(f, device, ci, push_bytes);
 #ifdef NR_BUILD_STAMP
-                    static const char build[]=NR_BUILD_STAMP;
+                static const char build[] = NR_BUILD_STAMP;
 #else
-                    static const char build[]="unstamped";
+                static const char build[] = "unstamped";
 #endif
-                    uint64_t k[7]={pal::hash(record_bytes.data(),record_bytes.size()),pal::hash(shell.data(),shell.size()),
-                                   identity(),push_bytes,(uint64_t(workgroup[0])<<32)|workgroup[1],workgroup[2],
-                                   pal::hash(build,sizeof build-1)^(uint64_t(push_base-1)<<56)};
-                    char b[40];std::snprintf(b,sizeof b,"%016llx.nrb",static_cast<unsigned long long>(pal::hash(k,sizeof k)));
-                    cache_file=cache+"/"+b;
-                }
-                *out=create(device,shell_ci,record,push_bytes,workgroup,cache_file);
+                uint64_t k[7] = { pal::hash(record_bytes.data(), record_bytes.size()),
+                                  pal::hash(shell.data(), shell.size()),
+                                  identity(),
+                                  push_bytes,
+                                  (uint64_t(workgroup[0]) << 32) | workgroup[1],
+                                  workgroup[2],
+                                  pal::hash(build, sizeof build - 1) ^ (uint64_t(dc.push_base - 1) << 56) };
+                char b[40];
+                std::snprintf(b, sizeof b, "%016llx.nrb", static_cast<unsigned long long>(pal::hash(k, sizeof k)));
+                cache_file = folder + "/" + b;
+                // The probe supplies the size for synthesized gfx10.3 keys only. Captured keys
+                // have the size returned for that specific pipeline by the driver.
+                const uint32_t keySize = pal::is_gfx103(record.mach) ? dc.key_size : 0;
+                if (try_cached(f, device, ci, cache_file, record.spv_hash, keySize, out))
+                    return VK_SUCCESS;
             }
-        }catch(...){vkDestroyShaderModule(device,module,nullptr);throw;}
-        vkDestroyShaderModule(device,module,nullptr);return VK_SUCCESS;
+        }
+        std::vector<uint32_t> words(shell.size() / 4);
+        std::memcpy(words.data(), shell.data(), shell.size());
+        VkShaderModuleCreateInfo sm { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
+        sm.codeSize = shell.size();
+        sm.pCode = words.data();
+        VkShaderModule module {};
+        check(vkCreateShaderModule(device, &sm, nullptr, &module), "create shell module");
+        auto shell_ci = ci;
+        shell_ci.stage.module = module;
+        try
+        {
+            if (native)
+            {
+                std::fprintf(stderr, "ACO diagnostic native shell: %s\n", name.c_str());
+                check(vkCreateComputePipelines(device, cache, 1, &shell_ci, nullptr, out),
+                      "create native shell pipeline");
+            }
+            else
+                *out = create(device, shell_ci, record, push_bytes, workgroup, cache_file);
+        }
+        catch (...)
+        {
+            vkDestroyShaderModule(device, module, nullptr);
+            throw;
+        }
+        vkDestroyShaderModule(device, module, nullptr);
+        return VK_SUCCESS;
     }
     pal::require(!gfx11_bundle(dir),"no gfx11 template (shaders-rdna3) for this kernel");
     nr::logf("[nr] ACO network: no template for %s; the driver compiles its own SPIR-V for the container",

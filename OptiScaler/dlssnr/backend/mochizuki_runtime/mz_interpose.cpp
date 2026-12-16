@@ -280,12 +280,40 @@ bool ReadAll(const std::wstring& path, std::vector<char>& out)
     return ok;
 }
 
-uint64_t FileBytes(const std::wstring& path)
+// Lemmylevni 2.1.12: native driver caches are opaque. Validate the Vulkan v1 header before
+// both the prewarm and core paths. Header-only files have no compiled work to reuse.
+bool UsableCache(const void* bytes, size_t length, const VkPhysicalDeviceProperties& gpu)
+{
+    VkPipelineCacheHeaderVersionOne h {};
+    if (!bytes || length <= sizeof h)
+        return false;
+    std::memcpy(&h, bytes, sizeof h); // the core's input need not be aligned
+    return h.headerSize == sizeof h && h.headerVersion == VK_PIPELINE_CACHE_HEADER_VERSION_ONE &&
+           h.vendorID == gpu.vendorID && h.deviceID == gpu.deviceID &&
+           !std::memcmp(h.pipelineCacheUUID, gpu.pipelineCacheUUID, VK_UUID_SIZE);
+}
+
+// The same byte count can describe a different cache. Bound comparison scratch space.
+bool CacheMatchesFile(const std::wstring& path, const char* data, size_t bytes)
 {
     WIN32_FILE_ATTRIBUTE_DATA a {};
-    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a))
-        return UINT64_MAX;
-    return (uint64_t(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a) ||
+        ((uint64_t(a.nFileSizeHigh) << 32) | a.nFileSizeLow) != bytes)
+        return false;
+    FILE* file = _wfopen(path.c_str(), L"rb");
+    if (!file)
+        return false;
+    char block[16384];
+    size_t offset = 0;
+    while (offset < bytes)
+    {
+        const size_t n = std::min(sizeof block, bytes - offset);
+        if (std::fread(block, 1, n, file) != n || std::memcmp(block, data + offset, n))
+            break;
+        offset += n;
+    }
+    std::fclose(file);
+    return offset == bytes;
 }
 
 // Through a temporary file and a rename that replaces the file, so that no reader, in this process or another, ever
@@ -762,6 +790,10 @@ struct mzi::Capture::State
     std::wstring data; // root\dlssnr-amd
     std::wstring variant; // Capture's: L"" or L"-rdna3"
     State* outer = nullptr;
+    VkPhysicalDeviceProperties gpu {};
+    nr::binary::CacheWork work;
+    size_t cacheInput = 0;
+    bool cacheDiscarded = false;
 
     // What the core made on this thread since the Capture opened.
     std::unordered_map<uint64_t, Module> modules;
@@ -823,6 +855,10 @@ thread_local mzi::Capture::State* t_capture = nullptr;
 // Each Record* runs in an mzi_* call from the core: nothing may escape it.
 template <class F> void Record(F&& record) noexcept
 {
+    // ACO imports never publish a native manifest. Keep recording for crash diagnostics and
+    // FP16 check imports, which really do need the module/layout map.
+    if (t_capture->binaries && !t_capture->verbose && t_capture->binaryDir.empty())
+        return;
     try
     {
         record(*t_capture);
@@ -1039,6 +1075,19 @@ extern "C" VKAPI_ATTR VkResult VKAPI_CALL mzi_vkCreatePipelineCache(VkDevice dev
                                                                     const VkAllocationCallbacks* pAllocator,
                                                                     VkPipelineCache* pPipelineCache)
 {
+    VkPipelineCacheCreateInfo clean {};
+    if (t_capture && device == t_capture->device && pCreateInfo && pCreateInfo->initialDataSize)
+    {
+        if (!UsableCache(pCreateInfo->pInitialData, pCreateInfo->initialDataSize, t_capture->gpu))
+        {
+            clean = *pCreateInfo;
+            clean.initialDataSize = 0;
+            clean.pInitialData = nullptr;
+            pCreateInfo = &clean;
+            t_capture->cacheDiscarded = true;
+        }
+        t_capture->cacheInput = pCreateInfo->initialDataSize;
+    }
     const VkResult r = vkCreatePipelineCache(device, pCreateInfo, pAllocator, pPipelineCache);
     if (r == VK_SUCCESS && t_capture && device == t_capture->device)
         t_capture->cache = *pPipelineCache;
@@ -1083,8 +1132,10 @@ Capture::Capture(VkDevice device, VkPhysicalDevice physical, const std::wstring&
                 }
             }
         }
+        vkGetPhysicalDeviceProperties(physical, &state->gpu);
         state->outer = t_capture;
         t_capture = state.get();
+        nr::binary::cacheWork = &state->work;
     }
     catch (...)
     {
@@ -1095,7 +1146,10 @@ Capture::Capture(VkDevice device, VkPhysicalDevice physical, const std::wstring&
 Capture::~Capture()
 {
     if (state && t_capture == state.get())
+    {
         t_capture = state->outer;
+        nr::binary::cacheWork = t_capture ? &t_capture->work : nullptr;
+    }
 }
 
 void Capture::Prewarm(const std::atomic<bool>* stop) noexcept
@@ -1126,10 +1180,16 @@ void Capture::Finish() noexcept
 {
     if (!state)
         return;
+    const auto& work = state->work;
     if (state->created)
-        nr::logf("[mochizuki] the core made %u pipelines (%zu distinct) in %.2f s%s", state->created,
-                 state->pipelines.size(), state->createSeconds,
-                 state->imported ? (", " + std::to_string(state->imported) + " of them from the pipeline check's machine code").c_str() : "");
+    {
+        nr::logf("[mochizuki] the core made %u pipelines in %.2f s (manifest entries %zu, check imports %u)",
+                 state->created, state->createSeconds, state->pipelines.size(), state->imported);
+        nr::logf("[mochizuki] NR cache: ACO hits=%u miss=%u invalid=%u rejected=%u rebuilt=%u saved=%u "
+                 "write_failed=%u hit_bytes=%llu; native_input_bytes=%zu native_discarded=%u",
+                 work.hits, work.misses, work.invalid, work.rejected, work.rebuilt, work.saved, work.writeFailed,
+                 static_cast<unsigned long long>(work.hitBytes), state->cacheInput, unsigned(state->cacheDiscarded));
+    }
     try
     {
         state->SaveCache();
@@ -1189,6 +1249,11 @@ void Capture::State::Prewarm(const std::atomic<bool>* stop)
             else
                 jobs.push_back({ &p, &code.at(path), &path });
         }
+    if (jobs.empty())
+    {
+        nr::logf("[mochizuki] prewarm: no native jobs, %u binaries from the pipeline check", taken);
+        return;
+    }
     std::stable_sort(jobs.begin(), jobs.end(),
                      [](const Job& a, const Job& b) { return a.pipeline->module.bytes > b.pipeline->module.bytes; });
     // Allocated before the cache is made, so that nothing between its creation and its destruction throws.
@@ -1204,14 +1269,19 @@ void Capture::State::Prewarm(const std::atomic<bool>* stop)
     // Into a cache loaded from pipeline.cache, so that what it holds already is found rather than compiled again.
     const std::wstring cachePath = CachePath();
     std::vector<char> initial;
-    if (!ReadAll(cachePath, initial) || initial.size() < 32)
+    if (ReadAll(cachePath, initial) && !UsableCache(initial.data(), initial.size(), gpu))
+    {
+        cacheDiscarded = !initial.empty();
         initial.clear();
+    }
     VkPipelineCacheCreateInfo ci { VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
     ci.initialDataSize = initial.size();
     ci.pInitialData = initial.empty() ? nullptr : initial.data();
     VkPipelineCache cache {};
     if (vkCreatePipelineCache(device, &ci, nullptr, &cache) != VK_SUCCESS)
     {
+        initial.clear();
+        cacheDiscarded = true;
         ci.initialDataSize = 0;
         ci.pInitialData = nullptr;
         if (vkCreatePipelineCache(device, &ci, nullptr, &cache) != VK_SUCCESS)
@@ -1355,19 +1425,25 @@ void Capture::State::Prewarm(const std::atomic<bool>* stop)
 
     size_t bytes = 0;
     bool written = false;
-    if (made && vkGetPipelineCacheData(device, cache, &bytes, nullptr) == VK_SUCCESS && bytes &&
-        bytes != initial.size())
+    if (made && vkGetPipelineCacheData(device, cache, &bytes, nullptr) == VK_SUCCESS &&
+        bytes > sizeof(VkPipelineCacheHeaderVersionOne))
     {
         try
         {
             std::vector<char> blob(bytes);
-            written = vkGetPipelineCacheData(device, cache, &bytes, blob.data()) == VK_SUCCESS &&
-                      WriteReplace(cachePath, blob.data(), bytes);
+            if (vkGetPipelineCacheData(device, cache, &bytes, blob.data()) == VK_SUCCESS &&
+                UsableCache(blob.data(), bytes, gpu))
+            {
+                if (bytes != initial.size() || std::memcmp(blob.data(), initial.data(), bytes))
+                    written = WriteReplace(cachePath, blob.data(), bytes);
+                else
+                    bytes = 0; // already on disk
+            }
         }
         catch (...)
         {
         }
-        if (!written)
+        if (!written && bytes)
             nr::logf("[mochizuki] prewarm: pipeline.cache could not be written");
     }
     vkDestroyPipelineCache(device, cache, nullptr);
@@ -1395,15 +1471,22 @@ void Capture::State::SaveCache()
         return;
     const std::wstring path = CachePath();
     size_t bytes = 0;
-    if (vkGetPipelineCacheData(device, cache, &bytes, nullptr) != VK_SUCCESS || !bytes || bytes == FileBytes(path))
+    if (vkGetPipelineCacheData(device, cache, &bytes, nullptr) != VK_SUCCESS ||
+        bytes <= sizeof(VkPipelineCacheHeaderVersionOne))
         return;
     std::vector<char> blob(bytes);
     if (vkGetPipelineCacheData(device, cache, &bytes, blob.data()) == VK_SUCCESS &&
-        WriteReplace(path, blob.data(), bytes))
-        nr::logf("[mochizuki] pipeline.cache written after the adapter and temporal pipelines (%.1f MB)",
-                 double(bytes) / 1e6);
-    else
-        nr::logf("[mochizuki] pipeline.cache could not be written after the adapter and temporal pipelines");
+        UsableCache(blob.data(), bytes, gpu))
+    {
+        if (CacheMatchesFile(path, blob.data(), bytes))
+            return;
+        if (WriteReplace(path, blob.data(), bytes))
+        {
+            nr::logf("[mochizuki] pipeline.cache written after the adapter and temporal pipelines (%zu bytes)", bytes);
+            return;
+        }
+    }
+    nr::logf("[mochizuki] pipeline.cache could not be written after the adapter and temporal pipelines");
 }
 
 void Capture::State::WriteManifest()

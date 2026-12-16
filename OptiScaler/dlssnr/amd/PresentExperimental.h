@@ -1,5 +1,9 @@
 #pragma once
 #include "AmdBridge.h"
+#include <dlssnr/Performance212.h>
+#ifndef LEMMY_GUARD_DXBC
+#include "PresentShaders212.h"
+#endif
 #include <upscalers/Dx12Retirement.h>
 #include <misc/DeferredRelease.h>
 #include "../backend/MochizukiBackend.h"
@@ -78,6 +82,24 @@ inline bool SdrBackBuffer(DXGI_FORMAT f)
     return f == DXGI_FORMAT_R10G10B10A2_UNORM &&
            State::Instance().outputColorSpace.dxgiColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
 }
+// A resize notification is not guaranteed for resource-based interop. Ignore temporary targets.
+// Wait for three matching observations, a completed frame and free guide retirement slots.
+struct ResizeWatch
+{
+    UINT width = 0, height = 0, observations = 0;
+    DXGI_FORMAT format {};
+    bool Confirm(UINT w, UINT h, DXGI_FORMAT f)
+    {
+        if (width != w || height != h || format != f)
+        {
+            width = w;
+            height = h;
+            format = f;
+            observations = 0;
+        }
+        return ++observations == 3;
+    }
+};
 inline const char* UnsupportedNote(DXGI_FORMAT f)
 {
     return f == DXGI_FORMAT_R10G10B10A2_UNORM ? "10-bit in an HDR colour space" : "not RGBA8, BGRA8 or 10-bit SDR";
@@ -105,6 +127,14 @@ struct Context
     // Guides frame generation may still hold from before a resize, kept until two frames after it.
     ComPtr<ID3D12Resource> retired[2];
     UINT64 retiredUntil = 0;
+    struct
+    {
+        bool seen = false;
+        UINT64 missing = 0, since = 0;
+    } presentGaps;
+    UINT64 reportedGap = 0;
+    bool announcedGap = false;
+    ResizeWatch resizeWatch {};
     bool formatReported = false;
     // The D3D11 routes let the GPU run a frame's NR while the game prepares the next one; the runtime then skips a
     // frame it has no free slot for. Otherwise every frame waits for its NR before Present.
@@ -194,6 +224,7 @@ struct Context
             return false;
         if (completed >= serial)
             return true;
+        DlssNr::Perf212::Scope wait212(DlssNr::Perf212::Stage::Wait);
         HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         if (!done)
             return false;
@@ -346,18 +377,21 @@ struct Context
         ComPtr<ID3DBlob> b, e;
         Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e));
         Check(d->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)));
-        const char* shader = "Texture2D<float4> src:register(t0); RWTexture2D<float4> dst:register(u0); cbuffer "
-                             "C:register(b0){uint w,h;} [numthreads(8,8,1)] void main(uint3 "
-                             "p:SV_DispatchThreadID){if(p.x<w&&p.y<h)dst[p.xy]=src.Load(int3(p.xy,0));}";
-        Check(D3DCompile(shader, strlen(shader), "Final-image compose", nullptr, nullptr, "main", "cs_5_0", 0, 0, &b,
-                         &e));
         D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
         pd.pRootSignature = root.Get();
+#ifdef LEMMY_GUARD_DXBC
+        pd.CS = { LemmyGuardDxbc::PresentCompose, sizeof(LemmyGuardDxbc::PresentCompose) };
+#else
+        const auto& shader = LemmyPresentSource::PresentCompose;
+        Check(D3DCompile(shader, strlen(shader), "Final-image compose", nullptr, nullptr, "main", "cs_5_0", 0, 0, &b,
+                         &e));
         pd.CS = { b->GetBufferPointer(), b->GetBufferSize() };
+#endif
         Check(d->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)));
     }
     ComPtr<ID3D12Resource> Texture(DXGI_FORMAT f, D3D12_RESOURCE_FLAGS flags, UINT w = 0, UINT h = 0)
     {
+        DlssNr::Perf212::Scope allocate212(DlssNr::Perf212::Stage::Allocate);
         D3D12_HEAP_PROPERTIES hp {};
         hp.Type = D3D12_HEAP_TYPE_DEFAULT;
         D3D12_RESOURCE_DESC r {};
@@ -478,32 +512,20 @@ struct Context
             // motion made last is given again, else frame generation cross-fades two positions of every edge.
             // held is packed half2 in R32_UINT: the d3dcompiler_47 some games ship (Rise of the Tomb Raider) refuses
             // a typed UAV load of anything else.
-            const char* shader = R"(Texture2D<int2> src:register(t0); Texture2D<float> depth:register(t1);
-                RWTexture2D<float2> dst:register(u0); Texture2D<uint> scd:register(t2);
-                RWTexture2D<uint> held:register(u1); cbuffer C:register(b0){uint w,h,useDepth,hold;}
-                [numthreads(8,8,1)] void main(uint3 p:SV_DispatchThreadID){
-                if(p.x>=w||p.y>=h)return; float2 q=(float2(p.xy)+0.5)/8.0-0.5;
-                int2 a=int2(floor(q)); float2 t=frac(q); uint sw,sh; src.GetDimensions(sw,sh);
-                float zp=useDepth!=0?depth.Load(int3(p.xy,0)):0; float2 v=0; float sum=0;
-                [unroll] for(int i=0;i<4;i++){int2 o=int2(i&1,i>>1);
-                int2 b=clamp(a+o,int2(0,0),int2(sw-1,sh-1));
-                float k=(o.x?t.x:1-t.x)*(o.y?t.y:1-t.y);
-                if(useDepth!=0){int2 z=clamp(b*8+4,int2(0,0),int2(w-1,h-1));
-                float zb=depth.Load(int3(z,0)); float r=abs(zp-zb)/max(max(zp,zb),1e-6)/0.1;
-                k*=1.0/(1.0+r*r)+1e-3;}
-                v+=k*float2(src.Load(int3(b,0)));sum+=k;}
-                uint hv=held[p.xy];
-                float2 m=hold!=0&&(scd.Load(int3(1,0,0))&1)!=0?f16tof32(uint2(hv,hv>>16)):v/max(sum,1e-9);
-                dst[p.xy]=m;held[p.xy]=f32tof16(m.x)|(f32tof16(m.y)<<16);})";
+            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+            pd.pRootSignature = flowRoot.Get();
+#ifdef LEMMY_GUARD_DXBC
+            pd.CS = { LemmyGuardDxbc::PresentDensify, sizeof(LemmyGuardDxbc::PresentDensify) };
+#else
+            const auto& shader = LemmyPresentSource::PresentDensify;
             ComPtr<ID3DBlob> b, e;
             const auto compiled = D3DCompile(shader, strlen(shader), "Optical Flow densify", nullptr, nullptr, "main",
                                              "cs_5_0", 0, 0, &b, &e);
             if (FAILED(compiled) && e)
                 LOG_WARN("NR without upscaling: {}", (const char*) e->GetBufferPointer());
             Check(compiled);
-            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
-            pd.pRootSignature = flowRoot.Get();
             pd.CS = { b->GetBufferPointer(), b->GetBufferSize() };
+#endif
             Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&flowDensify)));
             CreateFlowViews();
             return true;
@@ -790,6 +812,7 @@ struct Context
                AmdPreSr::Settings settings, ID3D12Resource* realDepth = nullptr, bool neural = true,
                bool guides = false, bool terminal = false)
     {
+        DlssNr::Perf212::Scope frame212(neural ? DlssNr::Perf212::Stage::Present : DlssNr::Perf212::Stage::Count);
         if (stopped && !Resume())
             return false;
         lastFlowValid = false;
@@ -805,6 +828,7 @@ struct Context
         // Frame generation's guides are still made from this frame.
         if (neural && DlssNr::AmdBridge::StandDownIfTripped())
         {
+            resizeWatch = {};
             status = "NR without upscaling: " + DlssNr::AmdBridge::StandDownNote();
             if (!guides)
             {
@@ -833,6 +857,7 @@ struct Context
         // Every frame: a game can switch the same backbuffer to HDR10 in its settings.
         if (!SdrBackBuffer(desc.Format))
         {
+            resizeWatch = {};
             if (!formatReported)
                 LOG_WARN("NR without upscaling: backbuffer format {} is {}; no NR and no XeFG guides",
                          (UINT) desc.Format, UnsupportedNote(desc.Format));
@@ -841,14 +866,28 @@ struct Context
             status = "NR without upscaling: unsupported backbuffer format";
             return skipped();
         }
+        const bool different = input && (desc.Width != width || desc.Height != height || desc.Format != format);
+        const bool drawable =
+            desc.Width && desc.Height && desc.Width <= 16384 && desc.Height <= 16384 && desc.SampleDesc.Count == 1 &&
+            desc.MipLevels == 1 && desc.DepthOrArraySize == 1 &&
+            (desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM || (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET));
+        if (!drawable || !different || serial < retiredUntil)
+            resizeWatch = {};
+        if (!drawable)
+        {
+            koruma->Idle();
+            status = "NR without upscaling: incompatible output surface";
+            return skipped();
+        }
+        if (different && serial >= retiredUntil && resizeWatch.Confirm(UINT(desc.Width), desc.Height, desc.Format))
+        {
+            LOG_INFO("NR Present: stable output changed from {}x{} to {}x{} without resize notification", width, height,
+                     desc.Width, desc.Height);
+            ResetSize();
+            resizeWatch = {};
+        }
         if (!input)
         {
-            if (desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM && !(desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
-            {
-                koruma->Idle();
-                status = "NR without upscaling: BGRA backbuffer cannot be a render target";
-                return skipped();
-            }
             width = (UINT) desc.Width;
             height = desc.Height;
             format = desc.Format;
@@ -973,10 +1012,12 @@ struct Context
             in.frameReuseEligible = flowValid && !foveated;
             in.terminalImage = terminal && in.frameReuseEligible &&
                                Config::Instance()->MochizukiStabilizerStrength.value_or_default() <= 0.f;
+            DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
             if (takeoverPending.load(std::memory_order_relaxed))
                 takeoverPending = false;
             holdsNetwork = true;
             result = mochizuki->Record(cmd.Get(), in, settings);
+            record212.Stop();
             if (result)
             {
                 if (!cmd2)
@@ -997,6 +1038,36 @@ struct Context
             }
         }
         const bool modified = result != nullptr;
+        // A cold start is not an outage. Never use this observation to bypass a GPU or backend veto.
+        if (!record)
+        {
+            presentGaps = {};
+            announcedGap = false;
+        }
+        else
+        {
+            const auto now = GetTickCount64();
+            if (modified)
+            {
+                if (announcedGap)
+                    LOG_INFO("NR Present: output resumed after {} missing calls, {} ms", presentGaps.missing,
+                             now - presentGaps.since);
+                presentGaps = { true, 0, 0 };
+                announcedGap = false;
+            }
+            else if (presentGaps.seen)
+            {
+                if (++presentGaps.missing == 1)
+                    presentGaps.since = now;
+                if (presentGaps.missing >= 3 && !announcedGap && (!reportedGap || now - reportedGap >= 5000))
+                {
+                    announcedGap = true;
+                    reportedGap = now;
+                    LOG_INFO("NR Present: no output for {} calls, {}x{}, {}", presentGaps.missing, width, height,
+                             mochizuki->Status());
+                }
+            }
+        }
         uint64_t missedCalls = 0;
         if (modified && gridTrace.Result(gridSerial, missedCalls))
             LOG_INFO("NR Present: grid change, calls without result={}", missedCalls);
@@ -1139,7 +1210,10 @@ struct Context
             neuralTimer->End(cmd.Get());
             // A refused record puts nothing between the timestamps: that frame ran no model.
             if (auto ms = neuralTimer->ReadGpuTime(queue.Get()); ms.has_value() && ms.value() > .1)
+            {
+                DlssNr::Perf212::Gpu(ms.value());
                 DlssNr::AmdBridge::ReportNeuralMs(static_cast<float>(ms.value()));
+            }
         }
         const auto dumpDir = OpenFG::DumpFolder();
         if (!dumpDir.empty())
@@ -1161,17 +1235,25 @@ struct Context
             DumpWrite(dumpDir);
         if (!pipelined)
             ReleaseBackBuffer();
+        // Reuse the status string capacity. Preserve every transition and keep statusMutex local to the append.
         if (!stopped)
-            status = std::string("NR without upscaling (") +
-                     (usedF5       ? (flowValid ? "F5 motion" : "F5 warming up")
-                      : flowValid  ? "FidelityFX Optical Flow"
-                      : flowFailed ? "synthetic guides; Optical Flow unavailable"
-                                   : "Optical Flow warming up") +
-                     (realDepth ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
-                     ", stabilized): " +
-                     (!neural     ? std::string("NR off, guides only")
-                      : mochizuki ? mochizuki->Status()
-                                  : std::string("NR runs on the game's other D3D12 device; restart the game for NR"));
+        {
+            status.assign("NR without upscaling (");
+            status.append(usedF5       ? (flowValid ? "F5 motion" : "F5 warming up")
+                          : flowValid  ? "FidelityFX Optical Flow"
+                          : flowFailed ? "synthetic guides; Optical Flow unavailable"
+                                       : "Optical Flow warming up");
+            status.append(realDepth ? ", real depth" : ", synthetic depth");
+            if (sceneCut)
+                status.append(", scene reset");
+            status.append(", stabilized): ");
+            if (!neural)
+                status.append("NR off, guides only");
+            else if (mochizuki)
+                mochizuki->AppendStatus(status);
+            else
+                status.append("NR runs on the game's other D3D12 device; restart the game for NR");
+        }
         return modified && !stopped;
     }
     ComPtr<ID3D12DescriptorHeap> composeHeap;
@@ -1204,19 +1286,22 @@ struct Context
             Check(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &errors));
             Check(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(),
                                               IID_PPV_ARGS(&graphicsRoot)));
-            const char* vs = "float4 main(uint id:SV_VertexID):SV_Position {"
-                             "float2 p=float2((id<<1)&2,id&2);return float4(p*float2(2,-2)+float2(-1,1),0,1);}";
-            const char* ps = "Texture2D<float4> src:register(t0);"
-                             "float4 main(float4 p:SV_Position):SV_Target {return src.Load(int3(p.xy,0));}";
+            D3D12_GRAPHICS_PIPELINE_STATE_DESC pso {};
+            pso.pRootSignature = graphicsRoot.Get();
+#ifdef LEMMY_GUARD_DXBC
+            pso.VS = { LemmyGuardDxbc::PresentVS, sizeof(LemmyGuardDxbc::PresentVS) };
+            pso.PS = { LemmyGuardDxbc::PresentPS, sizeof(LemmyGuardDxbc::PresentPS) };
+#else
+            const auto& vs = LemmyPresentSource::PresentVS;
+            const auto& ps = LemmyPresentSource::PresentPS;
             ComPtr<ID3DBlob> vertex, pixel;
             Check(D3DCompile(vs, strlen(vs), "Final-image VS", nullptr, nullptr, "main", "vs_5_0", 0, 0, &vertex,
                              &errors));
             Check(D3DCompile(ps, strlen(ps), "Final-image PS", nullptr, nullptr, "main", "ps_5_0", 0, 0, &pixel,
                              &errors));
-            D3D12_GRAPHICS_PIPELINE_STATE_DESC pso {};
-            pso.pRootSignature = graphicsRoot.Get();
             pso.VS = { vertex->GetBufferPointer(), vertex->GetBufferSize() };
             pso.PS = { pixel->GetBufferPointer(), pixel->GetBufferSize() };
+#endif
             pso.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
             pso.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
             pso.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
@@ -1340,7 +1425,14 @@ inline std::string shown = status;
 // thread, so they never wait for a frame's NR work.
 struct Lock
 {
-    std::lock_guard<std::mutex> work { mutex };
+    std::unique_lock<std::mutex> work;
+    static std::unique_lock<std::mutex> BeforeLock()
+    {
+        DlssNr::Perf212::Poll();
+        DlssNr::Perf212::Scope lock212(DlssNr::Perf212::Stage::Lock);
+        return std::unique_lock<std::mutex>(mutex);
+    }
+    Lock() : work(BeforeLock()) {}
     ~Lock()
     {
         std::lock_guard g(shownMutex);
@@ -1669,11 +1761,14 @@ struct Bridge11
             if (!depthDeferred)
             {
                 Check(game->CreateDeferredContext(0, &depthDeferred));
-                static constexpr char vs[] =
-                    "float4 main(uint id:SV_VertexID):SV_Position {"
-                    "float2 p=float2((id<<1)&2,id&2);return float4(p*float2(2,-2)+float2(-1,1),0,1);}";
-                static constexpr char ps[] = "Texture2D<float> z:register(t0);"
-                                             "float main(float4 p:SV_Position):SV_Target{return z.Load(int3(p.xy,0));}";
+#ifdef LEMMY_GUARD_DXBC
+                Check(game->CreateVertexShader(LemmyGuardDxbc::PresentVS, sizeof(LemmyGuardDxbc::PresentVS), nullptr,
+                                               &depthVs));
+                Check(game->CreatePixelShader(LemmyGuardDxbc::PresentDepth, sizeof(LemmyGuardDxbc::PresentDepth),
+                                              nullptr, &depthPs));
+#else
+                const auto& vs = LemmyPresentSource::PresentVS;
+                const auto& ps = LemmyPresentSource::PresentDepth;
                 ComPtr<ID3DBlob> blob, errors;
                 Check(D3DCompile(vs, sizeof(vs), "Depth capture VS", nullptr, nullptr, "main", "vs_5_0", 0, 0, &blob,
                                  &errors));
@@ -1681,6 +1776,7 @@ struct Bridge11
                 Check(D3DCompile(ps, sizeof(ps), "Depth capture PS", nullptr, nullptr, "main", "ps_5_0", 0, 0, &blob,
                                  &errors));
                 Check(game->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &depthPs));
+#endif
             }
             D3D11_VIEWPORT viewport {};
             viewport.Width = float(w);

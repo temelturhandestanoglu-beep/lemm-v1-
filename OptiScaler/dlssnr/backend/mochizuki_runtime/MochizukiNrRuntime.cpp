@@ -2717,12 +2717,31 @@ struct Session
         producers.resize(kept);
     }
 
+    // Only allocation, drain and retirement paths take timestamps. No marker, query or new
+    // synchronization on the steady frame path. First four slow calls per stage, then powers of two.
+    struct MemoryTiming
+    {
+        using Clock = std::chrono::steady_clock;
+        std::atomic<uint32_t> slow { 0 };
+        void End(const char* phase, Clock::time_point started)
+        {
+            const auto ms = std::chrono::duration<double, std::milli>(Clock::now() - started).count();
+            if (ms < 2.0)
+                return;
+            const uint32_t n = slow.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (n <= 4 || (n & (n - 1)) == 0)
+                nr::logf("[mochizuki] memory timing: %s %.2f ms (slow call %u)", phase, ms, unsigned(n));
+        }
+    };
+    MemoryTiming drainTiming, retireTiming, allocationTiming;
+
     // Both sides idle, so sized resources and the network can go: every game queue a frame came from, then the
     // Vulkan side within kDrainWaitMs a wait (VulkanIdle), whose timeout fails the call only. A game queue that does
     // not drain within 30 s is taken as lost, as before errors were classified: otherwise the render thread would wait
     // on it again every frame.
     void Drain()
     {
+        const auto startTime = MemoryTiming::Clock::now();
         Queues queues;
         if (const HRESULT hr = DrainGameQueues(queues); FAILED(hr))
         {
@@ -2765,6 +2784,7 @@ struct Session
             r->Release();
         // Both sides idle: every retired set of the frame's buffers can go too.
         FreeBuried(true);
+        drainTiming.End("drain", startTime);
     }
 
     void FreeGraveyard()
@@ -2969,11 +2989,14 @@ struct Session
     // idle, before the VRAM check looks again. Render thread.
     void ReleasesDone(uint32_t ms)
     {
+        const auto startTime = MemoryTiming::Clock::now();
         if (Releasing())
             StartReleaser();
         std::unique_lock lock(releaseMutex);
         releaseWake.wait_for(lock, std::chrono::milliseconds(ms),
                              [this] { return !releasing || releaserEnded || !releaser.joinable(); });
+        lock.unlock();
+        retireTiming.End("retirement wait", startTime);
     }
 
     // The releaser ended; `retired` is ~Session's.
@@ -3407,13 +3430,45 @@ struct Session
                  vectors ? 4u : ColourFormat(geometry.colourFormat).bytes };
     }
 
-    // The frame's buffers for g; a bucketed geometry with motion adds its bucket-sized motion image.
-    static UINT64 FrameBytes(const Geometry& g)
+    // Baseline allowance for frame buffers. Keep the old reclaim estimate separate: a larger
+    // allocation estimate is not a guarantee of what dropping an active geometry would return.
+    static UINT64 FrameAllowance(const Geometry& g)
     {
         const UINT64 scaled = g.bucketed ? MotionFormat(g.motionFormat).bytes : 0;
         const UINT64 first = g.firstPass ? 32 : 0; // its buffer and texture, RGBA32F
         const UINT64 net = g.netFormat ? 8 : 0;    // netImage, RGBA16F
         return (kFramePixelBytes + scaled + first + net + 2 * DepthFormat(g.depthFormat).bytes) * g.width * g.height;
+    }
+
+    // A render subrect can be much smaller than its destination or motion allocation. Account for
+    // the actual planes from MakeBuffers, including SharedBuffer::Create's 16 MiB minimum and
+    // Footprint's row pitch. Imported buffers share the backing storage; do not count them twice.
+    // Use the larger estimate, keeping both the original allowance and the separate safety margin.
+    static UINT64 FrameBytes(const Geometry& g, const D3D12_RESOURCE_DESC& target = {})
+    {
+        const auto shared = [](UINT64 width, UINT height, UINT bytes)
+        {
+            constexpr UINT64 mask = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1;
+            const UINT64 pitch = (width * bytes + mask) & ~mask;
+            return std::max((pitch * height + 65535) & ~UINT64(65535), UINT64(16) << 20);
+        };
+        const UINT64 area = UINT64(g.width) * g.height;
+        const UINT64 output = std::max<UINT64>(target.Width, g.width) * std::max(target.Height, g.height);
+        const UINT colour = ColourFormat(g.colourFormat).bytes;
+        UINT64 bytes = 2 * shared(g.width, g.height, colour) + colour * (area + output);
+        if (g.netFormat)
+            bytes += area * 8;
+        if (const UINT motion = MotionFormat(g.motionFormat).bytes)
+        {
+            bytes += shared(g.motionWidth, g.motionHeight, motion) + UINT64(g.motionWidth) * g.motionHeight * motion;
+            if (g.bucketed)
+                bytes += area * motion;
+        }
+        if (const UINT depth = DepthFormat(g.depthFormat).bytes)
+            bytes += shared(g.width, g.height, depth) + area * depth;
+        if (g.firstPass)
+            bytes += shared(g.width, g.height, 16) + output * 16;
+        return std::max(bytes, FrameAllowance(g));
     }
 
     // A network measured: `bytes` is what it took, or gave back, in this process's VRAM.
@@ -3426,12 +3481,19 @@ struct Session
     // The VRAM check before a network build or the frame's buffers (`what`): this process's use plus `need` must stay
     // within kVramBudgetShare of its budget. Says why not in `why`; lets it through when the budget is unknown. `seen`
     // gets the use it saw, 0 when unknown.
-    bool VramAdmits(UINT64 need, UINT w, UINT h, const char* what, std::string& why, UINT64* seen = nullptr)
+    bool VramAdmits(UINT64 need, UINT w, UINT h, const char* what, std::string& why, UINT64* seen = nullptr,
+                    bool requireReading = false)
     {
         UINT64 usage = 0, budget = 0;
         const bool known = vram.Read(usage, budget);
         if (seen)
             *seen = known ? usage : 0;
+        if (requireReading && !known)
+        {
+            if (why.empty())
+                why = "VRAM budget unavailable after a refusal";
+            return false; // a failed second query does not overturn confirmed pressure
+        }
         if (hooks.vramBudgetMb)
             budget = hooks.vramBudgetMb << 20;
         else if (!known)
@@ -3479,6 +3541,7 @@ struct Session
     // Any thread: the device calls are free-threaded, and nothing the frames use is touched.
     void MakeBuffers(FrameBuffers& b, const Geometry& g, const D3D12_RESOURCE_DESC& desc)
     {
+        const auto startTime = MemoryTiming::Clock::now();
         const Format cf = ColourFormat(g.colourFormat), mf = MotionFormat(g.motionFormat);
         b.geometry = g;
         b.resultDesc = desc;
@@ -3534,6 +3597,7 @@ struct Session
                                                   IID_PPV_ARGS(&b.firstResult)),
                   "first pass texture");
         }
+        allocationTiming.End("frame allocation", startTime);
     }
 
     // The frames take b over (there is no geometry now); its passthrough is recorded when first used. Render thread.
@@ -3811,22 +3875,41 @@ struct Session
             BuildFailed(); // a lost device still takes priority
         if (disabled)
             return false;
-        // Settings A -> B -> A while B was building. The parked or still-serving A already has
-        // the requested buffers and history. B has never recorded a frame, so retire it off-thread
-        // without installing it and rebuilding A. Leave reservations and geometry changes alone.
-        if (built && !reserve && !builtBuffers && runtime && net == key && geometry == g && Serves(buildKey) &&
+        // Settings A -> B -> A or C while B was building. If A still serves this exact frame,
+        // retire the unused B off-thread rather than replacing A twice. Only a real request can
+        // supersede B. A third selection still has to pass all the normal admission checks.
+        if (built && !reserve && !builtBuffers && geometry == g && Serves(key) && Serves(buildKey) &&
             !(buildKey == key))
         {
             ReleaseLater(std::move(built), 0);
             if (buildHold.active && buildHold.key == buildKey)
                 buildHold = {};
-            nr::logf("[mochizuki] settings reverted during build; keeping the current network and history");
-            return true;
+            nr::logf("[mochizuki] settings changed during build; keeping the current network and history");
         }
         if (built)
             Install();
         if (runtime && net == key)
             return true;
+        // Reserve is a startup hint, never a reason to drain or evict a working network.
+        if (reserve && runtime)
+        {
+            why = "a network is already active";
+            return false;
+        }
+        // A reservation may get the surface right but the model wrong. Adopt its unused buffers
+        // exactly as MakeGeometry would before estimating the replacement. No GPU work uses these.
+        if (prepared)
+        {
+            if (!reserve && !geometry.width && prepared->geometry == g && Serves(key) &&
+                SameDesc(prepared->resultDesc, ResultDesc(colour, g)))
+            {
+                UseBuffers(*prepared);
+                geometryHold = {};
+            }
+            else
+                prepared->Release(vk.device); // unused, remove before the admission check
+            prepared.reset();
+        }
         // A settings change can wait. Never serve an incompatible frame or
         // report a successful reservation for a different network.
         const bool compatible = Serves(key) && geometry == g;
@@ -3839,17 +3922,12 @@ struct Session
         }
         // With a queue of their own for the builds, the frames keep a network for their extent and format meanwhile.
         const bool serve = Serves(key) && vk.buildQueue != vk.queue;
-        // Buffers for another frame go now, unless the frames keep running on them; so do the ones a build made for a
-        // frame that came otherwise (a reservation's guess), before the check counts them.
+        // Buffers for another frame go now, unless the frames keep running on them.
         if (!serve && geometry.width && !(geometry == g))
             RetireGeometry();
-        if (prepared && !(prepared->geometry == g))
-        {
-            prepared->Release(vk.device); // no GPU work has used them
-            prepared.reset();
-        }
         // The network, and the frame's buffers unless they are made already, beside what the frames still hold.
-        const UINT64 need = NetworkBytes(key) + (geometry == g ? 0 : FrameBytes(g)) + kVramMarginBytes;
+        const UINT64 need =
+            NetworkBytes(key) + (geometry == g ? 0 : FrameBytes(g, ResultDesc(colour, g))) + kVramMarginBytes;
         bool admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage);
         // Compatible settings can retry while the releaser catches up. Draining the queues
         // here would stall a working frame merely to try a second budget check.
@@ -3859,7 +3937,7 @@ struct Session
             // releaser free the networks), then the check again.
             Drain();
             ReleasesDone(kDrainWaitMs);
-            admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage);
+            admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage, true);
         }
         // NetworkBytes is an estimate, not a reclaim guarantee. At 4K the
         // second admission check can fail after dropping the working model.
@@ -3878,10 +3956,10 @@ struct Session
             // Then what the frames hold, but only when freeing it would make room: the game takes back what is
             // freed, so a network given up for one that is then refused leaves nothing, not even the way back (OpenGL
             // games). Refused here, the running network keeps serving and a revert to it is immediate.
-            const UINT64 reclaim = (runtime ? NetworkBytes(net) : 0) + (freeGeometry ? FrameBytes(geometry) : 0);
+            const UINT64 reclaim = (runtime ? NetworkBytes(net) : 0) + (freeGeometry ? FrameAllowance(geometry) : 0);
             std::string notEnough;
             if (VramAdmits(need > reclaim ? need - reclaim : 0, key.width, key.height,
-                           "the network once the running one is freed", notEnough))
+                           "the network once the running one is freed", notEnough, nullptr, true))
             {
                 Drain();
                 if (runtime)
@@ -3893,7 +3971,7 @@ struct Session
                 if (geometry.width && !(geometry == g))
                     ReleaseGeometry();
                 ReleasesDone(kDrainWaitMs);
-                admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage);
+                admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage, true);
             }
             else
                 nr::logf("[mochizuki] %s, the running network's %llu MB included: it keeps serving", notEnough.c_str(),
@@ -4293,6 +4371,12 @@ struct Session
                std::unique_ptr<FrameBuffers> buffers)
     {
         const auto t0 = std::chrono::steady_clock::now();
+        auto mark = t0;
+        const auto lap = [&]
+        {
+            const auto now = std::chrono::steady_clock::now();
+            return std::chrono::duration<double, std::milli>(now - std::exchange(mark, now)).count();
+        };
         if (old)
         {
             if (WaitFinished(oldFinished, [this] { return abandon.load(); }) == VK_SUCCESS)
@@ -4305,6 +4389,8 @@ struct Session
             else
                 RetireNetwork(std::move(old), oldFinished);
         }
+        const double oldMs = lap();
+        double preflightMs = 0, gateMs = 0, weightsMs = 0, submitMs = 0;
         std::unique_ptr<ProductRuntime> made;
         char error[sizeof buildError] {};
         NrError::Kind kind = NrError::Other;
@@ -4312,11 +4398,13 @@ struct Session
         {
             if (vk.Fp16() && !vk.rdna3Aco && !vk.rdna2Aco)
                 Fp16Pipelines();
+            preflightMs = lap();
             // One core build at a time in the process, waited for in steps so that Destroy can end the wait.
             std::unique_lock core(CoreBuildMutex(), std::defer_lock);
             while (!core.try_lock_for(std::chrono::milliseconds(kWatchMs)))
                 if (abandon)
                     throw std::runtime_error("stopped: the session is being destroyed");
+            gateMs = lap();
             nr::RuntimeConfig made_config = config;
             if (config.network == 2 && !MakeSmallOptimizedWeights(made_config.layers))
                 made_config.network = 1;
@@ -4328,10 +4416,12 @@ struct Session
                 else if (!int4)
                     made_config.layers = 0;
             }
+            weightsMs = lap();
             // Builds and frames on one queue: the frames wait for the build, as they always did.
             std::unique_lock lock(submitMutex, std::defer_lock);
             if (host.queue == vk.queue)
                 lock.lock();
+            submitMs = lap();
             if (hooks.buildOomOnce && !g_buildOomInjected.exchange(true))
                 throw std::runtime_error("vkAllocateMemory (MZ_TEST_BUILD_OOM_ONCE test hook): VkResult=-2");
             // The pipelines an earlier build recorded are compiled on several threads first, into the pipeline.cache
@@ -4390,6 +4480,7 @@ struct Session
                      std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
         else if (error[0])
             nr::logf("[mochizuki] %s (%s)", error, KindName(kind));
+        const double coreMs = lap();
         // The network's own growth, before the buffers add theirs.
         UINT64 usage = 0, budget = 0;
         const UINT64 grown =
@@ -4399,10 +4490,11 @@ struct Session
             try
             {
                 // The VRAM check the frame makes for them (MakeGeometry), now that the network holds its share. When
-                // it refuses, the frame's own check does too, and the network goes (ReleaseNetwork).
+                // it refuses, the frame's own check does too, and the network goes (ReleaseDrainedNetwork).
                 const Geometry& g = buffers->geometry;
                 std::string why;
-                if (VramAdmits(FrameBytes(g) + kVramMarginBytes, g.width, g.height, "the frame's buffers", why))
+                if (VramAdmits(FrameBytes(g, buffers->resultDesc) + kVramMarginBytes, g.width, g.height,
+                               "the frame's buffers", why))
                     MakeBuffers(*buffers, g, buffers->resultDesc);
                 else
                     buffers.reset();
@@ -4422,6 +4514,10 @@ struct Session
         }
         else if (buffers)
             buffers.reset();
+        if (made)
+            nr::logf("[mochizuki] build phases %ux%u (CPU elapsed ms): retire %.2f, preflight %.2f, build lock %.2f, "
+                     "weights %.2f, submit lock %.2f, pipelines+network %.2f, budget+buffers %.2f",
+                     config.width, config.height, oldMs, preflightMs, gateMs, weightsMs, submitMs, coreMs, lap());
         std::unique_lock lock(buildMutex);
         built = std::move(made);
         builtBuffers = std::move(buffers);
@@ -4487,9 +4583,9 @@ struct Session
     // The network goes because the VRAM check refused the frame's buffers beside it (MakeGeometry): without them it
     // would only hold VRAM. What that gives back is its measured cost, and its key is held like a refused build, so it
     // is built again only once the check admits it together with the buffers (NetworkBytes), not every kVramRetryMs.
-    void ReleaseNetwork(const std::string& why)
+    // Called only after the original drain has completed on both APIs.
+    void ReleaseDrainedNetwork(const std::string& why)
     {
-        Drain();
         UINT64 before = 0, after = 0, budget = 0;
         const bool known = vram.Read(before, budget);
         {
@@ -4507,8 +4603,8 @@ struct Session
     }
 
     // The frame's buffers for g, unless the last try for g failed (geometryHold) or the VRAM check refuses them;
-    // `why` then says why. A refusal also releases the network (ReleaseNetwork). A lost device throws. Buffers made
-    // for g beside the network (prepared) are taken over: the builder made them only after this same VRAM check.
+    // `why` then says why. A refusal also releases the network (ReleaseDrainedNetwork). A lost device throws. Buffers
+    // made for g beside the network (prepared) are taken over: the builder made them only after this same VRAM check.
     bool MakeGeometry(const Geometry& g, ID3D12Resource* colour, std::string& why)
     {
         std::unique_ptr<FrameBuffers> made = std::move(prepared);
@@ -4522,14 +4618,31 @@ struct Session
             why = geometryHold.message;
             return false;
         }
-        if (!made && !VramAdmits(FrameBytes(g) + kVramMarginBytes, g.width, g.height, "the frame's buffers", why))
+        if (!made)
         {
-            NoteError(why.c_str());
-            if (runtime)
-                ReleaseNetwork(why);
-            else
-                geometryHold.Refused(g, why.c_str());
-            return false;
+            const UINT64 need = FrameBytes(g, ResultDesc(colour, g)) + kVramMarginBytes;
+            if (!VramAdmits(need, g.width, g.height, "the frame's buffers", why))
+            {
+                if (!runtime)
+                {
+                    NoteError(why.c_str());
+                    geometryHold.Refused(g, why.c_str());
+                    return false;
+                }
+                // A refusal already requires a drain before dropping this network. It also releases
+                // old frame buffers. If those were the pressure, avoid throwing away the active model
+                // and a 10 s retry interval. No extra drain or wait for the asynchronous releaser.
+                const bool reclaiming = !buried.empty() || Releasing();
+                Drain();
+                if (!reclaiming ||
+                    !VramAdmits(need, g.width, g.height, "the frame after retirement", why, nullptr, true))
+                {
+                    NoteError(why.c_str());
+                    ReleaseDrainedNetwork(why);
+                    return false;
+                }
+                why.clear();
+            }
         }
         try
         {

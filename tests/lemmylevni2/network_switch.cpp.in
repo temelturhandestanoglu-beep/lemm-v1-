@@ -80,6 +80,12 @@ struct Session {
     void RetireGeometry() { geometry.width = 0; }
     UINT64 NetworkBytes(NetworkKey) { return 4353*MB; }
     UINT64 FrameBytes(Geometry) { return 0; }
+    UINT64 FrameAllowance(Geometry) { return 0; }
+    UINT64 FrameBytes(Geometry,int) { return 0; }
+    bool SameDesc(int a, int b) { return a==b; }
+    Hold<Geometry> geometryHold;
+    int adopted=0;
+    void UseBuffers(FrameBuffers& b){ geometry=b.geometry; ++adopted; }
     unsigned drains=0, waits=0;
     bool releasing=false;
     bool Releasing() { return releasing; }
@@ -137,6 +143,47 @@ int main() {
         assert(!s.resetPending && s.historyBits==3 && s.historyCount==2 && s.gpuMsCount==10);
         assert(!s.built && s.retired.get()==obsolete && s.retiredAt==0);
     }
+    // A -> B -> C. If A can serve C, the stale B should never replace A, even for one frame.
+    // Keep the normal test for C's memory budget and the existing single-queue parking rules.
+    for (int queue : {1,2}) for (bool low : {false,true}) {
+        Session s;
+        s.vk.buildQueue=queue;
+        s.vram.usage=2000;
+        auto* original=s.runtime.get();
+        assert(s.EnsureNetwork(k, {}, nullptr, why)==(queue==2));
+        s.started=false;
+        s.building=s.buildDone=true;
+        s.built=std::make_unique<ProductRuntime>();
+        auto* obsolete=s.built.get();
+        if(low)s.vram.usage=13000;
+        const NetworkKey c{3840,2160,2};
+        const bool served=s.EnsureNetwork(c, {}, nullptr, why);
+        assert(s.runtime.get()==original && s.retired.get()==obsolete && s.retiredAt==0);
+        assert(s.historyBits==3 && s.historyCount==2 && s.gpuMsCount==10 && !s.resetPending);
+        assert(!s.drains && !s.waits && s.started!=low && s.buildHold.active==low);
+        assert(served==(low||queue==2));
+        if(!low)assert(s.buildKey==c);
+    }
+    // A reservation is an estimate. A different guess must never displace a serving network.
+    Session guess;
+    auto* active=guess.runtime.get();
+    guess.vram.usage=2000;
+    assert(!guess.EnsureNetwork({1920,1080,1}, {1920}, nullptr, why, true));
+    assert(!guess.drains && !guess.waits && guess.runtime.get()==active && guess.geometry.width==3840);
+    assert(!guess.started && !guess.buildHold.active);
+    // A reserved model's still-unused frame buffers match the real frame, even when the model changed.
+    // They are not counted, allocated or released a second time.
+    for(int queue:{1,2})for(int desc:{0,1}){
+        Session s;
+        s.vk.buildQueue=queue;
+        s.vram.usage=2000;
+        s.geometry.width=0;
+        s.prepared=std::make_unique<FrameBuffers>();
+        s.prepared->resultDesc=desc;
+        assert(s.EnsureNetwork(k,{},nullptr,why)==(queue==2));
+        assert(s.adopted==int(!desc) && !s.prepared && s.started);
+    }
+    puts("A->B->C stale retirement, reservation fallback and same-frame allocation reuse");
     Session steady;
     for (int frame=0; frame<100000; ++frame)
         assert(steady.EnsureNetwork(steady.net, {}, nullptr, why));

@@ -109,6 +109,7 @@ class MochizukiBackend final : public Host
     void OnProcessExit() override;
     void InvalidateHistory() override;
     std::string Status() const override;
+    void AppendStatus(std::string& line) const;
     std::string RuntimeStatus() const override;
     ID3D12Resource* FirstPass() const override { return firstPass; }
     bool GraphicsRestartNeeded(UINT activePasses) const override;

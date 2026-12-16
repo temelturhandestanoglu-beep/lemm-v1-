@@ -123,6 +123,109 @@ class GapTrace
     }
 };
 
+// Bridge calls measure recorded NR answers, not presentations. Settling and warmup
+// are intentional waits. Never let them count towards a failed model attempt.
+class OutputWatch
+{
+    GapTrace gaps;
+    uint64_t previous = 0, previousMs = 0, first = 0, since = 0, failedSince = 0, failures = 0;
+    bool notified = false, held = false, fresh = false;
+
+  public:
+    enum class State
+    {
+        Answer,
+        Waiting,
+        Unavailable,
+        Stopped
+    };
+    struct Report
+    {
+        bool began = false, delayed = false, noOutput = false, resumed = false;
+        uint64_t calls = 0, elapsedMs = 0, failedMs = 0;
+    };
+    Report Observe(uint64_t call, uint64_t ms, State state)
+    {
+        if (state == State::Stopped || call != previous + 1 || ms < previousMs)
+            *this = {};
+        if (state == State::Stopped)
+            return {};
+        previous = call;
+        previousMs = ms;
+        const bool ok = state == State::Answer;
+        uint64_t skipped = 0;
+        const auto edge = gaps.Observe(call, ok, skipped);
+        if (!first && ok)
+            return {};
+        if (!first)
+        {
+            first = call;
+            since = ms;
+        }
+        Report result;
+        result.began = edge == GapTrace::Event::Missing;
+        result.calls = call - first + !ok;
+        result.elapsedMs = ms - since;
+        if (failures)
+            result.failedMs = ms - failedSince;
+        if (ok)
+        {
+            result.resumed = edge == GapTrace::Event::Recovered || notified || held;
+            first = failures = 0;
+            fresh = notified = held = false;
+        }
+        else if (state == State::Waiting)
+        {
+            failures = 0;
+            if (!held && result.elapsedMs >= 1500)
+                result.delayed = held = true;
+        }
+        else
+        {
+            if (!failures++)
+                failedSince = ms;
+            // Confirm actual attempts even when the first answer never arrived.
+            if (!notified && failures >= 4 && result.failedMs >= 250)
+                result.noOutput = notified = fresh = true;
+        }
+        return result;
+    }
+    // Consumed once, only by a regular eligible Record. Never requests another
+    // submission, session rebuild, forced retry, or a user-setting change.
+    bool TakeReset(uint64_t call)
+    {
+        const bool value = fresh && call == previous + 1;
+        fresh = false;
+        return value;
+    }
+};
+
+// Ignore changing colour resource addresses and ordinary DRS subrects. Changing
+// the render path, display or queue invalidates both temporal and cadence history.
+struct Source
+{
+    uintptr_t swapchain, queue;
+    uint32_t width, height, displayFormat, colourFormat, upscaler;
+    bool post;
+    bool operator==(const Source&) const = default;
+};
+class SourceWatch
+{
+    Source last {};
+    uint64_t previousMs = 0;
+    bool seen = false;
+
+  public:
+    bool Changed(Source source, uint64_t now)
+    {
+        const bool changed = seen && (source != last || now < previousMs || now - previousMs >= 250);
+        last = source;
+        previousMs = now;
+        seen = true;
+        return changed;
+    }
+};
+
 inline uint64_t StampUs()
 {
     return static_cast<uint64_t>(
@@ -172,7 +275,7 @@ class Monitor
     uint64_t serial = 0, tick = 0;
     double period = 0, cost = 0;
     // Store timings only. Do not retain any image or allocate GPU resources for the window.
-    double recent[32] {};
+    double recent[32] {}, intervals[32] {};
     uint32_t cursor = 0;
     bool delivered = false;
     // One short return to the original extent may split a cut in two. Keep timing
@@ -187,6 +290,22 @@ class Monitor
         cursor = (cursor + 1) % 32;
     }
 
+    // A long-running 60 Hz average still trails a 30 Hz cap after 32 frames.
+    // Rebase only on entry, after a complete, consistent full-size window.
+    // Never infer a new cap from the first cut, a stall or a single slow frame.
+    void RefreshPeriod()
+    {
+        double mean = 0;
+        for (double interval : intervals)
+            mean += interval / 32.;
+        if (mean <= period * 1.08 + .5 && mean >= period * .92 - .5)
+            return;
+        for (double interval : intervals)
+            if (interval < mean * .92 - .5 || interval > mean * 1.08 + .5)
+                return;
+        period = mean;
+    }
+
   public:
     // Called under the bridge's frame lock. An early return without Finish disarms the next frame.
     void Finish(bool ok) { delivered = ok; }
@@ -198,6 +317,8 @@ class Monitor
         const auto serialBefore = serial;
         const bool deliveredBefore = delivered;
         const double dt = us > tick ? double(us - tick) / 1000. : 0;
+        if (samples == 32 && !cut && h != height)
+            RefreshPeriod();
         const double reference = restoredFrom ? savedPeriod : period;
         const double limit = samples >= 32 || restoredFrom ? reference * 1.08 + .5 : 0.;
         const bool wasCut = cut != 0;
@@ -257,6 +378,7 @@ class Monitor
             const double k = 1. / samples;
             period += (dt - period) * k;
             cost += (nrMs - cost) * k;
+            intervals[cursor] = dt;
             Observe(nrMs);
             return {};
         }
@@ -278,7 +400,7 @@ class Monitor
             return start("frame-gap");
         if (!wasCut)
         {
-            if (!setupOnly && dt > limit)
+            if ((!setupOnly && dt > limit) || cadence < period * .92 - .5)
                 return start("cadence");
             for (uint32_t i = 0; i < 32; ++i)
                 if (i != cursor && recent[i] + margin >= period)
