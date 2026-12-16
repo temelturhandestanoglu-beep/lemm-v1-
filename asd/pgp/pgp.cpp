@@ -56,6 +56,10 @@ void verify(Scene& s) {
         std::printf("PGP_PIXELS mode=%s base=7 extra=57 reused=8 draws=72 equal=294912 different=0\n",
                     partial?"partial":"generic");
     }
+    if (!info) {
+        std::puts("PGP_COMPARE debug=0");
+        return;
+    }
     auto issues=info->GetNumStoredMessages();
     bool errors=false;
     for (UINT64 i=0;i<issues;++i) {
@@ -99,9 +103,17 @@ int main(int argc,char** argv) try {
     std::setvbuf(stdout,nullptr,_IONBF,0);
     const bool verify=argc==2 && std::string_view(argv[1])=="check";
     const bool capture=argc==2 && std::string_view(argv[1])=="capture";
-    if (!verify && !capture && argc!=3) return 2;
-    pgp::Scene scene(verify);
-    if (verify) pgp::verify(scene);
+    const bool bind=argc==2 && std::string_view(argv[1])=="bind";
+    const bool normal=argc==2 && std::string_view(argv[1])=="normal";
+    if (!verify && !capture && !bind && !normal && argc!=3) return 2;
+    pgp::Scene scene(verify || bind);
+    if (verify || normal) pgp::verify(scene);
+    else if (bind) {
+        auto shared=pgp::prepare(scene);
+        for (UINT i=0;i<7;i++) pgp::Program{}.link(scene,i,shared.Get());
+        pgp::diagnostics();
+        std::puts("PGP_LINK 7/7");
+    }
     else if (capture) {
         for (bool partial:{false,true}) {
             pgp::Capture sink(scene.signature,partial?L"split.sodb":L"whole.sodb");

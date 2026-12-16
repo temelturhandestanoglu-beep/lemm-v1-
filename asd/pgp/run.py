@@ -121,8 +121,10 @@ if __name__ == '__main__':
         work = Path(tmp).resolve()
         stage()
         prepare(work)
-        try:
-            subprocess.run([work/'pgp.exe','check'],check=True,timeout=90)
-        finally:
-            compile_objects(work)
+        def probe(mode):
+            print('PGP_PROBE',mode)
+            return subprocess.run([work/'pgp.exe',mode],timeout=90).returncode
+        probes=[probe(mode) for mode in ('bind','normal','check')]
+        compile_objects(work)
+        need(not any(probes),'failed comparisons')
         timing.run(work)
