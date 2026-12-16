@@ -65,7 +65,8 @@ struct Context {
     unsigned width = 2560, height = 1440, flowFrames = 99;
     int flowContext = 0, format = 1;
     static constexpr int DXGI_FORMAT_UNKNOWN = 0;
-    uint64_t retiredUntil = 0;
+    uint64_t retiredUntil = 0, olderUntil = 0;
+    Resource olderGuides[2];
     Resource heldBack, device, mochizuki, koruma, stabilizer, foveation, neuralTimer, meter;
     Resource f5, flowInput, flowSparse, flowScd, flowHeld, flowScdReadback, input, output, motion, depth, retired[2];
     void OptiFfxOpticalflowContextDestroy(int*) {}
@@ -166,6 +167,22 @@ int main() {
     assert(resize.Resume() && !resize.input && !resize.width && !resize.resizeMissed);
     assert(!resize.motion && resize.retired[0] && resize.retiredUntil == resize.serial + 2);
     assert(resize.mochizuki->invalidated == 1 && resize.stabilizer->invalidated == 1);
+    // Repeated one-submit resizes must retain BOTH motion/depth pairs until two new frames complete.
+    for (int i = 0; i < 6000; ++i) {
+        auto* liveMotion = resize.retired[0].get();
+        auto* liveDepth = resize.retired[1].get();
+        assert(liveMotion && liveDepth);
+        resize.completed = ++resize.serial;
+        resize.motion.reset(new Item);
+        resize.depth.reset(new Item);
+        auto* justMotion = resize.motion.get();
+        auto* justDepth = resize.depth.get();
+        resize.BeforeResize();
+        assert(resize.olderGuides[0].get() == liveMotion && resize.olderGuides[1].get() == liveDepth);
+        assert(resize.retired[0].get() == justMotion && resize.retired[1].get() == justDepth);
+        assert(resize.olderUntil == resize.serial + 1 && resize.retiredUntil == resize.serial + 2);
+        assert(resize.waited == 1);
+    }
     // The next resize is the first notification after the fence completed.
     Context retry;
     retry.timeout = true;

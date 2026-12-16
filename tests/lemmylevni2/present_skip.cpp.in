@@ -69,7 +69,8 @@ struct Context
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(1);
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(1);
     std::unique_ptr<Network> mochizuki = std::make_unique<Network>();
-    Item device, heldBack, retired[2];
+    Item device, heldBack, retired[2], olderGuides[2];
+    int olderUntil = 0;
     bool stopped = false, lastFlowValid = true, stableLast = true, lastNeural = true, formatReported = false;
     int serial = 0, retiredUntil = 0, input = 1, output = 1, motion = 1, depth = 1, format = 1, foveationGrid = 0;
     unsigned width = 1920, height = 1080;
@@ -89,6 +90,8 @@ struct Context
         width = height = 0;
         format = 0;
         stableLast = false;
+        if (serial < retiredUntil)
+            olderUntil = retiredUntil;
         retiredUntil = serial + 2;
     }
     void CreateGuideViews() {}
@@ -185,6 +188,25 @@ int main()
             c.height != b.Height || c.format != b.Format) return 5;
         if (!c.frame(&b) || c.resets != 1) return 6;
     }
+    // Only completed submissions advance serial. A second resize after a single submitted frame
+    // used to block forever waiting for the missing second submission.
+    Context chain;
+    context = &chain;
+    for (unsigned k = 0; k < 6000; ++k)
+    {
+        Desc b;
+        b.Width = 1280 + k % 3 * 160;
+        for (unsigned n = 0; n < 2; ++n)
+            if (chain.frame(&b) || LastFrameModified() || chain.resets != k) return 8;
+        if (!chain.frame(&b) || !LastFrameModified() || chain.resets != k + 1 || chain.width != b.Width)
+        {
+            std::printf("resize stuck at %u, serial %d, protected until %d\n", k, chain.serial, chain.retiredUntil);
+            return 9;
+        }
+        if (k && chain.olderUntil != chain.serial + 1) return 10;
+        ++chain.serial;
+    }
+    std::puts("6000 chained resizes separated by a single submitted frame");
     std::puts("6000 stable unannounced resize recoveries; unstable inputs and live guides protected");
     return stale + wrongResume + falsePositive + repeated ? 1 : 0;
 }

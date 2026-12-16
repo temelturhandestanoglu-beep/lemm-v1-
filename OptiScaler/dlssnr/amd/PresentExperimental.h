@@ -127,6 +127,10 @@ struct Context
     // Guides frame generation may still hold from before a resize, kept until two frames after it.
     ComPtr<ID3D12Resource> retired[2];
     UINT64 retiredUntil = 0;
+    // A second resize after just one submitted frame overlaps both two-frame lifetimes.
+    // These slots retain existing references only. No new textures or GPU waits.
+    ComPtr<ID3D12Resource> olderGuides[2];
+    UINT64 olderUntil = 0;
     struct
     {
         bool seen = false;
@@ -313,6 +317,13 @@ struct Context
         output.Reset();
         if (motion)
         {
+            if (serial < retiredUntil && retiredUntil - serial == 1)
+            {
+                // Exactly one new submission. The older pair, if any, has completed its two frames.
+                olderGuides[0] = std::move(retired[0]);
+                olderGuides[1] = std::move(retired[1]);
+                olderUntil = retiredUntil;
+            }
             retired[0] = std::move(motion);
             retired[1] = std::move(depth);
             retiredUntil = serial + 2;
@@ -848,10 +859,17 @@ struct Context
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
         MeterBegin();
-        if (serial >= retiredUntil)
+        if (olderUntil && serial >= olderUntil)
+        {
+            olderGuides[0].Reset();
+            olderGuides[1].Reset();
+            olderUntil = 0;
+        }
+        if (retiredUntil && serial >= retiredUntil)
         {
             retired[0].Reset();
             retired[1].Reset();
+            retiredUntil = 0;
         }
         auto desc = back->GetDesc();
         // Every frame: a game can switch the same backbuffer to HDR10 in its settings.
@@ -871,7 +889,9 @@ struct Context
             desc.Width && desc.Height && desc.Width <= 16384 && desc.Height <= 16384 && desc.SampleDesc.Count == 1 &&
             desc.MipLevels == 1 && desc.DepthOrArraySize == 1 &&
             (desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM || (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET));
-        if (!drawable || !different || serial < retiredUntil)
+        // A skipped frame cannot advance serial. Allow the older pair to finish in its own slot.
+        const bool canRetire = serial >= retiredUntil || (!olderUntil && retiredUntil - serial == 1);
+        if (!drawable || !different || !canRetire)
             resizeWatch = {};
         if (!drawable)
         {
@@ -879,7 +899,7 @@ struct Context
             status = "NR without upscaling: incompatible output surface";
             return skipped();
         }
-        if (different && serial >= retiredUntil && resizeWatch.Confirm(UINT(desc.Width), desc.Height, desc.Format))
+        if (different && canRetire && resizeWatch.Confirm(UINT(desc.Width), desc.Height, desc.Format))
         {
             LOG_INFO("NR Present: stable output changed from {}x{} to {}x{} without resize notification", width, height,
                      desc.Width, desc.Height);
