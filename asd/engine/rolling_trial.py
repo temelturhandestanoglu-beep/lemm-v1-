@@ -21,6 +21,21 @@ def forecast(source):
     return tuple((key,frames[key]) for key in st.rr.plan(source,'later') if frames[key]<=300)
 
 
+def protected(source,extra):
+    """Keep the mixed launch window even when a source ordinal exceeds 300.
+
+    The observation horizon limits only additional predictions. Extra counts
+    candidates, not slots. The runtime admission cap is still 32 including
+    the worker. Extra jobs cannot displace any of the original choices.
+    """
+    if extra is not None and (type(extra) is not int or extra<0):
+        raise ValueError('bad extra candidate budget')
+    initial = st.mixed(source,CAP)
+    chosen = set(initial)
+    tail = tuple(item for item in forecast(source) if item[0] not in chosen)
+    return tuple((key,60) for key in initial)+tail[:extra]
+
+
 def similar(prior,current):
     # Post-hoc selection only. Never substitutes for a trusted build binding.
     union=prior|current
