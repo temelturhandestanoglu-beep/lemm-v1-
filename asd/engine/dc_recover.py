@@ -1,7 +1,7 @@
 """Rebuild seven known states from two SDK records and a sealed renderer recipe.
 
 No discovery of unknown roots or new fixed states. The only CLI input comes
-from the lab's own SODB and v_inspect.h. The caller separately checks the
+from the lab's own SODB and dc_read.cpp. The caller separately checks the
 full descriptor digest, original renderer and adapter-specific receipt.
 """
 from hashlib import sha256

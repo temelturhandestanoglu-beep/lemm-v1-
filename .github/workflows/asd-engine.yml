@@ -164,6 +164,11 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -I -B -u "$env:GITHUB_WORKSPACE\asd\engine\amd_install_ci.py"
+      - name: Build a separate reader without changing the pinned lab writer
+        shell: cmd
+        run: |
+          cd /d "%RUNNER_TEMP%\asd"
+          cl /nologo /EHsc /std:c++20 /O2 /utf-8 /I"1.621.0\build\native\include" "%GITHUB_WORKSPACE%\asd\engine\dc_read.cpp"
       - name: Compare one pinned game renderer with independently planned SM5 states
         shell: pwsh
         run: |

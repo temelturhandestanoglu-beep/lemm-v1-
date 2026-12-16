@@ -10,7 +10,6 @@ struct Inspection {
     bool matched = false;
     const char* error = nullptr;
     std::vector<asd_gc::Buffer> keys;
-    asd_gc::Writer* evidence = nullptr;
 };
 
 void __stdcall app_desc(const D3D12_APPLICATION_DESC* app, REFGUID id, void* context) {
@@ -43,12 +42,11 @@ template<class T> T take(Bytes& bytes) {
     return item.value;
 }
 
-bool is_compute(const D3D12_PIPELINE_STATE_STREAM_DESC& desc, asd_gc::Writer* evidence) {
+bool is_compute(const D3D12_PIPELINE_STATE_STREAM_DESC& desc) {
     asd_gc::require(desc.pPipelineStateSubobjectStream && desc.SizeInBytes &&
                     desc.SizeInBytes <= 65536, "V invalid stream size");
     Bytes bytes{static_cast<const unsigned char*>(desc.pPipelineStateSubobjectStream), desc.SizeInBytes};
     bool root = false, vs = false, ps = false, cs = false;
-    std::array<Bytes,3> parts{};
     std::array<bool, D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_MAX_VALID> seen{};
     while (!bytes.empty()) {
         UINT raw = 0;
@@ -62,8 +60,6 @@ bool is_compute(const D3D12_PIPELINE_STATE_STREAM_DESC& desc, asd_gc::Writer* ev
         case D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SERIALIZED_ROOT_SIGNATURE: {
             const auto sig = take<D3D12_SERIALIZED_ROOT_SIGNATURE_DESC>(bytes);
             root = sig.pSerializedBlob && sig.SerializedBlobSizeInBytes;
-            if (root && evidence)
-                parts[0]=Bytes{static_cast<const unsigned char*>(sig.pSerializedBlob),sig.SerializedBlobSizeInBytes};
             break;
         }
         case D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_VS:
@@ -81,9 +77,6 @@ bool is_compute(const D3D12_PIPELINE_STATE_STREAM_DESC& desc, asd_gc::Writer* ev
             else if (tag == D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PS) ps = true;
             else if (tag == D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_CS) cs = true;
             else throw std::runtime_error("V unsupported shader stage");
-            if (evidence && tag!=D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_CS)
-                parts[tag==D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_VS?1:2]=
-                    Bytes{static_cast<const unsigned char*>(shader.pShaderBytecode),shader.BytecodeLength};
             break;
         }
         case D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_STREAM_OUTPUT: {
@@ -120,15 +113,6 @@ bool is_compute(const D3D12_PIPELINE_STATE_STREAM_DESC& desc, asd_gc::Writer* ev
     }
     asd_gc::require(root, "V missing serialized root");
     asd_gc::require(cs ? !vs && !ps : vs && ps, "V incomplete or mixed stages");
-    // SDK-owned pointers expire when the callback returns. Only the two
-    // source rows of the private DirectCraft recovery trial opt into this.
-    if (evidence) {
-        for (auto bytes : parts) {
-            asd_gc::require(bytes.size()>=36 && bytes.size()<=(1u<<20),"DC invalid binding");
-            evidence->put(asd_gc::narrow(bytes.size()));
-            evidence->append(bytes);
-        }
-    }
     return cs;
 }
 
@@ -143,7 +127,7 @@ void __stdcall receive(const D3D12_DATABASE_GROUP_KEY*, const UINT*, UINT,
             s.error = "V missing or mismatched PSO";
             return;
         }
-        if (is_compute(*desc,s.evidence)) ++s.compute;
+        if (is_compute(*desc)) ++s.compute;
         else ++s.graphics;
     } catch (const std::exception& e) {
         std::printf("V stream error=%s\n",e.what());
@@ -174,7 +158,7 @@ BOOL __stdcall enumerate(const D3D12_DATABASE_GROUP_KEY*, const UINT*, UINT,
 }
 } // namespace v_sdk
 
-int v_inspect(const fs::path& path, bool recover=false) {
+int v_inspect(const fs::path& path) {
     auto base = open_db(path, false);
     ComPtr<ID3D12StateObjectDatabase1> db;
     require_ok("V Database1",base.As(&db));
@@ -186,24 +170,12 @@ int v_inspect(const fs::path& path, bool recover=false) {
     require_ok("V PSO count",db->GetPipelineStateDescCount(&s.expected));
     require_ok("V SO count",db->GetStateObjectDescCount(&objects));
     asd_gc::require(!objects && s.expected && s.expected <= 192, "V unsupported PSO/SO count");
-    asd_gc::Writer output;
-    if (recover) {
-        asd_gc::require(s.expected==2 && !fs::exists("dc-bindings.bin"),"DC recovery scope");
-        s.evidence=&output;
-    }
     require_ok("V enumeration", db->EnumeratePipelineStates(v_sdk::enumerate, &s));
     if (s.error) throw std::runtime_error(s.error);
     std::sort(s.keys.begin(),s.keys.end());
     asd_gc::require(s.keys.size()==s.expected && s.compute+s.graphics==s.expected &&
                     std::adjacent_find(s.keys.begin(),s.keys.end())==s.keys.end(),
                     "V incomplete or duplicate PSOs");
-    if (recover) {
-        asd_gc::require(s.graphics==2 && !s.compute,"DC graphics only");
-        std::ofstream stream("dc-bindings.bin",std::ios::binary);
-        stream.write(reinterpret_cast<const char*>(output.data.data()),output.data.size());
-        stream.close();
-        asd_gc::require(stream.good(),"DC write failed");
-    }
     std::printf("V SDK graphics=%u compute=%u\n",s.graphics,s.compute);
     return 0;
 }
