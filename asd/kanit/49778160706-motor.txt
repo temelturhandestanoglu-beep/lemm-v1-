@@ -1,0 +1,594 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49777607508/job/153352202416
+2026-12-16T10:41:43.2807006Z Ran 33 tests in 0.721s
+2026-12-16T10:41:43.2807591Z OK
+2026-12-16T10:41:45.3541493Z SLOTS PASS requests=200000 threads=8 resets=1024 wrong=0
+2026-12-16T10:41:46.5535568Z FIRST CPU PASS scenes=500 requests=6000 forcedLate=1 duplicateProducers=0 wrong=0
+2026-12-16T10:41:47.3944437Z BUDGET CPU PASS two lanes, independent fences, device loss, full cap, idle and pressure
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49777607508/job/153352202841
+2026-12-16T10:41:53.9229217Z Ran 33 tests in 1.811s
+2026-12-16T10:41:53.9229575Z OK
+2026-12-16T10:42:20.3341707Z RAW same 1024 direct 0 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=2428900 entry_ns=2429100 first_ns=1769100 first_total_ns=4198300 demand_ns=3357900 worst_ns=1769100 record_ns=5823000 submit_ns=7486500 cleanup_ns=0 worker_cycles=0 process_cycles=14210956 pixels=128 values=2 mip=32790 plan_ns=8700 extra=0 total_ns=7495200
+2026-12-16T10:42:20.3344970Z RAW same 1024 early 0 workers=1 limit=6 created=6 hits=6 direct=0 peak=1 race=0 load_ns=2452200 entry_ns=2499400 first_ns=0 first_total_ns=2499500 demand_ns=200 worst_ns=100 record_ns=2530400 submit_ns=4061500 cleanup_ns=3900 worker_cycles=3722604 process_cycles=10453000 pixels=128 values=2 mip=32790 plan_ns=572600 extra=0 total_ns=4634100
+2026-12-16T10:42:20.3358682Z RAW same 1024 early 1 workers=1 limit=6 created=6 hits=6 direct=0 peak=1 race=0 load_ns=2474500 entry_ns=2519500 first_ns=0 first_total_ns=2519600 demand_ns=200 worst_ns=100 record_ns=2547500 submit_ns=4047900 cleanup_ns=4000 worker_cycles=3480886 process_cycles=10195724 pixels=128 values=2 mip=32790 plan_ns=546100 extra=0 total_ns=4594000
+2026-12-16T10:42:20.3373523Z RAW same 1024 direct 1 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=2578000 entry_ns=2578200 first_ns=498200 first_total_ns=3076500 demand_ns=1276100 worst_ns=498200 record_ns=3886900 submit_ns=5454800 cleanup_ns=100 worker_cycles=0 process_cycles=9524547 pixels=128 values=2 mip=32790 plan_ns=7400 extra=0 total_ns=5462200
+2026-12-16T10:42:20.3386720Z RAW same 1024 direct 2 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=2537200 entry_ns=2537400 first_ns=494500 first_total_ns=3031900 demand_ns=1282600 worst_ns=494500 record_ns=3853100 submit_ns=5420300 cleanup_ns=0 worker_cycles=0 process_cycles=9516462 pixels=128 values=2 mip=32790 plan_ns=7100 extra=0 total_ns=5427400
+2026-12-16T10:42:20.3390489Z RAW same 1024 early 2 workers=1 limit=6 created=6 hits=6 direct=0 peak=1 race=0 load_ns=2528100 entry_ns=2570700 first_ns=0 first_total_ns=2570800 demand_ns=200 worst_ns=100 record_ns=2597900 submit_ns=4159300 cleanup_ns=3700 worker_cycles=3574060 process_cycles=10461181 pixels=128 values=2 mip=32790 plan_ns=529100 extra=0 total_ns=4688400
+2026-12-16T10:42:20.3397790Z RAW same 1024 direct 3 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=2529300 entry_ns=2529500 first_ns=499400 first_total_ns=3028900 demand_ns=1280800 worst_ns=499400 record_ns=3844700 submit_ns=5389900 cleanup_ns=100 worker_cycles=0 process_cycles=9499875 pixels=128 values=2 mip=32790 plan_ns=7300 extra=0 total_ns=5397200
+2026-12-16T10:42:20.3399974Z RAW same 1024 early 3 workers=1 limit=6 created=6 hits=6 direct=0 peak=1 race=0 load_ns=2541100 entry_ns=2585300 first_ns=0 first_total_ns=2585400 demand_ns=100 worst_ns=100 record_ns=2617500 submit_ns=4169000 cleanup_ns=4100 worker_cycles=3536600 process_cycles=10433252 pixels=128 values=2 mip=32790 plan_ns=551700 extra=0 total_ns=4720700
+2026-12-16T10:42:20.3407361Z RAW same 1024 direct 4 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=2613500 entry_ns=2613700 first_ns=468900 first_total_ns=3082700 demand_ns=1228900 worst_ns=468900 record_ns=3876100 submit_ns=5345300 cleanup_ns=100 worker_cycles=0 process_cycles=9539638 pixels=128 values=2 mip=32790 plan_ns=7300 extra=0 total_ns=5352600
+2026-12-16T10:42:20.3409475Z RAW same 1024 early 4 workers=1 limit=6 created=6 hits=6 direct=0 peak=1 race=0 load_ns=2486700 entry_ns=2535900 first_ns=100 first_total_ns=2536100 demand_ns=300 worst_ns=100 record_ns=2564500 submit_ns=4110800 cleanup_ns=5200 worker_cycles=3297308 process_cycles=10036279 pixels=128 values=2 mip=32790 plan_ns=559700 extra=0 total_ns=4670500
+2026-12-16T10:42:21.2640844Z SCENE same side=1024 mode=direct n=5 hits=0 extra=0 races=0 peak=0 wins=0 wcycles=0 pcycles=9524547 plan_us=7.3 load_us=2537.2 entry_us=2537.4 first_us=498.2 first_total_us=3076.5 demand_us=1280.8 worst_us=498.2 record_us=3876.1 submit_us=5420.3 total_us=5427.4 cleanup_us=0.1
+2026-12-16T10:42:21.2642567Z SCENE same side=1024 mode=early n=5 hits=30 extra=0 races=0 peak=1 wins=5 wcycles=3536600 pcycles=10433252 plan_us=551.7 load_us=2486.7 entry_us=2535.9 first_us=0.0 first_total_us=2536.1 demand_us=0.2 worst_us=0.1 record_us=2564.5 submit_us=4110.8 total_us=4670.5 cleanup_us=4.0
+2026-12-16T10:42:21.2644287Z SCENE same side=1024 mode=normal n=5 hits=30 extra=0 races=0 peak=1 wins=5 wcycles=3409298 pcycles=10183794 plan_us=548.9 load_us=2455.6 entry_us=2496.9 first_us=0.0 first_total_us=2497.1 demand_us=0.1 worst_us=0.1 record_us=2524.2 submit_us=4096.7 total_us=4634.2 cleanup_us=4.1
+2026-12-16T10:42:21.2646227Z SCENE same side=1024 mode=all1 n=5 hits=30 extra=25 races=0 peak=1 wins=5 wcycles=5231974 pcycles=12155137 plan_us=561.0 load_us=2559.3 entry_us=2611.6 first_us=0.0 first_total_us=2611.8 demand_us=0.2 worst_us=0.1 record_us=2641.3 submit_us=4213.4 total_us=4788.3 cleanup_us=3.9
+2026-12-16T10:42:21.2648168Z SCENE same side=1024 mode=all4 n=5 hits=30 extra=30 races=0 peak=4 wins=5 wcycles=11290900 pcycles=19851251 plan_us=522.1 load_us=2592.7 entry_us=2748.0 first_us=0.1 first_total_us=2748.2 demand_us=0.2 worst_us=0.1 record_us=2779.3 submit_us=4328.2 total_us=4846.6 cleanup_us=7.5
+2026-12-16T10:42:22.1979483Z SCENE mixed side=1024 mode=direct n=5 hits=0 extra=0 races=0 peak=0 wins=0 wcycles=0 pcycles=9428506 plan_us=7.2 load_us=2538.9 entry_us=2539.1 first_us=499.3 first_total_us=3038.5 demand_us=1271.7 worst_us=499.3 record_us=3854.5 submit_us=5409.5 total_us=5416.5 cleanup_us=0.1
+2026-12-16T10:42:22.1982237Z SCENE mixed side=1024 mode=early n=5 hits=15 extra=15 races=0 peak=1 wins=5 wcycles=3310710 pcycles=11446131 plan_us=545.5 load_us=2526.9 entry_us=2569.7 first_us=251.9 first_total_us=2814.7 demand_us=484.4 worst_us=251.9 record_us=3065.5 submit_us=4562.3 total_us=5183.8 cleanup_us=3.9
+2026-12-16T10:42:22.1984301Z SCENE mixed side=1024 mode=normal n=5 hits=15 extra=15 races=0 peak=1 wins=5 wcycles=3340771 pcycles=11473179 plan_us=546.9 load_us=2484.0 entry_us=2532.9 first_us=258.6 first_total_us=2830.8 demand_us=492.1 worst_us=258.6 record_us=3091.5 submit_us=4613.9 total_us=5173.8 cleanup_us=4.0
+2026-12-16T10:42:22.1986003Z SCENE mixed side=1024 mode=all1 n=5 hits=30 extra=30 races=0 peak=1 wins=5 wcycles=5156074 pcycles=11843299 plan_us=567.2 load_us=2525.5 entry_us=2569.1 first_us=0.0 first_total_us=2569.2 demand_us=0.1 worst_us=0.1 record_us=2599.1 submit_us=4159.5 total_us=4712.9 cleanup_us=3.8
+2026-12-16T10:42:22.1987715Z SCENE mixed side=1024 mode=all4 n=5 hits=30 extra=30 races=0 peak=4 wins=5 wcycles=11502874 pcycles=19804795 plan_us=535.1 load_us=2614.7 entry_us=2764.0 first_us=0.0 first_total_us=2764.2 demand_us=0.1 worst_us=0.1 record_us=2794.5 submit_us=4348.7 total_us=4919.3 cleanup_us=7.6
+2026-12-16T10:42:23.0965139Z SCENE changed side=1024 mode=direct n=5 hits=0 extra=0 races=0 peak=0 wins=0 wcycles=0 pcycles=9490074 plan_us=7.4 load_us=2534.3 entry_us=2534.5 first_us=492.4 first_total_us=3035.0 demand_us=1276.0 worst_us=492.4 record_us=3851.4 submit_us=5416.9 total_us=5424.3 cleanup_us=0.1
+2026-12-16T10:42:23.0968679Z SCENE changed side=1024 mode=early n=5 hits=0 extra=30 races=0 peak=1 wins=2 wcycles=3314140 pcycles=11956048 plan_us=539.0 load_us=2548.2 entry_us=2590.6 first_us=249.1 first_total_us=2840.8 demand_us=708.3 worst_us=249.1 record_us=3331.7 submit_us=4879.7 total_us=5422.5 cleanup_us=4.1
+2026-12-16T10:42:23.0971080Z SCENE changed side=1024 mode=normal n=5 hits=0 extra=30 races=0 peak=1 wins=2 wcycles=3446636 pcycles=12100184 plan_us=556.5 load_us=2558.4 entry_us=2602.3 first_us=255.0 first_total_us=2846.1 demand_us=708.7 worst_us=255.0 record_us=3341.4 submit_us=4954.7 total_us=5511.2 cleanup_us=4.1
+2026-12-16T10:42:23.0973162Z SCENE changed side=1024 mode=all1 n=5 hits=30 extra=30 races=0 peak=1 wins=5 wcycles=5358125 pcycles=12450458 plan_us=553.7 load_us=2568.9 entry_us=2616.3 first_us=0.0 first_total_us=2616.4 demand_us=0.1 worst_us=0.1 record_us=2650.6 submit_us=4236.6 total_us=4805.4 cleanup_us=4.1
+2026-12-16T10:42:23.0974846Z SCENE changed side=1024 mode=all4 n=5 hits=30 extra=30 races=0 peak=4 wins=5 wcycles=11411659 pcycles=20100267 plan_us=533.2 load_us=2652.1 entry_us=2810.7 first_us=0.1 first_total_us=2810.8 demand_us=0.2 worst_us=0.1 record_us=2844.6 submit_us=4381.6 total_us=5008.4 cleanup_us=8.1
+2026-12-16T10:42:23.0976725Z RAW same 256 direct 0 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=153500 entry_ns=153700 first_ns=511600 first_total_ns=665400 demand_ns=1316600 worst_ns=511600 record_ns=1504200 submit_ns=3072200 cleanup_ns=0 worker_cycles=0 process_cycles=3766311 pixels=128 values=2 mip=32827 plan_ns=6000 extra=0 total_ns=3078200
+2026-12-16T10:42:23.0978851Z RAW same 256 early 0 workers=1 limit=6 created=1 hits=0 direct=6 peak=1 race=1 load_ns=156000 entry_ns=197500 first_ns=570600 first_total_ns=768200 demand_ns=1469200 worst_ns=570600 record_ns=1703100 submit_ns=3265500 cleanup_ns=4000 worker_cycles=1649070 process_cycles=6311763 pixels=128 values=2 mip=32827 plan_ns=557600 extra=1 total_ns=3823100
+2026-12-16T10:42:23.0988426Z RAW same 256 early 1 workers=1 limit=6 created=1 hits=0 direct=6 peak=1 race=1 load_ns=162900 entry_ns=203800 first_ns=519900 first_total_ns=723700 demand_ns=1325200 worst_ns=519900 record_ns=1561200 submit_ns=3124500 cleanup_ns=3500 worker_cycles=1740186 process_cycles=6062599 pixels=128 values=2 mip=32827 plan_ns=511400 extra=1 total_ns=3635900
+2026-12-16T10:42:23.9655440Z RAW same 256 direct 1 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=154000 entry_ns=154200 first_ns=506600 first_total_ns=660900 demand_ns=1326000 worst_ns=506600 record_ns=1514500 submit_ns=3091900 cleanup_ns=100 worker_cycles=0 process_cycles=3802890 pixels=128 values=2 mip=32827 plan_ns=11900 extra=0 total_ns=3103800
+2026-12-16T10:42:23.9666480Z RAW same 256 direct 2 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=154700 entry_ns=154900 first_ns=492500 first_total_ns=647500 demand_ns=1257700 worst_ns=492500 record_ns=1445000 submit_ns=2930800 cleanup_ns=0 worker_cycles=0 process_cycles=3620880 pixels=128 values=2 mip=32827 plan_ns=7300 extra=0 total_ns=2938100
+2026-12-16T10:42:23.9668589Z RAW same 256 early 2 workers=1 limit=6 created=1 hits=0 direct=6 peak=1 race=1 load_ns=167900 entry_ns=213200 first_ns=563000 first_total_ns=776200 demand_ns=1540500 worst_ns=563000 record_ns=1793900 submit_ns=3349300 cleanup_ns=4100 worker_cycles=1811456 process_cycles=6613458 pixels=128 values=2 mip=32827 plan_ns=544300 extra=1 total_ns=3893600
+2026-12-16T10:42:23.9675174Z RAW same 256 direct 3 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=154600 entry_ns=154800 first_ns=541000 first_total_ns=695900 demand_ns=1361600 worst_ns=541000 record_ns=1551800 submit_ns=3130600 cleanup_ns=0 worker_cycles=0 process_cycles=3891384 pixels=128 values=2 mip=32827 plan_ns=7900 extra=0 total_ns=3138500
+2026-12-16T10:42:23.9677278Z RAW same 256 early 3 workers=1 limit=6 created=1 hits=0 direct=6 peak=1 race=1 load_ns=158000 entry_ns=201600 first_ns=655200 first_total_ns=856900 demand_ns=1396000 worst_ns=655200 record_ns=1635100 submit_ns=3168000 cleanup_ns=3900 worker_cycles=1612124 process_cycles=6152022 pixels=128 values=2 mip=32827 plan_ns=545600 extra=1 total_ns=3713600
+2026-12-16T10:42:23.9683782Z RAW same 256 direct 4 workers=0 limit=0 created=0 hits=0 direct=6 peak=0 race=0 load_ns=154800 entry_ns=155000 first_ns=506700 first_total_ns=661700 demand_ns=1316200 worst_ns=506700 record_ns=1503200 submit_ns=3089200 cleanup_ns=0 worker_cycles=0 process_cycles=3771579 pixels=128 values=2 mip=32827 plan_ns=6800 extra=0 total_ns=3096000
+2026-12-16T10:42:23.9685872Z RAW same 256 early 4 workers=1 limit=6 created=1 hits=0 direct=6 peak=1 race=1 load_ns=156100 entry_ns=200000 first_ns=561800 first_total_ns=761900 demand_ns=1320300 worst_ns=561800 record_ns=1555400 submit_ns=3158400 cleanup_ns=4100 worker_cycles=1830861 process_cycles=6180395 pixels=128 values=2 mip=32827 plan_ns=547800 extra=1 total_ns=3706200
+2026-12-16T10:42:23.9691976Z SCENE same side=256 mode=direct n=5 hits=0 extra=0 races=0 peak=0 wins=0 wcycles=0 pcycles=3771579 plan_us=7.3 load_us=154.6 entry_us=154.8 first_us=506.7 first_total_us=661.7 demand_us=1316.6 worst_us=506.7 record_us=1504.2 submit_us=3089.2 total_us=3096.0 cleanup_us=0.0
+2026-12-16T10:42:23.9693610Z SCENE same side=256 mode=early n=5 hits=0 extra=5 races=5 peak=1 wins=0 wcycles=1740186 pcycles=6180395 plan_us=545.6 load_us=158.0 entry_us=201.6 first_us=563.0 first_total_us=768.2 demand_us=1396.0 worst_us=563.0 record_us=1635.1 submit_us=3168.0 total_us=3713.6 cleanup_us=4.0
+2026-12-16T10:42:23.9695387Z SCENE same side=256 mode=normal n=5 hits=0 extra=5 races=5 peak=1 wins=0 wcycles=1781959 pcycles=6263180 plan_us=536.0 load_us=157.3 entry_us=202.8 first_us=601.7 first_total_us=811.4 demand_us=1383.2 worst_us=601.7 record_us=1621.9 submit_us=3225.5 total_us=3785.4 cleanup_us=3.9
+2026-12-16T10:42:23.9697049Z SCENE same side=256 mode=all1 n=5 hits=0 extra=4 races=4 peak=1 wins=0 wcycles=1768679 pcycles=6172874 plan_us=534.5 load_us=157.3 entry_us=205.0 first_us=566.3 first_total_us=770.6 demand_us=1341.8 worst_us=566.3 record_us=1575.4 submit_us=3151.7 total_us=3686.0 cleanup_us=3.5
+2026-12-16T10:42:23.9698689Z SCENE same side=256 mode=all4 n=5 hits=3 extra=8 races=8 peak=3 wins=0 wcycles=4664282 pcycles=10929722 plan_us=541.2 load_us=182.2 entry_us=338.2 first_us=856.7 first_total_us=1200.2 demand_us=1558.7 worst_us=856.7 record_us=1921.9 submit_us=3464.8 total_us=4001.1 cleanup_us=7.3
+2026-12-16T10:42:23.9708449Z SCENE same side=0 mode=direct n=2 hits=0 extra=0 races=0 peak=0 wins=0 wcycles=0.0 pcycles=3362907.0 plan_us=7.2 load_us=0.1 entry_us=0.3 first_us=500.1 first_total_us=500.4 demand_us=1301.8 worst_us=500.1 record_us=1335.3 submit_us=2927.9 total_us=2935.2 cleanup_us=0.1
+2026-12-16T10:42:23.9710042Z SCENE same side=0 mode=early n=2 hits=0 extra=0 races=0 peak=0 wins=1 wcycles=0.0 pcycles=3363495.0 plan_us=8.3 load_us=0.1 entry_us=0.3 first_us=505.2 first_total_us=505.6 demand_us=1301.3 worst_us=505.2 record_us=1335.3 submit_us=2938.4 total_us=2946.8 cleanup_us=0.1
+2026-12-16T10:42:23.9711089Z SCENE PASS processes=104 pixels=13312 values=208 game=0 adapter=WARP
+2026-12-16T10:42:25.8649818Z BUDGET WARP run=0 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:42:25.8651266Z BUDGET WARP run=0 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:42:25.8652645Z BUDGET WARP run=0 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:42:25.8654071Z BUDGET WARP run=0 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:42:25.8665013Z BUDGET PASS WARP runs=3 modes=4 batches=32 outstanding=2 acquireWaits=0
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49778160706/job/153354117499
+2026-12-16T10:44:49.8967440Z Ran 36 tests in 0.461s
+2026-12-16T10:44:49.8967638Z OK
+2026-12-16T10:44:52.8094197Z SLOTS PASS requests=200000 threads=8 resets=1024 wrong=0
+2026-12-16T10:44:53.5805481Z FIRST CPU PASS scenes=500 requests=6000 forcedLate=1 duplicateProducers=0 wrong=0
+2026-12-16T10:44:54.1304147Z BUDGET CPU PASS two lanes, independent fences, device loss, full cap, idle and pressure
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49778160706/job/153354116276
+2026-12-16T10:44:58.0832761Z Ran 36 tests in 1.843s
+2026-12-16T10:44:58.0833081Z OK
+2026-12-16T10:45:15.6446391Z PSO PASS adapter=WARP hardware=0 game=0
+2026-12-16T10:45:17.1059965Z RESTART PASS seed_bytes=12528 processes=18 restored=432 direct=432 retained=360 pixels=27648 compute_values=432 adapter=WARP game=0
+2026-12-16T10:45:25.1825363Z SCENE PASS processes=104 pixels=13312 values=208 game=0 adapter=WARP
+2026-12-16T10:45:27.0010283Z WINDOW train side=1024 load_min_ns=2428500 demand_median_ns=1296200 admit=1 load_series=[2432500, 2433700, 2432000, 2432100, 2428500] demand_series=[1296200, 1257000, 1298400, 1323200, 1280100]
+2026-12-16T10:45:27.0012687Z WINDOW train side=256 load_min_ns=153300 demand_median_ns=1349800 admit=0 load_series=[153300, 153600, 153700, 153400, 153300] demand_series=[1333900, 1462600, 1349800, 1363300, 1343000]
+2026-12-16T10:45:27.0014211Z WINDOW catalog_ns=557400 recipes=12
+2026-12-16T10:45:27.0061641Z WINDOW match arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=75061876 first_us=2959.6 demand_us=1307.5 total_us=5366.8 sum_ns=42947300 with_catalog_ns=42947300
+2026-12-16T10:45:27.0064045Z WINDOW match arm=guarded n=8 starts=8 hits=48 extra=0 races=0 wins=8 wc=27661726 pc=81693140 first_us=2498.2 demand_us=0.2 total_us=4116.5 sum_ns=32929800 with_catalog_ns=33487200
+2026-12-16T10:45:28.1118043Z WINDOW partial arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=76066498 first_us=2972.8 demand_us=1335.0 total_us=5400.1 sum_ns=43661200 with_catalog_ns=43661200
+2026-12-16T10:45:28.1120320Z WINDOW partial arm=guarded n=8 starts=8 hits=24 extra=24 races=0 wins=8 wc=29362147 pc=93500401 first_us=2751.6 demand_us=481.9 total_us=4610.6 sum_ns=37427300 with_catalog_ns=37984700
+2026-12-16T10:45:29.0862117Z WINDOW miss arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=75011404 first_us=2956.5 demand_us=1295.8 total_us=5337.3 sum_ns=42936600 with_catalog_ns=42936600
+2026-12-16T10:45:29.0863510Z WINDOW miss arm=guarded n=8 starts=4 hits=0 extra=24 races=0 wins=4 wc=12750609 pc=84513707 first_us=2903.5 demand_us=987.0 total_us=5166.1 sum_ns=41033800 with_catalog_ns=41591200
+2026-12-16T10:45:29.0913981Z WINDOW short arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=30287461 first_us=660.7 demand_us=1315.0 total_us=3089.4 sum_ns=24698500 with_catalog_ns=24698500
+2026-12-16T10:45:29.0914986Z WINDOW short arm=guarded n=8 starts=0 hits=0 extra=0 races=0 wins=4 wc=0 pc=30881737 first_us=665.2 demand_us=1319.5 total_us=3095.8 sum_ns=24917400 with_catalog_ns=25474800
+2026-12-16T10:45:29.6893449Z WINDOW sudden arm=direct n=4 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=15290131 first_us=665.6 demand_us=1322.9 total_us=3160.5 sum_ns=12695300 with_catalog_ns=12695300
+2026-12-16T10:45:29.6894542Z WINDOW sudden arm=guarded n=4 starts=1 hits=0 extra=1 races=1 wins=3 wc=1778774 pc=17466223 first_us=682.5 demand_us=1330.2 total_us=3132.2 sum_ns=12567600 with_catalog_ns=13125000
+2026-12-16T10:45:29.6912826Z WINDOW pressure arm=direct n=4 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=37943248 first_us=3055.6 demand_us=1301.8 total_us=5451.6 sum_ns=21726700 with_catalog_ns=21726700
+2026-12-16T10:45:29.6913867Z WINDOW pressure arm=guarded n=4 starts=0 hits=0 extra=0 races=0 wins=3 wc=0 pc=37374383 first_us=2993.8 demand_us=1282.1 total_us=5345.1 sum_ns=21423800 with_catalog_ns=21981200
+2026-12-16T10:45:29.6914592Z WINDOW PASS measurements=80 controls=10 game=0 adapter=WARP
+2026-12-16T10:45:31.7054065Z BUDGET scratchCap=786432 fixedReadbackAllocated=786432
+2026-12-16T10:45:31.7055382Z BUDGET WARP run=0 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:45:31.7057161Z BUDGET WARP run=0 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:45:31.7058948Z BUDGET WARP run=0 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:45:31.7060831Z BUDGET WARP run=0 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:45:31.7062622Z BUDGET WARP run=1 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:45:31.7064432Z BUDGET WARP run=1 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:45:31.7066066Z BUDGET WARP run=1 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:45:31.7067679Z BUDGET WARP run=1 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:45:31.7069224Z BUDGET WARP run=2 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:45:31.7070826Z BUDGET WARP run=2 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:45:31.7072451Z BUDGET WARP run=2 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:45:31.7074549Z BUDGET WARP run=2 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:45:31.7075754Z BUDGET PASS WARP runs=3 modes=4 batches=32 outstanding=2 acquireWaits=0
+2026-12-16T10:45:33.1059019Z HEAP PASS WARP pairs=3 regionsPerRun=8 direct+copy fullOverwrite=1 acquireWaits=0
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49778917298/job/153356730737
+2026-12-16T10:49:01.2258869Z Ran 39 tests in 0.712s
+2026-12-16T10:49:01.2261337Z OK
+2026-12-16T10:49:05.0812108Z SLOTS PASS requests=200000 threads=8 resets=1024 wrong=0
+2026-12-16T10:49:06.2759450Z FIRST CPU PASS scenes=500 requests=6000 forcedLate=1 duplicateProducers=0 wrong=0
+2026-12-16T10:49:07.1215505Z BUDGET CPU PASS two lanes, independent fences, device loss, full cap, idle and pressure
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49778917298/job/153356731203
+2026-12-16T10:49:10.8975260Z Ran 39 tests in 1.850s
+2026-12-16T10:49:10.8975609Z OK
+2026-12-16T10:49:32.8357048Z PSO PASS adapter=WARP hardware=0 game=0
+2026-12-16T10:49:34.3884227Z RESTART PASS seed_bytes=12528 processes=18 restored=432 direct=432 retained=360 pixels=27648 compute_values=432 adapter=WARP game=0
+2026-12-16T10:49:43.0154554Z SCENE PASS processes=104 pixels=13312 values=208 game=0 adapter=WARP
+2026-12-16T10:49:44.9238083Z WINDOW train side=1024 load_min_ns=2552400 demand_median_ns=1337600 admit=1 load_series=[2552400, 2583300, 2555400, 2620900, 2571600] demand_series=[1293900, 1340600, 1311700, 1337600, 1376600]
+2026-12-16T10:49:44.9239896Z WINDOW train side=256 load_min_ns=153200 demand_median_ns=1284700 admit=0 load_series=[155200, 154000, 154800, 153300, 153200] demand_series=[1408100, 1321200, 1255400, 1283900, 1284700]
+2026-12-16T10:49:44.9240973Z WINDOW catalog_ns=549700 recipes=12
+2026-12-16T10:49:44.9291129Z WINDOW match arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=77035987 first_us=3061.1 demand_us=1343.0 total_us=5533.9 sum_ns=44227200 with_catalog_ns=44227200
+2026-12-16T10:49:44.9292769Z WINDOW match arm=guarded n=8 starts=8 hits=48 extra=0 races=0 wins=8 wc=29659333 pc=84370968 first_us=2515.5 demand_us=0.2 total_us=4162.1 sum_ns=33409500 with_catalog_ns=33959200
+2026-12-16T10:49:46.0583415Z WINDOW partial arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=75777447 first_us=2995.1 demand_us=1322.9 total_us=5436.5 sum_ns=43591600 with_catalog_ns=43591600
+2026-12-16T10:49:46.0585308Z WINDOW partial arm=guarded n=8 starts=8 hits=24 extra=24 races=0 wins=8 wc=27729125 pc=92300664 first_us=2796.7 demand_us=491.4 total_us=4712.4 sum_ns=37490900 with_catalog_ns=38040600
+2026-12-16T10:49:47.0803368Z WINDOW miss arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=76046947 first_us=3044.7 demand_us=1301.3 total_us=5449.6 sum_ns=43637300 with_catalog_ns=43637300
+2026-12-16T10:49:47.0804508Z WINDOW miss arm=guarded n=8 starts=4 hits=0 extra=24 races=0 wins=8 wc=15090750 pc=88538790 first_us=2930.0 demand_us=991.0 total_us=5188.2 sum_ns=41775900 with_catalog_ns=42325600
+2026-12-16T10:49:47.0849711Z WINDOW short arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=30523373 first_us=666.5 demand_us=1319.2 total_us=3112.8 sum_ns=24917700 with_catalog_ns=24917700
+2026-12-16T10:49:48.1176691Z WINDOW short arm=guarded n=8 starts=0 hits=0 extra=0 races=0 wins=7 wc=0 pc=30567133 first_us=665.6 demand_us=1346.8 total_us=3126.1 sum_ns=24824600 with_catalog_ns=25374300
+2026-12-16T10:49:48.1205645Z WINDOW sudden arm=direct n=4 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=15456732 first_us=699.1 demand_us=1349.5 total_us=3178.8 sum_ns=12687200 with_catalog_ns=12687200
+2026-12-16T10:49:48.1206696Z WINDOW sudden arm=guarded n=4 starts=1 hits=0 extra=1 races=1 wins=2 wc=1711423 pc=17867359 first_us=696.5 demand_us=1353.5 total_us=3180.3 sum_ns=12761000 with_catalog_ns=13310700
+2026-12-16T10:49:48.1242184Z WINDOW pressure arm=direct n=4 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=38586250 first_us=3100.2 demand_us=1304.5 total_us=5525.1 sum_ns=21985400 with_catalog_ns=21985400
+2026-12-16T10:49:48.1244166Z WINDOW pressure arm=guarded n=4 starts=0 hits=0 extra=0 races=0 wins=2 wc=0 pc=38706277 first_us=3101.2 demand_us=1332.6 total_us=5521.6 sum_ns=22096300 with_catalog_ns=22646000
+2026-12-16T10:49:48.1245541Z WINDOW PASS measurements=80 controls=10 game=0 adapter=WARP
+2026-12-16T10:49:50.2847689Z LEARN same arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=114293724 feedback_ns=0 sum_ns=65835000 with_catalog_ns=65835000
+2026-12-16T10:49:50.2852100Z LEARN same arm=guarded n=12 starts=12 hits=72 extra=0 races=0 wc=41673986 pc=123249380 feedback_ns=108800 sum_ns=50068900 with_catalog_ns=50727400
+2026-12-16T10:49:50.2853822Z LEARN same arm=adapt n=12 starts=12 hits=72 extra=0 races=0 wc=42816641 pc=125507859 feedback_ns=106800 sum_ns=50666400 with_catalog_ns=51322900
+2026-12-16T10:49:52.4752492Z LEARN mixed arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=115429127 feedback_ns=0 sum_ns=66129000 with_catalog_ns=66129000
+2026-12-16T10:49:52.4753794Z LEARN mixed arm=guarded n=12 starts=12 hits=36 extra=36 races=0 wc=42837270 pc=140610785 feedback_ns=71700 sum_ns=56478700 with_catalog_ns=57100100
+2026-12-16T10:49:52.4755363Z LEARN mixed arm=adapt n=12 starts=12 hits=66 extra=6 races=0 wc=41238155 pc=125821837 feedback_ns=105700 sum_ns=51093000 with_catalog_ns=51748400
+2026-12-16T10:49:53.5399201Z LEARN changed arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=113670150 feedback_ns=0 sum_ns=65306500 with_catalog_ns=65306500
+2026-12-16T10:49:53.5400070Z LEARN changed arm=guarded n=12 starts=6 hits=0 extra=36 races=0 wc=21167583 pc=130352000 feedback_ns=43400 sum_ns=62552300 with_catalog_ns=63145400
+2026-12-16T10:49:53.5400964Z LEARN changed arm=adapt n=12 starts=9 hits=42 extra=12 races=0 wc=31929186 pc=126777185 feedback_ns=94600 sum_ns=55927200 with_catalog_ns=56571500
+2026-12-16T10:49:55.7349812Z LEARN flip arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=116174813 feedback_ns=0 sum_ns=66660400 with_catalog_ns=66660400
+2026-12-16T10:49:55.7351321Z LEARN flip arm=guarded n=12 starts=12 hits=36 extra=36 races=0 wc=42981134 pc=137584508 feedback_ns=73400 sum_ns=55292600 with_catalog_ns=55915700
+2026-12-16T10:49:55.7352875Z LEARN flip arm=adapt n=12 starts=2 hits=6 extra=6 races=0 wc=6978236 pc=119064139 feedback_ns=60700 sum_ns=64408000 with_catalog_ns=65018400
+2026-12-16T10:49:56.9849817Z LEARN shift arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=113496372 feedback_ns=0 sum_ns=65134300 with_catalog_ns=65134300
+2026-12-16T10:49:56.9850874Z LEARN shift arm=guarded n=12 starts=8 hits=24 extra=24 races=0 wc=27272861 pc=128392072 feedback_ns=52600 sum_ns=58866900 with_catalog_ns=59469200
+2026-12-16T10:49:56.9851965Z LEARN shift arm=adapt n=12 starts=11 hits=60 extra=6 races=0 wc=38119866 pc=125016666 feedback_ns=105600 sum_ns=52332800 with_catalog_ns=52988100
+2026-12-16T10:49:56.9852747Z LEARN PASS measurements=180 admit=1 adapter=WARP game=0
+2026-12-16T10:49:59.0399656Z BUDGET scratchCap=786432 fixedReadbackAllocated=786432
+2026-12-16T10:49:59.0401213Z BUDGET WARP run=0 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:49:59.0403229Z BUDGET WARP run=0 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:49:59.0405331Z BUDGET WARP run=0 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:49:59.0407185Z BUDGET WARP run=0 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:49:59.0409053Z BUDGET WARP run=1 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:49:59.0410781Z BUDGET WARP run=1 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:49:59.0412526Z BUDGET WARP run=1 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:49:59.0414189Z BUDGET WARP run=1 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:49:59.0415729Z BUDGET WARP run=2 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:49:59.0417327Z BUDGET WARP run=2 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:49:59.0418944Z BUDGET WARP run=2 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:49:59.0420752Z BUDGET WARP run=2 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:49:59.0421893Z BUDGET PASS WARP runs=3 modes=4 batches=32 outstanding=2 acquireWaits=0
+2026-12-16T10:50:00.4942101Z HEAP PASS WARP pairs=3 regionsPerRun=8 direct+copy fullOverwrite=1 acquireWaits=0
+
+group arm run seen issued hits extra race total_ns feedback_ns process_cycles worker_cycles
+same direct 0 1323 0 0 0 0 5483900 0 9470475 0
+same guarded 0 1323 1323 6 0 0 4089100 6500 9978875 3241105
+same adapt 0 1323 1323 6 0 0 4174700 12300 10314522 3526603
+same direct 1 1323 0 0 0 0 5549900 0 9745120 0
+same adapt 1 1323 1323 6 0 0 4323400 10300 10759077 3809455
+same guarded 1 1323 1323 6 0 0 4170800 6200 10201406 3478535
+same guarded 2 1323 1323 6 0 0 4123300 5900 10307617 3617646
+same direct 2 1323 0 0 0 0 5522300 0 9584351 0
+same adapt 2 1323 1323 6 0 0 4141800 8500 10247346 3468882
+same guarded 3 1323 1323 6 0 0 4104200 5400 9926149 3254849
+same adapt 3 1323 1323 6 0 0 4260700 8400 10852986 3810314
+same direct 3 1323 0 0 0 0 5425300 0 9355007 0
+same adapt 4 1323 1323 6 0 0 4170700 8700 10505402 3765331
+same direct 4 1323 0 0 0 0 5416700 0 9270555 0
+same guarded 4 1323 1323 6 0 0 4097600 6400 10268710 3612795
+same adapt 5 1323 1323 6 0 0 4300400 8500 10812880 3705797
+same guarded 5 1323 1323 6 0 0 4213400 6600 10109557 3354197
+same direct 5 1323 0 0 0 0 5882700 0 10272997 0
+same direct 6 1323 0 0 0 0 5296500 0 9342413 0
+same guarded 6 1323 1323 6 0 0 4164000 6200 10031527 3133281
+same adapt 6 1323 1323 6 0 0 4174800 8400 10380673 3483141
+same direct 7 1323 0 0 0 0 5431100 0 9416869 0
+same adapt 7 1323 1323 6 0 0 4238100 8400 10405958 3385827
+same guarded 7 1323 1323 6 0 0 4290200 6300 10815964 3713563
+same guarded 8 1323 1323 6 0 0 4255100 5800 10617785 3621002
+same direct 8 1323 0 0 0 0 5529000 0 9705381 0
+same adapt 8 1323 1323 6 0 0 4343900 8300 10097942 3350914
+same guarded 9 1323 1323 6 0 0 4184200 5200 10519737 3766556
+same adapt 9 1323 1323 6 0 0 4154500 8500 10149762 3328374
+same direct 9 1323 0 0 0 0 5620300 0 9711873 0
+same adapt 10 1323 1323 6 0 0 4157000 8200 10719314 3861837
+same direct 10 1323 0 0 0 0 5375600 0 9196932 0
+same guarded 10 1323 1323 6 0 0 4273900 42600 10415391 3470351
+same adapt 11 1323 1323 6 0 0 4226400 8300 10261997 3320166
+same guarded 11 1323 1323 6 0 0 4103100 5700 10056662 3410106
+same direct 11 1323 0 0 0 0 5301700 0 9221751 0
+mixed direct 0 2387 0 0 0 0 5428100 0 9452394 0
+mixed guarded 0 2387 1323 3 3 0 4648900 5700 12401016 4270178
+mixed adapt 0 2387 1323 3 3 0 4620200 8600 11198363 3127082
+mixed direct 1 2387 0 0 0 0 5206000 0 9126789 0
+mixed adapt 1 2387 1323 3 3 0 4718100 9200 11353964 3189508
+mixed guarded 1 2387 1323 3 3 0 4920000 5600 11717957 3335895
+mixed guarded 2 2387 1323 3 3 0 4712300 5600 11443777 3348415
+mixed direct 2 2387 0 0 0 0 5689400 0 10006927 0
+mixed adapt 2 2387 2387 6 0 0 4226800 9000 10277948 3313870
+mixed guarded 3 2387 1323 3 3 0 4725500 6500 11745276 3597898
+mixed adapt 3 2387 2387 6 0 0 4230500 8600 10131462 3268398
+mixed direct 3 2387 0 0 0 0 5550500 0 9740808 0
+mixed adapt 4 2387 2387 6 0 0 4098600 8200 10224070 3617033
+mixed direct 4 2387 0 0 0 0 5506700 0 9682399 0
+mixed guarded 4 2387 1323 3 3 0 4852900 5900 11898913 3474271
+mixed adapt 5 2387 2387 6 0 0 4273400 9600 10545240 3461188
+mixed guarded 5 2387 1323 3 3 0 4638000 6000 11233349 3267100
+mixed direct 5 2387 0 0 0 0 5524800 0 9667822 0
+mixed direct 6 2387 0 0 0 0 5791100 0 10209174 0
+mixed guarded 6 2387 1323 3 3 0 4722800 5800 11541364 3308309
+mixed adapt 6 2387 2387 6 0 0 4190100 8900 10161105 3411355
+mixed direct 7 2387 0 0 0 0 5524600 0 9441443 0
+mixed adapt 7 2387 2387 6 0 0 4113400 8700 10258542 3433896
+mixed guarded 7 2387 1323 3 3 0 4635600 6300 11690174 3505337
+mixed guarded 8 2387 1323 3 3 0 4581100 5600 11285949 3397685
+mixed direct 8 2387 0 0 0 0 5303800 0 9279816 0
+mixed adapt 8 2387 2387 6 0 0 4071100 8600 9930683 3288047
+mixed guarded 9 2387 1323 3 3 0 4712500 5900 12001469 3797034
+mixed adapt 9 2387 2387 6 0 0 4254300 8400 10656004 3640920
+mixed direct 9 2387 0 0 0 0 5626900 0 9801250 0
+mixed adapt 10 2387 2387 6 0 0 4146300 9100 10670386 3873132
+mixed direct 10 2387 0 0 0 0 5423500 0 9348587 0
+mixed guarded 10 2387 1323 3 3 0 4690100 5500 11738931 3662653
+mixed adapt 11 2387 2387 6 0 0 4150200 8800 10414070 3613726
+mixed guarded 11 2387 1323 3 3 0 4639000 7300 11912610 3872495
+mixed direct 11 2387 0 0 0 0 5553600 0 9671718 0
+changed direct 0 2772 0 0 0 0 5399700 0 9342732 0
+changed guarded 0 2772 1323 0 6 0 5005100 5400 12488090 3963953
+changed adapt 0 2772 1323 0 6 0 4976400 8300 12496960 3755483
+changed direct 1 2772 0 0 0 0 5304700 0 9229052 0
+changed adapt 1 2772 1323 0 6 0 4999600 9400 11912513 3209231
+changed guarded 1 2772 1323 0 6 0 4736700 6600 11782270 3317814
+changed guarded 2 2772 0 0 0 0 5502400 1000 9549365 0
+changed direct 2 2772 0 0 0 0 5378400 0 9341286 0
+changed adapt 2 2772 0 0 0 0 5283800 4000 9225034 0
+changed guarded 3 2772 0 0 0 0 5349100 1000 9361132 0
+changed adapt 3 2772 0 0 0 0 5466800 4500 9454280 0
+changed direct 3 2772 0 0 0 0 5627200 0 9805144 0
+changed adapt 4 2772 0 0 0 0 5555300 4900 9719150 0
+changed direct 4 2772 0 0 0 0 5387900 0 9376910 0
+changed guarded 4 2772 0 0 0 0 5571100 1400 9482553 0
+changed adapt 5 2772 2772 6 0 0 4330500 9300 10816824 3661770
+changed guarded 5 2772 1323 0 6 0 4919300 5800 11905479 3292408
+changed direct 5 2772 0 0 0 0 5504600 0 9580456 0
+changed direct 6 2772 0 0 0 0 5687900 0 9775965 0
+changed guarded 6 2772 1323 0 6 0 4973000 6600 12366595 3576192
+changed adapt 6 2772 2772 6 0 0 4336800 9100 10652157 3472042
+changed direct 7 2772 0 0 0 0 5385600 0 9357898 0
+changed adapt 7 2772 2772 6 0 0 4098300 8400 10362815 3687716
+changed guarded 7 2772 0 0 0 0 5821700 1700 10320871 0
+changed guarded 8 2772 0 0 0 0 5411800 900 9336705 0
+changed direct 8 2772 0 0 0 0 5323800 0 9376885 0
+changed adapt 8 2772 2772 6 0 0 4176200 8900 10362350 3317153
+changed guarded 9 2772 0 0 0 0 5459200 800 9512321 0
+changed adapt 9 2772 2772 6 0 0 4257700 8600 10643486 3602995
+changed direct 9 2772 0 0 0 0 5544100 0 9747276 0
+changed adapt 10 2772 2772 6 0 0 4246100 9300 10714071 3693988
+changed direct 10 2772 0 0 0 0 5317800 0 9244340 0
+changed guarded 10 2772 1323 0 6 0 4845300 5800 11778129 3342290
+changed adapt 11 2772 2772 6 0 0 4199700 9900 10417545 3528808
+changed guarded 11 2772 1323 0 6 0 4957600 6400 12468490 3674926
+changed direct 11 2772 0 0 0 0 5444800 0 9492206 0
+flip direct 0 1323 0 0 0 0 5472100 0 9544269 0
+flip guarded 0 1323 1323 6 0 0 4267100 6200 10792910 3740586
+flip adapt 0 1323 1323 6 0 0 4167100 8600 10167450 3542136
+flip direct 1 2772 0 0 0 0 5742300 0 9943839 0
+flip adapt 1 2772 1323 0 6 0 4860200 8600 11977754 3436100
+flip guarded 1 2772 1323 0 6 0 4968000 6100 12510534 3731375
+flip guarded 2 1323 1323 6 0 0 4153000 5900 10339808 3617082
+flip direct 2 1323 0 0 0 0 5614600 0 9803822 0
+flip adapt 2 1323 0 0 0 0 5589300 4200 9671669 0
+flip guarded 3 2772 1323 0 6 0 4846200 5800 12247280 3570973
+flip adapt 3 2772 0 0 0 0 5383300 4400 9481622 0
+flip direct 3 2772 0 0 0 0 5439900 0 9566687 0
+flip adapt 4 1323 0 0 0 0 5841000 4200 10175902 0
+flip direct 4 1323 0 0 0 0 5756900 0 9787457 0
+flip guarded 4 1323 1323 6 0 0 4236700 5800 10687048 3662554
+flip adapt 5 2772 0 0 0 0 5543400 4300 9738260 0
+flip guarded 5 2772 1323 0 6 0 5043600 6300 12476331 3504529
+flip direct 5 2772 0 0 0 0 5519100 0 9593539 0
+flip direct 6 1323 0 0 0 0 5525500 0 9575972 0
+flip guarded 6 1323 1323 6 0 0 4221900 5400 10657965 3691219
+flip adapt 6 1323 0 0 0 0 5594900 4300 9754870 0
+flip direct 7 2772 0 0 0 0 5505700 0 9655083 0
+flip adapt 7 2772 0 0 0 0 5488500 4300 9550075 0
+flip guarded 7 2772 1323 0 6 0 5015700 5700 12227339 3442250
+flip guarded 8 1323 1323 6 0 0 4271800 6000 10546466 3553382
+flip direct 8 1323 0 0 0 0 5483000 0 9624041 0
+flip adapt 8 1323 0 0 0 0 5596600 3900 9782434 0
+flip guarded 9 2772 1323 0 6 0 4994800 8000 12331073 3634624
+flip adapt 9 2772 0 0 0 0 5528300 4600 9747080 0
+flip direct 9 2772 0 0 0 0 5433300 0 9589961 0
+flip adapt 10 1323 0 0 0 0 5394800 4900 9522415 0
+flip direct 10 1323 0 0 0 0 5675700 0 9912946 0
+flip guarded 10 1323 1323 6 0 0 4240000 6100 10484090 3430760
+flip adapt 11 2772 0 0 0 0 5420600 4400 9494608 0
+flip guarded 11 2772 1323 0 6 0 5033800 6100 12283664 3401800
+flip direct 11 2772 0 0 0 0 5492300 0 9577197 0
+shift direct 0 1323 0 0 0 0 5498800 0 9539590 0
+shift guarded 0 1323 1323 6 0 0 4213100 6600 10217576 3410669
+shift adapt 0 1323 1323 6 0 0 4238400 10400 10320698 3462854
+shift direct 1 1323 0 0 0 0 5461200 0 9549193 0
+shift adapt 1 1323 1323 6 0 0 4077800 8900 10329985 3703200
+shift guarded 1 1323 1323 6 0 0 4216100 5800 10390254 3489731
+shift guarded 2 1323 1323 6 0 0 4121800 5800 10467942 3708516
+shift direct 2 1323 0 0 0 0 5501200 0 9594029 0
+shift adapt 2 1323 1323 6 0 0 4252700 8500 10285395 3294956
+shift guarded 3 1323 1323 6 0 0 4353700 5700 10632582 3512810
+shift adapt 3 1323 1323 6 0 0 4216000 8700 10165074 3288169
+shift direct 3 1323 0 0 0 0 5323400 0 9227925 0
+shift adapt 4 2772 1323 0 6 0 4751300 8000 11540136 3174146
+shift direct 4 2772 0 0 0 0 5317700 0 9281016 0
+shift guarded 4 2772 1323 0 6 0 4958600 7100 11745300 3271902
+shift adapt 5 2772 0 0 0 0 5458200 4800 9464669 0
+shift guarded 5 2772 1323 0 6 0 4769800 6000 11796505 3397268
+shift direct 5 2772 0 0 0 0 5443600 0 9484293 0
+shift direct 6 2772 0 0 0 0 5427700 0 9405256 0
+shift guarded 6 2772 0 0 0 0 5444600 1100 9450067 0
+shift adapt 6 2772 2772 6 0 0 4421600 8500 10727717 3348047
+shift direct 7 2772 0 0 0 0 5344900 0 9290155 0
+shift adapt 7 2772 2772 6 0 0 4302100 8600 10903089 3743723
+shift guarded 7 2772 0 0 0 0 5541000 900 9664172 0
+shift guarded 8 2772 0 0 0 0 5705700 900 10081480 0
+shift direct 8 2772 0 0 0 0 5322100 0 9268448 0
+shift adapt 8 2772 2772 6 0 0 4262200 8600 10657353 3653489
+shift guarded 9 2772 1323 0 6 0 4996800 5700 11979741 3203596
+shift adapt 9 2772 2772 6 0 0 4097000 13200 10262168 3579474
+shift direct 9 2772 0 0 0 0 5610800 0 9801323 0
+shift adapt 10 2772 2772 6 0 0 4175500 8700 10440454 3647780
+shift direct 10 2772 0 0 0 0 5516000 0 9539614 0
+shift guarded 10 2772 1323 0 6 0 5050800 6200 12326561 3278369
+shift adapt 11 2772 2772 6 0 0 4080000 8700 9919928 3224028
+shift guarded 11 2772 0 0 0 0 5494900 800 9639892 0
+shift direct 11 2772 0 0 0 0 5366900 0 9515530 0
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49779456899/job/153358594804
+2026-12-16T10:52:03.8857774Z Ran 42 tests in 0.527s
+2026-12-16T10:52:03.8858226Z OK
+2026-12-16T10:52:07.4681986Z SLOTS PASS requests=200000 threads=8 resets=1024 wrong=0
+2026-12-16T10:52:08.3854394Z FIRST CPU PASS scenes=500 requests=6000 forcedLate=1 duplicateProducers=0 wrong=0
+2026-12-16T10:52:09.0424488Z BUDGET CPU PASS two lanes, independent fences, device loss, full cap, idle and pressure
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49779456899/job/153358594254
+2026-12-16T10:52:07.0830301Z Ran 42 tests in 1.027s
+2026-12-16T10:52:07.0832944Z OK
+2026-12-16T10:52:23.4615850Z PSO PASS adapter=WARP hardware=0 game=0
+2026-12-16T10:52:24.5474541Z RESTART PASS seed_bytes=12528 processes=18 restored=432 direct=432 retained=360 pixels=27648 compute_values=432 adapter=WARP game=0
+2026-12-16T10:52:30.5731530Z SCENE PASS processes=104 pixels=13312 values=208 game=0 adapter=WARP
+2026-12-16T10:52:31.9500775Z WINDOW train side=1024 load_min_ns=1729900 demand_median_ns=858200 admit=1 load_series=[1761400, 1785100, 1828400, 1736400, 1729900] demand_series=[880300, 857600, 868800, 858200, 847400]
+2026-12-16T10:52:31.9501457Z WINDOW train side=256 load_min_ns=110500 demand_median_ns=897800 admit=0 load_series=[112400, 113000, 111000, 111200, 110500] demand_series=[1028000, 880100, 890300, 897800, 941000]
+2026-12-16T10:52:31.9501813Z WINDOW catalog_ns=395800 recipes=12
+2026-12-16T10:52:31.9526205Z WINDOW match arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=56346290 first_us=2285.6 demand_us=862.4 total_us=3801.0 sum_ns=30132700 with_catalog_ns=30132700
+2026-12-16T10:52:31.9526750Z WINDOW match arm=guarded n=8 starts=8 hits=48 extra=0 races=0 wins=8 wc=18530330 pc=62055499 first_us=1878.0 demand_us=0.1 total_us=3001.5 sum_ns=24032800 with_catalog_ns=24428600
+2026-12-16T10:52:32.7763210Z WINDOW partial arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=56613674 first_us=2271.6 demand_us=864.3 total_us=3779.2 sum_ns=30305000 with_catalog_ns=30305000
+2026-12-16T10:52:32.7763786Z WINDOW partial arm=guarded n=8 starts=8 hits=24 extra=24 races=0 wins=8 wc=17495764 pc=68034118 first_us=2100.8 demand_us=347.8 total_us=3353.3 sum_ns=26847300 with_catalog_ns=27243100
+2026-12-16T10:52:33.4995543Z WINDOW miss arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=55304938 first_us=2243.3 demand_us=853.1 total_us=3733.1 sum_ns=29676700 with_catalog_ns=29676700
+2026-12-16T10:52:33.4996077Z WINDOW miss arm=guarded n=8 starts=4 hits=0 extra=24 races=0 wins=7 wc=8839246 pc=62355278 first_us=2150.8 demand_us=596.3 total_us=3540.3 sum_ns=28382800 with_catalog_ns=28778600
+2026-12-16T10:52:33.5017624Z WINDOW short arm=direct n=8 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=20263854 first_us=560.5 demand_us=852.0 total_us=2052.3 sum_ns=16102700 with_catalog_ns=16102700
+2026-12-16T10:52:34.3015246Z WINDOW short arm=guarded n=8 starts=0 hits=0 extra=0 races=0 wins=5 wc=0 pc=20323238 first_us=523.8 demand_us=839.1 total_us=2062.8 sum_ns=16122900 with_catalog_ns=16518700
+2026-12-16T10:52:34.3025672Z WINDOW sudden arm=direct n=4 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=10470590 first_us=552.7 demand_us=852.4 total_us=2059.7 sum_ns=8205400 with_catalog_ns=8205400
+2026-12-16T10:52:34.3026480Z WINDOW sudden arm=guarded n=4 starts=2 hits=0 extra=0 races=0 wins=1 wc=1274 pc=11869415 first_us=591.5 demand_us=882.8 total_us=2103.8 sum_ns=8384200 with_catalog_ns=8780000
+2026-12-16T10:52:34.3040176Z WINDOW pressure arm=direct n=4 starts=0 hits=0 extra=0 races=0 wins=0 wc=0 pc=27592708 first_us=2190.3 demand_us=815.2 total_us=3644.6 sum_ns=14760100 with_catalog_ns=14760100
+2026-12-16T10:52:34.3040715Z WINDOW pressure arm=guarded n=4 starts=0 hits=0 extra=0 races=0 wins=2 wc=0 pc=27380938 first_us=2230.0 demand_us=823.7 total_us=3730.4 sum_ns=14747000 with_catalog_ns=15142800
+2026-12-16T10:52:34.3041109Z WINDOW PASS measurements=80 controls=10 game=0 adapter=WARP
+2026-12-16T10:52:35.8772089Z LEARN same arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=84461312 feedback_ns=0 sum_ns=45353500 with_catalog_ns=45353500
+2026-12-16T10:52:35.8772844Z LEARN same arm=guarded n=12 starts=12 hits=72 extra=0 races=0 wc=28181270 pc=96105409 feedback_ns=68600 sum_ns=37086800 with_catalog_ns=37551200
+2026-12-16T10:52:35.8773548Z LEARN same arm=adapt n=12 starts=12 hits=72 extra=0 races=0 wc=27381458 pc=93467269 feedback_ns=109200 sum_ns=36181200 with_catalog_ns=36686200
+2026-12-16T10:52:37.4692870Z LEARN mixed arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=85213908 feedback_ns=0 sum_ns=45599100 with_catalog_ns=45599100
+2026-12-16T10:52:37.4693596Z LEARN mixed arm=guarded n=12 starts=12 hits=36 extra=36 races=0 wc=26708994 pc=103966951 feedback_ns=69800 sum_ns=40696600 with_catalog_ns=41162200
+2026-12-16T10:52:37.4694318Z LEARN mixed arm=adapt n=12 starts=12 hits=66 extra=6 races=0 wc=27738568 pc=97110026 feedback_ns=102800 sum_ns=37847500 with_catalog_ns=38346100
+2026-12-16T10:52:38.3609118Z LEARN changed arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=86448596 feedback_ns=0 sum_ns=46098200 with_catalog_ns=46098200
+2026-12-16T10:52:38.3609763Z LEARN changed arm=guarded n=12 starts=6 hits=0 extra=36 races=0 wc=13280904 pc=95634706 feedback_ns=40400 sum_ns=43543800 with_catalog_ns=43980000
+2026-12-16T10:52:38.3610611Z LEARN changed arm=adapt n=12 starts=9 hits=42 extra=12 races=0 wc=19670768 pc=90926809 feedback_ns=89100 sum_ns=38860000 with_catalog_ns=39344900
+2026-12-16T10:52:39.9807660Z LEARN flip arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=86307442 feedback_ns=0 sum_ns=46332200 with_catalog_ns=46332200
+2026-12-16T10:52:39.9808396Z LEARN flip arm=guarded n=12 starts=12 hits=36 extra=36 races=0 wc=27762930 pc=101901097 feedback_ns=66000 sum_ns=39516800 with_catalog_ns=39978600
+2026-12-16T10:52:39.9809083Z LEARN flip arm=adapt n=12 starts=2 hits=6 extra=6 races=0 wc=4589104 pc=88602669 feedback_ns=59600 sum_ns=45275400 with_catalog_ns=45730800
+2026-12-16T10:52:40.9162380Z LEARN shift arm=direct n=12 starts=0 hits=0 extra=0 races=0 wc=0 pc=85837180 feedback_ns=0 sum_ns=45989300 with_catalog_ns=45989300
+2026-12-16T10:52:40.9162828Z LEARN shift arm=guarded n=12 starts=8 hits=24 extra=24 races=0 wc=20226804 pc=98563918 feedback_ns=50500 sum_ns=42073900 with_catalog_ns=42520200
+2026-12-16T10:52:40.9163282Z LEARN shift arm=adapt n=12 starts=11 hits=60 extra=6 races=0 wc=25822680 pc=95107844 feedback_ns=103600 sum_ns=37760200 with_catalog_ns=38259600
+2026-12-16T10:52:40.9163617Z LEARN PASS measurements=180 admit=1 adapter=WARP game=0
+2026-12-16T10:52:42.1404583Z BUDGET scratchCap=786432 fixedReadbackAllocated=786432
+2026-12-16T10:52:42.1405290Z BUDGET WARP run=0 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:52:42.1406140Z BUDGET WARP run=0 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:52:42.1407203Z BUDGET WARP run=0 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:52:42.1408038Z BUDGET WARP run=0 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=56ACB3E4B37F464A overlaps=31
+2026-12-16T10:52:42.1408872Z BUDGET WARP run=1 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:52:42.1409687Z BUDGET WARP run=1 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:52:42.1410518Z BUDGET WARP run=1 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:52:42.1411346Z BUDGET WARP run=1 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=FB5CAB9C51ECC80E overlaps=31
+2026-12-16T10:52:42.1412140Z BUDGET WARP run=2 mode=packed created=32 hits=0 allocated=7471104 peak=786432 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:52:42.1412928Z BUDGET WARP run=2 mode=budget created=21 hits=11 allocated=5046272 peak=786432 cold=655360 pressure=983040 evicted=2621440 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:52:42.1413740Z BUDGET WARP run=2 mode=fresh created=384 hits=0 allocated=25165824 peak=1572864 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:52:42.1414714Z BUDGET WARP run=2 mode=keep created=193 hits=191 allocated=12648448 peak=12648448 cold=0 pressure=0 evicted=0 verified=6463488 hash=DBE9DE5E04D2CAAE overlaps=31
+2026-12-16T10:52:42.1415373Z BUDGET PASS WARP runs=3 modes=4 batches=32 outstanding=2 acquireWaits=0
+2026-12-16T10:52:42.9442304Z HEAP PASS WARP pairs=3 regionsPerRun=8 direct+copy fullOverwrite=1 acquireWaits=0
+
+group arm run seen issued hits extra race total_ns feedback_ns process_cycles worker_cycles
+same direct 0 1323 0 0 0 0 3932300 0 7358078 0
+same guarded 0 1323 1323 6 0 0 4188500 8600 12520612 4009642
+same adapt 0 1323 1323 6 0 0 3235200 14500 8387600 2500758
+same direct 1 1323 0 0 0 0 3901300 0 7256340 0
+same adapt 1 1323 1323 6 0 0 3059100 11000 7949136 2341482
+same guarded 1 1323 1323 6 0 0 3047300 5300 7919391 2283346
+same guarded 2 1323 1323 6 0 0 2905600 5600 7469098 2204670
+same direct 2 1323 0 0 0 0 3776600 0 7033832 0
+same adapt 2 1323 1323 6 0 0 2901400 9000 7479212 2228720
+same guarded 3 1323 1323 6 0 0 2781900 5000 6915687 1971580
+same adapt 3 1323 1323 6 0 0 2835800 6800 6939192 1862328
+same direct 3 1323 0 0 0 0 3521000 0 6514274 0
+same adapt 4 1323 1323 6 0 0 2957700 8100 7730814 2279056
+same direct 4 1323 0 0 0 0 3724100 0 6922786 0
+same guarded 4 1323 1323 6 0 0 2975000 5400 7469514 2080988
+same adapt 5 1323 1323 6 0 0 2958600 7900 7834190 2335788
+same guarded 5 1323 1323 6 0 0 2880900 6100 7469774 2146612
+same direct 5 1323 0 0 0 0 3803600 0 7054424 0
+same direct 6 1323 0 0 0 0 3794300 0 7075978 0
+same guarded 6 1323 1323 6 0 0 2963900 5200 7643714 2267746
+same adapt 6 1323 1323 6 0 0 3011900 8200 7715656 2230098
+same direct 7 1323 0 0 0 0 3856200 0 7189442 0
+same adapt 7 1323 1323 6 0 0 2824900 8100 7209071 2113592
+same guarded 7 1323 1323 6 0 0 2952100 5200 7327892 2050490
+same guarded 8 1323 1323 6 0 0 3006600 5600 7716618 2325362
+same direct 8 1323 0 0 0 0 3478100 0 6508736 0
+same adapt 8 1323 1323 6 0 0 3061100 8700 7946224 2327416
+same guarded 9 1323 1323 6 0 0 3025300 6000 7758061 2250898
+same adapt 9 1323 1323 6 0 0 3078400 8700 7970118 2356302
+same direct 9 1323 0 0 0 0 3826300 0 7124806 0
+same adapt 10 1323 1323 6 0 0 3101900 9300 8064420 2364180
+same direct 10 1323 0 0 0 0 3900700 0 7293676 0
+same guarded 10 1323 1323 6 0 0 3224000 5300 7990398 2298660
+same adapt 11 1323 1323 6 0 0 3155200 8900 8241636 2441738
+same guarded 11 1323 1323 6 0 0 3135700 5300 7904650 2291276
+same direct 11 1323 0 0 0 0 3839000 0 7128940 0
+mixed direct 0 2387 0 0 0 0 3742800 0 6897904 0
+mixed guarded 0 2387 1323 3 3 0 3301300 5200 8158748 1991626
+mixed adapt 0 2387 1323 3 3 0 3202900 7300 7936110 1932554
+mixed direct 1 2387 0 0 0 0 3501700 0 6581016 0
+mixed adapt 1 2387 1323 3 3 0 3445800 9600 8867482 2300480
+mixed guarded 1 2387 1323 3 3 0 3319700 5700 8650069 2216292
+mixed guarded 2 2387 1323 3 3 0 3405600 6400 8984716 2527278
+mixed direct 2 2387 0 0 0 0 3929900 0 7306780 0
+mixed adapt 2 2387 2387 6 0 0 3037500 8200 7932600 2347878
+mixed guarded 3 2387 1323 3 3 0 3427900 5500 8768474 2313558
+mixed adapt 3 2387 2387 6 0 0 3108800 8100 8514454 2823392
+mixed direct 3 2387 0 0 0 0 3889200 0 7261462 0
+mixed adapt 4 2387 2387 6 0 0 3189400 8900 7987642 2356640
+mixed direct 4 2387 0 0 0 0 3890000 0 7244146 0
+mixed guarded 4 2387 1323 3 3 0 3462400 6000 9018802 2365870
+mixed adapt 5 2387 2387 6 0 0 3125100 9100 8086260 2328664
+mixed guarded 5 2387 1323 3 3 0 3403500 6700 8691566 2234258
+mixed direct 5 2387 0 0 0 0 3605200 0 6697678 0
+mixed direct 6 2387 0 0 0 0 3562800 0 6614010 0
+mixed guarded 6 2387 1323 3 3 0 3281400 5800 8121100 1949870
+mixed adapt 6 2387 2387 6 0 0 3023700 9100 7600918 2163512
+mixed direct 7 2387 0 0 0 0 3988500 0 7487792 0
+mixed adapt 7 2387 2387 6 0 0 3095800 8400 8050484 2399358
+mixed guarded 7 2387 1323 3 3 0 3419500 5700 8860852 2325570
+mixed guarded 8 2387 1323 3 3 0 3464600 5400 8956453 2342782
+mixed direct 8 2387 0 0 0 0 3859700 0 7195708 0
+mixed adapt 8 2387 2387 6 0 0 3281800 7700 8377746 2361450
+mixed guarded 9 2387 1323 3 3 0 3473500 5700 8970312 2359734
+mixed adapt 9 2387 2387 6 0 0 3121600 8800 7968818 2296138
+mixed direct 9 2387 0 0 0 0 3956100 0 7428850 0
+mixed adapt 10 2387 2387 6 0 0 3102500 8500 7883330 2263222
+mixed direct 10 2387 0 0 0 0 4051600 0 7707492 0
+mixed guarded 10 2387 1323 3 3 0 3348900 5700 8220420 1913288
+mixed adapt 11 2387 2387 6 0 0 3112600 9100 7904182 2165280
+mixed guarded 11 2387 1323 3 3 0 3388300 6000 8565439 2168868
+mixed direct 11 2387 0 0 0 0 3621600 0 6791070 0
+changed direct 0 2772 0 0 0 0 3643600 0 6763172 0
+changed guarded 0 2772 1323 0 6 0 3434700 5000 8465651 2012504
+changed adapt 0 2772 1323 0 6 0 3364100 7400 8259445 1947608
+changed direct 1 2772 0 0 0 0 3732800 0 6993584 0
+changed adapt 1 2772 1323 0 6 0 3346100 7900 8264776 1968616
+changed guarded 1 2772 1323 0 6 0 3426100 5800 8651188 2112656
+changed guarded 2 2772 0 0 0 0 3793200 1200 7054476 0
+changed direct 2 2772 0 0 0 0 3609500 0 6687512 0
+changed adapt 2 2772 0 0 0 0 3688900 4100 6882980 0
+changed guarded 3 2772 0 0 0 0 3725500 1000 6900868 0
+changed adapt 3 2772 0 0 0 0 3669000 4400 6794372 0
+changed direct 3 2772 0 0 0 0 3792900 0 7068438 0
+changed adapt 4 2772 0 0 0 0 3690000 4600 6828198 0
+changed direct 4 2772 0 0 0 0 3754500 0 7012200 0
+changed guarded 4 2772 0 0 0 0 3701100 1800 6909630 0
+changed adapt 5 2772 2772 6 0 0 2896900 9400 7141966 1952106
+changed guarded 5 2772 1323 0 6 0 3540100 4900 9129067 2249312
+changed direct 5 2772 0 0 0 0 3646600 0 6763198 0
+changed direct 6 2772 0 0 0 0 3621100 0 6724692 0
+changed guarded 6 2772 1323 0 6 0 3418300 6000 8519550 2084784
+changed adapt 6 2772 2772 6 0 0 3013500 7600 7981480 2530008
+changed direct 7 2772 0 0 0 0 3606700 0 6714838 0
+changed adapt 7 2772 2772 6 0 0 2911500 8400 7223268 1992900
+changed guarded 7 2772 0 0 0 0 3585300 1000 6720974 0
+changed guarded 8 2772 0 0 0 0 3862700 1500 7316270 0
+changed direct 8 2772 0 0 0 0 3860000 0 7283276 0
+changed adapt 8 2772 2772 6 0 0 3114100 9000 7915284 2330848
+changed guarded 9 2772 0 0 0 0 3883800 900 7284888 0
+changed adapt 9 2772 2772 6 0 0 3060000 8800 7859800 2295046
+changed direct 9 2772 0 0 0 0 4155800 0 7582484 0
+changed adapt 10 2772 2772 6 0 0 3049700 8200 7953790 2361788
+changed direct 10 2772 0 0 0 0 4877000 0 9761362 0
+changed guarded 10 2772 1323 0 6 0 3544500 5900 9221238 2353910
+changed adapt 11 2772 2772 6 0 0 3056200 9300 7821450 2291848
+changed guarded 11 2772 1323 0 6 0 3628500 5400 9460906 2467738
+changed direct 11 2772 0 0 0 0 3797700 0 7093840 0
+flip direct 0 1323 0 0 0 0 4045700 0 7467746 0
+flip guarded 0 1323 1323 6 0 0 3056900 5500 7848178 2300324
+flip adapt 0 1323 1323 6 0 0 3003300 8300 7702864 2275910
+flip direct 1 2772 0 0 0 0 3859700 0 7111234 0
+flip adapt 1 2772 1323 0 6 0 3664300 8500 8928633 2313194
+flip guarded 1 2772 1323 0 6 0 3475100 4900 8855470 2263222
+flip guarded 2 1323 1323 6 0 0 2987500 5500 7766382 2340988
+flip direct 2 1323 0 0 0 0 3848500 0 7149896 0
+flip adapt 2 1323 0 0 0 0 3875700 4600 7221708 0
+flip guarded 3 2772 1323 0 6 0 3577900 5600 9248122 2331992
+flip adapt 3 2772 0 0 0 0 3764200 3500 6981806 0
+flip direct 3 2772 0 0 0 0 3752800 0 7001696 0
+flip adapt 4 1323 0 0 0 0 3775400 4800 7126652 0
+flip direct 4 1323 0 0 0 0 3919600 0 7330726 0
+flip guarded 4 1323 1323 6 0 0 3103700 5200 8100092 2339168
+flip adapt 5 2772 0 0 0 0 3850900 3800 7206342 0
+flip guarded 5 2772 1323 0 6 0 3540400 5700 9154210 2332278
+flip direct 5 2772 0 0 0 0 3855000 0 7225842 0
+flip direct 6 1323 0 0 0 0 3748600 0 7000708 0
+flip guarded 6 1323 1323 6 0 0 3098100 5500 8061040 2357784
+flip adapt 6 1323 0 0 0 0 3882000 4100 7185334 0
+flip direct 7 2772 0 0 0 0 3982600 0 7468318 0
+flip adapt 7 2772 0 0 0 0 3885400 4400 7196228 0
+flip guarded 7 2772 1323 0 6 0 3505800 5100 9041890 2303548
+flip guarded 8 1323 1323 6 0 0 3124300 5300 8022508 2354482
+flip direct 8 1323 0 0 0 0 3873900 0 7235488 0
+flip adapt 8 1323 0 0 0 0 3866200 4100 7202754 0
+flip guarded 9 2772 1323 0 6 0 3560500 6000 9145681 2312180
+flip adapt 9 2772 0 0 0 0 3908600 4400 7314008 0
+flip direct 9 2772 0 0 0 0 3797300 0 7062640 0
+flip adapt 10 1323 0 0 0 0 3837000 4600 7160452 0
+flip direct 10 1323 0 0 0 0 3789400 0 7044934 0
+flip guarded 10 1323 1323 6 0 0 3054400 5800 7834814 2287480
+flip adapt 11 2772 0 0 0 0 3962400 4500 7375888 0
+flip guarded 11 2772 1323 0 6 0 3432200 5900 8822710 2239484
+flip direct 11 2772 0 0 0 0 3859100 0 7208214 0
+shift direct 0 1323 0 0 0 0 3855500 0 7195318 0
+shift guarded 0 1323 1323 6 0 0 3553400 6000 9720594 3663972
+shift adapt 0 1323 1323 6 0 0 3140600 8100 8861970 3024450
+shift direct 1 1323 0 0 0 0 3829600 0 7209072 0
+shift adapt 1 1323 1323 6 0 0 2999300 9100 7912216 2378844
+shift guarded 1 1323 1323 6 0 0 3105400 5800 8041878 2313766
+shift guarded 2 1323 1323 6 0 0 3070000 6000 7890401 2301572
+shift direct 2 1323 0 0 0 0 3949900 0 7405190 0
+shift adapt 2 1323 1323 6 0 0 3050400 9300 7984210 2371278
+shift guarded 3 1323 1323 6 0 0 3110100 5800 8064679 2372422
+shift adapt 3 1323 1323 6 0 0 3078000 8900 7960160 2346474
+shift direct 3 1323 0 0 0 0 3912800 0 7189156 0
+shift adapt 4 2772 1323 0 6 0 3551600 8400 9155848 2301598
+shift direct 4 2772 0 0 0 0 3867000 0 7198854 0
+shift guarded 4 2772 1323 0 6 0 3551200 6000 9255948 2370004
+shift adapt 5 2772 0 0 0 0 3871000 4500 7205588 0
+shift guarded 5 2772 1323 0 6 0 3691300 6000 9831978 2850848
+shift direct 5 2772 0 0 0 0 3828800 0 7142642 0
+shift direct 6 2772 0 0 0 0 3852000 0 7100028 0
+shift guarded 6 2772 0 0 0 0 3881300 1200 7243236 0
+shift adapt 6 2772 2772 6 0 0 3075800 10400 7821944 2249442
+shift direct 7 2772 0 0 0 0 3805900 0 7086352 0
+shift adapt 7 2772 2772 6 0 0 3098200 9400 7695038 2176434
+shift guarded 7 2772 0 0 0 0 3659200 800 6810596 0
+shift guarded 8 2772 0 0 0 0 3908800 1100 7291674 0
+shift direct 8 2772 0 0 0 0 3991400 0 7542132 0
+shift adapt 8 2772 2772 6 0 0 3021300 9000 7824986 2354326
+shift guarded 9 2772 1323 0 6 0 3537000 5400 9220042 2378974
+shift adapt 9 2772 2772 6 0 0 3008200 8500 7798544 2294396
+shift direct 9 2772 0 0 0 0 3595700 0 6728020 0
+shift adapt 10 2772 2772 6 0 0 2983200 9000 7767812 2339246
+shift direct 10 2772 0 0 0 0 3668500 0 6862700 0
+shift guarded 10 2772 1323 0 6 0 3334100 5500 8336354 1975246
+shift adapt 11 2772 2772 6 0 0 2882600 9000 7119528 1986192
+shift guarded 11 2772 0 0 0 0 3672100 900 6856538 0
+shift direct 11 2772 0 0 0 0 3832200 0 7177716 0
+
+LOCAL synthetic v28 rows 10000 recorded bytes 3325090 read 4179703 sha256 c22a1ab272b3db475e61f2b093f6573e8b8bb91f12413397ccbe32012d26596e
+LOCAL compute {'stage_set': 3428, 'first_300': 1747, 'missing': 1000, 'ambiguous': 572, 'other_stages': 0, 'invalid_refs': 0}
+LOCAL graphics {'stage_set': 3429, 'first_300': 1749, 'missing': 1000, 'ambiguous': 571, 'other_stages': 0, 'invalid_refs': 0}
+LOCAL PASS IDs only, opaque program bodies, no activation
