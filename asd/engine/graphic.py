@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE),str(HERE.parent)]
 import cooked
+import release_bind
 from packages import kits
 from shaders import chunks
 from ue_shaders import vertex, pixel
@@ -90,7 +91,11 @@ def packet(pairs,root,depth):
     maps = [dict(ShaderMapHash=sha1(b'synthetic-map'+k).hexdigest(),Assets=['lab'])
             for k,_,_ in entries]
     info = json.dumps(dict(AssetInfoVersion=2,ShaderCodeToAssets=maps)).encode()
-    archive = cooked.repack(wrapped,info,pins.profile.inventory)
+    # The fixture producer and its verifier run in the same disposable process.
+    # Never manufacture these pins from a discovered installation.
+    release = release_bind.Release(pins.profile,pins.root_digest,digest(wrapped),digest(info))
+    archive = release_bind.bind(release,build_id(depth),depth,cache,wrapped,info,root)
+    check(archive == cooked.repack(wrapped,info,pins.profile.inventory),'full-reader mismatch')
     return prepare(pins,cache,archive,root,depth)
 
 

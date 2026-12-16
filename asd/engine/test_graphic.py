@@ -37,9 +37,12 @@ class GraphicTests(unittest.TestCase):
 
     def test_packet_requires_envelope_and_independent_program_pins(self):
         import cooked
+        import release_bind
         expected = g.prepare(self.pin,self.cache,table(self.entries),self.root,24)
-        with patch.object(cooked,'repack',wraps=cooked.repack) as unpack:
+        with patch.object(cooked,'repack',wraps=cooked.repack) as unpack, \
+             patch.object(release_bind,'bind',wraps=release_bind.bind) as checked:
             self.assertEqual(g.packet(self.pairs,self.root,24),expected)
+        checked.assert_called_once()
         unpack.assert_called_once()
         data,meta,pins = unpack.call_args.args
         self.assertEqual(pins,self.pin.profile.inventory)
