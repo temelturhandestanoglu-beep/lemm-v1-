@@ -5,7 +5,7 @@
 #include <dlssnr/amd/GraphicsRestoreDx12.h>
 #include <dlssnr/amd/GraphicsInvocation.h>
 
-#include <set>
+#include <dlssnr/NrActivity.h>
 
 #include <dlssnr/DlssNr.h>
 
@@ -1858,9 +1858,9 @@ struct ScopedNrStateEnvelope
 // So each distinct reason is reported once. Once, not once per frame.
 void ReportSkipOnce(const char* reason)
 {
-    static std::set<std::string> seen;
+    static DlssNr::Activity::SkipReasons seen;
 
-    if (seen.insert(reason).second)
+    if (seen.First(reason))
         LOG_INFO("DLSS-NR did not run: {}", reason);
 }
 
@@ -3706,12 +3706,16 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
 
     const Config& cfg = *Config::Instance();
 
+    static DlssNr::Activity::SwitchWindow switchWindow;
     if (!cfg.DlssNrEnabled.value_or_default())
     {
         DlssNr::AmdBridge::InvalidateHistory();
-        ReportSkipOnce("it is switched off");
+        if (switchWindow.Off(beforeUpscale))
+            LOG_INFO("DLSS-NR did not run: it is switched off (first disabled DX12 call)");
         return;
     }
+    if (const auto calls = switchWindow.Resume())
+        LOG_INFO("NR switch: DX12 enabled again, disabled calls pre={} post={}", calls.pre, calls.post);
 
     if (cmdList == nullptr || params == nullptr)
     {
@@ -3771,7 +3775,11 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
         if (!postPlacement)
         {
             if (DlssNr::AmdBridge::Before(cmdList, params, timingQueue))
+            {
+                if (switchWindow.Waiting() && DlssNr::AmdBridge::HasReplacement(params) && switchWindow.Output())
+                    LOG_INFO("NR switch: first pre-SR replacement recorded after re-enable");
                 return;
+            }
         }
         else
         {
@@ -3783,7 +3791,11 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
 
             if (amdAnswer != nullptr && postTarget != nullptr &&
                 WriteAmdPostAnswer(cmdList, postTarget, amdAnswer, destArrival))
+            {
                 g_nr.wroteTarget = true;
+                if (switchWindow.Waiting() && switchWindow.Output())
+                    LOG_INFO("NR switch: first post-SR output recorded after re-enable");
+            }
 
             if (amdOwnsFrame)
                 return;

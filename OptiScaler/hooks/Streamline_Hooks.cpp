@@ -509,29 +509,68 @@ void StreamlineHooks::probeSLResourceTag(const sl::ResourceTag& tag, uint32_t fr
 
     {
         std::scoped_lock lock(rrSignalTagMutex);
-        auto entry = std::find_if(
-            slTagInventoryDiagnostics.resources.begin(), slTagInventoryDiagnostics.resources.end(),
-            [&tag](const SLTaggedResourceInventoryEntry& candidate) { return candidate.type == tag.type; });
+        // The live inventory must receive every bind and clear. Compare a recurring
+        // per-frame bind to the descriptor before its paired clear, not to the
+        // cleared entry. No resource handle is retained for logging.
+        static std::array<RRTaggedResourceDiagnostic, static_cast<size_t>(BufferType::ScalingOutputAlpha) + 1>
+            beforeClear {};
+        const size_t index = static_cast<size_t>(tag.type);
+        auto* paired = index < beforeClear.size() ? &beforeClear[index] : nullptr;
+        auto& entries = slTagInventoryDiagnostics.resources;
+        auto entry = std::lower_bound(entries.begin(), entries.end(), tag.type,
+                                      [](const SLTaggedResourceInventoryEntry& item, sl::BufferType type)
+                                      { return item.type < type; });
 
-        if (entry == slTagInventoryDiagnostics.resources.end())
+        if (entry == entries.end() || entry->type != tag.type)
         {
-            slTagInventoryDiagnostics.resources.push_back({ tag.type, next });
-            entry = std::prev(slTagInventoryDiagnostics.resources.end());
+            // Includes the first observation after resetRRInputInventoryDiagnostics().
+            if (paired)
+                paired->observed = false;
+            next.updateCount = 1;
+            entries.insert(entry, SLTaggedResourceInventoryEntry { tag.type, next });
             shouldLog = true;
         }
         else
         {
-            next.updateCount = entry->resource.updateCount + 1;
-            shouldLog = HasResourceMetadataChanged(entry->resource, next);
-            entry->resource = next;
+            auto& previous = entry->resource;
+            next.updateCount = previous.updateCount + 1;
+            if (next.updateCount == 0)
+                next.updateCount = 1;
+
+            if (!paired || source != RRTagSource::SetTagForFrame || frameIndex == UINT32_MAX ||
+                previous.source != source || previous.viewport != viewport)
+            {
+                if (paired)
+                    paired->observed = false;
+                shouldLog = previous.source != source || HasResourceMetadataChanged(previous, next);
+            }
+            else if (next.present)
+            {
+                const auto& reference = !previous.present && paired->observed ? *paired : previous;
+                shouldLog = HasResourceMetadataChanged(reference, next) || reference.usesExtent != next.usesExtent;
+                if (previous.present && previous.frameIndex != frameIndex)
+                    paired->observed = false;
+            }
+            else if (previous.present && previous.frameIndex == frameIndex)
+            {
+                // First paired clear is useful. Move (including the name) rather
+                // than allocating a second copy on each cycle.
+                shouldLog = !paired->observed;
+                *paired = std::move(previous);
+                paired->resourceAddress = nullptr;
+            }
+            else
+            {
+                // Report a missing bind once, and the next recovery. Lifecycle
+                // flags on consecutive null tags do not describe a live resource.
+                shouldLog = previous.present || (paired->observed && previous.frameIndex != frameIndex);
+                if (shouldLog)
+                    paired->observed = false;
+            }
+
+            previous = next;
         }
 
-        if (entry->resource.updateCount == 0)
-            entry->resource.updateCount = 1;
-
-        std::sort(slTagInventoryDiagnostics.resources.begin(), slTagInventoryDiagnostics.resources.end(),
-                  [](const SLTaggedResourceInventoryEntry& left, const SLTaggedResourceInventoryEntry& right)
-                  { return left.type < right.type; });
         ++slTagInventoryDiagnostics.generation;
     }
 

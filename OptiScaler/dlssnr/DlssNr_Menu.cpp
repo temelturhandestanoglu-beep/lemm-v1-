@@ -809,7 +809,10 @@ void RenderBasicMenu(Config* config)
     using DlssNr::Backend::Kind;
     bool enabled = config->DlssNrEnabled.value_or_default();
     if (ImGui::Checkbox("Enable NR", &enabled))
+    {
         config->DlssNrEnabled = enabled;
+        LOG_INFO("NR switch: source=menu-basic enabled={}", enabled);
+    }
     if (!enabled)
         if (const auto note = DlssNr::AmdBridge::StandDownNote(); !note.empty())
             ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", MenuLocale::StatusText(note).c_str());
@@ -878,7 +881,10 @@ void RenderMenu(Config* config, float menuResScale)
 
         bool enabled = config->DlssNrEnabled.value_or_default();
         if (ImGui::Checkbox("Enable NR", &enabled))
+        {
             config->DlssNrEnabled = enabled;
+            LOG_INFO("NR switch: source=menu-advanced enabled={}", enabled);
+        }
         // Shortcuts are edited together in Interface. Point to the binding without another editor.
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s / %s", MenuLocale::Text("Interface"), MenuLocale::Text("Toggle key"));

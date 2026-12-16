@@ -49,7 +49,13 @@ struct Session {
     } vram;
     struct { int queue = 1, buildQueue = 2, device = 0; } vk;
     Hold<NetworkKey> buildHold;
-    std::mutex buildMutex, submitMutex, statsMutex;
+    struct {
+        std::mutex gate;
+        unsigned locks=0;
+        void lock() { gate.lock(); ++locks; }
+        void unlock() { gate.unlock(); }
+    } buildMutex;
+    std::mutex submitMutex, statsMutex;
     bool buildDone=false, building=false, infoBuilding=false, started=false;
     bool resetPending=false;
     unsigned historyBits=3, historyCount=2, gpuMsCount=10, gpuMsNext=5;
@@ -74,9 +80,11 @@ struct Session {
     void RetireGeometry() { geometry.width = 0; }
     UINT64 NetworkBytes(NetworkKey) { return 4353*MB; }
     UINT64 FrameBytes(Geometry) { return 0; }
-    bool Releasing() { return false; }
-    void Drain() {}
-    void ReleasesDone(int) { if (!runtime) vram = {10049, 15419}; }
+    unsigned drains=0, waits=0;
+    bool releasing=false;
+    bool Releasing() { return releasing; }
+    void Drain() { ++drains; }
+    void ReleasesDone(int) { ++waits; if (!runtime) vram = {10049, 15419}; }
     void LogNetworkTime(const char*) {}
     void ReleaseGeometry() { geometry.width = 0; }
     void NoteError(const char*) {}
@@ -92,6 +100,55 @@ struct Session {
 int main() {
     NetworkKey k{3840,2160,1};
     std::string why;
+    for (int queue : {1,2}) {
+        for (bool pendingNetwork : {false,true}) {
+            Session s;
+            s.vk.buildQueue=queue;
+            s.releasing=pendingNetwork;
+            if (!pendingNetwork) s.buried="frame";
+            auto* original=s.runtime.get();
+            assert(!s.EnsureNetwork(k, {}, nullptr, why, true));
+            assert(!s.drains && !s.waits && !s.buildHold.active);
+            assert(s.EnsureNetwork(k, {}, nullptr, why));
+            assert(!s.drains && !s.waits && s.buildHold.active);
+            assert(s.runtime.get()==original && !s.started && !s.resetPending);
+            s.vram.usage=2000;
+            tick=s.buildHold.until;
+            assert(s.EnsureNetwork(k, {}, nullptr, why) == (queue==2));
+            assert(s.started && !s.drains && !s.waits);
+        }
+        // Settings reverted from B to A before B finished. Never install B
+        // for a frame, reset A's history or start another build of A.
+        Session s;
+        s.vk.buildQueue=queue;
+        s.vram.usage=2000;
+        auto* original=s.runtime.get();
+        const auto a=s.net;
+        assert(s.EnsureNetwork(k, {}, nullptr, why) == (queue==2));
+        assert(s.started);
+        s.started=false;
+        s.building=true;
+        assert(s.EnsureNetwork(a, {}, nullptr, why) == (queue==2));
+        s.built=std::make_unique<ProductRuntime>();
+        auto* obsolete=s.built.get();
+        s.buildDone=true;
+        assert(s.EnsureNetwork(a, {}, nullptr, why));
+        assert(s.runtime.get()==original && s.net==a && !s.started);
+        assert(!s.resetPending && s.historyBits==3 && s.historyCount==2 && s.gpuMsCount==10);
+        assert(!s.built && s.retired.get()==obsolete && s.retiredAt==0);
+    }
+    Session steady;
+    for (int frame=0; frame<100000; ++frame)
+        assert(steady.EnsureNetwork(steady.net, {}, nullptr, why));
+    assert(steady.buildMutex.locks==100000);
+    steady.fp16Off="disabled";
+    assert(!steady.EnsureNetwork(steady.net, {}, nullptr, why) && why=="disabled");
+    Session incompatible;
+    incompatible.releasing=true;
+    incompatible.vram.usage=13000;
+    assert(!incompatible.EnsureNetwork({1920,1080,1}, {1920}, nullptr, why));
+    assert(incompatible.drains && incompatible.waits);
+    puts("100000 steady frames, 100000 build locks; no drain on compatible refusal, no rebuild on revert");
     for (int queue : {1,2}) {
         Session s;
         s.vk.buildQueue = queue;

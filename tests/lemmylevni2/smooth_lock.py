@@ -19,7 +19,7 @@ COUNT_EDITS = {
 }
 PROVIDER_REMOVAL = {
     "OptiScaler/framegen/dlssg/DLSSG_Common.cpp": "90abc88c285e4bd3675e12d31417fcb27bbad931",
-    "OptiScaler/hooks/Streamline_Hooks.cpp": "05f6c28e1b792cb98d146a90a20746ddf7ae4e1a",
+    "OptiScaler/hooks/Streamline_Hooks.cpp": "7af7fcc2fb4b9b9760f9def82447cf765e517f29",
     "OptiScaler/low_latency/input/input_common.cpp": "c177b01dfdd03e0f95819143ec716f7798e70c0c",
     "OptiScaler/low_latency/input/input_common.h": "6b9fcd6c3d5fca365749396dfda3a50e89b87ee0",
     "OptiScaler/wrapped/wrapped_swapchain.cpp": "0f8ef7318720b1a30964b65965fa0e2426d96caf",
@@ -51,6 +51,16 @@ def check():
     if Path("tests/lemmylevni2/provider-removal.txt").read_text().splitlines() != list(PROVIDER_REMOVAL):
         raise SystemExit("Provider-removal scope changed")
     baseline = rows(git("show", BASE + ":" + LOCK))
+    # 2.1.11 only changes inventory diagnostics. Pin the surrounding code as well.
+    def outside_probe(buf):
+        a = buf.index(b"void StreamlineHooks::probeSLResourceTag(")
+        b = buf.index(b"void StreamlineHooks::logSLTagInventoryDiagnostics(", a)
+        return buf[:a], buf[b:]
+
+    previous = subprocess.check_output(["git", "cat-file", "blob", "05f6c28e1b792cb98d146a90a20746ddf7ae4e1a"])
+    source = Path("OptiScaler/hooks/Streamline_Hooks.cpp").read_bytes().replace(b"\r\n", b"\n")
+    if outside_probe(source) != outside_probe(previous):
+        raise SystemExit("Streamline code outside the resource probe changed")
     # Only the format-aware resize block is allowed to differ. Pin both the new blob and the surrounding code.
     host = "tools/dx9-x86/host.cpp"
     original = subprocess.check_output(["git", "show", BASE + ":" + host])

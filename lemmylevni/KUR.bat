@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-title Lemmylevni 2.1.10
+title Lemmylevni 2.1.11
 if not exist "%~dp0kurulum\Kur.ps1" (
   echo Eksik dosya. ZIP'in tamamini ayri bir klasore cikarin.
   pause

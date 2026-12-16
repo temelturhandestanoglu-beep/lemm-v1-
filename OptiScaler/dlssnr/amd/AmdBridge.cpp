@@ -54,7 +54,9 @@ std::mutex initMutex;
 void Message(const char* s)
 {
     std::lock_guard l(messageMutex);
-    if (*s && message != s)
+    if (message == s)
+        return;
+    if (*s)
     {
         std::ofstream log(Util::DllPath().parent_path() / L"amd_bridge.log", std::ios::app);
         log << GetTickCount64() << " thread=" << GetCurrentThreadId() << " " << s << '\n';
@@ -408,10 +410,14 @@ bool HasFiles()
     // A negative result cached at that point disabled the AMD backend for the
     // rest of the process and left the menu at "waiting for a DirectX 12 SR
     // frame". Recheck until the package path becomes available.
+    if (DlssNr::Backend::ActiveKindFromConfig() != DlssNr::Backend::Kind::Mochizuki)
+        return false;
+    // StartBackend publishes the process-lifetime host only after a successful probe.
+    // Do not repeat filesystem operations on the render thread once it exists.
+    if (backend.load())
+        return true;
     std::error_code ec;
-    const auto dir = Directory();
-    const auto active = DlssNr::Backend::ActiveKindFromConfig();
-    return active == DlssNr::Backend::Kind::Mochizuki && std::filesystem::exists(dir / L"MochizukiNrRuntime.dll", ec);
+    return std::filesystem::exists(Directory() / L"MochizukiNrRuntime.dll", ec);
 }
 // The backend for `active` on device and q, and what runs with it, published (caller holds initMutex); null when the
 // submission hook could not be installed.
@@ -636,7 +642,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // binds the actual queue before waking Vulkan. Engines that rotate command-list
     // objects may never submit the same object twice, so do not require a prior
     // observation here.
-    Message("");
     // The swapchain's present queue can change when FG is enabled. It is
     // only a bootstrap hint; Submitted identifies the queue executing our list.
     AmdPreSr::Frame f {};
@@ -861,6 +866,19 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         }
     }
     const auto now = GetTickCount64();
+    const auto observeResult = [&](const char* reason)
+    {
+        if (!mochizuki || afterUpscale)
+            return;
+        using Gaps = DlssNr::Continuity::GapTrace;
+        static Gaps gaps; // Protected by frameMutex.
+        uint64_t count = 0;
+        const auto event = gaps.Observe(runSerial, reason == nullptr, count);
+        if (event == Gaps::Event::Missing)
+            LOG_INFO("NR pre-SR: no replacement, reason={}, calls={}, input={}x{}", reason, count, f.width, f.height);
+        else if (event == Gaps::Event::Recovered)
+            LOG_INFO("NR pre-SR: replacement resumed after {} missed bridge calls", count);
+    };
     // mochizuki: a game that renders into two colour textures in turn (Forza Horizon 6) changes the gate's key every
     // frame, A B A B, and the wait never ended. Back to the key before the last is a flip, not a change: the wait and
     // the history stay. Anything else is a change as before.
@@ -904,6 +922,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (now - settlingSince < 300)
     {
         Message("AMD neural: waiting for resolution settings to settle");
+        observeResult("resolution-settle");
         return true;
     }
     const FrameIdentity current { f.colour, f.motion, f.depth, gateWidth, gateHeight };
@@ -920,13 +939,18 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         stableFrames = 0;
         b->InvalidateHistory();
         Message("AMD pre-SR: warming up after an upscaler/resource change");
+        observeResult("resource-warmup");
         return true;
     }
     if (stableFrames < 2 && ++stableFrames < 2)
     {
         Message("AMD pre-SR: warming up after an upscaler/resource change");
+        observeResult("resource-warmup");
         return true;
     }
+    // Keep the wait message through the whole gate. Clearing it before testing
+    // the gate would reopen amd_bridge.log for the same status every frame.
+    Message("");
     // mochizuki's dynamic resolution: a render subrect change inside the allocation needs no settling, only a new
     // history (the runtime restarts it too).
     static UINT subrectWidth = 0, subrectHeight = 0;
@@ -964,7 +988,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     DlssNr::Backend::MochizukiCut::OnEvaluateBeforeRecord(cmd);
     // The original colour goes to SR.
     if (StandDownIfTripped())
+    {
+        observeResult("stall-watch");
         return true;
+    }
     // Person protection (NrPersonPartition, from TheAutomatic/dlss-5-amd-project): mochizuki before SR. With
     // more than one pass the runtime also hands over its first pass (mochizuki: the RenoDX stage's, in the frame's
     // encoding); in single pass it does something only with Strength or DetailGain below 1, as theirs.
@@ -1075,8 +1102,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     in.continuityCrop = continuity.keep && (!foveated || in.colour != f.colour);
     // If Warp failed after preflight, the unwarped input does not fit the approved network.
     auto replacement = continuity.keep && !in.continuityCrop ? nullptr : b->Record(cmd, in, s);
+    const char* missingReason = continuity.keep && !in.continuityCrop ? "warp" : "backend-no-result";
     if (replacement && in.colour != f.colour)
     {
+        missingReason = "unwarp";
         try
         {
             const auto allocation = f.colour->GetDesc();
@@ -1092,6 +1121,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     if (replacement && personWanted && personReady)
     {
+        missingReason = "person-partition";
         ID3D12Resource* first = personPasses > 1 ? b->FirstPass() : replacement;
         const bool continuous = lastPersonSerial == runSerial - 1 && now - lastPersonTick < 250;
         replacement = person->Record(cmd, f, first, replacement, jitteredMotion, continuous,
@@ -1177,6 +1207,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     if (policy.MochizukiContinuity.value_or_default() && !afterUpscale)
         b->continuity.Finish(replacement && measured);
+    observeResult(replacement ? nullptr : missingReason);
     uint64_t missedCalls = 0;
     if (replacement && trace.Result(runSerial, missedCalls))
         LOG_INFO("NR continuity: bridge calls without replacement before first result={}", missedCalls);
@@ -1287,7 +1318,7 @@ bool StandDownIfTripped()
                 (over.empty() ? std::string() : "; VRAM was over budget (" + over + ")") +
                 ", the warning before a freeze that can lock the PC. Turn NR on again to retry. "
                 "AmdStallStandDownMs=0 turns this check off.";
-    LOG_WARN("AMD neural: {}", standDown);
+    LOG_WARN("AMD neural: source=gpu-stall enabled=false held_ms={} {}", held, standDown);
     Message(standDown.c_str());
     stall.Clear();
     Config::Instance()->DlssNrEnabled.set_volatile_value(false);

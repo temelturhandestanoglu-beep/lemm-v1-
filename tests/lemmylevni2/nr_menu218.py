@@ -23,6 +23,7 @@ driver = r'''
 #include <cstdint>
 #include <cstring>
 #include <cmath>
+#define LOG_INFO(...) ((void)0)
 #define IM_ARRAYSIZE(a) (int(sizeof(a)/sizeof(a[0])))
 using ImGuiID=unsigned;
 struct ImVec4{ImVec4(float,float,float,float){}};

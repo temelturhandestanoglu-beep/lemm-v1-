@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.10
+# Lemmylevni 2.1.11
 
 ## Kurulum ve güncelleme
 
@@ -23,6 +23,14 @@
 - **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
 - **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
 - **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.11 değişiklikleri
+
+- Kısa ara sahne geçişlerinde siyah bantların aynı ölçüde ikinci kez belirmesi, önceki NR geçmişini gereksiz yere sıfırlayabiliyordu. Geçiş süresi, GPU bütçesi ve kare ritmi uygunsa geçmiş korunur. Koruma için mevcut süreklilik seçeneği kullanılır.
+- Tekrarlayan Streamline kayıtları azaltıldı. Kaynak değişiklikleri ve eksik bağlamalar izlenmeye devam eder. NR kapandığında nedenini ve yeniden görüntü ürettiği anı ayırt etmek kolaylaştı.
+- Mochizuki hazırlanırken büyük geçici bellek kopyaları ve model kilidine erişim azaltıldı. İlk modele hızla dönüldüğünde artık seçili olmayan model devreye alınmaz. Uyumlu bir model çalışıyorsa yetersiz VRAM nedeniyle reddedilen geçişte gereksiz bekleme önlenir.
+- Yükseltmesiz SDR görüntü korumasında ani parlaklık ve HUD değişimlerinde eski kare katkısı kesilir. Renk doygunluğu özgün görüntüye göre düzeltilir. İsteğe bağlı hale koruması, bazı orta şiddetteki parlak kenarları da algılar.
+- 2.1.10 ile aynı iki model ve ayarlar kullanılır. Gecikme, VSync, FPS sınırı, kuyruk ve kare çarpanı değişmez. Mevcut ayarlar güncellemede korunur. ASD bu pakete eklenmedi.
 
 ## 2.1.10 değişiklikleri
 

@@ -231,6 +231,9 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 problems.append(f'removed: {n}')
         short_old, short_new = old_ver.split('-')[0], new_ver.split('-')[0]
         upgrade_2110 = (old_ver, new_ver) == ('2.1.9-lemmylevni', '2.1.10-lemmylevni')
+        upgrade_2111 = (old_ver, new_ver) == ('2.1.10-lemmylevni', '2.1.11-lemmylevni')
+        if upgrade_2111 and (added or removed):
+            problems.append(f'installed file list changed: {added=} {removed=}')
         if upgrade_2110:
             for n in added:
                 if n.casefold().startswith('dlssnr-amd/') or FG.search(n):
@@ -257,15 +260,15 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(target):
-                    if not upgrade_2110 and n in CHANGED_SCRIPTS:
+                    if not (upgrade_2110 or upgrade_2111) and n in CHANGED_SCRIPTS:
                         scripts_changed.append(target)
                     else:
                         problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
-        if upgrade_2110:
+        if upgrade_2110 or upgrade_2111:
             if ini_old_text.splitlines() != ini_new_text.splitlines() or new_ver not in ini_new_text:
-                problems.append('2.1.10 must preserve the complete 2.1.9 INI except for the product version')
+                problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for the product version')
             if old.read('kurulum/NrCopies.ps1') != new.read('kurulum/NrCopies.ps1'):
                 problems.append('installer script changed: NrCopies.ps1')
         ini_added, ini_removed = [], []

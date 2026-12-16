@@ -30,6 +30,15 @@ jobs:
         run: |
           g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_guard.cpp -o "$RUNNER_TEMP/guard"
           "$RUNNER_TEMP/guard"
+      - name: 2.1.11 continuity, model cold preparation, diagnostic overhead and scene history
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -no-pie -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity211.cpp -o "$RUNNER_TEMP/cont211"
+          "$RUNNER_TEMP/cont211"
+          SANITIZE=1 python3 -B tests/lemmylevni2/log211.py
+          python3 -B tests/lemmylevni2/switch211.py
+          python3 -B tests/lemmylevni2/model211.py
+          python3 -B tests/lemmylevni2/quality211.py
       - name: 2.1.10 NR transitions, XeFG frame tokens and menu regressions
         run: |
           set -euo pipefail
@@ -326,6 +335,11 @@ jobs:
           python -X utf8 -I -B arastirma/renk/sahne/shadow219.py before-218.h
           python -X utf8 -I -B arastirma/renk/sahne/sdr210.py
           python -X utf8 -I -B arastirma/renk/sahne/halo210.py
+          previous=637b9f0336e16de3ee396d0020b5d48096d554e8
+          git fetch -q --no-tags --depth 1 origin "$previous"
+          git show "$previous":OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-211.h
+          python -X utf8 -I -B arastirma/renk/sahne/quality211.py before-211.h
+          python -X utf8 -I -B tests/lemmylevni2/halo211.py
       - name: Olcekleyici, kodlama ve geciken kare birlesimleri
         shell: cmd
         run: cl /nologo /std:c++20 /W4 /WX /O2 /EHsc arastirma\renk\sahne\routes.cpp && routes.exe
@@ -403,7 +417,7 @@ jobs:
           (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.10-lemmylevni -Name Lemmylevni-2.1.10
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.11-lemmylevni -Name Lemmylevni-2.1.11
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: >-
@@ -411,7 +425,7 @@ jobs:
           (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.10.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.11.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
@@ -419,7 +433,7 @@ jobs:
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.10.zip
+            dist/Lemmylevni-2.1.11.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -438,12 +452,12 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      ONCEKI_ETIKET: lemmylevni-2.1.9
-      ONCEKI_ZIP: Lemmylevni-2.1.9-Tam-Kurulum.zip
-      ONCEKI_SHA: 742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced
-      ONCEKI_SURUM: 2.1.9-lemmylevni
-      YENI_SURUM: 2.1.10-lemmylevni
-      AD: Lemmylevni-2.1.10
+      ONCEKI_ETIKET: lemmylevni-2.1.10
+      ONCEKI_ZIP: Lemmylevni-2.1.10-Tam-Kurulum.zip
+      ONCEKI_SHA: af331e7d1d90402a0409f087f3c16e36e6d63186b7f8817b74aa06d70f32291f
+      ONCEKI_SURUM: 2.1.10-lemmylevni
+      YENI_SURUM: 2.1.11-lemmylevni
+      AD: Lemmylevni-2.1.11
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -469,14 +483,14 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.1.9 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.10 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.1.9 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '## Tam paket: 2.1.10 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
         shell: pwsh
         run: |

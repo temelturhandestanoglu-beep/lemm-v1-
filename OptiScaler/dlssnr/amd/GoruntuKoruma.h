@@ -57,6 +57,10 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
  float y=dot(f,luma),z=dot(e,luma),lift=z-y;
  if(!(lift>(hdr?max(y*.012,1e-7):4./255.))||y<0)return e;
  float best=0,base=0,peak=0; uint axes=0;
+ // A softer edge needs two independent crossings AND evidence of a narrow band
+ // continuing on both sides along the edge. Reuse this pass's existing samples.
+ float softMax=0,softPair=0,bandError=1;
+ float flatTolerance=hdr?max(y*.058,1e-6):5./255.;
  [unroll]for(int k=0;k<4;++k){
   int2 d=k==0?int2(4,0):k==1?int2(0,4):k==2?int2(4,4):int2(4,-4);
   int2 q=clamp(p+d,0,int2(w-1,h-1));
@@ -77,6 +81,19 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
   bool gain=min(da,db)>(hdr?top*.0002:.5/255.)&&max(da,db)>top*.06&&max(da,db)<top*.125&&
     abs(da*b-db*a)<=(hdr?a*b*.01:top*.75/255.);
   bool side=min(abs(y-a),abs(y-b))<(hdr?max(.025*y,.0005*top):2./255.);
+  if(!crossing&&side&&clean&&score>(hdr?top*.23:.068)){
+   float soft=smoothstep(hdr?max(top*.23,1e-6):.068,hdr?max(top*.43,2e-6):.12,score);
+   // Retain isolated highlights and edits larger than the underlying contrast.
+   soft*=1-smoothstep(.78,1.25,lift/max(gap,1e-7));
+   softPair=max(softPair,min(softMax,soft));softMax=max(softMax,soft);
+  }
+  // A clamped endpoint must not count the centre as its own supporting pixel.
+  if((q.x!=p.x||q.y!=p.y)&&(r.x!=p.x||r.y!=p.y)){
+   // At a staircase step one endpoint may cross the edge. Both must still match the lift.
+   float spread=min(abs(a-y),abs(b-y));
+   float mismatch=max(abs(da-lift),abs(db-lift));
+   bandError=min(bandError,max(spread/flatTolerance,mismatch/lift));
+  }
   clean=(clean&&(hdr||max(a+da,b+db)<.99))||(side&&(shift||gain||clean));
   if(crossing&&clean)++axes;
   if(crossing&&clean&&score>best){
@@ -86,6 +103,10 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
   }
  }
  if(axes<2||best<=0){
+  float floorLift=hdr?max(y*.035,1e-6):3.5/255.;
+  float coherent=softPair*(1-smoothstep(.24,.60,bandError))*smoothstep(1.6,3.,lift/floorLift);
+  [branch]if(coherent>0)
+   return e+(f-e)*(.80*coherent*saturate(1-floorLift/lift));
   // A diffuse fringe can lift the entire near neighbourhood. Look across the silhouette for
   // a flat continuation of the darker side whose added light falls off with distance.
   float minLift=hdr?max(y*.45,1e-6):max(.18*y,8./255.);
@@ -160,6 +181,18 @@ float3 Unlab(float3 c){
  return float3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,
   -.0041960863*l-.7034186147*m+1.7076147010*s);}
 bool Changed(uint2 p){return any(abs(frame.Load(int3(p,0)).rgb-previous.Load(int3(p,0)).rgb)>=.5/255);}
+#ifdef LEMMY_SCENE_SDR
+// All distances are in RGB8 levels. The source can be locally still while the network
+// reverses a residual, e.g. just after a moving silhouette uncovers a flat surface.
+float SceneHistoryWeight(float jump,float oldError,float newError,float sourcePeak,float hudMix,bool shadows){
+ float keep=1.f-smoothstep(4.f,10.f,jump);
+ // If NR has recovered the original near-black detail, do not lift it from history.
+ if(shadows)keep*=1.f-(1.f-smoothstep(12.f,24.f,sourcePeak))*
+    (1.f-smoothstep(.25f,1.5f,newError))*smoothstep(1.5f,4.f,oldError);
+ return .85f*keep*(1.f-hudMix);
+}
+float MaxRGB211(float3 v){return max(v.r,max(v.g,v.b));}
+#endif
 groupshared float4 gF[256];groupshared float4 gA[256];
 void Reduce(uint3 g,uint t,uint3 id,uint halfCount){
  bool inside=id.x<w&&id.y<h;
@@ -206,8 +239,16 @@ groupshared float gS[256];
    m=e>=5.5/255?min(m+.125,1):m;}
   maskOut[id.xy]=m;
   float wide=m;
-  if(!(flags&8)&&!Changed(id.xy))[unroll]for(int j=-1;j<=1;++j)[unroll]for(int i=-1;i<=1;++i)
-   wide=max(wide,maskIn.Load(int3(clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1)),0)));
+  if(!(flags&8)&&!Changed(id.xy))[unroll]for(int j=-1;j<=1;++j)[unroll]for(int i=-1;i<=1;++i){
+   int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));
+   float adjacent=maskIn.Load(int3(q,0));
+#ifdef LEMMY_SCENE_SDR
+   // An old HUD edge that moved must not restore the game pixel one position away.
+   // Restrict the extra reads to mask candidates that could affect this output.
+   [branch]if(adjacent>max(wide,.5))if(Changed(q))adjacent=0;
+#endif
+   wide=max(wide,adjacent);
+  }
   hudMix=hud*smoothstep(.5,1,wide);
   res=lerp(res,lf,hudMix);
   previousW[id.xy]=float4(f,1);
@@ -288,9 +329,9 @@ groupshared float gS[256];
    float loss=min(length(src)-length(now),length(localF)-length(localA));
    float agree=dot(src,now)/max(length(src)*length(now),1e-6);
    float gain=uniformity*smoothstep(.88,.98,agree)*smoothstep(18./255,48./255,y);
-   // Before history or dither, recover along the missing chroma vector instead
-   // of amplifying the answer's hue error. Keep the RGB8 lattice path unchanged.
-   float3 direction=finalRGB?now:src-now;
+   // Follow the missing chroma rather than amplifying a hue error. Blend into
+   // that direction above the shadow range even on the RGB8 lattice path.
+   float3 direction=finalRGB?lerp(now,src-now,smoothstep(64./255,80./255,y)):src-now;
    float3 d=direction/max(length(direction),1e-5)*(min(7./255,.55*max(0,loss-1./255))*gain);
    float3 room=max(0,lerp(e,1-e,step(0,d)))/max(abs(d),1e-6);
    float3 moveRGB=d*min(1,min(room.x,min(room.y,room.z)));
@@ -325,7 +366,16 @@ groupshared float gS[256];
     still=still&&!Changed(q);
    }
    // Once a HUD pixel is fully protected, do not reintroduce the previous NR colour.
+#ifdef LEMMY_SCENE_SDR
+   if(still&&hudMix<1.){
+    float3 prior=historyIn.Load(int3(id.xy,0)).rgb;
+    float k=SceneHistoryWeight(MaxRGB211(abs(prior-e))*255.,MaxRGB211(abs(prior-f))*255.,
+                               MaxRGB211(abs(e-f))*255.,MaxRGB211(f)*255.,hudMix,(flags&512)!=0);
+    e+=k*clamp(prior-e,-4./255,4./255);
+   }
+#else
    if(still&&hudMix<1.)e+=.85*clamp(historyIn.Load(int3(id.xy,0)).rgb-e,-4./255,4./255);
+#endif
   }
   historyOut[id.xy]=float4(e,1);
  }

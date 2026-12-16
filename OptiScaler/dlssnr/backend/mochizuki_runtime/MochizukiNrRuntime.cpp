@@ -68,6 +68,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -80,6 +81,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -1922,56 +1924,58 @@ static bool MakeWeights(const char* what, const std::filesystem::path& model, co
         return e != index.end() && e->first == name ? e : index.end();
     };
     const std::string mismatch = modelName + " is not the model its difference file was made from";
-    // Two passes: the added entries first, from the pack as it is, then the changed ones in place.
-    std::vector<std::pair<std::string, std::vector<uint8_t>>> added;
-    for (int pass = 0; pass < 2; ++pass)
+    // Parse the difference once. Keep only offsets, not a temporary tensor for every new entry.
+    // The added entries all use the original pack, even if an earlier edit changes their source.
+    struct Edit
     {
-        at = 12;
-        for (uint32_t k = 0, count = u32(delta.data() + 8); k < count; ++k)
-        {
-            if (at + 4 > delta.size() || at + 4 + u32(delta.data() + at) + 8 > delta.size())
-                return fail("the difference file is damaged");
-            const uint32_t n = u32(delta.data() + at);
-            const std::string name(reinterpret_cast<const char*>(delta.data() + at + 4), n);
-            const uint64_t size = u64(delta.data() + at + 4 + n);
-            at += 4 + size_t(n) + 8;
-            if (size > delta.size() - at)
-                return fail("the difference file is damaged");
-            auto e = find(name);
-            const bool add = e == index.end();
-            if (add)
-            {
-                const size_t slash = name.find('/');
-                e = slash == std::string::npos ? index.end() : find(name.substr(slash + 1));
-                for (const auto& a : added)
-                    if (pass == 0 && a.first == name)
-                        return fail("the difference file is damaged");
-            }
-            if (e == index.end() || e->second.size != size || e->second.offset + size > pack.size())
-                return fail(mismatch);
-            if (add && pass == 0)
-            {
-                std::vector<uint8_t> bytes(pack.begin() + ptrdiff_t(e->second.offset),
-                                           pack.begin() + ptrdiff_t(e->second.offset + size));
-                for (uint64_t i = 0; i < size; ++i)
-                    bytes[i] ^= delta[at + i];
-                added.push_back({ name, std::move(bytes) });
-            }
-            else if (!add && pass == 1)
-                for (uint64_t i = 0; i < size; ++i)
-                    pack[e->second.offset + i] ^= delta[at + i];
-            at += size_t(size);
-        }
-        if (pass == 0 && at != delta.size())
+        Entry source;
+        size_t deltaOffset;
+    };
+    std::vector<Edit> changed;
+    std::vector<std::pair<std::string, Edit>> added;
+    std::unordered_set<std::string> addedNames;
+    uint64_t grow = 0, appended = 0;
+    at = 12;
+    for (uint32_t k = 0, count = u32(delta.data() + 8); k < count; ++k)
+    {
+        if (at + 4 > delta.size() || at + 4 + u32(delta.data() + at) + 8 > delta.size())
             return fail("the difference file is damaged");
+        const uint32_t n = u32(delta.data() + at);
+        const std::string name(reinterpret_cast<const char*>(delta.data() + at + 4), n);
+        const uint64_t size = u64(delta.data() + at + 4 + n);
+        at += 4 + size_t(n) + 8;
+        if (size > delta.size() - at)
+            return fail("the difference file is damaged");
+        auto e = find(name);
+        const bool add = e == index.end();
+        if (add)
+        {
+            const size_t slash = name.find('/');
+            e = slash == std::string::npos ? index.end() : find(name.substr(slash + 1));
+            if (!addedNames.insert(name).second)
+                return fail("the difference file is damaged");
+        }
+        if (e == index.end() || e->second.size != size || e->second.offset < indexEnd ||
+            e->second.offset > pack.size() || size > pack.size() - e->second.offset)
+            return fail(mismatch);
+        if (add)
+        {
+            added.push_back({ name, { e->second, at } });
+            grow += 4 + name.size() + 16;
+            appended += size;
+        }
+        else
+            changed.push_back({ e->second, at });
+        at += size_t(size);
     }
+    if (at != delta.size() || pack.size() + grow + appended > UINT32_MAX) // BCryptHash byte count
+        return fail("the difference file is damaged or too large");
     if (!added.empty())
     {
-        // Index lines for them, every offset moved by those lines, their bytes at the end.
-        uint64_t grow = 0;
-        for (const auto& a : added)
-            grow += 4 + a.first.size() + 16;
-        std::vector<uint8_t> grown(pack.begin(), pack.begin() + ptrdiff_t(indexEnd));
+        // One allocation for the final pack: index, original data and appended tensors.
+        std::vector<uint8_t> grown;
+        grown.reserve(size_t(pack.size() + grow + appended));
+        grown.insert(grown.end(), pack.begin(), pack.begin() + ptrdiff_t(indexEnd));
         const uint32_t total = packCount + uint32_t(added.size());
         std::memcpy(grown.data() + 8, &total, 4);
         for (size_t p = 16; p < indexEnd;)
@@ -1987,7 +1991,7 @@ static bool MakeWeights(const char* what, const std::filesystem::path& model, co
         for (const auto& a : added)
         {
             const uint32_t n = uint32_t(a.first.size());
-            const uint64_t size = a.second.size();
+            const uint64_t size = a.second.source.size;
             put(&n, 4);
             put(a.first.data(), n);
             put(&end, 8);
@@ -1996,17 +2000,28 @@ static bool MakeWeights(const char* what, const std::filesystem::path& model, co
         }
         grown.insert(grown.end(), pack.begin() + ptrdiff_t(indexEnd), pack.end());
         for (const auto& a : added)
-            grown.insert(grown.end(), a.second.begin(), a.second.end());
+        {
+            const auto& edit = a.second;
+            const auto first = pack.begin() + ptrdiff_t(edit.source.offset);
+            const size_t dest = grown.size();
+            grown.insert(grown.end(), first, first + ptrdiff_t(edit.source.size));
+            for (size_t i = 0; i < edit.source.size; ++i)
+                grown[dest + i] ^= delta[edit.deltaOffset + i];
+        }
         pack = std::move(grown);
     }
+    for (const auto& edit : changed)
+        for (size_t i = 0; i < edit.source.size; ++i)
+            pack[grow + edit.source.offset + i] ^= delta[edit.deltaOffset + i];
     if (Sha256Hex(pack).compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))
         return fail(mismatch + " (SHA-256)");
     const fs::path tmp = out.wstring() + L".tmp"; // a .nrb.tmp, which an uninstall takes too
     FILE* f = _wfopen(tmp.c_str(), L"wb");
-    const bool written = f && std::fwrite(pack.data(), 1, pack.size(), f) == pack.size();
-    if (f)
-        std::fclose(f);
-    fs::rename(tmp, out, ec);
+    bool written = f && std::fwrite(pack.data(), 1, pack.size(), f) == pack.size();
+    if (f && std::fclose(f) != 0)
+        written = false; // the last buffered write can fail on close
+    if (written)
+        fs::rename(tmp, out, ec);
     if (!written || ec)
     {
         fs::remove(tmp, ec);
@@ -3768,6 +3783,7 @@ struct Session
     {
         static const char* const kBuilding = "building the network (the first time takes about half a minute)";
         bool finished = false;
+        bool disabled = false;
         {
             std::lock_guard lock(buildMutex);
             if (buildDone)
@@ -3784,16 +3800,28 @@ struct Session
                 why = kBuilding;
                 return false;
             }
-        }
-        if (finished && !built)
-            BuildFailed();
-        {
-            std::lock_guard lock(buildMutex);
+            // The builder is idle. Sample its verdict under the same lock, once per frame.
             if (!fp16Off.empty())
             {
                 why = fp16Off;
-                return false;
+                disabled = true;
             }
+        }
+        if (finished && !built)
+            BuildFailed(); // a lost device still takes priority
+        if (disabled)
+            return false;
+        // Settings A -> B -> A while B was building. The parked or still-serving A already has
+        // the requested buffers and history. B has never recorded a frame, so retire it off-thread
+        // without installing it and rebuilding A. Leave reservations and geometry changes alone.
+        if (built && !reserve && !builtBuffers && runtime && net == key && geometry == g &&
+            Serves(buildKey) && !(buildKey == key))
+        {
+            ReleaseLater(std::move(built), 0);
+            if (buildHold.active && buildHold.key == buildKey)
+                buildHold = {};
+            nr::logf("[mochizuki] settings reverted during build; keeping the current network and history");
+            return true;
         }
         if (built)
             Install();
@@ -3823,7 +3851,9 @@ struct Session
         // The network, and the frame's buffers unless they are made already, beside what the frames still hold.
         const UINT64 need = NetworkBytes(key) + (geometry == g ? 0 : FrameBytes(g)) + kVramMarginBytes;
         bool admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage);
-        if (!admitted && (!buried.empty() || Releasing()))
+        // Compatible settings can retry while the releaser catches up. Draining the queues
+        // here would stall a working frame merely to try a second budget check.
+        if (!admitted && !compatible && (!buried.empty() || Releasing()))
         {
             // Not beside them: what was retired already goes first, after a drain of both sides (the drain lets the
             // releaser free the networks), then the check again.

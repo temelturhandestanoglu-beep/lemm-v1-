@@ -2284,8 +2284,7 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
         {
             inputDlssNr = false;
             config->DlssNrEnabled = !config->DlssNrEnabled.value_or_default();
-            LOG_DEBUG("Neural Rendering toggle key pressed, setting DlssNrEnabled to {}",
-                      config->DlssNrEnabled.value_or_default());
+            LOG_INFO("NR switch: source=shortcut enabled={}", config->DlssNrEnabled.value_or_default());
 
             if (config->NrToggleNotice.value_or_default())
             {
