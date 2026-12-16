@@ -1,0 +1,170 @@
+ASD engine research, arastirma/asd, 2026-12-16
+Code 40554e430e796f5f104b944c05b5f72b5520db3a
+Workflow https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49800956056
+Aggregates only. No shader binary or path to an installed game.
+CI job excerpts below keep UTC timestamps.
+
+OFFLINE LINUX x64
+python3 -I -B asd/engine/cooked_lab.py ../reads
+COOKED plunder {"compressed": 2709, "decoded_bytes": 34929891, "maps": 126, "roots": 0, "shaders": 2709, "sm5": 0, "sm6": 2709, "stages": {"0": 592, "1": 110, "3": 959, "4": 2, "5": 695, "7": 4, "8": 345, "9": 2}}
+COOKED sm5 {"compressed": 1475, "decoded_bytes": 19089790, "maps": 125, "roots": 0, "shaders": 1478, "sm5": 1478, "sm6": 0, "stages": {"0": 455, "3": 662, "4": 2, "5": 359}}
+COOKED genome {"compressed": 3057, "decoded_bytes": 40234513, "maps": 126, "roots": 0, "shaders": 3057, "sm5": 0, "sm6": 3057, "stages": {"0": 599, "1": 142, "3": 1153, "4": 2, "5": 815, "7": 16, "8": 327, "9": 3}}
+COOKED genome5 {"compressed": 1495, "decoded_bytes": 18779459, "maps": 126, "roots": 0, "shaders": 1497, "sm5": 1497, "sm6": 0, "stages": {"0": 453, "3": 768, "4": 2, "5": 274}}
+COOKED sm5/genome5 shared_ids=213 same_program_and_stage=213 foreign_maps_rejected=2
+COOKED plunder/genome shared_ids=122 same_program_and_stage=122 foreign_maps_rejected=2
+COOKED com/sm5 refs=0/3923 all_refs=0/4835 cross_build=1
+COOKED com/genome5 refs=0/3923 all_refs=0/4835 cross_build=1
+COOKED weird/plunder refs=1/687 all_refs=0/642 cross_build=1
+COOKED weird/genome refs=63/687 all_refs=48/642 cross_build=1
+COOKED rogue/plunder refs=0/433 all_refs=0/386 cross_build=1
+COOKED rogue/genome refs=0/433 all_refs=0/386 cross_build=1
+COOKED PASS archives=4 foreign_rows=5863 cross_matches=48 game_psos_emitted=0 driver_calls=0
+Repeated locally twice, identical console output.
+
+INERT INPUT CHECK
+cd asd/engine
+python3 -B - <<'PY'
+import cooked,random
+from test_cooked import wrapped,metadata
+from test_ue_inputs import compute,library
+a=library((5,wrapped(compute(root=True))))
+m=metadata(a)
+_,ids=cooked.inspect(a,m)
+pins=[(k,*v) for k,v in ids.items()]
+good=library((5,compute(root=True)))
+h=random.Random(0x9070)
+rejected=valid=0
+for i in range(50000):
+ d=bytearray(a)
+ for j in range(h.randrange(1,6)):
+  d[h.randrange(len(a))]^=1<<h.randrange(8)
+ if i%8==0:
+  d=d[:h.randrange(len(d))]
+ try:
+  out=cooked.repack(bytes(d),m,pins)
+  assert out==good
+  valid+=1
+ except ValueError:
+  rejected+=1
+print('COOKED MUTATIONS seed=0x9070 loops=50000 rejected=%d identical_output=%d divergent=0'%(rejected,valid))
+PY
+COOKED MUTATIONS seed=0x9070 loops=50000 rejected=49890 identical_output=110 divergent=0
+
+LOCAL THREAD SANITIZER
+set -e
+cd asd/engine
+tmp=$(mktemp -d)
+for t in ownership cpu; do
+  g++ -std=c++20 -pthread -O1 -g -Wall -Wextra -Werror -no-pie -fsanitize=thread "test_$t.cpp" -o "$tmp/test_$t"
+  "$tmp/test_$t"
+done
+OWNERSHIP CPU PASS claims=12000 published=3000 late=4 stale=0 wrong=0
+CPU TEST PASS windows=100000 invalid=12 hysteresis=1 saturation=1 deadline=1 ownership=1
+
+UBUNTU job 153432683775
+2026-12-16T12:52:10.9068247Z Ran 73 tests in 0.641s
+2026-12-16T12:52:18.7760058Z OWNERSHIP CPU PASS claims=12000 published=3000 late=4 stale=0 wrong=0
+2026-12-16T12:52:19.0826597Z CPU TEST PASS windows=100000 invalid=12 hysteresis=1 saturation=1 deadline=1 ownership=1
+
+WINDOWS 2025 job 153432684361
+2026-12-16T12:52:57.2012596Z AMD_INSTALL adapter=simulated family=AMD_NAVI48:gfx1201 abi=9007201353795546
+2026-12-16T12:53:02.1018816Z AMD_INSTALL graphics=32 compute=4 groups=36 values=72 payload_sha256=220ebb6eaaca4f0bfca121fddb3104fdfd68889b8cc3f9b8ecd0277c495356e0
+2026-12-16T12:53:02.2899434Z AMD_INSTALL graphics=32 compute=4 groups=36 values=72 payload_sha256=220ebb6eaaca4f0bfca121fddb3104fdfd68889b8cc3f9b8ecd0277c495356e0
+2026-12-16T12:53:02.2951787Z AMD_INSTALL producer=lab shard=20
+2026-12-16T12:53:02.4698713Z AMD_INSTALL graphics=16 compute=4 groups=20 values=40 payload_sha256=6b47b03b7e3371c357e6264ebe15f60ef8fef5223812b97833d237f332ec8f46
+2026-12-16T12:53:02.6457840Z AMD_INSTALL graphics=16 compute=0 groups=16 values=32 payload_sha256=2ce8c4fed60442190a96047e969c7baed6ccfa5ec4f922beadfbe6ccfced8f42
+2026-12-16T12:53:02.6530306Z AMD_INSTALL source_overlap=20/36 amd_overlap=36/36 reconstructed_values=72/72
+2026-12-16T12:53:02.6555813Z AMD_INSTALL PASS targets_per_install=1 repeat_compiles=0 lab_snapshot=20 remaining=16/36 exact_keys=1 registration=0 game=0 cleanup=1
+
+WINDOWS 2022 job 153432684332
+2026-12-16T12:52:22.9178354Z Ran 73 tests in 2.468s
+2026-12-16T12:52:51.2449634Z GRAPHIC batch depth=24 bytes=252292 sha256=f96c3ec893e8b2b83b4863083edb52f78eb53e458ad2bd76165da13fd2f04a0f
+2026-12-16T12:52:51.2450302Z GRAPHIC OK depth=24 hits=32 fallback=0 unique=32 pairs=32 pixels=131072
+2026-12-16T12:52:51.2450893Z GRAPHIC batch depth=32 bytes=252292 sha256=f07ddf8cee190ebf08606004c072ebb1320fafb9af06d023df7f848adc76857e
+2026-12-16T12:52:51.2451479Z GRAPHIC OK depth=32 hits=32 fallback=0 unique=32 pairs=32 pixels=131072
+2026-12-16T12:52:51.2451934Z GRAPHIC OK depth=24 hits=16 fallback=16 unique=32 pairs=32 pixels=131072
+2026-12-16T12:52:51.2452287Z GRAPHIC REJECT short record
+2026-12-16T12:52:51.2452765Z GRAPHIC REJECT trailing data
+2026-12-16T12:52:51.2453006Z GRAPHIC REJECT unknown renderer recipe
+2026-12-16T12:52:51.2453270Z GRAPHIC REJECT unknown renderer recipe
+2026-12-16T12:52:51.2453512Z GRAPHIC REJECT count
+2026-12-16T12:52:51.2453720Z GRAPHIC REJECT unknown renderer recipe
+2026-12-16T12:52:51.2454178Z GRAPHIC PASS matched_draws=96 pixels=393216 hits=80 fallback=16 negative=6 profiles=2 adapter=WARP game=0
+2026-12-16T12:52:54.2543020Z OWNERSHIP mode=independent overlap=0 engine=0 helper=12 direct=0 total=12 ready_skips=0 pending_skips=0 canceled=0 late=0 pixels=256 values=4
+2026-12-16T12:52:54.2544078Z OWNERSHIP mode=cooperative overlap=0 engine=0 helper=12 direct=0 total=12 ready_skips=0 pending_skips=0 canceled=0 late=0 pixels=256 values=4
+2026-12-16T12:52:54.2545013Z OWNERSHIP mode=independent overlap=7 engine=7 helper=12 direct=0 total=19 ready_skips=0 pending_skips=0 canceled=0 late=0 pixels=256 values=4
+2026-12-16T12:52:54.2545907Z OWNERSHIP mode=cooperative overlap=7 engine=7 helper=5 direct=0 total=12 ready_skips=4 pending_skips=3 canceled=0 late=0 pixels=256 values=4
+2026-12-16T12:52:54.2546809Z OWNERSHIP mode=independent overlap=12 engine=12 helper=12 direct=0 total=24 ready_skips=0 pending_skips=0 canceled=0 late=0 pixels=256 values=4
+2026-12-16T12:52:54.2547730Z OWNERSHIP mode=cooperative overlap=12 engine=12 helper=0 direct=0 total=12 ready_skips=6 pending_skips=6 canceled=0 late=0 pixels=256 values=4
+2026-12-16T12:52:54.2548648Z OWNERSHIP mode=canceled_late overlap=7 engine=7 helper=5 direct=1 total=13 ready_skips=4 pending_skips=3 canceled=1 late=1 pixels=256 values=4
+2026-12-16T12:52:54.2549551Z OWNERSHIP PASS WARP comparisons=3 independent=55 cooperative=36 avoided=19 forced_late_extra=1 pixels=1792 values=28 game=0 hardware=0
+
+PAIRED WINDOWS WARP TRIALS
+CPU fixtures and policy unchanged across these six engine jobs.
+Runs 49799044625 and 49799562890 had separate AMD failures. Their WARP jobs passed.
+
+run=49798839063 job=153425365234 code=cec80552cdd6567eeaed5e22830f4f5ca13da39d
+2026-12-16T12:41:10.5625043Z CPU_LOAD mode=direct n=144 samples=0 valid=0 high=0 quota0=144 quota1=0 quota3=0 quota6=0 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:41:10.5626105Z CPU mode=direct planned=0 created=0 hits=0 late=0 front=864 owned=144 pixels=23040 values=288 worker_job_cycles=0 process_cycles=2133923724 submit_ns=553445500 elapsed_ns=811278400
+2026-12-16T12:41:10.5627055Z CPU_LOAD mode=fixed n=144 samples=0 valid=0 high=0 quota0=0 quota1=0 quota3=0 quota6=144 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:41:10.5627939Z CPU mode=fixed planned=846 created=846 hits=846 late=0 front=18 owned=144 pixels=23040 values=288 worker_job_cycles=212673994 process_cycles=2066371904 submit_ns=449099400 elapsed_ns=701404100
+2026-12-16T12:41:10.5628809Z CPU_LOAD mode=script n=144 samples=0 valid=0 high=24 quota0=37 quota1=36 quota3=35 quota6=36 last_system=65 last_process=10 sample_ns=0
+2026-12-16T12:41:10.5629768Z CPU mode=script planned=348 created=348 hits=348 late=0 front=516 owned=144 pixels=23040 values=288 worker_job_cycles=99463560 process_cycles=2095763302 submit_ns=500111900 elapsed_ns=756087400
+2026-12-16T12:41:10.5630725Z CPU_LOAD mode=live n=144 samples=8 valid=7 high=0 quota0=37 quota1=0 quota3=0 quota6=107 last_system=31 last_process=31 sample_ns=244500
+2026-12-16T12:41:10.5631592Z CPU mode=live planned=642 created=642 hits=642 late=0 front=222 owned=144 pixels=23040 values=288 worker_job_cycles=160277162 process_cycles=2053655118 submit_ns=466142000 elapsed_ns=716841800
+2026-12-16T12:41:10.5632294Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
+
+run=49799044625 job=153426077317 code=0363f0f96ba74f3fd9053e24542659a7ac658fa1
+2026-12-16T12:42:19.9123768Z CPU_LOAD mode=direct n=144 samples=0 valid=0 high=0 quota0=144 quota1=0 quota3=0 quota6=0 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:42:19.9125240Z CPU mode=direct planned=0 created=0 hits=0 late=0 front=864 owned=144 pixels=23040 values=288 worker_job_cycles=0 process_cycles=2203855765 submit_ns=651963400 elapsed_ns=945784400
+2026-12-16T12:42:19.9126504Z CPU_LOAD mode=fixed n=144 samples=0 valid=0 high=0 quota0=0 quota1=0 quota3=0 quota6=144 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:42:19.9127763Z CPU mode=fixed planned=841 created=838 hits=838 late=0 front=26 owned=144 pixels=23040 values=288 worker_job_cycles=236398024 process_cycles=2191375602 submit_ns=539763300 elapsed_ns=835321700
+2026-12-16T12:42:19.9128983Z CPU_LOAD mode=script n=144 samples=0 valid=0 high=24 quota0=37 quota1=36 quota3=35 quota6=36 last_system=65 last_process=10 sample_ns=0
+2026-12-16T12:42:19.9129954Z CPU mode=script planned=348 created=348 hits=348 late=0 front=516 owned=144 pixels=23040 values=288 worker_job_cycles=109706422 process_cycles=2184273732 submit_ns=597298200 elapsed_ns=887406700
+2026-12-16T12:42:19.9131983Z CPU_LOAD mode=live n=144 samples=9 valid=8 high=0 quota0=32 quota1=0 quota3=0 quota6=112 last_system=21 last_process=21 sample_ns=238300
+2026-12-16T12:42:19.9132964Z CPU mode=live planned=672 created=671 hits=671 late=0 front=193 owned=144 pixels=23040 values=288 worker_job_cycles=196973572 process_cycles=2178538379 submit_ns=555717000 elapsed_ns=847937400
+2026-12-16T12:42:19.9133777Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
+
+run=49799562890 job=153427867320 code=487fbb08b0f84e8273d931c3117903d90da58b45
+2026-12-16T12:45:14.6510152Z CPU_LOAD mode=direct n=144 samples=0 valid=0 high=0 quota0=144 quota1=0 quota3=0 quota6=0 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:45:14.6511400Z CPU mode=direct planned=0 created=0 hits=0 late=0 front=864 owned=144 pixels=23040 values=288 worker_job_cycles=0 process_cycles=2076626656 submit_ns=548380600 elapsed_ns=784049800
+2026-12-16T12:45:14.6512503Z CPU_LOAD mode=fixed n=144 samples=0 valid=0 high=0 quota0=0 quota1=0 quota3=0 quota6=144 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:45:14.6513628Z CPU mode=fixed planned=846 created=846 hits=846 late=0 front=18 owned=144 pixels=23040 values=288 worker_job_cycles=216905442 process_cycles=1969824974 submit_ns=435580300 elapsed_ns=659715700
+2026-12-16T12:45:14.6514724Z CPU_LOAD mode=script n=144 samples=0 valid=0 high=24 quota0=37 quota1=36 quota3=35 quota6=36 last_system=65 last_process=10 sample_ns=0
+2026-12-16T12:45:14.6515843Z CPU mode=script planned=348 created=348 hits=348 late=0 front=516 owned=144 pixels=23040 values=288 worker_job_cycles=103810850 process_cycles=2010712886 submit_ns=492005400 elapsed_ns=719014900
+2026-12-16T12:45:14.6518145Z CPU_LOAD mode=live n=144 samples=7 valid=6 high=0 quota0=39 quota1=0 quota3=0 quota6=105 last_system=25 last_process=25 sample_ns=190400
+2026-12-16T12:45:14.6519209Z CPU mode=live planned=630 created=630 hits=630 late=0 front=234 owned=144 pixels=23040 values=288 worker_job_cycles=150917416 process_cycles=1948491506 submit_ns=454382600 elapsed_ns=677481600
+2026-12-16T12:45:14.6520062Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
+
+run=49799817420 job=153428723898 code=5e4f8f22e3db8e1b4313bc3f38423629d69bf063
+2026-12-16T12:46:30.5747841Z CPU_LOAD mode=direct n=144 samples=0 valid=0 high=0 quota0=144 quota1=0 quota3=0 quota6=0 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:46:30.5749179Z CPU mode=direct planned=0 created=0 hits=0 late=0 front=864 owned=144 pixels=23040 values=288 worker_job_cycles=0 process_cycles=1967444804 submit_ns=524435900 elapsed_ns=744809600
+2026-12-16T12:46:30.5750192Z CPU_LOAD mode=fixed n=144 samples=0 valid=0 high=0 quota0=0 quota1=0 quota3=0 quota6=144 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:46:30.5750987Z CPU mode=fixed planned=846 created=846 hits=846 late=0 front=18 owned=144 pixels=23040 values=288 worker_job_cycles=195547404 process_cycles=1923151672 submit_ns=430304900 elapsed_ns=650895500
+2026-12-16T12:46:30.5751745Z CPU_LOAD mode=script n=144 samples=0 valid=0 high=24 quota0=37 quota1=36 quota3=35 quota6=36 last_system=65 last_process=10 sample_ns=0
+2026-12-16T12:46:30.5752504Z CPU mode=script planned=348 created=348 hits=348 late=0 front=516 owned=144 pixels=23040 values=288 worker_job_cycles=96091034 process_cycles=1946929322 submit_ns=476865300 elapsed_ns=698198100
+2026-12-16T12:46:30.5754109Z CPU_LOAD mode=live n=144 samples=7 valid=6 high=0 quota0=40 quota1=0 quota3=0 quota6=104 last_system=25 last_process=25 sample_ns=156800
+2026-12-16T12:46:30.5754843Z CPU mode=live planned=624 created=624 hits=624 late=0 front=240 owned=144 pixels=23040 values=288 worker_job_cycles=146555656 process_cycles=1922587992 submit_ns=449368900 elapsed_ns=669477300
+2026-12-16T12:46:30.5755418Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
+
+run=49800487472 job=153431059123 code=4025b9b2968d21d59a28b766c1acce7b7bcf1647
+2026-12-16T12:50:19.4851732Z CPU_LOAD mode=direct n=144 samples=0 valid=0 high=0 quota0=144 quota1=0 quota3=0 quota6=0 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:50:19.4854757Z CPU mode=direct planned=0 created=0 hits=0 late=0 front=864 owned=144 pixels=23040 values=288 worker_job_cycles=0 process_cycles=2290031014 submit_ns=630334400 elapsed_ns=912229100
+2026-12-16T12:50:19.4856423Z CPU_LOAD mode=fixed n=144 samples=0 valid=0 high=0 quota0=0 quota1=0 quota3=0 quota6=144 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:50:19.4858125Z CPU mode=fixed planned=846 created=846 hits=846 late=0 front=18 owned=144 pixels=23040 values=288 worker_job_cycles=272343374 process_cycles=2258378648 submit_ns=504409600 elapsed_ns=789145100
+2026-12-16T12:50:19.4859832Z CPU_LOAD mode=script n=144 samples=0 valid=0 high=24 quota0=37 quota1=36 quota3=35 quota6=36 last_system=65 last_process=10 sample_ns=0
+2026-12-16T12:50:19.4861494Z CPU mode=script planned=348 created=348 hits=348 late=0 front=516 owned=144 pixels=23040 values=288 worker_job_cycles=122085562 process_cycles=2254370449 submit_ns=566961300 elapsed_ns=847915400
+2026-12-16T12:50:19.4863389Z CPU_LOAD mode=live n=144 samples=8 valid=7 high=0 quota0=33 quota1=0 quota3=0 quota6=111 last_system=30 last_process=25 sample_ns=209400
+2026-12-16T12:50:19.4865840Z CPU mode=live planned=666 created=666 hits=666 late=0 front=198 owned=144 pixels=23040 values=288 worker_job_cycles=207093259 process_cycles=2232547750 submit_ns=526894900 elapsed_ns=805122100
+2026-12-16T12:50:19.4866733Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
+
+run=49800956056 job=153432684332 code=40554e430e796f5f104b944c05b5f72b5520db3a
+2026-12-16T12:53:00.8876035Z CPU_LOAD mode=direct n=144 samples=0 valid=0 high=0 quota0=144 quota1=0 quota3=0 quota6=0 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:53:00.8878165Z CPU mode=direct planned=0 created=0 hits=0 late=0 front=864 owned=144 pixels=23040 values=288 worker_job_cycles=0 process_cycles=2326292254 submit_ns=638485900 elapsed_ns=927270800
+2026-12-16T12:53:00.8879927Z CPU_LOAD mode=fixed n=144 samples=0 valid=0 high=0 quota0=0 quota1=0 quota3=0 quota6=144 last_system=101 last_process=101 sample_ns=0
+2026-12-16T12:53:00.8881710Z CPU mode=fixed planned=846 created=846 hits=846 late=0 front=18 owned=144 pixels=23040 values=288 worker_job_cycles=265241095 process_cycles=2251537027 submit_ns=504548800 elapsed_ns=789883900
+2026-12-16T12:53:00.8883618Z CPU_LOAD mode=script n=144 samples=0 valid=0 high=24 quota0=37 quota1=36 quota3=35 quota6=36 last_system=65 last_process=10 sample_ns=0
+2026-12-16T12:53:00.8885580Z CPU mode=script planned=348 created=348 hits=348 late=0 front=516 owned=144 pixels=23040 values=288 worker_job_cycles=121387023 process_cycles=2241854412 submit_ns=567373100 elapsed_ns=844931100
+2026-12-16T12:53:00.8887513Z CPU_LOAD mode=live n=144 samples=8 valid=7 high=0 quota0=33 quota1=0 quota3=0 quota6=111 last_system=30 last_process=30 sample_ns=196500
+2026-12-16T12:53:00.8889264Z CPU mode=live planned=666 created=666 hits=666 late=0 front=198 owned=144 pixels=23040 values=288 worker_job_cycles=214987305 process_cycles=2232466627 submit_ns=525035900 elapsed_ns=803349900
+2026-12-16T12:53:00.8890680Z CPU PASS WARP visits=576 requests=4032 game=0 hardware=0
