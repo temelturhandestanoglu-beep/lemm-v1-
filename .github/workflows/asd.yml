@@ -230,6 +230,16 @@ jobs:
         run: |
           Set-Location "$env:RUNNER_TEMP\asd"
           python -u "$env:GITHUB_WORKSPACE\asd\phase15.py"
+      - name: X - synthetic shared shader maps and exhaustive WARP rotations
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\phase22.py"
+      - name: Y - historical states without the current graphics list
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\y_transfer.py"
       - name: S - merged databases and held-out first states on synthetic inputs
         shell: pwsh
         run: |
