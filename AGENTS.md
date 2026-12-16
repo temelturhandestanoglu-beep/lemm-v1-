@@ -43,8 +43,8 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Hangi dal, hangi test, hangi paket (güncel: 15 Aralık 2026)
-- **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.9’un sabit kaynağı `kaynak/2.1.9`, commit `9c35e6774d2307cbabd6d9b0cc84534989e6c7d3`.
+## 4b. Hangi dal, hangi test, hangi paket (güncel: 16 Aralık 2026)
+- **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.10’un sabit kaynağı `kaynak/2.1.10`, commit `637b9f0336e16de3ee396d0020b5d48096d554e8`.
 - **Ana hat:** `.github/workflows/lemmylevni-2.yml`, `work/lemmylevni-mochizuki-only` ve `work/lemmylevni-2.1` dal adlarını tanır. Eski dalın kendi CI tanımı tarihsel bir kayıttır. İşleri:
   1. `testler`: birim ve kaynak testleri (`tests/lemmylevni2/run.py`), OpenNR 0.7.2 kare üretimi kilidi (`fg-korunan.txt`, `smooth_lock.py`)
   2. `open-runtimes`, `mochizuki-kaynak`: OpenFG, OpenSR ve Mochizuki derlemeleri

@@ -22,22 +22,23 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     env:
-      GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      COMMIT: 9c35e6774d2307cbabd6d9b0cc84534989e6c7d3
+      COMMIT: 637b9f0336e16de3ee396d0020b5d48096d554e8
       DAL: work/lemmylevni-mochizuki-only
-      ETIKET: lemmylevni-2.1.9
-      BASLIK: Lemmylevni 2.1.9
-      AD: Lemmylevni-2.1.9
-      KAYNAK_DALI: kaynak/2.1.9
+      ETIKET: lemmylevni-2.1.10
+      BASLIK: Lemmylevni 2.1.10
+      AD: Lemmylevni-2.1.10
+      KAYNAK_DALI: kaynak/2.1.10
       ONCEKI_ETIKET: lemmylevni-2.1.9
       ONCEKI_ZIP: Lemmylevni-2.1.9-Tam-Kurulum.zip
       ONCEKI_SHA: 742cf52504d7a05f5c99c4d33c58189ef1bf0ebba37b3ed71577236430ee2ced
       ONCEKI_SURUM: 2.1.9-lemmylevni
-      YENI_SURUM: 2.1.9-lemmylevni
+      YENI_SURUM: 2.1.10-lemmylevni
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -76,6 +77,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.COMMIT }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: lemmylevni-2-build
@@ -89,6 +91,8 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ env.RUN }}
       - name: Yayindaki model paketini indir ve SHA-256 ile dogrula
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -116,7 +120,7 @@ jobs:
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip')
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash
@@ -125,6 +129,8 @@ jobs:
           cd "$RUNNER_TEMP/out"
           python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
       - name: Taslak olustur
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -148,6 +154,8 @@ jobs:
           [[ "$id" =~ ^[0-9]+$ ]]
           echo "TASLAK_ID=$id" >> "$GITHUB_ENV"
       - name: Taslaktaki tek kurulum dosyasini indir ve dogrula
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -159,6 +167,8 @@ jobs:
           gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$aid" > "$RUNNER_TEMP/check.zip"
           cmp "$RUNNER_TEMP/check.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
       - name: Yayimla (Latest) ve dogrula
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -176,6 +186,8 @@ jobs:
           test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ETIKET"
           echo "Yayimlandi: $GITHUB_SERVER_URL/$R/releases/tag/$ETIKET" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Kaynak dalini ac
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
