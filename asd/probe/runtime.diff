@@ -142,7 +142,7 @@ index d75503f600c3c072af91fdf88cb8fa4263733ae1..8940d9c8447e309a917ae80baacac03d
          out.afterUpscale = false;
          out.guideWidth = out.guideHeight = 0;
 diff --git a/OptiScaler/dlssnr/amd/PresentExperimental.h b/OptiScaler/dlssnr/amd/PresentExperimental.h
-index b7dc67ed4dd25096eccb4593a57848a7a702b4c3..375dc590a88f0e73cffd049dd04548329cc1fbea 100644
+index b7dc67ed4dd25096eccb4593a57848a7a702b4c3..e79dbdedf7569bd02ad3632e4060dd4533b7a0ac 100644
 --- a/OptiScaler/dlssnr/amd/PresentExperimental.h
 +++ b/OptiScaler/dlssnr/amd/PresentExperimental.h
 @@ -1,4 +1,7 @@
@@ -206,13 +206,14 @@ index b7dc67ed4dd25096eccb4593a57848a7a702b4c3..375dc590a88f0e73cffd049dd0454832
              CreateFlowViews();
              return true;
          }
-@@ -976,7 +999,13 @@ struct Context
+@@ -975,8 +998,14 @@ struct Context
+                                Config::Instance()->MochizukiStabilizerStrength.value_or_default() <= 0.f;
              if (takeoverPending.load(std::memory_order_relaxed))
                  takeoverPending = false;
-             holdsNetwork = true;
 +#ifdef LEMMY_HITCH_BASE_FPS
 +            const auto recordStart = LemmyHitch::Now();
 +#endif
+             holdsNetwork = true;
              result = mochizuki->Record(cmd.Get(), in, settings);
 +#ifdef LEMMY_HITCH_BASE_FPS
 +            LemmyHitch::Base().Spend(LemmyHitch::Kind::Nr, LemmyHitch::Now() - recordStart);
@@ -586,7 +587,7 @@ index df79928a5d6be96f626886055d3207e7f028a6f1..c4cb340f43098e927afe9d1972649c01
          }
      }
 diff --git a/OptiScaler/menu/menu_overlay_dx.cpp b/OptiScaler/menu/menu_overlay_dx.cpp
-index ade9e0c6bbcffa58e08f27355f2d66159818c089..e4ec44d7bc8d502797fef0824b1a6dce311ee73a 100644
+index ade9e0c6bbcffa58e08f27355f2d66159818c089..74aa840c862adb7ab17f665ca9e43c2ea23129d1 100644
 --- a/OptiScaler/menu/menu_overlay_dx.cpp
 +++ b/OptiScaler/menu/menu_overlay_dx.cpp
 @@ -1,4 +1,7 @@
@@ -603,7 +604,7 @@ index ade9e0c6bbcffa58e08f27355f2d66159818c089..e4ec44d7bc8d502797fef0824b1a6dce
                              State::Instance().currentFGSwapchain != nullptr;
 +#ifdef LEMMY_HITCH_BASE_FPS
 +    if (!(Flags & DXGI_PRESENT_TEST) && !_dx10Target && pSwapChain && State::Instance().currentD3D12Device &&
-+        State::Instance().swapchainInteropApi == SwapchainInteropApi::None)
++        State::Instance().swapchainApi == API::DX12 && State::Instance().swapchainInteropApi == SwapchainInteropApi::None)
 +        LemmyHitch::Observe(pSwapChain, fgPresents);
 +#endif
      if (fgPresents && !(Flags & DXGI_PRESENT_TEST) && AmdPresentExperimental::IsTarget())
@@ -611,10 +612,10 @@ index ade9e0c6bbcffa58e08f27355f2d66159818c089..e4ec44d7bc8d502797fef0824b1a6dce
          const double now = Util::MillisecondsNow();
 diff --git a/OptiScaler/misc/HitchMeter.h b/OptiScaler/misc/HitchMeter.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..0ee087fa791c5e67f81c3d550f84801a88574d51
+index 0000000000000000000000000000000000000000..8a518e6fd03079f4d3871a9c5a63b86f87992ebe
 --- /dev/null
 +++ b/OptiScaler/misc/HitchMeter.h
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,118 @@
 +#pragma once
 +
 +#include <algorithm>
@@ -631,6 +632,7 @@ index 0000000000000000000000000000000000000000..0ee087fa791c5e67f81c3d550f84801a
 +struct Summary
 +{
 +    uint64_t frames = 0, events = 0, slow = 0, severe = 0, excess = 0, elapsed = 0, worst = 0, p99 = 0;
++    uint64_t nrCalls = 0, psoCalls = 0, allocCalls = 0, handoffCalls = 0;
 +    uint64_t nr = 0, pso = 0, alloc = 0, takeover = 0, sdk = 0, queued = 0, abnormal = 0;
 +};
 +
@@ -649,10 +651,10 @@ index 0000000000000000000000000000000000000000..0ee087fa791c5e67f81c3d550f84801a
 +    {
 +        switch (what)
 +        {
-+        case Kind::Nr: work.nr += us; break;
-+        case Kind::Pso: work.pso += us; break;
-+        case Kind::Allocation: work.alloc += us; break;
-+        case Kind::Takeover: work.takeover += us; break;
++        case Kind::Nr: ++work.nrCalls; work.nr += us; break;
++        case Kind::Pso: ++work.psoCalls; work.pso += us; break;
++        case Kind::Allocation: ++work.allocCalls; work.alloc += us; break;
++        case Kind::Takeover: ++work.handoffCalls; work.takeover += us; break;
 +        }
 +    }
 +
@@ -677,6 +679,10 @@ index 0000000000000000000000000000000000000000..0ee087fa791c5e67f81c3d550f84801a
 +        const uint64_t delta = now - previous;
 +        previous = now;
 +        auto& s = current;
++        s.nrCalls += work.nrCalls;
++        s.psoCalls += work.psoCalls;
++        s.allocCalls += work.allocCalls;
++        s.handoffCalls += work.handoffCalls;
 +        s.sdk += work.sdk;
 +        s.queued += work.queued;
 +        s.abnormal += work.abnormal;
@@ -730,10 +736,10 @@ index 0000000000000000000000000000000000000000..0ee087fa791c5e67f81c3d550f84801a
 +} // namespace LemmyHitch
 diff --git a/OptiScaler/misc/HitchTrace.h b/OptiScaler/misc/HitchTrace.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..dc5c87321b4e119c7ffd762df464efc01707aefc
+index 0000000000000000000000000000000000000000..2f05f42f105eb045bfbcbc3c06a62cd7c79d8eb6
 --- /dev/null
 +++ b/OptiScaler/misc/HitchTrace.h
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,42 @@
 +#pragma once
 +// Deliberately opt-in at compile time. A shipping build has no per-frame calls.
 +#if defined(LEMMY_HITCH_BASE_FPS)
@@ -763,10 +769,11 @@ index 0000000000000000000000000000000000000000..dc5c87321b4e119c7ffd762df464efc0
 +            return;
 +        }
 +        LOG_INFO("LemmyHitch v=1 lane=base tid={} fps={} n={} us={} p99us={} maxus={} events={} slow={} "
-+                 "ge100ms={} excessus={} slowNRus={} slowPSOus={} slowAllocUs={} slowHandoffUs={} "
-+                 "sdkSamples={} queued={} sdkNonNominal={}",
++                 "ge100ms={} excessus={} slowNRus={} slowLemmyPSOus={} slowAllocUs={} slowHandoffUs={} "
++                 "sdkSamples={} queued={} sdkNonNominal={} nrCalls={} psoCalls={} allocCalls={} handoffCalls={}",
 +                 GetCurrentThreadId(), LEMMY_HITCH_BASE_FPS, s.frames, s.elapsed, s.p99, s.worst, s.events, s.slow,
-+                 s.severe, s.excess, s.nr, s.pso, s.alloc, s.takeover, s.sdk, s.queued, s.abnormal);
++                 s.severe, s.excess, s.nr, s.pso, s.alloc, s.takeover, s.sdk, s.queued, s.abnormal,
++                 s.nrCalls, s.psoCalls, s.allocCalls, s.handoffCalls);
 +    }
 +    catch (...)
 +    {

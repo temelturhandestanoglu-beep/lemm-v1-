@@ -20,7 +20,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           path: research
-          sparse-checkout: asd/probe
+          sparse-checkout: |
+            asd/probe
+            asd/measure
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -46,12 +48,19 @@ jobs:
           set -euo pipefail
           g++ -std=c++20 -IOptiScaler -pthread -no-pie -Wall -Wextra -Werror -O2 -fsanitize=address,undefined -fno-sanitize-recover=all tests/hitch/meter.cpp -o "$RUNNER_TEMP/meter"
           "$RUNNER_TEMP/meter"
-          for test in shader_prep nr_start reuse_foveation queue_init nr_fence nr_descriptors bridge_rebuild bridge_submit foveation210 input_health streamline_cronos xefg_rejection case218 guard_pool xess_heap; do
+          python3 -B ../research/asd/measure/test_review.py
+          for test in menu_tr210 menu_pages nr_menu218 shader_prep nr_start reuse_foveation queue_init nr_fence nr_descriptors bridge_rebuild bridge_submit foveation210 input_health streamline_cronos xefg_rejection case218 guard_pool xess_heap; do
             python3 -B "tests/lemmylevni2/$test.py"
           done
           python3 -I -B tests/lemmylevni2/smooth_lock.py
           g++ -std=c++20 -pthread -no-pie -O2 -fsanitize=address,undefined -fno-sanitize-recover=all tests/exodus210.cpp -o "$RUNNER_TEMP/exodus"
           "$RUNNER_TEMP/exodus"
+          d="$RUNNER_TEMP/vulkan-headers"
+          git init -q "$d"
+          git -C "$d" fetch -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          git -C "$d" checkout -q FETCH_HEAD
+          test "$(git -C "$d" rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          LEMMYLEVNI_VULKAN_HEADERS="$d/include" python3 -B tests/lemmylevni2/run.py
       - uses: microsoft/setup-msbuild@v2
         if: runner.os == 'Windows'
       - uses: ilammy/msvc-dev-cmd@v1
@@ -63,6 +72,14 @@ jobs:
         working-directory: candidate
         shell: cmd
         run: python -X utf8 -B tests\lemmylevni2\shader_prep.py
+      - name: Validate real null depth and restored pixels on WARP
+        if: runner.os == 'Windows'
+        working-directory: candidate
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /utf-8 /DNOMINMAX /IOptiScaler
+          ..\research\asd\probe\foveation_warp.cpp /Fe:"%TEMP%\foveation-warp.exe"
+          /link d3d12.lib dxgi.lib d3dcompiler.lib && "%TEMP%\foveation-warp.exe"
       - uses: jakoch/install-vulkan-sdk-action@v1
         if: runner.os == 'Windows'
         with:

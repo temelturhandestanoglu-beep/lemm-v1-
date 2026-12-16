@@ -1,10 +1,12 @@
 diff --git a/tests/hitch/meter.cpp b/tests/hitch/meter.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..eb783a35a19de855dd8ec9b482cbcca1f464dee8
+index 0000000000000000000000000000000000000000..9d29e4c72a7071092e6296617fac68d07c399102
 --- /dev/null
 +++ b/tests/hitch/meter.cpp
-@@ -0,0 +1,66 @@
-+#include <atomic>
+@@ -0,0 +1,108 @@
++#include <algorithm>
++#include <vector>
++#include <random>
 +#include <cassert>
 +#include <cstdio>
 +#include <thread>
@@ -37,15 +39,18 @@ index 0000000000000000000000000000000000000000..eb783a35a19de855dd8ec9b482cbcca1
 +    assert(s.frames == 7 && s.events == 3 && s.slow == 4 && s.excess == 10034000);
 +    assert(s.p99 == 10000000 && s.worst == s.p99 && s.severe == 2);
 +    assert(s.nr == 12000 && s.pso == 6000 && s.alloc == 2000);
++    assert(s.nrCalls == 1 && s.psoCalls == 1 && s.allocCalls == 1 && !s.handoffCalls);
 +    assert(s.sdk == 2 && s.queued == 3 && s.abnormal == 1);
 +    assert(tick(10000001, &a) && meter.Completed().events == 0); // same burst across report boundary
 +    meter.Spend(Kind::Pso, 10000);
 +    assert(!tick(50001, &b)); // never bridge two chains
 +    assert(!tick(50000, &b, 60));
++    meter.Spend(Kind::Takeover, 10);
 +    assert(!tick(25000, &b, 60));
 +    assert(!tick(25001, &b, 60));
 +    assert(tick(10000000, &b, 60));
 +    auto t = meter.Completed();
++    assert(t.handoffCalls == 1 && t.takeover == 0 && t.psoCalls == 0);
 +    assert(t.frames == 3 && t.events == 1 && t.slow == 2 && !t.pso);
 +    assert(!meter.Tick(&b, at - 1, 60));
 +    assert(!meter.Tick(&b, at + 1, 0));
@@ -57,6 +62,43 @@ index 0000000000000000000000000000000000000000..eb783a35a19de855dd8ec9b482cbcca1
 +    for (int i = 0; i < 512; ++i)
 +        assert(tick(i < 6 ? 20000 : 5000, &a) == (i == 511));
 +    assert(meter.Completed().p99 == 20000);
++    // Compare independent sorted windows against the production fixed-array path.
++    std::mt19937 rng(9070);
++    for (auto fps : {24u, 30u, 40u, 60u, 72u, 120u, 144u, 240u})
++    {
++        Meter trial;
++        uint64_t now = 1500000;
++        assert(!trial.Tick(&a, now, fps));
++        bool wasLate = false;
++        unsigned completed = 0;
++        std::vector<uint64_t> window;
++        uint64_t events = 0, excess = 0, elapsed = 0, slow = 0;
++        for (int i = 0; i < 125000; ++i)
++        {
++            const auto delta = 1u + rng() % (2250000u / fps);
++            const bool late = delta * fps > 1500000u;
++            events += late && !wasLate;
++            slow += late;
++            if (late) excess += delta - 1500000u / fps;
++            wasLate = late;
++            elapsed += delta;
++            window.push_back(delta);
++            now += delta;
++            const bool sent = trial.Tick(&a, now, fps);
++            assert(sent == (window.size() >= 512 || elapsed >= 10000000));
++            if (!sent) continue;
++            ++completed;
++            const auto ref = trial.Completed();
++            std::sort(window.begin(), window.end());
++            assert(ref.p99 == window[window.size()-1-window.size()/100] && ref.worst == window.back());
++            assert(ref.events == events && ref.frames == window.size() && ref.slow == slow);
++            assert(ref.elapsed == elapsed && ref.excess == excess);
++            window.clear();
++            events = excess = elapsed = slow = 0;
++        }
++        assert(completed >= 240);
++    }
++    std::puts("HITCH comparisons=1000000 targets=8");
 +    // Separate FG/base and display callback clocks on each producer thread.
 +    auto run = [&]() {
 +        auto& m = Base();
