@@ -1,0 +1,82 @@
+Y ek hesabı · 16 Aralık 2026 · Yalnız sentetik durum kümeleri
+
+Depo kökünden Python 3.11+ ile çalıştırılan komut
+
+cd asd && python -B - <<'PY'
+from collections import Counter
+from hashlib import sha256
+from math import comb
+from itertools import product
+
+from f_select import order
+from ue28 import parse
+from u_fixture import make
+from w_baseline import PINS, pinned
+
+
+def source(tag):
+    trusted = pinned(tag)
+    inputs = {(i, s): bytes.fromhex(PINS["shaders"][s+str(i)])
+              for i in range(16) for s in ("vs", "ps", "cs")}
+    _, cache, _, _, _ = make(inputs, int(PINS[tag]["seed"]))
+    assert sha256(cache).digest() == trusted.cache
+    lookup = {k: h for k, _, h in trusted.inventory}
+    return {(lookup[r.vs], lookup[r.ps], r.perm) for r in parse(cache)}
+
+
+def bounds(pool):
+    buckets = Counter((v, p, x//8) for v, p, x in pool)
+    return (sum(max(k-6, 0) for k in buckets.values()),
+            sum(min(k, 2) for k in buckets.values()))
+
+
+u = source("u")
+rank = order(u)
+assert len(u) == 64 and len(rank) == 192
+assert set(rank).isdisjoint(u)
+policies = {n: u | set(rank[:n-64]) for n in (64, 96, 128, 160, 192, 224, 256)}
+target = source("v")
+for n, pool in policies.items():
+    lo, hi = bounds(pool)
+    score = len(target & pool)
+    assert lo <= score <= hi and len(pool) == n
+    print(f"F-order graphics={n} V={score}/64 absent={64-score} unused={n-score}",
+          f"logical_bounds={lo}..{hi} uniform_mean={n/4:g}")
+
+# U fixes 2 out of 8 variants in each of 32 pair/depth buckets.
+# For an independent uniform redraw of two, exact per-bucket overlap is 0/1/2.
+hist = {0: 1}
+for _ in range(32):
+    updated = Counter()
+    for current, paths in hist.items():
+        for hits in range(3):
+            updated[current+hits] += paths*comb(2, hits)*comb(6, 2-hits)
+    hist = updated
+total = sum(hist.values())
+assert total == 28**32 and sum(k*n for k,n in hist.items()) == 16*total
+seen = len(u & target)
+print("Original fixed V overlap", seen, "uniform reference P(overlap>=observed)",
+      round(sum(n for k,n in hist.items() if k >= seen)/total, 6))
+
+# A different valid mapping can also remove all 16 historical pairs.
+pairs = sorted({(v, p) for v, p, _ in u})
+assert len(pairs) == len({p for _,p in pairs}) == 16
+shifted = {(pairs[i][0], pairs[(i+1)%16][1], j)
+           for i,j in product(range(16), (0, 1, 8, 9))}
+assert len(shifted) == 64 and not shifted & policies[256]
+print("Changed pairs: combinatorial overlap with 256 historical variants = 0/64")
+print("No DXIL, SODB, PSDB or runtime measurements in this calculation.")
+PY
+
+Çıktı
+
+F-order graphics=64 V=17/64 absent=47 unused=47 logical_bounds=0..64 uniform_mean=16
+F-order graphics=96 V=26/64 absent=38 unused=70 logical_bounds=0..64 uniform_mean=24
+F-order graphics=128 V=32/64 absent=32 unused=96 logical_bounds=0..64 uniform_mean=32
+F-order graphics=160 V=42/64 absent=22 unused=118 logical_bounds=0..64 uniform_mean=40
+F-order graphics=192 V=47/64 absent=17 unused=145 logical_bounds=4..64 uniform_mean=48
+F-order graphics=224 V=57/64 absent=7 unused=167 logical_bounds=32..64 uniform_mean=56
+F-order graphics=256 V=64/64 absent=0 unused=192 logical_bounds=64..64 uniform_mean=64
+Original fixed V overlap 17 uniform reference P(overlap>=observed) 0.431415
+Changed pairs: combinatorial overlap with 256 historical variants = 0/64
+No DXIL, SODB, PSDB or runtime measurements in this calculation.

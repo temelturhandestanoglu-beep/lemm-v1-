@@ -1,5 +1,7 @@
 # Lemmylevni • ASD fizibilite laboratuvarı
 
+**16 Aralık 2026 · İlk açılıştan önce grafik hazırlığı.** [Microsoft’un MIT lisanslı örneğinde](ASAMA-23.md) doğru kök imzası ve grafik ayarları verildiğinde, uygulamayı başlatmadan seçilen 11 durumun tamamı RDNA 4, 3 ve 2 için WARP referansıyla eşleşti. Renk hedefi değiştiğinde aynı shader’larla 0/11 eşleşme oldu. [Güncel grafik listesi bulunmayan sentetik deneyde](ASAMA-22.md) eski sürümden 17/64 grafik ve 16/16 compute durumu karşılandı. Yalnız shader listesinden genel bir takılma düzeltmesi çıkarmak için yeterli kanıt yok. Gerçek oyun ve kare süresi etkisi bilinmiyor. [Windows doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49740742186).
+
 [Güncelleme sonrası önbellek seçimi](ASAMA-21.md) deneyinde iki eski sentetik sürümün SODB dosyaları ayrı Windows çalışmalarında aynı SHA-256 özetleriyle üretildi. 12 doğru eşleşme kabul edildi, 132 yanlış eşleşme reddedildi. Üç AMD hedefinde kasıtlı derleme hatası sonrasında doğru ayarla yeniden hazırlık geçti. Sürücü değişimi ve kayıt sahipliği benzetildi. Gerçek oyunda kullanılabilir veri, isabet ve takılma etkisi bilinmiyor.
 
 [İlk açılış öncesi kaynak seçimi](ASAMA-20.md) deneyinde güvenilir sürüm profiliyle sekiz uygun sentetik girdi kümesi üç AMD hedefinde derlendi. 22 hatalı veya belirsiz durumda derleme başlamadı. Aynı uygulama kimliği, aynı shader’lar, aynı boyut ve aynı PSO sayısı farklı grafik durumlarını gizleyebiliyor. Gerçek oyunlar için bağımsız sürüm bilgisi ve kaynak erişimi hâlâ açık.

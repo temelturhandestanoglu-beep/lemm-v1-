@@ -1,0 +1,137 @@
+W · Derleyiciye göre sabitlenen EXE özetleri
+16 Aralık 2026 · Seçili Windows günlük satırları. Zaman damgaları ve yinelenen derleyici satırları çıkarıldı.
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49679377925/job/153024237768
+Version: 20261207.648
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+Microsoft (R) Incremental Linker Version 14.52.37029.0
+W0 EXE sha256=5760def7cade8d99aca8c54ef24c2209f4290515c73efd9fc724f415c150befc
+W0 REBUILT u 6842a8b22bf3b01145f4761e51600686d2eb9bdc1c77a8811600e7e186308aea
+W0 REBUILT v 36076eafd1abfefe2ca6961792c72acfc81b22a275d723614523576880935e81
+W0 PROOF u RDNA4 e3a976db8af0ba51f7334b2098f081eb75a3b04b658eba4cf93ac80be0ff93e4 9b0491b779a92cb7835d6303fa847eab1126f20d82e4fb940b881651e29759c5
+W0 PROOF u RDNA3 917b96c251623d43ab86e12d7bc5f2b0a69188a65ee9dab8992d759c2f8ed888 8d4e8f4c5f792af08c23b4fff8dde60bbc09494381f6bc144c7fe906cf4b1798
+W0 PROOF u RDNA2 8bdc405ec20e0e9a712c4f748cbe3d0f1d2ede7875e7d3f661aa8f226a692744 b897146479ae0680e79b2ff51be97f798831c57cd827e6b3ac186530aedea9fb
+W0 PROOF v RDNA4 07c937ba1dfaf348724f1d57283b1fa0e88ef11651707792ed048ff7182c231e a94c5f4abfafea132d9a1c77ddc45397e734444e57647e32530cedf6ab307acd
+W0 PROOF v RDNA3 31089c2b87e37015b257b4343224009492cc5756633c37e398cca0979e7404d0 a19f70ef6f9bbb9077710f18e26cf6537d475a83291c79041f70a8810ecacfde
+W0 PROOF v RDNA2 93465547538bcf659bd72102e214472920fc31ebe3b9984fe079de33b14dbeb5 48fb3895937e4baf0ceb0cb87e44e3f9f07771687e269588c2db159870d614e2
+W0 PROOF d-a-24 RDNA4 2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3 23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e
+W0 PROOF d-a-24 RDNA3 3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5 c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088
+W0 PROOF d-a-24 RDNA2 1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190 74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44
+W0 PROOF d-a-32 RDNA4 2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3 23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e
+W0 PROOF d-a-32 RDNA3 3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5 c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088
+W0 PROOF d-a-32 RDNA2 1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190 74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44
+W0 PASS historical=2 local_psdb=6 references=6 no registration
+W1 START previous=49677807868 exe=5760def7cade8d99aca8c54ef24c2209f4290515c73efd9fc724f415c150befc
+W1 SOURCE blocked=wrong-exe
+W2 MATRIX expected=12 reused=12 wrong_scope=132 stale_reused=0
+W2 CONTROLS blocked=228 {'binding': 48, 'changed-output': 24, 'compiler-target': 36, 'group-links': 12, 'no-receipt': 12, 'ownership': 24, 'source-content': 12, 'tool': 24, 'unknown-device': 24, 'unknown-revision': 12}
+W2 PASS originals=4 intact=4 simulated_driver_change=12 no registration or driver calls
+W3 PASS events=27 compiled=9 reused=12 skipped=3 intentional_errors=3 stale_uses=0
+W3 CLEAN temporary cases removed
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49740065738/job/153226361960
+Version: 20261207.648
+Image: windows-2025-vs2026
+Version: 20261213.340.1
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37032 for x64
+Microsoft (R) Incremental Linker Version 14.52.37032.0
+W0 EXE sha256=073ed81a2ddccc4e21b4c60bdd97d886de118792eae4ea5831c8f9efd5bf87c6
+W0 REBUILT u 6842a8b22bf3b01145f4761e51600686d2eb9bdc1c77a8811600e7e186308aea
+W0 REBUILT v 36076eafd1abfefe2ca6961792c72acfc81b22a275d723614523576880935e81
+W0 PROOF u RDNA4 e3a976db8af0ba51f7334b2098f081eb75a3b04b658eba4cf93ac80be0ff93e4 9b0491b779a92cb7835d6303fa847eab1126f20d82e4fb940b881651e29759c5
+W0 PROOF u RDNA3 917b96c251623d43ab86e12d7bc5f2b0a69188a65ee9dab8992d759c2f8ed888 8d4e8f4c5f792af08c23b4fff8dde60bbc09494381f6bc144c7fe906cf4b1798
+W0 PROOF u RDNA2 8bdc405ec20e0e9a712c4f748cbe3d0f1d2ede7875e7d3f661aa8f226a692744 b897146479ae0680e79b2ff51be97f798831c57cd827e6b3ac186530aedea9fb
+W0 PROOF v RDNA4 07c937ba1dfaf348724f1d57283b1fa0e88ef11651707792ed048ff7182c231e a94c5f4abfafea132d9a1c77ddc45397e734444e57647e32530cedf6ab307acd
+W0 PROOF v RDNA3 31089c2b87e37015b257b4343224009492cc5756633c37e398cca0979e7404d0 a19f70ef6f9bbb9077710f18e26cf6537d475a83291c79041f70a8810ecacfde
+W0 PROOF v RDNA2 93465547538bcf659bd72102e214472920fc31ebe3b9984fe079de33b14dbeb5 48fb3895937e4baf0ceb0cb87e44e3f9f07771687e269588c2db159870d614e2
+W0 PROOF d-a-24 RDNA4 2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3 23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e
+W0 PROOF d-a-24 RDNA3 3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5 c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088
+W0 PROOF d-a-24 RDNA2 1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190 74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44
+W0 PROOF d-a-32 RDNA4 2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3 23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e
+W0 PROOF d-a-32 RDNA3 3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5 c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088
+W0 PROOF d-a-32 RDNA2 1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190 74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44
+W0 PASS historical=2 local_psdb=6 references=6 no registration
+W1 START previous=49677807868 exe=073ed81a2ddccc4e21b4c60bdd97d886de118792eae4ea5831c8f9efd5bf87c6
+ValueError: W pinned EXE mismatch
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49740742186/job/153228555019
+Version: 20261207.648
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+Microsoft (R) Incremental Linker Version 14.52.37029.0
+W0 EXE sha256=5760def7cade8d99aca8c54ef24c2209f4290515c73efd9fc724f415c150befc
+W0 REBUILT u 6842a8b22bf3b01145f4761e51600686d2eb9bdc1c77a8811600e7e186308aea
+W0 REBUILT v 36076eafd1abfefe2ca6961792c72acfc81b22a275d723614523576880935e81
+W0 PROOF u RDNA4 e3a976db8af0ba51f7334b2098f081eb75a3b04b658eba4cf93ac80be0ff93e4 9b0491b779a92cb7835d6303fa847eab1126f20d82e4fb940b881651e29759c5
+W0 PROOF u RDNA3 917b96c251623d43ab86e12d7bc5f2b0a69188a65ee9dab8992d759c2f8ed888 8d4e8f4c5f792af08c23b4fff8dde60bbc09494381f6bc144c7fe906cf4b1798
+W0 PROOF u RDNA2 8bdc405ec20e0e9a712c4f748cbe3d0f1d2ede7875e7d3f661aa8f226a692744 b897146479ae0680e79b2ff51be97f798831c57cd827e6b3ac186530aedea9fb
+W0 PROOF v RDNA4 07c937ba1dfaf348724f1d57283b1fa0e88ef11651707792ed048ff7182c231e a94c5f4abfafea132d9a1c77ddc45397e734444e57647e32530cedf6ab307acd
+W0 PROOF v RDNA3 31089c2b87e37015b257b4343224009492cc5756633c37e398cca0979e7404d0 a19f70ef6f9bbb9077710f18e26cf6537d475a83291c79041f70a8810ecacfde
+W0 PROOF v RDNA2 93465547538bcf659bd72102e214472920fc31ebe3b9984fe079de33b14dbeb5 48fb3895937e4baf0ceb0cb87e44e3f9f07771687e269588c2db159870d614e2
+W0 PROOF d-a-24 RDNA4 2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3 23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e
+W0 PROOF d-a-24 RDNA3 3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5 c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088
+W0 PROOF d-a-24 RDNA2 1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190 74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44
+W0 PROOF d-a-32 RDNA4 2265e3b6cddd317e00d19b7b74796d59a8fb4c6ef4d677cb21d96ece63412db3 23eaeffbe327f5f2a3c933232303b86f86b44039e41a06bc2487f289f04b024e
+W0 PROOF d-a-32 RDNA3 3151091c1bde3d20a8d27eb6db870afed89391f5b93b941a6507bbc7345933b5 c20d644798db21b38d71b4c0f07b5f7a14774f4e2549844e896eba8f7430a088
+W0 PROOF d-a-32 RDNA2 1eb752bf68b43c580902e3d2bcdac363031f202a1456708df24952d53641d190 74091ad6f965dc04b34bd784db2b4b0be93a3db80d9c5cec9414ea33397ddf44
+W0 PASS historical=2 local_psdb=6 references=6 no registration
+W1 START proof_run=49677807868 exe_run=49679377925 msvc_profile=19.52.37029 exe=5760def7cade8d99aca8c54ef24c2209f4290515c73efd9fc724f415c150befc unknown_blocked=1
+W1 SOURCE blocked=wrong-exe
+W2 MATRIX expected=12 reused=12 wrong_scope=132 stale_reused=0
+W2 CONTROLS blocked=240 {'binding': 60, 'changed-output': 24, 'compiler-target': 36, 'group-links': 12, 'no-receipt': 12, 'ownership': 24, 'source-content': 12, 'tool': 24, 'unknown-device': 24, 'unknown-revision': 12}
+W2 PASS originals=4 intact=4 simulated_driver_change=12 no registration or driver calls
+W3 PASS events=27 compiled=9 reused=12 skipped=3 intentional_errors=3 stale_uses=0
+W3 CLEAN temporary cases removed
+X COMPLETE disjoint=8 raw=1024 stored=1024 per_target_keys=1024 per_target_values=2048 same_as_I1024=1
+X ENUM flat bijections=40320 min=16 max=16 mean=16 below_flat=0 equal_flat=40320 above_flat=0 zero=0 pairs_represented=64 pairs_complete=0
+X ENUM focus bijections=40320 min=0 max=128 mean=16 below_flat=14833 equal_flat=14832 above_flat=10655 zero=14833 pairs_represented=8 pairs_complete=8
+X ENUM shared bijections=40320 min=0 max=64 mean=16 below_flat=17649 equal_flat=7352 above_flat=15319 zero=1265 pairs_represented=24 pairs_complete=0
+X ENUM guard bijections=40320 min=8 max=40 mean=16 below_flat=17649 equal_flat=7352 above_flat=15319 zero=0 pairs_represented=64 pairs_complete=0
+X PASS synthetic shared maps only, no driver hit or frame measurement
+Y OVERLAP raw=17/64 stored=17/64 sodb=33/80 extra_graphics=47 missing_graphics=47
+Y AMD RDNA4 graphics_keys=17/64 graphics_values=34/128 compute_keys=16/16 compute_values=32/32 total_keys=33/80 total_values=66/160
+Y AMD RDNA3 graphics_keys=17/64 graphics_values=34/128 compute_keys=16/16 compute_values=32/32 total_keys=33/80 total_values=66/160
+Y AMD RDNA2 graphics_keys=17/64 graphics_values=34/128 compute_keys=16/16 compute_values=32/32 total_keys=33/80 total_values=66/160
+Y PASS fixed synthetic U/V only, no registration or runtime measurement
+
+J FINAL no pending marker
+M FINAL no pending marker
+K4 FINAL no pending marker
+K5 FINAL no pending marker
+
+Yerel mantık denetimi · PE veya PSDB dosyası kullanılmadı.
+
+cd asd && python -B - <<'PY'
+from phase21 import CATALOG, ALL, lab_build, negative, reuse
+from w_reuse import Binding, Receipt, Device, release
+from u_library import digest
+
+pins = CATALOG["builds"]
+assert len(pins) == 2
+device = Device("test", "", "", "", "", "", "")
+corrupt = bindings = releases = 0
+for version, pin in pins.items():
+    key = pin["exe"]
+    assert lab_build(key) == (version, pin)
+    CATALOG["exe"] = key
+    for name in ALL:
+        assert release(name).exe.hex() == key
+        releases += 1
+    for pos in range(64):
+        altered = key[:pos] + format(int(key[pos],16)^1, "x") + key[pos+1:]
+        negative("unrecognized-lab-exe", lab_build, altered)
+        corrupt += 1
+    other = next(v["exe"] for v in pins.values() if v["exe"] != key)
+    for name in ALL:
+        def bind(h):
+            return Binding("demo",h,name,"source",0,0,device)
+        receipt = Receipt(bind(key), digest(b"dummy"))
+        negative("binding", reuse, bind(other), receipt, b"dummy")
+        bindings += 1
+print(f"Logical unit checks only: pins={len(pins)} release_bindings={releases} unapproved_rejected={corrupt} cross_build_rejected={bindings}")
+PY
+
+Logical unit checks only: pins=2 release_bindings=8 unapproved_rejected=128 cross_build_rejected=8

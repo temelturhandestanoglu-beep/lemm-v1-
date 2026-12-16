@@ -1,0 +1,295 @@
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49740065738/job/153226362675
+241cf897d5029358e7499713c1d316a8c1752718
+arastirma/asd
+GitHub Actions Windows 2025 • Seçili komutlar ve çıktı satırları. Zaman damgaları ve ANSI renkleri çıkarıldı.
+
+A0
+Version: 20261207.648
+Image: windows-2025-vs2026
+Version: 20261207.335.1
+Name : INTEL(R) XEON(R) PLATINUM 8573C
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+Name          : Microsoft Hyper-V Video
+DriverVersion : 10.0.26100.1150
+Windows-2025Server-10.0.26100-SP0 3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+GET https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+SHA256 1.621.0 560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141 35577910
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.32029.2010/amd.asdcompilerplugin.32.0.32029.2010.nupkg
+SHA256 32.0.32029.2010 bbfd286a8da8e0dc7324224576c755ce4403d2697e8231f2222d6a99d7be71f9 51281367
+GET https://api.nuget.org/v3-flatcontainer/amd.asdcompilerplugin/32.0.21045.29003/amd.asdcompilerplugin.32.0.21045.29003.nupkg
+SHA256 32.0.21045.29003 56629e3761625becc273702494bb52f82182ea5483b969c2d3a840edee668206 30379201
+C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+D:\a\lemm-v1-\lemm-v1-\asd\lab.cpp(122): warning C4324: '`anonymous-namespace'::Stream::add::Item': structure was padded due to alignment specifier
+WARP name=Microsoft Basic Render Driver vendor=1414 device=008C
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe list --adapters
+Available Adapters for replay by Index:
+0:
+	Description: Microsoft Basic Render Driver
+	D3D12 UserMode Driver:
+		D3D12 Supported: <Supported>
+		Version: <Not Found>
+		Name: <Not Found>
+		NameWow: <Not Found>
+		Compiler: <Not Found>
+		CompilerWow: <Not Found>
+	ABI Support:
+		Feature Supported: <Not Supported>
+
+call asd\build.cmd p4
+call asd\build.cmd z-ref
+python -u "$env:GITHUB_WORKSPACE\asd\phase23.py"
+Z MIT Copyright (c) 2015 Microsoft f07dd946f12850a735847a3eff51e1245a2327aa
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/LICENSE attempt 1
+Z source LICENSE bytes 1077 SHA256 cf248820bf1178370bb4f1670a59f8748d46bc96d0f64080cd631511c6046409
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/BlitPixelShader.hlsl attempt 1
+Z source BlitPixelShader.hlsl bytes 610 SHA256 7fdfad8b29a8c13309e487fd9dddaa82820dae5c8f213fbaf87d65dc817f8de8
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/BlurPixelShader.hlsl attempt 1
+Z source BlurPixelShader.hlsl bytes 1617 SHA256 d664927d2e452453d92d5cbcb27d68e3c216051bcde5f41beacbd1c3320a1596
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/D3D12PipelineStateCache.cpp attempt 1
+Z source D3D12PipelineStateCache.cpp bytes 27721 SHA256 75e064e60c0cb7b13898c550d51b114bcdf527140ccbddf07aa25a5166c59772
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/D3D12PipelineStateCache.h attempt 1
+Z source D3D12PipelineStateCache.h bytes 3502 SHA256 033e9fcaa95aa7142c14fa1a438386d1d91654be993a7f9a20a3bf9c0d1101d8
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/D3D12PipelineStateCache.vcxproj attempt 1
+Z source D3D12PipelineStateCache.vcxproj bytes 50453 SHA256 5d946b7809da7260d7b2e2faff2a02fc1b5eda5edeabd89e147a13ed94b9c0ba
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/DistortPixelShader.hlsl attempt 1
+Z source DistortPixelShader.hlsl bytes 966 SHA256 a0c52381991dd0fc9eabc56e135f9cdb6c7a3e7b9cd55e111b8ef7b72804162a
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/EdgeDetectPixelShader.hlsl attempt 1
+Z source EdgeDetectPixelShader.hlsl bytes 1710 SHA256 57c14a68961d2e8e74f670429803dc96775a44c5108251ce413b29c7c6262621
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/GrayScalePixelShader.hlsl attempt 1
+Z source GrayScalePixelShader.hlsl bytes 776 SHA256 a57df75f9963f79f8d402abbbcb0aee2e59353b7045f84675923717706e08ec6
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/InvertPixelShader.hlsl attempt 1
+Z source InvertPixelShader.hlsl bytes 659 SHA256 d695dca1eeb5a0616dea5d936a2a65d0d4243d1fd479aa7997b0a086ff3ca8d5
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/PSOLibrary.cpp attempt 1
+Z source PSOLibrary.cpp bytes 12994 SHA256 b55b73d1d4d6d5fe1cac9a538e78376601b4237e800c1c69e2408d7a67d8c107
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/PSOLibrary.h attempt 1
+Z source PSOLibrary.h bytes 8340 SHA256 f55dd1886afe149b2e831679925adf322c24be9d1bf8da27cc08b3fa35c7e390
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/PixelatePixelShader.hlsl attempt 1
+Z source PixelatePixelShader.hlsl bytes 724 SHA256 5c59af74c2081828073c4c7f85f891904739664ccaf2ee37c4ebc33b67ebb41a
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/QuadVertexShader.hlsl attempt 1
+Z source QuadVertexShader.hlsl bytes 838 SHA256 88a87f840169501aecb8085a6e048176387ed252ac85e9ed2d4571da617fe8e1
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/SimplePixelShader.hlsl attempt 1
+Z source SimplePixelShader.hlsl bytes 600 SHA256 1539c091dde419fbba6d0df6dfbc2367fd849125c902aa503540dafac81e62ca
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/SimpleVertexShader.hlsl attempt 1
+Z source SimpleVertexShader.hlsl bytes 839 SHA256 e9f911b53bb67f3a0b6921e46f96986353b87ac082708b6f1494eb0521b129f4
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/UberPixelShader.hlsl attempt 1
+Z source UberPixelShader.hlsl bytes 1933 SHA256 0a139d51def2f69c6b7c927b4cc5cc36012052c8f1003fa46ae612c13433abaf
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/WarpPixelShader.hlsl attempt 1
+Z source WarpPixelShader.hlsl bytes 749 SHA256 b0018c391bc98bdad6648b595ce41e5e84b11f951905fbe32350e467f5dbe253
+Z GET https://raw.githubusercontent.com/microsoft/DirectX-Graphics-Samples/f07dd946f12850a735847a3eff51e1245a2327aa/Samples/Desktop/D3D12PipelineStateCache/src/WavePixelShader.hlsl attempt 1
+Z source WavePixelShader.hlsl bytes 821 SHA256 987189f9ce1b8107b8f87a4e0d3018efea844669cc5d0aa90f6870d603c048cd
+Z Windows SDK DXC C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe SHA256 073a5d88b2643622905677ef463d1ca3d4dcc7ae4a8295431d36377a57e599d8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainBlit /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\BlitPixelShader.bin D:\a\_temp\asd\z-sample\BlitPixelShader.hlsl
+rc=0 seconds=5.8809 bytes=3828 sha256=a2b48eae3044695296d5fbb04032f16e8a6e0c45e4558da91c813984b4dcb1da
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainDistort /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\DistortPixelShader.bin D:\a\_temp\asd\z-sample\DistortPixelShader.hlsl
+rc=0 seconds=0.0723 bytes=4036 sha256=bc3bcd023634ac92e3d27ab13591dfb4f6e6e8ee0fb4b595f1d2d75d1e27dada
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainBlur /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\BlurPixelShader.bin D:\a\_temp\asd\z-sample\BlurPixelShader.hlsl
+rc=0 seconds=0.3783 bytes=4660 sha256=b3034893a4f9b7d279cbabbef1e4a78fe989ab6afb5a6efde1b0b24728f317c5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainEdge /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\EdgeDetectPixelShader.bin D:\a\_temp\asd\z-sample\EdgeDetectPixelShader.hlsl
+rc=0 seconds=0.0376 bytes=4676 sha256=dd98d452d6cbe919fc984cce6937693afe061dadc8e2ec2e1f527efac8217450
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainGray /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\GrayScalePixelShader.bin D:\a\_temp\asd\z-sample\GrayScalePixelShader.hlsl
+rc=0 seconds=0.0279 bytes=3944 sha256=f243d37612efcd71f3619a28302ac377ec5cf90cd15dc836ec682156af8712e8
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainInvert /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\InvertPixelShader.bin D:\a\_temp\asd\z-sample\InvertPixelShader.hlsl
+rc=0 seconds=0.0241 bytes=3868 sha256=ac0cb4babc7c1279d12c14d9ec38acecbe67a86dbd6f91b6b1bcc952d44ffced
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainPixel /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\PixelatePixelShader.bin D:\a\_temp\asd\z-sample\PixelatePixelShader.hlsl
+rc=0 seconds=0.0457 bytes=3884 sha256=2df624c615148c84c91c9e62f44db0a6b5efdd21d53e5e641ec58fd1854f99b5
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E mainQuad /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\QuadVertexShader.bin D:\a\_temp\asd\z-sample\QuadVertexShader.hlsl
+rc=0 seconds=0.0236 bytes=3112 sha256=23f74bf028d700080c5647458c31d360b3e23e3e712877d27ce785568bee1e75
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E main /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\SimplePixelShader.bin D:\a\_temp\asd\z-sample\SimplePixelShader.hlsl
+rc=0 seconds=0.0211 bytes=2960 sha256=1171843283ce0de4124e8247e2157db08cb40fb1e659950e03deb0de52e8ad1c
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T vs_6_0 /E main /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\SimpleVertexShader.bin D:\a\_temp\asd\z-sample\SimpleVertexShader.hlsl
+rc=0 seconds=0.0211 bytes=4032 sha256=fabf6cac5797bdd6b4ede8b5c7e4bbb0e822c17fc68ec6ad21bf347709e88f6d
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainUber /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\UberPixelShader.bin D:\a\_temp\asd\z-sample\UberPixelShader.hlsl
+rc=0 seconds=0.3530 bytes=6748 sha256=af0e3f19e897cd44c0addb3e0c05e3761103a3b3df144cf810155e9fc93b1889
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainWarp /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\WarpPixelShader.bin D:\a\_temp\asd\z-sample\WarpPixelShader.hlsl
+rc=0 seconds=0.0264 bytes=3992 sha256=c9631ddad48906f8e7b30dc183dd1c049b9c4970bb8a4701ec0370d6372277a2
+$ "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T ps_6_0 /E mainWave /I D:\a\_temp\asd\z-sample /Fo D:\a\_temp\asd\z-sample\WavePixelShader.bin D:\a\_temp\asd\z-sample\WavePixelShader.hlsl
+rc=0 seconds=0.0277 bytes=4024 sha256=cd6b9314ed40526746d41d790477e6828877e02d1ce77627832298e2cdeddc67
+Z source PASS files=19 VS=2 PS=11 distinct=13 SM=6.0
+$ D:\a\_temp\asd\z-tools\lab.exe root
+Z ROOT version=1.1 bytes=212 device=0
+rc=0 seconds=0.0323
+Z root SHA256 955bf1c3bc27f03062b58bec5b404fe7c15f3e135538cb3c072896a06fdea051
+Z SELECT programs=13 feasible_pairs=22 linked=11 negative=13 order=ok fixed_state=external root=external
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0343
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.1352
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\f-empty.sodb
+rc=0 seconds=0.1359
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1251
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0546
+$ D:\a\_temp\asd\lab.exe f-ref f-empty.txt
+rc=0 seconds=1.8018
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1108
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0415
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0242
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db f-empty.sodb
+rc=0 seconds=0.0200
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity f-empty.sodb
+rc=0 seconds=0.0189
+FILE f-empty.sodb 430080 42073abac55615a11936ebd55754d14693852c5300ed88911f2d06ce16e10a76
+ROWS f-empty.sodb {'root_signatures': 1, 'shader_bytecode': 2, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 1, 'pipeline_states': 2, 'groups': 2, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect f-empty-read.sodb
+replay seen=2 read=2 created=2 failed=0
+rc=0 seconds=0.0364
+D WARP f-empty created=2 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 f-empty.sodb f-empty-RDNA4.psdb
+Create PSO: 2 (0 failed)
+rc=0 seconds=0.0802
+FILE f-empty-RDNA4.psdb 65536 9425538c739e64d8f18885fc744445302dffa8d5ab8acab6b006bca50841cd2e
+ROWS f-empty-RDNA4.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-empty RDNA4 in=2 keys=2 bytes=65536 seconds=0.0802
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 f-empty.sodb f-empty-RDNA3.psdb
+Create PSO: 2 (0 failed)
+rc=0 seconds=0.0774
+FILE f-empty-RDNA3.psdb 65536 8cd73d06876c40506124b27ed622e621168f48b7116237dabe81613b614244e5
+ROWS f-empty-RDNA3.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-empty RDNA3 in=2 keys=2 bytes=65536 seconds=0.0774
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 f-empty.sodb f-empty-RDNA2.psdb
+Create PSO: 2 (0 failed)
+rc=0 seconds=0.0823
+FILE f-empty-RDNA2.psdb 65536 34a5f1b68dcd4e191c16c2d9ba41725b3aae9dab0f0937256418379fcfad9583
+ROWS f-empty-RDNA2.psdb {'keys': 2, 'vals': 4, 'groupkeys': 2, 'groups': 2, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-empty RDNA2 in=2 keys=2 bytes=65536 seconds=0.0823
+$ D:\a\_temp\asd\lab.exe d-import f-Z-profile.batch f-Z-profile.sodb
+rc=0 seconds=0.0402
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db f-Z-profile.sodb
+rc=0 seconds=0.0191
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity f-Z-profile.sodb
+rc=0 seconds=0.0188
+FILE f-Z-profile.sodb 495616 c099f2d62b19cc089541bb6a15dcdc55326129e308f90ad41b03ddc8fe1169fd
+ROWS f-Z-profile.sodb {'root_signatures': 1, 'input_element_descs': 3, 'shader_bytecode': 13, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 1, 'render_target_formats': 1, 'pipeline_states': 11, 'input_layout_to_input_element_associations': 4, 'groups': 11, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect f-Z-profile-read.sodb
+replay seen=11 read=11 created=11 failed=0
+rc=0 seconds=0.0557
+D WARP f-Z-profile created=11 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 f-Z-profile.sodb f-Z-profile-RDNA4.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1166
+FILE f-Z-profile-RDNA4.psdb 151552 096c9a5225179a08efc3cd440080a56d7f4d072965d0eda24c841b4098d65283
+ROWS f-Z-profile-RDNA4.psdb {'keys': 11, 'vals': 22, 'groupkeys': 11, 'groups': 11, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-Z-profile RDNA4 in=11 keys=11 bytes=151552 seconds=0.1166
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 f-Z-profile.sodb f-Z-profile-RDNA3.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1223
+FILE f-Z-profile-RDNA3.psdb 151552 306dcd9ab0f245d9f5df5152a386ca62df5c4a60a45d44c36d5f7bfa97c2ae23
+ROWS f-Z-profile-RDNA3.psdb {'keys': 11, 'vals': 22, 'groupkeys': 11, 'groups': 11, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-Z-profile RDNA3 in=11 keys=11 bytes=151552 seconds=0.1223
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 f-Z-profile.sodb f-Z-profile-RDNA2.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1439
+FILE f-Z-profile-RDNA2.psdb 167936 8a3f791f2465990411ea383c3c1fa14f8192b840437b043a64833eb73a1ca942
+ROWS f-Z-profile-RDNA2.psdb {'keys': 11, 'vals': 22, 'groupkeys': 11, 'groups': 11, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-Z-profile RDNA2 in=11 keys=11 bytes=167936 seconds=0.1439
+$ D:\a\_temp\asd\lab.exe d-import f-Z-fp16.batch f-Z-fp16.sodb
+rc=0 seconds=0.0445
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db f-Z-fp16.sodb
+rc=0 seconds=0.0184
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity f-Z-fp16.sodb
+rc=0 seconds=0.0179
+FILE f-Z-fp16.sodb 495616 6abfc883c4cb58111402d92595157c209b0c79e73b51d55d076fe9ce2a16f83a
+ROWS f-Z-fp16.sodb {'root_signatures': 1, 'input_element_descs': 3, 'shader_bytecode': 13, 'depth_stencil_op_descs': 1, 'depth_stencil_descs': 1, 'render_target_formats': 1, 'pipeline_states': 11, 'input_layout_to_input_element_associations': 4, 'groups': 11, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect f-Z-fp16-read.sodb
+replay seen=11 read=11 created=11 failed=0
+rc=0 seconds=0.0435
+D WARP f-Z-fp16 created=11 failed=0 recorded=0
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 f-Z-fp16.sodb f-Z-fp16-RDNA4.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1205
+FILE f-Z-fp16-RDNA4.psdb 147456 eb5f0dda156f5ebad55c47e188c42034127186c2a03e21588fc2fc852734b060
+ROWS f-Z-fp16-RDNA4.psdb {'keys': 11, 'vals': 22, 'groupkeys': 11, 'groups': 11, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-Z-fp16 RDNA4 in=11 keys=11 bytes=147456 seconds=0.1205
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 f-Z-fp16.sodb f-Z-fp16-RDNA3.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1211
+FILE f-Z-fp16-RDNA3.psdb 159744 51bca627315297c4b585b1a909b3d49d03bae28239a6ba7804ad10a8f85d5ae8
+ROWS f-Z-fp16-RDNA3.psdb {'keys': 11, 'vals': 22, 'groupkeys': 11, 'groups': 11, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-Z-fp16 RDNA3 in=11 keys=11 bytes=159744 seconds=0.1211
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 f-Z-fp16.sodb f-Z-fp16-RDNA2.psdb
+Create PSO: 11 (0 failed)
+rc=0 seconds=0.1256
+FILE f-Z-fp16-RDNA2.psdb 172032 45c1deb70839fc6c3949f586f0b3aa7b43f5080073a850c509d9856213aa6941
+ROWS f-Z-fp16-RDNA2.psdb {'keys': 11, 'vals': 22, 'groupkeys': 11, 'groups': 11, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD f-Z-fp16 RDNA2 in=11 keys=11 bytes=172032 seconds=0.1256
+Z SEALED 6234939b78e2e315cedd8ec214d4b997ccc916d89eef14cc2ce59bee2280403e
+Z HEADER matches=11 startup=2 optional=9 no_sample_executable=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0229
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps --add lab.exe
+rc=0 seconds=0.0868
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device pso-db-path=D:\a\_temp\asd\z-reference.sodb
+rc=0 seconds=0.1034
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=true
+rc=0 seconds=0.1065
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device
+rc=0 seconds=0.0368
+$ D:\a\_temp\asd\z-tools\lab.exe reference
+Z WARP effect=Simple created=1
+Z WARP effect=Uber created=1
+Z WARP effect=Blit created=1
+Z WARP effect=Invert created=1
+Z WARP effect=GrayScale created=1
+Z WARP effect=EdgeDetect created=1
+Z WARP effect=Blur created=1
+Z WARP effect=Warp created=1
+Z WARP effect=Pixelate created=1
+Z WARP effect=Distort created=1
+Z WARP effect=Wave created=1
+rc=0 seconds=0.1708
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe device enable-pso-db=false
+rc=0 seconds=0.1148
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe --reset
+WARNING: This will restore settings to default values and remove all applications.  Are you sure (y/n)? Settings have been reset
+rc=0 seconds=0.0391
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0215
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe checkpoint-db z-reference.sodb
+rc=0 seconds=0.0186
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe get-identity z-reference.sodb
+rc=0 seconds=0.0184
+FILE z-reference.sodb 495616 673bb0c758f2cd83ded272792c8d9d65cac62e3ff598eb015b60fd17afe918a3
+ROWS z-reference.sodb {'root_signatures': 2, 'input_element_descs': 3, 'shader_bytecode': 15, 'depth_stencil_op_descs': 2, 'depth_stencil_descs': 2, 'render_target_formats': 1, 'pipeline_states': 13, 'input_layout_to_input_element_associations': 4, 'groups': 13, 'app_id': 1}
+$ D:\a\_temp\asd\lab.exe inspect z-reference-read.sodb
+replay seen=13 read=13 created=13 failed=0
+rc=0 seconds=0.0439
+D WARP z-reference created=13 failed=0 recorded=1
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI48:gfx1201 --abi 9007201353795546 z-reference.sodb z-reference-RDNA4.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1209
+FILE z-reference-RDNA4.psdb 159744 29914b95493e57fe3fc40d99ed290f38b5a28f3d6528753a5d615acf1c5e4f80
+ROWS z-reference-RDNA4.psdb {'keys': 13, 'vals': 26, 'groupkeys': 13, 'groups': 13, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD z-reference RDNA4 in=13 keys=13 bytes=159744 seconds=0.1209
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.32029.2010\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI31:gfx1100 --abi 9007201353795546 z-reference.sodb z-reference-RDNA3.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1269
+FILE z-reference-RDNA3.psdb 176128 5b3771a2dfefb9310f59ea1b843129551c58c47714a3885874b6fd10bb702a8f
+ROWS z-reference-RDNA3.psdb {'keys': 13, 'vals': 26, 'groupkeys': 13, 'groups': 13, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD z-reference RDNA3 in=13 keys=13 bytes=176128 seconds=0.1269
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\D3D12StateObjectCompiler.exe compile --plugin D:\a\_temp\asd\32.0.21045.29003\build\native\bin\x64\amdxc_compiler.dll --adapter-family AMD_NAVI21:gfx1030 --abi 9007200633975115 z-reference.sodb z-reference-RDNA2.psdb
+Create PSO: 13 (0 failed)
+rc=0 seconds=0.1316
+FILE z-reference-RDNA2.psdb 180224 f6d5ba857921d76c06560b13d40438c7977aa32a03079c6cbc12f1945151dfd3
+ROWS z-reference-RDNA2.psdb {'keys': 13, 'vals': 26, 'groupkeys': 13, 'groups': 13, 'cache_meta': 1, 'compiler_id': 1, 'app_id': 1}
+D BUILD z-reference RDNA2 in=13 keys=13 bytes=180224 seconds=0.1316
+Z COMPARE profile RDNA4 raw=11/11 stored=11/11 keys=11/11 values=22/22
+Z COMPARE profile RDNA3 raw=11/11 stored=11/11 keys=11/11 values=22/22
+Z COMPARE profile RDNA2 raw=11/11 stored=11/11 keys=11/11 values=22/22
+Z COMPARE fp16 RDNA4 raw=0/11 stored=0/11 keys=0/11 values=0/22
+Z COMPARE fp16 RDNA3 raw=0/11 stored=0/11 keys=0/11 values=0/22
+Z COMPARE fp16 RDNA2 raw=0/11 stored=0/11 keys=0/11 values=0/22
+$ D:\a\_temp\asd\1.621.0\build\native\bin\x64\d3dconfig.exe apps
+<no apps>
+rc=0 seconds=0.0228
+Z PASS Microsoft MIT sample profile, independent native WARP calls, no game or timing
