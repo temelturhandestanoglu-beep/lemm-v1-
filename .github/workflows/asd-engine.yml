@@ -12,6 +12,12 @@ on:
       - 'asd/shaders.py'
       - 'asd/extended.py'
       - 'asd/records.h'
+      - 'asd/build.cmd'
+      - 'asd/lab.cpp'
+      - 'asd/w_lock.json'
+      - 'asd/w_baseline.py'
+      - 'asd/v_consumer.py'
+      - 'asd/experiment.py'
       - 'asd/extended.h'
       - 'asd/cases.h'
       - 'asd/v_source.py'
@@ -120,3 +126,29 @@ jobs:
       - name: Compare recurring and disrupted transitions without future access
         if: always() && runner.os == 'Windows' && !cancelled()
         run: python -I -B routes.py
+  install:
+    if: github.ref == 'refs/heads/arastirma/asd'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: asd
+      - name: Prepare pinned SDK and offline compiler in runner scratch
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\asd" | Out-Null
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -u "$env:GITHUB_WORKSPACE\asd\packages.py"
+      - name: Build isolated D3D12 database writer
+        shell: cmd
+        run: call asd\build.cmd p5
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Validate selective single-target preparation without registration
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\asd"
+          python -I -B -u "$env:GITHUB_WORKSPACE\asd\engine\amd_install_ci.py"
