@@ -26,7 +26,7 @@ inline void ok(HRESULT hr,const char* operation) {
 // on the list, whereas a legacy PSO can be supplied at list creation.
 template<class Bind>
 inline std::vector<unsigned char> render(ID3D12Device* device,ID3D12RootSignature* root,
-                                         ID3D12PipelineState* pso,unsigned index,Bind bind) {
+                                         ID3D12PipelineState* pso,unsigned index,Bind bind,bool swapRootSlots=false) {
     if(!device || !root || index>=8) throw std::runtime_error("draw arguments");
     const UINT kind=index%4;
     const bool line=kind==0, overlay=kind==1, packed=kind==3;
@@ -159,8 +159,8 @@ inline std::vector<unsigned char> render(ID3D12Device* device,ID3D12RootSignatur
     cmd->SetDescriptorHeaps(1,heaps);
     cmd->SetGraphicsRootSignature(root);
     const auto base=input->GetGPUVirtualAddress();
-    cmd->SetGraphicsRootConstantBufferView(0,base);
-    cmd->SetGraphicsRootDescriptorTable(1,tex->GetGPUDescriptorHandleForHeapStart());
+    cmd->SetGraphicsRootConstantBufferView(swapRootSlots?1:0,base);
+    cmd->SetGraphicsRootDescriptorTable(swapRootSlots?0:1,tex->GetGPUDescriptorHandleForHeapStart());
     const UINT stride=packed?sizeof(Packed):sizeof(Vertex);
     const D3D12_VERTEX_BUFFER_VIEW vb{base+256,3*stride,stride};
     cmd->IASetVertexBuffers(0,1,&vb);

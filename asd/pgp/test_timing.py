@@ -10,12 +10,31 @@ import timing
 
 
 def row(mode='classic', count=4):
-    prep = 1200 if mode in ('staged','partial','filtered') else 0
+    prep = 1200 if mode in ('staged','partial','filtered','indexed') else 0
     return (f'PGP_RUN mode={mode} count={count} prep_ns={prep} first_ns=500 '
             'live_ns=1900 cpu_cycles=24588').encode('ascii')
 
 
 class Timing(unittest.TestCase):
+    def test_indexed_sampling(self):
+        orders=timing.orders(timing.INDEX)
+        self.assertEqual(timing.INDEX,('classic','filtered','indexed'))
+        self.assertEqual(len(orders),12)
+        for position in zip(*orders):
+            self.assertEqual(Counter(position),dict.fromkeys(timing.INDEX,4))
+        self.assertEqual(timing.parse(row('indexed'),'indexed',4).total_ns,3100)
+        with self.assertRaises(ValueError):
+            timing.parse(row('classic').replace(b'classic',b'indexed'),'indexed',4)
+        a=timing.Reading(0,400,1000,4000)
+        b=timing.Reading(1000,100,200,2400)
+        c=timing.Reading(900,40,80,1800)
+        trials=[dict(classic=a,filtered=b,indexed=c) for _ in orders]
+        out=timing.stats(trials,'indexed',timing.INDEX,baseline='filtered')
+        self.assertAlmostEqual(out['paired_live_delta_pct'],-60)
+        self.assertAlmostEqual(out['paired_cycles_delta_pct'],-25)
+        with self.assertRaises(ValueError):
+            timing.stats(trials,'indexed',timing.INDEX,baseline='partial')
+
     def test_filtered_does_not_hide_preparation(self):
         self.assertEqual(len(timing.orders(timing.FILTER)),12)
         self.assertEqual(timing.parse(row('filtered'),'filtered',4).total_ns,3100)

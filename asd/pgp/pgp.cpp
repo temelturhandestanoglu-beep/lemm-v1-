@@ -3,7 +3,7 @@
 // from a generic program.
 #include <windows.h>
 #include <initguid.h> // Define the SDK 621 database factory CLSID in this TU.
-#include "program.h"
+#include "index_checks.h"
 #include <chrono>
 #include <string_view>
 
@@ -89,6 +89,7 @@ void verify(Scene& s) {
     }
     require(distinct.size()==7,"base images not distinct");
     std::printf("PGP_PORT sm5_sm6_different_pixels=%u total=28672 distinct=7\n",sm5diff);
+    index_checks(s,gold);
     for (bool filtered:{false,true}) {
         Staged staged;
         staged.prepare(s,filtered);
@@ -175,7 +176,9 @@ void verify(Scene& s) {
 void benchmark(Scene& s,std::string_view mode,UINT count) {
     const bool partial=mode=="partial",classic=mode=="classic";
     const bool early=mode=="staged" || mode=="filtered";
-    require((partial || classic || early || mode=="generic") && (count==4 || count==7 || count==64),"args");
+    const bool indexed=mode=="indexed";
+    StartupIndex index;
+    require((partial || classic || early || indexed || mode=="generic") && (count==4 || count==7 || count==64),"args");
     Staged staged;
     Object collection;
     std::array<Program,64> programs;
@@ -184,16 +187,19 @@ void benchmark(Scene& s,std::string_view mode,UINT count) {
     const auto begin=Clock::now();
     if (partial) collection=prepare(s);
     if (early) staged.prepare(s,mode=="filtered");
-    const auto live=(partial || early)?Clock::now():begin;
+    if (indexed) index.prepare(s);
+    const auto live=(partial || early || indexed)?Clock::now():begin;
     auto first=live;
     for (UINT i=0;i<count;i++) {
         if (classic) programs[i].classic(s,s.states[i]);
+        else if (indexed) index.get(s,i,programs[i]);
         else if (early) staged.get(s,i,programs[i]);
         else if (partial) programs[i].adaptive(s,i,collection.Get());
         else programs[i].link(s,i,nullptr);
         if (!i) first=Clock::now();
     }
     const auto end=Clock::now();
+    require(!indexed || index.hits==4,"index hits");
     require(!early || (staged.hits==4 && staged.compared==(staged.filtered?4u:count)),
             "unexpected staged hit or comparison count");
     require(QueryProcessCycleTime(GetCurrentProcess(),&c1)!=0 && c1>c0,"cycles end");
