@@ -108,3 +108,90 @@ with tempfile.TemporaryDirectory() as d:
         args.extend(['-no-pie','-fsanitize=address,undefined','-fno-sanitize-recover=all'])
     subprocess.run(args,input=code.encode(),check=True)
     subprocess.run([p/'test'],check=True)
+
+# Compile the actual timer's three methods with a synchronous readback fixture.
+# Verifies the ring and tag, not GPU completion (no fence is added by the observer).
+timers = root/'OptiScaler/gpu_time'
+source = (timers/'GpuTime_Dx12.cpp').read_text()
+ops = source[source.index("void GpuTime_Dx12::Start("):]
+for file in ('dlssnr/amd/AmdBridge.cpp','dlssnr/amd/PresentExperimental.h','shaders/dlssnr/DlssNr_Dx12.cpp'):
+    path = (root/'OptiScaler'/file).read_text()
+    assert path.count("->StartTagged(")==1 and path.count("->ReadTicket()")==1
+    assert path.index("->StartTagged(")<path.index("->ReadGpuTime(")<path.index("->ReadTicket()")
+check = r"""
+#include <cstdint>
+#include <array>
+#include <optional>
+#include <cassert>
+#include <cstdio>
+using UINT64=uint64_t;
+struct D3D12_RANGE { size_t start,end; };
+struct ID3D12Device {};
+struct ID3D12QueryHeap {};
+struct ID3D12CommandQueue {
+    int GetTimestampFrequency(UINT64 *freq){*freq=1000;return 0;}
+};
+struct ID3D12Resource {
+    UINT64 ticks[6]{};
+    bool fail=false;
+    int Map(int,D3D12_RANGE* r,void **p) {
+        assert(r->start+16==r->end && r->end<=sizeof(ticks));
+        if(fail)return -1;
+        *p=ticks;return 0;
+    }
+    void Unmap(int,D3D12_RANGE*) {}
+};
+struct ID3D12GraphicsCommandList {
+    UINT64 span=0;
+    unsigned count=0, resolves=0;
+    void EndQuery(ID3D12QueryHeap*,int,int){++count;}
+    void ResolveQueryData(ID3D12QueryHeap*,int,int pos,int n,ID3D12Resource *buf,size_t off){
+        ++resolves;
+        assert(n==2 && pos>=0 && pos<=4 && size_t(pos)*8==off);
+        buf->ticks[pos]=10;
+        buf->ticks[pos+1]=10+span;
+    }
+};
+#define FAILED(x) ((x)<0)
+#define SUCCEEDED(x) ((x)>=0)
+#define D3D12_QUERY_TYPE_TIMESTAMP 1
+#include <gpu_time/GpuTime_Dx12.h>
+ID3D12QueryHeap heap;
+ID3D12Resource resource;
+GpuTime_Dx12::GpuTime_Dx12(ID3D12Device*) {
+    _init=true;_queryHeap=&heap;_readbackBuffer=&resource;
+}
+GpuTime_Dx12::~GpuTime_Dx12()=default;
+""" + ops + r"""
+int main(){
+    ID3D12GraphicsCommandList cmd;
+    ID3D12CommandQueue q;
+    GpuTime_Dx12 t(nullptr);
+    auto key=[](UINT64 i){return ((i%4)<<60)|i;};
+    for(UINT64 i=1;i<=100000;++i){
+        cmd.span=i;
+        t.StartTagged(&cmd,key(i));
+        if(i%13)t.End(&cmd);
+        resource.fail=(i%19==0);
+        auto ms=t.ReadGpuTime(&q);
+        bool ok=i>2 && (i-2)%13 && !resource.fail;
+        assert(ms.has_value()==ok);
+        if(ok){
+            assert(t.ReadTicket()==key(i-2));
+            assert(*ms+0.001>double(i-2) && *ms-0.001<double(i-2));
+        }
+        assert(!t.ReadGpuTime(&q));
+    }
+    assert(cmd.resolves==100000-100000/13 && cmd.count==100000+cmd.resolves);
+    std::puts("PASS 100000 tagged timer slots including aborted starts and readback errors, no extra GPU queries");
+}
+"""
+with tempfile.TemporaryDirectory() as d:
+    p=Path(d)
+    for name in ('SysUtils.h','d3d12.h'):
+        (p/name).write_text('#pragma once\n')
+    args=['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-I',d,'-I',str(root/'OptiScaler'),'-x','c++','-','-o',str(p/'ring')]
+    if os.environ.get('SANITIZE')=='1':
+        args.extend(['-no-pie','-fsanitize=address,undefined','-fno-sanitize-recover=all'])
+    subprocess.run(args,input=check.encode(),check=True)
+    subprocess.run([p/'ring'],check=True)

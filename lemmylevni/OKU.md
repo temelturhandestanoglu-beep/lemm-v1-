@@ -30,7 +30,7 @@
 - XeFG, görüntü biçimi değişince eski tampon kaydına takılmaz. Aynı geçiş için yinelenen bekleme istekleri birleştirilir. 10 karelik koruma süresi aynıdır. Hareket veya derinlik verisi kesilip geri geldiğinde geçersiz geçmişin taşınması önlenir.
 - Mochizuki model hazırlığında yinelenen dosya açmaları ve büyük geçici kopyalar azaltıldı. İptal edilen işlerde GPU kaynakları kullanım bitene kadar korunur.
 - 8 bit SDR’de ince parlak kenarlar, duman önündeki parçacıklar ve hareketli ayrıntıların HUD sanılması için düzeltmeler yapıldı. 10 bit SDR denemesi yalnız testlerde. HDR işleme yolu aynı kaldı.
-- Günlükteki `LemmyFrame213` satırları uzun kare aralıklarını ve eşleştirilebilen GPU örneklerini gösterir. NR çağrı aralığı, ekranda gösterilen kare hızı veya giriş gecikmesi ölçümü değildir.
+- Günlükteki `LemmyFrame213` satırları uzun kare aralıklarını gösterir. GPU süreleri sorgu yuvasına göre eşleştirilen yaklaşık değerlerdir. NR çağrı aralığı, ekranda gösterilen kare hızı veya giriş gecikmesi ölçümü değildir.
 - Gecikme ayarları, VSync, kuyruk, FPS sınırı ve kare çarpanı korunur. ASD ve oyunun shader derlemesine müdahale bu paketin dışındadır.
 
 ## 2.1.12 değişiklikleri

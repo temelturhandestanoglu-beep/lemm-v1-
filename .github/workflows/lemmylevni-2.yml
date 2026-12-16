@@ -6,7 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Scope the build queue to this release. Artifacts and comparisons are isolated by run ID.
+  group: ${{ github.workflow }}-${{ github.ref }}-2.1.13
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:

@@ -2656,12 +2656,16 @@ struct Session
     // buries them in the graveyard (D3D12 references only) instead of freeing them.
     bool orphaned = false;
     uint64_t orphanGen = 0;
+    // Split can fail after RecordInputs but before the host registers the producer list.
+    // A later retirement cannot prove that list ran. Sticky until this geometry is detached.
+    bool untrackedProducer = false;
     // Render-thread only. Keep one generation per geometry: a more recent cancellation cannot
     // extend an older copy's lifetime once the latter has proof of completion. No auto-release
     // on device loss: the GPU can still own these references (see ~Session).
     struct OrphanCopies
     {
         uint64_t generation;
+        bool untrackedProducer;
         std::array<ID3D12Resource*, 7> resources;
     };
     std::vector<OrphanCopies> graveyard;
@@ -2827,13 +2831,12 @@ struct Session
                 f = false;
             ForgetProducers(queues);
         }
-        // A job retired after the orphaned one means the game has run its lists past it; this drain then saw the
-        // orphaned list's copies finish, if the game ran it at all.
+        // Only tracked lists can use a newer retirement as evidence of submission order.
         if (retiredBeforeDrain)
         {
             {
                 std::lock_guard lock(jobMutex);
-                if (orphaned && retiredBeforeDrain > orphanGen)
+                if (orphaned && !untrackedProducer && retiredBeforeDrain > orphanGen)
                     orphaned = false;
             }
             FreeGraveyard(retiredBeforeDrain);
@@ -2844,12 +2847,12 @@ struct Session
     }
 
     // Only after a successful drain. A normal drain requires a newer retired job. Shutdown
-    // has no future lists and releases everything after both queues are known idle.
-    void FreeGraveyard(uint64_t before = UINT64_MAX)
+    // (no generation) has no future lists and releases all copies once both queues are idle.
+    void FreeGraveyard(uint64_t before = 0)
     {
         const auto gone = [before](const OrphanCopies& copies)
         {
-            if (copies.generation >= before)
+            if (before && (copies.untrackedProducer || copies.generation >= before))
                 return false;
             for (ID3D12Resource* r : copies.resources)
                 if (r)
@@ -3363,12 +3366,14 @@ struct Session
         // RecordInputs may have copied depth, and RecordOutputs may also reference the
         // first-pass pair. Allocate before AddRef, so an allocation failure leaves no partial hold.
         graveyard.push_back({ orphanGen,
+                              untrackedProducer,
                               { input.resource, motionBuffer.resource, depthBuffer.resource, output.resource, result,
                                 firstOutput.resource, firstResult } });
         for (ID3D12Resource* r : graveyard.back().resources)
             if (r)
                 r->AddRef();
         orphaned = false;
+        untrackedProducer = false;
     }
 
     // The geometry's buffers after the frame changed, without waiting for the game's queue: with one producer queue
@@ -6300,6 +6305,8 @@ int32_t CancelUnsubmitted(void* context, void* job)
         {
             s->orphaned = true;
             s->orphanGen = s->jobGen;
+            if (!s->job.enqueued && s->job.state == MZ_NR_JOB_PRODUCER_SUBMITTED)
+                s->untrackedProducer = true;
         }
         s->job.state = MZ_NR_JOB_RETIRED;
         s->resetPending = true;

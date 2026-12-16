@@ -59,7 +59,7 @@ void* JobHandle(uint64_t gen){return reinterpret_cast<void*>(uintptr_t((gen << 1
 struct Session {
     std::mutex submitMutex,jobMutex;
     bool resetPending=false;
-    struct {int state=0;} job;
+    struct {int state=0;bool enqueued=false;} job;
     uint64_t jobGen=0;
     @grave@
     @buried@
@@ -94,7 +94,7 @@ struct Session {
 
 struct Set {
     std::array<ID3D12Resource,7> refs;
-    void capture(Session& s, uint64_t id, bool full=true, int state=MZ_NR_JOB_CONSUMER_COMPLETE) {
+    void cancel(Session& s, uint64_t id, bool full=true, int state=MZ_NR_JOB_CONSUMER_COMPLETE) {
         s.jobGen=id;
         s.job.state=state;
         s.input.resource=&refs[0];
@@ -108,10 +108,16 @@ struct Set {
         assert(!s.orphaned);
         CancelUnsubmitted(&s, JobHandle(id));
         assert(s.orphaned);
+    }
+    void bury(Session& s) {
         s.KeepOrphaned();
         s.KeepOrphaned();
         // Retirement can release the geometry's own D3D references before the cancelled copy list is safe.
         for(auto& r:refs)r.Release();
+    }
+    void capture(Session& s, uint64_t id, bool full=true, int state=MZ_NR_JOB_CONSUMER_COMPLETE) {
+        cancel(s,id,full,state);
+        bury(s);
     }
     int live() const {
         int n=0;
@@ -142,6 +148,33 @@ void depthFrame(bool available) {
 }
 int main() {
     int errors=0;
+    // Split failed after RecordInputs, before the host registered its pending list.
+    // A can still execute after an unrelated retirement B and a newer cancellation C.
+    for(int mode=0;mode<3;++mode){
+        Session s;
+        Set a,c;
+        a.cancel(s,1,true,MZ_NR_JOB_PRODUCER_SUBMITTED);
+        if(mode==1){ // A second cancellation on the same geometry cannot restore tracking.
+            s.jobGen=2;
+            s.job.state=MZ_NR_JOB_CONSUMER_COMPLETE;
+            CancelUnsubmitted(&s,JobHandle(2));
+        }
+        if(mode==2){ // A successful drain before the geometry changes proves nothing for A.
+            retire(s,3);
+            s.Drain();
+        }
+        a.bury(s);
+        retire(s,4);
+        c.capture(s,5,false);
+        s.Drain();
+        std::printf("split failure mode %d: delayed A holds %d/7, newest C holds %d/4\n",mode,a.live(),c.live());
+        errors+=(a.live()!=7 || c.live()!=4);
+        retire(s,6);
+        s.Drain();
+        errors+=(a.live()!=7 || c.live()!=0);
+        s.FreeGraveyard(); // Session's successful shutdown
+        assert(s.graveyard.empty()&&!a.live()&&!c.live());
+    }
     // Interleave a newer cancellation with an older cancelled list that can now be released.
     {
         Session s;
@@ -216,6 +249,7 @@ int main() {
         s.jobGen=1; s.job.state=MZ_NR_JOB_PREPARED;
         CancelUnsubmitted(&s,JobHandle(1));
         assert(!s.orphaned);
+        s.job.enqueued=phase!=MZ_NR_JOB_CONSUMER_COMPLETE;
         a.capture(s,2,true,phase);
         s.Drain();
         assert(a.live()==7);
