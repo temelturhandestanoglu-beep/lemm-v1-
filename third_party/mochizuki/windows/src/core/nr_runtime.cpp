@@ -550,6 +550,19 @@ struct Runtime::Impl {
     uint32_t timing_slot{};      // the slot the next recording writes
     uint64_t timings_recorded{};
     float gpu_ms{}, gpu_ms_avg{};
+    // 2.1.15: each slot's pair as last read, so a slot whose recording never ran (it keeps the old pair, available)
+    // is not counted again; the newest begin stamp counted; the id of the last counted sample; the counters.
+    uint32_t timestamp_bits{64};
+    uint64_t slot_seen[kTimingSlots][2]{};
+    bool slot_read[kTimingSlots]{};
+    uint64_t newest_begin{};
+    bool have_newest{};
+    uint64_t sample_id{};
+    nr::Runtime::TimingCounters counters{};
+    static uint64_t next_sample_id() {
+        static std::atomic<uint64_t> ids{0};
+        return ids.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
     // Each pass's network is timed too: a pair around its dispatches, after the pair for the
     // whole. network_ms is their sum, the rest of gpu_ms is the route's own work (input,
     // enlargement and composition, copies).
@@ -601,10 +614,28 @@ struct Runtime::Impl {
         const uint32_t n = 2 + 2 * slot_passes[oldest];
         uint64_t stamps[2 + 2 * 30] = {};
         if (n > sizeof stamps / sizeof stamps[0]) return;
-        if (vkGetQueryPoolResults(session.ctx.device, timing, oldest * timing_stride, n, n * sizeof(uint64_t), stamps,
-                                  sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)
-            return;   // VK_NOT_READY: still running, ask again next frame
-        if (stamps[1] <= stamps[0]) return;
+        const VkResult got = vkGetQueryPoolResults(session.ctx.device, timing, oldest * timing_stride, n,
+                                                   n * sizeof(uint64_t), stamps, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT);
+        // 2.1.15: the slot is read once, just before the next recording overwrites it, so a pair that is not back
+        // now is lost, and nothing below may leave an old sample standing as if it were new: the caller counts a
+        // sample only when timing_sample_id() changes.
+        if (got == VK_NOT_READY) { ++counters.late; return; }
+        if (got != VK_SUCCESS) { ++counters.invalid; return; }
+        // A slot whose recording never ran still holds the pair read the last time round, available.
+        const bool same = slot_read[oldest] && stamps[0] == slot_seen[oldest][0] && stamps[1] == slot_seen[oldest][1];
+        slot_seen[oldest][0] = stamps[0];
+        slot_seen[oldest][1] = stamps[1];
+        slot_read[oldest] = true;
+        if (same) { ++counters.stale; return; }
+        if (stamps[1] <= stamps[0]) { ++counters.invalid; return; }
+        // Newer than the last counted sample, modulo the queue family's valid timestamp bits.
+        const uint64_t mask = timestamp_bits >= 64 ? ~uint64_t(0) : (uint64_t(1) << timestamp_bits) - 1;
+        const uint64_t ahead = (stamps[0] - newest_begin) & mask;
+        if (have_newest && (ahead == 0 || ahead > mask / 2)) { ++counters.unmatched; return; }
+        newest_begin = stamps[0];
+        have_newest = true;
+        ++counters.accepted;
+        sample_id = next_sample_id();
         gpu_ms = float(double(stamps[1] - stamps[0]) * timestamp_ns / 1e6);
         if (slot_passes[oldest]) {
             uint64_t net = 0;
@@ -2741,6 +2772,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         if (vkCreateQueryPool(s.ctx.device, &qi, nullptr, &impl_->timing) == VK_SUCCESS) {
             impl_->timing_ok = true;
             impl_->timestamp_ns = s.ctx.timestamp_period;
+            impl_->timestamp_bits = props[host.queue_family].timestampValidBits;
         }
     }
     // Values share arena memory by lifetime (nr_graph.cpp, `reuse`): same
@@ -4005,6 +4037,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
     const bool split_recording = split != nullptr;
     const bool timing = impl_->timing_ok && !split_recording;
     const uint32_t timing_slot = impl_->timing_slot;
+    ++impl_->counters.records;
     if (timing) {
         vkCmdResetQueryPool(cmd, impl_->timing, timing_slot * impl_->timing_stride, impl_->timing_stride);
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, impl_->timing, timing_slot * impl_->timing_stride);
@@ -4981,6 +5014,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                             timing_slot * impl_->timing_stride + 1);
         impl_->slot_passes[timing_slot] = impl_->split_timing ? passes : 0;
         ++impl_->timings_recorded;
+        ++impl_->counters.timed;
         impl_->timing_slot = (timing_slot + 1) % Impl::kTimingSlots;
         // Collect whatever has finished. Never waits; the caller is a render
         // thread and this is a diagnostic.
@@ -5001,6 +5035,8 @@ void set_input_check(bool on, const std::string& folder, int pictures) {
 float Runtime::last_gpu_ms() const { return impl_->gpu_ms; }
 float Runtime::average_gpu_ms() const { return impl_->gpu_ms_avg; }
 float Runtime::average_network_ms() const { return impl_->split_timing ? impl_->net_ms_avg : 0.0f; }
+uint64_t Runtime::timing_sample_id() const { return impl_->sample_id; }
+Runtime::TimingCounters Runtime::timing_counters() const { return impl_->counters; }
 VkImage Runtime::first_pass_output() const { return impl_->first_full.handle; }
 bool Runtime::first_pass_written() const { return impl_->first_written; }
 std::pair<float, float> Runtime::preprocess_meter() const {

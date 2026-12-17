@@ -2567,10 +2567,15 @@ struct Session
     UINT64 buildBaseUsage = 0; // this process's VRAM use when the running build was admitted; 0 when unknown
     UINT64 buildGrowth = 0;    // what the finished build's network added to it; 0 when unknown
 
-    // runtime->last_gpu_ms() of the last kGpuSamples frames, for GetStatus. Pushed under submitMutex as well.
+    // runtime->last_gpu_ms() of the last kGpuSamples samples, for GetStatus. Pushed under submitMutex as well.
+    // 2.1.15: a sample goes in once, when the runtime's timing_sample_id() changes; the window restarts with a new
+    // network. It is the whole recording's GPU time (record_all: the network and the route's own work around it), not
+    // the D3D12 copies into and out of the shared buffers.
     std::mutex statsMutex;
     float gpuMs[kGpuSamples] {};
     uint32_t gpuMsCount = 0, gpuMsNext = 0;
+    uint64_t gpuMsSample = 0; // the id of the last sample in gpuMs
+    uint64_t gpuMsJobs = 0;   // jobs that recorded, since the network was made (one or more record_all calls each)
 
     // SetControls' last word, which PrepareFrame copies into every job. The mutex only guards a host that sets them
     // from another thread than the render thread.
@@ -3338,6 +3343,14 @@ struct Session
         p95 = sorted[(n * 95 + 99) / 100 - 1];
     }
 
+    // 2.1.15: the network's time window starts again with a new network.
+    void ResetGpuMs()
+    {
+        std::lock_guard lock(statsMutex);
+        gpuMsCount = gpuMsNext = 0;
+        gpuMsSample = gpuMsJobs = 0;
+    }
+
     // The last error, for GetInfo: GetLastError's is the calling thread's.
     void RememberError(const char* text)
     {
@@ -3354,6 +3367,24 @@ struct Session
         nr::logf("[mochizuki] %s: network %ux%u %.2f ms (p95 %.2f, average %.2f), %llu frames in the session", when,
                  net.width, net.height, median, p95, runtime->average_gpu_ms(),
                  static_cast<unsigned long long>(frames.load()));
+        // 2.1.15: what the times above are made of. The GPU time is the whole recording (network-only average apart),
+        // each pair counted once; the D3D12 copies around it are not timed.
+        const nr::Runtime::TimingCounters t = runtime->timing_counters();
+        uint32_t samples = 0;
+        uint64_t jobs = 0;
+        {
+            std::lock_guard stats(statsMutex);
+            samples = gpuMsCount;
+            jobs = gpuMsJobs;
+        }
+        nr::logf("[mochizuki] %s: GPU timing: %llu jobs, %llu record_all calls (%llu timed), %llu pairs counted once, "
+                 "%llu late, %llu invalid, %llu never ran, %llu unmatched; %u in the window; network-only average "
+                 "%.2f ms; D3D12 copies not timed",
+                 when, static_cast<unsigned long long>(jobs), static_cast<unsigned long long>(t.records),
+                 static_cast<unsigned long long>(t.timed), static_cast<unsigned long long>(t.accepted),
+                 static_cast<unsigned long long>(t.late), static_cast<unsigned long long>(t.invalid),
+                 static_cast<unsigned long long>(t.stale), static_cast<unsigned long long>(t.unmatched), samples,
+                 runtime->average_network_ms());
     }
 
     // An orphaned job's list may still copy into the geometry's D3D12 buffers, whenever the game runs it: they go to
@@ -3843,6 +3874,7 @@ struct Session
     std::unique_ptr<ProductRuntime> TakeNetwork(const char* why, UINT64& finished)
     {
         LogNetworkTime(why);
+        ResetGpuMs();
         finished = lastFinished.load();
         if (runtime->reuse)
             runtime->reuse->cancel();
@@ -4043,6 +4075,7 @@ struct Session
                     std::lock_guard lock(submitMutex);
                     LogNetworkTime("replacing the network");
                     runtime.reset();
+                    ResetGpuMs();
                 }
                 if (geometry.width && !(geometry == g))
                     ReleaseGeometry();
@@ -5498,12 +5531,17 @@ struct Session
                           std::memory_order_relaxed);
         historyCount.store(std::min(historyCount.load(std::memory_order_relaxed) + 1, kHistorySamples),
                            std::memory_order_relaxed);
-        if (const float ms = runtime->last_gpu_ms(); ms > 0)
         {
+            const uint64_t id = runtime->timing_sample_id();
             std::lock_guard stats(statsMutex);
-            gpuMs[gpuMsNext] = ms;
-            gpuMsNext = (gpuMsNext + 1) % kGpuSamples;
-            gpuMsCount = std::min(gpuMsCount + 1, kGpuSamples);
+            ++gpuMsJobs;
+            if (const float ms = runtime->last_gpu_ms(); id && id != gpuMsSample && ms > 0)
+            {
+                gpuMsSample = id;
+                gpuMs[gpuMsNext] = ms;
+                gpuMsNext = (gpuMsNext + 1) % kGpuSamples;
+                gpuMsCount = std::min(gpuMsCount + 1, kGpuSamples);
+            }
         }
 
         if (netImage.image)

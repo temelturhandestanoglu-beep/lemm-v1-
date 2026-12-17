@@ -639,6 +639,22 @@ public:
     // The network's share of average_gpu_ms (every pass's dispatches), the same average; the rest is
     // the work around it (input, composition, copies). Zero until the first result is back.
     float average_network_ms() const;
+    // 2.1.15: each pair the ring gives back is one sample with its own id, unique in the process (never repeated by
+    // another Runtime). A caller that keeps a distribution adds last_gpu_ms() only when the id has changed, so a
+    // result that is not back yet, an invalid pair or a slot whose recording never ran is not counted again.
+    uint64_t timing_sample_id() const;
+    // How the ring's reads went, for the log. A slot is read once, just before the recording after next overwrites it.
+    struct TimingCounters {
+        uint64_t records{};    // record_all calls
+        uint64_t timed{};      // of them, the ones with a timestamp pair (split recordings are not timed)
+        uint64_t accepted{};   // pairs counted, once each
+        uint64_t late{};       // VK_NOT_READY when read: the next recording overwrites the slot, the sample is lost
+        uint64_t invalid{};    // end not after begin, or the read failed
+        uint64_t stale{};      // the slot still holds the pair already read: its recording never ran (not submitted
+                               // or not started), so nothing new
+        uint64_t unmatched{};  // a pair older than one already counted
+    };
+    TimingCounters timing_counters() const;
     // The preprocess meter as the GPU last left it: {smoothed EV, this frame's
     // target EV}, bias not included. For the log; NaN until it has metered.
     std::pair<float, float> preprocess_meter() const;

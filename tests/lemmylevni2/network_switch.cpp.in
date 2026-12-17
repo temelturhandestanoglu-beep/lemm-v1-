@@ -92,6 +92,7 @@ struct Session {
     void Drain() { ++drains; }
     void ReleasesDone(int) { ++waits; if (!runtime) vram = {10049, 15419}; }
     void LogNetworkTime(const char*) {}
+    void ResetGpuMs() { gpuMsCount = gpuMsNext = 0; }   // 2.1.15: a new network starts its time window again
     void ReleaseGeometry() { geometry.width = 0; }
     void NoteError(const char*) {}
     int ResultDesc(ID3D12Resource*, Geometry) { return 0; }
