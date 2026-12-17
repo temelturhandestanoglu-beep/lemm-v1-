@@ -155,6 +155,7 @@ struct ID3D12GraphicsCommandList {
 #define FAILED(x) ((x)<0)
 #define SUCCEEDED(x) ((x)>=0)
 #define D3D12_QUERY_TYPE_TIMESTAMP 1
+struct ID3D12Fence { UINT64 GetCompletedValue() { return ~UINT64(0); } };   // 2.1.15: GpuTime_Dx12 knows fences
 #include <gpu_time/GpuTime_Dx12.h>
 ID3D12QueryHeap heap;
 ID3D12Resource resource;

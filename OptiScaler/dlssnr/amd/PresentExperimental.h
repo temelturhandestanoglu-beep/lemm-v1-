@@ -1072,7 +1072,10 @@ struct Context
         // Frame generation resets on scene cuts only: a runtime that never records a frame must not reset it.
         lastReset = sceneCut;
         if (record && !neuralTimer)
+        {
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());
+            neuralTimer->CoversEverySubmission();
+        }
         if (record)
             neuralTimer->StartTagged(cmd.Get(), DlssNr::Events213::Ticket());
         ID3D12Resource* result = nullptr;
@@ -1310,8 +1313,14 @@ struct Context
             // A refused record puts nothing between the timestamps: that frame ran no model.
             if (auto ms = neuralTimer->ReadGpuTime(queue.Get()); ms.has_value() && ms.value() > .1)
             {
-                DlssNr::Perf212::Gpu(ms.value());
-                DlssNr::Events213::Gpu(neuralTimer->ReadTicket(), ms.value());
+                // 2.1.15: the log's GPU samples only from a slot whose list the GPU had finished (the fence below);
+                // the continuity decision keeps 2.1.14's input unchanged.
+                if (const auto done = neuralTimer->LastCompletion();
+                    done == GpuTime_Dx12::Completion::Done || done == GpuTime_Dx12::Completion::Unknown)
+                {
+                    DlssNr::Perf212::Gpu(ms.value());
+                    DlssNr::Events213::Gpu(neuralTimer->ReadTicket(), ms.value());
+                }
                 DlssNr::AmdBridge::ReportNeuralMs(static_cast<float>(ms.value()));
             }
         }
@@ -1332,6 +1341,8 @@ struct Context
         if (depthCleared)
             depthHalf = true;
         Check(queue->Signal(fence.Get(), ++serial));
+        if (record)
+            neuralTimer->Covered(fence.Get(), serial);
         if (sampling)
             meter->ticket = serial;
         if (!dumpDir.empty())

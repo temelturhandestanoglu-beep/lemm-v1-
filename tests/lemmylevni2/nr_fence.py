@@ -357,8 +357,17 @@ struct Buffer {
     }
     void Unmap(unsigned,D3D12_RANGE*) { ++unmapped; }
 };
+struct ID3D12Fence { UINT64 GetCompletedValue() { return 0; } };
 struct GpuTime_Dx12 {
     static constexpr int QUERY_BUFFER_COUNT = 3;
+    // 2.1.15: the completion bookkeeping ReadGpuTime keeps; no fence is given here (2.1.14's behaviour).
+    enum class Completion { Unknown, Done, Pending, Missing };
+    struct Counters { UINT64 reads = 0, done = 0, pending = 0, missing = 0, unknown = 0; };
+    std::array<ID3D12Fence*, 3> _fences{};
+    std::array<UINT64, 3> _fenceValues{};
+    Completion _lastCompletion = Completion::Unknown;
+    bool _coversAll = false;
+    Counters _counters{};
     int _currentFrameIndex=0;
     bool _init=true;
     int* _queryHeap=&_currentFrameIndex;

@@ -56,6 +56,7 @@ void GpuTime_Dx12::Start(ID3D12GraphicsCommandList* cmdList)
     if (_init && _queryHeap != nullptr)
     {
         _currentFrameIndex = (_currentFrameIndex + 1) % QUERY_BUFFER_COUNT;
+        _fences[_currentFrameIndex] = nullptr; // the slot's last round is over
 
         cmdList->EndQuery(_queryHeap, D3D12_QUERY_TYPE_TIMESTAMP, _currentFrameIndex * 2);
     }
@@ -88,6 +89,18 @@ std::optional<double> GpuTime_Dx12::ReadGpuTime(ID3D12CommandQueue* commandQueue
         return elapsedTimeMs;
 
     _trigger[previousFrameIndex] = false;
+
+    // 2.1.15: whether the list holding this slot's End had run. A non-blocking read of the caller's fence.
+    _lastCompletion = _coversAll ? Completion::Missing : Completion::Unknown;
+    if (ID3D12Fence* fence = _fences[previousFrameIndex])
+        _lastCompletion =
+            fence->GetCompletedValue() >= _fenceValues[previousFrameIndex] ? Completion::Done : Completion::Pending;
+    _fences[previousFrameIndex] = nullptr;
+    ++_counters.reads;
+    ++(_lastCompletion == Completion::Done      ? _counters.done
+       : _lastCompletion == Completion::Pending ? _counters.pending
+       : _lastCompletion == Completion::Missing ? _counters.missing
+                                                : _counters.unknown);
 
     // A failed map must not be unmapped. A failed clock query provides no usable sample.
     UINT64* timestampData {};
