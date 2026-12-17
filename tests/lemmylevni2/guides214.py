@@ -1,0 +1,400 @@
+"""Lemmylevni 2.1.14: the guide work of Context::Frame, run from the header's own code over a sequence of frames.
+
+The guide block of Frame, RecordMotion, RecordFlow and (2.1.14) ClearGuide are cut out of PresentExperimental.h and
+compiled against a recording command list. The list checks every barrier's state-before against the tracked state,
+that a UAV clear uses the descriptor heap bound at the time and the slot of the resource it clears, and keeps the
+content of each texture as a label. After each frame the guides frame generation receives must hold what 2.1.13 gave
+it: densify's motion on a valid FidelityFX frame, F5's motion, otherwise zero; the real depth or 0.5. FidelityFX must
+read a colour holding the frame's codes in NON_PIXEL_SHADER_RESOURCE.
+
+The counter is the unnecessary work: clears of a guide that the same frame's densify overwrites, and clears of a
+synthetic depth that already holds 0.5. 2.1.13 records both on every frame (RED, exit 1 with --expect-waste
+reversed); 2.1.14 must record none of them in the steady frames while keeping every other result.
+
+  python3 tests/lemmylevni2/guides214.py [--root DIR] [--expect-waste]
+"""
+from pathlib import Path
+import argparse
+import subprocess
+import sys
+import tempfile
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--root', default=str(Path(__file__).resolve().parents[2]))
+ap.add_argument('--expect-waste', action='store_true', help='pass only if the steady frames clear guides (2.1.13)')
+args = ap.parse_args()
+src = (Path(args.root) / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text(encoding='utf-8-sig')
+
+
+def cut(start, end, text=src, include_end=False):
+    i = text.index(start)
+    j = text.index(end, i + len(start))
+    return text[i:j + (len(end) if include_end else 0)]
+
+
+record_flow = cut('    bool RecordFlow(bool realDepth)', '    bool ReadSceneCut()')
+record_motion = cut('    void RecordMotion(', '    // With neural off only the optical-flow guides are made')
+new = 'void ClearGuide(' in src
+helpers = cut('    // The guide clear every frame recorded before 2.1.14', '    void CreateFlowViews()') if new else ''
+frame = cut('    bool Frame(ID3D12Resource* back,', '    ComPtr<ID3D12DescriptorHeap> composeHeap;')
+copy = '        cmd->CopyResource(input.Get(), back);'
+block = cut('        cmd->SetDescriptorHeaps(1, heaps);', 'RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);',
+            frame[frame.index(copy):], include_end=True)
+submit = cut('            queue->ExecuteCommandLists(1, lists);', '        Check(queue->Signal(fence.Get(), ++serial));', frame)
+submit = submit[len('            queue->ExecuteCommandLists(1, lists);'):]
+
+harness = r'''
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+typedef unsigned UINT; typedef uint64_t UINT64; typedef size_t SIZE_T;
+enum DXGI_FORMAT : int { DXGI_FORMAT_UNKNOWN = 0, DXGI_FORMAT_R10G10B10A2_UNORM = 24, DXGI_FORMAT_R8G8B8A8_UNORM = 28,
+                         DXGI_FORMAT_R16G16_FLOAT = 34, DXGI_FORMAT_R16G16_SINT = 38, DXGI_FORMAT_R32_FLOAT = 41,
+                         DXGI_FORMAT_R32_UINT = 42, DXGI_FORMAT_B8G8R8A8_UNORM = 87 };
+enum D3D12_RESOURCE_STATES : UINT { D3D12_RESOURCE_STATE_COMMON = 0, D3D12_RESOURCE_STATE_UNORDERED_ACCESS = 0x8,
+                                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE = 0x40,
+                                    D3D12_RESOURCE_STATE_COPY_DEST = 0x400, D3D12_RESOURCE_STATE_COPY_SOURCE = 0x800 };
+enum D3D12_DESCRIPTOR_HEAP_TYPE { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV };
+enum D3D12_TEXTURE_COPY_TYPE { D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT };
+struct D3D12_CPU_DESCRIPTOR_HANDLE { SIZE_T ptr; };
+struct D3D12_GPU_DESCRIPTOR_HANDLE { UINT64 ptr; };
+static std::string fail;
+static void Expect(bool ok, const std::string& what) { if (!ok && fail.empty()) fail = what; }
+static const char* Name(UINT s)
+{
+    return s == 0 ? "COMMON" : s == 8 ? "UAV" : s == 0x40 ? "NPSR" : s == 0x400 ? "COPY_DEST" : s == 0x800 ? "COPY_SOURCE" : "?";
+}
+struct ID3D12Resource { std::string name, content = "undefined"; UINT state = 0; };
+struct ID3D12DescriptorHeap
+{
+    std::string name; UINT64 base;
+    D3D12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandleForHeapStart() { return { SIZE_T(base) }; }
+    D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandleForHeapStart() { return { base }; }
+};
+struct ID3D12PipelineState { std::string name; };
+struct ID3D12RootSignature { std::string name; };
+template <class T> struct ComPtr
+{
+    T* p = nullptr;
+    T* Get() const { return p; }
+    T* operator->() const { return p; }
+    explicit operator bool() const { return p != nullptr; }
+    void Reset() { p = nullptr; }
+    ComPtr& operator=(T* q) { p = q; return *this; }
+};
+struct ID3D12Device { UINT GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE) { return 32; } };
+struct Counters { int motionClears = 0, depthClears = 0, composeDispatches = 0, densify = 0; };
+static Counters counters;
+static UINT64 kHeap = 0x10000, kClear = 0x20000, kFlowHeap = 0x30000, kScdClear = 0x40000;
+struct ID3D12GraphicsCommandList
+{
+    ID3D12DescriptorHeap* bound = nullptr;
+    ID3D12PipelineState* pso = nullptr;
+    struct Ctx* ctx = nullptr;
+    void SetDescriptorHeaps(UINT n, ID3D12DescriptorHeap* const* h) { Expect(n == 1, "heaps"); bound = h[0]; }
+    void SetComputeRootSignature(ID3D12RootSignature*) {}
+    void SetComputeRoot32BitConstants(UINT, UINT, const void*, UINT) {}
+    void SetComputeRootDescriptorTable(UINT, D3D12_GPU_DESCRIPTOR_HANDLE) {}
+    void SetPipelineState(ID3D12PipelineState* p) { pso = p; }
+    void ClearUnorderedAccessViewFloat(D3D12_GPU_DESCRIPTOR_HANDLE gpu, D3D12_CPU_DESCRIPTOR_HANDLE cpu, ID3D12Resource* r,
+                                       const float* v, UINT, const void*);
+    void ClearUnorderedAccessViewUint(D3D12_GPU_DESCRIPTOR_HANDLE gpu, D3D12_CPU_DESCRIPTOR_HANDLE, ID3D12Resource* r,
+                                      const UINT*, UINT, const void*)
+    {
+        Expect(bound && gpu.ptr >= bound->base && gpu.ptr < bound->base + 0x10000, "scd clear with an unbound heap");
+        Expect(r->state == D3D12_RESOURCE_STATE_UNORDERED_ACCESS, "scd clear outside UAV");
+    }
+    void Dispatch(UINT, UINT, UINT);
+    void CopyResource(ID3D12Resource* d, ID3D12Resource* s)
+    {
+        Expect(d->state == D3D12_RESOURCE_STATE_COPY_DEST && s->state == D3D12_RESOURCE_STATE_COPY_SOURCE, "copy states");
+        d->content = s->content;
+    }
+};
+static void Transition(ID3D12GraphicsCommandList*, ID3D12Resource* r, UINT before, UINT after)
+{
+    if (!r) return;
+    Expect(r->state == before, std::string("barrier on ") + r->name + ": state " + Name(r->state) + ", before " + Name(before));
+    r->state = after;
+}
+struct FfxApiResource { ID3D12Resource* resource; UINT state; };
+struct FfxDesc { ID3D12Resource* r; };
+enum { FFX_OK = 0, FFX_API_RESOURCE_STATE_COMPUTE_READ = 0x40, FFX_API_RESOURCE_STATE_COMMON = 0,
+       FFX_API_RESOURCE_USAGE_UAV = 2, FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SRGB = 1 };
+static FfxDesc ffxGetResourceDescriptionDX12(ID3D12Resource* r, int = 0) { return { r }; }
+static FfxApiResource OptiFfxGetResourceDX12(ID3D12Resource* r, FfxDesc, const wchar_t*, UINT state) { return { r, state }; }
+static void* OptiFfxGetCommandListDX12(ID3D12GraphicsCommandList* c) { return c; }
+struct FfxOpticalflowDispatchDescription
+{
+    void* commandList; FfxApiResource color, opticalFlowVector, opticalFlowSCD; bool reset; int backbufferTransferFunction;
+    struct { float a, b; } minMaxLuminance;
+};
+struct FfxOpticalflowContext {};
+static int OptiFfxOpticalflowContextDispatch(FfxOpticalflowContext*, const FfxOpticalflowDispatchDescription*);
+struct Cfg { struct { bool value_or_default() const { return false; } } FGXeFGDepthInverted; };
+struct Config { static Cfg* Instance() { static Cfg c; return &c; } };
+struct F5Flow
+{
+    struct Settings {};
+    bool failed = false, failNext = false; int frames = 0;
+    void Reset() { frames = 0; }
+    bool ReadSceneCut() { return false; }
+    bool Failed() const { return failed; }
+    bool Record(ID3D12GraphicsCommandList*, ID3D12Resource* colour, DXGI_FORMAT, ID3D12Resource*, bool,
+                ID3D12Resource* motion, UINT, UINT, const Settings&)
+    {
+        // F5Flow.cpp: motion arrives and leaves in NON_PIXEL_SHADER_RESOURCE; written only on a valid frame.
+        Expect(motion->state == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, "F5 got motion outside NPSR");
+        if (failNext) { failed = true; failNext = false; return false; }
+        if (++frames < 2) return false;
+        motion->content = "f5(" + colour->content + ")";
+        return true;
+    }
+};
+struct Ctx
+{
+    ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12GraphicsCommandList> cmd;
+    ComPtr<ID3D12DescriptorHeap> heap, clearCpu, flowHeap, flowScdClear;
+    ComPtr<ID3D12RootSignature> root, flowRoot;
+    ComPtr<ID3D12PipelineState> pipeline, flowDensify;
+    ComPtr<ID3D12Resource> input, motion, depth, flowInput, flowSparse, flowScd, flowHeld;
+    std::unique_ptr<F5Flow> f5;
+    FfxOpticalflowContext flowContext;
+    UINT width = 0, height = 0, flowFrames = 0;
+    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    bool flowCreated = false, flowFailed = false, sceneReadbackPending = false, f5WasValid = false, lastUsedF5 = false;
+    bool depthHalf = false;
+    bool wantF5 = false, ffxFails = false, flowUnavailable = false;
+    std::vector<std::unique_ptr<ID3D12Resource>> owned;
+    ID3D12Resource* Make(const char* name)
+    {
+        owned.push_back(std::make_unique<ID3D12Resource>());
+        owned.back()->name = name;
+        return owned.back().get();
+    }
+    bool F5Ready()
+    {
+        if (!wantF5) return false;
+        if (!f5) f5 = std::make_unique<F5Flow>();
+        return !f5->Failed();
+    }
+    F5Flow::Settings F5Settings() { return {}; }
+    bool ReadSceneCut() { return false; }
+    void QueueSceneCut() {}
+    bool FlowReady();
+@HELPERS@
+@RECORD_FLOW@
+@RECORD_MOTION@
+    struct Result { bool flowValid, usedF5; };
+    Result Guides(ID3D12Resource* back, ID3D12Resource* realDepth, bool throwBeforeSubmit)
+    {
+        Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
+        input->content = back->content;
+        Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        ID3D12DescriptorHeap* heaps[] = { heap.Get() };
+@BLOCK@
+        Result out { flowValid, usedF5 };
+        if (throwBeforeSubmit)
+            throw std::runtime_error("a later step failed before the submission");
+        // Frame's end of list, as before 2.1.14.
+        Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+        Transition(cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+        Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+        (void) sceneCut; (void) flowJustValid;
+@SUBMIT@
+        return out;
+    }
+};
+static Ctx* current = nullptr;
+bool Ctx::FlowReady()
+{
+    if (flowFailed || flowUnavailable) { flowFailed = flowFailed || flowUnavailable; return false; }
+    if (!flowCreated)
+    {
+        flowCreated = true;
+        if (!READS_INPUT) flowInput = Make("flowInput");
+        flowSparse = Make("flowSparse");
+        flowScd = Make("flowScd");
+        flowHeld = Make("flowHeld");
+    }
+    return true;
+}
+void ID3D12GraphicsCommandList::ClearUnorderedAccessViewFloat(D3D12_GPU_DESCRIPTOR_HANDLE gpu, D3D12_CPU_DESCRIPTOR_HANDLE cpu,
+                                                              ID3D12Resource* r, const float* v, UINT, const void*)
+{
+    Expect(bound && gpu.ptr >= bound->base && gpu.ptr < bound->base + 0x10000 && bound == current->heap.Get(),
+           "guide clear through a descriptor heap not bound to the list");
+    const UINT slot = UINT((gpu.ptr - kHeap) / 32);
+    Expect(cpu.ptr - kClear == SIZE_T(slot) * 32, "guide clear: GPU and CPU slots differ");
+    Expect((slot == 0 && r == current->motion.Get()) || (slot == 1 && r == current->depth.Get()), "clear slot for another guide");
+    Expect(r->state == D3D12_RESOURCE_STATE_UNORDERED_ACCESS, "guide clear outside UAV");
+    Expect(v[0] == (slot ? 0.5f : 0.f), "guide clear value");
+    r->content = slot ? "half" : "zero";
+    (slot ? counters.depthClears : counters.motionClears)++;
+}
+void ID3D12GraphicsCommandList::Dispatch(UINT, UINT, UINT)
+{
+    Ctx& c = *current;
+    if (pso == c.pipeline.Get())
+    {
+        // PresentCompose into flowInput: RGBA8 stores the codes it loads, other formats are converted.
+        Expect(c.input->state == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, "compose read input outside NPSR");
+        Expect(c.flowInput->state == D3D12_RESOURCE_STATE_UNORDERED_ACCESS, "compose wrote flowInput outside UAV");
+        c.flowInput->content = c.format == DXGI_FORMAT_R8G8B8A8_UNORM ? c.input->content : "rgba8(" + c.input->content + ")";
+        counters.composeDispatches++;
+    }
+    else if (pso == c.flowDensify.Get())
+    {
+        Expect(c.motion->state == D3D12_RESOURCE_STATE_UNORDERED_ACCESS && c.flowHeld->state == D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+               "densify outputs outside UAV");
+        Expect(c.flowSparse->state == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE &&
+               c.flowScd->state == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, "densify inputs outside NPSR");
+        // Every pixel, never reading the old motion (tests/present214_warp.cpp).
+        c.motion->content = "densify(" + c.flowSparse->content + ")";
+        counters.densify++;
+    }
+    else
+        Expect(false, "dispatch of an unknown program");
+}
+static int OptiFfxOpticalflowContextDispatch(FfxOpticalflowContext*, const FfxOpticalflowDispatchDescription* d)
+{
+    Ctx& c = *current;
+    if (c.ffxFails) return 1;
+    ID3D12Resource* colour = d->color.resource;
+    Expect(d->color.state == FFX_API_RESOURCE_STATE_COMPUTE_READ && colour->state == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+           "FidelityFX colour outside NON_PIXEL_SHADER_RESOURCE");
+    const std::string expected = c.format == DXGI_FORMAT_R8G8B8A8_UNORM ? c.input->content : "rgba8(" + c.input->content + ")";
+    Expect(colour->content == expected, "FidelityFX read " + colour->content + ", expected " + expected);
+    Expect(c.flowSparse->state == D3D12_RESOURCE_STATE_COMMON && c.flowScd->state == D3D12_RESOURCE_STATE_COMMON,
+           "FidelityFX outputs outside COMMON");
+    c.flowSparse->content = "flow(" + colour->content + ")";
+    return FFX_OK;
+}
+struct Step { int frame; bool realDepth, f5, f5Fails, ffxFails, unavailable, throws, resize; };
+int main(int argc, char** argv)
+{
+    const DXGI_FORMAT formats[] = { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM };
+    int steadyClears = 0, steadyFrames = 0, steadyCompose = 0, totalClears = 0, frames = 0;
+    for (DXGI_FORMAT format : formats)
+    {
+        Ctx c;
+        current = &c;
+        ID3D12Device device; ID3D12GraphicsCommandList list;
+        ID3D12DescriptorHeap heap { "heap", kHeap }, clear { "clearCpu", kClear }, flowHeap { "flowHeap", kFlowHeap },
+            scd { "flowScdClear", kScdClear };
+        ID3D12PipelineState compose { "PresentCompose" }, densify { "PresentDensify" };
+        ID3D12RootSignature root { "root" }, flowRoot { "flowRoot" };
+        c.device = &device; c.cmd = &list; c.heap = &heap; c.clearCpu = &clear; c.flowHeap = &flowHeap; c.flowScdClear = &scd;
+        c.pipeline = &compose; c.flowDensify = &densify; c.root = &root; c.flowRoot = &flowRoot;
+        auto makeSize = [&]
+        {
+            c.width = 1920; c.height = 1080; c.format = format;
+            c.input = c.Make("input"); c.motion = c.Make("motion"); c.depth = c.Make("depth");
+            c.depthHalf = false;   // the creation site in Frame
+        };
+        makeSize();
+        ID3D12Resource back { "back" }, real { "realDepth" };
+        // Warm-up, steady, real depth on and off, a failure before the submission, F5 on and failing mid-frame,
+        // FidelityFX failing, resize, Optical Flow unavailable.
+        std::vector<Step> steps;
+        int f = 0;
+        auto add = [&](int n, Step s) { for (int i = 0; i < n; ++i) { s.frame = f++; steps.push_back(s); s.resize = false; } };
+        add(12, {});
+        add(3, { 0, true });
+        add(1, { 0, false, false, false, false, false, true });
+        add(6, {});
+        add(5, { 0, false, true });
+        add(1, { 0, false, true, true });
+        add(10, {});
+        add(1, { 0, false, false, false, false, false, false, true });
+        add(12, {});
+        add(1, { 0, false, false, false, true });
+        add(4, {});
+        for (const Step& s : steps)
+        {
+            if (s.resize)
+            {
+                // ResetSize: the guides move to the retirement slots, new textures, a new flow context.
+                c.flowCreated = false; c.flowFrames = 0; c.flowFailed = false;
+                c.flowInput.Reset(); c.flowSparse.Reset(); c.flowScd.Reset(); c.flowHeld.Reset();
+@RESET@
+                makeSize();
+            }
+            c.wantF5 = s.f5;
+            if (s.f5Fails && c.f5) c.f5->failNext = true;
+            c.ffxFails = s.ffxFails;
+            c.flowUnavailable = s.unavailable;
+            back.content = "frame" + std::to_string(s.frame);
+            real.content = "real" + std::to_string(s.frame);
+            const Counters before = counters;
+            const bool steady = !s.realDepth && !s.f5 && !s.throws && c.flowFrames >= 7 && !c.flowFailed && !s.ffxFails &&
+                                c.depth->content == "half" && c.depth->state == D3D12_RESOURCE_STATE_COMMON;
+            Ctx::Result r {};
+            try
+            {
+                r = c.Guides(&back, s.realDepth ? &real : nullptr, s.throws);
+            }
+            catch (const std::runtime_error&)
+            {
+                // Frame's caller stops the context; the next frame resets the list. Put the states back as a reset
+                // list leaves them: nothing of the unsubmitted list ran.
+                for (auto& o : c.owned) o->state = D3D12_RESOURCE_STATE_COMMON;
+                if (c.depth->content == "half" && before.depthClears != counters.depthClears) c.depth->content = "undefined";
+                if (before.motionClears != counters.motionClears && c.motion->content == "zero") c.motion->content = "undefined";
+                continue;
+            }
+            ++frames;
+            // What frame generation and the runtime read this frame.
+            const std::string motion = r.usedF5 ? (r.flowValid ? "f5(" + back.content + ")" : "zero")
+                                       : r.flowValid ? "densify(flow(" + std::string(format == DXGI_FORMAT_R8G8B8A8_UNORM ? "" : "rgba8(") + back.content + (format == DXGI_FORMAT_R8G8B8A8_UNORM ? "" : ")") + "))"
+                                                     : "zero";
+            Expect(c.motion->content == motion, "frame " + std::to_string(s.frame) + ": motion " + c.motion->content + ", expected " + motion);
+            const std::string depth = s.realDepth ? real.content : "half";
+            Expect(c.depth->content == depth, "frame " + std::to_string(s.frame) + ": depth " + c.depth->content + ", expected " + depth);
+            for (auto& o : c.owned)
+                Expect(o->state == D3D12_RESOURCE_STATE_COMMON || o.get() == c.flowSparse.Get() || o.get() == c.flowScd.Get() ||
+                       o.get() == c.flowHeld.Get() || o.get() == c.flowInput.Get(), o->name + " left outside COMMON");
+            const int clears = counters.motionClears - before.motionClears + counters.depthClears - before.depthClears;
+            totalClears += clears;
+            if (steady && r.flowValid)
+            {
+                ++steadyFrames;
+                steadyClears += clears;
+                steadyCompose += counters.composeDispatches - before.composeDispatches;
+            }
+            if (!fail.empty())
+            {
+                std::printf("FAIL %s (format %d)\n", fail.c_str(), int(format));
+                return 2;
+            }
+        }
+    }
+    std::printf("%d frames over three formats: %d guide clears in all, %d in %d steady frames; %d flow-input copies "
+                "in the steady RGBA8/BGRA8/RGB10A2 frames; %d densify\n", frames, totalClears, steadyClears, steadyFrames,
+                steadyCompose, counters.densify);
+    std::printf("guides: every frame gave frame generation 2.1.13's motion and depth; FidelityFX read the frame's codes\n");
+    const bool waste = steadyClears > 0;
+    if (argc > 1) return waste ? 0 : 1;   // --expect-waste: the 2.1.13 header
+    if (waste) { std::printf("FAIL steady frames still clear guides that densify or the last clear already wrote\n"); return 1; }
+    return 0;
+}
+'''
+
+reset = '                c.depthHalf = false;' if new else ''
+code = (harness.replace('@HELPERS@', helpers).replace('@RECORD_FLOW@', record_flow)
+        .replace('@RECORD_MOTION@', record_motion).replace('@BLOCK@', block).replace('@SUBMIT@', submit)
+        .replace('@RESET@', reset).replace('READS_INPUT', 'FlowReadsInput()' if new else 'false'))
+with tempfile.TemporaryDirectory() as td:
+    exe = Path(td) / 'guides214'
+    (Path(td) / 'guides214.cpp').write_text(code)
+    flags = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all'] if not args.expect_waste else []
+    subprocess.run(['g++', '-std=c++20', '-O1', '-Wall', '-Werror', '-Wno-unused-variable', '-Wno-unused-but-set-variable',
+                    *flags, str(Path(td) / 'guides214.cpp'), '-o', str(exe)], check=True)
+    result = subprocess.run([str(exe)] + (['--expect-waste'] if args.expect_waste else []))
+    sys.exit(result.returncode)

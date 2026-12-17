@@ -1071,7 +1071,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         lastModel = personModel;
         lastFaceSize = faceSize;
     }
-    const bool personReady = DlssNr::Person::Prepare(personWanted, Directory(), personModel, faceSize);
+    // 2.1.14: with person protection off and its worker already stopped (Provider::Off), Prepare would only rebuild the
+    // model folder's path and store it; it returns false either way. Any other state still goes through Prepare.
+    const bool personReady = (personWanted || !DlssNr::Person::Worker().Off()) &&
+                             DlssNr::Person::Prepare(personWanted, Directory(), personModel, faceSize);
     s.firstPass = personWanted && personPasses > 1;
     // Foveated NR: this frame's grid warps it, the fixed extent's sizes the textures and is the one logged; a new one
     // restarts the history (a dynamic resolution step restarts it anyway).

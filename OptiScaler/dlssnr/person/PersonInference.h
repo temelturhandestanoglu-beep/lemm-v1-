@@ -263,6 +263,16 @@ class Provider
         std::lock_guard lock(mutex);
         return active && !failed && initialized;
     }
+    // 2.1.14: off as a full Configure(false, ...) leaves it (and as constructed): no worker, nothing pending, status
+    // "off". Another Configure(false, ...) would then only store a folder, model and face size that the next
+    // Configure(true, ...) replaces anyway, so the caller can skip building them (AmdBridge, every frame).
+    bool Off()
+    {
+        std::lock_guard serial(lifecycle);
+        std::lock_guard lock(mutex);
+        return !active && !failed && !busy && !initialized && !result && !request && !process.hProcess &&
+               !receiver.joinable() && status == "off";
+    }
     bool Ready()
     {
         std::lock_guard lock(mutex);

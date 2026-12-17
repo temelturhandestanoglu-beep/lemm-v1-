@@ -315,6 +315,16 @@ void Reduce(uint3 g,uint t,uint3 id,uint halfCount){
  if(t==0){float n=max(gA[0].w,1);blockFrameW[g.xy]=gF[0]/n;blockAnswerW[g.xy]=float4(gA[0].xyz/n,n);}
 }
 [numthreads(16,16,1)]void Blocks(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){Reduce(g,t,id,128);}
+// 2.1.14: HUD or temporal history without tone and colour reads only blockFrame.w (Share, SceneLocalMotion): the same
+// reduction and division as Reduce, without the OKLab means of the frame and the answer that nothing reads then.
+[numthreads(16,16,1)]void Changes(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){
+ bool inside=id.x<w&&id.y<h;
+ gF[t]=inside?float4(0,0,0,Changed(id.xy)?1:0):0;
+ gA[t]=inside?float4(0,0,0,1):0;
+ GroupMemoryBarrierWithGroupSync();
+ [unroll]for(uint s=128;s>0;s>>=1){if(t<s){gF[t]+=gF[t+s];gA[t]+=gA[t+s];}GroupMemoryBarrierWithGroupSync();}
+ if(t==0){float n=max(gA[0].w,1);blockFrameW[g.xy]=gF[0]/n;blockAnswerW[g.xy]=float4(gA[0].xyz/n,n);}
+}
 groupshared float gS[256];
 [numthreads(16,16,1)]void Share(uint t:SV_GroupIndex){
  float s=0;for(uint i=t;i<bw*bh;i+=256){uint2 b=uint2(i%bw,i/bw);s+=blockFrame.Load(int3(b,0)).w>.25?1:0;}
@@ -549,6 +559,8 @@ class GoruntuKoruma
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, shares, apply, sceneApply, surface;
+    // 2.1.14: made on first use, when HUD or temporal history runs without tone and colour.
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> changes;
     Resource retired[kSets];
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], history[2];
@@ -597,7 +609,7 @@ class GoruntuKoruma
         D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
         pd.pRootSignature = root.Get();
 #ifdef LEMMY_GUARD_DXBC
-        // MSBuild embeds the five variants. Driver-specific pipeline creation still runs on the game device.
+        // MSBuild embeds the six variants. Driver-specific pipeline creation still runs on the game device.
         auto use = [&](const auto& code) { pd.CS = { code, sizeof(code) }; };
         if (scene)
             use(LemmyGuardDxbc::Scene);
@@ -607,6 +619,8 @@ class GoruntuKoruma
             use(LemmyGuardDxbc::Surface);
         else if (std::strcmp(entry, "Blocks") == 0)
             use(LemmyGuardDxbc::Blocks);
+        else if (std::strcmp(entry, "Changes") == 0)
+            use(LemmyGuardDxbc::Changes);
         else if (std::strcmp(entry, "Share") == 0)
             use(LemmyGuardDxbc::Share);
         else
@@ -837,6 +851,8 @@ class GoruntuKoruma
                 Build();
             if (s.Scene() && !sceneApply)
                 sceneApply = Compile("Apply", "Lemmylevni image guard: scene SDR", true);
+            if ((s.hud > 0 || s.temporal) && !(s.tone > 0 || s.colour > 0) && !changes)
+                changes = Compile("Changes", "Lemmylevni image guard: changes");
             ReleaseHistory(s.hud > 0 || s.temporal, s.temporal);
             Size(w, h);
             if (s.temporal && !history[0])
@@ -934,12 +950,13 @@ class GoruntuKoruma
         c->SetComputeRootSignature(root.Get());
         c->SetComputeRootDescriptorTable(0, gpu);
         c->SetComputeRoot32BitConstants(1, 12, &k, 0);
-        // Apply reads block means for tone/colour and Share needs them for HUD/history only.
+        // Apply reads block means for tone/colour and Share needs them for HUD/history only. Without tone and colour
+        // only the share of changed pixels is read (blockFrame.w): Changes computes it alone, the same way (2.1.14).
         if ((flags & 1u) || hudOn)
         {
             Barrier(c, blockFrame.Get(), kRead, write);
             Barrier(c, blockAnswer.Get(), kRead, write);
-            c->SetPipelineState(blocks.Get());
+            c->SetPipelineState((flags & 1u) ? blocks.Get() : changes.Get());
             c->Dispatch(bw, bh, 1);
             Barrier(c, blockFrame.Get(), write, kRead);
             Barrier(c, blockAnswer.Get(), write, kRead);

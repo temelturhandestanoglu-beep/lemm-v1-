@@ -31,6 +31,16 @@ jobs:
         run: |
           g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_guard.cpp -o "$RUNNER_TEMP/guard"
           "$RUNNER_TEMP/guard"
+      - name: 2.1.14 guide clears, Optical Flow input and the guides frame generation receives (2.1.13 red)
+        run: |
+          set -euo pipefail
+          python3 -B tests/lemmylevni2/guides214.py
+          # The same counter on the 2.1.13 header: every steady frame clears guides it then overwrites.
+          old="$RUNNER_TEMP/guides213"
+          mkdir -p "$old/OptiScaler/dlssnr/amd"
+          git show b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c:OptiScaler/dlssnr/amd/PresentExperimental.h \
+            > "$old/OptiScaler/dlssnr/amd/PresentExperimental.h"
+          python3 -B tests/lemmylevni2/guides214.py --root "$old" --expect-waste
       - name: 2.1.13 bridge, XeFG, frame intervals, cache, retirement and image history
         run: |
           set -euo pipefail
@@ -303,6 +313,18 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\sr_retirement_warp.cpp
           /Fe:"%TEMP%\retire-warp.exe" /link d3d12.lib dxgi.lib
           && "%TEMP%\retire-warp.exe" ${{ contains(github.event.head_commit.message, '[warp-long]') && '--long' || '' }}
+      - name: 2.1.14 densify tum hareketi yaziyor, birlestirme kopyayla ayni (WARP)
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\present214_warp.cpp
+          /Fe:"%TEMP%\present214.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib
+          && "%TEMP%\present214.exe"
+      - name: 2.1.14 kapali kisi korumasi her karede yol kurmuyor
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 tests\person_off214.cpp
+          /Fe:"%TEMP%\person-off214.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib
+          && "%TEMP%\person-off214.exe"
       - name: F5 hareket motoru WARP uzerinde (kayma ve duran goruntu)
         shell: cmd
         run: >-
@@ -372,6 +394,16 @@ jobs:
           python -X utf8 -I -B arastirma/renk/sahne/quality213.py before-213.h
           python -X utf8 -I -B tests/lemmylevni2/halo213.py
           python -X utf8 -I -B arastirma/renk/sahne/sdr10_213.py
+      - name: 2.1.14 koruma, HUD ve zamansal gecmis tonsuz/renksiz, 2.1.13 ile bit bit ayni (WARP)
+        if: matrix.height == 1440
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          set -euo pipefail
+          git fetch -q --no-tags --depth 1 origin b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c
+          git show b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c:OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-214.h
+          python -X utf8 -I -B tests/lemmylevni2/guard214.py before-214.h
       - name: Verify all embedded Present programs against runtime compiler and WARP
         if: matrix.height == 1440
         shell: cmd

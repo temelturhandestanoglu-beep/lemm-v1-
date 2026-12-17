@@ -73,6 +73,7 @@ struct Context
     int olderUntil = 0;
     bool stopped = false, lastFlowValid = true, stableLast = true, lastNeural = true, formatReported = false;
     int serial = 0, retiredUntil = 0, input = 1, output = 1, motion = 1, depth = 1, format = 1, foveationGrid = 0;
+    bool depthHalf = true; // 2.1.14: the synthetic depth holds 0.5 until a new texture or ResetSize
     unsigned width = 1920, height = 1080;
     ResizeWatch resizeWatch {};
     std::string status;
@@ -137,7 +138,11 @@ int main()
                 c.input = 0;
                 c.stableLast = false;
             }
+            const bool remade = !c.input;
             const bool output = c.frame(&b, true, scenario == 5);
+            // A frame that made new guide textures must clear the new depth again (2.1.14).
+            if (remade && c.input && c.depthHalf)
+                ++stale;
             stale += int(output != LastFrameModified());
             DlssNr::AmdBridge::trip = false;
             State::Instance().outputColorSpace.dxgiColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;

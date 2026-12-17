@@ -68,7 +68,7 @@ $header = [Text.StringBuilder]::new()
 [void]$header.AppendLine('namespace LemmyGuardDxbc {')
 $present = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../OptiScaler/dlssnr/amd/PresentShaders212.h')).Replace("`r`n", "`n")
 $programs = [ordered]@{ PresentCompose='cs_5_0'; PresentDensify='cs_5_0'; PresentVS='vs_5_0'; PresentPS='ps_5_0'; PresentDepth='ps_5_0' }
-foreach ($variant in (@('Surface', 'Blocks', 'Share', 'Apply', 'Scene') + @($programs.Keys))) {
+foreach ($variant in (@('Surface', 'Blocks', 'Changes', 'Share', 'Apply', 'Scene') + @($programs.Keys))) {
     $scene = $variant -eq 'Scene'
     $entry = if ($scene) { 'Apply' } else { $variant }
     $name = switch ($variant) {

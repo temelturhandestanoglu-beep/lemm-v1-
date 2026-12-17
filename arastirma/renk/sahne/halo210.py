@@ -221,4 +221,4 @@ if __name__ == '__main__':
         # Exercise the fifth variant (LEMMY_SCENE_SDR) on the same 8-bit input.
         subprocess.run([runner, temp, '40', '25', '2', '0', '0', '0', '0', str(SDR | warp.BLACK)],
                        cwd=temp, check=True, timeout=180)
-        print('PASS embedded guard bytecode matches D3DCompile for all five variants', flush=True)
+        print('PASS embedded guard bytecode matches D3DCompile for all six variants', flush=True)

@@ -125,6 +125,10 @@ struct Context
     ComPtr<ID3D12Fence> started;
     UINT64 startSerial = 0;
     ComPtr<ID3D12Resource> input, motion, depth, output, heldBack;
+    // 2.1.14: the synthetic depth guide holds 0.5 in every pixel from its last clear until a real depth copy or a new
+    // texture. Only Frame writes `depth` (this clear or the real depth copy); frame generation, the runtime, F5 and the
+    // foveated warp only read it, and XeFG's flip and invert passes write their own copies.
+    bool depthHalf = false;
     // Guides frame generation may still hold from before a resize, kept until two frames after it.
     ComPtr<ID3D12Resource> retired[2];
     UINT64 retiredUntil = 0;
@@ -329,6 +333,7 @@ struct Context
             retired[1] = std::move(depth);
             retiredUntil = serial + 2;
         }
+        depthHalf = false;
         width = height = 0;
         format = DXGI_FORMAT_UNKNOWN;
         InvalidateNrHistory();
@@ -439,6 +444,26 @@ struct Context
             clear.ptr += stride;
         }
     }
+    // The guide clear every frame recorded before 2.1.14, now only where the guide needs it: `slot` 0 is motion (to
+    // 0), 1 the synthetic depth (to 0.5), from `from` to NON_PIXEL_SHADER_RESOURCE through its own clear descriptors.
+    // `heap` must be the list's descriptor heap.
+    void ClearGuide(UINT slot, D3D12_RESOURCE_STATES from)
+    {
+        ID3D12Resource* r = slot ? depth.Get() : motion.Get();
+        const auto stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
+        auto cpu = clearCpu->GetCPUDescriptorHandleForHeapStart();
+        gpu.ptr += UINT64(slot) * stride;
+        cpu.ptr += SIZE_T(slot) * stride;
+        Transition(cmd.Get(), r, from, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        const float values[4] = { slot ? 0.5f : 0.f, 0, 0, 0 };
+        cmd->ClearUnorderedAccessViewFloat(gpu, cpu, r, values, 0, nullptr);
+        Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    }
+    // 2.1.14: Optical Flow reads an R8G8B8A8_UNORM frame itself. For that format the compose shader that filled
+    // flowInput stored the codes it loaded (tests/present214_warp.cpp checks every code), and FidelityFX makes the same
+    // R8G8B8A8_UNORM shader resource view of either texture. BGRA8 and RGB10A2 frames are still converted.
+    bool FlowReadsInput() const { return format == DXGI_FORMAT_R8G8B8A8_UNORM; }
     void CreateFlowViews()
     {
         FlowView(0, input.Get(), format, false);
@@ -477,7 +502,10 @@ struct Context
                 throw std::runtime_error("FidelityFX Optical Flow resources failed");
             auto v = shared.opticalFlowVector.resourceDescription;
             auto s = shared.opticalFlowSCD.resourceDescription;
-            flowInput = Texture(DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+            // Not made for an R8G8B8A8_UNORM frame (FlowReadsInput); its slot then holds a null view. A new format
+            // remakes the flow resources (ResetSize).
+            if (!FlowReadsInput())
+                flowInput = Texture(DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             flowSparse =
                 Texture(DXGI_FORMAT_R16G16_SINT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, v.width, v.height);
             flowScd = Texture(DXGI_FORMAT_R32_UINT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, s.width,
@@ -581,7 +609,9 @@ struct Context
                                                                   { "fi_motion", motion.Get() },
                                                                   { "fi_depth", depth.Get() },
                                                                   { "fi_flow_sparse", flowSparse.Get() },
-                                                                  { "fi_flow_input", flowInput.Get() },
+                                                                  { "fi_flow_input", FlowReadsInput() && flowCreated
+                                                                                         ? input.Get()
+                                                                                         : flowInput.Get() },
                                                                   { "fi_flow_scd", flowScd.Get() },
                                                                   { "fi_flow_held", flowHeld.Get() } };
         for (auto [name, r] : items)
@@ -656,19 +686,26 @@ struct Context
                                           flowScdClear->GetCPUDescriptorHandleForHeapStart(), flowScd.Get(), zero, 0,
                                           nullptr);
         Transition(cmd.Get(), flowScd.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
-        cmd->SetComputeRootSignature(root.Get());
-        const UINT size[] = { width, height };
-        cmd->SetComputeRoot32BitConstants(1, 2, size, 0);
-        cmd->SetComputeRootDescriptorTable(0, table);
-        cmd->SetPipelineState(pipeline.Get());
-        Transition(cmd.Get(), flowInput.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        cmd->Dispatch((width + 7) / 8, (height + 7) / 8, 1);
-        Transition(cmd.Get(), flowInput.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                   D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        // An R8G8B8A8_UNORM frame goes in as it is: `input`, read-only and already in NON_PIXEL_SHADER_RESOURCE since
+        // Frame copied the backbuffer into it. Other formats are converted into flowInput as before.
+        const bool direct = FlowReadsInput();
+        ID3D12Resource* colour = direct ? input.Get() : flowInput.Get();
+        if (!direct)
+        {
+            cmd->SetComputeRootSignature(root.Get());
+            const UINT size[] = { width, height };
+            cmd->SetComputeRoot32BitConstants(1, 2, size, 0);
+            cmd->SetComputeRootDescriptorTable(0, table);
+            cmd->SetPipelineState(pipeline.Get());
+            Transition(cmd.Get(), flowInput.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            cmd->Dispatch((width + 7) / 8, (height + 7) / 8, 1);
+            Transition(cmd.Get(), flowInput.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        }
         FfxOpticalflowDispatchDescription dispatch {};
         dispatch.commandList = OptiFfxGetCommandListDX12(cmd.Get());
-        dispatch.color = OptiFfxGetResourceDX12(flowInput.Get(), ffxGetResourceDescriptionDX12(flowInput.Get()),
-                                                L"OptiScaler flow input", FFX_API_RESOURCE_STATE_COMPUTE_READ);
+        dispatch.color = OptiFfxGetResourceDX12(colour, ffxGetResourceDescriptionDX12(colour), L"OptiScaler flow input",
+                                                FFX_API_RESOURCE_STATE_COMPUTE_READ);
         // Optical Flow returns its outputs in the state given here, where they rest between frames.
         dispatch.opticalFlowVector = OptiFfxGetResourceDX12(
             flowSparse.Get(), ffxGetResourceDescriptionDX12(flowSparse.Get(), FFX_API_RESOURCE_USAGE_UAV),
@@ -711,8 +748,10 @@ struct Context
         }
         Transition(cmd.Get(), flowSparse.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                    D3D12_RESOURCE_STATE_COMMON);
-        Transition(cmd.Get(), flowInput.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                   D3D12_RESOURCE_STATE_COMMON);
+        // `input` stays in NON_PIXEL_SHADER_RESOURCE for the rest of the frame, as before.
+        if (!direct)
+            Transition(cmd.Get(), flowInput.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_COMMON);
         return valid;
     }
     bool ReadSceneCut()
@@ -794,8 +833,14 @@ struct Context
             f5WasValid = false;
             lastUsedF5 = usedF5;
         }
+        // 2.1.14: motion arrives in COMMON, uncleared. F5 gets a cleared buffer as before; FidelityFX Optical Flow's
+        // densify writes every pixel of it once the flow is valid (tests/present214_warp.cpp), and any other frame
+        // clears it afterwards, so frame generation receives the same guide.
+        bool motionCleared = false;
         if (usedF5)
         {
+            ClearGuide(0, D3D12_RESOURCE_STATE_COMMON);
+            motionCleared = true;
             // The cut F5 found on the previous frame, which WaitForFrame saw finish.
             sceneCut = f5->ReadSceneCut();
             flowValid = f5->Record(cmd.Get(), input.Get(), format, realDepth ? depth.Get() : nullptr,
@@ -813,7 +858,17 @@ struct Context
             flowFrames = 0;
             sceneCut = false;
         }
+        else
+            Transition(cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_COMMON,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         flowValid = RecordFlow(realDepth != nullptr);
+        if (!flowValid && !motionCleared)
+        {
+            // Warming up, unavailable or failed: no densify ran, and the guide is zero as before 2.1.14.
+            ID3D12DescriptorHeap* heaps[] = { heap.Get() };
+            cmd->SetDescriptorHeaps(1, heaps);
+            ClearGuide(0, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        }
         sceneCut = ReadSceneCut();
         QueueSceneCut();
         justValid = flowValid && flowFrames == 7;
@@ -919,6 +974,7 @@ struct Context
                 output = Texture(format, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             motion = Texture(DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             depth = Texture(DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+            depthHalf = false;
             CreateGuideViews();
             if (!stabilizer)
                 stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device.Get());
@@ -946,28 +1002,28 @@ struct Context
                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         ID3D12DescriptorHeap* heaps[] = { heap.Get() };
         cmd->SetDescriptorHeaps(1, heaps);
-        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
-        auto clear = clearCpu->GetCPUDescriptorHandleForHeapStart();
-        for (auto r : { motion.Get(), depth.Get() })
+        // 2.1.14: the synthetic depth is cleared to 0.5 once per texture, not every frame (depthHalf). The flag is
+        // set only once the list with the clear is submitted below, so a frame that throws before it clears again.
+        bool depthCleared = false;
+        if (realDepth)
         {
-            if (r == depth.Get() && realDepth)
-            {
-                Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
-                Transition(cmd.Get(), realDepth, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
-                cmd->CopyResource(depth.Get(), realDepth);
-                Transition(cmd.Get(), realDepth, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
-                Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-                continue;
-            }
-            Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-            float values[4] = { r == depth.Get() ? 0.5f : 0.f, 0, 0, 0 };
-            cmd->ClearUnorderedAccessViewFloat(gpu, clear, r, values, 0, nullptr);
-            Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+            Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
+            Transition(cmd.Get(), realDepth, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            cmd->CopyResource(depth.Get(), realDepth);
+            Transition(cmd.Get(), realDepth, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
+            Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-            clear.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-            gpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+            depthHalf = false;
         }
+        else if (!depthHalf)
+        {
+            ClearGuide(1, D3D12_RESOURCE_STATE_COMMON);
+            depthCleared = true;
+        }
+        else
+            Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        // Motion is cleared in RecordMotion where no engine writes all of it.
         bool flowValid = false, sceneCut = false, flowJustValid = false, usedF5 = false;
         RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);
         auto grid = FoveationGrid();
@@ -1059,6 +1115,9 @@ struct Context
             }
         }
         const bool modified = result != nullptr;
+        // The runtime's own answer (MochizukiNrRuntime RecordOutputs leaves it in NON_PIXEL_SHADER_RESOURCE), before a
+        // warp, the stabilizer or the image guard may replace it with a texture of their own.
+        ID3D12Resource* const runtimeAnswer = result;
         // A cold start is not an outage. Never use this observation to bypass a GPU or backend veto.
         if (!record)
         {
@@ -1225,7 +1284,7 @@ struct Context
                    D3D12_RESOURCE_STATE_COMMON);
         Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
         if (modified)
-            Compose(back, backState, result);
+            Compose(back, backState, result, !foveated && result == runtimeAnswer);
         if (record)
         {
             neuralTimer->End(cmd.Get());
@@ -1250,6 +1309,9 @@ struct Context
             mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get());
         else
             queue->ExecuteCommandLists(1, lists);
+        // The depth clear, recorded before the producer list was closed, is on the queue now.
+        if (depthCleared)
+            depthHalf = true;
         Check(queue->Signal(fence.Get(), ++serial));
         if (sampling)
             meter->ticket = serial;
@@ -1356,8 +1418,40 @@ struct Context
         cmd->DrawInstanced(3, 1, 0, 0);
         Transition(cmd.Get(), back, D3D12_RESOURCE_STATE_RENDER_TARGET, backState);
     }
-    void Compose(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, ID3D12Resource* result)
+    // 2.1.14: true when the compose shader would only store the codes it loads, so a copy gives the same backbuffer:
+    // an RGBA8 or RGB10A2 frame (BGRA8 keeps its draw), the runtime's own answer in NON_PIXEL_SHADER_RESOURCE
+    // (`runtimeAnswer`), of exactly the frame's typed UNORM format, one plain 2D subresource covering the frame.
+    bool ComposeCopies(ID3D12Resource* result, bool runtimeAnswer) const
     {
+        if (!runtimeAnswer || !result || result == output.Get() ||
+            (format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_R10G10B10A2_UNORM))
+            return false;
+        const auto d = result->GetDesc();
+        return d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && d.Format == format && d.SampleDesc.Count == 1 &&
+               d.MipLevels == 1 && d.DepthOrArraySize == 1 && d.Width >= width && d.Height >= height;
+    }
+    void Compose(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, ID3D12Resource* result,
+                 bool runtimeAnswer = false)
+    {
+        if (ComposeCopies(result, runtimeAnswer) && back != result)
+        {
+            // The frame's extent of the answer into the backbuffer's (equal) extent, as PresentCompose plus the copy
+            // of `output` gave it; checked against the shader for every 8- and 10-bit code by present214_warp.
+            Transition(cmd.Get(), result, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_COPY_SOURCE);
+            Transition(cmd.Get(), back, backState, D3D12_RESOURCE_STATE_COPY_DEST);
+            D3D12_TEXTURE_COPY_LOCATION dst {}, src {};
+            dst.pResource = back;
+            dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            src.pResource = result;
+            src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            const D3D12_BOX box { 0, 0, 0, width, height, 1 };
+            cmd->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
+            Transition(cmd.Get(), back, D3D12_RESOURCE_STATE_COPY_DEST, backState);
+            Transition(cmd.Get(), result, D3D12_RESOURCE_STATE_COPY_SOURCE,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            return;
+        }
         if (!composeHeap)
         {
             D3D12_DESCRIPTOR_HEAP_DESC d {};

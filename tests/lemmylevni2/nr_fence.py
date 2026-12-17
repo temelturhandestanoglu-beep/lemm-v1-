@@ -62,6 +62,7 @@ struct Context {
     bool noEvent = false, armFailed = false, timeout = false;
     bool stopped = false, timedOut = false, stableLast = true, lastFlowValid = true;
     bool flowCreated = true, sceneReadbackPending = true, f5WasValid = true;
+    bool depthHalf = true; // 2.1.14: the synthetic depth holds 0.5 until ResetSize
     unsigned width = 2560, height = 1440, flowFrames = 99;
     int flowContext = 0, format = 1;
     static constexpr int DXGI_FORMAT_UNKNOWN = 0;
@@ -166,6 +167,7 @@ int main() {
     resize.completed = resize.serial;
     assert(resize.Resume() && !resize.input && !resize.width && !resize.resizeMissed);
     assert(!resize.motion && resize.retired[0] && resize.retiredUntil == resize.serial + 2);
+    assert(!resize.depthHalf); // a new depth texture is cleared again (2.1.14)
     assert(resize.mochizuki->invalidated == 1 && resize.stabilizer->invalidated == 1);
     // Repeated one-submit resizes must retain BOTH motion/depth pairs until two new frames complete.
     for (int i = 0; i < 6000; ++i) {

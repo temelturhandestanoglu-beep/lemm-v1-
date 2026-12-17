@@ -10,7 +10,9 @@ assert 'mochizuki->HoldPresentGrid(' in present, '2.1.9 switches the working ext
 assert 'MochizukiNrHoldPresentGrid' in backend and 'MochizukiNrHoldPresentGrid' in runtime
 assert 's->EnsureFrameNetwork(key, g, colour, why)' in runtime
 assert present.index('mochizuki->HoldPresentGrid(') < present.index('const bool gridChanged') < present.index('foveation->Warp(')
-assert 'if (modified)\n            Compose(back, backState, result);' in present
+assert 'if (modified)\n            Compose(back, backState, result, !foveated && result == runtimeAnswer);' in present
+# 2.1.14: a foveated frame's unwarped answer is never copied as the runtime's own (ComposeCopies).
+assert present.index('ID3D12Resource* const runtimeAnswer = result;') < present.index('result = foveation->Unwarp(')
 
 def extract(start, end):
     i = runtime.index(start)
