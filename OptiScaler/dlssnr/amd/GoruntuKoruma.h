@@ -559,8 +559,12 @@ class GoruntuKoruma
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> blocks, shares, apply, sceneApply, surface;
-    // 2.1.14: made on first use, when HUD or temporal history runs without tone and colour.
+    // 2.1.14: made on first use, when HUD or temporal history runs without tone and colour. Only an optimization:
+    // Blocks writes the same changed share (and the OKLab means nothing reads then). A Changes program or pipeline
+    // that cannot be made is tried once per guard; the guard keeps running with Blocks from that same frame on.
     Microsoft::WRL::ComPtr<ID3D12PipelineState> changes;
+    bool changesFailed = false;
+    std::string changesError;
     Resource retired[kSets];
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], history[2];
@@ -851,8 +855,26 @@ class GoruntuKoruma
                 Build();
             if (s.Scene() && !sceneApply)
                 sceneApply = Compile("Apply", "Lemmylevni image guard: scene SDR", true);
-            if ((s.hud > 0 || s.temporal) && !(s.tone > 0 || s.colour > 0) && !changes)
-                changes = Compile("Changes", "Lemmylevni image guard: changes");
+            if ((s.hud > 0 || s.temporal) && !(s.tone > 0 || s.colour > 0) && !changes && !changesFailed)
+            {
+                // Its own failure path: never `broken`, never retried. Nothing is recorded yet.
+                try
+                {
+                    changes = Compile("Changes", "Lemmylevni image guard: changes");
+                }
+                catch (const std::exception& e)
+                {
+                    changes.Reset();
+                    changesFailed = true;
+                    changesError = e.what();
+                }
+                catch (...)
+                {
+                    changes.Reset();
+                    changesFailed = true;
+                    changesError = "unknown error";
+                }
+            }
             ReleaseHistory(s.hud > 0 || s.temporal, s.temporal);
             Size(w, h);
             if (s.temporal && !history[0])
@@ -952,11 +974,12 @@ class GoruntuKoruma
         c->SetComputeRoot32BitConstants(1, 12, &k, 0);
         // Apply reads block means for tone/colour and Share needs them for HUD/history only. Without tone and colour
         // only the share of changed pixels is read (blockFrame.w): Changes computes it alone, the same way (2.1.14).
+        // Blocks stands in when Changes could not be made.
         if ((flags & 1u) || hudOn)
         {
             Barrier(c, blockFrame.Get(), kRead, write);
             Barrier(c, blockAnswer.Get(), kRead, write);
-            c->SetPipelineState((flags & 1u) ? blocks.Get() : changes.Get());
+            c->SetPipelineState((flags & 1u) || !changes ? blocks.Get() : changes.Get());
             c->Dispatch(bw, bh, 1);
             Barrier(c, blockFrame.Get(), write, kRead);
             Barrier(c, blockAnswer.Get(), write, kRead);
@@ -993,6 +1016,9 @@ class GoruntuKoruma
         return shown;
     }
     bool pipeline() const { return apply != nullptr; }
+    // 2.1.14: the light HUD pass could not be made and Blocks runs in its place (same image). For a one-time log line.
+    bool ChangesUnavailable() const { return changesFailed; }
+    const std::string& ChangesError() const { return changesError; }
     // Any thread: the HUD mask starts again.
     void Invalidate() { invalid = true; }
     // Only after the previous GPU submission has finished. Keep short interruptions cheap.

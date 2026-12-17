@@ -1218,6 +1218,14 @@ struct Context
             {
                 result = koruma->Record(cmd.Get(), input.Get(), result, width, height, guard, f.reset,
                                         format == DXGI_FORMAT_R10G10B10A2_UNORM);
+                // 2.1.14: the light HUD pass could not be made; the guard runs the full block pass (same image).
+                static bool changesReported = false;
+                if (!changesReported && koruma->ChangesUnavailable())
+                {
+                    changesReported = true;
+                    LOG_WARN("Lemmylevni image guard: light HUD pass unavailable ({}); the full block pass runs instead",
+                             koruma->ChangesError());
+                }
             }
             catch (const std::exception& e)
             {

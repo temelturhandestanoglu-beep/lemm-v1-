@@ -90,6 +90,7 @@ template <class T> struct ComPtr
 struct ID3D12Device { UINT GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE) { return 32; } };
 struct Counters { int motionClears = 0, depthClears = 0, composeDispatches = 0, densify = 0; };
 static Counters counters;
+static int flowReady = 0;   // FlowReady calls that returned true: RecordFlow went on to the colour and FidelityFX
 static UINT64 kHeap = 0x10000, kClear = 0x20000, kFlowHeap = 0x30000, kScdClear = 0x40000;
 struct ID3D12GraphicsCommandList
 {
@@ -218,11 +219,13 @@ bool Ctx::FlowReady()
     if (!flowCreated)
     {
         flowCreated = true;
-        if (!READS_INPUT) flowInput = Make("flowInput");
+        // FlowReady's rule (2.1.14: not for an R8G8B8A8_UNORM frame); the WARP test runs the header's own FlowReady.
+        if (!(READS_FN)) flowInput = Make("flowInput");
         flowSparse = Make("flowSparse");
         flowScd = Make("flowScd");
         flowHeld = Make("flowHeld");
     }
+    ++flowReady;
     return true;
 }
 void ID3D12GraphicsCommandList::ClearUnorderedAccessViewFloat(D3D12_GPU_DESCRIPTOR_HANDLE gpu, D3D12_CPU_DESCRIPTOR_HANDLE cpu,
@@ -276,112 +279,201 @@ static int OptiFfxOpticalflowContextDispatch(FfxOpticalflowContext*, const FfxOp
     c.flowSparse->content = "flow(" + colour->content + ")";
     return FFX_OK;
 }
-struct Step { int frame; bool realDepth, f5, f5Fails, ffxFails, unavailable, throws, resize; };
+struct Step { int frame; bool realDepth, f5, f5Fails, ffxFails, unavailable, throws, resize; DXGI_FORMAT format; };
+struct Run { int frames = 0, steadyClears = 0, steadyFrames = 0, steadyCompose = 0, totalClears = 0; };
+// Per backbuffer format: Optical Flow runs and copies into flowInput, asserted on every frame.
+static int flowRuns[3] = {}, flowCopies[3] = {};
+static int FormatIndex(DXGI_FORMAT f) { return f == DXGI_FORMAT_R8G8B8A8_UNORM ? 0 : f == DXGI_FORMAT_B8G8R8A8_UNORM ? 1 : 2; }
+static bool RunSteps(Ctx& c, DXGI_FORMAT first, const std::vector<Step>& steps, Run& run)
+{
+    DXGI_FORMAT format = first;
+    auto makeSize = [&]
+    {
+        c.width = 1920; c.height = 1080; c.format = format;
+        c.input = c.Make("input"); c.motion = c.Make("motion"); c.depth = c.Make("depth");
+        c.depthHalf = false;   // the creation site in Frame
+    };
+    makeSize();
+    ID3D12Resource back { "back" }, real { "realDepth" };
+    for (const Step& s : steps)
+    {
+        const bool newFormat = s.format != DXGI_FORMAT_UNKNOWN && s.format != format;
+        if (s.resize || newFormat)
+        {
+            // ResetSize: the guides move to the retirement slots, new textures, a new flow context; a new backbuffer
+            // format is a reset too (Frame's ResizeWatch, then ResetSize).
+            format = newFormat ? s.format : format;
+            c.flowCreated = false; c.flowFrames = 0; c.flowFailed = false;
+            c.flowInput.Reset(); c.flowSparse.Reset(); c.flowScd.Reset(); c.flowHeld.Reset();
+@RESET@
+            makeSize();
+        }
+        c.wantF5 = s.f5;
+        if (s.f5Fails && c.f5) c.f5->failNext = true;
+        c.ffxFails = s.ffxFails;
+        c.flowUnavailable = s.unavailable;
+        back.content = "frame" + std::to_string(s.frame);
+        real.content = "real" + std::to_string(s.frame);
+        const Counters before = counters;
+        const int readyBefore = flowReady;
+        const bool steady = !s.realDepth && !s.f5 && !s.throws && c.flowFrames >= 7 && !c.flowFailed && !s.ffxFails &&
+                            c.depth->content == "half" && c.depth->state == D3D12_RESOURCE_STATE_COMMON;
+        Ctx::Result r {};
+        bool thrown = false;
+        try
+        {
+            r = c.Guides(&back, s.realDepth ? &real : nullptr, s.throws);
+        }
+        catch (const std::runtime_error&)
+        {
+            // Frame's caller stops the context; the next frame resets the list. Put the states back as a reset
+            // list leaves them: nothing of the unsubmitted list ran.
+            for (auto& o : c.owned) o->state = D3D12_RESOURCE_STATE_COMMON;
+            if (c.depth->content == "half" && before.depthClears != counters.depthClears) c.depth->content = "undefined";
+            if (before.motionClears != counters.motionClears && c.motion->content == "zero") c.motion->content = "undefined";
+            thrown = true;
+        }
+        // B3, on every frame (submitted or not): one PresentCompose copy into flowInput per Optical Flow run, none
+        // for an R8G8B8A8_UNORM frame (2.1.14), and then no flowInput at all.
+        const int runs = flowReady - readyBefore, copies = counters.composeDispatches - before.composeDispatches;
+        const int expected = READS_INPUT && format == DXGI_FORMAT_R8G8B8A8_UNORM ? 0 : runs;
+        Expect(copies == expected, "frame " + std::to_string(s.frame) + " (format " + std::to_string(int(format)) + "): " +
+               std::to_string(copies) + " flowInput copies, expected " + std::to_string(expected));
+        Expect(!(READS_INPUT && format == DXGI_FORMAT_R8G8B8A8_UNORM && c.flowInput), "flowInput made for an RGBA8 frame");
+        Expect(!(c.flowCreated && !(READS_INPUT && format == DXGI_FORMAT_R8G8B8A8_UNORM) && !c.flowInput),
+               "no flowInput for a frame that needs the conversion");
+        flowRuns[FormatIndex(format)] += runs;
+        flowCopies[FormatIndex(format)] += copies;
+        if (!fail.empty())
+        {
+            std::printf("FAIL %s (format %d)\n", fail.c_str(), int(format));
+            return false;
+        }
+        if (thrown)
+            continue;
+        ++run.frames;
+        // What frame generation and the runtime read this frame.
+        const std::string motion = r.usedF5 ? (r.flowValid ? "f5(" + back.content + ")" : "zero")
+                                   : r.flowValid ? "densify(flow(" + std::string(format == DXGI_FORMAT_R8G8B8A8_UNORM ? "" : "rgba8(") + back.content + (format == DXGI_FORMAT_R8G8B8A8_UNORM ? "" : ")") + "))"
+                                                 : "zero";
+        Expect(c.motion->content == motion, "frame " + std::to_string(s.frame) + ": motion " + c.motion->content + ", expected " + motion);
+        const std::string depth = s.realDepth ? real.content : "half";
+        Expect(c.depth->content == depth, "frame " + std::to_string(s.frame) + ": depth " + c.depth->content + ", expected " + depth);
+        for (auto& o : c.owned)
+            Expect(o->state == D3D12_RESOURCE_STATE_COMMON || o.get() == c.flowSparse.Get() || o.get() == c.flowScd.Get() ||
+                   o.get() == c.flowHeld.Get() || o.get() == c.flowInput.Get(), o->name + " left outside COMMON");
+        const int clears = counters.motionClears - before.motionClears + counters.depthClears - before.depthClears;
+        run.totalClears += clears;
+        if (steady && r.flowValid)
+        {
+            ++run.steadyFrames;
+            run.steadyClears += clears;
+            run.steadyCompose += counters.composeDispatches - before.composeDispatches;
+        }
+        if (!fail.empty())
+        {
+            std::printf("FAIL %s (format %d)\n", fail.c_str(), int(format));
+            return false;
+        }
+    }
+    return true;
+}
 int main(int argc, char** argv)
 {
     const DXGI_FORMAT formats[] = { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM };
-    int steadyClears = 0, steadyFrames = 0, steadyCompose = 0, totalClears = 0, frames = 0;
+    Run run;
+    auto fresh = [](Ctx& c, ID3D12Device& device, ID3D12GraphicsCommandList& list, ID3D12DescriptorHeap& heap,
+                    ID3D12DescriptorHeap& clear, ID3D12DescriptorHeap& flowHeap, ID3D12DescriptorHeap& scd,
+                    ID3D12PipelineState& compose, ID3D12PipelineState& densify, ID3D12RootSignature& root,
+                    ID3D12RootSignature& flowRoot)
+    {
+        current = &c;
+        c.device = &device; c.cmd = &list; c.heap = &heap; c.clearCpu = &clear; c.flowHeap = &flowHeap; c.flowScdClear = &scd;
+        c.pipeline = &compose; c.flowDensify = &densify; c.root = &root; c.flowRoot = &flowRoot;
+    };
+    ID3D12Device device; ID3D12GraphicsCommandList list;
+    ID3D12DescriptorHeap heap { "heap", kHeap }, clear { "clearCpu", kClear }, flowHeap { "flowHeap", kFlowHeap },
+        scd { "flowScdClear", kScdClear };
+    ID3D12PipelineState compose { "PresentCompose" }, densify { "PresentDensify" };
+    ID3D12RootSignature root { "root" }, flowRoot { "flowRoot" };
+    // Warm-up, steady, real depth on and off, a failure before the submission, F5 on and failing mid-frame,
+    // FidelityFX failing, resize, Optical Flow unavailable.
+    std::vector<Step> steps;
+    int f = 0;
+    auto add = [&](std::vector<Step>& v, int n, Step s)
+    {
+        for (int i = 0; i < n; ++i) { s.frame = f++; v.push_back(s); s.resize = false; s.format = DXGI_FORMAT_UNKNOWN; }
+    };
+    add(steps, 12, {});
+    add(steps, 3, { 0, true });
+    add(steps, 1, { 0, false, false, false, false, false, true });
+    add(steps, 6, {});
+    add(steps, 5, { 0, false, true });
+    add(steps, 1, { 0, false, true, true });
+    add(steps, 10, {});
+    add(steps, 1, { 0, false, false, false, false, false, false, true });
+    add(steps, 12, {});
+    add(steps, 1, { 0, false, false, false, true });
+    add(steps, 4, {});
     for (DXGI_FORMAT format : formats)
     {
         Ctx c;
-        current = &c;
-        ID3D12Device device; ID3D12GraphicsCommandList list;
-        ID3D12DescriptorHeap heap { "heap", kHeap }, clear { "clearCpu", kClear }, flowHeap { "flowHeap", kFlowHeap },
-            scd { "flowScdClear", kScdClear };
-        ID3D12PipelineState compose { "PresentCompose" }, densify { "PresentDensify" };
-        ID3D12RootSignature root { "root" }, flowRoot { "flowRoot" };
-        c.device = &device; c.cmd = &list; c.heap = &heap; c.clearCpu = &clear; c.flowHeap = &flowHeap; c.flowScdClear = &scd;
-        c.pipeline = &compose; c.flowDensify = &densify; c.root = &root; c.flowRoot = &flowRoot;
-        auto makeSize = [&]
+        fresh(c, device, list, heap, clear, flowHeap, scd, compose, densify, root, flowRoot);
+        if (!RunSteps(c, format, steps, run))
+            return 2;
+    }
+    // The backbuffer format in one context: RGBA8 -> BGRA8 -> RGB10A2 -> RGBA8, twelve frames each, with a failure
+    // before the submission right after each change and F5 once in between.
+    std::vector<Step> change;
+    for (DXGI_FORMAT format : { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM,
+                                DXGI_FORMAT_R8G8B8A8_UNORM })
+    {
+        Step s {};
+        s.format = format;
+        add(change, 1, s);
+        add(change, 1, { 0, false, false, false, false, false, true });
+        add(change, 10, {});
+    }
+    add(change, 3, { 0, false, true });
+    add(change, 9, {});
+    {
+        Ctx c;
+        fresh(c, device, list, heap, clear, flowHeap, scd, compose, densify, root, flowRoot);
+        if (!RunSteps(c, DXGI_FORMAT_R8G8B8A8_UNORM, change, run))
+            return 2;
+    }
+    // Black Ops II (29 November 2026 logs): 2560x1440, DXGI format 28, the shared texture, real scene depth on every
+    // frame. The synthetic depth is never made then (B2 does not apply); B1 and B3 do.
+    std::vector<Step> bo2;
+    add(bo2, 30, { 0, true });
+    {
+        Ctx c;
+        fresh(c, device, list, heap, clear, flowHeap, scd, compose, densify, root, flowRoot);
+        const int halfClears = counters.depthClears;
+        if (!RunSteps(c, DXGI_FORMAT_R8G8B8A8_UNORM, bo2, run))
+            return 2;
+        if (counters.depthClears != halfClears)
         {
-            c.width = 1920; c.height = 1080; c.format = format;
-            c.input = c.Make("input"); c.motion = c.Make("motion"); c.depth = c.Make("depth");
-            c.depthHalf = false;   // the creation site in Frame
-        };
-        makeSize();
-        ID3D12Resource back { "back" }, real { "realDepth" };
-        // Warm-up, steady, real depth on and off, a failure before the submission, F5 on and failing mid-frame,
-        // FidelityFX failing, resize, Optical Flow unavailable.
-        std::vector<Step> steps;
-        int f = 0;
-        auto add = [&](int n, Step s) { for (int i = 0; i < n; ++i) { s.frame = f++; steps.push_back(s); s.resize = false; } };
-        add(12, {});
-        add(3, { 0, true });
-        add(1, { 0, false, false, false, false, false, true });
-        add(6, {});
-        add(5, { 0, false, true });
-        add(1, { 0, false, true, true });
-        add(10, {});
-        add(1, { 0, false, false, false, false, false, false, true });
-        add(12, {});
-        add(1, { 0, false, false, false, true });
-        add(4, {});
-        for (const Step& s : steps)
-        {
-            if (s.resize)
-            {
-                // ResetSize: the guides move to the retirement slots, new textures, a new flow context.
-                c.flowCreated = false; c.flowFrames = 0; c.flowFailed = false;
-                c.flowInput.Reset(); c.flowSparse.Reset(); c.flowScd.Reset(); c.flowHeld.Reset();
-@RESET@
-                makeSize();
-            }
-            c.wantF5 = s.f5;
-            if (s.f5Fails && c.f5) c.f5->failNext = true;
-            c.ffxFails = s.ffxFails;
-            c.flowUnavailable = s.unavailable;
-            back.content = "frame" + std::to_string(s.frame);
-            real.content = "real" + std::to_string(s.frame);
-            const Counters before = counters;
-            const bool steady = !s.realDepth && !s.f5 && !s.throws && c.flowFrames >= 7 && !c.flowFailed && !s.ffxFails &&
-                                c.depth->content == "half" && c.depth->state == D3D12_RESOURCE_STATE_COMMON;
-            Ctx::Result r {};
-            try
-            {
-                r = c.Guides(&back, s.realDepth ? &real : nullptr, s.throws);
-            }
-            catch (const std::runtime_error&)
-            {
-                // Frame's caller stops the context; the next frame resets the list. Put the states back as a reset
-                // list leaves them: nothing of the unsubmitted list ran.
-                for (auto& o : c.owned) o->state = D3D12_RESOURCE_STATE_COMMON;
-                if (c.depth->content == "half" && before.depthClears != counters.depthClears) c.depth->content = "undefined";
-                if (before.motionClears != counters.motionClears && c.motion->content == "zero") c.motion->content = "undefined";
-                continue;
-            }
-            ++frames;
-            // What frame generation and the runtime read this frame.
-            const std::string motion = r.usedF5 ? (r.flowValid ? "f5(" + back.content + ")" : "zero")
-                                       : r.flowValid ? "densify(flow(" + std::string(format == DXGI_FORMAT_R8G8B8A8_UNORM ? "" : "rgba8(") + back.content + (format == DXGI_FORMAT_R8G8B8A8_UNORM ? "" : ")") + "))"
-                                                     : "zero";
-            Expect(c.motion->content == motion, "frame " + std::to_string(s.frame) + ": motion " + c.motion->content + ", expected " + motion);
-            const std::string depth = s.realDepth ? real.content : "half";
-            Expect(c.depth->content == depth, "frame " + std::to_string(s.frame) + ": depth " + c.depth->content + ", expected " + depth);
-            for (auto& o : c.owned)
-                Expect(o->state == D3D12_RESOURCE_STATE_COMMON || o.get() == c.flowSparse.Get() || o.get() == c.flowScd.Get() ||
-                       o.get() == c.flowHeld.Get() || o.get() == c.flowInput.Get(), o->name + " left outside COMMON");
-            const int clears = counters.motionClears - before.motionClears + counters.depthClears - before.depthClears;
-            totalClears += clears;
-            if (steady && r.flowValid)
-            {
-                ++steadyFrames;
-                steadyClears += clears;
-                steadyCompose += counters.composeDispatches - before.composeDispatches;
-            }
-            if (!fail.empty())
-            {
-                std::printf("FAIL %s (format %d)\n", fail.c_str(), int(format));
-                return 2;
-            }
+            std::printf("FAIL Black Ops II: the synthetic depth was cleared although real depth came every frame\n");
+            return 2;
         }
     }
-    std::printf("%d frames over three formats: %d guide clears in all, %d in %d steady frames; %d flow-input copies "
-                "in the steady RGBA8/BGRA8/RGB10A2 frames; %d densify\n", frames, totalClears, steadyClears, steadyFrames,
-                steadyCompose, counters.densify);
+    std::printf("%d frames over three formats, a format change in one context and Black Ops II: %d guide clears in all, "
+                "%d in %d steady frames; %d flow-input copies in the steady frames; %d densify\n", run.frames,
+                run.totalClears, run.steadyClears, run.steadyFrames, run.steadyCompose, counters.densify);
+    const char* names[] = { "RGBA8", "BGRA8", "RGB10A2" };
+    for (int i = 0; i < 3; ++i)
+        std::printf("B3 %s: %d Optical Flow runs, %d flowInput copies (asserted per frame)\n", names[i], flowRuns[i],
+                    flowCopies[i]);
     std::printf("guides: every frame gave frame generation 2.1.13's motion and depth; FidelityFX read the frame's codes\n");
-    const bool waste = steadyClears > 0;
+    const bool waste = run.steadyClears > 0;
     if (argc > 1) return waste ? 0 : 1;   // --expect-waste: the 2.1.13 header
     if (waste) { std::printf("FAIL steady frames still clear guides that densify or the last clear already wrote\n"); return 1; }
+    if (flowCopies[0] != 0 || flowCopies[1] != flowRuns[1] || flowCopies[2] != flowRuns[2])
+    {
+        std::printf("FAIL flowInput copies per format\n");
+        return 1;
+    }
     return 0;
 }
 '''
@@ -389,7 +481,8 @@ int main(int argc, char** argv)
 reset = '                c.depthHalf = false;' if new else ''
 code = (harness.replace('@HELPERS@', helpers).replace('@RECORD_FLOW@', record_flow)
         .replace('@RECORD_MOTION@', record_motion).replace('@BLOCK@', block).replace('@SUBMIT@', submit)
-        .replace('@RESET@', reset).replace('READS_INPUT', 'FlowReadsInput()' if new else 'false'))
+        .replace('@RESET@', reset).replace('READS_INPUT', 'true' if new else 'false')
+        .replace('READS_FN', 'FlowReadsInput()' if new else 'false'))
 with tempfile.TemporaryDirectory() as td:
     exe = Path(td) / 'guides214'
     (Path(td) / 'guides214.cpp').write_text(code)

@@ -298,7 +298,7 @@ jobs:
   hareket:
     # Lemmylevni 2.1.3: the product F5 engine on WARP (a runtime smoke test; F5's sources are pinned by testler).
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -334,12 +334,44 @@ jobs:
           OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp
           /Fe:"%TEMP%\f5-warp.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
           && python -X utf8 -I tests\motion\f5_warp.py "%TEMP%\f5-warp.exe"
+      # 2.1.14 P0: the D3D12 debug layer for the WARP tests below (test only; nothing enters a build or package).
+      - name: 2.1.14 D3D12 debug katmani (DirectX Agility SDK 1.615.1, imzali, yalniz test)
+        shell: pwsh
+        run: tools\warp214-agility.ps1
+      - name: 2.1.14 D, urundeki Compose/ComposeCopies ile 2.1.13'e karsi (WARP, debug layer + GPU-based validation)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch -q --no-tags --depth 1 origin b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c
+          git show b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c:OptiScaler/dlssnr/amd/PresentExperimental.h > "$RUNNER_TEMP/pe213.h"
+          python -X utf8 -B tests/lemmylevni2/compose214.py "$RUNNER_TEMP/pe213.h"
+      - name: 2.1.14 B1 B2 B3 kilavuzlari 2.1.13'e karsi, 1080p GBV, 1440p, 4K, ayni baglamda bicim gecisleri, BO2 (WARP)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch -q --no-tags --depth 1 origin b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c
+          git show b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c:OptiScaler/dlssnr/amd/PresentExperimental.h > "$RUNNER_TEMP/pe213.h"
+          python -X utf8 -B tests/lemmylevni2/guides214_warp.py --gbv --sizes 1920x1080 "$RUNNER_TEMP/pe213.h"
+          python -X utf8 -B tests/lemmylevni2/guides214_warp.py --sizes 2560x1440,3840x2160 "$RUNNER_TEMP/pe213.h"
+      - name: 2.1.14 Changes hata enjeksiyonu (boru hatti ve shader), calisma zamani HLSL ve gomulu bytecode (WARP)
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\gen_nr_guard.ps1 -OutputDirectory "%RUNNER_TEMP%\guard214" || exit /b 1
+          mkdir "%RUNNER_TEMP%\gc214\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\gc214\D3D12\" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\guard_changes214.cpp /Fe:"%RUNNER_TEMP%\gc214\gc214.exe" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\guard_changes214.cpp /Fe:"%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
+          "%RUNNER_TEMP%\gc214\gc214.exe" || exit /b 1
+          "%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
 
   # Lemmylevni 2.1.3: the scene colour options of the image guard (adaptive black, highlights and colour) against
   # the earlier guards and an independent scene, and the routes that may use them. Formerly hud213.yml scene-sdr.
   renk-sahne:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -394,11 +426,15 @@ jobs:
           python -X utf8 -I -B arastirma/renk/sahne/quality213.py before-213.h
           python -X utf8 -I -B tests/lemmylevni2/halo213.py
           python -X utf8 -I -B arastirma/renk/sahne/sdr10_213.py
-      - name: 2.1.14 koruma, HUD ve zamansal gecmis tonsuz/renksiz, 2.1.13 ile bit bit ayni (WARP)
-        if: matrix.height == 1440
+      - name: 2.1.14 D3D12 debug katmani (DirectX Agility SDK 1.615.1, imzali, yalniz test)
+        if: matrix.height == 2160
+        shell: pwsh
+        run: tools\warp214-agility.ps1
+      # 2.1.14 P0: every buffer of the guard (output, HUD mask, previous frame, temporal history, changed share, block
+      # means) against 2.1.13, 323x193 to 3840x2160.
+      - name: 2.1.14 koruma, butun ara tamponlar 2.1.13 ile bit bit ayni, 1080p/1440p/4K (WARP, debug layer)
+        if: matrix.height == 2160
         shell: bash
-        env:
-          OPENBLAS_NUM_THREADS: 1
         run: |
           set -euo pipefail
           git fetch -q --no-tags --depth 1 origin b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c
