@@ -443,6 +443,16 @@ jobs:
       - name: 32-bit kopru (d3d9, dxgi, opengl32, OptiScalerDx9Host)
         shell: cmd
         run: call tools\build-dx9-x86.cmd
+      # 2.1.14 candidate A is in locked bridge files: this probe only reports whether a plain D3D9 device lets a
+      # system-memory texture wrap the shared section (product code unchanged). It never gates the build.
+      - name: 2.1.14 A adayi yoklamasi, DX9 sistem bellegi dogrudan okuma (urun kodu degil)
+        shell: cmd
+        continue-on-error: true
+        run: |
+          for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS_ROOT=%%I"
+          call "%VS_ROOT%\VC\Auxiliary\Build\vcvarsall.bat" x86 >nul || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 tests\dx9_sysmem214.cpp /Fe:"%TEMP%\dx9-sysmem214.exe" || exit /b 1
+          "%TEMP%\dx9-sysmem214.exe"
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64

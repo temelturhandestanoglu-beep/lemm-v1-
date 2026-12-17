@@ -104,7 +104,9 @@ def main():
         light = [(('0', '0', '1', '0'), m) for m in (0, 2, 8, 10, 16, 32, 34, 2 | BLACK, 2 | LIGHT,
                                                     2 | BLACK | LIGHT | 8, BLACK | LIGHT | PRESENT)]
         light += [(('0', '0', '.5', '1'), m) for m in (0, 2, 40)]
-        light += [(('0', '0', '0', '0'), m) for m in (2, 10, 34)]  # temporal history alone
+        # Temporal history alone. Not with mode 32: its phase 5 turns temporal off, leaving nothing on, which the
+        # harness rejects for both builds.
+        light += [(('0', '0', '0', '0'), m) for m in (2, 10)]
         full = [(('.35', '.25', '.4', '1'), m) for m in (0, 2, 10)] + [(('1', '0', '0', '0'), 0), (('0', '1', '1', '0'), 2)]
         # Partial 16x16 blocks at every size; the 720p run keeps a subset so the job stays within its time limit.
         sizes = [(323, 193, 16, 1, None), (643, 367, 12, 2, None), (1280, 720, 8, 3, {0, 2, 34, 2 | BLACK | LIGHT | 8})]
