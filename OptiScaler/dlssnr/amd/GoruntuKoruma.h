@@ -242,7 +242,11 @@ float3 Unlab(float3 c){
  l*=l*l;m*=m*m;s*=s*s;
  return float3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,
   -.0041960863*l-.7034186147*m+1.7076147010*s);}
-bool Changed(uint2 p){return any(abs(frame.Load(int3(p,0)).rgb-previous.Load(int3(p,0)).rgb)>=.5/255);}
+// 2.1.14: a frame that starts the HUD history again (flags & 8) has no valid previous frame; on the first frame after
+// the textures are made nothing has written it yet. Nothing reads the changed share on such a frame (Apply resets the
+// mask and skips widening and the temporal filter), so it is not read there: every pixel counts as changed.
+float3 Previous(int2 p){float3 v=0;[branch]if(!(flags&8))v=previous.Load(int3(p,0)).rgb;return v;}
+bool Changed(uint2 p){bool c=true;[branch]if(!(flags&8))c=any(abs(frame.Load(int3(p,0)).rgb-previous.Load(int3(p,0)).rgb)>=.5/255);return c;}
 #ifdef LEMMY_SCENE_SDR
 // All distances are in RGB8 levels. The source can be locally still while the network
 // reverses a residual, e.g. just after a moving silhouette uncovers a flat surface.
@@ -274,7 +278,7 @@ float SceneEdge(int2 p,float3 f){
   float edge=MaxRGB211(abs(frame.Load(int3(q,0)).rgb-f))*255.;
   [branch]if(edge>peak&&edge>=3.5){
    // The caller already checked that the centre was unchanged.
-   float oldEdge=MaxRGB211(abs(previous.Load(int3(q,0)).rgb-f))*255.;
+   float oldEdge=MaxRGB211(abs(Previous(q)-f))*255.;
    peak=max(peak,SceneStableEdge213(edge,oldEdge));
   }
  }
@@ -377,7 +381,7 @@ groupshared float gS[256];
    // Restrict the extra reads to mask candidates that could affect this output.
    [branch]if(adjacent>max(wide,.5)){
     float3 n=frame.Load(int3(q,0)).rgb;
-    if(any(abs(n-previous.Load(int3(q,0)).rgb)>=.5/255))adjacent=0;
+    if(any(abs(n-Previous(q))>=.5/255))adjacent=0;
     else adjacent=SceneMaskUpdate(adjacent,SceneEdge(q,n),false);
    }
 #endif

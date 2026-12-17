@@ -6,7 +6,10 @@ tests/guard214_warp.cpp runs the guard of b78b5356 (2.1.13) and the current one 
 frames (a panning scene with a still HUD, a flashing marker, still frames and cuts), with resets, invalidation, idle
 frames, temporal toggles, a smaller active extent and the scene SDR options, and after every frame compares the output,
 the HUD mask, the previous frame kept for the HUD, the temporal history, the changed share and the block means
-(whole with tone/colour, their .w without) on their own. The tone/colour path runs too. Sizes: 323x193 and 643x367
+(whole with tone/colour, their .w without) on their own. The tone/colour path runs too. On a frame that starts the
+HUD history again 2.1.13 reads a previous frame that is not valid (unwritten on new textures); there 2.1.14's changed
+share must be exactly 1 instead of equal to 2.1.13's, and a separate check fills the previous frame of both with two
+contents before an invalidated frame: 2.1.13's share follows it, 2.1.14's does not, the images stay identical. Sizes: 323x193 and 643x367
 (partial 16x16 blocks), 1920x1080, 2560x1440 and 3840x2160. The D3D12 debug layer validates every submission when it
 is available (WARP214_AGILITY_DIR: a folder with D3D12Core.dll and d3d12SDKLayers.dll, placed beside the test).
 WARP time is software time on the CPU, printed for the large sizes only; it is not a GPU measurement.

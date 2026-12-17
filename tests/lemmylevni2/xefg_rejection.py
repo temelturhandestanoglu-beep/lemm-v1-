@@ -161,6 +161,20 @@ int main() {
         assert(fixed.frame(1,false,-4) && fixed.GetInterpolatedFrameCount()==1);
     }
     assert(!calls && !disables && !Util::reads && !fixed._targetFrame);
+    // The same million steady frames at the other cadences in use: 36 FPS x4, 48 FPS x3, 72 FPS x2.
+    for (auto [fps, generated] : {std::pair{36,3}, std::pair{48,2}, std::pair{72,1}}) {
+        Feature steady;
+        assert(steady.init(7,true) && steady.frame(generated,false,0));
+        steady.Activate();
+        steady._targetFrame = 0;
+        calls = disables = Util::reads = 0;
+        for (int i=0;i<1000000;++i) {
+            Util::now += 1000.0/fps;
+            assert(steady.frame(generated,false,-4) && steady.GetInterpolatedFrameCount()==unsigned(generated));
+        }
+        assert(!calls && !disables && !Util::reads && !steady._targetFrame);
+        printf("%dx%d steady=1000000 clocks=0 setters=0 pauses=0\n", fps, generated + 1);
+    }
     for (bool nr : {false,true}) {
         Feature f;
         assert(f.init(5,nr));

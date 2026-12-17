@@ -29,7 +29,10 @@
 - NR'nin yükseltmesiz (Present) yolunda aynı görüntü daha az GPU işiyle üretilir. Hareket kılavuzu yalnız gerektiğinde, yapay derinlik doku başına bir kez temizlenir. 8 bit görüntüde (RGBA8 ve BGRA8) Optical Flow kareyi kopyasız okur. RGBA8 ve 10 bit SDR'de son birleştirme tek kopyadır. Ton ve renk kapalıyken HUD koruması daha hafif bir blok geçişi kullanır. Kişi koruması kapalıyken her karede hazırlık yapılmaz.
 - Değişen her yol testlerde 2.1.13 ile bit düzeyinde aynı görüntüyü ve aynı kare üretimi kılavuzlarını verir. Kazanç gerçek ekran kartında ölçülmedi; büyük olasılıkla küçüktür.
 - BGRA8 görüntüde son çizim, NR'nin yanıtını okumadan önce doğru kaynak durumuna alır (D3D12 doğrulamasının bulduğu eski bir uyumsuzluk). Görüntü değişmez.
+- HUD koruması geçmişini yeniden başlattığı karede (ilk kare, çözünürlük değişimi, uzun bekleme, sıfırlama) henüz yazılmamış önceki kareyi okumaz. Hafif HUD geçişi yapılamazsa koruma kapanmaz, aynı karede tam blok geçişi çalışır. Görüntü değişmez.
+- 32 bit köprü (Black Ops II gibi 32 bit DX11 oyunlar dahil) oyundan yalnız rengi alır; derinlik yapaydır. Bu yol da testlerde 2.1.13 ile aynı kılavuzları verdi.
 - Gecikme ayarları, VSync, kuyruk, FPS sınırı, kare çarpanı, modeller ve görüntü ayarları değişmedi. Mevcut ayarlar güncellemede korunur. ASD bu pakete eklenmedi.
+- **Ölçüm sınırı:** Testler işlemcide, Windows'un yazılımsal grafik işlemcisi WARP'ta ve kurulum testlerinde yapıldı. Gerçek ekran kartında FPS, kare süresi ve gecikme ölçülmedi; WARP sonuçları oyun performansı değildir.
 
 ## 2.1.13 değişiklikleri
 

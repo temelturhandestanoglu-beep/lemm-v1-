@@ -443,8 +443,10 @@ int main(int argc, char** argv)
         if (!RunSteps(c, DXGI_FORMAT_R8G8B8A8_UNORM, change, run))
             return 2;
     }
-    // Black Ops II (29 November 2026 logs): 2560x1440, DXGI format 28, the shared texture, real scene depth on every
-    // frame. The synthetic depth is never made then (B2 does not apply); B1 and B3 do.
+    // Black Ops II. The 29 November 2026 logs showed 2560x1440, DXGI format 28, the shared texture and real scene
+    // depth. The current 32-bit bridge (tools/dx9-x86: proxy_dxgi.cpp, dx9_wire.h, host.cpp, README.md) hands over
+    // colour only, so BO2 through it gets the synthetic depth. Both are run below, and the two alternating.
+    // Real depth on every frame: the synthetic depth is never made then (B2 does not apply); B1 and B3 do.
     std::vector<Step> bo2;
     add(bo2, 30, { 0, true });
     {
@@ -458,6 +460,43 @@ int main(int argc, char** argv)
             std::printf("FAIL Black Ops II: the synthetic depth was cleared although real depth came every frame\n");
             return 2;
         }
+    }
+    // Synthetic depth, as the current bridge gives BO2: 2.1.14 clears it once for the texture (B2), 2.1.13 on every
+    // frame. Then real and synthetic depth alternating in one context (10 synthetic, 10 real, 10 synthetic, 5 real,
+    // 5 synthetic): 2.1.14 clears it again only on each return to the synthetic depth. Frame generation receives
+    // 2.1.13's depth on every frame (RunSteps).
+    const bool b2 = B2_ONCE;
+    std::vector<Step> bo2s, bo2mix;
+    add(bo2s, 30, {});
+    add(bo2mix, 10, {});
+    add(bo2mix, 10, { 0, true });
+    add(bo2mix, 10, {});
+    add(bo2mix, 5, { 0, true });
+    add(bo2mix, 5, {});
+    for (const auto* seq : { &bo2s, &bo2mix })
+    {
+        Ctx c;
+        fresh(c, device, list, heap, clear, flowHeap, scd, compose, densify, root, flowRoot);
+        const int before = counters.depthClears;
+        int synthetic = 0, returns = 0;
+        bool lastReal = true;
+        for (const Step& s : *seq)
+        {
+            synthetic += !s.realDepth;
+            returns += !s.realDepth && lastReal;
+            lastReal = s.realDepth;
+        }
+        if (!RunSteps(c, DXGI_FORMAT_R8G8B8A8_UNORM, *seq, run))
+            return 2;
+        const int clears = counters.depthClears - before, expected = b2 ? returns : synthetic;
+        if (clears != expected)
+        {
+            std::printf("FAIL Black Ops II (%s): %d synthetic depth clears, expected %d\n",
+                        seq == &bo2s ? "synthetic depth" : "real and synthetic depth", clears, expected);
+            return 2;
+        }
+        std::printf("Black Ops II %s: %d frames, %d synthetic depth clears (asserted)\n",
+                    seq == &bo2s ? "synthetic depth" : "real and synthetic depth alternating", int(seq->size()), clears);
     }
     std::printf("%d frames over three formats, a format change in one context and Black Ops II: %d guide clears in all, "
                 "%d in %d steady frames; %d flow-input copies in the steady frames; %d densify\n", run.frames,
@@ -483,7 +522,8 @@ reset = '                c.depthHalf = false;' if new else ''
 code = (harness.replace('@HELPERS@', helpers).replace('@RECORD_FLOW@', record_flow)
         .replace('@RECORD_MOTION@', record_motion).replace('@BLOCK@', block).replace('@SUBMIT@', submit)
         .replace('@RESET@', reset).replace('READS_INPUT', 'true' if new else 'false')
-        .replace('READS_FN', 'FlowReadsInput()' if new else 'false'))
+        .replace('READS_FN', 'FlowReadsInput()' if new else 'false')
+        .replace('B2_ONCE', 'true' if new else 'false'))
 with tempfile.TemporaryDirectory() as td:
     exe = Path(td) / 'guides214'
     (Path(td) / 'guides214.cpp').write_text(code)

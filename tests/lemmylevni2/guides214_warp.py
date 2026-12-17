@@ -13,8 +13,9 @@ After every submitted frame the test reads back and compares on their own: the m
 vectors and the held motion, and the flags (flow valid, F5 used, scene cut). Sequences: warm-up, steady frames, real
 depth on and off, a failure after the guides and before the submission, F5 on and failing mid-frame, a resize,
 FidelityFX failing; the backbuffer format RGBA8 -> BGRA8 -> RGB10A2 -> RGBA8 in the same context (ResetSize as Frame
-calls it); and Black Ops II as its 29 November 2026 logs show it (2560x1440, DXGI format 28 R8G8B8A8_UNORM, the shared
-texture, real scene depth on every frame). Sizes 1920x1080, 2560x1440 and 3840x2160. The D3D12 debug layer validates
+calls it); and Black Ops II at 2560x1440, DXGI format 28 R8G8B8A8_UNORM: with real scene depth on every frame as its
+29 November 2026 logs show it, with the synthetic depth the current colour-only 32-bit bridge gives it, and with the
+two alternating in one context. Sizes 1920x1080, 2560x1440 and 3840x2160. The D3D12 debug layer validates
 every submission when it is available; --gbv adds GPU-based validation (WARP214_AGILITY_DIR provides the layer).
 
   python tests/lemmylevni2/guides214_warp.py [--gbv] [--sizes 1920x1080,...] [<2.1.13 PresentExperimental.h>]
@@ -632,9 +633,17 @@ int main(int argc, char** argv)
         s.format = f;
         add(formats, 10, s);
     }
-    // Black Ops II, 29 November 2026 logs: 2560x1440, DXGI format 28, the shared texture, real scene depth.
-    std::vector<Step> bo2;
+    // Black Ops II, 29 November 2026 logs: 2560x1440, DXGI format 28, the shared texture, real scene depth. The
+    // current 32-bit bridge (tools/dx9-x86) hands over colour only, so BO2 through it gets the synthetic depth: both,
+    // and the two alternating in one context.
+    std::vector<Step> bo2, bo2Synthetic, bo2Mix;
     add(bo2, 30, real);
+    add(bo2Synthetic, 30, plain);
+    add(bo2Mix, 10, plain);
+    add(bo2Mix, 10, real);
+    add(bo2Mix, 10, plain);
+    add(bo2Mix, 5, real);
+    add(bo2Mix, 5, plain);
     Totals total;
     for (auto [w, h] : sizes)
     {
@@ -646,7 +655,12 @@ int main(int argc, char** argv)
         }
         Sequence(g, "formats RGBA8>BGRA8>RGB10A2>RGBA8", w, h, DXGI_FORMAT_R8G8B8A8_UNORM, formats, total);
         if (w == 2560 && h == 1440)
+        {
             Sequence(g, "Black Ops II (RGBA8, real depth)", w, h, DXGI_FORMAT_R8G8B8A8_UNORM, bo2, total);
+            Sequence(g, "Black Ops II (RGBA8, synthetic depth)", w, h, DXGI_FORMAT_R8G8B8A8_UNORM, bo2Synthetic, total);
+            Sequence(g, "Black Ops II (RGBA8, real and synthetic depth alternating)", w, h, DXGI_FORMAT_R8G8B8A8_UNORM,
+                     bo2Mix, total);
+        }
     }
     std::printf("TOTAL guides214_warp: %u frames identical; %u with valid Optical Flow, %u F5, %u real depth, %u "
                 "never submitted; %s, %llu submissions validated, %llu warnings\n",
