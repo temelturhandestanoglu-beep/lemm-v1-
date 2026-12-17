@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.14
+# Lemmylevni 2.1.15
 
 ## Kurulum ve güncelleme
 
@@ -23,6 +23,14 @@
 - **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
 - **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
 - **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.15 değişiklikleri
+
+- **Ölçüm.** Mochizuki'nin GPU süresi her ölçüm çifti için bir kez sayılıyor. Henüz dönmemiş, geçersiz veya hiç çalışmamış bir kayıt artık önceki süreyi yeniden saydırmıyor. Günlükte kayıt, kabul edilen, geç kalan, geçersiz ve çalışmamış ölçüm sayıları ayrı yazılıyor. Yeni ağda istatistik penceresi sıfırlanıyor.
+- **D3D12 ölçümü.** NR'nin D3D12 GPU süresi günlüğe yalnız GPU'nun bitirdiği listeden giriyor. Süreklilik kararına giden değer 2.1.14 ile aynı kaldı.
+- **Görüntü koruması.** Etkin karede değişmeyen sekiz D3D12 görünümü her set için bir kez yazılıyor. Bu yalnız koruma açıkken işlemci işini azaltır.
+- Görüntü, gecikme ayarları, VSync, kuyruk, FPS sınırı, kare çarpanı, modeller ve kullanıcı ayarları değişmedi. Mevcut ayarlar güncellemede korunur.
+- **Ölçüm sınırı:** Testler işlemcide, WARP'ta ve kurulum testlerinde yapıldı. Gerçek ekran kartında FPS, kare süresi ve gecikme ölçülmedi.
 
 ## 2.1.14 değişiklikleri
 

@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   # Scope the build queue to this release. Artifacts and comparisons are isolated by run ID.
-  group: ${{ github.workflow }}-${{ github.ref }}-2.1.14
+  group: ${{ github.workflow }}-${{ github.ref }}-2.1.15
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
@@ -41,6 +41,14 @@ jobs:
           git show b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c:OptiScaler/dlssnr/amd/PresentExperimental.h \
             > "$old/OptiScaler/dlssnr/amd/PresentExperimental.h"
           python3 -B tests/lemmylevni2/guides214.py --root "$old" --expect-waste
+      - name: 2.1.15 P0 Vulkan timing pairs counted once (2.1.14 red), D3D12 GPU samples only from finished lists
+        run: |
+          set -euo pipefail
+          python3 -B tests/lemmylevni2/timing215.py
+          python3 -B tests/lemmylevni2/timing215.py --ref 5c1e4b990385f1450f6375293057fc6d44e22ce3 --expect-red
+          python3 -B tests/lemmylevni2/gputime215.py --ref 5c1e4b990385f1450f6375293057fc6d44e22ce3
+          python3 -B tests/lemmylevni2/motion_share215.py
+          python3 -B tools/ab215.py --self-test
       - name: 2.1.13 bridge, XeFG, frame intervals, cache, retirement and image history
         run: |
           set -euo pipefail
@@ -214,6 +222,16 @@ jobs:
           path: ${{ runner.temp }}/open-runtimes/
           # The owner's publish workflow reuses this artifact: keep it as long as the build artifact.
           retention-days: 30
+      # 2.1.15 P2 (test code, not in any package): what this machine's Vulkan driver reports for sharing the motion
+      # texture with D3D12. A runner without a GPU says so; the point is that the probe builds and decides.
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: ${{ !cancelled() }}
+      - name: 2.1.15 P2 hareket dokusu paylasimi, surucu yoklamasi (urunde yok)
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          cl /nologo /std:c++20 /EHsc /MT /utf-8 /I"%VULKAN_SDK%\Include" /Itests tests\motion_share215_probe.cpp /Fe:"%RUNNER_TEMP%\probe215.exe" /Fo:"%RUNNER_TEMP%\\" || exit /b 1
+          "%RUNNER_TEMP%\probe215.exe"
 
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
@@ -298,7 +316,7 @@ jobs:
   hareket:
     # Lemmylevni 2.1.3: the product F5 engine on WARP (a runtime smoke test; F5's sources are pinned by testler).
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -366,6 +384,9 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\guard_changes214.cpp /Fe:"%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
           "%RUNNER_TEMP%\gc214\gc214.exe" || exit /b 1
           "%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
+      - name: 2.1.15 koruma P1-C gorunum yeniden kullanimi ve P1-A test varyanti, 2.1.14 ile bit bit (WARP, debug layer)
+        if: ${{ !cancelled() }}
+        run: python -X utf8 -I -B tests/lemmylevni2/guard215.py
 
   # Lemmylevni 2.1.3: the scene colour options of the image guard (adaptive black, highlights and colour) against
   # the earlier guards and an independent scene, and the routes that may use them. Formerly hud213.yml scene-sdr.
@@ -534,7 +555,7 @@ jobs:
           (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.14-lemmylevni -Name Lemmylevni-2.1.14
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.15-lemmylevni -Name Lemmylevni-2.1.15
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: >-
@@ -542,7 +563,7 @@ jobs:
           (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only')
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.14.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.15.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
@@ -550,7 +571,7 @@ jobs:
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.14.zip
+            dist/Lemmylevni-2.1.15.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -569,14 +590,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      # 2.1.14 candidate: the published 2.1.13 full installer (its models, verified by SHA-256) is both the model source
+      # 2.1.15 candidate: the published 2.1.14 full installer (its models, verified by SHA-256) is both the model source
       # and the installation the upgrade test starts from.
-      ONCEKI_ETIKET: lemmylevni-2.1.13
-      ONCEKI_ZIP: Lemmylevni-2.1.13-Tam-Kurulum.zip
-      ONCEKI_SHA: e0b362ece26ad5b1fcb6e5fefb86c8174cb6341285f2b0e7ab5d2c6124483448
-      ONCEKI_SURUM: 2.1.13-lemmylevni
-      YENI_SURUM: 2.1.14-lemmylevni
-      AD: Lemmylevni-2.1.14
+      ONCEKI_ETIKET: lemmylevni-2.1.14
+      ONCEKI_ZIP: Lemmylevni-2.1.14-Tam-Kurulum.zip
+      ONCEKI_SHA: 431bddc69c6a01097beed870a3718eb405c0fad4b15fa9d7b8c10380cbaea76f
+      ONCEKI_SURUM: 2.1.14-lemmylevni
+      YENI_SURUM: 2.1.15-lemmylevni
+      AD: Lemmylevni-2.1.15
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -602,15 +623,17 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.1.13 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.14 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.1.13 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.13'ten yukseltme dahil
+          { printf '## Tam paket: 2.1.14 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          # 2.1.15: each version-specific check rejects a deliberately broken copy of this package.
+          python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.14'ten yukseltme dahil
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
@@ -623,5 +646,5 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/out"
           python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
-          # 2.1.14: every entry's CRC, SHA256SUMS.txt against every file, the two models (identical to the 2.1.13 package).
+          # 2.1.14: every entry's CRC, SHA256SUMS.txt against every file, the two models (identical to the previous package).
           python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/onceki.zip" | tee -a "$GITHUB_STEP_SUMMARY"
