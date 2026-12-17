@@ -246,10 +246,11 @@ void ID3D12GraphicsCommandList::Dispatch(UINT, UINT, UINT)
     Ctx& c = *current;
     if (pso == c.pipeline.Get())
     {
-        // PresentCompose into flowInput: RGBA8 stores the codes it loads, other formats are converted.
+        // PresentCompose into flowInput: an 8-bit frame's codes are kept (BGRA8 in RGBA order: a view of either loads
+        // the same colour, tests/present214_warp.cpp), RGB10A2 is rounded to 8 bits.
         Expect(c.input->state == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, "compose read input outside NPSR");
         Expect(c.flowInput->state == D3D12_RESOURCE_STATE_UNORDERED_ACCESS, "compose wrote flowInput outside UAV");
-        c.flowInput->content = c.format == DXGI_FORMAT_R8G8B8A8_UNORM ? c.input->content : "rgba8(" + c.input->content + ")";
+        c.flowInput->content = c.format != DXGI_FORMAT_R10G10B10A2_UNORM ? c.input->content : "rgba8(" + c.input->content + ")";
         counters.composeDispatches++;
     }
     else if (pso == c.flowDensify.Get())
@@ -272,7 +273,7 @@ static int OptiFfxOpticalflowContextDispatch(FfxOpticalflowContext*, const FfxOp
     ID3D12Resource* colour = d->color.resource;
     Expect(d->color.state == FFX_API_RESOURCE_STATE_COMPUTE_READ && colour->state == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
            "FidelityFX colour outside NON_PIXEL_SHADER_RESOURCE");
-    const std::string expected = c.format == DXGI_FORMAT_R8G8B8A8_UNORM ? c.input->content : "rgba8(" + c.input->content + ")";
+    const std::string expected = c.format != DXGI_FORMAT_R10G10B10A2_UNORM ? c.input->content : "rgba8(" + c.input->content + ")";
     Expect(colour->content == expected, "FidelityFX read " + colour->content + ", expected " + expected);
     Expect(c.flowSparse->state == D3D12_RESOURCE_STATE_COMMON && c.flowScd->state == D3D12_RESOURCE_STATE_COMMON,
            "FidelityFX outputs outside COMMON");
@@ -336,12 +337,12 @@ static bool RunSteps(Ctx& c, DXGI_FORMAT first, const std::vector<Step>& steps, 
         // B3, on every frame (submitted or not): one PresentCompose copy into flowInput per Optical Flow run, none
         // for an R8G8B8A8_UNORM frame (2.1.14), and then no flowInput at all.
         const int runs = flowReady - readyBefore, copies = counters.composeDispatches - before.composeDispatches;
-        const int expected = READS_INPUT && format == DXGI_FORMAT_R8G8B8A8_UNORM ? 0 : runs;
+        const bool direct = READS_INPUT && format != DXGI_FORMAT_R10G10B10A2_UNORM;   // 2.1.14: 8-bit frames
+        const int expected = direct ? 0 : runs;
         Expect(copies == expected, "frame " + std::to_string(s.frame) + " (format " + std::to_string(int(format)) + "): " +
                std::to_string(copies) + " flowInput copies, expected " + std::to_string(expected));
-        Expect(!(READS_INPUT && format == DXGI_FORMAT_R8G8B8A8_UNORM && c.flowInput), "flowInput made for an RGBA8 frame");
-        Expect(!(c.flowCreated && !(READS_INPUT && format == DXGI_FORMAT_R8G8B8A8_UNORM) && !c.flowInput),
-               "no flowInput for a frame that needs the conversion");
+        Expect(!(direct && c.flowInput), "flowInput made for an 8-bit frame");
+        Expect(!(c.flowCreated && !direct && !c.flowInput), "no flowInput for a frame that needs the conversion");
         flowRuns[FormatIndex(format)] += runs;
         flowCopies[FormatIndex(format)] += copies;
         if (!fail.empty())
@@ -354,7 +355,7 @@ static bool RunSteps(Ctx& c, DXGI_FORMAT first, const std::vector<Step>& steps, 
         ++run.frames;
         // What frame generation and the runtime read this frame.
         const std::string motion = r.usedF5 ? (r.flowValid ? "f5(" + back.content + ")" : "zero")
-                                   : r.flowValid ? "densify(flow(" + std::string(format == DXGI_FORMAT_R8G8B8A8_UNORM ? "" : "rgba8(") + back.content + (format == DXGI_FORMAT_R8G8B8A8_UNORM ? "" : ")") + "))"
+                                   : r.flowValid ? "densify(flow(" + std::string(format != DXGI_FORMAT_R10G10B10A2_UNORM ? "" : "rgba8(") + back.content + (format != DXGI_FORMAT_R10G10B10A2_UNORM ? "" : ")") + "))"
                                                  : "zero";
         Expect(c.motion->content == motion, "frame " + std::to_string(s.frame) + ": motion " + c.motion->content + ", expected " + motion);
         const std::string depth = s.realDepth ? real.content : "half";
@@ -469,7 +470,7 @@ int main(int argc, char** argv)
     const bool waste = run.steadyClears > 0;
     if (argc > 1) return waste ? 0 : 1;   // --expect-waste: the 2.1.13 header
     if (waste) { std::printf("FAIL steady frames still clear guides that densify or the last clear already wrote\n"); return 1; }
-    if (flowCopies[0] != 0 || flowCopies[1] != flowRuns[1] || flowCopies[2] != flowRuns[2])
+    if (flowCopies[0] != 0 || flowCopies[1] != 0 || flowCopies[2] != flowRuns[2])
     {
         std::printf("FAIL flowInput copies per format\n");
         return 1;

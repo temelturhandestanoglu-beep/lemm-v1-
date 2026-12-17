@@ -7,6 +7,11 @@
 //     `output` plus CopyResource(back, output) equals CopyTextureRegion(back, result, frame box), also when the result
 //     texture is larger than the frame, and equals the source bytes. This covers every 8-bit and 10-bit code in every
 //     channel, and all four 2-bit alpha codes.
+//  3. B3 (Optical Flow reads the frame itself): for R8G8B8A8_UNORM and B8G8R8A8_UNORM frames, a view of the frame in its
+//     own format (as FidelityFX's RegisterResourceDX12 makes it) loads exactly the float4 that a view of flowInput (the
+//     PresentCompose copy RecordFlow made before) loads, for every 8-bit code in every channel; flowInput holds the
+//     frame's codes in RGBA order. For R10G10B10A2_UNORM the copy rounds to 8 bits and the loads differ (the control
+//     that the probe sees a difference), which is why those frames are still converted.
 // Exit code 0 only if every case is equal; the first difference is printed with its position and both values.
 #include <windows.h>
 #include <d3d12.h>
@@ -440,16 +445,159 @@ static int Compose(Gpu& g)
     return failures;
 }
 
+// The float4 a shader loads through two views, compared bit for bit for every texel: o[0] counts the texels that
+// differ, o[1] keeps the first one's index.
+static const char kLoadProbe[] = R"(Texture2D<float4> a:register(t0); Texture2D<float4> b:register(t1);
+RWStructuredBuffer<uint> o:register(u0); cbuffer C:register(b0){uint w,h;}
+[numthreads(8,8,1)] void main(uint3 p:SV_DispatchThreadID){ if(p.x>=w||p.y>=h) return;
+ if(any(asuint(a.Load(int3(p.xy,0)))!=asuint(b.Load(int3(p.xy,0))))){uint n; InterlockedAdd(o[0],1u,n);
+  if(n==0) o[1]=p.y*w+p.x;}})";
+
+static int FlowColour(Gpu& g)
+{
+    // RecordFlow's conversion: t0 the frame in its own format, u0 flowInput (R8G8B8A8_UNORM).
+    D3D12_DESCRIPTOR_RANGE ranges[2] {};
+    ranges[0] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 };
+    ranges[1] = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, 1 };
+    auto root = g.Root(ranges, 2, 2);
+    auto compose = g.Program(LemmyPresentSource::PresentCompose, root.Get(), "Final-image compose");
+    D3D12_DESCRIPTOR_RANGE probeRanges[2] {};
+    probeRanges[0] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 2, 0, 0, 0 };
+    probeRanges[1] = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, 2 };
+    auto probeRoot = g.Root(probeRanges, 2, 2);
+    auto probe = g.Program(kLoadProbe, probeRoot.Get(), "load probe");
+    struct Case
+    {
+        DXGI_FORMAT format;
+        UINT w, h;
+        const char* name;
+        bool equal; // expected: the two loads are the same
+    };
+    const Case cases[] = { { DXGI_FORMAT_B8G8R8A8_UNORM, 256, 257, "BGRA8 every code", true },
+                           { DXGI_FORMAT_B8G8R8A8_UNORM, 2560, 1440, "BGRA8 1440p", true },
+                           { DXGI_FORMAT_R8G8B8A8_UNORM, 256, 257, "RGBA8 every code", true },
+                           { DXGI_FORMAT_R10G10B10A2_UNORM, 1024, 67, "RGB10A2 (control: rounded)", false } };
+    std::mt19937 rng(3214);
+    int failures = 0;
+    for (const auto& c : cases)
+    {
+        std::vector<uint8_t> source(size_t(c.w) * c.h * 4);
+        for (size_t i = 0; i < size_t(c.w) * c.h; ++i)
+        {
+            uint32_t v;
+            if (c.format == DXGI_FORMAT_R10G10B10A2_UNORM)
+                v = uint32_t(i & 1023) | uint32_t((i * 7 + 3) & 1023) << 10 | uint32_t((i * 13 + 5) & 1023) << 20 |
+                    uint32_t((i / 1024 + i) & 3) << 30;
+            else if (c.w == 256)
+                v = uint32_t(i & 255) | uint32_t((i * 7 + 3) & 255) << 8 | uint32_t((i * 13 + 5) & 255) << 16 |
+                    uint32_t((i * 29 + 11) & 255) << 24;
+            else
+                v = uint32_t(rng());
+            std::memcpy(&source[i * 4], &v, 4);
+        }
+        auto input = g.Texture(c.w, c.h, c.format, D3D12_RESOURCE_FLAG_NONE);
+        auto flowInput = g.Texture(c.w, c.h, DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+        ComPtr<ID3D12Resource> counter; // zeroed, as committed resources are
+        {
+            D3D12_HEAP_PROPERTIES hp { D3D12_HEAP_TYPE_DEFAULT };
+            D3D12_RESOURCE_DESC rd {};
+            rd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+            rd.Width = 16;
+            rd.Height = rd.DepthOrArraySize = rd.MipLevels = 1;
+            rd.SampleDesc.Count = 1;
+            rd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+            rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+            Check(g.device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                                    IID_PPV_ARGS(&counter)),
+                  "counter");
+        }
+        g.Upload(input.Get(), source, 4);
+        // 2.1.13 for every frame, 2.1.14 for RGB10A2: PresentCompose(input) into flowInput.
+        g.Srv(0, input.Get(), c.format);
+        g.Uav(1, flowInput.Get(), DXGI_FORMAT_R8G8B8A8_UNORM);
+        ID3D12DescriptorHeap* heaps[] = { g.heap.Get() };
+        g.cmd->SetDescriptorHeaps(1, heaps);
+        g.cmd->SetComputeRootSignature(root.Get());
+        g.cmd->SetPipelineState(compose.Get());
+        g.cmd->SetComputeRootDescriptorTable(0, g.GpuHandle(0));
+        const UINT dims[] = { c.w, c.h };
+        g.cmd->SetComputeRoot32BitConstants(1, 2, dims, 0);
+        g.Barrier(input.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        g.Barrier(flowInput.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        g.cmd->Dispatch((c.w + 7) / 8, (c.h + 7) / 8, 1);
+        g.Barrier(flowInput.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        // What Optical Flow loads: the frame through a view of its own format (2.1.14), flowInput's (2.1.13).
+        g.Srv(2, input.Get(), c.format);
+        g.Srv(3, flowInput.Get(), DXGI_FORMAT_R8G8B8A8_UNORM);
+        D3D12_UNORDERED_ACCESS_VIEW_DESC uv {};
+        uv.Format = DXGI_FORMAT_UNKNOWN;
+        uv.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+        uv.Buffer.NumElements = 4;
+        uv.Buffer.StructureByteStride = 4;
+        g.device->CreateUnorderedAccessView(counter.Get(), nullptr, &uv, g.Cpu(4));
+        g.Barrier(counter.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        g.cmd->SetComputeRootSignature(probeRoot.Get());
+        g.cmd->SetPipelineState(probe.Get());
+        g.cmd->SetComputeRootDescriptorTable(0, g.GpuHandle(2));
+        g.cmd->SetComputeRoot32BitConstants(1, 2, dims, 0);
+        g.cmd->Dispatch((c.w + 7) / 8, (c.h + 7) / 8, 1);
+        g.Barrier(counter.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
+        g.Barrier(input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+        g.Barrier(flowInput.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+        auto readback = g.Buffer(16, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
+        g.Barrier(counter.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        g.cmd->CopyBufferRegion(readback.Get(), 0, counter.Get(), 0, 16);
+        g.Barrier(counter.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
+        g.Run();
+        uint32_t found[4] = {};
+        void* map = nullptr;
+        Check(readback->Map(0, nullptr, &map), "map counter");
+        std::memcpy(found, map, 16);
+        const D3D12_RANGE none { 0, 0 };
+        readback->Unmap(0, &none);
+        // flowInput's bytes: the frame's codes in RGBA order (8-bit frames).
+        bool ok = true;
+        if (c.format != DXGI_FORMAT_R10G10B10A2_UNORM)
+        {
+            auto expected = source;
+            if (c.format == DXGI_FORMAT_B8G8R8A8_UNORM)
+                for (size_t i = 0; i < expected.size(); i += 4)
+                    std::swap(expected[i], expected[i + 2]);
+            char what[96];
+            std::snprintf(what, sizeof what, "flowInput %s holds the frame's codes", c.name);
+            ok = Same(what, g.Read(flowInput.Get(), 4), expected, c.w, 4);
+        }
+        if (c.equal && found[0])
+        {
+            std::printf("FAIL flow colour %s: %u texels load differently, the first at x=%u y=%u\n", c.name, found[0],
+                        found[1] % c.w, found[1] / c.w);
+            ok = false;
+        }
+        if (!c.equal && !found[0])
+        {
+            std::printf("FAIL flow colour %s: the control shows no difference; the probe does not work\n", c.name);
+            ok = false;
+        }
+        if (ok)
+            std::printf("PASS flow colour %s %ux%u: %s\n", c.name, c.w, c.h,
+                        c.equal ? "the frame's own view loads exactly what flowInput's loads"
+                                : "the 8-bit copy differs, as expected (still converted)");
+        failures += !ok;
+    }
+    return failures;
+}
+
 int main()
 {
     Gpu g;
     g.Init();
-    const int failures = Densify(g) + Compose(g);
+    const int failures = Densify(g) + Compose(g) + FlowColour(g);
     if (failures)
     {
         std::printf("FAIL present214_warp: %d failing groups\n", failures);
         return 1;
     }
-    std::printf("PASS present214_warp: densify overwrites all motion; compose equals a copy for RGBA8 and RGB10A2\n");
+    std::printf("PASS present214_warp: densify overwrites all motion; compose equals a copy for RGBA8 and RGB10A2; "
+                "Optical Flow loads the same colour from an 8-bit frame as from its copy\n");
     return 0;
 }

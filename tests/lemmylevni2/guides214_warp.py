@@ -6,7 +6,7 @@ the guide block (synthetic depth or the real depth copy, then RecordMotion), Rec
 its densify program, CreateGuideViews, ClearGuide, ReadSceneCut/QueueSceneCut, F5Ready, ResetSize and the code after
 ExecuteCommandLists. Each version gets its own list, run on the same WARP queue in turn. FidelityFX Optical Flow is
 replaced by a small compute pass that derives vectors and a scene-change score from the colour it is given, through a
-view of that texture's own format as FidelityFX makes it (so it sees what B3 changed), and binds its own descriptor
+view of that texture's own format as FidelityFX makes it (so it sees what B3 changed: 8-bit frames read in place, RGB10A2 converted), and binds its own descriptor
 heap as FidelityFX does. F5 is a stand-in that writes motion through its own heap on valid frames.
 
 After every submitted frame the test reads back and compares on their own: the motion and depth guides, the flow
@@ -429,7 +429,9 @@ static std::vector<float> DepthPixels(UINT i, UINT w, UINT h)
     return d;
 }
 
-static void Compare(Warp214::Gpu& g, const Probe& a, const Probe& b, const std::string& where)
+// The flow vectors only on a frame Optical Flow wrote them, the held motion only on a frame densify wrote it (every
+// texel each time); before their first write both textures hold whatever the allocation held, which nothing reads.
+static void Compare(Warp214::Gpu& g, const Probe& a, const Probe& b, const std::string& where, bool vectors, bool held)
 {
     auto same = [&](const char* what, const Warp214::Readback& x, const Warp214::Readback& y)
     {
@@ -441,11 +443,10 @@ static void Compare(Warp214::Gpu& g, const Probe& a, const Probe& b, const std::
     same("depth guide (R32_FLOAT)", a.depth, b.depth);
     if (a.flow != b.flow)
         Warp214::Fail(where + ": only one version has the Optical Flow textures");
-    if (a.flow)
-    {
+    if (a.flow && vectors)
         same("flow vectors (what Optical Flow made of the colour it read)", a.sparse, b.sparse);
+    if (a.flow && held)
         same("held motion", a.held, b.held);
-    }
 }
 
 struct Totals
@@ -530,19 +531,20 @@ static void Sequence(Warp214::Gpu& g, const char* name, UINT w, UINT h, DXGI_FOR
         if (ra.flowValid != rb.flowValid || ra.usedF5 != rb.usedF5 || ra.sceneCut != rb.sceneCut)
             Warp214::Fail(where + ": flags differ (flow valid, F5, scene cut)");
         // B3, asserted on every frame: 2.1.13 converts the colour into flowInput whenever Optical Flow runs; 2.1.14 only
-        // for BGRA8 and RGB10A2, and an R8G8B8A8_UNORM context never makes flowInput at all.
+        // for RGB10A2, and an 8-bit (RGBA8 or BGRA8) context never makes flowInput at all.
         const UINT attempts = a.flowAttempts - attemptsA;
         if (b.flowAttempts - attemptsB != attempts)
             Warp214::Fail(where + ": Optical Flow ran a different number of times");
         const UINT oldCopies = a.flowInputCopies - copiesA, newCopies = b.flowInputCopies - copiesB;
-        const UINT expected = format == DXGI_FORMAT_R8G8B8A8_UNORM ? 0u : attempts;
+        const bool direct = format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM;
+        const UINT expected = direct ? 0u : attempts;
         if (oldCopies != attempts)
             Warp214::Fail(where + ": 2.1.13 made " + std::to_string(oldCopies) + " flowInput copies for " +
                           std::to_string(attempts) + " Optical Flow runs");
         if (newCopies != expected)
             Warp214::Fail(where + ": 2.1.14 made " + std::to_string(newCopies) + " flowInput copies, expected " +
                           std::to_string(expected) + " for " + FormatName(format));
-        if (b.flowCreated && (format == DXGI_FORMAT_R8G8B8A8_UNORM) == bool(b.flowInput))
+        if (b.flowCreated && direct == bool(b.flowInput))
             Warp214::Fail(where + ": 2.1.14 flowInput exists for the wrong format");
         if (a.flowCreated && !a.flowInput)
             Warp214::Fail(where + ": 2.1.13 lost flowInput");
@@ -555,7 +557,7 @@ static void Sequence(Warp214::Gpu& g, const char* name, UINT w, UINT h, DXGI_FOR
             ++t.unsubmitted;
             continue;
         }
-        Compare(g, pa, pb, where);
+        Compare(g, pa, pb, where, attempts > 0 && !s.ffxFails, ra.flowValid && !ra.usedF5);
         ++t.frames;
         t.flowFrames += ra.flowValid && !ra.usedF5;
         t.f5Frames += ra.usedF5;

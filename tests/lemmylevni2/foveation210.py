@@ -10,7 +10,12 @@ assert 'mochizuki->HoldPresentGrid(' in present, '2.1.9 switches the working ext
 assert 'MochizukiNrHoldPresentGrid' in backend and 'MochizukiNrHoldPresentGrid' in runtime
 assert 's->EnsureFrameNetwork(key, g, colour, why)' in runtime
 assert present.index('mochizuki->HoldPresentGrid(') < present.index('const bool gridChanged') < present.index('foveation->Warp(')
-assert 'if (modified)\n            Compose(back, backState, result, !foveated && result == runtimeAnswer);' in present
+assert ('if (modified)\n            Compose(back, backState, result, !foveated && result == runtimeAnswer, resultState);'
+        in present)
+# 2.1.14: the result's state for the BGRA8 draw: NON_PIXEL_SHADER_RESOURCE unless the image guard replaced it.
+assert present.count('D3D12_RESOURCE_STATES resultState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;') == 1
+assert ('if (result != nrAnswer)\n                    resultState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |\n'
+        '                                  D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;') in present
 # 2.1.14: a foveated frame's unwarped answer is never copied as the runtime's own (ComposeCopies).
 assert present.index('ID3D12Resource* const runtimeAnswer = result;') < present.index('result = foveation->Unwarp(')
 

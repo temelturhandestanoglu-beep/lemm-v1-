@@ -86,6 +86,7 @@ struct @NAME@
     ComPtr<ID3D12Resource> output;
     UINT width = 0, height = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    bool wrap = true; // 2.1.13 only: the read state around its BGRA8 draw (see source())
     @NAME@(Warp214::Gpu& g, ID3D12Device* d) : device(d), queue(g.queue)
     {
         Check(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)));
@@ -104,7 +105,8 @@ struct @NAME@
         if (format != DXGI_FORMAT_B8G8R8A8_UNORM)
             output = Texture(format, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
     }
-    void Call(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, ID3D12Resource* result, bool runtimeAnswer)
+    void Call(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, ID3D12Resource* result, bool runtimeAnswer,
+              D3D12_RESOURCE_STATES resultState)
     {
         @CALL@
     }
@@ -127,7 +129,8 @@ struct Kind
     const char* name;
     DXGI_FORMAT format; // of the answer; UNKNOWN: the frame's
     int extraW, extraH;
-    bool runtime;       // the runtime's own answer in NON_PIXEL_SHADER_RESOURCE
+    bool runtime;       // the runtime's own answer (Compose's runtimeAnswer)
+    bool both;          // rests in NON_PIXEL|PIXEL_SHADER_RESOURCE (the image guard's output), else NON_PIXEL only
 };
 
 static UINT g_copies = 0, g_shader = 0, g_draw = 0, g_cases = 0, g_asserts = 0;
@@ -137,9 +140,9 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
 {
     const DXGI_FORMAT af = k.format == DXGI_FORMAT_UNKNOWN ? frame : k.format;
     const UINT aw = w + k.extraW, ah = h + k.extraH;
-    const auto answerState = k.runtime ? D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
-                                       : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |
-                                             D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    const auto answerState = k.both ? D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |
+                                          D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE
+                                    : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     char label[200];
     std::snprintf(label, sizeof label, "%ux%u frame %d answer %s (%d, %ux%u) back state 0x%x", w, h, int(frame), k.name,
                   int(af), aw, ah, unsigned(backState));
@@ -182,9 +185,9 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
             Warp214::Check(alloc->Reset(), "allocator");
             Warp214::Check(c->Reset(alloc, nullptr), "list");
             if (v)
-                b.Call(back, backState, answer.Get(), flag);
+                b.Call(back, backState, answer.Get(), flag, answerState);
             else
-                a.Call(back, backState, answer.Get(), flag);
+                a.Call(back, backState, answer.Get(), flag, answerState);
             Assert(g, c, answer.Get(), answerState, std::string(label) + ": the answer after the compose");
             Assert(g, c, back, backState, std::string(label) + ": the backbuffer after the compose");
             if (frame != DXGI_FORMAT_B8G8R8A8_UNORM)
@@ -223,6 +226,50 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
     ++g_cases;
 }
 
+// RED/GREEN for the BGRA8 draw's state, under GPU-based validation: 2.1.13 reads the runtime's answer, resting in
+// NON_PIXEL_SHADER_RESOURCE, in a pixel shader (an error); 2.1.14 gives it the pixel read state for the draw (none).
+static void RedGreen(Warp214::Gpu& g)
+{
+    const UINT w = 64, h = 32;
+    const auto npsr = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    int errors[2] = {};
+    for (int v = 0; v < 2; ++v)
+    {
+        auto answer = g.Texture(w, h, DXGI_FORMAT_B8G8R8A8_UNORM, D3D12_RESOURCE_FLAG_NONE, npsr);
+        auto back = g.Texture(w, h, DXGI_FORMAT_B8G8R8A8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET);
+        Ctx213 a(g, g.device.Get());
+        Ctx214 b(g, g.device.Get());
+        a.wrap = false;
+        a.Size(w, h, DXGI_FORMAT_B8G8R8A8_UNORM);
+        b.Size(w, h, DXGI_FORMAT_B8G8R8A8_UNORM);
+        auto* c = v ? b.cmd.Get() : a.cmd.Get();
+        auto* alloc = v ? b.allocator.Get() : a.allocator.Get();
+        Warp214::Check(alloc->Reset(), "allocator");
+        Warp214::Check(c->Reset(alloc, nullptr), "list");
+        if (v)
+            b.Call(back.Get(), D3D12_RESOURCE_STATE_COMMON, answer.Get(), true, npsr);
+        else
+            a.Call(back.Get(), D3D12_RESOURCE_STATE_COMMON, answer.Get(), true, npsr);
+        Warp214::Check(c->Close(), "Close");
+        ID3D12CommandList* lists[] = { c };
+        g.queue->ExecuteCommandLists(1, lists);
+        g.Wait();
+        // One more submission: GPU-based validation reports when it reads its records back.
+        Warp214::Check(g.cmd->Close(), "Close");
+        ID3D12CommandList* more[] = { g.cmd.Get() };
+        g.queue->ExecuteCommandLists(1, more);
+        g.Wait();
+        Warp214::Check(g.allocator->Reset(), "allocator");
+        Warp214::Check(g.cmd->Reset(g.allocator.Get(), nullptr), "list");
+        errors[v] = g.Messages("Incompatible resource state") ? 1 : 0;
+    }
+    if (!errors[0])
+        Warp214::Fail("RedGreen: 2.1.13's BGRA8 draw was expected to read NON_PIXEL_SHADER_RESOURCE in a pixel shader");
+    if (errors[1])
+        Warp214::Fail("RedGreen: 2.1.14's BGRA8 draw still reads a texture outside PIXEL_SHADER_RESOURCE");
+    std::printf("PASS RED/GREEN BGRA8 draw state: 2.1.13 reported by GPU-based validation, 2.1.14 clean\n");
+}
+
 int main(int argc, char** argv)
 {
     const bool gbv = !(argc > 1 && !std::strcmp(argv[1], "--no-gbv"));
@@ -231,11 +278,14 @@ int main(int argc, char** argv)
     std::printf("compose214: %s\n", g.Mode());
     std::mt19937 rng(214);
     const Kind kinds[] = {
-        { "runtime answer", DXGI_FORMAT_UNKNOWN, 0, 0, true },
-        { "larger runtime answer", DXGI_FORMAT_UNKNOWN, 32, 16, true },
-        { "runtime answer of another format", DXGI_FORMAT_R8G8B8A8_UNORM, 0, 0, true },
-        { "guard/stabilizer RGBA16F", DXGI_FORMAT_R16G16B16A16_FLOAT, 0, 0, false },
+        { "runtime answer", DXGI_FORMAT_UNKNOWN, 0, 0, true, false },
+        { "larger runtime answer", DXGI_FORMAT_UNKNOWN, 32, 16, true, false },
+        { "runtime answer of another format", DXGI_FORMAT_R8G8B8A8_UNORM, 0, 0, true, false },
+        { "stabilizer/foveation RGBA16F", DXGI_FORMAT_R16G16B16A16_FLOAT, 0, 0, false, false },
+        { "image guard RGBA16F", DXGI_FORMAT_R16G16B16A16_FLOAT, 0, 0, false, true },
     };
+    if (g.gpuBased)
+        RedGreen(g);
     const std::pair<UINT, UINT> sizes[] = { { 1283, 721 }, { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 } };
     for (auto [w, h] : sizes)
         for (DXGI_FORMAT frame : { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM })
@@ -267,8 +317,18 @@ int main(int argc, char** argv)
 
 def source(old, new):
     out = PRELUDE.replace('@CHECK@', new['CHECK']).replace('@TRANSITION@', new['TRANSITION'])
-    for name, p, call in (('Ctx213', old, 'Compose(back, backState, result); (void) runtimeAnswer;'),
-                          ('Ctx214', new, 'Compose(back, backState, result, runtimeAnswer);')):
+    # 2.1.13's BGRA8 draw reads a NON_PIXEL_SHADER_RESOURCE texture in a pixel shader (RedGreen shows the error). For the
+    # image comparison its call gets the read state around it here; the compose itself is the header's.
+    ref = ('(void) runtimeAnswer;\n'
+           '        constexpr auto both = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | '
+           'D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;\n'
+           '        const bool lift = wrap && format == DXGI_FORMAT_B8G8R8A8_UNORM && '
+           '!(resultState & D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);\n'
+           '        if (lift) Transition(cmd.Get(), result, resultState, both);\n'
+           '        Compose(back, backState, result);\n'
+           '        if (lift) Transition(cmd.Get(), result, both, resultState);')
+    for name, p, call in (('Ctx213', old, ref),
+                          ('Ctx214', new, '(void) wrap; Compose(back, backState, result, runtimeAnswer, resultState);')):
         ctx = CONTEXT.replace('@NAME@', name).replace('@CALL@', call)
         for key in ('CTOR', 'TEXTURE', 'COMPOSE'):
             ctx = ctx.replace('@' + key + '@', p[key])

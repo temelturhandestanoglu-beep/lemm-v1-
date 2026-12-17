@@ -460,10 +460,15 @@ struct Context
         cmd->ClearUnorderedAccessViewFloat(gpu, cpu, r, values, 0, nullptr);
         Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     }
-    // 2.1.14: Optical Flow reads an R8G8B8A8_UNORM frame itself. For that format the compose shader that filled
-    // flowInput stored the codes it loaded (tests/present214_warp.cpp checks every code), and FidelityFX makes the same
-    // R8G8B8A8_UNORM shader resource view of either texture. BGRA8 and RGB10A2 frames are still converted.
-    bool FlowReadsInput() const { return format == DXGI_FORMAT_R8G8B8A8_UNORM; }
+    // 2.1.14: Optical Flow reads an 8-bit frame itself. The compose shader that filled flowInput (R8G8B8A8_UNORM) stored
+    // every channel's code as it loaded it (tests/present214_warp.cpp checks every code), and FidelityFX's D3D12 backend
+    // (SDK v2, RegisterResourceDX12) views a colour in its own format: an R8G8B8A8_UNORM or B8G8R8A8_UNORM view of
+    // `input` decodes the same channel codes into the same rgb its prepare-luma pass reads. RGB10A2 frames are still
+    // converted: the 8-bit copy rounds their 10-bit codes, which Optical Flow would otherwise see.
+    bool FlowReadsInput() const
+    {
+        return format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM;
+    }
     void CreateFlowViews()
     {
         FlowView(0, input.Get(), format, false);
@@ -502,7 +507,7 @@ struct Context
                 throw std::runtime_error("FidelityFX Optical Flow resources failed");
             auto v = shared.opticalFlowVector.resourceDescription;
             auto s = shared.opticalFlowSCD.resourceDescription;
-            // Not made for an R8G8B8A8_UNORM frame (FlowReadsInput); its slot then holds a null view. A new format
+            // Not made for an 8-bit frame (FlowReadsInput); its slot then holds a null view. A new format
             // remakes the flow resources (ResetSize).
             if (!FlowReadsInput())
                 flowInput = Texture(DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
@@ -686,8 +691,8 @@ struct Context
                                           flowScdClear->GetCPUDescriptorHandleForHeapStart(), flowScd.Get(), zero, 0,
                                           nullptr);
         Transition(cmd.Get(), flowScd.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
-        // An R8G8B8A8_UNORM frame goes in as it is: `input`, read-only and already in NON_PIXEL_SHADER_RESOURCE since
-        // Frame copied the backbuffer into it. Other formats are converted into flowInput as before.
+        // An 8-bit frame goes in as it is (FlowReadsInput): `input`, read-only and already in NON_PIXEL_SHADER_RESOURCE
+        // since Frame copied the backbuffer into it. RGB10A2 is converted into flowInput as before.
         const bool direct = FlowReadsInput();
         ID3D12Resource* colour = direct ? input.Get() : flowInput.Get();
         if (!direct)
@@ -1177,6 +1182,9 @@ struct Context
             stabilizer->Invalidate();
         stableLast = modified;
         bool sampling = false;
+        // 2.1.14: the state Compose finds the result in. The image guard's output rests in both shader-read states;
+        // what comes before it (the runtime's answer, the stabilizer's, the foveated unwarp) in NON_PIXEL_SHADER_RESOURCE.
+        D3D12_RESOURCE_STATES resultState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
         if (modified)
         {
             const auto& cfg = *Config::Instance();
@@ -1218,6 +1226,9 @@ struct Context
             {
                 result = koruma->Record(cmd.Get(), input.Get(), result, width, height, guard, f.reset,
                                         format == DXGI_FORMAT_R10G10B10A2_UNORM);
+                if (result != nrAnswer)
+                    resultState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |
+                                  D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
                 // 2.1.14: the light HUD pass could not be made; the guard runs the full block pass (same image).
                 static bool changesReported = false;
                 if (!changesReported && koruma->ChangesUnavailable())
@@ -1292,7 +1303,7 @@ struct Context
                    D3D12_RESOURCE_STATE_COMMON);
         Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
         if (modified)
-            Compose(back, backState, result, !foveated && result == runtimeAnswer);
+            Compose(back, backState, result, !foveated && result == runtimeAnswer, resultState);
         if (record)
         {
             neuralTimer->End(cmd.Get());
@@ -1439,7 +1450,8 @@ struct Context
                d.MipLevels == 1 && d.DepthOrArraySize == 1 && d.Width >= width && d.Height >= height;
     }
     void Compose(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, ID3D12Resource* result,
-                 bool runtimeAnswer = false)
+                 bool runtimeAnswer = false,
+                 D3D12_RESOURCE_STATES resultState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE)
     {
         if (ComposeCopies(result, runtimeAnswer) && back != result)
         {
@@ -1478,7 +1490,18 @@ struct Context
         device->CreateShaderResourceView(result, &srv, cpu);
         if (format == DXGI_FORMAT_B8G8R8A8_UNORM)
         {
+            // 2.1.14: the draw's pixel shader reads `result`, which needs PIXEL_SHADER_RESOURCE. The runtime's answer,
+            // the stabilizer's and the foveated unwarp rest in NON_PIXEL_SHADER_RESOURCE only (GPU-based validation
+            // reported the read before 2.1.14; tests/lemmylevni2/compose214.py), so they are given both read states for
+            // the draw and put back. The same texels are read either way.
+            constexpr auto both =
+                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            const bool lift = (resultState & D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE) == 0;
+            if (lift)
+                Transition(cmd.Get(), result, resultState, both);
             ComposeBgra(back, backState);
+            if (lift)
+                Transition(cmd.Get(), result, both, resultState);
             return;
         }
         cpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);

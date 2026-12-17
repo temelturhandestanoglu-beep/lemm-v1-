@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.13
+# Lemmylevni 2.1.14
 
 ## Kurulum ve güncelleme
 
@@ -23,6 +23,13 @@
 - **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
 - **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
 - **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.14 değişiklikleri
+
+- NR'nin yükseltmesiz (Present) yolunda aynı görüntü daha az GPU işiyle üretilir. Hareket kılavuzu yalnız gerektiğinde, yapay derinlik doku başına bir kez temizlenir. 8 bit görüntüde (RGBA8 ve BGRA8) Optical Flow kareyi kopyasız okur. RGBA8 ve 10 bit SDR'de son birleştirme tek kopyadır. Ton ve renk kapalıyken HUD koruması daha hafif bir blok geçişi kullanır. Kişi koruması kapalıyken her karede hazırlık yapılmaz.
+- Değişen her yol testlerde 2.1.13 ile bit düzeyinde aynı görüntüyü ve aynı kare üretimi kılavuzlarını verir. Kazanç gerçek ekran kartında ölçülmedi; büyük olasılıkla küçüktür.
+- BGRA8 görüntüde son çizim, NR'nin yanıtını okumadan önce doğru kaynak durumuna alır (D3D12 doğrulamasının bulduğu eski bir uyumsuzluk). Görüntü değişmez.
+- Gecikme ayarları, VSync, kuyruk, FPS sınırı, kare çarpanı, modeller ve görüntü ayarları değişmedi. Mevcut ayarlar güncellemede korunur. ASD bu pakete eklenmedi.
 
 ## 2.1.13 değişiklikleri
 
