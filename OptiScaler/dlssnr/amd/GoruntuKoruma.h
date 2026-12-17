@@ -571,6 +571,12 @@ class GoruntuKoruma
     std::string changesError;
     Resource retired[kSets];
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
+    // 2.1.15: the views Record writes that stay the same while the heap and the block, share and output textures do
+    // (t3 t4 t6 u0 u1 u2 u3 u6) are written once per descriptor set and generation. A new heap, new textures,
+    // released textures or RecordSurface (it replaces `output`) start a new generation, so every set is rewritten.
+    UINT64 viewGeneration = 1;
+    UINT64 setGeneration[kSets] {};
+    UINT64 viewWrites = 0; // views Record and RecordSurface wrote, for the tests
     Resource blockFrame, blockAnswer, share, output, mask[2], previous[2], history[2];
     Settings last {};
     static constexpr UINT kBlock = 16;
@@ -688,6 +694,7 @@ class GoruntuKoruma
         hd.NumDescriptors = kSets * kViews;
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
+        ++viewGeneration;
     }
     // Context::Frame has already waited for the preceding submission.
     void Size(UINT w, UINT h)
@@ -703,6 +710,7 @@ class GoruntuKoruma
         blockFrame = Make(bw, bh, DXGI_FORMAT_R32G32B32A32_FLOAT);
         blockAnswer = Make(bw, bh, DXGI_FORMAT_R32G32B32A32_FLOAT);
         hudHistory = false;
+        ++viewGeneration;
     }
     void ReleaseTextures()
     {
@@ -714,6 +722,7 @@ class GoruntuKoruma
             old.Reset();
         ReleaseHistory(false, false);
         width = height = current = 0;
+        ++viewGeneration;
     }
     void ReleaseHistory(bool keepHud, bool keepTemporal)
     {
@@ -810,6 +819,8 @@ class GoruntuKoruma
         cpu.ptr += SIZE_T(set) * kViews * stride;
         gpu.ptr += UINT64(set) * kViews * stride;
         set = (set + 1) % kSets;
+        ++viewGeneration; // this path writes its own layout and may replace `output`
+        viewWrites += 3;
         auto view = [&](ID3D12Resource* r, DXGI_FORMAT fmt)
         {
             D3D12_SHADER_RESOURCE_VIEW_DESC v {};
@@ -907,9 +918,14 @@ class GoruntuKoruma
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
         cpu.ptr += SIZE_T(set) * kViews * stride;
         gpu.ptr += UINT64(set) * kViews * stride;
+        // 2.1.15: the set's constant views are still this generation's: skip them, the address still moves on.
+        const bool constants = setGeneration[set] != viewGeneration;
+        setGeneration[set] = viewGeneration;
         set = (set + 1) % kSets;
+        auto skip = [&](UINT views) { cpu.ptr += SIZE_T(views) * stride; };
         auto srv = [&](ID3D12Resource* r, DXGI_FORMAT format)
         {
+            ++viewWrites;
             D3D12_SHADER_RESOURCE_VIEW_DESC v {};
             v.Format = format;
             v.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
@@ -920,6 +936,7 @@ class GoruntuKoruma
         };
         auto uav = [&](ID3D12Resource* r, DXGI_FORMAT format)
         {
+            ++viewWrites;
             D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
             u.Format = format;
             u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
@@ -934,18 +951,34 @@ class GoruntuKoruma
         srv(frame, ReadFormat(frame->GetDesc().Format));
         srv(result, ReadFormat(result->GetDesc().Format));
         srv(prevIn, DXGI_FORMAT_R8G8B8A8_UNORM);
-        srv(blockFrame.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
-        srv(blockAnswer.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
+        if (constants)
+        {
+            srv(blockFrame.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
+            srv(blockAnswer.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
+        }
+        else
+            skip(2);
         srv(maskIn, DXGI_FORMAT_R16_FLOAT);
-        srv(share.Get(), DXGI_FORMAT_R32_FLOAT);
+        if (constants)
+            srv(share.Get(), DXGI_FORMAT_R32_FLOAT);
+        else
+            skip(1);
         srv(s.temporal ? history[current].Get() : nullptr, DXGI_FORMAT_R16G16B16A16_FLOAT);
-        uav(blockFrame.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
-        uav(blockAnswer.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
-        uav(share.Get(), DXGI_FORMAT_R32_FLOAT);
-        uav(output.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
+        if (constants)
+        {
+            uav(blockFrame.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
+            uav(blockAnswer.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
+            uav(share.Get(), DXGI_FORMAT_R32_FLOAT);
+            uav(output.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
+        }
+        else
+            skip(4);
         uav(maskNext, DXGI_FORMAT_R16_FLOAT);
         uav(prevNext, DXGI_FORMAT_R8G8B8A8_UNORM);
-        uav(nullptr, DXGI_FORMAT_R16G16B16A16_FLOAT); // u6, unused
+        if (constants)
+            uav(nullptr, DXGI_FORMAT_R16G16B16A16_FLOAT); // u6, unused
+        else
+            skip(1);
         auto* nextHistory = s.temporal ? history[1 - current].Get() : nullptr;
         uav(nextHistory, DXGI_FORMAT_R16G16B16A16_FLOAT);
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
