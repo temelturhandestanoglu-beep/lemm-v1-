@@ -1,0 +1,32 @@
+{
+  "temel": {"etiket": "lemmylevni-2.1.14", "commit": "5c1e4b990385f1450f6375293057fc6d44e22ce3", "zip_sha256": "431bddc69c6a01097beed870a3718eb405c0fad4b15fa9d7b8c10380cbaea76f", "zip_bayt": 416272166},
+  "aday_commitleri": ["9faeee6f", "016c51cf", "9b3f9b18", "ff93df5b", "514de22f", "f8bce1df", "2a6d2f15"],
+  "ci": {"tam_test_tests_only": 50174280825, "ilk_tam_calisma_hareket_hatasi": 50172068928},
+  "p0_vulkan": {
+    "ana_dizi_pencere_2_1_15": [4, 4, 7], "medyan_ms": 4, "p95_ms": 7,
+    "ana_dizi_pencere_2_1_14": [4, 4, 4, 4, 4, 7, 4, 4],
+    "sayaclar": {"records": 12, "timed": 12, "accepted": 3, "late": 2, "invalid": 1, "stale": 1, "unmatched": 1},
+    "halka_sarimi": {"kayit": 1000, "kabul": 1000, "pencere": 120}
+  },
+  "p0_d3d12": {
+    "programlar": 6, "reportneuralms_degerleri_2_1_14_ile_ayni": true,
+    "gpu_iki_kare_geride": {"degerler": 195, "gunluge_yanlis_kare_2_1_14": 195, "gunluge_yanlis_kare_2_1_15": 0, "pending": 195},
+    "gonderilmemis_liste": {"missing": 3, "gunluge_yanlis_kare_2_1_14": 3, "gunluge_yanlis_kare_2_1_15": 0}
+  },
+  "p1c": {
+    "soguk_1000_kare_gorunum_yazimi": {"2.1.14": 16000, "2.1.15": 8064},
+    "senaryolar": {"bosta_8": [640, 384], "bosta_9": [640, 448], "boyut_ABA": [480, 432], "aç_kapa": [480, 304], "changes_yok": [320, 224], "ton_renk": [320, 224], "cihaz_yenileme": [640, 448]},
+    "record_cpu_us_kare_warp_debug": {"2.1.14": 1467.80, "2.1.15": 1419.84, "not": "WARP + debug layer, 3 x 1000 kare; surucu sureleri degil"},
+    "karsilastirilan_kare": 1220, "farkli_piksel": 0
+  },
+  "p1a": {
+    "kare": 7536, "farkli_piksel": 0, "tam_5x5_e_donen_piksel_orani": 0.2803,
+    "sahne_orani": {"tek_piksel_40x36": 0.2096, "sahne_sdr_23x19": 0.5563, "rgb10a2_21x17": 0.3426, "karisik_97x61": 0.7239},
+    "derlenmis_apply": {"2.1.15": {"komut": 1958, "yukleme": 153, "dallanma": 38}, "p1a": {"komut": 1995, "yukleme": 157, "dallanma": 43}},
+    "derlenmis_scene": {"2.1.15": {"komut": 3425, "yukleme": 278, "dallanma": 135}, "p1a": {"komut": 3463, "yukleme": 282, "dallanma": 140}},
+    "warp_yazilim_ms_kare_1080p": {"duragan": [507.49, 247.36], "kaydirma": [448.08, 402.09], "parcacik_600": [506.58, 322.35], "not": "WARP yazilim suresi, GPU suresi degil"}
+  },
+  "p1b": {"ayrilan_mib": {"1440p_rgba8": 14.06, "1440p_rgb10a2": 14.06, "4k_rgba8": 31.69, "4k_rgb10a2": 31.69}, "karar": "elendi"},
+  "p2": {"kopya_F": 12, "hareket_payi_F": 4, "olasi_dusus_F": [2, 4], "mib_1440p_12F": 168.75, "mib_4k_12F": 379.69, "surucu_yoklamasi": "Vulkan yukleyicisi yok (CI)", "yasam_dongusu_kare": 20000},
+  "korunan_kapsam": {"guard214_kare": 689, "hud_maskesi": 661, "onceki_kare": 661, "zamansal_gecmis": 441, "sifirlama_karesi": 134, "kilavuz_kare": 605, "compose_durum": 264, "durum_kontrolu": 1584}
+}
