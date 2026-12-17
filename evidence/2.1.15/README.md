@@ -128,7 +128,7 @@ Yapılan deney yalnız test kodudur: `tests/motion_share215.h` sürücünün bil
 | Debug layer, desteklenen gruplarda GBV | Bütün WARP testleri | Yeni durum uyarısı 0; `guard215` 23.566 gönderim |
 | 30×2, 36×4, 48×3, 72×2 birer milyon kare | `xefg_rejection.py` | Geçti (saat okuma, ayarlayıcı, duraklama 0) |
 | 142 dosyalık kilit | `smooth_lock.py` | Geçti |
-| x86/x64 kurulum, 2.1.14'ten yükseltme, INI bayt bayt, onarım, kaldırma, ZIP CRC, modeller | `tam-paket` işi, `installer_test.ps1`, `zip-denetim.py`, `paket215_bozuk.py` | Bu raporun commit'inin tam CI'sında |
+| x86/x64 kurulum, 2.1.14'ten yükseltme, INI bayt bayt, onarım, kaldırma, ZIP CRC, modeller | `tam-paket` işi, `installer_test.ps1`, `zip-denetim.py`, `paket215_bozuk.py` | Geçti (CI 50177932552): yayımlanan 2.1.14 ZIP'i SHA-256 ile doğrulandı; 142 kurucu denetimi; dört bozuk paketin her biri kendi iletisiyle reddedildi |
 | clang-format | Ayrı denetim | Dokunulan satırlarda yeni tanı yok (19.885 satırlık çıktı 2.1.14 ile aynı); `PresentExperimental.h`'deki eski tanılar toplu biçimlendirme olmasın diye bırakıldı |
 
 Gerçek FidelityFX Optical Flow ve F5 ile kılavuz bütünleşme testi yapılmadı: kılavuz testi benzetim kullanıyor (F5 için ayrıca `f5_warp.py` WARP'ta gerçek motoru çalıştırıyor).
@@ -193,5 +193,18 @@ Araçlar: g++ 13+ (C++20, ASan/UBSan), MSVC 2022 (CI `windows-2022`), DirectX Ag
 | `514de22f` | `tools/ab215.py` |
 | `f8bce1df` | 2.1.15 aday sürüm, paket denetimleri, CI |
 | `2a6d2f15` | CI: guard215 için 2.1.14 commit'i getiriliyor |
+| `263491d1` | Karar raporu ve sayaçlar (tam CI) |
 
-CI: [50172068928](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50172068928) (guard215 sığ klonda 2.1.14 commit'ini bulamadı; diğer işler yeşil, tam paket bu yüzden atlandı), [50174280825](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50174280825) (paket üretmeyen tam test: bütün işler yeşil). Tam paket ve kurucu sonuçları bu raporun commit'inin CI çalışmasında.
+CI: [50172068928](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50172068928) (guard215 sığ klonda 2.1.14 commit'ini bulamadı; diğer işler yeşil, tam paket bu yüzden atlandı), [50174280825](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50174280825) (paket üretmeyen tam test: bütün işler yeşil)., [50177932552](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50177932552) (`263491d1`, paket ve kurucu dahil tam CI: bütün işler yeşil; `mochizuki-kaynak` koşullu olarak atlandı). clang-format denetimi 2.1.14'te de başarısızdı; dosya başına tanı sayıları 2.1.14 çalışmasıyla ([50130490317](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50130490317)) birebir aynı.
+
+## Tam paket sonucu (CI 50177932552)
+
+Paket yalnız CI artefaktı olarak üretildi; yayın yok.
+
+- Yayımlanan `Lemmylevni-2.1.14-Tam-Kurulum.zip` indirildi ve SHA-256 `431bddc6…` ile doğrulandı.
+- `Lemmylevni-2.1.15-Tam-Kurulum.zip`: 1.605 giriş, 416.270.347 bayt, ZIP SHA-256 `6D4F7149…F9D3A213`, `SHA256SUMS.txt` özeti `3e8b2588…7617aba`; CRC, adlar ve SHA256SUMS doğrulandı.
+- Kurulu dosya listesi 2.468 → 2.468: aynı 2.455, değişen 13, eklenen 0, çıkan 0. Değişenler: `KUR.bat`, `MochizukiNrRuntime.dll`, `OKU.md`, `OpenFgRuntime.dll`, `OpenSrRuntime.dll`, `OptiScaler.dll`, `OptiScaler.ini` (yalnız sürüm satırı), `SHA256SUMS.txt`, `kurulum/Kur.ps1` (yalnız başlıklar), `x86/OptiScalerDx9Host.exe`, `x86/d3d9.dll`, `x86/dxgi.dll`, `x86/opengl32.dll`.
+- `dlssnr-amd/` 2.088 dosya birebir aynı (iki model, 32 Frame Reuse shader, ağ ve RenoDX shader'ları, ACO kayıtları); modeller `dlssnr.bin` `2B41C888…` ve `dlssnr-small.bin` `7E966E26…`. Kare üretimi dosyaları (`amd_fidelityfx_framegeneration_dx12.dll`, `libxell.dll`, `libxess_fg.dll`) birebir aynı. OpenFG/OpenSR sabit kaynak commit'inden yeniden derlendi; derleme bayt düzeyinde tekrarlanabilir olmadığı için farklı.
+- `OptiScaler.ini` etkin ayarları korunuyor; tek giriş `KUR.bat`.
+- Kurucu: x86 ve x64 temiz kurulum, 2.1.14 üstüne yükseltme (önceki INI bayt bayt korundu, 863 yeniden üretilen NR dosyası SHA-256 ile doğrulandı), onarım, kaldırma, eksik NR listesinin köprü kurulmadan reddi: 142 denetim geçti.
+- `paket215_bozuk.py`: eklenmiş dosya, `Kur.ps1`'de değişmiş çalışan satır, sürüm dışı INI satırı ve değişmiş `NrCopies.ps1` ayrı ayrı reddedildi.
