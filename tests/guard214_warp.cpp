@@ -10,6 +10,11 @@
 //                 (blockAnswer.w) but zero OKLab means: only .w is compared then. The means are read only by Apply with
 //                 tone or colour, and Blocks writes them again in the same frame first; the outputs of the frames
 //                 after a switch confirm it.
+// On a frame where the guard makes its HUD history textures anew (the first one, after a size change or a long idle
+// spell) the changed test reads a previous-frame texture nothing has written yet, in both versions alike: that frame's
+// changed share (share, blockFrame.w) follows whatever the new allocation holds, and the frame resets the mask so its
+// output does not use it. There only those two are left out; the output, mask, previous frame, history, the block
+// means' xyz and blockAnswer are compared on every frame.
 // The guard has no motion or depth inputs; frame generation's guides are compared by tests/lemmylevni2/guides214_warp.py.
 // tests/lemmylevni2/guard214.py writes the two headers (namespaces Guard213 and Guard214, members public) and runs:
 //   guard214_warp <w> <h> <frames> [--timing] <tone>/<colour>/<hud>/<dither>/<mode> ...
@@ -77,10 +82,19 @@ static std::vector<unsigned char> W(const std::vector<unsigned char>& texels)
         std::memcpy(out.data() + j, texels.data() + i + 12, 4);
     return out;
 }
+// The .xyz floats of each RGBA32F texel.
+static std::vector<unsigned char> XYZ(const std::vector<unsigned char>& texels)
+{
+    std::vector<unsigned char> out(texels.size() / 16 * 12);
+    for (size_t i = 0, j = 0; i + 16 <= texels.size(); i += 16, j += 12)
+        std::memcpy(out.data() + j, texels.data() + i, 12);
+    return out;
+}
 
 struct Totals
 {
     UINT frames = 0, output = 0, mask = 0, previous = 0, history = 0, share = 0, blocksWhole = 0, blocksW = 0, off = 0;
+    UINT fresh = 0; // frames that made the HUD history anew (share and blockFrame.w left out)
     double before = 0, after = 0;
     UINT timed = 0;
 };
@@ -167,6 +181,11 @@ static void RunCase(Warp214::Gpu& g, const Warp214::Scene& scene, UINT w, UINT h
         const bool reset = i == 0 || ((k.mode & 16) && i == 3);
         const bool hudOn = sb.hud > 0 || sb.temporal;
         const bool toneColour = sb.tone > 0 || sb.colour > 0;
+        // The HUD history made anew in this Record (EnsureHud after a first use, ReleaseTextures or a new extent).
+        const bool freshA = hudOn && (!before.mask[0] || before.width != aw || before.height != ah);
+        const bool freshB = hudOn && (!after.mask[0] || after.width != aw || after.height != ah);
+        if (freshA != freshB)
+            Fail(where + ": the guards make their HUD history at different frames");
         ID3D12Resource *ra = nullptr, *rb = nullptr;
         auto start = std::chrono::steady_clock::now();
         try
@@ -230,19 +249,27 @@ static void RunCase(Warp214::Gpu& g, const Warp214::Scene& scene, UINT w, UINT h
             Compare("temporal history", g.Bytes(pa.history), g.Bytes(pb.history), pa.history.width, 8, where);
             ++t.history;
         }
-        Compare("changed share", g.Bytes(pa.share), g.Bytes(pb.share), 1, 4, where);
-        ++t.share;
+        const bool fresh = freshA;
+        t.fresh += fresh;
+        if (!fresh)
+        {
+            Compare("changed share", g.Bytes(pa.share), g.Bytes(pb.share), 1, 4, where);
+            ++t.share;
+        }
         const auto fa = g.Bytes(pa.blockFrame), fb = g.Bytes(pb.blockFrame);
         const auto aa = g.Bytes(pa.blockAnswer), ab = g.Bytes(pb.blockAnswer);
         if (toneColour)
         {
-            Compare("blockFrame", fa, fb, pa.blockFrame.width, 16, where);
+            Compare("blockFrame.xyz (OKLab means)", XYZ(fa), XYZ(fb), pa.blockFrame.width, 12, where);
+            if (!fresh)
+                Compare("blockFrame.w (changed share per block)", W(fa), W(fb), pa.blockFrame.width, 4, where);
             Compare("blockAnswer", aa, ab, pa.blockAnswer.width, 16, where);
             ++t.blocksWhole;
         }
         else if (hudOn)
         {
-            Compare("blockFrame.w (changed share per block)", W(fa), W(fb), pa.blockFrame.width, 4, where);
+            if (!fresh)
+                Compare("blockFrame.w (changed share per block)", W(fa), W(fb), pa.blockFrame.width, 4, where);
             Compare("blockAnswer.w (pixels per block)", W(aa), W(ab), pa.blockAnswer.width, 4, where);
             ++t.blocksW;
         }
@@ -254,9 +281,9 @@ static void RunCase(Warp214::Gpu& g, const Warp214::Scene& scene, UINT w, UINT h
         after.Record(g.cmd.Get(), frame.Get(), answer.Get(), w, h, offB, false, false) != answer.Get())
         Fail("a guard with everything off changed the frame");
     g.Run();
-    std::printf("PASS %ux%u %s: %u frames compared (%u passed through); output %u, HUD mask %u, previous %u, "
-                "history %u, share %u, block means whole %u / .w %u",
-                w, h, k.text.c_str(), t.frames, t.off, t.output, t.mask, t.previous, t.history, t.share,
+    std::printf("PASS %ux%u %s: %u frames compared (%u passed through, %u made the HUD history anew); output %u, "
+                "HUD mask %u, previous %u, history %u, share %u, block means whole %u / .w %u",
+                w, h, k.text.c_str(), t.frames, t.off, t.fresh, t.output, t.mask, t.previous, t.history, t.share,
                 t.blocksWhole, t.blocksW);
     if (timing && t.timed)
         std::printf("; WARP software ms/frame %.2f -> %.2f (record, submit, readback, wait; not GPU time)",
@@ -272,6 +299,7 @@ static void RunCase(Warp214::Gpu& g, const Warp214::Scene& scene, UINT w, UINT h
     total.blocksWhole += t.blocksWhole;
     total.blocksW += t.blocksW;
     total.off += t.off;
+    total.fresh += t.fresh;
 }
 
 int main(int argc, char** argv)
