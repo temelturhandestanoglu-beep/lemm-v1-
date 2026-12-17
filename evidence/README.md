@@ -7,6 +7,8 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 ## Sürüm testleri
 
+[2.1.14 · Görüntü karşılaştırmaları ve paket doğrulaması](2.1.14/README.md) optik akış kopyalarını, HUD geçmişi düzeltmesini, hareket ve derinlik verilerini ve 2.1.13’ten yükseltme sonuçlarını kapsar.
+
 [2.1.13 · XeFG, eski oyun köprüsü, kare aralıkları, Mochizuki ve görüntü](2.1.13/README.md) sürümün 2.1.12 ile karşılaştırmasını, 10 bit SDR denemesini ve ölçümlerin sınırlarını içerir.
 
 [2.1.12 · NR toparlanması, işlemci, model önbelleği, VRAM ve görüntü](2.1.12/README.md) işlemci, WARP ve kurulum testlerini, 2.1.11 ile farkları ve açık sınırları içerir.
