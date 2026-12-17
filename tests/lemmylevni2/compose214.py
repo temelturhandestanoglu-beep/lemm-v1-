@@ -3,8 +3,8 @@
 ComposeBgra, ComposeCopies and Compose, the constructor's compose program and Texture are cut out of both headers
 (b78b5356 for 2.1.13 and the current one) and compiled into one test, with the output texture made as Frame's
 `if (!input)` block makes it. For RGBA8, RGB10A2 and BGRA8 frames at 1920x1080, 2560x1440, 3840x2160 and an odd
-1283x721, with the backbuffer in PRESENT or RENDER_TARGET, both versions compose into their own copy of the same
-backbuffer from:
+1283x721, with the backbuffer in PRESENT (as every caller gives it) or, for the copy and the shader, RENDER_TARGET, both
+versions compose into their own copy of the same backbuffer from:
   the runtime's answer in NON_PIXEL_SHADER_RESOURCE (runtimeAnswer, the copy 2.1.14 makes for RGBA8 and RGB10A2),
   a larger runtime answer (only the frame's extent is copied), an answer of another format (the shader in both), and
   an RGBA16F texture of the stabilizer or the image guard in NON_PIXEL|PIXEL_SHADER_RESOURCE (the shader in both),
@@ -297,6 +297,11 @@ int main(int argc, char** argv)
             for (auto backState : { D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET })
                 for (const Kind& k : kinds)
                 {
+                    // Every caller hands Frame the backbuffer in PRESENT or COMMON (both 0). ComposeBgra moves it to
+                    // RENDER_TARGET itself, so a backbuffer already there is no case of the product's (its barrier
+                    // would go from a state to the same one).
+                    if (frame == DXGI_FORMAT_B8G8R8A8_UNORM && backState == D3D12_RESOURCE_STATE_RENDER_TARGET)
+                        continue;
                     if (k.format == frame)
                         continue; // "another format" only where it is another
                     if ((w == 3840 || w == 2560) && backState == D3D12_RESOURCE_STATE_RENDER_TARGET && k.extraW)
