@@ -1,6 +1,6 @@
 # Lemmylevni 2.1.15 · Oyun analizi
 
-**18 Aralık 2026 · World at War, Cronos ve Call of Duty 2 · RX 9070 XT, sürücü 26.12.1, 2560×1440, 144 Hz**
+**18 Aralık 2026 · World at War, Cronos, Call of Duty 2 ve Space Marine · RX 9070 XT, sürücü 26.12.1, 2560×1440, 144 Hz**
 
 Depo sahibinin normal oynayışından gelen günlükler. Kontrollü bir A/B testi değildir: sahneler, süreler ve oyun içi anlar farklıdır. Sayılar ölçülmüş değerlerdir; nedenler yalnız günlüğün gösterdiği kadarıyla yazıldı.
 
@@ -96,6 +96,38 @@ En düşük aralıklar seviye yüklemelerine denk geliyor. Eski oturumda XeFG ka
 - Renk farkı World at War'ın (0,0163) yaklaşık iki katı.
 - Mevcut koruma orta tonlara hiç dokunmuyor (tasarımı gereği yalnız koyu ve parlak bölgelerde çalışıyor); renk farkının yalnız %14'ünü geri alıyor.
 
+## Warhammer 40,000: Space Marine – Master Crafted Edition (18 Aralık 23:16–23:21)
+
+DX12, 2560×1440, SDR (DXGI 28). NR upscaler'sız son görüntüde (`PresentWithoutUpscaler`). Kare üretimi kapalı (`FrameGen.Enabled = false`). Model CC_SILVER_AARDWOLD_OPTIMIZED Quality. Sürücü 26.12.1.
+
+**Neden FPS düşüyor**
+
+DX12'de NR oyunun kendi kuyruğunda, Present'ten hemen önce çalışıyor. Oyunun bir sonraki karesi o bitene kadar GPU'da başlayamıyor, bu yüzden NR'nin süresi kare süresine doğrudan ekleniyor. Present içindeki 8–11 ms'lik işlemci beklemesi GPU'nun dolu olduğunu gösteriyor; darboğaz işlemci değil.
+
+| 15 sn'lik pencere | Kare/sn | Kare süresi | NR GPU (D3D12) | Geri kalan (oyun vb.) |
+|---|---:|---:|---:|---:|
+| 23:17:44 | 75,8 | 13,2 ms | 6,47 ms | 6,7 ms |
+| 23:19:45 (en hızlı) | 93,9 | 10,7 ms | 6,12 ms | 4,5 ms |
+| 23:20:45 | 64,9 | 15,4 ms | 6,33 ms | 9,1 ms |
+| 23:21:30 | 60,3 | 16,6 ms | 7,17 ms | 9,4 ms |
+
+- Ağın kendisi: 2560×1440'ta 8,97 ms (Vulkan sayacı). Aynı oyunda 22:35'te CC_SMALL_FP8 5,98 ms.
+- Frame Reuse açıkken (Bidirectional, split, 2 kare) ağ iki kareye bölünüyor. NR kare başına ~6,0–6,8 ms.
+- Oturum içindeki 60–94 kare/sn farkı NR'den değil, sahnenin yükünden geliyor: geri kalan iş 4,5–9,4 ms.
+- **Son pencere:** ~23:21:25'te Frame Reuse kapatıldı (açılışta `true`, kaydedilen INI'de `auto` = kapalı). O andan sonraki ~278 karenin her birinde NR ≥ 8 ms. Hesapla kare başına ~9 ms. Bu ayarla aynı sahnede beklenen ~55–65 kare/sn.
+- Uzun kareler: Frame Reuse modu değişimi (17:44–17:56, 785 MiB'lık sahne yeniden), foveated ızgara değişimleri (17:59, 18:04, 18:09), F5 hareket motorunun açılışı (21:06, tek kare 1,06 s). Hepsi menü değişikliği sırasında. NR'nin tuşla kapalı tutulduğu iki aralık 1,50 ve 1,39 sn.
+- Açılış: sürücü güncellemesi (26.11.2 → 26.12.1) yüzünden 33 pipeline yeniden kuruldu (16,5 s), ilk NR karesi 743 ms.
+
+**Renk (LemmySDR)**
+
+| | Gölge (≤32) | Orta | Doygunluk | Renk farkı (dE) |
+|---|---:|---:|---:|---:|
+| Frame Reuse açık, 7 ölçüm: NR → ekran | +1,45 → +1,42 | −2,43 → −2,49 | −%21 → −%22 | 0,0330 → 0,0331 |
+| Korumalar etkin, 2 ölçüm: NR → ekran | +2,14 → +0,99 | −4,88 → −4,81 | −%27 → −%27 | 0,0312 → 0,0246 |
+
+- Frame Reuse çıktıyı geciktirebildiği için hale ve adaptif siyah korumaları atlanıyor (menü: "Skipped when Frame Reuse can delay the output"). Frame Reuse açıkken ekrana giden görüntü ham NR ile aynı.
+- NR burada da gölgeleri açıyor, orta tonları koyulaştırıyor ve rengi soldurıyor (Call of Duty 2'ye benzer).
+
 ## 2.1.15 ölçüm düzeltmeleri gerçek kartta
 
 - **Vulkan zaman sorguları (Cronos):** 21.668 iş, 21.668 zamanlanan kayıt, 21.664 çift bir kez sayıldı; geç, geçersiz, çalışmamış ve eşleşmeyen 0. Kalan 4, oturum bitmeden okunmamış son kayıtlar. 2.1.14'ün yeniden sayma hatası bu oturumda oluşmazdı; düzeltme sayıyı değiştirmedi, doğruluğunu güvenceye aldı.
@@ -114,6 +146,7 @@ En düşük aralıklar seviye yüklemelerine denk geliyor. Eski oturumda XeFG ka
 World at War · OptiScaler.log 1–345 (LemmySDR 287–345, LemmyFrame213 291–343, Perf212 282–344). DX9 köprüsü · 37–160 (üç oturum). DX9 x86 · 1–27. Mochizuki · 112–176. Kurulum kaydı · 18 Aralık 20:52 yükseltmesi.
 Cronos · OptiScaler.log 1–1168. Mochizuki · 341–442 (GPU sayaçları 441). AMD köprüsü · 252–254.
 Call of Duty 2 · OptiScaler.log 1–366 (LemmySDR 278–356). DX9 köprüsü · 1–372 (dört oturum). Mochizuki · 124–156. Kurulum kaydı · 18 Aralık 21:35 yükseltmesi.
+Space Marine · OptiScaler.log 1–329 (Perf212 229–325, LemmySDR 250–326). Mochizuki · 116–246 (ağ süreleri 175–176, 206–207, 236–237). INI · [DlssNr] ve [FrameGen].
 Kare hızı, köprü günlüğündeki 600 karelik ardışık satırlardan; renk, `arastirma/renk/pasif/review.py` ve aynı satırların ağırlıklı toplamından hesaplandı. Ham günlükler kullanıcı yolları içerdiği için depoya konmadı.
 
 </details>
