@@ -9,6 +9,8 @@ Sorun: eski oyunlarda NR açılınca siyah seviyesi, ton eğrisi ve renkler oyun
 - `warp_karsilastir.py <exe> <klasör>`: GPU kodunu (WARP) işlemci karşılığıyla karşılaştırır; CI'da çalışır.
 - `olcum.py <klasör>`: oyundan gelen NR öncesi/sonrası çiftlerini (`giris/nr/cikis-NNN.png`) ölçer: siyah seviyesi,
   ton farkı, doygunluk, ton kayması, kaba ΔE, ayrıntı, bantlaşma, HUD, titreşim, hale.
+- `seviye-esleme/`: 2.1.16 renk adayı (bilateral ızgara ile seviye eşleme). Simülasyon, sonuçlar ve yayımlamama kararı
+  ([README](seviye-esleme/README.md)). Oyun koduna eklenmedi.
 
 ## Yöntem
 
