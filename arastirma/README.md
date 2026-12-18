@@ -7,5 +7,7 @@ Bu klasör ürün değildir. Pakete girmez. 2.1.x boyunca yapılan ölçümlerin
 - `akis/`: Ara kare ve hareket araştırması. `akis/smooth_probe.py`, F5 Smooth düzeltmesini `smooth.yml` içinde doğrular.
 - `n3-hareket/`: Derinlikli ve derinliksiz kamera hareketi (N3) denemeleri.
 - `oyun-testi/`: 2.1.3 test paketinin kör oyun testi kayıtlarını okuyan araç.
+- `renk/seviye-esleme/`: 2.1.16 renk adayı (yayımlanmadı); simülasyon ve karar.
+- `performans/`: 18 Aralık performans araştırması: zamanın nereye gittiği, görüntüyü değiştirmeyen ve değiştiren seçenekler, beklentiler.
 
 **2.1.3 ana sürümünde kaldırılanlar:** Deneysel hareket düzeltmeleri (H1, kenar ve ters dönüş), kör oyun testi, pasif SDR ölçümü ve kare kaydı sürümü üründen çıkarıldı. Pasif SDR ölçümü 2.1.4'te menüsüz ve ayarsız olarak geri geldi. Bu klasördeki bazı betikler o kodu derler ya da onun log satırlarını okur. Bu yüzden artık çalışmazlar; sonuçları kayıt olarak duruyor. Kaldırılan kodun son hâli `work/lemmylevni-2.1` dalında `a24fb9cd` commit'indedir.
