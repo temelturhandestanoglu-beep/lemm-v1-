@@ -10,6 +10,15 @@ Etiket `lemmylevni-2.1.15` ve `kaynak/2.1.15` dalı aynı [`263491d1`](https://g
 
 Paket 416.270.347 bayt. SHA-256 `f73898225bda82cf7eb5010c50ce3e86e6a1cd50f7578ab25fbc986d9c6409db`
 
+### Eski sürüm sayfaları kaldırıldı
+
+Depo sahibinin onayıyla 2.1.10, 2.1.11, 2.1.12 ve 2.1.13 sürüm sayfaları ve tam kurulum ZIP'leri silindi. Bu dört sürümün eski indirme bağlantıları artık çalışmaz; aşağıdaki envanter bölümlerindeki bağlantılar tarihsel kayıttır.
+
+- Kalan sürümler: 2.1.15 (Latest), 2.1.14, 2.1.9.
+- Korunanlar: `lemmylevni-2.1.10` ile `lemmylevni-2.1.13` arası etiketler, `kaynak/2.1.10` ile `kaynak/2.1.13` arası dallar ve `evidence/` altındaki raporlar.
+- Sürüm notları ve ZIP SHA-256 değerleri: [SURUM-NOTLARI-2.1.10-13.md](evidence/SURUM-NOTLARI-2.1.10-13.md).
+- 2.1.10 ve 2.1.11'i ChatGPT sildi. 2.1.12 ve 2.1.13 [silme çalışması 50267748019](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50267748019) ile silindi: önce en son sürümün 2.1.15 olduğu, korunan üç sürüm, ZIP adları ve SHA-256 değerleri, etiket ile kaynak dalının aynı commit'te olduğu ve arşiv denetlendi. Etiketler ve kaynak dalları silmeden sonra yerinde. Tek seferlik iş akışı kaldırıldı.
+
 ## 17 Aralık 2026 · 2.1.14
 
 | Kayıt | Konum |
