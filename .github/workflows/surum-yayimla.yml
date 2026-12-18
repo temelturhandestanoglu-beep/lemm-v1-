@@ -23,17 +23,17 @@ jobs:
     timeout-minutes: 60
     env:
       PYTHONUTF8: '1'
-      COMMIT: 5c1e4b990385f1450f6375293057fc6d44e22ce3
+      COMMIT: 263491d175b034449427062ef6c476620940c03a
       DAL: work/lemmylevni-mochizuki-only
-      ETIKET: lemmylevni-2.1.14
-      BASLIK: Lemmylevni 2.1.14
-      AD: Lemmylevni-2.1.14
-      KAYNAK_DALI: kaynak/2.1.14
-      ONCEKI_ETIKET: lemmylevni-2.1.13
-      ONCEKI_ZIP: Lemmylevni-2.1.13-Tam-Kurulum.zip
-      ONCEKI_SHA: e0b362ece26ad5b1fcb6e5fefb86c8174cb6341285f2b0e7ab5d2c6124483448
-      ONCEKI_SURUM: 2.1.13-lemmylevni
-      YENI_SURUM: 2.1.14-lemmylevni
+      ETIKET: lemmylevni-2.1.15
+      BASLIK: Lemmylevni 2.1.15
+      AD: Lemmylevni-2.1.15
+      KAYNAK_DALI: kaynak/2.1.15
+      ONCEKI_ETIKET: lemmylevni-2.1.14
+      ONCEKI_ZIP: Lemmylevni-2.1.14-Tam-Kurulum.zip
+      ONCEKI_SHA: 431bddc69c6a01097beed870a3718eb405c0fad4b15fa9d7b8c10380cbaea76f
+      ONCEKI_SURUM: 2.1.14-lemmylevni
+      YENI_SURUM: 2.1.15-lemmylevni
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
@@ -107,14 +107,16 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.1.13 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.14 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.1.13 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '## Tam paket: 2.1.14 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          # 2.1.15: each version-specific check rejects a deliberately broken copy of this package.
+          python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
         shell: pwsh
         run: |
@@ -139,7 +141,7 @@ jobs:
           out="$RUNNER_TEMP/out"
           sum=$(sha256sum < "$out/$AD-Tam-Kurulum.zip" | cut -d' ' -f1)
           { cat lemmylevni/OKU.md
-            printf '\n## Paket denetimi (2.1.13 tam paketiyle karşılaştırma)\n\n'
+            printf '\n## Paket denetimi (2.1.14 tam paketiyle karşılaştırma)\n\n'
             cat "$RUNNER_TEMP/karsilastirma.md"
             printf '\nKaynak commit `%s` (dal `%s`). [CI](%s/%s/actions/runs/%s) · [Yayımlama](%s/%s/actions/runs/%s)\n\n`%s-Tam-Kurulum.zip` SHA-256 `%s`\n' \
               "$COMMIT" "$KAYNAK_DALI" "$GITHUB_SERVER_URL" "$R" "$RUN" "$GITHUB_SERVER_URL" "$R" "$GITHUB_RUN_ID" "$AD" "$sum"
