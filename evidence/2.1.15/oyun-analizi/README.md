@@ -1,6 +1,6 @@
 # Lemmylevni 2.1.15 · Oyun analizi
 
-**18 Aralık 2026 · World at War ve Cronos · RX 9070 XT, sürücü 26.12.1, 2560×1440, 144 Hz**
+**18 Aralık 2026 · World at War, Cronos ve Call of Duty 2 · RX 9070 XT, sürücü 26.12.1, 2560×1440, 144 Hz**
 
 Depo sahibinin normal oynayışından gelen günlükler. Kontrollü bir A/B testi değildir: sahneler, süreler ve oyun içi anlar farklıdır. Sayılar ölçülmüş değerlerdir; nedenler yalnız günlüğün gösterdiği kadarıyla yazıldı.
 
@@ -8,8 +8,9 @@ Depo sahibinin normal oynayışından gelen günlükler. Kontrollü bir A/B test
 |---|---|---|
 | Call of Duty: World at War | 20:52–20:58, ~5 dk 20 sn, 22.200 kaynak kare | DX9 köprüsü, XeFG 2×. NR: CC_SILVER (quality), 2560×1440, 1 geçiş, ACO + Int4. Koruma: zamansal, sahneye göre siyah, parlak renk, hale, dither açık; ton ve renk sadakati ile HUD kapalı. |
 | Cronos: The New Dawn | 20:59–21:09, ~9 dk 50 sn, 21.668 NR karesi | DX12, NR süper çözünürlükten önce 1708×960, FSR 4.1.2. XeFG 4×, 21:01'de 3×'e indirildi. |
+| Call of Duty 2 | 21:36–21:43, ~6 dk 55 sn, 29.400 kaynak kare | DX9 köprüsü, XeFG 2×, dikey eşitleme kapalı (interval 0). NR: CC_SILVER (quality), 2560×1440, 1 geçiş. NR sürekliliği kapalı. Koruma World at War ile aynı. |
 
-Karşılaştırma için aynı köprü günlüğünde iki eski World at War oturumu var: 2.1.10 (16 Aralık, [2.1.10 raporu](../../2.1.10/oyun-analizi/README.md)) ve sürücü 26.11.2 ile daha eski bir oturum. World at War kurulum kaydına göre oyun 2.1.10'dan doğrudan 2.1.15'e yükseltildi; 2.1.11–2.1.14 bu oyunda çalışmadı. Black Ops II günlüğü yok.
+Karşılaştırma için aynı köprü günlüğünde iki eski World at War ve üç eski Call of Duty 2 oturumu var. World at War'da: 2.1.10 (16 Aralık, [2.1.10 raporu](../../2.1.10/oyun-analizi/README.md)) ve sürücü 26.11.2 ile daha eski bir oturum. Kurulum kayıtlarına göre iki oyun da 2.1.10'dan doğrudan 2.1.15'e yükseltildi; 2.1.11–2.1.14 bu oyunlarda çalışmadı. Black Ops II günlüğü yok.
 
 ## Call of Duty: World at War
 
@@ -61,6 +62,40 @@ Her 30 sn'de bir ölçüm: 11 satır, biri yükleme ekranı (tamamen siyah). De�
 - Oyun renk biçimini (DXGI 10 ↔ 26) oturum boyunca 29 kez değiştirdi. Her değişimde NR kare tamponlarını yeniden ayırdı (6,0–8,5 ms) ve yaklaşık iki NR kayıt çağrısı 7–12 ms sürdü: başlangıç dışında 61 yavaş çağrı. Oyunun çizim iş parçacığında küçük takılmalar olarak görünebilir.
 - Model önbellekten 1,1 sn'de kuruldu (ACO 32/32 isabet). Bellek kullanımı oturum sonunda ~11,7 GB; bellek yetersizliği uyarısı yok.
 
+## Call of Duty 2
+
+**Kaynak kare hızı 72 sınırında**
+
+| Oturum | 600 karelik aralık (oyun, XeFG açık, menü kapalı) | Medyan | En düşük / en yüksek | 71,5 kare/sn ve üstü |
+|---|---:|---:|---:|---:|
+| 2.1.15 | 40 | 71,99 kare/sn | 49,42 / 72,49 | 38 |
+| 2.1.10 | 60 | 71,99 kare/sn | 49,44 / 72,43 | 44 |
+| Daha eski (26.11.2) | 158 | 72,00 kare/sn | 49,42 / 72,87 | 136 |
+
+En düşük aralıklar seviye yüklemelerine denk geliyor. Eski oturumda XeFG kapalıyken (21 aralık) kaynak kare hızı 131 kare/sn (medyan).
+
+- NR'nin kare başına GPU süresi (D3D12 sayacı): oyuncunun durduğu, aynı sahnenin beş ölçümde değişmeden kaldığı bölümde 9,95 ms; hareketli oyunda 10,4–11,2 ms. Fark ~1 ms; nedeni günlükte yok.
+- GPU süresi 10,5 ms'yi geçtiğinde işlemci GPU'yu beklemeye başlıyor: 15 saniyelik pencerelerde 0'dan 539 bekleyen kareye; durağan bölümde hiç beklemiyor. Kare hızı yine de 72'de kalıyor.
+- NR'nin işlemci kayıt süresi 15–17 µs/kare.
+- Kare teslimi: seviye yüklemesi (1,19 sn), oyun başı (399 ms, ikinci kare) ve menü kapanışındaki 181 ms dışında 50 ms'yi aşan kare yok. XeFG'ye giden karelerde p99 üst sınırı 14,5–15,75 ms.
+- Model önbellekten 1,2 sn'de kuruldu (ACO 33/33).
+
+**Renk ve siyah seviyesi (LemmySDR, 13 oyun içi ölçüm + 1 siyah ekran)**
+
+| Ölçü | Ham NR | Koruma sonrası (ekrana giden) |
+|---|---:|---:|
+| Gölge ortalaması (kaynak ≤ 32, ağırlıklı) | +1,98 | +1,09 |
+| Orta tonlar (ağırlıklı) | −4,82 | −4,88 |
+| Parlak bölgeler (az örnek: 4.099) | −15,5 | −10,3 |
+| Doygunluk (OKLab C, ortalama) | 0,01019 → 0,00873 (−%14) | 0,00897 (−%12) |
+| OKLab renk farkı (ortalama) | 0,0304 | 0,0261 (−%14) |
+| Ton açısı (medyan) | 12,1° | 7,0° |
+| Kenar taşması | 1,86 | 1,75 |
+
+- World at War'dan farklı bir tablo: NR gölgeleri biraz açıyor, orta tonları koyulaştırıyor, parlakları kısıyor ve rengi soldurup kaydırıyor. Beş ölçümde (aynı sahne) orta tonlar 103 → 92 (−11 kod), doygunluk −%18.
+- Renk farkı World at War'ın (0,0163) yaklaşık iki katı.
+- Mevcut koruma orta tonlara hiç dokunmuyor (tasarımı gereği yalnız koyu ve parlak bölgelerde çalışıyor); renk farkının yalnız %14'ünü geri alıyor.
+
 ## 2.1.15 ölçüm düzeltmeleri gerçek kartta
 
 - **Vulkan zaman sorguları (Cronos):** 21.668 iş, 21.668 zamanlanan kayıt, 21.664 çift bir kez sayıldı; geç, geçersiz, çalışmamış ve eşleşmeyen 0. Kalan 4, oturum bitmeden okunmamış son kayıtlar. 2.1.14'ün yeniden sayma hatası bu oturumda oluşmazdı; düzeltme sayıyı değiştirmedi, doğruluğunu güvenceye aldı.
@@ -68,9 +103,9 @@ Her 30 sn'de bir ölçüm: 11 satır, biri yükleme ekranı (tamamen siyah). De�
 
 ## Açık sorular
 
-1. World at War'da DX9 köprüsü oyun kapanınca temiz kapanmıyor (günlüklerde çıkış satırı yok). Bu yüzden Mochizuki oturum sonu ve 2.1.15'in yeni GPU sayaç satırı bu oyunda hiç yazılmıyor. Sayaç özetinin belirli aralıklarla yazılması gerekir.
+1. World at War'da ve Call of Duty 2'de DX9 köprüsü oyun kapanınca temiz kapanmıyor (günlüklerde çıkış satırı yok). Bu yüzden Mochizuki oturum sonu ve 2.1.15'in yeni GPU sayaç satırı bu oyunlarda hiç yazılmıyor. Sayaç özetinin belirli aralıklarla yazılması gerekir.
 2. World at War'daki 11,7 ms'nin ağ, kopyalar ve koruma arasında nasıl bölündüğü bilinmiyor.
-3. 10,1 → 11,7 ms artışının nedeni (sahne, saat hızı, koruma) bilinmiyor.
+3. World at War'daki 10,1 → 11,7 ms artışının ve Call of Duty 2'deki durağan/hareketli ~1 ms farkın nedeni (sahne, saat hızı, koruma) bilinmiyor.
 4. Black Ops II 2.x serisinde gerçek oyunda hiç denenmedi.
 
 <details>
@@ -78,6 +113,7 @@ Her 30 sn'de bir ölçüm: 11 satır, biri yükleme ekranı (tamamen siyah). De�
 
 World at War · OptiScaler.log 1–345 (LemmySDR 287–345, LemmyFrame213 291–343, Perf212 282–344). DX9 köprüsü · 37–160 (üç oturum). DX9 x86 · 1–27. Mochizuki · 112–176. Kurulum kaydı · 18 Aralık 20:52 yükseltmesi.
 Cronos · OptiScaler.log 1–1168. Mochizuki · 341–442 (GPU sayaçları 441). AMD köprüsü · 252–254.
+Call of Duty 2 · OptiScaler.log 1–366 (LemmySDR 278–356). DX9 köprüsü · 1–372 (dört oturum). Mochizuki · 124–156. Kurulum kaydı · 18 Aralık 21:35 yükseltmesi.
 Kare hızı, köprü günlüğündeki 600 karelik ardışık satırlardan; renk, `arastirma/renk/pasif/review.py` ve aynı satırların ağırlıklı toplamından hesaplandı. Ham günlükler kullanıcı yolları içerdiği için depoya konmadı.
 
 </details>
