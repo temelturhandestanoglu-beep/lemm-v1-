@@ -1,7 +1,7 @@
 # Lemmylevni · Oyun analizleri
 
-**15 rapor · Kasım ve Aralık 2026**  
-Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni üç oyun kaydı [2.1.10 raporunda](2.1.10/oyun-analizi/README.md).
+**16 rapor · Kasım ve Aralık 2026**  
+Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni oyun kayıtları [2.1.15 raporunda](2.1.15/oyun-analizi/README.md).
 
 **Grafikleri açmak için** HTML dosyasını indirip tarayıcıda açın. Yazılı raporları doğrudan GitHub’da okuyabilirsiniz.
 
@@ -21,6 +21,7 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 | Sürüm ve rapor | Oyunlar | Ne ölçüldü? |
 |---|---|---|
+| [2.1.15](2.1.15/oyun-analizi/README.md) | World at War, Cronos | NR GPU süresi ve kaynak kare hızı, siyah seviyesi ve renk farkı, Cronos'ta biçim değişimi takılmaları, 2.1.15 GPU sayaçları |
 | [2.1.10](2.1.10/oyun-analizi/README.md) · [HTML](2.1.10/oyun-analizi/Lemmylevni-2.1.10-Oyun-Analizi.html) | Cronos, Black Flag Resynced, World at War | 87.922 NR karesi, 4× zamanlama aralıkları, Streamline kayıt yükü ve SDR koruması |
 | [2.1.9](2.1.9/oyun-analizi/README.md) · [HTML](2.1.9/oyun-analizi/Lemmylevni-2.1.9-Oyun-Analizi.html) | Call of Duty 2, AC IV Black Flag, Cronos, EXODUS Demo | 333 köprü örneği, 83 renk ölçümü, Foveation ve çözünürlük geçişleri |
 | [2.1.6](2.1.6/oyun-analizi/README.md) | EXODUS Demo | Dört ara sahne giriş ve dönüşünde ağ hazırlığı, GPU süresi ve bellek payı |
