@@ -17,6 +17,10 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 [2.1.11 · NR, işlemci ve görüntü karşılaştırmaları](2.1.11/README.md) CPU ve Windows WARP sonuçlarını içerir. Yukarıdaki 15 oyun raporundan ayrı tutulmuştur.
 
+## Araştırmalar
+
+[2.1.16 renk adayı · Seviye eşleme (yayımlanmadı)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-mochizuki-only/arastirma/renk/seviye-esleme/README.md) simülasyon sonuçlarını, görünürlük değerlendirmesini ve sürümün neden çıkmadığını içerir.
+
 ## Aralık 2026
 
 | Sürüm ve rapor | Oyunlar | Ne ölçüldü? |
