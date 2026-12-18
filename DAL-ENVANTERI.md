@@ -1,5 +1,15 @@
 # Lemmylevni depo envanteri
 
+## 18 Aralık 2026 · 2.1.15
+
+[Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.15/Lemmylevni-2.1.15-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.15) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.15)
+
+Etiket `lemmylevni-2.1.15` ve `kaynak/2.1.15` dalı aynı [`263491d1`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/263491d175b034449427062ef6c476620940c03a) kaydını gösteriyor.
+
+[Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50177932552) · [Yayın doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50250907124) · [Teknik rapor](evidence/2.1.15/README.md)
+
+Paket 416.270.347 bayt. SHA-256 `f73898225bda82cf7eb5010c50ce3e86e6a1cd50f7578ab25fbc986d9c6409db`
+
 ## 17 Aralık 2026 · 2.1.14
 
 | Kayıt | Konum |
