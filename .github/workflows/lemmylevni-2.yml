@@ -20,7 +20,7 @@ jobs:
       - name: 2.1.17 timing, input, history, memory, DRS and driver preparation
         run: |
           set -euo pipefail
-          for suite in baseline hitch history creation budget drs warm input; do
+          for suite in baseline hitch history creation budget restore drs warm input; do
             python3 -B "tests/lemmylevni2/${suite}217.py"
           done
   check217:

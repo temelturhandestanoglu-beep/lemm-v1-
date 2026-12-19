@@ -1,4 +1,4 @@
-"""Replay a real format trace and exercise the opt-in cache against counted D3D12/Vulkan signals."""
+"""Replay a real format trace and exercise the automatic cache against counted D3D12/Vulkan signals."""
 from pathlib import Path
 import re
 import sys
@@ -69,7 +69,6 @@ void consistent(const Trial& t){
     assert(s.buried.empty() && s.graveyard.empty() && s.alternate.result!=s.result);
 }
 void replay(Geometry f, Geometry p, bool enabled, int expected, bool known=true){
-    assert(!setenv(option,enabled?"1":"0",1));
     Trial t(f);
     auto& s=t.s;
     s.vram.known=known;
@@ -87,18 +86,50 @@ void replay(Geometry f, Geometry p, bool enabled, int expected, bool known=true)
                 int(known),t.allocated,nr::message);
 }
 int main(){
-    assert(!unsetenv(option) && !Session{}.floatCache.adaptive);
-    for(auto bad:{"","0","11","1x"," 1","true"}){
+    assert(!unsetenv(option) && Session{}.floatCache.adaptive);
+    // Each session snapshots its own setting. Changing the environment cannot affect an active frame.
+    {
+        Trial automatic(wide);
+        assert(!setenv(option,"0",1));
+        Trial legacy(wide);
+        assert(!setenv(option,"1",1));
+        assert(automatic.s.floatCache.adaptive && !legacy.s.floatCache.adaptive && Session{}.floatCache.adaptive);
+    }
+    for(auto bad:{"","0","00","01","11","1x"," 1","1 ","true","false","-1"}){
         assert(!setenv(option,bad,1) && !Session{}.floatCache.adaptive);
     }
     assert(Session::FrameBytes(wide)==189.890625*MiB);
     assert(Session::FrameBytes(packed)==210.9375*MiB);
-    for(bool on:{false,true}){
+    const char* options[]={"0","1","1x",nullptr};
+    for(auto value:options){
+        if(value)assert(!setenv(option,value,1));
+        else assert(!unsetenv(option));
+        const bool on=!value || std::string(value)=="1";
+        std::printf("Testing override %s\n",value ? value : "(unset)");
+
         replay(bucket(10,1708,960,2560,1440),bucket(26,1708,960,2560,1440),on,2);
         replay(wide,packed,on,on?2:38);
         replay(bucket(10,2560,1440,3840,2160,true),bucket(26,2560,1440,3840,2160,true),on,on?3:75);
         replay(bucket(10,3840,2160),bucket(26,3840,2160),on,75);
         replay(wide,packed,on,75,false);
+    }
+    // All remaining admission, failure and soak cases run without an override.
+    assert(!std::getenv(option) && Session{}.floatCache.adaptive);
+    // A padded synthetic target exactly at the 256 MiB cap, then one pixel column over.
+    for(unsigned extra:{0u,1u}){
+        auto f=wide,p=packed;
+        f.colourWidth=p.colourWidth=6031+extra;
+        f.colourHeight=p.colourHeight=2048;
+        auto targetF=target(f);
+        assert(Session::FrameBytes(f,ResultDesc(&targetF,f))==256*MiB+extra*2048*8);
+        Trial t(f);
+        t.change(p);
+        assert(!t.s.alternate.result);
+        t.change(f); t.change(p);
+        assert(bool(t.s.alternate.result)==!extra);
+        if(!extra)assert(t.s.floatCache.residentBytes==256*MiB);
+        else assert(t.s.floatCache.sizeRejects>=2);
+        consistent(t);
     }
     // First large departure has no proof of a round trip. Reject even with ample budget.
     {

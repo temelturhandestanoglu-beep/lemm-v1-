@@ -2751,11 +2751,11 @@ struct Session
         UINT64 peakBytes = 0, residentBytes = 0;
         Geometry prior;
         ULONGLONG priorAt = 0;
-        // Read once per session. The larger allowance is experimental and explicitly opt-in.
+        // Automatic per session. Explicit zero or a malformed override retains the 200 MiB cap.
         const bool adaptive = []
         {
             const char* value = std::getenv("LEMMY_217_ADAPTIVE_VRAM");
-            return value && value[0] == '1' && !value[1];
+            return !value || (value[0] == '1' && !value[1]);
         }();
     } floatCache;
     bool seedRestoredOutput = false;
