@@ -248,13 +248,19 @@ static void GoruntuKorumaControls(Config* config)
         if (ImGui::SliderFloat(label, &value, 0.f, 1.f, "%.2f"))
             option = value;
     };
-    slider("Tone fidelity", config->LemmyToneFidelity);
-    HelpMarker("Puts back the game's own black level and brightness balance where NR moved them, over areas of"
-               "\nabout 16 pixels. NR's fine detail and edges stay. 0 off, 1 the game's tone. After NR, before"
-               "\nframe generation. NR without upscaling only.");
-    slider("Colour fidelity", config->LemmyColourFidelity);
-    HelpMarker("The same for colour: saturation and hue NR shifted go back to the game's, NR's detail stays."
-               "\n0 off, 1 the game's colours.");
+    // 2.1.16: one tone and colour control (GoruntuKoruma flag 2048) in place of tone and colour fidelity, adaptive
+    // black and highlights; Config.cpp turned their saved values into it.
+    if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
+        AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
+        DlssNr::Backend::MochizukiPlacementNow() != DlssNr::Backend::MochizukiPlace::Present)
+    {
+        float match = std::clamp(config->LemmyLevelMatch.value_or_default(), 0.f, 1.f) * 100.f;
+        if (ImGui::SliderFloat("Tone and colour match", &match, 0.f, 100.f, "%.0f%%"))
+            config->LemmyLevelMatch = std::clamp(match, 0.f, 100.f) / 100.f;
+        HelpMarker("Puts the game's own tone and colour back where NR shifted them (crushed blacks, darker mid"
+                   "\ntones, dimmer highlights, faded colour), measured per 32-pixel area and brightness level, so"
+                   "\nNR's fine detail stays. 0% off, 100% the game's tone and colour. 8-bit SDR without upscaling.");
+    }
     slider("HUD guard", config->LemmyHudGuard);
     HelpMarker("While the camera moves, pixels on edges that never change are taken for the HUD (map, ammo,"
                "\ntext) and get the game's own pixels back, without NR. Builds up over a few frames of motion.");
@@ -266,18 +272,9 @@ static void GoruntuKorumaControls(Config* config)
     bool temporalGuard = config->LemmyGuardTemporal.value_or_default();
     if (ImGui::Checkbox("Stable still areas (experimental)", &temporalGuard))
         config->LemmyGuardTemporal = temporalGuard;
-    if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
-        AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
-        DlssNr::Backend::MochizukiPlacementNow() != DlssNr::Backend::MochizukiPlace::Present)
-    {
-        bool black = config->LemmyAdaptiveBlack.value_or_default();
-        if (ImGui::Checkbox("Adaptive black level (experimental)", &black))
-            config->LemmyAdaptiveBlack = black;
-        bool light = config->LemmyLightColour.value_or_default();
-        if (ImGui::Checkbox("Recover highlights and colour (experimental)", &light))
-            config->LemmyLightColour = light;
-        HelpMarker("Both options require 8-bit SDR without upscaling. Skipped when Frame Reuse can delay the output.");
-    }
+    if (AmdPresentExperimental::GuardDelayedNow())
+        ImGui::TextWrapped("Bidirectional Frame Reuse can show a delayed frame: halo and tone and colour match are off"
+                           " now. The unidirectional modes keep them.");
     ImGui::TreePop();
 }
 
@@ -642,8 +639,7 @@ static void ResetMochizuki(Config* c)
 #undef MZR_U
 #undef MZR_B
     Unset(c->MochizukiAco, c->MochizukiRdna2Int8, c->MochizukiPlacement, c->NrFoveation, c->LemmyGuardHalo,
-          c->LemmyToneFidelity, c->LemmyColourFidelity, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal,
-          c->LemmyAdaptiveBlack, c->LemmyLightColour);
+          c->LemmyLevelMatch, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal);
     UnsetPerson(c);
     // Unset, it would fall back to MochizukiTemporal; its default is on.
     c->MochizukiContinuity = false;

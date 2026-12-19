@@ -27,12 +27,13 @@ def gate():
     assert 'guard, f.reset,' in present
     start = present.index('inline bool SdrBackBuffer(')
     predicate = present[start:present.index('\n}', start)+2]
-    start = present.index('            guard.tone = cfg.')
+    start = present.index('            guard.hud = cfg.')
     settings = present[start:present.index('            ID3D12Resource* const nrAnswer = result;', start)]
     start = guard.index('    struct Settings\n')
     fields = guard[start:guard.index('\n    };', start)+7]
     return r"""
 #include "SceneSdr.h"
+#include <algorithm>
 #include <cassert>
 namespace DlssNr { namespace Backend {
 enum class MochizukiPlace { Legacy, Present };
@@ -47,8 +48,8 @@ struct State {
 bool IsTarget() { return true; }
 template<class T> struct Value { T v{}; T value_or_default() const { return v; } };
 struct Config {
-    Value<float> LemmyToneFidelity, LemmyColourFidelity, LemmyHudGuard;
-    Value<bool> LemmyDither, LemmyGuardTemporal, LemmyGuardHalo, LemmyAdaptiveBlack, LemmyLightColour, MochizukiFrameReuse;
+    Value<float> LemmyLevelMatch, LemmyHudGuard;
+    Value<bool> LemmyDither, LemmyGuardTemporal, LemmyGuardHalo, MochizukiFrameReuse;
     Value<unsigned> MochizukiRenoSourceEncoding, MochizukiFrameReuseMode, MochizukiRenoPassesMode, MochizukiRenoFastMethod;
 };
 """ + predicate + '\n' + fields + r"""
@@ -58,13 +59,12 @@ template<class T> bool Select(T& guard, DXGI_FORMAT format, int space, bool temp
     const bool mochizuki = true;
     struct { bool terminalImage = true; } in;
     Config cfg;
-    cfg.LemmyToneFidelity.v = guard.tone;
-    cfg.LemmyColourFidelity.v = guard.colour;
+    // 2.1.16: the scene request bits now ask for the tone and colour match that replaced both scene options.
     cfg.LemmyDither.v = guard.dither;
     cfg.LemmyGuardTemporal.v = temporal;
-    cfg.LemmyAdaptiveBlack.v = (mode & 512) != 0;
-    cfg.LemmyLightColour.v = (mode & 1024) != 0;
+    cfg.LemmyLevelMatch.v = (mode & 1536) ? .75f : 0.f;
 """ + settings + r"""
+    (void)guardDelayed;  // 2.1.16: read after the block, by the delayed-frame notice
     return true;
 }
 void Test() {
@@ -74,8 +74,8 @@ void Test() {
             s.tone = .25f * tone;
             bool eligible = f != DXGI_FORMAT_R10G10B10A2_UNORM;
             assert(Select(s,f,DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,t!=0,m));
-            assert(s.adaptiveBlack == (eligible && (m & 512)));
-            assert(s.lightColour == (eligible && (m & 1024)));
+            assert(!s.adaptiveBlack && !s.lightColour);
+            assert(s.levelMatch == ((eligible && (m & 1536)) ? .75f : 0.f));
             assert(s.temporal == (eligible && t));
             assert(s.tone == .25f * tone);
             if (!eligible) {

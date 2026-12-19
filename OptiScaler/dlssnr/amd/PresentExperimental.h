@@ -69,6 +69,14 @@ inline bool runtimeLoaded = false;
 inline std::atomic<bool> holdsNetwork { false };
 // A takeover which already tried its single wait may only poll. A new Present claim cancels that retirement.
 inline std::atomic<bool> takeoverPending { false };
+// 2.1.16: while bidirectional Frame Reuse can show a delayed frame, the image guard's halo and tone and colour match
+// stand aside (the game's current frame is no reference for a delayed answer). The menu says so while it happens.
+inline std::atomic<uint64_t> guardDelayedAt { 0 };
+inline bool GuardDelayedNow()
+{
+    const uint64_t at = guardDelayedAt.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < 1500;
+}
 inline void Check(HRESULT h)
 {
     if (FAILED(h))
@@ -1192,8 +1200,6 @@ struct Context
         {
             const auto& cfg = *Config::Instance();
             AmdPreSr::GoruntuKoruma::Settings guard;
-            guard.tone = cfg.LemmyToneFidelity.value_or_default();
-            guard.colour = cfg.LemmyColourFidelity.value_or_default();
             guard.hud = cfg.LemmyHudGuard.value_or_default();
             guard.dither = cfg.LemmyDither.value_or_default();
             // Present has already excluded HDR10. Scene/temporal correction still requires 8-bit SDR.
@@ -1201,9 +1207,12 @@ struct Context
             const bool sdr = cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
             guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
             guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
+            // 2.1.16 tone and colour match: on the terms of the scene options it replaced (tone and colour fidelity,
+            // adaptive black and highlights; their Settings fields stay 0 here).
+            const float match = std::clamp(cfg.LemmyLevelMatch.value_or_default(), 0.f, 1.f);
+            bool guardDelayed = false;
             const bool checkPair = in.terminalImage && (guard.tone > 0 || guard.colour > 0 || guard.halo);
-            if (mochizuki && (checkPair || (sdr8 && (cfg.LemmyAdaptiveBlack.value_or_default() ||
-                                                     cfg.LemmyLightColour.value_or_default()))))
+            if (mochizuki && (checkPair || (sdr8 && match > 0)))
             {
                 using namespace DlssNr::Backend;
                 const LemmySdr::ScenePath path { IsTarget(),
@@ -1217,14 +1226,22 @@ struct Context
                                                  cfg.MochizukiRenoFastMethod.value_or_default() };
                 path.CheckReference(guard.tone, guard.colour, guard.halo);
                 // Explicit Present can be delayed even if an upscaler is present.
+                guardDelayed = !path.Aligned() && (guard.halo || match > 0);
                 guard.halo = guard.halo && path.Aligned();
                 if (path.Allowed())
-                {
-                    guard.adaptiveBlack = cfg.LemmyAdaptiveBlack.value_or_default();
-                    guard.lightColour = cfg.LemmyLightColour.value_or_default();
-                }
+                    guard.levelMatch = match;
             }
             ID3D12Resource* const nrAnswer = result;
+            if (guardDelayed)
+            {
+                guardDelayedAt.store(GetTickCount64(), std::memory_order_relaxed);
+                static bool delayedReported = false;
+                if (!delayedReported)
+                    LOG_INFO("Lemmylevni image guard: halo and tone and colour match stand aside while bidirectional "
+                             "Frame Reuse can show a delayed frame (mode {}); the unidirectional modes keep them",
+                             cfg.MochizukiFrameReuseMode.value_or_default());
+                delayedReported = true;
+            }
             try
             {
                 result = koruma->Record(cmd.Get(), input.Get(), result, width, height, guard, f.reset,
@@ -1239,6 +1256,13 @@ struct Context
                     changesReported = true;
                     LOG_WARN("Lemmylevni image guard: light HUD pass unavailable ({}); the full block pass runs instead",
                              koruma->ChangesError());
+                }
+                // 2.1.16: the tone and colour match could not be made; the rest of the guard runs. Reported once.
+                static bool matchReported = false;
+                if (!matchReported && koruma->MatchUnavailable())
+                {
+                    matchReported = true;
+                    LOG_ERROR("Lemmylevni image guard: tone and colour match off ({})", koruma->MatchError());
                 }
             }
             catch (const std::exception& e)
@@ -1274,7 +1298,8 @@ struct Context
                               << " shadow=0 halo=" << guard.halo << " fine=0";
                         label << " bits=" << (format == DXGI_FORMAT_R10G10B10A2_UNORM ? 10 : 8);
                         if (guard.Scene())
-                            label << " adaptiveBlack=" << guard.adaptiveBlack << " lightColour=" << guard.lightColour;
+                            label << " adaptiveBlack=" << guard.adaptiveBlack << " lightColour=" << guard.lightColour
+                                  << " levelMatch=" << guard.levelMatch;
                         meter->settings = label.str();
                         sampling = meter->Record(device.Get(), cmd.Get(), tick, width, height, input.Get(), nrAnswer,
                                                  result, true);

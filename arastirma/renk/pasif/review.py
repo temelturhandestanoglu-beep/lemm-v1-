@@ -11,7 +11,8 @@ STAGES = re.compile(r"^LemmySDR v=1 (.+?) in\[([^]]+)\] nr\[([^]]+)\] out\[([^]]
 OBS = ('p0.1','p1','Y','C','dE','hue','dark','mid','bright','excess','step1')
 FIELDS = ('engine','bits','model','apply','optimized','size','foveated','style','styleGrade','styledPass',
           'preprocess','curve','passes','frameReuse','mode','cycle','anchor','late','stable',
-          'tone','colour','hud','dither','temporal','shadow','halo','fine','adaptiveBlack','lightColour','runtimeSettings')
+          'tone','colour','hud','dither','temporal','shadow','halo','fine','adaptiveBlack','lightColour','levelMatch',
+          'runtimeSettings')
 
 
 def validate_bands(frames, recover):

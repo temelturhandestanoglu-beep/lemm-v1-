@@ -207,8 +207,7 @@ reset += menu[menu.index('static void ResetMochizuki('):menu.index('// Beside th
 int main() {
     Config c;
     c.LemmyGuardHalo = c.LemmyDither = c.LemmyGuardTemporal = true;
-    c.LemmyAdaptiveBlack = c.LemmyLightColour = true;
-    c.LemmyToneFidelity = c.LemmyColourFidelity = c.LemmyHudGuard = 0.8f;
+    c.LemmyLevelMatch = c.LemmyHudGuard = 0.8f;
     c.NrFoveation = 4;
     c.MochizukiContinuity = c.MochizukiFrameReuse = true;
     c.LegacyFlowEngine = 1u;
@@ -218,8 +217,8 @@ int main() {
     for (int i = 0; i < 2; ++i) {
         ResetMochizuki(&c);
         assert(!c.LemmyGuardHalo && !c.LemmyDither && !c.LemmyGuardTemporal);
-        assert(!c.LemmyAdaptiveBlack && !c.LemmyLightColour && !c.NrFoveation);
-        assert(!c.LemmyToneFidelity && !c.LemmyColourFidelity && !c.LemmyHudGuard);
+        assert(!c.LemmyLevelMatch && !c.NrFoveation);
+        assert(!c.LemmyHudGuard);
         assert(!c.MochizukiContinuity.value_or_default() && !c.MochizukiFrameReuse.value_or_default());
         assert(c.LegacyFlowEngine == 1u && c.AmdGraphicsWait == 3);
         assert(!c.MochizukiPlacement && !c.MochizukiAco && !c.MochizukiRdna2Int8);

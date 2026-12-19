@@ -39,11 +39,12 @@ def generate(root):
             initial = field[1]
             other = {'true': 'false', 'false': 'true', '1': '2', '0': '2'}[initial]
             tests.append(f'Check("{group}.{name}", &Settings::{member}, {initial}, {other});')
-    fields.append(re.search(r'CustomOptional<bool> LemmyAdaptiveBlack [^;]+;', header)[0])
-    load.append(section(config, '            auto adaptiveBlack = readBool(', '            LemmyLightColour.set_from_config'))
+    # 2.1.16: tone and colour fidelity, adaptive black (with the older LemmyGuardShadow) and highlights became one key.
+    fields.append(re.search(r'CustomOptional<float> LemmyLevelMatch [^;]+;', header)[0])
+    load.append(section(config, '            auto levelMatch = readFloat(', '            LemmyHudGuard.set_from_config'))
     save.append(section(config, '        ini.Delete("DlssNr", "LemmyGuardShadow")',
-                        '        ini.SetValue("DlssNr", "LemmyLightColour"'))
-    tests.append('ShadowMigration();')
+                        '        ini.SetValue("DlssNr", "LemmyHudGuard"'))
+    tests.append('ToneMigration();')
     read_string = function(config, 'std::optional<std::string> Config::readString')
     read_string = re.sub(r'    _log\.push_back\(.*\);', '', read_string)
     return '\n'.join([
@@ -52,9 +53,12 @@ def generate(root):
         section(fov, 'namespace Foveation', 'inline constexpr char Shader'), '}',
         function(config, 'std::string GetBoolValue(std::optional<bool>'),
         function(config, 'std::string GetIntValue(std::optional<int>'),
+        function(config, 'std::string GetFloatValue(std::optional<float>'),
+        function(config, 'static inline bool isFloat('),
         read_string.replace('Config::', '').replace('bool lowercase)', 'bool lowercase = false)'),
         function(config, 'std::optional<int> Config::readInt').replace('Config::', ''),
         function(config, 'std::optional<bool> Config::readBool').replace('Config::', ''),
+        function(config, 'std::optional<float> Config::readFloat').replace('Config::', ''),
         'struct Settings { Settings* Instance() { return this; }', *fields,
         'void Load() {', *load, '} void Save() {', *save, '} };',
         BODY, 'int main() {', *tests, 'Grids(); return failures > 0; }',
@@ -72,6 +76,8 @@ HEAD = r"""
 #include <optional>
 #include <string>
 #include <utility>
+#include <sstream>
+#include <vector>
 #include "dlssnr/backend/Continuity.h"
 using UINT = unsigned;
 struct Ini {
@@ -127,28 +133,48 @@ void Check(std::string key, Option Settings::*member, T initial, T other) {
     Expect(ini.values.at(key) == Text(initial), key + " explicit menu default");
 }
 
-void ShadowMigration() {
-    for (auto legacy : {"auto", "false", "true"}) {
-        for (auto scene : {"auto", "false", "true"}) {
-            ini.values.clear();
-            ini.values["DlssNr.LemmyGuardFine"] = "true";
-            ini.values["DlssNr.LemmyGuardShadow"] = legacy;
-            ini.values["DlssNr.LemmyAdaptiveBlack"] = scene;
-            Settings current;
-            current.Load();
-            std::string expected = std::string(scene) == "auto" ? legacy : scene;
-            assert(current.LemmyAdaptiveBlack.value_or_default() == (expected == "true"));
-            current.Save();
-            assert(!ini.values.count("DlssNr.LemmyGuardShadow") && !ini.values.count("DlssNr.LemmyGuardFine"));
-            assert(ini.values.at("DlssNr.LemmyAdaptiveBlack") == expected);
-            current.LemmyAdaptiveBlack = false;
-            current.Save();
-            Settings reload;
-            reload.Load();
-            assert(!reload.LemmyAdaptiveBlack.value_or_default());
-        }
+void ToneMigration() {
+    struct Case { std::map<std::string, std::string> ini; float expected; };
+    const std::string k = "DlssNr.";
+    const std::vector<Case> cases = {
+        {{}, 0.f},
+        {{{k + "LemmyAdaptiveBlack", "true"}}, 1.f},
+        {{{k + "LemmyLightColour", "true"}}, 1.f},
+        {{{k + "LemmyGuardShadow", "true"}}, 1.f},
+        {{{k + "LemmyGuardShadow", "true"}, {k + "LemmyAdaptiveBlack", "false"}}, 0.f},
+        {{{k + "LemmyGuardShadow", "true"}, {k + "LemmyAdaptiveBlack", "auto"}}, 1.f},
+        {{{k + "LemmyToneFidelity", "0.35"}}, .35f},
+        {{{k + "LemmyToneFidelity", "0.3"}, {k + "LemmyColourFidelity", "0.6"}}, .6f},
+        {{{k + "LemmyColourFidelity", "0.6"}, {k + "LemmyLightColour", "true"}}, 1.f},
+        {{{k + "LemmyToneFidelity", "1.7"}}, 1.f},
+        {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "0.25"}}, .25f},
+        {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "0.000000"}}, 0.f},
+        {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "auto"}}, 1.f},
+    };
+    const char* retired[] = {"LemmyGuardShadow", "LemmyGuardFine", "LemmyToneFidelity", "LemmyColourFidelity",
+                             "LemmyAdaptiveBlack", "LemmyLightColour"};
+    for (const auto& c : cases) {
+        ini.values = c.ini;
+        ini.values[k + "LemmyGuardFine"] = "true";
+        Settings current;
+        current.Load();
+        Expect(std::abs(current.LemmyLevelMatch.value_or_default() - c.expected) < 1e-6f, "tone migration value");
+        current.Save();
+        for (auto name : retired)
+            Expect(!ini.values.count(k + name), std::string("retired key kept: ") + name);
+        Settings reload;
+        reload.Load();
+        Expect(std::abs(reload.LemmyLevelMatch.value_or_default() - c.expected) < 1e-6f, "tone migration reload");
+        // An explicit off survives with the retired keys gone, and with them written back by an older version.
+        reload.LemmyLevelMatch = 0.f;
+        reload.Save();
+        ini.values[k + "LemmyAdaptiveBlack"] = "true";
+        Settings again;
+        again.Load();
+        Expect(again.LemmyLevelMatch.value_or_default() == 0.f, "explicit off survives");
     }
-    std::cout << "PASS 9 shadow profile migrations, one saved key, explicit off survives" << std::endl;
+    std::cout << "PASS " << cases.size() << " tone and colour migrations, retired keys removed, explicit off survives"
+              << std::endl;
 }
 
 void Grids() {
@@ -193,4 +219,4 @@ if __name__ == '__main__':
                         '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', str(src),
                         '-x', 'c++', '-', '-o', str(binary)], input=generate(src), text=True, check=True)
         subprocess.run([str(binary)], check=True)
-    print('PASS: 13 INI keys, explicit/default/auto/volatile, custom and stable foveation, continuity')
+    print('PASS: 13 INI keys, tone and colour migration, explicit/default/auto/volatile, custom and stable foveation, continuity')

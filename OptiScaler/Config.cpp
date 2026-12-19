@@ -627,16 +627,27 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiStabilizerStrength.set_from_config(readFloat("DlssNr", "MochizukiStabilizerStrength"));
             MochizukiStabilizerThreshold.set_from_config(readFloat("DlssNr", "MochizukiStabilizerThreshold"));
             NrFoveation.set_from_config(readInt("DlssNr", "Foveation"));
-            LemmyToneFidelity.set_from_config(readFloat("DlssNr", "LemmyToneFidelity"));
-            LemmyColourFidelity.set_from_config(readFloat("DlssNr", "LemmyColourFidelity"));
+            // 2.1.16: one tone and colour control in place of tone and colour fidelity, adaptive black and highlights.
+            // A saved choice of it wins; otherwise the retired keys turn into it once (Save deletes them): either scene
+            // switch on is the full match, a fidelity slider keeps its value. As before, an explicit adaptive black
+            // setting overrides the older LemmyGuardShadow.
+            auto levelMatch = readFloat("DlssNr", "LemmyLevelMatch");
+            if (!levelMatch.has_value())
+            {
+                auto adaptiveBlack = readBool("DlssNr", "LemmyAdaptiveBlack");
+                if (!adaptiveBlack.has_value())
+                    adaptiveBlack = readBool("DlssNr", "LemmyGuardShadow");
+                float retired = adaptiveBlack.value_or(false) || readBool("DlssNr", "LemmyLightColour").value_or(false)
+                                    ? 1.f
+                                    : 0.f;
+                retired = std::max({ retired, readFloat("DlssNr", "LemmyToneFidelity").value_or(0.f),
+                                     readFloat("DlssNr", "LemmyColourFidelity").value_or(0.f) });
+                if (retired > 0.f)
+                    levelMatch = std::min(retired, 1.f);
+            }
+            LemmyLevelMatch.set_from_config(levelMatch);
             LemmyHudGuard.set_from_config(readFloat("DlssNr", "LemmyHudGuard"));
             LemmyGuardTemporal.set_from_config(readBool("DlssNr", "LemmyGuardTemporal"));
-            // One shadow correction. A saved explicit choice overrides the retired legacy switch.
-            auto adaptiveBlack = readBool("DlssNr", "LemmyAdaptiveBlack");
-            if (!adaptiveBlack.has_value())
-                adaptiveBlack = readBool("DlssNr", "LemmyGuardShadow");
-            LemmyAdaptiveBlack.set_from_config(adaptiveBlack);
-            LemmyLightColour.set_from_config(readBool("DlssNr", "LemmyLightColour"));
             LemmyGuardHalo.set_from_config(readBool("DlssNr", "LemmyGuardHalo"));
             LemmyDither.set_from_config(readBool("DlssNr", "LemmyDither"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
@@ -1977,19 +1988,18 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",
                      GetFloatValue(Instance()->MochizukiStabilizerThreshold.value_for_config()).c_str());
         ini.SetValue("DlssNr", "Foveation", GetIntValue(Instance()->NrFoveation.value_as_chosen()).c_str());
-        ini.SetValue("DlssNr", "LemmyToneFidelity",
-                     GetFloatValue(Instance()->LemmyToneFidelity.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "LemmyColourFidelity",
-                     GetFloatValue(Instance()->LemmyColourFidelity.value_for_config()).c_str());
+        // 2.1.16: the retired tone and colour keys became LemmyLevelMatch when the INI was read.
+        ini.Delete("DlssNr", "LemmyGuardShadow");
+        ini.Delete("DlssNr", "LemmyGuardFine");
+        ini.Delete("DlssNr", "LemmyToneFidelity");
+        ini.Delete("DlssNr", "LemmyColourFidelity");
+        ini.Delete("DlssNr", "LemmyAdaptiveBlack");
+        ini.Delete("DlssNr", "LemmyLightColour");
+        ini.SetValue("DlssNr", "LemmyLevelMatch",
+                     GetFloatValue(Instance()->LemmyLevelMatch.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmyHudGuard", GetFloatValue(Instance()->LemmyHudGuard.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardTemporal",
                      GetBoolValue(Instance()->LemmyGuardTemporal.value_for_config()).c_str());
-        ini.Delete("DlssNr", "LemmyGuardShadow");
-        ini.Delete("DlssNr", "LemmyGuardFine");
-        ini.SetValue("DlssNr", "LemmyAdaptiveBlack",
-                     GetBoolValue(Instance()->LemmyAdaptiveBlack.value_as_chosen()).c_str());
-        ini.SetValue("DlssNr", "LemmyLightColour",
-                     GetBoolValue(Instance()->LemmyLightColour.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmyDither", GetBoolValue(Instance()->LemmyDither.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine",
