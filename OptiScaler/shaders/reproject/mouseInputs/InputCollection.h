@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../FrameWarp216.h"
 #include <shared_mutex>
 #include <vector>
 #include <DirectXMath.h>
@@ -70,6 +71,7 @@ class InputCollection
     uint32_t cumulativeX = 0;
     uint32_t cumulativeY = 0;
     DirectX::XMINT2 simStartCumulative[8] {};
+    uint64_t simIds[8] {};
 
     // The same sim start can be reported by Streamline and by the Reflex marker it sends
     uint64_t lastSimFrameId = UINT64_MAX;
@@ -87,6 +89,7 @@ class InputCollection
     }
 
     void addNewDelta(InputDelta delta);
+    FrameWarp216::Input readWarpInput(uint64_t frameId);
 
     // Called on the simulation start marker, repeated calls for the same frame are ignored
     void startCollectingForFrame(uint64_t frameId);

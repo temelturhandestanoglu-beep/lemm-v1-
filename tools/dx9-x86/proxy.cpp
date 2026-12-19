@@ -128,6 +128,13 @@ struct D3D9
         ComPtr<IDirect3DSurface9> surface, readback;
         ComPtr<IDirect3DQuery9> copyDone;
         transfer216::Timing transfer;
+        enum class Route
+        {
+            Staged,
+            Probe,
+            Direct
+        };
+        Route route = Route::Staged;
         HANDLE shared = nullptr;
         Handle section;
         void* view = nullptr;
@@ -152,8 +159,9 @@ struct D3D9
         }
         bool Made() const { return texture != nullptr; }
 
-        bool Make(IDirect3DDevice9* game, UINT w, UINT h, uint32_t, bool cpu)
+        bool Make(IDirect3DDevice9* game, UINT w, UINT h, uint32_t backFormat, bool cpu)
         {
+            route = Route::Staged;
             if (cpu ||
                 FAILED(game->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture,
                                            &shared)) ||
@@ -172,6 +180,8 @@ struct D3D9
                 if (!view)
                     return false;
                 transfer.Start(hostFolder.c_str(), GetCurrentProcessId(), false, w, h);
+                if (backFormat == D3DFMT_A8R8G8B8 && Setting(L"DirectReadback", false))
+                    route = Route::Probe;
             }
             return SUCCEEDED(texture->GetSurfaceLevel(0, &surface));
         }
@@ -196,6 +206,39 @@ struct D3D9
         // copied (a multisampled back buffer cannot be stretched), the whole back buffer is.
         bool Capture(IDirect3DDevice9* game, IDirect3DSurface9* back, const RECT* source, const RECT* dest, HWND window)
         {
+            // Opt-in for matching, single-sample back buffers on the shared-memory path only.
+            // A stage is rebuilt on device, size, format or reset. Never defer a frame or its lock.
+            if (!shared && route != Route::Staged)
+            {
+                D3DSURFACE_DESC desc {};
+                if (!source && !dest &&
+                    (route == Route::Direct ||
+                     (SUCCEEDED(back->GetDesc(&desc)) && desc.Pool == D3DPOOL_DEFAULT &&
+                      (desc.Usage & D3DUSAGE_RENDERTARGET) && desc.MultiSampleType == D3DMULTISAMPLE_NONE &&
+                      desc.Format == D3DFMT_A8R8G8B8 && desc.Width == width && desc.Height == height)))
+                {
+                    bool rejected = false;
+                    if (Read9(game, back, &rejected))
+                    {
+                        if (route == Route::Probe)
+                            Log("DirectReadback active: %ux%u, no intermediate StretchRect", width, height);
+                        route = Route::Direct;
+                        return true;
+                    }
+                    // Retry this full frame through the original path only for an unsupported source.
+                    if (!rejected)
+                        return false;
+                }
+                else if (dest && route == Route::Direct &&
+                         FAILED(game->UpdateSurface(readback.Get(), nullptr, surface.Get(), nullptr)))
+                {
+                    // A partial destination preserves the previous frame outside the rectangle.
+                    // The last direct read is its only up-to-date copy. Never publish stale borders.
+                    return false;
+                }
+                route = Route::Staged;
+                Log("DirectReadback unavailable or rectangles requested: retaining StretchRect for this stage");
+            }
             RECT into {}, client {};
             const RECT whole { 0, 0, LONG(width), LONG(height) };
             const bool scaled = dest && GetClientRect(window, &client) && client.right > 0 && client.bottom > 0;
@@ -218,10 +261,20 @@ struct D3D9
             }
             if (shared)
                 return Wait9(game);
+            return Read9(game, surface.Get());
+        }
+
+        bool Read9(IDirect3DDevice9* game, IDirect3DSurface9* image, bool* rejected = nullptr)
+        {
             D3DLOCKED_RECT from {};
             const auto begin = transfer.Stamp();
-            if (FAILED(game->GetRenderTargetData(surface.Get(), readback.Get())))
+            const auto result = game->GetRenderTargetData(image, readback.Get());
+            if (FAILED(result))
+            {
+                if (rejected)
+                    *rejected = result == D3DERR_INVALIDCALL;
                 return false;
+            }
             const auto readDone = transfer.Stamp();
             if (FAILED(readback->LockRect(&from, nullptr, D3DLOCK_READONLY)))
                 return false;

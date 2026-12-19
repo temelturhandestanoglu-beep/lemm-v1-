@@ -84,12 +84,28 @@ APPROVED.update({name: spec[0] for name, spec in EDITS_216.items()})
 ADDED_216 = {"tools/dx9-x86/Transfer216.h": "4a7e00318a95aedf8ac95c4a778983e203f90439"}
 
 
+# Direct readback is opt-in. Restore the complete timing-only proxy before checking earlier edits.
+READBACK_216 = {
+    "tools/dx9-x86/proxy.cpp": (
+        "c5e8b8eb89d277673a8c4465180bc96d535e6127",
+        [(130, 130, 130, 137), (154, 155, 161, 162), (156, 156, 163, 164), (174, 174, 182, 184),
+         (198, 198, 208, 241), (220, 220, 263, 268), (222, 223, 270, 275), (224, 224, 276, 277)]),
+}
+APPROVED.update({name: spec[0] for name, spec in READBACK_216.items()})
+
+
 def restore_212(path):
     old, new, spans = EDITS_213[path]
     if git("hash-object", "--", path) != [APPROVED[path]]:
         raise SystemExit("Unreviewed source blob " + path)
     prior = subprocess.check_output(["git", "cat-file", "blob", old]).splitlines(True)
     actual = Path(path).read_bytes().replace(b"\r\n", b"\n").splitlines(True)
+    if path in READBACK_216:
+        timed = subprocess.check_output(["git", "cat-file", "blob", EDITS_216[path][0]]).splitlines(True)
+        for a, b, c, d in reversed(READBACK_216[path][1]):
+            actual[c:d] = timed[a:b]
+        if actual != timed:
+            raise SystemExit("Unexpected edit outside reviewed readback spans " + path)
     if path in EDITS_216:
         before = subprocess.check_output(["git", "cat-file", "blob", new]).splitlines(True)
         for a, b, c, d in reversed(EDITS_216[path][1]):
@@ -172,7 +188,7 @@ def check():
     changed = git("diff", "--name-only", BASE, "--", *paths)
     if sorted(changed) != sorted(APPROVED):
         raise SystemExit("Unexpected protected file diff")
-    print("All 142 files pinned: 125 original, 17 reviewed differences; 2 timing edits + 6 earlier edits reversed, 3 helpers pinned")
+    print("All 142 files pinned: 125 original, 17 reviewed differences; 1 opt-in readback + 2 timing edits + 6 earlier edits reversed, 3 helpers pinned")
 
 
 if __name__ == "__main__":

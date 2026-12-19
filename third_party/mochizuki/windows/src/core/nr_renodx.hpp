@@ -244,6 +244,10 @@ public:
     // The frame through every pass of the stack (Settings::passes) into StageFrame::output. Returns how many passes
     // ran the network (0: NR off, or every pass at zero strength - the frame copied through as it is).
     uint32_t record(VkCommandBuffer, const StageFrame&, const Network&);
+    // D3D12 bridge only. Record once. If the usual copy-out would be bitwise, leave the answer in the
+    // stage image and return it instead of writing StageFrame::output. The caller must finish its transfer
+    // and restore GENERAL before the next recording. Null means output was handled as in record().
+    VkImage record_for_readback(VkCommandBuffer, const StageFrame&, const Network&);
     // Local patch: whether StageFrame::first can be written (blits from the stage's result format and the frame's into
     // StageConfig::first_format), and whether the last record wrote it.
     bool exports_first() const;
@@ -284,7 +288,8 @@ public:
 
 private:
     struct Impl;
-    uint32_t record_impl(VkCommandBuffer, const StageFrame&, const Network&, const Continuation&);
+    uint32_t record_impl(VkCommandBuffer, const StageFrame&, const Network&, const Continuation&,
+                         VkImage* readback = nullptr);
     std::unique_ptr<Impl> impl_;
 };
 

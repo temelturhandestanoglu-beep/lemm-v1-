@@ -973,10 +973,10 @@ struct Stage::Impl {
         VkQueryPool pool{};
         double ns = 1.0;
         uint32_t slot = 0;
-        uint64_t frames = 0;
+        uint64_t frames = 0, samples = 0;
         std::vector<std::string> names[kSlots];
         std::vector<std::string> order;
-        std::map<std::string, std::pair<double, uint32_t>> acc;
+        std::map<std::string, double> acc;
     } prof;
     VkPipeline step_pipeline = VK_NULL_HANDLE;   // the next dispatch's pipeline instead of the program's (a specialised step)
     std::string mark_name;   // (research NR_IL_PROFMODES: the next dispatches' profiler name instead of the program's)
@@ -1011,18 +1011,18 @@ struct Stage::Impl {
         if (vkGetQueryPoolResults(device, prof.pool, prof.slot * Prof::kMax, uint32_t(n.size()), t.size() * 8, t.data(), 8,
                                   VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)
             return;
+        // A marker (including the first) can be skipped or run once per pass. Count completed frames.
+        ++prof.samples;
         for (size_t i = 1; i < n.size(); ++i) {
             if (!prof.acc.count(n[i])) prof.order.push_back(n[i]);
-            auto& a = prof.acc[n[i]];
-            a.first += double(t[i] - t[i - 1]) * prof.ns * 1e-6;
-            ++a.second;
+            prof.acc[n[i]] += double(t[i] - t[i - 1]) * prof.ns * 1e-6;
         }
         if (prof.frames % prof.every == 0) {
-            const double frames = double(prof.acc[prof.order.front()].second);
+            const double frames = double(prof.samples);
             std::string line = "[nr] RenoDX stage time a frame (ms):";
             double total = 0;
             for (const auto& k : prof.order) {
-                const double ms = prof.acc[k].first / frames;
+                const double ms = prof.acc[k] / frames;
                 total += ms;
                 char b[96];
                 std::snprintf(b, sizeof b, " %s %.3f", k.c_str(), ms);
@@ -1033,6 +1033,7 @@ struct Stage::Impl {
             nr::logf("%s%s", line.c_str(), b);
             prof.acc.clear();
             prof.order.clear();
+            prof.samples = 0;
         }
     }
 
@@ -1520,6 +1521,14 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
     return record_impl(cmd, fr, network, {});
 }
 
+VkImage Stage::record_for_readback(VkCommandBuffer cmd, const StageFrame& fr, const Network& network) {
+    // NR_RDX_DIRECT_READBACK=0 keeps the original two copies for A/B runs.
+    static const bool off = [] { const char* e = std::getenv("NR_RDX_DIRECT_READBACK"); return e && e[0] == '0'; }();
+    VkImage result{};
+    record_impl(cmd, fr, network, {}, off ? nullptr : &result);
+    return result;
+}
+
 uint32_t Stage::record_split(VkCommandBuffer cmd, const StageFrame& fr, const Network& network,
                              const Continuation& continuation) {
     return record_impl(cmd, fr, network, continuation);
@@ -1528,7 +1537,7 @@ uint32_t Stage::record_split(VkCommandBuffer cmd, const StageFrame& fr, const Ne
 void Stage::touch_submission() { impl_->gpu_uses.touch(); }
 
 uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Network& network,
-                            const Continuation& continuation) {
+                            const Continuation& continuation, VkImage* readback) {
     if (!fr.colour.fits_image() || !fr.output.fits_image())
         throw std::invalid_argument("frame exceeds its image extent");
     const auto invoke_network = [&](uint32_t pass, const ColourFrame& proxy, const ColourFrame& neural, bool reset) {
@@ -1709,17 +1718,24 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     // as before (copy in, decode, reduce, apply, copy out).
     static const bool sdr_inplace_off = [] { const char* e = std::getenv("NR_RDX_SDR_INPLACE"); return e && e[0] == '0'; }();
     const bool sdr_inplace = !m.hdr && passes == 1 && !sdr_inplace_off;
-    if (m.hdr || sdr_inplace) {
-        const bool out_ok = fr.output.full_image() && m.decoded_storage && (fr.output.usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
-                            fr.output.format == m.decoded_fmt && fr.output.width == W && fr.output.height == H;
-        const bool in_ok = fr.colour.full_image() && (!same || out_ok) && (fr.colour.usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
-                           fr.colour.format == m.frame_fmt && fr.colour.width == W && fr.colour.height == H;
+    const bool sampleable = fr.colour.full_image() && (fr.colour.usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
+                            fr.colour.format == m.frame_fmt && fr.colour.width == W && fr.colour.height == H;
+    const bool exact_output = fr.output.full_image() && m.decoded_storage && fr.output.format == m.decoded_fmt &&
+                              fr.output.width == W && fr.output.height == H;
+    // A bitwise copy-out followed by a transfer to a buffer can read the stage's result directly.
+    // The bridge's shared input/output then stays read-only, in GENERAL, through the entire recording.
+    const bool direct_readback = readback && same && sampleable && exact_output && (m.hdr || !sdr_inplace_off) &&
+        !(fr.output.usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
+        fr.colour.before == VK_IMAGE_LAYOUT_GENERAL && fr.colour.after == VK_IMAGE_LAYOUT_GENERAL &&
+        fr.output.before == VK_IMAGE_LAYOUT_GENERAL && fr.output.after == VK_IMAGE_LAYOUT_GENERAL;
+    if (m.hdr || sdr_inplace || direct_readback) {
+        const bool out_ok = exact_output && (fr.output.usage & VK_IMAGE_USAGE_STORAGE_BIT);
+        const bool in_ok = sampleable && (!same || out_ok || direct_readback);
         if (in_ok || out_ok) {
             borrow = &m.borrow_slot();
-            // the output's view first - the frame that is also the output is read in place
-            // only when its answer is stored in place too (else the copy-out would start from the wrong layout)
+            // With a shared image the input may be sampled only if no transfer will write back into it.
             if (out_ok) borrow->out = m.view_of(fr.output.image, fr.output.format);
-            if (in_ok && (!same || borrow->out)) borrow->in = m.view_of(fr.colour.image, fr.colour.format);
+            if (in_ok && (!same || borrow->out || direct_readback)) borrow->in = m.view_of(fr.colour.image, fr.colour.format);
         }
     }
     const bool read_in_place = borrow && borrow->in;
@@ -1742,8 +1758,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     // frame with storage usage stands in for it)
     const bool w0_prep_ok = !m.prep_on || (fr.colour.format == VK_FORMAT_R16G16B16A16_SFLOAT &&
                                            (fr.colour.usage & VK_IMAGE_USAGE_STORAGE_BIT));
-    const bool w0_frame = v6 && read_in_place && !w0_frame_off && m.f6.encoding == 1u && w0_format && w0_prep_ok &&
-                          fr.colour.width == W && fr.colour.height == H;
+    // The bridge used to linearize its copy. Keep that dispatch, including its rounding, on direct readback.
+    const bool w0_frame = v6 && read_in_place && !direct_readback && !w0_frame_off && m.f6.encoding == 1u &&
+                          w0_format && w0_prep_ok && fr.colour.width == W && fr.colour.height == H;
     Image frame_w0;
     if (w0_frame) {
         frame_w0 = m.work0;
@@ -1755,10 +1772,10 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         m.borrowed_w0 = VK_NULL_HANDLE; m.borrowed_pool = VK_NULL_HANDLE;
     }
     const Image& w0 = w0_frame ? frame_w0 : m.work0;
-    if ((m.hdr || sdr_inplace) && !m.in_place_logged) {
+    if ((m.hdr || sdr_inplace || direct_readback) && !m.in_place_logged) {
         m.in_place_logged = true;
         nr::logf("[nr] RenoDX stage: the frame %s, the answer %s", read_in_place ? "read in place" : "copied in",
-                 store_in_place ? "stored into the output" : "copied out");
+                 direct_readback ? "read directly by the bridge" : store_in_place ? "stored into the output" : "copied out");
     }
     // The output in GENERAL for the HDR store into it (after the linearize's reads when it is the frame itself).
     bool store_prepared = false;   // prepare_store ran (once a recording)
@@ -2059,7 +2076,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         m.strengths(k, &transfer, &color);
         const Image& ref = k == 0 ? (m.hdr ? w0 : m.original) : m.stack_out(k - 1);
         Image& write = m.stack_out(k);
-        // the SDR frame read where it is (one pass): its view and sets naming it from the borrow pool
+        // Only the first SDR pass can read the frame itself. Its sets must use this recording's borrow pool.
         const bool ref_frame = !m.hdr && k == 0 && read_in_place;
         const VkImageView ref_view = ref_frame ? borrow->in : ref.view;
         const auto SR = [&](Impl::P prog, const std::map<uint32_t, VkImageView>& v) {
@@ -2603,25 +2620,25 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 LegacyConstants u = c;
                 u.proxy_size[0] = u.neural_size[0] = NW; u.proxy_size[1] = u.neural_size[1] = NH;
                 m.dispatch(cmd, Impl::kDecodeUpL,
-                           m.S(Impl::kDecodeUpL, {{0, ref.view}, {1, m.proxy.view}, {2, m.look_out.view}, {3, ref.view},
-                                                  {4, write.view}}), &u, sizeof u, gx, gy);
+                           SR(Impl::kDecodeUpL, {{0, ref_view}, {1, m.proxy.view}, {2, m.look_out.view}, {3, ref_view},
+                                                 {4, write.view}}), &u, sizeof u, gx, gy);
             } else
             m.dispatch(cmd, Impl::kDecodeL,
-                       m.S(Impl::kDecodeL, {{0, ref.view}, {1, rp}, {2, rn}, {3, ref.view}, {4, write.view}}), &c, sizeof c,
+                       SR(Impl::kDecodeL, {{0, ref_view}, {1, rp}, {2, rn}, {3, ref_view}, {4, write.view}}), &c, sizeof c,
                        gx, gy);
             // RunBlackLevelRestore (in RenoDX on D3D12 and on D3D11 through its D3D12 bridge; its Vulkan path runs the
             // legacy pair alone, no restore; kept here on every route): the reduce on the pass's codec set at the
             // network's extent, the unshaped one when the look shaped the answer, then the apply.
             if (sdr_restore) {
                 c.proxy_size[0] = c.neural_size[0] = NW; c.proxy_size[1] = c.neural_size[1] = NH;
-                const std::map<uint32_t, VkImageView> set{{0, ref.view}, {1, m.proxy.view}, {2, m.neural.view},
-                                                          {3, ref.view}, {4, write.view}, {5, m.block_mean.view}};
+                const std::map<uint32_t, VkImageView> set{{0, ref_view}, {1, m.proxy.view}, {2, m.neural.view},
+                                                          {3, ref_view}, {4, write.view}, {5, m.block_mean.view}};
                 const Impl::P reduce = route.shaped ? Impl::kReduceLUnshaped : Impl::kReduceL;
-                m.dispatch(cmd, reduce, m.S(reduce, set), &c, sizeof c, (W + 31) / 32, (H + 31) / 32);
+                m.dispatch(cmd, reduce, SR(reduce, set), &c, sizeof c, (W + 31) / 32, (H + 31) / 32);
                 LegacyConstants a = c;
                 a.padding[0] = s.sdr_black_restore == 1u ? 2.f : 0.061f;
                 a.padding[1] = restore_mode;
-                m.dispatch(cmd, Impl::kApplyL, m.S(Impl::kApplyL, set), &a, sizeof a, gx, gy);
+                m.dispatch(cmd, Impl::kApplyL, SR(Impl::kApplyL, set), &a, sizeof a, gx, gy);
             }
         }
         executed = int32_t(k);
@@ -2676,7 +2693,11 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                    sizeof dv, gx, gy);
     }
 
-    if (store_in_place) {
+    if (direct_readback) {
+        // Includes the last SDR pass's actual ping-pong surface and any debug overlay. The host
+        // brackets its read with barriers before this stage can write the surface again.
+        *readback = result->handle;
+    } else if (store_in_place) {
         Impl::image_barrier(cmd, fr.output.image, VK_IMAGE_LAYOUT_GENERAL, fr.output.after,
                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, fr.output.after_stage,
                             fr.output.after_access);
@@ -2712,7 +2733,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     // The next frame's writes into the stack's images after this copy read them.
     Impl::memory_barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT);
-    m.mark(cmd, "copy-out");
+    m.mark(cmd, direct_readback ? "direct-readback-ready" : "copy-out");
     // the engine-data panel's divisor (Facts::divisor): the scale texel, every 32nd frame
     if (v6 && !m.units.absolute && m.scale.handle && (m.recordings & 31u) == 1u) {
         if (!m.probe) {

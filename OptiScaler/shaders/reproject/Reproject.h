@@ -201,6 +201,9 @@ class Reproject
     const uint32_t* _statsMapped[StatsLatency] = {};
 
     bool _cacheValid = false;
+    bool _frameWarp = false; // Only selected by the standalone DX12 output.
+    FrameWarp216::Tracker _warpTracker;
+    bool _bypass = false;
 
     // What the next dispatch records
     struct DispatchPlan
@@ -275,7 +278,6 @@ class Reproject
     bool _orbitDetected = false;
     std::atomic<bool> _thirdPerson = false;
     std::atomic<bool> _hasStats = false;
-    bool _bypass = false; // reprojection paused, the frame is passed through
 
     // Direction cache, ping-ponged cubemaps
     uint32_t _cacheIndex = 0; // the one with the newest data
@@ -318,7 +320,7 @@ class Reproject
     // Motion vectors have been provided and look usable
     bool HasMotionStats() const { return _hasStats; }
 
-    // Reprojection paused by the 3rd person detection, valid after FilloutStruct
+    // Reprojection paused by the camera or input checks, valid after FilloutStruct
     bool IsBypassed() const { return _bypass; }
 
     virtual ~Reproject() = default;

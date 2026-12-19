@@ -54,6 +54,11 @@ jobs:
           set -euo pipefail
           python3 -B tests/lemmylevni2/cronos216.py
           python3 -B tests/lemmylevni2/renodx216.py
+          python3 -B tests/lemmylevni2/nrgpu216.py
+          python3 -B tests/lemmylevni2/bridge_wait216.py
+          python3 -B tests/lemmylevni2/frame_warp216.py
+          git submodule update --init --depth=1 external/xess
+          python3 -B tests/lemmylevni2/warp_xemfg216.py --sdk-root external/xess
           python3 -B tests/lemmylevni2/dx9_transfer216.py
           python3 -B tests/lemmylevni2/capture216.py
           git submodule update --init --depth=1 external/simpleini
@@ -124,7 +129,7 @@ jobs:
           f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
           grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
           grep -Ev "$f5" "$RUNNER_TEMP/all.txt" | grep -Ev '^OptiScaler/framegen/xefg/XeFG_Dx12\.(cpp|h)$' > "$RUNNER_TEMP/fg.txt"
-          # smooth_lock reverses the two timing edits and reconstructs all six 2.1.12 sources and checks them against upstream before checking the new hashes.
+          # smooth_lock reverses the opt-in DX9 readback and two timing edits and reconstructs all six 2.1.12 sources and checks them against upstream before checking the new hashes.
           host='tools/dx9-x86/host.cpp'
           test "$(git rev-parse "$imp:$host")" = 22b422cbe339f647472cf4d7e9f1fa3cbe3d0809
           test "$(git rev-parse "HEAD:$host")" = 03227d091e2b9948103492f202da013ce0fc7eba
@@ -340,7 +345,9 @@ jobs:
           for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS_ROOT=%%I"
           call "%VS_ROOT%\VC\Auxiliary\Build\vcvarsall.bat" x86 >nul || exit /b 1
           cl /nologo /O2 /std:c++20 /EHsc /MT /utf-8 tests\dx9_transfer216_win.cpp /Fe:"%RUNNER_TEMP%\dx9read.exe" || exit /b 1
-          "%RUNNER_TEMP%\dx9read.exe"
+          "%RUNNER_TEMP%\dx9read.exe" || exit /b 1
+          cl /nologo /O2 /std:c++20 /EHsc /MT /utf-8 tests\bridge_wait216_win.cpp /Fe:"%RUNNER_TEMP%\dx9wait.exe" || exit /b 1
+          "%RUNNER_TEMP%\dx9wait.exe"
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -416,6 +423,12 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\guard_changes214.cpp /Fe:"%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
           "%RUNNER_TEMP%\gc214\gc214.exe" || exit /b 1
           "%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
+      - name: 2.1.16 standalone Frame Warp mouse latch, HUD, depth mask and edges (D3D11 WARP)
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          cl /nologo /std:c++20 /EHsc /O2 /W4 /utf-8 /I"%RUNNER_TEMP%\guard214" /I. tests\frame_warp216_win.cpp /Fe:"%RUNNER_TEMP%\warp216.exe" || exit /b 1
+          "%RUNNER_TEMP%\warp216.exe"
       - name: 2.1.15 koruma P1-C gorunum yeniden kullanimi ve P1-A test varyanti, 2.1.14 ile bit bit (WARP, debug layer)
         if: ${{ !cancelled() }}
         shell: bash

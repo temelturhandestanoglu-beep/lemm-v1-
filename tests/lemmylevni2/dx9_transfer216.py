@@ -63,6 +63,7 @@ void FlushWorker() { assert(queued); queued(nullptr,nullptr); queued = nullptr; 
 using namespace dx9wire;
 // GetRenderTargetData, LockRect, packed copy and UnlockRect are intentionally different durations.
 constexpr unsigned D3DLOCK_READONLY = 1;
+constexpr int D3DERR_INVALIDCALL = -1;
 bool FAILED(int h) { return h < 0; }
 struct D3DLOCKED_RECT { int Pitch; const void* pBits; };
 struct Source {
@@ -83,6 +84,8 @@ struct Stage {
     struct { unsigned pitch = 16; } build;
     bool Capture() {
         auto game = &readback;
+        auto image = surface.Get();
+        bool* rejected = nullptr;
         @REGION9@
         return true;
     }

@@ -2,6 +2,8 @@
 #include <Config.h>
 
 #include "Reproject_Dx12.h"
+#include <LemmyGuardDxbc.h>
+#include <cstddef>
 #include "Reproject_Common.h"
 #include "precompile/reproject_Shader.h"
 #include "precompile/reproject_mask_h_Shader.h"
@@ -294,7 +296,20 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
         }
     }
 
-    if (!CreateComputePipeline(InDevice, &_pipelineState, reproject_cso, sizeof(reproject_cso), shaderCode.c_str()))
+    static_assert(offsetof(ReprojectionParams, Calibration) == 128 && offsetof(ReprojectionParams, PixelAngle) == 144 &&
+                  offsetof(ReprojectionParams, MouseDelta) == 160 &&
+                  offsetof(ReprojectionParams, SimStartMouse) == 168);
+    wchar_t flag[2] {};
+    _frameWarp = State::Instance().activeFgOutput == FGOutput::Reprojection &&
+                 State::Instance().activeFgInput == FGInput::DLSSG &&
+                 GetEnvironmentVariableW(L"LEMMY_FRAME_WARP", flag, 2) == 1 && flag[0] == L'1';
+    if (_frameWarp)
+        LOG_INFO("Experimental DX12 Frame Warp requested (standalone, calibrated mouse)");
+
+    if (!(_frameWarp ? CreateComputePipeline(InDevice, &_pipelineState, LemmyGuardDxbc::FrameWarpCompose,
+                                             sizeof(LemmyGuardDxbc::FrameWarpCompose), nullptr)
+                     : CreateComputePipeline(InDevice, &_pipelineState, reproject_cso, sizeof(reproject_cso),
+                                             shaderCode.c_str())))
     {
         LOG_ERROR("[{0}] Failed to create compute pipeline", _name);
         return;
@@ -314,8 +329,10 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
         return;
     }
 
-    if (!CreateComputePipeline(InDevice, &_latchPipeline, reproject_latch_cso, sizeof(reproject_latch_cso),
-                               latchShaderCode.c_str()))
+    if (!(_frameWarp ? CreateComputePipeline(InDevice, &_latchPipeline, LemmyGuardDxbc::FrameWarp,
+                                             sizeof(LemmyGuardDxbc::FrameWarp), nullptr)
+                     : CreateComputePipeline(InDevice, &_latchPipeline, reproject_latch_cso,
+                                             sizeof(reproject_latch_cso), latchShaderCode.c_str())))
     {
         LOG_ERROR("[{0}] Failed to create latch compute pipeline", _name);
         return;
@@ -396,6 +413,27 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     if (!_init || !_device || !realPresent || !hudless || !cmdList || !depth)
         return false;
 
+    if (_frameWarp)
+    {
+        const auto back = realPresent->GetDesc();
+        const auto scene = hudless->GetDesc();
+        const auto z = depth->GetDesc();
+        if (fakePresent || !velocity || State::Instance().activeFgOutput != FGOutput::Reprojection ||
+            State::Instance().activeFgInput != FGInput::DLSSG || !params.ScreenWidth || !params.ScreenHeight ||
+            back.Width != params.ScreenWidth || back.Height != params.ScreenHeight || scene.Width != back.Width ||
+            scene.Height != back.Height || !CompareResourceFormats(back.Format, scene.Format) ||
+            (back.Format != DXGI_FORMAT_R8G8B8A8_UNORM && back.Format != DXGI_FORMAT_R16G16B16A16_FLOAT &&
+             back.Format != DXGI_FORMAT_R10G10B10A2_UNORM) ||
+            (params.DepthWidth && params.DepthWidth != z.Width) ||
+            (params.DepthHeight && params.DepthHeight != z.Height) || back.SampleDesc.Count != 1 ||
+            scene.SampleDesc.Count != 1 || z.SampleDesc.Count != 1 || back.DepthOrArraySize != 1 ||
+            scene.DepthOrArraySize != 1 || z.DepthOrArraySize != 1)
+        {
+            _bypass = true;
+            return false;
+        }
+    }
+
     ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), cmdList);
 
     _counter++;
@@ -454,21 +492,24 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
         ReleaseCacheResources();
     auto plan = PlanDispatch(params, cacheReady, velocity != nullptr);
 
-    ResourceBarrier(cmdList, currentBuffer, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
-    ResourceBarrier(cmdList, realPresent, realPresentState, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    if (!_frameWarp || !_bypass)
+    {
+        ResourceBarrier(cmdList, currentBuffer, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+        ResourceBarrier(cmdList, realPresent, realPresentState, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
-    cmdList->CopyResource(currentBuffer, realPresent);
+        cmdList->CopyResource(currentBuffer, realPresent);
 
-    // Make sure present is in D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
-    if (fakePresent)
-        ResourceBarrier(cmdList, fakePresent, fakePresentState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-    ResourceBarrier(cmdList, realPresent, D3D12_RESOURCE_STATE_COPY_SOURCE,
-                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-    ResourceBarrier(cmdList, hudless, hudlessState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        // Make sure present is in D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
+        if (fakePresent)
+            ResourceBarrier(cmdList, fakePresent, fakePresentState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        ResourceBarrier(cmdList, realPresent, D3D12_RESOURCE_STATE_COPY_SOURCE,
+                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        ResourceBarrier(cmdList, hudless, hudlessState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        ResourceBarrier(cmdList, currentBuffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    }
     ResourceBarrier(cmdList, depth, depthState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     if (plan.statsUpdate)
         ResourceBarrier(cmdList, velocity, velocityState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-    ResourceBarrier(cmdList, currentBuffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
     // Create views
     auto presentDesc = realPresent->GetDesc();
@@ -618,6 +659,17 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     }
 
     PlanRecorded(plan);
+
+    // Keep learning from motion statistics while paused. The swapchain must stay bit-identical.
+    if (_frameWarp && _bypass)
+    {
+        ResourceBarrier(cmdList, depth, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, depthState);
+        if (plan.statsUpdate)
+            ResourceBarrier(cmdList, velocity, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, velocityState);
+        ResourceBarrier(cmdList, _depthMask, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        return false;
+    }
 
     // Late latch, as close as possible to the reprojection itself
     cmdList->SetPipelineState(_latchPipeline);

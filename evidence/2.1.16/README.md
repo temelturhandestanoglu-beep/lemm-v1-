@@ -1,5 +1,7 @@
 # Lemmylevni 2.1.16 · Geliştirme raporu
 
+[GPU kopyaları ve geç kamera düzeltmesi](gpu-frame-warp.md) Mochizuki NR, DX9 ve bağımsız Frame Warp çalışmasını, beklenen faydayı ve doğrulama sınırlarını kapsar.
+
 [Performans incelemesi](performans.md) renk hücrelerinin paylaşımını, HUD hesabını, BGRA8 kopyasını, RenoDX önbelleğini ve ölçüm sınırlarını kapsar.
 
 ## 19 Aralık · Renk, bellek ve aktarım incelemesi

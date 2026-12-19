@@ -5099,7 +5099,7 @@ struct Session
         bool followed = false;             // Follow ran for the producer
         bool signalled = false;            // the producer's Signal(toVk, produced) is on the game queue
         bool submitted = false;            // the network's vkQueueSubmit went through
-        bool reuseTouched = false;         // recording may have queued secondary command buffers
+        bool renoTouched = false;          // recording may have initialized stage images or queued secondaries
     };
 
     // One frame, between the halves of the game's list, from any game queue: the network, or its colour passed
@@ -5121,12 +5121,12 @@ struct Session
         catch (const std::exception& e)
         {
             const NrError::Kind kind = KindOf(e);
-            if (sub.reuseTouched && !sub.submitted && kind != NrError::DeviceLost)
+            if (sub.renoTouched && !sub.submitted && kind != NrError::DeviceLost)
             {
-                // The abandoned primary may have already changed the stage's CPU history and queued tails.
-                // Retire the runtime on its last real submit; never execute a tail from the abandoned primary.
+                // Even without Frame Reuse, the stage may have marked new images GENERAL in a recording that
+                // never ran. Retire on the last real submit, including any tails from the abandoned primary.
                 UINT64 finished = 0;
-                auto old = TakeNetwork("discarding a failed Frame Reuse recording", finished);
+                auto old = TakeNetwork("discarding a failed RenoDX recording", finished);
                 ReleaseLater(std::move(old), finished);
                 resetPending = true;
             }
@@ -5274,9 +5274,9 @@ struct Session
 
     // The frame through the RenoDX stage (TheAutomatic/dlss-5-amd-project's MochizukiNrRuntime): RenoDX encodes the
     // frame into the network's proxy and composes each pass's answer back, the network running once per pass of its
-    // stack with that pass's own controls and history (feature pass + 1). In place, in the frame's image. Whether a
-    // pass used its history.
-    bool RecordReno(VkCommandBuffer c, nr::EngineFrame& frame)
+    // stack with that pass's own controls and history (feature pass + 1). Returns whether a pass used its history.
+    // A non-null readback replaces the frame's image for the final copy to the shared buffer only.
+    bool RecordReno(VkCommandBuffer c, nr::EngineFrame& frame, VkImage& readback)
     {
         const nr::renodx::Settings& rs = job.reno;
         const uint32_t count = nr::renodx::stack_passes(rs);
@@ -5462,6 +5462,8 @@ struct Session
             if (!result.ok)
                 resetPending = true;
         }
+        else if (!netImage.image && job.controls.apply_model)
+            readback = runtime->reno->record_for_readback(c, sf, network);
         else
             runtime->reno->record(c, sf, network);
         dispatches.store(calls, std::memory_order_relaxed);
@@ -5674,10 +5676,11 @@ struct Session
                 frame.depth_inverted = job.depthInverted;
             }
         }
+        VkImage readback = VK_NULL_HANDLE;
         if (runtime->reno)
         {
-            sub.reuseTouched = bool(ticket);
-            consumed = RecordReno(c, frame);
+            sub.renoTouched = true;
+            consumed = RecordReno(c, frame, readback);
         }
         else if (motion)
         {
@@ -5722,11 +5725,11 @@ struct Session
             Blit(c, netImage.image, colour.image, { 0, 0 }, { int32_t(w), int32_t(h) }, { 0, 0 },
                  { int32_t(w), int32_t(h) }, VK_FILTER_NEAREST);
         }
-        ImageBarrier(c, colour.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        const VkImage source = readback ? readback : colour.image;
+        ImageBarrier(c, source, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                      VK_ACCESS_TRANSFER_READ_BIT);
-        // The RenoDX stage writes the frame in place whatever apply_model says: without the model the frame goes out
-        // as it came, from the upload buffer.
+        // With application disabled, ignore RenoDX's answer and return the frame from its upload buffer.
         if (runtime->reno && !job.controls.apply_model)
         {
             const VkBufferCopy whole { 0, 0, colourFootprint.bytes };
@@ -5736,7 +5739,14 @@ struct Session
         {
             VkBufferImageCopy out = colourFootprint.vk;
             out.imageExtent = { w, h, 1 };
-            vkCmdCopyImageToBuffer(c, colour.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, output.buffer, 1, &out);
+            vkCmdCopyImageToBuffer(c, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, output.buffer, 1, &out);
+            // A stage image stays in GENERAL between recordings. Order reuse after this transfer, even if the next
+            // recording switches to a different number of passes or uses the original copy-out path.
+            if (readback)
+                ImageBarrier(c, readback, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                             VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
         }
         // Person protection's first pass, when the core or the RenoDX stage wrote it (in GENERAL). The barrier after
         // the copy keeps the next frame's write behind it.
