@@ -7,7 +7,7 @@ Bu klasör ürün değildir. Pakete girmez. 2.1.x boyunca yapılan ölçümlerin
 - `akis/`: Ara kare ve hareket araştırması. `akis/smooth_probe.py`, F5 Smooth düzeltmesini `smooth.yml` içinde doğrular.
 - `n3-hareket/`: Derinlikli ve derinliksiz kamera hareketi (N3) denemeleri.
 - `oyun-testi/`: 2.1.3 test paketinin kör oyun testi kayıtlarını okuyan araç.
-- `renk/seviye-esleme/`: 2.1.16 renk adayı (yayımlanmadı); simülasyon ve karar.
+- `renk/seviye-esleme/`: seviye eşleme; 18 Aralık'ta yayımlanmadı, 2.1.16'da "Ton ve renk eşleme" olarak ürüne girdi (GPU karşılığı, WARP testi, 1440p ve hareket değerlendirmesi).
 - `performans/`: 18 Aralık performans araştırması: zamanın nereye gittiği, görüntüyü değiştirmeyen ve değiştiren seçenekler, beklentiler.
 - `yol-haritasi-2026-12-19.md`: bütün oyun günlükleri, renk ve performans araştırması ve OpenNR konuşması üzerinden bir sonraki adımda kayda değer olanlar.
 - `mod-guncellemeleri-2026-12-19.md`: 12–19 Aralık'ta NR modlarında ve upstream OptiScaler'da çıkanlar, Lemmylevni'ye etkisi ve lisans durumu.

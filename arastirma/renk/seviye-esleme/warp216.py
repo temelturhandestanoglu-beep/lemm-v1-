@@ -4,7 +4,8 @@ tests/goruntu_koruma_warp.cpp runs GoruntuKoruma.h (the product header) frame by
 with an NR-like answer (crushed black floor, darker mid tones and highlights, faded colour, sharpened detail):
 
 - strength 100 % and 50 %, an even and an odd size, four panning frames each (the first starts the cells): every
-  output pixel within 1/255 of gpu_ref.level_match_sequence (FP16 readback), the mean within 0.05/255;
+  output channel within one FP16 step of gpu_ref.level_match_sequence (the guard writes FP16; WARP's conversion
+  truncates, so up to one step is expected, ~0.12/255 near white) and never more than 1/255;
 - the match asked for together with both retired scene steps gives the same bytes as the match alone;
 - with the halo step, and through the harness's extent change, invalidation and idle frames: finite, alpha kept.
 
@@ -116,11 +117,16 @@ def main():
                     assert np.isfinite(out[k]).all()
                     alpha = ((np.arange(h)[:, None] + np.arange(w)[None, :]) % 256)
                     assert np.array_equal(np.rint(out[k][..., 3] * 255).astype(int), alpha), (w, h, k)
-                    d = np.abs(out[k][..., :3] - ref[k]) * 255
+                    d = np.abs(out[k][..., :3] - ref[k])
+                    # One FP16 step at the reference's magnitude (normal range; 2^-24 below it), plus float slack.
+                    mag = np.maximum(np.abs(ref[k]), 2.0 ** -14)
+                    step = 2.0 ** (np.floor(np.log2(mag)) - 10)
+                    steps = d / (step * 1.01 + 1e-5)
                     moved = np.abs(ref[k] - frames[k][1]).mean() * 255
-                    print(f'MATCH {w}x{h} strength {strength:.2f} frame {k}: max {d.max():.4f} mean {d.mean():.5f} '
-                          f'(codes); the match moved NR by {moved:.3f} codes on average', flush=True)
-                    assert d.max() <= 1.0 and d.mean() <= .05, (w, h, strength, k, d.max(), d.mean())
+                    print(f'MATCH {w}x{h} strength {strength:.2f} frame {k}: max {d.max() * 255:.4f} mean '
+                          f'{d.mean() * 255:.5f} codes, at most {steps.max():.3f} FP16 steps; the match moved NR by '
+                          f'{moved:.3f} codes on average', flush=True)
+                    assert steps.max() <= 1 and d.max() * 255 <= 1.0, (w, h, strength, k, steps.max(), d.max())
                     assert moved > (.5 if strength == 1.0 else .25), moved
                 if strength == 1.0:
                     alone = [o.tobytes() for o in out]
