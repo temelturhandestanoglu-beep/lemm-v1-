@@ -451,6 +451,13 @@ jobs:
           python -X utf8 -I -B arastirma/renk/sahne/quality213.py before-213.h
           python -X utf8 -I -B tests/lemmylevni2/halo213.py
           python -X utf8 -I -B arastirma/renk/sahne/sdr10_213.py
+      # 2.1.16: the tone and colour match (GoruntuKoruma flag 2048) against its CPU reference on WARP, frame by frame.
+      - name: 2.1.16 ton ve renk esleme, WARP ile islemci referansi ayni
+        if: matrix.height == 1440
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: python -X utf8 -I -B arastirma/renk/seviye-esleme/warp216.py
       - name: 2.1.14 D3D12 debug katmani (DirectX Agility SDK 1.615.1, imzali, yalniz test)
         if: matrix.height == 2160
         shell: pwsh

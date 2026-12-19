@@ -128,6 +128,21 @@ int main(int argc, char** argv)
         return 40;
     s.temporal = (mode & 2) != 0;
     s.halo = (mode & 8) != 0;
+    // 2.1.16 (arastirma/renk/seviye-esleme/warp216.py): the tone and colour match strength as an optional tenth
+    // argument; mode 65536 also asks for both retired scene steps, which the match must replace.
+    const auto match = [](auto& settings, float strength, bool retired)
+    {
+        if constexpr (requires { settings.levelMatch; })
+        {
+            settings.levelMatch = strength;
+            if (retired)
+                settings.adaptiveBlack = settings.lightColour = true;
+            return true;
+        }
+        return strength <= 0.f && !retired;
+    };
+    if (!match(s, argc > 10 ? float(std::atof(argv[10])) : 0.f, (mode & 65536) != 0))
+        return 41;
     double elapsed = 0;
     Gpu g;
     ComPtr<IDXGIFactory4> factory;
