@@ -278,7 +278,7 @@ struct Frame
                                               uint16_t(0x3000 + (11 * v) % 4096), uint16_t(0x3800 + v % 1024) };
                     std::memcpy(p, rgba, sizeof rgba);
                 }
-                else if (converted)
+                else if (format == VK_FORMAT_B10G11R11_UFLOAT_PACK32)
                 {
                     // Unsigned 5-bit float exponents away from zero and infinity. Red occupies the low bits.
                     const uint32_t pixel =
@@ -290,7 +290,7 @@ struct Frame
                     p[0] = uint8_t(v);
                     p[1] = uint8_t(v * 13 + y);
                     p[2] = uint8_t(v * 7 + x);
-                    p[3] = uint8_t(255 - v);
+                    p[3] = converted ? 255 : uint8_t(255 - v);
                 }
             }
     }
@@ -443,19 +443,28 @@ struct Frame
     }
 };
 
-void test(Gpu& gpu, const char* shaders, VkFormat format, uint32_t width, uint32_t height)
+void test(Gpu& gpu, const char* shaders, VkFormat format, uint32_t width, uint32_t height, bool convert = false)
 {
     VkFormatProperties3 props { VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_3 };
     VkFormatProperties2 properties { VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2, &props };
-    const bool convert = format == VK_FORMAT_B10G11R11_UFLOAT_PACK32;
     const auto stageFormat = convert ? VK_FORMAT_R16G16B16A16_SFLOAT : format;
     if (convert)
     {
         for (auto f : { format, stageFormat })
         {
-            vkGetPhysicalDeviceFormatProperties2(gpu.physical, f, &properties);
-            const auto both = VK_FORMAT_FEATURE_2_BLIT_SRC_BIT | VK_FORMAT_FEATURE_2_BLIT_DST_BIT;
-            require((props.optimalTilingFeatures & both) == both, "Missing float conversion support");
+            // Same eligibility as Session::Blittable. Lavapipe may not support R11G11B10 blit destinations.
+            VkFormatProperties fp {};
+            vkGetPhysicalDeviceFormatProperties(gpu.physical, f, &fp);
+            constexpr VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT |
+                                                  VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+            if ((fp.optimalTilingFeatures & need) == need)
+                continue;
+            require(format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 && f == format,
+                    "Mandatory control format lacks conversion support");
+            std::printf(
+                "SKIP R11G11B10 to RGBA16F: VkFormat %u optimal=%#x need=%#x, bridge would not select this route\n",
+                unsigned(f), fp.optimalTilingFeatures, need);
+            return;
         }
     }
     vkGetPhysicalDeviceFormatProperties2(gpu.physical, stageFormat, &properties);
@@ -508,8 +517,9 @@ void test(Gpu& gpu, const char* shaders, VkFormat format, uint32_t width, uint32
                 b.push_back(t[1]);
             }
         }
-        std::printf("PASS VkFormat=%u %ux%u passes=%u pairs=%u compared=%llu pixels differing=0", unsigned(format),
-                    width, height, passes, pairs, static_cast<unsigned long long>(width) * height * pairs);
+        std::printf("PASS VkFormat=%u stage=%u %ux%u passes=%u pairs=%u compared=%llu pixels differing=0",
+                    unsigned(format), unsigned(stageFormat), width, height, passes, pairs,
+                    static_cast<unsigned long long>(width) * height * pairs);
         if (gpu.queries)
         {
             const auto median = [](std::vector<double>& v)
@@ -542,7 +552,10 @@ try
                          VK_FORMAT_R16G16B16A16_SFLOAT })
         test(gpu, argv[1], format, 257, 145);
     test(gpu, argv[1], VK_FORMAT_R16G16B16A16_SFLOAT, 1708, 960);
-    test(gpu, argv[1], VK_FORMAT_B10G11R11_UFLOAT_PACK32, 1708, 960);
+    // Force a two-blit control independently of the optional packed float capabilities.
+    // This RGBA8 control exercises the transfers, it is not a production colour configuration.
+    test(gpu, argv[1], VK_FORMAT_R8G8B8A8_UNORM, 1708, 960, true);
+    test(gpu, argv[1], VK_FORMAT_B10G11R11_UFLOAT_PACK32, 1708, 960, true);
     test(gpu, argv[1], VK_FORMAT_R8G8B8A8_UNORM, 3840, 2160);
     return 0;
 }
