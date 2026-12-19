@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "MochizukiBackend.h"
 #include "MochizukiQueueDrain.h"
+#include "../../../third_party/mochizuki/windows/src/core/nr_frame_reuse_policy.hpp"
 #include <cstring>
 #include "../submission/SubmissionTls.h"
 #include "mochizuki_runtime/MochizukiNrApi.h"
@@ -529,6 +530,8 @@ bool MochizukiBackend::EnsureSession()
     }
     session = ctx;
     sessionReady = true;
+    lastReuseGrid = {};
+    haveJitter = false;
     sessionFailures = 0;
     api->controlsSentValid = false; // a new session starts from the runtime's defaults
     SetStatus("mochizuki: session ready");
@@ -885,8 +888,6 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     }
     if (newQueue)
         MigrateQueue(newQueue);
-    if (historyResetPending.exchange(false, std::memory_order_acq_rel))
-        ResetHistoryNow();
     bool previousPending = false;
     bool sameList = false;
     ID3D12CommandList* pendingCmd = nullptr;
@@ -896,6 +897,9 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         pendingCmd = pendingJobInfo.cmd;
         sameList = previousPending && pendingCmd == cmd;
     }
+    // Read after jobMutex: a recycled list may have published the reset just as Record started.
+    if (historyResetPending.exchange(false, std::memory_order_acq_rel))
+        ResetHistoryNow();
     if (sameList)
     {
         // A second Evaluate on the list that already carries this frame's job (DlssNrPreUpscale, DualFeature).
@@ -907,6 +911,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     // frames old with one frame of motion.
     const auto declineFrame = [this](const char* why) -> ID3D12Resource*
     {
+        lastReuseGrid = {};
+        haveJitter = false;
         if (api)
             api->exposureMask = 0;
         if (session && api->table.ResetHistory)
@@ -1038,6 +1044,23 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     // mochizuki has a switch of its own. An INI without MochizukiTemporal keeps what MochizukiTemporal gave it before.
     const bool temporalOn = Config::Instance()->MochizukiTemporal.value_or_default();
     const bool temporal = temporalOn && frame.motion;
+    // Unidirectional Frame Reuse can carry a split network across several frames. On the first frame of
+    // a different active grid, keep the stage but have it finish the old work off-screen and run a fresh
+    // anchor now. Clearing REUSE_GUIDES_VALID instead would destroy the stage and change its cadence.
+    ReuseGrid reuseGrid;
+    const auto& accepted = api->controlsSent;
+    const bool fast = accepted.reno_passes_mode == 1;
+    if (!ownLists && !frame.afterUpscale && !frame.terminalImage && temporal &&
+        (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) && api->controlsSentValid &&
+        accepted.reno_frame_reuse && accepted.reno_nr_enabled && accepted.apply_model &&
+        ::nr::frame_reuse::bridge_allows(accepted.reno_frame_reuse_mode, false, fast ? 1u : accepted.reno_passes,
+                                         fast && accepted.reno_fast_method == 4, settings.firstPass && fi.passes > 1))
+        reuseGrid = { fi.color_width, fi.color_height, frame.motionWidth ? frame.motionWidth : fi.color_width,
+                      frame.motionHeight ? frame.motionHeight : fi.color_height, frame.continuityCrop };
+    const bool reset = frame.reset || reuseGrid != lastReuseGrid;
+    lastReuseGrid = {}; // PrepareFrame, input, split or output failure breaks the chain.
+    if (reset || !temporal)
+        haveJitter = false;
     if (temporal)
     {
         // mochizuki: the vectors with the jitter's step added (MochizukiJitterHistory), on this list
@@ -1089,7 +1112,7 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.motion_height = frame.motionHeight;
         fi.motion_scale_x = frame.motionScaleX;
         fi.motion_scale_y = frame.motionScaleY;
-        fi.reset = frame.reset ? 1u : 0u;
+        fi.reset = reset ? 1u : 0u;
     }
 
     // Person protection's first pass. A runtime from before it refuses the flag; the frame then goes again without.
@@ -1099,6 +1122,26 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     MochizukiNrJob job {};
     job.struct_size = wantFirst ? uint32_t(sizeof(job)) : uint32_t(offsetof(MochizukiNrJob, first_pass_output));
     int32_t frameRc = api->table.PrepareFrame(session, &fi, &job);
+    // Preflight is advisory. Only this refusal follows input validation and precedes job creation.
+    // Reuse the same frame id and guides on the ordinary DRS path. Never retry a partially prepared job.
+    if (frameRc == MZ_NR_UNAVAILABLE && (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY) && !job.handle &&
+        !job.private_output && !job.first_pass_output && !wantFirst && api->table.GetLastError)
+    {
+        char reason[128] {};
+        if (api->table.GetLastError(reason, sizeof reason) == MZ_NR_OK &&
+            std::strcmp(reason, DlssNr::Continuity::RetryNormal) == 0)
+        {
+            // Only the pre-SR bridge requests a crop, under frameMutex. An ordinary answer must
+            // not re-arm the rejected crop on the next frame.
+            continuity = {};
+            fi.flags &= ~MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY;
+            fi.reset = 1;
+            reuseGrid.crop = false;
+            job = {};
+            job.struct_size = uint32_t(offsetof(MochizukiNrJob, first_pass_output));
+            frameRc = api->table.PrepareFrame(session, &fi, &job);
+        }
+    }
     if (wantFirst && frameRc == MZ_NR_INVALID_ARGUMENT)
     {
         firstPassRefused = true;
@@ -1202,6 +1245,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     if (ownLists)
         return RecordProducer(cmd, job.handle, job.private_output);
     ID3D12Resource* result = FinishRecord(cmd, job.handle, job.private_output);
+    if (result)
+        lastReuseGrid = reuseGrid;
     if (!result)
         api->exposureMask = 0;
     else if (api->setExposure && frame.exposure)
@@ -1363,7 +1408,10 @@ void MochizukiBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12Comman
                 retireRc = api->retireOnQueue ? api->retireOnQueue(session, pendingJobInfo.job, q)
                                               : api->table.Retire(session, pendingJobInfo.job);
                 if (retireRc != MZ_NR_OK)
+                {
                     api->discardExposure.store(true, std::memory_order_relaxed);
+                    historyResetPending.store(true, std::memory_order_release);
+                }
                 if (retireRc != MZ_NR_OK && api->table.GetLastError)
                     api->table.GetLastError(retireErr, sizeof retireErr);
             }
@@ -1440,6 +1488,7 @@ void MochizukiBackend::ListRecycled(ID3D12CommandList* list)
         pendingList.store(nullptr, std::memory_order_release);
         cancelling = true;
         api->discardExposure.store(true, std::memory_order_relaxed);
+        historyResetPending.store(true, std::memory_order_release);
         jobSession = session;
         cancel = api->table.CancelUnsubmitted;
         resetHistory = api->table.ResetHistory;
@@ -1672,6 +1721,8 @@ void MochizukiBackend::ResetHistoryNow()
 
 void MochizukiBackend::ResetTemporalNow()
 {
+    lastReuseGrid = {};
+    haveJitter = false;
     if (session && api && api->table.ResetHistory)
     {
         const int32_t resetRc = api->table.ResetHistory(session);

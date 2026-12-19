@@ -31,7 +31,7 @@ class MochizukiBackend final : public Host
     std::string runtimeStatus;           // api GetStatus, refreshed by Record at most every 500 ms
     ULONGLONG runtimeStatusTick = 0;     // Render thread only.
     std::atomic<bool> exiting { false }; // Set by OnProcessExit; every entry point returns early after it.
-    // InvalidateHistory found a Record running (the menu never waits on one); the next Record resets instead.
+    // Deferred menu invalidation or a failed submission. Only Record can clear its local guide history.
     std::atomic<bool> historyResetPending { false };
     // Function table copied from MochizukiNrGetApi (opaque here to keep header free of C ABI).
     struct Api;
@@ -58,6 +58,14 @@ class MochizukiBackend final : public Host
     std::unique_ptr<class MochizukiGuides> guides;
     float lastJitterX = 0.f, lastJitterY = 0.f;
     bool haveJitter = false;
+    // Active extents can change while the Vulkan images and reuse stage keep the same capacity.
+    // Record commits this only after recording the inputs and outputs. Empty means no usable anchor.
+    struct ReuseGrid
+    {
+        UINT width = 0, height = 0, motionWidth = 0, motionHeight = 0;
+        bool crop = false;
+        bool operator==(const ReuseGrid&) const = default;
+    } lastReuseGrid;
     // The last frame that reached PrepareFrame, to tell a second Evaluate of that same frame (NBA 2K27 sends one
     // before the first list is executed) from a new one while its job is pending. Render thread, under recordMutex.
     struct LastFrame

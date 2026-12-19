@@ -1,0 +1,299 @@
+"""Pre-SR Frame Reuse. Run the host's actual frame setup and the Vulkan scheduler on the recording stub."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+here = Path(__file__).resolve().parent
+root = here.parents[1]
+stub = here / 'frame_reuse_anchor'
+core = root / 'third_party/mochizuki/windows/src/core'
+backend = root / 'OptiScaler/dlssnr/backend'
+api = backend / 'mochizuki_runtime'
+host = (backend / 'MochizukiBackend.cpp').read_text(encoding='utf-8-sig')
+header = (backend / 'MochizukiBackend.h').read_text(encoding='utf-8-sig')
+frame = (backend.parent / 'amd/AmdPreSr.h').read_text(encoding='utf-8-sig')
+fixture = (stub / 'anchor_test.cpp').read_text(encoding='utf-8')
+
+
+def cut(src, start, end):
+    pos = src.index(start)
+    return src[pos:src.index(end, pos)]
+
+
+cpp = r"""
+#include "MochizukiNrApi.h"
+#include "MochizukiNrControls.h"
+#include "Continuity.h"
+#include <cassert>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <utility>
+@helpers@
+} // namespace
+
+using UINT = unsigned;
+using ULONGLONG = uint64_t;
+using D3D12_RESOURCE_STATES = int;
+constexpr int D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE = 1;
+struct D3D12_RESOURCE_DESC { UINT Width=3840,Height=2160; };
+struct ID3D12Resource { D3D12_RESOURCE_DESC GetDesc(){return {};} } game, vectors;
+struct ID3D12GraphicsCommandList {} list;
+using ID3D12CommandList=ID3D12GraphicsCommandList;
+struct ID3D12CommandQueue { void AddRef(){} void Release(){} };
+bool SameObject(void* a,void* b){return a==b;}
+namespace MochizukiCut {
+    void ClearPendingEnqueueIf(void*,void*){}
+    void ClearPendingEnqueueIfSubmitted(UINT,ID3D12CommandList* const*){}
+}
+namespace AmdPreSr { @frame@ }
+#define LOG_WARN(...)
+template<class... T> void LOG_ERROR(T...) {}
+#define LOG_INFO(...)
+ULONGLONG GetTickCount64() {static ULONGLONG now;return now+=16;}
+struct Config {
+    static Config* Instance(){static Config c;return &c;}
+    struct { bool value_or_default(){return true;} } MochizukiTemporal,MochizukiJitterHistory;
+};
+struct MochizukiFrameSettings { UINT passes=1,flags=0; };
+MochizukiFrameSettings MochizukiFrame(Config&){return {};}
+struct MochizukiGuides {
+    struct Out { ID3D12Resource* motion; int motionState; };
+    float dx=0,dy=0;
+    explicit MochizukiGuides(void*){}
+    Out Prepare(void*,AmdPreSr::Frame& f,bool,float x,float y){
+        dx=x;dy=y;return {f.motion,f.motionState};
+    }
+};
+
+struct Backend {
+    @fields@
+    @pending@
+    std::atomic<bool> historyResetPending=false,exiting=false;
+    ID3D12CommandQueue* queue=nullptr;
+    DlssNr::Continuity::Monitor continuity;
+    struct Api {
+        MochizukiNrApi table{};
+        unsigned exposureMask=0;
+        bool anyQueue=false;
+        std::atomic<bool> discardExposure=false;
+        int32_t (*retireOnQueue)(void*,void*,ID3D12CommandQueue*)=nullptr;
+        MochizukiNrControls controlsSent{};
+        bool controlsSentValid=true,setExposure=false;
+        uint32_t (*getFeatures)()=[](){return MOCHIZUKI_NR_FEATURE_FRAME_REUSE;};
+        void CaptureExposure(void*,const AmdPreSr::Frame&){}
+    } store,*api=&store;
+    void *session=this,*device=nullptr;
+    ID3D12GraphicsCommandList* cmd=&list;
+    uint64_t frameId=0;
+    bool ownLists=false,firstPassRefused=false,failedSplit=false;
+    ID3D12Resource* firstPass=nullptr;
+    struct { bool firstPass=false; } settings;
+    UINT FrameInfoSize(){return sizeof(MochizukiNrFrameInfo);}
+    unsigned attempts=0,failures=0;
+    bool hasHandle=false;
+    static inline const char* reason="continuity: incompatible active rectangle";
+    MochizukiNrFrameInfo info{},firstAttempt{};
+    Backend(unsigned mode=1,unsigned frames=1){
+        api->controlsSent.reno_nr_enabled=api->controlsSent.apply_model=api->controlsSent.reno_passes=1;
+        api->controlsSent.reno_frame_reuse=1;
+        api->controlsSent.reno_frame_reuse_mode=mode;
+        api->controlsSent.reno_frame_reuse_frames=frames;
+        api->table.GetLastError=[](char* dst,uint32_t size)->int32_t{
+            std::snprintf(dst,size,"%s",reason);return MZ_NR_OK;
+        };
+        api->table.PrepareFrame=[](void* ctx,const MochizukiNrFrameInfo* in,MochizukiNrJob* job)->int32_t{
+            auto& b=*static_cast<Backend*>(ctx);
+            b.info=*in;
+            if(++b.attempts==1) b.firstAttempt=*in;
+            if(b.failures){
+                --b.failures;
+                if(b.hasHandle) job->handle=ctx;
+                return MZ_NR_UNAVAILABLE;
+            }
+            job->handle=ctx;job->private_output=&game;return MZ_NR_OK;
+        };
+    }
+    ID3D12Resource* RecordProducer(void*,void*,void*){std::abort();}
+    ID3D12Resource* FinishRecord(void*,void*,void*){return failedSplit?nullptr:&game;}
+    void SetStatus(const char*){}
+    @hooks@
+    void arm(){pendingJobInfo={this,cmd};pendingList=cmd;}
+    ID3D12Resource* record(const AmdPreSr::Frame& frame){
+        attempts=0;
+        @pending_reset@
+        assert(!previousPending && !sameList);
+        @setup@
+        if(frameRc!=MZ_NR_OK || !job.handle || !job.private_output) return nullptr;
+        @finish@
+        return result;
+    }
+};
+
+AmdPreSr::Frame input(){
+    AmdPreSr::Frame f;
+    f.colour=&game; f.motion=&vectors;
+    f.width=2560; f.height=1440; f.motionWidth=3840; f.motionHeight=2160;
+    return f;
+}
+void transitions(const nr::HostDevice& host,const std::string& shaders,UINT mode,UINT period){
+    using namespace nr::frame_reuse;
+    Backend b(mode,period-1);
+    auto f=input();
+    Stage::Config c;
+    c.width=f.width; c.height=f.height;
+    c.frame_format=VK_FORMAT_R16G16B16A16_SFLOAT;
+    c.guides={f.motionWidth,f.motionHeight,1,1};
+    c.period=period;c.bidi=false;c.uni_whole=mode==2;c.delay=true;c.fwd_check=true;c.scrgb=true;
+    Stage stage(host,c,shaders);
+    StageFrame sf;
+    sf.colour=image(c.frame_format,f.width,f.height);
+    sf.output=image(c.frame_format,f.width,f.height);
+    sf.motion=image(VK_FORMAT_R16G16_SFLOAT,f.motionWidth,f.motionHeight);
+    sf.motion_scale_x=sf.motion_scale_y=1.f;
+    unsigned since=0;
+    for(unsigned i=0;i<2048;++i){
+        // Insert cuts at every phase, including a split with unfinished work.
+        const auto k=i%53;
+        f.continuityCrop=k>=9 && k<42;
+        f.height=f.continuityCrop?1080:1440;
+        f.motionHeight=f.continuityCrop?1620:2160;
+        f.width=(k>=23&&k<31)?2240:2560;
+        f.motionWidth=f.width*3/2;
+        f.reset=k==7;
+        f.jitterX=i%2?.25f:-.25f;
+        assert(b.record(f));
+        const bool restart=i==0 || k==7 || k==9 || k==23 || k==31 || k==42;
+        assert(bool(b.info.reset)==restart);
+        assert(b.attempts==1 && b.info.frame_id==i+1);
+        assert(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID);
+        assert(bool(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY)==f.continuityCrop);
+        assert(b.info.motion_width==f.motionWidth && b.info.motion_height==f.motionHeight);
+        assert(b.guides->dx==(restart?0.f:i%2?-.75f:.75f));
+        if(restart) since=0;
+        sf.reset=b.info.reset;
+        sf.meter_width=f.width;sf.meter_height=f.height;
+        auto head=new_list();
+        auto result=stage.record(head,sf,[&](VkCommandBuffer cmd,const StageFrame& in){
+            assert(in.reset==restart);
+            const auto split=stage.split();
+            auto last=split.rest_count?split.rest[split.rest_count-1]:split.tail?split.tail:cmd;
+            vkstub::events()[last].push_back({vkstub::Event::Note,VK_NULL_HANDLE,i});
+            return 1u;
+        },{});
+        assert(result.ok && !result.shown_late && result.network_calls==(since%period==0));
+        if(restart){
+            long long newest=-1;
+            walk(head,[&](long long frame){newest=frame;});
+            assert(result.completed && newest==i);
+        }
+        ++since;
+    }
+    stage.flush(new_list());
+}
+
+int main(){
+    @host@
+    for(UINT mode:{1,2}) for(UINT period=2;period<=8;++period) transitions(host,shaders.string(),mode,period);
+    // No extra resets when a configured schedule cannot run here.
+    for(UINT mode:{0,1,2,3}){
+        Backend off(mode);
+        auto in=input();
+        if(mode==1) off.api->controlsSent.reno_passes=2;
+        if(mode==2){
+            off.api->controlsSent.reno_passes_mode=1;
+            off.api->controlsSent.reno_fast_method=4;
+        }
+        assert(off.record(in) && !off.info.reset);
+        in.motionWidth=0;in.motionHeight=0;
+        assert(off.record(in) && !off.info.reset);
+    }
+    Backend b;
+    auto f=input();
+    assert(b.record(f) && b.info.reset);
+    assert(b.record(f) && !b.info.reset);
+    f.motionWidth=f.motionHeight=0;
+    assert(b.record(f) && b.info.reset);
+    f.motionWidth=f.width; f.motionHeight=f.height;
+    assert(b.record(f) && !b.info.reset);
+    f.frameReuseEligible=false;
+    assert(b.record(f) && !(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID));
+    f.frameReuseEligible=true;
+    assert(b.record(f) && b.info.reset);
+    b.failedSplit=true;
+    assert(!b.record(f));
+    b.failedSplit=false;
+    assert(b.record(f) && b.info.reset);
+    b.failures=1;
+    assert(!b.record(f) && b.attempts==1);
+    assert(b.record(f) && b.info.reset);
+    f.continuityCrop=true;
+    assert(b.record(f) && b.info.reset);
+    assert(b.record(f) && !b.info.reset);
+    // Only an explicit pre-job capacity refusal is retryable, exactly once on this frame.
+    b.failures=1;
+    assert(!b.record(f) && b.attempts==1); // malformed input
+    b.reason=DlssNr::Continuity::RetryNormal;
+    b.hasHandle=true;b.failures=1;
+    assert(!b.record(f) && b.attempts==1); // already claimed
+    auto begin=[&](UINT n,UINT h){
+        auto a=b.continuity.BeginExtent({},2560,h,n,n*16000,4.,[](auto...){return true;});
+        b.continuity.Finish(true);
+        return a.keep;
+    };
+    for(UINT n=1;n<=33;++n) assert(!begin(n,1440));
+    assert(begin(34,1080));
+    b.hasHandle=false;b.failures=1;
+    assert(b.record(f) && b.attempts==2 && b.info.reset);
+    assert(b.firstAttempt.frame_id==b.info.frame_id && b.firstAttempt.command_list==b.info.command_list);
+    assert((b.firstAttempt.flags ^ b.info.flags)==MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY);
+    assert(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID);
+    b.continuity.Finish(true); // successful ordinary result cannot keep retrying a rejected crop
+    assert(!begin(35,1080));
+    f.continuityCrop=false;
+    assert(b.record(f) && !b.info.reset);
+    f.continuityCrop=true;
+    b.failures=2;
+    assert(!b.record(f) && b.attempts==2);
+    assert(b.record(f) && b.info.reset);
+    ID3D12CommandList other;
+    b.arm();b.ListRecycled(&other);
+    assert(b.pendingJobInfo.job && !b.historyResetPending);
+    b.ListRecycled(&list);
+    assert(!b.pendingJobInfo.job && b.record(f) && b.info.reset);
+    ID3D12CommandList* lists[]={&other,&list};
+    b.api->table.Retire=[](void*,void*)->int32_t{return MZ_NR_FAILED;};
+    b.arm();b.Submitted(nullptr,1,lists);
+    assert(b.pendingJobInfo.job && !b.historyResetPending);
+    b.Submitted(nullptr,2,lists);
+    assert(!b.pendingJobInfo.job && b.record(f) && b.info.reset);
+    b.api->table.Retire=[](void*,void*)->int32_t{return MZ_NR_OK;};
+    b.arm();b.Submitted(nullptr,2,lists);
+    assert(!b.pendingJobInfo.job && b.record(f) && !b.info.reset);
+    std::puts("PASS reuse217: 28672 recordings, 2 uni modes, all 7 periods, 4K motion, crop/guide resets and failed jobs");
+}
+"""
+hooks = (cut(host, 'void MochizukiBackend::Submitted(', '// Any thread, from inside a proxy')
+         + cut(host, 'void MochizukiBackend::ListRecycled(', '// Stops OnListRecycled')
+         + cut(host, 'void MochizukiBackend::ResetHistoryNow()', 'std::string MochizukiBackend::Status()'))
+cpp = (cpp.replace('@helpers@', cut(fixture, '#include "nr_frame_pair.hpp"', 'Outcome run('))
+       .replace('@pending@', cut(header, '    struct PendingJobInfo', '    // mochizuki\'s guides'))
+       .replace('@hooks@', hooks.replace('void MochizukiBackend::', 'void '))
+       .replace('@pending_reset@', cut(host, '    bool previousPending = false;', '    if (sameList)'))
+       .replace('@frame@', cut(frame, 'struct Frame\n', 'struct LookSettings'))
+       .replace('@fields@', cut(header, '    std::unique_ptr<class MochizukiGuides>', '    bool repeatLogged'))
+       .replace('@setup@', cut(host, '    D3D12_RESOURCE_DESC desc = frame.colour->GetDesc();',
+                              '    if (frameRc != MZ_NR_OK || !job.handle || !job.private_output)'))
+       .replace('@finish@', cut(host, '    if (ownLists)\n        return RecordProducer', '    static uint64_t recordEvalCount'))
+       .replace('@host@', cut(fixture, '// Dummy SPIR-V', '    const std::vector<Mode> modes')))
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp)
+    (path / 'test.cpp').write_text(cpp)
+    subprocess.run(['g++', '-std=c++20', '-pthread', '-Wall', '-Werror', '-Wno-unused-variable',
+                    '-Wno-misleading-indentation', '-Wno-missing-field-initializers', '-Wno-sign-compare',
+                    '-Wno-unused-function', '-no-pie', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+                    '-I', os.environ['LEMMYLEVNI_VULKAN_HEADERS'], '-I', str(api), '-I', str(core), '-I', str(backend),
+                    '-I', str(stub), 'test.cpp', str(core / 'nr_frame_reuse.cpp'), str(stub / 'vk_stub.cpp'),
+                    '-o', 'test'], check=True, cwd=tmp)
+    subprocess.run([str(path / 'test')], cwd=tmp, env=dict(os.environ, TMPDIR=tmp), check=True)
