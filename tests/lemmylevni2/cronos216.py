@@ -269,7 +269,48 @@ struct Trial {
         for(auto& r:resources)assert(!r->refs);
     }
 };
+// Independent simulation. Run many sessions with the same deterministic choices, variable gaps,
+// memory pressure, 1708x960 / 1440p / native 4K and the two formats. No frame-time assumptions.
+static void StressTransitions() {
+    {
+        uint32_t seed=0x53084201;
+        auto roll=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};
+        unsigned hits=0, bypassed=0, noBudget=0, native=0, expires=0, resizes=0;
+        for(int epoch=0;epoch<500;++epoch) {
+            Trial t;
+            auto& s=t.s;
+            int size=0;
+            for(int i=0;i<2000;i++) {
+                const unsigned delta[]={0,1,17,33,999,1000,1001,15000,59999,60000,60001};
+                unsigned d=delta[roll()%11];
+                now+=d;
+                bool resize=roll()%23==0;
+                if(resize){size=(size+1+roll()%2)%3; ++resizes;}
+                unsigned W[]={1708,2560,3840},H[]={960,1440,2160};
+                auto g=shape(i%2?10:26,W[size],H[size]);
+                s.vram.known=roll()%20!=0;
+                s.vram.used=(roll()%10?11500:14800)*MiB;
+                bool enough=s.vram.known && s.vram.used==11500*MiB;
+                bool had=s.alternate.result!=nullptr;
+                bool expected=had && enough && !resize && d<60000 && size!=2;
+                if(!enough)++noBudget;
+                if(size==2)++native;
+                if(had && d>=60000)++expires;
+                auto prior=s.alternateHits;
+                t.change(g);
+                if(expected)++hits;else ++bypassed;
+                assert(s.alternateHits==prior+expected);
+                assert(!s.drains && s.buried.empty() && s.graveyard.empty());
+                assert(s.alternate.result!=s.result);
+                if(!enough || size==2 || resize)assert(!s.alternate.result);
+            }
+        }
+        std::printf("PASS 1000000 randomized changes, hits %u, bypass %u, low/unknown budget %u, native 4K %u, expired %u, resize %u, 500 releases\n",hits,bypassed,noBudget,native,expires,resizes);
+    }
+}
+
 int main() {
+    StressTransitions();
     // Real recorded input copy, EnqueueNetwork, Retire and buffer ownership. Simulate both records failing
     // before Follow, a successful passthrough, and a normal network answer, on either producer.
     for(int fault : {0,1,2}) for(int id : {1,2}){

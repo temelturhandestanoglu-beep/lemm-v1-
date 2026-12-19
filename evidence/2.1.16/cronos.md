@@ -34,6 +34,8 @@ Ek hata testlerinde iki üretici kuyruğu için normal sonuç, yedek kopya ve ik
 | 2560×1440 içindeki 1708×960 alan, otomatik çözünürlük, 29 değişim | 2 | 28 |
 | 1708×960, 100.000 değişim, zamanında tamamlanma | 2 | 99.999 |
 
+Ek karışık yük sınamasında 500 sanal oturumda 1.000.000 biçim geçişi çalıştı. 43.756 boyut değişimi, 145.282 düşük veya bilinmeyen bütçe durumu ve 333.335 doğal 4K giriş vardı. Koşullar çakışabilir. Bağımsız beklenen sonuçla her geçişte karşılaştırıldığında 364.412 yeniden kullanım ve 635.588 normal tahsis görüldü. Tam boşaltma eklenmedi. Her kapanışta kaynak referansları sıfıra indi. Dağılım sınır koşullarını zorlamak için seçildi, Cronos'taki beklenen isabet yüzdesini vermez.
+
 1708×960 için yedek set tahmini biçime göre 79,27 veya 87,57 MiB. Sürücüde ölçülen kullanım farklı olabilir. Testler gecikmiş veya geçersiz sinyal, cihaz kaybı, iki kuyruk, iptal, zaman aşımı, düşük bellek, eşleşmeyen doku, kapanış ve tam 4K girdide kapsam dışına çıkmayı da kontrol ediyor. Ek olarak `memory213.py`, `vram212.py`, `foveation210.py` ve `model211.py` geçti. Yerel ortamda LeakSanitizer çalışmadığından yalnız yerel denemede `ASAN_OPTIONS=detect_leaks=0` kullanıldı. Yeni testte her kaynağın referans sayısı ayrıca denetlendi.
 
 Fiziksel ekran kartında yeni sürümle Cronos çalıştırılmadı. Bu sayılar oyun içi isabet oranını, takılma sayısını, FPS'yi veya gecikmeyi göstermiyor. Değişimler 60 saniyeden uzun aralıklarla gerçekleşirse, ek kuyruk kullanılırsa ya da biçimle birlikte diğer özellikler de değişirse gerçek kazanç düşer.
