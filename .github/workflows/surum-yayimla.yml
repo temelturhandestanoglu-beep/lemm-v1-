@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 60
     env:
       PYTHONUTF8: '1'
-      COMMIT: 48af60bace362493337e9d607fe3a26e866ef19d
+      COMMIT: 1a44bfe290282808d79ccdfa20b86d04b3a36e81
       DAL: work/lemmylevni-mochizuki-only
       ETIKET: lemmylevni-2.1.16
       BASLIK: Lemmylevni 2.1.16
