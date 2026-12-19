@@ -1,5 +1,7 @@
 # 2.1.16 performans değişiklikleri
 
+Aşağıdaki 8 bit eşleme ölçümleri önceki yerel yönteme aittir. [Yeni 8 ve 10 bit SDR yöntemi ve maliyeti](renk-ayrinti.md) tüm karedeki RGB farklarını korur.
+
 19 Aralık 2026 · Karşılaştırma temeli [0ec00597](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/0ec005974e906bce3d1b3566ca3c0e9a44d7ff1f)
 
 Amaç aynı kareyi daha az iş yaparak üretmek. Model, renk güçleri, çözünürlük, Frame Reuse, VSync, kare sınırı, gecikme, kuyruk ve kare çarpanı ayarları değişmedi. Önceki oturumlardaki [oyun başına sınırlar](../../arastirma/performans/dx9-compute-216.md) hâlâ geçerli. Fiziksel kartta bu değişikliklerden kaynaklanan FPS artışı veya gecikme farkı ölçülmedi.
@@ -19,7 +21,7 @@ BGRA8 kopyasında toplam görüntü trafiği devam eder. Sabitleyici, koruma vey
 
 RenoDX'in anahtar araması Linux x86-64 üzerinde GCC 14.2 ile test edildi. Altı görüntü ve bir tamponun önceden kurulmuş bağlama haritalarında her koşuda 200.000 isabet ölçüldü. Üç koşunun ortanca sonucu isabet başına 520,1 ns'den 143,6 ns'ye indi. Anahtar aramasının yaptığı geçici tahsisler her koşuda 1.800.000'den sıfıra indi. Haritaları kurmak, yeni kaynak oluşturmak ve Vulkan işi bu deneye dahil değil.
 
-## Görüntü deneyi
+## Önceki yerel adayın görüntü deneyi
 
 [CPU deneyi](../../arastirma/renk/seviye-esleme/stress216.py) eşleme algoritmasının davranışını gösterir. Aşağıdaki tabloda yapay NR uygulanan tek karede girişe göre mutlak RGB hatasının kanal ortalaması 0–255 ölçeğindedir. Bir pikselin üç kanalındaki en büyük mutlak hata ham NR'ye göre artarsa o piksel kötüleşmiş sayılır.
 

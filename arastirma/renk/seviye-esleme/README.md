@@ -1,6 +1,8 @@
 # Seviye eşleme: 2.1.16 "Ton ve renk eşleme"
 
-**Durum (19 Aralık 2026):** 2.1.16 adayında ürüne girdi: `GoruntuKoruma.h` bayrak 2048, menüde "Ton ve renk eşleme", varsayılan kapalı. Aşağıdaki [2.1.16 bölümü](#2116-ürüne-alındı-ton-ve-renk-eşleme) neden ve nasıl olduğunu anlatır. 18 Aralık'taki "yayımlanmadı" kararı ve gerekçesi kayıt olarak altta duruyor.
+[Güncel yöntem ve kabul testleri](../../../evidence/2.1.16/renk-ayrinti.md) tek bir ortak RGB kaymasını sınar. Bu sayfadaki yerel ızgara ve geçmiş kare karışımı araştırma kaydıdır. Güncel CPU karşılığı `gpu_ref.integer_match` işlevidir.
+
+**İlk adayın tarihsel durumu (19 Aralık 2026)** 2.1.16 adayında ürüne girdi: `GoruntuKoruma.h` bayrak 2048, menüde "Ton ve renk eşleme", varsayılan kapalı. Aşağıdaki [2.1.16 bölümü](#2116-ürüne-alındı-ton-ve-renk-eşleme) neden ve nasıl olduğunu anlatır. 18 Aralık'taki "yayımlanmadı" kararı ve gerekçesi kayıt olarak altta duruyor.
 
 Depo sahibinin kuralı: "Gerçekten fark edecek, görüntüyü iyileştirecekse çıkar; öyle olmazsa çıkarma, araştırmaları GitHub'a kaydet."
 
