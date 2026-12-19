@@ -2,6 +2,8 @@
 
 [Güncel SDR renk ve ayrıntı raporu](renk-ayrinti.md) elenen iki yerel yöntemi, 4K sonuçlarını ve hangi karelerin değişmeden kaldığını açıklar.
 
+[Karma sahne deneyinin sonuçları](bolgesel.md) ince çizgi ve hareket testlerini, çevrimdışı yöntemi ve neden oyunda devreye alınmadığını açıklar.
+
 [GPU kopyaları ve geç kamera düzeltmesi](gpu-frame-warp.md) Mochizuki NR, DX9 ve moddan çıkarılan Frame Warp denemesinin geçmişini, beklenen faydayı ve doğrulama sınırlarını kapsar.
 
 [Performans incelemesi](performans.md) önceki renk hücrelerinin paylaşımını, HUD hesabını, BGRA8 kopyasını, RenoDX önbelleğini ve ölçüm sınırlarını kapsar.

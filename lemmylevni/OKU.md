@@ -26,6 +26,11 @@
 
 ## 2.1.16 değişiklikleri
 
+- **Mochizuki NR** uygun RenoDX geçişlerinde iki tam yüzey kopyasını atlar. 3840×2160 boyutlu 32 bit bir yüzeyde kare başına 126,56 MiB okuma ve yazma işi azalır. Bu değer bellek kullanımındaki veya FPS'deki değişimi göstermez. Farklı boyutlarda gerçek işlem yüzeyi esas alınır.
+- **Görüntü koruması** HUD hesabında daha az ortak bellek kullanır. Uygun BGRA8 karelerde gereksiz son çizim ve uyumlu RenoDX önbellek isabetlerinde tekrar bellek ayırma işlemi kaldırıldı.
+- **Deneysel DX9 doğrudan okuma** varsayılan olarak kapalı. Uygun paylaşımlı bellek yolunda bir ara kopyayı atlar. Desteklenmeyen biçimlerde eski yöntem sürer. Normal kurulumda ayar değişikliği gerekmez.
+- **Ayrıntı korumasının sınırı** RGB basamaklarını korumak algılanan kontrastın her zaman aynı kalacağını garanti etmez. Karma sahnelerde yerel düzeltme deneyi bir piksel değiştiğinde uzaktaki renkleri de etkileyebildiği için oyun sürümüne alınmadı. Frame Warp bu sürümde yok.
+
 - **Ton ve renk eşleme** yeni kurulumda ve 2.1.15’ten geçişte kapalıdır. Açmak için **NR › Gelişmiş › Model › Lemmylevni görüntü koruması (eski oyunlar)** bölümünde kaydırıcıyı artırın. Yükseltmesiz 8 bit SDR veya tam aralıklı olduğu doğrulanmış 10 bit SDR (Rec.709, gama 2,2) gerekir.
 - **Kaydırıcı ne yapar?** Her RGB kanalını ayrı değerlendirir. Tüm pikseller aynı yönde düzeltme gerektiriyorsa kanala sabit bir değer ekler veya çıkarır. Tek bir piksel bile kaynakla aynıysa veya ters yönde düzeltme gerektiriyorsa o kanal değişmez. %100’de bile bazı kareler olduğu gibi kalabilir. %0 yeni eşlemeyi kapatır.
 - **Eski profillerde** ton, renk, siyah ve parlak renk ayarları eski güçleriyle ve desteklendikleri biçimlerde çalışmaya devam eder. Yeni eşlemeye geçmeden bunları kapatmak için **Eski renk düzeltmelerini kapat** düğmesini kullanın. Kaydırıcıyı değiştirirseniz yeni tercihiniz öncelik kazanır. INI’deki eski satırlar 2.1.15’e dönüş için saklanır. Önceki bir geliştirme paketinde sayısal `LemmyLevelMatch` kaydedildiyse sıfır dahil bu değer geçerlidir.

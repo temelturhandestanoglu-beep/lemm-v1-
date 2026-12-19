@@ -529,6 +529,10 @@ jobs:
           python -X utf8 -I -B arastirma/renk/seviye-esleme/quality216.py --summary
           python -X utf8 -I -B arastirma/renk/seviye-esleme/cost216.py
           python -X utf8 -I -B arastirma/renk/seviye-esleme/strict216.py
+          # Offline negative controls: keep the mixed-scene regression out of the game.
+          python -X utf8 -I -B arastirma/renk/seviye-esleme/regional_check216.py
+          python -X utf8 -I -B arastirma/renk/seviye-esleme/regional_stress216.py
+          python -X utf8 -I -B arastirma/renk/seviye-esleme/regional_eval216.py
           python -X utf8 -I -B arastirma/renk/seviye-esleme/warp10_216.py
       - name: 2.1.14 D3D12 debug katmani (DirectX Agility SDK 1.615.1, imzali, yalniz test)
         if: matrix.height == 2160
