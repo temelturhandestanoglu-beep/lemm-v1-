@@ -994,7 +994,7 @@ struct Context
             format = desc.Format;
             foveationGrid = {};
             input = Texture(format, D3D12_RESOURCE_FLAG_NONE);
-            // BGRA is drawn back (ComposeBgra); RGBA8 and R10G10B10A2 are written by the compose shader and copied.
+            // Only the RGBA8 and RGB10A2 shader fallbacks need an intermediate UAV. BGRA8 can draw directly.
             if (format != DXGI_FORMAT_B8G8R8A8_UNORM)
                 output = Texture(format, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             motion = Texture(DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
@@ -1519,13 +1519,14 @@ struct Context
         cmd->DrawInstanced(3, 1, 0, 0);
         Transition(cmd.Get(), back, D3D12_RESOURCE_STATE_RENDER_TARGET, backState);
     }
-    // 2.1.14: true when the compose shader would only store the codes it loads, so a copy gives the same backbuffer:
-    // an RGBA8 or RGB10A2 frame (BGRA8 keeps its draw), the runtime's own answer in NON_PIXEL_SHADER_RESOURCE
-    // (`runtimeAnswer`), of exactly the frame's typed UNORM format, one plain 2D subresource covering the frame.
+    // PresentPS and PresentCompose store the texels they load, including alpha. Copy only a runtime answer in
+    // NON_PIXEL_SHADER_RESOURCE with the same typed UNORM format and one 2D subresource covering the frame.
+    // BGRA8 copies preserve byte order. A different source format or a post-processed result still uses the shader.
     bool ComposeCopies(ID3D12Resource* result, bool runtimeAnswer) const
     {
         if (!runtimeAnswer || !result || result == output.Get() ||
-            (format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_R10G10B10A2_UNORM))
+            (format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_B8G8R8A8_UNORM &&
+             format != DXGI_FORMAT_R10G10B10A2_UNORM))
             return false;
         const auto d = result->GetDesc();
         return d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && d.Format == format && d.SampleDesc.Count == 1 &&
@@ -1537,8 +1538,7 @@ struct Context
     {
         if (ComposeCopies(result, runtimeAnswer) && back != result)
         {
-            // The frame's extent of the answer into the backbuffer's (equal) extent, as PresentCompose plus the copy
-            // of `output` gave it; checked against the shader for every 8- and 10-bit code by present214_warp.
+            // Crop to the active area even if the runtime has a larger allocation (compose214.py).
             Transition(cmd.Get(), result, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_COPY_SOURCE);
             Transition(cmd.Get(), back, backState, D3D12_RESOURCE_STATE_COPY_DEST);

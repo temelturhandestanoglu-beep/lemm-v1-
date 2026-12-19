@@ -1,4 +1,5 @@
 // Baseline: x86 plain D3D9 and x64 D3D11 WARP time the four operations measured in Transfer216.h.
+// x86 also compares the packed CPU copy with SSE2 streaming stores in alternating AB/BA order.
 // Separate x86 probe: can a D3D9 or D3D9Ex system-memory texture receive the frame in the section itself?
 // A rejected candidate has no timing result. Setup and verification are outside all timings.
 // Synthetic load, independent processes, no game, Present, existing queue load or interprocess timing.
@@ -21,6 +22,7 @@
 #pragma comment(lib, "dxgi.lib")
 #else
 #include <d3d9.h>
+#include <emmintrin.h>
 #pragma comment(lib, "d3d9.lib")
 #pragma comment(lib, "user32.lib")
 #endif
@@ -100,11 +102,37 @@ void Verify(const void* data, UINT pitch, const void* expected, UINT row, UINT h
 #ifdef _WIN64
 void Run(ID3D11Device* device, ID3D11DeviceContext* ctx, UINT w, UINT h, double tickUs)
 #else
+// Test only. Full cache lines to a section aligned to 64 bytes. The locked source can have
+// padding or unaligned rows. Include the store fence in the timing before exposing the bytes.
+void StreamRows(BYTE* dst, const void* src, UINT row, UINT height, UINT pitch)
+{
+    for (UINT y = 0; y < height; ++y)
+    {
+        const auto* in = static_cast<const BYTE*>(src) + size_t(y) * pitch;
+        auto* out = dst + size_t(y) * row;
+        for (UINT x = 0; x < row; x += 64)
+        {
+            const auto* v = reinterpret_cast<const __m128i*>(in + x);
+            auto* d = reinterpret_cast<__m128i*>(out + x);
+            const auto a = _mm_loadu_si128(v);
+            const auto b = _mm_loadu_si128(v + 1);
+            const auto c = _mm_loadu_si128(v + 2);
+            const auto e = _mm_loadu_si128(v + 3);
+            _mm_stream_si128(d, a);
+            _mm_stream_si128(d + 1, b);
+            _mm_stream_si128(d + 2, c);
+            _mm_stream_si128(d + 3, e);
+        }
+    }
+    _mm_sfence();
+}
+
 void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs, const char* direct = nullptr)
 #endif
 {
     const UINT row = w * 4;
     Section section(row * h);
+    unsigned frames = Warm + Rounds;
     std::vector<uint32_t> pixels(size_t(w) * h);
     for (UINT y = 0; y < h; ++y)
         for (UINT x = 0; x < w; ++x)
@@ -155,9 +183,15 @@ void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs, const char* di
     }
     else
         VERIFY_CALL(device->CreateOffscreenPlainSurface(w, h, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &staging, nullptr));
-    Samples read, lock, copy;
+    Samples read, lock, copy, stream;
+    const bool compare = !direct && IsProcessorFeaturePresent(PF_XMMI64_INSTRUCTIONS_AVAILABLE) &&
+                         (reinterpret_cast<uintptr_t>(section.view) & 63u) == 0 && row % 64 == 0;
+    if (compare)
+        frames *= 2;
+    else if (!direct)
+        std::printf("RESULT DX9Transfer216 %ux%u SSE2 copy skipped: feature or alignment unavailable\n", w, h);
 #endif
-    for (unsigned i = 0; i < Warm + Rounds; ++i)
+    for (unsigned i = 0; i < frames; ++i)
     {
         // Every scanline changes on every iteration. A stale transfer must fail the byte check.
         for (UINT y = 0; y < h; ++y)
@@ -215,6 +249,10 @@ void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs, const char* di
             read.Add(i, begin, end, tickUs);
             continue;
         }
+        // One fresh GPU readback per copy, using exactly the same surface and mapped section.
+        // A different pattern on every frame prevents one arm from inheriting the other's result.
+        const unsigned sample = compare ? i / 2 : i;
+        const bool streaming = compare && ((i ^ sample) & 1u);
         const auto a = Now();
         VERIFY_CALL(device->GetRenderTargetData(target.Get(), staging.Get()));
         const auto b = Now();
@@ -222,13 +260,21 @@ void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs, const char* di
         const auto c = Now();
         if (!from.pBits || from.Pitch < int(row))
             Check(E_FAIL, "readback pitch");
-        dx9wire::CopyPackedRows(section.view, from.pBits, row, h, from.Pitch);
+        if (streaming)
+            StreamRows(section.view, from.pBits, row, h, UINT(from.Pitch));
+        else
+            dx9wire::CopyPackedRows(section.view, from.pBits, row, h, from.Pitch);
         const auto d = Now();
         VERIFY_CALL(staging->UnlockRect());
-        read.Add(i, a, b, tickUs);
-        lock.Add(i, b, c, tickUs);
-        copy.Add(i, c, d, tickUs);
         Verify(section.view, row, pixels.data(), row, h, i);
+        if (streaming)
+            stream.Add(sample, c, d, tickUs);
+        else
+        {
+            read.Add(sample, a, b, tickUs);
+            lock.Add(sample, b, c, tickUs);
+            copy.Add(sample, c, d, tickUs);
+        }
 #endif
     }
 #ifdef _WIN64
@@ -245,6 +291,14 @@ void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs, const char* di
     read.Print("read", w, h);
     lock.Print("lock", w, h);
     copy.Print("copy", w, h);
+    if (compare)
+    {
+        stream.Print("copy-SSE2-stream", w, h);
+        std::printf("PASS DX9Transfer216 %ux%u AB/BA bytes verified every frame (%u warmup + %u measured per arm, "
+                    "CPU copy only, no speed threshold)\n",
+                    w, h, Warm, Rounds);
+        return;
+    }
 #endif
     std::printf("PASS DX9Transfer216 %ux%u bytes verified every frame (%u warmup + %u measured)\n", w, h, Warm, Rounds);
 }

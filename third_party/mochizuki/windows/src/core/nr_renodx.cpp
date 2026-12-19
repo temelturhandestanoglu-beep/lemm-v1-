@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -27,6 +28,7 @@
 #include <map>
 #include <set>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 namespace nr::renodx {
@@ -739,7 +741,7 @@ struct Stage::Impl {
     std::vector<Retired<Image>> retired;
     std::vector<Retired<VkDescriptorSet>> retired_sets;
     std::vector<VkImage> fresh;    // made, not yet in GENERAL
-    std::map<std::string, VkDescriptorSet> sets;
+    std::map<std::string, VkDescriptorSet, std::less<>> sets;
     uint64_t recordings = 0;
     // Per frame.
     Frame6 f6;
@@ -885,9 +887,32 @@ struct Stage::Impl {
         if (borrowed_w0)
             for (const auto& [b, v] : views)
                 if (v == borrowed_w0) return set_for(programs[p], views, buffers, borrowed_pool);
-        std::string key = std::to_string(int(p));
-        for (const auto& [b, v] : views) key += "," + std::to_string(b) + ":" + std::to_string(uint64_t(v));
-        for (const auto& [b, v] : buffers) key += ";" + std::to_string(b) + ":" + std::to_string(uint64_t(v));
+        // Local patch: keep the decimal keys but avoid temporary strings on a cache hit. Interleaved fits
+        // in 48 bindings. For larger layouts spill complete chunks, never truncate a binding or a handle.
+        constexpr int entry = 1 + 10 + 1 + 20; // separator, uint32_t binding, colon, uint64_t handle
+        char text[11 + 48 * entry];           // signed program number, then the bindings
+        char* const end = text + sizeof text;
+        char* pos = std::to_chars(text, end, int(p)).ptr;
+        std::string spill;
+        const auto append = [&](char sep, const auto& bindings) {
+            for (const auto& [b, v] : bindings) {
+                if (end - pos < entry) {
+                    spill.append(text, pos - text);
+                    pos = text;
+                }
+                *pos++ = sep;
+                pos = std::to_chars(pos, end, b).ptr;
+                *pos++ = ':';
+                pos = std::to_chars(pos, end, uint64_t(v)).ptr;
+            }
+        };
+        append(',', views);
+        append(';', buffers);
+        std::string_view key(text, pos - text);
+        if (!spill.empty()) {
+            spill.append(key);
+            key = spill;
+        }
         const auto it = sets.find(key);
         if (it != sets.end()) return it->second;
         const VkDescriptorSet set = set_for(programs[p], views, buffers);

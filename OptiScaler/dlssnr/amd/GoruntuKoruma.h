@@ -321,17 +321,21 @@ void Reduce(uint3 g,uint t,uint3 id,uint halfCount){
  if(t==0){float n=max(gA[0].w,1);blockFrameW[g.xy]=gF[0]/n;blockAnswerW[g.xy]=float4(gA[0].xyz/n,n);}
 }
 [numthreads(16,16,1)]void Blocks(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){Reduce(g,t,id,128);}
-// 2.1.14: HUD or temporal history without tone and colour reads only blockFrame.w (Share, SceneLocalMotion): the same
-// reduction and division as Reduce, without the OKLab means of the frame and the answer that nothing reads then.
+// Without tone or colour the HUD and temporal paths need only the changed pixel count.
+// A block contains min(16,remaining width) * min(16,remaining height) pixels. Both
+// counts are exact in float, including the last partial block. Keep both output layouts.
+groupshared float gS[256];
 [numthreads(16,16,1)]void Changes(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 id:SV_DispatchThreadID){
  bool inside=id.x<w&&id.y<h;
- gF[t]=inside?float4(0,0,0,Changed(id.xy)?1:0):0;
- gA[t]=inside?float4(0,0,0,1):0;
+ gS[t]=inside?(Changed(id.xy)?1:0):0;
  GroupMemoryBarrierWithGroupSync();
- [unroll]for(uint s=128;s>0;s>>=1){if(t<s){gF[t]+=gF[t+s];gA[t]+=gA[t+s];}GroupMemoryBarrierWithGroupSync();}
- if(t==0){float n=max(gA[0].w,1);blockFrameW[g.xy]=gF[0]/n;blockAnswerW[g.xy]=float4(gA[0].xyz/n,n);}
+ [unroll]for(uint s=128;s>0;s>>=1){if(t<s)gS[t]+=gS[t+s];GroupMemoryBarrierWithGroupSync();}
+ if(t==0){
+  float n=min(16u,w-g.x*16)*min(16u,h-g.y*16);
+  blockFrameW[g.xy]=float4(0,0,0,gS[0]/n);
+  blockAnswerW[g.xy]=float4(0,0,0,n);
+ }
 }
-groupshared float gS[256];
 [numthreads(16,16,1)]void Share(uint t:SV_GroupIndex){
  float s=0;for(uint i=t;i<bw*bh;i+=256){uint2 b=uint2(i%bw,i/bw);s+=blockFrame.Load(int3(b,0)).w>.25?1:0;}
  gS[t]=s;GroupMemoryBarrierWithGroupSync();
@@ -398,25 +402,40 @@ float3 HalfLinear(Texture2D<float4> t,int2 q){
 }
 )"
     R"(#ifdef LEMMY_SCENE_SDR
-// 2.1.16: the tone and colour match cells read at the pixel's position and its own OKLab L, trilinearly. Sparse cells
-// lean toward no change with eight pseudo-samples.
-float3 MatchCorrection(uint2 p,float L){
+// floor((p+.5)/32-.5) changes at 16+32n. Each 8x8 group therefore shares the same four
+// tiles, including at the borders. Stage one (tile, level) per lane, 1 KiB per group.
+// Keep the original R32_FLOAT UAV and the interpolation order of the scalar path.
+groupshared float4 matchCache[64];
+void StageMatch(uint2 groupId,uint lane){
  int2 tiles=int2((w+31)/32,(h+31)/32);
+ int2 c0=int2(floor((float2(groupId*8)+.5)/32-.5));
+ int2 q=clamp(c0+int2((lane/16)%2,lane/32),0,tiles-1);
+ uint x=((uint)q.x*16+lane%16)*4,y=(uint)(tiles.y+q.y);
+ matchCache[lane]=float4(matchGrid[uint2(x,y)],matchGrid[uint2(x+1,y)],
+                         matchGrid[uint2(x+2,y)],matchGrid[uint2(x+3,y)]);
+}
+// Sparse cells lean toward no change with eight pseudo-samples.
+float3 MatchCorrection(uint2 p,float L){
  float2 c=(float2(p)+.5)/32-.5;int2 c0=int2(floor(c));float2 tc=c-c0;
  float lv=saturate(L)*16-.5,lb=floor(lv),tb=lv-lb;
  float3 num=0;float den=0;
  [unroll]for(int j=0;j<2;++j)[unroll]for(int i=0;i<2;++i)[unroll]for(int k=0;k<2;++k){
-  int2 q=clamp(c0+int2(i,j),0,tiles-1);
-  uint x=((uint)q.x*16+(uint)clamp((int)lb+k,0,15))*4;
+  float4 cell=matchCache[(j*2+i)*16+clamp((int)lb+k,0,15)];
   float wt=(i?tc.x:1-tc.x)*(j?tc.y:1-tc.y)*(k?tb:1-tb);
-  uint y=(uint)(tiles.y+q.y);
-  num+=wt*float3(matchGrid[uint2(x+1,y)],matchGrid[uint2(x+2,y)],matchGrid[uint2(x+3,y)]);
-  den+=wt*matchGrid[uint2(x,y)];
+  num+=wt*cell.yzw;
+  den+=wt*cell.x;
  }
  return num/(den+8);
 }
 #endif
-[numthreads(8,8,1)]void Apply(uint3 id:SV_DispatchThreadID){
+[numthreads(8,8,1)]void Apply(uint3 id:SV_DispatchThreadID,uint3 g:SV_GroupID,uint lane:SV_GroupIndex){
+#ifdef LEMMY_SCENE_SDR
+ // Dispatch-wide flag. Even out-of-bounds lanes of a partial group supply a cell.
+ [branch]if(flags&2048){
+  StageMatch(g.xy,lane);
+  GroupMemoryBarrierWithGroupSync();
+ }
+#endif
  if(id.x>=w||id.y>=h)return;
  float4 a=answer.Load(int3(id.xy,0));float3 f=frame.Load(int3(id.xy,0)).rgb;
  float3 lf=S2L(f),la=S2L(a.rgb),res=la;

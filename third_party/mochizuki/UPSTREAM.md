@@ -148,6 +148,9 @@ The new passes are in both `build_network.py` `RUNTIME` lists.
     the int4 QKV guard refused the build ("b49@fswin256 ... b55@fswin256"). Seen on an RX 9060 XT with a leftover
     NR_NO_PERSIST from a diagnostic.
 
+40. (Lemmylevni 2.1.16) `nr_renodx.cpp` descriptor lookup uses stack storage for ordinary decimal keys. Cache
+    entries own their keys. Borrowed image views still bypass the cache. See `tests/lemmylevni2/renodx216.py`.
+
 ### Sync to v0.1.0-hotfix (2026-11-29)
 
 Upstream v0.1.0 (`a0b75c3`, `3913439`) and its hotfix (`c538883`) over v0.0.9 (`9503f6b`). Merged three ways (base

@@ -1,15 +1,15 @@
-"""Lemmylevni 2.1.14 (P0): the final compose (candidate D) with the product's own Compose and ComposeCopies on WARP.
+"""Lemmylevni 2.1.16: the final compose (including BGRA8) with the product's own Compose and ComposeCopies on WARP.
 
 ComposeBgra, ComposeCopies and Compose, the constructor's compose program and Texture are cut out of both headers
 (b78b5356 for 2.1.13 and the current one) and compiled into one test, with the output texture made as Frame's
 `if (!input)` block makes it. For RGBA8, RGB10A2 and BGRA8 frames at 1920x1080, 2560x1440, 3840x2160 and an odd
 1283x721, with the backbuffer in PRESENT (as every caller gives it) or, for the copy and the shader, RENDER_TARGET, both
 versions compose into their own copy of the same backbuffer from:
-  the runtime's answer in NON_PIXEL_SHADER_RESOURCE (runtimeAnswer, the copy 2.1.14 makes for RGBA8 and RGB10A2),
+  the runtime's answer in NON_PIXEL_SHADER_RESOURCE (runtimeAnswer, direct copy for matching UNORM formats),
   a larger runtime answer (only the frame's extent is copied), an answer of another format (the shader in both), and
   an RGBA16F texture of the stabilizer or the image guard in NON_PIXEL|PIXEL_SHADER_RESOURCE (the shader in both),
 three frames in a row on one context. The backbuffers must be equal bit for bit, and equal to the answer's codes where
-the answer has the frame's format. ComposeCopies must choose the copy exactly where D applies.
+the answer has the frame's format. A matching BGRA8 answer must not construct a draw pipeline.
 
 States: with the D3D12 debug layer every barrier's state-before is checked against the state the layer tracks, across
 lists too; ID3D12DebugCommandList::AssertResourceState checks after each compose that the answer is back in
@@ -153,6 +153,17 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
     std::vector<unsigned char> bytes(size_t(aw) * ah * texel), garbage(size_t(w) * h * 4);
     for (auto& v : bytes)
         v = (unsigned char) rng();
+    if (af == DXGI_FORMAT_B8G8R8A8_UNORM)
+    {
+        // Every byte value in every channel, with distinct B/R and nonconstant alpha. Keep the random tail.
+        for (UINT i = 0; i < 256; ++i)
+        {
+            bytes[4 * i + 0] = static_cast<unsigned char>(i);
+            bytes[4 * i + 1] = static_cast<unsigned char>(i ^ 0xa5u);
+            bytes[4 * i + 2] = static_cast<unsigned char>(255 - i);
+            bytes[4 * i + 3] = static_cast<unsigned char>(i ^ 0x5au);
+        }
+    }
     if (af == DXGI_FORMAT_R16G16B16A16_FLOAT)
         for (size_t i = 0; i < bytes.size(); i += 2)
         {
@@ -168,8 +179,8 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
     g.Run();
     const bool flag = k.runtime;
     const bool copies = b.ComposeCopies(answer.Get(), flag);
-    const bool expected = k.runtime && af == frame &&
-                          (frame == DXGI_FORMAT_R8G8B8A8_UNORM || frame == DXGI_FORMAT_R10G10B10A2_UNORM);
+    // The tested frames are the three typed UNORM formats supported by the direct path.
+    const bool expected = k.runtime && af == frame;
     if (copies != expected)
         Warp214::Fail(std::string(label) + ": ComposeCopies chose " + (copies ? "the copy" : "the shader"));
     (copies ? g_copies : frame == DXGI_FORMAT_B8G8R8A8_UNORM ? g_draw : g_shader) += 3;
@@ -185,7 +196,13 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
             Warp214::Check(alloc->Reset(), "allocator");
             Warp214::Check(c->Reset(alloc, nullptr), "list");
             if (v)
+            {
                 b.Call(back, backState, answer.Get(), flag, answerState);
+                // The two eligible BGRA cases run first on a fresh context for each size.
+                if (copies && frame == DXGI_FORMAT_B8G8R8A8_UNORM &&
+                    (b.graphicsPipeline || b.rtvHeap || b.composeHeap))
+                    Warp214::Fail(std::string(label) + ": direct BGRA copy created draw resources");
+            }
             else
                 a.Call(back, backState, answer.Get(), flag, answerState);
             Assert(g, c, answer.Get(), answerState, std::string(label) + ": the answer after the compose");
@@ -193,7 +210,7 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
             if (frame != DXGI_FORMAT_B8G8R8A8_UNORM)
                 Assert(g, c, (v ? b.output : a.output).Get(), D3D12_RESOURCE_STATE_COMMON,
                        std::string(label) + ": output after the compose");
-            g_asserts += 3;
+            g_asserts += frame == DXGI_FORMAT_B8G8R8A8_UNORM ? 2u : 3u;
             if (f == 2)
                 g.Record(c, back, backState, v ? rb : ra);
             Warp214::Check(c->Close(), "Close");
@@ -212,7 +229,7 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
     const auto x = g.Bytes(ra), y = g.Bytes(rb);
     const auto d = Warp214::Diff(x, y, w, 4);
     if (!d.empty())
-        Warp214::Fail(std::string(label) + ": 2.1.14's backbuffer differs from 2.1.13's, " + d);
+        Warp214::Fail(std::string(label) + ": 2.1.16's backbuffer differs from 2.1.13's, " + d);
     if (af == frame)
     {
         // The answer's own codes over the frame's extent.
@@ -227,7 +244,7 @@ static void Case(Warp214::Gpu& g, Ctx213& a, Ctx214& b, UINT w, UINT h, DXGI_FOR
 }
 
 // RED/GREEN for the BGRA8 draw's state, under GPU-based validation: 2.1.13 reads the runtime's answer, resting in
-// NON_PIXEL_SHADER_RESOURCE, in a pixel shader (an error); 2.1.14 gives it the pixel read state for the draw (none).
+// NON_PIXEL_SHADER_RESOURCE, in a pixel shader (an error); the fallback draw now restores the pixel read state around the draw.
 static void RedGreen(Warp214::Gpu& g)
 {
     const UINT w = 64, h = 32;
@@ -247,7 +264,8 @@ static void RedGreen(Warp214::Gpu& g)
         Warp214::Check(alloc->Reset(), "allocator");
         Warp214::Check(c->Reset(alloc, nullptr), "list");
         if (v)
-            b.Call(back.Get(), D3D12_RESOURCE_STATE_COMMON, answer.Get(), true, npsr);
+            // Keep the draw under validation even though a runtime answer of this format now takes the copy.
+            b.Call(back.Get(), D3D12_RESOURCE_STATE_COMMON, answer.Get(), false, npsr);
         else
             a.Call(back.Get(), D3D12_RESOURCE_STATE_COMMON, answer.Get(), true, npsr);
         Warp214::Check(c->Close(), "Close");
@@ -266,8 +284,8 @@ static void RedGreen(Warp214::Gpu& g)
     if (!errors[0])
         Warp214::Fail("RedGreen: 2.1.13's BGRA8 draw was expected to read NON_PIXEL_SHADER_RESOURCE in a pixel shader");
     if (errors[1])
-        Warp214::Fail("RedGreen: 2.1.14's BGRA8 draw still reads a texture outside PIXEL_SHADER_RESOURCE");
-    std::printf("PASS RED/GREEN BGRA8 draw state: 2.1.13 reported by GPU-based validation, 2.1.14 clean\n");
+        Warp214::Fail("RedGreen: 2.1.16's BGRA8 draw still reads a texture outside PIXEL_SHADER_RESOURCE");
+    std::printf("PASS RED/GREEN BGRA8 draw state: 2.1.13 reported by GPU-based validation, 2.1.16 clean\n");
 }
 
 int main(int argc, char** argv)
@@ -308,10 +326,10 @@ int main(int argc, char** argv)
                         continue;
                     Case(g, a, b, w, h, frame, backState, k, rng);
                 }
-            std::printf("PASS %ux%u format %d: 2.1.13 and 2.1.14 backbuffers identical\n", w, h, int(frame));
+            std::printf("PASS %ux%u format %d: 2.1.13 and 2.1.16 backbuffers identical\n", w, h, int(frame));
             std::fflush(stdout);
         }
-    std::printf("PASS compose214: %u cases x 3 frames; 2.1.14 copied %u, ran the shader %u and drew %u frames; %u state "
+    std::printf("PASS compose214: %u cases x 3 frames; 2.1.16 copied %u, ran the shader %u and drew %u frames; %u state "
                 "assertions; %s, %llu submissions validated, %llu warnings\n",
                 g_cases, g_copies, g_shader, g_draw, g_asserts, g.Mode(), static_cast<unsigned long long>(g.validated),
                 static_cast<unsigned long long>(g.warnings));

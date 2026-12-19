@@ -1,5 +1,7 @@
 # Lemmylevni 2.1.16 · Geliştirme raporu
 
+[Performans incelemesi](performans.md) renk hücrelerinin paylaşımını, HUD hesabını, BGRA8 kopyasını, RenoDX önbelleğini ve ölçüm sınırlarını kapsar.
+
 ## 19 Aralık · Renk, bellek ve aktarım incelemesi
 
 Bu bölüm `25cfd314` sonrasındaki çalışmayı kapsar. Aşağıdaki ilk aday kaydı kendi derlemesine aittir. [Geliştirme dalındaki testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/workflows/lemmylevni-2.yml?query=branch%3Awork%2Flemmylevni-mochizuki-only) kaynak sürüme göre ayrı izlenebilir.

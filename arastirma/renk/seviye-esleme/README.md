@@ -207,6 +207,8 @@ Düzeltmenin ardışık kareler arasındaki değişimi, içeriğin gittiği yerd
 
 ### Doğrulama ve sınırlar
 
+[Performans testleri](../../../evidence/2.1.16/performans.md) için `warp216.py` ayrıca `0ec005974e906bce3d1b3566ca3c0e9a44d7ff1f` başlığını Git geçmişinden alır. Eski ve yeni çıktılar için tolerans sıfırdır. [stress216.py](stress216.py) aynı giriş, zıt yönlü düzeltme ve yerel hata dağılımını CPU'da sınar.
+
 - Gölgelendirici DXC ile SPIR-V'ye derlenip yazılımsal Vulkan sürücüsünde (lavapipe, yerel) üç kayan karede `gpu_ref.level_match_sequence` ile karşılaştırıldı: en büyük fark 0,002 kod (643×367, 1919×1081, 2560×1440; %100 ve %60; başlangıç hücreleri NaN ile doluyken bile).
 - [warp216.py](warp216.py) CI'da `renk-sahne (1440)` altında ürün başlığını D3D12 WARP'ta çalıştırıyor. %50 ve %100 eşleme ile 643×367 ve 2560×1440'ta dörder kare, 3840×2160'ta ikişer kare CPU referansıyla karşılaştırılır. Her RGB kanalında yerel bir FP16 adımı (küçük kayan nokta toleransıyla) ve en fazla 1/255 fark kabul edilir. Alfa korunmalıdır.
 - İki sekiz karelik dizi, sürekli geçmiş ile 1, 8 ve 9 boş kareyi, sahne kesimini, geçmişin açıkça sıfırlanmasını, zamansal korumayı ve etkin alanın küçülüp büyümesini ayrı sınar. Eski sahne adımlarıyla bayt eşitliği ve hale açıkken sonlu çıktı kontrolleri küçük boyutta ve 1440p'de yapılır.
