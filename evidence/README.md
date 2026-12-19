@@ -7,6 +7,8 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 ## Sürüm testleri
 
+[2.1.16 · SDR renk eşleme, Mochizuki kopyaları, Cronos, DX9 ve yayın doğrulaması](2.1.16/README.md)
+
 [2.1.15 · GPU süre ölçümü, görüntü koruması ve yayın doğrulaması](2.1.15/README.md)
 
 [2.1.14 · Görüntü karşılaştırmaları ve paket doğrulaması](2.1.14/README.md) optik akış kopyalarını, HUD geçmişi düzeltmesini, hareket ve derinlik verilerini ve 2.1.13’ten yükseltme sonuçlarını kapsar.
@@ -19,9 +21,13 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 ## Araştırmalar
 
-[Seviye eşleme → 2.1.16 "Ton ve renk eşleme"](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-mochizuki-only/arastirma/renk/seviye-esleme/README.md) 18 Aralık'taki "yayımlanmadı" kararını, 19 Aralık'ta 1440p ve kamera hareketiyle yeniden değerlendirilip 2.1.16 adayına alınmasını, eski ton/renk ayarlarıyla karşılaştırmayı ve GPU yöntemini içerir.
+[Ton ve renk eşleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.16/evidence/2.1.16/renk-ayrinti.md) seçilen yöntemi, 8 ve 10 bit SDR sınırlarını ve eski denemelerin neden elendiğini açıklar.
 
-[2.1.16 adayı · Sonuç raporu (yayımlanmadı)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-mochizuki-only/evidence/2.1.16/README.md): ton ve renk eşleme, menü birleştirme, upstream #1296, 32 bit köprüde predication koruması; CI 50422969856. Fiziksel GPU ve oyun testi yok.
+[Karma sahneler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.16/evidence/2.1.16/bolgesel.md) bölgesel eşlemenin oyun dışında tutulmasına yol açan ayrıntı ve titreşim testlerini içerir.
+
+## Önceki deneyler
+
+[İlk seviye eşleme çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.16/arastirma/renk/seviye-esleme/README.md) ve [ilk adayın raporu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/25cfd314c287944f63572cc0aacace8b93b14623/evidence/2.1.16/README.md) tarihsel sonuçlardır.
 
 ## Aralık 2026
 

@@ -1,5 +1,15 @@
 # Lemmylevni depo envanteri
 
+## 19 Aralık 2026 · 2.1.16
+
+[Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.16/Lemmylevni-2.1.16-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.16) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.16)
+
+Etiket `lemmylevni-2.1.16` ve `kaynak/2.1.16` dalı aynı [`1a44bfe2`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/1a44bfe290282808d79ccdfa20b86d04b3a36e81) kaydını gösteriyor.
+
+[Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50524996674) · [Yayın doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50528764335) · [Teknik rapor](evidence/2.1.16/README.md)
+
+Paket 416.309.342 bayt. SHA-256 `8c4e26aa0e1f3637a2d6592381d204520b5cf6f3e5512ead1b16517217d95775`
+
 ## 18 Aralık 2026 · 2.1.15
 
 [Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.15/Lemmylevni-2.1.15-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.15) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.15)
@@ -14,7 +24,7 @@ Paket 416.270.347 bayt. SHA-256 `f73898225bda82cf7eb5010c50ce3e86e6a1cd50f7578ab
 
 Depo sahibinin onayıyla 2.1.10, 2.1.11, 2.1.12 ve 2.1.13 sürüm sayfaları ve tam kurulum ZIP'leri silindi. Bu dört sürümün eski indirme bağlantıları artık çalışmaz; aşağıdaki envanter bölümlerindeki bağlantılar tarihsel kayıttır.
 
-- Kalan sürümler: 2.1.15 (Latest), 2.1.14, 2.1.9.
+- 18 Aralık temizliğinden sonra 2.1.15, 2.1.14 ve 2.1.9 kaldı.
 - Korunanlar: `lemmylevni-2.1.10` ile `lemmylevni-2.1.13` arası etiketler, `kaynak/2.1.10` ile `kaynak/2.1.13` arası dallar ve `evidence/` altındaki raporlar.
 - Sürüm notları ve ZIP SHA-256 değerleri: [SURUM-NOTLARI-2.1.10-13.md](evidence/SURUM-NOTLARI-2.1.10-13.md).
 - 2.1.10 ve 2.1.11'i ChatGPT sildi. 2.1.12 ve 2.1.13 [silme çalışması 50267748019](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50267748019) ile silindi: önce en son sürümün 2.1.15 olduğu, korunan üç sürüm, ZIP adları ve SHA-256 değerleri, etiket ile kaynak dalının aynı commit'te olduğu ve arşiv denetlendi. Etiketler ve kaynak dalları silmeden sonra yerinde. Tek seferlik iş akışı kaldırıldı.
