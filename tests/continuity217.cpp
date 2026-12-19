@@ -219,9 +219,35 @@ static void stress()
                 accepted);
 }
 
+// A two-axis resolution change can persist for the rest of the session. Always
+// hand it back to ordinary DRS, including after a short re-entry or a missed frame.
+static void sustainedResize()
+{
+    for (uint32_t step : { 33333u, 16667u, 10000u })
+    {
+        Stream s;
+        s.step = step;
+        s.warm();
+        assert(s.feed(scaled).keep);
+        assert(s.feed(full).reset);
+        assert(s.feed(scaled).keep);
+        const auto start = s.us;
+        while (s.us + step < start + 30'000'000u)
+            assert(s.feed(scaled).keep);
+        const auto calls = s.checks;
+        auto end = s.feed(scaled);
+        assert(!end.keep && end.reset && s.checks == calls);
+        for (int i = 0; i < 10000; ++i)
+            assert(!s.feed(scaled).keep);
+        assert(s.checks == calls);
+    }
+    std::puts("PASS long resize: 30/60/100 Hz, bounded retention, no renewed hold at the same size");
+}
+
 int main()
 {
     geometry();
     changes();
     stress();
+    sustainedResize();
 }

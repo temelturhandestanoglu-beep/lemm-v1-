@@ -138,7 +138,7 @@ Karşılaştırma yaparken oyunu başlatmadan önce `LEMMY_217_ADAPTIVE_VRAM=0` 
 **2.1.16’dan geçişte** eski kurucunun yazdığı `false` ile elle kapatılan ayar aynı görünür. Kurucu ikisini de korur. Açmak isterseniz menüde kutuyu işaretleyip kaydedin veya oyun kapalıyken `OptiScaler.ini` içinde `MochizukiContinuity=auto` yazın. `true` ile de tüm güvenlik denetimleri sürer.
 
 - Koruma yerel DX12’de yükseltmeden önce, dinamik çözünürlük Otomatik ve zamansal işleme açıkken çalışabilir. 32 bit DX9 köprüsü ve yükseltmesiz NR kapsam dışındadır.
-- Desteklenen geçişler yükseklik, genişlik veya her iki boyutun yaklaşık aynı oranda küçülmesi ve geri dönüşüdür. Hareket vektörlerinin işleme veya çıkış çözünürlüğünde geldiği doğrulanmalı ve biçimleri RG16F olmalıdır. Giriş değiştiğinde önceki geçişe ait geçmiş yeniden kullanılmaz.
+- Desteklenen geçişler yükseklik, genişlik veya her iki boyutun yaklaşık aynı oranda küçülmesi ve geri dönüşüdür. İki boyut da küçülür ve yeni boyut 30 saniye sürerse koruma kararı normal dinamik çözünürlük yönetimine bırakır. Hareket vektörlerinin işleme veya çıkış çözünürlüğünde geldiği doğrulanmalı ve biçimleri RG16F olmalıdır. Giriş değiştiğinde önceki geçişe ait geçmiş yeniden kullanılmaz.
 - Kare yeniden kullanımı açıksa tek yönlü modlar desteklenir. Bölünmüş mod tek ağ geçişi gerektirir. Çift yönlü ve Dönüşümlü modlarda süreklilik devreye girmez. Uyumsuz ayarlarınız otomatik değiştirilmez.
 - Karar kaynak kareleri kullanır. 30 FPS oyunda 2× kare üretimi, korumaya saniyede 30 yeni kaynak kare verir. GPU süresi, bellek payı, hazır ağ veya girişler uygun değilse koruma geri çekilir. Oyun NR girdisi göndermiyorsa bu aralık doldurulamaz. Büyük bir ağın korunması GPU süresini veya bellek kullanımını artırabilir.
 

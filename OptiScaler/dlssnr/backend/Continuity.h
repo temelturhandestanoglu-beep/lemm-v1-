@@ -436,6 +436,10 @@ class Monitor
         const bool fits = extent ? FitsExtent(w, h, width, height) : Fits(w, h, width, height);
         if ((samples < 32 && !resume) || !fits || (wasCut && (w != cutWidth || h != cut)))
             return start(samples < 32 ? "warmup" : "geometry");
+        // A sustained resize belongs to normal DRS. Without a hand-off, PrepareFrame skips
+        // DrsExtent indefinitely and its shrink timer cannot run. Preserve one-axis scene cuts.
+        if (extent && wasCut && w < width && h < height && us - enteredUs >= 30'000'000ull)
+            return start("sustained-resize");
         if (resume)
         {
             period = savedPeriod;
