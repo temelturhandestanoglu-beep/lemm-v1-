@@ -1,7 +1,7 @@
 name: Lemmylevni 2.1 - source checks and release build
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +11,29 @@ concurrency:
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
+  # The development branch is intentionally absent from all release and artifact conditions below.
+  test217:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 2.1.17 timing, input, history, memory, DRS and driver preparation
+        run: |
+          set -euo pipefail
+          for suite in baseline hitch history creation budget drs warm input; do
+            python3 -B "tests/lemmylevni2/${suite}217.py"
+          done
+  check217:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: 2.1.17 DX12 creation analysis
+        shell: cmd
+        run: |
+          cl /nologo /W4 /EHsc /std:c++20 /O2 /utf-8 tools\TraceCreation217.cpp /Fe:"%RUNNER_TEMP%\TraceCreation217.exe" || exit /b 1
+          "%RUNNER_TEMP%\TraceCreation217.exe" --self-test || exit /b 1
   testler:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -442,6 +465,17 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\guard_changes214.cpp /Fe:"%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
           "%RUNNER_TEMP%\gc214\gc214.exe" || exit /b 1
           "%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
+      - name: 2.1.17 DRS and shader comparison against the frozen 2.1.16 source
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          git fetch --quiet --no-tags --depth 1 origin 1a44bfe290282808d79ccdfa20b86d04b3a36e81 || exit /b 1
+          mkdir "%RUNNER_TEMP%\base216\OptiScaler\dlssnr\amd" || exit /b 1
+          git show 1a44bfe290282808d79ccdfa20b86d04b3a36e81:OptiScaler/dlssnr/amd/AmdPreSr.h > "%RUNNER_TEMP%\base216\OptiScaler\dlssnr\amd\AmdPreSr.h" || exit /b 1
+          git show 1a44bfe290282808d79ccdfa20b86d04b3a36e81:OptiScaler/dlssnr/amd/ResidualStabilizer.h > "%RUNNER_TEMP%\base216\OptiScaler\dlssnr\amd\ResidualStabilizer.h" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" /I"%RUNNER_TEMP%\base216" tests\drs217_warp.cpp /Fe:"%RUNNER_TEMP%\gc214\drs217.exe" || exit /b 1
+          "%RUNNER_TEMP%\gc214\drs217.exe" || exit /b 1
+          python -X utf8 -I -B tests/lemmylevni2/warm217_warp.py "%RUNNER_TEMP%\guard214" || exit /b 1
       - name: 2.1.15 koruma P1-C gorunum yeniden kullanimi ve P1-A test varyanti, 2.1.14 ile bit bit (WARP, debug layer)
         if: ${{ !cancelled() }}
         shell: bash
