@@ -35,6 +35,8 @@ struct Frame
     D3D12_RESOURCE_STATES motionState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     D3D12_RESOURCE_STATES depthState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     D3D12_RESOURCE_STATES exposureState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    // A DRS-only model reset does not change the game's independent 1x1 exposure signal.
+    bool subrectOnly = false;
 };
 struct LookSettings
 {

@@ -1016,13 +1016,17 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // history (the runtime restarts it too).
     static UINT subrectWidth = 0, subrectHeight = 0;
     const bool changedSubrect = dynamicResolution && (subrectWidth != f.width || subrectHeight != f.height);
-    if (changedSubrect)
+    params->Get(NVSDK_NGX_Parameter_Reset, &reset);
+    f.reset = reset != 0 || continuity.reset || changedSubrect;
+    f.subrectOnly = changedSubrect && subrectWidth && subrectHeight && !afterUpscale && !keyChanged && !resetNext &&
+                    !reset && !continuity.reset;
+    if (f.subrectOnly)
+        b->InvalidateSubrect();
+    else if (changedSubrect)
         b->InvalidateHistory();
     subrectWidth = f.width;
     subrectHeight = f.height;
     f.depthInverted = (flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted) != 0;
-    params->Get(NVSDK_NGX_Parameter_Reset, &reset);
-    f.reset = reset != 0 || continuity.reset || changedSubrect;
     params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
     params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     const auto& cfg = *Config::Instance();
@@ -1060,6 +1064,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     {
         resetNext = false;
         f.reset = true;
+        f.subrectOnly = false;
         foveationJitter = false;
         stabilizer->Invalidate();
         person->Invalidate();

@@ -23,6 +23,9 @@ exposure = cut(backend, 'namespace\n{\nfloat HalfToFloat', 'ID3D12Resource* Moch
 fields = cut(backend, '    static constexpr uint32_t kExposureSlots', '    // MOCHIZUKI_NR_FEATURE_ANY_QUEUE:')
 fixed = 'TrackReadback' in logical
 if fixed:
+    assert 'if (f.subrectOnly)\n        b->InvalidateSubrect();' in bridge
+    assert 'f.subrectOnly = false;' in cut(bridge, 'if (output.TakeReset(runSerial) || resetNext)', '// Person protection')
+    assert 'if (subrectOnly)\n        ResetTemporalNow();' in backend
     assert 'api->exposureMask = 0;' in cut(backend, 'void MochizukiBackend::ResetHistoryNow()', '\n}')
     assert 'api->discardExposure' in cut(backend, 'void MochizukiBackend::ListRecycled(', '\n}')
     record = cut(backend, 'ID3D12Resource* MochizukiBackend::Record(', '\n}')
@@ -97,7 +100,7 @@ struct Frame {
     UINT width=0,height=0,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
     int exposureState=0;
     float preExposure=1,exposureScale=1;
-    bool reset=false,frameReuseEligible=true;
+    bool reset=false,frameReuseEligible=true,subrectOnly=false;
 };
 }
 namespace DlssNr::Backend { enum class Kind { Mochizuki }; }
@@ -168,10 +171,17 @@ struct D3D12_TEXTURE_COPY_LOCATION {
     struct { UINT64 Offset; struct {int Format, Width, Height, Depth, Pitch;} Footprint; } PlacedFootprint;
 };
 struct D3D12_BOX {int a,b,c,d,e,f;};
+struct ID3D12Fence;
+ID3D12Fence* waiting=nullptr;
+UINT64 waitTarget=0,clockMs=0;
+bool canWait=false;
+std::vector<DWORD> budgets;
+UINT64 GetTickCount64(){return clockMs;}
 struct ID3D12Fence : IUnknown {
     UINT64 done=0;
+    DWORD delay=0;
     UINT64 GetCompletedValue(){return done;}
-    int SetEventOnCompletion(UINT64,HANDLE){assert(false);return -1;}
+    int SetEventOnCompletion(UINT64 v,HANDLE){assert(canWait && !waiting);waiting=this;waitTarget=v;return 0;}
 };
 struct ID3D12CommandAllocator : IUnknown {};
 struct ID3D12PipelineState {};
@@ -197,10 +207,12 @@ struct ID3D12Device : IUnknown {
     ID3D12Resource ring;
     ID3D12Fence fence, more[8];
     int fences=0;
+    bool oom=false;
     ID3D12CommandAllocator alloc;
     ID3D12GraphicsCommandList continuation;
     int CreateCommittedResource(void*,int,D3D12_RESOURCE_DESC*,int,void*,ID3D12Resource** out){*out=&ring;return 0;}
     int CreateFence(int,int,ID3D12Fence** out){
+        if(oom)return E_OUTOFMEMORY;
         assert(fences<8);
         *out=fences?&more[fences-1]:&fence;
         ++fences;
@@ -213,10 +225,10 @@ struct ID3D12Device : IUnknown {
 };
 int ID3D12GraphicsCommandList::GetDevice(ID3D12Device** out){*out=dev;dev->AddRef();return 0;}
 struct ID3D12CommandQueue {
-    int signals=0;
+    int signals=0,submits=0;
     UINT64 last=0;
     int rc=0;
-    void ExecuteCommandLists(int,ID3D12CommandList**){}
+    void ExecuteCommandLists(int,ID3D12CommandList**){++submits;}
     ID3D12Fence* fence=nullptr;
     int Signal(ID3D12Fence* f,UINT64 v){fence=f;last=v; ++signals;return rc;}
 };
@@ -224,15 +236,25 @@ struct SuppressProxyWrap { ~SuppressProxyWrap(){} };
 struct LogicalExecuteScope { ~LogicalExecuteScope(){} };
 void (*g_rawExecuteCommandLists)(ID3D12CommandQueue*,int,ID3D12CommandList**)=nullptr;
 std::atomic<unsigned> g_splitSubmissions=0,g_continuationSubmissions=0;
-HANDLE CreateEventW(void*,int,int,void*){return 0;}
-void CloseHandle(HANDLE){}
-DWORD WaitForSingleObject(HANDLE,int){assert(false);return 0;}
+HANDLE CreateEventW(void*,int,int,void*){assert(canWait);return 1;}
+void CloseHandle(HANDLE){waiting=nullptr;}
+DWORD WaitForSingleObject(HANDLE,DWORD ms){
+    assert(waiting && canWait && ms);
+    budgets.push_back(ms);
+    clockMs+=std::min(ms,waiting->delay);
+    if(waiting->delay>ms)return 258;
+    waiting->done=waitTarget;
+    return 0;
+}
 @LOGICAL@
 @TRACKER@
 struct MochizukiBackend {
     struct Api {
 @FIELDS@
     } data, *api=&data;
+    void ShutdownRing(){
+        @SHUTDOWN@
+    }
     float GameExposure(ID3D12GraphicsCommandList*,const AmdPreSr::Frame&);
 };
 @EXPOSURE@
@@ -279,6 +301,18 @@ void hdr(){
     check(step(70)==0,"unsubmitted copy invalid");
     check(cmd.barriers==2*cmd.copies,"resource state restored");
     check(q.signals==69,"one existing signal per submit");
+    f.reset=true;
+    for(int i=0;i<480;++i){
+        f.width=(i/4)%2 ? 1600 : 1920;
+        f.height=(i/4)%2 ? 900 : 1080;
+        f.reset=(i%4==0);
+        f.subrectOnly=f.reset && i>0;
+        check(step(2)==(i<7?0.f:3.f),"HDR survives DRS-only model reset");
+    }
+    f.reset=true;
+    f.subrectOnly=false;
+    check(step(2)==0.f,"scene cut with DRS overrides exposure reuse");
+    f.reset=false;
     @EXTRA@
 }
 int main(){
@@ -303,12 +337,88 @@ tracker = r"""
 namespace DlssNr::Submission {
 struct IReadbackList {
     LogicalList& logical;
-    bool TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket){return logical.TrackReadback(ticket);}
+    bool TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket,ID3D12Resource* buffer){
+        return logical.TrackReadback(ticket,buffer);
+    }
     void Release(){}
 };
 }
 """
 extra = r"""
+    for(int mode=0; mode<3; ++mode){
+        ID3D12Device d;
+        ID3D12GraphicsCommandList producer;
+        ID3D12CommandQueue a;
+        MochizukiBackend owner;
+        auto& t=owner.api->exposureTickets[0];
+        owner.api->exposureRing=&d.ring;
+        t=std::make_shared<ReadbackTicket>();
+        LogicalList l;
+        assert(l.BindProducer(&d,&d.alloc,&producer)==0 && l.Split()==0);
+        assert(l.TrackReadback(t,&d.ring) && l.Close()==0);
+        if(mode) assert(l.Execute(&a)==0);
+        if(mode==2) assert(l.Reset(&d.alloc,nullptr)==0);
+        owner.ShutdownRing();
+        check(!owner.api->exposureRing && !t && d.ring.refs==1,"live copy retains ring across shutdown");
+        if(mode)a.fence->done=a.last;
+        l.Release();
+        check(d.ring.refs==0,"pending, submitted and retired rings released after shutdown");
+    }
+    for(int initial=0;initial<2;++initial){
+        ID3D12Device d;
+        ID3D12GraphicsCommandList producer;
+        ID3D12CommandQueue a,b;
+        LogicalList l;
+        auto hold=std::make_shared<ReadbackTicket>();
+        assert(l.BindProducer(&d,&d.alloc,&producer)==0);
+        if(!initial)
+            assert(l.Split()==0 && l.Close()==0 && l.Execute(&a)==0 && l.Reset(&d.alloc,nullptr)==0);
+        assert(l.Split()==0 && l.TrackReadback(hold,&d.ring) && l.Close()==0);
+        d.oom=true;
+        int between=0;
+        const auto cb=[](ID3D12CommandQueue* q,void* ctx){
+            assert(q->submits==1);
+            ++*static_cast<int*>(ctx);
+        };
+        check(l.Execute(&b,cb,&between)==E_OUTOFMEMORY && between==1 && b.submits==2 && !b.signals,
+              "OOM preserves producer, between and continuation without signalling the old fence");
+        if(!initial){
+            check(a.signals==1 && !a.fence->done,"OOM leaves older queue untouched");
+            a.fence->done=a.last;
+        }
+        assert(l.Reset(&d.alloc,nullptr)==0);
+        l.Release();
+        check(!hold->Ready(true) && !hold->Ready(false) && d.ring.refs==2 && producer.refs==2 &&
+              d.continuation.refs==2 && d.alloc.refs==3 && d.refs==2 && d.fence.refs==1,
+              "OOM quarantines only the generation lacking proof");
+    }
+    // Release after a queue switch: the current fence may finish before an older continuation.
+    for (int mode=0; mode<3; ++mode) {
+        ID3D12Device d;
+        ID3D12GraphicsCommandList producer;
+        ID3D12CommandQueue a,b;
+        LogicalList l;
+        assert(l.BindProducer(&d,&d.alloc,&producer)==0);
+        assert(l.Split()==0 && l.Close()==0 && l.Execute(&a)==0 && l.Reset(&d.alloc,nullptr)==0);
+        assert(l.Split()==0 && l.Close()==0 && l.Execute(&b)==0);
+        assert(a.fence!=b.fence);
+        if(!mode)b.fence->done=b.last;
+        b.fence->delay=14000;
+        a.fence->delay=mode==2 ? 20000 : 12000;
+        budgets.clear();
+        const UINT64 begin=clockMs;
+        canWait=true;
+        l.Release();
+        canWait=false;
+        check(budgets==(mode ? std::vector<DWORD>{30000,16000}:std::vector<DWORD>{30000}),
+              "one wait budget across current and old fences");
+        check(clockMs-begin<=30000,"bounded release");
+        if(mode==2)
+            check(a.fence->done<a.last && d.continuation.refs>1 && d.alloc.refs>1,"timeout pins live storage");
+        else
+            check(d.refs==1 && producer.refs==1 && d.alloc.refs==1 && d.continuation.refs==1 &&
+                  a.fence->refs==1 && b.fence->refs==1,"both queues retire on final release");
+    }
     backend.api->discardExposure.store(true);
     check(step(71)==0,"discard on invalidation");
     for(int i=72;i<=78;++i)step(i);
@@ -338,8 +448,8 @@ extra = r"""
     check(cmd.copies==before,"unsupported proxy never records an orphan copy");
     cmd.tracking=&proxy;
     auto ticket=std::make_shared<ReadbackTicket>();
-    check(!list.TrackReadback(ticket),"reject unsplit list");
-    assert(list.Split()==0 && list.TrackReadback(ticket));
+    check(!list.TrackReadback(ticket,&dev.ring),"reject unsplit list");
+    assert(list.Split()==0 && list.TrackReadback(ticket,&dev.ring));
     assert(list.Close()==0);
     assert(list.Execute(&q)==0);
     dev.fence.done=q.last;
@@ -352,11 +462,11 @@ extra = r"""
     check(!ticket->Ready(true) && !ticket->Ready(false),"second submit incomplete");
     dev.fence.done=q.last;
     check(ticket->Ready(true) && ticket->Ready(false),"both submits complete");
-    assert(list.Split()==0 && list.TrackReadback(ticket));
+    assert(list.Split()==0 && list.TrackReadback(ticket,&dev.ring));
     assert(list.Close()==0 && list.Reset(&dev.alloc,nullptr)==0);
     check(!ticket->Ready(true) && ticket->Ready(false),"cancel is never readable");
     auto late=std::make_shared<ReadbackTicket>();
-    assert(list.Split()==0 && list.TrackReadback(late));
+    assert(list.Split()==0 && list.TrackReadback(late,&dev.ring));
     assert(list.Close()==0 && list.Execute(&q)==0 && list.Reset(&dev.alloc,nullptr)==0);
     ID3D12CommandQueue other;
     assert(list.Split()==0 && list.Close()==0 && list.Execute(&other)==0 && list.Reset(&dev.alloc,nullptr)==0);
@@ -371,22 +481,48 @@ extra = r"""
     assert(list.Close()==0 && list.Reset(&dev.alloc,nullptr)==0);
     check(dev.continuation.refs==1 && dev.alloc.refs==2 && late->Ready(true),"old fence releases old continuation");
     for(int i=0;i<64;++i){
-        assert(list.Split()==0 && list.TrackReadback(ticket) && list.Close()==0 && list.Execute(&q)==0);
+        assert(list.Split()==0 && list.TrackReadback(ticket,&dev.ring) && list.Close()==0 && list.Execute(&q)==0);
         q.fence->done=q.last;
         std::thread recycle([&]{assert(list.Reset(&dev.alloc,nullptr)==0);});
         while(!ticket->Ready(true))std::this_thread::yield();
         recycle.join();
     }
-    assert(list.Split()==0 && list.TrackReadback(ticket));
+    assert(list.Split()==0 && list.TrackReadback(ticket,&dev.ring));
     q.rc=-1;
     assert(list.Close()==0 && list.Execute(&q)<0 && list.Reset(&dev.alloc,nullptr)==0);
     q.fence->done=q.last+10;
     check(!ticket->Ready(true) && !ticket->Ready(false),"failed Signal remains quarantined");
 """
+if fixed:
+    decision = cut(bridge, '    f.reset = reset != 0 || continuity.reset || changedSubrect;', '    subrectWidth = f.width;')
+    cpp = cpp.replace('void hdr(){', r"""
+void resizePolicy(){
+    struct Controller {
+        unsigned temporal=0, full=0;
+        void InvalidateSubrect(){++temporal;}
+        void InvalidateHistory(){++full;}
+    };
+    for(unsigned mask=0;mask<256;mask++){
+        AmdPreSr::Frame f;
+        Controller route;
+        Controller* b=&route;
+        const bool changedSubrect=mask&1, reset=mask&2, afterUpscale=mask&4, keyChanged=mask&8, resetNext=mask&16;
+        unsigned subrectWidth=mask&32?0:1920,subrectHeight=mask&64?0:1080;
+        struct {bool reset;} continuity{bool(mask&128)};
+        @DECISION@
+        check(f.reset==(changedSubrect || reset || continuity.reset),"model reset");
+        check(f.subrectOnly==(mask==1) && route.temporal==(mask==1),"DRS exposure policy");
+        check(route.full==(changedSubrect && mask!=1),"coincident scene, recovery or resource reset");
+    }
+}
+void hdr(){
+    resizePolicy();""".replace('@DECISION@', decision))
 for key, val in {
     'PARAMS': ','.join(params), 'GATE': gate, 'OFFSETS': offsets, 'EXPOSURE': exposure,
     'LOGICAL': logical[logical.index('namespace DlssNr::Submission'):], 'FIELDS': fields,
     'TRACKER': tracker if fixed else '', 'SET': 'IReadbackList proxy{list}; cmd.tracking=&proxy;' if fixed else '',
+    'SHUTDOWN': cut(backend, '        if (api->exposureRing)\n', '            api->exposureMapped = nullptr;')
+                + '            api->exposureMapped = nullptr;\n        }' if fixed else '',
     'CAPTURE': 'backend.api->CaptureExposure(&cmd,f);' if fixed else '', 'EXTRA': extra if fixed else '',
 }.items():
     cpp = cpp.replace('@' + key + '@', val)

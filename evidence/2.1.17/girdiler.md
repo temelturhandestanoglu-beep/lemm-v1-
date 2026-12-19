@@ -9,3 +9,9 @@
 ## Doğrulama
 
 `python3 -B tests/lemmylevni2/input217.py` gerçek C++ giriş denetimini, pozlama işlevlerini ve komut listesi sınıfını D3D12 benzetimiyle çalıştırır. Aynı testin `--root ../base216` koşusunda 14 denetim başarısız oldu. Yeni kodda ASan ve UBSan kontrolleri geçti. Tekrar yürütme, başarısız Reset ve Signal, farklı kuyrukta daha erken biten iş ve cihaz kaybı da sınandı. Bu testler fiziksel GPU’da kare süresini veya HDR parlaklığını ölçmez.
+
+## 2.1.17 içindeki ikinci kontrol
+
+İlk adayda yalnızca çizim alanı değişirken de pozlama halkası sıfırlanıyordu. Dört karede bir 1920×1080 ve 1600×900 arasında geçen sabit pozlamalı 480 karede 2.1.16 ile 473, ilk adayla 0, düzeltmeden sonra 473 geçerli örnek alındı. İlk yedi karede henüz örnek bulunmuyor. Bu sayılar üretimin pozlama ve liste kodunu kullanan bir benzetimden geliyor. Model geçmişi her boyut değişiminde hâlâ sıfırlanıyor. Yalnızca aynı kaynağın etkin alanı değişirse bağımsız 1×1 pozlama verisi korunuyor. Eşzamanlı sahne kesimi, kaynak değişimi veya kurtarma tam sıfırlamaya öncelik veriyor. 256 karar bileşimi ve aynı karedeki kesim de sınandı. İlk 14 bulguya, daha sonra eklenen DRS ve kesim senaryolarının denetimleri dahil değildi.
+
+Kapanışta bekleyen listeler aynı 30 saniye sınırını paylaşıyor. Ayrı sinyallerin beklenmesi 14 ve 16 saniyelik iki yapay gecikmeyle denetlendi. Normal kapanışta pozlama kaynağı kuyrukta yazma tamamlanana kadar komut listesinin referansıyla yaşıyor. Birinci veya ikinci kuyruğun tamamlanma nesnesi ayrılamadığında oyun komutları yine gönderiliyor. Tamamlanması doğrulanamayan nesneler güvenlik için işlem kapanana kadar bellekte kalabilir. Bu yol normal çalışmadaki bellek kazanımlarına dahil edilmedi.

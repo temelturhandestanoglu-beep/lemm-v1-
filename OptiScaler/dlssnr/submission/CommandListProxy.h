@@ -48,7 +48,8 @@ ILogicalCommandList : public IUnknown
 MIDL_INTERFACE("af935696-28a8-4a97-9a99-0d38c3f2c576")
 IReadbackList : public ILogicalCommandList
 {
-    virtual bool STDMETHODCALLTYPE TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket) = 0;
+    virtual bool STDMETHODCALLTYPE TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket,
+                                                 ID3D12Resource* buffer) = 0;
 };
 
 class CommandListProxy final : public ID3D12GraphicsCommandList10, public IReadbackList
@@ -283,9 +284,9 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public IReadb
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE ExecuteOn(ID3D12CommandQueue* queue) override { return logical.Execute(queue); }
-    bool STDMETHODCALLTYPE TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket) override
+    bool STDMETHODCALLTYPE TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket, ID3D12Resource* buffer) override
     {
-        return logical.TrackReadback(ticket);
+        return logical.TrackReadback(ticket, buffer);
     }
     HRESULT STDMETHODCALLTYPE ExecuteOnWithBetween(ID3D12CommandQueue* queue, BetweenCallback between,
                                                    void* betweenCtx) override

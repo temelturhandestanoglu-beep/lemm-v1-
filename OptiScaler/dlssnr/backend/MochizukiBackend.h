@@ -85,6 +85,8 @@ class MochizukiBackend final : public Host
     void RefreshRuntimeStatus();
     void ClearRuntimeStatus();
     void ResetHistoryNow();
+    void ResetTemporalNow();
+    void RequestReset(bool subrectOnly);
     void SendControls();
     // Submission::Hooks::g_onListRecycled: routes to the backend constructed last, until it unregisters.
     static void OnListRecycled(ID3D12CommandList* list);
@@ -110,6 +112,7 @@ class MochizukiBackend final : public Host
     bool Shutdown() override;
     void OnProcessExit() override;
     void InvalidateHistory() override;
+    void InvalidateSubrect() override;
     std::string Status() const override;
     void AppendStatus(std::string& line) const;
     std::string RuntimeStatus() const override;

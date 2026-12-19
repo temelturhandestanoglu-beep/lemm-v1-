@@ -69,6 +69,7 @@ class LogicalList
         ID3D12GraphicsCommandList* list = nullptr;
         UINT64 fenceValue = 0;
         ID3D12Fence* fence = nullptr;
+        ID3D12Resource* ring = nullptr;
     };
 
     ID3D12Device* device = nullptr;
@@ -84,6 +85,8 @@ class LogicalList
     bool split = false;
     bool executed = false;
     std::shared_ptr<ReadbackTicket> readback;
+    ID3D12Resource* ring = nullptr; // The continuation keeps its own COM reference, even after backend shutdown.
+    bool quarantined = false;
     uintptr_t signalQueue = 0;
 
     void ReturnReadback()
@@ -112,7 +115,7 @@ class LogicalList
                 // quarantine the readback: the last signal alone cannot prove both copies.
                 try
                 {
-                    retired.push_back({ contAlloc, continuation, retireFenceValue, retireFence });
+                    retired.push_back({ contAlloc, continuation, retireFenceValue, retireFence, ring });
                 }
                 catch (const std::bad_alloc&)
                 {
@@ -122,6 +125,8 @@ class LogicalList
                 contAlloc->AddRef();
                 continuation->AddRef();
                 retireFence->AddRef();
+                if (ring)
+                    ring->AddRef();
                 readback.reset();
             }
             retireFence->Release();
@@ -141,11 +146,69 @@ class LogicalList
         }
     }
 
+    // There is no completion credential for this submission. Preserve the actual game work
+    // and pin its objects once per recording, without signalling a fence owned by another queue.
+    void QuarantineRecording()
+    {
+        if (quarantined)
+            return;
+        quarantined = true;
+        readback.reset();
+        device->AddRef();
+        producer->AddRef();
+        if (producerAlloc)
+            producerAlloc->AddRef();
+        if (continuation)
+            continuation->AddRef();
+        if (contAlloc)
+            contAlloc->AddRef();
+        if (ring)
+            ring->AddRef();
+    }
+
+    void ReleaseRing()
+    {
+        if (ring)
+            ring->Release();
+        ring = nullptr;
+    }
+
     HRESULT EnsureRetireFence()
     {
         if (retireFence || !device)
             return retireFence ? S_OK : E_UNEXPECTED;
         return device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&retireFence));
+    }
+
+    // Final release only. All queues share the original 30 s budget. Retired entries are
+    // appended in signal order, so visit the latest value of each fence first.
+    void WaitForRetired()
+    {
+        const UINT64 start = GetTickCount64();
+        const auto wait = [start](ID3D12Fence* fence, UINT64 target)
+        {
+            if (target <= fence->GetCompletedValue() || GetTickCount64() - start >= 30000)
+                return;
+            HANDLE ev = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            if (ev)
+            {
+                if (SUCCEEDED(fence->SetEventOnCompletion(target, ev)))
+                {
+                    const UINT64 elapsed = GetTickCount64() - start;
+                    if (elapsed < 30000)
+                        WaitForSingleObject(ev, static_cast<DWORD>(30000 - elapsed));
+                }
+                CloseHandle(ev);
+            }
+        };
+        ID3D12Fence* last = retireFence;
+        wait(last, retireFenceValue);
+        for (auto it = retired.rbegin(); it != retired.rend(); ++it)
+            if (it->fence != last)
+            {
+                last = it->fence;
+                wait(last, it->fenceValue);
+            }
     }
 
     // Free only entries whose fence value is actually complete.
@@ -154,22 +217,9 @@ class LogicalList
     {
         if (!retireFence)
             return;
-        UINT64 done = retireFence->GetCompletedValue();
-        if (waitAll && retireFenceValue > done)
-        {
-            HANDLE ev = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            if (ev)
-            {
-                if (SUCCEEDED(retireFence->SetEventOnCompletion(retireFenceValue, ev)))
-                {
-                    const DWORD wr = WaitForSingleObject(ev, 30000);
-                    (void) wr; // success or not: always re-read completed value below
-                }
-                CloseHandle(ev);
-            }
-            // Never treat the target fence value as done unless GetCompletedValue says so.
-            done = retireFence->GetCompletedValue();
-        }
+        if (waitAll)
+            WaitForRetired();
+        const UINT64 done = retireFence->GetCompletedValue();
         size_t w = 0;
         for (size_t i = 0; i < retired.size(); ++i)
         {
@@ -177,6 +227,8 @@ class LogicalList
             if (entry.fenceValue <= (entry.fence == retireFence ? done : entry.fence->GetCompletedValue()))
             {
                 entry.fence->Release();
+                if (entry.ring)
+                    entry.ring->Release();
                 IUnknown* a = retired[i].alloc;
                 IUnknown* l = retired[i].list;
                 retired[i].alloc = nullptr;
@@ -216,15 +268,18 @@ class LogicalList
     {
         if (!contAlloc && !continuation)
             return;
-        RetiredCont r {};
-        r.alloc = contAlloc;
-        r.list = continuation;
-        r.fenceValue = fenceValue;
-        r.fence = retireFence;
-        r.fence->AddRef();
+        try
+        {
+            retired.push_back({ contAlloc, continuation, fenceValue, retireFence, ring });
+            retireFence->AddRef();
+        }
+        catch (const std::bad_alloc&)
+        {
+            // Reset already succeeded. Abandon only the still-live continuation references.
+        }
+        ring = nullptr;
         contAlloc = nullptr;
         continuation = nullptr;
-        retired.push_back(r);
     }
 
   public:
@@ -238,10 +293,12 @@ class LogicalList
     Phase GetPhase() const { return phase; }
     bool WasSplit() const { return split; }
 
-    bool TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket)
+    bool TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket, ID3D12Resource* buffer)
     {
-        if (phase != Phase::RecordingContinuation || readback || !ticket || !ticket->Ready(false))
+        if (phase != Phase::RecordingContinuation || readback || !ticket || !buffer || !ticket->Ready(false))
             return false;
+        buffer->AddRef();
+        ring = buffer;
         ticket->returned.store(false, std::memory_order_relaxed);
         readback = ticket;
         return true;
@@ -354,10 +411,8 @@ class LogicalList
         }
         if (phase != Phase::Closed)
             return E_UNEXPECTED;
-        // Fence must exist before submit so Reset/Release can retain on failure.
+        // A failed retirement allocation must not swallow the game's submission.
         HRESULT hr = SelectRetireFence(queue);
-        if (FAILED(hr))
-            return hr;
 
         // Bypass Detoured ECL (AmdBridge Submitted / expand). Internal producer submit
         // must not ClearPendingEnqueue before the Vulkan between-slot runs.
@@ -381,6 +436,11 @@ class LogicalList
             g_continuationSubmissions.fetch_add(1, std::memory_order_relaxed);
         }
         // Completion credential for deferred continuation allocator recycle.
+        if (FAILED(hr))
+        {
+            QuarantineRecording();
+            return hr;
+        }
         const UINT64 v = ++retireFenceValue;
         hr = queue->Signal(retireFence, v);
         executed = true;
@@ -408,6 +468,7 @@ class LogicalList
         // CreateCommandList1 path: first Reset supplies the producer allocator.
         // Closed never-executed (Create→Close→Reset) and post-Execute are both OK.
         ReturnReadback();
+        quarantined = false;
         FlushRetired(false);
         if (continuation || contAlloc)
         {
@@ -423,6 +484,7 @@ class LogicalList
                 contAlloc = nullptr;
                 ReleaseIf(c);
                 ReleaseIf(a);
+                ReleaseRing();
             }
         }
         alloc->AddRef();
@@ -439,11 +501,13 @@ class LogicalList
     void Release()
     {
         ReturnReadback();
+        quarantined = false;
         signalQueue = 0;
         FlushRetired(true);
         // If wait failed or GPU still busy, park current continuation then abandon unfinished refs.
         if ((continuation || contAlloc) && ContinuationStillInFlight())
             RetireCurrentContinuation(retireFenceValue);
+        ReleaseRing();
         const bool abandon = !retired.empty() || ContinuationStillInFlight();
         if (abandon)
         {

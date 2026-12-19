@@ -33,5 +33,6 @@ class Host
     // [DlssNr] ReserveAtStart: build what a width x height frame of `format` needs before the first one comes. True
     // when it is built or building; false when refused or not offered (the first frame then starts NR as before).
     virtual bool Reserve(UINT width, UINT height, DXGI_FORMAT format) { return false; }
+    virtual void InvalidateSubrect() { InvalidateHistory(); }
 };
 } // namespace DlssNr::Backend

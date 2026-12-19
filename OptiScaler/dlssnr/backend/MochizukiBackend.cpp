@@ -762,7 +762,7 @@ float MochizukiBackend::GameExposure(ID3D12GraphicsCommandList* cmd, const AmdPr
 {
     Api& a = *api;
     a.captureFormat = DXGI_FORMAT_UNKNOWN;
-    if (a.discardExposure.exchange(false, std::memory_order_relaxed) || frame.reset)
+    if (a.discardExposure.exchange(false, std::memory_order_relaxed) || (frame.reset && !frame.subrectOnly))
         a.exposureMask = 0;
     const auto ed = frame.exposure ? frame.exposure->GetDesc() : D3D12_RESOURCE_DESC {};
     const DXGI_FORMAT format = ExposureFloat(ed.Format);
@@ -831,7 +831,7 @@ void MochizukiBackend::Api::CaptureExposure(ID3D12GraphicsCommandList* cmd, cons
     if (FAILED(cmd->QueryInterface(__uuidof(DlssNr::Submission::IReadbackList), reinterpret_cast<void**>(&list))) ||
         !list)
         return;
-    const bool tracked = list->TrackReadback(ticket);
+    const bool tracked = list->TrackReadback(ticket, exposureRing);
     list->Release();
     if (!tracked)
         return;
@@ -1563,16 +1563,10 @@ bool MochizukiBackend::Shutdown()
         api->controlsSentValid = false;
         if (api->exposureRing)
         {
-            // No wait at shutdown. A list that may still write owns the old ring until process exit.
-            bool idle = true;
+            // Each pending or retired continuation independently retains the buffer until its final write.
             for (auto& ticket : api->exposureTickets)
-            {
-                if (ticket && !ticket->Ready(false))
-                    idle = false;
                 ticket.reset();
-            }
-            if (idle)
-                api->exposureRing->Release();
+            api->exposureRing->Release();
             api->exposureRing = nullptr;
             api->exposureMapped = nullptr;
         }
@@ -1647,7 +1641,11 @@ void MochizukiBackend::OnProcessExit()
     SetStatus("mochizuki: process exit (session ended)");
 }
 
-void MochizukiBackend::InvalidateHistory()
+void MochizukiBackend::InvalidateHistory() { RequestReset(false); }
+
+void MochizukiBackend::InvalidateSubrect() { RequestReset(true); }
+
+void MochizukiBackend::RequestReset(bool subrectOnly)
 {
     if (exiting.load(std::memory_order_acquire))
         return;
@@ -1658,14 +1656,22 @@ void MochizukiBackend::InvalidateHistory()
         historyResetPending.store(true, std::memory_order_release);
         return;
     }
-    ResetHistoryNow();
+    if (subrectOnly)
+        ResetTemporalNow();
+    else
+        ResetHistoryNow();
 }
 
-// Caller holds recordMutex.
+// Caller holds recordMutex. A deferred, potentially mixed reset always takes this full path.
 void MochizukiBackend::ResetHistoryNow()
 {
     if (api)
         api->exposureMask = 0;
+    ResetTemporalNow();
+}
+
+void MochizukiBackend::ResetTemporalNow()
+{
     if (session && api && api->table.ResetHistory)
     {
         const int32_t resetRc = api->table.ResetHistory(session);
