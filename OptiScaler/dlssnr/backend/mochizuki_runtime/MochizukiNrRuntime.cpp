@@ -2668,7 +2668,7 @@ struct Session
     uint64_t jobGen = 0;
     uint64_t retiredGen = 0;                     // the last job Retire acted on
     uint64_t submittedGen = 0;                   // Enqueue returned after the real network or passthrough submission
-    std::atomic<bool> missingProducer { false }; // submitted consumer with no Enqueue callback
+    std::atomic<bool> missingProducer { false }; // missing callback or an untracked write to restored output
     // A job cancelled after its inputs, or outputs, were recorded: the game may still run that list, which copies
     // into the geometry's buffers and result. Until a later job was retired and a drain passed, ReleaseGeometry
     // buries them in the graveyard (D3D12 references only) instead of freeing them.
@@ -3488,7 +3488,7 @@ struct Session
         buried.push_back({ TakeBuffers(), lastFinished.load(), next, candidate });
     }
 
-    // A submitted consumer with no Enqueue callback has no known game queue. Its D3D12 copies are pinned by
+    // An untracked write or a missing callback has no completion signal. Its D3D12 copies are pinned by
     // KeepOrphaned through teardown, so only the previous Vulkan work must finish before dropping the imports.
     // Do not drain unrelated queues. Allow one replacement, never a new untracked allocation every frame.
     bool DetachMissingProducer()
@@ -6015,7 +6015,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             if (!s->vk.device)
                 return Fail(MZ_NR_NOT_IMPLEMENTED, "PrepareFrame: call PrepareSession first");
             if (!s->DetachMissingProducer())
-                return Fail(MZ_NR_UNAVAILABLE, "repeated missing producer callback; restart the NR session");
+                return Fail(MZ_NR_UNAVAILABLE, "repeated untracked producer write; restart the NR session");
             s->FreeBuried(false);
             auto* colour = static_cast<ID3D12Resource*>(info->color);
             if (!colour || !info->color_width || !info->color_height)
@@ -6520,7 +6520,13 @@ int32_t CancelUnsubmitted(void* context, void* job)
             s->orphaned = true;
             s->orphanGen = s->jobGen;
             if (!s->job.enqueued && s->job.state == MZ_NR_JOB_PRODUCER_SUBMITTED)
+            {
                 s->untrackedProducer = true;
+                // On a restored set RecordInputs also wrote the output. A failed split can leave that list
+                // executable by the game. Detach before even a same-size frame can overwrite or read this set.
+                if (s->seedRestoredOutput)
+                    s->missingProducer = true;
+            }
         }
         s->job.state = MZ_NR_JOB_RETIRED;
         s->resetPending = true;
@@ -6790,6 +6796,35 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrHoldPresentGrid(void* contex
     {
         return 0;
     }
+}
+
+// Optional sibling export, keeping the v1 table layout. Submitted holds the host job lock across this call.
+// If the between callback never ran, Retire quarantines the copies, but shutdown must still drain the
+// actual consumer queue. Do not invent a signal or claim a successful network submission.
+extern "C" __declspec(dllexport) int32_t MochizukiNrRetireOnQueue(void* context, void* job, ID3D12CommandQueue* q)
+{
+    const int32_t rc = Retire(context, job);
+    auto* s = static_cast<Session*>(context);
+    if (s && q && s->missingProducer)
+    {
+        try
+        {
+            {
+                std::lock_guard lock(s->jobMutex);
+                if (job != JobHandle(s->jobGen) || s->orphanGen != s->jobGen)
+                    return rc;
+            }
+            std::lock_guard lock(s->submitMutex);
+            s->gpuUsed = true;
+            s->TrackProducer(q);
+        }
+        catch (...)
+        {
+            // TrackProducer retains the queue even when its vector cannot grow.
+            return Fail(MZ_NR_FAILED, "Retire: could not register the consumer queue");
+        }
+    }
+    return rc;
 }
 
 extern "C" __declspec(dllexport) int32_t MochizukiNrCanKeep(void* context)

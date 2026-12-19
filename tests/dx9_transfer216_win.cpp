@@ -1,5 +1,6 @@
-// Run this standalone test in both MSVC environments. x86 uses plain D3D9, x64 uses D3D11 WARP.
-// Only the four operations measured in Transfer216.h are timed. Setup and verification are outside.
+// Baseline: x86 plain D3D9 and x64 D3D11 WARP time the four operations measured in Transfer216.h.
+// Separate x86 probe: can a D3D9 or D3D9Ex system-memory texture receive the frame in the section itself?
+// A rejected candidate has no timing result. Setup and verification are outside all timings.
 // Synthetic load, independent processes, no game, Present, existing queue load or interprocess timing.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -99,7 +100,7 @@ void Verify(const void* data, UINT pitch, const void* expected, UINT row, UINT h
 #ifdef _WIN64
 void Run(ID3D11Device* device, ID3D11DeviceContext* ctx, UINT w, UINT h, double tickUs)
 #else
-void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs)
+void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs, const char* direct = nullptr)
 #endif
 {
     const UINT row = w * 4;
@@ -124,13 +125,36 @@ void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs)
     VERIFY_CALL(device->CreateTexture2D(&desc, nullptr, &staging));
     Samples submit;
 #else
-    ComPtr<IDirect3DTexture9> texture;
+    // Release both COM views of the caller-owned memory before unmapping the section.
+    ComPtr<IDirect3DTexture9> texture, wrapped;
     ComPtr<IDirect3DSurface9> target, upload, staging;
-    VERIFY_CALL(
-        device->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture, nullptr));
-    VERIFY_CALL(texture->GetSurfaceLevel(0, &target));
-    VERIFY_CALL(device->CreateOffscreenPlainSurface(w, h, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &upload, nullptr));
-    VERIFY_CALL(device->CreateOffscreenPlainSurface(w, h, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &staging, nullptr));
+    const auto rejected = [&](HRESULT hr, const char* step, unsigned frame = 0)
+    {
+        if (SUCCEEDED(hr))
+            return false;
+        if (!direct)
+            Check(hr, step); // The existing plain D3D9 baseline is mandatory.
+        std::printf("RESULT DX9Transfer216 %s %ux%u direct rejected: %s hr=0x%08lx frame=%u (no timing)\n", direct, w,
+                    h, step, static_cast<unsigned long>(hr), frame);
+        return true;
+    };
+    if (rejected(
+            device->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture, nullptr),
+            "create target") ||
+        rejected(texture->GetSurfaceLevel(0, &target), "get target surface") ||
+        rejected(device->CreateOffscreenPlainSurface(w, h, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &upload, nullptr),
+                 "create upload"))
+        return;
+    if (direct)
+    {
+        HANDLE address = section.view;
+        if (rejected(device->CreateTexture(w, h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &wrapped, &address),
+                     "CreateTexture") ||
+            rejected(wrapped->GetSurfaceLevel(0, &staging), "GetSurfaceLevel"))
+            return;
+    }
+    else
+        VERIFY_CALL(device->CreateOffscreenPlainSurface(w, h, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &staging, nullptr));
     Samples read, lock, copy;
 #endif
     for (unsigned i = 0; i < Warm + Rounds; ++i)
@@ -152,13 +176,45 @@ void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs)
         ctx->Unmap(staging.Get(), 0);
 #else
         D3DLOCKED_RECT to {}, from {};
-        VERIFY_CALL(upload->LockRect(&to, nullptr, 0));
+        if (rejected(upload->LockRect(&to, nullptr, 0), "lock upload", i))
+            return;
         if (!to.pBits || to.Pitch < int(row))
-            Check(E_FAIL, "upload pitch");
+        {
+            if (!rejected(upload->UnlockRect(), "unlock invalid upload", i))
+                rejected(E_FAIL, "upload pointer or pitch", i);
+            return;
+        }
         for (UINT y = 0; y < h; ++y)
             std::memcpy(static_cast<BYTE*>(to.pBits) + size_t(y) * to.Pitch, pixels.data() + size_t(y) * w, row);
-        VERIFY_CALL(upload->UnlockRect());
-        VERIFY_CALL(device->UpdateSurface(upload.Get(), nullptr, target.Get(), nullptr));
+        if (rejected(upload->UnlockRect(), "unlock upload", i) ||
+            rejected(device->UpdateSurface(upload.Get(), nullptr, target.Get(), nullptr), "UpdateSurface", i))
+            return;
+        if (direct)
+        {
+            const auto begin = Now();
+            const HRESULT hr = device->GetRenderTargetData(target.Get(), staging.Get());
+            const auto end = Now();
+            if (rejected(hr, "GetRenderTargetData", i))
+                return;
+            // A LockRect that materializes the pixels would conceal stale data from a lock-free reader.
+            if (std::memcmp(section.view, pixels.data(), size_t(row) * h) != 0)
+            {
+                rejected(E_FAIL, "stale or different bytes before LockRect", i);
+                return;
+            }
+            if (rejected(staging->LockRect(&from, nullptr, D3DLOCK_READONLY), "LockRect", i))
+                return;
+            const bool aliases = from.pBits == section.view && from.Pitch == int(row);
+            if (rejected(staging->UnlockRect(), "UnlockRect", i))
+                return;
+            if (!aliases || std::memcmp(section.view, pixels.data(), size_t(row) * h) != 0)
+            {
+                rejected(E_FAIL, aliases ? "different bytes after UnlockRect" : "pointer or pitch mismatch", i);
+                return;
+            }
+            read.Add(i, begin, end, tickUs);
+            continue;
+        }
         const auto a = Now();
         VERIFY_CALL(device->GetRenderTargetData(target.Get(), staging.Get()));
         const auto b = Now();
@@ -178,6 +234,14 @@ void Run(IDirect3DDevice9* device, UINT w, UINT h, double tickUs)
 #ifdef _WIN64
     submit.Print("submit", w, h);
 #else
+    if (direct)
+    {
+        std::printf("RESULT DX9Transfer216 %s %ux%u direct accepted: pointer, pitch and bytes verified every frame "
+                    "(%u warmup + %u measured)\n",
+                    direct, w, h, Warm, Rounds);
+        read.Print(direct, w, h);
+        return;
+    }
     read.Print("read", w, h);
     lock.Print("lock", w, h);
     copy.Print("copy", w, h);
@@ -225,12 +289,32 @@ int main()
     pp.BackBufferWidth = 640;
     pp.BackBufferHeight = 360;
     pp.hDeviceWindow = window;
+    auto exParams = pp;
     ComPtr<IDirect3DDevice9> device;
     VERIFY_CALL(api->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &pp,
                                   &device));
     Run(device.Get(), 2560, 1440, tickUs);
     Run(device.Get(), 3840, 2160, tickUs);
+    Run(device.Get(), 2560, 1440, tickUs, "D3D9-direct");
+    Run(device.Get(), 3840, 2160, tickUs, "D3D9-direct");
     device.Reset();
+    api.Reset();
+    ComPtr<IDirect3D9Ex> ex;
+    ComPtr<IDirect3DDevice9Ex> exDevice;
+    HRESULT result = Direct3DCreate9Ex(D3D_SDK_VERSION, &ex);
+    if (SUCCEEDED(result))
+        result = ex->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING,
+                                    &exParams, nullptr, &exDevice);
+    if (FAILED(result))
+        std::printf("RESULT DX9Transfer216 D3D9Ex device unavailable hr=0x%08lx (no timing)\n",
+                    static_cast<unsigned long>(result));
+    else
+    {
+        // Reference only. The product already prefers GPU sharing on Ex.
+        Run(exDevice.Get(), 2560, 1440, tickUs, "D3D9Ex-direct");
+        Run(exDevice.Get(), 3840, 2160, tickUs, "D3D9Ex-direct");
+        exDevice.Reset();
+    }
     DestroyWindow(window);
 #endif
     return 0;

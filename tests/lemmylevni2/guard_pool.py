@@ -10,13 +10,19 @@ section = cut(guard[guard.index('    ID3D12Resource* RecordSurface('):], '      
 assert section and 'static constexpr UINT kSets = 8,' in guard
 idle = cut(guard, '    void Idle()', '};')
 reset = cut(guard, '        const bool match = s.levelMatch', '        last = s;')
-assert idle and reset
+settings = cut(guard, '    struct Settings', '  private:')
+record = guard[guard.index('    ID3D12Resource* Record('):]
+prepare = cut(record, '    {', '        const bool hudOn')
+selection = cut(record, '        c->SetPipelineState(s.Scene()', '        c->Dispatch((w + 7)')
+assert idle and reset and settings and prepare and selection
 src = r"""
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <memory>
 #include <new>
+#include <stdexcept>
+#include <string>
 using UINT = unsigned;
 struct Desc { UINT Width, Height; };
 unsigned live = 0, peak = 0, calls = 0;
@@ -59,7 +65,73 @@ struct Guard {
         set=(set+1)%kSets;
     }
 };
+// Execute the production preparation and final shader choice, stubbing only device operations.
+struct Program {
+    int id=0;
+    operator bool() const { return id!=0; }
+    void Reset() { id=0; }
+    int Get() const { return id; }
+};
+struct FaultGuard {
+@SETTINGS@
+    bool broken=false, matchFailed=false, changesFailed=false;
+    Program sceneApply, matchSums, matchCells, changes, matchGrid, history[2], apply{1};
+    std::string matchError, changesError;
+    int failAt=0, attempts=0, selected=0, result=-1, idle=0;
+    static constexpr int DXGI_FORMAT_R32_FLOAT=0, DXGI_FORMAT_R16G16B16A16_FLOAT=1;
+    static constexpr int D3D12_RESOURCE_STATE_UNORDERED_ACCESS=2;
+    bool matchFresh=false;
+    UINT w=1920, h=1080, viewGeneration=0;
+    bool pipeline() { return true; }
+    void Build() {}
+    void Idle() { ++idle; }
+    void ReleaseHistory(bool,bool) {}
+    void Size(UINT,UINT) {}
+    void ReleaseTextures() {}
+    void EnsureHud() {}
+    Program step() {
+        if (++attempts==failAt) throw std::runtime_error("injected failure");
+        return {2};
+    }
+    Program Compile(std::string entry, const char*, bool=false) { return entry=="Changes" ? Program{3} : step(); }
+    Program Make(UINT,UINT,int,int=0) { return step(); }
+    void SetPipelineState(int id) { selected=id; }
+    int prepareFrame(Settings s)
+@PREPARE@
+        auto* c=this;
+@SELECT@
+        return selected;
+    }
+};
 int main() {
+    for(int stage : {1,2,3,4}) { // scene apply, grid, cells, allocation
+        FaultGuard g;
+        g.failAt=stage;
+        FaultGuard::Settings s;
+        s.levelMatch=1;
+        s.halo=s.dither=true;
+        s.hud=.5f;
+        assert(g.prepareFrame(s)==1 && g.matchFailed && !g.broken);
+        assert(g.prepareFrame(s)==1);
+        s.halo=s.dither=false;
+        s.hud=0;
+        assert(g.prepareFrame(s)==g.result && g.idle==1);
+        assert(g.attempts==stage && !g.matchError.empty());
+        FaultGuard only;
+        only.failAt=stage;
+        assert(only.prepareFrame(s)==only.result && only.idle==1);
+        assert(only.prepareFrame(s)==only.result && only.idle==2);
+        assert(only.attempts==stage && !only.broken && only.selected==0);
+    }
+    for (bool legacy : {false,true}) {
+        FaultGuard g;
+        FaultGuard::Settings s;
+        if (legacy) s.adaptiveBlack=true;
+        else s.levelMatch=1;
+        assert(g.prepareFrame(s)==2 && !g.matchFailed && !g.broken);
+        assert(g.attempts==(legacy ? 1 : 4));
+    }
+    std::puts("PASS match failure: scene, grid, cells, allocation; other guards retained, no retry, raw passthrough");
     for (unsigned gap=0; gap<=9; ++gap) {
         Guard g;
         g.use({3840,2160});
@@ -95,6 +167,7 @@ int main() {
 with TemporaryDirectory() as d:
     exe = str(Path(d) / 'pool')
     subprocess.run(CXX + ['-no-pie', '-Werror', '-x', 'c++', '-', '-o', exe],
-                   text=True, input=src.replace('@POOL@', section).replace('@IDLE@', idle).replace('@RESET@', reset),
+                   text=True, input=src.replace('@POOL@', section).replace('@IDLE@', idle).replace('@RESET@', reset)
+                   .replace('@SETTINGS@', settings).replace('@PREPARE@', prepare).replace('@SELECT@', selection),
                    check=True)
     subprocess.run([exe], check=True, timeout=30)

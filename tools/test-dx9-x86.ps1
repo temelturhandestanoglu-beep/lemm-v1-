@@ -41,7 +41,7 @@ function Write-Ini([string[]]$lines) {
     Set-Content -Path (Join-Path $host64 'OptiScaler.ini') -Value ($base + $lines) -Encoding ascii
 }
 function Clear-Logs([string]$case) {
-    foreach ($name in 'OptiScaler.log', 'OptiScaler.previous.log', 'amd_presr.log', 'dx9-host.log', 'dx9-x86.log',
+    foreach ($name in 'OptiScaler.log', 'OptiScaler.previous.log', 'amd_presr.log', 'dx9-host.log', 'dx9-x86.log', 'dx9-transfer.log',
         'mochizuki_nr.log') {
         Remove-Item (Join-Path $host64 $name) -ErrorAction SilentlyContinue
     }

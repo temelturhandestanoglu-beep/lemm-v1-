@@ -58,7 +58,7 @@ enum { MZ_NR_OK, MZ_NR_JOB_PREPARED, MZ_NR_JOB_PRODUCER_SUBMITTED, MZ_NR_JOB_CON
 void* JobHandle(uint64_t gen){return reinterpret_cast<void*>(uintptr_t((gen << 1) | 1));}
 struct Session {
     std::mutex submitMutex,jobMutex;
-    bool resetPending=false;
+    bool resetPending=false, seedRestoredOutput=false;
     struct {int state=0;bool enqueued=false;} job;
     uint64_t jobGen=0;
     @grave@

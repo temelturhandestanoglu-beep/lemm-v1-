@@ -125,7 +125,7 @@ int vkGetSemaphoreCounterValue(int,int,UINT64* v){*v=observed;return queryError;
 struct Session {
     std::mutex submitMutex, jobMutex;
     Job job;
-    bool resetPending=false;
+    bool resetPending=false, gpuUsed=false;
     uint64_t jobGen=1;
     @grave@
     @buried@
@@ -176,7 +176,10 @@ int32_t Fail(int32_t code,const char*){return code;}
 void SetError(const char*){}
 @inputs@
 @enqueue@
+@cancel@
 @submitted@
+constexpr int MZ_NR_FAILED=5;
+@queue_retire@
 Geometry shape(UINT fmt, UINT w=1708, UINT h=960){
     Geometry g{};
     g.width=g.motionWidth=w;
@@ -345,6 +348,57 @@ int main() {
         assert(!s.DetachMissingProducer() && s.graveyard.size()==1 && !s.drains);
         std::puts("PASS missing callback: no reuse, no new wait, bounded quarantine");
     }
+    {
+        // A failed split leaves an input list that also writes the output on the first restored frame.
+        Trial t;
+        auto& s=t.s;
+        t.change(b);
+        t.retire(a);
+        auto current=target(a);
+        current.pixel=37; current.state=9;
+        assert(s.RestoreAlternate(a,&current));
+        ++s.jobGen;
+        s.job=Job{}; s.job.colour=&current;
+        s.job.enqueued=false; s.job.state=MZ_NR_JOB_PREPARED;
+        auto* oldOutput=s.output.resource;
+        ID3D12GraphicsCommandList list;
+        assert(RecordInputs(&s,JobHandle(s.jobGen),&list)==0 && list.copies==2);
+        CancelUnsubmitted(&s,JobHandle(s.jobGen));
+        assert(s.DetachMissingProducer() && !s.geometry.width && s.graveyard.size()==1 && !s.drains);
+        observed=s.lastFinished;
+        s.FreeBuried(false);
+        // The earlier 26 set still awaits the next producer signal. Neither set can go early.
+        assert(s.buried.size()==2 && oldOutput->refs==2);
+        s.fence.value=++s.producedValue;
+        s.FreeBuried(false);
+        assert(s.buried.empty() && oldOutput->refs==1);
+        t.create(a);
+        s.output.resource->pixel=73;
+        oldOutput->pixel=37; // Late execution of the cancelled list.
+        assert(s.output.resource->pixel==73 && s.output.resource!=oldOutput);
+        std::puts("PASS failed split on restored output: late list cannot overwrite next frame");
+    }
+    for (bool noMemory : {false,true}) {
+        ID3D12CommandQueue extra{2}, unrelated{3};
+        {
+            Trial t;
+            auto& s=t.s;
+            s.producers.reject=noMemory;
+            ++s.jobGen;
+            s.job.state=MZ_NR_JOB_CONSUMER_COMPLETE;
+            s.job.enqueued=false;
+            const auto job=JobHandle(s.jobGen);
+            const auto stale=JobHandle(s.jobGen-1);
+            assert(MochizukiNrRetireOnQueue(&s,stale,&unrelated)==0 && unrelated.refs==1);
+            assert(MochizukiNrRetireOnQueue(&s,job,&extra)==(noMemory?MZ_NR_FAILED:0));
+            assert(s.gpuUsed && s.missingProducer && !s.drains && extra.refs==2);
+            assert(MochizukiNrRetireOnQueue(&s,stale,&unrelated)==0 && unrelated.refs==1);
+            if (noMemory) assert(s.failed && s.failedProducer.queue==&extra);
+            else assert(s.producers.size()==2 && s.producers.back().queue==&extra);
+        }
+        assert(extra.refs==1 && unrelated.refs==1);
+    }
+    std::puts("PASS missing callback: real consumer retained for shutdown, including allocation failure");
     // Same-sized, fully submitted float pair, slow scene changes. Session begins on DXGI 10.
     for(bool cache:{false,true}){
         Trial t;
@@ -496,7 +550,9 @@ for key, start, end in [
     ("load", "    void UseBuffers(", "    void CreateGeometry("),
     ("bucket", "    struct Bucket\n", "    // Colour and motion formats"),
     ("drs", "    void DrsExtent(", "    // What a frame has put on the queues"),
+    ("cancel", "int32_t CancelUnsubmitted(", "int32_t Poll("),
     ("submitted", "int32_t Retire(", "int32_t ResetHistory("),
+    ("queue_retire", "int32_t MochizukiNrRetireOnQueue(", 'extern "C" __declspec(dllexport) int32_t MochizukiNrCanKeep('),
 ]:
     cpp = cpp.replace("@" + key + "@", cut(start, end))
 with tempfile.TemporaryDirectory() as tmp:

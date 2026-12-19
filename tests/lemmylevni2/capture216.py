@@ -64,7 +64,11 @@ struct MochizukiBackend {
     using ExecFn = void(*)(ID3D12CommandQueue*, int, ID3D12CommandList**);
     std::mutex jobMutex;
     struct { void* job; } pendingJobInfo { this };
-    struct { FakeApi table; } runtime, *api=&runtime;
+    struct {
+        FakeApi table;
+        bool controlsSentValid=true;
+        struct { unsigned apply_model=1; } controlsSent;
+    } runtime, *api=&runtime;
     void* session = this;
     void SetStatus(const char*) {}
     void SubmitOwnLists(ID3D12CommandQueue*, ID3D12CommandList*, ID3D12CommandList*, ExecFn, bool*);
@@ -74,14 +78,16 @@ struct MochizukiBackend {
 void TestFailures() {
     Capture c;
     ID3D12Fence f;
-    for (int scenario : {0,1,2,3}) {
+    for (int scenario : {0,1,2,3,4,5}) {
         Request();
         {
             Attempt a{c,&f}; assert(a.active);
             c.job = std::make_unique<Job>();
             ID3D12CommandQueue q;
             MochizukiBackend b;
-            mode=scenario;
+            mode=scenario<4 ? scenario : 0;
+            if (scenario==4) b.runtime.controlsSent.apply_model=0;
+            if (scenario==5) b.runtime.controlsSentValid=false;
             if (scenario==3) b.runtime.table.GetLastError=nullptr;
             b.SubmitOwnLists(&q,nullptr,nullptr,nullptr,a.BeginSubmit());
             assert(q.calls==2);

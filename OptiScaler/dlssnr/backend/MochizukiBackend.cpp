@@ -25,6 +25,7 @@ struct MochizukiBackend::Api
     PFN_MochizukiNrGetControlDefaults getControlDefaults = nullptr;
     PFN_MochizukiNrSetExposure setExposure = nullptr;
     int32_t (*canKeep)(void*) = nullptr;
+    int32_t (*retireOnQueue)(void*, void*, ID3D12CommandQueue*) = nullptr;
     int32_t (*holdPresentGrid)(void*, UINT, UINT, UINT, UINT, UINT64) = nullptr;
     PFN_MochizukiNrDestroyAtExit destroyAtExit = nullptr;
     // The game's exposure texture, copied on each frame's list into one slot of a readback ring and read
@@ -378,6 +379,8 @@ bool MochizukiBackend::EnsureRuntime()
     {
         const auto dll = reinterpret_cast<HMODULE>(runtimeDll);
         api->canKeep = reinterpret_cast<decltype(api->canKeep)>(GetProcAddress(dll, "MochizukiNrCanKeep"));
+        api->retireOnQueue =
+            reinterpret_cast<decltype(api->retireOnQueue)>(GetProcAddress(dll, "MochizukiNrRetireOnQueue"));
         api->holdPresentGrid =
             reinterpret_cast<decltype(api->holdPresentGrid)>(GetProcAddress(dll, "MochizukiNrHoldPresentGrid"));
         api->getFeatures = reinterpret_cast<PFN_MochizukiNrGetFeatures>(GetProcAddress(dll, "MochizukiNrGetFeatures"));
@@ -612,7 +615,8 @@ void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* 
     if (pendingJobInfo.job)
     {
         // ZERO_OUTPUT_FALLBACK can pass the source through and return OK with a thread-local diagnostic.
-        // Only a comparison needs that distinction. Read the diagnostic before another runtime call overwrites it.
+        // A disabled model also returns the source, without a diagnostic. Check the last accepted controls
+        // and read the diagnostic before another runtime call overwrites it. Only a capture needs these checks.
         if (api->table.EnqueueNetwork(session, pendingJobInfo.job, q) != MZ_NR_OK)
         {
             char err[256] {};
@@ -620,7 +624,7 @@ void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* 
                 api->table.GetLastError(err, sizeof err);
             SetStatus((std::string("mochizuki: EnqueueNetwork failed: ") + err).c_str());
         }
-        else if (networkRan && api->table.GetLastError)
+        else if (networkRan && api->controlsSentValid && api->controlsSent.apply_model && api->table.GetLastError)
         {
             char diagnostic[2] {};
             *networkRan = api->table.GetLastError(diagnostic, sizeof diagnostic) == MZ_NR_OK && !diagnostic[0];
@@ -1277,7 +1281,8 @@ void MochizukiBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12Comman
         {
             if (session && pendingJobInfo.job && api && api->table.Retire)
             {
-                retireRc = api->table.Retire(session, pendingJobInfo.job);
+                retireRc = api->retireOnQueue ? api->retireOnQueue(session, pendingJobInfo.job, q)
+                                              : api->table.Retire(session, pendingJobInfo.job);
                 if (retireRc != MZ_NR_OK && api->table.GetLastError)
                     api->table.GetLastError(retireErr, sizeof retireErr);
             }

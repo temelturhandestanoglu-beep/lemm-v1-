@@ -1,4 +1,22 @@
-# Lemmylevni 2.1.16 · Sonuç raporu
+# Lemmylevni 2.1.16 · Geliştirme raporu
+
+## 19 Aralık · Renk, bellek ve aktarım incelemesi
+
+Bu bölüm `25cfd314` sonrasındaki çalışmayı kapsar. Aşağıdaki ilk aday kaydı kendi derlemesine aittir. [Geliştirme dalındaki testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/workflows/lemmylevni-2.yml?query=branch%3Awork%2Flemmylevni-mochizuki-only) kaynak sürüme göre ayrı izlenebilir.
+
+| Konu | Sonuç |
+|---|---|
+| İki hata | Ton eşleme kapatılıp açılınca eski renk istatistikleri sıfırlanıyor. Yalnız hale koruması seçiliyken çift yönlü Frame Reuse düzeltmeyi atlarsa uyarı artık kaybolmuyor. |
+| 4K ve hata yolları | [WARP ve CPU karşılaştırmasında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50502256284/job/155827970851) 4 adet 3840×2160 karede en büyük fark 0,1251 kod. Eşleme programı ya da hücreleri oluşturulamazsa diğer korumalar çalışmaya devam ediyor. Dört hata noktası ayrı sınandı. |
+| [Profil ve 10 bit SDR](profil.md) | 1.728 sürüm geçişi ve 960 seçim/uyarı denetimi geçti. Eski 10 bit ton ve renk değerleri ayrı korunuyor. |
+| [Cronos](cronos.md) | 29 sentetik biçim değişiminde yeterli bellekle 30 yerine 2 set, 28 yeniden kullanım. Bellek bütçesi bilinmiyorsa bu tasarruf yok. İptal ve eksik gönderim yolları sınandı. |
+| [DX9 süreleri](dx9.md) | Ortak bellekteki dört çağrının zamanları ayrıldı. Özetler 600 geçerli aktarımdan sonra yazılıyor. |
+| [Üçlü kare kaydı](kare.md) | Menüden tek istekle aynı andaki oyun, ham NR ve sonuç saklanabilir. Yanıtın doğrulanamadığı kareler atlanır. |
+| [Kopyasız DX9 ve ayrı hesaplama kuyruğu](../../arastirma/performans/dx9-compute-216.md) | Düz D3D9'da kullanıcı belleği yoklaması reddedildi. Vulkan yolunda grafik gerektiren komutlar var. Üründe mevcut yollar ve gecikme ayarları korundu. |
+
+Fiziksel kartta oyun testi yapılmadı. Bellek ve renk testleri oyun içi hız, görünüm veya gecikme kazancını kanıtlamıyor.
+
+## İlk adayın tarihsel kaydı
 
 **19 Aralık 2026 · Claude · temel `lemmylevni-2.1.15` = `kaynak/2.1.15` = `263491d1` · dal `work/lemmylevni-mochizuki-only` · aday commit `48af60ba` · yayımlanmadı (yayın düğmesi depo sahibinde)**
 

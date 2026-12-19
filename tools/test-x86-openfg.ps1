@@ -54,7 +54,7 @@ function Stage([string]$stage, [int]$m) {
         '[Hotfix]', 'CheckForUpdate=false',
         '[DlssNr]', 'Enabled=true', 'PresentWithoutUpscaler=true', "NrBackend=$Backend",
         '[FrameGen]', 'FGInput=upscaler', 'FGOutput=openfg', 'OpenFGFinalImage=true', "OpenFGMultiplier=$m")
-    foreach ($log in 'OptiScaler.log', 'OptiScaler.previous.log', 'dx9-host.log', 'dx9-x86.log', 'dxgi-x86.log',
+    foreach ($log in 'OptiScaler.log', 'OptiScaler.previous.log', 'dx9-host.log', 'dx9-x86.log', 'dx9-transfer.log', 'dxgi-x86.log',
         'opengl32-x86.log', 'amd_presr.log') {
         Remove-Item (Join-Path $h $log) -ErrorAction SilentlyContinue
     }

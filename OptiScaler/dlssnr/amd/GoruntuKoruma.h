@@ -961,8 +961,17 @@ class GoruntuKoruma
     // texture of the frame's size in NON_PIXEL | PIXEL_SHADER_RESOURCE, or result itself when nothing is on. frame is
     // the game's frame in NON_PIXEL_SHADER_RESOURCE. bits10: the backbuffer has 10-bit channels.
     ID3D12Resource* Record(ID3D12GraphicsCommandList* c, ID3D12Resource* frame, ID3D12Resource* result, UINT w, UINT h,
-                           const Settings& s, bool reset, bool bits10)
+                           Settings s, bool reset, bool bits10)
     {
+        // Only adjust this frame. Failed match resources must not disable unrelated guards or force a copy.
+        const auto omitMatch = [&]
+        {
+            s.levelMatch = 0;
+            if (!sceneApply)
+                s.adaptiveBlack = s.lightColour = false;
+        };
+        if (matchFailed)
+            omitMatch();
         if (broken || !s.Any())
         {
             Idle();
@@ -973,8 +982,6 @@ class GoruntuKoruma
         {
             if (!pipeline())
                 Build();
-            if (s.Scene() && !sceneApply)
-                sceneApply = Compile("Apply", "Lemmylevni image guard: scene SDR", true);
             if ((s.hud > 0 || s.temporal) && !(s.tone > 0 || s.colour > 0) && !changes && !changesFailed)
             {
                 // Its own failure path: never `broken`, never retried. Nothing is recorded yet.
@@ -999,15 +1006,17 @@ class GoruntuKoruma
             Size(w, h);
             // 2.1.16 tone and colour match: its own failure path, like Changes (never `broken`, never retried, only the
             // match is off). Nothing is recorded yet.
-            if (s.levelMatch > 0 && !matchFailed && (!matchSums || !matchCells || !matchGrid))
+            if (s.Scene() && (!sceneApply || (s.levelMatch > 0 && (!matchSums || !matchCells || !matchGrid))))
             {
                 try
                 {
-                    if (!matchSums)
+                    if (!sceneApply)
+                        sceneApply = Compile("Apply", "Lemmylevni image guard: scene SDR", true);
+                    if (s.levelMatch > 0 && !matchSums)
                         matchSums = Compile("Grid", "Lemmylevni image guard: grid");
-                    if (!matchCells)
+                    if (s.levelMatch > 0 && !matchCells)
                         matchCells = Compile("Cells", "Lemmylevni image guard: cells");
-                    if (!matchGrid)
+                    if (s.levelMatch > 0 && !matchGrid)
                     {
                         matchGrid = Make((w + 31) / 32 * 64, (h + 31) / 32 * 2, DXGI_FORMAT_R32_FLOAT,
                                          D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -1024,6 +1033,15 @@ class GoruntuKoruma
                 {
                     matchFailed = true;
                     matchError = "unknown error";
+                }
+                if (matchFailed)
+                {
+                    omitMatch();
+                    if (!s.Any())
+                    {
+                        Idle();
+                        return result;
+                    }
                 }
             }
             if (s.temporal && !history[0])
