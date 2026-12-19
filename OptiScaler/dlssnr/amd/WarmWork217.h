@@ -12,8 +12,15 @@ inline std::atomic<bool> busy { false };
 
 inline bool Enabled() noexcept
 {
+    // Missing means automatic. An empty, invalid or unreadable override is a safe opt-out.
+    // Keep a stale ERROR_ENVVAR_NOT_FOUND from enabling an explicitly empty setting.
+    const DWORD previous = GetLastError();
+    SetLastError(ERROR_SUCCESS);
     wchar_t value[2] {};
-    return GetEnvironmentVariableW(L"LEMMY_GUARD_WARMUP", value, 2) == 1 && value[0] == L'1';
+    const DWORD length = GetEnvironmentVariableW(L"LEMMY_GUARD_WARMUP", value, 2);
+    const bool enabled = length == 0 ? GetLastError() == ERROR_ENVVAR_NOT_FOUND : length == 1 && value[0] == L'1';
+    SetLastError(previous);
+    return enabled;
 }
 
 template <typename Work> struct Task

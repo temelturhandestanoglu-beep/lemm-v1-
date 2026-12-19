@@ -39,13 +39,22 @@ constexpr int TP_CALLBACK_PRIORITY_LOW=1, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
 void (*queued)(void*,void*)=nullptr;
 void *arg=nullptr, *deferred=nullptr;
 bool pin=true, submit=true, immediate=false;
-int refs=0, value=1;
+// -1 missing, -2 empty, -3 read failure, 0/1 explicit, 2 invalid, 11 oversized.
+int refs=0, value=-1;
+using DWORD=unsigned;
+constexpr DWORD ERROR_SUCCESS=0, ERROR_ENVVAR_NOT_FOUND=203;
+thread_local DWORD lastError=ERROR_ENVVAR_NOT_FOUND;
+DWORD GetLastError(){return lastError;}
+void SetLastError(DWORD code){lastError=code;}
 std::atomic<ULONGLONG> ticks{0};
 ULONGLONG GetTickCount64() {return ticks.load();}
 UINT GetEnvironmentVariableW(LPCWSTR name,wchar_t* buf,UINT len) {
     assert(std::wstring(name)==L"LEMMY_GUARD_WARMUP" && len==2);
-    *buf=value==0 ? L'0' : L'1';
-    return value<0 ? 0u : value>1 ? 3u : 1u;
+    if(value==-1){SetLastError(ERROR_ENVVAR_NOT_FOUND);return 0;}
+    if(value==-2){*buf=0;return 0;}
+    if(value==-3){SetLastError(87);return 0;}
+    *buf=value==0 ? L'0' : value==2 ? L'x' : L'1';
+    return value==11 ? 3u : 1u;
 }
 bool GetModuleHandleExW(UINT flags,LPCWSTR address,HMODULE* mod) {
     assert(flags==4 && address);
@@ -196,10 +205,27 @@ int main() {
         assert(bool(g.sceneApply)==(path==3));
         assert(bool(g.matchApply)==(path==4) && bool(g.matchSums)==(path==4) && bool(g.matchCells)==(path==4));
     }
-    for(int i=0;i<6;++i) {
-        value=i<3 ? i-1 : i==3 ? 11 : 1;pin=i!=4;submit=i!=5;
+    for(int setting:{-1,1,0,-2,-3,2,11}) {
+        value=setting;
+        for(bool sr:{true,false}) {
+            const bool enabled=(setting==-1 || setting==1);
+            SetLastError(setting==-2 ? ERROR_ENVVAR_NOT_FOUND : 42);
+            const DWORD before=GetLastError();
+            auto d=device();G g(d.get());
+            if(sr)g.PrepareSurface();else g.PreparePresent(match,1);
+            assert(GetLastError()==before && bool(queued)==enabled);
+            if(queued)drain();
+            assert(!refs && !queued && !Warm217::busy);
+            g.Build(sr);g.verify(sr);
+            assert(d->fg==(enabled ? 0 : (sr ? 2 : 4)));
+            assert(d->bg==(enabled ? (sr ? 2 : 7) : 0));
+        }
+    }
+    value=-1;
+    for(int i=0;i<3;++i) {
+        pin=i!=1;submit=i!=2;
         auto d=device();G g(d.get());
-        if(i==2)g.PreparePresent(Options{},1);else g.PrepareSurface();
+        if(i==0)g.PreparePresent(Options{},1);else g.PrepareSurface();
         assert(!refs && !queued && !Warm217::busy);
         g.Build(true);g.verify(true);assert(d->fg==2 && !d->bg);
     }
@@ -270,7 +296,7 @@ int main() {
         g.Build();g.verify();background.join();
         assert(!refs && !Warm217::busy && d->bg+d->fg<=7);
     }
-    std::puts("PASS warm217: 5 plans (1/3/4/5/6 PSOs), 21 failure/budget cases, 7 blocked stages, 256 races");
+    std::puts("PASS warm217: automatic + opt-out, 14 policy checks, 5 plans (1/3/4/5/6 PSOs), 21 failure/budget cases, 7 blocked stages, 256 races");
 }
 '''
 support = '#include "WarmWork217.h"' if not old else 'namespace AmdPreSr::Warm217 {bool busy=false;}'

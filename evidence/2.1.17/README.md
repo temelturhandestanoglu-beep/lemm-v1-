@@ -1,6 +1,6 @@
 # Lemmylevni 2.1.17-dev · Kaynak ve doğrulama
 
-Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/1a44bfe290282808d79ccdfa20b86d04b3a36e81). Çalışma dalı `work/lemmylevni-2.1.17`. Denenen kaynak [d33af9071](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/d33af9071b34702ee6ba7e3baa57ac5bfd4347a0). Kurucu, yayın, sürüm etiketi ve paket oluşturulmadı. Ürün üzerinde denenen değişikliklerin dökümü [dosya karşılaştırmasında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/1a44bfe290282808d79ccdfa20b86d04b3a36e81...d33af9071b34702ee6ba7e3baa57ac5bfd4347a0).
+Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/1a44bfe290282808d79ccdfa20b86d04b3a36e81). Çalışma dalı `work/lemmylevni-2.1.17`. Önceki test kaydı [d33af9071](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/d33af9071b34702ee6ba7e3baa57ac5bfd4347a0). Kurucu, yayın, sürüm etiketi ve paket oluşturulmadı. Ürün üzerinde denenen değişikliklerin dökümü [dosya karşılaştırmasında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/1a44bfe290282808d79ccdfa20b86d04b3a36e81...d33af9071b34702ee6ba7e3baa57ac5bfd4347a0).
 
 **Karar.** 2.1.16 oyun referansı olarak kalıyor. Adayı fiziksel RX 9070 XT üzerinde çalıştırmadık. Gerçek FPS, düğmeden ekrana gecikme, oyun içi HDR parlaklığı ve UE5 kaynaklı takılma oranındaki değişim bilinmiyor. Bu sayfadaki sonuçlar kaynak, benzetim, yazılımsal grafik aygıtı ve eski günlük kontrollerinden geliyor.
 
@@ -22,10 +22,11 @@ Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temeltur
 
 ## Varsayılanlar ve geri dönüş
 
-- `LEMMY_217_ADAPTIVE_VRAM=1` ile tek yedek için 200 MiB sınırı uygun koşullarda 256 MiB'a çıkar. Yalnız bütçe, tekrar ve GPU tamamlanma koşulları sağlanıyorsa kullanılır.
-- `LEMMY_GUARD_WARMUP=1` Windows'ta seçili korumaların PSO hazırlığını açar. Oyun shader'larının kurulumda derlenmesi, ASD ve Frame Warp kapsam dışıdır.
-- `LEMMY_217_TRACE=1` ayrıntılı kare ve kapsama giren kaynak çağrısı ölçümlerini açar. Aynı koşulda ölçüm kapalı bir kontrol koşusu gerekir. Ayrıntılı günlük yazımı süreyi etkileyebilir.
-- Üçü de varsayılan olarak kapalıdır. Değişkenler kaldırılıp oyun yeniden başlatılarak deneyler kapatılır. Geçmiş aracı ayrı ve isteğe bağlıdır. Otomatik ayar değişikliği yapmaz.
+- **Genişletilmiş VRAM yönetimi otomatik.** Tek yedek için 200 MiB sınırı yalnız bütçe, tekrar ve GPU tamamlanma koşulları uygunsa 256 MiB'a çıkar. Bellek önceden ayrılmaz. `LEMMY_217_ADAPTIVE_VRAM=0` önceki 200 MiB sınırına döner.
+- **Arka planda PSO hazırlığı Windows'ta varsayılan açık.** Yalnız seçili görüntü korumalarının işlem hatları hazırlanır. `LEMMY_GUARD_WARMUP=0` ile kapatılır. Wine ve Proton'da hazırlık atlanır. Oyun shader'larının kurulumda derlenmesi, ASD ve Frame Warp kapsam dışıdır.
+- Otomatik çalışma için ortam değişkeni tanımlamak gerekmez. `1` de otomatik davranışı seçer. Farklı bir değer ilgili genişletmeyi kapatır. Değişiklikler için oyunu yeniden başlatın.
+- Ayrıntılı ölçüm varsayılan olarak kapalıdır. `LEMMY_217_TRACE=1` ile açılabilir. Günlük yazımı süreyi etkileyebilir. Geçmiş aracı ayrı ve isteğe bağlıdır. Otomatik ayar değişikliği yapmaz.
+- Deneysel NR süreklilik koruması ayrı bir tercihtir. Kurulu profillerdeki `MochizukiContinuity` değeri değişmedi.
 - Bellek ve girdi güvenliği düzeltmeleri, olay nesnesi kullanımı ve mevcut sabitleyicinin iç iyileştirmeleri koddadır. Sabitleyici kendiliğinden açılmaz. 2.1.16'yı bütünüyle geri almak için sabit kaynak referansı korunuyor. Gecikme politikası, XeFG çarpanı, VSync, kare sınırı, DX9 köprüsü ve kurucu ayarları değiştirilmedi.
 
 ## Ölçümlerin yorumu
@@ -36,7 +37,7 @@ Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temeltur
 - Yeni günlükte başlangıç ve bitiş zamanları, CPU maliyeti, önceden toplanmış GPU süresi ve XeFG gönderim farkı ayrı alanlardadır. İç içe CPU süreleri toplanmaz. Son 16 kayıt geri dönüş için tamponda kalabilir. 128 kayıtlık kuyruk dolarsa yeni olay sayılır ve atılır. Ani kapanışta son satırlar eksik olabilir.
 - Dört 2.1.16 kaydı tekrar okundu. Cronos'un XeFG girişinde ilk pencere sonrasında beş uzun aralık vardı. Bu kayıtlar 2.1.17 için FPS karşılaştırması veya motor içi neden tespiti sağlamıyor.
 
-## Test kaydı
+## Otomatik ayarlardan önceki test kaydı
 
 Yerelde 52 mevcut test grubu ile sekiz yeni grup geçti. Mevcut grupların içindeki kaynak denetimi 32/32. Ayrıca dört eski oyun oturumunu okuyan kontrol ve CPU renk denemesi çalıştı. 1×1 ile 3840×2160 arasında toplam 15.219.142 pikselde referans ile NR aynı olduğunda RGB8 kimlik denemesi sıfır kod farkı verdi. Adres ve tanımsız davranış denetimlerini kullanan yerel C++ deneylerinde ortamın ptrace kısıtı nedeniyle LeakSanitizer kapalıydı. GitHub işlerinde bu yerel istisna kullanılmadı.
 

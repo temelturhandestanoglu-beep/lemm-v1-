@@ -73,7 +73,19 @@ static void Test(Warp214::Gpu& gpu, UINT path)
     input.width = w;
     input.height = h;
     input.colour = frame.Get();
+    // Exercise the same production entry points for both arms of the comparison.
+    constexpr auto key = L"LEMMY_GUARD_WARMUP";
+    if (!SetEnvironmentVariableW(key, L"0"))
+        Fail("disable guard preparation");
     G reference(gpu.device.Get());
+    if (sr)
+        reference.PrepareSurface();
+    else
+        reference.PreparePresent(cfg, format);
+    if (reference.pending || AmdPreSr::Warm217::busy.load() || AmdPreSr::Warm217::Enabled())
+        Fail("guard opt-out created background work");
+    if (!SetEnvironmentVariableW(key, nullptr) || !AmdPreSr::Warm217::Enabled())
+        Fail("missing override must select automatic guard preparation");
     std::unique_ptr<G> prepared;
     for (UINT i = 0; i < 10; ++i)
     {
@@ -176,14 +188,18 @@ static void Test(Warp214::Gpu& gpu, UINT path)
 
 int main()
 {
-    if (!SetEnvironmentVariableW(L"LEMMY_GUARD_WARMUP", L"1"))
-        Fail("enable guard preparation in the test process");
+    constexpr auto key = L"LEMMY_GUARD_WARMUP";
+    if (!SetEnvironmentVariableW(key, L"1") || !AmdPreSr::Warm217::Enabled())
+        Fail("explicit guard enable");
+    if (!SetEnvironmentVariableW(key, L"x") || AmdPreSr::Warm217::Enabled() ||
+        !SetEnvironmentVariableW(key, L"11") || AmdPreSr::Warm217::Enabled())
+        Fail("invalid override must disable guard preparation");
     Warp214::Gpu gpu;
     gpu.Init(true, false);
     for (UINT path = 0; path < 5; ++path)
         Test(gpu, path);
     gpu.Messages();
-    std::printf("PASS warm217 WARP: 50 FP16 frames and 20 HUD masks bit-identical, %s\n", gpu.Mode());
+    std::printf("PASS warm217 WARP: 50 FP16 frames and 20 HUD masks bit-identical, default vs opt-out, %s\n", gpu.Mode());
 }
 '''
 
