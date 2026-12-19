@@ -1,7 +1,7 @@
 # Lemmylevni · Oyun analizleri
 
-**16 rapor · Kasım ve Aralık 2026**  
-Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni oyun kayıtları [2.1.15 raporunda](2.1.15/oyun-analizi/README.md).
+**17 rapor · Kasım ve Aralık 2026**  
+Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni oyun kayıtları [2.1.16 raporunda](2.1.16/oyun-analizi/README.md).
 
 **Grafikleri açmak için** HTML dosyasını indirip tarayıcıda açın. Yazılı raporları doğrudan GitHub’da okuyabilirsiniz.
 
@@ -17,7 +17,7 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 [2.1.12 · NR toparlanması, işlemci, model önbelleği, VRAM ve görüntü](2.1.12/README.md) işlemci, WARP ve kurulum testlerini, 2.1.11 ile farkları ve açık sınırları içerir.
 
-[2.1.11 · NR, işlemci ve görüntü karşılaştırmaları](2.1.11/README.md) CPU ve Windows WARP sonuçlarını içerir. Yukarıdaki 15 oyun raporundan ayrı tutulmuştur.
+[2.1.11 · NR, işlemci ve görüntü karşılaştırmaları](2.1.11/README.md) CPU ve Windows WARP sonuçlarını içerir. Oyun raporlarından ayrı tutulmuştur.
 
 ## Araştırmalar
 
@@ -33,6 +33,7 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 | Sürüm ve rapor | Oyunlar | Ne ölçüldü? |
 |---|---|---|
+| [2.1.16](2.1.16/oyun-analizi/README.md) · [Ölçümler](2.1.16/oyun-analizi/olcumler.json) | Call of Duty 2, Black Flag Resynced, Cronos, World at War | RX 9070 XT’de NR süreleri ve XeFG, 74 biçim geçişi, 63.600 DX9 aktarımı, 25 SDR kare karşılaştırması |
 | [2.1.15](2.1.15/oyun-analizi/README.md) | World at War, Cronos, Call of Duty 2, Space Marine | NR GPU süresi ve kaynak kare hızı, siyah seviyesi, orta tonlar ve renk farkı, Cronos'ta biçim değişimi takılmaları, 2.1.15 GPU sayaçları |
 | [2.1.10](2.1.10/oyun-analizi/README.md) · [HTML](2.1.10/oyun-analizi/Lemmylevni-2.1.10-Oyun-Analizi.html) | Cronos, Black Flag Resynced, World at War | 87.922 NR karesi, 4× zamanlama aralıkları, Streamline kayıt yükü ve SDR koruması |
 | [2.1.9](2.1.9/oyun-analizi/README.md) · [HTML](2.1.9/oyun-analizi/Lemmylevni-2.1.9-Oyun-Analizi.html) | Call of Duty 2, AC IV Black Flag, Cronos, EXODUS Demo | 333 köprü örneği, 83 renk ölçümü, Foveation ve çözünürlük geçişleri |

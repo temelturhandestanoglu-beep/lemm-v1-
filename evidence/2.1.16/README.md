@@ -4,6 +4,10 @@
 
 **Lemmylevni-2.1.16-Tam-Kurulum.zip** · 416.309.342 bayt · SHA-256 `8c4e26aa0e1f3637a2d6592381d204520b5cf6f3e5512ead1b16517217d95775`
 
+## Yayın sonrası oyun kayıtları
+
+[RX 9070 XT oyun analizi](oyun-analizi/README.md) ve [ölçüm tabloları](oyun-analizi/olcumler.json) yayımlanan çekirdekle 19 Aralık’ta oynanan dört oyunu kapsıyor. Cronos’ta 74 biçim geçişi ve en az 64 tampon yeniden kullanımı görüldü. İki DX9 oyununda toplam 63.600 aktarım ölçüldü. Black Flag Resynced’de NR ve XeFG’nin başlangıç davranışı kaydedildi. Bu kayıtlar aşağıdaki yayın öncesi testlerden ayrı değerlendirildi.
+
 ## Testler
 
 [Derleme ve kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50524996674) ile [yayın çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50528764335) tamamlandı. GitHub’daki tek tam kurulum ZIP’i indirildikten sonra üretilen dosyayla karşılaştırıldı. `kaynak/2.1.16` ve `lemmylevni-2.1.16` aynı kaynak kaydında.
@@ -29,4 +33,4 @@
 | [Ton ve renk](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.16/evidence/2.1.16/renk-ayrinti.md) | Desteklenen 8 ve 10 bit SDR’de isteğe bağlı ortak RGB kaydırması kullanılır. Doğru veya çelişkili pikseller düzeltmeyi engelleyebilir. Hızlı değişen karelerde parlaklık değişimi mümkündür. |
 | [Profil geçişi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.16/evidence/2.1.16/profil.md) ve [kare kaydı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.16/evidence/2.1.16/kare.md) | Eski tercihler korunur. Uygun 8 bit SDR karede oyun, ham NR ve son görüntü yerel olarak karşılaştırılabilir. |
 
-[Karma sahne deneyi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.16/evidence/2.1.16/bolgesel.md) yalnızca araştırma kodudur. Frame Warp pakette bulunmaz. XeFG çarpanı, kuyruk, VSync ve gecikme ayarları değiştirilmedi. RX 9070 XT'de oyun içi kazanç ölçülmedi.
+[Karma sahne deneyi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.16/evidence/2.1.16/bolgesel.md) yalnızca araştırma kodudur. Frame Warp pakette bulunmaz. XeFG çarpanı, kuyruk, VSync ve gecikme ayarları değiştirilmedi. RX 9070 XT’de iki sürüm arasında aynı sahnede performans karşılaştırması yapılmadı.

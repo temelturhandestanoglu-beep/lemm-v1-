@@ -207,7 +207,9 @@ Lemmylevni, NR açıkken belirli aralıklarla üç görüntüyü karşılaştır
 ## Hangi kart ve oyunlarda denendi?
 ### Lemmylevni 2.1.16
 
-Windows’ta 32 ve 64 bit kurulum ile 2.1.15’ten yükseltme sınandı. CPU, WARP ve yazılımsal Vulkan testleri yapıldı. Gerçek ekran kartında oyun içi FPS, gecikme ve görüntü değerlendirmesi yapılmadı. [Sürüm testleri](evidence/2.1.16/README.md)
+RX 9070 XT’de 2560×1440 çözünürlükte Call of Duty 2, World at War, Black Flag Resynced ve Cronos oynandı. [Dört oyunun analizinde](evidence/2.1.16/oyun-analizi/README.md) NR süreleri, XeFG kaynak kare hızları, DX9 aktarımı ve SDR renk ölçümleri yer alıyor. Uçtan uca giriş gecikmesi ve önceki sürüme göre FPS kazancı ölçülmedi.
+
+[Windows kurulum ve sürüm testleri](evidence/2.1.16/README.md) 32 ve 64 bit kurulumu, 2.1.15’ten yükseltmeyi, CPU, WARP ve yazılımsal Vulkan sonuçlarını kapsıyor.
 
 ### Lemmylevni 2.1.15
 
@@ -263,7 +265,7 @@ XeFG oturum boyunca açık kaldı. Çarpan değişikliklerinde sorun kaydedilmed
 ### Ekran kartı uyumluluğu
 | Ekran kartı | Durum |
 |---|---|
-| RX 9000 serisi | Ana hedef. RX 9070 XT üzerinde önceki sürümlere ait gerçek oyun kayıtları mevcut. |
+| RX 9000 serisi | Ana hedef. RX 9070 XT için 2.1.16 ve önceki sürümlere ait oyun kayıtları mevcut. |
 | RX 7000 serisi | Deneysel çalışma dosyaları mevcut. Bu paketle gerçek kart doğrulaması yapılmadı. |
 | RX 6000 serisi | Deneysel çalışma dosyaları mevcut. Bu paketle gerçek kart doğrulaması yapılmadı. |
 | Diğer ekran kartları | Doğrulanmadı. |
