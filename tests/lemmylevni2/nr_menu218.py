@@ -15,6 +15,7 @@ basic = menu[menu.index('static void MotionEngineControls('):menu.index('void Re
 # Count assignments rather than comparing resolved values: assigning the default is observable on the next save.
 driver = r'''
 #include <string_view>
+#include "backend/ContinuityReuse.h"
 #include <string>
 #include <iostream>
 #include <unordered_map>
@@ -91,6 +92,7 @@ int run()
     {
         Config cfg;
         cfg.MochizukiFrameReuse.v = bits & 2;
+        cfg.MochizukiFrameReuseMode.v = 2;
         cfg.MochizukiDynamicResolution.v = bits & 4 ? "exact" : "auto";
         cfg.MochizukiTemporal.v = !(bits & 8);
         cfg.NrFoveation.v = bits & 16 ? 4 : 3;
@@ -102,10 +104,27 @@ int run()
         hints = 0;
         notice = nullptr;
         ContinuitySettingNotice(&cfg, !(bits & 1));
-        if (hints != (bits != 0) || (bits && (!notice || !*notice))) return 2;
-        if (bits == 2 && !strstr(notice,"Frame Reuse")) return 3;
+        const bool blocked = (bits & ~2) != 0;
+        if (hints != blocked || (blocked && (!notice || !*notice))) return 2;
     }
-    std::cout << "PASS 1024 continuity settings, at most one blocking reason\n";
+    for (unsigned mode = 0; mode < 4; ++mode)
+    for (unsigned passes : {1u, 2u, 4u})
+    for (unsigned fast : {0u, 1u})
+    for (unsigned method = 0; method < 5; ++method)
+    {
+        Config cfg;
+        cfg.MochizukiFrameReuse.v = true;
+        cfg.MochizukiFrameReuseMode.v = mode;
+        cfg.MochizukiRenoPasses.v = passes;
+        cfg.MochizukiRenoPassesMode.v = fast;
+        cfg.MochizukiRenoFastMethod.v = method;
+        hints = 0;
+        notice = nullptr;
+        ContinuitySettingNotice(&cfg, true);
+        const bool blocked = mode == 0 || mode == 3 || (mode == 1 && !fast && passes != 1) || (fast && method == 4);
+        if (hints != blocked || (blocked && (!notice || !strstr(notice,"Frame Reuse")))) return 3;
+    }
+    std::cout << "PASS 1024 continuity settings and 120 Frame Reuse combinations, at most one blocking reason\n";
     expand = true;
     for (int method = 0; method <= 5; ++method) {
         Config cfg;
@@ -315,7 +334,8 @@ int main() {
     c.LemmyGuardHalo = c.LemmyDither = c.LemmyGuardTemporal = true;
     c.LemmyLevelMatch = c.LemmyHudGuard = 0.8f;
     c.NrFoveation = 4;
-    c.MochizukiContinuity = c.MochizukiFrameReuse = true;
+    c.MochizukiContinuity = false;
+    c.MochizukiFrameReuse = true;
     c.LegacyFlowEngine = 1u;
     c.AmdGraphicsWait = 3;
     c.MochizukiPlacement = "after";
@@ -325,7 +345,8 @@ int main() {
         assert(!c.LemmyGuardHalo && !c.LemmyDither && !c.LemmyGuardTemporal);
         assert(!c.LemmyLevelMatch && !c.LemmyMatchMigrated && !c.NrFoveation);
         assert(!c.LemmyHudGuard);
-        assert(!c.MochizukiContinuity.value_or_default() && !c.MochizukiFrameReuse.value_or_default());
+        assert(!c.MochizukiContinuity.has_value() && c.MochizukiContinuity.value_or_default());
+        assert(!c.MochizukiFrameReuse.value_or_default());
         assert(c.LegacyFlowEngine == 1u && c.AmdGraphicsWait == 3);
         assert(!c.MochizukiPlacement && !c.MochizukiAco && !c.MochizukiRdna2Int8);
     }

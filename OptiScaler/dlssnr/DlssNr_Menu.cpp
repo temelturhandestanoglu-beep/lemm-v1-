@@ -5,6 +5,7 @@
 #include "amd/VulkanSeam.h"
 #include "backend/Selector.h"
 #include "backend/MochizukiBackend.h"
+#include "backend/ContinuityReuse.h"
 #include "backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "person/PersonSettings.h"
 #include "person/FaceModel.h"
@@ -201,8 +202,8 @@ static void ContinuitySettingNotice(Config* config, bool nativeBefore)
 {
     if (!nativeBefore)
         ImGui::TextWrapped("Continuity needs native DX12 before upscaling.");
-    else if (config->MochizukiFrameReuse.value_or_default())
-        ImGui::TextWrapped("Frame Reuse is blocking continuity.");
+    else if (!DlssNr::Continuity::ReuseAllowed(*config))
+        ImGui::TextWrapped("Continuity needs unidirectional Frame Reuse without Interleaved. Split needs one pass.");
     else if (config->MochizukiDynamicResolution.value_or_default() != "auto")
         ImGui::TextWrapped("Continuity needs Auto dynamic resolution.");
     else if (!config->MochizukiTemporal.value_or_default())
@@ -680,12 +681,12 @@ static void ResetMochizuki(Config* c)
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+    Unset(c->MochizukiContinuity);
     Unset(c->MochizukiAco, c->MochizukiRdna2Int8, c->MochizukiPlacement, c->NrFoveation, c->LemmyGuardHalo,
           c->LemmyLevelMatch, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal);
     c->LemmyMatchMigrated = false;
     UnsetPerson(c);
     // Unset, it would fall back to MochizukiTemporal; its default is on.
-    c->MochizukiContinuity = false;
     c->MochizukiTemporal = true;
 }
 
@@ -1302,11 +1303,11 @@ void RenderMenu(Config* config, float menuResScale)
                                "\nSave Settings and start the game again to apply it.");
                 }
                 bool continuity = config->MochizukiContinuity.value_or_default();
-                if (ImGui::Checkbox("NR continuity protection (experimental)", &continuity))
+                if (ImGui::Checkbox("Automatic NR continuity protection", &continuity))
                     config->MochizukiContinuity = continuity;
-                HelpMarker("Retains the ready network across compatible vertical cuts before DX12 upscaling. "
-                           "Uses the current frame only. A larger network can cost GPU time. "
-                           "Requires Auto dynamic resolution and Frame Reuse off.");
+                HelpMarker("Keeps the ready network across compatible resolution changes before DX12 upscaling. "
+                           "Requires Auto dynamic resolution, valid motion vectors and enough GPU time and memory. "
+                           "A larger network can cost GPU time.");
                 // MochizukiDynamicResolution: exact, auto or always; anything else is auto, as the host sends it.
                 const std::string dynamicResolution = config->MochizukiDynamicResolution.value_or_default();
                 int drs = dynamicResolution == "exact" ? 1 : dynamicResolution == "always" ? 2 : 0;

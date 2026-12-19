@@ -447,12 +447,13 @@ class Config
     // kept, out of the menu and the INI. It handed the network the game's depth, which picks the motion vector of the
     // nearer surface on silhouettes.
     CustomOptional<bool> MochizukiUseDepth { true };
+    // Auto lets the pre-SR bridge check each transition. Explicit false in older profiles stays off.
+    CustomOptional<bool> MochizukiContinuity { true };
     // Dynamic resolution. exact builds the network for the render resolution, so each change of it rebuilds the
     // network (a second or two without NR). auto, the default, does so until the render resolution drops below the
     // size of the game's colour buffer; from then on it keeps one network, built for the largest resolution seen, and
     // the frame moves inside it. always does that from the first frame, also when the game reallocates its buffers.
     // Anything else is auto.
-    CustomOptional<bool> MochizukiContinuity { false };
     CustomOptional<std::string> MochizukiDynamicResolution { "auto" };
     // Preprocess (mochizuki0323's): the picture the network is shown, changed before it runs and taken back out of its
     // answer, in the RenoDX stage's encoding. Off by default. Exposure 0 off, 1 auto (a histogram auto exposure, for

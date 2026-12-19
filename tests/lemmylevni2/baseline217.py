@@ -13,6 +13,37 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=root)
 tree = git('write-tree', '--missing-ok').strip().decode()
 entries = git('ls-tree', '-rz', tree, '--', *paths)
-if hashlib.sha256(entries).hexdigest() != pinned or git('diff', '--name-only', '--', *paths):
+# Undo just the three reviewed release edits in memory. Compare all original tree records,
+# including their paths and modes, to the pinned 2.1.16 tree. No exclusions for whole files.
+def restore(path, blob):
+    def one(text, old, new, count=1):
+        assert text.count(old) == count, path
+        return text.replace(old, new)
+
+    if path == 'OptiScaler.ini':
+        return one(blob, b'; Auto keeps a ready NR network on compatible native DX12 pre-SR transitions. Set false to disable.\nMochizukiContinuity=auto\n',
+                   b'; Experimental pre-SR vertical cuts. Requires explicit opt-in.\nMochizukiContinuity=false\n')
+    if path == 'OptiScaler/Config.h':
+        blob = one(blob, b'    // Auto lets the pre-SR bridge check each transition. Explicit false in older profiles stays off.\n    CustomOptional<bool> MochizukiContinuity { true };\n', b'')
+        comment = b'    // Anything else is auto.\n    CustomOptional<std::string> MochizukiDynamicResolution'
+        return one(blob, comment, comment.replace(b'    CustomOptional<std::string>',
+                   b'    CustomOptional<bool> MochizukiContinuity { false };\n    CustomOptional<std::string>'))
+    if path == 'lemmylevni/Kur.ps1':
+        return one(blob, b'Lemmylevni 2.1.17', b'Lemmylevni 2.1.16', 3)
+    raise ValueError(path)
+
+
+def original(entry):
+    meta, name = entry.split(b'\t', 1)
+    path = name.decode()
+    if path in ('OptiScaler.ini', 'OptiScaler/Config.h', 'lemmylevni/Kur.ps1'):
+        prefix, oid = meta.rsplit(b' ', 1)
+        data = restore(path, git('cat-file', 'blob', oid.decode()))
+        meta = prefix + b' ' + subprocess.check_output(['git', 'hash-object', '--stdin'], input=data, cwd=root).strip()
+    return meta + b'\t' + name + b'\0'
+
+
+reviewed = b''.join(original(e) for e in entries.split(b'\0') if e)
+if hashlib.sha256(reviewed).hexdigest() != pinned or git('diff', '--name-only', '--', *paths):
     raise SystemExit('Unreviewed timing, FG, DX9, configuration or installer change against 2.1.16')
-print('PASS baseline217:', entries.count(bytes(1)), 'blobs unchanged against 2.1.16')
+print('PASS baseline217:', entries.count(bytes(1)), 'blobs against 2.1.16. Only continuity defaults and release titles changed')
