@@ -59,6 +59,10 @@ def pieces(text):
         'SUBMIT': cut(frame, '            queue->ExecuteCommandLists(1, lists);',
                       '        Check(queue->Signal(fence.Get(), ++serial));')[len('            queue->ExecuteCommandLists(1, lists);'):],
     }
+    # 2.1.17 clears the one idle CPU event on resize. Keep the actual helper in
+    # the fixture too. These guide tests use the WARP queue's own wait mechanism.
+    if 'ClearCompletion();' in p['RESET']:
+        p['RESET'] = cut(text, '    HANDLE idleCompletion = nullptr;', '    ~Context()') + p['RESET']
     # Only extract the guide path. The late reference callback belongs to the NR consumer
     # and is exercised by references216.py. The rotation and persistent SRV update affect guides.
     p['ROTATE'] = ''
@@ -84,6 +88,7 @@ PRELUDE = r'''
 #include "PresentShaders212.h"
 #include "FrameReferences216.h"
 #include <functional>
+#include <utility>
 #include <memory>
 #include <stdexcept>
 #include <string>
