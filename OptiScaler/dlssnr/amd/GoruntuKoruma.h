@@ -15,6 +15,7 @@
 #include "AmdPreSr.h"
 #ifdef LEMMY_GUARD_DXBC
 #include "LemmyGuardDxbc.h"
+#include "WarmWork217.h"
 #endif
 #include <d3d12.h>
 #include <d3dcompiler.h>
@@ -758,7 +759,7 @@ class GoruntuKoruma
         Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&p)));
         return p;
     }
-    void Build(bool sr = false)
+    void BuildRoot(bool sr)
     {
         D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 8, 0, 0, 0 },
                                              { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 8, 0, 0, 8 } };
@@ -778,13 +779,134 @@ class GoruntuKoruma
         Microsoft::WRL::ComPtr<ID3DBlob> b, e;
         Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e));
         Check(device->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)));
+    }
+
+#ifdef LEMMY_GUARD_DXBC
+    // The worker owns a separate guard on this same device. It can only construct an immutable root and PSOs.
+    // No descriptor heap, textures, context pointer, config, command list or logging crosses threads.
+    enum Part : unsigned
+    {
+        Root = 1,
+        Surface = 2,
+        Blocks = 4,
+        Share = 8,
+        Apply = 16,
+        Changes = 32,
+        Scene = 64,
+        Match = 128,
+        Grid = 256,
+        Cells = 512,
+        Stop = 1024
+    };
+    struct Preparation
+    {
+        const unsigned plan;
+        explicit Preparation(unsigned requested) : plan(requested) {}
+        std::unique_ptr<GoruntuKoruma> staging;
+        std::atomic<unsigned> published { 0 };
+        const ULONGLONG start = GetTickCount64();
+
+        // A time budget for starting new work. A driver call already in progress cannot be interrupted.
+        bool Open() const
+        {
+            return !(published.load(std::memory_order_acquire) & Stop) && GetTickCount64() - start < 64;
+        }
+    };
+    std::shared_ptr<Preparation> pending;
+
+    void Fill(Preparation& job)
+    {
+        if (!job.Open())
+            return;
+        BuildRoot((job.plan & Surface) != 0);
+        job.published.fetch_or(Root, std::memory_order_release);
+        auto step = [&](Part bit, auto& slot, const char* entry, const char* name, bool scene = false)
+        {
+            if ((job.plan & bit) && job.Open())
+            {
+                slot = Compile(entry, name, scene);
+                job.published.fetch_or(bit, std::memory_order_release);
+            }
+        };
+        step(Surface, surface, "Surface", "Lemmylevni NR bright edge guard");
+        step(Blocks, blocks, "Blocks", "Lemmylevni image guard: blocks");
+        step(Share, shares, "Share", "Lemmylevni image guard: share");
+        step(Apply, apply, "Apply", "Lemmylevni image guard: apply");
+        step(Changes, changes, "Changes", "Lemmylevni image guard: changes");
+        step(Scene, sceneApply, "Apply", "Lemmylevni image guard: scene SDR", true);
+        step(Match, matchApply, "MatchApply", "Lemmylevni image guard: matchapply");
+        step(Grid, matchSums, "Grid", "Lemmylevni image guard: grid");
+        step(Cells, matchCells, "Cells", "Lemmylevni image guard: cells");
+    }
+    void Prepare(unsigned plan) noexcept
+    {
+        if (!device || root || pending || !plan || !Warm217::Enabled())
+            return;
+        try
+        {
+            auto job = std::make_shared<Preparation>(plan);
+            job->staging = std::make_unique<GoruntuKoruma>(device.Get());
+            if (Warm217::Submit([job] { job->staging->Fill(*job); }))
+                pending = std::move(job);
+        }
+        catch (...)
+        {
+            // Optional work. Even an allocation failure leaves the normal Build path untouched.
+        }
+    }
+    bool Adopt(bool sr)
+    {
+        auto job = std::move(pending);
+        if (!job)
+            return false;
+        const unsigned ready = job->published.fetch_or(Stop, std::memory_order_acq_rel);
+        const auto& g = *job->staging;
+        // The worker may still be compiling against this root. Copy only immutable, published references.
+        if (!(ready & Root) || sr != bool(job->plan & Surface))
+            return false;
+        root = g.root;
+        if (ready & Surface)
+            surface = g.surface;
+        if (ready & Blocks)
+            blocks = g.blocks;
+        if (ready & Share)
+            shares = g.shares;
+        if (ready & Apply)
+            apply = g.apply;
+        if (ready & Changes)
+            changes = g.changes;
+        if (ready & Scene)
+            sceneApply = g.sceneApply;
+        if (ready & Match)
+            matchApply = g.matchApply;
+        if (ready & Grid)
+            matchSums = g.matchSums;
+        if (ready & Cells)
+            matchCells = g.matchCells;
+        return true;
+    }
+#endif
+    void Build(bool sr = false)
+    {
+        bool prepared = false;
+#ifdef LEMMY_GUARD_DXBC
+        prepared = Adopt(sr);
+#endif
+        if (!prepared)
+            BuildRoot(sr);
         if (sr)
-            surface = Compile("Surface", "Lemmylevni NR bright edge guard");
+        {
+            if (!prepared || !surface)
+                surface = Compile("Surface", "Lemmylevni NR bright edge guard");
+        }
         else
         {
-            blocks = Compile("Blocks", "Lemmylevni image guard: blocks");
-            shares = Compile("Share", "Lemmylevni image guard: share");
-            apply = Compile("Apply", "Lemmylevni image guard: apply");
+            if (!prepared || !blocks)
+                blocks = Compile("Blocks", "Lemmylevni image guard: blocks");
+            if (!prepared || !shares)
+                shares = Compile("Share", "Lemmylevni image guard: share");
+            if (!prepared || !apply)
+                apply = Compile("Apply", "Lemmylevni image guard: apply");
         }
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
@@ -854,6 +976,47 @@ class GoruntuKoruma
         return hudHistory && !invalid.load() && width == w && height == h ? mask[current].Get() : nullptr;
     }
     explicit GoruntuKoruma(ID3D12Device* d) : device(d) {}
+    void PrepareSurface() noexcept
+    {
+#ifdef LEMMY_GUARD_DXBC
+        Prepare(Surface);
+#endif
+    }
+#ifdef LEMMY_GUARD_DXBC
+    ~GoruntuKoruma()
+    {
+        if (pending)
+            pending->published.fetch_or(Stop, std::memory_order_release);
+    }
+    template <class Options> void PreparePresent(const Options& cfg, DXGI_FORMAT format) noexcept
+    {
+        if (!Warm217::Enabled())
+            return;
+        const bool sdr8 = format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM;
+        const bool sdr = cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
+        const bool legacy = cfg.LemmyMatchMigrated;
+        const bool tone =
+            legacy && (cfg.LemmyToneFidelity.value_or_default() > 0 || cfg.LemmyColourFidelity.value_or_default() > 0);
+        const bool scene = legacy && sdr && sdr8 &&
+                           (cfg.LemmyAdaptiveBlack.value_or_default() || cfg.LemmyLightColour.value_or_default());
+        const bool history =
+            cfg.LemmyHudGuard.value_or_default() > 0 || (sdr8 && cfg.LemmyGuardTemporal.value_or_default());
+        const bool other = tone || scene || history || cfg.LemmyDither.value_or_default() ||
+                           (sdr && cfg.LemmyGuardHalo.value_or_default());
+        const bool match = !legacy && sdr && cfg.LemmyLevelMatch.value_or_default() > 0;
+        if (!other && !match)
+            return;
+        unsigned plan = Blocks | Share | Apply;
+        if (history && !tone)
+            plan |= Changes;
+        if (scene)
+            plan |= Scene;
+        // Mixed settings use a second guard for the final match. Never prepare its PSOs on the first one.
+        if (match && !other)
+            plan |= Match | Grid | Cells;
+        Prepare(plan);
+    }
+#endif
     // Separate instance from Present. Both inputs describe the same render rect at (0,0).
     // The result is already readable. As in ResidualStabilizer, retain old allocations for pending lists.
     ID3D12Resource* RecordSurface(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, UINT encoding)

@@ -2743,6 +2743,21 @@ struct Session
     FrameBuffers alternate;
     ULONGLONG alternateSince = 0, alternateChecked = 0;
     UINT64 alternateHits = 0;
+    bool alternateLookup = false;
+    struct FloatCache
+    {
+        UINT64 misses = 0, stores = 0, evictions = 0, pressureEvictions = 0, expired = 0;
+        UINT64 sizeRejects = 0, coldRejects = 0, checks = 0, low = 0, unknown = 0;
+        UINT64 peakBytes = 0, residentBytes = 0;
+        Geometry prior;
+        ULONGLONG priorAt = 0;
+        // Read once per session. The larger allowance is experimental and explicitly opt-in.
+        const bool adaptive = []
+        {
+            const char* value = std::getenv("LEMMY_217_ADAPTIVE_VRAM");
+            return value && value[0] == '1' && !value[1];
+        }();
+    } floatCache;
     bool seedRestoredOutput = false;
     bool quarantinedMissingProducer = false;
 
@@ -3503,6 +3518,7 @@ struct Session
             queues = producers.size();
             next = producedValue + 1;
         }
+        alternateLookup = incoming && geometry.width && FloatPair(geometry, *incoming);
         if (!geometry.width || queues > 1)
         {
             if (geometry.width)
@@ -3513,7 +3529,7 @@ struct Session
         // An orphan can have a D3D12 list that neither timeline covers. It retains its original
         // graveyard handling and is never a candidate for a new use, even if the GPU later catches up.
         bool candidate = false;
-        if (incoming && queues == 1 && buried.empty() && FloatPair(geometry, *incoming))
+        if (alternateLookup && queues == 1 && buried.empty())
         {
             std::unique_lock lock(jobMutex, std::try_to_lock);
             candidate = lock && !orphaned && !untrackedProducer && job.enqueued && job.state == MZ_NR_JOB_RETIRED &&
@@ -3865,49 +3881,111 @@ struct Session
         return a == b;
     }
 
-    bool AlternateBudget() const
+    static constexpr UINT64 kStandardSet = 200ull << 20, kExtendedSet = 256ull << 20;
+    static constexpr ULONGLONG kAlternateLife = 60'000;
+
+    bool AlternateBudget(UINT64 bytes)
     {
-        // Both sets are already resident. Keep an additional 512 MiB free inside the normal
-        // admission limit. A failed reading disallows retention, never a regular allocation.
+        // Both sets are already resident. Require extra headroom inside the normal 90% limit
+        // for the larger set. Never use a stale reading to admit or restore a spare.
+        ++floatCache.checks;
         UINT64 used = 0, budget = 0;
         if (!vram.Read(used, budget) || !used || !budget)
+        {
+            ++floatCache.unknown;
             return false;
+        }
         if (hooks.vramBudgetMb)
             budget = std::min<UINT64>(budget, hooks.vramBudgetMb << 20);
         const UINT64 allowed = UINT64(double(budget) * kVramBudgetShare);
-        return used < allowed && allowed - used >= (512ull << 20);
+        const UINT64 headroom = bytes > kStandardSet ? 3 * bytes : (512ull << 20);
+        if (used < allowed && allowed - used >= headroom)
+            return true;
+        ++floatCache.low;
+        if (alternate.result)
+            ++floatCache.pressureEvictions;
+        return false;
     }
 
     void DropAlternate()
     {
+        floatCache.prior = {};
         if (alternate.result)
+        {
+            ++floatCache.evictions;
+            floatCache.residentBytes = 0;
             alternate.Release(vk.device);
+        }
     }
 
     // Only FreeBuried(false) calls this, after both timeline checks and only for a tracked retirement.
     bool SaveAlternate(FrameBuffers& b)
     {
-        // The 2560 x 1440 packed set needs a 196.875 MiB allowance. Never retain a native 4K set.
         if (alternate.result || !b.result || !FloatPair(b.geometry, geometry) || infoBuilding || prepared || failed ||
-            deviceLost || FrameBytes(b.geometry, b.resultDesc) > (200ull << 20) || !AlternateBudget())
+            deviceLost)
             return false;
+        auto& c = floatCache;
+        const UINT64 bytes = FrameBytes(b.geometry, b.resultDesc);
+        if (bytes > (c.adaptive ? kExtendedSet : kStandardSet))
+        {
+            ++c.sizeRejects;
+            c.prior = {};
+            return false;
+        }
+        const ULONGLONG now = GetTickCount64();
+        if (c.adaptive)
+        {
+            // A 1440p bucket with 4K motion can cross 200 MiB. Hold a larger set only after a
+            // recent round trip on this exact pair. The first switch alone is not evidence.
+            const bool repeated = c.prior == geometry && now - c.priorAt < kAlternateLife;
+            c.prior = b.geometry;
+            c.priorAt = now;
+            if (bytes > kStandardSet && !repeated)
+            {
+                ++c.coldRejects;
+                return false;
+            }
+        }
+        if (!AlternateBudget(bytes))
+        {
+            c.prior = {};
+            return false;
+        }
         alternate = std::exchange(b, {});
-        alternateChecked = alternateSince = GetTickCount64();
+        alternateChecked = alternateSince = now;
+        ++c.stores;
+        c.residentBytes = bytes;
+        c.peakBytes = std::max(c.peakBytes, bytes);
         return true;
     }
 
     void CheckAlternate(const NetworkKey& key, const Geometry& g, bool reserve)
     {
-        if (!alternate.result)
+        const auto& other = alternate.result ? alternate.geometry : floatCache.prior;
+        if (!other.width)
             return;
-        const ULONGLONG now = GetTickCount64();
         if (reserve || !(key == net) || infoBuilding || failed || deviceLost || prepared ||
-            (!(geometry == g) && !(alternate.geometry == g)) || now - alternateSince >= 60'000)
+            (!(geometry == g) && !(other == g)))
+        {
             DropAlternate();
+            return;
+        }
+        const ULONGLONG now = GetTickCount64();
+        if (!alternate.result)
+        {
+            if (now - floatCache.priorAt >= kAlternateLife)
+                floatCache.prior = {};
+            return;
+        }
+        if (now - alternateSince >= kAlternateLife)
+        {
+            ++floatCache.expired;
+            DropAlternate();
+        }
         else if (now - alternateChecked >= 1'000)
         {
             alternateChecked = now;
-            if (!AlternateBudget())
+            if (!AlternateBudget(floatCache.residentBytes))
                 DropAlternate();
         }
     }
@@ -3915,22 +3993,43 @@ struct Session
     bool RestoreAlternate(const Geometry& g, ID3D12Resource* colour)
     {
         if (!alternate.result)
-            return false;
-        if (prepared || infoBuilding || failed || deviceLost || geometryHold.active || !(alternate.geometry == g) ||
-            !SameDesc(alternate.resultDesc, ResultDesc(colour, g)) || !AlternateBudget())
         {
+            if (alternateLookup)
+                ++floatCache.misses;
+            return false;
+        }
+        if (prepared || infoBuilding || failed || deviceLost || geometryHold.active || !(alternate.geometry == g) ||
+            !SameDesc(alternate.resultDesc, ResultDesc(colour, g)) || !AlternateBudget(floatCache.residentBytes))
+        {
+            ++floatCache.misses;
             DropAlternate();
             return false;
         }
         // TakeBuffers already invalidated the passthrough command buffers. RecordInputs, RunNetwork
         // and RecordOutputs populate this set for the new frame just as after a new allocation.
         UseBuffers(alternate);
+        floatCache.residentBytes = 0;
         seedRestoredOutput = true;
         ++alternateHits;
         if (alternateHits <= 4 || (alternateHits & (alternateHits - 1)) == 0)
             nr::logf("[mochizuki] float buffer reuse %ux%u DXGI %u, hit %llu", g.width, g.height,
                      unsigned(g.colourFormat), static_cast<unsigned long long>(alternateHits));
         return true;
+    }
+
+    // Count pressure and expiry independently of lookup misses. A normal shutdown isn't an eviction.
+    void LogFloatCache() const
+    {
+        const auto& c = floatCache;
+        if (!c.misses && !alternateHits && !c.stores && !c.adaptive)
+            return;
+        const auto u = [](UINT64 n) { return static_cast<unsigned long long>(n); };
+        nr::logf("[mochizuki] session end: float cache adaptive=%u hits=%llu misses=%llu stores=%llu evictions=%llu "
+                 "pressure_evictions=%llu expired=%llu size_rejects=%llu cold_rejects=%llu checks=%llu low=%llu "
+                 "unknown=%llu peak_bytes=%llu resident_bytes=%llu",
+                 unsigned(c.adaptive), u(alternateHits), u(c.misses), u(c.stores), u(c.evictions),
+                 u(c.pressureEvictions), u(c.expired), u(c.sizeRejects), u(c.coldRejects), u(c.checks), u(c.low),
+                 u(c.unknown), u(c.peakBytes), u(c.residentBytes));
     }
 
     void CreateGeometry(const Geometry& g, ID3D12Resource* colour)
@@ -5876,7 +5975,8 @@ struct Session
         StopWatchdog();
         JoinBuilder();
         StopReleaser(); // what it has not freed is in `retired`
-        vram.Close();   // a kernel handle to the adapter, which no GPU work uses
+        LogFloatCache();
+        vram.Close(); // a kernel handle to the adapter, which no GPU work uses
         // Once the GPU has seen the session, a lost device, a game queue that does not drain within 30 s or Vulkan
         // work that does not finish within kDrainWaitMs a wait (VulkanIdle) means it may still use it all: the game's
         // queues are released (Lose, and Rerelease once more, since the watchdog has stopped), and the Vulkan side and

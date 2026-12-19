@@ -18,6 +18,7 @@
 #include "StallWatch.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
 #include <Config.h>
+#include <Util.h>
 #include <State.h>
 #include <Logger.h>
 #include "GoruntuKoruma.h"
@@ -32,6 +33,7 @@
 #include <dxgi1_4.h>
 #include <cstring>
 #include <tuple>
+#include <utility>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -248,15 +250,33 @@ struct Context
         if (completed >= serial)
             return true;
         DlssNr::Perf212::Scope wait212(DlssNr::Perf212::Stage::Wait);
-        HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        // The context is serialized by the existing Present lock. Only an unarmed or
+        // successfully consumed auto-reset event can be checked out by the next call.
+        HANDLE done = std::exchange(idleCompletion, nullptr);
+        if (!done)
+            done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         if (!done)
             return false;
-        const bool signaled =
-            SUCCEEDED(fence->SetEventOnCompletion(serial, done)) && WaitForSingleObject(done, ms) == WAIT_OBJECT_0;
+        // The GPU can finish while we obtain the handle. Never arm or sleep in that case.
+        const auto now = fence->GetCompletedValue();
+        if (now != UINT64_MAX && (now >= serial || (SUCCEEDED(fence->SetEventOnCompletion(serial, done)) &&
+                                                    WaitForSingleObject(done, ms) == WAIT_OBJECT_0 &&
+                                                    Dx12Retirement::FrameComplete(fence->GetCompletedValue(), serial))))
+        {
+            idleCompletion = done;
+            return true;
+        }
+        // A timeout, device removal or an early wake must never signal another frame.
         CloseHandle(done);
-        // Device removal also signals pending events, with the fence at UINT64_MAX.
-        return signaled && Dx12Retirement::FrameComplete(fence->GetCompletedValue(), serial);
+        return false;
     }
+    HANDLE idleCompletion = nullptr;
+    void ClearCompletion()
+    {
+        if (idleCompletion)
+            CloseHandle(std::exchange(idleCompletion, nullptr));
+    }
+    ~Context() { ClearCompletion(); }
     void TimedOut(const char* what)
     {
         // A context a failure stopped stays stopped: a timeout after it must not make it resumable.
@@ -324,6 +344,7 @@ struct Context
     bool resizeMissed = false;
     void ResetSize()
     {
+        ClearCompletion();
         resizeMissed = false;
         if (flowCreated)
             OptiFfxOpticalflowContextDestroy(&flowContext);
@@ -1030,6 +1051,10 @@ struct Context
         if (neural && !mochizuki && !runtimeLoaded &&
             DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)
         {
+#ifdef LEMMY_GUARD_DXBC
+            if (!Util::IsWine())
+                koruma->PreparePresent(*Config::Instance(), format);
+#endif
             mochizuki = std::make_unique<DlssNr::Backend::MochizukiBackend>(device.Get(), queue.Get(), directory, true);
             runtimeLoaded = true;
         }

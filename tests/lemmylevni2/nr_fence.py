@@ -59,6 +59,8 @@ struct Context {
     static bool SUCCEEDED(int hr) { return hr >= 0; }
     uint64_t serial = 3, completed = 1, onWake = 3;
     unsigned created = 0, closed = 0, waited = 0;
+    uint64_t onSecond = 0;
+    unsigned polls = 0, arms = 0;
     bool noEvent = false, armFailed = false, timeout = false;
     bool stopped = false, timedOut = false, stableLast = true, lastFlowValid = true;
     bool flowCreated = true, sceneReadbackPending = true, f5WasValid = true;
@@ -75,18 +77,19 @@ struct Context {
     Context* fence = this;
     struct { void Removed() {} } comparison;
     void CollectComparison() { assert(completed != UINT64_MAX && completed >= serial); }
-    uint64_t GetCompletedValue() { return completed; }
+    uint64_t GetCompletedValue() { if (++polls == 2 && onSecond) completed = onSecond; return completed; }
     HANDLE CreateEventW(void*, unsigned, unsigned, void*) {
         if (noEvent) return nullptr;
         ++created;
         return this;
     }
     int SetEventOnCompletion(uint64_t n, HANDLE h) {
-        assert(h == this && n == serial && !closed);
+        assert(h == this && n == serial && created == closed + 1);
+        ++arms;
         return armFailed ? -1 : 0;
     }
     DWORD WaitForSingleObject(HANDLE h, DWORD ms) {
-        assert(h == this && !closed && ms == budget);
+        assert(h == this && created == closed + 1 && ms == budget);
         ++waited;
         if (timeout) return WAIT_TIMEOUT;
         completed = onWake;
@@ -97,6 +100,8 @@ struct Context {
     @WAIT@
     void check(bool success, unsigned waits, unsigned handles) {
         const bool result = WaitForFrame(17);
+        assert(closed == handles - (success && handles ? 1 : 0));
+        ClearCompletion();
         assert(waited == waits && created == handles && closed == handles);
         assert(result == success);
     }
@@ -149,6 +154,29 @@ int main() {
     Context noEvent; noEvent.noEvent = true; noEvent.check(false, 0, 0);
     Context failed; failed.armFailed = true; failed.check(false, 0, 1);
 
+    // Re-arming a consumed auto-reset event must never bypass the serial or change the timeout.
+    Context reuse;
+    for (unsigned i=0;i<1000000;i++) {
+        reuse.onWake = ++reuse.serial;
+        assert(reuse.WaitForFrame(17));
+    }
+    std::printf("1M waits, created=%u, closed=%u, armed=%u\n", reuse.created, reuse.closed, reuse.arms);
+    assert(reuse.waited==1000000 && reuse.arms==1000000 && reuse.created==1 && reuse.closed==0);
+    ++reuse.serial;
+    reuse.timeout=true;
+    assert(!reuse.WaitForFrame(17) && reuse.closed==1);
+    reuse.timeout=false;
+    reuse.onWake=++reuse.serial;
+    assert(reuse.WaitForFrame(17) && reuse.created==2);
+    reuse.armFailed=true;
+    ++reuse.serial;
+    assert(!reuse.WaitForFrame(17) && reuse.created==reuse.closed);
+    Context raced; raced.onSecond = 3;
+    raced.check(true,0,1);
+    assert(!raced.arms);
+    Context racedLost; racedLost.onSecond = UINT64_MAX;
+    racedLost.check(false,0,1);
+    assert(!racedLost.arms);
     // If no resize was requested, retain the same textures and flow but start fresh neural history.
     Context c;
     c.timeout = true;

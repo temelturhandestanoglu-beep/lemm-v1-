@@ -1,5 +1,8 @@
 #pragma once
 #include "AmdPreSr.h"
+#ifdef LEMMY_GUARD_DXBC
+#include "LemmyGuardDxbc.h"
+#endif
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
@@ -40,12 +43,14 @@ float3 Fetch(float2 x){float2 p=clamp(x-.5,0,float2(w-1,h-1));uint2 lo=uint2(p),
  float3 e=E(colour.Load(int3(id.xy,0)).rgb),r=E(o.rgb)-e;
  int2 p=int2(id.xy),tap=p;
  float k=Key(p),best=k;
+ // A reset stores this frame's residual and depth only. No previous texel or motion vector is relevant.
+ [branch]if(!(flags&1)){output[id.xy]=o;next[id.xy]=float4(r,k);return;}
  static const int o3[3]={0,-1,1};
  for(int j=0;j<3;++j)for(int i=0;i<3;++i){
   int2 q=clamp(p+int2(o3[i],o3[j]),0,int2(w-1,h-1));float kq=Key(q);if(kq>best){best=kq;tap=q;}}
  uint2 m=min(uint2((float2(tap)+.5)*float2(mvW,mvH)/float2(w,h)),uint2(mvW-1,mvH-1));
  float2 x=float2(p)+.5+motion.Load(int3(m,0))*mvScale+jitterStep;
- bool valid=(flags&1)&&x.x>=0&&x.x<w&&x.y>=0&&x.y<h;
+ bool valid=x.x>=0&&x.x<w&&x.y>=0&&x.y<h;
  if(valid){float2 q=clamp(x-.5,0,float2(w-1,h-1));uint2 lo=uint2(q),hi=min(lo+1,uint2(w-1,h-1));
   valid=Near(history.Load(int3(lo,0)).a,k)||Near(history.Load(int3(hi.x,lo.y,0)).a,k)||
    Near(history.Load(int3(lo.x,hi.y,0)).a,k)||Near(history.Load(int3(hi,0)).a,k);}
@@ -73,6 +78,12 @@ class ResidualStabilizer
     // Textures replaced on a size change, kept as long as the descriptor set that last used them.
     Resource retired[kSets][3];
     UINT current = 0, set = 0, idle = 0;
+    // History may cover more than the active subrect. Only the preceding active area has valid samples.
+    UINT capacityW = 0, capacityH = 0, activeW = 0, activeH = 0;
+    UINT outputW = 0, outputH = 0;
+    // One bit per heap slot. History alternates exactly once per recorded set, including resets.
+    static_assert(kSets <= 32 && kSets % 2 == 0);
+    UINT ownedViews = 0;
     float jitterX = 0, jitterY = 0;
     std::atomic<bool> invalid { false };
     static void Check(HRESULT hr)
@@ -123,11 +134,15 @@ class ResidualStabilizer
         Microsoft::WRL::ComPtr<ID3DBlob> b, e;
         Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e));
         Check(device->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)));
-        Check(D3DCompile(ResidualStabilizerShader, sizeof(ResidualStabilizerShader), "AMD stabilizer", nullptr, nullptr,
-                         "main", "cs_5_0", 0, 0, &b, &e));
         D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
         pd.pRootSignature = root.Get();
+#ifdef LEMMY_GUARD_DXBC
+        pd.CS = { LemmyGuardDxbc::ResidualStabilizer, sizeof(LemmyGuardDxbc::ResidualStabilizer) };
+#else
+        Check(D3DCompile(ResidualStabilizerShader, sizeof(ResidualStabilizerShader), "AMD stabilizer", nullptr, nullptr,
+                         "main", "cs_5_0", 0, 0, &b, &e));
         pd.CS = { b->GetBufferPointer(), b->GetBufferSize() };
+#endif
         Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)));
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
@@ -150,34 +165,72 @@ class ResidualStabilizer
         const auto depthFormat = f.depth && !(depthDesc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)
                                      ? DepthReadFormat(depthDesc.Format)
                                      : DXGI_FORMAT_UNKNOWN;
-        if (depthFormat == DXGI_FORMAT_UNKNOWN)
+        if (depthFormat == DXGI_FORMAT_UNKNOWN || !result || !f.colour || !f.motion)
+        {
+            Idle();
             return result;
-        if (!pipeline)
-            Build();
+        }
         const UINT w = f.width, h = f.height;
+        const UINT mvW = f.motionWidth ? f.motionWidth : w, mvH = f.motionHeight ? f.motionHeight : h;
         const auto size = result->GetDesc();
+        const auto colour = f.colour->GetDesc();
+        const auto motion = f.motion->GetDesc();
+        if (!w || !h || w > size.Width || h > size.Height || w > colour.Width || h > colour.Height ||
+            w > depthDesc.Width || h > depthDesc.Height || mvW > motion.Width || mvH > motion.Height)
+        {
+            Idle();
+            return result;
+        }
+        if (!heap)
+            Build();
         for (auto& r : retired[set])
             r.Reset();
-        if (!history[0] || history[0]->GetDesc().Width != w || history[0]->GetDesc().Height != h)
+        const bool changed = activeW != w || activeH != h;
+        // Grow on demand, never reserve the full display size for a smaller render area. Release excess
+        // capacity when the physical output shrinks and history has to restart anyway.
+        const bool resizeHistory =
+            w > capacityW || h > capacityH || (changed && (capacityW > size.Width || capacityH > size.Height));
+        const bool resizeOutput = outputW != size.Width || outputH != size.Height;
+        if (resizeHistory || resizeOutput)
         {
-            retired[set][0] = std::move(history[0]);
-            retired[set][1] = std::move(history[1]);
-            history[0] = Make(w, h);
-            history[1] = Make(w, h);
-            continuous = false;
+            // Commit together. An allocation failure must leave the last submitted resources alive,
+            // no half pair to read on retry, and no valid history for the missed frame.
+            activeW = activeH = 0;
+            Resource fresh[2], target;
+            if (resizeHistory)
+            {
+                fresh[0] = Make(w, h);
+                fresh[1] = Make(w, h);
+            }
+            if (resizeOutput)
+                target = Make(static_cast<UINT>(size.Width), size.Height);
+            if (resizeHistory)
+            {
+                for (UINT i = 0; i < 2; ++i)
+                {
+                    retired[set][i] = std::move(history[i]);
+                    history[i] = std::move(fresh[i]);
+                }
+                capacityW = w;
+                capacityH = h;
+            }
+            if (resizeOutput)
+            {
+                retired[set][2] = std::move(output);
+                output = std::move(target);
+                outputW = static_cast<UINT>(size.Width);
+                outputH = size.Height;
+            }
+            ownedViews = 0;
         }
-        if (!output || output->GetDesc().Width != size.Width || output->GetDesc().Height != size.Height)
-        {
-            retired[set][2] = std::move(output);
-            output = Make(static_cast<UINT>(size.Width), size.Height);
-        }
-        continuous = !invalid.exchange(false) && continuous;
+        continuous = !invalid.exchange(false) && continuous && !changed && !f.reset;
+        activeW = w;
+        activeH = h;
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
         cpu.ptr += SIZE_T(set) * kViews * stride;
         gpu.ptr += UINT64(set) * kViews * stride;
-        set = (set + 1) % kSets;
         auto view = [&](ID3D12Resource* r, DXGI_FORMAT format)
         {
             D3D12_SHADER_RESOURCE_VIEW_DESC v {};
@@ -188,21 +241,25 @@ class ResidualStabilizer
             device->CreateShaderResourceView(r, &v, cpu);
             cpu.ptr += stride;
         };
-        view(f.colour, ReadFormat(f.colour->GetDesc().Format));
+        view(f.colour, ReadFormat(colour.Format));
         view(result, ReadFormat(size.Format));
-        view(f.motion, ReadFormat(f.motion->GetDesc().Format));
+        view(f.motion, ReadFormat(motion.Format));
         view(f.depth, depthFormat);
-        view(history[current].Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
         ID3D12Resource* next = history[1 - current].Get();
-        for (auto* r : { output.Get(), next })
+        if (!(ownedViews & (1u << set)))
         {
-            D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
-            u.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
-            u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-            device->CreateUnorderedAccessView(r, nullptr, &u, cpu);
-            cpu.ptr += stride;
+            view(history[current].Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
+            for (auto* r : { output.Get(), next })
+            {
+                D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
+                u.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+                u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+                device->CreateUnorderedAccessView(r, nullptr, &u, cpu);
+                cpu.ptr += stride;
+            }
+            ownedViews |= 1u << set;
         }
-        const UINT mvW = f.motionWidth ? f.motionWidth : w, mvH = f.motionHeight ? f.motionHeight : h;
+        set = (set + 1) % kSets;
         struct
         {
             UINT w, h, mvW, mvH;
@@ -251,8 +308,10 @@ class ResidualStabilizer
     // the descriptor sets rely on.
     void Idle()
     {
+        activeW = activeH = 0;
         if (output && ++idle > kSets)
         {
+            capacityW = capacityH = outputW = outputH = ownedViews = 0;
             history[0].Reset();
             history[1].Reset();
             output.Reset();

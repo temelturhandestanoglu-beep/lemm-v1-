@@ -27,6 +27,7 @@ cpp = r"""
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -596,9 +597,16 @@ for key, start, end in [
     ("queue_retire", "int32_t MochizukiNrRetireOnQueue(", 'extern "C" __declspec(dllexport) int32_t MochizukiNrCanKeep('),
 ]:
     cpp = cpp.replace("@" + key + "@", cut(start, end))
-with tempfile.TemporaryDirectory() as tmp:
-    exe = Path(tmp) / "cronos"
-    subprocess.run(["g++", "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread", "-no-pie",
-                    "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-x", "c++", "-", "-o", exe],
-                   input=cpp.encode(), check=True)
-    subprocess.run([exe], check=True)
+
+
+def run_trial(source):
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp) / "cronos"
+        subprocess.run(["g++", "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread", "-no-pie",
+                        "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-x", "c++", "-", "-o", exe],
+                       input=source.encode(), check=True)
+        subprocess.run([exe], check=True)
+
+
+if __name__ == "__main__":
+    run_trial(cpp)

@@ -67,8 +67,11 @@ $header = [Text.StringBuilder]::new()
 [void]$header.AppendLine('#pragma once')
 [void]$header.AppendLine('namespace LemmyGuardDxbc {')
 $present = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../OptiScaler/dlssnr/amd/PresentShaders212.h')).Replace("`r`n", "`n")
+$stabilizer = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../OptiScaler/dlssnr/amd/ResidualStabilizer.h')).Replace("`r`n", "`n")
+$residual = [regex]::Matches($stabilizer, '(?s)inline constexpr char ResidualStabilizerShader\[\] =\s*R"\((.*?)\)";')
+if ($residual.Count -ne 1) { throw 'Expected one ResidualStabilizerShader literal.' }
 $programs = [ordered]@{ PresentCompose='cs_5_0'; PresentDensify='cs_5_0'; PresentVS='vs_5_0'; PresentPS='ps_5_0'; PresentDepth='ps_5_0' }
-foreach ($variant in (@('Surface', 'Blocks', 'Changes', 'Share', 'Apply', 'Scene', 'Grid', 'Cells', 'MatchApply') + @($programs.Keys))) {
+foreach ($variant in (@('Surface', 'Blocks', 'Changes', 'Share', 'Apply', 'Scene', 'Grid', 'Cells', 'MatchApply', 'ResidualStabilizer') + @($programs.Keys))) {
     $scene = $variant -eq 'Scene'
     $entry = if ($scene) { 'Apply' } else { $variant }
     $name = switch ($variant) {
@@ -76,7 +79,11 @@ foreach ($variant in (@('Surface', 'Blocks', 'Changes', 'Share', 'Apply', 'Scene
         'Scene'   { 'Lemmylevni image guard: scene SDR' }
         default   { 'Lemmylevni image guard: ' + $entry.ToLowerInvariant() }
     }
-    if ($programs.Contains($variant)) {
+    if ($variant -eq 'ResidualStabilizer') {
+        # Match sizeof(ResidualStabilizerShader), including the trailing zero, and the runtime flags.
+        $sourceBytes = [Text.Encoding]::UTF8.GetBytes($residual[0].Groups[1].Value + [char]0)
+        $code = [NrGuardCompiler]::Compile($sourceBytes, 'main', 'AMD stabilizer', $false, 'cs_5_0')
+    } elseif ($programs.Contains($variant)) {
         $raw = [regex]::Matches($present, ('(?s)inline constexpr char ' + $variant + '\[\] =\s*R"\((.*?)\)";'))
         if ($raw.Count -ne 1) { throw "Missing or duplicate source: $variant" }
         $sourceBytes = [Text.Encoding]::UTF8.GetBytes($raw[0].Groups[1].Value)
