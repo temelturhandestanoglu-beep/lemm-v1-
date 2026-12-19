@@ -636,8 +636,8 @@ bool Config::Reload(std::filesystem::path iniPath)
             LemmyToneFidelity.set_from_config(readFloat("DlssNr", "LemmyToneFidelity"));
             LemmyColourFidelity.set_from_config(readFloat("DlssNr", "LemmyColourFidelity"));
             const bool scene = adaptiveBlack.value_or(false) || readBool("DlssNr", "LemmyLightColour").value_or(false);
-            const float prior = std::max({ scene ? 1.f : 0.f, LemmyToneFidelity.value_or_default(),
-                                           LemmyColourFidelity.value_or_default() });
+            const float prior = std::max(
+                { scene ? 1.f : 0.f, LemmyToneFidelity.value_or_default(), LemmyColourFidelity.value_or_default() });
             LemmyHasPriorMatch = prior > 0.f;
             if (!levelMatch.has_value() && LemmyHasPriorMatch)
                 levelMatch = std::min(prior, 1.f);

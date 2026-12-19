@@ -15,6 +15,9 @@ def cut(start, end):
 assert src.index("s->CheckAlternate(key, g, reserve)") < src.index("s->EnsureFrameNetwork(key, g, colour, why)")
 assert "s->RetireGeometry(&g);" in src and "!s->RestoreAlternate(g, colour) && !s->MakeGeometry(g, colour, why)" in src
 assert "TakeBuffers().Release(vk.device);\n        FreeBuried(true);" in src
+enqueue = cut("    bool Enqueue(ID3D12CommandQueue*", "    void Passthrough(")
+assert enqueue.index("TrackProducer(producer)") < enqueue.index("RunNetwork(producer")
+assert "queues.list.push_back(failedProducer.queue)" in src and "failedProducer.Release();" in src
 
 cpp = r"""
 #include <algorithm>
@@ -26,6 +29,8 @@ cpp = r"""
 #include <cstdio>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 using UINT=unsigned;
@@ -38,6 +43,7 @@ constexpr UINT DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R16G16B16A16_FLOAT=10, DXGI_FO
 constexpr UINT VK_FORMAT_UNDEFINED=0, VK_FORMAT_R16G16B16A16_SFLOAT=97, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT=256;
 constexpr UINT D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS=4, VK_SUCCESS=0, MZ_NR_JOB_RETIRED=7;
 constexpr UINT MZ_NR_JOB_CONSUMER_COMPLETE=5, MZ_NR_JOB_NR_COMPLETE=6, MZ_NR_OK=0;
+constexpr UINT MZ_NR_JOB_PRODUCER_SUBMITTED=2, MZ_NR_JOB_PREPARED=1, MZ_NR_INVALID_ARGUMENT=4;
 void* JobHandle(uint64_t gen){return reinterpret_cast<void*>(uintptr_t((gen<<1)|1));}
 constexpr UINT64 MiB=1ull<<20;
 @constants@
@@ -57,11 +63,48 @@ struct D3D12_RESOURCE_DESC {
 struct ID3D12Resource {
     D3D12_RESOURCE_DESC desc;
     D3D12_RESOURCE_DESC GetDesc() const{return desc;}
-    unsigned refs=1, id=0;
+    unsigned refs=1, id=0, pixel=0, state=0;
     void AddRef(){assert(refs);++refs;}
     void Release(){assert(refs);--refs;}
 };
-struct Footprint {UINT value=0;};
+struct Footprint {UINT value=0,d3d=0;};
+using D3D12_RESOURCE_STATES=UINT;
+constexpr UINT D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_COPY_DEST=1, D3D12_RESOURCE_STATE_COPY_SOURCE=2;
+constexpr UINT D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT=1, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX=2;
+struct D3D12_TEXTURE_COPY_LOCATION { ID3D12Resource* pResource; UINT type,PlacedFootprint; };
+struct D3D12_BOX {UINT left,top,front,right,bottom,back;};
+struct ID3D12GraphicsCommandList {
+    UINT copies=0;
+    void CopyTextureRegion(D3D12_TEXTURE_COPY_LOCATION* dst,int,int,int,D3D12_TEXTURE_COPY_LOCATION* from,
+                           const D3D12_BOX* box) {
+        assert(from->pResource->state==2 && dst->pResource->state==1);
+        assert(box->right==1234 && box->bottom==710 && dst->PlacedFootprint==42);
+        ++copies;
+        dst->pResource->pixel=from->pResource->pixel;
+    }
+};
+void Transition(ID3D12GraphicsCommandList*, ID3D12Resource* r,UINT old,UINT state){
+    assert(r->state==old); r->state=state;
+}
+@copy@
+struct ID3D12CommandQueue { int id; unsigned refs=1; };
+struct Producer {
+    ID3D12CommandQueue* queue{};
+    int id{};
+    Producer(int id=0):id(id){}
+    static Producer Of(ID3D12CommandQueue* q){ Producer p(q->id); p.queue=q; ++q->refs; return p; }
+    void Release(){if(queue){assert(queue->refs>1);--queue->refs;queue=nullptr;}}
+};
+struct Producers : std::vector<Producer> {
+    using std::vector<Producer>::vector;
+    bool reject=false;
+    void push_back(Producer p){if(reject)throw std::bad_alloc(); std::vector<Producer>::push_back(p);}
+};
+struct Job {
+    bool enqueued=true; UINT state=MZ_NR_JOB_RETIRED;
+    ID3D12Resource *colour{}, *motion{}, *depth{};
+    UINT colourState=9, motionState=0,depthState=0, width=1234,height=710,motionWidth=0,motionHeight=0;
+};
 struct SharedBuffer {
     ID3D12Resource* resource=nullptr;
     void Release(int){if(resource)resource->Release();resource=nullptr;}
@@ -81,7 +124,8 @@ int queryError=0;
 int vkGetSemaphoreCounterValue(int,int,UINT64* v){*v=observed;return queryError;}
 struct Session {
     std::mutex submitMutex, jobMutex;
-    struct {bool enqueued=true;UINT state=MZ_NR_JOB_RETIRED;} job;
+    Job job;
+    bool resetPending=false;
     uint64_t jobGen=1;
     @grave@
     @buried@
@@ -100,7 +144,20 @@ struct Session {
     } vram;
     struct {int device=1;} vk;
     NetworkKey net;
-    std::vector<int> producers={1};
+    Producers producers={1};
+    Producer lastProducer,failedProducer;
+    bool lastProducerListed=false;
+    ID3D12CommandQueue* queue=nullptr;
+    int fault=0;
+    @track@
+    bool Enqueue(ID3D12CommandQueue* q,std::string&){
+        TrackProducer(q);
+        if(fault==2)throw std::runtime_error("network and passthrough failed before Follow");
+        output.resource->pixel=input.resource->pixel+(fault==1?0:100);
+        return !fault;
+    }
+    void NoteError(const char*){}
+    ~Session(){for(auto& p:producers)p.Release();failedProducer.Release();}
     struct {UINT64 value=0;UINT64 GetCompletedValue() const{return value;}} fence;
     struct To {decltype(Session::fence)* fence;} toVk{&fence};
     struct {int semaphore=0;} fromVk;
@@ -114,6 +171,11 @@ struct Session {
     @load@
     @drs@
 };
+template<typename Fn> int32_t Guard(Session*,Fn fn){try{return fn();}catch(...){return -1;}}
+int32_t Fail(int32_t code,const char*){return code;}
+void SetError(const char*){}
+@inputs@
+@enqueue@
 @submitted@
 Geometry shape(UINT fmt, UINT w=1708, UINT h=960){
     Geometry g{};
@@ -149,6 +211,7 @@ struct Trial {
         set.resultDesc=ResultDesc(&c,g);
         set.geometry=g;
         set.colourFootprint.value=g.colourFormat;
+        set.colourFootprint.d3d=42;
         set.result=make();
         set.input.resource=make();
         set.output.resource=make();
@@ -161,6 +224,7 @@ struct Trial {
     }
     Trial(Geometry g=a){
         observed=0;
+        s.submittedGen=s.jobGen;
         s.job.state=MZ_NR_JOB_CONSUMER_COMPLETE;
         Retire(&s,JobHandle(s.jobGen));
         create(g);
@@ -174,6 +238,9 @@ struct Trial {
         s.fence.value=++s.producedValue;
         observed=s.lastFinished++;
         ++s.jobGen;
+        s.job.enqueued=true;
+        s.submittedGen=s.jobGen;
+        s.seedRestoredOutput=false;
         s.job.state=MZ_NR_JOB_CONSUMER_COMPLETE;
         Retire(&s,JobHandle(s.jobGen));
         s.FreeBuried(false);
@@ -200,6 +267,84 @@ struct Trial {
     }
 };
 int main() {
+    // Real recorded input copy, EnqueueNetwork, Retire and buffer ownership. Simulate both records failing
+    // before Follow, a successful passthrough, and a normal network answer, on either producer.
+    for(int fault : {0,1,2}) for(int id : {1,2}){
+        ID3D12CommandQueue q{id};
+        {
+            Trial t;
+            auto& s=t.s;
+            s.output.resource->pixel=777;
+            t.change(b);
+            t.retire(a);
+            auto current=target(a);
+            current.pixel=91; current.state=9;
+            assert(s.RestoreAlternate(a,&current) && s.seedRestoredOutput && s.output.resource->pixel==777);
+            auto record=[&](UINT wantCopies){
+                ++s.jobGen;
+                s.job=Job{}; s.job.colour=&current;
+                s.job.enqueued=false; s.job.state=MZ_NR_JOB_PREPARED;
+                ID3D12GraphicsCommandList list;
+                assert(RecordInputs(&s,JobHandle(s.jobGen),&list)==0 && list.copies==wantCopies);
+                assert(s.input.resource->pixel==current.pixel && !s.input.resource->state);
+                assert(current.state==9 && !s.output.resource->state);
+                s.job.state=MZ_NR_JOB_CONSUMER_COMPLETE;
+            };
+            record(2);
+            assert(s.output.resource->pixel==91 && s.seedRestoredOutput);
+            const auto previous=s.retiredGen;
+            s.fault=fault;
+            const auto job=JobHandle(s.jobGen);
+            assert(EnqueueNetwork(&s,job,&q)==(fault==2?-1:0));
+            assert(s.output.resource->pixel==(fault==0?191u:91u));
+            assert(s.producers.size()==size_t(id));
+            Retire(&s,JobHandle(previous));
+            assert(s.retiredGen==previous && !s.missingProducer);
+            Retire(&s,job);
+            assert(s.retiredGen==(fault==2?previous:s.jobGen));
+            assert(s.seedRestoredOutput==(fault==2) && !s.missingProducer);
+            assert(s.resetPending==(fault==2));
+            current.pixel=92;
+            record(fault==2?2:1);
+            if(fault==2)assert(s.output.resource->pixel==92);
+        }
+        assert(q.refs==1);
+    }
+    {
+        ID3D12CommandQueue q{2};
+        {
+            Trial t;
+            auto& s=t.s;
+            s.producers.reject=true;
+            try{s.TrackProducer(&q);assert(false);}catch(const std::bad_alloc&){}
+            assert(s.failed && s.failedProducer.queue==&q && q.refs==2);
+        }
+        assert(q.refs==1);
+    }
+    std::puts("PASS restored copy, two queues, network, fallback, double failure, lost tracking allocation");
+    {
+        Trial t;
+        auto& s=t.s;
+        auto* original=s.output.resource;
+        auto skip=[&]{
+            ++s.jobGen;
+            s.job.state=MZ_NR_JOB_CONSUMER_COMPLETE;
+            s.job.enqueued=false;
+            Retire(&s,JobHandle(s.jobGen));
+            assert(s.missingProducer && s.untrackedProducer);
+        };
+        skip();
+        assert(s.DetachMissingProducer() && !s.geometry.width && s.graveyard.size()==1 && !s.drains);
+        observed=s.lastFinished;
+        s.FreeBuried(false);
+        assert(s.buried.empty() && !s.alternate.result && original->refs==1);
+        t.create(a);
+        assert(s.output.resource!=original);
+        skip();
+        assert(!s.DetachMissingProducer() && s.graveyard.size()==1 && !s.drains);
+        assert(!s.DetachMissingProducer() && s.graveyard.size()==1 && !s.drains);
+        std::puts("PASS missing callback: no reuse, no new wait, bounded quarantine");
+    }
     // Same-sized, fully submitted float pair, slow scene changes. Session begins on DXGI 10.
     for(bool cache:{false,true}){
         Trial t;
@@ -333,6 +478,10 @@ int main() {
 }
 """
 for key, start, end in [
+    ("copy", "void CopyToBuffer(", "struct Job\n"),
+    ("track", "    void TrackProducer(", "    // Under submitMutex, before the producer's signal."),
+    ("inputs", "int32_t RecordInputs(", "// Runs the job's frame once"),
+    ("enqueue", "int32_t EnqueueNetwork(", "int32_t RecordOutputs("),
     ("constants", "constexpr UINT64 kFramePixelBytes", "// Held by a network build"),
     ("geometry", "struct Geometry\n{", "// A file's bytes;"),
     ("descriptors", "D3D12_RESOURCE_DESC ResultDesc(", "// The frame's buffers for one geometry"),

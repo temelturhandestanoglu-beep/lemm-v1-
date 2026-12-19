@@ -123,9 +123,10 @@ class MochizukiBackend final : public Host
     bool RecordConsumer(ID3D12GraphicsCommandList* consumer);
     // exec: how the lists reach the queue, for a caller inside a submission (the between slot holds the queue hook,
     // so it passes the raw ExecuteCommandLists); null = the queue's own.
+    // Optional for a one-frame comparison. Enqueue can return OK with a pass-through image.
     using ExecFn = void(WINAPI*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
     void SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
-                        ExecFn exec = nullptr);
+                        ExecFn exec = nullptr, bool* networkRan = nullptr);
     // Own lists that will not be submitted: the job recorded into them is dropped.
     void CancelOwnLists();
 };

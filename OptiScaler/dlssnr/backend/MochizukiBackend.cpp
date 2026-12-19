@@ -596,9 +596,11 @@ bool MochizukiBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
 }
 
 void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
-                                      ExecFn exec)
+                                      ExecFn exec, bool* networkRan)
 {
     std::lock_guard lock(jobMutex);
+    if (networkRan)
+        *networkRan = false;
     const auto run = [&](ID3D12CommandList* list)
     {
         if (exec)
@@ -609,13 +611,19 @@ void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* 
     run(producer);
     if (pendingJobInfo.job)
     {
-        // The network waits for the producer on this queue and the consumer waits for the network; a failed enqueue
-        // leaves the zeroed output (MZ_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK), which the decoder turns into the frame.
+        // ZERO_OUTPUT_FALLBACK can pass the source through and return OK with a thread-local diagnostic.
+        // Only a comparison needs that distinction. Read the diagnostic before another runtime call overwrites it.
         if (api->table.EnqueueNetwork(session, pendingJobInfo.job, q) != MZ_NR_OK)
         {
             char err[256] {};
-            api->table.GetLastError(err, sizeof err);
+            if (api->table.GetLastError)
+                api->table.GetLastError(err, sizeof err);
             SetStatus((std::string("mochizuki: EnqueueNetwork failed: ") + err).c_str());
+        }
+        else if (networkRan && api->table.GetLastError)
+        {
+            char diagnostic[2] {};
+            *networkRan = api->table.GetLastError(diagnostic, sizeof diagnostic) == MZ_NR_OK && !diagnostic[0];
         }
     }
     run(consumer);

@@ -130,6 +130,8 @@ struct Set {
 };
 void retire(Session& s,uint64_t gen) {
     s.jobGen=gen;
+    s.job.enqueued=true;
+    s.submittedGen=gen;
     s.job.state=MZ_NR_JOB_CONSUMER_COMPLETE;
     Retire(&s,JobHandle(gen));
 }
@@ -151,6 +153,23 @@ void depthFrame(bool available) {
 }
 int main() {
     int errors=0;
+    // Retire without the between callback is not a normal submission or a discarded list.
+    {
+        Session s;
+        Set a;
+        s.jobGen=1;
+        s.job.state=MZ_NR_JOB_CONSUMER_COMPLETE;
+        s.input.resource=&a.refs[0];
+        s.result=&a.refs[3];
+        Retire(&s,JobHandle(1));
+        assert(s.missingProducer&&s.resetPending&&s.orphaned&&s.untrackedProducer&&!s.retiredGen);
+        a.bury(s);
+        retire(s,2);
+        s.Drain();
+        assert(a.live()==2);
+        s.FreeGraveyard();
+        assert(!a.live());
+    }
     // Split failed after RecordInputs, before the host registered its pending list.
     // A can still execute after an unrelated retirement B and a newer cancellation C.
     for(int mode=0;mode<3;++mode){

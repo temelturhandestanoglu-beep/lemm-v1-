@@ -34,7 +34,8 @@ inline bool Bitmap(const std::filesystem::path& file, const Plane& p, unsigned w
     // 24-bit, top-down. Never copy alpha, unrelated parts of a padded NR texture or GPU row padding.
     const unsigned pitch = (w * 3 + 3) & ~3u;
     std::array<uint8_t, 54> header { 'B', 'M' };
-    auto put = [&](unsigned at, unsigned value) {
+    auto put = [&](unsigned at, unsigned value)
+    {
         for (unsigned i = 0; i < 4; ++i)
             header[at + i] = uint8_t(value >> (8 * i));
     };
@@ -125,7 +126,8 @@ td:first-child,th:first-child{text-align:left}p{color:#b8c2c8}</style>
         }
         html << "</tr>";
     }
-    html << "</table><p>0–255 aralığında ortalama parlaklık farkı. Eksi değer koyulaşmayı, artı değer açılmayı gösterir. "
+    html << "</table><p>0–255 aralığında ortalama parlaklık farkı. Eksi değer koyulaşmayı, artı değer açılmayı "
+            "gösterir. "
             "Sıfıra yakın ortalama, her pikselin aynı olduğunu göstermez.</p></html>";
     html.close();
     return bool(html);

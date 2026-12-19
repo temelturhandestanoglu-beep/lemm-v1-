@@ -27,8 +27,8 @@
 // allocations of one format and aspect share a bucket held at the largest of them, and the frame's buffers and Super
 // Resolution's texture stay at that size. Always buckets every frame, also across allocations.
 //
-// Errors (NrError): only a lost device ends the session. It, and a Vulkan side that stops finishing frames (the
-// watchdog), releases every game queue waiting on fromVk. A failed network build or buffer allocation is retried
+// Device loss or failure to track submitted queues can stop a session. A lost device or a stalled Vulkan queue
+// releases every game queue waiting on fromVk (watchdog). A failed network build or buffer allocation is retried
 // when the frame asks for something else, or after a backoff when it ran out of memory; a build or buffers the VRAM
 // budget cannot hold are refused before anything is allocated, and a network whose buffers are refused goes with
 // them; a frame the network fails on passes its colour through.
@@ -1757,7 +1757,7 @@ struct Footprint
 
 // The texture's top-left w x h into the buffer laid out as fp.
 void CopyToBuffer(ID3D12GraphicsCommandList* c, ID3D12Resource* texture, D3D12_RESOURCE_STATES state,
-                  ID3D12Resource* buffer, const Footprint& fp, UINT w, UINT h)
+                  ID3D12Resource* buffer, const Footprint& fp, UINT w, UINT h, ID3D12Resource* seed = nullptr)
 {
     Transition(c, texture, state, D3D12_RESOURCE_STATE_COPY_SOURCE);
     Transition(c, buffer, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -1767,6 +1767,15 @@ void CopyToBuffer(ID3D12GraphicsCommandList* c, ID3D12Resource* texture, D3D12_R
     const D3D12_BOX box { 0, 0, 0, w, h, 1 };
     c->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
     Transition(c, buffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COMMON);
+    // Only on the first submission of a restored float set. Its old output must not be consumed if neither
+    // the network nor its passthrough command buffer can be recorded. Use the same valid box and source state.
+    if (seed)
+    {
+        Transition(c, seed, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
+        dst.pResource = seed;
+        c->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
+        Transition(c, seed, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COMMON);
+    }
     Transition(c, texture, D3D12_RESOURCE_STATE_COPY_SOURCE, state);
 }
 
@@ -2476,6 +2485,7 @@ struct Session
     Producer lastProducer;
     bool lastProducerListed = false; // it is in producers
     std::vector<Producer> producers;
+    Producer failedProducer; // out of memory adding the queue to producers: keep it for teardown
     uint64_t queueSwitches = 0;
     // The watchdog (Watch), from the first Enqueue until ~Session, and the frames it watches.
     std::thread watchdog;
@@ -2507,7 +2517,7 @@ struct Session
     // The frames' VkQueue, the slots and fallbacks, and the network the frames record with; a build holds it only when
     // the builds have no queue of their own (vk.buildQueue is vk.queue).
     std::mutex submitMutex;
-    // Sticky, and set only with deviceLost (Lose): every other error leaves the session usable.
+    // Sticky on device loss or when we could not track a submitted queue for safe reuse.
     std::atomic<bool> failed { false }, deviceLost { false };
     // Set before the first build starts and before every submit. Until then no GPU queue has seen anything of this
     // session, so it can always be freed.
@@ -2656,7 +2666,9 @@ struct Session
     std::mutex jobMutex;
     Job job;
     uint64_t jobGen = 0;
-    uint64_t retiredGen = 0; // the last job Retire acted on
+    uint64_t retiredGen = 0;                     // the last job Retire acted on
+    uint64_t submittedGen = 0;                   // Enqueue returned after the real network or passthrough submission
+    std::atomic<bool> missingProducer { false }; // submitted consumer with no Enqueue callback
     // A job cancelled after its inputs, or outputs, were recorded: the game may still run that list, which copies
     // into the geometry's buffers and result. Until a later job was retired and a drain passed, ReleaseGeometry
     // buries them in the graveyard (D3D12 references only) instead of freeing them.
@@ -2695,6 +2707,8 @@ struct Session
     FrameBuffers alternate;
     ULONGLONG alternateSince = 0, alternateChecked = 0;
     UINT64 alternateHits = 0;
+    bool seedRestoredOutput = false;
+    bool quarantinedMissingProducer = false;
 
     uint64_t lastFrameId = 0;
     ULONGLONG lastFrameTick = 0;
@@ -2748,13 +2762,15 @@ struct Session
             std::lock_guard lock(submitMutex);
             try
             {
-                queues.list.reserve(producers.size() + 1);
+                queues.list.reserve(producers.size() + 2);
             }
             catch (const std::bad_alloc&)
             {
                 return E_OUTOFMEMORY;
             }
             queues.list.push_back(queue);
+            if (failedProducer.queue)
+                queues.list.push_back(failedProducer.queue);
             for (const Producer& p : producers)
                 queues.list.push_back(p.queue);
             for (ID3D12CommandQueue* q : queues.list)
@@ -3142,6 +3158,30 @@ struct Session
                      static_cast<unsigned long long>(value), FAILED(hr) ? ", which failed" : "", n);
     }
 
+    // The producer list has already executed when Enqueue starts. A recording error in BOTH the network and the
+    // passthrough can precede Follow. Remember the queue before either recording, without issuing a wait or signal.
+    void TrackProducer(ID3D12CommandQueue* producer)
+    {
+        if (producer == lastProducer.queue && lastProducerListed)
+            return;
+        Producer p = Producer::Of(producer);
+        if (std::any_of(producers.begin(), producers.end(), [&](const Producer& q) { return q.id == p.id; }))
+        {
+            p.Release();
+            return;
+        }
+        try
+        {
+            producers.push_back(p);
+        }
+        catch (...)
+        {
+            failedProducer = p;
+            failed = true;
+            throw;
+        }
+    }
+
     // Under submitMutex, before the producer's signal. A frame from another queue than the last frame's (by COM
     // identity) first waits there for the last frame's finished value, so its signal cannot land before the last
     // producer's (toVk would go backwards and meet a Vulkan wait early) and the Vulkan side takes the frames in order.
@@ -3176,8 +3216,6 @@ struct Session
                          static_cast<unsigned long long>(n),
                          n == kErrorsLogged ? "; from now on one in 1000 is logged" : "");
         }
-        if (std::none_of(producers.begin(), producers.end(), [&](const Producer& q) { return q.id == p.id; }))
-            producers.push_back(p.Copy());
         lastProducer.Release();
         lastProducer = p;
         lastProducerListed = true;
@@ -3450,6 +3488,23 @@ struct Session
         buried.push_back({ TakeBuffers(), lastFinished.load(), next, candidate });
     }
 
+    // A submitted consumer with no Enqueue callback has no known game queue. Its D3D12 copies are pinned by
+    // KeepOrphaned through teardown, so only the previous Vulkan work must finish before dropping the imports.
+    // Do not drain unrelated queues. Allow one replacement, never a new untracked allocation every frame.
+    bool DetachMissingProducer()
+    {
+        if (!missingProducer)
+            return true;
+        if (quarantinedMissingProducer)
+            return false;
+        buried.reserve(buried.size() + 1);
+        KeepOrphaned();
+        buried.push_back({ TakeBuffers(), lastFinished.load(), 0, false });
+        quarantinedMissingProducer = true;
+        missingProducer = false;
+        return true;
+    }
+
     // Everything the geometry holds; nothing the GPU may still use (the callers drain first, or never used it). An
     // orphaned job's list may still copy into the D3D12 side, which is buried instead.
     void ReleaseGeometry()
@@ -3483,6 +3538,7 @@ struct Session
         b.firstFootprint = firstFootprint;
         b.firstOutput = std::exchange(firstOutput, {});
         b.firstResult = std::exchange(firstResult, nullptr);
+        seedRestoredOutput = false;
         std::fill(std::begin(fallbackCurrent), std::end(fallbackCurrent), false);
         return b;
     }
@@ -3833,6 +3889,7 @@ struct Session
         // TakeBuffers already invalidated the passthrough command buffers. RecordInputs, RunNetwork
         // and RecordOutputs populate this set for the new frame just as after a new allocation.
         UseBuffers(alternate);
+        seedRestoredOutput = true;
         ++alternateHits;
         if (alternateHits <= 4 || (alternateHits & (alternateHits - 1)) == 0)
             nr::logf("[mochizuki] float buffer reuse %ux%u DXGI %u, hit %llu", g.width, g.height,
@@ -5053,6 +5110,7 @@ struct Session
     {
         std::lock_guard lock(submitMutex);
         const uint64_t call = ++enqueueCalls;
+        TrackProducer(producer);
         StartWatchdog();
         Submission sub;
         try
@@ -5741,6 +5799,7 @@ struct Session
     // The game's device, queue and producer queues given back.
     void ReleaseGameQueues()
     {
+        failedProducer.Release();
         lastProducer.Release();
         for (Producer& p : producers)
             p.Release();
@@ -5955,6 +6014,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
         {
             if (!s->vk.device)
                 return Fail(MZ_NR_NOT_IMPLEMENTED, "PrepareFrame: call PrepareSession first");
+            if (!s->DetachMissingProducer())
+                return Fail(MZ_NR_UNAVAILABLE, "repeated missing producer callback; restart the NR session");
             s->FreeBuried(false);
             auto* colour = static_cast<ID3D12Resource*>(info->color);
             if (!colour || !info->color_width || !info->color_height)
@@ -6338,7 +6399,8 @@ int32_t RecordInputs(void* context, void* job, void* command_list)
                      Job& j = s->job;
                      if (!c || job != JobHandle(s->jobGen) || j.state != MZ_NR_JOB_PREPARED)
                          return Fail(MZ_NR_INVALID_ARGUMENT, "RecordInputs: job not prepared");
-                     CopyToBuffer(c, j.colour, j.colourState, s->input.resource, s->colourFootprint, j.width, j.height);
+                     CopyToBuffer(c, j.colour, j.colourState, s->input.resource, s->colourFootprint, j.width, j.height,
+                                  s->seedRestoredOutput ? s->output.resource : nullptr);
                      if (j.motion)
                          CopyToBuffer(c, j.motion, j.motionState, s->motionBuffer.resource, s->motionFootprint,
                                       j.motionWidth, j.motionHeight);
@@ -6378,8 +6440,13 @@ int32_t EnqueueNetwork(void* context, void* job, void* command_queue)
                      const bool ran = s->Enqueue(q, why);
                      {
                          std::lock_guard lock(s->jobMutex);
-                         if (job == JobHandle(s->jobGen) && s->job.state == MZ_NR_JOB_PRODUCER_SUBMITTED)
-                             s->job.state = MZ_NR_JOB_NR_COMPLETE;
+                         if (job == JobHandle(s->jobGen))
+                         {
+                             s->submittedGen = s->jobGen;
+                             s->seedRestoredOutput = false;
+                             if (s->job.state == MZ_NR_JOB_PRODUCER_SUBMITTED)
+                                 s->job.state = MZ_NR_JOB_NR_COMPLETE;
+                         }
                      }
                      if (!ran)
                          s->NoteError(why.c_str());
@@ -6486,7 +6553,20 @@ int32_t Retire(void* context, void* job)
             (s->job.state == MZ_NR_JOB_NR_COMPLETE || s->job.state == MZ_NR_JOB_CONSUMER_COMPLETE))
         {
             s->job.state = MZ_NR_JOB_RETIRED;
-            s->retiredGen = s->jobGen;
+            if (s->job.enqueued && s->submittedGen == s->jobGen)
+                s->retiredGen = s->jobGen;
+            else
+            {
+                s->resetPending = true;
+                if (!s->job.enqueued)
+                {
+                    // A submitted list without the between callback is distinct from a discarded recording
+                    // (CancelUnsubmitted). A later signal on a known queue proves nothing about this list.
+                    s->orphaned = s->untrackedProducer = true;
+                    s->orphanGen = s->jobGen;
+                    s->missingProducer = true;
+                }
+            }
         }
     }
     return MZ_NR_OK;

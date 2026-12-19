@@ -1,5 +1,7 @@
 # Performans: neler yapılabilir (18 Aralık 2026)
 
+**19 Aralık güncellemesi.** [DX9 deneyleri ve hesaplama kuyruğu kararı](dx9-compute-216.md), [aktarım sayaçları](../../evidence/2.1.16/dx9.md) ve [Cronos tampon testi](../../evidence/2.1.16/cronos.md) aşağıdaki ilk tahminleri değerlendiriyor. Aşağıdaki tahminlerin toplamı oyunda elde edilebilecek kazancı vermez.
+
 Bu belge kod okuması, 18 Aralık oyun günlükleri (World at War, Call of Duty 2, Cronos), proje notları ve AMD/Microsoft belgeleri üzerine kuruldu. Yeni bir ölçüm yapılmadı, fiziksel GPU yok. Aşağıdaki "beklenti"lerin hepsi tahmindir, FPS kazancı olarak okunmamalı.
 
 ## 1. Bugünkü tablo

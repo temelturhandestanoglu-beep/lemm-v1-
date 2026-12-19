@@ -1222,9 +1222,9 @@ struct Context
             // Match is 8-bit only. RGB10 SDR keeps a previous profile's independent 2.1.15 strengths, never the
             // scene passes. Zero disables both paths. The normal colour-space checks above have excluded HDR.
             const float match = std::clamp(cfg.LemmyLevelMatch.value_or_default(), 0.f, 1.f);
-            const bool legacy10 = format == DXGI_FORMAT_R10G10B10A2_UNORM && sdr && match > 0 &&
-                                  (cfg.LemmyToneFidelity.value_or_default() > 0 ||
-                                   cfg.LemmyColourFidelity.value_or_default() > 0);
+            const bool legacy10 =
+                format == DXGI_FORMAT_R10G10B10A2_UNORM && sdr && match > 0 &&
+                (cfg.LemmyToneFidelity.value_or_default() > 0 || cfg.LemmyColourFidelity.value_or_default() > 0);
             bool guardDelayed = false;
             const bool checkPair = in.terminalImage && guard.halo;
             if (mochizuki && (checkPair || (sdr8 && match > 0) || legacy10))
@@ -1373,23 +1373,27 @@ struct Context
         const auto dumpDir = OpenFG::DumpFolder();
         // One explicit request only. Copy after composition and outside the NR timestamps, on this same list.
         // Keep the network's own answer (before stabilization) and the game's final 8-bit buffer (after rounding).
-        if (LemmyCapture216::Take())
+        LemmyCapture216::Attempt attempt { comparison, fence.Get() };
+        if (attempt.active)
         {
             using namespace DlssNr::Backend;
             const auto& cfg = *Config::Instance();
             const bool sdr8 = (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
                               cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
-            const LemmySdr::ScenePath pair { IsTarget(), State::Instance().currentFeature != nullptr,
-                                             MochizukiPlacementNow() == MochizukiPlace::Present, sdr8,
-                                             in.terminalImage, cfg.MochizukiFrameReuse.value_or_default(),
+            const LemmySdr::ScenePath pair { IsTarget(),
+                                             State::Instance().currentFeature != nullptr,
+                                             MochizukiPlacementNow() == MochizukiPlace::Present,
+                                             sdr8,
+                                             in.terminalImage,
+                                             cfg.MochizukiFrameReuse.value_or_default(),
                                              cfg.MochizukiFrameReuseMode.value_or_default(),
                                              cfg.MochizukiRenoPassesMode.value_or_default(),
                                              cfg.MochizukiRenoFastMethod.value_or_default() };
             if (!modified || foveated || !pair.Allowed())
-                LemmyCapture216::state.store(LemmyCapture216::Unsupported);
+                attempt.Reject(LemmyCapture216::Unsupported);
             else if (!comparison.Record(device.Get(), cmd.Get(), width, height, input.Get(), runtimeAnswer, back,
                                         backState))
-                LemmyCapture216::state.store(LemmyCapture216::Error);
+                attempt.Reject(LemmyCapture216::Error);
         }
         if (!dumpDir.empty())
             DumpRecord(back, backState);
@@ -1400,19 +1404,18 @@ struct Context
         if (!pipelined)
             heldBack = back;
         if (producer)
-            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get());
+            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, attempt.BeginSubmit());
         else
             queue->ExecuteCommandLists(1, lists);
         // The depth clear, recorded before the producer list was closed, is on the queue now.
         if (depthCleared)
             depthHalf = true;
         Check(queue->Signal(fence.Get(), ++serial));
+        attempt.Covered(serial);
         if (record)
             neuralTimer->Covered(fence.Get(), serial);
         if (sampling)
             meter->ticket = serial;
-        if (comparison.job)
-            comparison.job->ticket = serial;
         if (!dumpDir.empty())
             DumpWrite(dumpDir);
         if (!pipelined)

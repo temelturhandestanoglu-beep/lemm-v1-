@@ -332,9 +332,22 @@ jobs:
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
+      # Synthetic measurements. Only byte integrity and API errors matter, never timing thresholds on a shared VM.
+      - name: DX9 x86 readback, lock and packed copy (1440p, 4K)
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS_ROOT=%%I"
+          call "%VS_ROOT%\VC\Auxiliary\Build\vcvarsall.bat" x86 >nul || exit /b 1
+          cl /nologo /O2 /std:c++20 /EHsc /MT /utf-8 tests\dx9_transfer216_win.cpp /Fe:"%RUNNER_TEMP%\dx9read.exe" || exit /b 1
+          "%RUNNER_TEMP%\dx9read.exe"
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: DX9 host x64 UpdateSubresource (D3D11 WARP, 1440p, 4K)
+        shell: cmd
+        run: >-
+          cl /nologo /O2 /std:c++20 /EHsc /MT /utf-8 tests\dx9_transfer216_win.cpp
+          /Fe:"%RUNNER_TEMP%\dx9submit.exe" && "%RUNNER_TEMP%\dx9submit.exe"
       - name: NR installer migration and disabled settings (PowerShell 5.1)
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_migration.ps1

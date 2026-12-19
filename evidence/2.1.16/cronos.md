@@ -12,9 +12,18 @@
 - Ek setteki tahmini bellek sınırı 200 MiB. 2560×1440 iç çözünürlük ve DXGI 26 için 196,875 MiB gerekiyor. Doğrudan 3840×2160 giriş bu sınırı aşıyor. Ölçülemeyen ya da sıfır kullanımda ve normal %90 bütçe sınırına 512 MiB'den az kaldığında set tutulmuyor. Kullanılmadan 60 saniye dolduğunda ilk uygun karede, ağ değişiminde, tam boşaltmada veya bellek baskısında bırakılıyor. Bütçe saklarken, geri alırken ve yedek beklerken saniyede bir denetleniyor.
 - Günlükte `float buffer reuse` satırı toplam isabet sayısını ilk dört kullanımda ve sonrasında ikinin kuvvetlerinde bildiriyor. Uygulama yeni GPU kuyruğu veya bekleme eklemiyor. Gecikme, VSync, FPS ve kare çarpanı ayarlarına dokunmuyor.
 
+### Gönderim aksarsa
+
+- Geri alınmış set ilk defa kullanılırken aynı D3D12 komut listesi geçerli oyun görüntüsünü çıkış tamponuna da kopyalar. Böylece hem NR kaydı hem de Vulkan üzerinden yedek kopya başarısız olursa önceki biçim geçişinden kalmış görüntü okunmaz. Bu ek kopya ilk başarılı gönderimle sona erer. Sürekli aynı biçimde çalışırken tekrarlanmaz. Maliyeti fiziksel kartta ölçülmedi.
+- Çalışma motoru üretici kuyruğunu Vulkan komutlarını kaydetmeye başlamadan önce izlemeye alır. Kuyruk listesi için bellek ayrılamazsa kuyruk kapanışa kadar tutulur ve oturum yeni kare kabul etmez. Kuyruklar arası mevcut bekleme mantığı değişmedi.
+- Gönderim girişimi ve başarılı gönderim ayrı izlenir. Yalnızca o işin ağı veya yedek kopyası gönderildiyse emeklilik geçerli sayılır. İptal edilen kayıtlar mevcut iptal yolunu kullanır.
+- Tüketici listesi gönderildiği hâlde aradaki çağrı hiç yapılmazsa üretici kuyruğu bilinemez. İlk olayda ilgili D3D12 başvuruları oturum kapanana kadar korunur, bu set kullanımdan çıkar ve yeni tamponlarla devam edilebilir. Aynı oturumda ikinci olayda sınırsız bellek birikmesini önlemek için NR yeni kare kabul etmez. Oturumun yeniden başlatılması gerekir.
+
 ## Doğrulama
 
 Linux'ta `python3 -B tests/lemmylevni2/cronos216.py` ile üretim kodundaki geometri, emeklilik, iki tamamlanma denetimi, bellek tahmini ve set devri çalıştırıldı. D3D12 ve Vulkan sürücüleri yerine sayaçlı nesneler ile denetimli sinyaller kullanıldı. 29 geçişlik senaryo 20 saniye aralıklı sentetik bir dizidir. Gerçek oturumun ham kareleri veya zaman çizelgesi depoda yok.
+
+Ek hata testlerinde iki üretici kuyruğu için normal sonuç, yedek kopya ve iki kaydın birlikte başarısız olması sınandı. Gerçek `CopyToBuffer`, `RecordInputs`, `EnqueueNetwork`, kuyruk kaydı ve `Retire` kodu çalıştı. Vulkan gönderimi ve sürücü kopyaları benzetildi. Geç gelen emeklilik, kuyruk listesi tahsis hatası ve tekrarlayan eksik çağrı denetimleri de geçti. `memory213.py` yeni eksik çağrı vakası ile önceki 100.000 nesil denetimini geçti.
 
 | Senaryo | Oluşturulan set | Yeniden kullanım |
 |---|---:|---:|

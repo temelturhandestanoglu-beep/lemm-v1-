@@ -12,7 +12,15 @@
 
 namespace LemmyCapture216
 {
-enum Status : uint64_t { Ready, Pending, Saving, Saved, Unsupported, Error };
+enum Status : uint64_t
+{
+    Ready,
+    Pending,
+    Saving,
+    Saved,
+    Unsupported,
+    Error
+};
 inline std::atomic<uint64_t> state { Ready }; // values above Error are request deadlines
 
 inline Status Current()
@@ -46,6 +54,7 @@ struct Job
     unsigned w = 0, h = 0;
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint[3] {};
     UINT64 bytes = 0, ticket = 0;
+    bool networkRan = false;
 
     bool Save(const std::filesystem::path& dir)
     {
@@ -121,11 +130,10 @@ struct Capture
     // A removed device cannot still use the buffer. A timeout on a live device never enters here.
     void Removed() noexcept
     {
-        if (job)
-        {
-            job.reset();
+        // An abandoned submission already reported its failure. A different context may own a new request now.
+        if (job && job->ticket)
             state.store(Error);
-        }
+        job.reset();
     }
 
     // Input and composed output have been restored by Frame and Compose. The raw answer is still a compute SRV.
@@ -172,7 +180,7 @@ struct Capture
                                                    nullptr, IID_PPV_ARGS(&j->buffer))))
             return false;
         const D3D12_RESOURCE_STATES before[] = { D3D12_RESOURCE_STATE_COMMON,
-                                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, backState };
+                                                 D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, backState };
         const D3D12_BOX box { 0, 0, 0, w, h, 1 };
         for (unsigned i = 0; i < 3; ++i)
         {
@@ -195,7 +203,7 @@ struct Capture
         return true;
     }
 
-    // Called only after the host's normal completion check. A discarded command list has ticket zero.
+    // Called only after the host's normal completion check. A zero ticket after submission means no fence coverage.
     void Collect(ID3D12Fence* fence) noexcept
     {
         if (!job)
@@ -203,11 +211,16 @@ struct Capture
         const auto done = fence->GetCompletedValue();
         if (done == UINT64_MAX)
             return Removed();
-        if (done < job->ticket)
+        if (!job->ticket || done < job->ticket)
             return;
         auto owned = std::move(job);
-        if (owned->ticket && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                                                reinterpret_cast<LPCWSTR>(&state), &owned->owner))
+        if (!owned->networkRan)
+        {
+            state.store(Unsupported);
+            return;
+        }
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&state),
+                               &owned->owner))
         {
             auto* pending = owned.release();
             if (TrySubmitThreadpoolCallback(Job::Write, pending, nullptr))
@@ -216,6 +229,44 @@ struct Capture
             FreeLibrary(owned->owner);
         }
         state.store(Error);
+    }
+};
+
+// Between accepting a request and successfully signalling the ordinary frame fence, Frame can throw.
+// Once submission starts, a failed Signal leaves no proof that the readback can be freed on a live device.
+struct Attempt
+{
+    Capture& capture;
+    ID3D12Fence* fence;
+    bool active = Take(), submitted = false;
+
+    void Reject(Status reason) noexcept
+    {
+        active = false;
+        state.store(reason);
+    }
+    bool* BeginSubmit() noexcept
+    {
+        if (!active)
+            return nullptr;
+        submitted = true;
+        return &capture.job->networkRan;
+    }
+    void Covered(UINT64 ticket) noexcept
+    {
+        if (active)
+        {
+            capture.job->ticket = ticket;
+            active = false;
+        }
+    }
+    ~Attempt()
+    {
+        if (!active)
+            return;
+        if (!submitted || fence->GetCompletedValue() == UINT64_MAX)
+            capture.job.reset();
+        Reject(Error);
     }
 };
 } // namespace LemmyCapture216

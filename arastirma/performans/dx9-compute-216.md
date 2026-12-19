@@ -10,6 +10,17 @@
 
 [Önceki araştırmada](README.md) öngörülen kopya başına 1–3 ms ile ayrı kuyruktan 0,5–2 ms kazanç için oyun içi kanıt yok. Farklı aşamalar örtüşebilir. Kare hızı yalnız kritik yol kısalırsa ve mevcut tavan izin verirse artar.
 
+### Görüntüyü, modeli ve gecikme ayarlarını koruyarak hedefler
+
+| Oyun ve önceki oturum | Ölçülebilecek en yararlı değişim | Sınır |
+|---|---|---|
+| World at War, 1440p, 2× | Kaynak karede ortalama 0,285 ms kısalma 72 hedefine yeter. Önce okumada ne kadar bekleme olduğuna ve CPU kopyasının çizimle örtüşüp örtüşmediğine bakılır. | 70,55 değeri 600 karelik pencerelerin medyanı. Tek tek karelerin dağılımını vermez. |
+| Call of Duty 2, 1440p, 2× | 71,99 → 72 arası yalnız 0,01 kaynak kare/sn. Hedef uzun karelerin sıklığını ve harcanan GPU süresini azaltmak. | Daha yüksek kaynak kare hızı mevcut tavanla sürdürülemez. |
+| Cronos, 1708×960 iç görüntü, 3× | 29 biçim geçişindeki tahsislerin 28'i yeniden kullanılsa ve eski 6–8,5 ms maliyetin tamamı kalksa toplam 168–238 ms eder. 21.668 NR karesine bölünce **kare başına 0,008–0,011 ms**. | Bu iyimser bir örnek. Olası fayda geçiş anlarında yoğunlaşır. Ağ, oyun çizimi, yeni sete ilk kopya ve beklemeler sürer. [Saklama koşulları](../../evidence/2.1.16/cronos.md). |
+| Space Marine, DX12, 1440p, FG kapalı | Bir 15 saniyelik pencerede 13,2 ms'nin 6,47 ms'si NR. Aynı yükte toplam kare süresinden 0,5 ms kazanmak için NR bölümünün yaklaşık %7,7 kısalması gerekir. | Bu bir hedef hesabı. Sahneler ve Frame Reuse modu değişiyor. Kopya ve grafik işinden bağımsız örtüşme bulunana kadar süre kazancı bilinmiyor. |
+
+Ölçüm sırası önce aynı girdide çıktısı birebir eşleşen kopyalar, sonra tekrarlanan tahsisler, en son kuyruklar arası paralellik. Modeli küçültmek, işlenen piksel sayısını azaltmak veya daha eski bir görüntüyü göstermek bu hesabın dışında kalıyor.
+
 ## 1. Düz D3D9 ve D3D9Ex
 
 [Stage::Make ve Capture](../../tools/dx9-x86/proxy.cpp) önce paylaşılabilen bir hedef dener. Paylaşım zorla kapatıldığında veya oluşturma aşamasında paylaşılan doku alınamadığında ortak sistem belleğine geçer. [64 bit host](../../tools/dx9-x86/host.cpp) iki yolu farklı işler.
@@ -29,6 +40,8 @@
 |---|---|---|
 | Düz D3D9 | `CreateTexture` → `D3DERR_INVALIDCALL` (0x8876086C) | Mevcut yol çalıştı. Adayın süre ölçümü yok. |
 | D3D9Ex | Kabul edildi. Adres ve satır adımı eşleşti. Çıktı aynı. | 60 tur ortalaması 1,274 → 0,597 ms. Karşılaştırma iki sistem belleği yöntemi arasında. Üründeki paylaşılan GPU dokusu bu ölçümde yok. |
+
+[Yeni adayla tekrar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50502256284/job/155827971102) aynı sürücüde düz D3D9 için yine `0x8876086C` verdi. D3D9Ex'te baytlar eşleşti ve ortalamalar 0,940 → 0,393 ms çıktı. Koşuların farkı, paylaşımlı test makinesinin zamanlarını oyun performansına taşımamak için ek bir gerekçe.
 
 [Microsoft’un doku koşulları](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-createtexture) tek seviye, `SYSTEMMEM`, sıkı satır düzeni ve doğru boyutta bellek gerektirir. [GetRenderTargetData](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-getrendertargetdata) aynı biçim ve boyutu, çoklu örnekleme kullanmayan kaynak yüzeyi ister. RX 9070 XT’de düz D3D9’un bunu kabul ettiği bilinmiyor. Başarılı olursa yalnız `CopyPackedRows` aşaması kalkabilir. GPU’dan okuma ve host’a yükleme devam eder.
 

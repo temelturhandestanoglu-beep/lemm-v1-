@@ -203,12 +203,13 @@ Düzeltmenin ardışık kareler arasındaki değişimi, içeriğin gittiği yerd
 - **Ton ve renk eşleme** siyah tabanı, gölgeyi, orta tonları, parlakları ve doygunluğu oyuna 2.1.15 korumasından çok daha yakın getiriyor, NR ayrıntısının %98–99'unu bırakıyor ve hareket ederken düzeltmesi neredeyse sabit kalıyor.
 - **Eski ton + renk sadakati** durağan karede biraz daha iyi sayılar verdi. Ama koyu zemin üstündeki küçük parlak ayrıntıyı (HUD yazısı) +1,6 ile +5,9 kod parlatıyor: blok ortalaması uymayınca piksel yakındaki koyu bölgenin düzeltmesini alıyor. Ayrıca hareket ederken 4–8 kat daha çok kayıyor. Bu yüzden menüden kaldırıldı; kayıtlı değeri eşlemeye taşınıyor.
 - **2.1.15 siyah + parlak** yalnız koyu ve parlak düz yüzeylerde çalışıyor, orta tonlara ve renge dokunmuyor ve sisli düz sahnede NR ayrıntısının ~%23–25'ini siliyor. Kaldırıldı; açık olan kayıt %100 eşlemeye taşınıyor.
-- Eski yolların gölgelendirici kodu bir sürüm daha duruyor (karşılaştırma testleri ve hızlı geri dönüş için). Ürün onları artık açmıyor. Eşleme oyunda doğrulanınca silinecek.
+- Önceki profillerin ayrı ton ve renk değerleri, tam aralıklı 10 bit SDR’de uygun bir kare gelirse hâlâ kullanılır. Yeni eşleme yalnız 8 bitte çalışır. [Geçiş ve geri dönüş kuralları](../../../evidence/2.1.16/profil.md).
 
 ### Doğrulama ve sınırlar
 
 - Gölgelendirici DXC ile SPIR-V'ye derlenip yazılımsal Vulkan sürücüsünde (lavapipe, yerel) üç kayan karede `gpu_ref.level_match_sequence` ile karşılaştırıldı: en büyük fark 0,002 kod (643×367, 1919×1081, 2560×1440; %100 ve %60; başlangıç hücreleri NaN ile doluyken bile).
-- `warp216.py` CI'da (renk-sahne, 1440) ürün başlığını D3D12 WARP'ta çalıştırıyor: her piksel referansa 1/255 içinde, ortalama 0,05/255 içinde; eski sahne adımları istendiğinde baytlar değişmiyor; hale ve kapsam değişiminde çıktı sonlu.
+- [warp216.py](warp216.py) CI'da `renk-sahne (1440)` altında ürün başlığını D3D12 WARP'ta çalıştırıyor. %50 ve %100 eşleme ile 643×367 ve 2560×1440'ta dörder kare, 3840×2160'ta ikişer kare CPU referansıyla karşılaştırılır. Her RGB kanalında yerel bir FP16 adımı (küçük kayan nokta toleransıyla) ve en fazla 1/255 fark kabul edilir. Alfa korunmalıdır.
+- İki sekiz karelik dizi, sürekli geçmiş ile 1, 8 ve 9 boş kareyi, sahne kesimini, geçmişin açıkça sıfırlanmasını, zamansal korumayı ve etkin alanın küçülüp büyümesini ayrı sınar. Eski sahne adımlarıyla bayt eşitliği ve hale açıkken sonlu çıktı kontrolleri küçük boyutta ve 1440p'de yapılır.
 - Kapalıyken çıktı ve bütün ara tamponlar önceki koruma sürümleriyle bit bit aynı (mevcut `warp.py`, `guard214.py`, `guard215.py`).
 - **Yapılmadı:** fiziksel GPU ölçümü (tahmin: 1440p'de kare başına 0,1–0,2 ms, ölçülmedi), gerçek NR çıktısıyla karşılaştırma, oyun içi test. NR modeli yapay; gerçek NR'nin dokulu koyu bölgelerde ve hızlı ışık değişiminde nasıl davrandığı bilinmiyor.
 - Bilinen sınırlar: dokulu koyu bölgelerde (düz örnek az) düzeltme zayıf kalır; aynı karoda aynı parlaklıkta farklı renkli iki malzeme renk düzeltmesini paylaşır; ani ışık değişiminde hücreler bir iki kare geriden gelir.
