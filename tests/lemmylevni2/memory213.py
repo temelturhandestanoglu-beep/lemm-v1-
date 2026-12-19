@@ -63,6 +63,9 @@ struct Session {
     uint64_t jobGen=0;
     @grave@
     @buried@
+    // No fixture here retires an eligible float pair. cronos216.py runs the actual cache.
+    void DropAlternate() {}
+    bool SaveAlternate(FrameBuffers&) {assert(false); return false;}
     struct { int device=1; } vk;
     bool deviceLost=false;
     int fail=0;

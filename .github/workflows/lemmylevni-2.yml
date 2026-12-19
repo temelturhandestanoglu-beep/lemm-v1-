@@ -49,6 +49,19 @@ jobs:
           python3 -B tests/lemmylevni2/gputime215.py --ref 5c1e4b990385f1450f6375293057fc6d44e22ce3
           python3 -B tests/lemmylevni2/motion_share215.py
           python3 -B tools/ab215.py --self-test
+      - name: 2.1.16 format reuse, DX9 timings, capture and saved profile round trips
+        run: |
+          set -euo pipefail
+          python3 -B tests/lemmylevni2/cronos216.py
+          python3 -B tests/lemmylevni2/dx9_transfer216.py
+          python3 -B tests/lemmylevni2/capture216.py
+          git submodule update --init --depth=1 external/simpleini
+          old="$RUNNER_TEMP/ini-215"
+          mkdir -p "$old"
+          for f in Config.cpp Config.h; do
+            git show "263491d175b034449427062ef6c476620940c03a:OptiScaler/$f" > "$old/$f"
+          done
+          python3 -B tests/lemmylevni2/profile_rollback216.py --legacy-config "$old"
       - name: 2.1.13 bridge, XeFG, frame intervals, cache, retirement and image history
         run: |
           set -euo pipefail
@@ -110,10 +123,10 @@ jobs:
           f5='^OptiScaler/(legacy_motion/|dlssnr/amd/F5Flow)'
           grep -v '^#' tests/lemmylevni2/fg-korunan.txt | cut -d' ' -f2- > "$RUNNER_TEMP/all.txt"
           grep -Ev "$f5" "$RUNNER_TEMP/all.txt" | grep -Ev '^OptiScaler/framegen/xefg/XeFG_Dx12\.(cpp|h)$' > "$RUNNER_TEMP/fg.txt"
-          # smooth_lock reconstructs all six 2.1.12 sources and checks them against upstream before checking the new hashes.
+          # smooth_lock reverses the two timing edits and reconstructs all six 2.1.12 sources and checks them against upstream before checking the new hashes.
           host='tools/dx9-x86/host.cpp'
           test "$(git rev-parse "$imp:$host")" = 22b422cbe339f647472cf4d7e9f1fa3cbe3d0809
-          test "$(git rev-parse "HEAD:$host")" = 120b461138c4e0448c8cc8143bc84eb220d91389
+          test "$(git rev-parse "HEAD:$host")" = 03227d091e2b9948103492f202da013ce0fc7eba
           grep -vFx -f tests/lemmylevni2/provider-removal.txt "$RUNNER_TEMP/fg.txt" > "$RUNNER_TEMP/upstream-fg.txt"
           for file in tools/dx9-x86/proxy.cpp tools/dx9-x86/proxy_dxgi.cpp OptiScaler/framegen/IFGFeature_Dx12.cpp; do
             test "$(git rev-parse "$imp:$file")" = "$(git rev-parse "c3ce96281a32bd9a9a12a50fd21bb0c6003599fb:$file")"
@@ -331,6 +344,11 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\sr_retirement_warp.cpp
           /Fe:"%TEMP%\retire-warp.exe" /link d3d12.lib dxgi.lib
           && "%TEMP%\retire-warp.exe" ${{ contains(github.event.head_commit.message, '[warp-long]') && '--long' || '' }}
+      - name: 2.1.16 single-frame comparison, 643x367 and 3840x2160 (WARP)
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\capture216_warp.cpp
+          /Fe:"%RUNNER_TEMP%\capture216.exe" && "%RUNNER_TEMP%\capture216.exe"
       - name: 2.1.14 densify tum hareketi yaziyor, birlestirme kopyayla ayni (WARP)
         shell: cmd
         run: >-
@@ -452,7 +470,7 @@ jobs:
           python -X utf8 -I -B tests/lemmylevni2/halo213.py
           python -X utf8 -I -B arastirma/renk/sahne/sdr10_213.py
       # 2.1.16: the tone and colour match (GoruntuKoruma flag 2048) against its CPU reference on WARP, frame by frame.
-      - name: 2.1.16 ton ve renk esleme, WARP ile islemci referansi ayni
+      - name: 2.1.16 ton ve renk esleme, gecisler ve 4K, WARP ile islemci karsilastirmasi
         if: matrix.height == 1440
         shell: bash
         env:

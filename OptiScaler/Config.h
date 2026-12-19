@@ -369,6 +369,10 @@ class Config
     // adaptive black and highlights (Config.cpp turns their saved values into it once). HUD guard 0..1 puts the
     // game's HUD pixels back; Dither stops 8-bit banding.
     CustomOptional<float> LemmyLevelMatch { 0.0f };
+    // Retain independent 2.1.15 strengths solely for the RGB10 SDR fallback. No legacy control is added to the menu.
+    CustomOptional<float> LemmyToneFidelity { 0.0f };
+    CustomOptional<float> LemmyColourFidelity { 0.0f };
+    bool LemmyHasPriorMatch = false;
     CustomOptional<float> LemmyHudGuard { 0.0f };
     CustomOptional<bool> LemmyGuardTemporal { false };
     CustomOptional<bool> LemmyGuardHalo { false };

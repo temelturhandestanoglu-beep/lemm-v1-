@@ -3,11 +3,12 @@
 tests/goruntu_koruma_warp.cpp runs GoruntuKoruma.h (the product header) frame by frame on synthetic moving scenes
 with an NR-like answer (crushed black floor, darker mid tones and highlights, faded colour, sharpened detail):
 
-- strength 100 % and 50 %, an even and an odd size, four panning frames each (the first starts the cells): every
+- strength 100 % and 50 %, four panning frames at 643x367 and 1440p, two at native 3840x2160: every
   output channel within one FP16 step of gpu_ref.level_match_sequence (the guard writes FP16; WARP's conversion
   truncates, so up to one step is expected, ~0.12/255 near white) and never more than 1/255;
 - the match asked for together with both retired scene steps gives the same bytes as the match alone;
-- with the halo step, and through the harness's extent change, invalidation and idle frames: finite, alpha kept.
+- match-only interruptions of 1, 8 and 9 frames, a cut and invalidation must restart from current statistics;
+- eight phases with temporal protection, idle, invalidation and a smaller active extent; finite RGBA, alpha kept.
 
 The time printed is WARP's (software on the CPU), not a GPU measurement.
 
@@ -79,10 +80,10 @@ def nr_like(src):
     return out.astype(np.float32)
 
 
-def sequence(h, w, seed):
-    big = canvas(h + STEP[0] * FRAMES + 8, w + STEP[1] * FRAMES + 8, seed)
+def sequence(h, w, seed, count=FRAMES):
+    big = canvas(h + STEP[0] * count + 8, w + STEP[1] * count + 8, seed)
     pairs = []
-    for t in range(FRAMES):
+    for t in range(count):
         src = big[4 + STEP[0] * t:4 + STEP[0] * t + h, 4 + STEP[1] * t:4 + STEP[1] * t + w]
         f8 = np.rint(src * 255).astype(np.uint8)
         a8 = np.rint(nr_like(f8.astype(np.float32) / 255) * 255).astype(np.uint8)
@@ -90,53 +91,115 @@ def sequence(h, w, seed):
     return pairs
 
 
-def run(exe, tmp, w, h, mode, strength):
-    for k in range(FRAMES):
+def write_inputs(tmp, pairs):
+    h, w = pairs[0][0].shape[:2]
+    alpha = np.arange(h, dtype=np.uint8)[:, None] + np.arange(w, dtype=np.uint8)
+    for k, (f8, a8) in enumerate(pairs):
+        for name, img in (('giris', f8), ('nr', a8)):
+            np.dstack([img, alpha]).tofile(tmp / f'{name}-{k:03d}.rgba')
+
+
+def run(exe, tmp, w, h, mode, strength, count):
+    for k in range(count):
         (tmp / f'cikis-{k:03d}.f16').unlink(missing_ok=True)
-    subprocess.run([str(exe), str(tmp), str(w), str(h), str(FRAMES), '0', '0', '0', '0', str(mode), str(strength)],
-                   cwd=tmp, check=True, timeout=900, stdout=subprocess.DEVNULL)
-    return [np.fromfile(tmp / f'cikis-{k:03d}.f16', '<f2').reshape(h, w, 4).astype(np.float32) for k in range(FRAMES)]
+    p = subprocess.run([str(exe), str(tmp), str(w), str(h), str(count), '0', '0', '0', '0', str(mode), str(strength)],
+                       cwd=tmp, check=True, timeout=900, stdout=subprocess.PIPE)
+    events = [line for line in p.stdout.decode('ascii', 'replace').splitlines() if line.startswith('match-')]
+    if mode & 131072:
+        assert events == [f'match-gap {i} {gap}' for i, gap in enumerate((0, 0, 1, 0, 0, 8, 9, 0))], events
+    if mode & 32:
+        assert events == [f'match-extent {i} {w-5 if i == 6 else w} {h-3 if i == 6 else h}' for i in range(8)], events
+    # The copy at phase 6 writes only the active rectangle. Never check stale padding as if it were an output pixel.
+    results = []
+    for k in range(count):
+        o = np.fromfile(tmp / f'cikis-{k:03d}.f16', '<f2').reshape(h, w, 4)
+        if mode & 32 and k == 6:
+            o = o[:-3, :-5]
+        assert np.isfinite(o).all()
+        alpha = np.arange(o.shape[0], dtype=np.uint8)[:, None] + np.arange(o.shape[1], dtype=np.uint8)
+        assert np.array_equal(np.rint(o[..., 3].astype(np.float32) * 255), alpha), (w, h, k)
+        results.append(o)
+    return results
+
+
+def stripes(f, a, cells, strength):
+    # Keep only a strip's worth of per-pixel trilinear indices and temporaries. The global grid was built
+    # once for the full frame. A tile of overlap on either side preserves the original sampling coordinates.
+    tile = gpu_ref.TILE
+    for y in range(0, len(f), 8 * tile):
+        end = min(y + 8 * tile, len(f))
+        lo, hi = max(0, y - tile), min(len(f), end + tile)
+        part = gpu_ref.apply(f[lo:hi], a[lo:hi], cells[lo // tile:(hi + tile - 1) // tile], strength)
+        yield slice(y, end), part[y-lo:end-lo]
+
+
+def compare(pair, output, strength, k, previous):
+    h, w = output.shape[:2]
+    f, a = (x[:h, :w].astype(np.float32) / 255 for x in pair)
+    cells = gpu_ref.cells(gpu_ref.grid(f, a), previous)
+    peak, total, worst, movement = 0., 0., 0., 0.
+    for region, ref in stripes(f, a, cells, strength):
+        d = np.abs(output[region, :, :3].astype(np.float32) - ref)
+        # One FP16 step at the reference's magnitude (normal range; 2^-24 below it), plus float slack.
+        mag = np.maximum(np.abs(ref), 2.0 ** -14)
+        step = 2.0 ** (np.floor(np.log2(mag)) - 10)
+        steps = d / (step * 1.01 + 1e-5)
+        assert steps.max() <= 1 and d.max() * 255 <= 1.0, (w, h, strength, k, region, steps.max(), d.max())
+        peak, worst = max(peak, d.max()), max(worst, steps.max())
+        total += d.sum(dtype=np.float64)
+        movement += np.abs(ref - a[region]).sum(dtype=np.float64)
+    moved = movement * 255 / (h * w * 3)
+    print(f'MATCH {w}x{h} strength {strength:.2f} frame {k}: max {peak * 255:.4f} mean '
+          f'{total * 255 / (h * w * 3):.5f} codes, at most {worst:.3f} FP16 steps; '
+          f'the match moved NR by {moved:.3f} codes on average', flush=True)
+    assert moved > .5 * strength, moved
+    return cells
+
+
+def transitions(exe, tmp, pairs):
+    # Opposite NR shifts on adjacent frames expose stale statistics after a reset. Continuous frames
+    # must still blend their statistics. Input is the same allocation throughout, even during a resize.
+    seq = [(f, np.clip(a.astype(np.int16) + (12 if i % 2 else 0), 0, 255).astype(np.uint8))
+           for i, (f, a) in enumerate(pairs * 2)]
+    h, w = seq[0][0].shape[:2]
+    write_inputs(tmp, seq)
+    previous = None
+    for k, out in enumerate(run(exe, tmp, w, h, 131072 | 16, 1., len(seq))):
+        # 2/5/6: 1/8/9 frames with all guards off. 3: scene cut. 7: explicit Invalidate().
+        previous = compare(seq[k], out, 1., k, previous if k in (1, 4) else None)
+    for k, out in enumerate(run(exe, tmp, w, h, 32 | 2, 1., len(seq))):
+        # First frame, invalidations, idle, resize and return from nine idle calls all discard
+        # temporal history. Phase 5 turns temporal off but keeps the preceding frame's match cells.
+        if k != 1:
+            previous = compare(seq[k], out, 1., k, previous if k == 5 else None)
+    print('PASS: uninterrupted history, match off for 1/8/9 frames, cut, invalidation, temporal, resize and return')
+
+
+def exercise(exe, tmp, w, h, seed, count):
+    pairs = sequence(h, w, seed, count)
+    write_inputs(tmp, pairs)
+    for strength in (1.0, .5):
+        outputs = run(exe, tmp, w, h, 0, strength, count)
+        previous = None
+        for k, out in enumerate(outputs):
+            previous = compare(pairs[k], out, strength, k, previous)
+        if strength == 1.0:
+            alone = outputs
+    if h < 2160:
+        replaced = run(exe, tmp, w, h, 65536, 1.0, count)
+        assert all(a.tobytes() == b.tobytes() for a, b in zip(alone, replaced, strict=True))
+        run(exe, tmp, w, h, 8, 1.0, count)
+        print(f'PASS {w}x{h}: retired scene steps have no effect; finite halo output, alpha kept', flush=True)
+    if w == 643:
+        transitions(exe, tmp, pairs)
 
 
 def main():
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
         exe = compile_harness(tmp)
-        for (w, h), seed in (((643, 367), 5), ((2560, 1440), 7)):
-            pairs = sequence(h, w, seed)
-            for k, (f8, a8) in enumerate(pairs):
-                alpha = ((np.arange(h)[:, None] + np.arange(w)[None, :]) % 256).astype(np.uint8)
-                for name, img in (('giris', f8), ('nr', a8)):
-                    rgba = np.dstack([img, alpha])
-                    rgba.tofile(tmp / f'{name}-{k:03d}.rgba')
-            frames = [(f.astype(np.float32) / 255, a.astype(np.float32) / 255) for f, a in pairs]
-            for strength in (1.0, .5):
-                out = run(exe, tmp, w, h, 0, strength)
-                ref = gpu_ref.level_match_sequence(frames, round(strength * 1024) / 1024)
-                for k in range(FRAMES):
-                    assert np.isfinite(out[k]).all()
-                    alpha = ((np.arange(h)[:, None] + np.arange(w)[None, :]) % 256)
-                    assert np.array_equal(np.rint(out[k][..., 3] * 255).astype(int), alpha), (w, h, k)
-                    d = np.abs(out[k][..., :3] - ref[k])
-                    # One FP16 step at the reference's magnitude (normal range; 2^-24 below it), plus float slack.
-                    mag = np.maximum(np.abs(ref[k]), 2.0 ** -14)
-                    step = 2.0 ** (np.floor(np.log2(mag)) - 10)
-                    steps = d / (step * 1.01 + 1e-5)
-                    moved = np.abs(ref[k] - frames[k][1]).mean() * 255
-                    print(f'MATCH {w}x{h} strength {strength:.2f} frame {k}: max {d.max() * 255:.4f} mean '
-                          f'{d.mean() * 255:.5f} codes, at most {steps.max():.3f} FP16 steps; the match moved NR by '
-                          f'{moved:.3f} codes on average', flush=True)
-                    assert steps.max() <= 1 and d.max() * 255 <= 1.0, (w, h, strength, k, steps.max(), d.max())
-                    assert moved > (.5 if strength == 1.0 else .25), moved
-                if strength == 1.0:
-                    alone = [o.tobytes() for o in out]
-            replaced = run(exe, tmp, w, h, 65536, 1.0)
-            assert [o.tobytes() for o in replaced] == alone, 'the retired scene steps changed the match output'
-            print(f'PASS {w}x{h}: the match replaces adaptive black and highlights (same bytes)', flush=True)
-            for mode in (8, 32 | 2):
-                for o in run(exe, tmp, w, h, mode, 1.0):
-                    assert np.isfinite(o).all()
-            print(f'PASS {w}x{h}: with halo, and through extent changes, invalidation and idle frames', flush=True)
+        for w, h, seed, count in ((643, 367, 5, FRAMES), (2560, 1440, 7, FRAMES), (3840, 2160, 9, 2)):
+            exercise(exe, tmp, w, h, seed, count)
     print('PASS 2.1.16 tone and colour match: WARP equals the CPU reference')
 
 

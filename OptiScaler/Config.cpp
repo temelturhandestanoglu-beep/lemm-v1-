@@ -628,23 +628,19 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiStabilizerThreshold.set_from_config(readFloat("DlssNr", "MochizukiStabilizerThreshold"));
             NrFoveation.set_from_config(readInt("DlssNr", "Foveation"));
             // 2.1.16: one tone and colour control in place of tone and colour fidelity, adaptive black and highlights.
-            // A saved choice of it wins; otherwise the retired keys turn into it once (Save deletes them): either scene
-            // switch on is the full match, a fidelity slider keeps its value. As before, an explicit adaptive black
-            // setting overrides the older LemmyGuardShadow.
+            // Keep prior choices for rollback and the RGB10 SDR fallback. An explicit match (including zero) wins.
             auto levelMatch = readFloat("DlssNr", "LemmyLevelMatch");
-            if (!levelMatch.has_value())
-            {
-                auto adaptiveBlack = readBool("DlssNr", "LemmyAdaptiveBlack");
-                if (!adaptiveBlack.has_value())
-                    adaptiveBlack = readBool("DlssNr", "LemmyGuardShadow");
-                float retired = adaptiveBlack.value_or(false) || readBool("DlssNr", "LemmyLightColour").value_or(false)
-                                    ? 1.f
-                                    : 0.f;
-                retired = std::max({ retired, readFloat("DlssNr", "LemmyToneFidelity").value_or(0.f),
-                                     readFloat("DlssNr", "LemmyColourFidelity").value_or(0.f) });
-                if (retired > 0.f)
-                    levelMatch = std::min(retired, 1.f);
-            }
+            auto adaptiveBlack = readBool("DlssNr", "LemmyAdaptiveBlack");
+            if (!adaptiveBlack.has_value())
+                adaptiveBlack = readBool("DlssNr", "LemmyGuardShadow");
+            LemmyToneFidelity.set_from_config(readFloat("DlssNr", "LemmyToneFidelity"));
+            LemmyColourFidelity.set_from_config(readFloat("DlssNr", "LemmyColourFidelity"));
+            const bool scene = adaptiveBlack.value_or(false) || readBool("DlssNr", "LemmyLightColour").value_or(false);
+            const float prior = std::max({ scene ? 1.f : 0.f, LemmyToneFidelity.value_or_default(),
+                                           LemmyColourFidelity.value_or_default() });
+            LemmyHasPriorMatch = prior > 0.f;
+            if (!levelMatch.has_value() && LemmyHasPriorMatch)
+                levelMatch = std::min(prior, 1.f);
             LemmyLevelMatch.set_from_config(levelMatch);
             LemmyHudGuard.set_from_config(readFloat("DlssNr", "LemmyHudGuard"));
             LemmyGuardTemporal.set_from_config(readBool("DlssNr", "LemmyGuardTemporal"));
@@ -1988,15 +1984,13 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",
                      GetFloatValue(Instance()->MochizukiStabilizerThreshold.value_for_config()).c_str());
         ini.SetValue("DlssNr", "Foveation", GetIntValue(Instance()->NrFoveation.value_as_chosen()).c_str());
-        // 2.1.16: the retired tone and colour keys became LemmyLevelMatch when the INI was read.
-        ini.Delete("DlssNr", "LemmyGuardShadow");
+        // Leave the 2.1.15 keys intact. Reset clears the optional, so save zero for a migrated profile or the
+        // previous values would be imported again on the next launch. An untouched new profile stays on auto.
         ini.Delete("DlssNr", "LemmyGuardFine");
-        ini.Delete("DlssNr", "LemmyToneFidelity");
-        ini.Delete("DlssNr", "LemmyColourFidelity");
-        ini.Delete("DlssNr", "LemmyAdaptiveBlack");
-        ini.Delete("DlssNr", "LemmyLightColour");
-        ini.SetValue("DlssNr", "LemmyLevelMatch",
-                     GetFloatValue(Instance()->LemmyLevelMatch.value_as_chosen()).c_str());
+        auto savedMatch = Instance()->LemmyLevelMatch.value_as_chosen();
+        if (!savedMatch.has_value() && Instance()->LemmyHasPriorMatch)
+            savedMatch = 0.f;
+        ini.SetValue("DlssNr", "LemmyLevelMatch", GetFloatValue(savedMatch).c_str());
         ini.SetValue("DlssNr", "LemmyHudGuard", GetFloatValue(Instance()->LemmyHudGuard.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardTemporal",
                      GetBoolValue(Instance()->LemmyGuardTemporal.value_for_config()).c_str());

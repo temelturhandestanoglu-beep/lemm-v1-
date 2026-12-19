@@ -18,7 +18,7 @@ BOTH = BLACK | LIGHT
 
 def gate():
     # Compile the product colour-space predicate, setting assignments and ScenePath.
-    # Inputs stand in for a terminal legacy game with no upscaler and no frame reuse.
+    # Terminal Present with no upscaler. Vary Frame Reuse, requested corrections and SDR depth.
     present = (AMD / 'PresentExperimental.h').read_text(encoding='utf-8-sig')
     guard = (AMD / 'GoruntuKoruma.h').read_text(encoding='utf-8-sig')
     assert 'if (!SdrBackBuffer(desc.Format))' in present
@@ -35,6 +35,7 @@ def gate():
 #include "SceneSdr.h"
 #include <algorithm>
 #include <cassert>
+#include <cstdio>
 namespace DlssNr { namespace Backend {
 enum class MochizukiPlace { Legacy, Present };
 MochizukiPlace MochizukiPlacementNow() { return MochizukiPlace::Legacy; }
@@ -48,12 +49,13 @@ struct State {
 bool IsTarget() { return true; }
 template<class T> struct Value { T v{}; T value_or_default() const { return v; } };
 struct Config {
-    Value<float> LemmyLevelMatch, LemmyHudGuard;
+    Value<float> LemmyLevelMatch, LemmyHudGuard, LemmyToneFidelity, LemmyColourFidelity;
     Value<bool> LemmyDither, LemmyGuardTemporal, LemmyGuardHalo, MochizukiFrameReuse;
     Value<unsigned> MochizukiRenoSourceEncoding, MochizukiFrameReuseMode, MochizukiRenoPassesMode, MochizukiRenoFastMethod;
 };
 """ + predicate + '\n' + fields + r"""
-template<class T> bool Select(T& guard, DXGI_FORMAT format, int space, bool temporal, int mode) {
+template<class T> bool Select(T& guard, DXGI_FORMAT format, int space, bool temporal, int mode,
+                              const Config* profile = nullptr, bool* warning = nullptr) {
     State::Instance().outputColorSpace.dxgiColorSpace = space;
     if (!SdrBackBuffer(format)) return false;
     const bool mochizuki = true;
@@ -62,9 +64,13 @@ template<class T> bool Select(T& guard, DXGI_FORMAT format, int space, bool temp
     // 2.1.16: the scene request bits now ask for the tone and colour match that replaced both scene options.
     cfg.LemmyDither.v = guard.dither;
     cfg.LemmyGuardTemporal.v = temporal;
-    cfg.LemmyLevelMatch.v = (mode & 1536) ? .75f : 0.f;
+    cfg.LemmyToneFidelity.v = guard.tone;
+    cfg.LemmyColourFidelity.v = guard.colour;
+    cfg.LemmyLevelMatch.v = (mode & 1536) ? .75f : std::max(guard.tone,guard.colour);
+    if (profile) cfg = *profile;
+    guard = {};  // Product starts with an empty Settings for each frame.
 """ + settings + r"""
-    (void)guardDelayed;  // 2.1.16: read after the block, by the delayed-frame notice
+    if (warning) *warning = guardDelayed;
     return true;
 }
 void Test() {
@@ -75,15 +81,45 @@ void Test() {
             bool eligible = f != DXGI_FORMAT_R10G10B10A2_UNORM;
             assert(Select(s,f,DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,t!=0,m));
             assert(!s.adaptiveBlack && !s.lightColour);
-            assert(s.levelMatch == ((eligible && (m & 1536)) ? .75f : 0.f));
+            const float requested = (m & 1536) ? .75f : .25f * tone;
+            assert(s.levelMatch == (eligible ? requested : 0.f));
             assert(s.temporal == (eligible && t));
-            assert(s.tone == .25f * tone);
+            assert(s.tone == (eligible ? 0.f : .25f * tone));
             if (!eligible) {
                 assert(!Select(s,f,DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020,t!=0,m));
                 assert(!Select(s,f,DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P709,t!=0,m));
             }
         }
     }
+    // A halo-only request used to be erased before its warning was computed.
+    // Explicit 0 also disables migrated RGB10 values. Interleaved bypasses reuse.
+    for (auto f : { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM })
+    for (int mask = 0; mask < 32; ++mask)
+    for (unsigned mode : { 0u, 1u, 2u, 3u, 99u })
+    for (bool interleaved : {false, true}) {
+        Config c;
+        c.MochizukiFrameReuse.v = (mask & 1) != 0;
+        c.MochizukiFrameReuseMode.v = mode;
+        c.MochizukiRenoPassesMode.v = interleaved ? 1u : 0u;
+        c.MochizukiRenoFastMethod.v = interleaved ? 4u : 0u;
+        c.LemmyGuardHalo.v = (mask & 2) != 0;
+        c.LemmyLevelMatch.v = (mask & 4) ? .75f : 0.f;
+        c.LemmyToneFidelity.v = (mask & 8) ? .35f : 0.f;
+        c.LemmyColourFidelity.v = (mask & 16) ? .25f : 0.f;
+        const bool ten = f == DXGI_FORMAT_R10G10B10A2_UNORM;
+        const bool delayed = (mask & 1) && !interleaved && mode != 1 && mode != 2;
+        const bool requested = (mask & 2) || ((mask & 4) && (!ten || (mask & 24)));
+        bool warning = !(delayed && requested);
+        Settings s;
+        assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning));
+        assert(warning == (delayed && requested));
+        assert(s.halo == (!delayed && c.LemmyGuardHalo.v));
+        assert(s.levelMatch == (!delayed && !ten ? c.LemmyLevelMatch.v : 0.f));
+        const bool compat = !delayed && ten && (mask & 4);
+        assert(s.tone == (compat ? c.LemmyToneFidelity.v : 0.f));
+        assert(s.colour == (compat ? c.LemmyColourFidelity.v : 0.f));
+    }
+    std::puts("PASS: 960 SDR / Frame Reuse selection and delayed-warning cases");
 }
 }
 """

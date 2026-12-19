@@ -114,8 +114,8 @@ e7b6b69c89042e66ce311318d5006cf159f803b1 OptiScaler/low_latency/low_latency_tech
 a1b614aa2c014abffc4617d443eaf8ef3c4fd98d tools/dx9-x86/exports_dxgi.def
 ab1afc3f212d3429035865beee77e321cb6212f0 tools/dx9-x86/exports_opengl32.def
 266554b3781d586546fbd1b8a3988f692166a86c tools/dx9-x86/exports_opengl32.inc
-120b461138c4e0448c8cc8143bc84eb220d91389 tools/dx9-x86/host.cpp
-3815fa47c2aa60319f78dc879fd0d8c72b2cbbd9 tools/dx9-x86/proxy.cpp
+03227d091e2b9948103492f202da013ce0fc7eba tools/dx9-x86/host.cpp
+5ea46adbd339c09ea1aaa7c09d1c5dbfaa3b5047 tools/dx9-x86/proxy.cpp
 9419d9b80057ee7c91d28cdcab0dfff6ebf7fa52 tools/dx9-x86/proxy_dxgi.cpp
 78d518b4dd45a0587e5ec44a3760302dd16071dd tools/dx9-x86/proxy_gl.cpp
 25926c4515345088d7bd23cf8c7d3a850470634e OptiScaler/dlssnr/amd/F5Flow.cpp

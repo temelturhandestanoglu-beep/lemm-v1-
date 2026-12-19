@@ -1220,6 +1220,8 @@ class GoruntuKoruma
     void Idle()
     {
         hudHistory = false;
+        // A short interruption keeps the allocation, never the previous frame's colour statistics.
+        matchFresh = true;
         if (output && ++idle > kSets)
             ReleaseTextures();
     }

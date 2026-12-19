@@ -17,6 +17,7 @@
 #include <string>
 #include "dx9_wire.h"
 #include "GpuCopy213.h"
+#include "Transfer216.h"
 
 using Microsoft::WRL::ComPtr;
 using namespace dx9wire;
@@ -93,6 +94,8 @@ struct Host
     Build build {};
     bool built = false;
     uint64_t presented = 0;
+    DWORD dx9Game = 0;
+    transfer216::Timing transfer;
 
     void Release()
     {
@@ -281,7 +284,11 @@ struct Host
             if (shared)
                 context->CopyResource(back.Get(), shared.Get());
             else
+            {
+                const auto begin = transfer.Stamp();
                 context->UpdateSubresource(back.Get(), 0, nullptr, view, build.pitch, 0);
+                transfer.Submit(begin, transfer.Stamp());
+            }
             context->End(copied.Get());
         }
         const HRESULT hr =
@@ -336,6 +343,8 @@ struct Host
                 break;
             case Kind::Build:
                 build.generation = body.build.generation;
+                if (dx9Game && body.build.transport == Transport::SharedMemory)
+                    transfer.Start(folder.c_str(), dx9Game, true, body.build.width, body.build.height);
                 ok = Reply(Kind::Build, Build(body.build));
                 break;
             case Kind::Frame:
@@ -366,6 +375,9 @@ int wmain(int argc, wchar_t** argv)
         return 64;
     const DWORD gamePid = static_cast<DWORD>(_wtoi(argv[2]));
     Host host;
+    constexpr wchar_t dx9Prefix[] = L"\\\\.\\pipe\\opti-dx9-x86-";
+    if (std::wcsncmp(argv[1], dx9Prefix, ARRAYSIZE(dx9Prefix) - 1) == 0)
+        host.dx9Game = gamePid;
     host.game.reset(OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, gamePid));
     // The last session's OptiScaler.log is kept beside the new one, so a host that failed can be read
     // after the next has started.

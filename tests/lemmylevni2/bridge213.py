@@ -21,7 +21,10 @@ def section(src, a, b):
 def methods(src):
     dx9, dxgi, host = (src[p] for p in PINS)
     nine = section(dx9, '        bool Wait9(', '        // source and dest')
-    row9 = section(dx9, '            const UINT row = width * 4;', '            readback->UnlockRect();')
+    # 2.1.16 measures the end of the packed copy before UnlockRect. Its timer is tested in dx9_transfer216.py.
+    end_copy = '            const auto copied = transfer.Stamp();'
+    row9 = section(dx9, '            const UINT row = width * 4;',
+                   end_copy if end_copy in dx9 else '            readback->UnlockRect();')
     drop = section(dx9, '        void Release()', '        bool Made()')
     store = section(dxgi, '        void Store(', '        // DXGI presents')
     eleven = section(dxgi, '                    context->End(done11.Get());', '\n                }')

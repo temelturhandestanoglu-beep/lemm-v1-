@@ -1,0 +1,29 @@
+# Cronos ve aynı boyutta değişen DXGI 10 / 26 renk tamponları
+
+[2.1.15 oyun raporu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.1.15/oyun-analizi/README.md) yaklaşık on dakikada 29 biçim değişimi ve 61 yavaş NR kayıt çağrısı bildiriyor. Kayıtta ölçülen 6–8,5 ms tahsis maliyetinin ne kadarının giderildiğini henüz bilmiyoruz.
+
+## Uygulama
+
+[MochizukiNrRuntime.cpp](../../OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp) aynı doğrusal RGBA16F ağını kullanan R16G16B16A16_FLOAT ile R11G11B10_FLOAT arasında geçişte, önceki biçimin tamamlanmış tamponlarını tek bir yedek sette tutabiliyor. İlk geçişte diğer biçimin seti normal yoldan oluşturuluyor. Sonraki geçişler yalnız eşleşen ve kullanılmayan bir set varsa bu tahsisten kurtuluyor.
+
+- [MochizukiBackend.cpp](../../OptiScaler/dlssnr/backend/MochizukiBackend.cpp) RenoDX'i seçiyor. Bu yolda NR'ye derinlik kopyalanmıyor. FSR'a sunulan kendi derinlik girdisi korunuyor. Otomatik dinamik çözünürlükte hem tam giriş hem aynı kapasitedeki alt dikdörtgen destekleniyor. Hareket, boyut, kapasite, ek geçiş veya sonuç dokusu tanımı uyuşmazsa yedek set kullanılmıyor.
+- Tek üretici kuyruğu, gönderilmiş ve doğru nesil için emekliye ayrılmış iş gerekiyor. İptal edilen, gönderimi belirsiz ve sahipsiz listeye ait kaynaklar kapsam dışında kalıyor. Set ancak sonraki D3D12 üretici sinyali ve Vulkan bitiş değeri birlikte doğrulanınca saklanıyor. Erken geri dönüşte bekleme eklenmiyor. Normal tahsis ve mevcut güvenlik kontrolleri çalışıyor.
+- Yeni kare kendi renk ve hareketini yüklüyor. Vulkan yüklemesi görüntüyü UNDEFINED durumundan başlatıyor. D3D12 sonuç dokusu kopyadan sonra NON_PIXEL_SHADER_RESOURCE, çıkış tamponu COMMON durumuna dönüyor. FFX ve FSR31 ikame dokusuna oyunun kendi renk geçişini uygulamıyor. Ağ geçmişi ve hazır kareler yedek sete taşınmıyor.
+- Ek setteki tahmini bellek sınırı 200 MiB. 2560×1440 iç çözünürlük ve DXGI 26 için 196,875 MiB gerekiyor. Doğrudan 3840×2160 giriş bu sınırı aşıyor. Ölçülemeyen ya da sıfır kullanımda ve normal %90 bütçe sınırına 512 MiB'den az kaldığında set tutulmuyor. Kullanılmadan 60 saniye dolduğunda ilk uygun karede, ağ değişiminde, tam boşaltmada veya bellek baskısında bırakılıyor. Bütçe saklarken, geri alırken ve yedek beklerken saniyede bir denetleniyor.
+- Günlükte `float buffer reuse` satırı toplam isabet sayısını ilk dört kullanımda ve sonrasında ikinin kuvvetlerinde bildiriyor. Uygulama yeni GPU kuyruğu veya bekleme eklemiyor. Gecikme, VSync, FPS ve kare çarpanı ayarlarına dokunmuyor.
+
+## Doğrulama
+
+Linux'ta `python3 -B tests/lemmylevni2/cronos216.py` ile üretim kodundaki geometri, emeklilik, iki tamamlanma denetimi, bellek tahmini ve set devri çalıştırıldı. D3D12 ve Vulkan sürücüleri yerine sayaçlı nesneler ile denetimli sinyaller kullanıldı. 29 geçişlik senaryo 20 saniye aralıklı sentetik bir dizidir. Gerçek oturumun ham kareleri veya zaman çizelgesi depoda yok.
+
+| Senaryo | Oluşturulan set | Yeniden kullanım |
+|---|---:|---:|
+| 1708×960, 29 değişim, bütçe bilinmiyor | 30 | 0 |
+| 1708×960, 29 değişim, yeterli bütçe | 2 | 28 |
+| 2560×1440 tam giriş, otomatik çözünürlük, 29 değişim | 2 | 28 |
+| 2560×1440 içindeki 1708×960 alan, otomatik çözünürlük, 29 değişim | 2 | 28 |
+| 1708×960, 100.000 değişim, zamanında tamamlanma | 2 | 99.999 |
+
+1708×960 için yedek set tahmini biçime göre 79,27 veya 87,57 MiB. Sürücüde ölçülen kullanım farklı olabilir. Testler gecikmiş veya geçersiz sinyal, cihaz kaybı, iki kuyruk, iptal, zaman aşımı, düşük bellek, eşleşmeyen doku, kapanış ve tam 4K girdide kapsam dışına çıkmayı da kontrol ediyor. Ek olarak `memory213.py`, `vram212.py`, `foveation210.py` ve `model211.py` geçti. Yerel ortamda LeakSanitizer çalışmadığından yalnız yerel denemede `ASAN_OPTIONS=detect_leaks=0` kullanıldı. Yeni testte her kaynağın referans sayısı ayrıca denetlendi.
+
+Fiziksel ekran kartında yeni sürümle Cronos çalıştırılmadı. Bu sayılar oyun içi isabet oranını, takılma sayısını, FPS'yi veya gecikmeyi göstermiyor. Değişimler 60 saniyeden uzun aralıklarla gerçekleşirse, ek kuyruk kullanılırsa ya da biçimle birlikte diğer özellikler de değişirse gerçek kazanç düşer.

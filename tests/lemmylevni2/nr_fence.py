@@ -72,6 +72,8 @@ struct Context {
     Resource f5, flowInput, flowSparse, flowScd, flowHeld, flowScdReadback, input, output, motion, depth, retired[2];
     void OptiFfxOpticalflowContextDestroy(int*) {}
     Context* fence = this;
+    struct { void Removed() {} } comparison;
+    void CollectComparison() { assert(completed != UINT64_MAX && completed >= serial); }
     uint64_t GetCompletedValue() { return completed; }
     HANDLE CreateEventW(void*, unsigned, unsigned, void*) {
         if (noEvent) return nullptr;

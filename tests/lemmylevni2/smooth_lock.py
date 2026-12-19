@@ -68,13 +68,34 @@ EDITS_213 = {
 ADDED_213 = {'tools/dx9-x86/GpuCopy213.h': '4450375cd00b9c6a70e2cecdc04299e1152b3ebb', 'OptiScaler/dlssnr/FrameEvents213.h': 'dcfc32c9c9141e4695724e63b39c33961c5f725c'}
 APPROVED.update({name: spec[1] for name, spec in EDITS_213.items()})
 
+# 2.1.16: passive DX9 transfer timing only. Undo the reviewed insertions first,
+# then verify the entire 2.1.13 blob before the original 2.1.12 reconstruction.
+EDITS_216 = {
+    "tools/dx9-x86/host.cpp": (
+        "03227d091e2b9948103492f202da013ce0fc7eba",
+        [(19, 19, 19, 20), (95, 95, 96, 98), (283, 283, 286, 288), (284, 284, 289, 291),
+         (338, 338, 345, 347), (368, 368, 377, 380)]),
+    "tools/dx9-x86/proxy.cpp": (
+        "5ea46adbd339c09ea1aaa7c09d1c5dbfaa3b5047",
+        [(17, 17, 17, 18), (128, 128, 129, 130), (171, 171, 173, 174), (218, 220, 221, 223),
+         (221, 221, 224, 228), (223, 223, 230, 231), (224, 224, 232, 233)]),
+}
+APPROVED.update({name: spec[0] for name, spec in EDITS_216.items()})
+ADDED_216 = {"tools/dx9-x86/Transfer216.h": "4a7e00318a95aedf8ac95c4a778983e203f90439"}
+
 
 def restore_212(path):
     old, new, spans = EDITS_213[path]
-    if git("hash-object", "--", path) != [new]:
-        raise SystemExit("Unreviewed 2.1.13 blob " + path)
+    if git("hash-object", "--", path) != [APPROVED[path]]:
+        raise SystemExit("Unreviewed source blob " + path)
     prior = subprocess.check_output(["git", "cat-file", "blob", old]).splitlines(True)
     actual = Path(path).read_bytes().replace(b"\r\n", b"\n").splitlines(True)
+    if path in EDITS_216:
+        before = subprocess.check_output(["git", "cat-file", "blob", new]).splitlines(True)
+        for a, b, c, d in reversed(EDITS_216[path][1]):
+            actual[c:d] = before[a:b]
+        if actual != before:
+            raise SystemExit("Unexpected edit outside reviewed 2.1.16 timing spans " + path)
     for a, b, c, d in reversed(spans):
         actual[c:d] = prior[a:b]
     if actual != prior:
@@ -92,7 +113,7 @@ def rows(lines):
 
 def check():
     recovered = {p: restore_212(p) for p in EDITS_213}
-    for p, blob in ADDED_213.items():
+    for p, blob in {**ADDED_213, **ADDED_216}.items():
         if git("hash-object", "--", p) != [blob]:
             raise SystemExit("Changed helper " + p)
     for p in ["OptiScaler/framegen/IFGFeature_Dx12.cpp", "tools/dx9-x86/proxy.cpp", "tools/dx9-x86/proxy_dxgi.cpp"]:
@@ -151,7 +172,7 @@ def check():
     changed = git("diff", "--name-only", BASE, "--", *paths)
     if sorted(changed) != sorted(APPROVED):
         raise SystemExit("Unexpected protected file diff")
-    print("All 142 files pinned: 125 original, 17 reviewed differences; six 2.1.13 edits reversed and two new helpers pinned")
+    print("All 142 files pinned: 125 original, 17 reviewed differences; 2 timing edits + 6 earlier edits reversed, 3 helpers pinned")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@
 #include "GoruntuKoruma.h"
 #include "PassiveSdr.h"
 #include "SceneSdr.h"
+#include "FrameCapture216.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
 #include <d3d10.h>
@@ -190,10 +191,14 @@ struct Context
     // Lemmylevni 2.1.4 passive colour measurement (PassiveSdr.h): always on, read-only, one sample every 30 s.
     std::unique_ptr<LemmySdr::SdrMeter> meter;
     bool meterFailed = false, meterSkipReported = false;
+    LemmyCapture216::Capture comparison;
+
+    void CollectComparison() { comparison.Collect(fence.Get()); }
 
     // The previous frame's list has finished (WaitForFrame): log its sample. No wait, signal or copy here.
     void MeterBegin()
     {
+        CollectComparison();
         if (!meter || meterFailed || !meter->timer.pending)
             return;
         if (!meter->ticket) // Command list never submitted.
@@ -258,6 +263,8 @@ struct Context
             return;
         stopped = true;
         timedOut = fence->GetCompletedValue() != UINT64_MAX;
+        if (!timedOut)
+            comparison.Removed();
         status = timedOut ? std::string("NR without upscaling: GPU timeout ") + what +
                                 "; NR goes on once that frame finishes"
                           : std::string("NR without upscaling: the D3D12 device was removed; NR is off");
@@ -269,6 +276,8 @@ struct Context
         if (!stopped)
             return true;
         const auto completed = fence->GetCompletedValue();
+        if (completed == UINT64_MAX)
+            comparison.Removed();
         if (!timedOut || completed == UINT64_MAX || completed < serial)
             return false;
         heldBack.Reset();
@@ -288,6 +297,8 @@ struct Context
     void ReleaseBackBuffer(DWORD ms = 4000)
     {
         const bool done = WaitForFrame(ms);
+        if (done)
+            CollectComparison();
         if (!done)
             TimedOut("on NR's frame; the backbuffer is kept until it finishes");
         if (done || !timedOut)
@@ -365,6 +376,7 @@ struct Context
         if (!mochizuki || !(wait ? WaitForFrame() : Dx12Retirement::FrameComplete(fence->GetCompletedValue(), serial)))
             return false;
         heldBack.Reset();
+        CollectComparison();
         ResetSize();
         mochizuki.reset();
         stabilizer.reset();
@@ -1207,12 +1219,15 @@ struct Context
             const bool sdr = cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
             guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
             guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
-            // 2.1.16 tone and colour match: on the terms of the scene options it replaced (tone and colour fidelity,
-            // adaptive black and highlights; their Settings fields stay 0 here).
+            // Match is 8-bit only. RGB10 SDR keeps a previous profile's independent 2.1.15 strengths, never the
+            // scene passes. Zero disables both paths. The normal colour-space checks above have excluded HDR.
             const float match = std::clamp(cfg.LemmyLevelMatch.value_or_default(), 0.f, 1.f);
+            const bool legacy10 = format == DXGI_FORMAT_R10G10B10A2_UNORM && sdr && match > 0 &&
+                                  (cfg.LemmyToneFidelity.value_or_default() > 0 ||
+                                   cfg.LemmyColourFidelity.value_or_default() > 0);
             bool guardDelayed = false;
-            const bool checkPair = in.terminalImage && (guard.tone > 0 || guard.colour > 0 || guard.halo);
-            if (mochizuki && (checkPair || (sdr8 && match > 0)))
+            const bool checkPair = in.terminalImage && guard.halo;
+            if (mochizuki && (checkPair || (sdr8 && match > 0) || legacy10))
             {
                 using namespace DlssNr::Backend;
                 const LemmySdr::ScenePath path { IsTarget(),
@@ -1224,12 +1239,18 @@ struct Context
                                                  cfg.MochizukiFrameReuseMode.value_or_default(),
                                                  cfg.MochizukiRenoPassesMode.value_or_default(),
                                                  cfg.MochizukiRenoFastMethod.value_or_default() };
+                // CheckReference clears halo on delayed frames. Record the request first, even for halo alone.
+                guardDelayed = !path.Aligned() && (guard.halo || legacy10 || (path.OldGameSdr() && match > 0));
                 path.CheckReference(guard.tone, guard.colour, guard.halo);
                 // Explicit Present can be delayed even if an upscaler is present.
-                guardDelayed = !path.Aligned() && (guard.halo || match > 0);
                 guard.halo = guard.halo && path.Aligned();
                 if (path.Allowed())
                     guard.levelMatch = match;
+                else if (legacy10 && path.Aligned())
+                {
+                    guard.tone = std::clamp(cfg.LemmyToneFidelity.value_or_default(), 0.f, 1.f);
+                    guard.colour = std::clamp(cfg.LemmyColourFidelity.value_or_default(), 0.f, 1.f);
+                }
             }
             ID3D12Resource* const nrAnswer = result;
             if (guardDelayed)
@@ -1350,6 +1371,26 @@ struct Context
             }
         }
         const auto dumpDir = OpenFG::DumpFolder();
+        // One explicit request only. Copy after composition and outside the NR timestamps, on this same list.
+        // Keep the network's own answer (before stabilization) and the game's final 8-bit buffer (after rounding).
+        if (LemmyCapture216::Take())
+        {
+            using namespace DlssNr::Backend;
+            const auto& cfg = *Config::Instance();
+            const bool sdr8 = (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
+                              cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
+            const LemmySdr::ScenePath pair { IsTarget(), State::Instance().currentFeature != nullptr,
+                                             MochizukiPlacementNow() == MochizukiPlace::Present, sdr8,
+                                             in.terminalImage, cfg.MochizukiFrameReuse.value_or_default(),
+                                             cfg.MochizukiFrameReuseMode.value_or_default(),
+                                             cfg.MochizukiRenoPassesMode.value_or_default(),
+                                             cfg.MochizukiRenoFastMethod.value_or_default() };
+            if (!modified || foveated || !pair.Allowed())
+                LemmyCapture216::state.store(LemmyCapture216::Unsupported);
+            else if (!comparison.Record(device.Get(), cmd.Get(), width, height, input.Get(), runtimeAnswer, back,
+                                        backState))
+                LemmyCapture216::state.store(LemmyCapture216::Error);
+        }
         if (!dumpDir.empty())
             DumpRecord(back, backState);
         Check(cmd->Close());
@@ -1370,6 +1411,8 @@ struct Context
             neuralTimer->Covered(fence.Get(), serial);
         if (sampling)
             meter->ticket = serial;
+        if (comparison.job)
+            comparison.job->ticket = serial;
         if (!dumpDir.empty())
             DumpWrite(dumpDir);
         if (!pipelined)

@@ -1,4 +1,4 @@
-"""Exercise actual guard output rotation on a counting device (live resources, not VRAM)."""
+"""Exercise guard output rotation and short interruptions (live resources, not VRAM)."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess
@@ -8,6 +8,9 @@ from run import CXX, cut
 guard = (Path(__file__).resolve().parents[2] / 'OptiScaler/dlssnr/amd/GoruntuKoruma.h').read_text()
 section = cut(guard[guard.index('    ID3D12Resource* RecordSurface('):], '        if (!surface)', '        const UINT stride')
 assert section and 'static constexpr UINT kSets = 8,' in guard
+idle = cut(guard, '    void Idle()', '};')
+reset = cut(guard, '        const bool match = s.levelMatch', '        last = s;')
+assert idle and reset
 src = r"""
 #include <algorithm>
 #include <cassert>
@@ -37,7 +40,17 @@ struct Guard {
     static constexpr UINT kSets=8;
     UINT set=0, width=0, height=0;
     Resource output, retired[kSets];
-    bool surface=false;
+    bool surface=false, hudHistory=true, matchFresh=false;
+    UINT idle=0;
+    void ReleaseTextures() { output.Reset(); matchFresh=true; }
+@IDLE@
+    bool restart(bool invalidated=false, bool reset=false, float previous=1.f) {
+        // Same device, match requested and ready. The preceding calls exercise the actual Idle() path.
+        struct { float levelMatch; } s{1.f}, last{previous};
+        const bool matchFailed=false, matchSums=true, matchCells=true, matchGrid=true;
+@RESET@
+        return matchReset;
+    }
     void Build(bool b) { surface=b; }
     void use(Desc dst) {
         const int fp16=0, read=1;
@@ -47,6 +60,15 @@ struct Guard {
     }
 };
 int main() {
+    for (unsigned gap=0; gap<=9; ++gap) {
+        Guard g;
+        g.use({3840,2160});
+        for (unsigned f=0; f<gap; ++f) g.Idle();
+        assert(bool(g.output)==(gap<=8));
+        assert(g.restart()==(gap!=0));
+        assert(g.restart(true) && g.restart(false,true) && g.restart(false,false,0));
+    }
+    std::puts("PASS match history: uninterrupted, 1-9 idle frames, invalidation, cut and prior match off");
     unsigned excessive=0;
     for(unsigned n: {1u,2u,4u,8u,9u,13u}) {
         assert(!live);
@@ -73,5 +95,6 @@ int main() {
 with TemporaryDirectory() as d:
     exe = str(Path(d) / 'pool')
     subprocess.run(CXX + ['-no-pie', '-Werror', '-x', 'c++', '-', '-o', exe],
-                   text=True, input=src.replace('@POOL@', section), check=True)
+                   text=True, input=src.replace('@POOL@', section).replace('@IDLE@', idle).replace('@RESET@', reset),
+                   check=True)
     subprocess.run([exe], check=True, timeout=30)

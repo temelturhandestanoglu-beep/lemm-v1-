@@ -39,10 +39,10 @@ def generate(root):
             initial = field[1]
             other = {'true': 'false', 'false': 'true', '1': '2', '0': '2'}[initial]
             tests.append(f'Check("{group}.{name}", &Settings::{member}, {initial}, {other});')
-    # 2.1.16: tone and colour fidelity, adaptive black (with the older LemmyGuardShadow) and highlights became one key.
-    fields.append(re.search(r'CustomOptional<float> LemmyLevelMatch [^;]+;', header)[0])
+    # 2.1.16: the old choices must survive a save so 2.1.15 can still read them.
+    fields.append(section(header, '    CustomOptional<float> LemmyLevelMatch ', '    CustomOptional<float> LemmyHudGuard '))
     load.append(section(config, '            auto levelMatch = readFloat(', '            LemmyHudGuard.set_from_config'))
-    save.append(section(config, '        ini.Delete("DlssNr", "LemmyGuardShadow")',
+    save.append(section(config, '        ini.Delete("DlssNr", "LemmyGuardFine")',
                         '        ini.SetValue("DlssNr", "LemmyHudGuard"'))
     tests.append('ToneMigration();')
     read_string = function(config, 'std::optional<std::string> Config::readString')
@@ -150,30 +150,65 @@ void ToneMigration() {
         {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "0.25"}}, .25f},
         {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "0.000000"}}, 0.f},
         {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "auto"}}, 1.f},
+        {{{k + "LemmyToneFidelity", "0.1200"}, {k + "LemmyColourFidelity", "0.6500"},
+          {k + "LemmyLevelMatch", "0.000000"}}, 0.f},
+        {{{k + "LemmyToneFidelity", "0.12"}, {k + "LemmyColourFidelity", "0.65"},
+          {k + "LemmyLevelMatch", "0.250000"}}, .25f},
+        {{{k + "LemmyAdaptiveBlack", "false"}, {k + "LemmyLightColour", "true"},
+          {k + "LemmyToneFidelity", "0.1500"}, {k + "LemmyColourFidelity", "0.4500"}}, 1.f},
+        {{{k + "LemmyLevelMatch", "0.75"}}, .75f},
+        {{{k + "LemmyToneFidelity", "-0.6"}, {k + "LemmyColourFidelity", "auto"}}, 0.f},
     };
-    const char* retired[] = {"LemmyGuardShadow", "LemmyGuardFine", "LemmyToneFidelity", "LemmyColourFidelity",
-                             "LemmyAdaptiveBlack", "LemmyLightColour"};
     for (const auto& c : cases) {
         ini.values = c.ini;
         ini.values[k + "LemmyGuardFine"] = "true";
+        auto rollback = [&]() {
+            for (const auto& name : {"LemmyGuardShadow", "LemmyToneFidelity", "LemmyColourFidelity",
+                                     "LemmyAdaptiveBlack", "LemmyLightColour"}) {
+                const auto old = c.ini.find(k + name);
+                const auto saved = ini.values.find(k + name);
+                Expect(old == c.ini.end() ? saved == ini.values.end()
+                                          : saved != ini.values.end() && saved->second == old->second,
+                       std::string("rollback value: ") + name);
+            }
+            Expect(!ini.values.count(k + "LemmyGuardFine"), "retired fine key");
+        };
         Settings current;
         current.Load();
         Expect(std::abs(current.LemmyLevelMatch.value_or_default() - c.expected) < 1e-6f, "tone migration value");
         current.Save();
-        for (auto name : retired)
-            Expect(!ini.values.count(k + name), std::string("retired key kept: ") + name);
+        rollback();
+        if (c.ini.empty()) Expect(ini.values.at(k + "LemmyLevelMatch") == "auto", "new profile remains auto");
         Settings reload;
         reload.Load();
         Expect(std::abs(reload.LemmyLevelMatch.value_or_default() - c.expected) < 1e-6f, "tone migration reload");
-        // An explicit off survives with the retired keys gone, and with them written back by an older version.
+        for (const auto* opt : {&current, &reload}) {
+            auto old = [&](const std::string& name) {
+                const auto it = c.ini.find(k + name);
+                return it == c.ini.end() || it->second == "auto" ? 0.f : std::stof(it->second);
+            };
+            Expect(std::abs(opt->LemmyToneFidelity.value_or_default() - old("LemmyToneFidelity")) < 1e-6f,
+                   "independent SDR10 tone");
+            Expect(std::abs(opt->LemmyColourFidelity.value_or_default() - old("LemmyColourFidelity")) < 1e-6f,
+                   "independent SDR10 colour");
+        }
+        // The menu reset unsets the optional. A saved reset must not reimport old choices on next launch.
+        reload.LemmyLevelMatch.reset();
+        reload.Save();
+        rollback();
+        Settings reset;
+        reset.Load();
+        Expect(reset.LemmyLevelMatch.value_or_default() == 0.f, "reset survives");
+        // A deliberate off must survive even when a previous version writes a different legacy choice.
         reload.LemmyLevelMatch = 0.f;
         reload.Save();
+        rollback();
         ini.values[k + "LemmyAdaptiveBlack"] = "true";
         Settings again;
         again.Load();
         Expect(again.LemmyLevelMatch.value_or_default() == 0.f, "explicit off survives");
     }
-    std::cout << "PASS " << cases.size() << " tone and colour migrations, retired keys removed, explicit off survives"
+    std::cout << "PASS " << cases.size() << " tone and colour migrations, rollback, reset and explicit off"
               << std::endl;
 }
 

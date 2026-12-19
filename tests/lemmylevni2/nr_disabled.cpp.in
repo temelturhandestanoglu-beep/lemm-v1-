@@ -16,6 +16,8 @@ struct Context {
     } tracker, *fence = &tracker;
     uint64_t serial=2;
     bool waited=false, dropped=false;
+    unsigned collected=0;
+    void CollectComparison() { assert(tracker.completed != UINT64_MAX && tracker.completed >= serial); ++collected; }
     bool WaitForFrame() { waited=true; return tracker.completed>=serial && tracker.completed!=UINT64_MAX; }
     void ResetSize() { dropped=true; }
     @RELEASE@
@@ -29,6 +31,8 @@ int main() {
     c.tracker.completed=UINT64_MAX;
     assert(!c.ReleaseNetwork(false) && !c.waited && c.mochizuki);
     c.tracker.completed=2;
+    assert(c.collected == 0);
     assert(c.ReleaseNetwork(false) && !c.mochizuki && !c.heldBack && c.dropped);
     assert(!c.ReleaseNetwork(false));
+    assert(c.collected == 1);
 }

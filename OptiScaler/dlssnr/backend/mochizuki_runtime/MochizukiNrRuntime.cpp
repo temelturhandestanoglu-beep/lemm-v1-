@@ -2606,6 +2606,7 @@ struct Session
     char lastError[256] {};
 
     Geometry geometry;
+    D3D12_RESOURCE_DESC activeResultDesc {};
     Footprint colourFootprint, motionFootprint, depthFootprint;
     VkFormat colourVk = VK_FORMAT_UNDEFINED, motionVk = VK_FORMAT_UNDEFINED, depthVk = VK_FORMAT_UNDEFINED;
     SharedBuffer input, output, motionBuffer, depthBuffer;
@@ -2682,12 +2683,18 @@ struct Session
     {
         FrameBuffers buffers;
         UINT64 finished = 0, nextProduced = 0;
+        bool alternateCandidate = false;
     };
     std::vector<Buried> buried;
     // The next frame's buffers, made on the builder thread beside a network built for a frame that had none at its
     // extent and format (builtBuffers), then kept for that frame (prepared, render thread): it takes them over instead
     // of spending the time on the render thread (MakeGeometry).
     std::unique_ptr<FrameBuffers> builtBuffers, prepared;
+
+    // Render thread only. One completed float set, never an in-flight frame or a second network.
+    FrameBuffers alternate;
+    ULONGLONG alternateSince = 0, alternateChecked = 0;
+    UINT64 alternateHits = 0;
 
     uint64_t lastFrameId = 0;
     ULONGLONG lastFrameTick = 0;
@@ -2870,6 +2877,8 @@ struct Session
     // The retired sets of the frame's buffers the GPU is past (Buried); all of them when `all` (both sides idle).
     void FreeBuried(bool all)
     {
+        if (all)
+            DropAlternate();
         if (buried.empty())
             return;
         UINT64 produced = UINT64_MAX, finished = UINT64_MAX;
@@ -2896,7 +2905,8 @@ struct Session
         {
             if (produced < b.nextProduced || finished < b.finished)
                 return false;
-            b.buffers.Release(vk.device);
+            if (all || !b.alternateCandidate || !SaveAlternate(b.buffers))
+                b.buffers.Release(vk.device);
             return true;
         };
         buried.erase(std::remove_if(buried.begin(), buried.end(), gone), buried.end());
@@ -3410,7 +3420,7 @@ struct Session
     // The geometry's buffers after the frame changed, without waiting for the game's queue: with one producer queue
     // since the last drain, into `buried` until the GPU is past them (FreeBuried); with several, whose order among
     // each other is not known, after a drain, as before. Render thread.
-    void RetireGeometry()
+    void RetireGeometry(const Geometry* incoming = nullptr)
     {
         size_t queues = 0;
         UINT64 next = 0;
@@ -3426,9 +3436,18 @@ struct Session
             ReleaseGeometry();
             return;
         }
+        // An orphan can have a D3D12 list that neither timeline covers. It retains its original
+        // graveyard handling and is never a candidate for a new use, even if the GPU later catches up.
+        bool candidate = false;
+        if (incoming && queues == 1 && buried.empty() && FloatPair(geometry, *incoming))
+        {
+            std::unique_lock lock(jobMutex, std::try_to_lock);
+            candidate = lock && !orphaned && !untrackedProducer && job.enqueued && job.state == MZ_NR_JOB_RETIRED &&
+                        retiredGen == jobGen;
+        }
         buried.reserve(buried.size() + 1); // the one step that may throw, before anything moves
         KeepOrphaned();
-        buried.push_back({ TakeBuffers(), lastFinished.load(), next });
+        buried.push_back({ TakeBuffers(), lastFinished.load(), next, candidate });
     }
 
     // Everything the geometry holds; nothing the GPU may still use (the callers drain first, or never used it). An
@@ -3444,6 +3463,7 @@ struct Session
     {
         FrameBuffers b;
         b.geometry = std::exchange(geometry, {});
+        b.resultDesc = std::exchange(activeResultDesc, {});
         b.colourFootprint = colourFootprint;
         b.motionFootprint = motionFootprint;
         b.depthFootprint = depthFootprint;
@@ -3729,7 +3749,95 @@ struct Session
         firstFootprint = b.firstFootprint;
         firstOutput = std::exchange(b.firstOutput, {});
         firstResult = std::exchange(b.firstResult, nullptr);
+        activeResultDesc = b.resultDesc;
         geometry = b.geometry;
+    }
+
+    // Cronos alternates DXGI 10 and 26 on the same RGBA16F network. Match every other
+    // geometry field, including the motion allocation. The packed set needs the conversion
+    // image, the RGBA16F set must not have one. Nothing from the other format is reinterpreted.
+    bool FloatPair(Geometry a, const Geometry& b) const
+    {
+        if (!floatShared || !net.linear || net.format != VK_FORMAT_R16G16B16A16_SFLOAT || a.firstPass ||
+            a.depthFormat != DXGI_FORMAT_UNKNOWN || a.colourFormat == b.colourFormat)
+            return false;
+        const auto eligible = [](const Geometry& g)
+        {
+            return (g.colourFormat == DXGI_FORMAT_R16G16B16A16_FLOAT && g.netFormat == VK_FORMAT_UNDEFINED) ||
+                   (g.colourFormat == DXGI_FORMAT_R11G11B10_FLOAT && g.netFormat == VK_FORMAT_R16G16B16A16_SFLOAT);
+        };
+        if (!eligible(a) || !eligible(b))
+            return false;
+        a.colourFormat = b.colourFormat;
+        a.netFormat = b.netFormat;
+        return a == b;
+    }
+
+    bool AlternateBudget() const
+    {
+        // Both sets are already resident. Keep an additional 512 MiB free inside the normal
+        // admission limit. A failed reading disallows retention, never a regular allocation.
+        UINT64 used = 0, budget = 0;
+        if (!vram.Read(used, budget) || !used || !budget)
+            return false;
+        if (hooks.vramBudgetMb)
+            budget = std::min<UINT64>(budget, hooks.vramBudgetMb << 20);
+        const UINT64 allowed = UINT64(double(budget) * kVramBudgetShare);
+        return used < allowed && allowed - used >= (512ull << 20);
+    }
+
+    void DropAlternate()
+    {
+        if (alternate.result)
+            alternate.Release(vk.device);
+    }
+
+    // Only FreeBuried(false) calls this, after both timeline checks and only for a tracked retirement.
+    bool SaveAlternate(FrameBuffers& b)
+    {
+        // The 2560 x 1440 packed set needs a 196.875 MiB allowance. Never retain a native 4K set.
+        if (alternate.result || !b.result || !FloatPair(b.geometry, geometry) || infoBuilding || prepared || failed ||
+            deviceLost || FrameBytes(b.geometry, b.resultDesc) > (200ull << 20) || !AlternateBudget())
+            return false;
+        alternate = std::exchange(b, {});
+        alternateChecked = alternateSince = GetTickCount64();
+        return true;
+    }
+
+    void CheckAlternate(const NetworkKey& key, const Geometry& g, bool reserve)
+    {
+        if (!alternate.result)
+            return;
+        const ULONGLONG now = GetTickCount64();
+        if (reserve || !(key == net) || infoBuilding || failed || deviceLost || prepared ||
+            (!(geometry == g) && !(alternate.geometry == g)) || now - alternateSince >= 60'000)
+            DropAlternate();
+        else if (now - alternateChecked >= 1'000)
+        {
+            alternateChecked = now;
+            if (!AlternateBudget())
+                DropAlternate();
+        }
+    }
+
+    bool RestoreAlternate(const Geometry& g, ID3D12Resource* colour)
+    {
+        if (!alternate.result)
+            return false;
+        if (prepared || infoBuilding || failed || deviceLost || geometryHold.active || !(alternate.geometry == g) ||
+            !SameDesc(alternate.resultDesc, ResultDesc(colour, g)) || !AlternateBudget())
+        {
+            DropAlternate();
+            return false;
+        }
+        // TakeBuffers already invalidated the passthrough command buffers. RecordInputs, RunNetwork
+        // and RecordOutputs populate this set for the new frame just as after a new allocation.
+        UseBuffers(alternate);
+        ++alternateHits;
+        if (alternateHits <= 4 || (alternateHits & (alternateHits - 1)) == 0)
+            nr::logf("[mochizuki] float buffer reuse %ux%u DXGI %u, hit %llu", g.width, g.height,
+                     unsigned(g.colourFormat), static_cast<unsigned long long>(alternateHits));
+        return true;
     }
 
     void CreateGeometry(const Geometry& g, ID3D12Resource* colour)
@@ -6081,6 +6189,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 key.scale = 1.f;
                 key.prep = key.cascade = false;
             }
+            s->CheckAlternate(key, g, reserve);
             if (reserve)
                 return s->Reserve(key, g, colour);
             std::string why;
@@ -6090,8 +6199,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 return Fail(MZ_NR_UNAVAILABLE, why.c_str());
             if (!(s->geometry == g))
             {
-                s->RetireGeometry();
-                if (!s->MakeGeometry(g, colour, why))
+                s->RetireGeometry(&g);
+                if (!s->RestoreAlternate(g, colour) && !s->MakeGeometry(g, colour, why))
                     return Fail(MZ_NR_UNAVAILABLE, why.c_str());
                 if (g.bucketed)
                     nr::logf("[mochizuki] frame buffers %ux%u for dynamic resolution, colour allocation %llux%u DXGI "

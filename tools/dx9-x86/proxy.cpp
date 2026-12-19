@@ -15,6 +15,7 @@ constexpr wchar_t LogName[] = L"dx9-x86.log", Section[] = L"Dx9X86", SurfaceName
 }
 #include "bridge.h"
 #include "GpuCopy213.h"
+#include "Transfer216.h"
 
 namespace
 {
@@ -126,6 +127,7 @@ struct D3D9
         ComPtr<IDirect3DTexture9> texture;
         ComPtr<IDirect3DSurface9> surface, readback;
         ComPtr<IDirect3DQuery9> copyDone;
+        transfer216::Timing transfer;
         HANDLE shared = nullptr;
         Handle section;
         void* view = nullptr;
@@ -169,6 +171,7 @@ struct D3D9
                 view = section ? MapViewOfFile(section.value, FILE_MAP_WRITE, 0, 0, bytes) : nullptr;
                 if (!view)
                     return false;
+                transfer.Start(hostFolder.c_str(), GetCurrentProcessId(), false, w, h);
             }
             return SUCCEEDED(texture->GetSurfaceLevel(0, &surface));
         }
@@ -216,12 +219,18 @@ struct D3D9
             if (shared)
                 return Wait9(game);
             D3DLOCKED_RECT from {};
-            if (FAILED(game->GetRenderTargetData(surface.Get(), readback.Get())) ||
-                FAILED(readback->LockRect(&from, nullptr, D3DLOCK_READONLY)))
+            const auto begin = transfer.Stamp();
+            if (FAILED(game->GetRenderTargetData(surface.Get(), readback.Get())))
                 return false;
+            const auto readDone = transfer.Stamp();
+            if (FAILED(readback->LockRect(&from, nullptr, D3DLOCK_READONLY)))
+                return false;
+            const auto locked = transfer.Stamp();
             const UINT row = width * 4;
             CopyPackedRows(view, from.pBits, row, height, from.Pitch);
+            const auto copied = transfer.Stamp();
             readback->UnlockRect();
+            transfer.Record(begin, readDone, locked, copied);
             return true;
         }
     };

@@ -220,6 +220,22 @@ int main(int argc, char** argv)
             // the same source allocation, and verify the output can be reused while the extent is stable.
             const UINT phase = i % 8;
             UINT activeW = w, activeH = h;
+            // 2.1.16: NR still runs, but all guards are switched off briefly. No dispatch or history
+            // should survive into the re-enabled frame. Mode 16 supplies an independent scene cut on i=3.
+            if (mode & 131072)
+            {
+                constexpr UINT gaps[] = { 0, 0, 1, 0, 0, 8, 9, 0 };
+                const UINT gap = gaps[phase];
+                const AmdPreSr::GoruntuKoruma::Settings blank {};
+                for (UINT j = 0; j < gap; ++j)
+                {
+                    if (guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), w, h, blank, false, false) != answer.Get())
+                        return 42;
+                }
+                if (phase == 7)
+                    guard.Invalidate();
+                std::printf("match-gap %u %u\n", i, gap);
+            }
             if (mode & 32)
             {
                 s.temporal = phase != 5;
@@ -235,6 +251,7 @@ int main(int argc, char** argv)
                 if (phase == 7)
                     for (int j = 0; j < 9; ++j)
                         guard.Idle();
+                std::printf("match-extent %u %u %u\n", i, activeW, activeH);
             }
             result = guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), activeW, activeH, s,
                                   i == 0 || ((mode & 16) && i == 3), false);

@@ -260,6 +260,22 @@ static void GoruntuKorumaControls(Config* config)
         HelpMarker("Puts the game's own tone and colour back where NR shifted them (crushed blacks, darker mid"
                    "\ntones, dimmer highlights, faded colour), measured per 32-pixel area and brightness level, so"
                    "\nNR's fine detail stays. 0% off, 100% the game's tone and colour. 8-bit SDR without upscaling.");
+        const auto capture = LemmyCapture216::Current();
+        const bool busy = capture == LemmyCapture216::Pending || capture == LemmyCapture216::Saving;
+        ImGui::BeginDisabled(busy);
+        if (ImGui::SmallButton("Save one frame for comparison"))
+            LemmyCapture216::Request();
+        ImGui::EndDisabled();
+        HelpMarker("Saves the game, raw NR and final image locally. Includes game HUD. No upload."
+                   "\nRequires 8-bit SDR, no upscaling, no foveation and no delayed Frame Reuse.");
+        if (busy)
+            ImGui::TextDisabled("Saving the comparison...");
+        else if (capture == LemmyCapture216::Saved)
+            ImGui::TextWrapped("Open karsilastir.html in the latest folder under LocalAppData\\Lemmylevni\\Kareler.");
+        else if (capture == LemmyCapture216::Unsupported)
+            ImGui::TextWrapped("No aligned SDR frame. Check NR, foveation and Frame Reuse.");
+        else if (capture == LemmyCapture216::Error)
+            ImGui::TextWrapped("Could not save the comparison. Check disk space and permissions.");
     }
     slider("HUD guard", config->LemmyHudGuard);
     HelpMarker("While the camera moves, pixels on edges that never change are taken for the HUD (map, ammo,"
