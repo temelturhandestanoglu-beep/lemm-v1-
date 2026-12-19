@@ -104,6 +104,7 @@ $ini = Join-Path $h 'OptiScaler.ini'
 Check ((Ini $ini 'DlssNr' 'Enabled') -eq 'true' -and (Ini $ini 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'new ini: NR on the final image'
 Check ((Ini $ini 'FrameGen' 'Enabled') -eq 'true' -and (Ini $ini 'FrameGen' 'FGOutput') -eq 'xefg') 'new ini: XeFG'
 Check ((Ini $ini 'DlssNr' 'NrBackend') -eq 'mochizuki') 'Mochizuki is the default'
+Check ((Ini $ini 'DlssNr' 'MochizukiContinuity') -eq 'auto') 'x86 clean profile inherits automatic continuity'
 $record = Join-Path $h 'Lemmylevni-kurulum.txt'
 $lines = [IO.File]::ReadAllLines($record)
 Check ($lines -contains 'ini=yeni' -and -not ($lines -like 'yedek=*') -and $lines -contains 'dosya=dxgi.dll') 'install record'
@@ -166,6 +167,7 @@ foreach ($m in @('dlssnr.bin', 'dlssnr-small.bin')) {
     Check ((Hash (Join-Path $game64 "dlssnr-amd\$m")) -eq (Hash (Join-Path $Package "dlssnr-amd\$m"))) "x64 game gets the packaged model $m"
 }
 Check ((Ini (Join-Path $game64 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'Mochizuki selected'
+Check ((Ini (Join-Path $game64 'OptiScaler.ini') 'DlssNr' 'MochizukiContinuity') -eq 'auto') 'x64 clean profile inherits automatic continuity'
 foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'opensr'))) {
     Check ((Hash (Join-Path $game64 $rt[0])) -eq (Hash (Join-Path $Package $rt[0]))) "x64 game gets $($rt[0])"
     $n = @(Get-ChildItem -LiteralPath (Join-Path $Package $rt[1]) -Recurse -File).Count
@@ -175,7 +177,7 @@ foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'open
 Check (-not (Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*')) 'no empty backup on a fresh x64 install'
 Write-Host 'G2. update x64 with an existing nonstandard proxy and custom INI'
 $ini64 = Join-Path $game64 'OptiScaler.ini'
-[IO.File]::WriteAllLines($ini64, [string[]]@('[DlssNr]', 'NrBackend=off', 'Enabled=false', '[XeFG]', 'InterpolationCount=4'))
+[IO.File]::WriteAllLines($ini64, [string[]]@('[DlssNr]', 'NrBackend=off', 'Enabled=false', 'MochizukiContinuity=false', '[XeFG]', 'InterpolationCount=4'))
 $rc = RunInstaller @('-OyunKlasoru', $game64, '-Proxy', 'winmm.dll', '-Sessiz')
 Check ($rc -eq 0 -and (Test-Path -LiteralPath (Join-Path $game64 'winmm.dll')) -and
     -not (Test-Path -LiteralPath (Join-Path $game64 'dxgi.dll'))) 'x64 replacement proxy'
@@ -188,6 +190,7 @@ $rc = RunInstaller @('-OyunKlasoru', $game64, '-Sessiz')
 Check ($rc -eq 0 -and (Hash (Join-Path $game64 'winmm.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll')) -and
     -not (Test-Path -LiteralPath (Join-Path $game64 'dxgi.dll'))) 'x64 update preserves previous proxy name'
 Check ((Ini $ini64 'DlssNr' 'NrBackend') -eq 'off' -and (Ini $ini64 'XeFG' 'InterpolationCount') -eq '4') 'x64 update keeps disabled NR and FG settings'
+Check ((Ini $ini64 'DlssNr' 'MochizukiContinuity') -eq 'false') 'x64 update preserves explicit continuity opt-out'
 Check (@(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*').Count -eq 1) 'same x64 install creates no duplicate backups'
 $foreign = Join-Path $game64 'Uninstall.bat'
 [IO.File]::WriteAllText($foreign, 'unrelated game uninstaller')
@@ -223,7 +226,7 @@ New-Item -ItemType Directory -Path $h3 -Force | Out-Null
 Copy-Item $x86 (Join-Path $game3 'Game.exe')
 [IO.File]::WriteAllBytes((Join-Path $h3 'OptiScaler.dll'), [byte[]](10..90))
 $oldOpti = Hash (Join-Path $h3 'OptiScaler.dll')
-[IO.File]::WriteAllLines((Join-Path $h3 'OptiScaler.ini'), [string[]]@('[DlssNr]', 'Enabled=true', 'NrBackend=mochizuki', 'PresentWithoutUpscaler=true'))
+[IO.File]::WriteAllLines((Join-Path $h3 'OptiScaler.ini'), [string[]]@('[DlssNr]', 'Enabled=true', 'NrBackend=mochizuki', 'PresentWithoutUpscaler=true', 'MochizukiContinuity=false'))
 [IO.File]::WriteAllBytes((Join-Path $h3 'MochizukiNrRuntime.dll'), [byte[]](5..50))
 $oldMochi = Hash (Join-Path $h3 'MochizukiNrRuntime.dll')
 Copy-Item $x86 (Join-Path $game3 'dxgi.dll')
@@ -233,6 +236,7 @@ $backup = @(Get-ChildItem $game3 -Directory -Filter 'Lemmylevni-yedek-*')
 Check ($backup.Count -eq 1 -and (Hash (Join-Path $backup[0].FullName 'OptiScaler64\OptiScaler.dll')) -eq $oldOpti) 'old OptiScaler.dll backed up'
 Check ((Hash (Join-Path $h3 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler.dll updated'
 Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'NrBackend') -eq 'mochizuki') 'user ini kept'
+Check ((Ini (Join-Path $h3 'OptiScaler.ini') 'DlssNr' 'MochizukiContinuity') -eq 'false') 'x86 update preserves explicit continuity opt-out'
 Check ((Hash (Join-Path $h3 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'Mochizuki runtime updated'
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game3, '-Sessiz')
 Check ($rc -eq 0) 'Kaldir.ps1 exit 0'
@@ -370,6 +374,7 @@ if ($PreviousZip) {
         & (Join-Path $previous 'KUR.bat') @opts | Out-Host
         Check ($LASTEXITCODE -eq 0 -and (Hash $core) -eq $oldCoreHash) "$arch previous release installed"
         $settings = Join-Path $live 'OptiScaler.ini'
+        Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'false') "$arch 2.1.16 continuity default"
         $settingsHash = Hash $settings
         $rc = RunInstaller $opts
         Check ($rc -eq 0 -and (Hash $core) -eq $newCoreHash) "$arch upgrade installed new core"

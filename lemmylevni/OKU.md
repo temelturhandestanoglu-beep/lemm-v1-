@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.16
+# Lemmylevni 2.1.17
 
 ## Kurulum ve güncelleme
 
@@ -23,6 +23,15 @@
 - **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
 - **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
 - **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.17 değişiklikleri
+
+- **NR süreklilik koruması** yeni kurulumlarda otomatik çalışır. Uygun DX12 oyunlarında ara sahne veya çözünürlük geçişi sırasında hazır ağ korunabilir. Önceden kaydedilmiş `MochizukiContinuity=false` ayarı güncellemede kapalı kalır. Açmak için aşağıdaki [NR sürekliliğinin kapsamı](#nr-sürekliliğinin-kapsamı) bölümüne bakın.
+- **VRAM yönetimi** sık tekrarlanan uyumlu biçim geçişlerinde bir yedek tampon seti tutabilir. GPU işi bitmişse ve yeterli bellek varsa tek yedeğin üst sınırı 200 MiB’den 256 MiB’ye çıkabilir. Bellek daralırsa önce kullanılmayan yedek bırakılır ve bütçe yeniden ölçülür.
+- **Arka planda hazırlık** desteklenen Windows sistemlerinde etkin görüntü korumalarının işlem hatlarını (PSO) ilk kullanımdan önce hazırlamayı dener. Zamanında bitmeyen işler için normal oluşturma yolu kullanılır. Wine ve Proton’da bu hazırlık atlanır. Oyunun kendi shader derleme süreci değişmez.
+- **Kare süreleri** için 50 ms’yi aşan aralıklar ve ilk 30 saniyelik başlangıç dönemi ayrı izlenebilir. GPU zaten tamamlamışsa gereksiz bekleme kurulmaz. XeFG, gecikme, VSync, kuyruk ve çarpan ayarları korunur.
+
+Karşılaştırma yaparken oyunu başlatmadan önce `LEMMY_217_ADAPTIVE_VRAM=0` ortam değişkeniyle yedek sınırını 200 MiB’ye döndürebilir, `LEMMY_GUARD_WARMUP=0` ile arka planda hazırlığı kapatabilirsiniz. Otomatik davranışa dönmek için ilgili değişkeni kaldırıp oyunu yeniden başlatın.
 
 ## 2.1.16 değişiklikleri
 
@@ -124,16 +133,23 @@
 
 ## NR sürekliliğinin kapsamı
 
-**Insert → NR → Gelişmiş → Performans ve gelişmiş → Deneysel süreklilik koruması** önceki sürümdeki gibi isteğe bağlıdır. İlk kurulumda kapalıdır. Yerel DX12 oyunlarında yükseltmeden önce işler. 32 bit DX9 köprüsünde ve yükseltmesiz NR yolunda devreye girmez.
+**Insert → NR → Gelişmiş → Performans ve gelişmiş → Otomatik NR süreklilik koruması** seçeneğiyle denetleyin. Kalıcı olması için **Ayarları kaydet** düğmesine basın. Yeni profilde veya `[DlssNr]` bölümünde `MochizukiContinuity=auto` ise özellik otomatik çalışır. Anahtar yoksa da aynı varsayılan geçerlidir. Seçeneği açmak NR’yi veya kare yeniden kullanımını kendiliğinden açmaz.
 
-Sabit 30 taban FPS ile çalışan oyunda 2× kare üretimi bu korumanın kararına 60 yeni oyun karesi sağlamaz. Karar kaynak kareleri kullanır. Uygun yükseklik değişiminde hazır ağ korunabilir. Ani 60 → 30 düşüşünde, görüntü veya hareket verisi kesildiğinde ve GPU süresi yetersiz kaldığında geçiş atlanabilir. Günlükteki `NR continuity: enter` ve `NR continuity: leave` satırları giriş ve çıkış kararlarını gösterir.
+**2.1.16’dan geçişte** eski kurucunun yazdığı `false` ile elle kapatılan ayar aynı görünür. Kurucu ikisini de korur. Açmak isterseniz menüde kutuyu işaretleyip kaydedin veya oyun kapalıyken `OptiScaler.ini` içinde `MochizukiContinuity=auto` yazın. `true` ile de tüm güvenlik denetimleri sürer.
+
+- Koruma yerel DX12’de yükseltmeden önce, dinamik çözünürlük Otomatik ve zamansal işleme açıkken çalışabilir. 32 bit DX9 köprüsü ve yükseltmesiz NR kapsam dışındadır.
+- Desteklenen geçişler yükseklik, genişlik veya her iki boyutun yaklaşık aynı oranda küçülmesi ve geri dönüşüdür. Hareket vektörlerinin işleme veya çıkış çözünürlüğünde geldiği doğrulanmalı ve biçimleri RG16F olmalıdır. Giriş değiştiğinde önceki geçişe ait geçmiş yeniden kullanılmaz.
+- Kare yeniden kullanımı açıksa tek yönlü modlar desteklenir. Bölünmüş mod tek ağ geçişi gerektirir. Çift yönlü ve Dönüşümlü modlarda süreklilik devreye girmez. Uyumsuz ayarlarınız otomatik değiştirilmez.
+- Karar kaynak kareleri kullanır. 30 FPS oyunda 2× kare üretimi, korumaya saniyede 30 yeni kaynak kare verir. GPU süresi, bellek payı, hazır ağ veya girişler uygun değilse koruma geri çekilir. Oyun NR girdisi göndermiyorsa bu aralık doldurulamaz. Büyük bir ağın korunması GPU süresini veya bellek kullanımını artırabilir.
+
+Günlükteki `NR continuity: selected` satırı seçeneğin durumunu gösterir. `enter`, `leave` ve `bypass` satırları korumanın ne zaman başladığını, sonlandığını veya neden atlandığını gösterir.
 
 ## 2.1.7 değişiklikleri
 
 - **Tek NR motoru Mochizuki.** Eski motor seçimleri Mochizuki'ye taşınır. NR'yi daha önce kapattıysanız kapalı kalır. Önceki kurulumdan kalan mod dosyaları için kurucu günlüğünü ve yedeği koruyun.
-- **Deneysel süreklilik koruması varsayılan olarak kapalıdır.** DLSS Neural Rendering → Performans ve gelişmiş → Deneysel süreklilik koruması. İptal etmek için aynı seçeneği kapatın. INI anahtarı [DlssNr] bölümünde MochizukiContinuity değeridir.
+- **2.1.7’de deneysel süreklilik koruması** varsayılan olarak kapalıydı. 2.1.17’nin güncel davranışı yukarıda açıklanıyor.
 - Uyumlu DX12 oyunlarında yükseltmeden önce, genişlik sabitken görüntü yüksekliği küçülürse hazır ağı kullanmayı dener. İki geçişte de sahne geçmişini temizler. Önceki kareyi göstermez. Video oynatılırken oyun NR girdisi göndermiyorsa bu yöntem o aralığı dolduramaz.
-- Dinamik çözünürlük Auto, zamansal işleme açık ve Frame Reuse kapalı olmalıdır. İlk kapsam doğrusal R11G11B10 veya RGBA16F renk, RG16F hareket ve standart Foveation ayarlarıdır. Kişi koruması, özel ön işleme, özel Foveation, jitter düzeltmesi veya uyumsuz ayarlar kullanıldığında normal yol korunur. Ayarlarınız otomatik değiştirilmez.
+- İlk sürümde dinamik çözünürlüğün Auto, zamansal işlemenin açık ve Frame Reuse’un kapalı olması gerekiyordu. İlk kapsam doğrusal R11G11B10 veya RGBA16F renk, RG16F hareket ve standart Foveation ayarlarıdır. Kişi koruması, özel ön işleme, özel Foveation, jitter düzeltmesi veya uyumsuz ayarlar kullanıldığında normal yol korunur. Ayarlarınız otomatik değiştirilmez.
 - Koruma en son 32 geçerli süre örneğini, Foveation ızgarasının uyumunu ve bellek payını denetler. Ara sahne daha düşük bir FPS değerine kilitlenirse koruma bunu yük artışı olarak yorumlayıp devreye girmeyebilir. İkinci model yüklemez. Büyük ağın açık kalması, daha küçük modele geçmeye kıyasla işlem süresini ve o sahnedeki bellek kullanımını artırabilir. Ölçümler kötüleşirse koruma geri çekilir. Gerçek oyunda FPS, VRAM ve kesintisiz geçiş garantisi yoktur. Çekirdeği ve Mochizuki çalışma dosyasını birlikte güncelleyin.
 
 ## 2.1.6 kararlılık güncellemesi

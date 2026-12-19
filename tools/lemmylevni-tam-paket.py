@@ -14,7 +14,8 @@ compare fails when:
   v0.1.1-alpha-hotfix changed no shader, build script or data),
 - a frame generation binary (OptiScaler/*fg*, *framegeneration*, *xell*) or any prebuilt OptiScaler/ dependency
   differs,
-- OptiScaler.ini differs other than the product version - or, given UPSTREAM_INI_DIFF (the base's own INI moved to a
+- OptiScaler.ini differs other than the product version (2.1.17 also changes the clean continuity default
+  and its comment) - or, given UPSTREAM_INI_DIFF (the base's own INI moved to a
   new OpenNR: a file of "+[Section] Key" / "-[Section] Key" lines), loses a key that list does not remove or gains one it
   does not add,
 - a required file is missing, a forbidden file is present, or the inner SHA256SUMS.txt does not verify.
@@ -176,6 +177,48 @@ def ini_keys(text):
     return keys
 
 
+def upgrade_ini_2117(previous, problems):
+    # Compare all lines, including comments, with precisely these two changes authorized.
+    previous = previous.replace('\r\n', '\n')
+    old = '; Experimental pre-SR vertical cuts. Requires explicit opt-in.\nMochizukiContinuity=false\n'
+    new = ('; Auto keeps a ready NR network on compatible native DX12 pre-SR transitions. Set false to disable.\n'
+           'MochizukiContinuity=auto\n')
+    if previous.count(old) != 1 or '[DlssNr] MochizukiContinuity' not in ini_keys(previous):
+        problems.append('invalid continuity default in previous installer')
+    return previous.replace(old, new, 1)
+
+
+def check_build_2117(new, changed, problems):
+    # The Windows build checks the actual exports with dumpbin. Also reject stale or unpaired
+    # DLLs in the assembled ZIP, even when the inner SHA256SUMS was regenerated.
+    markers = {
+        'OptiScaler.dll': (b'Automatic NR continuity protection', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
+        'MochizukiNrRuntime.dll': (b'LEMMY_217_ADAPTIVE_VRAM',),
+    }
+    allowed = set(SCRIPTS.values()) | set(markers) | {
+        'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
+        'OptiScaler.ini', 'SHA256SUMS.txt', 'OKU.md',
+    }
+    if _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1':
+        allowed.update(['OpenFgRuntime.dll', 'OpenSrRuntime.dll'])
+    for name in sorted(set(changed) - allowed):
+        problems.append(f'unexpected 2.1.17 change: {name}')
+    for name, required in markers.items():
+        if name not in changed:
+            problems.append(f'stale 2.1.16 binary: {name}')
+        body = new.read(name)
+        offset = int.from_bytes(body[60:64], 'little')
+        if body[:2] != b'MZ' or body[offset:offset+6] != b'PE\0\0\x64\x86':
+            problems.append(f'not an x64 PE: {name}')
+        if any(key not in body for key in required):
+            problems.append(f'missing 2.1.17 build marker in {name}')
+        for symbol in (b'GetApi', b'DestroyAtExit', b'CanKeep', b'HoldPresentGrid', b'RetireOnQueue', b'GetFrameOrigin'):
+            if b'MochizukiNr' + symbol not in body:
+                problems.append(f'missing paired API in {name}: MochizukiNr{symbol.decode()}')
+    if new.read('OKU.md').decode('utf-8-sig').splitlines()[:1] != ['# Lemmylevni 2.1.17']:
+        problems.append('wrong 2.1.17 installer guide')
+
+
 def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
     problems, lines = [], []
     with zipfile.ZipFile(old_zip) as old, zipfile.ZipFile(new_zip) as new:
@@ -237,7 +280,11 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         upgrade_2114 = (old_ver, new_ver) == ('2.1.13-lemmylevni', '2.1.14-lemmylevni')
         upgrade_2115 = (old_ver, new_ver) == ('2.1.14-lemmylevni', '2.1.15-lemmylevni')
         upgrade_2116 = (old_ver, new_ver) == ('2.1.15-lemmylevni', '2.1.16-lemmylevni')
-        if (upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116) and (added or removed):
+        upgrade_2117 = (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni')
+        same_files = upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116 or upgrade_2117
+        if upgrade_2117:
+            check_build_2117(new, changed, problems)
+        if same_files and (added or removed):
             problems.append(f'installed file list changed: {added=} {removed=}')
         if upgrade_2110:
             for n in added:
@@ -265,16 +312,19 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(target):
-                    if not (upgrade_2110 or upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116) and \
+                    if not (upgrade_2110 or same_files) and \
                             n in CHANGED_SCRIPTS:
                         scripts_changed.append(target)
                     else:
                         problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
-        if upgrade_2110 or upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116:
+        if upgrade_2117:
+            ini_old_text = upgrade_ini_2117(ini_old_text, problems)
+        if upgrade_2110 or same_files:
             if ini_old_text.splitlines() != ini_new_text.splitlines() or new_ver not in ini_new_text:
-                problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for the product version')
+                allowed_ini = 'product version and clean continuity default' if upgrade_2117 else 'product version'
+                problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for the {allowed_ini}')
             if old.read('kurulum/NrCopies.ps1') != new.read('kurulum/NrCopies.ps1'):
                 problems.append('installer script changed: NrCopies.ps1')
         ini_added, ini_removed = [], []
@@ -285,8 +335,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             for k in ini_removed + ini_added:
                 if k not in allowed:
                     problems.append(f'OptiScaler.ini key {"removed" if k in ka else "added"} not by OpenNR: {k}')
-        ini_old = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
-        ini_new = new.read('OptiScaler.ini').decode('utf-8')
+        ini_old, ini_new = ini_old_text, ini_new_text
         # The previous release carried settings for retired engines. Compare the remaining
         # sections and keys as ordered lines, including every active FG and latency value.
         def active_ini(text):
@@ -311,8 +360,9 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             return keep
         if 'NrBackend=mochizuki' not in ini_new.splitlines() or re.search(r'(?im)^(?:lmxxf|daniel|hostfg|hostcompute)', ini_new):
             problems.append('unexpected NR defaults')
-        if re.findall(r'(?im)^\s*MochizukiContinuity\s*=\s*([^\r\n]*)', ini_new) != ['false']:
-            problems.append('continuity must be opt-in')
+        expected = 'auto' if upgrade_2117 else 'false'
+        if re.findall(r'(?im)^\s*MochizukiContinuity\s*=\s*([^\r\n]*)', ini_new) != [expected]:
+            problems.append(f'continuity must be {expected}')
         for dll in ('OptiScaler.dll', 'MochizukiNrRuntime.dll'):
             body = new.read(dll).lower()
             for marker in ('lmxxfnr', 'lmxxf-modules', 'neuralhub', 'daniel010', 'dlssnr_amd_pass', 'dlssnr_amd_host'):
@@ -335,6 +385,8 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             *([f'- OpenFG / OpenSR runtime: CI sabit kaynak commit\'inden yeniden derledi; bayt olarak '
                f'{"aynı" if not [n for n in changed if n in RUNTIME_FILES] else "farklı (derleme tekrarlanabilir değil)"}']
               if _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1' else []),
+            *(['- Temiz kurulumda `MochizukiContinuity=false` yerine `auto` beklenir. Diğer ayarlar aşağıda karşılaştırılır.']
+              if upgrade_2117 else []),
             (f'- `OptiScaler.ini`: OpenNR 0.7.2 ile gelen anahtarlar eklendi ({", ".join(ini_added) or "yok"}), kaldırılanlar '
              f'({", ".join(ini_removed) or "yok"}); başka anahtar değişmedi'
              if upstream_ini else

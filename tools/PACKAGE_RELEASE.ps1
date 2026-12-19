@@ -186,8 +186,8 @@ RunBeforeSR=true
 ; OpenGL game runs this from OptiScaler64\, beside x86\d3d9.dll, x86\dxgi.dll or x86\opengl32.dll (the installer puts
 ; them in place).
 PresentWithoutUpscaler=false
-; Experimental pre-SR vertical cuts. Requires explicit opt-in.
-MochizukiContinuity=false
+; Auto keeps a ready NR network on compatible native DX12 pre-SR transitions. Set false to disable.
+MochizukiContinuity=auto
 NrBackend=mochizuki
 ; Lemmylevni 2.0: the motion engine of NR without upscaling's guides: 0 FidelityFX Optical Flow (OpenNR's), 1 F5.
 LegacyFlowEngine=0

@@ -1,6 +1,6 @@
-# Lemmylevni 2.1.17-dev · Kaynak ve doğrulama
+# Lemmylevni 2.1.17 · Kaynak ve doğrulama
 
-Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/1a44bfe290282808d79ccdfa20b86d04b3a36e81). Çalışma dalı `work/lemmylevni-2.1.17`. Otomatik ayarlarla sınanan kod [f0040f3cf](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f0040f3cfc53451345880d9159d83d144b4e5de6). [Dosya karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/1a44bfe290282808d79ccdfa20b86d04b3a36e81...f0040f3cfc53451345880d9159d83d144b4e5de6). Kurucu, yayın, sürüm etiketi ve paket oluşturulmadı.
+Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/1a44bfe290282808d79ccdfa20b86d04b3a36e81). Çalışma dalı `work/lemmylevni-2.1.17`. Süreklilik genişletmesinden önce otomatik ayarlarla sınanan kod [f0040f3cf](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f0040f3cfc53451345880d9159d83d144b4e5de6). [Dosya karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/1a44bfe290282808d79ccdfa20b86d04b3a36e81...f0040f3cfc53451345880d9159d83d144b4e5de6). Bu ara doğrulama için paket oluşturulmadı. Son sürümün iş akışı 2.1.16 üzerinden tam kurulum ve yükseltme denetimlerini de içeriyor.
 
 **Karar.** 2.1.16 oyun referansı olarak kalıyor. Adayı fiziksel RX 9070 XT üzerinde çalıştırmadık. Gerçek FPS, düğmeden ekrana gecikme, oyun içi HDR parlaklığı ve UE5 kaynaklı takılma oranındaki değişim bilinmiyor. Bu sayfadaki sonuçlar kaynak, benzetim, yazılımsal grafik aygıtı ve eski günlük kontrollerinden geliyor.
 
@@ -13,7 +13,7 @@ Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temeltur
 | P0 | [Dinamik çözünürlük ve önceden derlenmiş sabitleyici](drs.md) | Etkin alan küçülürken yeterli kapasitedeki geçmiş korunur. İçeriğin geçerliliği ayrıca sıfırlanır. Boş geçmişte gereksiz hareket ve derinlik örnekleri atlanır. |
 | P0 | [Görüntü koruma işlem hatlarının ön hazırlığı](hazirlik.md) | İlk kullanımda hazır kök imza ve PSO nesnelerini alır. Geç kalan işlemleri ön planda beklemez. |
 | P0 | [NR sürekliliği ve geçersiz girdiler](girdiler.md) | Hatalı hareket verisinde yalnız o karede uzamsal NR kullanılır. Hatalı renk alanında oyun karesi korunur. |
-| P0 | [Ayar ve zamanlama denetimi](../../tests/lemmylevni2/baseline217.py) | 107 dosyanın içerik ve yol kimlikleri 2.1.16 ile aynı. Önceki 142 dosyalık FG denetimi de geçti. Bu kümeler kesişiyor. |
+| P0 | [Ayar ve zamanlama denetimi](../../tests/lemmylevni2/baseline217.py) | 107 dosya 2.1.16 ile karşılaştırılıyor. Sadece NR sürekliliğinin varsayılan değeri, açıklaması ve üç kurucu sürüm yazısı için izin var. Önceki 142 dosyalık FG denetimi de geçti. Bu kümeler kesişiyor. |
 | P1 | [Present bekleme yolu](../../OptiScaler/dlssnr/amd/PresentExperimental.h) | GPU tamamlamışsa bekleme kurulmaz. Başarıyla tüketilen olay yeniden kullanılır. Tamamlanmamış gerçek iş için mevcut bekleme ve süre sınırı korunur. |
 | P1 | Arka plan işlerinin sınırlanması | Modül başına en fazla bir düşük öncelikli hazırlık işi, 64 ms sonra yeni adım yok. Sürücünün başlatılmış bir çağrısı daha uzun sürebilir. |
 | P1 | [HDR, hareket vektörleri ve kuyruk geçişleri](girdiler.md) | Eski kuyrukta yapılan yazmanın yeni kuyruğun erken sinyaliyle tamamlanmış sayılması engellendi. Sadece çizim alanı değiştiğinde pozlamanın gereksiz silinmesi de düzeltildi. |
@@ -26,7 +26,7 @@ Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temeltur
 - **Arka planda PSO hazırlığı Windows'ta varsayılan açık.** Yalnız seçili görüntü korumalarının işlem hatları hazırlanır. `LEMMY_GUARD_WARMUP=0` ile kapatılır. Wine ve Proton'da hazırlık atlanır. Oyun shader'larının kurulumda derlenmesi, ASD ve Frame Warp kapsam dışıdır.
 - Otomatik çalışma için ortam değişkeni tanımlamak gerekmez. `1` de otomatik davranışı seçer. Farklı bir değer ilgili genişletmeyi kapatır. Değişiklikler için oyunu yeniden başlatın.
 - Ayrıntılı ölçüm varsayılan olarak kapalıdır. `LEMMY_217_TRACE=1` ile açılabilir. Günlük yazımı süreyi etkileyebilir. Geçmiş aracı ayrı ve isteğe bağlıdır. Otomatik ayar değişikliği yapmaz.
-- Deneysel NR süreklilik koruması ayrı bir tercihtir. Kurulu profillerdeki `MochizukiContinuity` değeri değişmedi.
+- NR süreklilik koruması yeni kurulumda ve ayar eksikse otomatik. Kurulu profillerde kayıtlı `MochizukiContinuity=false` kapalı kalır. Menüden koruma açılıp ayarlar kaydedilebilir.
 - Bellek ve girdi güvenliği düzeltmeleri, olay nesnesi kullanımı ve mevcut sabitleyicinin iç iyileştirmeleri koddadır. Sabitleyici kendiliğinden açılmaz. 2.1.16'yı bütünüyle geri almak için sabit kaynak referansı korunuyor. Gecikme politikası, XeFG çarpanı, VSync, kare sınırı, DX9 köprüsü ve kurucu ayarları değiştirilmedi.
 
 ## Ölçümlerin yorumu
@@ -52,7 +52,17 @@ Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temeltur
 
 ### NR sürekliliği
 
-**Deneysel süreklilik koruması**, uygun DX12 oyunlarında yükseltme öncesi çizim alanının genişliği aynı kalırken yüksekliği geçici olarak azaldığında hazır ağı kullanarak güncel kareyi işlemeyi dener. [Giriş koşulları](../../OptiScaler/dlssnr/amd/AmdBridge.cpp), [süre kontrolü](../../OptiScaler/dlssnr/backend/Continuity.h) ve çalışma zamanının bellek ve uygunluk denetimleri birlikte uygulanır. Dinamik çözünürlük otomatik olmalı. NR Frame Reuse açıkken koruma devreye girmez. XeFG çarpanı bu ayardan bağımsızdır. İlk kurulumda koruma kapalıdır. Mevcut profil tercihi korunur.
+[Köprü](../../OptiScaler/dlssnr/amd/AmdBridge.cpp) doğal DX12 yolunda, yükseltme öncesi otomatik dinamik çözünürlük ile çalışan zamansal NR için [geçişleri](../../OptiScaler/dlssnr/backend/Continuity.h) değerlendirir. Ekrana eski görüntüyü koymaz. Hazır ağla o anki kareyi işler. XeFG çarpanına, sunum zamanına ve oyun içi gecikme ayarlarına müdahale etmez.
+
+| Denetim | Kabul koşulu |
+|---|---|
+| Çizim alanı | Genişlik veya yükseklik önceki değerin 2/3 ile %97 aralığına inebilir. İki eksen birden küçülürse alan en az 2/3 kalmalı, her iki eksen en az %3 küçülmeli ve ölçekler en fazla bir yüzde puan ayrılmalı. Büyütme ve oynak boyutlar korunmaya alınmaz. |
+| Hareket vektörleri | Düşük çözünürlük bayrağı veya açıkça bildirilen etkin ekran boyutu gerekir. Kaynak ve hareket dokuları kendi sınırları içinde okunur. Ayrı hareket alanı, renk alanıyla aynı oranlarda küçülüyorsa özgün örnekler korunur. Farklı oranlar için yalnız mevcut DRS dönüşümü veya uyumlu merkez ağırlıklı dönüşüm kullanılabilir. |
+| Frame Reuse | Yalnız ileri yönlü 1 ve 2 modları, uygun geçiş sayısı ve zaten çalışan eşleşen aşama. Bölünmüş mod tek ağ geçişi ister. Interleaved ve gecikmeli modlar uygun değil. Kırpma, kılavuz veya boyut değişiminde geçmiş sıfırlanır. |
+| Bellek | GPU işi tamamlanmış, ağ ve tamponlar hazır olmalı. Bütçenin %90 eşiğine en az 64 MiB mesafe aranır. Gerekirse sadece emekli yedek bırakılır ve bütçe tekrar okunur. Hazırlık öncesi belirli bir uygunluk reddinde aynı kare normal yolda bir defa denenir. |
+| Otomatik seçim | Geçerli zaman örnekleri, son NR çıktısı ve kararlı kare aralıkları gerekir. Uygun olmayan ayarlar kendiliğinden değiştirilmez. Yük artışında koruma bırakılabilir. |
+
+Yerelde [köprü deneyi](../../tests/lemmylevni2/bridge217.py) 3.200 ayar birleşimiyle çalıştı. [Frame Reuse deneyi](../../tests/lemmylevni2/reuse217.py) yedi dönem ve iki ileri yönde 28.672 kayıt kullandı. [Tampon sınırları](../../tests/lemmylevni2/keep217.py) bir milyon örnekle, [profil testi](../../tests/lemmylevni2/auto_cont217.py) 384 okuma ve kaydetme turuyla sınandı. Bunlar üretim kodunun belirli parçalarını deniyor. Gerçek kartta görüntü eşitliği veya kazanç ölçümü yok.
 
 2.1.16 Cronos kaydında seçenek açıktı ve korumaya giriş kaydı yoktu. Aynı oturumdaki 75 tampon kaydında renk alanı 1708×960, hareket tahsisi 2560×1440 idi. 74 biçim değişimi dikey kırpma değildir. Cronos ve Black Flag profillerinde parlak kenar koruması açıktı. Dolayısıyla Windows'ta aynı ayarlarla ön hazırlığın yapabileceği iş var. Bu eski kayıtlar yeni sürümün kazancını ölçmüyor.
 

@@ -2,9 +2,10 @@
 """2.1.15: each version-specific package check of tools/lemmylevni-tam-paket.py rejects a deliberately broken copy
 of the real 2.1.15 full installer (run in CI's tam-paket job, after the real comparison passed).
 
-Four copies, each with one change and a rebuilt SHA256SUMS.txt so that only the targeted check can object:
+Copies have one change and a rebuilt SHA256SUMS.txt so that the target check must catch it.
   a file added to the installed list, an executable line of kurulum/Kur.ps1, an OptiScaler.ini line beyond the
-  version, and kurulum/NrCopies.ps1.
+  version, and kurulum/NrCopies.ps1. For 2.1.17 also reject wrong clean defaults, stale DLLs,
+  missing build markers and unexpected file changes.
 
   python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.14-lemmylevni 2.1.15-lemmylevni
 """
@@ -30,7 +31,8 @@ def mutate(src, dst, change):
     contents.pop('SHA256SUMS.txt', None)
     contents['SHA256SUMS.txt'] = ''.join(f'{hashlib.sha256(contents[n]).hexdigest().upper()} *{n}\n'
                                          for n in sorted(contents)).encode('utf-8')
-    with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as out:
+    # Test copies are local and short-lived. Avoid compressing hundreds of MiB for every mutation.
+    with zipfile.ZipFile(dst, 'w', zipfile.ZIP_STORED) as out:
         for n in sorted(contents):
             out.writestr(n, contents[n])
 
@@ -52,6 +54,35 @@ def main(old, new, old_ver, new_ver):
              ('an executable line of Kur.ps1', script, 'installer script differs from the previous full installer: Kur.ps1'),
              ('an OptiScaler.ini line beyond the version', ini, f'{new_ver} must preserve the complete {old_ver} INI'),
              ('kurulum/NrCopies.ps1', copies, 'installer script changed: NrCopies.ps1')]
+    if (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni'):
+        def replace(path, old_bytes, new_bytes):
+            def change(c):
+                assert old_bytes in c[path], path
+                c[path] = c[path].replace(old_bytes, new_bytes)
+            return change
+
+        def restore(path):
+            def change(c):
+                with zipfile.ZipFile(old) as z:
+                    c[path] = z.read(path)
+            return change
+
+        key = b'MochizukiContinuity=auto'
+        for value in (b'false', b'true', b'auto\r\nMochizukiContinuity=false'):
+            cases.append((f'wrong clean default {value}', replace('OptiScaler.ini', key, b'MochizukiContinuity=' + value),
+                          'continuity must be auto'))
+        for dll, marker in (('OptiScaler.dll', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
+                            ('MochizukiNrRuntime.dll', b'LEMMY_217_ADAPTIVE_VRAM')):
+            cases.append((f'old {dll}', restore(dll), f'stale 2.1.16 binary: {dll}'))
+            cases.append((f'no 2.1.17 marker in {dll}', replace(dll, marker, bytes(len(marker))),
+                          f'missing 2.1.17 build marker in {dll}'))
+        cases.append(('changed XeFG pacing', replace('OptiScaler.ini', b'ExtraPacing=auto', b'ExtraPacing=true'),
+                      f'{new_ver} must preserve the complete {old_ver} INI'))
+        cases.append(('missing runtime API', replace('MochizukiNrRuntime.dll', b'MochizukiNrGetFrameOrigin',
+                                                   b'MochizukiNrBadFrameOrigin'),
+                      'missing paired API in MochizukiNrRuntime.dll: MochizukiNrGetFrameOrigin'))
+        cases.append(('changed license', lambda c: c.update({'Licenses/F5_LICENSE.txt': b'bad'}),
+                      'unexpected 2.1.17 change: Licenses/F5_LICENSE.txt'))
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         for name, change, expected in cases:
@@ -68,7 +99,7 @@ def main(old, new, old_ver, new_ver):
                 print(text.getvalue()[-2000:])
     if failed:
         return 1
-    print(f'PASS paket215_bozuk: the {old_ver} -> {new_ver} checks reject each of 4 deliberately broken packages')
+    print(f'PASS paket215_bozuk: the {old_ver} -> {new_ver} checks reject each of {len(cases)} deliberately broken packages')
     return 0
 
 
