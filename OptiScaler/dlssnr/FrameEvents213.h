@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Performance212.h"
+#include "Hitch217.h"
 #include <atomic>
 
 // Passive diagnostics. Never drive the timing/FG policy with these observations.
@@ -100,6 +101,7 @@ inline Tick Open(unsigned index, Tick stamp, Tick id, const void* owner) noexcep
     // A gap ends at the current start. Keep both sides of the interval for comparison.
     if (e.gap > t.window.high.gap)
         t.window.preceding = t.previous;
+    Hitch217::Observe(index, t.previous, e);
     t.window.Accept(e);
     t.previous = e;
     if (!t.since || stamp < t.since)
@@ -190,6 +192,7 @@ inline void Gpu(Tick ticket, double ms) noexcept
 }
 inline void Poll() noexcept
 {
+    Hitch217::Poll(busy, drops);
     // Only the render entry drains summaries. Never write a line from a provider callback.
     Distribution d;
     unsigned index = 0;

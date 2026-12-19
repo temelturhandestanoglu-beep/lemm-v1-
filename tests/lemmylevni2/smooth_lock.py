@@ -130,7 +130,20 @@ def rows(lines):
 def check():
     recovered = {p: restore_212(p) for p in EDITS_213}
     for p, blob in {**ADDED_213, **ADDED_216}.items():
-        if git("hash-object", "--", p) != [blob]:
+        if p == 'OptiScaler/dlssnr/FrameEvents213.h':
+            # The three insertions only observe a retired event and pump it at the render entry.
+            # Keep the original helper pinned byte-for-byte after reversing those exact additions.
+            if git("hash-object", "--", p) != ["84aadf8c957a802be7cc5acf94005744d39f28ae"]:
+                raise SystemExit("Unreviewed event tap")
+            original = Path(p).read_bytes().replace(b"\r\n", b"\n")
+            for insert in (b'#include "Hitch217.h"\n', b'    Hitch217::Observe(index, t.previous, e);\n',
+                           b'    Hitch217::Poll(busy, drops);\n'):
+                if original.count(insert) != 1:
+                    raise SystemExit("Unexpected diagnostic insertions")
+                original = original.replace(insert, b"")
+            if original != subprocess.check_output(["git", "cat-file", "blob", blob]):
+                raise SystemExit("Timing path changed")
+        elif git("hash-object", "--", p) != [blob]:
             raise SystemExit("Changed helper " + p)
     for p in ["OptiScaler/framegen/IFGFeature_Dx12.cpp", "tools/dx9-x86/proxy.cpp", "tools/dx9-x86/proxy_dxgi.cpp"]:
         if recovered[p] != subprocess.check_output(["git", "show", BASE + ":" + p]):

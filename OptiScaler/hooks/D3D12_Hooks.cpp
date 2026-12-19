@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "D3D12_Hooks.h"
+#include <dlssnr/Creation217.h>
+#include <psapi.h>
 #include <dlssnr/DlssNr_ExposureScan.h>
 #include <dlssnr/amd/GraphicsTracker.h>
 #include <dlssnr/amd/GraphicsInvocation.h>
@@ -2603,6 +2605,38 @@ static HRESULT hkCheckFeatureSupport(ID3D12Device* device, D3D12_FEATURE Feature
     return result;
 }
 
+// Read image ranges once, never ask the loader for a module while timing resource creation.
+// The return address identifies the immediate caller only. Engines in separate DLLs stay "other".
+static void EnableCreation217() noexcept
+{
+    static const bool started = []() noexcept
+    {
+        wchar_t flag[2] {};
+        LARGE_INTEGER hz {};
+        if (GetEnvironmentVariableW(L"LEMMY_217_TRACE", flag, 2) != 1 || flag[0] != L'1' ||
+            !QueryPerformanceFrequency(&hz) || hz.QuadPart <= 0)
+            return false;
+        auto range = [](HMODULE module) noexcept
+        {
+            MODULEINFO info {};
+            if (!module || !GetModuleInformation(GetCurrentProcess(), module, &info, sizeof(info)))
+                return DlssNr::Creation217::Range {};
+            return DlssNr::Creation217::Range { reinterpret_cast<std::uintptr_t>(info.lpBaseOfDll), info.SizeOfImage };
+        };
+        HMODULE self = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&DlssNr::Creation217::meter), &self);
+        auto& stats = DlssNr::Creation217::meter;
+        stats.exe = range(GetModuleHandleW(nullptr));
+        stats.mod = range(self);
+        stats.frequency = static_cast<DlssNr::Creation217::Tick>(hz.QuadPart);
+        stats.last = DlssNr::Creation217::Clock();
+        DlssNr::Creation217::enabled.store(true, std::memory_order_release);
+        return true;
+    }();
+    (void) started;
+}
+
 VALIDATE_HOOK(hkCreateCommittedResource, PFN_CreateCommittedResource)
 static HRESULT hkCreateCommittedResource(ID3D12Device* device, const D3D12_HEAP_PROPERTIES* pHeapProperties,
                                          D3D12_HEAP_FLAGS HeapFlags, const D3D12_RESOURCE_DESC* pDesc,
@@ -2631,8 +2665,11 @@ static HRESULT hkCreateCommittedResource(ID3D12Device* device, const D3D12_HEAP_
         }
     }
 
+    const auto stamp = DlssNr::Creation217::Begin();
     const HRESULT created = o_CreateCommittedResource(device, pHeapProperties, HeapFlags, pDesc, InitialResourceState,
                                                       pOptimizedClearValue, riidResource, ppvResource);
+    if (stamp)
+        DlssNr::Creation217::End(DlssNr::Creation217::Api::Committed, _ReturnAddress(), stamp, FAILED(created));
 
     // Where the exposure scan sees the game's resources. Silent and cheap for everything that does
     // not match, and it does nothing at all unless Neural Rendering is running.
@@ -2668,8 +2705,11 @@ static HRESULT hkCreatePlacedResource(ID3D12Device* device, ID3D12Heap* pHeap, U
         }
     }
 
+    const auto stamp = DlssNr::Creation217::Begin();
     const HRESULT created =
         o_CreatePlacedResource(device, pHeap, HeapOffset, pDesc, InitialState, pOptimizedClearValue, riid, ppvResource);
+    if (stamp)
+        DlssNr::Creation217::End(DlssNr::Creation217::Api::Placed, _ReturnAddress(), stamp, FAILED(created));
 
     if (SUCCEEDED(created) && ppvResource != nullptr)
         DlssNr::ExposureScan::NoteResource(pDesc, (ID3D12Resource*) *ppvResource);
@@ -3018,6 +3058,7 @@ static void HookToDevice(ID3D12Device* InDevice)
     // Apply the detour
     if (o_CreateSampler != nullptr)
     {
+        EnableCreation217();
         DetourTransactionBegin();
         DetourUpdateThread(GetCurrentThread());
 
