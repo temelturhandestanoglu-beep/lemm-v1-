@@ -267,6 +267,29 @@ struct Dxgi
             return SUCCEEDED(owner.As(&d3d10)) && Make10(w, h, cpu);
         }
 
+        // 2.1.16: a game can leave a predicate set at Present (predicated rendering), and the copies below obey it: a
+        // predicate that skips them would hand the host an old frame. They run without one; the game's predicate and
+        // its value come back afterwards. Our own code; the idea is from TheAutomatic's DLSSNR-AMD 0.1.1sp7.
+        template <class Device, class Predicate> struct Unpredicated
+        {
+            Device* device;
+            ComPtr<Predicate> predicate;
+            BOOL value = FALSE;
+            explicit Unpredicated(Device* d) : device(d)
+            {
+                device->GetPredication(&predicate, &value);
+                if (predicate)
+                    device->SetPredication(nullptr, FALSE);
+            }
+            ~Unpredicated()
+            {
+                if (predicate)
+                    device->SetPredication(predicate.Get(), value);
+            }
+            Unpredicated(const Unpredicated&) = delete;
+            Unpredicated& operator=(const Unpredicated&) = delete;
+        };
+
         void Store(const void* from, UINT pitch)
         {
             const UINT row = width * 4;
@@ -284,6 +307,7 @@ struct Dxgi
                 ComPtr<ID3D11Texture2D> source;
                 if (FAILED(back->QueryInterface(IID_PPV_ARGS(&source))))
                     return false;
+                const Unpredicated<ID3D11DeviceContext, ID3D11Predicate> unpredicated(context.Get());
                 if (desc.SampleDesc.Count > 1)
                     context->ResolveSubresource(texture11.Get(), 0, source.Get(), 0, resolved);
                 else
@@ -309,6 +333,7 @@ struct Dxgi
             ComPtr<ID3D10Texture2D> source;
             if (FAILED(back->QueryInterface(IID_PPV_ARGS(&source))))
                 return false;
+            const Unpredicated<ID3D10Device, ID3D10Predicate> unpredicated(d3d10.Get());
             if (desc.SampleDesc.Count > 1)
                 d3d10->ResolveSubresource(texture10.Get(), 0, source.Get(), 0, resolved);
             else

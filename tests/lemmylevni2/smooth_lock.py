@@ -57,9 +57,13 @@ EDITS_213 = {
     "tools/dx9-x86/proxy.cpp": (
         "113a91b387635345c1521fc67e65ec06fd635e75", "3815fa47c2aa60319f78dc879fd0d8c72b2cbbd9",
         [(16, 16, 16, 17), (126, 126, 127, 128), (140, 140, 142, 143), (174, 176, 177, 180), (177, 182, 181, 187), (217, 220, 222, 223)]),
+    # 2.1.16 (owner's approval, 19 Dec 2026): the reviewed 2.1.13 edits plus the D3D10/D3D11 capture copies run
+    # without the game's predicate (Unpredicated: the helper where 2.1.13 removed nine lines, and one line in each copy
+    # path); the 2.1.13 blob was 23a21116.
     "tools/dx9-x86/proxy_dxgi.cpp": (
-        "1afb3e44f0b3bfdcdfef4ed4e05693c48908d506", "23a21116649e33e3fbbd5e2e1d13d06f549bf1f5",
-        [(17, 17, 17, 18), (268, 277, 269, 269), (280, 283, 272, 273), (303, 304, 293, 299), (323, 324, 318, 321)]),
+        "1afb3e44f0b3bfdcdfef4ed4e05693c48908d506", "9419d9b80057ee7c91d28cdcab0dfff6ebf7fa52",
+        [(17, 17, 17, 18), (268, 277, 269, 292), (280, 283, 295, 296), (296, 296, 309, 310), (303, 304, 317, 323),
+         (316, 316, 335, 336), (323, 324, 343, 346)]),
 }
 ADDED_213 = {'tools/dx9-x86/GpuCopy213.h': '4450375cd00b9c6a70e2cecdc04299e1152b3ebb', 'OptiScaler/dlssnr/FrameEvents213.h': 'dcfc32c9c9141e4695724e63b39c33961c5f725c'}
 APPROVED.update({name: spec[1] for name, spec in EDITS_213.items()})

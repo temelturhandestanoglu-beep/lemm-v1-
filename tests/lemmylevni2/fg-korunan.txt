@@ -116,7 +116,7 @@ ab1afc3f212d3429035865beee77e321cb6212f0 tools/dx9-x86/exports_opengl32.def
 266554b3781d586546fbd1b8a3988f692166a86c tools/dx9-x86/exports_opengl32.inc
 120b461138c4e0448c8cc8143bc84eb220d91389 tools/dx9-x86/host.cpp
 3815fa47c2aa60319f78dc879fd0d8c72b2cbbd9 tools/dx9-x86/proxy.cpp
-23a21116649e33e3fbbd5e2e1d13d06f549bf1f5 tools/dx9-x86/proxy_dxgi.cpp
+9419d9b80057ee7c91d28cdcab0dfff6ebf7fa52 tools/dx9-x86/proxy_dxgi.cpp
 78d518b4dd45a0587e5ec44a3760302dd16071dd tools/dx9-x86/proxy_gl.cpp
 25926c4515345088d7bd23cf8c7d3a850470634e OptiScaler/dlssnr/amd/F5Flow.cpp
 ea1dd27a0da6a74503130233a449d55c34e21ee5 OptiScaler/dlssnr/amd/F5Flow.h
