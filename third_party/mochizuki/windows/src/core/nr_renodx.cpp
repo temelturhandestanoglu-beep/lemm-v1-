@@ -901,9 +901,9 @@ struct Stage::Impl {
                     pos = text;
                 }
                 *pos++ = sep;
-                pos = std::to_chars(pos, end, b).ptr;
+                pos = std::to_chars(pos, pos + 10, b).ptr;
                 *pos++ = ':';
-                pos = std::to_chars(pos, end, uint64_t(v)).ptr;
+                pos = std::to_chars(pos, pos + 20, uint64_t(v)).ptr;
             }
         };
         append(',', views);

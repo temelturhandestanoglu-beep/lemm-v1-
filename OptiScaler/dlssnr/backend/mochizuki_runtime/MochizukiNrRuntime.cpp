@@ -5275,7 +5275,7 @@ struct Session
     // The frame through the RenoDX stage (TheAutomatic/dlss-5-amd-project's MochizukiNrRuntime): RenoDX encodes the
     // frame into the network's proxy and composes each pass's answer back, the network running once per pass of its
     // stack with that pass's own controls and history (feature pass + 1). Returns whether a pass used its history.
-    // A non-null readback replaces the frame's image for the final copy to the shared buffer only.
+    // A non-null readback is the source for the final format conversion or the copy to the shared buffer.
     bool RecordReno(VkCommandBuffer c, nr::EngineFrame& frame, VkImage& readback)
     {
         const nr::renodx::Settings& rs = job.reno;
@@ -5462,7 +5462,8 @@ struct Session
             if (!result.ok)
                 resetPending = true;
         }
-        else if (!netImage.image && job.controls.apply_model)
+        else if (job.controls.apply_model && (!netImage.image || (colourVk == VK_FORMAT_B10G11R11_UFLOAT_PACK32 &&
+                                                                  geometry.netFormat == VK_FORMAT_R16G16B16A16_SFLOAT)))
             readback = runtime->reno->record_for_readback(c, sf, network);
         else
             runtime->reno->record(c, sf, network);
@@ -5715,15 +5716,24 @@ struct Session
 
         if (netImage.image)
         {
-            // The answer back into the frame's format, where the write-back below takes it.
-            ImageBarrier(c, netImage.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+            // Keep both float conversions. Read the same RGBA16F bits from the stage when it supplied the image.
+            const VkImage answer = readback ? readback : netImage.image;
+            ImageBarrier(c, answer, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                          VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                          VK_ACCESS_TRANSFER_READ_BIT);
             ImageBarrier(c, colour.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                          VK_ACCESS_TRANSFER_WRITE_BIT);
-            Blit(c, netImage.image, colour.image, { 0, 0 }, { int32_t(w), int32_t(h) }, { 0, 0 },
-                 { int32_t(w), int32_t(h) }, VK_FILTER_NEAREST);
+            Blit(c, answer, colour.image, { 0, 0 }, { int32_t(w), int32_t(h) }, { 0, 0 }, { int32_t(w), int32_t(h) },
+                 VK_FILTER_NEAREST);
+            if (readback)
+            {
+                ImageBarrier(c, readback, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                             VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+                readback = VK_NULL_HANDLE; // The buffer must receive the converted frame, not the stage image.
+            }
         }
         const VkImage source = readback ? readback : colour.image;
         ImageBarrier(c, source, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,

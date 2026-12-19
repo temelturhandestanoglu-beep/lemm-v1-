@@ -26,9 +26,13 @@ void CSMain()
     float2 a = float2(dot(mouse, Calibration.xy), dot(mouse, Calibration.zw));
     float angle = length(a);
     float3 limits = float3(PixelAngle, MaxYaw, MaxPitch);
-    if (!all(isfinite(limits)) || !all(isfinite(Calibration)) || !all(limits > 0.0f) ||
-        !isfinite(angle) || angle < 1e-7f || any(abs(float2(delta)) > 8192.0f) ||
-        any(abs(a) > limits.yz))
+    // FXC can fold floating-point finiteness checks under its normal optimizations.
+    // Validate raw exponent/sign bits, including the unused axis and a wrapped INT_MIN.
+    uint3 bits = asuint(limits);
+    if (any(bits < 0x00800000u) || any(bits >= 0x7f800000u) ||
+        any((asuint(Calibration) & 0x7fffffffu) >= 0x7f800000u) ||
+        (asuint(angle) & 0x7fffffffu) >= 0x7f800000u || angle < 1e-7f ||
+        any(abs(float2(delta)) > 8192.0f) || any(abs(a) > limits.yz))
     {
         Latched[0] = float4(1, 0, 0, 0);
         Latched[1] = float4(0, 1, 0, 0);

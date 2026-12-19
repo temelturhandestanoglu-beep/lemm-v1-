@@ -21,7 +21,7 @@ def cut(a, b):
 assert "sf.colour = sf.output = frame.colour;" in runtime
 assert "frame.colour.usage = kImageUsage;" in runtime
 assert "sub.renoTouched = true;\n            consumed = RecordReno(c, frame, readback);" in runtime
-assert "if (reuse)" in cut("bool RecordReno(", "else if (!netImage.image && job.controls.apply_model)")
+assert "if (reuse)" in cut("bool RecordReno(", "else if (job.controls.apply_model &&")
 
 # Minimal binary fixtures for the stage's reflection code. Track the sampled input of the
 # encode/linearize programs and the storage output of the decode. No shader runs in vk_stub.
@@ -43,6 +43,7 @@ cpp = r"""
 #include <vector>
 #define vkGetQueryPoolResults stubResults
 #define vkCmdCopyImage stubCopy
+#define vkCmdBlitImage stubBlit
 #define vkCmdPipelineBarrier stubBarrier
 #define vkCmdBindPipeline stubPipeline
 #define vkCreateImageView stubView
@@ -53,6 +54,7 @@ cpp = r"""
 #include "vk_stub.cpp"
 #undef vkGetQueryPoolResults
 #undef vkCmdCopyImage
+#undef vkCmdBlitImage
 #undef vkCmdPipelineBarrier
 #undef vkCmdBindPipeline
 #undef vkCreateImageView
@@ -64,19 +66,21 @@ using namespace nr::renodx;
 
 @usage@
 @barrier@
+@blit@
 const auto frame = fresh<VkImage>();
+const auto packed = fresh<VkImage>();
 const auto target = fresh<VkBuffer>();
 std::map<VkImage,VkImageLayout> layout;
 std::map<VkImageView,VkImage> views;
 std::map<VkDescriptorSet,std::pair<VkImageView,bool>> sets;
 bool failView = false, noStorage = false;
 struct Trace {
-    VkImage copiedIn{}, copiedOut{}, sampled{}, decoded{}, bufferSource{};
+    VkImage copiedIn{}, copiedOut{}, sampled{}, decoded{}, bufferSource{}, conversionSource{}, readySource{};
     VkBufferImageCopy region{};
     VkImageMemoryBarrier restored{};
     std::vector<VkPipeline> shaders;
     std::vector<unsigned> network;
-    unsigned transfers = 0, bypass = 0;
+    unsigned transfers = 0, bypass = 0, blits = 0;
 } q;
 bool timeQueries = false;
 std::string timing;
@@ -134,10 +138,30 @@ void vkCmdPipelineBarrier(VkCommandBuffer,VkPipelineStageFlags src,VkPipelineSta
         const auto& b=a[i];
         if(b.oldLayout!=VK_IMAGE_LAYOUT_UNDEFINED) assert(layout.at(b.image)==b.oldLayout);
         layout[b.image]=b.newLayout;
-        if(q.bufferSource==b.image) {
+        if(b.srcAccessMask==VK_ACCESS_MEMORY_WRITE_BIT && b.dstAccessMask==VK_ACCESS_TRANSFER_READ_BIT &&
+           src==VK_PIPELINE_STAGE_ALL_COMMANDS_BIT && dst==VK_PIPELINE_STAGE_TRANSFER_BIT)
+            q.readySource=b.image;
+        if(q.bufferSource==b.image || q.conversionSource==b.image) {
             assert(src==VK_PIPELINE_STAGE_TRANSFER_BIT && dst==VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+            assert(!q.bufferSource || !q.conversionSource);
             q.restored=b;
         }
+    }
+}
+void vkCmdBlitImage(VkCommandBuffer,VkImage src,VkImageLayout sl,VkImage dst,VkImageLayout dl,
+                    uint32_t n,const VkImageBlit* r,VkFilter filter) {
+    if(src!=packed && dst!=packed) return;  // stage format fallback
+    assert(n==1 && filter==VK_FILTER_NEAREST && sl==VK_IMAGE_LAYOUT_GENERAL && dl==sl);
+    assert(layout.at(src)==sl && layout.at(dst)==dl);
+    const bool upload=q.blits++==0;
+    if(upload) assert(src==packed && dst==frame);
+    else {
+        assert(q.blits==2 && dst==packed && src==q.readySource);
+        q.conversionSource=src;
+    }
+    for(auto corners:{r->srcOffsets,r->dstOffsets}) {
+        assert(corners[0].x==0 && corners[0].y==0 && corners[0].z==0);
+        assert(corners[1].x==(upload?3840:3777) && corners[1].y==(upload?2160:2011) && corners[1].z==1);
     }
 }
 void vkCmdCopyImage(VkCommandBuffer,VkImage src,VkImageLayout sl,VkImage dst,VkImageLayout dl,
@@ -154,16 +178,21 @@ void vkCmdCopyImageToBuffer(VkCommandBuffer,VkImage src,VkImageLayout sl,VkBuffe
                             uint32_t n,const VkBufferImageCopy* r){
     if (dst!=target) return;  // HDR exposure probe
     assert(n==1 && layout.at(src)==sl && sl==VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    if(q.conversionSource && q.conversionSource!=frame) assert(q.restored.image==q.conversionSource);
     q.bufferSource=src; q.region=*r; ++q.transfers;
 }
 }
 
 Trace record(Stage& stage, StageFrame sf, bool reference, bool apply=true, bool convert=false){
     q={};
-    layout[frame]=VK_IMAGE_LAYOUT_GENERAL;  // just uploaded
+    layout[convert?packed:frame]=VK_IMAGE_LAYOUT_GENERAL;  // just uploaded
     const auto c=fresh<VkCommandBuffer>();
-    const uint32_t w=3777,h=2011;
-    struct {VkImage image;} colour{frame}, netImage{convert?fresh<VkImage>():nullptr};
+    const uint32_t w=3777,h=2011,W=3840,H=2160;
+    struct {VkImage image;} colour{convert?packed:frame}, netImage{convert?frame:nullptr};
+    const auto colourVk=convert?VK_FORMAT_B10G11R11_UFLOAT_PACK32:sf.colour.format;
+    struct {VkFormat netFormat;} geometry{convert?sf.colour.format:VK_FORMAT_UNDEFINED};
+@ready@
+@upload@
     struct {VkBuffer buffer;} output{target},input{fresh<VkBuffer>()};
     struct { VkBufferImageCopy vk{}; VkDeviceSize bytes=0; } colourFootprint;
     colourFootprint.vk.bufferRowLength=3904;
@@ -177,17 +206,21 @@ Trace record(Stage& stage, StageFrame sf, bool reference, bool apply=true, bool 
     Stage::Network network=[](unsigned k,const auto&,const auto&,bool){q.network.push_back(k);};
     if(reference) stage.record(c,sf,network);
 @choose@
+    const auto borrowed=readback;
 @transfer@
     assert(q.transfers==unsigned(apply) && q.bypass==unsigned(!apply));
+    assert(q.blits==(convert?2u:0u));
+    if(convert) assert(q.conversionSource==(borrowed?borrowed:frame));
     if(apply){
-        assert(q.bufferSource==(readback?readback:frame));
+        assert(q.bufferSource==(convert?packed:borrowed?borrowed:frame));
         assert(q.region.bufferRowLength==3904 && q.region.bufferImageHeight==2160);
         assert(q.region.imageExtent.width==w && q.region.imageExtent.height==h && q.region.imageExtent.depth==1);
-        if(readback){
-            assert(readback!=frame && layout.at(frame)==VK_IMAGE_LAYOUT_GENERAL);
-            assert(q.restored.image==readback && q.restored.newLayout==VK_IMAGE_LAYOUT_GENERAL);
+        if(borrowed){
+            assert(borrowed!=frame && layout.at(frame)==VK_IMAGE_LAYOUT_GENERAL);
+            assert(q.restored.image==borrowed && q.restored.newLayout==VK_IMAGE_LAYOUT_GENERAL);
+            assert(q.restored.oldLayout==(convert?VK_IMAGE_LAYOUT_GENERAL:VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL));
             assert(q.restored.srcAccessMask==VK_ACCESS_TRANSFER_READ_BIT);
-            assert((q.restored.dstAccessMask & VK_ACCESS_MEMORY_WRITE_BIT)!=0);
+            assert(q.restored.dstAccessMask==(VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT));
         }
     }
     return q;
@@ -210,7 +243,7 @@ int main(int argc,char**){
     const bool enabled=argc==1;
     nr::HostDevice host{};
     host.physical=fresh<VkPhysicalDevice>(); host.device=fresh<VkDevice>();
-    unsigned cases=0, saved=0;
+    unsigned cases=0, saved=0, converted=0, avoided=0;
     for(auto fmt:{VK_FORMAT_B8G8R8A8_UNORM,VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_A2B10G10R10_UNORM_PACK32,
                   VK_FORMAT_R16G16B16A16_SFLOAT,VK_FORMAT_B10G11R11_UFLOAT_PACK32}){
         StageConfig config{};
@@ -241,6 +274,21 @@ int main(int argc,char**){
                 } else assert(b.copiedIn && b.copiedOut && b.bufferSource==frame);
                 ++cases;
             }
+            if(fmt==VK_FORMAT_R16G16B16A16_SFLOAT) {
+                auto ref=record(stage,sf,true,true,true);
+                assert(ref.copiedIn && ref.copiedOut && ref.conversionSource==frame);
+                for(int i=0;i<72;i++){
+                    auto direct=record(stage,sf,false,true,true);
+                    assert(ref.shaders==direct.shaders && ref.network==direct.network);
+                    assert(direct.bufferSource==packed && direct.conversionSource==(enabled?ref.copiedOut:frame));
+                    assert(bool(direct.copiedIn)==!enabled && bool(direct.copiedOut)==!enabled);
+                    assert(direct.sampled==(enabled?frame:direct.copiedIn));
+                    avoided+=!direct.copiedIn+!direct.copiedOut;
+                    ++converted;
+                }
+                auto bypass=record(stage,sf,false,false,true);
+                assert(bypass.copiedOut && bypass.conversionSource==frame && bypass.bypass==1);
+            }
         }
         auto rich=config.settings;
         rich.passes=2; rich.sdr_black_restore=2; rich.look_mode=true; rich.look_strength=0.8f;
@@ -254,7 +302,8 @@ int main(int argc,char**){
         failView=true; auto f=record(stage,sf,false); failView=false;
         assert(f.copiedIn && f.sampled==f.copiedIn);
         assert(record(stage,sf,false,false).copiedOut);           // passthrough buffer
-        assert(record(stage,sf,false,true,true).copiedOut);       // separate conversion image
+        if(fmt!=VK_FORMAT_R16G16B16A16_SFLOAT)
+            assert(record(stage,sf,false,true,true).copiedOut);   // unknown conversion retains old route
         auto region=sf; region.colour.image_width=4096;
         assert(record(stage,region,false).copiedOut);
         auto writable=sf; writable.colour.usage|=VK_IMAGE_USAGE_STORAGE_BIT; writable.output=writable.colour;
@@ -290,15 +339,21 @@ int main(int argc,char**){
         timeQueries=false;
     }
     assert(views.empty());
+    std::printf("PASS direct=%d, %u Cronos R11G11B10 to RGBA16F recordings, %u copies avoided, "
+                "both NEAREST blits retained, stage restored before packed output\n",enabled,converted,avoided);
     std::printf("PASS direct=%d, %u 4K recordings, %u image copies avoided, original shader sequence, "
                 "view lifetime, crop, pitch, barriers and fallbacks (Vulkan stub)\n",enabled,cases,saved);
 }
 """
 cpp = (cpp.replace("@usage@", cut("constexpr VkImageUsageFlags kImageUsage", "struct Image"))
        .replace("@barrier@", cut("void ImageBarrier(", "// A transfer's writes"))
+       .replace("@blit@", cut("void Blit(", "// The part of `image`"))
+       .replace("@ready@", cut("auto ready = [&](VkImage image)", "        // The frame goes up"))
+       .replace("@upload@", cut("// Geometry::netFormat: the network runs", "        const bool motion ="))
        .replace("@failure@", cut("if (sub.renoTouched &&", "            if (!zeroOutputFallback"))
-       .replace("@choose@", cut("else if (!netImage.image && job.controls.apply_model)", "        dispatches.store"))
-       .replace("@transfer@", cut("const VkImage source = readback", "        // Person protection's first pass")))
+       .replace("@choose@", cut("else if (job.controls.apply_model &&", "        dispatches.store"))
+       .replace("@transfer@", cut("if (netImage.image)\n        {\n            // Keep both float conversions",
+                                 "        // Person protection's first pass")))
 
 with tempfile.TemporaryDirectory() as temp:
     work = Path(temp)
@@ -314,4 +369,4 @@ with tempfile.TemporaryDirectory() as temp:
     for flag in ("0", "1"):
         result = subprocess.run([exe] + (["baseline"] if flag == "0" else []), cwd=temp, check=True,
                                 env=dict(env, NR_RDX_DIRECT_READBACK=flag, NR_RENODX_PROF="6"), stdout=subprocess.PIPE, text=True)
-        print(result.stdout.strip().splitlines()[-1])
+        print(result.stdout.strip())

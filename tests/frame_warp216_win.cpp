@@ -161,6 +161,8 @@ struct Device
                 {
                     std::fprintf(stderr, "case=%s element=%u,%u got=%.9g expected=%.9g\n", name, i, j, actual[i][j],
                                  expected[i][j]);
+                    std::fprintf(stderr, "scale=%g bounds=%g,%g calibration=%g,%g,%g,%g\n", p.pixelAngle, p.maxYaw,
+                                 p.maxPitch, p.calibration[0], p.calibration[1], p.calibration[2], p.calibration[3]);
                     Fail("matrix or consumed delta");
                 }
                 worst = std::max(worst, err);
