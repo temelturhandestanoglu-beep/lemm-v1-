@@ -236,7 +236,8 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         upgrade_2113 = (old_ver, new_ver) == ('2.1.12-lemmylevni', '2.1.13-lemmylevni')
         upgrade_2114 = (old_ver, new_ver) == ('2.1.13-lemmylevni', '2.1.14-lemmylevni')
         upgrade_2115 = (old_ver, new_ver) == ('2.1.14-lemmylevni', '2.1.15-lemmylevni')
-        if (upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115) and (added or removed):
+        upgrade_2116 = (old_ver, new_ver) == ('2.1.15-lemmylevni', '2.1.16-lemmylevni')
+        if (upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116) and (added or removed):
             problems.append(f'installed file list changed: {added=} {removed=}')
         if upgrade_2110:
             for n in added:
@@ -264,14 +265,14 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(target):
-                    if not (upgrade_2110 or upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115) and \
+                    if not (upgrade_2110 or upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116) and \
                             n in CHANGED_SCRIPTS:
                         scripts_changed.append(target)
                     else:
                         problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
-        if upgrade_2110 or upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115:
+        if upgrade_2110 or upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116:
             if ini_old_text.splitlines() != ini_new_text.splitlines() or new_ver not in ini_new_text:
                 problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for the product version')
             if old.read('kurulum/NrCopies.ps1') != new.read('kurulum/NrCopies.ps1'):

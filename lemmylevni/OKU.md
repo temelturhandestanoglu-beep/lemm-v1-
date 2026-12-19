@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.15
+# Lemmylevni 2.1.16
 
 ## Kurulum ve güncelleme
 
@@ -23,6 +23,16 @@
 - **NR** sayfasında model, yoğunluk, stil ve geçiş kontrolleri bulunur. Pozlama ile model çözünürlüğü Temel görünümde Görüntü başlığındadır. F5 ayrıntıları ve deneysel HUD koruması için Gelişmiş’i seçin.
 - **FG** içinde çarpan ve FPS sınırı korunur. XeFG hata ayıklama, zamanlama, gecikme ve VSync ayarları için Gelişmiş’i seçin.
 - **IMG** etkin yükselticiye göre keskinlik veya doku ayarlarını gösterir. Teknik seçenekler Gelişmiş görünümündedir. Bağlantılar ve bileşen göstergeleri soldaki ADV sayfasına taşındı.
+
+## 2.1.16 değişiklikleri
+
+- **Ton ve renk eşleme (yeni, varsayılan kapalı).** NR'nin kaydırdığı tonu ve rengi oyunun kendi değerine geri getirir: ezilen siyahlar, koyulaşan orta tonlar, kısılan parlaklar, solan renk. Kare 32 piksellik bölgelere ve 16 parlaklık seviyesine ayrılır, her hücrede oyun karesi ile NR farkı ölçülür ve NR'nin ince ayrıntısına dokunmadan geri alınır. **NR › Model › Lemmylevni görüntü koruması (eski oyunlar) › Ton ve renk eşleme**, %0 kapalı, %100 oyunun tonu ve rengi. Yükseltmesiz NR'de ve 8 bit SDR'de çalışır. Açıkken kare başına biraz GPU süresi ekler (ölçülmedi).
+- **Menü sadeleşti.** Aynı işi yapan dört ayar (Ton sadakati, Renk sadakati, Sahneye göre siyah seviyesi, Parlak renk) kaldırıldı; yerlerini tek "Ton ve renk eşleme" ayarı aldı. Kayıtlı ayarlar kendiliğinden taşınır: sahneye göre siyah veya parlak renk açıksa %100, sadakat ayarları açıksa en yüksek değer. Eski satırlar INI'den silinir.
+- **Frame Reuse uyarısı.** Çift yönlü kare yeniden kullanımı ekrana gecikmiş kare gösterebildiği için hale azaltma ile ton ve renk eşleme o modda çalışmaz. Bu durumda menüde ve günlükte bir satır görünür. Tek yönlü modlarda ikisi de çalışır.
+- **XeFG kapanışı (upstream OptiScaler #1296).** Eski oyun köprüsünde (D3D9 ve 32 bit DX11) swapchain bırakılırken XeFG'nin swapchain'ine olan referans önce bırakılır; XeFG bağlamı pencere veya çözünürlük değişiminde ve kapanışta düzgün yok edilir.
+- **32 bit DX10/DX11 köprüsü (Black Ops II gibi).** Oyun Present sırasında koşullu çizim (predication) açık bırakırsa kareyi alan kopyalar artık atlanmaz; oyunun ayarı kopyadan sonra geri konur.
+- Gecikme ayarları, VSync, kuyruk, FPS sınırı, kare çarpanı ve modeller değişmedi. Ton ve renk eşleme kapalıyken görüntü 2.1.15 ile aynıdır.
+- **Ölçüm sınırı:** Ton ve renk eşleme simülasyonda ve WARP/yazılımsal Vulkan testlerinde doğrulandı; gerçek ekran kartında ve oyunda denenmedi. FPS, kare süresi ve gecikme ölçülmedi.
 
 ## 2.1.15 değişiklikleri
 
