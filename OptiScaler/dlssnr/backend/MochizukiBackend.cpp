@@ -29,15 +29,18 @@ struct MochizukiBackend::Api
     int32_t (*retireOnQueue)(void*, void*, ID3D12CommandQueue*) = nullptr;
     int32_t (*holdPresentGrid)(void*, UINT, UINT, UINT, UINT, UINT64) = nullptr;
     PFN_MochizukiNrDestroyAtExit destroyAtExit = nullptr;
-    // The game's exposure texture, copied on each frame's list into one slot of a readback ring and read
-    // kExposureSlots - 1 frames later, long after the GPU wrote it. Render thread only.
+    // The render thread owns the ring. Resetting the valid mask never releases an in-flight slot.
     static constexpr uint32_t kExposureSlots = 8;
     static constexpr UINT64 kExposureSlotBytes = D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT;
     ID3D12Resource* exposureRing = nullptr;
     const uint8_t* exposureMapped = nullptr;
     DXGI_FORMAT exposureFormat[kExposureSlots] {};
     float exposureScale[kExposureSlots] {};
-    uint64_t exposureFrames = 0;
+    std::shared_ptr<DlssNr::Submission::ReadbackTicket> exposureTickets[kExposureSlots];
+    std::atomic<bool> discardExposure { false };
+    uint32_t exposureWrite = 0, exposureMask = 0;
+    DXGI_FORMAT captureFormat = DXGI_FORMAT_UNKNOWN;
+    void CaptureExposure(ID3D12GraphicsCommandList* cmd, const AmdPreSr::Frame& frame);
     // MOCHIZUKI_NR_FEATURE_ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
     // needs no new session.
     bool anyQueue = false;
@@ -758,16 +761,15 @@ float ExposureTexel(const uint8_t* p, DXGI_FORMAT format)
 float MochizukiBackend::GameExposure(ID3D12GraphicsCommandList* cmd, const AmdPreSr::Frame& frame)
 {
     Api& a = *api;
-    if (!frame.exposure)
-    {
-        a.exposureFrames = 0;
-        return 0.f;
-    }
-    const D3D12_RESOURCE_DESC ed = frame.exposure->GetDesc();
+    a.captureFormat = DXGI_FORMAT_UNKNOWN;
+    if (a.discardExposure.exchange(false, std::memory_order_relaxed) || frame.reset)
+        a.exposureMask = 0;
+    const auto ed = frame.exposure ? frame.exposure->GetDesc() : D3D12_RESOURCE_DESC {};
     const DXGI_FORMAT format = ExposureFloat(ed.Format);
-    if (ed.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || ed.SampleDesc.Count != 1 || !ExposureFormat(format))
+    if (!frame.exposure || ed.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || ed.SampleDesc.Count != 1 ||
+        !ExposureFormat(format))
     {
-        a.exposureFrames = 0;
+        a.exposureMask = 0;
         return 0.f;
     }
     if (!a.exposureRing)
@@ -796,11 +798,48 @@ float MochizukiBackend::GameExposure(ID3D12GraphicsCommandList* cmd, const AmdPr
         }
         a.exposureMapped = static_cast<const uint8_t*>(mapped);
     }
-    const uint32_t slot = uint32_t(a.exposureFrames % Api::kExposureSlots);
+    a.captureFormat = format;
+    const uint32_t old = (a.exposureWrite + 1) % Api::kExposureSlots;
+    if (!(a.exposureMask & (1u << old)) || !a.exposureTickets[old]->Ready(true))
+        return 0.f;
+    const float e =
+        ExposureTexel(a.exposureMapped + old * Api::kExposureSlotBytes, a.exposureFormat[old]) * a.exposureScale[old];
+    return std::isfinite(e) && e > 0.f ? e : 0.f;
+}
+
+// Only after a successful split. Never leave an untracked copy on an unsplit list when PrepareFrame or the cut fails.
+void MochizukiBackend::Api::CaptureExposure(ID3D12GraphicsCommandList* cmd, const AmdPreSr::Frame& frame)
+{
+    if (captureFormat == DXGI_FORMAT_UNKNOWN)
+        return;
+    const uint32_t slot = exposureWrite;
+    exposureWrite = (exposureWrite + 1) % kExposureSlots;
+    exposureMask &= ~(1u << slot);
+    auto& ticket = exposureTickets[slot];
+    if (!ticket)
+    {
+        try
+        {
+            ticket = std::make_shared<DlssNr::Submission::ReadbackTicket>();
+        }
+        catch (const std::bad_alloc&)
+        {
+            return;
+        }
+    }
+    DlssNr::Submission::IReadbackList* list = nullptr;
+    if (FAILED(cmd->QueryInterface(__uuidof(DlssNr::Submission::IReadbackList), reinterpret_cast<void**>(&list))) ||
+        !list)
+        return;
+    const bool tracked = list->TrackReadback(ticket);
+    list->Release();
+    if (!tracked)
+        return;
+    const DXGI_FORMAT format = captureFormat;
     D3D12_TEXTURE_COPY_LOCATION src {}, dst {};
     src.pResource = frame.exposure;
     src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    dst.pResource = a.exposureRing;
+    dst.pResource = exposureRing;
     dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     dst.PlacedFootprint.Offset = slot * Api::kExposureSlotBytes;
     dst.PlacedFootprint.Footprint = { format, 1, 1, 1, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT };
@@ -822,15 +861,9 @@ float MochizukiBackend::GameExposure(ID3D12GraphicsCommandList* cmd, const AmdPr
     }
     const float pre = std::isfinite(frame.preExposure) && frame.preExposure > 0 ? frame.preExposure : 1.f;
     const float scale = std::isfinite(frame.exposureScale) && frame.exposureScale > 0 ? frame.exposureScale : 1.f;
-    a.exposureFormat[slot] = format;
-    a.exposureScale[slot] = scale / pre;
-    if (++a.exposureFrames < Api::kExposureSlots)
-        return 0.f;
-    // The oldest slot: the one the next frame writes.
-    const uint32_t old = uint32_t(a.exposureFrames % Api::kExposureSlots);
-    const float e =
-        ExposureTexel(a.exposureMapped + old * Api::kExposureSlotBytes, a.exposureFormat[old]) * a.exposureScale[old];
-    return std::isfinite(e) && e > 0.f ? e : 0.f;
+    exposureFormat[slot] = format;
+    exposureScale[slot] = scale / pre;
+    exposureMask |= 1u << slot;
 }
 
 ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPreSr::Frame& frame,
@@ -874,6 +907,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     // frames old with one frame of motion.
     const auto declineFrame = [this](const char* why) -> ID3D12Resource*
     {
+        if (api)
+            api->exposureMask = 0;
         if (session && api->table.ResetHistory)
             api->table.ResetHistory(session);
         SetStatus(why);
@@ -1075,6 +1110,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         job.struct_size = uint32_t(offsetof(MochizukiNrJob, first_pass_output));
         frameRc = api->table.PrepareFrame(session, &fi, &job);
     }
+    if (frameRc != MZ_NR_OK || !job.handle || !job.private_output)
+        api->exposureMask = 0;
     if (frameRc == MZ_NR_UNAVAILABLE)
     {
         // Building its network, or declining this frame; the reason goes to the menu, the details to its own log.
@@ -1165,6 +1202,10 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     if (ownLists)
         return RecordProducer(cmd, job.handle, job.private_output);
     ID3D12Resource* result = FinishRecord(cmd, job.handle, job.private_output);
+    if (!result)
+        api->exposureMask = 0;
+    else if (api->setExposure && frame.exposure)
+        api->CaptureExposure(cmd, frame);
     if (result && wantFirst)
         firstPass = static_cast<ID3D12Resource*>(job.first_pass_output);
     static uint64_t recordEvalCount = 0;
@@ -1321,6 +1362,8 @@ void MochizukiBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12Comman
             {
                 retireRc = api->retireOnQueue ? api->retireOnQueue(session, pendingJobInfo.job, q)
                                               : api->table.Retire(session, pendingJobInfo.job);
+                if (retireRc != MZ_NR_OK)
+                    api->discardExposure.store(true, std::memory_order_relaxed);
                 if (retireRc != MZ_NR_OK && api->table.GetLastError)
                     api->table.GetLastError(retireErr, sizeof retireErr);
             }
@@ -1396,6 +1439,7 @@ void MochizukiBackend::ListRecycled(ID3D12CommandList* list)
         pendingJobInfo.cmd = nullptr;
         pendingList.store(nullptr, std::memory_order_release);
         cancelling = true;
+        api->discardExposure.store(true, std::memory_order_relaxed);
         jobSession = session;
         cancel = api->table.CancelUnsubmitted;
         resetHistory = api->table.ResetHistory;
@@ -1463,6 +1507,8 @@ void MochizukiBackend::MigrateQueue(ID3D12CommandQueue* q)
     }
     session = nullptr;
     sessionReady = false;
+    if (api)
+        api->exposureMask = 0;
     ClearRuntimeStatus();
     ID3D12CommandQueue* previous = nullptr;
     {
@@ -1517,11 +1563,20 @@ bool MochizukiBackend::Shutdown()
         api->controlsSentValid = false;
         if (api->exposureRing)
         {
-            api->exposureRing->Release();
+            // No wait at shutdown. A list that may still write owns the old ring until process exit.
+            bool idle = true;
+            for (auto& ticket : api->exposureTickets)
+            {
+                if (ticket && !ticket->Ready(false))
+                    idle = false;
+                ticket.reset();
+            }
+            if (idle)
+                api->exposureRing->Release();
             api->exposureRing = nullptr;
             api->exposureMapped = nullptr;
         }
-        api->exposureFrames = 0;
+        api->exposureMask = 0;
     }
     SetStatus("mochizuki: shutdown");
     return true;
@@ -1609,6 +1664,8 @@ void MochizukiBackend::InvalidateHistory()
 // Caller holds recordMutex.
 void MochizukiBackend::ResetHistoryNow()
 {
+    if (api)
+        api->exposureMask = 0;
     if (session && api && api->table.ResetHistory)
     {
         const int32_t resetRc = api->table.ResetHistory(session);

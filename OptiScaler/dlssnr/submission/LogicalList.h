@@ -1,7 +1,9 @@
 #pragma once
 #include "SubmissionTls.h"
 #include <d3d12.h>
+#include <atomic>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace DlssNr::Submission
@@ -18,6 +20,45 @@ enum class Phase : uint32_t
 // to the queue, but before the continuation command list is submitted.
 using BetweenCallback = void (*)(ID3D12CommandQueue* queue, void* ctx);
 
+// A closed recording can be executed again. A CPU readback therefore needs BOTH its final
+// completion value and proof that the list has been reset or released. One ticket per ring slot.
+class ReadbackTicket
+{
+    friend class LogicalList;
+    std::atomic<bool> returned { true };
+    ID3D12Fence* fence = nullptr;
+    UINT64 value = 0;
+
+    void Return(ID3D12Fence* last, UINT64 signal)
+    {
+        if (last)
+            last->AddRef();
+        if (fence)
+            fence->Release();
+        fence = last;
+        value = signal;
+        returned.store(true, std::memory_order_release);
+    }
+
+  public:
+    ~ReadbackTicket()
+    {
+        if (fence)
+            fence->Release();
+    }
+
+    // The recording thread alone polls and re-arms a slot. A discarded recording is writable only.
+    bool Ready(bool forRead) const
+    {
+        if (!returned.load(std::memory_order_acquire))
+            return false;
+        if (!fence)
+            return !forRead;
+        const UINT64 done = fence->GetCompletedValue();
+        return done != UINT64_MAX && done >= value;
+    }
+};
+
 // Bookkeeping for one logical list mapped to producer + optional continuation.
 // Not a COM proxy: callers record on Current(). Game wrapping is a later increment.
 class LogicalList
@@ -27,6 +68,7 @@ class LogicalList
         ID3D12CommandAllocator* alloc = nullptr;
         ID3D12GraphicsCommandList* list = nullptr;
         UINT64 fenceValue = 0;
+        ID3D12Fence* fence = nullptr;
     };
 
     ID3D12Device* device = nullptr;
@@ -41,6 +83,54 @@ class LogicalList
     Phase phase = Phase::Idle;
     bool split = false;
     bool executed = false;
+    std::shared_ptr<ReadbackTicket> readback;
+    uintptr_t signalQueue = 0;
+
+    void ReturnReadback()
+    {
+        if (readback)
+        {
+            readback->Return(executed ? retireFence : nullptr, retireFenceValue);
+            readback.reset();
+        }
+    }
+
+    // An outstanding signal on a different queue may arrive AFTER the new one. Keep each retired
+    // continuation on its original fence. No extra Signal or queue wait is required.
+    HRESULT SelectRetireFence(ID3D12CommandQueue* queue)
+    {
+        const uintptr_t next = reinterpret_cast<uintptr_t>(queue);
+        if (signalQueue && signalQueue != next && ContinuationStillInFlight())
+        {
+            ID3D12Fence* fresh = nullptr;
+            const HRESULT hr = device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fresh));
+            if (FAILED(hr))
+                return hr;
+            if (executed && continuation)
+            {
+                // Early replay without a Reset. Retain one reference for each queue and
+                // quarantine the readback: the last signal alone cannot prove both copies.
+                try
+                {
+                    retired.push_back({ contAlloc, continuation, retireFenceValue, retireFence });
+                }
+                catch (const std::bad_alloc&)
+                {
+                    fresh->Release();
+                    return E_OUTOFMEMORY;
+                }
+                contAlloc->AddRef();
+                continuation->AddRef();
+                retireFence->AddRef();
+                readback.reset();
+            }
+            retireFence->Release();
+            retireFence = fresh;
+            retireFenceValue = 0;
+        }
+        signalQueue = next;
+        return EnsureRetireFence();
+    }
 
     static void ReleaseIf(IUnknown*& p)
     {
@@ -83,8 +173,10 @@ class LogicalList
         size_t w = 0;
         for (size_t i = 0; i < retired.size(); ++i)
         {
-            if (retired[i].fenceValue <= done)
+            auto& entry = retired[i];
+            if (entry.fenceValue <= (entry.fence == retireFence ? done : entry.fence->GetCompletedValue()))
             {
+                entry.fence->Release();
                 IUnknown* a = retired[i].alloc;
                 IUnknown* l = retired[i].list;
                 retired[i].alloc = nullptr;
@@ -128,6 +220,8 @@ class LogicalList
         r.alloc = contAlloc;
         r.list = continuation;
         r.fenceValue = fenceValue;
+        r.fence = retireFence;
+        r.fence->AddRef();
         contAlloc = nullptr;
         continuation = nullptr;
         retired.push_back(r);
@@ -143,6 +237,15 @@ class LogicalList
     uint64_t Generation() const { return generation; }
     Phase GetPhase() const { return phase; }
     bool WasSplit() const { return split; }
+
+    bool TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket)
+    {
+        if (phase != Phase::RecordingContinuation || readback || !ticket || !ticket->Ready(false))
+            return false;
+        ticket->returned.store(false, std::memory_order_relaxed);
+        readback = ticket;
+        return true;
+    }
 
     ID3D12GraphicsCommandList* Current() const
     {
@@ -252,7 +355,7 @@ class LogicalList
         if (phase != Phase::Closed)
             return E_UNEXPECTED;
         // Fence must exist before submit so Reset/Release can retain on failure.
-        HRESULT hr = EnsureRetireFence();
+        HRESULT hr = SelectRetireFence(queue);
         if (FAILED(hr))
             return hr;
 
@@ -283,7 +386,11 @@ class LogicalList
         executed = true;
         // Signal failure: GPU work is already submitted; keep resources (fence never reaches v).
         if (FAILED(hr))
+        {
+            // Never return this ticket. Even a later successful Signal cannot prove this write is complete.
+            readback.reset();
             return hr;
+        }
         return S_OK;
     }
 
@@ -300,6 +407,7 @@ class LogicalList
             return hr;
         // CreateCommandList1 path: first Reset supplies the producer allocator.
         // Closed never-executed (Create→Close→Reset) and post-Execute are both OK.
+        ReturnReadback();
         FlushRetired(false);
         if (continuation || contAlloc)
         {
@@ -330,6 +438,8 @@ class LogicalList
 
     void Release()
     {
+        ReturnReadback();
+        signalQueue = 0;
         FlushRetired(true);
         // If wait failed or GPU still busy, park current continuation then abandon unfinished refs.
         if ((continuation || contAlloc) && ContinuationStillInFlight())

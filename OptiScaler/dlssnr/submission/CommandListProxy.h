@@ -44,7 +44,14 @@ ILogicalCommandList : public IUnknown
     virtual const char* STDMETHODCALLTYPE SplitRejectionReason(void) = 0;
 };
 
-class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogicalCommandList
+// Private extension. Keep the original logical-list IID and vtable intact.
+MIDL_INTERFACE("af935696-28a8-4a97-9a99-0d38c3f2c576")
+IReadbackList : public ILogicalCommandList
+{
+    virtual bool STDMETHODCALLTYPE TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket) = 0;
+};
+
+class CommandListProxy final : public ID3D12GraphicsCommandList10, public IReadbackList
 {
     std::atomic<ULONG> refs { 1 };
     LogicalList logical;
@@ -153,6 +160,12 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
         if (riid == __uuidof(ILogicalCommandList))
         {
             *ppv = static_cast<ILogicalCommandList*>(this);
+            AddRef();
+            return S_OK;
+        }
+        if (riid == __uuidof(IReadbackList))
+        {
+            *ppv = static_cast<IReadbackList*>(this);
             AddRef();
             return S_OK;
         }
@@ -270,6 +283,10 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE ExecuteOn(ID3D12CommandQueue* queue) override { return logical.Execute(queue); }
+    bool STDMETHODCALLTYPE TrackReadback(const std::shared_ptr<ReadbackTicket>& ticket) override
+    {
+        return logical.TrackReadback(ticket);
+    }
     HRESULT STDMETHODCALLTYPE ExecuteOnWithBetween(ID3D12CommandQueue* queue, BetweenCallback between,
                                                    void* betweenCtx) override
     {

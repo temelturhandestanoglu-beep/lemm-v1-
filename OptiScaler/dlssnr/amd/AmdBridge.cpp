@@ -457,6 +457,8 @@ static DlssNr::Backend::Host* StartBackend(ID3D12Device* device, ID3D12CommandQu
     // Before the backend is published: InvalidateHistory reaches the stabilizer through it.
     stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device);
     edgeGuard = std::make_unique<AmdPreSr::GoruntuKoruma>(device);
+    if (Config::Instance()->LemmyGuardHalo.value_or_default() && !Util::IsWine())
+        edgeGuard->PrepareSurface();
     edgeGuardFailed = edgeGuardReported = false;
     person = std::make_unique<DlssNr::Person::Partition>(device);
     foveation = std::make_unique<AmdPreSr::Foveation::Passes>(device);
@@ -679,9 +681,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         f.width = renderWidth;
         f.height = renderHeight;
     }
+    const auto extent = f.colour ? f.colour->GetDesc() : D3D12_RESOURCE_DESC {};
     if (f.colour)
     {
-        const auto extent = f.colour->GetDesc();
         if (!f.width)
             f.width = static_cast<UINT>(extent.Width);
         if (!f.height)
@@ -696,9 +698,21 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     UINT x = 0, y = 0, flags = 0, reset = 0;
     params->Get(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X, &x);
     params->Get(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y, &y);
-    if (x || y)
+    UINT outputX = 0, outputY = 0;
+    if (afterUpscale)
     {
-        Message("AMD pre-SR: nonzero colour subrect origin unsupported");
+        params->Get(NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_X, &outputX);
+        params->Get(NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_Y, &outputY);
+    }
+    const auto fits = [](const D3D12_RESOURCE_DESC& d, UINT width, UINT height)
+    {
+        return d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && d.SampleDesc.Count == 1 && width && height &&
+               width <= d.Width && height <= d.Height;
+    };
+    if (x || y || outputX || outputY || !fits(extent, f.width, f.height))
+    {
+        historyBreak.store(true);
+        Message("AMD neural: unsupported colour subrect or surface");
         return true;
     }
     auto haveFlags = params->Get(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags, &flags) == NVSDK_NGX_Result_Success;
@@ -712,7 +726,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // applied again it overflowed the network into a green frame.
     if (f.exposure && f.colour)
     {
-        switch (AmdPreSr::ReadFormat(f.colour->GetDesc().Format))
+        switch (AmdPreSr::ReadFormat(extent.Format))
         {
         case DXGI_FORMAT_R8G8B8A8_UNORM:
         case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
@@ -727,14 +741,15 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                 f.exposure = nullptr;
         }
     }
+    const auto motion = f.motion ? f.motion->GetDesc() : D3D12_RESOURCE_DESC {};
     if (haveFlags && !(flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) && f.motion)
     {
         params->Get(NVSDK_NGX_Parameter_OutWidth, &f.motionWidth);
         params->Get(NVSDK_NGX_Parameter_OutHeight, &f.motionHeight);
         if (!f.motionWidth)
-            f.motionWidth = static_cast<UINT>(f.motion->GetDesc().Width);
+            f.motionWidth = static_cast<UINT>(motion.Width);
         if (!f.motionHeight)
-            f.motionHeight = f.motion->GetDesc().Height;
+            f.motionHeight = motion.Height;
     }
     // Let SR finish its reconfiguration before rebuilding the private Vulkan model.
     // Do not retain or replay the old image while input sizes are settling.
@@ -750,6 +765,20 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         f.motionWidth = f.guideWidth;
         f.motionHeight = f.guideHeight;
     }
+    // All vector consumers sample from (0,0). Keep spatial NR when the advertised grid cannot be read.
+    if (f.motion)
+    {
+        UINT motionX = 0, motionY = 0;
+        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, &motionX);
+        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, &motionY);
+        if (motionX || motionY ||
+            !fits(motion, f.motionWidth ? f.motionWidth : f.width, f.motionHeight ? f.motionHeight : f.height))
+        {
+            f.motion = nullptr;
+            f.motionWidth = f.motionHeight = 0;
+            f.frameReuseEligible = false;
+        }
+    }
     const bool dynamicResolution =
         mochizuki && Config::Instance()->MochizukiDynamicResolution.value_or_default() != "exact";
     constexpr float sessionScale = 1.f;
@@ -759,10 +788,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     DXGI_FORMAT gateFormat = DXGI_FORMAT_UNKNOWN;
     if (dynamicResolution && f.colour)
     {
-        const auto allocation = f.colour->GetDesc();
-        gateWidth = static_cast<UINT>(allocation.Width);
-        gateHeight = allocation.Height;
-        gateFormat = allocation.Format;
+        gateWidth = static_cast<UINT>(extent.Width);
+        gateHeight = extent.Height;
+        gateFormat = extent.Format;
     }
     DlssNr::Continuity::Action continuity {};
     const auto& policy = *Config::Instance();
@@ -770,7 +798,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const auto chain = screen.currentRealSwapchain ? screen.currentRealSwapchain : screen.currentSwapchain;
     const auto& surface = screen.currentSwapchainDesc.BufferDesc;
     auto* feature = screen.currentFeature;
-    const auto colourFormat = !dynamicResolution && f.colour ? f.colour->GetDesc().Format : gateFormat;
+    const auto colourFormat = !dynamicResolution && f.colour ? extent.Format : gateFormat;
     const DlssNr::Continuity::Source sourceKey { reinterpret_cast<uintptr_t>(chain),
                                                  reinterpret_cast<uintptr_t>(q),
                                                  surface.Width,
@@ -817,19 +845,14 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         renderHeight && gateWidth == f.width && gateHeight == f.height &&
         (gateFormat == DXGI_FORMAT_R11G11B10_FLOAT || gateFormat == DXGI_FORMAT_R16G16B16A16_FLOAT))
     {
-        UINT motionX = 0, motionY = 0;
-        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, &motionX);
-        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, &motionY);
-        const auto motion = f.motion->GetDesc();
         const auto sample = GetTickCount64();
         const auto stamp = neuralAt.load();
         const double cost = stamp && sample >= stamp && sample - stamp <= 100 ? neuralMsLast.load() : 0.;
         const int mode = policy.NrFoveation.value_or_default();
         skipped = "motion-or-surface";
-        if (!motionX && !motionY && motion.Format == DXGI_FORMAT_R16G16_FLOAT && motion.Width >= f.width &&
-            motion.Height >= f.height && (!f.motionWidth || f.motionWidth == f.width) &&
-            (!f.motionHeight || f.motionHeight == f.height) && mode >= 0 && mode <= 3 && !foveationFailed && chain &&
-            surface.Width && surface.Height)
+        if (motion.Format == DXGI_FORMAT_R16G16_FLOAT && motion.Width >= f.width && motion.Height >= f.height &&
+            (!f.motionWidth || f.motionWidth == f.width) && (!f.motionHeight || f.motionHeight == f.height) &&
+            mode >= 0 && mode <= 3 && !foveationFailed && chain && surface.Width && surface.Height)
         {
             const DlssNr::Continuity::Surface view { reinterpret_cast<uintptr_t>(chain),
                                                      reinterpret_cast<uintptr_t>(q),
