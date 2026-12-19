@@ -1,6 +1,5 @@
 #include "pch.h"
 #include <Config.h>
-#include <Util.h>
 
 #include "Reproject.h"
 
@@ -43,21 +42,6 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
         negate(data.cameraPrevPosition);
     }
 
-    if (_frameWarp)
-    {
-        _bypass = true;
-        _statsPending = false;
-        _cacheUpdatePending = false;
-        params = {};
-        const auto input = InputCollection::getInstance().readWarpInput(data.frameId);
-        const unsigned flip = unsigned(_cameraFlip.right) | (unsigned(_cameraFlip.up) << 1);
-        if (!_warpTracker.Prepare(data, input, Util::GetTimestamp(), flip, params))
-        {
-            _hasStats = false;
-            return;
-        }
-    }
-
     params.ScreenWidth = data.screenWidth;
     params.ScreenHeight = data.screenHeight;
     params.InvScreenWidth = 1.0f / data.screenWidth;
@@ -94,21 +78,6 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
     params.TanHalfFovX = tanHalfFovY * data.cameraAspectRatio;
     params.InvTanHalfFovY = 1.0f / tanHalfFovY;
     params.InvTanHalfFovX = 1.0f / params.TanHalfFovX;
-
-    if (_frameWarp)
-    {
-        // Do not reuse the world-Z calibration, parallax cache or third-person override of the original path.
-        params.CameraRight = { data.cameraRight[0], data.cameraRight[1], data.cameraRight[2], 0 };
-        params.CameraUp = { data.cameraUp[0], data.cameraUp[1], data.cameraUp[2], 0 };
-        params.CameraForward = { data.cameraForward[0], data.cameraForward[1], data.cameraForward[2], 0 };
-        const float nearPlane = std::min(data.cameraNear, data.cameraFar);
-        const float farPlane = std::max(data.cameraNear, data.cameraFar);
-        params.CameraNear = FrameWarp216::Finite(nearPlane) && nearPlane > 0 ? nearPlane : 0;
-        params.CameraFar = FrameWarp216::Finite(farPlane) && farPlane < 1e30f ? farPlane : 0;
-        FilloutStats(data, params);
-        _bypass = !_hasStats || _thirdPerson || (!params.Calibration.x && !params.Calibration.w);
-        return;
-    }
 
     // Compute actual camera rotation deltas between frames
     if (!_isFirstFrame && !data.fakeFrame)

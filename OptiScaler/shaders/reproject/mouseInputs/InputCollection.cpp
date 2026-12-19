@@ -57,7 +57,6 @@ void InputCollection::startCollectingForFrame(uint64_t frameId)
 
         auto index = frameId % 8;
         simToPresentDeltas[index] = { 0, 0, Util::GetTimestamp() };
-        simIds[index] = frameId;
         simStartCumulative[index] = { (int32_t) cumulativeX, (int32_t) cumulativeY };
     }
 
@@ -66,26 +65,6 @@ void InputCollection::startCollectingForFrame(uint64_t frameId)
     auto index = frameId % 8;
     simToSimDeltas[index] = inProgressSimToSimDelta;
     inProgressSimToSimDelta = { 0, 0 };
-}
-
-// Read both simulation markers and the live coordinates from one generation of the ring.
-FrameWarp216::Input InputCollection::readWarpInput(uint64_t frameId)
-{
-    std::shared_lock<std::shared_mutex> lock(mutex);
-    const auto i = frameId % 8;
-    const auto j = (frameId - 1) % 8;
-    if (simIds[i] != frameId || simIds[j] != frameId - 1 || !simToPresentDeltas[j].startTimestampNs)
-        return {};
-    const auto start = simStartCumulative[i];
-    const auto prev = simStartCumulative[j];
-    auto diff = [](uint32_t a, uint32_t b) { return std::bit_cast<int32_t>(a - b); };
-    return { diff(start.x, prev.x),
-             diff(start.y, prev.y),
-             diff(cumulativeX, start.x),
-             diff(cumulativeY, start.y),
-             start.x,
-             start.y,
-             simToPresentDeltas[i].startTimestampNs };
 }
 
 InputDelta InputCollection::readDeltaSinceSim(uint64_t frameId)
