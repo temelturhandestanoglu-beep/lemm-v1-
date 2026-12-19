@@ -1133,6 +1133,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         {
             // Only the pre-SR bridge requests a crop, under frameMutex. An ordinary answer must
             // not re-arm the rejected crop on the next frame.
+            LOG_WARN("NR continuity: preflight expired, retrying normal path at {}x{}", fi.color_width,
+                     fi.color_height);
             continuity = {};
             fi.flags &= ~MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY;
             fi.reset = 1;

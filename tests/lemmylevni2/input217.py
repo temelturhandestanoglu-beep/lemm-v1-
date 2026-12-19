@@ -75,8 +75,9 @@ struct IUnknown {
     void AddRef() {++refs;}
     void Release(){ assert(refs>0); --refs; }
 };
+constexpr int D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE=8;
 struct D3D12_RESOURCE_DESC {
-    int Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    int Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D,Flags=0;
     UINT64 Width=2048;
     UINT Height=1152, DepthOrArraySize=1, MipLevels=1, Layout=0;
     DXGI_FORMAT Format=DXGI_FORMAT_R32_FLOAT;
@@ -90,7 +91,15 @@ struct ID3D12Resource : IUnknown {
     int Map(int,void*,void** out) { *out=data; return 0; }
 };
 struct Param {
-    UINT v[NPARAMS]{};
+    UINT v[NPARAMS]{},activeWidth=0,activeHeight=0;
+    float scale=1;
+    int Get(unsigned,float* out){*out=scale;return 0;}
+    int Get(const char* name,UINT* out){
+        if(!std::strcmp(name,"FSR.upscaleSize.width"))*out=activeWidth;
+        else if(!std::strcmp(name,"FSR.upscaleSize.height"))*out=activeHeight;
+        else return -1;
+        return 0;
+    }
     int Get(unsigned which,UINT* out){*out=v[which];return 0;}
 };
 namespace AmdPreSr {
@@ -99,7 +108,7 @@ struct Frame {
     ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr,*exposure=nullptr;
     UINT width=0,height=0,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
     int exposureState=0;
-    float preExposure=1,exposureScale=1;
+    float preExposure=1,exposureScale=1,motionScaleX=1,motionScaleY=1;
     bool reset=false,frameReuseEligible=true,subrectOnly=false;
 };
 }
@@ -135,6 +144,13 @@ void inputs(){
         return bypass?0:f.motion?2:1;
     };
     check(attempt()==2 && !historyBreak,"padded render");
+    c.desc.DepthOrArraySize=2;check(attempt()==0&&historyBreak,"array colour");c.desc.DepthOrArraySize=1;
+    m.desc.DepthOrArraySize=2;check(attempt()==1,"array motion");m.desc.DepthOrArraySize=1;
+    c.desc.Flags=8;check(attempt()==0&&historyBreak,"denied colour view");c.desc.Flags=0;
+    m.desc.Flags=8;check(attempt()==1,"denied motion view");m.desc.Flags=0;
+    p.scale=NAN;check(attempt()==1,"nonfinite mv scale");
+    p.scale=INFINITY;check(attempt()==1,"infinite mv scale");
+    p.scale=-1;check(attempt()==2,"signed motion scale");p.scale=1;
     p.v[NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X]=1;
     check(attempt()==0 && historyBreak,"colour offset invalidates history");
     p.v[NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X]=0;
@@ -154,6 +170,25 @@ void inputs(){
     check(attempt()==1,"display MV bound");
     m.desc.Width=4096;m.desc.Height=2176;
     check(attempt()==2,"padded display MV");
+    auto grid=[&](UINT w,UINT h){
+        AmdPreSr::Frame f;f.colour=&c; f.motion=&m;
+        return !Bypass(&p,f,false) && f.motion && f.motionWidth==w && f.motionHeight==h;
+    };
+    p.activeWidth=2560;p.activeHeight=1080;
+    check(grid(2560,1080),"FFX active grid before maximum allocation");
+    m.desc.Width=2560;m.desc.Height=1080;
+    check(grid(2560,1080),"FFX active grid fits compact MV texture");
+    p.activeHeight=1081;
+    check(attempt()==1,"FFX extent exceeds actual resource");
+    p.activeHeight=0;
+    check(attempt()==1,"FFX partial pair");
+    m.desc.Width=4096;m.desc.Height=2176;
+    p.activeHeight=2160;p.activeWidth=3841;
+    check(attempt()==1,"FFX exceeds declared maximum inside padded texture");
+    flags=3;
+    check(grid(0,0),"FFX high resolution metadata does not change render MV");
+    flags=1;p.activeWidth=p.activeHeight=0;
+    check(grid(3840,2160),"no active override retains NGX display extent");
     c.desc.Width=4096;c.desc.Height=2176;
     check(attempt(true)==2,"post-SR display MV");
     m.desc.Width=1920;m.desc.Height=1080;flags=3;

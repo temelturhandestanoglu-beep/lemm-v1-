@@ -44,6 +44,7 @@ struct Desc {
 };
 struct Job {
     bool enqueued=true;
+    struct {uint64_t current_id=43,source_id=43;} origin;
     UINT state=MZ_NR_JOB_RETIRED;
     enum { Uploaded, Padded, Rescaled } motionPath=Uploaded;
     float motionScaleX=0,motionScaleY=0;
@@ -158,6 +159,10 @@ int main(){
     s.retiredGen=0;assert(!s.MayKeep());s.retiredGen=1;
     s.job.state=0;assert(!s.MayKeep());s.job.state=MZ_NR_JOB_RETIRED;
     s.job.enqueued=false;assert(!s.MayKeep());s.job.enqueued=true;
+    s.job.origin={0,0};assert(!s.MayKeep()); // submitted passthrough
+    s.job.origin={43,0};assert(!s.MayKeep()); // missing answer
+    s.job.origin={43,42};assert(!s.MayKeep()); // previous frame
+    s.job.origin={43,43};assert(s.MayKeep());
     s.vram.used=14360*MiB;s.alternate.result=true;s.reclaim=221184000;
     s.vram.known=false;assert(!s.KeepBudget(true)&&!s.KeepBudget(false)&&s.alternate.result);s.vram.known=true;
     assert(s.KeepBudget(true)&&s.alternate.result);

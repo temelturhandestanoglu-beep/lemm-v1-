@@ -3648,8 +3648,9 @@ struct Session
         }
         {
             std::unique_lock lock(jobMutex, std::try_to_lock);
+            // Passthrough also retires successfully. Only a confirmed current answer qualifies.
             if (!lock || orphaned || untrackedProducer || !job.enqueued || job.state != MZ_NR_JOB_RETIRED ||
-                retiredGen != jobGen)
+                retiredGen != jobGen || !job.origin.current_id || job.origin.source_id != job.origin.current_id)
                 return false;
         }
         return true;

@@ -707,7 +707,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     const auto fits = [](const D3D12_RESOURCE_DESC& d, UINT width, UINT height)
     {
-        return d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && d.SampleDesc.Count == 1 && width && height &&
+        return d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && d.SampleDesc.Count == 1 &&
+               d.DepthOrArraySize == 1 && !(d.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) && width && height &&
                width <= d.Width && height <= d.Height;
     };
     if (x || y || outputX || outputY || !fits(extent, f.width, f.height))
@@ -749,7 +750,31 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         params->Get(NVSDK_NGX_Parameter_OutWidth, &f.motionWidth);
         params->Get(NVSDK_NGX_Parameter_OutHeight, &f.motionHeight);
         displayMotionDeclared = f.motionWidth && f.motionHeight;
-        if (!displayMotionDeclared)
+        // FFX can advertise its maximum output in OutWidth/Height and bind a smaller active
+        // rectangle per dispatch. Read both axes together. Padding is never an active guide.
+        UINT activeW = 0, activeH = 0;
+        if (!afterUpscale)
+        {
+            params->Get("FSR.upscaleSize.width", &activeW);
+            params->Get("FSR.upscaleSize.height", &activeH);
+        }
+        if (activeW || activeH)
+        {
+            if (!activeW || !activeH || (f.motionWidth && activeW > f.motionWidth) ||
+                (f.motionHeight && activeH > f.motionHeight))
+            {
+                f.motion = nullptr;
+                f.motionWidth = f.motionHeight = 0;
+                f.frameReuseEligible = false;
+            }
+            else
+            {
+                f.motionWidth = activeW;
+                f.motionHeight = activeH;
+                displayMotionDeclared = true;
+            }
+        }
+        else if (!displayMotionDeclared)
         {
             // A legacy fallback can read the allocation. Never treat that guess as a known active grid.
             if (!f.motionWidth)
@@ -772,24 +797,25 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         f.motionWidth = f.guideWidth;
         f.motionHeight = f.guideHeight;
     }
+    params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
+    params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     // All vector consumers sample from (0,0). Keep spatial NR when the advertised grid cannot be read.
     if (f.motion)
     {
         UINT motionX = 0, motionY = 0;
         params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, &motionX);
         params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, &motionY);
-        if (motionX || motionY ||
+        if (motionX || motionY || !std::isfinite(f.motionScaleX) || !std::isfinite(f.motionScaleY) ||
             !fits(motion, f.motionWidth ? f.motionWidth : f.width, f.motionHeight ? f.motionHeight : f.height))
         {
             f.motion = nullptr;
             f.motionWidth = f.motionHeight = 0;
+            f.motionScaleX = f.motionScaleY = 1.f;
             f.frameReuseEligible = false;
         }
     }
     const bool dynamicResolution =
         mochizuki && Config::Instance()->MochizukiDynamicResolution.value_or_default() != "exact";
-    params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
-    params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     constexpr float sessionScale = 1.f;
     constexpr float requestedScale = sessionScale;
     // What the gate settles on: the render subrect, or with mochizuki's dynamic resolution the colour allocation.
