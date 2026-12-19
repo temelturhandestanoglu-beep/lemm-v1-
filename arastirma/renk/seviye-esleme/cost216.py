@@ -42,7 +42,7 @@ def check_source():
         'output[id.xy]=float4(shift==0?src.rgb:fixedCodes,src.a);',
     ):
         check(part in src, 'review changed guard: ' + part)
-    apply = src.split('[numthreads(8,8,1)]voidApply(', 1)[1]
+    apply = src.split('[numthreads(8,8,1)]voidMatchApply(', 1)[1]
     stage = 'if(lane<3)matchCache[lane]=matchGrid[uint2(lane,(h+31)/32)];'
     check(apply.index(stage) < apply.index('GroupMemoryBarrierWithGroupSync()') < apply.index('return;'),
           'partial Apply groups must provide three values before returning')

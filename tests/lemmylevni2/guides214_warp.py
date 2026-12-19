@@ -59,6 +59,12 @@ def pieces(text):
         'SUBMIT': cut(frame, '            queue->ExecuteCommandLists(1, lists);',
                       '        Check(queue->Signal(fence.Get(), ++serial));')[len('            queue->ExecuteCommandLists(1, lists);'):],
     }
+    # Only extract the guide path. The late reference callback belongs to the NR consumer
+    # and is exercised by references216.py. The rotation and persistent SRV update affect guides.
+    p['ROTATE'] = ''
+    if '    void ReferenceBarriers(' in p['FLOW']:
+        p['FLOW'] = p['FLOW'].replace(cut(p['FLOW'], '    void ReferenceBarriers(', '    bool FlowReady()'), '')
+        p['ROTATE'] = cut(frame, '        if (references.Rotate(input)', '        Check(allocator->Reset());')
     # Test counters, nothing else: every RecordFlow that got past FlowReady, and every PresentCompose dispatch into
     # flowInput (the copy B3 removes for R8G8B8A8_UNORM frames).
     rf = p['RECORD_FLOW']
@@ -76,6 +82,7 @@ def pieces(text):
 PRELUDE = r'''
 #include "warp214.h"
 #include "PresentShaders212.h"
+#include "FrameReferences216.h"
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -300,6 +307,7 @@ struct @NAME@
     ComPtr<ID3D12CommandAllocator> allocator;
     ComPtr<ID3D12GraphicsCommandList> cmd;
     ComPtr<ID3D12Resource> input, motion, depth, output;
+    LemmySdr::FrameReferences<ComPtr<ID3D12Resource>> references;
     ComPtr<ID3D12Resource> retired[2], olderGuides[2];
     UINT64 retiredUntil = 0, olderUntil = 0, serial = 0;
     bool depthHalf = false;
@@ -345,6 +353,7 @@ struct @NAME@
     {
         auto desc = back->GetDesc();
 @CREATE@
+@ROTATE@
         Check(allocator->Reset());
         Check(cmd->Reset(allocator.Get(), nullptr));
 @BLOCK@
@@ -462,7 +471,7 @@ static const char* FormatName(int f)
 }
 
 static void Sequence(Warp214::Gpu& g, const char* name, UINT w, UINT h, DXGI_FORMAT first, const std::vector<Step>& steps,
-                     Totals& total)
+                     Totals& total, bool rotate = false)
 {
     Ctx213 a(g, g.device.Get());
     Ctx214 b(g, g.device.Get());
@@ -558,6 +567,13 @@ static void Sequence(Warp214::Gpu& g, const char* name, UINT w, UINT h, DXGI_FOR
             ++t.unsubmitted;
             continue;
         }
+        if (rotate)
+        {
+            if (!b.references.Prepare([&]() { return uint64_t(w) * h * 4; },
+                                      [&]() { return b.Texture(format, D3D12_RESOURCE_FLAG_NONE); }))
+                Warp214::Fail(where + ": cannot allocate reference textures");
+            b.references.current = i + 1;
+        }
         Compare(g, pa, pb, where, attempts > 0 && !s.ffxFails, ra.flowValid && !ra.usedF5);
         ++t.frames;
         t.flowFrames += ra.flowValid && !ra.usedF5;
@@ -645,6 +661,8 @@ int main(int argc, char** argv)
     add(bo2Mix, 5, real);
     add(bo2Mix, 5, plain);
     Totals total;
+    Sequence(g, "rotating colour references RGBA8>BGRA8>RGB10A2>RGBA8", 640, 368,
+             DXGI_FORMAT_R8G8B8A8_UNORM, formats, total, true);
     for (auto [w, h] : sizes)
     {
         Sequence(g, "guides", w, h, DXGI_FORMAT_R8G8B8A8_UNORM, main, total);
@@ -679,7 +697,7 @@ def source(old, new):
     for name, p in (('Ctx213', old), ('Ctx214', new)):
         ctx = CONTEXT.replace('@NAME@', name)
         for key in ('CTOR', 'TEXTURE', 'VIEWS', 'FLOW', 'RECORD_FLOW', 'F5', 'RECORD_MOTION', 'RESET', 'CREATE', 'BLOCK',
-                    'SUBMIT'):
+                    'SUBMIT', 'ROTATE'):
             ctx = ctx.replace('@' + key + '@', p[key])
         out += ctx
     return out + '#include <array>\n#include <map>\n' + MAIN
@@ -699,6 +717,7 @@ def main():
                                            cwd=ROOT).decode('utf-8-sig')
     new_text = (AMD / 'PresentExperimental.h').read_text(encoding='utf-8-sig')
     code = source(pieces(old_text), pieces(new_text))
+    assert code.count('references.Rotate(input)') == 1 and 'BindReference(' not in code
     assert 'void ClearGuide(' in code and code.count('bool FlowReadsInput()') == 1, 'pieces of the 2.1.14 header'
     if args.emit:
         Path(args.emit).write_text(code, encoding='utf-8')
@@ -709,7 +728,7 @@ def main():
         exe = tmp / 'guides214_warp.exe'
         subprocess.run(['cl', '/nologo', '/std:c++20', '/O2', '/EHsc', '/MT', '/utf-8', '/bigobj', '/DNOMINMAX',
                         '/I' + str(ROOT / 'tests'), '/I' + str(AMD), str(tmp / 'guides214_warp.cpp'),
-                        '/Fe:' + str(exe), '/Fo:' + str(tmp) + os.sep], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+                        '/Fe:' + str(exe), '/Fo:' + str(tmp) + os.sep], cwd=tmp, check=True)
         agility = os.environ.get('WARP214_AGILITY_DIR')
         if agility:
             shutil.copytree(agility, tmp / 'D3D12')

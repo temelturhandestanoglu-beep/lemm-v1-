@@ -15,7 +15,7 @@ assert 'lateSlot = {};' in guard
 settings = cut(guard, '    struct Settings', '  private:')
 record = guard[guard.index('    ID3D12Resource* RecordOne('):]
 prepare = cut(record, '    {', '        const bool hudOn')
-selection = cut(record, '        c->SetPipelineState(s.Scene()', '        c->Dispatch((w + 7)')
+selection = cut(record, '        c->SetPipelineState(match ?', '        c->Dispatch((w + 7)')
 assert idle and settings and prepare and selection
 src = r"""
 #include <algorithm>
@@ -71,8 +71,8 @@ struct Program {
 };
 struct FaultGuard {
 @SETTINGS@
-    bool broken=false, matchFailed=false, changesFailed=false;
-    Program sceneApply, matchSums, matchCells, changes, matchGrid, history[2], apply{1};
+    bool broken=false, matchFailed=false, sceneFailed=false, changesFailed=false;
+    Program sceneApply, matchApply, matchSums, matchCells, changes, matchGrid, history[2], apply{1};
     std::string matchError, changesError;
     int failAt=0, attempts=0, selected=0, result=-1, idle=0;
     static constexpr int DXGI_FORMAT_R32_FLOAT=0, DXGI_FORMAT_R16G16B16A16_FLOAT=1;
@@ -96,12 +96,13 @@ struct FaultGuard {
     int prepareFrame(Settings s)
 @PREPARE@
         auto* c=this;
+        const bool match=s.levelMatch>0 && !matchFailed && matchApply && matchSums && matchCells && matchGrid;
 @SELECT@
         return selected;
     }
 };
 int main() {
-    for(int stage : {1,2,3,4}) { // scene apply, grid, cells, allocation
+    for(int stage : {1,2,3,4}) { // match apply, grid, cells, allocation
         FaultGuard g;
         g.failAt=stage;
         FaultGuard::Settings s;
@@ -119,6 +120,20 @@ int main() {
         assert(only.prepareFrame(s)==only.result && only.idle==1);
         assert(only.prepareFrame(s)==only.result && only.idle==2);
         assert(only.attempts==stage && !only.broken && only.selected==0);
+        s.levelMatch=0;
+        s.adaptiveBlack=true;
+        assert(only.prepareFrame(s)==2 && only.attempts==stage+1 && !only.sceneFailed);
+    }
+    {
+        FaultGuard legacy;
+        legacy.failAt=1;
+        FaultGuard::Settings s;
+        s.adaptiveBlack=true;
+        assert(legacy.prepareFrame(s)==legacy.result && legacy.sceneFailed && !legacy.matchFailed);
+        assert(legacy.prepareFrame(s)==legacy.result && legacy.attempts==1);
+        s.adaptiveBlack=false;
+        s.levelMatch=1;
+        assert(legacy.prepareFrame(s)==2 && legacy.attempts==5 && !legacy.matchFailed);
     }
     for (bool legacy : {false,true}) {
         FaultGuard g;
@@ -127,8 +142,12 @@ int main() {
         else s.levelMatch=1;
         assert(g.prepareFrame(s)==2 && !g.matchFailed && !g.broken);
         assert(g.attempts==(legacy ? 1 : 4));
+        assert(bool(g.sceneApply)==legacy && bool(g.matchApply)!=legacy);
+        s.adaptiveBlack=!legacy;
+        s.levelMatch=legacy ? 1.f : 0.f;
+        assert(g.prepareFrame(s)==2 && g.attempts==5 && g.sceneApply && g.matchApply);
     }
-    std::puts("PASS match failure: scene, grid, cells, allocation; other guards retained, no retry, raw passthrough");
+    std::puts("PASS match failure: match apply, grid, cells, allocation; other guards retained, no retry, raw passthrough");
     for (unsigned gap=0; gap<=9; ++gap) {
         Guard g;
         g.use({3840,2160});

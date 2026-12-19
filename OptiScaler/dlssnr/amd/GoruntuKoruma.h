@@ -398,12 +398,9 @@ void MergeRanges(uint t,int3 lo,int3 hi){
  }
 }
 )"
-    R"(#ifdef LEMMY_SCENE_SDR
+    R"(// The legacy Scene entry must never run a group barrier or access the optional u6.
 groupshared float matchCache[3];
-#endif
-[numthreads(8,8,1)]void Apply(uint3 id:SV_DispatchThreadID,uint3 g:SV_GroupID,uint lane:SV_GroupIndex){
-#ifdef LEMMY_SCENE_SDR
- [branch]if(flags&2048){
+[numthreads(8,8,1)]void MatchApply(uint3 id:SV_DispatchThreadID,uint lane:SV_GroupIndex){
   if(lane<3)matchCache[lane]=matchGrid[uint2(lane,(h+31)/32)];
   GroupMemoryBarrierWithGroupSync();
   if(id.x>=w||id.y>=h)return;
@@ -411,9 +408,8 @@ groupshared float matchCache[3];
   float3 shift=float3(matchCache[0],matchCache[1],matchCache[2]);
   float3 fixedCodes=(round(saturate(src.rgb)*Codes())+shift)/Codes();
   output[id.xy]=float4(shift==0?src.rgb:fixedCodes,src.a);
-  return;
- }
-#endif
+}
+[numthreads(8,8,1)]void Apply(uint3 id:SV_DispatchThreadID,uint3 g:SV_GroupID){
  if(id.x>=w||id.y>=h)return;
  float4 a=answer.Load(int3(id.xy,0));float4 original=frame.Load(int3(id.xy,0));float3 f=original.rgb;
  [branch]if((flags&8192)&&original.a<.5){output[id.xy]=a;return;}
@@ -653,9 +649,9 @@ class GoruntuKoruma
     // The last row of matchGrid holds the current frame's three signed offsets. No history is read.
     D3D12_CPU_DESCRIPTOR_HANDLE lateSlot {};
     std::unique_ptr<GoruntuKoruma> finalMatch;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> matchSums, matchCells;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> matchSums, matchCells, matchApply;
     Resource matchGrid;
-    bool matchFailed = false;
+    bool matchFailed = false, sceneFailed = false;
     std::string matchError;
     Resource retired[kSets];
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
@@ -718,7 +714,7 @@ class GoruntuKoruma
         D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
         pd.pRootSignature = root.Get();
 #ifdef LEMMY_GUARD_DXBC
-        // MSBuild embeds the eight variants. Driver-specific pipeline creation still runs on the game device.
+        // MSBuild embeds the nine variants. Driver-specific pipeline creation still runs on the game device.
         auto use = [&](const auto& code) { pd.CS = { code, sizeof(code) }; };
         if (scene)
             use(LemmyGuardDxbc::Scene);
@@ -736,6 +732,8 @@ class GoruntuKoruma
             use(LemmyGuardDxbc::Grid);
         else if (std::strcmp(entry, "Cells") == 0)
             use(LemmyGuardDxbc::Cells);
+        else if (std::strcmp(entry, "MatchApply") == 0)
+            use(LemmyGuardDxbc::MatchApply);
         else
             throw std::runtime_error(name);
 #endif
@@ -1023,15 +1021,18 @@ class GoruntuKoruma
                               UINT h, Settings s, bool reset, bool bits10)
     {
         lateSlot = {};
-        // Only adjust this frame. Failed match resources must not disable unrelated guards or force a copy.
-        const auto omitMatch = [&]
+        // Each shader family fails independently. Never retry a failed allocation every frame.
+        const bool strict = s.levelMatch > 0;
+        bool& failed = strict ? matchFailed : sceneFailed;
+        const auto omitScene = [&]
         {
-            s.levelMatch = 0;
-            if (!sceneApply)
+            if (strict)
+                s.levelMatch = 0;
+            else
                 s.adaptiveBlack = s.lightColour = false;
         };
-        if (matchFailed)
-            omitMatch();
+        if (failed)
+            omitScene();
         if (broken || !s.Any())
         {
             Idle();
@@ -1066,11 +1067,13 @@ class GoruntuKoruma
             Size(w, h);
             // 2.1.16 tone and colour match: its own failure path, like Changes (never `broken`, never retried, only the
             // match is off). Nothing is recorded yet.
-            if (s.Scene() && (!sceneApply || (s.levelMatch > 0 && (!matchSums || !matchCells || !matchGrid))))
+            if (s.Scene() && (strict ? !matchApply || !matchSums || !matchCells || !matchGrid : !sceneApply))
             {
                 try
                 {
-                    if (!sceneApply)
+                    if (s.levelMatch > 0 && !matchApply)
+                        matchApply = Compile("MatchApply", "Lemmylevni image guard: matchapply");
+                    if (s.levelMatch <= 0 && !sceneApply)
                         sceneApply = Compile("Apply", "Lemmylevni image guard: scene SDR", true);
                     if (s.levelMatch > 0 && !matchSums)
                         matchSums = Compile("Grid", "Lemmylevni image guard: grid");
@@ -1086,17 +1089,17 @@ class GoruntuKoruma
                 }
                 catch (const std::exception& e)
                 {
-                    matchFailed = true;
+                    failed = true;
                     matchError = e.what();
                 }
                 catch (...)
                 {
-                    matchFailed = true;
+                    failed = true;
                     matchError = "unknown error";
                 }
-                if (matchFailed)
+                if (failed)
                 {
-                    omitMatch();
+                    omitScene();
                     if (!s.Any())
                     {
                         Idle();
@@ -1125,7 +1128,7 @@ class GoruntuKoruma
                               last.adaptiveBlack != s.adaptiveBlack || last.lightColour != s.lightColour ||
                               last.halo != s.halo || last.dither != s.dither || last.levelMatch != s.levelMatch ||
                               last.lateReference != s.lateReference;
-        const bool match = s.levelMatch > 0 && !matchFailed && matchSums && matchCells && matchGrid;
+        const bool match = s.levelMatch > 0 && !matchFailed && matchApply && matchSums && matchCells && matchGrid;
         last = s;
         hudHistory = hudOn;
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -1271,7 +1274,7 @@ class GoruntuKoruma
             c->Dispatch(1, 1, 1);
             UavBarrier(c, matchGrid.Get());
         }
-        c->SetPipelineState(s.Scene() ? sceneApply.Get() : apply.Get());
+        c->SetPipelineState(match ? matchApply.Get() : (s.Scene() ? sceneApply.Get() : apply.Get()));
         c->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
         if (match)
             UavBarrier(c, matchGrid.Get());

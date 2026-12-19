@@ -1134,11 +1134,12 @@ struct Context
         }
         else if (foveation)
             foveation->Idle();
+        // A live setting change must not enable the stabilizer on an already delayed answer.
+        const float strength = record ? Config::Instance()->MochizukiStabilizerStrength.value_or_default() : 0.f;
         if (record && mochizuki)
         {
             in.frameReuseEligible = flowValid && !foveated;
-            in.terminalImage = terminal && in.frameReuseEligible &&
-                               Config::Instance()->MochizukiStabilizerStrength.value_or_default() <= 0.f;
+            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;
             DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
             if (takeoverPending.load(std::memory_order_relaxed))
                 takeoverPending = false;
@@ -1213,7 +1214,6 @@ struct Context
             }
             const auto& cfg = *Config::Instance();
             // 0.8 here smeared its edit along the optical flow's misses (foliage).
-            const float strength = cfg.MochizukiStabilizerStrength.value_or_default();
             const float threshold = cfg.MochizukiStabilizerThreshold.value_or_default();
             if (strength > 0)
                 result =
@@ -1382,9 +1382,8 @@ struct Context
                         label.imbue(std::locale::classic());
                         label << "engine=mochizuki"
                               << " size=" << width << "x" << height << " foveated=" << foveated
-                              << " stable=" << cfg.MochizukiStabilizerStrength.value_or_default()
-                              << " tone=" << guard.tone << " colour=" << guard.colour << " hud=" << guard.hud
-                              << " dither=" << guard.dither << " temporal=" << guard.temporal
+                              << " stable=" << strength << " tone=" << guard.tone << " colour=" << guard.colour
+                              << " hud=" << guard.hud << " dither=" << guard.dither << " temporal=" << guard.temporal
                               << " shadow=0 halo=" << guard.halo << " fine=0";
                         label << " bits=" << (format == DXGI_FORMAT_R10G10B10A2_UNORM ? 10 : 8);
                         if (guard.Scene())

@@ -33,7 +33,9 @@ def group_addresses():
             changed = np.arange(int(n) + 1, dtype=np.float32)
             assert valid[0] == n and np.array_equal(changed / valid[0], changed / n)
     shader = (AMD / 'GoruntuKoruma.h').read_text(encoding='utf-8-sig')
-    apply = shader.split('[numthreads(8,8,1)]void Apply(', 1)[1]
+    apply, scene = shader.split('[numthreads(8,8,1)]void MatchApply(', 1)[1].split('[numthreads(8,8,1)]void Apply(', 1)
+    legacy = scene.split(')";', 1)[0]
+    assert 'GroupMemoryBarrier' not in legacy and 'matchGrid' not in legacy
     assert 'groupshared float matchCache[3]' in shader
     assert apply.index('if(lane<3)') < apply.index('GroupMemoryBarrierWithGroupSync()') < apply.index('return;')
     print('PASS 256 block shapes with complete and partial HUD pixel counts')
