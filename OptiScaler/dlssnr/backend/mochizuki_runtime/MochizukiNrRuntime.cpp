@@ -3633,9 +3633,10 @@ struct Session
     bool MayKeep()
     {
         if (!runtime || !runtime->reno || failed || !result || !net.renodx || !net.linear || net.sourceEncoding ||
-            !jobGen || geometry.bucketed || geometry.firstPass || geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
-            geometry.width != geometry.motionWidth || geometry.height != geometry.motionHeight ||
-            geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT ||
+            !jobGen || deviceLost || prepared || infoBuilding || geometryHold.active || geometry.firstPass ||
+            geometry.depthFormat != DXGI_FORMAT_UNKNOWN || !geometry.motionWidth || !geometry.motionHeight ||
+            geometry.motionWidth > 16384 || geometry.motionHeight > 16384 ||
+            (geometry.bucketed && !motionScaled.image) || geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT ||
             (geometry.colourFormat != DXGI_FORMAT_R11G11B10_FLOAT &&
              geometry.colourFormat != DXGI_FORMAT_R16G16B16A16_FLOAT) ||
             !input.buffer || !motionBuffer.buffer || !motionImage.image || !colourImage.image)
@@ -3647,10 +3648,31 @@ struct Session
         }
         {
             std::unique_lock lock(jobMutex, std::try_to_lock);
-            if (!lock || !job.enqueued || job.state != MZ_NR_JOB_RETIRED || retiredGen != jobGen)
+            if (!lock || orphaned || untrackedProducer || !job.enqueued || job.state != MZ_NR_JOB_RETIRED ||
+                retiredGen != jobGen)
                 return false;
         }
+        return true;
+    }
+
+    bool KeepBudget(bool probe)
+    {
         UINT64 used = 0, total = 0;
+        if (!vram.Read(used, total) || !used || !total)
+            return false;
+        if (DlssNr::Continuity::Budget(used, total, hooks.vramBudgetMb << 20))
+            return true;
+        if (!alternate.result)
+            return false;
+        // The bridge probe holds its own job lock. Leave all releases and the final budget
+        // decision to PrepareFrame, after checking the requested geometry and reuse key.
+        if (probe)
+            return true;
+        // SaveAlternate holds only tracked retirements past both timelines. Re-read actual
+        // residency after release, never subtract an estimate or touch active geometry.
+        ++floatCache.low;
+        ++floatCache.pressureEvictions;
+        DropAlternate();
         return vram.Read(used, total) && DlssNr::Continuity::Budget(used, total, hooks.vramBudgetMb << 20);
     }
 
@@ -3663,6 +3685,60 @@ struct Session
                  fp.bytes,
                  fp.vk.bufferRowLength,
                  vectors ? 4u : ColourFormat(geometry.colourFormat).bytes };
+    }
+
+    // Unlike the radix strip, the regular DRS upload can fill two axes and two different
+    // extents. Check every source and the existing destinations before recording any copy.
+    bool KeepPlanes(UINT w, UINT h, UINT mw, UINT mh, bool& native) const
+    {
+        const auto& g = geometry;
+        const UINT W = g.width, H = g.height, MW = g.motionWidth, MH = g.motionHeight;
+        const auto valid = [](nrfit::Plane p, UINT width, UINT height)
+        {
+            if (!p.buffer || !p.image || !width || !height || width > 16384 || height > 16384 ||
+                p.pitchPixels < width || p.pitchPixels > 65536 || (p.bytes != 4 && p.bytes != 8) ||
+                p.offset % p.bytes || p.offset > p.limit)
+                return false;
+            return (uint64_t(height - 1) * p.pitchPixels + width) * p.bytes <= p.limit - p.offset;
+        };
+        const auto colour = CopyPlane(false), vectors = CopyPlane(true);
+        if (!DlssNr::Continuity::FitsExtent(w, h, W, H) || !mw || !mh || mw > MW || mh > MH || !valid(colour, W, H) ||
+            !valid(vectors, MW, MH) || colour.buffer == vectors.buffer || colour.image == vectors.image ||
+            (g.bucketed &&
+             (!motionScaled.image || motionScaled.image == vectors.image || motionScaled.image == colour.image)))
+            return false;
+        // A native guide can be padded only if the same normalized rectangle is active.
+        // Otherwise use the existing DRS resample target, never crop a full-size guide.
+        native = uint64_t(mw) * W == uint64_t(w) * MW && uint64_t(mh) * H == uint64_t(h) * MH;
+        return native || g.bucketed;
+    }
+
+    // Preserve the already-running unidirectional stage. A cut may reset its temporal
+    // state, but cannot create, resize or replace a reuse stage on this path.
+    bool KeepReuse(const nr::renodx::Settings& rs, const nr::Controls& model, uint32_t flags, bool& native) const
+    {
+        using namespace nr::frame_reuse;
+        if (!rs.frame_reuse)
+            return !runtime->reuse && !runtime->reuseKey;
+        const auto mode = rs.frame_reuse_mode;
+        const bool interleaved = rs.passes_mode == 1 && rs.fast_method == 0;
+        if (!runtime->reuse || !runtime->reuseKey || !vk.frameReuseShaders ||
+            !(flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) || !rs.nr_enabled || !model.enabled ||
+            !model.apply_model || !mode_uni(mode) ||
+            !bridge_allows(mode, false, nr::renodx::stack_passes(rs), interleaved, false))
+            return false;
+        const auto& g = geometry;
+        const auto& key = *runtime->reuseKey;
+        const auto units = nr::renodx::frame_units(rs, net.format, net.linear);
+        if (key.mode != mode || key.period != rs.frame_reuse_frames + 1u || key.width != g.width ||
+            key.height != g.height || key.colour != net.format || key.motion != motionVk ||
+            key.depth != VK_FORMAT_UNDEFINED || key.depthWidth != 1 || key.depthHeight != 1 ||
+            key.scrgb != (units.mode == 1 && units.unit_nits == 80.f))
+            return false;
+        if (native && key.motionWidth == g.motionWidth && key.motionHeight == g.motionHeight)
+            return true;
+        native = false;
+        return g.bucketed && motionScaled.image && key.motionWidth == g.width && key.motionHeight == g.height;
     }
 
     // Baseline allowance for frame buffers. Keep the old reclaim estimate separate: a larger
@@ -5688,7 +5764,11 @@ struct Session
         // The frame goes up into our image, the core reads it there (sampled, in place) and writes the answer back
         // into it.
         const Image& colour = colourImage;
-        if (job.continuity)
+        // The original radix upload is valid only when both images share one extent and
+        // only one axis shrinks. Other crops use the existing exact-copy DRS edge fill.
+        const bool paired = job.continuity && job.motionPath == Job::Uploaded && geometry.motionWidth == W &&
+                            geometry.motionHeight == H && nrfit::drawable({ w, h, W, H });
+        if (paired)
         {
             // Both planes were checked with the exact footprints during PrepareFrame.
             if (!nrfit::send<3>(c, { w, h, W, H }, CopyPlane(false), CopyPlane(true)).commands)
@@ -5718,10 +5798,17 @@ struct Session
         // the vectors laid over the subrect (dynamic resolution).
         VkImage motionSource = motionImage.image;
         uint32_t motionW = job.motionWidth, motionH = job.motionHeight;
-        if (job.continuity)
+        if (job.continuity && job.motionPath == Job::Uploaded)
         {
-            motionW = W;
-            motionH = H;
+            // Proportional crops preserve the native guide grid, even at display resolution.
+            if (!paired)
+            {
+                upload(motionBuffer, motionImage, motionFootprint, motionW, motionH, true);
+                Pad(c, motionImage.image, motionW, motionH, geometry.motionWidth, geometry.motionHeight);
+                ready(motionImage.image);
+            }
+            motionW = geometry.motionWidth;
+            motionH = geometry.motionHeight;
         }
         else if (motion && job.motionPath == Job::Uploaded)
             upload(motionBuffer, motionImage, motionFootprint, motionW, motionH, false);
@@ -6292,22 +6379,32 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             // resolution the bucket, whose motion buffer is the motion allocation's.
             const bool blittable = !drsMode || !mf.vk || s->Blittable(mf.vk);
             const bool keep = !reserve && (info->flags & MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY) != 0;
+            bool nativeCrop = false;
             if (keep)
             {
-                // No new bucket, model, motion-scaled image or upscaler history. The two exact-mode
-                // planes already have the entire network extent. Reject before touching the DRS tracker.
-                if (drsMode != 1 || !renodx || reno.frame_reuse || reno.follow_input_res ||
-                    // Only a linear HDR stage with automatic source interpretation. SDR black restore
-                    // is a different stage and its Auto enumeration is remapped by ReadControls.
-                    !linear || reno.source_encoding || model.preprocess.active() || !temporal ||
-                    w != info->color_width || h != info->color_height || motionW != w || motionH != h ||
-                    !DlssNr::Continuity::Fits(w, h, s->geometry.width, s->geometry.height) ||
-                    cd.Format != s->geometry.colourFormat || md.Format != s->geometry.motionFormat ||
-                    !nrfit::ready({ w, h, s->geometry.width, s->geometry.height }, s->CopyPlane(false),
-                                  s->CopyPlane(true)))
+                // Borrow only an already allocated extent. Do not advance the bucket or
+                // silently truncate a guide whose advertised dimensions exceed its texture.
+                const auto& anchor = s->geometry;
+                if (!temporal || !mf.vk || cd.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
+                    cd.SampleDesc.Count != 1 || cd.DepthOrArraySize != 1 ||
+                    md.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || md.SampleDesc.Count != 1 ||
+                    md.DepthOrArraySize != 1 || w != info->color_width || h != info->color_height ||
+                    bool(info->motion_width) != bool(info->motion_height) ||
+                    motionW != (info->motion_width ? info->motion_width : w) ||
+                    motionH != (info->motion_height ? info->motion_height : h) ||
+                    !std::isfinite(info->motion_scale_x) || !std::isfinite(info->motion_scale_y) ||
+                    !info->motion_scale_x || !info->motion_scale_y)
                     return Fail(MZ_NR_UNAVAILABLE, "continuity: incompatible active rectangle");
-                g.width = s->geometry.width;
-                g.height = s->geometry.height;
+                if (drsMode != 1 || !renodx || reno.follow_input_res || !linear || reno.source_encoding ||
+                    model.preprocess.active() || !blittable || cd.Format != anchor.colourFormat ||
+                    md.Format != anchor.motionFormat || cd.Width > s->activeResultDesc.Width ||
+                    cd.Height > s->activeResultDesc.Height || !s->KeepPlanes(w, h, motionW, motionH, nativeCrop))
+                    return Fail(MZ_NR_UNAVAILABLE, DlssNr::Continuity::RetryNormal);
+                g.width = anchor.width;
+                g.height = anchor.height;
+                g.bucketed = anchor.bucketed;
+                g.colourWidth = anchor.colourWidth;
+                g.colourHeight = anchor.colourHeight;
             }
             else if (reserve)
             {
@@ -6323,7 +6420,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 g.colourWidth = 0;
                 g.colourHeight = 0;
             }
-            else
+            else if (!keep)
             {
                 // Keyed on the largest allocation the bucket holds, not this one: a game that reallocates its colour
                 // and vectors at every step (Cyberpunk 2077) keeps the frame's buffers.
@@ -6333,9 +6430,9 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             if (mf.vk)
             {
                 g.motionFormat = md.Format;
-                g.motionWidth = keep ? g.width : motionW;
-                g.motionHeight = keep ? g.height : motionH;
-                if (g.bucketed)
+                g.motionWidth = keep ? s->geometry.motionWidth : motionW;
+                g.motionHeight = keep ? s->geometry.motionHeight : motionH;
+                if (g.bucketed && !keep)
                 {
                     s->bucket.motionWidth = std::max(s->bucket.motionWidth, UINT(md.Width));
                     s->bucket.motionHeight = std::max(s->bucket.motionHeight, md.Height);
@@ -6411,12 +6508,13 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 key.scale = 1.f;
                 key.prep = key.cascade = false;
             }
+            if (keep && (!(key == s->net) || !(g == s->geometry) || !s->MayKeep() ||
+                         !s->KeepReuse(reno, model, info->flags, nativeCrop) || !s->KeepBudget(false)))
+                return Fail(MZ_NR_UNAVAILABLE, DlssNr::Continuity::RetryNormal);
             s->CheckAlternate(key, g, reserve);
             if (reserve)
                 return s->Reserve(key, g, colour);
             std::string why;
-            if (keep && (!(key == s->net) || !(g == s->geometry) || !s->MayKeep()))
-                return Fail(MZ_NR_UNAVAILABLE, "continuity: session, capacity or memory budget changed");
             if (!s->EnsureFrameNetwork(key, g, colour, why))
                 return Fail(MZ_NR_UNAVAILABLE, why.c_str());
             if (!(s->geometry == g))
@@ -6504,8 +6602,11 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                     next.depthInverted = info->depth_inverted != 0;
                 }
                 if (keep)
+                {
+                    next.motionScaleX *= float(w) / float(g.width);
                     next.motionScaleY *= float(h) / float(g.height);
-                if (g.bucketed)
+                }
+                if (g.bucketed && !nativeCrop)
                 {
                     // In the bucket, as uploaded when they span the whole of it as in exact; otherwise laid over the
                     // subrect [0, w) x [0, h), so their uv is the bucket's times w / W.
@@ -6513,7 +6614,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                     next.motionPath = whole && motionW == g.motionWidth && motionH == g.motionHeight ? Job::Uploaded
                                       : motionW == w && motionH == h                                 ? Job::Padded
                                                                                                      : Job::Rescaled;
-                    if (next.motionPath != Job::Uploaded)
+                    if (!keep && next.motionPath != Job::Uploaded)
                     {
                         next.motionScaleX *= float(w) / float(g.width);
                         next.motionScaleY *= float(h) / float(g.height);
@@ -6993,7 +7094,8 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrCanKeep(void* context)
 {
     try
     {
-        return context && static_cast<Session*>(context)->MayKeep() ? 1 : 0;
+        auto* s = static_cast<Session*>(context);
+        return s && s->MayKeep() && s->KeepBudget(true) ? 1 : 0;
     }
     catch (...)
     {
