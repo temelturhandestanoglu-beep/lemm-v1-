@@ -14,6 +14,7 @@
 #include "PresentExperimental.h"
 #include "../person/PersonPartition.h"
 #include "../backend/MochizukiBackend.h"
+#include "../backend/ContinuityReuse.h"
 #include "../backend/Selector.h"
 #include "../backend/MochizukiEvaluateCut.h"
 #include "../submission/SubmissionHooks.h"
@@ -742,14 +743,20 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         }
     }
     const auto motion = f.motion ? f.motion->GetDesc() : D3D12_RESOURCE_DESC {};
+    bool displayMotionDeclared = false;
     if (haveFlags && !(flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) && f.motion)
     {
         params->Get(NVSDK_NGX_Parameter_OutWidth, &f.motionWidth);
         params->Get(NVSDK_NGX_Parameter_OutHeight, &f.motionHeight);
-        if (!f.motionWidth)
-            f.motionWidth = static_cast<UINT>(motion.Width);
-        if (!f.motionHeight)
-            f.motionHeight = motion.Height;
+        displayMotionDeclared = f.motionWidth && f.motionHeight;
+        if (!displayMotionDeclared)
+        {
+            // A legacy fallback can read the allocation. Never treat that guess as a known active grid.
+            if (!f.motionWidth)
+                f.motionWidth = static_cast<UINT>(motion.Width);
+            if (!f.motionHeight)
+                f.motionHeight = motion.Height;
+        }
     }
     // Let SR finish its reconfiguration before rebuilding the private Vulkan model.
     // Do not retain or replay the old image while input sizes are settling.
@@ -781,6 +788,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     const bool dynamicResolution =
         mochizuki && Config::Instance()->MochizukiDynamicResolution.value_or_default() != "exact";
+    params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
+    params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     constexpr float sessionScale = 1.f;
     constexpr float requestedScale = sessionScale;
     // What the gate settles on: the render subrect, or with mochizuki's dynamic resolution the colour allocation.
@@ -827,19 +836,18 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         lastSelection = int(selected);
         LOG_INFO("NR continuity: selected={}", selected);
     }
-    const bool verticalCut =
-        !afterUpscale && DlssNr::Continuity::Fits(gateWidth, gateHeight, settlingWidth, settlingHeight);
+    const bool extentCut =
+        !afterUpscale && DlssNr::Continuity::FitsExtent(gateWidth, gateHeight, settlingWidth, settlingHeight);
     static DlssNr::Continuity::TransitionTrace trace;
-    const bool reportCut = trace.Begin(mochizuki && selected && !afterUpscale, verticalCut, runSerial);
+    const bool reportCut = trace.Begin(mochizuki && selected && !afterUpscale, extentCut, runSerial);
     const char* skipped = selected ? "policy-or-input" : "disabled";
     if (!afterUpscale && (!selected || !dynamicResolution))
         b->continuity.Finish(false);
     if (selected && dynamicResolution && !afterUpscale && screen.swapchainApi == API::DX12 &&
         screen.swapchainInteropApi == SwapchainInteropApi::None &&
-        policy.MochizukiDynamicResolution.value_or_default() == "auto" &&
-        !policy.MochizukiFrameReuse.value_or_default() && !policy.NrPersonPartition.value_or_default() &&
-        !policy.MochizukiPreprocess.value_or_default() && policy.MochizukiTemporal.value_or_default() &&
-        !policy.MochizukiJitterHistory.value_or_default() &&
+        policy.MochizukiDynamicResolution.value_or_default() == "auto" && DlssNr::Continuity::ReuseAllowed(policy) &&
+        !policy.NrPersonPartition.value_or_default() && !policy.MochizukiPreprocess.value_or_default() &&
+        policy.MochizukiTemporal.value_or_default() && !policy.MochizukiJitterHistory.value_or_default() &&
         policy.MochizukiRenoSourceEncoding.value_or_default() == 0 &&
         !policy.MochizukiRenoFollowInputRes.value_or_default() && f.motion && f.colour && q && renderWidth &&
         renderHeight && gateWidth == f.width && gateHeight == f.height &&
@@ -850,29 +858,38 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         const double cost = stamp && sample >= stamp && sample - stamp <= 100 ? neuralMsLast.load() : 0.;
         const int mode = policy.NrFoveation.value_or_default();
         skipped = "motion-or-surface";
-        if (motion.Format == DXGI_FORMAT_R16G16_FLOAT && motion.Width >= f.width && motion.Height >= f.height &&
-            (!f.motionWidth || f.motionWidth == f.width) && (!f.motionHeight || f.motionHeight == f.height) &&
+        const bool lowRes = (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) != 0;
+        const UINT mvW = lowRes ? f.width : f.motionWidth;
+        const UINT mvH = lowRes ? f.height : f.motionHeight;
+        if (haveFlags && (lowRes || displayMotionDeclared) && f.frameReuseEligible &&
+            motion.Format == DXGI_FORMAT_R16G16_FLOAT && motion.DepthOrArraySize == 1 && extent.DepthOrArraySize == 1 &&
+            mvW && mvH && mvW <= motion.Width && mvH <= motion.Height && mvW <= 16384 && mvH <= 16384 &&
+            std::isfinite(f.motionScaleX) && std::isfinite(f.motionScaleY) && f.motionScaleX && f.motionScaleY &&
             mode >= 0 && mode <= 3 && !foveationFailed && chain && surface.Width && surface.Height)
         {
+            const UINT reuse =
+                policy.MochizukiFrameReuse.value_or_default() ? policy.MochizukiFrameReuseMode.value_or_default() : 0u;
             const DlssNr::Continuity::Surface view { reinterpret_cast<uintptr_t>(chain),
                                                      reinterpret_cast<uintptr_t>(q),
                                                      surface.Width,
                                                      surface.Height,
                                                      UINT(gateFormat),
                                                      UINT(motion.Format),
-                                                     UINT(mode) };
+                                                     UINT(mode),
+                                                     !lowRes,
+                                                     reuse };
             const auto setup = DlssNr::Continuity::SetupScope::Take(params);
             const auto tick = DlssNr::Continuity::StampUs();
-            continuity = b->continuity.Begin(
+            continuity = b->continuity.BeginExtent(
                 view, f.width, f.height, runSerial, tick, cost,
-                [&](UINT capacity, bool entering)
+                [&](UINT capacityW, UINT capacityH, bool entering)
                 {
                     if (entering && mode)
                     {
                         const auto preset = AmdPreSr::Foveation::Preset(mode);
                         const auto viewGrid = AmdPreSr::Foveation::MakeGrid(f.width, f.height, preset);
-                        const auto anchor = AmdPreSr::Foveation::MakeGrid(f.width, capacity, preset);
-                        if (!DlssNr::Continuity::CompatibleGrid(viewGrid, anchor))
+                        const auto anchor = AmdPreSr::Foveation::MakeGrid(capacityW, capacityH, preset);
+                        if (!DlssNr::Continuity::CompatibleExtentGrid(viewGrid, anchor))
                             return false;
                     }
                     return b->CanKeepNetwork(q);
@@ -893,7 +910,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         LOG_INFO("NR continuity: bypass {}x{} -> {}x{}, reason={}", settlingWidth, settlingHeight, gateWidth,
                  gateHeight, skipped);
     if (continuity.keep)
+    {
+        gateWidth = continuity.capacityWidth;
         gateHeight = continuity.capacityHeight;
+    }
     if (continuity.reset)
     {
         foveationJitter = false;
@@ -1027,8 +1047,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     subrectWidth = f.width;
     subrectHeight = f.height;
     f.depthInverted = (flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted) != 0;
-    params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
-    params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     const auto& cfg = *Config::Instance();
     const bool jitteredMotion = cfg.JitterCancellation.has_value()
                                     ? cfg.JitterCancellation.value()
@@ -1196,7 +1214,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         try
         {
             const auto allocation = f.colour->GetDesc();
-            replacement = foveation->Unwarp(cmd, source, replacement, UINT(allocation.Width),
+            replacement = foveation->Unwarp(cmd, source, replacement,
+                                            continuity.keep ? continuity.capacityWidth : UINT(allocation.Width),
                                             continuity.keep ? continuity.capacityHeight : allocation.Height);
         }
         catch (const std::exception& e)

@@ -4,10 +4,12 @@
 #include <cmath>
 #include <cstdint>
 
-// Manual experiment only. These measurements are a trip wire, not a GPU benchmark.
+// Admission uses recent frame intervals and measured NR work. It never changes presentation timing.
 // Never promote a system to a calibrated profile from the NR pass timer alone.
 namespace DlssNr::Continuity
 {
+inline constexpr char RetryNormal[] = "continuity: session, capacity or memory budget changed";
+
 inline bool Fits(uint32_t w, uint32_t h, uint32_t capacityW, uint32_t capacityH)
 {
     return w && h && w <= 16384 && capacityH <= 16384 && w == capacityW && h < capacityH &&
@@ -19,6 +21,30 @@ template <class Grid> inline bool CompatibleGrid(const Grid& view, const Grid& a
 {
     return view.Active() && anchor.Active() &&
            Fits(view.workWidth, view.workHeight, anchor.workWidth, anchor.workHeight);
+}
+
+// The wider pre-SR path is explicit. Keep the original one-axis limits for a crop.
+// For a resize keep at least the same area fraction as the deepest single-axis crop.
+// Both axes must move by at least 3%, with at most one percentage point between
+// their scale factors. One-pixel oscillation alone must never arm a transition.
+inline bool FitsExtent(uint32_t w, uint32_t h, uint32_t capacityW, uint32_t capacityH)
+{
+    if (w == capacityW)
+        return Fits(w, h, capacityW, capacityH);
+    if (h == capacityH)
+        return Fits(h, w, capacityH, capacityW);
+    if (!w || !h || capacityW > 16384 || capacityH > 16384 || uint64_t(w) * 100 > uint64_t(capacityW) * 97 ||
+        uint64_t(h) * 100 > uint64_t(capacityH) * 97)
+        return false;
+    const uint64_t pixels = uint64_t(capacityW) * capacityH;
+    const uint64_t x = uint64_t(w) * capacityH, y = uint64_t(h) * capacityW;
+    return uint64_t(w) * h * 3 >= pixels * 2 && (x > y ? x - y : y - x) * 100 <= pixels;
+}
+
+template <class Grid> inline bool CompatibleExtentGrid(const Grid& view, const Grid& anchor)
+{
+    return view.Active() && anchor.Active() &&
+           FitsExtent(view.workWidth, view.workHeight, anchor.workWidth, anchor.workHeight);
 }
 
 inline bool Budget(uint64_t used, uint64_t total, uint64_t userLimit)
@@ -34,6 +60,8 @@ struct Surface
 {
     uintptr_t swapchain, queue;
     uint32_t width, height, format, motion, foveation;
+    bool displayMotion = false;
+    uint32_t reuse = 0;
     bool operator==(const Surface&) const = default;
 };
 
@@ -43,6 +71,7 @@ struct Action
     uint32_t capacityHeight = 0;
     const char* reason = "tracking";
     double intervalMs = 0, limitMs = 0;
+    uint32_t capacityWidth = 0;
 };
 
 // Count NR evaluations only, not generated frames or screen presentations.
@@ -277,7 +306,8 @@ class Monitor
     // Store timings only. Do not retain any image or allocate GPU resources for the window.
     double recent[32] {}, intervals[32] {};
     uint32_t cursor = 0;
-    bool delivered = false;
+    bool delivered = false, extended = false;
+    uint32_t cutWidth = 0, restoredWidth = 0;
     // One short return to the original extent may split a cut in two. Keep timing
     // evidence, never colour or motion history. A second cut consumes this allowance.
     uint64_t entered = 0, enteredUs = 0;
@@ -313,11 +343,26 @@ class Monitor
     Action Begin(Surface now, uint32_t w, uint32_t h, uint64_t n, uint64_t us, double nrMs, Check ready,
                  ContextSetup setup = {})
     {
+        return Evaluate<false>(now, w, h, n, us, nrMs, ready, setup);
+    }
+    template <class Check>
+    Action BeginExtent(Surface now, uint32_t w, uint32_t h, uint64_t n, uint64_t us, double nrMs, Check ready,
+                       ContextSetup setup = {})
+    {
+        return Evaluate<true>(now, w, h, n, us, nrMs, ready, setup);
+    }
+
+  private:
+    template <bool extent, class Check>
+    Action Evaluate(Surface now, uint32_t w, uint32_t h, uint64_t n, uint64_t us, double nrMs, Check& ready,
+                    ContextSetup setup)
+    {
+        const bool same = (!extent || w == width) && h == height;
         const auto previousTick = tick;
         const auto serialBefore = serial;
         const bool deliveredBefore = delivered;
         const double dt = us > tick ? double(us - tick) / 1000. : 0;
-        if (samples == 32 && !cut && h != height)
+        if (samples == 32 && !cut && !same)
             RefreshPeriod();
         const double reference = restoredFrom ? savedPeriod : period;
         const double limit = samples >= 32 || restoredFrom ? reference * 1.08 + .5 : 0.;
@@ -330,7 +375,8 @@ class Monitor
             surface = now;
             width = w;
             height = h;
-            cut = samples = slow = 0;
+            cutWidth = restoredWidth = cut = samples = slow = 0;
+            extended = extent;
             entered = enteredUs = restoredFrom = 0;
             period = cost = 0;
             cursor = 0;
@@ -338,11 +384,13 @@ class Monitor
         };
         if (!deliveredBefore)
             return start("no-previous-result");
+        if (extended != extent)
+            return start("policy-changed");
         if (surface != now)
             return start("surface-changed");
         if (serialBefore + 1 != n)
             return start("sequence-gap");
-        if (w != width)
+        if (!extent && w != width)
             return start("width-changed");
         if (!std::isfinite(nrMs) || nrMs <= .1)
             return start("no-gpu-time");
@@ -351,17 +399,18 @@ class Monitor
         const double margin = (std::max) (.5, reference * .05);
         // Only a measured, in-scope setup can explain a long edge interval. During a cut
         // or on an ordinary full-size frame the actual interval always counts.
-        const bool transition = wasCut ? h == height : h != height;
+        const bool transition = wasCut ? same : !same;
         const bool setupOnly = transition && dt > limit && setup.Explains(previousTick, us, limit);
         const double cadence = setupOnly ? dt - double(setup.end - setup.begin) / 1000. : dt;
         const bool clean = cadence >= reference * .92 - .5 && cadence <= limit && nrMs + margin < reference &&
                            nrMs <= (restoredFrom ? savedCost : cost) * 1.10 + .35;
-        if (h == height)
+        if (same)
         {
             if (wasCut)
             {
                 if (!entered || n - entered > 8 || us - enteredUs > 500000 || !clean)
                     return start("restored");
+                restoredWidth = cutWidth;
                 restoredFrom = cut;
                 savedPeriod = period;
                 savedCost = cost;
@@ -382,8 +431,10 @@ class Monitor
             Observe(nrMs);
             return {};
         }
-        const bool resume = restoredFrom && h == restoredFrom && clean && n - entered <= 12 && us - enteredUs <= 500000;
-        if ((samples < 32 && !resume) || !Fits(w, h, width, height) || (wasCut && h != cut))
+        const bool resume = restoredFrom && w == restoredWidth && h == restoredFrom && clean && n - entered <= 12 &&
+                            us - enteredUs <= 500000;
+        const bool fits = extent ? FitsExtent(w, h, width, height) : Fits(w, h, width, height);
+        if ((samples < 32 && !resume) || !fits || (wasCut && (w != cutWidth || h != cut)))
             return start(samples < 32 ? "warmup" : "geometry");
         if (resume)
         {
@@ -415,7 +466,12 @@ class Monitor
             if (slow >= 3)
                 return start("sustained-load");
         }
-        if (!ready(height, !wasCut))
+        bool permitted;
+        if constexpr (extent)
+            permitted = ready(width, height, !wasCut);
+        else
+            permitted = ready(height, !wasCut);
+        if (!permitted)
             return start("grid-or-network-not-ready");
         if (!wasCut)
         {
@@ -427,9 +483,10 @@ class Monitor
         else if (!clean)
             entered = 0;
         Observe(nrMs);
+        cutWidth = w;
         cut = h;
         return { true, !wasCut, height, resume ? "short-reentry" : setupOnly ? "measured-ffx-setup" : "compatible",
-                 dt,   limit };
+                 dt,   limit,   width };
     }
 };
 } // namespace DlssNr::Continuity
