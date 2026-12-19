@@ -364,15 +364,23 @@ class Config
     // the screen; the fall-off is a share of its height, the edge a density 0.2-1).
     CustomOptional<int> NrFoveation { 0 };
     // Lemmylevni 2.1: NR without upscaling's image guard (dlssnr/amd/GoruntuKoruma.h), after the runtime. All off by
-    // default; off, the frame is what it was. Tone and colour match 0..1 (2.1.16) pulls NR's tone (black level, mid
-    // tones, highlights) and colour back to the game's and keeps NR's detail; it replaced tone and colour fidelity,
-    // adaptive black and highlights (Config.cpp turns their saved values into it once). HUD guard 0..1 puts the
-    // game's HUD pixels back; Dither stops 8-bit banding.
+    // default. Tone and colour match 0..1 (2.1.16) corrects only a common RGB offset across the frame. It is
+    // opt-in even when an earlier profile has corrections enabled. HUD guard 0..1 restores the game's HUD pixels.
+    // Dither reduces banding.
     CustomOptional<float> LemmyLevelMatch { 0.0f };
-    // Retain independent 2.1.15 strengths solely for the RGB10 SDR fallback. No legacy control is added to the menu.
+    // Keep all original strengths and flags independent until the user edits the new slider.
     CustomOptional<float> LemmyToneFidelity { 0.0f };
     CustomOptional<float> LemmyColourFidelity { 0.0f };
+    CustomOptional<bool> LemmyAdaptiveBlack { false };
+    CustomOptional<bool> LemmyLightColour { false };
     bool LemmyHasPriorMatch = false;
+    // The old profile still owns colour correction. The new strength remains unset.
+    bool LemmyMatchMigrated = false;
+    void ChooseLevelMatch(float strength)
+    {
+        LemmyLevelMatch = strength;
+        LemmyMatchMigrated = false;
+    }
     CustomOptional<float> LemmyHudGuard { 0.0f };
     CustomOptional<bool> LemmyGuardTemporal { false };
     CustomOptional<bool> LemmyGuardHalo { false };

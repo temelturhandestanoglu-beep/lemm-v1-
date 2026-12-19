@@ -8,13 +8,15 @@ from run import CXX, cut
 guard = (Path(__file__).resolve().parents[2] / 'OptiScaler/dlssnr/amd/GoruntuKoruma.h').read_text()
 section = cut(guard[guard.index('    ID3D12Resource* RecordSurface('):], '        if (!surface)', '        const UINT stride')
 assert section and 'static constexpr UINT kSets = 8,' in guard
-idle = cut(guard, '    void Idle()', '};')
-reset = cut(guard, '        const bool match = s.levelMatch', '        last = s;')
+idle = guard[guard.index('    void Idle()'):].split('\n};', 1)[0]
+assert 'matchFresh' not in guard and 'matchReset' not in guard
+assert 'c->SetPipelineState(matchCells.Get());' in guard and 't<3' in guard
+assert 'lateSlot = {};' in guard
 settings = cut(guard, '    struct Settings', '  private:')
-record = guard[guard.index('    ID3D12Resource* Record('):]
+record = guard[guard.index('    ID3D12Resource* RecordOne('):]
 prepare = cut(record, '    {', '        const bool hudOn')
 selection = cut(record, '        c->SetPipelineState(s.Scene()', '        c->Dispatch((w + 7)')
-assert idle and reset and settings and prepare and selection
+assert idle and settings and prepare and selection
 src = r"""
 #include <algorithm>
 #include <cassert>
@@ -46,17 +48,12 @@ struct Guard {
     static constexpr UINT kSets=8;
     UINT set=0, width=0, height=0;
     Resource output, retired[kSets];
-    bool surface=false, hudHistory=true, matchFresh=false;
+    bool surface=false, hudHistory=true;
+    int lateSlot=1;
+    Guard *finalMatch=nullptr;
     UINT idle=0;
-    void ReleaseTextures() { output.Reset(); matchFresh=true; }
+    void ReleaseTextures() { output.Reset(); }
 @IDLE@
-    bool restart(bool invalidated=false, bool reset=false, float previous=1.f) {
-        // Same device, match requested and ready. The preceding calls exercise the actual Idle() path.
-        struct { float levelMatch; } s{1.f}, last{previous};
-        const bool matchFailed=false, matchSums=true, matchCells=true, matchGrid=true;
-@RESET@
-        return matchReset;
-    }
     void Build(bool b) { surface=b; }
     void use(Desc dst) {
         const int fp16=0, read=1;
@@ -80,7 +77,7 @@ struct FaultGuard {
     int failAt=0, attempts=0, selected=0, result=-1, idle=0;
     static constexpr int DXGI_FORMAT_R32_FLOAT=0, DXGI_FORMAT_R16G16B16A16_FLOAT=1;
     static constexpr int D3D12_RESOURCE_STATE_UNORDERED_ACCESS=2;
-    bool matchFresh=false;
+    int lateSlot=1;
     UINT w=1920, h=1080, viewGeneration=0;
     bool pipeline() { return true; }
     void Build() {}
@@ -137,10 +134,10 @@ int main() {
         g.use({3840,2160});
         for (unsigned f=0; f<gap; ++f) g.Idle();
         assert(bool(g.output)==(gap<=8));
-        assert(g.restart()==(gap!=0));
-        assert(g.restart(true) && g.restart(false,true) && g.restart(false,false,0));
+        assert(g.lateSlot==(gap==0));
+        if (gap) assert(!g.hudHistory);
     }
-    std::puts("PASS match history: uninterrupted, 1-9 idle frames, invalidation, cut and prior match off");
+    std::puts("PASS stateless strict match, late descriptors cleared on 1-9 idle frames");
     unsigned excessive=0;
     for(unsigned n: {1u,2u,4u,8u,9u,13u}) {
         assert(!live);
@@ -167,7 +164,7 @@ int main() {
 with TemporaryDirectory() as d:
     exe = str(Path(d) / 'pool')
     subprocess.run(CXX + ['-no-pie', '-Werror', '-x', 'c++', '-', '-o', exe],
-                   text=True, input=src.replace('@POOL@', section).replace('@IDLE@', idle).replace('@RESET@', reset)
+                   text=True, input=src.replace('@POOL@', section).replace('@IDLE@', idle)
                    .replace('@SETTINGS@', settings).replace('@PREPARE@', prepare).replace('@SELECT@', selection),
                    check=True)
     subprocess.run([exe], check=True, timeout=30)

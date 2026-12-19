@@ -22,6 +22,7 @@ struct MochizukiBackend::Api
     PFN_MochizukiNrGetFeatures getFeatures = nullptr;
     PFN_MochizukiNrSetControls setControls = nullptr;
     PFN_MochizukiNrGetInfo getInfo = nullptr;
+    PFN_MochizukiNrGetFrameOrigin getFrameOrigin = nullptr;
     PFN_MochizukiNrGetControlDefaults getControlDefaults = nullptr;
     PFN_MochizukiNrSetExposure setExposure = nullptr;
     int32_t (*canKeep)(void*) = nullptr;
@@ -385,6 +386,8 @@ bool MochizukiBackend::EnsureRuntime()
             reinterpret_cast<decltype(api->holdPresentGrid)>(GetProcAddress(dll, "MochizukiNrHoldPresentGrid"));
         api->getFeatures = reinterpret_cast<PFN_MochizukiNrGetFeatures>(GetProcAddress(dll, "MochizukiNrGetFeatures"));
         api->setControls = reinterpret_cast<PFN_MochizukiNrSetControls>(GetProcAddress(dll, "MochizukiNrSetControls"));
+        api->getFrameOrigin =
+            reinterpret_cast<PFN_MochizukiNrGetFrameOrigin>(GetProcAddress(dll, "MochizukiNrGetFrameOrigin"));
         api->getInfo = reinterpret_cast<PFN_MochizukiNrGetInfo>(GetProcAddress(dll, "MochizukiNrGetInfo"));
         api->setExposure = reinterpret_cast<PFN_MochizukiNrSetExposure>(GetProcAddress(dll, "MochizukiNrSetExposure"));
         api->destroyAtExit =
@@ -578,8 +581,23 @@ ID3D12Resource* MochizukiBackend::RecordProducer(ID3D12GraphicsCommandList* prod
     std::lock_guard lock(jobMutex);
     pendingJobInfo.job = jobHandle;
     pendingJobInfo.cmd = producer;
+    pendingJobInfo.inputId = frameId;
+    // SendControls keeps the last accepted values if a change fails. Snapshot them with this job,
+    // under recordMutex, so neither the menu nor another reservation can change the pairing decision.
+    const auto& accepted = api->controlsSent;
+    const bool interleaved = accepted.reno_passes_mode == 1 && accepted.reno_fast_method == 4;
+    pendingJobInfo.mayShowDelayed =
+        !api->controlsSentValid || (accepted.reno_frame_reuse && !interleaved && accepted.reno_frame_reuse_mode != 1 &&
+                                    accepted.reno_frame_reuse_mode != 2);
+    pendingJobInfo.modelEnabled = api->controlsSentValid && accepted.apply_model;
     SetStatus("mochizuki: running");
     return reinterpret_cast<ID3D12Resource*>(privateOutput);
+}
+
+bool MochizukiBackend::MayShowDelayed() const
+{
+    std::unique_lock lock(jobMutex, std::try_to_lock);
+    return !lock || !pendingJobInfo.job || pendingJobInfo.mayShowDelayed;
 }
 
 bool MochizukiBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
@@ -599,7 +617,7 @@ bool MochizukiBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
 }
 
 void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
-                                      ExecFn exec, bool* networkRan)
+                                      ExecFn exec, bool* networkRan, BindOrigin bind, void* opaque)
 {
     std::lock_guard lock(jobMutex);
     if (networkRan)
@@ -612,6 +630,7 @@ void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* 
             q->ExecuteCommandLists(1, &list);
     };
     run(producer);
+    FrameOrigin origin;
     if (pendingJobInfo.job)
     {
         // ZERO_OUTPUT_FALLBACK can pass the source through and return OK with a thread-local diagnostic.
@@ -624,12 +643,31 @@ void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* 
                 api->table.GetLastError(err, sizeof err);
             SetStatus((std::string("mochizuki: EnqueueNetwork failed: ") + err).c_str());
         }
-        else if (networkRan && api->controlsSentValid && api->controlsSent.apply_model && api->table.GetLastError)
+        else
         {
-            char diagnostic[2] {};
-            *networkRan = api->table.GetLastError(diagnostic, sizeof diagnostic) == MZ_NR_OK && !diagnostic[0];
+            if (networkRan && pendingJobInfo.modelEnabled && api->table.GetLastError)
+            {
+                char diagnostic[2] {};
+                *networkRan = api->table.GetLastError(diagnostic, sizeof diagnostic) == MZ_NR_OK && !diagnostic[0];
+            }
+            if ((bind || networkRan) && api->getFrameOrigin)
+            {
+                MochizukiNrFrameOrigin out {};
+                out.struct_size = sizeof(out);
+                if (api->getFrameOrigin(session, pendingJobInfo.job, &out) == MZ_NR_OK &&
+                    out.struct_size >= sizeof(out) && out.current_id && out.current_id == pendingJobInfo.inputId &&
+                    out.age <= 2 && out.current_id > out.age &&
+                    (!out.source_id || out.source_id == out.current_id - out.age))
+                    origin = { out.current_id, out.source_id, out.age, out.source_id != 0 };
+            }
         }
     }
+    // Capture always reads this frame's input. On an older DLL retain the existing aligned-only
+    // capture path, but never guess a delayed reference from a setting or a previous submission.
+    if (networkRan && (api->getFrameOrigin || bind) && (!origin.valid || origin.age != 0))
+        *networkRan = false;
+    if (bind)
+        bind(opaque, origin);
     run(consumer);
     if (pendingJobInfo.job)
         api->table.Retire(session, pendingJobInfo.job);

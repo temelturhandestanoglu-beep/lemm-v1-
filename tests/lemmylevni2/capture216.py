@@ -10,6 +10,7 @@ AMD = ROOT / 'OptiScaler/dlssnr/amd'
 header = (AMD / 'FrameCapture216.h').read_text(encoding='utf-8')
 present = (AMD / 'PresentExperimental.h').read_text(encoding='utf-8')
 backend = (AMD.parent / 'backend/MochizukiBackend.cpp').read_text(encoding='utf-8')
+interface = (AMD.parent / 'backend/MochizukiBackend.h').read_text(encoding='utf-8')
 menu = (ROOT / 'OptiScaler/dlssnr/DlssNr_Menu.cpp').read_text(encoding='utf-8')
 
 assert not any(t in header for t in ('WaitForSingleObject', 'SetEventOnCompletion', 'ExecuteCommandLists', '->Signal('))
@@ -25,10 +26,12 @@ assert 'FreeLibraryWhenCallbackReturns(instance, j->owner)' in header
 code = r"""
 #include "FrameCompare216.h"
 #include "SceneSdr.h"
+#include "../backend/mochizuki_runtime/MochizukiNrControls.h"
 #include <cassert>
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <future>
 uint64_t now = 10;
 uint64_t GetTickCount64() { return now; }
 namespace LemmyCapture216 {
@@ -53,7 +56,11 @@ struct ID3D12CommandQueue {
     int calls=0;
     void ExecuteCommandLists(int, ID3D12CommandList**) { ++calls; }
 };
+struct ID3D12Resource {};
+using ID3D12GraphicsCommandList=ID3D12CommandList;
 struct FakeApi {
+    int RecordInputs(void*,void*,ID3D12GraphicsCommandList*){ return 0; }
+    void CancelUnsubmitted(void*,void*){}
     int EnqueueNetwork(void*, void*, ID3D12CommandQueue* q) { assert(q->calls==1); return mode==2 ? -1 : 0; }
     int (*GetLastError)(char*, unsigned) = [](char* s, unsigned n){
         ++diagnostics; assert(n>=2); s[0] = mode ? 'x' : 0; return 0;
@@ -62,20 +69,57 @@ struct FakeApi {
 };
 struct MochizukiBackend {
     using ExecFn = void(*)(ID3D12CommandQueue*, int, ID3D12CommandList**);
-    std::mutex jobMutex;
-    struct { void* job; } pendingJobInfo { this };
+    mutable std::mutex jobMutex;
+    uint64_t frameId=41;
+""" + interface[interface.index('    struct PendingJobInfo'):interface.index('    mutable std::mutex recordMutex')] + r"""
+    PendingJobInfo pendingJobInfo;
+    bool MayShowDelayed() const;
+    ID3D12Resource* RecordProducer(ID3D12GraphicsCommandList*,void*,void*);
+    ID3D12Resource resource;
+    void prepare(){ assert(RecordProducer(nullptr,this,&resource)==&resource); }
     struct {
         FakeApi table;
+        PFN_MochizukiNrGetFrameOrigin getFrameOrigin=nullptr;
         bool controlsSentValid=true;
-        struct { unsigned apply_model=1; } controlsSent;
+        MochizukiNrControls controlsSent=[]{ MochizukiNrControls c{}; c.apply_model=1; return c; }();
     } runtime, *api=&runtime;
     void* session = this;
     void SetStatus(const char*) {}
-    void SubmitOwnLists(ID3D12CommandQueue*, ID3D12CommandList*, ID3D12CommandList*, ExecFn, bool*);
+""" + interface[interface.index('    struct FrameOrigin'):interface.index('    // Own lists that will not')] + r"""
 };
-""" + backend[backend.index('void MochizukiBackend::SubmitOwnLists('):backend.index(
+""" + backend[backend.index('ID3D12Resource* MochizukiBackend::RecordProducer('):backend.index(
+    'bool MochizukiBackend::RecordConsumer(')] + backend[backend.index('void MochizukiBackend::SubmitOwnLists('):backend.index(
     'void MochizukiBackend::CancelOwnLists(')] + r"""
 void TestFailures() {
+    // A failed SetControls leaves the old accepted values. A later reservation may change those
+    // values, but not the snapshot of the queued job. Interleaved is host mode 4, runtime mode 0.
+    for (unsigned reuse:{0u,1u}) for(unsigned mode:{0u,1u,2u,3u,4u})
+        for(unsigned passes:{0u,1u}) for(unsigned method=0;method<5;++method) {
+            MochizukiBackend host;
+            assert(host.MayShowDelayed());
+            auto& c=host.runtime.controlsSent;
+            c.reno_frame_reuse=reuse;
+            c.reno_frame_reuse_mode=mode;
+            c.reno_passes_mode=passes;
+            c.reno_fast_method=method;
+            host.prepare();
+            const bool delayed=reuse && (mode==0 || mode>=3) && !(passes && method==4);
+            c={};
+            host.runtime.controlsSentValid=false;
+            assert(host.MayShowDelayed()==delayed);
+            host.pendingJobInfo={};
+            host.prepare();
+            assert(host.MayShowDelayed());
+        }
+    // An uncertain submission deactivates unverified references without waiting on a submitter.
+    {
+        MochizukiBackend host;
+        host.prepare();
+        assert(!host.MayShowDelayed());
+        std::lock_guard held(host.jobMutex);
+        auto conflict=std::async(std::launch::async,[&]{return host.MayShowDelayed();});
+        assert(conflict.wait_for(std::chrono::seconds(2))==std::future_status::ready && conflict.get());
+    }
     Capture c;
     ID3D12Fence f;
     for (int scenario : {0,1,2,3,4,5}) {
@@ -89,6 +133,8 @@ void TestFailures() {
             if (scenario==4) b.runtime.controlsSent.apply_model=0;
             if (scenario==5) b.runtime.controlsSentValid=false;
             if (scenario==3) b.runtime.table.GetLastError=nullptr;
+            b.prepare();
+            b.runtime.controlsSentValid=false;
             b.SubmitOwnLists(&q,nullptr,nullptr,nullptr,a.BeginSubmit());
             assert(q.calls==2);
             a.Covered(f.done+1);
@@ -101,8 +147,56 @@ void TestFailures() {
     ID3D12CommandQueue q;
     MochizukiBackend b;
     int before=diagnostics;
+    b.runtime.getFrameOrigin=[](void*,void*,MochizukiNrFrameOrigin*){ assert(false); return -1; };
+    b.prepare();
     b.SubmitOwnLists(&q,nullptr,nullptr,nullptr,nullptr);
     assert(q.calls==2 && before==diagnostics);
+    // The binding must happen exactly once, even on failure, before the consumer runs. A stale job ID,
+    // short answer, inconsistent source, missing export or passthrough cannot authorize a comparison.
+    for (int scenario=0;scenario<=11;++scenario) {
+        ID3D12CommandQueue queue;
+        MochizukiBackend host;
+        using Origin = MochizukiBackend::FrameOrigin;
+        struct Binding { ID3D12CommandQueue* queue; Origin answer; unsigned calls; } binding{&queue,{},0};
+        auto bind = [](void* opaque, const Origin& origin) noexcept {
+            auto& b=*static_cast<Binding*>(opaque);
+            assert(b.queue->calls==1);
+            ++b.calls;
+            b.answer=origin;
+        };
+        static int test;
+        test=scenario;
+        if (scenario!=4)
+            host.runtime.getFrameOrigin=[](void*, void*, MochizukiNrFrameOrigin* o){
+                assert(o->struct_size==sizeof(*o) && test!=9 && test!=10);
+                o->current_id=test==5 ? 40 : test==11 ? 0 : 41;
+                o->age=test<=2 ? test : test==6 ? 3 : 0;
+                o->source_id=test==3 || test==11 ? 0 : test==7 ? 39 : o->current_id-o->age;
+                if (test==8) --o->struct_size;
+                return 0;
+            };
+        host.prepare();
+        if (scenario==9) mode=2;
+        if (scenario==10) host.pendingJobInfo.job=nullptr;
+        if (scenario==11) mode=1;
+        bool ran=false;
+        host.SubmitOwnLists(&queue,nullptr,nullptr,nullptr,&ran,bind,&binding);
+        const auto& o=binding.answer;
+        assert(queue.calls==2 && binding.calls==1 && !host.pendingJobInfo.job);
+        assert(o.valid==(scenario<=2) && ran==(scenario==0));
+        if (o.valid) assert(o.currentId==41 && o.age==unsigned(scenario) && o.sourceId==41-o.age);
+        else assert(!o.sourceId && o.currentId==(scenario==3?41:0));
+        if (scenario<=8) {
+            // Current-input capture cannot use the delayed source, even with successful NR. A missing
+            // export on a legacy DLL retains the existing, separately gated aligned capture.
+            MochizukiBackend capture;
+            capture.runtime.getFrameOrigin=host.runtime.getFrameOrigin;
+            ID3D12CommandQueue cq;
+            capture.prepare();
+            capture.SubmitOwnLists(&cq,nullptr,nullptr,nullptr,&ran);
+            assert(cq.calls==2 && ran==(scenario==0 || scenario==4));
+        }
+    }
     // Close/start signal failure, final signal failure on a live device, device removal during signal.
     for (int scenario : {0,1,2}) {
         Request();
@@ -154,7 +248,7 @@ int main() {
 with tempfile.TemporaryDirectory() as path:
     d = Path(path)
     (d / 'test.cpp').write_text(code, encoding='utf-8')
-    subprocess.run(['g++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined', '-no-pie',
+    subprocess.run(['g++', '-std=c++20', '-pthread', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined', '-no-pie',
                     '-I', str(AMD), 'test.cpp', '-o', 'test.exe'], cwd=d, check=True)
     subprocess.run([str(d / 'test.exe')], cwd=d, check=True)
     assert not (d / 'bad').exists()

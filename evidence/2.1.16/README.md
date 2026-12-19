@@ -6,13 +6,15 @@
 
 ## 19 Aralık · Renk, bellek ve aktarım incelemesi
 
-Bu bölüm `25cfd314` sonrasındaki çalışmayı kapsar. Aşağıdaki ilk aday kaydı kendi derlemesine aittir. [Geliştirme dalındaki testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/workflows/lemmylevni-2.yml?query=branch%3Awork%2Flemmylevni-mochizuki-only) kaynak sürüme göre ayrı izlenebilir.
+Bu bölüm `25cfd314` sonrasındaki çalışmayı kapsar. [Geliştirme dalındaki testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/workflows/lemmylevni-2.yml?query=branch%3Awork%2Flemmylevni-mochizuki-only) kaynak sürüme göre ayrı izlenebilir.
+
+**Güncel eşleme** yalnız açıkça seçildiğinde çalışır. Her RGB kanalı için tüm kareye uygulanabilen tek bir sabit düzeltme hesaplar. Bir pikselin bile kaynakla aynı olduğu veya ters yönde düzeltme gerektirdiği kanal değişmez. Aşağıdaki ilk adayın yerel renk hücreleri, geçmiş kare karışımı ve otomatik profil dönüşümü bu sürümde kullanılmaz.
 
 | Konu | Sonuç |
 |---|---|
-| İki hata | Ton eşleme kapatılıp açılınca eski renk istatistikleri sıfırlanıyor. Yalnız hale koruması seçiliyken çift yönlü Frame Reuse düzeltmeyi atlarsa uyarı artık kaybolmuyor. |
-| 4K ve hata yolları | [WARP ve CPU karşılaştırmasında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50502256284/job/155827970851) 4 adet 3840×2160 karede en büyük fark 0,1251 kod. Eşleme programı ya da hücreleri oluşturulamazsa diğer korumalar çalışmaya devam ediyor. Dört hata noktası ayrı sınandı. |
-| [Profil ve 10 bit SDR](profil.md) | 1.728 sürüm geçişi ve 960 seçim/uyarı denetimi geçti. Eski 10 bit ton ve renk değerleri ayrı korunuyor. |
+| Kare kaynağı | Yeni eşleme önceki karenin renk istatistiklerini kullanmaz. Çift yönlü Frame Reuse ile gösterilen gecikmiş karenin özgün kaynağı doğrulanamazsa düzeltme atlanır. Yalnız hale koruması seçiliyken de uyarı görünür. |
+| Önceki adayın 4K ve hata testleri | [Eski yerel eşleme için WARP ve CPU karşılaştırmasında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50502256284/job/155827970851) 4 adet 3840×2160 karede en büyük fark 0,1251 koddu. Dört hata noktası ayrı sınandı. Bu sonuçlar o derlemeye aittir. |
+| [Profil ve 10 bit SDR](profil.md) | 2.160 sürüm geçişi ile 245.760 seçim ve uyarı denetimi geçti. Eski profillerin dört ayarı kendi destekledikleri biçimlerde korunur. 10 bit eşleme için tam aralıklı Rec.709 SDR (gama 2,2) doğrulaması gerekir. |
 | [Cronos](cronos.md) | 29 sentetik biçim değişiminde yeterli bellekle 30 yerine 2 set, 28 yeniden kullanım. Bellek bütçesi bilinmiyorsa bu tasarruf yok. İptal ve eksik gönderim yolları sınandı. |
 | [DX9 süreleri](dx9.md) | Ortak bellekteki dört çağrının zamanları ayrıldı. Özetler 600 geçerli aktarımdan sonra yazılıyor. |
 | [Üçlü kare kaydı](kare.md) | Menüden tek istekle aynı andaki oyun, ham NR ve sonuç saklanabilir. Yanıtın doğrulanamadığı kareler atlanır. |

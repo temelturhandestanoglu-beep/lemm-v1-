@@ -23,6 +23,7 @@
 #include "GoruntuKoruma.h"
 #include "PassiveSdr.h"
 #include "SceneSdr.h"
+#include "FrameReferences216.h"
 #include "FrameCapture216.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
@@ -70,8 +71,7 @@ inline bool runtimeLoaded = false;
 inline std::atomic<bool> holdsNetwork { false };
 // A takeover which already tried its single wait may only poll. A new Present claim cancels that retirement.
 inline std::atomic<bool> takeoverPending { false };
-// 2.1.16: while bidirectional Frame Reuse can show a delayed frame, the image guard's halo and tone and colour match
-// stand aside (the game's current frame is no reference for a delayed answer). The menu says so while it happens.
+// A delayed result without a verified reference cannot use the current game's pixels.
 inline std::atomic<uint64_t> guardDelayedAt { 0 };
 inline bool GuardDelayedNow()
 {
@@ -134,6 +134,7 @@ struct Context
     ComPtr<ID3D12Fence> started;
     UINT64 startSerial = 0;
     ComPtr<ID3D12Resource> input, motion, depth, output, heldBack;
+    LemmySdr::FrameReferences<ComPtr<ID3D12Resource>> references;
     // 2.1.14: the synthetic depth guide holds 0.5 in every pixel from its last clear until a real depth copy or a new
     // texture. Only Frame writes `depth` (this clear or the real depth copy); frame generation, the runtime, F5 and the
     // foveated warp only read it, and XeFG's flip and invert passes write their own copies.
@@ -337,6 +338,7 @@ struct Context
         flowScd.Reset();
         flowHeld.Reset();
         flowScdReadback.Reset();
+        references.Reset();
         input.Reset();
         output.Reset();
         if (motion)
@@ -359,6 +361,7 @@ struct Context
     }
     void InvalidateNrHistory()
     {
+        references.Invalidate();
         if (mochizuki)
             mochizuki->InvalidateHistory();
         if (stabilizer)
@@ -504,6 +507,20 @@ struct Context
         scdView.Format = DXGI_FORMAT_R32_UINT;
         device->CreateUnorderedAccessView(flowScd.Get(), nullptr, &scdView,
                                           flowScdClear->GetCPUDescriptorHandleForHeapStart());
+    }
+    void ReferenceBarriers(D3D12_RESOURCE_STATES from, D3D12_RESOURCE_STATES to)
+    {
+        // All possible t0 choices must be readable. The runtime identifies just one after the list is closed.
+        for (unsigned i = 0; i < 2; ++i)
+            if (references.ids[i])
+                Transition(cmd.Get(), references.previous[i].Get(), from, to);
+    }
+    static void BindReference(void* opaque, const DlssNr::Backend::MochizukiBackend::FrameOrigin& origin) noexcept
+    {
+        auto& context = *static_cast<Context*>(opaque);
+        auto* source = context.references.Resolve(context.input, origin);
+        context.koruma->RebindFrame(source);
+        guardDelayedAt.store(source ? 0 : GetTickCount64(), std::memory_order_relaxed);
     }
     bool FlowReady()
     {
@@ -1017,6 +1034,10 @@ struct Context
             runtimeLoaded = true;
         }
         const bool record = neural && mochizuki;
+        // WaitForFrame has already covered both lists and the guard's previous t0. Repoint the persistent
+        // Optical Flow input view as well, in particular for RGB10's conversion to 8 bits.
+        if (references.Rotate(input) && flowCreated && !flowFailed && flowHeap)
+            FlowView(0, input.Get(), format, false);
         Check(allocator->Reset());
         Check(cmd->Reset(allocator.Get(), nullptr));
         Transition(cmd.Get(), back, backState, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -1076,6 +1097,7 @@ struct Context
         // History that missed frames (scene cut, flow just valid, NR back on, a new foveated grid) starts over.
         if (mochizuki && (sceneCut || flowJustValid || (neural && !lastNeural) || gridChanged))
         {
+            references.Invalidate();
             mochizuki->InvalidateHistory();
             stabilizer->Invalidate();
             koruma->Invalidate();
@@ -1185,7 +1207,10 @@ struct Context
         {
             const auto now = GetTickCount64();
             if (!stableLast || now - lastModifiedTick >= 250)
+            {
                 koruma->Invalidate();
+                references.Invalidate();
+            }
             const auto& cfg = *Config::Instance();
             // 0.8 here smeared its edit along the optical flow's misses (foliage).
             const float strength = cfg.MochizukiStabilizerStrength.value_or_default();
@@ -1205,6 +1230,8 @@ struct Context
             stabilizer->Invalidate();
         stableLast = modified;
         bool sampling = false;
+        bool bindLate = false;
+        LemmySdr::ScenePath pair {};
         // 2.1.14: the state Compose finds the result in. The image guard's output rests in both shader-read states;
         // what comes before it (the runtime's answer, the stabilizer's, the foveated unwarp) in NON_PIXEL_SHADER_RESOURCE.
         D3D12_RESOURCE_STATES resultState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -1212,54 +1239,84 @@ struct Context
         {
             const auto& cfg = *Config::Instance();
             AmdPreSr::GoruntuKoruma::Settings guard;
+            const auto prepareReference = [&]()
+            {
+                return !koruma->MatchUnavailable() &&
+                       references.Prepare(
+                           [&]()
+                           {
+                               const auto inputDesc = input->GetDesc();
+                               return device->GetResourceAllocationInfo(0, 1, &inputDesc).SizeInBytes;
+                           },
+                           [&]() { return Texture(format, D3D12_RESOURCE_FLAG_NONE); });
+            };
+            // A rejected controls update leaves the last accepted settings in effect. Never assume
+            // the answer is current solely because the profile now requests a different mode.
+            const bool backendMayLag = in.terminalImage && mochizuki->MayShowDelayed();
             guard.hud = cfg.LemmyHudGuard.value_or_default();
             guard.dither = cfg.LemmyDither.value_or_default();
-            // Present has already excluded HDR10. Scene/temporal correction still requires 8-bit SDR.
+            // SdrBackBuffer already rejects HDR10. A new RGB10 match also requires a confirmed colour
+            // space (the default before a report is G22 too). Temporal history remains 8-bit only.
             const bool sdr8 = format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM;
             const bool sdr = cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
+            const bool rgb10 = sdr && format == DXGI_FORMAT_R10G10B10A2_UNORM;
+            const bool legacy = cfg.LemmyMatchMigrated;
+            const bool match10 = rgb10 && State::Instance().outputColorSpace.valid && !legacy;
             guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
             guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
-            // Match is 8-bit only. RGB10 SDR keeps a previous profile's independent 2.1.15 strengths, never the
-            // scene passes. Zero disables both paths. The normal colour-space checks above have excluded HDR.
-            const float match = std::clamp(cfg.LemmyLevelMatch.value_or_default(), 0.f, 1.f);
-            const bool legacy10 =
-                format == DXGI_FORMAT_R10G10B10A2_UNORM && sdr && match > 0 &&
-                (cfg.LemmyToneFidelity.value_or_default() > 0 || cfg.LemmyColourFidelity.value_or_default() > 0);
-            bool guardDelayed = false;
-            const bool checkPair = in.terminalImage && guard.halo;
-            if (mochizuki && (checkPair || (sdr8 && match > 0) || legacy10))
+            // Profiles without an explicit level match keep all four independent 2.1.15 settings.
+            const float match = legacy ? 0.f : std::clamp(cfg.LemmyLevelMatch.value_or_default(), 0.f, 1.f);
+            using namespace DlssNr::Backend;
+            const LemmySdr::ScenePath path { IsTarget(),
+                                             State::Instance().currentFeature != nullptr,
+                                             MochizukiPlacementNow() == MochizukiPlace::Present,
+                                             sdr8 && sdr,
+                                             in.terminalImage,
+                                             cfg.MochizukiFrameReuse.value_or_default(),
+                                             cfg.MochizukiFrameReuseMode.value_or_default(),
+                                             cfg.MochizukiRenoPassesMode.value_or_default(),
+                                             cfg.MochizukiRenoFastMethod.value_or_default(),
+                                             match10,
+                                             backendMayLag };
+            guard.lateReference = mochizuki && match > 0 && path.CanBindLate() && prepareReference();
+            const bool unpaired = !path.Aligned() && !guard.lateReference;
+            if (legacy)
             {
-                using namespace DlssNr::Backend;
-                const LemmySdr::ScenePath path { IsTarget(),
-                                                 State::Instance().currentFeature != nullptr,
-                                                 MochizukiPlacementNow() == MochizukiPlace::Present,
-                                                 sdr8 && sdr,
-                                                 in.terminalImage,
-                                                 cfg.MochizukiFrameReuse.value_or_default(),
-                                                 cfg.MochizukiFrameReuseMode.value_or_default(),
-                                                 cfg.MochizukiRenoPassesMode.value_or_default(),
-                                                 cfg.MochizukiRenoFastMethod.value_or_default() };
-                // CheckReference clears halo on delayed frames. Record the request first, even for halo alone.
-                guardDelayed = !path.Aligned() && (guard.halo || legacy10 || (path.OldGameSdr() && match > 0));
-                path.CheckReference(guard.tone, guard.colour, guard.halo);
-                // Explicit Present can be delayed even if an upscaler is present.
-                guard.halo = guard.halo && path.Aligned();
-                if (path.Allowed())
-                    guard.levelMatch = match;
-                else if (legacy10 && path.Aligned())
+                guard.tone = cfg.LemmyToneFidelity.value_or_default();
+                guard.colour = cfg.LemmyColourFidelity.value_or_default();
+                if (path.OldGameSdr())
                 {
-                    guard.tone = std::clamp(cfg.LemmyToneFidelity.value_or_default(), 0.f, 1.f);
-                    guard.colour = std::clamp(cfg.LemmyColourFidelity.value_or_default(), 0.f, 1.f);
+                    guard.adaptiveBlack = cfg.LemmyAdaptiveBlack.value_or_default();
+                    guard.lightColour = cfg.LemmyLightColour.value_or_default();
                 }
             }
+            else if (path.OldGameSdr())
+                guard.levelMatch = match;
+            const bool guardDelayed = unpaired && (guard.tone > 0 || guard.colour > 0 || guard.halo || guard.temporal ||
+                                                   guard.hud > 0 || guard.Scene());
+            if (unpaired)
+            {
+                // Dither needs only the output. All other passes need this result's original game frame.
+                const bool dither = guard.dither;
+                guard = {};
+                guard.dither = dither;
+            }
             ID3D12Resource* const nrAnswer = result;
+            pair = path;
+            pair.sdr10 = false; // Capture accepts only aligned 8-bit frames from this same settings snapshot.
+            if (!guard.lateReference)
+            {
+                guardDelayedAt.store(guardDelayed ? GetTickCount64() : 0, std::memory_order_relaxed);
+                if (references.previous[0] || (references.unavailable && match <= 0))
+                    references.Reset();
+            }
+            else
+                ReferenceBarriers(D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
             if (guardDelayed)
             {
-                guardDelayedAt.store(GetTickCount64(), std::memory_order_relaxed);
                 static bool delayedReported = false;
                 if (!delayedReported)
-                    LOG_INFO("Lemmylevni image guard: halo and tone and colour match stand aside while bidirectional "
-                             "Frame Reuse can show a delayed frame (mode {}); the unidirectional modes keep them",
+                    LOG_INFO("Lemmylevni image guard: no verified frame reference for Frame Reuse mode {}",
                              cfg.MochizukiFrameReuseMode.value_or_default());
                 delayedReported = true;
             }
@@ -1267,6 +1324,7 @@ struct Context
             {
                 result = koruma->Record(cmd.Get(), input.Get(), result, width, height, guard, f.reset,
                                         format == DXGI_FORMAT_R10G10B10A2_UNORM);
+                bindLate = guard.lateReference && result != nrAnswer;
                 if (result != nrAnswer)
                     resultState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |
                                   D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
@@ -1294,10 +1352,21 @@ struct Context
                     LOG_ERROR("Lemmylevni image guard off: {}", e.what());
                 reported = true;
             }
-            // Passive colour measurement: the game's frame, NR's answer and what is shown, at the same points. It
-            // reads them in the states the guard and the compose read them in and writes only its own buffer.
-            // RGB10 is sampled only in full-range SDR Rec.709. Keep the experimental image guards gated above.
-            if (!meterFailed && SdrBackBuffer(format))
+            if (guard.lateReference)
+            {
+                ReferenceBarriers(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+                if (!bindLate)
+                {
+                    references.Invalidate();
+                    guardDelayedAt.store(GetTickCount64(), std::memory_order_relaxed);
+                }
+            }
+            // The meter binds before enqueue. Do not compare a delayed answer with the current frame.
+            if (result == nrAnswer)
+                guard = {};
+            else if (koruma->MatchUnavailable())
+                guard.levelMatch = 0;
+            if (!meterFailed && path.Aligned() && SdrBackBuffer(format))
             {
                 try
                 {
@@ -1344,7 +1413,10 @@ struct Context
             }
         }
         else
+        {
+            references.Reset();
             koruma->Idle();
+        }
         // Composition uses a separate heap: guide descriptors must remain unchanged.
         // A skipped record is allowed; never reuse an old neural frame.
         Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
@@ -1376,19 +1448,6 @@ struct Context
         LemmyCapture216::Attempt attempt { comparison, fence.Get() };
         if (attempt.active)
         {
-            using namespace DlssNr::Backend;
-            const auto& cfg = *Config::Instance();
-            const bool sdr8 = (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
-                              cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
-            const LemmySdr::ScenePath pair { IsTarget(),
-                                             State::Instance().currentFeature != nullptr,
-                                             MochizukiPlacementNow() == MochizukiPlace::Present,
-                                             sdr8,
-                                             in.terminalImage,
-                                             cfg.MochizukiFrameReuse.value_or_default(),
-                                             cfg.MochizukiFrameReuseMode.value_or_default(),
-                                             cfg.MochizukiRenoPassesMode.value_or_default(),
-                                             cfg.MochizukiRenoFastMethod.value_or_default() };
             if (!modified || foveated || !pair.Allowed())
                 attempt.Reject(LemmyCapture216::Unsupported);
             else if (!comparison.Record(device.Get(), cmd.Get(), width, height, input.Get(), runtimeAnswer, back,
@@ -1404,7 +1463,8 @@ struct Context
         if (!pipelined)
             heldBack = back;
         if (producer)
-            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, attempt.BeginSubmit());
+            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, attempt.BeginSubmit(),
+                                      bindLate ? &BindReference : nullptr, this);
         else
             queue->ExecuteCommandLists(1, lists);
         // The depth clear, recorded before the producer list was closed, is on the queue now.

@@ -1,4 +1,5 @@
-"""2.1.16 tone and colour match (Ton ve renk eşleme): CPU reference of the GPU version in GoruntuKoruma.h (flag 2048).
+"""Current shader reference: integer_match at end of file. Everything above it is the historical
+2.1.16 tone and colour match (Ton ve renk eşleme): CPU reference of the GPU version in GoruntuKoruma.h (flag 2048).
 
 It is sim.level_match V7 (presmooth 5, flatness .02-.06, 16 levels, prior 2) carried to full resolution the way the
 shader does it, so the WARP test and the evaluation use the same numbers:
@@ -176,3 +177,16 @@ def level_match_sequence(pairs, strength=1.0):
         previous = cells(grid(f, a), previous)
         out.append(apply(f, a, previous, strength))
     return out
+
+
+def integer_match(frame, answer, strength=1.0):
+    """Strict production reference on 8- or 10-bit channel codes. All earlier functions describe the retired lab algorithm."""
+    assert frame.shape == answer.shape and frame.shape[-1] == 3 and frame.ndim == 3
+    a = answer.astype(np.int32)
+    residual = frame.astype(np.int32) - a
+    low = residual.min((0, 1))
+    high = residual.max((0, 1))
+    common = np.maximum(low, 0) + np.minimum(high, 0)
+    power = int(np.floor(np.clip(strength, 0, 1) * 1024 + .5))
+    step = np.rint(common.astype(np.float64) * power / 1024).astype(np.int32)
+    return a + step

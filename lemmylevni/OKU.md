@@ -26,16 +26,17 @@
 
 ## 2.1.16 değişiklikleri
 
-- **Ton ve renk eşleme** yükseltme olmadan 8 bit SDR görüntüde, NR'nin değiştirdiği gölge, orta ton ve renkleri özgün oyuna yaklaştırır. NR › Model › Lemmylevni görüntü koruması (eski oyunlar) altında %0 kapalı, %100 en güçlü düzeltmedir. Yeni kurulumda kapalıdır. Kısa süre kapatıp açtığınızda önceki düzeltmeyi taşımaz.
-- **Eski profiller** için Ton sadakati, Renk sadakati, Sahneye göre siyah seviyesi ve Parlak renk tek ayarda birleşti. İlk geçişte iki sahne seçeneğinden biri açıksa eşleme %100 olur. Aksi halde iki sadakat değerinin yükseği alınır. Yeni kaydettiğiniz değer önceliklidir. 2.1.15'e dönebilmeniz için eski INI satırları korunur. 10 bit tam aralıklı SDR’de eski profillerin ayrı sadakat değerleri uyumlu karelerde kullanılabilir. Yeni eşleme 10 bitte çalışmaz. %0 ikisini de kapatır.
-- **Frame Reuse uyarısı** çift yönlü yeniden kullanımda görüntü gecikebildiği için koruma atlanırsa görünür. Yalnızca hale azaltma açıkken de uyarı verilir.
+- **Ton ve renk eşleme** yeni kurulumda ve 2.1.15’ten geçişte kapalıdır. Açmak için **NR › Gelişmiş › Model › Lemmylevni görüntü koruması (eski oyunlar)** bölümünde kaydırıcıyı artırın. Yükseltmesiz 8 bit SDR veya tam aralıklı olduğu doğrulanmış 10 bit SDR (Rec.709, gama 2,2) gerekir.
+- **Kaydırıcı ne yapar?** Her RGB kanalını ayrı değerlendirir. Tüm pikseller aynı yönde düzeltme gerektiriyorsa kanala sabit bir değer ekler veya çıkarır. Tek bir piksel bile kaynakla aynıysa veya ters yönde düzeltme gerektiriyorsa o kanal değişmez. %100’de bile bazı kareler olduğu gibi kalabilir. %0 yeni eşlemeyi kapatır.
+- **Eski profillerde** ton, renk, siyah ve parlak renk ayarları eski güçleriyle ve desteklendikleri biçimlerde çalışmaya devam eder. Yeni eşlemeye geçmeden bunları kapatmak için **Eski renk düzeltmelerini kapat** düğmesini kullanın. Kaydırıcıyı değiştirirseniz yeni tercihiniz öncelik kazanır. INI’deki eski satırlar 2.1.15’e dönüş için saklanır. Önceki bir geliştirme paketinde sayısal `LemmyLevelMatch` kaydedildiyse sıfır dahil bu değer geçerlidir.
+- **Frame Reuse** gecikmiş NR karesini gösterirken yeni eşleme yalnızca o karenin kaynağı doğrulanırsa çalışır. Kaynak bulunamadığında o karede kaynak gerektiren düzeltmeler atlanır ve menüde uyarı görünür.
 - **Karşılaştırma için tek kare kaydet** aynı menüde bulunur. Bir kez bastığınızda oyun, ham NR ve son görüntü bilgisayara kaydedilir. Oyun arayüzü de görünür. Dosyalar gönderilmez. Windows Gezgini'nde `%LOCALAPPDATA%\Lemmylevni\Kareler` yolunu açın. Yeni alt klasörde `karsilastir.html` ile üç görüntü arasında geçiş yapın. Yükseltmesiz 8 bit SDR gerekir. Foveation ve görüntüyü geciktiren kare yeniden kullanımıyla kayıt yapılmaz. Tek seferlik okuma ve kayıt ek yük oluşturabilir.
 - **Cronos ve benzer DX12 oyunlarında** aynı boyuttaki iki uyumlu renk biçimi arasında geçerken GPU'nun tamamladığı bir tampon seti yeniden kullanılabilir. Yeterli bellek varsa tahmini en çok 200 MiB ek set tutulur. Bellek baskısında, ağ değiştiğinde veya 60 saniye kullanılmadığında bırakılır.
 - **32 bit DX9 köprüsünde** sistem belleğinden geçen karelerin okuma, kilitleme, kopyalama ve yükleme çağrı süreleri `OptiScaler64/dx9-transfer.log` dosyasına her 600 aktarımda bir yazılır. Ölçümü kapatmak için `OptiScaler64/OptiScaler.ini` içindeki `[Dx9X86]` bölümünde `TransferTiming=0` kullanın. Bu süreler giriş gecikmesini göstermez.
 - **XeFG kapanışı (upstream OptiScaler #1296).** Eski oyun köprüsünde (D3D9 ve 32 bit DX11) swapchain bırakılırken XeFG'nin swapchain'ine olan referans önce bırakılır; XeFG bağlamı pencere veya çözünürlük değişiminde ve kapanışta düzgün yok edilir.
 - **32 bit DX10/DX11 köprüsü (Black Ops II gibi).** Oyun Present sırasında koşullu çizim (predication) açık bırakırsa kareyi alan kopyalar artık atlanmaz; oyunun ayarı kopyadan sonra geri konur.
-- Gecikme ayarları, VSync, kuyruk, FPS sınırı, kare çarpanı ve modeller değişmedi. Eski koruma seçenekleri açık olan profillerde görüntü değişebilir.
-- **Ölçüm sınırı:** Ton ve renk eşleme simülasyonda ve WARP/yazılımsal Vulkan testlerinde doğrulandı; gerçek ekran kartında ve oyunda denenmedi. FPS, kare süresi ve gecikme ölçülmedi.
+- Gecikme ayarları, VSync, kuyruk, FPS sınırı, kare çarpanı ve modeller değişmedi.
+- **Ölçüm sınırı** Gerçek ekran kartında oyun testi yapılmadı. Oyun içi FPS, kare süresi ve giriş gecikmesi ölçülmedi. Eşlemeyi açmak GPU’ya ek iş yükler.
 
 ## 2.1.15 değişiklikleri
 

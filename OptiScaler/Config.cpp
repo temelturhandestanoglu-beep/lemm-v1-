@@ -628,20 +628,23 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiStabilizerThreshold.set_from_config(readFloat("DlssNr", "MochizukiStabilizerThreshold"));
             NrFoveation.set_from_config(readInt("DlssNr", "Foveation"));
             // 2.1.16: one tone and colour control in place of tone and colour fidelity, adaptive black and highlights.
-            // Keep prior choices for rollback and the RGB10 SDR fallback. An explicit match (including zero) wins.
+            // With no explicit match, keep the old paths intact. Never derive a new strength from legacy values.
             auto levelMatch = readFloat("DlssNr", "LemmyLevelMatch");
             auto adaptiveBlack = readBool("DlssNr", "LemmyAdaptiveBlack");
             if (!adaptiveBlack.has_value())
                 adaptiveBlack = readBool("DlssNr", "LemmyGuardShadow");
             LemmyToneFidelity.set_from_config(readFloat("DlssNr", "LemmyToneFidelity"));
             LemmyColourFidelity.set_from_config(readFloat("DlssNr", "LemmyColourFidelity"));
-            const bool scene = adaptiveBlack.value_or(false) || readBool("DlssNr", "LemmyLightColour").value_or(false);
-            const float prior = std::max(
-                { scene ? 1.f : 0.f, LemmyToneFidelity.value_or_default(), LemmyColourFidelity.value_or_default() });
-            LemmyHasPriorMatch = prior > 0.f;
-            if (!levelMatch.has_value() && LemmyHasPriorMatch)
-                levelMatch = std::min(prior, 1.f);
-            LemmyLevelMatch.set_from_config(levelMatch);
+            LemmyAdaptiveBlack.set_from_config(adaptiveBlack);
+            LemmyLightColour.set_from_config(readBool("DlssNr", "LemmyLightColour"));
+            LemmyHasPriorMatch = LemmyAdaptiveBlack.value_or_default() || LemmyLightColour.value_or_default() ||
+                                 LemmyToneFidelity.value_or_default() > 0.f ||
+                                 LemmyColourFidelity.value_or_default() > 0.f;
+            if (!LemmyLevelMatch.has_value())
+            {
+                LemmyMatchMigrated = !levelMatch.has_value() && LemmyHasPriorMatch;
+                LemmyLevelMatch.set_from_config(levelMatch);
+            }
             LemmyHudGuard.set_from_config(readFloat("DlssNr", "LemmyHudGuard"));
             LemmyGuardTemporal.set_from_config(readBool("DlssNr", "LemmyGuardTemporal"));
             LemmyGuardHalo.set_from_config(readBool("DlssNr", "LemmyGuardHalo"));
@@ -1988,7 +1991,7 @@ bool Config::SaveIni()
         // previous values would be imported again on the next launch. An untouched new profile stays on auto.
         ini.Delete("DlssNr", "LemmyGuardFine");
         auto savedMatch = Instance()->LemmyLevelMatch.value_as_chosen();
-        if (!savedMatch.has_value() && Instance()->LemmyHasPriorMatch)
+        if (!savedMatch.has_value() && Instance()->LemmyHasPriorMatch && !Instance()->LemmyMatchMigrated)
             savedMatch = 0.f;
         ini.SetValue("DlssNr", "LemmyLevelMatch", GetFloatValue(savedMatch).c_str());
         ini.SetValue("DlssNr", "LemmyHudGuard", GetFloatValue(Instance()->LemmyHudGuard.value_for_config()).c_str());

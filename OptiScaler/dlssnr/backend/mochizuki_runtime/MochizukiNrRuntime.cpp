@@ -1791,7 +1791,8 @@ struct Job
         Rescaled,
     };
     uint32_t state = MZ_NR_JOB_NONE;
-    bool enqueued = false; // EnqueueNetwork ran for it: a second call does nothing
+    bool enqueued = false;            // EnqueueNetwork ran for it: a second call does nothing
+    MochizukiNrFrameOrigin origin {}; // Published with submittedGen, only after Enqueue has succeeded.
     ID3D12Resource* colour {};
     D3D12_RESOURCE_STATES colourState {};
     ID3D12Resource* motion {};
@@ -2230,6 +2231,40 @@ struct NetworkKey
     bool operator==(const NetworkKey&) const = default;
 };
 
+// Track the actual inputs accepted by this stage, including its first one or two warm-up frames.
+// shown_late describes the displayed picture. correction_age and completed describe neural work and
+// can refer to a different frame. Rebuilt pictures need not have any dispatches on this submission.
+struct ReuseOrigins
+{
+    uint64_t previous = 0, older = 0;
+    bool haveModel = false;
+
+    void Record(MochizukiNrFrameOrigin& out, bool reset, uint32_t mode, const nr::frame_reuse::Stage::Result& result,
+                uint32_t calls)
+    {
+        if (reset || !result.ok || !out.current_id || previous + 1 != out.current_id)
+            *this = {};
+        if (!result.ok || !out.current_id)
+        {
+            out = {};
+            return;
+        }
+        if (result.completed)
+            haveModel = calls != 0; // An explicit bypass can complete without running a network.
+        const uint32_t expected = nr::frame_reuse::mode_uni(mode) ? 0u : nr::frame_reuse::mode_whole(mode) ? 1u : 2u;
+        const uint32_t age = result.shown_late;
+        const uint64_t source = age == 0 ? out.current_id : age == 1 ? previous : older;
+        // A bidirectional stage showing this frame is passing it through while the first answer is pending.
+        if (haveModel && age == expected && source && out.current_id > age && source == out.current_id - age)
+        {
+            out.source_id = source;
+            out.age = age;
+        }
+        older = previous;
+        previous = haveModel ? out.current_id : 0;
+    }
+};
+
 // A network and, with the RenoDX stage, the stage around it, whose images go with the network's: the stage and its 1x1
 // image of the game's exposure (RenoDX's feed), which each frame's recording clears to the value it was given.
 struct ProductRuntime : nr::Runtime
@@ -2246,6 +2281,7 @@ struct ProductRuntime : nr::Runtime
         bool operator==(const ReuseKey&) const = default;
     };
     std::optional<ReuseKey> reuseKey;
+    ReuseOrigins reuseOrigins;
     uint32_t renoPasses = 0; // the stage's passes on the last frame: a pass past them drops its history
     Image exposure;
     // With NetworkKey::firstPass: the stage's pass 1 (StageFrame::first), RGBA32F at the frame's extent, as the
@@ -5132,6 +5168,7 @@ struct Session
             }
             if (!zeroOutputFallback || !input.buffer || kind == NrError::DeviceLost || sub.submitted)
                 throw;
+            job.origin = {}; // The fallback can still return OK. No staged answer was submitted.
             Passthrough(producer, sub);
             char text[384];
             std::snprintf(text, sizeof text,
@@ -5459,6 +5496,7 @@ struct Session
                               },
                               {});
             runtime->set_history_strength(job.history);
+            runtime->reuseOrigins.Record(job.origin, sf.reset, rs.frame_reuse_mode, result, calls);
             if (!result.ok)
                 resetPending = true;
         }
@@ -5692,6 +5730,9 @@ struct Session
         else
             dispatches.store(runtime->record(c, frame.colour, job.controls).network_dispatches,
                              std::memory_order_relaxed);
+        if (!runtime->reuse && job.controls.enabled && job.controls.apply_model &&
+            dispatches.load(std::memory_order_relaxed) != 0)
+            job.origin.source_id = job.origin.current_id;
         const nr::Preprocess& prep = job.controls.preprocess;
         float prepEv = NAN;
         if (prep.active() && prep.exposure == 1)
@@ -6324,6 +6365,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             }
 
             Job next;
+            next.origin.current_id = info->frame_id;
             next.colour = colour;
             next.continuity = keep;
             next.colourState = static_cast<D3D12_RESOURCE_STATES>(info->color_state);
@@ -6892,6 +6934,31 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrGetApi(uint32_t abi_version,
 extern "C" __declspec(dllexport) int32_t MochizukiNrSetControls(void* context, const MochizukiNrControls* controls)
 {
     return SetControls(context, controls);
+}
+
+// Optional sibling export. submittedGen publishes all writes to this job under jobMutex. Do not
+// return an earlier answer, query GPU completion or overwrite EnqueueNetwork's thread-local diagnostic.
+extern "C" __declspec(dllexport) int32_t MochizukiNrGetFrameOrigin(void* context, void* job,
+                                                                   MochizukiNrFrameOrigin* out)
+{
+    auto* s = static_cast<Session*>(context);
+    constexpr uint32_t size = offsetof(MochizukiNrFrameOrigin, source_id) + sizeof(MochizukiNrFrameOrigin::source_id);
+    if (!s || !job || !out || out->struct_size < size)
+        return MZ_NR_INVALID_ARGUMENT;
+    try
+    {
+        std::lock_guard lock(s->jobMutex);
+        if (job != JobHandle(s->jobGen) || !s->job.enqueued || s->submittedGen != s->jobGen ||
+            (s->job.state != MZ_NR_JOB_NR_COMPLETE && s->job.state != MZ_NR_JOB_CONSUMER_COMPLETE))
+            return MZ_NR_INVALID_ARGUMENT;
+        *out = s->job.origin;
+        out->struct_size = size;
+        return MZ_NR_OK;
+    }
+    catch (...)
+    {
+        return MZ_NR_FAILED;
+    }
 }
 
 extern "C" __declspec(dllexport) int32_t MochizukiNrGetInfo(void* context, MochizukiNrInfo* info)

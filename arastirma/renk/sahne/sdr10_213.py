@@ -1,4 +1,5 @@
-"""10-bit Rec.709 feasibility. Only a temporary WARP harness requests the spatial scene shader.
+"""10-bit Rec.709 profile migration, explicit matching and Frame Reuse eligibility.
+The retired scene shader is still requested only by the isolated WARP probe.
 Run --cpu on Linux for the actual admission code, native packet fixtures and quantizer bounds.
 No game, driver, new shader source or in-product setting is required.
 """
@@ -24,10 +25,10 @@ def gate():
     assert 'if (!SdrBackBuffer(desc.Format))' in present
     assert 'if (desc.SampleDesc.Count != 1 || !SdrBackBuffer(sharedFormat))' in present
     assert 'if (desc.SampleDesc.Count != 1 || !SdrBackBuffer(twin))' in present
-    assert 'guard, f.reset,' in present
+    assert 'guard, f.reset' in present
     start = present.index('inline bool SdrBackBuffer(')
     predicate = present[start:present.index('\n}', start)+2]
-    start = present.index('            guard.hud = cfg.')
+    start = present.index('            const bool backendMayLag =')
     settings = present[start:present.index('            ID3D12Resource* const nrAnswer = result;', start)]
     start = guard.index('    struct Settings\n')
     fields = guard[start:guard.index('\n    };', start)+7]
@@ -42,33 +43,40 @@ MochizukiPlace MochizukiPlacementNow() { return MochizukiPlace::Legacy; }
 } }
 namespace Admission213 {
 struct State {
-    struct { int dxgiColorSpace = 0; } outputColorSpace;
+    struct { int dxgiColorSpace = 0; bool valid = true; } outputColorSpace;
     void* currentFeature = nullptr;
     static State& Instance() { static State s; return s; }
 };
 bool IsTarget() { return true; }
 template<class T> struct Value { T v{}; T value_or_default() const { return v; } };
 struct Config {
+    bool LemmyMatchMigrated = false;
     Value<float> LemmyLevelMatch, LemmyHudGuard, LemmyToneFidelity, LemmyColourFidelity;
-    Value<bool> LemmyDither, LemmyGuardTemporal, LemmyGuardHalo, MochizukiFrameReuse;
+    Value<bool> LemmyAdaptiveBlack, LemmyLightColour, LemmyDither, LemmyGuardTemporal, LemmyGuardHalo, MochizukiFrameReuse;
     Value<unsigned> MochizukiRenoSourceEncoding, MochizukiFrameReuseMode, MochizukiRenoPassesMode, MochizukiRenoFastMethod;
 };
 """ + predicate + '\n' + fields + r"""
 template<class T> bool Select(T& guard, DXGI_FORMAT format, int space, bool temporal, int mode,
-                              const Config* profile = nullptr, bool* warning = nullptr) {
+                              const Config* profile = nullptr, bool* warning = nullptr,
+                              bool referenceVerified = false, bool valid = true, bool mayLag = false) {
     State::Instance().outputColorSpace.dxgiColorSpace = space;
+    State::Instance().outputColorSpace.valid = valid;
     if (!SdrBackBuffer(format)) return false;
-    const bool mochizuki = true;
+    struct Backend { bool lag; bool MayShowDelayed() const { return lag; } } backend {mayLag};
+    const auto* mochizuki = &backend;
     struct { bool terminalImage = true; } in;
     Config cfg;
-    // 2.1.16: the scene request bits now ask for the tone and colour match that replaced both scene options.
+    // The historical WARP fixtures are 2.1.15 profiles without an explicit level match.
     cfg.LemmyDither.v = guard.dither;
     cfg.LemmyGuardTemporal.v = temporal;
     cfg.LemmyToneFidelity.v = guard.tone;
     cfg.LemmyColourFidelity.v = guard.colour;
-    cfg.LemmyLevelMatch.v = (mode & 1536) ? .75f : std::max(guard.tone,guard.colour);
+    cfg.LemmyAdaptiveBlack.v = (mode & 512) != 0;
+    cfg.LemmyLightColour.v = (mode & 1024) != 0;
+    cfg.LemmyMatchMigrated = true;
     if (profile) cfg = *profile;
     guard = {};  // Product starts with an empty Settings for each frame.
+    const auto prepareReference = [&]() { return referenceVerified; };
 """ + settings + r"""
     if (warning) *warning = guardDelayed;
     return true;
@@ -80,24 +88,30 @@ void Test() {
             s.tone = .25f * tone;
             bool eligible = f != DXGI_FORMAT_R10G10B10A2_UNORM;
             assert(Select(s,f,DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,t!=0,m));
-            assert(!s.adaptiveBlack && !s.lightColour);
-            const float requested = (m & 1536) ? .75f : .25f * tone;
-            assert(s.levelMatch == (eligible ? requested : 0.f));
+            assert(s.adaptiveBlack == (eligible && (m & 512)));
+            assert(s.lightColour == (eligible && (m & 1024)));
+            assert(s.levelMatch == 0.f);
             assert(s.temporal == (eligible && t));
-            assert(s.tone == (eligible ? 0.f : .25f * tone));
+            assert(s.tone == .25f * tone);
             if (!eligible) {
                 assert(!Select(s,f,DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020,t!=0,m));
                 assert(!Select(s,f,DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P709,t!=0,m));
             }
         }
     }
-    // A halo-only request used to be erased before its warning was computed.
-    // Explicit 0 also disables migrated RGB10 values. Interleaved bypasses reuse.
+    // Explicit 0 disables both paths. A legacy profile must not start the new shader, even if a stale
+    // non-zero value is injected. Only verified frames in the known bidirectional modes can bind late.
+    unsigned checked = 0;
     for (auto f : { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM })
-    for (int mask = 0; mask < 32; ++mask)
+    for (int mask = 0; mask < 512; ++mask)
     for (unsigned mode : { 0u, 1u, 2u, 3u, 99u })
-    for (bool interleaved : {false, true}) {
+    for (bool interleaved : {false, true})
+    for (bool migrated : {false, true})
+    for (bool valid : {false, true})
+    for (bool verified : {false, true})
+    for (bool mayLag : {false, true}) {
         Config c;
+        c.LemmyMatchMigrated = migrated;
         c.MochizukiFrameReuse.v = (mask & 1) != 0;
         c.MochizukiFrameReuseMode.v = mode;
         c.MochizukiRenoPassesMode.v = interleaved ? 1u : 0u;
@@ -106,20 +120,57 @@ void Test() {
         c.LemmyLevelMatch.v = (mask & 4) ? .75f : 0.f;
         c.LemmyToneFidelity.v = (mask & 8) ? .35f : 0.f;
         c.LemmyColourFidelity.v = (mask & 16) ? .25f : 0.f;
+        c.LemmyHudGuard.v = (mask & 32) ? .45f : 0.f;
+        c.LemmyGuardTemporal.v = (mask & 64) != 0;
+        c.LemmyAdaptiveBlack.v = (mask & 128) != 0;
+        c.LemmyLightColour.v = (mask & 256) != 0;
         const bool ten = f == DXGI_FORMAT_R10G10B10A2_UNORM;
         const bool delayed = (mask & 1) && !interleaved && mode != 1 && mode != 2;
-        const bool requested = (mask & 2) || ((mask & 4) && (!ten || (mask & 24)));
-        bool warning = !(delayed && requested);
+        const bool modern = (mask & 4) && !migrated && (!ten || valid);
+        const bool legacy = migrated && ((mask & 24) || (!ten && (mask & 384)));
+        const bool requested = (mask & 2) || modern || legacy || (mask & 32) || (!ten && (mask & 64));
+        const bool late = delayed && verified && modern && (mode == 0 || mode == 3);
+        // A rejected settings change can leave an older, delayed reuse mode active.
+        const bool pause = (delayed || mayLag) && !late;
+        bool warning = !(pause && requested);
         Settings s;
-        assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning));
-        assert(warning == (delayed && requested));
-        assert(s.halo == (!delayed && c.LemmyGuardHalo.v));
-        assert(s.levelMatch == (!delayed && !ten ? c.LemmyLevelMatch.v : 0.f));
-        const bool compat = !delayed && ten && (mask & 4);
+        assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, verified, valid, mayLag));
+        assert(warning == (pause && requested));
+        assert(s.halo == (!pause && c.LemmyGuardHalo.v));
+        assert(s.hud == (!pause ? c.LemmyHudGuard.v : 0.f));
+        assert(s.temporal == (!pause && !ten && c.LemmyGuardTemporal.v));
+        assert(s.lateReference == late);
+        assert(s.levelMatch == (!pause && modern ? c.LemmyLevelMatch.v : 0.f));
+        const bool compat = !pause && legacy;
         assert(s.tone == (compat ? c.LemmyToneFidelity.v : 0.f));
         assert(s.colour == (compat ? c.LemmyColourFidelity.v : 0.f));
+        assert(s.adaptiveBlack == (compat && !ten && c.LemmyAdaptiveBlack.v));
+        assert(s.lightColour == (compat && !ten && c.LemmyLightColour.v));
+        ++checked;
     }
-    std::puts("PASS: 960 SDR / Frame Reuse selection and delayed-warning cases");
+    for (unsigned encoding : {0u,1u,2u,3u,99u}) {
+        Config c;
+        c.MochizukiRenoSourceEncoding.v = encoding;
+        c.LemmyLevelMatch.v = .5f;
+        c.LemmyGuardTemporal.v = true;
+        Settings s;
+        assert(Select(s, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c));
+        assert(s.levelMatch == (encoding <= 1u ? .5f : 0.f) && !s.temporal && !s.tone && !s.colour);
+        for (auto space : {DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P709})
+            assert(!Select(s, DXGI_FORMAT_R10G10B10A2_UNORM, space, false, 0, &c));
+        // In 2.1.15 source encoding restricted the scene corrections, not the two fidelity strengths.
+        c.LemmyMatchMigrated = true;
+        c.LemmyToneFidelity.v = .3f;
+        c.LemmyColourFidelity.v = .6f;
+        c.LemmyAdaptiveBlack.v = c.LemmyLightColour.v = true;
+        for (auto f : {DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM}) {
+            const bool scene = f != DXGI_FORMAT_R10G10B10A2_UNORM && encoding <= 1u;
+            assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c));
+            assert(!s.levelMatch && s.tone == .3f && s.colour == .6f);
+            assert(s.adaptiveBlack == scene && s.lightColour == scene);
+        }
+    }
+    std::printf("PASS: %u SDR / Frame Reuse selection and delayed-warning cases\n", checked);
 }
 }
 """
@@ -280,7 +331,7 @@ enum { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G1
         for m in (BLACK,LIGHT,BOTH):
             report(255,run(work,exe,255,m),f'RGB8 scene {m}')
             report(1023,run(work,exe,1023,TEN|PROBE|m),f'LAB ONLY spatial RGB10 {m}')
-        print('PASS SDR10 WARP: scene/temporal veto, PQ veto, product byte identity and alpha. '
+        print('PASS SDR10 WARP: legacy profile scene/temporal veto, PQ veto, product byte identity and alpha. '
               'LAB ONLY metrics do not assert readiness.')
 
 

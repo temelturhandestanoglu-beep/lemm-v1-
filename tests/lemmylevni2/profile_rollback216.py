@@ -48,7 +48,7 @@ void roundTrip() {
     assert(ini.LoadData(serialized) >= 0);
     assert(std::string(ini.GetValue("XeFG", "InterpolationCount", "")) == "3");
 }
-auto previous(const Old::Profile& p) {
+template<class T> auto previous(const T& p) {
     return std::make_tuple(p.LemmyToneFidelity.value_or_default(), p.LemmyColourFidelity.value_or_default(),
                            p.LemmyAdaptiveBlack.value_or_default(), p.LemmyLightColour.value_or_default(),
                            p.LemmyGuardHalo.value_or_default(), p.LemmyHudGuard.value_or_default());
@@ -60,7 +60,7 @@ int main() {
     for (auto* black : {"auto", "true", "false"})
     for (auto* shadow : {"auto", "true", "false"})
     for (auto* light : {"auto", "true", "false"})
-    for (int action = 0; action < 4; ++action) {
+    for (int action = 0; action < 5; ++action) {
         ini.Reset();
         assert(ini.LoadData("[XeFG]\nInterpolationCount=3\n[DlssNr]\nLemmyGuardHalo=true\nLemmyHudGuard=0.5\n") >= 0);
         ini.SetValue("DlssNr", "LemmyToneFidelity", tone);
@@ -73,15 +73,19 @@ int main() {
         before.Load();
         Current::Profile upgraded;
         upgraded.Load();
-        const float expected = before.LemmyAdaptiveBlack.value_or_default() || before.LemmyLightColour.value_or_default()
-                                 ? 1.f : std::max(before.LemmyToneFidelity.value_or_default(),
-                                                  before.LemmyColourFidelity.value_or_default());
-        assert(upgraded.LemmyLevelMatch.value_or_default() == expected);
-        if (action == 1) upgraded.LemmyLevelMatch = 0.f;
-        if (action == 2) upgraded.LemmyLevelMatch.reset();
-        if (action == 3) upgraded.LemmyLevelMatch = .24f;
+        const bool prior = before.LemmyAdaptiveBlack.value_or_default() || before.LemmyLightColour.value_or_default() ||
+                           before.LemmyToneFidelity.value_or_default()>0.f || before.LemmyColourFidelity.value_or_default()>0.f;
+        assert(!upgraded.LemmyLevelMatch && upgraded.LemmyLevelMatch.value_or_default() == 0.f);
+        assert(upgraded.LemmyMatchMigrated == prior);
+        assert(previous(upgraded) == previous(before));
+        if (action == 1) upgraded.ChooseLevelMatch(0.f);
+        if (action == 2) { upgraded.LemmyLevelMatch.reset(); upgraded.LemmyMatchMigrated = false; }
+        if (action == 3) upgraded.ChooseLevelMatch(.24f);
+        if (action == 4) upgraded.ChooseLevelMatch(1.f);
         upgraded.Save();
         roundTrip();
+        const bool migrated = action == 0 && prior;
+        if (migrated) assert(std::string(ini.GetValue("DlssNr", "LemmyLevelMatch", "")) == "auto");
         Old::Profile reverted;
         reverted.Load();
         assert(previous(before) == previous(reverted));
@@ -89,9 +93,16 @@ int main() {
         roundTrip();
         Current::Profile final;
         final.Load();
+        assert(final.LemmyMatchMigrated == migrated);
+        final.Save();
+        roundTrip();
+        Current::Profile reopened;
+        reopened.Load();
+        assert(reopened.LemmyMatchMigrated == migrated);
+        assert(reopened.LemmyLevelMatch.value_or_default() == upgraded.LemmyLevelMatch.value_or_default());
         assert(final.LemmyLevelMatch.value_or_default() == upgraded.LemmyLevelMatch.value_or_default());
-        assert(final.LemmyToneFidelity.value_or_default() == before.LemmyToneFidelity.value_or_default());
-        assert(final.LemmyColourFidelity.value_or_default() == before.LemmyColourFidelity.value_or_default());
+        assert(previous(final) == previous(before));
+        assert(previous(reopened) == previous(before));
         ++n;
     }
     std::cout << "PASS " << n << " SimpleIni 2.1.15 / 2.1.16 round trips\n";

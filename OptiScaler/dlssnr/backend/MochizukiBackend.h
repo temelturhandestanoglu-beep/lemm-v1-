@@ -40,6 +40,8 @@ class MochizukiBackend final : public Host
     {
         void* job = nullptr;
         ID3D12CommandList* cmd = nullptr;
+        uint64_t inputId = 0; // Own lists only, paired with PrepareFrame's frame_id.
+        bool mayShowDelayed = true, modelEnabled = false;
     };
     mutable std::mutex recordMutex; // The runtime session has one active job.
     mutable std::mutex jobMutex;
@@ -121,12 +123,24 @@ class MochizukiBackend final : public Host
     // list and records only the inputs; RecordConsumer adds the outputs to a second list, and SubmitOwnLists executes
     // the producer, runs the network after it on the queue, then executes the consumer and retires the job.
     bool RecordConsumer(ID3D12GraphicsCommandList* consumer);
+    // Terminal Present, after RecordConsumer. The accepted controls for this job can differ from the menu.
+    bool MayShowDelayed() const;
     // exec: how the lists reach the queue, for a caller inside a submission (the between slot holds the queue hook,
     // so it passes the raw ExecuteCommandLists); null = the queue's own.
     // Optional for a one-frame comparison. Enqueue can return OK with a pass-through image.
     using ExecFn = void(WINAPI*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
+    // Optional, synchronous binding just before the consumer runs. No backend calls from the callback.
+    // Keep currentId on warm-up, but only use sourceId and age when valid. IDs are backend-local.
+    struct FrameOrigin
+    {
+        uint64_t currentId = 0, sourceId = 0;
+        uint32_t age = 0;
+        bool valid = false;
+    };
+    using BindOrigin = void (*)(void*, const FrameOrigin&) noexcept;
     void SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
-                        ExecFn exec = nullptr, bool* networkRan = nullptr);
+                        ExecFn exec = nullptr, bool* networkRan = nullptr, BindOrigin bind = nullptr,
+                        void* opaque = nullptr);
     // Own lists that will not be submitted: the job recorded into them is dropped.
     void CancelOwnLists();
 };

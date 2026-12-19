@@ -134,29 +134,31 @@ void Check(std::string key, Option Settings::*member, T initial, T other) {
 }
 
 void ToneMigration() {
-    struct Case { std::map<std::string, std::string> ini; float expected; };
+    struct Case { std::map<std::string, std::string> ini; float expected; bool migrated = false; };
     const std::string k = "DlssNr.";
     const std::vector<Case> cases = {
         {{}, 0.f},
-        {{{k + "LemmyAdaptiveBlack", "true"}}, 1.f},
-        {{{k + "LemmyLightColour", "true"}}, 1.f},
-        {{{k + "LemmyGuardShadow", "true"}}, 1.f},
+        {{{k + "LemmyAdaptiveBlack", "true"}}, 0.f, true},
+        {{{k + "LemmyLightColour", "true"}}, 0.f, true},
+        {{{k + "LemmyGuardShadow", "true"}}, 0.f, true},
         {{{k + "LemmyGuardShadow", "true"}, {k + "LemmyAdaptiveBlack", "false"}}, 0.f},
-        {{{k + "LemmyGuardShadow", "true"}, {k + "LemmyAdaptiveBlack", "auto"}}, 1.f},
-        {{{k + "LemmyToneFidelity", "0.35"}}, .35f},
-        {{{k + "LemmyToneFidelity", "0.3"}, {k + "LemmyColourFidelity", "0.6"}}, .6f},
-        {{{k + "LemmyColourFidelity", "0.6"}, {k + "LemmyLightColour", "true"}}, 1.f},
-        {{{k + "LemmyToneFidelity", "1.7"}}, 1.f},
+        {{{k + "LemmyGuardShadow", "true"}, {k + "LemmyAdaptiveBlack", "auto"}}, 0.f, true},
+        {{{k + "LemmyToneFidelity", "0.35"}}, 0.f, true},
+        {{{k + "LemmyToneFidelity", "0.3"}, {k + "LemmyColourFidelity", "0.6"}}, 0.f, true},
+        {{{k + "LemmyColourFidelity", "0.6"}, {k + "LemmyLightColour", "true"}}, 0.f, true},
+        {{{k + "LemmyToneFidelity", "1.7"}}, 0.f, true},
         {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "0.25"}}, .25f},
         {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "0.000000"}}, 0.f},
-        {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "auto"}}, 1.f},
+        {{{k + "LemmyAdaptiveBlack", "true"}, {k + "LemmyLevelMatch", "auto"}}, 0.f, true},
         {{{k + "LemmyToneFidelity", "0.1200"}, {k + "LemmyColourFidelity", "0.6500"},
           {k + "LemmyLevelMatch", "0.000000"}}, 0.f},
         {{{k + "LemmyToneFidelity", "0.12"}, {k + "LemmyColourFidelity", "0.65"},
           {k + "LemmyLevelMatch", "0.250000"}}, .25f},
         {{{k + "LemmyAdaptiveBlack", "false"}, {k + "LemmyLightColour", "true"},
-          {k + "LemmyToneFidelity", "0.1500"}, {k + "LemmyColourFidelity", "0.4500"}}, 1.f},
+          {k + "LemmyToneFidelity", "0.1500"}, {k + "LemmyColourFidelity", "0.4500"}}, 0.f, true},
         {{{k + "LemmyLevelMatch", "0.75"}}, .75f},
+        {{{k + "LemmyToneFidelity", "0.35"}, {k + "LemmyLevelMatch", "0.35"}}, .35f},
+        {{{k + "LemmyToneFidelity", "0.35"}, {k + "LemmyLevelMatch", "auto"}}, 0.f, true},
         {{{k + "LemmyToneFidelity", "-0.6"}, {k + "LemmyColourFidelity", "auto"}}, 0.f},
     };
     for (const auto& c : cases) {
@@ -175,12 +177,16 @@ void ToneMigration() {
         };
         Settings current;
         current.Load();
+        const bool migrated = c.migrated;
+        Expect(current.LemmyMatchMigrated == migrated, "migration provenance");
         Expect(std::abs(current.LemmyLevelMatch.value_or_default() - c.expected) < 1e-6f, "tone migration value");
         current.Save();
         rollback();
         if (c.ini.empty()) Expect(ini.values.at(k + "LemmyLevelMatch") == "auto", "new profile remains auto");
         Settings reload;
         reload.Load();
+        Expect(reload.LemmyMatchMigrated == migrated, "save must not enable new matching");
+        if (migrated) Expect(ini.values.at(k + "LemmyLevelMatch") == "auto", "imported value stays automatic");
         Expect(std::abs(reload.LemmyLevelMatch.value_or_default() - c.expected) < 1e-6f, "tone migration reload");
         for (const auto* opt : {&current, &reload}) {
             auto old = [&](const std::string& name) {
@@ -194,19 +200,20 @@ void ToneMigration() {
         }
         // The menu reset unsets the optional. A saved reset must not reimport old choices on next launch.
         reload.LemmyLevelMatch.reset();
+        reload.LemmyMatchMigrated = false;
         reload.Save();
         rollback();
         Settings reset;
         reset.Load();
-        Expect(reset.LemmyLevelMatch.value_or_default() == 0.f, "reset survives");
+        Expect(reset.LemmyLevelMatch.value_or_default() == 0.f && !reset.LemmyMatchMigrated, "reset survives");
         // A deliberate off must survive even when a previous version writes a different legacy choice.
-        reload.LemmyLevelMatch = 0.f;
+        reload.ChooseLevelMatch(0.f);
         reload.Save();
         rollback();
         ini.values[k + "LemmyAdaptiveBlack"] = "true";
         Settings again;
         again.Load();
-        Expect(again.LemmyLevelMatch.value_or_default() == 0.f, "explicit off survives");
+        Expect(again.LemmyLevelMatch.value_or_default() == 0.f && !again.LemmyMatchMigrated, "explicit off survives");
     }
     std::cout << "PASS " << cases.size() << " tone and colour migrations, rollback, reset and explicit off"
               << std::endl;

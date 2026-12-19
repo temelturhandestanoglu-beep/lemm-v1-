@@ -342,102 +342,81 @@ groupshared float gS[256];
  [unroll]for(uint k=128;k>0;k>>=1){if(t<k)gS[t]+=gS[t+k];GroupMemoryBarrierWithGroupSync();}
  if(t==0)shareW[uint2(0,0)]=gS[0]/max(bw*bh,1);
 }
-// 2.1.16 tone and colour match (flag 2048; CPU reference arastirma/renk/seviye-esleme/gpu_ref.py). One group per
-// 32x32-pixel tile, 16x16 samples of the half-resolution frame (2x2 means in linear light). A sample is the 5x5 mean
-// of its half-resolution neighbourhood (10x10 pixels): NR's fine detail, zero-mean locally, cancels; its tone curve and
-// colour shift stay. It counts by the frame's flatness (3x3 range of the half-resolution OKLab L: full below .02, none
-// above .06). The frame-minus-answer OKLab difference goes to 16 levels of the smoothed frame's L, split between the
-// two nearest. Integer sums (2^-20) keep the result independent of thread order. Per tile and level matchGrid holds
-// four floats side by side: weight, L, a, b. Rows 0 .. tiles-1: this frame's sums (Grid); rows tiles .. 2 tiles-1:
-// the cells Apply reads (Cells).
-groupshared float3 gmF[400];groupshared float3 gmA[400];groupshared float gmL[400];groupshared int gmSum[64];
-float3 HalfLinear(Texture2D<float4> t,int2 q){
- int2 p=q*2,e=int2(w-1,h-1);
- return .25*(S2L(t.Load(int3(min(p,e),0)).rgb)+S2L(t.Load(int3(min(p+int2(1,0),e),0)).rgb)+
-  S2L(t.Load(int3(min(p+int2(0,1),e),0)).rgb)+S2L(t.Load(int3(min(p+1,e),0)).rgb));
+// Strict SDR. Given source F and NR answer A, intersect the closed integer intervals
+// [min(0,F-A),max(0,F-A)] of EVERY pixel per channel. The largest common translation
+// moves each pixel toward its reference without crossing it. A single right colour
+// vetoes that component. All signed spatial RGB steps, even 1 code, stay identical.
+// No temporal colour state, smoothing, subsampling, per-material or per-tile seams.
+groupshared int3 gmLo[256],gmHi[256];
+float Codes(){return (flags&32)?1023.:255.;}
+void MergeRanges(uint t,int3 lo,int3 hi){
+ gmLo[t]=lo;gmHi[t]=hi;
+ GroupMemoryBarrierWithGroupSync();
+ [unroll]for(uint n=128;n>0;n>>=1){
+  if(t<n){gmLo[t]=min(gmLo[t],gmLo[t+n]);gmHi[t]=max(gmHi[t],gmHi[t+n]);}
+  GroupMemoryBarrierWithGroupSync();
+ }
 }
+// 16x16 lanes read four 16x16 quadrants. Inactive lanes cannot bias a partial tile.
 [numthreads(16,16,1)]void Grid(uint3 g:SV_GroupID,uint t:SV_GroupIndex,uint3 gt:SV_GroupThreadID){
- const int2 last=int2((w-1)/2,(h-1)/2),origin=int2(g.xy)*16-2;
- for(uint k=t;k<400;k+=256){
-  int2 q=clamp(origin+int2(k%20,k/20),0,last);
-  float3 u=HalfLinear(frame,q);
-  gmF[k]=u;gmA[k]=HalfLinear(answer,q);gmL[k]=Lab(u).x;
- }
- if(t<64)gmSum[t]=0;
- GroupMemoryBarrierWithGroupSync();
- int2 s=int2(g.xy)*16+int2(gt.xy);
- [branch]if(all(s<=last)){
-  float3 mf=0,ma=0;float lo=1e9,hi=-1e9;
-  [unroll]for(int j=0;j<5;++j)[unroll]for(int i=0;i<5;++i){
-   uint k=(gt.y+j)*20+gt.x+i;mf+=gmF[k];ma+=gmA[k];
-   if(i>0&&i<4&&j>0&&j<4){lo=min(lo,gmL[k]);hi=max(hi,gmL[k]);}
-  }
-  float3 Lf=Lab(mf/25),d=Lf-Lab(ma/25);
-  float wpx=1-smoothstep(.02,.06,hi-lo);
-  float lv=saturate(Lf.x)*16-.5,b=floor(lv),tb=lv-b;
-  [unroll]for(int n=0;n<2;++n){
-   float wt=(n?tb:1-tb)*wpx;
-   uint c=(uint)clamp((int)b+n,0,15)*4;
-   InterlockedAdd(gmSum[c],(int)round(wt*1048576.));
-   InterlockedAdd(gmSum[c+1],(int)round(wt*d.x*1048576.));
-   InterlockedAdd(gmSum[c+2],(int)round(wt*d.y*1048576.));
-   InterlockedAdd(gmSum[c+3],(int)round(wt*d.z*1048576.));
+ int3 lo=1024,hi=-1024;
+ [unroll]for(uint j=0;j<2;++j)[unroll]for(uint i=0;i<2;++i){
+  uint2 p=g.xy*32+gt.xy+uint2(i,j)*16;
+  if(all(p<uint2(w,h))){
+   float4 f=frame.Load(int3(p,0));
+   float3 a=answer.Load(int3(p,0)).rgb;
+   int3 d=int3(round(saturate(f.rgb)*Codes()))-int3(round(saturate(a)*Codes()));
+   // The late SRV carries validity in its forced alpha, independent of game alpha.
+   if((flags&8192)&&f.a<.5)d=0;
+   lo=min(lo,d);hi=max(hi,d);
   }
  }
- GroupMemoryBarrierWithGroupSync();
- if(t<64)matchGrid[uint2(g.x*64+t,g.y)]=gmSum[t]/1048576.;
+ MergeRanges(t,lo,hi);
+ if(t==0){
+  [unroll]for(uint k=0;k<3;k++){
+   matchGrid[uint2(g.x*6+k,g.y)]=gmLo[0][k];
+   matchGrid[uint2(g.x*6+3+k,g.y)]=gmHi[0][k];
+  }
+ }
 }
-// The cells: each tile's sums with its eight neighbours' (the edge repeats), so a sparse cell borrows from around it,
-// then half of them and half of the previous frame's cells (flag 4096: start again from this frame). Steadier while
-// the camera moves; the shown frame is always this one, only the correction's statistics are averaged.
-[numthreads(64,1,1)]void Cells(uint3 g:SV_GroupID,uint t:SV_GroupIndex){
- int2 tiles=int2((w+31)/32,(h+31)/32);
- float s=0;
- [unroll]for(int j=-1;j<=1;++j)[unroll]for(int i=-1;i<=1;++i){
-  int2 q=clamp(int2(g.xy)+int2(i,j),0,tiles-1);
-  s+=matchGrid[uint2(q.x*64+t,q.y)];
+// One workgroup. The final row is disjoint from the tile ranges. No inter-group atomics.
+[numthreads(256,1,1)]void Cells(uint t:SV_GroupIndex){
+ uint nx=(w+31)/32,ny=(h+31)/32;
+ int3 lo=1024,hi=-1024;
+ [loop]for(uint tile=t;tile<nx*ny;tile+=256){
+  uint2 p=uint2((tile%nx)*6,tile/nx);
+  [unroll]for(uint k=0;k<3;k++){
+   lo[k]=min(lo[k],(int)matchGrid[p+uint2(k,0)]);
+   hi[k]=max(hi[k],(int)matchGrid[p+uint2(3+k,0)]);
+  }
  }
- uint2 p=uint2(g.x*64+t,tiles.y+g.y);
- matchGrid[p]=(flags&4096)?s:.5*matchGrid[p]+.5*s;
+ MergeRanges(t,lo,hi);
+ if(t<3){
+  int delta=max(0,gmLo[0][t])+min(0,gmHi[0][t]);
+  // Round the common increment once. Rounding absolute pixels would erase odd steps.
+  matchGrid[uint2(t,ny)]=round(float(delta)*(pad1/1024.));
+ }
 }
 )"
     R"(#ifdef LEMMY_SCENE_SDR
-// floor((p+.5)/32-.5) changes at 16+32n. Each 8x8 group therefore shares the same four
-// tiles, including at the borders. Stage one (tile, level) per lane, 1 KiB per group.
-// Keep the original R32_FLOAT UAV and the interpolation order of the scalar path.
-groupshared float4 matchCache[64];
-void StageMatch(uint2 groupId,uint lane){
- int2 tiles=int2((w+31)/32,(h+31)/32);
- int2 c0=int2(floor((float2(groupId*8)+.5)/32-.5));
- int2 q=clamp(c0+int2((lane/16)%2,lane/32),0,tiles-1);
- uint x=((uint)q.x*16+lane%16)*4,y=(uint)(tiles.y+q.y);
- matchCache[lane]=float4(matchGrid[uint2(x,y)],matchGrid[uint2(x+1,y)],
-                         matchGrid[uint2(x+2,y)],matchGrid[uint2(x+3,y)]);
-}
-// Sparse cells lean toward no change with eight pseudo-samples.
-float3 MatchCorrection(uint2 p,float L){
- float2 c=(float2(p)+.5)/32-.5;int2 c0=int2(floor(c));float2 tc=c-c0;
- float lv=saturate(L)*16-.5,lb=floor(lv),tb=lv-lb;
- float3 num=0;float den=0;
- [unroll]for(int j=0;j<2;++j)[unroll]for(int i=0;i<2;++i)[unroll]for(int k=0;k<2;++k){
-  float4 cell=matchCache[(j*2+i)*16+clamp((int)lb+k,0,15)];
-  float wt=(i?tc.x:1-tc.x)*(j?tc.y:1-tc.y)*(k?tb:1-tb);
-  num+=wt*cell.yzw;
-  den+=wt*cell.x;
- }
- return num/(den+8);
-}
+groupshared float matchCache[3];
 #endif
 [numthreads(8,8,1)]void Apply(uint3 id:SV_DispatchThreadID,uint3 g:SV_GroupID,uint lane:SV_GroupIndex){
 #ifdef LEMMY_SCENE_SDR
- // Dispatch-wide flag. Even out-of-bounds lanes of a partial group supply a cell.
  [branch]if(flags&2048){
-  StageMatch(g.xy,lane);
+  if(lane<3)matchCache[lane]=matchGrid[uint2(lane,(h+31)/32)];
   GroupMemoryBarrierWithGroupSync();
+  if(id.x>=w||id.y>=h)return;
+  float4 src=answer.Load(int3(id.xy,0));
+  float3 shift=float3(matchCache[0],matchCache[1],matchCache[2]);
+  float3 fixedCodes=(round(saturate(src.rgb)*Codes())+shift)/Codes();
+  output[id.xy]=float4(shift==0?src.rgb:fixedCodes,src.a);
+  return;
  }
 #endif
  if(id.x>=w||id.y>=h)return;
- float4 a=answer.Load(int3(id.xy,0));float3 f=frame.Load(int3(id.xy,0)).rgb;
+ float4 a=answer.Load(int3(id.xy,0));float4 original=frame.Load(int3(id.xy,0));float3 f=original.rgb;
+ [branch]if((flags&8192)&&original.a<.5){output[id.xy]=a;return;}
  float3 lf=S2L(f),la=S2L(a.rgb),res=la;
  float hudMix=0;
  if(flags&1){
@@ -510,10 +489,6 @@ float3 MatchCorrection(uint2 p,float L){
   if(dot(a.rgb,luma)>y+7./255.)e=ReduceHalo(int2(id.xy),f,e,false);
  }
 #ifdef LEMMY_SCENE_SDR
- // 2.1.16 tone and colour match (flag 2048) in place of the adaptive black and highlight steps: Record never sets 512
- // or 1024 with it. A HUD pixel the guard gave back to the game keeps the game's value.
- [branch]if(flags&2048)
-  e=L2S(max(Unlab(Lab(S2L(e))+MatchCorrection(id.xy,Lab(lf).x)*(pad1/1024.*(1-hudMix))),0));
  // Require a coherent low-frequency shift in the current pair. No temporal feedback.
  if(flags&1536){
   const float3 luma=float3(.2126,.7152,.0722);
@@ -660,6 +635,7 @@ class GoruntuKoruma
         bool adaptiveBlack = false, lightColour = false;
         // 2.1.16 tone and colour match 0..1 (0 off). With it the adaptive black and highlight steps do not run.
         float levelMatch = 0;
+        bool lateReference = false;
         bool Scene() const { return adaptiveBlack || lightColour || levelMatch > 0; }
         bool Any() const { return tone > 0 || colour > 0 || hud > 0 || dither || temporal || halo || Scene(); }
     };
@@ -674,11 +650,12 @@ class GoruntuKoruma
     Microsoft::WRL::ComPtr<ID3D12PipelineState> changes;
     bool changesFailed = false;
     std::string changesError;
-    // 2.1.16 tone and colour match: its two programs (made on first use; a failure turns only the match off, once) and
-    // its cells (rows 0 .. tiles-1 this frame's sums, the rest the smoothed cells Apply reads; always in UAV state).
+    // The last row of matchGrid holds the current frame's three signed offsets. No history is read.
+    D3D12_CPU_DESCRIPTOR_HANDLE lateSlot {};
+    std::unique_ptr<GoruntuKoruma> finalMatch;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> matchSums, matchCells;
     Resource matchGrid;
-    bool matchFailed = false, matchFresh = true;
+    bool matchFailed = false;
     std::string matchError;
     Resource retired[kSets];
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
@@ -841,7 +818,7 @@ class GoruntuKoruma
         share.Reset();
         output.Reset();
         matchGrid.Reset();
-        matchFresh = true;
+
         for (auto& old : retired)
             old.Reset();
         ReleaseHistory(false, false);
@@ -982,6 +959,70 @@ class GoruntuKoruma
     ID3D12Resource* Record(ID3D12GraphicsCommandList* c, ID3D12Resource* frame, ID3D12Resource* result, UINT w, UINT h,
                            Settings s, bool reset, bool bits10)
     {
+        // If other guards are active, certify against their actual output. Never feed a colour shift into their
+        // histories, never overwrite a resource that is still being read. The common match-only path needs one output.
+        if (s.levelMatch > 0)
+        {
+            s.adaptiveBlack = s.lightColour = false;
+            const float strength = std::exchange(s.levelMatch, 0.f);
+            if (s.Any())
+            {
+                auto* protectedFrame = RecordOne(c, frame, result, w, h, s, reset, bits10);
+                if (protectedFrame == result || matchFailed)
+                    return protectedFrame;
+                try
+                {
+                    if (!finalMatch)
+                        finalMatch = std::make_unique<GoruntuKoruma>(device.Get());
+                    Settings only;
+                    only.levelMatch = strength;
+                    only.lateReference = s.lateReference;
+                    return finalMatch->RecordOne(c, frame, protectedFrame, w, h, only, reset, bits10);
+                }
+                catch (const std::exception& e)
+                {
+                    matchFailed = true;
+                    matchError = e.what();
+                    return protectedFrame;
+                }
+            }
+            s.levelMatch = strength;
+        }
+        if (finalMatch)
+            finalMatch->Idle();
+        return RecordOne(c, frame, result, w, h, s, reset, bits10);
+    }
+
+    // Root signature 1.0 uses volatile descriptors. Only t0 in the unsubmitted consumer list may change.
+    // Its alpha is forced to 1 on verified input and 0 on fallback. The answer supplies the displayed alpha.
+    void RebindFrame(ID3D12Resource* source) noexcept
+    {
+        if (lateSlot.ptr)
+        {
+            if (source)
+            {
+                D3D12_SHADER_RESOURCE_VIEW_DESC v {};
+                v.Format = ReadFormat(source->GetDesc().Format);
+                v.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+                v.Shader4ComponentMapping =
+                    D3D12_ENCODE_SHADER_4_COMPONENT_MAPPING(0, 1, 2, D3D12_SHADER_COMPONENT_MAPPING_FORCE_VALUE_1);
+                v.Texture2D.MipLevels = 1;
+                device->CreateShaderResourceView(source, &v, lateSlot);
+                ++viewWrites;
+            }
+            else
+                Invalidate();
+            lateSlot = {};
+        }
+        if (finalMatch)
+            finalMatch->RebindFrame(source);
+    }
+
+  private:
+    ID3D12Resource* RecordOne(ID3D12GraphicsCommandList* c, ID3D12Resource* frame, ID3D12Resource* result, UINT w,
+                              UINT h, Settings s, bool reset, bool bits10)
+    {
+        lateSlot = {};
         // Only adjust this frame. Failed match resources must not disable unrelated guards or force a copy.
         const auto omitMatch = [&]
         {
@@ -1037,9 +1078,9 @@ class GoruntuKoruma
                         matchCells = Compile("Cells", "Lemmylevni image guard: cells");
                     if (s.levelMatch > 0 && !matchGrid)
                     {
-                        matchGrid = Make((w + 31) / 32 * 64, (h + 31) / 32 * 2, DXGI_FORMAT_R32_FLOAT,
+                        matchGrid = Make((w + 31) / 32 * 6, (h + 31) / 32 + 1, DXGI_FORMAT_R32_FLOAT,
                                          D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-                        matchFresh = true;
+
                         ++viewGeneration; // u6 is one of the views written once per set and generation
                     }
                 }
@@ -1082,10 +1123,9 @@ class GoruntuKoruma
         const bool hudReset = invalidated || !hudHistory || reset || last.temporal != s.temporal ||
                               last.tone != s.tone || last.colour != s.colour || last.hud != s.hud ||
                               last.adaptiveBlack != s.adaptiveBlack || last.lightColour != s.lightColour ||
-                              last.halo != s.halo || last.dither != s.dither || last.levelMatch != s.levelMatch;
-        // The match's cells start again on new cells, a scene cut or invalidation, and after frames without the match.
+                              last.halo != s.halo || last.dither != s.dither || last.levelMatch != s.levelMatch ||
+                              last.lateReference != s.lateReference;
         const bool match = s.levelMatch > 0 && !matchFailed && matchSums && matchCells && matchGrid;
-        const bool matchReset = match && (matchFresh || invalidated || reset || !(last.levelMatch > 0));
         last = s;
         hudHistory = hudOn;
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -1105,6 +1145,9 @@ class GoruntuKoruma
             v.Format = format;
             v.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
             v.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+            if (lateSlot.ptr && lateSlot.ptr == cpu.ptr)
+                v.Shader4ComponentMapping =
+                    D3D12_ENCODE_SHADER_4_COMPONENT_MAPPING(0, 1, 2, D3D12_SHADER_COMPONENT_MAPPING_FORCE_VALUE_0);
             v.Texture2D.MipLevels = 1;
             device->CreateShaderResourceView(r, &v, cpu);
             cpu.ptr += stride;
@@ -1123,6 +1166,8 @@ class GoruntuKoruma
         ID3D12Resource* maskNext = hudOn ? mask[1 - current].Get() : nullptr;
         ID3D12Resource* prevIn = hudOn ? previous[current].Get() : nullptr;
         ID3D12Resource* prevNext = hudOn ? previous[1 - current].Get() : nullptr;
+        if (s.lateReference)
+            lateSlot = cpu;
         srv(frame, ReadFormat(frame->GetDesc().Format));
         srv(result, ReadFormat(result->GetDesc().Format));
         srv(prevIn, DXGI_FORMAT_R8G8B8A8_UNORM);
@@ -1160,7 +1205,8 @@ class GoruntuKoruma
         const UINT flags = (s.tone > 0 || s.colour > 0 ? 1u : 0u) | (s.dither ? 2u : 0u) | (hudOn ? 4u : 0u) |
                            (hudOn && hudReset ? 8u : 0u) | (bits10 ? 32u : 0u) | (s.halo ? 128u : 0u) |
                            (s.temporal ? 256u : 0u) | (s.adaptiveBlack && !match ? 512u : 0u) |
-                           (s.lightColour && !match ? 1024u : 0u) | (match ? 2048u : 0u) | (matchReset ? 4096u : 0u);
+                           (s.lightColour && !match ? 1024u : 0u) | (match ? 2048u : 0u) |
+                           (s.lateReference ? 8192u : 0u);
         // pad1: the match strength x 1024 (0 while it is off).
         const UINT matchStrength = match ? UINT(std::lround(std::clamp(s.levelMatch, 0.f, 1.f) * 1024.f)) : 0u;
         struct
@@ -1214,7 +1260,7 @@ class GoruntuKoruma
         }
         if (nextHistory)
             Barrier(c, nextHistory, kRead, write);
-        // 2.1.16 tone and colour match: this frame's sums, then the cells Apply reads (all in matchGrid, u6).
+        // Reduce per-tile minima and maxima to three frame-wide certified offsets.
         if (match)
         {
             const UINT tilesX = (w + 31) / 32, tilesY = (h + 31) / 32;
@@ -1222,9 +1268,8 @@ class GoruntuKoruma
             c->Dispatch(tilesX, tilesY, 1);
             UavBarrier(c, matchGrid.Get());
             c->SetPipelineState(matchCells.Get());
-            c->Dispatch(tilesX, tilesY, 1);
+            c->Dispatch(1, 1, 1);
             UavBarrier(c, matchGrid.Get());
-            matchFresh = false;
         }
         c->SetPipelineState(s.Scene() ? sceneApply.Get() : apply.Get());
         c->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
@@ -1244,21 +1289,24 @@ class GoruntuKoruma
         idle = 0;
         return shown;
     }
+
+  public:
     bool pipeline() const { return apply != nullptr; }
     // 2.1.14: the light HUD pass could not be made and Blocks runs in its place (same image). For a one-time log line.
     bool ChangesUnavailable() const { return changesFailed; }
     const std::string& ChangesError() const { return changesError; }
     // 2.1.16: the tone and colour match could not be made (its programs or cells); the rest of the guard runs.
-    bool MatchUnavailable() const { return matchFailed; }
-    const std::string& MatchError() const { return matchError; }
+    bool MatchUnavailable() const { return matchFailed || (finalMatch && finalMatch->MatchUnavailable()); }
+    const std::string& MatchError() const { return !matchFailed && finalMatch ? finalMatch->MatchError() : matchError; }
     // Any thread: the HUD mask starts again.
     void Invalidate() { invalid = true; }
     // Only after the previous GPU submission has finished. Keep short interruptions cheap.
     void Idle()
     {
+        lateSlot = {};
+        if (finalMatch)
+            finalMatch->Idle();
         hudHistory = false;
-        // A short interruption keeps the allocation, never the previous frame's colour statistics.
-        matchFresh = true;
         if (output && ++idle > kSets)
             ReleaseTextures();
     }

@@ -81,6 +81,8 @@ jobs:
           python3 -B tests/lemmylevni2/warp_xemfg216.py --sdk-root external/xess
           python3 -B tests/lemmylevni2/dx9_transfer216.py
           python3 -B tests/lemmylevni2/capture216.py
+          python3 -B tests/lemmylevni2/origin216.py
+          python3 -I -B tests/lemmylevni2/references216.py
           git submodule update --init --depth=1 external/simpleini
           old="$RUNNER_TEMP/ini-215"
           mkdir -p "$old"
@@ -526,6 +528,17 @@ jobs:
           set -euo pipefail
           git fetch -q --no-tags --depth 1 origin 0ec005974e906bce3d1b3566ca3c0e9a44d7ff1f
           python -X utf8 -I -B arastirma/renk/seviye-esleme/warp216.py
+      - name: 2.1.16 RGB8 ve RGB10, tek kodluk ayrinti, koyu dokular ve karisik renkler
+        if: matrix.height == 2160
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          set -euo pipefail
+          python -X utf8 -I -B arastirma/renk/seviye-esleme/quality216.py --summary
+          python -X utf8 -I -B arastirma/renk/seviye-esleme/cost216.py
+          python -X utf8 -I -B arastirma/renk/seviye-esleme/strict216.py
+          python -X utf8 -I -B arastirma/renk/seviye-esleme/warp10_216.py
       - name: 2.1.14 D3D12 debug katmani (DirectX Agility SDK 1.615.1, imzali, yalniz test)
         if: matrix.height == 2160
         shell: pwsh
@@ -540,6 +553,7 @@ jobs:
           git fetch -q --no-tags --depth 1 origin b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c
           git show b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c:OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-214.h
           python -X utf8 -I -B tests/lemmylevni2/guard214.py before-214.h
+          python -X utf8 -I -B tests/lemmylevni2/references216.py --warp
       - name: Verify all embedded Present programs against runtime compiler and WARP
         if: matrix.height == 1440
         shell: cmd
@@ -616,7 +630,7 @@ jobs:
           $core = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path 'x64\Release\a\OptiScaler.dll').Path))
           $exports = (dumpbin /nologo /exports exports\mochizuki-runtime\MochizukiNrRuntime.dll) -join " "
           if ($LASTEXITCODE -ne 0) { throw 'dumpbin failed' }
-          foreach ($name in 'MochizukiNrGetApi','MochizukiNrDestroyAtExit','MochizukiNrCanKeep','MochizukiNrHoldPresentGrid','MochizukiNrRetireOnQueue') {
+          foreach ($name in 'MochizukiNrGetApi','MochizukiNrDestroyAtExit','MochizukiNrCanKeep','MochizukiNrHoldPresentGrid','MochizukiNrRetireOnQueue','MochizukiNrGetFrameOrigin') {
             if (!$core.Contains($name) -or !$exports.Contains($name)) { throw "Missing paired API $name" }
             Write-Host "PASS $name"
           }

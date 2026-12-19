@@ -264,9 +264,20 @@ extern "C"
         /* The fields end at byte 364; sizeof is 368. */
     } MochizukiNrInfo;
 
+    /* Displayed picture after EnqueueNetwork, before Retire. The current input can be stored even when
+     * source_id is 0 (no NR picture during warm-up). Frame IDs are the host's nonzero frame_id values. */
+    typedef struct MochizukiNrFrameOrigin
+    {
+        uint32_t struct_size;
+        uint32_t age;
+        uint64_t current_id;
+        uint64_t source_id;
+    } MochizukiNrFrameOrigin;
+
     /* All but GetFeatures return an MochizukiNrStatus. SetControls takes effect on the next PrepareFrame; call it on
      * the thread that calls PrepareFrame. It never fails the session. */
     typedef int32_t (*PFN_MochizukiNrSetControls)(void* context, const MochizukiNrControls* controls);
+    typedef int32_t (*PFN_MochizukiNrGetFrameOrigin)(void* context, void* job, MochizukiNrFrameOrigin* out);
     typedef int32_t (*PFN_MochizukiNrGetInfo)(void* context, MochizukiNrInfo* info);
     typedef int32_t (*PFN_MochizukiNrGetControlDefaults)(MochizukiNrControls* controls);
     typedef uint32_t (*PFN_MochizukiNrGetFeatures)(void);
@@ -292,6 +303,7 @@ extern "C"
 #endif
 
     MOCHIZUKI_NR_EXPORT int32_t MochizukiNrSetControls(void* context, const MochizukiNrControls* controls);
+    MOCHIZUKI_NR_EXPORT int32_t MochizukiNrGetFrameOrigin(void* context, void* job, MochizukiNrFrameOrigin* out);
     MOCHIZUKI_NR_EXPORT int32_t MochizukiNrGetInfo(void* context, MochizukiNrInfo* info);
     MOCHIZUKI_NR_EXPORT int32_t MochizukiNrGetControlDefaults(MochizukiNrControls* controls);
     MOCHIZUKI_NR_EXPORT uint32_t MochizukiNrGetFeatures(void);

@@ -1,19 +1,8 @@
-"""2.1.16 tone and colour match on D3D12 WARP against its CPU reference (gpu_ref.py). Windows, MSVC, numpy only.
+"""Strict integer matching. D3D12 WARP vs CPU, and cached vs uncached RGBA16F bits.
 
-tests/goruntu_koruma_warp.cpp runs GoruntuKoruma.h (the product header) frame by frame on synthetic moving scenes
-with an NR-like answer (crushed black floor, darker mid tones and highlights, faded colour, sharpened detail):
-
-- strength 100 % and 50 %, four panning frames at 643x367 and 1440p, two at native 3840x2160: every
-  output channel within one FP16 step of gpu_ref.level_match_sequence (the guard writes FP16; WARP's conversion
-  truncates, so up to one step is expected, ~0.12/255 near white) and never more than 1/255;
-- bitwise identical FP16 RGBA vs 0ec00597 on every active pixel, including partial 8x8 groups;
-- the match asked for together with both retired scene steps gives the same bytes as the match alone;
-- match-only interruptions of 1, 8 and 9 frames, a cut and invalidation must restart from current statistics;
-- eight phases with temporal protection, idle, invalidation and a smaller active extent; finite RGBA, alpha kept.
-
-The time printed is WARP's (software on the CPU), not a GPU measurement.
-
-  python -X utf8 -I -B arastirma/renk/seviye-esleme/warp216.py
+All display codes, all alpha values and all signed spatial steps must match exactly.
+The historical shader is also checked on the unchanged, non-matching route.
+The time printed is software rendering on a CPU.
 """
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -33,19 +22,6 @@ BASE = '0ec005974e906bce3d1b3566ca3c0e9a44d7ff1f'
 
 
 def group_addresses():
-    # For each D3D12 coordinate, both neighbours (and hence their clamped addresses)
-    # are the same across the group. Check x and y independently and all 64 lanes.
-    p = np.arange(16384, dtype=np.int32)
-    exact = np.floor((p.astype(np.float32) + .5) / 32 - .5).astype(np.int32)
-    group = ((p // 8) * 8 - 16) // 32
-    assert np.array_equal(exact, group)
-    for extent in [*range(1, 66), 367, 643, 1440, 2160, 2560, 3840, 16383, 16384]:
-        last = (extent - 1) // 32
-        for offset in (0, 1):
-            assert np.array_equal(np.clip(exact[:extent] + offset, 0, last),
-                                  np.clip(group[:extent] + offset, 0, last))
-    assert {(t // 32, (t // 16) % 2, t % 16) for t in range(64)} == {
-        (j, i, k) for j in range(2) for i in range(2) for k in range(16)}
     # Exact count for every possible partial 16x16 HUD block and every changed-pixel sum.
     y, x = np.indices((16, 16))
     for height in range(1, 17):
@@ -58,23 +34,32 @@ def group_addresses():
             assert valid[0] == n and np.array_equal(changed / valid[0], changed / n)
     shader = (AMD / 'GoruntuKoruma.h').read_text(encoding='utf-8-sig')
     apply = shader.split('[numthreads(8,8,1)]void Apply(', 1)[1]
-    assert 'groupshared float4 matchCache[64]' in shader
-    assert apply.index('StageMatch(') < apply.index('GroupMemoryBarrierWithGroupSync()') < apply.index('return;')
+    assert 'groupshared float matchCache[3]' in shader
+    assert apply.index('if(lane<3)') < apply.index('GroupMemoryBarrierWithGroupSync()') < apply.index('return;')
     print('PASS 256 block shapes with complete and partial HUD pixel counts')
-    print('PASS 16384 coordinates, edge clamps, 64 unique tile/level pairs and barrier before early return')
+    print('PASS three common signed increments, group barrier before lane exit')
 
 
-def compile_harness(tmp, prior=False):
+def compile_harness(tmp, prior=False, uncached=False):
     header = AMD / 'GoruntuKoruma.h'
     if prior:
         old = subprocess.check_output(['git', 'show', BASE + ':OptiScaler/dlssnr/amd/GoruntuKoruma.h'], cwd=ROOT)
         assert b'groupshared float4 matchCache' not in old and b'float3 MatchCorrection(' in old
         header = tmp / 'scalar.h'
         header.write_bytes(old)
+    if uncached:
+        shader = header.read_text(encoding="utf-8-sig")
+        i = shader.index('  if(lane<3)matchCache')
+        j = shader.index('  if(id.x>=w', i)
+        shader = shader[:i] + shader[j:]
+        for channel in range(3):
+            shader = shader.replace(f'matchCache[{channel}]', f'matchGrid[uint2({channel},(h+31)/32)]')
+        header = tmp / 'uncached.h'
+        header.write_text(shader, encoding='utf8')
     src = (ROOT / 'tests/goruntu_koruma_warp.cpp').read_text(encoding='utf-8-sig')
     src = src.replace('../OptiScaler/dlssnr/amd/GoruntuKoruma.h', header.as_posix())
     (tmp / 'run.cpp').write_text(src, encoding='utf-8')
-    exe = tmp / ('scalar.exe' if prior else 'match.exe')
+    exe = tmp / ('scalar.exe' if prior else 'uncached.exe' if uncached else 'match.exe')
     subprocess.run(['cl', '/nologo', '/std:c++20', '/O2', '/EHsc', '/MT', '/utf-8', '/DNOMINMAX', '/I' + str(AMD),
                     'run.cpp', '/Fe:' + str(exe), '/link', 'windowscodecs.lib'], cwd=tmp, check=True,
                    stdout=subprocess.DEVNULL)
@@ -170,7 +155,7 @@ def run(exes, tmp, w, h, mode, strength, count, hud=0):
     before, after = (run_one(exe, tmp, w, h, mode, strength, count, hud) for exe in exes)
     for k, (a, b) in enumerate(zip(before, after, strict=True)):
         assert a.shape == b.shape and np.array_equal(a.view('uint16'), b.view('uint16')), (
-            w, h, mode, strength, k, 'FP16 RGBA differs from ' + BASE)
+            w, h, mode, strength, k, 'FP16 RGBA differs from reference')
     print(f'PASS bitwise RGBA {w}x{h} x{count} mode={mode} match={strength} hud={hud}', flush=True)
     return after
 
@@ -186,80 +171,89 @@ def stripes(f, a, cells, strength):
         yield slice(y, end), part[y-lo:end-lo]
 
 
-def compare(pair, output, strength, k, previous):
+def exact(pair, output, strength):
     h, w = output.shape[:2]
-    f, a = (x[:h, :w].astype(np.float32) / 255 for x in pair)
-    cells = gpu_ref.cells(gpu_ref.grid(f, a), previous)
-    peak, total, worst, movement = 0., 0., 0., 0.
-    for region, ref in stripes(f, a, cells, strength):
-        d = np.abs(output[region, :, :3].astype(np.float32) - ref)
-        # One FP16 step at the reference's magnitude (normal range; 2^-24 below it), plus float slack.
-        mag = np.maximum(np.abs(ref), 2.0 ** -14)
-        step = 2.0 ** (np.floor(np.log2(mag)) - 10)
-        steps = d / (step * 1.01 + 1e-5)
-        assert steps.max() <= 1 and d.max() * 255 <= 1.0, (w, h, strength, k, region, steps.max(), d.max())
-        peak, worst = max(peak, d.max()), max(worst, steps.max())
-        total += d.sum(dtype=np.float64)
-        movement += np.abs(ref - a[region]).sum(dtype=np.float64)
-    moved = movement * 255 / (h * w * 3)
-    print(f'MATCH {w}x{h} strength {strength:.2f} frame {k}: max {peak * 255:.4f} mean '
-          f'{total * 255 / (h * w * 3):.5f} codes, at most {worst:.3f} FP16 steps; '
-          f'the match moved NR by {moved:.3f} codes on average', flush=True)
-    assert moved > .5 * strength, moved
-    return cells
+    f, a = (v[:h, :w] for v in pair)
+    actual = np.rint(output[..., :3].astype(np.float32) * 255).astype(np.int32)
+    expected = gpu_ref.integer_match(f, a, strength)
+    assert np.array_equal(actual, expected), (w, h, strength, np.max(np.abs(actual-expected)))
+    step = actual[0, 0] - a[0, 0]
+    assert np.all(actual - a == step)
+    assert np.all(np.abs(actual-f) <= np.abs(a.astype(np.int32)-f))
+    return tuple(int(v) for v in step)
 
 
-def transitions(exe, tmp, pairs):
-    # Opposite NR shifts on adjacent frames expose stale statistics after a reset. Continuous frames
-    # must still blend their statistics. Input is the same allocation throughout, even during a resize.
-    seq = [(f, np.clip(a.astype(np.int16) + (12 if i % 2 else 0), 0, 255).astype(np.uint8))
-           for i, (f, a) in enumerate(pairs * 2)]
-    h, w = seq[0][0].shape[:2]
-    write_inputs(tmp, seq)
-    previous = None
-    for k, out in enumerate(run(exe, tmp, w, h, 131072 | 16, 1., len(seq))):
-        # 2/5/6: 1/8/9 frames with all guards off. 3: scene cut. 7: explicit Invalidate().
-        previous = compare(seq[k], out, 1., k, previous if k in (1, 4) else None)
-    for k, out in enumerate(run(exe, tmp, w, h, 32 | 2, 1., len(seq))):
-        # First frame, invalidations, idle, resize and return from nine idle calls all discard
-        # temporal history. Phase 5 turns temporal off but keeps the preceding frame's match cells.
-        if k != 1:
-            previous = compare(seq[k], out, 1., k, previous if k == 5 else None)
-    print('PASS: uninterrupted history, match off for 1/8/9 frames, cut, invalidation, temporal, resize and return')
+def controlled(w, h, seed, count):
+    # Every pixel matters, including a single contrary pixel at the last row and column.
+    rng = np.random.default_rng(seed)
+    pairs = []
+    for i in range(count):
+        a = rng.integers(28, 223, (h, w, 3), dtype=np.uint8)
+        d = np.array([11, -7, 2], np.int16) * (-1 if i % 2 else 1)
+        f = (a+d).astype(np.uint8)
+        if i % 4 == 1:
+            f[-1,-1,0] = a[-1,-1,0]
+        if i % 4 == 2:
+            f[-1,-1,1] = a[-1,-1,1] + 1
+        if i % 4 == 3:
+            f[:] = a
+        pairs.append((f, a))
+    return pairs
 
 
-def exercise(exe, tmp, w, h, seed, count):
+def exercise(exes, tmp, w, h, seed, count):
     pairs = sequence(h, w, seed, count)
     write_inputs(tmp, pairs)
     for strength in (1.0, .5):
-        outputs = run(exe, tmp, w, h, 0, strength, count)
-        previous = None
-        for k, out in enumerate(outputs):
-            previous = compare(pairs[k], out, strength, k, previous)
+        outputs = run(exes, tmp, w, h, 0, strength, count)
+        changes = [exact(pair, o, strength) for pair, o in zip(pairs, outputs, strict=True)]
+        print(f'PASS mixed {w}x{h}, signed offsets {changes}', flush=True)
         if strength == 1.0:
             alone = outputs
     if h < 2160:
-        replaced = run(exe, tmp, w, h, 65536, 1.0, count)
+        replaced = run(exes, tmp, w, h, 65536, 1.0, count)
         assert all(a.tobytes() == b.tobytes() for a, b in zip(alone, replaced, strict=True))
-        run(exe, tmp, w, h, 8, 1.0, count)
-        print(f'PASS {w}x{h}: retired scene steps have no effect; finite halo output, alpha kept', flush=True)
-    if w == 643:
-        transitions(exe, tmp, pairs)
+        run(exes, tmp, w, h, 8, 1.0, count)
+    cases = controlled(w, h, seed, count)
+    write_inputs(tmp, cases)
+    outputs = run(exes, tmp, w, h, 0, 1., count)
+    changes = [exact(pair, o, 1.) for pair, o in zip(cases, outputs, strict=True)]
+    assert changes[:2] == [(11, -7, 2), (0, 7, -2)]
+    print(f'PASS coherent bias and single-pixel veto {w}x{h} {changes}', flush=True)
+
+
+def transitions(exes, tmp):
+    w, h = 643, 367
+    seq = controlled(w, h, 93, 8)
+    write_inputs(tmp, seq)
+    for mode in (131072 | 16, 32 | 2):
+        for k, out in enumerate(run(exes, tmp, w, h, mode, 1., len(seq))):
+            # In mode 32 a still neighbourhood could be combined with earlier history. Check
+            # the active extent, RGBA equivalence and all unfiltered frames independently.
+            if mode != (32 | 2) or k != 1:
+                exact(seq[k], out, 1.)
+    print('PASS cut, idle, invalidation, resize, 1/8/9 frame gaps and temporal guard')
 
 
 def main():
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
         group_addresses()
-        exe = (compile_harness(tmp, True), compile_harness(tmp))
+        exe = compile_harness(tmp)
+        exes = (compile_harness(tmp, uncached=True), exe)
+        prior = compile_harness(tmp, prior=True)
         for w, h in ((1, 1), (7, 9), (15, 17), (16, 16), (17, 15), (31, 33), (32, 32), (33, 31), (49, 65)):
-            write_inputs(tmp, sequence(h, w, w + h, 2))
-            run(exe, tmp, w, h, 0, .75, 2)
+            pairs = controlled(w, h, w+h, 4)
+            write_inputs(tmp, pairs)
+            for pair, out in zip(pairs, run(exes, tmp, w, h, 0, .75, 4), strict=True):
+                exact(pair, out, .75)
         write_inputs(tmp, sequence(193, 323, 91, 12))
-        run(exe, tmp, 323, 193, 2 | 8 | 16, 1., 12, hud=1)
+        run((prior, exe), tmp, 323, 193, 2 | 8 | 16, 0., 12, hud=1)
+        run(exes, tmp, 323, 193, 2 | 8 | 16, 1., 12, hud=1)
+        transitions(exes, tmp)
         for w, h, seed, count in ((643, 367, 5, FRAMES), (2560, 1440, 7, FRAMES), (3840, 2160, 9, 2)):
-            exercise(exe, tmp, w, h, seed, count)
-    print('PASS 2.1.16 tone and colour match: WARP equals the CPU reference')
+            exercise(exes, tmp, w, h, seed, count)
+    print('PASS strict tone and colour matching: WARP equals CPU in every displayed code')
 
 
 if __name__ == '__main__':

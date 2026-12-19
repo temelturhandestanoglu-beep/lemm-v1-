@@ -63,12 +63,14 @@ struct Network
 {
     int invalidations = 0;
     void InvalidateHistory() { ++invalidations; }
+    void Invalidate() { ++invalidations; }
 };
 struct Context
 {
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(1);
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(1);
     std::unique_ptr<Network> mochizuki = std::make_unique<Network>();
+    Network references;
     Item device, heldBack, retired[2], olderGuides[2];
     int olderUntil = 0;
     bool stopped = false, lastFlowValid = true, stableLast = true, lastNeural = true, formatReported = false;
@@ -153,6 +155,7 @@ int main()
             falsePositive += int(c.mochizuki->invalidations != 0 && scenario == 7);
             c.frame(&b);
             repeated += int(c.mochizuki->invalidations > 1);
+            if (c.references.invalidations != c.mochizuki->invalidations) return 8;
         }
     printf("90000 checks: stale LastFrameModified=%d, missed return NR reset=%d, false resets for normal=%d, repeated "
            "resets=%d\n",

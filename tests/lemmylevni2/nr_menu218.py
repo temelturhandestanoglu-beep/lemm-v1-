@@ -197,6 +197,7 @@ with tempfile.TemporaryDirectory() as tmp:
 header = (nr.parent / 'Config.h').read_text(encoding='utf-8')
 reset = r'''
 #include <cassert>
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -204,8 +205,113 @@ reset = r'''
 reset += header[header.index('CustomOptional<bool> NrPersonPartition'):header.index('CustomOptional<int> AmdGraphicsUnsafe')]
 reset += '};\n' + menu[menu.index('template <class... Option> static void Unset'):menu.index('static uint32_t MochizukiNetwork(')]
 reset += menu[menu.index('static void ResetMochizuki('):menu.index('// Beside the runtime')] + r'''
-int main() {
+enum { DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM,
+       DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_UNORM_SRGB };
+struct State {
+    struct { struct { int Format = DXGI_FORMAT_R10G10B10A2_UNORM; } BufferDesc; } currentSwapchainDesc;
+    struct { bool valid = true; } outputColorSpace;
+    void* currentFeature = nullptr;
+    static State& Instance() { static State s; return s; }
+};
+namespace DlssNr::Backend {
+enum class Kind { Mochizuki };
+enum class MochizukiPlace { Legacy, Present };
+Kind ActiveKindFromConfig() { return Kind::Mochizuki; }
+MochizukiPlace MochizukiPlacementNow() { return MochizukiPlace::Legacy; }
+}
+namespace AmdPresentExperimental {
+bool delayed = false, sdr = true;
+bool IsTarget() { return true; }
+bool SdrBackBuffer(int) { return sdr; }
+bool GuardDelayedNow() { return delayed; }
+}
+namespace LemmyCapture216 {
+enum Status { Ready, Pending, Saving, Saved, Unsupported, Error };
+Status Current() { return Ready; }
+void Request() { assert(false); }
+}
+void HelpMarker(const char*) {}
+namespace ImGui {
+bool TreeNode(const char*) { return true; }
+void TreePop() {}
+void BeginDisabled(bool) {}
+void EndDisabled() {}
+void TextDisabled(const char*) {}
+bool turnOff = false;
+bool SmallButton(const char* text) { return turnOff && std::string(text) == "Turn off previous colour corrections"; }
+bool Checkbox(const char*,bool*) { return false; }
+std::string message;
+void TextWrapped(const char* text) { message += text; }
+float edit = -1.f;
+int changes = 0;
+bool SliderFloat(const char* name,float* value,float,float,const char*) {
+    if (std::string(name)!="Tone and colour match" || edit < 0.f) return false;
+    *value=edit;
+    ++changes;
+    return true;
+}
+}
+''' + menu[menu.index('static void GoruntuKorumaControls('):menu.index('// Person protection (NrPersonPartition')] + r'''
+void GuardMenu() {
     Config c;
+    auto show = [&]() { ImGui::message.clear(); GoruntuKorumaControls(&c); return ImGui::message; };
+    using namespace AmdPresentExperimental;
+    auto& state = State::Instance();
+    assert(show().empty() && !c.LemmyLevelMatch && !ImGui::changes);
+    c.LemmyMatchMigrated = true;
+    c.LemmyToneFidelity = 0.35f;
+    c.LemmyColourFidelity = 0.6f;
+    assert(show().starts_with("Your 2.1.15") && c.LemmyMatchMigrated && !ImGui::changes && !c.LemmyLevelMatch);
+    ImGui::turnOff = true;
+    show();
+    assert(c.LemmyLevelMatch == 0.f && !c.LemmyMatchMigrated && show().empty());
+    // An older tone control can also be active where the new slider cannot be displayed.
+    c.LemmyLevelMatch.reset();
+    c.LemmyMatchMigrated = true;
+    state.currentFeature = &c;
+    assert(show().find("unavailable here") != std::string::npos && !c.LemmyMatchMigrated);
+    assert(c.LemmyLevelMatch == 0.f && !ImGui::changes && show().empty());
+    state.currentFeature = nullptr;
+    ImGui::turnOff = false;
+    c.LemmyLevelMatch.reset();
+    c.LemmyMatchMigrated = true;
+    ImGui::edit = 60.f;
+    assert(show().empty() && !c.LemmyMatchMigrated && ImGui::changes == 1);
+    assert(c.LemmyToneFidelity == 0.35f && c.LemmyColourFidelity == 0.6f);
+    ImGui::edit = -1.f;
+    sdr = false;
+    assert(show().starts_with("Tone and colour match needs"));
+    for (auto f : {DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_UNORM_SRGB}) {
+        state.currentSwapchainDesc.BufferDesc.Format = f;
+        assert(show().empty());
+    }
+    state.currentSwapchainDesc.BufferDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+    sdr = true;
+    state.outputColorSpace.valid = false;
+    assert(show().starts_with("Tone and colour match needs"));
+    state.currentSwapchainDesc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    assert(show().empty());
+    c.MochizukiRenoSourceEncoding = 3u;
+    assert(show().starts_with("Tone and colour match needs"));
+    c.MochizukiRenoSourceEncoding = 0u;
+    state.outputColorSpace.valid = true;
+    state.currentSwapchainDesc.BufferDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+    c.LemmyGuardTemporal = true;
+    assert(show().starts_with("Stable still areas") && c.LemmyGuardTemporal.value_or_default());
+    c.LemmyGuardTemporal = false;
+    delayed = true;
+    assert(show().starts_with("Frame Reuse can show"));
+    delayed = false;
+    state.currentFeature = &c;
+    ImGui::edit = 0.f;
+    assert(show().empty() && ImGui::changes == 1 && c.LemmyLevelMatch == .6f);
+    state.currentFeature = nullptr;
+    assert(show().empty() && ImGui::changes == 2 && c.LemmyLevelMatch == 0.f);
+}
+int main() {
+    GuardMenu();
+    Config c;
+    c.LemmyMatchMigrated = true;
     c.LemmyGuardHalo = c.LemmyDither = c.LemmyGuardTemporal = true;
     c.LemmyLevelMatch = c.LemmyHudGuard = 0.8f;
     c.NrFoveation = 4;
@@ -217,7 +323,7 @@ int main() {
     for (int i = 0; i < 2; ++i) {
         ResetMochizuki(&c);
         assert(!c.LemmyGuardHalo && !c.LemmyDither && !c.LemmyGuardTemporal);
-        assert(!c.LemmyLevelMatch && !c.NrFoveation);
+        assert(!c.LemmyLevelMatch && !c.LemmyMatchMigrated && !c.NrFoveation);
         assert(!c.LemmyHudGuard);
         assert(!c.MochizukiContinuity.value_or_default() && !c.MochizukiFrameReuse.value_or_default());
         assert(c.LegacyFlowEngine == 1u && c.AmdGraphicsWait == 3);
@@ -231,4 +337,4 @@ with tempfile.TemporaryDirectory() as tmp:
                     '-fno-sanitize-recover=all', '-I', str(nr), '-I', str(nr.parent), '-x', 'c++', '-', '-o', str(exe)],
                    input=reset, text=True, check=True)
     subprocess.run([str(exe)], check=True)
-print('PASS NR page reset, repeated reset and unrelated settings')
+print('PASS NR page reset, repeated reset, RGB10 legacy choice, eligibility, delayed warning and unrelated settings')

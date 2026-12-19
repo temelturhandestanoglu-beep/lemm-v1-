@@ -248,18 +248,42 @@ static void GoruntuKorumaControls(Config* config)
         if (ImGui::SliderFloat(label, &value, 0.f, 1.f, "%.2f"))
             option = value;
     };
-    // 2.1.16: one tone and colour control (GoruntuKoruma flag 2048) in place of tone and colour fidelity, adaptive
-    // black and highlights; Config.cpp turned their saved values into it.
-    if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
-        AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
-        DlssNr::Backend::MochizukiPlacementNow() != DlssNr::Backend::MochizukiPlace::Present)
+    // The new slider replaces the old controls, but must not opt an existing profile into a new shader.
+    const bool canMatch = DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
+                          AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
+                          DlssNr::Backend::MochizukiPlacementNow() != DlssNr::Backend::MochizukiPlace::Present;
+    if (canMatch)
     {
         float match = std::clamp(config->LemmyLevelMatch.value_or_default(), 0.f, 1.f) * 100.f;
         if (ImGui::SliderFloat("Tone and colour match", &match, 0.f, 100.f, "%.0f%%"))
-            config->LemmyLevelMatch = std::clamp(match, 0.f, 100.f) / 100.f;
-        HelpMarker("Puts the game's own tone and colour back where NR shifted them (crushed blacks, darker mid"
-                   "\ntones, dimmer highlights, faded colour), measured per 32-pixel area and brightness level, so"
-                   "\nNR's fine detail stays. 0% off, 100% the game's tone and colour. 8-bit SDR without upscaling.");
+            config->ChooseLevelMatch(std::clamp(match, 0.f, 100.f) / 100.f);
+        HelpMarker("Corrects only a constant RGB shift that is safe across the whole frame."
+                   "\nA channel is left unchanged if its pixels disagree. Set to zero to turn off."
+                   "\nWorks without upscaling in 8-bit SDR or full-range 10-bit SDR (Rec.709, gamma 2.2).");
+        const auto format = State::Instance().currentSwapchainDesc.BufferDesc.Format;
+        const bool ten = format == DXGI_FORMAT_R10G10B10A2_UNORM;
+        // The D3D10/11 bridges use the UNORM twin of these back buffers.
+        const bool srgbTwin = format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+        if (match > 0.f &&
+            (config->MochizukiRenoSourceEncoding.value_or_default() > 1u ||
+             (format != DXGI_FORMAT_UNKNOWN && !srgbTwin && !AmdPresentExperimental::SdrBackBuffer(format)) ||
+             (ten && !State::Instance().outputColorSpace.valid)))
+            ImGui::TextWrapped("Tone and colour match needs 8-bit SDR or confirmed full-range 10-bit SDR "
+                               "(Rec.709, gamma 2.2).");
+    }
+    // The older tone and colour controls also applied where the new slider is unavailable.
+    if (config->LemmyMatchMigrated)
+    {
+        if (canMatch)
+            ImGui::TextWrapped("Your 2.1.15 colour settings are preserved. Move the slider to replace them with "
+                               "tone and colour match.");
+        else
+            ImGui::TextWrapped("Your 2.1.15 colour settings are preserved. Tone and colour match is unavailable here.");
+        if (ImGui::SmallButton("Turn off previous colour corrections"))
+            config->ChooseLevelMatch(0.f);
+    }
+    if (canMatch)
+    {
         const auto capture = LemmyCapture216::Current();
         const bool busy = capture == LemmyCapture216::Pending || capture == LemmyCapture216::Saving;
         ImGui::BeginDisabled(busy);
@@ -288,9 +312,11 @@ static void GoruntuKorumaControls(Config* config)
     bool temporalGuard = config->LemmyGuardTemporal.value_or_default();
     if (ImGui::Checkbox("Stable still areas (experimental)", &temporalGuard))
         config->LemmyGuardTemporal = temporalGuard;
+    if (temporalGuard && State::Instance().currentSwapchainDesc.BufferDesc.Format == DXGI_FORMAT_R10G10B10A2_UNORM)
+        ImGui::TextWrapped("Stable still areas can only be enabled in 8-bit SDR. Your selection is retained.");
     if (AmdPresentExperimental::GuardDelayedNow())
-        ImGui::TextWrapped("Bidirectional Frame Reuse can show a delayed frame: halo and tone and colour match are off"
-                           " now. The unidirectional modes keep them.");
+        ImGui::TextWrapped("Frame Reuse can show an older NR frame. Without its matching source, tone and colour, "
+                           "halo, HUD and temporal corrections pause.");
     ImGui::TreePop();
 }
 
@@ -656,6 +682,7 @@ static void ResetMochizuki(Config* c)
 #undef MZR_B
     Unset(c->MochizukiAco, c->MochizukiRdna2Int8, c->MochizukiPlacement, c->NrFoveation, c->LemmyGuardHalo,
           c->LemmyLevelMatch, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal);
+    c->LemmyMatchMigrated = false;
     UnsetPerson(c);
     // Unset, it would fall back to MochizukiTemporal; its default is on.
     c->MochizukiContinuity = false;
