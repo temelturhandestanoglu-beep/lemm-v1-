@@ -7,6 +7,8 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 ## Sürüm testleri
 
+[2.1.17 · NR sürekliliği, Frame Reuse, adaptif VRAM, arka planda PSO ve tam kurulum doğrulaması](2.1.17/README.md)
+
 [2.1.16 · SDR renk eşleme, Mochizuki kopyaları, Cronos, DX9 ve yayın doğrulaması](2.1.16/README.md)
 
 [2.1.15 · GPU süre ölçümü, görüntü koruması ve yayın doğrulaması](2.1.15/README.md)
