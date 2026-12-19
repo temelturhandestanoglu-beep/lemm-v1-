@@ -410,6 +410,14 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
             MenuOverlayDx::CleanupRenderTarget(false, _handle);
         }
 
+        // 2.1.16, upstream OptiScaler d8fdb43 (#1296): XeFG destroys its swapchain context only when no reference to
+        // its swapchain is left (XEFG_SWAPCHAIN_RESULT_ERROR_POINTER_STILL_IN_USE otherwise; "Destroy result" in the
+        // log). The copies into its back buffers finish and our reference goes before the FG releases its swapchain
+        // context. The destructor's SafeRelease then finds nothing left to release.
+        if (!_WaitForCopyQueueIdle())
+            LOG_WARN("Dx11wDx12SC {}: copy queue not idle before the FG swapchain is released", _id);
+        SafeRelease(_fgSwapChain);
+
         auto fg = State::Instance().currentFG;
         if (fg != nullptr && fg->Mutex.getOwner() != 1 && fg->SwapchainContext() != nullptr)
         {
