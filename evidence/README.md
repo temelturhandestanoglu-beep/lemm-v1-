@@ -19,7 +19,9 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 ## Araştırmalar
 
-[2.1.16 renk adayı · Seviye eşleme (yayımlanmadı)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-mochizuki-only/arastirma/renk/seviye-esleme/README.md) simülasyon sonuçlarını, görünürlük değerlendirmesini ve sürümün neden çıkmadığını içerir.
+[Seviye eşleme → 2.1.16 "Ton ve renk eşleme"](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-mochizuki-only/arastirma/renk/seviye-esleme/README.md) 18 Aralık'taki "yayımlanmadı" kararını, 19 Aralık'ta 1440p ve kamera hareketiyle yeniden değerlendirilip 2.1.16 adayına alınmasını, eski ton/renk ayarlarıyla karşılaştırmayı ve GPU yöntemini içerir.
+
+[2.1.16 adayı · Sonuç raporu (yayımlanmadı)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-mochizuki-only/evidence/2.1.16/README.md): ton ve renk eşleme, menü birleştirme, upstream #1296, 32 bit köprüde predication koruması; CI 50422969856. Fiziksel GPU ve oyun testi yok.
 
 ## Aralık 2026
 
