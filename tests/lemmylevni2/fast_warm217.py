@@ -32,7 +32,7 @@ cpp = r"""
 #undef vkCmdBindPipeline
 using namespace nr::renodx;
 static std::atomic<bool> stop{};
-static unsigned builds, images, fail, interrupt;
+static unsigned builds, images, nontrivial, fail, interrupt;
 static std::set<VkPipeline> live;
 static std::set<VkImage> allocated;
 extern "C" {
@@ -49,6 +49,7 @@ void vkCmdBindPipeline(VkCommandBuffer,VkPipelineBindPoint,VkPipeline p) {assert
 VkResult vkCreateImage(VkDevice d,const VkImageCreateInfo* ci,const VkAllocationCallbacks* a,VkImage* out){
     auto r=stubImage(d,ci,a,out);
     ++images;
+    if (ci->extent.width>1 || ci->extent.height>1) ++nontrivial;
     assert(allocated.insert(*out).second);
     return r;
 }
@@ -99,10 +100,12 @@ int main(){
         assert(draw(stage,true)==2);
         std::printf("first Interleaved frame: %u newly built pipelines\n",builds-warm);
         std::fflush(stdout);
-        assert(builds==warm && cold+12==warm);
-        assert(draw(stage,true)==1);
-        assert(draw(stage,false)==1);
         assert(builds==warm);
+        assert(draw(stage,true)==1);
+        const auto before=nontrivial;
+        assert(draw(stage,false)==1);
+        assert(nontrivial==before); // mode 10 only uses P and N, no full-sized filter intermediates
+        assert(builds==warm && cold+10==warm);
         auto initial=images;
         for(unsigned i=0;i<128;i++) {
             assert(draw(stage,true)==2); // missing vectors must not preserve temporal history

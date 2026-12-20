@@ -3731,9 +3731,9 @@ struct Session
                        (!settings.frame_reuse || mode_uni(settings.frame_reuse_mode));
             };
             return infoPassPath.load(std::memory_order_relaxed) == 2u && !runtime->reuse && !runtime->reuseKey &&
-                   model.enabled && model.apply_model &&
-                   (flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) && job.reuseGuidesValid && !job.terminalImage &&
-                   job.motionWidth && job.motionHeight && pair(rs) && pair(job.reno);
+                   model.enabled && model.apply_model && (flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) &&
+                   job.reuseGuidesValid && !job.terminalImage && job.motionWidth && job.motionHeight && pair(rs) &&
+                   pair(job.reno);
         }
         if (!rs.frame_reuse)
             return !runtime->reuse && !runtime->reuseKey;
@@ -5717,8 +5717,7 @@ struct Session
         dispatches.store(calls, std::memory_order_relaxed);
         // Record actual Stage decisions, not the requested menu setting. A frame-reuse
         // presentation can legitimately have no model invocation.
-        infoPassPath.store(reuse ? 4u : !calls ? 0u : runtime->reno->pass_path(),
-                           std::memory_order_relaxed);
+        infoPassPath.store(reuse ? 4u : !calls ? 0u : runtime->reno->pass_path(), std::memory_order_relaxed);
         return consumed;
     }
 

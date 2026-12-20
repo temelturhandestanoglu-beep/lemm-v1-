@@ -201,21 +201,23 @@ template <typename F> inline void Attribute(Tick ticket, F update) noexcept
 }
 inline void Cpu(Tick ticket, Cost cost) noexcept
 {
-    Attribute(ticket, [cost](Event& e) noexcept
-    {
-        if (cost.wall >= e.cpu.wall)
-            e.cpu = cost;
-    });
+    Attribute(ticket,
+              [cost](Event& e) noexcept
+              {
+                  if (cost.wall >= e.cpu.wall)
+                      e.cpu = cost;
+              });
 }
 inline void Gpu(Tick ticket, double ms) noexcept
 {
     if (!ticket || !(ms > .0 && ms <= 60000.))
         return;
-    Attribute(ticket, [ms](Event& e) noexcept
-    {
-        if (auto us = static_cast<Tick>(ms * 1000. + .5); us > e.gpu)
-            e.gpu = us;
-    });
+    Attribute(ticket,
+              [ms](Event& e) noexcept
+              {
+                  if (auto us = static_cast<Tick>(ms * 1000. + .5); us > e.gpu)
+                      e.gpu = us;
+              });
 }
 inline void Poll() noexcept
 {

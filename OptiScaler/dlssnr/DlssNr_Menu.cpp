@@ -400,11 +400,21 @@ static void PassStatus217(Config* config)
     }
     switch (info.pass_path)
     {
-    case 1: ImGui::TextDisabled("Last NR path: real passes"); break;
-    case 2: ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion"); break;
-    case 3: ImGui::TextDisabled("Last NR path: Fast 2 Pass using the current frame only"); break;
-    case 4: ImGui::TextDisabled("Last NR path: Frame Reuse"); break;
-    default: ImGui::TextDisabled("Waiting for NR pass data."); break;
+    case 1:
+        ImGui::TextDisabled("Last NR path: real passes");
+        break;
+    case 2:
+        ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion");
+        break;
+    case 3:
+        ImGui::TextDisabled("Last NR path: Fast 2 Pass using the current frame only");
+        break;
+    case 4:
+        ImGui::TextDisabled("Last NR path: Frame Reuse");
+        break;
+    default:
+        ImGui::TextDisabled("Waiting for NR pass data.");
+        break;
     }
 }
 

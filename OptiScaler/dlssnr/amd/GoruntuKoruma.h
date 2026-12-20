@@ -1193,8 +1193,8 @@ class GoruntuKoruma
             if (s.Any())
             {
                 // Only the SDR8 halo pass has the paired inputs for this combined correction.
-                auto* protectedFrame = RecordOne(c, frame, result, w, h, s, reset, bits10,
-                                                 s.halo && !bits10 ? strength : 0.f);
+                auto* protectedFrame =
+                    RecordOne(c, frame, result, w, h, s, reset, bits10, s.halo && !bits10 ? strength : 0.f);
                 if (protectedFrame == result || matchFailed)
                     return protectedFrame;
                 try

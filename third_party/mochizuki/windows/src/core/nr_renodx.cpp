@@ -713,14 +713,17 @@ struct Stage::Impl {
     // Passes (fast)'s images: the fine part (RG16F: the edit's fine part and the answer's lightness) and the guided
     // filter's quarter-size work images; with `feedback` (the method is Feedback / Hybrid) also the feedback's add and
     // its history, which go when the method is Extrapolation.
-    void load_st(bool feedback, const std::atomic<bool>* stop = nullptr) {
+    void load_st(bool feedback, bool edit_only, const std::atomic<bool>* stop = nullptr) {
         if (feedback && !programs[kStFbIn].pipeline) load(programs[kStFbIn], "st_fb_in", 60, 0, stop);
-        if (!programs[kStPrep].pipeline) load(programs[kStPrep], "st_prep", 20, 0, stop);
-        if (!programs[kStBox].pipeline) load(programs[kStBox], "st_box", 20, 0, stop);
+        if (!edit_only && !programs[kStPrep].pipeline) load(programs[kStPrep], "st_prep", 20, 0, stop);
+        if (!edit_only && !programs[kStBox].pipeline) load(programs[kStBox], "st_box", 20, 0, stop);
         if (!programs[kStApply].pipeline) load(programs[kStApply], "st_apply", 84, 0, stop);
     }
-    void ensure_st(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, bool feedback) {
-        load_st(feedback);
+    void ensure_st(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, bool feedback, bool edit_only) {
+        load_st(feedback, edit_only);
+        // Mode 10 with restored=0 only accesses P and N. Keep valid, separate views for
+        // the shared shader's inactive bindings without backing a full guided filter.
+        if (edit_only) nw = nh = 1;
         last_st = recordings;
         const VkImageUsageFlags rw = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
         const uint32_t lw = (nw + 3) / 4, lh = (nh + 3) / 4;
@@ -1465,7 +1468,7 @@ bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, 
     try {
         m.load_il(2u, &stop);
         const auto stable = now_ns();
-        m.load_st(false, &stop);
+        m.load_st(false, true, &stop);
         if (accelerated_style) m.ensure_il_ga(Impl::kIlGa, &stop);
         nr::logf("[nr] RenoDX fast warmup: interleaved %.3f ms, spatial+style %.3f ms (CPU, style=%d)",
                  double(stable - start) / 1e6, double(now_ns() - stable) / 1e6, int(accelerated_style));
@@ -2226,7 +2229,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         const float part = nfast - float(segment + 1u);
         const float fast_k = nfast > 4.f ? 2.94f + 0.58f * (nfast - 4.f) : kt[segment] + part * (kt[segment + 1] - kt[segment]);
         const float fast_w = nfast > 4.f ? std::min(0.8f, 1.f - 1.f / nfast) : wt[segment] + part * (wt[segment + 1] - wt[segment]);
-        if (fast) m.ensure_st(cmd, NW, NH, fast_history);
+        if (fast) m.ensure_st(cmd, NW, NH, fast_history, spatial_pair);
         if (fast_feedback && motion_copied) {
             struct { uint32_t size[2], low[2], mbase[2], mgrid[2]; float mscale[2], w; uint32_t flags, block; float cstop, darkcol; }
                 fp{{NW, NH}, {(NW + 3) / 4, (NH + 3) / 4}, {}, {fr.motion.width, fr.motion.height},
