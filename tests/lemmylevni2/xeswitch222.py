@@ -20,6 +20,7 @@ assert caller.count("&config->FGXeFGInterpolationCount") == 2
 source = r'''
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <format>
 #include <functional>
