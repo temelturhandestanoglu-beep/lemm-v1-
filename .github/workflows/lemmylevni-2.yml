@@ -107,7 +107,7 @@ jobs:
           export AMD22_SRC="$RUNNER_TEMP/amd22"
           git -c core.autocrlf=false clone --branch v1.5.5.1 --depth 1 --single-branch https://github.com/versodv/noexcuse-fg.git "$AMD22_SRC"
           python3 -B tools/amd-mfg/prepare.py "$AMD22_SRC"
-          for s in legacy provider finaldispatch guides dx9 menu pins; do
+          for s in legacy provider finaldispatch guides dx9 menu pins vk; do
             python3 -B "tests/lemmylevni2/${s}221.py"
           done
           for suite in amd cadence hud windows mochi queues sharp; do

@@ -517,6 +517,15 @@ static void ShareGameQueues(VkDevice device, IFGFeature_Vk* fg)
     }
 }
 
+// AMD final-image output uses FSRFG as an internal DX12 route. Native Vulkan
+// falls back at its first presentation, after device and swapchain creation.
+// Keep the game's queues and API version intact until that decision.
+static bool NativeFsrFgRequested()
+{
+    const auto& state = State::Instance();
+    return state.activeFgOutput == FGOutput::FSRFG && !state.amdFinal221;
+}
+
 // Created with the device as the output's queues have to be added to it
 static IFGFeature_Vk* CreateFGFeature()
 {
@@ -533,7 +542,7 @@ static IFGFeature_Vk* CreateFGFeature()
         Config::Instance()->DlssNrPresent.value_or_default() && !OpenFG::VkNative())
         return nullptr;
 
-    if (state.activeFgOutput == FGOutput::FSRFG)
+    if (NativeFsrFgRequested())
     {
         // Driver provided ML FG works without amd_fidelityfx_vk.dll
         bool sdkLoaded = FfxApiProxy::InitFfxVk();
@@ -758,7 +767,7 @@ static VkResult hkvkCreateInstance(const VkInstanceCreateInfo* pCreateInfo, cons
     VkApplicationInfo appInfo { VK_STRUCTURE_TYPE_APPLICATION_INFO };
     const auto fgOutput = State::Instance().activeFgOutput;
 
-    if ((fgOutput == FGOutput::FSRFG || fgOutput == FGOutput::DLSSG) && !State::Instance().creatingD3DDevice)
+    if ((NativeFsrFgRequested() || fgOutput == FGOutput::DLSSG) && !State::Instance().creatingD3DDevice)
     {
         if (localCreateInfo.pApplicationInfo != nullptr)
             appInfo = *localCreateInfo.pApplicationInfo;
