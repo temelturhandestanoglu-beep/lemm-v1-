@@ -9,7 +9,7 @@ if ($errList.Count) { throw $errList[0] }
 # Exercise the actual x86 migration functions without starting the interactive installer.
 foreach ($fn in $ast.FindAll({param($n)
     $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-    $n.Name -in @('MotorSec', 'IniOku', 'IniYaz', 'AktifDosya', 'Sha256', 'Kopyala', 'DosyaYaz', 'NvDosyaBizim', 'Yazilabilir', 'GeriAl', 'Yaz')
+    $n.Name -in @('MotorSec', 'IniOku', 'IniYaz', 'AktifDosya', 'Sha256', 'Kopyala', 'DosyaYaz', 'NvDosyaBizim', 'Yazilabilir', 'GeriAl', 'Yaz', 'KareAyarla')
 }, $true)) { . ([scriptblock]::Create($fn.Extent.Text)) }
 $geriAl = [Collections.Stack]::new()
 $Motor = 'koru'
@@ -21,6 +21,30 @@ function Put([string]$rel, [string]$data) {
     [IO.File]::WriteAllText($dest, $data)
 }
 try {
+    # Exercise the exact same staged edit as both launcher paths. The legacy profile
+    # needs the final image, even when the previous choice was native upscaling.
+    $profile = Join-Path $temp 'profile.ini'
+    Put 'profile.ini' ("[FrameGen]`nFGInput=no`nFGOutput=XeFG`nEnabled=false`n[XeFG]`nExtraPacing=false`nInterpolationCount=4`n" +
+        "[DlssNr]`nPresentWithoutUpscaler=false`nRunBeforeSR=false`nNrBackend=off`nEnabled=false`nMochizukiRenoFastStrength=2.00`n" +
+        "[Framerate]`nFramerateTarget=90")
+    $before = Sha256 $profile
+    KareAyarla $profile ''
+    if ((Sha256 $profile) -ne $before) { throw 'Default FG selection rewrote an existing profile' }
+    $nativeChosen = $false
+    foreach ($mode in 'AmdMfgLegacy', 'XeFG', 'AmdMfg', 'AmdMfgLegacy', 'XeFG') {
+        KareAyarla $profile $mode
+        $expected = if ($mode -eq 'XeFG') { 'XeFG' } else { 'AmdMfg' }
+        if ((IniOku $profile 'FrameGen' 'Enabled') -ne 'true' -or (IniOku $profile 'FrameGen' 'FGInput') -ne 'upscaler' -or
+            (IniOku $profile 'FrameGen' 'FGOutput') -cne $expected -or
+            (IniOku $profile 'DlssNr' 'PresentWithoutUpscaler') -ne ($mode -ne 'AmdMfg').ToString() -or
+            (IniOku $profile 'DlssNr' 'RunBeforeSR') -ne ($mode -eq 'AmdMfg' -or $nativeChosen).ToString() -or
+            (IniOku $profile 'DlssNr' 'Enabled') -ne 'false' -or (IniOku $profile 'DlssNr' 'NrBackend') -ne 'off' -or
+            (IniOku $profile 'DlssNr' 'MochizukiRenoFastStrength') -cne '2.00' -or
+            (IniOku $profile 'XeFG' 'ExtraPacing') -ne 'false' -or (IniOku $profile 'XeFG' 'InterpolationCount') -ne '4' -or
+            (IniOku $profile 'Framerate' 'FramerateTarget') -ne '90') { throw "FG profile damage: $mode" }
+        if ($mode -eq 'AmdMfg') { $nativeChosen = $true }
+    }
+    Write-Host 'PASS legacy -> XeFG, native -> legacy -> XeFG, no timing or NR overrides'
     $inputDir = Join-Path $temp 'input'
     Put 'input/OptiScaler.dll' 'core'
     Put 'input/MochizukiNrRuntime.dll' 'runtime'

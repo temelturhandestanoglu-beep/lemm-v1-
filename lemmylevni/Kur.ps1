@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Lemmylevni 2.2 — tek kurulum ve bakım menüsü.
+  Lemmylevni 2.2.1 — tek kurulum ve bakım menüsü.
 .DESCRIPTION
   KUR.bat veya KUR.bat -OyunKlasoru 'D:\Oyunlar\Oyun' -Islem Kur
   -Islem Onar modelleri doğrular. -Islem Kaldir kurulum kaydına göre 32 veya 64 bit kaldırmayı seçer.
@@ -20,7 +20,7 @@ param(
     [string]$Islem,
     [ValidateSet('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll')]
     [string]$Proxy,
-    [ValidateSet('', 'AmdMfg', 'XeFG')]
+    [ValidateSet('', 'AmdMfg', 'AmdMfgLegacy', 'XeFG')]
     [string]$KareUretimi = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -114,8 +114,8 @@ function PeMakine([string]$yol) {
         } finally { $fs.Dispose() }
     } catch { return 0 }
 }
-# The x64 worker copies the entire dependency directory even when FG is disabled.
-# Check both private DLLs before any writes. Keep the stock FSR files separate.
+# Both install paths carry the x64 provider for later selection in the FG menu.
+# Validate the pair before any writes, without loading code from the installer.
 function AmdPaketDogrula {
     $liste = Join-Path $paket 'SHA256SUMS.txt'
     if (-not [IO.File]::Exists($liste)) { Hata 'SHA256SUMS.txt eksik. Tam paketi yeniden çıkarın.' }
@@ -134,6 +134,15 @@ function AmdPaketDogrula {
         $yol = Join-Path $paket "OptiScaler\AmdMfg\$ad.dll"
         if (-not $ozet[$ad] -or (PeMakine $yol) -ne 0x8664 -or (Sha256 $yol) -ne $ozet[$ad]) {
             Hata "AMD MFG dosyası eksik veya bozuk: $ad.dll. Tam paketi yeniden çıkarın."
+        }
+        if ($ad -eq 'LemmyAmdMfg') {
+            # The release build verifies the actual exports. Catch a mixed 2.2
+            # installation here even if the old DLL and its digest were copied together.
+            $dll = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($yol))
+            foreach ($api in @('LemmyAmdGet221', 'LemmyAmdSet221', 'LemmyAmdReady22', 'LemmyAmdMultiplier22',
+                              'ffxCreateContext', 'ffxDestroyContext', 'ffxQuery', 'ffxConfigure', 'ffxDispatch')) {
+                if (-not $dll.Contains($api + [char]0)) { Hata "AMD MFG sürümü uyumsuz. $api eksik." }
+            }
         }
     }
 }
@@ -185,13 +194,34 @@ function IniOku([string]$ini, [string]$bolum, [string]$anahtar) {
     return $null
 }
 
+# One profile editor for native games and the 64-bit host of a 32-bit game.
+# Leave user NR, latency, multiplier and XeFG settings alone. Switching back to
+# XeFG keeps the selected guide source (final image or the game's upscaler).
+function KareAyarla([string]$ini, [string]$secenek) {
+    if (-not $secenek) { return }
+    $cikis = if ($secenek -eq 'XeFG') { 'XeFG' } else { 'AmdMfg' }
+    IniYaz $ini 'FrameGen' ([ordered]@{ Enabled = 'true'; FGInput = 'upscaler'; FGOutput = $cikis })
+    if ($secenek -eq 'AmdMfg') {
+        IniYaz $ini 'DlssNr' ([ordered]@{ PresentWithoutUpscaler = 'false'; RunBeforeSR = 'true' })
+    } elseif ($secenek -eq 'AmdMfgLegacy') {
+        IniYaz $ini 'DlssNr' ([ordered]@{ PresentWithoutUpscaler = 'true' })
+    }
+}
+
+function KareBilgisi {
+    if ($KareUretimi -eq 'AmdMfg') { Yaz 'AMD MFG seçildi. Oyunun kendi yükselticisini açın.' 'Green' }
+    if ($KareUretimi -eq 'AmdMfgLegacy') { Yaz 'Deneysel AMD MFG seçildi. Hareket bilgisi son görüntüden hesaplanır.' 'Green' }
+    if ($KareUretimi -eq 'XeFG') { Yaz 'XeFG seçildi.' 'Green' }
+    Yaz 'Oyunda Insert tuşuyla menüyü açın. Kare üretimi ve çarpan ayarları FG sekmesinde.'
+}
+
 # Ignore obsolete runtime files left in a reused installer directory.
 function AktifDosya([string]$yol) {
     return $yol -notmatch '(?i)(?:^|[\\/])(?:daniel[^\\/]*|neuralhub[^\\/]*|lmxxf[^\\/]*|dlssnr_amd_[^\\/]*|rdna2nrruntime[^\\/]*)(?:[\\/]|$)'
 }
 
 Yaz ''
-Yaz 'Lemmylevni 2.2' 'Cyan'
+Yaz 'Lemmylevni 2.2.1' 'Cyan'
 # A command-line folder keeps its original meaning. A double-click shows the single menu.
 if (-not $Islem) {
     $Islem = 'Kur'
@@ -289,19 +319,24 @@ $makine = PeMakine $exeYol
 if ($makine -ne 0x14c -and $makine -ne 0x8664) { Hata "Exe okunamadı: $exeYol" }
 Yaz ('Oyun: {0} ({1})' -f (Split-Path -Leaf $exeYol), $(if ($makine -eq 0x14c) { '32-bit' } else { '64-bit' })) 'Green'
 
-if ($makine -eq 0x8664) {
-    AmdPaketDogrula
-    if (-not $KareUretimi -and -not $Sessiz) {
-        $secenekler = @('Mevcut ayarı veya paket varsayılanını koru', 'XeFG')
-        $yapi = Get-ItemPropertyValue -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name CurrentBuildNumber -ErrorAction SilentlyContinue
-        if ([int]$yapi -ge 22000) {
-            $secenekler += 'AMD MFG (deneysel, RX 9000, Windows 11, doğrudan DX12 ve oyun içi yükseltici gerekir)'
+if ($makine -eq 0x14c -and $KareUretimi -eq 'AmdMfg') {
+    Hata '32 bit oyunlarda doğrudan DX12 seçilemez. Eski oyunlar için AmdMfgLegacy veya XeFG kullanın.'
+}
+AmdPaketDogrula
+if (-not $KareUretimi -and -not $Sessiz) {
+    $secenekler = @('Mevcut ayarı veya paket varsayılanını koru', 'XeFG')
+    $degerler = @('', 'XeFG')
+    $yapi = Get-ItemPropertyValue -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name CurrentBuildNumber -ErrorAction SilentlyContinue
+    if ([int]$yapi -ge 22000) {
+        if ($makine -eq 0x8664) {
+            $secenekler += 'AMD MFG (Windows 11, RX 9000, doğrudan DX12 ve oyun içi yükseltici)'
+            $degerler += 'AmdMfg'
         }
-        $n = Sec 'Kare üretimi' $secenekler
-        $KareUretimi = @('', 'XeFG', 'AmdMfg')[$n - 1]
+        $secenekler += 'AMD MFG, eski oyunlar (deneysel, Windows 11, RX 9000, yükseltici olmadan son görüntü)'
+        $degerler += 'AmdMfgLegacy'
     }
-} elseif ($KareUretimi) {
-    Hata 'Kare üretimi seçimi yalnızca 64 bit oyunlar içindir. 32 bit köprü kendi XeFG ayarını kullanır.'
+    $n = Sec 'Kare üretimi' $secenekler
+    $KareUretimi = $degerler[$n - 1]
 }
 
 $tarih = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
@@ -339,7 +374,6 @@ function KlasorKopyala([string]$kaynak, [string]$goreliHedef) {
     if (-not (Test-Path -LiteralPath $kaynak -PathType Container)) { return }
     Get-ChildItem -LiteralPath $kaynak -Recurse -File | ForEach-Object {
         $ic = $_.FullName.Substring($kaynak.Length).TrimStart('\', '/')
-        if ($ic -match '^AmdMfg[\\/]') { return }  # No private native DX12 provider in the x86 host.
         if (AktifDosya $ic) { Kopyala $_.FullName (Join-Path $goreliHedef $ic) }
     }
 }
@@ -434,13 +468,7 @@ if ($makine -eq 0x8664) {
         param($ayarDosyasi)
         [IO.File]::WriteAllBytes($ayarDosyasi, $oncekiIni)
         if ($oncekiMotor -ne $secim) { IniYaz $ayarDosyasi 'DlssNr' ([ordered]@{ NrBackend = $secim }) }
-        if ($KareUretimi) {
-            $cikis = if ($KareUretimi -eq 'AmdMfg') { 'AmdMfg' } else { 'XeFG' }
-            IniYaz $ayarDosyasi 'FrameGen' ([ordered]@{ Enabled = 'true'; FGInput = 'upscaler'; FGOutput = $cikis })
-            if ($cikis -eq 'AmdMfg') {
-                IniYaz $ayarDosyasi 'DlssNr' ([ordered]@{ PresentWithoutUpscaler = 'false'; RunBeforeSR = 'true' })
-            }
-        }
+        KareAyarla $ayarDosyasi $KareUretimi
     }
     $geriAl.Peek().Ozet = Sha256 $ini
     # Kullanıcının NVIDIA dosyaları. Oyunun kendi nvngx_dlssg.dll'ine dokunulmaz; KALDIR yalnız bu listedekini,
@@ -473,7 +501,7 @@ if ($makine -eq 0x8664) {
     }
     Yaz ''
     $geriAl.Clear()
-    if ($KareUretimi -eq 'AmdMfg') { Yaz 'AMD MFG seçildi. Oyunda yükselticiyi açın. Çarpan menüsü için Home tuşuna basın.' 'Green' }
+    KareBilgisi
     Yaz 'Kurulum bitti.' 'Green'
     Bitir 0
 }
@@ -534,8 +562,11 @@ if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
     }
 }
 
-foreach ($hedef in @($kayit, $mevcutProxy, "$oyun\$h\OptiScalerDx9Host.exe", "$oyun\$h\OptiScaler.dll",
-                      "$oyun\$h\MochizukiNrRuntime.dll", "$oyun\$h\OptiScaler.ini")) { Yazilabilir $hedef }
+Yazilabilir $kayit
+Yazilabilir $mevcutProxy
+foreach ($ad in @('OptiScalerDx9Host.exe', 'OptiScaler.dll', 'MochizukiNrRuntime.dll', 'OptiScaler.ini')) {
+    Yazilabilir (Join-Path $oyun "$h\$ad")
+}
 Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
 Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
 KlasorKopyala (Join-Path $paket 'OptiScaler') "$h\OptiScaler"
@@ -565,20 +596,29 @@ $ini = Join-Path $oyun "$h\OptiScaler.ini"
 $yeniIni = -not (Test-Path -LiteralPath $ini -PathType Leaf)
 if ($yeniIni) {
     Kopyala (Join-Path $paket 'OptiScaler.ini') "$h\OptiScaler.ini"
-    IniYaz $ini 'DlssNr' ([ordered]@{ Enabled = 'true'; PresentWithoutUpscaler = 'true' })
-    $geriAl.Peek().Ozet = Sha256 $ini
-    IniYaz $ini 'FrameGen' ([ordered]@{ Enabled = 'true'; FGInput = 'upscaler'; FGOutput = 'xefg' })
-    $geriAl.Peek().Ozet = Sha256 $ini
-    Yaz 'Yeni OptiScaler.ini: NR ölçeklemesiz yolda açık, kare üretimi XeFG.' 'Green'
-} else {
-    $oncekiIni = [IO.File]::ReadAllBytes($ini)
-    Yaz 'Mevcut OptiScaler64\OptiScaler.ini korundu.' 'Green'
+    if (-not $KareUretimi) { Yaz 'Yeni OptiScaler.ini dosyasında son görüntü için NR ve XeFG açık.' 'Green' }
 }
-$secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })
-IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
-
-if ($yeniIni) { $geriAl.Peek().Ozet = Sha256 $ini }
-else { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni }) }
+$oncekiMotor = IniOku $ini 'DlssNr' 'NrBackend'
+$secim = MotorSec $oncekiMotor
+if ($yeniIni -or $KareUretimi -or $oncekiMotor -ne $secim) {
+    # Stage both sections together. A second edit must never leave only half
+    # of the selected profile on disk or invalidate the rollback digest.
+    $oncekiIni = [IO.File]::ReadAllBytes($ini)
+    DosyaYaz $ini {
+        param($ayarDosyasi)
+        [IO.File]::WriteAllBytes($ayarDosyasi, $oncekiIni)
+        if ($yeniIni) {
+            IniYaz $ayarDosyasi 'DlssNr' ([ordered]@{ Enabled = 'true'; PresentWithoutUpscaler = 'true' })
+            if (-not $KareUretimi) {
+                IniYaz $ayarDosyasi 'FrameGen' ([ordered]@{ Enabled = 'true'; FGInput = 'upscaler'; FGOutput = 'xefg' })
+            }
+        }
+        if ($oncekiMotor -ne $secim) { IniYaz $ayarDosyasi 'DlssNr' ([ordered]@{ NrBackend = $secim }) }
+        KareAyarla $ayarDosyasi $KareUretimi
+    }
+    if ($yeniIni) { $geriAl.Peek().Ozet = Sha256 $ini }
+    else { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni }) }
+}
 
 # Activate the bridge only after the matching host and runtime have been verified.
 Kopyala (Join-Path $paket "x86\$kopru") $kopru
@@ -586,7 +626,7 @@ Kopyala (Join-Path $paket "x86\$kopru") $kopru
 $iniBizim = $iniBizim -or $yeniIni
 $ozetler.Remove("$h\OptiScaler.ini")
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
-$icerik = @("# Lemmylevni 2.2 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
+$icerik = @("# Lemmylevni 2.2.1 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" }) +
           ($guncellemeler | Sort-Object -Unique | ForEach-Object { "guncelleme=$_" }) +
@@ -597,5 +637,6 @@ $geriAl.Clear()
 Yaz ''
 Yaz ('Kurulum bitti: {0} dosya.' -f ($kurulanlar | Sort-Object -Unique).Count) 'Green'
 if ($yedeklendi) { Yaz "Üzerine yazılan dosyaların yedeği: $yedek" }
-Yaz 'Oyunda menü: Insert. Günlükler: OptiScaler64\OptiScaler.log, dx9-host.log.'
+KareBilgisi
+Yaz 'Günlükler: OptiScaler64\OptiScaler.log, dx9-host.log.'
 Bitir 0

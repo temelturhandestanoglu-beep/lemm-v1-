@@ -1,13 +1,30 @@
-# Lemmylevni 2.2
+# Lemmylevni 2.2.1
 
-## Kare üretimi seçimi
+## AMD MFG ve eski oyunlar
 
-- KUR.bat ile kurarken mevcut ayarı koruma seçeneği önceki profilinizi kullanır. Eski oyunlarda ve 32 bit köprüde XeFG ile devam edin. Hızlı 2 Geçiş 2,00 görünümünü korumak için seçili NR ayarlarını değiştirmek gerekmez.
-- **AMD MFG** deneysel bir çıkıştır. 64 bit Windows 11, uyumlu Radeon RX 9000, doğrudan DirectX 12 ve oyunun sağladığı yükseltici verileri gerekir. Bu seçimi yaptığınızda kurucu kare üretimini açar, girişi yükselticiye ve NR işlem sırasını yükseltme öncesine alır. Oyunda yükselticiyi açın. Aynı anda ikinci bir kare üreticisi açmayın.
-- AMD yolunda **Home** tuşuyla 2×–6× veya dinamik DFG seçin. OptiScaler menüsünden çıkışı değiştirirseniz oyunu yeniden başlatın. Etkin durumu menüden ve OptiScaler.log dosyasından kontrol edin. Yükleyici uyumlu AMD sağlayıcısı bulamazsa standart FSR FG yolu kullanılabilir. Oyun veya ekran kartı her iki yolu da desteklemiyorsa kare üretimi çalışmayabilir. Geri dönmek için kurucuda XeFG seçin. Ölçeklemesiz NR için önceki profilinizdeki giriş ayarlarını da geri getirin.
-- Standart FSR, XeFG ve OpenFG aynı pakette bulunur. AMD modülü ve özel 4.0.2 kopyası oyun klasöründeki diğer üretici dosyalarını değiştirmeden alt dizinde çalışır.
-- XeFG için deneysel HUD denetimi kapalı gelir. [XeFG] altında HudlessProbe=true tanılama içindir. TranslucentHud=true yalnız uygun ayrı arayüz verisi varsa denenmelidir. Geri almak için ikisini de auto yapın.
-- Hareket alanı doğrulaması, FSR keskinlik seçimi, pencere seçimi, GPU tamamlanma denetimi ve kare üretimi kaynak ömürleri güncellendi. Mevcut gecikme, VSync, kuyruk ve XeFG çarpan ayarları korunur.
+- **Tek menü.** Oyun içinde **Insert → FG** bölümünden 2×, 3×, 4×, 5×, 6× veya dinamik DFG seçin. Ayrı Home menüsü ve onun kısayolları kaldırıldı. Sağlayıcıyı veya giriş türünü değiştirince ayarları kaydedin ve oyunu yeniden başlatın. AMD bağlıyken çarpan seçimi canlı uygulanır.
+- **Mevcut profil.** KUR.bat ile kurarken mevcut ayarı koruma seçeneği önceki profilinizi kullanır. XeFG çarpanı, gecikme ve VSync tercihleri korunur. Hızlı 2 Geçiş 2,00 ayarı ile iki Mochizuki modeli aynı kalır.
+- **Gereksinimler.** AMD MFG için 64 bit Windows 11, uyumlu bir Radeon RX 9000 ve DX12 sunumu gerekir. 32 bit oyunlarda DX12 işini paketle gelen 64 bit yardımcı program üstlenir. Başka bir kare üreticisini aynı anda açmayın.
+- **Sınırlar.** Eski oyun desteği deneyseldir. Fiziksel RX 9070 XT üzerinde bu sürümle oyun, FPS, giriş gecikmesi ve görüntü kalitesi ölçülmedi. Optik akış, kamera hareketi ve arayüz için her zaman doğru sonuç vermez.
+
+## Kurucuda hangi çıkışı seçmeliyim?
+
+| Durum | Seçim |
+|---|---|
+| Önceki profille devam etmek | Mevcut ayarı koruyun. |
+| Kendi yükselticisi olan 64 bit DX12 oyunu | **AMD MFG** seçin. Oyun içi yükselticiyi açın. NR açıksa yükseltmeden önce çalışır. |
+| Yükselticisi olmayan DX12 veya DX11 oyunu | **AMD MFG, eski oyunlar** seçin. Hareket bilgisi son görüntüden hesaplanır. |
+| 32 bit D3D9, D3D10/11 ya da OpenGL oyunu | **AMD MFG, eski oyunlar** ile 64 bit yardımcı programı veya mevcut XeFG ayarınızı kullanın. |
+| 64 bit D3D9 | Uyumlu pencereli veya kenarlıksız sunumda **AMD MFG, eski oyunlar** denenebilir. Özel tam ekran ve FLIPEX bu yolu desteklemez. |
+| Doğrudan 64 bit OpenGL veya Vulkan | Mevcut XeFG yolunu kullanın. AMD MFG bu sunumlara bağlanmaz. |
+
+Kare üretimi seçmek kapalı NR motorunu açmaz. Yalnızca hareket bilgisi için gereken işlem de yük oluşturur. İlk görüntü, sahne kesimi, eksik hareket bilgisi ve boyut değişiminde ara kareler geçici olarak durabilir. Eski oyunlarda derinlik çoğunlukla sabit bir düzlemdir. Özellikle saç, altyazı ve hızlı dönüşlerde iz kalabilir.
+
+**Ayarlar.** Seçilen mod ile son gönderilen kare grubu farklı olabilir. Ekranda görülen gerçek kare sayısını bu sayaçtan çıkarmayın. Dinamik DFG'nin elle seçilmiş hedefi VRR kapalıyken de kare hızını sınırlayabilir. Eski ayrı TargetBaseFps sınırı kaldırıldı. 4K ve yüksek çarpanlarda ek görüntü belleği gerekir. 60 Hz ekranda ilk deneme için 2× yeterlidir.
+
+**Geri dönüş.** Eski oyun yolunda özel AMD sağlayıcısı başlangıç denetimini geçemezse önce XeFG denenir. Çalışan sunum zincirinde sağlayıcı değiştirilmez. AMD kurulumundan sonraki bir hatada yalnız oyunun kendi kareleri görünebilir. Sorun sürerse kurucuda XeFG seçin ve oyunu yeniden başlatın. Standart DX12 yükseltici modunda AMD kullanılamazsa standart FSR FG devreye girebilir. FG sayfasından ve OptiScaler.log dosyasından etkin çıkışı kontrol edin.
+
+**XeFG arayüz denetimleri.** HudlessProbe ve TranslucentHud varsayılan olarak kapalıdır. Bu iki Intel özelliği AMD modunda kullanılmaz.
 
 ## NR geçiş modu
 

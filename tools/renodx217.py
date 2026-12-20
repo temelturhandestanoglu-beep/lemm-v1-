@@ -1,4 +1,4 @@
-"""Recompile the 2.1.17 fast shaders and verify the 2.1.17 or 2.2 installer against its own CI build."""
+"""Recompile the 2.1.17 fast shaders and verify the 2.1.17, 2.2 or 2.2.1 installer against its own CI build."""
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -52,7 +52,7 @@ def version_of(archive):
     if 'OKU.md' not in archive.namelist():
         return None
     header = archive.read('OKU.md').decode('utf-8-sig').splitlines()[:1]
-    for version in ('2.1.17', '2.2'):
+    for version in ('2.1.17', '2.2', '2.2.1'):
         if header == [f'# Lemmylevni {version}']:
             return version
     return None
@@ -66,7 +66,7 @@ def ci_pair(ci, version=None, extra=()):
         raise ValueError('expected the model-free CI build ZIP with distinct entries')
     actual = version_of(ci)
     if not actual or (version and actual != version):
-        raise ValueError(f'expected a {version or "2.1.17 or 2.2"} CI build')
+        raise ValueError(f'expected a {version or "2.1.17, 2.2 or 2.2.1"} CI build')
     manifest = {}
     for line in ci.read('SHA256SUMS.txt').decode('utf-8-sig').splitlines():
         digest, sep, name = line.partition(' *')
