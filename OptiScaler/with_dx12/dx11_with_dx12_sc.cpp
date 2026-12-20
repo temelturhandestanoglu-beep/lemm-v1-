@@ -5,6 +5,7 @@
 #include <with_dx12/dx11_with_dx12_sync.h>
 
 #include <hooks/FG_Hooks.h>
+#include <hooks/FgQueues22.h>
 #include <menu/menu_overlay_dx.h>
 
 #include <hudfix/Hudfix_Dx11.h>
@@ -66,41 +67,6 @@ void SafeCloseHandle(HANDLE& value)
     }
 }
 
-bool WaitForQueueIdle(ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE fenceEvent, UINT64& fenceValue)
-{
-    if (queue == nullptr || fence == nullptr || fenceEvent == nullptr)
-        return true;
-
-    const UINT64 waitValue = ++fenceValue;
-    auto result = queue->Signal(fence, waitValue);
-    if (FAILED(result))
-    {
-        LOG_ERROR("FG/present queue idle Signal failed: {:X}", (UINT) result);
-        return false;
-    }
-
-    if (fence->GetCompletedValue() >= waitValue)
-        return true;
-
-    result = fence->SetEventOnCompletion(waitValue, fenceEvent);
-    if (FAILED(result))
-    {
-        LOG_ERROR("FG/present queue idle SetEventOnCompletion failed. fence {}, completed {}, result {:X}", waitValue,
-                  fence->GetCompletedValue(), (UINT) result);
-        return false;
-    }
-
-    const auto waitResult = WaitForSingleObject(fenceEvent, 5000);
-    if (waitResult != WAIT_OBJECT_0)
-    {
-        LOG_ERROR("FG/present queue idle wait failed. fence {}, completed {}, waitResult {:X}", waitValue,
-                  fence->GetCompletedValue(), waitResult);
-        return false;
-    }
-
-    return true;
-}
-
 void TransitionResource(ID3D12GraphicsCommandList* commandList, ID3D12Resource* resource,
                         D3D12_RESOURCE_STATES beforeState, D3D12_RESOURCE_STATES afterState)
 {
@@ -146,30 +112,51 @@ DXGI_FORMAT ResolveBufferFormat(IDXGISwapChain* swapchain, IDXGISwapChain1* swap
 
 // XeFG's present thread holds the back buffer it is still presenting, and the XeFG resize hook drops every reference
 // above one: the resize waits until XeFG lets go.
-void WaitForFgBackBuffers(IDXGISwapChain* swapchain)
+bool WaitForFgBackBuffers(IDXGISwapChain* swapchain)
 {
-    // FSR FG's swapchain faults on GetBuffer past its buffer count instead of failing
+    // Only XeFG needs this refcount heuristic. Other providers can legitimately hold extra references.
+    if (State::Instance().activeFgOutput != FGOutput::XeFG)
+        return true;
     DXGI_SWAP_CHAIN_DESC desc {};
-    const UINT count =
-        SUCCEEDED(swapchain->GetDesc(&desc)) && desc.BufferCount != 0 ? std::min(desc.BufferCount, 8u) : 8;
+    if (FAILED(swapchain->GetDesc(&desc)) || !desc.BufferCount)
+        return false;
+    const UINT count = std::min(desc.BufferCount, 16u);
+    const auto deadline = FgQueues22::Scope::Deadline();
     for (int attempt = 0; attempt < 250; ++attempt)
     {
         bool busy = false;
         for (UINT i = 0; i < count && !busy; ++i)
         {
             ID3D12Resource* buffer = nullptr;
-            if (FAILED(swapchain->GetBuffer(i, IID_PPV_ARGS(&buffer))))
-                break;
+            if (FAILED(swapchain->GetBuffer(i, IID_PPV_ARGS(&buffer))) || !buffer)
+                return false;
             busy = buffer->Release() > 1;
         }
         if (!busy)
         {
             LOG_DEBUG("XeFG released its back buffers after about {} ms", attempt * 2);
-            return;
+            return true;
         }
+        if (GetTickCount64() + 2 > deadline)
+            break;
         Sleep(2);
     }
-    LOG_WARN("XeFG still holds a back buffer after 500 ms");
+    LOG_WARN("XeFG still holds a back buffer, deferring resize");
+    return false;
+}
+
+// XeFG can submit its final UI list while being deactivated. Put the
+// completion marker after the submission and before changing any buffers.
+void PauseForTransition(IDXGISwapChain* chain)
+{
+    auto& state = State::Instance();
+    auto* fg = state.currentFG;
+    if (chain && chain == state.currentFGSwapchain && fg && fg->IsActive())
+    {
+        state.fgChanged = true;
+        fg->UpdateTarget();
+        fg->Deactivate();
+    }
 }
 
 bool IsSame(IDXGISwapChain* swapchain, UINT bufferCount, UINT width, UINT height, DXGI_FORMAT format, UINT flags)
@@ -235,6 +222,11 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
     {
         _dx12Device = WithDx12::GetD3D12Device();
         _dx12CommandQueue = WithDx12::GetD3D12CommandQueue();
+        // The wrapper can outlive the factory's current queue on deferred release.
+        if (_dx12CommandQueue)
+            _dx12CommandQueue->AddRef();
+        if (_dx12Device)
+            _dx12Device->AddRef();
     }
     else
     {
@@ -262,6 +254,8 @@ Dx11wDx12SC::~Dx11wDx12SC()
         MenuOverlayDx::CleanupRenderTarget(true, _handle);
     _ReleaseInteropObjects();
 
+    SafeRelease(_dx12CommandQueue);
+    SafeRelease(_dx12Device);
     SafeRelease(_real4);
     SafeRelease(_real3);
     SafeRelease(_real2);
@@ -356,6 +350,27 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
 
     if (ret == 0)
     {
+        // Do not detach from live, clear state, or retire menu/NR while commands
+        // can still touch the bridge. A failed final release owns a retry reference.
+        bool lastWrapper = false;
+        {
+            std::lock_guard lock(liveMutex);
+            lastWrapper = std::none_of(live.begin(), live.end(), [this](const auto& w)
+                                      { return w.first != this && w.second == _fgSwapChain; });
+        }
+        if (lastWrapper)
+            PauseForTransition(_fgSwapChain);
+        FgQueues22::Scope transition;
+        const HRESULT drained = _DrainForTransition();
+        if (FAILED(drained) && drained != DXGI_ERROR_DEVICE_REMOVED)
+        {
+            InterlockedIncrement(&_refcount);
+            FgQueues22::Defer(this);
+            LOG_WARN("Deferring DX11 bridge {} release until a safe transition", _id);
+            return 0;
+        }
+        _copyDeviceLost = drained == DXGI_ERROR_DEVICE_REMOVED;
+
         bool shared = false;
         {
             std::lock_guard lock(liveMutex);
@@ -366,7 +381,8 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
         // Another wrapper still presents to this D3D12 swapchain: FG, the menu and NR stay with it. Releasing FG's
         // swapchain here destroyed the FFX swapchain under the newer wrapper: no more generated frames, and the D3D12
         // device was removed (DXGI_ERROR_ACCESS_DENIED) once the menu drew.
-        if (shared)
+        const auto* currentChain = State::Instance().currentFGSwapchain;
+        if (shared || (currentChain && currentChain != _fgSwapChain))
         {
             LOG_INFO("Dx11wDx12SC {} released; its D3D12 swapchain stays with the newer one", _id);
             if (State::Instance().currentSwapchain == this)
@@ -414,8 +430,7 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
         // its swapchain is left (XEFG_SWAPCHAIN_RESULT_ERROR_POINTER_STILL_IN_USE otherwise; "Destroy result" in the
         // log). The copies into its back buffers finish and our reference goes before the FG releases its swapchain
         // context. The destructor's SafeRelease then finds nothing left to release.
-        if (!_WaitForCopyQueueIdle())
-            LOG_WARN("Dx11wDx12SC {}: copy queue not idle before the FG swapchain is released", _id);
+        FgQueues22::Forget(_fgSwapChain);
         SafeRelease(_fgSwapChain);
 
         auto fg = State::Instance().currentFG;
@@ -426,8 +441,6 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
         }
         if (finalImage)
             State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
-
-        ResTrack_Dx11::OnDeviceReleased(_dx11Device);
 
         ResTrack_Dx11::OnDeviceReleased(_dx11Device);
 
@@ -510,6 +523,11 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         return presentReal("interop setup");
 
     auto dx11Index = _GetDx11BackBufferIndexForPresent();
+
+    // Same allocator wait as before, now before the D3D11 write to its shared
+    // texture. A failed wait must protect both sides of the copy.
+    if (!_WaitForCopyAllocator(_currentFakeIndex))
+        return presentReal("copy allocator");
 
     if (!_RequestSharedBackBuffer(dx11Index))
         return presentReal("shared backbuffer");
@@ -677,6 +695,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::SetFullscreenState(BOOL Fullscreen, IDXGI
     LOG_DEBUG("Dx11wDx12SC SetFullscreenState: {}, target: {:X}, caller: {}", Fullscreen, (size_t) pTarget,
               Util::WhoIsTheCaller(_ReturnAddress()));
 
+    PauseForTransition(_fgSwapChain);
+    FgQueues22::Scope transition;
+    if (const HRESULT hr = _DrainForTransition(); FAILED(hr))
+        return hr;
     State::Instance().realExclusiveFullscreen = Fullscreen;
 
     if (_fgSwapChain != nullptr)
@@ -717,28 +739,18 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
                                         State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12;
 
     std::unique_lock<std::shared_mutex> presentResizeLock(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
+    if (synchronizeXeFGPresent || !skipFgResize)
+        PauseForTransition(_fgSwapChain);
     if (synchronizeXeFGPresent)
     {
-        auto fg = State::Instance().currentFG;
-        if (fg != nullptr && fg->FrameGenerationContext() != nullptr && fg->IsActive())
-        {
-            State::Instance().fgChanged = true;
-            fg->UpdateTarget();
-            fg->Deactivate();
-        }
-
         LOG_DEBUG("Waiting for XeFG native presents before equivalent ResizeBuffers");
         presentResizeLock.lock();
         LOG_DEBUG("XeFG native present barrier acquired");
     }
 
-    if (!_WaitForCopyQueueIdle())
-        LOG_WARN("continuing ResizeBuffers after copy fence wait failure");
-
-    if (synchronizeXeFGPresent && !WaitForQueueIdle(_dx12CommandQueue, _copyFence, _copyFenceEvent, _copyFenceValue))
-    {
-        LOG_WARN("continuing ResizeBuffers after FG/present queue wait failure");
-    }
+    FgQueues22::Scope transition;
+    if (const HRESULT hr = _DrainForTransition(); FAILED(hr))
+        return hr;
 
     // With final-image NR, XeFG draws the menu from its own thread and reads NR's motion and depth until its resize
     // has drained it: only the back buffers are released first, and the menu stays off until both swapchains are
@@ -748,9 +760,12 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
     if (finalImage)
         MenuOverlayDx::HoldForResize(true);
     MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle);
+    if (finalImage && _fgSwapChain && !WaitForFgBackBuffers(_fgSwapChain))
+    {
+        MenuOverlayDx::HoldForResize(false);
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
     _ReleaseInteropBackBuffers();
-    if (finalImage && _fgSwapChain != nullptr)
-        WaitForFgBackBuffers(_fgSwapChain);
 
     HRESULT realResult = _real != nullptr ? _real->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags)
                                           : DXGI_ERROR_DEVICE_REMOVED;
@@ -780,7 +795,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
     // is tried once more with that swapchain's own flags and format; if that fails too the game gets the error.
     if (SUCCEEDED(realResult))
         _RefreshCachedSwapchainDesc();
-    if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr)
+    if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr &&
+        fgResult != DXGI_ERROR_DEVICE_REMOVED && fgResult != DXGI_ERROR_WAS_STILL_DRAWING)
     {
         LOG_WARN("Dx11wDx12SC: the D3D12 swapchain's ResizeBuffers failed: {:X}; trying once more", (UINT) fgResult);
         if (_ResizeFgToReal())
@@ -989,28 +1005,18 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
                                         State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12;
 
     std::unique_lock<std::shared_mutex> presentResizeLock(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
+    if (synchronizeXeFGPresent || !skipFgResize)
+        PauseForTransition(_fgSwapChain);
     if (synchronizeXeFGPresent)
     {
-        auto fg = State::Instance().currentFG;
-        if (fg != nullptr && fg->FrameGenerationContext() != nullptr && fg->IsActive())
-        {
-            State::Instance().fgChanged = true;
-            fg->UpdateTarget();
-            fg->Deactivate();
-        }
-
         LOG_DEBUG("Waiting for XeFG native presents before equivalent ResizeBuffers1");
         presentResizeLock.lock();
         LOG_DEBUG("XeFG native present barrier acquired");
     }
 
-    if (!_WaitForCopyQueueIdle())
-        LOG_WARN("continuing ResizeBuffers1 after copy fence wait failure");
-
-    if (synchronizeXeFGPresent && !WaitForQueueIdle(_dx12CommandQueue, _copyFence, _copyFenceEvent, _copyFenceValue))
-    {
-        LOG_WARN("continuing ResizeBuffers1 after FG/present queue wait failure");
-    }
+    FgQueues22::Scope transition;
+    if (const HRESULT hr = _DrainForTransition(); FAILED(hr))
+        return hr;
 
     // With final-image NR, XeFG draws the menu from its own thread and reads NR's motion and depth until its resize
     // has drained it: only the back buffers are released first, and the menu stays off until both swapchains are
@@ -1020,9 +1026,12 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
     if (finalImage)
         MenuOverlayDx::HoldForResize(true);
     MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle);
+    if (finalImage && _fgSwapChain && !WaitForFgBackBuffers(_fgSwapChain))
+    {
+        MenuOverlayDx::HoldForResize(false);
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
     _ReleaseInteropBackBuffers();
-    if (finalImage && _fgSwapChain != nullptr)
-        WaitForFgBackBuffers(_fgSwapChain);
 
     HRESULT realResult = DXGI_ERROR_DEVICE_REMOVED;
     if (_real3 != nullptr)
@@ -1059,7 +1068,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
     // is tried once more with that swapchain's own flags and format; if that fails too the game gets the error.
     if (SUCCEEDED(realResult))
         _RefreshCachedSwapchainDesc();
-    if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr)
+    if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr &&
+        fgResult != DXGI_ERROR_DEVICE_REMOVED && fgResult != DXGI_ERROR_WAS_STILL_DRAWING)
     {
         LOG_WARN("Dx11wDx12SC: the D3D12 swapchain's ResizeBuffers failed: {:X}; trying once more", (UINT) fgResult);
         if (_ResizeFgToReal())
@@ -1096,6 +1106,15 @@ bool Dx11wDx12SC::_InitInteropObjects()
     if (_interopInitialized)
     {
         _RefreshCachedSwapchainDesc();
+        // A changed count invalidates the old ring. Never shrink vectors of
+        // live texture pointers or select a slot beyond the allocator array.
+        if (_bufferCount && _bufferCount != _openedDx11BackBuffers.size())
+        {
+            if (!_WaitForCopyQueueIdle())
+                return false;
+            _ReleaseInteropObjects();
+            return _InitInteropObjects();
+        }
 
         if (_bufferCount == 0)
         {
@@ -1180,7 +1199,13 @@ bool Dx11wDx12SC::_InitInteropObjects()
 
     if (_copyFence == nullptr)
     {
-        result = _dx12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&_copyFence));
+        auto owner = FgQueues22::Device(_dx12CommandQueue);
+        if (!owner || !FgQueues22::Same(owner.get(), _dx12Device))
+        {
+            LOG_ERROR("DX11 copy queue and allocator device differ");
+            return false;
+        }
+        result = owner->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&_copyFence));
         if (FAILED(result))
         {
             LOG_ERROR("Create copy fence failed: {:X}", (UINT) result);
@@ -1393,49 +1418,37 @@ bool Dx11wDx12SC::_WaitDx11ThenDx12()
     return true;
 }
 
+// ExecuteCommandLists cannot be undone. If Signal failed afterwards, the
+// allocator and texture stay busy until the queue accepts a replacement marker.
+bool Dx11wDx12SC::_RecoverCopySignal()
+{
+    if (!_copySignalPending)
+        return true;
+    if (!_dx12CommandQueue || !_copyFence || FAILED(_dx12CommandQueue->Signal(_copyFence, _copyFenceValue)))
+        return false;
+    _copySignalPending = false;
+    return true;
+}
+
 bool Dx11wDx12SC::_WaitForCopyAllocator(UINT slot)
 {
-    if (_copyFence == nullptr || _copyFenceEvent == nullptr)
-        return true;
-
-    if (slot >= _copyAllocatorFenceValues.size())
-    {
-        LOG_ERROR("copy allocator slot {} out of range {}", slot, _copyAllocatorFenceValues.size());
+    if (slot >= _copyAllocatorFenceValues.size() || !_copyFence || !_RecoverCopySignal())
         return false;
-    }
 
-    const auto fenceValue = _copyAllocatorFenceValues[slot];
-
-    if (fenceValue == 0)
+    const auto target = _copyAllocatorFenceValues[slot];
+    if (!target)
         return true;
-
-    const auto completedValue = _copyFence->GetCompletedValue();
-    if (completedValue >= fenceValue)
-        return true;
-
-    auto result = _copyFence->SetEventOnCompletion(fenceValue, _copyFenceEvent);
-    if (FAILED(result))
-    {
-        LOG_ERROR("copy allocator fence SetEventOnCompletion failed. slot {}, fence {}, completed {}, result {:X}",
-                  slot, fenceValue, completedValue, (UINT) result);
-        return false;
-    }
-
-    const auto waitResult = WaitForSingleObject(_copyFenceEvent, 5000);
-    if (waitResult != WAIT_OBJECT_0)
-    {
-        LOG_ERROR("copy allocator fence wait failed. slot {}, fence {}, completed {}, waitResult {:X}", slot,
-                  fenceValue, _copyFence->GetCompletedValue(), waitResult);
-        return false;
-    }
-
-    return true;
+    const HRESULT hr = Fence22::Wait(_copyFence, _copyFenceEvent, target, 0);
+    if (FAILED(hr))
+        LOG_ERROR("DX11 allocator {} still in use, target {}, result {:X}", slot, target, (UINT) hr);
+    return SUCCEEDED(hr);
 }
 
 bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
 {
     if (_copyAllocators.empty() || _copyCommandLists.empty() || _dx12CommandQueue == nullptr || _copyFence == nullptr ||
-        _fgSwapChain == nullptr || _currentFakeIndex >= _openedDx11BackBuffers.size() ||
+        _fgSwapChain == nullptr || _currentFakeIndex >= _copyAllocators.size() ||
+        _currentFakeIndex >= _copyCommandLists.size() || _currentFakeIndex >= _openedDx11BackBuffers.size() ||
         _openedDx11BackBuffers[_currentFakeIndex] == nullptr)
     {
         return false;
@@ -1445,9 +1458,6 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
     auto allocator = _copyAllocators[copySlot];
 
     if (allocator == nullptr)
-        return false;
-
-    if (!_WaitForCopyAllocator(copySlot))
         return false;
 
     auto result = allocator->Reset();
@@ -1514,20 +1524,20 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
         return false;
     }
 
+    if (_copyFenceValue >= UINT64_MAX - 1)
+        return false;
     ID3D12CommandList* lists[] = { _copyCommandLists[copySlot] };
     _dx12CommandQueue->ExecuteCommandLists(1, lists);
 
     const auto signalValue = ++_copyFenceValue;
-
-    result = _dx12CommandQueue->Signal(_copyFence, signalValue);
-    if (FAILED(result))
-    {
-        LOG_ERROR("interop copy fence signal failed: {:X}", (UINT) result);
-        return false;
-    }
-
     _copyAllocatorFenceValues[copySlot] = signalValue;
     _lastInteropCopyFenceValue = signalValue;
+    _copySignalPending = true;
+    if (!_RecoverCopySignal())
+    {
+        LOG_ERROR("interop copy fence signal failed, retaining slot {}", copySlot);
+        return false;
+    }
 
     return true;
 }
@@ -1557,43 +1567,41 @@ bool Dx11wDx12SC::_WaitForInteropCopyOnPresentQueue()
 
 bool Dx11wDx12SC::_WaitForCopyQueueIdle()
 {
-    if (_copyFence == nullptr || _copyFenceEvent == nullptr)
-        return true;
-
-    UINT64 waitValue = _lastInteropCopyFenceValue;
-
-    for (const auto fenceValue : _copyAllocatorFenceValues)
-        waitValue = std::max(waitValue, fenceValue);
-
-    if (waitValue == 0)
-        return true;
-
-    const auto completedValue = _copyFence->GetCompletedValue();
-    if (completedValue >= waitValue)
-        return true;
-
-    auto result = _copyFence->SetEventOnCompletion(waitValue, _copyFenceEvent);
-    if (FAILED(result))
-    {
-        LOG_ERROR("copy queue idle SetEventOnCompletion failed. fence {}, completed {}, result {:X}", waitValue,
-                  completedValue, (UINT) result);
+    if (!_RecoverCopySignal())
         return false;
-    }
 
-    const auto waitResult = WaitForSingleObject(_copyFenceEvent, 5000);
-    if (waitResult != WAIT_OBJECT_0)
-    {
-        LOG_ERROR("copy queue idle wait failed. fence {}, completed {}, waitResult {:X}", waitValue,
-                  _copyFence->GetCompletedValue(), waitResult);
+    UINT64 target = _lastInteropCopyFenceValue;
+    for (auto value : _copyAllocatorFenceValues)
+        target = std::max(target, value);
+
+    if (target && FAILED(Fence22::Wait(_copyFence, _copyFenceEvent, target, FgQueues22::Scope::Deadline())))
         return false;
-    }
 
-    for (auto& fenceValue : _copyAllocatorFenceValues)
-        fenceValue = 0;
-
+    std::fill(_copyAllocatorFenceValues.begin(), _copyAllocatorFenceValues.end(), 0);
     _lastInteropCopyFenceValue = 0;
-
     return true;
+}
+
+HRESULT Dx11wDx12SC::_DrainForTransition()
+{
+    FgQueues22::Scope* transition = FgQueues22::Scope::current;
+    if (!transition)
+        return E_FAIL;
+    // A marker on the FG queue covers all earlier bridge copies on that
+    // queue. For another copy queue, its own tracked values must finish too.
+    if (_RecoverCopySignal())
+    {
+        const auto hr = FgQueues22::Wait(_fgSwapChain, *transition);
+        if (FAILED(hr))
+            return hr;
+        if (_WaitForCopyQueueIdle())
+            return S_OK;
+    }
+    if ((_copyFence && _copyFence->GetCompletedValue() == UINT64_MAX) ||
+        (_dx12Device && FAILED(_dx12Device->GetDeviceRemovedReason())))
+        return DXGI_ERROR_DEVICE_REMOVED;
+    LOG_WARN("DX11 bridge {} transition deferred with copy work pending", _id);
+    return DXGI_ERROR_WAS_STILL_DRAWING;
 }
 
 void Dx11wDx12SC::_ReleaseInteropBackBuffers()
@@ -1617,7 +1625,13 @@ void Dx11wDx12SC::_ReleaseInteropBackBuffers()
 
 void Dx11wDx12SC::_ReleaseInteropObjects()
 {
-    _WaitForCopyQueueIdle();
+    // Normal destruction has already passed _DrainForTransition in Release.
+    // A removed device cannot execute the outstanding work.
+    if (!_copyDeviceLost && !_WaitForCopyQueueIdle())
+    {
+        LOG_ERROR("DX11 bridge still busy, retaining interop resources");
+        return;
+    }
     _ReleaseInteropBackBuffers();
 
     _lastInteropCopyFenceValue = 0;
@@ -1653,15 +1667,22 @@ bool Dx11wDx12SC::_ResizeFgToReal()
     if (_real == nullptr || _fgSwapChain == nullptr || FAILED(_real->GetDesc(&real)) ||
         FAILED(_fgSwapChain->GetDesc(&fg)))
         return false;
-    if (!_WaitForCopyQueueIdle())
+    PauseForTransition(_fgSwapChain);
+    FgQueues22::Scope transition;
+    if (FAILED(_DrainForTransition()))
         return false;
     const bool finalImage = AmdPresentExperimental::IsTarget();
     const auto guides = finalImage ? AmdPresentExperimental::LastGuides() : AmdPresentExperimental::Guides {};
     if (finalImage)
         MenuOverlayDx::HoldForResize(true);
     MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle);
+    if (!WaitForFgBackBuffers(_fgSwapChain))
+    {
+        if (finalImage)
+            MenuOverlayDx::HoldForResize(false);
+        return false;
+    }
     _ReleaseInteropBackBuffers();
-    WaitForFgBackBuffers(_fgSwapChain);
     const HRESULT result = _fgSwapChain->ResizeBuffers(0, real.BufferDesc.Width, real.BufferDesc.Height,
                                                        FlipFormat(real.BufferDesc.Format), fg.Flags);
     if (finalImage)

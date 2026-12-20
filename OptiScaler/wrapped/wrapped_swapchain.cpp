@@ -25,6 +25,7 @@
 
 #include <d3d11.h>
 #include <d3d12.h>
+#include <hooks/FgQueues22.h>
 #include <misc/IdentifyGpu.h>
 #include <low_latency/input/input_common.h>
 #include <inputs/FG/XeFG_Inputs_Dx12.h>
@@ -824,6 +825,7 @@ WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* p
                                                bool isUWP, bool isComposition)
     : _real(real), _device(pDevice), _handle(hWnd), _refcount(1), _uwp(isUWP), _composition(isComposition)
 {
+    FgQueues22::Observe(hWnd, pDevice);
     _id = ++scCount;
     _lastFlags = flags;
 

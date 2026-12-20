@@ -23,15 +23,12 @@
 #include <dlssnr/backend/Selector.h>
 
 #include <d3d12.h>
+#include "FgQueues22.h"
 #include <detours/detours.h>
 
 #define XEFG_RESOURCE_REF_LIMIT 1
 
-static ID3D12Fence* resizeFence = nullptr;
-static UINT64 resizeFenceValue = 0;
-static HANDLE resizeFenceEvent = nullptr;
 static IUnknown* oldSwapChain = nullptr;
-static ID3D12CommandQueue* currentCommandQueue = nullptr;
 static bool _forcedHdrForXeFG = false;
 static HANDLE _semaphore = nullptr;
 
@@ -58,39 +55,31 @@ static ULONG SettledRefCount(ID3D12Resource* backBuffer, ULONG refCount, double 
     return refCount;
 }
 
-static bool WaitForQueueIdle(ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE fenceEvent, UINT64& fenceValue)
+// The provider may destroy the previous context *inside* CreateSwapchain.
+// Drain before that call, while both of the old queues are still known.
+static HRESULT PrepareReplacement(HWND window, bool& preserved, FgQueues22::Scope& transition)
 {
-    if (queue == nullptr || fence == nullptr || fenceEvent == nullptr)
-        return true;
+    if (!FgQueues22::Retry())
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    auto& state = State::Instance();
+    auto* previous = state.currentFGSwapchain;
+    if (!previous)
+        return S_OK;
 
-    const UINT64 waitValue = ++fenceValue;
-    auto result = queue->Signal(fence, waitValue);
-    if (FAILED(result))
-    {
-        LOG_ERROR("FG/present queue idle Signal failed: {:X}", (UINT) result);
-        return false;
-    }
+    const bool sameWindow = state.currentFG && state.currentFG->Hwnd() == window;
+    preserved = sameWindow && Config::Instance()->FGPreserveSwapChain.value_or_default();
+    if (preserved)
+        return S_OK; // Its nested ResizeBuffers will drain once.
 
-    if (fence->GetCompletedValue() >= waitValue)
-        return true;
-
-    result = fence->SetEventOnCompletion(waitValue, fenceEvent);
-    if (FAILED(result))
-    {
-        LOG_ERROR("FG/present queue idle SetEventOnCompletion failed. fence {}, completed {}, result {:X}", waitValue,
-                  fence->GetCompletedValue(), (UINT) result);
-        return false;
-    }
-
-    const auto waitResult = WaitForSingleObject(fenceEvent, 5000);
-    if (waitResult != WAIT_OBJECT_0)
-    {
-        LOG_ERROR("FG/present queue idle wait failed. fence {}, completed {}, waitResult {:X}", waitValue,
-                  fence->GetCompletedValue(), waitResult);
-        return false;
-    }
-
-    return true;
+    // Deactivation can submit a pending UI command list, so the marker goes after it.
+    if (sameWindow && state.currentFG->IsActive())
+        state.currentFG->Deactivate();
+    const auto status = FgQueues22::Wait(previous, transition);
+    if (FAILED(status))
+        return status;
+    if (sameWindow)
+        FgQueues22::Forget(previous);
+    return S_OK;
 }
 
 static bool CheckForFGStatus()
@@ -194,6 +183,16 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
         return E_INVALIDARG;
     }
 
+    auto queueRef = FgQueues22::Adopt(cq); // Release the QueryInterface reference on *every* exit.
+    FgQueues22::Scope transition;
+    FgQueues22::Capture capture(pDesc->OutputWindow);
+    if (!capture.acquired)
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    bool preserved = false;
+    if (const HRESULT hr = PrepareReplacement(pDesc->OutputWindow, preserved, transition); FAILED(hr))
+        return hr;
+    auto* previous = State::Instance().currentFGSwapchain;
+
     if (State::Instance().currentFG == nullptr)
     {
         // FG Init
@@ -242,42 +241,16 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
 
         scResult = fg->CreateSwapchain(pFactory, cq, pDesc, ppSwapChain, true);
 
-        // Looks like game is creating new swapchain,
-        // without releasing old one, be sure gpu is in idle state
-        if (State::Instance().currentFGSwapchain != nullptr)
-        {
-            LOG_WARN("Looks like game is creating new swapchain, without releasing old one!");
-
-            if (State::Instance().currentCommandQueue != nullptr && resizeFence != nullptr &&
-                resizeFenceEvent != nullptr)
-            {
-                LOG_DEBUG("Waiting for GPU to finish");
-
-                resizeFenceValue++;
-                const auto waitResult = WaitForQueueIdle(State::Instance().currentCommandQueue, resizeFence,
-                                                         resizeFenceEvent, resizeFenceValue);
-
-                LOG_DEBUG("WaitForSingleObject result: {}", waitResult);
-            }
-
-            oldSwapChain = State::Instance().currentFGSwapchain;
-        }
-
         if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
             State::Instance().skipHeapCapture = false;
     }
 
-    if (scResult)
+    if (scResult && ppSwapChain && *ppSwapChain)
     {
-        if (State::Instance().currentD3D12Device != nullptr)
-        {
-            SAFE_RELEASE(resizeFence);
-            SAFE_CLOSE_HANDLE(resizeFenceEvent);
-
-            State::Instance().currentD3D12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&resizeFence));
-            resizeFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-        }
-
+        // A provider can recycle the same address. Do not suppress Release on the new chain.
+        oldSwapChain = previous != *ppSwapChain ? previous : nullptr;
+        auto* actualQueue = fg->GetCommandQueue();
+        capture.Publish(*ppSwapChain, actualQueue ? actualQueue : cq, preserved);
         SetFGSwapchain(*ppSwapChain, pDesc->OutputWindow);
 
         return S_OK;
@@ -310,6 +283,16 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
         LOG_ERROR("FG Feature requires D3D12 Command Queue!");
         return E_INVALIDARG;
     }
+
+    auto queueRef = FgQueues22::Adopt(cq); // Release the QueryInterface reference on *every* exit.
+    FgQueues22::Scope transition;
+    FgQueues22::Capture capture(hWnd);
+    if (!capture.acquired)
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    bool preserved = false;
+    if (const HRESULT hr = PrepareReplacement(hWnd, preserved, transition); FAILED(hr))
+        return hr;
+    auto* previous = State::Instance().currentFGSwapchain;
 
     if (State::Instance().currentFG == nullptr)
     {
@@ -360,42 +343,16 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
 
         scResult = fg->CreateSwapchain1(pFactory, cq, hWnd, pDesc, pFullscreenDesc, ppSwapChain, true);
 
-        // Looks like game is creating new swapchain,
-        // without releasing old one, be sure gpu is in idle state
-        if (State::Instance().currentFGSwapchain != nullptr)
-        {
-            LOG_WARN("Looks like game is creating new swapchain, without releasing old one!");
-
-            if (State::Instance().currentCommandQueue != nullptr && resizeFence != nullptr &&
-                resizeFenceEvent != nullptr)
-            {
-                LOG_DEBUG("Waiting for GPU to finish");
-
-                resizeFenceValue++;
-                const auto waitResult = WaitForQueueIdle(State::Instance().currentCommandQueue, resizeFence,
-                                                         resizeFenceEvent, resizeFenceValue);
-
-                LOG_DEBUG("WaitForSingleObject result: {}", waitResult);
-            }
-
-            oldSwapChain = State::Instance().currentFGSwapchain;
-        }
-
         if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
             State::Instance().skipHeapCapture = false;
     }
 
-    if (scResult)
+    if (scResult && ppSwapChain && *ppSwapChain)
     {
-        if (State::Instance().currentD3D12Device != nullptr)
-        {
-            SAFE_RELEASE(resizeFence);
-            SAFE_CLOSE_HANDLE(resizeFenceEvent);
-
-            State::Instance().currentD3D12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&resizeFence));
-            resizeFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-        }
-
+        // A provider can recycle the same address. Do not suppress Release on the new chain.
+        oldSwapChain = previous != *ppSwapChain ? previous : nullptr;
+        auto* actualQueue = fg->GetCommandQueue();
+        capture.Publish(*ppSwapChain, actualQueue ? actualQueue : cq, preserved);
         SetFGSwapchain((IDXGISwapChain*) *ppSwapChain, hWnd);
 
         return S_OK;
@@ -543,6 +500,10 @@ HRESULT FGHooks::hkSetFullscreenState(IDXGISwapChain* This, BOOL Fullscreen, IDX
         fg->Deactivate();
     }
 
+    FgQueues22::Scope transition;
+    if (const HRESULT hr = FgQueues22::Wait(This, transition); FAILED(hr))
+        return hr;
+
     bool modeChanged = false;
     bool orgFS = Fullscreen;
     if (Config::Instance()->FGXeFGForceBorderless.value_or_default())
@@ -689,17 +650,6 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
         return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
     }
 
-    if (State::Instance().currentCommandQueue != nullptr && resizeFence != nullptr && resizeFenceEvent != nullptr)
-    {
-        LOG_DEBUG("Waiting for GPU to finish before resizing buffers");
-
-        resizeFenceValue++;
-        const auto waitResult =
-            WaitForQueueIdle(State::Instance().currentCommandQueue, resizeFence, resizeFenceEvent, resizeFenceValue);
-
-        LOG_DEBUG("WaitForSingleObject result: {}", waitResult);
-    }
-
     if (State::Instance().activeFgOutput == FGOutput::XeFG)
     {
         if (Config::Instance()->FGXeFGForceBorderless.value_or_default())
@@ -749,6 +699,9 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
                 State::Instance().SCLastFlags == SwapChainFlags &&
                 (BufferCount == desc.BufferCount || BufferCount == 0))
             {
+                FgQueues22::Scope equivalent;
+                if (const HRESULT hr = FgQueues22::Wait(This, equivalent); FAILED(hr))
+                    return hr;
                 LOG_DEBUG("Skipping resize");
 
                 if (Config::Instance()->FGModifyBufferState.value_or_default() ||
@@ -821,6 +774,10 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
             resizeLock.lock();
         }
     }
+
+    FgQueues22::Scope transition;
+    if (const HRESULT hr = FgQueues22::Wait(This, transition); FAILED(hr))
+        return hr;
 
     _skipResize1 = true;
 
@@ -910,6 +867,10 @@ HRESULT FGHooks::hkResizeTarget(IDXGISwapChain* This, const DXGI_MODE_DESC* pNew
         fg->Deactivate();
     }
 
+    FgQueues22::Scope transition;
+    if (const HRESULT hr = FgQueues22::Wait(This, transition); FAILED(hr))
+        return hr;
+
     return o_FGSCResizeTarget(This, pNewTargetParameters);
 }
 
@@ -935,17 +896,6 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
 
         return o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask,
                                     ppPresentQueue);
-    }
-
-    if (State::Instance().currentCommandQueue != nullptr && resizeFence != nullptr && resizeFenceEvent != nullptr)
-    {
-        LOG_DEBUG("Waiting for GPU to finish before resizing buffers");
-
-        resizeFenceValue++;
-        const auto waitResult =
-            WaitForQueueIdle(State::Instance().currentCommandQueue, resizeFence, resizeFenceEvent, resizeFenceValue);
-
-        LOG_DEBUG("WaitForSingleObject result: {}", waitResult);
     }
 
     if (State::Instance().activeFgOutput == FGOutput::XeFG)
@@ -996,6 +946,9 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
                 (Format == desc.BufferDesc.Format || Format == 0) && State::Instance().SCLastFlags == SwapChainFlags &&
                 (BufferCount == desc.BufferCount || BufferCount == 0))
             {
+                FgQueues22::Scope equivalent;
+                if (const HRESULT hr = FgQueues22::Wait(This, equivalent); FAILED(hr))
+                    return hr;
                 LOG_DEBUG("Skipping resize");
 
                 if (Config::Instance()->FGModifyBufferState.value_or_default() ||
@@ -1066,6 +1019,10 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
             resizeLock.lock();
         }
     }
+
+    FgQueues22::Scope transition;
+    if (const HRESULT hr = FgQueues22::Wait(This, transition); FAILED(hr))
+        return hr;
 
     // Release menu render targets
     if (Config::Instance()->OverlayMenu.value_or_default())
@@ -1546,20 +1503,23 @@ ULONG FGHooks::hkFGRelease(IUnknown* This)
         {
             LOG_DEBUG("");
 
-            if (State::Instance().currentCommandQueue != nullptr && resizeFence != nullptr &&
-                resizeFenceEvent != nullptr)
+            if (auto* fg = State::Instance().currentFG; fg && fg->IsActive())
+                fg->Deactivate();
+            FgQueues22::Scope transition;
+            const HRESULT drained = FgQueues22::Wait(This, transition);
+            if (FAILED(drained) && drained != DXGI_ERROR_DEVICE_REMOVED)
             {
-                LOG_DEBUG("Waiting for GPU to finish");
-
-                resizeFenceValue++;
-                const auto waitResult = WaitForQueueIdle(State::Instance().currentCommandQueue, resizeFence,
-                                                         resizeFenceEvent, resizeFenceValue);
-
-                LOG_DEBUG("WaitForSingleObject result: {}", waitResult);
+                // The last reference remains owned by the retry list.
+                FgQueues22::Defer(This);
+                return 0;
             }
+            FgQueues22::Forget(This);
 
             DXGI_SWAP_CHAIN_DESC scDesc {};
-            ((IDXGISwapChain*) This)->GetDesc(&scDesc);
+            if (SUCCEEDED(drained))
+                ((IDXGISwapChain*) This)->GetDesc(&scDesc);
+            else
+                LOG_WARN("FG device removed, skipping backbuffer access");
 
             // Release swapchain backbuffers to prevent errors when releasing FG swapchain
             {

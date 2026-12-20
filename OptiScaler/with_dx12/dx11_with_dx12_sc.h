@@ -77,7 +77,9 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     bool _CopyDx11BackBufferToShared(UINT index);
     bool _WaitDx11ThenDx12();
     bool _CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index);
+    bool _RecoverCopySignal();
     bool _WaitForCopyQueueIdle();
+    HRESULT _DrainForTransition();
     bool _WaitForCopyAllocator(UINT slot);
     void _ReleaseInteropBackBuffers();
     void _ReleaseInteropObjects();
@@ -119,6 +121,8 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
 
     ID3D12Fence* _copyFence = nullptr;
     UINT64 _copyFenceValue = 1;
+    bool _copySignalPending = false;
+    bool _copyDeviceLost = false;
 
     ID3D11Fence* _dx11Fence = nullptr;
     HANDLE _dx11FenceEvent = nullptr;
