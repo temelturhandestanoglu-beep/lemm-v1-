@@ -98,10 +98,66 @@ def oid(data):
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
+# The late XeFG / latency pass is on top of eb486681. Keep the earlier
+# checks intact, including XeFG's previously reviewed insertion at 473.
+FINAL_217 = {
+    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": (
+        "c48a22aa8e9cb8c99ad0ed0b7a7c51a72e448761", "eb53ae8fb9f969d8567f38003f911e61086957c6", (
+            (14, 15, b''),
+            (1445, 1448, b''),
+            (1449, 1450, b'        std::swap(_cameraNear[fIndex], _cameraFar[fIndex]);\n'),
+            (1451, 1456, b'    if (_infiniteDepth && _cameraFar[fIndex] > _cameraNear[fIndex])\n        _cameraFar[fIndex] = std::numeric_limits<float>::infinity();\n    else if (_infiniteDepth && _cameraNear[fIndex] > _cameraFar[fIndex])\n        _cameraNear[fIndex] = std::numeric_limits<float>::infinity();\n\n    // Cyberpunk seems to be sending LH so do the same\n    // it also sends some extra data in usually empty spots but no idea what that is\n    if (_cameraNear[fIndex] > 0.f && _cameraFar[fIndex] > 0.f &&\n'),
+            (1459, 1473, b'        if (XMScalarNearEqual(_cameraNear[fIndex], _cameraFar[fIndex], 0.00001f))\n            _cameraFar[fIndex]++;\n'),
+            (1474, 1476, b'        auto projectionMatrix = XMMatrixPerspectiveFovLH(_cameraVFov[fIndex], _cameraAspectRatio[fIndex],\n                                                         _cameraNear[fIndex], _cameraFar[fIndex]);\n'),
+        )),
+    "OptiScaler/inputs/FG/Streamline_Inputs.cpp": (
+        "f67f632836e20543e118398e25a205b1073bc18a", "de35c0f5afd808bb7379c9cc0243f81ec559b644", (
+            (3, 4, b''),
+            (132, 136, b'        if (infiniteDepth)\n'),
+            (260, 262, b'            infiniteDepth = true;\n            data.cameraFar = data.cameraNear + 1.0f;\n'),
+            (486, 504, b''),
+            (558, 563, b''),
+        )),
+    "OptiScaler/low_latency/input/input_common.cpp": (
+        "c177b01dfdd03e0f95819143ec716f7798e70c0c", "3182ec77fc4c7a50edb7b7179d14bf0aa7446345", (
+            (1103, 1104, b''),
+            (1150, 1151, b''),
+            (1167, 1171, b''),
+            (1175, 1177, b'            tech->set_async_marker(presentQueue, { frame_id, presented ? MarkerType::OUT_OF_BAND_PRESENT_END\n                                                                       : MarkerType::OUT_OF_BAND_PRESENT_START });\n'),
+            (1324, 1325, b''),
+            (1326, 1328, b''),
+        )),
+    "OptiScaler/low_latency/low_latency_tech/ll_xell.cpp": (
+        "e52f7ee5fc57d47ccdf6aa1cd7cd261bd85363ab", "66aac583c0ca5bab4cf452a2f3c952aafebda960", (
+            (9, 10, b'    sent_sleep_frame_ids[frame_id % 64] = true;\n'),
+            (15, 17, b'        o_xellSleep(xell_context, frame_id);\n'),
+            (18, 20, b''),
+            (24, 26, b'    if (!markers_only && !sent_sleep_frame_ids[frame_id % 64])\n'),
+            (64, 66, b''),
+        )),
+    "OptiScaler/low_latency/low_latency_tech/ll_xell.h": (
+        "292c10de0df6059a97c126f29ef2f0323bdaf14a", "5682eb5de23ef992e533d24684b3cb25e1ccdb89", (
+            (4, 5, b''),
+            (11, 13, b'    bool sent_sleep_frame_ids[64] {};\n'),
+        )),
+}
+EARLY_217 = REVIEW
+REVIEW = dict(EARLY_217)
+for file, (before, after, edits) in FINAL_217.items():
+    if file in EARLY_217 and before != EARLY_217[file][1]:
+        raise ValueError("Unexpected intermediate blob " + file)
+    REVIEW[file] = (EARLY_217.get(file, (before,))[0], after, edits)
+
+
 def reverse(path, data):
-    if path not in REVIEW:
-        return data
-    before, reviewed, spans = REVIEW[path]
+    for layer in (FINAL_217, EARLY_217):
+        if path in layer:
+            data = undo(path, data, layer[path])
+    return data
+
+
+def undo(path, data, change):
+    before, reviewed, spans = change
     if oid(data) != reviewed:
         raise ValueError("Unreviewed 2.1.17 update " + path)
     lines = data.splitlines(True)
@@ -113,7 +169,7 @@ def reverse(path, data):
         boundary = first
     restored = b"".join(lines)
     if oid(restored) != before:
-        raise ValueError("Reverse patch did not restore 07107a5 " + path)
+        raise ValueError("Reverse patch did not restore the pinned blob " + path)
     return restored
 
 

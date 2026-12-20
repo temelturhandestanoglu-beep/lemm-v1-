@@ -17,6 +17,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: 2.1.17 XeLL marker identity, single-frame fallback and XeFG projection and subrects
+        run: |
+          set -euo pipefail
+          python3 -I -B tests/lemmylevni2/xell217.py
+          python3 -I -B tests/lemmylevni2/xefg_al2_217.py
+          python3 -I -B tests/lemmylevni2/projection217.py
+          SANITIZE=1 python3 -I -B tests/lemmylevni2/rect217.py
       - name: 2.1.17 timing, input, history, memory, DRS and driver preparation
         run: |
           set -euo pipefail

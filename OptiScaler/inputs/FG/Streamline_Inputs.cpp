@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Streamline_Inputs.h"
 #include <Config.h>
+#include <limits>
 #include <resource_tracking/ResTrack_dx12.h>
 #include <magic_enum.hpp>
 
@@ -129,7 +130,10 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
         if (config->FGAsync.value_or_default())
             fgConstants.flags |= FG_Flags::Async;
 
-        if (infiniteDepth)
+        // XeFG can dispatch an earlier slot. The recovered camera below carries
+        // its far plane in that slot, never in the previous token's global flag.
+        const bool xeCamera = state.currentFG && state.activeFgOutput == FGOutput::XeFG;
+        if (!xeCamera && infiniteDepth)
             fgConstants.flags |= FG_Flags::InfiniteDepth;
 
         if (config->FGXeFGDepthInverted.value_or_default() != (data.depthInverted == sl::Boolean::eTrue) ||
@@ -254,8 +258,8 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
             // setupDeviceDepthToViewSpaceDepthParams function, CameraFar must always be greater than
             // CameraNear when in use.
 
-            infiniteDepth = true;
-            data.cameraFar = data.cameraNear + 1.0f;
+            infiniteDepth = !xeCamera;
+            data.cameraFar = xeCamera ? std::numeric_limits<float>::infinity() : data.cameraNear + 1.0f;
         }
 
         fgOutput->SetCameraValues(data.cameraNear, data.cameraFar, data.cameraFOV, data.cameraAspectRatio, 0.0f);
@@ -480,6 +484,24 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
     uint32_t height = tag.extent ? tag.extent.height : (isVulkan ? tag.resource->height : desc.Height);
 
     const bool velocity = type == FG_ResourceType::Velocity;
+    const bool shiftedGuide = !isVulkan && state.activeFgOutput == FGOutput::XeFG &&
+                              state.activeFgInput == FGInput::DLSSG && (velocity || type == FG_ResourceType::Depth) &&
+                              (tag.extent.left || tag.extent.top);
+    if (shiftedGuide)
+    {
+        // Each guide has its own origin in its backing allocation. Check bounds
+        // by subtraction before touching the slot or handing the texture to XeFG.
+        if (!tag.extent || !width || !height || width > desc.Width || height > desc.Height ||
+            tag.extent.left > desc.Width - width ||
+            tag.extent.top > desc.Height - height || (!cmdBuffer && tag.lifecycle == sl::eOnlyValidNow))
+            return false;
+
+        // The legacy depth inversion copy is sized to the active area, with no
+        // space for this offset. Refuse that tag instead of indexing past the copy.
+        if (!velocity && !config->FGXeFGDepthInverted.value_or_default() &&
+            fgOutput->Version() < feature_version { 1, 2, 2 })
+            return false;
+    }
     const bool separate =
         guard && (config->FGXeFGHighResMV.value_or_default() || tag.type == sl::kBufferTypeHiResDepth);
     if (guard)
@@ -534,6 +556,11 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
         res.type = type.value();
         res.resource = d3dRes;
         res.cmdList = (ID3D12GraphicsCommandList*) cmdBuffer; // Critical for eOnlyValidNow
+        if (shiftedGuide)
+        {
+            res.left = tag.extent.left;
+            res.top = tag.extent.top;
+        }
         res.width = width;
         res.height = height;
         res.state = (D3D12_RESOURCE_STATES) tag.resource->state;

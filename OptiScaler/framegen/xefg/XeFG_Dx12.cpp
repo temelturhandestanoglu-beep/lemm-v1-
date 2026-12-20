@@ -12,6 +12,7 @@
 #include <magic_enum.hpp>
 
 #include <DirectXMath.h>
+#include <bit>
 
 using namespace DirectX;
 // LEMMY_HUD213_BEGIN
@@ -1442,25 +1443,37 @@ bool XeFG_Dx12::Dispatch()
         memcpy(constData.viewMatrix, view.r, sizeof(view));
     }
 
+    // Keep the frame slot intact if Dispatch retries this camera.
+    float nearZ = _cameraNear[fIndex];
+    float farZ = _cameraFar[fIndex];
     if (Config::Instance()->FGXeFGDepthInverted.value_or_default())
-        std::swap(_cameraNear[fIndex], _cameraFar[fIndex]);
+        std::swap(nearZ, farZ);
 
-    if (_infiniteDepth && _cameraFar[fIndex] > _cameraNear[fIndex])
-        _cameraFar[fIndex] = std::numeric_limits<float>::infinity();
-    else if (_infiniteDepth && _cameraNear[fIndex] > _cameraFar[fIndex])
-        _cameraNear[fIndex] = std::numeric_limits<float>::infinity();
-
-    // Cyberpunk seems to be sending LH so do the same
-    // it also sends some extra data in usually empty spots but no idea what that is
-    if (_cameraNear[fIndex] > 0.f && _cameraFar[fIndex] > 0.f &&
+    // Inspect positive IEEE-754 values as bits even under /fp:fast. At most one plane may be infinite.
+    constexpr uint32_t infinityBits = 0x7f800000u;
+    const auto n = std::bit_cast<uint32_t>(nearZ);
+    const auto f = std::bit_cast<uint32_t>(farZ);
+    if (n > 0 && n <= infinityBits && f > 0 && f <= infinityBits && (n < infinityBits || f < infinityBits) &&
         !XMScalarNearEqual(_cameraVFov[fIndex], 0.0f, 0.00001f) &&
         !XMScalarNearEqual(_cameraAspectRatio[fIndex], 0.0f, 0.00001f))
     {
-        if (XMScalarNearEqual(_cameraNear[fIndex], _cameraFar[fIndex], 0.00001f))
-            _cameraFar[fIndex]++;
+        XMMATRIX projectionMatrix;
+        if (n == infinityBits || f == infinityBits || (_infiniteDepth && n != f))
+        {
+            // DirectXMath supplies the same XY scale for any finite depth range. Substitute the exact
+            // LH limits of f/(f-n) and -n*f/(f-n) without evaluating infinity/infinity or infinity*0.
+            projectionMatrix = XMMatrixPerspectiveFovLH(_cameraVFov[fIndex], _cameraAspectRatio[fIndex], 1.f, 2.f);
+            const bool reversed = n > f;
+            projectionMatrix.r[2] = XMVectorSetZ(projectionMatrix.r[2], reversed ? 0.f : 1.f);
+            projectionMatrix.r[3] = XMVectorSetZ(projectionMatrix.r[3], reversed ? farZ : -nearZ);
+        }
+        else
+        {
+            if (XMScalarNearEqual(nearZ, farZ, 0.00001f))
+                farZ++;
 
-        auto projectionMatrix = XMMatrixPerspectiveFovLH(_cameraVFov[fIndex], _cameraAspectRatio[fIndex],
-                                                         _cameraNear[fIndex], _cameraFar[fIndex]);
+            projectionMatrix = XMMatrixPerspectiveFovLH(_cameraVFov[fIndex], _cameraAspectRatio[fIndex], nearZ, farZ);
+        }
         memcpy(constData.projectionMatrix, projectionMatrix.r, sizeof(projectionMatrix));
     }
     else

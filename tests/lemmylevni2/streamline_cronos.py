@@ -19,6 +19,7 @@ STUBS = r"""
 #include <mutex>
 #include <atomic>
 #include <optional>
+#include <compare>
 #include <unordered_map>
 #include <cstdio>
 #include "XeGuideFrame.h"
@@ -32,10 +33,11 @@ using UINT64 = uint64_t;
 enum class FG_ResourceType { Depth, Velocity, HudlessColor, UIColor };
 enum class FG_ResourceValidity { ValidNow, UntilPresent };
 enum class FGOutput { XeFG, Other };
-enum class FGInput { DLSSG };
+enum class FGInput { DLSSG, Upscaler };
+struct feature_version { UINT major,minor,patch; auto operator<=>(const feature_version&) const = default; };
 enum class GameQuirk { IgnoreValidUntilEvaluateForFG };
 struct D3D12_RESOURCE_DESC { UINT64 Width=1708; UINT Height=960; };
-struct ID3D12Resource { D3D12_RESOURCE_DESC GetDesc() const { return {}; } };
+struct ID3D12Resource { D3D12_RESOURCE_DESC desc{}; D3D12_RESOURCE_DESC GetDesc() const { return desc; } };
 using D3D12_RESOURCE_STATES = int;
 using ID3D12GraphicsCommandList = int;
 using VkImage = void*;
@@ -51,7 +53,7 @@ enum class EngineType { eCount };
 enum class DLSSGMode { eOff };
 struct Constants {};
 struct Resource { void *native, *view=nullptr; int nativeFormat=0, state=0; UINT width=1708, height=960; };
-struct Rect { UINT width=0, height=0; explicit operator bool() const { return width && height; } };
+struct Rect { UINT width=0, height=0, left=0, top=0; explicit operator bool() const { return width && height; } };
 struct ResourceTag { BufferType type; Resource* resource; Lifecycle lifecycle=eOnlyValidNow; Rect extent={}; };
 }
 struct Dx12Resource {
@@ -63,6 +65,7 @@ struct Dx12Resource {
     D3D12_RESOURCE_STATES state;
     FG_ResourceValidity validity;
     int frameIndex;
+    UINT left, top;
 };
 struct VkFGResource {
     FG_ResourceType type;
@@ -73,7 +76,7 @@ struct VkFGResource {
 struct Config {
     struct Ahead { UINT64 count=1; UINT64 value_or_default() const { return count; } } FGAllowedFrameAhead;
     struct Flag { bool value_or_default() const { return false; } };
-    Flag FGDepthValidNow, FGVelocityValidNow, FGHudlessValidNow, FGXeFGHighResMV, FGDrawUIOverFG;
+    Flag FGDepthValidNow, FGVelocityValidNow, FGHudlessValidNow, FGXeFGHighResMV, FGDrawUIOverFG, FGXeFGDepthInverted;
     static Config* Instance() { static Config c; return &c; }
     bool IsFGEnabled() const { return true; }
 };
@@ -86,6 +89,9 @@ struct IFGFeature {
     UINT64 _frameCount=0, _lastDispatchedFrame=0, _lastFGFrame=0;
     unsigned repeated=0, missing=0, submitted=0, dispatched=0;
     bool reject=false;
+    feature_version version{1,3,1};
+    feature_version Version() const { return version; }
+    Dx12Resource last{};
     bool IsActive() { return true; }
     bool IsPaused() { return false; }
     bool IsDispatched();
@@ -108,6 +114,7 @@ struct IFGFeature {
     bool SetResource(Dx12Resource* r) {
         ++submitted;
         if (reject) return false;
+        last=*r;
         int idx=r->frameIndex;
         assert(idx>=0 && idx<BUFFER_COUNT);
         unsigned bit=1u<<unsigned(r->type);
@@ -141,7 +148,7 @@ struct State {
     UINT dlssgLastFrame=0, fgLastFrame=0;
     struct Flags { bool operator[](GameQuirk) const { return false; } } gameQuirks;
     static State& Instance() { static State s; return s; }
-    IFGFeature* CurrentFG() { return currentFG; }
+    IFGFeature* CurrentFG() { return currentFG ? currentFG : currentVkFG; }
 };
 """
 MAIN = r"""
@@ -275,13 +282,19 @@ source = "\n".join([
     COUNTER[COUNTER.index("UINT64 IFGFeature::FrameCount"):COUNTER.index("UINT64 IFGFeature::TargetFrame")],
     extract("void Sl_Inputs::CheckForFrame(", "bool Sl_Inputs::setConstants("),
     CPP[CPP.index("static std::optional<FG_ResourceType> GetResourceType("):],
-    MAIN,
 ])
-with tempfile.TemporaryDirectory() as tmp:
-    target = Path(tmp) / "streamline_cronos"
-    args = [os.getenv("CXX", "g++"), "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror",
-            "-Wno-sign-compare", "-Wno-type-limits", "-I", str(BASE), "-x", "c++", "-", "-o", str(target)]
-    if os.getenv("SANITIZE") == "1":
-        args.extend(["-no-pie", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"])
-    subprocess.run(args, input=source.encode(), check=True)
-    subprocess.run([str(target)], check=True)
+
+
+def compile_test(program):
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "streamline_cronos"
+        args = [os.getenv("CXX", "g++"), "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror",
+                "-Wno-sign-compare", "-Wno-type-limits", "-I", str(BASE), "-x", "c++", "-", "-o", str(target)]
+        if os.getenv("SANITIZE") == "1":
+            args.extend(["-no-pie", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"])
+        subprocess.run(args, input=program.encode(), check=True)
+        subprocess.run([str(target)], check=True)
+
+
+if __name__ == "__main__":
+    compile_test(source + MAIN)

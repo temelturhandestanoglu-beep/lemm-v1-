@@ -11,7 +11,7 @@ uploads the draft.
 
 compare fails when:
 - a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer except for
-  the two reviewed 2.1.17 shaders. Set LEMMY_217_CI_ZIP to the original model-free CI package for that comparison.
+  the three reviewed 2.1.17 shaders. Set LEMMY_217_CI_ZIP to the original model-free CI package for that comparison.
 - a frame generation binary (OptiScaler/*fg*, *framegeneration*, *xell*) or any prebuilt OptiScaler/ dependency
   differs,
 - OptiScaler.ini differs other than the product version (2.1.17 also changes the clean continuity default
@@ -270,7 +270,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         upgrade_2117 = (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni')
         for n in changed:
             if upgrade_2117 and n in renodx217.PAIR:
-                continue  # check_build_2117 requires both changes and compares them to the Windows CI build.
+                continue  # check_build_2117 requires all three changes and compares them to the Windows CI build.
             if n.startswith('dlssnr-amd/'):
                 problems.append(f'dlssnr-amd changed: {n}')
             elif n in RUNTIME_FILES and _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1':
@@ -386,7 +386,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         lines += [
             f'- ZIP içinde {packed_count} dosya. {len(new_map)} kopya kurulum sırasında oluşturulur.',
             f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
-            (f'- `dlssnr-amd/` içindeki {len(dl)} dosyadan yalnızca iki hızlı geçiş gölgelendiricisi '
+            (f'- `dlssnr-amd/` içindeki {len(dl)} dosyadan yalnızca {len(renodx217.PAIR)} hızlı geçiş gölgelendiricisi '
              'Windows derlemesiyle karşılaştırılır. Diğer bütün dosyalar 2.1.16 ile eşleşmelidir.'
              if upgrade_2117 else
              f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '

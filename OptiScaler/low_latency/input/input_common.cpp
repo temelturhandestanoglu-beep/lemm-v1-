@@ -1101,6 +1101,7 @@ struct XeFGBatch
     uint64_t frame_id = 0;
     uint32_t frames = 0; // The multiplier until XeFG reports its own count after the game's present
     uint32_t presented = 0;
+    bool confirmedSingle = false; // Never infer a single output from a requested multiplier.
 };
 
 std::mutex xefg_batch_mutex;
@@ -1147,6 +1148,7 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
             return;
 
         uint64_t frame_id = 0;
+        std::optional<bool> interpolated;
 
         {
             std::scoped_lock lock(xefg_batch_mutex);
@@ -1163,12 +1165,16 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
             }
 
             frame_id = xefg_batch.frame_id;
+            // A confirmed fallback has no interpolation order to guess. A late report must
+            // never reclassify a later present or force a wait for the reporting thread.
+            if (!presented && xefg_batch.confirmedSingle && xefg_batch.presented == 0)
+                interpolated = false;
         }
 
         if (frame_id != 0)
         {
-            tech->set_async_marker(presentQueue, { frame_id, presented ? MarkerType::OUT_OF_BAND_PRESENT_END
-                                                                       : MarkerType::OUT_OF_BAND_PRESENT_START });
+            const auto marker = presented ? MarkerType::OUT_OF_BAND_PRESENT_END : MarkerType::OUT_OF_BAND_PRESENT_START;
+            tech->set_async_marker(presentQueue, { frame_id, marker, interpolated });
         }
 
         return;
@@ -1316,7 +1322,10 @@ void InputCommon::xefg_present_status(uint64_t frameIdBefore, uint32_t framesPre
     }
 
     if (batch != nullptr)
+    {
         batch->frames = framesPresented;
+        batch->confirmedSingle = framesPresented == 1 && !State::Instance().fgOnlyGenerated;
+    }
 }
 
 void InputCommon::apply_sleep_mode(LowLatencyTech* tech)

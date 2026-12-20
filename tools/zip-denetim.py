@@ -3,7 +3,7 @@
 Every entry's CRC (zipfile.testzip), entry names unique ignoring case, the inner SHA256SUMS.txt verified against
 every file, the SHA-256 of the two Mochizuki models and, given the previous full installer, that both models are
 byte-identical to its. Prints the entry count, the model hashes and the ZIP's own SHA-256 and size. Exit 1 on any
-problem. The 2.1.17 shader pair must match the model-free Windows build in LEMMY_217_CI_ZIP.
+problem. The three 2.1.17 fast shaders must match the model-free Windows build in LEMMY_217_CI_ZIP.
 
   python tools/zip-denetim.py NEW_TAM_ZIP [PREVIOUS_TAM_ZIP]
 """

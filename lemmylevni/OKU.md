@@ -32,6 +32,11 @@
 
 ## 2.1.17 değişiklikleri
 
+- **Hızlı 2 Geçiş** için varsayılan güç 2.00. Black Flag karşılaştırmasında kullanılan görüntü yolu korunuyor. Hareket bilgisi kesilince geçersiz geçmiş atılır. Bellek bütçesi elverirse ayrılmış dokular sonraki kullanım için kısa süre tutulabilir.
+- **Vulkan kaynakları** uygun karelerde aynı görüntü görünümlerini ve bağlama kümelerini yeniden kullanır. Deneysel disk önbelleği kapalıdır. Ekran süreleri çevrimdışı olarak kaynak depodaki araçlarla incelenebilir.
+- **XeFG** sonsuz görüş mesafesini normal ve ters derinlikte doğru hesaplar. D3D12 Streamline yolunda hareket ve derinlik dokularının kullanılan bölümü sol üst köşeden başlamadığında başlangıç konumu korunur.
+- **XeLL** eski bir beklemenin kaydını yeni karenin kaydı saymaz. **Anti-Lag 2** için XeFG tek kareye düştüğünü ilk sunumdan önce bildirirse bu kare gerçek olarak işaretlenir. Rapor beklenmez. Çoklu sunum sırası, FPS sınırı ve gecikme ayarları korunur.
+- **Test kapsamı** Bu değişiklikler otomatik testlerden geçirildi. RX 9070 XT üzerinde yeni sürümle oyun içi gecikme, FPS ve gölgelenme miktarı ölçülmedi. Frame Warp eklenmedi.
 - **NR süreklilik koruması** yeni kurulumlarda otomatik çalışır. Uygun DX12 oyunlarında ara sahne veya çözünürlük geçişi sırasında hazır ağ korunabilir. Önceden kaydedilmiş `MochizukiContinuity=false` ayarı güncellemede kapalı kalır. Açmak için aşağıdaki [NR sürekliliğinin kapsamı](#nr-sürekliliğinin-kapsamı) bölümüne bakın.
 - **VRAM yönetimi** sık tekrarlanan uyumlu biçim geçişlerinde bir yedek tampon seti tutabilir. GPU işi bitmişse ve yeterli bellek varsa tek yedeğin üst sınırı 200 MiB’den 256 MiB’ye çıkabilir. Bellek daralırsa önce kullanılmayan yedek bırakılır ve bütçe yeniden ölçülür.
 - **Arka planda hazırlık** desteklenen Windows sistemlerinde etkin görüntü korumalarının işlem hatlarını (PSO) ilk kullanımdan önce hazırlamayı dener. Zamanında bitmeyen işler için normal oluşturma yolu kullanılır. Wine ve Proton’da bu hazırlık atlanır. Oyunun kendi shader derleme süreci değişmez.

@@ -2,13 +2,15 @@
 
 #include "low_latency_tech.h"
 
+#include <atomic>
 #include <xell_d3d12.h>
 #include "low_latency/input/input_xell.h"
 #include <proxies/XeLL_Proxy.h>
 
 class XeLL : public LowLatencyTech
 {
-    bool sent_sleep_frame_ids[64] {};
+    // Async markers may outlive a slot. Encode the full XeLL uint32_t ID + 1, reserving zero for no sleep.
+    std::atomic<uint64_t> sent_sleep_frame_ids[64] {};
     uint64_t simulation_start_last_id {};
     uint64_t sleep_last_id {};
 

@@ -7,19 +7,23 @@
 
 void XeLL::xell_sleep(uint32_t frame_id)
 {
-    sent_sleep_frame_ids[frame_id % 64] = true;
+    uint64_t sent = 0;
 
     // Don't call XeLL when trying to disable XeLL with XeFG active, or when another output does the sleeping
     if (!markers_only && (!forced_mode || is_enabled()))
     {
         LOG_TRACE_LOWLATENCY("Sleeping with frame_id: {}", frame_id);
-        o_xellSleep(xell_context, frame_id);
+        if (o_xellSleep(xell_context, frame_id) == XELL_RESULT_SUCCESS)
+            sent = static_cast<uint64_t>(frame_id) + 1;
     }
+
+    sent_sleep_frame_ids[frame_id % 64].store(sent, std::memory_order_relaxed);
 }
 
 void XeLL::add_marker(uint32_t frame_id, xell_latency_marker_type_t marker)
 {
-    if (!markers_only && !sent_sleep_frame_ids[frame_id % 64])
+    if (!markers_only &&
+        sent_sleep_frame_ids[frame_id % 64].load(std::memory_order_relaxed) != static_cast<uint64_t>(frame_id) + 1)
     {
         LOG_DEBUG("Skipping reporting {} for XeLL because sleep wasn't sent for frame id: {}",
                   magic_enum::enum_name(marker), frame_id);
@@ -58,6 +62,8 @@ bool XeLL::init(IUnknown* pDevice)
 void XeLL::deinit()
 {
     o_xellDestroyContext(xell_context);
+    for (auto& slot : sent_sleep_frame_ids)
+        slot.store(0, std::memory_order_relaxed);
     LOG_INFO("XeLL deinitialized");
 }
 
