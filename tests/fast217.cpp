@@ -14,7 +14,7 @@ constexpr unsigned N = std::size(scenes) * Length;
 using Image = std::vector<uint8_t>;
 using Clip = std::vector<Image>;
 
-// Descriptors and views for both invocations stay alive until the host readback completes.
+// Descriptors and views for up to three invocations stay alive until the host readback completes.
 struct Surrogate
 {
     Gpu& gpu;
@@ -45,11 +45,11 @@ struct Surrogate
         dl.bindingCount = 2;
         dl.pBindings = bindings;
         VK_OK(vkCreateDescriptorSetLayout(dev, &dl, nullptr, &layout));
-        VkDescriptorPoolSize size {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 4};
+        VkDescriptorPoolSize size {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 6};
         VkDescriptorPoolCreateInfo dp { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
         dp.poolSizeCount = 1;
         dp.pPoolSizes = &size;
-        dp.maxSets = 2;
+        dp.maxSets = 3;
         VK_OK(vkCreateDescriptorPool(dev, &dp, nullptr, &pool));
         VkPipelineLayoutCreateInfo li { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
         li.setLayoutCount = 1;
@@ -126,7 +126,7 @@ struct Surrogate
 struct Mode
 {
     const char* name;
-    int method; // -2/-1: real legacy stack with two / one surrogate calls.
+    int method; // Negative numbers select that many real Legacy passes.
     unsigned preset = 2;
     bool vectors = true;
     bool intermittent = false;
@@ -136,6 +136,8 @@ struct Mode
     bool inverted = false;
     uint16_t badVector = 0;
     bool lines = false;
+    bool trail = false;
+    float strength = 2.f;
 
     bool hasDepth(unsigned i) const
     {
@@ -187,6 +189,17 @@ void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i, const Mode& mo
                 const uint8_t g=y<4 ? uint8_t(y) : x==24+t || y==24+t ? 232 : 79;
                 rgb={g,g,g,255};
             }
+            if (mode.trail)
+            {
+                // A matte wall behind moving panels. A newly visible wall texel
+                // has zero velocity even while the panel in front moves quickly.
+                constexpr uint8_t red[]={98,105,112,118,160,52};
+                const int start=7+8*std::min(t,8);
+                const bool panel=y>=10 && y<62 && x>=start && x<start+28;
+                rgb={panel ? red[s] : uint8_t(98),101,94,255};
+                if (panel && s==5) rgb={55,146,193,255};
+                v[0]=_Float16(panel && t>0 && t<=8 ? -8 : 0);
+            }
             std::memcpy(colour.mapped+y*colour.pitch+x*4,rgb.data(),4);
             std::memcpy(motion.mapped+y*motion.pitch+x*4,v,4);
             std::memcpy(depth.mapped+y*depth.pitch+x*4,&z,4);
@@ -233,11 +246,12 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
     init(colour,VK_FORMAT_R8G8B8A8_UNORM);
     auto& s=cfg.settings;
     s.passes_mode=mode.method>=0;
-    s.passes=mode.method==-1 ? 1 : 2;
+    s.passes=mode.method<0 ? unsigned(-mode.method) : 2u;
     s.fast_method=std::max(mode.method,0);
     s.fast_interleaved_passes=2;
     s.fast_interleaved_preset=mode.preset;
     s.fast_edit_strength=2.f;
+    s.fast_strength=mode.strength;
     for (float& target : s.fast_passes) target=2.f;
     Stage stage(gpu,cfg);
     if (warm)
@@ -281,7 +295,7 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
         Stage::Network network = [&](uint32_t pass, const auto& p,const auto& n,bool reset) {
             if (mode.method<0 || restart) require(pass==calls, "Unexpected pass order");
             if (il) require(reset==restart, "Unexpected Interleaved reset");
-            require(pass<2,"Unexpected slot");
+            require(pass<s.passes,"Unexpected slot");
             ++calls;
             net.record(p,n);
         };
@@ -299,7 +313,7 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
         const auto facts=stage.facts();
         const bool fb=mode.method==2 || mode.method==3;
         const bool spatial=mode.method==0 && mode.preset==2 && !valid;
-        require(calls==((mode.method==-2 || restart)?2u:1u),"Unexpected network count");
+        require(calls==(mode.method<0 ? s.passes : restart ? 2u : 1u),"Unexpected network count");
         require(facts.interleaved==il && bool(facts.il_missing)==(mode.method==0 && !valid) &&
                 facts.fast_fallback==((fb && !valid) || spatial), "Wrong Fast branch");
         require(stage.pass_path()==(il ? 2u : spatial ? 3u : 1u),"Wrong menu pass path");
@@ -453,6 +467,7 @@ Scores report(const Clip& ref,const Clip& clip, const char* mode)
     result.back()=allPixels;
     return result;
 }
+#include "cronos_fast.inl"
 } // namespace
 
 int main(int argc,char** argv)
@@ -466,6 +481,8 @@ try
     Gpu gpu;
     gpu.open(false);
     Surrogate net(gpu,argv[1]);
+    if (argc==4 && !std::strcmp(argv[3],"--cronos"))
+        return cronos(gpu,net,argv[2]);
     if (argc==6) acLock(gpu,net,argv[2],argv[5]);
     const auto ref=run(gpu,net,argv[2],{"legacy-2",-2});
     const auto one=run(gpu,net,argv[2],{"legacy-1",-1});

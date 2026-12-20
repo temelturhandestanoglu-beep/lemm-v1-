@@ -106,7 +106,7 @@ VkResult vkFreeDescriptorSets(VkDevice,VkDescriptorPool,uint32_t,const VkDescrip
 void vkCmdCopyImageToBuffer(VkCommandBuffer,VkImage,VkImageLayout,VkBuffer,uint32_t,const VkBufferImageCopy*){}
 }
 
-int main() {
+int main(int argc, char**) {
     nr::set_log_sink([](const char*){});
     nr::HostDevice host{};
     host.device=fresh<VkDevice>(); host.physical=fresh<VkPhysicalDevice>();
@@ -116,6 +116,8 @@ int main() {
     auto s=cfg.settings;
     s.passes_mode=1; s.fast_method=0; s.fast_interleaved_passes=s.fast_interleaved_preset=2;
     StageFrame sf;
+    const bool cronos = argc==2;
+    sf.after_upscale=argc==1;
     sf.colour.image=fresh<VkImage>(); sf.colour.width=cfg.width; sf.colour.height=cfg.height;
     sf.colour.usage=VK_IMAGE_USAGE_SAMPLED_BIT; sf.colour.format=cfg.frame_format; sf.output=sf.colour;
     sf.motion=sf.colour; sf.motion.image=fresh<VkImage>(); sf.motion.format=VK_FORMAT_R16G16_SFLOAT;
@@ -167,6 +169,8 @@ int main() {
                 assert(!(flags[1] & 0x80000000u));
                 assert(bool(flags[0]&512u)==used && bool(flags[6]&131072u)==used);
             }
+            for (unsigned step : {0u,1u,4u,6u})
+                assert(bool(flags[step] & 4096u)==(cronos && mv && calls==1));
             return calls;
         };
         sf.depth_gain_only=true;
@@ -257,3 +261,12 @@ with tempfile.TemporaryDirectory() as tmp:
     env = {k:v for k,v in os.environ.items() if not k.startswith(('NR_', 'LEMMY_'))}
     for settings in ({}, {'NR_IL_HIST':'0'}, {'NR_IL_VPREV':'1'}, {'NR_IL_VPREV':'2'}):
         subprocess.run(['./test'], cwd=work, check=True, env={**env, **settings})
+
+    # Same code under exact, case-folded and near-match executable names.
+    for name, match in [('Cronos-Win64-Shipping.exe', True), ('CRONOS-win64-SHIPPING.EXE', True),
+                        ('Other-Cronos-Win64-Shipping.exe', False), ('Cronos-Win64-Shipping.exe.bak', False)]:
+        os.link(work / 'test', work / name)
+        args = ['match'] if match else ['other', 'pre-sr']
+        subprocess.run(['./' + name, *args], cwd=work, check=True, env=env)
+        subprocess.run(['./' + name], cwd=work, check=True, env=env)
+    print('PASS Cronos executable match, pre-SR only, reset and missing-vector isolation')

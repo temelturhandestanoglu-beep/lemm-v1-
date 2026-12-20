@@ -55,8 +55,12 @@ glslangValidator -V --target-env vulkan1.3 -DALTERNATE_EDIT tests/fast217.comp -
 # Prevent research overrides from silently changing method, motion trust, depth or fill.
 for key in ${!NR_IL_@}; do unset "$key"; done
 export NR_RDX_DIRECT_READBACK=1
+# Use the real process-name dispatch in a separate process. The existing
+# reference locks below stay enabled on the ordinary executable.
+ln "$tmp/compare" "$tmp/Cronos-Win64-Shipping.exe"
 for kernel in net alternate; do
     echo "Surrogate $kernel"
+    "$tmp/Cronos-Win64-Shipping.exe" "$tmp/$kernel.spv" "$1" --cronos 2>&1 | tee -a "$tmp/log"
     extra=()
     if [[ -n "$frozen" ]]; then
         rgb="$tmp/$kernel.rgb"
