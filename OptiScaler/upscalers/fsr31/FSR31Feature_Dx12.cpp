@@ -538,25 +538,10 @@ void FSR31FeatureDx12::ConfigureUpscaler(const NVSDK_NGX_Parameter& inParams, ff
     LOG_DEBUG("Jitter Offset: {0}x{1}", upscalerDesc.jitterOffset.x, upscalerDesc.jitterOffset.y);
 
     // Sharpening
-    if (cfg.OverrideSharpness.value_or_default())
-        _sharpness = cfg.Sharpness.value_or_default();
-    else
-        _sharpness = GetSharpness(&inParams);
-
-    // If RCAS is enabled externally, disable FSR built-in sharpening to avoid double sharpening
-    if (cfg.RcasEnabled.value_or_default())
-    {
-        upscalerDesc.enableSharpening = false;
-        upscalerDesc.sharpness = 0.0f;
-    }
-    else
-    {
-        if (_sharpness > 1.0f)
-            _sharpness = 1.0f;
-
-        upscalerDesc.enableSharpening = _sharpness > 0.0f;
-        upscalerDesc.sharpness = _sharpness;
-    }
+    // Evaluate already applied the override and cleared the built-in pass when
+    // external RCAS owns sharpening, including motion-adaptive sharpening.
+    upscalerDesc.enableSharpening = _sharpness > 0.0f;
+    upscalerDesc.sharpness = _sharpness;
 
     // Force enable RCAS when in FSR4 debug view mode
     // it crashes when sharpening is disabled

@@ -18,10 +18,11 @@
 #include <dxgi1_6.h>
 
 #include "Hook_Utils.h"
+#include "DxgiSwapchainSizing.h"
 
 #pragma intrinsic(_ReturnAddress)
 
-bool _skipDx11Create = false;
+static thread_local bool _skipDx11Create = false;
 
 // DirectX
 using PFN_CreateSamplerState = rewrite_signature<decltype(&ID3D11Device::CreateSamplerState)>::type;
@@ -175,13 +176,14 @@ static HRESULT hkD3D11On12CreateDevice(IUnknown* pDevice, UINT Flags, const D3D_
                                          ppImmediateContext, pChosenFeatureLevel);
     }
 
-    if (result == S_OK && *ppDevice != nullptr && !rtss && State::Instance().currentD3D12Device == nullptr)
+    if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr && !rtss &&
+        State::Instance().currentD3D12Device == nullptr)
     {
         LOG_INFO("Device captured, D3D11Device: {0:X}", (UINT64) *ppDevice);
         HookToDeviceLocal(*ppDevice);
     }
 
-    if (result == S_OK && *ppDevice != nullptr)
+    if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr)
         State::Instance().d3d11Devices.push_back(*ppDevice);
 
     LOG_FUNC_RESULT(result);
@@ -277,7 +279,7 @@ static HRESULT hkD3D11CreateDevice(IDXGIAdapter* pAdapter, D3D_DRIVER_TYPE Drive
 
     _skipDx11Create = false;
 
-    if (result == S_OK && *ppDevice != nullptr && State::Instance().currentD3D12Device == nullptr)
+    if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr && State::Instance().currentD3D12Device == nullptr)
     {
         LOG_INFO("Device captured");
         HookToDeviceLocal(*ppDevice);
@@ -289,6 +291,17 @@ static HRESULT hkD3D11CreateDevice(IDXGIAdapter* pAdapter, D3D_DRIVER_TYPE Drive
         State::Instance().d3d11Devices.push_back(*ppDevice);
 
     return result;
+}
+
+// Same classification as the DXGI factory. Use the window for size only,
+// and keep the caller's original 0x0 auto-size contract for the runtime.
+static bool IsD3D11Helper(const DXGI_SWAP_CHAIN_DESC* desc, DXGI_SWAP_CHAIN_DESC& resolved)
+{
+    if (!desc)
+        return false;
+    resolved = *desc;
+    ResolveWindowSizedSwapchain(resolved);
+    return resolved.BufferDesc.Width < 100 || resolved.BufferDesc.Height < 100;
 }
 
 VALIDATE_HOOK(hkD3D11CreateDeviceAndSwapChain, PFN_D3D11_CREATE_DEVICE_AND_SWAP_CHAIN)
@@ -306,6 +319,20 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
         return o_D3D11CreateDeviceAndSwapChain(pAdapter, DriverType, Software, Flags, pFeatureLevels, FeatureLevels,
                                                SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel,
                                                ppImmediateContext);
+    }
+
+    DXGI_SWAP_CHAIN_DESC resolved {};
+    if (IsD3D11Helper(pSwapChainDesc, resolved))
+    {
+        // Overlay probes must not capture the main device or change feature level/VSync.
+        _skipDx11Create = true;
+        ScopedSkipParentWrapping skipParentWrapping {};
+        ScopedCreatingD3DDevice skipCreatingD3DDevice {};
+        auto result = o_D3D11CreateDeviceAndSwapChain(pAdapter, DriverType, Software, Flags, pFeatureLevels,
+                                                      FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice,
+                                                      pFeatureLevel, ppImmediateContext);
+        _skipDx11Create = false;
+        return result;
     }
 
     LOG_INFO("Caller: {}", Util::WhoIsTheCaller(_ReturnAddress()));
@@ -369,23 +396,6 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
         }
     }
 
-    if (pSwapChainDesc != nullptr && pSwapChainDesc->BufferDesc.Height == 2 && pSwapChainDesc->BufferDesc.Width == 2)
-    {
-        LOG_WARN("Overlay call!");
-
-        _skipDx11Create = true;
-        State::Instance().skipParentWrapping = true;
-
-        auto result = o_D3D11CreateDeviceAndSwapChain(pAdapter, DriverType, Software, Flags, pFeatureLevels,
-                                                      FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice,
-                                                      pFeatureLevel, ppImmediateContext);
-
-        State::Instance().skipParentWrapping = false;
-        _skipDx11Create = false;
-
-        return result;
-    }
-
     DXGI_SWAP_CHAIN_DESC localDesc {};
 
     // For vsync override
@@ -422,7 +432,7 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
     const bool wrappedInside = State::Instance().currentWrappedSwapchain != wrappedBefore &&
                                State::Instance().currentWrappedSwapchain != nullptr;
 
-    if (result == S_OK && *ppDevice != nullptr && State::Instance().currentD3D12Device == nullptr)
+    if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr && State::Instance().currentD3D12Device == nullptr)
     {
         LOG_INFO("Device captured");
         HookToDeviceLocal(*ppDevice);
@@ -442,8 +452,14 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
         if (!Util::CheckForRealObject(__FUNCTION__, *ppDevice, (IUnknown**) &realDevice))
             realDevice = *ppDevice;
 
-        State::Instance().screenWidth = static_cast<float>(pSwapChainDesc->BufferDesc.Width);
-        State::Instance().screenHeight = static_cast<float>(pSwapChainDesc->BufferDesc.Height);
+        if (!pSwapChainDesc->BufferDesc.Width && !pSwapChainDesc->BufferDesc.Height)
+        {
+            DXGI_SWAP_CHAIN_DESC actual {};
+            if (SUCCEEDED(realSC->GetDesc(&actual)) && actual.BufferDesc.Width && actual.BufferDesc.Height)
+                resolved = actual;
+        }
+        State::Instance().screenWidth = static_cast<float>(resolved.BufferDesc.Width);
+        State::Instance().screenHeight = static_cast<float>(resolved.BufferDesc.Height);
 
         LOG_DEBUG("Created new swapchain: {0:X}, hWnd: {1:X}", (UINT64) *ppSwapChain,
                   (UINT64) pSwapChainDesc->OutputWindow);

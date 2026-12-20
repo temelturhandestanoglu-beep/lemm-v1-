@@ -55,7 +55,7 @@ EXTRACTS = {
         '@DX_BIAS@': ('OptiScaler/inputs/FfxApi_Dx12.cpp', 'params->Set(NVSDK_NGX_Parameter_ExposureTexture, dispatchDesc->exposure.resource);',
                       '    params->Set(NVSDK_NGX_Parameter_Color, dispatchDesc->color.resource);'),
         '@DX_MASKS@': ('OptiScaler/inputs/FfxApi_Dx12.cpp', 'params->Set("FSR.viewSpaceToMetersFactor"',
-                       '    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDesc->sharpness);'),
+                       '    params->Set(NVSDK_NGX_Parameter_Sharpness,'),
         '@VK_MASKS@': ('OptiScaler/inputs/XeSS_Vulkan.cpp', '    if (pExecParams->exposureScaleTexture.image',
                        '    if (pExecParams->colorTexture.image'),
     },

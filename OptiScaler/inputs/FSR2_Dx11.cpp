@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "FsrSharpness.h"
 #include "FSR2_Dx11.h"
 
 #include "Util.h"
@@ -299,7 +300,7 @@ static FfxErrorCode ffxFsr2ContextDispatch_Dx11(FfxFsr2Context* context,
     params->Set("FSR.frameTimeDelta", dispatchDescription->frameTimeDelta);
     params->Set("FSR.transparencyAndComposition", dispatchDescription->transparencyAndComposition.resource);
     params->Set("FSR.reactive", dispatchDescription->reactive.resource);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*dispatchDescription));
 
     LOG_DEBUG("handle: {:X}, internalResolution: {}x{}", handle->Id, dispatchDescription->renderSize.width,
               dispatchDescription->renderSize.height);

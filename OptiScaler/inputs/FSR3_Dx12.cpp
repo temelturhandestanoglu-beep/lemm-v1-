@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "FsrSharpness.h"
 #include <menu/UpscaleWatch.h>
 #include "FSR3_Dx12.h"
 
@@ -356,7 +357,7 @@ static Fsr3::FfxErrorCode ffxFsr3ContextDispatch_Dx12(Fsr3::FfxFsr3UpscalerConte
     params->Set("FSR.transparencyAndComposition", pDispatchDescription->transparencyAndComposition.resource);
     params->Set("FSR.reactive", pDispatchDescription->reactive.resource);
     params->Set("FSR.viewSpaceToMetersFactor", pDispatchDescription->viewSpaceToMetersFactor);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, pDispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*pDispatchDescription));
 
     if (pDispatchDescription->color.resource != nullptr && pDispatchDescription->color.state > 0)
         Config::Instance()->ColorResourceBarrier.set_volatile_value(GetD3D12State(pDispatchDescription->color.state));
@@ -555,7 +556,7 @@ ffxFsr3ContextDispatch_Pattern_Dx12(Fsr3::FfxFsr3UpscalerContext* pContext,
     params->Set("FSR.transparencyAndComposition", pDispatchDescription->transparencyAndComposition.resource);
     params->Set("FSR.reactive", pDispatchDescription->reactive.resource);
     params->Set("FSR.viewSpaceToMetersFactor", pDispatchDescription->viewSpaceToMetersFactor);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, pDispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*pDispatchDescription));
 
     if (pDispatchDescription->color.resource != nullptr && pDispatchDescription->color.state > 0)
         Config::Instance()->ColorResourceBarrier.set_volatile_value(GetD3D12State(pDispatchDescription->color.state));

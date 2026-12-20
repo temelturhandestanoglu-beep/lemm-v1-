@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "FsrSharpness.h"
 #include <menu/UpscaleWatch.h>
 #include "FSR2_Dx12.h"
 #include "FSR2_Vk.h"
@@ -622,7 +623,7 @@ static Fsr212::FfxErrorCode ffxFsr2ContextDispatch_Dx12(Fsr212::FfxFsr2Context* 
     params->Set("FSR.frameTimeDelta", dispatchDescription->frameTimeDelta);
     params->Set("FSR.transparencyAndComposition", dispatchDescription->transparencyAndComposition.resource);
     params->Set("FSR.reactive", dispatchDescription->reactive.resource);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*dispatchDescription));
 
     LOG_DEBUG("handle: {:X}, internalResolution: {}x{}", handle->Id, dispatchDescription->renderSize.width,
               dispatchDescription->renderSize.height);
@@ -686,7 +687,7 @@ ffxFsr2ContextDispatch_Pattern_Dx12(Fsr212::FfxFsr2Context* context,
     params->Set("FSR.frameTimeDelta", dispatchDescription->frameTimeDelta);
     params->Set("FSR.transparencyAndComposition", dispatchDescription->transparencyAndComposition.resource);
     params->Set("FSR.reactive", dispatchDescription->reactive.resource);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*dispatchDescription));
 
     LOG_DEBUG("handle: {:X}, internalResolution: {}x{}", handle->Id, dispatchDescription->renderSize.width,
               dispatchDescription->renderSize.height);
@@ -753,7 +754,7 @@ static Fsr212::FfxErrorCode ffxFsr20ContextDispatch_Dx12(Fsr212::FfxFsr2Context*
     params->Set("FSR.frameTimeDelta", dispatchDescription->frameTimeDelta);
     params->Set("FSR.transparencyAndComposition", dispatchDescription->transparencyAndComposition.resource);
     params->Set("FSR.reactive", dispatchDescription->reactive.resource);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*dispatchDescription));
 
     LOG_DEBUG("handle: {:X}, internalResolution: {}x{}", handle->Id, dispatchDescription->renderSize.width,
               dispatchDescription->renderSize.height);
@@ -821,7 +822,7 @@ static Fsr212::FfxErrorCode ffxFsr20ContextDispatch_Pattern_Dx12(Fsr212::FfxFsr2
     params->Set("FSR.frameTimeDelta", dispatchDescription->frameTimeDelta);
     params->Set("FSR.transparencyAndComposition", dispatchDescription->transparencyAndComposition.resource);
     params->Set("FSR.reactive", dispatchDescription->reactive.resource);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*dispatchDescription));
 
     LOG_DEBUG("handle: {:X}, internalResolution: {}x{}", handle->Id, dispatchDescription->renderSize.width,
               dispatchDescription->renderSize.height);
@@ -888,7 +889,7 @@ static Fsr212::FfxErrorCode ffxFsr2TinyContextDispatch_Dx12(Fsr212::FfxFsr2Conte
     params->Set("FSR.frameTimeDelta", dispatchDescription->frameTimeDelta);
     params->Set("FSR.transparencyAndComposition", dispatchDescription->transparencyAndComposition.resource);
     params->Set("FSR.reactive", dispatchDescription->reactive.resource);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*dispatchDescription));
 
     LOG_DEBUG("handle: {:X}, internalResolution: {}x{}", handle->Id, dispatchDescription->renderSize.width,
               dispatchDescription->renderSize.height);

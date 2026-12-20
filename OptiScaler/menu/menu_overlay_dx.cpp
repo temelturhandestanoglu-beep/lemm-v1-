@@ -9,6 +9,8 @@
 #include <Logger.h>
 #include <Config.h>
 #include <hooks/FG_Hooks.h>
+#include <hooks/Fence22.h>
+#include <cstring>
 #include <proxies/XeFGPacing.h>
 #include <misc/Screenshot.h>
 
@@ -237,7 +239,7 @@ static void CreateRenderTargetDx12(ID3D12Device* device, IDXGISwapChain* pSwapCh
     LOG_INFO("done!");
 }
 
-static void CleanupRenderTargetDx12(bool clearQueue)
+static void CleanupRenderTargetDx12(bool clearQueue, bool menuIdle = false)
 {
     if (!_isInited || !_dx12Device || State::Instance().isShuttingDown)
         return;
@@ -252,7 +254,7 @@ static void CleanupRenderTargetDx12(bool clearQueue)
     if (clearQueue)
     {
         // With final-image NR the menu draws on XeFG's queue from XeFG's present thread: its last list may still run.
-        if (AmdPresentExperimental::IsTarget() && currentSCCommandQueue != nullptr && g_pd3dDeviceParam != nullptr)
+        if (!menuIdle && AmdPresentExperimental::IsTarget() && currentSCCommandQueue && g_pd3dDeviceParam)
         {
             ID3D12Fence* fence = nullptr;
             HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -674,16 +676,12 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
                 // Previous command list recorded with this allocator might still be executing
                 const UINT64 waitValue = g_allocatorFenceValues[g_menuSlot];
-                if (g_menuFence != nullptr && g_menuFence->GetCompletedValue() < waitValue)
+                if (waitValue)
                 {
-                    DWORD waitResult = WAIT_FAILED;
-
-                    if (g_menuFence->SetEventOnCompletion(waitValue, g_menuFenceEvent) == S_OK)
-                        waitResult = WaitForSingleObject(g_menuFenceEvent, 2000);
-
-                    if (waitResult != WAIT_OBJECT_0)
+                    const auto status = Fence22::Wait(g_menuFence, g_menuFenceEvent, waitValue, GetTickCount64() + 2000);
+                    if (FAILED(status))
                     {
-                        LOG_ERROR("Menu fence wait failed: {:X}", waitResult);
+                        LOG_ERROR("Menu fence wait failed: {:X}", (UINT) status);
                         pSwapChain->Release();
                         return;
                     }
@@ -752,9 +750,10 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                 {
                     result = ((ID3D12CommandQueue*) currentSCCommandQueue)->Signal(g_menuFence, ++g_menuFenceValue);
 
-                    if (result == S_OK)
-                        g_allocatorFenceValues[g_menuSlot] = g_menuFenceValue;
-                    else
+                    // The list was submitted even if Signal failed. Keep its target
+                    // pending until a later signal on this queue proves completion.
+                    g_allocatorFenceValues[g_menuSlot] = g_menuFenceValue;
+                    if (FAILED(result))
                         LOG_ERROR("Menu fence Signal: {:X}", (unsigned long) result);
                 }
 
@@ -791,9 +790,7 @@ void MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
         fg->Deactivate();
     }
 
-    std::unique_lock lock(_overlayMutex, std::defer_lock);
-    if (AmdPresentExperimental::IsTarget())
-        lock.lock();
+    std::lock_guard lock(_overlayMutex);
     if (_dx11Device)
         CleanupRenderTargetDx11(false);
     else
@@ -801,6 +798,25 @@ void MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
 }
 
 void MenuOverlayDx::HoldForResize(bool hold) { _heldForResize = hold; }
+
+// The game and a tool window can alternate presents. Keep one ImGui renderer
+// until its window goes away, but always prefer a live FG output window.
+static bool OtherMenuWindow(HWND window, bool isUWP)
+{
+    if (isUWP)
+        return false;
+    if (!window || FGHooks::IsSecondWindow(window))
+        return true;
+
+    const HWND owner = MenuOverlayBase::Handle();
+    if (!owner || owner == window || !MenuOverlayBase::IsInited())
+        return false;
+    if (!IsWindow(window))
+        return true;
+    if (FGHooks::IsSecondWindow(owner))
+        return false;
+    return IsWindow(owner) && (IsWindowVisible(owner) || !IsWindowVisible(window));
+}
 
 void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags,
                             const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP)
@@ -913,12 +929,44 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     if (State::Instance().menuOverlayIsVulkan)
         return;
 
+    // Only the overlay is single-owner. NR, capture and other per-present work above
+    // still run for a side window. Do not stall its game thread on another draw.
+    if (!pDevice || !pSwapChain || (Flags & DXGI_PRESENT_TEST) || State::Instance().isShuttingDown)
+        return;
+
     std::unique_lock lock(_overlayMutex, std::defer_lock);
     if (AmdPresentExperimental::IsTarget())
-    {
         lock.lock();
-        if (_heldForResize)
+    else if (!lock.try_lock())
+        return;
+    if (_heldForResize || OtherMenuWindow(hWnd, isUWP))
+        return;
+
+    if (MenuOverlayBase::Handle() != hWnd)
+    {
+        // Release the old backend while its own queue and ImGui context are still
+        // selected. If its last draw is in flight, try again on the next present.
+        if (_dx12Device && g_menuFence && g_menuFence->GetCompletedValue() < g_menuFenceValue)
             return;
+
+        LOG_DEBUG("Handle changed {:X} -> {:X}", (size_t) MenuOverlayBase::Handle(), (size_t) hWnd);
+        if (_dx11Device)
+            CleanupRenderTargetDx11(true);
+        else if (_dx12Device)
+            CleanupRenderTargetDx12(true, true);
+
+        if (MenuOverlayBase::IsInited())
+        {
+            // A prior DX11 resize may already have released its render target.
+            const auto& io = ImGui::GetIO();
+            if (io.BackendRendererUserData && io.BackendRendererName &&
+                std::strcmp(io.BackendRendererName, "imgui_impl_dx11") == 0)
+                ImGui_ImplDX11_Shutdown(false);
+            MenuOverlayBase::Shutdown();
+        }
+
+        MenuOverlayBase::Init(hWnd, isUWP);
+        _isInited = false;
     }
 
     LOG_DEBUG("");
@@ -950,19 +998,6 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
             _dx12Device = true;
         }
-    }
-
-    // Process window handle changed, update base
-    if (MenuOverlayBase::Handle() != hWnd)
-    {
-        LOG_DEBUG("Handle changed {:X} -> {:X}", (size_t) MenuOverlayBase::Handle(), (size_t) hWnd);
-
-        if (MenuOverlayBase::IsInited())
-            MenuOverlayBase::Shutdown();
-
-        MenuOverlayBase::Init(hWnd, isUWP);
-
-        _isInited = false;
     }
 
     // Init

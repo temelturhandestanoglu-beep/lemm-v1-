@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "FsrSharpness.h"
 #include "FSR2_Vk.h"
 
 #include <unordered_set>
@@ -583,7 +584,7 @@ static FfxErrorCode ContextDispatch_Vk(PFN_ffxFsr2ContextDispatch original, FfxF
     params->Set("FSR.cameraFar", dispatchDescription->cameraFar);
     params->Set("FSR.cameraFovAngleVertical", dispatchDescription->cameraFovAngleVertical);
     params->Set("FSR.frameTimeDelta", dispatchDescription->frameTimeDelta);
-    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDescription->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*dispatchDescription));
 
     LOG_DEBUG("handle: {:X}, internalResolution: {}x{}", handle->Id, dispatchDescription->renderSize.width,
               dispatchDescription->renderSize.height);

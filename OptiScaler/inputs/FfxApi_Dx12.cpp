@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "FsrSharpness.h"
 #include <menu/UpscaleWatch.h>
 #include "FfxApi_Dx12.h"
 
@@ -767,7 +768,7 @@ ffxReturnCode_t ffxDispatch_Dx12(ffxContext* context, ffxDispatchDescHeader* des
     params->Set("FSR.transparencyAndComposition", mask(dispatchDesc->transparencyAndComposition));
     params->Set("FSR.reactive", reactive);
 
-    params->Set(NVSDK_NGX_Parameter_Sharpness, dispatchDesc->sharpness);
+    params->Set(NVSDK_NGX_Parameter_Sharpness, FsrInput::Sharpness(*dispatchDesc));
     params->Set("FSR.upscaleSize.width", dispatchDesc->upscaleSize.width);
     params->Set("FSR.upscaleSize.height", dispatchDesc->upscaleSize.height);
 

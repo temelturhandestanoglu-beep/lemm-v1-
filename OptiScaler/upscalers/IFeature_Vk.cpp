@@ -498,6 +498,15 @@ bool IFeature_Vk::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InP
     }
 
     _actualSharpness = _sharpness;
+
+    // Two FSR stages read the same NGX table and manual override. Leave both
+    // intact for the final stage and skip sharpening the render-sized image.
+    if (useUpscalerEnlarger && IsFsr(upscaler) && IsFsr(Enlarger->GetUpscalerType()))
+    {
+        _sharpness = 0.0f;
+        useRcas = false;
+    }
+
     if (useRcas)
     {
         pipeline.push_back(

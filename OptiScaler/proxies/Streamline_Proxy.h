@@ -9,6 +9,10 @@
 #include <proxies/KernelBase_Proxy.h>
 #include <hooks/Streamline_Hooks.h>
 
+#include <atomic>
+#include <chrono>
+#include <mutex>
+
 #include <sl.h>
 #include <sl_pcl.h>
 #include <sl_dlss_g.h>
@@ -21,6 +25,31 @@
 
 class StreamlineProxy
 {
+    // Loading a plugin can re-enter a device hook. A callback on this thread must not
+    // start a second copy, and a loader worker must not wait forever on its caller.
+    class HostedStart
+    {
+        std::unique_lock<std::recursive_timed_mutex> lock;
+        bool* entered = nullptr;
+
+      public:
+        HostedStart(std::recursive_timed_mutex& mutex, bool& busy) : lock(mutex, std::chrono::seconds(2))
+        {
+            if (lock && !busy)
+            {
+                busy = true;
+                entered = &busy;
+            }
+        }
+
+        explicit operator bool() const { return entered != nullptr; }
+        ~HostedStart()
+        {
+            if (entered)
+                *entered = false;
+        }
+    };
+
   public:
     // Interposer
     typedef decltype(&slInit) PFN_slInit;
@@ -66,13 +95,30 @@ class StreamlineProxy
     typedef decltype(&slPCLSetMarker) PFN_slPCLSetMarker;
     typedef decltype(&slPCLSetOptions) PFN_slPCLSetOptions;
 
-    static HMODULE Module() { return _dll; }
+    static HMODULE Module() { return _publishedDll.load(); }
 
     static bool LoadStreamline()
     {
-        if (_dll != nullptr)
+        if (Module())
             return true;
 
+        HostedStart start(_startupMutex, _starting);
+        if (!start)
+            return false;
+        if (Module())
+            return true;
+
+        // Publish after all exports have been resolved. A present but incompatible
+        // interposer must not turn into success on a later LoadStreamline call.
+        if (_dll != nullptr || !LoadHostedModule())
+            return false;
+        _publishedDll = _dll;
+        return true;
+    }
+
+  private:
+    static bool LoadHostedModule()
+    {
         auto owner = State::GetOwner();
         if (State::Instance().activeFgOutput == FGOutput::DLSSG)
         {
@@ -173,11 +219,12 @@ class StreamlineProxy
             }
         }
 
-        bool result = _slInit != nullptr;
+        bool result = _slInit != nullptr && _slIsFeatureSupported != nullptr && _slGetFeatureFunction != nullptr;
         LOG_INFO("Result: {}", result);
         return result;
     }
 
+  public:
     static HMODULE HookStreamlineDLSSG()
     {
         spdlog::info("");
@@ -356,12 +403,11 @@ class StreamlineProxy
         return _slReflexSetOptions(options) == sl::Result::eOk;
     }
 
-    // The part shared by D3D12 and Vulkan, before setting the device
+  private:
+    // The part shared by D3D12 and Vulkan. The caller already loaded the module
+    // and holds the hosted start guard through the device bind.
     static bool InitStreamline(sl::RenderAPI renderApi)
     {
-        if (!StreamlineProxy::LoadStreamline())
-            return false;
-
         sl::Preferences pref;
 
 #if _DEBUG
@@ -431,6 +477,12 @@ class StreamlineProxy
         _isInitializing = true;
         auto initResult = StreamlineProxy::Init()(pref, sl::kSDKVersion);
         _isInitializing = false;
+        if (initResult != sl::Result::eOk)
+        {
+            State::EnableChecks(owner);
+            LOG_ERROR("Streamline initialization failed: {}", (int) initResult);
+            return false;
+        }
 
         sl::AdapterInfo adapterInfo {};
         if (StreamlineProxy::IsFeatureSupported()(sl::kFeatureDLSS_G, adapterInfo) != sl::Result::eOk)
@@ -455,25 +507,32 @@ class StreamlineProxy
 
         State::EnableChecks(owner);
 
-        return initResult == sl::Result::eOk;
+        return true;
     }
 
+  public:
     static bool InitWithD3D12(ID3D12Device* device)
     {
         if (_isD3D12Inited)
             return true;
+        if (!LoadStreamline() || !_slSetD3DDevice)
+            return false;
 
-        // A Vulkan game's D3D12 devices, like the ones for interop, don't get it back
-        if (_isVulkanRequested)
+        HostedStart start(_startupMutex, _starting);
+        if (!start)
+            return false;
+        if (_isD3D12Inited)
+            return true;
+        if (_isVulkanRequested || _isD3D11Requested)
+            return false;
+
+        // A device bind can fail after slInit succeeded. Retry the bind only.
+        if (!_isD3D12Requested)
         {
-            LOG_ERROR("Streamline is already initialized for Vulkan");
-            return false;
+            if (!InitStreamline(sl::RenderAPI::eD3D12))
+                return false;
+            _isD3D12Requested = true;
         }
-
-        _isD3D12Requested = true;
-
-        if (!InitStreamline(sl::RenderAPI::eD3D12))
-            return false;
 
         // slSetD3DDevice moved to hkD3D12CreateDevice
         if (State::Instance().gameQuirks & GameQuirk::CreateSLOnThe2ndDevice)
@@ -487,15 +546,13 @@ class StreamlineProxy
     // Streamline adds its queues, extensions and features to the device, so this goes before vkCreateDevice
     static bool InitWithVulkan()
     {
+        if (!LoadStreamline())
+            return false;
+        HostedStart start(_startupMutex, _starting);
+        if (!start || _isD3D12Requested || _isD3D11Requested)
+            return false;
         if (_isVulkanRequested)
             return true;
-
-        // Streamline can only be initialized once per process, reinitializing crashes in its plugins
-        if (_isD3D12Requested)
-        {
-            LOG_ERROR("Streamline is already initialized for D3D12");
-            return false;
-        }
 
         _isVulkanRequested = InitStreamline(sl::RenderAPI::eVulkan);
         return _isVulkanRequested;
@@ -503,6 +560,9 @@ class StreamlineProxy
 
     static bool SetVulkanInfo(const sl::VulkanInfo& info)
     {
+        HostedStart start(_startupMutex, _starting);
+        if (!start)
+            return false;
         if (_isVulkanInited)
             return true;
 
@@ -521,8 +581,13 @@ class StreamlineProxy
         if (_isD3D11Inited)
             return true;
 
-        if (!StreamlineProxy::LoadStreamline())
+        if (!LoadStreamline() || !_slSetD3DDevice)
             return false;
+        HostedStart start(_startupMutex, _starting);
+        if (!start || _isD3D12Requested || _isVulkanRequested)
+            return false;
+        if (_isD3D11Inited)
+            return true;
 
         sl::Preferences pref;
 
@@ -543,15 +608,15 @@ class StreamlineProxy
         pref.flags |= sl::PreferenceFlags::eUseManualHooking;
         pref.flags |= sl::PreferenceFlags::eUseFrameBasedResourceTagging;
 
-        auto initResult = StreamlineProxy::Init()(pref, sl::kSDKVersion);
-
-        if (initResult == sl::Result::eOk)
+        if (!_isD3D11Requested)
         {
+            if (StreamlineProxy::Init()(pref, sl::kSDKVersion) != sl::Result::eOk)
+                return false;
+            _isD3D11Requested = true;
             StreamlineProxy::HookStreamlineDLSSG();
-            StreamlineProxy::SetD3DDevice()(device);
-            _isD3D11Inited = true;
         }
 
+        _isD3D11Inited = StreamlineProxy::SetD3DDevice()(device) == sl::Result::eOk;
         return _isD3D11Inited;
     }
 
@@ -602,13 +667,16 @@ class StreamlineProxy
   private:
     inline static HMODULE _dll = nullptr;
     inline static feature_version _slVersion {};
-    inline static bool _isInited = false;
-    inline static bool _isD3D11Inited = false;
-    inline static bool _isD3D12Inited = false;
+    inline static std::atomic<HMODULE> _publishedDll = nullptr;
+    inline static std::recursive_timed_mutex _startupMutex;
+    inline static bool _starting = false;
+    inline static bool _isD3D11Requested = false;
+    inline static std::atomic<bool> _isD3D11Inited = false;
+    inline static std::atomic<bool> _isD3D12Inited = false;
     inline static bool _isD3D12Requested = false;
     inline static bool _isVulkanInited = false;
     inline static bool _isVulkanRequested = false;
-    inline static bool _isInitializing = false;
+    inline static std::atomic<bool> _isInitializing = false;
 
     // Interposer
     inline static PFN_slInit _slInit = nullptr;
