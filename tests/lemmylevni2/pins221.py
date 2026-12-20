@@ -35,10 +35,32 @@ added = {
     'OptiScaler/dlssnr/amd/F5Warm222.h': '6a576daa5031d2f4da15dd760e380d5a255fa224',
     'OptiScaler/dlssnr/AmdMfgStats222.h': 'e5c86ea290b77851decec7ce3df22ed00be55d21',
 }
+# Keep the original shader tree lock, including on a depth-one checkout.
+cronos = {
+    'third_party/mochizuki/windows/shaders/renodx-fast/il.comp': (
+        'c2cc0ce49adaa8fb4c81e2594998f33253231bbd', '4416c543f5c161d8eb098921e333a5fb80bd371b', (
+            (291, 293, b''),
+            (315, 322, b''),
+            (391, 395, b''),
+            (552, 568, b''),
+            (578, 580, b'            const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);\n'),
+            (656, 664, b''),
+            (776, 777, b'        float repair = 0.0;\n'),
+            (786, 796, b''),
+            (812, 813, b'        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);\n'),
+        )),
+    'third_party/mochizuki/windows/src/core/nr_renodx.cpp': (
+        '1bc06fe58cd27b1e33898b0048a5de2188dd6541', 'e66e2c6c62ada982323a6c47c56a46b96aafafd6', (
+            (11, 14, b''),
+            (42, 60, b''),
+            (2596, 2599, b''),
+            (2632, 2633, b''),
+        )),
+}
 with tempfile.TemporaryDirectory() as tmp:
     env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / 'index'))
     git('read-tree', 'HEAD', env=env)
-    for path, change in review['REVIEW222'].items():
+    for path, change in {**review['REVIEW222'], **cronos}.items():
         if not git('ls-tree', 'HEAD', '--', path).startswith(b'100644 blob '):
             raise RuntimeError('Unexpected source mode: ' + path)
         data = review['undo'](path, git('show', 'HEAD:' + path), change)
@@ -55,5 +77,5 @@ for name, expected in pins.items():
     actual = git('rev-parse', restored + ':' + name).decode().strip()
     if actual != expected:
         raise RuntimeError('2.2 source changed: ' + name)
-subprocess.run(['git', 'diff', '--exit-code', 'HEAD', '--', 'OptiScaler', *pins, *review['REVIEW222']], check=True)
+subprocess.run(['git', 'diff', '--exit-code', 'HEAD', '--', 'OptiScaler', *pins, *cronos, *review['REVIEW222']], check=True)
 print('PASS 2.2.2 vs 2.2.1 OptiScaler tree and', len(pins), 'original 2.2 source references')

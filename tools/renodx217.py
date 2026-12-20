@@ -9,8 +9,8 @@ import zipfile
 
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
-    # c12944ec, unchanged at eb486681. Both il variants and st_apply include pair_boost.
-    'renodx-fast/il.comp': '1b3ac9337af5d10ae84fd9a3baab11371da411b0a71aaa58d4d4d5f6676605a0',
+    # Both Cronos IL variants and the unchanged st_apply include pair_boost.
+    'renodx-fast/il.comp': 'b30a3062a88e7fe298df03d4e4efa4e5c00cc3772ca52af4bebffd34880def93',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '121fe0e412b48f6dc3ec5b034e7d7c45452f8119578bcdc67856b07cbba01f24',
     'renodx-fast/st_math.glsl': '89ca6b890a068984188de8fdf6f42c9ab35d07f711b272f6286d5193c942c146',
@@ -23,6 +23,20 @@ PAIR = {
     'dlssnr-amd/shaders/renodx/renodx_il.spv': (),
     'dlssnr-amd/shaders/renodx/renodx_il_ga.spv': ('-DNR_STYLE_GRADE_CLOSED',),
 }
+# The Cronos candidate builds on 2.2.2, using its CI upgrade from 2.2.1.
+# The spatial fallback must still match the previous installer byte for byte.
+CRONOS_IL = frozenset({
+    'dlssnr-amd/shaders/renodx/renodx_il.spv',
+    'dlssnr-amd/shaders/renodx/renodx_il_ga.spv',
+})
+
+
+def required_changes(version):
+    if version == '2.1.17':
+        return PAIR.keys()
+    if version == '2.2.2':
+        return CRONOS_IL
+    return ()
 
 
 def check_sources():

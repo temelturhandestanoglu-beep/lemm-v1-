@@ -289,6 +289,8 @@ float history_lead_at(vec2 p) {
 #ifndef FILLED_CONFIDENCE
 #define FILLED_CONFIDENCE 1
 #endif
+// Reserved by the two-slot pre-SR host for Cronos, never set on a reset.
+const uint kCronosPair = 4096u;
 const uint kRs=4u;
 const float kShownKeep = 0.75, kShownMax = 0.02, kShownV0 = 0.03, kShownV1 = 0.08, kShownA0 = 0.25, kShownA1 = 0.75;
 // Only the local part of what was held back is carried on: last frame's correction minus its mean over a wide area
@@ -311,6 +313,13 @@ void stable_reduce(uvec2 px,bool live) {
         vec3 input_rgb=(pc.flags&268435456u)!=0u?imageLoad(Base,ip).rgb:imageLoad(Proxy,ip).rgb;
         vec3 fresh=imageLoad(Answer,ip).rgb-input_rgb;
         float weight=1;
+        // Filled slots are not measurements. A jump on a newly uncovered
+        // surface must not persist as an 8x8 display correction.
+        if ((pc.flags & kCronosPair) != 0u) {
+            weight = imageLoad(Trust,ip).r;
+            // Do not let the edge of a corrected region seed a new block ghost.
+            weight *= 1.0 - smoothstep(.003, .014, length(old.rgb - fresh));
+        }
 #if !FILLED_CONFIDENCE
         weight=imageLoad(Trust,ip).r;
 #endif
@@ -380,6 +389,10 @@ void stable_reduce(uvec2 px,bool live) {
                     mean_trust+=texelFetch(DP3,clamp(ivec2(bo/8u)+ivec2(tx,ty),ivec2(0),g8-1),0).g;
                 ts=smoothstep(.3,.7,mean_trust/9);
 #endif
+                // Discard the previous block correction when most samples
+                // belong to a different surface, including partial edge blocks.
+                if ((pc.flags & kCronosPair) != 0u)
+                    ts *= smoothstep(kShownA0, kShownA1, qa.a / max(ta.y, 1.0));
                 const float wg = 1.0 - smoothstep(kShownV0, kShownV1, length(mv) / float(pc.size.y));
                 vec3 cn = kShownKeep * wg * (ts * cp + j);
                 // The age starts over where last frame something NEARER stood at the place the scene's own vector points
@@ -537,6 +550,22 @@ void body(uvec2 px) {
         // neighbours' (the room around a hole, not what was in front of it); then the slot's input as in mode 0
         const float trust = imageLoad(Trust, ip).r;
         if (trust >= 1.0) return;   // (all used: mode 0's input and increments stand)
+        // Check one workgroup away on each axis for a matching surface
+        // beyond the moving edge. No match keeps the original pyramid fill.
+        // These lanes returned above and cannot be writing the donor slots.
+        ivec2 donor = ip;
+        float best = .014;
+        if ((pc.flags & kCronosPair) != 0u) {
+            vec3 centre = imageLoad(Proxy, ip).rgb;
+            for (int k=0; k<4; ++k) {
+                int d = (k & 1) == 0 ? -16 : 16;
+                ivec2 c = clamp(ip + (k < 2 ? ivec2(d,0) : ivec2(0,d)), ivec2(0), ivec2(pc.size)-1);
+                if (!(imageLoad(Trust,c).r >= 1.0)) continue;
+                vec3 err = abs(imageLoad(Proxy,c).rgb - centre);
+                float diff = max(err.r,max(err.g,err.b));
+                if (diff < best) { best=diff; donor=c; }
+            }
+        }
         const bool bil = (pc.flags & 67108864u) != 0u;
         vec4 wl[6];
         if (bil) {
@@ -547,7 +576,8 @@ void body(uvec2 px) {
         vec3 z = keep ? imageLoad(Proxy, ip).rgb : imageLoad(Base, ip).rgb;
         for (uint i = 0u; i < pc.n; ++i) {
             const vec4 old=ld4(i,ip);
-            const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);
+            vec3 fill = donor != ip ? ld(i,donor) : pull(i,vec2(px)+0.5,bil,wl);
+            const vec3 v=mix(fill,old.rgb,trust);
             st_meta(i,ip,v,old.a);
             if (i < pc.slot) z = post(i, z, z + v);
         }
@@ -624,6 +654,14 @@ void body(uvec2 px) {
                 float edge = dot(hi - lo, lw);
                 float bad = max(smoothstep(.025, .10, min(es, em)),
                                 smoothstep(.04, .15, colour - .18 * edge));
+                if ((pc.flags & kCronosPair) != 0u) {
+                    // A revealed wall often has a zero motion vector. Reject
+                    // low-contrast changes only if neither projection fits.
+                    vec3 here = abs(b.rgb - texelFetch(BasePrev, ip, 0).rgb);
+                    vec3 moved = abs(b.rgb - pq);
+                    float miss = min(max(here.r, max(here.g, here.b)), max(moved.r, max(moved.g, moved.b)));
+                    bad = max(bad, smoothstep(.012, .030, miss - .02 * edge));
+                }
                 trust = min(trust, 1.0 - bad);
             }
             if (stay > 0.0) inside = true;
@@ -736,7 +774,7 @@ void body(uvec2 px) {
             trust = min(trust, 1.0 - smoothstep(pc.k0, pc.k1, r) * smoothstep(0.006, 0.02, dl));
         }
         // On a reset every slot is freshly evaluated. No history or Trust access on that path.
-        float repair = 0.0;
+        float repair = 0.0, stable_support = 1.0;
         if (pc.n == 2u && (pc.flags & 65536u) != 0u) {
             float support = clamp(imageLoad(Trust, ip).r, 0.0, 1.0);
             vec3 previous = ld(pc.slot, ip);
@@ -746,6 +784,16 @@ void body(uvec2 px) {
             // Fulfil the current pixel from its own prediction when reprojection failed.
             // With coherent feedback, use both measured network contributions unchanged.
             repair = max(1.0 - support, disagreement * .65);
+            if ((pc.flags & kCronosPair) != 0u && support < 1.0) {
+                // After the spatial fill, the measured slot can validate its
+                // neighbour. Do not double the fresh edit or drop the boost
+                // where both filled contributions already match this surface.
+                stable_support = support;
+                vec3 other = ld(1u-pc.slot, ip);
+                float agreement = (1.0 - smoothstep(.002, .016, delta))
+                    * (1.0 - smoothstep(.025, .07, length(other - fresh)));
+                repair *= 1.0 - agreement;
+            }
         }
         float history_lead=0; // fresh store deferred; same RGB, lead metadata only
         vec3 first = b.rgb;
@@ -762,7 +810,7 @@ void body(uvec2 px) {
             if (i == 0u) first = o;
         }
 #if STABLE_APPLY
-        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);
+        if((pc.flags&16u)!=0u)o+=((1.0-repair)*stable_support)*stable_at(vec2(px)+.5);
 #endif
         if (pc.n == 2u && pc.strength_delta != 0.0) {
             float confidence = trust * (1.0 - repair);

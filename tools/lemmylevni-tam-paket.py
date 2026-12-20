@@ -11,7 +11,7 @@ uploads the draft.
 
 compare fails when:
 - a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer except for
-  the three reviewed shaders during 2.1.16 -> 2.1.17. For 2.2 all shaders must also match 2.1.17.
+  the three reviewed shaders during 2.1.16 -> 2.1.17 and the two Interleaved variants for the Cronos candidate.
   Set LEMMY_217_CI_ZIP to the original model-free CI package of the candidate version.
 - a frame generation binary or prebuilt dependency differs, except for the reviewed AMD wrapper
   compiled in CI and checked against the nine required named exports,
@@ -360,17 +360,16 @@ def check_build(new, changed, problems, previous, version):
             problems.append(f'stale {previous} binary: {WRAPPER22}')
     if version == '2.2.2':
         markers['OptiScaler.dll'] += tuple(s.encode() for s in CONTROL_API222)
-    if version == '2.1.17':
-        allowed.update(renodx217.PAIR)
+    shader_changes = renodx217.required_changes(version)
+    allowed.update(shader_changes)
     if _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1':
         allowed.update(['OpenFgRuntime.dll', 'OpenSrRuntime.dll'])
     for name in sorted(set(changed) - allowed):
         problems.append(f'unexpected {version} change: {name}')
     renodx217.check_full(new, problems, version, () if version == '2.1.17' else CI_FILES22)
-    if version == '2.1.17':
-        for name in renodx217.PAIR:
-            if name not in changed:
-                problems.append(f'stale or missing 2.1.17 shader: {name}')
+    for name in sorted(shader_changes):
+        if name not in changed:
+            problems.append(f'stale or missing {version} shader: {name}')
     for name, required in markers.items():
         if name not in changed and not (version == '2.2.1' and name == 'MochizukiNrRuntime.dll'):
             problems.append(f'stale {previous} binary: {name}')
@@ -446,9 +445,10 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         for n in sorted(set(a) & set(b)):
             (same if old.read(old_map.get(n, n)) == new.read(new_map.get(n, n)) else changed).append(n)
         upgrade_2117 = (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni')
+        shader_changes = renodx217.required_changes(short_new) if upgrade_2117 or upgrade222 else ()
         for n in changed:
-            if upgrade_2117 and n in renodx217.PAIR:
-                continue  # 2.1.17 requires all three changes and compares them to the Windows CI build.
+            if n in shader_changes:
+                continue  # check_build requires the exact changes and verifies the Windows CI bytes.
             if with_controls and n == WRAPPER22:
                 continue  # Only this wrapper is rebuilt from the reviewed AMD provider sources.
             if n.startswith('dlssnr-amd/'):
@@ -580,9 +580,9 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         lines += [
             f'- ZIP içinde {packed_count} dosya. {len(new_map)} kopya kurulum sırasında oluşturulur.',
             f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
-            (f'- `dlssnr-amd/` içindeki {len(dl)} dosyadan yalnızca {len(renodx217.PAIR)} hızlı geçiş gölgelendiricisi '
-             'Windows derlemesiyle karşılaştırılır. Diğer bütün dosyalar 2.1.16 ile eşleşmelidir.'
-             if upgrade_2117 else
+            (f'- `dlssnr-amd/` içindeki {len(dl)} dosyadan yalnızca {len(shader_changes)} hızlı geçiş gölgelendiricisi '
+             f'değişmeli ve Windows derlemesiyle eşleşmelidir. Diğer bütün dosyalar {short_old} ile eşleşmelidir.'
+             if shader_changes else
              f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
              f'{"evet" if not [n for n in changed if n.startswith("dlssnr-amd/")] else "HAYIR"} '
              f'(iki model, {len(reuse)} Frame Reuse shader, ağ/RenoDX shader, ACO kayıtları)'),

@@ -9,6 +9,9 @@
 // (ProcessInline: the stack loop, RunLookStage, the write-back). codec_gain.hpp is
 // included as it is. The shaders are RenoDX's, compiled for Vulkan as RenoDX compiles them.
 #include "nr_path_u8.hpp"
+#ifdef _WIN32
+#include "nr_path_win.hpp"
+#endif
 #include "nr_renodx.hpp"
 #include "nr_renodx_cache217.hpp"
 #include "nrvk.hpp"   // nrvk::blit
@@ -37,6 +40,24 @@ namespace nr::renodx {
 namespace {
 
 namespace codec = ::renodx::dlss5::codec;
+
+// Restrict the pre-SR repair to the confirmed executable. Resolve once,
+// outside shader work. Native Linux replay uses the same basename check.
+bool cronos_process() {
+#ifdef _WIN32
+    const std::string path = nr::u8::module_file(nullptr);
+#elif defined(__linux__)
+    std::error_code ec;
+    const auto path = std::filesystem::read_symlink("/proc/self/exe", ec).string();
+#else
+    const std::string path;
+#endif
+    const auto name = std::string_view(path).substr(path.find_last_of("/\\") + 1);
+    constexpr std::string_view target = "cronos-win64-shipping.exe";
+    return name.size() == target.size() && std::equal(name.begin(), name.end(), target.begin(), [](char a, char b) {
+        return (a >= 'A' && a <= 'Z' ? a + ('a' - 'A') : a) == b;
+    });
+}
 
 void check(VkResult r, const char* what) {
     if (r != VK_SUCCESS) throw std::runtime_error(std::string("RenoDX stage: ") + what + " " + std::to_string(r));
@@ -2573,6 +2594,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             static const bool il_dfill = il_switch("NR_IL_DFILL");
             // NR_IL_DEBUG (research): 1 the moved increments not used shown red, 2 each test in its colour, 3 the game's depth
             static const uint32_t il_debug = [] { const char* e = std::getenv("NR_IL_DEBUG"); return e && e[0] ? uint32_t(std::atoi(e)) : 0u; }();
+            static const bool cronos = cronos_process();
+            const bool repair_pair = cronos && !fr.after_upscale && stable && il_n == 2u && il_ag && il_fill && il_box;
+            constexpr uint32_t kCronosPair = 4096u; // il.comp, unused by the other preset
             // the network's input: this frame's Base image, where steps 0 / 4 put the slot's input (the proxy kept)
             const auto il_input = [&] {
                 ColourFrame in = p;
@@ -2606,6 +2630,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (scene_depth && move && (il_depth_mode == 1u || il_depth_mode == 3u) ? 256u : 0u) |
                            (compare && move ? 512u : 0u) | (fr.depth_inverted ? 1024u : 0u) |
                            (il_graded ? 2048u : 0u) |
+                           (repair_pair && il_moved && (mode == 0u || mode == 1u || mode == 4u || mode == 6u) ? kCronosPair : 0u) |
                            (mode == 1u && il_moved && (il_trust || il_vtrust || il_box || compare) ? 65536u : 0u) |
                            (mode == 1u && il_moved && il_debug ? 262144u : 0u) | ((mode == 1u && il_moved) || (mode == 0u && move) ? (il_debug == 2u ? 2097152u : 0u) : 0u) |
                            (mode == 1u && il_moved && il_debug == 3u ? 4194304u : 0u) | (move && il_vlin ? 524288u : 0u) |

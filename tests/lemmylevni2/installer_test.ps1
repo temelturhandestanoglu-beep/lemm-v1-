@@ -86,7 +86,8 @@ $rc = RunInstaller @('-OyunKlasoru', $root, '-Islem', 'Kaldir', '-Sessiz')
 Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
 $copyList = Join-Path $Package 'kurulum\nr-copies.txt'
 $packageNr = Join-Path $Package 'dlssnr-amd'
-$fastShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv', 'shaders\renodx\renodx_st_apply.spv')
+$cronosShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv')
+$fastShaders = $cronosShaders + @('shaders\renodx\renodx_st_apply.spv')
 $listBytes = [IO.File]::ReadAllBytes($copyList)
 $listHash = Hash $copyList
 foreach ($fault in @('missing', 'modified')) {
@@ -548,7 +549,8 @@ if ($PreviousZip) {
         foreach ($shader in $fastShaders) {
             $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
             Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
-            Check ((Hash (Join-Path $packageNr $shader)) -eq $prior) "$arch update retains the approved 2.2.1 $shader"
+            $changed = (Hash (Join-Path $packageNr $shader)) -ne $prior
+            Check ($changed -eq ($shader -in $cronosShaders)) "$arch only the two Interleaved shaders change: $shader"
         }
         $settings = Join-Path $live 'OptiScaler.ini'
         Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'auto') "$arch 2.2.1 continuity default"

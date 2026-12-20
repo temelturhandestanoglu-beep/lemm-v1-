@@ -8,6 +8,7 @@ Copies have one change and a rebuilt SHA256SUMS.txt so that the target check mus
   missing build markers, stale or tampered fast shaders and unexpected file changes. For 2.2
   the three shaders stay identical. Only the four reviewed AMD MFG components may be added.
   2.2.1 keeps that file list and must pair the new controls with a nine-export AMD provider.
+  The Cronos candidate replaces both Interleaved variants and keeps the spatial shader.
 
   python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.14-lemmylevni 2.1.15-lemmylevni
 """
@@ -108,8 +109,12 @@ def main(old, new, old_ver, new_ver):
         for shader in tam.renodx217.PAIR:
             if amd:
                 cases.append((f'missing {shader}', lambda c, p=shader: c.pop(p), f'removed: {shader}'))
-                cases.append((f'modified {shader}', flip(shader), f'dlssnr-amd changed: {shader}',
-                              f'{version} shader differs from CI build: {shader}'))
+                wrong_ci = f'{version} shader differs from CI build: {shader}'
+                if upgrade222 and shader in tam.renodx217.CRONOS_IL:
+                    cases.append((f'old {shader}', restore(shader), f'stale or missing {version} shader: {shader}', wrong_ci))
+                    cases.append((f'modified {shader}', flip(shader), wrong_ci))
+                else:
+                    cases.append((f'modified {shader}', flip(shader), f'dlssnr-amd changed: {shader}', wrong_ci))
             else:
                 cases.append((f'old {shader}', restore(shader), f'stale or missing 2.1.17 shader: {shader}'))
                 cases.append((f'modified {shader}', flip(shader), f'{version} shader differs from CI build: {shader}'))
