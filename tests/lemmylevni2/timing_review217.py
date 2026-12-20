@@ -456,11 +456,11 @@ REVIEW221 = {
         (783, 785, b''),
         (1066, 1074, b''),
     )),
-    'OptiScaler/dlssnr/AmdMfg22.inl': ('9d040f3b379a80c82cde33c4c6385544c8d40595', '8b3e36241be8f0fef65db08384dee7c225dd8ffc', (
+    'OptiScaler/dlssnr/AmdMfg22.inl': ('9d040f3b379a80c82cde33c4c6385544c8d40595', '7287afab280daa54fbcdb62721693e8b7635c814', (
         (20, 21, b'void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)\n'),
         (22, 30, b'    auto& state = State::Instance();\n    if (!state.amdMfgRequested22 || _swapChainContext || _fgContext)\n        return;\n    _amd22 = nullptr;\n    state.amdMfgReady22.store(false);\n    _amdBatch22.store(nullptr);\n    state.amdMfgBound22.store(false);\n'),
         (31, 33, b'        state.activeFgInput != FGInput::Upscaler || state.swapchainInteropApi != SwapchainInteropApi::None)\n    {\n        LOG_WARN("AMD MFG requires native DX12 and upscaler input, keeping stock FSR FG");\n        return;\n    }\n'),
-        (45, 47, b'                              state.swapchainInteropApi == SwapchainInteropApi::None,\n                              state.activeFgInput == FGInput::Upscaler, desc.VendorId, desc.DeviceId))\n'),
+        (44, 47, b'        !LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux),\n                              state.swapchainInteropApi == SwapchainInteropApi::None,\n                              state.activeFgInput == FGInput::Upscaler, desc.VendorId, desc.DeviceId))\n'),
         (48, 49, b'        LOG_WARN("AMD MFG unavailable for this OS/adapter, keeping stock FSR FG");\n        return;\n'),
         (68, 70, b'            proc(dll, "LemmyAmdMultiplier22") && ready() == 22)\n'),
         (90, 91, b'                _amd22 = &dedicated;\n                _version = feature_version { 4, 0, 2 };\n                _amdBatch22.store(reinterpret_cast<unsigned (*)()>(\n                    KernelBaseProxy::GetProcAddress_()(dedicated.dll, "LemmyAmdMultiplier22")));\n                state.amdMfgBound22.store(true);\n                LOG_INFO("AMD MFG 2.2: private FSR 4.0.2 provider, native RDNA 4, Home for 2x-6x / DFG");\n                return;\n'),

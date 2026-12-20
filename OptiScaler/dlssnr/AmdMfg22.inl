@@ -42,9 +42,9 @@ static const FfxModule* Candidate221(IDXGIFactory* factory, ID3D12CommandQueue* 
         FAILED(factory->QueryInterface(IID_PPV_ARGS(&dxgi))) ||
         FAILED(dxgi->EnumAdapterByLuid(device->GetAdapterLuid(), IID_PPV_ARGS(&adapter))) ||
         FAILED(adapter->GetDesc1(&desc)) ||
-        !LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux),
-                              route,
-                              state.activeFgInput == FGInput::Upscaler, desc.VendorId, desc.DeviceId, state.amdFinal221))
+        !LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux), route,
+                              state.activeFgInput == FGInput::Upscaler, desc.VendorId, desc.DeviceId,
+                              state.amdFinal221))
     {
         return nullptr;
     }
