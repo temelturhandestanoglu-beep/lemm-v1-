@@ -1598,7 +1598,7 @@ sl::Result StreamlineHooks::hkslSetTagForFrame(const sl::FrameToken& frame, cons
              resources[i].type == sl::kBufferTypeBidirectionalDistortionField))
         {
             const DlssNr::Events213::StreamScope tagged(DlssNr::Events213::inputFrame, State::Instance().currentFG,
-                                                         static_cast<uint32_t>(frame), static_cast<uint32_t>(viewport));
+                                                        static_cast<uint32_t>(frame), static_cast<uint32_t>(viewport));
             State::Instance().slFGInputs.reportResource(resources[i], cmdBuffer, (uint32_t) frame);
         }
         else if (State::Instance().activeFgInput == FGInput::NvngxFG)
@@ -1688,8 +1688,8 @@ sl::Result StreamlineHooks::hkslEvaluateFeature(sl::Feature feature, const sl::F
                      tag->type == sl::kBufferTypeBidirectionalDistortionField))
                 {
                     const DlssNr::Events213::StreamScope tagged(DlssNr::Events213::inputFrame,
-                                                                 State::Instance().currentFG,
-                                                                 static_cast<uint32_t>(frame), activeViewport);
+                                                                State::Instance().currentFG,
+                                                                static_cast<uint32_t>(frame), activeViewport);
                     State::Instance().slFGInputs.reportResource(*tag, cmdBuffer, (uint32_t) frame);
                 }
             }
@@ -1701,8 +1701,8 @@ sl::Result StreamlineHooks::hkslEvaluateFeature(sl::Feature feature, const sl::F
                           frameState.activeFgOutput == FGOutput::XeFG &&
                           (feature == sl::kFeatureDLSS || feature == sl::kFeatureDLSS_RR);
     const DlssNr::Events213::StreamScope evaluation(DlssNr::Events213::evaluatedFrame,
-                                                     useFrame ? frameState.currentFG : nullptr,
-                                                     static_cast<uint32_t>(frame), activeViewport);
+                                                    useFrame ? frameState.currentFG : nullptr,
+                                                    static_cast<uint32_t>(frame), activeViewport);
     auto result = o_slEvaluateFeature(feature, frame, inputs, numInputs, cmdBuffer);
 
     if (renderApi == sl::RenderAPI::eD3D12)
@@ -2345,7 +2345,7 @@ sl::Result StreamlineHooks::hkslSetConstants(const sl::Constants& values, const 
         if (State::Instance().activeFgInput == FGInput::DLSSG)
         {
             const DlssNr::Events213::StreamScope tagged(DlssNr::Events213::inputFrame, State::Instance().currentFG,
-                                                         static_cast<uint32_t>(frame), static_cast<uint32_t>(viewport));
+                                                        static_cast<uint32_t>(frame), static_cast<uint32_t>(viewport));
             State::Instance().slFGInputs.setConstants(values, (uint32_t) frame);
         }
     }

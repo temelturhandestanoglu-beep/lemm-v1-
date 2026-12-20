@@ -19,6 +19,7 @@ cpp = r"""
 #include <set>
 #include <cstdlib>
 #include <cstdio>
+#include <cstring>
 #define vkCreateComputePipelines stubCreate
 #define vkCreateImage stubImage
 #define vkDestroyImage stubFreeImage
@@ -32,7 +33,7 @@ cpp = r"""
 #undef vkCmdBindPipeline
 using namespace nr::renodx;
 static std::atomic<bool> stop{};
-static unsigned builds, images, nontrivial, fail, interrupt;
+static unsigned builds, images, nontrivial, fail, interrupt, traces, special, errors;
 static std::set<VkPipeline> live;
 static std::set<VkImage> allocated;
 extern "C" {
@@ -69,7 +70,13 @@ VkResult vkFreeDescriptorSets(VkDevice,VkDescriptorPool,uint32_t,const VkDescrip
 void vkCmdCopyImageToBuffer(VkCommandBuffer,VkImage,VkImageLayout,VkBuffer,uint32_t,const VkBufferImageCopy*){}
 }
 int main(){
-    nr::set_log_sink([](const char*){});
+    nr::set_log_sink([](const char* line){
+        if(!std::strstr(line, "RenoDX pipeline name=")) return;
+        assert(std::strstr(line, " step=") && std::strstr(line, " cpu_us=") && std::strstr(line, " result="));
+        ++traces;
+        if (!std::strstr(line, " step=-1 ")) ++special;
+        if (std::strstr(line, " result=-")) ++errors;
+    });
     nr::HostDevice host{};
     host.device=fresh<VkDevice>(); host.physical=fresh<VkPhysicalDevice>();
     StageConfig cfg{};
@@ -215,6 +222,10 @@ int main(){
         assert(replacement.pass_path()==1);
     }
     assert(live.empty() && allocated.empty());
+    const char* trace = std::getenv("LEMMY_217_TRACE");
+    if(trace && std::strcmp(trace, "1")==0) assert(traces==builds && special>0 && errors==2);
+    else assert(!traces);
+    std::printf("PASS pipeline trace %u / %u builds, specialized=%u, injected errors=%u\n",traces,builds,special,errors);
     std::puts("PASS warm, retry, cancel, 1 -> fast, 2 -> 1 -> fast, 128 live toggles, retained in-flight images");
 }
 """
@@ -235,5 +246,6 @@ with tempfile.TemporaryDirectory() as tmp:
                    check=True, cwd=work)
     env = {k:v for k,v in os.environ.items() if not k.startswith(('NR_', 'LEMMY_'))}
     subprocess.run(['./test'], cwd=work, check=True, env=env)
+    subprocess.run(['./test'], cwd=work, check=True, env=dict(env, LEMMY_217_TRACE='1'))
 
 subprocess.run(['python3', '-I', '-B', here/'vulkan217.py'], check=True)

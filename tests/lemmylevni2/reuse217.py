@@ -55,6 +55,7 @@ ULONGLONG GetTickCount64() {static ULONGLONG now;return now+=16;}
 struct Config {
     static Config* Instance(){static Config c;return &c;}
     struct { bool value_or_default(){return true;} } MochizukiTemporal,MochizukiJitterHistory;
+    struct { bool on=true;bool value_or_default(){return on;} } MochizukiUseDepth;
 };
 struct MochizukiFrameSettings { UINT passes=1,flags=0; };
 MochizukiFrameSettings MochizukiFrame(Config&){return {};}
@@ -222,7 +223,22 @@ int main(){
             assert(pair.record(picture) && pair.attempts==1);
             assert(bool(pair.info.reset)==fresh);
         };
+        ID3D12Resource depth;
+        picture.depth=&depth;
+        a.reno_fast_strength=2.f;
         verify(true);verify(false);
+        assert(!pair.info.depth);
+        a.reno_fast_strength=3.f;
+        verify(false);
+        assert(pair.info.depth==&depth);
+        Config::Instance()->MochizukiUseDepth.on=false;
+        verify(false);assert(!pair.info.depth);
+        Config::Instance()->MochizukiUseDepth.on=true;
+        picture.fastMotionAvailable=false;
+        verify(false);assert(!pair.info.depth);
+        picture.fastMotionAvailable=true;
+        a.reno_fast_strength=2.f;
+        verify(false);assert(!pair.info.depth);
         picture.motionHeight=1440;verify(true);verify(false);
         picture.height=1080;picture.continuityCrop=true;verify(true);verify(false);
         picture.reset=true;verify(true);picture.reset=false;verify(false);

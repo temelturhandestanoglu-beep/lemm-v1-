@@ -51,6 +51,7 @@ bool IsTarget() { return true; }
 template<class T> struct Value { T v{}; T value_or_default() const { return v; } };
 struct Config {
     bool LemmyMatchMigrated = false;
+    Value<float> MochizukiRenoFastStrength{2.f};
     Value<float> LemmyLevelMatch, LemmyHudGuard, LemmyToneFidelity, LemmyColourFidelity;
     Value<bool> LemmyAdaptiveBlack, LemmyLightColour, LemmyDither, LemmyGuardTemporal, LemmyGuardHalo, MochizukiFrameReuse;
     Value<unsigned> MochizukiRenoSourceEncoding, MochizukiFrameReuseMode, MochizukiRenoPassesMode, MochizukiRenoFastMethod;
@@ -106,6 +107,7 @@ void Test() {
     for (int mask = 0; mask < 512; ++mask)
     for (unsigned mode : { 0u, 1u, 2u, 3u, 99u })
     for (bool interleaved : {false, true})
+    for (float strength : {1.f, 2.f, 2.01f, 3.f, 3.01f})
     for (bool migrated : {false, true})
     for (bool valid : {false, true})
     for (bool verified : {false, true})
@@ -116,6 +118,7 @@ void Test() {
         c.MochizukiFrameReuseMode.v = mode;
         c.MochizukiRenoPassesMode.v = interleaved ? 1u : 0u;
         c.MochizukiRenoFastMethod.v = interleaved ? 4u : 0u;
+        c.MochizukiRenoFastStrength.v = strength;
         c.LemmyGuardHalo.v = (mask & 2) != 0;
         c.LemmyLevelMatch.v = (mask & 4) ? .75f : 0.f;
         c.LemmyToneFidelity.v = (mask & 8) ? .35f : 0.f;
@@ -141,6 +144,8 @@ void Test() {
         assert(s.temporal == (!pause && !ten && c.LemmyGuardTemporal.v));
         assert(s.lateReference == late);
         assert(s.levelMatch == (!pause && modern ? c.LemmyLevelMatch.v : 0.f));
+        assert(s.detail217 == (!ten && interleaved && !mayLag && modern && (mask & 2) &&
+                                strength > 2.f && strength <= 3.f));
         const bool compat = !pause && legacy;
         assert(s.tone == (compat ? c.LemmyToneFidelity.v : 0.f));
         assert(s.colour == (compat ? c.LemmyColourFidelity.v : 0.f));

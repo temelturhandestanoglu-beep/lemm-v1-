@@ -1137,10 +1137,10 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.motion_height = frame.motionHeight;
         fi.motion_scale_x = frame.motionScaleX;
         fi.motion_scale_y = frame.motionScaleY;
-        if (pair && !ownLists && !frame.afterUpscale && !frame.terminalImage && !frame.continuityCrop &&
-            frame.depth && frame.fastMotionAvailable && frame.frameReuseEligible && api->controlsSentValid &&
-            accepted.apply_model && accepted.reno_nr_enabled && accepted.reno_fast_strength > 2.f &&
-            accepted.reno_fast_strength <= 3.f && Config::Instance()->MochizukiUseDepth.value_or_default())
+        if (pair && !ownLists && !frame.afterUpscale && !frame.terminalImage && !frame.continuityCrop && frame.depth &&
+            frame.fastMotionAvailable && frame.frameReuseEligible && api->controlsSentValid && accepted.apply_model &&
+            accepted.reno_nr_enabled && accepted.reno_fast_strength > 2.f && accepted.reno_fast_strength <= 3.f &&
+            Config::Instance()->MochizukiUseDepth.value_or_default())
         {
             fi.depth = frame.depth;
             fi.depth_state = static_cast<uint32_t>(frame.depthState);
@@ -1200,8 +1200,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         {
             MochizukiNrInfo state {};
             state.struct_size = sizeof state;
-            waitingForBuild = api->getInfo(session, &state) == MZ_NR_OK && state.building && !state.failed &&
-                              !state.frames;
+            waitingForBuild =
+                api->getInfo(session, &state) == MZ_NR_OK && state.building && !state.failed && !state.frames;
         }
         SetStatus((std::string("mochizuki: ") + err).c_str());
         return nullptr;

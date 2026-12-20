@@ -18,7 +18,7 @@ template <class Key> constexpr bool SameModel(Key current, const Key& next)
 // Optional allocations fail closed. Never let a configured ceiling raise the physical budget.
 constexpr uint64_t Room(uint64_t used, uint64_t total, uint64_t ceiling, uint64_t reserve)
 {
-    const auto budget = ceiling ? (std::min)(total, ceiling) : total;
+    const auto budget = ceiling ? (std::min) (total, ceiling) : total;
     const auto allowed = budget - budget / 10 - (budget % 10 != 0);
     return used && used < allowed && reserve < allowed - used ? allowed - used - reserve : 0;
 }

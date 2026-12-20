@@ -73,7 +73,8 @@ class PresetStatus
             active = previous;
             if (!success)
                 status.confirmed.store(Unknown, std::memory_order_relaxed);
-            else if (seen && status.confirmed.exchange(preset, std::memory_order_relaxed) != preset && preset != Unknown)
+            else if (seen && status.confirmed.exchange(preset, std::memory_order_relaxed) != preset &&
+                     preset != Unknown)
                 return preset;
             return std::nullopt;
         }

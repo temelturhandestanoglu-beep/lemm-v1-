@@ -46,6 +46,7 @@ namespace Hudfix_Dx11 { void ResetCounters() {} }
 namespace Hudfix_Dx12 { void ResetCounters() {} }
 struct IFGFeature_Dx12 {};
 namespace DlssNr::Events213 {
+unsigned contexts=0; void NewContext(){++contexts;}
 unsigned submissions;
 uint32_t last;
 void Submitted(uint32_t id,IFGFeature_Dx12* owner) { assert(owner); last = id; ++submissions; }
@@ -132,6 +133,7 @@ int main() {
     auto& config=*Config::Instance();
     Feature f;
     f.Create();
+    assert(contexts==1);
     for(int i=0;i<4;i++)assert(f.Tag(i,A));
     assert(!f.Tag(1,B) && state.fgChanged);
     f.Evaluate();

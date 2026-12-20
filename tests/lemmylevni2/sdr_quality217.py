@@ -24,7 +24,7 @@ def scalar(tmp):
     assert 's.detail217 && !bits10 && s.halo && combined > 0.f' in text
     assert '(flags&16384)!=0&&Black217(' in shader
     present = (HEADER.parent / 'PresentExperimental.h').read_text(encoding='utf-8-sig')
-    assert 'fastStrength > 2.f && fastStrength <= 3.f' in present
+    assert 'fastStrength > 2.f && fastStrength <= 3.f' in ' '.join(present.split())
     assert 'guard.levelMatch > 0 && guard.halo && sdr8 && !backendMayLag' in present
     assert shader.index('historyOut[id.xy]=float4(e,1)') < shader.index('e=Restore217(') < shader.index('e+=(n-.5)')
     code = r"""

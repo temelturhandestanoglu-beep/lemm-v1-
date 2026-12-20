@@ -181,9 +181,8 @@ inline void Source(Tick id, const void* owner, Tick stamp = Now()) noexcept
         return;
     auto& t = tracks[0];
     const Tick context = generation.load(std::memory_order_relaxed);
-    const StreamKey key = inputFrame.provider == owner && inputFrame.context == context
-                              ? inputFrame
-                              : StreamKey { nullptr, context };
+    const StreamKey key =
+        inputFrame.provider == owner && inputFrame.context == context ? inputFrame : StreamKey { nullptr, context };
     if (auto* old = Get(t.seq))
     {
         if (old->owner == owner && old->id == id && old->key == key && stamp >= old->stamp &&

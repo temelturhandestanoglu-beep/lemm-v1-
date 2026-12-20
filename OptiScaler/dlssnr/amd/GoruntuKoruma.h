@@ -1456,12 +1456,11 @@ class GoruntuKoruma
         auto* nextHistory = s.temporal ? history[1 - current].Get() : nullptr;
         uav(nextHistory, DXGI_FORMAT_R16G16B16A16_FLOAT);
         const UINT bw = (w + kBlock - 1) / kBlock, bh = (h + kBlock - 1) / kBlock;
-        const UINT flags = (s.tone > 0 || s.colour > 0 ? 1u : 0u) | (s.dither ? 2u : 0u) | (hudOn ? 4u : 0u) |
-                           (hudOn && hudReset ? 8u : 0u) | (bits10 ? 32u : 0u) | (s.halo ? 128u : 0u) |
-                           (s.temporal ? 256u : 0u) | (s.adaptiveBlack && !match ? 512u : 0u) |
-                           (s.lightColour && !match ? 1024u : 0u) | (match ? 2048u : 0u) |
-                           (s.lateReference ? 8192u : 0u) |
-                           (s.detail217 && !bits10 && s.halo && combined > 0.f ? 16384u : 0u);
+        const UINT flags =
+            (s.tone > 0 || s.colour > 0 ? 1u : 0u) | (s.dither ? 2u : 0u) | (hudOn ? 4u : 0u) |
+            (hudOn && hudReset ? 8u : 0u) | (bits10 ? 32u : 0u) | (s.halo ? 128u : 0u) | (s.temporal ? 256u : 0u) |
+            (s.adaptiveBlack && !match ? 512u : 0u) | (s.lightColour && !match ? 1024u : 0u) | (match ? 2048u : 0u) |
+            (s.lateReference ? 8192u : 0u) | (s.detail217 && !bits10 && s.halo && combined > 0.f ? 16384u : 0u);
         const float strength = match ? s.levelMatch : combined;
         const UINT matchStrength = UINT(std::lround(std::clamp(strength, 0.f, 1.f) * 1024.f));
         struct

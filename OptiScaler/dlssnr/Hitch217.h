@@ -24,8 +24,8 @@ struct Side
         // Ticket zero means there is no exact SL join. Never serialize the
         // provider address or reuse an NR call ID as a display frame number.
         const Tick matched = e.exact ? (e.source ? e.source : e.ticket) : 0;
-        return { e.id, e.stamp, e.fg, e.gpu, e.cpu.wall, e.cpu.wait, e.cpu.lock, e.cpu.alloc, e.cpu.record,
-                 e.cpu.model, matched, e.key.context, e.key.token, e.key.viewport };
+        return { e.id,        e.stamp,      e.fg,        e.gpu,   e.cpu.wall,    e.cpu.wait,  e.cpu.lock,
+                 e.cpu.alloc, e.cpu.record, e.cpu.model, matched, e.key.context, e.key.token, e.key.viewport };
     }
 };
 

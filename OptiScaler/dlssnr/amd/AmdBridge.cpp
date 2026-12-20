@@ -1245,7 +1245,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     {
         if (!haveFlags || foveated || afterUpscale || continuity.keep || screen.swapchainApi != API::DX12 ||
             screen.swapchainInteropApi != SwapchainInteropApi::None || !cfg.MochizukiUseDepth.value_or_default() ||
-            cfg.MochizukiRenoPassesMode.value_or_default() != 1 || !(cfg.MochizukiRenoFastStrength.value_or_default() > 2.f))
+            cfg.MochizukiRenoPassesMode.value_or_default() != 1 ||
+            !(cfg.MochizukiRenoFastStrength.value_or_default() > 2.f))
             in.depth = nullptr;
         else
         {

@@ -926,15 +926,28 @@ struct Stage::Impl {
             VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED_EXT;
         robustness.images = VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_DISABLED_EXT;
         if (pipeline_robustness) ci.pNext = &robustness;
+        // Cold-path diagnostics only. Measure the driver call, excluding shader IO, reflection and logging.
+        const char* option = std::getenv("LEMMY_217_TRACE");
+        const bool trace = option && std::strcmp(option, "1") == 0;
+        const auto create = [&](VkPipeline& out, int step) {
+            const auto start = trace ? now_ns() : 0;
+            const auto result = vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &out);
+            if (trace) {
+                const auto elapsed = now_ns() - start;
+                nr::logf("[nr] RenoDX pipeline name=%s step=%d cpu_us=%.3f result=%d",
+                         name.c_str(), step, double(elapsed) / 1e3, int(result));
+            }
+            check(result, name.c_str());
+        };
         check_stop();
-        check(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &p.pipeline), name.c_str());
+        create(p.pipeline, -1);
         for (uint32_t k = 0; k < 8; ++k) {   // the steps `steps` names (bit k: step k), specialised
             if (!(steps >> k & 1u)) continue;
             check_stop();
             const VkSpecializationMapEntry me{0, 0, sizeof(uint32_t)};
             const VkSpecializationInfo sp{1, &me, sizeof(uint32_t), &k};
             ci.stage.pSpecializationInfo = &sp;
-            check(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &p.steps[k]), name.c_str());
+            create(p.steps[k], int(k));
         }
     } catch (...) {
         // A successful base pipeline alone is not a usable Interleaved program.

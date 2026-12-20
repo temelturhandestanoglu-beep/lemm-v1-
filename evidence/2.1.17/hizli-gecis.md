@@ -8,7 +8,15 @@ Temel ve gelişmiş menülerde Hızlı 2 Geçiş seçildiğinde aynı sürgü g�
 - **2,00** konumunda ek görüntü işlemi atlanır. Aday 2'nin sonucu karşılaştırma referansıdır.
 - **2,00–3,00** arasında ikinci aşamanın etkisi kontrollü olarak artar. Hareketin güvenilirliği, karanlık ve parlak tonlar, renk kanallarında kalan pay ve düzeltmenin büyüklüğü artışı sınırlar. Üçüncü model çağrısı yapılmaz. Ek katkı geçmişe yazılmaz.
 
-Hareket hazır değilken yalnız güncel kare kullanılır. Bu durumda 1,00 / 2,00 / 3,00 konumlarındaki tahmin katsayıları sırasıyla 1,00 / 1,90 / 2,10'dur. Bunlar geçiş sayısı veya FPS hedefi değildir.
+Hareket hazır değilken yalnız güncel kare kullanılır. Bu durumda 1,00 / 2,00 / 3,00 konumlarındaki ilk tahmin katsayıları sırasıyla 1,00 / 1,90 / 2,10'dur. 2,00 üzerindeki ek katkı, önceki 2,00 sonucuna göre sınırlanır. Tam siyah girişte tanımsız kalan yumuşak eşik hesabı atlanır. [Sayısal deneyin kapsamı ve eski sürümle karşılaştırma](../../tests/fast217.md) gerçek oyun kalitesini ölçmez.
+
+## 2.1.17 ek kontrolleri
+
+- **İnce çizgiler ve derinlik.** Yatay ve dikey tek piksellik ayrıntılarda yalnız ilave güç azaltılır. Derinlik yardımı 2,00 üzerindeki uygun Hızlı 2 Geçiş yoluna ayrılmıştır. Yükseltme öncesinde doğrudan DX12 yolu, güncel kareden uyumlu R32_FLOAT ve geçerli hareket gerekir. Menüdeki durum, kullanım ile yalnızca kaynağın bulunmasını ayırır. [Eski oyunlarda SDR koruması](renk-opt.md) ayrı denetlenir.
+- **Canlı değişim.** Model, geometri ve diğer ağ özellikleri eşleştiğinde, önceki iş tamamlanmışsa ve bellek uygunsa hazır aşama kullanılır. Geçmiş sıfırlanır. Koşullar sağlanmıyorsa olağan kurulum yolu korunur. [Aşama testi](../../tests/lemmylevni2/stage217.py) ile [tam ağ testi](../../tests/lemmylevni2/network_switch.cpp.in) farklı durumları sınar.
+- **Bellek ve ilk kare.** İlk kurulumda bütçe uygunsa görüntüler arka planda hazırlanır. GPU geçişleri ilk komutta kalır. Varsayılan yolda dört kullanılmayan tam boy doku çıkarıldı. 2128 × 1200 ağ boyutunda ham fark 68,19 MiB'dir. Gerçek tepe VRAM farkı ölçülmedi. [Hazırlık, iptal ve hata testleri](../../tests/lemmylevni2/fast_warm217.py) kullanılır.
+- **Süreklilik.** DX12 yükseltme öncesinde uygun RGBA8 ve BGRA8 kaynakları kabul edilir. Boyut küçülürken süre değişimi iki zaman kaynağıyla doğrulanır. GPU maliyeti daha dar süre bütçesine sığmalıdır. Gecikme, VSync, kare çarpanı ve kuyruk ayarları korunur.
+- **Ölçüm.** İsteğe bağlı `LEMMY_217_TRACE=1` ile her Vulkan işlem hattı için sürücü çağrısının CPU süresi mikrosaniye olarak yazılır. `step=-1` temel hattı gösterir. Normalde bu ayrıntılı kayıt kapalıdır. [NR ve XeFG eşlemesi](olcum.md), [DX9 aktarımı](dx9-opt.md) ve [FSR 4 önayar doğrulaması](fsr-opt.md) ayrı belgelenmiştir.
 
 ## Seçim
 

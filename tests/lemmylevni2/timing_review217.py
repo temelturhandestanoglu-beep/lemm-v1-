@@ -63,7 +63,7 @@ REVIEW = {
             (473, 474, b''),
         )),
     "OptiScaler/hooks/Streamline_Hooks.cpp": (
-        "7af7fcc2fb4b9b9760f9def82447cf765e517f29", "e64eebb2c72f77a815f6db59a44f5ab0799ed307", (
+        "7af7fcc2fb4b9b9760f9def82447cf765e517f29", "4e0cb16ff5a125e8d7949e34e00acac2d3d554de", (
             (3, 4, b''),
             (1599, 1601, b''),
             (1689, 1692, b''),
@@ -72,24 +72,24 @@ REVIEW = {
             (2349, 2350, b''),
         )),
     "OptiScaler/dlssnr/FrameEvents213.h": (
-        "0c29a22607d4f90d41d34209d3fda947cdba2ccd", "0d63ad7d573a7dee4fa322de0a93bf8166748d81", (
+        "0c29a22607d4f90d41d34209d3fda947cdba2ccd", "fd3942948db8597b5f869de73e3deef12c0f1511", (
             (22, 49, b''),
             (55, 58, b''),
             (64, 65, b''),
             (76, 80, b''),
             (100, 102, b''),
             (158, 175, b''),
-            (182, 186, b''),
-            (188, 190, b'        if (old->owner == owner && old->id == id && stamp >= old->stamp && stamp - old->stamp < 250000)\n'),
-            (194, 196, b'        if (old->owner != owner || old->id >= id)\n'),
-            (198, 203, b''),
-            (204, 214, b''),
-            (224, 225, b'        if (e.owner != owner)\n'),
-            (250, 272, b''),
-            (277, 279, b'        if (e && !e->fg && stamp >= e->stamp && stamp - e->stamp < 250000)\n'),
-            (280, 281, b'            tracks[path].slots[tag % Delay].source = current;\n'),
-            (345, 347, b'                 "gpu_slot_us={} xefg_submit_offset_us={} dropped_total={} nr_calls=all",\n'),
-            (349, 350, b'                 e.gpu, e.fg, drops.load(std::memory_order_relaxed));\n'),
+            (182, 185, b''),
+            (187, 189, b'        if (old->owner == owner && old->id == id && stamp >= old->stamp && stamp - old->stamp < 250000)\n'),
+            (193, 195, b'        if (old->owner != owner || old->id >= id)\n'),
+            (197, 202, b''),
+            (203, 213, b''),
+            (223, 224, b'        if (e.owner != owner)\n'),
+            (249, 271, b''),
+            (276, 278, b'        if (e && !e->fg && stamp >= e->stamp && stamp - e->stamp < 250000)\n'),
+            (279, 280, b'            tracks[path].slots[tag % Delay].source = current;\n'),
+            (344, 346, b'                 "gpu_slot_us={} xefg_submit_offset_us={} dropped_total={} nr_calls=all",\n'),
+            (348, 349, b'                 e.gpu, e.fg, drops.load(std::memory_order_relaxed));\n'),
         )),
 }
 

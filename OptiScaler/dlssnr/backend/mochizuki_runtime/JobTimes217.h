@@ -13,7 +13,14 @@ namespace DlssNr
 struct JobTimes217
 {
     static constexpr unsigned Slots = 4;
-    enum Mode : unsigned { Single, Pair, Interleaved, Spatial, Modes };
+    enum Mode : unsigned
+    {
+        Single,
+        Pair,
+        Interleaved,
+        Spatial,
+        Modes
+    };
     struct Group
     {
         std::uint64_t submitted = 0, complete = 0, calls = 0;

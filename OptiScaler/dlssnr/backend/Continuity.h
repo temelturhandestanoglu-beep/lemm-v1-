@@ -325,8 +325,7 @@ class Monitor
         constexpr double fast = 1000. / 60., slowRate = 1000. / 30.;
         const double original = period < 25. ? fast : slowRate;
         const double target = period < 25. ? slowRate : fast;
-        if (!std::isfinite(setup.gameMs) || std::abs(setup.gameMs - target) > 1. ||
-            std::abs(period - original) > 1.)
+        if (!std::isfinite(setup.gameMs) || std::abs(setup.gameMs - target) > 1. || std::abs(period - original) > 1.)
             return false;
         if (setup.begin || setup.end)
         {
@@ -487,8 +486,8 @@ class Monitor
         else if (wasCut && confirmations && confirmations < 3 && !ConfirmRate(dt, setup, previousTick, us))
             return start("unconfirmed-source-rate");
         const double cadencePeriod = confirmations ? cutPeriod : period;
-        const double gpuPeriod = (std::min)(period, cadencePeriod);
-        const double guard = (std::max)(.5, gpuPeriod * .05);
+        const double gpuPeriod = (std::min) (period, cadencePeriod);
+        const double guard = (std::max) (.5, gpuPeriod * .05);
         // The newest sample arrives with the first smaller frame. Include it and the preceding
         // 31 samples without decaying a recent spike. Only scan the window when entering a cut.
         // A fresh Interleaved frame computes both slots. Reserve two measured passes
@@ -539,9 +538,9 @@ class Monitor
         cutWidth = w;
         cut = h;
         const char* reason = confirmations ? (confirmations < 3 ? "checking-source-rate" : "source-rate")
-                             : resume       ? "short-reentry"
-                             : setupOnly    ? "measured-ffx-setup"
-                                            : "compatible";
+                             : resume      ? "short-reentry"
+                             : setupOnly   ? "measured-ffx-setup"
+                                           : "compatible";
         return { true, !wasCut, height, reason, dt, confirmations ? cadencePeriod * 1.08 + .5 : limit, width };
     }
 };

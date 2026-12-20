@@ -2285,7 +2285,7 @@ struct ProductRuntime : nr::Runtime
     };
     std::optional<ReuseKey> reuseKey;
     ReuseOrigins reuseOrigins;
-    bool pairReady = false; // prepared or successfully recorded by this stage
+    bool pairReady = false;  // prepared or successfully recorded by this stage
     uint32_t renoPasses = 0; // the stage's passes on the last frame: a pass past them drops its history
     Image exposure;
     // With NetworkKey::firstPass: the stage's pass 1 (StageFrame::first), RGBA32F at the frame's extent, as the
@@ -3706,9 +3706,9 @@ struct Session
     // already be warm, otherwise the normal builder owns compilation on the background queue.
     bool RebindStage(const NetworkKey& key, const Geometry& g)
     {
-        if (!runtime || !runtime->reno || !DlssNr::Stage217::SameModel(net, key) || !(geometry == g) ||
-            !result || !jobGen || failed || deviceLost || prepared || gridBuild || infoBuilding ||
-            geometryHold.active || buildHold.active)
+        if (!runtime || !runtime->reno || !DlssNr::Stage217::SameModel(net, key) || !(geometry == g) || !result ||
+            !jobGen || failed || deviceLost || prepared || gridBuild || infoBuilding || geometryHold.active ||
+            buildHold.active)
             return false;
         std::unique_lock submit(submitMutex, std::try_to_lock);
         if (!submit || !runtime->pairReady || runtime->reuse || runtime->reuseKey)
@@ -3739,13 +3739,12 @@ struct Session
     uint32_t stageSwitches = 0, guideChanges = 0;
     bool MayKeep()
     {
-        if (!runtime || !runtime->reno || failed || !result || !net.renodx || net.sourceEncoding ||
-            !jobGen || deviceLost || prepared || infoBuilding || geometryHold.active || geometry.firstPass ||
+        if (!runtime || !runtime->reno || failed || !result || !net.renodx || net.sourceEncoding || !jobGen ||
+            deviceLost || prepared || infoBuilding || geometryHold.active || geometry.firstPass ||
             (geometry.depthFormat != DXGI_FORMAT_UNKNOWN && geometry.depthFormat != DXGI_FORMAT_R32_FLOAT) ||
-            !geometry.motionWidth || !geometry.motionHeight ||
-            geometry.motionWidth > 16384 || geometry.motionHeight > 16384 ||
-            (geometry.bucketed && !motionScaled.image) || geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT ||
-            !KeepColour(geometry.colourFormat, net.linear) ||
+            !geometry.motionWidth || !geometry.motionHeight || geometry.motionWidth > 16384 ||
+            geometry.motionHeight > 16384 || (geometry.bucketed && !motionScaled.image) ||
+            geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT || !KeepColour(geometry.colourFormat, net.linear) ||
             !input.buffer || !motionBuffer.buffer || !motionImage.image || !colourImage.image)
             return false;
         {
@@ -5880,8 +5879,9 @@ struct Session
         if (infoDepthPath.exchange(guide, std::memory_order_relaxed) != guide)
         {
             if (++guideChanges <= 6 || guideChanges % 300 == 0)
-                nr::logf("[mochizuki] Fast 2 depth guide: %s (additional strength only)",
-                         guide == 2 ? "comparing" : guide == 1 ? "priming" : "unused");
+                nr::logf("[mochizuki] Fast 2 depth guide: %s (additional strength only)", guide == 2   ? "comparing"
+                                                                                          : guide == 1 ? "priming"
+                                                                                                       : "unused");
         }
         infoFrameCalls.store(calls, std::memory_order_relaxed);
         infoPassPath.store(path, std::memory_order_relaxed);
@@ -6608,9 +6608,10 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                     !info->motion_scale_x || !info->motion_scale_y)
                     return Fail(MZ_NR_UNAVAILABLE, "continuity: incompatible active rectangle");
                 if (drsMode != 1 || !renodx || reno.follow_input_res || !s->KeepColour(cd.Format, linear) ||
-                    reno.source_encoding || model.preprocess.active() || !blittable || cd.Format != anchor.colourFormat ||
-                    md.Format != anchor.motionFormat || cd.Width > s->activeResultDesc.Width ||
-                    cd.Height > s->activeResultDesc.Height || !s->KeepPlanes(w, h, motionW, motionH, nativeCrop))
+                    reno.source_encoding || model.preprocess.active() || !blittable ||
+                    cd.Format != anchor.colourFormat || md.Format != anchor.motionFormat ||
+                    cd.Width > s->activeResultDesc.Width || cd.Height > s->activeResultDesc.Height ||
+                    !s->KeepPlanes(w, h, motionW, motionH, nativeCrop))
                     return Fail(MZ_NR_UNAVAILABLE, DlssNr::Continuity::RetryNormal);
                 g.width = anchor.width;
                 g.height = anchor.height;
@@ -6752,13 +6753,13 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 MZ_HOLDS(info, MochizukiNrFrameInfo, depth_inverted) && info->depth && info->depth != info->color &&
                 info->depth != info->motion && w == g.width && h == g.height && motionW == w && motionH == h &&
                 DlssNr::Stage217::BoostDepth(reno.passes_mode, reno.fast_method, reno.fast_interleaved_passes,
-                                              reno.fast_interleaved_preset, reno.fast_strength))
+                                             reno.fast_interleaved_preset, reno.fast_strength))
             {
                 auto* guide = static_cast<ID3D12Resource*>(info->depth);
                 const auto dd = guide->GetDesc();
                 if (dd.Format == DXGI_FORMAT_R32_FLOAT && dd.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D &&
-                    dd.SampleDesc.Count == 1 && dd.DepthOrArraySize == 1 && dd.MipLevels == 1 &&
-                    dd.Width == w && dd.Height == h && s->TryBoostPlane())
+                    dd.SampleDesc.Count == 1 && dd.DepthOrArraySize == 1 && dd.MipLevels == 1 && dd.Width == w &&
+                    dd.Height == h && s->TryBoostPlane())
                     depth = guide;
             }
             // A new valid extent restarts the history: it holds the frame's content where the old one had it.

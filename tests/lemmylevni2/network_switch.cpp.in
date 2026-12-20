@@ -73,6 +73,13 @@ struct Session {
     UINT64 buildBaseUsage = 0;
     NrError::Kind buildErrorKind = NrError::OutOfMemory;
     const char* buildError = "injected builder failure";
+    // This fake owns no RenoDX stage. Its admission tests must always reach the
+    // full-network path. stage217.py exercises the actual stage-only handoff.
+    bool RebindStage(const NetworkKey&, const Geometry&) const
+    {
+        assert(!runtime || !runtime->reno);
+        return false;
+    }
     void RememberError(const char*) {}
     void ReleaseLater(std::unique_ptr<ProductRuntime> p, UINT64 end) { retired=std::move(p); retiredAt=end; }
     void Measured(NetworkKey, UINT64) {}
