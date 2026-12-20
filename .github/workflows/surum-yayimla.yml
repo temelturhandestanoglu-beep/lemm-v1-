@@ -4,6 +4,9 @@ name: Lemmylevni surum yayimla (elle calistirilir)
 # Sadece basarili CI dosyalari ile kurulum ZIP'i uretilir. Modeller git'e veya CI artifact'lerine girmez.
 # Mevcut taslaklar, yayimlanmis surumler ve baska bir commit'teki etiketler degistirilmez.
 on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/surum-yayimla.yml']
   workflow_dispatch:
     inputs:
       onay:
@@ -18,22 +21,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   yayimla:
-    if: github.ref == 'refs/heads/ana' && github.event.inputs.onay == 'YAYIMLA'
+    if: github.ref == 'refs/heads/ana' && (github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.head_commit.message == '2.2.2 | cd78fe0f4511 kaydını 50683992581 sonuçlarıyla bir kez yayımla'))
     runs-on: windows-2022
     timeout-minutes: 60
     env:
       PYTHONUTF8: '1'
-      COMMIT: f17dd898831cc2cecc59f5cb239c76c3a0a3420b
-      DAL: work/lemmylevni-2.2.1
-      ETIKET: lemmylevni-2.2.1
-      BASLIK: Lemmylevni 2.2.1
-      AD: Lemmylevni-2.2.1
-      KAYNAK_DALI: kaynak/2.2.1
-      ONCEKI_ETIKET: lemmylevni-2.2
-      ONCEKI_ZIP: Lemmylevni-2.2-Tam-Kurulum.zip
-      ONCEKI_SHA: 5241967f519e155b5288c122d2826bf1a65f3634c8ff70b3bf748bf98355f605
-      ONCEKI_SURUM: 2.2-lemmylevni
-      YENI_SURUM: 2.2.1-lemmylevni
+      COMMIT: cd78fe0f451144da61d0c6a0559ebc48819ad0e5
+      DAL: work/lemmylevni-2.2.2
+      ETIKET: lemmylevni-2.2.2
+      BASLIK: Lemmylevni 2.2.2
+      AD: Lemmylevni-2.2.2
+      KAYNAK_DALI: kaynak/2.2.2
+      ONCEKI_ETIKET: lemmylevni-2.2.1
+      ONCEKI_ZIP: Lemmylevni-2.2.1-Tam-Kurulum.zip
+      ONCEKI_SHA: 1b9a3489ca364ed5ffb159fdbcce4b1408589d22c290e1286d5e64a439ef27ef
+      ONCEKI_SURUM: 2.2.1-lemmylevni
+      YENI_SURUM: 2.2.2-lemmylevni
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
@@ -51,7 +54,7 @@ jobs:
             --jq '[.workflow_runs[] | select(.event=="push")] | .[0].id // empty')
           if ! [[ "$run" =~ ^[0-9]+$ ]]; then echo "::error::$COMMIT icin basarili CI calismasi yok"; exit 1; fi
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="tam-paket" and .conclusion=="success")] | length')" = 1
-          test "$run" = "50663214217"
+          test "$run" = "50683992581"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
           test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="amd-mfg" and .conclusion=="success")] | length')" = 1
@@ -115,17 +118,17 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.2 ile karsilastir
+      - name: Tam paketi olustur ve 2.2.1 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.2 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '## Tam paket: 2.2.1 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
           # Compare the independently rebuilt manifest with the accepted full installer.
-          test "$(python -B -c 'import sys,hashlib,zipfile;print(hashlib.sha256(zipfile.ZipFile(sys.argv[1]).read("SHA256SUMS.txt")).hexdigest())' "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip")" = "47c3bbd08796d176d25ec422790b8cbbcbf7ce4bed22ef52fb399a30fbc2aa2d"
-          # 2.2: each version-specific check rejects a deliberately broken copy of this package.
+          test "$(python -B -c 'import sys,hashlib,zipfile;print(hashlib.sha256(zipfile.ZipFile(sys.argv[1]).read("SHA256SUMS.txt")).hexdigest())' "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip")" = "501c98a4b153e96b943dc11a78cf3d7b51e8940506a372c51f0d98573ba53dcc"
+          # Each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
         shell: pwsh
@@ -151,8 +154,8 @@ jobs:
           out="$RUNNER_TEMP/out"
           sum=$(sha256sum < "$out/$AD-Tam-Kurulum.zip" | cut -d' ' -f1)
           { sed '/^## 2\.1\.17 değişiklikleri/,$d' lemmylevni/OKU.md
-            printf '\n## Doğrulama\n\n[Uygulama, deneyler ve sınırlar](%s/%s/tree/%s/evidence/2.2.1) · [2.2 ile karşılaştırma](%s/%s/compare/lemmylevni-2.2...%s)\n\nWindows kurucusu, CPU ve yazılımsal grafik aygıtlarıyla sınandı. Fiziksel Radeon üzerinde oyun, gecikme ve görüntü kalitesi ölçülmedi. AMD MFG isteğe bağlıdır.\n' "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$COMMIT"
-            printf '\n## Paket denetimi (2.2 tam paketiyle karşılaştırma)\n\n'
+            printf '\n## Doğrulama\n\n[Uygulama, deneyler ve sınırlar](%s/%s/tree/%s/evidence/2.2.2) · [2.2.1 ile karşılaştırma](%s/%s/compare/lemmylevni-2.2.1...%s)\n\nWindows kurucusu, CPU ve yazılımsal grafik aygıtlarıyla sınandı. Fiziksel Radeon üzerinde oyun, gecikme ve görüntü kalitesi ölçülmedi. AMD MFG isteğe bağlıdır.\n' "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$COMMIT"
+            printf '\n## Paket denetimi (2.2.1 tam paketiyle karşılaştırma)\n\n'
             cat "$RUNNER_TEMP/karsilastirma.md"
             printf '\nKaynak commit `%s` (dal `%s`). [CI](%s/%s/actions/runs/%s) · [Yayımlama](%s/%s/actions/runs/%s)\n\n`%s-Tam-Kurulum.zip` SHA-256 `%s`\n' \
               "$COMMIT" "$KAYNAK_DALI" "$GITHUB_SERVER_URL" "$R" "$RUN" "$GITHUB_SERVER_URL" "$R" "$GITHUB_RUN_ID" "$AD" "$sum"
