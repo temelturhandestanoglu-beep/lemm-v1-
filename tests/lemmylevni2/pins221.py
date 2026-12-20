@@ -1,6 +1,9 @@
 """Immutable 2.2 latency, XeFG, optical flow, NR and 2.00 source references. No network or history needed."""
 from pathlib import Path
+import os
+import runpy
 import subprocess
+import tempfile
 
 root = Path(__file__).resolve().parents[2]
 # Published 2.2, 8c747e7a8a5c932aa93c804cdf5f04defe63a5f1
@@ -23,9 +26,34 @@ pins = {
     'OptiScaler/dlssnr/amd/AmdBridge.cpp': 'e149262e1621f59f13966c04a8b526f2df8ac95b',
     'OptiScaler/framegen/openfg': '9f20cd3ba6005b04e4cf9b03ba964f3ea2d2069a',
 }
+# Check the whole 2.2.1 OptiScaler tree before reusing the older 2.2 references.
+# The temporary index undoes only the byte-for-byte reviewed 2.2.2 spans.
+os.chdir(root)
+review = runpy.run_path(str(root / 'tests/lemmylevni2/timing_review217.py'))
+git = review['git']
+added = {
+    'OptiScaler/dlssnr/amd/F5Warm222.h': '6a576daa5031d2f4da15dd760e380d5a255fa224',
+    'OptiScaler/dlssnr/AmdMfgStats222.h': 'e5c86ea290b77851decec7ce3df22ed00be55d21',
+}
+with tempfile.TemporaryDirectory() as tmp:
+    env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / 'index'))
+    git('read-tree', 'HEAD', env=env)
+    for path, change in review['REVIEW222'].items():
+        if not git('ls-tree', 'HEAD', '--', path).startswith(b'100644 blob '):
+            raise RuntimeError('Unexpected source mode: ' + path)
+        data = review['undo'](path, git('show', 'HEAD:' + path), change)
+        before = git('hash-object', '-w', '--stdin', data=data).strip().decode()
+        git('update-index', '--cacheinfo', '100644', before, path, env=env)
+    for path, expected in added.items():
+        if not git('ls-tree', 'HEAD', '--', path).startswith(('100644 blob ' + expected + '\t').encode()):
+            raise RuntimeError('Unreviewed 2.2.2 header: ' + path)
+        git('update-index', '--force-remove', '--', path, env=env)
+    restored = git('write-tree', env=env).strip().decode()
+if git('rev-parse', restored + ':OptiScaler').strip().decode() != 'ce0bb6058c5bd54619ec881fa88fd006b31ec49e':
+    raise RuntimeError('Unreviewed source delta vs 2.2.1')
 for name, expected in pins.items():
-    actual = subprocess.check_output(['git', 'rev-parse', 'HEAD:' + name], cwd=root).decode().strip()
+    actual = git('rev-parse', restored + ':' + name).decode().strip()
     if actual != expected:
-        raise RuntimeError("2.2 source changed: " + name)
-subprocess.run(['git', 'diff', '--exit-code', 'HEAD', '--', *pins], cwd=root, check=True)
-print("PASS 2.2.1:", len(pins), "unchanged 2.2 timing, XeFG, optical flow and NR source files or trees")
+        raise RuntimeError('2.2 source changed: ' + name)
+subprocess.run(['git', 'diff', '--exit-code', 'HEAD', '--', 'OptiScaler', *pins, *review['REVIEW222']], check=True)
+print('PASS 2.2.2 vs 2.2.1 OptiScaler tree and', len(pins), 'original 2.2 source references')

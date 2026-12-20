@@ -1,0 +1,409 @@
+// Production snippets run on scripted providers. Count work, not wall time.
+#include <algorithm>
+#include <atomic>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <format>
+#include <optional>
+#include <string>
+#include <vector>
+
+#define LOG_DEBUG(...) ((void) 0)
+#define LOG_INFO(...) ((void) 0)
+#define LOG_ERROR(...) ((void) 0)
+#define DONT_USE_XMX
+
+namespace xe
+{
+enum class FGInput
+{
+    Upscaler
+};
+enum class FGOutput
+{
+    XeFG
+};
+struct State
+{
+    static State& Instance()
+    {
+        static State state;
+        return state;
+    }
+    bool fgChanged = false, scChanged = false, WAR_xefgRequestFGToggle = false;
+    bool dlssgInputGameEnabled = false, clearCapturedHudlesses = false;
+    int dlssgInputGameInterpolationCount = 0;
+    float xefgDynamicCapFps = 0;
+    FGInput activeFgInput = FGInput::Upscaler;
+    FGOutput activeFgOutput = FGOutput::XeFG;
+};
+template <class T> struct CustomOptional
+{
+    std::optional<T> v;
+    bool has_value() const { return v.has_value(); }
+    T value_or_default() const { return v.value_or(T {}); }
+    void operator=(std::optional<T> t) { v = t; }
+};
+struct Config
+{
+    static Config* Instance()
+    {
+        static Config config;
+        return &config;
+    }
+    bool FGFollowsGame() const { return false; }
+    static bool FGCanFollowGame() { return false; }
+    CustomOptional<bool> FGEnabled { true }, FGXeFGDynamicMFG { false };
+    CustomOptional<int> FGXeFGInterpolationCount { 1 };
+    bool IsFGEnabled() { return FGEnabled.value_or_default(); }
+};
+namespace Util
+{
+double now;
+double MillisecondsNow() { return now; }
+} // namespace Util
+using xefg_swapchain_result_t = int;
+constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS = 0, XEFG_SWAPCHAIN_RESULT_ERROR_INVALID_ARGUMENT = -4;
+namespace XeFGProxy
+{
+int calls, applied, result;
+int set(void*, int n)
+{
+    ++calls;
+    if (!result)
+        applied = n;
+    return result;
+}
+auto SetNumInterpolatedFrames() { return &set; }
+} // namespace XeFGProxy
+namespace ImGui
+{
+void PushItemWidth(float) {}
+void PopItemWidth() {}
+} // namespace ImGui
+namespace MenuLocale
+{
+const char* Text(const char* p) { return p; }
+} // namespace MenuLocale
+struct RenderMenuContext
+{
+    State& state = State::Instance();
+    Config* config = Config::Instance();
+    float menuResScale = 1;
+};
+int requested;
+bool fgHotkeyLeftDefault;
+void ShowTooltip(const char*) {}
+bool RenderStepSlider(const char*, int& index, int count, auto)
+{
+    assert(0 < requested && requested < count);
+    index = requested;
+    return true;
+}
+@SLIDER@
+struct Hudfix_Dx12
+{
+    static void ResetCounters() {}
+};
+using Hudfix_Dx11 = Hudfix_Dx12;
+struct Feature
+{
+    State& state = State::Instance();
+    int _framesToInterpolate = 0, _frameCount = 30, _targetFrame = 0;
+    int disables = 0, enables = 0;
+    bool _isActive = true, _waitingNewFrameData = false, _generationOff = false, _dynamicActive = false;
+    void* _fgContext = this;
+    void* _swapChainContext = this;
+    void* device = nullptr;
+    int fgConstants = 0;
+    std::optional<int> _depthInvert;
+    struct
+    {
+        std::atomic<bool> blocked { false };
+        void Clear() { assert(false); }
+    } _hudlessFormats;
+    struct
+    {
+        int getOwner() { return 0; }
+        void unlockThis(int) { assert(false); }
+    } Mutex;
+    struct
+    {
+        void Restart() { assert(false); }
+    } _dynamicCount;
+    struct
+    {
+        void Reset() { assert(false); }
+    } _dynamicCap;
+    void Activate()
+    {
+        if (!_isActive)
+            ++enables;
+        _isActive = true;
+    }
+    void Deactivate()
+    {
+        if (_isActive)
+            ++disables;
+        _isActive = false;
+    }
+    void ReleaseResourceCopies() { assert(false); }
+    void CreateContext(void*, int) { assert(false); }
+    void DestroyFGContext() { assert(false); }
+    @FIELDS@
+    @ACTIVE@
+    @PAUSE@
+    @UPDATE@
+    void evaluate()
+    {
+        @EVALUATE@
+    }
+    bool dispatch(int targetCount)
+    {
+        if (XeFGProxy::SetNumInterpolatedFrames())
+        {
+            const bool dynamic = false, dynamicChange = false;
+            // The production excerpt also closes the provider guard.
+            @DISPATCH@
+        return true;
+    }
+};
+void test()
+{
+    // Repeat the five fixed-count changes from the game trace, then all 42 directed pairs.
+    const int trace[] = { 2, 1, 4, 3, 1, 2 };
+    for (bool reject : { false, true })
+    {
+        std::vector<int> cycles, slots;
+        int stable = 0, requestCount = 0;
+        for (int round = 0; round < 1024; ++round)
+        {
+            auto run = [&](int before, int after)
+            {
+                RenderMenuContext ctx;
+                ctx.state = State {};
+                ctx.config->FGXeFGInterpolationCount = before;
+                requested = after;
+                Feature f;
+                f.BeginCountSession(before, false);
+                f._framesToInterpolate = before;
+                XeFGProxy::applied = before;
+                XeFGProxy::calls = 0;
+                XeFGProxy::result = reject ? -4 : 0;
+                RenderFGModeSlider(ctx, "Frame Gen###xefgMode", 7, &ctx.config->FGXeFGInterpolationCount, nullptr,
+                                   before);
+                int paused = 0;
+                assert(ctx.config->FGXeFGInterpolationCount.value_or_default() == after);
+                for (int t = 0; t < 40; ++t, ++f._frameCount)
+                {
+                    Util::now = t * 12.0; // 480 ms episode stays inside the one-second rejection cooldown
+                    f.evaluate();
+                    if (f.IsActive() && !f.IsPaused())
+                    {
+                        assert(f.dispatch(ctx.config->FGXeFGInterpolationCount.value_or_default()));
+                    }
+                    if (!f.IsActive() || f.IsPaused())
+                        ++paused;
+                }
+                assert(f.IsActive() && !f.IsPaused() && f.disables == f.enables);
+                assert(!ctx.state.fgChanged && !ctx.state.WAR_xefgRequestFGToggle);
+                assert(XeFGProxy::applied == (reject ? before : after));
+                assert(f._framesToInterpolate == XeFGProxy::applied);
+                assert(XeFGProxy::calls == int(before != after));
+                if (before == after)
+                {
+                    assert(f.disables == 0 && paused == 0);
+                    ++stable;
+                    return;
+                }
+                cycles.push_back(f.disables);
+                slots.push_back(paused);
+                requestCount += XeFGProxy::calls;
+            };
+            for (int i = 0; i < 5; ++i)
+                run(trace[i], trace[i + 1]);
+            for (int i = 1; i <= 7; ++i)
+                for (int j = 1; j <= 7; ++j)
+                    run(i, j);
+        }
+        std::sort(slots.begin(), slots.end());
+        int sum = 0;
+        for (int n : cycles)
+            sum += n;
+        std::printf("xe_%s %d %d %d %d %d\n", reject ? "refused" : "accepted", requestCount, sum,
+                    slots[(slots.size() * 95 + 99) / 100 - 1], slots.back(), stable);
+    }
+}
+} // namespace xe
+namespace flow
+{
+constexpr int D3D12_RESOURCE_STATE_COMMON = 0, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE = 64;
+struct ID3D12DescriptorHeap
+{
+};
+struct ID3D12Resource
+{
+    int state = 0, value = -1;
+    void SetDescriptorHeaps(int, ID3D12DescriptorHeap**) {}
+    ID3D12Resource* Get() { return this; }
+    ID3D12Resource* operator->() { return this; }
+};
+struct Heap : ID3D12DescriptorHeap
+{
+    ID3D12DescriptorHeap* Get() { return this; }
+};
+struct Config
+{
+    static Config* Instance()
+    {
+        static Config c;
+        return &c;
+    }
+    struct
+    {
+        bool value_or_default() { return false; }
+    } FGXeFGDepthInverted;
+};
+void Transition(ID3D12Resource*, ID3D12Resource* r, int before, int after)
+{
+    assert(r->state == before);
+    r->state = after;
+}
+struct Engine
+{
+    bool valid = false, failed = false;
+    void Reset() {}
+    bool Failed() { return failed; }
+    bool ReadSceneCut() { return false; }
+    bool Record(ID3D12Resource*, ID3D12Resource*, int, ID3D12Resource*, bool, ID3D12Resource* field, int, int, int)
+    {
+        assert(field->state == 64);
+        if (valid)
+            field->value = 1;
+        return valid;
+    }
+};
+struct Context
+{
+    bool lastUsedF5 = false, flowCreated = true, sceneReadbackPending = false, f5WasValid = false;
+    bool requested = false, fallbackValid = false;
+    int flowFrames = 0, width = 2560, height = 1440, format = 0, clears = 0;
+    ID3D12Resource cmd, input, motion, depth;
+    Heap heap;
+    Engine engine, *f5 = &engine;
+    bool F5Ready(bool* = nullptr) { return requested && !f5->Failed(); }
+    int F5Settings() { return 0; }
+    void ClearGuide(int slot, int before)
+    {
+        assert(slot == 0 && motion.state == before);
+        ++clears;
+        motion.state = 64;
+        motion.value = 0;
+    }
+    bool RecordFlow(bool)
+    {
+        assert(motion.state == 64);
+        ++flowFrames;
+        if (fallbackValid)
+            motion.value = 2;
+        return fallbackValid;
+    }
+    bool ReadSceneCut() { return false; }
+    void QueueSceneCut() {}
+    @MOTION@
+};
+void test()
+{
+    Context c;
+    int validF5 = 0, validOF = 0, invalid = 0, clearOnValidF5 = 0;
+    for (int n = 0; n < 262144; ++n)
+    {
+        const int phase = n % 64;
+        c.requested = phase < 48;
+        c.engine.valid = phase > 0 && phase < 47;
+        c.engine.failed = false;
+        c.fallbackValid = phase >= 54;
+        c.motion.state = 0;
+        c.motion.value = -1; // poison stale motion
+        bool valid = false, cut = false, fresh = false, used = false;
+        int before = c.clears;
+        c.RecordMotion(n % 2 ? c.depth.Get() : nullptr, valid, cut, fresh, used);
+        assert(used == c.requested && valid == (used ? c.engine.valid : c.fallbackValid));
+        assert(!cut && fresh == (phase == 1 || phase == 54));
+        assert(c.motion.state == 64 && c.motion.value == (valid ? (used ? 1 : 2) : 0));
+        if (!valid)
+            ++invalid;
+        else if (!used)
+            ++validOF;
+        else
+        {
+            ++validF5;
+            clearOnValidF5 += c.clears - before;
+        }
+    }
+    std::printf("motion %d %d %d %d %d\n", validF5, validOF, invalid, c.clears, clearOnValidF5);
+}
+} // namespace flow
+namespace nr
+{
+using VkDevice = int;
+using VkFence = int;
+using VkResult = int;
+constexpr int VK_SUCCESS = 0, VK_NOT_READY = 1, VK_TIMEOUT = 2, VK_ERROR_DEVICE_LOST = -4, VK_TRUE = 1;
+@TIMEOUT@
+int status, finalResult, waits, polls, completedWaits;
+VkResult vkGetFenceStatus(VkDevice, VkFence)
+{
+    ++polls;
+    return status;
+}
+VkResult vkWaitForFences(VkDevice, int count, const VkFence*, int all, uint64_t timeout)
+{
+    assert(count == 1 && all == VK_TRUE && timeout == 250000000);
+    ++waits;
+    completedWaits += status == VK_SUCCESS;
+    return finalResult;
+}
+@WAITHELPER@
+VkResult step()
+{
+    struct
+    {
+        VkDevice device = 11;
+    } vk;
+    struct
+    {
+        int slotTimeoutAt = 0;
+    } hooks;
+    constexpr int call = 2, slot = 0;
+    VkFence done[] = { 1 };
+    @WAIT@
+    return waited;
+}
+void test()
+{
+    int errors = 0, timeouts = 0;
+    for (int i = 0; i < 131072; ++i)
+    {
+        // 12 completed, 2 pending, 1 timeout and 1 device loss per sixteen visits.
+        int p = i % 16;
+        status = p < 12 ? VK_SUCCESS : p == 15 ? VK_ERROR_DEVICE_LOST : VK_NOT_READY;
+        finalResult = p == 15 ? VK_ERROR_DEVICE_LOST : p == 14 ? VK_TIMEOUT : VK_SUCCESS;
+        int before = waits;
+        int result = step();
+        assert(result == finalResult);
+        if (status == VK_NOT_READY)
+            assert(waits == before + 1);
+        errors += result == VK_ERROR_DEVICE_LOST;
+        timeouts += result == VK_TIMEOUT;
+    }
+    std::printf("fence %d %d %d %d %d\n", waits, polls, completedWaits, timeouts, errors);
+}
+} // namespace nr
+int main()
+{
+    xe::test();
+    flow::test();
+    nr::test();
+}

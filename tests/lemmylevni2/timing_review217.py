@@ -477,8 +477,100 @@ for file, (before, after, edits) in REVIEW221.items():
         raise ValueError("Unexpected 2.2 parent " + file)
     REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
 
+# Reviewed 2.2.2 additions are undone before all older comparisons.
+REVIEW222 = {
+    'OptiScaler/Config.cpp': ('055ab7a3817ad068a51ba05312623a39a4bbe89e', 'b1804767cf3bc10bbcbf360aff65b5da101320de', (
+        (1414, 1420, b'        ini.SetValue("FrameGen", "Enabled", GetBoolValue(Instance()->FGEnabled.value_for_config()).c_str());\n'),
+        (1469, 1471, b''),
+    )),
+    'OptiScaler/State.h': ('81dd6fca42882c5040fc26272dfd4481914f81a4', 'e6ee71e76725c597ca8724119161443326cd8594', (
+        (221, 223, b''),
+    )),
+    'OptiScaler/dlssnr/AmdMfg22.inl': ('7287afab280daa54fbcdb62721693e8b7635c814', '159acbbc29124188be7c69ebc7a6860242d47241', (
+        (1, 2, b''),
+        (23, 51, b''),
+        (165, 166, b''),
+        (167, 168, b'    LOG_INFO("AMD MFG 2.2.1: FSR 4.0.2, input {}, OptiScaler controls", state.amdFinal221 ? "final image" : "upscaler");\n'),
+    )),
+    'OptiScaler/dlssnr/amd/PresentExperimental.h': ('dd4d6795a06c5b7fa4dd8af55d13c6df2ce6e37f', 'aeb7cf47d82b66fdba2844ef2085ede75cbf0793', (
+        (16, 17, b''),
+        (183, 184, b''),
+        (416, 419, b''),
+        (868, 870, b"    // F5 made ready on first use. false: FidelityFX makes this frame's guides (F5 not asked for, or it failed).\n    bool F5Ready()\n"),
+        (875, 891, b'            f5 = std::make_unique<F5Flow>();\n            if (f5->Init(device.Get()))\n'),
+        (906, 916, b'        usedF5 = F5Ready();\n'),
+        (926, 930, b"        // 2.1.14: motion arrives in COMMON, uncleared. F5 gets a cleared buffer as before; FidelityFX Optical Flow's\n        // densify writes every pixel of it once the flow is valid (tests/present214_warp.cpp), and any other frame\n        // clears it afterwards, so frame generation receives the same guide.\n        bool motionCleared = false;\n"),
+        (932, 932, b'            ClearGuide(0, D3D12_RESOURCE_STATE_COMMON);\n            motionCleared = true;\n'),
+        (939, 946, b''),
+        (956, 956, b'        else\n            Transition(cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_COMMON,\n                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);\n'),
+        (957, 958, b'        if (!flowValid && !motionCleared)\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('c1be317fb65b97810706b081f949c8b067b5af4a', 'b495b79ae1f508e0f71b7bfa28bf9fd998aebd7f', (
+        (549, 550, b''),
+        (933, 933, b'        lastReuseGrid = {};\n        haveJitter = false;\n'),
+        (935, 936, b'        if (session && api->table.ResetHistory)\n            api->table.ResetHistory(session);\n'),
+        (1166, 1168, b''),
+        (1406, 1407, b''),
+        (1781, 1782, b'    if (session && api && api->table.ResetHistory)\n'),
+        (1784, 1785, b''),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.h': ('5a7b78208dfdb0cc8c3702433bc63112b407e666', '9cf2f83c00c27380754d64bb8d9b6948efe23064', (
+        (60, 62, b''),
+    )),
+    'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp': ('4706ab4cb924dd979a4254a93998562daca51269', 'e3cf3e80bd3708982cf5dd6ccba23e1cc8079e04', (
+        (2451, 2460, b''),
+        (2918, 2920, b''),
+        (2921, 2922, b'            if (failedProducer.queue)\n'),
+        (2924, 2926, b'                queues.list.push_back(p.queue);\n'),
+        (5626, 5627, b'            VkResult r = vkWaitForFences(vk.device, 1, &fallbackDone[k], VK_TRUE, kSlotWaitNs);\n'),
+        (6009, 6010, b'            const VkResult waited = call == hooks.slotTimeoutAt\n                                        ? VK_TIMEOUT\n                                        : vkWaitForFences(vk.device, 1, &done[slot], VK_TRUE, kSlotWaitNs);\n'),
+    )),
+    'OptiScaler/framegen/ffx/FSRFG_Dx12.cpp': ('db7824153ceef023d33fe54c0bcb15f448de9f2a', '1f62e06b6a1f15c5a1f2a322476fd3dd92ec0d4a', (
+        (1400, 1402, b''),
+        (1456, 1458, b''),
+        (1508, 1510, b''),
+        (2326, 2328, b''),
+    )),
+    'OptiScaler/hooks/FG_Hooks.cpp': ('b8c3874cb406a91cbb4382702d3ef7c23d2c9e63', '9ab55ad36b328b0e387b783c11644600ae6e8cfc', (
+        (102, 105, b'        if (!FfxApiProxy::IsFGReady())\n'),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('a959b0fffc2a64bbd6382e160dfdc17517e78e5d', '08cd9e557bd35e33e23487ba3c3a5d8e37f07738', (
+        (1348, 1349, b''),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('b7fda3dd7fcd85be36cfe634f0e03e1720265278', 'ae5a9e0cc5b0a3229decb2ac21ebadac53ab031f', (
+        (1347, 1348, b''),
+    )),
+    'OptiScaler/menu/menu_common.cpp': ('80f882e2e2f8284da0f36412ee380cca31b436aa', '0d6bc4b464d98b9b4b76de63bc23882567f6db7f', (
+        (6679, 6680, b'        state.activeFgOutput == FGOutput::FSRFG && !state.amdFinal221 && !state.amdMfgBound22.load() &&\n'),
+        (6784, 6791, b'    amdMfg.set_disabled(!amdInput, "Select Upscaler, or None with final-image NR.");\n'),
+        (6860, 6862, b''),
+        (6944, 6956, b'            PopulateCombo("FG Input", config->FGInput, inputOptions);\n'),
+        (6969, 6970, b''),
+        (6971, 6974, b''),
+        (7048, 7051, b''),
+        (7059, 7060, b'        if (activeAmd || state.activeFgOutput == FGOutput::XeFG)\n'),
+        (7119, 7122, b''),
+        (7641, 7648, b'        if (config->IsFGEnabled())\n'),
+        (7674, 7676, b''),
+    )),
+    'OptiScaler/resource.h': ('5edb15a3ba78bd37807de2a5aedcd0059312ea03', '7958a35c1bb4b470885294cf84b79604a1b3490f', (
+        (32, 33, b'#define VER_LEMMYLEVNI_VERSION "2.2.1"\n'),
+        (34, 35, b'#define VER_FORK_TAG "-opennr+lemmylevni-2.2.1"\n'),
+    )),
+    'lemmylevni/Kur.ps1': ('482f6203f5e8184bed162452930beaa0f2d6bc4a', '771357125be8779fe9ce7461340041716821c8b1', (
+        (2, 3, b'  Lemmylevni 2.2.1 \xe2\x80\x94 tek kurulum ve bak\xc4\xb1m men\xc3\xbcs\xc3\xbc.\n'),
+        (141, 142, b"            foreach ($api in @('LemmyAmdGet221', 'LemmyAmdSet221', 'LemmyAmdReady22', 'LemmyAmdMultiplier22',\n"),
+        (238, 239, b"Yaz 'Lemmylevni 2.2.1' 'Cyan'\n"),
+        (643, 644, b'$icerik = @("# Lemmylevni 2.2.1 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { \'yeni\' } else { \'korundu\' })") +\n'),
+    )),
+}
+for file, (before, after, edits) in REVIEW222.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected 2.2.1 parent " + file)
+    REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
+
 def reverse(path, data):
-    for layer in (REVIEW221, REVIEW22, FINAL_217, EARLY_217):
+    for layer in (REVIEW222, REVIEW221, REVIEW22, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

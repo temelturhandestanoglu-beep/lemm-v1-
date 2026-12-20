@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Lemmylevni 2.2.1 — tek kurulum ve bakım menüsü.
+  Lemmylevni 2.2.2 — tek kurulum ve bakım menüsü.
 .DESCRIPTION
   KUR.bat veya KUR.bat -OyunKlasoru 'D:\Oyunlar\Oyun' -Islem Kur
   -Islem Onar modelleri doğrular. -Islem Kaldir kurulum kaydına göre 32 veya 64 bit kaldırmayı seçer.
@@ -139,7 +139,7 @@ function AmdPaketDogrula {
             # The release build verifies the actual exports. Catch a mixed 2.2
             # installation here even if the old DLL and its digest were copied together.
             $dll = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($yol))
-            foreach ($api in @('LemmyAmdGet221', 'LemmyAmdSet221', 'LemmyAmdReady22', 'LemmyAmdMultiplier22',
+            foreach ($api in @('LemmyAmdRead222', 'LemmyAmdGet221', 'LemmyAmdSet221', 'LemmyAmdReady22', 'LemmyAmdMultiplier22',
                               'ffxCreateContext', 'ffxDestroyContext', 'ffxQuery', 'ffxConfigure', 'ffxDispatch')) {
                 if (-not $dll.Contains($api + [char]0)) { Hata "AMD MFG sürümü uyumsuz. $api eksik." }
             }
@@ -236,7 +236,7 @@ function AktifDosya([string]$yol) {
 }
 
 Yaz ''
-Yaz 'Lemmylevni 2.2.1' 'Cyan'
+Yaz 'Lemmylevni 2.2.2' 'Cyan'
 # A command-line folder keeps its original meaning. A double-click shows the single menu.
 if (-not $Islem) {
     $Islem = 'Kur'
@@ -641,7 +641,7 @@ Kopyala (Join-Path $paket "x86\$kopru") $kopru
 $iniBizim = $iniBizim -or $yeniIni
 $ozetler.Remove("$h\OptiScaler.ini")
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
-$icerik = @("# Lemmylevni 2.2.1 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
+$icerik = @("# Lemmylevni 2.2.2 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" }) +
           ($guncellemeler | Sort-Object -Unique | ForEach-Object { "guncelleme=$_" }) +

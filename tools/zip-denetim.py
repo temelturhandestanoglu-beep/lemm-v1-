@@ -34,7 +34,7 @@ def main(argv):
         names = z.namelist()
         if len(names) != len({n.casefold() for n in names}):
             problems.append('entry names repeat (ignoring case)')
-        current22 = renodx217.version_of(z) in ('2.2', '2.2.1')
+        current22 = renodx217.version_of(z) in ('2.2', '2.2.1', '2.2.2')
         fast = current22 or os.environ.get('LEMMY_217_CI_ZIP') or (
             'OKU.md' in names and z.read('OKU.md').decode('utf-8-sig').splitlines()[:1] == ['# Lemmylevni 2.1.17'])
         if fast:

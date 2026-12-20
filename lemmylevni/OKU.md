@@ -1,4 +1,12 @@
-# Lemmylevni 2.2.1
+# Lemmylevni 2.2.2
+
+## 2.2.2 ile Cronos’ta AMD MFG
+
+1. Oyunda yükselticiyi açın ve oyunun kendi kare üretimini kapatın.
+2. **Insert → FG → AMD MFG** seçin. Ayarları kaydedin ve oyunu tamamen kapatıp yeniden açın. Uyumlu DX12 profilinde OptiFG (Upscaler) girişi ve kare üretimi birlikte kaydedilir. Mevcut XeFG profiliniz siz seçim yapana kadar korunur.
+3. FG ekranında AMD MFG’nin etkin olduğunu kontrol edin. Günlük açıksa **OptiScaler.log** içindeki **LemmyAMD222** satırlarında `real_ok` kaynak kareleri, `first_ok` ve `extra_ok` başarıyla sunulan ilk ve ek ara kareleri sayar. Bunlar DXGI sonuçlarıdır. Monitördeki kare sayısını veya giriş gecikmesini ölçmez.
+
+F5 hazırlığı arka plana alındı. Geçerli F5 hareketinde gereksiz temizleme, NR’da yinelenen bekleme ve geçmiş sıfırlamaları, XeFG çarpanındaki fazladan kapatıp açma kaldırıldı. XeMFG gecikme ayarları ve 2,00 görüntü profili korundu. Cronos’ta fiziksel RX 9070 XT testi ve FPS karşılaştırması yapılmadı.
 
 ## AMD MFG ve eski oyunlar
 
