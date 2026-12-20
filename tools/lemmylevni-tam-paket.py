@@ -252,7 +252,7 @@ def check_amd22(new, problems):
     wrapper = new.read(WRAPPER22)
     if not x64_pe(wrapper):
         problems.append(f'not an x64 PE: {WRAPPER22}')
-    for api in ('LemmyAmdReady22', 'ffxCreateContext', 'ffxDestroyContext', 'ffxConfigure', 'ffxQuery', 'ffxDispatch'):
+    for api in ('LemmyAmdReady22', 'LemmyAmdMultiplier22', 'ffxCreateContext', 'ffxDestroyContext', 'ffxConfigure', 'ffxQuery', 'ffxDispatch'):
         if api.encode() not in wrapper:
             problems.append(f'missing AMD MFG API: {api}')
     if sha(new.read(MIT22).replace(b'\r\n', b'\n')) != MIT_SHA22:

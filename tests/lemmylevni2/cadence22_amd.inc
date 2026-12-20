@@ -51,6 +51,7 @@ DWORD WaitForSingleObject(void* event,DWORD timeout) {
     return WAIT_OBJECT_0;
 }
 struct EngineState {
+    std::atomic<int> submittedBatch22{2};
     struct ContextPsos {
         struct { bool active=false; } scale;
         struct { bool enabled=false; int activeShaderSet=0, initShaderSet=0; } hotSwap;
@@ -213,9 +214,10 @@ void checkDestroy(ID3D12Device* device, ID3D12Resource* ref) {
     std::puts("AMD teardown: active callbacks, GPU drain failures, provider errors and retry passed.");
 }
 void enqueue(int m,int slot) {
-    g_mfg.dispatchedFrameSeq.fetch_add(1);
+    const auto before=g_mfg.dispatchedFrameSeq.load();
     @PUSH@
     pushFgPair(m,slot,m-2);
+    assert(g_mfg.submittedBatch22.load()==m && g_mfg.dispatchedFrameSeq.load()==before+1);
 }
 void proxyReturned(HRESULT hr) {
     @SEQ@
@@ -299,7 +301,7 @@ void checkAmd() {
             break;
         case 1: // no dispatch
             proxyReturned(S_OK);
-            assert(state.presentQueueFifo.size()==1);
+            assert(state.presentQueueFifo.size()==1 && state.submittedBatch22==1);
             { auto real=pop(); assert(!real.isGenerated && real.mult==1 && !real.extraCnt); }
             break;
         case 2: proxyReturned(-1); break;
@@ -307,7 +309,7 @@ void checkAmd() {
             if(m>=3) assert(ensureExtraTextures(&device,&ref,m-2));
             if(m==2) onSlowPathFgDispatched(); else enqueue(m,slot);
             proxyReturned(S_OK);
-            assert(state.presentQueueFifo.size()==2);
+            assert(state.presentQueueFifo.size()==2 && state.submittedBatch22==m);
             { auto gen=pop(); auto real=pop();
               assert(gen.isGenerated && gen.mult==m && gen.ringSlot==slot && gen.extraCnt==m-2);
               assert(!real.isGenerated && real.mult==m && real.ringSlot==-1 && !real.extraCnt); }

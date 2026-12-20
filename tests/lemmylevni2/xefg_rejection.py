@@ -71,6 +71,7 @@ enum class FG_ResourceType { UIColor, Color };
 struct Dx12Resource { void* resource; FG_ResourceType type; };
 struct Feature {
     int _framesToInterpolate = -1, errors = 0, activations = 0, _frameCount = 20, _targetFrame = 0;
+    std::atomic<unsigned (*)()> _amdBatch22 { nullptr };
     bool _isActive = true, _waitingNewFrameData = false, _generationOff = false, _dynamicActive = false;
     void* _swapChainContext = this;
     XeFG_DynamicCount _dynamicCount;

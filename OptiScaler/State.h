@@ -220,8 +220,7 @@ class State
     bool openFgActive = false;
     bool amdMfgRequested22 = false;
     std::atomic<bool> amdMfgReady22 { false };
-    using AmdMultiplier22 = unsigned (*)();
-    std::atomic<AmdMultiplier22> amdMfgMultiplier22 { nullptr };
+    std::atomic<bool> amdMfgBound22 { false };
     // This should be set to a non-None value only if all other requirements are met and nvngx can be used
     FGNvngxReplacement activeFgNvngx = FGNvngxReplacement::None;
 

@@ -10,7 +10,7 @@ if len(sys.argv) == 3:
         getattr(module, export)
     if module.LemmyAmdReady22() != int(sys.argv[2]):
         raise RuntimeError("Wrong status for " + sys.argv[2])
-    if not 2 <= module.LemmyAmdMultiplier22() <= 6:
+    if module.LemmyAmdMultiplier22() != 2:
         raise RuntimeError("Invalid AMD MFG selection")
 else:
     core = directory / "LemmyFsr402.dll"

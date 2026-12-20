@@ -62,7 +62,7 @@ def adapt(src):
     c = c.replace("    g_gpuPath = detectGpuPath(dev);", "    g_gpuPath = detectGpuPath(dev);\n    if (g_gpuPath != GpuPath::RDNA4_NATIVE) return 4;")
     c += '''
 extern "C" __declspec(dllexport) unsigned LemmyAmdMultiplier22() {
-    return static_cast<unsigned>(mfg::g_mfg.multiplier.load(std::memory_order_acquire));
+    return static_cast<unsigned>(mfg::g_mfg.submittedBatch22.load(std::memory_order_acquire));
 }
 extern "C" __declspec(dllexport) unsigned LemmyAmdReady22() {
     ensureLoaded();
@@ -78,6 +78,31 @@ extern "C" __declspec(dllexport) unsigned LemmyAmdReady22() {
         raise FileNotFoundError(patch)
     subprocess.run(["git", "-C", str(src), "apply", "--whitespace=nowarn", "-"],
                    input=patch.read_bytes().replace(b"\r\n", b"\n"), check=True)
+
+    # Publish the batch accepted by the FIFO, not the requested maximum.
+    header = src / "src" / "mfg_swapchain.h"
+    code = header.read_text(encoding="utf-8")
+    # Publish a generation only after the provider accepted the batch. Failed
+    # dispatches must still allow the subsequent real-only present to be queued.
+    publish = "    g_mfg.dispatchedFrameSeq.fetch_add(1, std::memory_order_acq_rel);"
+    if code.count(publish) != 2:
+        raise ValueError("Unexpected dispatch counters")
+    code = code.replace(publish + "\n", "")
+    for anchor, addition in (
+        ("    std::atomic<int> multiplier{2};", "    std::atomic<int> submittedBatch22{2};"),
+        ("    if (enabled && !prev) {", "        g_mfg.submittedBatch22.store(2, std::memory_order_release);"),
+        ("        g_mfg.presentQueueFifo.push_back({false, m, -1, 0});",
+         "        g_mfg.submittedBatch22.store(m, std::memory_order_release);\n    " + publish),
+        ("    g_mfg.presentQueueFifo.push_back({false, 2, -1, 0});",
+         "    g_mfg.submittedBatch22.store(2, std::memory_order_release);\n" + publish),
+        ("        g_mfg.presentQueueFifo.push_back({false, 1, -1, 0});",
+         "        g_mfg.submittedBatch22.store(1, std::memory_order_release);"),
+    ):
+        if code.count(anchor) != 1:
+            raise ValueError("Batch marker not unique: " + anchor)
+        code = code.replace(anchor, anchor + "\n" + addition)
+    header.write_bytes(code.encode())
+
 
 if __name__ == "__main__":
     adapt(Path(sys.argv[1]).resolve())

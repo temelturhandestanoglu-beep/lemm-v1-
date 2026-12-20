@@ -224,8 +224,8 @@ void upload(ID3D12GraphicsCommandList* c, const MotionJob& j, ID3D12Resource* de
     @UPLOAD@
 }
 """
-    abi = (abi.replace("@SUPPORTED@", cut(host, "    const bool originSupported =", "\n"))
-           .replace("@TEMPORAL@", cut(host, "    const bool temporal = temporalOn", "\n"))
+    abi = (abi.replace("@SUPPORTED@", cut(host, "    const bool originSupported =", ";") + ";")
+           .replace("@TEMPORAL@", cut(host, "    const bool temporal = temporalOn", ";") + ";")
            .replace("@FORWARD@", cut(host, "        fi.motion_width = frame.motionWidth;", "        if (pair &&"))
            .replace("@ORIGIN@", cut(runtime, "            const bool hasOrigin = MZ_HOLDS", "            if (temporal)"))
            .replace("@VALIDATE@", cut(runtime, "                if (motionLeft || motionTop)", "                mf = MotionFormat")

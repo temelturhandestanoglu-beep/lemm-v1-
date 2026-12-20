@@ -28,6 +28,32 @@ inline bool Eligible(bool nativeWindows11, bool nativeDx12, bool upscalerInput, 
     return !creatingDx11Bridge && nativeWindows11 && nativeDx12 && upscalerInput && vendor == 0x1002 &&
            device >= 0x7550 && device <= 0x759f;
 }
+enum class FgStatus
+{
+    Off,
+    MissingInput,
+    MissingSwapchain,
+    Stock,
+    Idle,
+    Paused,
+    Ready
+};
+// Report the session being used. A configuration edit alone cannot select a live provider.
+inline constexpr FgStatus Explain(bool amd, bool enabled, bool waitingForUpscaler, bool hasSwapchain, bool bound,
+                                  bool active, bool paused)
+{
+    if (!enabled)
+        return FgStatus::Off;
+    if (waitingForUpscaler)
+        return FgStatus::MissingInput;
+    if (!hasSwapchain)
+        return FgStatus::MissingSwapchain;
+    if (amd && !bound)
+        return FgStatus::Stock;
+    if (!active)
+        return FgStatus::Idle;
+    return paused ? FgStatus::Paused : FgStatus::Ready;
+}
 inline constexpr bool ValidCount(uint64_t count) { return count > 0 && count <= 256; }
 inline int Select(const uint64_t* ids, const char* const* names, uint64_t count, bool amd, int configured)
 {

@@ -3005,13 +3005,6 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             else if (activeNvngxFg == FGNvngxReplacement::OpenFG && fakeFramesCount > 0)
                 interpolatedFrameCount = (uint32_t) fakeFramesCount;
 
-            if (interpolatedFrameCount && state.amdMfgReady22.load())
-            {
-                const auto current = state.amdMfgMultiplier22.load();
-                const unsigned factor = current ? current() : 0;
-                interpolatedFrameCount = factor >= 2 && factor <= 6 ? factor - 1 : 0;
-            }
-
             // OpenFG's pacer under the FFX swapchain: the multiplier it presents
             if (interpolatedFrameCount && OpenFG::PacerFed() && OpenFG::PacerOwnFrames() > 0)
                 interpolatedFrameCount = OpenFG::PacerOwnFrames();
@@ -6921,10 +6914,42 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         const bool wantAmd = configFgOutput == FGOutput::AmdMfg;
         if (wantAmd)
             configFgOutput = FGOutput::FSRFG;
-        if (state.amdMfgRequested22)
-            ImGui::TextUnformatted(MenuLocale::Text(
-                state.amdMfgReady22.load() ? "AMD MFG | Home for 2x-6x or dynamic DFG"
-                                           : "AMD MFG inactive. Check the game input and OptiScaler.log."));
+        if (state.amdMfgRequested22 || state.activeFgOutput == FGOutput::XeFG)
+        {
+            using LemmyAmd22::FgStatus;
+            const auto current = state.CurrentFG();
+            const bool needsUpscaler = state.activeFgInput == FGInput::Upscaler && !finalImageOptiFg;
+            const auto status = LemmyAmd22::Explain(
+                state.amdMfgRequested22, config->IsFGEnabled(), needsUpscaler && !state.currentFeature,
+                state.FGSwapchainExists(), state.amdMfgBound22.load(),
+                current && current->IsActive() && (!state.amdMfgRequested22 || state.amdMfgReady22.load()),
+                current && current->IsPaused());
+            switch (status)
+            {
+            case FgStatus::Off:
+                ImGui::TextDisabled("%s", MenuLocale::Text("Frame generation is switched off."));
+                break;
+            case FgStatus::MissingInput:
+                ImGui::TextDisabled("%s", MenuLocale::Text("Waiting for the in-game upscaler."));
+                break;
+            case FgStatus::MissingSwapchain:
+                ImGui::TextDisabled("%s", MenuLocale::Text("Waiting for the frame generation swapchain."));
+                break;
+            case FgStatus::Stock:
+                ImGui::TextDisabled("%s", MenuLocale::Text("AMD MFG unavailable. Standard FSR FG selected."));
+                break;
+            case FgStatus::Idle:
+                ImGui::TextDisabled("%s", MenuLocale::Text("Generator inactive. Check input and OptiScaler.log."));
+                break;
+            case FgStatus::Paused:
+                ImGui::TextDisabled("%s", MenuLocale::Text("Frame generation paused during transition."));
+                break;
+            case FgStatus::Ready:
+                if (state.amdMfgRequested22)
+                    ImGui::TextUnformatted(MenuLocale::Text("AMD MFG | Home for 2x-6x or dynamic DFG"));
+                break;
+            }
+        }
         state.fgSettingsChanged = wantAmd != state.amdMfgRequested22 || state.activeFgOutput != configFgOutput ||
                                   state.openFgActive != configOpenFg || state.activeFgInput != configFgInput ||
                                   configNvngxChanged;
@@ -7503,7 +7528,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
             const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
                                                 config->FfxFGIndex.value_or_default(), _ffxFGIndex);
-            if (versions > 0 && !state.amdMfgRequested22)
+            if (versions > 0 && !state.amdMfgBound22.load())
             {
                 ImGui::PushItemWidth(115.0f * menuResScale);
 
@@ -7531,7 +7556,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
             // OpenFG has its own switch beside FG Output
             if (!state.openFgActive)
-                RenderFGModeSlider(ctx, "Frame Gen##fsrfg", state.amdMfgReady22.load() ? 0 : 1, nullptr);
+                RenderFGModeSlider(ctx, "Frame Gen##fsrfg", state.amdMfgBound22.load() ? 0 : 1, nullptr);
 
             bool fgAsync = config->FGAsync.value_or_default();
             if (ImGui::Checkbox("Allow Async", &fgAsync))
@@ -7610,7 +7635,9 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                     }
 
                     ImGui::TableNextColumn();
+                    ImGui::BeginDisabled(state.amdMfgBound22.load());
                     ImGui::Checkbox("FG Only Generated", &state.fgOnlyGenerated);
+                    ImGui::EndDisabled();
                     ShowTooltip("Display only FSR 3.1 Generated frames");
 
                     ImGui::TableNextColumn();

@@ -513,7 +513,8 @@ bool FSRFG_Dx12::Dispatch()
         return FFX_API_RETURN_ERROR;
     };
 
-    fgConfig.onlyPresentGenerated = state.fgOnlyGenerated;
+    // AMD batches need the original present to finish each pair.
+    fgConfig.onlyPresentGenerated = !_amd22 && state.fgOnlyGenerated;
     fgConfig.frameID = willDispatchFrame;
     fgConfig.swapChain = _swapChain;
 
@@ -1171,6 +1172,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
     }
 
     auto dispatchResult = Api22().Dispatch(&_fgContext, &params->header);
+    if (_amd22 && dispatchResult != FFX_API_RETURN_OK)
+        params->numGeneratedFrames = 0;
     LOG_DEBUG("D3D12_Dispatch result: {}, fIndex: {}", (UINT) dispatchResult, fIndex);
 
     _lastFrameId = params->frameID;

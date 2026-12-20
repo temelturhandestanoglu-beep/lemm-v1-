@@ -25,6 +25,8 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
         return;
     _amd22 = nullptr;
     state.amdMfgReady22.store(false);
+    _amdBatch22.store(nullptr);
+    state.amdMfgBound22.store(false);
     if (!factory || !queue || state.openFgActive || state.activeFgOutput != FGOutput::FSRFG ||
         state.activeFgInput != FGInput::Upscaler || state.swapchainInteropApi != SwapchainInteropApi::None)
     {
@@ -67,7 +69,7 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
         api.Dispatch = reinterpret_cast<PfnFfxDispatch>(proc(dll, "ffxDispatch"));
         // After initialization the provider owns callbacks through process exit.
         if (ready && api.CreateContext && api.DestroyContext && api.Configure && api.Query && api.Dispatch &&
-            ready() == 22)
+            proc(dll, "LemmyAmdMultiplier22") && ready() == 22)
             api.dll = dll;
         return api;
     }();
@@ -90,8 +92,9 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
             {
                 _amd22 = &dedicated;
                 _version = feature_version { 4, 0, 2 };
-                state.amdMfgMultiplier22.store(reinterpret_cast<State::AmdMultiplier22>(
+                _amdBatch22.store(reinterpret_cast<unsigned (*)()>(
                     KernelBaseProxy::GetProcAddress_()(dedicated.dll, "LemmyAmdMultiplier22")));
+                state.amdMfgBound22.store(true);
                 LOG_INFO("AMD MFG 2.2: private FSR 4.0.2 provider, native RDNA 4, Home for 2x-6x / DFG");
                 return;
             }

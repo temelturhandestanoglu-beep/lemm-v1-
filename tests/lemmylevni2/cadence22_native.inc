@@ -214,6 +214,7 @@ struct ScopedSkipSpoofingGlobal { ScopedSkipSpoofingGlobal() {} };
 enum class FG_ResourceType { Depth, Velocity };
 struct IFGFeature : IFGFeature_Dx12 {
     UINT GetInterpolatedFrameCount() const;
+    std::atomic<unsigned (*)()> _amdBatch22 { nullptr };
     bool _generationOff{};
     int _framesToInterpolate=1;
 };
@@ -351,6 +352,16 @@ void runOpen() {
 
 @AMD@
 int main() {
+    static unsigned queued = 2;
+    IFGFeature amdCount;
+    assert(amdCount.GetInterpolatedFrameCount()==1);
+    amdCount._amdBatch22.store(+[](){return queued;});
+    for (unsigned n=0;n<1000000;++n) {
+        queued = n%9;
+        assert(amdCount.GetInterpolatedFrameCount()==(queued>=2 && queued<=6 ? queued-1 : 0));
+    }
+    amdCount._amdBatch22.store(nullptr);
+    assert(amdCount.GetInterpolatedFrameCount()==1);
     runXe();
 #ifdef AMD_TEST
     checkAmd();

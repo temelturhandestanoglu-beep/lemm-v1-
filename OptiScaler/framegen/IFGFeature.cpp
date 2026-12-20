@@ -344,6 +344,14 @@ UINT IFGFeature::GetInterpolatedFrameCount() const
     if (_generationOff)
         return 0;
 
+    // Private AMD swapchain only. A requested 6x can submit a 2x batch after
+    // a reset or a failed expansion. Keep the existing limiter and markers in sync.
+    if (const auto batch = _amdBatch22.load(std::memory_order_acquire))
+    {
+        const unsigned count = batch();
+        return count >= 2 && count <= 6 ? count - 1 : 0;
+    }
+
     return _framesToInterpolate < 0 ? 1 : _framesToInterpolate;
 }
 

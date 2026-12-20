@@ -30,6 +30,17 @@ int main() {
     assert(!Windows11Version(true,10,1,26100));
     assert(Windows11Version(true,10,0,22000));
     assert(NativeWindows11(false) && !NativeWindows11(true));
+    for (int i=0; i<128; ++i) {
+        bool amd=i&1, enabled=i&2, waiting=i&4, own=i&8, bound=i&16, active=i&32, paused=i&64;
+        auto status=Explain(amd,enabled,waiting,own,bound,active,paused);
+        assert((status==FgStatus::Ready) == (enabled && !waiting && own && (!amd || bound) && active && !paused));
+        if (!enabled) assert(status==FgStatus::Off);
+        else if (waiting) assert(status==FgStatus::MissingInput);
+        else if (!own) assert(status==FgStatus::MissingSwapchain);
+        else if (amd && !bound) assert(status==FgStatus::Stock);
+        else if (!active) assert(status==FgStatus::Idle);
+        else if (paused) assert(status==FgStatus::Paused);
+    }
     auto admit = [] { return Eligible(true,true,true,0x1002,0x7550); };
     assert(admit());
     {
@@ -80,6 +91,10 @@ assert cpp.count("FfxApiProxy::D3D12_") == 5
 assert "LemmyAmdReady22" in cpp and "LOAD_LIBRARY_SEARCH_SYSTEM32" in cpp
 menu = (op/"menu/menu_common.cpp").read_text()
 assert "FGOutput::AmdMfg" in menu
+assert re.search(r"if \(_amd22 && dispatchResult != FFX_API_RETURN_OK\)\s+params->numGeneratedFrames = 0;", cpp)
+assert "fgConfig.onlyPresentGenerated = !_amd22 && state.fgOnlyGenerated;" in cpp
+assert 'ImGui::BeginDisabled(state.amdMfgBound22.load());' in menu
+assert 'proc(dll, "LemmyAmdMultiplier22")' in cpp
 for site in (cpp, menu):
     assert "LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux)" in site
 assert "primaryGpu.vendorId, primaryGpu.deviceId" in menu

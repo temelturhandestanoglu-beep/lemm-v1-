@@ -132,6 +132,8 @@ def main(old, new, old_ver, new_ver):
                 cases.append((f'modified {path}', flip(path), f'2.2 file differs from CI build: {path}', *required))
             cases.append(('wrong AMD MFG ABI', replace(wrapper, b'LemmyAmdReady22', b'LemmyAmdReady21'),
                           'missing AMD MFG API: LemmyAmdReady22'))
+            cases.append(('missing AMD batch export', replace(wrapper, b'LemmyAmdMultiplier22', b'LemmyAmdMultiplier21'),
+                          'missing AMD MFG API: LemmyAmdMultiplier22'))
             cases.append(('extra provider', lambda c: c.update({'OptiScaler/AmdMfg/Other.dll': c[wrapper]}),
                           'installed file list changed'))
     failed = 0

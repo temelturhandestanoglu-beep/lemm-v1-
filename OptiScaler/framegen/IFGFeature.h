@@ -1,6 +1,7 @@
 #pragma once
 #include "SysUtils.h"
 #include <OwnedMutex.h>
+#include <atomic>
 #include <dxgi1_6.h>
 #include <flag-set-cpp/flag_set.hpp>
 
@@ -77,6 +78,7 @@ class IFGFeature
     UINT64 _lastDispatchedFrame = 0;
     UINT64 _lastFGFrame = 0;
     bool _waitingNewFrameData = false;
+    std::atomic<unsigned (*)()> _amdBatch22 { nullptr };
     int _framesToInterpolate = -1;
     int _maxInterpolationCount = 1;
     bool _supportsDMFG = false;
