@@ -46,12 +46,12 @@ function Ini([string]$path, [string]$section, [string]$key) {
     return $null
 }
 
-function CheckAmdFiles([string]$gameDir, [string]$arch = 'x64') {
+function CheckAmdFiles([string]$gameDir, [string]$arch = 'x64', [string]$sourcePackage = $Package) {
     $recordName = if ($arch -eq 'x86') { 'Lemmylevni-kurulum.txt' } else { 'Mochizuki-install.sha256' }
     $owned = [IO.File]::ReadAllLines((Join-Path $gameDir $recordName))
     foreach ($dll in @('LemmyAmdMfg.dll', 'LemmyFsr402.dll')) {
         $rel = "OptiScaler\AmdMfg\$dll"
-        $digest = Hash (Join-Path $Package $rel)
+        $digest = Hash (Join-Path $sourcePackage $rel)
         $entry = if ($arch -eq 'x86') { "ozet=$digest *OptiScaler64\$rel" } else { "$digest *$rel" }
         Check ((Hash (Join-Path $gameDir $rel)) -eq $digest -and $owned -contains $entry) "$arch owns verified $rel"
         Check (-not (Test-Path -LiteralPath (Join-Path $gameDir $dll))) "$arch keeps $dll isolated"
@@ -587,7 +587,9 @@ if ($PreviousZip) {
                 [IO.File]::Move($savedModel, $obstacle)
             }
         } else {
-            Check (-not (Test-Path -LiteralPath (Join-Path $live 'OptiScaler\AmdMfg'))) 'old x86 upgrade starts without a provider'
+            # Unlike 2.2, the 2.2.1 x86 host already owns the private AMD pair.
+            # Check both hashes, ownership and isolation before replacing the wrapper.
+            CheckAmdFiles $live $arch $previous
         }
         $rc = RunInstaller $opts
         Check ($rc -eq 0 -and (Hash $core) -eq $newCoreHash) "$arch upgrade installed new core"
