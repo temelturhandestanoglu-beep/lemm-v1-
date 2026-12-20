@@ -15,10 +15,13 @@ def cut(text, start, end):
 
 
 assert cpp.count('if (State::Instance().amdFinal221 && !_amd22)') == 2
+guards = ''
 for fn in ('CreateSwapchainInternal', 'CreateSwapchain1Internal'):
     body = cut(cpp, 'bool FSRFG_Dx12::' + fn + '(', '\n}')
     assert body.index('BindAmdMfg22(') < body.index('amdFinal221 && !_amd22') < body.index('Api22().CreateContext')
+    guards += 'bool ' + fn + '()' + cut(body, '{', 'IDXGIFactory* realFactory') + 'return true;}\n'
 dispatch = cut(cpp, 'bool FSRFG_Dx12::Dispatch()', 'void InterpolateCameraBasis')
+rectangle = cut(dispatch, 'fgConfig.allowAsyncWorkloads =', '    if (_reprojectionActive)').partition('\n')[2]
 assert dispatch.index('FinalInputs221(') < dispatch.index('Api22().Dispatch(')
 assert dispatch.index('ExecuteCommandList(fIndex)') < dispatch.index('_final221.Publish(')
 assert 'state.amdGuides221.load(' in dispatch
@@ -26,6 +29,12 @@ callback = cut(cpp, 'ffxReturnCode_t FSRFG_Dx12::DispatchCallback(', '// Skipped
 assert 'state.amdGuides221.load(' not in callback
 ordinary = cut(cpp, '    // check for status\n    if (!Config::Instance()->IsFGEnabled()', 'auto scFormat =')
 provider = cut(cpp, 'ffxReturnCode_t FSRFG_Dx12::DispatchProvider221(', 'FSRFG_Dx12::~FSRFG_Dx12()')
+evaluate = cut(cpp, 'void FSRFG_Dx12::EvaluateState(', 'void FSRFG_Dx12::ReleaseObjects()')
+destroy = cut(cpp, 'void FSRFG_Dx12::DestroyFGContext()', 'bool FSRFG_Dx12::Shutdown()')
+base_fg = (base.parent / 'IFGFeature.cpp').read_text(encoding='utf-8-sig')
+pause = cut(base_fg, 'bool IFGFeature::IsPaused()', 'bool IFGFeature::IsDispatched()').replace('IFGFeature::', '')
+target = cut(base_fg, 'void IFGFeature::UpdateTarget()', 'UINT64 IFGFeature::FrameCount()').replace('IFGFeature::', '')
+assert not any(token in evaluate for token in ('Sleep(', 'WaitFor', 'while ('))
 for fn in ('CreateContext', 'Deactivate', 'ReleaseResourceCopies'):
     body = cut(cpp, 'void FSRFG_Dx12::'+fn+'(', '\n}')
     assert '_final221.Cancel()' in body
@@ -59,6 +68,17 @@ using ffxReturnCode_t = unsigned;
 constexpr unsigned FFX_API_RETURN_OK=0, FFX_API_RETURN_ERROR=1;
 #define LOG_DEBUG(...)
 #define LOG_WARN(...)
+#define LOG_INFO(...) ((void)0)
+#define LOG_FUNC()
+struct ID3D12Device {};
+struct FakeMutex {int getOwner(){return 0;} void unlockThis(int){}};
+struct OwnedLockGuard {OwnedLockGuard(FakeMutex&,int){} ~OwnedLockGuard(){}};
+struct FfxApiProxy {static bool IsFGReady(){return false;} static void InitFfxDx12(){assert(false);}};
+struct Hudfix_Dx12 {static void ResetCounters(){}};
+using Hudfix_Dx11 = Hudfix_Dx12;
+enum class FG_Flags {Hdr,InfiniteDepth,InvertedDepth,JitteredMVs,DisplayResolutionMVs};
+struct FG_Constants {unsigned displayWidth,displayHeight,flags=0;};
+template<auto Flag> void CheckAndUpdateFlag(unsigned,const char*){}
 enum class FGInput { Upscaler, NoFG };
 struct Feature { unsigned frames = 0; unsigned FrameCount(){return frames;} };
 struct State {
@@ -67,6 +87,8 @@ struct State {
     void* currentFG{};
     void* currentFGSwapchain{};
     std::atomic_bool amdMfgBound22{true}, amdGuides221{true};
+    std::atomic_bool amdMfgReady22{true};
+    bool clearCapturedHudlesses=false;
     bool isShuttingDown=false, scChanged=false, fgChanged=false, openFgActive=false;
     FGInput activeFgInput=FGInput::Upscaler;
     static State& Instance(){static State s;return s;}
@@ -74,9 +96,16 @@ struct State {
 struct Option {bool b=true;bool value_or_default()const{return b;}};
 struct Config {
     Option DlssNrPresent, OpenFGFinalImage;
+    std::optional<int> FGRectLeft,FGRectTop,FGRectWidth,FGRectHeight;
     bool enabled=true;
     bool IsFGEnabled(){return enabled;}
     static Config* Instance(){static Config cfg;return &cfg;}
+};
+struct FfxApiRect2D {int32_t left,top,width,height;};
+struct DXGI_SWAP_CHAIN_DESC {struct {UINT Width,Height;} BufferDesc;};
+constexpr int S_OK=0;
+struct MockSwap {
+    int GetDesc(DXGI_SWAP_CHAIN_DESC* desc){desc->BufferDesc={1920,1080}; return S_OK;}
 };
 namespace OpenFG {bool Active(){return false;}}
 struct ffxDispatchDescFrameGeneration {
@@ -90,15 +119,53 @@ struct ffxDispatchDescFrameGeneration {
 struct FSRFG_Dx12 {
     std::unordered_map<FG_ResourceType, UINT64> _resourceFrame;
     UINT64 _frameCount{};
-    struct { unsigned displayWidth, displayHeight; } _constants;
+    FG_Constants _constants;
 ''' + cut(header, 'struct PreparedFrames221', 'bool _amdRetiring22') + r'''
     bool FinalInputs221(const ffxDispatchDescFrameGenerationPrepare& input) const;
-    bool _amd22=true, _amdRetiring22=false, _isActive=true, paused=false;
+    bool _amd22=true, _amdRetiring22=false, _isActive=true;
     void* _fgContext=this;
     void* _swapChainContext=this;
     std::mutex _callbackResourceMutex;
     std::optional<UINT64> _lastFrameId;
-    bool IsPaused(){return paused;}
+    UINT64 _targetFrame=0;
+    unsigned _version{}, _maxRenderWidth=1920, _maxRenderHeight=1080;
+    unsigned destroyFailures=0, destroys=0, creates=0, activates=0, releases=0;
+    FakeMutex Mutex;
+    void Activate(){assert(!_amdRetiring22); ++activates; _isActive=true;}
+    void Deactivate(){_isActive=false; _final221.Cancel();}
+    void ReleaseResourceCopies(){assert(!_amdRetiring22); _final221.Cancel();}
+    void ReleaseObjects(){assert(!_fgContext && !_amdRetiring22); ++releases;}
+    unsigned DestroyContext(void** handle,void*){
+        assert(*handle==this);
+        ++destroys;
+        if (destroyFailures) {--destroyFailures;return FFX_API_RETURN_ERROR;}
+        *handle=nullptr;
+        return FFX_API_RETURN_OK;
+    }
+    void CreateContext(ID3D12Device*,FG_Constants& input) {
+        assert(!_fgContext && !_amdRetiring22);
+        ++creates;
+        _maxRenderWidth=input.displayWidth;
+        _maxRenderHeight=input.displayHeight;
+        _fgContext=this;
+        _isActive=true;
+    }
+    void DestroyFGContext();
+    void EvaluateState(ID3D12Device* device, FG_Constants& fgConstants);
+    FfxApiRect2D Rectangle(bool finalImage) {
+        struct {FfxApiRect2D generationRect{};} fgConfig;
+        auto* config=Config::Instance();
+        const int fIndex=0;
+        UINT64 _interpolationWidth[]={1280};
+        UINT _interpolationHeight[]={720};
+        std::optional<UINT> _interpolationLeft[1]{},_interpolationTop[1]{};
+        MockSwap swap;
+        auto* _swapChain=&swap;
+        (void)finalImage;
+''' + rectangle + r'''
+        return fgConfig.generationRect;
+    }
+''' + pause + target + guards + r'''
     bool IsActive(){return _isActive;}
     unsigned failures=0, calls=0;
     FSRFG_Dx12& Api22(){return *this;}
@@ -109,7 +176,7 @@ struct FSRFG_Dx12 {
 ''' + cut(cpp, 'bool FSRFG_Dx12::FinalInputs221(', 'bool FSRFG_Dx12::Dispatch()') + callback + ordinary + r'''
     return 123; // Reached the ordinary upscaler path.
 }
-''' + provider + r'''
+''' + provider + destroy + evaluate + r'''
 int main() {
     FSRFG_Dx12 fg{};
     fg._constants = {1920,1080};
@@ -168,6 +235,20 @@ int main() {
     s.currentFG=&fg;
     s.currentFGSwapchain=&cmd;
     auto& cfg = *Config::Instance();
+    for(const int bad : {-8,0,32768}) {
+        cfg.FGRectLeft=bad;
+        cfg.FGRectTop=bad+2;
+        cfg.FGRectWidth=bad-1;
+        cfg.FGRectHeight=bad-2;
+        const auto full=fg.Rectangle(true);
+        assert(!full.left && !full.top && full.width==1920 && full.height==1080);
+        const auto manual=fg.Rectangle(false);
+        assert(manual.left==bad && manual.top==bad+2 && manual.width==bad-1 && manual.height==bad-2);
+    }
+    cfg.FGRectLeft=cfg.FGRectTop=cfg.FGRectWidth=cfg.FGRectHeight=std::nullopt;
+    const auto centered=fg.Rectangle(false);
+    assert(centered.left==320 && centered.top==180 && centered.width==1280 && centered.height==720);
+    std::puts("PASS AMD full-frame rectangle, negative and oversized INI, ordinary overrides and centering");
     Feature feature{};
     assert(fg.DispatchCallback(nullptr)==FFX_API_RETURN_ERROR);
     UINT64 id=100;
@@ -202,7 +283,7 @@ int main() {
             if (reason==7) cfg.enabled=false;
             if (reason==8) cfg.DlssNrPresent.b=false;
             if (reason==9) s.currentFeature=&feature;
-            if (reason==10) fg.paused=true;
+            if (reason==10) fg._targetFrame=fg._frameCount;
             if (reason==11) fg._isActive=false;
             if (reason==12) fg._amdRetiring22=true;
             if (reason==13) fg._amd22=false;
@@ -222,7 +303,8 @@ int main() {
             s.currentFeature=nullptr;
             s.currentFG=&fg;
             s.currentFGSwapchain=&cmd;
-            fg.paused=fg._amdRetiring22=false;
+            fg._targetFrame=0;
+            fg._amdRetiring22=false;
             fg._isActive=fg._amd22=true;
             fg._swapChainContext=fg._fgContext=&fg;
             assert(!fg.DispatchCallback(&retry) && !retry.numGeneratedFrames);
@@ -246,6 +328,59 @@ int main() {
         fg.failures=0;
     }
     std::puts("PASS AMD final-image: 100k valid + 1.2M bad inputs, 10k callback cycles, 220k cancellations");
+    ID3D12Device device;
+    FG_Constants size{1280,720};
+    auto tick=[&] {if (cfg.enabled) ++fg._frameCount;fg.EvaluateState(&device,size);};
+    cfg.enabled=false;
+    s.scChanged=s.fgChanged=true;
+    tick();
+    assert(!fg.IsActive() && !fg.destroys && !fg.creates && !s.scChanged && !s.fgChanged);
+    cfg.enabled=true;
+    fg.destroyFailures=2;
+    tick();
+    assert(fg._amdRetiring22 && fg._fgContext && !fg.IsActive() && fg.destroys==1);
+    cfg.enabled=false;
+    const auto stoppedAt=fg._frameCount;
+    for (unsigned n=0;n<50;++n) tick();
+    assert(fg._frameCount==stoppedAt && fg._amdRetiring22 && fg.destroys==1 && !fg.creates && !fg.releases);
+    cfg.enabled=true;
+    for(unsigned n=0;n<10;++n) {tick();assert(fg.IsPaused() && fg.destroys==1 && !fg.creates);}
+    tick();
+    assert(fg._amdRetiring22 && fg.IsPaused() && fg.destroys==2);
+    for(unsigned n=0;n<10;++n) {
+        tick();
+        assert(fg.IsPaused() && fg.destroys==2 && !fg.creates && !fg.activates && !fg.releases);
+    }
+    tick();
+    assert(fg.destroys==3 && fg.creates==1 && fg.releases==1 && !fg._amdRetiring22 && fg.IsPaused());
+    assert(fg._maxRenderWidth==1280 && fg._maxRenderHeight==720);
+    fg.Deactivate(); // Feed withholds guides during warm-up.
+    for(unsigned n=0;n<10;++n) {tick();assert(fg.IsPaused() && !fg.IsActive());}
+    tick();
+    assert(fg.activates==1 && !fg.IsPaused() && fg.IsActive());
+    for(unsigned n=0;n<100000;++n) tick();
+    assert(fg.destroys==3 && fg.creates==1 && fg.activates==1);
+    size.displayWidth=2560;
+    fg.Deactivate();
+    fg.UpdateTarget();
+    tick();
+    assert(fg.destroys==4 && !fg._fgContext);
+    tick();
+    assert(fg.creates==2 && fg._maxRenderWidth==2560 && fg.IsPaused());
+    s.currentFeature=&feature;
+    size.displayHeight=600;
+    tick();
+    assert(fg.destroys==4 && fg.creates==2);
+    for(unsigned mask=0;mask<16;++mask) {
+        fg._amd22=(mask&1)!=0;
+        fg._amdRetiring22=(mask&2)!=0;
+        fg._fgContext=(mask&4)?&fg:nullptr;
+        fg._swapChainContext=(mask&8)?&fg:nullptr;
+        const bool allow=!(mask&1) || !(mask&14);
+        assert(fg.CreateSwapchainInternal()==allow && fg.CreateSwapchain1Internal()==allow);
+        assert(fg._fgContext==((mask&4)?&fg:nullptr) && fg._swapChainContext==((mask&8)?&fg:nullptr));
+    }
+    std::puts("PASS AMD resize, two failed destroys, paced retry, warm-up, 100k stable frames and both entry guards");
 }
 '''
 with tempfile.TemporaryDirectory() as td:

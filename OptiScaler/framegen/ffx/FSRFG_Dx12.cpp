@@ -491,7 +491,13 @@ bool FSRFG_Dx12::Dispatch()
 
     fgConfig.allowAsyncWorkloads = !finalImage && config->FGAsync.value_or_default();
 
-    // if (state.activeFgInput != FGInput::Upscaler)
+    if (finalImage)
+    {
+        // The optical-flow pair covers the entire display, regardless of an old game's INI overrides.
+        fgConfig.generationRect = { 0, 0, static_cast<int>(_constants.displayWidth),
+                                    static_cast<int>(_constants.displayHeight) };
+    }
+    else
     {
         // use swapchain buffer info
         DXGI_SWAP_CHAIN_DESC scDesc1 {};
@@ -1324,6 +1330,8 @@ void FSRFG_Dx12::DestroyFGContext()
         if (_amd22 && result != FFX_API_RETURN_OK)
         {
             _amdRetiring22 = true;
+            _isActive = false;
+            UpdateTarget();
             State::Instance().amdMfgReady22.store(false);
             LOG_WARN("AMD MFG context is still draining");
             return;
@@ -1358,6 +1366,10 @@ bool FSRFG_Dx12::Shutdown()
 bool FSRFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue,
                                          DXGI_SWAP_CHAIN_DESC* desc, IDXGISwapChain** swapChain)
 {
+    // Replacement can reach here after an incomplete provider teardown.
+    if (_amd22 && (_swapChainContext || _fgContext || _amdRetiring22))
+        return false;
+
     IDXGIFactory* realFactory = nullptr;
     ID3D12CommandQueue* realQueue = nullptr;
 
@@ -1408,6 +1420,9 @@ bool FSRFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQu
                                           DXGI_SWAP_CHAIN_DESC1* desc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
                                           IDXGISwapChain1** swapChain)
 {
+    if (_amd22 && (_swapChainContext || _fgContext || _amdRetiring22))
+        return false;
+
     IDXGIFactory* realFactory = nullptr;
     ID3D12CommandQueue* realQueue = nullptr;
 
@@ -1528,6 +1543,8 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
         if (_amd22 && result != FFX_API_RETURN_OK)
         {
             _amdRetiring22 = true;
+            _isActive = false;
+            UpdateTarget();
             State::Instance().amdMfgReady22.store(false);
             LOG_WARN("AMD MFG context is still draining");
             return;
@@ -1828,6 +1845,17 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
         return;
     }
 
+    // A failed destroy retains the provider handle and its resources. Retry once
+    // after the normal frame delay, never spin or reactivate a retiring context.
+    if (_amdRetiring22)
+    {
+        if (!Config::Instance()->IsFGEnabled() || IsPaused() || !_fgContext)
+            return;
+        DestroyFGContext();
+        if (_amdRetiring22)
+            return;
+    }
+
     // DLSSG can update flags in eval, FSR FG requires context recreation for this
     CheckAndUpdateFlag<FG_Flags::Hdr>(fgConstants.flags, "HDR");
     CheckAndUpdateFlag<FG_Flags::InfiniteDepth>(fgConstants.flags, "Infinite Depth");
@@ -1846,6 +1874,13 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
     // If FG Enabled from menu
     if (Config::Instance()->IsFGEnabled())
     {
+        // Final-image guides match the display exactly. A resize while FG was
+        // disabled can clear both change flags before the first usable pair.
+        const bool finalSizeChanged =
+            _amd22 && State::Instance().amdFinal221 && !State::Instance().currentFeature && fgConstants.displayWidth &&
+            fgConstants.displayHeight &&
+            (fgConstants.displayWidth != _maxRenderWidth || fgConstants.displayHeight != _maxRenderHeight);
+
         // If FG context is nullptr
         if (_fgContext == nullptr)
         {
@@ -1856,7 +1891,7 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
             UpdateTarget();
         }
         // If there is a change deactivate it
-        else if (State::Instance().fgChanged)
+        else if (State::Instance().fgChanged || finalSizeChanged)
         {
             Deactivate();
 
@@ -1864,7 +1899,7 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
             UpdateTarget();
 
             // Destroy if Swapchain has a change destroy FG Context too
-            if (State::Instance().scChanged)
+            if (State::Instance().scChanged || finalSizeChanged)
                 DestroyFGContext();
         }
 
