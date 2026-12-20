@@ -9,6 +9,7 @@ root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().pare
 op = root / 'OptiScaler'
 dx = (op / 'with_dx12/dx9_with_dx12.cpp').read_text(encoding='utf-8-sig')
 common = (op / 'dlssnr/AmdFinalGuides221.h').read_text(encoding='utf-8-sig')
+selector = (op / 'dlssnr/backend/Selector.cpp').read_text(encoding='utf-8-sig')
 assert 'params.Windowed && params.SwapEffect != D3DSWAPEFFECT_FLIPEX' in dx
 assert 'state.activeFgOutput == FGOutput::FSRFG' in dx
 assert 'SpaceFrameGeneration(' not in dx
@@ -23,6 +24,7 @@ cpp = r"""
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <dlssnr/backend/Kind.h>
 #define LOG_INFO(...) ((void)0)
 #define LOG_WARN(...) ((void)0)
 #define LOG_ERROR(...) ((void)0)
@@ -111,16 +113,20 @@ struct State{
     static State& Instance(){static State s;return s;}
 };
 struct Config {
-    struct Opt{bool active=true;bool value_or_default()const{return active;}} FGEnabled;
+    struct Opt{bool active=true;bool value_or_default()const{return active;}} FGEnabled,DlssNrEnabled{false};
     static Config* Instance(){static Config c;return &c;}
 };
-static bool neural=false,iconic=false,good=true,copy=true;
+static bool& neural=Config::Instance()->DlssNrEnabled.active;
+static bool iconic=false,good=true,copy=true,lastNeural=false;
 static int renders=0;
 static double clockMs=100;
 bool IsIconic(int){return iconic;}
-bool NrWanted(){return neural;}
 int NrSettings(){return 0;}
-namespace DlssNr::Backend{bool PresentRuntimeSupported(){return true;}}
+namespace DlssNr::Backend{
+    const char* selected="mochizuki";
+    Kind ActiveKindFromConfig(){return ParseKind(selected);}
+@RUNTIME_GATE@
+}
 namespace MenuOverlayDx{void CleanupRenderTarget(bool,int){}}
 namespace FgQueues22{
     struct Scope{};int hr=0,waits=0,forgets=0;
@@ -134,7 +140,8 @@ namespace AmdPresentExperimental{
     bool IsTarget(){return target;}
     Guides LastGuides(){return {{&flow},{&z},flow.Width,flow.Height};}
     bool Render(IDXGISwapChain*,int,std::filesystem::path,int,Guides* out,bool n,bool pipe,bool){
-        assert(n==neural&&!pipe);++renders;*out=LastGuides();return good;
+        assert(n==(neural&&DlssNr::Backend::PresentRuntimeSupported())&&!pipe);
+        lastNeural=n;++renders;*out=LastGuides();return good;
     }
 }
 namespace LemmyAmd221 {
@@ -197,6 +204,18 @@ int main(){
     fg.reject=true;step();assert(!state.amdGuides221&&!fg.active);fg.reject=false;
     neural=true;step();assert(fg.active&&state.amdGuides221);iconic=true;step();assert(!state.amdGuides221);
     iconic=false;neural=false;enabled=false;int before=renders;step();assert(renders==before&&!fg.active);
+    for(const char* optout:{"off","NONE"}){
+        DlssNr::Backend::selected=optout;
+        for(bool nr:{false,true}){
+            neural=nr;enabled=false;before=renders;step();
+            assert(renders==before&&!fg.active&&!state.amdGuides221);
+            enabled=true;step();assert(renders==before+1&&fg.active&&state.amdGuides221&&fg.reset&&!lastNeural);
+            step();assert(!fg.reset&&state.amdGuides221);
+            good=false;step();assert(!state.amdGuides221&&!fg.active);
+            good=true;step();assert(fg.reset&&state.amdGuides221&&!lastNeural&&renders==before+4);
+        }
+    }
+    DlssNr::Backend::selected="mochizuki";step();assert(lastNeural);neural=false;
     enabled=true;b.width=1280;b.heldGuides=AmdPresentExperimental::LastGuides();
     sc.resize=-1;step();assert(!state.amdGuides221&&b.heldGuides.motion&&b.swapWidth==1920);
     sc.resize=0;step();assert(!b.heldGuides.motion&&b.swapWidth==1280&&!state.amdGuides221);
@@ -210,6 +229,9 @@ int main(){
     Bridge xe;assert(xe.CreatePresenter(&f)&&!xe.amdPresenter&&xe.Query()&&XeFGProxy::queries==1);
     assert(NeedFlowOnly221(false,true));
     xe.PresentThroughSwap(nullptr,1);assert(renders==calls+1);
+    DlssNr::Backend::selected="off";assert(!NeedFlowOnly221(false,true));
+    xe.PresentThroughSwap(nullptr,1);assert(renders==calls+1);
+    DlssNr::Backend::selected="mochizuki";
     state.amdFinal221=false;state.amdFallback221=false;
     assert(PresenterWanted()&&!NeedFlowOnly221(false,true));xe.PresentThroughSwap(nullptr,1);assert(renders==calls+1);
     puts("PASS DX9 x64: 4097 steady frames, NR-off flow, rejection, retry, reset, SDK separation, XeFG fallback");
@@ -217,7 +239,8 @@ int main(){
 """
 for name, body in {
     'COMMON':cut(common,'inline bool Bound()', 'inline void RenderFinal('),
-    'WANTED':cut(dx,'bool PresenterWanted()', 'AmdPreSr::Settings NrSettings()'),
+    'WANTED':cut(dx,'bool NrWanted()', 'AmdPreSr::Settings NrSettings()'),
+    'RUNTIME_GATE':cut(selector,'bool PresentRuntimeSupported()', 'MochizukiPlace MochizukiPlacementNow()'),
     'FEED':cut(dx,'bool NeedFlowOnly221(', 'struct Bridge'),
     'CREATE':cut(dx,'        ComPtr<IDXGISwapChain1> created;', '    // A frame that cannot reach'),
     'RELEASE':cut(dx,'    bool ReleasePresenter(', '    bool CreatePresenter()'),
@@ -230,5 +253,5 @@ for name, body in {
     cpp = cpp.replace('@' + name + '@',body.replace('ComPtr<IDXGISwapChain1>', 'Ref<IDXGISwapChain>'))
 with TemporaryDirectory() as td:
     exe = Path(td)/'dx9'
-    subprocess.run(CXX + ['-no-pie','-x','c++','-','-o',str(exe)],input=cpp,text=True,check=True)
+    subprocess.run(CXX + ['-no-pie','-I',str(op),'-x','c++','-','-o',str(exe)],input=cpp,text=True,check=True)
     subprocess.run([exe],check=True)

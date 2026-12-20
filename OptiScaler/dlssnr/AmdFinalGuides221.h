@@ -109,7 +109,7 @@ inline void RenderFinal(IDXGISwapChain* sc, bool bridge, double lastReturnMs)
     auto* fg = state.currentFG;
     if (!Bound() || !sc || sc != state.currentFGSwapchain || state.currentFeature)
         return;
-    if (!fg || !AmdPresentExperimental::IsTarget() || !DlssNr::Backend::PresentRuntimeSupported())
+    if (!fg || !AmdPresentExperimental::IsTarget())
         return Miss(fg);
     auto* queue = fg->GetCommandQueue();
     Microsoft::WRL::ComPtr<ID3D12Device> device;
@@ -119,7 +119,8 @@ inline void RenderFinal(IDXGISwapChain* sc, bool bridge, double lastReturnMs)
         return Miss(fg);
 
     const auto& config = *Config::Instance();
-    const bool neural = config.DlssNrEnabled.value_or_default();
+    // An explicit NrBackend=off still permits the presenter's independent optical flow for AMD.
+    const bool neural = config.DlssNrEnabled.value_or_default() && DlssNr::Backend::PresentRuntimeSupported();
     const bool enabled = config.IsFGEnabled();
     AmdPresentExperimental::Guides guides;
     bool ready = false;

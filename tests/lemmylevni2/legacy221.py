@@ -17,17 +17,60 @@ assert 'config->DlssNrPresent' not in hooks[hooks.index('static bool SelectAmdFi
 body = hooks[hooks.index('static bool SelectAmdFinal221('):hooks.index('HRESULT FGHooks::CreateSwapChain(')]
 child = (op/'dlssnr/amd/ChildFgSettings.h').read_text()
 child = child[child.index('inline void ChildFallback221()'):child.index('// What the running presenter')]
+options = (op/'Config.h').read_text(encoding='utf-8-sig')
+options = options[options.index('enum HasDefaultValue'):options.index('};',options.index('class CustomOptional'))+2]
+parser = (op/'Config.cpp').read_text(encoding='utf-8-sig')
+parser = parser[parser.index('if (auto forceXell ='):parser.index('auto ftInput =')]
+resolve = init[init.index('// Restore an explicit AMD') if '// Restore an explicit AMD' in init else init.index('const auto finalImageFgOutput'):init.index('const auto finalImageFgOutput')]
 cpp = r"""
 #include <cassert>
+#include <optional>
+#include <string>
+#include <concepts>
 #include <atomic>
 #include <cstdio>
 #include <thread>
 #include "dlssnr/AmdMfgPolicy22.h"
 struct IDXGIFactory {};
 struct ID3D12CommandQueue {};
-enum class FGOutput { NoFG, XeFG, FSRFG, DLSSG };
+enum class FGOutput { NoFG, XeFG, FSRFG, DLSSG, AmdMfg };
 enum class API { DX11, DX12, OpenGL, Vulkan };
-enum class FGInput { Upscaler, NoFG };
+enum class FGInput { Upscaler, NoFG, ForceXeLL, NvngxFG };
+""" + options + r"""
+struct Config {
+    CustomOptional<enum FGInput> FGInput { FGInput::NoFG };
+    CustomOptional<enum FGOutput> FGOutput { FGOutput::NoFG };
+    CustomOptional<bool> ForceXeLL {false};
+    static Config* Instance() {static Config c;return &c;}
+    void parse(std::optional<bool> force){
+        auto readBool = [&](auto, auto){return force;};
+        """ + parser + r"""
+        ForceXeLL.set_from_config(force);
+    }
+};
+static void resolve221(){
+""" + resolve + r"""
+}
+static void verifySelection(){
+    auto* c=Config::Instance();
+    for(auto input:{FGInput::Upscaler,FGInput::NoFG,FGInput::NvngxFG})
+    for(auto output:{FGOutput::XeFG,FGOutput::NoFG,FGOutput::FSRFG,FGOutput::DLSSG,FGOutput::AmdMfg})
+    for(int mode=0;mode<3;mode++){
+        *c=Config{};
+        c->FGInput.set_from_config(input); c->FGOutput.set_from_config(output);
+        std::optional<bool> force;
+        if(mode)force=mode==2;
+        c->parse(force);
+        resolve221();resolve221();
+        bool xe = mode==2 && !(input==FGInput::Upscaler && output==FGOutput::AmdMfg);
+        assert(c->FGInput.value_or_default()==(xe?FGInput::ForceXeLL:input));
+        assert(c->FGOutput.value_or_default()==(xe?FGOutput::XeFG:output));
+        assert(c->ForceXeLL.value_or_default()==xe);
+        assert(c->FGInput.value_as_chosen()==input && c->FGOutput.value_as_chosen()==output);
+        assert(c->ForceXeLL.value_as_chosen()==force);
+    }
+    std::puts("PASS 45 ForceXeLL startup profiles, effective route and persistent preferences");
+}
 enum class SwapchainInteropApi { None, Dx11wDx12 };
 struct State {
     API swapchainApi = API::DX11;
@@ -52,6 +95,7 @@ namespace XeFGProxy { bool InitXeFG(){++xeload;return xe;} }
 #define LOG_INFO(...)
 """ + body + child + r"""
 int main(){
+    verifySelection();
     using namespace LemmyAmd22;
     auto& state=State::Instance();
     for (unsigned round=0;round<4096;round++)

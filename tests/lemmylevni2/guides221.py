@@ -27,6 +27,13 @@ assert "guides && !context->stopped && context->lastFlowValid" in present
 assert "guides->reset = context->lastReset" in present
 assert "depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON" in present
 assert "motion.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE," in present
+backend_guard = present[present.index("if (neural && !mochizuki && !runtimeLoaded &&"):present.index(
+    "// WaitForFrame has already covered both lists")]
+assert "if (record && mochizuki)" in present
+assert present.index("const bool record = neural && mochizuki;") < present.index(
+    "RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);")
+selector = (root / "dlssnr/backend/Selector.cpp").read_text(encoding="utf-8-sig")
+runtime_gate = selector[selector.index("bool PresentRuntimeSupported()"):selector.index("MochizukiPlace MochizukiPlacementNow()")]
 
 cpp = r"""
 #include <algorithm>
@@ -36,6 +43,8 @@ cpp = r"""
 #include <cstdint>
 #include <cstdio>
 #include <limits>
+#include <memory>
+#include <dlssnr/backend/Kind.h>
 using UINT = unsigned;
 using UINT64 = uint64_t;
 using DXGI_FORMAT = int;
@@ -110,7 +119,14 @@ double MillisecondsNow(){return now;}
 struct Path {int parent_path(){return 0;}};
 Path DllPath(){return {};}
 }
-namespace DlssNr::Backend {bool ok=true;bool PresentRuntimeSupported(){return ok;}}
+namespace DlssNr::Backend {
+const char* selected="mochizuki";
+Kind ActiveKindFromConfig(){return ParseKind(selected);}
+@RUNTIME_GATE@
+struct MochizukiBackend {
+    MochizukiBackend(ID3D12Device*,Queue*,int,bool){assert(PresentRuntimeSupported());}
+};
+}
 namespace DlssNr::AmdBridge {
 struct Settings {int spinDraw=9;};
 Settings SettingsFromConfig(const Config&,float){return {};}
@@ -123,6 +139,15 @@ bool IsTarget(){return target;}
 bool Render(IDXGISwapChain* sc,Queue* q,int,DlssNr::AmdBridge::Settings settings,Guides* out,bool neural,bool bridge,bool){
     assert(sc==&chain&&q==&queue&&!settings.spinDraw);
     assert(bool(out)==Config::Instance()->FGEnabled.val);
+    assert(!neural || DlssNr::Backend::PresentRuntimeSupported());
+    // Exercise the actual first-frame runtime creation and recording guard from Context::Frame.
+    Ptr<ID3D12Device> device{&q->device};
+    Ptr<Queue> queue{q};
+    int directory=0;
+    bool runtimeLoaded=false;
+    std::unique_ptr<DlssNr::Backend::MochizukiBackend> mochizuki;
+    @BACKEND_GUARD@
+    assert(runtimeLoaded==neural&&record==neural);
     ++renders;lastBridge=bridge;lastNeural=neural;
     if(!valid||!out)return false;
     *out={{&mv},{&::depth},mv.d.Width,mv.d.Height,cut};
@@ -224,17 +249,36 @@ int main(){
         c.FGEnabled.val=false;draw(bridge,false,false);assert(renders==frames);
         c.DlssNrEnabled.val=true;draw(bridge,false,false);assert(renders==frames+1);
         c.FGEnabled.val=true;draw(bridge,true,true);
+        // An explicit backend opt-out survives an upgrade. AMD needs motion even when NR cannot run.
+        for(const char* optout:{"off","NONE"}){
+            DlssNr::Backend::selected=optout;
+            for(bool nr:{false,true}){
+                c.DlssNrEnabled.val=nr;
+                Miss(&f);
+                const auto before=renders;
+                c.FGEnabled.val=false;draw(bridge,false,false);assert(renders==before);
+                c.FGEnabled.val=true;draw(bridge,true,true);
+                assert(renders==before+1&&!lastNeural&&lastBridge==bridge);
+                draw(bridge,true,false);
+                valid=false;draw(bridge,false,false);
+                valid=true;draw(bridge,true,true);
+                assert(!lastNeural&&renders==before+4);
+            }
+        }
+        DlssNr::Backend::selected="mochizuki";draw(bridge,true,false);assert(lastNeural);
         for(int k=0;k<12;++k){
             iconic=k==0;queue.fail=k==1;chain.fail=k==2;f.haveQueue=k!=3;
-            target=k!=4;DlssNr::Backend::ok=k!=5;valid=k!=6;f.activation=k!=7;
+            target=k!=4;valid=k!=6;f.activation=k!=7;
+            if(k==5)chain.desc.BufferDesc.Height=0;
             f.badMV=k==8;f.badDepth=k==9;f.context=k!=10;
             if(k==11)chain.desc.BufferDesc.Width++;
             draw(bridge,false,false);
             if(k==8)assert(f.calls==1);
             if(k==9)assert(f.calls==2);
             if(k==11)chain.desc.BufferDesc.Width--;
+            if(k==5)chain.desc.BufferDesc.Height=mv.d.Height;
             iconic=queue.fail=chain.fail=f.badMV=f.badDepth=false;
-            f.haveQueue=target=DlssNr::Backend::ok=valid=f.activation=f.context=true;
+            f.haveQueue=target=valid=f.activation=f.context=true;
             draw(bridge,true,true);draw(bridge,true,false);
         }
         mv.d.Width=depth.d.Width=chain.desc.BufferDesc.Width=bridge?1920:2560;
@@ -284,7 +328,8 @@ int main(){
 """
 with tempfile.TemporaryDirectory() as temp:
     binary = Path(temp) / "guides"
-    subprocess.run(["g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-O1", "-no-pie",
+    subprocess.run(["g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-O1", "-no-pie", "-I", root,
                     "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-xc++", "-", "-o", binary],
-                   input=cpp.replace("@FEED@", feed), text=True, check=True)
+                   input=cpp.replace("@FEED@", feed).replace("@RUNTIME_GATE@", runtime_gate).replace(
+                       "@BACKEND_GUARD@", backend_guard), text=True, check=True)
     subprocess.run([binary], check=True)

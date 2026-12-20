@@ -22,7 +22,7 @@ PresentWithoutUpscaler=true
 
 ## Kare akışı ve sınırlar
 
-D3D9 köprüsü kopyadan sonra kılavuzları kendi üretir. Yerel D3D12 yolu aynı kareyi ikinci kez işlemez. AMD isteğinde NR kapatılıp FG açık bırakıldığında yalnız optik akış çalışır. Bu davranış başlangıçta XeFG'ye dönen AMD isteğini de kapsar.
+D3D9 köprüsü kopyadan sonra kılavuzları kendi üretir. Yerel D3D12 yolu aynı kareyi ikinci kez işlemez. AMD isteğinde NR kapatılıp FG açık bırakıldığında yalnız optik akış çalışır. AMD sağlayıcısı bağlıyken eski profilde `NrBackend=off` veya `none` seçilmiş olması bu akışı engellemez. Başlangıçta XeFG'ye dönen isteklerde mevcut motor koşulu korunur.
 
 Ortak `LemmyAmd221::Feed` ekran boyutunda RG16F hareket ve sabit 0,5 değerli R32F derinlik ister. İki kabulden önce hazır işareti verilmez. Günlükteki `AMD guides 1` bu kabulü gösterir. Kaç karenin ekrana ulaştığını göstermez. Derinlik oyun geometrisinden gelmediği için örtüşmeler, hızlı kamera dönüşleri ve arayüz için gerçek oyun denemesi gerekir.
 
@@ -35,5 +35,7 @@ ASAN_OPTIONS=detect_leaks=0 python3 -B tests/lemmylevni2/dx9221.py
 ```
 
 Test, üretim dosyasından sunum oluşturma, kare besleme, sorgu, hata ve kapatma işlevlerini ve ortak kılavuz kodunu alarak C++20 ile derler. D3D ve sağlayıcı çağrıları CPU üzerinde taklit edilir. 4.097 karelik dizide ek geçiş beklemesi görülmedi. Eksik çift, reddedilen kaynak, duraklama, uzun aralık, küçültülmüş pencere, boyutlandırma hatası ve yeniden deneme, kapatma hatası ve yeniden deneme, XeFG'ye dönüş ve SDK ayrımı geçti. Mevcut `check_legacy_frame_reuse` denetimi de geçti.
+
+`194763e` sürümünde kapalı motor testi ilk etkin AMD karesinde kılavuz sunulamadığı için başarısız oldu. Düzeltmeden sonra gerçek `NrWanted` ve `NeedFlowOnly221` işlevleri ile iki motor kapatma değeri, NR anahtarının iki konumu, FG kapatma ve yeniden başlatma, eksik akıştan dönüş ve XeFG davranışı doğrulandı.
 
 Linux'ta ASan ve UBSan açık, ptrace nedeniyle sızıntı taraması kapalıydı. Windows derlemesi, fiziksel kartta oyun çalıştırma, FPS, görüntü kalitesi ve gecikme ölçümü bu testin kapsamı dışında.

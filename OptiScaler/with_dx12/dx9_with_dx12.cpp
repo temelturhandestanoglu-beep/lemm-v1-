@@ -67,14 +67,15 @@ ComPtr<ID3D12Resource> Buffer(ID3D12Device* device, D3D12_HEAP_TYPE heap, UINT64
     return buffer;
 }
 
-// An AMD request can fall back to XeFG before DXGI creates the presenter.
-// Only that session may request optical flow while neural rendering is off.
+// AMD's guides can run even with NrBackend=off. Preserve the XeFG fallback's existing runtime requirement.
 bool NeedFlowOnly221(bool amd, bool enabled)
 {
     auto& state = State::Instance();
     return enabled && state.amdFinal221 && state.activeFgInput == FGInput::Upscaler && !state.currentFeature &&
-           (amd ? LemmyAmd221::Bound() : state.activeFgOutput == FGOutput::XeFG && state.amdFallback221.load()) &&
-           AmdPresentExperimental::IsTarget() && DlssNr::Backend::PresentRuntimeSupported();
+           AmdPresentExperimental::IsTarget() &&
+           (amd ? LemmyAmd221::Bound()
+                : state.activeFgOutput == FGOutput::XeFG && state.amdFallback221.load() &&
+                      DlssNr::Backend::PresentRuntimeSupported());
 }
 
 // The DX9 presenter feeds a single provider. The DXGI Present hook skips the
