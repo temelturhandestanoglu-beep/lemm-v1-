@@ -74,4 +74,10 @@ export VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_
 bash tests/fast217.sh ../spv --prior-auto
 ```
 
-`--prior-auto` seçeneği Git geçmişinden `4b70075` sürümünün iki Interleaved 2 shader çeşidini geçici klasöre derler. Bunun yerine önceden hazırlanmış bir dizin de verilebilir. İkinci parametre verilmezse yalnız eski shader karşılaştırması atlanır. Betik Vulkan doğrulama hatası veya test başarısızlığı durumunda sıfırdan farklı çıkış kodu verir. Komut kuyruğunu okumadan önce bekleme sadece test programında yapılır.
+`--prior-auto` seçeneği Git geçmişinden `4b70075` ve `7c08ee4` sürümlerinin iki Interleaved 2 gölgelendirici çeşidini geçici klasörlere derler. Doğrudan bir dizin verilirse yalnız ilk referans karşılaştırması yapılır. İkinci parametre verilmezse önceki gölgelendiricilerle karşılaştırma atlanır. Betik Vulkan doğrulama hatası veya test başarısızlığı durumunda sıfırdan farklı çıkış kodu verir. Komut kuyruğunu okumadan önce bekleme sadece test programında yapılır.
+
+## Geçiş gücü
+
+Sürgü için referans Aday 2'deki `7c08ee4` gölgelendiricisidir. Varsayılan 2,00 değerinde üç dizinin bütün çıktı baytlarının bu referansla eşleşmesi gerekir. Diziler hareket ve derinlik birlikte, yalnız hareket ve hareket verisi olmadan çalışır.
+
+Canlı denemede güç her karede 1,00 → 1,50 → 2,00 → 2,50 → 3,00 → 2,00 → 2,00 sırasıyla değiştirilir. Her iki aşamanın da her değeri görmesi için döngü yedi karedir. Hareketli ve hareketsiz veri yollarında ara değerlerin çıktıyı etkilediği, 2,00'a her dönüşte çıktının sabit ayardaki aynı kareyle birebir eşleştiği ve çağrı sayılarının korunması sınanır.
