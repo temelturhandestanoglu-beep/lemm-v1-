@@ -106,7 +106,7 @@ struct Ctx
     Ptr<ID3D12Device> device;
     Ptr<ID3D12GraphicsCommandList> cmd { &list };
     Ptr<ID3D12DescriptorHeap> heap { &heapObject };
-    // 2.1.14: motion is cleared for F5 and for a FidelityFX frame without densify, never for one with it.
+    // An invalid guide is cleared exactly once. No pre-clear is needed before a full write.
     int motionClears = 0;
     void ClearGuide(UINT slot, D3D12_RESOURCE_STATES)
     {
@@ -120,6 +120,16 @@ struct Ctx
     UINT flowFrames = 0;
     bool sceneReadbackPending = false;
     std::unique_ptr<F5Flow> f5;
+    // Only the scheduling boundary is synchronous here. f5perf222.py exercises the real worker and handoff.
+    struct {
+        bool Poll(ID3D12Device* d, std::unique_ptr<F5Flow>& flow, bool& cold)
+        {
+            cold = false;
+            flow = std::make_unique<F5Flow>();
+            flow->Init(d);
+            return true;
+        }
+    } f5Warm;
     bool f5Reported = false, f5WasValid = false, lastUsedF5 = false;
     int ffxRecords = 0, ffxReads = 0, ffxQueues = 0;
     bool ffxCut = false;
@@ -198,7 +208,14 @@ int main()
         r = Frame(c);
         CHECK(!r.cut && !r.justValid);
         CHECK(c.ffxRecords == 0 && c.ffxReads == 0 && c.ffxQueues == 0 && F5Flow::inits == 1 && warnings == 0);
-        CHECK(c.motionClears == 3); // F5 gets a cleared buffer every frame, as before 2.1.14
+        CHECK(c.motionClears == 0); // three full writes, no redundant motion clear
+        F5Flow::validFromRecord = false;
+        r = Frame(c);
+        CHECK(r.usedF5 && !r.valid && !r.justValid && c.motionClears == 1);
+        F5Flow::validFromRecord = true;
+        r = Frame(c);
+        CHECK(r.usedF5 && r.valid && r.justValid && c.motionClears == 1);
+        CHECK(c.list.heapSets == 1); // only the warming case had to restore the original guide heap
         // 3. Back to FidelityFX: its history starts over, F5's is reset.
         cfg.LegacyFlowEngine.v = 0;
         c.flowFrames = 40;
@@ -217,7 +234,7 @@ int main()
         const int before = c.motionClears;
         auto r = Frame(c);
         CHECK(!r.usedF5 && c.ffxRecords == 1 && c.flowFrames == 1 && warnings == 1);
-        CHECK(c.motionClears == before + 1); // cleared once for F5; the warming FidelityFX frame keeps that zero
+        CHECK(c.motionClears == before + 1); // F5 failed before writing and FidelityFX was warming
         for (int i = 0; i < 10; ++i)
             r = Frame(c);
         CHECK(!r.usedF5 && c.ffxRecords == 11 && F5Flow::records == 3 && warnings == 1 && F5Flow::inits == 1);

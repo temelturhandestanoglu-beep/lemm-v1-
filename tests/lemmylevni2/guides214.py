@@ -179,7 +179,7 @@ struct Ctx
         owned.back()->name = name;
         return owned.back().get();
     }
-    bool F5Ready()
+    bool F5Ready(bool* = nullptr)
     {
         if (!wantF5) return false;
         if (!f5) f5 = std::make_unique<F5Flow>();

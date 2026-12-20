@@ -13,6 +13,7 @@
 #include <wrl/client.h>
 #include <d3dcompiler.h>
 #include "../../OptiScaler/dlssnr/amd/F5Flow.h"
+#include "../../OptiScaler/dlssnr/amd/F5Warm222.h"
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
@@ -107,7 +108,8 @@ static void Barrier(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RESOU
 
 int main(int argc, char** argv)
 {
-    if (argc != 5)
+    const bool prepared = argc == 6 && !std::strcmp(argv[5], "--prepared");
+    if (argc != 5 && !prepared)
         return 2;
     const std::string dir = argv[1];
     const UINT w = std::atoi(argv[2]), h = std::atoi(argv[3]), frames = std::atoi(argv[4]);
@@ -137,11 +139,38 @@ int main(int argc, char** argv)
     g.device->GetCopyableFootprints(&f16, 0, 1, 0, &out, nullptr, nullptr, &outBytes);
     auto upload = g.Buffer(inBytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
     auto readback = g.Buffer(outBytes, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
+    // Test only. A missing store anywhere in a valid motion guide must leave an FP16 NaN.
+    auto poison = g.Buffer(outBytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
+    void* bytes = nullptr;
+    Check(poison->Map(0, nullptr, &bytes), "Map poison");
+    std::memset(bytes, prepared ? 0xff : 0, size_t(outBytes));
+    poison->Unmap(0, nullptr);
     const auto readState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     D3D12_RESOURCE_STATES frameState = D3D12_RESOURCE_STATE_COPY_DEST;
 
-    AmdPresentExperimental::F5Flow engine;
-    if (!engine.Init(g.device.Get()))
+    std::unique_ptr<AmdPresentExperimental::F5Flow> ready;
+    if (prepared)
+    {
+        AmdPresentExperimental::F5Warm222 warm;
+        bool cold = false;
+        const auto started = GetTickCount64();
+        // Test harness only. Present continues rendering while the callback runs.
+        while (!warm.Poll(g.device.Get(), ready, cold))
+        {
+            if (GetTickCount64() - started > 60000)
+                return 20;
+            Sleep(1);
+        }
+        if (!ready)
+            return 21;
+    }
+    else
+    {
+        ready = std::make_unique<AmdPresentExperimental::F5Flow>();
+        ready->Init(g.device.Get());
+    }
+    auto& engine = *ready;
+    if (!engine.Ready())
     {
         std::fprintf(stderr, "F5 init: %s\n", engine.Error().c_str());
         return 3;
@@ -169,6 +198,10 @@ int main(int argc, char** argv)
         src.pResource = upload.Get();
         src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
         src.PlacedFootprint = in;
+        g.cmd->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+        dst.pResource = answer.Get();
+        src.pResource = poison.Get();
+        src.PlacedFootprint = out;
         g.cmd->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
         Barrier(g.cmd.Get(), frame.Get(), D3D12_RESOURCE_STATE_COPY_DEST, readState);
         Barrier(g.cmd.Get(), answer.Get(), D3D12_RESOURCE_STATE_COPY_DEST, readState);

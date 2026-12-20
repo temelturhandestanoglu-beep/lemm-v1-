@@ -14,6 +14,7 @@
 #include "AmdPreSr.h"
 #include "Foveation.h"
 #include "F5Flow.h"
+#include "F5Warm222.h"
 #include "ResidualStabilizer.h"
 #include "StallWatch.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
@@ -180,6 +181,7 @@ struct Context
     UINT flowFrames = 0;
     // Lemmylevni 2.0: F5's optical flow, the other motion engine ([DlssNr] LegacyFlowEngine=1). Made on first use;
     // a failed one stays failed and FidelityFX Optical Flow makes the guides from then on (F5Flow.h).
+    F5Warm222 f5Warm;
     std::unique_ptr<F5Flow> f5;
     bool f5Reported = false, f5WasValid = false, lastUsedF5 = false;
     // mochizuki (NrBackend=mochizuki): its network runs on a Vulkan device between two lists of ours, the producer
@@ -412,6 +414,9 @@ struct Context
     }
     Context(ID3D12Device* d, ID3D12CommandQueue* q) : device(d), queue(q)
     {
+        // Overlap an explicit startup selection with the context's own setup.
+        if (F5Requested())
+            F5Ready();
         Check(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)));
         Check(d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr, IID_PPV_ARGS(&cmd)));
         Check(cmd->Close());
@@ -861,15 +866,29 @@ struct Context
         s.background = cfg.LegacyFlowBackground.value_or_default();
         return s;
     }
-    // F5 made ready on first use. false: FidelityFX makes this frame's guides (F5 not asked for, or it failed).
-    bool F5Ready()
+    // Poll only. An existing Optical Flow context stays live while F5 is built.
+    bool F5Ready(bool* warming = nullptr)
     {
         if (!F5Requested())
             return false;
         if (!f5)
         {
-            f5 = std::make_unique<F5Flow>();
-            if (f5->Init(device.Get()))
+            bool cold = false;
+            if (!f5Warm.Poll(device.Get(), f5, cold))
+            {
+                if (warming)
+                    *warming = cold && !flowCreated;
+                return false;
+            }
+            if (!f5)
+            {
+                if (!f5Reported)
+                    LOG_WARN("NR without upscaling: F5 preparation unavailable ({}), using FidelityFX Optical Flow",
+                             f5Warm.Error());
+                f5Reported = true;
+                return false;
+            }
+            if (f5->Ready())
                 LOG_INFO("NR without upscaling: F5 motion engine ready");
         }
         if (f5->Failed())
@@ -885,7 +904,16 @@ struct Context
     // One frame's guide motion from the engine asked for. A change of engine starts the new one's history over.
     void RecordMotion(ID3D12Resource* realDepth, bool& flowValid, bool& sceneCut, bool& justValid, bool& usedF5)
     {
-        usedF5 = F5Ready();
+        bool warming = false;
+        usedF5 = F5Ready(&warming);
+        if (warming)
+        {
+            // Same output as the first F5 history frame. No stale vectors can reach FG.
+            ClearGuide(0, D3D12_RESOURCE_STATE_COMMON);
+            usedF5 = true;
+            flowValid = sceneCut = justValid = false;
+            return;
+        }
         if (usedF5 != lastUsedF5)
         {
             if (flowCreated)
@@ -896,14 +924,12 @@ struct Context
             f5WasValid = false;
             lastUsedF5 = usedF5;
         }
-        // 2.1.14: motion arrives in COMMON, uncleared. F5 gets a cleared buffer as before; FidelityFX Optical Flow's
-        // densify writes every pixel of it once the flow is valid (tests/present214_warp.cpp), and any other frame
-        // clears it afterwards, so frame generation receives the same guide.
-        bool motionCleared = false;
+        // Valid F5Flow::Record ends with a full R16G16 write (including explicit zeros for bad
+        // vectors). Preserve the NPSR contract, but clear only if neither engine writes this frame.
+        Transition(cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_COMMON,
+                   D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         if (usedF5)
         {
-            ClearGuide(0, D3D12_RESOURCE_STATE_COMMON);
-            motionCleared = true;
             // The cut F5 found on the previous frame, which WaitForFrame saw finish.
             sceneCut = f5->ReadSceneCut();
             flowValid = f5->Record(cmd.Get(), input.Get(), format, realDepth ? depth.Get() : nullptr,
@@ -911,6 +937,13 @@ struct Context
                                    height, F5Settings());
             if (!f5->Failed())
             {
+                if (!flowValid)
+                {
+                    // F5 binds its own heaps, even when only warming up.
+                    ID3D12DescriptorHeap* heaps[] = { heap.Get() };
+                    cmd->SetDescriptorHeaps(1, heaps);
+                    ClearGuide(0, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                }
                 justValid = flowValid && !f5WasValid;
                 f5WasValid = flowValid;
                 return;
@@ -921,11 +954,8 @@ struct Context
             flowFrames = 0;
             sceneCut = false;
         }
-        else
-            Transition(cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_COMMON,
-                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         flowValid = RecordFlow(realDepth != nullptr);
-        if (!flowValid && !motionCleared)
+        if (!flowValid)
         {
             // Warming up, unavailable or failed: no densify ran, and the guide is zero as before 2.1.14.
             ID3D12DescriptorHeap* heaps[] = { heap.Get() };

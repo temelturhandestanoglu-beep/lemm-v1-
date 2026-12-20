@@ -18,21 +18,38 @@ def texture(seed):
     return np.rint((a + np.roll(a, 1, 0) + np.roll(a, 1, 1) + np.roll(a, 1, (0, 1))) / 4).astype('u1')
 
 
-def run(exe, folder, frames):
+def record(exe, folder, frames, prepared):
+    h, w = frames[0].shape
     for i, luma in enumerate(frames):
         rgba = np.repeat(luma[:, :, None], 4, axis=2)
         rgba[:, :, 3] = 255
         rgba.tofile(folder / f'giris-{i:03}.rgba')
-    done = subprocess.run([exe, str(folder), str(W), str(H), str(len(frames))], capture_output=True, text=True,
-                          timeout=300)
+    cmd = [exe, str(folder), str(w), str(h), str(len(frames))]
+    done = subprocess.run(cmd + (['--prepared'] if prepared else []), capture_output=True, text=True, timeout=300)
     print(done.stdout, end='')
     if done.returncode:
         print(f'::error::warp.cpp exit {done.returncode}: {done.stderr.strip()}')
         sys.exit(1)
     valid = [line.split('valid=')[1].startswith('1') for line in done.stdout.splitlines() if 'valid=' in line]
     assert len(valid) == len(frames), done.stdout
-    flows = [np.fromfile(folder / f'f5-{i:03}.f16', '<f2').reshape(H, W, 2).astype('f') for i in range(len(frames))]
-    return valid, flows
+    flows = [np.fromfile(folder / f'f5-{i:03}.f16', '<f2').reshape(h, w, 2) for i in range(len(frames))]
+    return valid, flows, done.stdout
+
+
+def run(exe, folder, frames):
+    # Compare direct init + zeroed guides against background init + NaN prefill, every pixel.
+    valid, ref, flags = record(exe, folder, frames, False)
+    for path in folder.glob('f5-*.f16'):
+        path.unlink()
+    prepared, got, other_flags = record(exe, folder, frames, True)
+    assert flags == other_flags and valid == prepared, 'flow validity or scene-cut flags changed'
+    for i, ok in enumerate(valid):
+        if ok:
+            assert np.isfinite(got[i]).all(), f'frame {i}: non-finite pixels after NaN prefill'
+            assert ref[i].tobytes() == got[i].tobytes(), f'frame {i}: different FP16 motion'
+        else:
+            assert np.isnan(got[i]).all(), f'frame {i}: partial write to invalid motion'
+    return valid, [f.astype('f') for f in got]
 
 
 def interior(flow):
@@ -71,6 +88,11 @@ def main(exe):
             print(f'::error::F5 on WARP, still picture: valid {still}, median motion up to {worst:.3f} px')
             sys.exit(1)
         print(f'::notice::F5 on WARP, still picture: median motion up to {worst:.3f} px over {len(still)} valid frames')
+        # Exercise both partially occupied thread-group edges.
+        odd = np.pad(picture, ((0, 1), (0, 1)), mode='wrap')
+        valid, _ = run(exe, folder, [np.roll(odd, -SHIFT * i, axis=1) for i in range(FRAMES)])
+        assert any(valid), 'no valid odd-resolution frames'
+        print(f'::notice::F5 on WARP: {odd.shape[1]}x{odd.shape[0]}, {sum(valid)} full FP16 writes identical')
     print('F5 WARP: PASS')
 
 

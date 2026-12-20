@@ -329,6 +329,16 @@ struct @NAME@
     UINT flowFrames = 0;
     UINT flowAttempts = 0, flowInputCopies = 0; // test counters (see pieces())
     std::unique_ptr<F5Flow> f5;
+    // Complete the stand-in before comparing the two versions' exact per-frame guide bytes.
+    struct {
+        bool Poll(ID3D12Device* d, std::unique_ptr<F5Flow>& flow, bool& cold)
+        {
+            cold = false;
+            flow = std::make_unique<F5Flow>();
+            flow->Init(d);
+            return true;
+        }
+    } f5Warm;
     bool f5Reported = false, f5WasValid = false, lastUsedF5 = false;
     std::unique_ptr<Nothing> mochizuki, stabilizer, koruma;
     bool stableLast = false, lastFlowValid = false;
