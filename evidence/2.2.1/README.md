@@ -17,7 +17,7 @@ AMD MFG bu pakette NoExcuse-FG v1.5.5.1 tabanlı özel bir sağlayıcı ile AMD 
 
 ## Başlangıç ve eski profil
 
-[Başlatma deneyi](../../tests/lemmylevni2/legacy221.py) sahte aygıtlarla gerçek seçim kodunu çalıştırır. Eski bir ayar dosyasındaki ForceXeLL seçeneği AMD seçimini başlangıçta ezebiliyordu. Düzeltme öncesinde hata üretildi. Açıkça AMD ve yükseltici girişi seçilmişse ForceXeLL yalnız o oturum için devreden çıkar. Test 45 profilde kayıtlı ve etkin değerleri ayrı ayrı denetler. Başka bir XeFG profiline kaydedilmiş ayarlar değiştirilmez.
+[Başlatma deneyi](../../tests/lemmylevni2/legacy221.py) sahte aygıtlarla gerçek seçim kodunu çalıştırır. Eski bir ayar dosyasındaki ForceXeLL seçeneği AMD seçimini başlangıçta ezebiliyordu. Düzeltme öncesinde hata üretildi. AMD çıkışı ile yükseltici girişi veya son görüntüde otomatik giriş seçilmişse ForceXeLL yalnız o oturum için devreden çıkar. Test 120 profilde kayıtlı ve etkin değerleri ayrı ayrı denetler. Başka bir XeFG profiline kaydedilmiş ayarlar değiştirilmez.
 
 ## Sınırlar
 

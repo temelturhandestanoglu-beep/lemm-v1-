@@ -41,3 +41,7 @@ AMD22_SRC=../amd221 python3 -I -B tests/lemmylevni2/cadence22.py
 ```
 
 İkinci komut, uyarlanmış AMD sağlayıcısının kaynak dizinini kullanır. Bunlar CPU testleridir. DX12 komutlarının GPU'da tamamlandığını, sentetik derinliğin görüntü kalitesini, gerçek kare çarpanını ve sunum aralıklarını doğrulamaz. Bunlar için oyunda ölçüm gerekir.
+
+## Uzun toparlanma deneyi
+
+Aynı başlatma, değerlendirme ve bekleme koduyla sahte DX12 aygıtında 32.768 rastgele boyut ve açma/kapama döngüsü çalıştırıldı. Eski bağlamın bırakılması her döngüde en fazla üç kez başarısız olabiliyor. Her geçişten sonra 64 adımda, toplam 2.097.152 adım boyunca, kullanımdayken silinen kaynak, boyutu yanlış etkin bağlam ve tekrarlanan kurulum denetlendi. Her dizinin sonunda doğru boyut etkin, bekleyen eski bağlam yoktu.

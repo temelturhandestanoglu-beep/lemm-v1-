@@ -371,6 +371,46 @@ int main() {
     size.displayHeight=600;
     tick();
     assert(fg.destroys==4 && fg.creates==2);
+    // Keep the original EvaluateState, DestroyFGContext, IsPaused and UpdateTarget.
+    // Context allocation and D3D12 calls are simulated. Alternate missed invalidations and size changes.
+    unsigned seed221=0x2219070u, waits221=0, active221=0;
+    auto random221=[&] {
+        seed221 ^= seed221<<13;
+        seed221 ^= seed221>>17;
+        seed221 ^= seed221<<5;
+        return seed221;
+    };
+    s.currentFeature=nullptr;
+    for(unsigned trial=0;trial<32768;++trial) {
+        const unsigned pick=random221();
+        const unsigned beforeCreates=fg.creates;
+        size.displayWidth=(pick&1) ? 1920:3840;
+        size.displayHeight=(pick&2) ? 1080:2160;
+        cfg.enabled=(pick&4)!=0;
+        fg.destroyFailures=(pick>>4)&3;
+        s.scChanged=s.fgChanged=(pick&8)!=0;
+        const unsigned offTicks=1+((pick>>6)&7);
+        for(unsigned j=0;j<offTicks;++j) tick();
+        cfg.enabled=true;
+        for(unsigned j=0;j<64;++j) {
+            const auto previous=fg._frameCount;
+            tick();
+            assert(fg._frameCount==previous+1);
+            if(fg._amdRetiring22) {
+                assert(!fg.IsActive() && fg._fgContext);
+                ++waits221;
+            }
+            if(fg.IsActive() && !fg.IsPaused()) {
+                assert(fg._fgContext && !fg._amdRetiring22);
+                assert(fg._maxRenderWidth==size.displayWidth && fg._maxRenderHeight==size.displayHeight);
+                ++active221;
+            }
+        }
+        assert(fg.creates-beforeCreates<=1);
+        assert(fg.IsActive() && !fg.IsPaused() && !fg._amdRetiring22 && fg._fgContext);
+    }
+    assert(waits221>100000 && active221>600000);
+    std::printf("PASS 32768 randomized FG cycles, 2097152 steady/recovery steps, %u busy, %u active\n",waits221,active221);
     for(unsigned mask=0;mask<16;++mask) {
         fg._amd22=(mask&1)!=0;
         fg._amdRetiring22=(mask&2)!=0;

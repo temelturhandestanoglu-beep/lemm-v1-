@@ -40,7 +40,7 @@ enum class FGInput { Upscaler, NoFG, ForceXeLL, NvngxFG };
 struct Config {
     CustomOptional<enum FGInput> FGInput { FGInput::NoFG };
     CustomOptional<enum FGOutput> FGOutput { FGOutput::NoFG };
-    CustomOptional<bool> ForceXeLL {false};
+    CustomOptional<bool> ForceXeLL {false}, DlssNrPresent {false};
     static Config* Instance() {static Config c;return &c;}
     void parse(std::optional<bool> force){
         auto readBool = [&](auto, auto){return force;};
@@ -53,23 +53,30 @@ static void resolve221(){
 }
 static void verifySelection(){
     auto* c=Config::Instance();
-    for(auto input:{FGInput::Upscaler,FGInput::NoFG,FGInput::NvngxFG})
+    for(bool finalImage:{false,true})
+    for(int choice=0;choice<4;++choice)
     for(auto output:{FGOutput::XeFG,FGOutput::NoFG,FGOutput::FSRFG,FGOutput::DLSSG,FGOutput::AmdMfg})
     for(int mode=0;mode<3;mode++){
         *c=Config{};
-        c->FGInput.set_from_config(input); c->FGOutput.set_from_config(output);
+        c->DlssNrPresent.set_from_config(finalImage);
+        const auto input=choice==0?FGInput::Upscaler:choice==1?FGInput::NvngxFG:FGInput::NoFG;
+        std::optional<FGInput> saved;
+        if(choice!=3)saved=input;
+        c->FGInput.set_from_config(saved); c->FGOutput.set_from_config(output);
         std::optional<bool> force;
         if(mode)force=mode==2;
         c->parse(force);
         resolve221();resolve221();
-        bool xe = mode==2 && !(input==FGInput::Upscaler && output==FGOutput::AmdMfg);
-        assert(c->FGInput.value_or_default()==(xe?FGInput::ForceXeLL:input));
+        const bool overrideXe=mode==2 && output==FGOutput::AmdMfg &&
+                              (input==FGInput::Upscaler || (input==FGInput::NoFG && finalImage));
+        bool xe = mode==2 && !overrideXe;
+        assert(c->FGInput.value_or_default()==(xe?FGInput::ForceXeLL:overrideXe?FGInput::Upscaler:input));
         assert(c->FGOutput.value_or_default()==(xe?FGOutput::XeFG:output));
         assert(c->ForceXeLL.value_or_default()==xe);
-        assert(c->FGInput.value_as_chosen()==input && c->FGOutput.value_as_chosen()==output);
+        assert(c->FGInput.value_as_chosen()==saved && c->FGOutput.value_as_chosen()==output);
         assert(c->ForceXeLL.value_as_chosen()==force);
     }
-    std::puts("PASS 45 ForceXeLL startup profiles, effective route and persistent preferences");
+    std::puts("PASS 120 ForceXeLL startup profiles, effective route and persistent preferences");
 }
 enum class SwapchainInteropApi { None, Dx11wDx12 };
 struct State {

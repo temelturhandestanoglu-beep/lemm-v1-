@@ -1884,10 +1884,12 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
         // Restore an explicit AMD profile if an old ForceXeLL flag overrode it while reading the INI.
         // All three changes last only for this session. XeFG profiles and saved choices are untouched.
-        if (auto* prefs = Config::Instance(); prefs->FGInput.value_or_default() == FGInput::ForceXeLL &&
-                                              prefs->ForceXeLL.value_or_default() &&
-                                              prefs->FGInput.value_as_chosen() == FGInput::Upscaler &&
-                                              prefs->FGOutput.value_as_chosen() == FGOutput::AmdMfg)
+        if (auto* prefs = Config::Instance();
+            prefs->FGInput.value_or_default() == FGInput::ForceXeLL && prefs->ForceXeLL.value_or_default() &&
+            (prefs->FGInput.value_as_chosen() == FGInput::Upscaler ||
+             (prefs->DlssNrPresent.value_or_default() &&
+              prefs->FGInput.value_as_chosen().value_or(FGInput::NoFG) == FGInput::NoFG)) &&
+            prefs->FGOutput.value_as_chosen() == FGOutput::AmdMfg)
         {
             prefs->FGInput.set_volatile_value(FGInput::Upscaler);
             prefs->FGOutput.set_volatile_value(FGOutput::AmdMfg);
