@@ -113,6 +113,9 @@ class MochizukiBackend final : public Host
 
     ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&) override;
     bool CanKeepNetwork(ID3D12CommandQueue*) override;
+    // Set by the synchronous Record on this thread only. An older status snapshot or a
+    // different game's Present path must not classify an ordinary refusal as startup.
+    inline static thread_local bool waitingForBuild = false;
     bool HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes);
     int PendingListIndex(UINT, ID3D12CommandList* const*) const override;
     void Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) override;

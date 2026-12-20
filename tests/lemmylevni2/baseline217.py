@@ -2,7 +2,9 @@
 import hashlib
 from pathlib import Path
 import subprocess
+import runpy
 
+review = runpy.run_path(str(Path(__file__).resolve().with_name("timing_review217.py")))
 root = Path(__file__).resolve().parents[2]
 paths = ['OptiScaler/framegen', 'OptiScaler/low_latency', 'OptiScaler/proxies/XeFGPacing.h',
          'OptiScaler.ini', 'OptiScaler/Config.h', 'OptiScaler/Config.cpp',
@@ -44,6 +46,10 @@ dx9 = {
 def original(entry):
     meta, name = entry.split(b'\t', 1)
     path = name.decode()
+    if path in review['REVIEW']:
+        prefix, current = meta.rsplit(b' ', 1)
+        data = review['reverse'](path, git('cat-file', 'blob', current.decode()))
+        meta = prefix + b' ' + review['oid'](data).encode()
     if path in dx9:
         prefix, oid = meta.rsplit(b' ', 1)
         accepted, previous = dx9[path]

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "FSR4Presets.h"
+#include "PresetStatus.h"
 
 #include <scanner/rtti.h>
 #include <scanner/scanner.h>
@@ -40,8 +41,6 @@ uint32_t CorrectedPreset(uint32_t preset)
     if (Config::Instance()->Fsr4Preset.has_value())
         correctedPreset = Config::Instance()->Fsr4Preset.value();
 
-    State::Instance().currentFsr4Preset = correctedPreset;
-
     return correctedPreset;
 }
 
@@ -50,7 +49,9 @@ template <size_t Index> uint32_t hkCreateModel(void* context, uint32_t preset, v
     auto correctedPreset = CorrectedPreset(preset);
     LOG_DEBUG("preset: {}, corrected preset: {}", preset, correctedPreset);
 
-    return hookedModules[Index].o_CreateModel(context, correctedPreset, arg3, arg4);
+    const auto result = hookedModules[Index].o_CreateModel(context, correctedPreset, arg3, arg4);
+    FsrProvider::PresetStatus::Dispatch::Created(hookedModules[Index].module, context, correctedPreset, result == 0);
+    return result;
 }
 
 template <size_t... Indices> constexpr auto MakeDetours(std::index_sequence<Indices...>)
@@ -191,6 +192,7 @@ void FSR4Presets::Hook(HMODULE module)
         return;
 
     auto index = std::distance(hookedModules.begin(), freeSlot);
+    freeSlot->module = module; // the first callback after commit can already observe this slot
     freeSlot->o_CreateModel = reinterpret_cast<PFN_CreateModel>(createModel);
 
     DetourTransactionBegin();
@@ -202,10 +204,10 @@ void FSR4Presets::Hook(HMODULE module)
     {
         LOG_ERROR("Failed to attach detour: {:X}", detourResult);
         freeSlot->o_CreateModel = nullptr;
+        freeSlot->module = nullptr;
         return;
     }
 
-    freeSlot->module = module;
     LOG_INFO("Hooked FSR 4 preset selection of {} at {:X}", moduleName, (uintptr_t) createModel);
 }
 

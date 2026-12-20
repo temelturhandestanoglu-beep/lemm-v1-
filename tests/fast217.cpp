@@ -132,6 +132,15 @@ struct Mode
     bool intermittent = false;
     bool resetEveryFrame = false;
     bool depth = true;
+    bool gainOnly = false;
+    bool inverted = false;
+    uint16_t badVector = 0;
+    bool lines = false;
+
+    bool hasDepth(unsigned i) const
+    {
+        return depth && (!gainOnly || (i%Length!=5 && i%Length!=6));
+    }
 
     bool hasMotion(unsigned i) const
     {
@@ -151,7 +160,7 @@ bool resetFrame(unsigned i)
     return i%Length==0 || (i/Length==5 && i%Length==Length/2);
 }
 
-void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i)
+void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i, const Mode& mode)
 {
     const int s = i/Length, t = i%Length;
     const auto turn = [s](int k) {return s==3 ? 7*std::min(k,12-k) : 0;};
@@ -166,8 +175,18 @@ void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i)
             if (fg) rgb = {uint8_t(check?233:196),uint8_t(41+(s==2 ? 6*t : 0)),52,255};
             if (s==5 && t>=int(Length/2)) rgb = {uint8_t(238-rgb[1]),190,uint8_t(check?26:65),255};
             const int back = resetFrame(i) ? 0 : fg ? left(s,t-1)-left(s,t) : turn(t)-turn(t-1);
-            const _Float16 v[2] {static_cast<_Float16>(back),0};
-            const float z = fg ? .18f : .82f;
+            _Float16 v[2] {static_cast<_Float16>(back),0};
+            // Hit a block centre, a full 8x8 group and a discontinuity in the vector field.
+            if (mode.badVector && t && ((x==12 && y==12) || (x>=64 && x<72 && y>=32 && y<40)))
+                std::memcpy(v,&mode.badVector,2);
+            float z = fg ? .18f : .82f;
+            if (mode.gainOnly) z=(i&1) ? .25f : .75f; // Reject extra gain on every compatible depth pair.
+            if (mode.inverted) z=1.f-z;
+            if (mode.lines)
+            {
+                const uint8_t g=y<4 ? uint8_t(y) : x==24+t || y==24+t ? 232 : 79;
+                rgb={g,g,g,255};
+            }
             std::memcpy(colour.mapped+y*colour.pitch+x*4,rgb.data(),4);
             std::memcpy(motion.mapped+y*motion.pitch+x*4,v,4);
             std::memcpy(depth.mapped+y*depth.pitch+x*4,&z,4);
@@ -225,6 +244,7 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
     {
         const std::atomic<bool> cancel {false};
         require(stage.prepare_fast(cancel,true),"Fast pipeline warmup failed");
+        require(stage.prepare_fast_images(cancel,256ull<<20),"Fast image warmup failed");
     }
     Clip clip;
     unsigned total=0;
@@ -235,7 +255,7 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
             s.fast_strength=sweep[i%std::size(sweep)];
             stage.set(s);
         }
-        draw(colour,motion,depth,i);
+        draw(colour,motion,depth,i,mode);
         const auto cmd=gpu.cmd;
         VK_OK(vkResetCommandBuffer(cmd,0));
         VK_OK(vkResetDescriptorPool(gpu.device,net.pool,0));
@@ -246,7 +266,9 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
         f.reset=resetFrame(i) || mode.resetEveryFrame;
         f.after_upscale=false;
         f.output=f.colour=upload(colour);
-        if (mode.depth) f.depth=upload(depth);
+        if (mode.hasDepth(i)) f.depth=upload(depth);
+        f.depth_inverted=mode.inverted;
+        f.depth_gain_only=mode.gainOnly;
         const bool valid=mode.hasMotion(i);
         f.fast_motion_available=valid;
         // Some callers provide a bound texture even when its contents are not valid guides.
@@ -417,6 +439,21 @@ try
                 else if (resetFrame(i) || !intermittent.hasMotion(i-1))
                     require(mixed[i]==fresh[i],"Stale history after vector recovery");
             report(ref,mixed,intermittent.name);
+            const auto editedMixed=run(gpu,net,argv[2],intermittent,true,true);
+            const auto editedSpatial=run(gpu,net,argv[2],m,true,true);
+            const auto editedReset=run(gpu,net,argv[2],{"edited-reset",0,2,true,false,true},true,true);
+            for (unsigned i=0;i<N;++i)
+            {
+                if (!intermittent.hasMotion(i))
+                    require(editedMixed[i]==editedSpatial[i],"Live edit retained motion during dropout");
+                else if (resetFrame(i) || !intermittent.hasMotion(i-1))
+                    require(editedMixed[i]==editedReset[i],"Live edit retained stale history on return");
+                if (sweep[i%std::size(sweep)]==2.f)
+                    require(editedMixed[i]==mixed[i],"Live edit changed neutral after motion change");
+            }
+            if (argc==5)
+                require(mixed==run(gpu,net,argv[4],intermittent),"Mixed 2.00 changed versus 7c08ee4");
+            std::puts("PASS live 1.00-3.00 with 1/2/3 missing-vector frames and exact recovery");
             require(out==run(gpu,net,argv[2],{"preset-2-warm",0,2},true),"Warm output mismatch");
             require(fallback==run(gpu,net,argv[2],m,true),"Warm fallback mismatch");
             require(mixed==run(gpu,net,argv[2],intermittent,true),"Warm recovery mismatch");
@@ -429,7 +466,7 @@ try
                 const auto& original=motion ? out : fallback;
                 if (argc==5)
                     require(original==run(gpu,net,argv[4],live),"Default pixels changed versus 7c08ee4");
-                const auto edited=run(gpu,net,argv[2],live,true,true);
+                const auto edited=motion ? run(gpu,net,argv[2],live,true,true) : editedSpatial;
                 bool changed[std::size(sweep)] {};
                 for (unsigned i=0;i<N;++i)
                 {
@@ -454,6 +491,60 @@ try
         if (resetFrame(i)) require(fresh[i]==unguided[i],"Reset output changed without depth");
     require(noDepthScore.back().sum<single.back().sum && noDepthScore.back().diff<single.back().diff,
             "No-depth estimate regressed to single-pass error");
+    const auto plainSweep=run(gpu,net,argv[2],noDepth,true,true);
+    Mode guided {"gain-only",0};
+    guided.gainOnly=true;
+    require(unguided==run(gpu,net,argv[2],guided),"Additional depth changed neutral pixels");
+    const auto protectedSweep=run(gpu,net,argv[2],guided,true,true);
+    guided.inverted=true;
+    require(protectedSweep==run(gpu,net,argv[2],guided,true,true),"Depth polarity changed gain");
+    unsigned veto=0;
+    for (unsigned i=0;i<N;++i)
+    {
+        const bool reject=!resetFrame(i) && sweep[i%std::size(sweep)]>2.f &&
+                          sweep[(i-1)%std::size(sweep)]>2.f && guided.hasDepth(i) && guided.hasDepth(i-1);
+        require(protectedSweep[i]==(reject ? unguided[i] : plainSweep[i]),
+                "Depth compared across dropout or modified underlying slots");
+        veto+=reject && protectedSweep[i]!=plainSweep[i];
+    }
+    require(veto,"No additional gain was suppressed by depth");
+    std::printf("PASS depth veto on %u frames, polarity, guide dropout and neutral equality\n",veto);
+    Mode invalid=noDepth;
+    invalid.name="invalid-vector";
+    invalid.badVector=0x7e00; // qNaN in RG16F
+    const auto damaged=run(gpu,net,argv[2],invalid);
+    invalid.badVector=0x7c00; // positive infinity
+    require(damaged==run(gpu,net,argv[2],invalid),"NaN and infinite vector recovery differ");
+    invalid.badVector=0x7bff; // largest finite half
+    const auto extreme=run(gpu,net,argv[2],invalid);
+    for (unsigned i=0;i<N;++i)
+        if (resetFrame(i))
+            require(extreme[i]==unguided[i] && damaged[i]==unguided[i],"Invalid guide survived cut");
+    std::puts("PASS nonfinite and extreme vectors at isolated taps and 8x8 blocks");
+    for (bool motion : {false,true})
+    {
+        Mode lines {"lines",0,2,motion};
+        lines.lines=true;
+        const auto neutral=run(gpu,net,argv[2],lines);
+        const auto adjusted=run(gpu,net,argv[2],lines,false,true);
+        for (unsigned i=0;i<N;++i)
+        {
+            const float value=sweep[i%std::size(sweep)];
+            if (value==2.f) require(neutral[i]==adjusted[i],"Thin detail affected neutral history");
+            if (value<=2.f) continue;
+            const unsigned pos=24+i%Length;
+            for (unsigned j=0;j<3;++j)
+            {
+                for (unsigned x=0;x<W;++x) if (x!=pos)
+                    require(neutral[i][3*(W*pos+x)+j]==adjusted[i][3*(W*pos+x)+j],"Boosted horizontal ridge");
+                for (unsigned y=5;y<H;++y) if (y!=pos)
+                    require(neutral[i][3*(W*y+pos)+j]==adjusted[i][3*(W*y+pos)+j],"Boosted vertical ridge");
+                for (unsigned x=0;x<W;++x)
+                    require(neutral[i][3*x+j]==adjusted[i][3*x+j],"Black bar changed");
+            }
+        }
+    }
+    std::puts("PASS moving horizontal and vertical ridges, black bars, exact neutral returns");
     if (argc==5)
     {
         require(unguided==run(gpu,net,argv[4],noDepth),"No-depth default changed versus 7c08ee4");

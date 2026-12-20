@@ -225,6 +225,8 @@ struct StageFrame {
     // frame as it goes out. Read back with Stage::first_written.
     VkImage first = VK_NULL_HANDLE;
     uint32_t meter_width = 0, meter_height = 0; // Visible area of an opt-in padded frame.
+    // Guide only the gain above 2.00. Never affect model inputs, history, fill or the baseline image.
+    bool depth_gain_only = false;
 };
 
 class Stage {
@@ -239,6 +241,9 @@ public:
     void set(const Settings&);
     // Builder only, before publication. Compiles programs but creates no frame images or commands.
     bool prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested = true) noexcept;
+    // Optional on an unpublished Fast 2 stage. The caller reserves frame buffers and safety margin first.
+    // No command submission. Failure leaves the normal first-record allocation path intact.
+    bool prepare_fast_images(const std::atomic<bool>& stop, uint64_t available_bytes) noexcept;
     // 0 SDR (legacy codec), 1 linear HDR, 2 PQ: what this frame format and flag resolve to.
     uint8_t hdr_mode() const;
 
@@ -287,10 +292,14 @@ public:
         // The divisor the encode applied to the linear frame (the scale texel's .r, read back every 32nd frame a few
         // frames late); 0 not known (SDR, absolute units, not read yet).
         float divisor = 0.f;
+        bool il_depth_bound = false;  // accepted the current sampled guide
+        bool il_depth_used = false;   // dispatched a comparison against a compatible previous guide
     };
     Facts facts() const;
     // Recording thread only. Last path without touching the HDR probe: normal, temporal or spatial.
     uint32_t pass_path() const noexcept;
+    // Same thread. 0 unused, 1 guide bound, 2 guide compared against the previous frame.
+    uint32_t depth_path() const noexcept;
 
 private:
     struct Impl;

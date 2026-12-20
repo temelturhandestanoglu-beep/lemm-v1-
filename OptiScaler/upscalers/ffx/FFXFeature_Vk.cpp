@@ -270,6 +270,7 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
         State::Instance().ffxUpscalerVersionsVk.names[Config::Instance()->FfxUpscalerIndex.value_or_default()];
     _name = "FSR";
     parse_version(version);
+    _presetStatus.Reset(Version().major == 4 ? _ffx->dll : nullptr);
 
     SetInit(true);
 
@@ -664,7 +665,10 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
     }
 
     LOG_DEBUG("Dispatch!!");
+    FsrProvider::PresetStatus::Dispatch presetDispatch(_presetStatus);
     auto result = _ffx->Dispatch(&_context, &params.header);
+    if (const auto preset = presetDispatch.Finish(result == FFX_API_RETURN_OK))
+        LOG_INFO("FSR 4 Vulkan preset {} confirmed by model creation and dispatch", *preset);
 
     if (result != FFX_API_RETURN_OK)
     {

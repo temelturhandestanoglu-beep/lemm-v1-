@@ -846,6 +846,8 @@
 "Largest frame-to-frame change of the effect, in 1/255, that the stabilizer smooths.",
 "Last NR path: Fast 2 Pass using the current frame only",
 "Last NR path: Fast 2 Pass with motion",
+"Last NR path: Fast 2 Pass with motion and depth protection",
+"Last NR path: Fast 2 Pass with motion, priming depth",
 "Last NR path: Frame Reuse",
 "Last NR path: real passes",
 "Last network build %.1f s",

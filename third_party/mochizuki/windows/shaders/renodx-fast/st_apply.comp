@@ -224,12 +224,21 @@ vec3 strengthened(uvec2 px, vec4 n, vec3 p) {
 // Edit strength (mode 10): RenoDX's "Adjust NR's look" at Edit strength k with every other look setting at its default
 // (linux/shaders/renodx/look_common.hlsli ShapeEdit: e' = k e; look_compose: N' = n 2^(t (e' - e)), t the proxy's floor
 // trust): each channel's edit in stops scaled by k. No band split, no motion vectors, no history.
-vec3 st_edit(vec3 nE, vec3 pE) {
+vec3 pair_source(ivec2 ip) { return imageLoad(P, ip).rgb; }
+#include "pair_boost.glsl"
+vec3 st_edit(vec3 nE, vec3 pE, ivec2 ip) {
     const vec3 p = st_dec(clamp(pE, 0.0, 1.0)), n = st_dec(clamp(nE, 0.0, 1.0));
-    const vec3 e = log2(max(n, vec3(1.0 / 1024.0))) - log2(max(p, vec3(1.0 / 1024.0)));
     const float pm = max(p.x, max(p.y, p.z));
+    // At black the component smoothstep would have equal endpoints. The
+    // proxy has zero weight below the floor, so keep the original network edit.
+    if (pm <= 1.0 / 1024.0) return st_enc(n);
+    const vec3 e = log2(max(n, vec3(1.0 / 1024.0))) - log2(max(p, vec3(1.0 / 1024.0)));
     const vec3 t = smoothstep(1.0 / 1024.0, 1.0 / 64.0, pm) * smoothstep(vec3(pm / 256.0), vec3(pm / 64.0), p);
-    return st_enc(n * exp2(t * (pc.k - 1.0) * e));
+    const vec3 edited = st_enc(n * exp2(t * (pc.k - 1.0) * e));
+    // Only the Fast 2 spatial fallback sets this baseline above one.
+    if (pc.base <= 1.0 || pc.k <= pc.base) return edited;
+    const vec3 baseline = st_enc(n * exp2(t * (pc.base - 1.0) * e));
+    return pair_boost(baseline, edited - baseline, pair_detail(ip, pE));
 }
 void main() {
     const uvec2 px = gl_GlobalInvocationID.xy;
@@ -248,7 +257,7 @@ void main() {
         if (hybrid) {
             ans = answer(st_lab(n.rgb));
             hybrid_begin(px, n, p.rgb, ans);
-        } else o = pc.mode == 10u ? st_edit(n.rgb, p.rgb) : strengthened(px, n, p.rgb);
+        } else o = pc.mode == 10u ? st_edit(n.rgb, p.rgb, ivec2(px)) : strengthened(px, n, p.rgb);
     }
     if (hybrid) {
         ov_drain();

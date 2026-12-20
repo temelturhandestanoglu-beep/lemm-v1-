@@ -82,6 +82,9 @@ bool FAILED(HRESULT hr) { return hr < 0; }
 bool SUCCEEDED(HRESULT hr) { return hr >= 0; }
 void UnmapViewOfFile(void*) {}
 struct Rect { const void* pBits; int Pitch; };
+using LONG = int;
+struct Changed { LONG left, top, right, bottom; };
+constexpr const Changed* changed = nullptr;
 
 static unsigned created, live, copies;
 static void CountedCopy(void* dest, const void* src, size_t size) {

@@ -17,11 +17,15 @@ inline std::atomic<bool> enabled { false };
 struct Side
 {
     Tick id, stamp, fg, gpu, wall, wait, lock, alloc, record, model;
+    Tick matchedProvider, context;
+    std::uint32_t frame, viewport;
     template <typename E> static Side Read(const E& e) noexcept
     {
-        return {
-            e.id, e.stamp, e.fg, e.gpu, e.cpu.wall, e.cpu.wait, e.cpu.lock, e.cpu.alloc, e.cpu.record, e.cpu.model
-        };
+        // Ticket zero means there is no exact SL join. Never serialize the
+        // provider address or reuse an NR call ID as a display frame number.
+        const Tick matched = e.exact ? (e.source ? e.source : e.ticket) : 0;
+        return { e.id, e.stamp, e.fg, e.gpu, e.cpu.wall, e.cpu.wait, e.cpu.lock, e.cpu.alloc, e.cpu.record,
+                 e.cpu.model, matched, e.key.context, e.key.token, e.key.viewport };
     }
 };
 
@@ -141,10 +145,12 @@ inline void Pump(std::atomic_flag& gate, const std::atomic<unsigned>& drops, Tic
         LOG_INFO("LemmyHitch217 series={} epoch={} prev_id={} id={} start_us={} end_us={} gap_us={} sync_us={} "
                  "sync_qpc={} qpc_freq={} sync_error_us={} prev_nr_us={} prev_gpu_slot_us={} prev_submit_offset_us={} "
                  "nr_us={} wait_us={} lock_us={} alloc_us={} record_us={} model_us={} gpu_slot_us={} "
-                 "xefg_submit_offset_us={} dropped_total={} lost_events={} phase={} pid={}",
+                 "xefg_submit_offset_us={} dropped_total={} lost_events={} phase={} pid={} "
+                 "prev_sl_join={} sl_join={} sl_context={} sl_frame={} sl_view={}",
                  streams[s.stream], s.epoch, p.id, e.id, p.stamp, e.stamp, e.gap, clock.us, clock.qpc, clock.frequency,
                  clock.error, p.wall, p.gpu, p.fg, e.wall, e.wait, e.lock, e.alloc, e.record, e.model, e.gpu, e.fg,
-                 drops.load(std::memory_order_relaxed), lost, s.active ? "active" : "startup", clock.pid);
+                 drops.load(std::memory_order_relaxed), lost, s.active ? "active" : "startup", clock.pid,
+                 p.matchedProvider, e.matchedProvider, e.context, e.frame, e.viewport);
     }
     catch (...)
     {

@@ -845,6 +845,8 @@
 { "Largest frame-to-frame change of the effect, in 1/255, that the stabilizer smooths.", "Sabitleyicinin yumuşattığı en büyük kareler arası değişim. Birimi 1/255'tir." },
 { "Last NR path: Fast 2 Pass using the current frame only", "Son NR işleminde Hızlı 2 Geçiş yalnızca güncel kareyi kullandı." },
 { "Last NR path: Fast 2 Pass with motion", "Son NR işleminde Hızlı 2 Geçiş hareket verisini kullandı." },
+{ "Last NR path: Fast 2 Pass with motion and depth protection", "Son NR işleminde ek geçiş gücü hareket ve derinlikle korundu." },
+{ "Last NR path: Fast 2 Pass with motion, priming depth", "Son NR işleminde hareket kullanıldı. Derinlik karşılaştırması hazırlanıyor." },
 { "Last NR path: Frame Reuse", "Son NR işleminde kare yeniden kullanıldı." },
 { "Last NR path: real passes", "Son NR işlemi gerçek geçişlerle yapıldı." },
 { "Last network build %.1f s", "Son ağ derlemesi %.1f s" },

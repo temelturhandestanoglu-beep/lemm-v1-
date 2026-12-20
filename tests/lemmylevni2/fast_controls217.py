@@ -41,6 +41,8 @@ int main() {
         const auto written=InfoBytes(n);
         assert(written<=n && written<=sizeof(MochizukiNrInfo));
         assert((written >= 368)==(n >= 368));
+        assert((written >= 372)==(n >= 372));
+        assert((written >= 376)==(n >= 376));
         if (n>=364 && n<368) assert(written==364);
     }
     for (unsigned method=0; method<5; ++method)
@@ -87,3 +89,5 @@ with tempfile.TemporaryDirectory() as tmp:
                     '-x', 'c++', '-', '-o', exe], input=code, text=True, check=True)
     subprocess.run([exe], check=True)
 print("PASS 2240 real/Fast/real round trips, 67200 strength edits, 616-byte prefix and 4097 info sizes")
+
+subprocess.run(['python3', '-I', '-B', Path(__file__).with_name('stage217.py')], check=True)

@@ -29,7 +29,8 @@ using UINT=uint32_t;
 using UINT64=uint64_t;
 using DXGI_FORMAT=unsigned;
 constexpr UINT DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R11G11B10_FLOAT=26, DXGI_FORMAT_R16G16B16A16_FLOAT=10,
-    DXGI_FORMAT_R16G16_FLOAT=34, MZ_NR_JOB_RETIRED=7, D3D12_RESOURCE_DIMENSION_TEXTURE2D=3,
+    DXGI_FORMAT_R16G16_FLOAT=34, DXGI_FORMAT_R8G8B8A8_UNORM=28, DXGI_FORMAT_B8G8R8A8_UNORM=87,
+    DXGI_FORMAT_R32_FLOAT=41, MZ_NR_JOB_RETIRED=7, D3D12_RESOURCE_DIMENSION_TEXTURE2D=3,
     MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID=1, MZ_NR_UNAVAILABLE=13;
 constexpr UINT64 MiB=1ull<<20;
 template<class T> T handle(uintptr_t id){return (T)id;}
@@ -120,7 +121,7 @@ int Fail(int rc,const char* message) {
 }
 int check(Session* s, Info i, Job& next, nr::renodx::Settings reno={}, Desc cd={}, Desc md={2560,1440,34}){
     const Info* info=&i;
-    const bool keep=true,temporal=true,renodx=true,linear=true,blittable=true;
+    const bool keep=true,temporal=true,renodx=true,linear=s->net.linear,blittable=true;
     const auto key=s->net;
     const UINT drsMode=1;
     const UINT w=std::min(info->color_width,cd.Width),h=std::min(info->color_height,cd.Height);
@@ -133,6 +134,8 @@ int check(Session* s, Info i, Job& next, nr::renodx::Settings reno={}, Desc cd={
     next={};
 @REQUEST@
 @CAPACITY@
+    const bool depth=false; // always omit the actual crop depth upload
+@RETAIN@
 @FINAL@
 @SCALE@
 @PATH@
@@ -180,6 +183,32 @@ int main(){
 
     Job j;Info i;
     g.bucketed=false;
+    for (UINT fmt : {28u,87u}) {
+        Desc cd{};
+        g.colourFormat=cd.Format=fmt;
+        s.net.format=fmt==28 ? VK_FORMAT_R8G8B8A8_UNORM : VK_FORMAT_B8G8R8A8_UNORM;
+        assert(!s.MayKeep() && check(&s,{},j,{},cd)==2); // A forced-linear UNORM session is unsafe.
+        s.net.linear=false;
+        assert(s.MayKeep() && !check(&s,{},j,{},cd) && j.motionPath==Job::Uploaded);
+        g.depthFormat=41; // retired storage may stay, no crop depth copy
+        assert(s.MayKeep() && !check(&s,{},j,{},cd));
+        s.net.renodx=false;
+        assert(!s.MayKeep());
+        s.net.renodx=true;
+        g.depthFormat=16;
+        assert(!s.MayKeep());
+        g.depthFormat=0;
+        s.net.sourceEncoding=1; assert(!s.MayKeep()); s.net.sourceEncoding=0;
+        cd.Format=fmt==28 ? 87 : 28;
+        assert(check(&s,{},j,{},cd)==2);
+        for (UINT bad : {0u,10u,24u,26u,27u,29u,88u,90u,91u}) {
+            g.colourFormat=cd.Format=bad;
+            assert(!s.MayKeep() && check(&s,{},j,{},cd)==2);
+        }
+        g.colourFormat=10;
+        s.net.linear=true;
+        s.net.format=VK_FORMAT_R16G16B16A16_SFLOAT;
+    }
     assert(!check(&s,i,j)&&j.motionPath==Job::Uploaded);
     assert(j.motionScaleX==-2.f/2560 && j.motionScaleY==4.f/1080*.75f);
     i.motion_height=1440;assert(check(&s,i,j)==2);
@@ -291,6 +320,7 @@ for name, start, end in (
     ('MAYKEEP', '    bool MayKeep()', '    // Baseline allowance for frame buffers.'),
     ('REQUEST', '            bool nativeCrop = false;', '            else if (reserve)'),
     ('CAPACITY', '            if (!g.bucketed)\n', '            // A frame without vectors'),
+    ('RETAIN', '            // Likewise a frame without depth', '            // Neither a network nor buffers'),
     ('FINAL', '            if (keep && (!(key == s->net)', '            s->CheckAlternate(key, g, reserve);'),
     ('SCALE', '                next.motionScaleX = info->motion_scale_x', '                // A frame may keep'),
     ('PATH', '                if (keep)\n                {\n                    next.motionScaleX *=', '                next.reset = '),

@@ -3,8 +3,9 @@
 #include "ffx_upscale.h"
 
 #include <upscalers/IFeature.h>
+#include <fsr4/PresetStatus.h>
 
-class FFXFeature : public virtual IFeature
+class FFXFeature : public virtual IFeature, public FsrProvider::PresetSource
 {
   private:
     double _lastFrameTime;
@@ -15,6 +16,7 @@ class FFXFeature : public virtual IFeature
   protected:
     std::string _name = "FSR";
 
+    FsrProvider::PresetStatus _presetStatus;
     ffxContext _context = nullptr;
     ffxCreateContextDescUpscale _contextDesc = {};
 
@@ -86,6 +88,7 @@ class FFXFeature : public virtual IFeature
     float _minDisOccAcc = -0.333f;
 
   public:
+    std::optional<uint32_t> ConfirmedPreset() const override { return _presetStatus.Current(); }
     feature_version Version() override { return _version; }
 
     static bool QueryVersionsDx12(ID3D12Device* device);

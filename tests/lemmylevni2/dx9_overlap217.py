@@ -74,7 +74,7 @@ enum class Result { Presented, Failed, DeviceLost };
 namespace dx9wire {
 struct Frame { uint64_t generation,id; unsigned syncInterval,textCount; wchar_t text[16]; };
 }
-struct Ack { Result result=Result::Presented; uint64_t frame=0; unsigned state=0,error=0; };
+struct Ack { Result result=Result::Presented; uint64_t frame=0; unsigned state=0,error=0; uint64_t generation=42; };
 uint64_t sent=0;
 int fail=0;
 Packed snapshot{};
@@ -149,9 +149,13 @@ int main() {
     };
     reset(); check("SRLUT");
     for(int i=0;i<4096;++i) check("SRALUT");
+    assert(bridge.stage.transfer.received==sent-1 && bridge.stage.transfer.pending==sent);
+    check("SRALUT",true,&full);
+    check("APRLUT",true,&corner,&corner); check("APRLUT",true,&corner,&corner);
     check("APRLUT",true,&corner,&corner); check("SRALUT");
     reset(false); check("SRLUT"); check("ASRLUT");
     reset(); bridge.pipelined=false; check("SRLUTA"); check("SRLUTA");
+    assert(bridge.stage.transfer.received==sent && !bridge.stage.transfer.pending);
     reset(true,true); check("SWT"); check("ASWT");
     reset(true,false,true); check("?DLUT"); check("ADLUT");
     for(int i=1;i<=3;++i) {

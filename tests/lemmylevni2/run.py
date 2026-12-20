@@ -14,6 +14,7 @@ import argparse
 import os
 import re
 import subprocess
+import runpy
 import sys
 import tempfile
 from pathlib import Path
@@ -325,7 +326,11 @@ def check_fg_preserved(root):
     out = subprocess.run(['git', 'hash-object', '--'] + paths, cwd=root, capture_output=True, text=True)
     if out.returncode:
         return 'git hash-object failed: ' + out.stderr.strip()
-    changed = [p for (blob, p), got in zip(rows, out.stdout.split()) if blob != got]
+    review = runpy.run_path(str(Path(__file__).resolve().with_name("timing_review217.py")))
+    hashes = out.stdout.split()
+    if len(hashes) != len(rows):
+        return 'Incomplete FG hash list'
+    changed = [p for (blob, p), got in zip(rows, hashes) if blob != review['worktree_oid'](root, p, got)]
     if changed:
         return f'{len(changed)} FG/F5 files differ from the pinned FG / F5 Smooth baseline: ' + ', '.join(changed[:5])
     return None

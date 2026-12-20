@@ -1,6 +1,7 @@
 ﻿#include <pch.h>
 
 #include "Streamline_Hooks.h"
+#include <dlssnr/FrameEvents213.h>
 #include <dlssnr/amd/AmdPreSr.h>
 #include <framegen/openfg/OpenFG_Pacer.h>
 
@@ -1596,6 +1597,8 @@ sl::Result StreamlineHooks::hkslSetTagForFrame(const sl::FrameToken& frame, cons
              resources[i].type == sl::kBufferTypeMotionVectors || resources[i].type == sl::kBufferTypeUIColorAndAlpha ||
              resources[i].type == sl::kBufferTypeBidirectionalDistortionField))
         {
+            const DlssNr::Events213::StreamScope tagged(DlssNr::Events213::inputFrame, State::Instance().currentFG,
+                                                         static_cast<uint32_t>(frame), static_cast<uint32_t>(viewport));
             State::Instance().slFGInputs.reportResource(resources[i], cmdBuffer, (uint32_t) frame);
         }
         else if (State::Instance().activeFgInput == FGInput::NvngxFG)
@@ -1684,12 +1687,22 @@ sl::Result StreamlineHooks::hkslEvaluateFeature(sl::Feature feature, const sl::F
                      tag->type == sl::kBufferTypeMotionVectors || tag->type == sl::kBufferTypeUIColorAndAlpha ||
                      tag->type == sl::kBufferTypeBidirectionalDistortionField))
                 {
+                    const DlssNr::Events213::StreamScope tagged(DlssNr::Events213::inputFrame,
+                                                                 State::Instance().currentFG,
+                                                                 static_cast<uint32_t>(frame), activeViewport);
                     State::Instance().slFGInputs.reportResource(*tag, cmdBuffer, (uint32_t) frame);
                 }
             }
         }
     }
 
+    const auto& frameState = State::Instance();
+    const bool useFrame = renderApi == sl::RenderAPI::eD3D12 && frameState.activeFgInput == FGInput::DLSSG &&
+                          frameState.activeFgOutput == FGOutput::XeFG &&
+                          (feature == sl::kFeatureDLSS || feature == sl::kFeatureDLSS_RR);
+    const DlssNr::Events213::StreamScope evaluation(DlssNr::Events213::evaluatedFrame,
+                                                     useFrame ? frameState.currentFG : nullptr,
+                                                     static_cast<uint32_t>(frame), activeViewport);
     auto result = o_slEvaluateFeature(feature, frame, inputs, numInputs, cmdBuffer);
 
     if (renderApi == sl::RenderAPI::eD3D12)
@@ -2330,7 +2343,11 @@ sl::Result StreamlineHooks::hkslSetConstants(const sl::Constants& values, const 
         // As with its tags and markers: another FG input (the upscaler's, the final image's) starts its own frames,
         // and a second start every game frame left every other frame undispatched (Red Dead Redemption).
         if (State::Instance().activeFgInput == FGInput::DLSSG)
+        {
+            const DlssNr::Events213::StreamScope tagged(DlssNr::Events213::inputFrame, State::Instance().currentFG,
+                                                         static_cast<uint32_t>(frame), static_cast<uint32_t>(viewport));
             State::Instance().slFGInputs.setConstants(values, (uint32_t) frame);
+        }
     }
 
     return o_slSetConstants(values, frame, viewport);

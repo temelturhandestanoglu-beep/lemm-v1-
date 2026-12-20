@@ -50,7 +50,7 @@ int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
 namespace LemmyHud213{std::atomic<uint64_t> session{};}
 namespace MenuLocale { std::string StatusText(std::string_view note) { return std::string(note); } }
 namespace DlssNr {
-struct MochizukiNrInfo {unsigned struct_size = 0, failed = 0, building = 0, pass_path = 0;};
+struct MochizukiNrInfo {unsigned struct_size = 0, failed = 0, building = 0, pass_path = 0, depth_path = 0;};
 MochizukiNrInfo live{};
 namespace Backend { struct MochizukiBackend {
  static bool MochizukiInfo(MochizukiNrInfo& out) { out=live; return live.struct_size != 0; }
@@ -177,6 +177,15 @@ int run()
         PassStatus217(&ui);
         check(observed && strstr(observed,"Waiting"), "old runtime has no status");
     }
+    live={sizeof(live),0,0,2,1};
+    PassStatus217(&ui);
+    check(observed && strstr(observed,"priming depth"),"first guide");
+    live.depth_path=2;
+    PassStatus217(&ui);
+    check(observed && strstr(observed,"depth protection"),"confirmed comparison");
+    live.struct_size=offsetof(MochizukiNrInfo,depth_path);
+    PassStatus217(&ui);
+    check(observed && !strstr(observed,"depth"),"older ABI is motion only");
     Config enc;
     edit=true;
     MochizukiRenoGroup(&enc,9);

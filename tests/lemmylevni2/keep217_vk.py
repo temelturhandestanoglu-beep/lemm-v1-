@@ -182,7 +182,8 @@ int main() {
     try {
         Gpu gpu;
         gpu.open(false);
-        for(auto fmt:{VK_FORMAT_R16G16B16A16_SFLOAT,VK_FORMAT_B10G11R11_UFLOAT_PACK32}) {
+        for(auto fmt:{VK_FORMAT_R16G16B16A16_SFLOAT,VK_FORMAT_B10G11R11_UFLOAT_PACK32,
+                      VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_B8G8R8A8_UNORM}) {
             // Original shared-plane route. Non-aligned pitches, X and Y independently.
             trial(gpu,{127,91,127,91,Job::Uploaded},159,91,159,91,fmt);
             trial(gpu,{127,72,127,72,Job::Uploaded},127,91,127,91,fmt);
@@ -197,7 +198,7 @@ int main() {
             trial(gpu,{112,70,168,105,Job::Rescaled},128,80,336,210,fmt);
             trial(gpu,{112,70,56,35,Job::Rescaled},128,80,112,70,fmt);
         }
-        std::puts("PASS keep217 Vulkan: 18 cases, raw-bit colour, active crop, both MV grids, edge and pitch guards");
+        std::puts("PASS keep217 Vulkan: 36 cases, raw-bit float and SDR colour, active crop, both MV grids, edge and pitch guards");
         return 0;
     }catch(const std::exception& e){
         std::fprintf(stderr,"keep217 Vulkan: %s\n",e.what());

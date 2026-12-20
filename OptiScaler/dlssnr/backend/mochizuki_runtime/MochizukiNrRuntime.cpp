@@ -47,6 +47,8 @@
 #include <vulkan/vulkan.h>
 #include "../Continuity.h"
 #include "ContinuityStrip.h"
+#include "JobTimes217.h"
+#include "StagePolicy217.h"
 
 #include "mz_interpose.h"
 #include "mz_rdna3.h"
@@ -2283,6 +2285,7 @@ struct ProductRuntime : nr::Runtime
     };
     std::optional<ReuseKey> reuseKey;
     ReuseOrigins reuseOrigins;
+    bool pairReady = false; // prepared or successfully recorded by this stage
     uint32_t renoPasses = 0; // the stage's passes on the last frame: a pass past them drops its history
     Image exposure;
     // With NetworkKey::firstPass: the stage's pass 1 (StageFrame::first), RGBA32F at the frame's extent, as the
@@ -2623,6 +2626,13 @@ struct Session
     uint32_t gpuMsCount = 0, gpuMsNext = 0;
     uint64_t gpuMsSample = 0; // the id of the last sample in gpuMs
     uint64_t gpuMsJobs = 0;   // jobs that recorded, since the network was made (one or more record_all calls each)
+    // submitMutex owns these diagnostics. Never drive admission or pacing from them.
+    const bool traceJobs = []
+    {
+        const char* value = std::getenv("LEMMY_217_TRACE");
+        return value && value[0] == '1' && !value[1];
+    }();
+    DlssNr::JobTimes217 jobTimes {};
 
     // SetControls' last word, which PrepareFrame copies into every job. The mutex only guards a host that sets them
     // from another thread than the render thread.
@@ -2634,7 +2644,7 @@ struct Session
     std::atomic<bool> infoBuilding { false };
     std::atomic<uint32_t> infoModelWidth { 0 }, infoModelHeight { 0 }, infoFrameWidth { 0 }, infoFrameHeight { 0 },
         infoMaxPasses { 0 }, infoPasses { 1 }, motionRefused { 0 }, dispatches { 0 }, infoReno { 0 },
-        infoExperimental { 0 }, infoOptimized { 0 }, infoPassPath { 0 };
+        infoExperimental { 0 }, infoOptimized { 0 }, infoPassPath { 0 }, infoDepthPath { 0 }, infoFrameCalls { 0 };
     std::atomic<float> infoBuildSeconds { 0 };
     std::atomic<float> infoPrepEv { NAN };
     std::atomic<float> infoWhite { 1.f };
@@ -3449,6 +3459,7 @@ struct Session
         std::lock_guard lock(statsMutex);
         gpuMsCount = gpuMsNext = 0;
         gpuMsSample = gpuMsJobs = 0;
+        jobTimes = {};
     }
 
     // The last error, for GetInfo: GetLastError's is the calling thread's.
@@ -3485,6 +3496,23 @@ struct Session
                  static_cast<unsigned long long>(t.late), static_cast<unsigned long long>(t.invalid),
                  static_cast<unsigned long long>(t.stale), static_cast<unsigned long long>(t.unmatched), samples,
                  runtime->average_network_ms());
+        if (traceJobs)
+        {
+            constexpr const char* names[] = { "single", "real2", "fast2", "spatial2" };
+            constexpr auto modes = DlssNr::JobTimes217::Modes;
+            for (unsigned i = 0; i < jobTimes.groups.size(); ++i)
+            {
+                const auto& group = jobTimes.groups[i];
+                if (group.submitted)
+                    nr::logf("[mochizuki] %s: LemmyJob217 mode=%s phase=%s submitted=%llu complete=%llu calls=%llu "
+                             "record_mean_ms=%.3f record_sum_per_job_ms=%.3f (record_all only, not presentation)",
+                             when, names[i % modes], i < modes ? "steady" : "reset-or-change",
+                             static_cast<unsigned long long>(group.submitted),
+                             static_cast<unsigned long long>(group.complete),
+                             static_cast<unsigned long long>(group.calls), group.calls ? group.sum / group.calls : 0.,
+                             group.complete ? group.sum / group.complete : 0.);
+            }
+        }
     }
 
     // An orphaned job's list may still copy into the geometry's D3D12 buffers, whenever the game runs it: they go to
@@ -3623,6 +3651,49 @@ struct Session
         return kNetworkFixedBytes + activations + scaled + reno + first + twins;
     }
 
+    // Opportunistic real R32 guide at the native render extent. Add only the missing plane,
+    // without replacing frame buffers or touching the model's colour or motion history.
+    ULONGLONG nextDepthAttempt = 0;
+    bool TryBoostPlane()
+    {
+        if (geometry.depthFormat != DXGI_FORMAT_UNKNOWN)
+            return geometry.depthFormat == DXGI_FORMAT_R32_FLOAT && depthBuffer.resource && depthImage.image;
+        if (infoBuilding || failed || deviceLost || prepared || depthBuffer.resource || depthImage.image)
+            return false;
+        const auto now = GetTickCount64();
+        if (now < nextDepthAttempt)
+            return false;
+        nextDepthAttempt = now + kVramRetryMs;
+        const UINT w = geometry.width, h = geometry.height;
+        const Footprint fp(DXGI_FORMAT_R32_FLOAT, 4, w, h);
+        UINT64 used = 0, total = 0;
+        const UINT64 planes = std::max<UINT64>(fp.bytes, 16ull << 20) + UINT64(w) * h * 4;
+        if (!vram.Read(used, total) ||
+            !DlssNr::Stage217::Room(used, total, hooks.vramBudgetMb << 20, kVramMarginBytes + planes))
+            return false;
+        SharedBuffer pending {};
+        Image image {};
+        try
+        {
+            pending.Create(device, vk, fp.bytes);
+            image.Create(vk, VK_FORMAT_R32_SFLOAT, w, h);
+        }
+        catch (...)
+        {
+            image.Release(vk.device);
+            pending.Release(vk.device);
+            nr::logf("[mochizuki] optional Fast depth plane deferred; retaining motion-only path");
+            return false;
+        }
+        depthBuffer = std::exchange(pending, {});
+        depthImage = std::exchange(image, {});
+        depthVk = VK_FORMAT_R32_SFLOAT;
+        depthFootprint = fp;
+        geometry.depthFormat = DXGI_FORMAT_R32_FLOAT;
+        nextDepthAttempt = 0;
+        return true;
+    }
+
     // What the network for `key` costs in VRAM: the estimate, or what building or releasing it measured when that was
     // more.
     UINT64 NetworkBytes(const NetworkKey& key) const
@@ -3631,15 +3702,50 @@ struct Session
         return measuredKey == key ? std::max(estimate, measuredBytes) : estimate;
     }
 
+    // A stage-only change needs neither new weights nor an additional network. The pair must
+    // already be warm, otherwise the normal builder owns compilation on the background queue.
+    bool RebindStage(const NetworkKey& key, const Geometry& g)
+    {
+        if (!runtime || !runtime->reno || !DlssNr::Stage217::SameModel(net, key) || !(geometry == g) ||
+            !result || !jobGen || failed || deviceLost || prepared || gridBuild || infoBuilding ||
+            geometryHold.active || buildHold.active)
+            return false;
+        std::unique_lock submit(submitMutex, std::try_to_lock);
+        if (!submit || !runtime->pairReady || runtime->reuse || runtime->reuseKey)
+            return false;
+        std::unique_lock previous(jobMutex, std::try_to_lock);
+        if (!previous || orphaned || untrackedProducer || !job.enqueued || job.state != MZ_NR_JOB_RETIRED ||
+            retiredGen != jobGen || !job.origin.current_id || job.origin.current_id != job.origin.source_id)
+            return false;
+        // Retired command buffers may still reference the old histories. Do not subtract
+        // hypothetical releases. RecordReno retires surplus features on the ordinary timeline.
+        UINT64 used = 0, total = 0;
+        const auto oldBytes = NetworkEstimate(net), newBytes = NetworkEstimate(key);
+        const auto extra = newBytes > oldBytes ? newBytes - oldBytes : 0;
+        if (!vram.Read(used, total) ||
+            !DlssNr::Stage217::Room(used, total, hooks.vramBudgetMb << 20, kVramMarginBytes + extra))
+            return false;
+        net = key;
+        infoMaxPasses = key.maxPasses;
+        resetPending = true;
+        historyBits = 0;
+        historyCount = 0;
+        ++stageSwitches;
+        if (stageSwitches <= 4 || stageSwitches % 100 == 0)
+            nr::logf("[mochizuki] RenoDX stage switch %u: %u passes, keeping weights", stageSwitches, key.maxPasses);
+        return true;
+    }
+
+    uint32_t stageSwitches = 0, guideChanges = 0;
     bool MayKeep()
     {
-        if (!runtime || !runtime->reno || failed || !result || !net.renodx || !net.linear || net.sourceEncoding ||
+        if (!runtime || !runtime->reno || failed || !result || !net.renodx || net.sourceEncoding ||
             !jobGen || deviceLost || prepared || infoBuilding || geometryHold.active || geometry.firstPass ||
-            geometry.depthFormat != DXGI_FORMAT_UNKNOWN || !geometry.motionWidth || !geometry.motionHeight ||
+            (geometry.depthFormat != DXGI_FORMAT_UNKNOWN && geometry.depthFormat != DXGI_FORMAT_R32_FLOAT) ||
+            !geometry.motionWidth || !geometry.motionHeight ||
             geometry.motionWidth > 16384 || geometry.motionHeight > 16384 ||
             (geometry.bucketed && !motionScaled.image) || geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT ||
-            (geometry.colourFormat != DXGI_FORMAT_R11G11B10_FLOAT &&
-             geometry.colourFormat != DXGI_FORMAT_R16G16B16A16_FLOAT) ||
+            !KeepColour(geometry.colourFormat, net.linear) ||
             !input.buffer || !motionBuffer.buffer || !motionImage.image || !colourImage.image)
             return false;
         {
@@ -3655,6 +3761,15 @@ struct Session
                 return false;
         }
         return true;
+    }
+
+    // Only formats whose existing upload, edge replication and return crop are bit preserving.
+    // In particular, never reinterpret a forced-linear UNORM input or an explicitly encoded source.
+    static bool KeepColour(DXGI_FORMAT format, bool linear)
+    {
+        if (linear)
+            return format == DXGI_FORMAT_R11G11B10_FLOAT || format == DXGI_FORMAT_R16G16B16A16_FLOAT;
+        return format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM;
     }
 
     bool KeepBudget(bool probe)
@@ -4391,6 +4506,8 @@ struct Session
             Install();
         if (runtime && net == key)
             return true;
+        if (!reserve && RebindStage(key, g))
+            return true;
         // Reserve is a startup hint, never a reason to drain or evict a working network.
         if (reserve && runtime)
         {
@@ -4872,6 +4989,7 @@ struct Session
                const NetworkKey& key, std::unique_ptr<ProductRuntime> old, UINT64 oldFinished,
                std::unique_ptr<FrameBuffers> buffers, bool replacing)
     {
+        bool preparePair = false;
         const auto t0 = std::chrono::steady_clock::now();
         auto mark = t0;
         const auto lap = [&]
@@ -4980,7 +5098,8 @@ struct Session
                 }
                 // Leave a cold regular startup alone. A live 2 -> 1 replacement often precedes
                 // choosing the fast route. Prepare it while the previous network can still serve.
-                made->reno->prepare_fast(abandon, styled, fast || replacing);
+                made->pairReady = made->reno->prepare_fast(abandon, styled, fast || replacing);
+                preparePair = made->pairReady && fast;
             }
         }
         catch (const std::exception& e)
@@ -5034,6 +5153,15 @@ struct Session
         }
         else if (buffers)
             buffers.reset();
+        // Only the unpublished first-stage instance, after frame allocation has actually succeeded.
+        // Do not preallocate on a live model swap, an unavailable budget or a motionless startup.
+        if (preparePair && !replacing && made && buffers && !abandon &&
+            buffers->geometry.motionFormat != DXGI_FORMAT_UNKNOWN && vram.Read(usage, budget))
+        {
+            const auto room = DlssNr::Stage217::Room(usage, budget, hooks.vramBudgetMb << 20, kVramMarginBytes);
+            if (room >= UINT64(key.renoWidth) * key.renoHeight * 80)
+                made->reno->prepare_fast_images(abandon, room);
+        }
         if (made)
             nr::logf("[mochizuki] build phases %ux%u (CPU elapsed ms): retire %.2f, preflight %.2f, build lock %.2f, "
                      "weights %.2f, submit lock %.2f, pipelines+network %.2f, budget+buffers %.2f",
@@ -5544,6 +5672,16 @@ struct Session
         sf.fast_motion_available = job.fastMotionAvailable;
         frame.motion_scale_x *= rs.mvec_scale_x;
         frame.motion_scale_y *= rs.mvec_scale_y;
+        if (frame.motion.image && (!std::isfinite(frame.motion_scale_x * net.renoWidth) ||
+                                   !std::isfinite(frame.motion_scale_y * net.renoHeight)))
+        {
+            frame.motion = {};
+            frame.depth = {};
+            sf.motion = {};
+            sf.fast_motion_available = false;
+            sf.reset = true;
+            frame.motion_scale_x = frame.motion_scale_y = 0.f;
+        }
         sf.motion_scale_x = frame.motion_scale_x;
         sf.motion_scale_y = frame.motion_scale_y;
         sf.preprocess = job.controls.preprocess;
@@ -5553,6 +5691,9 @@ struct Session
         sf.depth_x = frame.depth_x;
         sf.depth_y = frame.depth_y;
         sf.depth_inverted = frame.depth_inverted;
+        // The host depth guide may attenuate only the extra displayed edit. Never feed it
+        // into the model, shared history, vector dilation or the neutral 2.00 composition.
+        sf.depth_gain_only = true;
         sf.style_grade = runtime->style_grade_active();
         sf.style_grade_accel = runtime->style_grade_accelerated();
         if (job.firstPass)
@@ -5584,6 +5725,17 @@ struct Session
         VkCommandBuffer netCmd = c;
         const nr::renodx::StageFrame* reuseFrame = nullptr;
         nr::frame_reuse::Stage::Split parts;
+        if (traceJobs)
+        {
+            // Only trust evidence already complete before the query reads.
+            const auto finished = fromVk.fence ? fromVk.fence->GetCompletedValue() : UINT64_MAX;
+            jobTimes.Begin(runtime->timing_counters().timed, runtime->timing_sample_id(), finished);
+        }
+        const auto observeRecording = [&]
+        {
+            if (traceJobs)
+                jobTimes.Observe(runtime->timing_counters().timed, runtime->timing_sample_id(), runtime->last_gpu_ms());
+        };
         const nr::renodx::Stage::Network network =
             [&](uint32_t pass, const nr::ColourFrame& proxy, const nr::ColourFrame& neural, bool reset)
         {
@@ -5665,6 +5817,7 @@ struct Session
                 }
                 else
                     r = runtime->record_engine(netCmd, e, ck);
+                observeRecording();
                 if (nm.raw)
                     runtime->set_style_grade(job.styleGrade);
                 calls += r.frame.network_dispatches;
@@ -5687,6 +5840,7 @@ struct Session
             vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0,
                                  nullptr, 0, nullptr);
             calls += runtime->record(c, neural, ck, reset).network_dispatches;
+            observeRecording();
             if (nm.raw)
                 runtime->set_style_grade(job.styleGrade);
         };
@@ -5719,7 +5873,18 @@ struct Session
         dispatches.store(calls, std::memory_order_relaxed);
         // Record actual Stage decisions, not the requested menu setting. A frame-reuse
         // presentation can legitimately have no model invocation.
-        infoPassPath.store(reuse ? 4u : !calls ? 0u : runtime->reno->pass_path(), std::memory_order_relaxed);
+        const auto path = reuse ? 4u : !calls ? 0u : runtime->reno->pass_path();
+        if (path == 2)
+            runtime->pairReady = true;
+        const uint32_t guide = path == 2 ? runtime->reno->depth_path() : 0u;
+        if (infoDepthPath.exchange(guide, std::memory_order_relaxed) != guide)
+        {
+            if (++guideChanges <= 6 || guideChanges % 300 == 0)
+                nr::logf("[mochizuki] Fast 2 depth guide: %s (additional strength only)",
+                         guide == 2 ? "comparing" : guide == 1 ? "priming" : "unused");
+        }
+        infoFrameCalls.store(calls, std::memory_order_relaxed);
+        infoPassPath.store(path, std::memory_order_relaxed);
         return consumed;
     }
 
@@ -6076,6 +6241,14 @@ struct Session
         {
             VkCheck(Submit(c, sub.produced, sub.finished, done[slot]), "vkQueueSubmit");
             inFlight[slot] = true;
+            if (traceJobs && runtime->reno)
+            {
+                const auto& rs = job.reno;
+                const auto path = infoPassPath.load(std::memory_order_relaxed);
+                const bool pair = rs.fast_interleaved_passes == 2 && rs.fast_interleaved_preset == 2;
+                jobTimes.Submitted(sub.finished, path == 1 || pair ? path : 0, rs.passes_mode == 0,
+                                   nr::renodx::stack_passes(rs), job.reset);
+            }
         }
         sub.submitted = true;
         Check(producer->Wait(fromVk.fence, sub.finished), "wait for the network");
@@ -6434,8 +6607,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                     !std::isfinite(info->motion_scale_x) || !std::isfinite(info->motion_scale_y) ||
                     !info->motion_scale_x || !info->motion_scale_y)
                     return Fail(MZ_NR_UNAVAILABLE, "continuity: incompatible active rectangle");
-                if (drsMode != 1 || !renodx || reno.follow_input_res || !linear || reno.source_encoding ||
-                    model.preprocess.active() || !blittable || cd.Format != anchor.colourFormat ||
+                if (drsMode != 1 || !renodx || reno.follow_input_res || !s->KeepColour(cd.Format, linear) ||
+                    reno.source_encoding || model.preprocess.active() || !blittable || cd.Format != anchor.colourFormat ||
                     md.Format != anchor.motionFormat || cd.Width > s->activeResultDesc.Width ||
                     cd.Height > s->activeResultDesc.Height || !s->KeepPlanes(w, h, motionW, motionH, nativeCrop))
                     return Fail(MZ_NR_UNAVAILABLE, DlssNr::Continuity::RetryNormal);
@@ -6493,7 +6666,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             }
             // The game's depth, with its vectors: its top-left w x h, as the colour's.
             ID3D12Resource* depth = nullptr;
-            // The RenoDX stage's network reads the vectors at the pixel: no depth is copied for it.
+            // The native network uses its own guide. RenoDX can attach a separate optional
+            // R32 plane after the required buffers are known to be usable.
             if (mf.vk && !renodx && MZ_HOLDS(info, MochizukiNrFrameInfo, depth_inverted) && info->depth)
             {
                 auto* d = static_cast<ID3D12Resource*>(info->depth);
@@ -6570,6 +6744,22 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                     nr::logf("[mochizuki] frame %ux%u colour DXGI %u, motion %ux%u DXGI %u, depth DXGI %u", g.width,
                              g.height, unsigned(g.colourFormat), g.motionWidth, g.motionHeight,
                              unsigned(g.motionFormat), unsigned(g.depthFormat));
+            }
+            // Only an actual, current, native depth surface is eligible. A retained
+            // allocation is never evidence that the current frame supplied a guide.
+            if (renodx && !keep && mf.vk && !g.bucketed && !firstPass && s->net == key &&
+                !(info->flags & (MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE | MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION)) &&
+                MZ_HOLDS(info, MochizukiNrFrameInfo, depth_inverted) && info->depth && info->depth != info->color &&
+                info->depth != info->motion && w == g.width && h == g.height && motionW == w && motionH == h &&
+                DlssNr::Stage217::BoostDepth(reno.passes_mode, reno.fast_method, reno.fast_interleaved_passes,
+                                              reno.fast_interleaved_preset, reno.fast_strength))
+            {
+                auto* guide = static_cast<ID3D12Resource*>(info->depth);
+                const auto dd = guide->GetDesc();
+                if (dd.Format == DXGI_FORMAT_R32_FLOAT && dd.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D &&
+                    dd.SampleDesc.Count == 1 && dd.DepthOrArraySize == 1 && dd.MipLevels == 1 &&
+                    dd.Width == w && dd.Height == h && s->TryBoostPlane())
+                    depth = guide;
             }
             // A new valid extent restarts the history: it holds the frame's content where the old one had it.
             if (w != s->validWidth || h != s->validHeight)
@@ -6969,13 +7159,16 @@ static_assert(offsetof(MochizukiNrInfo, reserved0) == 44 && offsetof(MochizukiNr
               offsetof(MochizukiNrInfo, build_stage) == 332 && offsetof(MochizukiNrInfo, build_total) == 340 &&
               offsetof(MochizukiNrInfo, renodx_effective) == 344 && offsetof(MochizukiNrInfo, network) == 348 &&
               offsetof(MochizukiNrInfo, rdna2_int8) == 360 && offsetof(MochizukiNrInfo, pass_path) == 364 &&
-              sizeof(MochizukiNrInfo) == 368);
+              offsetof(MochizukiNrInfo, depth_path) == 368 && offsetof(MochizukiNrInfo, frame_calls) == 372 &&
+              sizeof(MochizukiNrInfo) == 376);
 
 // The bytes GetInfo writes into a struct of `size` bytes: the whole fields that fit, never part of one, and never
 // Info's tail padding. A host that appends a field there (sizeof does not grow) then sees struct_size end before it.
 size_t InfoBytes(size_t size)
 {
     constexpr size_t ends[] = {
+        offsetof(MochizukiNrInfo, frame_calls) + sizeof(MochizukiNrInfo::frame_calls),
+        offsetof(MochizukiNrInfo, depth_path) + sizeof(MochizukiNrInfo::depth_path),
         offsetof(MochizukiNrInfo, pass_path) + sizeof(MochizukiNrInfo::pass_path),
         offsetof(MochizukiNrInfo, pass_path),
         offsetof(MochizukiNrInfo, rdna2_int8),
@@ -7046,6 +7239,8 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         info.failed = s->failed;
         info.network_dispatches = s->dispatches;
         info.pass_path = s->infoPassPath;
+        info.depth_path = s->infoDepthPath;
+        info.frame_calls = s->infoFrameCalls;
         info.preprocess_ev = s->infoPrepEv;
         info.white_point = s->infoWhite;
         info.renodx_effective = s->infoReno;

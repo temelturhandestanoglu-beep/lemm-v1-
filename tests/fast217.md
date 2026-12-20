@@ -62,7 +62,7 @@ Her sıfırlamanın sonucunun, her kareye iki yeni çağrıyla başlayan Interle
 
 Hareket verisi yokken Interleaved 1, Feedback ve Hybrid tek geçişle aynı RGB değerlerini üretmelidir. Extrapolation ve Edit Strength sonuçları hareket bilgisinden bağımsız kalmalıdır. Interleaved 2 için vektörsüz tahmin ile kesintili harekette alınan sonuçlar ayrıca izlenir. Bir, iki ve üç karelik kesintilerde hem bulunmayan hem bağlı olup geçersiz işaretlenen hareket dokuları sınanır. Kesintideki sonuç vektörsüz çalışmayla, dönüşteki ilk sonuç taze iki çağrıyla birebir eşleşmelidir.
 
-Ön hazırlıklı ve ilk kullanımda hazırlanan yollar, olağan iki yuvalı çalışma, hareketin tamamen kesilmesi, aralıklı kesilmesi ve her karede sıfırlama için karşılaştırıldı. Dört dizide 2.654.208 pikselin RGB değerleri birebir aynı çıktı. Her işlev için 23 koşuda 1.656 kare, toplamda 3.312 kare işlenir. Menü durumunu belirleyen yol da her karede denetlendi. Son Vulkan çalıştırmasında doğrulama ve eşzamanlama denetimi hata vermedi.
+İlk ön hazırlık deneyinde olağan iki yuvalı çalışma, hareketin tamamen kesilmesi, aralıklı kesilmesi ve her karede sıfırlama karşılaştırıldı. Dört dizide 2.654.208 pikselin RGB değerleri birebir aynı çıktı. O deneyde her işlev için 23 koşuda 1.656 kare, toplamda 3.312 kare işlendi. Menü durumunu belirleyen yol da her karede denetlendi. O Vulkan çalıştırmasında doğrulama ve eşzamanlama denetimi hata vermedi. Aşağıdaki genişletilmiş denemeler bu sayılara dahil değildir.
 
 ## Tekrar
 
@@ -74,10 +74,29 @@ export VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_
 bash tests/fast217.sh ../spv --prior-auto
 ```
 
-`--prior-auto` seçeneği Git geçmişinden `4b70075` ve `7c08ee4` sürümlerinin iki Interleaved 2 gölgelendirici çeşidini geçici klasörlere derler. Doğrudan bir dizin verilirse yalnız ilk referans karşılaştırması yapılır. İkinci parametre verilmezse önceki gölgelendiricilerle karşılaştırma atlanır. Betik Vulkan doğrulama hatası veya test başarısızlığı durumunda sıfırdan farklı çıkış kodu verir. Komut kuyruğunu okumadan önce bekleme sadece test programında yapılır.
+`--prior-auto` seçeneği Git geçmişinden `4b70075` ve `7c08ee4` sürümlerinin iki Interleaved 2 gölgelendirici çeşidini geçici klasörlere derler. Vektörsüz referansın da bağımsız olması için `7c08ee4` sürümünden `st_apply.comp` ayrıca derlenir. Doğrudan bir dizin verilirse yalnız ilk referans karşılaştırması yapılır. İkinci parametre verilmezse önceki gölgelendiricilerle karşılaştırma atlanır. Betik Vulkan doğrulama hatası veya test başarısızlığı durumunda sıfırdan farklı çıkış kodu verir. Komut kuyruğunu okumadan önce bekleme sadece test programında yapılır.
 
 ## Geçiş gücü
 
-Sürgü için referans Aday 2'deki `7c08ee4` gölgelendiricisidir. Varsayılan 2,00 değerinde üç dizinin bütün çıktı baytlarının bu referansla eşleşmesi gerekir. Diziler hareket ve derinlik birlikte, yalnız hareket ve hareket verisi olmadan çalışır.
+Sürgü için referans Aday 2'deki `7c08ee4` gölgelendiricisidir. Varsayılan 2,00 değerinde dört dizinin bütün çıktı baytlarının bu referansla eşleşmesi gerekir. Hareket ve derinlik birlikte, yalnız hareket, hareketin tamamen kaybı ve kesintili hareket ayrı ayrı sınanır.
 
 Canlı denemede güç her karede 1,00 → 1,50 → 2,00 → 2,50 → 3,00 → 2,00 → 2,00 sırasıyla değiştirilir. Her iki aşamanın da her değeri görmesi için döngü yedi karedir. Hareketli ve hareketsiz veri yollarında ara değerlerin çıktıyı etkilediği, 2,00'a her dönüşte çıktının sabit ayardaki aynı kareyle birebir eşleştiği ve çağrı sayılarının korunması sınanır.
+
+### 2.1.17 için ek denetimler
+
+- Ön hazırlıklı Vulkan koşuları hem işlem hatlarını hem de görüntüleri önceden ayırır. İlk komut tamponunda yapılan geçişlerden sonra aynı çıktı beklenir.
+- Güç her karede değiştirilirken bir, iki ve üç karelik hareket kayıplarında vektörsüz karşılık, ilk dönüşte iki yeni çağrının karşılığı aranır.
+- Yalnız ek kazancı sınırlayan derinlikte 2,00 sonucu her zaman derinliksiz karşılığıdır. Normal ve ters derinlikte 0,25 ile 0,75 arasında değişen kılavuz, iki geçerli ve üst üste 2,00 üzeri karede ilave kazancı kaldırmalıdır. Eksik derinlikte ve ilk dönüşte temel hareketli yolun çıktısı aranır. En az bir karede etkin bir sınırlama gerekir.
+- Yalıtılmış bir piksel ile 8 × 8 bölgede geçersiz hareket vektörleri verilir. NaN ve sonsuzluk aynı çıktıyı vermeli. En büyük sonlu FP16 değerinde de sahne kesiminden sonra bozuk vektörün etkisi kalmamalı.
+- Yatay ve dikey tek piksellik parlak çizgilerin kesişim dışındaki merkezleri ve siyah bant, 2,00 üstünde ek kazanç almamalı. Bu koşul her iki hareket yolunda da denetlenir. Çizgi koruması görüntüye yazılan ek katkıyı sınırlar. 2,00'daki sabitleme örnekleri ve ağ geçmişi korunur.
+
+### Ayrı sayısal deney
+
+Yazılım yürütücüsü Mesa llvmpipe 25.0.7, OpenGL 4.5. Üründeki `st_edit`, `pair_boost`, `pair_detail` ve `pair_strength` işlevleri ayrı bir hesaplama gölgelendiricisine aktarıldı. Girdi ve çıktı FP16'ya yuvarlandı. Giriş ve ağ çıktısı her gri basamak için 0–255 aralığından 255'e bölündü. Eski formülde sıfır girişin eşit eşikli `smoothstep` işlemi tanımsız olduğu için karşılaştırmadan yalnızca bu 256 çift çıkarıldı.
+
+| 2,00 ile 3,00 arası, vektörsüz 65.280 gri çift | Mutlak fark > 0,02 | Yeni beyaz | En yüksek fark |
+|---|---:|---:|---:|
+| Önceki formül | 20.310 | 1.457 | 0,161133 |
+| Ek kazanç koruması | 0 | 0 | 0,019776 |
+
+2,00 çıktıları karşılaştırılan tüm gri çiftlerde eşleşti. Yeni kod siyah girdili 256 çiftte sonlu sonuç verdi. 1.048.576 ek RGB çiftinde 2,01, 2,25, 2,50, 2,75 ve 3,00 değerlerinin hiçbirinde 0,02 üstü kanal farkı veya yeni beyaz görülmedi. Aynı girişlerde 2,00'a dönüşte referans korundu. Bu sayılar yalnızca yapay girişlere uygulanan kodlanmış renk hesabına aittir. Vulkan aşamasının tamamını, oyun görüntüsünü veya fiziksel GPU performansını ölçmez.

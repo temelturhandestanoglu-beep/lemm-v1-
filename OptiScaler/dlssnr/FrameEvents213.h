@@ -20,18 +20,49 @@ struct Cost
 {
     Tick wall, wait, lock, alloc, record, model;
 };
+// The SL token need not equal XeFG's input counter. Tag the two synchronous
+// entry points, without borrowing either a FrameToken or a graphics resource.
+// Context creation invalidates hints even if the same provider object survives.
+inline std::atomic<Tick> generation { 1 };
+inline void NewContext() noexcept { generation.fetch_add(1, std::memory_order_relaxed); }
+struct StreamKey
+{
+    const void* provider = nullptr;
+    Tick context = 0;
+    std::uint32_t token = 0, viewport = UINT32_MAX;
+    bool Valid() const noexcept { return provider && token && token != UINT32_MAX && viewport != UINT32_MAX; }
+    bool operator==(const StreamKey&) const = default;
+};
+inline thread_local StreamKey inputFrame {}, evaluatedFrame {};
+struct StreamScope
+{
+    StreamKey& slot;
+    StreamKey previous;
+    StreamScope(StreamKey& key, const void* provider, std::uint32_t token, std::uint32_t viewport) noexcept
+        : slot(key), previous(key)
+    {
+        slot = { provider, generation.load(std::memory_order_relaxed), token, viewport };
+    }
+    StreamScope(const StreamScope&) = delete;
+    StreamScope& operator=(const StreamScope&) = delete;
+    ~StreamScope() noexcept { slot = previous; }
+};
 struct Event
 {
     Tick ticket, stamp, gap, id, fg, gpu;
     Cost cpu;
     const void* owner;
     Tick source = 0; // Nonzero only on an NR call which also belongs to this provider ticket.
+    StreamKey key {};
+    Tick epoch = 0;
+    bool exact = false;
 };
 struct Distribution
 {
     // Quarter millisecond ceilings up to 128 ms. Slower gaps are reported by their actual peak.
     std::array<unsigned, 513> bins;
     unsigned count, gaps, joined, late;
+    unsigned tagged, exact;
     Event high, preceding;
     void Accept(const Event& e) noexcept
     {
@@ -43,6 +74,10 @@ struct Distribution
             ++gaps;
         if (e.source || (e.cpu.wall && e.fg))
             ++joined;
+        if (e.key.Valid())
+            ++tagged;
+        if (e.exact)
+            ++exact;
         if (e.gpu)
             ++late;
         if (e.gap > high.gap)
@@ -63,6 +98,8 @@ struct Distribution
 struct Track
 {
     Tick seq, last, since;
+    Tick epoch;
+    std::uint32_t lastToken;
     std::array<Event, Delay> slots;
     Event previous;
     Distribution window;
@@ -119,6 +156,23 @@ inline Tick Open(unsigned index, Tick stamp, Tick id, const void* owner) noexcep
     e = { tag, stamp, gap, id, 0, 0, {}, owner };
     return tag;
 }
+// Called under Try. A provider can arrive before or after the NR observer,
+// including on a different thread. The age limit only vetoes stale identities.
+// Copy costs already observed on a pending call and forward later timer updates
+// through its original ticket. Siblings take the maximum, never a sum.
+inline bool Link(Event& nr, Event& provider) noexcept
+{
+    if (nr.source || provider.fg || nr.key != provider.key || nr.epoch != provider.epoch ||
+        (nr.stamp >= provider.stamp ? nr.stamp - provider.stamp : provider.stamp - nr.stamp) >= 250000)
+        return false;
+    nr.source = provider.ticket;
+    nr.exact = provider.exact = true;
+    if (nr.cpu.wall > provider.cpu.wall)
+        provider.cpu = nr.cpu;
+    if (nr.gpu > provider.gpu)
+        provider.gpu = nr.gpu;
+    return true;
+}
 inline void Source(Tick id, const void* owner, Tick stamp = Now()) noexcept
 {
     Try g;
@@ -126,17 +180,38 @@ inline void Source(Tick id, const void* owner, Tick stamp = Now()) noexcept
     if (!g.entered || !owner)
         return;
     auto& t = tracks[0];
+    const Tick context = generation.load(std::memory_order_relaxed);
+    const StreamKey key = inputFrame.provider == owner && inputFrame.context == context
+                              ? inputFrame
+                              : StreamKey { nullptr, context };
     if (auto* old = Get(t.seq))
     {
-        if (old->owner == owner && old->id == id && stamp >= old->stamp && stamp - old->stamp < 250000)
+        if (old->owner == owner && old->id == id && old->key == key && stamp >= old->stamp &&
+            stamp - old->stamp < 250000)
         {
             current = old->ticket;
             return;
         }
-        if (old->owner != owner || old->id >= id)
+        if (old->owner != owner || old->id >= id || old->key.context != context ||
+            (key.Valid() && key.token <= t.lastToken))
             t.last = 0;
     }
+    if (!t.last)
+    {
+        t.epoch = t.seq + 1;
+        t.lastToken = 0;
+    }
     current = Open(0, stamp, id, owner);
+    auto& provider = t.slots[current % Delay];
+    provider.key = key;
+    provider.epoch = t.epoch;
+    if (key.Valid())
+    {
+        t.lastToken = key.token;
+        for (auto& call : tracks[1].slots)
+            if (call.key.Valid() && !call.source)
+                Link(call, provider);
+    }
 }
 inline void Submitted(std::uint32_t id, const void* owner, Tick stamp = Now()) noexcept
 {
@@ -147,7 +222,7 @@ inline void Submitted(std::uint32_t id, const void* owner, Tick stamp = Now()) n
     for (Tick i = 0; i < Delay && i < t.seq; ++i)
     {
         auto& e = t.slots[(t.seq - i) % Delay];
-        if (e.owner != owner)
+        if (e.owner != owner || e.key.context != generation.load(std::memory_order_relaxed))
             break;
         if (std::uint32_t(e.id) == id)
         {
@@ -173,14 +248,37 @@ inline Tick Begin(unsigned path, Tick stamp, Tick* call = nullptr) noexcept
     const auto tag = Open(path, stamp, tracks[path].seq + 1, nullptr);
     if (call)
         *call = tag;
+    auto& nr = tracks[path].slots[tag % Delay];
+    if (path == 1 && evaluatedFrame.provider)
+    {
+        // An explicit evaluation must never fall through to the incidental
+        // thread-local ticket. Unknown views and zero tokens stay unassigned.
+        nr.key = evaluatedFrame;
+        const auto& t = tracks[0];
+        if (!nr.key.Valid() || nr.key.context != generation.load(std::memory_order_relaxed))
+            return tag;
+        // A call in a freshly created context can precede its first input.
+        const bool first = !t.seq || t.slots[t.seq % Delay].key.context != nr.key.context;
+        nr.epoch = first ? t.seq + 1 : t.epoch;
+        for (Tick i = 0; i < Delay && i < t.seq; ++i)
+        {
+            auto& provider = tracks[0].slots[(t.seq - i) % Delay];
+            if (provider.epoch != nr.epoch)
+                break;
+            if (Link(nr, provider))
+                return provider.ticket;
+        }
+        return tag;
+    }
     // Only join work begun on this source thread during its still-open provider frame.
     // Ambiguous visits get their own NR series, never a made-up provider/present count.
     if (current && current == tracks[0].seq)
     {
         auto* e = Get(current);
-        if (e && !e->fg && stamp >= e->stamp && stamp - e->stamp < 250000)
+        if (e && !e->key.provider && e->key.context == generation.load(std::memory_order_relaxed) && !e->fg &&
+            stamp >= e->stamp && stamp - e->stamp < 250000)
         {
-            tracks[path].slots[tag % Delay].source = current;
+            nr.source = current;
             return current;
         }
     }
@@ -245,10 +343,11 @@ inline void Poll() noexcept
         LOG_INFO("LemmyFrame213 series={} n={} p99_upper_us={} p999_upper_us={} over50ms={} joined={} gpu_samples={} "
                  "prev_id={} prev_nr_us={} prev_gpu_slot_us={} prev_submit_offset_us={} "
                  "peak_id={} gap_us={} nr_us={} wait_us={} lock_us={} alloc_us={} record_us={} model_us={} "
-                 "gpu_slot_us={} xefg_submit_offset_us={} dropped_total={} nr_calls=all",
+                 "gpu_slot_us={} xefg_submit_offset_us={} dropped_total={} nr_calls=all "
+                 "sl_tagged={} sl_matched={} sl_unmatched={}",
                  names[index], d.count, d.Percent(990), d.Percent(999), d.gaps, d.joined, d.late, p.id, p.cpu.wall,
                  p.gpu, p.fg, e.id, e.gap, e.cpu.wall, e.cpu.wait, e.cpu.lock, e.cpu.alloc, e.cpu.record, e.cpu.model,
-                 e.gpu, e.fg, drops.load(std::memory_order_relaxed));
+                 e.gpu, e.fg, drops.load(std::memory_order_relaxed), d.tagged, d.exact, d.tagged - d.exact);
     }
     catch (...)
     {

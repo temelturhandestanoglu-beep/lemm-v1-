@@ -57,6 +57,12 @@ unsigned GetCurrentProcessId() { return 1; }
 namespace transfer216 {
 struct Timing {
     unsigned samples=0;
+    uint64_t capture=0, pending=0, received=0;
+    void ProxyEvent(uint64_t generation, uint64_t id, bool posting) {
+        assert(generation==42 && id);
+        if(posting) pending=id;
+        else { assert(id==pending); pending=0; received=id; }
+    }
     void Start(const wchar_t*,unsigned,bool,UINT,UINT) { samples=0; }
     int Stamp() { return 1; }
     void Record(int,int,int,int) { ++samples; }

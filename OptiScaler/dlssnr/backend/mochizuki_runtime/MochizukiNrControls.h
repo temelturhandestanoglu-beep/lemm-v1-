@@ -266,6 +266,9 @@ extern "C"
         /* Former tail padding. Only valid when struct_size >= 368. Last recorded path,
          * 0 unknown, 1 normal, 2 temporal pair, 3 spatial estimate, 4 Frame Reuse. */
         uint32_t pass_path;
+        /* Optional 2.1.17 suffix. Actual per-record RenoDX decisions, not configured preferences. */
+        uint32_t depth_path;  /* 0 unused, 1 first compatible input, 2 compared for extra strength */
+        uint32_t frame_calls; /* model invocations on that recording, including fresh pair resets */
     } MochizukiNrInfo;
 
     /* Displayed picture after EnqueueNetwork, before Retire. The current input can be stored even when

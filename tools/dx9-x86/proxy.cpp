@@ -134,7 +134,7 @@ struct D3D9
             int64_t begin = 0, submitted = 0;
             bool attempted = false, ready = false;
         } early;
-        bool overlap = false;
+        bool overlap = false, packedValid = false;
         enum class Route
         {
             Staged,
@@ -166,11 +166,18 @@ struct D3D9
         }
         bool Made() const { return texture != nullptr; }
 
+        void TransferEvent(uint64_t generation, uint64_t id, bool posting)
+        {
+            if (!shared)
+                transfer.ProxyEvent(generation, id, posting);
+        }
+
         bool Make(IDirect3DDevice9* game, UINT w, UINT h, uint32_t backFormat, bool cpu)
         {
             route = Route::Staged;
             early = {};
             overlap = false;
+            packedValid = false;
             if (cpu ||
                 FAILED(game->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture,
                                            &shared)) ||
@@ -201,6 +208,8 @@ struct D3D9
         void BeginRead(IDirect3DDevice9* game, IDirect3DSurface9* back)
         {
             early.attempted = true;
+            packedValid = false;
+            transfer.capture = transfer.Stamp();
             if (FAILED(game->StretchRect(back, nullptr, surface.Get(), nullptr, D3DTEXF_NONE)))
                 return;
             early.begin = transfer.Stamp();
@@ -230,6 +239,8 @@ struct D3D9
         {
             if (early.attempted)
                 return early.ready && FinishRead(early.begin, early.submitted, true);
+            if (!shared)
+                transfer.capture = transfer.Stamp();
             // Opt-in for matching, single-sample back buffers on the shared-memory path only.
             // A stage is rebuilt on device, size, format or reset. Never defer a frame or its lock.
             if (!shared && route != Route::Staged)
@@ -277,18 +288,25 @@ struct D3D9
             const bool same =
                 shown.right - shown.left == to.right - to.left && shown.bottom - shown.top == to.bottom - to.top;
             const bool part = source || scaled;
+            bool keepBorders = scaled && packedValid && to.left >= 0 && to.top >= 0 &&
+                               to.right > to.left && to.bottom > to.top && to.right <= LONG(width) &&
+                               to.bottom <= LONG(height) && (to.right - to.left < LONG(width) ||
+                                                             to.bottom - to.top < LONG(height));
+            packedValid = false;
             if (!part ||
                 FAILED(game->StretchRect(back, &shown, surface.Get(), &to, same ? D3DTEXF_NONE : D3DTEXF_LINEAR)))
             {
+                keepBorders = false;
                 if (FAILED(game->StretchRect(back, nullptr, surface.Get(), nullptr, D3DTEXF_NONE)))
                     return false;
             }
             if (shared)
                 return Wait9(game);
-            return Read9(game, surface.Get());
+            return Read9(game, surface.Get(), nullptr, keepBorders ? &to : nullptr);
         }
 
-        bool Read9(IDirect3DDevice9* game, IDirect3DSurface9* image, bool* rejected = nullptr)
+        bool Read9(IDirect3DDevice9* game, IDirect3DSurface9* image, bool* rejected = nullptr,
+                   const RECT* changed = nullptr)
         {
             const auto begin = transfer.Stamp();
             const auto result = game->GetRenderTargetData(image, readback.Get());
@@ -298,10 +316,10 @@ struct D3D9
                     *rejected = result == D3DERR_INVALIDCALL;
                 return false;
             }
-            return FinishRead(begin, transfer.Stamp(), false);
+            return FinishRead(begin, transfer.Stamp(), false, changed);
         }
 
-        bool FinishRead(int64_t begin, int64_t readDone, bool overlapped)
+        bool FinishRead(int64_t begin, int64_t readDone, bool overlapped, const RECT* changed = nullptr)
         {
             D3DLOCKED_RECT from {};
             const auto lockStart = overlapped ? transfer.Stamp() : readDone;
@@ -309,9 +327,23 @@ struct D3D9
                 return false;
             const auto locked = transfer.Stamp();
             const UINT row = width * 4;
-            CopyPackedRows(view, from.pBits, row, height, from.Pitch);
+            // A successful partial StretchRect leaves every other texel intact. The previous
+            // mapping is read-only on the host and its ACK has already been collected.
+            if (changed)
+            {
+                const size_t offset = size_t(changed->left) * 4;
+                const size_t bytes = size_t(changed->right - changed->left) * 4;
+                for (LONG y = changed->top; y < changed->bottom; ++y)
+                    std::memcpy(static_cast<BYTE*>(view) + size_t(y) * row + offset,
+                                static_cast<const BYTE*>(from.pBits) + std::ptrdiff_t(y) * from.Pitch + offset, bytes);
+            }
+            else
+            {
+                CopyPackedRows(view, from.pBits, row, height, from.Pitch);
+            }
             const auto copied = transfer.Stamp();
             readback->UnlockRect();
+            packedValid = true;
             transfer.Record(begin, readDone, locked, copied, lockStart, overlapped);
             return true;
         }
@@ -356,7 +388,9 @@ bool Bridged(IDirect3DDevice9* game, IDirect3DSwapChain9* chain, HWND target, co
     }
     inPresent = true;
     auto& stage = bridge.stage;
-    if (!source && !dest && bridge.built && bridge.pending && bridge.pipelined && bridge.device == game &&
+    const bool full = !source || (!source->left && !source->top && source->right == LONG(stage.width) &&
+                                  source->bottom == LONG(stage.height));
+    if (full && !dest && bridge.built && bridge.pending && bridge.pipelined && bridge.device == game &&
         !bridge.lost && !bridge.disabled && stage.overlap && !stage.shared && stage.route == D3D9::Stage::Route::Staged &&
         bridge.surface && IsWindow(bridge.surface))
     {

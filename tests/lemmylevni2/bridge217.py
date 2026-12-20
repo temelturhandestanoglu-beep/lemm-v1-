@@ -16,7 +16,7 @@ assert 'BeginExtent(' in gate and 'CompatibleExtentGrid(' in gate
 assert 'continuity.keep ? continuity.capacityWidth : ' in block('replacement = foveation->Unwarp', 'catch (')
 assert 'displayMotionDeclared = f.motionWidth && f.motionHeight' in block('const auto motion = f.motion', '// Let SR')
 assert 'motionX || motionY' in block('// All vector consumers', '    const bool dynamicResolution =')
-gate = gate.replace('DlssNr::Continuity::StampUs()', 'runSerial * 16667')
+gate = gate.replace('DlssNr::Continuity::StampUs()', 'this->tick')
 cpp = r"""
 #include "Continuity.h"
 #include "ContinuityReuse.h"
@@ -30,7 +30,17 @@ template<class... T> void logmsg(T&&...) {}
 #define LOG_INFO(...) logmsg(__VA_ARGS__)
 using UINT = uint32_t;
 enum { DXGI_FORMAT_R11G11B10_FLOAT=26, DXGI_FORMAT_R16G16B16A16_FLOAT=10, DXGI_FORMAT_R16G16_FLOAT=34,
-       NVSDK_NGX_DLSS_Feature_Flags_MVLowRes=2 };
+       DXGI_FORMAT_R8G8B8A8_UNORM=28, DXGI_FORMAT_B8G8R8A8_UNORM=87,
+       NVSDK_NGX_DLSS_Feature_Flags_IsHDR=1, NVSDK_NGX_DLSS_Feature_Flags_MVLowRes=2,
+       NVSDK_NGX_Result_Success=1 };
+constexpr const char* NVSDK_NGX_Parameter_FrameTimeDeltaInMsec="ngx-ms";
+struct Params {
+    float ngx=0, fsr=0;
+    int Get(const char* name,float* out) {
+        *out=std::string(name)=="ngx-ms" ? ngx : fsr;
+        return *out != 0;
+    }
+};
 enum class API {DX12,Other};
 enum class SwapchainInteropApi {None,Other};
 template<class T> struct Opt {T v{}; T value_or_default()const{return v;}};
@@ -61,6 +71,7 @@ struct Trial {
     Policy policy;
     Backend backend;
     UINT settlingWidth=1920,settlingHeight=1080,gateFormat=26, flags=2;
+    uint64_t tick=0;
     bool afterUpscale=false,mochizuki=true,dynamicResolution=true,foveationFailed=false,
         foveationJitter=false,haveFlags=true,displayMotionDeclared=false;
     struct {API swapchainApi=API::DX12;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;} screen;
@@ -68,11 +79,11 @@ struct Trial {
     struct {bool motion=true,colour=true,frameReuseEligible=true;
         UINT width=0,height=0,motionWidth=0,motionHeight=0;
         float motionScaleX=-1,motionScaleY=1;} f;
-    void *q=this,*chain=this,*params=this;
+    void *q=this,*chain=this; Params timing{};
     Timer neuralAt{997},neuralMsLast{4};
     uint64_t runSerial=0;
     Action call(UINT w=1920,UINT h=1080,bool retry=false,bool replacement=true) {
-        ++runSerial;
+        ++runSerial;tick+=16667; auto* params=&timing;
         auto *b=&backend,*stabilizer=&backend;
         f.width=w; f.height=h;
         UINT renderWidth=w,renderHeight=h,gateWidth=w,gateHeight=h;
@@ -156,6 +167,30 @@ int main(){
     reject([](Trial& t){t.screen.swapchainApi=API::Other;});
     reject([](Trial& t){t.f.frameReuseEligible=false;});
     reject([](Trial& t){t.afterUpscale=true;});
+    for (UINT fmt : {28u,87u}) {
+        Trial sdr; sdr.gateFormat=fmt;
+        sdr.prime();
+        auto hdr=sdr;
+        hdr.flags|=NVSDK_NGX_DLSS_Feature_Flags_IsHDR;
+        assert(!hdr.call(1920,810).keep);
+        auto old=sdr;
+        old.gateFormat=fmt==28 ? 87:28;
+        assert(!old.call(1920,810).keep);
+        assert(sdr.call(1920,810).keep);
+    }
+    for (UINT fmt : {0u,24u,27u,29u,88u,90u,91u}) {
+        Trial unsupported;unsupported.gateFormat=fmt; unsupported.prime();
+        assert(!unsupported.call(1920,810).keep);
+    }
+    for (bool useFsr : {false,true}) {
+        Trial cap;cap.gateFormat=28;cap.policy.MochizukiRenoPassesMode.v=1;
+        cap.prime();(useFsr ? cap.timing.fsr : cap.timing.ngx)=33.333f;
+        for(int k=0;k<10;++k) {
+            cap.tick+=16666;
+            const auto result=cap.call(1920,810);
+            assert(result.keep && result.reset==(k==0));
+        }
+    }
     Trial t;t.prime();t.high();assert(!t.call(1920,810).keep);
     Trial u;u.prime();assert(u.call(1440,1080).keep);
     Trial v;v.high();v.prime();v.f.motionHeight=1080;assert(v.call(1920,810).keep);

@@ -31,3 +31,11 @@ Yazılımsal Vulkan denemesinde RGBA32F ara yüzeyler kullanıldı. Windows içi
 python3 -B tests/lemmylevni2/sdr_quality217.py
 python -X utf8 -I -B tests/lemmylevni2/sdr_quality217.py --warp
 ```
+
+## 2,00 üzerindeki Hızlı 2 Geçiş için ek koruma
+
+Yeni denetim yalnız yükseltmesiz, eşlenmiş 8 bit SDR karelerde, hale ve pozitif seviye eşlemesi birlikte çalışırken, Hızlı 2 Geçiş gücü 2,00 üzerinde ve en fazla 3,00 olduğunda kullanılır. Gecikmiş olabilecek sonuçlar dışarıda tutulur. 2,00 ve altı, gerçek geçişler ve HDR için bu ek bayrak kapanır. Yeni işlem zamansal geçmiş yazıldıktan sonra, mevcut komşu okumalarını kullanır.
+
+- Kaynakta 1–4 kodluk ve NR sonucunda aynı yönde kalmış ince farkın büyüklüğü değişiyorsa, iki tarafın farklı yerel kaydırmalar almasını önlemek için o bölgede yerel renk düzeltmesi atlanır. Düz renk kaymasında kaynak ve NR farkı aynıysa düzeltme çalışabilir.
+- Siyahın tam korunması yalnız bütün dört komşuda aynı saf siyah ve aynı küçük NR yükselmesi görüldüğünde denenir. Kalan hata renksiz ve en fazla beş kod olmalıdır. Mevcut kullanıcı gücü uygulanır. Gölgelerin bütünü koyulaştırılmaz.
+- [Sayısal denetim](../../tests/lemmylevni2/sdr_quality217.py) 2.032 simetrik ince fark reddi ve 983.040 siyah eşiği koşulunu doğruladı. HLSL dokuz girişle shaderc üzerinden derlendi. Yerel renk fonksiyonunun GLSL uyarlamasında Mesa llvmpipe ile yapılan ayrı denemede, ek bayrak kapalıyken 6.291.456 sentetik piksel eski fonksiyonla eşleşti. Bu yalnız yerel renk fonksiyonunun karşılaştırmasıdır. Windows sürücüsünde tüm zincirin veya gerçek oyun görüntüsünün doğrulandığı anlamına gelmez.

@@ -1,6 +1,7 @@
 """DX9 2.1.16 transfer CPU timings. Compile the actual meter and the two measured regions with a deterministic clock."""
 import argparse
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 
@@ -28,14 +29,16 @@ constexpr int INVALID_HANDLE_VALUE = -1;
 struct LARGE_INTEGER { int64_t QuadPart; };
 struct SYSTEMTIME { unsigned short wHour, wMinute, wSecond, wMilliseconds; };
 static bool enabled = true, qpc = true, queueOK = true, dllOK = true;
+static bool detailed = false;
 static int64_t ticks = 1, freq = 10000000;
 static unsigned stamps = 0, refs = 0, writes = 0;
 static std::string report;
+static std::vector<std::string> rows;
 static void (*queued)(void*,void*);
 void GetLocalTime(SYSTEMTIME* t) { *t = {1,2,3,4}; }
 UINT GetPrivateProfileIntW(LPCWSTR section, LPCWSTR name, UINT def, LPCWSTR ini) {
     assert(std::wstring(section) == L"Dx9X86" && std::wstring(name) == L"TransferTiming" && def == 1);
-    assert(std::wstring(ini) == L"folder\\OptiScaler.ini"); return enabled;
+    assert(std::wstring(ini) == L"folder\\OptiScaler.ini"); return detailed ? 2 : enabled;
 }
 bool QueryPerformanceFrequency(LARGE_INTEGER* f) { f->QuadPart = freq; return freq > 0; }
 bool QueryPerformanceCounter(LARGE_INTEGER* q) { ++stamps; q->QuadPart = ticks; return qpc; }
@@ -52,6 +55,7 @@ int CreateFileW(LPCWSTR path, DWORD access, DWORD, void*, DWORD disp, DWORD, voi
 }
 void WriteFile(int f, const char* p, DWORD n, DWORD* count, void*) {
     assert(f == 17 && n < 512); ++writes; *count = n; report.assign(p,n);
+    rows.push_back(report);
 }
 void CloseHandle(int f) { assert(f == 17); }
 bool TrySubmitThreadpoolCallback(void (*cb)(void*,void*), void*, void*) {
@@ -66,6 +70,8 @@ constexpr unsigned D3DLOCK_READONLY = 1;
 constexpr int D3DERR_INVALIDCALL = -1;
 bool FAILED(int h) { return h < 0; }
 struct D3DLOCKED_RECT { int Pitch; const void* pBits; };
+using LONG = int;
+struct RECT { LONG left,top,right,bottom; };
 struct Source {
     int fail = 0;
     BYTE mem[32] {};
@@ -83,6 +89,7 @@ struct Stage {
     Source surface, readback, back;
     BYTE view[32] {};
     unsigned width = 4, height = 2;
+    bool packedValid = false;
     struct { unsigned pitch = 16; } build;
     bool Capture() {
         return Read9(&readback,surface.Get());
@@ -143,6 +150,46 @@ int main() {
     assert(report.find("read_us=2000/2000/600 lock_us=50/50/0 copy_us=300/300/0") != std::string::npos);
     assert(report.find("early=300 before_lock_us=3000/3000/300") != std::string::npos);
     assert(!t.earlyReads && !t.beforeLock.sum && !t.beforeLock.peak && !t.beforeLock.over1ms);
+    // Both clocks refer to the same frame, even when the next private StretchRect
+    // has already started. Never charge the overlapping spans twice.
+    ticks=1000;
+    for(bool host:{false,true}) for(bool full:{false,true}) {
+        detailed=full;
+        rows.clear();reset(host);
+        for(unsigned id=1; id<=600; ++id) {
+            int64_t start=100000*int64_t(id);
+            t.capture=start;
+            if(host) {
+                t.Submit(start+400,start+523);
+                t.HostFrame(42,id,start+900,start+1000,start+1800+id*10);
+            } else {
+                t.Record(start,start+5,start+20,start+200);
+                ticks=start+300;
+                t.ProxyEvent(42,id,true);
+                t.capture=start+400;
+                ticks=start+2000+id*10;
+                t.ProxyEvent(42,id,false);
+            }
+        }
+        reset(!host);
+        FlushWorker();
+        assert(rows.size()==(full?601:3));
+        assert(rows[1].find("gen=42 n=599 invalid=0 ids=1-599 p95/p99/max_us=")!=std::string::npos);
+        assert(rows[1].find(host?"710/734/739":"770/794/799")!=std::string::npos);
+        assert(rows[2].find("gen=42 id=1 hz=10000000 qpc=")!=std::string::npos);
+        assert(rows[2].find(host?"100400/100900/101000/101810":"100000/100300/100300/102010")!=std::string::npos);
+        if(full) {
+            assert(rows.back().find("gen=42 id=599 ")!=std::string::npos);
+            for(unsigned i=2; i<rows.size(); ++i) std::fputs(rows[i].c_str(),stdout);
+        }
+    }
+    reset();
+    t.capture=10; ticks=50; t.ProxyEvent(4,6,true); t.ProxyEvent(5,6,false);
+    t.ProxyEvent(4,7,true); t.ProxyEvent(4,8,false);
+    t.ProxyEvent(4,9,true); ticks=49; t.ProxyEvent(4,9,false);
+    t.HostFrame(4,10,12,11,12);
+    assert(!t.trace.count && t.trace.rejected==4);
+    std::puts("PASS DX9Frame217: shared id, independent phases, exact p95/p99, bounded snapshot, ACK overlap, invalid timestamps and generation");
     std::puts("PASS DX9 transfer: actual read/lock/copy and host submit regions, invalid clocks, failure, "
               "disabled, dropped, reset and delayed callback");
 }
@@ -204,7 +251,21 @@ def run():
         exe = Path(tmp) / 'transfer'
         subprocess.run(flags + ['-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-', '-o', exe],
                        input=code, text=True, check=True, timeout=120)
-        subprocess.run([exe], check=True, timeout=60)
+        result = subprocess.run([exe], check=True, timeout=60, stdout=subprocess.PIPE, text=True)
+        trace = [line for line in result.stdout.splitlines() if line.startswith('DX9Frame217 ')]
+        for line in result.stdout.splitlines():
+            if line.startswith('PASS'):
+                print(line)
+        read = runpy.run_path(str(ROOT.parent / 'trace217.py'))['frames']
+        paired, skipped = read(reversed(trace))
+        assert len(paired) == 599 and not skipped
+        for (game, gen, serial), row in paired.items():
+            assert (game, gen) == (123, 42)
+            assert row == (30, 10, 50, 10, 80+serial, 20, 180+serial, 200+serial)
+        assert read([trace[0], *trace])[1] == 1
+        assert read([trace[0].replace('gen=42', 'gen=43'), *trace[1:]])[1] == 2
+        assert read([trace[0].replace('hz=10000000', 'hz=2345'), *trace[1:]])[1] == 1
+        assert read([trace[0].replace('102010', '101005'), *trace[1:]])[1] == 1
         if args.bench:
             subprocess.run(flags + ['-', '-o', exe], input=BENCH.replace('@COPY@', copy), text=True,
                            check=True, timeout=120)

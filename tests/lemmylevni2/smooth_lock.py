@@ -1,8 +1,10 @@
 """Pin the baseline and the reviewed F5, XeFG, host and provider changes."""
 from pathlib import Path
 import subprocess
+import runpy
 import re
 
+review = runpy.run_path(str(Path(__file__).resolve().with_name("timing_review217.py")))
 BASE = "93a482092afdccdf755eb90e1071276b0b96eb03"
 LOCK = "tests/lemmylevni2/fg-korunan.txt"
 # Frozen pre-rejection blobs. Restore only the reviewed count-related edits before checking HUD inserts.
@@ -137,11 +139,20 @@ EDITS_217 = {
 APPROVED["tools/dx9-x86/proxy.cpp"] = EDITS_217["tools/dx9-x86/proxy.cpp"][1]
 
 
+def checked_oid(path):
+    current, = git("hash-object", "--", path)
+    return review["worktree_oid"](Path("."), path, current)
+
+
+def checked_bytes(path):
+    return review["reverse"](path, Path(path).read_bytes().replace(b"\r\n", b"\n"))
+
+
 def restore_217(path, data):
     if path not in EDITS_217:
         return data
     old, new, spans = EDITS_217[path]
-    if git("hash-object", "--", path) != [new]:
+    if review["oid"](data) != new:
         raise SystemExit("Unreviewed 2.1.17 blob " + path)
     before = subprocess.check_output(["git", "cat-file", "blob", old]).splitlines(True)
     current = data.splitlines(True)
@@ -154,10 +165,10 @@ def restore_217(path, data):
 
 def restore_212(path):
     old, new, spans = EDITS_213[path]
-    if git("hash-object", "--", path) != [APPROVED[path]]:
+    if checked_oid(path) != APPROVED[path]:
         raise SystemExit("Unreviewed source blob " + path)
     prior = subprocess.check_output(["git", "cat-file", "blob", old]).splitlines(True)
-    actual = Path(path).read_bytes().replace(b"\r\n", b"\n").splitlines(True)
+    actual = checked_bytes(path).splitlines(True)
     actual = restore_217(path, b"".join(actual)).splitlines(True)
     if path in READBACK_216:
         timed = subprocess.check_output(["git", "cat-file", "blob", EDITS_216[path][0]]).splitlines(True)
@@ -192,7 +203,7 @@ def check():
         if p == 'OptiScaler/dlssnr/FrameEvents213.h':
             # The three insertions only observe a retired event and pump it at the render entry.
             # Keep the original helper pinned byte-for-byte after reversing those exact additions.
-            original = restore_217(p, Path(p).read_bytes().replace(b"\r\n", b"\n"))
+            original = restore_217(p, checked_bytes(p))
             for insert in (b'#include "Hitch217.h"\n', b'    Hitch217::Observe(index, t.previous, e);\n',
                            b'    Hitch217::Poll(busy, drops);\n'):
                 if original.count(insert) != 1:
@@ -201,7 +212,7 @@ def check():
             if original != subprocess.check_output(["git", "cat-file", "blob", blob]):
                 raise SystemExit("Timing path changed")
         elif p in EDITS_217:
-            original = restore_217(p, Path(p).read_bytes().replace(b"\r\n", b"\n"))
+            original = restore_217(p, checked_bytes(p))
             if original != subprocess.check_output(["git", "cat-file", "blob", blob]):
                 raise SystemExit("Unreviewed transfer helper")
         elif git("hash-object", "--", p) != [blob]:
@@ -219,7 +230,7 @@ def check():
         return buf[:a], buf[b:]
 
     previous = subprocess.check_output(["git", "cat-file", "blob", "05f6c28e1b792cb98d146a90a20746ddf7ae4e1a"])
-    source = Path("OptiScaler/hooks/Streamline_Hooks.cpp").read_bytes().replace(b"\r\n", b"\n")
+    source = checked_bytes("OptiScaler/hooks/Streamline_Hooks.cpp")
     if outside_probe(source) != outside_probe(previous):
         raise SystemExit("Streamline code outside the resource probe changed")
     # Only the format-aware resize block is allowed to differ. Pin both the new blob and the surrounding code.
@@ -257,9 +268,14 @@ def check():
         raise SystemExit("Protection list does not match the approved changes")
     paths = [p for _, p in expected]
     hashes = git("hash-object", "--", *paths)
+    if len(hashes) != len(paths):
+        raise SystemExit("Incomplete FG hash list")
+    hashes = [review["worktree_oid"](Path("."), p, got) for p, got in zip(paths, hashes)]
     if hashes != [blob for blob, _ in expected]:
         raise SystemExit("Protected file mismatch: " + str([p for (b, p), h in zip(expected, hashes) if b != h]))
-    changed = git("diff", "--name-only", BASE, "--", *paths)
+    if git("diff", "--name-only", "HEAD", "--", *paths):
+        raise SystemExit("Uncommitted protected files")
+    changed = git("diff", "--name-only", BASE, review["restored_tree"](), "--", *paths)
     if sorted(changed) != sorted(APPROVED):
         raise SystemExit("Unexpected protected file diff")
     print("All 142 files pinned: 125 original, 17 reviewed differences; 1 opt-in readback + 2 timing edits + 6 earlier edits reversed, 3 helpers pinned")

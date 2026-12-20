@@ -870,6 +870,12 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const char* skipped = selected ? "policy-or-input" : "disabled";
     if (!afterUpscale && (!selected || !dynamicResolution))
         b->continuity.Finish(false);
+    const bool sdr8 = gateFormat == DXGI_FORMAT_R8G8B8A8_UNORM || gateFormat == DXGI_FORMAT_B8G8R8A8_UNORM;
+    const bool supportedColour = gateFormat == DXGI_FORMAT_R11G11B10_FLOAT ||
+                                 gateFormat == DXGI_FORMAT_R16G16B16A16_FLOAT ||
+                                 (sdr8 && haveFlags && !(flags & NVSDK_NGX_DLSS_Feature_Flags_IsHDR));
+    if (selected && !supportedColour)
+        skipped = sdr8 ? "sdr-flags" : "colour-format";
     if (selected && dynamicResolution && !afterUpscale && screen.swapchainApi == API::DX12 &&
         screen.swapchainInteropApi == SwapchainInteropApi::None &&
         policy.MochizukiDynamicResolution.value_or_default() == "auto" && DlssNr::Continuity::ReuseAllowed(policy) &&
@@ -877,8 +883,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         policy.MochizukiTemporal.value_or_default() && !policy.MochizukiJitterHistory.value_or_default() &&
         policy.MochizukiRenoSourceEncoding.value_or_default() == 0 &&
         !policy.MochizukiRenoFollowInputRes.value_or_default() && f.motion && f.colour && q && renderWidth &&
-        renderHeight && gateWidth == f.width && gateHeight == f.height &&
-        (gateFormat == DXGI_FORMAT_R11G11B10_FLOAT || gateFormat == DXGI_FORMAT_R16G16B16A16_FLOAT))
+        renderHeight && gateWidth == f.width && gateHeight == f.height && supportedColour)
     {
         const auto sample = GetTickCount64();
         const auto stamp = neuralAt.load();
@@ -906,7 +911,16 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                                      !lowRes,
                                                      reuse,
                                                      policy.MochizukiRenoPassesMode.value_or_default() == 1 };
-            const auto setup = DlssNr::Continuity::SetupScope::Take(params);
+            auto setup = DlssNr::Continuity::SetupScope::Take(params);
+            // Only engine-provided time can corroborate a cap change. Never synthesize
+            // it from the presentation clock or alter the value supplied to SR / FG.
+            if (extentCut && b->continuity.NeedsRateSample() && !setup.begin && !setup.end)
+            {
+                float gameMs = 0.f;
+                if (params->Get("FSR.frameTimeDelta", &gameMs) == NVSDK_NGX_Result_Success ||
+                    params->Get(NVSDK_NGX_Parameter_FrameTimeDeltaInMsec, &gameMs) == NVSDK_NGX_Result_Success)
+                    setup.gameMs = gameMs;
+            }
             const auto tick = DlssNr::Continuity::StampUs();
             continuity = b->continuity.BeginExtent(
                 view, f.width, f.height, runSerial, tick, cost,
@@ -1191,7 +1205,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     if (neuralTimer)
         neuralTimer->StartTagged(cmd, DlssNr::Events213::Ticket());
-    // The warp reads the game's colour and vectors; mochizuki reads no depth before SR.
+    // The warp has no corresponding depth transform. Only pass a native, aligned guide.
     AmdPreSr::Frame in = f, source = f;
     source.depth = nullptr;
     if (foveated)
@@ -1227,6 +1241,21 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         foveation->Idle();
+    if (mochizuki && in.depth)
+    {
+        if (!haveFlags || foveated || afterUpscale || continuity.keep || screen.swapchainApi != API::DX12 ||
+            screen.swapchainInteropApi != SwapchainInteropApi::None || !cfg.MochizukiUseDepth.value_or_default() ||
+            cfg.MochizukiRenoPassesMode.value_or_default() != 1 || !(cfg.MochizukiRenoFastStrength.value_or_default() > 2.f))
+            in.depth = nullptr;
+        else
+        {
+            UINT depthX = 0, depthY = 0;
+            params->Get(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X, &depthX);
+            params->Get(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y, &depthY);
+            if (depthX || depthY)
+                in.depth = nullptr;
+        }
+    }
     in.continuityCrop = continuity.keep && (!foveated || in.colour != f.colour);
     // If Warp failed after preflight, the unwarped input does not fit the approved network.
     ID3D12Resource* replacement = nullptr;
@@ -1348,6 +1377,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         lastContinuity217.store(GetTickCount64(), std::memory_order_relaxed);
     if (!replacement && (!f.colour || !f.width || !f.height))
         observeResult(Completion::Waiting, "missing-colour-or-extent");
+    else if (!replacement && mochizuki && (!continuity.keep || in.continuityCrop) &&
+             DlssNr::Backend::MochizukiBackend::waitingForBuild)
+        observeResult(Completion::Waiting, "model-build");
     else
         observeResult(replacement ? Completion::Answer : Completion::Unavailable, missingReason);
     uint64_t missedCalls = 0;

@@ -886,6 +886,7 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
 {
     std::lock_guard recordLock(recordMutex);
     firstPass = nullptr;
+    waitingForBuild = false;
     if (exiting.load(std::memory_order_acquire))
         return nullptr;
     // A queue change seen by Submitted is acted on here, where no other Record can be inside the session.
@@ -1114,8 +1115,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
             {
                 if (!guides)
                     guides = std::make_unique<MochizukiGuides>(device);
-                // No depth reaches the guides or the runtime: the RenoDX stage's network reads the vectors at the
-                // pixel, so nothing is copied for it (MochizukiUseDepth is kept for a network outside the stage).
+                // The network reads vectors at the pixel. A real display-only boost guide, if
+                // eligible, is passed separately and never modifies the motion conversion.
                 AmdPreSr::Frame in = frame;
                 in.depth = nullptr;
                 const MochizukiGuides::Out g = guides->Prepare(cmd, in, shift, offsetX, offsetY);
@@ -1136,6 +1137,15 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.motion_height = frame.motionHeight;
         fi.motion_scale_x = frame.motionScaleX;
         fi.motion_scale_y = frame.motionScaleY;
+        if (pair && !ownLists && !frame.afterUpscale && !frame.terminalImage && !frame.continuityCrop &&
+            frame.depth && frame.fastMotionAvailable && frame.frameReuseEligible && api->controlsSentValid &&
+            accepted.apply_model && accepted.reno_nr_enabled && accepted.reno_fast_strength > 2.f &&
+            accepted.reno_fast_strength <= 3.f && Config::Instance()->MochizukiUseDepth.value_or_default())
+        {
+            fi.depth = frame.depth;
+            fi.depth_state = static_cast<uint32_t>(frame.depthState);
+            fi.depth_inverted = frame.depthInverted;
+        }
         fi.reset = reset ? 1u : 0u;
     }
 
@@ -1186,6 +1196,13 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         // Building its network, or declining this frame; the reason goes to the menu, the details to its own log.
         char err[256] {};
         api->table.GetLastError(err, sizeof err);
+        if (api->getInfo)
+        {
+            MochizukiNrInfo state {};
+            state.struct_size = sizeof state;
+            waitingForBuild = api->getInfo(session, &state) == MZ_NR_OK && state.building && !state.failed &&
+                              !state.frames;
+        }
         SetStatus((std::string("mochizuki: ") + err).c_str());
         return nullptr;
     }

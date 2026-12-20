@@ -16,11 +16,16 @@ def scalar(tmp):
     assert max(len(p.encode()) for p in parts) <= 16380
     shader = ''.join(parts)
     gates = []
-    for name in ('Recovery217', 'Retention217'):
+    for name in ('Recovery217', 'Retention217', 'Detail217', 'Black217'):
         match = re.search(r'^float ' + name + r'\(.*?^\}', shader, flags=re.M | re.S)
-        assert match and shader.count(name + '(') == 2, name
+        assert match and shader.count(name + '(') == (4 if name == 'Detail217' else 2), name
         gates.append(match[0])
     assert 's.halo && !bits10 ? strength : 0.f' in text
+    assert 's.detail217 && !bits10 && s.halo && combined > 0.f' in text
+    assert '(flags&16384)!=0&&Black217(' in shader
+    present = (HEADER.parent / 'PresentExperimental.h').read_text(encoding='utf-8-sig')
+    assert 'fastStrength > 2.f && fastStrength <= 3.f' in present
+    assert 'guard.levelMatch > 0 && guard.halo && sdr8 && !backendMayLag' in present
     assert shader.index('historyOut[id.xy]=float4(e,1)') < shader.index('e=Restore217(') < shader.index('e+=(n-.5)')
     code = r"""
 #include <algorithm>
@@ -62,6 +67,20 @@ int main() {
         if(jump>=5 && a>=4 && old*cur<=0){ assert(k==0); ++moving; }
     }
     assert(Retention217(8,10,2,-20,0,12)==0);
+    unsigned fine=0;
+    for(int f=-255; f<=255; ++f) for(int a=-255; a<=255; ++a) {
+        const bool veto=Detail217(float(f),float(a))>0;
+        assert(veto==(abs(f)<=4 && f*a>0 && f!=a));
+        assert(veto==(Detail217(-float(f),-float(a))>0));
+        fine += veto;
+    }
+    for(int k=0;k<=4;++k) for(int s=0;s<256;++s) for(int a=0;a<256;++a) {
+        const bool recover=Black217(float(k),float(s),float(a),float(a),0.f)>0;
+        assert(recover==(k==4 && s==0 && a<=5));
+        assert(!Black217(float(k),float(s),float(a),float(a),1.f));
+        assert(!Black217(float(k),float(s),float(a),6.f,0.f));
+    }
+    printf("PASS SDR217: %u symmetric detail vetoes, 983040 black threshold cases\n",fine);
     printf("PASS SDR217: %u recovery gates, %u moving reversals, %u preserved cases\n",
            evaluated,moving,untouched);
 }

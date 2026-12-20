@@ -101,7 +101,13 @@ vec3 post(uint k, vec3 base, vec3 rgb) {
 float near_at(uvec2 mt) {   // the game's nearness at motion texel mt (its place in the depth's region)
     const uvec2 t = pc.dbase + min((mt - pc.mbase) * pc.dgrid / pc.mgrid, pc.dgrid - 1u);
     const float d = texelFetch(DepthIn, ivec2(t), 0).r;
+    if (!(d >= 0.0 && d <= 1.0)) return 0.0;
     return (pc.flags & 1024u) != 0u ? d : 1.0 - d;
+}
+// Reject non-finite and extreme sentinels before any float-to-integer address
+// conversion. Ordinary off-screen motion keeps its original border behavior.
+bool valid_move(vec2 v) {
+    return all(lessThanEqual(abs(v), 2.0 * vec2(pc.size)));
 }
 vec4 src(uint i, ivec2 c) {
     switch (i) {
@@ -209,7 +215,10 @@ vec2 grad_v(ivec2 c, vec2 d) {
     const vec2 step = 2.0 * vec2(pc.size) / vec2(pc.mgrid);
     const vec2 mx = (texelFetch(Motion, clamp(c + ivec2(2, 0), lo, hi), 0).xy - texelFetch(Motion, clamp(c - ivec2(2, 0), lo, hi), 0).xy) * pc.mscale / (2.0 * step.x);
     const vec2 my = (texelFetch(Motion, clamp(c + ivec2(0, 2), lo, hi), 0).xy - texelFetch(Motion, clamp(c - ivec2(0, 2), lo, hi), 0).xy) * pc.mscale / (2.0 * step.y);
-    return mx * d.x + my * d.y;
+    const vec2 gradient = mx * d.x + my * d.y;
+    // Across a moving edge the gradient can exceed the screen. Keep the
+    // existing length clamp for such edges, reject only unsafe arithmetic.
+    return all(lessThanEqual(abs(gradient), vec2(1e15))) ? gradient : vec2(0.0);
 }
 vec2 mvprev(vec2 p) {   // last frame's vector, bilinear at p, edges clamped
     const vec2 f = p - 0.5, b0 = floor(f), w = f - b0;
@@ -321,7 +330,11 @@ void stable_reduce(uvec2 px,bool live) {
                 const uvec2 mt = pc.mbase + min(uvec2((vec2(bc) + 0.5) * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
                 // (as far as the block's increments stay in place - a HUD - so does its correction, and the block is not in
                 // fast motion however fast the scene behind it moves)
-                const vec2 mv = (1.0 - ta.x / max(ta.y, 1.0)) * texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
+                const vec2 block_motion = texelFetch(Motion, ivec2(mt), 0).xy;
+                const vec2 mvs = block_motion * pc.mscale;
+                const bool valid_block = valid_move(mvs);
+                const vec2 mv = valid_block ? (1.0 - ta.x / max(ta.y, 1.0)) * block_motion * pc.mscale
+                                            : -2.0 * vec2(pc.size);
                 const vec2 q8 = (vec2(bc) + 0.5 + mv) / 8.0;
                 vec3 cp = vec3(0.0);
                 float jw = 0.0;   // (the wide mean of last frame's jumps, luma)
@@ -374,11 +387,10 @@ void stable_reduce(uvec2 px,bool live) {
                 // map: a flat wall fits itself in place, its moved increments pass every test. What comes in at the
                 // picture's edge counts as seen.
                 float unc = 0.0;
-                // Both depth maps are initialized. Without a game guide they
-                // contain equal constant nearness, so no uncover is detected.
-                if (true) {
+                // Step 6 only sets this flag for two compatible history guides.
+                // With constant depth the same calculation always yields zero.
+                if (valid_block && (pc.flags & 131072u) != 0u) {
                     const ivec2 h2 = ivec2(pc.size) - 1;
-                    const vec2 mvs = texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
                     for (int k = 0; k < 16; ++k) {
                         const ivec2 pk = min(ivec2(bo) + ivec2(1 + 2 * (k & 3), 1 + 2 * (k >> 2)), h2);
                         const vec2 qk = vec2(pk) + 0.5 + mvs;
@@ -469,6 +481,25 @@ vec3 predict_other(vec3 fresh) {
     return fresh * (1.0 - .35 * smoothstep(.08, .28, peak));
 }
 
+vec3 pair_source(ivec2 ip) {
+    return (pc.flags & 268435456u) != 0u ? imageLoad(Proxy, ip).rgb : imageLoad(Base, ip).rgb;
+}
+#include "pair_boost.glsl"
+
+// Optional pre-SR depth guides only veto additional display gain. They never
+// move a slot, affect Trust, feed the network or change its temporal history.
+float boost_depth(ivec2 ip) {
+    if ((pc.flags & 2147483648u) == 0u) return 1.0;
+    vec2 p = vec2(ip) + .5;
+    uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
+    vec2 q = p + texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
+    if (!(all(greaterThanEqual(q, vec2(0.0))) && all(lessThan(q, vec2(pc.size))))) return 0.0;
+    float current = imageLoad(DepthCur, ip).r;
+    float previous = texelFetch(DepthPrev, ivec2(q), 0).r;
+    if (!(current > 1e-7 && previous > 1e-7)) return 0.0;
+    return 1.0 - smoothstep(.05, .2, abs(current - previous) / max(current, previous));
+}
+
 // Only the displayed pair changes. Negative offsets interpolate back to the first
 // graded contribution. Positive offsets have a common RGB gain to avoid changing
 // the direction of the edit at the gamut boundary. Never boost rejected history.
@@ -477,14 +508,8 @@ vec3 pair_strength(vec3 first, vec3 pair, float offset, float confidence) {
     if (offset < 0.0) return mix(b, a, -offset);
     vec3 d = b - a;
     float peak = max(max(abs(d.r), abs(d.g)), abs(d.b));
-    float luma = dot(b, vec3(.2126, .7152, .0722));
-    float mid = smoothstep(.015, .095, luma) * (1.0 - smoothstep(.82, .985, luma));
-    // Suppress large edits and cap the increase at 0.02 per encoded channel.
-    float gain = min(.5 * (1.0 - smoothstep(.04, .16, peak)), .02 / max(peak, 1e-6));
-    vec3 room = mix(b, vec3(1.0) - b, greaterThan(d, vec3(0.0)));
-    vec3 limit = mix(vec3(1.0), room / max(abs(d), vec3(1e-6)), greaterThan(abs(d), vec3(1e-6)));
-    gain = min(gain, .8 * min(limit.r, min(limit.g, limit.b)));
-    return b + d * (offset * confidence * mid * gain);
+    float gain = .5 * (1.0 - smoothstep(.04, .16, peak));
+    return pair_boost(b, d * gain, offset * confidence);
 }
 
 void body(uvec2 px);
@@ -548,6 +573,7 @@ void body(uvec2 px) {
         }
         vec2 q = vec2(px) + 0.5;
         bool inside = true;
+        bool invalid_move = false;
         if ((pc.flags & 1u) != 0u) {
             uvec2 t = pc.mbase + min(uvec2((vec2(px) + 0.5) * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
             // vector dilation (flags & 256, FSR2/3): the vector of the nearest of the 3 x 3 motion texels, so an object's
@@ -564,7 +590,8 @@ void body(uvec2 px) {
             }
             vec2 mv = texelFetch(Motion, ivec2(t), 0).xy * pc.mscale;
             // A bad guide must never be cast to a texture coordinate. Mark this pixel uncovered.
-            q += (any(isnan(mv)) || any(isinf(mv))) ? -2.0 * vec2(pc.size) : mv;
+            invalid_move = !valid_move(mv);
+            q += invalid_move ? -2.0 * vec2(pc.size) : mv;
             inside = all(greaterThanEqual(q, vec2(0.0))) && all(lessThanEqual(q, vec2(pc.size)));
         }
         // Overlays that do not move with the vectors (a HUD, a crosshair): where last frame's picture at this very place
@@ -616,15 +643,19 @@ void body(uvec2 px) {
                 // frame's for what moves steadily across the picture; a disocclusion is the depth test's)
                 const bool vprev = (pc.flags & 8388608u) != 0u, vboth = (pc.flags & 16777216u) != 0u;
                 const vec2 vq = vprev ? mvprev(q) : texelFetch(Motion, ivec2(t2), 0).xy * pc.mscale;
-                float dv = length(vq - v);
-                if (vboth) dv = min(dv, length(mvprev(q) - v));
+                const bool neighbour_ok = valid_move(vq);
+                float dv = neighbour_ok ? length(vq - v) : 1e9;
+                if (vboth) {
+                    const vec2 previous = mvprev(q);
+                    if (valid_move(previous)) dv = min(dv, length(previous - v));
+                }
                 const float lv = length(v);
                 // (flags & 524288, research NR_IL_VLIN=1): a camera turn's flow is not uniform (a wide field of view: the
                 // edges move faster than the centre) - over a move of 100+ pixels the vectors there differ by more than
                 // the test allows on a still wall. The vector there is predicted from this pixel's by the field's local
                 // gradient (2 motion texels either side); only what that does not explain - an edge, a disocclusion -
                 // counts. (the correction kept under half the move: a gradient taken across an object's edge)
-                if ((pc.flags & 524288u) != 0u) {
+                if (neighbour_ok && (pc.flags & 524288u) != 0u) {
                     const ivec2 tc = ivec2(pc.mbase + min(uvec2((vec2(px) + 0.5) * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u));
                     const vec2 gp = grad_v(tc, v);
                     const float cmax = 0.5 * lv;
@@ -667,6 +698,7 @@ void body(uvec2 px) {
         // increments are 0) - marked not used, so the fill continues the neighbours' into the strip instead of leaving
         // it with this frame's slot alone (a bright band along the edge the camera turns or shakes towards)
         if ((pc.flags & 33554433u) == 33554433u && !inside) trust = 0.0;
+        if (invalid_move) { inside = false; stay = 0.0; trust = 0.0; }
         if ((pc.flags & 652u) != 0u) imageStore(Trust, ip, vec4(trust));
         if ((pc.flags & 2097152u) != 0u) imageStore(TrustDbg, ip, vec4(trust, t_v, t_b, t_d));
         vec3 z = b.rgb;
@@ -732,8 +764,12 @@ void body(uvec2 px) {
 #if STABLE_APPLY
         if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);
 #endif
-        if (pc.n == 2u && pc.strength_delta != 0.0)
-            o = pair_strength(first, o, pc.strength_delta, trust * (1.0 - repair));
+        if (pc.n == 2u && pc.strength_delta != 0.0) {
+            float confidence = trust * (1.0 - repair);
+            if (pc.strength_delta > 0.0)
+                confidence *= pair_detail(ip, b.rgb) * boost_depth(ip);
+            o = pair_strength(first, o, pc.strength_delta, confidence);
+        }
         // (flags & 262144, research NR_IL_DEBUG=1: mode 0's trust shown - not used = red)
         // (with flags & 2097152, NR_IL_DEBUG=2: each test in its colour - vectors red, box green, depth blue; flags & 4194304,
         // NR_IL_DEBUG=3: the game's nearness as IL reads it, log scale, and last frame's at the moved place in red)

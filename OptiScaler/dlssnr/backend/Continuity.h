@@ -314,6 +314,36 @@ class Monitor
     uint64_t entered = 0, enteredUs = 0;
     uint32_t restoredFrom = 0;
     double savedPeriod = 0, savedCost = 0;
+    // A cinematic can change the source cap exactly as the picture shrinks. Require
+    // three matching engine deltas and bridge intervals, never infer it from a stall.
+    // Only the cadence threshold changes. GPU admission always uses the tighter budget.
+    double cutPeriod = 0;
+    unsigned confirmations = 0;
+
+    bool ConfirmRate(double dt, ContextSetup setup, uint64_t previous, uint64_t now)
+    {
+        constexpr double fast = 1000. / 60., slowRate = 1000. / 30.;
+        const double original = period < 25. ? fast : slowRate;
+        const double target = period < 25. ? slowRate : fast;
+        if (!std::isfinite(setup.gameMs) || std::abs(setup.gameMs - target) > 1. ||
+            std::abs(period - original) > 1.)
+            return false;
+        if (setup.begin || setup.end)
+        {
+            if (!setup.Explains(previous, now, target + 1.))
+                return false;
+            dt -= double(setup.end - setup.begin) / 1000.;
+        }
+        if (std::abs(dt - target) > 1. || std::abs(dt - setup.gameMs) > 1.)
+            return false;
+        if (!confirmations)
+            for (double measured : intervals)
+                if (std::abs(measured - original) > 1.)
+                    return false;
+        cutPeriod = target;
+        ++confirmations;
+        return true;
+    }
 
     void Observe(double ms)
     {
@@ -342,6 +372,7 @@ class Monitor
     void Finish(bool ok) { delivered = ok; }
     // A RetryNormal during Record clears this monitor, even if the ordinary frame succeeds.
     bool Keeping() const { return cut != 0; }
+    bool NeedsRateSample() const { return !cut || (confirmations && confirmations < 3); }
     template <class Check>
     Action Begin(Surface now, uint32_t w, uint32_t h, uint64_t n, uint64_t us, double nrMs, Check ready,
                  ContextSetup setup = {})
@@ -381,7 +412,8 @@ class Monitor
             cutWidth = restoredWidth = cut = samples = slow = 0;
             extended = extent;
             entered = enteredUs = restoredFrom = 0;
-            period = cost = 0;
+            period = cost = cutPeriod = 0;
+            confirmations = 0;
             cursor = 0;
             return { false, wasCut, 0, reason, dt, limit };
         };
@@ -411,7 +443,7 @@ class Monitor
         {
             if (wasCut)
             {
-                if (!entered || n - entered > 8 || us - enteredUs > 500000 || !clean)
+                if (confirmations || !entered || n - entered > 8 || us - enteredUs > 500000 || !clean)
                     return start("restored");
                 restoredWidth = cutWidth;
                 restoredFrom = cut;
@@ -448,30 +480,41 @@ class Monitor
             period = savedPeriod;
             cost = savedCost;
         }
+        // Only for native pre-SR cuts, never Present or a short re-entry. If either
+        // clock disagrees during confirmation, hand back to the normal path immediately.
+        if (extent && !resume && !wasCut && (setup.begin || dt > limit || dt < period * .92 - .5))
+            ConfirmRate(dt, setup, previousTick, us);
+        else if (wasCut && confirmations && confirmations < 3 && !ConfirmRate(dt, setup, previousTick, us))
+            return start("unconfirmed-source-rate");
+        const double cadencePeriod = confirmations ? cutPeriod : period;
+        const double gpuPeriod = (std::min)(period, cadencePeriod);
+        const double guard = (std::max)(.5, gpuPeriod * .05);
         // The newest sample arrives with the first smaller frame. Include it and the preceding
         // 31 samples without decaying a recent spike. Only scan the window when entering a cut.
         // A fresh Interleaved frame computes both slots. Reserve two measured passes
         // when entering, including short re-entry. Never charge steady frames twice.
         const double resetScale = now.interleavedPair && !wasCut ? 2. : 1.;
-        if (nrMs * resetScale + margin >= period)
+        if (nrMs * resetScale + guard >= gpuPeriod)
             return start("gpu-load");
         // The old 32-sample window must be intact. On entry only, remove *measured*
         // context creation time if both clocks still fit the original cadence.
-        if (!setupOnly && dt > period * 2)
+        if (!setupOnly && !confirmations && dt > period * 2)
             return start("frame-gap");
         if (!wasCut)
         {
-            if ((!setupOnly && dt > limit) || cadence < period * .92 - .5)
+            if (!confirmations && ((!setupOnly && dt > limit) || cadence < period * .92 - .5))
                 return start("cadence");
             for (uint32_t i = 0; i < 32; ++i)
-                if (i != cursor && recent[i] * resetScale + margin >= period)
+                if (i != cursor && recent[i] * resetScale + guard >= gpuPeriod)
                     return start("recent-gpu-load");
         }
         // Abandon this cut on a large spike or repeated pressure. A failed cut can only be
         // re-armed after the normal path has settled at a new shape and delivered 32 frames.
         if (wasCut)
         {
-            const bool over = dt > period * 1.08 + .5 || nrMs > cost * 1.10 + .35;
+            if (confirmations && dt > cadencePeriod * 2.)
+                return start("frame-gap");
+            const bool over = dt > cadencePeriod * 1.08 + .5 || nrMs > cost * 1.10 + .35;
             slow = over ? slow + 1 : 0;
             if (slow >= 3)
                 return start("sustained-load");
@@ -495,8 +538,11 @@ class Monitor
         Observe(nrMs);
         cutWidth = w;
         cut = h;
-        return { true, !wasCut, height, resume ? "short-reentry" : setupOnly ? "measured-ffx-setup" : "compatible",
-                 dt,   limit,   width };
+        const char* reason = confirmations ? (confirmations < 3 ? "checking-source-rate" : "source-rate")
+                             : resume       ? "short-reentry"
+                             : setupOnly    ? "measured-ffx-setup"
+                                            : "compatible";
+        return { true, !wasCut, height, reason, dt, confirmations ? cadencePeriod * 1.08 + .5 : limit, width };
     }
 };
 } // namespace DlssNr::Continuity

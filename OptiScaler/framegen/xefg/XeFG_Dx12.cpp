@@ -471,6 +471,7 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
         }
 
         LOG_INFO("XeFG context created");
+        DlssNr::Events213::NewContext();
         _hudlessFormats.Clear();
         _guideMisses = 0;
         result = XeFGProxy::SetLoggingCallback()(_swapChainContext, XEFG_SWAPCHAIN_LOGGING_LEVEL_DEBUG, xefgLogCallback,

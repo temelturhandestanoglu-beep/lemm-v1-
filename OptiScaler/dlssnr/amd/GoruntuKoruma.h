@@ -427,6 +427,15 @@ float Retention217(float jump,float oldError,float newError,float opposition,flo
  float rim=smoothstep(2.f,5.f,removed)*smoothstep(1.f,4.f,oldError-newError);
  return 1.f-max(turn,rim)*smoothstep(2.f,5.f,jump)*smoothstep(2.f,4.f,oldError);
 }
+// For a same-material neighbour, skip local recovery on both sides of a fine
+// surviving step if their code corrections disagree. Keep uniform shifts eligible.
+float Detail217(float sourceStep,float answerStep){
+ return abs(sourceStep)>=.5f&&abs(sourceStep)<=4.5f&&abs(answerStep)>=.5f&&
+        sourceStep*answerStep>0.f&&abs(sourceStep-answerStep)>=.5f?1.f:0.f;
+}
+float Black217(float support,float source,float answerCode,float residualCode,float tint){
+ return support==4.f&&source<.5f&&answerCode<=5.5f&&residualCode<=5.f&&tint==0.f?1.f:0.f;
+}
 float Peak217(float3 c){return max(abs(c.x),max(abs(c.y),abs(c.z)));}
 float3 Restore217(int2 p,float3 f,float3 a,float3 e){
  const float3 luma=float3(.2126,.7152,.0722);
@@ -436,21 +445,33 @@ float3 Restore217(int2 p,float3 f,float3 a,float3 e){
  // Avoid neighbour reads for matched areas, ordinary midtone exposure changes and isolated noise.
  if(Peak217(centre)<.5||(y>=48.&&(y<=155.||drift<=5.)&&Peak217(centre-drift)<=3.))return e;
  float3 sum=0;float weight=0,sx=0,sy=0;
+ float fine=0,blackSupport=0;
  [unroll]for(int j=0;j<4;++j){
   int2 d=j==0?int2(1,0):j==1?int2(-1,0):j==2?int2(0,1):int2(0,-1);
   int2 q=clamp(p+d,0,int2(w-1,h-1));
   float3 n=frame.Load(int3(q,0)).rgb;
   float k=any(p!=q)?1.-smoothstep(6.,20.,Peak217(n-f)*255.):0.;
   if(j<2)sx=max(sx,k);else sy=max(sy,k);
-  sum+=k*(n-answer.Load(int3(q,0)).rgb)*255.;weight+=k;
+  float3 other=answer.Load(int3(q,0)).rgb;
+  sum+=k*(n-other)*255.;weight+=k;
+  if((flags&16384)!=0 && k>0.){
+   float3 ds=round(f*255.)-round(n*255.);
+   float3 da=round(a*255.)-round(other*255.);
+   fine=max(fine,max(Detail217(ds.r,da.r),max(Detail217(ds.g,da.g),Detail217(ds.b,da.b))));
+   // Only exact source black and a coherent small neutral lift permit a full black correction.
+   if(Peak217(n)<.5/255.&&Peak217(other-a)<.5/255.)blackSupport+=1.;
+  }
  }
  // Require same-material support in both axes. Never copy a neighbour into this pixel.
- if(min(sx,sy)<=0.)return e;
+ if(min(sx,sy)<=0.||fine>0.)return e;
  float3 bias=.5*(centre+sum/max(weight,1e-5));
  drift=dot(bias,luma);
  float gain=Recovery217(y,drift,Peak217(bias-drift),Peak217(bias),Peak217(centre-bias));
  float3 residual=round(f*255.)-round(saturate(e)*255.);
  float3 move=round(bias*(gain*min(sx,sy)*(pad1/1024.)));
+ if((flags&16384)!=0&&Black217(blackSupport,Peak217(f)*255.,Peak217(a)*255.,
+    Peak217(residual),Peak217(residual-residual.gbr))>0.)
+  move=round(residual*(pad1/1024.));
  move=clamp(move,min(residual,0.),max(residual,0.));
  // Quantisation must not worsen either luma error or any pairwise channel-difference error.
  float3 left=residual-move;
@@ -697,6 +718,7 @@ class GoruntuKoruma
         // 2.1.16 tone and colour match 0..1 (0 off). With it the adaptive black and highlight steps do not run.
         float levelMatch = 0;
         bool lateReference = false;
+        bool detail217 = false; // Strong Fast edits only, applied after the last history write.
         bool Scene() const { return adaptiveBlack || lightColour || levelMatch > 0; }
         bool Any() const { return tone > 0 || colour > 0 || hud > 0 || dither || temporal || halo || Scene(); }
     };
@@ -1438,7 +1460,8 @@ class GoruntuKoruma
                            (hudOn && hudReset ? 8u : 0u) | (bits10 ? 32u : 0u) | (s.halo ? 128u : 0u) |
                            (s.temporal ? 256u : 0u) | (s.adaptiveBlack && !match ? 512u : 0u) |
                            (s.lightColour && !match ? 1024u : 0u) | (match ? 2048u : 0u) |
-                           (s.lateReference ? 8192u : 0u);
+                           (s.lateReference ? 8192u : 0u) |
+                           (s.detail217 && !bits10 && s.halo && combined > 0.f ? 16384u : 0u);
         const float strength = match ? s.levelMatch : combined;
         const UINT matchStrength = UINT(std::lround(std::clamp(strength, 0.f, 1.f) * 1024.f));
         struct

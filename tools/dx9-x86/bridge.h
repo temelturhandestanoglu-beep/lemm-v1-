@@ -1030,6 +1030,7 @@ template <class Api> struct Bridge
             typed.erase(0, request.textCount);
         }
         status.typed += request.textCount;
+        TraceFrame(&stage, generation, frame, true);
         if (!Post(host.pipe.value, host.process.value, Kind::Frame, &request, sizeof(request)))
         {
             Fault("the host stopped reading");
@@ -1063,6 +1064,7 @@ template <class Api> struct Bridge
             Fault("the host could not present");
             return false;
         }
+        TraceFrame(&stage, ack.generation, id, false);
         status.state = ack.state;
         MenuChanged((ack.state & StateMenu) != 0);
         status.menuFrames += menuOpen ? 1 : 0;
@@ -1070,6 +1072,14 @@ template <class Api> struct Bridge
         if (++status.bridged == 1)
             Log("first frame presented by the host");
         return true;
+    }
+
+    // Only the D3D9 memory transport has a CPU readback clock. Leave other APIs alone.
+    static void TraceFrame(void*, uint64_t, uint64_t, bool) {}
+    template <typename Stage>
+    static auto TraceFrame(Stage* s, uint64_t gen, uint64_t id, bool post) -> decltype(s->TransferEvent(gen, id, post))
+    {
+        s->TransferEvent(gen, id, post);
     }
 };
 

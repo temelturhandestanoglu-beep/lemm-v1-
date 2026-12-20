@@ -404,7 +404,12 @@ static void PassStatus217(Config* config)
         ImGui::TextDisabled("Last NR path: real passes");
         break;
     case 2:
-        ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion");
+        if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path && info.depth_path == 2)
+            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion and depth protection");
+        else if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path && info.depth_path == 1)
+            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion, priming depth");
+        else
+            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion");
         break;
     case 3:
         ImGui::TextDisabled("Last NR path: Fast 2 Pass using the current frame only");

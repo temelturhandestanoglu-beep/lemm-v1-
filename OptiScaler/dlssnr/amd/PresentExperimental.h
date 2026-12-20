@@ -1318,6 +1318,12 @@ struct Context
             }
             else if (path.OldGameSdr())
                 guard.levelMatch = match;
+            // An extra local colour correction can round two close texture codes to the same
+            // value at high Fast strengths. Never change the neutral path or a delayed pair.
+            const float fastStrength = cfg.MochizukiRenoFastStrength.value_or_default();
+            guard.detail217 = guard.levelMatch > 0 && guard.halo && sdr8 && !backendMayLag &&
+                              cfg.MochizukiRenoPassesMode.value_or_default() == 1u &&
+                              fastStrength > 2.f && fastStrength <= 3.f;
             const bool guardDelayed = unpaired && (guard.tone > 0 || guard.colour > 0 || guard.halo || guard.temporal ||
                                                    guard.hud > 0 || guard.Scene());
             if (unpaired)

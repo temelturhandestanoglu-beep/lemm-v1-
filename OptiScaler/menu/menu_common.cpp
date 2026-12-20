@@ -6066,8 +6066,8 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
 
             // Display the active preset right next to the combo box instead of using a table
             ImGui::SameLine();
-            if (state.currentFsr4Preset.has_value())
-                ImGui::TextDisabled("(Active: %d)", state.currentFsr4Preset.value());
+            if (const auto activePreset = FsrProvider::PresetSource::Read(currentFeature))
+                ImGui::TextDisabled("(Active: %d)", static_cast<int>(*activePreset));
             else
                 ImGui::TextDisabled("(Preset not verified)");
 

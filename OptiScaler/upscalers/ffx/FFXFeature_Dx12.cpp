@@ -489,7 +489,10 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
     }
 
     LOG_DEBUG("Dispatch!!");
+    FsrProvider::PresetStatus::Dispatch presetDispatch(_presetStatus);
     auto result = FfxApiProxy::D3D12_Dispatch(&_context, &params.header);
+    if (const auto preset = presetDispatch.Finish(result == FFX_API_RETURN_OK))
+        LOG_INFO("FSR 4 DX12 preset {} confirmed by model creation and dispatch", *preset);
 
     if (result != FFX_API_RETURN_OK)
     {
@@ -612,7 +615,7 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
         override.versionId = versions.ids[selected];
         backendDesc.header.pNext = &override.header;
         _upscalerModule = FfxApiProxy::UpscalerModule(override.versionId);
-        State::Instance().currentFsr4Preset.reset();
+        _presetStatus.Reset();
         LOG_INFO("FSR provider {} ({})", versions.names[selected], manual ? "manual" : "auto");
 
         const auto originalFlags = _contextDesc.flags;
@@ -660,7 +663,6 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
                         _customAutoExposure = false;
                     }
                     _upscalerModule = FfxApiProxy::UpscalerModule(override.versionId);
-                    State::Instance().currentFsr4Preset.reset();
                     ret = FfxApiProxy::D3D12_CreateContext(&_context, &_contextDesc.header, NULL);
                 }
             }
@@ -675,6 +677,7 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
         // says nothing about the driver. A supported override does not confirm an active preset.
         if (Version().major == 4)
         {
+            _presetStatus.Reset(_upscalerModule);
             const auto route = override.versionId == driver ? "driver" : "SDK";
             if (FSR4Presets::IsModuleHooked(_upscalerModule))
                 LOG_INFO("FSR 4 {} preset override available, awaiting model selection", route);

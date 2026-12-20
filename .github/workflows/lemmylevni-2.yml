@@ -184,12 +184,15 @@ jobs:
           # smooth_lock reverses the opt-in DX9 readback and two timing edits and reconstructs all six 2.1.12 sources and checks them against upstream before checking the new hashes.
           host='tools/dx9-x86/host.cpp'
           test "$(git rev-parse "$imp:$host")" = 22b422cbe339f647472cf4d7e9f1fa3cbe3d0809
-          test "$(git rev-parse "HEAD:$host")" = 03227d091e2b9948103492f202da013ce0fc7eba
+          # Reconstruct the reviewed telemetry/readback edits in an isolated index.
+          # Both input and output blob IDs are checked, including the existing upstream pins.
+          restored="$(python3 -I -B tests/lemmylevni2/timing_review217.py --restore-tree)"
+          test "$(git rev-parse "$restored:$host")" = 03227d091e2b9948103492f202da013ce0fc7eba
           grep -vFx -f tests/lemmylevni2/provider-removal.txt "$RUNNER_TEMP/fg.txt" > "$RUNNER_TEMP/upstream-fg.txt"
           for file in tools/dx9-x86/proxy.cpp tools/dx9-x86/proxy_dxgi.cpp OptiScaler/framegen/IFGFeature_Dx12.cpp; do
             test "$(git rev-parse "$imp:$file")" = "$(git rev-parse "c3ce96281a32bd9a9a12a50fd21bb0c6003599fb:$file")"
           done
-          git diff --exit-code --stat "$imp" HEAD -- $(grep -vFx -e "$host" -e tools/dx9-x86/proxy.cpp -e tools/dx9-x86/proxy_dxgi.cpp -e OptiScaler/framegen/IFGFeature_Dx12.cpp "$RUNNER_TEMP/upstream-fg.txt")
+          git diff --exit-code --stat "$imp" "$restored" -- $(grep -vFx -e "$host" -e tools/dx9-x86/proxy.cpp -e tools/dx9-x86/proxy_dxgi.cpp -e OptiScaler/framegen/IFGFeature_Dx12.cpp "$RUNNER_TEMP/upstream-fg.txt")
           python3 -I -B tests/lemmylevni2/smooth_lock.py
           python3 -I -B tools/build-f5-smooth-shader.py
       - name: Ayni testler OpenNR v0.7.1 tabaninda kirmizi

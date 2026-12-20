@@ -291,8 +291,10 @@ struct Host
             }
             context->End(copied.Get());
         }
+        const auto presentStart = shared ? 0 : transfer.Stamp();
         const HRESULT hr =
             swap->Present(frame.syncInterval, tearing && !frame.syncInterval ? DXGI_PRESENT_ALLOW_TEARING : 0);
+        const auto presentEnd = shared ? 0 : transfer.Stamp();
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET || hr == DXGI_ERROR_DEVICE_HUNG)
         {
             const HRESULT reason = device->GetDeviceRemovedReason();
@@ -309,6 +311,8 @@ struct Host
             Log("frame %llu: copy out of the game's frame did not finish", frame.id);
             return Reply(Kind::Frame, Result::Failed, static_cast<uint32_t>(done), frame.id);
         }
+        if (!shared && SUCCEEDED(hr))
+            transfer.HostFrame(frame.generation, frame.id, presentStart, presentEnd, transfer.Stamp());
         const uint32_t state = overlayState ? overlayState() : 0;
         if (++presented == 1 || presented % 600 == 0)
             Log("frame %llu presented (%llu so far) at interval %u, Present %08lX, menu %u, frame generation %u",

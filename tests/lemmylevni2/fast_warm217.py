@@ -235,3 +235,5 @@ with tempfile.TemporaryDirectory() as tmp:
                    check=True, cwd=work)
     env = {k:v for k,v in os.environ.items() if not k.startswith(('NR_', 'LEMMY_'))}
     subprocess.run(['./test'], cwd=work, check=True, env=env)
+
+subprocess.run(['python3', '-I', '-B', here/'vulkan217.py'], check=True)
