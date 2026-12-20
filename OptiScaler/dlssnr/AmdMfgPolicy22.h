@@ -6,9 +6,27 @@
 namespace LemmyAmd22
 {
 inline constexpr uint64_t Native402 = 0xf600000001000002ULL;
-inline constexpr bool Eligible(bool requested, bool nativeDx12, bool exclusive, unsigned vendor, unsigned device)
+// The DX11 bridge publishes swapchainInteropApi only after the FG swapchain
+// succeeds. Tag the synchronous creation on this thread, including nested calls.
+inline thread_local bool creatingDx11Bridge = false;
+class ScopedDx11Bridge
 {
-    return requested && nativeDx12 && exclusive && vendor == 0x1002 && device >= 0x7550 && device <= 0x759f;
+    const bool previous = creatingDx11Bridge;
+
+  public:
+    ScopedDx11Bridge() { creatingDx11Bridge = true; }
+    ~ScopedDx11Bridge() { creatingDx11Bridge = previous; }
+    ScopedDx11Bridge(const ScopedDx11Bridge&) = delete;
+    ScopedDx11Bridge& operator=(const ScopedDx11Bridge&) = delete;
+};
+inline constexpr bool Windows11Version(bool known, unsigned major, unsigned minor, unsigned build)
+{
+    return known && major == 10 && minor == 0 && build >= 22000;
+}
+inline bool Eligible(bool nativeWindows11, bool nativeDx12, bool upscalerInput, unsigned vendor, unsigned device)
+{
+    return !creatingDx11Bridge && nativeWindows11 && nativeDx12 && upscalerInput && vendor == 0x1002 &&
+           device >= 0x7550 && device <= 0x759f;
 }
 inline constexpr bool ValidCount(uint64_t count) { return count > 0 && count <= 256; }
 inline int Select(const uint64_t* ids, const char* const* names, uint64_t count, bool amd, int configured)

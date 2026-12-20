@@ -181,10 +181,10 @@ struct XeFG_Dx12 {
  void ObserveHud22(int);
  void TagUi22(int,UINT64);
  void Tick(){_lastDispatchedFrame=_frameCount++;ObserveHud22(0);}
- void Blend(bool premul){
+ void Blend(bool premul,bool full=false){
     for(UINT i=0;i<Patches;++i)for(UINT p=0;p<Pixels;++p){
         unsigned at=i*Probe::Pitch+p*4;
-        unsigned alpha=i%3==0?128:0;
+        unsigned alpha=full||i%3==0?128:0;
         for(unsigned k=0;k<3;++k){
             const unsigned raw=220-30*k,bg=45+3*i;
             h.bytes[at+k]=bg;
@@ -207,6 +207,7 @@ int main(){
     assert(inspect()==Finding::DarkOrFlat);
     std::memset(x->sc.back.bytes,90,Probe::Plane);assert(inspect()==Finding::DarkOrFlat);
     x->Blend(false);assert(inspect(true,false)==Finding::Translucent && inspect()==Finding::InconsistentUI);
+    x->Blend(true,true);assert(inspect()==Finding::DarkOrFlat);
     x->Blend(true);assert(inspect()==Finding::Translucent && inspect(true,false)==Finding::InconsistentUI);
     assert(inspect(false)==Finding::Scene);
     x->sc.back.bytes[4]^=127;assert(inspect()==Finding::InconsistentUI);
@@ -250,6 +251,10 @@ int main(){
     x->TagUi22(0,x->_frameCount);assert(!XeFGProxy::count);
     c.FGXeFGTranslucentHud.on=true;x->delivered=false;x->TagUi22(0,x->_frameCount);assert(!XeFGProxy::count);
     x->delivered=true;x->TagUi22(0,x->_frameCount-1);assert(!XeFGProxy::count);
+    c.FGDrawUIOverFG.on=true;x->TagUi22(0,x->_frameCount);assert(!XeFGProxy::count);c.FGDrawUIOverFG.on=false;
+    x->u.desc.Width--;x->_frameResources[0][FG_ResourceType::UIColor].width--;
+    x->TagUi22(0,x->_frameCount);assert(!XeFGProxy::count);
+    x->u.desc.Width++;x->_frameResources[0][FG_ResourceType::UIColor].width++;
     x->uiReady=true;x->TagUi22(0,x->_frameCount);assert(!XeFGProxy::count);x->uiReady=false;
     x->TagUi22(0,x->_frameCount);assert(XeFGProxy::count==1 && XeFGProxy::id==x->_frameCount);
     XeFGProxy::reject=true;x->TagUi22(0,x->_frameCount);x->TagUi22(0,x->_frameCount);

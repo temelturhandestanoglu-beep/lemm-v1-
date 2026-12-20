@@ -3,6 +3,7 @@
 #include <framegen/openfg/OpenFG_Bridge.h>
 #include <framegen/openfg/OpenFG_Pacer.h>
 #include <framegen/openfg/OpenFG_VkMulti.h>
+#include <dlssnr/AmdMfgHost22.h>
 #include <dlssnr/DlssNr_ExposureScan.h>
 
 #include <algorithm>
@@ -3003,6 +3004,13 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             // asked
             else if (activeNvngxFg == FGNvngxReplacement::OpenFG && fakeFramesCount > 0)
                 interpolatedFrameCount = (uint32_t) fakeFramesCount;
+
+            if (interpolatedFrameCount && state.amdMfgReady22.load())
+            {
+                const auto current = state.amdMfgMultiplier22.load();
+                const unsigned factor = current ? current() : 0;
+                interpolatedFrameCount = factor >= 2 && factor <= 6 ? factor - 1 : 0;
+            }
 
             // OpenFG's pacer under the FFX swapchain: the multiplier it presents
             if (interpolatedFrameCount && OpenFG::PacerFed() && OpenFG::PacerOwnFrames() > 0)
@@ -6682,10 +6690,13 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     outputOptions[fsrfgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
 
     auto& amdMfg = outputOptions[static_cast<uint32_t>(FGOutput::AmdMfg)];
-    amdMfg.set_disabled(state.swapchainApi != API::DX12 || state.swapchainInteropApi != SwapchainInteropApi::None ||
-                            state.isWindows10 || primaryGpu.vendorId != VendorId::AMD,
+    const bool nativeDx12 = state.swapchainApi == API::DX12 && !primaryGpu.d3d12IsVkd3dProton &&
+                            state.swapchainInteropApi == SwapchainInteropApi::None;
+    const bool amdInput = config->FGInput.value_or_default() == FGInput::Upscaler && !finalImageOptiFg;
+    amdMfg.set_disabled(!LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux), nativeDx12,
+                                             amdInput, primaryGpu.vendorId, primaryGpu.deviceId),
                         "AMD MFG için Windows 11, RX 9000 ve doğrudan DX12 gerekir");
-    amdMfg.set_disabled(config->FGInput.value_or_default() != FGInput::Upscaler || finalImageOptiFg,
+    amdMfg.set_disabled(!amdInput,
                         "Kare girdisini yükseltici yapın ve ölçeklemesiz NR seçeneğini kapatın");
 
     // OpenFG output requirements: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output, or Vulkan
@@ -7521,7 +7532,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
             // OpenFG has its own switch beside FG Output
             if (!state.openFgActive)
-                RenderFGModeSlider(ctx, "Frame Gen##fsrfg", 1, nullptr);
+                RenderFGModeSlider(ctx, "Frame Gen##fsrfg", state.amdMfgReady22.load() ? 0 : 1, nullptr);
 
             bool fgAsync = config->FGAsync.value_or_default();
             if (ImGui::Checkbox("Allow Async", &fgAsync))

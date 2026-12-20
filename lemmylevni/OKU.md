@@ -1,4 +1,13 @@
-# Lemmylevni 2.1.17
+# Lemmylevni 2.2
+
+## Kare üretimi seçimi
+
+- KUR.bat ile kurarken mevcut ayarı koruma seçeneği önceki profilinizi kullanır. Eski oyunlarda ve 32 bit köprüde XeFG ile devam edin. Hızlı 2 Geçiş 2,00 görünümünü korumak için seçili NR ayarlarını değiştirmek gerekmez.
+- **AMD MFG** deneysel bir çıkıştır. 64 bit Windows 11, uyumlu Radeon RX 9000, doğrudan DirectX 12 ve oyunun sağladığı yükseltici verileri gerekir. Bu seçimi yaptığınızda kurucu kare üretimini açar, girişi yükselticiye ve NR işlem sırasını yükseltme öncesine alır. Oyunda yükselticiyi açın. Aynı anda ikinci bir kare üreticisi açmayın.
+- AMD yolunda **Home** tuşuyla 2×–6× veya dinamik DFG seçin. OptiScaler menüsünden çıkışı değiştirirseniz oyunu yeniden başlatın. Etkin durumu menüden ve OptiScaler.log dosyasından kontrol edin. Yükleyici uyumlu AMD sağlayıcısı bulamazsa standart FSR FG yolu kullanılabilir. Oyun veya ekran kartı her iki yolu da desteklemiyorsa kare üretimi çalışmayabilir. Geri dönmek için kurucuda XeFG seçin. Ölçeklemesiz NR için önceki profilinizdeki giriş ayarlarını da geri getirin.
+- Standart FSR, XeFG ve OpenFG aynı pakette bulunur. AMD modülü ve özel 4.0.2 kopyası oyun klasöründeki diğer üretici dosyalarını değiştirmeden alt dizinde çalışır.
+- XeFG için deneysel HUD denetimi kapalı gelir. [XeFG] altında HudlessProbe=true tanılama içindir. TranslucentHud=true yalnız uygun ayrı arayüz verisi varsa denenmelidir. Geri almak için ikisini de auto yapın.
+- Hareket alanı doğrulaması, FSR keskinlik seçimi, pencere seçimi, GPU tamamlanma denetimi ve kare üretimi kaynak ömürleri güncellendi. Mevcut gecikme, VSync, kuyruk ve XeFG çarpan ayarları korunur.
 
 ## NR geçiş modu
 

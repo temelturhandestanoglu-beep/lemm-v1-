@@ -7,6 +7,7 @@
 #include <d3d10.h>
 
 #include <Config.h>
+#include <dlssnr/AmdMfgPolicy22.h>
 #include <hooks/GL_Hooks.h>
 
 #include <misc/IdentifyGpu.h>
@@ -632,6 +633,7 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
                     {
                         {
                             ScopedSkipFGSCCreation skipFGSCCreation {};
+                            LemmyAmd22::ScopedDx11Bridge dx11Bridge {};
                             fgScResult = FGHooks::CreateSwapChain(realFactory, dx12Queue, &fgDesc, &fgSwapChain);
                             fgSwapChainIsRealFG = SUCCEEDED(fgScResult) && fgSwapChain != nullptr;
                         }
@@ -1035,6 +1037,7 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForHwnd(IDXGIFactory2* realFactory, IUn
                     {
                         {
                             ScopedSkipFGSCCreation skipFGSCCreation {};
+                            LemmyAmd22::ScopedDx11Bridge dx11Bridge {};
                             fgScResult = FGHooks::CreateSwapChainForHwnd(
                                 realFactory, dx12Queue, hWnd, &fgDesc,
                                 pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr, pRestrictToOutput,

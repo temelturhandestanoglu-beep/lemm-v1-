@@ -55,7 +55,15 @@ def adapt(src):
     c = c.replace('mfg::OverlaySettings initOverlayCfg{};', '''g_cfgNeuralScale = 0; // native resolution, no emulation
         g_cfgRdna2Int8 = 0;
         mfg::OverlaySettings initOverlayCfg{};''')
+    # Every FG request must keep its explicit ML provider. Never retry with another version.
+    start = c.index("{", c.index("static ffxReturnCode_t callOrigCreateContextUpgrade("))
+    c = c[:start+1] + "\n    return g_origCreateContext(context, desc, memCb);" + c[c.index("\n}", start):]
+    c = c[:c.index("    const bool isExplicit316 =")] + "    if (reqVer != 0xF600000001000002ULL) return 4;\n" + c[c.index("    std::lock_guard<std::mutex> lk(g_hookMtx);", c.index("    const bool isExplicit316 =")):]
+    c = c.replace("    g_gpuPath = detectGpuPath(dev);", "    g_gpuPath = detectGpuPath(dev);\n    if (g_gpuPath != GpuPath::RDNA4_NATIVE) return 4;")
     c += '''
+extern "C" __declspec(dllexport) unsigned LemmyAmdMultiplier22() {
+    return static_cast<unsigned>(mfg::g_mfg.multiplier.load(std::memory_order_acquire));
+}
 extern "C" __declspec(dllexport) unsigned LemmyAmdReady22() {
     ensureLoaded();
     return g_isFsr402Core && g_origCreateContext && g_origDestroyContext && g_origConfigure &&
@@ -68,7 +76,8 @@ extern "C" __declspec(dllexport) unsigned LemmyAmdReady22() {
     patch = Path(__file__).resolve().with_name("queue.patch")
     if not patch.is_file():
         raise FileNotFoundError(patch)
-    git("apply", "--whitespace=nowarn", str(patch))
+    subprocess.run(["git", "-C", str(src), "apply", "--whitespace=nowarn", "-"],
+                   input=patch.read_bytes().replace(b"\r\n", b"\n"), check=True)
 
 if __name__ == "__main__":
     adapt(Path(sys.argv[1]).resolve())

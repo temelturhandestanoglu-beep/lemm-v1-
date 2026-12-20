@@ -961,7 +961,13 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
         params->numGeneratedFrames = 0;
     }
 
-    static UINT64 _lastFrameId = 0;
+    // A cancelled frame must not enqueue a pair in the private present FIFO.
+    if (_amd22 && (!params->numGeneratedFrames || !cmdList || !params->presentColor.resource))
+    {
+        params->numGeneratedFrames = 0;
+        return FFX_API_RETURN_OK;
+    }
+
     if (params->frameID == _lastFrameId)
     {
         LOG_WARN("Dispatched with the same frame id! frameID: {}", params->frameID);
@@ -1190,6 +1196,8 @@ void* FSRFG_Dx12::SwapchainContext()
 
 void FSRFG_Dx12::DestroyFGContext()
 {
+    if (_amd22)
+        State::Instance().amdMfgReady22.store(false);
     _frameCount = 1;
     // _lastDispatchedFrame = 0;
     _version = {};
@@ -1205,6 +1213,14 @@ void FSRFG_Dx12::DestroyFGContext()
         if (!(State::Instance().isShuttingDown))
             LOG_INFO("D3D12_DestroyContext result: {0:X}", result);
 
+        if (_amd22 && result != FFX_API_RETURN_OK)
+        {
+            _amdRetiring22 = true;
+            State::Instance().amdMfgReady22.store(false);
+            LOG_WARN("AMD MFG context is still draining");
+            return;
+        }
+        _amdRetiring22 = false;
         _fgContext = nullptr;
     }
 
@@ -1219,6 +1235,8 @@ bool FSRFG_Dx12::Shutdown()
     {
         if (ReleaseSwapchain(_hwnd))
             State::Instance().currentFGSwapchain = nullptr;
+        else if (_amd22)
+            return false;
     }
 
     ReleaseObjects();
@@ -1350,17 +1368,21 @@ bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
     if (_fgContext != nullptr)
         DestroyFGContext();
 
-    if (!State::Instance().isShuttingDown)
+    bool released = !_amdRetiring22;
+    if (released && !State::Instance().isShuttingDown)
     {
-        State::Instance().currentFGSwapchain = nullptr;
-
         if (_swapChainContext != nullptr)
         {
             auto result = Api22().DestroyContext(&_swapChainContext, nullptr);
+            released = !_amd22 || result == FFX_API_RETURN_OK;
             LOG_INFO("Destroy Ffx Swapchain Result: {}({})", result, FfxApiProxy::ReturnCodeToString(result));
         }
 
-        _swapChainContext = nullptr;
+        if (released)
+        {
+            State::Instance().currentFGSwapchain = nullptr;
+            _swapChainContext = nullptr;
+        }
     }
 
     if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
@@ -1369,7 +1391,7 @@ bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
         Mutex.unlockThis(1);
     }
 
-    return true;
+    return released;
 }
 
 void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
@@ -1381,9 +1403,17 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     _constants = fgConstants;
 
     // Changing the format of the hudless resource requires a new context
-    if (_fgContext != nullptr && (_lastHudlessFormat != _usingHudlessFormat))
+    if (_fgContext != nullptr && (_amdRetiring22 || _lastHudlessFormat != _usingHudlessFormat))
     {
         auto result = Api22().DestroyContext(&_fgContext, nullptr);
+        if (_amd22 && result != FFX_API_RETURN_OK)
+        {
+            _amdRetiring22 = true;
+            State::Instance().amdMfgReady22.store(false);
+            LOG_WARN("AMD MFG context is still draining");
+            return;
+        }
+        _amdRetiring22 = false;
         _fgContext = nullptr;
     }
 
@@ -1399,6 +1429,8 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
         auto result = Api22().Configure(&_fgContext, &m_FrameGenerationConfig.header);
 
         _isActive = (result == FFX_API_RETURN_OK);
+        if (_amd22)
+            State::Instance().amdMfgReady22.store(_isActive);
 
         LOG_DEBUG("Reactivate");
 
@@ -1534,15 +1566,13 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
         override.header.type = FFX_API_DESC_TYPE_OVERRIDE_VERSION;
         override.versionId = State::Instance().ffxFGVersionIds[selected];
 
-        if (_linkedHudlesDesc)
-        {
-            // The backend must remain in the chain, including when HUD-less input is present.
-            hudlessDesc.header.pNext = &backendDesc.header;
-            backendDesc.header.pNext = &override.header;
-        }
-        else
-            backendDesc.header.pNext = &override.header;
+        // Both descriptor chains end in backendDesc, including HUD-less input.
+        backendDesc.header.pNext = &override.header;
 
+        {
+            std::lock_guard<std::mutex> lock(_callbackResourceMutex);
+            _lastFrameId.reset();
+        }
         _version.parse_version(State::Instance().ffxFGVersionNames[selected]);
 
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
@@ -1551,6 +1581,8 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 
         LOG_INFO("D3D12_CreateContext result: {:X}", retCode);
         _isActive = (retCode == FFX_API_RETURN_OK);
+        if (_amd22)
+            State::Instance().amdMfgReady22.store(_isActive);
         _lastDispatchedFrame = 0;
     }
 
@@ -1559,7 +1591,7 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 
 void FSRFG_Dx12::Activate()
 {
-    if (_fgContext != nullptr && _swapChain != nullptr && !_isActive)
+    if (!_amdRetiring22 && _fgContext != nullptr && _swapChain != nullptr && !_isActive)
     {
         ffxConfigureDescFrameGeneration fgConfig = {};
         fgConfig.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION;
@@ -1573,6 +1605,8 @@ void FSRFG_Dx12::Activate()
         if (result == FFX_API_RETURN_OK)
         {
             _isActive = true;
+            if (_amd22)
+                State::Instance().amdMfgReady22.store(true);
             _lastDispatchedFrame = 0;
         }
 
@@ -1625,6 +1659,8 @@ void FSRFG_Dx12::Deactivate()
 
         // _lastDispatchedFrame = 0;
 
+        if (_amd22)
+            State::Instance().amdMfgReady22.store(false);
         LOG_INFO("D3D12_Configure Enabled: false, result: {} ({})", magic_enum::enum_name((FfxApiReturnCodes) result),
                  (UINT) result);
     }

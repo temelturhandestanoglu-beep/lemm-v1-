@@ -72,6 +72,7 @@ $dependencyPaths = @(
     'amd_fidelityfx_upscaler_dx12.dll',
     'amd_fidelityfx_framegeneration_dx12.dll',
     'amd_fidelityfx_vk.dll',
+    'AmdMfg\LemmyAmdMfg.dll', 'AmdMfg\LemmyFsr402.dll',
     'libxess.dll', 'libxess_dx11.dll', 'libxess_fg.dll', 'libxell.dll',
     'D3D12_OptiScaler\D3D12Core.dll',
     'D3D12_OptiScaler\d3d12SDKLayers.dll'
@@ -356,6 +357,7 @@ foreach ($root in $roots) {
     $deps = Join-Path $root 'OptiScaler'
     if ((Test-UninstallPath $deps) -and (Test-Path -LiteralPath $deps -PathType Container)) {
         Remove-EmptyDirectory (Join-Path $deps 'D3D12_OptiScaler')
+        Remove-EmptyDirectory (Join-Path $deps 'AmdMfg')
         Remove-EmptyDirectory $deps
     }
 }

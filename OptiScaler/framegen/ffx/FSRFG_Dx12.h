@@ -1,5 +1,6 @@
 #pragma once
 #include "SysUtils.h"
+#include <optional>
 #include <framegen/IFGFeature_Dx12.h>
 #include <proxies/FfxApi_Proxy.h>
 #include <shaders/format_transfer/FT_Dx12.h>
@@ -14,6 +15,8 @@ struct FfxModule;
 class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 {
   private:
+    std::optional<UINT64> _lastFrameId;
+    bool _amdRetiring22 = false;
     const FfxModule* _amd22 = nullptr;
     const FfxModule& Api22() const;
     void BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue);

@@ -1,3 +1,6 @@
+#include "AmdMfgHost22.h"
+#include <misc/IdentifyGpu.h>
+
 // Keep selection fixed from swapchain creation to destruction. The game, SR,
 // Vulkan and OpenFG continue using the normal FFX loader and its context map.
 const FfxModule& FSRFG_Dx12::Api22() const
@@ -29,15 +32,18 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
     }
     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
     Microsoft::WRL::ComPtr<ID3D12Device> device;
+    Microsoft::WRL::ComPtr<ID3D12DXVKInteropDevice> vkd3dInterop;
     Microsoft::WRL::ComPtr<IDXGIFactory4> dxgi;
     Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
     DXGI_ADAPTER_DESC1 desc {};
     if (FAILED(queue->GetDevice(IID_PPV_ARGS(&device))) ||
+        SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&vkd3dInterop))) ||
         FAILED(factory->QueryInterface(IID_PPV_ARGS(&dxgi))) ||
         FAILED(dxgi->EnumAdapterByLuid(device->GetAdapterLuid(), IID_PPV_ARGS(&adapter))) ||
         FAILED(adapter->GetDesc1(&desc)) ||
-        !LemmyAmd22::Eligible(state.amdMfgRequested22, !state.isWindows10, !state.openFgActive,
-                              desc.VendorId, desc.DeviceId))
+        !LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux),
+                              state.swapchainInteropApi == SwapchainInteropApi::None,
+                              state.activeFgInput == FGInput::Upscaler, desc.VendorId, desc.DeviceId))
     {
         LOG_WARN("AMD MFG unavailable for this OS/adapter, keeping stock FSR FG");
         return;
@@ -81,7 +87,8 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
             {
                 _amd22 = &dedicated;
                 _version = feature_version { 4, 0, 2 };
-                state.amdMfgReady22.store(true);
+                state.amdMfgMultiplier22.store(reinterpret_cast<State::AmdMultiplier22>(
+                    KernelBaseProxy::GetProcAddress_()(dedicated.dll, "LemmyAmdMultiplier22")));
                 LOG_INFO("AMD MFG 2.2: private FSR 4.0.2 provider, native RDNA 4, Home for 2x-6x / DFG");
                 return;
             }
