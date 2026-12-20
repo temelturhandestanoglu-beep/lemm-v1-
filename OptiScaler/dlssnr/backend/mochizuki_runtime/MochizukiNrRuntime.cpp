@@ -1809,6 +1809,7 @@ struct Job
     float motionScaleX = 0, motionScaleY = 0;
     bool reset = false;
     bool terminalImage = false, reuseGuidesValid = false;
+    bool fastMotionAvailable = true;
     bool continuity = false;
     bool firstPass = false;           // the first pass goes out too (MZ_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
     nr::Controls controls;            // the frame's, sanitised: validate() cannot refuse them
@@ -5540,6 +5541,7 @@ struct Session
         sf.reset = job.reset;
         sf.after_upscale = false; // this runtime runs before Super Resolution only
         sf.motion = frame.motion;
+        sf.fast_motion_available = job.fastMotionAvailable;
         frame.motion_scale_x *= rs.mvec_scale_x;
         frame.motion_scale_y *= rs.mvec_scale_y;
         sf.motion_scale_x = frame.motion_scale_x;
@@ -6617,6 +6619,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             next.reno = reno;
             next.terminalImage = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE) != 0;
             next.reuseGuidesValid = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) != 0;
+            next.fastMotionAvailable = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION) == 0;
             next.renoExposure = exposure;
             next.styleGrade = styleGrade;
             next.styleGradeAccel = styleGradeAccel;

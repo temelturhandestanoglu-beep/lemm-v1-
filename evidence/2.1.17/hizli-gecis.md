@@ -16,6 +16,12 @@ Referans, aynı RenoDX zincirinde iki çağrıyı art arda yapan **Gerçek geçi
 
 Bu işlevler ayrı ayrı seri olarak çalıştırılmıyor. Bir aşamayı yenilerken açığa çıkan alanlarda ve hızlı dönüşlerde renk, parlaklık ve hareket uyuşmazlığı değerlendirilir. Oyun derinlik sunarsa ek kontrol kullanılır. DX12 yükseltme öncesi yolunda derinlik yoktur. Bu yüzden [derinliksiz karşılaştırma](../../tests/fast217.md) önemli. Hareket vektörleri hiç yoksa iki aşamalı örnekleme yapılamaz. Güncel kareye uygulanan 1,9 katsayısı ikinci ağ çağrısının doğrusal olmayan sonucunu tam olarak üretemez.
 
+## Hareket hazır olmadan ilk kareler
+
+Yükseltmesiz oyunlarda F5 veya FidelityFX hareketi hazırlanırken sıfırlanmış bir doku bağlı kalabiliyor. Yalnızca dokunun varlığına bakmak, hızlı yöntemin hatalı geçmiş kullanmasına yol açabilir. Hazırlık durumu artık sunumdan RenoDX kaydına kadar her kareyle taşınır. Hareket hazır olana kadar yalnız güncel kare kullanılır. Geçerli hareketle iki aşama birlikte yeniden başlatılır. Foveation yüzünden kare yeniden kullanımına uygun olmayan bir vektör, tek başına bu nedenle geçersiz sayılmaz.
+
+[Bağlantı deneyi](../../tests/lemmylevni2/reuse217.py) hareket dokusu bağlıyken ayrı geçerlilik işaretini ve geçerli hale dönüşü kontrol eder. [Vulkan deneyi](../../tests/fast217.cpp) bağlı fakat geçersiz işaretli giriş ile hiç bağlı olmayan girişin aynı sonucu vermesini sınar.
+
 ## Maliyet ve sınırlar
 
 - Sabit hareket verisi ve yedi sıfırlama olan 72 karede 144 yerine 79 model çağrısı yapıldı. Kesintili harekette 96 çağrı gerekti. Diğer GPU işlemleri, geçişlerin anlık tepe yükü ve bellek maliyeti ayrıca ölçülmelidir.

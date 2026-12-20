@@ -1036,6 +1036,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     fi.flags = MZ_NR_FRAME_FLAG_STRENGTH | MZ_NR_FRAME_FLAG_DEBUG_VIEW;
     if (frame.continuityCrop)
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY;
+    if (!frame.fastMotionAvailable)
+        fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION;
     if (frame.frameReuseEligible && api->getFeatures && (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))
     {
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID;

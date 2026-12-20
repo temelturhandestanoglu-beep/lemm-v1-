@@ -242,8 +242,14 @@ int main(){
     assert(b.record(f) && !b.info.reset);
     f.frameReuseEligible=false;
     assert(b.record(f) && !(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID));
+    // A valid foveated guide is not eligible for Frame Reuse. A warming guide is invalid for both.
+    assert(!(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION));
+    f.fastMotionAvailable=false;
+    assert(b.record(f) && (b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION));
+    assert((b.info.flags & MZ_NR_FRAME_FLAG_TEMPORAL) && b.info.motion);
+    f.fastMotionAvailable=true;
     f.frameReuseEligible=true;
-    assert(b.record(f) && b.info.reset);
+    assert(b.record(f) && b.info.reset && !(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION));
     b.failedSplit=true;
     assert(!b.record(f));
     b.failedSplit=false;

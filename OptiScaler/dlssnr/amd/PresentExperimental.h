@@ -1164,6 +1164,7 @@ struct Context
         if (record && mochizuki)
         {
             in.frameReuseEligible = flowValid && !foveated;
+            in.fastMotionAvailable = flowValid;
             in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;
             DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
             if (takeoverPending.load(std::memory_order_relaxed))

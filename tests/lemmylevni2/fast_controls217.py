@@ -11,6 +11,10 @@ snippet = host[host.index("#define MZR_F", host.index("void FillMochizukiControl
 info = runtime[runtime.index("static_assert(offsetof(MochizukiNrInfo, reserved0)"):runtime.index("// Never fails the session:")]
 assert "info.pass_path = s->infoPassPath;" in runtime
 assert "runtime->reno->pass_path()" in runtime
+present = (backend.parent / "amd/PresentExperimental.h").read_text()
+assert "in.fastMotionAvailable = flowValid;" in present
+assert "next.fastMotionAvailable = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION) == 0;" in runtime
+assert "sf.fast_motion_available = job.fastMotionAvailable;" in runtime
 code = r"""
 #include <algorithm>
 #include <cassert>

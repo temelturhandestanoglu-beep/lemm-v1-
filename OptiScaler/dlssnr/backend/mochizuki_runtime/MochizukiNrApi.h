@@ -130,6 +130,8 @@ extern "C"
 #define MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE (1u << 18)
 #define MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID (1u << 19)
 #define MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY (1u << 20)
+/* A guide may be bound while optical flow is warming up. Older callers leave this bit clear. */
+#define MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION (1u << 21)
 
     typedef struct MochizukiNrFrameInfo
     {
