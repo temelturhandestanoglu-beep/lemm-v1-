@@ -2,7 +2,7 @@
 
 Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. 3 Aralık 2026 tarihinde 1.1.7.2 taslak ön sürümü için hazırlanmıştır. O tarihte 1.1.7 ve 1.1.7.1 de taslaktaydı.
 
-> **17 Aralık 2026** · Bu rehber 1.1.x serisini anlatır. Güncel sürüm 2.1.14, geliştirme dalı `work/lemmylevni-mochizuki-only`. [Güncel envanter](../DAL-ENVANTERI.md) ve [ajan rehberi](../AGENTS.md) ile birlikte okuyun.
+> **20 Aralık 2026** · Aşağıdaki tarihsel rehber 1.1.x serisini anlatır. 2.1.17 için [yayın ve devam kaydını](../evidence/2.1.17/README.md), [envanteri](../DAL-ENVANTERI.md) ve [ajan rehberini](../AGENTS.md) kullanın.
 
 İçerikteki bilgilerin kaynakları:
 - doğrudan kaynak koddan okunanlar,

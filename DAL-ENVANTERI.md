@@ -1,5 +1,17 @@
 # Lemmylevni depo envanteri
 
+## 20 Aralık 2026 · 2.1.17
+
+[Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.17/Lemmylevni-2.1.17-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17)
+
+`lemmylevni-2.1.17` etiketi ve `kaynak/2.1.17` dalı [`51c9e0a75cec923a9ffc1da4ad832c0cd858244f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/51c9e0a75cec923a9ffc1da4ad832c0cd858244f) kaydını gösteriyor. Geliştirme dalı `work/lemmylevni-2.1.17`. Bu sürümle aynı adı taşıyan ilk aday `4b70075` ayrı bir tarihsel kayıttır.
+
+[Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50635084233) · [Yayın doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50641517655) · [Testler ve devam notu](evidence/2.1.17/README.md)
+
+Paket 416.375.334 bayt. SHA-256 `e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e`
+
+[GitHub Actions bakımı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50634934705) 79 çalışmadan 112 geçici arşivi kaldırdı. 19,99 GiB. Kaynaklar, etiketler, sürümler ve test kayıtları korundu.
+
 ## 19 Aralık 2026 · 2.1.16
 
 [Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.16/Lemmylevni-2.1.16-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.16) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.16)
