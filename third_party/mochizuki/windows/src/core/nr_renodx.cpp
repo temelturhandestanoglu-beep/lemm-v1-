@@ -10,8 +10,10 @@
 // included as it is. The shaders are RenoDX's, compiled for Vulkan as RenoDX compiles them.
 #include "nr_path_u8.hpp"
 #include "nr_renodx.hpp"
+#include "nr_renodx_cache217.hpp"
 #include "nrvk.hpp"   // nrvk::blit
 #include "nr_gpu_completion.hpp"
+#include "nr_bridge_sets217.hpp"
 #include "nr_log.hpp"
 #include "nr_vram_tag.hpp"
 #include "renodx/codec_gain.hpp"
@@ -461,6 +463,7 @@ struct Image {
     VkImageView view{};
     uint32_t w{}, h{};
     VkFormat format{};
+    VkDeviceSize allocation_bytes{}; // actual allocation, including the device's padding
 };
 
 // A program: one RenoDX shader, its descriptor layout read from the SPIR-V (binding -> sampled or
@@ -798,6 +801,7 @@ struct Stage::Impl {
     bool first_ok = false, first_bypass_ok = false, first_done = false;
     NormStream norm;
     nr::gpu::Uses gpu_uses;
+    BridgeSets217 bridge_sets;
     template<class T> struct Retired { uint64_t first; T second; nr::gpu::Uses uses; };
     std::vector<Retired<Image>> retired;
     std::vector<Retired<VkDescriptorSet>> retired_sets;
@@ -823,6 +827,7 @@ struct Stage::Impl {
         check(vkCreateImage(device, &ci, nullptr, &im.handle), "image");
         try {
             VkMemoryRequirements req{}; vkGetImageMemoryRequirements(device, im.handle, &req);
+            im.allocation_bytes = req.size;
             if (budget) {
                 if (req.size > budget->left) throw std::runtime_error("image warmup over budget");
                 budget->left -= req.size;
@@ -880,6 +885,7 @@ struct Stage::Impl {
     }
 
     void destroy_program(Program& p) noexcept {
+        ++bridge_sets.revision;
         if (p.pipeline) vkDestroyPipeline(device, p.pipeline, nullptr);
         for (VkPipeline q : p.steps) if (q) vkDestroyPipeline(device, q, nullptr);
         if (p.module) vkDestroyShaderModule(device, p.module, nullptr);
@@ -926,12 +932,19 @@ struct Stage::Impl {
             VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED_EXT;
         robustness.images = VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_DISABLED_EXT;
         if (pipeline_robustness) ci.pNext = &robustness;
+        cache217::WarmCache cache;
+        // Only explicit builder warm-up supplies a stop flag. Do not touch the file
+        // system from a live frame, even for a late shader or a device transition.
+        if (stop && !recordings && !stop->load(std::memory_order_relaxed))
+            cache.open(device, physical, name, code, push_bytes, steps, pipeline_robustness);
         // Cold-path diagnostics only. Measure the driver call, excluding shader IO, reflection and logging.
         const char* option = std::getenv("LEMMY_217_TRACE");
         const bool trace = option && std::strcmp(option, "1") == 0;
         const auto create = [&](VkPipeline& out, int step) {
             const auto start = trace ? now_ns() : 0;
-            const auto result = vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &out);
+            const auto result = cache.create([&](VkPipelineCache state) {
+                return vkCreateComputePipelines(device, state, 1, &ci, nullptr, &out);
+            }, out);
             if (trace) {
                 const auto elapsed = now_ns() - start;
                 nr::logf("[nr] RenoDX pipeline name=%s step=%d cpu_us=%.3f result=%d",
@@ -949,6 +962,7 @@ struct Stage::Impl {
             ci.stage.pSpecializationInfo = &sp;
             create(p.steps[k], int(k));
         }
+        if (stop && !stop->load(std::memory_order_relaxed)) cache.finish();
     } catch (...) {
         // A successful base pipeline alone is not a usable Interleaved program.
         destroy_program(p);
@@ -958,10 +972,23 @@ struct Stage::Impl {
     // One descriptor set of `p` with `views[binding]`; every binding the program declares must be given.
     VkDescriptorSet set_for(const Program& p, const std::map<uint32_t, VkImageView>& views,
                             const std::map<uint32_t, VkBuffer>& buffers, VkDescriptorPool from = VK_NULL_HANDLE) {
+        if (from && from == bridge_sets.pool) {
+            const auto cached = bridge_sets.get(p.dsl, views, buffers, recordings, gpu_uses, facts.descriptor_hits,
+                [&] { return make_set(p, views, buffers, from, true); });
+            if (cached) return cached;
+            if (!bridge_sets.fallback) bridge_sets.fallback = borrow_slot().pool;
+            from = bridge_sets.fallback;
+        }
+        return make_set(p, views, buffers, from, false);
+    }
+    VkDescriptorSet make_set(const Program& p, const BridgeSets217::Views& views,
+                             const BridgeSets217::Buffers& buffers, VkDescriptorPool from, bool optional) {
         VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
         ai.descriptorPool = from ? from : pool; ai.descriptorSetCount = 1; ai.pSetLayouts = &p.dsl;
         VkDescriptorSet set{};
-        check(vkAllocateDescriptorSets(device, &ai, &set), "descriptor set");
+        const VkResult result = vkAllocateDescriptorSets(device, &ai, &set);
+        if (optional && result != VK_SUCCESS && result != VK_ERROR_DEVICE_LOST) return VK_NULL_HANDLE;
+        check(result, "descriptor set");
         std::vector<VkDescriptorImageInfo> ii;
         ii.reserve(p.bindings.size());
         std::vector<VkDescriptorBufferInfo> bi;
@@ -1197,6 +1224,7 @@ struct Stage::Impl {
     static constexpr uint64_t retirement = 64;
     void retire(Image& im, uint64_t last_use = 0) {
         if (im.handle) {
+            ++bridge_sets.revision;
             // A preallocated stage can be bypassed before its first layout transition.
             fresh.erase(std::remove(fresh.begin(), fresh.end(), im.handle), fresh.end());
             // The grace period starts at the first recording that stopped using this image.
@@ -1208,9 +1236,43 @@ struct Stage::Impl {
         }
         im = {};
     }
-    void collect() {
-        if (il_slots && recordings - last_il > retirement) retire_il();
-        if (st_fineh.handle && recordings - last_st > retirement) retire_st();
+    // Only extend the *allocation* lifetime after a motion gap. The IL history is invalidated
+    // on the first missing guide, so the first valid recording still initializes both slots.
+    // No spare-memory observation, a mode change or pressure restores the ordinary release
+    // decision immediately. Nothing here changes the retirement delay or GPU completion test.
+    bool keep_fast_idle(uint64_t room, uint64_t age, bool spatial) {
+        constexpr uint64_t mib = 1ull << 20;
+        if (!room || !settings.nr_enabled || settings.passes_mode != 1u || settings.fast_method != 0u ||
+            settings.fast_interleaved_passes != 2u || settings.fast_interleaved_preset != 2u)
+            return false;
+        bool fits = true;
+        const auto charge = [&](const Image& i) {
+            if (!i.handle) return;
+            if (!i.allocation_bytes || i.allocation_bytes > room) fits = false;
+            else room -= i.allocation_bytes;
+        };
+        if (spatial) {
+            // Seven separate 1x1 placeholders in the motionless fallback. Never retain
+            // the full-size guided filter or feedback images under this cheaper rule.
+            if (age > 1024 || room < 64 * mib || st_fbadd.handle || st_fineh.w != 1 || st_fineh.h != 1)
+                return false;
+            for (const Image* i : {&st_fineh, &st_d0, &st_d1, &st_t0, &st_t1, &st_g0, &st_g1}) charge(*i);
+        } else {
+            if (!last_il || il_slots != 2 || il_preset != 2 || age > 512 || room < 128 * mib) return false;
+            // Beyond 192 recordings, leave enough room for two equivalent sets.
+            if (age > 192) {
+                if (room < 512 * mib) return false;
+                room /= 2;
+            }
+            each_il_image(charge);
+        }
+        return fits;
+    }
+    void collect(uint64_t headroom) {
+        if (il_slots && recordings - last_il > retirement && !keep_fast_idle(headroom, recordings - last_il, false))
+            retire_il();
+        if (st_fineh.handle && recordings - last_st > retirement && !keep_fast_idle(headroom, recordings - last_st, true))
+            retire_st();
         for (auto it = retired.begin(); it != retired.end();)
             if (it->first <= recordings && it->uses.ready()) { destroy(it->second); it = retired.erase(it); } else ++it;
         for (auto it = retired_sets.begin(); it != retired_sets.end();)
@@ -1573,6 +1635,7 @@ bool Stage::prepare_fast_images(const std::atomic<bool>& stop, uint64_t availabl
 
 Stage::~Stage() {
     Impl& m = *impl_;
+    m.bridge_sets.destroy(m.device);
     if (m.prof.pool) vkDestroyQueryPool(m.device, m.prof.pool, nullptr);
     if (m.probe_memory) { vkUnmapMemory(m.device, m.probe_memory); vkFreeMemory(m.device, m.probe_memory, nullptr); }
     if (m.probe) vkDestroyBuffer(m.device, m.probe, nullptr);
@@ -1661,6 +1724,12 @@ uint32_t Stage::depth_path() const noexcept {
     const auto& f = impl_->facts;
     return f.il_depth_used ? 2u : f.il_depth_bound ? 1u : 0u;
 }
+bool Stage::idle_budget_needed() const noexcept {
+    const auto& m = *impl_;
+    // Allow the render thread a few frames to supply a fresh sample before the idle limit.
+    return (m.il_slots && m.recordings - m.last_il >= 60) ||
+           (m.st_fineh.handle && m.recordings - m.last_st >= 60);
+}
 Stage::Facts Stage::facts() const {
     Facts f = impl_->facts;
     if (impl_->probe_mapped && f.hdr_mode && !f.absolute) {
@@ -1716,10 +1785,12 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     Impl& m = *impl_;
     m.gpu_uses.touch();
     ++m.recordings;
-    m.collect();
+    m.collect(fr.fast_headroom_bytes);
     const auto previous_depth = m.last_depth;
     m.last_depth = {}; // Bypass, missing motion, a missing view or a changed path breaks the guide pair.
     m.facts.il_depth_bound = m.facts.il_depth_used = false;
+    m.facts.stable_inputs = false;
+    m.facts.descriptor_hits = 0;
     const Settings& s = m.settings;
     const uint32_t W = m.cfg.width, H = m.cfg.height, NW = m.cfg.nr_width, NH = m.cfg.nr_height;
     const uint32_t gx = (W + 15) / 16, gy = (H + 15) / 16, nx = (NW + 15) / 16, ny = (NH + 15) / 16;
@@ -1898,7 +1969,26 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         !(fr.output.usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
         fr.colour.before == VK_IMAGE_LAYOUT_GENERAL && fr.colour.after == VK_IMAGE_LAYOUT_GENERAL &&
         fr.output.before == VK_IMAGE_LAYOUT_GENERAL && fr.output.after == VK_IMAGE_LAYOUT_GENERAL;
-    if (m.hdr || sdr_inplace || direct_readback) {
+    Impl::Borrow owned{};
+    const auto matches = [](const StageFrame::StableView& stable, const auto& input) {
+        return stable.serial && stable.view && stable.image && stable.image == input.image &&
+               stable.format == input.format && (input.usage & VK_IMAGE_USAGE_SAMPLED_BIT);
+    };
+    // Direct bridge readback uses a read-only input and a stage-owned result. Copies, external
+    // game handles, HDR, frame reuse and mismatched guide generations stay on the ordinary path.
+    if (direct_readback && !m.hdr && s.passes_mode == 1 && s.fast_method == 0 &&
+        s.fast_interleaved_passes == 2 && s.fast_interleaved_preset == 2 &&
+        matches(fr.stable_colour, fr.colour) &&
+        (!fr.motion.image || matches(fr.stable_motion, fr.motion)) &&
+        (!fr.depth.image || (fr.depth_gain_only && fr.depth.format == VK_FORMAT_R32_SFLOAT &&
+                             matches(fr.stable_depth, fr.depth)))) {
+        const BridgeSets217::Owners owners{fr.stable_colour.serial, fr.motion.image ? fr.stable_motion.serial : 0,
+                                          fr.depth.image ? fr.stable_depth.serial : 0};
+        owned.pool = m.bridge_sets.begin(m.device, m.recordings, owners) ? m.bridge_sets.pool : m.borrow_slot().pool;
+        owned.in = fr.stable_colour.view;
+        borrow = &owned;
+        m.facts.stable_inputs = true;
+    } else if (m.hdr || sdr_inplace || direct_readback) {
         const bool out_ok = exact_output && (fr.output.usage & VK_IMAGE_USAGE_STORAGE_BIT);
         const bool in_ok = sampleable && (!same || out_ok || direct_readback);
         if (in_ok || out_ok) {
@@ -2160,7 +2250,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     if (motion_wanted && fr.motion.before == VK_IMAGE_LAYOUT_GENERAL && fr.motion.after == VK_IMAGE_LAYOUT_GENERAL &&
         (fr.motion.usage & VK_IMAGE_USAGE_SAMPLED_BIT)) {
         if (!borrow) borrow = &m.borrow_slot();
-        borrow->motion = m.view_of(fr.motion.image, fr.motion.format);
+        borrow->motion = borrow == &owned ? fr.stable_motion.view : m.view_of(fr.motion.image, fr.motion.format);
         motion_copied = borrow->motion != VK_NULL_HANDLE;
         if (motion_copied && !m.motion_logged) {
             m.motion_logged = true;
@@ -2412,7 +2502,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
                 vi.image = fr.depth.image; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = fr.depth.format;
                 vi.subresourceRange = {VkImageAspectFlags(depth_aspects == VK_IMAGE_ASPECT_COLOR_BIT ? VK_IMAGE_ASPECT_COLOR_BIT : VK_IMAGE_ASPECT_DEPTH_BIT), 0, 1, 0, 1};
-                if (vkCreateImageView(m.device, &vi, nullptr, &depth_view) == VK_SUCCESS) {
+                if (borrow == &owned) depth_view = fr.stable_depth.view;
+                if (depth_view || vkCreateImageView(m.device, &vi, nullptr, &depth_view) == VK_SUCCESS) {
                     if (!borrow) borrow = &m.borrow_slot();
                     borrow->depth = depth_view;
                     if (!m.il_depth_logged) { m.il_depth_logged = true; nr::logf("[nr] RenoDX stage: Interleaved reads the game's depth (VkFormat %u, %ux%u, layout %d -> %d)", unsigned(fr.depth.format), fr.depth.width, fr.depth.height, int(fr.depth.before), int(fr.depth.after)); }

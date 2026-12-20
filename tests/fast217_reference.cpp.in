@@ -1,0 +1,44 @@
+// The archived 7c08ee4 test, shader inputs, Vulkan helpers and RenoDX implementation
+// are built as a separate process. This file only drives its unchanged run() and writes RGB8.
+#include "ac_fixture.inc"
+
+int main(int argc, char** argv)
+try
+{
+    require(argc == 4, "Usage: ac-reference surrogate.spv frozen-spv rgb-file");
+    option("NR_RENODX_ROBUST","1");
+    option("NR_RDX_CD","0");
+    option("NR_RENODX_PROF","0");
+    option("NR_RDX_SDR_INPLACE","1");
+    Gpu gpu;
+    gpu.open(false);
+    Surrogate net(gpu,argv[1]);
+    std::ofstream file(argv[3],std::ios::binary | std::ios::trunc);
+    file.exceptions(std::ios::failbit | std::ios::badbit);
+    // Keep these cases independent of the candidate's settings and defaults.
+    constexpr Mode cases[] = {
+        {"ac-original-depth",0},
+        {"ac-original-no-depth",0,2,true,false,false,false},
+        {"ac-original-spatial",0,2,false,false,false,false},
+        {"ac-original-mixed",0,2,true,true},
+        {"ac-original-mixed-no-depth",0,2,true,true,false,false}
+    };
+    static_assert(N == 72 && W == 128 && H == 72);
+    for (const auto& mode : cases)
+    {
+        const auto clip = run(gpu, net, argv[2], mode);
+        require(clip.size() == N, "Incorrect frozen frame count");
+        for (const auto& rgb : clip)
+        {
+            require(rgb.size() == W*H*3, "Incorrect frozen image size");
+            file.write(reinterpret_cast<const char*>(rgb.data()),rgb.size());
+        }
+    }
+    file.close();
+    return 0;
+}
+catch (const std::exception& ex)
+{
+    std::fprintf(stderr,"FAIL AC reference: %s\n",ex.what());
+    return 1;
+}

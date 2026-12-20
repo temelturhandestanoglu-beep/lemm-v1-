@@ -217,7 +217,7 @@ nr::ColourFrame upload(Frame& f)
 
 // Odd period so both alternating slots see every value, including returns to 2.00.
 constexpr float sweep[] = {1.f, 1.5f, 2.f, 2.5f, 3.f, 2.f, 2.f};
-Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=false, bool edit=false)
+Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=false, bool edit=false, bool direct=false)
 {
     StageConfig cfg {};
     cfg.shaders=shaders;
@@ -278,24 +278,35 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
         const bool il=mode.method==0 && valid;
         const bool restart=il && (f.reset || !i || !mode.hasMotion(i-1));
         unsigned calls=0;
-        const unsigned actual=stage.record(cmd,f,[&](uint32_t pass, const auto& p,const auto& n,bool reset) {
+        Stage::Network network = [&](uint32_t pass, const auto& p,const auto& n,bool reset) {
             if (mode.method<0 || restart) require(pass==calls, "Unexpected pass order");
             if (il) require(reset==restart, "Unexpected Interleaved reset");
             require(pass<2,"Unexpected slot");
             ++calls;
             net.record(p,n);
-        });
+        };
+        auto result=colour.image;
+        if (direct)
+        {
+            result=stage.record_for_readback(cmd,f,network);
+            require(result && result!=colour.image,"AC direct readback did not run");
+        }
+        else
+        {
+            const unsigned actual=stage.record(cmd,f,network);
+            require(actual==calls,"Wrong recorded network count");
+        }
         const auto facts=stage.facts();
         const bool fb=mode.method==2 || mode.method==3;
         const bool spatial=mode.method==0 && mode.preset==2 && !valid;
-        require(actual==calls && calls==((mode.method==-2 || restart)?2u:1u),"Unexpected network count");
+        require(calls==((mode.method==-2 || restart)?2u:1u),"Unexpected network count");
         require(facts.interleaved==il && bool(facts.il_missing)==(mode.method==0 && !valid) &&
                 facts.fast_fallback==((fb && !valid) || spatial), "Wrong Fast branch");
         require(stage.pass_path()==(il ? 2u : spatial ? 3u : 1u),"Wrong menu pass path");
         if (mode.method>=0 && (valid || spatial || mode.method==1 || mode.method==4))
             require(facts.fast_passes==2.f,"Unexpected strength");
         total+=calls;
-        transition(cmd,colour.image,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,all,
+        transition(cmd,result,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,all,
                    VK_ACCESS_MEMORY_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
         VkBufferImageCopy c {};
         c.bufferOffset=colour.plane;
@@ -303,7 +314,10 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
         c.bufferImageHeight=H;
         c.imageExtent={W,H,1};
         c.imageSubresource=layer;
-        vkCmdCopyImageToBuffer(cmd,colour.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,colour.staging,1,&c);
+        vkCmdCopyImageToBuffer(cmd,result,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,colour.staging,1,&c);
+        if (direct)
+            transition(cmd,result,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,transfer,
+                       VK_ACCESS_TRANSFER_READ_BIT,all,rw);
         VkMemoryBarrier visible {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         visible.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
         visible.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
@@ -328,6 +342,61 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
     }
     std::printf("RUN method=%s frames=%u network_calls=%u\n",mode.name,N,total);
     return clip;
+}
+
+// Do not bless the candidate's CPU host or shared helpers by comparing two copies of it.
+// The reference executable writes bytes from the pre-slider source tree, in the order below.
+void acLock(Gpu& gpu,Surrogate& net,const char* shaders,const char* path)
+{
+    static_assert(N==72 && W==128 && H==72);
+    constexpr Mode cases[] = {
+        {"ac-depth",0},
+        {"ac-no-depth",0,2,true,false,false,false},
+        {"ac-spatial",0,2,false,false,false,false},
+        {"ac-mixed",0,2,true,true},
+        {"ac-mixed-no-depth",0,2,true,true,false,false}
+    };
+    std::ifstream file(path,std::ios::binary);
+    require(bool(file),"Missing independent AC reference");
+    unsigned exact=0,returns=0;
+    for (const auto& mode : cases)
+    {
+        // The AC bridge reads the stage output directly, including with bound-but-invalid guides.
+        const auto staged=run(gpu,net,shaders,mode);
+        const auto warm=run(gpu,net,shaders,mode,true,false,true);
+        const auto edits=run(gpu,net,shaders,mode,true,true,true);
+        require(staged.size()==N && warm.size()==N && edits.size()==N,"Short AC clip");
+        Image reference(W*H*3);
+        for (unsigned i=0;i<N;++i)
+        {
+            require(bool(file.read(reinterpret_cast<char*>(reference.data()),reference.size())),
+                    "Truncated independent AC reference");
+            const auto match=[&](const Image& current,const char* route) {
+                require(current.size()==reference.size(),"Wrong AC image extent");
+                const auto pos=std::mismatch(reference.begin(),reference.end(),current.begin());
+                if (pos.first!=reference.end())
+                {
+                    const auto offset=pos.first-reference.begin();
+                    throw std::runtime_error(std::string("AC 7c08ee4 mismatch ")+mode.name+" "+route+
+                        " frame="+std::to_string(i)+" x="+std::to_string(offset/3%W)+
+                        " y="+std::to_string(offset/(3*W))+" channel="+std::to_string(offset%3)+
+                        " expected="+std::to_string(*pos.first)+" actual="+std::to_string(*pos.second));
+                }
+            };
+            match(staged[i],"staged");
+            match(warm[i],"warm-direct");
+            exact+=W*H;
+            if (sweep[i%std::size(sweep)]==2.f)
+            {
+                match(edits[i],"return-direct");
+                returns+=W*H;
+            }
+        }
+    }
+    require(file.peek()==std::char_traits<char>::eof() && !file.bad(),"Oversized or unreadable AC reference");
+    require(exact==3317760 && returns==1382400,"Incomplete AC lock coverage");
+    std::printf("PASS AC 7c08ee4 independent core: %u pixels per staged and warm-direct route, "
+                "%u direct pixels on 2.00 returns\n",exact,returns);
 }
 
 struct Metric
@@ -389,7 +458,7 @@ Scores report(const Clip& ref,const Clip& clip, const char* mode)
 int main(int argc,char** argv)
 try
 {
-    require(argc>=3 && argc<=5,"Usage: fast217 surrogate.spv current-spv [prior-spv [pre-slider-spv]]");
+    require(argc>=3 && argc<=6,"Usage: fast217 surrogate.spv current-spv [prior-spv [pre-slider-spv [AC.rgb]]]");
     option("NR_RENODX_ROBUST","1");
     option("NR_RDX_CD","0");
     option("NR_RENODX_PROF","0");
@@ -397,6 +466,7 @@ try
     Gpu gpu;
     gpu.open(false);
     Surrogate net(gpu,argv[1]);
+    if (argc==6) acLock(gpu,net,argv[2],argv[5]);
     const auto ref=run(gpu,net,argv[2],{"legacy-2",-2});
     const auto one=run(gpu,net,argv[2],{"legacy-1",-1});
     require(one!=ref,"Ineffective second legacy pass");
@@ -451,7 +521,7 @@ try
                 if (sweep[i%std::size(sweep)]==2.f)
                     require(editedMixed[i]==mixed[i],"Live edit changed neutral after motion change");
             }
-            if (argc==5)
+            if (argc>=5)
                 require(mixed==run(gpu,net,argv[4],intermittent),"Mixed 2.00 changed versus 7c08ee4");
             std::puts("PASS live 1.00-3.00 with 1/2/3 missing-vector frames and exact recovery");
             require(out==run(gpu,net,argv[2],{"preset-2-warm",0,2},true),"Warm output mismatch");
@@ -464,7 +534,7 @@ try
             {
                 const Mode live {motion ? "strength-live" : "strength-spatial",0,2,motion};
                 const auto& original=motion ? out : fallback;
-                if (argc==5)
+                if (argc>=5)
                     require(original==run(gpu,net,argv[4],live),"Default pixels changed versus 7c08ee4");
                 const auto edited=motion ? run(gpu,net,argv[2],live,true,true) : editedSpatial;
                 bool changed[std::size(sweep)] {};
@@ -545,7 +615,7 @@ try
         }
     }
     std::puts("PASS moving horizontal and vertical ridges, black bars, exact neutral returns");
-    if (argc==5)
+    if (argc>=5)
     {
         require(unguided==run(gpu,net,argv[4],noDepth),"No-depth default changed versus 7c08ee4");
         std::printf("PASS 7c08ee4 vs default, %u matching pixels with depth, without depth and without motion\n",

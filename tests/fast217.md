@@ -74,7 +74,7 @@ export VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_
 bash tests/fast217.sh ../spv --prior-auto
 ```
 
-`--prior-auto` seçeneği Git geçmişinden `4b70075` ve `7c08ee4` sürümlerinin iki Interleaved 2 gölgelendirici çeşidini geçici klasörlere derler. Vektörsüz referansın da bağımsız olması için `7c08ee4` sürümünden `st_apply.comp` ayrıca derlenir. Doğrudan bir dizin verilirse yalnız ilk referans karşılaştırması yapılır. İkinci parametre verilmezse önceki gölgelendiricilerle karşılaştırma atlanır. Betik Vulkan doğrulama hatası veya test başarısızlığı durumunda sıfırdan farklı çıkış kodu verir. Komut kuyruğunu okumadan önce bekleme sadece test programında yapılır.
+`--prior-auto` seçeneği Git geçmişinden `4b70075` sürümünün iki Interleaved 2 gölgelendirici çeşidini derler. Ayrıca [bağımsız Black Flag karşılaştırması](../evidence/2.1.17/ac-lock.md) için `7c08ee4` sürümünün C++ çekirdeğini, RenoDX gölgelendiricilerini, yapay ağlarını ve sahnelerini kendi kaynaklarından yeniden derler. Bu seçenek için tam geçmiş ve PATH üzerinde Slang 2026.19 gerekir. Doğrudan bir dizin verilirse yalnız ilk referans karşılaştırması yapılır. İkinci parametre verilmezse önceki gölgelendiricilerle karşılaştırma atlanır. Betik Vulkan doğrulama hatası veya test başarısızlığı durumunda sıfırdan farklı çıkış kodu verir. Komut kuyruğunu okumadan önce bekleme sadece test programında yapılır.
 
 ## Geçiş gücü
 

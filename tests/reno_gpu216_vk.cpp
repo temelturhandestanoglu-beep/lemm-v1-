@@ -533,6 +533,155 @@ void test(Gpu& gpu, const char* shaders, VkFormat format, uint32_t width, uint32
         std::puts("");
     }
 }
+// Model the bridge's ownership contract. Images belong to a buffer generation, while both
+// stages survive replacements. All prior submissions have completed before a generation dies.
+struct StablePlane : Frame
+{
+    StageFrame::StableView token {};
+    nr::ColourFrame input {};
+
+    StablePlane(Gpu& owner, StageConfig cfg, VkFormat fmt, uint64_t serial) : Frame { owner }
+    {
+        cfg.frame_format = fmt;
+        create(cfg, fmt);
+        VkImageViewCreateInfo vi { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+        vi.image = image;
+        vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vi.format = fmt;
+        vi.subresourceRange = range;
+        VkImageView view {};
+        VK_OK(vkCreateImageView(gpu.device, &vi, nullptr, &view));
+        token = { image, view, fmt, serial };
+        input.image = image;
+        input.format = fmt;
+        input.width = w;
+        input.height = h;
+        input.usage = bridgeUsage;
+    }
+
+    void upload(const VkBufferImageCopy* region, float guide = 0.f)
+    {
+        transition(gpu.cmd, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, all, 0,
+                   transfer, VK_ACCESS_TRANSFER_WRITE_BIT);
+        if (region)
+            vkCmdCopyBufferToImage(gpu.cmd, staging, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, region);
+        else
+        {
+            VkClearColorValue value {};
+            value.float32[0] = guide;
+            vkCmdClearColorImage(gpu.cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &value, 1, &range);
+        }
+        transition(gpu.cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, transfer,
+                   VK_ACCESS_TRANSFER_WRITE_BIT, all, rw);
+    }
+
+    ~StablePlane() { vkDestroyImageView(gpu.device, token.view, nullptr); }
+};
+
+void stableViews217(Gpu& gpu, const char* shaders)
+{
+    StageConfig cfg {};
+    cfg.shaders = shaders;
+    cfg.frame_format = VK_FORMAT_R8G8B8A8_UNORM;
+    cfg.width = cfg.nr_width = 128;
+    cfg.height = cfg.nr_height = 72;
+    auto& s = cfg.settings;
+    s.passes = s.fast_interleaved_passes = s.fast_interleaved_preset = 2;
+    s.passes_mode = 1;
+    s.fast_method = 0;
+    Stage transient(gpu, cfg), cached(gpu, cfg);
+    unsigned hits = 0, frames = 0;
+    for (unsigned generation = 0; generation < 4; ++generation)
+    {
+        const auto serial = 3 * generation + 1;
+        StablePlane rgb(gpu, cfg, cfg.frame_format, serial);
+        StablePlane motion(gpu, cfg, VK_FORMAT_R16G16_SFLOAT, serial + 1);
+        StablePlane depth(gpu, cfg, VK_FORMAT_R32_SFLOAT, serial + 2);
+        for (unsigned i = 0; i < 20; ++i, ++frames)
+        {
+            const bool missing = i == 7 || i == 8;
+            const bool guided = i >= 12 && i < 16;
+            s.fast_strength = guided ? 3.f : 2.f;
+            transient.set(s);
+            cached.set(s);
+            rgb.fill(frames);
+            auto cmd = gpu.cmd;
+            VK_OK(vkResetCommandBuffer(cmd, 0));
+            VkCommandBufferBeginInfo begin { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+            begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+            VK_OK(vkBeginCommandBuffer(cmd, &begin));
+            VkBufferImageCopy copy {};
+            copy.bufferRowLength = rgb.pitch / rgb.texel;
+            copy.bufferImageHeight = rgb.h;
+            copy.imageExtent = { rgb.w, rgb.h, 1 };
+            copy.imageSubresource = layer;
+            rgb.upload(&copy);
+            motion.upload(nullptr, generation % 2 ? 2.f : -1.f);
+            if (guided)
+                depth.upload(nullptr, (i & 1) ? .25f : .75f);
+            for (unsigned arm = 0; arm < 2; ++arm)
+            {
+                auto& stage = arm ? cached : transient;
+                StageFrame sf {};
+                sf.colour = sf.output = rgb.input;
+                sf.reset = i == 0 || i == 17;
+                sf.after_upscale = false;
+                sf.fast_motion_available = !missing;
+                sf.motion_scale_x = 1.f / rgb.w;
+                sf.motion_scale_y = 1.f / rgb.h;
+                sf.depth_gain_only = true;
+                if (!missing)
+                    sf.motion = motion.input;
+                if (guided)
+                    sf.depth = depth.input;
+                if (arm)
+                {
+                    sf.stable_colour = rgb.token;
+                    if (!missing)
+                        sf.stable_motion = motion.token;
+                    if (guided)
+                        sf.stable_depth = depth.token;
+                }
+                unsigned calls = 0;
+                auto result = stage.record_for_readback(cmd, sf, [&](uint32_t pass, const auto& p, const auto& n, bool) {
+                    ++calls;
+                    synthetic(cmd, pass, p, n);
+                });
+                require(result && result != rgb.image, "Fast bridge did not use direct readback");
+                require(calls == (sf.reset || i == 9 ? 2u : 1u), "Fast bridge changed the number of model calls");
+                const auto facts = stage.facts();
+                require(facts.interleaved == !missing, "Fast bridge selected a stale motion path");
+                if (!arm)
+                    require(!facts.stable_inputs && !facts.descriptor_hits, "Borrowed handles persisted");
+                else if (!generation && i < 7)
+                {
+                    require(facts.stable_inputs, "Stable bridge views bypassed");
+                    hits += facts.descriptor_hits;
+                }
+                transition(cmd, result, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, all,
+                           VK_ACCESS_MEMORY_WRITE_BIT, transfer, VK_ACCESS_TRANSFER_READ_BIT);
+                copy.bufferOffset = rgb.plane * (arm + 1);
+                vkCmdCopyImageToBuffer(cmd, result, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, rgb.staging, 1, &copy);
+                transition(cmd, result, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, transfer,
+                           VK_ACCESS_TRANSFER_READ_BIT, all, rw);
+            }
+            VkMemoryBarrier visible { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+            visible.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            visible.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+            vkCmdPipelineBarrier(cmd, transfer, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &visible, 0, nullptr, 0, nullptr);
+            VK_OK(vkEndCommandBuffer(cmd));
+            VkSubmitInfo submit { VK_STRUCTURE_TYPE_SUBMIT_INFO };
+            submit.commandBufferCount = 1;
+            submit.pCommandBuffers = &cmd;
+            VK_OK(vkQueueSubmit(gpu.queue, 1, &submit, VK_NULL_HANDLE));
+            VK_OK(vkQueueWaitIdle(gpu.queue)); // Test-only readback and explicit retirement of the previous inputs.
+            rgb.compare();
+        }
+    }
+    require(hits > 0, "No immutable descriptor reuse observed");
+    std::printf("PASS Vulkan owned vs transient: %u frames, %u pixels, 4 generations, %u initial descriptor hits\n",
+                frames, frames * cfg.width * cfg.height, hits);
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -557,6 +706,8 @@ try
     test(gpu, argv[1], VK_FORMAT_R8G8B8A8_UNORM, 1708, 960, true);
     test(gpu, argv[1], VK_FORMAT_B10G11R11_UFLOAT_PACK32, 1708, 960, true);
     test(gpu, argv[1], VK_FORMAT_R8G8B8A8_UNORM, 3840, 2160);
+    if (!gpu.queries)
+        stableViews217(gpu, argv[1]);
     return 0;
 }
 catch (const std::exception& e)

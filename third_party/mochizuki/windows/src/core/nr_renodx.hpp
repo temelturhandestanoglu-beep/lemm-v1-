@@ -227,6 +227,17 @@ struct StageFrame {
     uint32_t meter_width = 0, meter_height = 0; // Visible area of an opt-in padded frame.
     // Guide only the gain above 2.00. Never affect model inputs, history, fill or the baseline image.
     bool depth_gain_only = false;
+    // Remaining device budget after reserves. Zero (unknown, stale or pressured) keeps the 64-recording rule.
+    uint64_t fast_headroom_bytes = 0;
+    // Optional, for the bridge's own sampled 2D images only. The owner retires view and
+    // image together after all commands have completed. Never persist game-owned handles.
+    struct StableView {
+        VkImage image{};
+        VkImageView view{};
+        VkFormat format{};
+        uint64_t serial{}; // unique even if the driver reuses both numerical handles
+    };
+    StableView stable_colour{}, stable_motion{}, stable_depth{};
 };
 
 class Stage {
@@ -294,12 +305,15 @@ public:
         float divisor = 0.f;
         bool il_depth_bound = false;  // accepted the current sampled guide
         bool il_depth_used = false;   // dispatched a comparison against a compatible previous guide
+        bool stable_inputs = false;
+        uint32_t descriptor_hits = 0;
     };
     Facts facts() const;
     // Recording thread only. Last path without touching the HDR probe: normal, temporal or spatial.
     uint32_t pass_path() const noexcept;
     // Same thread. 0 unused, 1 guide bound, 2 guide compared against the previous frame.
     uint32_t depth_path() const noexcept;
+    bool idle_budget_needed() const noexcept;
 
 private:
     struct Impl;

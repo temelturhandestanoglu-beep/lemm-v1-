@@ -8,6 +8,7 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 core=third_party/mochizuki/windows/src/core
+frozen=
 if [[ "${2:-}" == --prior-auto ]]; then
     fast=third_party/mochizuki/windows/shaders/renodx-fast
     mkdir "$tmp/prior"
@@ -15,13 +16,36 @@ if [[ "${2:-}" == --prior-auto ]]; then
     git show "4b70075082a1e4716c539b0d56aac73edeeb8408:$fast/il.comp" > "$tmp/il.comp"
     glslangValidator -V --target-env vulkan1.3 "-I$fast" "$tmp/il.comp" -o "$tmp/prior/renodx_il.spv"
     glslangValidator -V --target-env vulkan1.3 -DNR_STYLE_GRADE_CLOSED "-I$fast" "$tmp/il.comp" -o "$tmp/prior/renodx_il_ga.spv"
-    mkdir "$tmp/default"
-    cp "$1"/*.spv "$tmp/default/"
-    git show "7c08ee452aca8a351d7e0329cb8e290e9546d0ef:$fast/il.comp" > "$tmp/il.comp"
-    git show "7c08ee452aca8a351d7e0329cb8e290e9546d0ef:$fast/st_apply.comp" > "$tmp/st_apply.comp"
-    glslangValidator -V --target-env vulkan1.3 "-I$fast" "$tmp/il.comp" -o "$tmp/default/renodx_il.spv"
-    glslangValidator -V --target-env vulkan1.3 -DNR_STYLE_GRADE_CLOSED "-I$fast" "$tmp/il.comp" -o "$tmp/default/renodx_il_ga.spv"
-    glslangValidator -V --target-env vulkan1.3 "-I$fast" "$tmp/st_apply.comp" -o "$tmp/default/renodx_st_apply.spv"
+    # Rebuild an independent, immutable 2.00 reference. No candidate kernel, header,
+    # test scene or compiled SPIR-V is copied into the original 7c08ee4 tree.
+    ac=7c08ee452aca8a351d7e0329cb8e290e9546d0ef
+    frozen="$tmp/frozen"
+    mkdir "$frozen"
+    git archive "$ac" -- "$core" third_party/mochizuki/windows/shaders/rdna4/include \
+        third_party/mochizuki/windows/shaders/{renodx,renodx-prep,renodx-fast} \
+        tools/build-mochizuki-renodx.py tests/{fast217.cpp,fast217.comp,reno_gpu216_vk.cpp} |
+        tar -x -C "$frozen"
+    (
+        cd "$frozen"
+        python3 -I -B - "$(command -v slangc)" "$(command -v glslangValidator)" <<'PY'
+from pathlib import Path
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("baseline", "tools/build-mochizuki-renodx.py")
+build = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(build)
+build.slangc = lambda _: Path(sys.argv[1])
+build.main("third_party/mochizuki", "../default", "scratch", sys.argv[2])
+PY
+        glslangValidator -V --target-env vulkan1.3 tests/fast217.comp -o net.spv
+        glslangValidator -V --target-env vulkan1.3 -DALTERNATE_EDIT tests/fast217.comp -o alternate.spv
+        # Keep the original run(), uploader, network, scene generation and RGB readback intact.
+        sed 's/^int main(/int preSliderMain(/' tests/fast217.cpp > tests/ac_fixture.inc
+    )
+    "${CXX:-g++}" -std=c++20 -O2 -pthread -I"${LEMMYLEVNI_VULKAN_HEADERS:-/usr/include}" \
+        -I"$frozen/tests" -I"$frozen/$core" -x c++ tests/fast217_reference.cpp.in \
+        "$frozen/$core/nr_renodx.cpp" -l:libvulkan.so.1 -o "$tmp/ac-reference"
     set -- "$1" "$tmp/prior" "$tmp/default"
 fi
 glslangValidator -V --target-env vulkan1.3 tests/fast217.comp -o "$tmp/net.spv"
@@ -30,9 +54,17 @@ glslangValidator -V --target-env vulkan1.3 -DALTERNATE_EDIT tests/fast217.comp -
     tests/fast217.cpp "$core/nr_renodx.cpp" -l:libvulkan.so.1 -o "$tmp/compare"
 # Prevent research overrides from silently changing method, motion trust, depth or fill.
 for key in ${!NR_IL_@}; do unset "$key"; done
-"$tmp/compare" "$tmp/net.spv" "$@" 2>&1 | tee "$tmp/log"
-echo 'Alternate colour response and smoothing kernel'
-"$tmp/compare" "$tmp/alternate.spv" "$@" 2>&1 | tee -a "$tmp/log"
+export NR_RDX_DIRECT_READBACK=1
+for kernel in net alternate; do
+    echo "Surrogate $kernel"
+    extra=()
+    if [[ -n "$frozen" ]]; then
+        rgb="$tmp/$kernel.rgb"
+        "$tmp/ac-reference" "$frozen/$kernel.spv" "$tmp/default" "$rgb" 2>&1 | tee -a "$tmp/log"
+        extra=("$rgb")
+    fi
+    "$tmp/compare" "$tmp/$kernel.spv" "$@" "${extra[@]}" 2>&1 | tee -a "$tmp/log"
+done
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then
     echo 'Vulkan validation reported errors' >&2
     exit 1

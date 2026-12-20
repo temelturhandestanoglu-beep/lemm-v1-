@@ -20,7 +20,7 @@ jobs:
       - name: 2.1.17 timing, input, history, memory, DRS and driver preparation
         run: |
           set -euo pipefail
-          for suite in baseline hitch history creation budget restore drs warm input bridge fsr dx9_overlap olcum sdr_quality fast_controls; do
+          for suite in baseline hitch history creation display budget restore drs warm input bridge fsr dx9_overlap olcum sdr_quality fast_controls; do
             python3 -B "tests/lemmylevni2/${suite}217.py"
           done
           g++ -std=c++20 -no-pie -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity217.cpp -o "$RUNNER_TEMP/continuity217"
@@ -74,6 +74,9 @@ jobs:
           export VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation
           export VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT
           python3 -I -B tests/lemmylevni2/fast_warm217.py
+          python3 -I -B tests/lemmylevni2/lifetime217.py
+          python3 -I -B tests/lemmylevni2/input_reuse217.py
+          python3 -I -B tests/lemmylevni2/pipe_cache217.py
           python3 -I -B tests/lemmylevni2/keep217.py
           python3 -I -B tests/lemmylevni2/reuse217.py
           python3 -I -B tests/lemmylevni2/keep217_vk.py

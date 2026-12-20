@@ -1623,6 +1623,34 @@ struct Image
 {
     VkImage image {};
     VkDeviceMemory memory {};
+    nr::renodx::StageFrame::StableView sampled {};
+    bool viewFailed = false;
+
+    // Only images created and retired by our fence-tracked bridge. A driver's handle
+    // may be recycled when the resolution or format changes.
+    nr::renodx::StageFrame::StableView Sampled(VkDevice device, const nr::ColourFrame& input)
+    {
+        if (!image || image != input.image || input.format != sampled.format || viewFailed ||
+            !(input.usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+            return {};
+        if (!sampled.view)
+        {
+            VkImageViewCreateInfo vi { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+            vi.image = image;
+            vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+            vi.format = sampled.format;
+            vi.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+            VkImageView view {};
+            if (vkCreateImageView(device, &vi, nullptr, &view) != VK_SUCCESS || !view)
+            {
+                viewFailed = true;
+                return {};
+            }
+            static std::atomic<uint64_t> serial { 1 };
+            sampled = { image, view, sampled.format, serial.fetch_add(1, std::memory_order_relaxed) };
+        }
+        return sampled;
+    }
 
     void Create(Vulkan& vk, VkFormat format, uint32_t w, uint32_t h)
     {
@@ -1643,10 +1671,13 @@ struct Image
         ai.memoryTypeIndex = vk.MemoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
         VkCheck(vkAllocateMemory(vk.device, &ai, nullptr, &memory), "vkAllocateMemory (image)");
         VkCheck(vkBindImageMemory(vk.device, image, memory, 0), "vkBindImageMemory");
+        sampled.format = format;
     }
 
     void Release(VkDevice device)
     {
+        if (sampled.view)
+            vkDestroyImageView(device, sampled.view, nullptr);
         if (image)
             vkDestroyImage(device, image, nullptr);
         if (memory)
@@ -1812,6 +1843,8 @@ struct Job
     bool reset = false;
     bool terminalImage = false, reuseGuidesValid = false;
     bool fastMotionAvailable = true;
+    UINT64 fastRoom = 0;
+    ULONGLONG fastSample = 0;
     bool continuity = false;
     bool firstPass = false;           // the first pass goes out too (MZ_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
     nr::Controls controls;            // the frame's, sanitised: validate() cannot refuse them
@@ -2612,6 +2645,14 @@ struct Session
     // The VRAM check's view of the adapter (opened in Start), and what a network was measured to cost: this process's
     // growth while measuredKey was built, or what releasing it gave back, whichever is more. Render thread only.
     VideoMemory vram;
+    std::atomic<bool> idleBudgetNeeded { false };
+    UINT64 idleRoom = 0;
+    ULONGLONG idleSample = 0;
+    const bool reuseBridgeViews = []
+    {
+        const char* value = std::getenv("LEMMY_217_INPUT_REUSE");
+        return !value || value[0] != '0';
+    }();
     NetworkKey measuredKey;
     UINT64 measuredBytes = 0;
     UINT64 buildBaseUsage = 0; // this process's VRAM use when the running build was admitted; 0 when unknown
@@ -5719,6 +5760,23 @@ struct Session
             sf.exposure.usage = kImageUsage;
         }
         auto* reuse = SelectFrameReuse(c, sf);
+        if (!reuse && rs.passes_mode == 1 && rs.fast_method == 0 && rs.fast_interleaved_passes == 2 &&
+            rs.fast_interleaved_preset == 2)
+        {
+            if (job.fastRoom && GetTickCount64() - job.fastSample < 250)
+                sf.fast_headroom_bytes = job.fastRoom;
+            if (reuseBridgeViews && job.controls.apply_model && !netImage.image && colourVk == VK_FORMAT_R8G8B8A8_UNORM)
+            {
+                sf.stable_colour = colourImage.Sampled(vk.device, sf.colour);
+                if (sf.motion.image)
+                {
+                    auto& source = sf.motion.image == motionScaled.image ? motionScaled : motionImage;
+                    sf.stable_motion = source.Sampled(vk.device, sf.motion);
+                }
+                if (sf.depth.image)
+                    sf.stable_depth = depthImage.Sampled(vk.device, sf.depth);
+            }
+        }
         uint32_t calls = 0;
         bool consumed = false;
         VkCommandBuffer netCmd = c;
@@ -5869,6 +5927,7 @@ struct Session
             readback = runtime->reno->record_for_readback(c, sf, network);
         else
             runtime->reno->record(c, sf, network);
+        idleBudgetNeeded.store(!reuse && runtime->reno->idle_budget_needed(), std::memory_order_relaxed);
         dispatches.store(calls, std::memory_order_relaxed);
         // Record actual Stage decisions, not the requested menu setting. A frame-reuse
         // presentation can legitimately have no model invocation.
@@ -6811,6 +6870,25 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             next.terminalImage = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE) != 0;
             next.reuseGuidesValid = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) != 0;
             next.fastMotionAvailable = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION) == 0;
+            // Query the adapter only while an idle set is nearing retirement. The recording
+            // thread consumes the bounded snapshot and never calls into the budget API.
+            if (renodx && reno.passes_mode == 1 && !s->infoBuilding &&
+                s->idleBudgetNeeded.load(std::memory_order_relaxed))
+            {
+                if (!s->idleSample || now - s->idleSample >= 200)
+                {
+                    UINT64 used = 0, total = 0;
+                    s->idleSample = now;
+                    s->idleRoom =
+                        s->vram.Read(used, total)
+                            ? DlssNr::Stage217::Room(used, total, s->hooks.vramBudgetMb << 20, kVramMarginBytes)
+                            : 0;
+                }
+                next.fastSample = s->idleSample;
+                next.fastRoom = s->idleRoom;
+            }
+            else
+                s->idleSample = s->idleRoom = 0;
             next.renoExposure = exposure;
             next.styleGrade = styleGrade;
             next.styleGradeAccel = styleGradeAccel;
