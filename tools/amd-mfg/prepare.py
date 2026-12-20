@@ -6,6 +6,61 @@ from pathlib import Path
 
 REV = "795c5c85e5bbc1c87328dd7a438d011c8e6ba51e"
 CORE = "e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6"
+
+
+def without_overlay(src, code):
+    # Keep only the original texture copies. No native overlay, keyboard sampler,
+    # F7 shortcut, badge, diagnostic popup or injected test settings.
+    def omit(source, first, after):
+        at = source.index(first)
+        return source[:at] + source[source.index(after, at):]
+
+    code = code.replace('#include "mfg_overlay.h"', '#include "mfg_controls221.h"')
+    code = code.replace('OverlaySettings', 'Settings221')
+    code = code.replace('std::clamp(cfg.vrrManualHz, 30, 600)', 'std::clamp(cfg.vrrManualHz, 40, 600)')
+    code = omit(code, '    // Overlay renderer & comprehensive', '    OverlayRenderer overlay;')
+    code = code.replace('    OverlayRenderer overlay;\n', '').replace('    g_mfg.overlay.releaseGpu();\n', '')
+    code = code.replace('// Fused non-blocking GPU submission: optionally copies srcTex->bb and/or draws overlay!',
+                        '// Copy the generated texture without drawing a second UI.')
+    code = code.replace('D3D12_RESOURCE_STATES srcRestState,\n    bool drawOverlay,\n    bool fgActive)',
+                        'D3D12_RESOURCE_STATES srcRestState)')
+    code = omit(code, '    if (drawOverlay &&', '    submitPresentCmdAsync(slot);')
+    code = omit(code, '    // 2. Poll Home / Arrows', '    int curMult = g_mfg.multiplier.load')
+    code = code.replace('    int curMult = g_mfg.multiplier.load',
+                        '    // OptiScaler 2.2.1 controls, one complete snapshot per Present.\n'
+                        '    int curMult = g_mfg.multiplier.load')
+    code = omit(code, '    bool toggleBench = false;', '    if (uiChanged) {')
+    code = code.replace('    if (uiChanged) {', '''    const unsigned requested = requested221.load(std::memory_order_acquire);
+    if (requested && requested != pack221(cfg) && unpack221(requested, cfg)) {''')
+    code = omit(code, '    if (toggleBench) {', '    const bool fgOn = g_mfg.fgConfiguredEnabled')
+    code = omit(code, '    if (collectLog) {', '    const double vrrMaxOutFps =')
+    code = omit(code, '    const uint64_t nowTick = GetTickCount64();\n    const bool fgActive =',
+                '    IDXGISwapChain4* sc4 = g_mfg.realSC')
+    code = omit(code, '            if (needOverlay) {', '            bb0->Release();')
+    code = omit(code, '    // Draw overlay if open', '    LARGE_INTEGER r0{}, r1{};')
+    code = code.replace('D3D12_RESOURCE_STATE_COMMON, needOverlay, true);', 'D3D12_RESOURCE_STATE_COMMON);')
+    # Only Set221 can queue INI changes. A racing Present must never overwrite a newer request.
+    code = omit(code, '    if (!g_mfg.iniPath.empty()) {\n        std::lock_guard<std::mutex> ilk(',
+                '    if (g_mfg.log) {\n        const char* vrrStr')
+    code = code.replace('saveSettingsToIni(', 'applySettings221(').replace('Settings saved ->', 'Settings applied ->')
+    if any(token in code for token in ('g_mfg.overlay', 'needOverlay', 'pollInput(', 'OverlayRenderer',
+                                        'drawOverlay', 'mfg_overlay.h', 'toggleBench', 'collectLog')):
+        raise ValueError('Unexpected independent UI or key handler')
+    if code.count('submitSubFrameBlitAsync(') != 2 or code.count('const unsigned requested = requested221') != 1:
+        raise ValueError('Unexpected submission or settings path')
+    controls = Path(__file__).resolve().with_name('mfg_controls221.h')
+    (src / 'src' / controls.name).write_bytes(controls.read_bytes().replace(b'\r\n', b'\n'))
+    script = src / 'scripts' / 'build.ps1'
+    build = script.read_text(encoding='utf-8')
+    build = build.replace(', "gen_mfg_overlay"', '').replace(', mfg_overlay_shader.h', '')
+    build = build.replace(', & Home overlay...', '...')
+    build = omit(build, '    Invoke-Checked (Join-Path $ToolsDir "gen_mfg_overlay.exe")', '\n}')
+    if 'gen_mfg_overlay' in build or 'mfg_overlay_shader' in build:
+        raise ValueError('Overlay shader still requested')
+    script.write_bytes(build.replace('\n', '\r\n').encode())
+    return code
+
+
 def adapt(src):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(src), *args])
@@ -60,7 +115,41 @@ def adapt(src):
     c = c[:start+1] + "\n    return g_origCreateContext(context, desc, memCb);" + c[c.index("\n}", start):]
     c = c[:c.index("    const bool isExplicit316 =")] + "    if (reqVer != 0xF600000001000002ULL) return 4;\n" + c[c.index("    std::lock_guard<std::mutex> lk(g_hookMtx);", c.index("    const bool isExplicit316 =")):]
     c = c.replace("    g_gpuPath = detectGpuPath(dev);", "    g_gpuPath = detectGpuPath(dev);\n    if (g_gpuPath != GpuPath::RDNA4_NATIVE) return 4;")
+    # One pacing owner. The upstream optional dispatch-side limiter must not
+    # sleep a second time when the proxy Present loop already applies a cap.
+    c = c[:c.index('static void pacingWaitTargetFps()')] + c[c.index('static void flushPacingReport('):]
+    c = c.replace('            if (g_cfgTargetBaseFps > 0) pacingWaitTargetFps();\n', '')
+    c = c.replace('g_cfgTargetBaseFps     = readIntEnvOrIni ("MLFG_TARGET_BASE_FPS", iniPath.c_str(), "TargetBaseFps",   0);',
+                  'g_cfgTargetBaseFps = 0;')
+    c = c.replace('mfg::OverlaySettings', 'mfg::Settings221').replace('initOverlayCfg', 'initialSettings')
+    c = c.replace('"ManualVrrHz", 144), 30, 600)', '"ManualVrrHz", 144), 40, 600)')
+    ready = c.index('        logMsg("[RDNA-MLFG] Loaded original DLL=')
+    c = c[:ready] + ('        if (g_origCreateContext && g_origDestroyContext && g_origConfigure && g_origQuery && g_origDispatch)\n'
+                     '            mfg::requested221.store(mfg::pack221(mfg::g_mfg.uiCfg), std::memory_order_release);\n') + c[ready:]
     c += '''
+extern "C" __declspec(dllexport) unsigned LemmyAmdGet221() {
+    return mfg::requested221.load(std::memory_order_acquire);
+}
+extern "C" __declspec(dllexport) unsigned LemmyAmdSet221(unsigned packed) {
+    mfg::Settings221 cfg{};
+    if (!LemmyAmdGet221() || !mfg::unpack221(packed, cfg)) return 0;
+    const unsigned canonical = mfg::pack221(cfg);
+    auto& state = mfg::g_mfg;
+    std::lock_guard<std::mutex> lock(state.iniSaveMtx);
+    if (canonical == mfg::requested221.load(std::memory_order_relaxed)) return 1;
+    // Preserve the original delayed INI write, including a final flush without another Present.
+    if (!state.iniPath.empty()) {
+        state.pendingIniCfg = cfg;
+        state.pendingIniMult = cfg.selectedMode == mfg::MODE_DFG
+            ? state.multiplier.load(std::memory_order_acquire) : cfg.selectedMode;
+        state.iniDirty = true;
+        state.iniDirtyAtTick = GetTickCount64();
+        state.iniDirtyAtomic.store(true, std::memory_order_release);
+    }
+    mfg::requested221.store(canonical, std::memory_order_release);
+    return 1;
+}
+// End OptiScaler controls
 extern "C" __declspec(dllexport) unsigned LemmyAmdMultiplier22() {
     return static_cast<unsigned>(mfg::g_mfg.submittedBatch22.load(std::memory_order_acquire));
 }
@@ -101,7 +190,7 @@ extern "C" __declspec(dllexport) unsigned LemmyAmdReady22() {
         if code.count(anchor) != 1:
             raise ValueError("Batch marker not unique: " + anchor)
         code = code.replace(anchor, anchor + "\n" + addition)
-    header.write_bytes(code.encode())
+    header.write_bytes(without_overlay(src, code).encode())
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
-# AMD MFG · Lemmylevni 2.2
+# AMD MFG · Lemmylevni 2.2.1
 
-- [versodv v1.5.5.1](https://github.com/versodv/noexcuse-fg/tree/795c5c85e5bbc1c87328dd7a438d011c8e6ba51e) is built from the historical MIT source. The original licence is in AMD-MFG-MIT.txt. Later source-available versions are not imported.
-- Only the native RDNA 4 path is used. Windows 11, DX12, a compatible RX 9000 adapter and the game’s upscaler inputs are required. Hardware and OS checks remain in place. No additional model download is needed.
+- Lemmylevni builds its private provider from [versodv NoExcuse-FG v1.5.5.1](https://github.com/versodv/noexcuse-fg/tree/795c5c85e5bbc1c87328dd7a438d011c8e6ba51e). The original MIT licence is in AMD-MFG-MIT.txt. Later source-available versions are excluded.
+- The provider runs on a compatible RX 9000 adapter under Windows 11 with a DX12 swapchain. OptiScaler supplies either the game's upscaler inputs or, in the experimental final-image path, motion and depth guides for supported games. DX11 and windowed DX9 games require the experimental final-image route through a supported DX12 presentation bridge. These modes retain the hardware and OS checks.
+- Open the OptiScaler menu with Insert and use Frame Generation to choose 2× through 6× or DFG. This build omits the provider's Home overlay and keyboard shortcuts. Only OptiScaler changes the live settings. The next proxy Present applies a change. The latest submitted batch may differ from the selected multiplier.
+- The provider keeps its existing Settings section in `OptiScaler/AmdMfg/rdna3_mlfg.ini`. The VRR cap starts off on a clean installation. A manual DFG target also limits frame rate when the VRR cap is off. The separate TargetBaseFps limiter is disabled.
 - The private SDK provider is an unmodified copy of the AMD FidelityFX SDK 2.4 signed frame generation binary. See the SDK licences supplied with Lemmylevni. AMD has no affiliation with this modification.
-- Source changes and regression tests are in tools/amd-mfg and tests/lemmylevni2. The provider accepts only the reviewed private core, independent of other modules in the game. Neither the game DLLs nor the normal FSR provider are replaced.
+- Changes and regression tests are in `tools/amd-mfg` and `tests/lemmylevni2`. The provider accepts only the reviewed private core. It leaves the game DLLs and standard FSR provider in place.
