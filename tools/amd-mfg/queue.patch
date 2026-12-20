@@ -1,5 +1,5 @@
 diff --git a/src/mfg_swapchain.h b/src/mfg_swapchain.h
-index 7ebbdb9..57e0fe3 100644
+index 7ebbdb9..528c3cb 100644
 --- a/src/mfg_swapchain.h
 +++ b/src/mfg_swapchain.h
 @@ -1120,18 +1120,33 @@ static void releaseExtraTextures() {
@@ -54,7 +54,7 @@ index 7ebbdb9..57e0fe3 100644
      uint64_t deadline = GetTickCount64() + maxMs;
      while ((g_mfg.activeRealPresents.load(std::memory_order_seq_cst) > 0 ||
              g_mfg.activeProxyPresents.load(std::memory_order_seq_cst) > 0 ||
-@@ -1186,6 +1201,9 @@ static void waitForActivePresentsZero(DWORD maxMs) {
+@@ -1186,16 +1201,31 @@ static void waitForActivePresentsZero(DWORD maxMs) {
             GetTickCount64() < deadline) {
          Sleep(1);
      }
@@ -63,16 +63,123 @@ index 7ebbdb9..57e0fe3 100644
 +           !g_mfg.activeMfgDispatches.load(std::memory_order_seq_cst);
  }
 
- static void waitForActiveDispatchesZero(DWORD maxMs) {
-@@ -1197,6 +1215,7 @@ static void waitForActiveDispatchesZero(DWORD maxMs) {
+-static void waitForActiveDispatchesZero(DWORD maxMs) {
++static bool waitForActiveDispatchesZero(DWORD maxMs) {
+     uint64_t deadline = GetTickCount64() + maxMs;
+     while (g_mfg.activeMfgDispatches.load(std::memory_order_seq_cst) > 0 &&
+            GetTickCount64() < deadline) {
+         Sleep(1);
+     }
++    return !g_mfg.activeMfgDispatches.load(std::memory_order_seq_cst);
  }
 
++// Close dispatch admission before waiting. No CPU wait can justify freeing a live callback's resources.
++static std::atomic<bool> destroyingContext{false};
++struct DestroyGuard {
++    const bool entered = !destroyingContext.exchange(true, std::memory_order_seq_cst);
++    ~DestroyGuard() {
++        if (entered) destroyingContext.store(false, std::memory_order_seq_cst);
++    }
++};
++static std::vector<std::unique_ptr<EngineState::ContextPsos>> retiredPsos;
++
++// Only after beginDestroyContext confirmed both barriers and the provider accepted destruction.
  static void releaseAllPresentObjects() {
-+    drainPresentQueueGpu(); // final teardown is still best effort
      releasePresentGpuResources();
      g_mfg.tele.releaseGpu();
-     g_mfg.lastFgDevice.store(nullptr, std::memory_order_release);
-@@ -1700,9 +1719,10 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
+@@ -1574,26 +1604,39 @@ static void commitCreateContextPsos(void* ctx) {
+         releaseContextPsos(g_mfg.pendingCreatePsos);
+     }
+     if (oldToRelease) {
+-        waitForActiveDispatchesZero(500);
+-        releaseContextPsos(*oldToRelease);
++        if (waitForActiveDispatchesZero(500)) {
++            releaseContextPsos(*oldToRelease);
++        } else {
++            // A replaced context may still be referenced by an already admitted dispatcher.
++            std::lock_guard<std::mutex> lk(g_mfg.mtx);
++            retiredPsos.push_back(std::move(oldToRelease));
++        }
+     }
+ }
+
+-static void beginDestroyContext(void* ctx) {
+-    if (!ctx) return;
+-    bool isSc = false;
++static bool beginDestroyContext(void* ctx) {
++    if (!ctx) return false;
++    bool isSc = false, previousShutdown = false;
+     {
+         std::lock_guard<std::mutex> lk(g_mfg.mtx);
+         isSc = (ctx == g_mfg.scContext);
+-        if (isSc) {
+-            g_mfg.scShuttingDown.store(true, std::memory_order_seq_cst);
+-            // Restore original SwapChain vtables immediately so AMD's teardown and post-FG game presents run pure native DXGI!
+-            unhookSwapChainsLocked();
++        if (isSc) previousShutdown = g_mfg.scShuttingDown.exchange(true, std::memory_order_seq_cst);
++    }
++    if (!isSc) return waitForActiveDispatchesZero(500);
++    if (g_mfg.scResizing.load(std::memory_order_seq_cst) || !waitForActivePresentsZero(500)) {
++        g_mfg.scShuttingDown.store(previousShutdown, std::memory_order_seq_cst);
++        return false;
++    }
++    {
++        std::lock_guard<std::mutex> lk(g_mfg.mtx);
++        if (ctx != g_mfg.scContext || !drainPresentQueueGpu()) {
++            if (ctx == g_mfg.scContext)
++                g_mfg.scShuttingDown.store(previousShutdown, std::memory_order_seq_cst);
++            return false;
+         }
++        unhookSwapChainsLocked();
+     }
+-    if (isSc) {
+-        // Wait until any in-flight handleRealPresent / handleProxyPresent has cleanly exited!
+-        waitForActivePresentsZero(500);
++    {
+         flushPendingIniSave(true);
+         g_mfg.tele.flushSessionReport("swapchain-destroy");
+         std::lock_guard<std::mutex> lk(g_mfg.mtx);
+@@ -1604,19 +1647,24 @@ static void beginDestroyContext(void* ctx) {
+                 (unsigned long long)g_mfg.ratchetUnwindCount.load(),
+                 (unsigned long long)g_mfg.antiLag2TagCount.load());
+         }
+-        releaseAllPresentObjects();
+     }
++    return true;
+ }
+
+ static void finishDestroyContext(void* ctx) {
+     if (!ctx) return;
+     std::unique_ptr<EngineState::ContextPsos> toRelease;
++    decltype(retiredPsos) retired;
+     {
+         std::lock_guard<std::mutex> lk(g_mfg.mtx);
++        if (ctx == g_mfg.scContext) releaseAllPresentObjects();
++        retired.swap(retiredPsos);
+         auto it = g_mfg.ctxPsos.find(ctx);
+         if (it != g_mfg.ctxPsos.end()) {
+             toRelease = std::move(it->second);
+             g_mfg.ctxPsos.erase(it);
++            if (toRelease && g_mfg.lastFgDevice.load(std::memory_order_acquire) == toRelease->fgDevice)
++                g_mfg.lastFgDevice.store(nullptr, std::memory_order_release);
+         }
+         bool anySc = false, anyOv = false;
+         for (const auto& kv : g_mfg.ctxPsos) {
+@@ -1627,10 +1675,9 @@ static void finishDestroyContext(void* ctx) {
+         g_mfg.hasAnyNeuralScaleCtx.store(anySc, std::memory_order_release);
+         g_mfg.hotSwapPsoOverrideActive.store(anyOv, std::memory_order_release);
+     }
+-    if (toRelease) {
+-        waitForActiveDispatchesZero(500);
+-        releaseContextPsos(*toRelease);
+-    }
++    // Dispatch admission stays closed from the successful preflight until this function returns.
++    if (toRelease) releaseContextPsos(*toRelease);
++    for (auto& old : retired) releaseContextPsos(*old);
+ }
+
+ static void onPass190Created(
+@@ -1700,9 +1747,10 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
      if (!dev || !refOut) return false;
      neededLayers = std::clamp(neededLayers, 1, MAX_EXTRA_FRAMES);
      D3D12_RESOURCE_DESC rd = refOut->GetDesc();
@@ -86,7 +193,7 @@ index 7ebbdb9..57e0fe3 100644
      if (g_mfg.extraLayersAlloc >= neededLayers && g_mfg.extraRing[0][neededLayers - 1]) {
          return true;
      }
-@@ -1716,15 +1736,17 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
+@@ -1716,15 +1764,17 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
          for (int s = 0; s < RING_SLOTS; s++) {
              if (FAILED(dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &nd,
                      D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&g_mfg.extraRing[s][i])))) {
@@ -109,7 +216,7 @@ index 7ebbdb9..57e0fe3 100644
      g_mfg.extraW = (UINT)rd.Width;
      g_mfg.extraH = rd.Height;
      g_mfg.extraFmt = rd.Format;
-@@ -1736,14 +1758,7 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
+@@ -1736,14 +1786,7 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
  }
 
  static bool ensurePresentCmd(ID3D12Resource* bb) {
@@ -125,12 +232,14 @@ index 7ebbdb9..57e0fe3 100644
      for (int i = 0; i < CMD_RING_SLOTS; i++) {
          if (!g_mfg.cmdAlloc[i]) {
              if (FAILED(g_mfg.presentDev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&g_mfg.cmdAlloc[i])))) return false;
-@@ -2842,10 +2857,17 @@ static HRESULT STDMETHODCALLTYPE hook_RealResizeBuffers(
+@@ -2841,11 +2884,18 @@ static HRESULT STDMETHODCALLTYPE hook_RealResizeBuffers(
+         return g_mfg.origResizeBuffers(sc, bufCount, w, h, fmt, flags);
      }
      UINT adjBufCount = (bufCount > 0 && bufCount < MIN_REAL_SWAPCHAIN_BUFFERS) ? MIN_REAL_SWAPCHAIN_BUFFERS : bufCount;
-     g_mfg.scResizing.store(true, std::memory_order_seq_cst);
+-    g_mfg.scResizing.store(true, std::memory_order_seq_cst);
 -    waitForActivePresentsZero(500);
-+    if (!waitForActivePresentsZero(500)) {
++    if (g_mfg.scResizing.exchange(true, std::memory_order_seq_cst)) return DXGI_ERROR_WAS_STILL_DRAWING;
++    if (g_mfg.scShuttingDown.load(std::memory_order_seq_cst) || !waitForActivePresentsZero(500)) {
 +        g_mfg.scResizing.store(false, std::memory_order_seq_cst);
 +        return DXGI_ERROR_WAS_STILL_DRAWING;
 +    }
@@ -144,12 +253,14 @@ index 7ebbdb9..57e0fe3 100644
          releasePresentGpuResources();
          if (g_mfg.log) g_mfg.log("[RDNA-MLFG] MFG: ResizeBuffers(%u->%u, %ux%u, fmt=%d)\n", bufCount, adjBufCount, w, h, (int)fmt);
          hr = g_mfg.origResizeBuffers(sc, adjBufCount, w, h, fmt, flags);
-@@ -2878,10 +2900,17 @@ static HRESULT STDMETHODCALLTYPE hook_RealResizeBuffers1(
+@@ -2877,11 +2927,18 @@ static HRESULT STDMETHODCALLTYPE hook_RealResizeBuffers1(
+             passQueues = extQueues;
          }
      }
-     g_mfg.scResizing.store(true, std::memory_order_seq_cst);
+-    g_mfg.scResizing.store(true, std::memory_order_seq_cst);
 -    waitForActivePresentsZero(500);
-+    if (!waitForActivePresentsZero(500)) {
++    if (g_mfg.scResizing.exchange(true, std::memory_order_seq_cst)) return DXGI_ERROR_WAS_STILL_DRAWING;
++    if (g_mfg.scShuttingDown.load(std::memory_order_seq_cst) || !waitForActivePresentsZero(500)) {
 +        g_mfg.scResizing.store(false, std::memory_order_seq_cst);
 +        return DXGI_ERROR_WAS_STILL_DRAWING;
 +    }
@@ -163,3 +274,71 @@ index 7ebbdb9..57e0fe3 100644
          releasePresentGpuResources();
          if (g_mfg.log) g_mfg.log("[RDNA-MLFG] MFG: ResizeBuffers1(%u->%u, %ux%u, fmt=%d)\n", bufCount, adjBufCount, w, h, (int)fmt);
          hr = g_mfg.origResizeBuffers1(sc, adjBufCount, w, h, fmt, flags, passMasks, passQueues);
+@@ -3274,7 +3331,6 @@ static uint32_t dispatchFrameGenMfg(
+ {
+     g_mfg.lastFgDispatchTick.store(GetTickCount64(), std::memory_order_release);
+     g_mfg.dispatchedFrameSeq.fetch_add(1, std::memory_order_acq_rel);
+-    ActiveGuard activeDispatchGuard(g_mfg.activeMfgDispatches);
+
+     const int mult = g_mfg.multiplier.load(std::memory_order_acquire);
+     auto pushFgPair = [&](int m, int sl, int ex) {
+diff --git a/src/wrapper.cpp b/src/wrapper.cpp
+index 1f7021c..1d363bd 100644
+--- a/src/wrapper.cpp
++++ b/src/wrapper.cpp
+@@ -1596,12 +1596,22 @@ ffxReturnCode_t ffxCreateContext(ffxContext* context, ffxApiHeader* desc, const
+
+ ffxReturnCode_t ffxDestroyContext(ffxContext* context, const void* memCb) {
+     ensureLoaded();
+-    if (g_monolithicMode && (!context || !*context || !unregisterFgContext(*context))) {
++    if (g_monolithicMode && !isFgContext(context)) {
+         if (!g_hostDestroyContext) return 1;
+         return g_hostDestroyContext(context, memCb);
+     }
+     if (!g_origDestroyContext) return 1;
+-    if (!g_isFsr402Core) return g_origDestroyContext(context, memCb);
++    if (!g_isFsr402Core) {
++        if (g_monolithicMode) unregisterFgContext(*context);
++        return g_origDestroyContext(context, memCb);
++    }
++    mfg::DestroyGuard guard;
++    if (!guard.entered) return 1;
++    ffxContext destroyingCtx = context ? *context : nullptr;
++    if (!mfg::beginDestroyContext(destroyingCtx)) return 1;
++    ffxReturnCode_t rc = g_origDestroyContext(context, memCb);
++    if (rc != 0) return rc;
++    if (g_monolithicMode) unregisterFgContext(destroyingCtx);
+     if (g_cfgEnablePacingStats) {
+         flushPacingReport("destroy", true);
+         std::lock_guard<std::mutex> plk(g_pacingMtx);
+@@ -1613,8 +1623,8 @@ ffxReturnCode_t ffxDestroyContext(ffxContext* context, const void* memCb) {
+     }
+     {
+         std::lock_guard<std::mutex> lk(g_hookMtx);
+-        if (context && *context) {
+-            auto it = g_contexts.find(*context);
++        if (destroyingCtx) {
++            auto it = g_contexts.find(destroyingCtx);
+             if (it != g_contexts.end()) {
+                 if (!it->second.fp16TailUploaded) {
+                     int prev = g_pendingTailUploads.fetch_sub(1, std::memory_order_acq_rel);
+@@ -1624,9 +1634,6 @@ ffxReturnCode_t ffxDestroyContext(ffxContext* context, const void* memCb) {
+             }
+         }
+     }
+-    ffxContext destroyingCtx = context ? *context : nullptr;
+-    mfg::beginDestroyContext(destroyingCtx);
+-    ffxReturnCode_t rc = g_origDestroyContext(context, memCb);
+     mfg::finishDestroyContext(destroyingCtx);
+     return rc;
+ }
+@@ -1737,6 +1744,9 @@ ffxReturnCode_t ffxDispatch(ffxContext* context, const ffxApiHeader* desc) {
+         return g_hostDispatch ? g_hostDispatch(context, desc) : 1;
+     }
+     if (g_origDispatch && !g_isFsr402Core) return g_origDispatch(context, desc);
++    // Cover preparation and first-frame uploads as well as the steady-state FG path.
++    mfg::ActiveGuard activeDispatchGuard(mfg::g_mfg.activeMfgDispatches);
++    if (mfg::destroyingContext.load(std::memory_order_seq_cst)) return 1;
+     // Capture live renderSize & FOV from PREPARE / PREPARE_V2 (0x00020004 / 0x0002000C) for universal graphics telemetry
+     if (desc && (desc->type == 0x00020004ULL || desc->type == 0x0002000CULL)) {
+         const uint8_t* pr = (const uint8_t*)desc;
