@@ -161,37 +161,52 @@ function KlasorSec {
 function IniYaz([string]$ini, [string]$bolum, [System.Collections.IDictionary]$ayarlar) {
     $satirlar = [System.Collections.Generic.List[string]]::new()
     if (Test-Path -LiteralPath $ini -PathType Leaf) { $satirlar.AddRange([IO.File]::ReadAllLines($ini)) }
-    $bas = -1
+    # SimpleIni merges repeated sections and gives the last value priority.
+    # Update every occurrence of the requested keys, leaving all others alone.
+    $icinde = $false
+    $son = -1
+    $bulunan = @{}
     for ($i = 0; $i -lt $satirlar.Count; ++$i) {
-        if ($satirlar[$i] -match ('^\s*\[' + [regex]::Escape($bolum) + '\]\s*(?:[;#].*)?$')) { $bas = $i; break }
+        if ($satirlar[$i] -match '^\s*\[([^\]]*)\]') {
+            $icinde = ($Matches[1].Trim() -eq $bolum)
+            if ($icinde) { $son = $i + 1 }
+            continue
+        }
+        if (-not $icinde) { continue }
+        $son = $i + 1
+        # Regex IgnoreCase can treat "FGInput" and "fginput" as different in tr-TR.
+        $esit = $satirlar[$i].IndexOf('=')
+        if ($esit -lt 1) { continue }
+        $ad = $satirlar[$i].Substring(0, $esit).Trim()
+        foreach ($k in $ayarlar.Keys) {
+            if ($ad -eq $k) {
+                $satirlar[$i] = "$k=$($ayarlar[$k])"
+                $bulunan[$k] = $true
+                break
+            }
+        }
     }
-    if ($bas -lt 0) {
+    if ($son -lt 0) {
         $satirlar.Add('')
         $satirlar.Add("[$bolum]")
-        foreach ($k in $ayarlar.Keys) { $satirlar.Add("$k=$($ayarlar[$k])") }
-    } else {
-        $son = $bas + 1
-        while ($son -lt $satirlar.Count -and $satirlar[$son] -notmatch '^\s*\[') { ++$son }
-        foreach ($k in $ayarlar.Keys) {
-            $bulundu = $false
-            for ($i = $bas + 1; $i -lt $son; ++$i) {
-                if ($satirlar[$i] -match ('^\s*' + [regex]::Escape($k) + '\s*=')) {
-                    $satirlar[$i] = "$k=$($ayarlar[$k])"; $bulundu = $true; break
-                }
-            }
-            if (-not $bulundu) { $satirlar.Insert($son, "$k=$($ayarlar[$k])"); ++$son }
-        }
+        $son = $satirlar.Count
+    }
+    foreach ($k in $ayarlar.Keys) {
+        if (-not $bulunan.ContainsKey($k)) { $satirlar.Insert($son, "$k=$($ayarlar[$k])"); ++$son }
     }
     DosyaYaz $ini { param($yol) [IO.File]::WriteAllLines($yol, $satirlar, [Text.UTF8Encoding]::new($false)) }
 }
 function IniOku([string]$ini, [string]$bolum, [string]$anahtar) {
     if (-not (Test-Path -LiteralPath $ini -PathType Leaf)) { return $null }
     $icinde = $false
+    $deger = $null
     foreach ($s in [IO.File]::ReadAllLines($ini)) {
-        if ($s -match '^\s*\[([^\]]+)\]\s*(?:[;#].*)?$') { $icinde = ($Matches[1] -eq $bolum); continue }
-        if ($icinde -and $s -match ('^\s*' + [regex]::Escape($anahtar) + '\s*=\s*(.*)$')) { return $Matches[1].Trim() }
+        if ($s -match '^\s*\[([^\]]*)\]') { $icinde = ($Matches[1].Trim() -eq $bolum); continue }
+        if (-not $icinde) { continue }
+        $esit = $s.IndexOf('=')
+        if ($esit -gt 0 -and $s.Substring(0, $esit).Trim() -eq $anahtar) { $deger = $s.Substring($esit + 1).Trim() }
     }
-    return $null
+    return $deger
 }
 
 # One profile editor for native games and the 64-bit host of a 32-bit game.

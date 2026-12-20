@@ -45,6 +45,39 @@ try {
         if ($mode -eq 'AmdMfg') { $nativeChosen = $true }
     }
     Write-Host 'PASS legacy -> XeFG, native -> legacy -> XeFG, no timing or NR overrides'
+    # SimpleIni merges repeated sections and reads the last value. A first-key
+    # readback alone would miss a stale second FGOutput on the next launch.
+    $repeated = Join-Path $temp 'repeated.ini'
+    $keep = "[Other]`nEnabled=false`nFGOutput=OpenFG`nFGInput=DLSSG`n; FGOutput=NoFG"
+    Put 'repeated.ini' ("[FrameGen]`nFGOutput=auto`nfgoutput=XeFG`nEnabled=false`n$keep`n" +
+        "[ FrameGen ] ; imported`n  FGOUTPUT = FSRFG`n FGInput = NoFG`n[XeFG]`nInterpolationCount=4`n" +
+        "[DlssNr]`nPresentWithoutUpscaler=false`nEnabled=false`n[dlssnr]`nPresentWithoutUpscaler=auto`nNrBackend=off")
+    $before = Sha256 $repeated
+    if ((IniOku $repeated 'FrameGen' 'FGOutput') -cne 'FSRFG') { throw 'Duplicate read ignored the last value' }
+    KareAyarla $repeated ''
+    if ((Sha256 $repeated) -ne $before) { throw 'Keep altered repeated keys' }
+    foreach ($mode in 'AmdMfgLegacy', 'XeFG', 'AmdMfg') {
+        KareAyarla $repeated $mode
+        $outputName = if ($mode -eq 'XeFG') { 'XeFG' } else { 'AmdMfg' }
+        $source = if ($mode -eq 'AmdMfg') { 'false' } else { 'true' }
+        $added = if ($mode -eq 'AmdMfg') { "`nRunBeforeSR=true" } else { '' }
+        $expected = "[FrameGen]`nFGOutput=$outputName`nFGOutput=$outputName`nEnabled=true`n$keep`n" +
+            "[ FrameGen ] ; imported`nFGOutput=$outputName`nFGInput=upscaler`n[XeFG]`nInterpolationCount=4`n" +
+            "[DlssNr]`nPresentWithoutUpscaler=$source`nEnabled=false`n[dlssnr]`nPresentWithoutUpscaler=$source`nNrBackend=off$added"
+        if (([IO.File]::ReadAllLines($repeated) -join "`n") -cne $expected) { throw "Duplicate profile edit: $mode" }
+    }
+    Write-Host 'PASS duplicate keys, repeated sections, other settings preserved'
+    $thread = [System.Threading.Thread]::CurrentThread
+    $culture = $thread.CurrentCulture
+    try {
+        $thread.CurrentCulture = [cultureinfo]'tr-TR'
+        Put 'repeated.ini' "[FrameGen]`nfginput=NoFG`nFGOutput=auto`n[framegen]`nfginput=XeFG`nEnabled=false"
+        if ((IniOku $repeated 'FrameGen' 'FGInput') -cne 'XeFG') { throw 'Lowercase input key ignored in tr-TR' }
+        KareAyarla $repeated 'AmdMfgLegacy'
+        $inputs = @([IO.File]::ReadAllLines($repeated) | Where-Object { $_ -ceq 'FGInput=upscaler' })
+        if ($inputs.Count -ne 2) { throw 'Lowercase input key not updated in tr-TR' }
+    } finally { $thread.CurrentCulture = $culture }
+    Write-Host 'PASS Turkish locale and lowercase FGInput'
     $inputDir = Join-Path $temp 'input'
     Put 'input/OptiScaler.dll' 'core'
     Put 'input/MochizukiNrRuntime.dll' 'runtime'
