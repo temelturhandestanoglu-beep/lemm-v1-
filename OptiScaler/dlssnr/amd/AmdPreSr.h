@@ -39,6 +39,8 @@ struct Frame
     bool subrectOnly = false;
     // A cleared motion surface may stay bound while optical flow starts up.
     bool fastMotionAvailable = true;
+    // Storage coordinates only. Motion scale and history refer to the active grid.
+    UINT motionLeft = 0, motionTop = 0;
 };
 struct LookSettings
 {

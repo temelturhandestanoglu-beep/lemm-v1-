@@ -173,6 +173,10 @@ extern "C"
         void* depth;             /* ID3D12Resource*: D32, D32S8, R32 or D16 formats; others are left unread */
         uint32_t depth_state;    /* D3D12_RESOURCE_STATES at RecordInputs */
         uint32_t depth_inverted; /* nonzero: 1 is near (NGX DepthInverted) */
+        /* Optional pair negotiated with MOCHIZUKI_NR_FEATURE_MOTION_ORIGIN. Texels in the motion resource
+           only. Offsets never change the vector units, output positions or the network's active dimensions. */
+        uint32_t motion_left;
+        uint32_t motion_top;
     } MochizukiNrFrameInfo;
 
     typedef struct MochizukiNrJob

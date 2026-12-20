@@ -614,6 +614,18 @@ Format MotionFormat(DXGI_FORMAT f)
     }
 }
 
+// A newer host may pass a nonzero origin. Reject incomplete or out-of-bounds rectangles before any
+// clamping, resource setup or recording. The D3D12 box's exclusive right and bottom must fit in UINT.
+bool ShiftedMotionValid(const D3D12_RESOURCE_DESC& md, UINT left, UINT top, UINT w, UINT h, float sx, float sy)
+{
+    return md.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && md.SampleDesc.Count == 1 &&
+           md.DepthOrArraySize == 1 && !(md.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) &&
+           (md.Format == DXGI_FORMAT_R16G16_FLOAT || md.Format == DXGI_FORMAT_R32G32_FLOAT ||
+            md.Format == DXGI_FORMAT_R16G16B16A16_FLOAT || md.Format == DXGI_FORMAT_R32G32B32A32_FLOAT) &&
+           std::isfinite(sx) && std::isfinite(sy) && sx && sy && w && h && md.Width <= UINT32_MAX &&
+           w <= md.Width && h <= md.Height && left <= md.Width - w && top <= md.Height - h;
+}
+
 // The game's depth as the network's temporal path reads it: one float or unorm channel, which the core blits into its
 // own R32F image. A depth/stencil format copies its depth plane, as the D3D12 copy footprint names it. D24S8 packs 24
 // bits a float image cannot take as they are: none, and the motion vectors are read at the pixel as before.
@@ -1788,16 +1800,17 @@ struct Footprint
     }
 };
 
-// The texture's top-left w x h into the buffer laid out as fp.
+// Copy an active w x h region to (0,0) of fp. Only motion may have a nonzero source origin.
 void CopyToBuffer(ID3D12GraphicsCommandList* c, ID3D12Resource* texture, D3D12_RESOURCE_STATES state,
-                  ID3D12Resource* buffer, const Footprint& fp, UINT w, UINT h, ID3D12Resource* seed = nullptr)
+                  ID3D12Resource* buffer, const Footprint& fp, UINT w, UINT h, ID3D12Resource* seed = nullptr,
+                  UINT left = 0, UINT top = 0)
 {
     Transition(c, texture, state, D3D12_RESOURCE_STATE_COPY_SOURCE);
     Transition(c, buffer, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
     D3D12_TEXTURE_COPY_LOCATION dst { buffer, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, {} };
     dst.PlacedFootprint = fp.d3d;
     D3D12_TEXTURE_COPY_LOCATION src { texture, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {} };
-    const D3D12_BOX box { 0, 0, 0, w, h, 1 };
+    const D3D12_BOX box { left, top, 0, left + w, top + h, 1 };
     c->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
     Transition(c, buffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COMMON);
     // Only on the first submission of a restored float set. Its old output must not be consumed if neither
@@ -1835,9 +1848,9 @@ struct Job
     ID3D12Resource* depth {};
     D3D12_RESOURCE_STATES depthState {};
     bool depthInverted = false;
-    // The frame's valid extents, copied from the top-left of its colour and motion: the geometry's own, except with
-    // dynamic resolution.
+    // Colour starts at (0,0). The active motion rectangle may start elsewhere in its source allocation.
     UINT width = 0, height = 0, motionWidth = 0, motionHeight = 0;
+    UINT motionLeft = 0, motionTop = 0;
     MotionPath motionPath = Uploaded;
     float motionScaleX = 0, motionScaleY = 0;
     bool reset = false;
@@ -2535,6 +2548,28 @@ template <class Key> struct Hold
     }
 };
 
+// PrepareFrame owns these counters just like lastFrameId. Overlapping causes count only once in resets.
+// Count prepared jobs, never simulated presents, reservations, or physical GPU completions.
+struct HistoryTrace22
+{
+    uint64_t frames = 0, spatial = 0, shifted = 0, resets = 0, pending = 0, requested = 0, gaps = 0, resumed = 0;
+    bool wasSpatial = false;
+
+    bool Note(bool temporal, bool offset, bool queued, bool request, bool gap)
+    {
+        ++frames;
+        spatial += !temporal;
+        shifted += temporal && offset;
+        resumed += temporal && wasSpatial;
+        wasSpatial = !temporal;
+        pending += temporal && queued;
+        requested += temporal && request;
+        gaps += temporal && gap;
+        resets += temporal && (queued || request || gap);
+        return (frames % 256) == 0;
+    }
+};
+
 struct Session
 {
     ID3D12Device* device {};
@@ -2674,6 +2709,7 @@ struct Session
         return value && value[0] == '1' && !value[1];
     }();
     DlssNr::JobTimes217 jobTimes {};
+    HistoryTrace22 historyTrace {};
 
     // SetControls' last word, which PrepareFrame copies into every job. The mutex only guards a host that sets them
     // from another thread than the render thread.
@@ -6588,9 +6624,20 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             Format mf;
             D3D12_RESOURCE_DESC md {};
             UINT motionW = 0, motionH = 0; // the motion's valid extent
+            const bool hasOrigin = MZ_HOLDS(info, MochizukiNrFrameInfo, motion_top);
+            const UINT motionLeft = hasOrigin ? info->motion_left : 0, motionTop = hasOrigin ? info->motion_top : 0;
             if (temporal)
             {
                 md = motion->GetDesc();
+                if (motionLeft || motionTop)
+                {
+                    const UINT mw = info->motion_width ? info->motion_width : w;
+                    const UINT mh = info->motion_height ? info->motion_height : h;
+                    if (info->motion == info->color || info->motion == info->depth ||
+                        bool(info->motion_width) != bool(info->motion_height) ||
+                        !ShiftedMotionValid(md, motionLeft, motionTop, mw, mh, info->motion_scale_x, info->motion_scale_y))
+                        return Fail(MZ_NR_INVALID_ARGUMENT, "PrepareFrame: invalid shifted motion rectangle");
+                }
                 mf = MotionFormat(md.Format);
                 if (!mf.vk && s->motionRefused.exchange(uint32_t(md.Format)) != uint32_t(md.Format))
                     nr::logf("[mochizuki] motion vectors in DXGI format %u are not supported; running without history",
@@ -6893,12 +6940,15 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             next.styleGrade = styleGrade;
             next.styleGradeAccel = styleGradeAccel;
             s->infoWhite.store(white, std::memory_order_relaxed);
+            bool queuedReset = false;
             if (mf.vk)
             {
                 next.motion = motion;
                 next.motionState = static_cast<D3D12_RESOURCE_STATES>(info->motion_state);
                 next.motionWidth = motionW;
                 next.motionHeight = motionH;
+                next.motionLeft = motionLeft;
+                next.motionTop = motionTop;
                 // value * scale = pixels of the motion extent; the network reads previous uv = uv + mv.
                 next.motionScaleX = info->motion_scale_x / float(motionW);
                 next.motionScaleY = info->motion_scale_y / float(motionH);
@@ -6929,10 +6979,20 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                         next.motionScaleY *= float(h) / float(g.height);
                     }
                 }
-                next.reset = s->resetPending.exchange(false) || info->reset || !continuous;
+                next.reset = s->resetPending.exchange(false);
+                queuedReset = next.reset;
+                next.reset = queuedReset || info->reset || !continuous;
             }
             else
                 s->resetPending = true; // record() neither updates the history nor consumes a reset
+            if (s->traceJobs && !reserve)
+            {
+                auto& t = s->historyTrace;
+                if (t.Note(mf.vk != 0, motionLeft || motionTop, queuedReset, mf.vk && info->reset, !continuous))
+                    nr::logf("[mochizuki] LemmyHistory22 prepared=%llu spatial=%llu shifted=%llu resets=%llu "
+                             "pending=%llu requested=%llu gap=%llu resumed=%llu", t.frames, t.spatial, t.shifted,
+                             t.resets, t.pending, t.requested, t.gaps, t.resumed);
+            }
             next.state = MZ_NR_JOB_PREPARED;
             {
                 // A new generation: whatever still holds the last job's handle can no longer reach this one.
@@ -6975,7 +7035,7 @@ int32_t RecordInputs(void* context, void* job, void* command_list)
                                   s->seedRestoredOutput ? s->output.resource : nullptr);
                      if (j.motion)
                          CopyToBuffer(c, j.motion, j.motionState, s->motionBuffer.resource, s->motionFootprint,
-                                      j.motionWidth, j.motionHeight);
+                                      j.motionWidth, j.motionHeight, nullptr, j.motionLeft, j.motionTop);
                      if (j.depth)
                          CopyToBuffer(c, j.depth, j.depthState, s->depthBuffer.resource, s->depthFootprint, j.width,
                                       j.height);
@@ -7529,5 +7589,6 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrDestroyAtExit(void* context)
 // ANY_QUEUE: a frame may come from any game queue (Session::Follow), so the host keeps the session on a queue change.
 extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void)
 {
-    return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_RESERVE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE;
+    return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_RESERVE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE |
+           MOCHIZUKI_NR_FEATURE_MOTION_ORIGIN;
 }

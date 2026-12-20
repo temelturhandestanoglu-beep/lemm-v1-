@@ -22,7 +22,7 @@ cbuffer Params:register(b0){
  float2 contentScale,contentOffset;
  uint inverted;float personStrength,personDetail,maskFreshness;
  uint historyEnabled;float riseBlend,fallBlend,debugMask;
- float captureMarker;
+ float captureMarker;uint2 motionBase;
 }
 float Key(float value){return isfinite(value)&&value>=0&&value<=1?(inverted?value:1-value):-1;}
 float3 Encode(float3 value){
@@ -46,7 +46,7 @@ void capture_main(uint3 id:SV_DispatchThreadID){
   float2 uv=(float2(id.xy)+.5)/160;
   int2 p=min(int2(uv*float2(width,height)),int2(width-1,height-1));
   int2 m=min(int2(uv*float2(mvWidth,mvHeight)),int2(mvWidth-1,mvHeight-1));
-  float2 mv=motion.Load(int3(m,0))*mvScale+jitterStep;
+  float2 mv=motion.Load(int3(m+int2(motionBase),0))*mvScale+jitterStep;
   float key=Key(depth.Load(int3(p,0)));
   nextGuide[id.xy]=float4(mv,key,all(isfinite(mv))&&key>=0?1:0);
  }
@@ -171,6 +171,7 @@ struct Constants
     unsigned historyEnabled = 0;
     float riseBlend = 1.f, fallBlend = 1.f, debugMask = 0.f;
     float captureMarker = 0.f;
+    unsigned motionLeft = 0, motionTop = 0;
 };
-static_assert(sizeof(Constants) == 100);
+static_assert(sizeof(Constants) == 108);
 } // namespace DlssNr::Person

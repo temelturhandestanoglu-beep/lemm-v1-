@@ -501,7 +501,9 @@ class Partition
                 1.f - std::exp(-deltaMs / 30.f),
                 1.f - std::exp(-deltaMs / 50.f),
                 settings.debugMask ? 1.f : 0.f,
-                float(frame % (1u << 24))
+                float(frame % (1u << 24)),
+                f.motionLeft,
+                f.motionTop
             };
 
             const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,

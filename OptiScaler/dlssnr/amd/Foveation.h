@@ -148,7 +148,7 @@ Texture2D<float4> warped:register(t3);Texture2D<float4> result:register(t4);
 RWTexture2D<float4> warpedOut:register(u0);RWTexture2D<float2> motionOut:register(u1);RWTexture2D<float> depthOut:register(u2);
 RWTexture2D<float4> output:register(u3);
 cbuffer Params:register(b0){uint2 full,work,guide;float2 motionExtent,motionScale;uint flags;float sigma;
- float4 ax,ay;float2 jitterStep;}
+ float4 ax,ay;float2 jitterStep;uint2 motionBase;}
 // One axis, p = (a, b, e, g): the density integral G over tau = |2n - 1|, its inverse (Newton in the fall-off only:
 // the ramp's slope is at least e), and the maps between full (n) and working (v) normalized positions.
 float G(float t,float4 p){if(t<=p.x)return t;float k=1-p.z,area=p.y*(1-.5*k);
@@ -183,7 +183,7 @@ float Snap(float x){float r=round(x);return abs(x-r)<2e-3?r:x;}
  if(flags&1)depthOut[id.xy]=depth.Load(int3(t,0));
  float2 m=0;
  uint2 tm=min(uint2(saturate(n)*motionExtent),uint2(motionExtent)-1);
- if(flags&2)m=(Warp(n+motion.Load(int3(tm,0))*motionScale/motionExtent+jitterStep/full)-v)*work;
+ if(flags&2)m=(Warp(n+motion.Load(int3(tm+motionBase,0))*motionScale/motionExtent+jitterStep/full)-v)*work;
  motionOut[id.xy]=m;}
 
 // Back on the full frame: the game's pixel plus the network's change around its working position, joint bilateral
@@ -224,8 +224,9 @@ class Passes
         float sigma;
         Axis x, y;
         float jitterStep[2];
+        UINT motionBase[2];
     } k {};
-    static_assert(sizeof(Constants) == 22 * 4);
+    static_assert(sizeof(Constants) == 24 * 4);
     static void Check(HRESULT hr)
     {
         if (FAILED(hr))
@@ -396,7 +397,8 @@ class Passes
               o.sigma,
               grid.x,
               grid.y,
-              { o.jitterStepX, o.jitterStepY } };
+              { o.jitterStepX, o.jitterStepY },
+              { f.motionLeft, f.motionTop } };
         const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         Barrier(c, f.colour, f.colourState, read);
         Barrier(c, depth, f.depthState, read);
@@ -427,6 +429,7 @@ class Passes
         out.motionState = read;
         out.motionScaleX = out.motionScaleY = 1;
         out.motionWidth = out.motionHeight = 0;
+        out.motionLeft = out.motionTop = 0; // warpedMotion was written at (0,0)
         out.depth = depth ? warpedDepth.Get() : nullptr;
         out.depthState = read;
         out.afterUpscale = false;

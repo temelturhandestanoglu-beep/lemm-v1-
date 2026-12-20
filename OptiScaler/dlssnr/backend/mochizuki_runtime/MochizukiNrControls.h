@@ -28,6 +28,7 @@ extern "C"
 #define MOCHIZUKI_NR_FEATURE_RESERVE 2u
 /* Lemmylevni: Frame Reuse (after OpenNR 0.7.2's RESERVE took 2). */
 #define MOCHIZUKI_NR_FEATURE_FRAME_REUSE 4u
+#define MOCHIZUKI_NR_FEATURE_MOTION_ORIGIN 8u
 
     /* One later pass's model controls (MochizukiNrControls::pass[0] is pass 2, pass[1] is pass 3). */
     typedef struct MochizukiNrPassControls

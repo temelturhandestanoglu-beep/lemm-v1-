@@ -798,21 +798,49 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         f.motionWidth = f.guideWidth;
         f.motionHeight = f.guideHeight;
     }
-    params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
-    params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
-    // All vector consumers sample from (0,0). Keep spatial NR when the advertised grid cannot be read.
+    const bool scaleXKnown = params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX) == NVSDK_NGX_Result_Success;
+    const bool scaleYKnown = params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY) == NVSDK_NGX_Result_Success;
+    // All vector consumers need the same active rectangle. Only Mochizuki can crop its existing upload.
+    // Require explicit dimensions, scales and a typed float format before accepting a shifted guide.
     if (f.motion)
     {
         UINT motionX = 0, motionY = 0;
-        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, &motionX);
-        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, &motionY);
-        if (motionX || motionY || !std::isfinite(f.motionScaleX) || !std::isfinite(f.motionScaleY) ||
-            !fits(motion, f.motionWidth ? f.motionWidth : f.width, f.motionHeight ? f.motionHeight : f.height))
+        const bool xKnown =
+            params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, &motionX) == NVSDK_NGX_Result_Success;
+        const bool yKnown =
+            params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, &motionY) == NVSDK_NGX_Result_Success;
+        const bool shifted = motionX || motionY;
+        const UINT mw = f.motionWidth ? f.motionWidth : f.width;
+        const UINT mh = f.motionHeight ? f.motionHeight : f.height;
+        const bool declared = haveFlags && ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes)
+                                                ? renderWidth && renderHeight
+                                                : displayMotionDeclared);
+        if (!std::isfinite(f.motionScaleX) || !std::isfinite(f.motionScaleY) || !fits(motion, mw, mh) ||
+            (shifted && (!mochizuki || !declared || !xKnown || !yKnown || !scaleXKnown || !scaleYKnown ||
+                         !f.motionScaleX || !f.motionScaleY || f.motion == f.colour || f.motion == f.depth ||
+                         motion.Width > UINT32_MAX || motionX > motion.Width - mw || motionY > motion.Height - mh ||
+                         (motion.Format != DXGI_FORMAT_R16G16_FLOAT && motion.Format != DXGI_FORMAT_R32G32_FLOAT &&
+                          motion.Format != DXGI_FORMAT_R16G16B16A16_FLOAT &&
+                          motion.Format != DXGI_FORMAT_R32G32B32A32_FLOAT))))
         {
             f.motion = nullptr;
             f.motionWidth = f.motionHeight = 0;
             f.motionScaleX = f.motionScaleY = 1.f;
             f.frameReuseEligible = false;
+        }
+        else if (shifted)
+        {
+            f.motionLeft = motionX;
+            f.motionTop = motionY;
+            if (f.depth)
+            {
+                // A shifted depth texture cannot be read by the independent post-process shaders.
+                UINT depthX = 0, depthY = 0;
+                params->Get(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X, &depthX);
+                params->Get(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y, &depthY);
+                if (depthX || depthY)
+                    f.depth = nullptr;
+            }
         }
     }
     const bool dynamicResolution =
@@ -1040,7 +1068,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         settlingFormat = gateFormat;
         settlingScale = requestedScale;
         settlingSince = now;
-        b->InvalidateHistory();
+        if (!continuity.reset)
+            b->InvalidateHistory();
     }
     if (now - settlingSince < 300)
     {
@@ -1060,7 +1089,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     {
         lastFrame = current;
         stableFrames = 0;
-        b->InvalidateHistory();
+        if (!continuity.reset)
+            b->InvalidateHistory();
         Message("AMD pre-SR: warming up after an upscaler/resource change");
         observeResult(Completion::Waiting, "resource-warmup");
         return true;
@@ -1084,7 +1114,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                     !reset && !continuity.reset;
     if (f.subrectOnly)
         b->InvalidateSubrect();
-    else if (changedSubrect)
+    else if (changedSubrect && !continuity.reset) // the continuity transition already invalidated this history
         b->InvalidateHistory();
     subrectWidth = f.width;
     subrectHeight = f.height;
@@ -1299,7 +1329,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         person->Idle();
     const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
     const float stabilizerThreshold = cfg.MochizukiStabilizerThreshold.value_or_default();
-    if (replacement && !afterUpscale && stabilizerStrength > 0 && !stabilizerFailed)
+    // The precompiled residual shader has no MV origin input. Keep its old bypass on shifted guides.
+    if (replacement && !afterUpscale && stabilizerStrength > 0 && !stabilizerFailed && !f.motionLeft && !f.motionTop)
     {
         // The history bridges the runtime's own restarts. A Run that returned early, a reset or a 250 ms gap drops it.
         const bool continuous = lastStabilizedSerial == runSerial - 1 && now - lastStabilizedTick < 250 && !f.reset;

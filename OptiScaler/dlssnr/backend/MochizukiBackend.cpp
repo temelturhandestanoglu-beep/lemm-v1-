@@ -45,6 +45,7 @@ struct MochizukiBackend::Api
     // MOCHIZUKI_NR_FEATURE_ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
     // needs no new session.
     bool anyQueue = false;
+    bool motionOrigin = false;
     bool reserve = false; // MOCHIZUKI_NR_FEATURE_RESERVE
     // The runtime's defaults, which every frame's controls start from, and what the session last took: SetControls
     // runs only when the controls change or the session is new. Render thread only.
@@ -183,8 +184,12 @@ std::atomic<MochizukiBackend*> g_recycleTarget { nullptr };
 
 } // namespace
 
-// mochizuki takes the FrameInfo sizes it knows, which end before the depth fields; mochizuki takes all of it.
-uint32_t MochizukiBackend::FrameInfoSize() const { return uint32_t(sizeof(MochizukiNrFrameInfo)); }
+// Legacy runtimes receive the previous complete frame size, ending just after depth_inverted.
+uint32_t MochizukiBackend::FrameInfoSize() const
+{
+    return api && api->motionOrigin ? uint32_t(sizeof(MochizukiNrFrameInfo))
+                                    : uint32_t(offsetof(MochizukiNrFrameInfo, motion_left));
+}
 
 void MochizukiBackend::SetStatus(const char* s)
 {
@@ -412,6 +417,7 @@ bool MochizukiBackend::EnsureRuntime()
             reinterpret_cast<PFN_MochizukiNrGetControlDefaults>(GetProcAddress(dll, "MochizukiNrGetControlDefaults"));
         const uint32_t features = api->getFeatures ? api->getFeatures() : 0u;
         api->anyQueue = (features & MOCHIZUKI_NR_FEATURE_ANY_QUEUE) != 0;
+        api->motionOrigin = (features & MOCHIZUKI_NR_FEATURE_MOTION_ORIGIN) != 0;
         api->reserve = (features & MOCHIZUKI_NR_FEATURE_RESERVE) != 0;
         // The runtime's own defaults under the fields the keys fill, so a field this host does not know stays at
         // what the runtime would use without it.
@@ -1042,7 +1048,9 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY;
     if (!frame.fastMotionAvailable)
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION;
-    if (frame.frameReuseEligible && api->getFeatures && (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))
+    const bool originSupported = (!frame.motionLeft && !frame.motionTop) || fi.struct_size >= sizeof(MochizukiNrFrameInfo);
+    if (originSupported && frame.frameReuseEligible && api->getFeatures &&
+        (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))
     {
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID;
         if (frame.terminalImage)
@@ -1058,7 +1066,7 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     }
     // mochizuki has a switch of its own. An INI without MochizukiTemporal keeps what MochizukiTemporal gave it before.
     const bool temporalOn = Config::Instance()->MochizukiTemporal.value_or_default();
-    const bool temporal = temporalOn && frame.motion;
+    const bool temporal = temporalOn && frame.motion && originSupported;
     // Unidirectional Frame Reuse can carry a split network across several frames. On the first frame of
     // a different active grid, keep the stage but have it finish the old work off-screen and run a fresh
     // anchor now. Clearing REUSE_GUIDES_VALID instead would destroy the stage and change its cadence.
@@ -1135,6 +1143,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.motion_state = static_cast<uint32_t>(motionState);
         fi.motion_width = frame.motionWidth;
         fi.motion_height = frame.motionHeight;
+        fi.motion_left = frame.motionLeft;
+        fi.motion_top = frame.motionTop;
         fi.motion_scale_x = frame.motionScaleX;
         fi.motion_scale_y = frame.motionScaleY;
         if (pair && !ownLists && !frame.afterUpscale && !frame.terminalImage && !frame.continuityCrop && frame.depth &&
@@ -1652,6 +1662,7 @@ bool MochizukiBackend::Shutdown()
         api->getControlDefaults = nullptr;
         api->setExposure = nullptr;
         api->anyQueue = false;
+        api->motionOrigin = false;
         api->controlsSentValid = false;
         if (api->exposureRing)
         {

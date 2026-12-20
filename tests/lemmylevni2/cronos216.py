@@ -104,6 +104,7 @@ struct Producers : std::vector<Producer> {
 struct Job {
     bool enqueued=true; UINT state=MZ_NR_JOB_RETIRED;
     ID3D12Resource *colour{}, *motion{}, *depth{};
+    UINT motionLeft=0,motionTop=0;
     UINT colourState=9, motionState=0,depthState=0, width=1234,height=710,motionWidth=0,motionHeight=0;
 };
 struct SharedBuffer {

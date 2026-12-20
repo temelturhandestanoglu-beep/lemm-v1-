@@ -67,7 +67,7 @@ enum { DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, DXG
 DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R32_TYPELESS, DXGI_FORMAT_R32G32_TYPELESS,
 DXGI_FORMAT_R32G32B32A32_TYPELESS, DXGI_FORMAT_R16_TYPELESS, DXGI_FORMAT_R16G16B16A16_TYPELESS,
 DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_UNORM,
-DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_TYPELESS, DXGI_FORMAT_R10G10B10A2_UNORM };
+DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_TYPELESS, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R16G16_FLOAT };
 enum { @PARAMS@, NPARAMS };
 enum { NVSDK_NGX_Result_Success=0, NVSDK_NGX_DLSS_Feature_Flags_IsHDR=1, NVSDK_NGX_DLSS_Feature_Flags_MVLowRes=2 };
 struct IUnknown {
@@ -107,6 +107,7 @@ DXGI_FORMAT ReadFormat(int f){return f;}
 struct Frame {
     ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr,*exposure=nullptr;
     UINT width=0,height=0,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
+    UINT motionLeft=0,motionTop=0;
     int exposureState=0;
     float preExposure=1,exposureScale=1,motionScaleX=1,motionScaleY=1;
     bool reset=false,frameReuseEligible=true,subrectOnly=false;
@@ -530,6 +531,10 @@ extra = r"""
 """
 if fixed:
     decision = cut(bridge, '    f.reset = reset != 0 || continuity.reset || changedSubrect;', '    subrectWidth = f.width;')
+    # Count the actual earlier continuity invalidation as well. Every simultaneous DRS + transition
+    # must invalidate exactly once, and the scene/recovery rules for all other combinations stay intact.
+    transition = cut(bridge, '    if (continuity.reset)\n    {', '        LOG_INFO("NR continuity:')
+    decision = transition + '    }\n' + decision
     cpp = cpp.replace('void hdr(){', r"""
 void resizePolicy(){
     struct Controller {
@@ -544,10 +549,13 @@ void resizePolicy(){
         const bool changedSubrect=mask&1, reset=mask&2, afterUpscale=mask&4, keyChanged=mask&8, resetNext=mask&16;
         unsigned subrectWidth=mask&32?0:1920,subrectHeight=mask&64?0:1080;
         struct {bool reset;} continuity{bool(mask&128)};
+        [[maybe_unused]] bool foveationJitter=true;
+        struct Stabilizer {void Invalidate(){}} stabilizerObject;
+        [[maybe_unused]] auto* stabilizer=&stabilizerObject;
         @DECISION@
         check(f.reset==(changedSubrect || reset || continuity.reset),"model reset");
         check(f.subrectOnly==(mask==1) && route.temporal==(mask==1),"DRS exposure policy");
-        check(route.full==(changedSubrect && mask!=1),"coincident scene, recovery or resource reset");
+        check(route.full==(continuity.reset || (changedSubrect && mask!=1)),"coincident scene, recovery or resource reset");
     }
 }
 void hdr(){
