@@ -43,7 +43,11 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Hangi dal, hangi test, hangi paket (güncel: 17 Aralık 2026)
+## 4b. 20 Aralık 2026 · Lemmylevni 2.2
+
+Geliştirme dalı `work/lemmylevni-2.2`. Sabit kaynak `kaynak/2.2` ve etiket `lemmylevni-2.2` aynı 8c747e7a8a5c932aa93c804cdf5f04defe63a5f1 kaydında. [Testler, sürüm kimlikleri ve devam notları](evidence/2.2/README.md) bu sürümü kapsıyor. 2.2 içinde AMD MFG derlemesi ayrı sınanır. Yükseltme karşılaştırmasının temeli 2.1.17’dir.
+
+### 17 Aralık 2026’daki işleyiş ve geçmiş denetimler
 - **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.15’in sabit kaynağı `kaynak/2.1.15`, commit `263491d175b034449427062ef6c476620940c03a`.
 - **Ana hat:** `.github/workflows/lemmylevni-2.yml`, `work/lemmylevni-mochizuki-only` ve `work/lemmylevni-2.1` dal adlarını tanır. Eski dalın kendi CI tanımı tarihsel bir kayıttır. İşleri:
   1. `testler`: birim ve kaynak testleri (`tests/lemmylevni2/run.py`), OpenNR 0.7.2 kare üretimi kilidi (`fg-korunan.txt`, `smooth_lock.py`)
