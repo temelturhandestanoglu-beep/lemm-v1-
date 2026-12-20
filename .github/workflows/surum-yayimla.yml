@@ -4,6 +4,9 @@ name: Lemmylevni surum yayimla (elle calistirilir)
 # Sadece basarili CI dosyalari ile kurulum ZIP'i uretilir. Modeller git'e veya CI artifact'lerine girmez.
 # Mevcut taslaklar, yayimlanmis surumler ve baska bir commit'teki etiketler degistirilmez.
 on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/surum-yayimla.yml']
   workflow_dispatch:
     inputs:
       onay:
@@ -18,12 +21,18 @@ concurrency:
   cancel-in-progress: false
 jobs:
   yayimla:
-    if: github.ref == 'refs/heads/ana' && github.event.inputs.onay == 'YAYIMLA'
+    if: >-
+      github.ref == 'refs/heads/ana' &&
+      ((github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA') ||
+      (github.event_name == 'push' && github.run_attempt == 1 &&
+      github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.actor == github.repository_owner &&
+      github.event.before == 'fe7f20a18a83f12954e2b194099b812cc8f3da3e' &&
+      github.event.head_commit.message == '2.1.17 | Onaylı tam kurulumu tek seferde doğrula ve yayımla'))
     runs-on: windows-2022
     timeout-minutes: 60
     env:
       PYTHONUTF8: '1'
-      COMMIT: 4b70075082a1e4716c539b0d56aac73edeeb8408
+      COMMIT: 51c9e0a75cec923a9ffc1da4ad832c0cd858244f
       DAL: work/lemmylevni-2.1.17
       ETIKET: lemmylevni-2.1.17
       BASLIK: Lemmylevni 2.1.17
@@ -51,6 +60,12 @@ jobs:
             --jq '[.workflow_runs[] | select(.event=="push")] | .[0].id // empty')
           if ! [[ "$run" =~ ^[0-9]+$ ]]; then echo "::error::$COMMIT icin basarili CI calismasi yok"; exit 1; fi
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="tam-paket" and .conclusion=="success")] | length')" = 1
+          test "$run" = "50635084233"
+          test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
+          src=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
+          if [ -n "$src" ] && [ "$src" != "$COMMIT" ]; then echo "::error::kaynak dalı farklı"; exit 1; fi
           echo "RUN=$run" >> "$GITHUB_ENV"
           echo "CI calismasi: $GITHUB_SERVER_URL/$R/actions/runs/$run"
           n=$(gh api "repos/$R/actions/runs/$run/artifacts?per_page=100" \
@@ -84,6 +99,8 @@ jobs:
           path: ${{ runner.temp }}/build
           github-token: ${{ github.token }}
           run-id: ${{ env.RUN }}
+      - shell: pwsh
+        run: '"LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV'
       - uses: actions/download-artifact@v4
         with:
           name: open-runtimes
@@ -131,6 +148,19 @@ jobs:
           cd "$RUNNER_TEMP/out"
           python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
           python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/onceki.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Son başarılı testin dosya listesi ve içerik özetiyle eşleştir
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          python -X utf8 - "$AD-Tam-Kurulum.zip" <<'PYTHON'
+          import hashlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              h = hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()
+              if len(z.namelist()) != 1605 or h != "13447e302a83cca1b73b35d8457fb244ec57df02d7d5764fec33c31db9a6ef51":
+                  raise SystemExit("Test edilen ve yayımlanacak içerikler farklı")
+              print("MATCHED_CI_CONTENTS=" + h)
+          PYTHON
       - name: Taslak olustur
         env:
           GH_TOKEN: ${{ github.token }}
@@ -138,6 +168,9 @@ jobs:
         run: |
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
+          test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
           out="$RUNNER_TEMP/out"
           sum=$(sha256sum < "$out/$AD-Tam-Kurulum.zip" | cut -d' ' -f1)
           { cat lemmylevni/OKU.md
@@ -176,6 +209,9 @@ jobs:
         run: |
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
+          test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
           gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -f make_latest=true > /dev/null
           info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.prerelease) \(.tag_name)"')
           test "$info" = "false false $ETIKET"
