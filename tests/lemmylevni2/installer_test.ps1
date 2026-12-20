@@ -292,6 +292,47 @@ $rc = RunInstaller @('-OyunKlasoru', $game64, '-KareUretimi', 'AmdMfg', '-Sessiz
 Check ($rc -eq 0 -and (Ini $ini64 'FrameGen' 'FGOutput') -ceq 'AmdMfg' -and
     (Ini $ini64 'DlssNr' 'PresentWithoutUpscaler') -eq 'false' -and (Ini $ini64 'DlssNr' 'RunBeforeSR') -eq 'true' -and
     (OtherSettings $ini64) -ceq $other) 'explicit AMD enables pre-SR routing but keeps NR off and preserves custom timing and multipliers'
+
+Write-Host 'G3. native x64 Direct3D 9 uses the full core, never the x86 bridge'
+$nativeArgs = @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Proxy', 'd3d9.dll', '-KareUretimi', 'AmdMfgLegacy', '-Sessiz')
+$nativeProxy = Join-Path $game64 'd3d9.dll'
+$nativeMark = Join-Path $game64 'amd-presr-install.txt'
+$nativeHash = Hash (Join-Path $Package 'OptiScaler.dll')
+$priorProfile = Hash $ini64
+[IO.File]::WriteAllText($nativeProxy, 'foreign d3d9 proxy')
+$foreignHash9 = Hash $nativeProxy
+$rc = RunInstaller $nativeArgs
+Check ($rc -ne 0 -and (Hash $nativeProxy) -eq $foreignHash9 -and (Hash $ini64) -eq $priorProfile -and
+    (Hash (Join-Path $game64 'winmm.dll')) -eq $nativeHash) 'x64 rejects a foreign d3d9.dll before touching the active install'
+[IO.File]::Delete($nativeProxy)
+$rc = RunInstaller $nativeArgs
+Check ($rc -eq 0 -and (Hash $nativeProxy) -eq $nativeHash -and (Hash $nativeProxy) -ne (Hash (Join-Path $Package 'x86\d3d9.dll')) -and
+    [IO.File]::ReadAllLines($nativeMark) -contains 'proxy=d3d9.dll' -and
+    -not (Test-Path (Join-Path $game64 'winmm.dll')) -and -not (Test-Path (Join-Path $game64 'OptiScaler64'))) 'x64 activates only d3d9.dll'
+$priorProxy = @(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*' |
+    ForEach-Object { Join-Path $_.FullName 'winmm.dll' } | Where-Object { [IO.File]::Exists($_) })
+Check ($priorProxy.Count -eq 1 -and (Hash $priorProxy[0]) -eq $nativeHash) 'x64 backup of previous proxy'
+Check ((Ini $ini64 'FrameGen' 'Enabled') -eq 'true' -and (Ini $ini64 'FrameGen' 'FGInput') -eq 'upscaler' -and
+    (Ini $ini64 'FrameGen' 'FGOutput') -ceq 'AmdMfg' -and (Ini $ini64 'DlssNr' 'PresentWithoutUpscaler') -eq 'true' -and
+    (OtherSettings $ini64) -ceq $other) 'x64 DX9 legacy profile preserves existing NR, XeFG and timing'
+$priorProfile = Hash $ini64
+$rc = RunInstaller @('-OyunKlasoru', $game64, '-Sessiz')
+Check ($rc -eq 0 -and (Hash $nativeProxy) -eq $nativeHash -and (Hash $ini64) -eq $priorProfile -and
+    -not (Test-Path (Join-Path $game64 'dxgi.dll'))) 'x64 DX9 remains selected when updating without a proxy argument'
+# Switching away must move the active DX9 proxy and put it back on failure.
+$blocked = Join-Path $game64 'OptiScaler\libxell.dll'
+$saved = Join-Path $root 'saved-libxell.dll'
+[IO.File]::Move($blocked, $saved)
+try {
+    [void][IO.Directory]::CreateDirectory($blocked)
+    $rc = RunInstaller @('-OyunKlasoru', $game64, '-Proxy', 'dxgi.dll', '-Sessiz')
+    Check ($rc -ne 0 -and (Hash $nativeProxy) -eq $nativeHash -and (Hash $ini64) -eq $priorProfile -and
+        [IO.File]::ReadAllLines($nativeMark) -contains 'proxy=d3d9.dll' -and
+        -not (Test-Path (Join-Path $game64 'dxgi.dll'))) 'x64 failed switch restores d3d9.dll and the profile'
+} finally {
+    if ([IO.Directory]::Exists($blocked)) { [IO.Directory]::Delete($blocked, $false) }
+    [IO.File]::Move($saved, $blocked)
+}
 $userWrapper = Join-Path $game64 'OptiScaler\AmdMfg\LemmyAmdMfg.dll'
 [IO.File]::WriteAllBytes($userWrapper, [byte[]](2..42))
 $userWrapperHash = Hash $userWrapper
@@ -309,6 +350,7 @@ $userLibrary = Join-Path $game64 'OptiScaler\libxell.dll'
 $userLibraryHash = Hash $userLibrary
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game64, '-Sessiz')
 Check ($rc -eq 0) 'x64 uninstaller exit 0'
+Check (-not (Test-Path -LiteralPath $nativeProxy) -and (Hash $priorProxy[0]) -eq $nativeHash) 'x64 removes d3d9.dll and preserves the previous proxy backup'
 Check ((Hash $otherUninstaller) -eq $otherHash) 'preexisting uninstaller untouched across install, update and removal'
 Check ((Hash $foreign) -eq $foreignHash) 'generic game uninstaller untouched'
 Check (@(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*').Count -gt 0) 'x64 backups retained'

@@ -3,7 +3,7 @@
 ## AMD MFG ve eski oyunlar
 
 - **Tek menü.** Oyun içinde **Insert → FG** bölümünden 2×, 3×, 4×, 5×, 6× veya dinamik DFG seçin. Ayrı Home menüsü ve onun kısayolları kaldırıldı. Sağlayıcıyı veya giriş türünü değiştirince ayarları kaydedin ve oyunu yeniden başlatın. AMD bağlıyken çarpan seçimi canlı uygulanır.
-- **Mevcut profil.** KUR.bat ile kurarken mevcut ayarı koruma seçeneği önceki profilinizi kullanır. XeFG çarpanı, gecikme ve VSync tercihleri korunur. Hızlı 2 Geçiş 2,00 ayarı ile iki Mochizuki modeli aynı kalır.
+- **Mevcut profil.** KUR.bat ile kurarken mevcut ayarı koruma seçeneği önceki profilinizi kullanır. XeFG çarpanı, gecikme ve VSync tercihleri korunur. AMD seçildiğinde eski ForceXeLL tercihi yalnız o oturum için geçersiz kalır. Hızlı 2 Geçiş 2,00 ayarı ile iki Mochizuki modeli aynı kalır.
 - **Gereksinimler.** AMD MFG için 64 bit Windows 11, uyumlu bir Radeon RX 9000 ve DX12 sunumu gerekir. 32 bit oyunlarda DX12 işini paketle gelen 64 bit yardımcı program üstlenir. Başka bir kare üreticisini aynı anda açmayın.
 - **Sınırlar.** Eski oyun desteği deneyseldir. Fiziksel RX 9070 XT üzerinde bu sürümle oyun, FPS, giriş gecikmesi ve görüntü kalitesi ölçülmedi. Optik akış, kamera hareketi ve arayüz için her zaman doğru sonuç vermez.
 
@@ -15,14 +15,14 @@
 | Kendi yükselticisi olan 64 bit DX12 oyunu | **AMD MFG** seçin. Oyun içi yükselticiyi açın. NR açıksa yükseltmeden önce çalışır. |
 | Yükselticisi olmayan DX12 veya DX11 oyunu | **AMD MFG, eski oyunlar** seçin. Hareket bilgisi son görüntüden hesaplanır. |
 | 32 bit D3D9, D3D10/11 ya da OpenGL oyunu | **AMD MFG, eski oyunlar** ile 64 bit yardımcı programı veya mevcut XeFG ayarınızı kullanın. |
-| 64 bit D3D9 | Uyumlu pencereli veya kenarlıksız sunumda **AMD MFG, eski oyunlar** denenebilir. Özel tam ekran ve FLIPEX bu yolu desteklemez. |
+| 64 bit D3D9 | Kurucuda **d3d9.dll** ve **AMD MFG, eski oyunlar** seçin. Oyun pencereli veya kenarlıksız çalışmalıdır. Özel tam ekran ve FLIPEX bu yolu desteklemez. |
 | Doğrudan 64 bit OpenGL veya Vulkan | Mevcut XeFG yolunu kullanın. AMD MFG bu sunumlara bağlanmaz. |
 
 Kare üretimi seçmek kapalı NR motorunu açmaz. Yalnızca hareket bilgisi için gereken işlem de yük oluşturur. İlk görüntü, sahne kesimi, eksik hareket bilgisi ve boyut değişiminde ara kareler geçici olarak durabilir. Eski oyunlarda derinlik çoğunlukla sabit bir düzlemdir. Özellikle saç, altyazı ve hızlı dönüşlerde iz kalabilir.
 
-**Ayarlar.** Seçilen mod ile son gönderilen kare grubu farklı olabilir. Ekranda görülen gerçek kare sayısını bu sayaçtan çıkarmayın. Dinamik DFG'nin elle seçilmiş hedefi VRR kapalıyken de kare hızını sınırlayabilir. Eski ayrı TargetBaseFps sınırı kaldırıldı. 4K ve yüksek çarpanlarda ek görüntü belleği gerekir. 60 Hz ekranda ilk deneme için 2× yeterlidir.
+**Ayarlar.** Seçilen mod ile son gönderilen kare grubu farklı olabilir. Ekranda görülen gerçek kare sayısını bu sayaçtan çıkarmayın. Dinamik DFG'nin elle seçilmiş hedefi VRR kapalıyken de kare hızını sınırlayabilir. Eski ayrı TargetBaseFps sınırı kaldırıldı. Hedef seçerken oyun ve OptiScaler içindeki mevcut FPS sınırlarını dikkate alın. 4K ve yüksek çarpanlarda ek görüntü belleği gerekir. 60 Hz ekranda ilk deneme için 2× yeterlidir.
 
-**Geri dönüş.** Eski oyun yolunda özel AMD sağlayıcısı başlangıç denetimini geçemezse önce XeFG denenir. Çalışan sunum zincirinde sağlayıcı değiştirilmez. AMD kurulumundan sonraki bir hatada yalnız oyunun kendi kareleri görünebilir. Sorun sürerse kurucuda XeFG seçin ve oyunu yeniden başlatın. Standart DX12 yükseltici modunda AMD kullanılamazsa standart FSR FG devreye girebilir. FG sayfasından ve OptiScaler.log dosyasından etkin çıkışı kontrol edin.
+**Geri dönüş.** Eski oyun yolunda özel AMD sağlayıcısı başlangıç denetimini geçemezse önce XeFG denenir. Eski INI dosyasında NrBackend=off veya none varsa AMD hareketi tek başına hesaplayabilir. XeFG’ye geri dönüşte ise hareket için NrBackend=mochizuki gerekir. NR işlemi kapalı kalabilir. Çalışan sunum zincirinde sağlayıcı değiştirilmez. AMD kurulumundan sonraki bir hatada yalnız oyunun kendi kareleri görünebilir. Sorun sürerse kurucuda XeFG seçin ve oyunu yeniden başlatın. Standart DX12 yükseltici modunda AMD kullanılamazsa standart FSR FG devreye girebilir. FG sayfasından ve OptiScaler.log dosyasından etkin çıkışı kontrol edin.
 
 **XeFG arayüz denetimleri.** HudlessProbe ve TranslucentHud varsayılan olarak kapalıdır. Bu iki Intel özelliği AMD modunda kullanılmaz.
 
@@ -38,7 +38,7 @@ Kare üretimi seçmek kapalı NR motorunu açmaz. Yalnızca hareket bilgisi içi
 2. **KUR.bat** dosyasını açın. İlk kurulumda ve önceki sürümün üzerine kurarken **1 · Kur / güncelle** seçeneğini kullanın.
 3. Oyunun kendi EXE dosyasının bulunduğu klasörü seçin. Birden fazla aday varsa oyunu başlatan dosyayı seçin. Kurucu 32 veya 64 bit olduğunu otomatik belirler.
 4. OpenFG ve OpenSR için kendi NVIDIA dosyalarınızı eklemek istemiyorsanız Enter ile atlayın. Mochizuki ve XeFG için bu dosyalar gerekmez.
-5. 32 bit oyunda kurucu gerekirse grafik API’sini sorar. 64 bit oyunda önerilen bağlantı dosyasını Enter ile seçebilirsiniz. Başka bir mod o dosyayı kullanıyorsa farklı bir ad seçin.
+5. 32 bit oyunda kurucu gerekirse grafik API’sini sorar. 64 bit D3D9 oyununda **d3d9.dll** seçin. Bu adla kayıtlı başka bir modun dosyasını değiştirmeyin. Diğer 64 bit oyunlarda önerilen bağlantı dosyasını Enter ile seçebilirsiniz.
 
 **64 bit güncellemede** değişmemiş dosyalar SHA-256 ile tanınır. Aynı dosyaların tekrar yedeği alınmaz. Daha önce oluşturulmuş yedekler korunur. 64 bit kaldırma sırasında yeni kurucunun eklediği model ve bağımlılıkların içeriği doğrulanır. Sonradan değiştirilmiş dosyalar ile eski kayıtlarda kimin kurduğu belirsiz modeller ve bağımlılıklar korunur.
 

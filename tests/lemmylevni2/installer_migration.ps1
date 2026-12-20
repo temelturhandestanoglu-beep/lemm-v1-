@@ -53,6 +53,24 @@ try {
     Put 'input/OptiScaler/Daniel010/neuralhub_host.dll' 'stale'
     Put 'input/OptiScaler/LmxxfNrRuntime.dll' 'stale'
     Put 'input/OptiScaler.ini' "[DlssNr]`nEnabled=auto`nNrBackend=mochizuki`nPresentWithoutUpscaler=auto"
+    # Native DX9 uses the x64 core renamed d3d9.dll. A pre-existing foreign
+    # proxy is not ours to replace, even when explicitly requested by name.
+    $setup = Join-Path $root 'tools/install-amd-presr.ps1'
+    $native = Join-Path $temp 'native'
+    $d3d9 = Join-Path $native 'd3d9.dll'
+    Put 'native/d3d9.dll' 'unrelated proxy'
+    $opts = @('-Root', $inputDir, '-GameDir', $native, '-Proxy', 'd3d9.dll', '-NonInteractive', '-NoPause')
+    $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $setup @opts 2>&1
+    if ($LASTEXITCODE -eq 0 -or [IO.File]::ReadAllText($d3d9) -ne 'unrelated proxy' -or
+        @(Get-ChildItem -LiteralPath $native).Count -ne 1) { throw 'Foreign x64 d3d9.dll overwritten' }
+    [IO.File]::Delete($d3d9)
+    $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $setup @opts
+    if ($LASTEXITCODE -ne 0 -or [IO.File]::ReadAllText($d3d9) -ne 'core' -or
+        [IO.File]::Exists((Join-Path $native 'dxgi.dll')) -or
+        [IO.File]::ReadAllLines((Join-Path $native 'amd-presr-install.txt')) -notcontains 'proxy=d3d9.dll') {
+        throw "Native DX9 activation failed: $output"
+    }
+    Write-Host 'PASS x64 d3d9.dll preflight, install and marker'
     $i = 0
     foreach ($old in @('fresh','daniel','daniel010','lmxxf','NeuralHub010','auto','off','None ; disabled','mochizuki')) {
         $i++
@@ -69,7 +87,6 @@ try {
         IniYaz $testIni 'DlssNr' ([ordered]@{NrBackend=$engine})
         if ((IniOku $testIni 'DlssNr' 'NrBackend') -ne $expected -or (IniOku $testIni 'DlssNr' 'Enabled') -ne 'false' -or
             (IniOku $testIni 'XeFG' 'InterpolationCount') -ne '3') { throw "x86 settings failed for $old" }
-        $setup = Join-Path $root 'tools/install-amd-presr.ps1'
         $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $setup -Root $inputDir -GameDir $game -NonInteractive -NoPause
         if ($LASTEXITCODE -ne 0) { throw ($output -join "`n") }
         foreach ($rel in @('OptiScaler/Daniel010/neuralhub_host.dll','OptiScaler/LmxxfNrRuntime.dll')) {

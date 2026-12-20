@@ -18,7 +18,7 @@ param(
     [switch]$Sessiz,
     [ValidateSet('Kur', 'Onar', 'Kaldir')]
     [string]$Islem,
-    [ValidateSet('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll')]
+    [ValidateSet('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll','d3d9.dll')]
     [string]$Proxy,
     [ValidateSet('', 'AmdMfg', 'AmdMfgLegacy', 'XeFG')]
     [string]$KareUretimi = ''
@@ -436,7 +436,7 @@ if ($makine -eq 0x8664) {
     $oncekiMotor = IniOku $ini 'DlssNr' 'NrBackend'
     $secim = MotorSec $oncekiMotor
     if (-not $Proxy) {
-        $adlar = @('dxgi.dll', 'winmm.dll', 'd3d12.dll', 'winhttp.dll', 'wininet.dll', 'dbghelp.dll')
+        $adlar = @('dxgi.dll', 'winmm.dll', 'd3d12.dll', 'winhttp.dll', 'wininet.dll', 'dbghelp.dll', 'd3d9.dll')
         $varsayilan = 1
         $kayit64 = Join-Path $oyun 'amd-presr-install.txt'
         if (Test-Path -LiteralPath $kayit64 -PathType Leaf) {
@@ -448,7 +448,7 @@ if ($makine -eq 0x8664) {
                 }
             }
         }
-        $n = Sec '64 bit bağlantı dosyası (Enter ile önerileni kullanın)' $adlar $varsayilan
+        $n = Sec '64 bit bağlantı dosyası (Direct3D 9 için d3d9.dll, Enter ile önerilen seçim)' $adlar $varsayilan
         $Proxy = $adlar[$n - 1]
     }
     Yaz "Kuruluyor  $Proxy" 'Cyan'

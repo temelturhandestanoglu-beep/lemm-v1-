@@ -4,7 +4,7 @@ param(
     # Empty = open a folder picker (double-click KUR.bat).
     [string]$GameDir = '',
     # dinput8 is NOT a valid proxy for this OptiScaler build (no DirectInput8Create export).
-    [ValidateSet('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll')]
+    [ValidateSet('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll','d3d9.dll')]
     [string]$Proxy = 'dxgi.dll',
     [string]$Root,
     [switch]$NonInteractive,
@@ -244,7 +244,8 @@ if (-not $NonInteractive -and -not $PSBoundParameters.ContainsKey('Proxy')) {
         'd3d12.dll',
         'winhttp.dll',
         'wininet.dll',
-        'dbghelp.dll'
+        'dbghelp.dll',
+        'd3d9.dll (native 64-bit Direct3D 9 games)'
     )
     $pi = Ask-Choice 'Which proxy DLL should OptiScaler install as?' $proxyOptions
     $Proxy = ($proxyOptions[$pi - 1] -split '\s+')[0]
@@ -362,7 +363,7 @@ if ($existingIni) {
 
 $proxies = @(
     'dxgi.dll','winmm.dll','d3d12.dll','version.dll',
-    'winhttp.dll','wininet.dll','dbghelp.dll','dinput8.dll'
+    'winhttp.dll','wininet.dll','dbghelp.dll','dinput8.dll','d3d9.dll'
 )
 $found = @()
 foreach ($name in $proxies) {

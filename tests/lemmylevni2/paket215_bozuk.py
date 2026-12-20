@@ -131,6 +131,10 @@ def main(old, new, old_ver, new_ver):
                 cases.append(('old uninstaller', restore(uninstall), f'installer script differs from reviewed source: {uninstall}'))
             else:
                 cases.append(('old installer', restore('kurulum/Kur.ps1'), kur_error))
+                worker = 'kurulum/install-amd-presr.ps1'
+                cases.append(('old worker without native DX9', restore(worker),
+                              f'installer script differs from reviewed source: {worker}',
+                              f'{version} file differs from CI build: {worker}'))
             for path in ('kurulum/Kur.ps1', uninstall, 'OptiScaler.dll', 'MochizukiNrRuntime.dll', 'x86/dxgi.dll'):
                 cases.append((f'modified {path}', flip(path), f'{version} file differs from CI build: {path}'))
             core = 'OptiScaler/AmdMfg/LemmyFsr402.dll'

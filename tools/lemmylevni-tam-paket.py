@@ -70,7 +70,10 @@ INSTALLER22 = {
     'kurulum/uninstall-amd-presr.ps1': '4b47fee9c5dccb7a18a87767f856816491b995b96ede77a6134b59d7c90c4ca0',
 }
 NOTICE_SHA22 = '47421ae0c0a5f36dce754a89be1760e2b74aa04ac7996234397d117bcc7a1de1'
-INSTALLER221 = {'kurulum/Kur.ps1': ROOT / 'lemmylevni/Kur.ps1'}
+INSTALLER221 = {
+    'kurulum/Kur.ps1': ROOT / 'lemmylevni/Kur.ps1',
+    'kurulum/install-amd-presr.ps1': ROOT / 'tools/install-amd-presr.ps1',
+}
 CONTROL_API221 = ('LemmyAmdGet221', 'LemmyAmdSet221')
 WRAPPER22 = 'OptiScaler/AmdMfg/LemmyAmdMfg.dll'
 CORE22 = 'OptiScaler/AmdMfg/LemmyFsr402.dll'
