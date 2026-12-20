@@ -1,5 +1,15 @@
 # Lemmylevni depo envanteri
 
+## 21 Aralık 2026 · 2.2.2
+
+[Lemmylevni-2.2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2.2/Lemmylevni-2.2.2-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2.2) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.2)
+
+`lemmylevni-2.2.2` etiketi ve `kaynak/2.2.2` dalı [cd78fe0f451144da61d0c6a0559ebc48819ad0e5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/cd78fe0f451144da61d0c6a0559ebc48819ad0e5) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2.2`.
+
+[Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50683992581) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50688632331) · [Son denetimler](evidence/2.2.2/README.md)
+
+Paket 438.426.460 bayt. SHA-256 `d7c4da1f0bf88a97823becec6091086261553f017cd62739ed16178c7f31d2b2`
+
 ## 20 Aralık 2026 · 2.2.1
 
 [Lemmylevni-2.2.1-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2.1/Lemmylevni-2.2.1-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2.1) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.1)
