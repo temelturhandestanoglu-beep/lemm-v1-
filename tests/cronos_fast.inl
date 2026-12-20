@@ -41,6 +41,38 @@ int cronos(Gpu& gpu, Surrogate& net, const char* shaders)
         }
     }
     require(clean,"Moving panel left a trail on the uncovered wall");
+    mode.trail=false;
+    mode.reversing=true;
+    for (int kind : {2,3})
+    {
+        mode.strength=float(kind);
+        const auto clip=run(gpu,net,shaders,mode);
+        for (int scene=0;scene<int(std::size(scenes));++scene)
+        {
+            unsigned sum=0, peak=0, over1=0, samples=0;
+            for (int t=1;t<int(Length);++t)
+            {
+                const unsigned i=scene*Length+t;
+                if (resetFrame(i)) continue;
+                for (int y=16;y<57;++y)
+                    for (int x=0;x<int(W);++x)
+                    {
+                        // Avoid the filter footprint of the current silhouette.
+                        if (!reversingPanel(scene,t-1,x,y) || reversingPanel(scene,t,x,y) ||
+                            reversingPanel(scene,t,x-2,y) || reversingPanel(scene,t,x+2,y)) continue;
+                        for (unsigned c=0;c<3;++c)
+                        {
+                            const int ref=clip[i][3*(W*y+126)+c];
+                            unsigned err=std::abs(int(clip[i][3*(W*y+x)+c])-ref);
+                            sum+=err; peak=std::max(peak,err); over1+=err>1; ++samples;
+                        }
+                    }
+            }
+            std::printf("TURN Fast=%d scene=%d sum=%u peak=%u over1=%u samples=%u\n",
+                        kind,scene,sum,peak,over1,samples);
+            require(samples && peak<=2 && over1*100<=samples,"A reversing silhouette left a trail");
+        }
+    }
     std::puts("PASS Cronos reveal and stop, two and three real passes, Fast 1.00/2.00/3.00");
     return 0;
 }

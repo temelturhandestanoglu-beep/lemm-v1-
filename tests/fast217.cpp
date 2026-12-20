@@ -138,6 +138,7 @@ struct Mode
     bool lines = false;
     bool trail = false;
     float strength = 2.f;
+    bool reversing = false;
 
     bool hasDepth(unsigned i) const
     {
@@ -160,6 +161,18 @@ bool object(int scene,int t,int x,int y)
 bool resetFrame(unsigned i)
 {
     return i%Length==0 || (i/Length==5 && i%Length==Length/2);
+}
+
+int panelEdge(int scene, int t)
+{
+    constexpr int speeds[]={3,5,7,9,13,19};
+    const int speed=speeds[scene], half=79/speed, phase=t%(2*half);
+    return 8+speed*std::min(phase,2*half-phase);
+}
+bool reversingPanel(int scene, int t, int x, int y)
+{
+    const int start=panelEdge(scene,t);
+    return x>=start && x<start+26 && y>=8 && y<65;
 }
 
 void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i, const Mode& mode)
@@ -189,7 +202,16 @@ void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i, const Mode& mo
                 const uint8_t g=y<4 ? uint8_t(y) : x==24+t || y==24+t ? 232 : 79;
                 rgb={g,g,g,255};
             }
-            if (mode.trail)
+            if (mode.reversing)
+            {
+                const bool cover=reversingPanel(s,t,x,y);
+                rgb={65,87,119,255};
+                if (cover) rgb={uint8_t(162+4*s),uint8_t(38+7*s),uint8_t(176-2*s),255};
+                // Two clips deliberately omit the object's vector.
+                const bool moving=cover && t>0 && s!=1 && s!=4;
+                v[0]=_Float16(moving ? panelEdge(s,t-1)-panelEdge(s,t) : 0);
+            }
+            else if (mode.trail)
             {
                 // A matte wall behind moving panels. A newly visible wall texel
                 // has zero velocity even while the panel in front moves quickly.

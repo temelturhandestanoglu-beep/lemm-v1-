@@ -550,7 +550,7 @@ void body(uvec2 px) {
         // neighbours' (the room around a hole, not what was in front of it); then the slot's input as in mode 0
         const float trust = imageLoad(Trust, ip).r;
         if (trust >= 1.0) return;   // (all used: mode 0's input and increments stand)
-        // Check one workgroup away on each axis for a matching surface
+        // Check three workgroups away on each axis for a matching surface
         // beyond the moving edge. No match keeps the original pyramid fill.
         // These lanes returned above and cannot be writing the donor slots.
         ivec2 donor = ip;
@@ -558,10 +558,13 @@ void body(uvec2 px) {
         if ((pc.flags & kCronosPair) != 0u) {
             vec3 centre = imageLoad(Proxy, ip).rgb;
             for (int k=0; k<4; ++k) {
-                int d = (k & 1) == 0 ? -16 : 16;
+                int d = (k & 1) == 0 ? -48 : 48;
                 ivec2 c = clamp(ip + (k < 2 ? ivec2(d,0) : ivec2(0,d)), ivec2(0), ivec2(pc.size)-1);
                 if (!(imageLoad(Trust,c).r >= 1.0)) continue;
-                vec3 err = abs(imageLoad(Proxy,c).rgb - centre);
+                // A similarly coloured pixel beyond the other side of a
+                // silhouette may still carry its edge. Verify the mid-point.
+                vec3 err = max(abs(imageLoad(Proxy,c).rgb - centre),
+                               abs(imageLoad(Proxy,(c+ip)/2).rgb - centre));
                 float diff = max(err.r,max(err.g,err.b));
                 if (diff < best) { best=diff; donor=c; }
             }

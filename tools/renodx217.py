@@ -10,7 +10,7 @@ import zipfile
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
     # Both Cronos IL variants and the unchanged st_apply include pair_boost.
-    'renodx-fast/il.comp': 'b30a3062a88e7fe298df03d4e4efa4e5c00cc3772ca52af4bebffd34880def93',
+    'renodx-fast/il.comp': '20b32292ae71008d03f75ea540831a24cd5bbcad9932445d51cb4692322cf8c8',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '121fe0e412b48f6dc3ec5b034e7d7c45452f8119578bcdc67856b07cbba01f24',
     'renodx-fast/st_math.glsl': '89ca6b890a068984188de8fdf6f42c9ab35d07f711b272f6286d5193c942c146',

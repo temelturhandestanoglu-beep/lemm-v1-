@@ -38,16 +38,16 @@ added = {
 # Keep the original shader tree lock, including on a depth-one checkout.
 cronos = {
     'third_party/mochizuki/windows/shaders/renodx-fast/il.comp': (
-        'c2cc0ce49adaa8fb4c81e2594998f33253231bbd', '4416c543f5c161d8eb098921e333a5fb80bd371b', (
+        'c2cc0ce49adaa8fb4c81e2594998f33253231bbd', '005dca47ad783feda3b85a6cb2140ce207a460c5', (
             (291, 293, b''),
             (315, 322, b''),
             (391, 395, b''),
-            (552, 568, b''),
-            (578, 580, b'            const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);\n'),
-            (656, 664, b''),
-            (776, 777, b'        float repair = 0.0;\n'),
-            (786, 796, b''),
-            (812, 813, b'        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);\n'),
+            (552, 571, b''),
+            (581, 583, b'            const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);\n'),
+            (659, 667, b''),
+            (779, 780, b'        float repair = 0.0;\n'),
+            (789, 799, b''),
+            (815, 816, b'        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);\n'),
         )),
     'third_party/mochizuki/windows/src/core/nr_renodx.cpp': (
         '1bc06fe58cd27b1e33898b0048a5de2188dd6541', 'e66e2c6c62ada982323a6c47c56a46b96aafafd6', (
