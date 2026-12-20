@@ -1,16 +1,55 @@
-name: Lemmylevni 2.1 - source checks and release build
+name: Lemmylevni 2.2 - source checks and release build
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.2']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   # Scope the build queue to this release. Artifacts and comparisons are isolated by run ID.
-  group: ${{ github.workflow }}-${{ github.ref }}-2.1.17
+  group: ${{ github.workflow }}-${{ github.ref }}-2.2
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
+  amd-mfg:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build isolated AMD MFG from last reviewed MIT source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $d = "$env:RUNNER_TEMP/amd22"
+          git -c core.autocrlf=false clone --branch v1.5.5.1 --depth 1 --single-branch https://github.com/versodv/noexcuse-fg.git $d
+          if ($LASTEXITCODE) { throw 'MIT checkout' }
+          python -X utf8 -B tools/amd-mfg/prepare.py $d
+          if ($LASTEXITCODE) { throw 'MIT pin or adaptation' }
+          $bin = @('C:\mingw64\bin','C:\msys64\mingw64\bin','C:\msys64\ucrt64\bin') | Where-Object { (Test-Path "$_\g++.exe") -and (Test-Path "$_\windres.exe") } | Select-Object -First 1
+          if (!$bin) { throw 'No MinGW x64' }
+          & "$d/scripts/build.ps1" -MingwBin $bin
+          if ($LASTEXITCODE) { throw 'AMD build' }
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/amd-runtime" | Out-Null
+          Copy-Item "$d/dist/amd_fidelityfx_framegeneration_dx12.dll" "$env:RUNNER_TEMP/amd-runtime/LemmyAmdMfg.dll"
+          Copy-Item "$d/LICENSE" "$env:RUNNER_TEMP/amd-runtime/AMD-MFG-MIT.txt"
+      - name: AMD provider ABI and isolated signed FSR core
+        shell: pwsh
+        run: |
+          $core = "$env:RUNNER_TEMP/amd-runtime/LemmyFsr402.dll"
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_dx12.dll' -OutFile $core
+          python -X utf8 -B tools/amd-mfg/check_windows.py "$env:RUNNER_TEMP/amd-runtime"
+          if ($LASTEXITCODE) { throw 'AMD provider failed Windows self-test' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amd-mfg-22
+          path: |
+            ${{ runner.temp }}/amd-runtime/LemmyAmdMfg.dll
+            ${{ runner.temp }}/amd-runtime/AMD-MFG-MIT.txt
+          if-no-files-found: error
+          retention-days: 30
+
   # The final installer requires both continuity checks and the complete Windows build.
   test217:
     runs-on: ubuntu-24.04
