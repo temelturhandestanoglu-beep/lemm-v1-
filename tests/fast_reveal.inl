@@ -1,8 +1,8 @@
 // Compare a revealed wall against the same wall in the same frame. No model
 // history or synthetic afterimage is supplied. A difference comes from Fast.
-int cronos(Gpu& gpu, Surrogate& net, const char* shaders)
+int fastReveal(Gpu& gpu, Surrogate& net, const char* shaders)
 {
-    Mode mode{"cronos",0,2,true,false,false,false};
+    Mode mode{"reveal",0,2,true,false,false,false};
     mode.trail=true;
     bool clean=true;
     mode.gainOnly=true; // the pre-SR path, without a supplied depth texture.
@@ -10,7 +10,7 @@ int cronos(Gpu& gpu, Surrogate& net, const char* shaders)
     for (int kind : {-2,-3,1,2,3})
     {
         mode.method=std::min(kind,0);
-        mode.name=kind<0 ? "cronos-legacy" : "cronos-fast";
+        mode.name=kind<0 ? "reveal-legacy" : "reveal-fast";
         mode.strength=kind>0 ? float(kind) : 2.f;
         auto clip=run(gpu,net,shaders,mode);
         if (kind==2) neutral=clip;
@@ -73,6 +73,6 @@ int cronos(Gpu& gpu, Surrogate& net, const char* shaders)
             require(samples && peak<=2 && over1*100<=samples,"A reversing silhouette left a trail");
         }
     }
-    std::puts("PASS Cronos reveal and stop, two and three real passes, Fast 1.00/2.00/3.00");
+    std::puts("PASS reveal, stop and reversal, two and three real passes, Fast 1.00/2.00/3.00");
     return 0;
 }

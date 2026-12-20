@@ -116,7 +116,6 @@ int main(int argc, char**) {
     auto s=cfg.settings;
     s.passes_mode=1; s.fast_method=0; s.fast_interleaved_passes=s.fast_interleaved_preset=2;
     StageFrame sf;
-    const bool cronos = argc==2;
     sf.after_upscale=argc==1;
     sf.colour.image=fresh<VkImage>(); sf.colour.width=cfg.width; sf.colour.height=cfg.height;
     sf.colour.usage=VK_IMAGE_USAGE_SAMPLED_BIT; sf.colour.format=cfg.frame_format; sf.output=sf.colour;
@@ -157,7 +156,21 @@ int main(int argc, char**) {
             sf.fast_motion_available=mv;
             st.set(s);
             unsigned calls=0;
-            st.record(fresh<VkCommandBuffer>(),sf,[&](auto,auto&,auto&,auto){++calls;});
+            st.record(fresh<VkCommandBuffer>(),sf,[&](auto,auto&,auto&,bool reset){
+                if (!mv && sf.motion.image) assert(reset);
+                const auto n=st.network_motion();
+                if (mv && !reset && (flags[0]&2u)) {
+                    assert(n.history.image && n.history.width==cfg.width && n.history.height==cfg.height);
+                    assert(n.use==(sf.depth_gain_only || !bound));
+                    if (n.use) {
+                        assert(n.motion.image && n.motion.width==1 && n.motion.height==1);
+                        assert(n.motion.usage & VK_IMAGE_USAGE_SAMPLED_BIT);
+                        assert(n.motion.format==VK_FORMAT_R16G16B16A16_SFLOAT);
+                        assert(n.motion.image!=sf.motion.image && n.motion.image!=n.history.image);
+                    }
+                } else if (reset || !mv) assert(!n.use && !n.history.image);
+                ++calls;
+            });
             const auto f=st.facts();
             assert(f.il_depth_bound==bound && f.il_depth_used==used && f.interleaved==mv);
             assert(st.depth_path()==(used ? 2u : bound ? 1u : 0u));
@@ -170,7 +183,7 @@ int main(int argc, char**) {
                 assert(bool(flags[0]&512u)==used && bool(flags[6]&131072u)==used);
             }
             for (unsigned step : {0u,1u,4u,6u})
-                assert(bool(flags[step] & 4096u)==(cronos && mv && calls==1));
+                assert(bool(flags[step] & 4096u)==(mv && calls==1 && (sf.depth_gain_only || !bound)));
             return calls;
         };
         sf.depth_gain_only=true;
@@ -205,7 +218,7 @@ int main(int argc, char**) {
         for (float invalid : {std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN(),
                               std::numeric_limits<float>::max()}) {
             sf.motion_scale_x=invalid; sf.fast_motion_available=true;
-            st.record(fresh<VkCommandBuffer>(),sf,[](auto,auto&,auto&,auto){});
+            st.record(fresh<VkCommandBuffer>(),sf,[](auto,auto&,auto&,bool reset){assert(reset);});
             assert(st.pass_path()==3 && st.depth_path()==0);
             sf.motion_scale_x=1.f;
             assert(draw(true,true,false)==2);
@@ -262,11 +275,9 @@ with tempfile.TemporaryDirectory() as tmp:
     for settings in ({}, {'NR_IL_HIST':'0'}, {'NR_IL_VPREV':'1'}, {'NR_IL_VPREV':'2'}):
         subprocess.run(['./test'], cwd=work, check=True, env={**env, **settings})
 
-    # Same code under exact, case-folded and near-match executable names.
-    for name, match in [('Cronos-Win64-Shipping.exe', True), ('CRONOS-win64-SHIPPING.EXE', True),
-                        ('Other-Cronos-Win64-Shipping.exe', False), ('Cronos-Win64-Shipping.exe.bak', False)]:
+    # The two-slot repair depends on guide validity, never on the executable name.
+    for name in ('Cronos-Win64-Shipping.exe', 'game.exe', 'legacy-host'):
         os.link(work / 'test', work / name)
-        args = ['match'] if match else ['other', 'pre-sr']
-        subprocess.run(['./' + name, *args], cwd=work, check=True, env=env)
-        subprocess.run(['./' + name], cwd=work, check=True, env=env)
-    print('PASS Cronos executable match, pre-SR only, reset and missing-vector isolation')
+        for args in (['pre-sr'], []):
+            subprocess.run(['./' + name, *args], cwd=work, check=True, env=env)
+    print('PASS Fast surface rejection with and without upscale, reset and missing-vector isolation')

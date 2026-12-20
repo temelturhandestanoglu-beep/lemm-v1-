@@ -9,9 +9,6 @@
 // (ProcessInline: the stack loop, RunLookStage, the write-back). codec_gain.hpp is
 // included as it is. The shaders are RenoDX's, compiled for Vulkan as RenoDX compiles them.
 #include "nr_path_u8.hpp"
-#ifdef _WIN32
-#include "nr_path_win.hpp"
-#endif
 #include "nr_renodx.hpp"
 #include "nr_renodx_cache217.hpp"
 #include "nrvk.hpp"   // nrvk::blit
@@ -40,24 +37,6 @@ namespace nr::renodx {
 namespace {
 
 namespace codec = ::renodx::dlss5::codec;
-
-// Restrict the pre-SR repair to the confirmed executable. Resolve once,
-// outside shader work. Native Linux replay uses the same basename check.
-bool cronos_process() {
-#ifdef _WIN32
-    const std::string path = nr::u8::module_file(nullptr);
-#elif defined(__linux__)
-    std::error_code ec;
-    const auto path = std::filesystem::read_symlink("/proc/self/exe", ec).string();
-#else
-    const std::string path;
-#endif
-    const auto name = std::string_view(path).substr(path.find_last_of("/\\") + 1);
-    constexpr std::string_view target = "cronos-win64-shipping.exe";
-    return name.size() == target.size() && std::equal(name.begin(), name.end(), target.begin(), [](char a, char b) {
-        return (a >= 'A' && a <= 'Z' ? a + ('a' - 'A') : a) == b;
-    });
-}
 
 void check(VkResult r, const char* what) {
     if (r != VK_SUCCESS) throw std::runtime_error(std::string("RenoDX stage: ") + what + " " + std::to_string(r));
@@ -2594,9 +2573,11 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             static const bool il_dfill = il_switch("NR_IL_DFILL");
             // NR_IL_DEBUG (research): 1 the moved increments not used shown red, 2 each test in its colour, 3 the game's depth
             static const uint32_t il_debug = [] { const char* e = std::getenv("NR_IL_DEBUG"); return e && e[0] ? uint32_t(std::atoi(e)) : 0u; }();
-            static const bool cronos = cronos_process();
-            const bool repair_pair = cronos && !fr.after_upscale && stable && il_n == 2u && il_ag && il_fill && il_box;
-            constexpr uint32_t kCronosPair = 4096u; // il.comp, unused by the other preset
+            // Retain full depth reprojection where available. The optional boost
+            // guide never supplies scene depth and must not change slot history.
+            const bool repair_pair = !scene_depth && stable && il_n == 2u && il_ag && il_fill && il_box &&
+                                     il_debug != 2u && m.il_tdbg.w == 1 && m.il_tdbg.h == 1;
+            constexpr uint32_t kRepairPair = 4096u; // il.comp, unused by the other preset
             // the network's input: this frame's Base image, where steps 0 / 4 put the slot's input (the proxy kept)
             const auto il_input = [&] {
                 ColourFrame in = p;
@@ -2617,7 +2598,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 // NR_IL_VTRUST=1 (research): not used where the place they come from shows something moving differently now
                 static const bool il_vtrust = il_switch("NR_IL_VTRUST");
                 // NR_IL_FILL=1 (research): increments not used are replaced by their usable neighbours' (a pyramid)
-                ip.flags = (move ? 1u : 0u) | (mode == 0u && move && il_fresh_history ? 2u : 0u) | (move && il_trust ? 4u : 0u) |
+                const bool write_history = il_fresh_history && move && (mode == 0u || (repair_pair && mode == 4u));
+                ip.flags = (move ? 1u : 0u) | (write_history ? 2u : 0u) | (move && il_trust ? 4u : 0u) |
                            268435456u |
                            (stable && (mode == 6u || mode == 1u) && m.il_lf_valid ? 16u : 0u) |
                            // Step 5 stores the current guide. Only a matched pair can affect step 6 or display gain.
@@ -2630,7 +2612,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (scene_depth && move && (il_depth_mode == 1u || il_depth_mode == 3u) ? 256u : 0u) |
                            (compare && move ? 512u : 0u) | (fr.depth_inverted ? 1024u : 0u) |
                            (il_graded ? 2048u : 0u) |
-                           (repair_pair && il_moved && (mode == 0u || mode == 1u || mode == 4u || mode == 6u) ? kCronosPair : 0u) |
+                           (repair_pair && il_moved && (mode == 0u || mode == 1u || mode == 4u || mode == 6u) ? kRepairPair : 0u) |
                            (mode == 1u && il_moved && (il_trust || il_vtrust || il_box || compare) ? 65536u : 0u) |
                            (mode == 1u && il_moved && il_debug ? 262144u : 0u) | ((mode == 1u && il_moved) || (mode == 0u && move) ? (il_debug == 2u ? 2097152u : 0u) : 0u) |
                            (mode == 1u && il_moved && il_debug == 3u ? 4194304u : 0u) | (move && il_vlin ? 524288u : 0u) |
@@ -2715,6 +2697,17 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 ColourFrame hist = comp;
                 hist.image = m.il_hist.handle; hist.format = VK_FORMAT_R16G16B16A16_SFLOAT;
                 m.network_motion = il_fresh_history ? Stage::NetworkMotion{false, {}, hist, il_graded} : Stage::NetworkMotion{true, comp, {}, il_graded};
+                // The repaired history is in current-frame coordinates. The existing
+                // 1x1 diagnostic binding is initialized to zero by step 0, so
+                // sampling it at any UV avoids a second motion displacement.
+                if (il_fresh_history && repair_pair) {
+                    auto& motion = m.network_motion.motion;
+                    m.network_motion.use = true;
+                    motion.image = m.il_tdbg.handle;
+                    motion.format = VK_FORMAT_R16G16B16A16_SFLOAT;
+                    motion.width = motion.height = 1;
+                    motion.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
+                }
                 invoke_network(slot, il_input(), n, false);
                 m.mark(cmd, "network-il");   // (NR_RENODX_PROF: the network apart from the slots' steps around it)
                 m.network_motion = {};
@@ -2727,7 +2720,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             m.facts.il_depth_used = il_moved && paired && (gain_only || stable || compare);
             m.il_ring_cur = (m.il_ring_cur + 1u) % 3u;
         } else {
-            invoke_network(k, p, n, reset);
+            // A bound placeholder can still select the temporal model path.
+            // Its zero/invalid vectors are not evidence of a static surface.
+            invoke_network(k, p, n, reset || (spatial_pair && fr.motion.image));
         }
         m.mark(cmd, "network");
         ++ran;

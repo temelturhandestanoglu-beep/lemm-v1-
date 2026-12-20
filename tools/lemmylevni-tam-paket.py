@@ -11,7 +11,7 @@ uploads the draft.
 
 compare fails when:
 - a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer except for
-  the three reviewed shaders during 2.1.16 -> 2.1.17 and the two Interleaved variants for the Cronos candidate.
+  the three reviewed shaders during 2.1.16 -> 2.1.17 and the two Interleaved variants for the Fast candidate.
   Set LEMMY_217_CI_ZIP to the original model-free CI package of the candidate version.
 - a frame generation binary or prebuilt dependency differs, except for the reviewed AMD wrapper
   compiled in CI and checked against the nine required named exports,

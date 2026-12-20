@@ -11,11 +11,18 @@ core=third_party/mochizuki/windows/src/core
 frozen=
 if [[ "${2:-}" == --prior-auto ]]; then
     fast=third_party/mochizuki/windows/shaders/renodx-fast
-    mkdir "$tmp/prior"
-    cp "$1"/*.spv "$tmp/prior/"
-    git show "4b70075082a1e4716c539b0d56aac73edeeb8408:$fast/il.comp" > "$tmp/il.comp"
-    glslangValidator -V --target-env vulkan1.3 "-I$fast" "$tmp/il.comp" -o "$tmp/prior/renodx_il.spv"
-    glslangValidator -V --target-env vulkan1.3 -DNR_STYLE_GRADE_CLOSED "-I$fast" "$tmp/il.comp" -o "$tmp/prior/renodx_il_ga.spv"
+    # Same current host and other kernels for both IL comparisons. The first
+    # protects the original quality gains, the second isolates the new repair.
+    build_il_reference() {
+        local ref=$1 target=$2
+        mkdir "$target"
+        cp "$3"/*.spv "$target/"
+        git show "$ref:$fast/il.comp" > "$target/il.comp"
+        glslangValidator -V --target-env vulkan1.3 "-I$fast" "$target/il.comp" -o "$target/renodx_il.spv"
+        glslangValidator -V --target-env vulkan1.3 -DNR_STYLE_GRADE_CLOSED "-I$fast" "$target/il.comp" -o "$target/renodx_il_ga.spv"
+    }
+    build_il_reference 4b70075082a1e4716c539b0d56aac73edeeb8408 "$tmp/prior" "$1"
+    build_il_reference cd78fe0f451144da61d0c6a0559ebc48819ad0e5 "$tmp/before" "$1"
     # Rebuild an independent, immutable 2.00 reference. No candidate kernel, header,
     # test scene or compiled SPIR-V is copied into the original 7c08ee4 tree.
     ac=7c08ee452aca8a351d7e0329cb8e290e9546d0ef
@@ -55,17 +62,14 @@ glslangValidator -V --target-env vulkan1.3 -DALTERNATE_EDIT tests/fast217.comp -
 # Prevent research overrides from silently changing method, motion trust, depth or fill.
 for key in ${!NR_IL_@}; do unset "$key"; done
 export NR_RDX_DIRECT_READBACK=1
-# Use the real process-name dispatch in a separate process. The existing
-# reference locks below stay enabled on the ordinary executable.
-ln "$tmp/compare" "$tmp/Cronos-Win64-Shipping.exe"
 for kernel in net alternate; do
     echo "Surrogate $kernel"
-    "$tmp/Cronos-Win64-Shipping.exe" "$tmp/$kernel.spv" "$1" --cronos 2>&1 | tee -a "$tmp/log"
+    "$tmp/compare" "$tmp/$kernel.spv" "$1" --reveal 2>&1 | tee -a "$tmp/log"
     extra=()
     if [[ -n "$frozen" ]]; then
         rgb="$tmp/$kernel.rgb"
         "$tmp/ac-reference" "$frozen/$kernel.spv" "$tmp/default" "$rgb" 2>&1 | tee -a "$tmp/log"
-        extra=("$rgb")
+        extra=("$rgb" "$tmp/before")
     fi
     "$tmp/compare" "$tmp/$kernel.spv" "$@" "${extra[@]}" 2>&1 | tee -a "$tmp/log"
 done

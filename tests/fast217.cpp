@@ -4,6 +4,7 @@
 #include "reno_gpu216_vk.cpp"
 #undef main
 #include <array>
+#include <cmath>
 #include <fstream>
 
 namespace
@@ -250,6 +251,58 @@ nr::ColourFrame upload(Frame& f)
     return out;
 }
 
+// Inspect the actual inputs offered to the temporal model, independently
+// of the surrogate's RGB output. Use only free planes in the test buffers.
+void capturePair(VkCommandBuffer cmd,const Stage::NetworkMotion& pair,Frame& motion,Frame& colour)
+{
+    require(pair.history.image && pair.history.width==W && pair.history.height==H &&
+            pair.history.format==VK_FORMAT_R16G16B16A16_SFLOAT,"Missing Fast history");
+    require(pair.use && pair.motion.image && pair.motion.width==1 && pair.motion.height==1 &&
+            pair.motion.format==VK_FORMAT_R16G16B16A16_SFLOAT,"Risk of moving aligned history twice");
+    const auto read=[&](const nr::ColourFrame& f, Frame& dest, size_t offset) {
+        require(offset+size_t(f.width)*f.height*8<=3*dest.plane,"Test readback overflow");
+        VkBufferImageCopy c {};
+        c.bufferOffset=offset;
+        c.imageExtent={f.width,f.height,1};
+        c.imageSubresource=layer;
+        transition(cmd,f.image,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,all,
+                   VK_ACCESS_MEMORY_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
+        vkCmdCopyImageToBuffer(cmd,f.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,dest.staging,1,&c);
+        transition(cmd,f.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,transfer,
+                   VK_ACCESS_TRANSFER_READ_BIT,all,rw);
+    };
+    read(pair.history,motion,motion.plane);
+    read(pair.motion,colour,colour.plane*2);
+}
+
+void checkPair(const Frame& motion,const Frame& colour,int t)
+{
+    _Float16 zero[4];
+    std::memcpy(zero,colour.mapped+2*colour.plane,8);
+    require(float(zero[0])==0 && float(zero[1])==0,"Nonzero motion on aligned history");
+    auto read=[&](int x,int y,int channel) {
+        _Float16 f;
+        std::memcpy(&f,motion.mapped+motion.plane+8*(W*y+x)+2*channel,2);
+        return float(f);
+    };
+    for (int y=0;y<int(H);++y)
+        for (int x=0;x<int(W);++x)
+            for (int c=0;c<4;++c)
+            {
+                const float v=read(x,y,c);
+                require(std::isfinite(v) && v>=0.f && v<=1.f && (c!=3 || v==1.f),"Invalid model history");
+            }
+    // Both the wall and the moving foreground must recover in their current
+    // positions. Exclude the surrogate's filter footprint on both sides.
+    const int start=7+8*std::min(t,8);
+    for (int y=16;y<56;++y)
+        for (int c=0;c<3;++c)
+        {
+            require(std::abs(read(start-4,y,c)-read(118,y,c))<=.02f,"Old foreground leaked into model history");
+            require(std::abs(read(start+23,y,c)-read(start+13,y,c))<=.02f,"History lost moving foreground");
+        }
+}
+
 // Odd period so both alternating slots see every value, including returns to 2.00.
 constexpr float sweep[] = {1.f, 1.5f, 2.f, 2.5f, 3.f, 2.f, 2.f};
 Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=false, bool edit=false, bool direct=false)
@@ -317,7 +370,11 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
         Stage::Network network = [&](uint32_t pass, const auto& p,const auto& n,bool reset) {
             if (mode.method<0 || restart) require(pass==calls, "Unexpected pass order");
             if (il) require(reset==restart, "Unexpected Interleaved reset");
+            if (mode.method==0 && mode.preset==2 && !valid && f.motion.image)
+                require(reset,"Bound invalid motion retained network history in spatial fallback");
             require(pass<s.passes,"Unexpected slot");
+            if (mode.trail && il && !restart)
+                capturePair(cmd,stage.network_motion(),motion,colour);
             ++calls;
             net.record(p,n);
         };
@@ -365,6 +422,7 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
         VK_OK(vkQueueSubmit(gpu.queue,1,&si,VK_NULL_HANDLE));
         VK_OK(vkQueueWaitIdle(gpu.queue)); // Fixture-only synchronization for readback.
         net.clear();
+        if (mode.trail && il && !restart) checkPair(motion,colour,i%Length);
         Image rgb;
         rgb.reserve(W*H*3);
         for (unsigned y=0;y<H;++y)
@@ -382,7 +440,7 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
 
 // Do not bless the candidate's CPU host or shared helpers by comparing two copies of it.
 // The reference executable writes bytes from the pre-slider source tree, in the order below.
-void acLock(Gpu& gpu,Surrogate& net,const char* shaders,const char* path)
+void acLock(Gpu& gpu,Surrogate& net,const char* before,const char* path,const char* shaders)
 {
     static_assert(N==72 && W==128 && H==72);
     constexpr Mode cases[] = {
@@ -394,14 +452,20 @@ void acLock(Gpu& gpu,Surrogate& net,const char* shaders,const char* path)
     };
     std::ifstream file(path,std::ios::binary);
     require(bool(file),"Missing independent AC reference");
-    unsigned exact=0,returns=0;
+    unsigned exact=0,returns=0,locked=0,overlap=0;
     for (const auto& mode : cases)
     {
         // The AC bridge reads the stage output directly, including with bound-but-invalid guides.
-        const auto staged=run(gpu,net,shaders,mode);
-        const auto warm=run(gpu,net,shaders,mode,true,false,true);
-        const auto edits=run(gpu,net,shaders,mode,true,true,true);
+        const auto staged=run(gpu,net,before,mode);
+        const auto warm=run(gpu,net,before,mode,true,false,true);
+        const auto edits=run(gpu,net,before,mode,true,true,true);
         require(staged.size()==N && warm.size()==N && edits.size()==N,"Short AC clip");
+        // The archived IL pair must still reproduce every pre-slider pixel.
+        // Test the actual repair separately on the same host and exact input.
+        const auto active=run(gpu,net,shaders,mode);
+        const auto live=run(gpu,net,shaders,mode,true,true,true);
+        require(active.size()==N && live.size()==N && active==run(gpu,net,shaders,mode,true,false,true),
+                "Fast 2 cold/staged and warm/direct paths differ");
         Image reference(W*H*3);
         for (unsigned i=0;i<N;++i)
         {
@@ -426,6 +490,29 @@ void acLock(Gpu& gpu,Surrogate& net,const char* shaders,const char* path)
             {
                 match(edits[i],"return-direct");
                 returns+=W*H;
+                require(live[i]==active[i],"Strength edit leaked into repaired 2.00 history");
+            }
+            const unsigned scene=i/Length,t=i%Length;
+            if (mode.depth || scene==0 || scene==1 || scene==5 || resetFrame(i) ||
+                !mode.hasMotion(i) || !mode.hasMotion(i-1))
+            {
+                match(active[i],"active");
+                locked+=W*H;
+            }
+            else if (scene==3)
+            {
+                // The pan exposes seven columns per step. Lock the common
+                // world-space interior, inset by two 8x8 stabilization blocks.
+                const unsigned shift=7*std::min(t,Length-t);
+                constexpr unsigned margin=16, travel=7*(Length/2);
+                for (unsigned y=0;y<H;++y)
+                {
+                    const unsigned start=3*(W*y+travel+margin-shift);
+                    const unsigned count=W-travel-2*margin;
+                    require(std::equal(reference.begin()+start,reference.begin()+start+3*count,
+                                       active[i].begin()+start),"Camera pan changed the stable interior");
+                    overlap+=count;
+                }
             }
         }
     }
@@ -433,6 +520,11 @@ void acLock(Gpu& gpu,Surrogate& net,const char* shaders,const char* path)
     require(exact==3317760 && returns==1382400,"Incomplete AC lock coverage");
     std::printf("PASS AC 7c08ee4 independent core: %u pixels per staged and warm-direct route, "
                 "%u direct pixels on 2.00 returns\n",exact,returns);
+    // Three fully locked 72-frame routes. The two no-depth routes add
+    // 39 and 66 full frames, then 11 and 2 partial pan frames respectively.
+    require(locked==321*W*H && overlap==13*54*H,"Incomplete active Fast 2 reference coverage");
+    std::printf("PASS active Fast 2 vs 7c08ee4: %u whole-frame and %u pan-interior pixels, "
+                "%u cold/warm and %u neutral return pixels\n",locked,overlap,exact,returns);
 }
 
 struct Metric
@@ -489,13 +581,46 @@ Scores report(const Clip& ref,const Clip& clip, const char* mode)
     result.back()=allPixels;
     return result;
 }
-#include "cronos_fast.inl"
+// Report all individual scenes above. Score object motion, pan and reveal
+// together, without diluting the result with static frames or re-counting
+// the revealed-pixel subset. Both paths use exactly the same Legacy 2 target.
+bool movingGuard(const Scores& next,const Scores& before,const char* label)
+{
+    Metric current{},previous{};
+    auto delta=[&](unsigned i,const char* scene) {
+        const auto& a=next[i];
+        const auto& b=before[i];
+        require(a.count==b.count && a.pairs==b.pairs,"Unequal moving samples");
+        std::printf("CHANGE vs=cd78fe0 path=%s scene=%s rgb_mae=%+.6f delta_mae=%+.6f\n",
+                    label,scene,(double(a.sum)-b.sum)/a.count,(double(a.diff)-b.diff)/a.pairs);
+    };
+    for (unsigned i : {2u,3u,4u})
+    {
+        delta(i,scenes[i]);
+        const auto add=[i](Metric& into,const Scores& from) {
+            into.sum+=from[i].sum;
+            into.count+=from[i].count;
+            into.diff+=from[i].diff;
+            into.pairs+=from[i].pairs;
+        };
+        add(current,next);
+        add(previous,before);
+    }
+    delta(std::size(scenes),"revealed-pixels");
+    require(current.count==3*Length*W*H*3 && current.pairs==3*(Length-1)*W*H*3,
+            "Incomplete moving comparison");
+    previous.print("cd78fe0",label);
+    current.print("active",label);
+    return current.sum<=previous.sum && current.diff<=previous.diff;
+}
+
+#include "fast_reveal.inl"
 } // namespace
 
 int main(int argc,char** argv)
 try
 {
-    require(argc>=3 && argc<=6,"Usage: fast217 surrogate.spv current-spv [prior-spv [pre-slider-spv [AC.rgb]]]");
+    require(argc>=3 && argc<=7,"Usage: fast217 surrogate.spv current-spv [prior-spv [pre-slider-spv [AC.rgb [before-spv]]]]");
     option("NR_RENODX_ROBUST","1");
     option("NR_RDX_CD","0");
     option("NR_RENODX_PROF","0");
@@ -503,9 +628,18 @@ try
     Gpu gpu;
     gpu.open(false);
     Surrogate net(gpu,argv[1]);
-    if (argc==4 && !std::strcmp(argv[3],"--cronos"))
-        return cronos(gpu,net,argv[2]);
-    if (argc==6) acLock(gpu,net,argv[2],argv[5]);
+    if (argc==4 && !std::strcmp(argv[3],"--reveal"))
+        return fastReveal(gpu,net,argv[2]);
+    const char* before=argc==7 ? argv[6] : argv[2];
+    if (argc>=6) acLock(gpu,net,before,argv[5],argv[2]);
+    const auto checkPreSlider=[&](const Clip& active,const Mode& mode,const char* message) {
+        if (argc<5) return;
+        const auto original=run(gpu,net,argv[4],mode);
+        if (argc==7 && mode.vectors)
+            require(run(gpu,net,before,mode)==original,message);
+        if (argc!=7 || mode.depth || !mode.vectors)
+            require(active==original,message);
+    };
     const auto ref=run(gpu,net,argv[2],{"legacy-2",-2});
     const auto one=run(gpu,net,argv[2],{"legacy-1",-1});
     require(one!=ref,"Ineffective second legacy pass");
@@ -560,8 +694,7 @@ try
                 if (sweep[i%std::size(sweep)]==2.f)
                     require(editedMixed[i]==mixed[i],"Live edit changed neutral after motion change");
             }
-            if (argc>=5)
-                require(mixed==run(gpu,net,argv[4],intermittent),"Mixed 2.00 changed versus 7c08ee4");
+            checkPreSlider(mixed,intermittent,"Mixed 2.00 changed versus 7c08ee4");
             std::puts("PASS live 1.00-3.00 with 1/2/3 missing-vector frames and exact recovery");
             require(out==run(gpu,net,argv[2],{"preset-2-warm",0,2},true),"Warm output mismatch");
             require(fallback==run(gpu,net,argv[2],m,true),"Warm fallback mismatch");
@@ -573,8 +706,7 @@ try
             {
                 const Mode live {motion ? "strength-live" : "strength-spatial",0,2,motion};
                 const auto& original=motion ? out : fallback;
-                if (argc>=5)
-                    require(original==run(gpu,net,argv[4],live),"Default pixels changed versus 7c08ee4");
+                checkPreSlider(original,live,"Default pixels changed versus 7c08ee4");
                 const auto edited=motion ? run(gpu,net,argv[2],live,true,true) : editedSpatial;
                 bool changed[std::size(sweep)] {};
                 for (unsigned i=0;i<N;++i)
@@ -656,9 +788,17 @@ try
     std::puts("PASS moving horizontal and vertical ridges, black bars, exact neutral returns");
     if (argc>=5)
     {
-        require(unguided==run(gpu,net,argv[4],noDepth),"No-depth default changed versus 7c08ee4");
-        std::printf("PASS 7c08ee4 vs default, %u matching pixels with depth, without depth and without motion\n",
+        checkPreSlider(unguided,noDepth,"No-depth default changed versus 7c08ee4");
+        std::printf("PASS 7c08ee4 vs pre-repair, %u matching pixels with depth, without depth and without motion\n",
                     unsigned(3*N*W*H));
+    }
+    if (argc==7)
+    {
+        const auto depth=report(ref,run(gpu,net,before,{"cd78fe0-depth",0}),"cd78fe0-depth");
+        const auto plain=report(ref,run(gpu,net,before,noDepth),"cd78fe0-no-depth");
+        const bool depthOk=movingGuard(candidate,depth,"moving-depth");
+        const bool plainOk=movingGuard(noDepthScore,plain,"moving-no-depth");
+        require(depthOk && plainOk,"Moving RGB or temporal regression against cd78fe0");
     }
     if (argc>=4)
     {
