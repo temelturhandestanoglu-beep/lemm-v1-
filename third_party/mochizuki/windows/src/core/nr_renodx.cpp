@@ -2035,6 +2035,10 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     const bool fast_history = s.fast_method == 2u || s.fast_method == 3u;   // Feedback / Hybrid (Edit strength: none)
     const bool fb_missing = s.passes_mode == 1u && fast_history && !fast_motion;
     const bool spatial_pair = il_chosen && !il_on && il_n == 2u && il_preset == 2u;
+    // The previously unused push-constant word holds zero at the original setting.
+    // This is an output adjustment. Never modify slot inputs, ages or history keys.
+    const float pair_delta = il_chosen && il_n == 2u && il_preset == 2u && std::isfinite(s.fast_strength)
+                                 ? std::clamp(s.fast_strength, 1.f, 3.f) - 2.f : 0.f;
     const bool fast = spatial_pair || (s.passes_mode == 1u && !il_chosen && !fb_missing &&
                       (s.fast_method == 4u ? s.fast_edit_strength != 1.f : s.fast_passes[fast_slot] > 1.f));
     const bool fast_feedback = fast && fast_history;
@@ -2326,10 +2330,10 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                                      to_general ? VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT : fr.depth.after_stage, 0, 0, nullptr, 0, nullptr, 1, &b);
             };
             struct { uint32_t size[2], mbase[2], mgrid[2]; float mscale[2]; uint32_t mode, slot, n, flags; float k0, k1; uint32_t dbase[2], dgrid[2];
-                     uint32_t styles; float pad0; float inten[4]; } ip{
+                     uint32_t styles; float strength_delta; float inten[4]; } ip{
                 {NW, NH}, {mv_base[0], mv_base[1]}, {fr.motion.width, fr.motion.height}, {mv_scale[0], mv_scale[1]}, 0u, 0u, il_n, 0u,
                 il_judge.second.first, il_judge.second.second, {fr.depth_x, fr.depth_y}, {fr.depth.width ? fr.depth.width : 1u, fr.depth.height ? fr.depth.height : 1u},
-                0u, 0.f, {1.f, 1.f, 1.f, 1.f}};
+                0u, pair_delta, {1.f, 1.f, 1.f, 1.f}};
             // Each pass's Intensity and Style as the session gives them (pass_controls: pass 1's, or the pass's own once its
             // "Same as pass 1" is off; the Intensity always the pass's own). Not plain (a Style, an Intensity other than 1):
             // the slots' networks run plain and the stage composes - the slots' histories must be the network's own
@@ -2522,7 +2526,13 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             }
             ap.restored = fb ? 1u : 0u;   // with feedback also P given back and this frame's edit's cell means
             const bool edit = spatial_pair || s.fast_method == 4u;   // Edit strength: the apply alone (no fine part, no guided filter)
-            if (edit) { ap.mode = 10u; ap.k = spatial_pair ? 1.9f : std::clamp(s.fast_edit_strength, 0.f, 4.f); }
+            if (edit) {
+                ap.mode = 10u;
+                // No guides: keep the existing 1.90 spatial estimate at the default.
+                // The upper half has less gain because we have no motion confidence.
+                ap.k = spatial_pair ? 1.9f + pair_delta * (pair_delta < 0.f ? .9f : .2f)
+                                    : std::clamp(s.fast_edit_strength, 0.f, 4.f);
+            }
             const uint32_t pp[5] = {NW, NH, (NW + 3) / 4, (NH + 3) / 4, fb ? 1u : 0u};
             if (!edit) {
                 m.dispatch(cmd, Impl::kStPrep, m.S(Impl::kStPrep, {{0, fast_input}, {1, m.neural.view},

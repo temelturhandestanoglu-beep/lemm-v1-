@@ -6957,8 +6957,8 @@ int32_t GetLastError(char* buf, uint32_t chars)
 // MochizukiNrControls.h. Every Controls field is 4 bytes and 4-aligned and the struct ends at its last field, so the
 // whole fields a caller's struct holds are its first struct_size & ~3 bytes.
 static_assert(alignof(MochizukiNrControls) == 4 &&
-              sizeof(MochizukiNrControls) == offsetof(MochizukiNrControls, reno_frame_reuse_frames) +
-                                                 sizeof(MochizukiNrControls::reno_frame_reuse_frames) &&
+              offsetof(MochizukiNrControls, reno_frame_reuse_frames) == 612 &&
+              offsetof(MochizukiNrControls, reno_fast_strength) == 616 && sizeof(MochizukiNrControls) == 620 &&
               offsetof(MochizukiNrControls, pass) == 72 && offsetof(MochizukiNrControls, preprocess) == 136 &&
               offsetof(MochizukiNrControls, enlarge_mode) == 164 && offsetof(MochizukiNrControls, renodx) == 176 &&
               sizeof(MochizukiNrPassControls) == 32);

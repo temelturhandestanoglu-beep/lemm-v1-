@@ -8,7 +8,7 @@ backend = root / "OptiScaler/dlssnr/backend"
 host = (backend / "MochizukiBackend.cpp").read_text()
 runtime = (backend / "mochizuki_runtime/MochizukiNrRuntime.cpp").read_text()
 snippet = host[host.index("#define MZR_F", host.index("void FillMochizukiControls(")):host.index("// The live mochizuki session")]
-info = runtime[runtime.index("static_assert(offsetof(MochizukiNrInfo, reserved0)"):runtime.index("// Never fails the session:")]
+info = runtime[runtime.index("static_assert(alignof(MochizukiNrControls)"):runtime.index("// Never fails the session:")]
 assert "info.pass_path = s->infoPassPath;" in runtime
 assert "runtime->reno->pass_path()" in runtime
 present = (backend.parent / "amd/PresentExperimental.h").read_text()
@@ -20,6 +20,7 @@ code = r"""
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <initializer_list>
 #include "mochizuki_runtime/MochizukiNrControls.h"
 template<class T> struct Option { T v; T value_or_default() const { return v; } };
@@ -60,6 +61,16 @@ int main() {
             cfg.MochizukiRenoPassesMode.v=mode;
             MochizukiNrControls c{};
             fill(cfg,c);
+            assert(c.reno_fast_strength==2.f);
+            for (float raw : {-4.f,1.f,1.37f,2.f,2.51f,3.f,9.f,NAN,INFINITY,-INFINITY}) {
+                cfg.MochizukiRenoFastStrength.v=raw;
+                MochizukiNrControls edited{};
+                fill(cfg,edited);
+                assert(edited.reno_fast_strength==(mode && std::isfinite(raw) ? std::clamp(raw,1.f,3.f) : 2.f));
+                // Every byte consumed by the previous runtime must remain unchanged.
+                assert(!std::memcmp(&edited,&c,offsetof(MochizukiNrControls,reno_fast_strength)));
+            }
+            cfg.MochizukiRenoFastStrength.v=2.f;
             assert(c.reno_passes_mode==mode && c.reno_passes==real);
             assert(c.reno_frame_reuse==1 && c.reno_frame_reuse_mode==reuse);
             assert(c.reno_fast_method==(mode ? 4u : method));
@@ -75,4 +86,4 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I', backend,
                     '-x', 'c++', '-', '-o', exe], input=code, text=True, check=True)
     subprocess.run([exe], check=True)
-print("PASS 2240 real/Fast/real round trips and 4097 info sizes")
+print("PASS 2240 real/Fast/real round trips, 67200 strength edits, 616-byte prefix and 4097 info sizes")

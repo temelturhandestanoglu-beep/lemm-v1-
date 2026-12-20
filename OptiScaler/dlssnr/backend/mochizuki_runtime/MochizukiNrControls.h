@@ -223,6 +223,8 @@ extern "C"
         uint32_t reno_frame_reuse;
         uint32_t reno_frame_reuse_mode;
         uint32_t reno_frame_reuse_frames;
+        /* Display only. Older 616-byte callers retain the original 2.00 result. */
+        float reno_fast_strength;
     } MochizukiNrControls;
 
     /* What the session is doing, for a menu. Safe to ask from any thread, at any rate. */

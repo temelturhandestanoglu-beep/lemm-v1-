@@ -452,6 +452,15 @@ static bool RenoChoice(std::string_view key, const char* label, int* v, int lo, 
     return true;
 }
 
+// Sanitize both INI input and typed edits. Merely opening the menu must not rewrite a saved profile.
+static void FastStrengthSlider(const char* label, CustomOptional<float>& option, float lo, float hi, float def)
+{
+    const auto bounded = [=](float v) { return std::isfinite(v) ? std::clamp(v, lo, hi) : def; };
+    float value = bounded(option.value_or_default());
+    if (ImGui::SliderFloat(label, &value, lo, hi, "%.2f"))
+        option = bounded(value);
+}
+
 // The settings of one MochizukiRenoKeys.inc group, or the key `only` alone; `skip` leaves one key out.
 static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only = {}, std::string_view skip = {})
 {
@@ -468,7 +477,7 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
             if (key == "MochizukiRenoPassesMode")
                 return true;
             if (key.starts_with("MochizukiRenoFast"))
-                return false;
+                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;
             if (config->MochizukiRenoPassesMode.value_or_default() != 0)
                 return false;
         }
@@ -490,6 +499,8 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     {                                                                                                                  \
         if (rebuilds(#name))                                                                                           \
             DeferredSlider(label, &config->name, lo, hi, def);                                                         \
+        else if (std::string_view(#name) == "MochizukiRenoFastStrength")                                               \
+            FastStrengthSlider(label, config->name, lo, hi, def);                                                      \
         else if (float v = config->name.value_or_default(); ImGui::SliderFloat(label, &v, lo, hi, "%.2f"))             \
             config->name = v;                                                                                          \
         HelpMarker(help);                                                                                              \
@@ -828,6 +839,8 @@ static void BasicPasses(Config* config)
         HelpMarker("How many times the network's change is applied. More passes, a stronger effect;"
                    "\nin Legacy each one costs another run of the network.");
     }
+    else
+        MochizukiRenoGroup(config, 2, "MochizukiRenoFastStrength");
 }
 
 void RenderBasicMenu(Config* config)

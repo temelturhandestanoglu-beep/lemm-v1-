@@ -9,7 +9,7 @@ import zipfile
 
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
-    'renodx-fast/il.comp': 'd6f21ca07c03f56444fd1194905127c9bd6ca52bd38ddb1ae0c54f843234deb2',
+    'renodx-fast/il.comp': 'd5c98fb236f09ff7927c20963ee559704156e58f294fe7c5e448f42060f90f15',
     'rdna4/include/nr_style_grade.glsl': '0cd4f7ea620cfa96896f07b7fba817bfb6456d3bbfa1cef2586f6f21f93d9115',
     'rdna4/include/nr_style_grade_closed.glsl': '3cc2167dded01a71c503d56160ab52d001bf3923571510926e31da6c91742aef',
 }

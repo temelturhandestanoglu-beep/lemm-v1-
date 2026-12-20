@@ -159,6 +159,8 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
         c.reno_fast_interleaved_preset = 2u;
         c.reno_fast_interleaved_depth = 1u;
     }
+    else
+        c.reno_fast_strength = 2.f;
 }
 
 // The live mochizuki session's last MochizukiNrGetInfo, for the menu (MochizukiBackend::MochizukiInfo). The product
@@ -308,10 +310,11 @@ void MochizukiBackend::SendControls()
     const uint32_t n = sends.fetch_add(1, std::memory_order_relaxed) + 1;
     if (n <= 10 || n % 100 == 0)
         LOG_INFO("mochizuki: controls intensity={:.2f} style={} tone={:.2f} structure={:.2f} skin={:.2f} mask={} "
-                 "guard={:.2f} history={:.2f} white={:.2f} apply={} linear={} drs={} pass2={} pass3={} (#{})",
+                 "guard={:.2f} history={:.2f} white={:.2f} apply={} linear={} drs={} pass2={} pass3={} "
+                 "fast={} strength={:.2f} (#{})",
                  c.intensity, c.style, c.local_tone, c.local_structure, c.skin_structure, c.automatic_mask, c.max_ratio,
                  c.history_strength, c.white_point, c.apply_model, c.linear_input, c.drs_mode, c.pass[0].used,
-                 c.pass[1].used, n);
+                 c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, n);
 }
 
 MochizukiBackend::MochizukiBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::filesystem::path& dir,

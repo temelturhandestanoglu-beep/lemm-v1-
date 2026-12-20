@@ -77,7 +77,7 @@ layout(set = 0, binding = 42) uniform texture2D DP6;
 // pass's Intensity and Style grade are applied here, pass after pass, as the network's post block does on its answer:
 // styles = 2 bits a pass, inten = the Intensity, for passes 1..3 and 4 and later (the session's pass_controls)
 layout(push_constant) uniform Push { uvec2 size, mbase, mgrid; vec2 mscale; uint mode, slot, n, flags; float k0, k1; uvec2 dbase, dgrid;
-                                     uint styles, pad0; vec4 inten; } pc;
+                                     uint styles; float strength_delta; vec4 inten; } pc;
 // pass k's answer from its input `base` and its network's own output `rgb` (fswin_t.comp's compose + grade)
 vec3 post(uint k, vec3 base, vec3 rgb) {
     if ((pc.flags & 2048u) == 0u) return rgb;
@@ -469,6 +469,24 @@ vec3 predict_other(vec3 fresh) {
     return fresh * (1.0 - .35 * smoothstep(.08, .28, peak));
 }
 
+// Only the displayed pair changes. Negative offsets interpolate back to the first
+// graded contribution. Positive offsets have a common RGB gain to avoid changing
+// the direction of the edit at the gamut boundary. Never boost rejected history.
+vec3 pair_strength(vec3 first, vec3 pair, float offset, float confidence) {
+    vec3 a = clamp(first, 0.0, 1.0), b = clamp(pair, 0.0, 1.0);
+    if (offset < 0.0) return mix(b, a, -offset);
+    vec3 d = b - a;
+    float peak = max(max(abs(d.r), abs(d.g)), abs(d.b));
+    float luma = dot(b, vec3(.2126, .7152, .0722));
+    float mid = smoothstep(.015, .095, luma) * (1.0 - smoothstep(.82, .985, luma));
+    // Suppress large edits and cap the increase at 0.02 per encoded channel.
+    float gain = min(.5 * (1.0 - smoothstep(.04, .16, peak)), .02 / max(peak, 1e-6));
+    vec3 room = mix(b, vec3(1.0) - b, greaterThan(d, vec3(0.0)));
+    vec3 limit = mix(vec3(1.0), room / max(abs(d), vec3(1e-6)), greaterThan(abs(d), vec3(1e-6)));
+    gain = min(gain, .8 * min(limit.r, min(limit.g, limit.b)));
+    return b + d * (offset * confidence * mid * gain);
+}
+
 void body(uvec2 px);
 void main() {
     const uvec2 px = gl_GlobalInvocationID.xy;
@@ -698,6 +716,7 @@ void body(uvec2 px) {
             repair = max(1.0 - support, disagreement * .65);
         }
         float history_lead=0; // fresh store deferred; same RGB, lead metadata only
+        vec3 first = b.rgb;
         vec3 o = b.rgb;float display_age=kMature1;
         for (uint i = 0u; i < pc.n; ++i) {
             const vec4 value=i==pc.slot?vec4(fresh,0):ld4(i,ip);
@@ -708,10 +727,13 @@ void body(uvec2 px) {
             if (i != pc.slot && repair > 0.0)
                 v = mix(v, predict_other(fresh), repair);
             o = post(i, o, o + v);
+            if (i == 0u) first = o;
         }
 #if STABLE_APPLY
         if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);
 #endif
+        if (pc.n == 2u && pc.strength_delta != 0.0)
+            o = pair_strength(first, o, pc.strength_delta, trust * (1.0 - repair));
         // (flags & 262144, research NR_IL_DEBUG=1: mode 0's trust shown - not used = red)
         // (with flags & 2097152, NR_IL_DEBUG=2: each test in its colour - vectors red, box green, depth blue; flags & 4194304,
         // NR_IL_DEBUG=3: the game's nearness as IL reads it, log scale, and last frame's at the moved place in red)

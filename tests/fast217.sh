@@ -15,7 +15,12 @@ if [[ "${2:-}" == --prior-auto ]]; then
     git show "4b70075082a1e4716c539b0d56aac73edeeb8408:$fast/il.comp" > "$tmp/il.comp"
     glslangValidator -V --target-env vulkan1.3 "-I$fast" "$tmp/il.comp" -o "$tmp/prior/renodx_il.spv"
     glslangValidator -V --target-env vulkan1.3 -DNR_STYLE_GRADE_CLOSED "-I$fast" "$tmp/il.comp" -o "$tmp/prior/renodx_il_ga.spv"
-    set -- "$1" "$tmp/prior"
+    mkdir "$tmp/default"
+    cp "$1"/*.spv "$tmp/default/"
+    git show "7c08ee452aca8a351d7e0329cb8e290e9546d0ef:$fast/il.comp" > "$tmp/il.comp"
+    glslangValidator -V --target-env vulkan1.3 "-I$fast" "$tmp/il.comp" -o "$tmp/default/renodx_il.spv"
+    glslangValidator -V --target-env vulkan1.3 -DNR_STYLE_GRADE_CLOSED "-I$fast" "$tmp/il.comp" -o "$tmp/default/renodx_il_ga.spv"
+    set -- "$1" "$tmp/prior" "$tmp/default"
 fi
 glslangValidator -V --target-env vulkan1.3 tests/fast217.comp -o "$tmp/net.spv"
 glslangValidator -V --target-env vulkan1.3 -DALTERNATE_EDIT tests/fast217.comp -o "$tmp/alternate.spv"

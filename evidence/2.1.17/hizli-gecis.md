@@ -1,5 +1,15 @@
 # Hızlı 2 Geçiş
 
+## Geçiş gücü
+
+Temel ve gelişmiş menülerde Hızlı 2 Geçiş seçildiğinde aynı sürgü görünür. Eski profillerde yeni `[DlssNr] MochizukiRenoFastStrength` anahtarı yoksa değer 2,00 olur. Gerçek geçişler bu değeri kullanmaz.
+
+- **1,00–2,00** arasında birinci aşamadan iki aşamalı sonuca doğru geçiş yapılır. 1,00 konumunda da iki aşamanın geçmişi güncel kalır.
+- **2,00** konumunda ek görüntü işlemi atlanır. Aday 2'nin sonucu karşılaştırma referansıdır.
+- **2,00–3,00** arasında ikinci aşamanın etkisi kontrollü olarak artar. Hareketin güvenilirliği, karanlık ve parlak tonlar, renk kanallarında kalan pay ve düzeltmenin büyüklüğü artışı sınırlar. Üçüncü model çağrısı yapılmaz. Ek katkı geçmişe yazılmaz.
+
+Hareket hazır değilken yalnız güncel kare kullanılır. Bu durumda 1,00 / 2,00 / 3,00 konumlarındaki tahmin katsayıları sırasıyla 1,00 / 1,90 / 2,10'dur. Bunlar geçiş sayısı veya FPS hedefi değildir.
+
 ## Seçim
 
 Tek hızlı seçenek, iki aşamalı Interleaved düzenini kullanır. Çalışan aşamanın model katkısını o karede ölçer. Diğer aşamayı, hareketin ve görüntünün doğruladığı bölgelerde önceki ölçümden taşır. Hareketli nesnenin arkasında açılan alan gibi eşleşmeyen piksellerde eksik katkıyı güncel ölçümden tahmin eder.

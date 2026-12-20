@@ -48,6 +48,7 @@ struct Settings {
     bool fast_halo_limit[3] = {false, false, false};
     float fast_fine[3] = {0.0f, 1.0f, 1.0f};         // 0..2: the strengthening's fine-detail part, x (1: as made)
     float fast_edit_strength = 2.0f;    // NRFastEditStrength 0..4: Edit strength's stops x (the look's Edit strength)
+    float fast_strength = 2.0f;         // 1..3, display only. Excluded from the history and network keys.
     // Interleaved: legacy passes 2..8, one of them a frame in turn, each with its own history (needs motion vectors:
     // without them it does not run - one network pass)
     uint32_t fast_interleaved_passes = 3;   // NRFastInterleavedPasses 2..8

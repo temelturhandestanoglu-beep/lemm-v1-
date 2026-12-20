@@ -16,6 +16,8 @@ basic = menu[menu.index('static void MotionEngineControls('):menu.index('void Re
 driver = r'''
 #include <string_view>
 #include <cstddef>
+#include <cstdlib>
+#include <utility>
 #include "backend/ContinuityReuse.h"
 #include <string>
 #include <iostream>
@@ -56,6 +58,8 @@ namespace Backend { struct MochizukiBackend {
 namespace AmdBridge{std::string StandDownNote(){return "";}}
 bool toggle=false,edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
 int controls = 0;
+int strengthDraws = 0;
+float strengthShown = 0.f;
 bool expand = false;
 int hints = 0; const char* notice = nullptr;
 const char* observed = nullptr;
@@ -74,7 +78,17 @@ bool Checkbox(const char*n,bool*v){++controls;if(!strncmp(n,"F5 ",3)||!strncmp(n
 ImGuiID GetID(const char*){return 4;}
 bool SliderInt(const char*,int*v,int lo,int hi){++controls;if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
 bool IsItemActive(){return false;} bool IsItemDeactivatedAfterEdit(){return edited;}
-bool SliderFloat(const char*n,float*v,float lo,float hi,const char* ="%.2f"){++controls;if(edit&&strcmp(n,"Intensity")){*v=std::clamp(fv,lo,hi);return true;}return false;}
+bool SliderFloat(const char*n,float*v,float lo,float hi,const char* fmt ="%.2f"){
+    ++controls;
+    if (!strcmp(n, "Pass strength")) {
+        if (lo != 1.f || hi != 3.f || strcmp(fmt, "%.2f")) std::abort();
+        ++strengthDraws;
+        strengthShown = *v;
+        if (edit) *v = fv;  // Ctrl+click can supply a value outside the slider bounds.
+        return edit;
+    }
+    if(edit&&strcmp(n,"Intensity")){*v=std::clamp(fv,lo,hi);return true;}return false;
+}
 }
 template<class... A> void DeferredSlider(A...){}
 void MochizukiNetworkControls(Config*){model++;}
@@ -137,9 +151,9 @@ int run()
         Config cfg;
         cfg.MochizukiRenoPassesMode.v = 1;
         cfg.MochizukiRenoFastMethod.v = method;
-        controls = 0;
+        controls = strengthDraws = 0;
         MochizukiRenoGroup(&cfg, 2);
-        if (controls != 1) {
+        if (controls != 2 || strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes) {
             std::cerr << method << " fast controls " << controls << "\n"; return 4;
         }
     }
@@ -194,20 +208,51 @@ int run()
     toggle = false;
     check(q.MochizukiRenoPassesMode.v == 1 && q.MochizukiRenoFastMethod.v == 4, "switch to Fast preserves Interleaved");
 
-    // Only the real pass slider is editable. All five legacy Fast profiles remain intact.
+    // Both menus share the Fast strength, without exposing a method or editing any legacy values.
     for (int mode = -1; mode < 5; ++mode)
     {
         Config c;
         c.MochizukiRenoPassesMode.v = mode < 0 ? 0 : 1;
         c.MochizukiRenoFastMethod.v = std::max(mode, 0);
+        strengthDraws = 0;
+        fv = 2.37f;
         edit = true;
         RenderBasicMenu(&c);
         edit = false;
+        check(strengthDraws == (mode >= 0) && c.MochizukiRenoFastStrength.writes == (mode >= 0),
+              "show exactly one strength slider in Fast only");
+        strengthDraws = 0;
+        MochizukiRenoGroup(&c, 2);
+        check(strengthDraws == (mode >= 0) && (mode < 0 || strengthShown == fv),
+              "advanced sees Basic fractional strength in Fast only");
         const int w[] = { c.MochizukiRenoPasses.writes, c.MochizukiRenoFastExtrapolationPasses.writes,
                           c.MochizukiRenoFastFeedbackPasses.writes, c.MochizukiRenoFastHybridPasses.writes,
                           c.MochizukiRenoFastEditStrength.writes, c.MochizukiRenoFastInterleavedPasses.writes };
         for (int i = 0; i < 6; i++)
             check(w[i] == (mode < 0 && i == 0), "write only selected mode parameter");
+    }
+    for (bool advanced : {false, true}) {
+        Config c;
+        c.MochizukiRenoPassesMode.v = 1;
+        auto& strength = c.MochizukiRenoFastStrength;
+        auto show = [&]() { if (advanced) MochizukiRenoGroup(&c, 2); else BasicPasses(&c); };
+        for (auto [raw, expected] : {std::pair{NAN, 2.f}, {INFINITY, 2.f}, {-INFINITY, 2.f},
+                                     {-1.f, 1.f}, {8.f, 3.f}, {1.65f, 1.65f}, {2.f, 2.f}, {2.35f, 2.35f}}) {
+            strength.v = raw;
+            const int before = strength.writes;
+            show();
+            check(strengthShown == expected && strength.writes == before, "safe display without rewriting INI");
+            fv = raw;
+            edit = true;
+            show();
+            edit = false;
+            check(strength.v == expected && strength.writes == before + 1, "bounded, finite strength after typing");
+        }
+        toggle = true;
+        show();
+        show();
+        toggle = false;
+        check(c.MochizukiRenoPassesMode.v == 1 && strength.v == 2.35f, "preserve strength across mode switch");
     }
     Config r;
     r.MochizukiRenoUnlockPasses.v = true;
@@ -353,6 +398,7 @@ int main() {
     c.NrFoveation = 4;
     c.MochizukiContinuity = false;
     c.MochizukiFrameReuse = true;
+    c.MochizukiRenoFastStrength = 2.35f;
     c.LegacyFlowEngine = 1u;
     c.AmdGraphicsWait = 3;
     c.MochizukiPlacement = "after";
@@ -364,6 +410,7 @@ int main() {
         assert(!c.LemmyHudGuard);
         assert(!c.MochizukiContinuity.has_value() && c.MochizukiContinuity.value_or_default());
         assert(!c.MochizukiFrameReuse.value_or_default());
+        assert(!c.MochizukiRenoFastStrength.has_value() && c.MochizukiRenoFastStrength.value_or_default() == 2.f);
         assert(c.LegacyFlowEngine == 1u && c.AmdGraphicsWait == 3);
         assert(!c.MochizukiPlacement && !c.MochizukiAco && !c.MochizukiRdna2Int8);
     }

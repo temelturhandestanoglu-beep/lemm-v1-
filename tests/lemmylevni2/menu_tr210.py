@@ -15,6 +15,8 @@ extra = i18n.read_table('tr_runtime')
 src = (root / 'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc').read_text(encoding='utf-8')
 reno = {key for key, _, stack in i18n.literals(src) if key and any(s.startswith('MZR_') for s in stack)}
 assert len(reno) >= 163
+assert 'Pass strength' in reno
+assert '2.00 keeps the original Fast 2 Pass look. Lower values soften the second stage. Higher values add a limited boost without a third model run.' in reno
 missing = sorted(reno - main.keys() - extra.keys())
 assert not missing, f'{len(missing)} missing RenoDX strings, e.g. {missing[:4]}'
 assert not set(main).intersection(extra)
@@ -104,6 +106,7 @@ int main() {
     };
     check(Tables::turkish);
     check(extra);
+    assert(std::string(Label("Pass strength")) == "Geçiş gücü###Pass strength");
     assert(std::string(Label("Shadows##x")) == "Gölgeler###Shadows##x");
     assert(std::string(Label("Shadows###x")) == "Gölgeler###x");
     assert(std::string(Label("##internal")) == "##internal");

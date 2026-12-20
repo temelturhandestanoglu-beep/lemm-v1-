@@ -196,7 +196,9 @@ nr::ColourFrame upload(Frame& f)
     return out;
 }
 
-Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=false)
+// Odd period so both alternating slots see every value, including returns to 2.00.
+constexpr float sweep[] = {1.f, 1.5f, 2.f, 2.5f, 3.f, 2.f, 2.f};
+Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=false, bool edit=false)
 {
     StageConfig cfg {};
     cfg.shaders=shaders;
@@ -228,6 +230,11 @@ Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=fal
     unsigned total=0;
     for(unsigned i=0;i<N;++i)
     {
+        if (edit)
+        {
+            s.fast_strength=sweep[i%std::size(sweep)];
+            stage.set(s);
+        }
         draw(colour,motion,depth,i);
         const auto cmd=gpu.cmd;
         VK_OK(vkResetCommandBuffer(cmd,0));
@@ -360,7 +367,7 @@ Scores report(const Clip& ref,const Clip& clip, const char* mode)
 int main(int argc,char** argv)
 try
 {
-    require(argc==3 || argc==4,"Usage: fast217 surrogate.spv current-spv [prior-spv]");
+    require(argc>=3 && argc<=5,"Usage: fast217 surrogate.spv current-spv [prior-spv [pre-slider-spv]]");
     option("NR_RENODX_ROBUST","1");
     option("NR_RDX_CD","0");
     option("NR_RENODX_PROF","0");
@@ -416,6 +423,25 @@ try
             require(fresh==run(gpu,net,argv[2],{"preset-2-reset-warm",0,2,true,false,true},true),
                     "Warm reset mismatch");
             std::printf("PASS cold vs warm, %u matching pixels across four clips\n",unsigned(4*N*W*H));
+            for (bool motion : {false,true})
+            {
+                const Mode live {motion ? "strength-live" : "strength-spatial",0,2,motion};
+                const auto& original=motion ? out : fallback;
+                if (argc==5)
+                    require(original==run(gpu,net,argv[4],live),"Default pixels changed versus 7c08ee4");
+                const auto edited=run(gpu,net,argv[2],live,true,true);
+                bool changed[std::size(sweep)] {};
+                for (unsigned i=0;i<N;++i)
+                {
+                    const auto j=i%std::size(sweep);
+                    if (sweep[j]==2.f)
+                        require(edited[i]==original[i],"Strength edit leaked into default history");
+                    else if (edited[i]!=original[i]) changed[j]=true;
+                }
+                for (unsigned j=0;j<std::size(sweep);++j)
+                    require(sweep[j]==2.f || changed[j],"Strength control had no effect at "+std::to_string(sweep[j]));
+                std::printf("PASS %s: 1.00 to 3.00, exact returns to 2.00\n",live.name);
+            }
         }
         else if (m.method==1 || m.method==4) require(fallback==out,label+" unexpectedly used motion");
         else require(fallback==one, label+" differs from single pass");
@@ -428,7 +454,13 @@ try
         if (resetFrame(i)) require(fresh[i]==unguided[i],"Reset output changed without depth");
     require(noDepthScore.back().sum<single.back().sum && noDepthScore.back().diff<single.back().diff,
             "No-depth estimate regressed to single-pass error");
-    if (argc==4)
+    if (argc==5)
+    {
+        require(unguided==run(gpu,net,argv[4],noDepth),"No-depth default changed versus 7c08ee4");
+        std::printf("PASS 7c08ee4 vs default, %u matching pixels with depth, without depth and without motion\n",
+                    unsigned(3*N*W*H));
+    }
+    if (argc>=4)
     {
         const auto prior=run(gpu,net,argv[3],{"preset-2-prior",0,2});
         for (unsigned i=0;i<N;++i)
