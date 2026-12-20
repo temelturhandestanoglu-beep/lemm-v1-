@@ -57,9 +57,8 @@ struct Probe
         desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
         desc.Width = Bytes;
         desc.Height = desc.DepthOrArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
-        return SUCCEEDED(device->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc,
-                                                         D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                                                         IID_PPV_ARGS(&buffer)));
+        return SUCCEEDED(device->CreateCommittedResource(
+            &props, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&buffer)));
     }
 
     void Fail()

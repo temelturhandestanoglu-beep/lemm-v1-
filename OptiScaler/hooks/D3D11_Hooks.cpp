@@ -279,7 +279,8 @@ static HRESULT hkD3D11CreateDevice(IDXGIAdapter* pAdapter, D3D_DRIVER_TYPE Drive
 
     _skipDx11Create = false;
 
-    if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr && State::Instance().currentD3D12Device == nullptr)
+    if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr &&
+        State::Instance().currentD3D12Device == nullptr)
     {
         LOG_INFO("Device captured");
         HookToDeviceLocal(*ppDevice);
@@ -432,7 +433,8 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
     const bool wrappedInside = State::Instance().currentWrappedSwapchain != wrappedBefore &&
                                State::Instance().currentWrappedSwapchain != nullptr;
 
-    if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr && State::Instance().currentD3D12Device == nullptr)
+    if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr &&
+        State::Instance().currentD3D12Device == nullptr)
     {
         LOG_INFO("Device captured");
         HookToDeviceLocal(*ppDevice);

@@ -1443,8 +1443,7 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     versionQuery.device = device; // only for DirectX 12 applications
     uint64_t versionCount = 0;
     versionQuery.outputCount = &versionCount;
-    if (Api22().Query(nullptr, &versionQuery.header) != FFX_API_RETURN_OK ||
-        !LemmyAmd22::ValidCount(versionCount))
+    if (Api22().Query(nullptr, &versionQuery.header) != FFX_API_RETURN_OK || !LemmyAmd22::ValidCount(versionCount))
     {
         LOG_WARN("FG provider returned no valid version list");
         _isActive = false;
@@ -1456,8 +1455,8 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     State::Instance().ffxFGVersionNames.resize(versionCount);
     versionQuery.versionIds = State::Instance().ffxFGVersionIds.data();
     versionQuery.versionNames = State::Instance().ffxFGVersionNames.data();
-    if (Api22().Query(nullptr, &versionQuery.header) != FFX_API_RETURN_OK ||
-        !LemmyAmd22::ValidCount(versionCount) || versionCount > capacity)
+    if (Api22().Query(nullptr, &versionQuery.header) != FFX_API_RETURN_OK || !LemmyAmd22::ValidCount(versionCount) ||
+        versionCount > capacity)
     {
         State::Instance().ffxFGVersionNames.clear();
         State::Instance().ffxFGVersionIds.clear();
@@ -1467,12 +1466,12 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     }
     State::Instance().ffxFGVersionNames.resize(versionCount);
     State::Instance().ffxFGVersionIds.resize(versionCount);
-    const int selected = LemmyAmd22::Select(State::Instance().ffxFGVersionIds.data(),
-                                            State::Instance().ffxFGVersionNames.data(), versionCount,
-                                            _amd22 != nullptr, Config::Instance()->FfxFGIndex.value_or_default());
-    if (selected < 0 ||
-        std::any_of(State::Instance().ffxFGVersionNames.begin(), State::Instance().ffxFGVersionNames.end(),
-                    [](const char* value) { return !value || !*value; }))
+    const int selected =
+        LemmyAmd22::Select(State::Instance().ffxFGVersionIds.data(), State::Instance().ffxFGVersionNames.data(),
+                           versionCount, _amd22 != nullptr, Config::Instance()->FfxFGIndex.value_or_default());
+    if (selected < 0 || std::any_of(
+                            State::Instance().ffxFGVersionNames.begin(), State::Instance().ffxFGVersionNames.end(),
+                            [](const char* value) { return !value || !*value; }))
     {
         State::Instance().ffxFGVersionNames.clear();
         State::Instance().ffxFGVersionIds.clear();

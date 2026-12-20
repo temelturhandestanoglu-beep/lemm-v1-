@@ -355,8 +355,8 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
         bool lastWrapper = false;
         {
             std::lock_guard lock(liveMutex);
-            lastWrapper = std::none_of(live.begin(), live.end(), [this](const auto& w)
-                                      { return w.first != this && w.second == _fgSwapChain; });
+            lastWrapper = std::none_of(live.begin(), live.end(),
+                                       [this](const auto& w) { return w.first != this && w.second == _fgSwapChain; });
         }
         if (lastWrapper)
             PauseForTransition(_fgSwapChain);
@@ -795,8 +795,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
     // is tried once more with that swapchain's own flags and format; if that fails too the game gets the error.
     if (SUCCEEDED(realResult))
         _RefreshCachedSwapchainDesc();
-    if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr &&
-        fgResult != DXGI_ERROR_DEVICE_REMOVED && fgResult != DXGI_ERROR_WAS_STILL_DRAWING)
+    if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr && fgResult != DXGI_ERROR_DEVICE_REMOVED &&
+        fgResult != DXGI_ERROR_WAS_STILL_DRAWING)
     {
         LOG_WARN("Dx11wDx12SC: the D3D12 swapchain's ResizeBuffers failed: {:X}; trying once more", (UINT) fgResult);
         if (_ResizeFgToReal())
@@ -1068,8 +1068,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
     // is tried once more with that swapchain's own flags and format; if that fails too the game gets the error.
     if (SUCCEEDED(realResult))
         _RefreshCachedSwapchainDesc();
-    if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr &&
-        fgResult != DXGI_ERROR_DEVICE_REMOVED && fgResult != DXGI_ERROR_WAS_STILL_DRAWING)
+    if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr && fgResult != DXGI_ERROR_DEVICE_REMOVED &&
+        fgResult != DXGI_ERROR_WAS_STILL_DRAWING)
     {
         LOG_WARN("Dx11wDx12SC: the D3D12 swapchain's ResizeBuffers failed: {:X}; trying once more", (UINT) fgResult);
         if (_ResizeFgToReal())

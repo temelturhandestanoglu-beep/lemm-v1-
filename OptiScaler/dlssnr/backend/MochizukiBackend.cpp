@@ -1048,7 +1048,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY;
     if (!frame.fastMotionAvailable)
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION;
-    const bool originSupported = (!frame.motionLeft && !frame.motionTop) || fi.struct_size >= sizeof(MochizukiNrFrameInfo);
+    const bool originSupported =
+        (!frame.motionLeft && !frame.motionTop) || fi.struct_size >= sizeof(MochizukiNrFrameInfo);
     if (originSupported && frame.frameReuseEligible && api->getFeatures &&
         (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))
     {

@@ -2025,16 +2025,18 @@ void XeFG_Dx12::ObserveHud22(int index)
         if (_hud22)
             _hud22->Reset();
     };
-    if ((!protect && !config->FGXeFGHudlessProbe.value_or_default()) || (_hud22 && _hud22->stopped) ||
-        !_isActive || _waitingNewFrameData || IsPaused() || IsHdr() || _generationOff || !_swapChain ||
-        !_swapChainContext || !_device || !_gameCommandQueue || !_uiFence || _countNeedsReinit || _guideMisses ||
+    if ((!protect && !config->FGXeFGHudlessProbe.value_or_default()) || (_hud22 && _hud22->stopped) || !_isActive ||
+        _waitingNewFrameData || IsPaused() || IsHdr() || _generationOff || !_swapChain || !_swapChainContext ||
+        !_device || !_gameCommandQueue || !_uiFence || _countNeedsReinit || _guideMisses ||
         _hudlessFormats.blocked.load(std::memory_order_acquire) || index != GetIndex() || !_lastDispatchedFrame ||
         _frameCount != _lastDispatchedFrame + 1 || _reset[index] || WaitingExecution(index) ||
         (input != FGInput::DLSSG && input != FGInput::FSRFG && input != FGInput::FSRFG30 && input != FGInput::XeFG &&
-         input != FGInput::NvngxFG) || config->FGDrawUIOverFG.value_or_default() || State::Instance().fgHudlessCompare ||
-        config->FGDisableHudless.value_or_default() || config->FGRectLeft.has_value() || config->FGRectTop.has_value() ||
-        config->FGRectWidth.has_value() || config->FGRectHeight.has_value() || _interpolationLeft[index].value_or(0) ||
-        _interpolationTop[index].value_or(0) || (_interpolationWidth[index] && _interpolationWidth[index] != _width) ||
+         input != FGInput::NvngxFG) ||
+        config->FGDrawUIOverFG.value_or_default() || State::Instance().fgHudlessCompare ||
+        config->FGDisableHudless.value_or_default() || config->FGRectLeft.has_value() ||
+        config->FGRectTop.has_value() || config->FGRectWidth.has_value() || config->FGRectHeight.has_value() ||
+        _interpolationLeft[index].value_or(0) || _interpolationTop[index].value_or(0) ||
+        (_interpolationWidth[index] && _interpolationWidth[index] != _width) ||
         (_interpolationHeight[index] && _interpolationHeight[index] != _height))
         return skip();
 
@@ -2049,8 +2051,8 @@ void XeFG_Dx12::ObserveHud22(int index)
         if (it == resources.end())
             return nullptr;
         auto& r = it->second;
-        if (!r.GetResource() || r.validity != FG_ResourceValidity::UntilPresent || r.waitingExecution ||
-            r.left || r.top || r.width != _width || r.height != _height || IsResourceReady(type, index))
+        if (!r.GetResource() || r.validity != FG_ResourceValidity::UntilPresent || r.waitingExecution || r.left ||
+            r.top || r.width != _width || r.height != _height || IsResourceReady(type, index))
             return nullptr;
         return &r;
     };
@@ -2071,11 +2073,11 @@ void XeFG_Dx12::ObserveHud22(int index)
             return false;
         const auto desc = texture->GetDesc();
         return desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && desc.SampleDesc.Count == 1 &&
-               desc.DepthOrArraySize == 1 && desc.MipLevels == 1 && desc.Width == _width &&
-               desc.Height == _height && desc.Format == format;
+               desc.DepthOrArraySize == 1 && desc.MipLevels == 1 && desc.Width == _width && desc.Height == _height &&
+               desc.Format == format;
     };
-    if ((format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_B8G8R8A8_UNORM) ||
-        !compatible(back.Get()) || !compatible(clean->GetResource()) || clean->GetResource() == back.Get())
+    if ((format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_B8G8R8A8_UNORM) || !compatible(back.Get()) ||
+        !compatible(clean->GetResource()) || clean->GetResource() == back.Get())
         return skip();
 
     auto* ui = _noUi[index] || config->FGDisableUI.value_or_default() ? nullptr : plane(FG_ResourceType::UIColor);
@@ -2118,9 +2120,9 @@ void XeFG_Dx12::ObserveHud22(int index)
 void XeFG_Dx12::TagUi22(int index, UINT64 frame)
 {
     auto& probe = *_hud22;
-    if (!_hudComposition22 || !Config::Instance()->FGXeFGTranslucentHud.value_or_default() ||
-        !_isActive || IsPaused() || _generationOff || probe.rejected || !probe.current.ui ||
-        frame != probe.previous || frame != _frameCount || !probe.history.Supports(frame, probe.current) ||
+    if (!_hudComposition22 || !Config::Instance()->FGXeFGTranslucentHud.value_or_default() || !_isActive ||
+        IsPaused() || _generationOff || probe.rejected || !probe.current.ui || frame != probe.previous ||
+        frame != _frameCount || !probe.history.Supports(frame, probe.current) ||
         Config::Instance()->FGDrawUIOverFG.value_or_default() || Config::Instance()->FGDisableUI.value_or_default() ||
         !Config::Instance()->FGXeFGUIComposition.value_or_default() || !XeFGProxy::D3D12TagFrameResource() ||
         Version() < feature_version { 1, 2, 2 })

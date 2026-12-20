@@ -43,4 +43,4 @@ inline int Select(const uint64_t* ids, const char* const* names, uint64_t count,
     const int index = configured >= 0 && static_cast<uint64_t>(configured) < count ? configured : 0;
     return names[index] && *names[index] ? index : -1;
 }
-}
+} // namespace LemmyAmd22

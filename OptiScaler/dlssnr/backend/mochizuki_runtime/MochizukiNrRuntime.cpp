@@ -618,12 +618,12 @@ Format MotionFormat(DXGI_FORMAT f)
 // clamping, resource setup or recording. The D3D12 box's exclusive right and bottom must fit in UINT.
 bool ShiftedMotionValid(const D3D12_RESOURCE_DESC& md, UINT left, UINT top, UINT w, UINT h, float sx, float sy)
 {
-    return md.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && md.SampleDesc.Count == 1 &&
-           md.DepthOrArraySize == 1 && !(md.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) &&
+    return md.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && md.SampleDesc.Count == 1 && md.DepthOrArraySize == 1 &&
+           !(md.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) &&
            (md.Format == DXGI_FORMAT_R16G16_FLOAT || md.Format == DXGI_FORMAT_R32G32_FLOAT ||
             md.Format == DXGI_FORMAT_R16G16B16A16_FLOAT || md.Format == DXGI_FORMAT_R32G32B32A32_FLOAT) &&
-           std::isfinite(sx) && std::isfinite(sy) && sx && sy && w && h && md.Width <= UINT32_MAX &&
-           w <= md.Width && h <= md.Height && left <= md.Width - w && top <= md.Height - h;
+           std::isfinite(sx) && std::isfinite(sy) && sx && sy && w && h && md.Width <= UINT32_MAX && w <= md.Width &&
+           h <= md.Height && left <= md.Width - w && top <= md.Height - h;
 }
 
 // The game's depth as the network's temporal path reads it: one float or unorm channel, which the core blits into its
@@ -6635,7 +6635,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                     const UINT mh = info->motion_height ? info->motion_height : h;
                     if (info->motion == info->color || info->motion == info->depth ||
                         bool(info->motion_width) != bool(info->motion_height) ||
-                        !ShiftedMotionValid(md, motionLeft, motionTop, mw, mh, info->motion_scale_x, info->motion_scale_y))
+                        !ShiftedMotionValid(md, motionLeft, motionTop, mw, mh, info->motion_scale_x,
+                                            info->motion_scale_y))
                         return Fail(MZ_NR_INVALID_ARGUMENT, "PrepareFrame: invalid shifted motion rectangle");
                 }
                 mf = MotionFormat(md.Format);
@@ -6990,8 +6991,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 auto& t = s->historyTrace;
                 if (t.Note(mf.vk != 0, motionLeft || motionTop, queuedReset, mf.vk && info->reset, !continuous))
                     nr::logf("[mochizuki] LemmyHistory22 prepared=%llu spatial=%llu shifted=%llu resets=%llu "
-                             "pending=%llu requested=%llu gap=%llu resumed=%llu", t.frames, t.spatial, t.shifted,
-                             t.resets, t.pending, t.requested, t.gaps, t.resumed);
+                             "pending=%llu requested=%llu gap=%llu resumed=%llu",
+                             t.frames, t.spatial, t.shifted, t.resets, t.pending, t.requested, t.gaps, t.resumed);
             }
             next.state = MZ_NR_JOB_PREPARED;
             {

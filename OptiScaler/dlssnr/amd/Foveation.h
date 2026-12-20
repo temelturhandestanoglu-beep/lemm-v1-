@@ -390,7 +390,7 @@ class Passes
         const UINT gh = f.afterUpscale && f.guideHeight ? f.guideHeight : f.height;
         k = { { f.width, f.height },
               { w, h },
-              { (std::max)(gw, 1u), (std::max)(gh, 1u) },
+              { (std::max) (gw, 1u), (std::max) (gh, 1u) },
               { float(f.motionWidth ? f.motionWidth : gw), float(f.motionHeight ? f.motionHeight : gh) },
               { f.motionScaleX, f.motionScaleY },
               (depth ? 1u : 0u) | (f.motion ? 2u : 0u),

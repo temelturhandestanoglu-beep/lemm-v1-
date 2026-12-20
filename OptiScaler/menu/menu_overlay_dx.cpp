@@ -678,7 +678,8 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                 const UINT64 waitValue = g_allocatorFenceValues[g_menuSlot];
                 if (waitValue)
                 {
-                    const auto status = Fence22::Wait(g_menuFence, g_menuFenceEvent, waitValue, GetTickCount64() + 2000);
+                    const auto status =
+                        Fence22::Wait(g_menuFence, g_menuFenceEvent, waitValue, GetTickCount64() + 2000);
                     if (FAILED(status))
                     {
                         LOG_ERROR("Menu fence wait failed: {:X}", (UINT) status);

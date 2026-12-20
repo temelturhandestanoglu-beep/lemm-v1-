@@ -11,7 +11,12 @@ namespace FgQueues22
 {
 template <typename T> inline auto Adopt(T* value)
 {
-    return std::shared_ptr<T>(value, [](T* p) { if (p) p->Release(); });
+    return std::shared_ptr<T>(value,
+                              [](T* p)
+                              {
+                                  if (p)
+                                      p->Release();
+                              });
 }
 
 inline bool Same(IUnknown* left, IUnknown* right)

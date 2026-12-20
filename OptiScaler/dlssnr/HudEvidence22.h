@@ -22,11 +22,16 @@ inline const char* Name(Finding f)
 {
     switch (f)
     {
-    case Finding::DarkOrFlat: return "inconclusive";
-    case Finding::EmptyCandidate: return "suspect-empty";
-    case Finding::Scene: return "scene";
-    case Finding::InconsistentUI: return "ui-mismatch";
-    case Finding::Translucent: return "alpha-verified";
+    case Finding::DarkOrFlat:
+        return "inconclusive";
+    case Finding::EmptyCandidate:
+        return "suspect-empty";
+    case Finding::Scene:
+        return "scene";
+    case Finding::InconsistentUI:
+        return "ui-mismatch";
+    case Finding::Translucent:
+        return "alpha-verified";
     }
     return "unknown";
 }

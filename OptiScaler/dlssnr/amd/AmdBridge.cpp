@@ -812,16 +812,16 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         const bool shifted = motionX || motionY;
         const UINT mw = f.motionWidth ? f.motionWidth : f.width;
         const UINT mh = f.motionHeight ? f.motionHeight : f.height;
-        const bool declared = haveFlags && ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes)
-                                                ? renderWidth && renderHeight
-                                                : displayMotionDeclared);
+        const bool declared =
+            haveFlags &&
+            ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) ? renderWidth && renderHeight : displayMotionDeclared);
         if (!std::isfinite(f.motionScaleX) || !std::isfinite(f.motionScaleY) || !fits(motion, mw, mh) ||
-            (shifted && (!mochizuki || !declared || !xKnown || !yKnown || !scaleXKnown || !scaleYKnown ||
-                         !f.motionScaleX || !f.motionScaleY || f.motion == f.colour || f.motion == f.depth ||
-                         motion.Width > UINT32_MAX || motionX > motion.Width - mw || motionY > motion.Height - mh ||
-                         (motion.Format != DXGI_FORMAT_R16G16_FLOAT && motion.Format != DXGI_FORMAT_R32G32_FLOAT &&
-                          motion.Format != DXGI_FORMAT_R16G16B16A16_FLOAT &&
-                          motion.Format != DXGI_FORMAT_R32G32B32A32_FLOAT))))
+            (shifted &&
+             (!mochizuki || !declared || !xKnown || !yKnown || !scaleXKnown || !scaleYKnown || !f.motionScaleX ||
+              !f.motionScaleY || f.motion == f.colour || f.motion == f.depth || motion.Width > UINT32_MAX ||
+              motionX > motion.Width - mw || motionY > motion.Height - mh ||
+              (motion.Format != DXGI_FORMAT_R16G16_FLOAT && motion.Format != DXGI_FORMAT_R32G32_FLOAT &&
+               motion.Format != DXGI_FORMAT_R16G16B16A16_FLOAT && motion.Format != DXGI_FORMAT_R32G32B32A32_FLOAT))))
         {
             f.motion = nullptr;
             f.motionWidth = f.motionHeight = 0;

@@ -6643,7 +6643,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         { FGOutput::XeFG, "XeFG", "XeFG - heaviest, but best universal FG\n\nXeFG 3 overall deals best with HUD\n\nEnable UI Composition if HUD ghosting" },
         { FGOutput::Reprojection, "Reprojection (WIP)", "Reprojects the game image using new mouse data\nKinda like Reflex 2, perceived latency improvement\n\n- REQUIRES DLSSG VIA STREAMLINE AS INPUT\n- Only works with first person perspective games\n- Only mouse, no controller\n- If possible, disable any mouse/camera smoothing in the game\n" },
         { FGOutput::OpenFG, "OpenFG (experimental)", "OpenFG: our DLSS-FG reimplementation, RX 9000 and RX 7000 (RX 7000 experimental)\nNeeds nvngx_dlssg.dll in the game's folder (the weights come from it)\n\nFG Input DLSSG: runs as the game's DLSS Frame Generation, the game's own\nswitch and multiplier (up to 6X), Streamline paces\nOther inputs: on the FSR FG swapchain, 2X, or up to 6X with its Multiplier\n(OptiScaler paces them), OpenFG switch below" },
-        { FGOutput::AmdMfg, "AMD MFG (2x-6x)", "RX 9000 / DX12 / Windows 11. Oyun içi yükseltici gerekir. Çarpan için Home. Deneysel." },
+        { FGOutput::AmdMfg, "AMD MFG (2x-6x)", "RX 9000 / DX12 / Windows 11. Requires in-game upscaling. Home for multiplier. Experimental." },
     };
 
     // clang-format on
@@ -6693,11 +6693,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     const bool nativeDx12 = state.swapchainApi == API::DX12 && !primaryGpu.d3d12IsVkd3dProton &&
                             state.swapchainInteropApi == SwapchainInteropApi::None;
     const bool amdInput = config->FGInput.value_or_default() == FGInput::Upscaler && !finalImageOptiFg;
-    amdMfg.set_disabled(!LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux), nativeDx12,
-                                             amdInput, primaryGpu.vendorId, primaryGpu.deviceId),
-                        "AMD MFG için Windows 11, RX 9000 ve doğrudan DX12 gerekir");
-    amdMfg.set_disabled(!amdInput,
-                        "Kare girdisini yükseltici yapın ve ölçeklemesiz NR seçeneğini kapatın");
+    amdMfg.set_disabled(!LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux), nativeDx12, amdInput,
+                                              primaryGpu.vendorId, primaryGpu.deviceId),
+                        "AMD MFG requires Windows 11, RX 9000 and native DX12");
+    amdMfg.set_disabled(!amdInput, "Select Upscaler as input and turn off final-image NR");
 
     // OpenFG output requirements: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output, or Vulkan
     // with [FrameGen] OpenFGVulkan (experimental)
@@ -6923,12 +6922,12 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         if (wantAmd)
             configFgOutput = FGOutput::FSRFG;
         if (state.amdMfgRequested22)
-            ImGui::TextUnformatted(state.amdMfgReady22.load()
-                ? "AMD MFG | Home ile 2x-6x veya dinamik DFG"
-                : "AMD MFG etkin değil. Oyun girdisini ve OptiScaler.log dosyasını kontrol edin.");
-        state.fgSettingsChanged = wantAmd != state.amdMfgRequested22 ||
-                                  state.activeFgOutput != configFgOutput || state.openFgActive != configOpenFg ||
-                                  state.activeFgInput != configFgInput || configNvngxChanged;
+            ImGui::TextUnformatted(MenuLocale::Text(
+                state.amdMfgReady22.load() ? "AMD MFG | Home for 2x-6x or dynamic DFG"
+                                           : "AMD MFG inactive. Check the game input and OptiScaler.log."));
+        state.fgSettingsChanged = wantAmd != state.amdMfgRequested22 || state.activeFgOutput != configFgOutput ||
+                                  state.openFgActive != configOpenFg || state.activeFgInput != configFgInput ||
+                                  configNvngxChanged;
 
         if (state.fgSettingsChanged)
         {
@@ -7504,7 +7503,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
             const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
                                                 config->FfxFGIndex.value_or_default(), _ffxFGIndex);
-            if (versions > 0 && !state.amdMfgReady22.load())
+            if (versions > 0 && !state.amdMfgRequested22)
             {
                 ImGui::PushItemWidth(115.0f * menuResScale);
 

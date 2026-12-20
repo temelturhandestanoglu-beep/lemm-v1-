@@ -46,6 +46,7 @@ dx9 = {
 def original(entry):
     meta, name = entry.split(b'\t', 1)
     path = name.decode()
+    data = None
     if path in review['REVIEW']:
         prefix, current = meta.rsplit(b' ', 1)
         data = review['reverse'](path, git('cat-file', 'blob', current.decode()))
@@ -58,7 +59,9 @@ def original(entry):
         meta = prefix + b' ' + previous
     if path in ('OptiScaler.ini', 'OptiScaler/Config.h', 'lemmylevni/Kur.ps1'):
         prefix, oid = meta.rsplit(b' ', 1)
-        data = restore(path, git('cat-file', 'blob', oid.decode()))
+        # A depth-1 checkout has only the current blob. The reviewed earlier bytes
+        # are already in memory. Their exact original oid was checked by reverse().
+        data = restore(path, data if data is not None else git('cat-file', 'blob', oid.decode()))
         meta = prefix + b' ' + subprocess.check_output(['git', 'hash-object', '--stdin'], input=data, cwd=root).strip()
     return meta + b'\t' + name + b'\0'
 

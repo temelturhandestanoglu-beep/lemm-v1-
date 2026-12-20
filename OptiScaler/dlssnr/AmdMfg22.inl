@@ -5,7 +5,8 @@
 // Vulkan and OpenFG continue using the normal FFX loader and its context map.
 const FfxModule& FSRFG_Dx12::Api22() const
 {
-    static const FfxModule stock = [] {
+    static const FfxModule stock = []
+    {
         FfxModule api {};
         api.CreateContext = &FfxApiProxy::D3D12_CreateContext;
         api.DestroyContext = &FfxApiProxy::D3D12_DestroyContext;
@@ -49,14 +50,16 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
         return;
     }
     // Qualified by a private ABI export. Never load a similarly named DLL from PATH.
-    static const FfxModule dedicated = [] {
+    static const FfxModule dedicated = []
+    {
         FfxModule api {};
         const auto path = Util::DllPath().parent_path() / L"OptiScaler" / L"AmdMfg" / L"LemmyAmdMfg.dll";
-        auto dll = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        auto dll =
+            LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!dll)
             return api;
         const auto proc = KernelBaseProxy::GetProcAddress_();
-        auto ready = reinterpret_cast<unsigned(*)()>(proc(dll, "LemmyAmdReady22"));
+        auto ready = reinterpret_cast<unsigned (*)()>(proc(dll, "LemmyAmdReady22"));
         api.CreateContext = reinterpret_cast<PfnFfxCreateContext>(proc(dll, "ffxCreateContext"));
         api.DestroyContext = reinterpret_cast<PfnFfxDestroyContext>(proc(dll, "ffxDestroyContext"));
         api.Configure = reinterpret_cast<PfnFfxConfigure>(proc(dll, "ffxConfigure"));
@@ -96,4 +99,3 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
     }
     LOG_WARN("AMD MFG unavailable: missing private module or ML provider, keeping stock FSR FG");
 }
-
