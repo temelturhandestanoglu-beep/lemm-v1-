@@ -5,7 +5,8 @@ of the real 2.1.15 full installer (run in CI's tam-paket job, after the real com
 Copies have one change and a rebuilt SHA256SUMS.txt so that the target check must catch it.
   a file added to the installed list, an executable line of kurulum/Kur.ps1, an OptiScaler.ini line beyond the
   version, and kurulum/NrCopies.ps1. For 2.1.17 also reject wrong clean defaults, stale DLLs,
-  missing build markers, stale or tampered fast shaders and unexpected file changes.
+  missing build markers, stale or tampered fast shaders and unexpected file changes. For 2.2
+  the three shaders stay identical. Only the four reviewed AMD MFG components may be added.
 
   python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.14-lemmylevni 2.1.15-lemmylevni
 """
@@ -51,11 +52,15 @@ def main(old, new, old_ver, new_ver):
     def copies(c):
         c['kurulum/NrCopies.ps1'] = c['kurulum/NrCopies.ps1'] + b'\r\n# 2.1.15 test\r\n'
 
+    upgrade22 = (old_ver, new_ver) == ('2.1.17-lemmylevni', '2.2-lemmylevni')
+    version = new_ver.split('-')[0]
+    kur_error = ('installer script differs from reviewed source: kurulum/Kur.ps1' if upgrade22 else
+                 'installer script differs from the previous full installer: Kur.ps1')
     cases = [('a file added to the installed list', add, 'installed file list changed'),
-             ('an executable line of Kur.ps1', script, 'installer script differs from the previous full installer: Kur.ps1'),
+             ('an executable line of Kur.ps1', script, kur_error),
              ('an OptiScaler.ini line beyond the version', ini, f'{new_ver} must preserve the complete {old_ver} INI'),
              ('kurulum/NrCopies.ps1', copies, 'installer script changed: NrCopies.ps1')]
-    if (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni'):
+    if upgrade22 or (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni'):
         def replace(path, old_bytes, new_bytes):
             def change(c):
                 assert old_bytes in c[path], path
@@ -72,30 +77,59 @@ def main(old, new, old_ver, new_ver):
         for value in (b'false', b'true', b'auto\r\nMochizukiContinuity=false'):
             cases.append((f'wrong clean default {value}', replace('OptiScaler.ini', key, b'MochizukiContinuity=' + value),
                           'continuity must be auto'))
-        for dll, marker in (('OptiScaler.dll', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
-                            ('MochizukiNrRuntime.dll', b'LEMMY_217_ADAPTIVE_VRAM')):
-            cases.append((f'old {dll}', restore(dll), f'stale 2.1.16 binary: {dll}'))
-            cases.append((f'no 2.1.17 marker in {dll}', replace(dll, marker, bytes(len(marker))),
-                          f'missing 2.1.17 build marker in {dll}'))
+        markers = [('OptiScaler.dll', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
+                   ('MochizukiNrRuntime.dll', b'LEMMY_217_ADAPTIVE_VRAM')]
+        for dll, _ in markers:
+            cases.append((f'old {dll}', restore(dll), f'stale {old_ver.split("-")[0]} binary: {dll}'))
+        if upgrade22:
+            markers.extend([('OptiScaler.dll', b'LemmyAmdReady22'),
+                            ('MochizukiNrRuntime.dll', b'LemmyHistory22')])
+        for dll, marker in markers:
+            cases.append((f'no {marker!r} marker in {dll}', replace(dll, marker, bytes(len(marker))),
+                          f'missing {version} build marker in {dll}'))
 
-        def change_shader(path):
+        def flip(path):
             def change(c):
                 body = c[path]
                 c[path] = body[:-1] + bytes([body[-1] ^ 1])
             return change
 
         for shader in tam.renodx217.PAIR:
-            cases.append((f'old {shader}', restore(shader), f'stale or missing 2.1.17 shader: {shader}'))
-            cases.append((f'modified {shader}', change_shader(shader), f'2.1.17 shader differs from CI build: {shader}'))
+            if upgrade22:
+                cases.append((f'changed since 2.1.17 {shader}', flip(shader), f'dlssnr-amd changed: {shader}'))
+            else:
+                cases.append((f'old {shader}', restore(shader), f'stale or missing 2.1.17 shader: {shader}'))
+            cases.append((f'modified {shader}', flip(shader), f'{version} shader differs from CI build: {shader}'))
         other = 'dlssnr-amd/shaders/renodx/renodx_il0.spv'
-        cases.append(('unrelated shader', change_shader(other), f'dlssnr-amd changed: {other}'))
+        cases.append(('unrelated shader', flip(other), f'dlssnr-amd changed: {other}'))
         cases.append(('changed XeFG pacing', replace('OptiScaler.ini', b'ExtraPacing=auto', b'ExtraPacing=true'),
                       f'{new_ver} must preserve the complete {old_ver} INI'))
         cases.append(('missing runtime API', replace('MochizukiNrRuntime.dll', b'MochizukiNrGetFrameOrigin',
                                                    b'MochizukiNrBadFrameOrigin'),
                       'missing paired API in MochizukiNrRuntime.dll: MochizukiNrGetFrameOrigin'))
         cases.append(('changed license', lambda c: c.update({'Licenses/F5_LICENSE.txt': b'bad'}),
-                      'unexpected 2.1.17 change: Licenses/F5_LICENSE.txt'))
+                      f'unexpected {version} change: Licenses/F5_LICENSE.txt'))
+        if upgrade22:
+            for key in (b'HudlessProbe=auto', b'TranslucentHud=auto'):
+                cases.append((f'enabled {key!r}', replace('OptiScaler.ini', key, key.replace(b'auto', b'true')),
+                              f'{new_ver} must preserve the complete {old_ver} INI'))
+            cases.append(('missing HUD settings', restore('OptiScaler.ini'),
+                          f'{new_ver} must preserve the complete {old_ver} INI'))
+            cases.append(('wrong guide', restore('OKU.md'), 'wrong 2.2 installer guide'))
+            uninstall = 'kurulum/uninstall-amd-presr.ps1'
+            cases.append(('old uninstaller', restore(uninstall), f'installer script differs from reviewed source: {uninstall}'))
+            for path in ('kurulum/Kur.ps1', uninstall, 'OptiScaler.dll', 'MochizukiNrRuntime.dll'):
+                cases.append((f'modified {path}', flip(path), f'2.2 file differs from CI build: {path}'))
+            core = 'OptiScaler/AmdMfg/LemmyFsr402.dll'
+            wrapper = 'OptiScaler/AmdMfg/LemmyAmdMfg.dll'
+            for path in (wrapper, core, 'Licenses/AMD-MFG-MIT.txt', 'Licenses/AMD-MFG-NOTICE.md'):
+                cases.append((f'missing {path}', lambda c, p=path: c.pop(p), 'installed file list changed'))
+                cases.append((f'modified {path}', flip(path), f'2.2 file differs from CI build: {path}'))
+            cases.append(('unapproved FSR core', flip(core), 'wrong AMD MFG core SHA-256'))
+            cases.append(('wrong AMD MFG ABI', replace(wrapper, b'LemmyAmdReady22', b'LemmyAmdReady21'),
+                          'missing AMD MFG API: LemmyAmdReady22'))
+            cases.append(('extra provider', lambda c: c.update({'OptiScaler/AmdMfg/Other.dll': c[wrapper]}),
+                          'installed file list changed'))
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         for name, change, expected in cases:

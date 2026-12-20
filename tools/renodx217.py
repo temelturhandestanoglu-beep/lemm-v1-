@@ -1,4 +1,4 @@
-"""2.1.17 fast pass. Recompile all three staged shaders, then compare full installers to that CI build."""
+"""Recompile the 2.1.17 fast shaders and verify the 2.1.17 or 2.2 installer against its own CI build."""
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -48,43 +48,60 @@ def check_stage(stage, compiler):
             print(f'PASS {rel} SHA256={sha256(expected).hexdigest()}')
 
 
-def ci_pair(ci):
+def version_of(archive):
+    header = archive.read('OKU.md').decode('utf-8-sig').splitlines()[:1]
+    for version in ('2.1.17', '2.2'):
+        if header == [f'# Lemmylevni {version}']:
+            return version
+    return None
+
+
+def ci_pair(ci, version=None, extra=()):
     check_sources()
     names = ci.namelist()
     if len(names) != len({n.casefold() for n in names}) or any(n in names for n in
             ('dlssnr-amd/dlssnr.bin', 'dlssnr-amd/dlssnr-small.bin')):
         raise ValueError('expected the model-free CI build ZIP with distinct entries')
-    if ci.read('OKU.md').decode('utf-8-sig').splitlines()[:1] != ['# Lemmylevni 2.1.17']:
-        raise ValueError('expected a 2.1.17 CI build')
-    manifest = ci.read('SHA256SUMS.txt').decode('utf-8-sig').splitlines()
+    actual = version_of(ci)
+    if not actual or (version and actual != version):
+        raise ValueError(f'expected a {version or "2.1.17 or 2.2"} CI build')
+    manifest = {}
+    for line in ci.read('SHA256SUMS.txt').decode('utf-8-sig').splitlines():
+        digest, sep, name = line.partition(' *')
+        if not sep or name in manifest:
+            raise ValueError(f'invalid or duplicate CI manifest entry: {name}')
+        manifest[name] = digest.lower()
     pair = {}
-    for name in PAIR:
+    for name in (*PAIR, *extra):
         body = ci.read(name)
-        if len(body) < 20 or len(body) % 4 or body[:4] != b'\x03\x02\x23\x07':
+        if name in PAIR and (len(body) < 20 or len(body) % 4 or body[:4] != b'\x03\x02\x23\x07'):
             raise ValueError(f'invalid CI SPIR-V header: {name}')
-        digests = [line.partition(' *')[0].lower() for line in manifest if line.partition(' *')[2] == name]
-        if digests != [sha256(body).hexdigest()]:
-            raise ValueError(f'2.1.17 CI manifest does not verify {name}')
+        if manifest.get(name) != sha256(body).hexdigest():
+            raise ValueError(f'{actual} CI manifest does not verify {name}')
         pair[name] = body
-    if len(set(pair.values())) != len(PAIR):
-        raise ValueError('2.1.17 CI shaders are identical')
+    if len({pair[n] for n in PAIR}) != len(PAIR):
+        raise ValueError(f'{actual} CI shaders are identical')
     return pair
 
 
-def check_full(new, problems):
+def check_full(new, problems, version=None, extra=()):
     # A full installer with a regenerated manifest must not be its own source of truth.
     path = os.environ.get('LEMMY_217_CI_ZIP')
-    if not path:
-        problems.append('LEMMY_217_CI_ZIP must point to the verified model-free 2.1.17 build')
-        return
     try:
+        version = version or version_of(new)
+        if not version or version != version_of(new):
+            raise ValueError('wrong full installer guide')
+        if not path:
+            problems.append(f'LEMMY_217_CI_ZIP must point to the verified model-free {version} build')
+            return
         with zipfile.ZipFile(path) as ci:
-            reference = ci_pair(ci)
+            reference = ci_pair(ci, version, extra)
         for name, expected in reference.items():
             if new.namelist().count(name) != 1 or new.read(name) != expected:
-                problems.append(f'2.1.17 shader differs from CI build: {name}')
+                kind = 'shader' if name in PAIR else 'file'
+                problems.append(f'{version} {kind} differs from CI build: {name}')
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
-        problems.append(f'2.1.17 shader verification failed: {error}')
+        problems.append(f'{version} CI verification failed: {error}')
 
 
 if __name__ == '__main__':

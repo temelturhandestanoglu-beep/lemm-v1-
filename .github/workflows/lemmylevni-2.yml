@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   # Scope the build queue to this release. Artifacts and comparisons are isolated by run ID.
-  group: ${{ github.workflow }}-${{ github.ref }}-2.2
+  group: ${{ github.workflow }}-${{ github.ref }}-2.2-${{ github.run_id }}
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
@@ -101,6 +101,15 @@ jobs:
           git -C "$d" checkout -q FETCH_HEAD
           test "$(git -C "$d" rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
           echo "LEMMYLEVNI_VULKAN_HEADERS=$d/include" >> "$GITHUB_ENV"
+      - name: 2.2 native AMD MFG, guides, queues, sharpness and window lifetime
+        run: |
+          set -euo pipefail
+          export AMD22_SRC="$RUNNER_TEMP/amd22"
+          git -c core.autocrlf=false clone --branch v1.5.5.1 --depth 1 --single-branch https://github.com/versodv/noexcuse-fg.git "$AMD22_SRC"
+          python3 -B tools/amd-mfg/prepare.py "$AMD22_SRC"
+          for suite in amd cadence hud windows mochi queues sharp; do
+            python3 -B "tests/lemmylevni2/${suite}22.py"
+          done
       - name: 2.1.16 real RenoDX kernels, direct and staged Vulkan pixels (software device)
         run: |
           set -euo pipefail
@@ -259,7 +268,7 @@ jobs:
   open-runtimes:
     if: >-
       !contains(github.event.head_commit.message, '[tests only]') &&
-      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17')
+      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2')
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -665,6 +674,7 @@ jobs:
           python -X utf8 -I -B arastirma\renk\pasif\check.py
 
   build:
+    needs: [amd-mfg]
     runs-on: windows-2022
     timeout-minutes: 180
     steps:
@@ -734,29 +744,34 @@ jobs:
             exports/mochizuki-runtime/MochizukiNrRuntime.dll
             exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
           if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        with:
+          name: amd-mfg-22
+          path: ${{ runner.temp }}/amd-runtime
       - name: Paket (OpenNR PACKAGE_RELEASE)
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2')
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.17-lemmylevni -Name Lemmylevni-2.1.17
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.2-lemmylevni -Name Lemmylevni-2.2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2')
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.17.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.2.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2')
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.17.zip
+            dist/Lemmylevni-2.2.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -769,21 +784,21 @@ jobs:
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
       needs.testler.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
-      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
+      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
     needs: [test217, check217, testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      # 2.1.17 candidate: the published 2.1.16 full installer (its models, verified by SHA-256) is both the model source
+      # 2.2 candidate: the published 2.1.17 full installer (its models, verified by SHA-256) is both the model source
       # and the installation the upgrade test starts from.
-      ONCEKI_ETIKET: lemmylevni-2.1.16
-      ONCEKI_ZIP: Lemmylevni-2.1.16-Tam-Kurulum.zip
-      ONCEKI_SHA: 8c4e26aa0e1f3637a2d6592381d204520b5cf6f3e5512ead1b16517217d95775
-      ONCEKI_SURUM: 2.1.16-lemmylevni
-      YENI_SURUM: 2.1.17-lemmylevni
-      AD: Lemmylevni-2.1.17
+      ONCEKI_ETIKET: lemmylevni-2.1.17
+      ONCEKI_ZIP: Lemmylevni-2.1.17-Tam-Kurulum.zip
+      ONCEKI_SHA: e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e
+      ONCEKI_SURUM: 2.1.17-lemmylevni
+      YENI_SURUM: 2.2-lemmylevni
+      AD: Lemmylevni-2.2
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -811,17 +826,17 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.1.16 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.17 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.1.16 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-          # 2.1.16: each version-specific check rejects a deliberately broken copy of this package.
+          { printf '## Tam paket: 2.1.17 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          # 2.1.17: each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.16'dan yukseltme dahil
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.17'den yukseltme dahil
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'

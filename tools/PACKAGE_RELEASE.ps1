@@ -429,7 +429,22 @@ $reuse = @(Get-ChildItem (Join-Path $mz 'dlssnr-amd/shaders/frame-reuse') -Filte
 if ($reuse.Count -ne 32) { throw "Expected 32 Frame Reuse shaders, got $($reuse.Count)" }
 Copy-Item -LiteralPath (Join-Path $mz 'MochizukiNrRuntime.dll') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $mz 'dlssnr-amd') -Destination $stage -Recurse
-if ($Version -eq '2.1.17-lemmylevni') {
+if ($Version -eq '2.2-lemmylevni') {
+    $mfgSource = if ($env:LEMMY_AMD22_DIR) { $env:LEMMY_AMD22_DIR } else { Join-Path $env:RUNNER_TEMP 'amd-runtime' }
+    $signed = Join-Path $deps 'amd_fidelityfx_framegeneration_dx12.dll'
+    if ((Get-FileHash -LiteralPath $signed -Algorithm SHA256).Hash -ne 'e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6') {
+        throw 'Private AMD MFG requires the pinned SDK 2.4 frame generation core'
+    }
+    $privateDir = Join-Path $deps 'AmdMfg'
+    New-Item -ItemType Directory -Path $privateDir -Force | Out-Null
+    Copy-Item -LiteralPath $signed -Destination (Join-Path $privateDir 'LemmyFsr402.dll')
+    Copy-Item -LiteralPath (Join-Path $mfgSource 'LemmyAmdMfg.dll') -Destination $privateDir
+    Copy-Item -LiteralPath (Join-Path $mfgSource 'AMD-MFG-MIT.txt') -Destination (Join-Path $stage 'Licenses')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'amd-mfg/NOTICE.md') -Destination (Join-Path $stage 'Licenses/AMD-MFG-NOTICE.md')
+    python -X utf8 -B (Join-Path $PSScriptRoot 'amd-mfg/check_windows.py') $privateDir
+    if ($LASTEXITCODE -ne 0) { throw 'Final AMD MFG ABI self-test failed' }
+}
+if ($Version -in @('2.1.17-lemmylevni','2.2-lemmylevni')) {
     $compiler = Join-Path $root 'third_party/mochizuki/toolchain/glslang/bin/glslang.exe'
     python -I -B (Join-Path $PSScriptRoot 'renodx217.py') $stage $compiler
     if ($LASTEXITCODE -ne 0) { throw '2.1.17 RenoDX shader verification failed' }

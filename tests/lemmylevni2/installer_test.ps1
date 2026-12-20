@@ -1,5 +1,5 @@
 # Exercise the single Turkish entry point on Windows PowerShell, on the actual full package.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.0.0>
+#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.2> -PreviousZip <2.1.17 full installer>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
 param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip)
@@ -46,6 +46,28 @@ function Ini([string]$path, [string]$section, [string]$key) {
     return $null
 }
 
+function CheckAmdFiles([string]$gameDir) {
+    $owned = [IO.File]::ReadAllLines((Join-Path $gameDir 'Mochizuki-install.sha256'))
+    foreach ($dll in @('LemmyAmdMfg.dll', 'LemmyFsr402.dll')) {
+        $rel = "OptiScaler\AmdMfg\$dll"
+        $digest = Hash (Join-Path $Package $rel)
+        Check ((Hash (Join-Path $gameDir $rel)) -eq $digest -and $owned -contains "$digest *$rel") "x64 owns verified $rel"
+        Check (-not (Test-Path -LiteralPath (Join-Path $gameDir $dll))) "x64 keeps $dll isolated"
+    }
+}
+function OtherSettings([string]$path) {
+    # Record every line except the five AMD opt-in keys, including unrelated
+    # sections that also have "Enabled", existing multipliers and timing.
+    $section = ''
+    $lines = foreach ($line in [IO.File]::ReadAllLines($path)) {
+        if ($line -match '^\s*\[([^\]]+)\]') { $section = $Matches[1] }
+        if ($section -eq 'FrameGen' -and $line -match '^\s*(Enabled|FGOutput|FGInput)\s*=') { continue }
+        if ($section -eq 'DlssNr' -and $line -match '^\s*(PresentWithoutUpscaler|RunBeforeSR)\s*=') { continue }
+        $line
+    }
+    return ($lines -join [Environment]::NewLine)
+}
+
 $root = Join-Path ([IO.Path]::GetTempPath()) ('l2kur-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
 $x86 = Join-Path $Package 'x86\dxgi.dll'   # a 32-bit PE: stands in for a 32-bit game exe
@@ -86,10 +108,13 @@ Write-Host 'A. fresh 32-bit install'
 $game = Join-Path $root ('Game space ' + [char]0x015F + [char]0x0131 + [char]0x00E7)
 New-Item -ItemType Directory -Path $game | Out-Null
 Copy-Item $x86 (Join-Path $game 'Game.exe')
+$rc = RunInstaller @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-KareUretimi', 'AmdMfg', '-Sessiz')
+Check ($rc -ne 0 -and @(Get-ChildItem -LiteralPath $game -Force).Count -eq 1) 'x86 rejects explicit AMD before any changes'
 $rc = RunInstaller @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
 $h = Join-Path $game 'OptiScaler64'
 CheckNrCopies $h 'x86'
+Check (-not (Test-Path -LiteralPath (Join-Path $h 'OptiScaler\AmdMfg'))) 'x86 gets no private DX12 provider'
 Check ((Hash (Join-Path $game 'dxgi.dll')) -eq (Hash $x86)) 'proxy dxgi.dll beside the game'
 Check ((Hash (Join-Path $h 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler64\OptiScaler.dll'
 Check ((Hash (Join-Path $h 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x86 host gets matching Mochizuki runtime'
@@ -159,12 +184,49 @@ Write-Host 'G. fresh x64 install with Mochizuki'
 $game64 = Join-Path $root 'Game64'
 New-Item -ItemType Directory -Path $game64 | Out-Null
 Copy-Item (Join-Path $Package 'x86\OptiScalerDx9Host.exe') (Join-Path $game64 'Game.exe')
+$sums = Join-Path $Package 'SHA256SUMS.txt'
+$manifestBytes = [IO.File]::ReadAllBytes($sums)
+$manifestHash = Hash $sums
+$manifest = [IO.File]::ReadAllText($sums)
+$wrapper = Join-Path $Package 'OptiScaler\AmdMfg\LemmyAmdMfg.dll'
+$core402 = Join-Path $Package 'OptiScaler\AmdMfg\LemmyFsr402.dll'
+$wrapperHash = Hash $wrapper
+$coreHash = Hash $core402
+Check ($coreHash -eq 'e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6') 'approved FSR 4.0.2 core'
+$originalCore = [IO.File]::ReadAllBytes($core402)
+foreach ($fault in @('wrong-wrapper-digest', 'duplicate', 'substitute-core')) {
+    try {
+        if ($fault -eq 'wrong-wrapper-digest') {
+            [IO.File]::WriteAllText($sums, ($manifest -replace $wrapperHash, ('0' * 64)))
+        } elseif ($fault -eq 'duplicate') {
+            [IO.File]::AppendAllText($sums, [Environment]::NewLine + "$wrapperHash *OptiScaler/AmdMfg/LemmyAmdMfg.dll")
+        } else {
+            # Still a real x64 PE with matching regenerated digest. The pinned core must reject it.
+            [IO.File]::Copy($wrapper, $core402, $true)
+            $entry = ' *OptiScaler/AmdMfg/LemmyFsr402.dll'
+            [IO.File]::WriteAllText($sums, $manifest.Replace($coreHash + $entry, $wrapperHash + $entry))
+        }
+        $rc = RunInstaller @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Sessiz')
+        Check ($rc -ne 0 -and @(Get-ChildItem -LiteralPath $game64 -Force).Count -eq 1) "x64 rejects AMD $fault before writing"
+    } finally {
+        if ($fault -eq 'substitute-core') { [IO.File]::WriteAllBytes($core402, $originalCore) }
+        [IO.File]::WriteAllBytes($sums, $manifestBytes)
+    }
+    Check ((Hash $sums) -eq $manifestHash -and (Hash $core402) -eq $coreHash) "restored package after $fault"
+}
+$originalCore = $null
 $otherUninstaller = Join-Path $game64 'Uninstall_OptiScaler_NR.bat'
 [IO.File]::WriteAllText($otherUninstaller, 'preexisting file')
 $otherHash = Hash $otherUninstaller
 $rc = RunInstaller @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
 Check ($rc -eq 0) 'x64 installer exit 0'
 CheckNrCopies $game64 'x64'
+CheckAmdFiles $game64
+$ini64 = Join-Path $game64 'OptiScaler.ini'
+foreach ($key in @('Enabled', 'FGInput', 'FGOutput')) {
+    Check ((Ini $ini64 'FrameGen' $key) -eq (Ini (Join-Path $Package 'OptiScaler.ini') 'FrameGen' $key)) "x64 clean install keeps FrameGen $key"
+}
+Check ((Ini $ini64 'DlssNr' 'PresentWithoutUpscaler') -eq 'true') 'x64 clean install keeps final image NR'
 Check ((Hash (Join-Path $game64 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x64 game gets matching Mochizuki runtime'
 Check (@(Get-ChildItem (Join-Path $game64 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x64 game gets all Frame Reuse shaders'
 foreach ($m in @('dlssnr.bin', 'dlssnr-small.bin')) {
@@ -180,8 +242,10 @@ foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'open
 
 Check (-not (Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*')) 'no empty backup on a fresh x64 install'
 Write-Host 'G2. update x64 with an existing nonstandard proxy and custom INI'
-$ini64 = Join-Path $game64 'OptiScaler.ini'
-[IO.File]::WriteAllLines($ini64, [string[]]@('[DlssNr]', 'NrBackend=off', 'Enabled=false', 'MochizukiContinuity=false', '[XeFG]', 'InterpolationCount=4'))
+[IO.File]::WriteAllLines($ini64, [string[]]@('[DlssNr]', 'NrBackend=off', 'Enabled=false', 'MochizukiContinuity=false',
+    'PresentWithoutUpscaler=true', 'RunBeforeSR=false', '[FrameGen]', 'Enabled=false', 'FGInput=dlssg', 'FGOutput=openfg',
+    'OpenFGMultiplier=5', '[XeFG]', 'InterpolationCount=4', 'ExtraPacing=false'))
+$beforeSettings = Hash $ini64
 $rc = RunInstaller @('-OyunKlasoru', $game64, '-Proxy', 'winmm.dll', '-Sessiz')
 Check ($rc -eq 0 -and (Test-Path -LiteralPath (Join-Path $game64 'winmm.dll')) -and
     -not (Test-Path -LiteralPath (Join-Path $game64 'dxgi.dll'))) 'x64 replacement proxy'
@@ -196,6 +260,20 @@ Check ($rc -eq 0 -and (Hash (Join-Path $game64 'winmm.dll')) -eq (Hash (Join-Pat
 Check ((Ini $ini64 'DlssNr' 'NrBackend') -eq 'off' -and (Ini $ini64 'XeFG' 'InterpolationCount') -eq '4') 'x64 update keeps disabled NR and FG settings'
 Check ((Ini $ini64 'DlssNr' 'MochizukiContinuity') -eq 'false') 'x64 update preserves explicit continuity opt-out'
 Check (@(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*').Count -eq 1) 'same x64 install creates no duplicate backups'
+Check ((Hash $ini64) -eq $beforeSettings) 'x64 repeat preserves custom INI byte for byte'
+$other = OtherSettings $ini64
+$rc = RunInstaller @('-OyunKlasoru', $game64, '-KareUretimi', 'XeFG', '-Sessiz')
+Check ($rc -eq 0 -and (Ini $ini64 'FrameGen' 'FGOutput') -eq 'XeFG' -and (Ini $ini64 'FrameGen' 'Enabled') -eq 'true' -and
+    (Ini $ini64 'FrameGen' 'FGInput') -eq 'upscaler') 'x64 explicit XeFG with upscaler input'
+Check ((Ini $ini64 'DlssNr' 'PresentWithoutUpscaler') -eq 'true' -and (Ini $ini64 'DlssNr' 'RunBeforeSR') -eq 'false' -and
+    (OtherSettings $ini64) -ceq $other) 'explicit XeFG preserves NR, timing and multipliers'
+$rc = RunInstaller @('-OyunKlasoru', $game64, '-KareUretimi', 'AmdMfg', '-Sessiz')
+Check ($rc -eq 0 -and (Ini $ini64 'FrameGen' 'FGOutput') -ceq 'AmdMfg' -and
+    (Ini $ini64 'DlssNr' 'PresentWithoutUpscaler') -eq 'false' -and (Ini $ini64 'DlssNr' 'RunBeforeSR') -eq 'true' -and
+    (OtherSettings $ini64) -ceq $other) 'explicit AMD enables pre-SR routing but keeps NR off and preserves custom timing and multipliers'
+$userWrapper = Join-Path $game64 'OptiScaler\AmdMfg\LemmyAmdMfg.dll'
+[IO.File]::WriteAllBytes($userWrapper, [byte[]](2..42))
+$userWrapperHash = Hash $userWrapper
 $foreign = Join-Path $game64 'Uninstall.bat'
 [IO.File]::WriteAllText($foreign, 'unrelated game uninstaller')
 $foreignHash = Hash $foreign
@@ -216,6 +294,8 @@ Check (@(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr
 Check (-not (Test-Path (Join-Path $game64 'MochizukiNrRuntime.dll'))) 'x64 installed runtime removed'
 Check (-not (Test-Path (Join-Path $game64 'OpenFgRuntime.dll')) -and -not (Test-Path (Join-Path $game64 'OpenSrRuntime.dll'))) 'x64 OpenFG / OpenSR removed'
 Check (@(Get-ChildItem -LiteralPath (Join-Path $game64 'openfg'), (Join-Path $game64 'opensr') -Recurse -File -ErrorAction SilentlyContinue).Count -eq 0) 'x64 openfg\ and opensr\ files removed'
+Check ((Hash $userWrapper) -eq $userWrapperHash) 'x64 replacement AMD wrapper survives uninstall'
+Check (-not (Test-Path -LiteralPath (Join-Path $game64 'OptiScaler\AmdMfg\LemmyFsr402.dll'))) 'x64 owned AMD core removed'
 Check ((Hash $userLibrary) -eq $userLibraryHash) 'x64 user replacement dependency survives uninstall'
 Check (-not (Test-Path -LiteralPath (Join-Path $game64 'OptiScaler\amd_fidelityfx_denoiser_dx12.dll'))) 'x64 owned denoiser removed'
 Check (-not (Test-Path -LiteralPath (Join-Path $game64 'dlssnr-amd\dlssnr-small.bin'))) 'x64 unchanged installed model removed'
@@ -322,6 +402,19 @@ Copy-Item -LiteralPath (Join-Path $Package 'dlssnr-amd\dlssnr-small.bin') -Desti
 $priorModelHash = Hash $priorModel
 [IO.File]::WriteAllText((Join-Path $game6 'Mochizuki-install.sha256'), $priorModelHash + ' *dlssnr-amd\dlssnr-small.bin')
 $gameDlssg = Hash (Join-Path $game6 'nvngx_dlssg.dll')
+# Cause a deterministic, late failure after the worker and the two-section INI update.
+# The existing profile and an identical preexisting dependency must not become installer-owned.
+$priorAmd = Join-Path $game6 'OptiScaler\AmdMfg\LemmyAmdMfg.dll'
+[void][IO.Directory]::CreateDirectory((Split-Path -Parent $priorAmd))
+Copy-Item -LiteralPath $wrapper -Destination $priorAmd
+$profileHash = Hash $existingIni
+$blocked = Join-Path $game6 'opensr\nvngx_dlss.dll'
+[void][IO.Directory]::CreateDirectory($blocked)
+try {
+    $rc = RunInstaller @('-OyunKlasoru', $game6, '-Exe', 'Game.exe', '-KareUretimi', 'AmdMfg', '-NvngxDlss', $nvDir, '-Sessiz')
+    Check ($rc -ne 0 -and (Test-Path -LiteralPath (Join-Path $game6 'amd-presr-install.txt')) -and
+        (Hash $existingIni) -eq $profileHash) 'x64 failed optional copy rolls back all AMD profile edits after worker success'
+} finally { [IO.Directory]::Delete($blocked, $false) }
 $rc = RunInstaller @('-OyunKlasoru', $game6, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz', '-NvngxDlssg', (Join-Path $nvDir 'nvngx_dlssg.dll'), '-NvngxDlss', (Join-Path $nvDir 'nvngx_dlss.dll'))
 Check ($rc -eq 0) 'x64: Kur.ps1 with both NVIDIA files exit 0'
 Check ((Hash (Join-Path $game6 'nvngx_dlssg.dll')) -eq $gameDlssg) 'x64: the game''s own nvngx_dlssg.dll is not overwritten'
@@ -330,6 +423,7 @@ $nvList = [IO.File]::ReadAllLines((Join-Path $game6 'Lemmylevni-nvngx.sha256'))
 Check ($nvList.Count -eq 1 -and $nvList[0] -like '* *opensr\nvngx_dlss.dll') 'x64: only the copied file is listed'
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game6, '-Sessiz')
 Check ($rc -eq 0) 'x64: uninstaller exit 0'
+Check ((Hash $priorAmd) -eq $wrapperHash) 'x64 preexisting identical AMD wrapper never claimed'
 Check ((Hash $priorModel) -eq $priorModelHash) 'legacy manifest without model ownership keeps an existing model'
 Check ((Hash $previousGuide) -eq $previousGuideHash) 'identical preexisting shader is not claimed or removed'
 Check ((Ini $existingIni 'XeFG' 'InterpolationCount') -eq '3') 'x64: preexisting INI is preserved'
@@ -352,10 +446,14 @@ Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (
 
 if ($PreviousZip) {
     Write-Host 'J. Upgrade from the SHA-256 verified published full installer'
+    if ((Hash $PreviousZip) -ne 'e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e') {
+        throw 'Expected published 2.1.17 full package'
+    }
     $previous = Join-Path $root 'previous'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($PreviousZip, $previous)
     $oldCoreHash = Hash (Join-Path $previous 'OptiScaler.dll')
+    Check ($oldCoreHash -eq '7592faf972eb45bdc47e3284a89b0352fc15ba211e3d78f393c598209fcbee50') 'verified 2.1.17 core'
     $newCoreHash = Hash (Join-Path $Package 'OptiScaler.dll')
     Check ($oldCoreHash -ne $newCoreHash) 'upgrade uses two distinct builds'
     foreach ($arch in @('x86', 'x64')) {
@@ -380,11 +478,33 @@ if ($PreviousZip) {
         foreach ($shader in $fastShaders) {
             $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
             Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
-            Check ((Hash (Join-Path $packageNr $shader)) -ne $prior) "$arch update changes $shader"
+            Check ((Hash (Join-Path $packageNr $shader)) -eq $prior) "$arch update retains the approved 2.1.17 $shader"
         }
         $settings = Join-Path $live 'OptiScaler.ini'
-        Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'false') "$arch 2.1.16 continuity default"
+        Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'auto') "$arch 2.1.17 continuity default"
         $settingsHash = Hash $settings
+        if ($arch -eq 'x64') {
+            # The worker moves the old proxy, replaces NR, then installs the
+            # private provider. A directory in place of the core breaks this
+            # transaction after actual writes, before the new proxy is live.
+            $oldNr = Join-Path $dir 'MochizukiNrRuntime.dll'
+            $oldNrHash = Hash $oldNr
+            $record64 = Join-Path $dir 'Mochizuki-install.sha256'
+            $recordHash = Hash $record64
+            $marker = Join-Path $dir 'amd-presr-install.txt'
+            $markerHash = Hash $marker
+            $obstacle = Join-Path $dir 'OptiScaler\AmdMfg\LemmyFsr402.dll'
+            [void][IO.Directory]::CreateDirectory($obstacle)
+            try {
+                $rc = RunInstaller ($opts + @('-KareUretimi', 'AmdMfg'))
+                $saved = @(Get-ChildItem -LiteralPath $dir -Directory -Filter 'backup-amd-presr-*')
+                Check ($rc -ne 0 -and $saved.Count -eq 1 -and
+                    (Hash (Join-Path $saved[0].FullName 'MochizukiNrRuntime.dll')) -eq $oldNrHash) 'x64 failed upgrade exercised worker rollback after NR replacement'
+                Check ((Hash $core) -eq $oldCoreHash -and (Hash $oldNr) -eq $oldNrHash -and (Hash $settings) -eq $settingsHash -and
+                    (Hash $record64) -eq $recordHash -and (Hash $marker) -eq $markerHash -and
+                    -not (Test-Path -LiteralPath (Join-Path $dir 'OptiScaler\AmdMfg\LemmyAmdMfg.dll'))) 'x64 restored live 2.1.17 proxy, NR, profile and records'
+            } finally { [IO.Directory]::Delete($obstacle, $false) }
+        }
         $rc = RunInstaller $opts
         Check ($rc -eq 0 -and (Hash $core) -eq $newCoreHash) "$arch upgrade installed new core"
         Check ((Hash $settings) -eq $settingsHash) "$arch upgrade preserved the entire previous INI byte for byte"
@@ -397,8 +517,23 @@ if ($PreviousZip) {
         $rc = RunInstaller @('-Islem', 'Onar', '-OyunKlasoru', $dir, '-Sessiz')
         Check ($rc -eq 0 -and (Hash $damaged) -eq (Hash (Join-Path $Package 'dlssnr-amd\dlssnr-small.bin'))) "$arch repair after upgrade"
         Check ((Hash $settings) -eq $settingsHash) "$arch repair retained the previous INI byte for byte"
+        if ($arch -eq 'x64') {
+            CheckAmdFiles $dir
+            $other = OtherSettings $settings
+            $rc = RunInstaller ($opts + @('-KareUretimi', 'AmdMfg'))
+            Check ($rc -eq 0 -and (Ini $settings 'FrameGen' 'Enabled') -eq 'true' -and
+                (Ini $settings 'FrameGen' 'FGInput') -eq 'upscaler' -and (Ini $settings 'FrameGen' 'FGOutput') -ceq 'AmdMfg' -and
+                (Ini $settings 'DlssNr' 'PresentWithoutUpscaler') -eq 'false' -and (Ini $settings 'DlssNr' 'RunBeforeSR') -eq 'true') 'x64 AMD opt-in applies all five keys'
+            Check ((OtherSettings $settings) -ceq $other) 'x64 AMD opt-in changes no unrelated 2.1.17 profile lines'
+            $amdHash = Hash $settings
+            $rc = RunInstaller $opts
+            Check ($rc -eq 0 -and (Hash $settings) -eq $amdHash) 'x64 repeat keeps an explicit AMD choice byte for byte'
+        } else {
+            Check (-not (Test-Path -LiteralPath (Join-Path $live 'OptiScaler\AmdMfg'))) 'x86 upgrade has no private AMD provider'
+        }
         $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $dir, '-Sessiz')
         Check ($rc -eq 0 -and -not (Test-Path $core) -and -not (Test-Path (Join-Path $dir 'dxgi.dll'))) "$arch uninstalled after upgrade"
+        Check (-not (Test-Path -LiteralPath (Join-Path $live 'OptiScaler\AmdMfg'))) "$arch no AMD provider after uninstall"
         Check ((Hash $gameExe) -eq (Hash $stub)) "$arch game executable retained"
     }
 }

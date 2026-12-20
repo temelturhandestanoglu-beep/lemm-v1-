@@ -34,7 +34,8 @@ def main(argv):
         names = z.namelist()
         if len(names) != len({n.casefold() for n in names}):
             problems.append('entry names repeat (ignoring case)')
-        fast = os.environ.get('LEMMY_217_CI_ZIP') or (
+        current22 = renodx217.version_of(z) == '2.2'
+        fast = current22 or os.environ.get('LEMMY_217_CI_ZIP') or (
             'OKU.md' in names and z.read('OKU.md').decode('utf-8-sig').splitlines()[:1] == ['# Lemmylevni 2.1.17'])
         if fast:
             renodx217.check_full(z, problems)
@@ -65,8 +66,8 @@ def main(argv):
                         problems.append(f'{m} differs from the previous full installer')
                 if fast:
                     for n in renodx217.PAIR:
-                        if n not in old.namelist() or n not in names or old.read(n) == z.read(n):
-                            problems.append(f'stale or missing 2.1.17 shader: {n}')
+                        if n not in old.namelist() or n not in names or (old.read(n) == z.read(n)) != current22:
+                            problems.append(f'changed or missing 2.2 shader: {n}' if current22 else f'stale or missing 2.1.17 shader: {n}')
         print(f'ENTRY_COUNT={len(names)} FILES={len(files)} CRC=ok')
     with open(path, 'rb') as f:
         whole = sha(f.read())
