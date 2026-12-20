@@ -221,6 +221,13 @@ class State
     bool amdMfgRequested22 = false;
     std::atomic<bool> amdMfgReady22 { false };
     std::atomic<bool> amdMfgBound22 { false };
+    // Selected at startup. A provider is never replaced in a live presentation chain.
+    bool amdFinal221 = false;
+    std::atomic<bool> amdFallback221 { false };
+    std::atomic<bool> amdGuides221 { false };
+    std::atomic<unsigned (*)()> amdGet221 { nullptr };
+    std::atomic<unsigned (*)(unsigned)> amdSet221 { nullptr };
+    std::atomic<unsigned (*)()> amdBatch221 { nullptr };
     // This should be set to a non-None value only if all other requirements are met and nvngx can be used
     FGNvngxReplacement activeFgNvngx = FGNvngxReplacement::None;
 

@@ -18,21 +18,19 @@ const FfxModule& FSRFG_Dx12::Api22() const
     return _amd22 ? *_amd22 : stock;
 }
 
-void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
+namespace LemmyAmd22
 {
-    auto& state = State::Instance();
-    if (!state.amdMfgRequested22 || _swapChainContext || _fgContext)
-        return;
-    _amd22 = nullptr;
-    state.amdMfgReady22.store(false);
-    _amdBatch22.store(nullptr);
-    state.amdMfgBound22.store(false);
+// Run only during swapchain creation. Check the queue's actual adapter, not the
+// menu's primary GPU. The DX11 host publishes Dx11wDx12 after this call returns.
+static const FfxModule* Candidate221(IDXGIFactory* factory, ID3D12CommandQueue* queue)
+{
+    const auto& state = State::Instance();
+    const bool route = state.swapchainInteropApi == SwapchainInteropApi::None ||
+                       (state.amdFinal221 && (state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 ||
+                                              state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12));
     if (!factory || !queue || state.openFgActive || state.activeFgOutput != FGOutput::FSRFG ||
-        state.activeFgInput != FGInput::Upscaler || state.swapchainInteropApi != SwapchainInteropApi::None)
-    {
-        LOG_WARN("AMD MFG requires native DX12 and upscaler input, keeping stock FSR FG");
-        return;
-    }
+        state.activeFgInput != FGInput::Upscaler || !route || queue->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT)
+        return nullptr;
     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12DXVKInteropDevice> vkd3dInterop;
@@ -45,11 +43,10 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
         FAILED(dxgi->EnumAdapterByLuid(device->GetAdapterLuid(), IID_PPV_ARGS(&adapter))) ||
         FAILED(adapter->GetDesc1(&desc)) ||
         !LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux),
-                              state.swapchainInteropApi == SwapchainInteropApi::None,
-                              state.activeFgInput == FGInput::Upscaler, desc.VendorId, desc.DeviceId))
+                              route,
+                              state.activeFgInput == FGInput::Upscaler, desc.VendorId, desc.DeviceId, state.amdFinal221))
     {
-        LOG_WARN("AMD MFG unavailable for this OS/adapter, keeping stock FSR FG");
-        return;
+        return nullptr;
     }
     // Qualified by a private ABI export. Never load a similarly named DLL from PATH.
     static const FfxModule dedicated = []
@@ -69,7 +66,8 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
         api.Dispatch = reinterpret_cast<PfnFfxDispatch>(proc(dll, "ffxDispatch"));
         // After initialization the provider owns callbacks through process exit.
         if (ready && api.CreateContext && api.DestroyContext && api.Configure && api.Query && api.Dispatch &&
-            proc(dll, "LemmyAmdMultiplier22") && ready() == 22)
+            proc(dll, "LemmyAmdMultiplier22") && proc(dll, "LemmyAmdGet221") && proc(dll, "LemmyAmdSet221") &&
+            ready() == 22)
             api.dll = dll;
         return api;
     }();
@@ -90,15 +88,52 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
             if (dedicated.Query(nullptr, &check.header) == FFX_API_RETURN_OK && count <= ids.size() &&
                 LemmyAmd22::Select(ids.data(), names.data(), count, true, 0) >= 0)
             {
-                _amd22 = &dedicated;
-                _version = feature_version { 4, 0, 2 };
-                _amdBatch22.store(reinterpret_cast<unsigned (*)()>(
-                    KernelBaseProxy::GetProcAddress_()(dedicated.dll, "LemmyAmdMultiplier22")));
-                state.amdMfgBound22.store(true);
-                LOG_INFO("AMD MFG 2.2: private FSR 4.0.2 provider, native RDNA 4, Home for 2x-6x / DFG");
-                return;
+                return &dedicated;
             }
         }
     }
-    LOG_WARN("AMD MFG unavailable: missing private module or ML provider, keeping stock FSR FG");
+    return nullptr;
+}
+
+bool CanStart221(IDXGIFactory* factory, ID3D12CommandQueue* queue)
+{
+    if (!factory || !queue)
+        return false;
+    IDXGIFactory* realFactory = nullptr;
+    ID3D12CommandQueue* realQueue = nullptr;
+    if (!Util::CheckForRealObject(__FUNCTION__, factory, reinterpret_cast<IUnknown**>(&realFactory)))
+        realFactory = factory;
+    if (!Util::CheckForRealObject(__FUNCTION__, queue, reinterpret_cast<IUnknown**>(&realQueue)))
+        realQueue = queue;
+    return Candidate221(realFactory, realQueue) != nullptr;
+}
+} // namespace LemmyAmd22
+
+void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
+{
+    auto& state = State::Instance();
+    if (!state.amdMfgRequested22 || _swapChainContext || _fgContext)
+        return;
+    state.amdMfgBound22.store(false);
+    state.amdMfgReady22.store(false);
+    state.amdGuides221.store(false);
+    state.amdGet221.store(nullptr);
+    state.amdSet221.store(nullptr);
+    state.amdBatch221.store(nullptr);
+    _amdBatch22.store(nullptr);
+    _amd22 = LemmyAmd22::Candidate221(factory, queue);
+    if (!_amd22)
+    {
+        LOG_WARN("AMD MFG provider unavailable, final image: {}", state.amdFinal221);
+        return;
+    }
+    _version = feature_version { 4, 0, 2 };
+    const auto proc = KernelBaseProxy::GetProcAddress_();
+    auto batch = reinterpret_cast<unsigned (*)()>(proc(_amd22->dll, "LemmyAmdMultiplier22"));
+    _amdBatch22.store(batch);
+    state.amdBatch221.store(batch);
+    state.amdGet221.store(reinterpret_cast<unsigned (*)()>(proc(_amd22->dll, "LemmyAmdGet221")));
+    state.amdSet221.store(reinterpret_cast<unsigned (*)(unsigned)>(proc(_amd22->dll, "LemmyAmdSet221")));
+    state.amdMfgBound22.store(true);
+    LOG_INFO("AMD MFG 2.2.1: FSR 4.0.2, input {}, OptiScaler controls", state.amdFinal221 ? "final image" : "upscaler");
 }

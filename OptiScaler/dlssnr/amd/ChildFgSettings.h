@@ -12,6 +12,21 @@
 // The menu's XeFG choices for the child-window presenters of the Vulkan and OpenGL routes.
 namespace AmdPresentExperimental
 {
+// The native GL and Vulkan child-window presenters cannot host FFX.
+// Never redirect an active DXGI chain or the separate 32-bit game's DX11 host.
+inline void ChildFallback221()
+{
+    auto& state = State::Instance();
+    if (!state.amdFinal221 || state.activeFgOutput != FGOutput::FSRFG ||
+        (state.swapchainApi != API::OpenGL && state.swapchainApi != API::Vulkan) ||
+        state.activeFgInput != FGInput::Upscaler || state.swapchainInteropApi != SwapchainInteropApi::None ||
+        state.currentFG || state.currentFGSwapchain || state.currentFeature || state.amdMfgBound22.load())
+        return;
+    state.activeFgOutput = FGOutput::XeFG;
+    state.amdFallback221.store(true);
+    LOG_INFO("AMD final image: native child-window presentation uses XeFG");
+}
+
 // What the running presenter reports, for the menu. Zero while no presenter runs.
 inline std::atomic<int> childFgMaximum = 0;
 inline std::atomic<int> childFgInterpolated = 0;

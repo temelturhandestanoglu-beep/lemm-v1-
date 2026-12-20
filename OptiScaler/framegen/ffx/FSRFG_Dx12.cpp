@@ -334,9 +334,39 @@ static void fgLogCallback(uint32_t type, const wchar_t* message)
         spdlog::warn("FFX FG Callback: {}", message_str);
 }
 
+bool FSRFG_Dx12::FinalInputs221(const ffxDispatchDescFrameGenerationPrepare& input) const
+{
+    const auto fresh = [&](FG_ResourceType type)
+    {
+        const auto frame = _resourceFrame.find(type);
+        return frame != _resourceFrame.end() && frame->second == input.frameID;
+    };
+    const auto matches = [&](const auto& guide, unsigned format)
+    {
+        return guide.resource && guide.description.format == format &&
+               guide.description.width == input.renderSize.width && guide.description.height == input.renderSize.height;
+    };
+    return input.frameID == _frameCount && fresh(FG_ResourceType::Velocity) && fresh(FG_ResourceType::Depth) &&
+           input.renderSize.width && input.renderSize.height && input.renderSize.width == _constants.displayWidth &&
+           input.renderSize.height == _constants.displayHeight &&
+           input.motionVectors.resource != input.depth.resource &&
+           matches(input.motionVectors, FFX_API_SURFACE_FORMAT_R16G16_FLOAT) &&
+           matches(input.depth, FFX_API_SURFACE_FORMAT_R32_FLOAT);
+}
+
 bool FSRFG_Dx12::Dispatch()
 {
     LOG_FUNC();
+
+    auto& state = State::Instance();
+    const bool finalImage = state.amdFinal221 && !state.currentFeature;
+    if (finalImage && (!state.amdGuides221.load() || !Config::Instance()->DlssNrPresent.value_or_default()))
+        return false;
+    if (state.amdFinal221 &&
+        (!_amd22 || !state.amdMfgBound22.load() || _amdRetiring22 || state.isShuttingDown || !_gameCommandQueue ||
+         !_swapChain || !state.currentFGSwapchain || state.currentFG != this || state.openFgActive || state.scChanged ||
+         state.fgChanged || !Config::Instance()->IsFGEnabled()))
+        return false;
 
     if (_fgContext == nullptr)
     {
@@ -344,6 +374,10 @@ bool FSRFG_Dx12::Dispatch()
         return false;
     }
 
+    // A final-image guide is valid only for the present that produced it. A
+    // skipped present must not select an older slot via FGAllowedFrameAhead.
+    if (finalImage && _frameCount > _lastDispatchedFrame)
+        _lastDispatchedFrame = _frameCount - 1;
     UINT64 willDispatchFrame = 0;
     auto fIndex = GetDispatchIndex(willDispatchFrame);
     if (fIndex < 0)
@@ -352,13 +386,18 @@ bool FSRFG_Dx12::Dispatch()
     if (!IsActive() || IsPaused())
         return false;
 
-    auto& state = State::Instance();
+    UINT64 generation = 0;
+    if (state.amdFinal221)
+    {
+        std::lock_guard<std::mutex> lock(_callbackResourceMutex);
+        generation = _final221.Begin(willDispatchFrame);
+    }
     auto config = Config::Instance();
 
     if (state.fsrfgFramePaceTuningChanged)
         ConfigureFramePaceTuning();
 
-    _reprojectionActive = config->FGReprojectionEnabled.value_or_default() && HasReprojection();
+    _reprojectionActive = !finalImage && config->FGReprojectionEnabled.value_or_default() && HasReprojection();
 
     LOG_DEBUG("_frameCount: {}, willDispatchFrame: {}, fIndex: {}", _frameCount, willDispatchFrame, fIndex);
 
@@ -450,7 +489,7 @@ bool FSRFG_Dx12::Dispatch()
     if (config->FGDebugPacingLines.value_or_default())
         fgConfig.flags |= FFX_FRAMEGENERATION_FLAG_DRAW_DEBUG_PACING_LINES;
 
-    fgConfig.allowAsyncWorkloads = config->FGAsync.value_or_default();
+    fgConfig.allowAsyncWorkloads = !finalImage && config->FGAsync.value_or_default();
 
     // if (state.activeFgInput != FGInput::Upscaler)
     {
@@ -559,6 +598,11 @@ bool FSRFG_Dx12::Dispatch()
 
         // Prepare command list
         auto allocator = _fgCommandAllocator[fIndex];
+        if (!allocator || !_fgCommandList[fIndex])
+        {
+            LOG_ERROR("Missing FG command allocator or list for slot {}", fIndex);
+            return false;
+        }
         auto result = allocator->Reset();
         if (result != S_OK)
         {
@@ -630,6 +674,19 @@ bool FSRFG_Dx12::Dispatch()
 
         dfgPrepare.viewSpaceToMetersFactor = _meterFactor[fIndex];
 
+        if (finalImage)
+        {
+            if (!FinalInputs221(dfgPrepare))
+            {
+                _fgCommandList[fIndex]->Close();
+                LOG_WARN("AMD MFG: incomplete or stale final-image inputs at frame {}", willDispatchFrame);
+                return false;
+            }
+            // Use the interval between source frames, never the time between generated presents.
+            const double delta = _ftDelta[fIndex];
+            dfgPrepare.frameTimeDelta = delta >= 1.0 && delta <= 100.0 ? static_cast<float>(delta) : 16.667f;
+        }
+
         retCode = Api22().Dispatch(&_fgContext, &dfgPrepare.header);
         LOG_DEBUG("D3D12_Dispatch result: {0}, frame: {1}, fIndex: {2}, commandList: {3:X}", retCode, willDispatchFrame,
                   fIndex, (size_t) dfgPrepare.commandList);
@@ -681,12 +738,20 @@ bool FSRFG_Dx12::Dispatch()
             }
         }
 
-        if (retCode == FFX_API_RETURN_OK)
+        const auto closed = _fgCommandList[fIndex]->Close();
+        if (retCode == FFX_API_RETURN_OK && SUCCEEDED(closed))
         {
-            _fgCommandList[fIndex]->Close();
             _waitingExecute[fIndex] = true;
             dispatchResult = ExecuteCommandList(fIndex);
+            if (dispatchResult && state.amdFinal221)
+            {
+                std::lock_guard<std::mutex> lock(_callbackResourceMutex);
+                dispatchResult = _final221.Publish(generation, willDispatchFrame, finalImage, _reset[fIndex] != 0);
+            }
         }
+        else if (state.amdFinal221)
+            LOG_WARN("AMD MFG prepare failed for frame {} (FFX {}, close {:X})", willDispatchFrame, retCode,
+                     (UINT) closed);
     }
 
     if (config->FGUseMutexForSwapchain.value_or_default() && Mutex.getOwner() == 1)
@@ -887,12 +952,45 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
 
 ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* params)
 {
-    const int fIndex = params->frameID % BUFFER_COUNT;
+    if (!params)
+        return FFX_API_RETURN_ERROR;
+    const int fIndex = static_cast<int>(params->frameID % BUFFER_COUNT);
     auto cmdList = (ID3D12GraphicsCommandList*) params->commandList;
 
     auto& state = State::Instance();
 
     std::unique_lock<std::mutex> callbackLock(_callbackResourceMutex);
+
+    if (state.amdFinal221)
+    {
+        // Consume even if the callback was cancelled. A duplicate cannot reuse
+        // this prepare, and an input change cannot re-label it as another mode.
+        auto prepared = _final221.Consume(params->frameID);
+        if (!prepared || prepared->finalImage != (state.currentFeature == nullptr) || !_amd22 ||
+            !state.amdMfgBound22.load() || !_fgContext || !_swapChainContext || _amdRetiring22 ||
+            state.currentFG != this || !state.currentFGSwapchain || state.isShuttingDown || state.scChanged ||
+            state.fgChanged || state.openFgActive || state.activeFgInput != FGInput::Upscaler ||
+            !Config::Instance()->IsFGEnabled() || !_isActive || IsPaused() || !cmdList ||
+            !params->presentColor.resource || !params->outputs[0].resource || !params->numGeneratedFrames ||
+            params->frameID == _lastFrameId)
+        {
+            params->numGeneratedFrames = 0;
+            return FFX_API_RETURN_OK;
+        }
+        if (prepared->finalImage)
+        {
+            if (!Config::Instance()->DlssNrPresent.value_or_default())
+            {
+                params->numGeneratedFrames = 0;
+                return FFX_API_RETURN_OK;
+            }
+            params->reset = params->reset || prepared->reset;
+            const auto result = DispatchProvider221(params);
+            if (result != FFX_API_RETURN_OK)
+                state.amdGuides221.store(false);
+            return result;
+        }
+    }
 
     // Skipped while FG is off, the copy would be recreated right after ReleaseResourceCopies frees it
     if (cmdList && _reprojectionActive && Config::Instance()->IsFGEnabled())
@@ -1171,10 +1269,15 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
         return FFX_API_RETURN_OK;
     }
 
+    return DispatchProvider221(params);
+}
+
+ffxReturnCode_t FSRFG_Dx12::DispatchProvider221(ffxDispatchDescFrameGeneration* params)
+{
     auto dispatchResult = Api22().Dispatch(&_fgContext, &params->header);
     if (_amd22 && dispatchResult != FFX_API_RETURN_OK)
         params->numGeneratedFrames = 0;
-    LOG_DEBUG("D3D12_Dispatch result: {}, fIndex: {}", (UINT) dispatchResult, fIndex);
+    LOG_DEBUG("D3D12_Dispatch result: {}, fIndex: {}", (UINT) dispatchResult, params->frameID % BUFFER_COUNT);
 
     _lastFrameId = params->frameID;
 
@@ -1201,7 +1304,9 @@ void FSRFG_Dx12::DestroyFGContext()
 {
     if (_amd22)
         State::Instance().amdMfgReady22.store(false);
-    _frameCount = 1;
+    // Keep final-image frame IDs unique across provider recreation and resize.
+    if (!State::Instance().amdFinal221)
+        _frameCount = 1;
     // _lastDispatchedFrame = 0;
     _version = {};
 
@@ -1279,6 +1384,8 @@ bool FSRFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQue
     {
         // OpenFG 3X and up: its pacer goes under this swapchain (the FFX creates the real one on this thread)
         BindAmdMfg22(realFactory, realQueue);
+        if (State::Instance().amdFinal221 && !_amd22)
+            return false;
         OpenFG::FfxSwapchainScope ffxScope;
         result = Api22().CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
     }
@@ -1328,6 +1435,8 @@ bool FSRFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQu
     ffxReturnCode_t result;
     {
         BindAmdMfg22(realFactory, realQueue);
+        if (State::Instance().amdFinal221 && !_amd22)
+            return false;
         OpenFG::FfxSwapchainScope ffxScope;
         result = Api22().CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
     }
@@ -1401,6 +1510,13 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 {
     LOG_DEBUG("");
 
+    if (State::Instance().amdFinal221)
+    {
+        if (!_amd22)
+            return;
+        std::lock_guard<std::mutex> callbackLock(_callbackResourceMutex);
+        _final221.Cancel();
+    }
     CreateObjects(device);
 
     _constants = fgConstants;
@@ -1499,7 +1615,7 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     // use swapchain buffer info
     DXGI_SWAP_CHAIN_DESC desc {};
     if ((_swapChain != nullptr && _swapChain->GetDesc(&desc) == S_OK) ||
-        State::Instance().currentSwapchain->GetDesc(&desc) == S_OK)
+        (State::Instance().currentSwapchain && State::Instance().currentSwapchain->GetDesc(&desc) == S_OK))
     {
         createFg.displaySize = { desc.BufferDesc.Width, desc.BufferDesc.Height };
 
@@ -1619,6 +1735,12 @@ void FSRFG_Dx12::Activate()
 
 void FSRFG_Dx12::Deactivate()
 {
+    if (State::Instance().amdFinal221)
+    {
+        std::lock_guard<std::mutex> callbackLock(_callbackResourceMutex);
+        _final221.Cancel();
+        State::Instance().amdGuides221.store(false);
+    }
     if (_isActive)
     {
         auto fIndex = GetIndex();
@@ -1692,11 +1814,12 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
     _constants = fgConstants;
 
-    if (!FfxApiProxy::IsFGReady())
+    if (!_amd22 && !FfxApiProxy::IsFGReady())
         FfxApiProxy::InitFfxDx12();
 
-    // If needed hooks are missing or XeFG proxy is not inited or FG swapchain is not created
-    if (!FfxApiProxy::IsFGReady() || State::Instance().currentFGSwapchain == nullptr)
+    // The private provider owns both contexts once bound.
+    if ((!_amd22 && (State::Instance().amdFinal221 || !FfxApiProxy::IsFGReady())) ||
+        State::Instance().currentFGSwapchain == nullptr)
         return;
 
     if (State::Instance().isShuttingDown)
@@ -1812,6 +1935,7 @@ void FSRFG_Dx12::ReleaseObjects()
 void FSRFG_Dx12::ReleaseResourceCopies()
 {
     std::lock_guard<std::mutex> callbackLock(_callbackResourceMutex);
+    _final221.Cancel();
 
     for (size_t i = 0; i < BUFFER_COUNT; i++)
     {
@@ -1897,7 +2021,8 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
     fResource->height = inputResource->height;
     fResource->cmdList = inputResource->cmdList;
 
-    auto willFlip = State::Instance().activeFgInput == FGInput::Upscaler &&
+    auto willFlip = !(State::Instance().amdFinal221 && !State::Instance().currentFeature) &&
+                    State::Instance().activeFgInput == FGInput::Upscaler &&
                     Config::Instance()->FGResourceFlip.value_or_default() &&
                     (fResource->type == FG_ResourceType::Velocity || fResource->type == FG_ResourceType::Depth);
 
@@ -2158,7 +2283,9 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
 
 bool FSRFG_Dx12::Present()
 {
-    auto fIndex = GetIndexWillBeDispatched();
+    auto& state = State::Instance();
+    const bool finalImage = state.amdFinal221 && !state.currentFeature;
+    auto fIndex = finalImage ? GetIndex() : GetIndexWillBeDispatched();
 
     if (Config::Instance()->FGDrawUIOverFG.value_or_default())
     {
@@ -2235,5 +2362,8 @@ bool FSRFG_Dx12::Present()
 
     _fgFramePresentId++;
 
-    return Dispatch();
+    const bool submitted = Dispatch();
+    if (finalImage && !submitted)
+        state.amdGuides221.store(false);
+    return submitted;
 }

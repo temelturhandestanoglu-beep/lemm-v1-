@@ -435,6 +435,7 @@ bool FgWanted()
 
 bool Wanted()
 {
+    AmdPresentExperimental::ChildFallback221();
     auto config = Config::Instance();
     const bool neural = config->DlssNrEnabled.value_or_default();
     const bool wanted = (neural || FgWanted()) && config->DlssNrPresent.value_or_default() && !route.stopped &&

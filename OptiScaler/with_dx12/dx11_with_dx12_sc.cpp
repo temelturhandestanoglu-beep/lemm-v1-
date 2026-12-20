@@ -16,6 +16,7 @@
 #include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/backend/Selector.h>
+#include <dlssnr/AmdFinalGuides221.h>
 #include <misc/IdentifyGpu.h>
 
 #include <algorithm>
@@ -151,6 +152,8 @@ void PauseForTransition(IDXGISwapChain* chain)
 {
     auto& state = State::Instance();
     auto* fg = state.currentFG;
+    if (chain && chain == state.currentFGSwapchain && LemmyAmd221::Bound())
+        state.amdGuides221.store(false);
     if (chain && chain == state.currentFGSwapchain && fg && fg->IsActive())
     {
         state.fgChanged = true;
@@ -504,6 +507,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // row the error goes back as before.
     const auto presentReal = [&](const char* step)
     {
+        if (LemmyAmd221::Bound() && State::Instance().currentFGSwapchain == _fgSwapChain)
+            State::Instance().amdGuides221.store(false);
         if (dx11HudfixPresent)
             Hudfix_Dx11::PresentEnd();
         if (++_presentFallbacks > 30)
@@ -558,9 +563,11 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                         Config::Instance()->OpenFGFinalImage.value_or_default();
     const bool fgOn = openFg ? Config::Instance()->OpenFGEnabled.value_or_default()
                              : Config::Instance()->FGEnabled.value_or_default();
-    if (fgHookedPresenter && (State::Instance().activeFgOutput == FGOutput::XeFG || dlssg || openFg) &&
-        !State::Instance().currentFeature && AmdPresentExperimental::IsTarget() &&
-        DlssNr::Backend::PresentRuntimeSupported())
+    if (fgHookedPresenter && LemmyAmd221::Bound() && !State::Instance().currentFeature)
+        LemmyAmd221::RenderFinal(_fgSwapChain, true, _presentReturnedMs);
+    else if (fgHookedPresenter && (State::Instance().activeFgOutput == FGOutput::XeFG || dlssg || openFg) &&
+             !State::Instance().currentFeature && AmdPresentExperimental::IsTarget() &&
+             DlssNr::Backend::PresentRuntimeSupported())
     {
         bool ready = false;
         AmdPresentExperimental::Guides guides;
@@ -670,6 +677,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
 
     auto result = _fgSwapChain->Present(SyncInterval, Flags);
     _presentReturnedMs = Util::MillisecondsNow();
+    if (result != S_OK && fgHookedPresenter && LemmyAmd221::Bound())
+        State::Instance().amdGuides221.store(false);
 
     if (dx11HudfixPresent)
         Hudfix_Dx11::PresentEnd();

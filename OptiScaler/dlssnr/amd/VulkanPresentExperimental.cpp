@@ -1633,6 +1633,7 @@ void Destroyed(VkDevice device, VkSwapchainKHR swapchain)
 
 bool Process(VkQueue queue, VkPresentInfoKHR& present)
 {
+    AmdPresentExperimental::ChildFallback221();
     auto config = Config::Instance();
     const bool neural = config->DlssNrEnabled.value_or_default();
     // With NR off XeFG keeps running on the optical-flow guides alone, as on the DXGI routes.

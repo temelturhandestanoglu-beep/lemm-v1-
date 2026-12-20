@@ -2,6 +2,7 @@
 #include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/backend/Selector.h>
+#include <dlssnr/AmdFinalGuides221.h>
 #include "menu_overlay_base.h"
 #include "menu_overlay_dx.h"
 
@@ -780,6 +781,8 @@ ID3D12GraphicsCommandList* MenuOverlayDx::MenuCommandList() { return g_pd3dComma
 void MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
 {
     LOG_FUNC();
+    if (LemmyAmd221::Bound())
+        State::Instance().amdGuides221.store(false);
     if (clearQueue)
         AmdPresentExperimental::BeforeResize();
 
@@ -1060,6 +1063,14 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     auto& state = State::Instance();
     const auto& config = *Config::Instance();
     auto fg = state.currentFG;
+
+    if (LemmyAmd221::Bound() && !state.currentFeature)
+    {
+        // The DX11 and D3D9 bridges have already supplied this frame's guides before their own Present.
+        if (state.swapchainInteropApi == SwapchainInteropApi::None)
+            LemmyAmd221::RenderFinal(fgSwapChain, false, 0.0);
+        return;
+    }
 
     // mochizuki's Present placement with frame generation: NR on the game's frame, before frame generation reads it.
     // Frame generation keeps its own inputs from the upscaler.

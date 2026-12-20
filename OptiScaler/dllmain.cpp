@@ -1886,6 +1886,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         const auto finalImageFgOutput = Config::Instance()->FGOutput.value_or_default();
         const bool finalImageFgCapable =
             finalImageFgOutput == FGOutput::XeFG || finalImageFgOutput == FGOutput::DLSSG ||
+            finalImageFgOutput == FGOutput::AmdMfg ||
             (finalImageFgOutput == FGOutput::OpenFG && Config::Instance()->OpenFGFinalImage.value_or_default());
         if (Config::Instance()->DlssNrPresent.value_or_default() && finalImageFgCapable &&
             Config::Instance()->FGInput.value_or_default() == FGInput::NoFG)
@@ -1917,6 +1918,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         {
             auto& fg = State::Instance();
             fg.amdMfgRequested22 = true;
+            fg.amdFinal221 =
+                Config::Instance()->DlssNrPresent.value_or_default() && fg.activeFgInput == FGInput::Upscaler;
             fg.activeFgOutput = fg.activeFgInput == FGInput::Upscaler ? FGOutput::FSRFG : FGOutput::NoFG;
             if (fg.activeFgOutput == FGOutput::NoFG)
                 LOG_WARN("AMD MFG requires FGInput=upscaler");

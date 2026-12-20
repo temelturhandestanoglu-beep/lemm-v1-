@@ -23,10 +23,13 @@ inline constexpr bool Windows11Version(bool known, unsigned major, unsigned mino
 {
     return known && major == 10 && minor == 0 && build >= 22000;
 }
-inline bool Eligible(bool nativeWindows11, bool nativeDx12, bool upscalerInput, unsigned vendor, unsigned device)
+// A bridge needs an explicit final-image route. A missing or paused game upscaler
+// cannot opt a modern profile into synthetic motion vectors.
+inline bool Eligible(bool nativeWindows11, bool dx12Presenter, bool upscalerInput, unsigned vendor, unsigned device,
+                     bool finalImage = false)
 {
-    return !creatingDx11Bridge && nativeWindows11 && nativeDx12 && upscalerInput && vendor == 0x1002 &&
-           device >= 0x7550 && device <= 0x759f;
+    return (!creatingDx11Bridge || finalImage) && nativeWindows11 && dx12Presenter && upscalerInput &&
+           vendor == 0x1002 && device >= 0x7550 && device <= 0x759f;
 }
 enum class FgStatus
 {

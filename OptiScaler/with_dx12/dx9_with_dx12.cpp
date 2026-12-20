@@ -10,6 +10,9 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/backend/Selector.h>
+#include <framegen/IFGFeature_Dx12.h>
+#include <dlssnr/AmdFinalGuides221.h>
+#include <hooks/FgQueues22.h>
 #include <menu/menu_overlay_base.h>
 #include <menu/menu_overlay_dx.h>
 #include <menu/menu_overlay_dx9.h>
@@ -37,7 +40,8 @@ bool PresenterWanted()
 {
     const auto& state = State::Instance();
     return AmdPresentExperimental::IsTarget() && state.activeFgInput == FGInput::Upscaler &&
-           state.activeFgOutput == FGOutput::XeFG;
+           (state.activeFgOutput == FGOutput::XeFG || (state.amdFinal221 && state.activeFgOutput == FGOutput::FSRFG &&
+                                                       !state.openFgActive && !state.currentFeature));
 }
 
 AmdPreSr::Settings NrSettings()
@@ -63,14 +67,35 @@ ComPtr<ID3D12Resource> Buffer(ID3D12Device* device, D3D12_HEAP_TYPE heap, UINT64
     return buffer;
 }
 
-// The XeFG guides come from the network's optical flow, so frame generation runs while NR does. This follows the
-// D3D11 route's feed (dx11_with_dx12_sc.cpp) and also turns generation off while NR is off.
-void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool ready,
-                         const AmdPresentExperimental::Guides& guides, double renderMs)
+// An AMD request can fall back to XeFG before DXGI creates the presenter.
+// Only that session may request optical flow while neural rendering is off.
+bool NeedFlowOnly221(bool amd, bool enabled)
 {
-    auto fg = State::Instance().currentFG;
+    auto& state = State::Instance();
+    return enabled && state.amdFinal221 && state.activeFgInput == FGInput::Upscaler && !state.currentFeature &&
+           (amd ? LemmyAmd221::Bound() : state.activeFgOutput == FGOutput::XeFG && state.amdFallback221.load()) &&
+           AmdPresentExperimental::IsTarget() && DlssNr::Backend::PresentRuntimeSupported();
+}
 
-    if (fg == nullptr)
+// The DX9 presenter feeds a single provider. The DXGI Present hook skips the
+// native final-image pass while swapchainInteropApi is Dx9wDx12.
+void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool ready,
+                         const AmdPresentExperimental::Guides& guides, double renderMs, bool amd)
+{
+    auto& state = State::Instance();
+    auto fg = state.currentFG;
+
+    if (amd)
+    {
+        if (fg && LemmyAmd221::Bound() && !state.currentFeature && AmdPresentExperimental::IsTarget())
+            LemmyAmd221::Feed(fg, device, width, height, Config::Instance()->FGEnabled.value_or_default(), ready,
+                              guides, renderMs);
+        else
+            LemmyAmd221::Miss(fg);
+        return;
+    }
+
+    if (fg == nullptr || state.activeFgOutput != FGOutput::XeFG)
         return;
 
     // The menu resets the FG input when the FG output is set to none: generation stops, the frames go on.
@@ -170,6 +195,10 @@ struct Bridge
     UINT swapWidth = 0, swapHeight = 0;
     bool presenterFailed = false;
     bool plainSwap = false;
+    bool amdPresenter = false;
+    // Retain the old pair across a failed or retried DXGI resize. An async
+    // provider may still refer to it after the NR context has changed sizes.
+    AmdPresentExperimental::Guides heldGuides;
     bool skipping = false;
     bool fullscreenSaid = false;
     double presentReturned = 0;
@@ -339,6 +368,15 @@ struct Bridge
         width = height = 0;
     }
 
+    void InvalidateAmd()
+    {
+        if (!amdPresenter)
+            return;
+        auto& state = State::Instance();
+        if (swap.Get() == state.currentFGSwapchain)
+            LemmyAmd221::Miss(state.currentFG);
+    }
+
     bool Size(const D3DSURFACE_DESC& desc)
     {
         const bool msaa = desc.MultiSampleType != D3DMULTISAMPLE_NONE;
@@ -347,6 +385,18 @@ struct Bridge
         if (desc.Width == width && desc.Height == height && desc.Format == format && msaa == multisampled)
             return staging != nullptr;
 
+        InvalidateAmd();
+        if (amdPresenter && !heldGuides.motion)
+            heldGuides = AmdPresentExperimental::LastGuides();
+        if (amdPresenter && desc.Width == swapWidth && desc.Height == swapHeight)
+        {
+            // Same-size D3D9 Reset has no corresponding DXGI ResizeBuffers.
+            // Finish the old pair before dropping it in BeforeResize.
+            FgQueues22::Scope transition;
+            if (FAILED(FgQueues22::Wait(swap.Get(), transition)))
+                return false;
+            heldGuides = {};
+        }
         ReleaseFrameObjects();
         AmdPresentExperimental::BeforeResize();
 
@@ -631,14 +681,31 @@ struct Bridge
     // flip-model swapchain has presented to keeps showing that swapchain's last frame whatever D3D9 presents there
     // in a window, also after the swapchain is released (tests\dx9_flip_window.cpp), so the presenter comes back as
     // soon as the game is windowed again, unless the D3D12 device was removed.
-    void ReleasePresenter(bool again)
+    bool ReleasePresenter(bool again)
     {
         presenterFailed = presenterFailed || !again;
 
         if (swap == nullptr)
-            return;
+            return true;
 
-        LOG_INFO("D3D9 bridge: releasing the XeFG presenter{}",
+        auto& state = State::Instance();
+        if (amdPresenter)
+        {
+            if (state.currentFG && state.currentFG->Mutex.getOwner() == 1)
+                return false;
+            InvalidateAmd();
+            if (!heldGuides.motion)
+                heldGuides = AmdPresentExperimental::LastGuides();
+            // Release bypasses the normal last-reference hook below. Drain
+            // the registered queues here on teardown, never on a steady frame.
+            FgQueues22::Scope transition;
+            const auto drained = FgQueues22::Wait(swap.Get(), transition);
+            if (FAILED(drained) && drained != DXGI_ERROR_DEVICE_REMOVED)
+                return false;
+            FgQueues22::Forget(swap.Get());
+        }
+
+        LOG_INFO("D3D9 bridge: releasing the {} presenter{}", amdPresenter ? "AMD MFG" : "XeFG",
                  again ? "" : "; frame generation stays off for this session");
         MenuOverlayDx::CleanupRenderTarget(true, window);
         Wait();
@@ -647,20 +714,34 @@ struct Bridge
         // destroyed, and it destroys it only once no reference to the swapchain is left. The FG hooks keep the
         // last reference of their current swapchain alive for a game that creates another one, so this one stops
         // being current first.
-        auto fg = State::Instance().currentFG;
+        auto fg = (!amdPresenter || state.currentFGSwapchain == swap.Get()) ? state.currentFG : nullptr;
 
-        if (fg != nullptr)
+        if (fg != nullptr && !amdPresenter)
             fg->Deactivate();
 
         if (State::Instance().currentFGSwapchain == swap.Get())
             State::Instance().currentFGSwapchain = nullptr;
+        if (amdPresenter && state.currentSwapchain == swap.Get())
+            state.currentSwapchain = nullptr;
 
         swap.Reset();
 
         if (fg != nullptr && fg->Mutex.getOwner() != 1 && fg->SwapchainContext() != nullptr)
-            fg->ReleaseSwapchain(window);
+        {
+            if (!fg->ReleaseSwapchain(window) && amdPresenter)
+            {
+                // The provider kept its context. Do not open another one on
+                // this window or drop the guides still owned by its callbacks.
+                LOG_WARN("D3D9 bridge: AMD presenter still draining, no replacement");
+                presenterFailed = true;
+            }
+        }
 
-        State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
+        if (amdPresenter && !presenterFailed)
+            heldGuides = {};
+        amdPresenter = false;
+        state.swapchainInteropApi = SwapchainInteropApi::None;
+        return true;
     }
 
     bool CreatePresenter()
@@ -692,16 +773,21 @@ struct Bridge
         desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         desc.Flags = tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
 
-        // OptiScaler's factory hooks build the XeFG swapchain for a D3D12 queue, as for a D3D12 game. Without an FG
-        // input they build a plain one, which a window that had a presenter still needs to show frames.
+        // The DXGI factory selects the provider before constructing its D3D12 swapchain.
+        // Only a previous flip-model window should continue on a plain DXGI chain.
         ComPtr<IDXGISwapChain1> created;
         const HRESULT result = factory->CreateSwapChainForHwnd(queue12, window, &desc, nullptr, nullptr, &created);
-        const bool xefg =
-            created != nullptr && static_cast<IDXGISwapChain*>(created.Get()) == State::Instance().currentFGSwapchain;
+        auto& state = State::Instance();
+        const bool hooked = created && static_cast<IDXGISwapChain*>(created.Get()) == state.currentFGSwapchain;
+        const bool amd = hooked && LemmyAmd221::Bound();
+        const bool xefg = hooked && state.activeFgOutput == FGOutput::XeFG;
 
-        if (FAILED(result) || created == nullptr || (!xefg && window != flipWindow) || FAILED(created.As(&swap)))
+        if (FAILED(result) || created == nullptr || (!amd && !xefg && (hooked || window != flipWindow)) ||
+            FAILED(created.As(&swap)))
         {
-            LOG_ERROR("D3D9 bridge: no XeFG swapchain ({:X}); NR continues on the D3D9 device", (UINT) result);
+            LOG_ERROR("D3D9 bridge: no FG swapchain ({:X}); NR continues on the D3D9 device", (UINT) result);
+            if (state.amdFinal221)
+                state.amdGuides221.store(false);
             created.Reset();
             swap.Reset();
             presenterFailed = true;
@@ -711,11 +797,17 @@ struct Bridge
         // The game never sees this swapchain: Alt+Enter and mode changes stay with the D3D9 device.
         factory->MakeWindowAssociation(window, DXGI_MWA_NO_WINDOW_CHANGES);
         flipWindow = window;
-        plainSwap = !xefg;
+        plainSwap = !hooked;
+        amdPresenter = amd;
+        if (amd)
+            state.amdGuides221.store(false);
         swapWidth = width;
         swapHeight = height;
         State::Instance().swapchainInteropApi = SwapchainInteropApi::Dx9wDx12;
-        LOG_INFO("D3D9 bridge: {} presenter {:X} on window {:X}, {}x{}, tearing {}", xefg ? "XeFG" : "DXGI",
+        LOG_INFO("D3D9 bridge: {} presenter {:X} on window {:X}, {}x{}, tearing {}",
+                 amd    ? "AMD MFG"
+                 : xefg ? "XeFG"
+                        : "DXGI",
                  (size_t) swap.Get(), (size_t) window, width, height, tearing);
         return true;
     }
@@ -724,6 +816,7 @@ struct Bridge
     // this window either. Only a removed D3D12 device ends the presenter (EnsureD3D12).
     void Skip(const char* what, HRESULT result)
     {
+        InvalidateAmd();
         if (!skipping)
             LOG_ERROR("D3D9 bridge: {} failed ({:X}); frames are skipped until it works", what, (UINT) result);
 
@@ -751,20 +844,24 @@ struct Bridge
         if (swapWidth != width || swapHeight != height)
         {
             MenuOverlayDx::CleanupRenderTarget(true, window);
-            Wait();
-            // XeFG adds flags of its own to the swapchain; keep them.
+            if (!Wait() && amdPresenter)
+                return Skip("presenter copy fence", DXGI_ERROR_WAS_STILL_DRAWING);
+            // Keep the provider's flags across the resize.
             DXGI_SWAP_CHAIN_DESC1 current {};
-            swap->GetDesc1(&current);
+            const auto described = swap->GetDesc1(&current);
+            if (amdPresenter && FAILED(described))
+                return Skip("presenter description", described);
             const HRESULT resized = swap->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, current.Flags);
 
             if (FAILED(resized))
                 return Skip("presenter resize", resized);
 
-            LOG_INFO("D3D9 bridge: XeFG presenter {}x{} -> {}x{}: {:X}", swapWidth, swapHeight, width, height,
-                     (UINT) resized);
+            LOG_INFO("D3D9 bridge: {} presenter {}x{} -> {}x{}: {:X}", amdPresenter ? "AMD MFG" : "XeFG", swapWidth,
+                     swapHeight, width, height, (UINT) resized);
 
             swapWidth = width;
             swapHeight = height;
+            heldGuides = {};
             State::Instance().scChanged = true;
 
             if (Config::Instance()->FGEnabled.value_or_default())
@@ -787,12 +884,19 @@ struct Bridge
         AmdPresentExperimental::Guides guides;
         const auto fg = State::Instance().currentFG;
         const bool terminal = !Config::Instance()->FGEnabled.value_or_default() && (!fg || !fg->IsActive());
-        const bool ready =
-            NrWanted() && AmdPresentExperimental::Render(swap.Get(), queue12, Util::DllPath().parent_path(),
-                                                         NrSettings(), &guides, true, false, terminal);
-        const double renderMs =
-            presentReturned > 0 ? std::clamp(Util::MillisecondsNow() - presentReturned, 1.0, 100.0) : 0.0;
-        FeedFrameGeneration(device12, width, height, ready, guides, renderMs);
+        bool ready = false;
+        const bool visible = !amdPresenter || !IsIconic(window);
+        if (visible && NrWanted())
+            ready = AmdPresentExperimental::Render(swap.Get(), queue12, Util::DllPath().parent_path(), NrSettings(),
+                                                   &guides, true, false, terminal);
+        else if (visible && !plainSwap &&
+                 NeedFlowOnly221(amdPresenter, Config::Instance()->FGEnabled.value_or_default()))
+            ready = AmdPresentExperimental::Render(swap.Get(), queue12, Util::DllPath().parent_path(), NrSettings(),
+                                                   &guides, false, false, false);
+        const double elapsed = presentReturned > 0 ? Util::MillisecondsNow() - presentReturned : 0.0;
+        const double renderMs = amdPresenter || presentReturned <= 0 ? elapsed : std::clamp(elapsed, 1.0, 100.0);
+        if (!plainSwap && swap.Get() == State::Instance().currentFGSwapchain)
+            FeedFrameGeneration(device12, width, height, ready, guides, renderMs, amdPresenter);
         spentNeural += Util::MillisecondsNow() - start;
 
         start = Util::MillisecondsNow();
@@ -810,12 +914,12 @@ struct Bridge
         skipping = false;
     }
 
-    void Follow(IDirect3DDevice9* device, HWND target)
+    bool Follow(IDirect3DDevice9* device, HWND target)
     {
         LOG_INFO("D3D9 bridge: following device {:X}, window {:X}", (size_t) device, (size_t) target);
 
-        if (target != window && swap != nullptr)
-            ReleasePresenter(true);
+        if (target != window && swap != nullptr && !ReleasePresenter(true))
+            return false;
 
         if (device != game)
             MenuOverlayDx9::Shutdown();
@@ -823,6 +927,7 @@ struct Bridge
         ReleaseFrameObjects();
         game = device;
         window = target;
+        return true;
     }
 
     void Report()
@@ -853,18 +958,23 @@ struct Bridge
             return;
 
         xefg_swapchain_present_status_t status {};
-        const bool queried = swap != nullptr && fg != nullptr && fg->SwapchainContext() != nullptr &&
-                             XeFGProxy::GetLastPresentStatus() != nullptr &&
-                             XeFGProxy::GetLastPresentStatus()((xefg_swapchain_handle_t) fg->SwapchainContext(),
-                                                               &status) == XEFG_SWAPCHAIN_RESULT_SUCCESS;
-        LOG_INFO("D3D9 bridge frame {}: {}, NR {} at scale {:.2f}, FG {}, XeFG last present {} frames; average ms "
+        const bool queried =
+            !amdPresenter && !plainSwap && State::Instance().activeFgOutput == FGOutput::XeFG && swap != nullptr &&
+            fg != nullptr && fg->SwapchainContext() != nullptr && XeFGProxy::GetLastPresentStatus() != nullptr &&
+            XeFGProxy::GetLastPresentStatus()((xefg_swapchain_handle_t) fg->SwapchainContext(), &status) ==
+                XEFG_SWAPCHAIN_RESULT_SUCCESS;
+        LOG_INFO("D3D9 bridge frame {}: {}, NR {} at scale {:.2f}, FG {}, {} {}; average ms "
                  "capture {:.2f}, NR {:.2f}, copy back {:.2f}, menu {:.2f}, present {:.2f}; {}",
                  frames,
                  swap == nullptr ? "D3D9 present"
                  : plainSwap     ? "DXGI presenter"
+                 : amdPresenter  ? "AMD MFG presenter"
                                  : "XeFG presenter",
-                 NrWanted(), scale, generating, queried ? status.framesPresented : 0, spentCapture / timed,
-                 spentNeural / timed, spentBack / timed, spentMenu / timed, spentPresent / timed,
+                 NrWanted(), scale, generating, amdPresenter ? "AMD guides" : "XeFG frames presented",
+                 amdPresenter ? UINT(State::Instance().amdGuides221.load())
+                 : queried    ? status.framesPresented
+                              : 0,
+                 spentCapture / timed, spentNeural / timed, spentBack / timed, spentMenu / timed, spentPresent / timed,
                  AmdPresentExperimental::Status());
         spentCapture = spentNeural = spentBack = spentMenu = spentPresent = 0;
         timed = 0;
@@ -910,7 +1020,8 @@ struct Bridge
                 (target != window || swap == nullptr || ++otherFrames < 2))
                 return false;
 
-            Follow(device, target);
+            if (!Follow(device, target))
+                return false;
         }
 
         otherFrames = 0;
@@ -927,12 +1038,12 @@ struct Bridge
         // a D3D9Ex FLIPEX device already holds (CreateSwapChainForHwnd returns E_ACCESSDENIED).
         const bool presentable = params.Windowed && params.SwapEffect != D3DSWAPEFFECT_FLIPEX;
 
-        if (swap != nullptr && !presentable)
-            ReleasePresenter(true);
+        if (swap != nullptr && !presentable && !ReleasePresenter(true))
+            return false;
 
         if (PresenterWanted() && !presentable && !fullscreenSaid)
         {
-            LOG_WARN("D3D9 bridge: XeFG needs a windowed or borderless D3D9 device without D3DSWAPEFFECT_FLIPEX");
+            LOG_WARN("D3D9 bridge: FG needs a windowed or borderless D3D9 device without D3DSWAPEFFECT_FLIPEX");
             fullscreenSaid = true;
         }
 
@@ -974,7 +1085,8 @@ struct Bridge
         if (device != game)
             return;
 
-        // The XeFG swapchain leaves the window before D3D9 takes it for exclusive fullscreen.
+        // The FG swapchain leaves the window before D3D9 takes it for exclusive fullscreen.
+        InvalidateAmd();
         if (swap != nullptr && params != nullptr && !params->Windowed)
             ReleasePresenter(true);
 

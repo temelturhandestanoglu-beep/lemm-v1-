@@ -6539,6 +6539,91 @@ static bool RenderRatioOverrideSlider(const char* label, CustomOptional<int, NoD
     return true;
 }
 
+// A DX11/DX9 game can select the presenter before it exists. The actual
+// swapchain and adapter are checked again when the game restarts.
+static bool AmdMenuRoute221(API api, SwapchainInteropApi interop, bool finalImage, bool exclusive)
+{
+    if (api == API::DX12 && interop == SwapchainInteropApi::None)
+        return true;
+    if (!finalImage)
+        return false;
+    if (interop == SwapchainInteropApi::Dx11wDx12)
+        return api == API::DX11 || api == API::DX12;
+    if (interop == SwapchainInteropApi::Dx9wDx12)
+        return !exclusive && (api == API::DX9 || api == API::DX12);
+    return interop == SwapchainInteropApi::None && (api == API::DX11 || (api == API::DX9 && !exclusive));
+}
+
+static bool AmdMenuInput221(FGInput input, bool finalImage)
+{
+    return input == FGInput::Upscaler || (finalImage && input == FGInput::NoFG);
+}
+
+// The provider owns the live settings. Never resend them when the user
+// simply opens the menu. Its last submitted batch can differ from the request.
+static void RenderAmdControls221(State& state, float scale, bool showBatch)
+{
+    if (!state.amdMfgBound22.load())
+        return;
+
+    const auto get = state.amdGet221.load();
+    const auto set = state.amdSet221.load();
+    const unsigned word = get && set && state.amdMfgBound22.load() ? get() : 0;
+    const unsigned mode = word & 7u;
+    int vrr = static_cast<int>((word >> 3) & 3u);
+    int hz = static_cast<int>((word >> 5) & 1023u);
+    int target = static_cast<int>((word >> 15) & 1023u);
+    int manual = static_cast<int>((word >> 25) & 1u);
+    if (hz == 0 && vrr != 2)
+        hz = 144;
+    if (target == 0 && !manual)
+        target = 180;
+    if (!word || mode == 1 || mode > 6 || vrr > 2 || (word >> 26) != 0 || hz < 40 || hz > 600 || target < 40 ||
+        target > 600)
+    {
+        ImGui::TextDisabled("AMD MFG controls are not ready.");
+        return;
+    }
+
+    int selected = mode ? static_cast<int>(mode) - 1 : 0;
+    static constexpr const char* modes[] = { "Dynamic (DFG)", "2X", "3X", "4X", "5X", "6X" };
+    static constexpr const char* vrrOptions[] = { "Off", "Auto", "Manual" };
+    static constexpr const char* targetOptions[] = { "Auto", "Manual" };
+
+    ImGui::PushItemWidth(160.0f * scale);
+    bool edited = ImGui::Combo("Selected mode##amd221", &selected, modes, 6);
+    edited |= ImGui::Combo("VRR##amd221", &vrr, vrrOptions, 3);
+    if (vrr == 2)
+        edited |= ImGui::InputInt("VRR limit (Hz)##amd221", &hz, 1, 10, ImGuiInputTextFlags_EnterReturnsTrue);
+    if (selected == 0)
+    {
+        edited |= ImGui::Combo("DFG target##amd221", &manual, targetOptions, 2);
+        if (manual)
+            edited |= ImGui::InputInt("Target FPS##amd221", &target, 1, 10, ImGuiInputTextFlags_EnterReturnsTrue);
+    }
+    ImGui::PopItemWidth();
+
+    if (edited && state.amdMfgBound22.load() && state.amdSet221.load() == set)
+    {
+        const unsigned requested = selected == 0 ? 0u : static_cast<unsigned>(selected + 1);
+        const unsigned updated =
+            requested | (static_cast<unsigned>(vrr) << 3) | (static_cast<unsigned>(std::clamp(hz, 40, 600)) << 5) |
+            (static_cast<unsigned>(std::clamp(target, 40, 600)) << 15) | (static_cast<unsigned>(manual) << 25);
+        if (updated != word && !set(updated))
+            ImGui::TextDisabled("The AMD MFG settings were not applied.");
+    }
+
+    // The provider initially reports 2X even before receiving its first input.
+    const auto batch = state.amdBatch221.load();
+    const unsigned sent = showBatch && batch && state.amdMfgBound22.load() ? batch() : 0;
+    if (sent == 1)
+        ImGui::TextDisabled("Last batch contained only the original frame (1X).");
+    else if (sent >= 2 && sent <= 6)
+        ImGui::Text("Last batch sent %uX", sent);
+    else
+        ImGui::TextDisabled("No confirmed AMD MFG batch yet.");
+}
+
 void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -6586,13 +6671,14 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         childWindowFgApi && config->DlssNrPresent.value_or_default() && DlssNr::Backend::PresentRuntimeSupported();
     inputOptions[optiFgIndex].set_disabled(state.swapchainApi == API::OpenGL && !childWindowFinalImageFg,
                                            "XeFG on OpenGL requires NR without upscaling on Mochizuki");
-    // NR without upscaling feeds OptiFG to XeFG or the DLSSG output only; any other output switches to XeFG below.
+    // Some outputs accept final-image guides even when the game has no upscaler.
     const bool finalImageOptiFg =
         config->DlssNrPresent.value_or_default() && config->FGInput.value_or_default() == FGInput::Upscaler;
 
     // FSR FG's Vulkan dll is loaded with the device
     if (state.swapchainApi != API::Vulkan && !inputOptions[optiFgIndex].disabled &&
-        state.activeFgOutput == FGOutput::FSRFG && !FfxApiProxy::IsFGReady() && !ffxInitTried)
+        state.activeFgOutput == FGOutput::FSRFG && !state.amdFinal221 && !state.amdMfgBound22.load() &&
+        !FfxApiProxy::IsFGReady() && !ffxInitTried)
     {
         ffxInitTried = true;
         FfxApiProxy::InitFfxDx12();
@@ -6636,7 +6722,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         { FGOutput::XeFG, "XeFG", "XeFG - heaviest, but best universal FG\n\nXeFG 3 overall deals best with HUD\n\nEnable UI Composition if HUD ghosting" },
         { FGOutput::Reprojection, "Reprojection (WIP)", "Reprojects the game image using new mouse data\nKinda like Reflex 2, perceived latency improvement\n\n- REQUIRES DLSSG VIA STREAMLINE AS INPUT\n- Only works with first person perspective games\n- Only mouse, no controller\n- If possible, disable any mouse/camera smoothing in the game\n" },
         { FGOutput::OpenFG, "OpenFG (experimental)", "OpenFG: our DLSS-FG reimplementation, RX 9000 and RX 7000 (RX 7000 experimental)\nNeeds nvngx_dlssg.dll in the game's folder (the weights come from it)\n\nFG Input DLSSG: runs as the game's DLSS Frame Generation, the game's own\nswitch and multiplier (up to 6X), Streamline paces\nOther inputs: on the FSR FG swapchain, 2X, or up to 6X with its Multiplier\n(OptiScaler paces them), OpenFG switch below" },
-        { FGOutput::AmdMfg, "AMD MFG (2x-6x)", "RX 9000 / DX12 / Windows 11. Requires in-game upscaling. Home for multiplier. Experimental." },
+        { FGOutput::AmdMfg, "AMD MFG (2x-6x)", "Experimental AMD MFG for RX 9000 on Windows 11. Use a DX12 upscaler or final-image NR. DX11 and windowed DX9 use the DX12 bridge." },
     };
 
     // clang-format on
@@ -6678,18 +6764,30 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     auto constexpr fsrfgOutputIndex = (uint32_t) FGOutput::FSRFG;
     outputOptions[fsrfgOutputIndex].set_disabled(state.swapchainApi == API::OpenGL, "Unsupported API");
 
-    // D3D9 presents generated frames through its XeFG presenter only
+    // D3D9 requires a dedicated presenter. Generic FSR FG cannot own this swapchain.
     const bool d3d9Route = state.swapchainApi == API::DX9 || state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12;
     outputOptions[fsrfgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
 
     auto& amdMfg = outputOptions[static_cast<uint32_t>(FGOutput::AmdMfg)];
-    const bool nativeDx12 = state.swapchainApi == API::DX12 && !primaryGpu.d3d12IsVkd3dProton &&
-                            state.swapchainInteropApi == SwapchainInteropApi::None;
-    const bool amdInput = config->FGInput.value_or_default() == FGInput::Upscaler && !finalImageOptiFg;
-    amdMfg.set_disabled(!LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux), nativeDx12, amdInput,
-                                              primaryGpu.vendorId, primaryGpu.deviceId),
-                        "AMD MFG requires Windows 11, RX 9000 and native DX12");
-    amdMfg.set_disabled(!amdInput, "Select Upscaler as input and turn off final-image NR");
+    const bool finalImage = config->DlssNrPresent.value_or_default();
+    const bool amdPath =
+        !primaryGpu.d3d12IsVkd3dProton &&
+        AmdMenuRoute221(state.swapchainApi, state.swapchainInteropApi, finalImage, state.realExclusiveFullscreen);
+    const bool amdInput = AmdMenuInput221(config->FGInput.value_or_default(), finalImage);
+    // The D3D9 adapter may be unknown before its presenter starts. A tentative
+    // choice never authorizes module loading or bypasses the live adapter check.
+    const bool provisionalDx9 =
+        d3d9Route && amdPath && !primaryGpu.softwareAdapter &&
+        (primaryGpu.vendorId == VendorId::Invalid || (primaryGpu.vendorId == VendorId::AMD && !primaryGpu.deviceId)) &&
+        LemmyAmd22::NativeWindows11(state.isRunningOnLinux);
+    const bool eligible = LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux), amdPath, true,
+                                               primaryGpu.vendorId, primaryGpu.deviceId, finalImage);
+    amdMfg.set_disabled(!amdInput, "Select Upscaler, or None with final-image NR.");
+    amdMfg.set_disabled(!eligible && !provisionalDx9,
+                        "AMD MFG requires Windows 11 and RX 9000. DX11 and windowed DX9 need final-image NR.");
+    if (!amdMfg.disabled && finalImage)
+        inputOptions[optiFgIndex].tooltip =
+            "Final-image NR supplies motion and depth to AMD MFG without a game upscaler.";
 
     // OpenFG output requirements: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output, or Vulkan
     // with [FrameGen] OpenFGVulkan (experimental)
@@ -6706,7 +6804,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     if (finalImageOptiFg)
     {
-        const std::string xefgOnly = "With NR without upscaling, OptiFG runs on XeFG or DLSSG only";
+        const std::string xefgOnly = amdMfg.disabled ? "With NR without upscaling, OptiFG runs on XeFG or DLSSG only"
+                                                     : "Select AMD MFG or XeFG for final-image NR.";
         outputOptions[fsrfgOutputIndex].set_disabled(true, xefgOnly);
         // OpenFG takes the same guides on D3D12 and on the D3D11 -> D3D12 bridge with [FrameGen] OpenFGFinalImage
         // (experimental), and on Vulkan in the D3D12 child window with OpenFGVulkanFinalImage or on the game's
@@ -6721,6 +6820,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
         const auto output = config->FGOutput.value_or_default();
         const bool finalImageOutput = output == FGOutput::XeFG ||
+                                      (output == FGOutput::AmdMfg &&
+                                       (!amdMfg.disabled || state.amdMfgRequested22 || state.amdFallback221.load())) ||
                                       (output == FGOutput::DLSSG && !outputOptions[dlssgOutputIndex].disabled) ||
                                       (output == FGOutput::OpenFG && !outputOptions[openfgOutputIndex].disabled);
         if (!finalImageOutput && !outputOptions[xefgOutputIndex].disabled)
@@ -6912,17 +7013,37 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         }
 
         const bool wantAmd = configFgOutput == FGOutput::AmdMfg;
+        const bool fallback = state.amdFallback221.load();
+        const bool amdSession = state.amdMfgRequested22 || fallback;
+        const bool activeAmd = amdSession && !fallback;
         if (wantAmd)
-            configFgOutput = FGOutput::FSRFG;
-        if (state.amdMfgRequested22 || state.activeFgOutput == FGOutput::XeFG)
+        {
+            configFgOutput = fallback ? state.activeFgOutput : FGOutput::FSRFG;
+            if (finalImage && AmdMenuInput221(configFgInput, true))
+                configFgInput = fallback ? state.activeFgInput : FGInput::Upscaler;
+            if (!amdSession || finalImage != state.amdFinal221)
+                ImGui::TextDisabled("AMD MFG compatibility will be checked on restart.");
+            if (d3d9Route)
+                ImGui::TextWrapped(
+                    "DX9 needs windowed or borderless mode. The DX12 presenter checks the GPU at startup.");
+        }
+        if (fallback)
+            ImGui::TextWrapped(state.activeFgOutput == FGOutput::XeFG
+                                   ? "AMD MFG unavailable. Using XeFG."
+                                   : "AMD MFG unavailable. Frame generation is inactive.");
+        if (activeAmd || state.activeFgOutput == FGOutput::XeFG)
         {
             using LemmyAmd22::FgStatus;
             const auto current = state.CurrentFG();
-            const bool needsUpscaler = state.activeFgInput == FGInput::Upscaler && !finalImageOptiFg;
+            const bool needsUpscaler =
+                state.activeFgInput == FGInput::Upscaler && !(amdSession ? state.amdFinal221 : finalImageOptiFg);
+            const bool bound = activeAmd && state.amdMfgBound22.load();
+            const bool missingGuides =
+                bound && state.amdFinal221 && !state.currentFeature && !state.amdGuides221.load();
             const auto status = LemmyAmd22::Explain(
-                state.amdMfgRequested22, config->IsFGEnabled(), needsUpscaler && !state.currentFeature,
-                state.FGSwapchainExists(), state.amdMfgBound22.load(),
-                current && current->IsActive() && (!state.amdMfgRequested22 || state.amdMfgReady22.load()),
+                activeAmd, config->IsFGEnabled(), (needsUpscaler && !state.currentFeature) || missingGuides,
+                state.FGSwapchainExists(), bound,
+                current && current->IsActive() && (!activeAmd || state.amdMfgReady22.load()),
                 current && current->IsPaused());
             switch (status)
             {
@@ -6930,13 +7051,19 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ImGui::TextDisabled("%s", MenuLocale::Text("Frame generation is switched off."));
                 break;
             case FgStatus::MissingInput:
-                ImGui::TextDisabled("%s", MenuLocale::Text("Waiting for the in-game upscaler."));
+                if (missingGuides)
+                    ImGui::TextWrapped("Waiting for motion and depth from the final image.");
+                else
+                    ImGui::TextDisabled("%s", MenuLocale::Text("Waiting for the in-game upscaler."));
                 break;
             case FgStatus::MissingSwapchain:
                 ImGui::TextDisabled("%s", MenuLocale::Text("Waiting for the frame generation swapchain."));
                 break;
             case FgStatus::Stock:
-                ImGui::TextDisabled("%s", MenuLocale::Text("AMD MFG unavailable. Standard FSR FG selected."));
+                if (state.amdFinal221)
+                    ImGui::TextDisabled("AMD MFG requested. Waiting for a compatible presenter.");
+                else
+                    ImGui::TextDisabled("%s", MenuLocale::Text("AMD MFG unavailable. Standard FSR FG selected."));
                 break;
             case FgStatus::Idle:
                 ImGui::TextDisabled("%s", MenuLocale::Text("Generator inactive. Check input and OptiScaler.log."));
@@ -6945,14 +7072,18 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ImGui::TextDisabled("%s", MenuLocale::Text("Frame generation paused during transition."));
                 break;
             case FgStatus::Ready:
-                if (state.amdMfgRequested22)
-                    ImGui::TextUnformatted(MenuLocale::Text("AMD MFG | Home for 2x-6x or dynamic DFG"));
                 break;
             }
+            if (bound)
+            {
+                ScopedCard card { "AMD MFG (2x-6x)" };
+                RenderFGModeSlider(ctx, "Frame Gen##amd221", 0, nullptr);
+                RenderAmdControls221(state, menuResScale, status == FgStatus::Ready && config->IsFGEnabled());
+            }
         }
-        state.fgSettingsChanged = wantAmd != state.amdMfgRequested22 || state.activeFgOutput != configFgOutput ||
-                                  state.openFgActive != configOpenFg || state.activeFgInput != configFgInput ||
-                                  configNvngxChanged;
+        state.fgSettingsChanged = wantAmd != amdSession || (wantAmd && finalImage != state.amdFinal221) ||
+                                  state.activeFgOutput != configFgOutput || state.openFgActive != configOpenFg ||
+                                  state.activeFgInput != configFgInput || configNvngxChanged;
 
         if (state.fgSettingsChanged)
         {
@@ -7518,8 +7649,8 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
     const bool basic = config->MenuBasic.value_or_default();
 
     // FSR FG controls
-    if (ScopedCard::Shows("fg_fsrfg") && state.activeFgOutput == FGOutput::FSRFG &&
-        state.activeFgInput != FGInput::NoFG && state.FGSwapchainExists())
+    if (ScopedCard::Shows("fg_fsrfg") && !state.amdFinal221 && !state.amdMfgBound22.load() &&
+        state.activeFgOutput == FGOutput::FSRFG && state.activeFgInput != FGInput::NoFG && state.FGSwapchainExists())
     {
         if (state.activeFgInput != FGInput::Upscaler || (currentFeature != nullptr && !currentFeature->IsFrozen()) &&
                                                             (state.currentVkFG != nullptr || FfxApiProxy::IsFGReady()))
@@ -7556,7 +7687,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
             // OpenFG has its own switch beside FG Output
             if (!state.openFgActive)
-                RenderFGModeSlider(ctx, "Frame Gen##fsrfg", state.amdMfgBound22.load() ? 0 : 1, nullptr);
+                RenderFGModeSlider(ctx, "Frame Gen##fsrfg", 1, nullptr);
 
             bool fgAsync = config->FGAsync.value_or_default();
             if (ImGui::Checkbox("Allow Async", &fgAsync))
@@ -8407,12 +8538,12 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
     // OptiFG
     if (ScopedCard::Shows("fg_optifg") && state.api != API::Vulkan && state.currentFGSwapchain != nullptr &&
-        state.activeFgInput == FGInput::Upscaler)
+        !(state.amdFinal221 && !state.amdFallback221.load()) && state.activeFgInput == FGInput::Upscaler)
     {
         ScopedCard card { "OptiFG Settings" };
 
         if (currentFeature != nullptr && !currentFeature->IsFrozen() &&
-            ((state.activeFgOutput == FGOutput::FSRFG && FfxApiProxy::IsFGReady()) ||
+            ((state.activeFgOutput == FGOutput::FSRFG && (state.amdMfgBound22.load() || FfxApiProxy::IsFGReady())) ||
              (state.activeFgOutput == FGOutput::XeFG && XeFGProxy::Module() != nullptr) ||
              (state.activeFgOutput == FGOutput::DLSSG && StreamlineProxy::Module() != nullptr) ||
              state.activeFgOutput == FGOutput::Reprojection))

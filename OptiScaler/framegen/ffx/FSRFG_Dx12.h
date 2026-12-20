@@ -16,6 +16,58 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 {
   private:
     std::optional<UINT64> _lastFrameId;
+    // The callback can lag one or more presents. Publish only after submitting
+    // Prepare, and never use a newer frame's guide status or scene-cut flag.
+    // All access is guarded by _callbackResourceMutex, outside provider calls.
+    struct PreparedFrames221
+    {
+        struct Frame
+        {
+            UINT64 id;
+            bool finalImage;
+            bool reset;
+        };
+        struct Slot
+        {
+            UINT64 generation = 0;
+            std::optional<Frame> ready;
+        } slots[BUFFER_COUNT] {};
+        std::optional<UINT64> consumed;
+
+        UINT64 Begin(UINT64 id)
+        {
+            auto& slot = slots[id % BUFFER_COUNT];
+            slot.ready.reset();
+            return ++slot.generation;
+        }
+        bool Publish(UINT64 generation, UINT64 id, bool finalImage, bool reset)
+        {
+            auto& slot = slots[id % BUFFER_COUNT];
+            if (generation != slot.generation || (consumed && id <= *consumed))
+                return false;
+            slot.ready = Frame { id, finalImage, reset };
+            return true;
+        }
+        std::optional<Frame> Consume(UINT64 id)
+        {
+            auto& slot = slots[id % BUFFER_COUNT];
+            if (!slot.ready || slot.ready->id != id || (consumed && id <= *consumed))
+                return std::nullopt;
+            consumed = id;
+            auto result = slot.ready;
+            slot.ready.reset();
+            return result;
+        }
+        void Cancel()
+        {
+            for (auto& slot : slots)
+            {
+                slot.ready.reset();
+                ++slot.generation;
+            }
+            consumed.reset();
+        }
+    } _final221;
     bool _amdRetiring22 = false;
     const FfxModule* _amd22 = nullptr;
     const FfxModule& Api22() const;
@@ -78,6 +130,8 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
     }
 
     bool ExecuteCommandList(int index);
+    bool FinalInputs221(const ffxDispatchDescFrameGenerationPrepare& input) const;
+    ffxReturnCode_t DispatchProvider221(ffxDispatchDescFrameGeneration* params);
     bool Dispatch();
     void ConfigureFramePaceTuning();
     bool HudlessFormatTransfer(int index, ID3D12Device* device, DXGI_FORMAT targetFormat, Dx12Resource* resource);

@@ -26,6 +26,11 @@
 #include "FgQueues22.h"
 #include <detours/detours.h>
 
+namespace LemmyAmd22
+{
+bool CanStart221(IDXGIFactory* factory, ID3D12CommandQueue* queue);
+}
+
 #define XEFG_RESOURCE_REF_LIMIT 1
 
 static IUnknown* oldSwapChain = nullptr;
@@ -92,7 +97,7 @@ static bool CheckForFGStatus()
         return false;
 
     // Disable FG if amd dll is not found
-    if (State::Instance().activeFgOutput == FGOutput::FSRFG)
+    if (State::Instance().activeFgOutput == FGOutput::FSRFG && !State::Instance().amdFinal221)
     {
         FfxApiProxy::InitFfxDx12();
         if (!FfxApiProxy::IsFGReady())
@@ -159,6 +164,21 @@ bool FGHooks::RtssLoaded()
     return loaded;
 }
 
+// The queue capture lock serializes this selection. No late switch on an
+// existing window, including during replacement or a failed resize.
+static bool SelectAmdFinal221(IDXGIFactory* factory, ID3D12CommandQueue* queue)
+{
+    auto& state = State::Instance();
+    if (!state.amdFinal221 || state.activeFgOutput != FGOutput::FSRFG || state.currentFG || state.currentFGSwapchain ||
+        LemmyAmd22::CanStart221(factory, queue))
+        return true;
+    const bool useXe = XeFGProxy::InitXeFG();
+    state.activeFgOutput = useXe ? FGOutput::XeFG : FGOutput::NoFG;
+    state.amdFallback221.store(true);
+    LOG_WARN("AMD final image unavailable, using {} for this session", useXe ? "XeFG" : "original frames");
+    return useXe;
+}
+
 HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI_SWAP_CHAIN_DESC* pDesc,
                                  IDXGISwapChain** ppSwapChain)
 {
@@ -192,6 +212,9 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
     if (const HRESULT hr = PrepareReplacement(pDesc->OutputWindow, preserved, transition); FAILED(hr))
         return hr;
     auto* previous = State::Instance().currentFGSwapchain;
+
+    if (!SelectAmdFinal221(pFactory, cq))
+        return E_NOINTERFACE;
 
     if (State::Instance().currentFG == nullptr)
     {
@@ -293,6 +316,9 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
     if (const HRESULT hr = PrepareReplacement(hWnd, preserved, transition); FAILED(hr))
         return hr;
     auto* previous = State::Instance().currentFGSwapchain;
+
+    if (!SelectAmdFinal221(pFactory, cq))
+        return E_NOINTERFACE;
 
     if (State::Instance().currentFG == nullptr)
     {
@@ -1390,6 +1416,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         result = o_FGSCPresent(This, SyncInterval, Flags);
     else
         result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+
+    if (result != S_OK && state.amdFinal221 && state.amdMfgBound22.load())
+        state.amdGuides221.store(false);
 
     if (finalImage)
         MenuOverlayDx::FrameGenerationPresent(true);
