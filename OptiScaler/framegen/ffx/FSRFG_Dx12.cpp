@@ -1398,6 +1398,8 @@ bool FSRFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQue
         BindAmdMfg22(realFactory, realQueue);
         if (State::Instance().amdFinal221 && !_amd22)
             return false;
+        if (!_amd22 && !FfxApiProxy::IsFGReady())
+            return false;
         OpenFG::FfxSwapchainScope ffxScope;
         result = Api22().CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
     }
@@ -1452,6 +1454,8 @@ bool FSRFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQu
         BindAmdMfg22(realFactory, realQueue);
         if (State::Instance().amdFinal221 && !_amd22)
             return false;
+        if (!_amd22 && !FfxApiProxy::IsFGReady())
+            return false;
         OpenFG::FfxSwapchainScope ffxScope;
         result = Api22().CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
     }
@@ -1502,6 +1506,8 @@ bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
         {
             auto result = Api22().DestroyContext(&_swapChainContext, nullptr);
             released = !_amd22 || result == FFX_API_RETURN_OK;
+            if (_amd22 && released)
+                LemmyAmd22::Poll222(_amd22, LemmyAmd22::Sample222::End);
             LOG_INFO("Destroy Ffx Swapchain Result: {}({})", result, FfxApiProxy::ReturnCodeToString(result));
         }
 
@@ -2318,6 +2324,8 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
 
 bool FSRFG_Dx12::Present()
 {
+    if (_amd22)
+        LemmyAmd22::Poll222(_amd22, LemmyAmd22::Sample222::Periodic);
     auto& state = State::Instance();
     const bool finalImage = state.amdFinal221 && !state.currentFeature;
     auto fIndex = finalImage ? GetIndex() : GetIndexWillBeDispatched();

@@ -6677,7 +6677,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // FSR FG's Vulkan dll is loaded with the device
     if (state.swapchainApi != API::Vulkan && !inputOptions[optiFgIndex].disabled &&
-        state.activeFgOutput == FGOutput::FSRFG && !state.amdFinal221 && !state.amdMfgBound22.load() &&
+        state.activeFgOutput == FGOutput::FSRFG && !state.amdMfgRequested22 && !state.amdMfgBound22.load() &&
         !FfxApiProxy::IsFGReady() && !ffxInitTried)
     {
         ffxInitTried = true;
@@ -6782,7 +6782,13 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         LemmyAmd22::NativeWindows11(state.isRunningOnLinux);
     const bool eligible = LemmyAmd22::Eligible(LemmyAmd22::NativeWindows11(state.isRunningOnLinux), amdPath, true,
                                                primaryGpu.vendorId, primaryGpu.deviceId, finalImage);
-    amdMfg.set_disabled(!amdInput, "Select Upscaler, or None with final-image NR.");
+    // A direct DX12 choice can stage a new input even if the old profile
+    // expected the game's native FG. Never reinterpret live game FG as guides.
+    const bool nativeAmd = !finalImage && state.swapchainApi == API::DX12 &&
+                           state.swapchainInteropApi == SwapchainInteropApi::None &&
+                           config->FGInput.value_or_default() != FGInput::ForceXeLL &&
+                           config->FGInput.value_or_default() != FGInput::NvngxFG;
+    amdMfg.set_disabled(!amdInput && !nativeAmd, "Select Upscaler, or None with final-image NR.");
     amdMfg.set_disabled(!eligible && !provisionalDx9,
                         "AMD MFG requires Windows 11 and RX 9000. DX11 and windowed DX9 need final-image NR.");
     if (!amdMfg.disabled && finalImage)
@@ -6852,6 +6858,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     if (!config->FGOutput.has_value())
         config->FGOutput = config->FGOutput.value_or_default(); // need to have a value before combo
+    if (state.amdProfilePending222.load() && config->FGOutput != FGOutput::AmdMfg)
+        state.amdProfilePending222.store(false);
 
     /// FG NVNGX REPLACEMENT
 
@@ -6934,7 +6942,18 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         {
             ImGui::TableNextColumn();
 
-            PopulateCombo("FG Input", config->FGInput, inputOptions);
+            if (config->FGOutput == FGOutput::AmdMfg &&
+                (state.amdProfilePending222.load() || (nativeAmd && config->FGInput == FGInput::Upscaler)))
+            {
+                // Preview the saved route. Selecting another output restores
+                // the untouched original input, including game-controlled FG.
+                auto preview = FGInput::Upscaler;
+                ImGui::BeginDisabled();
+                PopulateCombo("FG Input", preview, inputOptions);
+                ImGui::EndDisabled();
+            }
+            else
+                PopulateCombo("FG Input", config->FGInput, inputOptions);
             ShowTooltip("The data source to be used for FG\n"
                         "The native FG which the game supports");
 
@@ -6948,7 +6967,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             }
             else
             {
+                const auto before = config->FGOutput.value_or_default();
                 PopulateCombo("FG Output", config->FGOutput, outputOptions);
+                if (before != config->FGOutput.value_or_default())
+                    state.amdProfilePending222.store(config->FGOutput == FGOutput::AmdMfg && nativeAmd &&
+                                                     !amdMfg.disabled && !state.amdMfgRequested22);
                 ShowTooltip("The FG that you will actually be using");
             }
 
@@ -7023,6 +7046,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 configFgInput = fallback ? state.activeFgInput : FGInput::Upscaler;
             if (!amdSession || finalImage != state.amdFinal221)
                 ImGui::TextDisabled("AMD MFG compatibility will be checked on restart.");
+            if (state.amdProfilePending222.load())
+                ImGui::TextWrapped("Saving enables AMD MFG with OptiFG (Upscaler). Enable upscaling in the game and "
+                                   "turn off its own frame generation.");
             if (d3d9Route)
                 ImGui::TextWrapped(
                     "DX9 needs windowed or borderless mode. The DX12 presenter checks the GPU at startup.");
@@ -7031,7 +7057,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             ImGui::TextWrapped(state.activeFgOutput == FGOutput::XeFG
                                    ? "AMD MFG unavailable. Using XeFG."
                                    : "AMD MFG unavailable. Frame generation is inactive.");
-        if (activeAmd || state.activeFgOutput == FGOutput::XeFG)
+        if (activeAmd || (state.activeFgOutput == FGOutput::XeFG && !state.amdProfilePending222.load()))
         {
             using LemmyAmd22::FgStatus;
             const auto current = state.CurrentFG();
@@ -7091,6 +7117,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             ImGui::TextColored(StatusError(), "Save Settings and restart to apply the changes");
             ImGui::Spacing();
         }
+
+        if (state.amdProfilePending222.load())
+            return;
 
         if (state.openFgActive)
         {
@@ -7610,7 +7639,13 @@ void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, i
 
         LOG_DEBUG("FG mode set to: {}", modeName(mode));
 
-        if (config->IsFGEnabled())
+        // Only the active, fixed XeFG slider passes a live count. Dispatch requests the
+        // required toggle after the provider accepts it. A pre-toggle here would pause
+        // twice, even pausing once for a refused count. Keep independent changes pending.
+        const bool liveXeCount = current > 0 && mode > 0 && autoCount > 0 &&
+                                 countConfig == &config->FGXeFGInterpolationCount &&
+                                 XeFGProxy::SetNumInterpolatedFrames() != nullptr;
+        if (config->IsFGEnabled() && !liveXeCount)
             state.fgChanged = true;
     }
 
@@ -7637,6 +7672,8 @@ static int FgVersionCount(size_t names, size_t ids, int saved, int& selected)
 void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
+    if (state.amdProfilePending222.load())
+        return;
     auto config = ctx.config;
     auto& currentFeature = ctx.currentFeature;
     auto& menuResScale = ctx.menuResScale;

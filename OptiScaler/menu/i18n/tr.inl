@@ -1345,6 +1345,7 @@
 { "Save Settings keeps it for the next start.", "Değişiklikleri korumak için ayarları kaydedin. Bazı ayarlar oyun yeniden başlayınca uygulanır." },
 { "Save one frame for comparison", "Karşılaştırma için tek kare kaydet" },
 { "Saves the game, raw NR and final image locally. Includes game HUD. No upload.\nRequires 8-bit SDR, no upscaling, no foveation and no delayed Frame Reuse.", "Oyun görüntüsünü, ham NR çıktısını ve sonucu bilgisayara kaydeder. Oyun arayüzü de görünür. İnternete göndermez.\nYükseltmesiz 8 bit SDR gerekir. Foveation ve gecikmeli kare yeniden kullanımı kapalı olmalıdır." },
+{ "Saving enables AMD MFG with OptiFG (Upscaler). Enable upscaling in the game and turn off its own frame generation.", "Kaydettiğinizde AMD MFG için OptiFG (yükseltici) seçilir. Oyunun ayarlarında yükselticiyi açın ve oyunun kendi kare üretimini kapatın." },
 { "Saving the comparison...", "Karşılaştırma kaydediliyor..." },
 { "Scale", "Ölçek" },
 { "Scale Depth to fix DLSS RR", "DLSS RR'yi düzeltmek için derinliği ölçekle" },

@@ -100,7 +100,9 @@ static bool CheckForFGStatus()
     if (State::Instance().activeFgOutput == FGOutput::FSRFG && !State::Instance().amdFinal221)
     {
         FfxApiProxy::InitFfxDx12();
-        if (!FfxApiProxy::IsFGReady())
+        // The native AMD provider is checked against the actual queue at
+        // swapchain creation. Its private FFX context does not need stock FG.
+        if (!FfxApiProxy::IsFGReady() && !State::Instance().amdMfgRequested22)
         {
             ImGui::InsertNotification(
                 { ImGuiToastType::Error, 20000, "Can't init FSR FG\nAre you missing the required DLLs?" });

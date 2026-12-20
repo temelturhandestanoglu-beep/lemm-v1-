@@ -219,6 +219,8 @@ class State
     // OpenFG generates: in the FSR FG callback (activeFgOutput FSRFG) or as the DLSS-FG provider (activeFgNvngx OpenFG)
     bool openFgActive = false;
     bool amdMfgRequested22 = false;
+    // The picker stages a new DX12 profile for Save, never for the current presenter.
+    std::atomic<bool> amdProfilePending222 { false };
     std::atomic<bool> amdMfgReady22 { false };
     std::atomic<bool> amdMfgBound22 { false };
     // Selected at startup. A provider is never replaced in a live presentation chain.

@@ -155,6 +155,50 @@ def checked_blits(code):
     return code
 
 
+def observe_222(src, code):
+    """Instrument only admitted presents and AMD generation calls, never the pacing decisions."""
+    def edit(old, new, n=1):
+        nonlocal code
+        if code.count(old) != n:
+            raise ValueError("Unexpected AMD telemetry path: " + old[:64])
+        code = code.replace(old, new)
+
+    header = Path(__file__).resolve().with_name('mfg_stats222.h')
+    (src / 'src' / header.name).write_bytes(header.read_bytes().replace(b'\r\n', b'\n'))
+    edit('#include "mfg_controls221.h"', '#include "mfg_controls221.h"\n#include "mfg_stats222.h"')
+    edit('    g_mfg.lastProxyExitQpc = p1.QuadPart;',
+         '    g_mfg.lastProxyExitQpc = p1.QuadPart;\n    stats222.proxy(hr, p0.QuadPart, p1.QuadPart);')
+    edit('    static thread_local bool tls_inRealPresent = false;',
+         '    static thread_local bool tls_inRealPresent = false;\n    Stats222::Present observed222(stats222);')
+    edit('        return hrP;', '        observed222.result(hrP);\n        return hrP;')
+    edit('    const int64_t prevRealQpc = g_mfg.lastRealPresentQpc;',
+         '    observed222.begin(ent.isGenerated, ent.mult, ent.extraCnt);\n'
+         '    const int64_t prevRealQpc = g_mfg.lastRealPresentQpc;')
+    edit('        if (rc == 0) pushFgPair(2, -1, 0);',
+         '        if (rc == 0) pushFgPair(2, -1, 0);\n        stats222.dispatch(mult, 2, rc);', 2)
+    edit('        else                       pushFgPair(2, -1, 0);\n    }',
+         '        else                       pushFgPair(2, -1, 0);\n    }\n'
+         '    stats222.dispatch(mult, g_mfg.dispatchedExtra ? effMult : 2, rc);')
+    wrapper = src / 'src' / 'wrapper.cpp'
+    instrumented = code
+    code = wrapper.read_text(encoding='utf-8')
+    # Initial FP16 upload may use the unhooked 2x path. Do not double-count the normal MFG branch.
+    for indent, condition in (('            ', ' && !g_neuralScaleActive'), ('    ', '')):
+        match = indent + 'if (rc == 0 && desc && desc->type == 0x00020003ULL' + condition + ') {'
+        edit(match, indent + 'if (desc && desc->type == 0x00020003ULL' + condition + ') {\n'
+             + indent + '    mfg::stats222.dispatch(mfg::g_mfg.multiplier.load(std::memory_order_acquire), 2, rc);\n'
+             + indent + '    if (rc == 0) {')
+        body = indent + '    mfg::onSlowPathFgDispatched();\n' + indent + '}'
+        edit(body, indent + '        mfg::onSlowPathFgDispatched();\n' + indent + '    }\n' + indent + '}')
+    code += """
+extern "C" __declspec(dllexport) unsigned LemmyAmdRead222(uint64_t* out, unsigned count) {
+    return LemmyAmdGet221() ? mfg::stats222.read(out, count) : 0;
+}
+"""
+    wrapper.write_bytes(code.encode())
+    return instrumented
+
+
 def adapt(src):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(src), *args])
@@ -284,7 +328,7 @@ extern "C" __declspec(dllexport) unsigned LemmyAmdReady22() {
         if code.count(anchor) != 1:
             raise ValueError("Batch marker not unique: " + anchor)
         code = code.replace(anchor, anchor + "\n" + addition)
-    header.write_bytes(checked_blits(without_overlay(src, code)).encode())
+    header.write_bytes(observe_222(src, checked_blits(without_overlay(src, code))).encode())
 
 
 if __name__ == "__main__":

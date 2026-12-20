@@ -28,6 +28,7 @@ assert "FGFramePacingTuning" not in controls + status and "FGAllowedFrameAhead" 
 tr = i18n.read_table("tr")
 for key in ("Selected mode", "VRR limit (Hz)", "DFG target", "Dynamic (DFG)", "Manual",
             "Last batch sent %uX", "Waiting for motion and depth from the final image.",
+            "Saving enables AMD MFG with OptiFG (Upscaler). Enable upscaling in the game and turn off its own frame generation.",
             "AMD MFG compatibility will be checked on restart.", "AMD MFG unavailable. Using XeFG."):
     assert key in tr and key != tr[key] and not i18n.problems(key, tr[key]), key
 assert all("Home" not in text for key, text in tr.items() if "AMD MFG" in key)
@@ -72,6 +73,7 @@ struct State {
     bool amdMfgRequested22=true, amdFinal221=true, isRunningOnLinux=false, realExclusiveFullscreen=false;
     bool currentFeature=false, openFgActive=false, fgSettingsChanged=false, swapchain=true;
     std::atomic<bool> amdMfgBound22{true}, amdMfgReady22{true}, amdGuides221{true}, amdFallback221{false};
+    std::atomic<bool> amdProfilePending222{false};
     std::atomic<unsigned(*)()> amdGet221{get}, amdBatch221{batch};
     std::atomic<unsigned(*)(unsigned)> amdSet221{set};
     Generator fg;
@@ -167,7 +169,11 @@ int main(){
         bool dx11=(a==1 && bridge<=1) || (a==0 && bridge==1);
         bool dx9=(a==2 && bridge!=1) || (a==0 && bridge==2);
         bool path=(!a && !bridge) || (final && (dx11 || (dx9 && !(bits&1))));
-        bool allow=path && !(bits&28) && (input==1 || (final && !input));
+        const bool original=path && !(bits&28) && (input==1 || (final && !input));
+        // 2.2.2 also offers a new native upscaler profile, but never on
+        // an emulated/bridged presenter or while another input owns the picker.
+        const bool editableNative=!a && !bridge && !final && !(bits&28) && input!=3 && input!=7;
+        bool allow=original || editableNative;
         assert(option(state,gpu,&c)==allow);
         ++tested;
     }
@@ -245,6 +251,10 @@ int main(){
     state.activeFgOutput=FGOutput::XeFG; c.FGInput.value=FGInput::Upscaler;
     reset();page(state,&c);assert(shows("restart") && state.fgSettingsChanged && !getCalls);
     reset();page(state,&c,FGOutput::XeFG);assert(!state.fgSettingsChanged && !getCalls && !enableControls);
+    state.amdProfilePending222=true; state.activeFgInput=c.FGInput.value=FGInput::FSRFG; c.enabled=false;
+    reset();page(state,&c);
+    assert(shows("restart") && shows("Saving enables AMD MFG") && !shows("switched off") && state.fgSettingsChanged);
+    assert(!getCalls && !enableControls && !setCalls && !batchCalls);
     std::printf("PASS %u menu routes, %u AMD ABI edits, 256 readiness states, unavailable callbacks and XeFG fallback\n",tested,requests);
 }
 """

@@ -23,6 +23,12 @@ def check(directory, mode):
     get.argtypes = []
     put.argtypes = [ctypes.c_uint]
     get.restype = put.restype = ctypes.c_uint
+    read = module.LemmyAmdRead222
+    read.argtypes = [ctypes.POINTER(ctypes.c_uint64), ctypes.c_uint]
+    read.restype = ctypes.c_uint
+    counts = (ctypes.c_uint64 * 16)(*([123] * 16))
+    if read(counts, 16) or list(counts) != [123] * 16:
+        raise RuntimeError("Telemetry available before initialization")
     defaults = word(2, 0, 144, 180)
     if get() or put(defaults):
         raise RuntimeError("Controls available before initialization")
@@ -31,6 +37,10 @@ def check(directory, mode):
         raise RuntimeError("Wrong status for " + mode)
     if module.LemmyAmdMultiplier22() != 2:
         raise RuntimeError("Invalid AMD MFG selection")
+    if read(None, 16) or read(counts, 15) or read(counts, 17) or list(counts) != [123] * 16:
+        raise RuntimeError("Unexpected telemetry ABI")
+    if read(counts, 16) != (16 if ready else 0) or list(counts) != [0 if ready else 123] * 16:
+        raise RuntimeError("Unexpected startup counters")
     expected = word(0, 2, 165, 220, True) if mode == "settings" else defaults
     if get() != (expected if ready else 0):
         raise RuntimeError("Incorrect controls at startup")
@@ -49,6 +59,8 @@ def check(directory, mode):
             raise RuntimeError("Invalid settings changed provider state")
     if module.LemmyAmdMultiplier22() != 2:
         raise RuntimeError("An unsubmitted request changed the batch counter")
+    if read(counts, 16) != 16 or any(counts):
+        raise RuntimeError("A menu edit counted as a dispatch or a present")
 
 
 directory = Path(sys.argv[1]).resolve()

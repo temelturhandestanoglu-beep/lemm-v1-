@@ -1412,7 +1412,12 @@ bool Config::SaveIni()
 
     // Frame Generation
     {
-        ini.SetValue("FrameGen", "Enabled", GetBoolValue(Instance()->FGEnabled.value_for_config()).c_str());
+        // Commit the native AMD source and enable switch together. Do not enable a
+        // running XeFG/FSR session, or override the off switch of an existing AMD profile.
+        const bool pendingAmd = State::Instance().amdProfilePending222.load() && !State::Instance().amdMfgRequested22 &&
+                                Instance()->FGOutput.value_as_chosen() == FGOutput::AmdMfg;
+        ini.SetValue("FrameGen", "Enabled",
+                     pendingAmd ? "true" : GetBoolValue(Instance()->FGEnabled.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGEnabled", GetBoolValue(Instance()->OpenFGEnabled.value_for_config()).c_str());
         if (auto preset = Instance()->OpenFGPreset.value_for_config(); preset.has_value())
             ini.SetValue("FrameGen", "OpenFGPreset", *preset == 1 ? "A" : "C");
@@ -1462,6 +1467,8 @@ bool Config::SaveIni()
 
         std::string FGInputString =
             Instance()->FGInput.value_for_config().transform(EnumToCode<enum FGInput>).value_or("auto");
+        if (pendingAmd)
+            FGInputString = EnumToCode(FGInput::Upscaler);
         ini.SetValue("FrameGen", "FGInput", FGInputString.c_str());
 
         std::string FGOutputString =

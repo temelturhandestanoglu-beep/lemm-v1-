@@ -1346,6 +1346,7 @@
 "Save Settings keeps it for the next start.",
 "Save one frame for comparison",
 "Saves the game, raw NR and final image locally. Includes game HUD. No upload.\nRequires 8-bit SDR, no upscaling, no foveation and no delayed Frame Reuse.",
+"Saving enables AMD MFG with OptiFG (Upscaler). Enable upscaling in the game and turn off its own frame generation.",
 "Saving the comparison...",
 "Scale",
 "Scale Depth to fix DLSS RR",

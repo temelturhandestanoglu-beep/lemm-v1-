@@ -1,4 +1,5 @@
 #include "AmdMfgHost22.h"
+#include "AmdMfgStats222.h"
 #include <misc/IdentifyGpu.h>
 
 // Keep selection fixed from swapchain creation to destruction. The game, SR,
@@ -20,6 +21,34 @@ const FfxModule& FSRFG_Dx12::Api22() const
 
 namespace LemmyAmd22
 {
+// Provider lifetime is process-wide. Only the OptiScaler thread logs, once per window.
+// The callback and DXGI threads publish counters and never call back into the host.
+static void Poll222(const FfxModule* provider, Sample222 phase)
+{
+    if (!provider)
+        return;
+    static Window222 window;
+    const auto now = GetTickCount64();
+    if (!window.Due(now, phase))
+        return;
+
+    const auto proc = KernelBaseProxy::GetProcAddress_();
+    auto read = reinterpret_cast<Read222>(proc(provider->dll, "LemmyAmdRead222"));
+    Report222 report {};
+    if (!window.Poll(read, now, phase, report))
+        return;
+    LARGE_INTEGER frequency {};
+    QueryPerformanceFrequency(&frequency);
+    const auto& d = report.delta;
+    LOG_INFO("LemmyAMD222 ms={} dispatch={} gen_requested={} gen_queued={} dispatch_failed={} real_ok={} single_ok={} "
+             "first_ok={} extra_ok={} present_failed={} occluded={} other_status={} skipped={} proxy_ok={} "
+             "proxy_not_ok={} proxy_timed={} proxy_cpu_ms={:.3f} real_hz={:.2f} present_hz={:.2f}",
+             report.elapsedMs, d[Groups], d[RequestedGen], d[QueuedGen], d[DispatchFailed], report.Originals(),
+             d[SingleOk], d[FirstOk], d[ExtraOk], d[Failed], d[Occluded], d[OtherStatus], d[Skipped], d[ProxyOk],
+             d[ProxyNotOk], d[ProxyTimed], report.ProxyMs(frequency.QuadPart), report.Rate(report.Originals()),
+             report.Rate(report.Originals() + report.Generated()));
+}
+
 // Run only during swapchain creation. Check the queue's actual adapter, not the
 // menu's primary GPU. The DX11 host publishes Dx11wDx12 after this call returns.
 static const FfxModule* Candidate221(IDXGIFactory* factory, ID3D12CommandQueue* queue)
@@ -134,6 +163,7 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
     state.amdBatch221.store(batch);
     state.amdGet221.store(reinterpret_cast<unsigned (*)()>(proc(_amd22->dll, "LemmyAmdGet221")));
     state.amdSet221.store(reinterpret_cast<unsigned (*)(unsigned)>(proc(_amd22->dll, "LemmyAmdSet221")));
+    LemmyAmd22::Poll222(_amd22, LemmyAmd22::Sample222::Start);
     state.amdMfgBound22.store(true);
-    LOG_INFO("AMD MFG 2.2.1: FSR 4.0.2, input {}, OptiScaler controls", state.amdFinal221 ? "final image" : "upscaler");
+    LOG_INFO("AMD MFG 2.2.2: FSR 4.0.2, input {}, OptiScaler controls", state.amdFinal221 ? "final image" : "upscaler");
 }
