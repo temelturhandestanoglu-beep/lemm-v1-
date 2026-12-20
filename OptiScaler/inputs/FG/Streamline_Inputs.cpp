@@ -492,8 +492,8 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
         // Each guide has its own origin in its backing allocation. Check bounds
         // by subtraction before touching the slot or handing the texture to XeFG.
         if (!tag.extent || !width || !height || width > desc.Width || height > desc.Height ||
-            tag.extent.left > desc.Width - width ||
-            tag.extent.top > desc.Height - height || (!cmdBuffer && tag.lifecycle == sl::eOnlyValidNow))
+            tag.extent.left > desc.Width - width || tag.extent.top > desc.Height - height ||
+            (!cmdBuffer && tag.lifecycle == sl::eOnlyValidNow))
             return false;
 
         // The legacy depth inversion copy is sized to the active area, with no

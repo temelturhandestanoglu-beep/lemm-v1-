@@ -111,7 +111,7 @@ FINAL_217 = {
             (1474, 1476, b'        auto projectionMatrix = XMMatrixPerspectiveFovLH(_cameraVFov[fIndex], _cameraAspectRatio[fIndex],\n                                                         _cameraNear[fIndex], _cameraFar[fIndex]);\n'),
         )),
     "OptiScaler/inputs/FG/Streamline_Inputs.cpp": (
-        "f67f632836e20543e118398e25a205b1073bc18a", "de35c0f5afd808bb7379c9cc0243f81ec559b644", (
+        "f67f632836e20543e118398e25a205b1073bc18a", "1035b592068f1bbf451454d49b80d0d805587bb3", (
             (3, 4, b''),
             (132, 136, b'        if (infiniteDepth)\n'),
             (260, 262, b'            infiniteDepth = true;\n            data.cameraFar = data.cameraNear + 1.0f;\n'),
