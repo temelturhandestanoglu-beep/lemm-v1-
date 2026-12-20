@@ -135,8 +135,8 @@ def main(old, new, old_ver, new_ver):
             else:
                 cases.append(('old installer', restore('kurulum/Kur.ps1'), kur_error))
                 worker = 'kurulum/install-amd-presr.ps1'
-                mutate = flip(worker) if upgrade222 else restore(worker)
-                cases.append(('invalid installation worker', mutate,
+                worker_change = flip(worker) if upgrade222 else restore(worker)
+                cases.append(('invalid installation worker', worker_change,
                               f'installer script differs from reviewed source: {worker}',
                               f'{version} file differs from CI build: {worker}'))
             for path in ('kurulum/Kur.ps1', uninstall, 'OptiScaler.dll', 'MochizukiNrRuntime.dll', 'x86/dxgi.dll'):

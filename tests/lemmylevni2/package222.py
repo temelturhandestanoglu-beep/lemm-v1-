@@ -3,6 +3,7 @@ from pathlib import Path
 from io import BytesIO
 import runpy
 import sys
+import tempfile
 import zipfile
 
 root = Path(__file__).resolve().parents[2]
@@ -26,3 +27,29 @@ assert "'LemmyAmdRead222'" in (root / 'lemmylevni/Kur.ps1').read_text(encoding='
 assert 'VER_LEMMYLEVNI_VERSION "2.2.2"' in (root / 'OptiScaler/resource.h').read_text()
 assert (root / 'lemmylevni/OKU.md').read_text().startswith('# Lemmylevni 2.2.2\n')
 print('PASS 2.2.2 full installer, pinned 2.2.1 upgrade and AMD counters')
+
+# Exercise construction and actual invocation of the first negative case without
+# the model archive, before spending a full Windows run on the installer suite.
+broken = runpy.run_path(str(Path(__file__).with_name('paket215_bozuk.py')))
+
+class FirstCaseVerified(Exception):
+    pass
+
+def first_case(old, path, old_ver, new_ver, report):
+    with zipfile.ZipFile(path) as bad:
+        assert bad.read('Licenses/eklenen-215.txt') == b'2.1.15 test\n'
+        assert b' *Licenses/eklenen-215.txt' in bad.read('SHA256SUMS.txt')
+    raise FirstCaseVerified
+
+broken['tam'].compare = first_case
+with tempfile.TemporaryDirectory() as tmp:
+    sample = Path(tmp) / 'seed.zip'
+    with zipfile.ZipFile(sample, 'w') as z:
+        z.writestr('OKU.md', 'test')
+    for previous, current in (tam['UPGRADE22'], tam['UPGRADE221'], tam['UPGRADE222']):
+        try:
+            broken['main'](sample, sample, previous, current)
+        except FirstCaseVerified:
+            continue
+        raise AssertionError('No negative case executed')
+print('PASS smoke test for the negative package suite, 2.2 through 2.2.2')
