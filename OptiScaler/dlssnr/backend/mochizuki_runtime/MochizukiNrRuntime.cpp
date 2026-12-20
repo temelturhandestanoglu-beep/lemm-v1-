@@ -2633,7 +2633,7 @@ struct Session
     std::atomic<bool> infoBuilding { false };
     std::atomic<uint32_t> infoModelWidth { 0 }, infoModelHeight { 0 }, infoFrameWidth { 0 }, infoFrameHeight { 0 },
         infoMaxPasses { 0 }, infoPasses { 1 }, motionRefused { 0 }, dispatches { 0 }, infoReno { 0 },
-        infoExperimental { 0 }, infoOptimized { 0 };
+        infoExperimental { 0 }, infoOptimized { 0 }, infoPassPath { 0 };
     std::atomic<float> infoBuildSeconds { 0 };
     std::atomic<float> infoPrepEv { NAN };
     std::atomic<float> infoWhite { 1.f };
@@ -3719,10 +3719,25 @@ struct Session
     bool KeepReuse(const nr::renodx::Settings& rs, const nr::Controls& model, uint32_t flags, bool& native) const
     {
         using namespace nr::frame_reuse;
+        const bool interleaved = rs.passes_mode == 1 && rs.fast_method == 0;
+        if (interleaved)
+        {
+            // MayKeep verified a retired current answer. Reading its immutable job snapshot
+            // needs no GPU query. Never attach, flush or borrow a Frame Reuse stage here.
+            const auto pair = [](const nr::renodx::Settings& settings)
+            {
+                return settings.nr_enabled && settings.passes_mode == 1 && settings.fast_method == 0 &&
+                       settings.fast_interleaved_passes == 2 && settings.fast_interleaved_preset == 2 &&
+                       (!settings.frame_reuse || mode_uni(settings.frame_reuse_mode));
+            };
+            return infoPassPath.load(std::memory_order_relaxed) == 2u && !runtime->reuse && !runtime->reuseKey &&
+                   model.enabled && model.apply_model &&
+                   (flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) && job.reuseGuidesValid && !job.terminalImage &&
+                   job.motionWidth && job.motionHeight && pair(rs) && pair(job.reno);
+        }
         if (!rs.frame_reuse)
             return !runtime->reuse && !runtime->reuseKey;
         const auto mode = rs.frame_reuse_mode;
-        const bool interleaved = rs.passes_mode == 1 && rs.fast_method == 0;
         if (!runtime->reuse || !runtime->reuseKey || !vk.frameReuseShaders ||
             !(flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) || !rs.nr_enabled || !model.enabled ||
             !model.apply_model || !mode_uni(mode) ||
@@ -4737,10 +4752,10 @@ struct Session
             // The builder takes `old` over only once its thread exists: a failed start must not free it here.
             ProductRuntime* const handed = old.get();
             builder = std::thread(
-                [this, host, config, temporal, key, handed, oldFinished, buffers = std::move(buffers)]() mutable
+                [this, host, config, temporal, key, handed, oldFinished, keep, buffers = std::move(buffers)]() mutable
                 {
                     Build(host, config, temporal, key, std::unique_ptr<ProductRuntime>(handed), oldFinished,
-                          std::move(buffers));
+                          std::move(buffers), keep || handed != nullptr);
                 });
             (void) old.release();
         }
@@ -4854,7 +4869,7 @@ struct Session
 
     void Build(const nr::HostDevice& host, const nr::RuntimeConfig& config, const nr::TemporalConfig& temporal,
                const NetworkKey& key, std::unique_ptr<ProductRuntime> old, UINT64 oldFinished,
-               std::unique_ptr<FrameBuffers> buffers)
+               std::unique_ptr<FrameBuffers> buffers, bool replacing)
     {
         const auto t0 = std::chrono::steady_clock::now();
         auto mark = t0;
@@ -4948,6 +4963,24 @@ struct Session
                 }
             }
             pipelines.Finish();
+            // The builder still owns the unpublished stage. Fast programs need the device only.
+            // Never hold a shared submission queue or a controls lock across shader compilation.
+            if (lock.owns_lock())
+                lock.unlock();
+            if (made && made->reno && key.maxPasses == 1 && !abandon)
+            {
+                bool fast = false, styled = false;
+                {
+                    std::lock_guard snapshot(controlsMutex);
+                    const auto& rs = controls.reno;
+                    fast = rs.passes_mode == 1;
+                    styled = controls.styleGrade && controls.styleGradeAccel &&
+                             (rs.style || (!rs.pass_follow[0] && rs.pass_style[0]));
+                }
+                // Leave a cold regular startup alone. A live 2 -> 1 replacement often precedes
+                // choosing the fast route. Prepare it while the previous network can still serve.
+                made->reno->prepare_fast(abandon, styled, fast || replacing);
+            }
         }
         catch (const std::exception& e)
         {
@@ -5682,6 +5715,10 @@ struct Session
         else
             runtime->reno->record(c, sf, network);
         dispatches.store(calls, std::memory_order_relaxed);
+        // Record actual Stage decisions, not the requested menu setting. A frame-reuse
+        // presentation can legitimately have no model invocation.
+        infoPassPath.store(reuse ? 4u : !calls ? 0u : runtime->reno->pass_path(),
+                           std::memory_order_relaxed);
         return consumed;
     }
 
@@ -6930,14 +6967,16 @@ static_assert(offsetof(MochizukiNrInfo, reserved0) == 44 && offsetof(MochizukiNr
               offsetof(MochizukiNrInfo, preprocess_ev) == 324 && offsetof(MochizukiNrInfo, white_point) == 328 &&
               offsetof(MochizukiNrInfo, build_stage) == 332 && offsetof(MochizukiNrInfo, build_total) == 340 &&
               offsetof(MochizukiNrInfo, renodx_effective) == 344 && offsetof(MochizukiNrInfo, network) == 348 &&
-              offsetof(MochizukiNrInfo, rdna2_int8) == 360 && sizeof(MochizukiNrInfo) == 368);
+              offsetof(MochizukiNrInfo, rdna2_int8) == 360 && offsetof(MochizukiNrInfo, pass_path) == 364 &&
+              sizeof(MochizukiNrInfo) == 368);
 
 // The bytes GetInfo writes into a struct of `size` bytes: the whole fields that fit, never part of one, and never
 // Info's tail padding. A host that appends a field there (sizeof does not grow) then sees struct_size end before it.
 size_t InfoBytes(size_t size)
 {
     constexpr size_t ends[] = {
-        offsetof(MochizukiNrInfo, rdna2_int8) + sizeof(MochizukiNrInfo::rdna2_int8), // the last field
+        offsetof(MochizukiNrInfo, pass_path) + sizeof(MochizukiNrInfo::pass_path),
+        offsetof(MochizukiNrInfo, pass_path),
         offsetof(MochizukiNrInfo, rdna2_int8),
         offsetof(MochizukiNrInfo, optimized),
         offsetof(MochizukiNrInfo, experimental),
@@ -7005,6 +7044,7 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         info.history_consumed_pct = n ? uint32_t(std::popcount(s->historyBits & window)) * 100 / n : 0;
         info.failed = s->failed;
         info.network_dispatches = s->dispatches;
+        info.pass_path = s->infoPassPath;
         info.preprocess_ev = s->infoPrepEv;
         info.white_point = s->infoWhite;
         info.renodx_effective = s->infoReno;

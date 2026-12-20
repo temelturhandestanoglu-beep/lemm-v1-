@@ -164,8 +164,7 @@ MZR_F(MochizukiRenoMVecScaleX, 1.0f, -2.0f, 2.0f, 10, "Motion vector scale X", r
 MZR_F(MochizukiRenoMVecScaleY, 1.0f, -2.0f, 2.0f, 10, "Motion vector scale Y", reno_mvec_scale_y,
       "Scales the game's motion vectors; -1 flips a game whose vectors point the other way.")
 MZR_U(MochizukiRenoPassesMode, 0u, 0, 1, 2, "Passes mode", reno_passes_mode,
-      "Legacy: the network once a pass. Fast: the network once a frame, its change strengthened by the fast method"
-      "\nbelow (the pass count is then 1).")
+      "Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.")
 MZR_U(MochizukiRenoFastMethod, 0u, 0, 4, 2, "Fast method", reno_fast_method,
       "Passes (fast): Extrapolation, Feedback, Hybrid, Edit strength or Interleaved. Feedback, Hybrid and"
       "\nInterleaved need motion vectors; without them Interleaved runs one plain pass.")

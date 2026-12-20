@@ -20,4 +20,23 @@ inline int Select(const std::vector<uint64_t>& ids, uint64_t driver, bool native
                 return static_cast<int>(i);
     return fallback;
 }
+
+// Called only after a failed create. AddToVersionList can insert the driver at index zero.
+// Keep the SDK's order and skip external providers (bit 31) and unrelated model entries.
+inline std::optional<int> SdkRetry(const std::vector<uint64_t>& ids, uint64_t driver, int selected,
+                                   std::optional<int> manual, bool hasContext)
+{
+    if (manual || hasContext || !driver || selected < 0 || static_cast<std::size_t>(selected) >= ids.size() ||
+        ids[selected] != driver)
+        return std::nullopt;
+
+    for (std::size_t i = 0; i < ids.size(); ++i)
+    {
+        const auto id = static_cast<uint32_t>(ids[i]);
+        const auto major = (id & 0x7fffffffu) >> 22;
+        if (ids[i] != driver && !(id & 0x80000000u) && (major == 3 || major == 4))
+            return static_cast<int>(i);
+    }
+    return std::nullopt;
+}
 } // namespace FsrProvider

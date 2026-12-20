@@ -1,5 +1,11 @@
 # Lemmylevni 2.1.17
 
+## NR geçiş modu
+
+- **Gerçek geçişler** bölümünde 2 seçildiğinde model her kareyi art arda iki kez işler. Görüntü karşılaştırması için bu seçeneği kullanın.
+- **Hızlı 2 Geçiş** hareket verisi uygunsa iki aşamayı dönüşümlü yeniler. Başlangıçta ve geçmiş sıfırlandığında ikisini birlikte hesaplar. Hareket bilgisi kesilirse yalnız güncel kareyi kullanır. Eski beş hızlı yöntemden hangisi kayıtlı olursa olsun hızlı mod bu tek seçeneği çalıştırır. Gerçek geçiş sayınız korunur.
+- Hızlı modda kare yeniden kullanımı beklemeye alınır ve kayıtlı tercih korunur. Daha önce kare atlayarak işlem yükünü azaltan bir profil kullandıysanız GPU yükü artabilir. Geçiş modu altında son işlenen karenin yolu gösterilir. Otomatik NR sürekliliği ayrıca son bir saniyede koruma uygulayıp uygulamadığını bildirir.
+
 ## Kurulum ve güncelleme
 
 1. Oyunu kapatın. ZIP dosyasının tamamını oyun klasörünün dışında, boş bir klasöre çıkarın. Eski kurulum paketiyle karıştırmayın.
@@ -123,7 +129,7 @@ Karşılaştırma yaparken oyunu başlatmadan önce `LEMMY_217_ADAPTIVE_VRAM=0` 
 
 ## 2.1.8 değişiklikleri
 
-- Kare yeniden kullanımı, modu ve tekrar sayısı yalnızca Model bölümünden ayarlanır. Fast seçeneklerinde yalnız seçili yöntemin ayarları görünür. İkinci ve sonraki geçişlerde birinci geçişi kullanan alanlar gizlenir.
+- Kare yeniden kullanımı, modu ve tekrar sayısı yalnızca Model bölümünden ayarlanır. Hızlı modun ek ayarı yoktur. İkinci ve sonraki geçişlerde birinci geçişi kullanan alanlar gizlenir.
 - NR kısayolunu Arayüz sayfasındaki tuş atamalarından değiştirin. Görüntü sayfasındaki Mipmap Bias hesaplayıcısı sonucu gösterir. Elle ayarlamak için ana kaydırıcıyı kullanın.
 - Gelişmiş görünümde süreklilik koruması açıkken çakışan bir ayar varsa tek bir açıklama görünür. Yükseltmesiz NR’de Foveation ile kare yeniden kullanımı arasındaki kısıt da ilgili ayarların yanında görünür. Bu açıklamalar ayarları değiştirmez. Uyarı olmaması korumanın o anda devrede olduğu anlamına gelmez.
 - Temel görünümde geçiş sayısını değiştirirken diğer yöntemlerin ayarları korunur. Menüye bakmak profilinizi sıfırlamaz.
@@ -139,7 +145,7 @@ Karşılaştırma yaparken oyunu başlatmadan önce `LEMMY_217_ADAPTIVE_VRAM=0` 
 
 - Koruma yerel DX12’de yükseltmeden önce, dinamik çözünürlük Otomatik ve zamansal işleme açıkken çalışabilir. 32 bit DX9 köprüsü ve yükseltmesiz NR kapsam dışındadır.
 - Desteklenen geçişler yükseklik, genişlik veya her iki boyutun yaklaşık aynı oranda küçülmesi ve geri dönüşüdür. İki boyut da küçülür ve yeni boyut 30 saniye sürerse koruma kararı normal dinamik çözünürlük yönetimine bırakır. Hareket vektörlerinin işleme veya çıkış çözünürlüğünde geldiği doğrulanmalı ve biçimleri RG16F olmalıdır. Giriş değiştiğinde önceki geçişe ait geçmiş yeniden kullanılmaz.
-- Kare yeniden kullanımı açıksa tek yönlü modlar desteklenir. Bölünmüş mod tek ağ geçişi gerektirir. Çift yönlü ve Dönüşümlü modlarda süreklilik devreye girmez. Uyumsuz ayarlarınız otomatik değiştirilmez.
+- Kare yeniden kullanımı açıksa tek yönlü modlar desteklenir. Gerçek geçişlerde bölünmüş mod tek ağ geçişi gerektirir. Hızlı 2 Geçiş, kare yeniden kullanımı kapalıyken veya kayıtlı tek yönlü mod beklemedeyken sürekliliği kullanabilir. Çift yönlü modlar seçiliyse koruma devreye girmez. Uyumsuz ayarlarınız otomatik değiştirilmez.
 - Karar kaynak kareleri kullanır. 30 FPS oyunda 2× kare üretimi, korumaya saniyede 30 yeni kaynak kare verir. GPU süresi, bellek payı, hazır ağ veya girişler uygun değilse koruma geri çekilir. Oyun NR girdisi göndermiyorsa bu aralık doldurulamaz. Büyük bir ağın korunması GPU süresini veya bellek kullanımını artırabilir.
 
 Günlükteki `NR continuity: selected` satırı seçeneğin durumunu gösterir. `enter`, `leave` ve `bypass` satırları korumanın ne zaman başladığını, sonlandığını veya neden atlandığını gösterir.

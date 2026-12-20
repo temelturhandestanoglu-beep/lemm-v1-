@@ -10,6 +10,8 @@ def block(a, b):
     i = src.index(a)
     return src[i:src.index(b, i)]
 gate = block('    const bool selected = policy.MochizukiContinuity', '    static UINT drsWidth')
+status = block('    if (policy.MochizukiContinuity.value_or_default() && !afterUpscale)\n        b->continuity.Finish(',
+               '    if (!replacement && (!f.colour')
 assert 'BeginExtent(' in gate and 'CompatibleExtentGrid(' in gate
 assert 'continuity.keep ? continuity.capacityWidth : ' in block('replacement = foveation->Unwarp', 'catch (')
 assert 'displayMotionDeclared = f.motionWidth && f.motionHeight' in block('const auto motion = f.motion', '// Let SR')
@@ -18,6 +20,7 @@ gate = gate.replace('DlssNr::Continuity::StampUs()', 'runSerial * 16667')
 cpp = r"""
 #include "Continuity.h"
 #include "ContinuityReuse.h"
+#include <atomic>
 #include <cassert>
 #include <cstdio>
 #include <string>
@@ -46,6 +49,7 @@ namespace AmdPreSr::Foveation {
     Grid MakeGrid(UINT w,UINT h,int){return {w/2,h/2};}
 }
 uint64_t GetTickCount64(){return 1000;}
+std::atomic<uint64_t> lastContinuity217 {0};
 struct Timer {uint64_t t;uint64_t load(){return t;}};
 struct Backend {
     Monitor continuity; bool ready=true;
@@ -67,7 +71,7 @@ struct Trial {
     void *q=this,*chain=this,*params=this;
     Timer neuralAt{997},neuralMsLast{4};
     uint64_t runSerial=0;
-    Action call(UINT w=1920,UINT h=1080) {
+    Action call(UINT w=1920,UINT h=1080,bool retry=false,bool replacement=true) {
         ++runSerial;
         auto *b=&backend,*stabilizer=&backend;
         f.width=w; f.height=h;
@@ -75,7 +79,11 @@ struct Trial {
         Action continuity{};
         @GATE@
         assert(gateWidth==(continuity.keep?1920:w) && gateHeight==(continuity.keep?1080:h));
-        b->continuity.Finish(true);
+        const bool measured=true;
+        if (retry) b->continuity={}; // PrepareFrame returned RetryNormal before an ordinary answer.
+        lastContinuity217=0;
+        @STATUS@
+        assert(lastContinuity217.load()==(continuity.keep && !retry && replacement ? 1000u : 0u));
         return continuity;
     }
     void prime(){for(int i=0;i<42;++i)assert(!call().keep);}
@@ -91,7 +99,11 @@ int main(){
         t.policy.MochizukiRenoPasses.v=passes;t.policy.MochizukiRenoFastMethod.v=fast;
         t.policy.NrFoveation.v=warp;t.policy.MochizukiRenoPassesMode.v=fastMode;
         t.prime();
-        const bool ok=!reuse||nr::frame_reuse::bridge_allows(mode,false,fastMode?1:passes,fastMode&&fast==4,false);
+        // All saved Fast method values now select a current-frame Interleaved pair.
+        // No Frame Reuse stage may run underneath it, even on a unidirectional setting.
+        const bool ok=!reuse||(fastMode ? (mode==1 || mode==2)
+                                       : nr::frame_reuse::bridge_allows(mode,false,passes,false,false));
+        if(fastMode) assert(!nr::frame_reuse::bridge_allows(mode,false,1,true,false));
         auto edge=t.call(1600,900);
         assert(edge.keep==ok && edge.reset==ok);
         if(ok){
@@ -99,6 +111,26 @@ int main(){
             auto back=t.call();assert(back.reset&&!back.keep);
         }
         ++seen;
+    }
+    for(bool reuse : {false, true}) {
+        Trial retried;
+        retried.policy.MochizukiFrameReuse.v=reuse;
+        retried.policy.MochizukiRenoPassesMode.v=1;
+        retried.prime();
+        auto lost=retried;
+        assert(retried.call(1600,900,true).keep);
+        assert(lost.call(1600,900,false,false).keep);
+        Trial switched;
+        switched.policy.MochizukiFrameReuse.v=reuse;
+        switched.prime();
+        switched.policy.MochizukiRenoPassesMode.v=1;
+        assert(!switched.call(1600,900).keep); // no timing history from normal passes
+        Trial busy;
+        busy.policy.MochizukiFrameReuse.v=reuse;
+        busy.policy.MochizukiRenoPassesMode.v=1;
+        busy.neuralMsLast.t=8; // reset runs both slots, 16 + margin cannot fit
+        busy.prime();
+        assert(!busy.call(1600,900).keep);
     }
     auto reject=[](auto change){
         Trial t;t.high();t.prime();change(t);assert(!t.call(1440,1080).keep);
@@ -132,7 +164,7 @@ int main(){
 """
 with tempfile.TemporaryDirectory() as d:
     out = Path(d) / 'gate'
-    cpp = cpp.replace('@GATE@', gate)
+    cpp = cpp.replace('@GATE@', gate).replace('@STATUS@', status)
     subprocess.run(['g++','-std=c++20','-Wall','-Wextra','-Werror','-O2','-no-pie','-fsanitize=address,undefined',
                     '-fno-sanitize-recover=all','-I',base/'backend','-I',root/'third_party/mochizuki/windows/src/core',
                     '-xc++','-','-o',out],input=cpp,text=True,check=True)

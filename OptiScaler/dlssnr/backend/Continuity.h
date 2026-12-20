@@ -62,6 +62,7 @@ struct Surface
     uint32_t width, height, format, motion, foveation;
     bool displayMotion = false;
     uint32_t reuse = 0;
+    bool interleavedPair = false;
     bool operator==(const Surface&) const = default;
 };
 
@@ -339,6 +340,8 @@ class Monitor
   public:
     // Called under the bridge's frame lock. An early return without Finish disarms the next frame.
     void Finish(bool ok) { delivered = ok; }
+    // A RetryNormal during Record clears this monitor, even if the ordinary frame succeeds.
+    bool Keeping() const { return cut != 0; }
     template <class Check>
     Action Begin(Surface now, uint32_t w, uint32_t h, uint64_t n, uint64_t us, double nrMs, Check ready,
                  ContextSetup setup = {})
@@ -447,7 +450,10 @@ class Monitor
         }
         // The newest sample arrives with the first smaller frame. Include it and the preceding
         // 31 samples without decaying a recent spike. Only scan the window when entering a cut.
-        if (nrMs + margin >= period)
+        // A fresh Interleaved frame computes both slots. Reserve two measured passes
+        // when entering, including short re-entry. Never charge steady frames twice.
+        const double resetScale = now.interleavedPair && !wasCut ? 2. : 1.;
+        if (nrMs * resetScale + margin >= period)
             return start("gpu-load");
         // The old 32-sample window must be intact. On entry only, remove *measured*
         // context creation time if both clocks still fit the original cadence.
@@ -458,7 +464,7 @@ class Monitor
             if ((!setupOnly && dt > limit) || cadence < period * .92 - .5)
                 return start("cadence");
             for (uint32_t i = 0; i < 32; ++i)
-                if (i != cursor && recent[i] + margin >= period)
+                if (i != cursor && recent[i] * resetScale + margin >= period)
                     return start("recent-gpu-load");
         }
         // Abandon this cut on a large spike or repeated pressure. A failed cut can only be

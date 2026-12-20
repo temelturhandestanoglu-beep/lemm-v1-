@@ -1300,7 +1300,7 @@ struct Context
                                              cfg.MochizukiFrameReuse.value_or_default(),
                                              cfg.MochizukiFrameReuseMode.value_or_default(),
                                              cfg.MochizukiRenoPassesMode.value_or_default(),
-                                             cfg.MochizukiRenoFastMethod.value_or_default(),
+                                             4u, // Fast always uses the two-slot pair, even in older profiles.
                                              match10,
                                              backendMayLag };
             guard.lateReference = mochizuki && match > 0 && path.CanBindLate() && prepareReference();

@@ -480,10 +480,11 @@ std::vector<uint32_t> read_spirv(const std::string& path) {
     std::ifstream f(nr::u8::path(path), std::ios::binary | std::ios::ate);
     if (!f) throw std::runtime_error("RenoDX stage: cannot open " + path);
     const std::streamoff n = f.tellg();
+    if (n < 20 || n % 4 != 0) throw std::runtime_error("RenoDX stage: invalid SPIR-V length: " + path);
     std::vector<uint32_t> code(size_t(n) / 4);
     f.seekg(0);
     f.read(reinterpret_cast<char*>(code.data()), n);
-    if (code.empty() || code[0] != 0x07230203u) throw std::runtime_error("RenoDX stage: not SPIR-V: " + path);
+    if (!f || code[0] != 0x07230203u) throw std::runtime_error("RenoDX stage: not SPIR-V: " + path);
     return code;
 }
 
@@ -639,11 +640,20 @@ struct Stage::Impl {
     bool il_valid = false;
     bool il_depth_const = false;   // (il_depth[il_dcur] holds the constant nearness of a frame without the game's depth)
     Stage::NetworkMotion network_motion;   // what Stage::network_motion() reports inside a Network call
+    uint64_t last_il = 0, last_st = 0;
+    unsigned il_starts = 0;
+    void load_il(uint32_t preset, const std::atomic<bool>* stop = nullptr) {
+        if (preset == 1u) { if (!programs[kIl0].pipeline) load(programs[kIl0], "il0", 96, 0x3Bu, stop); }
+        else if (!programs[kIl].pipeline) load(programs[kIl], "il", 96, 0x7Bu, stop);
+        if (!programs[kIlPp].pipeline) load(programs[kIlPp], "il_pp", 28, 0, stop);
+        if (!programs[kIlMv].pipeline) load(programs[kIlMv], "il_mv", 44, 0, stop);
+    }
     void ensure_il(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, uint32_t slots, uint32_t preset) {
-        if (preset == 1u) { if (!programs[kIl0].pipeline) load(programs[kIl0], "il0", 96, 0x3Bu); }
-        else if (!programs[kIl].pipeline) load(programs[kIl], "il", 96, 0x7Bu);
-        if (!programs[kIlPp].pipeline) load(programs[kIlPp], "il_pp", 28);
-        if (!programs[kIlMv].pipeline) load(programs[kIlMv], "il_mv", 44);
+        const bool first = !il_slots;
+        const auto start = first ? now_ns() : 0;
+        load_il(preset);
+        const auto ready = first ? now_ns() : 0;
+        last_il = recordings;
         const VkImageUsageFlags rw = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
         if (il_base.w != nw || il_base.h != nh || il_preset != preset) {
             retire_il(); il_preset = preset;
@@ -674,37 +684,48 @@ struct Stage::Impl {
             il_slots = slots; il_valid = false;
         }
         init_fresh(cmd);
+        if (first && il_starts++ < 4)
+            nr::logf("[nr] RenoDX fast first use %ux%u: pipelines %.3f ms, images+barriers %.3f ms (CPU)",
+                     nw, nh, double(ready - start) / 1e6, double(now_ns() - ready) / 1e6);
     }
     // Interleaved's program with the Style grade in closed form (renodx_il_ga.spv / renodx_il0_ga.spv), made when a frame
     // first grades with Style Grade Acceleration on
-    void ensure_il_ga(P program) {
+    void ensure_il_ga(P program, const std::atomic<bool>* stop = nullptr) {
         if (programs[program].pipeline) return;
-        if (program == kIlGa) load(programs[kIlGa], "il_ga", 96, 0x7Bu);
-        else load(programs[kIl0Ga], "il0_ga", 96, 0x3Bu);
+        if (program == kIlGa) load(programs[kIlGa], "il_ga", 96, 0x7Bu, stop);
+        else load(programs[kIl0Ga], "il0_ga", 96, 0x3Bu, stop);
     }
     void retire_il() {
-        retire(il_base); retire(il_base2); retire(il_trust); retire(il_tdbg); retire(il_comp); retire(il_hist);
-        for (Image& i : il_lf) retire(i);
-        for (Image& i : il_pyr) retire(i);
-        for (Image& i : il_dpyr) retire(i);
-        for (Image& i : il_depth) retire(i);
-        for (auto& a : il_inc) for (Image& i : a) retire(i);
-        for (Image& i : il_ring) retire(i);
+        for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist}) retire(*i, last_il);
+        for (Image& i : il_lf) retire(i, last_il);
+        for (Image& i : il_pyr) retire(i, last_il);
+        for (Image& i : il_dpyr) retire(i, last_il);
+        for (Image& i : il_depth) retire(i, last_il);
+        for (auto& a : il_inc) for (Image& i : a) retire(i, last_il);
+        for (Image& i : il_ring) retire(i, last_il);
         il_valid = false; il_slots = 0; il_pyr_slots = 0; il_preset = 0; il_depth_const = false;
+    }
+    void retire_st() {
+        for (Image* i : {&st_fineh, &st_fbadd, &st_d0, &st_d1, &st_t0, &st_t1, &st_g0, &st_g1,
+                         &st_f0[0], &st_f0[1], &st_f1[0], &st_f1[1]}) retire(*i, last_st);
+        st_valid = false;
     }
     // Passes (fast)'s images: the fine part (RG16F: the edit's fine part and the answer's lightness) and the guided
     // filter's quarter-size work images; with `feedback` (the method is Feedback / Hybrid) also the feedback's add and
     // its history, which go when the method is Extrapolation.
+    void load_st(bool feedback, const std::atomic<bool>* stop = nullptr) {
+        if (feedback && !programs[kStFbIn].pipeline) load(programs[kStFbIn], "st_fb_in", 60, 0, stop);
+        if (!programs[kStPrep].pipeline) load(programs[kStPrep], "st_prep", 20, 0, stop);
+        if (!programs[kStBox].pipeline) load(programs[kStBox], "st_box", 20, 0, stop);
+        if (!programs[kStApply].pipeline) load(programs[kStApply], "st_apply", 84, 0, stop);
+    }
     void ensure_st(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, bool feedback) {
-        if (!programs[kStFbIn].pipeline) {
-            load(programs[kStFbIn], "st_fb_in", 60); load(programs[kStPrep], "st_prep", 20); load(programs[kStBox], "st_box", 20);
-            load(programs[kStApply], "st_apply", 84);
-        }
+        load_st(feedback);
+        last_st = recordings;
         const VkImageUsageFlags rw = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
         const uint32_t lw = (nw + 3) / 4, lh = (nh + 3) / 4;
         if (st_fineh.w != nw || st_fineh.h != nh) {
-            for (Image* i : {&st_fineh, &st_fbadd, &st_d0, &st_d1, &st_t0, &st_t1, &st_g0, &st_g1, &st_f0[0], &st_f0[1], &st_f1[0], &st_f1[1]})
-                retire(*i);
+            retire_st();
             st_fineh = make_image(nw, nh, VK_FORMAT_R16G16_SFLOAT, rw);
             for (Image* i : {&st_d0, &st_d1, &st_t0, &st_t1, &st_g0, &st_g1}) *i = make_image(lw, lh, VK_FORMAT_R32G32B32A32_SFLOAT, rw);
             st_valid = false;
@@ -805,7 +826,21 @@ struct Stage::Impl {
         fresh.clear();
     }
 
-    void load(Program& p, const std::string& name, uint32_t push_bytes, uint32_t steps = 0) {
+    void destroy_program(Program& p) noexcept {
+        if (p.pipeline) vkDestroyPipeline(device, p.pipeline, nullptr);
+        for (VkPipeline q : p.steps) if (q) vkDestroyPipeline(device, q, nullptr);
+        if (p.module) vkDestroyShaderModule(device, p.module, nullptr);
+        if (p.layout) vkDestroyPipelineLayout(device, p.layout, nullptr);
+        if (p.dsl) vkDestroyDescriptorSetLayout(device, p.dsl, nullptr);
+        p = {};
+    }
+
+    void load(Program& p, const std::string& name, uint32_t push_bytes, uint32_t steps = 0,
+              const std::atomic<bool>* stop = nullptr) try {
+        const auto check_stop = [stop] {
+            if (stop && stop->load(std::memory_order_relaxed)) throw std::runtime_error("warmup cancelled");
+        };
+        check_stop();
         p.name = name;
         const auto code = read_spirv(cfg.shaders + "/renodx_" + name + ".spv");
         p.bindings = reflect(code);
@@ -814,15 +849,21 @@ struct Stage::Impl {
         for (const auto& [b, t] : p.bindings) lb.push_back({b, t, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr});
         VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         li.bindingCount = uint32_t(lb.size()); li.pBindings = lb.data();
-        check(vkCreateDescriptorSetLayout(device, &li, nullptr, &p.dsl), "set layout");
+        VkDescriptorSetLayout dsl{};
+        check(vkCreateDescriptorSetLayout(device, &li, nullptr, &dsl), "set layout");
+        p.dsl = dsl;
         VkPushConstantRange pr{VK_SHADER_STAGE_COMPUTE_BIT, 0, push_bytes};
         VkPipelineLayoutCreateInfo pli{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pli.setLayoutCount = 1; pli.pSetLayouts = &p.dsl;
         pli.pushConstantRangeCount = 1; pli.pPushConstantRanges = &pr;
-        check(vkCreatePipelineLayout(device, &pli, nullptr, &p.layout), "pipeline layout");
+        VkPipelineLayout layout{};
+        check(vkCreatePipelineLayout(device, &pli, nullptr, &layout), "pipeline layout");
+        p.layout = layout;
         VkShaderModuleCreateInfo si{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         si.codeSize = code.size() * 4; si.pCode = code.data();
-        check(vkCreateShaderModule(device, &si, nullptr, &p.module), "shader module");
+        VkShaderModule module{};
+        check(vkCreateShaderModule(device, &si, nullptr, &module), "shader module");
+        p.module = module;
         VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
         ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
         ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.module = p.module; ci.stage.pName = "main";
@@ -832,14 +873,20 @@ struct Stage::Impl {
             VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED_EXT;
         robustness.images = VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_DISABLED_EXT;
         if (pipeline_robustness) ci.pNext = &robustness;
+        check_stop();
         check(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &p.pipeline), name.c_str());
         for (uint32_t k = 0; k < 8; ++k) {   // the steps `steps` names (bit k: step k), specialised
             if (!(steps >> k & 1u)) continue;
+            check_stop();
             const VkSpecializationMapEntry me{0, 0, sizeof(uint32_t)};
             const VkSpecializationInfo sp{1, &me, sizeof(uint32_t), &k};
             ci.stage.pSpecializationInfo = &sp;
             check(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &p.steps[k]), name.c_str());
         }
+    } catch (...) {
+        // A successful base pipeline alone is not a usable Interleaved program.
+        destroy_program(p);
+        throw;
     }
 
     // One descriptor set of `p` with `views[binding]`; every binding the program declares must be given.
@@ -1081,15 +1128,21 @@ struct Stage::Impl {
         return (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
     }
     // An image out of use: destroyed once frames in flight are past it, with every kept set (one may name it).
-    void retire(Image& im) {
+    static constexpr uint64_t retirement = 64;
+    void retire(Image& im, uint64_t last_use = 0) {
         if (im.handle) {
-            retired.push_back({recordings + 64, im, gpu_uses});
-            for (const auto& [key, set] : sets) retired_sets.push_back({recordings + 64, set, gpu_uses});
+            // The grace period starts at the first recording that stopped using this image.
+            // Descriptor sets may have been used more recently, so start their full grace here.
+            const auto idle_since = last_use && last_use < recordings ? last_use + 1 : recordings;
+            retired.push_back({idle_since + retirement, im, gpu_uses});
+            for (const auto& [key, set] : sets) retired_sets.push_back({recordings + retirement, set, gpu_uses});
             sets.clear();
         }
         im = {};
     }
     void collect() {
+        if (il_slots && recordings - last_il > retirement) retire_il();
+        if (st_fineh.handle && recordings - last_st > retirement) retire_st();
         for (auto it = retired.begin(); it != retired.end();)
             if (it->first <= recordings && it->uses.ready()) { destroy(it->second); it = retired.erase(it); } else ++it;
         for (auto it = retired_sets.begin(); it != retired_sets.end();)
@@ -1404,6 +1457,27 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
     }
 }
 
+bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested) noexcept {
+    const char* option = std::getenv("LEMMY_217_FAST_WARMUP");
+    if (stop.load(std::memory_order_relaxed) || (option ? std::strcmp(option, "1") != 0 : !requested)) return false;
+    auto& m = *impl_;
+    const auto start = now_ns();
+    try {
+        m.load_il(2u, &stop);
+        const auto stable = now_ns();
+        m.load_st(false, &stop);
+        if (accelerated_style) m.ensure_il_ga(Impl::kIlGa, &stop);
+        nr::logf("[nr] RenoDX fast warmup: interleaved %.3f ms, spatial+style %.3f ms (CPU, style=%d)",
+                 double(stable - start) / 1e6, double(now_ns() - stable) / 1e6, int(accelerated_style));
+        return true;
+    } catch (const std::exception& e) {
+        nr::logf("[nr] RenoDX fast warmup incomplete: %s", e.what());
+    } catch (...) {
+        nr::logf("[nr] RenoDX fast warmup incomplete");
+    }
+    return false; // Only complete programs survive. The ordinary on-demand route can retry the rest.
+}
+
 Stage::~Stage() {
     Impl& m = *impl_;
     if (m.prof.pool) vkDestroyQueryPool(m.device, m.prof.pool, nullptr);
@@ -1413,6 +1487,7 @@ Stage::~Stage() {
         if (b.in) vkDestroyImageView(m.device, b.in, nullptr);
         if (b.out) vkDestroyImageView(m.device, b.out, nullptr);
         if (b.motion) vkDestroyImageView(m.device, b.motion, nullptr);
+        if (b.depth) vkDestroyImageView(m.device, b.depth, nullptr);
         if (b.pool) vkDestroyDescriptorPool(m.device, b.pool, nullptr);
     }
     for (Image* im : {&m.original, &m.work0, &m.work_a, &m.work_b, &m.proxy, &m.neural, &m.look_out, &m.decoded,
@@ -1431,13 +1506,7 @@ Stage::~Stage() {
     for (auto& pl : m.looks)
         for (int i = 0; i < 2; ++i) { m.destroy(pl.history[i]); m.destroy(pl.history_z[i]); }
     for (auto& r : m.retired) m.destroy(r.second);
-    for (Program& p : m.programs) {
-        if (p.pipeline) vkDestroyPipeline(m.device, p.pipeline, nullptr);
-        for (VkPipeline q : p.steps) if (q) vkDestroyPipeline(m.device, q, nullptr);
-        if (p.module) vkDestroyShaderModule(m.device, p.module, nullptr);
-        if (p.layout) vkDestroyPipelineLayout(m.device, p.layout, nullptr);
-        if (p.dsl) vkDestroyDescriptorSetLayout(m.device, p.dsl, nullptr);
-    }
+    for (Program& p : m.programs) m.destroy_program(p);
     if (m.pool) vkDestroyDescriptorPool(m.device, m.pool, nullptr);
     for (auto [b, mem] : {std::pair{m.prep_state, m.prep_state_memory}, std::pair{m.unread, m.unread_memory}}) {
         if (b) vkDestroyBuffer(m.device, b, nullptr);
@@ -1496,6 +1565,11 @@ uint8_t Stage::hdr_mode() const { return impl_->hdr; }
 bool Stage::exports_first() const { return impl_->first_ok; }
 bool Stage::first_written() const { return impl_->first_done; }
 Stage::NetworkMotion Stage::network_motion() const { return impl_->network_motion; }
+uint32_t Stage::pass_path() const noexcept {
+    const auto& f = impl_->facts;
+    if (f.interleaved) return 2u;
+    return f.il_missing && f.fast_fallback ? 3u : 1u;
+}
 Stage::Facts Stage::facts() const {
     Facts f = impl_->facts;
     if (impl_->probe_mapped && f.hdr_mode && !f.absolute) {
@@ -1561,6 +1635,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     // The colour into the output as it is: NR off (NeuralUplift), or every pass at zero strength (RenoDX's explicit
     // bypass).
     if (!s.nr_enabled || (m.hdr && !m.chain_active(0, passes))) {
+        m.facts.interleaved = m.facts.fast_fallback = false;
+        m.facts.il_missing = 0;
         if (fr.colour.image != fr.output.image) {
             Impl::image_barrier(cmd, fr.colour.image, fr.colour.before, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                                 fr.colour.before_stage, fr.colour.before_access, VK_PIPELINE_STAGE_TRANSFER_BIT,
@@ -1942,8 +2018,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     // Read in place where the game's image stays in GENERAL and can be sampled (the compose reads it at the region's
     // base); else the vectors' region, copied to the origin of an image of its own (once a frame, every pass reads it).
     // Edit strength (method 3) runs at any strength but 1 (its own slider; Passes (fast) is not its)
-    // Interleaved (method 0) needs the motion vectors (it moves each pass's increment along them): without them it does
-    // not run - one network pass, and NR Control says why (no other method in its place)
+    // Two-slot Fast can estimate the missing pass spatially if the motion source is unavailable.
+    // Never consume a temporal estimate or a dummy motion image on that path.
     const bool fast_motion = have_motion && fr.fast_motion_available;
     const uint32_t il_n = std::clamp(s.fast_interleaved_passes, 2u, Impl::kIlSlots);
     const bool il_chosen = s.passes_mode == 1u && s.fast_method == 0u;
@@ -1955,12 +2031,13 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     // Feedback / Hybrid need the motion vectors too: without them they do not run either (one network pass, said)
     const bool fast_history = s.fast_method == 2u || s.fast_method == 3u;   // Feedback / Hybrid (Edit strength: none)
     const bool fb_missing = s.passes_mode == 1u && fast_history && !fast_motion;
-    const bool fast = s.passes_mode == 1u && !il_chosen && !fb_missing &&
-                      (s.fast_method == 4u ? s.fast_edit_strength != 1.f : s.fast_passes[fast_slot] > 1.f);
+    const bool spatial_pair = il_chosen && !il_on && il_n == 2u && il_preset == 2u;
+    const bool fast = spatial_pair || (s.passes_mode == 1u && !il_chosen && !fb_missing &&
+                      (s.fast_method == 4u ? s.fast_edit_strength != 1.f : s.fast_passes[fast_slot] > 1.f));
     const bool fast_feedback = fast && fast_history;
-    m.facts.fast_passes = s.passes_mode == 1u ? (s.fast_method == 4u ? s.fast_edit_strength : s.fast_method == 0u ? (il_on ? float(il_n) : 0.f) : fb_missing ? 0.f : s.fast_passes[fast_slot]) : 0.f;
+    m.facts.fast_passes = s.passes_mode == 1u ? (s.fast_method == 4u ? s.fast_edit_strength : s.fast_method == 0u ? (il_on || spatial_pair ? float(il_n) : 0.f) : fb_missing ? 0.f : s.fast_passes[fast_slot]) : 0.f;
     m.facts.motion = fast_motion;
-    m.facts.fast_fallback = fb_missing;
+    m.facts.fast_fallback = fb_missing || spatial_pair;
     if (fb_missing && !m.fb_missing_logged) {
         m.fb_missing_logged = true;
         nr::logf("[nr] RenoDX stage: Passes (fast) Feedback / Hybrid cannot run: no motion vectors (one network pass)");
@@ -1970,16 +2047,15 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     m.facts.il_missing = il_chosen && !il_on ? 1u : 0u;
     if (il_chosen && !il_on && !m.il_missing_logged) {
         m.il_missing_logged = true;
-        nr::logf("[nr] RenoDX stage: Passes (fast) Interleaved cannot run: no motion vectors (one network pass)");
+        nr::logf("[nr] RenoDX stage: no motion vectors, %s", spatial_pair ? "Fast 2 spatial estimate" : "one network pass");
     } else if (il_on) {
         m.il_missing_logged = false;
     }
     m.facts.interleaved = il_on;
-    if (!il_on && m.il_slots) m.retire_il();
-    if (!fast) {
-        for (Image* im : {&m.st_fineh, &m.st_fbadd, &m.st_d0, &m.st_d1, &m.st_t0, &m.st_t1, &m.st_g0, &m.st_g1, &m.st_f0[0], &m.st_f0[1], &m.st_f1[0], &m.st_f1[1]}) m.retire(*im);
-        m.st_valid = false;
-    }
+    // Drop history immediately on motion loss or a mode change. Reuse compatible images during
+    // their usual retirement window so repeated changes cannot pile up full-resolution copies.
+    if (!il_on) m.il_valid = m.il_lf_valid = m.il_depth_const = false;
+    if (!fast) m.st_valid = false;
     const bool motion_wanted = (ls.stabilize == 2u && have_motion && look::dispatched(ls, false)) || fast_feedback || il_on;
     if (motion_wanted && fr.motion.before == VK_IMAGE_LAYOUT_GENERAL && fr.motion.after == VK_IMAGE_LAYOUT_GENERAL &&
         (fr.motion.usage & VK_IMAGE_USAGE_SAMPLED_BIT)) {
@@ -2442,8 +2518,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 else { ap.halo *= fine; ap.fine = fine; }   // Hybrid: feedback branch and overlay's fine part
             }
             ap.restored = fb ? 1u : 0u;   // with feedback also P given back and this frame's edit's cell means
-            const bool edit = s.fast_method == 4u;   // Edit strength: the apply alone (no fine part, no guided filter)
-            if (edit) { ap.mode = 10u; ap.k = std::clamp(s.fast_edit_strength, 0.f, 4.f); }
+            const bool edit = spatial_pair || s.fast_method == 4u;   // Edit strength: the apply alone (no fine part, no guided filter)
+            if (edit) { ap.mode = 10u; ap.k = spatial_pair ? 1.9f : std::clamp(s.fast_edit_strength, 0.f, 4.f); }
             const uint32_t pp[5] = {NW, NH, (NW + 3) / 4, (NH + 3) / 4, fb ? 1u : 0u};
             if (!edit) {
                 m.dispatch(cmd, Impl::kStPrep, m.S(Impl::kStPrep, {{0, fast_input}, {1, m.neural.view},

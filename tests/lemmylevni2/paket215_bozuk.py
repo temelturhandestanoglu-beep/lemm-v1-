@@ -5,7 +5,7 @@ of the real 2.1.15 full installer (run in CI's tam-paket job, after the real com
 Copies have one change and a rebuilt SHA256SUMS.txt so that the target check must catch it.
   a file added to the installed list, an executable line of kurulum/Kur.ps1, an OptiScaler.ini line beyond the
   version, and kurulum/NrCopies.ps1. For 2.1.17 also reject wrong clean defaults, stale DLLs,
-  missing build markers and unexpected file changes.
+  missing build markers, stale or tampered fast shaders and unexpected file changes.
 
   python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.14-lemmylevni 2.1.15-lemmylevni
 """
@@ -19,6 +19,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
 spec = importlib.util.spec_from_file_location('tam', ROOT / 'tools/lemmylevni-tam-paket.py')
 tam = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tam)
@@ -76,6 +77,18 @@ def main(old, new, old_ver, new_ver):
             cases.append((f'old {dll}', restore(dll), f'stale 2.1.16 binary: {dll}'))
             cases.append((f'no 2.1.17 marker in {dll}', replace(dll, marker, bytes(len(marker))),
                           f'missing 2.1.17 build marker in {dll}'))
+
+        def change_shader(path):
+            def change(c):
+                body = c[path]
+                c[path] = body[:-1] + bytes([body[-1] ^ 1])
+            return change
+
+        for shader in tam.renodx217.PAIR:
+            cases.append((f'old {shader}', restore(shader), f'stale or missing 2.1.17 shader: {shader}'))
+            cases.append((f'modified {shader}', change_shader(shader), f'2.1.17 shader differs from CI build: {shader}'))
+        other = 'dlssnr-amd/shaders/renodx/renodx_il0.spv'
+        cases.append(('unrelated shader', change_shader(other), f'dlssnr-amd changed: {other}'))
         cases.append(('changed XeFG pacing', replace('OptiScaler.ini', b'ExtraPacing=auto', b'ExtraPacing=true'),
                       f'{new_ver} must preserve the complete {old_ver} INI'))
         cases.append(('missing runtime API', replace('MochizukiNrRuntime.dll', b'MochizukiNrGetFrameOrigin',

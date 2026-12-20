@@ -10,8 +10,8 @@ Kur.ps1 and ONAR.ps1 pin, and (RUNTIMES_DIR) the CI-built OpenFG / OpenSR runtim
 uploads the draft.
 
 compare fails when:
-- a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer (upstream
-  v0.1.1-alpha-hotfix changed no shader, build script or data),
+- a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer except for
+  the two reviewed 2.1.17 shaders. Set LEMMY_217_CI_ZIP to the original model-free CI package for that comparison.
 - a frame generation binary (OptiScaler/*fg*, *framegeneration*, *xell*) or any prebuilt OptiScaler/ dependency
   differs,
 - OptiScaler.ini differs other than the product version (2.1.17 also changes the clean continuity default
@@ -24,6 +24,7 @@ import hashlib
 import re
 import sys
 import zipfile
+import renodx217
 
 MODELS = {
     'dlssnr-amd/dlssnr.bin': '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd',
@@ -142,6 +143,8 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
         clash = [n for n in MODELS if n in names]
         if clash:
             sys.exit(f'CI package already holds {clash}: PACKAGE_RELEASE.ps1 must refuse models')
+        if ci.read('OKU.md').decode('utf-8-sig').splitlines()[:1] == ['# Lemmylevni 2.1.17']:
+            renodx217.ci_pair(ci)
         contents = {n: ci.read(n) for n in names if n != 'SHA256SUMS.txt'}
         contents.update(models)
         if runtimes:
@@ -195,7 +198,7 @@ def check_build_2117(new, changed, problems):
         'OptiScaler.dll': (b'Automatic NR continuity protection', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
         'MochizukiNrRuntime.dll': (b'LEMMY_217_ADAPTIVE_VRAM',),
     }
-    allowed = set(SCRIPTS.values()) | set(markers) | {
+    allowed = set(SCRIPTS.values()) | set(markers) | set(renodx217.PAIR) | {
         'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
         'OptiScaler.ini', 'SHA256SUMS.txt', 'OKU.md',
     }
@@ -203,6 +206,10 @@ def check_build_2117(new, changed, problems):
         allowed.update(['OpenFgRuntime.dll', 'OpenSrRuntime.dll'])
     for name in sorted(set(changed) - allowed):
         problems.append(f'unexpected 2.1.17 change: {name}')
+    renodx217.check_full(new, problems)
+    for name in renodx217.PAIR:
+        if name not in changed:
+            problems.append(f'stale or missing 2.1.17 shader: {name}')
     for name, required in markers.items():
         if name not in changed:
             problems.append(f'stale 2.1.16 binary: {name}')
@@ -260,7 +267,10 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         same, changed = [], []
         for n in sorted(set(a) & set(b)):
             (same if old.read(old_map.get(n, n)) == new.read(new_map.get(n, n)) else changed).append(n)
+        upgrade_2117 = (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni')
         for n in changed:
+            if upgrade_2117 and n in renodx217.PAIR:
+                continue  # check_build_2117 requires both changes and compares them to the Windows CI build.
             if n.startswith('dlssnr-amd/'):
                 problems.append(f'dlssnr-amd changed: {n}')
             elif n in RUNTIME_FILES and _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1':
@@ -280,7 +290,6 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         upgrade_2114 = (old_ver, new_ver) == ('2.1.13-lemmylevni', '2.1.14-lemmylevni')
         upgrade_2115 = (old_ver, new_ver) == ('2.1.14-lemmylevni', '2.1.15-lemmylevni')
         upgrade_2116 = (old_ver, new_ver) == ('2.1.15-lemmylevni', '2.1.16-lemmylevni')
-        upgrade_2117 = (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni')
         same_files = upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116 or upgrade_2117
         if upgrade_2117:
             check_build_2117(new, changed, problems)
@@ -377,9 +386,12 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         lines += [
             f'- ZIP içinde {packed_count} dosya. {len(new_map)} kopya kurulum sırasında oluşturulur.',
             f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
-            f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
-            f'{"evet" if not [n for n in changed if n.startswith("dlssnr-amd/")] else "HAYIR"} '
-            f'(iki model, {len(reuse)} Frame Reuse shader, ağ/RenoDX shader, ACO kayıtları)',
+            (f'- `dlssnr-amd/` içindeki {len(dl)} dosyadan yalnızca iki hızlı geçiş gölgelendiricisi '
+             'Windows derlemesiyle karşılaştırılır. Diğer bütün dosyalar 2.1.16 ile eşleşmelidir.'
+             if upgrade_2117 else
+             f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
+             f'{"evet" if not [n for n in changed if n.startswith("dlssnr-amd/")] else "HAYIR"} '
+             f'(iki model, {len(reuse)} Frame Reuse shader, ağ/RenoDX shader, ACO kayıtları)'),
             f'- Kare üretimi dosyaları ({len(fg)}) birebir aynı: '
             f'{"evet" if not [n for n in changed if n in fg] else "HAYIR"}: ' + ', '.join(f'`{n}`' for n in fg),
             *([f'- OpenFG / OpenSR runtime: CI sabit kaynak commit\'inden yeniden derledi; bayt olarak '

@@ -150,6 +150,15 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+    // Keep old profiles and the controls ABI reversible. All five saved Fast selections
+    // become the same effective two-slot pair without changing any saved Legacy controls.
+    if (c.reno_passes_mode == 1u)
+    {
+        c.reno_fast_method = 4u; // API Interleaved -> RenoDX method 0
+        c.reno_fast_interleaved_passes = 2u;
+        c.reno_fast_interleaved_preset = 2u;
+        c.reno_fast_interleaved_depth = 1u;
+    }
 }
 
 // The live mochizuki session's last MochizukiNrGetInfo, for the menu (MochizukiBackend::MochizukiInfo). The product
@@ -1050,13 +1059,20 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     ReuseGrid reuseGrid;
     const auto& accepted = api->controlsSent;
     const bool fast = accepted.reno_passes_mode == 1;
+    // The fast pair uses a current-frame history even when Frame Reuse is off.
+    // A guide-grid change on the same colour extent must also rebuild both slots.
+    const bool pair = fast && accepted.reno_fast_method == 4 && accepted.reno_fast_interleaved_passes == 2 &&
+                      accepted.reno_fast_interleaved_preset == 2;
     if (!ownLists && !frame.afterUpscale && !frame.terminalImage && temporal &&
         (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) && api->controlsSentValid &&
-        accepted.reno_frame_reuse && accepted.reno_nr_enabled && accepted.apply_model &&
-        ::nr::frame_reuse::bridge_allows(accepted.reno_frame_reuse_mode, false, fast ? 1u : accepted.reno_passes,
-                                         fast && accepted.reno_fast_method == 4, settings.firstPass && fi.passes > 1))
+        accepted.reno_nr_enabled && accepted.apply_model &&
+        (pair || (accepted.reno_frame_reuse &&
+                  ::nr::frame_reuse::bridge_allows(accepted.reno_frame_reuse_mode, false,
+                                                    fast ? 1u : accepted.reno_passes,
+                                                    fast && accepted.reno_fast_method == 4,
+                                                    settings.firstPass && fi.passes > 1))))
         reuseGrid = { fi.color_width, fi.color_height, frame.motionWidth ? frame.motionWidth : fi.color_width,
-                      frame.motionHeight ? frame.motionHeight : fi.color_height, frame.continuityCrop };
+                      frame.motionHeight ? frame.motionHeight : fi.color_height, frame.continuityCrop, pair };
     const bool reset = frame.reset || reuseGrid != lastReuseGrid;
     lastReuseGrid = {}; // PrepareFrame, input, split or output failure breaks the chain.
     if (reset || !temporal)

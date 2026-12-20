@@ -25,6 +25,7 @@ struct Event
     Tick ticket, stamp, gap, id, fg, gpu;
     Cost cpu;
     const void* owner;
+    Tick source = 0; // Nonzero only on an NR call which also belongs to this provider ticket.
 };
 struct Distribution
 {
@@ -40,7 +41,7 @@ struct Distribution
         ++bins[e.gap > 128000 ? 512 : (e.gap - 1) / 250];
         if (e.gap > 50000)
             ++gaps;
-        if (e.cpu.wall && e.fg)
+        if (e.source || (e.cpu.wall && e.fg))
             ++joined;
         if (e.gpu)
             ++late;
@@ -158,37 +159,63 @@ inline void Submitted(std::uint32_t id, const void* owner, Tick stamp = Now()) n
             break;
     }
 }
-inline Tick Begin(unsigned path, Tick stamp) noexcept
+// The return value retains provider identity for shared work. Timers need the distinct
+// call ticket even if multiple calls share one source, or a result can land on a sibling.
+inline Tick Begin(unsigned path, Tick stamp, Tick* call = nullptr) noexcept
 {
+    if (call)
+        *call = 0;
     Try g;
     if (!g.entered || !path || path >= 4)
         return 0;
+    // Measure successive calls on this path regardless of whether a provider join succeeds.
+    // Skipping a joined call here would merge its two adjacent intervals into a false hitch.
+    const auto tag = Open(path, stamp, tracks[path].seq + 1, nullptr);
+    if (call)
+        *call = tag;
     // Only join work begun on this source thread during its still-open provider frame.
     // Ambiguous visits get their own NR series, never a made-up provider/present count.
     if (current && current == tracks[0].seq)
     {
         auto* e = Get(current);
         if (e && !e->fg && stamp >= e->stamp && stamp - e->stamp < 250000)
+        {
+            tracks[path].slots[tag % Delay].source = current;
             return current;
+        }
     }
-    return Open(path, stamp, tracks[path].seq + 1, nullptr);
+    return tag;
+}
+
+template <typename F> inline void Attribute(Tick ticket, F update) noexcept
+{
+    Try g;
+    if (!g.entered)
+        return;
+    if (auto* e = Get(ticket))
+    {
+        update(*e);
+        if (auto* source = Get(e->source))
+            update(*source);
+    }
 }
 inline void Cpu(Tick ticket, Cost cost) noexcept
 {
-    Try g;
-    if (g.entered)
-        if (auto* e = Get(ticket); e && cost.wall >= e->cpu.wall)
-            e->cpu = cost;
+    Attribute(ticket, [cost](Event& e) noexcept
+    {
+        if (cost.wall >= e.cpu.wall)
+            e.cpu = cost;
+    });
 }
 inline void Gpu(Tick ticket, double ms) noexcept
 {
     if (!ticket || !(ms > .0 && ms <= 60000.))
         return;
-    Try g;
-    if (g.entered)
-        if (auto* e = Get(ticket))
-            if (auto us = static_cast<Tick>(ms * 1000. + .5); us > e->gpu)
-                e->gpu = us;
+    Attribute(ticket, [ms](Event& e) noexcept
+    {
+        if (auto us = static_cast<Tick>(ms * 1000. + .5); us > e.gpu)
+            e.gpu = us;
+    });
 }
 inline void Poll() noexcept
 {
@@ -216,7 +243,7 @@ inline void Poll() noexcept
         LOG_INFO("LemmyFrame213 series={} n={} p99_upper_us={} p999_upper_us={} over50ms={} joined={} gpu_samples={} "
                  "prev_id={} prev_nr_us={} prev_gpu_slot_us={} prev_submit_offset_us={} "
                  "peak_id={} gap_us={} nr_us={} wait_us={} lock_us={} alloc_us={} record_us={} model_us={} "
-                 "gpu_slot_us={} xefg_submit_offset_us={} dropped_total={}",
+                 "gpu_slot_us={} xefg_submit_offset_us={} dropped_total={} nr_calls=all",
                  names[index], d.count, d.Percent(990), d.Percent(999), d.gaps, d.joined, d.late, p.id, p.cpu.wall,
                  p.gpu, p.fg, e.id, e.gap, e.cpu.wall, e.cpu.wait, e.cpu.lock, e.cpu.alloc, e.cpu.record, e.cpu.model,
                  e.gpu, e.fg, drops.load(std::memory_order_relaxed));
@@ -237,7 +264,7 @@ struct Observer
             return;
         Poll();
         start = Now();
-        active = Begin(path, start);
+        Begin(path, start, &active);
         if (!active)
             return;
         outer = true;

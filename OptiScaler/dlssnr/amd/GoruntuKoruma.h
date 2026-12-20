@@ -53,7 +53,7 @@ RWTexture2D<float4> historyOut:register(u7);
 RWTexture2D<float4> blockFrameW:register(u0);RWTexture2D<float4> blockAnswerW:register(u1);RWTexture2D<float> shareW:register(u2);
 RWTexture2D<float4> output:register(u3);RWTexture2D<float> maskOut:register(u4);RWTexture2D<float4> previousW:register(u5);
 RWTexture2D<float> matchGrid:register(u6);
-// pad1: the tone and colour match strength x 1024 (2.1.16; 0 before and while the match is off).
+// pad1: strength x 1024 for strict matching, and for the preceding RGB8 halo pass when both are enabled.
 cbuffer Params:register(b0){uint w,h,bw,bh;float tone,colour,hud,sigma;uint flags,frameIndex,blockSize,pad1;}
 // HALO_BEGIN
 // Fit the NR edit between opposite sides of the original edge. A normal exposure or colour change
@@ -410,6 +410,53 @@ groupshared float matchCache[3];
   float3 fixedCodes=(round(saturate(src.rgb)*Codes())+shift)/Codes();
   output[id.xy]=float4(shift==0?src.rgb:fixedCodes,src.a);
 }
+// Combined RGB8 path. Keep the standalone match and HDR / RGB10 routes unchanged.
+// Bound the shift in display codes, using a single gain for the estimated RGB residual.
+float Recovery217(float y,float drift,float tint,float peak,float mismatch){
+ float highlight=28.f*smoothstep(155.f,205.f,y)*smoothstep(5.f,14.f,drift);
+ float black=5.f*(1.f-smoothstep(18.f,48.f,y))*smoothstep(.5f,3.f,abs(drift));
+ float colourCap=4.f*smoothstep(19.f,60.f,y)*smoothstep(3.f,9.f,tint);
+ float cap=max(max(highlight,black),colourCap);
+ return min(.625f,cap/max(peak,.0001f))*(1.f-smoothstep(2.f,6.f,mismatch));
+}
+// A newly recovered background must not inherit a bright rim from the last frame.
+// Demand nearby changes for a reversal, or a fringe actually removed on this frame.
+float Retention217(float jump,float oldError,float newError,float opposition,float nearby,float removed){
+ float reversed=max(1.f-smoothstep(.25f,1.f,newError),smoothstep(.5f,2.5f,opposition));
+ float turn=reversed*smoothstep(1.f,3.f,nearby);
+ float rim=smoothstep(2.f,5.f,removed)*smoothstep(1.f,4.f,oldError-newError);
+ return 1.f-max(turn,rim)*smoothstep(2.f,5.f,jump)*smoothstep(2.f,4.f,oldError);
+}
+float Peak217(float3 c){return max(abs(c.x),max(abs(c.y),abs(c.z)));}
+float3 Restore217(int2 p,float3 f,float3 a,float3 e){
+ const float3 luma=float3(.2126,.7152,.0722);
+ float y=dot(f,luma)*255.;
+ float3 centre=(f-a)*255.;
+ float drift=dot(centre,luma);
+ // Avoid neighbour reads for matched areas, ordinary midtone exposure changes and isolated noise.
+ if(Peak217(centre)<.5||(y>=48.&&(y<=155.||drift<=5.)&&Peak217(centre-drift)<=3.))return e;
+ float3 sum=0;float weight=0,sx=0,sy=0;
+ [unroll]for(int j=0;j<4;++j){
+  int2 d=j==0?int2(1,0):j==1?int2(-1,0):j==2?int2(0,1):int2(0,-1);
+  int2 q=clamp(p+d,0,int2(w-1,h-1));
+  float3 n=frame.Load(int3(q,0)).rgb;
+  float k=any(p!=q)?1.-smoothstep(6.,20.,Peak217(n-f)*255.):0.;
+  if(j<2)sx=max(sx,k);else sy=max(sy,k);
+  sum+=k*(n-answer.Load(int3(q,0)).rgb)*255.;weight+=k;
+ }
+ // Require same-material support in both axes. Never copy a neighbour into this pixel.
+ if(min(sx,sy)<=0.)return e;
+ float3 bias=.5*(centre+sum/max(weight,1e-5));
+ drift=dot(bias,luma);
+ float gain=Recovery217(y,drift,Peak217(bias-drift),Peak217(bias),Peak217(centre-bias));
+ float3 residual=round(f*255.)-round(saturate(e)*255.);
+ float3 move=round(bias*(gain*min(sx,sy)*(pad1/1024.)));
+ move=clamp(move,min(residual,0.),max(residual,0.));
+ // Quantisation must not worsen either luma error or any pairwise channel-difference error.
+ float3 left=residual-move;
+ if(abs(dot(left,luma))>abs(dot(residual,luma))+.0001||any(abs(left-left.gbr)>abs(residual-residual.gbr)))return e;
+ return saturate(e+move/255.);
+}
 [numthreads(8,8,1)]void Apply(uint3 id:SV_DispatchThreadID,uint3 g:SV_GroupID){
  if(id.x>=w||id.y>=h)return;
  float4 a=answer.Load(int3(id.xy,0));float4 original=frame.Load(int3(id.xy,0));float3 f=original.rgb;
@@ -606,11 +653,28 @@ groupshared float matchCache[3];
     e+=k*clamp(prior-e,-4./255,4./255);
    }
 #else
-   if(still&&hudMix<1.)e+=.85*clamp(historyIn.Load(int3(id.xy,0)).rgb-e,-4./255,4./255);
+   if(still&&hudMix<1.){
+    float3 prior=historyIn.Load(int3(id.xy,0)).rgb;
+    float keep=.85;
+    [branch]if(pad1>0&&Peak217(prior-e)>2./255.&&Peak217(prior-f)>2./255.){
+     float nearby=0;
+     [unroll]for(int j=0;j<4;++j){
+      int2 d=j==0?int2(3,0):j==1?int2(-3,0):j==2?int2(0,3):int2(0,-3);
+      nearby+=Changed(uint2(clamp(int2(id.xy)+d,0,int2(w-1,h-1))))?1.:0.;
+     }
+     float removed=dot(a.rgb-e,float3(.2126,.7152,.0722))*255.;
+     float k=Retention217(Peak217(prior-e)*255.,Peak217(prior-f)*255.,Peak217(e-f)*255.,
+                          -dot(prior-f,e-f)*(255.*255.),nearby,removed);
+     keep*=lerp(1.,k,pad1/1024.);
+    }
+    e+=keep*clamp(prior-e,-4./255,4./255);
+   }
 #endif
   }
   historyOut[id.xy]=float4(e,1);
  }
+ // No feedback into either the HUD or the temporal state. Unverified late references returned above.
+ [branch]if(pad1>0&&hudMix==0.)e=Restore217(int2(id.xy),f,a.rgb,e);
  if(flags&2){
   float n=frac(52.9829189*frac(.06711056*id.x+.00583715*id.y));
   e+=(n-.5)/((flags&32)?1023.:255.);
@@ -1128,7 +1192,9 @@ class GoruntuKoruma
             const float strength = std::exchange(s.levelMatch, 0.f);
             if (s.Any())
             {
-                auto* protectedFrame = RecordOne(c, frame, result, w, h, s, reset, bits10);
+                // Only the SDR8 halo pass has the paired inputs for this combined correction.
+                auto* protectedFrame = RecordOne(c, frame, result, w, h, s, reset, bits10,
+                                                 s.halo && !bits10 ? strength : 0.f);
                 if (protectedFrame == result || matchFailed)
                     return protectedFrame;
                 try
@@ -1181,7 +1247,7 @@ class GoruntuKoruma
 
   private:
     ID3D12Resource* RecordOne(ID3D12GraphicsCommandList* c, ID3D12Resource* frame, ID3D12Resource* result, UINT w,
-                              UINT h, Settings s, bool reset, bool bits10)
+                              UINT h, Settings s, bool reset, bool bits10, float combined = 0.f)
     {
         lateSlot = {};
         // Each shader family fails independently. Never retry a failed allocation every frame.
@@ -1373,8 +1439,8 @@ class GoruntuKoruma
                            (s.temporal ? 256u : 0u) | (s.adaptiveBlack && !match ? 512u : 0u) |
                            (s.lightColour && !match ? 1024u : 0u) | (match ? 2048u : 0u) |
                            (s.lateReference ? 8192u : 0u);
-        // pad1: the match strength x 1024 (0 while it is off).
-        const UINT matchStrength = match ? UINT(std::lround(std::clamp(s.levelMatch, 0.f, 1.f) * 1024.f)) : 0u;
+        const float strength = match ? s.levelMatch : combined;
+        const UINT matchStrength = UINT(std::lround(std::clamp(strength, 0.f, 1.f) * 1024.f));
         struct
         {
             UINT w, h, bw, bh;

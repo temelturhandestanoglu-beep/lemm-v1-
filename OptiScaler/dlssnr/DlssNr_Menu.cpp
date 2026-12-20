@@ -203,7 +203,7 @@ static void ContinuitySettingNotice(Config* config, bool nativeBefore)
     if (!nativeBefore)
         ImGui::TextWrapped("Continuity needs native DX12 before upscaling.");
     else if (!DlssNr::Continuity::ReuseAllowed(*config))
-        ImGui::TextWrapped("Continuity needs unidirectional Frame Reuse without Interleaved. Split needs one pass.");
+        ImGui::TextWrapped("Disable Frame Reuse or use a forward mode. Split requires one real pass or Fast 2 Pass.");
     else if (config->MochizukiDynamicResolution.value_or_default() != "auto")
         ImGui::TextWrapped("Continuity needs Auto dynamic resolution.");
     else if (!config->MochizukiTemporal.value_or_default())
@@ -387,6 +387,27 @@ static void PersonProtectionControls(Config* config, UINT passes)
 // mochizuki's RenoDX stage (backend/MochizukiRenoKeys.inc): RenoDX's own settings, drawn a group at a time where the
 // page puts them. Passes, resolution and encoding rebuild the network, so they commit when the control is released;
 // the rest apply on the next frame.
+static void PassStatus217(Config* config)
+{
+    if (config->MochizukiRenoPassesMode.value_or_default() && config->MochizukiFrameReuse.value_or_default())
+        ImGui::TextWrapped("Fast 2 Pass suspends Frame Reuse. Its settings are retained.");
+    MochizukiNrInfo info {};
+    if (!DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) ||
+        info.struct_size < offsetof(MochizukiNrInfo, pass_path) + sizeof info.pass_path || info.failed || info.building)
+    {
+        ImGui::TextDisabled("Waiting for NR pass data.");
+        return;
+    }
+    switch (info.pass_path)
+    {
+    case 1: ImGui::TextDisabled("Last NR path: real passes"); break;
+    case 2: ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion"); break;
+    case 3: ImGui::TextDisabled("Last NR path: Fast 2 Pass using the current frame only"); break;
+    case 4: ImGui::TextDisabled("Last NR path: Frame Reuse"); break;
+    default: ImGui::TextDisabled("Waiting for NR pass data."); break;
+    }
+}
+
 static bool RenoChoice(std::string_view key, const char* label, int* v, int lo, int hi)
 {
     if (key.ends_with("Style"))
@@ -402,8 +423,7 @@ static bool RenoChoice(std::string_view key, const char* label, int* v, int lo, 
         { "MochizukiRenoSourceEncoding", "From the format\0SDR\0Linear\0PQ\0" },
         { "MochizukiRenoFeedMode", "Auto\0Content meter\0Game exposure\0" },
         { "MochizukiRenoNormGovernor", "Off\0Slew\0Stable\0" },
-        { "MochizukiRenoPassesMode", "Legacy\0Fast\0" },
-        { "MochizukiRenoFastMethod", "Extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0" },
+        { "MochizukiRenoPassesMode", "Real passes\0Fast 2 Pass\0" },
     };
     for (const auto& [name, items] : combos)
         if (key == name)
@@ -484,26 +504,6 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
-    if (only.empty() && wanted == 2 && config->MochizukiRenoPassesMode.value_or_default() != 0 &&
-        ImGui::TreeNode("Fast mode options"))
-    {
-        MochizukiRenoGroup(config, 2, "MochizukiRenoFastMethod");
-        static constexpr std::string_view options[][3] = {
-            { "MochizukiRenoFastExtrapolationPasses", "MochizukiRenoFastExtrapolationHaloLimit",
-              "MochizukiRenoFastExtrapolationFine" },
-            { "MochizukiRenoFastFeedbackPasses", "MochizukiRenoFastFeedbackHaloLimit",
-              "MochizukiRenoFastFeedbackFine" },
-            { "MochizukiRenoFastHybridPasses", "MochizukiRenoFastHybridHaloLimit", "MochizukiRenoFastHybridFine" },
-            { "MochizukiRenoFastEditStrength", {}, {} },
-            { "MochizukiRenoFastInterleavedPasses", "MochizukiRenoFastInterleavedPreset",
-              "MochizukiRenoFastInterleavedDepth" },
-        };
-        const auto method = std::min(config->MochizukiRenoFastMethod.value_or_default(), 4u);
-        for (const auto key : options[method])
-            if (!key.empty())
-                MochizukiRenoGroup(config, 2, key);
-        ImGui::TreePop();
-    }
     // Clamp only on an explicit relock. Merely drawing a style or intensity control must not edit the profile.
     if (unlock && !config->MochizukiRenoUnlockPasses.value_or_default() &&
         config->MochizukiRenoPasses.value_or_default() > 4)
@@ -802,18 +802,13 @@ static void MotionEngineControls(Config* config, bool advanced)
     ImGui::TreePop();
 }
 
-// Basic edits only the selected method. In particular, switching back to Fast must preserve the method and
-// fractional strength selected in Advanced. The runtime bounds the saved pass count independently of this UI.
+// Preserve both the real pass count and all older Fast preferences on disk.
 static void BasicPasses(Config* config)
 {
     int mode = int(std::min(config->MochizukiRenoPassesMode.value_or_default(), 1u));
-    if (ImGui::Combo("Passes mode", &mode, "Legacy\0Fast\0"))
+    if (ImGui::Combo("Passes mode", &mode, "Real passes\0Fast 2 Pass\0"))
         config->MochizukiRenoPassesMode = uint32_t(mode);
-    const uint32_t method = std::min(config->MochizukiRenoFastMethod.value_or_default(), 4u);
-    if (method == 0)
-        HelpMarker("Legacy: the network runs once for every pass, each on the last one's result."
-                   "\nFast: the network runs once a frame and its change is pushed as far as the passes"
-                   "\nwould take it (Extrapolation), for about the cost of one pass.");
+    HelpMarker("Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.");
     if (mode == 0)
     {
         const int top = config->MochizukiRenoUnlockPasses.value_or_default() ? 30 : 4;
@@ -822,25 +817,6 @@ static void BasicPasses(Config* config)
             config->MochizukiRenoPasses = uint32_t(std::clamp(passes, 1, top));
         HelpMarker("How many times the network's change is applied. More passes, a stronger effect;"
                    "\nin Legacy each one costs another run of the network.");
-    }
-    else if (method == 4)
-    {
-        int passes = int(std::clamp(config->MochizukiRenoFastInterleavedPasses.value_or_default(), 2u, 8u));
-        if (RenoChoice("MochizukiRenoFastInterleavedPasses", "Interleaved", &passes, 2, 8))
-            config->MochizukiRenoFastInterleavedPasses = uint32_t(std::clamp(passes, 2, 8));
-    }
-    else
-    {
-        static const char* labels[] = { "Extrapolation", "Feedback", "Hybrid", "Edit strength" };
-        CustomOptional<float>* const options[] = { &config->MochizukiRenoFastExtrapolationPasses,
-                                                   &config->MochizukiRenoFastFeedbackPasses,
-                                                   &config->MochizukiRenoFastHybridPasses,
-                                                   &config->MochizukiRenoFastEditStrength };
-        const float lo = method == 3 ? 0.f : 1.f;
-        const float hi = method == 3 ? 4.f : 8.f;
-        float amount = std::clamp(options[method]->value_or_default(), lo, hi);
-        if (ImGui::SliderFloat(labels[method], &amount, lo, hi, "%.2f"))
-            *options[method] = std::clamp(amount, lo, hi);
     }
 }
 
@@ -881,6 +857,7 @@ void RenderBasicMenu(Config* config)
         MochizukiRenoGroup(config, 1, "MochizukiRenoIntensity");
         MochizukiRenoGroup(config, 1, "MochizukiRenoStyle");
         BasicPasses(config);
+        PassStatus217(config);
     }
     if (ImGui::TreeNode("Image##nrBasic"))
     {
@@ -1141,6 +1118,7 @@ void RenderMenu(Config* config, float menuResScale)
             {
                 ScopedIndent indent {};
                 MochizukiRenoGroup(config, 2);
+                PassStatus217(config);
                 if (!config->MochizukiRenoPassesMode.value_or_default() && renoPasses >= 2)
                     MochizukiRenoTree(config, "Pass 2", 3);
                 if (!config->MochizukiRenoPassesMode.value_or_default() && renoPasses >= 3)
@@ -1326,7 +1304,13 @@ void RenderMenu(Config* config, float menuResScale)
                                               screen.swapchainInteropApi == SwapchainInteropApi::None &&
                                               Backend::MochizukiPlacementNow() == Backend::MochizukiPlace::BeforeSr;
                     ContinuitySettingNotice(config, nativeBefore);
+                    if (nativeBefore && DlssNr::AmdBridge::ContinuityRecent())
+                        ImGui::TextDisabled("NR continuity protected a recent frame.");
+                    else
+                        ImGui::TextDisabled("NR continuity selected. No recent protected frame.");
                 }
+                else
+                    ImGui::TextDisabled("NR continuity disabled.");
                 bool networkOnly = !config->MochizukiApplyModel.value_or_default();
                 if (ImGui::Checkbox("Network only (no effect)", &networkOnly))
                     config->MochizukiApplyModel = !networkOnly;

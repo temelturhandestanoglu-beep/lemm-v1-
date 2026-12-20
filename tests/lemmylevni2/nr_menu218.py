@@ -9,12 +9,13 @@ menu = (nr / 'DlssNr_Menu.cpp').read_text(encoding='utf-8')
 notices = menu[menu.index('static void ContinuitySettingNotice('):menu.index('// Foveated NR (')]
 assert 'RenderKeybind("Toggle key##DlssNrMenu"' not in menu
 assert menu.count('ImGui::Checkbox("Frame Reuse (experimental)"') == 1
-widgets = menu[menu.index('static bool RenoChoice('):menu.index('static void MochizukiRenoTree(')]
+widgets = menu[menu.index('static void PassStatus217('):menu.index('static void MochizukiRenoTree(')]
 basic = menu[menu.index('static void MotionEngineControls('):menu.index('void RenderMenu(')]
 
 # Count assignments rather than comparing resolved values: assigning the default is observable on the next save.
 driver = r'''
 #include <string_view>
+#include <cstddef>
 #include "backend/ContinuityReuse.h"
 #include <string>
 #include <iostream>
@@ -47,13 +48,19 @@ int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
 namespace LemmyHud213{std::atomic<uint64_t> session{};}
 namespace MenuLocale { std::string StatusText(std::string_view note) { return std::string(note); } }
 namespace DlssNr {
-namespace Backend { enum class Kind { Off, Mochizuki }; Kind ActiveKindFromConfig() { return Kind::Mochizuki; } }
+struct MochizukiNrInfo {unsigned struct_size = 0, failed = 0, building = 0, pass_path = 0;};
+MochizukiNrInfo live{};
+namespace Backend { struct MochizukiBackend {
+ static bool MochizukiInfo(MochizukiNrInfo& out) { out=live; return live.struct_size != 0; }
+}; enum class Kind { Off, Mochizuki }; Kind ActiveKindFromConfig() { return Kind::Mochizuki; } }
 namespace AmdBridge{std::string StandDownNote(){return "";}}
 bool toggle=false,edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
 int controls = 0;
 bool expand = false;
 int hints = 0; const char* notice = nullptr;
+const char* observed = nullptr;
 namespace ImGui{
+void TextDisabled(const char* text){ observed = text; }
 void TextWrapped(const char* msg){ ++hints; notice = msg; }
 bool TreeNode(const char*){return expand;}
 void TreePop(){} void PushID(const char*){} void PopID(){} void Spacing(){} void Indent(){} void Unindent(){}
@@ -121,7 +128,7 @@ int run()
         hints = 0;
         notice = nullptr;
         ContinuitySettingNotice(&cfg, true);
-        const bool blocked = mode == 0 || mode == 3 || (mode == 1 && !fast && passes != 1) || (fast && method == 4);
+        const bool blocked = mode == 0 || mode == 3 || (mode == 1 && !fast && passes != 1);
         if (hints != blocked || (blocked && (!notice || !strstr(notice,"Frame Reuse")))) return 3;
     }
     std::cout << "PASS 1024 continuity settings and 120 Frame Reuse combinations, at most one blocking reason\n";
@@ -132,7 +139,7 @@ int run()
         cfg.MochizukiRenoFastMethod.v = method;
         controls = 0;
         MochizukiRenoGroup(&cfg, 2);
-        if (controls != (method == 3 ? 3 : 5)) {
+        if (controls != 1) {
             std::cerr << method << " fast controls " << controls << "\n"; return 4;
         }
     }
@@ -146,13 +153,23 @@ int run()
         MochizukiRenoGroup(&c,p);
         if (controls!=9) return 6;
     }
+    Config ui;
+    const char* paths[] = {"Waiting", "real passes", "with motion", "current frame only", "Frame Reuse", "Waiting"};
+    for (unsigned code=0; code<6; ++code) {
+        live={sizeof(live),0,0,code};
+        PassStatus217(&ui);
+        check(observed && strstr(observed,paths[code]), "last observed path");
+        live.struct_size=offsetof(MochizukiNrInfo,pass_path);
+        PassStatus217(&ui);
+        check(observed && strstr(observed,"Waiting"), "old runtime has no status");
+    }
     Config enc;
     edit=true;
     MochizukiRenoGroup(&enc,9);
     edit=false;
     if(enc.MochizukiFrameReuseMode.writes || enc.MochizukiFrameReuseFrames.writes) return 7;
     expand = false;
-    std::cout << "PASS selected Fast controls, 3 inherited and independent pass panels, no duplicate Frame Reuse\n";
+    std::cout << "PASS single Fast option, 3 inherited and independent pass panels, no duplicate Frame Reuse\n";
     Config x;
     x.MochizukiRenoPasses.v = 9;
     RenderBasicMenu(&x);
@@ -177,7 +194,7 @@ int run()
     toggle = false;
     check(q.MochizukiRenoPassesMode.v == 1 && q.MochizukiRenoFastMethod.v == 4, "switch to Fast preserves Interleaved");
 
-    // Legacy and all five Fast methods must each update exactly one setting.
+    // Only the real pass slider is editable. All five legacy Fast profiles remain intact.
     for (int mode = -1; mode < 5; ++mode)
     {
         Config c;
@@ -190,7 +207,7 @@ int run()
                           c.MochizukiRenoFastFeedbackPasses.writes, c.MochizukiRenoFastHybridPasses.writes,
                           c.MochizukiRenoFastEditStrength.writes, c.MochizukiRenoFastInterleavedPasses.writes };
         for (int i = 0; i < 6; i++)
-            check(w[i] == (i == mode + 1), "write only selected mode parameter");
+            check(w[i] == (mode < 0 && i == 0), "write only selected mode parameter");
     }
     Config r;
     r.MochizukiRenoUnlockPasses.v = true;

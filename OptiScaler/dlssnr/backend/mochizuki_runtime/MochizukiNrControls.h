@@ -261,7 +261,9 @@ extern "C"
            Performance) */
         uint32_t optimized;
         uint32_t rdna2_int8; /* 1: the RX 6000 network runs its INT8 form (shaders-rdna2-int8) */
-        /* The fields end at byte 364; sizeof is 368. */
+        /* Former tail padding. Only valid when struct_size >= 368. Last recorded path,
+         * 0 unknown, 1 normal, 2 temporal pair, 3 spatial estimate, 4 Frame Reuse. */
+        uint32_t pass_path;
     } MochizukiNrInfo;
 
     /* Displayed picture after EnqueueNetwork, before Retire. The current input can be stored even when

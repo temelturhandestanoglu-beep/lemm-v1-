@@ -1,5 +1,16 @@
 # Lemmylevni 2.1.17 · Kaynak ve doğrulama
 
+## Birleştirilmiş aday
+
+İlk 2.1.17 adayı `4b70075` üzerine eklendi. Bu dal bir yayımlama veya etiket oluşturmaz. Aşağıdaki ilk çalışmanın kayıtları tarihsel karşılaştırmadır.
+
+- [Hızlı 2 Geçiş kararı](hizli-gecis.md) ve [iki sentetik işlevle beş yöntemin karşılaştırması](../../tests/fast217.md)
+- [Vulkan ön hazırlığı, canlı geçiş ve bellek kullanımı](vulkan-opt.md), [DX9 aktarım sırası](dx9-opt.md) ve [NR ile XeFG ölçümü](olcum.md)
+- [Hızlı modda süreklilik](il-cont.md), [SDR parlaklık, renk ve hareket](renk-opt.md), [FSR 4 sağlayıcıları](fsr-opt.md)
+- [Tek hızlı seçenek ve çalışma durumunun menüde gösterimi](../../tests/lemmylevni2/nr_menu218.py), [eski profillerin korunması](../../tests/lemmylevni2/fast_controls217.py)
+
+## İlk adayın kayıtları
+
 Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/1a44bfe290282808d79ccdfa20b86d04b3a36e81). Çalışma dalı `work/lemmylevni-2.1.17`. Süreklilik genişletmesinden önce otomatik ayarlarla sınanan kod [f0040f3cf](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f0040f3cfc53451345880d9159d83d144b4e5de6). [Dosya karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/1a44bfe290282808d79ccdfa20b86d04b3a36e81...f0040f3cfc53451345880d9159d83d144b4e5de6). Bu ara doğrulama için paket oluşturulmadı. Son sürümün iş akışı 2.1.16 üzerinden tam kurulum ve yükseltme denetimlerini de içeriyor.
 
 **Karar.** 2.1.16 oyun referansı olarak kalıyor. Adayı fiziksel RX 9070 XT üzerinde çalıştırmadık. Gerçek FPS, düğmeden ekrana gecikme, oyun içi HDR parlaklığı ve UE5 kaynaklı takılma oranındaki değişim bilinmiyor. Bu sayfadaki sonuçlar kaynak, benzetim, yazılımsal grafik aygıtı ve eski günlük kontrollerinden geliyor.
@@ -13,7 +24,7 @@ Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temeltur
 | P0 | [Dinamik çözünürlük ve önceden derlenmiş sabitleyici](drs.md) | Etkin alan küçülürken yeterli kapasitedeki geçmiş korunur. İçeriğin geçerliliği ayrıca sıfırlanır. Boş geçmişte gereksiz hareket ve derinlik örnekleri atlanır. |
 | P0 | [Görüntü koruma işlem hatlarının ön hazırlığı](hazirlik.md) | İlk kullanımda hazır kök imza ve PSO nesnelerini alır. Geç kalan işlemleri ön planda beklemez. |
 | P0 | [NR sürekliliği ve geçersiz girdiler](girdiler.md) | Hatalı hareket verisinde yalnız o karede uzamsal NR kullanılır. Hatalı renk alanında oyun karesi korunur. |
-| P0 | [Ayar ve zamanlama denetimi](../../tests/lemmylevni2/baseline217.py) | 107 dosya 2.1.16 ile karşılaştırılıyor. Sadece NR sürekliliğinin varsayılan değeri, açıklaması ve üç kurucu sürüm yazısı için izin var. Önceki 142 dosyalık FG denetimi de geçti. Bu kümeler kesişiyor. |
+| P0 | [Ayar ve zamanlama denetimi](../../tests/lemmylevni2/baseline217.py) | 107 dosya 2.1.16 ile karşılaştırılıyor. NR sürekliliğinin varsayılan değeri, açıklaması, üç kurucu sürüm yazısı ve iki DX9 dosyasındaki incelenmiş değişiklikler ayrı ayrı doğrulanır. Önceki 142 dosyalık FG denetimi de geçti. Bu kümeler kesişiyor. |
 | P1 | [Present bekleme yolu](../../OptiScaler/dlssnr/amd/PresentExperimental.h) | GPU tamamlamışsa bekleme kurulmaz. Başarıyla tüketilen olay yeniden kullanılır. Tamamlanmamış gerçek iş için mevcut bekleme ve süre sınırı korunur. |
 | P1 | Arka plan işlerinin sınırlanması | Modül başına en fazla bir düşük öncelikli hazırlık işi, 64 ms sonra yeni adım yok. Sürücünün başlatılmış bir çağrısı daha uzun sürebilir. |
 | P1 | [HDR, hareket vektörleri ve kuyruk geçişleri](girdiler.md) | Eski kuyrukta yapılan yazmanın yeni kuyruğun erken sinyaliyle tamamlanmış sayılması engellendi. Sadece çizim alanı değiştiğinde pozlamanın gereksiz silinmesi de düzeltildi. |
@@ -58,7 +69,7 @@ Karşılaştırma için kullanılan sürüm [2.1.16](https://github.com/temeltur
 |---|---|
 | Çizim alanı | Genişlik veya yükseklik önceki değerin 2/3 ile %97 aralığına inebilir. İki eksen birden küçülürse alan en az 2/3 kalmalı, her iki eksen en az %3 küçülmeli ve ölçekler en fazla bir yüzde puan ayrılmalı. Büyütme ve oynak boyutlar korunmaya alınmaz. Kalıcı iki eksenli küçülmede 30 saniye sonra normal DRS yeniden karar verir. |
 | Hareket vektörleri | Düşük çözünürlük bayrağı veya açıkça bildirilen etkin ekran boyutu gerekir. FFX etkin çıkış boyutunu bildirirse iki eksen birlikte doğrulanır. Kaynak ve hareket dokuları kendi sınırları içinde okunur. Ayrı hareket alanı, renk alanıyla aynı oranlarda küçülüyorsa özgün örnekler korunur. Farklı oranlar için yalnız mevcut DRS dönüşümü veya uyumlu merkez ağırlıklı dönüşüm kullanılabilir. |
-| Frame Reuse | Yalnız ileri yönlü 1 ve 2 modları, uygun geçiş sayısı ve zaten çalışan eşleşen aşama. Bölünmüş mod tek ağ geçişi ister. Interleaved ve gecikmeli modlar uygun değil. Kırpma, kılavuz veya boyut değişiminde geçmiş sıfırlanır. Bölünmüş modda bekleyen parçaları bitirip yeni tam referansı hesaplamak geçiş karesindeki yükü artırabilir. |
+| Frame Reuse | Yalnız ileri yönlü 1 ve 2 modları, uygun geçiş sayısı ve zaten çalışan eşleşen aşama. Bölünmüş mod tek ağ geçişi ister. Birleştirilmiş adayda iki yuvalı Interleaved için ayrı [süreklilik koşulları](il-cont.md) geçerlidir. Gecikmeli modlar uygun değil. Kırpma, kılavuz veya boyut değişiminde geçmiş sıfırlanır. Bölünmüş modda bekleyen parçaları bitirip yeni tam referansı hesaplamak geçiş karesindeki yükü artırabilir. |
 | Bellek | Önceki iş kuyruğa teslim edilmiş, NR sonucu güncel kareyle eşleşmiş, ağ ve tamponlar hazır olmalı. Yedek için iki GPU zaman çizelgesinde de tamamlanma gerekir. Bütçenin %90 eşiğine en az 64 MiB mesafe aranır. Gerekirse sadece emekli yedek bırakılır ve bütçe tekrar okunur. Hazırlık öncesi belirli bir uygunluk reddinde aynı kare normal yolda bir defa denenir. |
 | Otomatik seçim | Geçerli zaman örnekleri, son NR çıktısı ve kararlı kare aralıkları gerekir. Uygun olmayan ayarlar kendiliğinden değiştirilmez. Yük artışında koruma bırakılabilir. |
 

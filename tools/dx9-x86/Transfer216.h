@@ -60,7 +60,8 @@ struct Timing
     UINT width = 0, height = 0;
     bool host = false;
     unsigned samples = 0, invalid = 0, dropped = 0;
-    Metric read, lock, copy;
+    Metric read, lock, copy, beforeLock;
+    unsigned earlyReads = 0;
 
     // Once per new shared-memory stage. A new size or device starts a separate window.
     void Start(const wchar_t* folder, DWORD gameId, bool isHost, UINT w, UINT h)
@@ -97,14 +98,16 @@ struct Timing
         const auto us = [&](uint64_t ticks, unsigned count = 1) {
             return static_cast<unsigned long long>(double(ticks) * 1000000. / double(frequency) / count + .5);
         };
-        char fields[256] {};
+        char fields[320] {};
         if (host)
             std::snprintf(fields, sizeof(fields), "submit_us=%llu/%llu/%u", us(copy.sum, samples), us(copy.peak),
                           copy.over1ms);
         else
-            std::snprintf(fields, sizeof(fields), "read_us=%llu/%llu/%u lock_us=%llu/%llu/%u copy_us=%llu/%llu/%u",
+            std::snprintf(fields, sizeof(fields), "read_us=%llu/%llu/%u lock_us=%llu/%llu/%u copy_us=%llu/%llu/%u "
+                          "early=%u before_lock_us=%llu/%llu/%u",
                           us(read.sum, samples), us(read.peak), read.over1ms, us(lock.sum, samples), us(lock.peak),
-                          lock.over1ms, us(copy.sum, samples), us(copy.peak), copy.over1ms);
+                          lock.over1ms, us(copy.sum, samples), us(copy.peak), copy.over1ms, earlyReads,
+                          earlyReads ? us(beforeLock.sum, earlyReads) : 0ULL, us(beforeLock.peak), beforeLock.over1ms);
         SYSTEMTIME t {};
         GetLocalTime(&t);
         const int n = std::snprintf(packet.line, sizeof(packet.line),
@@ -128,24 +131,35 @@ struct Timing
         return false;
     }
 
-    void Record(Tick begin, Tick readDone, Tick locked, Tick end)
+    void Record(Tick begin, Tick readDone, Tick locked, Tick end, Tick lockStart, bool early)
     {
         if (!frequency)
             return;
-        if (begin <= 0 || readDone < begin || locked < readDone || end < locked)
+        if (begin <= 0 || readDone < begin || lockStart < readDone || locked < lockStart || end < locked)
         {
             ++invalid;
             return;
         }
         read.Add(readDone - begin, frequency);
-        lock.Add(locked - readDone, frequency);
+        if (early)
+        {
+            // Includes host ACK and the bridge checks between submission and LockRect.
+            ++earlyReads;
+            beforeLock.Add(lockStart - readDone, frequency);
+        }
+        lock.Add(locked - lockStart, frequency);
         copy.Add(end - locked, frequency);
         if (++samples == Batch)
         {
             dropped = Publish() ? 0 : dropped + 1;
             samples = invalid = 0;
-            read = lock = copy = {};
+            earlyReads = 0;
+            read = lock = copy = beforeLock = {};
         }
+    }
+    void Record(Tick begin, Tick readDone, Tick locked, Tick end)
+    {
+        Record(begin, readDone, locked, end, readDone, false);
     }
     void Submit(Tick begin, Tick end) { Record(begin, begin, begin, end); }
 };

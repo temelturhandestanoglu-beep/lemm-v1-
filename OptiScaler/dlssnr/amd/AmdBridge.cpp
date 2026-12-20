@@ -91,6 +91,7 @@ std::atomic<float> neuralMsNow { 0 };
 // backend was built for, named once (the overlay draws every frame).
 std::atomic<float> neuralMsLast { 0 };
 std::atomic<UINT64> neuralAt { 0 };
+std::atomic<UINT64> lastContinuity217 { 0 };
 std::mutex runtimeLabelMutex;
 std::string runtimeLabel;
 
@@ -903,7 +904,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                                      UINT(motion.Format),
                                                      UINT(mode),
                                                      !lowRes,
-                                                     reuse };
+                                                     reuse,
+                                                     policy.MochizukiRenoPassesMode.value_or_default() == 1 };
             const auto setup = DlssNr::Continuity::SetupScope::Take(params);
             const auto tick = DlssNr::Continuity::StampUs();
             continuity = b->continuity.BeginExtent(
@@ -1342,6 +1344,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     if (policy.MochizukiContinuity.value_or_default() && !afterUpscale)
         b->continuity.Finish(replacement && measured);
+    if (!afterUpscale && continuity.keep && replacement && b->continuity.Keeping())
+        lastContinuity217.store(GetTickCount64(), std::memory_order_relaxed);
     if (!replacement && (!f.colour || !f.width || !f.height))
         observeResult(Completion::Waiting, "missing-colour-or-extent");
     else
@@ -1410,6 +1414,12 @@ void TraceContextRelease(unsigned int handle, bool after)
                          " SR context release handle=" + std::to_string(handle));
 }
 float NeuralMs() { return neuralMsNow.load(); }
+bool ContinuityRecent()
+{
+    const auto stamp = lastContinuity217.load(std::memory_order_relaxed);
+    return stamp && GetTickCount64() - stamp < 1000;
+}
+
 float NeuralMsLast() { return GetTickCount64() - neuralAt.load() < 1000 ? neuralMsLast.load() : 0.f; }
 void ReportNeuralMs(float ms)
 {

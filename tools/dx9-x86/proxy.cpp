@@ -128,6 +128,13 @@ struct D3D9
         ComPtr<IDirect3DSurface9> surface, readback;
         ComPtr<IDirect3DQuery9> copyDone;
         transfer216::Timing transfer;
+        // Only valid inside one Bridged call. The host never sees these private D3D9 surfaces.
+        struct EarlyRead
+        {
+            int64_t begin = 0, submitted = 0;
+            bool attempted = false, ready = false;
+        } early;
+        bool overlap = false;
         enum class Route
         {
             Staged,
@@ -162,6 +169,8 @@ struct D3D9
         bool Make(IDirect3DDevice9* game, UINT w, UINT h, uint32_t backFormat, bool cpu)
         {
             route = Route::Staged;
+            early = {};
+            overlap = false;
             if (cpu ||
                 FAILED(game->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture,
                                            &shared)) ||
@@ -180,10 +189,23 @@ struct D3D9
                 if (!view)
                     return false;
                 transfer.Start(hostFolder.c_str(), GetCurrentProcessId(), false, w, h);
+                overlap = Setting(L"OverlapReadback", true);
                 if (backFormat == D3DFMT_A8R8G8B8 && Setting(L"DirectReadback", false))
                     route = Route::Probe;
             }
             return SUCCEEDED(texture->GetSurfaceLevel(0, &surface));
+        }
+
+        // Start only the current full frame's private copy. Present still collects the previous
+        // host reply before Capture can lock or write the mapping. No wait, flush or extra slot.
+        void BeginRead(IDirect3DDevice9* game, IDirect3DSurface9* back)
+        {
+            early.attempted = true;
+            if (FAILED(game->StretchRect(back, nullptr, surface.Get(), nullptr, D3DTEXF_NONE)))
+                return;
+            early.begin = transfer.Stamp();
+            early.ready = SUCCEEDED(game->GetRenderTargetData(surface.Get(), readback.Get()));
+            early.submitted = transfer.Stamp();
         }
 
         bool Wait9(IDirect3DDevice9* game)
@@ -206,6 +228,8 @@ struct D3D9
         // copied (a multisampled back buffer cannot be stretched), the whole back buffer is.
         bool Capture(IDirect3DDevice9* game, IDirect3DSurface9* back, const RECT* source, const RECT* dest, HWND window)
         {
+            if (early.attempted)
+                return early.ready && FinishRead(early.begin, early.submitted, true);
             // Opt-in for matching, single-sample back buffers on the shared-memory path only.
             // A stage is rebuilt on device, size, format or reset. Never defer a frame or its lock.
             if (!shared && route != Route::Staged)
@@ -266,7 +290,6 @@ struct D3D9
 
         bool Read9(IDirect3DDevice9* game, IDirect3DSurface9* image, bool* rejected = nullptr)
         {
-            D3DLOCKED_RECT from {};
             const auto begin = transfer.Stamp();
             const auto result = game->GetRenderTargetData(image, readback.Get());
             if (FAILED(result))
@@ -275,7 +298,13 @@ struct D3D9
                     *rejected = result == D3DERR_INVALIDCALL;
                 return false;
             }
-            const auto readDone = transfer.Stamp();
+            return FinishRead(begin, transfer.Stamp(), false);
+        }
+
+        bool FinishRead(int64_t begin, int64_t readDone, bool overlapped)
+        {
+            D3DLOCKED_RECT from {};
+            const auto lockStart = overlapped ? transfer.Stamp() : readDone;
             if (FAILED(readback->LockRect(&from, nullptr, D3DLOCK_READONLY)))
                 return false;
             const auto locked = transfer.Stamp();
@@ -283,7 +312,7 @@ struct D3D9
             CopyPackedRows(view, from.pBits, row, height, from.Pitch);
             const auto copied = transfer.Stamp();
             readback->UnlockRect();
-            transfer.Record(begin, readDone, locked, copied);
+            transfer.Record(begin, readDone, locked, copied, lockStart, overlapped);
             return true;
         }
     };
@@ -326,7 +355,20 @@ bool Bridged(IDirect3DDevice9* game, IDirect3DSwapChain9* chain, HWND target, co
         return false;
     }
     inPresent = true;
+    auto& stage = bridge.stage;
+    if (!source && !dest && bridge.built && bridge.pending && bridge.pipelined && bridge.device == game &&
+        !bridge.lost && !bridge.disabled && stage.overlap && !stage.shared && stage.route == D3D9::Stage::Route::Staged &&
+        bridge.surface && IsWindow(bridge.surface))
+    {
+        HWND focus = nullptr;
+        UINT width = 0, height = 0;
+        uint32_t format = 0;
+        if (D3D9::Window(game, focus) == bridge.window && D3D9::Describe(back.Get(), width, height, format) &&
+            width == stage.width && height == stage.height && format == stage.format && !D3D9::Lost(game))
+            stage.BeginRead(game, back.Get());
+    }
     const bool done = bridge.Present(game, back.Get(), source, dest);
+    stage.early = {}; // Includes rejected ACKs and every early exit before Capture.
     inPresent = false;
     if (!done)
         ++status.native;

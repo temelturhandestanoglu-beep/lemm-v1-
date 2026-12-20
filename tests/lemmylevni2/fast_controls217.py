@@ -1,0 +1,74 @@
+"""Compile the control mapping and exported info size negotiation, including old INI combinations."""
+import subprocess
+import tempfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[2]
+backend = root / "OptiScaler/dlssnr/backend"
+host = (backend / "MochizukiBackend.cpp").read_text()
+runtime = (backend / "mochizuki_runtime/MochizukiNrRuntime.cpp").read_text()
+snippet = host[host.index("#define MZR_F", host.index("void FillMochizukiControls(")):host.index("// The live mochizuki session")]
+info = runtime[runtime.index("static_assert(offsetof(MochizukiNrInfo, reserved0)"):runtime.index("// Never fails the session:")]
+assert "info.pass_path = s->infoPassPath;" in runtime
+assert "runtime->reno->pass_path()" in runtime
+code = r"""
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <initializer_list>
+#include "mochizuki_runtime/MochizukiNrControls.h"
+template<class T> struct Option { T v; T value_or_default() const { return v; } };
+struct Config {
+#define MZR_F(name, def, lo, hi, group, label, member, help) Option<float> name{def};
+#define MZR_U(name, def, lo, hi, group, label, member, help) Option<uint32_t> name{def};
+#define MZR_B(name, def, lo, hi, group, label, member, help) Option<bool> name{def};
+#include "MochizukiRenoKeys.inc"
+#undef MZR_F
+#undef MZR_U
+#undef MZR_B
+};
+""" + host[host.index("float MzSetting("):host.index("// What mochizuki takes with each frame")] + info + r"""
+void fill(const Config& cfg, MochizukiNrControls& c) {
+""" + snippet + r"""
+int main() {
+    for (size_t n=0; n<=4096; ++n) {
+        const auto written=InfoBytes(n);
+        assert(written<=n && written<=sizeof(MochizukiNrInfo));
+        assert((written >= 368)==(n >= 368));
+        if (n>=364 && n<368) assert(written==364);
+    }
+    for (unsigned method=0; method<5; ++method)
+    for (unsigned real : {1u, 2u, 4u, 30u})
+    for (unsigned slots=2; slots<=8; ++slots)
+    for (unsigned preset : {1u, 2u})
+    for (bool depth : {false, true})
+    for (unsigned reuse=0; reuse<4; ++reuse) {
+        Config cfg{};
+        cfg.MochizukiRenoPasses.v=real;
+        cfg.MochizukiRenoFastMethod.v=method;
+        cfg.MochizukiRenoFastInterleavedPasses.v=slots;
+        cfg.MochizukiRenoFastInterleavedPreset.v=preset;
+        cfg.MochizukiRenoFastInterleavedDepth.v=depth;
+        cfg.MochizukiFrameReuse.v=true;
+        cfg.MochizukiFrameReuseMode.v=reuse;
+        for (unsigned mode : {0u, 1u, 0u}) {
+            cfg.MochizukiRenoPassesMode.v=mode;
+            MochizukiNrControls c{};
+            fill(cfg,c);
+            assert(c.reno_passes_mode==mode && c.reno_passes==real);
+            assert(c.reno_frame_reuse==1 && c.reno_frame_reuse_mode==reuse);
+            assert(c.reno_fast_method==(mode ? 4u : method));
+            assert(c.reno_fast_interleaved_passes==(mode ? 2u : slots));
+            assert(c.reno_fast_interleaved_preset==(mode ? 2u : preset));
+            assert(c.reno_fast_interleaved_depth==(mode ? 1u : unsigned(depth)));
+        }
+    }
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp)/"fast_controls"
+    subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I', backend,
+                    '-x', 'c++', '-', '-o', exe], input=code, text=True, check=True)
+    subprocess.run([exe], check=True)
+print("PASS 2240 real/Fast/real round trips and 4097 info sizes")

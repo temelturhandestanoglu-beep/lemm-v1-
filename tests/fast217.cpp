@@ -1,0 +1,454 @@
+// Temporal regression fixture. Reuse the existing Vulkan setup, allocations and transitions.
+// The actual RenoDX stage invokes a deterministic nonlinear surrogate, never trained NR weights.
+#define main reno216_main
+#include "reno_gpu216_vk.cpp"
+#undef main
+#include <array>
+#include <fstream>
+
+namespace
+{
+constexpr unsigned W = 128, H = 72, Length = 12;
+constexpr const char* scenes[] = {"flat", "static", "object", "turn", "reveal", "cut"};
+constexpr unsigned N = std::size(scenes) * Length;
+using Image = std::vector<uint8_t>;
+using Clip = std::vector<Image>;
+
+// Descriptors and views for both invocations stay alive until the host readback completes.
+struct Surrogate
+{
+    Gpu& gpu;
+    VkDescriptorSetLayout layout {};
+    VkDescriptorPool pool {};
+    VkPipelineLayout pl {};
+    VkPipeline pipeline {};
+    std::vector<VkImageView> views;
+
+    Surrogate(Gpu& g, const char* path) : gpu(g)
+    {
+        const auto dev = gpu.device;
+        std::ifstream file(path, std::ios::binary | std::ios::ate);
+        const auto bytes = file.tellg();
+        require(bytes > 0 && (bytes % 4)==0, "Invalid surrogate shader");
+        std::vector<uint32_t> code(size_t(bytes)/4);
+        file.seekg(0);
+        require(bool(file.read(reinterpret_cast<char*>(code.data()), bytes)), "Short SPIR-V read");
+        VkShaderModuleCreateInfo sm { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
+        sm.codeSize = size_t(bytes);
+        sm.pCode = code.data();
+        VkShaderModule module {};
+        VK_OK(vkCreateShaderModule(dev, &sm, nullptr, &module));
+        VkDescriptorSetLayoutBinding bindings[2] {};
+        for (unsigned i=0; i<2; ++i)
+            bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+        VkDescriptorSetLayoutCreateInfo dl { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+        dl.bindingCount = 2;
+        dl.pBindings = bindings;
+        VK_OK(vkCreateDescriptorSetLayout(dev, &dl, nullptr, &layout));
+        VkDescriptorPoolSize size {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 4};
+        VkDescriptorPoolCreateInfo dp { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+        dp.poolSizeCount = 1;
+        dp.pPoolSizes = &size;
+        dp.maxSets = 2;
+        VK_OK(vkCreateDescriptorPool(dev, &dp, nullptr, &pool));
+        VkPipelineLayoutCreateInfo li { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+        li.setLayoutCount = 1;
+        li.pSetLayouts = &layout;
+        VK_OK(vkCreatePipelineLayout(dev, &li, nullptr, &pl));
+        VkComputePipelineCreateInfo pi { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
+        pi.layout = pl;
+        pi.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
+        pi.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+        pi.stage.module = module;
+        pi.stage.pName = "main";
+        VK_OK(vkCreateComputePipelines(dev,VK_NULL_HANDLE,1,&pi,nullptr,&pipeline));
+        vkDestroyShaderModule(dev,module,nullptr);
+    }
+
+    void record(const nr::ColourFrame& p, const nr::ColourFrame& n)
+    {
+        require(p.image != n.image && p.width==W && n.width==W && p.height==H && n.height==H &&
+                p.format==n.format && p.format==VK_FORMAT_R16G16B16A16_SFLOAT, "Unexpected network resources");
+        VkDescriptorSetAllocateInfo ai {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+        ai.descriptorPool = pool;
+        ai.descriptorSetCount = 1;
+        ai.pSetLayouts = &layout;
+        VkDescriptorSet set {};
+        VK_OK(vkAllocateDescriptorSets(gpu.device,&ai,&set));
+        VkDescriptorImageInfo images[2] {};
+        VkWriteDescriptorSet writes[2] {};
+        for (unsigned i=0; i<2; ++i)
+        {
+            VkImageViewCreateInfo vi {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+            vi.image = i ? n.image : p.image;
+            vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+            vi.format = p.format;
+            vi.subresourceRange = range;
+            VK_OK(vkCreateImageView(gpu.device,&vi,nullptr,&images[i].imageView));
+            views.push_back(images[i].imageView);
+            images[i].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+            writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[i].dstSet = set;
+            writes[i].dstBinding = i;
+            writes[i].descriptorCount = 1;
+            writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+            writes[i].pImageInfo = &images[i];
+        }
+        vkUpdateDescriptorSets(gpu.device,2,writes,0,nullptr);
+        const auto cmd = gpu.cmd;
+        const auto sync = [&] {
+            VkMemoryBarrier b {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+            b.srcAccessMask = b.dstAccessMask = rw;
+            vkCmdPipelineBarrier(cmd,all,all,0,1,&b,0,nullptr,0,nullptr);
+        };
+        sync();
+        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline);
+        vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pl,0,1,&set,0,nullptr);
+        vkCmdDispatch(cmd,(W+7)/8,(H+7)/8,1);
+        sync();
+    }
+
+    void clear()
+    {
+        for (auto view : views) vkDestroyImageView(gpu.device,view,nullptr);
+        views.clear();
+    }
+    ~Surrogate()
+    {
+        clear();
+        vkDestroyPipeline(gpu.device,pipeline,nullptr);
+        vkDestroyPipelineLayout(gpu.device,pl,nullptr);
+        vkDestroyDescriptorPool(gpu.device,pool,nullptr);
+        vkDestroyDescriptorSetLayout(gpu.device,layout,nullptr);
+    }
+};
+
+struct Mode
+{
+    const char* name;
+    int method; // -2/-1: real legacy stack with two / one surrogate calls.
+    unsigned preset = 2;
+    bool vectors = true;
+    bool intermittent = false;
+    bool resetEveryFrame = false;
+    bool depth = true;
+
+    bool hasMotion(unsigned i) const
+    {
+        const auto t = i % Length;
+        // One, then two, then three absent frames. Exercise fresh history with retained images.
+        return vectors && !(intermittent && (t == 2 || t == 5 || t == 6 || (t >= 8 && t <= 10)));
+    }
+};
+
+int left(int scene, int t) { return scene==2 ? 10+5*t : 7+8*t; }
+bool object(int scene,int t,int x,int y)
+{
+    return (scene==2 || scene==4) && y>=10 && y<62 && x>=left(scene,t) && x<left(scene,t)+28;
+}
+bool resetFrame(unsigned i)
+{
+    return i%Length==0 || (i/Length==5 && i%Length==Length/2);
+}
+
+void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i)
+{
+    const int s = i/Length, t = i%Length;
+    const auto turn = [s](int k) {return s==3 ? 7*std::min(k,12-k) : 0;};
+    for(int y=0;y<int(H);++y)
+        for(int x=0;x<int(W);++x)
+        {
+            const bool fg = object(s,t,x,y);
+            const int u = fg ? x-left(s,t) : x+turn(t);
+            const bool check = ((u/7 + y/6)&1)!=0;
+            std::array<uint8_t,4> rgb {uint8_t(25+(u*3+y)%152),uint8_t(check?68:155),uint8_t(51+(u+y*2)%174),255};
+            if (s==0) rgb = {92,120,175,255};
+            if (fg) rgb = {uint8_t(check?233:196),uint8_t(41+(s==2 ? 6*t : 0)),52,255};
+            if (s==5 && t>=int(Length/2)) rgb = {uint8_t(238-rgb[1]),190,uint8_t(check?26:65),255};
+            const int back = resetFrame(i) ? 0 : fg ? left(s,t-1)-left(s,t) : turn(t)-turn(t-1);
+            const _Float16 v[2] {static_cast<_Float16>(back),0};
+            const float z = fg ? .18f : .82f;
+            std::memcpy(colour.mapped+y*colour.pitch+x*4,rgb.data(),4);
+            std::memcpy(motion.mapped+y*motion.pitch+x*4,v,4);
+            std::memcpy(depth.mapped+y*depth.pitch+x*4,&z,4);
+        }
+}
+
+nr::ColourFrame upload(Frame& f)
+{
+    const auto cmd=f.gpu.cmd;
+    VkBufferImageCopy c {};
+    c.bufferRowLength=f.pitch/4;
+    c.bufferImageHeight=H;
+    c.imageExtent={W,H,1};
+    c.imageSubresource=layer;
+    transition(cmd,f.image,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,all,0,transfer,
+               VK_ACCESS_TRANSFER_WRITE_BIT);
+    vkCmdCopyBufferToImage(cmd,f.staging,f.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&c);
+    transition(cmd,f.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,transfer,
+               VK_ACCESS_TRANSFER_WRITE_BIT,all,rw);
+    nr::ColourFrame out {};
+    out.image=f.image;
+    out.format=f.format;
+    out.width=W;
+    out.height=H;
+    out.usage=bridgeUsage;
+    return out;
+}
+
+Clip run(Gpu& gpu, Surrogate& net, const char* shaders, Mode mode, bool warm=false)
+{
+    StageConfig cfg {};
+    cfg.shaders=shaders;
+    cfg.width=cfg.nr_width=W;
+    cfg.height=cfg.nr_height=H;
+    Frame colour {gpu}, motion {gpu}, depth {gpu};
+    auto init = [&](Frame& f, VkFormat format) {
+        cfg.frame_format = format;
+        f.create(cfg,format);
+    };
+    init(motion,VK_FORMAT_R16G16_SFLOAT);
+    init(depth,VK_FORMAT_R32_SFLOAT);
+    init(colour,VK_FORMAT_R8G8B8A8_UNORM);
+    auto& s=cfg.settings;
+    s.passes_mode=mode.method>=0;
+    s.passes=mode.method==-1 ? 1 : 2;
+    s.fast_method=std::max(mode.method,0);
+    s.fast_interleaved_passes=2;
+    s.fast_interleaved_preset=mode.preset;
+    s.fast_edit_strength=2.f;
+    for (float& target : s.fast_passes) target=2.f;
+    Stage stage(gpu,cfg);
+    if (warm)
+    {
+        const std::atomic<bool> cancel {false};
+        require(stage.prepare_fast(cancel,true),"Fast pipeline warmup failed");
+    }
+    Clip clip;
+    unsigned total=0;
+    for(unsigned i=0;i<N;++i)
+    {
+        draw(colour,motion,depth,i);
+        const auto cmd=gpu.cmd;
+        VK_OK(vkResetCommandBuffer(cmd,0));
+        VK_OK(vkResetDescriptorPool(gpu.device,net.pool,0));
+        VkCommandBufferBeginInfo bi {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        bi.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        VK_OK(vkBeginCommandBuffer(cmd,&bi));
+        StageFrame f {};
+        f.reset=resetFrame(i) || mode.resetEveryFrame;
+        f.after_upscale=false;
+        f.output=f.colour=upload(colour);
+        if (mode.depth) f.depth=upload(depth);
+        const bool valid=mode.hasMotion(i);
+        f.fast_motion_available=valid;
+        // Some callers provide a bound texture even when its contents are not valid guides.
+        if (valid || (mode.intermittent && (i & 1))) f.motion=upload(motion);
+        f.motion_scale_x=1.f/W;
+        f.motion_scale_y=1.f/H;
+        const bool il=mode.method==0 && valid;
+        const bool restart=il && (f.reset || !i || !mode.hasMotion(i-1));
+        unsigned calls=0;
+        const unsigned actual=stage.record(cmd,f,[&](uint32_t pass, const auto& p,const auto& n,bool reset) {
+            if (mode.method<0 || restart) require(pass==calls, "Unexpected pass order");
+            if (il) require(reset==restart, "Unexpected Interleaved reset");
+            require(pass<2,"Unexpected slot");
+            ++calls;
+            net.record(p,n);
+        });
+        const auto facts=stage.facts();
+        const bool fb=mode.method==2 || mode.method==3;
+        const bool spatial=mode.method==0 && mode.preset==2 && !valid;
+        require(actual==calls && calls==((mode.method==-2 || restart)?2u:1u),"Unexpected network count");
+        require(facts.interleaved==il && bool(facts.il_missing)==(mode.method==0 && !valid) &&
+                facts.fast_fallback==((fb && !valid) || spatial), "Wrong Fast branch");
+        require(stage.pass_path()==(il ? 2u : spatial ? 3u : 1u),"Wrong menu pass path");
+        if (mode.method>=0 && (valid || spatial || mode.method==1 || mode.method==4))
+            require(facts.fast_passes==2.f,"Unexpected strength");
+        total+=calls;
+        transition(cmd,colour.image,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,all,
+                   VK_ACCESS_MEMORY_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
+        VkBufferImageCopy c {};
+        c.bufferOffset=colour.plane;
+        c.bufferRowLength=colour.pitch/4;
+        c.bufferImageHeight=H;
+        c.imageExtent={W,H,1};
+        c.imageSubresource=layer;
+        vkCmdCopyImageToBuffer(cmd,colour.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,colour.staging,1,&c);
+        VkMemoryBarrier visible {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+        visible.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+        visible.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(cmd,transfer,VK_PIPELINE_STAGE_HOST_BIT,0,1,&visible,0,nullptr,0,nullptr);
+        VK_OK(vkEndCommandBuffer(cmd));
+        VkSubmitInfo si {VK_STRUCTURE_TYPE_SUBMIT_INFO};
+        si.commandBufferCount=1;
+        si.pCommandBuffers=&cmd;
+        VK_OK(vkQueueSubmit(gpu.queue,1,&si,VK_NULL_HANDLE));
+        VK_OK(vkQueueWaitIdle(gpu.queue)); // Fixture-only synchronization for readback.
+        net.clear();
+        Image rgb;
+        rgb.reserve(W*H*3);
+        for (unsigned y=0;y<H;++y)
+            for (unsigned x=0;x<W;++x)
+            {
+                const auto* p=colour.mapped+colour.plane+y*colour.pitch+x*4;
+                require(p[3]==255,"Alpha changed");
+                rgb.insert(rgb.end(),p,p+3);
+            }
+        clip.push_back(std::move(rgb));
+    }
+    std::printf("RUN method=%s frames=%u network_calls=%u\n",mode.name,N,total);
+    return clip;
+}
+
+struct Metric
+{
+    uint64_t sum=0, count=0, diff=0, pairs=0;
+    void add(int err, int prev, bool temporal)
+    {
+        sum+=std::abs(err);
+        ++count;
+        if (temporal)
+        {
+            diff+=std::abs(err-prev);
+            ++pairs;
+        }
+    }
+    void print(const char* mode,const char* scene) const
+    {
+        require(count && pairs,"Empty comparison");
+        std::printf("METRIC method=%s scene=%s rgb_mae=%.6f delta_mae=%.6f samples=%llu temporal=%llu\n",
+                    mode,scene,double(sum)/count,double(diff)/pairs,
+                    static_cast<unsigned long long>(count),static_cast<unsigned long long>(pairs));
+    }
+};
+
+using Scores = std::array<Metric,std::size(scenes)+2>;
+Scores report(const Clip& ref,const Clip& clip, const char* mode)
+{
+    Scores result {};
+    Metric allPixels, revealed;
+    for(unsigned s=0;s<std::size(scenes);++s)
+    {
+        Metric part;
+        for(unsigned t=0;t<Length;++t)
+        {
+            const unsigned i=s*Length+t;
+            for(size_t k=0;k<ref[i].size();++k)
+            {
+                const bool history=!resetFrame(i);
+                const int err=int(clip[i][k])-ref[i][k];
+                const int prev=history ? int(clip[i-1][k])-ref[i-1][k] : 0;
+                part.add(err,prev,history);
+                allPixels.add(err,prev,history);
+                const int x=int(k/3%W), y=int(k/3/W);
+                if (s==4 && t && object(s,t-1,x,y) && !object(s,t,x,y))
+                    revealed.add(err,prev,true);
+            }
+        }
+        part.print(mode,scenes[s]);
+        result[s]=part;
+    }
+    revealed.print(mode,"revealed-pixels");
+    allPixels.print(mode,"all");
+    result[std::size(scenes)]=revealed;
+    result.back()=allPixels;
+    return result;
+}
+} // namespace
+
+int main(int argc,char** argv)
+try
+{
+    require(argc==3 || argc==4,"Usage: fast217 surrogate.spv current-spv [prior-spv]");
+    option("NR_RENODX_ROBUST","1");
+    option("NR_RDX_CD","0");
+    option("NR_RENODX_PROF","0");
+    option("NR_RDX_SDR_INPLACE","1");
+    Gpu gpu;
+    gpu.open(false);
+    Surrogate net(gpu,argv[1]);
+    const auto ref=run(gpu,net,argv[2],{"legacy-2",-2});
+    const auto one=run(gpu,net,argv[2],{"legacy-1",-1});
+    require(one!=ref,"Ineffective second legacy pass");
+    const auto single=report(ref,one,"legacy-1");
+    const auto fresh=run(gpu,net,argv[2],{"preset-2-reset",0,2,true,false,true});
+    const auto resetScore=report(ref,fresh,"preset-2-reset");
+    // The stack's intermediate UNORM encode/decode can round differently from a fresh
+    // Interleaved pair. Bound its mean error rather than requiring bit-exact Legacy.
+    require(resetScore.back().sum<=resetScore.back().count,"Fresh pair differs by over one RGB level on average");
+    Scores candidate {};
+    constexpr Mode methods[]={{"preset-1",0,1},{"extrapolation",1},{"feedback",2},{"hybrid",3},
+                              {"edit",4},{"preset-2",0,2}};
+    for (auto m : methods)
+    {
+        const auto out=run(gpu,net,argv[2],m);
+        const auto score=report(ref,out,m.name);
+        const bool pair=m.method==0 && m.preset==2;
+        if (pair)
+        {
+            candidate=score;
+            for (unsigned i=0;i<N;++i)
+                if (resetFrame(i)) require(out[i]==fresh[i],"Old image survived reset or cut");
+            require(candidate.back().sum<single.back().sum && candidate.back().diff<single.back().diff,
+                    "Two-slot estimate regressed to single-pass error");
+        }
+        m.vectors=false;
+        const std::string label=std::string(m.name)+"-no-vectors";
+        m.name=label.c_str();
+        const auto fallback=run(gpu,net,argv[2],m);
+        if (pair)
+        {
+            const auto spatial=report(ref,fallback,m.name);
+            require(spatial.back().sum<single.back().sum && spatial.back().diff<single.back().diff,
+                    "Spatial fallback regressed to single-pass error");
+            const Mode intermittent {"preset-2-intermittent",0,2,true,true};
+            const auto mixed=run(gpu,net,argv[2],intermittent);
+            for (unsigned i=0;i<N;++i)
+                if (!intermittent.hasMotion(i))
+                    require(mixed[i]==fallback[i],"Missing motion retained a temporal contribution");
+                else if (resetFrame(i) || !intermittent.hasMotion(i-1))
+                    require(mixed[i]==fresh[i],"Stale history after vector recovery");
+            report(ref,mixed,intermittent.name);
+            require(out==run(gpu,net,argv[2],{"preset-2-warm",0,2},true),"Warm output mismatch");
+            require(fallback==run(gpu,net,argv[2],m,true),"Warm fallback mismatch");
+            require(mixed==run(gpu,net,argv[2],intermittent,true),"Warm recovery mismatch");
+            require(fresh==run(gpu,net,argv[2],{"preset-2-reset-warm",0,2,true,false,true},true),
+                    "Warm reset mismatch");
+            std::printf("PASS cold vs warm, %u matching pixels across four clips\n",unsigned(4*N*W*H));
+        }
+        else if (m.method==1 || m.method==4) require(fallback==out,label+" unexpectedly used motion");
+        else require(fallback==one, label+" differs from single pass");
+    }
+    Mode noDepth {"preset-2-no-depth",0};
+    noDepth.depth=false;
+    const auto unguided=run(gpu,net,argv[2],noDepth);
+    const auto noDepthScore=report(ref,unguided,noDepth.name);
+    for (unsigned i=0;i<N;++i)
+        if (resetFrame(i)) require(fresh[i]==unguided[i],"Reset output changed without depth");
+    require(noDepthScore.back().sum<single.back().sum && noDepthScore.back().diff<single.back().diff,
+            "No-depth estimate regressed to single-pass error");
+    if (argc==4)
+    {
+        const auto prior=run(gpu,net,argv[3],{"preset-2-prior",0,2});
+        for (unsigned i=0;i<N;++i)
+            if (resetFrame(i)) require(fresh[i]==prior[i],"Reset output changed versus prior shader");
+        const auto baseline=report(ref,prior,"preset-2-prior");
+        noDepth.name="preset-2-prior-no-depth";
+        const auto oldNoDepth=report(ref,run(gpu,net,argv[3],noDepth),noDepth.name);
+        auto guard = [](const Scores& next,const Scores& previous,const std::string& label) {
+            for (size_t i=0;i<previous.size();++i)
+                require(next[i].sum<=previous[i].sum && next[i].diff<=previous[i].diff,
+                        label+" RGB or temporal regression against prior shader in metric "+std::to_string(i));
+        };
+        guard(candidate,baseline,"Depth");
+        guard(noDepthScore,oldNoDepth,"No depth");
+    }
+    std::puts("PASS real RenoDX Vulkan, nonlinear synthetic network, temporal scenarios and fallback");
+    return 0;
+}
+catch (const std::exception& ex)
+{
+    std::fprintf(stderr,"FAIL Fast temporal test: %s\n",ex.what());
+    return 1;
+}

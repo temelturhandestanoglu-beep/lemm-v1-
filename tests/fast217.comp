@@ -1,0 +1,23 @@
+#version 450
+// Deterministic surrogate, identical on every invocation. No branch on method or pass.
+// A local nonlinear tone and colour edit, with a bounded response to nearby edges.
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0,binding=0,rgba16f) uniform readonly image2D src;
+layout(set=0,binding=1,rgba16f) uniform writeonly image2D dst;
+
+vec3 tap(ivec2 p) { return imageLoad(src,clamp(p,ivec2(0),imageSize(src)-1)).rgb; }
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p,imageSize(src)))) return;
+    vec4 x = imageLoad(src,p);
+    vec3 base = clamp(x.rgb,0.,1.);
+    vec3 mean = (tap(p+ivec2(1,0))+tap(p-ivec2(1,0))+tap(p+ivec2(0,1))+tap(p-ivec2(0,1))) * .25;
+    vec3 edge = clamp(base - mean, -.14, .14);
+#ifdef ALTERNATE_EDIT
+    // Different hue response and a smoothing kernel instead of sharpening.
+    vec3 edit = base * (1. - base) * (vec3(-.31,.29,.17) + .58 * (base.brg - .48)) - .19 * edge;
+#else
+    vec3 edit = base * (1. - base) * (vec3(.22,.12,-.16) + .42 * (base.gbr - .5)) + .24 * edge;
+#endif
+    imageStore(dst,p,vec4(clamp(base + edit,0.,1.),x.a));
+}

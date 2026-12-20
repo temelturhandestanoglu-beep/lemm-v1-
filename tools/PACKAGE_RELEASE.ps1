@@ -420,7 +420,8 @@ if (Test-Path $rtgiSrc) {
 
 # Package the matching local adapter and shaders. The upstream ASI and its hosts use a different ABI.
 $mz = Join-Path $root 'exports/mochizuki-runtime'
-$mzFiles = @('MochizukiNrRuntime.dll', 'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv')
+$mzFiles = @('MochizukiNrRuntime.dll', 'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv',
+             'dlssnr-amd/shaders/renodx/renodx_il.spv', 'dlssnr-amd/shaders/renodx/renodx_il_ga.spv')
 foreach ($rel in $mzFiles) {
     if (!(Test-Path -LiteralPath (Join-Path $mz $rel) -PathType Leaf)) { throw "Missing Mochizuki component: $rel" }
 }
@@ -428,6 +429,11 @@ $reuse = @(Get-ChildItem (Join-Path $mz 'dlssnr-amd/shaders/frame-reuse') -Filte
 if ($reuse.Count -ne 32) { throw "Expected 32 Frame Reuse shaders, got $($reuse.Count)" }
 Copy-Item -LiteralPath (Join-Path $mz 'MochizukiNrRuntime.dll') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $mz 'dlssnr-amd') -Destination $stage -Recurse
+if ($Version -eq '2.1.17-lemmylevni') {
+    $compiler = Join-Path $root 'third_party/mochizuki/toolchain/glslang/bin/glslang.exe'
+    python -I -B (Join-Path $PSScriptRoot 'renodx217.py') $stage $compiler
+    if ($LASTEXITCODE -ne 0) { throw '2.1.17 RenoDX shader verification failed' }
+}
 Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/LICENSE') -Destination (Join-Path $stage 'Licenses/Mochizuki-LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/LICENSE-rdna3') -Destination (Join-Path $stage 'Licenses/Mochizuki-RDNA3-LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/windows/shaders/renodx/LICENSE') -Destination (Join-Path $stage 'Licenses/Mochizuki-RenoDX-LICENSE.txt')

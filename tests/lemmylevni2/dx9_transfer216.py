@@ -76,6 +76,8 @@ struct Source {
     void UnlockRect() { ticks += 99999; }
     void UpdateSubresource(Source*, UINT, void*, const void*, UINT, UINT) { ticks += 12340; }
 };
+using IDirect3DDevice9 = Source;
+using IDirect3DSurface9 = Source;
 struct Stage {
     transfer216::Timing transfer;
     Source surface, readback, back;
@@ -83,12 +85,9 @@ struct Stage {
     unsigned width = 4, height = 2;
     struct { unsigned pitch = 16; } build;
     bool Capture() {
-        auto game = &readback;
-        auto image = surface.Get();
-        bool* rejected = nullptr;
-        @REGION9@
-        return true;
+        return Read9(&readback,surface.Get());
     }
+    @REGION9@
     void Upload() {
         auto context = &back;
         @REGION11@
@@ -133,6 +132,17 @@ int main() {
     reset(); assert(s.Capture() && !queued && t.samples == 1);
     for (unsigned i = 1; i < 600; ++i) assert(s.Capture());
     FlushWorker(); assert(!refs);
+    assert(report.find("early=0 before_lock_us=0/0/0") != std::string::npos);
+    t.Record(11,12,15,18,11,true); t.Record(11,12,15,18,16,true);
+    assert(!t.samples && t.invalid==2 && !t.earlyReads);
+    for (unsigned i=0; i<600; ++i) {
+        if (i%2==0) assert(s.Capture());
+        else assert(s.FinishRead(ticks-50000,ticks-30000,true));
+    }
+    FlushWorker();
+    assert(report.find("read_us=2000/2000/600 lock_us=50/50/0 copy_us=300/300/0") != std::string::npos);
+    assert(report.find("early=300 before_lock_us=3000/3000/300") != std::string::npos);
+    assert(!t.earlyReads && !t.beforeLock.sum && !t.beforeLock.peak && !t.beforeLock.over1ms);
     std::puts("PASS DX9 transfer: actual read/lock/copy and host submit regions, invalid clocks, failure, "
               "disabled, dropped, reset and delayed callback");
 }
@@ -182,9 +192,9 @@ def run():
     host = (ROOT / 'host.cpp').read_text()
     assert 'if (dx9Game && body.build.transport == Transport::SharedMemory)' in host
     assert 'if (shared)\n                return Wait9(game);' in proxy
-    a = proxy.index('D3DLOCKED_RECT from {};')
+    a = proxy.index('        bool Read9(')
     b = host.index('const auto begin = transfer.Stamp();')
-    dx9 = proxy[a:proxy.index('return true;', a)]
+    dx9 = proxy[a:proxy.index('\n    };', a)]
     dx11 = host[b:host.index('\n            }', b)]
     # The transfer itself is unchanged. Add deterministic time for the real packed copy only in the test.
     dx9 = dx9.replace('from.Pitch);', 'from.Pitch); ticks += 3000;')

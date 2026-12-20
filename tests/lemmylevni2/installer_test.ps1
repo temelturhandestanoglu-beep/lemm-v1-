@@ -15,6 +15,9 @@ function RunInstaller([string[]]$arguments) {
 }
 function CheckNrCopies([string]$base, [string]$arch) {
     $nr = Join-Path $base 'dlssnr-amd'
+    foreach ($shader in $fastShaders) {
+        Check ((Hash (Join-Path $nr $shader)) -eq (Hash (Join-Path $packageNr $shader))) "$arch verified $shader"
+    }
     $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
     Check ($total -eq 2088) "$arch NR tree contains 2088 files (found $total)"
     $seen = @{}
@@ -54,6 +57,7 @@ $rc = RunInstaller @('-OyunKlasoru', $root, '-Islem', 'Kaldir', '-Sessiz')
 Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
 $copyList = Join-Path $Package 'kurulum\nr-copies.txt'
 $packageNr = Join-Path $Package 'dlssnr-amd'
+$fastShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv')
 $listBytes = [IO.File]::ReadAllBytes($copyList)
 $listHash = Hash $copyList
 foreach ($fault in @('missing', 'modified')) {
@@ -373,6 +377,11 @@ if ($PreviousZip) {
         Copy-Item -LiteralPath $stub -Destination $gameExe
         & (Join-Path $previous 'KUR.bat') @opts | Out-Host
         Check ($LASTEXITCODE -eq 0 -and (Hash $core) -eq $oldCoreHash) "$arch previous release installed"
+        foreach ($shader in $fastShaders) {
+            $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
+            Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
+            Check ((Hash (Join-Path $packageNr $shader)) -ne $prior) "$arch update changes $shader"
+        }
         $settings = Join-Path $live 'OptiScaler.ini'
         Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'false') "$arch 2.1.16 continuity default"
         $settingsHash = Hash $settings

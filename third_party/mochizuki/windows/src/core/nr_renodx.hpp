@@ -15,6 +15,7 @@
 #include "nr_fast_passes.hpp"
 #include "nr_runtime.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -235,6 +236,8 @@ public:
 
     // The settings for the next frame (read once per frame).
     void set(const Settings&);
+    // Builder only, before publication. Compiles programs but creates no frame images or commands.
+    bool prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested = true) noexcept;
     // 0 SDR (legacy codec), 1 linear HDR, 2 PQ: what this frame format and flag resolve to.
     uint8_t hdr_mode() const;
 
@@ -285,6 +288,8 @@ public:
         float divisor = 0.f;
     };
     Facts facts() const;
+    // Recording thread only. Last path without touching the HDR probe: normal, temporal or spatial.
+    uint32_t pass_path() const noexcept;
 
 private:
     struct Impl;

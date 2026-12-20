@@ -209,6 +209,29 @@ int main(){
         in.motionWidth=0;in.motionHeight=0;
         assert(off.record(in) && !off.info.reset);
     }
+    for (bool enabled:{false,true}) {
+        Backend pair(2);
+        auto& a=pair.api->controlsSent;
+        a.reno_frame_reuse=enabled;
+        a.reno_passes_mode=1;
+        a.reno_fast_method=4;
+        a.reno_fast_interleaved_passes=2;
+        a.reno_fast_interleaved_preset=2;
+        auto picture=input();
+        auto verify=[&](bool fresh){
+            assert(pair.record(picture) && pair.attempts==1);
+            assert(bool(pair.info.reset)==fresh);
+        };
+        verify(true);verify(false);
+        picture.motionHeight=1440;verify(true);verify(false);
+        picture.height=1080;picture.continuityCrop=true;verify(true);verify(false);
+        picture.reset=true;verify(true);picture.reset=false;verify(false);
+        picture.frameReuseEligible=false;verify(true);
+        picture.frameReuseEligible=true;verify(true);verify(false);
+        picture.continuityCrop=false;picture.height=1440;verify(true);verify(false);
+        a.reno_passes_mode=0;verify(true);verify(false);
+        a.reno_passes_mode=1;verify(true);verify(false);
+    }
     Backend b;
     auto f=input();
     assert(b.record(f) && b.info.reset);
@@ -243,13 +266,14 @@ int main(){
         return a.keep;
     };
     for(UINT n=1;n<=33;++n) assert(!begin(n,1440));
-    assert(begin(34,1080));
+    assert(begin(34,1080) && b.continuity.Keeping());
     b.hasHandle=false;b.failures=1;
     assert(b.record(f) && b.attempts==2 && b.info.reset);
     assert(b.firstAttempt.frame_id==b.info.frame_id && b.firstAttempt.command_list==b.info.command_list);
     assert((b.firstAttempt.flags ^ b.info.flags)==MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY);
     assert(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID);
     b.continuity.Finish(true); // successful ordinary result cannot keep retrying a rejected crop
+    assert(!b.continuity.Keeping());
     assert(!begin(35,1080));
     f.continuityCrop=false;
     assert(b.record(f) && !b.info.reset);

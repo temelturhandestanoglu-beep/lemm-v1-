@@ -82,6 +82,26 @@ void Run(IDirect3D9* api, HWND window, UINT width, UINT height, double us)
         }
         CHECK_API(upload->UnlockRect());
     };
+    // Real, ordinary D3D9 surfaces. Only the proxy's private surfaces may change before
+    // the previous host reply. The CPU bridge fixture separately exercises actual ACK ordering.
+    Require(staged.overlap, "default overlap on the shared-memory stage");
+    constexpr unsigned EarlyFrames = 8;
+    const size_t bytes = pixels.size() * sizeof(uint32_t);
+    std::memset(staged.view, 0, bytes);
+    for (unsigned frame = 1; frame <= EarlyFrames; ++frame)
+    {
+        const auto previous = pixels;
+        fill(frame);
+        CHECK_API(game->UpdateSurface(upload.Get(), nullptr, back.Get(), nullptr));
+        staged.BeginRead(game.Get(), back.Get());
+        Require(staged.early.attempted && staged.early.ready, "private readback");
+        Require(!std::memcmp(staged.view, previous.data(), bytes), "mapping overwritten before ACK");
+        Require(staged.Capture(game.Get(), back.Get(), nullptr, nullptr, window), "finish private readback");
+        staged.early = {};
+        Require(!std::memcmp(staged.view, pixels.data(), bytes), "stale staged frame");
+    }
+    std::printf("PASS DX9 overlap %ux%u: %u current frames and previous mapping verified\n", width, height, EarlyFrames);
+
     Times base {}, candidate {}, paired {};
     for (unsigned frame = 0; frame < Warm + Samples; ++frame)
     {

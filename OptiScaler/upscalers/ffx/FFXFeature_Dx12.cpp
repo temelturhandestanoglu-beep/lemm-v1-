@@ -6,6 +6,7 @@
 #include "FFXFeature_Dx12.h"
 #include <misc/DeferredRelease.h>
 #include <fsr4/FSR4Models.h>
+#include <fsr4/FSR4Presets.h>
 #include <fsr4/AutoProvider.h>
 #include <misc/IdentifyGpu.h>
 #include "MathUtils.h"
@@ -644,21 +645,24 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
             auto ret = FfxApiProxy::D3D12_CreateContext(&_context, &_contextDesc.header, NULL);
 
             // Only an automatic choice may fall back. Never reuse a partially created context.
-            if (ret != FFX_API_RETURN_OK && !_context && !manual && selected != 0 && override.versionId == driver)
+            if (ret != FFX_API_RETURN_OK)
             {
-                LOG_WARN("Automatic FSR driver context failed ({}), trying SDK {}",
-                         FfxApiProxy::ReturnCodeToString(ret), versions.names[0]);
-                choice.set_volatile_value(0);
-                override.versionId = versions.ids[0];
-                parse_version(versions.names[0]);
-                if (Version().major < 4)
+                if (auto sdk = FsrProvider::SdkRetry(versions.ids, driver, selected, manual, _context != nullptr))
                 {
-                    _contextDesc.flags = originalFlags;
-                    _customAutoExposure = false;
+                    LOG_WARN("Automatic FSR driver context failed ({}), trying SDK {}",
+                             FfxApiProxy::ReturnCodeToString(ret), versions.names[*sdk]);
+                    choice.set_volatile_value(*sdk);
+                    override.versionId = versions.ids[*sdk];
+                    parse_version(versions.names[*sdk]);
+                    if (Version().major < 4)
+                    {
+                        _contextDesc.flags = originalFlags;
+                        _customAutoExposure = false;
+                    }
+                    _upscalerModule = FfxApiProxy::UpscalerModule(override.versionId);
+                    State::Instance().currentFsr4Preset.reset();
+                    ret = FfxApiProxy::D3D12_CreateContext(&_context, &_contextDesc.header, NULL);
                 }
-                _upscalerModule = FfxApiProxy::UpscalerModule(override.versionId);
-                State::Instance().currentFsr4Preset.reset();
-                ret = FfxApiProxy::D3D12_CreateContext(&_context, &_contextDesc.header, NULL);
             }
             if (ret != FFX_API_RETURN_OK)
             {
@@ -667,6 +671,19 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
             }
         }
 
+        // Check the provider that actually created the context. A failed probe on an unused SDK
+        // says nothing about the driver. A supported override does not confirm an active preset.
+        if (Version().major == 4)
+        {
+            const auto route = override.versionId == driver ? "driver" : "SDK";
+            if (FSR4Presets::IsModuleHooked(_upscalerModule))
+                LOG_INFO("FSR 4 {} preset override available, awaiting model selection", route);
+            else if (cfg.Fsr4Preset.has_value())
+                LOG_WARN("FSR 4 {} cannot override preset {}, using provider default for this context", route,
+                         cfg.Fsr4Preset.value());
+            else
+                LOG_INFO("FSR 4 {} uses provider default preset (override unavailable)", route);
+        }
         _name = "FSR";
     }
 

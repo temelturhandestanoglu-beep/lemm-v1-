@@ -94,12 +94,71 @@ READBACK_216 = {
 APPROVED.update({name: spec[0] for name, spec in READBACK_216.items()})
 
 
+# Reconstruct each 4b70075 blob, including the old telemetry tap, before the historical checks.
+EDITS_217 = {
+    "tools/dx9-x86/proxy.cpp": (
+        "c5e8b8eb89d277673a8c4465180bc96d535e6127", "702414f0130cadd214ccca8f2ebb4ec1379d7779",
+        [(130, 130, 130, 137),
+         (164, 164, 171, 173),
+         (182, 182, 191, 192),
+         (186, 186, 196, 208),
+         (208, 208, 230, 232),
+         (268, 269, 292, 292),
+         (277, 278, 300, 307),
+         (285, 286, 314, 315),
+         (328, 328, 357, 369),
+         (329, 329, 370, 371)]),
+    "tools/dx9-x86/Transfer216.h": (
+        "4a7e00318a95aedf8ac95c4a778983e203f90439", "70d5a10d32d747c0513dace75ad9f7be0dfb9e27",
+        [(62, 63, 62, 64),
+         (99, 100, 100, 101),
+         (104, 105, 105, 107),
+         (106, 107, 108, 110),
+         (130, 131, 133, 134),
+         (134, 135, 137, 138),
+         (140, 141, 143, 150),
+         (146, 147, 155, 157),
+         (148, 148, 158, 162)]),
+    "OptiScaler/dlssnr/FrameEvents213.h": (
+        "84aadf8c957a802be7cc5acf94005744d39f28ae", "753978fafbba692f5373c0025e356221c109735b",
+        [(27, 27, 27, 28),
+         (42, 43, 43, 44),
+         (160, 161, 161, 164),
+         (162, 162, 165, 167),
+         (165, 165, 170, 175),
+         (171, 171, 181, 183),
+         (172, 172, 184, 185),
+         (173, 174, 186, 200),
+         (177, 181, 203, 208),
+         (186, 191, 213, 218),
+         (218, 219, 245, 246),
+         (239, 240, 266, 267)]),
+}
+APPROVED["tools/dx9-x86/proxy.cpp"] = EDITS_217["tools/dx9-x86/proxy.cpp"][1]
+
+
+def restore_217(path, data):
+    if path not in EDITS_217:
+        return data
+    old, new, spans = EDITS_217[path]
+    if git("hash-object", "--", path) != [new]:
+        raise SystemExit("Unreviewed 2.1.17 blob " + path)
+    before = subprocess.check_output(["git", "cat-file", "blob", old]).splitlines(True)
+    current = data.splitlines(True)
+    for a, b, c, d in reversed(spans):
+        current[c:d] = before[a:b]
+    if current != before:
+        raise SystemExit("Unexpected edits outside 2.1.17 spans " + path)
+    return b"".join(current)
+
+
 def restore_212(path):
     old, new, spans = EDITS_213[path]
     if git("hash-object", "--", path) != [APPROVED[path]]:
         raise SystemExit("Unreviewed source blob " + path)
     prior = subprocess.check_output(["git", "cat-file", "blob", old]).splitlines(True)
     actual = Path(path).read_bytes().replace(b"\r\n", b"\n").splitlines(True)
+    actual = restore_217(path, b"".join(actual)).splitlines(True)
     if path in READBACK_216:
         timed = subprocess.check_output(["git", "cat-file", "blob", EDITS_216[path][0]]).splitlines(True)
         for a, b, c, d in reversed(READBACK_216[path][1]):
@@ -133,9 +192,7 @@ def check():
         if p == 'OptiScaler/dlssnr/FrameEvents213.h':
             # The three insertions only observe a retired event and pump it at the render entry.
             # Keep the original helper pinned byte-for-byte after reversing those exact additions.
-            if git("hash-object", "--", p) != ["84aadf8c957a802be7cc5acf94005744d39f28ae"]:
-                raise SystemExit("Unreviewed event tap")
-            original = Path(p).read_bytes().replace(b"\r\n", b"\n")
+            original = restore_217(p, Path(p).read_bytes().replace(b"\r\n", b"\n"))
             for insert in (b'#include "Hitch217.h"\n', b'    Hitch217::Observe(index, t.previous, e);\n',
                            b'    Hitch217::Poll(busy, drops);\n'):
                 if original.count(insert) != 1:
@@ -143,6 +200,10 @@ def check():
                 original = original.replace(insert, b"")
             if original != subprocess.check_output(["git", "cat-file", "blob", blob]):
                 raise SystemExit("Timing path changed")
+        elif p in EDITS_217:
+            original = restore_217(p, Path(p).read_bytes().replace(b"\r\n", b"\n"))
+            if original != subprocess.check_output(["git", "cat-file", "blob", blob]):
+                raise SystemExit("Unreviewed transfer helper")
         elif git("hash-object", "--", p) != [blob]:
             raise SystemExit("Changed helper " + p)
     for p in ["OptiScaler/framegen/IFGFeature_Dx12.cpp", "tools/dx9-x86/proxy.cpp", "tools/dx9-x86/proxy_dxgi.cpp"]:

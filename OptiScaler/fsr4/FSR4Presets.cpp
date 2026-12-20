@@ -119,7 +119,7 @@ void* CallTarget(const Instruction& call)
 //         CreateModel(context, preset, ...);
 //
 // Every version so far compiles the last check into `cmp reg, 4` + `jz`, then sets up the arguments and calls it
-void* FindCreateModel(HMODULE module)
+void* FindCreateModel(HMODULE module, const std::string& moduleName)
 {
     constexpr size_t MaxArgumentSetupInstructions = 6;
 
@@ -156,7 +156,9 @@ void* FindCreateModel(HMODULE module)
 
     if (candidates.size() != 1)
     {
-        LOG_ERROR("Expected one model creation call in FSR 4 dispatch, found {}", candidates.size());
+        LOG_WARN("FSR 4 preset override unavailable for {} ({} candidates, expected one). "
+                 "This module retains its own preset selection.",
+                 moduleName, candidates.size());
         return nullptr;
     }
 
@@ -184,12 +186,9 @@ void FSR4Presets::Hook(HMODULE module)
 
     auto moduleName = wstring_to_string(Util::ModulePath(module).filename().wstring());
 
-    auto createModel = FindCreateModel(module);
+    auto createModel = FindCreateModel(module, moduleName);
     if (createModel == nullptr)
-    {
-        LOG_ERROR("Couldn't find FSR 4 preset selection in {}", moduleName);
         return;
-    }
 
     auto index = std::distance(hookedModules.begin(), freeSlot);
     freeSlot->o_CreateModel = reinterpret_cast<PFN_CreateModel>(createModel);
@@ -210,8 +209,10 @@ void FSR4Presets::Hook(HMODULE module)
     LOG_INFO("Hooked FSR 4 preset selection of {} at {:X}", moduleName, (uintptr_t) createModel);
 }
 
-bool FSR4Presets::IsAnyModuleHooked()
+bool FSR4Presets::IsModuleHooked(HMODULE module)
 {
+    if (!module)
+        return false;
     std::scoped_lock lock(hookMutex);
-    return std::ranges::any_of(hookedModules, [](const HookedModule& hooked) { return hooked.module != nullptr; });
+    return std::ranges::find(hookedModules, module, &HookedModule::module) != hookedModules.end();
 }

@@ -33,9 +33,23 @@ def restore(path, blob):
     raise ValueError(path)
 
 
+# The shallow CI checkout has no history. Pin both complete reviewed outputs here.
+# smooth_lock.py also reconstructs the old blobs by reversing individual edit spans.
+dx9 = {
+    'tools/dx9-x86/proxy.cpp': (b"702414f0130cadd214ccca8f2ebb4ec1379d7779", b"c5e8b8eb89d277673a8c4465180bc96d535e6127"),
+    'tools/dx9-x86/Transfer216.h': (b"70d5a10d32d747c0513dace75ad9f7be0dfb9e27", b"4a7e00318a95aedf8ac95c4a778983e203f90439"),
+}
+
+
 def original(entry):
     meta, name = entry.split(b'\t', 1)
     path = name.decode()
+    if path in dx9:
+        prefix, oid = meta.rsplit(b' ', 1)
+        accepted, previous = dx9[path]
+        if oid != accepted:
+            raise SystemExit('Unreviewed DX9 update ' + path)
+        meta = prefix + b' ' + previous
     if path in ('OptiScaler.ini', 'OptiScaler/Config.h', 'lemmylevni/Kur.ps1'):
         prefix, oid = meta.rsplit(b' ', 1)
         data = restore(path, git('cat-file', 'blob', oid.decode()))
@@ -46,4 +60,4 @@ def original(entry):
 reviewed = b''.join(original(e) for e in entries.split(b'\0') if e)
 if hashlib.sha256(reviewed).hexdigest() != pinned or git('diff', '--name-only', '--', *paths):
     raise SystemExit('Unreviewed timing, FG, DX9, configuration or installer change against 2.1.16')
-print('PASS baseline217:', entries.count(bytes(1)), 'blobs against 2.1.16. Only continuity defaults and release titles changed')
+print('PASS baseline217:', entries.count(bytes(1)), 'blobs against 2.1.16. Continuity defaults, release titles and two checked DX9 readback files')

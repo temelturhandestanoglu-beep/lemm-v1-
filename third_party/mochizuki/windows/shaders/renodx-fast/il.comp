@@ -460,6 +460,15 @@ void pyr1(uvec2 px, bool live) {
         barrier();
     }
 }
+// Two-slot quality path. Correct ONLY the displayed estimate. A prediction written back into
+// D0/D1 would become its own feedback, progressively exaggerating both contrast and chroma.
+// If the other pass cannot be reprojected, estimate one additional increment. Preserve
+// hue. Limit large changes to avoid doubling a clipped edge or a saturated highlight.
+vec3 predict_other(vec3 fresh) {
+    float peak = max(max(abs(fresh.r), abs(fresh.g)), abs(fresh.b));
+    return fresh * (1.0 - .35 * smoothstep(.08, .28, peak));
+}
+
 void body(uvec2 px);
 void main() {
     const uvec2 px = gl_GlobalInvocationID.xy;
@@ -535,7 +544,9 @@ void body(uvec2 px) {
                     }
                 t = best;
             }
-            q += texelFetch(Motion, ivec2(t), 0).xy * pc.mscale;
+            vec2 mv = texelFetch(Motion, ivec2(t), 0).xy * pc.mscale;
+            // A bad guide must never be cast to a texture coordinate. Mark this pixel uncovered.
+            q += (any(isnan(mv)) || any(isinf(mv))) ? -2.0 * vec2(pc.size) : mv;
             inside = all(greaterThanEqual(q, vec2(0.0))) && all(lessThanEqual(q, vec2(pc.size)));
         }
         // Overlays that do not move with the vectors (a HUD, a crosshair): where last frame's picture at this very place
@@ -561,10 +572,19 @@ void body(uvec2 px) {
                 }
             em = abs(l - em) / 9.0; es = abs(l - es) / 9.0;
             stay = smoothstep(0.0, 0.03, em - es);
+            if (pc.n == 2u && (pc.flags & 652u) != 0u) {
+                // Mean luma alone misses a thin silhouette or an isoluminant colour change.
+                vec3 err = abs(b.rgb - mix(pq, texelFetch(BasePrev, ip, 0).rgb, stay));
+                float colour = max(err.r, max(err.g, err.b));
+                float edge = dot(hi - lo, lw);
+                float bad = max(smoothstep(.025, .10, min(es, em)),
+                                smoothstep(.04, .15, colour - .18 * edge));
+                trust = min(trust, 1.0 - bad);
+            }
             if (stay > 0.0) inside = true;
             // Neither fits (the vectors are wrong here: object edges, hair, disocclusion): the moved increments belong
             // to what was here, not to this - not used (flags & 4); after the network this slot's own takes their place.
-            if ((pc.flags & 4u) != 0u) trust = 1.0 - smoothstep(0.015, 0.05, min(em, es));
+            if ((pc.flags & 4u) != 0u) trust = min(trust, 1.0 - smoothstep(0.015, 0.05, min(em, es)));
             // Disocclusion (flags & 8): what is now where this pixel's content was last frame moves differently from it
             // (a character the camera follows, the room sliding out from behind it): last frame that place showed the
             // other thing, so the increments moved from there belong to it - not used.
@@ -665,6 +685,18 @@ void body(uvec2 px) {
             const float dl = length(fresh - old), r = dl / (max(length(fresh), length(old)) + 0.004);
             trust = min(trust, 1.0 - smoothstep(pc.k0, pc.k1, r) * smoothstep(0.006, 0.02, dl));
         }
+        // On a reset every slot is freshly evaluated. No history or Trust access on that path.
+        float repair = 0.0;
+        if (pc.n == 2u && (pc.flags & 65536u) != 0u) {
+            float support = clamp(imageLoad(Trust, ip).r, 0.0, 1.0);
+            vec3 previous = ld(pc.slot, ip);
+            float delta = length(previous - fresh);
+            float disagreement = smoothstep(.012, .075, delta)
+                * smoothstep(.3, 1.1, delta / (.006 + max(length(previous),length(fresh))));
+            // Fulfil the current pixel from its own prediction when reprojection failed.
+            // With coherent feedback, use both measured network contributions unchanged.
+            repair = max(1.0 - support, disagreement * .65);
+        }
         float history_lead=0; // fresh store deferred; same RGB, lead metadata only
         vec3 o = b.rgb;float display_age=kMature1;
         for (uint i = 0u; i < pc.n; ++i) {
@@ -673,10 +705,12 @@ void body(uvec2 px) {
             if(i==(pc.slot+1u)%pc.n)display_age=value.a<-.5?clamp(-value.a-1,0,kMature1):kMature1;
             // kept: the next frames start clean
             if (i != pc.slot && trust < 1.0) { v = mix(fresh, v, trust); st(i, ip, v); }
+            if (i != pc.slot && repair > 0.0)
+                v = mix(v, predict_other(fresh), repair);
             o = post(i, o, o + v);
         }
 #if STABLE_APPLY
-        if((pc.flags&16u)!=0u)o+=stable_at(vec2(px)+.5);
+        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);
 #endif
         // (flags & 262144, research NR_IL_DEBUG=1: mode 0's trust shown - not used = red)
         // (with flags & 2097152, NR_IL_DEBUG=2: each test in its colour - vectors red, box green, depth blue; flags & 4194304,

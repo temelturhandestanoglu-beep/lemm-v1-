@@ -42,25 +42,29 @@ struct Desc {
     UINT Width=2560, Height=1440, Format=10, Dimension=3, DepthOrArraySize=1;
     struct { UINT Count=1; } SampleDesc;
 };
-struct Job {
-    bool enqueued=true;
-    struct {uint64_t current_id=43,source_id=43;} origin;
-    UINT state=MZ_NR_JOB_RETIRED;
-    enum { Uploaded, Padded, Rescaled } motionPath=Uploaded;
-    float motionScaleX=0,motionScaleY=0;
-};
 namespace nr {
     struct Controls { bool enabled=true,apply_model=true; struct {bool active() const{return false;}} preprocess; };
     namespace renodx {
         struct Settings {
             bool frame_reuse=false,nr_enabled=true,follow_input_res=false;
             UINT frame_reuse_mode=2,frame_reuse_frames=1,passes_mode=0,fast_method=0,passes=1,source_encoding=0;
+            UINT fast_interleaved_passes=2,fast_interleaved_preset=2;
         };
         UINT stack_passes(const Settings& r){return r.passes;}
         struct Units{int mode=0;float unit_nits=80.f;};
         Units frame_units(const Settings&,VkFormat,bool){return {};}
     }
 }
+struct Job {
+    bool enqueued=true;
+    struct {uint64_t current_id=43,source_id=43;} origin;
+    UINT state=MZ_NR_JOB_RETIRED;
+    enum { Uploaded, Padded, Rescaled } motionPath=Uploaded;
+    float motionScaleX=0,motionScaleY=0;
+    bool reuseGuidesValid=true,terminalImage=false;
+    UINT motionWidth=2560,motionHeight=1440;
+    nr::renodx::Settings reno{};
+};
 @GEOMETRY@
 struct Runtime {
     bool reno=true,reuse=false;
@@ -78,6 +82,7 @@ struct Session {
     bool failed=false,deviceLost=false,prepared=false,infoBuilding=false,orphaned=false,untrackedProducer=false;
     bool result=true;
     unsigned jobGen=1,retiredGen=1;
+    std::atomic<unsigned> infoPassPath{0};
     Geometry geometry{};
     struct {bool active=false;} geometryHold;
     struct {bool frameReuseShaders=true;} vk;
@@ -230,7 +235,44 @@ int main(){
     key.motion=VK_FORMAT_UNDEFINED;assert(check(&s,{},j,rs)==2);key.motion=s.motionVk;
     key.depthWidth=2560;assert(check(&s,{},j,rs)==2);key.depthWidth=1;
     s.vk.frameReuseShaders=false;assert(check(&s,{},j,rs)==2);s.vk.frameReuseShaders=true;
-    rt.reuse=false;rt.reuseKey.reset();
+    // The active Interleaved pair owns its histories. A stale FR stage or key cannot be
+    // treated like an idle configuration. Once neither exists, valid motion is mandatory.
+    rs.passes_mode=1;
+    s.job.reno=rs;
+    assert(check(&s,{},j,rs)==2);
+    rt.reuse=false;
+    assert(check(&s,{},j,rs)==2);
+    rt.reuseKey.reset();
+    for (unsigned path:{0u,1u,3u,4u}) {
+        s.infoPassPath=path;
+        assert(check(&s,{},j,rs)==2); // no model, regular, vector fallback, Frame Reuse
+    }
+    s.infoPassPath=2;
+    assert(!check(&s,{},j,rs));
+    rt.reuse=true;
+    assert(check(&s,{},j,rs)==2);
+    rt.reuse=false;
+    for (bool requested : {false,true}) for (UINT mode=0;mode<4;mode++) {
+        rs.frame_reuse=requested;
+        rs.frame_reuse_mode=mode;
+        s.job.reno=rs;
+        assert((check(&s,{},j,rs)==0)==(!requested||mode==1||mode==2));
+        if (requested && (mode==0||mode==3)) continue;
+        Info missing;
+        missing.flags=0;
+        assert(check(&s,missing,j,rs)==2);
+        auto changed=rs;
+        changed.fast_interleaved_preset=1;assert(check(&s,{},j,changed)==2);
+        changed=rs;changed.fast_interleaved_passes=3;assert(check(&s,{},j,changed)==2);
+        changed=rs;changed.nr_enabled=false;assert(check(&s,{},j,changed)==2);
+        s.job.reno.fast_method=1;assert(check(&s,{},j,rs)==2);s.job.reno=rs;
+        s.job.reno.fast_interleaved_passes=4;assert(check(&s,{},j,rs)==2);s.job.reno=rs;
+        s.job.reuseGuidesValid=false;assert(check(&s,{},j,rs)==2);s.job.reuseGuidesValid=true;
+        s.job.motionHeight=0;assert(check(&s,{},j,rs)==2);s.job.motionHeight=1440;
+        s.job.terminalImage=true;assert(check(&s,{},j,rs)==2);s.job.terminalImage=false;
+        assert(!check(&s,{},j,rs));
+    }
+    s.job.reno={};
     g.width=1920;g.height=1080;s.colourFootprint.vk.bufferRowLength=1920;
     s.colourFootprint.bytes=1920ull*1080*8;
     for(UINT n=0;n<1000000;n++){

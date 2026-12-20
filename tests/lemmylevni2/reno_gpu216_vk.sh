@@ -24,3 +24,5 @@ core=third_party/mochizuki/windows/src/core
 "${CXX:-g++}" -std=c++20 -O2 -pthread -I"${LEMMYLEVNI_VULKAN_HEADERS:-/usr/include}" -I"$core" \
     tests/reno_gpu216_vk.cpp "$core/nr_renodx.cpp" -l:libvulkan.so.1 -o "$tmp/compare"
 "$tmp/compare" "$tmp/spv" "$@"
+# Use the same shader set for the five fast methods and the old IL shader from this branch.
+bash tests/fast217.sh "$tmp/spv" --prior-auto

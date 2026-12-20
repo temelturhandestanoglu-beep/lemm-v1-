@@ -35,9 +35,10 @@ int MulDiv(int v,unsigned n,int d) { return v*int(n)/d; }
 void IntersectRect(RECT* d,const RECT* r,const RECT* b) {
     *d = {std::max(r->left,b->left),std::max(r->top,b->top),std::min(r->right,b->right),std::min(r->bottom,b->bottom)};
 }
-bool enabled=false;
+bool enabled=false, overlap=true;
 std::wstring hostFolder;
 bool Setting(const wchar_t* key,bool def) {
+    if (std::wstring(key)==L"OverlapReadback") { assert(def); return overlap; }
     assert(std::wstring(key)==L"DirectReadback" && !def);
     return enabled;
 }
@@ -59,6 +60,7 @@ struct Timing {
     void Start(const wchar_t*,unsigned,bool,UINT,UINT) { samples=0; }
     int Stamp() { return 1; }
     void Record(int,int,int,int) { ++samples; }
+    void Record(int,int,int,int,int,bool) { ++samples; }
 };
 }
 template<class T> struct ComPtr {

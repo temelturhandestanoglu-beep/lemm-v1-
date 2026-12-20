@@ -54,6 +54,7 @@ float NeuralMs();
 // The last frame's reading, unsmoothed; 0 when no model has run in the last second (off, refused,
 // or another path). What the FPS overlay draws.
 float NeuralMsLast();
+bool ContinuityRecent();
 // A reading the final image took itself (PresentExperimental.h), into the same menu line, overlay line and graph.
 void ReportNeuralMs(float ms);
 std::string NeuralRuntime();

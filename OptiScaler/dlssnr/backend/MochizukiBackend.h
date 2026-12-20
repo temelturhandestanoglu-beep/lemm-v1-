@@ -64,6 +64,7 @@ class MochizukiBackend final : public Host
     {
         UINT width = 0, height = 0, motionWidth = 0, motionHeight = 0;
         bool crop = false;
+        bool interleavedPair = false;
         bool operator==(const ReuseGrid&) const = default;
     } lastReuseGrid;
     // The last frame that reached PrepareFrame, to tell a second Evaluate of that same frame (NBA 2K27 sends one

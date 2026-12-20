@@ -20,11 +20,13 @@ jobs:
       - name: 2.1.17 timing, input, history, memory, DRS and driver preparation
         run: |
           set -euo pipefail
-          for suite in baseline hitch history creation budget restore drs warm input bridge; do
+          for suite in baseline hitch history creation budget restore drs warm input bridge fsr dx9_overlap olcum sdr_quality fast_controls; do
             python3 -B "tests/lemmylevni2/${suite}217.py"
           done
           g++ -std=c++20 -no-pie -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity217.cpp -o "$RUNNER_TEMP/continuity217"
           "$RUNNER_TEMP/continuity217"
+          g++ -std=c++20 -no-pie -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_il217.cpp -o "$RUNNER_TEMP/continuity_il217"
+          "$RUNNER_TEMP/continuity_il217"
   check217:
     runs-on: windows-2022
     timeout-minutes: 20
@@ -71,6 +73,7 @@ jobs:
           test -f "$VK_DRIVER_FILES"
           export VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation
           export VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT
+          python3 -I -B tests/lemmylevni2/fast_warm217.py
           python3 -I -B tests/lemmylevni2/keep217.py
           python3 -I -B tests/lemmylevni2/reuse217.py
           python3 -I -B tests/lemmylevni2/keep217_vk.py
@@ -560,6 +563,7 @@ jobs:
           set -euo pipefail
           git fetch -q --no-tags --depth 1 origin 0ec005974e906bce3d1b3566ca3c0e9a44d7ff1f
           python -X utf8 -I -B arastirma/renk/seviye-esleme/warp216.py
+          python -X utf8 -I -B tests/lemmylevni2/sdr_quality217.py --warp
       - name: 2.1.16 RGB8 ve RGB10, tek kodluk ayrinti, koyu dokular ve karisik renkler
         if: matrix.height == 2160
         shell: bash
@@ -735,6 +739,8 @@ jobs:
         with:
           name: lemmylevni-2-build
           path: ${{ runner.temp }}/build
+      - shell: pwsh
+        run: '"LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV'
       - uses: actions/download-artifact@v4
         with:
           name: open-runtimes
