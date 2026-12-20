@@ -61,6 +61,75 @@ def without_overlay(src, code):
     return code
 
 
+def checked_blits(code):
+    # No extra wait on a free slot. A failed Signal follows ExecuteCommandLists,
+    # so that slot has no completion proof until the next verified queue drain.
+    def edit(old, new):
+        nonlocal code
+        if code.count(old) != 1:
+            raise ValueError("Unexpected AMD command path: " + old[:64])
+        code = code.replace(old, new)
+
+    edit("    return done != UINT64_MAX && done >= target;", """    if (done == UINT64_MAX || done < target) return false;
+    for (auto& pending : g_mfg.cmdFenceVal) pending = 0;
+    return true;""")
+    edit("            g_mfg.cmdList[i]->Close();", """            if (FAILED(g_mfg.cmdList[i]->Close())) {
+                g_mfg.cmdList[i]->Release();
+                g_mfg.cmdList[i] = nullptr;
+                return false;
+            }""")
+    edit("    if (needed > 0 && g_mfg.fence->GetCompletedValue() < needed) {", """    if (needed == UINT64_MAX) return nullptr;
+    UINT64 done = g_mfg.fence->GetCompletedValue();
+    if (done == UINT64_MAX) return nullptr;
+    if (done < needed) {""")
+    edit("""        g_mfg.fence->SetEventOnCompletion(needed, g_mfg.fenceEv);
+        WaitForSingleObject(g_mfg.fenceEv, 500);""", """        if (FAILED(g_mfg.fence->SetEventOnCompletion(needed, g_mfg.fenceEv)) ||
+            WaitForSingleObject(g_mfg.fenceEv, 500) != WAIT_OBJECT_0) return nullptr;
+        done = g_mfg.fence->GetCompletedValue();
+        if (done == UINT64_MAX || done < needed) return nullptr;""")
+    edit("""    g_mfg.cmdAlloc[outSlot]->Reset();
+    g_mfg.cmdList[outSlot]->Reset(g_mfg.cmdAlloc[outSlot], nullptr);""",
+         """    if (FAILED(g_mfg.cmdAlloc[outSlot]->Reset())) return nullptr;
+    if (FAILED(g_mfg.cmdList[outSlot]->Reset(g_mfg.cmdAlloc[outSlot], nullptr))) {
+        g_mfg.cmdList[outSlot]->Release();
+        g_mfg.cmdList[outSlot] = nullptr;
+        return nullptr;
+    }""")
+    edit("""static void submitPresentCmdAsync(uint32_t slot) {
+    g_mfg.cmdList[slot]->Close();""", """static bool submitPresentCmdAsync(uint32_t slot) {
+    if (FAILED(g_mfg.cmdList[slot]->Close())) {
+        g_mfg.cmdList[slot]->Release();
+        g_mfg.cmdList[slot] = nullptr;
+        return false;
+    }""")
+    edit("""    g_mfg.presentQueue->Signal(g_mfg.fence, fv);
+    g_mfg.cmdFenceVal[slot] = fv;""", """    if (FAILED(g_mfg.presentQueue->Signal(g_mfg.fence, fv))) {
+        g_mfg.cmdFenceVal[slot] = UINT64_MAX;
+        return false;
+    }
+    g_mfg.cmdFenceVal[slot] = fv;
+    return true;""")
+    edit("static void submitSubFrameBlitAsync(", "static bool submitSubFrameBlitAsync(")
+    edit("    ID3D12GraphicsCommandList* cl = beginPresentCmd(slot);",
+         """    if (!srcTex || !bb) return false;
+    ID3D12GraphicsCommandList* cl = beginPresentCmd(slot);
+    if (!cl) return false;""")
+    edit("    submitPresentCmdAsync(slot);", "    return submitPresentCmdAsync(slot);")
+    edit("                return SUCCEEDED(hr) &&", "                return hr == S_OK &&")
+    edit("""                if (SUCCEEDED(sc4->GetBuffer(idxE, IID_PPV_ARGS(&bbE))) && bbE) {
+                    submitSubFrameBlitAsync(bbE, g_mfg.extraRing[ent.ringSlot][e], D3D12_RESOURCE_STATE_COMMON);
+                    bbE->Release();""",
+         """                if (FAILED(sc4->GetBuffer(idxE, IID_PPV_ARGS(&bbE))) || !bbE) {
+                    if (bbE) bbE->Release();
+                    break;
+                }
+                {
+                    const bool copied = submitSubFrameBlitAsync(bbE, g_mfg.extraRing[ent.ringSlot][e], D3D12_RESOURCE_STATE_COMMON);
+                    bbE->Release();
+                    if (!copied || !canContinue()) break;""")
+    return code
+
+
 def adapt(src):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(src), *args])
@@ -190,7 +259,7 @@ extern "C" __declspec(dllexport) unsigned LemmyAmdReady22() {
         if code.count(anchor) != 1:
             raise ValueError("Batch marker not unique: " + anchor)
         code = code.replace(anchor, anchor + "\n" + addition)
-    header.write_bytes(without_overlay(src, code).encode())
+    header.write_bytes(checked_blits(without_overlay(src, code)).encode())
 
 
 if __name__ == "__main__":

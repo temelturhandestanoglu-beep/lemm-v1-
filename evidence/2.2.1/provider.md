@@ -41,3 +41,11 @@ python3 -I -B tests/lemmylevni2/cadence22.py
 - Değiştirilmemiş `cadence22.py` ile AMD kuyruk ve kapatma, XeFG ve OpenFG gerileme testleri geçti. Yerel derlemede ASan ve UBSan açıktı. Ortamın ptrace kısıtı nedeniyle LeakSanitizer yerelde kapatıldı.
 
 Windows için `tools/amd-mfg/check_windows.py` yalıtılmış süreçlerde gerçek DLL dışa aktarımlarını ve ayar yüklemesini kontrol eder. Eksik çekirdek, geçersiz çekirdek, doğrulanmış çekirdek ve eski INI senaryoları ayrıdır. Linux kaynak sınamaları Windows'ta oyun, görüntü kalitesi, gecikme veya GPU performansı ölçmez.
+
+## Ek karelerin komut listesi
+
+Önceki sağlayıcı 48 komut yuvasından birini yeniden kullanırken 500 ms bekleme başarısız olsa bile ayırıcıyı sıfırlıyordu. Eski kodun seçilen üretim dalına yapılan 100.000 sahte zaman aşımının tamamında bu davranış görüldü.
+
+Düzeltme, beklenen fence değeri doğrulanmadığında, aygıt kaybında veya liste hazırlığı başarısız olduğunda o grubun kalan ek karelerini iptal eder. İlk AMD sunumu ve gerçek karenin olağan sunum yolu korunur. Ek kopyası başarısız kare için Anti-Lag 2 işareti gönderilmez. GPU komutu yürütülüp ardından sinyal gönderilemediyse o yuva ancak sunum kuyruğunun tamamlandığını doğrulayan bir sonraki boşaltmadan sonra yeniden kullanılabilir. Hazır yuvaya yeni bekleme eklenmedi.
+
+`provider221.py` gerçek komut ayırma, kopyalama ve ek sunum dallarını sahte DX12 arayüzleriyle çalıştırır. İki normal durum ve 12 hata senaryosu için 10.000'er grup sınandı. 140.000 grubun tamamı geçti. Denetimler olayın kurulamaması, süre aşımı, eski bildirimle uyanma, bekleme öncesi veya sonrası aygıt kaybı, ayırıcı ve liste sıfırlama hataları, kapanış ve sinyal hataları, arka tampon alınamaması, boyut değişimi ve görünmeyen pencereyi kapsar. Sayaç hâlâ üretim kuyruğuna kabul edilen grubu gösterir. Sonradan iptal edilen ek sunumlar için fiziksel ekran sayımı sağlamaz.
