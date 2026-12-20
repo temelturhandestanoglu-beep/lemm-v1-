@@ -52,6 +52,7 @@ DWORD WaitForSingleObject(void* event,DWORD timeout) {
 }
 struct EngineState {
     std::atomic<int> submittedBatch22{2};
+    std::atomic<uint64_t> unmatchedReal221{};
     struct ContextPsos {
         struct { bool active=false; } scale;
         struct { bool enabled=false; int activeShaderSet=0, initShaderSet=0; } hotSwap;
@@ -219,14 +220,19 @@ void enqueue(int m,int slot) {
     pushFgPair(m,slot,m-2);
     assert(g_mfg.submittedBatch22.load()==m && g_mfg.dispatchedFrameSeq.load()==before+1);
 }
-void proxyReturned(HRESULT hr) {
-    @SEQ@
-    @SINGLE@
-}
 PresentQueueEntry pop() {
     @POP@
     assert(fifoLeft==g_mfg.presentQueueFifo.size());
     return ent;
+}
+void proxyReturned(HRESULT hr, bool realInside=false) {
+    @BEFORE@
+    if(realInside) {
+        auto early=pop();
+        assert(!early.isGenerated && early.mult==1 && early.ringSlot==-1 && !early.extraCnt);
+    }
+    @SEQ@
+    @SINGLE@
 }
 void checkAmd() {
     auto& state=g_mfg;
@@ -316,6 +322,51 @@ void checkAmd() {
         }
         assert(state.presentQueueFifo.empty() && live==24 && device.calls==before);
     }
+    // An unmatched real consumed during callOrig must not shift subsequent FG pairs.
+    constexpr HRESULT occluded=0x087A0001;
+    for(int pattern=0;pattern<4;++pattern) {
+        for(int t=0;t<100000;++t) {
+            if(t%61==1) {
+                const int last=state.submittedBatch22.load();
+                if(pattern==0) {
+                    proxyReturned(S_OK);
+                    assert(state.presentQueueFifo.size()==1 && state.submittedBatch22==1);
+                    auto real=pop();
+                    assert(!real.isGenerated && real.mult==1);
+                } else if(pattern==1) {
+                    proxyReturned(S_OK,true);
+                    assert(state.submittedBatch22==1);
+                } else {
+                    proxyReturned(pattern==2 ? occluded : -1);
+                    assert(state.submittedBatch22==last);
+                }
+            } else {
+                int m=3+t%4;
+                enqueue(m,t%6);
+                proxyReturned(S_OK);
+                assert(state.submittedBatch22==m && state.presentQueueFifo.size()==2);
+                auto gen=pop(), real=pop();
+                assert(gen.isGenerated && gen.ringSlot==t%6 && gen.mult==m && gen.extraCnt==m-2);
+                assert(!real.isGenerated && real.mult==m);
+            }
+            assert(state.presentQueueFifo.empty());
+        }
+    }
+    // A pending older real can drain inside a new proxy without consuming its marker.
+    proxyReturned(S_OK);
+    proxyReturned(S_OK,true);
+    assert(state.presentQueueFifo.size()==1 && pop().mult==1);
+    for(int mode:{0,1}) {
+        enqueue(6,2);
+        assert(resize(mode)==S_OK && state.presentQueueFifo.empty());
+        proxyReturned(S_OK,true);
+        assert(state.presentQueueFifo.empty() && state.submittedBatch22==1);
+        onSlowPathFgDispatched();
+        proxyReturned(S_OK);
+        assert(state.submittedBatch22==2 && state.presentQueueFifo.size()==2);
+        assert(pop().isGenerated && !pop().isGenerated && state.presentQueueFifo.empty());
+    }
+    std::puts("AMD MFG: 400k proxy phase steps, queued and synchronous reals, occlusion, failure and resize passed.");
     assert(!resize(0) && !live && !used);
     checkDestroy(&device,&ref);
     std::puts("AMD MFG: 1M FIFO steps, 2k resizes, 42 allocation failures, both resize guard paths passed.");

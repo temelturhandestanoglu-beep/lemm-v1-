@@ -62,8 +62,9 @@ def check_native():
             'RESIZE': section(amd, 'static HRESULT STDMETHODCALLTYPE hook_RealResizeBuffers(\n', 'static HRESULT STDMETHODCALLTYPE hook_RealSetMaxLatency('),
             'CONFIGURE': section(amd, 'static void onConfigureFg(', 'static void flushPendingIniSave(bool force ='),
             'PUSH': section(amd, 'auto pushFgPair =', 'const uint8_t* raw ='),
+            'BEFORE': section(amd, 'const uint64_t emptyBefore221 =', 'HRESULT hr = callOrig();'),
             'SEQ': section(amd, 'const uint64_t curDispSeq =', '// Stall profiler:'),
-            'SINGLE': section(amd, 'if (SUCCEEDED(hr) && !frameDispatched)', '    return hr;'),
+            'SINGLE': section(amd, 'if (hr == S_OK && !frameDispatched)', '    return hr;'),
             'POP': section(amd, 'PresentQueueEntry ent = {false, 2, -1, 0}', 'LARGE_INTEGER enterQpc'),
         })
         extra.append('-DAMD_TEST')

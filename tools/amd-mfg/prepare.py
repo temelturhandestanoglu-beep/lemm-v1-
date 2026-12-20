@@ -127,6 +127,31 @@ def checked_blits(code):
                     const bool copied = submitSubFrameBlitAsync(bbE, g_mfg.extraRing[ent.ringSlot][e], D3D12_RESOURCE_STATE_COMMON);
                     bbE->Release();
                     if (!copied || !canContinue()) break;""")
+    # Real Present can run inside the proxy and consume its unlabelled
+    # real-only frame. Do not leave a duplicate ahead of the next FG pair.
+    edit("    std::atomic<int> submittedBatch22{2};", """    std::atomic<int> submittedBatch22{2};
+    std::atomic<uint64_t> unmatchedReal221{0};""")
+    edit("    HRESULT hr = callOrig();", """    const uint64_t emptyBefore221 = g_mfg.unmatchedReal221.load(std::memory_order_acquire);
+    HRESULT hr = callOrig();""")
+    edit("""    if (SUCCEEDED(hr) && !frameDispatched) {
+        std::lock_guard<std::mutex> qlk(g_mfg.queueMtx);
+        while (g_mfg.presentQueueFifo.size() > 8) g_mfg.presentQueueFifo.pop_front();
+        g_mfg.presentQueueFifo.push_back({false, 1, -1, 0});
+        g_mfg.submittedBatch22.store(1, std::memory_order_release);
+    }""", """    if (hr == S_OK && !frameDispatched) {
+        std::lock_guard<std::mutex> qlk(g_mfg.queueMtx);
+        if (emptyBefore221 == g_mfg.unmatchedReal221.load(std::memory_order_acquire)) {
+            while (g_mfg.presentQueueFifo.size() > 8) g_mfg.presentQueueFifo.pop_front();
+            g_mfg.presentQueueFifo.push_back({false, 1, -1, 0});
+        }
+        g_mfg.submittedBatch22.store(1, std::memory_order_release);
+    }""")
+    edit("""        }
+        fifoLeft = g_mfg.presentQueueFifo.size();""", """        } else {
+            g_mfg.unmatchedReal221.fetch_add(1, std::memory_order_release);
+            ent.mult = 1;
+        }
+        fifoLeft = g_mfg.presentQueueFifo.size();""")
     return code
 
 
