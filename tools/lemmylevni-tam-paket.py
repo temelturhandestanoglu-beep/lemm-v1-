@@ -69,8 +69,10 @@ WRAPPER22 = 'OptiScaler/AmdMfg/LemmyAmdMfg.dll'
 CORE22 = 'OptiScaler/AmdMfg/LemmyFsr402.dll'
 CORE_SHA22 = 'e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6'
 MIT22, NOTICE22 = 'Licenses/AMD-MFG-MIT.txt', 'Licenses/AMD-MFG-NOTICE.md'
+# versodv/noexcuse-fg@795c5c85e5bbc1c87328dd7a438d011c8e6ba51e:LICENSE, normalized to LF.
+MIT_SHA22 = '0d1a07e546f29c10c5febe1ab07a3b690bda7fd5d17fdba411cefe81dcd30595'
 ADDITIONS22 = {WRAPPER22, CORE22, MIT22, NOTICE22}
-# Exclude only the models, compacted data, regenerated manifest and separate runtime build.
+# The two builds should agree on every new component, script and rebuildable CI binary.
 CI_FILES22 = sorted(ADDITIONS22 | set(SCRIPTS.values()) | {
     'kurulum/NrCopies.ps1', 'OptiScaler.dll', 'MochizukiNrRuntime.dll', 'OptiScaler.ini', 'OKU.md',
     'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
@@ -253,9 +255,10 @@ def check_amd22(new, problems):
     for api in ('LemmyAmdReady22', 'ffxCreateContext', 'ffxDestroyContext', 'ffxConfigure', 'ffxQuery', 'ffxDispatch'):
         if api.encode() not in wrapper:
             problems.append(f'missing AMD MFG API: {api}')
-    if b'MIT License' not in new.read(MIT22):
-        problems.append('missing AMD MFG MIT license')
-    if new.read(NOTICE22).replace(b'\r\n', b'\n') != (ROOT / 'tools/amd-mfg/NOTICE.md').read_bytes().replace(b'\r\n', b'\n'):
+    if sha(new.read(MIT22).replace(b'\r\n', b'\n')) != MIT_SHA22:
+        problems.append('wrong AMD MFG MIT license')
+    notice = (ROOT / 'tools/amd-mfg/NOTICE.md').read_bytes().replace(b'\r\n', b'\n')
+    if new.read(NOTICE22).replace(b'\r\n', b'\n') != notice:
         problems.append('AMD MFG notice differs from reviewed source')
 
 

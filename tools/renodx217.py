@@ -49,6 +49,8 @@ def check_stage(stage, compiler):
 
 
 def version_of(archive):
+    if 'OKU.md' not in archive.namelist():
+        return None
     header = archive.read('OKU.md').decode('utf-8-sig').splitlines()[:1]
     for version in ('2.1.17', '2.2'):
         if header == [f'# Lemmylevni {version}']:
@@ -59,8 +61,8 @@ def version_of(archive):
 def ci_pair(ci, version=None, extra=()):
     check_sources()
     names = ci.namelist()
-    if len(names) != len({n.casefold() for n in names}) or any(n in names for n in
-            ('dlssnr-amd/dlssnr.bin', 'dlssnr-amd/dlssnr-small.bin')):
+    normalized = {n.replace('\\', '/').casefold() for n in names}
+    if len(names) != len(normalized) or normalized.intersection({'dlssnr-amd/dlssnr.bin', 'dlssnr-amd/dlssnr-small.bin'}):
         raise ValueError('expected the model-free CI build ZIP with distinct entries')
     actual = version_of(ci)
     if not actual or (version and actual != version):
@@ -88,8 +90,9 @@ def check_full(new, problems, version=None, extra=()):
     # A full installer with a regenerated manifest must not be its own source of truth.
     path = os.environ.get('LEMMY_217_CI_ZIP')
     try:
-        version = version or version_of(new)
-        if not version or version != version_of(new):
+        actual = version_of(new)
+        version = version or actual
+        if not version or version != actual:
             raise ValueError('wrong full installer guide')
         if not path:
             problems.append(f'LEMMY_217_CI_ZIP must point to the verified model-free {version} build')

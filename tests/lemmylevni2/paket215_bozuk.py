@@ -96,10 +96,12 @@ def main(old, new, old_ver, new_ver):
 
         for shader in tam.renodx217.PAIR:
             if upgrade22:
-                cases.append((f'changed since 2.1.17 {shader}', flip(shader), f'dlssnr-amd changed: {shader}'))
+                cases.append((f'missing {shader}', lambda c, p=shader: c.pop(p), f'removed: {shader}'))
+                cases.append((f'modified {shader}', flip(shader), f'dlssnr-amd changed: {shader}',
+                              f'{version} shader differs from CI build: {shader}'))
             else:
                 cases.append((f'old {shader}', restore(shader), f'stale or missing 2.1.17 shader: {shader}'))
-            cases.append((f'modified {shader}', flip(shader), f'{version} shader differs from CI build: {shader}'))
+                cases.append((f'modified {shader}', flip(shader), f'{version} shader differs from CI build: {shader}'))
         other = 'dlssnr-amd/shaders/renodx/renodx_il0.spv'
         cases.append(('unrelated shader', flip(other), f'dlssnr-amd changed: {other}'))
         cases.append(('changed XeFG pacing', replace('OptiScaler.ini', b'ExtraPacing=auto', b'ExtraPacing=true'),
@@ -118,28 +120,30 @@ def main(old, new, old_ver, new_ver):
             cases.append(('wrong guide', restore('OKU.md'), 'wrong 2.2 installer guide'))
             uninstall = 'kurulum/uninstall-amd-presr.ps1'
             cases.append(('old uninstaller', restore(uninstall), f'installer script differs from reviewed source: {uninstall}'))
-            for path in ('kurulum/Kur.ps1', uninstall, 'OptiScaler.dll', 'MochizukiNrRuntime.dll'):
+            for path in ('kurulum/Kur.ps1', uninstall, 'OptiScaler.dll', 'MochizukiNrRuntime.dll', 'x86/dxgi.dll'):
                 cases.append((f'modified {path}', flip(path), f'2.2 file differs from CI build: {path}'))
             core = 'OptiScaler/AmdMfg/LemmyFsr402.dll'
             wrapper = 'OptiScaler/AmdMfg/LemmyAmdMfg.dll'
-            for path in (wrapper, core, 'Licenses/AMD-MFG-MIT.txt', 'Licenses/AMD-MFG-NOTICE.md'):
+            checks = {wrapper: (), core: ('wrong AMD MFG core SHA-256',),
+                      'Licenses/AMD-MFG-MIT.txt': ('wrong AMD MFG MIT license',),
+                      'Licenses/AMD-MFG-NOTICE.md': ('AMD MFG notice differs from reviewed source',)}
+            for path, required in checks.items():
                 cases.append((f'missing {path}', lambda c, p=path: c.pop(p), 'installed file list changed'))
-                cases.append((f'modified {path}', flip(path), f'2.2 file differs from CI build: {path}'))
-            cases.append(('unapproved FSR core', flip(core), 'wrong AMD MFG core SHA-256'))
+                cases.append((f'modified {path}', flip(path), f'2.2 file differs from CI build: {path}', *required))
             cases.append(('wrong AMD MFG ABI', replace(wrapper, b'LemmyAmdReady22', b'LemmyAmdReady21'),
                           'missing AMD MFG API: LemmyAmdReady22'))
             cases.append(('extra provider', lambda c: c.update({'OptiScaler/AmdMfg/Other.dll': c[wrapper]}),
                           'installed file list changed'))
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
-        for name, change, expected in cases:
+        for name, change, *expected in cases:
             dst = Path(tmp) / 'bozuk.zip'
             mutate(new, dst, change)
             text = io.StringIO()
             with contextlib.redirect_stdout(text):
                 code = tam.compare(old, str(dst), old_ver, new_ver, str(Path(tmp) / 'rapor.md'))
-            if code and expected in text.getvalue():
-                print(f'PASS rejected {name}: "{expected}"')
+            if code and all(reason in text.getvalue() for reason in expected):
+                print(f'PASS rejected {name}: {", ".join(expected)}')
             else:
                 failed += 1
                 print(f'FAIL not rejected as expected: {name} (exit {code})')
