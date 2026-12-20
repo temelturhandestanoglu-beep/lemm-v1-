@@ -1,0 +1,54 @@
+"""Exercise the real admission and version decisions, then audit every FFX call site."""
+from pathlib import Path
+import os, subprocess, tempfile
+
+root = Path(__file__).resolve().parents[2]
+op = root / "OptiScaler"
+with tempfile.TemporaryDirectory() as d:
+    test = Path(d)/"amd22.cpp"
+    test.write_text(r'''
+#include "dlssnr/AmdMfgPolicy22.h"
+#include <cassert>
+#include <array>
+#include <cstdint>
+int main() {
+    using namespace LemmyAmd22;
+    for (unsigned v=0; v<65536; ++v) {
+        for (unsigned flags=0; flags<16; ++flags) {
+            bool expected = v>=0x7550 && v<=0x759f && flags==15;
+            assert(Eligible(flags&1,flags&2,flags&4,flags&8?0x1002:0x10de,v)==expected);
+        }
+    }
+    uint64_t ids[] = {0xf600000000c01006ULL,0xf600000001000002ULL};
+    const char* names[] = {"3.1.6", "4.0.2"};
+    assert(Select(ids,names,2,true,0)==1);
+    assert(Select(ids,names,2,false,0)==0);
+    assert(Select(ids,names,2,false,1)==1);
+    assert(Select(ids,names,2,false,INT32_MAX)==0);
+    assert(Select(ids,names,2,false,-1)==0);
+    assert(Select(ids,names,1,true,0)==-1);
+    assert(Select(ids,names,0,false,0)==-1);
+    assert(Select(nullptr,names,1,true,0)==-1);
+    assert(Select(ids,nullptr,1,true,0)==-1);
+    names[1] = nullptr;
+    assert(Select(ids,names,2,true,0)==-1);
+    assert(Select(ids,names,2,false,1)==-1);
+    names[1] = "4.0.2";
+    ids[1] = 0xf600000001000003ULL;
+    assert(Select(ids,names,2,true,1)==-1);
+    assert(!ValidCount(0) && !ValidCount(UINT64_MAX) && ValidCount(2));
+}
+''')
+    exe = Path(d)/"amd22"
+    subprocess.run(["g++","-I",str(op),"-Wall","-Wextra","-Werror","-O2","-std=c++20",
+                    "-fsanitize=address,undefined","-fno-sanitize-recover=all","-no-pie",str(test),"-o",str(exe)],check=True)
+    subprocess.run([str(exe)],check=True)
+cpp = (op/"framegen/ffx/FSRFG_Dx12.cpp").read_text()
+cpp += (op/"dlssnr/AmdMfg22.inl").read_text()
+assert cpp.count("BindAmdMfg22(realFactory, realQueue)") == 2
+assert cpp.count("Api22().") == 17
+assert cpp.count("FfxApiProxy::D3D12_") == 5
+assert "LemmyAmdReady22" in cpp and "LOAD_LIBRARY_SEARCH_SYSTEM32" in cpp
+assert "FGOutput::AmdMfg" in (op/"menu/menu_common.cpp").read_text()
+assert "FGOutput::AmdMfg" in (op/"dllmain.cpp").read_text()
+print("PASS AMD MFG 1,048,576 adapter / output combinations, provider identity and all 17 FFX calls")

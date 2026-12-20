@@ -9,9 +9,15 @@
 
 #include <ffx_framegeneration.h>
 
+struct FfxModule;
+
 class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 {
   private:
+    const FfxModule* _amd22 = nullptr;
+    const FfxModule& Api22() const;
+    void BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue);
+
     ffxContext _swapChainContext = nullptr;
     ffxContext _fgContext = nullptr;
     FfxApiSurfaceFormat _lastHudlessFormat = FFX_API_SURFACE_FORMAT_UNKNOWN;

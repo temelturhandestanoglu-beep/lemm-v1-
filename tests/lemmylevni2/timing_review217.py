@@ -149,8 +149,100 @@ for file, (before, after, edits) in FINAL_217.items():
     REVIEW[file] = (EARLY_217.get(file, (before,))[0], after, edits)
 
 
+# Approved 2.2 additions are undone before all older comparisons.
+REVIEW22 = {
+    'OptiScaler.ini': ('e51683af71d3c453d55eb9c86c8e8775f971c3e2', '6b20662a7074d3de6711a779b4f0fa39bbd6e7d3', (
+        (422, 431, b''),
+    )),
+    'OptiScaler/Config.h': ('24ba5cae85ccd51dc0f7cbed5c4919d0ca607f58', 'a62194f43520f3f4b0761b6ec92c645494359401', (
+        (1508, 1510, b''),
+    )),
+    'OptiScaler/Config.cpp': ('94810564df1007b60b45d90b25f95ac94840731c', '055ab7a3817ad068a51ba05312623a39a4bbe89e', (
+        (344, 346, b''),
+        (1575, 1578, b''),
+    )),
+    'OptiScaler/State.h': ('4f9df2b05c987596c12a65b7e423a5e551aeebe3', '7d9d6ac58298232529344414b495bcb16696df25', (
+        (10, 11, b''),
+        (64, 66, b'    OpenFG // runs as FSRFG (FFX swapchain and pacing), the OpenFG runtime generates the frames\n'),
+        (79, 80, b''),
+        (220, 222, b''),
+        (357, 360, b'    bool skipParentWrapping = false;\n'),
+    )),
+    'OptiScaler/dllmain.cpp': ('3dd1582fba2d0a9e08b0af391391431c8e7975df', 'edf2f4923cad081b7fd81a68da5d9651b11020e8', (
+        (1913, 1924, b''),
+    )),
+    'OptiScaler/menu/menu_common.cpp': ('c4d140ec9c98e82295e5966b0ae44172f8cf5be6', '595db982ba6c09185d5f2724dd30f4d2a6637342', (
+        (6637, 6638, b''),
+        (6682, 6689, b''),
+        (6910, 6919, b'        state.fgSettingsChanged = state.activeFgOutput != configFgOutput || state.openFgActive != configOpenFg ||\n'),
+        (7495, 7496, b'            if (versions > 0)\n'),
+    )),
+    'OptiScaler/framegen/ffx/FSRFG_Dx12.cpp': ('28a69a68ff5eceac1b34b0bfe5642523a7f83a9c', 'd83d157bd522467431072b49aa80588742f1e6fb', (
+        (17, 22, b''),
+        (301, 302, b'        auto result = FfxApiProxy::D3D12_Configure(&_swapChainContext, &cfgDesc.header);\n'),
+        (324, 325, b'const char* FSRFG_Dx12::Name() { return OpenFG::Active() ? "OpenFG" : "FSR-FG"; }\n'),
+        (420, 421, b'    FfxApiProxy::D3D12_Configure(&_swapChainContext, &uiDesc.header);\n'),
+        (519, 520, b'    ffxReturnCode_t retCode = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);\n'),
+        (526, 527, b'    ffxReturnCode_t loggingRetCode = FfxApiProxy::D3D12_Configure(&_fgContext, &fgLogging.header);\n'),
+        (631, 632, b'        retCode = FfxApiProxy::D3D12_Dispatch(&_fgContext, &dfgPrepare.header);\n'),
+        (1166, 1167, b'    auto dispatchResult = FfxApiProxy::D3D12_Dispatch(&_fgContext, &params->header);\n'),
+        (1202, 1203, b'        auto result = FfxApiProxy::D3D12_DestroyContext(&_fgContext, nullptr);\n'),
+        (1259, 1260, b''),
+        (1261, 1262, b'        result = FfxApiProxy::D3D12_CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);\n'),
+        (1308, 1309, b''),
+        (1310, 1311, b'        result = FfxApiProxy::D3D12_CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);\n'),
+        (1358, 1359, b'            auto result = FfxApiProxy::D3D12_DestroyContext(&_swapChainContext, nullptr);\n'),
+        (1385, 1386, b'        auto result = FfxApiProxy::D3D12_DestroyContext(&_fgContext, nullptr);\n'),
+        (1398, 1399, b'        auto result = FfxApiProxy::D3D12_Configure(&_fgContext, &m_FrameGenerationConfig.header);\n'),
+        (1413, 1421, b'    // get number of versions for allocation\n    FfxApiProxy::D3D12_Query(nullptr, &versionQuery.header);\n'),
+        (1426, 1450, b'    // fill version ids and names arrays.\n    FfxApiProxy::D3D12_Query(nullptr, &versionQuery.header);\n'),
+        (1529, 1531, b'        // Currently 0 is non-ML FG and 1 is ML FG\n        if (Config::Instance()->FfxFGIndex.value_or_default() < 0 ||\n            Config::Instance()->FfxFGIndex.value_or_default() >= State::Instance().ffxFGVersionIds.size())\n            Config::Instance()->FfxFGIndex.set_volatile_value(0);\n'),
+        (1534, 1535, b'        override.versionId = State::Instance().ffxFGVersionIds[Config::Instance()->FfxFGIndex.value_or_default()];\n'),
+        (1537, 1542, b'            hudlessDesc.header.pNext = &override.header;\n'),
+        (1545, 1546, b'        _version.parse_version(State::Instance().ffxFGVersionNames[Config::Instance()->FfxFGIndex.value_or_default()]);\n'),
+        (1549, 1550, b'        ffxReturnCode_t retCode = FfxApiProxy::D3D12_CreateContext(&_fgContext, &createFg.header, nullptr);\n'),
+        (1570, 1571, b'        auto result = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);\n'),
+        (1614, 1615, b'            result = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);\n'),
+    )),
+    'OptiScaler/framegen/ffx/FSRFG_Dx12.h': ('35687c483948fb4d08aa05acab17fa8ec1918c4a', 'e548e0fa091e0b463e19c928a808edf283d81fd7', (
+        (11, 13, b''),
+        (16, 20, b''),
+    )),
+    'OptiScaler/framegen/openfg/OpenFG_Pacer.cpp': ('3cdba45c9481ffa4ea8f158736148edc082ece71', '7fc69175c136b031a25930e6734577491ffa0fe5', (
+        (527, 529, b'        if ((remake && !MakeGens(device, format)) || (count > _gensN && !GrowGens(device, count)))\n            return false;\n\n        // textures replaced a few seconds ago: nothing can still use them\n'),
+        (534, 537, b''),
+        (557, 570, b''),
+        (615, 616, b''),
+        (655, 656, b''),
+    )),
+    'OptiScaler/framegen/xefg/XeFG_Dx12.cpp': ('eb53ae8fb9f969d8567f38003f911e61086957c6', '3cda8803b601a0f419ce1e26b46a367e1eb89bca', (
+        (3, 4, b''),
+        (474, 475, b''),
+        (767, 768, b''),
+        (907, 908, b''),
+        (1142, 1143, b''),
+        (1411, 1414, b''),
+        (1798, 1799, b''),
+        (2015, 2147, b''),
+        (2151, 2155, b''),
+        (2257, 2260, b'            _gameCommandQueue->Signal(_uiFence, _uiAllocatorFenceValues[fIndex]);\n'),
+    )),
+    'OptiScaler/framegen/xefg/XeFG_Dx12.h': ('e8211890fd9433fb35a501d6d0651a7d1d86eef9', '9a49dd4496bd5f661c62779b83719baf85278a1f', (
+        (24, 28, b''),
+        (60, 65, b''),
+    )),
+    'OptiScaler/wrapped/wrapped_swapchain.cpp': ('0f8ef7318720b1a30964b65965fa0e2426d96caf', 'd6e99812e2abc888fe9995ddf1ee729efb1ddbc2', (
+        (27, 28, b''),
+        (827, 828, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW22.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected 2.1.17 parent " + file)
+    REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
+
 def reverse(path, data):
-    for layer in (FINAL_217, EARLY_217):
+    for layer in (REVIEW22, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

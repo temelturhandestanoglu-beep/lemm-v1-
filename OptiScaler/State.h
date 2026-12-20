@@ -8,6 +8,7 @@
 #include <inputs/FG/Streamline_Inputs.h>
 #include <inputs/FG/Streamline_Inputs_Sl1_Dx12.h>
 
+#include <atomic>
 #include <chrono>
 #include <set>
 #include <deque>
@@ -61,7 +62,8 @@ enum class FGOutput : uint32_t
     DLSSG,
     XeFG,
     Reprojection,
-    OpenFG // runs as FSRFG (FFX swapchain and pacing), the OpenFG runtime generates the frames
+    OpenFG, // runs as FSRFG (FFX swapchain and pacing), the OpenFG runtime generates the frames
+    AmdMfg
 };
 
 template <> struct EnumConfig<FGOutput>
@@ -75,6 +77,7 @@ template <> struct EnumConfig<FGOutput>
         { FGOutput::XeFG, "XeFG" },
         { FGOutput::Reprojection, "Reprojection" },
         { FGOutput::OpenFG, "OpenFG" },
+        { FGOutput::AmdMfg, "AmdMfg" },
     };
 };
 
@@ -215,6 +218,8 @@ class State
     FGOutput activeFgOutput = FGOutput::NoFG;
     // OpenFG generates: in the FSR FG callback (activeFgOutput FSRFG) or as the DLSS-FG provider (activeFgNvngx OpenFG)
     bool openFgActive = false;
+    bool amdMfgRequested22 = false;
+    std::atomic<bool> amdMfgReady22 { false };
     // This should be set to a non-None value only if all other requirements are met and nvngx can be used
     FGNvngxReplacement activeFgNvngx = FGNvngxReplacement::None;
 
@@ -350,7 +355,9 @@ class State
     // Spoofing
     // For DXVK, it calls DXGI which cause softlock
     bool skipDxgiLoadChecks = false;
-    bool skipParentWrapping = false;
+    // Scoped around our own GetParent call chain only. A helper swapchain
+    // created on another thread must not disable the game factory wrapper.
+    inline static thread_local bool skipParentWrapping = false;
 
     // quirks
     std::vector<std::string> detectedQuirks {};

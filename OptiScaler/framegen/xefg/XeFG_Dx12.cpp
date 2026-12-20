@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "XeFG_Dx12.h"
 #include <dlssnr/FrameEvents213.h>
+#include <dlssnr/HudProbe22_Dx12.h>
 
 #include <hudfix/Hudfix_Dx11.h>
 #include <hudfix/Hudfix_Dx12.h>
@@ -471,6 +472,7 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
             return false;
         }
 
+        _hudComposition22 = false;
         LOG_INFO("XeFG context created");
         DlssNr::Events213::NewContext();
         _hudlessFormats.Clear();
@@ -763,6 +765,7 @@ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueu
 
     if (!Config::Instance()->FGUIPremultipliedAlpha.value_or_default())
         params.initFlags |= XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA;
+    _hudPremul22 = !(params.initFlags & XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA);
 
     LOG_DEBUG("Inverted Depth: {}", Config::Instance()->FGXeFGDepthInverted.value_or_default());
     LOG_DEBUG("Jittered Velocity: {}", Config::Instance()->FGXeFGJitteredMV.value_or_default());
@@ -902,6 +905,7 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
 
     if (!Config::Instance()->FGUIPremultipliedAlpha.value_or_default())
         params.initFlags |= XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA;
+    _hudPremul22 = !(params.initFlags & XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA);
 
     LOG_DEBUG("Inverted Depth: {}", Config::Instance()->FGXeFGDepthInverted.value_or_default());
     LOG_DEBUG("Jittered Velocity: {}", Config::Instance()->FGXeFGJitteredMV.value_or_default());
@@ -1136,6 +1140,7 @@ bool XeFG_Dx12::Dispatch()
 #endif // !DONT_USE_XMX
 
         auto uiResult = XeFGProxy::SetUiCompositionState()(_swapChainContext, uiState);
+        _hudComposition22 = _uiComposition && uiResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
 
         if (uiResult != XEFG_SWAPCHAIN_RESULT_SUCCESS)
             LOG_ERROR("SetUiCompositionState error: {} ({})", magic_enum::enum_name(uiResult), (UINT) uiResult);
@@ -1404,6 +1409,9 @@ bool XeFG_Dx12::Dispatch()
             SetResource(res);
         }
     }
+
+    if (_hud22)
+        TagUi22(fIndex, willDispatchFrame);
 
     XeFGProxy::EnableDebugFeature()(_swapChainContext, XEFG_SWAPCHAIN_DEBUG_FEATURE_TAG_INTERPOLATED_FRAMES,
                                     Config::Instance()->FGXeFGDebugView.value_or_default(), nullptr);
@@ -1788,6 +1796,7 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
 void XeFG_Dx12::ReleaseObjects()
 {
+    _hud22.reset();
     // LEMMY_HUD213_BEGIN
     if (_hud213 && _hud213->enabled && _swapChainContext && XeFGProxy::SetUiCompositionState())
         XeFGProxy::SetUiCompositionState()(_swapChainContext, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED);
@@ -2004,10 +2013,146 @@ bool XeFG_Dx12::RecordOpaqueHud(int index, UINT64 version)
 }
 
 // LEMMY_HUD213_END
+// Sample before optional overlays. Never coerce a ValidNow resource to a longer
+// lifetime, fill a missing guide, or wait for a busy resource slot or allocator.
+void XeFG_Dx12::ObserveHud22(int index)
+{
+    auto* config = Config::Instance();
+    const bool protect = config->FGXeFGTranslucentHud.value_or_default();
+    const auto input = State::Instance().activeFgInput;
+    auto skip = [this]()
+    {
+        if (_hud22)
+            _hud22->Reset();
+    };
+    if ((!protect && !config->FGXeFGHudlessProbe.value_or_default()) || (_hud22 && _hud22->stopped) ||
+        !_isActive || _waitingNewFrameData || IsPaused() || IsHdr() || _generationOff || !_swapChain ||
+        !_swapChainContext || !_device || !_gameCommandQueue || !_uiFence || _countNeedsReinit || _guideMisses ||
+        _hudlessFormats.blocked.load(std::memory_order_acquire) || index != GetIndex() || !_lastDispatchedFrame ||
+        _frameCount != _lastDispatchedFrame + 1 || _reset[index] || WaitingExecution(index) ||
+        (input != FGInput::DLSSG && input != FGInput::FSRFG && input != FGInput::FSRFG30 && input != FGInput::XeFG &&
+         input != FGInput::NvngxFG) || config->FGDrawUIOverFG.value_or_default() || State::Instance().fgHudlessCompare ||
+        config->FGDisableHudless.value_or_default() || config->FGRectLeft.has_value() || config->FGRectTop.has_value() ||
+        config->FGRectWidth.has_value() || config->FGRectHeight.has_value() || _interpolationLeft[index].value_or(0) ||
+        _interpolationTop[index].value_or(0) || (_interpolationWidth[index] && _interpolationWidth[index] != _width) ||
+        (_interpolationHeight[index] && _interpolationHeight[index] != _height))
+        return skip();
+
+    std::shared_lock lock(_resourceMutex[index], std::try_to_lock);
+    if (!lock || _noHudless[index] || !IsResourceReady(FG_ResourceType::Depth, index) ||
+        !IsResourceReady(FG_ResourceType::Velocity, index))
+        return skip();
+    auto& resources = _frameResources[index];
+    auto plane = [&](FG_ResourceType type) -> Dx12Resource*
+    {
+        auto it = resources.find(type);
+        if (it == resources.end())
+            return nullptr;
+        auto& r = it->second;
+        if (!r.GetResource() || r.validity != FG_ResourceValidity::UntilPresent || r.waitingExecution ||
+            r.left || r.top || r.width != _width || r.height != _height || IsResourceReady(type, index))
+            return nullptr;
+        return &r;
+    };
+    auto* clean = plane(FG_ResourceType::HudlessColor);
+    if (!clean || _width < Hud22::Columns * Hud22::Pixels || _height < Hud22::Rows)
+        return skip();
+
+    Microsoft::WRL::ComPtr<IDXGISwapChain3> chain;
+    Microsoft::WRL::ComPtr<ID3D12Resource> back;
+    if (FAILED(_swapChain->QueryInterface(IID_PPV_ARGS(&chain))) ||
+        FAILED(chain->GetBuffer(chain->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&back))))
+        return skip();
+    const auto format = back->GetDesc().Format;
+    const auto compatible = [&](ID3D12Resource* texture)
+    {
+        Microsoft::WRL::ComPtr<ID3D12Device> owner;
+        if (FAILED(texture->GetDevice(IID_PPV_ARGS(&owner))) || owner.Get() != _device)
+            return false;
+        const auto desc = texture->GetDesc();
+        return desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && desc.SampleDesc.Count == 1 &&
+               desc.DepthOrArraySize == 1 && desc.MipLevels == 1 && desc.Width == _width &&
+               desc.Height == _height && desc.Format == format;
+    };
+    if ((format != DXGI_FORMAT_R8G8B8A8_UNORM && format != DXGI_FORMAT_B8G8R8A8_UNORM) ||
+        !compatible(back.Get()) || !compatible(clean->GetResource()) || clean->GetResource() == back.Get())
+        return skip();
+
+    auto* ui = _noUi[index] || config->FGDisableUI.value_or_default() ? nullptr : plane(FG_ResourceType::UIColor);
+    if (ui && (ui->copy || ui->GetResource() == clean->GetResource() || ui->GetResource() == back.Get() ||
+               !compatible(ui->GetResource())))
+        ui = nullptr;
+    if (!_hud22)
+    {
+        _hud22 = std::make_shared<Hud22::Probe>();
+        if (!_hud22->Init(_device))
+            return _hud22->Fail();
+    }
+    auto& probe = *_hud22;
+    const auto completed = _uiFence->GetCompletedValue();
+    probe.Begin(_frameCount, { _width, _height, UINT(input), format, _hudPremul22 },
+                { uintptr_t(clean->GetResource()), ui ? uintptr_t(ui->GetResource()) : 0 }, completed);
+    if (!probe.Due() || !_uiCommandAllocator[0] || !_uiCommandAllocator[index] || !_uiCommandList[index] ||
+        completed < _uiAllocatorFenceValues[index])
+        return;
+    // Do not flush another pending list or let a newer out-of-order signal retire this sample early.
+    for (bool pending : _uiCommandListResetted)
+        if (pending)
+            return;
+    auto* list = GetUICommandList(index);
+    if (!list)
+        return;
+    probe.fence = _uiAllocatorFenceValues[index];
+    probe.frame = _frameCount;
+    probe.captured = probe.current;
+    probe.relevant = true;
+    probe.Copy(list, 0, back.Get(), D3D12_RESOURCE_STATE_PRESENT);
+    probe.Copy(list, 1, clean->GetResource(), clean->state);
+    if (ui)
+        probe.Copy(list, 2, ui->GetResource(), ui->state);
+}
+
+// The normal SDK path already receives ValidNow UI. Only supply a genuine,
+// deferred UI layer if the user enabled native composition and the SDK agreed.
+// Never switch the mode or draw onto the backbuffer here.
+void XeFG_Dx12::TagUi22(int index, UINT64 frame)
+{
+    auto& probe = *_hud22;
+    if (!_hudComposition22 || !Config::Instance()->FGXeFGTranslucentHud.value_or_default() ||
+        !_isActive || IsPaused() || _generationOff || probe.rejected || !probe.current.ui ||
+        frame != probe.previous || frame != _frameCount || !probe.history.Supports(frame, probe.current) ||
+        Config::Instance()->FGDrawUIOverFG.value_or_default() || Config::Instance()->FGDisableUI.value_or_default() ||
+        !Config::Instance()->FGXeFGUIComposition.value_or_default() || !XeFGProxy::D3D12TagFrameResource() ||
+        Version() < feature_version { 1, 2, 2 })
+        return;
+    std::shared_lock lock(_resourceMutex[index], std::try_to_lock);
+    if (!lock || !IsResourceReady(FG_ResourceType::HudlessColor, index) ||
+        IsResourceReady(FG_ResourceType::UIColor, index))
+        return;
+    auto ui = GetResourceData(FG_ResourceType::UIColor, index);
+    const auto clean = GetResourceData(FG_ResourceType::HudlessColor, index);
+    if (ui.validity != XEFG_SWAPCHAIN_RV_UNTIL_NEXT_PRESENT || uintptr_t(ui.pResource) != probe.current.ui ||
+        uintptr_t(clean.pResource) != probe.current.clean || ui.resourceBase.x || ui.resourceBase.y ||
+        ui.resourceSize.x != _width || ui.resourceSize.y != _height)
+        return;
+    const auto result = XeFGProxy::D3D12TagFrameResource()(_swapChainContext, nullptr, uint32_t(frame), &ui);
+    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    {
+        probe.rejected = true;
+        LOG_WARN("XeFG rejected deferred HUD at frame {} ({}), no further extra UI tags", frame, int(result));
+    }
+    else if (++probe.tagged == 1)
+        LOG_INFO("XeFG verified translucent HUD, first deferred UI tag at frame {}", frame);
+}
+
 bool XeFG_Dx12::Present()
 {
     auto fIndex = GetIndexWillBeDispatched();
     LOG_DEBUG("fIndex: {}", fIndex);
+
+    if (_hud22 || Config::Instance()->FGXeFGHudlessProbe.value_or_default() ||
+        Config::Instance()->FGXeFGTranslucentHud.value_or_default())
+        ObserveHud22(fIndex);
 
     if (Config::Instance()->FGDrawUIOverFG.value_or_default())
     {
@@ -2110,7 +2255,9 @@ bool XeFG_Dx12::Present()
             else
                 LOG_ERROR("_uiCommandList[{}]->Close() error: {:X}", fIndex, (UINT) closeResult);
 
-            _gameCommandQueue->Signal(_uiFence, _uiAllocatorFenceValues[fIndex]);
+            const auto signal = _gameCommandQueue->Signal(_uiFence, _uiAllocatorFenceValues[fIndex]);
+            if (_hud22 && _hud22->fence == _uiAllocatorFenceValues[fIndex] && (closeResult != S_OK || FAILED(signal)))
+                _hud22->Fail();
 
             _uiCommandListResetted[fIndex] = false;
         }

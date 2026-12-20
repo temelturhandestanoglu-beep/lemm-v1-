@@ -1,0 +1,165 @@
+diff --git a/src/mfg_swapchain.h b/src/mfg_swapchain.h
+index 7ebbdb9..57e0fe3 100644
+--- a/src/mfg_swapchain.h
++++ b/src/mfg_swapchain.h
+@@ -1120,18 +1120,33 @@ static void releaseExtraTextures() {
+     g_mfg.extraFmt = DXGI_FORMAT_UNKNOWN;
+ }
+
+-static void drainPresentQueueGpu() {
+-    if (g_mfg.fence && g_mfg.presentQueue && g_mfg.fenceEv) {
+-        g_mfg.presentQueue->Signal(g_mfg.fence, ++g_mfg.fenceVal);
+-        if (g_mfg.fence->GetCompletedValue() < g_mfg.fenceVal) {
+-            g_mfg.fence->SetEventOnCompletion(g_mfg.fenceVal, g_mfg.fenceEv);
+-            WaitForSingleObject(g_mfg.fenceEv, 1000);
+-        }
+-    }
++// A resize can arrive between generation and the first present.
++static bool ensurePresentFence() {
++    if (!g_mfg.presentQueue) return false;
++    if (!g_mfg.presentDev &&
++        FAILED(g_mfg.presentQueue->GetDevice(IID_PPV_ARGS(&g_mfg.presentDev)))) return false;
++    if (!g_mfg.fence &&
++        FAILED(g_mfg.presentDev->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&g_mfg.fence)))) return false;
++    if (!g_mfg.fenceEv) g_mfg.fenceEv = CreateEventA(nullptr, FALSE, FALSE, nullptr);
++    return g_mfg.fenceEv != nullptr;
++}
++
++static bool drainPresentQueueGpu() {
++    if (!g_mfg.fence && !g_mfg.extraLayersAlloc) return true;
++    if (!ensurePresentFence()) return false;
++    const UINT64 target = ++g_mfg.fenceVal;
++    if (FAILED(g_mfg.presentQueue->Signal(g_mfg.fence, target))) return false;
++    UINT64 done = g_mfg.fence->GetCompletedValue();
++    if (done < target) {
++        if (FAILED(g_mfg.fence->SetEventOnCompletion(target, g_mfg.fenceEv)) ||
++            WaitForSingleObject(g_mfg.fenceEv, 1000) != WAIT_OBJECT_0) return false;
++        // An older registration can wake the event after a timeout. Check this submission.
++        done = g_mfg.fence->GetCompletedValue();
++    }
++    return done != UINT64_MAX && done >= target;
+ }
+
+ static void releasePresentGpuResources() {
+-    drainPresentQueueGpu();
+     g_mfg.overlay.releaseGpu();
+     g_mfg.tele.gpuTs.release();
+     releaseExtraTextures();
+@@ -1178,7 +1193,7 @@ static void unhookSwapChainsLocked() {
+     }
+ }
+
+-static void waitForActivePresentsZero(DWORD maxMs) {
++static bool waitForActivePresentsZero(DWORD maxMs) {
+     uint64_t deadline = GetTickCount64() + maxMs;
+     while ((g_mfg.activeRealPresents.load(std::memory_order_seq_cst) > 0 ||
+             g_mfg.activeProxyPresents.load(std::memory_order_seq_cst) > 0 ||
+@@ -1186,6 +1201,9 @@ static void waitForActivePresentsZero(DWORD maxMs) {
+            GetTickCount64() < deadline) {
+         Sleep(1);
+     }
++    return !g_mfg.activeRealPresents.load(std::memory_order_seq_cst) &&
++           !g_mfg.activeProxyPresents.load(std::memory_order_seq_cst) &&
++           !g_mfg.activeMfgDispatches.load(std::memory_order_seq_cst);
+ }
+
+ static void waitForActiveDispatchesZero(DWORD maxMs) {
+@@ -1197,6 +1215,7 @@ static void waitForActiveDispatchesZero(DWORD maxMs) {
+ }
+
+ static void releaseAllPresentObjects() {
++    drainPresentQueueGpu(); // final teardown is still best effort
+     releasePresentGpuResources();
+     g_mfg.tele.releaseGpu();
+     g_mfg.lastFgDevice.store(nullptr, std::memory_order_release);
+@@ -1700,9 +1719,10 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
+     if (!dev || !refOut) return false;
+     neededLayers = std::clamp(neededLayers, 1, MAX_EXTRA_FRAMES);
+     D3D12_RESOURCE_DESC rd = refOut->GetDesc();
+-    if (g_mfg.extraW != (UINT)rd.Width || g_mfg.extraH != rd.Height || g_mfg.extraFmt != rd.Format) {
+-        releaseExtraTextures();
+-    }
++    // A dispatch is not a resize barrier. Keep the old ring intact and let AMD supply 2x
++    // until a compatible output or a drained ResizeBuffers arrives.
++    if (g_mfg.extraLayersAlloc && (g_mfg.extraW != (UINT)rd.Width || g_mfg.extraH != rd.Height ||
++                                  g_mfg.extraFmt != rd.Format)) return false;
+     if (g_mfg.extraLayersAlloc >= neededLayers && g_mfg.extraRing[0][neededLayers - 1]) {
+         return true;
+     }
+@@ -1716,15 +1736,17 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
+         for (int s = 0; s < RING_SLOTS; s++) {
+             if (FAILED(dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &nd,
+                     D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&g_mfg.extraRing[s][i])))) {
+-                // Clean up partially allocated layer i without breaking previously allocated layers!
+-                for (int k = 0; k < s; k++) {
+-                    if (g_mfg.extraRing[k][i]) { g_mfg.extraRing[k][i]->Release(); g_mfg.extraRing[k][i] = nullptr; }
+-                }
++                // Only published layers can be in flight. Roll back this whole expansion.
++                for (int layer = g_mfg.extraLayersAlloc; layer <= i; ++layer)
++                    for (int k = 0; k < RING_SLOTS; ++k) {
++                        auto& tex = g_mfg.extraRing[k][layer];
++                        if (tex) { tex->Release(); tex = nullptr; }
++                    }
+                 return false;
+             }
+         }
+-        g_mfg.extraLayersAlloc = i + 1;
+     }
++    g_mfg.extraLayersAlloc = neededLayers;
+     g_mfg.extraW = (UINT)rd.Width;
+     g_mfg.extraH = rd.Height;
+     g_mfg.extraFmt = rd.Format;
+@@ -1736,14 +1758,7 @@ static bool ensureExtraTextures(ID3D12Device* dev, ID3D12Resource* refOut, int n
+ }
+
+ static bool ensurePresentCmd(ID3D12Resource* bb) {
+-    if (!g_mfg.presentQueue || !bb) return false;
+-    if (!g_mfg.presentDev) {
+-        if (FAILED(g_mfg.presentQueue->GetDevice(IID_PPV_ARGS(&g_mfg.presentDev)))) return false;
+-    }
+-    if (!g_mfg.fence) {
+-        if (FAILED(g_mfg.presentDev->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&g_mfg.fence)))) return false;
+-        g_mfg.fenceEv = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+-    }
++    if (!bb || !ensurePresentFence()) return false;
+     for (int i = 0; i < CMD_RING_SLOTS; i++) {
+         if (!g_mfg.cmdAlloc[i]) {
+             if (FAILED(g_mfg.presentDev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&g_mfg.cmdAlloc[i])))) return false;
+@@ -2842,10 +2857,17 @@ static HRESULT STDMETHODCALLTYPE hook_RealResizeBuffers(
+     }
+     UINT adjBufCount = (bufCount > 0 && bufCount < MIN_REAL_SWAPCHAIN_BUFFERS) ? MIN_REAL_SWAPCHAIN_BUFFERS : bufCount;
+     g_mfg.scResizing.store(true, std::memory_order_seq_cst);
+-    waitForActivePresentsZero(500);
++    if (!waitForActivePresentsZero(500)) {
++        g_mfg.scResizing.store(false, std::memory_order_seq_cst);
++        return DXGI_ERROR_WAS_STILL_DRAWING;
++    }
+     HRESULT hr = S_OK;
+     {
+         std::lock_guard<std::mutex> lk(g_mfg.mtx);
++        if (!drainPresentQueueGpu()) {
++            g_mfg.scResizing.store(false, std::memory_order_seq_cst);
++            return DXGI_ERROR_WAS_STILL_DRAWING;
++        }
+         releasePresentGpuResources();
+         if (g_mfg.log) g_mfg.log("[RDNA-MLFG] MFG: ResizeBuffers(%u->%u, %ux%u, fmt=%d)\n", bufCount, adjBufCount, w, h, (int)fmt);
+         hr = g_mfg.origResizeBuffers(sc, adjBufCount, w, h, fmt, flags);
+@@ -2878,10 +2900,17 @@ static HRESULT STDMETHODCALLTYPE hook_RealResizeBuffers1(
+         }
+     }
+     g_mfg.scResizing.store(true, std::memory_order_seq_cst);
+-    waitForActivePresentsZero(500);
++    if (!waitForActivePresentsZero(500)) {
++        g_mfg.scResizing.store(false, std::memory_order_seq_cst);
++        return DXGI_ERROR_WAS_STILL_DRAWING;
++    }
+     HRESULT hr = S_OK;
+     {
+         std::lock_guard<std::mutex> lk(g_mfg.mtx);
++        if (!drainPresentQueueGpu()) {
++            g_mfg.scResizing.store(false, std::memory_order_seq_cst);
++            return DXGI_ERROR_WAS_STILL_DRAWING;
++        }
+         releasePresentGpuResources();
+         if (g_mfg.log) g_mfg.log("[RDNA-MLFG] MFG: ResizeBuffers1(%u->%u, %ux%u, fmt=%d)\n", bufCount, adjBufCount, w, h, (int)fmt);
+         hr = g_mfg.origResizeBuffers1(sc, adjBufCount, w, h, fmt, flags, passMasks, passQueues);

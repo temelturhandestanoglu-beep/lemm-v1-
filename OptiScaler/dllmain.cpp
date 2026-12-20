@@ -1911,6 +1911,17 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
         // OpenFG: on the game's DLSS-FG it serves Streamline's DLSS-FG calls as the NGX provider (the game's own
         // switch and multiplier, Streamline's pacing, MFG), anywhere else it rides on the FSR FG swapchain (2X)
+        // One owner for the session. On unsupported input, never start the
+        // dedicated generator or reinterpret native game FG as upscaler guides.
+        if (State::Instance().activeFgOutput == FGOutput::AmdMfg)
+        {
+            auto& fg = State::Instance();
+            fg.amdMfgRequested22 = true;
+            fg.activeFgOutput = fg.activeFgInput == FGInput::Upscaler ? FGOutput::FSRFG : FGOutput::NoFG;
+            if (fg.activeFgOutput == FGOutput::NoFG)
+                LOG_WARN("AMD MFG requires FGInput=upscaler");
+        }
+
         const bool openFgOutput = State::Instance().activeFgOutput == FGOutput::OpenFG;
 
         if (openFgOutput && OpenFG::OnGameDlssg(State::Instance().activeFgInput))

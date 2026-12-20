@@ -22,6 +22,10 @@ namespace LemmyHud213
 struct Layer;
 }
 // LEMMY_HUD213_END
+namespace Hud22
+{
+struct Probe;
+}
 class XeFG_Dx12 : public virtual IFGFeature_Dx12
 {
   private:
@@ -54,6 +58,11 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     std::shared_ptr<LemmyHud213::Layer> _hud213;
     bool RecordOpaqueHud(int index, UINT64 version);
     // LEMMY_HUD213_END
+    std::shared_ptr<Hud22::Probe> _hud22;
+    bool _hudComposition22 = false;
+    bool _hudPremul22 = true;
+    void ObserveHud22(int index);
+    void TagUi22(int index, UINT64 frame);
 
     // Dynamic MFG
     XeFG_DynamicCount _dynamicCount;

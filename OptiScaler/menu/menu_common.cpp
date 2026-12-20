@@ -6635,6 +6635,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         { FGOutput::XeFG, "XeFG", "XeFG - heaviest, but best universal FG\n\nXeFG 3 overall deals best with HUD\n\nEnable UI Composition if HUD ghosting" },
         { FGOutput::Reprojection, "Reprojection (WIP)", "Reprojects the game image using new mouse data\nKinda like Reflex 2, perceived latency improvement\n\n- REQUIRES DLSSG VIA STREAMLINE AS INPUT\n- Only works with first person perspective games\n- Only mouse, no controller\n- If possible, disable any mouse/camera smoothing in the game\n" },
         { FGOutput::OpenFG, "OpenFG (experimental)", "OpenFG: our DLSS-FG reimplementation, RX 9000 and RX 7000 (RX 7000 experimental)\nNeeds nvngx_dlssg.dll in the game's folder (the weights come from it)\n\nFG Input DLSSG: runs as the game's DLSS Frame Generation, the game's own\nswitch and multiplier (up to 6X), Streamline paces\nOther inputs: on the FSR FG swapchain, 2X, or up to 6X with its Multiplier\n(OptiScaler paces them), OpenFG switch below" },
+        { FGOutput::AmdMfg, "AMD MFG (2x-6x)", "RX 9000 / DX12 / Windows 11. Oyun içi yükseltici gerekir. Çarpan için Home. Deneysel." },
     };
 
     // clang-format on
@@ -6679,6 +6680,13 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     // D3D9 presents generated frames through its XeFG presenter only
     const bool d3d9Route = state.swapchainApi == API::DX9 || state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12;
     outputOptions[fsrfgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
+
+    auto& amdMfg = outputOptions[static_cast<uint32_t>(FGOutput::AmdMfg)];
+    amdMfg.set_disabled(state.swapchainApi != API::DX12 || state.swapchainInteropApi != SwapchainInteropApi::None ||
+                            state.isWindows10 || primaryGpu.vendorId != VendorId::AMD,
+                        "AMD MFG için Windows 11, RX 9000 ve doğrudan DX12 gerekir");
+    amdMfg.set_disabled(config->FGInput.value_or_default() != FGInput::Upscaler || finalImageOptiFg,
+                        "Kare girdisini yükseltici yapın ve ölçeklemesiz NR seçeneğini kapatın");
 
     // OpenFG output requirements: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output, or Vulkan
     // with [FrameGen] OpenFGVulkan (experimental)
@@ -6900,7 +6908,15 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             }
         }
 
-        state.fgSettingsChanged = state.activeFgOutput != configFgOutput || state.openFgActive != configOpenFg ||
+        const bool wantAmd = configFgOutput == FGOutput::AmdMfg;
+        if (wantAmd)
+            configFgOutput = FGOutput::FSRFG;
+        if (state.amdMfgRequested22)
+            ImGui::TextUnformatted(state.amdMfgReady22.load()
+                ? "AMD MFG | Home ile 2x-6x veya dinamik DFG"
+                : "AMD MFG etkin değil. Oyun girdisini ve OptiScaler.log dosyasını kontrol edin.");
+        state.fgSettingsChanged = wantAmd != state.amdMfgRequested22 ||
+                                  state.activeFgOutput != configFgOutput || state.openFgActive != configOpenFg ||
                                   state.activeFgInput != configFgInput || configNvngxChanged;
 
         if (state.fgSettingsChanged)
@@ -7477,7 +7493,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
             const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
                                                 config->FfxFGIndex.value_or_default(), _ffxFGIndex);
-            if (versions > 0)
+            if (versions > 0 && !state.amdMfgReady22.load())
             {
                 ImGui::PushItemWidth(115.0f * menuResScale);
 

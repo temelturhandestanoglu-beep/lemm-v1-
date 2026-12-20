@@ -66,8 +66,9 @@ extern "C" __declspec(dllexport) unsigned LemmyAmdReady22() {
         raise ValueError("Unexpected loader edit")
     cpp.write_bytes(c.encode())
     patch = Path(__file__).resolve().with_name("queue.patch")
-    if patch.exists():
-        git("apply", "--whitespace=nowarn", str(patch))
+    if not patch.is_file():
+        raise FileNotFoundError(patch)
+    git("apply", "--whitespace=nowarn", str(patch))
 
 if __name__ == "__main__":
     adapt(Path(sys.argv[1]).resolve())

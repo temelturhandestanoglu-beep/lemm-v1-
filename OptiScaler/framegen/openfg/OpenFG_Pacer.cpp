@@ -525,15 +525,16 @@ class Pacer final : public IDXGISwapChain4
         if ((remake || count > _gensN) && _gensFailed && Clock::now() - _gensFailedAt < std::chrono::seconds(2))
             return false;
 
-        if ((remake && !MakeGens(device, format)) || (count > _gensN && !GrowGens(device, count)))
-            return false;
-
-        // textures replaced a few seconds ago: nothing can still use them
+        // Honour the existing retirement delay, but reclaim eligible sets before retrying an allocation.
+        // Waiting for allocation success here could leave a resize permanently over budget.
         while (!_graveyard.empty() && Clock::now() - _graveyard.front().since > std::chrono::seconds(3))
         {
             _graveyard.front().resource->Release();
             _graveyard.pop_front();
         }
+
+        if ((remake && !MakeGens(device, format)) || (count > _gensN && !GrowGens(device, count)))
+            return false;
 
         // the copies out of this set done on the GPU before the next real frame writes it
         if (!WaitFence(_present.fence, _setFence[s], 30))
@@ -554,6 +555,19 @@ class Pacer final : public IDXGISwapChain4
             frame.outputs[k] = k < count ? _gens[s][k] : nullptr;
 
         return true;
+    }
+
+    // Only [first, limit) was being allocated, under _jobMutex. No command list has seen these
+    // layers yet. Keep published layers (including in-flight sets) and their retirement policy intact.
+    void RollbackNewGens(uint32_t first, uint32_t limit)
+    {
+        for (auto& set : _gens)
+            for (uint32_t k = first; k < limit; ++k)
+                if (set[k])
+                {
+                    set[k]->Release();
+                    set[k] = nullptr;
+                }
     }
 
     // The generated frames' textures for the swapchain's size in `format`, for every count up to 6X at once (caller
@@ -599,6 +613,7 @@ class Pacer final : public IDXGISwapChain4
                 {
                     if (!_gensFailed)
                         LOG_ERROR("OpenFG pacer: can't create the generated frame textures (out of VRAM?), trying again every 2 s");
+                    RollbackNewGens(0, n);
                     _genFormat = DXGI_FORMAT_UNKNOWN;
                     _gensFailed = true;
                     _gensFailedAt = Clock::now();
@@ -638,6 +653,7 @@ class Pacer final : public IDXGISwapChain4
                 {
                     if (!_gensFailed)
                         LOG_ERROR("OpenFG pacer: can't create the generated frame textures for {} frames (out of VRAM?), trying again every 2 s", count);
+                    RollbackNewGens(_gensN, count);
                     _gensFailed = true;
                     _gensFailedAt = Clock::now();
                     return false;

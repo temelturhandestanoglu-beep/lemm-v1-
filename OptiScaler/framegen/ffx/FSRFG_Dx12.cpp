@@ -16,6 +16,11 @@
 #include <magic_enum.hpp>
 #include <DirectXMath.h>
 
+#include <wrl/client.h>
+#include <proxies/FfxApi_Proxy.h>
+#include <dlssnr/AmdMfgPolicy22.h>
+#include <dlssnr/AmdMfg22.inl>
+
 using namespace DirectX;
 
 #define FFX_FRAMEGENERATION_SWAPCHAIN_DX12_VERSION_MAJOR 3
@@ -294,7 +299,7 @@ void FSRFG_Dx12::ConfigureFramePaceTuning()
         cfgDesc.key = 2; // FfxSwapchainFramePacingTuning
         cfgDesc.ptr = &fpt;
 
-        auto result = FfxApiProxy::D3D12_Configure(&_swapChainContext, &cfgDesc.header);
+        auto result = Api22().Configure(&_swapChainContext, &cfgDesc.header);
         LOG_DEBUG("HybridSpin D3D12_Configure result: {}", FfxApiProxy::ReturnCodeToString(result));
     }
 }
@@ -317,7 +322,7 @@ feature_version FSRFG_Dx12::Version()
 HWND FSRFG_Dx12::Hwnd() { return _hwnd; }
 
 // OpenFG generates on this swapchain instead of the FFX interpolation: the FPS counter and the menu say so
-const char* FSRFG_Dx12::Name() { return OpenFG::Active() ? "OpenFG" : "FSR-FG"; }
+const char* FSRFG_Dx12::Name() { return _amd22 ? "AMD MFG" : (OpenFG::Active() ? "OpenFG" : "FSR-FG"); }
 
 static void fgLogCallback(uint32_t type, const wchar_t* message)
 {
@@ -413,7 +418,7 @@ bool FSRFG_Dx12::Dispatch()
         }
     }
 
-    FfxApiProxy::D3D12_Configure(&_swapChainContext, &uiDesc.header);
+    Api22().Configure(&_swapChainContext, &uiDesc.header);
 
     if (fgConfig.HUDLessColor.resource != nullptr)
     {
@@ -512,14 +517,14 @@ bool FSRFG_Dx12::Dispatch()
     fgConfig.frameID = willDispatchFrame;
     fgConfig.swapChain = _swapChain;
 
-    ffxReturnCode_t retCode = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);
+    ffxReturnCode_t retCode = Api22().Configure(&_fgContext, &fgConfig.header);
     LOG_DEBUG("D3D12_Configure result: {0:X}, frame: {1}, fIndex: {2}", retCode, willDispatchFrame, fIndex);
 
     ffxConfigureDescGlobalDebug1 fgLogging = {};
     fgLogging.header.type = FFX_API_CONFIGURE_DESC_TYPE_GLOBALDEBUG1;
     fgLogging.fpMessage = &fgLogCallback;
     fgLogging.debugLevel = FFX_API_CONFIGURE_GLOBALDEBUG_LEVEL_VERBOSE;
-    ffxReturnCode_t loggingRetCode = FfxApiProxy::D3D12_Configure(&_fgContext, &fgLogging.header);
+    ffxReturnCode_t loggingRetCode = Api22().Configure(&_fgContext, &fgLogging.header);
 
     bool dispatchResult = false;
     if (retCode == FFX_API_RETURN_OK && _isActive)
@@ -624,7 +629,7 @@ bool FSRFG_Dx12::Dispatch()
 
         dfgPrepare.viewSpaceToMetersFactor = _meterFactor[fIndex];
 
-        retCode = FfxApiProxy::D3D12_Dispatch(&_fgContext, &dfgPrepare.header);
+        retCode = Api22().Dispatch(&_fgContext, &dfgPrepare.header);
         LOG_DEBUG("D3D12_Dispatch result: {0}, frame: {1}, fIndex: {2}, commandList: {3:X}", retCode, willDispatchFrame,
                   fIndex, (size_t) dfgPrepare.commandList);
 
@@ -1159,7 +1164,7 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
         return FFX_API_RETURN_OK;
     }
 
-    auto dispatchResult = FfxApiProxy::D3D12_Dispatch(&_fgContext, &params->header);
+    auto dispatchResult = Api22().Dispatch(&_fgContext, &params->header);
     LOG_DEBUG("D3D12_Dispatch result: {}, fIndex: {}", (UINT) dispatchResult, fIndex);
 
     _lastFrameId = params->frameID;
@@ -1195,7 +1200,7 @@ void FSRFG_Dx12::DestroyFGContext()
 
     if (_fgContext != nullptr)
     {
-        auto result = FfxApiProxy::D3D12_DestroyContext(&_fgContext, nullptr);
+        auto result = Api22().DestroyContext(&_fgContext, nullptr);
 
         if (!(State::Instance().isShuttingDown))
             LOG_INFO("D3D12_DestroyContext result: {0:X}", result);
@@ -1252,8 +1257,9 @@ bool FSRFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQue
     ffxReturnCode_t result;
     {
         // OpenFG 3X and up: its pacer goes under this swapchain (the FFX creates the real one on this thread)
+        BindAmdMfg22(realFactory, realQueue);
         OpenFG::FfxSwapchainScope ffxScope;
-        result = FfxApiProxy::D3D12_CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
+        result = Api22().CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
     }
 
     if (result == FFX_API_RETURN_OK)
@@ -1300,8 +1306,9 @@ bool FSRFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQu
 
     ffxReturnCode_t result;
     {
+        BindAmdMfg22(realFactory, realQueue);
         OpenFG::FfxSwapchainScope ffxScope;
-        result = FfxApiProxy::D3D12_CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
+        result = Api22().CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
     }
 
     if (result == FFX_API_RETURN_OK)
@@ -1349,7 +1356,7 @@ bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
 
         if (_swapChainContext != nullptr)
         {
-            auto result = FfxApiProxy::D3D12_DestroyContext(&_swapChainContext, nullptr);
+            auto result = Api22().DestroyContext(&_swapChainContext, nullptr);
             LOG_INFO("Destroy Ffx Swapchain Result: {}({})", result, FfxApiProxy::ReturnCodeToString(result));
         }
 
@@ -1376,7 +1383,7 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     // Changing the format of the hudless resource requires a new context
     if (_fgContext != nullptr && (_lastHudlessFormat != _usingHudlessFormat))
     {
-        auto result = FfxApiProxy::D3D12_DestroyContext(&_fgContext, nullptr);
+        auto result = Api22().DestroyContext(&_fgContext, nullptr);
         _fgContext = nullptr;
     }
 
@@ -1389,7 +1396,7 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
         m_FrameGenerationConfig.presentCallback = nullptr;
         m_FrameGenerationConfig.HUDLessColor = FfxApiResource({});
 
-        auto result = FfxApiProxy::D3D12_Configure(&_fgContext, &m_FrameGenerationConfig.header);
+        auto result = Api22().Configure(&_fgContext, &m_FrameGenerationConfig.header);
 
         _isActive = (result == FFX_API_RETURN_OK);
 
@@ -1404,15 +1411,43 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     versionQuery.device = device; // only for DirectX 12 applications
     uint64_t versionCount = 0;
     versionQuery.outputCount = &versionCount;
-    // get number of versions for allocation
-    FfxApiProxy::D3D12_Query(nullptr, &versionQuery.header);
+    if (Api22().Query(nullptr, &versionQuery.header) != FFX_API_RETURN_OK ||
+        !LemmyAmd22::ValidCount(versionCount))
+    {
+        LOG_WARN("FG provider returned no valid version list");
+        _isActive = false;
+        return;
+    }
+    const auto capacity = versionCount;
 
     State::Instance().ffxFGVersionIds.resize(versionCount);
     State::Instance().ffxFGVersionNames.resize(versionCount);
     versionQuery.versionIds = State::Instance().ffxFGVersionIds.data();
     versionQuery.versionNames = State::Instance().ffxFGVersionNames.data();
-    // fill version ids and names arrays.
-    FfxApiProxy::D3D12_Query(nullptr, &versionQuery.header);
+    if (Api22().Query(nullptr, &versionQuery.header) != FFX_API_RETURN_OK ||
+        !LemmyAmd22::ValidCount(versionCount) || versionCount > capacity)
+    {
+        State::Instance().ffxFGVersionNames.clear();
+        State::Instance().ffxFGVersionIds.clear();
+        _isActive = false;
+        LOG_WARN("FG provider enumeration failed");
+        return;
+    }
+    State::Instance().ffxFGVersionNames.resize(versionCount);
+    State::Instance().ffxFGVersionIds.resize(versionCount);
+    const int selected = LemmyAmd22::Select(State::Instance().ffxFGVersionIds.data(),
+                                            State::Instance().ffxFGVersionNames.data(), versionCount,
+                                            _amd22 != nullptr, Config::Instance()->FfxFGIndex.value_or_default());
+    if (selected < 0 ||
+        std::any_of(State::Instance().ffxFGVersionNames.begin(), State::Instance().ffxFGVersionNames.end(),
+                    [](const char* value) { return !value || !*value; }))
+    {
+        State::Instance().ffxFGVersionNames.clear();
+        State::Instance().ffxFGVersionIds.clear();
+        _isActive = false;
+        LOG_WARN("Required FG provider unavailable");
+        return;
+    }
 
     ffxCreateBackendDX12Desc backendDesc {};
     backendDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12;
@@ -1492,25 +1527,27 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     }
 
     {
-        // Currently 0 is non-ML FG and 1 is ML FG
-        if (Config::Instance()->FfxFGIndex.value_or_default() < 0 ||
-            Config::Instance()->FfxFGIndex.value_or_default() >= State::Instance().ffxFGVersionIds.size())
-            Config::Instance()->FfxFGIndex.set_volatile_value(0);
+        if (!_amd22 && selected != Config::Instance()->FfxFGIndex.value_or_default())
+            Config::Instance()->FfxFGIndex.set_volatile_value(selected);
 
         ffxOverrideVersion override = { 0 };
         override.header.type = FFX_API_DESC_TYPE_OVERRIDE_VERSION;
-        override.versionId = State::Instance().ffxFGVersionIds[Config::Instance()->FfxFGIndex.value_or_default()];
+        override.versionId = State::Instance().ffxFGVersionIds[selected];
 
         if (_linkedHudlesDesc)
-            hudlessDesc.header.pNext = &override.header;
+        {
+            // The backend must remain in the chain, including when HUD-less input is present.
+            hudlessDesc.header.pNext = &backendDesc.header;
+            backendDesc.header.pNext = &override.header;
+        }
         else
             backendDesc.header.pNext = &override.header;
 
-        _version.parse_version(State::Instance().ffxFGVersionNames[Config::Instance()->FfxFGIndex.value_or_default()]);
+        _version.parse_version(State::Instance().ffxFGVersionNames[selected]);
 
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
         ScopedSkipHeapCapture skipHeapCapture {};
-        ffxReturnCode_t retCode = FfxApiProxy::D3D12_CreateContext(&_fgContext, &createFg.header, nullptr);
+        ffxReturnCode_t retCode = Api22().CreateContext(&_fgContext, &createFg.header, nullptr);
 
         LOG_INFO("D3D12_CreateContext result: {:X}", retCode);
         _isActive = (retCode == FFX_API_RETURN_OK);
@@ -1531,7 +1568,7 @@ void FSRFG_Dx12::Activate()
         fgConfig.presentCallback = nullptr;
         fgConfig.HUDLessColor = FfxApiResource({});
 
-        auto result = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);
+        auto result = Api22().Configure(&_fgContext, &fgConfig.header);
 
         if (result == FFX_API_RETURN_OK)
         {
@@ -1575,7 +1612,7 @@ void FSRFG_Dx12::Deactivate()
             fgConfig.presentCallback = nullptr;
             fgConfig.HUDLessColor = FfxApiResource({});
 
-            result = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);
+            result = Api22().Configure(&_fgContext, &fgConfig.header);
 
             if (result == FFX_API_RETURN_OK)
                 _isActive = false;

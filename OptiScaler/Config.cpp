@@ -342,6 +342,8 @@ bool Config::Reload(std::filesystem::path iniPath)
 
             FGXeFGIgnoreInitChecks.set_from_config(readBool("XeFG", "IgnoreInitChecks"));
             FGXeFGUIComposition.set_from_config(readBool("XeFG", "UIComposition"));
+            FGXeFGHudlessProbe.set_from_config(readBool("XeFG", "HudlessProbe"));
+            FGXeFGTranslucentHud.set_from_config(readBool("XeFG", "TranslucentHud"));
             FGXeFGDepthInverted.set_from_config(readBool("XeFG", "DepthInverted"));
             FGXeFGJitteredMV.set_from_config(readBool("XeFG", "JitteredMV"));
             FGXeFGHighResMV.set_from_config(readBool("XeFG", "HighResMV"));
@@ -1571,6 +1573,9 @@ bool Config::SaveIni()
         ini.SetValue("XeFG", "IgnoreInitChecks",
                      GetBoolValue(Instance()->FGXeFGIgnoreInitChecks.value_for_config()).c_str());
         ini.SetValue("XeFG", "UIComposition", GetBoolValue(Instance()->FGXeFGUIComposition.value_for_config()).c_str());
+        ini.SetValue("XeFG", "HudlessProbe", GetBoolValue(Instance()->FGXeFGHudlessProbe.value_for_config()).c_str());
+        ini.SetValue("XeFG", "TranslucentHud",
+                     GetBoolValue(Instance()->FGXeFGTranslucentHud.value_for_config()).c_str());
         ini.SetValue("XeFG", "DepthInverted", GetBoolValue(Instance()->FGXeFGDepthInverted.value_for_config()).c_str());
         ini.SetValue("XeFG", "JitteredMV", GetBoolValue(Instance()->FGXeFGJitteredMV.value_for_config()).c_str());
         ini.SetValue("XeFG", "HighResMV", GetBoolValue(Instance()->FGXeFGHighResMV.value_for_config()).c_str());
