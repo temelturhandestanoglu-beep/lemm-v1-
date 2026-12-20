@@ -58,6 +58,8 @@ class MochizukiBackend final : public Host
     std::unique_ptr<class MochizukiGuides> guides;
     float lastJitterX = 0.f, lastJitterY = 0.f;
     bool haveJitter = false;
+    // Under recordMutex. The runtime latches a successful ResetHistory until PrepareFrame consumes it.
+    bool resetArmed222 = false;
     // Active extents can change while the Vulkan images and reuse stage keep the same capacity.
     // Record commits this only after recording the inputs and outputs. Empty means no usable anchor.
     struct ReuseGrid

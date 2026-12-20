@@ -2449,6 +2449,15 @@ constexpr uint32_t kHistorySamples = 64; // the frames GetInfo's history_consume
 constexpr uint64_t kSlotWaitNs = 250'000'000;
 constexpr uint32_t kSlotTimeoutsLost = 3;
 constexpr uint32_t kFallbacks = 2; // passthrough command buffers, each with its fence
+
+// submitMutex keeps the slot's fence from being reset or submitted again during this check.
+// Completed slots need no blocking entry point. Pending work retains the full timeout and errors propagate.
+static VkResult WaitSlot222(VkDevice device, VkFence fence)
+{
+    const VkResult status = vkGetFenceStatus(device, fence);
+    return status == VK_NOT_READY ? vkWaitForFences(device, 1, &fence, VK_TRUE, kSlotWaitNs) : status;
+}
+
 // A drain's wait for the Vulkan side, once the game's queues are idle: fromVk, then the submits' fences, each this
 // long at most.
 constexpr uint32_t kDrainWaitMs = 2'000;
@@ -2907,11 +2916,14 @@ struct Session
             {
                 return E_OUTOFMEMORY;
             }
+            // TrackProducer already keeps producers unique. The session queue can itself be a producer.
+            // A second signal and host wait on that same queue covers no additional work in this snapshot.
             queues.list.push_back(queue);
-            if (failedProducer.queue)
+            if (failedProducer.queue && failedProducer.queue != queue)
                 queues.list.push_back(failedProducer.queue);
             for (const Producer& p : producers)
-                queues.list.push_back(p.queue);
+                if (p.queue != queue && p.queue != failedProducer.queue)
+                    queues.list.push_back(p.queue);
             for (ID3D12CommandQueue* q : queues.list)
                 q->AddRef();
         }
@@ -5612,7 +5624,7 @@ struct Session
         const uint32_t k = nextFallback;
         if (fallbackInFlight[k])
         {
-            VkResult r = vkWaitForFences(vk.device, 1, &fallbackDone[k], VK_TRUE, kSlotWaitNs);
+            VkResult r = WaitSlot222(vk.device, fallbackDone[k]);
             if (r == VK_SUCCESS)
                 r = vkResetFences(vk.device, 1, &fallbackDone[k]);
             if (r != VK_SUCCESS)
@@ -5995,9 +6007,7 @@ struct Session
         const uint32_t slot = nextSlot;
         if (inFlight[slot] || call == hooks.slotTimeoutAt)
         {
-            const VkResult waited = call == hooks.slotTimeoutAt
-                                        ? VK_TIMEOUT
-                                        : vkWaitForFences(vk.device, 1, &done[slot], VK_TRUE, kSlotWaitNs);
+            const VkResult waited = call == hooks.slotTimeoutAt ? VK_TIMEOUT : WaitSlot222(vk.device, done[slot]);
             if (waited == VK_TIMEOUT)
             {
                 if (++slotTimeouts >= kSlotTimeoutsLost)

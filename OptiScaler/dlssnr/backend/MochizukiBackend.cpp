@@ -547,6 +547,7 @@ bool MochizukiBackend::EnsureSession()
         return SessionStartFailed("PrepareSession", err);
     }
     session = ctx;
+    resetArmed222 = false;
     sessionReady = true;
     lastReuseGrid = {};
     haveJitter = false;
@@ -930,12 +931,9 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     // frames old with one frame of motion.
     const auto declineFrame = [this](const char* why) -> ID3D12Resource*
     {
-        lastReuseGrid = {};
-        haveJitter = false;
         if (api)
             api->exposureMask = 0;
-        if (session && api->table.ResetHistory)
-            api->table.ResetHistory(session);
+        ResetTemporalNow();
         SetStatus(why);
         return nullptr;
     };
@@ -1166,6 +1164,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.flags |= MZ_NR_FRAME_FLAG_FIRST_PASS;
     MochizukiNrJob job {};
     job.struct_size = wantFirst ? uint32_t(sizeof(job)) : uint32_t(offsetof(MochizukiNrJob, first_pass_output));
+    // Even a failed prepare may have consumed the reset. Never suppress a cut across this boundary.
+    resetArmed222 = false;
     int32_t frameRc = api->table.PrepareFrame(session, &fi, &job);
     // Preflight is advisory. Only this refusal follows input validation and precedes job creation.
     // Reuse the same frame id and guides on the ordinary DRS path. Never retry a partially prepared job.
@@ -1404,6 +1404,7 @@ bool MochizukiBackend::Reserve(UINT width, UINT height, DXGI_FORMAT format)
     }
     MochizukiNrJob job {};
     job.struct_size = uint32_t(offsetof(MochizukiNrJob, first_pass_output));
+    resetArmed222 = false;
     const int32_t rc = api->table.PrepareFrame(session, &fi, &job);
     if (rc != MZ_NR_OK)
     {
@@ -1778,9 +1779,10 @@ void MochizukiBackend::ResetTemporalNow()
 {
     lastReuseGrid = {};
     haveJitter = false;
-    if (session && api && api->table.ResetHistory)
+    if (!resetArmed222 && session && api && api->table.ResetHistory)
     {
         const int32_t resetRc = api->table.ResetHistory(session);
+        resetArmed222 = resetRc == MZ_NR_OK;
         if (resetRc != MZ_NR_OK)
         {
             static std::atomic<uint32_t> resetFailures { 0 };
