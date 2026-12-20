@@ -37,6 +37,7 @@ def fixture(name):
 cpp = r"""
 #include "nr_renodx.hpp"
 #include "nr_log.hpp"
+#include <atomic>
 #include <cassert>
 #include <cstdio>
 #include <map>
@@ -202,10 +203,14 @@ Trace record(Stage& stage, StageFrame sf, bool reference, bool apply=true, bool 
     struct {struct {bool apply_model;} controls;} job{{apply}};
     struct Runtime {Stage* reno;} state{&stage};
     auto* runtime=&state;
+    // This fixture exercises the two non-Frame-Reuse branches of RecordReno.
+    constexpr bool reuse=false;
+    std::atomic<bool> idleBudgetNeeded{false};
     VkImage readback=VK_NULL_HANDLE;
     Stage::Network network=[](unsigned k,const auto&,const auto&,bool){q.network.push_back(k);};
     if(reference) stage.record(c,sf,network);
 @choose@
+    assert(idleBudgetNeeded.load(std::memory_order_relaxed)==stage.idle_budget_needed());
     const auto borrowed=readback;
 @transfer@
     assert(q.transfers==unsigned(apply) && q.bypass==unsigned(!apply));
