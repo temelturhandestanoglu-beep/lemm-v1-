@@ -486,7 +486,7 @@ REVIEW222 = {
     'OptiScaler/State.h': ('81dd6fca42882c5040fc26272dfd4481914f81a4', 'e6ee71e76725c597ca8724119161443326cd8594', (
         (221, 223, b''),
     )),
-    'OptiScaler/dlssnr/AmdMfg22.inl': ('7287afab280daa54fbcdb62721693e8b7635c814', 'ba5404d575c6c1b358c06eb0e2282163a19192f6', (
+    'OptiScaler/dlssnr/AmdMfg22.inl': ('7287afab280daa54fbcdb62721693e8b7635c814', 'fc3b6aa810771488f7017860d19ebf03c3a96eb8', (
         (1, 2, b''),
         (23, 51, b''),
         (165, 166, b''),
@@ -553,11 +553,11 @@ REVIEW222 = {
         (7641, 7648, b'        if (config->IsFGEnabled())\n'),
         (7674, 7676, b''),
     )),
-    'OptiScaler/resource.h': ('5edb15a3ba78bd37807de2a5aedcd0059312ea03', 'a54849238d49ebda2cda8fff6009abbe9902265f', (
+    'OptiScaler/resource.h': ('5edb15a3ba78bd37807de2a5aedcd0059312ea03', '5edb15a3ba78bd37807de2a5aedcd0059312ea03', (
         (32, 33, b'#define VER_LEMMYLEVNI_VERSION "2.2.1"\n'),
         (34, 35, b'#define VER_FORK_TAG "-opennr+lemmylevni-2.2.1"\n'),
     )),
-    'lemmylevni/Kur.ps1': ('482f6203f5e8184bed162452930beaa0f2d6bc4a', '10ac624f554252862d22fb3ffe1b3019caf87749', (
+    'lemmylevni/Kur.ps1': ('482f6203f5e8184bed162452930beaa0f2d6bc4a', 'b9bcb2d342dbed2483479730b02eaaa2a1086cbb', (
         (2, 3, b'  Lemmylevni 2.2.1 \xe2\x80\x94 tek kurulum ve bak\xc4\xb1m men\xc3\xbcs\xc3\xbc.\n'),
         (141, 142, b"            foreach ($api in @('LemmyAmdGet221', 'LemmyAmdSet221', 'LemmyAmdReady22', 'LemmyAmdMultiplier22',\n"),
         (238, 239, b"Yaz 'Lemmylevni 2.2.1' 'Cyan'\n"),

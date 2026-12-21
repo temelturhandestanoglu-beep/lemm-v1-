@@ -64,7 +64,7 @@ def main(argv):
                     if m in models and (m not in old.namelist() or sha(old.read(m)) != models[m]):
                         problems.append(f'{m} differs from the previous full installer')
                 if fast:
-                    required = renodx217.required_changes(version, renodx217.fast22(z))
+                    required = renodx217.required_changes(version, renodx217.main_fast(z))
                     for n in renodx217.PAIR:
                         if n not in old.namelist() or n not in names:
                             problems.append(f'missing {version} shader: {n}')

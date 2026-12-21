@@ -56,7 +56,9 @@ def main(old, new, old_ver, new_ver):
 
     upgrade22 = (old_ver, new_ver) == ('2.1.17-lemmylevni', '2.2-lemmylevni')
     upgrade221 = (old_ver, new_ver) == ('2.2-lemmylevni', '2.2.1-lemmylevni')
-    with_counters = upgrade22 or (old_ver, new_ver) == tam.UPGRADE222
+    with zipfile.ZipFile(old) as baseline:
+        main221 = upgrade221 and tam.renodx217.fast22(baseline)
+    with_counters = main221 or upgrade22 or (old_ver, new_ver) == tam.UPGRADE222
     amd = upgrade221 or with_counters
     version = new_ver.split('-')[0]
     kur_error = ('installer script differs from reviewed source: kurulum/Kur.ps1' if amd else
@@ -134,6 +136,8 @@ def main(old, new, old_ver, new_ver):
                           f'{new_ver} must preserve the complete {old_ver} INI'))
             cases.append(('wrong guide', restore('OKU.md'), f'wrong {version} installer guide'))
             uninstall = 'kurulum/uninstall-amd-presr.ps1'
+            if main221:
+                cases.append(('same version, unreviewed guide', flip('OKU.md'), 'wrong 2.2.1 installer guide'))
             if upgrade22:
                 cases.append(('old uninstaller', restore(uninstall), f'installer script differs from reviewed source: {uninstall}'))
                 cases.append(('same version, unreviewed guide', flip('OKU.md'), 'wrong 2.2 installer guide'))
@@ -159,7 +163,9 @@ def main(old, new, old_ver, new_ver):
                           'missing AMD MFG API: LemmyAmdMultiplier22'))
             cases.append(('extra provider', lambda c: c.update({'OptiScaler/AmdMfg/Other.dll': c[wrapper]}),
                           'installed file list changed'))
-            if not upgrade22:  # 2.1.17 did not ship this provider.
+            # The main 2.2 already ships the identical ten-export provider ABI.
+            # Require CI bytes above and all ten real exports below, including hidden-symbol mutations.
+            if not (upgrade22 or main221):
                 missing = tam.CONTROL_API222 if with_counters else tam.CONTROL_API221
                 cases.append(('old provider', restore(wrapper), f'stale {old_ver.split("-")[0]} binary: {wrapper}',
                               *(f'missing AMD MFG API: {s}' for s in missing)))

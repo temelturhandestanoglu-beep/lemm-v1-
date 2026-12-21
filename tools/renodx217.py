@@ -23,10 +23,12 @@ PAIR = {
     'dlssnr-amd/shaders/renodx/renodx_il.spv': (),
     'dlssnr-amd/shaders/renodx/renodx_il_ga.spv': ('-DNR_STYLE_GRADE_CLOSED',),
 }
-# The current 2.2 and the earlier 2.2 build have the same public version.
+# The main and archived 2.2 and 2.2.1 builds share their respective version numbers.
 # Bind their different shader and AMD policies to reviewed, LF-normalized guides.
 GUIDE_ORIGINAL22 = 'a35220834f10d896a1f41958ce98bc2faac34e441d137e2955d8552120804b99'
 GUIDE_FAST22 = 'a2064723ed4db27a17d95541a20743370d552a61155bf7892e79395c5d990aca'
+GUIDE_ORIGINAL221 = '5c9e351d28b887b19c1b1d0c1e2a6fd1ca0f20f2f5298e474d8c4e445636cc9a'
+GUIDE_FAST221 = '9c8eab6c5cb35e13a394aae09e2c89392664fc543789102b3b838f505e8020d7'
 
 # The spatial fallback must still match the previous installer byte for byte.
 INTERLEAVED = frozenset({
@@ -43,10 +45,18 @@ def fast22(archive):
     return version_of(archive) == '2.2' and guide_digest(archive) == GUIDE_FAST22
 
 
+def fast221(archive):
+    return version_of(archive) == '2.2.1' and guide_digest(archive) == GUIDE_FAST221
+
+
+def main_fast(archive):
+    return fast22(archive) or fast221(archive)
+
+
 def required_changes(version, current22=False):
     if version == '2.1.17':
         return PAIR.keys()
-    if version == '2.2.2' or (version == '2.2' and current22):
+    if version == '2.2.2' or (version in ('2.2', '2.2.1') and current22):
         return INTERLEAVED
     return ()
 
@@ -95,6 +105,8 @@ def ci_pair(ci, version=None, extra=()):
         raise ValueError(f'expected a {version or "2.1.17 through 2.2.2"} CI build')
     if actual == '2.2' and guide_digest(ci) not in (GUIDE_ORIGINAL22, GUIDE_FAST22):
         raise ValueError('unreviewed 2.2 CI guide')
+    if actual == '2.2.1' and guide_digest(ci) not in (GUIDE_ORIGINAL221, GUIDE_FAST221):
+        raise ValueError('unreviewed 2.2.1 CI guide')
     manifest = {}
     for line in ci.read('SHA256SUMS.txt').decode('utf-8-sig').splitlines():
         digest, sep, name = line.partition(' *')
@@ -127,8 +139,8 @@ def check_full(new, problems, version=None, extra=()):
             return
         with zipfile.ZipFile(path) as ci:
             reference = ci_pair(ci, version, extra)
-            if version == '2.2' and guide_digest(new) != guide_digest(ci):
-                raise ValueError('wrong 2.2 installer guide')
+            if version in ('2.2', '2.2.1') and guide_digest(new) != guide_digest(ci):
+                raise ValueError(f'wrong {version} installer guide')
         for name, expected in reference.items():
             if new.namelist().count(name) != 1 or new.read(name) != expected:
                 kind = 'shader' if name in PAIR else 'file'

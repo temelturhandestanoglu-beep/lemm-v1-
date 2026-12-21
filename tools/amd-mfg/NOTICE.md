@@ -1,4 +1,4 @@
-# AMD MFG · Lemmylevni 2.2
+# AMD MFG · Lemmylevni 2.2.1
 
 - Lemmylevni builds its private provider from [versodv NoExcuse-FG v1.5.5.1](https://github.com/versodv/noexcuse-fg/tree/795c5c85e5bbc1c87328dd7a438d011c8e6ba51e). The original MIT licence is in AMD-MFG-MIT.txt. Later source-available versions are excluded.
 - The provider runs on a compatible RX 9000 adapter under Windows 11 with a DX12 swapchain. OptiScaler supplies either the game's upscaler inputs or, in the experimental final-image path, motion and depth guides for supported games. DX11 and windowed DX9 games require the experimental final-image route through a supported DX12 presentation bridge. These modes retain the hardware and OS checks.

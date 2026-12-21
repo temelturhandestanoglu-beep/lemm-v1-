@@ -1,8 +1,8 @@
-# Lemmylevni 2.2
+# Lemmylevni 2.2.1
 
 ## Hızlı 2 Geçiş düzeltmesi
 
-Hızlı modda özellikle 2,00 ve 3,00 güç düzeylerinde hareketli nesnelerin arkasında kalan izi azaltmak için önceki kareden alınan görüntü daha sıkı denetlenir. Düzeltme tüm oyunlarda aynı şekilde çalışır. Gerçek geçişler, iki Mochizuki modeli ve mevcut profil ayarları korunur.
+Bu sürüm, Hızlı 2 Geçiş’te hareketli nesnelerin arkasında yeni görünen yüzeylere eski rengin taşınmasını ele alır. 2,00 ve 3,00 değerleri efektin gücünü belirler. Gerçek geçişler, iki Mochizuki modeli ve mevcut profil ayarları korunur.
 
 ## Cronos’ta AMD MFG
 

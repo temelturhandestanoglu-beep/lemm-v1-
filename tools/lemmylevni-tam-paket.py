@@ -63,6 +63,7 @@ UPGRADE22 = ('2.1.17-lemmylevni', '2.2-lemmylevni')
 UPGRADE221 = ('2.2-lemmylevni', '2.2.1-lemmylevni')
 UPGRADE222 = ('2.2.1-lemmylevni', '2.2.2-lemmylevni')
 CONTROL_API222 = ('LemmyAmdRead222',)
+NOTICE_SHA_FAST221 = '1d944148f8b04a5fabbdcb046d779bbf2c9cbad975f048d827c9f87cd57c8347'
 NOTICE_SHA_FAST22 = 'd02a4042aa50d8c08b782a6b1ddd862d1f3d0b8a786057ff40d24eab32eda80a'
 NOTICE_SHA222 = '2b4bf32a18b117c5076cef034f11fea8af2d36649cc97be35646c8941598d6d2'
 NOTICE_SHA221 = 'cc3a35a94736ba75e62410ead5a67adc85b09f469a5126a587eab2facdc664ca'
@@ -85,6 +86,10 @@ INSTALLER_FAST22 = {
     'kurulum/uninstall-amd-presr.ps1': INSTALLER22['kurulum/uninstall-amd-presr.ps1'],
     'kurulum/Kur.ps1': '121b741f13063540332f4e6766d7167b604efccfbf9bae4f2534a9b0ba2fa351',
     'kurulum/install-amd-presr.ps1': INSTALLER221['kurulum/install-amd-presr.ps1'],
+}
+INSTALLER_FAST221 = {
+    **INSTALLER_FAST22,
+    'kurulum/Kur.ps1': '8990559cb5129febf9c66afa20f123df360ff919b5e96e9cc275cff6a613a90e',
 }
 CONTROL_API221 = ('LemmyAmdGet221', 'LemmyAmdSet221')
 WRAPPER22 = 'OptiScaler/AmdMfg/LemmyAmdMfg.dll'
@@ -178,6 +183,7 @@ def aliases(z):
 def assemble(ci_zip, old_zip, out_zip, runtimes=None):
     with zipfile.ZipFile(old_zip) as old:
         previous = renodx217.version_of(old) if 'OKU.md' in old.namelist() else None
+        main_baseline = renodx217.fast22(old)
         models = {}
         for name, want in MODELS.items():
             data = old.read(name)
@@ -197,6 +203,8 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
         elif previous == '2.2' or candidate == '2.2.1':
             if (previous, candidate) != ('2.2', '2.2.1'):
                 raise ValueError('2.2.1 assembly requires the 2.2 full installer and the 2.2.1 CI build')
+            if main_baseline != renodx217.fast221(ci):
+                raise ValueError('2.2 and 2.2.1 must both be main or both be archived installers')
             renodx217.ci_pair(ci, '2.2.1', CI_FILES22)
         elif previous == '2.1.17' or candidate == '2.2':
             if (previous, candidate) != ('2.1.17', '2.2'):
@@ -339,7 +347,7 @@ def check_amd22(new, problems, version, current22):
             problems.append(f'missing AMD MFG API: {api}')
     if sha(new.read(MIT22).replace(b'\r\n', b'\n')) != MIT_SHA22:
         problems.append('wrong AMD MFG MIT license')
-    notice = (NOTICE_SHA_FAST22 if current22
+    notice = (NOTICE_SHA_FAST221 if current22 and version == '2.2.1' else NOTICE_SHA_FAST22 if current22
               else {'2.2': NOTICE_SHA22, '2.2.1': NOTICE_SHA221, '2.2.2': NOTICE_SHA222}[version])
     if sha(new.read(NOTICE22).replace(b'\r\n', b'\n')) != notice:
         problems.append('AMD MFG notice differs from reviewed source')
@@ -398,7 +406,12 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
     with zipfile.ZipFile(old_zip) as old, zipfile.ZipFile(new_zip) as new:
         a, b = files(old), files(new)
         upgrade22 = (old_ver, new_ver) == UPGRADE22
-        current22 = upgrade22 and renodx217.fast22(new)
+        # Select the main 2.2.1 policy by the pinned *baseline*, even if the
+        # candidate guide was tampered with or belongs to the archived product.
+        main221 = (old_ver, new_ver) == UPGRADE221 and renodx217.fast22(old)
+        if (old_ver, new_ver) == UPGRADE221 and main221 != renodx217.fast221(new):
+            problems.append('wrong 2.2.1 installer guide')
+        current22 = main221 or (upgrade22 and renodx217.fast22(new))
         upgrade222 = (old_ver, new_ver) == UPGRADE222
         with_controls = upgrade222 or (old_ver, new_ver) == UPGRADE221
         short_old, short_new = old_ver.split('-')[0], new_ver.split('-')[0]
@@ -488,7 +501,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 if n.casefold().startswith('dlssnr-amd/') or FG.search(n):
                     problems.append(f'unexpected NR or frame generation file: {n}')
         scripts_changed = []
-        reviewed = (INSTALLER_FAST22 if current22 else INSTALLER22 if upgrade22 else INSTALLER222 if upgrade222
+        reviewed = (INSTALLER_FAST221 if main221 else INSTALLER_FAST22 if current22 else INSTALLER22 if upgrade22 else INSTALLER222 if upgrade222
                     else INSTALLER221 if with_controls else {})
         for n, target in SCRIPTS.items():
             previous = target if target in a else n
@@ -607,7 +620,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
               if upgrade22 else []),
             *(['- Özel AMD MFG DLL dosyası Windows derlemesiyle karşılaştırılır. Dokuz dışa aktarılan işlev ve FSR 4.0.2 özeti denetlenir.',
                '- 2.2 ayarları korunur. Yükselticisiz AMD MFG seçimi yalnızca açık istekle yapılır.']
-              if with_controls and not upgrade222 else []),
+              if with_controls and not (upgrade222 or main221) else []),
             *(['- AMD MFG için on dışa aktarılan işlev, FSR 4.0.2 özeti ve son Windows derlemesi doğrulanır.',
                f'- {short_old} görüntü ve XeFG zamanlama tercihleri korunur.'] if current22 or upgrade222 else []),
             (f'- `OptiScaler.ini`: OpenNR 0.7.2 ile gelen anahtarlar eklendi ({", ".join(ini_added) or "yok"}), kaldırılanlar '
