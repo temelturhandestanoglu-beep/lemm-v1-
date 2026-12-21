@@ -1,6 +1,4 @@
-name: Lemmylevni 2.2.1 Ara 1 dogrulanmis kurulumun yuklenmesi
-# Only the named push can stage this installer. Publication requires the
-# successful source run, its matching installer manifest and a verified draft.
+name: Lemmylevni 2.2.1 ana sürüm ve Latest doğrulaması
 on:
   push:
     branches: [ana]
@@ -12,260 +10,123 @@ concurrency:
   group: surum-yayimla
   cancel-in-progress: false
 jobs:
-  yayimla:
-    if: github.ref == 'refs/heads/ana' && github.event_name == 'push' && github.event.head_commit.message == '2.2.1 Ara 1 | İki Windows kurulumunda eşleşen 6b8bf4d497db içerik özetiyle yüklemeyi tamamla' && github.run_attempt == '1'
-    runs-on: windows-2022
-    timeout-minutes: 90
+  ana-surum:
+    if: github.ref == 'refs/heads/ana' && github.event_name == 'push' && github.event.head_commit.message == '2.2.1 | Doğrulanmış dc3148b paketini sürüm notlarıyla Latest yap' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
-      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      ID: '491317681'
       COMMIT: dc3148bfe20efb498e0c5aecc302fe87ecb717eb
-      DAL: work/lemmylevni-2.2.1-ana
-      ETIKET: lemmylevni-2.2.1-ara1
-      BASLIK: Lemmylevni 2.2.1 Ara 1 · Oyun testi
-      KAYNAK_DALI: kaynak/2.2.1-ara1
-      EXPECTED_MANIFEST: 6b8bf4d497db459e940ed0ff622025be5a49bb8f5517eb3d1e1c261772358dcd
-      RUN: '50809088071'
-      ASSET: Lemmylevni-2.2.1-Ara1-Tam-Kurulum.zip
-      ONCEKI_ETIKET: lemmylevni-2.2-ana
-      ONCEKI_ZIP: Lemmylevni-2.2-Tam-Kurulum.zip
-      ONCEKI_SHA: 6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9
-      ONCEKI_SURUM: 2.2-lemmylevni
-      YENI_SURUM: 2.2.1-lemmylevni
-      AD: Lemmylevni-2.2.1
-      LEMMYLEVNI_RUNTIMES: '1'
+      TAG: lemmylevni-2.2.1-ana
+      OLD: lemmylevni-2.2.1-ara1
+      SOURCE: kaynak/2.2.1-ana
+      ASSET: Lemmylevni-2.2.1-Tam-Kurulum.zip
+      INITIAL: Lemmylevni-2.2.1-Ara1-Tam-Kurulum.zip
+      SIZE: '438489033'
+      SHA: cca67139f96201aad05e59bee3bb9429d2710d88994012016c689419e9faa67a
     steps:
-      - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify Windows build, both installer checks, tag ownership and current Latest
         shell: bash
         run: |
           set -euo pipefail
-          R="$GITHUB_REPOSITORY"
-          if [ "$ETIKET" = "$ONCEKI_ETIKET" ]; then
-            echo "::error::$ETIKET model kaynagi olarak korunuyor. Yeni surum ve commit belirlenmeden yayimlama yapilmaz."
-            exit 1
-          fi
-          run="$RUN"
-          # Resume only for the same CI, build, tested source and installer manifest.
-          test "$(gh api "repos/$R/actions/runs/$RUN" --jq .conclusion)" = success
-          test "$(gh api "repos/$R/actions/jobs/156814490484" --jq '[.run_id,.name,.conclusion]|map(tostring)|join(" ")')" = "$RUN tam-paket success"
-          test "$(gh api "repos/$R/actions/runs/50811377487" --jq .head_sha)" = d1b7d2f744cb27bc25885cc0d6ad8c71772f3e3a
-          gh api "repos/$R/actions/jobs/156810128456" > "$RUNNER_TEMP/checked.json"
-          python -B - "$RUNNER_TEMP/checked.json" <<'CHECK'
-          import json, sys
-          with open(sys.argv[1],encoding='utf-8') as f:
-              job = json.load(f)
-          assert job['run_id']==50811377487 and job['name']=='yayimla'
-          steps=job['steps']
-          for prefix in ('Tam paketi olustur ve ana 2.2 ile karsilastir','Turkce kurulum (Windows PowerShell 5.1, x86 ve x64)', 'Verify installed archive manifest'):
-              assert [s['conclusion'] for s in steps if s['name'].startswith(prefix)]==['success']
-          assert [s['name'] for s in steps if s['conclusion']=='failure']==['Require green pinned CI and identical manifest before any release write']
-          assert all(s['conclusion']=='skipped' for s in steps if s['name'].startswith('Taslak'))
-          print('Two Windows installations verified before resuming the upload')
-          CHECK
-          test "$(gh api "repos/$R/actions/runs/$run" --jq '[.head_sha,.head_branch,.event,.path]|join(" ")')" = "$COMMIT $DAL push .github/workflows/lemmylevni-2.yml"
-          test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[]|select((.name=="build" or .name=="open-runtimes") and .conclusion=="success")]|length')" = 2
-          test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[]|select(.conclusion=="failure" or .conclusion=="cancelled")]|length')" = 0
-          test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
-          test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="amd-mfg" and .conclusion=="success")] | length')" = 1
-          preexisting=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
-          test -z "$preexisting" || test "$preexisting" = "$COMMIT"
-          echo "CI calismasi: $GITHUB_SERVER_URL/$R/actions/runs/$run"
-          n=$(gh api "repos/$R/actions/runs/$run/artifacts?per_page=100" \
-            --jq '[.artifacts[] | select((.name=="lemmylevni-2-build" or .name=="open-runtimes") and .expired==false)] | length')
-          if [ "$n" != 2 ]; then
-            echo "::error::CI calismasinin derleme dosyalarinin suresi dolmus. Ayni commit icin CI calismasini tekrarlayin."
-            exit 1
-          fi
-          behind=$(gh api "repos/$R/compare/$COMMIT...$DAL" --jq .behind_by)
-          if [ "$behind" != 0 ]; then echo "::error::$COMMIT $DAL dalinda degil"; exit 1; fi
-          if gh api "repos/$R/releases/tags/$ETIKET" > /dev/null 2>&1; then
-            echo "::error::$ETIKET zaten yayimlanmis; hicbir sey degistirilmedi"; exit 1
-          fi
-          tag=$(gh api "repos/$R/git/matching-refs/tags/$ETIKET" --jq ".[] | select(.ref==\"refs/tags/$ETIKET\") | .object.sha")
-          if [ -n "$tag" ] && [ "$tag" != "$COMMIT" ]; then
-            echo "::error::$ETIKET etiketi baska bir commit'te ($tag); etiket tasinmaz"; exit 1
-          fi
-          existing=$(gh api "repos/$R/releases?per_page=100" --paginate \
-            --jq ".[] | select(.tag_name==\"$ETIKET\") | .id")
-          if [ -n "$existing" ]; then
-            echo "::error::$ETIKET icin zaten surum veya taslak var. Hicbir sey degistirilmedi."
-            exit 1
-          fi
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.COMMIT }}
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: lemmylevni-2-build
-          path: ${{ runner.temp }}/build
-          github-token: ${{ github.token }}
-          run-id: ${{ env.RUN }}
-      - shell: pwsh
-        run: '"LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV'
-      - uses: actions/download-artifact@v4
-        with:
-          name: open-runtimes
-          path: ${{ runner.temp }}/open-runtimes
-          github-token: ${{ github.token }}
-          run-id: ${{ env.RUN }}
-      - name: Yayindaki model paketini indir ve SHA-256 ile dogrula
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$COMMIT"
-          cd "$RUNNER_TEMP"
-          for attempt in 1 2 3 4 5; do
-            if gh release download "$ONCEKI_ETIKET" -R "$GITHUB_REPOSITORY" --pattern "$ONCEKI_ZIP" --output onceki.zip --clobber &&
-               echo "$ONCEKI_SHA *onceki.zip" | sha256sum -c -; then
-              exit 0
-            fi
-            sleep $((attempt * 10))
+          for run in 50809088071 50818328873; do
+            test "$(gh api "repos/$R/actions/runs/$run" --jq .conclusion)" = success
           done
-          echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
-          exit 1
-      - name: Tam paketi olustur ve ana 2.2 ile karsilastir
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/out"
-          python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
-          python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: ana 2.2 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-          # CI job 156814490484 and independent job 156810128456 both ran
-          # all 60 negative tests and WinPS x86/x64 install and 2.2 upgrade.
-          # The file-by-file manifest and full CRC are rechecked below.
-      - name: Verify installed archive manifest for independent packaging
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/out"
-          python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
-          python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/onceki.zip" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Require green pinned CI and identical manifest before any release write
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          R="$GITHUB_REPOSITORY"
-          test "$(gh api "repos/$R/actions/runs/$RUN" --jq .conclusion)" = success
-          cd "$RUNNER_TEMP"
-          python -B - "out/$AD-Tam-Kurulum.zip" <<'PYVERIFY'
-          import hashlib, os, sys, zipfile
-          with zipfile.ZipFile(sys.argv[1]) as z:
-              assert len(z.namelist()) == 1609
-              found = hashlib.sha256(z.read('SHA256SUMS.txt')).hexdigest()
-          if found != os.environ['EXPECTED_MANIFEST']:
-              sys.exit('Rebuilt archive differs from the file manifest verified on both Windows runners')
-          print('VERIFIED_MANIFEST=' + found)
-          PYVERIFY
-          test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
-          test -z "$(gh api "repos/$R/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$ETIKET\") | .id")"
-          test -z "$(gh api "repos/$R/git/matching-refs/tags/$ETIKET" --jq ".[] | select(.ref==\"refs/tags/$ETIKET\") | .object.sha")"
-          mv "out/$AD-Tam-Kurulum.zip" "out/$ASSET"
-          echo "ARCHIVE_SHA256=$(sha256sum < "out/$ASSET" | cut -d' ' -f1)"
-          echo "ARCHIVE_BYTES=$(wc -c < "out/$ASSET")"
-      - name: Taslak olustur
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          R="$GITHUB_REPOSITORY"
-          out="$RUNNER_TEMP/out"
-          sum=$(sha256sum < "$out/$ASSET" | cut -d' ' -f1)
-          {
-            cat <<'NOTES'
-          **Ara oyun testi** · Ana sürüm 2.2 olarak kalıyor. Bu tek ZIP iki Mochizuki modelini içerir. İlk kurulum ve ana 2.2 üzerinden güncelleme için hazırlanmıştır.
+          test "$(gh api "repos/$R/actions/runs/50809088071" --jq .head_sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = lemmylevni-2.2-ana
+          test "$(gh api "repos/$R/git/ref/tags/$OLD" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/git/ref/heads/kaynak/2.2.1-ara1" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/git/ref/heads/work/lemmylevni-2.2.1-ana" --jq .object.sha)" = "$COMMIT"
+          test -z "$(gh api "repos/$R/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$TAG\") | .id")"
+          gh api "repos/$R/releases/$ID" > before.json
+          jq -e '.draft==false and .prerelease==true and .tag_name==env.OLD and .target_commitish==env.COMMIT and .author.login=="github-actions[bot]" and (.assets|length)==1 and .assets[0].name==env.INITIAL and .assets[0].size==(env.SIZE|tonumber)' before.json >/dev/null
+          gh release download "$OLD" -R "$R" --pattern "$INITIAL" --output "$ASSET"
+          echo "$SHA  $ASSET" | sha256sum --check -
+          unzip -tq "$ASSET"
+          cat >body.md <<'NOTES'
+          ## 2.2.1’de neler değişti?
 
-          ## Kurulum
+          Bu sürüm **Ortak Hızlı 2 Geçiş** modunda 2,00 ve 3,00 güçte hareketli nesnelerin arkasında kalan renk izini azaltmaya odaklanıyor. Düzeltme oyun adından bağımsız çalışıyor.
 
-          1. Oyunu kapatın. Lemmylevni-2.2.1-Ara1-Tam-Kurulum.zip dosyasının tamamını boş bir klasöre çıkarın.
-          2. KUR.bat içinden **Kur / güncelle** seçeneğini kullanın.
-          3. **Mevcut ayarı veya paket varsayılanını koru** ile mevcut profili koruyun.
+          - **Yeni açılan yüzeyler.** Karakterin arkasından görünen zemine önceki karenin düzeltmesini uygulamadan önce renk ve hareket uyumu denetleniyor. Eşleşme güvenilir değilse eksik geçiş güncel görüntüden tahmin ediliyor.
+          - **Kamera ve nesne hareketi.** Büyük bir nesnenin hareketini kamera kaydırmasından ayırmak için ekranın farklı noktaları kontrol ediliyor. Pikselden küçük konum farklarında yalnız bir pikselin eşleşmesi yeterli sayılmıyor.
+          - **Ayrıntı ve renk.** Sabit, yüksek kontrastlı dokuların yakın çevresi güvenilir olduğunda önceki ölçüm korunuyor. Hareket vektörü sıfır olsa bile ışık ve gölge değişimleri denetleniyor. Uygun 8 bit SDR görüntülerde ara geçişin yuvarlaması hesaba katılıyor.
+          - **Mevcut ayarlar.** Gerçek geçişler, Ekstrapolasyon, XeFG gecikmesi, VSync, kuyruk ve çarpan ayarları değişmedi. Yeni kullanıcı ayarı eklenmedi.
 
-          ## Sınanacak değişiklik
+          **Test sonucu ve sınırlar.** Sentetik 4K testinde iki güçte de önceki rengin ölçülen etkisi sıfıra indi. Rengi ve yönü değiştirilmiş ek duman testinde 3,00 güçte dokuz kanal örneğinde birer seviye fark kaldı. Bazı geniş yüzeylerde Gerçek geçişe göre küçük renk sapmaları arttı. Gerçek oyunlarda iz azalması, FPS ve giriş gecikmesi henüz ölçülmedi.
 
-          Ortak Hızlı 2 Geçiş'te 2,00 ve 3,00 güçte hareketli yüzeyden kalan eski renk düzeltmesini azaltmaya yönelik değişiklikler var. Gerçek geçişler, Ekstrapolasyon, XeFG zamanlaması ve gecikme ayarları korundu. Yeni kullanıcı ayarı eklenmedi.
+          [Ölçümler ve bilinen sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2.1-ana/README.md) · [2.2 ile kaynak karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/lemmylevni-2.2-ana...lemmylevni-2.2.1-ana)
 
-          Yazılımsal Vulkan'daki sentetik 4K deneyinde iki güçte de önceki rengin etkisi sıfıra indi. Farklı renk ve yöndeki bir duman testinde Hızlı 3'te dokuz kanalda birer seviye fark kaldı. Geniş nesnelerde küçük renk sapmaları ölçüldü. Gerçek oyunlarda iz azalması, görüntü kalitesi, FPS ve gecikme henüz doğrulanmadı.
+          ## Kurulum ve güncelleme
 
-          Karşılaştırmada aynı sahnede Hızlı 2,00 ve 3,00 ile Gerçek geçişleri kullanın. Özellikle kamera dönerken nesne arkasına, durduğu ilk ana ve ince dokulara bakın. Başarısız güncellemede kurucu otomatik geri alma işlemini dener. Menüdeki **3 · Kaldır** modu kaldırır. Önceki sürüme otomatik geçiş yapmaz.
+          1. Oyunu kapatın ve **Lemmylevni-2.2.1-Tam-Kurulum.zip** dosyasının tamamını boş bir klasöre çıkarın.
+          2. **KUR.bat → 1 · Kur / güncelle** ile oyun klasörünü seçin.
+          3. Profilinizi korumak için **Mevcut ayarı veya paket varsayılanını koru** seçeneğini kullanın.
 
-          [Ölçümler ve bilinen sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2.1-ara1/README.md)
+          İlk kurulum ve 2.2’den güncelleme için tek ZIP yeterli. İki Mochizuki modeli dahildir. Başarısız güncellemede kurucu otomatik geri almayı dener. **3 · Kaldır** modu kaldırır.
+
+          Daha önceki geliştirme kaydıyla karışmaması için bu paketin etiketi **lemmylevni-2.2.1-ana**. Ara 1 ZIP’ini indirdiyseniz içeriği birebir aynıdır. Yeniden kurmanız gerekmez.
+
+          [Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/lemmylevni/OKU.md) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.1-ana) · [Windows ve Linux testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [2.2’deki yenilikler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana)
+
+          **SHA-256**
+
+          `cca67139f96201aad05e59bee3bb9429d2710d88994012016c689419e9faa67a`
           NOTES
-            printf '\n[Kurulum kılavuzu](%s/%s/blob/%s/lemmylevni/OKU.md) · [Kaynak](%s/%s/tree/%s) · [Testler](%s/%s/actions/runs/%s) · [Yayın denetimi](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$RUN" "$GITHUB_SERVER_URL" "$R" "$GITHUB_RUN_ID"
-            printf '\n**SHA-256**  \n    %s\n' "$sum"
-          } > "$RUNNER_TEMP/notes.md"
-          gh release create "$ETIKET" -R "$R" --draft --prerelease --target "$COMMIT" --title "$BASLIK" --notes-file "$RUNNER_TEMP/notes.md" \
-            "$out/$ASSET"
-          id=''
-          for n in 1 2 3 4 5; do
-            id=$(gh api "repos/$R/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$ETIKET\" and .draft==true) | .id")
-            [[ "$id" =~ ^[0-9]+$ ]] && break
-            sleep 5
+      - name: Keep prior tags, promote the verified file and publish notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for ref in "tags/$TAG" "heads/$SOURCE"; do
+            sha=$(gh api "repos/$R/git/matching-refs/$ref" --jq ".[] | select(.ref==\"refs/$ref\") | .object.sha")
+            if [ -z "$sha" ];then
+              gh api -X POST "repos/$R/git/refs" -f ref="refs/$ref" -f sha="$COMMIT" >/dev/null
+            else
+              test "$sha" = "$COMMIT"
+            fi
+            test "$(gh api "repos/$R/git/ref/$ref" --jq .object.sha)" = "$COMMIT"
           done
-          [[ "$id" =~ ^[0-9]+$ ]]
-          echo "TASLAK_ID=$id" >> "$GITHUB_ENV"
-      - name: Taslaktaki tek kurulum dosyasini indir ve dogrula
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          R="$GITHUB_REPOSITORY"
-          info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.tag_name) \(.target_commitish) \(.author.login) \(.assets | length) \(.assets[0].name)"')
-          test "$info" = "true $ETIKET $COMMIT github-actions[bot] 1 $ASSET"
-          aid=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets[0].id')
-          [[ "$aid" =~ ^[0-9]+$ ]]
-          gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$aid" > "$RUNNER_TEMP/check.zip"
-          cmp "$RUNNER_TEMP/check.zip" "$RUNNER_TEMP/out/$ASSET"
-      - name: Ara surumu yayimla, ana 2.2 ve indirilebilir ZIP kaydini dogrula
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          R="$GITHUB_REPOSITORY"
-          test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
-          gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -F prerelease=true -f make_latest=false > /dev/null
-          info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.prerelease) \(.tag_name)"')
-          test "$info" = "false true $ETIKET"
-          tag=''
-          for n in 1 2 3 4 5; do
-            tag=$(gh api "repos/$R/git/ref/tags/$ETIKET" --jq .object.sha 2>/dev/null || true)
-            [ -n "$tag" ] && break
-            sleep 5
-          done
-          test "$tag" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
-          test "$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets|length')" = 1
-          test "$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets[0].name')" = "$ASSET"
-          gh api "repos/$R/releases/$TASLAK_ID" --jq '{id,tag_name,draft,prerelease,html_url,assets:[.assets[]|{name,size,digest,browser_download_url}]}'
-          echo "LATEST=$ONCEKI_ETIKET"
-          echo "RELEASE_ID=$TASLAK_ID"
-          gh release download "$ETIKET" -R "$R" --pattern "$ASSET" --output "$RUNNER_TEMP/recheck.zip"
-          cmp "$RUNNER_TEMP/recheck.zip" "$RUNNER_TEMP/out/$ASSET"
-          echo "DOWNLOAD_OK=$(sha256sum < "$RUNNER_TEMP/recheck.zip" | cut -d' ' -f1)"
-          echo "Yayimlandi: $GITHUB_SERVER_URL/$R/releases/tag/$ETIKET" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Kaynak dalini ac
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          R="$GITHUB_REPOSITORY"
-          cur=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
-          if [ -z "$cur" ]; then
-            gh api -X POST "repos/$R/git/refs" -f ref="refs/heads/$KAYNAK_DALI" -f sha="$COMMIT" > /dev/null
-            echo "$KAYNAK_DALI = $COMMIT" | tee -a "$GITHUB_STEP_SUMMARY"
-          elif [ "$cur" != "$COMMIT" ]; then
-            echo "::error::$KAYNAK_DALI baska bir commit'te ($cur)"; exit 1
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = lemmylevni-2.2-ana
+          if jq -e '.immutable==true' before.json >/dev/null; then
+            gh release create "$TAG" -R "$R" --verify-tag --draft --title 'Lemmylevni 2.2.1' --notes-file body.md "$ASSET"
+            final=$(gh api "repos/$R/releases?per_page=100" --jq ".[] | select(.tag_name==\"$TAG\" and .draft and .author.login==\"github-actions[bot]\") | .id")
+            [[ "$final" =~ ^[0-9]+$ ]]
+            aid=$(gh api "repos/$R/releases/$final" --jq '.assets[0].id')
+            gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$aid" > check.zip
+            cmp check.zip "$ASSET"
+            gh api -X PATCH "repos/$R/releases/$final" -F draft=false -F prerelease=false -f make_latest=true >/dev/null
+          else
+            final=$ID
+            aid=$(jq -r .assets[0].id before.json)
+            gh api -X PATCH "repos/$R/releases/assets/$aid" -f name="$ASSET" --jq '.name'
+            jq -n --rawfile body body.md '{name:"Lemmylevni 2.2.1",tag_name:env.TAG,target_commitish:env.COMMIT,body:$body,draft:false,prerelease:false,make_latest:"true"}' > release.json
+            if ! gh api -X PATCH "repos/$R/releases/$ID" --input release.json >/dev/null; then
+              if [ "$(gh api "repos/$R/releases/$ID" --jq .tag_name)" = "$OLD" ]; then
+                gh api -X PATCH "repos/$R/releases/assets/$aid" -f name="$INITIAL" >/dev/null
+              fi
+              exit 1
+            fi
           fi
+          echo "FINAL_ID=$final" >> "$GITHUB_ENV"
+      - name: Verify Latest, notes, final download, source and SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in {1..15};do
+            gh api "repos/$R/releases/latest" > final.json
+            test "$(jq -r .id final.json)" = "$FINAL_ID" && break
+            sleep 4
+          done
+          jq -e --rawfile body body.md '.id==(env.FINAL_ID|tonumber) and .tag_name==env.TAG and .name=="Lemmylevni 2.2.1" and .prerelease==false and .draft==false and (.assets|length)==1 and .assets[0].name==env.ASSET and .assets[0].size==(env.SIZE|tonumber) and ((.body|gsub("[[:space:]]+";" ")|sub(" $";""))==($body|gsub("[[:space:]]+";" ")|sub(" $";"")))' final.json >/dev/null
+          test "$(gh api "repos/$R/git/ref/tags/$TAG" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/git/ref/heads/$SOURCE" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/git/ref/tags/lemmylevni-2.2.1" --jq .object.sha)" = f17dd898831cc2cecc59f5cb239c76c3a0a3420b
+          gh release download "$TAG" -R "$R" --pattern "$ASSET" --output final.zip
+          cmp final.zip "$ASSET"
+          echo "$SHA  final.zip" | sha256sum -c -
+          echo "LATEST_OK=$(jq -r .html_url final.json)"
+          echo "DOWNLOAD_OK=$(jq -r '.assets[0].browser_download_url' final.json)"
+          echo "SHA256_OK=$SHA"
+          echo "RELEASE_ID_OK=$FINAL_ID"
