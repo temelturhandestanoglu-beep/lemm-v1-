@@ -10,7 +10,7 @@ import zipfile
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
     # Both Interleaved variants and the unchanged st_apply include pair_boost.
-    'renodx-fast/il.comp': '3f661a3dc9241b6a7b9253667d58fde54f8e81f9f02f7c4d32dc39dcb165b688',
+    'renodx-fast/il.comp': '2f20ebce3ddad5d9c6119b4ee3de04af3c508bd5c37ecd148732f14ec04243e2',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '121fe0e412b48f6dc3ec5b034e7d7c45452f8119578bcdc67856b07cbba01f24',
     'renodx-fast/st_math.glsl': '89ca6b890a068984188de8fdf6f42c9ab35d07f711b272f6286d5193c942c146',
@@ -26,7 +26,7 @@ PAIR = {
 # The current 2.2 and the earlier 2.2 build have the same public version.
 # Bind their different shader and AMD policies to reviewed, LF-normalized guides.
 GUIDE_ORIGINAL22 = 'a35220834f10d896a1f41958ce98bc2faac34e441d137e2955d8552120804b99'
-GUIDE_FAST22 = 'a2064723ed4db27a17d95541a20743370d552a61155bf7892e79395c5d990aca'
+GUIDE_FAST22 = 'db1569064fa00cfb8fd9f1f6b7478680b47183942d90bbd37e3814c03571d015'
 
 # The spatial fallback must still match the previous installer byte for byte.
 INTERLEAVED = frozenset({

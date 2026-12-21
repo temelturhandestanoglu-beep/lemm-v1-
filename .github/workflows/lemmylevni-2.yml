@@ -1,7 +1,7 @@
 name: Lemmylevni 2.2 - Fast motion regression and installer tests
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.2.2', 'work/lemmylevni-2.2-cronos']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.2.2', 'work/lemmylevni-2.2-cronos', 'work/lemmylevni-2.2-renk']
   workflow_dispatch:
 permissions:
   contents: read
@@ -274,7 +274,7 @@ jobs:
   open-runtimes:
     if: >-
       !contains(github.event.head_commit.message, '[tests only]') &&
-      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos')
+      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos' || github.ref == 'refs/heads/work/lemmylevni-2.2-renk')
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -759,7 +759,7 @@ jobs:
       - name: Paket (OpenNR PACKAGE_RELEASE)
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos' || github.ref == 'refs/heads/work/lemmylevni-2.2-renk')
         shell: pwsh
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.2-lemmylevni -Name Lemmylevni-2.2
@@ -768,14 +768,14 @@ jobs:
       - name: Kimlik
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos' || github.ref == 'refs/heads/work/lemmylevni-2.2-renk')
         shell: pwsh
         run: |
           Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.2.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos' || github.ref == 'refs/heads/work/lemmylevni-2.2-renk')
         with:
           name: lemmylevni-2-build
           path: |
@@ -792,7 +792,7 @@ jobs:
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
       needs.testler.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
-      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
+      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos' || github.ref == 'refs/heads/work/lemmylevni-2.2-renk' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
     needs: [test217, check217, testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
@@ -849,7 +849,26 @@ jobs:
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip')
+          # Exercise both superseded installers for as long as their releases exist.
+          # A failed lookup or a failed download must never silently skip a test.
+          $extra = @()
+          if ($env:GITHUB_REF -eq 'refs/heads/work/lemmylevni-2.2-renk') {
+            $tags = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+            if ($LASTEXITCODE -ne 0 -or $tags -notcontains $env:ONCEKI_ETIKET) { throw 'Cannot verify published releases' }
+            foreach ($version in '2.2', '2.2.1') {
+              $tag = "lemmylevni-$version-ana"
+              if ($tags -notcontains $tag) {
+                Write-Host "Archived release $tag is no longer available"
+                continue
+              }
+              $zip = Join-Path $env:RUNNER_TEMP "original-$version.zip"
+              $name = "Lemmylevni-$version-Tam-Kurulum.zip"
+              gh release download $tag -R $env:GITHUB_REPOSITORY --pattern $name --output $zip --clobber
+              if ($LASTEXITCODE -ne 0) { throw "Failed to download $tag" }
+              $extra += @("-Original$($version.Replace('.', ''))", $zip)
+            }
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') @extra
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash

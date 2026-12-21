@@ -2613,6 +2613,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (compare && move ? 512u : 0u) | (fr.depth_inverted ? 1024u : 0u) |
                            (il_graded ? 2048u : 0u) |
                            (repair_pair && il_moved && (mode == 0u || mode == 1u || mode == 4u || mode == 6u) ? kRepairPair : 0u) |
+                           // Relative HDR changes the proxy scale even for stationary content.
+                           (repair_pair && il_moved && (mode == 0u || mode == 6u) &&
+                            m.hdr != 0 && !m.units.absolute ? 8192u : 0u) |
                            (mode == 1u && il_moved && (il_trust || il_vtrust || il_box || compare) ? 65536u : 0u) |
                            (mode == 1u && il_moved && il_debug ? 262144u : 0u) | ((mode == 1u && il_moved) || (mode == 0u && move) ? (il_debug == 2u ? 2097152u : 0u) : 0u) |
                            (mode == 1u && il_moved && il_debug == 3u ? 4194304u : 0u) | (move && il_vlin ? 524288u : 0u) |

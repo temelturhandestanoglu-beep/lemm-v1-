@@ -2,7 +2,8 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.2> -PreviousZip <2.1.17 full installer>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
-param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip)
+param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip,
+      [string]$Original22, [string]$Original221)
 $ErrorActionPreference = 'Stop'
 $failures = 0
 function Check([bool]$cond, [string]$what) {
@@ -512,21 +513,40 @@ Check ((Ini $ini7 'DlssNr' 'LemmyPassiveSdr') -eq $null -and (Ini $ini7 'DlssNr'
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game7, '-Sessiz')
 Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (Test-Path (Join-Path $game7 'OptiScaler64'))) 'd3d9: removed with the rest'
 
-if ($PreviousZip) {
-    Write-Host 'J. Upgrade from the SHA-256 verified published full installer'
-    if ((Hash $PreviousZip) -ne 'e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e') {
-        throw 'Expected published 2.1.17 full package'
-    }
-    $previous = Join-Path $root 'previous'
+# The regular comparison against 2.1.17 is independent of the two superseded archives.
+# Each extra archive, when supplied, must match both its release digest and its manifest.
+foreach ($release in @(
+    @{ Version = '2.1.17'; File = $PreviousZip; Zip = 'e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e' }
+    @{ Version = '2.2'; File = $Original22; Zip = '6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9'
+       Manifest = '7a44641bdeb7297bb5a31b108882c4db3db88724bb1726b5af1fdd6701403e3a' }
+    @{ Version = '2.2.1'; File = $Original221; Zip = 'cca67139f96201aad05e59bee3bb9429d2710d88994012016c689419e9faa67a'
+       Manifest = '6b8bf4d497db459e940ed0ff622025be5a49bb8f5517eb3d1e1c261772358dcd' }
+)) {
+    if (-not $release.File) { continue }
+    $version = $release.Version
+    $previousAmd = $version -ne '2.1.17'
+    Write-Host "J. Upgrade from the SHA-256 verified $version full installer"
+    if ((Hash $release.File) -ne $release.Zip) { throw "Expected published $version full package" }
+    $previous = Join-Path $root "previous-$version"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::ExtractToDirectory($PreviousZip, $previous)
+    [IO.Compression.ZipFile]::ExtractToDirectory($release.File, $previous)
     $oldCoreHash = Hash (Join-Path $previous 'OptiScaler.dll')
-    Check ($oldCoreHash -eq '7592faf972eb45bdc47e3284a89b0352fc15ba211e3d78f393c598209fcbee50') 'verified 2.1.17 core'
-    Check (-not (Test-Path -LiteralPath (Join-Path $previous 'OptiScaler\AmdMfg'))) '2.1.17 predates the private AMD provider'
+    if ($previousAmd) {
+        $previousManifest = Join-Path $previous 'SHA256SUMS.txt'
+        if ((Hash $previousManifest) -ne $release.Manifest) { throw "Unexpected $version manifest" }
+        $previousList = [IO.File]::ReadAllLines($previousManifest)
+        Check ($previousList -contains "$oldCoreHash *OptiScaler.dll") "verified $version core"
+        $oldWrapperHash = Hash (Join-Path $previous 'OptiScaler\AmdMfg\LemmyAmdMfg.dll')
+        Check ($previousList -contains "$oldWrapperHash *OptiScaler/AmdMfg/LemmyAmdMfg.dll") "verified $version provider"
+        Check ((Hash (Join-Path $previous 'OptiScaler\AmdMfg\LemmyFsr402.dll')) -eq $coreHash) 'unchanged signed AMD core'
+    } else {
+        Check ($oldCoreHash -eq '7592faf972eb45bdc47e3284a89b0352fc15ba211e3d78f393c598209fcbee50') 'verified 2.1.17 core'
+        Check (-not (Test-Path -LiteralPath (Join-Path $previous 'OptiScaler\AmdMfg'))) '2.1.17 predates the private AMD provider'
+    }
     $newCoreHash = Hash (Join-Path $Package 'OptiScaler.dll')
     Check ($oldCoreHash -ne $newCoreHash) 'upgrade uses two distinct builds'
     foreach ($arch in @('x86', 'x64')) {
-        $dir = Join-Path $root "Upgrade-$arch"
+        $dir = Join-Path $root "Upgrade-$version-$arch"
         [void][IO.Directory]::CreateDirectory($dir)
         $opts = @('-OyunKlasoru', $dir, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
         if ($arch -eq 'x86') {
@@ -551,13 +571,13 @@ if ($PreviousZip) {
             Check ($changed -eq ($shader -in $interleavedShaders)) "$arch only the two Interleaved shaders change: $shader"
         }
         $settings = Join-Path $live 'OptiScaler.ini'
-        Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'auto') "$arch 2.1.17 continuity default"
+        Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'auto') "$arch $version continuity default"
         $settingsHash = Hash $settings
         $amdDir = Join-Path $live 'OptiScaler\AmdMfg'
-        Check (-not (Test-Path -LiteralPath $amdDir)) "$arch 2.1.17 has no private AMD provider"
+        if ($previousAmd) { CheckAmdFiles $live $arch $previous }
+        else { Check (-not (Test-Path -LiteralPath $amdDir)) "$arch 2.1.17 has no private AMD provider" }
         if ($arch -eq 'x64') {
-            # The worker replaces NR and installs both AMD DLLs before copying
-            # models. Fail there to check rollback independent of DLL order.
+            # Fail after the runtime and provider steps to test rollback.
             $oldNr = Join-Path $dir 'MochizukiNrRuntime.dll'
             $oldNrHash = Hash $oldNr
             $record64 = Join-Path $dir 'Mochizuki-install.sha256'
@@ -571,12 +591,24 @@ if ($PreviousZip) {
                 [void][IO.Directory]::CreateDirectory($obstacle)
                 $rc = RunInstaller ($opts + @('-KareUretimi', 'AmdMfg'))
                 $saved = @(Get-ChildItem -LiteralPath $dir -Directory -Filter 'backup-amd-presr-*')
-                Check ($rc -ne 0 -and $saved.Count -eq 1 -and
-                    (Hash (Join-Path $saved[0].FullName 'MochizukiNrRuntime.dll')) -eq $oldNrHash) 'x64 failed upgrade exercised rollback after NR replacement'
+                Check ($rc -ne 0 -and $saved.Count -eq 1) 'x64 failed upgrade exercised rollback'
+                if (-not $previousAmd -or $oldNrHash -ne (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) {
+                    Check ((Hash (Join-Path $saved[0].FullName 'MochizukiNrRuntime.dll')) -eq $oldNrHash) 'x64 backed up changed NR runtime'
+                }
+                if ($previousAmd -and $oldWrapperHash -ne $wrapperHash) {
+                    Check ((Hash (Join-Path $saved[0].FullName 'OptiScaler\AmdMfg\LemmyAmdMfg.dll')) -eq $oldWrapperHash) 'x64 backed up changed provider'
+                }
                 Check ((Hash $core) -eq $oldCoreHash -and (Hash $oldNr) -eq $oldNrHash -and (Hash $settings) -eq $settingsHash -and
-                    (Hash $record64) -eq $recordHash -and (Hash $marker) -eq $markerHash -and
-                    -not (Test-Path -LiteralPath (Join-Path $amdDir 'LemmyAmdMfg.dll')) -and
-                    -not (Test-Path -LiteralPath (Join-Path $amdDir 'LemmyFsr402.dll'))) 'x64 restored 2.1.17 proxy, NR, profile and records and removed both new AMD DLLs'
+                    (Hash $record64) -eq $recordHash -and (Hash $marker) -eq $markerHash) "x64 restored $version proxy, NR, profile and records"
+                if ($previousAmd) {
+                    CheckAmdFiles $live $arch $previous
+                } else {
+                    Check (-not (Test-Path -LiteralPath (Join-Path $amdDir 'LemmyAmdMfg.dll')) -and
+                        -not (Test-Path -LiteralPath (Join-Path $amdDir 'LemmyFsr402.dll'))) 'x64 removed both new AMD DLLs'
+                }
+                foreach ($shader in $fastShaders) {
+                    Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq (Hash (Join-Path $previous "dlssnr-amd\$shader"))) "x64 restored $version $shader"
+                }
             } finally {
                 if ([IO.Directory]::Exists($obstacle)) { [IO.Directory]::Delete($obstacle, $false) }
                 [IO.File]::Move($savedModel, $obstacle)
@@ -601,7 +633,7 @@ if ($PreviousZip) {
             Check ($rc -eq 0 -and (Ini $settings 'FrameGen' 'Enabled') -eq 'true' -and
                 (Ini $settings 'FrameGen' 'FGInput') -eq 'upscaler' -and (Ini $settings 'FrameGen' 'FGOutput') -ceq 'AmdMfg' -and
                 (Ini $settings 'DlssNr' 'PresentWithoutUpscaler') -eq 'false' -and (Ini $settings 'DlssNr' 'RunBeforeSR') -eq 'true') 'x64 AMD opt-in applies all five keys'
-            Check ((OtherSettings $settings) -ceq $other) 'x64 AMD opt-in changes no unrelated 2.1.17 profile lines'
+            Check ((OtherSettings $settings) -ceq $other) "x64 AMD opt-in changes no unrelated $version profile lines"
             $amdHash = Hash $settings
             $rc = RunInstaller $opts
             Check ($rc -eq 0 -and (Hash $settings) -eq $amdHash) 'x64 repeat keeps an explicit AMD choice byte for byte'
@@ -625,7 +657,9 @@ if ($PreviousZip) {
         Check ($rc -eq 0 -and -not (Test-Path $core) -and -not (Test-Path (Join-Path $dir 'dxgi.dll'))) "$arch uninstalled after upgrade"
         Check (-not (Test-Path -LiteralPath (Join-Path $live 'OptiScaler\AmdMfg'))) "$arch no AMD provider after uninstall"
         Check ((Hash $gameExe) -eq (Hash $stub)) "$arch game executable retained"
+        Remove-Item -LiteralPath $dir -Recurse -Force
     }
+    Remove-Item -LiteralPath $previous -Recurse -Force
 }
 
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue

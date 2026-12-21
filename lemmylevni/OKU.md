@@ -2,7 +2,9 @@
 
 ## Hızlı 2 Geçiş düzeltmesi
 
-Hızlı modda özellikle 2,00 ve 3,00 güç düzeylerinde hareketli nesnelerin arkasında kalan izi azaltmak için önceki kareden alınan görüntü daha sıkı denetlenir. Düzeltme tüm oyunlarda aynı şekilde çalışır. Gerçek geçişler, iki Mochizuki modeli ve mevcut profil ayarları korunur.
+Bu 2.2 paketi, Hızlı 2 Geçiş’te 2.1.17’nin renklerini korumayı ve hareketli nesnelerin arkasında kalan izleri azaltmayı hedefler. Eski 2.2 ve 2.2.1’in görüntüyü 16×16 alanlara ayırarak yaptığı renk tahmini kaldırıldı. 2,00 ve 3,00 güçleri aynı hareket kontrolünü kullanır. Gerçek geçişler, iki Mochizuki modeli ve XeFG gecikme ayarları korunur.
+
+Daha önce ayrı ton testi kurduysanız önce o testin KUR.bat dosyasında 2’yi seçerek özgün dosyaları geri yükleyin. Ardından oyunu kapatıp bu paketi ayrı bir klasöre çıkarın ve KUR.bat dosyasını çalıştırın. Güncel paketin GitHub etiketi `lemmylevni-2.2-renk`.
 
 ## Cronos’ta AMD MFG
 
