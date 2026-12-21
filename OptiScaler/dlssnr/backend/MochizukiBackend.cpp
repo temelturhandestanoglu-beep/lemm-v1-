@@ -146,7 +146,9 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
 #define MZR_U(name, def, lo, hi, group, label, member, help)                                                           \
     c.member = std::clamp(cfg.name.value_or_default(), uint32_t(lo), uint32_t(hi));
 #define MZR_B(name, def, lo, hi, group, label, member, help) c.member = cfg.name.value_or_default() ? 1u : 0u;
+#define MZR_RUNTIME_FIELDS_ONLY
 #include "MochizukiRenoKeys.inc"
+#undef MZR_RUNTIME_FIELDS_ONLY
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
@@ -158,6 +160,13 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
         c.reno_fast_interleaved_passes = 2u;
         c.reno_fast_interleaved_preset = 2u;
         c.reno_fast_interleaved_depth = 1u;
+        if (cfg.MochizukiRenoFastUseExtrapolation.value_or_default())
+        {
+            // API 0 selects RenoDX method 1. No change to the runtime ABI or saved legacy values.
+            c.reno_fast_method = 0u;
+            c.reno_fast_passes_0 = c.reno_fast_strength;
+            c.reno_frame_reuse = 0u; // Both Fast choices keep the current frame cadence.
+        }
     }
     else
         c.reno_fast_strength = 2.f;

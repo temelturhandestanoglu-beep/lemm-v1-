@@ -401,7 +401,12 @@ static void PassStatus217(Config* config)
     switch (info.pass_path)
     {
     case 1:
-        ImGui::TextDisabled("Last NR path: real passes");
+        // Runtime path 1 also covers the single-pass extrapolation route.
+        if (config->MochizukiRenoPassesMode.value_or_default() &&
+            config->MochizukiRenoFastUseExtrapolation.value_or_default())
+            ImGui::TextDisabled("Fast extrapolation");
+        else
+            ImGui::TextDisabled("Last NR path: real passes");
         break;
     case 2:
         if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path && info.depth_path == 2)
@@ -483,7 +488,8 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
             if (key == "MochizukiRenoPassesMode")
                 return true;
             if (key.starts_with("MochizukiRenoFast"))
-                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;
+                return (key == "MochizukiRenoFastStrength" || key == "MochizukiRenoFastUseExtrapolation") &&
+                       config->MochizukiRenoPassesMode.value_or_default() != 0;
             if (config->MochizukiRenoPassesMode.value_or_default() != 0)
                 return false;
         }
@@ -509,7 +515,11 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
             FastStrengthSlider(label, config->name, lo, hi, def);                                                      \
         else if (float v = config->name.value_or_default(); ImGui::SliderFloat(label, &v, lo, hi, "%.2f"))             \
             config->name = v;                                                                                          \
-        HelpMarker(help);                                                                                              \
+        if (std::string_view(#name) == "MochizukiRenoFastStrength" &&                                                  \
+            config->MochizukiRenoFastUseExtrapolation.value_or_default())                                              \
+            HelpMarker("Extrapolation's strength, as the legacy pass count it stands for.");                           \
+        else                                                                                                           \
+            HelpMarker(help);                                                                                          \
     }
 #define MZR_U(name, def, lo, hi, group, label, member, help)                                                           \
     if (shown(#name, group))                                                                                           \
@@ -846,7 +856,10 @@ static void BasicPasses(Config* config)
                    "\nin Legacy each one costs another run of the network.");
     }
     else
+    {
+        MochizukiRenoGroup(config, 2, "MochizukiRenoFastUseExtrapolation");
         MochizukiRenoGroup(config, 2, "MochizukiRenoFastStrength");
+    }
 }
 
 void RenderBasicMenu(Config* config)

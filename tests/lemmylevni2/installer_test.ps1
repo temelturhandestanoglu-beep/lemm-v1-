@@ -2,7 +2,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.0.0>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
-param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip)
+param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip, [switch]$From217)
 $ErrorActionPreference = 'Stop'
 $failures = 0
 function Check([bool]$cond, [string]$what) {
@@ -352,6 +352,9 @@ Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (
 
 if ($PreviousZip) {
     Write-Host 'J. Upgrade from the SHA-256 verified published full installer'
+    if ($From217 -and (Hash $PreviousZip) -ne 'e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e') {
+        throw 'Expected the published 2.1.17 installer'
+    }
     $previous = Join-Path $root 'previous'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($PreviousZip, $previous)
@@ -380,10 +383,18 @@ if ($PreviousZip) {
         foreach ($shader in $fastShaders) {
             $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
             Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
-            Check ((Hash (Join-Path $packageNr $shader)) -ne $prior) "$arch update changes $shader"
+            if ($From217) {
+                Check ((Hash (Join-Path $packageNr $shader)) -eq $prior) "$arch keeps the published 2.1.17 $shader"
+            } else {
+                Check ((Hash (Join-Path $packageNr $shader)) -ne $prior) "$arch update changes $shader"
+            }
         }
         $settings = Join-Path $live 'OptiScaler.ini'
-        Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'false') "$arch 2.1.16 continuity default"
+        if ($From217) {
+            Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'auto') "$arch 2.1.17 continuity default"
+        } else {
+            Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'false') "$arch 2.1.16 continuity default"
+        }
         $settingsHash = Hash $settings
         $rc = RunInstaller $opts
         Check ($rc -eq 0 -and (Hash $core) -eq $newCoreHash) "$arch upgrade installed new core"

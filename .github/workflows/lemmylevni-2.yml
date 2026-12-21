@@ -1,7 +1,7 @@
 name: Lemmylevni 2.1 - source checks and release build
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon']
   workflow_dispatch:
 permissions:
   contents: read
@@ -220,7 +220,7 @@ jobs:
   open-runtimes:
     if: >-
       !contains(github.event.head_commit.message, '[tests only]') &&
-      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17')
+      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon')
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -698,7 +698,7 @@ jobs:
       - name: Paket (OpenNR PACKAGE_RELEASE)
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon')
         shell: pwsh
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.17-lemmylevni -Name Lemmylevni-2.1.17
@@ -706,14 +706,14 @@ jobs:
       - name: Kimlik
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon')
         shell: pwsh
         run: |
           Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.17.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon')
         with:
           name: lemmylevni-2-build
           path: |
@@ -730,7 +730,7 @@ jobs:
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
       needs.testler.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
-      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
+      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
     needs: [test217, check217, testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
@@ -797,3 +797,49 @@ jobs:
           python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
           # 2.1.14: every entry's CRC, SHA256SUMS.txt against every file, the two models (identical to the previous package).
           python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/onceki.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ekstrapolasyon:
+    if: github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon'
+    needs: [build, test217, check217]
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+      AD: Lemmylevni-2.1.17
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: ${{ runner.temp }}/build
+      - name: Download and verify the original full 2.1.17 installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          for attempt in 1 2 3 4; do
+            if gh release download lemmylevni-2.1.17 -R "$GITHUB_REPOSITORY" --pattern "$AD-Tam-Kurulum.zip" --output original.zip --clobber &&
+               echo "e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e *original.zip" | sha256sum -c -; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          exit 1
+      - name: Replace only the core and its checksum, verify all entries
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LEMMY_217_CI_ZIP="$RUNNER_TEMP/build/dist/$AD.zip"
+          python -B tests/lemmylevni2/extrapolation217.py "$RUNNER_TEMP/original.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/$AD-Tam-Kurulum.zip"
+          python -B tools/zip-denetim.py "$RUNNER_TEMP/$AD-Tam-Kurulum.zip"
+      - name: Test clean install, upgrade from 2.1.17, repair and uninstall on x86 and x64
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'original.zip') -From217
+          if ($LASTEXITCODE -ne 0) { exit 1 }

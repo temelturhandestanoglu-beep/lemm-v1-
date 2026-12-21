@@ -619,6 +619,7 @@
 "Fast (experimental)",
 "Fast 2 Pass",
 "Fast 2 Pass suspends Frame Reuse. Its settings are retained.",
+"Fast extrapolation",
 "Fast mode",
 "Faster grade",
 "Fastest traditional option.\nProduces a very soft/blurry image, but might be okay for downscaling.",

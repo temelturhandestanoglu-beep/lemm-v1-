@@ -165,6 +165,11 @@ MZR_F(MochizukiRenoMVecScaleY, 1.0f, -2.0f, 2.0f, 10, "Motion vector scale Y", r
       "Scales the game's motion vectors; -1 flips a game whose vectors point the other way.")
 MZR_U(MochizukiRenoPassesMode, 0u, 0, 1, 2, "Passes mode", reno_passes_mode,
       "Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.")
+// A separate, host-only preference. Older profiles saved FastMethod=0 even for the shared pair.
+#ifndef MZR_RUNTIME_FIELDS_ONLY
+MZR_B(MochizukiRenoFastUseExtrapolation, false, 0, 1, 2, "Fast extrapolation", host_only,
+      "Use one model run and strengthen its change with the pass strength slider. Turn off to resume Fast 2 Pass.")
+#endif
 MZR_F(MochizukiRenoFastStrength, 2.0f, 1.0f, 3.0f, 2, "Pass strength", reno_fast_strength,
       "2.00 keeps the original Fast 2 Pass look. Lower values soften the second stage. Higher values add a limited boost without a third model run.")
 MZR_U(MochizukiRenoFastMethod, 0u, 0, 4, 2, "Fast method", reno_fast_method,

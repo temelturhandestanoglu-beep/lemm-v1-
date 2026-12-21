@@ -45,6 +45,36 @@ int main() {
         assert((written >= 376)==(n >= 376));
         if (n>=364 && n<368) assert(written==364);
     }
+    // Only a new explicit opt-in may override the pair, never a historic Fast method.
+    for (unsigned saved : {0u,1u,2u,3u,4u,5u,99u}) {
+        Config cfg{};
+        cfg.MochizukiRenoPassesMode.v=1u;
+        cfg.MochizukiRenoFastMethod.v=saved;
+        cfg.MochizukiRenoFastExtrapolationPasses.v=6.f;
+        cfg.MochizukiRenoFastExtrapolationHaloLimit.v=true;
+        cfg.MochizukiRenoFastExtrapolationFine.v=1.75f;
+        cfg.MochizukiFrameReuse.v=true;
+        assert(!cfg.MochizukiRenoFastUseExtrapolation.v);
+        for (float raw : {-4.f,1.f,1.75f,2.f,2.77f,3.f,8.f,NAN,INFINITY}) {
+            cfg.MochizukiRenoFastStrength.v=raw;
+            MochizukiNrControls orig{}, alt{}, restored{}, real{};
+            fill(cfg,orig);
+            assert(orig.reno_fast_method==4u && orig.reno_frame_reuse);
+            cfg.MochizukiRenoFastUseExtrapolation.v=true;
+            fill(cfg,alt);
+            assert(alt.reno_fast_method==0u && alt.reno_passes_mode==1u && !alt.reno_frame_reuse);
+            assert(alt.reno_fast_passes_0==(std::isfinite(raw)?std::clamp(raw,1.f,3.f):2.f));
+            assert(alt.reno_fast_halo_limit_0==1 && alt.reno_fast_fine_0==1.75f);
+            cfg.MochizukiRenoPassesMode.v=0u;
+            fill(cfg,real);
+            assert(!real.reno_passes_mode && real.reno_frame_reuse && real.reno_fast_passes_0==6.f);
+            cfg.MochizukiRenoPassesMode.v=1u;
+            cfg.MochizukiRenoFastUseExtrapolation.v=false;
+            fill(cfg,restored);
+            assert(!std::memcmp(&orig,&restored,sizeof(orig)));
+            assert(cfg.MochizukiRenoFastMethod.v==saved && cfg.MochizukiRenoFastExtrapolationPasses.v==6.f);
+        }
+    }
     for (unsigned method=0; method<5; ++method)
     for (unsigned real : {1u, 2u, 4u, 30u})
     for (unsigned slots=2; slots<=8; ++slots)
@@ -88,6 +118,6 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I', backend,
                     '-x', 'c++', '-', '-o', exe], input=code, text=True, check=True)
     subprocess.run([exe], check=True)
-print("PASS 2240 real/Fast/real round trips, 67200 strength edits, 616-byte prefix and 4097 info sizes")
+print("PASS 2240 real/Fast/real round trips, 67200 strength edits, 63 explicit extrapolation round trips, 616-byte prefix and 4097 info sizes")
 
 subprocess.run(['python3', '-I', '-B', Path(__file__).with_name('stage217.py')], check=True)

@@ -149,8 +149,38 @@ for file, (before, after, edits) in FINAL_217.items():
     REVIEW[file] = (EARLY_217.get(file, (before,))[0], after, edits)
 
 
+# Host-only opt-in. Reconstruct its exact input first, including the original 2.1.17 backend blob.
+REVIEW_EXTRAPOLATION = {
+    'OptiScaler/menu/i18n/keys.inl': ('1b3279dad6dbb3406980a6478aedc0c13ac3f4c8', '0cffbd22cc6b456628d68124a36cdff3bb02d221', (
+        (621, 622, b''),
+    )),
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('533b87655f62f3fa9277d789d6d0e0ae448f200a', '8a555a071935c2d81fa5b465f1dc135719ff956e', (
+        (403, 409, b'        ImGui::TextDisabled("Last NR path: real passes");\n'),
+        (490, 492, b'                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;\n'),
+        (517, 522, b'        HelpMarker(help);                                                                                              \\\n'),
+        (858, 860, b''),
+        (861, 862, b''),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('31e47fa8ca297fff50f9eb4d07f3e0829510cd66', '61f9f188ad7c46841f24d75a2498027c6c7f5b68', (
+        (148, 149, b''),
+        (150, 151, b''),
+        (162, 169, b''),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('ac4312d07b39ec628a9962b732b9108c0ec209d4', '2d0ce9d9e2d893dc8e99befc597cd64715e53425', (
+        (167, 172, b''),
+    )),
+    'OptiScaler/menu/i18n/tr_runtime.inl': ('d5cda20984dcce71204266b835c40c61d603bed8', '154c8ec70e4d47dd41a627bfe0c01f202f03365f', (
+        (38, 39, b''),
+        (168, 169, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_EXTRAPOLATION.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected Fast parent " + file)
+    REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
+
 def reverse(path, data):
-    for layer in (FINAL_217, EARLY_217):
+    for layer in (REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data
