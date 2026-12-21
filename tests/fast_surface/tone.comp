@@ -1,0 +1,19 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(set=0,binding=0,rgba16f) uniform readonly image2D src;
+layout(set=0,binding=1,rgba16f) uniform writeonly image2D dst;
+vec3 texel(ivec2 p){return imageLoad(src,clamp(p,ivec2(0),imageSize(src)-1)).rgb;}
+float lum(vec3 a){return dot(a,vec3(.2126,.7152,.0722));}
+void main() {
+ ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+ if (any(greaterThanEqual(p,imageSize(src))))return;
+ vec3 x=clamp(texel(p),0.,1.),mean=vec3(0.),glow=vec3(0.);
+ for(int i=0;i<8;i++){
+   int k=i>=4?i+1:i;ivec2 dir=ivec2(k%3-1,k/3-1);
+   mean+=texel(p+dir)*.125;
+   glow+=max(texel(p+dir*5)-.65,vec3(0.))*.125;
+ }
+ float y=lum(x);
+ vec3 c=x + .12*(x-mean)+.09*glow+vec3(.08,.03,-.04)*y*(1.-y)+.06*(x-y)+.035*sin(y*5.)*vec3(.83,.88,.97);
+ imageStore(dst,p,vec4(clamp(c,0.,1.),1.));
+}

@@ -2578,6 +2578,14 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             const bool repair_pair = !scene_depth && stable && il_n == 2u && il_ag && il_fill && il_box &&
                                      il_debug != 2u && m.il_tdbg.w == 1 && m.il_tdbg.h == 1;
             constexpr uint32_t kRepairPair = 4096u; // il.comp, unused by the other preset
+            // Legacy feeds the decoded first result to the next pass. Match
+            // that intermediate precision only for an unscaled, plain 8-bit
+            // SDR stack. Never quantize a float or 10-bit intermediate.
+            constexpr uint32_t kPairUnorm8 = 8192u;
+            const bool byte_pair = repair_pair && !m.hdr && NW == W && NH == H && !il_graded &&
+                !m.prep_on && transfer == 1.f && color == 1.f &&
+                (m.decoded_fmt == VK_FORMAT_R8G8B8A8_UNORM || m.decoded_fmt == VK_FORMAT_B8G8R8A8_UNORM ||
+                 m.decoded_fmt == VK_FORMAT_A8B8G8R8_UNORM_PACK32);
             // the network's input: this frame's Base image, where steps 0 / 4 put the slot's input (the proxy kept)
             const auto il_input = [&] {
                 ColourFrame in = p;
@@ -2612,6 +2620,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (scene_depth && move && (il_depth_mode == 1u || il_depth_mode == 3u) ? 256u : 0u) |
                            (compare && move ? 512u : 0u) | (fr.depth_inverted ? 1024u : 0u) |
                            (il_graded ? 2048u : 0u) |
+                           (byte_pair && il_moved && mode == 6u ? kPairUnorm8 : 0u) |
                            (repair_pair && il_moved && (mode == 0u || mode == 1u || mode == 4u || mode == 6u) ? kRepairPair : 0u) |
                            (mode == 1u && il_moved && (il_trust || il_vtrust || il_box || compare) ? 65536u : 0u) |
                            (mode == 1u && il_moved && il_debug ? 262144u : 0u) | ((mode == 1u && il_moved) || (mode == 0u && move) ? (il_debug == 2u ? 2097152u : 0u) : 0u) |

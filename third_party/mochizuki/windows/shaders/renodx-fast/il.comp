@@ -330,7 +330,7 @@ void stable_reduce(uvec2 px,bool live) {
             weight = ld4(1u-pc.slot,ip).a > -9. ? 0. : imageLoad(Trust,ip).r;
             // Do not let the edge of a corrected region seed a new block ghost.
             weight *= 1.0 - smoothstep(.0005, .002, length(old.rgb - fresh));
-            if (old.a < 4. && !footprintClear(ip)) weight=0.;
+            if (weight>0. && old.a < 4. && !footprintClear(ip)) weight=0.;
         }
 #if !FILLED_CONFIDENCE
         weight=imageLoad(Trust,ip).r;
@@ -568,6 +568,27 @@ bool footprintClear(ivec2 p) {
     // A validated pan transports an intact pair. Growing a margin around
     // its incoming strip every frame would sweep across the whole screen.
     if (imageLoad(Trust,p).r>=1. && length(flowAt(p))>.04) return true;
+    // A flat surface can borrow the same measured response even next
+    // to motion. On a textured surface check for a wider lighting change.
+    ivec2 g=p/64;
+    bool local=true;
+    for(int y=-1;y<=1;y++)
+        for (int x=-1;x<=1;x++) {
+            ivec2 tile=clamp(g+ivec2(x,y),ivec2(0),hi/64);
+            // Four-way reduction pads missing samples with zeros.
+            // Compare with actual coverage, particularly on odd sizes.
+            ivec2 extent=min(hi+1-tile*64,ivec2(64));
+            float valid=float(extent.x*extent.y)/4096.;
+            if (texelFetch(L6,tile,0).a<.999*valid) local=false;
+        }
+    if (!local) {
+        vec3 val=imageLoad(Proxy,p).rgb;
+        for (int i=0;i<8;i++) {
+            int d=((i&1)==0?-1:1)*(i<4?1:3);
+            ivec2 c=clamp(p+((i&2)==0?ivec2(d,0):ivec2(0,d)),ivec2(0),hi);
+            if (peakError(imageLoad(Proxy,c).rgb-val)>.0001) return false;
+        }
+    }
     int margin=8;
     if (any(lessThan(min(p,hi-p),ivec2(3)))) {
         vec3 centre=imageLoad(Proxy,p).rgb;
@@ -586,8 +607,9 @@ bool footprintClear(ivec2 p) {
     return true;
 }
 
-// Reject a tile if its vectors describe several surfaces. The decision
-// uses current colour structure and velocities, never a previous colour.
+// Reject a tile when its motion spans several surfaces. A light or
+// untracked foreground can also move over a zero-vector background.
+// Use previous colour for rejection only, never as a fill colour.
 shared uint mixedMotion;
 shared uint smallTexture;
 shared vec2 centreFlow;
@@ -605,6 +627,7 @@ void classifyMotion(uvec2 px,bool live) {
     barrier();
     if (live) {
         vec2 v=flowAt(ivec2(px));
+        bool reject=false;
         {
             // Include the motion halo outside this workgroup. A stationary
             // background can have an independently moving occluder nearby.
@@ -613,12 +636,15 @@ void classifyMotion(uvec2 px,bool live) {
                 ivec2 offset=ivec2((i&1)==0?-1:1,(i&2)==0?-1:1)*(still?16:5);
                 ivec2 test=clamp(ivec2(px)+offset,ivec2(0),ivec2(pc.size)-1);
                 vec2 side=flowAt(test);
-                if (!valid_move(side) || distance(side,centreFlow)>.08 || (still && src(1u-pc.slot,test).a>.04))
-                    atomicOr(mixedMotion,1u);
+                if (!valid_move(side) || distance(side,centreFlow)>.08 ||
+                    (still && (src(1u-pc.slot,test).a>.04 ||
+                     peakError(imageLoad(Proxy,test).rgb-texelFetch(BasePrev,test,0).rgb)>.04)))
+                    reject=true;
             }
         }
-        if (!valid_move(v) || distance(v,centreFlow)>.08 ||
-            (length(v)<=.04 && src(1u-pc.slot,ivec2(px)).a>.04))
+        if (reject || !valid_move(v) || distance(v,centreFlow)>.08 ||
+            (length(v)<=.04 && (src(1u-pc.slot,ivec2(px)).a>.04 ||
+             peakError(imageLoad(Proxy,ivec2(px)).rgb-texelFetch(BasePrev,ivec2(px),0).rgb)>.04)))
             atomicOr(mixedMotion,1u);
         // Count local colour extrema. A stationary ramp may be faint but is
         // monotone along at least one axis. Dither alternates on both.
@@ -646,7 +672,12 @@ bool coherentFlow(ivec2 p,vec2 v) {
     if (age < -.5 && age > -4.) return false;
     for (int i=0;i<8;++i) {
         int t=i+(i>=4 ? 1 : 0);
-        ivec2 offset=ivec2(t%3-1,t/3-1)*18;
+        // A moving object can also have coherent interior flow. Require
+        // camera support both inside and outside the local edit footprint.
+        ivec2 direction=ivec2(t%3-1,t/3-1);
+        vec2 outer=flowAt(clamp(p+direction*48,ivec2(0),hi));
+        if (!valid_move(outer) || distance(outer,v)>.35) return false;
+        ivec2 offset=direction*18;
         vec2 m=flowAt(clamp(p+offset,ivec2(0),hi));
         if (!valid_move(m) || distance(m,v)>.35) return false;
         float speed=src(1u-pc.slot,ivec2(clamp(q+vec2(offset),vec2(0.),vec2(hi)))).a;
@@ -676,11 +707,11 @@ void bands(ivec2 c,vec3 x,bool after,out vec3 a,out vec3 b) {
         ivec2 d=ivec2((k&1)==0?-1:1,k<2?-1:1);
         ivec2 axis=(k&2)==0?ivec2(d.x,0):ivec2(0,d.x);
         close+=texelAt(c+d,after);
-        mid+=texelAt(c+2*axis,after);
+        mid+=texelAt(c+axis,after);
         wide+=texelAt(c+3*axis,after);
     }
-    a=x-.25*close;
-    b=x-.25*mix(wide,mid,.12);
+    a=x-.125*(close+mid);
+    b=x-.25*wide;
 }
 // STEP 6 fits a local change in the model's response, anchored to the
 // measured edit at each pixel. The workgroup shares 64 observations and
@@ -719,7 +750,7 @@ void buildTransfer(uvec2 px,bool live) {
         c=clamp(c,ivec2(0),ivec2(pc.size)-1);
         vec3 a=texelAt(c,false),b=imageLoad(Answer,c).rgb,e,g;
         bands(c,a,false,e,g);
-        obsX[k]=vec4(a,brightness(.5*(e+g)));
+        obsX[k]=vec4(a,(brightness(a)-.5)*(brightness(a)-.5));
         obsE[k]=e/featureScale;
         obsD[k]=g/featureScale;
         obsF[k]=(b-a)/featureScale;
@@ -745,7 +776,7 @@ mat4 safeInverse(mat4 a) {
     }
     return L*transpose(L);
 }
-// Common regressors are RGB and the local difference in brightness.
+// Common regressors are RGB and squared distance from mid grey in luma.
 // Eliminate them first, then solve the remaining per-channel problem
 // for fine and broad detail, tone curvature and contrast roll-off.
 // All three right-hand sides are processed together as RGB vectors.
@@ -820,7 +851,7 @@ vec3 nextEdit(ivec2 p) {
     vec3 m1=(x-.5)*(x-.5)/featureScale;
     vec3 dm=(y-.5)*(y-.5)/featureScale-m1;
     vec3 dh=(limitContrast((de1+de2)*.5)-limitContrast((e1+e2)*.5))/featureScale;
-    vec4 change=vec4(y-x,brightness(.5*(de1+de2-e1-e2)));
+    vec4 change=vec4(y-x,(brightness(y)-brightness(x))*(brightness(y)+brightness(x)-1.));
     de1=(de1-e1)/featureScale;
     de2=(de2-e2)/featureScale;
     float bin=clamp(brightness((x+y)*.5)*float(bases)-.5,0.,float(bases-1));
@@ -832,6 +863,11 @@ vec3 nextEdit(ivec2 p) {
                  + mix(contrastModel[a],contrastModel[b],r)*dh
                  + mix(rollModel[a],rollModel[b],r)*dm);
     vec3 estimate=d+featureScale*gradient;
+    // A real plain SDR stack reads its first answer back from UNORM8.
+    // Include its rounding residue in the missing edit. The measured
+    // pair, float, 10-bit and style-graded paths keep their precision.
+    if ((pc.flags & 8192u)!=0u)
+        estimate+=roundEven(y*255.)/255.-y;
     vec3 safe=predict_other(d);
     if (!all(lessThan(abs(estimate),vec3(1.)))) return safe;
     return clamp(estimate,safe-.08,safe+.08);
@@ -891,7 +927,7 @@ void body(uvec2 px) {
                     int d=(i&1)==0?radius:-radius;
                     ivec2 offset=i<12 ? ((i&2)==0?ivec2(d,0):ivec2(0,d)) : ivec2((i&2)==0? -1:1,(i&1)==0? -1:1);
                     ivec2 c=clamp(ip+offset,ivec2(0),hi);
-                    if(peakError(imageLoad(Proxy,c).rgb-b.rgb)>.0001) smoothSurface=false;
+                    if (peakError(imageLoad(Proxy,c).rgb-b.rgb)>.0001) { smoothSurface=false; break; }
                 }
             }
             for (int k=0; smoothSurface && k<20; ++k) {
@@ -954,6 +990,16 @@ void body(uvec2 px) {
         // Outside diagnostic view 2 this binding is a 1x1 sampled image.
         // Use it as a zero vector for the already aligned model input.
         if (aligned && ip == ivec2(0)) imageStore(TrustDbg, ip, vec4(0));
+        // Rejected tiles are filled in STEP 4. Only the trust pyramid
+        // reads this pair first. Return to main so every invocation still
+        // participates in the workgroup reduction and its barriers.
+        if ((pc.flags & kRepairPair)!=0u && (mixedMotion!=0u || smallTexture>=16u)) {
+            imageStore(Trust,ip,vec4(0.));
+            if ((pc.flags & 2097152u)!=0u) imageStore(TrustDbg,ip,vec4(0.));
+            st(0u,ip,vec3(0.));
+            st(1u,ip,vec3(0.));
+            return;
+        }
         if (!aligned && (pc.flags & 2u) != 0u) {
             vec3 h = texelFetch(BasePrev, ip, 0).rgb;
             // (flags & 2048: the slot's network's own output - its input as the passes before made it, plus its increment)
@@ -1045,7 +1091,10 @@ void body(uvec2 px) {
                                 max(here.r,max(here.g,here.b)) < .001 &&
                                 max(moved.r,max(moved.g,moved.b)) > .08;
                     if (!overlay) bad=max(bad,smoothstep(.015,.038,shapeError));
-                    if (shapeError>.0005 && !pan) bad=1.;
+                    if (shapeError>.0005 && (!pan || distance(q-vec2(.5),round(q-vec2(.5)))>.001)) {
+                        pan=false;
+                        bad=1.;
+                    }
                     bad = max(bad, smoothstep(.012, .030, miss - .02 * edge));
                 }
                 trust = min(trust, 1.0 - bad);
@@ -1127,7 +1176,7 @@ void body(uvec2 px) {
         // The tile ballot and the individual fill must see the same valid value.
         if ((pc.flags & kRepairPair) != 0u) {
             if (!(trust>=0. && trust<=1.)) trust=0.;
-            if (mixedMotion != 0u || !raw_inside || smallTexture>=16u) trust = 0.;
+            if (!raw_inside) trust = 0.;
             if (raw_inside && (pc.flags&1u)!=0u && !pan) {
                 float speed=length(q-(vec2(px)+.5));
                 ivec2 c=clamp(ivec2(q),ivec2(0),ivec2(pc.size)-1);
@@ -1206,8 +1255,8 @@ void body(uvec2 px) {
         }
         // On a reset every slot is freshly evaluated. No history or Trust access on that path.
         float repair = 0.0, stable_support = 1.0;
-        vec3 residual = vec3(0.0);
-        if (pc.n == 2u && (pc.flags & 65536u) != 0u) {
+        float state=(pc.flags & kRepairPair)!=0u ? ld4(pc.slot,ip).a : 0.;
+        if (state>=0. && pc.n == 2u && (pc.flags & 65536u) != 0u) {
             float support = clamp(imageLoad(Trust, ip).r, 0.0, 1.0);
             vec3 previous = ld(pc.slot, ip);
             float delta = length(previous - fresh);
@@ -1216,33 +1265,15 @@ void body(uvec2 px) {
             // Fulfil the current pixel from its own prediction when reprojection failed.
             // With coherent feedback, use both measured network contributions unchanged.
             repair = max(1.0 - support, disagreement * .65);
-            if ((pc.flags & kRepairPair) != 0u && support < 1.0) {
-                // After the spatial fill, the measured slot can validate its
-                // neighbour. Do not double the fresh edit or drop the boost
-                // where both filled contributions already match this surface.
-                stable_support = support;
-                vec3 other = ld(1u-pc.slot, ip);
-                float agreement = (1.0 - smoothstep(.002, .016, delta))
-                    * (1.0 - smoothstep(.025, .07, length(other - fresh)));
-                // If the filled pair is internally consistent, transport only
-                // the difference between the measured and predicted slots.
-                float match = 1.0 - smoothstep(.009, .038, length(other - previous));
-                match *= 1.0 - smoothstep(.012, .055, delta);
-                residual = (fresh - previous) * (1.0 - support) * match * (1.0 - agreement);
-                repair *= 1.0 - max(agreement,match);
-
-            }
         }
         bool spatial=false;
         bool borrowed=false;
         if ((pc.flags & kRepairPair)!=0u) {
-            float state=ld4(pc.slot,ip).a;
             spatial = state < -1.5;
             borrowed = state == -1.;
             if (ld4(1u-pc.slot,ip).a > -9.) stable_support=0.;
             if (state < 0.) {
                 repair = 0.;
-                residual = vec3(0.);
                 stable_support = 0.;
             }
         }
@@ -1261,12 +1292,25 @@ void body(uvec2 px) {
             if(i==(pc.slot+1u)%pc.n)display_age=value.a<-.5?clamp(-value.a-1,0,kMature1):kMature1;
             // kept: the next frames start clean
             if (i != pc.slot && trust < 1.0) { v = mix(fresh, v, trust); st(i, ip, v); }
-            if ((pc.flags & kRepairPair) != 0u && i != pc.slot) v += residual;
             if (i != pc.slot && repair > 0.0)
                 v = mix(v, predict_other(fresh), repair);
             if (spatial) v = i == 0u ? fresh : secondEdit;
-            if (borrowed && pc.slot==1u && i==1u)
-                v=ld(1u,ip);
+            if (borrowed && i==1u) {
+                // Equal centre colours need not have equal illumination.
+                // Correct a small measured difference on both passes. Only
+                // the display uses this estimate, never next frame's donor.
+                vec3 local=fresh-ld(pc.slot,ip);
+                float w=1.-smoothstep(.009,.02,peakError(local));
+                // Near a silhouette the local difference belongs to the
+                // other surface. Preserve the measured pair there.
+                for (int j=0;w>0. && j<8;j++) {
+                    int d=((j&1)==0?-1:1)*(j<4?1:2);
+                    ivec2 c=clamp(ip+((j&2)==0?ivec2(d,0):ivec2(0,d)),ivec2(0),ivec2(pc.size)-1);
+                    if (peakError(imageLoad(Proxy,c).rgb-b.rgb)>.0001) w=0.;
+                }
+                vec3 correction=clamp(local,vec3(-.01),vec3(.01))*w;
+                v=ld(1u,ip)+(pc.slot==0u ? correction : 2.*correction);
+            }
             o = post(i, o, o + v);
 
             if (i == 0u) first = o;
@@ -1278,6 +1322,14 @@ void body(uvec2 px) {
             float confidence = trust * (1.0 - repair);
             if (pc.strength_delta > 0.0)
                 confidence *= pair_detail(ip, b.rgb) * boost_depth(ip);
+            if (spatial && pc.strength_delta>0.) {
+                // Spatial estimates have no second measurement. When both
+                // steps agree in direction, retain the stronger response
+                // on the shared axis, by at most one code value.
+                vec3 step1=first-b.rgb,step2=o-first;
+                float r=clamp(dot(step1-step2,step2)/max(dot(step2,step2),1.e-6),0.,1.);
+                first-=step2*min(.5*r,1./(255.*max(peakError(step2),1.e-5)));
+            }
             o = pair_strength(first, o, pc.strength_delta, confidence);
         }
         // (flags & 262144, research NR_IL_DEBUG=1: mode 0's trust shown - not used = red)

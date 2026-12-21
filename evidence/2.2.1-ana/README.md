@@ -1,6 +1,22 @@
-# Ortak Hızlı 2 ve 3 için iz ve görüntü karşılaştırması
+# Ortak Hızlı 2 ve 3 için hareket düzeltmesi
 
-21 Aralık 2026 · 2.2.1 için adayın ölçüm kaydı · **Fiziksel GPU ve oyun doğrulaması yok**
+21 Aralık 2026 · Geliştirme dalı · **Yayın kararı verilmedi**
+
+## İki ek hareket kümesi
+
+[Önceki aday](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/99cf39b61c673d786b0d1430d42c29f4a968e29a) ilk 31 sahnede geçmiş farkını sıfırladı. İlk sekiz ek sahne 256 × 144 SDR girişle denendiğinde tüm ekranda geçmiş renk etkisinin azalması Hızlı 2 için %67,36 ve Hızlı 3 için %81,45 oldu. Her ikisi de %95 sınırının altındaydı. Aynı sahnelerde Gerçek geçişe ortalama uzaklık 0,330935 → 0,358355 ve 4,054469 → 4,060124 olarak arttı. İlk sonuçları aşağıda ayrı tutuyoruz.
+
+Yeni aday kamera hareketini doğrularken iki uzaklıkta vektör tutarlılığı arıyor. Kesirli hareket ayrıca çevrenin yeniden eşleşmesini gerektiriyor. Sıfır vektörlü bölgedeki değişiklikler de hesaba katılıyor. Kenara denk gelen yarım bloklarda güven hesabı gerçek örnek sayısını kullanıyor. Eski renkten etkilenebilecek blokların geçmiş hesabı atlanıyor. Düz renkli alandan taşınan düzeltmeye yerel ışık farkı yalnızca çevrede başka bir yüzey yoksa uygulanıyor.
+
+Sadece ölçekleme, stil ve ön işleme bulunmayan uygun 8 bit SDR yolunda eksik geçişin hesabı, Gerçek geçişin ara görüntüyü sekiz bite yuvarlamasını hesaba katıyor. FP16 ve 10 bit yoluna bu yuvarlama eklenmedi. 2,00 üzerindeki gücü hesaplamak için, tahmin edilen geçiş ile ilk geçiş aynı yönde olduğunda görüntü düzeltmesinin dayandığı fark en fazla 1/255 kadar değişebiliyor. Bu değişim geçmişe yazılmıyor. Güç ayarı, parlaklık ve derinlik sınırları değişmedi.
+
+[İki küme için tekrar komutları ve ölçüm kuralları](../../tests/fast_surface/HOLDOUT.md) · [İlk adayın ana doğrulama çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50803322001)
+
+---
+
+## Önceki adayın 31 sahnedeki sonuçları ve dosya özetleri
+
+21 Aralık 2026 · Önceki 99cf39b kaydının ölçümleri · **Fiziksel GPU ve oyun doğrulaması yok**
 
 Temel [2.2 ana paketinin kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/0aecc09b881b8f6affc7eed37ff85fecc9399431). Ölçümdeki başlangıç değeri bu sürüme aittir. [Ana sürümün karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-ana/README.md) farklı bir referans ve sahne kümesi kullanır. Yüzdeler birbiriyle toplanamaz.
 
@@ -14,7 +30,7 @@ Yanlış düzeltme hem modelin girişine hem birleşik görüntüye ulaşabiliyo
 
 Hareket vektörlerinin güvenilmez olduğu yerlerde hem modelin geçmiş görüntüsü hem de ekrana taşınan düzeltme yeniden oluşturuluyor. Dengeleme sırasında yeni değişen bir yüzeyin düzeltmesi başka bir bölgenin ortalamasına katılmıyor. Yeni görünen yüzey için aynı renkte, güvenilir ve daha önce ölçülmüş bir bölge aranıyor. Kısa süre önce tahmin edilmiş bir piksel, başka bir yüzeyin renk kaynağı olamıyor. Uygun eş yoksa o karede modelin giriş ve çıkışından renk, kontrast ve yerel ayrıntı değişimi hesaplanıyor. Bu tahmin yalnızca eksik geçişi tamamlıyor. Tahminle ilk kez doldurulan yüzey durduğunda, güncellenmemiş ikinci geçiş ekranda kalmıyor.
 
-Düzeltme hareket bilgisi bulunan ve tam sahne derinliğini kullanmayan ortak Hızlı yoluna ait. Oyun adı denetlenmiyor. [Gölgelendiricide](../../third_party/mochizuki/windows/shaders/renodx-fast/il.comp) aynı 16 × 16 bloğun pikselleri 64 örnekten çıkan hesabı paylaşıyor. Yeni model çağrısı veya GPU görüntü tamponu eklenmedi. Gerçek geçişlere, Ekstrapolasyona, görüntü gücünü artıran formüle, XeFG’ye, kuyruk ve gecikme ayarlarına dokunulmadı. Ek komşu okumalarının ve hesabın gerçek GPU maliyeti bilinmiyor.
+Düzeltme hareket bilgisi bulunan ve tam sahne derinliğini kullanmayan ortak Hızlı yoluna ait. Oyun adı denetlenmiyor. [Ölçülen gölgelendiricide](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/99cf39b61c673d786b0d1430d42c29f4a968e29a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp) aynı 16 × 16 bloğun pikselleri 64 örnekten çıkan hesabı paylaşıyor. Yeni model çağrısı veya GPU görüntü tamponu eklenmedi. Gerçek geçişlere, Ekstrapolasyona, görüntü gücünü artıran formüle, XeFG’ye, kuyruk ve gecikme ayarlarına dokunulmadı. Ek komşu okumalarının ve hesabın gerçek GPU maliyeti bilinmiyor.
 
 ## İz ve görüntü ayrı ölçüldü
 
