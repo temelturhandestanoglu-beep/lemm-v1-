@@ -4,9 +4,9 @@
 
 ## Sonuç
 
-[**Lemmylevni-2.2.1-Tam-Kurulum.zip**](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2.1-ana/Lemmylevni-2.2.1-Tam-Kurulum.zip) · [Sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2.1-ana) · [Paket doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50818328873)
+[**Lemmylevni-2.2.1-Tam-Kurulum.zip**](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2.1-ana/Lemmylevni-2.2.1-Tam-Kurulum.zip) · [Sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2.1-ana) · [Latest ve indirme denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50819492585) · [Paket doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50818328873)
 
-**Lemmylevni 2.2.1**, iki aşamayı dönüşümlü çalıştıran Hızlı 2 Geçiş’te 2,00 ve 3,00 güçte önceki kareden taşınan renk izini azaltmayı amaçlıyor. Bu sürüm, oyun testi için hazırlanan paketin aynısıdır. Daha önceki sürüm kaydı korunuyor. Güncel paketin etiketi `lemmylevni-2.2.1-ana`.
+**Lemmylevni 2.2.1**, iki aşamayı dönüşümlü çalıştıran Hızlı 2 Geçiş’te 2,00 ve 3,00 güçte önceki kareden taşınan renk izini azaltmayı amaçlıyor. Ara 1, aynı yayın kaydında Lemmylevni 2.2.1 olarak yayımlandı. ZIP dosyasının adı değişti. İki dosyanın içeriği bayt bayt eşleşti. Daha önceki sürüm kaydı korunuyor. Güncel paketin etiketi `lemmylevni-2.2.1-ana`.
 
 | Paket bilgisi | Değer |
 |---|---|
