@@ -15,24 +15,32 @@ Lemmylevni, [OptiScaler](https://github.com/optiscaler/OptiScaler) ve AMD Radeon
 
 ## İndir
 
-**[Lemmylevni-2.2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2.2/Lemmylevni-2.2.2-Tam-Kurulum.zip)** · 418,1 MiB · Windows 64 bit
+**[Lemmylevni-2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2-ana/Lemmylevni-2.2-Tam-Kurulum.zip)** · 418,1 MiB · Windows 64 bit
 
 İlk kurulum ve güncelleme için aynı ZIP’i kullanın. İki Mochizuki modeli dahildir. Mochizuki NR ve XeFG için ayrıca NVIDIA dosyası gerekmez.
 
-[Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.2/lemmylevni/OKU.md) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2.2) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.2)
+[Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-ana/lemmylevni/OKU.md) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-ana)
 
 <details>
 <summary>İndirilen dosyayı doğrula</summary>
 
-Dosya boyutu 438.426.460 bayt.
+Dosya boyutu 438.451.712 bayt.
 
-SHA-256 `d7c4da1f0bf88a97823becec6091086261553f017cd62739ed16178c7f31d2b2`
+SHA-256 `6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9`
 
 </details>
 
-## 2.2.2 ile Cronos’ta AMD MFG
+## 2.2 ana paketinde hareket izi düzeltmesi
 
-Oyunun kendi kare üretimini kapatıp yükselticiyi açık bırakın. **KUR.bat → Kur / güncelle** adımında doğrudan DX12 ve oyun içi yükseltici için sunulan **AMD MFG** seçeneğini kullanın. Mevcut 2.2.2 kurulumunda **Insert → FG → AMD MFG** seçip kaydedebilir ve oyunu tamamen kapatıp yeniden açabilirsiniz. Uyumlu DX12 profilinde OptiScaler yükseltici girişini ve kare üretimini birlikte kaydeder.
+**Hızlı 2 Geçiş** modunda 2,00 ve 3,00 güç kullanırken hareketli nesnelerin ardından görünen yüzeylerde önceki kareden kalan iz azaltıldı. Düzeltme oyun adından bağımsız çalışıyor. Gerçek geçişler ve gecikme ayarları korundu. Yeni bir seçenek açmanız gerekmiyor.
+
+İlk 2.2, 2.2.1 veya 2.2.2 kuruluysa yukarıdaki ZIP’i boş bir klasöre çıkarın. Oyun kapalıyken **KUR.bat → Kur / güncelle → Mevcut ayarı veya paket varsayılanını koru** yolunu izleyin. Güncel paketin etiketi lemmylevni-2.2-ana.
+
+[Hareket testi, sınırlar ve kurulum doğrulaması](evidence/2.2-ana/README.md)
+
+## Cronos’ta AMD MFG
+
+Oyunun kendi kare üretimini kapatıp yükselticiyi açık bırakın. **KUR.bat → Kur / güncelle** adımında doğrudan DX12 ve oyun içi yükseltici için sunulan **AMD MFG** seçeneğini kullanın. Mevcut kurulumda **Insert → FG → AMD MFG** seçip kaydedebilir ve oyunu tamamen kapatıp yeniden açabilirsiniz. Uyumlu DX12 profilinde OptiScaler yükseltici girişini ve kare üretimini birlikte kaydeder.
 
 FG ekranında etkin çıkışı kontrol edin. Günlük kaydı açıksa **OptiScaler.log** içindeki `LemmyAMD222` satırında `first_ok` ilk, `extra_ok` ise ek ara karelerin başarılı sunumlarını sayar. Bu değerler monitöre ulaşan kare sayısını ölçmez.
 
@@ -231,7 +239,7 @@ Windows 11 ve uyumlu RX 9000 sistemlerinde OptiScaler iki giriş yolunu yönetir
 
 Eski oyunlarda AMD ön denetimi başarısızsa işlem XeFG ile yeniden denenir. Çalışan sunum zinciri içinde sağlayıcı değiştirilmez. Hatalı veri geldiğinde oyun kendi kareleriyle devam edebilir. Daha önce NrBackend=off ayarladıysanız XeFG'nin hareket hesaplayabilmesi için NrBackend=mochizuki gerekir. NR kapalı kalabilir. Modern yükseltici yolunda standart FSR FG devreye girebilir.
 
-4K’da yüksek çarpan ek görüntü belleği gerektirir. [Bellek hesabı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.2/evidence/2.2/cadence.md) · [Kurucunun değiştirdiği ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.2/evidence/2.2.1/installer.md)
+4K’da yüksek çarpan ek görüntü belleği gerektirir. [Bellek hesabı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-ana/evidence/2.2/cadence.md) · [Kurucunun değiştirdiği ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-ana/evidence/2.2.1/installer.md)
 
 #### AMD FSR Frame Generation
 <p>Uyumlu oyunlarda AMD'nin kare üretimi teknolojisini kullanır.</p><p>2× kare üretimi sunar. Yükseltmesiz NR ile OptiFG kullanılırken bu seçenek devre dışıdır.</p>
@@ -295,17 +303,11 @@ Lemmylevni, NR açıkken belirli aralıklarla üç görüntüyü karşılaştır
 
 ## Hangi kart ve oyunlarda denendi?
 
-### Lemmylevni 2.2.2
-
-[Son denetimler](evidence/2.2.2/README.md) Cronos profilini, AMD MFG sayaçlarını, F5 hareket verisini, NR beklemelerini, XeFG çarpan değişimini ve 2.2.1’den yükseltmeyi kapsıyor.
-
-### Lemmylevni 2.2.1
-
-[Son denetimler](evidence/2.2.1/README.md) uzun süreli hata senaryolarını, Windows derlemesini, yazılımsal görüntü testlerini ve 2.2’den yükseltmeyi kapsıyor. Fiziksel kartta oyun, görüntü kalitesi, FPS ve gecikme ölçülmedi.
-
 ### Lemmylevni 2.2
 
-[Doğrulamalar](evidence/2.2/README.md) CPU, yazılımsal grafik aygıtları, Windows kurucusu ve 2.1.17’den geçişi kapsıyor. Fiziksel RX 9070 XT üzerinde bu sürümün oyun içi performansı ve görüntü kalitesi ölçülmedi.
+[Hızlı 2 Geçiş ve Windows kurucu testleri](evidence/2.2-ana/README.md) sentetik hareket sahnelerini, ilk kurulumu ve dört eski paketten yükseltmeyi kapsıyor. Gerçek oyunda RX 9070 XT ile görüntü kalitesi, FPS ve gecikme ölçülmedi.
+
+Önceki incelemeler [ilk 2.2](evidence/2.2/README.md), [2.2.1](evidence/2.2.1/README.md) ve [2.2.2](evidence/2.2.2/README.md) raporlarında korunuyor.
 
 ### Lemmylevni 2.1.17
 
@@ -383,7 +385,7 @@ XeFG oturum boyunca açık kaldı. Çarpan değişikliklerinde sorun kaydedilmed
 3. Oyunun çalıştırılabilir dosyasının bulunduğu klasörü seçin.
 <p>Oyun içinde <strong>Insert</strong> tuşuyla menüyü açın. Görüntü işleme için <strong>NR</strong>, kare üretimi için <strong>FG</strong> sayfasını kullanın.</p><p>Onarım ve kaldırma işlemleri için kurulum paketini saklayın.</p>
 
-[Ayrıntılı kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.2/lemmylevni/OKU.md)
+[Ayrıntılı kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-ana/lemmylevni/OKU.md)
 
 ## Bilinen sınırlar
 
@@ -404,7 +406,7 @@ Lemmylevni, aşağıdaki projelerden ve geliştiricilerin çalışmalarından ya
 | [OpenNR OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) | AMD NR altyapısı ve 32 bit oyun köprüsü | GPL-3.0 |
 | [Mochizuki DLSSNR-AMD](https://gitlab.com/mochizuki0323/DLSSNR-AMD) — mochizuki0323 | Vulkan tabanlı NR motoru | MIT |
 | [DLSSNR-RDNA3](https://github.com/mauri870/DLSSNR-RDNA3) — mauri870 | Deneysel RDNA3 çalışma altyapısı | MIT |
-| [NoExcuse-FG v1.5.5.1](https://github.com/versodv/noexcuse-fg/tree/795c5c85e5bbc1c87328dd7a438d011c8e6ba51e) — versodv | [AMD MFG uyarlamasının temeli](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.2/tools/amd-mfg/NOTICE.md) | MIT (bu sürüm) |
+| [NoExcuse-FG v1.5.5.1](https://github.com/versodv/noexcuse-fg/tree/795c5c85e5bbc1c87328dd7a438d011c8e6ba51e) — versodv | [AMD MFG uyarlamasının temeli](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-ana/tools/amd-mfg/NOTICE.md) | MIT (bu sürüm) |
 | [OpenFG](https://github.com/OpenNeuralRendering/OpenFG) | Alternatif kare üretimi | GPL-3.0-or-later |
 | [OpenSR](https://github.com/OpenNeuralRendering/OpenSR) | Alternatif çözünürlük yükseltme | GPL-3.0-or-later |
 | [OptiScaler-F5-DLSSNR-Multipass](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass) — janblade | Optik akış, sahne kesimi ve hareket güven maskesi | GPL-3.0 |
@@ -431,6 +433,6 @@ Bu projelerin geliştiricilerine ve katkıda bulunan herkese teşekkürler.
 ## Lisans
 <p>Lemmylevni, OptiScaler ile aynı GPL-3.0 lisansını kullanır.</p><p>Mochizuki NR kodu MIT, F5 optik akış kodu GPL-3.0 lisanslıdır.</p><p>Diğer bileşenlerin lisans ve atıf belgeleri kaynak kodunda ve kurulum paketindeki <code>Licenses</code> klasöründe bulunur.</p>
 
-[GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.2/LICENSE) · [Mochizuki MIT](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.2/third_party/mochizuki/LICENSE) · [F5 lisansı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.2/OptiScaler/legacy_motion/LICENSE)
+[GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-ana/LICENSE) · [Mochizuki MIT](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-ana/third_party/mochizuki/LICENSE) · [F5 lisansı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-ana/OptiScaler/legacy_motion/LICENSE)
 ## Geliştirme
-[Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.2.2) · [Kaynak kodu (2.2.2)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2.2) · [Araştırmalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2.2/arastirma) · [Testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50683992581) · [Proje geçmişi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/DAL-ENVANTERI.md)
+[Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.2-cronos) · [Kaynak kodu (2.2)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2-ana) · [Araştırmalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2-ana/arastirma) · [Testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334795) · [Proje geçmişi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/DAL-ENVANTERI.md)

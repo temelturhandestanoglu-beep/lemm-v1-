@@ -1,6 +1,6 @@
 # Lemmylevni 2.2 · Yayın ve test kaydı
 
-20 Aralık 2026 · [Lemmylevni-2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2/Lemmylevni-2.2-Tam-Kurulum.zip) · [Sürüm sayfası](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2)
+20 Aralık 2026 · Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana)
 
 | Kayıt | Doğrulanan değer |
 |---|---|

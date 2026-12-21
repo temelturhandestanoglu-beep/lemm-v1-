@@ -1,12 +1,9 @@
-name: Lemmylevni 2.2 ana paket ve yayin denetimi
+name: Lemmylevni surum yayimla (elle calistirilir)
 # Actions > Run workflow, ana dali, YAYIMLA. Ayni surum yeniden yayimlanamaz.
 # Yeni surum icin COMMIT ve hedef surum bilgilerini guncelleyin. ONCEKI_* yayindaki model kaynagidir.
 # Sadece basarili CI dosyalari ile kurulum ZIP'i uretilir. Modeller git'e veya CI artifact'lerine girmez.
-# Depo sahibinin 2.2 talebi. Yalniz dogrulanmis uc eski yayin kaldirilir. Dallar ve etiketler korunur.
+# Mevcut taslaklar, yayimlanmis surumler ve baska bir commit'teki etiketler degistirilmez.
 on:
-  push:
-    branches: [ana]
-    paths: ['.github/workflows/surum-yayimla.yml']
   workflow_dispatch:
     inputs:
       onay:
@@ -21,9 +18,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   yayimla:
-    if: github.ref == 'refs/heads/ana' && (github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.head_commit.message == '2.2 | 0aecc09b881b kaydını 50706334795 sonuçlarıyla bir kez yayımla ve üç eski yayını kaldır'))
+    if: github.ref == 'refs/heads/ana' && github.event.inputs.onay == 'YAYIMLA'
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 60
     env:
       PYTHONUTF8: '1'
       COMMIT: 0aecc09b881b8f6affc7eed37ff85fecc9399431
@@ -56,7 +53,7 @@ jobs:
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="tam-paket" and .conclusion=="success")] | length')" = 1
           test "$run" = "50706334795"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "lemmylevni-2.2.2"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="amd-mfg" and .conclusion=="success")] | length')" = 1
           preexisting=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
           test -z "$preexisting" || test "$preexisting" = "$COMMIT"
@@ -144,152 +141,6 @@ jobs:
           cd "$RUNNER_TEMP/out"
           python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
           python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/onceki.zip" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Verify 2.1.17 and the three exact upgrade sources
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          cat > release-22-check.py <<'PYCODE'
-          import hashlib, json, os, pathlib, subprocess, sys, time
-
-          r = os.environ['GITHUB_REPOSITORY']
-          assert r == 'temelturhandestanoglu-beep/lemm-v1-'
-          root = pathlib.Path(os.environ['RUNNER_TEMP'])
-          stable = ('2.1.17',490139068,'51c9e0a75cec923a9ffc1da4ad832c0cd858244f',416375334,'e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e')
-          retired = [
-              ('2.2',490265136,'8c747e7a8a5c932aa93c804cdf5f04defe63a5f1',438434680,'5241967f519e155b5288c122d2826bf1a65f3634c8ff70b3bf748bf98355f605'),
-              ('2.2.1',490339572,'f17dd898831cc2cecc59f5cb239c76c3a0a3420b',438419613,'1b9a3489ca364ed5ffb159fdbcce4b1408589d22c290e1286d5e64a439ef27ef'),
-              ('2.2.2',490482790,'cd78fe0f451144da61d0c6a0559ebc48819ad0e5',438426460,'d7c4da1f0bf88a97823becec6091086261553f017cd62739ed16178c7f31d2b2'),
-          ]
-          def api(path):
-              return json.loads(subprocess.check_output(['gh','api',f'repos/{r}/{path}']))
-          def refs(version,sha):
-              for ref in [f'tags/lemmylevni-{version}',f'heads/kaynak/{version}']:
-                  assert api('git/ref/'+ref)['object']['sha']==sha,ref
-          def sha256(path):
-              h=hashlib.sha256()
-              with path.open('rb') as f:
-                  for block in iter(lambda:f.read(1048576),b''):
-                      h.update(block)
-              return h.hexdigest()
-          def verify(entry,download=False):
-              v,ident,sha,size,digest=entry
-              release=api(f'releases/{ident}')
-              assert release['id']==ident and not release['draft'] and not release['prerelease'],v
-              assert release['tag_name']=='lemmylevni-'+v and release['target_commitish']==sha,v
-              refs(v,sha)
-              asset,=release['assets']
-              name='Lemmylevni-'+v.removesuffix('-ana')+'-Tam-Kurulum.zip'
-              assert asset['state']=='uploaded' and asset['name']==name and asset['size']==size,v
-              assert not asset.get('digest') or asset['digest']=='sha256:'+digest,v
-              path = root / ('onceki.zip' if v=='2.1.17' else 'verified-'+v+'.zip')
-              if download:
-                  for attempt in range(4):
-                      with path.open('wb') as f:
-                          proc=subprocess.run(['gh','api','-H','Accept: application/octet-stream',f"repos/{r}/releases/assets/{asset['id']}"],stdout=f)
-                      if proc.returncode==0 and sha256(path)==digest: break
-                      time.sleep(5*(attempt+1))
-                  else: raise RuntimeError(name)
-              assert path.stat().st_size==size and sha256(path)==digest,v
-              print('VERIFIED',v,ident,asset['id'],size,digest,flush=True)
-              return asset['id']
-          verify(stable)
-          if sys.argv[1]=='stage':
-              assert api('releases/latest')['id']==retired[-1][1]
-              for item in retired:
-                  verify(item,True)
-          elif sys.argv[1]=='finish':
-              current=int(os.environ['TASLAK_ID'])
-              assert current not in {i[1] for i in [stable]+retired}
-              assert os.environ['COMMIT']=='0aecc09b881b8f6affc7eed37ff85fecc9399431'
-              archive=root / 'out' / 'Lemmylevni-2.2-Tam-Kurulum.zip'
-              size=archive.stat().st_size
-              digest=sha256(archive)
-              new=('2.2-ana',current,os.environ['COMMIT'],size,digest)
-              def latest():
-                  rel=api('releases/latest')
-                  assert rel['id']==current and rel['name']=='Lemmylevni 2.2'
-                  assert rel['tag_name']=='lemmylevni-2.2-ana' and not rel['draft'] and not rel['prerelease']
-              latest()
-              aid=verify(new,True)
-              print(f'RELEASE_ID={current} ASSET_ID={aid} SIZE={size} ZIP_SHA256={digest}',flush=True)
-              assets={item[1]:verify(item) for item in retired}
-              assert len(assets)==3 and set(assets)=={490265136,490339572,490482790}
-              for item in retired:
-                  v,ident,sha,_,_=item
-                  latest()
-                  assert ident in assets and ident!=stable[1] and ident!=current
-                  assert verify(item)==assets[ident]
-                  subprocess.run(['gh','api','-X','DELETE',f'repos/{r}/releases/{ident}'],check=True)
-                  print('REMOVED_RELEASE',v,ident,flush=True)
-              for attempt in range(8):
-                  pages=json.loads(subprocess.check_output(['gh','api','--paginate','--slurp',f'repos/{r}/releases?per_page=100']))
-                  listed={row['id']:row['tag_name'] for page in pages for row in page}
-                  if (not set(assets).intersection(listed) and not set(listed.values()).intersection({'lemmylevni-'+i[0] for i in retired})
-                          and listed.get(stable[1])=='lemmylevni-2.1.17' and listed.get(current)=='lemmylevni-2.2-ana'):
-                      break
-                  time.sleep(5)
-              else: raise RuntimeError('release list did not converge')
-              for v,_,sha,_,_ in retired:
-                  refs(v,sha)
-              latest()
-              verify(stable)
-              verify(new)
-              print('VERIFIED_LATEST_AND_CLEANUP',current,'PRESERVED',stable[1],'TAGS_AND_SOURCES_OK')
-          else: raise RuntimeError('invalid phase')
-          PYCODE
-          sed -i 's/\r$//' release-22-check.py
-          echo '26ee7bd8ba5718e4481b90dd343161774a996d3e26bc9f1a939545e19ca1c22a *release-22-check.py' | sha256sum -c -
-          python -I -X utf8 release-22-check.py stage
-      - name: Upgrade from original 2.2, 2.2.1 and 2.2.2 on x86 and x64 with settings intact
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
-          function Digest([string]$path) {
-              return (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
-          }
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          foreach ($version in @('2.2','2.2.1','2.2.2')) {
-              $old = Join-Path $env:RUNNER_TEMP "previous-$version"
-              $zip = Join-Path $env:RUNNER_TEMP "verified-$version.zip"
-              [IO.Compression.ZipFile]::ExtractToDirectory($zip,$old)
-              foreach ($arch in @('x86','x64')) {
-                  $dir = Join-Path $env:RUNNER_TEMP "test-$version-$arch"
-                  [void][IO.Directory]::CreateDirectory($dir)
-                  $opts = @('-OyunKlasoru',$dir,'-Exe','Game.exe','-Motor','mochizuki','-Sessiz')
-                  if ($arch -eq 'x86') {
-                      $opts += @('-Api','dxgi')
-                      $stub = Join-Path $old 'x86\dxgi.dll'
-                      $live = Join-Path $dir 'OptiScaler64'
-                      $core = Join-Path $live 'OptiScaler.dll'
-                  } else {
-                      $opts += @('-Proxy','dxgi.dll')
-                      $stub = Join-Path $old 'x86\OptiScalerDx9Host.exe'
-                      $live = $dir
-                      $core = Join-Path $live 'dxgi.dll'
-                  }
-                  $game = Join-Path $dir 'Game.exe'
-                  Copy-Item -LiteralPath $stub -Destination $game
-                  & (Join-Path $old 'KUR.bat') @opts | Out-Host
-                  if ($LASTEXITCODE -ne 0 -or (Digest $core) -ne (Digest (Join-Path $old 'OptiScaler.dll'))) { throw "Old installer failed $version $arch" }
-                  $settings = Join-Path $live 'OptiScaler.ini'
-                  $before = Digest $settings
-                  & (Join-Path $pkg 'KUR.bat') @opts | Out-Host
-                  if ($LASTEXITCODE -ne 0 -or (Digest $core) -ne (Digest (Join-Path $pkg 'OptiScaler.dll'))) { throw "Update failed $version $arch" }
-                  if ((Digest $settings) -ne $before) { throw "Settings changed $version $arch" }
-                  foreach ($file in @('dlssnr-amd\shaders\renodx\renodx_il.spv','dlssnr-amd\shaders\renodx\renodx_il_ga.spv','MochizukiNrRuntime.dll','dlssnr-amd\dlssnr-small.bin','dlssnr-amd\dlssnr.bin','OptiScaler\AmdMfg\LemmyAmdMfg.dll','OptiScaler\AmdMfg\LemmyFsr402.dll')) {
-                      if ((Digest (Join-Path $live $file)) -ne (Digest (Join-Path $pkg $file))) { throw "Mismatch $file $version $arch" }
-                  }
-                  & (Join-Path $pkg 'KUR.bat') -Islem Kaldir -OyunKlasoru $dir -Sessiz | Out-Host
-                  if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath $core) -or (Test-Path -LiteralPath (Join-Path $dir 'dxgi.dll')) -or (Digest $game) -ne (Digest $stub)) { throw "Uninstall failed $version $arch" }
-                  Write-Host "UPGRADE_OK $version $arch INI_IDENTICAL BOTH_FAST_SHADERS NR_MODELS AMD UNINSTALL"
-                  Remove-Item -LiteralPath $dir -Recurse -Force
-              }
-              Remove-Item -LiteralPath $old -Recurse -Force
-          }
       - name: Taslak olustur
         env:
           GH_TOKEN: ${{ github.token }}
@@ -349,7 +200,7 @@ jobs:
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "lemmylevni-2.2.2"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
           gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -f make_latest=true > /dev/null
           info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.prerelease) \(.tag_name)"')
           test "$info" = "false false $ETIKET"
@@ -382,12 +233,3 @@ jobs:
           elif [ "$cur" != "$COMMIT" ]; then
             echo "::error::$KAYNAK_DALI baska bir commit'te ($cur)"; exit 1
           fi
-      - name: Verify the published ZIP and preserve 2.1.17 before retiring three old releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          echo '26ee7bd8ba5718e4481b90dd343161774a996d3e26bc9f1a939545e19ca1c22a *release-22-check.py' | sha256sum -c -
-          python -I -X utf8 release-22-check.py finish
