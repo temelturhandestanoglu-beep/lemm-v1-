@@ -38,7 +38,7 @@ added = {
 # Remove only reviewed Fast pair changes before rechecking the original trees.
 fast_pair = {
     'third_party/mochizuki/windows/shaders/renodx-fast/il.comp': (
-        'c2cc0ce49adaa8fb4c81e2594998f33253231bbd', '28d5640d4916d7fcd28358c270917cb88d7ef8ad', (
+        'c2cc0ce49adaa8fb4c81e2594998f33253231bbd', '7a2b2d34768e426f493c607e89bdcfe5aee73b71', (
             (4, 7, b''),
             (294, 298, b''),
             (320, 339, b''),
@@ -48,16 +48,16 @@ fast_pair = {
             (628, 636, b'            const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);\n'),
             (646, 651, b'        if ((pc.flags & 2u) != 0u) {\n'),
             (691, 693, b''),
-            (718, 794, b''),
-            (869, 874, b''),
-            (885, 895, b'        if((pc.flags&2u)!=0u && !raw_inside)age=0;\n'),
-            (899, 904, b'            st_meta(i,ip,v,i==pc.slot?stay:i==(pc.slot+1u)%pc.n?-(age+1):0);\n'),
-            (924, 926, b'        float repair = 0.0;\n'),
-            (935, 955, b''),
-            (956, 962, b'        float history_lead=0; // fresh store deferred; same RGB, lead metadata only\n'),
-            (970, 971, b''),
-            (977, 978, b'        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);\n'),
-            (981, 982, b''),
+            (718, 808, b''),
+            (883, 888, b''),
+            (899, 909, b'        if((pc.flags&2u)!=0u && !raw_inside)age=0;\n'),
+            (913, 918, b'            st_meta(i,ip,v,i==pc.slot?stay:i==(pc.slot+1u)%pc.n?-(age+1):0);\n'),
+            (938, 940, b'        float repair = 0.0;\n'),
+            (949, 969, b''),
+            (970, 976, b'        float history_lead=0; // fresh store deferred; same RGB, lead metadata only\n'),
+            (984, 985, b''),
+            (991, 992, b'        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);\n'),
+            (995, 996, b''),
         )),
     'third_party/mochizuki/windows/src/core/nr_renodx.cpp': (
         '1bc06fe58cd27b1e33898b0048a5de2188dd6541', 'd1423284a34ef45f5ffc8ab7a6997b97e8d7a0e4', (

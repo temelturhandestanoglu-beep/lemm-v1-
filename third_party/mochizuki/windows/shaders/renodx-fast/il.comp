@@ -732,6 +732,7 @@ void body(uvec2 px) {
                     // Interior of a fast object: all nearby vectors can agree.
                     // Compare speed to widely separated background guides.
                     // Every pixel evaluates its own vector, never a tile average.
+                    bool followsCamera=false;
                     if (speed>1.5 && !invalid_move) {
                         // Use the second largest speed to ignore a single moving
                         // corner. An invalid guide must not trigger a reset.
@@ -748,6 +749,7 @@ void body(uvec2 px) {
                         // Fade over the width of the stabiliser footprint.
                         if (valid) {
                             float relative=speed-background;
+                            followsCamera=abs(relative)<.15*speed;
                             // A fractional warp blends different source pixels.
                             // Fade sooner as the sample moves away from the texel
                             // centre. Keep both slots on a uniform camera pan.
@@ -758,6 +760,18 @@ void body(uvec2 px) {
                         }
                     }
                     float previous = raw_inside ? src(1u-pc.slot,q0).a : 0.;
+                    // A tracked foreground may be almost motionless while
+                    // the background scrolls. Its previous speed is then
+                    // lower than the wall's. Confirm that a slower surface
+                    // still covers the projected source to exclude a pan.
+                    if (raw_inside && followsCamera && previous < speed*.70) {
+                        uvec2 oldTexel=pc.mbase+min(uvec2((vec2(q0)+.5)*vec2(pc.mgrid)/vec2(pc.size)),pc.mgrid-1u);
+                        vec2 now=texelFetch(Motion,ivec2(oldTexel),0).xy*pc.mscale;
+                        if (valid_move(now) && length(now) < speed*.70) {
+                            exposed=true;
+                            independent=max(independent,smoothstep(1.5,4.5,speed-max(previous,length(now))));
+                        }
+                    }
                     float lowSpeed=previous, highSpeed=previous;
                     for (int k=0;k<8 && !exposed;++k) {
                         int j=k<4?k:k+1;
