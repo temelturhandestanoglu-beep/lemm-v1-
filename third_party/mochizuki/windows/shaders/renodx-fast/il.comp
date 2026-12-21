@@ -733,7 +733,8 @@ void body(uvec2 px) {
                     // Compare speed to widely separated background guides.
                     // Every pixel evaluates its own vector, never a tile average.
                     bool followsCamera=false;
-                    if (speed>1.5 && !invalid_move) {
+                    float cameraSpeed=0.;
+                    if (!invalid_move) {
                         // Use the second largest speed to ignore a single moving
                         // corner. An invalid guide must not trigger a reset.
                         float fastest=0., background=0.;
@@ -749,6 +750,7 @@ void body(uvec2 px) {
                         // Fade over the width of the stabiliser footprint.
                         if (valid) {
                             float relative=speed-background;
+                            cameraSpeed=background;
                             followsCamera=abs(relative)<.15*speed;
                             // A fractional warp blends different source pixels.
                             // Fade sooner as the sample moves away from the texel
@@ -804,6 +806,26 @@ void body(uvec2 px) {
                         float low=min(shift.r,min(shift.g,shift.b));
                         float high=max(shift.r,max(shift.g,shift.b));
                         exposed=(pc.flags&kAutoScale)==0u || (low<-.001 && high>.001);
+                    }
+                    // A stationary foreground remains valid when the moving
+                    // background alone triggered the neighbourhood rejection.
+                    if (raw_inside && speed<=.05 && previous<=.05 && cameraSpeed>.45 && miss<.002)
+                        exposed=false;
+                    bool sameSurface=abs(previous-speed)<.1+.10*speed && max(moved.r,max(moved.g,moved.b))<.012;
+                    if (raw_inside && sameSurface && followsCamera && highSpeed<=speed*1.14+.25
+                        && (speed>2. || lowSpeed>=speed*.86-.25)) exposed=false;
+                    // A fast surface with matching reprojected colour keeps
+                    // the original pair. Speed alone must not shift its hue.
+                    // A relative exposure change is not evidence of a cut.
+                    if (raw_inside && !exposed) {
+                        float change=max(moved.r,max(moved.g,moved.b));
+                        independent*=(pc.flags&kAutoScale)!=0u ? 0. : smoothstep(.015,.05,change);
+                    }
+                    // A faster foreground has left a panning background.
+                    // Reuse neither its colour nor filtered neighbours.
+                    if (raw_inside && followsCamera && speed>1. && highSpeed>speed*1.14+.25) {
+                        exposed=true;
+                        independent=max(independent,smoothstep(1.5,5.,highSpeed-speed));
                     }
                 }
                 trust = min(trust, 1.0 - bad);
@@ -993,7 +1015,6 @@ void body(uvec2 px) {
 #endif
         if (pc.n == 2u && pc.strength_delta != 0.0) {
             float confidence = trust * (1.0 - repair);
-            confidence=mix(confidence,1.0,local);
             if (pc.strength_delta > 0.0)
                 confidence *= pair_detail(ip, b.rgb) * boost_depth(ip);
             o = pair_strength(first, o, pc.strength_delta, confidence);
