@@ -1,0 +1,2821 @@
+{
+  "source": "69f9ad66be69145645e777f15a567babe9824955ae8a3931e10de9cb7df91664",
+  "spv": {
+    "renodx_il.spv": "5b6308c9ba5e3b67781ad6774dc88cfb038a50590e5a0ed1c891045a303fb52f",
+    "renodx_st_apply.spv": "6d2f144b4a5ad7f91390f81f3f2fc1f5ce011ae9494534c8af278bf7c00b56ad",
+    "renodx_st_prep.spv": "a3261079a2475dd3a490a5262c2c3c7a2b3710c2639e33343b33d3d4d17ee418",
+    "renodx_st_box.spv": "23bc77c245d41ea6403b9c6febae1268ae325edceca6175f3a31c37a1505565d"
+  },
+  "history": {
+    "sharp2": {
+      "fast": {
+        "calls": 780,
+        "digest": "e616cb307cc01e501c9158bd4dd1bee4b3f6e919f7e0425957cc9ad0c24489c9",
+        "score": {
+          "history": {
+            "fixed": 0.8172038793563843,
+            "stress": 0.33653390407562256,
+            "post": 0.21731412410736084
+          },
+          "vs217": {
+            "mean": 0.0,
+            "p99": 0.0,
+            "max": 0.0,
+            "exact_percent": 100.0,
+            "bias": 0.0
+          },
+          "iso": 0.0,
+          "by_filter": {
+            "sharp": {
+              "fixed": {
+                "sum": 129526,
+                "samples": 158499,
+                "changed": 82982,
+                "peak": 12,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 4093,
+                    "samples": 4377,
+                    "changed": 2850,
+                    "peak": 8
+                  },
+                  "thin": {
+                    "sum": 3625,
+                    "samples": 4620,
+                    "changed": 2228,
+                    "peak": 5
+                  },
+                  "zero": {
+                    "sum": 2531,
+                    "samples": 2808,
+                    "changed": 2318,
+                    "peak": 3
+                  },
+                  "black": {
+                    "sum": 214,
+                    "samples": 3120,
+                    "changed": 211,
+                    "peak": 2
+                  },
+                  "mesh": {
+                    "sum": 17578,
+                    "samples": 12528,
+                    "changed": 8580,
+                    "peak": 8
+                  },
+                  "collide": {
+                    "sum": 2579,
+                    "samples": 4020,
+                    "changed": 1615,
+                    "peak": 10
+                  },
+                  "curtain": {
+                    "sum": 48202,
+                    "samples": 71688,
+                    "changed": 36582,
+                    "peak": 4
+                  },
+                  "fog": {
+                    "sum": 1793,
+                    "samples": 2208,
+                    "changed": 1274,
+                    "peak": 4
+                  },
+                  "flash": {
+                    "sum": 11608,
+                    "samples": 9612,
+                    "changed": 8019,
+                    "peak": 4
+                  },
+                  "flatdepth": {
+                    "sum": 1449,
+                    "samples": 2040,
+                    "changed": 1143,
+                    "peak": 4
+                  },
+                  "still": {
+                    "sum": 32624,
+                    "samples": 39120,
+                    "changed": 16652,
+                    "peak": 5
+                  },
+                  "back": {
+                    "sum": 3230,
+                    "samples": 2358,
+                    "changed": 1510,
+                    "peak": 12
+                  }
+                }
+              },
+              "stress": {
+                "sum": 89481,
+                "samples": 265890,
+                "changed": 59779,
+                "peak": 19,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 2282,
+                    "samples": 4599,
+                    "changed": 980,
+                    "peak": 18
+                  },
+                  "jitter": {
+                    "sum": 2779,
+                    "samples": 10062,
+                    "changed": 2304,
+                    "peak": 4
+                  },
+                  "speckle": {
+                    "sum": 14654,
+                    "samples": 11688,
+                    "changed": 7753,
+                    "peak": 19
+                  },
+                  "alias": {
+                    "sum": 6028,
+                    "samples": 38388,
+                    "changed": 5990,
+                    "peak": 2
+                  },
+                  "disk": {
+                    "sum": 6025,
+                    "samples": 3597,
+                    "changed": 2525,
+                    "peak": 15
+                  },
+                  "thin": {
+                    "sum": 155,
+                    "samples": 1575,
+                    "changed": 101,
+                    "peak": 6
+                  },
+                  "gaps": {
+                    "sum": 20940,
+                    "samples": 14520,
+                    "changed": 11855,
+                    "peak": 7
+                  },
+                  "noise": {
+                    "sum": 1659,
+                    "samples": 38388,
+                    "changed": 1659,
+                    "peak": 1
+                  },
+                  "cam": {
+                    "sum": 2273,
+                    "samples": 3477,
+                    "changed": 1128,
+                    "peak": 15
+                  },
+                  "stuck": {
+                    "sum": 1539,
+                    "samples": 38388,
+                    "changed": 1539,
+                    "peak": 1
+                  },
+                  "bands": {
+                    "sum": 16899,
+                    "samples": 16392,
+                    "changed": 9697,
+                    "peak": 6
+                  },
+                  "sky": {
+                    "sum": 14248,
+                    "samples": 84816,
+                    "changed": 14248,
+                    "peak": 1
+                  }
+                }
+              },
+              "post": {
+                "sum": 1177627,
+                "samples": 5419008,
+                "changed": 858933,
+                "peak": 22
+              }
+            }
+          }
+        }
+      },
+      "ext": {
+        "calls": 728,
+        "digest": "d403c1b7be9ac35b7290ae96caf273b9857a6fe5b9368982168cc3fd8976ed0e",
+        "score": {
+          "history": {
+            "fixed": 0.0,
+            "stress": 0.0,
+            "post": 0.0
+          },
+          "vs217": {
+            "mean": 5.247058391571045,
+            "p99": 18.0,
+            "max": 51.0,
+            "exact_percent": 6.216624840485518,
+            "bias": 3.3114254474639893
+          },
+          "iso": 5.276444435119629,
+          "by_filter": {
+            "sharp": {
+              "fixed": {
+                "sum": 0,
+                "samples": 158499,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 0,
+                    "samples": 4377,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 4620,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "zero": {
+                    "sum": 0,
+                    "samples": 2808,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "black": {
+                    "sum": 0,
+                    "samples": 3120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "mesh": {
+                    "sum": 0,
+                    "samples": 12528,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "collide": {
+                    "sum": 0,
+                    "samples": 4020,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "curtain": {
+                    "sum": 0,
+                    "samples": 71688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "fog": {
+                    "sum": 0,
+                    "samples": 2208,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flash": {
+                    "sum": 0,
+                    "samples": 9612,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flatdepth": {
+                    "sum": 0,
+                    "samples": 2040,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "still": {
+                    "sum": 0,
+                    "samples": 39120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "back": {
+                    "sum": 0,
+                    "samples": 2358,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "stress": {
+                "sum": 0,
+                "samples": 265890,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 0,
+                    "samples": 4599,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "jitter": {
+                    "sum": 0,
+                    "samples": 10062,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "speckle": {
+                    "sum": 0,
+                    "samples": 11688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "alias": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "disk": {
+                    "sum": 0,
+                    "samples": 3597,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 1575,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "gaps": {
+                    "sum": 0,
+                    "samples": 14520,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "noise": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "cam": {
+                    "sum": 0,
+                    "samples": 3477,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "stuck": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "bands": {
+                    "sum": 0,
+                    "samples": 16392,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "sky": {
+                    "sum": 0,
+                    "samples": 84816,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "post": {
+                "sum": 0,
+                "samples": 5419008,
+                "changed": 0,
+                "peak": 0
+              }
+            }
+          }
+        }
+      },
+      "real": {
+        "calls": 1456,
+        "digest": "884bafb38b70bc2896c759c1ef3c192214acfe051643fd8cf44665f2bdf6fe53",
+        "score": {
+          "history": {
+            "fixed": 0.0,
+            "stress": 0.0,
+            "post": 0.0
+          },
+          "vs217": {
+            "mean": 1.034151554107666,
+            "p99": 8.0,
+            "max": 28.0,
+            "exact_percent": 45.17912688078704,
+            "bias": 0.23843137919902802
+          },
+          "iso": 1.0296565294265747,
+          "by_filter": {
+            "sharp": {
+              "fixed": {
+                "sum": 0,
+                "samples": 158499,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 0,
+                    "samples": 4377,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 4620,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "zero": {
+                    "sum": 0,
+                    "samples": 2808,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "black": {
+                    "sum": 0,
+                    "samples": 3120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "mesh": {
+                    "sum": 0,
+                    "samples": 12528,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "collide": {
+                    "sum": 0,
+                    "samples": 4020,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "curtain": {
+                    "sum": 0,
+                    "samples": 71688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "fog": {
+                    "sum": 0,
+                    "samples": 2208,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flash": {
+                    "sum": 0,
+                    "samples": 9612,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flatdepth": {
+                    "sum": 0,
+                    "samples": 2040,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "still": {
+                    "sum": 0,
+                    "samples": 39120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "back": {
+                    "sum": 0,
+                    "samples": 2358,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "stress": {
+                "sum": 0,
+                "samples": 265890,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 0,
+                    "samples": 4599,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "jitter": {
+                    "sum": 0,
+                    "samples": 10062,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "speckle": {
+                    "sum": 0,
+                    "samples": 11688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "alias": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "disk": {
+                    "sum": 0,
+                    "samples": 3597,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 1575,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "gaps": {
+                    "sum": 0,
+                    "samples": 14520,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "noise": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "cam": {
+                    "sum": 0,
+                    "samples": 3477,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "stuck": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "bands": {
+                    "sum": 0,
+                    "samples": 16392,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "sky": {
+                    "sum": 0,
+                    "samples": 84816,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "post": {
+                "sum": 0,
+                "samples": 5419008,
+                "changed": 0,
+                "peak": 0
+              }
+            }
+          }
+        }
+      },
+      "mae_vs_real": {
+        "ext": 5.416487908431268,
+        "fast": 0.9449817128039785
+      }
+    },
+    "soft2": {
+      "fast": {
+        "calls": 780,
+        "digest": "a7340066870fc262506921631a169eb78cd2c80c1f437fc016c837576c51bdc8",
+        "score": {
+          "history": {
+            "fixed": 0.7633171081542969,
+            "stress": 0.6921245455741882,
+            "post": 0.27966317534446716
+          },
+          "vs217": {
+            "mean": 0.0,
+            "p99": 0.0,
+            "max": 0.0,
+            "exact_percent": 100.0,
+            "bias": 0.0
+          },
+          "iso": 0.0,
+          "by_filter": {
+            "soft": {
+              "fixed": {
+                "sum": 120985,
+                "samples": 158499,
+                "changed": 81075,
+                "peak": 27,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 5425,
+                    "samples": 4377,
+                    "changed": 2532,
+                    "peak": 14
+                  },
+                  "thin": {
+                    "sum": 4374,
+                    "samples": 4620,
+                    "changed": 2639,
+                    "peak": 5
+                  },
+                  "zero": {
+                    "sum": 2795,
+                    "samples": 2808,
+                    "changed": 1683,
+                    "peak": 9
+                  },
+                  "black": {
+                    "sum": 897,
+                    "samples": 3120,
+                    "changed": 809,
+                    "peak": 4
+                  },
+                  "mesh": {
+                    "sum": 22402,
+                    "samples": 12528,
+                    "changed": 8464,
+                    "peak": 14
+                  },
+                  "collide": {
+                    "sum": 5736,
+                    "samples": 4020,
+                    "changed": 1609,
+                    "peak": 27
+                  },
+                  "curtain": {
+                    "sum": 42619,
+                    "samples": 71688,
+                    "changed": 35848,
+                    "peak": 4
+                  },
+                  "fog": {
+                    "sum": 2283,
+                    "samples": 2208,
+                    "changed": 1482,
+                    "peak": 5
+                  },
+                  "flash": {
+                    "sum": 5945,
+                    "samples": 9612,
+                    "changed": 5197,
+                    "peak": 3
+                  },
+                  "flatdepth": {
+                    "sum": 2011,
+                    "samples": 2040,
+                    "changed": 1460,
+                    "peak": 4
+                  },
+                  "still": {
+                    "sum": 23319,
+                    "samples": 39120,
+                    "changed": 17964,
+                    "peak": 2
+                  },
+                  "back": {
+                    "sum": 3179,
+                    "samples": 2358,
+                    "changed": 1388,
+                    "peak": 17
+                  }
+                }
+              },
+              "stress": {
+                "sum": 184029,
+                "samples": 265890,
+                "changed": 95455,
+                "peak": 63,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 4981,
+                    "samples": 4599,
+                    "changed": 1358,
+                    "peak": 33
+                  },
+                  "jitter": {
+                    "sum": 4277,
+                    "samples": 10062,
+                    "changed": 3042,
+                    "peak": 4
+                  },
+                  "speckle": {
+                    "sum": 54938,
+                    "samples": 11688,
+                    "changed": 9163,
+                    "peak": 63
+                  },
+                  "alias": {
+                    "sum": 17245,
+                    "samples": 38388,
+                    "changed": 14531,
+                    "peak": 3
+                  },
+                  "disk": {
+                    "sum": 7588,
+                    "samples": 3597,
+                    "changed": 2681,
+                    "peak": 17
+                  },
+                  "thin": {
+                    "sum": 332,
+                    "samples": 1575,
+                    "changed": 176,
+                    "peak": 11
+                  },
+                  "gaps": {
+                    "sum": 27004,
+                    "samples": 14520,
+                    "changed": 12478,
+                    "peak": 12
+                  },
+                  "noise": {
+                    "sum": 2346,
+                    "samples": 38388,
+                    "changed": 2346,
+                    "peak": 1
+                  },
+                  "cam": {
+                    "sum": 4257,
+                    "samples": 3477,
+                    "changed": 1210,
+                    "peak": 52
+                  },
+                  "stuck": {
+                    "sum": 1479,
+                    "samples": 38388,
+                    "changed": 1479,
+                    "peak": 1
+                  },
+                  "bands": {
+                    "sum": 17029,
+                    "samples": 16392,
+                    "changed": 11508,
+                    "peak": 6
+                  },
+                  "sky": {
+                    "sum": 42553,
+                    "samples": 84816,
+                    "changed": 35483,
+                    "peak": 2
+                  }
+                }
+              },
+              "post": {
+                "sum": 1515497,
+                "samples": 5419008,
+                "changed": 1038452,
+                "peak": 63
+              }
+            }
+          }
+        }
+      },
+      "ext": {
+        "calls": 728,
+        "digest": "3be16f8b90fc77905d440483e57f392e7b15d208475a0f5a57fff178cdc8c26a",
+        "score": {
+          "history": {
+            "fixed": 0.0,
+            "stress": 0.0,
+            "post": 0.0
+          },
+          "vs217": {
+            "mean": 6.142949104309082,
+            "p99": 27.0,
+            "max": 54.0,
+            "exact_percent": 9.30804101377018,
+            "bias": 4.567969799041748
+          },
+          "iso": 6.661404132843018,
+          "by_filter": {
+            "soft": {
+              "fixed": {
+                "sum": 0,
+                "samples": 158499,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 0,
+                    "samples": 4377,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 4620,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "zero": {
+                    "sum": 0,
+                    "samples": 2808,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "black": {
+                    "sum": 0,
+                    "samples": 3120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "mesh": {
+                    "sum": 0,
+                    "samples": 12528,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "collide": {
+                    "sum": 0,
+                    "samples": 4020,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "curtain": {
+                    "sum": 0,
+                    "samples": 71688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "fog": {
+                    "sum": 0,
+                    "samples": 2208,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flash": {
+                    "sum": 0,
+                    "samples": 9612,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flatdepth": {
+                    "sum": 0,
+                    "samples": 2040,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "still": {
+                    "sum": 0,
+                    "samples": 39120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "back": {
+                    "sum": 0,
+                    "samples": 2358,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "stress": {
+                "sum": 0,
+                "samples": 265890,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 0,
+                    "samples": 4599,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "jitter": {
+                    "sum": 0,
+                    "samples": 10062,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "speckle": {
+                    "sum": 0,
+                    "samples": 11688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "alias": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "disk": {
+                    "sum": 0,
+                    "samples": 3597,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 1575,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "gaps": {
+                    "sum": 0,
+                    "samples": 14520,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "noise": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "cam": {
+                    "sum": 0,
+                    "samples": 3477,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "stuck": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "bands": {
+                    "sum": 0,
+                    "samples": 16392,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "sky": {
+                    "sum": 0,
+                    "samples": 84816,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "post": {
+                "sum": 0,
+                "samples": 5419008,
+                "changed": 0,
+                "peak": 0
+              }
+            }
+          }
+        }
+      },
+      "real": {
+        "calls": 1456,
+        "digest": "495758fca758c54fa45beebdaeb9374d5759dc73524568c102f83a49ee7e2b78",
+        "score": {
+          "history": {
+            "fixed": 0.0,
+            "stress": 0.0,
+            "post": 0.0
+          },
+          "vs217": {
+            "mean": 1.6731263399124146,
+            "p99": 17.0,
+            "max": 56.0,
+            "exact_percent": 50.6167043195038,
+            "bias": 0.5274935364723206
+          },
+          "iso": 2.058713674545288,
+          "by_filter": {
+            "soft": {
+              "fixed": {
+                "sum": 0,
+                "samples": 158499,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 0,
+                    "samples": 4377,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 4620,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "zero": {
+                    "sum": 0,
+                    "samples": 2808,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "black": {
+                    "sum": 0,
+                    "samples": 3120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "mesh": {
+                    "sum": 0,
+                    "samples": 12528,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "collide": {
+                    "sum": 0,
+                    "samples": 4020,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "curtain": {
+                    "sum": 0,
+                    "samples": 71688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "fog": {
+                    "sum": 0,
+                    "samples": 2208,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flash": {
+                    "sum": 0,
+                    "samples": 9612,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flatdepth": {
+                    "sum": 0,
+                    "samples": 2040,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "still": {
+                    "sum": 0,
+                    "samples": 39120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "back": {
+                    "sum": 0,
+                    "samples": 2358,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "stress": {
+                "sum": 0,
+                "samples": 265890,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 0,
+                    "samples": 4599,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "jitter": {
+                    "sum": 0,
+                    "samples": 10062,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "speckle": {
+                    "sum": 0,
+                    "samples": 11688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "alias": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "disk": {
+                    "sum": 0,
+                    "samples": 3597,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 1575,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "gaps": {
+                    "sum": 0,
+                    "samples": 14520,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "noise": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "cam": {
+                    "sum": 0,
+                    "samples": 3477,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "stuck": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "bands": {
+                    "sum": 0,
+                    "samples": 16392,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "sky": {
+                    "sum": 0,
+                    "samples": 84816,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "post": {
+                "sum": 0,
+                "samples": 5419008,
+                "changed": 0,
+                "peak": 0
+              }
+            }
+          }
+        }
+      },
+      "mae_vs_real": {
+        "ext": 5.631897096862917,
+        "fast": 1.4834801654870013
+      }
+    },
+    "sharp3": {
+      "fast": {
+        "calls": 780,
+        "digest": "67282518729ef67adf08c78559c7726fd9beea8b22de36e62db083137c018b85",
+        "score": {
+          "history": {
+            "fixed": 1.1243667602539062,
+            "stress": 0.46017903089523315,
+            "post": 0.2875696122646332
+          },
+          "vs217": {
+            "mean": 0.0,
+            "p99": 0.0,
+            "max": 0.0,
+            "exact_percent": 100.0,
+            "bias": 0.0
+          },
+          "iso": 0.0,
+          "by_filter": {
+            "sharp": {
+              "fixed": {
+                "sum": 178211,
+                "samples": 158499,
+                "changed": 100339,
+                "peak": 15,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 6069,
+                    "samples": 4377,
+                    "changed": 3299,
+                    "peak": 13
+                  },
+                  "thin": {
+                    "sum": 6430,
+                    "samples": 4620,
+                    "changed": 2684,
+                    "peak": 9
+                  },
+                  "zero": {
+                    "sum": 3723,
+                    "samples": 2808,
+                    "changed": 1973,
+                    "peak": 5
+                  },
+                  "black": {
+                    "sum": 215,
+                    "samples": 3120,
+                    "changed": 212,
+                    "peak": 2
+                  },
+                  "mesh": {
+                    "sum": 20567,
+                    "samples": 12528,
+                    "changed": 8902,
+                    "peak": 10
+                  },
+                  "collide": {
+                    "sum": 3036,
+                    "samples": 4020,
+                    "changed": 1740,
+                    "peak": 10
+                  },
+                  "curtain": {
+                    "sum": 65050,
+                    "samples": 71688,
+                    "changed": 40843,
+                    "peak": 6
+                  },
+                  "fog": {
+                    "sum": 2628,
+                    "samples": 2208,
+                    "changed": 1504,
+                    "peak": 6
+                  },
+                  "flash": {
+                    "sum": 13643,
+                    "samples": 9612,
+                    "changed": 8081,
+                    "peak": 5
+                  },
+                  "flatdepth": {
+                    "sum": 2049,
+                    "samples": 2040,
+                    "changed": 1361,
+                    "peak": 6
+                  },
+                  "still": {
+                    "sum": 50814,
+                    "samples": 39120,
+                    "changed": 28089,
+                    "peak": 6
+                  },
+                  "back": {
+                    "sum": 3987,
+                    "samples": 2358,
+                    "changed": 1651,
+                    "peak": 15
+                  }
+                }
+              },
+              "stress": {
+                "sum": 122357,
+                "samples": 265890,
+                "changed": 69443,
+                "peak": 19,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 2244,
+                    "samples": 4599,
+                    "changed": 979,
+                    "peak": 18
+                  },
+                  "jitter": {
+                    "sum": 3571,
+                    "samples": 10062,
+                    "changed": 2595,
+                    "peak": 6
+                  },
+                  "speckle": {
+                    "sum": 17397,
+                    "samples": 11688,
+                    "changed": 7943,
+                    "peak": 19
+                  },
+                  "alias": {
+                    "sum": 6299,
+                    "samples": 38388,
+                    "changed": 6194,
+                    "peak": 2
+                  },
+                  "disk": {
+                    "sum": 8165,
+                    "samples": 3597,
+                    "changed": 2691,
+                    "peak": 19
+                  },
+                  "thin": {
+                    "sum": 158,
+                    "samples": 1575,
+                    "changed": 105,
+                    "peak": 6
+                  },
+                  "gaps": {
+                    "sum": 35147,
+                    "samples": 14520,
+                    "changed": 13053,
+                    "peak": 11
+                  },
+                  "noise": {
+                    "sum": 3118,
+                    "samples": 38388,
+                    "changed": 3118,
+                    "peak": 1
+                  },
+                  "cam": {
+                    "sum": 2266,
+                    "samples": 3477,
+                    "changed": 1135,
+                    "peak": 15
+                  },
+                  "stuck": {
+                    "sum": 6381,
+                    "samples": 38388,
+                    "changed": 6381,
+                    "peak": 1
+                  },
+                  "bands": {
+                    "sum": 23206,
+                    "samples": 16392,
+                    "changed": 10844,
+                    "peak": 9
+                  },
+                  "sky": {
+                    "sum": 14405,
+                    "samples": 84816,
+                    "changed": 14405,
+                    "peak": 1
+                  }
+                }
+              },
+              "post": {
+                "sum": 1558342,
+                "samples": 5419008,
+                "changed": 1028520,
+                "peak": 27
+              }
+            }
+          }
+        }
+      },
+      "ext": {
+        "calls": 728,
+        "digest": "80b17de91acbe6a5b8321ec2fddb031409744e3b2d8118c22d7745028247ebe3",
+        "score": {
+          "history": {
+            "fixed": 0.0,
+            "stress": 0.0,
+            "post": 0.0
+          },
+          "vs217": {
+            "mean": 6.199774265289307,
+            "p99": 22.0,
+            "max": 64.0,
+            "exact_percent": 5.854981396159782,
+            "bias": 3.835261821746826
+          },
+          "iso": 6.254035949707031,
+          "by_filter": {
+            "sharp": {
+              "fixed": {
+                "sum": 0,
+                "samples": 158499,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 0,
+                    "samples": 4377,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 4620,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "zero": {
+                    "sum": 0,
+                    "samples": 2808,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "black": {
+                    "sum": 0,
+                    "samples": 3120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "mesh": {
+                    "sum": 0,
+                    "samples": 12528,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "collide": {
+                    "sum": 0,
+                    "samples": 4020,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "curtain": {
+                    "sum": 0,
+                    "samples": 71688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "fog": {
+                    "sum": 0,
+                    "samples": 2208,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flash": {
+                    "sum": 0,
+                    "samples": 9612,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flatdepth": {
+                    "sum": 0,
+                    "samples": 2040,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "still": {
+                    "sum": 0,
+                    "samples": 39120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "back": {
+                    "sum": 0,
+                    "samples": 2358,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "stress": {
+                "sum": 0,
+                "samples": 265890,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 0,
+                    "samples": 4599,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "jitter": {
+                    "sum": 0,
+                    "samples": 10062,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "speckle": {
+                    "sum": 0,
+                    "samples": 11688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "alias": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "disk": {
+                    "sum": 0,
+                    "samples": 3597,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 1575,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "gaps": {
+                    "sum": 0,
+                    "samples": 14520,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "noise": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "cam": {
+                    "sum": 0,
+                    "samples": 3477,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "stuck": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "bands": {
+                    "sum": 0,
+                    "samples": 16392,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "sky": {
+                    "sum": 0,
+                    "samples": 84816,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "post": {
+                "sum": 0,
+                "samples": 5419008,
+                "changed": 0,
+                "peak": 0
+              }
+            }
+          }
+        }
+      },
+      "real": {
+        "calls": 2184,
+        "digest": "f5a524b15f9fbfee903fecb7063c4fd14a41eaa24e2a88421ff425ac1611ff96",
+        "score": {
+          "history": {
+            "fixed": 0.0,
+            "stress": 0.0,
+            "post": 0.0
+          },
+          "vs217": {
+            "mean": 6.476657867431641,
+            "p99": 26.0,
+            "max": 53.0,
+            "exact_percent": 11.695819793150521,
+            "bias": 3.6649320125579834
+          },
+          "iso": 6.65395975112915,
+          "by_filter": {
+            "sharp": {
+              "fixed": {
+                "sum": 0,
+                "samples": 158499,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 0,
+                    "samples": 4377,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 4620,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "zero": {
+                    "sum": 0,
+                    "samples": 2808,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "black": {
+                    "sum": 0,
+                    "samples": 3120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "mesh": {
+                    "sum": 0,
+                    "samples": 12528,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "collide": {
+                    "sum": 0,
+                    "samples": 4020,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "curtain": {
+                    "sum": 0,
+                    "samples": 71688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "fog": {
+                    "sum": 0,
+                    "samples": 2208,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flash": {
+                    "sum": 0,
+                    "samples": 9612,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flatdepth": {
+                    "sum": 0,
+                    "samples": 2040,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "still": {
+                    "sum": 0,
+                    "samples": 39120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "back": {
+                    "sum": 0,
+                    "samples": 2358,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "stress": {
+                "sum": 0,
+                "samples": 265890,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 0,
+                    "samples": 4599,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "jitter": {
+                    "sum": 0,
+                    "samples": 10062,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "speckle": {
+                    "sum": 0,
+                    "samples": 11688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "alias": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "disk": {
+                    "sum": 0,
+                    "samples": 3597,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 1575,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "gaps": {
+                    "sum": 0,
+                    "samples": 14520,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "noise": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "cam": {
+                    "sum": 0,
+                    "samples": 3477,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "stuck": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "bands": {
+                    "sum": 0,
+                    "samples": 16392,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "sky": {
+                    "sum": 0,
+                    "samples": 84816,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "post": {
+                "sum": 0,
+                "samples": 5419008,
+                "changed": 0,
+                "peak": 0
+              }
+            }
+          }
+        }
+      },
+      "mae_vs_real": {
+        "ext": 11.669422365467288,
+        "fast": 6.398235241863172
+      }
+    },
+    "soft3": {
+      "fast": {
+        "calls": 780,
+        "digest": "9424d6e4bff9e5fbb844d93c473864912a32121046589f457b02e8d47694cea6",
+        "score": {
+          "history": {
+            "fixed": 0.8888320922851562,
+            "stress": 0.8409755825996399,
+            "post": 0.3153562545776367
+          },
+          "vs217": {
+            "mean": 0.0,
+            "p99": 0.0,
+            "max": 0.0,
+            "exact_percent": 100.0,
+            "bias": 0.0
+          },
+          "iso": 0.0,
+          "by_filter": {
+            "soft": {
+              "fixed": {
+                "sum": 140879,
+                "samples": 158499,
+                "changed": 85567,
+                "peak": 27,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 5899,
+                    "samples": 4377,
+                    "changed": 2735,
+                    "peak": 14
+                  },
+                  "thin": {
+                    "sum": 5039,
+                    "samples": 4620,
+                    "changed": 2849,
+                    "peak": 5
+                  },
+                  "zero": {
+                    "sum": 4207,
+                    "samples": 2808,
+                    "changed": 1829,
+                    "peak": 7
+                  },
+                  "black": {
+                    "sum": 977,
+                    "samples": 3120,
+                    "changed": 875,
+                    "peak": 4
+                  },
+                  "mesh": {
+                    "sum": 24998,
+                    "samples": 12528,
+                    "changed": 8639,
+                    "peak": 14
+                  },
+                  "collide": {
+                    "sum": 5581,
+                    "samples": 4020,
+                    "changed": 1668,
+                    "peak": 27
+                  },
+                  "curtain": {
+                    "sum": 54978,
+                    "samples": 71688,
+                    "changed": 41237,
+                    "peak": 5
+                  },
+                  "fog": {
+                    "sum": 2492,
+                    "samples": 2208,
+                    "changed": 1493,
+                    "peak": 6
+                  },
+                  "flash": {
+                    "sum": 9200,
+                    "samples": 9612,
+                    "changed": 6660,
+                    "peak": 4
+                  },
+                  "flatdepth": {
+                    "sum": 2348,
+                    "samples": 2040,
+                    "changed": 1548,
+                    "peak": 5
+                  },
+                  "still": {
+                    "sum": 21572,
+                    "samples": 39120,
+                    "changed": 14537,
+                    "peak": 3
+                  },
+                  "back": {
+                    "sum": 3588,
+                    "samples": 2358,
+                    "changed": 1497,
+                    "peak": 22
+                  }
+                }
+              },
+              "stress": {
+                "sum": 223607,
+                "samples": 265890,
+                "changed": 106869,
+                "peak": 63,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 4879,
+                    "samples": 4599,
+                    "changed": 1325,
+                    "peak": 31
+                  },
+                  "jitter": {
+                    "sum": 5355,
+                    "samples": 10062,
+                    "changed": 3207,
+                    "peak": 5
+                  },
+                  "speckle": {
+                    "sum": 53491,
+                    "samples": 11688,
+                    "changed": 9224,
+                    "peak": 63
+                  },
+                  "alias": {
+                    "sum": 22311,
+                    "samples": 38388,
+                    "changed": 15936,
+                    "peak": 3
+                  },
+                  "disk": {
+                    "sum": 8964,
+                    "samples": 3597,
+                    "changed": 2842,
+                    "peak": 17
+                  },
+                  "thin": {
+                    "sum": 335,
+                    "samples": 1575,
+                    "changed": 185,
+                    "peak": 11
+                  },
+                  "gaps": {
+                    "sum": 37404,
+                    "samples": 14520,
+                    "changed": 13023,
+                    "peak": 16
+                  },
+                  "noise": {
+                    "sum": 3849,
+                    "samples": 38388,
+                    "changed": 3849,
+                    "peak": 1
+                  },
+                  "cam": {
+                    "sum": 4171,
+                    "samples": 3477,
+                    "changed": 1210,
+                    "peak": 52
+                  },
+                  "stuck": {
+                    "sum": 4762,
+                    "samples": 38388,
+                    "changed": 4762,
+                    "peak": 1
+                  },
+                  "bands": {
+                    "sum": 24730,
+                    "samples": 16392,
+                    "changed": 12812,
+                    "peak": 8
+                  },
+                  "sky": {
+                    "sum": 53356,
+                    "samples": 84816,
+                    "changed": 38494,
+                    "peak": 3
+                  }
+                }
+              },
+              "post": {
+                "sum": 1708918,
+                "samples": 5419008,
+                "changed": 1087435,
+                "peak": 63
+              }
+            }
+          }
+        }
+      },
+      "ext": {
+        "calls": 728,
+        "digest": "1ba481ee69b9b76ac4373449de00d0d8369a8b4c627471a5135aa042f7485b74",
+        "score": {
+          "history": {
+            "fixed": 0.0,
+            "stress": 0.0,
+            "post": 0.0
+          },
+          "vs217": {
+            "mean": 6.299607276916504,
+            "p99": 26.0,
+            "max": 64.0,
+            "exact_percent": 8.814577861615621,
+            "bias": 4.958528518676758
+          },
+          "iso": 6.537201881408691,
+          "by_filter": {
+            "soft": {
+              "fixed": {
+                "sum": 0,
+                "samples": 158499,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 0,
+                    "samples": 4377,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 4620,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "zero": {
+                    "sum": 0,
+                    "samples": 2808,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "black": {
+                    "sum": 0,
+                    "samples": 3120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "mesh": {
+                    "sum": 0,
+                    "samples": 12528,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "collide": {
+                    "sum": 0,
+                    "samples": 4020,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "curtain": {
+                    "sum": 0,
+                    "samples": 71688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "fog": {
+                    "sum": 0,
+                    "samples": 2208,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flash": {
+                    "sum": 0,
+                    "samples": 9612,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flatdepth": {
+                    "sum": 0,
+                    "samples": 2040,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "still": {
+                    "sum": 0,
+                    "samples": 39120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "back": {
+                    "sum": 0,
+                    "samples": 2358,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "stress": {
+                "sum": 0,
+                "samples": 265890,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 0,
+                    "samples": 4599,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "jitter": {
+                    "sum": 0,
+                    "samples": 10062,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "speckle": {
+                    "sum": 0,
+                    "samples": 11688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "alias": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "disk": {
+                    "sum": 0,
+                    "samples": 3597,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 1575,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "gaps": {
+                    "sum": 0,
+                    "samples": 14520,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "noise": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "cam": {
+                    "sum": 0,
+                    "samples": 3477,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "stuck": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "bands": {
+                    "sum": 0,
+                    "samples": 16392,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "sky": {
+                    "sum": 0,
+                    "samples": 84816,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "post": {
+                "sum": 0,
+                "samples": 5419008,
+                "changed": 0,
+                "peak": 0
+              }
+            }
+          }
+        }
+      },
+      "real": {
+        "calls": 2184,
+        "digest": "1083d275ab8aed3c9aec6f45359084f1203c59ddc148e8e462cbc6418bcd5487",
+        "score": {
+          "history": {
+            "fixed": 0.0,
+            "stress": 0.0,
+            "post": 0.0
+          },
+          "vs217": {
+            "mean": 6.353423595428467,
+            "p99": 33.0,
+            "max": 72.0,
+            "exact_percent": 13.25485359909188,
+            "bias": 5.47871208190918
+          },
+          "iso": 6.704946994781494,
+          "by_filter": {
+            "soft": {
+              "fixed": {
+                "sum": 0,
+                "samples": 158499,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "diagonal": {
+                    "sum": 0,
+                    "samples": 4377,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 4620,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "zero": {
+                    "sum": 0,
+                    "samples": 2808,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "black": {
+                    "sum": 0,
+                    "samples": 3120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "mesh": {
+                    "sum": 0,
+                    "samples": 12528,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "collide": {
+                    "sum": 0,
+                    "samples": 4020,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "curtain": {
+                    "sum": 0,
+                    "samples": 71688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "fog": {
+                    "sum": 0,
+                    "samples": 2208,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flash": {
+                    "sum": 0,
+                    "samples": 9612,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "flatdepth": {
+                    "sum": 0,
+                    "samples": 2040,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "still": {
+                    "sum": 0,
+                    "samples": 39120,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "back": {
+                    "sum": 0,
+                    "samples": 2358,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "stress": {
+                "sum": 0,
+                "samples": 265890,
+                "changed": 0,
+                "peak": 0,
+                "scenes": {
+                  "rotbar": {
+                    "sum": 0,
+                    "samples": 4599,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "jitter": {
+                    "sum": 0,
+                    "samples": 10062,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "speckle": {
+                    "sum": 0,
+                    "samples": 11688,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "alias": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "disk": {
+                    "sum": 0,
+                    "samples": 3597,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "thin": {
+                    "sum": 0,
+                    "samples": 1575,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "gaps": {
+                    "sum": 0,
+                    "samples": 14520,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "noise": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "cam": {
+                    "sum": 0,
+                    "samples": 3477,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "stuck": {
+                    "sum": 0,
+                    "samples": 38388,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "bands": {
+                    "sum": 0,
+                    "samples": 16392,
+                    "changed": 0,
+                    "peak": 0
+                  },
+                  "sky": {
+                    "sum": 0,
+                    "samples": 84816,
+                    "changed": 0,
+                    "peak": 0
+                  }
+                }
+              },
+              "post": {
+                "sum": 0,
+                "samples": 5419008,
+                "changed": 0,
+                "peak": 0
+              }
+            }
+          }
+        }
+      },
+      "mae_vs_real": {
+        "ext": 11.169338401760276,
+        "fast": 6.226117542035511
+      }
+    }
+  },
+  "colour_sdr": {
+    "sharp2": {
+      "fast": {
+        "calls": 120,
+        "digest": "470693263bba57a5e577e19511cf30e0bea15ddd74dd1ec1211051eae696b603",
+        "score": {
+          "still": {
+            "changed": 0,
+            "samples": 1769472,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "bars": 0,
+              "ramps": 0,
+              "shadows": 0,
+              "texture": 0
+            }
+          },
+          "pan": {
+            "changed": 0,
+            "samples": 884736,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "pan-smooth": 0,
+              "pan-detail": 0
+            }
+          },
+          "central_pan": {
+            "changed": 0,
+            "samples": 301056,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "pan-smooth": 0,
+              "pan-detail": 0
+            }
+          }
+        }
+      },
+      "ext": {
+        "calls": 108,
+        "digest": "a663e9abf4cd4abf66f87770e4503cd040671951a9ea791c6045d6acbc5c2fcd",
+        "score": {
+          "still": {
+            "changed": 1277761,
+            "samples": 1769472,
+            "mae": 3.3243091106414795,
+            "peak": 33.0,
+            "drift": 1.456087589263916,
+            "changes_by_scene": {
+              "bars": 282894,
+              "ramps": 367590,
+              "shadows": 203709,
+              "texture": 423568
+            }
+          },
+          "pan": {
+            "changed": 825755,
+            "samples": 884736,
+            "mae": 4.71134090423584,
+            "peak": 24.0,
+            "drift": 2.2904765605926514,
+            "changes_by_scene": {
+              "pan-smooth": 402324,
+              "pan-detail": 423431
+            }
+          },
+          "central_pan": {
+            "changed": 282279,
+            "samples": 301056,
+            "mae": 4.719228267669678,
+            "peak": 24.0,
+            "drift": 2.2882187366485596,
+            "changes_by_scene": {
+              "pan-smooth": 138418,
+              "pan-detail": 143861
+            }
+          }
+        }
+      },
+      "real": {
+        "calls": 216,
+        "digest": "617415094e167e192b49116d4618cad79a802f874c1d47ed12d77b5fddbdc376",
+        "score": {
+          "still": {
+            "changed": 433274,
+            "samples": 1769472,
+            "mae": 0.24486061930656433,
+            "peak": 1.0,
+            "drift": 0.030967429280281067,
+            "changes_by_scene": {
+              "bars": 47325,
+              "ramps": 135790,
+              "shadows": 108874,
+              "texture": 141285
+            }
+          },
+          "pan": {
+            "changed": 338321,
+            "samples": 884736,
+            "mae": 0.4513041079044342,
+            "peak": 17.0,
+            "drift": 0.024076109752058983,
+            "changes_by_scene": {
+              "pan-smooth": 170150,
+              "pan-detail": 168171
+            }
+          },
+          "central_pan": {
+            "changed": 100422,
+            "samples": 301056,
+            "mae": 0.33358246088027954,
+            "peak": 2.0,
+            "drift": 0.04025496914982796,
+            "changes_by_scene": {
+              "pan-smooth": 52668,
+              "pan-detail": 47754
+            }
+          }
+        }
+      },
+      "mae_vs_real": {
+        "ext": 3.803533776470336,
+        "fast": 0.30934559595764743
+      }
+    },
+    "soft2": {
+      "fast": {
+        "calls": 120,
+        "digest": "6515ddc9bfc8ce549b491ed4459ab28e2014937ec39d0803838723c9e458e2e3",
+        "score": {
+          "still": {
+            "changed": 0,
+            "samples": 1769472,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "bars": 0,
+              "ramps": 0,
+              "shadows": 0,
+              "texture": 0
+            }
+          },
+          "pan": {
+            "changed": 0,
+            "samples": 884736,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "pan-smooth": 0,
+              "pan-detail": 0
+            }
+          },
+          "central_pan": {
+            "changed": 0,
+            "samples": 301056,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "pan-smooth": 0,
+              "pan-detail": 0
+            }
+          }
+        }
+      },
+      "ext": {
+        "calls": 108,
+        "digest": "5510fb9762f1840228225a61f38d51ec80aa4efc729ccf46eb274ab70116dfc7",
+        "score": {
+          "still": {
+            "changed": 1343326,
+            "samples": 1769472,
+            "mae": 3.5082545280456543,
+            "peak": 44.0,
+            "drift": 2.5869853496551514,
+            "changes_by_scene": {
+              "bars": 327459,
+              "ramps": 371711,
+              "shadows": 234972,
+              "texture": 409184
+            }
+          },
+          "pan": {
+            "changed": 799888,
+            "samples": 884736,
+            "mae": 5.624345779418945,
+            "peak": 27.0,
+            "drift": 4.944228649139404,
+            "changes_by_scene": {
+              "pan-smooth": 390634,
+              "pan-detail": 409254
+            }
+          },
+          "central_pan": {
+            "changed": 272339,
+            "samples": 301056,
+            "mae": 5.637372970581055,
+            "peak": 27.0,
+            "drift": 5.052219390869141,
+            "changes_by_scene": {
+              "pan-smooth": 133240,
+              "pan-detail": 139099
+            }
+          }
+        }
+      },
+      "real": {
+        "calls": 216,
+        "digest": "e39e39ba18fc478773339d42d2c042b9c053a5e4e07a8e1448a27b740e0a20fb",
+        "score": {
+          "still": {
+            "changed": 293186,
+            "samples": 1769472,
+            "mae": 0.16569124162197113,
+            "peak": 1.0,
+            "drift": 0.0386996790766716,
+            "changes_by_scene": {
+              "bars": 70435,
+              "ramps": 68445,
+              "shadows": 82160,
+              "texture": 72146
+            }
+          },
+          "pan": {
+            "changed": 208498,
+            "samples": 884736,
+            "mae": 0.28597119450569153,
+            "peak": 14.0,
+            "drift": 0.03544899448752403,
+            "changes_by_scene": {
+              "pan-smooth": 105694,
+              "pan-detail": 102804
+            }
+          },
+          "central_pan": {
+            "changed": 49283,
+            "samples": 301056,
+            "mae": 0.16370044648647308,
+            "peak": 1.0,
+            "drift": 0.032050516456365585,
+            "changes_by_scene": {
+              "pan-smooth": 24457,
+              "pan-detail": 24826
+            }
+          }
+        }
+      },
+      "mae_vs_real": {
+        "ext": 4.208210425775891,
+        "fast": 0.2012164164308985
+      }
+    },
+    "sharp3": {
+      "fast": {
+        "calls": 120,
+        "digest": "640455bdf6c4fc6f79cbc7b395a568434e6dc72ab11013a62dd87d07dd5edc82",
+        "score": {
+          "still": {
+            "changed": 0,
+            "samples": 1769472,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "bars": 0,
+              "ramps": 0,
+              "shadows": 0,
+              "texture": 0
+            }
+          },
+          "pan": {
+            "changed": 0,
+            "samples": 884736,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "pan-smooth": 0,
+              "pan-detail": 0
+            }
+          },
+          "central_pan": {
+            "changed": 0,
+            "samples": 301056,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "pan-smooth": 0,
+              "pan-detail": 0
+            }
+          }
+        }
+      },
+      "ext": {
+        "calls": 108,
+        "digest": "03905d5ed834abb49589b78e684f68941611aeba5a1ac6d23d081d4369d57dc9",
+        "score": {
+          "still": {
+            "changed": 1345349,
+            "samples": 1769472,
+            "mae": 4.08063268661499,
+            "peak": 41.0,
+            "drift": 1.5521200895309448,
+            "changes_by_scene": {
+              "bars": 265656,
+              "ramps": 374278,
+              "shadows": 276899,
+              "texture": 428516
+            }
+          },
+          "pan": {
+            "changed": 839312,
+            "samples": 884736,
+            "mae": 5.745188236236572,
+            "peak": 25.0,
+            "drift": 2.6220035552978516,
+            "changes_by_scene": {
+              "pan-smooth": 411069,
+              "pan-detail": 428243
+            }
+          },
+          "central_pan": {
+            "changed": 287563,
+            "samples": 301056,
+            "mae": 5.779140949249268,
+            "peak": 25.0,
+            "drift": 2.6360511779785156,
+            "changes_by_scene": {
+              "pan-smooth": 141738,
+              "pan-detail": 145825
+            }
+          }
+        }
+      },
+      "real": {
+        "calls": 324,
+        "digest": "d2598fe8fc99e462120ee4dba53c3d92bab5a15650137e0353034d9ba8a59ba4",
+        "score": {
+          "still": {
+            "changed": 1389516,
+            "samples": 1769472,
+            "mae": 3.783302068710327,
+            "peak": 34.0,
+            "drift": 1.8583062887191772,
+            "changes_by_scene": {
+              "bars": 239038,
+              "ramps": 380355,
+              "shadows": 348574,
+              "texture": 421549
+            }
+          },
+          "pan": {
+            "changed": 835014,
+            "samples": 884736,
+            "mae": 5.437886714935303,
+            "peak": 32.0,
+            "drift": 3.1115453243255615,
+            "changes_by_scene": {
+              "pan-smooth": 412942,
+              "pan-detail": 422072
+            }
+          },
+          "central_pan": {
+            "changed": 285253,
+            "samples": 301056,
+            "mae": 5.453932285308838,
+            "peak": 25.0,
+            "drift": 3.2301063537597656,
+            "changes_by_scene": {
+              "pan-smooth": 141773,
+              "pan-detail": 143480
+            }
+          }
+        }
+      },
+      "mae_vs_real": {
+        "ext": 8.412465036651234,
+        "fast": 4.330681611153978
+      }
+    },
+    "soft3": {
+      "fast": {
+        "calls": 120,
+        "digest": "9e22c607a42c81c6e75f1198f3b147108435683f089cfbf22638fa4ccb383395",
+        "score": {
+          "still": {
+            "changed": 0,
+            "samples": 1769472,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "bars": 0,
+              "ramps": 0,
+              "shadows": 0,
+              "texture": 0
+            }
+          },
+          "pan": {
+            "changed": 0,
+            "samples": 884736,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "pan-smooth": 0,
+              "pan-detail": 0
+            }
+          },
+          "central_pan": {
+            "changed": 0,
+            "samples": 301056,
+            "mae": 0.0,
+            "peak": 0.0,
+            "drift": 0.0,
+            "changes_by_scene": {
+              "pan-smooth": 0,
+              "pan-detail": 0
+            }
+          }
+        }
+      },
+      "ext": {
+        "calls": 108,
+        "digest": "5a2ffd7d4701250bf74afb5ab281d1ccc603b5ce5fc1e8f18c10539f7c882bca",
+        "score": {
+          "still": {
+            "changed": 1329229,
+            "samples": 1769472,
+            "mae": 3.9263272285461426,
+            "peak": 58.0,
+            "drift": 2.5763540267944336,
+            "changes_by_scene": {
+              "bars": 338560,
+              "ramps": 338187,
+              "shadows": 241370,
+              "texture": 411112
+            }
+          },
+          "pan": {
+            "changed": 808281,
+            "samples": 884736,
+            "mae": 5.29481315612793,
+            "peak": 24.0,
+            "drift": 4.31427001953125,
+            "changes_by_scene": {
+              "pan-smooth": 396923,
+              "pan-detail": 411358
+            }
+          },
+          "central_pan": {
+            "changed": 272626,
+            "samples": 301056,
+            "mae": 5.19929838180542,
+            "peak": 24.0,
+            "drift": 4.358511447906494,
+            "changes_by_scene": {
+              "pan-smooth": 133137,
+              "pan-detail": 139489
+            }
+          }
+        }
+      },
+      "real": {
+        "calls": 324,
+        "digest": "5339b10110060c971715602fcc3f94dd3126224063f7b3ec2770a3429fbb96e1",
+        "score": {
+          "still": {
+            "changed": 1452367,
+            "samples": 1769472,
+            "mae": 4.2977681159973145,
+            "peak": 48.0,
+            "drift": 3.1857423782348633,
+            "changes_by_scene": {
+              "bars": 316384,
+              "ramps": 405230,
+              "shadows": 321689,
+              "texture": 409064
+            }
+          },
+          "pan": {
+            "changed": 815857,
+            "samples": 884736,
+            "mae": 7.121267795562744,
+            "peak": 42.0,
+            "drift": 6.373521327972412,
+            "changes_by_scene": {
+              "pan-smooth": 406324,
+              "pan-detail": 409533
+            }
+          },
+          "central_pan": {
+            "changed": 275655,
+            "samples": 301056,
+            "mae": 7.260260581970215,
+            "peak": 39.0,
+            "drift": 6.553495407104492,
+            "changes_by_scene": {
+              "pan-smooth": 137933,
+              "pan-detail": 137722
+            }
+          }
+        }
+      },
+      "mae_vs_real": {
+        "ext": 8.804026411394032,
+        "fast": 5.236878027477709
+      }
+    }
+  }
+}
