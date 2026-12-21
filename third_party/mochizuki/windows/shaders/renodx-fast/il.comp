@@ -581,7 +581,12 @@ void body(uvec2 px) {
         bool exposed=(pc.flags&kRepairPair)!=0u && ld4(pc.slot,ip).a<0.;
         // Only read estimated increments from immutable, fully trusted lanes.
         ivec2 donor = ip;
-        if (exposed) {
+        // The measured slot has alpha in [0,1] for trusted history, -1
+        // for a reveal, or -2 minus the fast foreground fraction. The
+        // opposite slot stores the age separately until composition.
+        float local=exposed ? clamp(-ld4(pc.slot,ip).a-2.,0.,1.) : 0.;
+        bool single=local>=1.;
+        if (exposed && !single) {
             vec3 centre = imageLoad(Proxy, ip).rgb;
             vec2 slope, unused;
             vec3 edge = edge_feature(ip, centre, slope);
@@ -621,11 +626,11 @@ void body(uvec2 px) {
         vec3 z = keep ? imageLoad(Proxy, ip).rgb : imageLoad(Base, ip).rgb;
         for (uint i = 0u; i < pc.n; ++i) {
             const vec4 old=ld4(i,ip);
-            vec3 fill = donor != ip ? ld(i,donor) : pull(i,vec2(px)+0.5,bil,wl);
+            vec3 fill = single ? vec3(0.) : donor != ip ? ld(i,donor) : pull(i,vec2(px)+0.5,bil,wl);
             // A coarse fill can still mix foreground into the gap. Limit its
             // weight until a slot has measured the uncovered surface.
             if (exposed && donor==ip) fill *= .33;
-            const vec3 v=mix(fill,old.rgb,trust);
+            const vec3 v=mix(fill*(1.-local),old.rgb,trust);
             // Rebuild a missing history sample from this frame's surface.
             if (i == pc.slot && (pc.flags & (kRepairPair|2u)) == (kRepairPair|2u))
                 imageStore(Hist, ip, vec4(clamp(z + v, 0.0, 1.0), 1.0));
@@ -685,6 +690,7 @@ void body(uvec2 px) {
         const bool raw_inside=inside; float raw_depth=1;
         float stay = 0.0, trust = 1.0;
         bool exposed=false;
+        float independent=0.;
         float t_v = 1.0, t_b = 1.0, t_d = 1.0;   // (each test's own answer, kept in TrustDbg for NR_IL_DEBUG=2)
         vec3 lo = vec3(1e9), hi = vec3(-1e9), pq = vec3(0.0);
         if ((pc.flags & 1u) != 0u) {
@@ -723,6 +729,25 @@ void body(uvec2 px) {
                     ivec2 last=ivec2(pc.size)-1;
                     ivec2 q0=clamp(ivec2(q),ivec2(0),last);
                     vec2 mv=q-vec2(px)-.5;
+                    // Interior of a fast object: all nearby vectors can agree.
+                    // Compare speed to widely separated background guides.
+                    // Every pixel evaluates its own vector, never a tile average.
+                    if (speed>8.0 && !invalid_move) {
+                        // Use the second largest speed to ignore a single moving
+                        // corner. An invalid guide must not trigger a reset.
+                        float fastest=0., background=0.;
+                        bool valid=true;
+                        for (int k=0; k<4; ++k) {
+                            uvec2 samplePos=pc.mbase+((pc.mgrid-1u)*uvec2((k&1)==0?1:7,(k&2)==0?1:7))/8u;
+                            vec2 back=texelFetch(Motion,ivec2(samplePos),0).xy*pc.mscale;
+                            if (!valid_move(back)) { valid=false; break; }
+                            float rate=length(back);
+                            background=max(background,min(fastest,rate));
+                            fastest=max(fastest,rate);
+                        }
+                        // Fade over the width of the stabiliser footprint.
+                        if (valid) independent=smoothstep(8.,16.,speed-background);
+                    }
                     float previous = raw_inside ? src(1u-pc.slot,q0).a : 0.;
                     float lowSpeed=previous, highSpeed=previous;
                     for (int k=0;k<8 && !exposed;++k) {
@@ -836,6 +861,7 @@ void body(uvec2 px) {
         if ((pc.flags&kRepairPair)!=0u) {
             if (invalid_move || !(trust>=0. && trust<=1.)) exposed=true;
             if (exposed) trust=0.;
+            trust *= 1. - independent;
         }
         if ((pc.flags & 652u) != 0u) imageStore(Trust, ip, vec4(trust));
         if ((pc.flags & 2097152u) != 0u) imageStore(TrustDbg, ip, vec4(trust, t_v, t_b, t_d));
@@ -849,7 +875,7 @@ void body(uvec2 px) {
             if((pc.flags&512u)!=0u && raw_depth<.5)age=0;
         }
         if((pc.flags&2u)!=0u && !raw_inside && (pc.flags&kRepairPair)==0u)age=0;
-        if(exposed)age=0;
+        if(exposed || independent>0.)age=0;
         // A reliable pixel already has its previous colour and both edits in
         // current coordinates. Do not warp it again in the temporal network.
         // Always initialize Hist here. Step 4 overwrites unsupported lanes
@@ -862,7 +888,7 @@ void body(uvec2 px) {
             // moved: bilinear at the previous position; off the picture: no increment (the pass starts over there)
             vec3 v=i==pc.slot?cached:!inside?vec3(0):(pc.flags&1u)!=0u?bil(i,q):src(i,ip).rgb;
             if(stay>0 && i!=pc.slot)v=mix(v,src(i,ip).rgb,stay);
-            st_meta(i,ip,v,i==pc.slot?(exposed?-1.:stay):i==(pc.slot+1u)%pc.n?-(age+1):0);
+            st_meta(i,ip,v,i==pc.slot?(independent>0.?-2.-independent:exposed?-1.:stay):i==(pc.slot+1u)%pc.n?-(age+1):0);
             if (aligned) {
                 if (i < pc.slot) alignedBase = post(i, alignedBase, alignedBase + v);
                 if (i == pc.slot) imageStore(Hist, ip, vec4(clamp(alignedBase + v, 0.0, 1.0), 1.0));
@@ -887,7 +913,7 @@ void body(uvec2 px) {
             trust = min(trust, 1.0 - smoothstep(pc.k0, pc.k1, r) * smoothstep(0.006, 0.02, dl));
         }
         // On a reset every slot is freshly evaluated. No history or Trust access on that path.
-        float repair = 0.0, stable_support = 1.0;
+        float repair = 0.0, stable_support = 1.0, local=0.;
         vec3 residual = vec3(0.0);
         if (pc.n == 2u && (pc.flags & 65536u) != 0u) {
             float support = clamp(imageLoad(Trust, ip).r, 0.0, 1.0);
@@ -912,6 +938,11 @@ void body(uvec2 px) {
                 match *= 1.0 - smoothstep(.012, .055, delta);
                 residual = (fresh - previous) * (1.0 - support) * match * (1.0 - agreement);
                 repair *= 1.0 - max(agreement,match);
+                local=clamp(-ld4(pc.slot,ip).a-2.,0.,1.);
+                // The previous edit is no longer dependable. Transition to
+                // the current pixel's edit without weakening its strength.
+                residual *= 1. - local;
+                repair=mix(repair,1.,local);
             }
         }
         float history_lead=0;
@@ -939,6 +970,7 @@ void body(uvec2 px) {
 #endif
         if (pc.n == 2u && pc.strength_delta != 0.0) {
             float confidence = trust * (1.0 - repair);
+            confidence=mix(confidence,1.0,local);
             if (pc.strength_delta > 0.0)
                 confidence *= pair_detail(ip, b.rgb) * boost_depth(ip);
             o = pair_strength(first, o, pc.strength_delta, confidence);

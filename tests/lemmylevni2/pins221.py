@@ -38,25 +38,26 @@ added = {
 # Remove only reviewed Fast pair changes before rechecking the original trees.
 fast_pair = {
     'third_party/mochizuki/windows/shaders/renodx-fast/il.comp': (
-        'c2cc0ce49adaa8fb4c81e2594998f33253231bbd', 'd1382dcba96c2a7d8d9dd822f146b20d6420b7cf', (
+        'c2cc0ce49adaa8fb4c81e2594998f33253231bbd', '5853e5ca1d23516fa06bb109e431bc4fdd88f3f0', (
             (4, 7, b''),
             (294, 298, b''),
             (320, 339, b''),
             (408, 412, b''),
             (544, 555, b''),
-            (580, 613, b''),
-            (623, 631, b'            const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);\n'),
-            (641, 646, b'        if ((pc.flags & 2u) != 0u) {\n'),
-            (686, 687, b''),
-            (712, 760, b''),
-            (835, 839, b''),
-            (850, 860, b'        if((pc.flags&2u)!=0u && !raw_inside)age=0;\n'),
-            (864, 869, b'            st_meta(i,ip,v,i==pc.slot?stay:i==(pc.slot+1u)%pc.n?-(age+1):0);\n'),
-            (889, 891, b'        float repair = 0.0;\n'),
-            (900, 915, b''),
-            (916, 922, b'        float history_lead=0; // fresh store deferred; same RGB, lead metadata only\n'),
-            (930, 931, b''),
-            (937, 938, b'        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);\n'),
+            (580, 618, b''),
+            (628, 636, b'            const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);\n'),
+            (646, 651, b'        if ((pc.flags & 2u) != 0u) {\n'),
+            (691, 693, b''),
+            (718, 785, b''),
+            (860, 865, b''),
+            (876, 886, b'        if((pc.flags&2u)!=0u && !raw_inside)age=0;\n'),
+            (890, 895, b'            st_meta(i,ip,v,i==pc.slot?stay:i==(pc.slot+1u)%pc.n?-(age+1):0);\n'),
+            (915, 917, b'        float repair = 0.0;\n'),
+            (926, 946, b''),
+            (947, 953, b'        float history_lead=0; // fresh store deferred; same RGB, lead metadata only\n'),
+            (961, 962, b''),
+            (968, 969, b'        if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);\n'),
+            (972, 973, b''),
         )),
     'third_party/mochizuki/windows/src/core/nr_renodx.cpp': (
         '1bc06fe58cd27b1e33898b0048a5de2188dd6541', 'd1423284a34ef45f5ffc8ab7a6997b97e8d7a0e4', (
