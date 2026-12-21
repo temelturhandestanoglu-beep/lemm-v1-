@@ -1,4 +1,4 @@
-name: Lemmylevni 2.1 - source checks and release build
+name: Lemmylevni 2.1.17 - Pass selector and full installer tests
 on:
   push:
     branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon']

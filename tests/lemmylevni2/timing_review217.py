@@ -151,25 +151,41 @@ for file, (before, after, edits) in FINAL_217.items():
 
 # Host-only opt-in. Reconstruct its exact input first, including the original 2.1.17 backend blob.
 REVIEW_EXTRAPOLATION = {
-    'OptiScaler/menu/i18n/keys.inl': ('1b3279dad6dbb3406980a6478aedc0c13ac3f4c8', '0cffbd22cc6b456628d68124a36cdff3bb02d221', (
-        (621, 622, b''),
-    )),
-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('533b87655f62f3fa9277d789d6d0e0ae448f200a', '8a555a071935c2d81fa5b465f1dc135719ff956e', (
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('533b87655f62f3fa9277d789d6d0e0ae448f200a', '0739abfca65682e93c97771422db7ed25af54af0', (
+        (205, 206, b'        ImGui::TextWrapped("Disable Frame Reuse or use a forward mode. Split requires one real pass or Fast 2 Pass.");\n'),
+        (392, 393, b'        ImGui::TextWrapped("Fast 2 Pass suspends Frame Reuse. Its settings are retained.");\n'),
         (403, 409, b'        ImGui::TextDisabled("Last NR path: real passes");\n'),
-        (490, 492, b'                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;\n'),
-        (517, 522, b'        HelpMarker(help);                                                                                              \\\n'),
-        (858, 860, b''),
-        (861, 862, b''),
+        (446, 446, b'        { "MochizukiRenoPassesMode", "Real passes\\0Fast 2 Pass\\0" },\n'),
+        (473, 491, b''),
+        (495, 497, b''),
+        (500, 502, b''),
+        (508, 508, b'            if (key == "MochizukiRenoPassesMode")\n                return true;\n'),
+        (535, 540, b'        HelpMarker(help);                                                                                              \\\n'),
+        (862, 863, b'    int mode = int(std::min(config->MochizukiRenoPassesMode.value_or_default(), 1u));\n    if (ImGui::Combo("Passes mode", &mode, "Real passes\\0Fast 2 Pass\\0"))\n        config->MochizukiRenoPassesMode = uint32_t(mode);\n    HelpMarker("Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.");\n'),
     )),
     'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('31e47fa8ca297fff50f9eb4d07f3e0829510cd66', '61f9f188ad7c46841f24d75a2498027c6c7f5b68', (
         (148, 149, b''),
         (150, 151, b''),
         (162, 169, b''),
     )),
-    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('ac4312d07b39ec628a9962b732b9108c0ec209d4', '2d0ce9d9e2d893dc8e99befc597cd64715e53425', (
-        (167, 172, b''),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('ac4312d07b39ec628a9962b732b9108c0ec209d4', 'a0492cb1467ab64a028dbf1b63246d13c1575c17', (
+        (166, 172, b'      "Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.")\n'),
     )),
-    'OptiScaler/menu/i18n/tr_runtime.inl': ('d5cda20984dcce71204266b835c40c61d603bed8', '154c8ec70e4d47dd41a627bfe0c01f202f03365f', (
+    'OptiScaler/menu/i18n/keys.inl': ('1b3279dad6dbb3406980a6478aedc0c13ac3f4c8', '5c8a69e917515e00767f2b340bc73b6656290a81', (
+        (210, 211, b''),
+        (408, 409, b'"Disable Frame Reuse or use a forward mode. Split requires one real pass or Fast 2 Pass.",\n'),
+        (620, 621, b'"Fast 2 Pass",\n"Fast 2 Pass suspends Frame Reuse. Its settings are retained.",\n'),
+        (1230, 1231, b'"Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.",\n'),
+        (1353, 1354, b''),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('1386fa3b8cdcf9e033f0f5e9775364fd17af6504', 'cf9364ce82e09f8e015090f11cf4d0aa820dd3d3', (
+        (209, 210, b''),
+        (407, 408, b'{ "Disable Frame Reuse or use a forward mode. Split requires one real pass or Fast 2 Pass.", "Kare yeniden kullan\xc4\xb1m\xc4\xb1n\xc4\xb1 kapat\xc4\xb1n veya ileri y\xc3\xb6nl\xc3\xbc bir mod se\xc3\xa7in. B\xc3\xb6l\xc3\xbcnm\xc3\xbc\xc5\x9f mod tek ger\xc3\xa7ek ge\xc3\xa7i\xc5\x9f ya da H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f gerektirir." },\n'),
+        (619, 619, b'{ "Fast 2 Pass", "H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f" },\n{ "Fast 2 Pass suspends Frame Reuse. Its settings are retained.", "H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f s\xc4\xb1ras\xc4\xb1nda kare yeniden kullan\xc4\xb1m\xc4\xb1 durur. Ayarlar\xc4\xb1 korunur." },\n'),
+        (1228, 1229, b'{ "Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.", "Ger\xc3\xa7ek ge\xc3\xa7i\xc5\x9flerde model her sonucu s\xc4\xb1rayla i\xc5\x9fler. H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f iki a\xc5\x9famay\xc4\xb1 d\xc3\xb6n\xc3\xbc\xc5\x9f\xc3\xbcml\xc3\xbc \xc3\xa7al\xc4\xb1\xc5\x9ft\xc4\xb1r\xc4\xb1r ve ge\xc3\xa7mi\xc5\x9f s\xc4\xb1f\xc4\xb1rland\xc4\xb1\xc4\x9f\xc4\xb1nda ikisini de yeniler." },\n'),
+        (1351, 1352, b''),
+    )),
+    'OptiScaler/menu/i18n/tr_runtime.inl': ('d5cda20984dcce71204266b835c40c61d603bed8', '14a03887ff896f9c2fec41646855f2e06b10c913', (
         (38, 39, b''),
         (168, 169, b''),
     )),

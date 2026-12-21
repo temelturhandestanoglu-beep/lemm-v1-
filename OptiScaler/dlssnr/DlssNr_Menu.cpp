@@ -203,7 +203,7 @@ static void ContinuitySettingNotice(Config* config, bool nativeBefore)
     if (!nativeBefore)
         ImGui::TextWrapped("Continuity needs native DX12 before upscaling.");
     else if (!DlssNr::Continuity::ReuseAllowed(*config))
-        ImGui::TextWrapped("Disable Frame Reuse or use a forward mode. Split requires one real pass or Fast 2 Pass.");
+        ImGui::TextWrapped("Disable Frame Reuse or use a forward mode. Split requires one real pass or either fast mode.");
     else if (config->MochizukiDynamicResolution.value_or_default() != "auto")
         ImGui::TextWrapped("Continuity needs Auto dynamic resolution.");
     else if (!config->MochizukiTemporal.value_or_default())
@@ -390,7 +390,7 @@ static void PersonProtectionControls(Config* config, UINT passes)
 static void PassStatus217(Config* config)
 {
     if (config->MochizukiRenoPassesMode.value_or_default() && config->MochizukiFrameReuse.value_or_default())
-        ImGui::TextWrapped("Fast 2 Pass suspends Frame Reuse. Its settings are retained.");
+        ImGui::TextWrapped("Both fast modes pause Frame Reuse and keep its settings.");
     MochizukiNrInfo info {};
     if (!DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) ||
         info.struct_size < offsetof(MochizukiNrInfo, pass_path) + sizeof info.pass_path || info.failed || info.building)
@@ -444,7 +444,6 @@ static bool RenoChoice(std::string_view key, const char* label, int* v, int lo, 
         { "MochizukiRenoSourceEncoding", "From the format\0SDR\0Linear\0PQ\0" },
         { "MochizukiRenoFeedMode", "Auto\0Content meter\0Game exposure\0" },
         { "MochizukiRenoNormGovernor", "Off\0Slew\0Stable\0" },
-        { "MochizukiRenoPassesMode", "Real passes\0Fast 2 Pass\0" },
     };
     for (const auto& [name, items] : combos)
         if (key == name)
@@ -472,24 +471,43 @@ static void FastStrengthSlider(const char* label, CustomOptional<float>& option,
         option = bounded(value);
 }
 
+// The picker has three choices. The 2.1.17 runtime still receives only Real or Fast.
+static int PassMode217(Config* config)
+{
+    const bool fast = config->MochizukiRenoPassesMode.value_or_default() != 0;
+    const bool extrapolate = config->MochizukiRenoFastUseExtrapolation.value_or_default();
+    int mode = fast ? (extrapolate ? 2 : 1) : 0;
+    if (ImGui::Combo("Passes mode", &mode, "Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0"))
+    {
+        if (extrapolate != (mode == 2))
+            config->MochizukiRenoFastUseExtrapolation = (mode == 2);
+        if (fast != (mode != 0))
+            config->MochizukiRenoPassesMode = mode == 0 ? 0u : 1u;
+    }
+    HelpMarker("Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a "
+               "single pass.");
+    return mode;
+}
+
 // The settings of one MochizukiRenoKeys.inc group, or the key `only` alone; `skip` leaves one key out.
 static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only = {}, std::string_view skip = {})
 {
     const bool unlock = config->MochizukiRenoUnlockPasses.value_or_default();
+    if (wanted == 2 && only.empty() && skip != "MochizukiRenoPassesMode")
+        PassMode217(config);
     // One control per setting. Frame Reuse has its own named, mode-aware controls in Model.
     const auto shown = [&](std::string_view key, int group)
     {
+        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")
+            return false; // Both settings belong to the single pass-mode picker.
         if (!only.empty())
             return key == only;
         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))
             return false;
         if (group == 2)
         {
-            if (key == "MochizukiRenoPassesMode")
-                return true;
             if (key.starts_with("MochizukiRenoFast"))
-                return (key == "MochizukiRenoFastStrength" || key == "MochizukiRenoFastUseExtrapolation") &&
-                       config->MochizukiRenoPassesMode.value_or_default() != 0;
+                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;
             if (config->MochizukiRenoPassesMode.value_or_default() != 0)
                 return false;
         }
@@ -842,10 +860,7 @@ static void MotionEngineControls(Config* config, bool advanced)
 // Preserve both the real pass count and all older Fast preferences on disk.
 static void BasicPasses(Config* config)
 {
-    int mode = int(std::min(config->MochizukiRenoPassesMode.value_or_default(), 1u));
-    if (ImGui::Combo("Passes mode", &mode, "Real passes\0Fast 2 Pass\0"))
-        config->MochizukiRenoPassesMode = uint32_t(mode);
-    HelpMarker("Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.");
+    const int mode = PassMode217(config);
     if (mode == 0)
     {
         const int top = config->MochizukiRenoUnlockPasses.value_or_default() ? 30 : 4;
@@ -856,10 +871,7 @@ static void BasicPasses(Config* config)
                    "\nin Legacy each one costs another run of the network.");
     }
     else
-    {
-        MochizukiRenoGroup(config, 2, "MochizukiRenoFastUseExtrapolation");
         MochizukiRenoGroup(config, 2, "MochizukiRenoFastStrength");
-    }
 }
 
 void RenderBasicMenu(Config* config)

@@ -27,7 +27,8 @@ def get_dll(ci):
         dll = build.read(HOST)
     offset = int.from_bytes(dll[60:64], 'little')
     require(dll[:2] == b'MZ' and dll[offset:offset+6] == b'PE\0\0\x64\x86', 'Invalid x64 host')
-    for marker in (KEY, b'Fast extrapolation', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin'):
+    options = b'Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0'
+    for marker in (KEY, options, b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin'):
         require(marker in dll, f'Missing menu or runtime reference {marker!r}')
     return dll
 

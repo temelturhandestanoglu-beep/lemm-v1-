@@ -56,8 +56,9 @@ namespace Backend { struct MochizukiBackend {
  static bool MochizukiInfo(MochizukiNrInfo& out) { out=live; return live.struct_size != 0; }
 }; enum class Kind { Off, Mochizuki }; Kind ActiveKindFromConfig() { return Kind::Mochizuki; } }
 namespace AmdBridge{std::string StandDownNote(){return "";}}
-bool toggle=false,edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
-bool switchMethod=false; int methodDraws=0;
+bool edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
+int requestedMode=-1, shownMode=-1, modeDraws=0, legacyBoxes=0;
+bool modeLabels=true;
 int controls = 0;
 int strengthDraws = 0;
 float strengthShown = 0.f;
@@ -72,13 +73,28 @@ void TreePop(){} void PushID(const char*){} void PopID(){} void Spacing(){} void
 template<class... A>void TextColored(A...){}
 template<class... A>void TextWrapped(A...){}
 template<class... A>void TextDisabled(A...){}
-template<class... A>bool Combo(const char* n,int* v,A...){
- ++controls; if(!strcmp(n,"Motion engine")) motion++;
- if(toggle && !strcmp(n,"Passes mode")){*v=1-*v;return true;}return false;}
-bool Checkbox(const char*n,bool*v){++controls;if(!strcmp(n,"Fast extrapolation")) {
-    ++methodDraws;
-    if(switchMethod) {*v=!*v;return true;}
-}if(!strncmp(n,"F5 ",3)||!strncmp(n,"Restore",7))details++;if(lock&&!strcmp(n,"Unlock passes")){*v=false;return true;}return false;}
+template<class T> bool Combo(const char* n,int*,T,int) {
+    ++controls;
+    if (!strcmp(n,"Motion engine")) ++motion;
+    return false;
+}
+template<class T> bool Combo(const char* n,int* v,const T& items) {
+    ++controls;
+    if (strcmp(n,"Passes mode")) return false;
+    ++modeDraws;
+    shownMode=*v;
+    // The final implicit NUL must follow the explicit terminator of item three.
+    constexpr char choices[]="Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0";
+    if constexpr (sizeof(items)==sizeof(choices))
+        modeLabels=modeLabels && !memcmp(items,choices,sizeof(choices));
+    else
+        modeLabels=false;
+    if (requestedMode<0 || requestedMode==*v) return false;
+    *v=requestedMode;
+    return true;
+}
+bool Checkbox(const char*n,bool*v){++controls;if(!strcmp(n,"Fast extrapolation")) ++legacyBoxes;
+if(!strncmp(n,"F5 ",3)||!strncmp(n,"Restore",7))details++;if(lock&&!strcmp(n,"Unlock passes")){*v=false;return true;}return false;}
 ImGuiID GetID(const char*){return 4;}
 bool SliderInt(const char*,int*v,int lo,int hi){++controls;if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
 bool IsItemActive(){return false;} bool IsItemDeactivatedAfterEdit(){return edited;}
@@ -155,10 +171,14 @@ int run()
         Config cfg;
         cfg.MochizukiRenoPassesMode.v = 1;
         cfg.MochizukiRenoFastMethod.v = method;
-        controls = strengthDraws = methodDraws = 0;
+        controls = strengthDraws = modeDraws = legacyBoxes = 0;
         MochizukiRenoGroup(&cfg, 2);
-        if (controls != 3 || methodDraws != 1 || cfg.MochizukiRenoFastUseExtrapolation.writes || strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes) {
-            std::cerr << method << " fast controls " << controls << "\n"; return 4;
+        if (controls != 2 || modeDraws != 1 || legacyBoxes || !modeLabels || shownMode != 1 ||
+            cfg.MochizukiRenoPassesMode.writes || cfg.MochizukiRenoFastUseExtrapolation.writes ||
+            strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes) {
+            std::cerr << "FAIL expected one three-item selector and one slider, method=" << method
+                      << " controls=" << controls << " modeDraws=" << modeDraws << " labels=" << modeLabels
+                      << " legacyBoxes=" << legacyBoxes << "\n"; return 4;
         }
     }
     for (int p = 3; p <= 5; ++p) {
@@ -205,7 +225,7 @@ int run()
     edit=false;
     if(enc.MochizukiFrameReuseMode.writes || enc.MochizukiFrameReuseFrames.writes) return 7;
     expand = false;
-    std::cout << "PASS Fast with optional extrapolation, 3 inherited and independent pass panels, no duplicate Frame Reuse\n";
+    std::cout << "PASS separate Real, Shared Fast and Extrapolation choices, 3 inherited and independent pass panels, no duplicate Frame Reuse\n";
     Config x;
     x.MochizukiRenoPasses.v = 9;
     RenderBasicMenu(&x);
@@ -225,31 +245,59 @@ int run()
 
     Config q;
     q.MochizukiRenoFastMethod.v = 4;
-    toggle = true;
+    requestedMode = 1;
     RenderBasicMenu(&q);
-    toggle = false;
+    requestedMode = -1;
     check(q.MochizukiRenoPassesMode.v == 1 && q.MochizukiRenoFastMethod.v == 4, "switch to Fast preserves Interleaved");
 
-    // Never activate a historic Fast method on load or merely by opening a menu.
-    for (bool advanced : {false,true}) {
+    // Each menu must preserve a loaded profile and the other menu must immediately reflect a selection.
+    for (bool advanced : {false,true})
+    for (int from : {0,1,2})
+    for (int to : {0,1,2}) {
         Config c;
-        auto show=[&]() { if(advanced) MochizukiRenoGroup(&c,2); else BasicPasses(&c); };
-        auto &opt=c.MochizukiRenoFastUseExtrapolation;
-        methodDraws=0;
-        show();
-        check(!methodDraws && !opt.v && !opt.writes,"no extrapolation checkbox in Real");
-        c.MochizukiRenoPassesMode.v=1;
-        c.MochizukiRenoFastMethod.v=0;
+        auto& fast=c.MochizukiRenoPassesMode;
+        auto& extrap=c.MochizukiRenoFastUseExtrapolation;
+        fast.v=from!=0;
+        extrap.v=from==2;
+        c.MochizukiRenoFastMethod.v=from==2 ? 4u : 0u;
         c.MochizukiRenoFastStrength.v=2.45f;
-        show();
-        check(methodDraws==1 && !opt.v && !opt.writes,"opt in only");
-        switchMethod=true;
-        show();
-        check(opt.v && opt.writes==1 && strengthShown==2.45f,"choose extrapolation");
-        show();
-        check(!opt.v && opt.writes==2 && strengthShown==2.45f,"restore Fast pair");
-        check(!c.MochizukiRenoFastStrength.writes && !c.MochizukiRenoFastMethod.writes,"preserve old data");
-        switchMethod=false;
+        c.MochizukiRenoPasses.v=3;
+        c.MochizukiRenoFastExtrapolationPasses.v=6.f;
+        c.MochizukiFrameReuse.v=true;
+        auto show=[&](bool detailed,int before,int request) {
+            modeDraws=legacyBoxes=strengthDraws=controls=0;
+            shownMode=-1;
+            requestedMode=request;
+            if (detailed) MochizukiRenoGroup(&c,2); else BasicPasses(&c);
+            requestedMode=-1;
+            check(modeLabels && modeDraws==1 && !legacyBoxes && shownMode==before,"one selector, current mode and exact choices");
+            const int visible=request<0 ? before : request;
+            check(strengthDraws==(visible!=0) && (!visible || (controls==2 && strengthShown==2.45f)),
+                  "both Fast methods share one strength slider");
+        };
+        show(advanced,from,-1);
+        check(!fast.writes && !extrap.writes,"unchanged profile on first view");
+        show(advanced,from,to);
+        check(fast.v==unsigned(to!=0) && extrap.v==(to==2),"store method without exporting mode 2");
+        check(fast.writes==int((from==0)!=(to==0)) && extrap.writes==int((from==2)!=(to==2)),
+              "only persist modified settings");
+        const int fw=fast.writes, ew=extrap.writes;
+        show(!advanced,to,-1);
+        check(fast.writes==fw && extrap.writes==ew,"switching menus is read-only");
+        show(!advanced,to,from);
+        check(fast.v==unsigned(from!=0) && extrap.v==(from==2),"opposite menu restores original mode");
+        check(c.MochizukiRenoFastMethod.v==(from==2 ? 4u : 0u) &&
+              c.MochizukiRenoFastStrength.v==2.45f && c.MochizukiRenoPasses.v==3 &&
+              c.MochizukiRenoFastExtrapolationPasses.v==6.f && c.MochizukiFrameReuse.v,"preserve saved values");
+        int unrelated=0;
+#define MZR_F(name, def, lo, hi, group, label, member, help) unrelated+=c.name.writes;
+#define MZR_U MZR_F
+#define MZR_B MZR_F
+#include "backend/MochizukiRenoKeys.inc"
+#undef MZR_B
+#undef MZR_U
+#undef MZR_F
+        check(unrelated==fast.writes+extrap.writes,"no assignments to unrelated NR settings");
     }
     // Both menus share the Fast strength without editing any legacy values.
     for (int mode = -1; mode < 5; ++mode)
@@ -274,9 +322,11 @@ int run()
         for (int i = 0; i < 6; i++)
             check(w[i] == (mode < 0 && i == 0), "write only selected mode parameter");
     }
-    for (bool advanced : {false, true}) {
+    for (bool advanced : {false, true})
+    for (bool useExtrapolation : {false, true}) {
         Config c;
         c.MochizukiRenoPassesMode.v = 1;
+        c.MochizukiRenoFastUseExtrapolation.v = useExtrapolation;
         auto& strength = c.MochizukiRenoFastStrength;
         auto show = [&]() { if (advanced) MochizukiRenoGroup(&c, 2); else BasicPasses(&c); };
         for (auto [raw, expected] : {std::pair{NAN, 2.f}, {INFINITY, 2.f}, {-INFINITY, 2.f},
@@ -291,11 +341,13 @@ int run()
             edit = false;
             check(strength.v == expected && strength.writes == before + 1, "bounded, finite strength after typing");
         }
-        toggle = true;
+        requestedMode = 0;
         show();
+        requestedMode = useExtrapolation ? 2 : 1;
         show();
-        toggle = false;
-        check(c.MochizukiRenoPassesMode.v == 1 && strength.v == 2.35f, "preserve strength across mode switch");
+        requestedMode = -1;
+        check(c.MochizukiRenoPassesMode.v == 1 && c.MochizukiRenoFastUseExtrapolation.v == useExtrapolation &&
+              strength.v == 2.35f, "preserve strength across mode switch");
     }
     Config r;
     r.MochizukiRenoUnlockPasses.v = true;
