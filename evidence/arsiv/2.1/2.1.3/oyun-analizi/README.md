@@ -6,7 +6,7 @@ Aynı sürüm adıyla farklı çekirdekler kullanıldı. Aşağıdaki iki rapor 
 
 ## Yayımlanan sürüm · World at War
 
-[Lemmylevni-2.1.3-World-at-War.html](./Lemmylevni-2.1.3-World-at-War.html) dosyasını GitHub’dan indirip tarayıcıda açın. Etkileşimli grafik, ilk sunumdan itibaren geçen süreyi ve 259 aralığın kaynak kare hızını gösterir.
+[Lemmylevni-2.1.3-World-at-War.html](Lemmylevni-2.1.3-World-at-War.html) dosyasını GitHub’dan indirip tarayıcıda açın. Etkileşimli grafik, ilk sunumdan itibaren geçen süreyi ve 259 aralığın kaynak kare hızını gösterir.
 
 [Kaynak `23139d5`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/23139d5cd82a33fbc9558650b26aa9345585d342) · 32 bit DX9 · Mochizuki NR · XeFG 2× ve 3×
 
@@ -16,7 +16,7 @@ Aynı sürüm adıyla farklı çekirdekler kullanıldı. Aşağıdaki iki rapor 
 
 ## Test çekirdekleri · Üç oyun
 
-[Lemmylevni-2.1.3-Uc-Oyun-ve-Dogrulama-Raporu.md](./Lemmylevni-2.1.3-Uc-Oyun-ve-Dogrulama-Raporu.md) ilk oyun oturumlarını, kare eşleştirme deneyini ve sonraki test paketinin kontrollerini ayrı bölümlerde sunuyor.
+[Lemmylevni-2.1.3-Uc-Oyun-ve-Dogrulama-Raporu.md](Lemmylevni-2.1.3-Uc-Oyun-ve-Dogrulama-Raporu.md) ilk oyun oturumlarını, kare eşleştirme deneyini ve sonraki test paketinin kontrollerini ayrı bölümlerde sunuyor.
 
 | Oyun | Gözlem | Ölçüm sınırı |
 |---|---|---|

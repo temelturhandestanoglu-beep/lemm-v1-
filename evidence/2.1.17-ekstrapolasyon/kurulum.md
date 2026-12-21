@@ -20,4 +20,4 @@ Oyunu kapatıp ayarlarınızı oyun klasörü dışına yedekleyin. Kurulu 2.2 p
 
 Windows PowerShell 5.1 denemesinde x86 ve x64 oyun klasörlerine önce 2.2 ve AMD MFG kuruldu. Oyun, kayıt ve ayar dosyaları yedeklendi. Eski kurucu ile kaldırma sonrasında AMD MFG dosyalarının kalmadığı, yeni kurulumda iki modelin, çekirdeğin ve üç geçiş gölgelendiricisinin paketle eşleştiği doğrulandı. Deneme oyun dosyası, kayıt dosyası ve yedekleri korundu. Test klasöründe gerçek oyun başlatılmadı.
 
-2.2 yayın kaydı 491696824 kaldırıldı. Kaynakları ve etiketleri [arşivde](../2.2-renk/README.md) korunuyor. İlk 2.1.17 yayını 490139068, özgün dosyası ve etiketiyle [ayrı arşiv kaydı](../2.1.17/README.md) olarak tutuldu.
+2.2 yayın kaydı 491696824 kaldırıldı. Kaynakları ve etiketleri [arşivde](../arsiv/2.2/06-renk-ve-hareket/README.md) korunuyor. İlk 2.1.17 yayını 490139068, özgün dosyası ve etiketiyle [ayrı arşiv kaydı](../2.1.17/README.md) olarak tutuldu.

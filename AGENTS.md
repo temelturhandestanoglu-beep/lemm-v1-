@@ -43,12 +43,16 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. 20 Aralık 2026 · Lemmylevni 2.2
+## 4b. Güncel temel · 22 Aralık 2026
 
-Geliştirme dalı `work/lemmylevni-2.2`. Sabit kaynak `kaynak/2.2` ve etiket `lemmylevni-2.2` aynı 8c747e7a8a5c932aa93c804cdf5f04defe63a5f1 kaydında. [Testler, sürüm kimlikleri ve devam notları](evidence/2.2/README.md) bu sürümü kapsıyor. 2.2 içinde AMD MFG derlemesi ayrı sınanır. Yükseltme karşılaştırmasının temeli 2.1.17’dir.
+- [2.1.17 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon) için sabit dal `kaynak/2.1.17-ekstrapolasyon`, etiket `lemmylevni-2.1.17-ekstrapolasyon`. İkisi de [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57) kaydını gösterir.
+- Geliştirme dalı `work/lemmylevni-2.1.17-ekstrapolasyon`. Üründe Gerçek geçişler, Ortak Hızlı 2 Geçiş ve Ekstrapolasyon bulunur.
+- [Testler](evidence/2.1.17-ekstrapolasyon/README.md) · [Kurulum](evidence/2.1.17-ekstrapolasyon/kurulum.md) · [Dal envanteri](DAL-ENVANTERI.md) · [Geçmiş çalışmalar](evidence/arsiv/README.md)
+- [Derleme akışı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/470134b9f015f512f67a7b077c7961140f268a57/.github/workflows/lemmylevni-2.yml) karşılaştırma için ilk 2.1.17 ve 2.1.16 kurulumlarını kullanır. `ana` üzerindeki yayın akışı ilk 2.1.17 ZIP’ini temel alır.
+- 2.2 serisi yayından kaldırıldı. [İlk 2.2 deneyi](evidence/arsiv/2.2/01-ilk-surum/README.md) ile diğer 2.2 kayıtları arşivdedir.
 
 ### 17 Aralık 2026’daki işleyiş ve geçmiş denetimler
-- **Etkin dal** `work/lemmylevni-mochizuki-only`. 2.1.15’in sabit kaynağı `kaynak/2.1.15`, commit `263491d175b034449427062ef6c476620940c03a`.
+- **O tarihteki geliştirme dalı** `work/lemmylevni-mochizuki-only` (kaldırıldı). 2.1.15’in sabit kaynağı `kaynak/2.1.15`, commit `263491d175b034449427062ef6c476620940c03a`.
 - **Ana hat:** `.github/workflows/lemmylevni-2.yml`, `work/lemmylevni-mochizuki-only` ve `work/lemmylevni-2.1` dal adlarını tanır. Eski dalın kendi CI tanımı tarihsel bir kayıttır. İşleri:
   1. `testler`: birim ve kaynak testleri (`tests/lemmylevni2/run.py`), OpenNR 0.7.2 kare üretimi kilidi (`fg-korunan.txt`, `smooth_lock.py`)
   2. `open-runtimes` OpenFG ve OpenSR derler. Etkin dalda Mochizuki çalışma zamanı `build` içinde derlenir. Ayrı `mochizuki-kaynak` işi bu dalda çalışmaz.

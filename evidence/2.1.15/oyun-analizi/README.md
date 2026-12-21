@@ -10,7 +10,7 @@ Depo sahibinin normal oynayışından gelen günlükler. Kontrollü bir A/B test
 | Cronos: The New Dawn | 20:59–21:09, ~9 dk 50 sn, 21.668 NR karesi | DX12, NR süper çözünürlükten önce 1708×960, FSR 4.1.2. XeFG 4×, 21:01'de 3×'e indirildi. |
 | Call of Duty 2 | 21:36–21:43, ~6 dk 55 sn, 29.400 kaynak kare | DX9 köprüsü, XeFG 2×, dikey eşitleme kapalı (interval 0). NR: CC_SILVER (quality), 2560×1440, 1 geçiş. NR sürekliliği kapalı. Koruma World at War ile aynı. |
 
-Karşılaştırma için aynı köprü günlüğünde iki eski World at War ve üç eski Call of Duty 2 oturumu var. World at War'da: 2.1.10 (16 Aralık, [2.1.10 raporu](../../2.1.10/oyun-analizi/README.md)) ve sürücü 26.11.2 ile daha eski bir oturum. Kurulum kayıtlarına göre iki oyun da 2.1.10'dan doğrudan 2.1.15'e yükseltildi; 2.1.11–2.1.14 bu oyunlarda çalışmadı. Black Ops II günlüğü yok.
+Karşılaştırma için aynı köprü günlüğünde iki eski World at War ve üç eski Call of Duty 2 oturumu var. World at War'da: 2.1.10 (16 Aralık, [2.1.10 raporu](../../arsiv/2.1/2.1.10/oyun-analizi/README.md)) ve sürücü 26.11.2 ile daha eski bir oturum. Kurulum kayıtlarına göre iki oyun da 2.1.10'dan doğrudan 2.1.15'e yükseltildi; 2.1.11–2.1.14 bu oyunlarda çalışmadı. Black Ops II günlüğü yok.
 
 ## Call of Duty: World at War
 

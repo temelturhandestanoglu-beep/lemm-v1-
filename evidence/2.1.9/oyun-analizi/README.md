@@ -2,7 +2,7 @@
 
 **Radeon RX 9070 XT · Sürücü 26.11.2 · 2560 × 1440** · [Kaynak `9c35e67`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.9)
 
-[Etkileşimli HTML raporunu indir](https://raw.githubusercontent.com/temelturhandestanoglu-beep/lemm-v1-/ana/evidence/2.1.9/oyun-analizi/Lemmylevni-2.1.9-Oyun-Analizi.html). Grafikleri ve 83 renk örneğini incelemek için dosyayı kaydedip tarayıcıda açın.
+[Etkileşimli HTML raporunu indir](https://github.com/temelturhandestanoglu-beep/lemm-v1-/raw/refs/heads/ana/evidence/2.1.9/oyun-analizi/Lemmylevni-2.1.9-Oyun-Analizi.html). Grafikleri ve 83 renk örneğini incelemek için dosyayı kaydedip tarayıcıda açın.
 
 Mochizuki dört oyunda da görüntü işledi. Kısa süreli NR kayıpları en açık biçimde Black Flag’teki ayar geçişlerinde görüldü. Cronos’ta bellek bütçesi yetersiz kalınca mevcut model çalışmayı sürdürdü.
 
@@ -234,7 +234,7 @@ dE, OKLab uzayındaki renk ve açıklık uzaklığıdır. Parlaklık ve kenar de
 
 ### Örnekleri tek tek incele
 
-Ayrı örnekler, filtreler ve ölçüm değerleri [etkileşimli raporda](./Lemmylevni-2.1.9-Oyun-Analizi.html) incelenebilir.
+Ayrı örnekler, filtreler ve ölçüm değerleri [etkileşimli raporda](Lemmylevni-2.1.9-Oyun-Analizi.html) incelenebilir.
 
 Ortak ayarlar siyah seviyesi koruması, parlak bölge ve renk koruması, hale azaltma, zamansal filtre ve dither. Bu bileşimde CoD2’de 52/52 ve Black Flag’te 18/19 örnek yaklaştı. Beş ayar birlikte çalıştığından tek tek katkıları bu kayıtlardan ayrılamıyor.
 
@@ -307,7 +307,7 @@ Bu inceleme fiziksel ekran kartından alınan oyun kayıtlarını yorumlar. Yeni
 
 ## Ek · Bu kayıtların 2.1.10 geliştirmesinde yeniden incelenmesi
 
-[İncelenen değişiklik](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/88dfa0950affd25f39f5639cdb99442b425e4f38) · [Test kaydı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49665513225) · [2.1.10 ile sonraki gerçek oyun kayıtları](../../2.1.10/oyun-analizi/README.md)
+[İncelenen değişiklik](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/88dfa0950affd25f39f5639cdb99442b425e4f38) · [Test kaydı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49665513225) · [2.1.10 ile sonraki gerçek oyun kayıtları](../../arsiv/2.1/2.1.10/oyun-analizi/README.md)
 
 **EXODUS Demo** · 2.1.9 oturumunda FSR bağlamını hazırlayan iki kayıt arasındaki süre 35,370 ms idi. Giriş 1707 × 961’den 1707 × 727’ye değişti. Geçiş kararının nedenini mevcut günlükten belirlemek mümkün olmadı. Bu boyutlarla ve hazırlık süresiyle yapılan denetimde 96 başlangıç çağrısını 90 geçiş sonrası çağrı izledi. Taban hız, GPU süresi ve donanım yanıtları yapay olarak verildi.
 

@@ -2,7 +2,7 @@
 
 > Arşiv kaydı. Bu kurulum yayından kaldırıldı. [Güncel 2.1.17 paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon)
 
-21 Aralık 2026 · [Kaynak dc3148b](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/dc3148bfe20efb498e0c5aecc302fe87ecb717eb) · [Windows ve Linux doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [Karşılaştırılan 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-ana/README.md)
+21 Aralık 2026 · [Kaynak dc3148b](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/dc3148bfe20efb498e0c5aecc302fe87ecb717eb) · [Windows ve Linux doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [Karşılaştırılan 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/arsiv/2.2/04-iz-karsilastirmasi/README.md)
 
 ## Sonuç
 
@@ -27,7 +27,7 @@
 2. Aynı sahnede ve aynı kamera hareketinde Hızlı 2 Geçiş’i önce 2,00 sonra 3,00 güçle karşılaştırın. Referans olarak karşılık gelen Gerçek geçişleri kullanın.
 3. Hareketli karakterin arkasından açılan duvarı, kamera durduğu ilk anı ve nesnenin kendi üzerindeki ince dokuyu ayrı ayrı gözlemleyin.
 
-Kurucu başarısız güncellemeyi otomatik geri almayı dener. **3 · Kaldır** modu kaldırır. Önceki sürüme otomatik geçiş yapmaz. [Önceki paket ve kurulum bilgileri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-ana/README.md) korunuyor.
+Kurucu başarısız güncellemeyi otomatik geri almayı dener. **3 · Kaldır** modu kaldırır. Önceki sürüme otomatik geçiş yapmaz. [Önceki paket ve kurulum bilgileri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/arsiv/2.2/04-iz-karsilastirmasi/README.md) korunuyor.
 
 ## İz neden yalnızca Hızlı modda görülebiliyor?
 

@@ -22,7 +22,16 @@ Yeni paket Latest olarak doğrulandı. 2.2 yayını 491696824 kaldırıldı. 2.2
 
 ## 22 Aralık 2026 · Depo düzeni
 
-[Envanter](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50909639985) · 51 dal, 29 etiket ve 6 yayın. Aşağıdaki dal çiftleri aynı kaynak kaydını gösteriyor. Her sürümün sabit kaynağı ve etiketi kendi yerinde kalacak.
+[Envanter](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50909639985) · [Temizlik ve sonuç denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50910543789) · [Çalışma arşivi](evidence/arsiv/README.md)
+
+| Kayıt | Önce | Sonra |
+|---|---:|---:|
+| Dal | 51 | 42 |
+| Etiket | 29 | 29 |
+| Yayın | 6 | 6 |
+| Geçici derleme dosyası | 823 | 804 |
+
+Dokuz eski çalışma dalı, sabit kaynak dalı ve etiketi aynı Git kaydını gösterdiği için kaldırıldı. Yedi başarısız derlemenin 19 geçici dosyası silindi (2.131.869.880 bayt). Derleme günlükleri ve başarılı işlerin çıktıları korundu.
 
 <details>
 <summary>Dokuz çalışma dalının son kayıtları ve 19 geçici dosyanın listesi</summary>
@@ -100,7 +109,7 @@ Depo sahibinin onayıyla 2.1.10, 2.1.11, 2.1.12 ve 2.1.13 sürüm sayfaları ve 
 
 - 18 Aralık temizliğinden sonra 2.1.15, 2.1.14 ve 2.1.9 kaldı.
 - Korunanlar: `lemmylevni-2.1.10` ile `lemmylevni-2.1.13` arası etiketler, `kaynak/2.1.10` ile `kaynak/2.1.13` arası dallar ve `evidence/` altındaki raporlar.
-- Sürüm notları ve ZIP SHA-256 değerleri: [SURUM-NOTLARI-2.1.10-13.md](evidence/SURUM-NOTLARI-2.1.10-13.md).
+- Sürüm notları ve ZIP SHA-256 değerleri: [SURUM-NOTLARI-2.1.10-13.md](evidence/arsiv/2.1/SURUM-NOTLARI-2.1.10-13.md).
 - 2.1.10 ve 2.1.11'i ChatGPT sildi. 2.1.12 ve 2.1.13 [silme çalışması 50267748019](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50267748019) ile silindi: önce en son sürümün 2.1.15 olduğu, korunan üç sürüm, ZIP adları ve SHA-256 değerleri, etiket ile kaynak dalının aynı commit'te olduğu ve arşiv denetlendi. Etiketler ve kaynak dalları silmeden sonra yerinde. Tek seferlik iş akışı kaldırıldı.
 
 ## 17 Aralık 2026 · 2.1.14
@@ -129,7 +138,7 @@ Tek kurulum ZIP’inin SHA-256 değeri `431bddc69c6a01097beed870a3718eb405c0fad4
 
 Tek kurulum ZIP’inin SHA-256 değeri `e0b362ece26ad5b1fcb6e5fefb86c8174cb6341285f2b0e7ab5d2c6124483448`.
 
-[2.1.13 ölçüm raporu](evidence/2.1.13/README.md) · [Oyun raporları](evidence/README.md)
+[2.1.13 ölçüm raporu](evidence/arsiv/2.1/2.1.13/README.md) · [Oyun raporları](evidence/README.md)
 
 ## 17 Aralık 2026 · 2.1.12
 
@@ -143,7 +152,7 @@ Tek kurulum ZIP’inin SHA-256 değeri `e0b362ece26ad5b1fcb6e5fefb86c8174cb63412
 
 Tek kurulum ZIP’inin SHA-256 değeri `d5e764376bee6ec9c3b274302128d42b521448f39f73b352cac7d69c658f5242`.
 
-[2.1.12 ölçüm raporu](evidence/2.1.12/README.md) · [Oyun raporları](evidence/README.md)
+[2.1.12 ölçüm raporu](evidence/arsiv/2.1/2.1.12/README.md) · [Oyun raporları](evidence/README.md)
 
 ## 17 Aralık 2026 · 2.1.11
 
@@ -157,7 +166,7 @@ Tek kurulum ZIP’inin SHA-256 değeri `d5e764376bee6ec9c3b274302128d42b521448f3
 
 Tek kurulum ZIP’inin SHA-256 değeri `533547a2b967251f7005292162ab3c52fb5368608357e2a07c6b23758b468f34`.
 
-[2.1.11 ölçüm raporu](evidence/2.1.11/README.md) · [Oyun raporları](evidence/README.md)
+[2.1.11 ölçüm raporu](evidence/arsiv/2.1/2.1.11/README.md) · [Oyun raporları](evidence/README.md)
 
 ## 16 Aralık 2026 · 2.1.10
 
@@ -191,7 +200,7 @@ Releases sayfasında 2.1.9 ve tek tam kurulum paketi kaldı. 19 eski taslak ve 1
 
 ## 21 Aralık 2026 · 2.2 renk düzeltmesi · Arşiv
 
-Kurulum yayından kaldırıldı. [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-renk) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50859334837) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50870043203) · [Ölçümler](evidence/2.2-renk/README.md)
+Kurulum yayından kaldırıldı. [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-renk) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50859334837) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50870043203) · [Ölçümler](evidence/arsiv/2.2/06-renk-ve-hareket/README.md)
 
 `lemmylevni-2.2-renk` etiketi ve `kaynak/2.2-renk` dalı [8955f90e183734a31ba20ac9fcfd71c2594dd495](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8955f90e183734a31ba20ac9fcfd71c2594dd495) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2-renk`. Yayın 491696824, dosya 917416295, boyut 438.448.673 bayt.
 
@@ -202,13 +211,13 @@ Bu paket ilk yayımlandığında yeniden indirilip doğrulandı. Önceki iki yay
 
 ## 21 Aralık 2026 · 2.2.1 · Arşiv
 
-Kurulum yayından kaldırıldı. [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.1-ana) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [Testler](evidence/2.2.1-ana/README.md)
+Kurulum yayından kaldırıldı. [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.1-ana) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [Testler](evidence/arsiv/2.2/05-ortak-hizli/README.md)
 
 `lemmylevni-2.2.1-ana` ve `kaynak/2.2.1-ana` aynı [dc3148b](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/dc3148bfe20efb498e0c5aecc302fe87ecb717eb) kaydını koruyor. Paket 438.489.033 bayt. SHA-256 `cca67139f96201aad05e59bee3bb9429d2710d88994012016c689419e9faa67a`.
 
 ## 21 Aralık 2026 · Önceki 2.2 ana paketi · Arşiv
 
-Kurulum yayından kaldırıldı. [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-ana) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334795) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50711743636) · [Testler](evidence/2.2-ana/README.md)
+Kurulum yayından kaldırıldı. [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-ana) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334795) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50711743636) · [Testler](evidence/arsiv/2.2/04-iz-karsilastirmasi/README.md)
 
 `lemmylevni-2.2-ana` etiketi ve `kaynak/2.2-ana` dalı [0aecc09b881b8f6affc7eed37ff85fecc9399431](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/0aecc09b881b8f6affc7eed37ff85fecc9399431) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2-cronos`. Paket 438.451.712 bayt. SHA-256 `6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9`.
 
@@ -220,7 +229,7 @@ Eski kurulum yayından kaldırıldı. [Güncel 2.1.17 ana paketi](https://github
 
 `lemmylevni-2.2.2` etiketi ve `kaynak/2.2.2` dalı [cd78fe0f451144da61d0c6a0559ebc48819ad0e5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/cd78fe0f451144da61d0c6a0559ebc48819ad0e5) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2.2`.
 
-[Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50683992581) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50688632331) · [Son denetimler](evidence/2.2.2/README.md)
+[Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50683992581) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50688632331) · [Son denetimler](evidence/arsiv/2.2/03-cronos/README.md)
 
 Paket 438.426.460 bayt. SHA-256 `d7c4da1f0bf88a97823becec6091086261553f017cd62739ed16178c7f31d2b2`
 
@@ -230,7 +239,7 @@ Eski kurulum yayından kaldırıldı. [Güncel 2.1.17 ana paketi](https://github
 
 `lemmylevni-2.2.1` etiketi ve `kaynak/2.2.1` dalı [f17dd898831cc2cecc59f5cb239c76c3a0a3420b](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f17dd898831cc2cecc59f5cb239c76c3a0a3420b) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2.1`.
 
-[Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50663214217) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50668150632) · [Son denetimler](evidence/2.2.1/README.md)
+[Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50663214217) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50668150632) · [Son denetimler](evidence/arsiv/2.2/02-amd-mfg/README.md)
 
 Paket 438.419.613 bayt. SHA-256 `1b9a3489ca364ed5ffb159fdbcce4b1408589d22c290e1286d5e64a439ef27ef`
 
@@ -240,7 +249,7 @@ Eski kurulum yayından kaldırıldı. [Güncel 2.1.17 ana paketi](https://github
 
 `lemmylevni-2.2` etiketi ve `kaynak/2.2` dalı [8c747e7a8a5c932aa93c804cdf5f04defe63a5f1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8c747e7a8a5c932aa93c804cdf5f04defe63a5f1) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2`.
 
-[Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50653627786) · [Yayın doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50657226349) · [Testler ve devam notu](evidence/2.2/README.md)
+[Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50653627786) · [Yayın doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50657226349) · [Testler ve devam notu](evidence/arsiv/2.2/01-ilk-surum/README.md)
 
 Paket 438.434.680 bayt. SHA-256 `5241967f519e155b5288c122d2826bf1a65f3634c8ff70b3bf748bf98355f605`
 

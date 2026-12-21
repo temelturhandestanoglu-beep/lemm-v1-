@@ -1,14 +1,14 @@
 # Lemmylevni 2.1.10–2.1.13 sürüm notları
 
-18 Aralık 2026 tarihinde GitHub Releases sayfasından aktarıldı. Aşağıdaki metinler ilk yayımlandıkları biçimiyle korunmuştur. Eski ZIP bağlantıları yalnızca tarihsel kayıttır.
+18 Aralık 2026’da GitHub’dan arşivlenen sürüm notlarıdır. Kaldırılan ZIP dosyalarının adları ve sağlama toplamları korunmuştur.
 
-[Güncel sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest) · [Oyun analizleri ve test raporları](README.md)
+[Güncel sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/latest) · [Oyun analizleri ve test raporları](../../README.md)
 
 ## Lemmylevni 2.1.13
 
 [Kaynak dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.13) · [Rapor](2.1.13/README.md)
 
-**[Lemmylevni-2.1.13-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.13/Lemmylevni-2.1.13-Tam-Kurulum.zip)**
+**`Lemmylevni-2.1.13-Tam-Kurulum.zip` (yayından kaldırıldı)**
 
 Tek ZIP ile ilk kurulum ve güncelleme yapılabilir. İki Mochizuki modeli dahildir. Mochizuki NR ve XeFG için NVIDIA dosyası gerekmez.
 
@@ -61,7 +61,7 @@ Bu sürüm fiziksel RX 9070 XT’de ve gerçek oyunlarda ölçülmedi. FPS artı
 
 [Kaynak dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.12) · [Rapor](2.1.12/README.md)
 
-**[Lemmylevni-2.1.12-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.12/Lemmylevni-2.1.12-Tam-Kurulum.zip)**
+**`Lemmylevni-2.1.12-Tam-Kurulum.zip` (yayından kaldırıldı)**
 
 Tek ZIP ile ilk kurulum ve güncelleme yapılabilir. İki Mochizuki modeli dahildir. Mochizuki NR ve XeFG için NVIDIA dosyası gerekmez.
 
@@ -116,7 +116,7 @@ Fiziksel RX 9070 XT ve gerçek oyunlarda bu sürümün FPS, mikro takılma, giri
 
 [Kaynak dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.11) · [Rapor](2.1.11/README.md)
 
-**[Lemmylevni-2.1.11-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.11/Lemmylevni-2.1.11-Tam-Kurulum.zip)**
+**`Lemmylevni-2.1.11-Tam-Kurulum.zip` (yayından kaldırıldı)**
 
 Tek ZIP ile ilk kurulum ve güncelleme yapılabilir. İki Mochizuki modeli dahildir. Mochizuki NR ve XeFG için NVIDIA dosyası gerekmez.
 
@@ -171,7 +171,7 @@ Bu ölçümler işlemci testleri ve Windows’un yazılımsal grafik işlemcisi 
 
 [Kaynak dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.10) · [Rapor](2.1.10/oyun-analizi/README.md)
 
-**[Lemmylevni-2.1.10-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.10/Lemmylevni-2.1.10-Tam-Kurulum.zip)**
+**`Lemmylevni-2.1.10-Tam-Kurulum.zip` (yayından kaldırıldı)**
 
 Tek ZIP ile ilk kurulum ve güncelleme yapılabilir. İki Mochizuki modeli dahildir. Mochizuki NR ve XeFG için NVIDIA dosyası gerekmez.
 

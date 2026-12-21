@@ -23,7 +23,7 @@ Bu ana paket [özgün 2.1.17](https://github.com/temelturhandestanoglu-beep/lemm
 
 Önceki 2.1.17 ile dosya adı aynı. Yeni paketi `lemmylevni-2.1.17-ekstrapolasyon` etiketinden ayırt edebilirsiniz.
 
-[Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon) · [Kurulum](#kurulum) · [Test raporu](evidence/2.1.17-ekstrapolasyon/README.md) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17-ekstrapolasyon)
+[Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon) · [Kurulum](#kurulum) · [Test raporu](evidence/2.1.17-ekstrapolasyon/README.md) · [Çalışma arşivi](evidence/arsiv/README.md) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17-ekstrapolasyon)
 
 <details>
 <summary>İndirilen dosyayı doğrula</summary>
@@ -63,13 +63,16 @@ Eski profiller ekstrapolasyonu kendiliğinden etkinleştirmez. Özgün yönteme 
 2. Kurulu **2.2’nin kendi paketinde** **KUR.bat → 3 · Kaldır** seçin. Oyun klasörünü doğrulayın ve onay ekranında **2 · Kaldır** seçin. **Kaldırma tamamlandı** mesajını bekleyin.
 3. Yeni 2.1.17 paketini ayrı bir klasörden yukarıdaki adımlarla kurun. Eski ayarlarınızı yedeğe bakarak menüden yeniden seçin.
 
-[Önceki 2.2’nin test arşivi](evidence/2.2-renk/README.md)
+[2.2’den dönüş testi](evidence/2.1.17-ekstrapolasyon/kurulum.md)
 
 ## Özgün 2.1.17’den gelen özellikler
 
 **Ortak Hızlı 2 Geçiş** için başlangıç gücü **2,00**. Black Flag Resynced karşılaştırmasında bu yöntem kullanıldı. XeFG’ye giden kamera ve hareket verilerindeki düzeltmeler, FPS sınırı, VSync, kuyruk, kare çarpanı ve düşük gecikme ayarları korundu.
 
 **2.1.16’dan güncelleyenler için** · Eski profilinizde `MochizukiContinuity=false` varsa otomatik süreklilik kapalı kalır. Bu özellik için **Insert → NR → Gelişmiş → Performans ve gelişmiş → Otomatik NR süreklilik koruması** yolunu izleyip **Ayarları kaydet**’e basın. Yeni profillerde uygun koşullarda otomatik çalışır.
+
+<details>
+<summary>İlk 2.1.17’deki görüntü, bellek ve gecikme iyileştirmeleri</summary>
 
 ### XeFG, yüksek çarpanlar ve düşük kaynak FPS
 
@@ -111,6 +114,8 @@ Hızlı mod sırasında Frame Reuse beklemeye alınır. Kayıtlı tercihiniz kor
 - **Tek kurucu** · İlk kurulum, güncelleme, model onarımı ve kaldırma için `KUR.bat` kullanılır. İki Mochizuki modeli pakettedir. Yenilenen üç RenoDX dosyası kaynak kodundan yeniden derlenip karşılaştırılır. 32 ve 64 bit kurulum ile sürüm yükseltme sonrasında dosyaların içerikleri doğrulanır.
 
 [Özgün 2.1.17 test sonuçları ve bilinen sınırlar](evidence/2.1.17/README.md) · [2.1.16’ya göre kaynak değişiklikleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/lemmylevni-2.1.16...lemmylevni-2.1.17) · [Önceki sürümler](DAL-ENVANTERI.md)
+
+</details>
 
 ## Ne işe yarar?
 
@@ -325,6 +330,11 @@ Lemmylevni, NR açıkken belirli aralıklarla üç görüntüyü karşılaştır
 
 Bu pakette fiziksel ekran kartıyla oyun görüntüsü, FPS ve giriş gecikmesi ölçülmedi. [Özgün 2.1.17’nin test kaydı](evidence/2.1.17/README.md) ve aşağıdaki sürümlerin ölçümleri kendi dönemlerine aittir.
 
+[Oyunlara göre ölçümler](evidence/README.md) · [Geçmiş sürümlerin testleri](evidence/arsiv/README.md)
+
+<details>
+<summary>Önceki sürümlerin oyun ve test sonuçları</summary>
+
 ### Lemmylevni 2.1.16
 
 RX 9070 XT’de 2560×1440 çözünürlükte Call of Duty 2, World at War, Black Flag Resynced ve Cronos oynandı. [Dört oyunun analizinde](evidence/2.1.16/oyun-analizi/README.md) NR süreleri, XeFG kaynak kare hızları, DX9 aktarımı ve SDR renk ölçümleri yer alıyor. Uçtan uca giriş gecikmesi ve önceki sürüme göre FPS kazancı ölçülmedi.
@@ -334,9 +344,6 @@ RX 9070 XT’de 2560×1440 çözünürlükte Call of Duty 2, World at War, Black
 ### Lemmylevni 2.1.15
 
 Windows kurulum testleri geçti. Görüntü koruması testinde 1.220 kare 2.1.14 ile birebir eşleşti. [Ölçüm koşulları ve sınırlar](evidence/2.1.15/README.md)
-
-<details>
-<summary>Önceki sürümlerin oyun ve test sonuçları</summary>
 
 ### Lemmylevni 2.1.3
 
@@ -363,19 +370,19 @@ XeFG oturum boyunca açık kaldı. Çarpan değişikliklerinde sorun kaydedilmed
 ### Lemmylevni 2.1.11
 
 - [Windows derlemesi ve testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49900232399) kapsamında 32 ve 64 bit ilk kurulum, 2.1.10’dan geçiş, onarım ve kaldırma dahil 142 kontrol geçti.
-- WARP üzerinde 1440p ve 2160p karşılaştırmaları, sekiz kask örneği ve 72 ek kenar testi geçti. [Test raporu](evidence/2.1.11/README.md) deney koşullarını ve 2.1.10 ile farkları açıklıyor.
+- WARP üzerinde 1440p ve 2160p karşılaştırmaları, sekiz kask örneği ve 72 ek kenar testi geçti. [Test raporu](evidence/arsiv/2.1/2.1.11/README.md) deney koşullarını ve 2.1.10 ile farkları açıklıyor.
 - Fiziksel ekran kartında 2.1.11’in FPS, takılma, giriş gecikmesi ve görüntü kalitesi ayrıca ölçülmedi.
 
 ### Lemmylevni 2.1.12
 
 - [Windows derlemesi ve testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49911313251) kapsamında 32 ve 64 bit temiz kurulum, 2.1.11’den güncelleme, onarım ve kaldırma dahil 142 kontrol geçti.
-- WARP’ta 1440p ve 2160p kontrolleri geçti. Ayrı testlerde 108 sentetik yüzey, kamera dönüşü, sabit arayüz ve hareketli parçacıklar karşılaştırıldı. [Ölçüm raporunda](evidence/2.1.12/README.md) tek piksellik keskin kenarlarda kalan parlaklık da yer alıyor.
+- WARP’ta 1440p ve 2160p kontrolleri geçti. Ayrı testlerde 108 sentetik yüzey, kamera dönüşü, sabit arayüz ve hareketli parçacıklar karşılaştırıldı. [Ölçüm raporunda](evidence/arsiv/2.1/2.1.12/README.md) tek piksellik keskin kenarlarda kalan parlaklık da yer alıyor.
 - Fiziksel RX 9070 XT’de ve gerçek oyunlarda 2.1.12’nin kare süresi, giriş gecikmesi ve görüntü kalitesi ölçülmedi.
 
 ### Lemmylevni 2.1.13
 
 - [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49927390615) içinde 32 ve 64 bit temiz kurulum, 2.1.12’den güncelleme, onarım ve kaldırma dahil 142 kontrol geçti.
-- WARP’ta 1440p ve 2160p karşılaştırmaları yapıldı. [Ölçüm raporu](evidence/2.1.13/README.md) hareket, HUD, hale ve 10 bit SDR deneylerini ayrı ayrı ele alıyor.
+- WARP’ta 1440p ve 2160p karşılaştırmaları yapıldı. [Ölçüm raporu](evidence/arsiv/2.1/2.1.13/README.md) hareket, HUD, hale ve 10 bit SDR deneylerini ayrı ayrı ele alıyor.
 - Fiziksel RX 9070 XT’de ve gerçek oyunlarda FPS, giriş gecikmesi, mikro takılma veya görüntü kalitesi ölçülmedi.
 
 ### Lemmylevni 2.1.14

@@ -1,8 +1,18 @@
 # Lemmylevni — proje rehberi
 
-Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. 3 Aralık 2026 tarihinde 1.1.7.2 taslak ön sürümü için hazırlanmıştır. O tarihte 1.1.7 ve 1.1.7.1 de taslaktaydı.
+## Güncel temel · 2.1.17
 
-> **22 Aralık 2026** · Geçerli temel [2.1.17 ve Ekstrapolasyon](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17-ekstrapolasyon), kaynak `470134b9f015f512f67a7b077c7961140f268a57`. [Yayın ve test kaydı](../evidence/2.1.17-ekstrapolasyon/README.md) · [Envanter](../DAL-ENVANTERI.md) · [Ajan rehberi](../AGENTS.md). Aşağıdaki tarihsel rehber 1.1.x serisini anlatır.
+[İndirme ve kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17-ekstrapolasyon) · [Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-ekstrapolasyon) · [Test raporu](../evidence/2.1.17-ekstrapolasyon/README.md)
+
+22 Aralık 2026 itibarıyla temel kayıt [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57). Bu pakette **Ortak Hızlı 2 Geçiş** ve **Ekstrapolasyon** ayrı seçeneklerdir. Önceki 2.2 serisi arşivdedir.
+
+- [Geliştirme kuralları](../AGENTS.md) ve [dal envanteri](../DAL-ENVANTERI.md)
+- [Oyun analizleri](../evidence/README.md) ve [önceki çalışmalar](../evidence/arsiv/README.md)
+
+<details>
+<summary>3 Aralık 2026 tarihli 1.1.7.2 teknik rehberi</summary>
+
+Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. 3 Aralık 2026 tarihinde 1.1.7.2 taslak ön sürümü için hazırlanmıştır. O tarihte 1.1.7 ve 1.1.7.1 de taslaktaydı.
 
 İçerikteki bilgilerin kaynakları:
 - doğrudan kaynak koddan okunanlar,
@@ -169,7 +179,7 @@ Bu yollar testsiz değiştirilmez:
 - OpenSR yalnız DX12 ve RDNA4'te çalışır ve `nvngx_dlss.dll` 310.5.3 veya üstü gerekir.
 - Çevrim içi ve hile korumalı oyunlar desteklenmez.
 
-## 13. Güncel kaynak
+## 13. 1.1.7.2 kaynak kaydı
 
 - Sabit dal: `kaynak/1.1.7.2`.
 - Commit: `ea3f4cb3966242bea87a2a82ae680a77571aac33`.
@@ -225,3 +235,5 @@ Bu yollar testsiz değiştirilmez:
 
 - Claude projesi "Mochi İyileştirme": `claude/*.md` teslim ve iş emri belgeleri.
 - Notion: "BAŞLANGIÇ — Lemmylevni güncel durum", "Agent Operating Guide". Notion 1.1.6 durumunda kalmış olabilir. Çelişki varsa öncelik sırası: bu dosya ve git dalları, sonra release notları.
+
+</details>

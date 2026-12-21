@@ -1,8 +1,8 @@
 # Lemmylevni 2.1.13 · Sürüm doğrulaması
 
-17 Aralık 2026 · [Tek parça tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.13/Lemmylevni-2.1.13-Tam-Kurulum.zip) · [Sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.13) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49927390615) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49931001943)
+17 Aralık 2026 · `Lemmylevni-2.1.13-Tam-Kurulum.zip` (yayından kaldırıldı) · [Sürüm · arşiv kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.13) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49927390615) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49931001943)
 
-Karşılaştırma, [2.1.12](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/c3ce96281a32bd9a9a12a50fd21bb0c6003599fb) ile [2.1.13](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c) arasındadır. [Dosya farkları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/c3ce96281a32bd9a9a12a50fd21bb0c6003599fb...b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c) ve [önceki oyun kayıtları](../README.md) ayrı tutuldu. Aşağıdaki işlem sayıları ve yapay sahneler, gerçek oyunda ölçülmüş FPS veya gecikme değerleri değildir.
+Karşılaştırma, [2.1.12](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/c3ce96281a32bd9a9a12a50fd21bb0c6003599fb) ile [2.1.13](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c) arasındadır. [Dosya farkları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/c3ce96281a32bd9a9a12a50fd21bb0c6003599fb...b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c) ve [önceki oyun kayıtları](../../../README.md) ayrı tutuldu. Aşağıdaki işlem sayıları ve yapay sahneler, gerçek oyunda ölçülmüş FPS veya gecikme değerleri değildir.
 
 ## Kapsam
 

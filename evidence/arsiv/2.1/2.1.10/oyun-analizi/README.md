@@ -2,7 +2,7 @@
 
 **RX 9070 XT · 2560 × 1440 · 16 Aralık 2026** · [Kaynak `637b9f0`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/637b9f0336e16de3ee396d0020b5d48096d554e8)
 
-[Etkileşimli HTML raporunu indir](https://raw.githubusercontent.com/temelturhandestanoglu-beep/lemm-v1-/ana/evidence/2.1.10/oyun-analizi/Lemmylevni-2.1.10-Oyun-Analizi.html). Grafikleri incelemek için dosyayı kaydedip tarayıcıda açın. Oyun, ölçüm ve örnek seçerek verileri çevrimdışı inceleyebilirsiniz.
+[Etkileşimli HTML raporunu indir](https://github.com/temelturhandestanoglu-beep/lemm-v1-/raw/refs/heads/ana/evidence/arsiv/2.1/2.1.10/oyun-analizi/Lemmylevni-2.1.10-Oyun-Analizi.html). Grafikleri incelemek için dosyayı kaydedip tarayıcıda açın. Oyun, ölçüm ve örnek seçerek verileri çevrimdışı inceleyebilirsiniz.
 
 Cronos’ta uzun 4× bölümünde taban hız 36 FPS civarında kaldı. Black Flag’te üç kısa sapma ve yoğun günlük yazımı dikkat çekiyor. World at War’da en belirgin maliyet, ilk model hazırlığı.
 

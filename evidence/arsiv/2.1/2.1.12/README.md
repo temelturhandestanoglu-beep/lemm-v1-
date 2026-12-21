@@ -1,9 +1,9 @@
 # Lemmylevni 2.1.12 · Sürüm doğrulaması
 
-17 Aralık 2026 · [Sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.12) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/c3ce96281a32bd9a9a12a50fd21bb0c6003599fb) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49911313251) · [Yayın ve indirme denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49920130555)
+17 Aralık 2026 · [Sürüm · arşiv kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.12) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/c3ce96281a32bd9a9a12a50fd21bb0c6003599fb) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49911313251) · [Yayın ve indirme denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49920130555)
 
 **Kapsam**  
-Sonuçlar 2.1.11 ile karşılaştırmalı işlemci testlerine, sahte sürücüye ve Windows’un yazılımsal grafik işlemcisi WARP’a dayanır. Oyun oturumlarından alınan [15 rapor](../README.md) önceki sürümlere aittir. RX 9070 XT’de bu sürümün performansı ölçülmedi. ASD ve oyun motorunun shader hazırlığı kapsam dışıdır.
+Sonuçlar 2.1.11 ile karşılaştırmalı işlemci testlerine, sahte sürücüye ve Windows’un yazılımsal grafik işlemcisi WARP’a dayanır. Oyun oturumlarından alınan [15 rapor](../../../README.md) önceki sürümlere aittir. RX 9070 XT’de bu sürümün performansı ölçülmedi. ASD ve oyun motorunun shader hazırlığı kapsam dışıdır.
 
 ## NR hangi durumda toparlanıyor?
 
@@ -59,7 +59,7 @@ WARP ek kontrollerinde FP16, R11G11B10 ve RGBA8 biçimlerinin her birinde 36 yü
 ## Kaynak, paket ve açık sınırlar
 
 - [Değişen dosyalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/a2fa180418eae5878f8be6e240159ff23c08016c...c3ce96281a32bd9a9a12a50fd21bb0c6003599fb) arasında Continuity.h, AmdBridge.cpp, PresentExperimental.h, MochizukiNrRuntime.cpp, nr_pipeline_binary.hpp, Performance212.h ve GoruntuKoruma.h yer alır. [İlk değişiklikler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/3bb075684c69a83140a4e2522072372bbb841e40), [Vulkan optik akış kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9c144e992b003a6537be337a7099d4fbdbe2b03f) ve [çift boyut değişimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/c3ce96281a32bd9a9a12a50fd21bb0c6003599fb) ayrı kaydedildi.
-- [Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.12/Lemmylevni-2.1.12-Tam-Kurulum.zip) içinde 1.605 dosya ve tek başlatıcı KUR.bat bulunur. Kurucu 863 eş dosyayı doğrulanmış kopyalardan yeniden oluşturur. Kurulan 2.468 dosyanın 2.455’i aynı kaldı, 13’ü değişti. İki Mochizuki modelini içeren 2.088 NR dosyası ve üç hazır kare üretimi bileşeni 2.1.11 ile birebir aynı. OpenFG ve OpenSR sabit kaynak sürümünden yeniden derlendi. Bu iki bileşenin dosya özetleri değişti.
+- `Lemmylevni-2.1.12-Tam-Kurulum.zip` (yayından kaldırıldı) içinde 1.605 dosya ve tek başlatıcı KUR.bat bulunur. Kurucu 863 eş dosyayı doğrulanmış kopyalardan yeniden oluşturur. Kurulan 2.468 dosyanın 2.455’i aynı kaldı, 13’ü değişti. İki Mochizuki modelini içeren 2.088 NR dosyası ve üç hazır kare üretimi bileşeni 2.1.11 ile birebir aynı. OpenFG ve OpenSR sabit kaynak sürümünden yeniden derlendi. Bu iki bileşenin dosya özetleri değişti.
 - Windows kurucusunda 142 kontrol geçti. x86 ve x64 güncelleme ve onarımında önceki INI dosyası bayt bayt korundu. Taslak ve yayımlanan ZIP yeniden indirildi ve paketle birebir karşılaştırıldı.
 - [Ayrı biçim denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/49911313158) başarısız. Aynı 61 dosyadaki uyarı sayısı 19.800’den 19.795’e indi. Değiştirilen dosyalarda yeni biçim uyarısı saptanmadı.
 - ZIP boyutu 416.263.606 bayt. SHA-256 `d5e764376bee6ec9c3b274302128d42b521448f39f73b352cac7d69c658f5242`. Dosya listesi SHA-256 `5695a576cc8e20acd061242c0129ce59f65ca40a72ea4885b5409f0792a98be3`.
