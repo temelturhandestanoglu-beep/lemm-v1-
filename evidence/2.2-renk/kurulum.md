@@ -1,6 +1,8 @@
 # Lemmylevni 2.2 · Kurulum kaydı
 
-[Lemmylevni-2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2-renk/Lemmylevni-2.2-Tam-Kurulum.zip) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk) · [Yeniden indirme ve doğrulama](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50870043203)
+> 2.2 kurulumu yayından kaldırıldı. Bu sayfa geçmiş ölçümleri içerir. [Güncel 2.1.17 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon)
+
+Lemmylevni-2.2-Tam-Kurulum.zip · [Arşiv kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-renk) · [Yeniden indirme ve doğrulama](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50870043203)
 
 | Kayıt | Değer |
 |---|---|

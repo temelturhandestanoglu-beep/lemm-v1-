@@ -1,8 +1,10 @@
 # Lemmylevni 2.1.17 · Yayın ve devam kaydı
 
+> İlk 2.1.17 paketi arşivde tutuluyor. [Güncel 2.1.17 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon)
+
 20 Aralık 2026 · [Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.17/Lemmylevni-2.1.17-Tam-Kurulum.zip) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17) · [2.1.16’dan farklar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/lemmylevni-2.1.16...lemmylevni-2.1.17)
 
-**Dağıtımdaki dosya** · `Lemmylevni-2.1.17-Tam-Kurulum.zip` · 416.375.334 bayt. Bu sayfanın sonundaki ilk aday aynı dosya adını taşır. İçeriklerini SHA-256 ile ayırt edebilirsiniz.
+**İlk yayımlanan dosya** · `Lemmylevni-2.1.17-Tam-Kurulum.zip` · 416.375.334 bayt. Bu sayfanın sonundaki ilk aday aynı dosya adını taşır. İçeriklerini SHA-256 ile ayırt edebilirsiniz.
 
 | Kimlik | Yayın değeri |
 |---|---|

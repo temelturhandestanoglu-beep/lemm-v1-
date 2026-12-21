@@ -1,5 +1,7 @@
 # Lemmylevni 2.1.17 · Ekstrapolasyon
 
+[Ana paket ve 2.2’den geri dönüş](kurulum.md) · [Yeni tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.17-ekstrapolasyon/Lemmylevni-2.1.17-Tam-Kurulum.zip)
+
 [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/470134b9f015f512f67a7b077c7961140f268a57) · [İlk 2.1.17 ile farklar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/51c9e0a75cec923a9ffc1da4ad832c0cd858244f...470134b9f015f512f67a7b077c7961140f268a57) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50884838852) · [Ayrıntılı ölçümler](sonuc.json) · [Deney kodu](YONTEM.md)
 
 ## Kapsam

@@ -2,7 +2,7 @@
 
 Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. 3 Aralık 2026 tarihinde 1.1.7.2 taslak ön sürümü için hazırlanmıştır. O tarihte 1.1.7 ve 1.1.7.1 de taslaktaydı.
 
-> **20 Aralık 2026** · Aşağıdaki tarihsel rehber 1.1.x serisini anlatır. 2.1.17 için [yayın ve devam kaydını](../evidence/2.1.17/README.md), [envanteri](../DAL-ENVANTERI.md) ve [ajan rehberini](../AGENTS.md) kullanın.
+> **22 Aralık 2026** · Geçerli temel [2.1.17 ve Ekstrapolasyon](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17-ekstrapolasyon), kaynak `470134b9f015f512f67a7b077c7961140f268a57`. [Yayın ve test kaydı](../evidence/2.1.17-ekstrapolasyon/README.md) · [Envanter](../DAL-ENVANTERI.md) · [Ajan rehberi](../AGENTS.md). Aşağıdaki tarihsel rehber 1.1.x serisini anlatır.
 
 İçerikteki bilgilerin kaynakları:
 - doğrudan kaynak koddan okunanlar,

@@ -1,6 +1,6 @@
 # Lemmylevni 2.2 ana paketi
 
-> Arşiv kaydı. Bu kurulum yayından kaldırıldı. [Güncel 2.2 paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk)
+> Arşiv kaydı. Bu kurulum yayından kaldırıldı. [Güncel 2.1.17 paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon)
 
 21 Aralık 2026 · [Arşiv kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2-ana) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-ana) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334795) · [Kurulum ve yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50711743636)
 

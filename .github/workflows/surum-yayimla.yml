@@ -1,8 +1,15 @@
-name: Lemmylevni 2.1.17 - Ekstrapolasyon ana paketi ve 2.2 yayin kontrolu
+name: Lemmylevni surum yayimla (elle calistirilir)
+# Actions > Run workflow, ana dali, YAYIMLA. Ayni surum yeniden yayimlanamaz.
+# Yeni surum icin COMMIT ve hedef surum bilgilerini guncelleyin. ONCEKI_* ozgun 2.1.17 paketini tanimlar.
+# Sadece basarili CI dosyalari ile kurulum ZIP'i uretilir. Modeller git'e veya CI artifact'lerine girmez.
+# Mevcut taslaklar, yayimlanmis surumler ve baska bir commit'teki etiketler degistirilmez.
 on:
-  push:
-    branches: [ana]
-    paths: ['.github/workflows/surum-yayimla.yml']
+  workflow_dispatch:
+    inputs:
+      onay:
+        description: 'Yayimlamak icin YAYIMLA yazin'
+        required: true
+        default: ''
 permissions:
   contents: write
   actions: read
@@ -11,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   yayimla:
-    if: github.ref == 'refs/heads/ana' && github.event_name == 'push' && github.run_attempt == '1' && github.event.head_commit.message == '2.1.17 | 470134b9f015 ekstrapolasyon paketini 50884838852 ile ana sürüm yap ve 2.2 yayınını kaldır'
+    if: github.ref == 'refs/heads/ana' && github.event.inputs.onay == 'YAYIMLA'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -52,8 +59,7 @@ jobs:
             grep -Fxq "$job" <<< "$jobs"
           done
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq '.id')" = '491696824'
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "lemmylevni-2.2-renk"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "lemmylevni-2.1.17-ekstrapolasyon"
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="ekstrapolasyon" and .conclusion=="success")] | length')" = 1
           preexisting=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
           test -z "$preexisting" || test "$preexisting" = "$COMMIT"
@@ -131,253 +137,6 @@ jobs:
           cd "$RUNNER_TEMP/out"
           python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
           python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Verify 2.1.17 and fetch the exact current 2.2 for the rollback test
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          cat > check217.py <<'ENDPY'
-          """Identify all releases by immutable source, artifact and release IDs."""
-          import hashlib, json, os, pathlib, subprocess, sys, time
-          from typing import NamedTuple
-
-          class Build(NamedTuple):
-              version: str
-              suffix: str
-              ident: int
-              asset: int
-              commit: str
-              digest: str
-              size: int
-
-          def require(ok, msg):
-              if not ok:
-                  raise RuntimeError(msg)
-
-          env = os.environ
-          root = pathlib.Path(env['RUNNER_TEMP'])
-          repo = env['GITHUB_REPOSITORY']
-          require(repo == 'temelturhandestanoglu-beep/lemm-v1-', 'Unexpected repository')
-          require(env['COMMIT'] == '470134b9f015f512f67a7b077c7961140f268a57' and env['RUN'] == '50884838852', 'Different CI or source')
-          require(env['ETIKET'] == 'lemmylevni-2.1.17-ekstrapolasyon' and env['KAYNAK_DALI'] == 'kaynak/2.1.17-ekstrapolasyon', 'Different target')
-          original = Build('2.1.17','2.1.17',490139068,911243717,'51c9e0a75cec923a9ffc1da4ad832c0cd858244f','e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e',416375334)
-          retire = Build('2.2','2.2-renk',491696824,917416295,'8955f90e183734a31ba20ac9fcfd71c2594dd495','dae14c3e1b3cfc27561b72a86d7cb1375ec244397fed974ee980b75d94b7f6b6',438448673)
-
-          def gh(path, *args):
-              return subprocess.check_output(['gh', 'api', f'repos/{repo}/{path}', *args])
-
-          def api(path,*args):
-              return json.loads(gh(path,*args))
-
-          def sha(file):
-              h = hashlib.sha256()
-              with file.open('rb') as f:
-                  for block in iter(lambda:f.read(1048576), b''):
-                      h.update(block)
-              return h.hexdigest()
-
-          def refs(b):
-              for ref in ('tags/lemmylevni-'+b.suffix, 'heads/kaynak/'+b.suffix):
-                  require(api('git/ref/'+ref)['object']['sha']==b.commit, 'Changed reference '+ref)
-
-          def latest(b):
-              item=api('releases/latest')
-              require(item['id']==b.ident and item['tag_name']=='lemmylevni-'+b.suffix and
-                      item['target_commitish']==b.commit and not item['draft'] and not item['prerelease'], 'Unexpected Latest')
-
-          def check(b, local, download=False):
-              rel=api(f'releases/{b.ident}')
-              require(rel['id']==b.ident and rel['tag_name']=='lemmylevni-'+b.suffix and
-                      rel['target_commitish']==b.commit and not rel['draft'] and not rel['prerelease'], 'Unexpected release '+b.suffix)
-              refs(b)
-              asset,=rel['assets']
-              require(asset['id']==b.asset and asset['name']=='Lemmylevni-'+b.version+'-Tam-Kurulum.zip' and
-                      asset['state']=='uploaded' and asset['size']==b.size and
-                      (not asset.get('digest') or asset['digest']=='sha256:'+b.digest), 'Unexpected asset '+b.suffix)
-              if b.suffix == '2.1.17-ekstrapolasyon':
-                  require(rel['name']=='Lemmylevni 2.1.17' and rel['author']['login']=='github-actions[bot]' and
-                          b.digest in rel['body'] and env['RUN'] in rel['body'] and 'Ekstrapolasyon' in rel['body'], 'Incomplete notes')
-              if download:
-                  for n in range(4):
-                      with local.open('wb') as dst:
-                          r=subprocess.run(['gh','api','-H','Accept: application/octet-stream',f'repos/{repo}/releases/assets/{b.asset}'],stdout=dst)
-                      if r.returncode==0 and local.stat().st_size==b.size and sha(local)==b.digest:
-                          break
-                      time.sleep(4*(n+1))
-                  else:
-                      raise RuntimeError('Asset download failed')
-              require(local.stat().st_size==b.size and sha(local)==b.digest,'Archive mismatch '+b.suffix)
-              print('VERIFIED', b.suffix,b.ident,b.asset,b.size,b.digest,flush=True)
-              return rel
-
-          keep_path = root/'onceki.zip'
-          old_path = root/'v22.zip'
-          new_path = root/'confirmed.zip'
-          require(api('git/ref/heads/work/lemmylevni-2.1.17-ekstrapolasyon')['object']['sha']==env['COMMIT'], 'Development branch changed')
-          check(original,keep_path)
-          if sys.argv[1]=='stage':
-              latest(retire)
-              check(retire,old_path,True)
-          elif sys.argv[1]=='finish':
-              package=root/'out'/'Lemmylevni-2.1.17-Tam-Kurulum.zip'
-              new=Build('2.1.17','2.1.17-ekstrapolasyon',int(env['TASLAK_ID']),int(env['DRAFT_ASSET']),env['COMMIT'],sha(package),package.stat().st_size)
-              for field in ('ident','asset','digest','commit'):
-                  require(len({getattr(b,field) for b in (new,original,retire)})==3,'Overlapping releases')
-              latest(new)
-              check(new,new_path,True)
-              print(f'RELEASE_ID={new.ident} ASSET_ID={new.asset} SIZE={new.size} ZIP_SHA256={new.digest}',flush=True)
-              check(retire,old_path)
-              old_title=check(original,keep_path)['name']
-              archive='Lemmylevni 2.1.17 · İlk paket (arşiv)'
-              if old_title!=archive:
-                  api('releases/490139068','-X','PATCH','-f','name='+archive,'-f','make_latest=false')
-              require(check(original,keep_path)['name']==archive,'Archive identity')
-              require(retire.ident==491696824 and retire.suffix=='2.2-renk' and retire.asset==917416295,'Wrong retirement ID')
-              check(retire,old_path)
-              check(new,new_path)
-              latest(new)
-              gh('releases/491696824','-X','DELETE')
-              print('REMOVED_RELEASE',retire.suffix,retire.ident,flush=True)
-              for n in range(8):
-                  pages=api('releases?per_page=100','--paginate','--slurp')
-                  visible={r['id']:r['tag_name'] for page in pages for r in page}
-                  if (retire.ident not in visible and 'lemmylevni-2.2-renk' not in visible.values() and
-                      visible.get(original.ident)=='lemmylevni-2.1.17' and visible.get(new.ident)==env['ETIKET']):
-                      break
-                  time.sleep(4)
-              else:
-                  raise RuntimeError('Release list confirmation failed')
-              refs(retire)
-              check(original,keep_path)
-              check(new,new_path)
-              latest(new)
-              print('BASE_VERIFIED',new.ident,'ORIGINAL_PRESERVED',original.ident,'RETIRED',retire.ident,'TAGS_AND_SOURCES_OK')
-          else:
-              raise ValueError('Invalid phase')
-          ENDPY
-          sed -i 's/\r$//' check217.py
-          echo 'af24a3dc43cb9d4b098d8e1f05291c41f4b9f4c4bd92bd3af97a11a85a07022b *check217.py' | sha256sum -c -
-          python -I -X utf8 check217.py stage
-      - name: Verify rollback from 2.2 on x86 and x64 with the original uninstallers
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $v22 = Join-Path $env:RUNNER_TEMP 'v22'
-          $v217 = Join-Path $env:RUNNER_TEMP 'pkg'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'v22.zip') -DestinationPath $v22
-          $returnScript = Join-Path $env:RUNNER_TEMP 'return217.ps1'
-          @'
-          # Windows PowerShell 5.1. Inputs are verified, freshly unpacked full packages.
-          # Leave the temporary games and backups in Scratch for the runner to dispose of.
-          param(
-              [Parameter(Mandatory=$true)][string]$V22,
-              [Parameter(Mandatory=$true)][string]$V217,
-              [Parameter(Mandatory=$true)][string]$Scratch
-          )
-          $ErrorActionPreference = 'Stop'
-          Set-StrictMode -Version Latest
-          function Assert-Step([bool]$ok, [string]$label) {
-              if (-not $ok) { throw "FAILED $label" }
-              Write-Host "PASS $label"
-          }
-          function Digest([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
-          function Invoke-Package([string]$package, [string[]]$options) {
-              & (Join-Path $package 'KUR.bat') @options | Out-Host
-              if ($LASTEXITCODE -ne 0) { throw "KUR.bat failed ($LASTEXITCODE) in $package" }
-          }
-          function Confirm-Game([string]$dir, [string]$stage) {
-              Assert-Step ((Digest (Join-Path $dir 'Game.exe')) -eq $exeHash -and
-                  (Digest (Join-Path $dir 'Save.dat')) -eq $saveHash) "$stage original executable and save data"
-          }
-          function Confirm-NoAmd([string]$dir, [string]$stage) {
-              $amd = @(Get-ChildItem -LiteralPath $dir -Force -File -Recurse |
-                  Where-Object { $_.Name -in @('LemmyAmdMfg.dll','LemmyFsr402.dll') })
-              Assert-Step ($amd.Count -eq 0) "$stage no AMD MFG DLLs in game tree"
-          }
-          $V22 = (Get-Item -LiteralPath $V22).FullName
-          $V217 = (Get-Item -LiteralPath $V217).FullName
-          $Scratch = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Scratch)
-          if ((Test-Path -LiteralPath $Scratch) -or $Scratch -match '[%&^|<>!]' -or
-              -not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($Scratch))) { throw 'Expected a new scratch directory' }
-          foreach ($pkg in @($V22, $V217)) {
-              if ($Scratch.StartsWith($pkg + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Scratch inside package' }
-              foreach ($rel in @('KUR.bat','kurulum\Kur.ps1','OptiScaler.dll','OptiScaler.ini')) {
-                  if (-not [IO.File]::Exists((Join-Path $pkg $rel))) { throw "Missing $pkg\$rel" }
-              }
-          }
-          Assert-Step ((Digest (Join-Path $V22 'SHA256SUMS.txt')) -eq '420ffc01ad0a24ea31d69ae6a198e31e7a3ce421c6f52ae1b5c5fe4250d2bff8') '2.2-renk manifest'
-          $old = Digest (Join-Path $V22 'OptiScaler.dll')
-          $new = Digest (Join-Path $V217 'OptiScaler.dll')
-          Assert-Step ($new -ne $old -and -not (Test-Path -LiteralPath (Join-Path $V217 'OptiScaler\AmdMfg'))) 'separate non-MFG target build'
-          [void](New-Item -ItemType Directory -Path $Scratch)
-          foreach ($arch in @('x86','x64')) {
-              $game = Join-Path $Scratch "game $arch"
-              $backup = Join-Path $Scratch "backup-$arch"
-              [void][IO.Directory]::CreateDirectory($game)
-              $setup = @('-OyunKlasoru',$game,'-Exe','Game.exe','-Motor','mochizuki','-Sessiz')
-              if ($arch -eq 'x86') {
-                  $stub = 'x86\dxgi.dll'
-                  $setup += @('-Api','d3d9')
-                  $mode = 'AmdMfgLegacy'
-                  $sub = 'OptiScaler64'
-                  $core = 'OptiScaler64\OptiScaler.dll'
-                  $proxy = 'd3d9.dll'
-              } else {
-                  $stub = 'x86\OptiScalerDx9Host.exe'
-                  $setup += @('-Proxy','dxgi.dll')
-                  $mode = 'AmdMfg'
-                  $sub = '.'
-                  $core = $proxy = 'dxgi.dll'
-              }
-              $live = Join-Path $game $sub
-              $ini = Join-Path $live 'OptiScaler.ini'
-              $exe = Join-Path $game 'Game.exe'
-              $save = Join-Path $game 'Save.dat'
-              Copy-Item -LiteralPath (Join-Path $V22 $stub) -Destination $exe
-              [IO.File]::WriteAllText($save, [guid]::NewGuid().ToString())
-              $exeHash = Digest $exe
-              $saveHash = Digest $save
-              Invoke-Package $V22 ($setup + @('-KareUretimi',$mode))
-              Assert-Step ((Digest (Join-Path $game $core)) -eq $old -and
-                  [IO.File]::ReadAllText($ini) -match '(?im)^\s*FGOutput\s*=\s*AmdMfg\s*$') "$arch 2.2 installed with AMD MFG"
-              foreach ($name in @('LemmyAmdMfg.dll','LemmyFsr402.dll')) {
-                  $rel = "OptiScaler\AmdMfg\$name"
-                  Assert-Step ((Digest (Join-Path $live $rel)) -eq (Digest (Join-Path $V22 $rel))) "$arch 2.2 $name"
-              }
-              $iniHash = Digest $ini
-              Copy-Item -LiteralPath $game -Destination $backup -Recurse -Force
-              $savedIni = Join-Path (Join-Path $backup $sub) 'OptiScaler.ini'
-              Assert-Step ((Digest $savedIni) -eq $iniHash -and (Digest (Join-Path $backup $core)) -eq $old) "$arch mod and settings backup"
-              Invoke-Package $V22 @('-Islem','Kaldir','-OyunKlasoru',$game,'-Sessiz')
-              Confirm-Game $game "$arch uninstall"
-              Confirm-NoAmd $game "$arch uninstall"
-              foreach ($path in @($ini,(Join-Path $game $core),(Join-Path $game $proxy),(Join-Path $live 'MochizukiNrRuntime.dll'))) {
-                  if (Test-Path -LiteralPath $path) { throw "2.2 residue in clean test game: $path" }
-              }
-              Invoke-Package $V217 $setup
-              Confirm-Game $game "$arch 2.1.17"
-              Confirm-NoAmd $game "$arch 2.1.17"
-              Assert-Step ((Digest (Join-Path $game $core)) -eq $new) "$arch 2.1.17 core"
-              if ($arch -eq 'x86') {
-                  Assert-Step ((Digest (Join-Path $game $proxy)) -eq (Digest (Join-Path $V217 'x86\d3d9.dll'))) 'x86 2.1.17 D3D9 bridge'
-              }
-              foreach ($rel in @('MochizukiNrRuntime.dll','dlssnr-amd\dlssnr.bin','dlssnr-amd\dlssnr-small.bin',
-                  'dlssnr-amd\shaders\renodx\renodx_il.spv','dlssnr-amd\shaders\renodx\renodx_il_ga.spv',
-                  'dlssnr-amd\shaders\renodx\renodx_st_apply.spv')) {
-                  Assert-Step ((Digest (Join-Path $live $rel)) -eq (Digest (Join-Path $V217 $rel))) "$arch 2.1.17 $rel"
-              }
-              $cfg = [IO.File]::ReadAllText($ini)
-              Assert-Step ($cfg -match '(?im)^\s*NrBackend\s*=\s*mochizuki\s*$' -and
-                  $cfg -match '(?im)^\s*MochizukiContinuity\s*=\s*auto\s*$' -and
-                  $cfg -notmatch '(?im)^\s*(FGOutput\s*=\s*AmdMfg|MochizukiRenoFastUseExtrapolation\s*=\s*(1|true))') "$arch clean 2.1.17 settings"
-              Assert-Step ((Digest $savedIni) -eq $iniHash -and (Digest (Join-Path $backup $core)) -eq $old) "$arch backup intact"
-          }
-          Write-Host 'PASS RETURN_22_TO_217 x86 and x64'
-          '@ | Set-Content -LiteralPath $returnScript -Encoding utf8BOM
-          powershell -NoProfile -ExecutionPolicy Bypass -File $returnScript -V22 $v22 -V217 $v217 -Scratch (Join-Path $env:RUNNER_TEMP 'r217')
-          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Taslak olustur
         env:
           GH_TOKEN: ${{ github.token }}
@@ -451,8 +210,7 @@ jobs:
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq '.id')" = '491696824'
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "lemmylevni-2.2-renk"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "lemmylevni-2.1.17-ekstrapolasyon"
           info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.tag_name) \(.target_commitish) \(.author.login) \(.assets | length) \(.assets[0].id)"')
           test "$info" = "true $ETIKET $COMMIT github-actions[bot] 1 $DRAFT_ASSET"
           gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -F prerelease=false -f make_latest=true > /dev/null
@@ -488,12 +246,3 @@ jobs:
             echo "::error::$KAYNAK_DALI baska bir commit'te ($cur)"; exit 1
           fi
           test "$(gh api "repos/$R/git/ref/heads/$KAYNAK_DALI" --jq .object.sha)" = "$COMMIT"
-      - name: Verify the published 2.1.17, retain the original archive, remove only release 491696824
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          echo 'af24a3dc43cb9d4b098d8e1f05291c41f4b9f4c4bd92bd3af97a11a85a07022b *check217.py' | sha256sum -c -
-          python -I -X utf8 check217.py finish

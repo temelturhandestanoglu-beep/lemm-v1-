@@ -1,5 +1,7 @@
 # Lemmylevni 2.2 · Renk ve hareket testi
 
+> 2.2 kurulumu yayından kaldırıldı. Bu sayfa geçmiş ölçümleri içerir. [Güncel 2.1.17 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon)
+
 [Ek test betikleri ve çıkarma komutu](YONTEM.md)
 
 21 Aralık 2026 · [Kaynak 8955f90](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/8955f90e183734a31ba20ac9fcfd71c2594dd495) · [Windows ve Linux denetimleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50859334837) · [Kask çevresindeki ton farkı](SONUC.md)

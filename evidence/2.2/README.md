@@ -1,6 +1,6 @@
 # Lemmylevni 2.2 · Yayın ve test kaydı
 
-20 Aralık 2026 · Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk)
+20 Aralık 2026 · Eski kurulum yayından kaldırıldı. [Güncel 2.1.17 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon)
 
 | Kayıt | Doğrulanan değer |
 |---|---|
