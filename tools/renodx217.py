@@ -10,7 +10,7 @@ import zipfile
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
     # Both Interleaved variants and the unchanged st_apply include pair_boost.
-    'renodx-fast/il.comp': '52aa7aa071c3bc0835e14fe393556d5743dd1572dca15ce2f541163815a1ab42',
+    'renodx-fast/il.comp': '03c8dc37eb3211df90a0ab2a20bd45a8e8618869a81785d0fe195cd50c4ea3c6',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '121fe0e412b48f6dc3ec5b034e7d7c45452f8119578bcdc67856b07cbba01f24',
     'renodx-fast/st_math.glsl': '89ca6b890a068984188de8fdf6f42c9ab35d07f711b272f6286d5193c942c146',

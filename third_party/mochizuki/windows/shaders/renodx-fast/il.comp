@@ -583,10 +583,24 @@ bool footprintClear(ivec2 p) {
         }
     if (!local) {
         vec3 val=imageLoad(Proxy,p).rgb;
+        float variation=0.;
         for (int i=0;i<8;i++) {
             int d=((i&1)==0?-1:1)*(i<4?1:3);
             ivec2 c=clamp(p+((i&2)==0?ivec2(d,0):ivec2(0,d)),ivec2(0),hi);
-            if (peakError(imageLoad(Proxy,c).rgb-val)>.0001) return false;
+            variation=max(variation,peakError(imageLoad(Proxy,c).rgb-val));
+        }
+        // In a detailed static patch, keep the measured texture when
+        // every nearby tile is intact. Low-contrast lighting can move
+        // over fixed surfaces without vectors and needs wider support.
+        if (variation>.0001) {
+            if (variation<.20) return false;
+            ivec2 block=p/16;
+            for (int y=-1;y<=1;y++)
+                for (int x=-1;x<=1;x++) {
+                    ivec2 tc=clamp(block+ivec2(x,y),ivec2(0),hi/16);
+                    ivec2 extent=min(hi+1-tc*16,ivec2(16));
+                    if (texelFetch(L4,tc,0).a<float(extent.x*extent.y)/256.) return false;
+                }
         }
     }
     int margin=8;
@@ -611,6 +625,7 @@ bool footprintClear(ivec2 p) {
 // untracked foreground can also move over a zero-vector background.
 // Use previous colour for rejection only, never as a fill colour.
 shared uint mixedMotion;
+shared uint outliers;
 shared uint smallTexture;
 shared vec2 centreFlow;
 vec2 flowAt(ivec2 p) {
@@ -623,11 +638,28 @@ void classifyMotion(uvec2 px,bool live) {
         smallTexture=0u;
         centreFlow=flowAt(centre);
         mixedMotion=valid_move(centreFlow)?0u:1u;
+        outliers=0u;
     }
     barrier();
+    // A large rigid object can fill every local motion sample.
+    // Check eight inset positions across the frame, once per tile.
+    // All lanes participate even on partial tiles at the right edge.
+    if (gl_LocalInvocationIndex<8u && length(centreFlow)>.04) {
+        int k=int(gl_LocalInvocationIndex);
+        int i=k+(k>=4?1:0);
+        ivec2 pos=(ivec2(pc.size)-1)*(ivec2(1)+7*ivec2(i%3,i/3))/16;
+        vec2 v=flowAt(pos);
+        if (!valid_move(v) || distance(v,centreFlow)>.35) atomicAdd(outliers,1u);
+    }
     if (live) {
         vec2 v=flowAt(ivec2(px));
         bool reject=false;
+        // A fractional projection can agree by rounding at one flat
+        // extremum but disagree elsewhere on the same textured surface.
+        // One such lane can contaminate the group's shared response fit.
+        // Require the entire tile to agree, keeping exact pans intact.
+        if (valid_move(v) && distance(v,round(v))>.001)
+            reject=peakError(prevb(vec2(px)+.5+v)-imageLoad(Proxy,ivec2(px)).rgb)>.0005;
         {
             // Include the motion halo outside this workgroup. A stationary
             // background can have an independently moving occluder nearby.
@@ -993,7 +1025,7 @@ void body(uvec2 px) {
         // Rejected tiles are filled in STEP 4. Only the trust pyramid
         // reads this pair first. Return to main so every invocation still
         // participates in the workgroup reduction and its barriers.
-        if ((pc.flags & kRepairPair)!=0u && (mixedMotion!=0u || smallTexture>=16u)) {
+        if ((pc.flags & kRepairPair)!=0u && (mixedMotion!=0u || outliers>4u || smallTexture>=16u)) {
             imageStore(Trust,ip,vec4(0.));
             if ((pc.flags & 2097152u)!=0u) imageStore(TrustDbg,ip,vec4(0.));
             st(0u,ip,vec3(0.));
