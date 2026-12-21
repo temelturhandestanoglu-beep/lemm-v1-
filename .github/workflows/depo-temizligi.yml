@@ -1,0 +1,71 @@
+name: Lemmylevni depo temizliği
+on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/depo-temizligi.yml']
+permissions:
+  pull-requests: read
+  contents: read
+  actions: read
+concurrency:
+  group: lemmylevni-depo-temizligi
+  cancel-in-progress: false
+jobs:
+  survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    if: github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.run_attempt == '1' && github.event.head_commit.message == 'Depo düzeni | Dal, etiket, yayın ve geçici derlemelerin salt okunur envanteri'
+    steps:
+      - name: survey
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PYCODE'
+          import json,os,subprocess as sp
+          r=os.environ['GITHUB_REPOSITORY']
+          assert r=='temelturhandestanoglu-beep/lemm-v1-'
+          def api(path):
+              return json.loads(sp.check_output(['gh','api','repos/'+r+'/'+path]))
+          def pages(path,key=None):
+              for n in range(1,51):
+                  resp=api(path+('&' if '?' in path else '?')+'per_page=100&page='+str(n))
+                  a=resp[key] if key else resp
+                  yield from a
+                  if len(a)<100:return
+              raise RuntimeError(path)
+          def rec(kind,*values):
+              print('ROW',kind,json.dumps(list(values),separators=(',',':')),flush=True)
+          branches={b['name']:b for b in pages('branches')}
+          tags={b['name']:b['commit']['sha'] for b in pages('tags')}
+          for name,b in branches.items():
+              rec('B',name,b['commit']['sha'],b['protected'])
+          for name,sha in tags.items():
+              if '2.1' in name or '2.2' in name or sha in [b['commit']['sha'] for b in branches.values()]:rec('T',name,sha)
+          rec('SUMMARY',len(branches),len(tags),api('releases/latest')['id'],api('commits/'+os.environ['GITHUB_SHA'])['parents'][0]['sha'])
+          for x in pages('releases'):
+              rec('R',x['id'],x['tag_name'],x['draft'],x['prerelease'],x['target_commitish'],[[a['id'],a['name'],a['size']] for a in x['assets']])
+          for p in pages('pulls?state=open'):
+              rec('P',p['number'],p['head']['ref'],p['base']['ref'])
+          for status in ('in_progress','waiting','queued','pending','requested'):
+              for row in pages('actions/runs?status='+status,'workflow_runs'):
+                  rec('BUSY',row['head_branch'],row['id'],status)
+          for name,b in branches.items():
+              if not name.startswith('work/') or name.endswith('-yamalar'): continue
+              h=b['commit']['sha']
+              eq=[q for q,v in branches.items() if v['commit']['sha']==h and q.startswith('kaynak/')]
+              if eq:
+                  rec('SAME',name,eq);continue
+              for trial in ['kaynak/2.1.17-ekstrapolasyon','kaynak/2.2-renk','kaynak/2.2.1-ana','kaynak/2.2.2','kaynak/2.1.16','kaynak/2.0.6-stable-base','arsiv/tum-dallar-20261130']:
+                  candidate=branches[trial]['commit']['sha']
+                  p=sp.run(['gh','api','repos/'+r+'/compare/'+h+'...'+candidate+'?per_page=1','--jq','.status'],capture_output=True,text=True)
+                  if p.returncode==0 and p.stdout.strip() in ('ahead','identical'):
+                      rec('ANCESTOR',name,trial);break
+              else:rec('DISTINCT',name,api('commits/'+h)['commit']['committer']['date'])
+          for a in pages('actions/artifacts','artifacts'):
+              if a['expired']:continue
+              w=a.get('workflow_run') or {}
+              rec('A',a['id'],a['name'],a['size_in_bytes'],w.get('id'),w.get('head_branch'),w.get('head_sha'),a.get('digest'),a['created_at'][:10])
+          print('SURVEY_OK')
+          PYCODE
