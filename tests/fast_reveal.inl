@@ -15,6 +15,7 @@ int fastReveal(Gpu& gpu, Surrogate& net, const char* shaders)
         auto clip=run(gpu,net,shaders,mode);
         if (kind==2) neutral=clip;
         if (kind==3) require(clip!=neutral,"Fast strength stopped working");
+        unsigned total=0, samples=0;
         for (unsigned scene=0;scene<std::size(scenes);++scene)
         {
             unsigned sum=0,peak=0,tail=0,n=0,nonzero=0;
@@ -36,9 +37,15 @@ int fastReveal(Gpu& gpu, Surrogate& net, const char* shaders)
             // Include the two-pixel reach of the nonlinear reference filter.
             // No false colour on the flat control, even with object motion.
             if (!n || (!scene && (sum || tail)) || peak>2 || sum>n || tail>n/12) clean=false;
+            total+=sum; samples+=n;
             std::printf("TRAIL path=%s setting=%d scene=%u sum=%u peak=%u over1=%u tail=%u samples=%u\n",
                         mode.name,std::abs(kind),scene,sum,peak,nonzero,tail,n);
         }
+        // A separate flat-wall bound for each strength and each test kernel.
+        // The lowest uncorrected 2.2.2 mean was 42726 / 43428. Keep the
+        // average below 0.04 levels without relaxing the peak or stop tests.
+        if (kind==2 || kind==3)
+            require(samples==43428 && total*25<=samples,"Excess Fast trail on the revealed wall");
     }
     require(clean,"Moving panel left a trail on the uncovered wall");
     mode.trail=false;

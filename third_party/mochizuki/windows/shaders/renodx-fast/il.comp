@@ -321,13 +321,15 @@ void stable_reduce(uvec2 px,bool live) {
         if ((pc.flags & kRepairPair) != 0u) {
             weight = imageLoad(Trust,ip).r;
             // Do not let the edge of a corrected region seed a new block ghost.
-            weight *= 1.0 - smoothstep(.003, .014, length(old.rgb - fresh));
+            weight *= 1.0 - smoothstep(.0005, .002, length(old.rgb - fresh));
         }
 #if !FILLED_CONFIDENCE
         weight=imageLoad(Trust,ip).r;
 #endif
         j=weight*vec4(old.rgb-fresh,1);
-        st=vec2(old.a>.5?1:0,1); // P1 private metadata = current stay, not P2 confidence.
+        // A successful local fit tags the active slot with +2 until
+        // step 1 stores its measurement. Keep the original stay decision.
+        st=vec2((old.a>1.5?old.a-2.:old.a)>.5?1:0,1); // P1 private metadata = current stay, not P2 confidence.
     }
     s_c17jump[li]=j;s_c17stay[li]=st;barrier();
     if(live && (loc.x&7u)==0u && (loc.y&7u)==0u) {
@@ -539,11 +541,144 @@ vec3 edge_feature(ivec2 c, vec3 centre, out vec2 slope) {
     slope = vec2(dot(d-a,luma),dot(e-b,luma));
     return centre - .25 * (a+b+d+e);
 }
+// Recover the missing edit from the most recent measured responses in the
+// previous frame. The other slot was evaluated at that time. Only read
+// immutable source images, current proxy (slot zero) or model output (one).
+vec3 fitSource(ivec2 p, bool last, bool second) {
+    vec3 b = last ? texelFetch(BasePrev,p,0).rgb : imageLoad(Proxy,p).rgb;
+    if (!second) return b;
+    vec3 first=last ? b+texelFetch(S0,p,0).rgb : imageLoad(Answer,p).rgb;
+    if ((pc.styles&3u)==0u && pc.inten.x==1.) return clamp(first,0.,1.);
+    return post(0u,b,first);
+}
+vec3 fitDetail(ivec2 p, vec3 central, bool last, bool second) {
+    ivec2 hi=ivec2(pc.size)-1;
+    vec3 mean=fitSource(max(p-ivec2(1,0),ivec2(0)),last,second)
+        +fitSource(max(p-ivec2(0,1),ivec2(0)),last,second)
+        +fitSource(min(p+ivec2(1,0),hi),last,second)
+        +fitSource(min(p+ivec2(0,1),hi),last,second);
+    return central-.25*mean;
+}
+// Build one neighbourhood per workgroup from the last fully measured pass.
+// No current-frame increments are read by another invocation here.
+shared uint fitPixels;
+const int kFitCount = 48;
+shared vec4 fitColour[kFitCount],fitEdge[kFitCount],fitDelta[kFitCount];
+// Limit work in a tile with widespread motion or a camera cut. Samples
+// are shared by all affected pixels and no extra network pass is recorded.
+int fitSamples() { return fitPixels>160u ? 36 : kFitCount; }
+void prepareFit(bool second,uvec2 px,bool live) {
+    uint i=gl_LocalInvocationIndex;
+    if(i==0u) fitPixels=0u;
+    barrier();
+    if(live && imageLoad(Trust,ivec2(px)).r < 1.) atomicAdd(fitPixels,1u);
+    barrier();
+    if(fitPixels!=0u && i<uint(fitSamples())) {
+        float angle=float(i)*2.399963;
+        ivec2 offset=ivec2(round(vec2(cos(angle),sin(angle))*sqrt(float(i)*(1600./float(kFitCount)))));
+        ivec2 centre=ivec2(gl_WorkGroupID.xy)*16+ivec2(8);
+        // Reflect the neighbourhood at frame edges instead of collecting
+        // repeated clamped border texels into a single, biased observation.
+        ivec2 last=ivec2(pc.size)-1;
+        ivec2 c=last-abs(last-abs(centre+offset));
+        if (any(lessThan(c,ivec2(0))) || any(greaterThanEqual(c,ivec2(pc.size)))) {
+            fitColour[i]=vec4(-2.);
+            fitEdge[i]=fitDelta[i]=vec4(0.);
+        } else {
+            vec3 a=fitSource(c,true,second);
+            // Scale the response by available colour headroom once per sample.
+            vec3 inv=1./max(vec3(.025),a*(1.-a));
+            fitColour[i]=vec4(a,inv.r);
+            fitEdge[i]=vec4(fitDetail(c,a,true,second)*inv,inv.g);
+            fitDelta[i]=vec4(second?texelFetch(S1,c,0).rgb:texelFetch(S0,c,0).rgb,inv.b);
+        }
+    }
+    barrier();
+}
+// Weighted local fit of colour and edge response from the previous pass.
+// Restrict extrapolation and leave the spatial fallback intact when no
+// comparable neighbourhood exists.
+vec3 fitPair(ivec2 p, vec3 fallback, bool second, out bool accepted) {
+    accepted=false;
+    vec3 b=fitSource(p,false,second);
+    vec3 d=fitDetail(p,b,false,second);
+    vec3 range0=max(vec3(.025),b*(1.-b));
+    d/=range0;
+    float tot=0.;
+    vec3 bx=vec3(0),dx=vec3(0),ex=vec3(0);
+    mat3 bb=mat3(0),bd=mat3(0),be=mat3(0);
+    vec3 dd=vec3(0),de=vec3(0);
+    vec3 lo=vec3(10),hi=vec3(-10);
+    float closest=1., sumSquares=0.;
+    int matches=0;
+    int count=fitSamples();
+    for(int i=0;i<count;i++){
+        vec3 a=fitColour[i].rgb;
+        vec3 x=a-b;
+        if(!(dot(x,x)<=.065)) continue;
+        vec3 y=fitEdge[i].rgb-d;
+        float r=dot(x,x)+.02*dot(y,y);
+        if(!(r<=.080)) continue;
+        vec3 z=fitDelta[i].rgb;
+        if(!all(lessThanEqual(abs(z),vec3(1.)))) continue;
+        closest=min(closest,r);
+        lo=min(lo,z);hi=max(hi,z);
+        z*=vec3(fitColour[i].a,fitEdge[i].a,fitDelta[i].a);
+        float w=.001/(.00035+r);
+        ++matches;
+        sumSquares+=w*w;
+        tot+=w;bx+=w*x;dx+=w*y;ex+=w*z;
+        bb+=outerProduct(x*w,x);dd+=w*y*y;bd+=outerProduct(x*w,y);
+        be+=outerProduct(x*w,z);de+=w*y*z;
+    }
+    // A single high weight must not turn an isolated response into a fit.
+    if (matches<3 || !(tot>=.15 && tot*tot>=1.8*sumSquares && closest<=.008)) return fallback;
+    // Centre the moments, regularize the 3x3 colour system and solve
+    // for the remaining edge coefficient independently in each channel.
+    float reg=0.0000005*tot;
+    bb-=outerProduct(bx,bx/tot);dd-=dx*dx/tot;bd-=outerProduct(bx,dx/tot);
+    be-=outerProduct(bx,ex/tot);de-=dx*ex/tot;
+    mat3 regular=bb+mat3(reg);
+    if (!(determinant(regular)>1.e-26)) return fallback;
+    mat3 invb=inverse(regular);
+    mat3 temp=transpose(bd)*invb;
+    mat3 dd1=temp*bd,de1=temp*be;
+    vec3 response=(de-vec3(de1[0].x,de1[1].y,de1[2].z))/max(vec3(reg),dd+reg*10.-vec3(dd1[0].x,dd1[1].y,dd1[2].z));
+    vec3 pred=range0*(ex-(invb*bx)*be-(dx-temp*bx)*response)/tot;
+    if (!all(lessThan(abs(pred),vec3(1)))) return fallback;
+    if (any(greaterThan(abs(pred-clamp(pred,lo,hi)),vec3(.026)))) return fallback;
+    accepted=true;
+    return clamp(pred,lo-.012,hi+.012);
+}
 void body(uvec2 px);
 void main() {
     const uvec2 px = gl_GlobalInvocationID.xy;
     const bool live = all(lessThan(px, pc.size));
-    if(STEP==6u){stable_reduce(px,live);return;}
+    // Keep partial 16x16 groups in the same barrier sequence.
+    if ((pc.flags & kRepairPair)!=0u &&
+        ((STEP==6u && pc.slot==0u)||(STEP==4u && pc.slot==1u)))
+        prepareFit(STEP==6u,px,live);
+    // Slot one needs this frame's measured first-pass output. Step 6
+    // reads it before the display pass starts writing Answer. The other
+    // slot is reconstructed before the model in step 4.
+    if(STEP==6u){
+        stable_reduce(px,live);
+        if (live && (pc.flags & kRepairPair)!=0u && pc.slot==0u) {
+            ivec2 p=ivec2(px);
+            float support=imageLoad(Trust,p).r;
+            if (support<1.) {
+                vec4 moved=ld4(1u,p);
+                bool ok;
+                vec3 v=fitPair(p,moved.rgb,true,ok);
+                if(ok) {
+                    vec4 mark=ld4(0u,p);
+                    st_meta(0u,p,mark.rgb,mark.a+2.);
+                    st_meta(1u,p,mix(v,moved.rgb,support),moved.a);
+                }
+            }
+        }
+        return;
+    }
     if (STEP == 0u && (pc.flags & 536870912u) != 0u) {   // (every invocation of the group: the barriers)
         if (live) body(px);
         pyr1(px, live);
@@ -604,17 +739,20 @@ void body(uvec2 px) {
         }
         const bool keep = (pc.flags & 268435456u) != 0u;
         vec3 z = keep ? imageLoad(Proxy, ip).rgb : imageLoad(Base, ip).rgb;
+        bool accepted=false;
         for (uint i = 0u; i < pc.n; ++i) {
             const vec4 old=ld4(i,ip);
             vec3 fill = donor != ip ? ld(i,donor) : pull(i,vec2(px)+0.5,bil,wl);
             // A coarse fill can still mix foreground into the gap. Limit its
             // weight until a slot has measured the uncovered surface.
             if ((pc.flags & kRepairPair) != 0u && donor == ip) fill *= .33;
+            if ((pc.flags & kRepairPair)!=0u && pc.slot==1u && i==0u)
+                fill = fitPair(ip,fill,false,accepted);
             const vec3 v=mix(fill,old.rgb,trust);
             // Rebuild a missing history sample from this frame's surface.
             if (i == pc.slot && (pc.flags & (kRepairPair|2u)) == (kRepairPair|2u))
                 imageStore(Hist, ip, vec4(clamp(z + v, 0.0, 1.0), 1.0));
-            st_meta(i,ip,v,old.a);
+            st_meta(i,ip,v,old.a+((accepted && i==pc.slot)?2.:0.));
             if (i < pc.slot) z = post(i, z, z + v);
         }
         if (keep) imageStore(Base, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Proxy, ip).a));
@@ -669,19 +807,26 @@ void body(uvec2 px) {
         // both places are one; a moving scene: the moved place fits.)
         const bool raw_inside=inside; float raw_depth=1;
         float stay = 0.0, trust = 1.0;
+        bool fixedDetail=false;
         float t_v = 1.0, t_b = 1.0, t_d = 1.0;   // (each test's own answer, kept in TrustDbg for NR_IL_DEBUG=2)
         vec3 lo = vec3(1e9), hi = vec3(-1e9), pq = vec3(0.0);
         if ((pc.flags & 1u) != 0u) {
             // 3 x 3 means of luma (film grain does not trip it): this frame's, last frame's moved, last frame's in place
             const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
-            float l = 0.0, em = 0.0, es = 0.0;
+            float l = 0.0, em = 0.0, es = 0.0; float shapeError=0.0;
+            int stillNeighbours=0;
             for (int y = -1; y <= 1; ++y)
                 for (int x = -1; x <= 1; ++x) {
                     const ivec2 c = clamp(ip + ivec2(x, y), ivec2(0), ivec2(pc.size) - 1);
                     const vec3 cb = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, pm = prevb(q + vec2(x, y));
                     l += dot(cb, lw);
+                    vec3 change=abs(pm-cb);
+                    shapeError=max(shapeError,max(change.r,max(change.g,change.b)));
                     em += dot(pm, lw);
-                    es += dot(texelFetch(BasePrev, c, 0).rgb, lw);
+                    vec3 stationary=texelFetch(BasePrev, c, 0).rgb;
+                    es += dot(stationary, lw);
+                    if ((pc.flags & kRepairPair)!=0u && all(lessThan(abs(cb-stationary),vec3(.001))) &&
+                        all(lessThan(abs(cb-b.rgb),vec3(.012)))) ++stillNeighbours;
                     lo = min(lo, cb); hi = max(hi, cb);   // (the box test's range)
                     if (x == 0 && y == 0) pq = pm;
                 }
@@ -700,6 +845,16 @@ void body(uvec2 px) {
                     vec3 here = abs(b.rgb - texelFetch(BasePrev, ip, 0).rgb);
                     vec3 moved = abs(b.rgb - pq);
                     float miss = min(max(here.r, max(here.g, here.b)), max(moved.r, max(moved.g, moved.b)));
+                    // A still overlay may have unrelated motion from behind it.
+                    bool overlay = max(here.r,max(here.g,here.b)) < .003 &&
+                                   max(moved.r,max(moved.g,moved.b)) > .075 && stay > .5 &&
+                                   all(lessThan(max(pq-hi,lo-pq),vec3(.08)));
+                    // An unchanged, high-contrast line with matching neighbours
+                    // can be stationary over a moving surface.
+                    fixedDetail=raw_inside && stillNeighbours>=2 && edge>.16 &&
+                                max(here.r,max(here.g,here.b)) < .001 &&
+                                max(moved.r,max(moved.g,moved.b)) > .08;
+                    if (!overlay) bad=max(bad,smoothstep(.015,.038,shapeError));
                     bad = max(bad, smoothstep(.012, .030, miss - .02 * edge));
                 }
                 trust = min(trust, 1.0 - bad);
@@ -776,7 +931,10 @@ void body(uvec2 px) {
         // increments are 0) - marked not used, so the fill continues the neighbours' into the strip instead of leaving
         // it with this frame's slot alone (a bright band along the edge the camera turns or shakes towards)
         if ((pc.flags & 33554433u) == 33554433u && !inside) trust = 0.0;
+        if (fixedDetail) { stay=1.; trust=1.; }
         if (invalid_move) { inside = false; stay = 0.0; trust = 0.0; }
+        // The tile ballot and the individual fill must see the same valid value.
+        if ((pc.flags & kRepairPair) != 0u && !(trust>=0. && trust<=1.)) trust=0.;
         if ((pc.flags & 652u) != 0u) imageStore(Trust, ip, vec4(trust));
         if ((pc.flags & 2097152u) != 0u) imageStore(TrustDbg, ip, vec4(trust, t_v, t_b, t_d));
         vec3 z = b.rgb;
@@ -851,6 +1009,11 @@ void body(uvec2 px) {
                 match *= 1.0 - smoothstep(.012, .055, delta);
                 residual = (fresh - previous) * (1.0 - support) * match * (1.0 - agreement);
                 repair *= 1.0 - max(agreement,match);
+                if (ld4(pc.slot,ip).a>1.5) {
+                    float reject=smoothstep(.055,.13,length(other-fresh));
+                    residual*=reject;
+                    repair*=reject;
+                }
             }
         }
         float history_lead=0; // fresh store deferred; same RGB, lead metadata only
