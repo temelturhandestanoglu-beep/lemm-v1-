@@ -25,6 +25,24 @@ Hızlı 2 Geçiş artık önceki karedeki düzeltmenin aynı yüzeye ait olup ol
 
 Bu filtreler üretimdeki sinir ağının yerine kullanıldı. Sonuçlar algılanan iz miktarını veya gerçek oyundaki yüzdeyi göstermez. RX 9070 XT üzerinde oyun, FPS ve giriş gecikmesi ölçülmedi.
 
+## Eski Ekstrapolasyon ile Hızlı 2 Geçiş arasındaki fark
+
+[2.1.16’da Ekstrapolasyon](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/1a44bfe290282808d79ccdfa20b86d04b3a36e81/third_party/mochizuki/windows/src/core/nr_renodx.cpp#L1949-L1960) aynı karede hesaplanan düzeltmeyi güçlendiriyordu. [2.1.17’de birleşen Hızlı yöntem](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/11040b225f85fcdbd77bfaad5394466226b853b8) normal karelerde iki aşamayı sırayla güncelliyor. Diğer aşamanın düzeltmesini hareket vektörleriyle yeni konuma taşıyor. Bir nesne sabit bir duvarın önünden çekilince duvarın hareketi sıfır olabilir. Önceki karede aynı konumda başka bir yüzey bulunduğu için eski renk yeni yüzeye sızabilir. Hızlı modda 3,00, iki aşamanın sonucunu güçlendiriyor. Üçüncü bir model çalıştırmıyor.
+
+Bunu ayırmak için iki klipte geometrinin, hareket vektörlerinin ve varsa derinliğin tamamı aynı tutuldu. Yalnız geçmişteki nesnenin rengi değişti. Arka plan açılınca iki klibin giriş görüntüleri de birebir aynı oldu. Aşağıdaki değerler ilk dört karede o bölgede kalan ortalama mutlak RGB farkıdır (0–255). Testte tam sahne derinliği yoktu. Dokuz sentetik sahne, iki farklı filtre, 128 × 72 SDR ve her ölçüm için 73.968 kanal örneği kullanıldı. Aynı geçmişli kontrol çiftleri eşleşti.
+
+| Yöntem | 2,00 veya 2 geçiş | 3,00 veya 3 geçiş |
+|---|---:|---:|
+| 2.1.16 Ekstrapolasyon | 0 | 0 |
+| Gerçek geçişler | 0 | 0 |
+| 2.1.17 Hızlı | 0,8813 | 1,2453 |
+| 2.2 ana paket Hızlı | 0,1016 | 0,1555 |
+| 2.1.17 Hızlı’ya göre azalma | %88,47 | %87,51 |
+
+2.2’de 3,00 güçte ilk karede 0,514 olan fark ikinci karede 0,104’e, üçüncü ve dördüncü kare ortalamasında 0,002’ye düştü. Ayrı bir deneyde yalnız 2.2’nin çift düzeltmesini kapatınca sekiz çıktının tamamı 2.1.17 ile bayt bayt eşleşti. Tam sahne derinliği sağlandığında iki sürümde de sonuçlar 0,0308 ve 0,0541 oldu. Derinliksiz yolun düzeltmesini bu durumda zorlamak hatayı 0,0560 ve 0,0917’ye yükseltti.
+
+Görüntü benzerliği ayrı bir ölçümdür. Birinci klibin tamamında Gerçek 2’ye göre ortalama mutlak RGB farkı, 2,00 güçte Ekstrapolasyon ile 5,836 ve 2.2 Hızlı ile 0,253 oldu. Bu deneyde kare üretimi kapalıydı. Yazılımsal Vulkan üzerinde gerçek geçiş kodu, sinir ağının yerine ise kendi geçmişi olmayan iki filtre çalıştırıldı. Sıfır, bu deneyde geçmişteki renk değişiminin artık ölçülemediği anlamına gelir. Gerçek model ve oyunlarda iz görülmeyeceğini kanıtlamaz.
+
 ## Paket denetimleri
 
 - Lemmylevni iş akışında 10 iş başarılı oldu. İsteğe bağlı ayrı kaynak derlemesi atlandı. [Ayrı biçim denetimindeki](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334938) 62 dosyada 19.821 bildirim [önceki çalışmayla](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50700219803) aynı kaldı.
