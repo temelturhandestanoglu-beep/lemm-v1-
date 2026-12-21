@@ -1,8 +1,25 @@
 # Lemmylevni depo envanteri
 
-## 21 Aralık 2026 · 2.2 ana paketi
+## 21 Aralık 2026 · Lemmylevni 2.2 · Güncel ana paket
 
-[Lemmylevni-2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2-ana/Lemmylevni-2.2-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-ana) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334795) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50711743636) · [Testler](evidence/2.2-ana/README.md)
+[Lemmylevni-2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2-renk/Lemmylevni-2.2-Tam-Kurulum.zip) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-renk) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50859334837) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50870043203) · [Ölçümler](evidence/2.2-renk/README.md)
+
+`lemmylevni-2.2-renk` etiketi ve `kaynak/2.2-renk` dalı [8955f90e183734a31ba20ac9fcfd71c2594dd495](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8955f90e183734a31ba20ac9fcfd71c2594dd495) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2-renk`. Yayın 491696824, dosya 917416295, boyut 438.448.673 bayt.
+
+- ZIP SHA-256 `dae14c3e1b3cfc27561b72a86d7cb1375ec244397fed974ee980b75d94b7f6b6`
+- SHA256SUMS.txt SHA-256 `420ffc01ad0a24ea31d69ae6a198e31e7a3ce421c6f52ae1b5c5fe4250d2bff8`
+
+Latest olarak işaretlenen paket yeniden indirilip doğrulandı. Önceki iki yayın kaydı 490624117 ve 491317681 kaldırıldı. 2.1.17 yayını 490139068, kaynak dalları, etiketler ve test raporları korundu.
+
+## 21 Aralık 2026 · 2.2.1 · Arşiv
+
+Kurulum yayından kaldırıldı. [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.1-ana) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [Testler](evidence/2.2.1-ana/README.md)
+
+`lemmylevni-2.2.1-ana` ve `kaynak/2.2.1-ana` aynı [dc3148b](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/dc3148bfe20efb498e0c5aecc302fe87ecb717eb) kaydını koruyor. Paket 438.489.033 bayt. SHA-256 `cca67139f96201aad05e59bee3bb9429d2710d88994012016c689419e9faa67a`.
+
+## 21 Aralık 2026 · Önceki 2.2 ana paketi · Arşiv
+
+Kurulum yayından kaldırıldı. [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-ana) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334795) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50711743636) · [Testler](evidence/2.2-ana/README.md)
 
 `lemmylevni-2.2-ana` etiketi ve `kaynak/2.2-ana` dalı [0aecc09b881b8f6affc7eed37ff85fecc9399431](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/0aecc09b881b8f6affc7eed37ff85fecc9399431) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2-cronos`. Paket 438.451.712 bayt. SHA-256 `6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9`.
 
@@ -10,7 +27,7 @@ Yeni yayın (490624117) indirildikten ve içeriği doğrulandıktan sonra ilk 2.
 
 ## 21 Aralık 2026 · 2.2.2
 
-Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.2)
+Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.2)
 
 `lemmylevni-2.2.2` etiketi ve `kaynak/2.2.2` dalı [cd78fe0f451144da61d0c6a0559ebc48819ad0e5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/cd78fe0f451144da61d0c6a0559ebc48819ad0e5) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2.2`.
 
@@ -20,7 +37,7 @@ Paket 438.426.460 bayt. SHA-256 `d7c4da1f0bf88a97823becec6091086261553f017cd6273
 
 ## 20 Aralık 2026 · 2.2.1
 
-Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.1)
+Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.1)
 
 `lemmylevni-2.2.1` etiketi ve `kaynak/2.2.1` dalı [f17dd898831cc2cecc59f5cb239c76c3a0a3420b](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f17dd898831cc2cecc59f5cb239c76c3a0a3420b) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2.1`.
 
@@ -30,7 +47,7 @@ Paket 438.419.613 bayt. SHA-256 `1b9a3489ca364ed5ffb159fdbcce4b1408589d22c290e12
 
 ## 20 Aralık 2026 · 2.2
 
-Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2)
+Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2)
 
 `lemmylevni-2.2` etiketi ve `kaynak/2.2` dalı [8c747e7a8a5c932aa93c804cdf5f04defe63a5f1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8c747e7a8a5c932aa93c804cdf5f04defe63a5f1) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2`.
 

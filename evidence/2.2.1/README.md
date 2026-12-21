@@ -1,6 +1,6 @@
 # Lemmylevni 2.2.1 · Son denetimler
 
-20 Aralık 2026 · Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) · [Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/f17dd898831cc2cecc59f5cb239c76c3a0a3420b/lemmylevni/OKU.md) · [Kaynak ve teknik incelemeler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/f17dd898831cc2cecc59f5cb239c76c3a0a3420b/evidence/2.2.1)
+20 Aralık 2026 · Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk) · [Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/f17dd898831cc2cecc59f5cb239c76c3a0a3420b/lemmylevni/OKU.md) · [Kaynak ve teknik incelemeler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/f17dd898831cc2cecc59f5cb239c76c3a0a3420b/evidence/2.2.1)
 
 **AMD MFG deneyseldir.** Uyumlu RX 9000 ve Windows 11 gerekir. Aşağıdaki deneyler işlemci, yazılımsal grafik aygıtı, Windows derlemesi ve paket üzerindedir. Bu sürümde fiziksel RX 9070 XT ile oyunda görüntü, kare hızı, giriş gecikmesi, VRAM ve uzun oturum kararlılığı ölçülmedi.
 

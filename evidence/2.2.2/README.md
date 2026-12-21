@@ -59,7 +59,7 @@ Aynı girdilerle yapılan sürüm karşılaştırmasında 188.416 geçerli F5 ka
 
 ## 21 Aralık 2026 · 2.2.2
 
-Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.2)
+Eski kurulum yayından kaldırıldı. [Güncel 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.2)
 
 `lemmylevni-2.2.2` etiketi ve `kaynak/2.2.2` dalı [cd78fe0f451144da61d0c6a0559ebc48819ad0e5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/cd78fe0f451144da61d0c6a0559ebc48819ad0e5) kaydına bağlı. Geliştirme dalı `work/lemmylevni-2.2.2`.
 

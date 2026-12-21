@@ -1,12 +1,14 @@
 # Lemmylevni 2.2.1 · Ortak Hızlı geçiş ve kurulum testleri
 
-21 Aralık 2026 · [Kaynak dc3148b](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/dc3148bfe20efb498e0c5aecc302fe87ecb717eb) · [Windows ve Linux doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [Karşılaştırılan 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana)
+> Arşiv kaydı. Bu kurulum yayından kaldırıldı. [Güncel 2.2 paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk)
+
+21 Aralık 2026 · [Kaynak dc3148b](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/dc3148bfe20efb498e0c5aecc302fe87ecb717eb) · [Windows ve Linux doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [Karşılaştırılan 2.2 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-ana/README.md)
 
 ## Sonuç
 
-[**Lemmylevni-2.2.1-Tam-Kurulum.zip**](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2.1-ana/Lemmylevni-2.2.1-Tam-Kurulum.zip) · [Sürüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2.1-ana) · [Latest ve indirme denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50819492585) · [Paket doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50818328873)
+**Lemmylevni-2.2.1-Tam-Kurulum.zip** · [Arşiv kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2.1-ana) · [Latest ve indirme denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50819492585) · [Paket doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50818328873)
 
-**Lemmylevni 2.2.1**, iki aşamayı dönüşümlü çalıştıran Hızlı 2 Geçiş’te 2,00 ve 3,00 güçte önceki kareden taşınan renk izini azaltmayı amaçlıyor. Ara 1, aynı yayın kaydında Lemmylevni 2.2.1 olarak yayımlandı. ZIP dosyasının adı değişti. İki dosyanın içeriği bayt bayt eşleşti. Daha önceki sürüm kaydı korunuyor. Güncel paketin etiketi `lemmylevni-2.2.1-ana`.
+**Lemmylevni 2.2.1**, iki aşamayı dönüşümlü çalıştıran Hızlı 2 Geçiş’te 2,00 ve 3,00 güçte önceki kareden taşınan renk izini azaltmayı amaçlıyor. Ara 1, aynı yayın kaydında Lemmylevni 2.2.1 olarak yayımlandı. ZIP dosyasının adı değişti. İki dosyanın içeriği bayt bayt eşleşti. Bu arşiv kaydının etiketi `lemmylevni-2.2.1-ana`.
 
 | Paket bilgisi | Değer |
 |---|---|
@@ -25,7 +27,7 @@
 2. Aynı sahnede ve aynı kamera hareketinde Hızlı 2 Geçiş’i önce 2,00 sonra 3,00 güçle karşılaştırın. Referans olarak karşılık gelen Gerçek geçişleri kullanın.
 3. Hareketli karakterin arkasından açılan duvarı, kamera durduğu ilk anı ve nesnenin kendi üzerindeki ince dokuyu ayrı ayrı gözlemleyin.
 
-Kurucu başarısız güncellemeyi otomatik geri almayı dener. **3 · Kaldır** modu kaldırır. Önceki sürüme otomatik geçiş yapmaz. [Önceki paket ve kurulum bilgileri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) korunuyor.
+Kurucu başarısız güncellemeyi otomatik geri almayı dener. **3 · Kaldır** modu kaldırır. Önceki sürüme otomatik geçiş yapmaz. [Önceki paket ve kurulum bilgileri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-ana/README.md) korunuyor.
 
 ## İz neden yalnızca Hızlı modda görülebiliyor?
 

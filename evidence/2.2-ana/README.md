@@ -1,6 +1,8 @@
 # Lemmylevni 2.2 ana paketi
 
-21 Aralık 2026 · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-ana) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-ana) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334795) · [Kurulum ve yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50711743636)
+> Arşiv kaydı. Bu kurulum yayından kaldırıldı. [Güncel 2.2 paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk)
+
+21 Aralık 2026 · [Arşiv kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2-ana) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-ana) · [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50706334795) · [Kurulum ve yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50711743636)
 
 ## Hareketin ardından kalan iz
 
@@ -55,7 +57,7 @@ Görüntü benzerliği ayrı bir ölçümdür. Birinci klibin tamamında Gerçek
 |---|---|
 | Sürüm etiketi | `lemmylevni-2.2-ana` |
 | Kaynak | `0aecc09b881b8f6affc7eed37ff85fecc9399431` |
-| Dosya | [Lemmylevni-2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2-ana/Lemmylevni-2.2-Tam-Kurulum.zip) · 438.451.712 bayt |
+| Dosya | Lemmylevni-2.2-Tam-Kurulum.zip · 438.451.712 bayt |
 | ZIP SHA-256 | `6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9` |
 | SHA256SUMS.txt SHA-256 | `7a44641bdeb7297bb5a31b108882c4db3db88724bb1726b5af1fdd6701403e3a` |
 | renodx_il.spv SHA-256 | `8e01f8ac97ce7961defe1ae1dfe79f4598f1ebbe86ab171a0df33681b2682d51` |

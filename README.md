@@ -13,39 +13,38 @@ Lemmylevni, [OptiScaler](https://github.com/optiscaler/OptiScaler) ve AMD Radeon
 >
 > Lemmylevni'nin NVIDIA, AMD veya Intel ile resmî bir bağlantısı yoktur. DLSS, FSR ve XeSS ilgili şirketlerin ticari markalarıdır.
 
-## Lemmylevni 2.2.1 indir
+## Lemmylevni 2.2 indir
 
-**[Lemmylevni-2.2.1-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2.1-ana/Lemmylevni-2.2.1-Tam-Kurulum.zip)** · 418,2 MiB · Windows 64 bit
+**[Lemmylevni-2.2-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.2-renk/Lemmylevni-2.2-Tam-Kurulum.zip)** · 418,1 MiB · Windows 64 bit
 
-İlk kurulum ve güncelleme için aynı ZIP’i kullanın. İki Mochizuki modeli dahildir. Mochizuki NR ve XeFG için ayrıca NVIDIA dosyası gerekmez.
+Yeni ana paketin etiketi `lemmylevni-2.2-renk`. Eski 2.2 ile dosya adı aynı. İndirme bağlantısını veya aşağıdaki SHA-256 değerini kontrol edin. İlk kurulum ve güncelleme için tek ZIP yeterli. İki Mochizuki modeli pakette. Mochizuki NR ve XeFG için ayrıca NVIDIA dosyası gerekmez.
 
-[Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/lemmylevni/OKU.md) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2.1-ana) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2.1-ana)
+[Kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-renk/lemmylevni/OKU.md) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.2-renk) · [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.2-renk) · [Test sonuçları](evidence/2.2-renk/README.md)
 
 <details>
 <summary>İndirilen dosyayı doğrula</summary>
 
-Dosya boyutu 438.489.033 bayt.
+Dosya boyutu 438.448.673 bayt.
 
-SHA-256 `cca67139f96201aad05e59bee3bb9429d2710d88994012016c689419e9faa67a`
+SHA-256 `dae14c3e1b3cfc27561b72a86d7cb1375ec244397fed974ee980b75d94b7f6b6`
 
 </details>
 
-## 2.2.1’de neler değişti?
+## Bu 2.2 paketinde ne düzeldi?
 
-Bu sürüm **Ortak Hızlı 2 Geçiş** modunda 2,00 ve 3,00 güçte hareketli nesnelerin arkasında kalan renk izini azaltmaya odaklanıyor. Düzeltme oyun adından bağımsız çalışıyor.
+- **Renk ve tonlar.** Ortak Hızlı 2 Geçiş, 2.1.17’nin renk ve güç hesabını kullanıyor. Önceki 2.2 ve 2.2.1’de renk düzeltmesini 16×16 alanlar için ayrı tahmin eden işlem kaldırıldı.
+- **Hareket izi.** Bir nesne çekildiğinde arkasından görünen yüzeyin eski düzeltmeyi devralması sınırlandı. Hareket eden yüzeyin rengi ve konumu önceki kareyle eşleştiğinde iki geçişin rengi korunuyor. Kamera dönerken ekranda sabit kalan nesnelerin arkasından görünen zemin ayrıca denetleniyor. Düzeltme 2,00 ve 3,00 güçte oyun adından bağımsız çalışıyor.
+- **Korunan ayarlar.** Gerçek geçişler, XeFG gecikmesi, VSync, kuyruk, çarpan ve kayıtlı tercihler korunuyor. Yeni ayar eklenmedi.
 
-- **Yeni açılan yüzeyler.** Karakterin arkasından görünen zemine önceki karenin düzeltmesini uygulamadan önce renk ve hareket uyumu denetleniyor. Eşleşme güvenilir değilse eksik geçiş güncel görüntüden tahmin ediliyor.
-- **Kamera ve nesne hareketi.** Büyük bir nesnenin hareketini kamera kaydırmasından ayırmak için ekranın farklı noktaları kontrol ediliyor. Pikselden küçük konum farklarında yalnız bir pikselin eşleşmesi yeterli sayılmıyor.
-- **Ayrıntı ve renk.** Sabit, yüksek kontrastlı dokuların yakın çevresi güvenilir olduğunda önceki ölçüm korunuyor. Hareket vektörü sıfır olsa bile ışık ve gölge değişimleri denetleniyor. Uygun 8 bit SDR görüntülerde ara geçişin yuvarlaması hesaba katılıyor.
-- **Mevcut ayarlar.** Gerçek geçişler, Ekstrapolasyon, XeFG gecikmesi, VSync, kuyruk ve çarpan ayarları değişmedi. Yeni kullanıcı ayarı eklenmedi.
+**Renk testi** — Sabit görüntülerde ve düzenli kamera kaydırmada 2.1.17 ile karşılaştırılan 21.233.664 renk kanalı örneğinin tümü eşleşti. [Düz ve dokulu kartların](evidence/2.2-renk/KART.md) hızlı hareketinde renk örneklerinin merkezindeki ortalama mutlak fark 255 üzerinden en fazla 0,005 çıktı. [Kask kenarında](evidence/2.2-renk/KENAR.md) fark 2,00 güçte 0,36 ve 3,00 güçte 0,43 oldu. Tek tek piksellerde daha büyük farklar kalabiliyor.
 
-**Test sonucu ve sınırlar.** Sentetik 4K testinde iki güçte de önceki rengin ölçülen etkisi sıfıra indi. Rengi ve yönü değiştirilmiş ek duman testinde 3,00 güçte dokuz kanal örneğinde birer seviye fark kaldı. Bazı geniş yüzeylerde Gerçek geçişe göre küçük renk sapmaları arttı. Gerçek oyunlarda iz azalması, FPS ve giriş gecikmesi henüz ölçülmedi.
+**İz testi** — 24 sentetik sahnenin açılan yüzeylerinde toplam iz ölçümü iki güçte de 2.1.17’ye göre yaklaşık %98 azaldı. Nesnelerin kendisi de dahil tüm karede azalma yaklaşık %90. 4K deneyinde cisim aniden renk değiştirdiğinde sonraki üç karede ölçülen toplam geçmiş etkisi eski 2.2’den yüksek çıktı. Gerçek oyunlarda aynı oran doğrulanmadı.
 
-[Ölçümler ve bilinen sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2.1-ana/README.md) · [2.2 ile kaynak karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/lemmylevni-2.2-ana...lemmylevni-2.2.1-ana)
+[Sürümlerin karşılaştırması ve kask testi](evidence/2.2-renk/README.md) · [2.1.17 ile kaynak karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/lemmylevni-2.1.17...lemmylevni-2.2-renk)
 
 ## 2.1.17’den 2.2’ye neler değişti?
 
-**2.2’de birleştirilen geliştirmeler 2.2.1’e de dahil.** Önceki geliştirme sürümlerinde yapılan değişiklikler aşağıda özetleniyor. İki Mochizuki modeli, Gerçek geçişler ve mevcut XeFG gecikme ayarları korundu.
+Aşağıdaki geliştirmeler bu ana pakete dahildir.
 
 ### Görüntü kalitesi
 
@@ -68,11 +67,12 @@ Bu sürüm **Ortak Hızlı 2 Geçiş** modunda 2,00 ve 3,00 güçte hareketli ne
 - **GPU ve bellek yönetimi** iyileştirildi. DX11 köprüsü tamamlanmamış işleri erken bırakmıyor. Çözünürlük veya çarpan değişiminde bellek ayrılamazsa başarısız değişiklik geri alınıyor.
 - **Başlatma ve pencere seçimi** düzeltildi. Streamline’ın iki kez başlaması önlendi. Küçük yardımcı pencerelerin ana oyun penceresi sanılmasına karşı denetim eklendi.
 
-[Hareket testi ve sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-ana/README.md) · [2.1.17 ile kaynak karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/lemmylevni-2.1.17...lemmylevni-2.2-ana)
-
 ### Mevcut kurulumu güncelleme
 
-Oyunu kapatın ve ZIP’i boş bir klasöre çıkarın. **KUR.bat → Kur / güncelle → Mevcut ayarı veya paket varsayılanını koru** yolunu izleyin. Ana 2.2’den yükseltme bu yöntemle doğrulandı. Güncel paketin etiketi `lemmylevni-2.2.1-ana`. Önceki geliştirme kayıtları korunuyor.
+1. Oyunu kapatın. Ayrı ton testini kurduysanız o testin **KUR.bat** dosyasında önce oyunu seçin. Ardından **İşlem numarası → 2 · Testi geri al ve özgün dosyaları geri yükle** seçeneğini kullanın. Testi uyguladığınız her oyun için tekrarlayın.
+2. Yeni ZIP’i boş bir klasöre çıkarın. Yeni pakette **KUR.bat → Kur / güncelle → Mevcut ayarı veya paket varsayılanını koru** yolunu izleyin.
+
+Windows’ta x86 ve x64 oyunlar için 2.1.17, önceki 2.2 ve 2.2.1’den güncellemeyi sınadık. Her altı denemede de ayar dosyası aynen korundu. [Paket doğrulama kaydı](evidence/2.2-renk/kurulum.md)
 
 ## Cronos’ta AMD MFG
 
@@ -275,7 +275,7 @@ Windows 11 ve uyumlu RX 9000 sistemlerinde OptiScaler iki giriş yolunu yönetir
 
 Eski oyunlarda AMD ön denetimi başarısızsa işlem XeFG ile yeniden denenir. Çalışan sunum zinciri içinde sağlayıcı değiştirilmez. Hatalı veri geldiğinde oyun kendi kareleriyle devam edebilir. Daha önce NrBackend=off ayarladıysanız XeFG'nin hareket hesaplayabilmesi için NrBackend=mochizuki gerekir. NR kapalı kalabilir. Modern yükseltici yolunda standart FSR FG devreye girebilir.
 
-4K’da yüksek çarpan ek görüntü belleği gerektirir. [Bellek hesabı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/evidence/2.2/cadence.md) · [Kurucunun değiştirdiği ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/evidence/2.2.1/installer.md)
+4K’da yüksek çarpan ek görüntü belleği gerektirir. [Bellek hesabı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-renk/evidence/2.2/cadence.md) · [Kurucunun değiştirdiği ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-renk/evidence/2.2.1/installer.md)
 
 #### AMD FSR Frame Generation
 <p>Uyumlu oyunlarda AMD'nin kare üretimi teknolojisini kullanır.</p><p>2× kare üretimi sunar. Yükseltmesiz NR ile OptiFG kullanılırken bu seçenek devre dışıdır.</p>
@@ -339,15 +339,13 @@ Lemmylevni, NR açıkken belirli aralıklarla üç görüntüyü karşılaştır
 
 ## Hangi kart ve oyunlarda denendi?
 
-### Lemmylevni 2.2.1
+### Lemmylevni 2.2 · Güncel ana paket
 
-[Hareket izi, renk ve kurulum sonuçları](evidence/2.2.1-ana/README.md) · [4K ve geniş yüzey testleri](evidence/2.2.1-ana/UHD.md) · [Windows ve Linux doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071)
+[Renk, iz ve kurulum ölçümleri](evidence/2.2-renk/README.md) · [Windows ve Linux denetimleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50859334837) · [Yayın ve indirme doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50870043203)
 
-### Lemmylevni 2.2
+Hareketli yüzey deneylerinde yazılımsal Vulkan ve iki farklı filtre kullanıldı. RX 9070 XT üzerinde bu paketle oyun görüntüsü, FPS ve giriş gecikmesi ölçülmedi.
 
-[Hızlı 2 Geçiş ve Windows kurucu testleri](evidence/2.2-ana/README.md) sentetik hareket sahnelerini, ilk kurulumu ve dört eski paketten yükseltmeyi kapsıyor. Gerçek oyunda RX 9070 XT ile görüntü kalitesi, FPS ve gecikme ölçülmedi.
-
-Önceki incelemeler [ilk 2.2](evidence/2.2/README.md), [ilk 2.2.1](evidence/2.2.1/README.md) ve [2.2.2](evidence/2.2.2/README.md) raporlarında korunuyor.
+Önceki test kayıtları [eski 2.2](evidence/2.2-ana/README.md), [2.2.1](evidence/2.2.1-ana/README.md), [ilk 2.2](evidence/2.2/README.md), [ilk 2.2.1](evidence/2.2.1/README.md) ve [2.2.2](evidence/2.2.2/README.md) raporlarında korunuyor.
 
 ### Lemmylevni 2.1.17
 
@@ -425,7 +423,7 @@ XeFG oturum boyunca açık kaldı. Çarpan değişikliklerinde sorun kaydedilmed
 3. Oyunun çalıştırılabilir dosyasının bulunduğu klasörü seçin.
 <p>Oyun içinde <strong>Insert</strong> tuşuyla menüyü açın. Görüntü işleme için <strong>NR</strong>, kare üretimi için <strong>FG</strong> sayfasını kullanın.</p><p>Onarım ve kaldırma işlemleri için kurulum paketini saklayın.</p>
 
-[Ayrıntılı kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/lemmylevni/OKU.md)
+[Ayrıntılı kurulum kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-renk/lemmylevni/OKU.md)
 
 ## Bilinen sınırlar
 
@@ -446,7 +444,7 @@ Lemmylevni, aşağıdaki projelerden ve geliştiricilerin çalışmalarından ya
 | [OpenNR OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) | AMD NR altyapısı ve 32 bit oyun köprüsü | GPL-3.0 |
 | [Mochizuki DLSSNR-AMD](https://gitlab.com/mochizuki0323/DLSSNR-AMD) — mochizuki0323 | Vulkan tabanlı NR motoru | MIT |
 | [DLSSNR-RDNA3](https://github.com/mauri870/DLSSNR-RDNA3) — mauri870 | Deneysel RDNA3 çalışma altyapısı | MIT |
-| [NoExcuse-FG v1.5.5.1](https://github.com/versodv/noexcuse-fg/tree/795c5c85e5bbc1c87328dd7a438d011c8e6ba51e) — versodv | [AMD MFG uyarlamasının temeli](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/tools/amd-mfg/NOTICE.md) | MIT (bu sürüm) |
+| [NoExcuse-FG v1.5.5.1](https://github.com/versodv/noexcuse-fg/tree/795c5c85e5bbc1c87328dd7a438d011c8e6ba51e) — versodv | [AMD MFG uyarlamasının temeli](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-renk/tools/amd-mfg/NOTICE.md) | MIT (bu sürüm) |
 | [OpenFG](https://github.com/OpenNeuralRendering/OpenFG) | Alternatif kare üretimi | GPL-3.0-or-later |
 | [OpenSR](https://github.com/OpenNeuralRendering/OpenSR) | Alternatif çözünürlük yükseltme | GPL-3.0-or-later |
 | [OptiScaler-F5-DLSSNR-Multipass](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass) — janblade | Optik akış, sahne kesimi ve hareket güven maskesi | GPL-3.0 |
@@ -473,6 +471,6 @@ Bu projelerin geliştiricilerine ve katkıda bulunan herkese teşekkürler.
 ## Lisans
 <p>Lemmylevni, OptiScaler ile aynı GPL-3.0 lisansını kullanır.</p><p>Mochizuki NR kodu MIT, F5 optik akış kodu GPL-3.0 lisanslıdır.</p><p>Diğer bileşenlerin lisans ve atıf belgeleri kaynak kodunda ve kurulum paketindeki <code>Licenses</code> klasöründe bulunur.</p>
 
-[GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/LICENSE) · [Mochizuki MIT](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/third_party/mochizuki/LICENSE) · [F5 lisansı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2.1-ana/OptiScaler/legacy_motion/LICENSE)
+[GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-renk/LICENSE) · [Mochizuki MIT](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-renk/third_party/mochizuki/LICENSE) · [F5 lisansı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.2-renk/OptiScaler/legacy_motion/LICENSE)
 ## Geliştirme
-[Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.2.1-ana) · [Kaynak kodu (2.2.1)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2.1-ana) · [Araştırmalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2.1-ana/arastirma) · [Testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50809088071) · [Proje geçmişi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/DAL-ENVANTERI.md)
+[Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.2-renk) · [Kaynak kodu (2.2)](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2-renk) · [Araştırmalar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.2-renk/arastirma) · [Testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50859334837) · [Proje geçmişi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/DAL-ENVANTERI.md)
