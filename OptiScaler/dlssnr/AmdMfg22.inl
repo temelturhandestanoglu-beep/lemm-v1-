@@ -165,5 +165,5 @@ void FSRFG_Dx12::BindAmdMfg22(IDXGIFactory* factory, ID3D12CommandQueue* queue)
     state.amdSet221.store(reinterpret_cast<unsigned (*)(unsigned)>(proc(_amd22->dll, "LemmyAmdSet221")));
     LemmyAmd22::Poll222(_amd22, LemmyAmd22::Sample222::Start);
     state.amdMfgBound22.store(true);
-    LOG_INFO("AMD MFG 2.2.2: FSR 4.0.2, input {}, OptiScaler controls", state.amdFinal221 ? "final image" : "upscaler");
+    LOG_INFO("AMD MFG 2.2: FSR 4.0.2, input {}, OptiScaler controls", state.amdFinal221 ? "final image" : "upscaler");
 }

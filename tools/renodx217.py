@@ -23,7 +23,11 @@ PAIR = {
     'dlssnr-amd/shaders/renodx/renodx_il.spv': (),
     'dlssnr-amd/shaders/renodx/renodx_il_ga.spv': ('-DNR_STYLE_GRADE_CLOSED',),
 }
-# The Fast candidate builds on 2.2.2, using its CI upgrade from 2.2.1.
+# The current 2.2 and the earlier 2.2 build have the same public version.
+# Bind their different shader and AMD policies to reviewed, LF-normalized guides.
+GUIDE_ORIGINAL22 = 'a35220834f10d896a1f41958ce98bc2faac34e441d137e2955d8552120804b99'
+GUIDE_FAST22 = 'a2064723ed4db27a17d95541a20743370d552a61155bf7892e79395c5d990aca'
+
 # The spatial fallback must still match the previous installer byte for byte.
 INTERLEAVED = frozenset({
     'dlssnr-amd/shaders/renodx/renodx_il.spv',
@@ -31,10 +35,18 @@ INTERLEAVED = frozenset({
 })
 
 
-def required_changes(version):
+def guide_digest(archive):
+    return sha256(archive.read('OKU.md').replace(b'\r\n', b'\n')).hexdigest()
+
+
+def fast22(archive):
+    return version_of(archive) == '2.2' and guide_digest(archive) == GUIDE_FAST22
+
+
+def required_changes(version, current22=False):
     if version == '2.1.17':
         return PAIR.keys()
-    if version == '2.2.2':
+    if version == '2.2.2' or (version == '2.2' and current22):
         return INTERLEAVED
     return ()
 
@@ -81,6 +93,8 @@ def ci_pair(ci, version=None, extra=()):
     actual = version_of(ci)
     if not actual or (version and actual != version):
         raise ValueError(f'expected a {version or "2.1.17 through 2.2.2"} CI build')
+    if actual == '2.2' and guide_digest(ci) not in (GUIDE_ORIGINAL22, GUIDE_FAST22):
+        raise ValueError('unreviewed 2.2 CI guide')
     manifest = {}
     for line in ci.read('SHA256SUMS.txt').decode('utf-8-sig').splitlines():
         digest, sep, name = line.partition(' *')
@@ -113,6 +127,8 @@ def check_full(new, problems, version=None, extra=()):
             return
         with zipfile.ZipFile(path) as ci:
             reference = ci_pair(ci, version, extra)
+            if version == '2.2' and guide_digest(new) != guide_digest(ci):
+                raise ValueError('wrong 2.2 installer guide')
         for name, expected in reference.items():
             if new.namelist().count(name) != 1 or new.read(name) != expected:
                 kind = 'shader' if name in PAIR else 'file'

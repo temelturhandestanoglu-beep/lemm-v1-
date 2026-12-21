@@ -1,6 +1,10 @@
-# Lemmylevni 2.2.2
+# Lemmylevni 2.2
 
-## 2.2.2 ile Cronos’ta AMD MFG
+## Hızlı 2 Geçiş düzeltmesi
+
+Hızlı modda özellikle 2,00 ve 3,00 güç düzeylerinde hareketli nesnelerin arkasında kalan izi azaltmak için önceki kareden alınan görüntü daha sıkı denetlenir. Düzeltme tüm oyunlarda aynı şekilde çalışır. Gerçek geçişler, iki Mochizuki modeli ve mevcut profil ayarları korunur.
+
+## Cronos’ta AMD MFG
 
 1. Oyunda yükselticiyi açın ve oyunun kendi kare üretimini kapatın.
 2. **Insert → FG → AMD MFG** seçin. Ayarları kaydedin ve oyunu tamamen kapatıp yeniden açın. Uyumlu DX12 profilinde OptiFG (Upscaler) girişi ve kare üretimi birlikte kaydedilir. Mevcut XeFG profiliniz siz seçim yapana kadar korunur.

@@ -6,7 +6,7 @@ Copies have one change and a rebuilt SHA256SUMS.txt so that the target check mus
   a file added to the installed list, an executable line of kurulum/Kur.ps1, an OptiScaler.ini line beyond the
   version, and kurulum/NrCopies.ps1. For 2.1.17 also reject wrong clean defaults, stale DLLs,
   missing build markers, stale or tampered fast shaders and unexpected file changes. For 2.2
-  the three shaders stay identical. Only the four reviewed AMD MFG components may be added.
+  only the four reviewed AMD MFG components may be added.
   2.2.1 keeps that file list and must pair the new controls with a nine-export AMD provider.
   The Fast candidate replaces both Interleaved variants and keeps the spatial shader.
 
@@ -56,8 +56,8 @@ def main(old, new, old_ver, new_ver):
 
     upgrade22 = (old_ver, new_ver) == ('2.1.17-lemmylevni', '2.2-lemmylevni')
     upgrade221 = (old_ver, new_ver) == ('2.2-lemmylevni', '2.2.1-lemmylevni')
-    upgrade222 = (old_ver, new_ver) == tam.UPGRADE222
-    amd = upgrade22 or upgrade221 or upgrade222
+    with_counters = upgrade22 or (old_ver, new_ver) == tam.UPGRADE222
+    amd = upgrade221 or with_counters
     version = new_ver.split('-')[0]
     kur_error = ('installer script differs from reviewed source: kurulum/Kur.ps1' if amd else
                  'installer script differs from the previous full installer: Kur.ps1')
@@ -91,10 +91,9 @@ def main(old, new, old_ver, new_ver):
         if amd:
             markers.extend([('OptiScaler.dll', b'LemmyAmdReady22'),
                             ('MochizukiNrRuntime.dll', b'LemmyHistory22')])
-        if upgrade221 or upgrade222:
             markers.extend(('OptiScaler.dll', symbol) for symbol in
                            (b'LemmyAmdMultiplier22', b'LemmyAmdGet221', b'LemmyAmdSet221'))
-        if upgrade222:
+        if with_counters:
             markers.append(('OptiScaler.dll', b'LemmyAmdRead222'))
         for dll, marker in markers:
             cases.append((f'no {marker!r} marker in {dll}', replace(dll, marker, bytes(len(marker))),
@@ -110,7 +109,7 @@ def main(old, new, old_ver, new_ver):
             if amd:
                 cases.append((f'missing {shader}', lambda c, p=shader: c.pop(p), f'removed: {shader}'))
                 wrong_ci = f'{version} shader differs from CI build: {shader}'
-                if upgrade222 and shader in tam.renodx217.INTERLEAVED:
+                if with_counters and shader in tam.renodx217.INTERLEAVED:
                     cases.append((f'old {shader}', restore(shader), f'stale or missing {version} shader: {shader}', wrong_ci))
                     cases.append((f'modified {shader}', flip(shader), wrong_ci))
                 else:
@@ -137,13 +136,13 @@ def main(old, new, old_ver, new_ver):
             uninstall = 'kurulum/uninstall-amd-presr.ps1'
             if upgrade22:
                 cases.append(('old uninstaller', restore(uninstall), f'installer script differs from reviewed source: {uninstall}'))
-            else:
-                cases.append(('old installer', restore('kurulum/Kur.ps1'), kur_error))
-                worker = 'kurulum/install-amd-presr.ps1'
-                worker_change = flip(worker) if upgrade222 else restore(worker)
-                cases.append(('invalid installation worker', worker_change,
-                              f'installer script differs from reviewed source: {worker}',
-                              f'{version} file differs from CI build: {worker}'))
+                cases.append(('same version, unreviewed guide', flip('OKU.md'), 'wrong 2.2 installer guide'))
+            cases.append(('old installer', restore('kurulum/Kur.ps1'), kur_error))
+            worker = 'kurulum/install-amd-presr.ps1'
+            worker_change = flip(worker) if with_counters else restore(worker)
+            cases.append(('invalid installation worker', worker_change,
+                          f'installer script differs from reviewed source: {worker}',
+                          f'{version} file differs from CI build: {worker}'))
             for path in ('kurulum/Kur.ps1', uninstall, 'OptiScaler.dll', 'MochizukiNrRuntime.dll', 'x86/dxgi.dll'):
                 cases.append((f'modified {path}', flip(path), f'{version} file differs from CI build: {path}'))
             core = 'OptiScaler/AmdMfg/LemmyFsr402.dll'
@@ -160,22 +159,22 @@ def main(old, new, old_ver, new_ver):
                           'missing AMD MFG API: LemmyAmdMultiplier22'))
             cases.append(('extra provider', lambda c: c.update({'OptiScaler/AmdMfg/Other.dll': c[wrapper]}),
                           'installed file list changed'))
-            if upgrade221 or upgrade222:
-                missing = tam.CONTROL_API222 if upgrade222 else tam.CONTROL_API221
+            if not upgrade22:  # 2.1.17 did not ship this provider.
+                missing = tam.CONTROL_API222 if with_counters else tam.CONTROL_API221
                 cases.append(('old provider', restore(wrapper), f'stale {old_ver.split("-")[0]} binary: {wrapper}',
                               *(f'missing AMD MFG API: {s}' for s in missing)))
-                # Keep the symbol in the file but remove its export. A substring scan would pass.
-                def hide_export(symbol):
-                    def change(c):
-                        replace(wrapper, symbol, bytes(len(symbol)))(c)
-                        c[wrapper] += symbol + b'\0'
-                    return change
+            # Keep the symbol in the file but remove its export. A substring scan would pass.
+            def hide_export(symbol):
+                def change(c):
+                    replace(wrapper, symbol, bytes(len(symbol)))(c)
+                    c[wrapper] += symbol + b'\0'
+                return change
 
-                for api in (tam.CONTROL_API222 if upgrade222 else ()) + ('LemmyAmdGet221', 'LemmyAmdSet221', 'ffxCreateContext', 'ffxDestroyContext',
-                            'ffxQuery', 'ffxConfigure', 'ffxDispatch'):
-                    cases.append((f'missing {api} export', hide_export(api.encode()), f'missing AMD MFG API: {api}'))
-                cases.append(('changed stock core', flip('OptiScaler/amd_fidelityfx_framegeneration_dx12.dll'),
-                              'frame generation binary changed: OptiScaler/amd_fidelityfx_framegeneration_dx12.dll'))
+            for api in (tam.CONTROL_API222 if with_counters else ()) + ('LemmyAmdGet221', 'LemmyAmdSet221', 'ffxCreateContext', 'ffxDestroyContext',
+                        'ffxQuery', 'ffxConfigure', 'ffxDispatch'):
+                cases.append((f'missing {api} export', hide_export(api.encode()), f'missing AMD MFG API: {api}'))
+            cases.append(('changed stock core', flip('OptiScaler/amd_fidelityfx_framegeneration_dx12.dll'),
+                          'frame generation binary changed: OptiScaler/amd_fidelityfx_framegeneration_dx12.dll'))
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         # Inflate the full candidate once for all cases. The verified baseline

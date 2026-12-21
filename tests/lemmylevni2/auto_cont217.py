@@ -1,4 +1,4 @@
-"""2.2.2 clean profiles and old choices, using Config.cpp and SimpleIni. No GPU required."""
+"""2.2 clean profiles and old choices, using Config.cpp and SimpleIni. No GPU required."""
 import argparse
 import re
 import subprocess
@@ -68,7 +68,7 @@ def templates():
         assert re.findall(r'(?im)^\s*MochizukiContinuity\s*=\s*([^\r\n]*)', src) == ['auto'], rel
         assert 'MochizukiContinuity=auto' in src.split('\n[DlssNr]\n', 1)[1].split('\n[', 1)[0], rel
     for rel in ('lemmylevni/KUR.bat', 'lemmylevni/Kur.ps1', 'lemmylevni/OKU.md'):
-        assert 'Lemmylevni 2.2.2' in (ROOT / rel).read_text(encoding='utf-8-sig')
+        assert re.search(r'Lemmylevni 2\.2(?![.\d])', (ROOT / rel).read_text(encoding='utf-8-sig')), rel
     print('PASS clean INI and distribution templates, installer version')
 
 

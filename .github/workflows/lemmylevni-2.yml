@@ -1,4 +1,4 @@
-name: Lemmylevni 2.2.2 - Fast motion regression and installer tests
+name: Lemmylevni 2.2 - Fast motion regression and installer tests
 on:
   push:
     branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.2.2', 'work/lemmylevni-2.2-cronos']
@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   # Scope the build queue to this release. Artifacts and comparisons are isolated by run ID.
-  group: ${{ github.workflow }}-${{ github.ref }}-2.2.2-${{ github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}-2.2-${{ github.run_id }}
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
@@ -101,7 +101,7 @@ jobs:
           git -C "$d" checkout -q FETCH_HEAD
           test "$(git -C "$d" rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
           echo "LEMMYLEVNI_VULKAN_HEADERS=$d/include" >> "$GITHUB_ENV"
-      - name: 2.2.2 AMD MFG, legacy inputs, controls, fallback and timing
+      - name: 2.2 AMD MFG, legacy inputs, controls, fallback and timing
         run: |
           set -euo pipefail
           export AMD22_SRC="$RUNNER_TEMP/amd22"
@@ -762,7 +762,7 @@ jobs:
           (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos')
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.2.2-lemmylevni -Name Lemmylevni-2.2.2
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.2-lemmylevni -Name Lemmylevni-2.2
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
@@ -771,7 +771,7 @@ jobs:
           (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.2.2' || github.ref == 'refs/heads/work/lemmylevni-2.2-cronos')
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.2.2.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.2.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
@@ -779,7 +779,7 @@ jobs:
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.2.2.zip
+            dist/Lemmylevni-2.2.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -799,14 +799,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      # 2.2.2 candidate: the published 2.2.1 full installer (its models, verified by SHA-256) is both the model source
+      # 2.2: the published 2.1.17 full installer (its models, verified by SHA-256) is both the model source
       # and the installation the upgrade test starts from.
-      ONCEKI_ETIKET: lemmylevni-2.2.1
-      ONCEKI_ZIP: Lemmylevni-2.2.1-Tam-Kurulum.zip
-      ONCEKI_SHA: 1b9a3489ca364ed5ffb159fdbcce4b1408589d22c290e1286d5e64a439ef27ef
-      ONCEKI_SURUM: 2.2.1-lemmylevni
-      YENI_SURUM: 2.2.2-lemmylevni
-      AD: Lemmylevni-2.2.2
+      ONCEKI_ETIKET: lemmylevni-2.1.17
+      ONCEKI_ZIP: Lemmylevni-2.1.17-Tam-Kurulum.zip
+      ONCEKI_SHA: e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e
+      ONCEKI_SURUM: 2.1.17-lemmylevni
+      YENI_SURUM: 2.2-lemmylevni
+      AD: Lemmylevni-2.2
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -834,17 +834,17 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.2.1 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.17 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.2.1 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-          # 2.2.2: each version-specific check rejects a deliberately broken copy of this package.
+          { printf '## Tam paket: 2.1.17 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          # 2.2: each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.2.1'den yukseltme dahil
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.17'den yukseltme dahil
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
