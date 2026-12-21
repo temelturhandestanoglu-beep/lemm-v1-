@@ -1,6 +1,6 @@
 # Ortak Hızlı 2 ve 3 için iz ve görüntü karşılaştırması
 
-21 Aralık 2026 · Deney dalı · **Yayın koşulları sağlanmadı**
+21 Aralık 2026 · 2.2.1 için adayın ölçüm kaydı · **Fiziksel GPU ve oyun doğrulaması yok**
 
 Temel [2.2 ana paketinin kaynağı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/0aecc09b881b8f6affc7eed37ff85fecc9399431). Ölçümdeki başlangıç değeri bu sürüme aittir. [Ana sürümün karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-ana/README.md) farklı bir referans ve sahne kümesi kullanır. Yüzdeler birbiriyle toplanamaz.
 
@@ -10,70 +10,75 @@ Temel [2.2 ana paketinin kaynağı](https://github.com/temelturhandestanoglu-bee
 
 Yanlış düzeltme hem modelin girişine hem birleşik görüntüye ulaşabiliyor. 8 × 8 bloklarda yapılan dengeleme de kısa süreli kalıntıyı yayabiliyor. 3,00 gücü, ikili sonucu ayrıca güçlendiriyor. Gerçek 2 ve 3 her geçişi güncel karede yeniden hesaplıyor. Eğitimli bir modelin kendi geçmişi bunlardan bağımsız olarak etkili olabilir.
 
-## Denenen değişiklik
+## Düzeltme
 
-[İki geçişli gölgelendirici](../../third_party/mochizuki/windows/shaders/renodx-fast/il.comp) yalnız mevcut onarım yolunda, hareket vektörü bulunan ve tam sahne derinliği kullanılmayan karelerde yüzeyin çevresindeki hareketi denetler. Kadraja yeni giren noktayı kamera kaydırmasından ayırır. Yanlış eşleşme riski varsa önce o karede güvenilir bir eş aranır. Eş yoksa eksik geçiş güncel ölçümden ve yerel kenarlardan tahmin edilir. Dengeleme eski hatayı geri eklemesin diye onarılan bölgenin etkisi geçici olarak sınırlandırılır.
+Hareket vektörlerinin güvenilmez olduğu yerlerde hem modelin geçmiş görüntüsü hem de ekrana taşınan düzeltme yeniden oluşturuluyor. Dengeleme sırasında yeni değişen bir yüzeyin düzeltmesi başka bir bölgenin ortalamasına katılmıyor. Yeni görünen yüzey için aynı renkte, güvenilir ve daha önce ölçülmüş bir bölge aranıyor. Kısa süre önce tahmin edilmiş bir piksel, başka bir yüzeyin renk kaynağı olamıyor. Uygun eş yoksa o karede modelin giriş ve çıkışından renk, kontrast ve yerel ayrıntı değişimi hesaplanıyor. Bu tahmin yalnızca eksik geçişi tamamlıyor. Tahminle ilk kez doldurulan yüzey durduğunda, güncellenmemiş ikinci geçiş ekranda kalmıyor.
 
-Yeni model çağrısı, menü, oyun profili, çarpan veya gecikme ayarı eklenmedi. Daha fazla komşu piksel okunduğu için gerçek GPU maliyeti ölçülmeden performans eşitliği söylenemez.
+Düzeltme hareket bilgisi bulunan ve tam sahne derinliğini kullanmayan ortak Hızlı yoluna ait. Oyun adı denetlenmiyor. [Gölgelendiricide](../../third_party/mochizuki/windows/shaders/renodx-fast/il.comp) aynı 16 × 16 bloğun pikselleri 64 örnekten çıkan hesabı paylaşıyor. Yeni model çağrısı veya GPU görüntü tamponu eklenmedi. Gerçek geçişlere, Ekstrapolasyona, görüntü gücünü artıran formüle, XeFG’ye, kuyruk ve gecikme ayarlarına dokunulmadı. Ek komşu okumalarının ve hesabın gerçek GPU maliyeti bilinmiyor.
 
-## Ölçüm düzeni
+## İz ve görüntü ayrı ölçüldü
 
-İki görüntü dizisi başta farklı bir ön plan rengine sahip. Belirlenen karede tüm girişler aynı oluyor. Çıktılar arasındaki mutlak fark, eski rengin sonuç üzerindeki etkisini gösteriyor. Kare üretimi kapalı. Gerçek RenoDX aşaması, yazılımsal Vulkan ve geçmiş tutmayan iki doğrusal olmayan deneme filtresi kullanıldı. Gerçek geçişler ve Ekstrapolasyon denetimlerinde bu fark sıfırdı.
+Aynı sahnenin iki kopyasında geçmişteki ön plan renkleri farklı. Ardından girişler tamamen eşitleniyor. Geçmiş sıfırlanmıyor. Çıkışta farklı kalan RGB kanalları eski renkten etkileniyor. Bu test bütün çizgi, titreşim veya bulanıklık biçimlerini ölçmez. Bu yüzden aynı güçteki Gerçek geçişe ortalama mutlak kanal uzaklığı da ölçüldü. Küçük değer bu referansa daha yakındır. Algısal kalite puanı değildir. Her satır iki filtreyi birleştirir. Her sahnenin ayrı ayrı iyileştiği anlamına gelmez.
 
-- Yeni görünen yüzeyler için ilk dört karenin arka planı izlenir. Her güçte 12 standart sahnede 316.998, 12 zor sahnede 531.780 RGB kanal örneği ölçülür.
-- Tüm ekran için girdilerin eşitlendiği andan klibin sonuna kadar her grup ve güçte 4.976.640 kanal örneği sayılır. Azalma, bu örneklerin ortalama mutlak farkının 2.2’ye göre oransal düşüşüdür. Birkaç yüksek yerel hata ortalamada kaybolabilir.
-- Görüntü için tüm klipte aynı güçteki Gerçek geçişe ortalama mutlak uzaklık ayrıca ölçülür. Küçük değer daha yakındır. Bu ölçü algısal kalite puanı vermez. SDR ve doğrusal FP16 kendi içinde karşılaştırılır.
+Aşağıdaki [24 sahnede](../../tests/fast_surface/README.md) iki doğrusal olmayan filtre kullanıldı. 128 × 72, klip başına 14 kare. Sabit sahne denetimi iki güç ve iki filtreyle 13 gradyan ve 13 donmuş doku içerir. [Sürekli hareketteki 7 ek sahne](../../tests/fast_surface/CONTINUOUS.md) kamera dönüşü ve ön plan hareketini birleştirir. 128 × 48, klip başına 18 kare. İki farklı filtrede film eğrisi ve yerel gölge değişimi kullanılır. Bu bölümdeki dört filtre de önceki kareyi doğrudan okumaz. Gerçek RenoDX aşaması yazılımsal Vulkan üzerinde çalıştı. Kare üretimi devre dışıydı.
 
-## Tüm ekranda eski renk etkisi
-
-| Grup | Güç | 2.2 | Aday | Azalma | Adayda en yüksek fark |
+| Giriş ve sahne | Güç | Tüm ekranda farklı kanal, 2.2 | Aday | Gerçek geçişe uzaklık, 2.2 | Aday |
 |---|---:|---:|---:|---:|---:|
-| SDR standart | 2,00 | 0,134050 | 0,002990 | %97,77 | 10,00 |
-| SDR standart | 3,00 | 0,149407 | 0,001205 | %99,19 | 11,00 |
-| SDR zor | 2,00 | 0,113124 | 0,004601 | %95,93 | 1,00 |
-| SDR zor | 3,00 | 0,113349 | 0,002533 | %97,77 | 1,00 |
-| FP16 standart | 2,00 | 0,094134 | 0,001642 | %98,26 | 8,71 |
-| FP16 standart | 3,00 | 0,108912 | 0,001437 | %98,68 | 9,81 |
-| FP16 zor | 2,00 | 0,096937 | 0,003049 | %96,85 | 0,69 |
-| FP16 zor | 3,00 | 0,096419 | 0,001693 | %98,24 | 0,74 |
+| SDR standart | 2,00 | 338.087 | 0 | 0,563465 | 0,418935 |
+| SDR standart | 3,00 | 287.939 | 0 | 4,860684 | 4,714521 |
+| SDR zor | 2,00 | 315.351 | 0 | 1,486591 | 0,580015 |
+| SDR zor | 3,00 | 283.656 | 0 | 6,931728 | 6,398401 |
+| SDR sürekli | 2,00 | 22.690 | 0 | 0,359921 | 0,322270 |
+| SDR sürekli | 3,00 | 26.407 | 0 | 2,493832 | 2,472226 |
+| FP16 standart | 2,00 | 1.451.113 | 0 | 0,367407 | 0,293350 |
+| FP16 standart | 3,00 | 875.254 | 0 | 4,187450 | 4,064778 |
+| FP16 zor | 2,00 | 1.556.321 | 0 | 1,354811 | 0,435702 |
+| FP16 zor | 3,00 | 779.223 | 0 | 7,053847 | 6,430343 |
+| FP16 sürekli | 2,00 | 74.770 | 0 | 0,139707 | 0,097192 |
+| FP16 sürekli | 3,00 | 83.902 | 0 | 1,995274 | 1,949780 |
 
-## Yeni görünen yüzeyler ve tüm klibin görüntü hatası
+Girişlerin eşitlendiği andan itibaren toplam **50.577.408** kanal örneğinde 2.2 ile 6.094.713, adayla 0 fark ölçüldü. Standart ve zor grupların her satırında 4.976.640, sürekli harekette 2.691.072 örnek var. Aynı örnekler üzerinde Ekstrapolasyon ve Gerçek geçiş referanslarında fark görülmedi. İlk dört karede yeni görünen yüzeylerin farkı da ayrıca denetlendi. Standart grupta 316.998, zor grupta 531.780, sürekli harekette 24.162 kanal örneği karşılaştırıldı. SDR ile doğrusal FP16 aktarım eğrileri farklıdır. Her satır kendi tabanıyla karşılaştırılır.
 
-| Grup | Güç | Açılan yüzeyde fark görülen örnekler | Açılan yüzeyde en yüksek fark | Gerçek geçişe uzaklık, 2.2 | Gerçek geçişe uzaklık, aday |
+## Sürekli hareket boyunca
+
+Açılan yüzey hatası her karede yeni görünen arka planı kapsar. Zamansal hata aynı noktada Gerçek geçişten sapmanın ardışık kareler arasındaki değişimidir. İki ölçütte de küçük değer daha iyidir.
+
+| Giriş | Güç | Açılan yüzey, 2.2 | Aday | Zamansal hata, 2.2 | Aday |
 |---|---:|---:|---:|---:|---:|
-| SDR standart | 2,00 | 0 / 316.998 | 0,00 | 0,5635 | 1,1025 |
-| SDR standart | 3,00 | 0 / 316.998 | 0,00 | 4,8607 | 5,0858 |
-| SDR zor | 2,00 | 4.060 / 531.780 | 1,00 | 1,4866 | 1,8405 |
-| SDR zor | 3,00 | 6.973 / 531.780 | 1,00 | 6,9317 | 6,8626 |
-| FP16 standart | 2,00 | 0 / 316.998 | 0,00 | 0,3674 | 0,8415 |
-| FP16 standart | 3,00 | 0 / 316.998 | 0,00 | 4,1875 | 4,3155 |
-| FP16 zor | 2,00 | 45.318 / 531.780 | 0,23 | 1,3548 | 1,7224 |
-| FP16 zor | 3,00 | 62.906 / 531.780 | 0,34 | 7,0538 | 6,9131 |
+| SDR | 2,00 | 0,475930 | 0,318078 | 0,507100 | 0,422242 |
+| SDR | 3,00 | 2,533210 | 2,386948 | 0,818661 | 0,716793 |
+| FP16 | 2,00 | 0,265983 | 0,093080 | 0,191925 | 0,079000 |
+| FP16 | 3,00 | 2,098463 | 1,946347 | 0,484366 | 0,358313 |
 
-Yüzdeler tabloda gösterilen altı basamaklı ortalamalardan hesaplandı. Bu sonuçlar oyun içi görünür iz oranını ölçmez. Ekranın tamamında en yüksek fark sıfır değil. Düşük kontrastlı ve hareket bilgisinin sıfır olduğu gürültülü yüzeyde SDR farkı bir renk seviyesine kadar çıkıyor. Ekstrapolasyonda aynı sahnelerin hiçbirinde önceki rengin etkisi görülmedi.
+## Model girdisindeki geçmiş
 
-## Görüntüyü koruma kararı
+[Geçmiş testi](../../tests/fast_surface/HISTORY.md), aynı görüntü çiftlerini iki sentetik filtreye tekrar verir. Bu kez filtreler RenoDX’in model için hazırladığı geçmişi doğrudan okur. Eski görüntünün çıkışa katkısı, iki görüntü arasındaki farka bağlı olarak %0 ile %8 arasında değişir. Her güç ve filtre için 676 çağrı geçmişi okur, 104 başlangıç çağrısı geçmişi kullanmaz.
 
-Daha önce denenen bir sürüm bütün yeni açılan alanlarda eski rengi sıfırladı. Sabit dokulardaki ince renk oynamalarını yanlışlıkla hareket olarak değerlendiriyor ve bazı pikselleri değiştiriyordu. Bu varyant elendi. Son adayda yalnızca düşük kontrast bulunması geçmişi reddetmeye yetmiyor. 13 sabit gradyan ve 13 sabit dokulu görüntüde 2.2 ile bayt düzeyinde eşitlik sağlandı. Bu denetim SDR ve FP16’da, iki güç ve iki filtreyle geçti.
+Bir ara denemede özellikle durgun görünen arka planda aynı renge yakın bir nesne kaybolunca görüntünün uzak bir köşesinde üç kare boyunca küçük bir renk sapması kaldı. İki güçte de 706 yeşil kanal örneğinde fark 1/255 düzeyindeydi. Dengelemeyi kapatmak farkı ortadan kaldırdı. Son değişiklikte dengeleme etkin kaldı. Yakın zamanda onarılan veya güvenilirliğini yitiren uzak bloklar, hareketsiz bölgenin ortalamasına katılmadı.
 
-Hızlı 2’de iki sahne bu kararın nedenini gösteriyor. Örgülü yüzeyde (`mesh`) Gerçek 2’ye ortalama uzaklık 2,440’tan 2,276’ya indi. Hareketli nesnenin çizgili bir arka planla kesiştiği sahnede (`collide`) 0,561’den 2,858’e çıktı. Hareketin yönü ve doku yapısı sonuca etki ediyor.
+| Giriş | Güç | Yeni yüzeyde farklı kanal, 2.2 | Aday | Ekranda farklı kanal, 2.2 | Aday | Adayın en yüksek farkı |
+|---|---:|---:|---:|---:|---:|---:|
+| SDR | 2,00 | 131.295 | 0 | 784.661 | 0 | 0,00000 |
+| SDR | 3,00 | 141.588 | 0 | 730.723 | 0 | 0,00000 |
+| FP16 | 2,00 | 599.230 | 0 | 3.626.420 | 0 | 0,00000 |
+| FP16 | 3,00 | 553.804 | 0 | 2.700.389 | 0 | 0,00000 |
 
-Gerçek 2’ye uzaklık standart SDR sahnelerinde 0,5635’ten 1,1025’e yükseliyor. Gerçek 3’e uzaklık bazı zor sahnelerde azalsa da standart sahnelerde artıyor. Bu, hareketli dokuların algısal olarak kesin bozulduğu anlamına gelmez. Aynı görüntü kalitesinin korunduğunu da doğrulamıyor. Tam ekran eşitliği ve görüntü hatası için ayrı ayrı tanımlanmış sıkı testler başarısız. Bu nedenle sürüm numarası, ana paket, kurulum ve yayın etiketi değiştirilmedi.
+Her satır 848.778 yeni yüzey ve 9.953.280 tam ekran kanal örneği içerir. Bunlar önceki bölümdeki 50.577.408 örneğe eklenmedi. Filtreye verilen ağırlık deneme için seçildi. Eğitimli ağın geçmişten ne kadar etkilendiğini göstermez.
 
-## Doğrulama ve kapsam
+## Diğer kontroller
 
-- [Tekrarlanabilir SDR ve FP16 testi](../../tests/fast_surface/README.md) 128 × 72 çözünürlükte çalışır. Her iki komut da kalan sorunları raporlar ve sıfırdan farklı çıkış kodu üretir.
-- [Duvar, duruş ve yön değiştirme testi](../../tests/fast_reveal.inl) iki filtrede de geçti. Duvarın yeni görünen 21.120 kanal örneğinde, filtre ve güç başına önceki rengin etkisi sıfırdı. Hızlı 2 ile 3 ayrı sonuç üretti.
-- Soğuk başlangıç ve önceden hazırlanan yol iki filtrede ayrı ayrı 2.654.208 pikselde eşleşti. 1–3 kare boyunca hareket vektörü kesilmesi ve güç ayarını 2,00’a geri alma kontrolleri geçti. Daha önce bazı deneme sürümlerindeki paralel test süreçleri sonlandı. Bu satırda yalnızca kaydedilen adayın tamamlanmış kontrolleri yer alıyor.
-- Komşu hız verisinde NaN ve sonsuzluk farklı sonuç üretiyordu. Komşu vektörü de büyüklük karşılaştırmasından önce geçerlilik denetiminden geçirerek düzelttik. İki filtrede de bozuk vektörler, en büyük sonlu FP16 değeri, 8 × 8 bloklar, derinlik bilgisinin kesilmesi, siyah şeritler ve ince çizgi testleri geçti. Düzeltmeden önce ve sonra sonlu girdilerde iki karşılaştırmanın sonuçları aynı kaldı.
-- Normal ve kapalı biçimli renk işleme için iki SPIR-V çıktısı derlendi, doğrulandı ve ölçülen ikililerle bayt bayt karşılaştırıldı. Kaynak bütünlüğü, eski profil geçişleri ve paket kuralları denetlendi. 2.240 Gerçek → Hızlı → Gerçek dönüşü ve 67.200 güç değişimi geçti. Adres ve tanımsız davranış denetiminde ortamın izin vermediği LeakSanitizer kapalıydı. Bellek sızıntısı sonucu yok.
-- Eğitimli Mochizuki modeli, fiziksel ekran kartı, gerçek oyun, FPS, VRAM ve giriş gecikmesi bu deneyde ölçülmedi. Bu dalda Windows kurulum paketi üretilmedi.
-
-## Tekrar için teknik bilgiler
-
-Ölçüm ortamı Vulkan 1.4, Mesa llvmpipe, LLVM 19.1.7. Standart ve kapalı biçimli renk işleme derlemeleri için Vulkan 1.3 hedeflendi. Aşağıdaki SHA-256 değerleri bu ortamda ölçülen dosyalara aittir.
+- İki giriş biçiminde Hızlı 2 ve 3 için 26 sabit görüntüde 2.2 ile bayt düzeyinde eşitlik sağlandı.
+- [Duvar, duruş ve ters dönüş](../../tests/fast_reveal.inl) iki filtrede de geçti. Her güç ve filtre için yeni açılan 21.120 kanal örneğindeki eski renk farkı sıfırdı. Hızlı 3 ile Hızlı 2 farklı sonuçlar üretti.
+- Daha önce düz duvarın yeni açılan kısmında küçük bir ton sapması vardı. Beşinci karede örnek alınan düzeltme henüz iki kez ölçülmemişti. Ölçülmüş örnek koşulu ve daha geniş arama, denenen duvar testinde bu sapmayı giderdi. [Önceki adayın ölçümleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/b18aaa433e54bc83b36d1ac59913b79a31c1c456/evidence/2.2.1-ana/README.md) kaynak geçmişinde korunuyor.
+- [Black Flag karşılaştırmasında](../2.1.17/ac-lock.md) iki filtre de 7c08ee4 referansıyla korunan bölgelerde eşleşti. Filtre başına 2.958.336 piksel ve kamera dönüşlerinin iç bölgesinde 50.544 ek piksel karşılaştırıldı. Test için yapay sahneler kullanıldı.
+- Yerel kaynak ve paket kilitleri, 2.240 Gerçek ve Hızlı mod dönüşü ve 67.200 güç değişimi geçti. Aşama yönetimi testinde ASan ve UBSan kullanıldı. LSan bu ortamda kapalıydı.
+- Vulkan 1.4, Mesa llvmpipe ve LLVM 19.1.7 ile çalışıldı. İki renk işleme çeşidi Vulkan 1.3 hedefiyle derlendi ve SPIR-V doğrulamasından geçti. Kaynak ağacında yeniden derlenen dosyalar deneme dizinindeki dosyalarla bayt düzeyinde aynıydı.
 
 | Dosya | SHA-256 |
 |---|---|
-| `renodx_il.spv` | `837b5f2bc7eb647c51b9f09d83ffaa9181db077f6d0e9834e6dbfa9233201602` |
-| `renodx_il_ga.spv` | `90704da8bbacf341e688acdf086491918639044eccdd5e227f203dd40b42cbd9` |
+| `renodx_il.spv` | `0cc7cea9925a5db8e04fce70808a6c95d47553fae42a24132ff6ab7709fbf02b` |
+| `renodx_il_ga.spv` | `9f212cd5258050a3d0f333d18b6b9ef3d979b60f7037365d44c6a1d826754f83` |
+
+## Sınırlar
+
+Bu sonuçlar test edilen hareketlerde ortak Hızlı yolunun eski rengi taşımasını ölçüyor. Eğitimli Mochizuki modeli, Cronos, başka bir oyunun gerçek kareleri, RX 9070 XT, fiziksel GPU süresi, kare üretimi ve giriş gecikmesi ölçülmedi. Oyun içinde görülen toplam izin yüzde kaç azaldığı bilinmiyor. Özellikle bozuk hareket verileri, modelin kendi geçmişi ve kare üretimi ayrıca iz oluşturabilir.

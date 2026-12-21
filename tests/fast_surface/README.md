@@ -16,7 +16,7 @@ Karşılaştırma iki sürümde de çalışma ağacındaki C++ aşamasını kull
 
 Varsayılan `fast` testinde hareket verisi vardır, derinlik dokusu sağlanmaz. `--paths fast depth nomv` tam derinlik ve hareket dokusu olmayan yolu da ölçer. Sıfır vektör içeren bir doku ve tamamen eksik doku farklı durumlardır. `--strict` seçili aday yollarında açılan yüzeyde tek bir farklı kanal örneğinde bile hata verir. Tüm ekran için ayrı sayım raporlanır.
 
-`--strict-frame` tüm ekranda eski rengin etkisinin sıfır olmasını, `--require-quality` her grupta ve her güçte Gerçek geçişe ortalama uzaklığın başlangıç sürümünü aşmamasını ister. `--check-static` iki gücü ve iki filtreyi 13 sabit gradyan ve 13 donmuş sahnede ayrıca karşılaştırır. Bu kontrol 2.2 ile bayt düzeyinde eşitlik ister. Denetimler bağımsızdır. Bu deneysel dalda komut, kalan farkları gösterip hata koduyla çıkar. Yalnız açılan yüzeyleri sınamak için `--strict` tek başına kullanılabilir.
+`--strict-frame` tüm ekranda eski rengin etkisinin sıfır olmasını, `--require-quality` her grupta ve her güçte Gerçek geçişe ortalama uzaklığın başlangıç sürümünü aşmamasını ister. `--check-static` iki gücü ve iki filtreyi 13 sabit gradyan ve 13 donmuş sahnede ayrıca karşılaştırır. Bu kontrol 2.2 ile bayt düzeyinde eşitlik ister. Denetimler bağımsızdır. Bir koşul sağlanmazsa komut hata koduyla çıkar. [Kesintisiz kamera ve nesne hareketi](CONTINUOUS.md) ayrı filtrelerle sınanır. [Hizalanmış geçmiş testi](HISTORY.md) önceki görüntünün yapay ağ tarafından okunmasını ayrıca sınar. Yalnız açılan yüzeyleri sınamak için `--strict` tek başına kullanılabilir.
 
 ## Ölçüm
 

@@ -15,7 +15,9 @@ CORE = TESTS.parent / 'third_party/mochizuki/windows/src/core'
 FILTERS = ('sharp', 'soft')
 
 
-def build(path, fp16=False):
+def build(path, fp16=False, *, dimensions=(W, H, F, 2*len(cuts)),
+          shader=HERE/'edit.comp', filters=FILTERS):
+    width, height, length, clips = dimensions
     # Compile a temporary fixture, preserving the uploader, Vulkan operations,
     # stage, path assertions and readback of fast217. The original file is untouched.
     src = (TESTS / 'fast217.cpp').read_text()
@@ -42,20 +44,20 @@ def build(path, fp16=False):
                 require(vals[3]==_Float16(1.f),"Alpha changed");
                 rgb.insert(rgb.end(),p,p+6);"""+body[end:]
     cpp = (src[:src.index('constexpr unsigned W =')] +
-           f'constexpr unsigned W={W}, H={H}, Length={F}, N={4*len(cuts)*F};\n' +
+           f'constexpr unsigned W={width}, H={height}, Length={length}, N={2*clips*length};\n' +
            src[src.index('using Image ='):src.index('int left(')] + body.join(wrapper))
     (path / 'fixture.cpp').write_text(('#define HALF_TEST 1\n' if fp16 else '')+cpp)
     subprocess.run([os.getenv('CXX', 'g++'), '-std=c++20', '-O2', '-pthread',
                     '-I'+os.getenv('LEMMYLEVNI_VULKAN_HEADERS', '/usr/include'),
                     '-I'+str(TESTS), '-I'+str(CORE), 'fixture.cpp', CORE/'nr_renodx.cpp',
                     '-l:libvulkan.so.1', '-o', 'fixture'], cwd=path, check=True)
-    for filt in FILTERS:
+    for filt, defines in zip(filters, ([], ['-DSOFT']), strict=True):
         subprocess.run(['glslangValidator', '-V', '--target-env', 'vulkan1.3',
-                        *(['-DSOFT'] if filt=='soft' else []), HERE/'edit.comp', '-o', filt+'.spv'],
+                        *defines, shader, '-o', filt+'.spv'],
                        cwd=path, check=True)
 
 
-def simulate(path, args, static=False):
+def simulate(path, args, static=False, *, filters=FILTERS, references=('real', 'ext')):
     def run(job):
         tag, filt, mode = job
         directory = args.candidate if tag == 'candidate' else args.previous
@@ -65,11 +67,11 @@ def simulate(path, args, static=False):
         if result.returncode or any(x in result.stdout for x in ('VUID-', 'SYNC-HAZARD', 'Validation Error')):
             raise RuntimeError(f'{job}: {result.stdout}')
 
-    groups = {'ref': ('real', 'ext'), 'baseline': args.paths, 'candidate': args.paths}
+    groups = {'ref': references, 'baseline': args.paths, 'candidate': args.paths}
     if static:
         groups = {'baseline': ('fast',), 'candidate': ('fast',)}
     jobs = [(tag, f, m+str(n)) for tag, modes in groups.items()
-            for m in modes for n in (2, 3) for f in FILTERS]
+            for m in modes for n in (2, 3) for f in filters]
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         list(pool.map(run, jobs))
     return groups
