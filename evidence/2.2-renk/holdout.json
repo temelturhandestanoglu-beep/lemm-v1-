@@ -1,0 +1,164 @@
+{
+  "ref217": {
+    "holdout": {
+      "2": {
+        "whole": {
+          "total": 2274268,
+          "count": 6635520,
+          "peak": 12
+        },
+        "screen": {
+          "total": 46769,
+          "count": 73458,
+          "peak": 9
+        },
+        "tracked": {
+          "total": 51659,
+          "count": 77994,
+          "peak": 9
+        }
+      },
+      "3": {
+        "whole": {
+          "total": 3405832,
+          "count": 6635520,
+          "peak": 17
+        },
+        "screen": {
+          "total": 65837,
+          "count": 73458,
+          "peak": 14
+        },
+        "tracked": {
+          "total": 73230,
+          "count": 77994,
+          "peak": 14
+        }
+      }
+    },
+    "blind": {
+      "2": {
+        "whole": {
+          "total": 1151647,
+          "count": 6635520,
+          "peak": 8
+        }
+      },
+      "3": {
+        "whole": {
+          "total": 1674089,
+          "count": 6635520,
+          "peak": 10
+        }
+      }
+    }
+  },
+  "ref22": {
+    "holdout": {
+      "2": {
+        "whole": {
+          "total": 272842,
+          "count": 6635520,
+          "peak": 17
+        },
+        "screen": {
+          "total": 18483,
+          "count": 73458,
+          "peak": 16
+        },
+        "tracked": {
+          "total": 18749,
+          "count": 77994,
+          "peak": 16
+        }
+      },
+      "3": {
+        "whole": {
+          "total": 638344,
+          "count": 6635520,
+          "peak": 23
+        },
+        "screen": {
+          "total": 19112,
+          "count": 73458,
+          "peak": 22
+        },
+        "tracked": {
+          "total": 19444,
+          "count": 77994,
+          "peak": 22
+        }
+      }
+    },
+    "blind": {
+      "2": {
+        "whole": {
+          "total": 195877,
+          "count": 6635520,
+          "peak": 11
+        }
+      },
+      "3": {
+        "whole": {
+          "total": 305822,
+          "count": 6635520,
+          "peak": 14
+        }
+      }
+    }
+  },
+  "candidate": {
+    "holdout": {
+      "2": {
+        "whole": {
+          "total": 207579,
+          "count": 6635520,
+          "peak": 8
+        },
+        "screen": {
+          "total": 1900,
+          "count": 73458,
+          "peak": 3
+        },
+        "tracked": {
+          "total": 1922,
+          "count": 77994,
+          "peak": 3
+        }
+      },
+      "3": {
+        "whole": {
+          "total": 371281,
+          "count": 6635520,
+          "peak": 10
+        },
+        "screen": {
+          "total": 1941,
+          "count": 73458,
+          "peak": 6
+        },
+        "tracked": {
+          "total": 1948,
+          "count": 77994,
+          "peak": 6
+        }
+      }
+    },
+    "blind": {
+      "2": {
+        "whole": {
+          "total": 212309,
+          "count": 6635520,
+          "peak": 8
+        }
+      },
+      "3": {
+        "whole": {
+          "total": 350818,
+          "count": 6635520,
+          "peak": 9
+        }
+      }
+    }
+  }
+}

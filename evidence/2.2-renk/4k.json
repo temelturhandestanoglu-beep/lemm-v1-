@@ -1,0 +1,182 @@
+{
+  "ref217": {
+    "2": {
+      "interior": {
+        "samples": 17660937,
+        "absolute": 23677503,
+        "peak": 10,
+        "vs217": 0
+      },
+      "rim": {
+        "samples": 526539,
+        "absolute": 497605,
+        "peak": 7,
+        "vs217": 0
+      },
+      "uncovered": {
+        "samples": 501876,
+        "absolute": 120794,
+        "peak": 7,
+        "vs217": 0
+      },
+      "background": {
+        "samples": 55960248,
+        "absolute": 2988245,
+        "peak": 7,
+        "vs217": 0
+      },
+      "samples": 74649600,
+      "absolute": 27284147,
+      "vs217": 0
+    },
+    "3": {
+      "interior": {
+        "samples": 17660937,
+        "absolute": 42272836,
+        "peak": 13,
+        "vs217": 0
+      },
+      "rim": {
+        "samples": 526539,
+        "absolute": 777258,
+        "peak": 10,
+        "vs217": 0
+      },
+      "uncovered": {
+        "samples": 501876,
+        "absolute": 148166,
+        "peak": 10,
+        "vs217": 0
+      },
+      "background": {
+        "samples": 55960248,
+        "absolute": 4247331,
+        "peak": 9,
+        "vs217": 0
+      },
+      "samples": 74649600,
+      "absolute": 47445591,
+      "vs217": 0
+    }
+  },
+  "ref22": {
+    "2": {
+      "interior": {
+        "samples": 17660937,
+        "absolute": 12329720,
+        "peak": 9,
+        "vs217": 897931
+      },
+      "rim": {
+        "samples": 526539,
+        "absolute": 312082,
+        "peak": 15,
+        "vs217": 380713
+      },
+      "uncovered": {
+        "samples": 501876,
+        "absolute": 71882,
+        "peak": 14,
+        "vs217": 379417
+      },
+      "background": {
+        "samples": 55960248,
+        "absolute": 69091,
+        "peak": 14,
+        "vs217": 3028202
+      },
+      "samples": 74649600,
+      "absolute": 12782775,
+      "vs217": 4686263
+    },
+    "3": {
+      "interior": {
+        "samples": 17660937,
+        "absolute": 30321760,
+        "peak": 13,
+        "vs217": 1262431
+      },
+      "rim": {
+        "samples": 526539,
+        "absolute": 769225,
+        "peak": 15,
+        "vs217": 764919
+      },
+      "uncovered": {
+        "samples": 501876,
+        "absolute": 111871,
+        "peak": 15,
+        "vs217": 1855864
+      },
+      "background": {
+        "samples": 55960248,
+        "absolute": 91638,
+        "peak": 14,
+        "vs217": 4695686
+      },
+      "samples": 74649600,
+      "absolute": 31294494,
+      "vs217": 8578900
+    }
+  },
+  "candidate": {
+    "2": {
+      "interior": {
+        "samples": 17660937,
+        "absolute": 12820270,
+        "peak": 7,
+        "vs217": 622947
+      },
+      "rim": {
+        "samples": 526539,
+        "absolute": 235708,
+        "peak": 4,
+        "vs217": 279895
+      },
+      "uncovered": {
+        "samples": 501876,
+        "absolute": 2067,
+        "peak": 1,
+        "vs217": 401675
+      },
+      "background": {
+        "samples": 55960248,
+        "absolute": 489078,
+        "peak": 3,
+        "vs217": 2611425
+      },
+      "samples": 74649600,
+      "absolute": 13547123,
+      "vs217": 3915942
+    },
+    "3": {
+      "interior": {
+        "samples": 17660937,
+        "absolute": 30682903,
+        "peak": 8,
+        "vs217": 728520
+      },
+      "rim": {
+        "samples": 526539,
+        "absolute": 434719,
+        "peak": 7,
+        "vs217": 443557
+      },
+      "uncovered": {
+        "samples": 501876,
+        "absolute": 2067,
+        "peak": 1,
+        "vs217": 429976
+      },
+      "background": {
+        "samples": 55960248,
+        "absolute": 733342,
+        "peak": 4,
+        "vs217": 3563832
+      },
+      "samples": 74649600,
+      "absolute": 31853031,
+      "vs217": 5165885
+    }
+  }
+}

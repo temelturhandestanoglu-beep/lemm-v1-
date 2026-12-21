@@ -1,0 +1,1363 @@
+{
+  "format": "8-bit SDR",
+  "width": 192,
+  "height": 112,
+  "frames": 14,
+  "velocities_and_cuts": [
+    [
+      4.0,
+      7
+    ],
+    [
+      -1.5,
+      7
+    ],
+    [
+      -1.5,
+      8
+    ],
+    [
+      1.5,
+      7
+    ],
+    [
+      1.5,
+      8
+    ],
+    [
+      -4.0,
+      7
+    ],
+    [
+      -4.0,
+      8
+    ],
+    [
+      4.0,
+      7
+    ],
+    [
+      4.0,
+      8
+    ],
+    [
+      -11.0,
+      7
+    ],
+    [
+      -11.0,
+      8
+    ],
+    [
+      11.0,
+      7
+    ],
+    [
+      11.0,
+      8
+    ]
+  ],
+  "control_index": 0,
+  "tracked_frames": 4,
+  "depth": false,
+  "filter": "tone.comp",
+  "filter_sha256": "09247610bbe5529b10c761cecbed478d29d129fabb98b03fdd085cbd6d78100f",
+  "sources": {
+    "ref217": {
+      "il.comp": "1b3ac9337af5d10ae84fd9a3baab11371da411b0a71aaa58d4d4d5f6676605a0",
+      "renodx_il.spv": "5b6308c9ba5e3b67781ad6774dc88cfb038a50590e5a0ed1c891045a303fb52f",
+      "nr_renodx.cpp": "69f9ad66be69145645e777f15a567babe9824955ae8a3931e10de9cb7df91664"
+    },
+    "ref22": {
+      "il.comp": "3f661a3dc9241b6a7b9253667d58fde54f8e81f9f02f7c4d32dc39dcb165b688",
+      "renodx_il.spv": "8e01f8ac97ce7961defe1ae1dfe79f4598f1ebbe86ab171a0df33681b2682d51",
+      "nr_renodx.cpp": "1795cd3c599ee912d7a41c4e72ab75209aae3c95aa55825bac75b141316aedf8"
+    },
+    "candidate": {
+      "il.comp": "3316a7ecabb9356131a7caa0ded0dc5850671af7806af3f14cbc340b5352dfd3",
+      "renodx_il.spv": "493991684bb2cb26d60bc16bc59e025f812cfe71a1beaa14fb5be41af4d34b82",
+      "nr_renodx.cpp": "39df7ee405b774fbb471015dddbed15053deb7013f26cf124fe58ea5b47c1f0d"
+    }
+  },
+  "results": {
+    "ref217": {
+      "2": {
+        "all": {
+          "tracked": {
+            "total": 17443,
+            "count": 37920,
+            "changed": 10500,
+            "peak": 10,
+            "mae": 0.4599947257383966
+          },
+          "first": {
+            "total": 10739,
+            "count": 9456,
+            "changed": 4509,
+            "peak": 10,
+            "mae": 1.1356810490693738
+          },
+          "wall": {
+            "total": 291608,
+            "count": 4575168,
+            "changed": 264886,
+            "peak": 10,
+            "mae": 0.06373711304153203
+          },
+          "helmet": {
+            "total": 56289,
+            "count": 456768,
+            "changed": 52121,
+            "peak": 6,
+            "mae": 0.12323323875577974
+          }
+        },
+        "1.5": {
+          "tracked": {
+            "total": 2335,
+            "count": 3456,
+            "changed": 1618,
+            "peak": 6,
+            "mae": 0.6756365740740741
+          },
+          "first": {
+            "total": 1252,
+            "count": 840,
+            "changed": 615,
+            "peak": 6,
+            "mae": 1.4904761904761905
+          },
+          "wall": {
+            "total": 100978,
+            "count": 1525056,
+            "changed": 95685,
+            "peak": 6,
+            "mae": 0.06621265055184859
+          },
+          "helmet": {
+            "total": 14769,
+            "count": 152256,
+            "changed": 14675,
+            "peak": 2,
+            "mae": 0.09700110340479193
+          }
+        },
+        "4.0": {
+          "tracked": {
+            "total": 7885,
+            "count": 9216,
+            "changed": 5416,
+            "peak": 6,
+            "mae": 0.8555772569444444
+          },
+          "first": {
+            "total": 3616,
+            "count": 2304,
+            "changed": 1663,
+            "peak": 6,
+            "mae": 1.5694444444444444
+          },
+          "wall": {
+            "total": 164240,
+            "count": 1525056,
+            "changed": 152208,
+            "peak": 7,
+            "mae": 0.1076944059759117
+          },
+          "helmet": {
+            "total": 11926,
+            "count": 152256,
+            "changed": 11878,
+            "peak": 2,
+            "mae": 0.07832860445565364
+          }
+        },
+        "11.0": {
+          "tracked": {
+            "total": 7223,
+            "count": 25248,
+            "changed": 3466,
+            "peak": 10,
+            "mae": 0.2860820659062104
+          },
+          "first": {
+            "total": 5871,
+            "count": 6312,
+            "changed": 2231,
+            "peak": 10,
+            "mae": 0.9301330798479087
+          },
+          "wall": {
+            "total": 26390,
+            "count": 1525056,
+            "changed": 16993,
+            "peak": 10,
+            "mae": 0.01730428259683579
+          },
+          "helmet": {
+            "total": 29594,
+            "count": 152256,
+            "changed": 25568,
+            "peak": 6,
+            "mae": 0.19437000840689364
+          }
+        },
+        "right": {
+          "tracked": {
+            "total": 8916,
+            "count": 18960,
+            "changed": 5376,
+            "peak": 10,
+            "mae": 0.47025316455696203
+          },
+          "first": {
+            "total": 5562,
+            "count": 4728,
+            "changed": 2330,
+            "peak": 10,
+            "mae": 1.1763959390862944
+          },
+          "wall": {
+            "total": 147941,
+            "count": 2287584,
+            "changed": 134633,
+            "peak": 10,
+            "mae": 0.06467128638773484
+          },
+          "helmet": {
+            "total": 33597,
+            "count": 228384,
+            "changed": 30390,
+            "peak": 6,
+            "mae": 0.1471075031525851
+          }
+        },
+        "left": {
+          "tracked": {
+            "total": 8527,
+            "count": 18960,
+            "changed": 5124,
+            "peak": 9,
+            "mae": 0.4497362869198312
+          },
+          "first": {
+            "total": 5177,
+            "count": 4728,
+            "changed": 2179,
+            "peak": 9,
+            "mae": 1.0949661590524535
+          },
+          "wall": {
+            "total": 143667,
+            "count": 2287584,
+            "changed": 130253,
+            "peak": 9,
+            "mae": 0.06280293969532923
+          },
+          "helmet": {
+            "total": 22692,
+            "count": 228384,
+            "changed": 21731,
+            "peak": 5,
+            "mae": 0.09935897435897435
+          }
+        },
+        "by_frame": [
+          {
+            "total": 10739,
+            "count": 9456,
+            "changed": 4509,
+            "peak": 10,
+            "mae": 1.1356810490693738
+          },
+          {
+            "total": 3763,
+            "count": 9504,
+            "changed": 3167,
+            "peak": 3,
+            "mae": 0.3959385521885522
+          },
+          {
+            "total": 1689,
+            "count": 9456,
+            "changed": 1575,
+            "peak": 2,
+            "mae": 0.17861675126903553
+          },
+          {
+            "total": 1252,
+            "count": 9504,
+            "changed": 1249,
+            "peak": 2,
+            "mae": 0.13173400673400673
+          }
+        ]
+      },
+      "3": {
+        "all": {
+          "tracked": {
+            "total": 27262,
+            "count": 37920,
+            "changed": 12363,
+            "peak": 14,
+            "mae": 0.7189345991561181
+          },
+          "first": {
+            "total": 18169,
+            "count": 9456,
+            "changed": 5148,
+            "peak": 14,
+            "mae": 1.9214255499153976
+          },
+          "wall": {
+            "total": 409831,
+            "count": 4575168,
+            "changed": 358866,
+            "peak": 14,
+            "mae": 0.08957725705373006
+          },
+          "helmet": {
+            "total": 78313,
+            "count": 456768,
+            "changed": 68771,
+            "peak": 8,
+            "mae": 0.17145027672691607
+          }
+        },
+        "1.5": {
+          "tracked": {
+            "total": 3975,
+            "count": 3456,
+            "changed": 1937,
+            "peak": 11,
+            "mae": 1.1501736111111112
+          },
+          "first": {
+            "total": 2566,
+            "count": 840,
+            "changed": 739,
+            "peak": 11,
+            "mae": 3.0547619047619046
+          },
+          "wall": {
+            "total": 139764,
+            "count": 1525056,
+            "changed": 129825,
+            "peak": 11,
+            "mae": 0.09164515925972555
+          },
+          "helmet": {
+            "total": 19848,
+            "count": 152256,
+            "changed": 19456,
+            "peak": 3,
+            "mae": 0.130359394703657
+          }
+        },
+        "4.0": {
+          "tracked": {
+            "total": 12230,
+            "count": 9216,
+            "changed": 6428,
+            "peak": 11,
+            "mae": 1.3270399305555556
+          },
+          "first": {
+            "total": 6388,
+            "count": 2304,
+            "changed": 1942,
+            "peak": 11,
+            "mae": 2.7725694444444446
+          },
+          "wall": {
+            "total": 233410,
+            "count": 1525056,
+            "changed": 209055,
+            "peak": 11,
+            "mae": 0.15305011750388184
+          },
+          "helmet": {
+            "total": 15605,
+            "count": 152256,
+            "changed": 15277,
+            "peak": 3,
+            "mae": 0.10249185582177385
+          }
+        },
+        "11.0": {
+          "tracked": {
+            "total": 11057,
+            "count": 25248,
+            "changed": 3998,
+            "peak": 14,
+            "mae": 0.43793567807351075
+          },
+          "first": {
+            "total": 9215,
+            "count": 6312,
+            "changed": 2467,
+            "peak": 14,
+            "mae": 1.459917617237009
+          },
+          "wall": {
+            "total": 36657,
+            "count": 1525056,
+            "changed": 19986,
+            "peak": 14,
+            "mae": 0.024036494397582778
+          },
+          "helmet": {
+            "total": 42860,
+            "count": 152256,
+            "changed": 34038,
+            "peak": 8,
+            "mae": 0.28149957965531736
+          }
+        },
+        "right": {
+          "tracked": {
+            "total": 13771,
+            "count": 18960,
+            "changed": 6163,
+            "peak": 14,
+            "mae": 0.7263185654008438
+          },
+          "first": {
+            "total": 9426,
+            "count": 4728,
+            "changed": 2645,
+            "peak": 14,
+            "mae": 1.9936548223350254
+          },
+          "wall": {
+            "total": 204616,
+            "count": 2287584,
+            "changed": 179643,
+            "peak": 14,
+            "mae": 0.08944633289968805
+          },
+          "helmet": {
+            "total": 47224,
+            "count": 228384,
+            "changed": 40013,
+            "peak": 8,
+            "mae": 0.20677455513521087
+          }
+        },
+        "left": {
+          "tracked": {
+            "total": 13491,
+            "count": 18960,
+            "changed": 6200,
+            "peak": 14,
+            "mae": 0.7115506329113924
+          },
+          "first": {
+            "total": 8743,
+            "count": 4728,
+            "changed": 2503,
+            "peak": 14,
+            "mae": 1.84919627749577
+          },
+          "wall": {
+            "total": 205215,
+            "count": 2287584,
+            "changed": 179223,
+            "peak": 14,
+            "mae": 0.08970818120777205
+          },
+          "helmet": {
+            "total": 31089,
+            "count": 228384,
+            "changed": 28758,
+            "peak": 7,
+            "mae": 0.13612599831862127
+          }
+        },
+        "by_frame": [
+          {
+            "total": 18169,
+            "count": 9456,
+            "changed": 5148,
+            "peak": 14,
+            "mae": 1.9214255499153976
+          },
+          {
+            "total": 5045,
+            "count": 9504,
+            "changed": 3731,
+            "peak": 4,
+            "mae": 0.5308291245791246
+          },
+          {
+            "total": 2371,
+            "count": 9456,
+            "changed": 1937,
+            "peak": 3,
+            "mae": 0.25074027072758037
+          },
+          {
+            "total": 1677,
+            "count": 9504,
+            "changed": 1547,
+            "peak": 2,
+            "mae": 0.1764520202020202
+          }
+        ]
+      }
+    },
+    "ref22": {
+      "2": {
+        "all": {
+          "tracked": {
+            "total": 4565,
+            "count": 37920,
+            "changed": 3198,
+            "peak": 10,
+            "mae": 0.12038502109704641
+          },
+          "first": {
+            "total": 4248,
+            "count": 9456,
+            "changed": 2883,
+            "peak": 10,
+            "mae": 0.44923857868020306
+          },
+          "wall": {
+            "total": 64758,
+            "count": 4575168,
+            "changed": 59191,
+            "peak": 10,
+            "mae": 0.014154234336312896
+          },
+          "helmet": {
+            "total": 11644,
+            "count": 456768,
+            "changed": 10199,
+            "peak": 10,
+            "mae": 0.025492153565924058
+          }
+        },
+        "1.5": {
+          "tracked": {
+            "total": 838,
+            "count": 3456,
+            "changed": 421,
+            "peak": 10,
+            "mae": 0.24247685185185186
+          },
+          "first": {
+            "total": 826,
+            "count": 840,
+            "changed": 409,
+            "peak": 10,
+            "mae": 0.9833333333333333
+          },
+          "wall": {
+            "total": 12925,
+            "count": 1525056,
+            "changed": 11029,
+            "peak": 10,
+            "mae": 0.008475098619329388
+          },
+          "helmet": {
+            "total": 3559,
+            "count": 152256,
+            "changed": 3247,
+            "peak": 4,
+            "mae": 0.02337510508617066
+          }
+        },
+        "4.0": {
+          "tracked": {
+            "total": 1352,
+            "count": 9216,
+            "changed": 927,
+            "peak": 8,
+            "mae": 0.1467013888888889
+          },
+          "first": {
+            "total": 1155,
+            "count": 2304,
+            "changed": 730,
+            "peak": 8,
+            "mae": 0.5013020833333334
+          },
+          "wall": {
+            "total": 44257,
+            "count": 1525056,
+            "changed": 42321,
+            "peak": 10,
+            "mae": 0.029019917957111084
+          },
+          "helmet": {
+            "total": 4204,
+            "count": 152256,
+            "changed": 3847,
+            "peak": 7,
+            "mae": 0.027611391340899537
+          }
+        },
+        "11.0": {
+          "tracked": {
+            "total": 2375,
+            "count": 25248,
+            "changed": 1850,
+            "peak": 9,
+            "mae": 0.0940668567807351
+          },
+          "first": {
+            "total": 2267,
+            "count": 6312,
+            "changed": 1744,
+            "peak": 9,
+            "mae": 0.3591571609632446
+          },
+          "wall": {
+            "total": 7576,
+            "count": 1525056,
+            "changed": 5841,
+            "peak": 9,
+            "mae": 0.004967686432498217
+          },
+          "helmet": {
+            "total": 3881,
+            "count": 152256,
+            "changed": 3105,
+            "peak": 10,
+            "mae": 0.025489964270701975
+          }
+        },
+        "right": {
+          "tracked": {
+            "total": 1883,
+            "count": 18960,
+            "changed": 1366,
+            "peak": 9,
+            "mae": 0.09931434599156118
+          },
+          "first": {
+            "total": 1737,
+            "count": 4728,
+            "changed": 1222,
+            "peak": 9,
+            "mae": 0.36738578680203043
+          },
+          "wall": {
+            "total": 31051,
+            "count": 2287584,
+            "changed": 28422,
+            "peak": 10,
+            "mae": 0.013573709205869599
+          },
+          "helmet": {
+            "total": 5265,
+            "count": 228384,
+            "changed": 4889,
+            "peak": 5,
+            "mae": 0.02305327868852459
+          }
+        },
+        "left": {
+          "tracked": {
+            "total": 2682,
+            "count": 18960,
+            "changed": 1832,
+            "peak": 10,
+            "mae": 0.14145569620253165
+          },
+          "first": {
+            "total": 2511,
+            "count": 4728,
+            "changed": 1661,
+            "peak": 10,
+            "mae": 0.5310913705583756
+          },
+          "wall": {
+            "total": 33707,
+            "count": 2287584,
+            "changed": 30769,
+            "peak": 10,
+            "mae": 0.014734759466756193
+          },
+          "helmet": {
+            "total": 6379,
+            "count": 228384,
+            "changed": 5310,
+            "peak": 10,
+            "mae": 0.027931028443323524
+          }
+        },
+        "by_frame": [
+          {
+            "total": 4248,
+            "count": 9456,
+            "changed": 2883,
+            "peak": 10,
+            "mae": 0.44923857868020306
+          },
+          {
+            "total": 196,
+            "count": 9504,
+            "changed": 194,
+            "peak": 2,
+            "mae": 0.020622895622895623
+          },
+          {
+            "total": 73,
+            "count": 9456,
+            "changed": 73,
+            "peak": 1,
+            "mae": 0.0077199661590524535
+          },
+          {
+            "total": 48,
+            "count": 9504,
+            "changed": 48,
+            "peak": 1,
+            "mae": 0.005050505050505051
+          }
+        ]
+      },
+      "3": {
+        "all": {
+          "tracked": {
+            "total": 5465,
+            "count": 37920,
+            "changed": 3484,
+            "peak": 12,
+            "mae": 0.1441191983122363
+          },
+          "first": {
+            "total": 5171,
+            "count": 9456,
+            "changed": 3192,
+            "peak": 12,
+            "mae": 0.5468485617597293
+          },
+          "wall": {
+            "total": 36319,
+            "count": 4575168,
+            "changed": 28507,
+            "peak": 12,
+            "mae": 0.00793828773063634
+          },
+          "helmet": {
+            "total": 12686,
+            "count": 456768,
+            "changed": 9814,
+            "peak": 12,
+            "mae": 0.027773399187333615
+          }
+        },
+        "1.5": {
+          "tracked": {
+            "total": 1021,
+            "count": 3456,
+            "changed": 457,
+            "peak": 10,
+            "mae": 0.29542824074074076
+          },
+          "first": {
+            "total": 1007,
+            "count": 840,
+            "changed": 443,
+            "peak": 10,
+            "mae": 1.1988095238095238
+          },
+          "wall": {
+            "total": 13214,
+            "count": 1525056,
+            "changed": 10553,
+            "peak": 10,
+            "mae": 0.008664599857316714
+          },
+          "helmet": {
+            "total": 4032,
+            "count": 152256,
+            "changed": 3267,
+            "peak": 7,
+            "mae": 0.02648171500630517
+          }
+        },
+        "4.0": {
+          "tracked": {
+            "total": 1564,
+            "count": 9216,
+            "changed": 951,
+            "peak": 11,
+            "mae": 0.1697048611111111
+          },
+          "first": {
+            "total": 1425,
+            "count": 2304,
+            "changed": 812,
+            "peak": 11,
+            "mae": 0.6184895833333334
+          },
+          "wall": {
+            "total": 14113,
+            "count": 1525056,
+            "changed": 11411,
+            "peak": 11,
+            "mae": 0.009254086407318814
+          },
+          "helmet": {
+            "total": 3986,
+            "count": 152256,
+            "changed": 3370,
+            "peak": 7,
+            "mae": 0.02617959226565784
+          }
+        },
+        "11.0": {
+          "tracked": {
+            "total": 2880,
+            "count": 25248,
+            "changed": 2076,
+            "peak": 12,
+            "mae": 0.11406844106463879
+          },
+          "first": {
+            "total": 2739,
+            "count": 6312,
+            "changed": 1937,
+            "peak": 12,
+            "mae": 0.43393536121673004
+          },
+          "wall": {
+            "total": 8992,
+            "count": 1525056,
+            "changed": 6543,
+            "peak": 12,
+            "mae": 0.00589617692727349
+          },
+          "helmet": {
+            "total": 4668,
+            "count": 152256,
+            "changed": 3177,
+            "peak": 12,
+            "mae": 0.03065889029003783
+          }
+        },
+        "right": {
+          "tracked": {
+            "total": 2208,
+            "count": 18960,
+            "changed": 1436,
+            "peak": 11,
+            "mae": 0.11645569620253164
+          },
+          "first": {
+            "total": 2088,
+            "count": 4728,
+            "changed": 1318,
+            "peak": 11,
+            "mae": 0.4416243654822335
+          },
+          "wall": {
+            "total": 17297,
+            "count": 2287584,
+            "changed": 13667,
+            "peak": 12,
+            "mae": 0.007561252395540448
+          },
+          "helmet": {
+            "total": 5988,
+            "count": 228384,
+            "changed": 4813,
+            "peak": 9,
+            "mae": 0.026218999579655317
+          }
+        },
+        "left": {
+          "tracked": {
+            "total": 3257,
+            "count": 18960,
+            "changed": 2048,
+            "peak": 12,
+            "mae": 0.17178270042194094
+          },
+          "first": {
+            "total": 3083,
+            "count": 4728,
+            "changed": 1874,
+            "peak": 12,
+            "mae": 0.6520727580372251
+          },
+          "wall": {
+            "total": 19022,
+            "count": 2287584,
+            "changed": 14840,
+            "peak": 12,
+            "mae": 0.008315323065732232
+          },
+          "helmet": {
+            "total": 6698,
+            "count": 228384,
+            "changed": 5001,
+            "peak": 12,
+            "mae": 0.02932779879501191
+          }
+        },
+        "by_frame": [
+          {
+            "total": 5171,
+            "count": 9456,
+            "changed": 3192,
+            "peak": 12,
+            "mae": 0.5468485617597293
+          },
+          {
+            "total": 204,
+            "count": 9504,
+            "changed": 202,
+            "peak": 2,
+            "mae": 0.021464646464646464
+          },
+          {
+            "total": 47,
+            "count": 9456,
+            "changed": 47,
+            "peak": 1,
+            "mae": 0.004970389170896785
+          },
+          {
+            "total": 43,
+            "count": 9504,
+            "changed": 43,
+            "peak": 1,
+            "mae": 0.004524410774410775
+          }
+        ]
+      }
+    },
+    "candidate": {
+      "2": {
+        "all": {
+          "tracked": {
+            "total": 404,
+            "count": 37920,
+            "changed": 404,
+            "peak": 1,
+            "mae": 0.010654008438818566
+          },
+          "first": {
+            "total": 157,
+            "count": 9456,
+            "changed": 157,
+            "peak": 1,
+            "mae": 0.01660321489001692
+          },
+          "wall": {
+            "total": 35206,
+            "count": 4575168,
+            "changed": 32045,
+            "peak": 6,
+            "mae": 0.007695017975296208
+          },
+          "helmet": {
+            "total": 2333,
+            "count": 456768,
+            "changed": 2333,
+            "peak": 1,
+            "mae": 0.005107625753117556
+          }
+        },
+        "1.5": {
+          "tracked": {
+            "total": 37,
+            "count": 3456,
+            "changed": 37,
+            "peak": 1,
+            "mae": 0.01070601851851852
+          },
+          "first": {
+            "total": 21,
+            "count": 840,
+            "changed": 21,
+            "peak": 1,
+            "mae": 0.025
+          },
+          "wall": {
+            "total": 7788,
+            "count": 1525056,
+            "changed": 7564,
+            "peak": 5,
+            "mae": 0.005106697721264006
+          },
+          "helmet": {
+            "total": 612,
+            "count": 152256,
+            "changed": 612,
+            "peak": 1,
+            "mae": 0.004019546027742749
+          }
+        },
+        "4.0": {
+          "tracked": {
+            "total": 253,
+            "count": 9216,
+            "changed": 253,
+            "peak": 1,
+            "mae": 0.027452256944444444
+          },
+          "first": {
+            "total": 50,
+            "count": 2304,
+            "changed": 50,
+            "peak": 1,
+            "mae": 0.021701388888888888
+          },
+          "wall": {
+            "total": 21800,
+            "count": 1525056,
+            "changed": 20207,
+            "peak": 6,
+            "mae": 0.014294557052331193
+          },
+          "helmet": {
+            "total": 1309,
+            "count": 152256,
+            "changed": 1309,
+            "peak": 1,
+            "mae": 0.008597362337116436
+          }
+        },
+        "11.0": {
+          "tracked": {
+            "total": 114,
+            "count": 25248,
+            "changed": 114,
+            "peak": 1,
+            "mae": 0.004515209125475285
+          },
+          "first": {
+            "total": 86,
+            "count": 6312,
+            "changed": 86,
+            "peak": 1,
+            "mae": 0.013624841571609633
+          },
+          "wall": {
+            "total": 5618,
+            "count": 1525056,
+            "changed": 4274,
+            "peak": 6,
+            "mae": 0.003683799152293424
+          },
+          "helmet": {
+            "total": 412,
+            "count": 152256,
+            "changed": 412,
+            "peak": 1,
+            "mae": 0.0027059688944934845
+          }
+        },
+        "right": {
+          "tracked": {
+            "total": 194,
+            "count": 18960,
+            "changed": 194,
+            "peak": 1,
+            "mae": 0.010232067510548523
+          },
+          "first": {
+            "total": 82,
+            "count": 4728,
+            "changed": 82,
+            "peak": 1,
+            "mae": 0.01734348561759729
+          },
+          "wall": {
+            "total": 17849,
+            "count": 2287584,
+            "changed": 16243,
+            "peak": 5,
+            "mae": 0.007802555010001819
+          },
+          "helmet": {
+            "total": 1124,
+            "count": 228384,
+            "changed": 1124,
+            "peak": 1,
+            "mae": 0.004921535659240577
+          }
+        },
+        "left": {
+          "tracked": {
+            "total": 210,
+            "count": 18960,
+            "changed": 210,
+            "peak": 1,
+            "mae": 0.011075949367088608
+          },
+          "first": {
+            "total": 75,
+            "count": 4728,
+            "changed": 75,
+            "peak": 1,
+            "mae": 0.015862944162436547
+          },
+          "wall": {
+            "total": 17357,
+            "count": 2287584,
+            "changed": 15802,
+            "peak": 6,
+            "mae": 0.0075874809405905965
+          },
+          "helmet": {
+            "total": 1209,
+            "count": 228384,
+            "changed": 1209,
+            "peak": 1,
+            "mae": 0.005293715846994535
+          }
+        },
+        "by_frame": [
+          {
+            "total": 157,
+            "count": 9456,
+            "changed": 157,
+            "peak": 1,
+            "mae": 0.01660321489001692
+          },
+          {
+            "total": 100,
+            "count": 9504,
+            "changed": 100,
+            "peak": 1,
+            "mae": 0.010521885521885523
+          },
+          {
+            "total": 73,
+            "count": 9456,
+            "changed": 73,
+            "peak": 1,
+            "mae": 0.0077199661590524535
+          },
+          {
+            "total": 74,
+            "count": 9504,
+            "changed": 74,
+            "peak": 1,
+            "mae": 0.007786195286195286
+          }
+        ]
+      },
+      "3": {
+        "all": {
+          "tracked": {
+            "total": 363,
+            "count": 37920,
+            "changed": 362,
+            "peak": 2,
+            "mae": 0.009572784810126583
+          },
+          "first": {
+            "total": 152,
+            "count": 9456,
+            "changed": 152,
+            "peak": 1,
+            "mae": 0.016074450084602367
+          },
+          "wall": {
+            "total": 37184,
+            "count": 4575168,
+            "changed": 32342,
+            "peak": 9,
+            "mae": 0.008127351826206164
+          },
+          "helmet": {
+            "total": 2186,
+            "count": 456768,
+            "changed": 2186,
+            "peak": 1,
+            "mae": 0.004785799355471487
+          }
+        },
+        "1.5": {
+          "tracked": {
+            "total": 25,
+            "count": 3456,
+            "changed": 25,
+            "peak": 1,
+            "mae": 0.007233796296296296
+          },
+          "first": {
+            "total": 15,
+            "count": 840,
+            "changed": 15,
+            "peak": 1,
+            "mae": 0.017857142857142856
+          },
+          "wall": {
+            "total": 8835,
+            "count": 1525056,
+            "changed": 8437,
+            "peak": 7,
+            "mae": 0.005793229887951655
+          },
+          "helmet": {
+            "total": 588,
+            "count": 152256,
+            "changed": 588,
+            "peak": 1,
+            "mae": 0.0038619167717528374
+          }
+        },
+        "4.0": {
+          "tracked": {
+            "total": 224,
+            "count": 9216,
+            "changed": 223,
+            "peak": 2,
+            "mae": 0.024305555555555556
+          },
+          "first": {
+            "total": 51,
+            "count": 2304,
+            "changed": 51,
+            "peak": 1,
+            "mae": 0.022135416666666668
+          },
+          "wall": {
+            "total": 21384,
+            "count": 1525056,
+            "changed": 19002,
+            "peak": 7,
+            "mae": 0.014021780183809644
+          },
+          "helmet": {
+            "total": 1152,
+            "count": 152256,
+            "changed": 1152,
+            "peak": 1,
+            "mae": 0.007566204287515763
+          }
+        },
+        "11.0": {
+          "tracked": {
+            "total": 114,
+            "count": 25248,
+            "changed": 114,
+            "peak": 1,
+            "mae": 0.004515209125475285
+          },
+          "first": {
+            "total": 86,
+            "count": 6312,
+            "changed": 86,
+            "peak": 1,
+            "mae": 0.013624841571609633
+          },
+          "wall": {
+            "total": 6965,
+            "count": 1525056,
+            "changed": 4903,
+            "peak": 9,
+            "mae": 0.004567045406857191
+          },
+          "helmet": {
+            "total": 446,
+            "count": 152256,
+            "changed": 446,
+            "peak": 1,
+            "mae": 0.0029292770071458595
+          }
+        },
+        "right": {
+          "tracked": {
+            "total": 172,
+            "count": 18960,
+            "changed": 171,
+            "peak": 2,
+            "mae": 0.009071729957805906
+          },
+          "first": {
+            "total": 78,
+            "count": 4728,
+            "changed": 78,
+            "peak": 1,
+            "mae": 0.01649746192893401
+          },
+          "wall": {
+            "total": 18430,
+            "count": 2287584,
+            "changed": 15947,
+            "peak": 8,
+            "mae": 0.00805653475457076
+          },
+          "helmet": {
+            "total": 1110,
+            "count": 228384,
+            "changed": 1110,
+            "peak": 1,
+            "mae": 0.004860235393022278
+          }
+        },
+        "left": {
+          "tracked": {
+            "total": 191,
+            "count": 18960,
+            "changed": 191,
+            "peak": 1,
+            "mae": 0.010073839662447258
+          },
+          "first": {
+            "total": 74,
+            "count": 4728,
+            "changed": 74,
+            "peak": 1,
+            "mae": 0.015651438240270727
+          },
+          "wall": {
+            "total": 18754,
+            "count": 2287584,
+            "changed": 16395,
+            "peak": 9,
+            "mae": 0.008198168897841565
+          },
+          "helmet": {
+            "total": 1076,
+            "count": 228384,
+            "changed": 1076,
+            "peak": 1,
+            "mae": 0.004711363317920695
+          }
+        },
+        "by_frame": [
+          {
+            "total": 152,
+            "count": 9456,
+            "changed": 152,
+            "peak": 1,
+            "mae": 0.016074450084602367
+          },
+          {
+            "total": 120,
+            "count": 9504,
+            "changed": 119,
+            "peak": 2,
+            "mae": 0.012626262626262626
+          },
+          {
+            "total": 46,
+            "count": 9456,
+            "changed": 46,
+            "peak": 1,
+            "mae": 0.004864636209813875
+          },
+          {
+            "total": 45,
+            "count": 9504,
+            "changed": 45,
+            "peak": 1,
+            "mae": 0.004734848484848485
+          }
+        ]
+      }
+    }
+  },
+  "frames_sha256": "376d9ca9a1c76042f13c86ee2c07942e53f4576f46ee5f9379fd1052b680bc4f"
+}

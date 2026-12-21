@@ -1,15 +1,9 @@
-name: Lemmylevni surum yayimla (elle calistirilir)
-# Actions > Run workflow, ana dali, YAYIMLA. Ayni surum yeniden yayimlanamaz.
-# Yeni surum icin COMMIT ve hedef surum bilgilerini guncelleyin. ONCEKI_* yayindaki model kaynagidir.
-# Sadece basarili CI dosyalari ile kurulum ZIP'i uretilir. Modeller git'e veya CI artifact'lerine girmez.
-# Mevcut taslaklar, yayimlanmis surumler ve baska bir commit'teki etiketler degistirilmez.
+name: Lemmylevni 2.2 - yayin, Latest ve iki eski paketin kontrolu
+# Sadece bu dal, ileti ve ilk calistirma icin. Eski kaynaklar ve etiketler korunur.
 on:
-  workflow_dispatch:
-    inputs:
-      onay:
-        description: 'Yayimlamak icin YAYIMLA yazin'
-        required: true
-        default: ''
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/surum-yayimla.yml']
 permissions:
   contents: write
   actions: read
@@ -18,22 +12,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   yayimla:
-    if: github.ref == 'refs/heads/ana' && github.event.inputs.onay == 'YAYIMLA'
+    if: github.ref == 'refs/heads/ana' && github.event_name == 'push' && github.run_attempt == '1' && github.event.head_commit.message == '2.2 | 8955f90e1837 kaydını 50859334837 sonuçlarıyla yayımla ve önceki iki paketi kaldır'
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       PYTHONUTF8: '1'
-      COMMIT: dc3148bfe20efb498e0c5aecc302fe87ecb717eb
-      DAL: work/lemmylevni-2.2.1-ana
-      ETIKET: lemmylevni-2.2.1-ana
-      BASLIK: Lemmylevni 2.2.1
-      AD: Lemmylevni-2.2.1
-      KAYNAK_DALI: kaynak/2.2.1-ana
-      ONCEKI_ETIKET: lemmylevni-2.2-ana
-      ONCEKI_ZIP: Lemmylevni-2.2-Tam-Kurulum.zip
-      ONCEKI_SHA: 6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9
-      ONCEKI_SURUM: 2.2-lemmylevni
-      YENI_SURUM: 2.2.1-lemmylevni
+      COMMIT: '8955f90e183734a31ba20ac9fcfd71c2594dd495'
+      DAL: work/lemmylevni-2.2-renk
+      ETIKET: lemmylevni-2.2-renk
+      BASLIK: Lemmylevni 2.2
+      AD: Lemmylevni-2.2
+      KAYNAK_DALI: kaynak/2.2-renk
+      ONCEKI_ETIKET: lemmylevni-2.1.17
+      ONCEKI_ZIP: Lemmylevni-2.1.17-Tam-Kurulum.zip
+      ONCEKI_SHA: e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e
+      ONCEKI_SURUM: 2.1.17-lemmylevni
+      YENI_SURUM: 2.2-lemmylevni
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
@@ -43,6 +37,9 @@ jobs:
         run: |
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
+          test "$R" = temelturhandestanoglu-beep/lemm-v1-
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "420ffc01ad0a24ea31d69ae6a198e31e7a3ce421c6f52ae1b5c5fe4250d2bff8" =~ ^[0-9a-f]{64}$ ]]
           if [ "$ETIKET" = "$ONCEKI_ETIKET" ]; then
             echo "::error::$ETIKET model kaynagi olarak korunuyor. Yeni surum ve commit belirlenmeden yayimlama yapilmaz."
             exit 1
@@ -51,9 +48,16 @@ jobs:
             --jq '[.workflow_runs[] | select(.event=="push")] | .[0].id // empty')
           if ! [[ "$run" =~ ^[0-9]+$ ]]; then echo "::error::$COMMIT icin basarili CI calismasi yok"; exit 1; fi
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="tam-paket" and .conclusion=="success")] | length')" = 1
-          test "$run" = "50809088071"
+          test "$run" = "50859334837"
+          meta=$(gh api "repos/$R/actions/runs/$run" --jq '"\(.event) \(.head_branch) \(.head_sha) \(.conclusion)"')
+          test "$meta" = "push $DAL $COMMIT success"
+          jobs=$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion=="success") | .name' | tr -d '\r')
+          for job in amd-mfg test217 check217 testler open-runtimes hareket 'renk-sahne (1440)' 'renk-sahne (2160)' build tam-paket; do
+            grep -Fxq "$job" <<< "$jobs"
+          done
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
+          latest=$(gh api "repos/$R/releases/latest" --jq '"\(.id) \(.tag_name) \(.target_commitish) \(.draft) \(.prerelease)"')
+          test "$latest" = "491317681 lemmylevni-2.2.1-ana dc3148bfe20efb498e0c5aecc302fe87ecb717eb false false"
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="amd-mfg" and .conclusion=="success")] | length')" = 1
           preexisting=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
           test -z "$preexisting" || test "$preexisting" = "$COMMIT"
@@ -115,24 +119,152 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve ana 2.2 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.17 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: ana 2.2 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '## Tam paket: 2.1.17 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
           # Compare the independently rebuilt manifest with the accepted full installer.
-          test "$(python -B -c 'import sys,hashlib,zipfile;print(hashlib.sha256(zipfile.ZipFile(sys.argv[1]).read("SHA256SUMS.txt")).hexdigest())' "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip")" = "6b8bf4d497db459e940ed0ff622025be5a49bb8f5517eb3d1e1c261772358dcd"
+          test "$(python -B -c 'import sys,hashlib,zipfile;print(hashlib.sha256(zipfile.ZipFile(sys.argv[1]).read("SHA256SUMS.txt")).hexdigest())' "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip")" = "420ffc01ad0a24ea31d69ae6a198e31e7a3ce421c6f52ae1b5c5fe4250d2bff8"
           # Each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
+      - name: Verify 2.1.17 and both superseded release archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          cat > release-22-check.py <<'PYCODE'
+          """Check the exact releases and the independently tested ZIP before cleanup."""
+          import hashlib, json, os, pathlib, re, subprocess, sys, time
+          from typing import NamedTuple
+
+          class Build(NamedTuple):
+              suffix: str
+              version: str
+              ident: int
+              commit: str
+              size: int
+              digest: str
+              asset: int = 0
+
+          def require(ok, message):
+              if not ok:
+                  raise RuntimeError(message)
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          require(repo == 'temelturhandestanoglu-beep/lemm-v1-', 'Repository mismatch')
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          sha = os.environ['COMMIT']
+          require(re.fullmatch('[0-9a-f]{40}',sha), 'Invalid source')
+          require(os.environ['ETIKET']=='lemmylevni-2.2-renk' and os.environ['KAYNAK_DALI']=='kaynak/2.2-renk', 'Wrong target')
+          stable = Build('2.1.17','2.1.17',490139068,'51c9e0a75cec923a9ffc1da4ad832c0cd858244f',416375334,'e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e')
+          retired = (
+              Build('2.2-ana','2.2',490624117,'0aecc09b881b8f6affc7eed37ff85fecc9399431',438451712,'6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9',913622341),
+              Build('2.2.1-ana','2.2.1',491317681,'dc3148bfe20efb498e0c5aecc302fe87ecb717eb',438489033,'cca67139f96201aad05e59bee3bb9429d2710d88994012016c689419e9faa67a'),
+          )
+          require(sha not in {b.commit for b in (*retired,stable)}, 'Reused old build')
+
+          def api(path):
+              return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}']))
+
+          def refs(b):
+              for ref in ('tags/lemmylevni-'+b.suffix,'heads/kaynak/'+b.suffix):
+                  require(api('git/ref/'+ref)['object']['sha']==b.commit, f'Mismatched {ref}')
+
+          def sha256(path):
+              h=hashlib.sha256()
+              with path.open('rb') as f:
+                  for block in iter(lambda:f.read(1048576),b''):
+                      h.update(block)
+              return h.hexdigest()
+
+          def latest(b):
+              rel=api('releases/latest')
+              require(rel['id']==b.ident and rel['tag_name']=='lemmylevni-'+b.suffix and rel['target_commitish']==b.commit
+                      and not rel['draft'] and not rel['prerelease'], 'Latest changed')
+
+          def verify(b, download=False):
+              rel=api(f'releases/{b.ident}')
+              require(rel['id']==b.ident and not rel['draft'] and not rel['prerelease'], f'Release mismatch {b.suffix}')
+              require(rel['tag_name']=='lemmylevni-'+b.suffix and rel['target_commitish']==b.commit, f'Tag mismatch {b.suffix}')
+              if b.suffix=='2.2-renk':
+                  require(rel['name']=='Lemmylevni 2.2' and rel['author']['login']=='github-actions[bot]', 'Wrong release title or owner')
+                  require(b.digest in rel['body'] and str(os.environ['RUN']) in rel['body'], 'Release notes missing checksum or CI link')
+              refs(b)
+              asset,=rel['assets']
+              name=f'Lemmylevni-{b.version}-Tam-Kurulum.zip'
+              require(asset['state']=='uploaded' and asset['name']==name and asset['size']==b.size, f'Wrong asset {b.suffix}')
+              require(not b.asset or asset['id']==b.asset, f'Changed asset ID {b.suffix}')
+              require(not asset.get('digest') or asset['digest']=='sha256:'+b.digest, f'Wrong digest {b.suffix}')
+              path=root / ('onceki.zip' if b is stable else 'verified-'+b.suffix+'.zip')
+              if download:
+                  for attempt in range(4):
+                      with path.open('wb') as f:
+                          proc=subprocess.run(['gh','api','-H','Accept: application/octet-stream',f"repos/{repo}/releases/assets/{asset['id']}"],stdout=f)
+                      if proc.returncode==0 and path.stat().st_size==b.size and sha256(path)==b.digest: break
+                      time.sleep(5*(attempt+1))
+                  else: raise RuntimeError('Download failed '+name)
+              require(path.stat().st_size==b.size and sha256(path)==b.digest, 'Invalid local archive '+name)
+              print('VERIFIED',b.suffix,b.ident,asset['id'],b.size,b.digest,flush=True)
+              return asset['id']
+
+          verify(stable)
+          require(api('git/ref/heads/work/lemmylevni-2.2-renk')['object']['sha']==sha, 'Source branch changed')
+          record=root/'verified-ids.json'
+          if sys.argv[1]=='stage':
+              latest(retired[-1])
+              assets={b.suffix:verify(b,True) for b in retired}
+              require(len(set(assets.values()))==2, 'Ambiguous old assets')
+              record.write_text(json.dumps(assets),encoding='utf-8')
+          elif sys.argv[1]=='finish':
+              ident=int(os.environ['TASLAK_ID'])
+              require(ident not in {b.ident for b in (*retired,stable)}, 'Wrong new release ID')
+              archive=root/'out'/'Lemmylevni-2.2-Tam-Kurulum.zip'
+              current=Build('2.2-renk','2.2',ident,sha,archive.stat().st_size,sha256(archive),int(os.environ['DRAFT_ASSET']))
+              latest(current)
+              aid=verify(current,True)
+              print(f'RELEASE_ID={ident} ASSET_ID={aid} SIZE={current.size} ZIP_SHA256={current.digest}',flush=True)
+              assets=json.loads(record.read_text(encoding='utf-8'))
+              require({b.ident for b in retired}=={490624117,491317681}, 'Scope changed')
+              require({b.suffix:verify(b) for b in retired}==assets, 'Old package changed after upgrade tests')
+              for b in retired:
+                  require(b.ident in (490624117,491317681) and b.ident not in (stable.ident,current.ident), 'Wrong retirement ID')
+                  require(verify(b)==assets[b.suffix], 'Old asset changed')
+                  verify(stable)
+                  verify(current)
+                  latest(current)
+                  subprocess.run(['gh','api','-X','DELETE',f'repos/{repo}/releases/{b.ident}'],check=True)
+                  print('REMOVED_RELEASE',b.suffix,b.ident,flush=True)
+              for attempt in range(8):
+                  pages=json.loads(subprocess.check_output(['gh','api','--paginate','--slurp',f'repos/{repo}/releases?per_page=100']))
+                  listed={row['id']:row['tag_name'] for page in pages for row in page}
+                  if (all(b.ident not in listed and 'lemmylevni-'+b.suffix not in listed.values() for b in retired)
+                      and listed.get(stable.ident)=='lemmylevni-2.1.17' and listed.get(ident)=='lemmylevni-2.2-renk'):
+                      break
+                  time.sleep(5)
+              else: raise RuntimeError('Release list did not converge')
+              for b in retired: refs(b)
+              latest(current)
+              verify(stable)
+              verify(current)
+              print('VERIFIED_LATEST_AND_CLEANUP',ident,'PRESERVED',stable.ident,'TAGS_AND_SOURCES_OK')
+          else:
+              raise RuntimeError('Invalid phase')
+          PYCODE
+          sed -i 's/\r$//' release-22-check.py
+          echo '814cb872aad8fb5f35d198fa9cfc2293f42185d3c2e5c1618c96e7ec260ba905 *release-22-check.py' | sha256sum -c -
+          python -I -X utf8 release-22-check.py stage
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip')
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Original22 (Join-Path $env:RUNNER_TEMP 'verified-2.2-ana.zip') -Original221 (Join-Path $env:RUNNER_TEMP 'verified-2.2.1-ana.zip')
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash
@@ -152,28 +284,29 @@ jobs:
           sum=$(sha256sum < "$out/$AD-Tam-Kurulum.zip" | cut -d' ' -f1)
           {
             cat <<'NOTES'
-          ## 2.2.1’de neler değişti?
+          ## Hızlı 2 Geçiş’te renk ve hareket düzeltmesi
 
-          Bu sürüm **Ortak Hızlı 2 Geçiş** modunda 2,00 ve 3,00 güçte hareketli nesnelerin arkasında kalan renk izini azaltmaya odaklanıyor. Düzeltme oyun adından bağımsız çalışıyor.
+          **Güncel tam paketin etiketi `lemmylevni-2.2-renk`.** Eski 2.2 dosyasıyla adı aynı. Aşağıdaki SHA-256 değeriyle ayırt edebilirsiniz.
 
-          - **Yeni açılan yüzeyler.** Karakterin arkasından görünen zemine önceki karenin düzeltmesini uygulamadan önce renk ve hareket uyumu denetleniyor. Eşleşme güvenilir değilse eksik geçiş güncel görüntüden tahmin ediliyor.
-          - **Kamera ve nesne hareketi.** Büyük bir nesnenin hareketini kamera kaydırmasından ayırmak için ekranın farklı noktaları kontrol ediliyor. Pikselden küçük konum farklarında yalnız bir pikselin eşleşmesi yeterli sayılmıyor.
-          - **Ayrıntı ve renk.** Sabit, yüksek kontrastlı dokuların yakın çevresi güvenilir olduğunda önceki ölçüm korunuyor. Hareket vektörü sıfır olsa bile ışık ve gölge değişimleri denetleniyor. Uygun 8 bit SDR görüntülerde ara geçişin yuvarlaması hesaba katılıyor.
-          - **Mevcut ayarlar.** Gerçek geçişler, Ekstrapolasyon, XeFG gecikmesi, VSync, kuyruk ve çarpan ayarları değişmedi. Yeni kullanıcı ayarı eklenmedi.
+          - **Renk ve tonlar** — 2.1.17’nin renk işleme ve güç hesabı geri döndü. Görüntüyü 16×16 alanlara ayırarak renk tahmini yapan işlem kaldırıldı.
+          - **Hareketli kenarlar** — Bir nesne hareket ettiğinde arkasından görünen yüzeye eski rengin taşınması sınırlandı. Hızlı hareket eden bir yüzeyin konumu ve rengi eşleştiğinde iki geçişin renk hesabı korunuyor. Kamera hareket ederken ekranda sabit kalan nesnelerin arkasından görünen zemin de kontrol ediliyor. Düzeltme 2,00 ve 3,00 güçte oyun adından bağımsız çalışır.
+          - **Mevcut ayarlar** — Gerçek geçişler, iki Mochizuki modeli, XeFG gecikmesi, VSync, kuyruk ve çarpan ayarları korundu. Yeni menü seçeneği eklenmedi.
 
-          **Test sonucu ve sınırlar.** Sentetik 4K testinde iki güçte de önceki rengin ölçülen etkisi sıfıra indi. Rengi ve yönü değiştirilmiş ek duman testinde 3,00 güçte dokuz kanal örneğinde birer seviye fark kaldı. Bazı geniş yüzeylerde Gerçek geçişe göre küçük renk sapmaları arttı. Gerçek oyunlarda iz azalması, FPS ve giriş gecikmesi henüz ölçülmedi.
+          ### 2.1.17’den gelenler için
 
-          [Ölçümler ve bilinen sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2.1-ana/README.md) · [2.2 ile kaynak karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/lemmylevni-2.2-ana...lemmylevni-2.2.1-ana)
+          Önceki 2.2’nin NR hareket verisi, FSR keskinleştirme, XeFG arayüzü, F5 hazırlığı ve bellek yönetimi düzeltmeleri bu pakette de var. Daha önce eklenen deneysel AMD MFG desteği uyumlu RX 9000 sistemlerinde **Insert → FG** üzerinden seçilebilir. [Tüm değişiklikler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/README.md)
 
-          ## Kurulum ve güncelleme
+          ### Test sonuçları
 
-          1. Oyunu kapatın ve **Lemmylevni-2.2.1-Tam-Kurulum.zip** dosyasının tamamını boş bir klasöre çıkarın.
-          2. **KUR.bat → 1 · Kur / güncelle** ile oyun klasörünü seçin.
-          3. Profilinizi korumak için **Mevcut ayarı veya paket varsayılanını koru** seçeneğini kullanın.
+          Sabit görüntüde ve düzenli kamera kaydırmada 21.233.664 renk kanalı örneğinin tamamı 2.1.17 ile eşleşti. Hareketli nesnelerin arkasından görünen yüzeylerde önceki rengin ölçülen etkisi 24 sentetik sahnenin toplamında 2.1.17’ye göre 2,00 güçte %98,03 ve 3,00 güçte %97,97 azaldı.
 
-          İlk kurulum ve 2.2’den güncelleme için tek ZIP yeterli. İki Mochizuki modeli dahildir. Başarısız güncellemede kurucu otomatik geri almayı dener. **3 · Kaldır** modu kaldırır.
+          Sabit kaskın arkasından kayan duvarda ilk görünen şeridi dört kare izledik. Bu şeritte iz ölçümü 2.1.17’ye göre sırasıyla %97,68 ve %98,67 azaldı. Ayrı bir dokulu duvar deneyinde 2.2.1’deki 16 piksel aralıklı ton sıçraması %98’in üzerinde azaldı.
 
-          Daha önceki geliştirme kaydıyla karışmaması için bu paketin etiketi **lemmylevni-2.2.1-ana**. Ara 1 ZIP’ini indirdiyseniz içeriği birebir aynıdır. Yeniden kurmanız gerekmez.
+          Rengi değişmeyen kaskın kenarında 2.1.17’ye göre ortalama fark 255 üzerinden 0,36 ve 0,43 seviye. Hareketli görüntülerde farklar kalabiliyor. İlk 24 sahnede tüm görüntüye bakıldığında iz ölçümündeki azalma yaklaşık %90. 4K deneyinde hızlı cismin arkasındaki iz azaldı, ancak cismin kendi rengi aniden değiştiğinde tüm karede geçmişin etkisi eski 2.2’den yüksek çıktı. Bu deneyler yazılımsal Vulkan ve deneme filtreleriyle yapıldı. Gerçek oyunda iz, FPS ve gecikme ölçülmedi. [Ölçümler ve sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-renk/README.md)
+
+          ### Güncelleme
+
+          Oyunu kapatın. Ayrı ton testini kurduysanız o testin **KUR.bat** dosyasında önce oyunu seçin. Ardından **İşlem numarası → 2 · Testi geri al ve özgün dosyaları geri yükle** seçeneğini kullanın. Testi uyguladığınız her oyun için tekrarlayın. Bu ZIP’i boş bir klasöre çıkarın. Yeni pakette **KUR.bat → Kur / güncelle → Mevcut ayarı veya paket varsayılanını koru** yolunu izleyin.
           NOTES
             printf '\n[Kurulum kılavuzu](%s/%s/blob/%s/lemmylevni/OKU.md) · [Kaynak](%s/%s/tree/%s) · [Testler](%s/%s/actions/runs/%s) · [Yayın denetimi](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$RUN" "$GITHUB_SERVER_URL" "$R" "$GITHUB_RUN_ID"
             printf '\n**SHA-256**  \n    %s\n' "$sum"
@@ -199,6 +332,7 @@ jobs:
           test "$info" = "true $ETIKET $COMMIT github-actions[bot] 1 $AD-Tam-Kurulum.zip"
           aid=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets[0].id')
           [[ "$aid" =~ ^[0-9]+$ ]]
+          echo "DRAFT_ASSET=$aid" >> "$GITHUB_ENV"
           gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$aid" > "$RUNNER_TEMP/check.zip"
           cmp "$RUNNER_TEMP/check.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
       - name: Yayimla (Latest) ve dogrula
@@ -209,8 +343,11 @@ jobs:
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
-          gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -f make_latest=true > /dev/null
+          latest=$(gh api "repos/$R/releases/latest" --jq '"\(.id) \(.tag_name) \(.target_commitish) \(.draft) \(.prerelease)"')
+          test "$latest" = "491317681 lemmylevni-2.2.1-ana dc3148bfe20efb498e0c5aecc302fe87ecb717eb false false"
+          info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.tag_name) \(.target_commitish) \(.author.login) \(.assets | length) \(.assets[0].id)"')
+          test "$info" = "true $ETIKET $COMMIT github-actions[bot] 1 $DRAFT_ASSET"
+          gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -F prerelease=false -f make_latest=true > /dev/null
           info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.prerelease) \(.tag_name)"')
           test "$info" = "false false $ETIKET"
           tag=''
@@ -242,3 +379,13 @@ jobs:
           elif [ "$cur" != "$COMMIT" ]; then
             echo "::error::$KAYNAK_DALI baska bir commit'te ($cur)"; exit 1
           fi
+          test "$(gh api "repos/$R/git/ref/heads/$KAYNAK_DALI" --jq .object.sha)" = "$COMMIT"
+      - name: Verify the published ZIP and preserve 2.1.17 before retiring two old releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          echo '814cb872aad8fb5f35d198fa9cfc2293f42185d3c2e5c1618c96e7ec260ba905 *release-22-check.py' | sha256sum -c -
+          python -I -X utf8 release-22-check.py finish
