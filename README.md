@@ -30,13 +30,36 @@ SHA-256 `6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9`
 
 </details>
 
-## 2.2 ana paketinde hareket izi düzeltmesi
+## 2.1.17’den 2.2’ye neler değişti?
 
-**Hızlı 2 Geçiş** modunda 2,00 ve 3,00 güç kullanırken hareketli nesnelerin ardından görünen yüzeylerde önceki kareden kalan iz azaltıldı. Düzeltme oyun adından bağımsız çalışıyor. Gerçek geçişler ve gecikme ayarları korundu. Yeni bir seçenek açmanız gerekmiyor.
+**2.1.17’den doğrudan bu pakete geçebilirsiniz.** İlk 2.2, 2.2.1 ve 2.2.2’deki geliştirmeler ile son hareket izi düzeltmesi tek kurulumda toplandı. İki Mochizuki modeli, Gerçek geçişler ve mevcut XeFG gecikme ayarları korundu.
 
-İlk 2.2, 2.2.1 veya 2.2.2 kuruluysa yukarıdaki ZIP’i boş bir klasöre çıkarın. Oyun kapalıyken **KUR.bat → Kur / güncelle → Mevcut ayarı veya paket varsayılanını koru** yolunu izleyin. Güncel paketin etiketi lemmylevni-2.2-ana.
+### Görüntü kalitesi
 
-[Hareket testi, sınırlar ve kurulum doğrulaması](evidence/2.2-ana/README.md)
+- **Hızlı 2 Geçiş** artık 2,00 ve 3,00 güçte, hareketli bir nesnenin arkasından görünen yüzeye eski rengin taşınmasını sınırlıyor. Düzeltme oyun adından bağımsız çalışıyor. Hızlı dönüşlerde bazı izler kalabilir.
+- **Neural Rendering (NR)** hareket verisi görüntünün farklı bir konumundan başladığında doğru bölgeyi okuyor. Sahne değişiminde gerekli geçmiş temizliği korunuyor.
+- **FSR** oyunda kapattığınız keskinleştirmeyi kapalı tutuyor. Aynı görüntüye iki kez keskinleştirme uygulanması önlendi.
+- **XeFG** için boş veya siyah görüntü denetimi ve yarı saydam arayüz desteği eklendi. Bu seçenekler varsayılan olarak kapalı. Yarı saydam arayüz desteği, oyunun uyumlu ayrı bir arayüz görüntüsü sağlamasını gerektiriyor.
+
+### Kare üretimi ve eski oyunlar
+
+- **AMD MFG** artık **Insert → FG** menüsünde. Sabit 2×–6×, dinamik kare üretimi (DFG), değişken yenileme hızı (VRR) ve hedef FPS aynı yerden ayarlanıyor. AMD MFG etkinken çarpanı oyunu yeniden başlatmadan değiştirebilirsiniz.
+- **Yükselticisi olmayan oyunlarda** AMD MFG, hareketi son görüntüden hesaplayabiliyor. DX11 ve 32 bit D3D9, D3D10/11 ve OpenGL oyunları için DX12 sunum köprüsü kullanılıyor. 64 bit D3D9 için pencereli veya kenarlıksız mod gerekiyor.
+- **Cronos gibi DX12 oyunlarında** AMD MFG seçildiğinde yükseltici girişi ve kare üretimi birlikte kaydediliyor. Menü seçtiğiniz çıkışı ve gerçekten çalışan çıkışı ayrı gösteriyor.
+- **Uyumluluk sınırı** — AMD MFG deneysel. Windows 11, uyumlu bir Radeon RX 9000 ve DX12 üzerinden görüntü sunumu gerekiyor. Eski oyunlarda hızlı dönüşler ve altyazılar hareket tahminini zorlaştırabilir.
+
+### Akıcılık ve kararlılık
+
+- **F5** arka planda hazırlanıyor. Hareket verisinin tamamı yenileniyorsa gereksiz temizleme atlanıyor. NR aynı kuyruk için iki kez beklemiyor.
+- **XeFG** çarpanı değişirken ikinci kapatma ve açma işlemi kaldırıldı. Geciken karelerin hesabı kaynak FPS’i, çarpanı ve ekran sınırını dikkate alıyor.
+- **GPU ve bellek yönetimi** iyileştirildi. DX11 köprüsü tamamlanmamış işleri erken bırakmıyor. Çözünürlük veya çarpan değişiminde bellek ayrılamazsa başarısız değişiklik geri alınıyor.
+- **Başlatma ve pencere seçimi** düzeltildi. Streamline’ın iki kez başlaması önlendi. Küçük yardımcı pencerelerin ana oyun penceresi sanılmasına karşı denetim eklendi.
+
+[Hareket testi ve sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2-ana/README.md) · [2.1.17 ile kaynak karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/lemmylevni-2.1.17...lemmylevni-2.2-ana)
+
+### Mevcut kurulumu güncelleme
+
+Oyunu kapatın ve ZIP’i boş bir klasöre çıkarın. **KUR.bat → Kur / güncelle → Mevcut ayarı veya paket varsayılanını koru** yolunu izleyin. İlk 2.2, 2.2.1 veya 2.2.2 kuruluysa da bu adımları uygulayın. Güncel paketin etiketi `lemmylevni-2.2-ana`.
 
 ## Cronos’ta AMD MFG
 
@@ -44,7 +67,7 @@ Oyunun kendi kare üretimini kapatıp yükselticiyi açık bırakın. **KUR.bat 
 
 FG ekranında etkin çıkışı kontrol edin. Günlük kaydı açıksa **OptiScaler.log** içindeki `LemmyAMD222` satırında `first_ok` ilk, `extra_ok` ise ek ara karelerin başarılı sunumlarını sayar. Bu değerler monitöre ulaşan kare sayısını ölçmez.
 
-F5 arka planda hazırlanır. Geçerli F5 hareketinde fazladan temizleme, NR’da yinelenen beklemeler ve geçmiş sıfırlamaları, XeFG çarpanında ikinci kapatma döngüsü kaldırıldı. Cronos profiliyle menü ve kayıt testleri geçti. Fiziksel RX 9070 XT ile oyun içi performans doğrulanmadı.
+Cronos profiliyle menü ve kayıt testleri geçti. Fiziksel RX 9070 XT ile oyun içi performans doğrulanmadı.
 
 [NR açıkken parlak çizgi ve hareket izi için oyun profili ayarları](evidence/2.2.2/README.md)
 

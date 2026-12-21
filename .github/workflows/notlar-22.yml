@@ -1,0 +1,62 @@
+name: Lemmylevni 2.2 yayın açıklaması
+on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/notlar-22.yml']
+permissions:
+  contents: write
+jobs:
+  notlar:
+    if: github.event.head_commit.message == '2.2 | Ana sayfaya ve sürüm notlarına 2.1.17 sonrası değişiklikleri ekle'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Sadece 2.2 açıklamasını güncelle ve denetle
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PYCODE'
+          import hashlib, json, os, subprocess
+          repo = 'temelturhandestanoglu-beep/lemm-v1-'
+          target = '0aecc09b881b8f6affc7eed37ff85fecc9399431'
+          tag = 'lemmylevni-2.2-ana'
+          digest = '6c376d489119cc4fcf090694b3506a4421a85e29d3de5c5deef1488b2bd8bba9'
+          path = 'repos/'+repo+'/releases/490624117'
+          def read(url):
+              return json.loads(subprocess.check_output(['gh','api',url]))
+          def check(r):
+              assert r['id']==490624117 and r['tag_name']==tag and r['target_commitish']==target
+              assert r['name']=='Lemmylevni 2.2' and not r['draft'] and not r['prerelease']
+              asset,=r['assets']
+              assert asset['id']==913622341 and asset['size']==438451712
+              assert asset['state']=='uploaded' and asset['name']=='Lemmylevni-2.2-Tam-Kurulum.zip'
+              assert not asset.get('digest') or asset['digest']=='sha256:'+digest
+              assert digest in r['body']
+              return asset['id']
+          assert os.environ['GITHUB_REPOSITORY']==repo
+          blob=subprocess.check_output(['gh','api','-H','Accept: application/vnd.github.raw+json','repos/'+repo+'/contents/README.md?ref='+os.environ['GITHUB_SHA']])
+          assert hashlib.sha256(blob).hexdigest()=='dbeb83f905cb38e6be2a3ee34e4faa1bf7bc5167bdff05e1f9042a03c31f2e86'
+          heading='## 2.1.17’den 2.2’ye neler değişti?'
+          section=heading+blob.decode('utf-8').split(heading,1)[1].split('### Mevcut kurulumu güncelleme',1)[0].rstrip()
+          assert hashlib.sha256(section.encode()).hexdigest()=='d47a76335930858482d9526965bbb34bd411749fa16f1073fbc47ebb920f481f'
+          assert read('repos/'+repo+'/git/ref/tags/'+tag)['object']['sha']==target
+          check(read('repos/'+repo+'/releases/latest'))
+          before=read(path)
+          check(before)
+          intro,sep,rest=before['body'].replace('\r\n','\n').partition('## Kurulum')
+          assert sep and rest and '## Doğrulama' in rest
+          assert intro.strip()=="""Hızlı 2 Geçiş modunda 2,00 ve 3,00 güç kullanırken hareketli nesnelerin arkasında kalan izi azaltan ana paket. Düzeltme oyun adından bağımsız çalışır. Gerçek geçişler ve gecikme ayarları korunur. Yeni ayar eklenmedi.""" or intro.strip()==section
+          updated=section+'\n\n'+sep+rest
+          if before['body'].replace('\r\n','\n')!=updated:
+              assert read(path)['body']==before['body']
+              subprocess.run(['gh','api','-X','PATCH',path,'--input','-','--silent'],input=json.dumps(dict(body=updated)).encode(),check=True)
+          after=read(path)
+          check(after)
+          check(read('repos/'+repo+'/releases/latest'))
+          assert after['body'].replace('\r\n','\n')==updated
+          assert before['published_at']==after['published_at']
+          print('VERIFIED release 490624117 title, tag, original target, installation, validation, ZIP 913622341, SHA-256, publication date and Latest')
+          print('NOTES_SHA256='+hashlib.sha256(section.encode()).hexdigest())
+          PYCODE
