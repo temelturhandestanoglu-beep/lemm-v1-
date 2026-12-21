@@ -732,7 +732,7 @@ void body(uvec2 px) {
                     // Interior of a fast object: all nearby vectors can agree.
                     // Compare speed to widely separated background guides.
                     // Every pixel evaluates its own vector, never a tile average.
-                    if (speed>8.0 && !invalid_move) {
+                    if (speed>1.5 && !invalid_move) {
                         // Use the second largest speed to ignore a single moving
                         // corner. An invalid guide must not trigger a reset.
                         float fastest=0., background=0.;
@@ -746,7 +746,16 @@ void body(uvec2 px) {
                             fastest=max(fastest,rate);
                         }
                         // Fade over the width of the stabiliser footprint.
-                        if (valid) independent=smoothstep(8.,16.,speed-background);
+                        if (valid) {
+                            float relative=speed-background;
+                            // A fractional warp blends different source pixels.
+                            // Fade sooner as the sample moves away from the texel
+                            // centre. Keep both slots on a uniform camera pan.
+                            vec2 subpixel=abs(mv-round(mv));
+                            float spread=max(subpixel.x,subpixel.y);
+                            float mixed=smoothstep(.0,.25,spread)*smoothstep(1.5,4.5,relative);
+                            independent=max(mixed,smoothstep(8.,16.,relative));
+                        }
                     }
                     float previous = raw_inside ? src(1u-pc.slot,q0).a : 0.;
                     float lowSpeed=previous, highSpeed=previous;
