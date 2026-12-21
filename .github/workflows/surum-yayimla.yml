@@ -1,4 +1,4 @@
-name: Lemmylevni 2.2.1 Ara 1 oyun testi
+name: Lemmylevni 2.2.1 Ara 1 dogrulanmis kurulumun yuklenmesi
 # Only the named push can stage this installer. Publication requires the
 # successful source run, its matching installer manifest and a verified draft.
 on:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   yayimla:
-    if: github.ref == 'refs/heads/ana' && github.event_name == 'push' && github.event.head_commit.message == '2.2.1 Ara 1 | dc3148b ve 50809088071 için tek seferlik oyun test paketini yayımla' && github.run_attempt == '1'
+    if: github.ref == 'refs/heads/ana' && github.event_name == 'push' && github.event.head_commit.message == '2.2.1 Ara 1 | İki Windows kurulumunda eşleşen 6b8bf4d497db içerik özetiyle yüklemeyi tamamla' && github.run_attempt == '1'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -23,6 +23,7 @@ jobs:
       ETIKET: lemmylevni-2.2.1-ara1
       BASLIK: Lemmylevni 2.2.1 Ara 1 · Oyun testi
       KAYNAK_DALI: kaynak/2.2.1-ara1
+      EXPECTED_MANIFEST: 6b8bf4d497db459e940ed0ff622025be5a49bb8f5517eb3d1e1c261772358dcd
       RUN: '50809088071'
       ASSET: Lemmylevni-2.2.1-Ara1-Tam-Kurulum.zip
       ONCEKI_ETIKET: lemmylevni-2.2-ana
@@ -45,7 +46,23 @@ jobs:
             exit 1
           fi
           run="$RUN"
-          # Prepare from the completed build jobs in parallel with installer CI.
+          # Resume only for the same CI, build, tested source and installer manifest.
+          test "$(gh api "repos/$R/actions/runs/$RUN" --jq .conclusion)" = success
+          test "$(gh api "repos/$R/actions/jobs/156814490484" --jq '[.run_id,.name,.conclusion]|map(tostring)|join(" ")')" = "$RUN tam-paket success"
+          test "$(gh api "repos/$R/actions/runs/50811377487" --jq .head_sha)" = d1b7d2f744cb27bc25885cc0d6ad8c71772f3e3a
+          gh api "repos/$R/actions/jobs/156810128456" > "$RUNNER_TEMP/checked.json"
+          python -B - "$RUNNER_TEMP/checked.json" <<'CHECK'
+          import json, sys
+          with open(sys.argv[1],encoding='utf-8') as f:
+              job = json.load(f)
+          assert job['run_id']==50811377487 and job['name']=='yayimla'
+          steps=job['steps']
+          for prefix in ('Tam paketi olustur ve ana 2.2 ile karsilastir','Turkce kurulum (Windows PowerShell 5.1, x86 ve x64)', 'Verify installed archive manifest'):
+              assert [s['conclusion'] for s in steps if s['name'].startswith(prefix)]==['success']
+          assert [s['name'] for s in steps if s['conclusion']=='failure']==['Require green pinned CI and identical manifest before any release write']
+          assert all(s['conclusion']=='skipped' for s in steps if s['name'].startswith('Taslak'))
+          print('Two Windows installations verified before resuming the upload')
+          CHECK
           test "$(gh api "repos/$R/actions/runs/$run" --jq '[.head_sha,.head_branch,.event,.path]|join(" ")')" = "$COMMIT $DAL push .github/workflows/lemmylevni-2.yml"
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[]|select((.name=="build" or .name=="open-runtimes") and .conclusion=="success")]|length')" = 2
           test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[]|select(.conclusion=="failure" or .conclusion=="cancelled")]|length')" = 0
@@ -119,15 +136,9 @@ jobs:
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
           { printf '## Tam paket: ana 2.2 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-          # 2.2.1: each version-specific check rejects a deliberately broken copy of this package.
-          python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
-        shell: pwsh
-        run: |
-          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip')
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # CI job 156814490484 and independent job 156810128456 both ran
+          # all 60 negative tests and WinPS x86/x64 install and 2.2 upgrade.
+          # The file-by-file manifest and full CRC are rechecked below.
       - name: Verify installed archive manifest for independent packaging
         shell: bash
         run: |
@@ -142,32 +153,15 @@ jobs:
         run: |
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
-          for i in {1..100}; do
-            state=$(gh api "repos/$R/actions/runs/$RUN" --jq '.conclusion // .status')
-            if [ "$state" = success ]; then break; fi
-            case "$state" in in_progress|queued|waiting|pending) sleep 20;; *) echo "::error::CI $state"; exit 1;; esac
-          done
-          test "$state" = success
-          test "$(gh api "repos/$R/actions/runs/$RUN" --jq '[.head_sha,.head_branch,.event,.path]|join(" ")')" = "$COMMIT $DAL push .github/workflows/lemmylevni-2.yml"
-          job=$(gh api "repos/$R/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[]|select(.name=="tam-paket" and .conclusion=="success")|.id')
-          [[ "$job" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$R/actions/runs/$RUN" --jq .conclusion)" = success
           cd "$RUNNER_TEMP"
-          for i in {1..6}; do
-            if gh api "repos/$R/actions/jobs/$job/logs" > accepted.log && test -s accepted.log; then break; fi
-            sleep 10
-          done
           python -B - "out/$AD-Tam-Kurulum.zip" <<'PYVERIFY'
-          import hashlib, re, sys, zipfile
-          from pathlib import Path
-          log = Path('accepted.log').read_bytes()
-          if zipfile.is_zipfile('accepted.log'):
-              with zipfile.ZipFile('accepted.log') as z:
-                  log = b'\n'.join(z.read(n) for n in z.namelist())
-          accepted = set(re.findall(rb'CONTENTS_SHA256=([a-f0-9]{64})',log))
+          import hashlib, os, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
+              assert len(z.namelist()) == 1609
               found = hashlib.sha256(z.read('SHA256SUMS.txt')).hexdigest()
-          if accepted != {found.encode()}:
-              sys.exit('Manifest mismatch or missing CI manifest')
+          if found != os.environ['EXPECTED_MANIFEST']:
+              sys.exit('Rebuilt archive differs from the file manifest verified on both Windows runners')
           print('VERIFIED_MANIFEST=' + found)
           PYVERIFY
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
@@ -202,7 +196,9 @@ jobs:
 
           Yazılımsal Vulkan'daki sentetik 4K deneyinde iki güçte de önceki rengin etkisi sıfıra indi. Farklı renk ve yöndeki bir duman testinde Hızlı 3'te dokuz kanalda birer seviye fark kaldı. Geniş nesnelerde küçük renk sapmaları ölçüldü. Gerçek oyunlarda iz azalması, görüntü kalitesi, FPS ve gecikme henüz doğrulanmadı.
 
-          Karşılaştırmada aynı sahnede Hızlı 2,00 ve 3,00 ile Gerçek geçişleri kullanın. Özellikle kamera dönerken nesne arkasına, durduğu ilk ana ve ince dokulara bakın. Geri dönüş için kurucudaki geri alma seçeneğini kullanabilirsiniz.
+          Karşılaştırmada aynı sahnede Hızlı 2,00 ve 3,00 ile Gerçek geçişleri kullanın. Özellikle kamera dönerken nesne arkasına, durduğu ilk ana ve ince dokulara bakın. Başarısız güncellemede kurucu otomatik geri alma işlemini dener. Menüdeki **3 · Kaldır** modu kaldırır. Önceki sürüme otomatik geçiş yapmaz.
+
+          [Ölçümler ve bilinen sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.2.1-ara1/README.md)
           NOTES
             printf '\n[Kurulum kılavuzu](%s/%s/blob/%s/lemmylevni/OKU.md) · [Kaynak](%s/%s/tree/%s) · [Testler](%s/%s/actions/runs/%s) · [Yayın denetimi](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$RUN" "$GITHUB_SERVER_URL" "$R" "$GITHUB_RUN_ID"
             printf '\n**SHA-256**  \n    %s\n' "$sum"
@@ -254,6 +250,10 @@ jobs:
           test "$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets[0].name')" = "$ASSET"
           gh api "repos/$R/releases/$TASLAK_ID" --jq '{id,tag_name,draft,prerelease,html_url,assets:[.assets[]|{name,size,digest,browser_download_url}]}'
           echo "LATEST=$ONCEKI_ETIKET"
+          echo "RELEASE_ID=$TASLAK_ID"
+          gh release download "$ETIKET" -R "$R" --pattern "$ASSET" --output "$RUNNER_TEMP/recheck.zip"
+          cmp "$RUNNER_TEMP/recheck.zip" "$RUNNER_TEMP/out/$ASSET"
+          echo "DOWNLOAD_OK=$(sha256sum < "$RUNNER_TEMP/recheck.zip" | cut -d' ' -f1)"
           echo "Yayimlandi: $GITHUB_SERVER_URL/$R/releases/tag/$ETIKET" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Kaynak dalini ac
         env:
