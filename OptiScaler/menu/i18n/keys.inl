@@ -406,7 +406,7 @@
 "Disable DI Tracking",
 "Disable DII Tracking",
 "Disable Dispatch Tracking",
-"Disable Frame Reuse or use a forward mode. Split requires one real pass or either fast mode.",
+"Disable Frame Reuse or use a forward mode. Split needs one real pass or a fast mode.",
 "Disable HUD/UI interpolation\nReverts back to previous XeFG 2 behaviour\n\nFixes artifacting transparent HUD/UI",
 "Disable HUDFix Resource Tracking",
 "Disable HUDless",

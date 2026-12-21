@@ -203,7 +203,7 @@ static void ContinuitySettingNotice(Config* config, bool nativeBefore)
     if (!nativeBefore)
         ImGui::TextWrapped("Continuity needs native DX12 before upscaling.");
     else if (!DlssNr::Continuity::ReuseAllowed(*config))
-        ImGui::TextWrapped("Disable Frame Reuse or use a forward mode. Split requires one real pass or either fast mode.");
+        ImGui::TextWrapped("Disable Frame Reuse or use a forward mode. Split needs one real pass or a fast mode.");
     else if (config->MochizukiDynamicResolution.value_or_default() != "auto")
         ImGui::TextWrapped("Continuity needs Auto dynamic resolution.");
     else if (!config->MochizukiTemporal.value_or_default())

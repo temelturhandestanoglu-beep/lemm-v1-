@@ -405,7 +405,7 @@
 { "Disable DI Tracking", "DI izlemeyi kapat" },
 { "Disable DII Tracking", "DII izlemeyi kapat" },
 { "Disable Dispatch Tracking", "İş gönderimini izlemeyi kapat" },
-{ "Disable Frame Reuse or use a forward mode. Split requires one real pass or either fast mode.", "Kare yeniden kullanımını kapatın veya ileri yönlü bir mod seçin. Bölünmüş mod için tek gerçek geçiş ya da hızlı yöntemlerden biri gerekir." },
+{ "Disable Frame Reuse or use a forward mode. Split needs one real pass or a fast mode.", "Kare yeniden kullanımını kapatın veya ileri yönlü bir mod seçin. Bölünmüş mod için tek gerçek geçiş ya da hızlı yöntemlerden biri gerekir." },
 { "Disable HUD/UI interpolation\nReverts back to previous XeFG 2 behaviour\n\nFixes artifacting transparent HUD/UI", "HUD ve arayüz için ara kare hesaplamasını kapatır.\nÖnceki XeFG 2 davranışına döner.\n\nSaydam arayüz öğelerindeki bozulmaları giderir." },
 { "Disable HUDFix Resource Tracking", "HUDFix kaynak izlemeyi kapat" },
 { "Disable HUDless", "HUDless'ı kapat" },

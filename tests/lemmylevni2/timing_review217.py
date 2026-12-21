@@ -151,7 +151,7 @@ for file, (before, after, edits) in FINAL_217.items():
 
 # Host-only opt-in. Reconstruct its exact input first, including the original 2.1.17 backend blob.
 REVIEW_EXTRAPOLATION = {
-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('533b87655f62f3fa9277d789d6d0e0ae448f200a', '0739abfca65682e93c97771422db7ed25af54af0', (
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('533b87655f62f3fa9277d789d6d0e0ae448f200a', '3f364462802d1e30ef010fe763745264dcf62c02', (
         (205, 206, b'        ImGui::TextWrapped("Disable Frame Reuse or use a forward mode. Split requires one real pass or Fast 2 Pass.");\n'),
         (392, 393, b'        ImGui::TextWrapped("Fast 2 Pass suspends Frame Reuse. Its settings are retained.");\n'),
         (403, 409, b'        ImGui::TextDisabled("Last NR path: real passes");\n'),
@@ -171,14 +171,14 @@ REVIEW_EXTRAPOLATION = {
     'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('ac4312d07b39ec628a9962b732b9108c0ec209d4', 'a0492cb1467ab64a028dbf1b63246d13c1575c17', (
         (166, 172, b'      "Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.")\n'),
     )),
-    'OptiScaler/menu/i18n/keys.inl': ('1b3279dad6dbb3406980a6478aedc0c13ac3f4c8', '5c8a69e917515e00767f2b340bc73b6656290a81', (
+    'OptiScaler/menu/i18n/keys.inl': ('1b3279dad6dbb3406980a6478aedc0c13ac3f4c8', '755f2e8fd0be0cbccb03b6afa4cd0b7a167cdb0c', (
         (210, 211, b''),
         (408, 409, b'"Disable Frame Reuse or use a forward mode. Split requires one real pass or Fast 2 Pass.",\n'),
         (620, 621, b'"Fast 2 Pass",\n"Fast 2 Pass suspends Frame Reuse. Its settings are retained.",\n'),
         (1230, 1231, b'"Real passes run the model in sequence. Fast 2 Pass alternates two stages, refreshing both on reset.",\n'),
         (1353, 1354, b''),
     )),
-    'OptiScaler/menu/i18n/tr.inl': ('1386fa3b8cdcf9e033f0f5e9775364fd17af6504', 'cf9364ce82e09f8e015090f11cf4d0aa820dd3d3', (
+    'OptiScaler/menu/i18n/tr.inl': ('1386fa3b8cdcf9e033f0f5e9775364fd17af6504', 'cedbe2db7e3e54fd7b9048c41ca39b099e166bfc', (
         (209, 210, b''),
         (407, 408, b'{ "Disable Frame Reuse or use a forward mode. Split requires one real pass or Fast 2 Pass.", "Kare yeniden kullan\xc4\xb1m\xc4\xb1n\xc4\xb1 kapat\xc4\xb1n veya ileri y\xc3\xb6nl\xc3\xbc bir mod se\xc3\xa7in. B\xc3\xb6l\xc3\xbcnm\xc3\xbc\xc5\x9f mod tek ger\xc3\xa7ek ge\xc3\xa7i\xc5\x9f ya da H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f gerektirir." },\n'),
         (619, 619, b'{ "Fast 2 Pass", "H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f" },\n{ "Fast 2 Pass suspends Frame Reuse. Its settings are retained.", "H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f s\xc4\xb1ras\xc4\xb1nda kare yeniden kullan\xc4\xb1m\xc4\xb1 durur. Ayarlar\xc4\xb1 korunur." },\n'),
