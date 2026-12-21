@@ -1,0 +1,58 @@
+// Everything except scene upload and test selection comes from fast217.cpp.
+bool resetFrame(unsigned i) { return i % Length == 0; }
+void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i, const Mode&)
+{
+    static std::ifstream file("frames.bin", std::ios::binary);
+    constexpr size_t plane = W * H * 4;
+    auto read = [&](Frame& dst, unsigned layer) {
+        require(dst.pitch == W * 4, "Unexpected pitch");
+        file.seekg((4 * (i % (N / 2)) + layer) * plane);
+        file.read(reinterpret_cast<char*>(dst.mapped), plane);
+        require(file.good(), "Incomplete surface input");
+    };
+#ifdef HALF_TEST
+    require(colour.pitch == W * 8, "Unexpected FP16 pitch");
+    std::array<uint8_t, plane> bytes;
+    file.seekg((4 * (i % (N / 2)) + i / (N / 2)) * plane);
+    file.read(reinterpret_cast<char*>(bytes.data()), plane);
+    require(file.good(), "Incomplete FP16 input");
+    for (unsigned j = 0; j < plane; ++j) {
+        const _Float16 v = _Float16(j % 4 == 3 ? 1.f : 2.5375f * std::pow(bytes[j]/255.f, 2.2f));
+        std::memcpy(colour.mapped + 2*j, &v, 2);
+    }
+#else
+    read(colour, i / (N / 2));
+#endif
+    read(motion, 2);
+    read(depth, 3);
+}
+// ---- run() from fast217.cpp ----
+} // namespace
+
+int main(int argc, char** argv) try
+{
+    require(argc == 5, "Expected filter, shader directory, mode and output");
+    option("NR_RENODX_ROBUST","1");
+    option("NR_RDX_CD","0");
+    option("NR_RENODX_PROF","0");
+    option("NR_RDX_SDR_INPLACE","1");
+    Gpu gpu;
+    gpu.open(false);
+    Surrogate net(gpu,argv[1]);
+    const std::string key(argv[3]);
+    const int n=key.back()-'0';
+    Mode mode{argv[3],key.starts_with("real") ? -n : key.starts_with("ext") ? 1 : 0};
+    mode.strength=float(n);
+    mode.depth=key.starts_with("depth");
+    mode.vectors=!key.starts_with("nomv");
+    std::ofstream out(argv[4],std::ios::binary);
+    for (const auto& image : run(gpu,net,argv[2],mode))
+        out.write(reinterpret_cast<const char*>(image.data()),image.size());
+    out.close();
+    require(out.good(),"Surface readback failed");
+}
+catch (const std::exception& e)
+{
+    std::fprintf(stderr,"%s\n",e.what());
+    return 1;
+}

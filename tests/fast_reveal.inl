@@ -5,6 +5,7 @@ int fastReveal(Gpu& gpu, Surrogate& net, const char* shaders)
     Mode mode{"reveal",0,2,true,false,false,false};
     mode.trail=true;
     bool clean=true;
+    unsigned leaked=0;
     mode.gainOnly=true; // the pre-SR path, without a supplied depth texture.
     Clip neutral;
     for (int kind : {-2,-3,1,2,3})
@@ -15,6 +16,34 @@ int fastReveal(Gpu& gpu, Surrogate& net, const char* shaders)
         auto clip=run(gpu,net,shaders,mode);
         if (kind==2) neutral=clip;
         if (kind==3) require(clip!=neutral,"Fast strength stopped working");
+        if (kind!=1)
+        {
+            Mode twin=mode;
+            twin.hidePast=true;
+            const auto blank=run(gpu,net,shaders,twin);
+            unsigned changed=0, samples=0;
+            for (unsigned scene=1;scene<std::size(scenes);++scene)
+            {
+                // Both slot parities, from near-matte to coloured foreground.
+                // Follow the same eight newly uncovered columns for four frames,
+                // including the pixel next to the current silhouette.
+                const unsigned t=6+(scene&1), first=scene*Length+t, edge=7+8*t;
+                require(clip[first-1]!=blank[first-1],"Twin histories did not differ");
+                for (unsigned i=first;i<first+4;++i)
+                {
+                    require(!resetFrame(i),"Twin comparison crossed a reset");
+                    for (unsigned y=14;y<58;++y)
+                        for (unsigned k=3*(W*y+edge-8);k<3*(W*y+edge);++k)
+                        {
+                            changed+=clip[i][k]!=blank[i][k];
+                            ++samples;
+                        }
+                }
+            }
+            std::printf("TWIN path=%s setting=%d changed=%u samples=%u\n",mode.name,std::abs(kind),changed,samples);
+            require(samples==5*4*44*8*3,"Incomplete twin comparison");
+            leaked+=changed;
+        }
         unsigned total=0, samples=0;
         for (unsigned scene=0;scene<std::size(scenes);++scene)
         {
@@ -47,6 +76,7 @@ int fastReveal(Gpu& gpu, Surrogate& net, const char* shaders)
         if (kind==2 || kind==3)
             require(samples==43428 && total*25<=samples,"Excess Fast trail on the revealed wall");
     }
+    require(leaked==0,"Different past colours survived on the uncovered wall");
     require(clean,"Moving panel left a trail on the uncovered wall");
     mode.trail=false;
     mode.reversing=true;

@@ -140,6 +140,7 @@ struct Mode
     bool trail = false;
     float strength = 2.f;
     bool reversing = false;
+    bool hidePast = false;
 
     bool hasDepth(unsigned i) const
     {
@@ -221,6 +222,8 @@ void draw(Frame& colour, Frame& motion, Frame& depth, unsigned i, const Mode& mo
                 const bool panel=y>=10 && y<62 && x>=start && x<start+28;
                 rgb={panel ? red[s] : uint8_t(98),101,94,255};
                 if (panel && s==5) rgb={55,146,193,255};
+                // Same moving panel and vectors, only its earlier colour changes.
+                if (mode.hidePast && t<6+(s&1)) rgb={98,101,94,255};
                 v[0]=_Float16(panel && t>0 && t<=8 ? -8 : 0);
             }
             std::memcpy(colour.mapped+y*colour.pitch+x*4,rgb.data(),4);

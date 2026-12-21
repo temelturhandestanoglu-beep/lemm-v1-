@@ -1,0 +1,20 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(set=0,binding=0,rgba16f) uniform readonly image2D src;
+layout(set=0,binding=1,rgba16f) uniform writeonly image2D dst;
+vec3 tap(ivec2 p) { return imageLoad(src,clamp(p,ivec2(0),imageSize(src)-1)).rgb; }
+void main(){
+  ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+  if(any(greaterThanEqual(p,imageSize(src))))return;
+  vec4 a=imageLoad(src,p); vec3 x=clamp(a.rgb,0.,1.);
+  vec3 broad=(tap(p+ivec2(-3,0))+tap(p+ivec2(3,0))+tap(p+ivec2(0,-3))+tap(p+ivec2(0,3)))*.25;
+  vec3 diag=(tap(p+ivec2(-1,-1))+tap(p+ivec2(1,1))+tap(p+ivec2(-1,1))+tap(p+ivec2(1,-1)))*.25;
+  float lum=dot(x,vec3(.2126,.7152,.0722));
+#ifdef SOFT
+  vec3 delta=.22*(diag-x)+.08*(broad-x)+x*(1.-x)*(vec3(-.08,.11,.32)+.45*(x.brg-.5))+.09*(vec3(lum)-x);
+#else
+  vec3 contrast=clamp(x-.54*broad-.46*diag,-.12,.12);
+  vec3 delta=.27*contrast+x*(1.-x)*(.58*(lum-.44)+vec3(.09,-.07,-.15))+.055*(x-x.gbr);
+#endif
+  imageStore(dst,p,vec4(clamp(x+delta,0.,1.),a.a));
+}
