@@ -48,7 +48,7 @@ class FSR4DriverProviderDx12
 
 // AMD driver extension interfaces Opti gives to the game and the FFX SDK
 
-// The driver objects aren't reference counted, none of them gets released
+// Custom stubs live for the process. Real driver intrinsics go directly to their COM caller.
 template <typename Interface> struct AmdExtInterface : public Interface
 {
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override { return E_NOTIMPL; }
