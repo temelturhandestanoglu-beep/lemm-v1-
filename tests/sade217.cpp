@@ -21,7 +21,7 @@ struct Setup
     bool dropouts = false; // frames without motion vectors
     unsigned style = 0;
     bool light = false; // drawLight() in place of the fixture's scenes
-    int wall = 0;       // drawWall(): 1 the wall alone, 2 with a figure in front of it, 3 drawPan()
+    int wall = 0; // drawWall(): 1 the wall alone, 2 with a figure in front of it; 3 drawPan(); drawRun(): 4 alone, 5 figure
 };
 // A smooth still wall. Two frames of a light over all of it, but for one small lamp that stays as it was: the only
 // place whose reprojected increments are still usable then.
@@ -86,6 +86,42 @@ void drawPan(Frame& colour, Frame& motion, Frame& depth, unsigned i)
             std::memcpy(motion.mapped + y * motion.pitch + x * 4, back, 4);
             std::memcpy(depth.mapped + y * depth.pitch + x * 4, &z, 4);
         }
+}
+// A figure runs along a still wall. What it uncovers showed the figure a frame ago: no old increment is usable there, and
+// the nearest ones around are partly the figure's own.
+constexpr int Run = 7, RunFrom = 22;
+bool runner(int x, int y, int t, int grow = 0) { return figure(x - (RunFrom + Run * t) + FigureX, y, grow); }
+void drawRun(Frame& colour, Frame& motion, Frame& depth, unsigned i, bool withFigure)
+{
+    const int t = int(i) % int(Length);
+    for (int y = 0; y < int(H); ++y)
+        for (int x = 0; x < int(W); ++x)
+        {
+            const bool front = withFigure && runner(x, y, t);
+            const float wall = 118.f + .05f * float(x) + .04f * float(y);
+            const uint8_t rgb[4] { uint8_t(front ? 30 : wall), uint8_t(front ? 208 : wall * .93f),
+                                   uint8_t(front ? 226 : wall * .84f), 255 };
+            const _Float16 back[2] { static_cast<_Float16>(front && t ? -Run : 0), 0 };
+            const float z = front ? .18f : .82f;
+            std::memcpy(colour.mapped + y * colour.pitch + x * 4, rgb, 4);
+            std::memcpy(motion.mapped + y * motion.pitch + x * 4, back, 4);
+            std::memcpy(depth.mapped + y * depth.pitch + x * 4, &z, 4);
+        }
+}
+// What the runner leaves on the wall it has just uncovered: the mean difference to the wall without it, in codes.
+float trailOnTheWall(const Image& with, const Image& without, int t)
+{
+    double sum = 0;
+    size_t count = 0;
+    for (int y = 2; y < int(H) - 2; ++y)
+        for (int x = 2; x < int(W) - 2; ++x)
+            if (runner(x, y, t - 1) && !runner(x, y, t, 3))
+                for (int c = 0; c < 3; ++c, ++count)
+                {
+                    const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
+                    sum += std::abs(float(with[at]) - float(without[at]));
+                }
+    return count ? float(sum / double(count)) : 0.f;
 }
 // The largest difference a figure makes to the picture of the wall, away from where it stands and from the border the
 // wall comes in at. The network looks one pixel around: nothing of the figure belongs there.
@@ -242,6 +278,8 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
             drawLight(colour, motion, i);
         if (setup.wall == 3)
             drawPan(colour, motion, depth, i);
+        else if (setup.wall >= 4)
+            drawRun(colour, motion, depth, i, setup.wall == 5);
         else if (setup.wall)
             drawWall(colour, motion, depth, i, setup.wall == 2);
         out.shown.emplace_back();
@@ -496,7 +534,24 @@ try
         require(moved[Plain] <= .05f, "a wall that is followed rightly flickers");
     }
     std::puts("PASS no flicker on a wall that is followed rightly");
-    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall, steady wall on the real RenoDX stage, synthetic network");
+    // 8. A wall that a running figure uncovers has the wall's own tone at once, nothing of the figure's.
+    for (float strength : { 2.f, 3.f })
+    {
+        constexpr Setup alone { "still wall", true, false, 0, false, 4 }, before { "runner", true, false, 0, false, 5 };
+        float trail[2] {};
+        for (const Rule rule : { Shared, Plain })
+        {
+            const std::vector<Choice> plan(Length, { rule, strength });
+            const auto wall = play(gpu, net, tap, spv, plan, 0, Length, alone), both = play(gpu, net, tap, spv, plan, 0, Length, before);
+            for (unsigned i = 2; i + 1 < Length; ++i)
+                trail[rule] += trailOnTheWall(both.rgb[i], wall.rgb[i], int(i)) / float(Length - 3);
+        }
+        std::printf("figure running along a wall %.2f: left on the wall it uncovers, shared %.2f, Sade %.2f codes\n", strength,
+                    trail[Shared], trail[Plain]);
+        require(trail[Plain] <= .3f, "a running figure leaves its tone on the wall");
+    }
+    std::puts("PASS no soft trail behind a running figure");
+    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall, steady wall, running figure on the real RenoDX stage, synthetic network");
     return 0;
 }
 catch (const std::exception& e)
