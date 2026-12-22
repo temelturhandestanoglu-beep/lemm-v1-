@@ -9,6 +9,7 @@ raw     the guide as 2.1.17 hands it to XeFG (F5 with its own 8-frame still rule
 stay    the same guide through the stay mask
 eight   F5 only: nothing where F5's still age is 8 or more, the old rule used as a mask
 true    the true motion: what XeFG makes of a perfect guide
+gpu     --gpu: the ring repair as the product's own D3D12 pass (GuideRepair.h) beside its numpy model (fill)
 layer   --hud: the raw guide, and the menu's "Restore opaque HUD on generated frames" (both: with the mask as well)"""
 import json
 from pathlib import Path
@@ -29,7 +30,8 @@ import stay_scenes as s
 W, H = 2560, 1440
 RING = '--ring' in sys.argv       # the ring around what stays put (stay_fit.py), twelve frames
 HUD = '--hud' in sys.argv        # the product's still-HUD layer (LEMMY_HUD213) beside the mask, fourteen frames
-LAST = 12 if RING else 14 if HUD else s.FRAMES
+GPU = '--gpu' in sys.argv        # the D3D12 pass, twelve frames
+LAST = 12 if RING or GPU else 14 if HUD else s.FRAMES
 
 
 def motions(exe, tmp, engine, mask, pictures):
@@ -107,6 +109,14 @@ def main():
                 guides = dict(raw=guides['raw'], fit=stay_fit.repair(pictures, plain['raw']),
                               fill=stay_fit.repair(pictures, plain['raw'], True),
                               both=stay_fit.repair(pictures, masked['fixed'], True), true=guides['true'])
+            if GPU:
+                done, cuts2 = motions(exe, run, engine, 'repair', pictures)
+                assert np.array_equal(plain['raw'], done['raw']) and cuts2 == cuts, 'NR\'s motion changed'
+                model = stay_fit.repair(pictures, plain['raw'], True)
+                apart = np.linalg.norm(done['fixed'].astype('f')-model, axis=-1)
+                print('  D3D12 pass and numpy model: %.2f %% of the pixels within 0.1 px, %.2f %% over 2 px; changed by the pass %.2f %%'
+                      % (100*(apart < .1).mean(), 100*(apart > 2).mean(), 100*(done['fixed'] != plain['raw']).any(-1).mean()), flush=True)
+                guides = dict(raw=guides['raw'], fill=model, gpu=done['fixed'], true=guides['true'])
             if HUD:
                 guides = dict(raw=guides['raw'], layer=guides['raw'], stay=guides['stay'], both=guides['stay'])
             row = {}

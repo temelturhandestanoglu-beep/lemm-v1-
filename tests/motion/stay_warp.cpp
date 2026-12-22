@@ -1,9 +1,9 @@
-// GPL-3.0. Test only. The stay mask (OptiScaler/dlssnr/amd/StayMask.h) on the D3D12 software device, over frames from
-// stay_warp.py, after the motion engine asked for:
+// GPL-3.0. Test only. The stay mask (OptiScaler/dlssnr/amd/StayMask.h) or the guide repair (GuideRepair.h) on the D3D12
+// software device, over frames from stay_trial.py, after the motion engine asked for:
 //   f5     the product's F5 (F5Flow.cpp), as the Context records it
 //   ffx    the product's FidelityFX path cut from PresentExperimental.h (arastirma/akis/build.py; STAY_WITH_FFX only)
 //   given  the motion in given.bin
-// stay_warp DIR WIDTH HEIGHT FRAMES ENGINE mask|plain [FROM TO]    (FROM TO: the mask runs on these frames only)
+// stay_warp DIR WIDTH HEIGHT FRAMES ENGINE mask|repair|plain [FROM TO]    (FROM TO: it runs on these frames only)
 // Writes motion.bin (what NR reads, after everything), fixed.bin (what frame generation reads), marks.bin (half size)
 // and, for f5, age.bin (its still age, half size).
 #include <memory>
@@ -19,6 +19,7 @@
 #undef main
 #endif
 #include "../../OptiScaler/dlssnr/amd/StayMask.h"
+#include "../../OptiScaler/dlssnr/amd/GuideRepair.h"
 
 namespace
 {
@@ -86,7 +87,8 @@ try
         return 2;
     const std::string dir = argv[1], engine = argv[5];
     const UINT w = std::atoi(argv[2]), h = std::atoi(argv[3]), count = std::atoi(argv[4]);
-    const bool mask = std::string(argv[6]) == "mask", f5 = engine == "f5", given = engine == "given";
+    const bool repair = std::string(argv[6]) == "repair", mask = repair || std::string(argv[6]) == "mask";
+    const bool f5 = engine == "f5", given = engine == "given";
     const UINT from = argc == 9 ? std::atoi(argv[7]) : 0, to = argc == 9 ? std::atoi(argv[8]) : count;
     Gpu g;
     ComPtr<IDXGIFactory4> factory;
@@ -154,6 +156,7 @@ try
 #endif
     }
     AmdPresentExperimental::StayMask stay;
+    AmdPresentExperimental::GuideRepair ring;
     std::ifstream pictures(dir + "/input.bin", std::ios::binary), vectors(dir + "/given.bin", std::ios::binary);
     std::vector<unsigned char> rgba(size_t(w) * h * 4), flow(size_t(w) * h * 4);
     const UINT warm = given ? 0 : 6; // FidelityFX gives nothing for its first six frames; the first picture is repeated
@@ -200,17 +203,23 @@ try
             throw std::runtime_error("no motion after the warm-up");
         // As the Context does: the marks start over after a cut, and only frames with guides are recorded.
         const bool on = mask && number >= from && number < to && valid;
-        if (on &&
-            !stay.Record(g.device.Get(), g.cmd.Get(), frame.Get(), fd.Format, motion.Get(), corrected.Get(), w, h, cut))
-            throw std::runtime_error("the stay mask failed");
+        const auto record = [&](auto& pass)
+        {
+            return pass.Record(g.device.Get(), g.cmd.Get(), frame.Get(), fd.Format, motion.Get(), corrected.Get(), w, h, cut);
+        };
+        if (on && !(repair ? record(ring) : record(stay)))
+            throw std::runtime_error("the pass failed");
         if (!on)
+        {
             stay.Forget();
+            ring.Forget();
+        }
         if (i >= warm)
         {
             raw.Copy(g.cmd.Get(), motion.Get(), read);
             // Without the mask frame generation reads the guide itself.
             fixed.Copy(g.cmd.Get(), on ? corrected.Get() : motion.Get(), on ? D3D12_RESOURCE_STATE_COMMON : read);
-            if (on)
+            if (on && !repair)
             {
                 if (!marks.buffer)
                     marks.Init(g, stay.Marks(), 1, dir + "/marks.bin");
@@ -232,7 +241,7 @@ try
             continue;
         raw.Write();
         fixed.Write();
-        if (on)
+        if (on && !repair)
             marks.Write();
         if (f5 && age.buffer)
             age.Write();

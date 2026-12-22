@@ -27,12 +27,12 @@ jobs:
         shell: cmd
         run: cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\window_size217.cpp /Fe:pencere.exe && pencere.exe
   trail:
-    if: contains(github.event.head_commit.message, '[iz-olc]') || contains(github.event.head_commit.message, '[halka]') || contains(github.event.head_commit.message, '[arayuz]')
+    if: contains(github.event.head_commit.message, '[iz-olc]') || contains(github.event.head_commit.message, '[halka]') || contains(github.event.head_commit.message, '[arayuz]') || contains(github.event.head_commit.message, '[gecis]')
     strategy:
       fail-fast: false
       matrix:
         engine: [f5, ffx64]
-        scenes: ${{ fromJSON(contains(github.event.head_commit.message, '[halka]') && '["play --ring", "slow --ring"]' || contains(github.event.head_commit.message, '[arayuz]') && '["play --hud", "swap --hud", "menu --hud"]' || '["play", "wall slow", "swap menu"]') }}
+        scenes: ${{ fromJSON(contains(github.event.head_commit.message, '[halka]') && '["play --ring", "slow --ring"]' || contains(github.event.head_commit.message, '[gecis]') && '["play --gpu", "slow --gpu", "swap --gpu", "menu --gpu", "wall --gpu"]' || contains(github.event.head_commit.message, '[arayuz]') && '["play --hud", "swap --hud", "menu --hud"]' || '["play", "wall slow", "swap menu"]') }}
     runs-on: windows-2025
     timeout-minutes: 70
     steps:
