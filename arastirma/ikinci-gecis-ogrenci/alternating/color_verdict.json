@@ -1,0 +1,327 @@
+{
+ "selected": "c_scale",
+ "training_pass": false,
+ "exam": {
+  "local.screen": {
+   "score": 21.71227235329837,
+   "ref": "sade",
+   "limit": 21.099968415022502,
+   "delta": 0.6123039382758684,
+   "ok": false
+  },
+  "local.chroma": {
+   "score": 35.042981761222244,
+   "ref": "raw",
+   "limit": 32.25271747028636,
+   "delta": 2.7902642909358804,
+   "ok": false
+  },
+  "local.flick": {
+   "score": 4.024740750197388,
+   "ref": "sade",
+   "limit": 3.629120644164244,
+   "delta": 0.3956201060331441,
+   "ok": false
+  },
+  "local.trail": {
+   "score": 43.86105757036004,
+   "ref": "sade",
+   "limit": 43.90494775620304,
+   "delta": -0.043890185843004303,
+   "ok": true
+  },
+  "local.trail_age1_6": {
+   "score": 26.659996229038477,
+   "ref": "sade",
+   "limit": 26.81058198903235,
+   "delta": -0.15058575999387358,
+   "ok": true
+  },
+  "shared.screen": {
+   "score": 6.578482883568755,
+   "ref": "sade",
+   "limit": 6.364625109524936,
+   "delta": 0.21385777404381923,
+   "ok": false
+  },
+  "shared.chroma": {
+   "score": 1.6672738892692995,
+   "ref": "raw",
+   "limit": 2.3647570548715247,
+   "delta": -0.6974831656022251,
+   "ok": true
+  },
+  "shared.flick": {
+   "score": 0.8480933859493157,
+   "ref": "sade",
+   "limit": 0.7647937906655096,
+   "delta": 0.08329959528380615,
+   "ok": false
+  }
+ },
+ "exam_pass": false,
+ "accept": false,
+ "audit": {
+  "clips": {
+   "S0_witcher3": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "S0_satranc": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "S0_kar": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "S0_alien": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "S1_witcher3": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "S1_satranc": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "S1_kar": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "S1_alien": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_20": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_21": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_22": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_23": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_24": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_25": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_26": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_27": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_28": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "test_29": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "paired_20": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "paired_21": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "paired_24": {
+    "calls": [
+     5,
+     6
+    ],
+    "slots": 20,
+    "max_abs_A_B_screen": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "inputs_checked": 231,
+  "slots_checked": 420,
+  "max_abs_A_B_screen": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

@@ -1,6 +1,8 @@
 # Dönüşümlü geçiş ve iki yönlü eksik katkı tahmini
 
-**Güncel çalışma** · [Sade ve yüzey yaşı deneyi](SADE.md) · [1–12 yaş](SADE-YAS.md) · [18 dizi ve eşlenmiş iz](SADE-SINAV.md)
+**Güncel çalışma** · [Sade ekran rengi ve hızlı ışık](RENK.md) · [18 dizi](RENK-TABLOLAR.md) · [Deney kodu](sade_renk.py) · [İşlem sırası](RENK-YONTEM.md)
+
+**Önceki çalışma** · [Sade ve yüzey yaşı deneyi](SADE.md) · [1–12 yaş](SADE-YAS.md) · [18 dizi ve eşlenmiş iz](SADE-SINAV.md)
 
 **Önceki çalışma** · [Girdi, piksel türü ve geçmiş deneyi](GIRDI.md) · [Tüm tablolar](GIRDI-TABLOLAR.md) · [Tekrar ve ölçü tanımları](GIRDI-YONTEM.md)
 
