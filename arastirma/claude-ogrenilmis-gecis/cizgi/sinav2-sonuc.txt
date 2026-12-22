@@ -1,0 +1,38 @@
+            cizgi    baski   G2 rms  ayrinti       dE   oynama tek/cift
+yeni 2      0.339    0.127    2.539    1.003    0.834    0.804    0.507
+yeni 3      0.294    0.142    3.326    1.013    1.291    0.889    0.572
+Sade 2      0.586    0.138    2.564    1.004    0.841    0.861    0.561
+Sade 3      0.364    0.141    3.354    1.015    1.292    0.976    0.652
+Ortak 2     0.740    0.161    2.928    1.001    0.982    1.174    0.860
+Ortak 3     0.585    0.168    3.628    1.013    1.384    1.319    0.964
+Gercek2     0.215    0.150    0.000    1.000    0.000    0.000    0.000
+
+2,00 sahne sahne (Sade -> yeni)
+  kask-donus      cizgi 0.00->0.00 (G2 0.00)  baski 0.159->0.145  rms 1.08->1.07  ayrinti 0.994->0.993  oynama 0.28->0.28  tek/cift 0.12->0.13  L/a/b -0.00/-0.00/+0.00  gecti
+  duz-duvar       cizgi 1.45->0.79 (G2 0.47)  baski 0.056->0.028  rms 2.76->2.74  ayrinti 1.038->1.036  oynama 0.91->0.91  tek/cift 0.47->0.46  L/a/b -0.00/-0.00/+0.00  cizgi
+  kapi            cizgi 0.88->0.17 (G2 0.00)  baski 0.023->0.030  rms 2.17->2.16  ayrinti 0.996->0.993  oynama 0.58->0.56  tek/cift 0.33->0.31  L/a/b -0.00/+0.00/-0.00  cizgi
+  iki-nesne       cizgi 0.00->0.00 (G2 0.00)  baski 0.070->0.076  rms 2.40->2.36  ayrinti 0.991->0.990  oynama 0.96->0.93  tek/cift 0.52->0.49  L/a/b +0.00/-0.00/+0.00  gecti
+  yavas           cizgi nan->nan (G2 nan)  baski nan->nan  rms 2.15->2.15  ayrinti 0.998->0.999  oynama 0.48->0.48  tek/cift 0.20->0.21  L/a/b -0.00/+0.00/-0.00  gecti
+  yaklasma-silah  cizgi nan->nan (G2 nan)  baski nan->nan  rms 1.23->1.24  ayrinti 0.984->0.985  oynama 0.33->0.33  tek/cift 0.15->0.15  L/a/b -0.00/+0.00/-0.00  gecti
+  kar             cizgi 1.76->1.41 (G2 1.04)  baski 0.193->0.181  rms 3.17->3.16  ayrinti 0.998->0.998  oynama 1.09->1.08  tek/cift 0.67->0.67  L/a/b -0.00/-0.00/+0.00  cizgi
+  arayuz          cizgi nan->nan (G2 nan)  baski nan->nan  rms 2.03->2.03  ayrinti 1.009->1.009  oynama 0.93->0.92  tek/cift 0.37->0.36  L/a/b -0.01/+0.00/-0.00  gecti
+  titrek-isik     cizgi 0.00->0.00 (G2 0.00)  baski 0.315->0.304  rms 5.97->5.81  ayrinti 1.043->1.042  oynama 2.52->2.02  tek/cift 2.49->1.99  L/a/b +0.00/-0.00/-0.00  gecti
+  dusus           cizgi 0.00->0.00 (G2 0.00)  baski 0.151->0.127  rms 2.67->2.66  ayrinti 0.986->0.985  oynama 0.54->0.53  tek/cift 0.30->0.29  L/a/b -0.00/-0.00/-0.00  gecti
+  cizgi fazlasi: Sade 0.370, yeni 0.124
+  GENEL: cizgi fazlasi <= 0,03: KALDI, cizgi fazlasi <= Sade'ninkinin %20'si: KALDI, baski fazlasi <= 0,02: gecti, ayrinti >= 0,985: gecti, oynama <= Sade: gecti, tek/cift <= Sade: gecti, uzaklik <= %101: gecti
+  SAHNE KALAN: [('duz-duvar', 'cizgi'), ('kapi', 'cizgi'), ('kar', 'cizgi')]
+
+3,00 sahne sahne (Sade -> yeni)
+  kask-donus      cizgi 0.00->0.00 (G2 0.00)  baski 0.158->0.148  rms 1.44->1.44  ayrinti 1.017->1.018  oynama 0.30->0.30  tek/cift 0.13->0.13  L/a/b +0.00/-0.00/-0.00  gecti
+  duz-duvar       cizgi 1.58->0.83 (G2 0.47)  baski 0.039->0.030  rms 2.80->2.68  ayrinti 1.038->1.026  oynama 0.98->0.95  tek/cift 0.50->0.46  L/a/b -0.00/+0.00/+0.01  cizgi
+  kapi            cizgi 0.00->0.00 (G2 0.00)  baski 0.023->0.032  rms 2.29->2.26  ayrinti 0.986->0.979  oynama 0.60->0.56  tek/cift 0.34->0.29  L/a/b -0.00/-0.01/-0.00  gecti
+  iki-nesne       cizgi 0.00->0.00 (G2 0.00)  baski 0.069->0.084  rms 3.45->3.38  ayrinti 1.027->1.025  oynama 1.00->0.95  tek/cift 0.56->0.51  L/a/b -0.02/+0.02/-0.01  gecti
+  yavas           cizgi nan->nan (G2 nan)  baski nan->nan  rms 4.03->4.04  ayrinti 0.998->0.998  oynama 0.52->0.52  tek/cift 0.22->0.23  L/a/b -0.00/-0.00/-0.00  gecti
+  yaklasma-silah  cizgi nan->nan (G2 nan)  baski nan->nan  rms 2.82->2.82  ayrinti 1.032->1.033  oynama 0.36->0.36  tek/cift 0.17->0.17  L/a/b +0.00/+0.00/-0.00  gecti
+  kar             cizgi 0.98->1.23 (G2 1.04)  baski 0.192->0.193  rms 3.40->3.38  ayrinti 1.000->1.000  oynama 1.15->1.14  tek/cift 0.71->0.71  L/a/b -0.00/-0.03/+0.01  cizgi
+  arayuz          cizgi nan->nan (G2 nan)  baski nan->nan  rms 2.83->2.83  ayrinti 1.018->1.018  oynama 1.01->1.01  tek/cift 0.41->0.41  L/a/b +0.00/-0.00/-0.01  gecti
+  titrek-isik     cizgi 0.00->0.00 (G2 0.00)  baski 0.371->0.360  rms 6.01->5.94  ayrinti 1.039->1.039  oynama 3.19->2.50  tek/cift 3.15->2.47  L/a/b -0.00/-0.01/-0.00  gecti
+  dusus           cizgi 0.00->0.00 (G2 0.00)  baski 0.134->0.144  rms 4.47->4.50  ayrinti 1.000->1.000  oynama 0.65->0.60  tek/cift 0.33->0.33  L/a/b +0.01/+0.00/-0.01  gecti
+  cizgi fazlasi: Sade 0.149, yeni 0.079
+  GENEL: cizgi fazlasi <= 0,03: KALDI, cizgi fazlasi <= Sade'ninkinin %20'si: KALDI, baski fazlasi <= 0,02: gecti, ayrinti >= 0,985: gecti, oynama <= Sade: gecti, tek/cift <= Sade: gecti
+  SAHNE KALAN: [('duz-duvar', 'cizgi'), ('kar', 'cizgi')]
