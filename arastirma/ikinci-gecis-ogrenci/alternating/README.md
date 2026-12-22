@@ -1,5 +1,9 @@
 # Dönüşümlü geçiş ve iki yönlü eksik katkı tahmini
 
+**Güncel çalışma** · [Girdi, piksel türü ve geçmiş deneyi](GIRDI.md) · [Tüm tablolar](GIRDI-TABLOLAR.md) · [Tekrar ve ölçü tanımları](GIRDI-YONTEM.md)
+
+Aşağıdaki ilk çalışma tarihsel kayıt olarak korunuyor. Yeni deneyde 486 parametreli model kullanılmadı.
+
 22 Aralık 2026 · [Test öncesi sabitleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/5b29491d7f5889dd942c5e3e62137340854d51c7) · [Yalnız NumPy kullanan tahminci](tahmin.py) · [Tekrarlama ve puanlama](TEKRAR.md)
 
 **Karar**  
