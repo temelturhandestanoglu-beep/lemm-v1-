@@ -12,9 +12,9 @@ import numpy as np
 from PIL import Image, ImageOps
 import torch
 
-from middle import Middle
-from outer import Outer
-from weights import Weights
+from middle import Middle, SilverMiddle
+from outer import Outer, SilverOuter
+from weights import Weights, SilverWeights
 
 N = 320
 TRAIN = (
@@ -37,10 +37,11 @@ EXTRA = {
 class Teacher:
     """Network-domain approximation. Standard / 1.0. No host encode or compose."""
 
-    def __init__(self, path):
-        w = Weights(path)
-        self.outer = Outer(w)
-        self.mid = Middle(w)
+    def __init__(self, path, silver=False):
+        w = SilverWeights(path) if silver else Weights(path)
+        self.outer = SilverOuter(w) if silver else Outer(w)
+        self.mid = SilverMiddle(w) if silver else Middle(w)
+        self.sha = w.sha
 
     @torch.inference_mode()
     def __call__(self, src, history=None, seed=0):
@@ -164,9 +165,10 @@ def main():
     p.add_argument(
         "--split", choices=["train", "valid", "test", "motion"], required=True
     )
+    p.add_argument("--silver", action="store_true")
     args = p.parse_args()
     torch.set_num_threads(6)
-    net = Teacher(args.weights)
+    net = Teacher(args.weights, args.silver)
     dest = args.output / args.split
     dest.mkdir(exist_ok=True, parents=True)
     rows = clips() if args.split == "motion" else stills(args.split, args.repo)
@@ -174,7 +176,7 @@ def main():
         d = generate(net, frames, info)
         if not (0 <= d["p2"].min() <= d["p2"].max() <= 1):
             raise ValueError("invalid network output")
-        np.savez(dest / (name + ".npz"), **d)
+        np.savez(dest / (name + ".npz"), teacher_sha=net.sha, key=name, **d)
         print(
             name,
             "P1/P2 MAE",

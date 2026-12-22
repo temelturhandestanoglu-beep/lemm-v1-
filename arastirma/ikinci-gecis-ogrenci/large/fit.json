@@ -1,0 +1,1 @@
+{"seed":2171222,"fit_pixels":491520,"scalar":0.676693856716156,"validation":{"m6x12":{"score":1.3801994263580066,"parameters":123,"mac":108},"m15x16":{"score":1.3574707780252313,"parameters":307,"mac":288},"m15x32":{"score":1.4127857160071262,"parameters":611,"mac":576}},"chosen":"m15x16","model_sha256":"eb20f676439291cc6fe3a0f6c7440ce11a50114149c42987dae0d71ec42aa97b"}

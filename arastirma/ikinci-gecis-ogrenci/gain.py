@@ -36,7 +36,7 @@ def adaptive(src, first, model):
     return scale(src, first, gain)
 
 
-def train(root):
+def train(root, prior=None):
     from fit import training, SEED
     import torch
     from torch import nn
@@ -59,7 +59,8 @@ def train(root):
     )
     target = data[..., 15:]
     net = nn.Sequential(nn.Linear(5, 8), nn.ReLU(), nn.Linear(8, 1))
-    prior = load(HERE / "fit.json")["scalar"]
+    if prior is None:
+        prior = load(HERE / "fit.json")["scalar"]
     nn.init.zeros_(net[2].weight)
     nn.init.constant_(net[2].bias, prior)
     opt = torch.optim.AdamW(net.parameters(), lr=0.005)

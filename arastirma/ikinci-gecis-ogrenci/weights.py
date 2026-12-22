@@ -1,4 +1,4 @@
-"""Read the packed 2.1.17 Small FP8 model supplied locally by the operator."""
+"""Read the packed 2.1.17 NR model supplied locally by the operator."""
 
 from pathlib import Path
 from struct import unpack_from
@@ -7,11 +7,17 @@ from hashlib import sha256
 SHA = "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
 
 
+SILVER_SHA = "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+
+
 class Weights:
+    sha = SHA
+    filename = "dlssnr-small.bin"
+
     def __init__(self, path="dlssnr-small.bin"):
         data = Path(path).read_bytes()
-        if sha256(data).hexdigest() != SHA or data[:8] != b"NRMODEL1":
-            raise ValueError("Expected 2.1.17 dlssnr-small.bin, SHA256 " + SHA)
+        if sha256(data).hexdigest() != self.sha or data[:8] != b"NRMODEL1":
+            raise ValueError(f"Expected 2.1.17 {self.filename}, SHA256 {self.sha}")
         self.parts = {}
         pos = 16
         for _ in range(unpack_from("<I", data, 8)[0]):
@@ -25,6 +31,16 @@ class Weights:
 
     def __call__(self, name):
         return self.parts[name]
+
+
+class SilverWeights(Weights):
+    sha = SILVER_SHA
+    filename = "dlssnr.bin"
+
+    def __init__(self, path="dlssnr.bin"):
+        super().__init__(path)
+        if len(self.parts) != 599:
+            raise ValueError("Unexpected Silver record count")
 
 
 if __name__ == "__main__":
