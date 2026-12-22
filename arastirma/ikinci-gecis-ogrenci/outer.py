@@ -15,15 +15,20 @@ from torch.nn.functional import pad
 
 
 @lru_cache(maxsize=3)
-def _noise(h, w):
-    # image_noise.glsl, fixed seed 0. NumPy transcendental operations can
+def _noise(h, w, seed=0):
+    # image_noise.glsl, per-frame seed, 0 at reset. NumPy transcendental operations can
     # round differently from GPU intrinsics.
     y, x = np.ogrid[:h, :w]
 
     def pcg(v):
         return ((v >> ((v >> 28) + 4)) ^ v) * 0x108EF2D9
 
-    t = pcg(x.astype("u4") * 0x8DA6B343 ^ y.astype("u4") * 0xD8163841 ^ 0x243F6A88)
+    t = pcg(
+        x.astype("u4") * 0x8DA6B343
+        ^ y.astype("u4") * 0xD8163841
+        ^ ((int(seed) * 0x9E3779B9) & 0xFFFFFFFF)
+        ^ 0x243F6A88
+    )
     key = (t >> 22) ^ t
 
     def uniform(a, b):
@@ -174,7 +179,7 @@ class Outer:
             self.blocks[i] = _Block(weights, i, width, self.quant)
 
     @torch.inference_mode()
-    def down(self, image, history=None):
+    def down(self, image, history=None, seed=0):
         """Optional history is a previously aligned HWC image, never generated here."""
         image = torch.as_tensor(image, dtype=torch.float32)
         h, w, c = image.shape
@@ -185,7 +190,7 @@ class Outer:
             if history.shape != image.shape:
                 raise ValueError("unaligned history")
         f = torch.zeros(h, w, 16)
-        f[..., :3] = _noise(h, w)
+        f[..., :3] = _noise(h, w, seed)
         f[..., 3] = 1.0
         f[..., 4:7] = (image - 0.5) * 0.125
         f[..., 7:10] = ((history if history is not None else image) - 0.5) * 0.125
@@ -237,5 +242,6 @@ class Outer:
             history = torch.as_tensor(history, dtype=torch.float32)
             if history.shape != rgb.shape:
                 raise ValueError("unaligned history")
-            rgb = torch.lerp(rgb, history, out[..., 3:].sigmoid())
+            # nr_runtime.cpp kPostBlendScaleSmallFp8, history_strength=1.
+            rgb = torch.lerp(rgb, history, out[..., 3:].sigmoid() * 0.76708984375)
         return rgb

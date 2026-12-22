@@ -79,3 +79,11 @@ class OuterMath(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_time_seed():
+    field = _noise(320, 320, 13)
+    for x, y in [(3, 251), (211, 75), (0, 0)]:
+        np.testing.assert_allclose(
+            field[y, x].numpy(), scalar_noise(x, y, 13), atol=2e-6
+        )

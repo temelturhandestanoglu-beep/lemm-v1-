@@ -1,0 +1,16 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) readonly buffer Source { vec4 src[]; };
+layout(std430,binding=1) readonly buffer First { vec4 p1[]; };
+layout(std430,binding=2) writeonly buffer Target { vec4 dst[]; };
+layout(push_constant) uniform Size { uint w,h; };
+float high(vec3 x){ return max(max(x.r,x.g),x.b); }
+float span(vec3 x){ return high(x)+high(-x); }
+void main(){
+    uvec2 p=gl_GlobalInvocationID.xy;
+    if(p.x>=w||p.y>=h) return;
+    uint i=p.y*w+p.x;
+    vec3 f=p1[i].rgb, d=f-src[i].rgb;
+    float gain=0.7851458191871643;
+    dst[i]=vec4(clamp(f+gain*d,0.,1.),p1[i].a);
+}

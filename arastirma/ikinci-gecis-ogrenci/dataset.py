@@ -43,8 +43,8 @@ class Teacher:
         self.mid = Middle(w)
 
     @torch.inference_mode()
-    def __call__(self, src, history=None):
-        x, skips = self.outer.down(src, history)
+    def __call__(self, src, history=None, seed=0):
+        x, skips = self.outer.down(src, history, seed)
         return self.outer.up(self.mid(x), skips).half().float().numpy()
 
 
@@ -138,9 +138,9 @@ def generate(net, frames, meta):
 
         ha, hb = align(a), align(b)
         ts = time.perf_counter()
-        one = net(frame, ha)
+        one = net(frame, ha, i)
         tm = time.perf_counter()
-        two = net(one, hb)
+        two = net(one, hb, i)
         te = time.perf_counter()
         a.append(one)
         b.append(two)
