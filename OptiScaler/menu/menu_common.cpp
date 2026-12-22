@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <climits>
 #include <cmath>
 
 #include <dlssnr/DlssNr.h>
@@ -850,6 +851,14 @@ static State::FfxVersionList* GetFfxVersionList(Upscaler upscaler, API api)
     return nullptr;
 }
 
+// Incomplete lists must not reach string construction, sorting, or the FG selectors.
+// Keep the original indices: dropping an entry could apply a different provider.
+static bool FfxVersionsReady(const std::vector<const char*>& names, size_t idCount)
+{
+    return !names.empty() && names.size() == idCount && idCount <= INT_MAX &&
+           std::find(names.begin(), names.end(), nullptr) == names.end();
+}
+
 static bool IsOn12(Upscaler upscaler)
 {
     switch (upscaler)
@@ -869,7 +878,8 @@ static bool IsOn12(Upscaler upscaler)
 static std::string ShortUpscalerName(Upscaler upscaler, API api, int ffxIndex)
 {
     if (auto versions = GetFfxVersionList(upscaler, api);
-        versions != nullptr && ffxIndex >= 0 && ffxIndex < versions->names.size())
+        versions != nullptr && FfxVersionsReady(versions->names, versions->ids.size()) &&
+        ffxIndex >= 0 && static_cast<size_t>(ffxIndex) < versions->names.size())
     {
         // WrongGPU lists NVIDIA DLSS models as FFX versions ("WrongGPU Model K", "WrongGPU Model M")
         const std::string name = versions->names[ffxIndex];
@@ -994,7 +1004,7 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
                 FFXFeature::EnsureVersionsDx12();
 
             // Fall back to a generic entry if FFX couldn't be queried
-            if (!versions->names.empty())
+            if (FfxVersionsReady(versions->names, versions->ids.size()))
             {
                 // Model names parse as version 0, so the newest is a real FSR even with WrongGPU loaded
                 auto newest = FfxVersionsNewestFirst(*versions)[0];
@@ -5950,13 +5960,15 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
     if (!usesDlssd && (currentBackend == Upscaler::FFX || currentBackend == Upscaler::FFX_on12))
     {
         if (auto versions = GetFfxVersionList(currentBackend, state.api);
-            versions != nullptr && !versions->names.empty())
+            versions != nullptr && FfxVersionsReady(versions->names, versions->ids.size()))
         {
             ImGui::Spacing();
 
             const int ffxIndex = config->FfxUpscalerIndex.value_or_default();
             auto currentName =
-                ffxIndex >= 0 && ffxIndex < versions->names.size() ? StrFmt("FSR %s", versions->names[ffxIndex]) : "";
+                ffxIndex >= 0 && static_cast<size_t>(ffxIndex) < versions->names.size()
+                    ? StrFmt("FSR %s", versions->names[ffxIndex])
+                    : "";
 
             ImGui::PushItemWidth(150.0f * menuResScale);
 
@@ -6074,8 +6086,9 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
             // FSR 4 Models of the module running the selected upscaler, only listed when the GPU can run more than one
             HMODULE upscalerModule = nullptr;
             if (auto versions = GetFfxVersionList(currentBackend, state.api);
-                versions != nullptr && config->FfxUpscalerIndex.value_or_default() >= 0 &&
-                config->FfxUpscalerIndex.value_or_default() < versions->ids.size())
+                versions != nullptr && FfxVersionsReady(versions->names, versions->ids.size()) &&
+                config->FfxUpscalerIndex.value_or_default() >= 0 &&
+                static_cast<size_t>(config->FfxUpscalerIndex.value_or_default()) < versions->ids.size())
             {
                 auto versionId = versions->ids[config->FfxUpscalerIndex.value_or_default()];
 
@@ -7475,10 +7488,10 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         {
             ScopedCard card { "FSR FG Settings" };
 
-            const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
-                                                config->FfxFGIndex.value_or_default(), _ffxFGIndex);
-            if (versions > 0)
+            if (FfxVersionsReady(state.ffxFGVersionNames, state.ffxFGVersionIds.size()))
             {
+                const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
+                                                    config->FfxFGIndex.value_or_default(), _ffxFGIndex);
                 ImGui::PushItemWidth(115.0f * menuResScale);
 
                 auto currentName = StrFmt("FSR %s", state.ffxFGVersionNames[_ffxFGIndex]);
@@ -8930,10 +8943,10 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
             if (activeNvngxFg == FGNvngxReplacement::FFX || activeNvngxFg == FGNvngxReplacement::Combo)
             {
-                const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
-                                                    config->FfxFGIndex.value_or_default(), _ffxFGIndex);
-                if (versions > 0)
+                if (FfxVersionsReady(state.ffxFGVersionNames, state.ffxFGVersionIds.size()))
                 {
+                    const int versions = FgVersionCount(state.ffxFGVersionNames.size(), state.ffxFGVersionIds.size(),
+                                                        config->FfxFGIndex.value_or_default(), _ffxFGIndex);
                     ImGui::PushItemWidth(135.0f * menuResScale);
 
                     auto currentName = StrFmt("FSR %s", state.ffxFGVersionNames[_ffxFGIndex]);

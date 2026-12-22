@@ -1,4 +1,7 @@
 #include <pch.h>
+#include <algorithm>
+#include <climits>
+#include <utility>
 #include <Config.h>
 #include "FFXFeature.h"
 #include <proxies/FfxApi_Proxy.h>
@@ -21,78 +24,65 @@ double FFXFeature::GetDeltaTime()
     return deltaTime;
 }
 
+// A provider switch can change the count between the two calls. Never publish the
+// capacity as a list, or reuse pointers from the previous provider on failure.
+template <typename Query>
+static State::FfxVersionList ReadUpscalerVersions(ID3D12Device* device, Query query)
+{
+    ffxQueryDescGetVersions request {};
+    request.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
+    request.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
+    request.device = device;
+    uint64_t count = 0;
+    request.outputCount = &count;
+    if (query(request) != FFX_API_RETURN_OK || count == 0 || count > INT_MAX)
+        return {};
+
+    State::FfxVersionList versions;
+    versions.ids.resize(count);
+    versions.names.resize(count);
+    request.versionIds = versions.ids.data();
+    request.versionNames = versions.names.data();
+    if (query(request) != FFX_API_RETURN_OK || count > versions.ids.size())
+        return {};
+
+    versions.ids.resize(count);
+    versions.names.resize(count);
+    if (std::find(versions.names.begin(), versions.names.end(), nullptr) != versions.names.end())
+        return {};
+    return versions;
+}
+
 bool FFXFeature::QueryVersionsDx12(ID3D12Device* device)
 {
     auto& versions = State::Instance().ffxUpscalerVersionsDx12;
-
-    // Get number of versions for allocation
-    ffxQueryDescGetVersions versionQuery {};
-    versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
-    versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
-    versionQuery.device = device;
-    uint64_t versionCount = 0;
-    versionQuery.outputCount = &versionCount;
-
-    // The driver upscaler is always offered in the menu, even when the FFX SDK has a newer one
-    constexpr auto driverListing = FSR4DriverProviderDx12::Listing::Always;
-
-    if (FfxApiProxy::D3D12_QueryUpscalerVersions(&versionQuery, driverListing) != FFX_API_RETURN_OK)
-        return false;
-
-    // Fill version ids and names arrays
-    versions.ids.resize(versionCount);
-    versions.names.resize(versionCount);
-    versionQuery.versionIds = versions.ids.data();
-    versionQuery.versionNames = versions.names.data();
-
-    return FfxApiProxy::D3D12_QueryUpscalerVersions(&versionQuery, driverListing) == FFX_API_RETURN_OK;
+    // The menu always includes the driver, even when the SDK offers a newer version.
+    versions = ReadUpscalerVersions(device, [](ffxQueryDescGetVersions& request)
+    {
+        return FfxApiProxy::D3D12_QueryUpscalerVersions(&request, FSR4DriverProviderDx12::Listing::Always);
+    });
+    return !versions.ids.empty();
 }
 
 bool FFXFeature::QueryVersionsVulkan()
 {
-    auto& versions = State::Instance().ffxUpscalerVersionsVk;
-    versions.ids.clear();
-    versions.names.clear();
-
-    bool result = false;
-
-    if (FfxApiProxy::VULKAN_Query() != nullptr)
-    {
-        // Get number of versions for allocation
-        ffxQueryDescGetVersions versionQuery {};
-        versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
-        versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
-        // versionQuery.device = Device; // only for DirectX 12 applications
-        uint64_t versionCount = 0;
-        versionQuery.outputCount = &versionCount;
-
-        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK)
+    State::FfxVersionList versions;
+    if (auto query = FfxApiProxy::VULKAN_Query())
+        versions = ReadUpscalerVersions(nullptr, [query](ffxQueryDescGetVersions& request)
         {
-            // Fill version ids and names arrays
-            versions.ids.resize(versionCount);
-            versions.names.resize(versionCount);
-            versionQuery.versionIds = versions.ids.data();
-            versionQuery.versionNames = versions.names.data();
+            return query(nullptr, &request.header);
+        });
 
-            result = FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK;
-
-            if (!result)
-            {
-                versions.ids.clear();
-                versions.names.clear();
-            }
-        }
-    }
-
-    // FSR 4 provided by the Vulkan driver
+    // The Vulkan driver can still provide FSR 4 independently of the SDK.
     if (FSR4DriverProviderVk::Init())
     {
         versions.ids.push_back(FSR4DriverProviderVk::VersionId());
         versions.names.push_back(FSR4DriverProviderVk::VersionName());
-        result = true;
     }
 
-    return result;
+    auto& published = State::Instance().ffxUpscalerVersionsVk;
+    published = std::move(versions);
+    return !published.ids.empty();
 }
 
 void FFXFeature::EnsureVersionsDx12()
