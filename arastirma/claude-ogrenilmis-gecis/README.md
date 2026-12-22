@@ -57,7 +57,46 @@ Kare başına PSNR'ların ortalaması, kare 3–9, RGB, Gerçek 2'ye göre. Kare
 
 Değişen bölge tanımı: hareketle taşınmış önceki kareden kanal ortalaması 10 koddan fazla ayrılan veya ekran dışından gelen pikseller. Bu bölgeler alanın yaklaşık %8'i.
 
+## Aday: sade birleştirme
+
+[model/sade.py](model/sade.py). Eğitim yok. Ekran kuralı:
+
+`x + taze + doldurulmuş + (1 - T) × 0,6 × (taze - eski)`
+
+Taşınan katkıya güvenilmeyen yerde (T küçük) çevredeki güvenilir değerlerden doldurulur, üstüne bu karede ölçülen ince ayrıntı eklenir. Ekran dengeleyicisi yok. İkinci geçişin girdisi de doldurulmuş A'yı kullanır. Sınıf `Sade` ağı bir fonksiyon olarak alır, kendi öğretmeninizle doğrudan çalışır.
+
+İki bağımsız hakemle ölçüm, S0, beş kaynak, 35 kare, 640×384. Değerler `işaret × karekök(ortalama[(M − R1)(M − R2)])`, kod. Düşük daha iyi. Hakemler Gerçek 2'nin tohumu 1000 ve 2000 kaydırılmış iki koşusu. "Değişen" bölge yukarıdaki tanım. Ortak Hızlı ve aday satırları gerçek shader ve gerçek ağ döngüsünden, yazılımsal Vulkan'da.
+
+| Yöntem | Tam kare | Geniş ton | İnce | Renk | Değişen | Sabit | Titreme / Gerçek 2 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Gerçek 2'nin kendi tekrarı | 1,19 | 0,90 | 0,61 | 0,44 | 1,18 | 1,38 | 1,00 |
+| **Aday, shader** | **1,66** | 1,08 | 1,01 | 0,67 | **2,75** | 1,64 | 0,72 |
+| Aday, sade.py'ye yakın NumPy sürümü | 1,66 | 1,12 | 0,98 | 0,69 | 2,88 | 1,61 | 0,63 |
+| Yalnız doldurma | 1,70 | 1,12 | 1,05 | 0,74 | 3,28 | 1,61 | 0,63 |
+| Ham birleştirme | 1,97 | 1,19 | 1,32 | 0,90 | 5,26 | 1,61 | 0,65 |
+| Ortak Hızlı 2.1.17, shader | 2,00 | 1,31 | 1,21 | 0,88 | 3,85 | 1,86 | 0,68 |
+| Small'dan eski 57'lik | 3,10 | 2,39 | 1,26 | 1,56 | 3,65 | 3,49 | 0,93 |
+| Ekstrapolasyon | 3,18 | 2,48 | 1,33 | 1,43 | 4,31 | 3,20 | 0,99 |
+| 57'lik | 3,25 | 2,53 | 1,32 | 1,49 | 4,43 | 3,28 | 0,95 |
+| 307'lik | 3,34 | 2,67 | 1,26 | 1,66 | 4,64 | 3,30 | 0,91 |
+| Tek katsayı | 3,38 | 2,69 | 1,28 | 1,53 | 4,99 | 3,18 | 0,94 |
+| Gerçek 1 | 6,14 | 5,06 | 2,07 | 2,89 | 6,09 | 7,43 | 0,56 |
+
+**Açık kalan zayıflık.** Nesnenin arkasından gerçekten yeni açılan yüzeyde (derinlik katmanından, S0) tek kare yöntemleri hâlâ daha yakın. Kod²:
+
+| Yöntem | 1. kare | 2. kare | 3. kare | 4-6. kare |
+|---|---:|---:|---:|---:|
+| Ham birleştirme | 64,41 | 12,76 | 10,65 | 12,30 |
+| Ortak Hızlı 2.1.17, shader | 12,59 | 14,34 | 15,16 | 15,70 |
+| **Aday, shader** | 11,18 | 10,82 | 10,55 | 12,32 |
+| Ekstrapolasyon | 7,79 | 6,02 | 5,96 | 7,34 |
+| 57'lik | 6,85 | 5,73 | 5,67 | 7,02 |
+
+Tek kare yöntemleri her karede temiz birinci geçiş ölçüyor. Sıralı ölçümde her geçişin geçmişi yarı hızda ilerliyor. Fark altı kare sonra da kapanmıyor.
+
 ## Klasörler
+
+- `model/` yöntemin kodu
 
 - `sinav/` dizileri üretir ve özetlerini tutar
 - `sonuclar/` ölçülen sayılar
