@@ -16,6 +16,17 @@ def cut(s, start, end):
     return s[begin:s.index(end, begin)]
 
 
+def textures(p):
+    # Texture() to FlowView(), without the guides' own clears and the references of the image guard (2.1.14, 2.1.16):
+    # neither takes part in Optical Flow.
+    out = cut(p, '    ComPtr<ID3D12Resource> Texture(', '    // openfg-dump')
+    for start, end in (('    // Bind these views once per resource set.', '    // 2.1.14: Optical Flow reads an 8-bit frame itself.'),
+                       ('    void ReferenceBarriers(', '    bool FlowReady()')):
+        if start in out:
+            out = out.replace(cut(out, start, end), '')
+    return out
+
+
 def generate(tmp):
     p = (AMD/'PresentExperimental.h').read_text(encoding='utf-8-sig')
     w = (ROOT/'tests/motion/warp.cpp').read_text(encoding='utf-8-sig')
@@ -24,6 +35,8 @@ def generate(tmp):
     parts = [w[:w.index('int main(')],
              cut(p, '#define ffxGetCommandListDX12', 'namespace AmdPresentExperimental')
              .replace('../../../external/', 'external/'),
+             '#include "OptiScaler/dlssnr/amd/PresentShaders212.h"',
+             'namespace DlssNr::Perf212 { enum class Stage { Allocate }; struct Scope { explicit Scope(Stage) {} }; }',
              'namespace Extracted {',
              cut(p, 'inline void Check(HRESULT', '// The backbuffers'),
              cut(p, 'inline void Transition(', 'struct Context'),
@@ -39,13 +52,13 @@ def generate(tmp):
              cut(p, '    FfxOpticalflowContext flowContext', '    // Lemmylevni 2.0: F5'),
              '    void Setup(ID3D12Device* d) {',
              cut(p, '        D3D12_DESCRIPTOR_RANGE ranges[2]', '    ComPtr<ID3D12Resource> Texture('),
-             cut(p, '    ComPtr<ID3D12Resource> Texture(', '    // openfg-dump'),
+             textures(p),
              cut(p, '    bool RecordFlow(bool realDepth)', '    // Lemmylevni 2.0: the motion engine asked'),
              '    ~Flow() { if (flowCreated) OptiFfxOpticalflowContextDestroy(&flowContext); } }; }']
     (tmp/'product.h').write_text('\n'.join(parts),encoding='utf-8')
 
 
-def build(tmp, portable=False, edge=False, lab_guide=None):
+def build(tmp, portable=False, edge=False, lab_guide=None, main=HERE/'dispatch.cpp', defines=()):
     from reduction import temporary_sdk
     source=temporary_sdk(SDK,tmp) if portable else SDK
     generate(tmp)
@@ -78,8 +91,8 @@ def build(tmp, portable=False, edge=False, lab_guide=None):
                                 tmp/('Edge'+entry+'.h'), '-Vn', 'g_edge'+entry, shader], check=True)
         flags.append('/DTEST_EDGE_GUIDE')
     legacy = OPTI/'legacy_motion/motion'
-    files = [HERE/'dispatch.cpp',AMD/'F5Flow.cpp']+[legacy/(s+'_Dx12.cpp') for s in ['OpticalFlow','SceneCut','TrustMask']]
-    subprocess.run(flags+inc+['/DNOMINMAX','/I'+str(ROOT),'/I'+str(tmp),'/I'+str(ROOT/'tests/motion')]+files,
+    files = [main,AMD/'F5Flow.cpp']+[legacy/(s+'_Dx12.cpp') for s in ['OpticalFlow','SceneCut','TrustMask']]
+    subprocess.run(flags+inc+['/D'+d for d in defines]+['/DNOMINMAX','/I'+str(ROOT),'/I'+str(tmp),'/I'+str(ROOT/'tests/motion')]+files,
                    cwd=tmp,check=True)
     exe = tmp/'bench.exe'
     subprocess.run(['link','/nologo','/OUT:'+str(exe),*sorted(tmp.glob('*.obj')),'d3d12.lib','dxgi.lib',
