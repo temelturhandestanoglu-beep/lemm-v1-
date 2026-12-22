@@ -11,7 +11,7 @@
 
 namespace
 {
-constexpr auto Read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, Dest = D3D12_RESOURCE_STATE_COPY_DEST;
+constexpr auto Readable = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, Copied = D3D12_RESOURCE_STATE_COPY_DEST;
 void Require(bool ok, const char* what)
 {
     if (!ok)
@@ -57,7 +57,7 @@ struct Out
             UINT64 bytes = 0;
             const auto d = r->GetDesc();
             g.device->GetCopyableFootprints(&d, 0, 1, 0, &print, nullptr, nullptr, &bytes);
-            buffer = g.Buffer(bytes, D3D12_HEAP_TYPE_READBACK, Dest);
+            buffer = g.Buffer(bytes, D3D12_HEAP_TYPE_READBACK, Copied);
         }
         Barrier(g.cmd.Get(), r, state, D3D12_RESOURCE_STATE_COPY_SOURCE);
         D3D12_TEXTURE_COPY_LOCATION to {}, from {};
@@ -107,7 +107,7 @@ int Resize()
         Begin(g);
         if (!sizes[i].made)
             for (auto* r : { sizes[i].picture.Get(), sizes[i].motion.Get() })
-                Barrier(g.cmd.Get(), r, Dest, Read);
+                Barrier(g.cmd.Get(), r, Copied, Readable);
         sizes[i].made = true;
         Require(repair.Frame(g.device.Get(), g.cmd.Get(), sizes[i].picture.Get(), DXGI_FORMAT_R8G8B8A8_UNORM,
                              sizes[i].motion.Get(), w[i], h[i], serial, on, false),
@@ -172,16 +172,16 @@ try
         upload->Unmap(0, nullptr);
         Begin(g);
         if (i)
-            Barrier(g.cmd.Get(), frame.Get(), Read, Dest);
+            Barrier(g.cmd.Get(), frame.Get(), Readable, Copied);
         else
-            Barrier(g.cmd.Get(), motion.Get(), Dest, Read);
+            Barrier(g.cmd.Get(), motion.Get(), Copied, Readable);
         D3D12_TEXTURE_COPY_LOCATION to {}, from {};
         to.pResource = frame.Get();
         from.pResource = upload.Get();
         from.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
         from.PlacedFootprint = print;
         g.cmd->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
-        Barrier(g.cmd.Get(), frame.Get(), Dest, Read);
+        Barrier(g.cmd.Get(), frame.Get(), Copied, Readable);
         const bool cut = f5.ReadSceneCut();
         const bool valid = f5.Record(g.cmd.Get(), frame.Get(), fd.Format, nullptr, false, motion.Get(), w, h, {});
         Require(!f5.Failed(), "F5");
@@ -191,8 +191,8 @@ try
         wasValid = valid;
         const auto given = repair.Of(motion);
         Require((given != motion) == (on && valid), "frame generation reads the wrong texture");
-        guide.Copy(g, motion.Get(), Read);
-        read.Copy(g, given.Get(), given == motion ? Read : D3D12_RESOURCE_STATE_COMMON);
+        guide.Copy(g, motion.Get(), Readable);
+        read.Copy(g, given.Get(), given == motion ? Readable : D3D12_RESOURCE_STATE_COMMON);
         Submit(g);
         guide.Write();
         read.Write();
