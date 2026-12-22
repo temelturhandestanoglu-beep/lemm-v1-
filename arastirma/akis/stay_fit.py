@@ -46,7 +46,7 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6.):
             m = e < best
             best[m] = e[m]
             pick[m] = c[m]
-        take = (best < share*own) & (own-best >= steps)
+        take = (best < share*own) & (own-best >= steps) & (np.linalg.norm(pick-v, axis=-1) >= 1)
         v2 = np.where(take[..., None], pick, v)
         if fill:
             left = np.where(take, best, own)
@@ -60,7 +60,7 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6.):
                 m = q < score
                 score[m] = q[m]
                 near[m] = c[m]
-            use = lost & (score < 40)
+            use = lost & (score < 40) & (np.linalg.norm(near-v2, axis=-1) >= 1)
             v2 = np.where(use[..., None], near, v2)
             take |= use
         big = cv2.resize(take.astype('u1'), (full.shape[1], full.shape[0]), interpolation=cv2.INTER_NEAREST) > 0

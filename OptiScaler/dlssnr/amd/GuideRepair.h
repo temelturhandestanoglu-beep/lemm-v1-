@@ -11,7 +11,8 @@
 // Fit: each half-size texel asks the picture whether the frame before shows, where its vector points, what is here. If
 // not, the vectors of 16 places around it and no motion at all are asked too; one that fits clearly better is taken.
 // Fill: where nothing fits (ground uncovered in this frame), it moves as the most alike place around does whose own
-// vector does fit. Everything else keeps its vector, bit for bit.
+// vector does fit. Everything else keeps its vector, bit for bit, and so does one that is wrong by less than two
+// pixels.
 //
 // The picture read is the game's own frame, copied before NR. One per Context, used on its thread and command list. The
 // Context waits for its previous frame before it records the next one, so every resource here is idle at Record. No
@@ -44,6 +45,7 @@ RWTexture2D<float> lumaOut : register(u0);
 #endif
 
 #define FITS_NOT 6.0   // a mean difference of this many steps: the picture before does not show this place
+#define FAR_OFF 1.0    // in half-size texels: a vector wrong by less than two pixels is left as it is
 
 #ifdef FIT
 Texture2D<float2> motion : register(t0);
@@ -96,7 +98,7 @@ float Difference(int2 at, float2 way)
             if (e < best) { best = e; pick = other; }
         }
     }
-    const bool taken = best < 0.5 * first && first - best >= 3.0;
+    const bool taken = best < 0.5 * first && first - best >= 3.0 && length(pick - own) >= FAR_OFF;
     fitOut[id.xy] = taken ? float4(pick, best, 1.0) : float4(own, first, 0.0);
 }
 #endif
@@ -136,7 +138,7 @@ float Shade(float2 at)   // the mean of 3x3 texels
                 if (score < best) { best = score; pick = there.xy; }
             }
         }
-        if (best < 40.0)
+        if (best < 40.0 && length(pick - here.xy) >= FAR_OFF)
             here = float4(pick, here.z, 1.0);
     }
     fillOut[id.xy] = here;
