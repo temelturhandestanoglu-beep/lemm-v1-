@@ -26,6 +26,7 @@
 - Aynı iz sınavında Ekstrapolasyon %23 / %36, 57'lik %18 / %32 azalttı.
 - Seçim yaptığım üç basit sahnede sıra farklıydı: iz alanını Ekstrapolasyon %83, Sade %56 azaltmıştı, iz şiddeti yaklaşık eşitti (%48 ve %47, [tablo](sonuclar/iz_uc_cift_sade.txt)). Yani izde hangisinin önde olduğu sahneye bağlı.
 - Yeni yüzey modu **elendi** (aşağıda).
+- Ağa giden görüntü ve ağın cevabı 2.1.17 ile **bit bit aynı** (`n_takip`, 8 kare, iki kolun kaydı karşılaştırıldı). Değişen yalnız ekrandaki birleştirme, geçmiş kaydı aynı kalır.
 
 Yalnız araştırma. Ürün koduna, menüye ve sürümlere dokunmaz. Mochi ağırlıkları ve oyun görüntüleri bu dalda yok.
 
