@@ -15,7 +15,7 @@ from score import candidates
 HERE = Path(__file__).resolve().parent
 
 
-def run(work):
+def run(work, model_dir=HERE):
     exe = work / "check"
     subprocess.run(
         [
@@ -31,7 +31,7 @@ def run(work):
         check=True,
     )
     tests = [(1, 1), (135, 77), (320, 320), (2560, 1440), (3840, 2160)]
-    arms = candidates()
+    arms = candidates(model_dir)
     results = []
     for name, key in [
         ("student", "student"),
@@ -44,7 +44,7 @@ def run(work):
                 os.environ.get("GLSLC", "glslc"),
                 "--target-env=vulkan1.2",
                 "-O",
-                str(HERE / (name + ".comp")),
+                str(model_dir / (name + ".comp")),
                 "-o",
                 str(spv),
             ],
@@ -76,8 +76,10 @@ def run(work):
                 raise ValueError("alpha changed")
             worst = 0.0
             for y in range(0, h, 96):
-                a, b = src[y : y + 96, :, :3], p1[y : y + 96, :, :3]
-                ref = arms[key](a, b)
+                # Give the 15-feature predictor its real neighbours at stripe edges.
+                lo, hi = max(0, y - 4), min(h, y + 96 + 4)
+                a, b = src[lo:hi, :, :3], p1[lo:hi, :, :3]
+                ref = arms[key](a, b)[y - lo : min(y + 96, h) - lo]
                 err = np.abs(out[y : y + 96, :, :3] - ref) * 255
                 if not np.isfinite(err).all() or err.max() > 0.002:
                     raise ValueError((key, w, h, err.max()))
@@ -97,8 +99,13 @@ def run(work):
 
 
 if __name__ == "__main__":
-    import sys
+    import argparse
+
+    p = argparse.ArgumentParser()
+    p.add_argument("output", type=Path)
+    p.add_argument("--silver", action="store_true")
+    args = p.parse_args()
 
     with tempfile.TemporaryDirectory() as td:
-        results = run(Path(td))
-    Path(sys.argv[1]).write_text(json.dumps(results, indent=2, allow_nan=False) + "\n")
+        results = run(Path(td), HERE / "large" if args.silver else HERE)
+    args.output.write_text(json.dumps(results, indent=2, allow_nan=False) + "\n")

@@ -8,6 +8,7 @@ import torch
 from PIL import Image, ImageOps
 from skimage import data
 import matplotlib
+from score import silver_arms
 from dataset import Teacher, generate
 from score import read, evaluate, mean_rows
 
@@ -49,14 +50,16 @@ def state_ablation(net, root):
 
 if __name__ == "__main__":
     torch.set_num_threads(6)
-    net = Teacher(sys.argv[1])
+    silver = "--silver" in sys.argv[4:]
+    net = Teacher(sys.argv[1], silver)
+    arms = silver_arms() if silver else None
     root = Path(sys.argv[2])
     output = Path(sys.argv[3])
     results = {"cases": {}, "avg": {}, "state": state_ablation(net, root)}
     print("matched P1", results["state"], flush=True)
     for name, size, x in additional():
         d = generate(net, x, None)
-        _, q = evaluate(x, d["p1"], d["p2"])
+        _, q = evaluate(x, d["p1"], d["p2"], arms=arms)
         print(name, size, [round(v["mae"], 4) for v in q.values()], flush=True)
         results["cases"][f"{name}_{size}"] = q
     for s in ["320", "640"]:

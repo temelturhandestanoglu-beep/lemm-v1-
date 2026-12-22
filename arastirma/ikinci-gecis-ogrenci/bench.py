@@ -16,11 +16,15 @@ def main():
     p.add_argument("weights")
     p.add_argument("data", type=Path)
     p.add_argument("output", type=Path)
+    p.add_argument("--silver", action="store_true")
     args = p.parse_args()
+    folder = Path(__file__).resolve().parent
+    if args.silver:
+        folder = folder / "large"
     torch.set_num_threads(6)
-    net = Teacher(args.weights)
-    student = load()
-    k = load(Path(__file__).with_name("fit.json"))["scalar"]
+    net = Teacher(args.weights, args.silver)
+    student = load(folder / "model.json")
+    k = load(folder / "fit.json")["scalar"]
 
     def scalar(a, b):
         return (b + k * (b - a)).clip(0, 1)
@@ -28,7 +32,7 @@ def main():
     def nn(a, b):
         return predict(a, b, student)
 
-    gains = load(Path(__file__).with_name("gain.json"))
+    gains = load(folder / "gain.json")
 
     def shared(a, b):
         return adaptive(a, b, gains)

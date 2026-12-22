@@ -1,0 +1,122 @@
+[
+  {
+    "shader": "student",
+    "w": 1,
+    "h": 1,
+    "worst_code": 0.0,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "student",
+    "w": 135,
+    "h": 77,
+    "worst_code": 3.039836883544922e-05,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "student",
+    "w": 320,
+    "h": 320,
+    "worst_code": 3.7997961044311523e-05,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "student",
+    "w": 2560,
+    "h": 1440,
+    "worst_code": 4.559755325317383e-05,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "student",
+    "w": 3840,
+    "h": 2160,
+    "worst_code": 6.079673767089844e-05,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "scalar",
+    "w": 1,
+    "h": 1,
+    "worst_code": 0.0,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "scalar",
+    "w": 135,
+    "h": 77,
+    "worst_code": 0.0,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "scalar",
+    "w": 320,
+    "h": 320,
+    "worst_code": 0.0,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "scalar",
+    "w": 2560,
+    "h": 1440,
+    "worst_code": 0.0,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "scalar",
+    "w": 3840,
+    "h": 2160,
+    "worst_code": 0.0,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "gain",
+    "w": 1,
+    "h": 1,
+    "worst_code": 0.0,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "gain",
+    "w": 135,
+    "h": 77,
+    "worst_code": 6.079673767089844e-05,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "gain",
+    "w": 320,
+    "h": 320,
+    "worst_code": 6.079673767089844e-05,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "gain",
+    "w": 2560,
+    "h": 1440,
+    "worst_code": 9.119510650634766e-05,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  },
+  {
+    "shader": "gain",
+    "w": 3840,
+    "h": 2160,
+    "worst_code": 0.00010639429092407227,
+    "alpha_exact": true,
+    "device": "device=SwiftShader Device (Subzero)"
+  }
+]

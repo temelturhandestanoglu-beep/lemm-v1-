@@ -12,6 +12,7 @@ import hashlib
 import json
 from pathlib import Path
 from PIL import Image
+from score import silver_arms
 from dataset import Teacher, EXTRA
 from score import evaluate
 from metrics import excess
@@ -64,19 +65,21 @@ def main():
         / 255
     )
     torch.set_num_threads(6)
-    net = Teacher(sys.argv[1])
+    silver = "--silver" in sys.argv[4:]
+    net = Teacher(sys.argv[1], silver)
+    arms = silver_arms() if silver else None
     seq = {
         "slow": [119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130],
         "reverse": [78, 102, 126, 150, 174, 198, 174, 150, 126, 102, 78, 78],
     }
     control = simulate(net, bg, [None] * 12)
-    base, _ = evaluate(*control[:3])
+    base, _ = evaluate(*control[:3], arms=arms)
     result = {}
     for key, centers in seq.items():
         trial = simulate(net, bg, centers)
         mask = trial[4]
         assert np.array_equal(trial[0][mask], control[0][mask])
-        out, table = evaluate(*trial[:3], mask)
+        out, table = evaluate(*trial[:3], mask, arms=arms)
         for name, v in out.items():
             table[name].update(excess(v, base[name], trial[2], control[2], mask))
         result[key] = dict(xs=centers, selected_pixels=int(mask.sum()), quality=table)
