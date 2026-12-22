@@ -26,6 +26,23 @@ jobs:
       - name: 0 x 0 resize on the hidden window (D3D11 WARP)
         shell: cmd
         run: cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\window_size217.cpp /Fe:pencere.exe && pencere.exe
+  # The product's test of the repair, as it goes into the product's workflow.
+  onarim:
+    if: contains(github.event.head_commit.message, '[onarim]')
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Frame generation's motion around a weapon, a crosshair and subtitles (D3D12 WARP)
+        shell: cmd
+        run: >-
+          python -m pip install --quiet numpy==2.2.6 opencv-python-headless==4.12.0.88 &&
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX tests\motion\repair217.cpp
+          OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp
+          OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp
+          /Fe:"%TEMP%\repair217.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
+          && python -X utf8 -I tests\motion\repair217.py "%TEMP%\repair217.exe"
   trail:
     if: contains(github.event.head_commit.message, '[iz-olc]') || contains(github.event.head_commit.message, '[halka]') || contains(github.event.head_commit.message, '[arayuz]') || contains(github.event.head_commit.message, '[gecis]')
     strategy:

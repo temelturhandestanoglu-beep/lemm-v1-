@@ -5,15 +5,13 @@
 //
 // Old games give no motion vectors, so the guide is optical flow. It is found in blocks: beside a weapon, a subtitle or
 // a post the ground gets a mixture of its own motion and theirs, and frame generation drags a rim of ground along.
-// Measured on D3D12 WARP with XeFG's own frames (arastirma/akis/SABIT-MASKE-217.md): putting the thing itself right
-// (MFG Unlocker's stay mask) changes nothing that can be seen, the rim around it does.
-//   Fit   Each half-size texel asks the picture: does the frame before, where its vector points, show what is here?
-//   Where
-//         it does not, the vectors of 16 places around it and no motion at all are asked too, and one that fits clearly
-//         better is taken.
-//   Fill  Where nothing fits - ground uncovered in this frame - it moves as the most alike place around does whose own
-//         vector does fit.
-// Everything else keeps its vector, bit for bit.
+// Measured on D3D12 WARP with XeFG's own frames (branch work/lemmylevni-2.1.17-sabit-maske, arastirma/akis): putting
+// the thing itself right (MFG Unlocker's stay mask) changes nothing that can be seen, the rim around it does.
+//
+// Fit: each half-size texel asks the picture whether the frame before shows, where its vector points, what is here. If
+// not, the vectors of 16 places around it and no motion at all are asked too; one that fits clearly better is taken.
+// Fill: where nothing fits (ground uncovered in this frame), it moves as the most alike place around does whose own
+// vector does fit. Everything else keeps its vector, bit for bit.
 //
 // The picture read is the game's own frame, copied before NR. One per Context, used on its thread and command list. The
 // Context waits for its previous frame before it records the next one, so every resource here is idle at Record. No
@@ -24,6 +22,8 @@
 #include <algorithm>
 #include <cstring>
 #include <iterator>
+#include <utility>
+#include <vector>
 
 namespace AmdPresentExperimental
 {
@@ -358,5 +358,56 @@ class GuideRepair
     Com<ID3D12Resource> luma_[2], fit_, fill_;
     UINT stride_ = 0, width_ = 0, height_ = 0, current_ = 0;
     bool ready_ = false, failed_ = false, seen_ = false;
+};
+
+// The motion frame generation reads: the guide itself, or the repaired copy of it while the repair is on.
+class RepairedGuide
+{
+    template <class T> using Com = Microsoft::WRL::ComPtr<T>;
+
+  public:
+    // Once per frame after the guides were recorded, on the same list. `on`: this frame's guides go to frame generation
+    // and the repair is asked for. serial: the Context's last submitted frame. The other arguments as in Record above.
+    // false: the repair failed on this frame. It stays off for the session, and the guide goes out as it is.
+    bool Frame(ID3D12Device* device, ID3D12GraphicsCommandList* list, ID3D12Resource* colour, DXGI_FORMAT format,
+               ID3D12Resource* motion, UINT width, UINT height, UINT64 serial, bool on, bool restart)
+    {
+        std::erase_if(held_, [&](const auto& h) { return serial >= h.second; });
+        used_ = false;
+        if (!on || repair_.Failed())
+        {
+            repair_.Forget();
+            return true;
+        }
+        if (copy_ && (width != width_ || height != height_))
+        {
+            // Frame generation may still read the last size's copy, as it may the guides: two more frames.
+            held_.emplace_back(std::move(copy_), serial + 2);
+            repair_.Release();
+        }
+        if (!copy_)
+        {
+            D3D12_HEAP_PROPERTIES hp {};
+            hp.Type = D3D12_HEAP_TYPE_DEFAULT;
+            auto rd = motion->GetDesc();
+            rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+            if (FAILED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_COMMON,
+                                                       nullptr, IID_PPV_ARGS(&copy_))))
+                return true; // no memory for it now: the next frame asks again
+            width_ = width;
+            height_ = height;
+        }
+        used_ = repair_.Record(device, list, colour, format, motion, copy_.Get(), width, height, restart);
+        return used_;
+    }
+    // What this frame hands to frame generation.
+    const Com<ID3D12Resource>& Of(const Com<ID3D12Resource>& motion) const { return used_ ? copy_ : motion; }
+
+  private:
+    GuideRepair repair_;
+    Com<ID3D12Resource> copy_;
+    std::vector<std::pair<Com<ID3D12Resource>, UINT64>> held_;
+    UINT width_ = 0, height_ = 0;
+    bool used_ = false;
 };
 } // namespace AmdPresentExperimental
