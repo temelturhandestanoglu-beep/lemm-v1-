@@ -113,7 +113,7 @@ Tek kare yöntemleri her karede temiz birinci geçiş ölçüyor. Nedeni önce g
 | Ekstrapolasyon | %83 | %48 |
 | 57'lik | %86 | %53 |
 
-**Karşı kanıt.** On eğitim dizisinde Gerçek 2'ye yakınlık artmadı ([tablo](sonuclar/egitim_secimi.txt)). Tam kare rms Sade 1,87, F 1,87, G 1,85, H 1,84. Yeni yüzeyde dizilerin yarısında iyileşme, yarısında kötüleşme var. Bu yüzden mod henüz önerilmiyor. S0'ın nesnesiz eşleriyle son iz sınavı sürüyor.
+**Karşı kanıt.** On eğitim dizisinde Gerçek 2'ye yakınlık artmadı ([tablo](sonuclar/egitim_secimi.txt)). Tam kare rms Sade 1,87, F 1,87, G 1,85, H 1,84. Yeni açılan yüzeyin ilk karesinde ilk beş dizide iyileşme (4,09 → 3,33), ikinci beş dizide kötüleşme (4,48 → 5,48) var. Bu yüzden mod henüz önerilmiyor. S0'ın nesnesiz eşleriyle son iz sınavı sürüyor.
 
 İlk denemede ince çizgiler nesnenin içini de yeni yüzey saydırdı ve Witcher 3 dizisini bozdu (1,69 → 1,85). Örneklerin üçte ikisi oturmuşsa mod kapanır kuralı (`HE`) bunu giderdi.
 
