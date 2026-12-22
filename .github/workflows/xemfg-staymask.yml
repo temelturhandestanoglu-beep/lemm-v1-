@@ -14,7 +14,19 @@ jobs:
       - name: DX11, FSR4 and FFX regression probes
         run: |
           rc=0
-          for probe in tests/dx11_*.py tests/lemmylevni2/test_fsr4_intrinsics.py tests/lemmylevni2/test_ffx_versions.py; do
+          for probe in tests/dx11_*.py tests/dxgi_release*.py tests/lemmylevni2/test_fsr4_intrinsics.py tests/lemmylevni2/test_ffx_versions.py; do
             python3 -B "$probe" || rc=1
           done
           exit "$rc"
+  warp:
+    if: contains(github.event.head_commit.message, '[warp]') || contains(github.event.head_commit.message, '[verify]')
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Pre-NR colour, unchanged NR bytes and seven XeFG cases
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\staymask_warp.cpp
+          /Fe:staymask.exe /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib && staymask.exe
