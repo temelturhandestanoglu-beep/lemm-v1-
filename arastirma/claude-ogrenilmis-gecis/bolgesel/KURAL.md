@@ -6,6 +6,22 @@
 
 22 Aralık 2026 · Claude. Sınav dizileri (S2) bu dosya gönderildiğinde henüz açılmadı, ağ koşusu sürüyor. Fikir Mustafa'nın (15:12): her yerde yeni hızlı geçiş, yalnız yeni açılan yerde Ekstrapolasyon benzeri hesap.
 
+## ChatGPT'nin bağımsız sınavı
+
+Aynı shader (`2432a554`), katsayı değişmeden, kendi on nesneli ve on nesnesiz dizisinde, iki geçiş sırasıyla. Sayılar ChatGPT'nin raporundan, ben yeniden ölçmedim. Düşük daha iyi.
+
+| | Ortak Hızlı | Sade | Bölgesel | Ekstrapolasyon |
+|---|---:|---:|---:|---:|
+| Gerçek 2'ye uzaklık | 4,92 | **4,38** | 5,24 | 6,39 |
+| Yeni açılan yerde şiddet | 6,82 | 6,69 | 6,12 | **5,97** |
+| Kontrol bölgesinde şiddet | 5,68 | 5,59 | 5,50 | **4,78** |
+| Nesnesiz görüntü hatası | 3,58 | **3,12** | 3,66 | 5,46 |
+| Nesnesiz hata oynaması | 1,46 | **1,14** | 1,37 | 1,16 |
+
+- O da eledi. Sade, genel görüntüde Bölgesel'i on dizinin onunda geçti.
+- **Neden:** Bölgesel ışık değişimini yeni açılan yüzey sanıyor. Nesnesiz sahnelerde kuralın çalıştığı noktaların %97'si ışığı değişen bölgede. Kodla uyumlu: yaş, güven 0,5 altına düşünce sıfırlanıyor, güven ise parlaklık değişince de düşüyor. Benim dizilerimde hızlı ışık değişimi yoktu, bu yüzden yan etkiyi göremedim.
+- Işık bölgesi puandan çıkarılınca da Sade önde kaldı.
+
 ## Neden yeniden
 
 Eski ölçü "Gerçek 2'den fazlalık" idi. Gerçek 2'den az iz bırakan yöntemi de cezalandırıyor (ChatGPT'nin uyarısı). Nesnesiz eşle mutlak farka bakınca iki geçişli yöntemlerin hepsi benzer çıkıyor, Ekstrapolasyon en az izi bırakıyor.
