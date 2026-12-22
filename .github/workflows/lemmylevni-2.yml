@@ -34,6 +34,13 @@ jobs:
           "$RUNNER_TEMP/continuity217"
           g++ -std=c++20 -no-pie -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_il217.cpp -o "$RUNNER_TEMP/continuity_il217"
           "$RUNNER_TEMP/continuity_il217"
+      - name: 2.1.17 crash and memory fixes, each red on 470134b9
+        run: |
+          set -euo pipefail
+          for probe in tests/dx11_*.py tests/dxgi_release*.py tests/window_size217.py tests/lemmylevni2/test_fsr4_intrinsics.py tests/lemmylevni2/test_ffx_versions.py; do
+            echo "== $probe"
+            python3 -B "$probe"
+          done
   check217:
     runs-on: windows-2022
     timeout-minutes: 20
@@ -430,6 +437,11 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\sr_retirement_warp.cpp
           /Fe:"%TEMP%\retire-warp.exe" /link d3d12.lib dxgi.lib
           && "%TEMP%\retire-warp.exe" ${{ contains(github.event.head_commit.message, '[warp-long]') && '--long' || '' }}
+      - name: 2.1.17 a 0 x 0 resize on the DX11 bridge's hidden window (D3D11 WARP)
+        shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\window_size217.cpp
+          /Fe:"%RUNNER_TEMP%\window_size217.exe" && "%RUNNER_TEMP%\window_size217.exe"
       - name: 2.1.16 single-frame comparison, 643x367 and 3840x2160 (WARP)
         shell: cmd
         run: >-
