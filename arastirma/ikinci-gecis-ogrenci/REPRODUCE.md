@@ -1,5 +1,7 @@
 # Deneyi yeniden çalıştırma
 
+> **Eski büyük model için [Silver FP8 çalışmasını](large/README.md) kullanın.** Aşağıdaki ilk deney Small FP8 içindir. Büyük ağla yeniden eğitilen dört çıktıyı almak için `python apply.py pair.npz predictions.npz --silver` çalıştırın.
+
 Komutlar depo kökünden başlar. Tüm geçici çıktıları ayrı bir çalışma dizininde tutun. Klasör altındaki mevcut sonuç dosyalarını değiştirmeniz gerekmez.
 
 ## Sabit model ile kör karşılaştırma

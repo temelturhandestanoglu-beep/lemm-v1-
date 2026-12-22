@@ -43,6 +43,14 @@ def combine(folder):
     b = load(folder / "extra.json")
     c = load(folder / "stress.json")
     out = {"stills320": pool(a["stills"])}
+    # Diagnostic subset of stills320, not four additional images.
+    out["screens_subset320"] = pool(
+        {
+            name: q
+            for name, q in a["stills"].items()
+            if name.startswith(("banishers_", "upsidedown_"))
+        }
+    )
     for s in ("320", "640"):
         out["extra" + s] = pool(
             {n: r for n, r in b["cases"].items() if n.endswith("_" + s)}

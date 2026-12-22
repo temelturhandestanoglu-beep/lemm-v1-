@@ -1,5 +1,7 @@
 # Tek NR çağrısıyla ikinci geçişi tahmin etmek
 
+> **Eski büyük model için [Silver FP8 çalışmasını](large/README.md) kullanın.** Aşağıdaki ilk deney Small FP8 içindir. Büyük ağla yeniden eğitilen dört çıktıyı almak için `python apply.py pair.npz predictions.npz --silver` çalıştırın.
+
 22 Aralık 2026 · Lemmylevni 2.1.17 Ekstrapolasyon · Temel [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57)
 
 **Karar**  

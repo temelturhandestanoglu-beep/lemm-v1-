@@ -101,3 +101,20 @@ def test_block_tone_accounting():
     pred[:, :, 1::2] -= 0.02
     _, q = evaluate(x, pred, y, arms={"one": lambda a, b: b})
     assert q["one"]["mse_16_mean"] < q["one"]["mse"]
+
+
+def test_summary_matches_per_case_results():
+    from summarize_large import combine
+
+    report = combine(ROOT)
+    assert report == load(ROOT / "summary.json")
+    for panel, n in (
+        ("stills320", 8),
+        ("screens_subset320", 4),
+        ("extra320", 4),
+        ("extra640", 4),
+    ):
+        for row in report[panel].values():
+            assert row["case_count"] == n
+            assert 0 <= row["frame_mean_share"] <= row["tile16_mean_share"] <= 1
+            assert row["pooled_psnr_db"] <= row["mean_image_psnr_db"] + 1e-9
