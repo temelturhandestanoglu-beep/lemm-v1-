@@ -203,7 +203,7 @@ class Outer:
             )
 
     @torch.inference_mode()
-    def down(self, image, history=None, seed=0):
+    def down(self, image, history=None, seed=0, *, automatic_mask=False, tone=1.0):
         """Optional history is a previously aligned HWC image, never generated here."""
         image = torch.as_tensor(image, dtype=torch.float32)
         h, w, c = image.shape
@@ -218,9 +218,11 @@ class Outer:
         f[..., 3] = 1.0
         f[..., 4:7] = (image - 0.5) * 0.125
         f[..., 7:10] = ((history if history is not None else image) - 0.5) * 0.125
-        # Standard style 0. Tone and structure 1, automatic mask disabled (RenoDX profile).
-        f[..., 11:13] = 1.0
-        f[..., 13:15] = -1.0
+        # Preserve archived unmasked experiments by default. The alternating
+        # experiment explicitly sets the automatic mask ON for all calls.
+        f[..., 11] = tone
+        f[..., 12] = 1.0
+        f[..., 13:15] = 1.0 if automatic_mask else -1.0
         x = f @ self.blocks[0].lift
         skips = {"base": image, "history": history}
         for i in self.enc:

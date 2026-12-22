@@ -1,0 +1,10 @@
+def tahmin(x, olculen, gecis):
+    """Return a SIGNED missing RGB contribution, not a display color.
+
+    x: normalized current source, olculen: signed measured delta.
+    Pass ID denotes what was measured: 1 or "A" predicts B, 2 or "B" predicts A.
+    Accepts a single RGB triple, Nx3 selected pixels or any (...,3) floating array.
+    No history, geometry or P2 input. Use clip(x + olculen + result, 0, 1) outside.
+    """
+    x, m, key = _prepare(x, olculen, gecis)
+    return _run(x, m, _SELECTED[key])
