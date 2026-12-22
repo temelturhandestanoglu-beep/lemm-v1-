@@ -27,12 +27,12 @@ jobs:
         shell: cmd
         run: cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\window_size217.cpp /Fe:pencere.exe && pencere.exe
   trail:
-    if: contains(github.event.head_commit.message, '[iz-olc]') || contains(github.event.head_commit.message, '[halka]')
+    if: contains(github.event.head_commit.message, '[iz-olc]') || contains(github.event.head_commit.message, '[halka]') || contains(github.event.head_commit.message, '[arayuz]')
     strategy:
       fail-fast: false
       matrix:
         engine: [f5, ffx64]
-        scenes: ${{ fromJSON(contains(github.event.head_commit.message, '[halka]') && '["play --ring", "slow --ring"]' || '["play", "wall slow", "swap menu"]') }}
+        scenes: ${{ fromJSON(contains(github.event.head_commit.message, '[halka]') && '["play --ring", "slow --ring"]' || contains(github.event.head_commit.message, '[arayuz]') && '["play --hud", "swap --hud", "menu --hud"]' || '["play", "wall slow", "swap menu"]') }}
     runs-on: windows-2025
     timeout-minutes: 70
     steps:
@@ -75,6 +75,17 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DOBSERVE_RGBA /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
           arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check.exe
           /link user32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
+      - name: The product's own still-HUD layer for XeFG (LEMMY_HUD213), the same rig
+        shell: bash
+        run: |
+          set -eu
+          sed -n '/^\/\/ LEMMY_HUD213_BEGIN$/,/^\/\/ LEMMY_HUD213_END$/p' OptiScaler/framegen/xefg/XeFG_Dx12.cpp | sed '/^\/\/ LEMMY_HUD213_END$/q' > arastirma/akis/hudlayer.inc
+          grep -q 'struct Layer' arastirma/akis/hudlayer.inc
+      - shell: cmd
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DHUD_LIVE_213 /DOBSERVE_RGBA /DNOMINMAX /IOptiScaler /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
+          arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check-hud.exe
+          /link d3dcompiler.lib user32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
       - name: Both guides, the mask and the frames in between
         shell: cmd
         env:

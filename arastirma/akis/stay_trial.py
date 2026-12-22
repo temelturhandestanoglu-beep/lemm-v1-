@@ -8,7 +8,8 @@ device; the frames in between are made by the unmodified XeFG library. Ground tr
 raw     the guide as 2.1.17 hands it to XeFG (F5 with its own 8-frame still rule, as shipped)
 stay    the same guide through the stay mask
 eight   F5 only: nothing where F5's still age is 8 or more, the old rule used as a mask
-true    the true motion: what XeFG makes of a perfect guide"""
+true    the true motion: what XeFG makes of a perfect guide
+layer   --hud: the raw guide, and the menu's "Restore opaque HUD on generated frames" (both: with the mask as well)"""
 import json
 from pathlib import Path
 import subprocess
@@ -27,7 +28,8 @@ import stay_scenes as s
 
 W, H = 2560, 1440
 RING = '--ring' in sys.argv       # the ring around what stays put (stay_fit.py), twelve frames
-LAST = 12 if RING else s.FRAMES
+HUD = '--hud' in sys.argv        # the product's still-HUD layer (LEMMY_HUD213) beside the mask, fourteen frames
+LAST = 12 if RING else 14 if HUD else s.FRAMES
 
 
 def motions(exe, tmp, engine, mask, pictures):
@@ -105,6 +107,8 @@ def main():
                 guides = dict(raw=guides['raw'], fit=stay_fit.repair(pictures, plain['raw']),
                               fill=stay_fit.repair(pictures, plain['raw'], True),
                               both=stay_fit.repair(pictures, masked['fixed'], True), true=guides['true'])
+            if HUD:
+                guides = dict(raw=guides['raw'], layer=guides['raw'], stay=guides['stay'], both=guides['stay'])
             row = {}
             first = 4
             for key, flow in guides.items():
@@ -132,7 +136,7 @@ def main():
             half = [scene.picture(t+.5) for t in range(LAST-1)]
             print('generated frames, mean |error| in 8-bit codes: on it | the ring of 24 px around it')
             for key, flow in guides.items():
-                frames = between(xefg, run, pictures, flow)
+                frames = between(xefg.with_name('check-hud.exe') if HUD and key in ('layer', 'both') else xefg, run, pictures, flow)
                 total = {}
                 for t in range(first, LAST-1):
                     e = np.abs(frames[t].astype('i2')-half[t][0]).mean(-1).astype('f4')
