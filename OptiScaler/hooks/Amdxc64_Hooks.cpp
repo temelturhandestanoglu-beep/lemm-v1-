@@ -27,13 +27,23 @@ struct AmdExtD3DFactory : public IAmdExtD3DFactory
     {
         if (riid == __uuidof(IAmdExtD3DShaderIntrinsics))
         {
+            if (ppvObject == nullptr)
+                return E_POINTER;
+
+            // Each successful Windows request owns a driver reference. Pass it to the caller
+            // so its Release reaches that exact object, even across overlapping FSR contexts.
+            void* driverIntrinsics = nullptr;
+            if (!linux && real != nullptr && SUCCEEDED(real->CreateInterface(pOuter, riid, &driverIntrinsics)) &&
+                driverIntrinsics != nullptr)
+            {
+                *ppvObject = driverIntrinsics;
+                return S_OK;
+            }
+
             if (Amdxc64Hooks::amdExtD3DShaderIntrinsics == nullptr)
                 Amdxc64Hooks::amdExtD3DShaderIntrinsics = new AmdExtD3DShaderIntrinsics();
 
             *ppvObject = Amdxc64Hooks::amdExtD3DShaderIntrinsics;
-
-            if (real != nullptr)
-                real->CreateInterface(pOuter, riid, (void**) &Amdxc64Hooks::o_amdExtD3DShaderIntrinsics);
 
             LOG_INFO("Custom IAmdExtD3DShaderIntrinsics queried, returning custom AmdExtD3DShaderIntrinsics");
 
