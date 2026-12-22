@@ -1,8 +1,8 @@
 diff --git a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
-index 7c7a2bd4..656e7a0a 100644
+index 7c7a2bd4..475f7135 100644
 --- a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
 +++ b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
-@@ -533,53 +533,86 @@ void set_aside(ivec2 ip) {
+@@ -533,50 +533,85 @@ void set_aside(ivec2 ip) {
  }
  // The share of the pass that was not measured in this frame. All that is known of it is a frame old: its own increment,
  // this pass's old one beside it, and the test that says where the two still belong. Taken pixel by pixel they draw what is
@@ -107,6 +107,7 @@ index 7c7a2bd4..656e7a0a 100644
 +            tm /= tsum; tf /= tsum;
 +            const float s = clamp((tmf / tsum - dot(tm, tf) + 0.6e-5) / (max(tff / tsum - dot(tf, tf), 0.0) + 1e-5), 0.0, 1.5);
 +            share = mix(share, tm + s * (fresh - tf), known * (1.0 - used));
++            g_sure = mix(g_sure, 1.0, known);   // the wall's own share: it bears the strength of the wall around it
 +        }
 +    }
      // Nothing moves and nothing has changed around here: both passes have measured this very picture.
@@ -116,11 +117,8 @@ index 7c7a2bd4..656e7a0a 100644
 -    const float fits = usable ? 1.0 - smoothstep(0.3, 1.2, differ / (detail + 2e-6)) : 0.0;
      return mix(share, old_share, max(still, fits));
  }
--#else
- #endif
- void body(uvec2 px);
- void main() {
-@@ -844,9 +877,8 @@ void body(uvec2 px) {
+ #else
+@@ -844,9 +879,8 @@ void body(uvec2 px) {
          if (pc.n == 2u && pc.strength_delta != 0.0) {
  #ifdef LEMMY_SADE
              // The joined share holds no line of last frame's, so more of it needs no veto by depth or by reprojection: those

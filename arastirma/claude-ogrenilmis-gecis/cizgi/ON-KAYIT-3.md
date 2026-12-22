@@ -30,3 +30,7 @@ Sonuçlar görülmeden yazıldı. Kayıtlar bellek sınırı yüzünden bu yazı
 Bir sınır bile aşılırsa kural sınavdan kalmış sayılır ve öyle yazılır.
 
 **Not (02:22, puanlamadan önce):** kaynak denetimi, bloğun sonunda boş bir `#else` satırı istiyor. O satırla `il.comp` SHA-256 `779d26f8d53681888f96f34f83736760745ab35ab1b05d1984bdeaa4a5733d9e` oldu. Derlenmiş shader bayt bayt aynı.
+
+**Değişiklik (02:32, hâlâ puanlamadan önce):** ürün sınamasının yeni 8. bölümü 3,00'te kaldı. Koşan figürün arkasında açılan duvar 2,00 gücünde kalıyordu, çevresi 3,00'teydi: 1,84 kod fark. Uzak duvardan gelen pay güvenilir olduğu yerde ek güç de tam uygulanıyor; fark 0,19 koda indi. Tek satır, yalnız 2,00'nin üstünü etkiliyor. Sınavın tek bir çıktısı açılmadı.
+
+Sınava giren kural: `il.comp` SHA-256 `e9282d1148730b3bebaa7147f10e1e979166230055d026f3fb29736e304b1bf7`, derlenmiş `renodx_il_sade.spv` `9be29efafca8ac9455da58c2ca914717ec3e1413b0746f80a483e7c89424767f`, fark `kural3.patch` (bu dosya güncellendi). Sınırlar aynı.
