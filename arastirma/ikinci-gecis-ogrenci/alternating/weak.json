@@ -1,0 +1,94 @@
+{
+  "age1_6_weak_transport": {
+    "pixels": 17252,
+    "cross": 34.335272998327916,
+    "cross_db": 32.77339856066591
+  },
+  "age1_6_weak_selected": {
+    "pixels": 17252,
+    "cross": 39.23440495972745,
+    "cross_db": 32.19413290507765
+  },
+  "age1_6_strong_transport": {
+    "pixels": 899232,
+    "cross": 73.41266245901184,
+    "cross_db": 29.473093859411357
+  },
+  "age1_6_strong_selected": {
+    "pixels": 899232,
+    "cross": 173.62570334503573,
+    "cross_db": 25.73466342823467
+  },
+  "age1_6_dark_transport": {
+    "pixels": 51900,
+    "cross": 21.481236925815086,
+    "cross_db": 34.81021075712387
+  },
+  "age1_6_dark_selected": {
+    "pixels": 51900,
+    "cross": 23.836989173633107,
+    "cross_db": 34.35828961639206
+  },
+  "age1_6_other_transport": {
+    "pixels": 864584,
+    "cross": 75.75029288265745,
+    "cross_db": 29.336960445242465
+  },
+  "age1_6_other_selected": {
+    "pixels": 864584,
+    "cross": 179.93569241001094,
+    "cross_db": 25.579630414400615
+  },
+  "opened_weak_transport": {
+    "pixels": 3244,
+    "cross": 105.40510454037133,
+    "cross_db": 27.902187175432243
+  },
+  "opened_weak_selected": {
+    "pixels": 3244,
+    "cross": 60.10108204087115,
+    "cross_db": 30.341980698943
+  },
+  "opened_strong_transport": {
+    "pixels": 223147,
+    "cross": 137.81305832851288,
+    "cross_db": 26.737899902387912
+  },
+  "opened_strong_selected": {
+    "pixels": 223147,
+    "cross": 187.74101827266608,
+    "cross_db": 25.395211917984938
+  },
+  "opened_dark_transport": {
+    "pixels": 12642,
+    "cross": 68.72168341181847,
+    "cross_db": 29.759865714022773
+  },
+  "opened_dark_selected": {
+    "pixels": 12642,
+    "cross": 25.151178461169078,
+    "cross_db": 34.12522022084613
+  },
+  "opened_other_transport": {
+    "pixels": 213749,
+    "cross": 141.40756290915712,
+    "cross_db": 26.62607723388082
+  },
+  "opened_other_selected": {
+    "pixels": 213749,
+    "cross": 195.42010356317505,
+    "cross_db": 25.22111121764325
+  },
+  "gray50_zero_delta_codes": {
+    "A": [
+      -2.9014127254486084,
+      -2.4632554054260254,
+      -3.1120684146881104
+    ],
+    "B": [
+      -3.5166079998016357,
+      -1.8345245122909546,
+      -4.980344295501709
+    ]
+  }
+}

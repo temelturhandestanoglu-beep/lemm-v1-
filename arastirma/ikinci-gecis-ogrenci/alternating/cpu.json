@@ -1,0 +1,56 @@
+{
+  "name": "joint24",
+  "platform": "CPU NumPy; not a GPU or game measurement",
+  "fresh": {
+    "pixels_mean": 3942.5285714285715,
+    "frames": 70,
+    "times_ms": {
+      "transport_add": {
+        "median": 0.1038165,
+        "p95": 0.2322728499999999
+      },
+      "packed_only": {
+        "median": 0.22529949999999999,
+        "p95": 0.32490405
+      },
+      "add_gather_infer_scatter": {
+        "median": 1.08656,
+        "p95": 1.3718590499999999
+      },
+      "double": {
+        "median": 0.068108,
+        "p95": 0.09810329999999999
+      },
+      "extrap": {
+        "median": 21.8889155,
+        "p95": 32.971177499999996
+      }
+    }
+  },
+  "age1_6": {
+    "pixels_mean": 13092.628571428571,
+    "frames": 70,
+    "times_ms": {
+      "transport_add": {
+        "median": 0.102905,
+        "p95": 0.15734444999999997
+      },
+      "packed_only": {
+        "median": 0.733074,
+        "p95": 1.3232076499999998
+      },
+      "add_gather_infer_scatter": {
+        "median": 2.27503,
+        "p95": 3.5835473499999995
+      },
+      "double": {
+        "median": 0.071312,
+        "p95": 0.09944879999999996
+      },
+      "extrap": {
+        "median": 22.4556585,
+        "p95": 31.242844499999997
+      }
+    }
+  }
+}

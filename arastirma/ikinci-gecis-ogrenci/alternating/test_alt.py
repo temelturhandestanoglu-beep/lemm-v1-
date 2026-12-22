@@ -186,3 +186,32 @@ def test_signed_cross_matches_direct_formula():
     assert d["B_cross"] == pytest.approx(
         (e1[1::2][mask[1::2]] * e2[1::2][mask[1::2]]).mean(), rel=1e-6
     )
+
+
+def test_no_technical_dependency_beyond_numpy():
+    import ast
+
+    body = ast.parse((Path(__file__).parent / "tahmin.py").read_text())
+    libraries = [
+        ast.unparse(a)
+        for a in ast.walk(body)
+        if isinstance(a, (ast.Import, ast.ImportFrom))
+    ]
+    assert libraries == ["import numpy as np"]
+
+
+def test_oracle_decomposition_two_independent_targets():
+    from .decompose import parts
+
+    sh = (4, 3, 5, 3)
+    x = np.full(sh, 0.25, dtype="f")
+    c = {"x": x, "m": np.full_like(x, 0.125), "other": np.zeros_like(x)}
+    for i in ("1", "2"):
+        c["first" + i] = x + 0.125
+        c["r" + i] = x + 0.1875
+    a, ea = parts(c, 2, np.ones((3, 5), bool))
+    b, eb = parts(c, 3, np.ones((3, 5), bool))
+    assert a["measured"] == a["with_exact_missing"] == 0
+    assert b["with_exact_missing"] == b["measured"] > 0
+    np.testing.assert_allclose(ea["missing"], ea["complement"])
+    np.testing.assert_allclose(eb["missing"] - eb["complement"], 0.0625)

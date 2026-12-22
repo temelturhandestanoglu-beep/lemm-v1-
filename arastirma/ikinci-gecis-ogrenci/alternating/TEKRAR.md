@@ -52,6 +52,14 @@ Kod kanal çarpımlarını ve toplamları float64 ile hesaplar. Toplamlar piksel
 | `trail` | Nesneli ve nesnesiz tekrarların artık farklarının çapraz hatası. Yalnız o anda açılan pikseller, aynı girdi ve aynı uygulama maskesi. Görüntünün başka yerindeki nesne genel ton ve bağlamı da etkileyebilir. Salt iz süresi veya görülür piksel yüzdesi çıkarılamaz |
 | `phase.json` | Ayrı bir denetimde ilk çağrı B olacak şekilde dizi tekrar edilir. Her akışta kare başına bir çağrı vardır. Aynı kaynak, zaman, tohum ve hareket altında iki fazın çıkış farkının yarısının karesi. İki referans aynı faz farkı alınırken cebirsel olarak sadeleşir. Başlangıç geçmişinin etkisi de kalabilir |
 
+## Sonradan eklenen tanı ölçümleri
+
+Bu iki kontrol ilk test dizileri görüldükten sonra hatayı yorumlamak için eklendi. Eğitim, aday seçimi veya yönlendirme için kullanılmadı.
+
+- `weak.json` yalnız olay bölgelerini ölçülen katkı ve girdi parlaklığına göre ayırır. Zayıf sinyalde en büyük mutlak kanal katkısı en fazla 1 kod, koyu grupta en yüksek giriş kanalı en fazla 0,05. Aynı dosyada orta griye sıfır katkı verildiğinde tahmincinin cevabı da bulunur.
+- `decomposition.json` ölçülen katkının ve eksik katkının iki referansa göre ayrı hatalarını kaydeder. A karelerinde ölçülen bileşen P1−x, eksik bileşen P2−P1. B karelerinde roller tersine döner. `with_exact_missing` her referans için o referansın gerçek eksik bileşeni eklenip kırpıldığında kalan ekran hatasının çapraz çarpımıdır. Bu bir tanı ölçüsüdür, çalıştırılabilir yeni bir yöntem veya ulaşılabilir hatanın alt sınırı değildir. Başka bir değer eklemek, hatalı ölçülmüş bileşeni telafi edebilir.
+- İleriye dönük sonuç çıkarmak için aynı sahnelerde sonradan eşik veya ağırlık ayarlamayın. Farklı bir model değerlendirilirse yeni bağımsız diziler ayırın.
+
 ## Yeniden üretim
 
 [Önceki ortam](../REPRODUCE.md) ve `NR_BIG` ile özgün `dlssnr-amd/dlssnr.bin` dosyası gerekir. Aşağıdaki komutlarla yerel çıktılar git dışında tutulur. Test ve ölçümler depodaki sabit modeli yükler. NumPy sürelerini ölçerken başka ağır işlem çalıştırmayın.
@@ -71,5 +79,7 @@ python -m alternating.capture "$NR_BIG" local/alt paired
 python -m alternating.score local/alt local/alt/results.json
 python -m alternating.phase_probe "$NR_BIG" local/alt
 python -m alternating.phase_probe "$NR_BIG" local/alt --collect local/alt/phase.json
+python -m alternating.weak local/alt local/alt/weak.json
+python -m alternating.decompose local/alt local/alt/decomposition.json
 python -m alternating.cost local/alt local/alt/cpu.json
 ```
