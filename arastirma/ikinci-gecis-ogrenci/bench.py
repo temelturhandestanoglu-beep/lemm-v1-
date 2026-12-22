@@ -7,6 +7,7 @@ import json
 import numpy as np
 import torch
 from dataset import Teacher
+from gain import adaptive
 from student import predict, load
 
 
@@ -27,10 +28,15 @@ def main():
     def nn(a, b):
         return predict(a, b, student)
 
+    gains = load(Path(__file__).with_name("gain.json"))
+
+    def shared(a, b):
+        return adaptive(a, b, gains)
+
     def second(a, b):
         return net(b)
 
-    cases = [scalar, nn, second]
+    cases = [scalar, nn, shared, second]
     samples = []
     for f in sorted((args.data / "test").glob("*.npz")):
         with np.load(f) as arr:
@@ -44,8 +50,8 @@ def main():
         t = timer()
         b = net(a)
         row = {"first": (timer() - t) / 1e6}
-        for j in range(3):
-            fn = cases[(i + j) % 3]
+        for j in range(len(cases)):
+            fn = cases[(i + j) % len(cases)]
             t = timer()
             out = fn(a, b)
             row[fn.__name__] = (timer() - t) / 1e6
