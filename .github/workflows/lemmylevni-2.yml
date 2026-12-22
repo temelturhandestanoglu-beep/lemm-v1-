@@ -897,6 +897,9 @@ jobs:
           path: ${{ runner.temp }}/indir/
           if-no-files-found: error
           retention-days: 14
+      # Run 51175486335: the service did not list the finished upload in the same second.
+      - shell: bash
+        run: sleep 45
       - uses: actions/download-artifact@v4
         with:
           name: ${{ env.TEST }}

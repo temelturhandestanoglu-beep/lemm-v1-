@@ -537,6 +537,10 @@ void set_aside(ivec2 ip) {
 // as means over the like-coloured places around, and every line, edge and grain comes from this frame's own measurement:
 //   mean(other) + slope * (fresh - mean(fresh))                       slope: the other pass on this one, fitted around here
 //   + .6 * (mean(fresh) - mean(this pass's old increment))            as far as the old increments were not usable
+// Where the pass measured now fits its own answer of two frames ago, brought here in the same way, the picture was followed
+// rightly over both frames and nothing of what is gone can be in it. There the other pass's increment is taken as it is:
+// two measurements of the same place flicker less than one.
+float g_sure = 1.0;   // the trust as this mean: how far last frame may be leant on around here (main's strength over 2.00)
 vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
     const bool keep = (pc.flags & 268435456u) != 0u;
     const ivec2 ip = ivec2(px), last = ivec2(pc.size) - 1;
@@ -546,29 +550,34 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
     const bool slow = speed < 0.75;
     const bool usable = imageLoad(Hist, ip).a >= 0.999 && lvb(3u, other, p, false, vec4(0.0)).a > 0.998;   // (all around here)
     vec3 m = vec3(0.0), f = vec3(0.0), old = vec3(0.0);
-    float sum = 0.0, mf = 0.0, ff = 0.0, used = 0.0, change = 0.0;
+    float sum = 0.0, mf = 0.0, ff = 0.0, used = 0.0, change = 0.0, miss = 0.0;
     for (int k = 0; k < 9; ++k) {   // the pixel, four places 4 pixels off across, four 9 pixels off along the axes
         const ivec2 off = k == 0 ? ivec2(0) : k < 5 ? ivec2((k & 1) == 0 ? 4 : -4, (k & 2) == 0 ? 4 : -4)
                                                     : ivec2(k == 5 ? 9 : k == 6 ? -9 : 0, k == 7 ? 9 : k == 8 ? -9 : 0);
         const ivec2 c = clamp(ip + off, ivec2(0), last);
         const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here;
         const vec4 now = imageLoad(Hist, c);
-        const vec3 was = ld(other, c);
+        const vec3 was = ld(other, c), own = imageLoad(D2, c).rgb, gap = own - now.rgb;
         const float w = (k == 0 ? 1.0 : k < 5 ? 0.7788 : 0.5311) * (exp(-dot(d, d) / 0.0016) + 1e-4);
         m += w * was; f += w * now.rgb; sum += w;
         mf += w * dot(was, now.rgb); ff += w * dot(now.rgb, now.rgb);
-        if (!usable) { old += w * imageLoad(D2, c).rgb; used += w * now.a; }
+        old += w * own; used += w * now.a; miss += w * dot(gap, gap);
         if (slow && k < 5) { const vec3 e = abs(colour - texelFetch(BasePrev, c, 0).rgb); change = max(change, max(e.r, max(e.g, e.b))); }
     }
     m /= sum; f /= sum; old /= sum; used = usable ? 1.0 : used / sum;
-    const float slope = clamp((mf / sum - dot(m, f)) / (max(ff / sum - dot(f, f), 0.0) + 4e-6), 0.0, 2.0);
+    g_sure = used;
+    const float detail = max(ff / sum - dot(f, f), 0.0);
+    const float slope = clamp((mf / sum - dot(m, f)) / (detail + 4e-6), 0.0, 2.0);
     // A sudden light leaves a wide area without one usable increment, where the fill is a few stray pixels spread over a
     // block of 64 (a plate with hard edges), or nothing: there the old increments count only as far as there are any.
     const float some = usable ? 1.0 : mix(smoothstep(0.02, 0.25, lvb(6u, other, p, false, vec4(0.0)).a), 1.0, used);
     const vec3 share = m * some + mix(0.6, slope, used) * (fresh - f) + (1.0 - used) * 0.6 * (f - old * some);
     // Nothing moves and nothing has changed around here: both passes have measured this very picture.
     const float still = slow ? (1.0 - smoothstep(0.25, 0.75, speed)) * (1.0 - smoothstep(0.75 / 255.0, 2.5 / 255.0, change)) : 0.0;
-    return mix(share, old_share, still);
+    // What this pass's two answers differ by here, beside a common shift, against the detail there is.
+    const float differ = max(miss / sum - dot(old - f, old - f), 0.0);
+    const float fits = usable ? 1.0 - smoothstep(0.3, 1.2, differ / (detail + 2e-6)) : 0.0;
+    return mix(share, old_share, max(still, fits));
 }
 #else
 #endif
@@ -835,8 +844,9 @@ void body(uvec2 px) {
         if (pc.n == 2u && pc.strength_delta != 0.0) {
 #ifdef LEMMY_SADE
             // The joined share holds no line of last frame's, so more of it needs no veto by depth or by reprojection: those
-            // two would draw the outline of what stood here.
-            float confidence = pc.strength_delta > 0.0 ? pair_detail(ip, b.rgb) : 1.0;
+            // two would draw the outline of what stood here. Its trust as a mean around the pixel draws none, and half of the
+            // extra strength goes with it: it rests on what was not measured in this frame.
+            float confidence = pc.strength_delta > 0.0 ? pair_detail(ip, b.rgb) * mix(0.5, 1.0, g_sure) : 1.0;
 #else
             float confidence = trust * (1.0 - repair);
             if (pc.strength_delta > 0.0)

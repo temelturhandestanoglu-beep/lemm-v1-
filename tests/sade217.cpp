@@ -21,7 +21,7 @@ struct Setup
     bool dropouts = false; // frames without motion vectors
     unsigned style = 0;
     bool light = false; // drawLight() in place of the fixture's scenes
-    int wall = 0;       // drawWall(): 1 the wall alone, 2 with a figure in front of it
+    int wall = 0;       // drawWall(): 1 the wall alone, 2 with a figure in front of it, 3 drawPan()
 };
 // A smooth still wall. Two frames of a light over all of it, but for one small lamp that stays as it was: the only
 // place whose reprojected increments are still usable then.
@@ -62,6 +62,26 @@ void drawWall(Frame& colour, Frame& motion, Frame& depth, unsigned i, bool withF
                                    uint8_t(front ? (knob ? 214 : 190) : wall * .62f), 255 };
             const _Float16 back[2] { static_cast<_Float16>(front || !t ? 0 : Slide), 0 };
             const float z = front ? .18f : .82f;
+            std::memcpy(colour.mapped + y * colour.pitch + x * 4, rgb, 4);
+            std::memcpy(motion.mapped + y * motion.pitch + x * 4, back, 4);
+            std::memcpy(depth.mapped + y * depth.pitch + x * 4, &z, 4);
+        }
+}
+// The same turn over a wall full of fine detail, by whole pixels and with the right vectors.
+constexpr int Pan = 3;
+void drawPan(Frame& colour, Frame& motion, Frame& depth, unsigned i)
+{
+    const int t = int(i) % int(Length);
+    for (int y = 0; y < int(H); ++y)
+        for (int x = 0; x < int(W); ++x)
+        {
+            const unsigned u = unsigned(x + Pan * t), v = unsigned(y);
+            const unsigned grain = ((u * 73856093u) ^ (v * 19349663u)) >> 7 & 31u;
+            const bool joint = v % 9 == 0 || (u + (v / 9 % 2) * 8) % 17 == 0;
+            const float wall = (joint ? 58.f : 104.f + 9.f * float((u / 17 + v / 9) % 3)) + float(grain);
+            const uint8_t rgb[4] { uint8_t(wall), uint8_t(wall * .86f), uint8_t(wall * .7f), 255 };
+            const _Float16 back[2] { static_cast<_Float16>(t ? Pan : 0), 0 };
+            const float z = .6f;
             std::memcpy(colour.mapped + y * colour.pitch + x * 4, rgb, 4);
             std::memcpy(motion.mapped + y * motion.pitch + x * 4, back, 4);
             std::memcpy(depth.mapped + y * depth.pitch + x * 4, &z, 4);
@@ -117,6 +137,22 @@ struct Played
     std::vector<std::vector<bool>> restarts; // the reset flag each call got
     std::vector<bool> plain;
 };
+// How much of what the stage adds to a place of that wall changes from one frame to the next, in codes.
+float flicker(const Played& clip, unsigned from)
+{
+    double sum = 0;
+    size_t count = 0;
+    for (unsigned i = from; i < clip.rgb.size(); ++i)
+        for (int y = 12; y < int(H) - 12; ++y)
+            for (int x = 12; x < int(W) - Pan - 24; ++x)
+                for (int c = 0; c < 3; ++c, ++count)
+                {
+                    const size_t now = (size_t(y) * W + size_t(x)) * 3 + size_t(c), was = now + size_t(Pan) * 3;
+                    sum += std::abs((float(clip.rgb[i][now]) - float(clip.shown[i][now])) -
+                                    (float(clip.rgb[i - 1][was]) - float(clip.shown[i - 1][was])));
+                }
+    return float(sum / double(count));
+}
 
 // Host copies of the network's own input, taken before each call.
 struct Tap
@@ -204,7 +240,9 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         draw(colour, motion, depth, i, scene);
         if (setup.light)
             drawLight(colour, motion, i);
-        if (setup.wall)
+        if (setup.wall == 3)
+            drawPan(colour, motion, depth, i);
+        else if (setup.wall)
             drawWall(colour, motion, depth, i, setup.wall == 2);
         out.shown.emplace_back();
         for (unsigned y = 0; y < H; ++y)
@@ -446,7 +484,19 @@ try
         require(mark[Plain] <= 2.f, "a figure leaves its outline on the wall behind it");
     }
     std::puts("PASS no outline of a figure on the wall it uncovers");
-    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall on the real RenoDX stage, synthetic network");
+    // 7. A wall that is followed rightly does not flicker: the other pass's measurement stays in the picture there.
+    for (float strength : { 2.f, 3.f })
+    {
+        constexpr Setup pan { "pan", true, false, 0, false, 3 };
+        float moved[2] {};
+        for (const Rule rule : { Shared, Plain })
+            moved[rule] = flicker(play(gpu, net, tap, spv, std::vector<Choice>(Length, { rule, strength }), 0, Length, pan), 6);
+        std::printf("a wall followed over %u frames %.2f: change of the effect from frame to frame, shared %.3f, Sade %.3f codes\n",
+                    unsigned(Length), strength, moved[Shared], moved[Plain]);
+        require(moved[Plain] <= .05f, "a wall that is followed rightly flickers");
+    }
+    std::puts("PASS no flicker on a wall that is followed rightly");
+    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall, steady wall on the real RenoDX stage, synthetic network");
     return 0;
 }
 catch (const std::exception& e)
