@@ -11,3 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tests/legacy_trails217.py
+      - name: DX11, FSR4 and FFX regression probes
+        run: |
+          rc=0
+          for probe in tests/dx11_*.py tests/lemmylevni2/test_fsr4_intrinsics.py tests/lemmylevni2/test_ffx_versions.py; do
+            python3 -B "$probe" || rc=1
+          done
+          exit "$rc"
