@@ -43,6 +43,16 @@ jobs:
           OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp
           /Fe:"%TEMP%\repair217.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
           && python -X utf8 -I tests\motion\repair217.py "%TEMP%\repair217.exe"
+      - name: The D3D12 debug layer (DirectX Agility SDK, signed, test only)
+        shell: pwsh
+        run: tools\warp214-agility.ps1
+      - name: The repair under the debug layer and GPU-based validation
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\r217\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\r217\D3D12\" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX /DREPAIR_DEBUG tests\motion\repair217.cpp OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp /Fe:"%RUNNER_TEMP%\r217\r217.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib || exit /b 1
+          "%RUNNER_TEMP%\r217\r217.exe" resize
   trail:
     if: contains(github.event.head_commit.message, '[iz-olc]') || contains(github.event.head_commit.message, '[halka]') || contains(github.event.head_commit.message, '[arayuz]') || contains(github.event.head_commit.message, '[gecis]')
     strategy:

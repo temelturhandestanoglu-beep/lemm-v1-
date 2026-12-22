@@ -8,6 +8,14 @@
 #undef main
 #include "../../OptiScaler/dlssnr/amd/GuideRepair.h"
 #include <stdexcept>
+#ifdef REPAIR_DEBUG // resize under the debug layer and GPU-based validation, from the D3D12 folder beside the test
+#include <d3d12sdklayers.h>
+extern "C"
+{
+    __declspec(dllexport) extern const UINT D3D12SDKVersion = 615;
+    __declspec(dllexport) extern const char* D3D12SDKPath = ".\\D3D12\\";
+}
+#endif
 
 namespace
 {
@@ -21,6 +29,12 @@ void Open(Gpu& g)
 {
     ComPtr<IDXGIFactory4> factory;
     ComPtr<IDXGIAdapter> warp;
+#ifdef REPAIR_DEBUG
+    ComPtr<ID3D12Debug1> debug;
+    Check(D3D12GetDebugInterface(IID_PPV_ARGS(&debug)), "debug layer");
+    debug->EnableDebugLayer();
+    debug->SetEnableGPUBasedValidation(TRUE);
+#endif
     Check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)), "factory");
     Check(factory->EnumWarpAdapter(IID_PPV_ARGS(&warp)), "warp");
     Check(D3D12CreateDevice(warp.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&g.device)), "device");
@@ -130,6 +144,21 @@ int Resize()
     Require(References(read[0].Get()) == 1, "the first copy is held too long");
     Require(frame(2, true) == read[2], "the same size keeps its copy");
     Require(References(read[1].Get()) == 1, "the second copy is held too long");
+#ifdef REPAIR_DEBUG
+    ComPtr<ID3D12InfoQueue> info;
+    Check(g.device.As(&info), "info queue");
+    for (UINT64 i = 0, n = info->GetNumStoredMessages(); i < n; ++i)
+    {
+        SIZE_T size = 0;
+        info->GetMessage(i, nullptr, &size);
+        std::vector<char> data(size);
+        auto* m = reinterpret_cast<D3D12_MESSAGE*>(data.data());
+        info->GetMessage(i, m, &size);
+        std::printf("D3D12 %d: %.*s\n", int(m->Severity), int(m->DescriptionByteLength), m->pDescription);
+        Require(m->Severity > D3D12_MESSAGE_SEVERITY_WARNING, "the debug layer objects");
+    }
+    std::puts("PASS the D3D12 debug layer and GPU-based validation have nothing to say");
+#endif
     std::puts("PASS sizes: copies live two frames longer, off reads the guide itself");
     return 0;
 }
