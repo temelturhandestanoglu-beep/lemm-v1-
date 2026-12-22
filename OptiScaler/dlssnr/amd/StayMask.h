@@ -251,8 +251,11 @@ class StayMask
     // A new size: the caller's previous frame has finished.
     void Release()
     {
-        for (auto* r : { &luma_[0], &luma_[1], &mark_[0], &mark_[1], &held_ })
-            r->Reset();
+        for (auto& r : luma_)
+            r.Reset();
+        for (auto& r : mark_)
+            r.Reset();
+        held_.Reset();
         width_ = height_ = 0;
         seen_ = false;
     }
