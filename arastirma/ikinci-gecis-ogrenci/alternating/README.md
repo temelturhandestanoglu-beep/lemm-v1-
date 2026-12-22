@@ -1,6 +1,8 @@
 # Dönüşümlü geçiş ve iki yönlü eksik katkı tahmini
 
-**Güncel çalışma** · [Girdi, piksel türü ve geçmiş deneyi](GIRDI.md) · [Tüm tablolar](GIRDI-TABLOLAR.md) · [Tekrar ve ölçü tanımları](GIRDI-YONTEM.md)
+**Güncel çalışma** · [Sade ve yüzey yaşı deneyi](SADE.md) · [1–12 yaş](SADE-YAS.md) · [18 dizi ve eşlenmiş iz](SADE-SINAV.md)
+
+**Önceki çalışma** · [Girdi, piksel türü ve geçmiş deneyi](GIRDI.md) · [Tüm tablolar](GIRDI-TABLOLAR.md) · [Tekrar ve ölçü tanımları](GIRDI-YONTEM.md)
 
 Aşağıdaki ilk çalışma tarihsel kayıt olarak korunuyor. Yeni deneyde 486 parametreli model kullanılmadı.
 
