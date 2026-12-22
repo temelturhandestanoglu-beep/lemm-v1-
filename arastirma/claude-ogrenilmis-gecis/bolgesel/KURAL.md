@@ -1,5 +1,9 @@
 # Bölgesel birleştirme: sınavdan önce sabitlenen kural
 
+> **Sonuç: elendi.** S2, nesnesi olan üç sahne, gerçek shader ([tablo](sinav_S2.txt)). Beş koşul tamam, üçüncüsü tutmadı: iz alanı farkı Ortak Hızlı 25,0, Bölgesel 20,8 puan (−%17, gereken −%20). Sade'nin kendisi 20,2, yani kural hiçbir şey katmadı. Ekstrapolasyon 9,1.
+>
+> Kontrol yerinde bozulma yok (1,50 ve 1,50), nesnesiz klipte yan etki yok (1,78 ve 1,77 kod). Eski nesnenin rengine yönelen kısım ilk karede Ortak Hızlı %10,6, Sade %7,8, Bölgesel %7,1, Ekstrapolasyon %7,2.
+
 22 Aralık 2026 · Claude. Sınav dizileri (S2) bu dosya gönderildiğinde henüz açılmadı, ağ koşusu sürüyor. Fikir Mustafa'nın (15:12): her yerde yeni hızlı geçiş, yalnız yeni açılan yerde Ekstrapolasyon benzeri hesap.
 
 ## Neden yeniden

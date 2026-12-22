@@ -1,0 +1,33 @@
+3 nesneli sahne, 11 sahne-uzaklik dilimi
+               |  YENI ACILAN (mutlak)  | HIC KAPANMAMIS (mutlak) |   FARK (iz)     | eski renge yonelen %  1.kare 2.kare 3-7 | nesnesiz klip oynama
+Ortak Hizli    | alan % 57.2 siddet  2.76 | alan % 32.2 siddet  1.46 | +25.0  +1.30 |                  10.6    7.7    6.2 | 1.822
+Sade           | alan % 52.8 siddet  2.54 | alan % 32.6 siddet  1.50 | +20.2  +1.05 |                   7.8    6.2    5.2 | 1.662
+Bolgesel       | alan % 53.5 siddet  2.54 | alan % 32.7 siddet  1.50 | +20.8  +1.03 |                   7.1    4.9    4.6 | 1.656
+Gercek 1       | alan % 28.3 siddet  1.37 | alan % 20.2 siddet  0.95 |  +8.1  +0.42 |                   5.0    2.8    2.6 | 1.289
+Gercek 2       | alan % 48.4 siddet  2.33 | alan % 32.7 siddet  1.50 | +15.7  +0.83 |                   9.5    5.8    6.1 | 0.000
+Ekstrapolasyon | alan % 39.4 siddet  2.11 | alan % 30.3 siddet  1.45 |  +9.1  +0.65 |                   7.2    4.6    4.5 | 1.215
+
+Gercek 2'ye tam kare rms: S2 | S2 nesnesiz
+Ortak Hizli     2.569  2.185
+Sade            2.130  1.770
+Bolgesel        2.238  1.778
+Gercek 1        7.092  7.506
+Gercek 2        0.000  0.000
+Ekstrapolasyon  3.310  3.497
+
+sahne sahne iz siddeti (acilan - hic kapanmamis) ve [acilan mutlak]
+                        S2alien           S2kar       S2satranc
+Ortak Hizli       0.52 [ 1.05]   1.41 [ 2.64]   2.19 [ 5.20]
+Sade              0.37 [ 0.82]   1.14 [ 2.36]   1.82 [ 5.07]
+Bolgesel          0.45 [ 0.91]   1.09 [ 2.32]   1.73 [ 4.99]
+Gercek 1          0.02 [ 0.25]   0.24 [ 0.91]   1.17 [ 3.46]
+Gercek 2          0.42 [ 0.96]   0.72 [ 1.88]   1.52 [ 4.76]
+Ekstrapolasyon    0.12 [ 0.51]   0.37 [ 1.33]   1.75 [ 5.26]
+
+yasa gore acilan yerde mutlak siddet (1..9) ve gecise gore 1-2. kare
+Ortak Hizli     5.58  5.23  4.33  3.65  3.46  3.08  3.11  2.58  2.38  | A  5.54 B  5.32
+Sade            4.90  4.95  4.07  3.30  3.27  2.83  2.88  2.42  2.29  | A  4.92 B  4.95
+Bolgesel        4.89  4.98  4.14  3.37  3.30  2.87  2.91  2.45  2.32  | A  4.86 B  5.01
+Gercek 1        3.60  3.57  2.89  2.14  2.23  1.87  2.03  1.65  1.53  | A  3.55 B  3.63
+Gercek 2        4.91  4.61  3.90  3.21  3.15  2.70  2.76  2.28  2.15  | A  4.68 B  4.83
+Ekstrapolasyon  4.64  4.35  3.69  2.98  2.96  2.61  2.68  2.18  2.14  | A  4.42 B  4.56

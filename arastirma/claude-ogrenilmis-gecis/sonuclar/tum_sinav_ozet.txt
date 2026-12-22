@@ -1,0 +1,24 @@
+11 sahne 43 dilim
+Ortak Hizli     {'ac': np.float64(3.135), 'hic': np.float64(1.947), 'iz': np.float64(1.188), 'alan': np.float64(20.914), 'rms': 2.572, 'bos': 2.103, 'oyn': 1.85}
+Sade            {'ac': np.float64(3.018), 'hic': np.float64(2.029), 'iz': np.float64(0.989), 'alan': np.float64(17.108), 'rms': 2.084, 'bos': 1.691, 'oyn': 1.676}
+Bolgesel        {'ac': np.float64(2.925), 'hic': np.float64(2.036), 'iz': np.float64(0.89), 'alan': np.float64(13.956), 'rms': 2.201, 'bos': 1.708, 'oyn': 1.683}
+Ekstrapolasyon  {'ac': np.float64(2.662), 'hic': np.float64(1.958), 'iz': np.float64(0.705), 'alan': np.float64(11.278), 'rms': 3.764, 'bos': 3.409, 'oyn': 1.194}
+Gercek 1        {'ac': np.float64(1.584), 'hic': np.float64(1.12), 'iz': np.float64(0.464), 'alan': np.float64(11.064), 'rms': 7.614, 'bos': 7.522, 'oyn': 1.284}
+Gercek 2        {'ac': np.float64(3.087), 'hic': np.float64(2.1), 'iz': np.float64(0.987), 'alan': np.float64(13.661), 'rms': 0.0, 'bos': 0.0, 'oyn': 0.0}
+Sade < Ortak Hizli : iz 9 / 11  acilan mutlak 9 / 11
+Bolgesel < Sade : iz 7 / 11  acilan mutlak 7 / 11
+Ekstrapolasyon < Sade : iz 9 / 11  acilan mutlak 7 / 11
+Ekstrapolasyon < Ortak Hizli : iz 10 / 11  acilan mutlak 7 / 11
+Sade < Gercek 2 : iz 4 / 11  acilan mutlak 4 / 11
+sahne sahne iz siddeti
+S0alien      Ortak   1.71 Sade  1.43 Bolges  0.58 Ekstra  0.67 Gercek  0.45 Gercek  1.14
+S0satranc    Ortak   2.91 Sade  2.81 Bolges  2.73 Ekstra  2.07 Gercek  1.36 Gercek  2.54
+S0waw_renk   Ortak   0.13 Sade  0.00 Bolges  0.02 Ekstra  0.09 Gercek  0.06 Gercek  0.11
+S0witcher3   Ortak  -0.08 Sade -0.06 Bolges  0.02 Ekstra -0.12 Gercek -0.10 Gercek -0.24
+S1alien      Ortak   0.62 Sade  0.15 Bolges -0.03 Ekstra -0.32 Gercek -0.09 Gercek  0.01
+S1kar        Ortak   0.24 Sade  0.46 Bolges  0.35 Ekstra  0.14 Gercek  0.17 Gercek  0.37
+S1satranc    Ortak   1.77 Sade  1.48 Bolges  1.10 Ekstra  1.32 Gercek  0.87 Gercek  2.94
+S1waw_renk   Ortak   1.65 Sade  1.29 Bolges  1.73 Ekstra  1.66 Gercek  0.96 Gercek  1.32
+S2alien      Ortak   0.52 Sade  0.37 Bolges  0.45 Ekstra  0.12 Gercek  0.02 Gercek  0.42
+S2kar        Ortak   1.41 Sade  1.14 Bolges  1.09 Ekstra  0.37 Gercek  0.24 Gercek  0.72
+S2satranc    Ortak   2.19 Sade  1.82 Bolges  1.73 Ekstra  1.75 Gercek  1.17 Gercek  1.52

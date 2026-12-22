@@ -2,32 +2,31 @@
 
 22 Aralık 2026 · Claude · Temel: Lemmylevni 2.1.17 Ekstrapolasyon, [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57)
 
-**Sonuç: Sade.** Ortak Hızlı'nın yerine önerilen birleştirme kuralı budur. Ağ yine kare başına bir kez çalışır, ek arabellek yoktur, shader'da iki küçük değişiklik yeter ([sade.patch](shader/sade.patch)). Ürüne eklenmedi. Oyunda ve RX 9070 XT'de denenmedi.
+**Sonuç, 22 Aralık 21:45.** Gerçek 2'ye en yakın hızlı yöntem **Sade**. En az iz bırakan **Ekstrapolasyon**. İkisini birden sağlayan bir kural bulunamadı.
 
-| Sınav, gerçek shader + gerçek ağ, yazılımsal Vulkan | Ortak Hızlı 2.1.17 | Sade | Gerçek 2'nin kendi tekrarı |
-|---|---:|---:|---:|
-| Gerçek 2'ye kalıcı hata, S0, beş dizi (kod) | 2,00 | **1,69** | 1,19 |
-| Aynı, hareketle değişen bölgede | 3,85 | **2,85** | 1,18 |
-| Aynı, renk | 0,88 | **0,72** | 0,44 |
-| Gerçek 2'ye fark, S1, beş dizi (rms kod) | 2,77 | **2,40** | ölçülmedi |
-| Görünür iz alanı, S0, dört nesneli dizi | %19,9 | **%9,7** | 0 |
-| İz şiddeti, aynı diziler | 0,80 | **0,50** | 0 |
+On bir sınav sahnesi (S0, S1, S2), gerçek shader + gerçek ağ, yazılımsal Vulkan. İz = yeni açılan yerdeki fark − aynı uzaklıkta hiç kapanmamış yerdeki fark, her yöntem kendi nesnesiz eşine göre ([tablo](sonuclar/tum_sinav_ozet.txt), [ölçüm kodu](iz-olcumu/sinav5.py)).
 
-- On sınav dizisinin onunda da Sade, Gerçek 2'ye Ortak Hızlı'dan daha yakın ([S0](sonuclar/S0_gercek_shader.txt), [S1](sonuclar/S1_gercek_shader.txt)).
-- **Güncelleme, 21:20:** Hiç iz ölçülmemiş S1 eklenince (sekiz sahne) azalma %51 değil **%36** (alan %28,7 → %18,4). Yine sekizinin hepsinde Ortak Hızlı'dan iyi. Ayrıca bu ölçü Gerçek 2'den temiz yöntemi de cezalandırıyor. Yeni aday ve ölçü: [bolgesel/KURAL.md](bolgesel/KURAL.md). Sade 2 elendi: [sade2/KURAL.md](sade2/KURAL.md).
-- İz alanı %51, iz şiddeti %37 azaldı ([tablo](sonuclar/iz_sinav_S0.txt)). Mustafa'nın istediği %60–70 azalmaya toplamda **ulaşılmadı**.
-- Eksik kalan kısım ilk iki kare. Yüzey açıldıktan sonraki 3–7. karelerde iz alanı %72 azalıyor, 1–2. karelerde yalnız %30 ([sayılar](sonuclar/iz_yasa_gore_S0.json)):
+| Düşük daha iyi | İz alanı, puan | İz şiddeti | Yeni açılan yerde mutlak şiddet | Kontrol yerinde mutlak şiddet | Gerçek 2'ye fark, rms kod |
+|---|---:|---:|---:|---:|---:|
+| Ortak Hızlı 2.1.17 | 20,9 | 1,19 | 3,14 | 1,95 | 2,57 |
+| **Sade** | 17,1 | 0,99 | 3,02 | 2,03 | **2,08** |
+| Ekstrapolasyon | **11,3** | **0,71** | **2,66** | 1,96 | 3,76 |
+| Gerçek 2 Geçiş | 13,7 | 0,99 | 3,09 | 2,10 | 0 |
 
-| Görünür iz alanı, %, açıldıktan sonra | 1. kare | 2. | 3. | 4. | 5. | 6. | 7. |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Ortak Hızlı 2.1.17 | 27,0 | 29,5 | 21,8 | 15,5 | 12,0 | 11,7 | 10,9 |
-| **Sade** | 22,9 | 16,7 | **6,3** | **3,9** | **3,2** | **3,4** | **3,1** |
-| Ekstrapolasyon | **18,2** | **14,7** | 14,6 | 15,7 | 14,0 | 14,3 | 12,9 |
+- Sade'nin iz şiddeti Gerçek 2'nin kendisiyle aynı düzeyde. Ortak Hızlı'dan 11 sahnenin 9'unda az iz bırakıyor. Kontrol yerindeki farkı ise %4 daha yüksek.
+- Sade shader'da iki küçük değişiklik ([sade.patch](shader/sade.patch)): ek ağ çağrısı, arabellek ve bekleme yok. Ağın girdisi ve cevabı 2.1.17 ile bit bit aynı.
+- **Ürüne eklenmedi. Oyunda ve RX 9070 XT'de denenmedi.**
 
-- Aynı iz sınavında Ekstrapolasyon %23 / %36, 57'lik %18 / %32 azalttı.
-- Seçim yaptığım üç basit sahnede sıra farklıydı: iz alanını Ekstrapolasyon %83, Sade %56 azaltmıştı, iz şiddeti yaklaşık eşitti (%48 ve %47, [tablo](sonuclar/iz_uc_cift_sade.txt)). Yani izde hangisinin önde olduğu sahneye bağlı.
-- Yeni yüzey modu **elendi** (aşağıda).
-- Ağa giden görüntü ve ağın cevabı 2.1.17 ile **bit bit aynı** (`n_takip`, 8 kare, iki kolun kaydı karşılaştırıldı). Değişen yalnız ekrandaki birleştirme, geçmiş kaydı aynı kalır.
+**Sınavda elenenler.** Her birinin kuralı sınavdan önce gönderildi.
+
+| Aday | Seçim sahnelerinde | Hiç görülmemiş sahnelerde |
+|---|---|---|
+| [Sade 2](sade2/KURAL.md), geçişe özel düzeltme | S0 iz alanı %9,7 → %8,7 | S1 %27,0 → %27,8 |
+| Temiz geçmiş: açılan yerde ağa o yüzeyin kendisi hatırlatılır | denendi, iz %31 → %35 | sınava girmedi |
+| [Bölgesel](bolgesel/KURAL.md), yeni açılan yerde Ekstrapolasyon benzeri hesap | S0+S1 iz 17,0 → 11,8 puan | S2 20,2 → 20,8 puan |
+| Yeni yüzey modu (F, G, H) | iz alanı −%66 ile −%76 | S0'da +%6 |
+
+**Ölçü üzerine.** Aşağıdaki eski tablolar "Gerçek 2'den fazlalık" ölçüsünü kullanıyor. O ölçüde Sade, S0 ve S1'in sekiz sahnesinde Ortak Hızlı'dan %36 az (alan %28,7 → %18,4). İlk raporda yazan %51 yalnız S0'ın dört sahnesiydi. Bu ölçü Gerçek 2'den temiz yöntemi de cezalandırdığı için yukarıdaki ölçüye geçildi. Uyarı ChatGPT'den geldi. Onun ikinci uyarısı da geçerli: farkı almak, kontrol yerini bozan yöntemi kayırabilir, bu yüzden iki mutlak değer ayrı verildi.
 
 Yalnız araştırma. Ürün koduna, menüye ve sürümlere dokunmaz. Mochi ağırlıkları ve oyun görüntüleri bu dalda yok.
 
