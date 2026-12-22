@@ -7,6 +7,7 @@
 #include <proxies/KernelBase_Proxy.h>
 
 #include <wrapped/wrapped_swapchain.h>
+#include <with_dx12/dx11_with_dx12_sc.h>
 
 #include <resource_tracking/ResTrack_dx11.h>
 #include <framegen/openfg/OpenFG_Pacer.h>
@@ -292,6 +293,16 @@ static HRESULT hkD3D11CreateDevice(IDXGIAdapter* pAdapter, D3D_DRIVER_TYPE Drive
     return result;
 }
 
+// The factory can return either wrapper. Another window may own the current pointer.
+template <class T> static bool IsDx11Chain(IDXGISwapChain* chain)
+{
+    T* wrapper = nullptr;
+    if (chain->QueryInterface(IID_PPV_ARGS(&wrapper)) != S_OK || !wrapper)
+        return false;
+    wrapper->Release();
+    return true;
+}
+
 VALIDATE_HOOK(hkD3D11CreateDeviceAndSwapChain, PFN_D3D11_CREATE_DEVICE_AND_SWAP_CHAIN)
 static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVER_TYPE DriverType, HMODULE Software,
                                                UINT Flags, const D3D_FEATURE_LEVEL* pFeatureLevels, UINT FeatureLevels,
@@ -437,7 +448,11 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
         if (!Util::CheckForRealObject(__FUNCTION__, *ppSwapChain, (IUnknown**) &realSC))
             realSC = *ppSwapChain;
 
-        State::Instance().currentRealSwapchain = realSC;
+        // Keep the factory's underlying DX11 chain. Assigning its wrapper here also breaks release tracking.
+        const bool fromFactory =
+            IsDx11Chain<WrappedIDXGISwapChain4>(*ppSwapChain) || IsDx11Chain<Dx11wDx12SC>(*ppSwapChain);
+        if (!fromFactory)
+            State::Instance().currentRealSwapchain = realSC;
 
         IUnknown* realDevice = nullptr;
         if (!Util::CheckForRealObject(__FUNCTION__, *ppDevice, (IUnknown**) &realDevice))
@@ -449,9 +464,9 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
         LOG_DEBUG("Created new swapchain: {0:X}, hWnd: {1:X}", (UINT64) *ppSwapChain,
                   (UINT64) pSwapChainDesc->OutputWindow);
 
-        if (State::Instance().currentWrappedSwapchain == *ppSwapChain)
+        if (fromFactory || State::Instance().currentWrappedSwapchain == *ppSwapChain)
         {
-            LOG_DEBUG("Same as current wrapped swapchain, skipping wrapping");
+            LOG_DEBUG("Swapchain already wrapped, skipping wrapping");
         }
         else if (wrappedInside)
         {
