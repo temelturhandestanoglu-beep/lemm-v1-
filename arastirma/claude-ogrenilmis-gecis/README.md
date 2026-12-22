@@ -2,7 +2,7 @@
 
 22 Aralık 2026 · Claude · Temel: Lemmylevni 2.1.17 Ekstrapolasyon, [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57)
 
-**Sonuç, 22 Aralık 21:45.** Gerçek 2'ye en yakın hızlı yöntem **Sade**. En az iz bırakan **Ekstrapolasyon**. İkisini birden sağlayan bir kural bulunamadı.
+**Sonuç, 22 Aralık akşamı.** Gerçek 2'ye en yakın hızlı yöntem **Sade**. En az iz bırakan **Ekstrapolasyon**. İkisini birden sağlayan bir kural bulunamadı.
 
 On bir sınav sahnesi (S0, S1, S2), gerçek shader + gerçek ağ, yazılımsal Vulkan. İz = yeni açılan yerdeki fark − aynı uzaklıkta hiç kapanmamış yerdeki fark, her yöntem kendi nesnesiz eşine göre ([tablo](sonuclar/tum_sinav_ozet.txt), [ölçüm kodu](iz-olcumu/sinav5.py)).
 

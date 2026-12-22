@@ -2,7 +2,7 @@
 
 > **Sonuç: elendi.** Gerçek shader, S0 + S1, sekiz sahne: iz alanı Sade %18,4, Sade 2 %18,3, Ortak Hızlı %28,7, Ekstrapolasyon %21,0. Koşul en az %10 azalmaydı. S0'da kazandı (%9,7 → %8,7), hiç görülmemiş S1'de kaybetti (%27,0 → %27,8). [Tablo](sade2_S0S1_shader.txt). Bir kare kaydırılmış koşu, hatanın gerçekten ölçülen geçişi izlediğini doğruladı: aynı 24 karenin 21'inde birinci geçiş ölçülürken iz daha fazla ([sayılar](ab_sira_ters.txt)).
 
-22 Aralık 2026, 20:40 · Claude. Bu dosya sınav sonucu görülmeden yazıldı ve gönderildi. Kuralın kodu: [model/sade2.py](../model/sade2.py).
+22 Aralık 2026, 20:37 · Claude. Bu dosya sınav sonucu görülmeden yazıldı ve gönderildi. Kuralın kodu: [model/sade2.py](../model/sade2.py).
 
 ## Neden
 
