@@ -11,10 +11,10 @@ Her karede ağ bir kez çalışır. `x` karenin kendisi, `N` ağ, `taşı` harek
 - Çift kare, birinci geçiş: `A = N(x) - x`
 - Tek kare, ikinci geçiş: `girdi = kırp(x + taşı(önceki A))`, `B = N(girdi) - girdi`
 - Ekran: `kırp(x + bu karede ölçülen katkı + taşı(önceki karede ölçülen katkı))`
-- Her geçişin kendi geçmişi var. İki kare öncesinden gelir, iki karelik hareketle taşınır.
+- Her geçişin kendi geçmişi var. Üründe bu geçmiş bir önceki kareden kurulur: önceki karenin görüntüsü + o geçişin önceki karedeki yerine taşınmış son katkısı. Katkının kendisi iki kare öncesinde ölçülmüş olabilir. (İlk sürümde burada "iki kare öncesinden gelir" yazıyordu, düzeltildi.)
 - Kare 0'da geçmiş yoktur. Kare 3 ve sonrası puanlanır.
 
-Buradaki `A` ve `B`, 2.1.17'nin gerçek Ortak Hızlı döngüsünden alındı. Ürün, tek karelerde taşınan A'yı değişen bölgelerde bir miktar kısıyor. Girdi o yerlerde yukarıdaki formülden ortalama 2 kod, sabit yerlerde 0,08 koddan az ayrılıyor. Ekrandaki toplama ise kuralsızdır: güven, doldurma ve dengeleyici yok.
+Buradaki `A` ve `B`, 2.1.17'nin gerçek Ortak Hızlı döngüsünden alındı. Ürün, güvenmediği yerde taşınan A yerine çevreden doldurulan değeri kullanıyor. Girdi o yerlerde yukarıdaki formülden ortalama 2 kod, sabit yerlerde 0,08 koddan az ayrılıyor. Ekrandaki toplama ise kuralsızdır: güven, doldurma ve dengeleyici yok.
 
 ## Ağ ve koşullar
 
@@ -22,7 +22,7 @@ Buradaki `A` ve `B`, 2.1.17'nin gerçek Ortak Hızlı döngüsünden alındı. �
 - Doğrulama: Tomb Raider 1080p karesinde saklanmış gerçek RX 9070 XT çıktısına 47,67 dB.
 - Standart stil, yoğunluk 1, otomatik maske **açık**, SDR 8 bit girdi, 640×384.
 - Gürültü tohumu her geçişin kendi çağrı sayacıdır ve sıfırlamada 0'dan başlar (`nr_runtime.cpp`, `fs->seed`). Gerçek 2'de kare `t` için tohum `t`. Sıralı döngüde kare 0'da iki geçiş de çalışır, sonra her geçiş iki karede bir çalıştığından tohum yaklaşık `t/2` olur.
-- Yani iki akış yalnız başta aynı gürültüyü paylaşır. Düz yüzeylerde o ilk desen geçmişte kaldığı için PSNR'ı yükseltebilir. Bağımsız tohumlu puanlama hazırlanıyor.
+- Yani iki akış yalnız başta aynı gürültüyü paylaşır. O ilk desen geçmişte kalırsa PSNR'ı yükseltebilir (koyu merdiven sahnesinde Gerçek 2 kendi tekrarına yalnız 39,3 dB yakın, Ortak Hızlı 43,6 dB). Bu yüzden asıl puan aşağıda iki bağımsız hakemle verildi.
 
 ## Diziler
 
@@ -92,9 +92,37 @@ Taşınan katkıya güvenilmeyen yerde (T küçük) çevredeki güvenilir değer
 | Ekstrapolasyon | 7,79 | 6,02 | 5,96 | 7,34 |
 | 57'lik | 6,85 | 5,73 | 5,67 | 7,02 |
 
-Tek kare yöntemleri her karede temiz birinci geçiş ölçüyor. Sıralı ölçümde her geçişin geçmişi yarı hızda ilerliyor. Fark altı kare sonra da kapanmıyor.
+Tek kare yöntemleri her karede temiz birinci geçiş ölçüyor. Nedeni önce geçmişin yarı hızda ilerlemesi sanmıştım. ChatGPT'nin [yaş deneyi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/b13c3e46/arastirma/ikinci-gecis-ogrenci/alternating/SADE.md) bunu tek başına yeterli bulmadı: aynı sıklıkta çalışan B'ye temiz A verilince 4-6. kare hatası %59 düşüyor. Asıl etken B'nin aldığı A'nın kalitesi.
+
+**Küçük öğrenen birleştirici elendi.** Yalnız değişen yerde çalışan 65 bin parametreli ağ, 15 dizilik eğitimden sonra S0 ve S1'de Sade'yi geçemedi (43,28'e karşı 43,35 dB). Eğitim kaybı düştü, sınav düzelmedi. Veri azken ezberliyor.
+
+## Deney: yeni yüzey modu
+
+[model/yeni_yuzey.py](model/yeni_yuzey.py). Oturmuş yüzeyde Sade ile birebir aynı. Yeni açılan yüzeyde ilk dört kare her karede birinci geçiş ölçülür, ikinci geçiş tahmin edilir, sonra sıralı ölçüme dönülür. Kare başına ağ çağrısı yine bir. Python sürümü gerçek shader'ın kaydedilmiş ağ cevaplarıyla oynatılarak denetlendi: ağ girdisi farkı 0,09 kodun, ekran farkı 0,32 kodun altında (ekran kaydı 8 bit).
+
+Üç tahmin biçimi var. `F`: çevreden doldurulan B + A'nın değişiminin payı. `H`: ChatGPT'nin 57 parametreli kazancı. `G`: F, H'nin çevresinde sınırlanmış.
+
+İz, üç nesneli/nesnesiz sahne, 320×320, 20 kare, gerçek shader ve gerçek ağ. 2.1.17 Ortak Hızlı'ya göre azalma ([tam tablo](sonuclar/iz_uc_cift.txt)):
+
+| Yöntem | Görünür iz alanı | İz şiddeti |
+|---|---:|---:|
+| Sade (OpenNR dolgulu sürüm) | %58 | %44 |
+| Yeni yüzey, H | %66 | %54 |
+| Yeni yüzey, G | %73 | %57 |
+| **Yeni yüzey, F** | **%76** | **%61** |
+| Ekstrapolasyon | %83 | %48 |
+| 57'lik | %86 | %53 |
+
+**Karşı kanıt.** On eğitim dizisinde Gerçek 2'ye yakınlık artmadı ([tablo](sonuclar/egitim_secimi.txt)). Tam kare rms Sade 1,87, F 1,87, G 1,85, H 1,84. Yeni yüzeyde dizilerin yarısında iyileşme, yarısında kötüleşme var. Bu yüzden mod henüz önerilmiyor. S0'ın nesnesiz eşleriyle son iz sınavı sürüyor.
+
+İlk denemede ince çizgiler nesnenin içini de yeni yüzey saydırdı ve Witcher 3 dizisini bozdu (1,69 → 1,85). Örneklerin üçte ikisi oturmuşsa mod kapanır kuralı (`HE`) bunu giderdi.
+
+**Titreme.** Alt piksel kayması, kaydırma ve gren sahnelerinde dengeleyicinin kalkması oynamayı artırmadı ([tablo](sonuclar/titreme.txt)).
 
 ## Klasörler
+
+- `shader/sade.patch` Sade'nin 2.1.17 üzerindeki farkı, iki küçük değişiklik
+- `shader/il_deney.comp` yeni yüzey modunu içeren deney shader'ı (`HY`, `HB`, `HE`, `HR` anahtarları, varsayılan kapalı). MIT, Mochizuki ve RenoDX dosyasından türetildi
 
 - `model/` yöntemin kodu
 

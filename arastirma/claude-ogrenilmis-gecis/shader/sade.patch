@@ -1,0 +1,23 @@
+--- a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
++++ b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+@@ -232,7 +232,7 @@
+ layout(set=0,binding=46) uniform texture2D StablePrev;
+ layout(set=0,binding=47,rgba16f) uniform image2D StableCur;
+ #ifndef STABLE_APPLY
+-#define STABLE_APPLY 1
++#define STABLE_APPLY 0
+ #endif
+ const float kMature0=30,kMature1=45,kKeep=.75,kCap=.02;
+ #ifndef LEAD_GAIN
+@@ -756,8 +756,10 @@
+             if(i==(pc.slot+1u)%pc.n)display_age=value.a<-.5?clamp(-value.a-1,0,kMature1):kMature1;
+             // kept: the next frames start clean
+             if (i != pc.slot && trust < 1.0) { v = mix(fresh, v, trust); st(i, ip, v); }
++            // Missing pass where reprojection failed: keep the neighbours' fill (its tone) and add what this frame's own
++            // measurement says about this pixel beyond the same fill of its own slot (the fine detail).
+             if (i != pc.slot && repair > 0.0)
+-                v = mix(v, predict_other(fresh), repair);
++                v += repair * .6 * (fresh - ld(pc.slot, ip));
+             o = post(i, o, o + v);
+             if (i == 0u) first = o;
+         }

@@ -18,16 +18,17 @@ import numpy as np,cv2
 LW=np.array([.2126,.7152,.0722],np.float32); PAY=.6
 def _s(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def tasi(im,mx,my,kenar): return cv2.remap(im,mx,my,cv2.INTER_LINEAR,borderMode=kenar,borderValue=0)
-def hazirla(x,x_on,mv,mv_on,yuvalar):
+def hazirla(x,x_on,mv,mv_on,yuvalar,ayri=False):
     """x, x_on: bu ve önceki kare. mv: geriye hareket (önceki yer = piksel + mv). mv_on: önceki karenin hareketi veya None.
-    yuvalar: önceki karede saklanan katkılar. Döner: taşınmış ve doldurulmuş katkılar, T."""
+    yuvalar: önceki karede saklanan katkılar. Döner: taşınmış ve doldurulmuş katkılar, T.
+    ayri=True: ayrıca yalnız hareket vektörü güveni, parlaklık uyumsuzluğu ve ekran içinde mi (yeni_yuzey.py için)."""
     x,x_on,mv=[np.asarray(a,np.float32) for a in(x,x_on,mv)]; h,w=x.shape[:2]; yy,xx=np.mgrid[:h,:w].astype(np.float32); mx,my=xx+mv[...,0],yy+mv[...,1]
     icte=(mx>=-.5)&(mx<=w-.5)&(my>=-.5)&(my<=h-.5); K=cv2.BORDER_REPLICATE; b,p=x/255,x_on/255; pq=tasi(p,mx,my,K)
     lb,lp=cv2.blur(b@LW,(3,3)),cv2.blur(p@LW,(3,3)); em,es=np.abs(lb-tasi(lp,mx,my,K)),np.abs(lb-lp); dur=_s(0.,.03,em-es)[...,None]          # HUD: hareketle değil yerinde kalan
     k=np.ones((3,3),'u1'); kenar=(cv2.dilate(b,k)-cv2.erode(b,k))@LW; renk=np.abs(b-(pq+(p-pq)*dur)).max(-1); T=1-np.maximum(_s(.025,.10,np.minimum(es,em)),_s(.04,.15,renk-.18*kenar))
     hiz=np.hypot(mv[...,0],mv[...,1]); q=cv2.remap(mv,mx,my,cv2.INTER_NEAREST,borderMode=K); fark=np.hypot(q[...,0]-mv[...,0],q[...,1]-mv[...,1])
     if mv_on is not None: q=cv2.remap(np.asarray(mv_on,np.float32),mx,my,cv2.INTER_NEAREST,borderMode=K); fark=np.minimum(fark,np.hypot(q[...,0]-mv[...,0],q[...,1]-mv[...,1]))
-    d=dur[...,0]; T=np.minimum(T,1-(1-d)*_s(.5+.05*hiz,2+.15*hiz,fark)); T=(T*np.where(icte,1.,d>0)).astype(np.float32); n=0
+    d=dur[...,0]; Tv=1-(1-d)*_s(.5+.05*hiz,2+.15*hiz,fark); T=np.minimum(T,Tv); T=(T*np.where(icte,1.,d>0)).astype(np.float32); n=0
     while n<6 and (h>>(n+1))>=3 and (w>>(n+1))>=3 and (h>>n)%2==0 and (w>>n)%2==0: n+=1
     ku=lambda a:cv2.resize(a,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA); bu=lambda a:cv2.resize(a,(w,h),interpolation=cv2.INTER_LINEAR); W=[T]
     for _ in range(n): W.append(ku(W[-1]))
@@ -38,7 +39,7 @@ def hazirla(x,x_on,mv,mv_on,yuvalar):
         e=bu(P[n])/np.maximum(U[n],1e-4)
         for s in range(n-1,0,-1): e=bu(P[s])+(1-U[s])*e
         cik.append((e+(m-e)*T[...,None]).astype(np.float32))
-    return cik,T
+    return (cik,T,Tv.astype(np.float32),np.minimum(em,es),icte|(d>0)) if ayri else (cik,T)
 class Sade:
     """Kare kare kullanım. ag(girdi, gecis) -> ağ çıktısı (0-255), gecis 1 veya 2. Her geçişin zamansal geçmişini ag kendisi tutar.
 
