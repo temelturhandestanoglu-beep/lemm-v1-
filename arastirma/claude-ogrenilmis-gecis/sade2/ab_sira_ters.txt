@@ -1,0 +1,12 @@
+yas 1-2: ayni kareler, yalniz olculen gecis farkli
+  witcher3  kod^2 A   9.10 B   5.77 | alan A % 8.26 B % 4.38 | A daha kotu olan kare 6/6
+  satranc   kod^2 A  54.91 B  50.82 | alan A %44.19 B %46.60 | A daha kotu olan kare 4/6
+  alien     kod^2 A  20.34 B  10.02 | alan A %32.66 B %21.25 | A daha kotu olan kare 5/6
+  waw_renk  kod^2 A   6.41 B   5.83 | alan A % 5.54 B % 4.56 | A daha kotu olan kare 6/6
+  esit agirlik kod^2 A 22.69 B 18.11 | alan A %22.66 B %19.20
+yas 3-7: ayni kareler, yalniz olculen gecis farkli
+  witcher3  kod^2 A   2.03 B   1.58 | alan A % 1.21 B % 0.46 | A daha kotu olan kare 5/6
+  satranc   kod^2 A  28.62 B  33.50 | alan A %12.59 B %13.41 | A daha kotu olan kare 2/6
+  alien     kod^2 A   2.73 B   2.38 | alan A % 1.55 B % 0.31 | A daha kotu olan kare 3/6
+  waw_renk  kod^2 A   4.78 B   4.43 | alan A % 2.98 B % 2.34 | A daha kotu olan kare 5/6
+  esit agirlik kod^2 A 9.54 B 10.48 | alan A %4.58 B %4.13

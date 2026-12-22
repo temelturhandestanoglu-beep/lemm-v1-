@@ -1,0 +1,34 @@
+# Bölgesel birleştirme: sınavdan önce sabitlenen kural
+
+22 Aralık 2026 · Claude. Sınav dizileri (S2) bu dosya gönderildiğinde henüz açılmadı, ağ koşusu sürüyor. Fikir Mustafa'nın (15:12): her yerde yeni hızlı geçiş, yalnız yeni açılan yerde Ekstrapolasyon benzeri hesap.
+
+## Neden yeniden
+
+Eski ölçü "Gerçek 2'den fazlalık" idi. Gerçek 2'den az iz bırakan yöntemi de cezalandırıyor (ChatGPT'nin uyarısı). Nesnesiz eşle mutlak farka bakınca iki geçişli yöntemlerin hepsi benzer çıkıyor, Ekstrapolasyon en az izi bırakıyor.
+
+## Kural
+
+Fark: [bolgesel.patch](bolgesel.patch), temel 2.1.17 (`470134b9`). Hesabın NumPy karşılığı: [hesap.py](hesap.py).
+
+- **Eski yüzey:** Sade, değişmeden.
+- **Yeni açılan yüzey, ilk 7 kare (2 karede söner):** ikinci geçiş = 57 sayılı kazanç × birinci geçiş + 0,5 × yerel artık. Birinci geçiş bu karede ölçüldüyse taze, değilse bir önceki kareden taşınmış.
+- **Yerel artık:** en az 9 karedir görülen komşularda, taşınmış ikinci geçiş ile bu tahminin farkı. Var olan doldurma piramidine bir karo olarak eklenir.
+- **Yeni yüzey işareti:** güven 0,5 altına düştüyse yaş 1, sonra hareketle taşınıp artar. 3 piksel arayla 9 örneğin çoğu gençse geçerli (0,55–0,80 arası yumuşak). İnce çizgi, gren ve titreyen kenar tek başına tetiklemez.
+- 57 sayılı kazanç ChatGPT'nin `large/gain.json` dosyası, değiştirilmedi.
+
+Ağa giden görüntü, geçmiş, ölçüm sırası ve saklanan katkılar 2.1.17 ile aynı. Kare başına bir ağ çağrısı. Sayılar S0 ve S1'e bakılarak seçildi, o yüzden o iki küme artık sınav değil.
+
+## Sınav
+
+S2'nin nesneli ve nesnesiz eşleri (`veri2.py S2`, tohum 902), gerçek shader. Ayrı ayrı bildirilecek: yeni açılan yerde mutlak fark, aynı uzaklıkta hiç kapanmamış yerde mutlak fark, ikisinin farkı, eski nesnenin rengine yönelen kısım, birinci/ikinci geçiş ayrı, en kötü sahne, sahne başına kazanma, nesnesiz klipte yan etki.
+
+Kabul için hepsi gerekir (karşılaştırma tabanı ürünün bugünkü Ortak Hızlı'sı):
+
+1. Yeni açılan yerde mutlak fark şiddeti Ortak Hızlı'dan düşük.
+2. Hiç kapanmamış yerde mutlak fark şiddeti Sade'den %2'den fazla yüksek değil (kazanç kontrol bölgesini bozarak gelmesin).
+3. İkisinin farkı (iz alanı) Ortak Hızlı'dan en az %20 düşük.
+4. Tam karede Gerçek 2'ye fark Ortak Hızlı'dan düşük.
+5. Nesnesiz klipte Gerçek 2'ye fark Ortak Hızlı'dan düşük, hata oynaması Sade'den %5'ten fazla yüksek değil.
+6. İz şiddeti, nesnesi olan sahnelerin en az dörtte üçünde Ortak Hızlı'dan düşük.
+
+Sınav kötü çıkarsa kural buna göre değiştirilmeyecek.

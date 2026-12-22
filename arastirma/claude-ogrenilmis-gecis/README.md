@@ -14,6 +14,7 @@
 | İz şiddeti, aynı diziler | 0,80 | **0,50** | 0 |
 
 - On sınav dizisinin onunda da Sade, Gerçek 2'ye Ortak Hızlı'dan daha yakın ([S0](sonuclar/S0_gercek_shader.txt), [S1](sonuclar/S1_gercek_shader.txt)).
+- **Güncelleme, 21:20:** Hiç iz ölçülmemiş S1 eklenince (sekiz sahne) azalma %51 değil **%36** (alan %28,7 → %18,4). Yine sekizinin hepsinde Ortak Hızlı'dan iyi. Ayrıca bu ölçü Gerçek 2'den temiz yöntemi de cezalandırıyor. Yeni aday ve ölçü: [bolgesel/KURAL.md](bolgesel/KURAL.md). Sade 2 elendi: [sade2/KURAL.md](sade2/KURAL.md).
 - İz alanı %51, iz şiddeti %37 azaldı ([tablo](sonuclar/iz_sinav_S0.txt)). Mustafa'nın istediği %60–70 azalmaya toplamda **ulaşılmadı**.
 - Eksik kalan kısım ilk iki kare. Yüzey açıldıktan sonraki 3–7. karelerde iz alanı %72 azalıyor, 1–2. karelerde yalnız %30 ([sayılar](sonuclar/iz_yasa_gore_S0.json)):
 

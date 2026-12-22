@@ -1,0 +1,158 @@
+--- a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
++++ b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+@@ -232,7 +232,7 @@
+ layout(set=0,binding=46) uniform texture2D StablePrev;
+ layout(set=0,binding=47,rgba16f) uniform image2D StableCur;
+ #ifndef STABLE_APPLY
+-#define STABLE_APPLY 1
++#define STABLE_APPLY 0
+ #endif
+ const float kMature0=30,kMature1=45,kKeep=.75,kCap=.02;
+ #ifndef LEAD_GAIN
+@@ -243,6 +243,31 @@
+ #endif
+ float lead_age(float age){return smoothstep(3.5,5.5,age)*(1-smoothstep(12,24,age));}
+ float g_prev_alpha=0;
++// Newly uncovered surface: frames since the moved increments last failed here (1 = now .. kSeen = long seen), carried in
++// the next slot's alpha as -(frames + 1).
++#ifndef REGION_N
++#define REGION_N 7.0
++#endif
++#ifndef REGION_LOCAL
++#define REGION_LOCAL .5
++#endif
++const float kSeen=12.0,kFade=2.0;
++float seen_of(float a){return a<-1.5?clamp(floor(-a-.5),1.0,kSeen):kSeen;}
++// Pass 2's increment over pass 1's, one factor for the three channels, from the picture and pass 1's increment (57 fitted numbers).
++float pass2_gain(vec3 x,vec3 d){
++    const vec3 f=clamp(x+d,0.,1.);d=f-x;
++    const float hf=max(f.r,max(f.g,f.b)),lf=min(f.r,min(f.g,f.b)),hd=max(d.r,max(d.g,d.b)),ld_=min(d.r,min(d.g,d.b));
++    const vec4 q=vec4(dot(f,vec3(1./3.))-.5,hf-lf,dot(d,vec3(16./3.)),max(hd,-ld_)*16.);const float y=(hd-ld_)*16.;
++    float g=0.78854448;
++    g+=0.52059901*max(0.,dot(q,vec4(-0.73696208,0.39066991,0.81677234,-0.083826013))+(-0.24885917)*y+(0.10084568));
++    g+=-0.30536678*max(0.,dot(q,vec4(-0.54816467,-0.60837674,0.55357337,-0.12065358))+(0.40389094)*y+(-0.18450665));
++    g+=-0.39080027*max(0.,dot(q,vec4(0.56989801,-0.10917648,1.0389493,-0.011154033))+(0.21414582)*y+(-0.050834037));
++    g+=-0.35728094*max(0.,dot(q,vec4(-0.89851648,0.13997321,-0.5354901,-0.24134827))+(-0.038444918)*y+(0.20298138));
++    g+=-0.13863498*max(0.,dot(q,vec4(-0.47182024,-0.69973594,0.28559598,0.26291159))+(0.35686469)*y+(-0.078354254));
++    g+=-0.12728*max(0.,dot(q,vec4(-0.83460784,0.37980422,0.15848668,-0.25497359))+(-0.20771645)*y+(0.29440239));
++    g+=0.18107779*max(0.,dot(q,vec4(-0.56374562,-0.064540327,-0.024432439,0.45772931))+(0.15746908)*y+(-0.50885069));
++    return clamp(g,.45,1.1);
++}
+ vec4 ld4(uint i,ivec2 p) {
+     switch(i) {
+         case 0u:return imageLoad(D0,p);case 1u:return imageLoad(D1,p);
+@@ -441,8 +466,19 @@
+     const bool depth = (pc.flags & 1073741824u) != 0u;
+     const uint dw = (pc.size.x + 1u) / 2u;
+     const float w = live ? imageLoad(Trust, ip).r : 0.0;
+-    for (uint i = 0u; i < pc.n; ++i) {
+-        s_pp[li] = live ? vec4(ld(i, ip) * w, w) : vec4(0.0);
++    const uint tiles = pc.n == 2u ? 3u : pc.n;
++    for (uint i = 0u; i < tiles; ++i) {
++        if (i < pc.n) s_pp[li] = live ? vec4(ld(i, ip) * w, w) : vec4(0.0);
++        else {
++            // the extra tile: what pass 2 added beyond its estimate from pass 1, from surfaces seen for a while only
++            vec4 rest = vec4(0.0);
++            if (live) {
++                const vec3 x = (pc.flags & 268435456u) != 0u ? imageLoad(Proxy, ip).rgb : imageLoad(Base, ip).rgb, a = ld(0u, ip);
++                const float wr = clamp((seen_of(ld4((pc.slot + 1u) % pc.n, ip).a) - REGION_N - kFade) * .5, 0.0, 1.0) * clamp(2.0 * w - 1.0, 0.0, 1.0);
++                rest = vec4((ld(1u, ip) - pass2_gain(x, a) * a) * wr, wr);
++            }
++            s_pp[li] = rest;
++        }
+         if (i == 0u && depth) s_dp[li] = live ? vec2(imageLoad(DepthCur, ip).r * w, w) : vec2(0.0);
+         barrier();
+         if (lead) {
+@@ -711,11 +747,16 @@
+             if((pc.flags&512u)!=0u && raw_depth<.5)age=0;
+         }
+         if((pc.flags&2u)!=0u && !raw_inside)age=0;
++        float seen=kSeen;
++        if(pc.n==2u && (pc.flags&3u)==3u && raw_inside) {
++            const ivec2 from=stay>.5?ip:clamp(ivec2(floor(q)),ivec2(0),ivec2(pc.size)-1);
++            seen=trust<.5?1.0:min(seen_of(src(pc.slot,from).a)+1.0,kSeen);
++        }
+         for (uint i = 0u; i < pc.n; ++i) {
+             // moved: bilinear at the previous position; off the picture: no increment (the pass starts over there)
+             vec3 v=i==pc.slot?cached:!inside?vec3(0):(pc.flags&1u)!=0u?bil(i,q):src(i,ip).rgb;
+             if(stay>0 && i!=pc.slot)v=mix(v,src(i,ip).rgb,stay);
+-            st_meta(i,ip,v,i==pc.slot?stay:i==(pc.slot+1u)%pc.n?-(age+1):0);
++            st_meta(i,ip,v,i==pc.slot?stay:i==(pc.slot+1u)%pc.n?-((pc.n==2u?seen:age)+1):0);
+             if (i < pc.slot) z = post(i, z, z + trust * v);
+         }
+         if (keep) imageStore(Base, ip, vec4(clamp(z, 0.0, 1.0), b.a));
+@@ -748,6 +789,22 @@
+             repair = max(1.0 - support, disagreement * .65);
+         }
+         float history_lead=0; // fresh store deferred; same RGB, lead metadata only
++        // On a newly uncovered surface pass 2 carries what the network remembers of whatever stood in front longest. For
++        // REGION_N frames it is taken from pass 1 there (a fitted factor), plus half of what its long-seen neighbours show
++        // beyond that. A place counts only with most of its surroundings: thin lines, grain and shimmer do not.
++        float region = 0.0;
++        if (pc.n == 2u && (pc.flags & 65536u) != 0u) {
++            const uint next = (pc.slot + 1u) % pc.n;
++            const float seen = seen_of(ld4(next, ip).a);
++            region = clamp((REGION_N + kFade - seen) / kFade, 0.0, 1.0) * (pc.slot == 1u ? clamp(seen - 1.0, 0.0, 1.0) : 1.0);
++            if (region > 0.0) {
++                float n = 0.0;
++                for (int y = -1; y <= 1; ++y)
++                    for (int x = -1; x <= 1; ++x)
++                        n += seen_of(ld4(next, clamp(ip + 3 * ivec2(x, y), ivec2(0), ivec2(pc.size) - 1)).a) < REGION_N + kFade ? 1.0 : 0.0;
++                region *= clamp((n / 9.0 - .55) / .25, 0.0, 1.0);
++            }
++        }
+         vec3 first = b.rgb;
+         vec3 o = b.rgb;float display_age=kMature1;
+         for (uint i = 0u; i < pc.n; ++i) {
+@@ -756,8 +813,18 @@
+             if(i==(pc.slot+1u)%pc.n)display_age=value.a<-.5?clamp(-value.a-1,0,kMature1):kMature1;
+             // kept: the next frames start clean
+             if (i != pc.slot && trust < 1.0) { v = mix(fresh, v, trust); st(i, ip, v); }
++            // Missing pass where reprojection failed: keep the neighbours' fill (its tone) and add what this frame's own
++            // measurement says about this pixel beyond the same fill of its own slot (the fine detail).
+             if (i != pc.slot && repair > 0.0)
+-                v = mix(v, predict_other(fresh), repair);
++                v += repair * .6 * (fresh - ld(pc.slot, ip));
++            if (region > 0.0) {
++                const vec3 a = pc.slot == 0u ? fresh : ld(0u, ip);
++                if (i == 0u) v = mix(v, a, region);
++                else {
++                    vec4 none[6];
++                    v = mix(v, pass2_gain(b.rgb, a) * a + REGION_LOCAL * pull(2u, vec2(px) + 0.5, false, none), region);
++                }
++            }
+             o = post(i, o, o + v);
+             if (i == 0u) first = o;
+         }
+--- a/third_party/mochizuki/windows/src/core/nr_renodx.cpp
++++ b/third_party/mochizuki/windows/src/core/nr_renodx.cpp
+@@ -704,10 +704,11 @@
+                 if (i < slots && !a[i].handle) a[i] = make_image(nw, nh, VK_FORMAT_R16G16B16A16_SFLOAT, rw, budget);
+                 else if (i >= slots && a[i].handle) retire(a[i]);
+             }
+-            if (slots > il_pyr_slots) {
++            const uint32_t tiles = slots == 2u ? 3u : slots;   // (Interleaved 2: one more, what pass 2 adds beyond its estimate from pass 1)
++            if (tiles > il_pyr_slots) {
+                 uint32_t pw = nw, ph = nh;
+-                for (Image& i : il_pyr) { retire(i); pw = (pw + 1) / 2; ph = (ph + 1) / 2; i = make_image(pw * slots, ph, VK_FORMAT_R16G16B16A16_SFLOAT, rw, budget); }
+-                il_pyr_slots = slots;
++                for (Image& i : il_pyr) { retire(i); pw = (pw + 1) / 2; ph = (ph + 1) / 2; i = make_image(pw * tiles, ph, VK_FORMAT_R16G16B16A16_SFLOAT, rw, budget); }
++                il_pyr_slots = tiles;
+             }
+             il_slots = slots; il_valid = false;
+         }
+@@ -2673,12 +2674,12 @@
+                     for (uint32_t l = 0; l < 6; ++l) {
+                         const uint32_t dw = (sw + 1) / 2, dh = (sh + 1) / 2;
+                         if (l == 0) { sw = dw; sh = dh; continue; }   // (step 0 made the first level)
+-                        struct { uint32_t ssize[2], dsize[2], mode, n, flags; } pp{{sw, sh}, {dw, dh}, l ? 1u : 0u, il_n, dfill ? 1u : 0u};
++                        struct { uint32_t ssize[2], dsize[2], mode, n, flags; } pp{{sw, sh}, {dw, dh}, l ? 1u : 0u, il_n + (il_n == 2u ? 1u : 0u), dfill ? 1u : 0u};
+                         std::map<uint32_t, VkImageView> v{{0, m.il_trust.view}, {9, m.il_pyr[l ? l - 1 : 1].view}, {10, m.il_pyr[l].view},
+                                                           {11, m.il_depth[m.il_dcur].view}, {12, m.il_dpyr[l ? l - 1 : 1].view}, {13, m.il_dpyr[l].view}};
+                         for (uint32_t i = 0; i < Impl::kIlSlots; ++i) v[1 + i] = m.il_inc[m.il_cur][i < il_n ? i : 0].view;
+                         // This pyramid references only stage-owned images. Borrowed motion and depth are not in v.
+-                        m.dispatch(cmd, Impl::kIlPp, m.S(Impl::kIlPp, v), &pp, sizeof pp, (dw * il_n + 15) / 16, (dh + 15) / 16);
++                        m.dispatch(cmd, Impl::kIlPp, m.S(Impl::kIlPp, v), &pp, sizeof pp, (dw * pp.n + 15) / 16, (dh + 15) / 16);
+                         sw = dw; sh = dh;
+                     }
+                     il(4u, slot, true);
