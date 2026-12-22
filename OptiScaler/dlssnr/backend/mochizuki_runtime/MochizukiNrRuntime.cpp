@@ -2685,7 +2685,8 @@ struct Session
     std::atomic<bool> infoBuilding { false };
     std::atomic<uint32_t> infoModelWidth { 0 }, infoModelHeight { 0 }, infoFrameWidth { 0 }, infoFrameHeight { 0 },
         infoMaxPasses { 0 }, infoPasses { 1 }, motionRefused { 0 }, dispatches { 0 }, infoReno { 0 },
-        infoExperimental { 0 }, infoOptimized { 0 }, infoPassPath { 0 }, infoDepthPath { 0 }, infoFrameCalls { 0 };
+        infoExperimental { 0 }, infoOptimized { 0 }, infoPassPath { 0 }, infoDepthPath { 0 }, infoFrameCalls { 0 },
+        infoSade { 0 };
     std::atomic<float> infoBuildSeconds { 0 };
     std::atomic<float> infoPrepEv { NAN };
     std::atomic<float> infoWhite { 1.f };
@@ -5128,17 +5129,18 @@ struct Session
                 lock.unlock();
             if (made && made->reno && key.maxPasses == 1 && !abandon)
             {
-                bool fast = false, styled = false;
+                bool fast = false, styled = false, sade = false;
                 {
                     std::lock_guard snapshot(controlsMutex);
                     const auto& rs = controls.reno;
                     fast = rs.passes_mode == 1;
+                    sade = fast && rs.fast_sade;
                     styled = controls.styleGrade && controls.styleGradeAccel &&
                              (rs.style || (!rs.pass_follow[0] && rs.pass_style[0]));
                 }
                 // Leave a cold regular startup alone. A live 2 -> 1 replacement often precedes
                 // choosing the fast route. Prepare it while the previous network can still serve.
-                made->pairReady = made->reno->prepare_fast(abandon, styled, fast || replacing);
+                made->pairReady = made->reno->prepare_fast(abandon, styled, fast || replacing, sade);
                 preparePair = made->pairReady && fast;
             }
         }
@@ -5943,6 +5945,8 @@ struct Session
                                                                                                        : "unused");
         }
         infoFrameCalls.store(calls, std::memory_order_relaxed);
+        // Menu only: everything else treats the Sade test as the temporal pair it is.
+        infoSade.store(path == 2 && runtime->reno->sade_active(), std::memory_order_relaxed);
         infoPassPath.store(path, std::memory_order_relaxed);
         return consumed;
     }
@@ -7226,7 +7230,8 @@ int32_t GetLastError(char* buf, uint32_t chars)
 // MochizukiNrControls.h. Every Controls field is 4 bytes and 4-aligned and the struct ends at its last field, so the
 // whole fields a caller's struct holds are its first struct_size & ~3 bytes.
 static_assert(alignof(MochizukiNrControls) == 4 && offsetof(MochizukiNrControls, reno_frame_reuse_frames) == 612 &&
-              offsetof(MochizukiNrControls, reno_fast_strength) == 616 && sizeof(MochizukiNrControls) == 620 &&
+              offsetof(MochizukiNrControls, reno_fast_strength) == 616 &&
+              offsetof(MochizukiNrControls, reno_fast_sade) == 620 && sizeof(MochizukiNrControls) == 624 &&
               offsetof(MochizukiNrControls, pass) == 72 && offsetof(MochizukiNrControls, preprocess) == 136 &&
               offsetof(MochizukiNrControls, enlarge_mode) == 164 && offsetof(MochizukiNrControls, renodx) == 176 &&
               sizeof(MochizukiNrPassControls) == 32);
@@ -7318,6 +7323,8 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         info.failed = s->failed;
         info.network_dispatches = s->dispatches;
         info.pass_path = s->infoPassPath;
+        if (info.pass_path == 2 && s->infoSade)
+            info.pass_path = 5;
         info.depth_path = s->infoDepthPath;
         info.frame_calls = s->infoFrameCalls;
         info.preprocess_ev = s->infoPrepEv;

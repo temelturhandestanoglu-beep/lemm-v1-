@@ -1,0 +1,316 @@
+// 2.1.17 Sade test: the in-game choices Shared Fast 2 Pass, Sade (test) and Extrapolation on the real RenoDX stage.
+// fast217.cpp's fixture (scenes, uploads, deterministic surrogate) is reused, its main renamed by sade217.sh. No
+// trained weights, no physical GPU and no game are involved.
+#include "fast217_fixture.inc"
+#include <chrono>
+#include <filesystem>
+
+namespace
+{
+enum Rule { Shared, Plain, Extrapolated };
+struct Choice
+{
+    Rule rule = Shared;
+    float strength = 2.f;
+    bool operator==(const Choice&) const = default;
+};
+struct Setup
+{
+    const char* name;
+    bool guides = false;  // the product's depth guide, bound above 2.00 only
+    bool dropouts = false; // frames without motion vectors
+    unsigned style = 0;
+};
+struct Played
+{
+    Clip rgb;
+    std::vector<std::vector<Image>> inputs; // what each network call was shown, bit for bit
+    std::vector<std::vector<bool>> restarts; // the reset flag each call got
+    std::vector<bool> plain;
+};
+
+// Host copies of the network's own input, taken before each call.
+struct Tap
+{
+    Gpu& gpu;
+    VkBuffer buffer[2] {};
+    VkDeviceMemory memory[2] {};
+    void* mapped[2] {};
+    static constexpr size_t bytes = size_t(W) * H * 8;
+    explicit Tap(Gpu& g) : gpu(g)
+    {
+        for (int i = 0; i < 2; ++i)
+        {
+            VkBufferCreateInfo ci { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+            ci.size = bytes;
+            ci.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            VK_OK(vkCreateBuffer(gpu.device, &ci, nullptr, &buffer[i]));
+            VkMemoryRequirements r {};
+            vkGetBufferMemoryRequirements(gpu.device, buffer[i], &r);
+            gpu.allocate(r, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, memory[i]);
+            VK_OK(vkBindBufferMemory(gpu.device, buffer[i], memory[i], 0));
+            VK_OK(vkMapMemory(gpu.device, memory[i], 0, VK_WHOLE_SIZE, 0, &mapped[i]));
+        }
+    }
+    ~Tap()
+    {
+        for (int i = 0; i < 2; ++i)
+        {
+            vkDestroyBuffer(gpu.device, buffer[i], nullptr);
+            vkFreeMemory(gpu.device, memory[i], nullptr);
+        }
+    }
+    void take(unsigned call, VkImage image)
+    {
+        VkMemoryBarrier b { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+        b.srcAccessMask = rw;
+        b.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        vkCmdPipelineBarrier(gpu.cmd, all, transfer, 0, 1, &b, 0, nullptr, 0, nullptr);
+        VkBufferImageCopy c {};
+        c.imageSubresource = layer;
+        c.imageExtent = { W, H, 1 };
+        vkCmdCopyImageToBuffer(gpu.cmd, image, VK_IMAGE_LAYOUT_GENERAL, buffer[call], 1, &c);
+        b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        b.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(gpu.cmd, transfer, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &b, 0, nullptr, 0, nullptr);
+    }
+};
+
+// Frames [first, last) of the fixture's clip on one stage, the choice of each frame as the menu would set it.
+// The stage is new at `first`, so a second call that starts at a switch knows nothing of what ran before it.
+Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, const std::vector<Choice>& plan,
+            unsigned first, unsigned last, const Setup& setup)
+{
+    StageConfig cfg {};
+    cfg.shaders = shaders;
+    cfg.width = cfg.nr_width = W;
+    cfg.height = cfg.nr_height = H;
+    Frame colour { gpu }, motion { gpu }, depth { gpu };
+    auto init = [&](Frame& f, VkFormat format)
+    {
+        cfg.frame_format = format;
+        f.create(cfg, format);
+    };
+    init(motion, VK_FORMAT_R16G16_SFLOAT);
+    init(depth, VK_FORMAT_R32_SFLOAT);
+    init(colour, VK_FORMAT_R8G8B8A8_UNORM);
+    Stage stage(gpu, cfg);
+    Mode scene { "sade217", 0 };
+    scene.intermittent = setup.dropouts;
+    Played out;
+    for (unsigned i = first; i < last; ++i)
+    {
+        const Choice now = plan[i];
+        // FillMochizukiControls: the same pair settings for both rules, API 0 with the strength for Extrapolation.
+        auto s = cfg.settings;
+        s.passes_mode = 1;
+        s.fast_method = now.rule == Extrapolated ? 1u : 0u;
+        s.fast_interleaved_passes = s.fast_interleaved_preset = 2;
+        s.fast_strength = now.strength;
+        if (now.rule == Extrapolated)
+            s.fast_passes[0] = now.strength;
+        s.fast_sade = now.rule == Plain;
+        s.style = setup.style;
+        stage.set(s);
+        draw(colour, motion, depth, i, scene);
+        const auto cmd = gpu.cmd;
+        VK_OK(vkResetCommandBuffer(cmd, 0));
+        VK_OK(vkResetDescriptorPool(gpu.device, net.pool, 0));
+        VkCommandBufferBeginInfo bi { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        VK_OK(vkBeginCommandBuffer(cmd, &bi));
+        StageFrame f {};
+        f.reset = resetFrame(i) || i == first;
+        f.after_upscale = false;
+        f.output = f.colour = upload(colour);
+        if (setup.guides && now.strength > 2.f && now.rule != Extrapolated)
+            f.depth = upload(depth);
+        f.depth_gain_only = true;
+        const bool valid = scene.hasMotion(i);
+        f.fast_motion_available = valid;
+        if (valid)
+            f.motion = upload(motion);
+        f.motion_scale_x = 1.f / W;
+        f.motion_scale_y = 1.f / H;
+        f.style_grade = f.style_grade_accel = setup.style != 0;
+        unsigned calls = 0;
+        out.restarts.emplace_back();
+        Stage::Network network = [&](uint32_t pass, const auto& p, const auto& n, bool reset)
+        {
+            require(pass < 2 && calls < 2, "Unexpected network call");
+            tap.take(calls++, p.image);
+            out.restarts.back().push_back(reset);
+            net.record(p, n);
+        };
+        require(stage.record(cmd, f, network) == calls, "Wrong recorded network count");
+        out.plain.push_back(stage.sade_active());
+        transition(cmd, colour.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, all,
+                   VK_ACCESS_MEMORY_WRITE_BIT, transfer, VK_ACCESS_TRANSFER_READ_BIT);
+        VkBufferImageCopy c {};
+        c.bufferOffset = colour.plane;
+        c.bufferRowLength = colour.pitch / 4;
+        c.bufferImageHeight = H;
+        c.imageExtent = { W, H, 1 };
+        c.imageSubresource = layer;
+        vkCmdCopyImageToBuffer(cmd, colour.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, colour.staging, 1, &c);
+        VkMemoryBarrier visible { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+        visible.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        visible.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(cmd, transfer, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &visible, 0, nullptr, 0, nullptr);
+        VK_OK(vkEndCommandBuffer(cmd));
+        VkSubmitInfo si { VK_STRUCTURE_TYPE_SUBMIT_INFO };
+        si.commandBufferCount = 1;
+        si.pCommandBuffers = &cmd;
+        VK_OK(vkQueueSubmit(gpu.queue, 1, &si, VK_NULL_HANDLE));
+        VK_OK(vkQueueWaitIdle(gpu.queue)); // Fixture-only synchronization for readback.
+        net.clear();
+        Image rgb;
+        rgb.reserve(W * H * 3);
+        for (unsigned y = 0; y < H; ++y)
+            for (unsigned x = 0; x < W; ++x)
+            {
+                const auto* p = colour.mapped + colour.plane + y * colour.pitch + x * 4;
+                rgb.insert(rgb.end(), p, p + 3);
+            }
+        out.rgb.push_back(std::move(rgb));
+        out.inputs.emplace_back();
+        for (unsigned k = 0; k < calls; ++k)
+        {
+            const auto* p = static_cast<const uint8_t*>(tap.mapped[k]);
+            out.inputs.back().emplace_back(p, p + Tap::bytes);
+        }
+    }
+    return out;
+}
+
+std::string at(const Setup& setup, const char* what, unsigned frame)
+{
+    return std::string(setup.name) + ": " + what + " at frame " + std::to_string(frame);
+}
+} // namespace
+
+int main(int argc, char** argv)
+try
+{
+    require(argc == 3, "Usage: sade217 surrogate.spv current-spv");
+    option("NR_RENODX_ROBUST", "1");
+    option("NR_RDX_CD", "0");
+    option("NR_RENODX_PROF", "0");
+    option("NR_RDX_SDR_INPLACE", "1");
+    Gpu gpu;
+    gpu.open(false);
+    Surrogate net(gpu, argv[1]);
+    Tap tap(gpu);
+    const std::string spv = argv[2];
+    constexpr Setup setups[] = { { "plain" }, { "guided", true }, { "dropouts", true, true }, { "natural", true, false, 1 } };
+
+    // 1. The rule changes the display only: the network is shown the same bytes, on the same frames, in the same slots.
+    for (const auto& setup : setups)
+        for (float strength : { 2.f, 3.f })
+        {
+            const auto shared = play(gpu, net, tap, spv, std::vector<Choice>(N, { Shared, strength }), 0, N, setup);
+            const auto plain = play(gpu, net, tap, spv, std::vector<Choice>(N, { Plain, strength }), 0, N, setup);
+            unsigned differs = 0, active = 0;
+            for (unsigned i = 0; i < N; ++i)
+            {
+                require(shared.inputs[i] == plain.inputs[i], at(setup, "Sade changed the network's input", i));
+                require(shared.restarts[i] == plain.restarts[i], at(setup, "Sade changed a history restart", i));
+                require(!shared.plain[i], at(setup, "the shared pair reports Sade", i));
+                active += plain.plain[i];
+                if (resetFrame(i))
+                    require(shared.rgb[i] == plain.rgb[i], at(setup, "a fresh pair depends on the rule", i));
+                differs += shared.rgb[i] != plain.rgb[i];
+            }
+            require(differs && active == (setup.dropouts ? N / 2 : N), at(setup, "Sade did not run", active));
+            std::printf("PASS %s %.2f: identical network input on %u frames, display differs on %u\n", setup.name,
+                        strength, N, differs);
+        }
+
+    // 2. After every switch the picture equals a stage that was made at that frame: nothing of the previous method, of
+    // its strength or of the shared pair's display stabilizer is left. 13 and 7 frames: switches at both slots.
+    constexpr Choice order[] = { { Shared }, { Plain }, { Extrapolated }, { Plain, 3.f }, { Shared, 3.f },
+                                 { Extrapolated, 3.f }, { Shared }, { Plain, 3.f }, { Plain }, { Shared } };
+    for (const auto& setup : setups)
+    {
+        std::vector<Choice> plan(N);
+        std::vector<unsigned> starts;
+        for (unsigned i = 0, k = 0, left = 0; i < N; ++i, --left)
+        {
+            if (!left)
+            {
+                starts.push_back(i);
+                left = k % 2 ? 9 : 6;
+                ++k;
+            }
+            plan[i] = order[(k - 1) % std::size(order)];
+        }
+        const auto live = play(gpu, net, tap, spv, plan, 0, N, setup);
+        unsigned checked = 0, restarted = 0;
+        for (size_t k = 0; k < starts.size(); ++k)
+        {
+            const unsigned from = starts[k], to = k + 1 < starts.size() ? starts[k + 1] : N;
+            // A strength change alone keeps the pair's history by design (2.1.17): it is not a method switch.
+            const bool method = !k || plan[from].rule != plan[from - 1].rule;
+            if (!method)
+                continue;
+            unsigned end = to;
+            for (size_t j = k + 1; j < starts.size() && plan[starts[j]].rule == plan[from].rule; ++j)
+                end = j + 1 < starts.size() ? starts[j + 1] : N;
+            const auto cold = play(gpu, net, tap, spv, plan, from, end, setup);
+            for (bool r : live.restarts[from])
+                require(r, at(setup, "a switched method kept a network history", from));
+            restarted += unsigned(live.restarts[from].size());
+            for (unsigned i = from; i < end; ++i, ++checked)
+            {
+                require(live.inputs[i] == cold.inputs[i - from], at(setup, "old network input after a switch", i));
+                require(live.rgb[i] == cold.rgb[i - from], at(setup, "old picture after a switch", i));
+                require(live.plain[i] == cold.plain[i - from], at(setup, "wrong method after a switch", i));
+            }
+        }
+        require(checked == N, at(setup, "frames not compared", checked));
+        std::printf("PASS %s: %u method segments, %u frames equal a stage started at the switch, %u fresh network runs\n",
+                    setup.name, unsigned(starts.size()), checked, restarted);
+    }
+
+    // 3. A choice changed on every frame: always a fresh picture of that choice, no pool or set runs out.
+    {
+        std::vector<Choice> plan(3 * N);
+        for (unsigned i = 0; i < plan.size(); ++i)
+            plan[i] = { Rule(i % 3), i / 3 % 2 ? 3.f : 2.f };
+        // The clip repeats: frame i shows scene frame i % N, which play() draws from the frame number.
+        for (unsigned round = 0; round < 3; ++round)
+        {
+            const std::vector<Choice> part(plan.begin() + round * N, plan.begin() + (round + 1) * N);
+            const auto live = play(gpu, net, tap, spv, part, 0, N, setups[1]);
+            for (unsigned i = round; i < N; i += 17)
+                require(live.rgb[i] == play(gpu, net, tap, spv, part, i, i + 1, setups[1]).rgb[0],
+                        at(setups[1], "a switch on every frame", i));
+        }
+        std::puts("PASS a new choice on each of 216 frames");
+    }
+
+    // 4. A package without the test's shaders shows the shared pair and says so. No frame fails.
+    {
+        namespace fs = std::filesystem;
+        const auto bare = fs::temp_directory_path() / ("sade217-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        fs::create_directory(bare);
+        for (const auto& f : fs::directory_iterator(spv))
+            if (f.path().filename().string().find("il_sade") == std::string::npos)
+                fs::copy_file(f.path(), bare / f.path().filename());
+        const std::vector<Choice> wanted(N, { Plain, 3.f }), instead(N, { Shared, 3.f });
+        const auto fallback = play(gpu, net, tap, bare.string(), wanted, 0, N, setups[1]);
+        const auto shared = play(gpu, net, tap, spv, instead, 0, N, setups[1]);
+        fs::remove_all(bare);
+        require(fallback.rgb == shared.rgb && fallback.inputs == shared.inputs, "Missing Sade files changed the picture");
+        require(std::find(fallback.plain.begin(), fallback.plain.end(), true) == fallback.plain.end(),
+                "Missing Sade files reported as Sade");
+        std::puts("PASS missing Sade shaders fall back to the shared pair, bit for bit");
+    }
+    std::puts("PASS Sade test: network input, method switches, fallback on the real RenoDX stage, synthetic network");
+    return 0;
+}
+catch (const std::exception& e)
+{
+    std::fprintf(stderr, "FAIL %s\n", e.what());
+    return 1;
+}

@@ -110,6 +110,8 @@ int main() {
     assert(std::string(Text("Real passes")) == "Gerçek geçişler");
     assert(std::string(Text("Shared Fast 2 Pass")) == "Ortak Hızlı 2 Geçiş");
     assert(std::string(Text("Fast extrapolation")) == "Ekstrapolasyon");
+    assert(std::string(Text("Plain Fast 2 Pass (test)")) == "Sade (test)");
+    assert(std::string(Text("Last NR path: Plain Fast 2 Pass (test)")).find("Sade (test)") != std::string::npos);
     assert(std::string(Label("Pass strength")) == "Geçiş gücü###Pass strength");
     assert(std::string(Label("Shadows##x")) == "Gölgeler###Shadows##x");
     assert(std::string(Label("Shadows###x")) == "Gölgeler###x");

@@ -26,3 +26,5 @@ core=third_party/mochizuki/windows/src/core
 "$tmp/compare" "$tmp/spv" "$@"
 # Use the same shader set for the five fast methods and the old IL shader from this branch.
 bash tests/fast217.sh "$tmp/spv" --prior-auto
+# 2.1.17 Sade test: same network input as the shared pair, no history across a method switch, missing files.
+bash tests/sade217.sh "$tmp/spv"

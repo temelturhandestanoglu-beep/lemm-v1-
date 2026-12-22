@@ -153,6 +153,7 @@
 { "The same on the bright side of an edge.", "Aynı korumayı kenarın parlak tarafına uygular." },
 { "The skin structure of pass 4 and later, 0 to 1 (1 is the model's default).", "Dördüncü ve sonraki geçişlerin cilt ayrıntılarını 0 ile 1 arasında ayarlar. Modelin varsayılanı 1'dir." },
 { "The structure strength of pass 4 and later.", "Dördüncü ve sonraki geçişlerin yapı etkisini ayarlar." },
+{ "The two stages of Shared Fast 2 Pass, put together another way. For comparison in this test build only.", "Ortak Hızlı 2 Geçiş ile aynı iki aşamayı farklı biçimde birleştirir. Yalnız bu test paketinde, karşılaştırma için bulunur." },
 { "The whole of the model's change, scaled.", "Modelin yaptığı tüm değişikliklerin gücünü ayarlar." },
 { "This pass's Style.", "Bu geçişin görünüm stilini belirler." },
 { "This pass's character mask.", "Bu geçişin karakter maskesini ayarlar." },

@@ -1,0 +1,142 @@
+"""Make the 2.1.17 Sade test package: the published 2.1.17 + Extrapolation installer with two tested DLLs replaced and
+the test's two shaders added. Every other file stays byte for byte the published one. Not a release.
+
+  python sade217.py PUBLISHED_ZIP CI_ZIP OUT_ZIP    make it and check every entry
+  python sade217.py --folder FOLDER                 check an extracted or downloaded copy against its SHA256SUMS.txt
+"""
+from hashlib import sha256
+from pathlib import Path
+import sys
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+import renodx217  # noqa: E402
+
+BASE_SHA = '75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617'
+LIST_SHA = 'f8ddf66ca13f67a957e797d1c82a7500030e889ba0e85ef69a51865c6385ae48'
+BASE = {
+    'OptiScaler.dll': 'ebe5891e19b8010e2c281cc2c3a2aa52d9f3a927535a9779fcf905bb71a55aea',
+    'MochizukiNrRuntime.dll': 'd6ff48ae57ccb6a4fdf4ea6cc24d070c819e455d04b579384d36749e58b511a3',
+}
+SUMS = 'SHA256SUMS.txt'
+AFTER = 'dlssnr-amd/shaders/renodx/renodx_il_pp.spv'
+# What only the test's builds hold, and what both of them must still hold.
+NEW = {
+    'OptiScaler.dll': (b'MochizukiRenoFastSade',
+                       b'Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0Plain Fast 2 Pass (test)\0'),
+    'MochizukiNrRuntime.dll': (b'il_sade_ga', b'Fast 2 display rule: %s'),
+}
+KEPT = {
+    'OptiScaler.dll': (b'MochizukiRenoFastUseExtrapolation', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin',
+                       b'MochizukiNrCanKeep', b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue',
+                       b'MochizukiNrDestroyAtExit', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
+    'MochizukiNrRuntime.dll': (b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin', b'MochizukiNrCanKeep',
+                               b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue', b'MochizukiNrDestroyAtExit',
+                               b'LEMMY_217_ADAPTIVE_VRAM'),
+}
+# Built again by CI with new timestamps. The package keeps the published copies, so they are not compared.
+REBUILT = {'x86/OptiScalerDx9Host.exe', 'x86/d3d9.dll', 'x86/dxgi.dll', 'x86/opengl32.dll'}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def rows(manifest):
+    out = {}
+    for line in manifest.decode('utf-8').splitlines():
+        value, _, name = line.partition(' *')
+        require(len(value) == 64 and name and name not in out, f'Invalid manifest line {line!r}')
+        out[name] = value.lower()
+    return out
+
+
+def from_ci(path, base):
+    with zipfile.ZipFile(path) as ci:
+        names = ci.namelist()
+        require(len(names) == len({n.casefold() for n in names}), 'Ambiguous CI build')
+        shaders = renodx217.ci_pair(ci)
+        for name, published in renodx217.PUBLISHED.items():
+            require(digest(shaders[name]) == published, f'CI changed a published shader: {name}')
+        files = {name: ci.read(name) for name in BASE}
+        for name, data in files.items():
+            pe = int.from_bytes(data[60:64], 'little')
+            require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86', f'Invalid x64 build: {name}')
+            for marker in NEW[name]:
+                require(marker in data and marker not in base.read(name), f'{name}: not a Sade test build, {marker!r}')
+            for marker in KEPT[name]:
+                require(marker in data, f'{name}: missing {marker!r}')
+        files |= {name: shaders[name] for name in renodx217.SADE}
+        # The new runtime must run beside the published shaders: everything else CI made for it is the same bytes.
+        old, same = set(base.namelist()), 0
+        for name in names:
+            if name in files or name == SUMS or name in REBUILT:
+                continue
+            require(name in old, f'CI made a file the published package does not have: {name}')
+            require(ci.read(name) == base.read(name), f'CI file differs from the published one: {name}')
+            same += 1
+        require(REBUILT <= old and same > 1200, f'Only {same} CI files compared')
+        print('CI_IDENTICAL_FILES', same)
+    return files
+
+
+def make(base_path, ci_path, out):
+    require(digest(base_path.read_bytes()) == BASE_SHA, 'Wrong published 2.1.17 + Extrapolation ZIP')
+    with zipfile.ZipFile(base_path) as base:
+        names = base.namelist()
+        manifest = base.read(SUMS)
+        require(digest(manifest) == LIST_SHA and len(names) == len({n.casefold() for n in names}), 'Wrong published contents')
+        for name, value in BASE.items():
+            require(digest(base.read(name)) == value, f'Wrong published {name}')
+        files = from_ci(ci_path, base)
+        added = sorted(set(files) - set(names))
+        require(added == sorted(renodx217.SADE) and set(files) - set(added) == set(BASE), 'Unexpected package change')
+        listed = rows(manifest)
+        listed.update({name: digest(data) for name, data in files.items()})
+        # The published manifest is sorted by name, in the same format.
+        new_manifest = ''.join(f'{listed[n].upper()} *{n}\n' for n in sorted(listed)).encode()
+        before = {line for line in manifest.splitlines() if line.partition(b' *')[2].decode() not in files}
+        require(before <= set(new_manifest.splitlines()) and len(listed) == len(names) - 1 + len(added), 'Manifest changed')
+        order = list(names)
+        order[order.index(AFTER)+1:order.index(AFTER)+1] = added
+        with zipfile.ZipFile(out, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as dst:
+            for name in order:
+                dst.writestr(name, new_manifest if name == SUMS else files.get(name) or base.read(name))
+        with zipfile.ZipFile(out) as final:
+            require(final.namelist() == order and final.testzip() is None, 'Damaged package')
+            changed = [n for n in names if final.read(n) != base.read(n)]
+            require(set(changed) == set(BASE) | {SUMS}, f'Unexpected change {changed}')
+            check(final.namelist(), final.read)
+        print('PUBLISHED_IDENTICAL_FILES', len(names) - len(changed), 'CHANGED', *sorted(changed), 'ADDED', *added)
+        for name in sorted(files):
+            print('SADE_FILE', name, digest(files[name]))
+        print('SADE_MANIFEST_SHA256', digest(new_manifest))
+
+
+def check(names, read):
+    listed = rows(read(SUMS))
+    require(set(names) - {SUMS} == set(listed), 'SHA256SUMS.txt and the package list different files')
+    wrong = [n for n in listed if digest(read(n)) != listed[n]]
+    require(not wrong, f'{len(wrong)} damaged file(s), first {wrong[:1]}')
+    require(set(renodx217.SADE) <= set(listed) and all(listed[n] != v for n, v in BASE.items()), 'Not the Sade test package')
+    print('VERIFIED_FILES', len(listed))
+
+
+def check_folder(folder):
+    names = [p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()]
+    check(names, lambda n: (folder / n).read_bytes())
+    print('SADE_MANIFEST_SHA256', digest((folder / SUMS).read_bytes()))
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == '--folder':
+        check_folder(Path(sys.argv[2]))
+    elif len(sys.argv) == 4:
+        make(*(Path(x) for x in sys.argv[1:]))
+    else:
+        sys.exit(__doc__)

@@ -1,7 +1,7 @@
 name: Lemmylevni 2.1.17 - Pass selector and full installer tests
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test']
   workflow_dispatch:
 permissions:
   contents: read
@@ -698,7 +698,7 @@ jobs:
       - name: Paket (OpenNR PACKAGE_RELEASE)
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test')
         shell: pwsh
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.17-lemmylevni -Name Lemmylevni-2.1.17
@@ -706,14 +706,14 @@ jobs:
       - name: Kimlik
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test')
         shell: pwsh
         run: |
           Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.17.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test')
         with:
           name: lemmylevni-2-build
           path: |
@@ -843,3 +843,72 @@ jobs:
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'original.zip') -From217
           if ($LASTEXITCODE -ne 0) { exit 1 }
+
+  # 2.1.17 Sade test: a complete installer for the owner's own game comparison. No release, tag or published file is
+  # made or changed. It is the published 2.1.17 + Extrapolation package with the two DLLs built above and the test's two
+  # shaders (tests/lemmylevni2/sade217.py). Its models are the published package's own, already public there.
+  sade:
+    if: >-
+      github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' &&
+      !contains(github.event.head_commit.message, '[tests only]')
+    needs: [build, test217, check217, testler, hareket, renk-sahne]
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+      AD: Lemmylevni-2.1.17
+      TEST: Lemmylevni-2.1.17-Sade-Test-Tam-Kurulum
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lemmylevni-2-build
+          path: ${{ runner.temp }}/build
+      - name: Download and verify the published 2.1.17 + Extrapolation installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          for attempt in 1 2 3 4; do
+            if gh release download lemmylevni-2.1.17-ekstrapolasyon -R "$GITHUB_REPOSITORY" --pattern "$AD-Tam-Kurulum.zip" --output ana.zip --clobber &&
+               echo "75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617 *ana.zip" | sha256sum -c -; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          exit 1
+      - name: Replace the two DLLs, add the two shaders, verify every entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LEMMY_217_CI_ZIP="$RUNNER_TEMP/build/dist/$AD.zip"
+          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/ana.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/$TEST.zip"
+          python -B tools/zip-denetim.py "$RUNNER_TEMP/$TEST.zip"
+      - name: Test clean install, upgrade from the published package and back, repair and uninstall on x86 and x64
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:TEST.zip") -DestinationPath $pkg
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'ana.zip') -Sade
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Fresh copy of the package for the download
+        shell: pwsh
+        run: Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:TEST.zip") -DestinationPath (Join-Path $env:RUNNER_TEMP 'indir')
+      # The artifact service zips the folder: the owner downloads one ZIP with KUR.bat at its root.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.TEST }}
+          path: ${{ runner.temp }}/indir/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.TEST }}
+          path: ${{ runner.temp }}/geri
+      - name: The downloaded copy matches its SHA256SUMS.txt
+        shell: bash
+        run: python -B tests/lemmylevni2/sade217.py --folder "$RUNNER_TEMP/geri"

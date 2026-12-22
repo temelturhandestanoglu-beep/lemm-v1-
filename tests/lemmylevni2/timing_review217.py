@@ -195,8 +195,49 @@ for file, (before, after, edits) in REVIEW_EXTRAPOLATION.items():
         raise ValueError("Unexpected Fast parent " + file)
     REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
 
+# 2.1.17 Sade test: the picker's fourth choice, its key, its control and its texts, on top of the published source.
+REVIEW_SADE = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('3f364462802d1e30ef010fe763745264dcf62c02', 'ef6e5122ab79e6ee444f050de40e38bf13f2958d', (
+        (425, 428, b''),
+        (476, 477, b'// The picker has three choices. The 2.1.17 runtime still receives only Real or Fast.\n'),
+        (481, 485, b'    int mode = fast ? (extrapolate ? 2 : 1) : 0;\n    if (ImGui::Combo("Passes mode", &mode, "Real passes\\0Shared Fast 2 Pass\\0Fast extrapolation\\0"))\n'),
+        (488, 490, b''),
+        (494, 495, b'               "single pass.");\n'),
+        (507, 510, b'        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")\n            return false; // Both settings belong to the single pass-mode picker.\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('61f9f188ad7c46841f24d75a2498027c6c7f5b68', '6639fa92a242a1f6b04bfd01244c17a3861bd749', (
+        (168, 169, b''),
+        (172, 173, b''),
+        (174, 176, b''),
+        (326, 327, b'                 "fast={} strength={:.2f} (#{})",\n'),
+        (329, 330, b'                 c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, n);\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('a0492cb1467ab64a028dbf1b63246d13c1575c17', '4a47216303b45a1d4089b7ee8d1d9770c35be823', (
+        (166, 171, b'      "Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass.")\n'),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('755f2e8fd0be0cbccb03b6afa4cd0b7a167cdb0c', 'de0f5060016f2e58717c7053104b9bee4513c550', (
+        (851, 852, b''),
+        (1149, 1150, b''),
+        (1232, 1233, b'"Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass.",\n'),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('cedbe2db7e3e54fd7b9048c41ca39b099e166bfc', '9bc89ca2a8b502c8da291625a230b4ec36860ced', (
+        (209, 210, b'{ "Both fast modes pause Frame Reuse and keep its settings.", "Ortak H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f ve Ekstrapolasyon s\xc4\xb1ras\xc4\xb1nda kare yeniden kullan\xc4\xb1m\xc4\xb1 durur. Ayarlar\xc4\xb1 korunur." },\n'),
+        (849, 850, b''),
+        (1147, 1148, b''),
+        (1230, 1231, b'{ "Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass.", "Ger\xc3\xa7ek ge\xc3\xa7i\xc5\x9fler modeli art arda \xc3\xa7al\xc4\xb1\xc5\x9ft\xc4\xb1r\xc4\xb1r. Ortak H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f iki a\xc5\x9famay\xc4\xb1 d\xc3\xb6n\xc3\xbc\xc5\x9f\xc3\xbcml\xc3\xbc yeniler. Ekstrapolasyon tek ge\xc3\xa7i\xc5\x9fin etkisini art\xc4\xb1r\xc4\xb1r." },\n'),
+    )),
+    'OptiScaler/menu/i18n/tr_runtime.inl': ('14a03887ff896f9c2fec41646855f2e06b10c913', 'd2e01bf710133ae82cabfde8debe44a0941a9453', (
+        (155, 156, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_SADE.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected Sade parent " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

@@ -24,7 +24,14 @@ layout(local_size_x = 16, local_size_y = 16) in;
 // all of them takes the registers of the heaviest - the fill's - and every step runs at its occupancy). Unspecialised:
 // the push block's mode.
 layout(constant_id = 0) const uint kStep = 0xFFFFu;
+// LEMMY_SADE (renodx_il_sade*.spv, 2.1.17 Sade test): step 1 alone with the plain display rule. The network's input,
+// the increments, their trust and the fill are written by the shared pair's own steps, so they are the same for both.
+#ifdef LEMMY_SADE
+#define STEP 1u
+#define STABLE_APPLY 0
+#else
 #define STEP (kStep != 0xFFFFu ? kStep : pc.mode)
+#endif
 layout(set = 0, binding = 0, rgba16f) uniform image2D Proxy;
 layout(set = 0, binding = 1, rgba16f) uniform image2D Answer;
 layout(set = 0, binding = 2, rgba16f) uniform image2D Base;
@@ -757,7 +764,13 @@ void body(uvec2 px) {
             // kept: the next frames start clean
             if (i != pc.slot && trust < 1.0) { v = mix(fresh, v, trust); st(i, ip, v); }
             if (i != pc.slot && repair > 0.0)
+#ifdef LEMMY_SADE
+                // The missing pass where reprojection failed: its neighbours' fill (their tone) stays, and what this
+                // frame measured here beyond the same fill of its own slot (the fine detail) is added.
+                v += repair * .6 * (fresh - ld(pc.slot, ip));
+#else
                 v = mix(v, predict_other(fresh), repair);
+#endif
             o = post(i, o, o + v);
             if (i == 0u) first = o;
         }

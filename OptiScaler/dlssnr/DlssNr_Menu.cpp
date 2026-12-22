@@ -423,6 +423,9 @@ static void PassStatus217(Config* config)
     case 4:
         ImGui::TextDisabled("Last NR path: Frame Reuse");
         break;
+    case 5:
+        ImGui::TextDisabled("Last NR path: Plain Fast 2 Pass (test)");
+        break;
     default:
         ImGui::TextDisabled("Waiting for NR pass data.");
         break;
@@ -471,21 +474,25 @@ static void FastStrengthSlider(const char* label, CustomOptional<float>& option,
         option = bounded(value);
 }
 
-// The picker has three choices. The 2.1.17 runtime still receives only Real or Fast.
+// The picker has three choices, and a fourth in the Sade test build. The runtime still receives only Real or Fast.
 static int PassMode217(Config* config)
 {
     const bool fast = config->MochizukiRenoPassesMode.value_or_default() != 0;
     const bool extrapolate = config->MochizukiRenoFastUseExtrapolation.value_or_default();
-    int mode = fast ? (extrapolate ? 2 : 1) : 0;
-    if (ImGui::Combo("Passes mode", &mode, "Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0"))
+    const bool sade = config->MochizukiRenoFastSade.value_or_default();
+    int mode = fast ? (extrapolate ? 2 : sade ? 3 : 1) : 0;
+    if (ImGui::Combo("Passes mode", &mode,
+                     "Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0Plain Fast 2 Pass (test)\0"))
     {
         if (extrapolate != (mode == 2))
             config->MochizukiRenoFastUseExtrapolation = (mode == 2);
+        if (sade != (mode == 3))
+            config->MochizukiRenoFastSade = (mode == 3);
         if (fast != (mode != 0))
             config->MochizukiRenoPassesMode = mode == 0 ? 0u : 1u;
     }
     HelpMarker("Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a "
-               "single pass.");
+               "single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test).");
     return mode;
 }
 
@@ -498,8 +505,9 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     // One control per setting. Frame Reuse has its own named, mode-aware controls in Model.
     const auto shown = [&](std::string_view key, int group)
     {
-        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")
-            return false; // Both settings belong to the single pass-mode picker.
+        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation" ||
+            key == "MochizukiRenoFastSade")
+            return false; // These settings belong to the single pass-mode picker.
         if (!only.empty())
             return key == only;
         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))

@@ -573,6 +573,7 @@ struct Stage::Impl {
              kIl, kIlMv,   // Passes (fast) Interleaved: the slots' increments, the vectors for a slot's older history
              kIl0, kIlPp,   // Interleaved preset 1 (0.0.8.4's method): its own program, its fill's pyramid
              kIlGa, kIl0Ga,   // kIl / kIl0 with the Style grade in closed form ([Network] Style Grade Acceleration)
+             kIlSade, kIlSadeGa,   // kIl's / kIlGa's step 1 alone with the Sade test's display rule (il.comp, LEMMY_SADE)
              kCount };
     Program programs[kCount];
 
@@ -730,6 +731,24 @@ struct Stage::Impl {
         if (programs[program].pipeline) return;
         if (program == kIlGa) load(programs[kIlGa], "il_ga", 96, 0x7Bu, stop);
         else load(programs[kIl0Ga], "il0_ga", 96, 0x3Bu, stop);
+    }
+    // The Sade test's step 1. A package without its files keeps the shared pair: said once, never a failed frame.
+    bool sade_missing = false;
+    int sade_said = -1;   // the display rule last said in the log
+    bool ensure_sade(bool closed_grade, const std::atomic<bool>* stop = nullptr) {
+        Program& p = programs[closed_grade ? kIlSadeGa : kIlSade];
+        if (p.pipeline) return true;
+        if (sade_missing) return false;
+        try {
+            if (closed_grade) load(p, "il_sade_ga", 96, 0, stop);
+            else load(p, "il_sade", 96, 0, stop);
+            return true;
+        } catch (const std::exception& e) {
+            if (stop && stop->load(std::memory_order_relaxed)) return false;   // (a cancelled warm-up, not a missing file)
+            sade_missing = true;
+            nr::logf("[nr] RenoDX stage: Sade test unavailable, the shared Fast 2 pair runs: %s", e.what());
+            return false;
+        }
     }
     template<class F> void each_il_image(F f) {
         for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist}) f(*i);
@@ -1587,7 +1606,7 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
     }
 }
 
-bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested) noexcept {
+bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested, bool sade) noexcept {
     const char* option = std::getenv("LEMMY_217_FAST_WARMUP");
     if (stop.load(std::memory_order_relaxed) || (option ? std::strcmp(option, "1") != 0 : !requested)) return false;
     auto& m = *impl_;
@@ -1597,6 +1616,9 @@ bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, 
         const auto stable = now_ns();
         m.load_st(false, true, &stop);
         if (accelerated_style) m.ensure_il_ga(Impl::kIlGa, &stop);
+        // A saved Sade test choice. Missing files are no warm-up failure: the shared pair runs instead.
+        if (sade && !m.ensure_sade(accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
+            throw std::runtime_error("warmup cancelled");
         nr::logf("[nr] RenoDX fast warmup: interleaved %.3f ms, spatial+style %.3f ms (CPU, style=%d)",
                  double(stable - start) / 1e6, double(now_ns() - stable) / 1e6, int(accelerated_style));
         return true;
@@ -1675,7 +1697,7 @@ bool history_settings_differ(const Settings& a, const Settings& b) {
            std::memcmp(a.fast_halo_limit, b.fast_halo_limit, sizeof a.fast_halo_limit) != 0 ||
            std::memcmp(a.fast_fine, b.fast_fine, sizeof a.fast_fine) != 0 ||
            a.fast_edit_strength != b.fast_edit_strength || a.fast_interleaved_passes != b.fast_interleaved_passes ||
-           a.fast_interleaved_preset != b.fast_interleaved_preset ||
+           a.fast_interleaved_preset != b.fast_interleaved_preset || a.fast_sade != b.fast_sade ||
            a.auto_mask != b.auto_mask || a.chained_history != b.chained_history || a.codec_mode != b.codec_mode ||
            a.depth_mode != b.depth_mode || a.feed_mode != b.feed_mode || a.intensity != b.intensity ||
            a.local_structure != b.local_structure || a.local_tone != b.local_tone ||
@@ -1720,6 +1742,7 @@ uint32_t Stage::pass_path() const noexcept {
     if (f.interleaved) return 2u;
     return f.il_missing && f.fast_fallback ? 3u : 1u;
 }
+bool Stage::sade_active() const noexcept { return impl_->facts.interleaved && impl_->facts.sade; }
 uint32_t Stage::depth_path() const noexcept {
     const auto& f = impl_->facts;
     return f.il_depth_used ? 2u : f.il_depth_bound ? 1u : 0u;
@@ -2542,6 +2565,16 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 il_program = stable ? Impl::kIlGa : Impl::kIl0Ga;
                 m.ensure_il_ga(il_program);
             }
+            // Sade (test): the pair's last step with the plain display rule, from the same increments. It never reads the
+            // display's own stabilizer, so step 6 does not run for it and leaves no history behind (il_lf_valid).
+            const bool sade = stable && il_n == 2u && s.fast_sade && m.ensure_sade(il_program == Impl::kIlGa);
+            const auto il_display = !sade ? il_program : il_program == Impl::kIlGa ? Impl::kIlSadeGa : Impl::kIlSade;
+            m.facts.sade = sade;
+            if (m.sade_said != int(sade)) {
+                if (sade || m.sade_said >= 0)
+                    nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", sade ? "Sade (test)" : "shared");
+                m.sade_said = int(sade);
+            }
             if (il_styled && m.il_grade_form != (fr.style_grade_accel ? 2 : 1)) {
                 m.il_grade_form = fr.style_grade_accel ? 2 : 1;
                 nr::logf("[nr] RenoDX stage: Interleaved's Style grade %s",
@@ -2630,8 +2663,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 }
                 static const bool prof_modes = [] { const char* e = std::getenv("NR_IL_PROFMODES"); return e && e[0] == '1'; }();
                 if (prof_modes) m.mark_name = "il" + std::to_string(mode);
-                m.step_pipeline = mode < 8 ? m.programs[il_program].steps[mode] : VK_NULL_HANDLE;
-                m.dispatch(cmd, il_program, set_of(il_program, v), &ip, sizeof ip, nx, ny);
+                const auto program = mode == 1u ? il_display : il_program;   // (Sade's holds step 1 only: its base pipeline)
+                m.step_pipeline = mode < 8 ? m.programs[program].steps[mode] : VK_NULL_HANDLE;
+                m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, nx, ny);
                 m.step_pipeline = VK_NULL_HANDLE;
                 m.mark_name.clear();
             };
@@ -2694,7 +2728,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 m.mark(cmd, "network-il");   // (NR_RENODX_PROF: the network apart from the slots' steps around it)
                 m.network_motion = {};
                 after_network();
-                if (stable) { m.il_lfcur ^= 1u; il(6u, slot, false); m.il_lf_valid = true; }
+                if (stable && !sade) { m.il_lfcur ^= 1u; il(6u, slot, false); m.il_lf_valid = true; }
                 il(1u, slot, false);
                 m.il_last[slot] = m.il_frame++;
             }

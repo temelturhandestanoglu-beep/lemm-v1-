@@ -2,7 +2,8 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.0.0>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
-param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip, [switch]$From217)
+# -Sade: the 2.1.17 Sade test package over the published 2.1.17 + Extrapolation installer, and the way back.
+param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip, [switch]$From217, [switch]$Sade)
 $ErrorActionPreference = 'Stop'
 $failures = 0
 function Check([bool]$cond, [string]$what) {
@@ -19,7 +20,8 @@ function CheckNrCopies([string]$base, [string]$arch) {
         Check ((Hash (Join-Path $nr $shader)) -eq (Hash (Join-Path $packageNr $shader))) "$arch verified $shader"
     }
     $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
-    Check ($total -eq 2088) "$arch NR tree contains 2088 files (found $total)"
+    $wanted = if ($Sade) { 2090 } else { 2088 }   # the test adds two shaders
+    Check ($total -eq $wanted) "$arch NR tree contains $wanted files (found $total)"
     $seen = @{}
     $bad = @()
     foreach ($line in [IO.File]::ReadAllLines($copyList)) {
@@ -58,6 +60,7 @@ Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
 $copyList = Join-Path $Package 'kurulum\nr-copies.txt'
 $packageNr = Join-Path $Package 'dlssnr-amd'
 $fastShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv', 'shaders\renodx\renodx_st_apply.spv')
+$sadeShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv')
 $listBytes = [IO.File]::ReadAllBytes($copyList)
 $listHash = Hash $copyList
 foreach ($fault in @('missing', 'modified')) {
@@ -355,6 +358,9 @@ if ($PreviousZip) {
     if ($From217 -and (Hash $PreviousZip) -ne 'e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e') {
         throw 'Expected the published 2.1.17 installer'
     }
+    if ($Sade -and (Hash $PreviousZip) -ne '75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617') {
+        throw 'Expected the published 2.1.17 + Extrapolation installer'
+    }
     $previous = Join-Path $root 'previous'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($PreviousZip, $previous)
@@ -383,14 +389,14 @@ if ($PreviousZip) {
         foreach ($shader in $fastShaders) {
             $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
             Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
-            if ($From217) {
+            if ($From217 -or $Sade) {
                 Check ((Hash (Join-Path $packageNr $shader)) -eq $prior) "$arch keeps the published 2.1.17 $shader"
             } else {
                 Check ((Hash (Join-Path $packageNr $shader)) -ne $prior) "$arch update changes $shader"
             }
         }
         $settings = Join-Path $live 'OptiScaler.ini'
-        if ($From217) {
+        if ($From217 -or $Sade) {
             Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'auto') "$arch 2.1.17 continuity default"
         } else {
             Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'false') "$arch 2.1.16 continuity default"
@@ -403,6 +409,20 @@ if ($PreviousZip) {
         foreach ($item in @('MochizukiNrRuntime.dll', 'dlssnr-amd\dlssnr.bin', 'dlssnr-amd\dlssnr-small.bin')) {
             Check ((Hash (Join-Path $live $item)) -eq (Hash (Join-Path $Package $item))) "$arch upgraded $item"
         }
+        if ($Sade) {
+            foreach ($shader in $sadeShaders) {
+                Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq (Hash (Join-Path $packageNr $shader))) "$arch installed $shader"
+            }
+            # The way back: the published package over the test, then the test again for the checks below.
+            & (Join-Path $previous 'KUR.bat') @opts | Out-Host
+            Check ($LASTEXITCODE -eq 0 -and (Hash $core) -eq $oldCoreHash) "$arch published release is back over the test"
+            foreach ($item in @('MochizukiNrRuntime.dll') + @($fastShaders | ForEach-Object { "dlssnr-amd\$_" })) {
+                Check ((Hash (Join-Path $live $item)) -eq (Hash (Join-Path $previous $item))) "$arch published $item is back"
+            }
+            Check ((Hash $settings) -eq $settingsHash) "$arch going back preserved the INI byte for byte"
+            $rc = RunInstaller $opts
+            Check ($rc -eq 0 -and (Hash $core) -eq $newCoreHash) "$arch test installed again"
+        }
         $damaged = Join-Path $live 'dlssnr-amd\dlssnr-small.bin'
         [IO.File]::WriteAllBytes($damaged, [byte[]](4..48))
         $rc = RunInstaller @('-Islem', 'Onar', '-OyunKlasoru', $dir, '-Sessiz')
@@ -410,6 +430,10 @@ if ($PreviousZip) {
         Check ((Hash $settings) -eq $settingsHash) "$arch repair retained the previous INI byte for byte"
         $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $dir, '-Sessiz')
         Check ($rc -eq 0 -and -not (Test-Path $core) -and -not (Test-Path (Join-Path $dir 'dxgi.dll'))) "$arch uninstalled after upgrade"
+        if ($Sade) {
+            $left = @($sadeShaders | Where-Object { Test-Path -LiteralPath (Join-Path $live "dlssnr-amd\$_") })
+            Check ($left.Count -eq 0) "$arch no Sade shader left after removal"
+        }
         Check ((Hash $gameExe) -eq (Hash $stub)) "$arch game executable retained"
     }
 }

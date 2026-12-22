@@ -164,7 +164,11 @@ MZR_F(MochizukiRenoMVecScaleX, 1.0f, -2.0f, 2.0f, 10, "Motion vector scale X", r
 MZR_F(MochizukiRenoMVecScaleY, 1.0f, -2.0f, 2.0f, 10, "Motion vector scale Y", reno_mvec_scale_y,
       "Scales the game's motion vectors; -1 flips a game whose vectors point the other way.")
 MZR_U(MochizukiRenoPassesMode, 0u, 0, 1, 2, "Passes mode", reno_passes_mode,
-      "Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass.")
+      "Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass."
+      " Plain puts the two stages of Shared Fast 2 Pass together another way (test).")
+// 2.1.17 Sade test: chosen in the pass-mode picker. The runtime uses it with the two-slot pair only.
+MZR_B(MochizukiRenoFastSade, false, 0, 1, 2, "Plain Fast 2 Pass (test)", reno_fast_sade,
+      "The two stages of Shared Fast 2 Pass, put together another way. For comparison in this test build only.")
 // A separate, host-only preference. Older profiles saved FastMethod=0 even for the shared pair.
 #ifndef MZR_RUNTIME_FIELDS_ONLY
 MZR_B(MochizukiRenoFastUseExtrapolation, false, 0, 1, 2, "Fast extrapolation", host_only,
