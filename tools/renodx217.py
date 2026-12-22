@@ -15,7 +15,7 @@ import zipfile
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
     # With the Sade test's lines. IL_217 is c12944ec, unchanged at eb486681, and is checked without them.
-    'renodx-fast/il.comp': 'd016b1e18c145bba44e5d88e8b9d9336cd1807ac24b96841ba5d046c3c9148c8',
+    'renodx-fast/il.comp': '656ad58176ebf7b4a202cf7b5905f21b03efd79d037cf257340e4bfa6020acc5',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '121fe0e412b48f6dc3ec5b034e7d7c45452f8119578bcdc67856b07cbba01f24',
     'renodx-fast/st_math.glsl': '89ca6b890a068984188de8fdf6f42c9ab35d07f711b272f6286d5193c942c146',
@@ -59,23 +59,29 @@ def check_sources():
             raise ValueError('the Sade test changed the shared Fast 2 pair in il.comp')
 
 
-def check_stage(stage, compiler):
-    # Never use a shipped SPV or the candidate's manifest as the reference. The pinned
-    # Windows glslang recompiles every shader in a fresh directory before PACKAGE_RELEASE.
+def compile_fresh(compiler):
+    # Every shader of this checkout, made by the pinned glslang. The published ones must come out as published.
     check_sources()
-    fast = SHADERS / 'renodx-fast'
+    fast, out = SHADERS / 'renodx-fast', {}
     with tempfile.TemporaryDirectory() as tmp:
         for rel, defines in {**PAIR, **SADE}.items():
             dst = Path(tmp) / Path(rel).name
             source = Path(rel).stem.removeprefix('renodx_').removesuffix('_ga').removesuffix('_sade')
             subprocess.run([compiler, '-V', '--target-env', 'vulkan1.3', *defines, '-I' + str(fast),
                             str(fast / (source + '.comp')), '-o', str(dst)], check=True)
-            expected = dst.read_bytes()
-            if (Path(stage) / rel).read_bytes() != expected:
-                raise ValueError(f'2.1.17 staged shader differs from fresh compilation: {rel}')
-            if rel in PUBLISHED and sha256(expected).hexdigest() != PUBLISHED[rel]:
+            out[rel] = dst.read_bytes()
+            if rel in PUBLISHED and sha256(out[rel]).hexdigest() != PUBLISHED[rel]:
                 raise ValueError(f'the Sade test changed a published 2.1.17 shader: {rel}')
-            print(f'PASS {rel} SHA256={sha256(expected).hexdigest()}')
+    return out
+
+
+def check_stage(stage, compiler):
+    # Never use a shipped SPV or the candidate's manifest as the reference. The pinned
+    # Windows glslang recompiles every shader in a fresh directory before PACKAGE_RELEASE.
+    for rel, expected in compile_fresh(compiler).items():
+        if (Path(stage) / rel).read_bytes() != expected:
+            raise ValueError(f'2.1.17 staged shader differs from fresh compilation: {rel}')
+        print(f'PASS {rel} SHA256={sha256(expected).hexdigest()}')
 
 
 def ci_pair(ci):

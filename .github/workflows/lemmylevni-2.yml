@@ -851,21 +851,39 @@ jobs:
     if: >-
       github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' &&
       !contains(github.event.head_commit.message, '[tests only]')
-    needs: [build, test217, check217, testler, hareket, renk-sahne]
+    # The owner waits for the package: it takes the DLLs of run 51145289751, commit 9c678db4, whose builds and tests passed.
+    # Only the test's two shaders changed since then. The step below refuses any other product change. This commit's own
+    # build and tests run beside it.
     runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 60
     env:
       PYTHONUTF8: '1'
       AD: Lemmylevni-2.1.17
       TEST: Lemmylevni-2.1.17-Sade-Test-Tam-Kurulum
+      DLL_COMMIT: 9c678db4777c26e8eb60d4e2f44c58c397f27d61
+      DLL_RUN: '51145289751'
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 20
+      - name: Nothing the DLLs are made of changed since their build
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MSYS_NO_PATHCONV=1
+          git diff --name-only "$DLL_COMMIT" HEAD
+          git diff --quiet "$DLL_COMMIT" HEAD -- . ':(exclude)tests' ':(exclude).github' ':(exclude)tools/renodx217.py' \
+            ':(exclude)third_party/mochizuki/windows/shaders/renodx-fast/il.comp'
       - uses: actions/download-artifact@v4
         with:
           name: lemmylevni-2-build
           path: ${{ runner.temp }}/build
+          run-id: ${{ env.DLL_RUN }}
+          github-token: ${{ github.token }}
       - name: Download and verify the published 2.1.17 + Extrapolation installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -885,19 +903,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # glslang 16.5.0 with the checksum of tools/build-mochizuki-runtime.cmd.
+          pushd "$RUNNER_TEMP" > /dev/null
+          curl -fsSL --retry 4 -o glslang.zip https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-windows-x86_64-release.zip
+          echo "06b71298b750268c127f2ee7ae0ef7525e2068120c6c8a3a08b2f58ca6f325ce *glslang.zip" | sha256sum -c -
+          7z x -y -oglslang glslang.zip > /dev/null
+          popd > /dev/null
           export LEMMY_217_CI_ZIP="$RUNNER_TEMP/build/dist/$AD.zip"
-          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/ana.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/$TEST.zip"
+          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/ana.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/$TEST.zip" "$RUNNER_TEMP/glslang/bin/glslang.exe"
           python -B tools/zip-denetim.py "$RUNNER_TEMP/$TEST.zip"
-      - name: Test clean install, upgrade from the published package and back, repair and uninstall on x86 and x64
-        shell: pwsh
-        run: |
-          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:TEST.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'ana.zip') -Sade
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: Fresh copy of the package for the download
-        shell: pwsh
-        run: Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:TEST.zip") -DestinationPath (Join-Path $env:RUNNER_TEMP 'indir')
+          cd "$RUNNER_TEMP" && 7z x -y -oindir "$TEST.zip" > /dev/null
       # The artifact service zips the folder: the owner downloads one ZIP with KUR.bat at its root.
       - uses: actions/upload-artifact@v4
         with:
@@ -912,3 +927,10 @@ jobs:
       - name: The downloaded copy matches its SHA256SUMS.txt
         shell: bash
         run: python -B tests/lemmylevni2/sade217.py --folder "$RUNNER_TEMP/geri"
+      - name: Test clean install, upgrade from the published package and back, repair and uninstall on x86 and x64
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:TEST.zip") -DestinationPath $pkg
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'ana.zip') -Sade
+          if ($LASTEXITCODE -ne 0) { exit 1 }

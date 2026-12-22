@@ -1,16 +1,24 @@
 """Make the 2.1.17 Sade test package: the published 2.1.17 + Extrapolation installer with two tested DLLs replaced and
 the test's two shaders added. Every other file stays byte for byte the published one. Not a release.
 
-  python sade217.py PUBLISHED_ZIP CI_ZIP OUT_ZIP    make it and check every entry
+  python sade217.py PUBLISHED_ZIP CI_ZIP OUT_ZIP [GLSLANG]    make it and check every entry. With GLSLANG the test's two
+                                                shaders are compiled from this checkout, not taken from CI_ZIP: for an
+                                                earlier build of the same DLL sources
   python sade217.py --folder FOLDER                 check an extracted or downloaded copy against its SHA256SUMS.txt
 """
 from hashlib import sha256
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import sys
 import zipfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+TOOLS = Path(__file__).resolve().parents[2] / 'tools'
+sys.path.insert(0, str(TOOLS))
 import renodx217  # noqa: E402
+
+_spec = spec_from_file_location('lemmylevni_tam_paket', TOOLS / 'lemmylevni-tam-paket.py')
+full = module_from_spec(_spec)
+_spec.loader.exec_module(full)
 
 BASE_SHA = '75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617'
 LIST_SHA = 'f8ddf66ca13f67a957e797d1c82a7500030e889ba0e85ef69a51865c6385ae48'
@@ -56,7 +64,7 @@ def rows(manifest):
     return out
 
 
-def from_ci(path, base):
+def from_ci(path, base, compiler=None):
     with zipfile.ZipFile(path) as ci:
         names = ci.namelist()
         require(len(names) == len({n.casefold() for n in names}), 'Ambiguous CI build')
@@ -71,21 +79,35 @@ def from_ci(path, base):
                 require(marker in data and marker not in base.read(name), f'{name}: not a Sade test build, {marker!r}')
             for marker in KEPT[name]:
                 require(marker in data, f'{name}: missing {marker!r}')
+        if compiler:
+            fresh = renodx217.compile_fresh(compiler)
+            require(all(fresh[n] == shaders[n] for n in renodx217.PAIR), 'This glslang does not make the CI shaders')
+            shaders |= {n: fresh[n] for n in renodx217.SADE}
         files |= {name: shaders[name] for name in renodx217.SADE}
         # The new runtime must run beside the published shaders: everything else CI made for it is the same bytes.
-        old, same = set(base.namelist()), 0
+        # The published package holds identical shaders once, the installer writes the copies its index lists.
+        old, copies, same, wrong = set(base.namelist()), full.aliases(base), 0, []
         for name in names:
             if name in files or name == SUMS or name in REBUILT:
                 continue
-            require(name in old, f'CI made a file the published package does not have: {name}')
-            require(ci.read(name) == base.read(name), f'CI file differs from the published one: {name}')
-            same += 1
-        require(REBUILT <= old and same > 1200, f'Only {same} CI files compared')
-        print('CI_IDENTICAL_FILES', same)
+            source = name if name in old else copies.get(name)
+            if source is None:
+                wrong.append(f'CI made a file the published package does not have: {name}')
+            elif ci.read(name) != base.read(source):
+                wrong.append(f'CI file differs from the published one: {name}')
+            else:
+                same += 1
+        network = {n for n in old | set(copies) if n.startswith('dlssnr-amd/')} - set(full.MODELS)
+        wrong += [f'CI did not make a published network file: {n}' for n in sorted(network - set(names))]
+        for line in wrong[:40]:
+            print(line)
+        require(not wrong, f'{len(wrong)} CI file(s) do not match the published package, first: {wrong[:1]}')
+        require(REBUILT <= old and same >= len(network - set(files)), f'Only {same} CI files compared')
+        print('CI_IDENTICAL_FILES', same, 'OF_THEM_COPIES', sum(n in copies for n in names))
     return files
 
 
-def make(base_path, ci_path, out):
+def make(base_path, ci_path, out, compiler=None):
     require(digest(base_path.read_bytes()) == BASE_SHA, 'Wrong published 2.1.17 + Extrapolation ZIP')
     with zipfile.ZipFile(base_path) as base:
         names = base.namelist()
@@ -93,7 +115,7 @@ def make(base_path, ci_path, out):
         require(digest(manifest) == LIST_SHA and len(names) == len({n.casefold() for n in names}), 'Wrong published contents')
         for name, value in BASE.items():
             require(digest(base.read(name)) == value, f'Wrong published {name}')
-        files = from_ci(ci_path, base)
+        files = from_ci(ci_path, base, compiler)
         added = sorted(set(files) - set(names))
         require(added == sorted(renodx217.SADE) and set(files) - set(added) == set(BASE), 'Unexpected package change')
         listed = rows(manifest)
@@ -136,7 +158,7 @@ def check_folder(folder):
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--folder':
         check_folder(Path(sys.argv[2]))
-    elif len(sys.argv) == 4:
-        make(*(Path(x) for x in sys.argv[1:]))
+    elif len(sys.argv) in (4, 5):
+        make(*(Path(x) for x in sys.argv[1:4]), *(sys.argv[4:]))
     else:
         sys.exit(__doc__)

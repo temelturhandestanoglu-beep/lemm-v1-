@@ -765,9 +765,17 @@ void body(uvec2 px) {
             if (i != pc.slot && trust < 1.0) { v = mix(fresh, v, trust); st(i, ip, v); }
             if (i != pc.slot && repair > 0.0)
 #ifdef LEMMY_SADE
+            {
                 // The missing pass where reprojection failed: its neighbours' fill (their tone) stays, and what this
-                // frame measured here beyond the same fill of its own slot (the fine detail) is added.
-                v += repair * .6 * (fresh - ld(pc.slot, ip));
+                // frame measured here beyond the same fill of its own slot (the fine detail) is added. The neighbours
+                // count only as far as there are any: a sudden light leaves a wide area without one usable increment,
+                // where the fill is a few stray pixels spread over a block of 64 (a plate with hard edges), or nothing.
+                const float used = clamp(imageLoad(Trust, ip).r, 0.0, 1.0);
+                const float near = mix(smoothstep(.02, .25, lvb(6u, i, vec2(px) + .5, false, vec4(0.0)).a), 1.0, used);
+                v = v * near + (1.0 - used) * .6 * (fresh - ld(pc.slot, ip) * near);
+                // Reprojected, but this slot's own last answer does not fit any more (it can be such a plate): the shared rule.
+                v = mix(v, predict_other(fresh), max(repair - (1.0 - used), 0.0));
+            }
 #else
                 v = mix(v, predict_other(fresh), repair);
 #endif

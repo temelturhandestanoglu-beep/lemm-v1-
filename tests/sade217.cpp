@@ -20,10 +20,58 @@ struct Setup
     bool guides = false;  // the product's depth guide, bound above 2.00 only
     bool dropouts = false; // frames without motion vectors
     unsigned style = 0;
+    bool light = false; // drawLight() in place of the fixture's scenes
 };
+// A smooth still wall. Two frames of a light over all of it, but for one small lamp that stays as it was: the only
+// place whose reprojected increments are still usable then.
+constexpr int LightOn = 5, LightOff = 7, LampX = 20, LampY = 24, LampSize = 6;
+bool lamp(int x, int y) { return x >= LampX && x < LampX + LampSize && y >= LampY && y < LampY + LampSize; }
+void drawLight(Frame& colour, Frame& motion, unsigned i)
+{
+    const int t = int(i) % int(Length);
+    const float gain = t == LightOn ? 1.9f : t == LightOff - 1 ? 1.45f : 1.f;
+    for (int y = 0; y < int(H); ++y)
+        for (int x = 0; x < int(W); ++x)
+        {
+            const float wall = (74.f + .12f * float(x) + .1f * float(y)) * gain;
+            const uint8_t rgb[4] { uint8_t(lamp(x, y) ? 128 : wall), uint8_t(lamp(x, y) ? 122 : wall * .96f),
+                                   uint8_t(lamp(x, y) ? 131 : wall * .9f), 255 };
+            const _Float16 still[2] {};
+            std::memcpy(colour.mapped + y * colour.pitch + x * 4, rgb, 4);
+            std::memcpy(motion.mapped + y * motion.pitch + x * 4, still, 4);
+        }
+}
+// The hardest step in what the pass added (output - input), over 4 pixels, away from the lamp and the border.
+float hardestStep(const Image& out, const Image& in)
+{
+    const auto edit = [&](int x, int y, int c)
+    {
+        float sum = 0;
+        for (int j = -1; j <= 1; ++j)
+            for (int k = -1; k <= 1; ++k)
+            {
+                const size_t at = (size_t(y + j) * W + size_t(x + k)) * 3 + size_t(c);
+                sum += float(out[at]) - float(in[at]);
+            }
+        return sum / 9.f;
+    };
+    const auto far = [](int x, int y)
+    { return x < LampX - 8 || x >= LampX + LampSize + 8 || y < LampY - 8 || y >= LampY + LampSize + 8; };
+    float worst = 0;
+    for (int y = 4; y < int(H) - 8; ++y)
+        for (int x = 4; x < int(W) - 8; ++x)
+            for (int c = 0; c < 3; ++c)
+            {
+                if (far(x, y) && far(x + 4, y))
+                    worst = std::max(worst, std::abs(edit(x + 4, y, c) - edit(x, y, c)));
+                if (far(x, y) && far(x, y + 4))
+                    worst = std::max(worst, std::abs(edit(x, y + 4, c) - edit(x, y, c)));
+            }
+    return worst;
+}
 struct Played
 {
-    Clip rgb;
+    Clip rgb, shown; // the picture, and the game's frame it was made from
     std::vector<std::vector<Image>> inputs; // what each network call was shown, bit for bit
     std::vector<std::vector<bool>> restarts; // the reset flag each call got
     std::vector<bool> plain;
@@ -113,6 +161,15 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         s.style = setup.style;
         stage.set(s);
         draw(colour, motion, depth, i, scene);
+        if (setup.light)
+            drawLight(colour, motion, i);
+        out.shown.emplace_back();
+        for (unsigned y = 0; y < H; ++y)
+            for (unsigned x = 0; x < W; ++x)
+            {
+                const auto* p = colour.mapped + y * colour.pitch + x * 4;
+                out.shown.back().insert(out.shown.back().end(), p, p + 3);
+            }
         const auto cmd = gpu.cmd;
         VK_OK(vkResetCommandBuffer(cmd, 0));
         VK_OK(vkResetDescriptorPool(gpu.device, net.pool, 0));
@@ -306,7 +363,20 @@ try
                 "Missing Sade files reported as Sade");
         std::puts("PASS missing Sade shaders fall back to the shared pair, bit for bit");
     }
-    std::puts("PASS Sade test: network input, method switches, fallback on the real RenoDX stage, synthetic network");
+    // 5. A sudden light leaves no usable increment over a wide area but for a few stray pixels. Their increments must
+    // not be spread over a block of 64 pixels: on a smooth wall the picture stays smooth, during the light and after it.
+    for (float strength : { 2.f, 3.f })
+    {
+        constexpr Setup light { "sudden light", false, false, 0, true };
+        const auto clip = play(gpu, net, tap, spv, std::vector<Choice>(Length, { Plain, strength }), 0, Length, light);
+        float before = 0, worst = 0;
+        for (unsigned i = 1; i < Length; ++i)
+            (i < unsigned(LightOn) ? before : worst) = std::max(i < unsigned(LightOn) ? before : worst, hardestStep(clip.rgb[i], clip.shown[i]));
+        std::printf("sudden light %.2f: hardest step %.2f codes before it, %.2f from it on\n", strength, before, worst);
+        require(before < 2.f && worst < 2.f, "sudden light: a plate with hard edges on a smooth wall");
+    }
+    std::puts("PASS no plate on a smooth wall after a sudden light");
+    std::puts("PASS Sade test: network input, method switches, fallback, sudden light on the real RenoDX stage, synthetic network");
     return 0;
 }
 catch (const std::exception& e)
