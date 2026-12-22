@@ -1,0 +1,76 @@
+#version 450
+// Fixed 10 x 256² research replay. Each plane is contiguous in t, y, x order.
+// 0:3 RGB, 3:5 backward motion, 5:8 Sade, 8:11 Bölgesel, 11 minimum,
+// 12 hit, 13 age, 14:17 Kapili, 17:20 Kisa, 20:23 Komsu.
+layout(local_size_x=8, local_size_y=8) in;
+layout(std430, binding=0) buffer Replay { uint data[]; };
+layout(push_constant) uniform Params { int stage; int start; } pc;
+
+const int W = 256, F = W * W, P = 10 * F;
+const ivec2 dirs[8] = ivec2[8](ivec2(0,1),ivec2(0,-1),ivec2(1,0),ivec2(-1,0),
+    ivec2(1,1),ivec2(-1,-1),ivec2(1,-1),ivec2(-1,1));
+const int radii[4] = int[4](4, 12, 24, 40);
+
+bool valid(ivec2 p) { return all(greaterThanEqual(p,ivec2(0))) && all(lessThan(p,ivec2(W))); }
+int indexAt(int t, ivec2 p) { return t * F + p.y * W + p.x; }
+float get(int c, int i) { return uintBitsToFloat(data[c * P + i]); }
+vec3 rgb(int c, int i) { return vec3(get(c,i),get(c+1,i),get(c+2,i)); }
+vec2 motion(int i) { return vec2(get(3,i),get(4,i)); }
+float normInf(vec3 v) { v = abs(v); return max(max(v.x,v.y),v.z); }
+void storeHalf(int c, int i, vec3 v) {
+    vec2 rg = unpackHalf2x16(packHalf2x16(v.xy));
+    float b = unpackHalf2x16(packHalf2x16(vec2(v.z,0))).x;
+    data[c * P + i] = floatBitsToUint(rg.x);
+    data[(c+1) * P + i] = floatBitsToUint(rg.y);
+    data[(c+2) * P + i] = floatBitsToUint(b);
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    int t = pc.start + int(gl_GlobalInvocationID.z);
+    int i = indexAt(t,p);
+    if (pc.stage < 2) {
+        ivec2 q = p + ivec2(roundEven(motion(i)));
+        if (!valid(q)) return; // hit and age are zero-initialized
+        int j = indexAt(t-1,q);
+        float err = normInf(rgb(0,i)-rgb(0,j));
+        if (pc.stage == 0) {
+            // Non-negative finite RGB error preserves ordering as unsigned bits.
+            atomicMin(data[11 * P + j],floatBitsToUint(err));
+        } else {
+            uint prev = data[13 * P + j];
+            bool hit = err > get(11,j) + 8.0/255.0;
+            data[12 * P + i] = uint(hit);
+            data[13 * P + i] = hit ? 1u : ((prev > 0u && prev < 8u) ? prev+1u : 0u);
+        }
+        return;
+    }
+
+    uint age = data[13 * P + i];
+    vec3 s = rgb(5,i), regional = rgb(8,i);
+    storeHalf(14,i,age > 0u ? regional : s);
+    storeHalf(17,i,age == 1u ? regional : s);
+    precise vec3 outRGB = s;
+    if (age > 0u && age <= 2u) {
+        vec3 x = rgb(0,i);
+        precise vec3 value = vec3(0);
+        precise float mass = 0;
+        for (int r=0; r<4; ++r) {
+            for (int k=0; k<8; ++k) {
+                ivec2 q = p + radii[r] * dirs[k];
+                if (!valid(q)) continue;
+                int j = indexAt(t,q);
+                if (data[13 * P + j] != 0u ||
+                    any(greaterThanEqual(abs(motion(j)-motion(i)),vec2(1)))) continue;
+                vec3 neighbour = rgb(0,j);
+                precise float w = max(1.0 - normInf(neighbour-x)/(48.0/255.0),0.0);
+                w *= w;
+                value += w * (rgb(5,j)-neighbour);
+                mass += w;
+            }
+        }
+        precise vec3 delta = (value - mass * (s-x)) / (mass + 1.0);
+        outRGB = clamp(s + (age == 1u ? .75 : .375) * delta, 0.0, 1.0);
+    }
+    storeHalf(20,i,outRGB);
+}
