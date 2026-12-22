@@ -28,6 +28,15 @@ def cost(now, before, v, grid):
     return cv2.GaussianBlur(d, (3, 3), .8)
 
 
+def whole(picture):
+    return np.rint(picture.astype('f4') @ np.array([.2126, .7152, .0722], 'f4'))
+
+
+def cross(now, before, v, grid):
+    d = np.abs(now-cv2.remap(before, grid[0]+v[..., 0], grid[1]+v[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
+    return cv2.filter2D(d, -1, np.array([[0, .15, 0], [.15, .4, .15], [0, .15, 0]], 'f4'), borderType=cv2.BORDER_REPLICATE)
+
+
 def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6.):
     """flows: previous minus current, full-size pixels. Returns the same for every frame."""
     out = [np.array(flows[0], 'f4')]
@@ -46,7 +55,7 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6.):
             m = e < best
             best[m] = e[m]
             pick[m] = c[m]
-        take = (best < share*own) & (own-best >= steps) & (np.linalg.norm(pick-v, axis=-1) >= 1)
+        take = (best < share*own) & (own-best >= steps)
         v2 = np.where(take[..., None], pick, v)
         if fill:
             left = np.where(take, best, own)
@@ -60,10 +69,15 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6.):
                 m = q < score
                 score[m] = q[m]
                 near[m] = c[m]
-            use = lost & (score < 40) & (np.linalg.norm(near-v2, axis=-1) >= 1)
+            use = lost & (score < 40)
             v2 = np.where(use[..., None], near, v2)
             take |= use
         big = cv2.resize(take.astype('u1'), (full.shape[1], full.shape[0]), interpolation=cv2.INTER_NEAREST) > 0
-        out.append(np.where(big[..., None], 2*cv2.resize(v2.astype('f4'), (full.shape[1], full.shape[0]), interpolation=cv2.INTER_NEAREST), full))
+        new = 2*cv2.resize(v2.astype('f4'), (full.shape[1], full.shape[0]), interpolation=cv2.INTER_NEAREST)
+        # Of a texel's four pixels only those take it that it fits better than their own.
+        wide = np.meshgrid(np.arange(full.shape[1], dtype='f4'), np.arange(full.shape[0], dtype='f4'))
+        a, b = (cross(whole(pictures[t]), whole(pictures[t-1]), q, wide) for q in (full, new))
+        big &= (b < a) | (np.minimum(a, b) >= bad)
+        out.append(np.where(big[..., None], new, full))
         before = now
     return np.array(out, 'f4')

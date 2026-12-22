@@ -11,8 +11,9 @@
 // Fit: each half-size texel asks the picture whether the frame before shows, where its vector points, what is here. If
 // not, the vectors of 16 places around it and no motion at all are asked too; one that fits clearly better is taken.
 // Fill: where nothing fits (ground uncovered in this frame), it moves as the most alike place around does whose own
-// vector does fit. Everything else keeps its vector, bit for bit, and so does one that is wrong by less than two
-// pixels.
+// vector does fit.
+// Apply: of a texel's four pixels only those take the new vector that it fits better than their own, asked in full
+// size; at a silhouette the four belong to two things. Everything else keeps its vector, bit for bit.
 //
 // The picture read is the game's own frame, copied before NR. One per Context, used on its thread and command list. The
 // Context waits for its previous frame before it records the next one, so every resource here is idle at Record. No
@@ -44,8 +45,17 @@ RWTexture2D<float> lumaOut : register(u0);
 }
 #endif
 
+#ifdef WHOLE
+Texture2D<float4> picture : register(t0);
+RWTexture2D<unorm float> lumaOut : register(u0);
+[numthreads(8, 8, 1)] void main(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= width || id.y >= height) return;
+    lumaOut[id.xy] = dot(picture.Load(int3(id.xy, 0)).rgb, float3(0.2126, 0.7152, 0.0722));
+}
+#endif
+
 #define FITS_NOT 6.0   // a mean difference of this many steps: the picture before does not show this place
-#define FAR_OFF 1.0    // in half-size texels: a vector wrong by less than two pixels is left as it is
 
 #ifdef FIT
 Texture2D<float2> motion : register(t0);
@@ -98,7 +108,7 @@ float Difference(int2 at, float2 way)
             if (e < best) { best = e; pick = other; }
         }
     }
-    const bool taken = best < 0.5 * first && first - best >= 3.0 && length(pick - own) >= FAR_OFF;
+    const bool taken = best < 0.5 * first && first - best >= 3.0;
     fitOut[id.xy] = taken ? float4(pick, best, 1.0) : float4(own, first, 0.0);
 }
 #endif
@@ -138,7 +148,7 @@ float Shade(float2 at)   // the mean of 3x3 texels
                 if (score < best) { best = score; pick = there.xy; }
             }
         }
-        if (best < 40.0 && length(pick - here.xy) >= FAR_OFF)
+        if (best < 40.0)
             here = float4(pick, here.z, 1.0);
     }
     fillOut[id.xy] = here;
@@ -148,12 +158,35 @@ float Shade(float2 at)   // the mean of 3x3 texels
 #ifdef APPLY
 Texture2D<float2> motion : register(t0);
 Texture2D<float4> repaired : register(t1);
+Texture2D<float> wholeNow : register(t2);
+Texture2D<float> wholeBefore : register(t3);
 RWTexture2D<float2> corrected : register(u0);
+// The pixel and the four beside it against the frame before, moved by `way`.
+float Difference(int2 at, float2 way)
+{
+    static const int2 CROSS[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
+    const int2 last = int2(width, height) - 1;
+    float sum = 0.0;
+    [unroll] for (uint k = 0u; k < 5u; ++k)
+    {
+        const int2 c = clamp(at + CROSS[k], int2(0, 0), last);
+        sum += (k == 0u ? 0.4 : 0.15) * abs(wholeNow.Load(int3(c, 0)) -
+               wholeBefore.SampleLevel(linearClamp, (float2(c) + 0.5 + way) / float2(width, height), 0.0));
+    }
+    return 255.0 * sum;
+}
 [numthreads(8, 8, 1)] void main(uint3 id : SV_DispatchThreadID)
 {
     if (id.x >= width || id.y >= height) return;
+    const float2 own = motion.Load(int3(id.xy, 0));
     const float4 r = repaired.Load(int3(min(id.xy / 2u, uint2(halfWidth, halfHeight) - 1u), 0));
-    corrected[id.xy] = r.w > 0.5 ? r.xy * 2.0 : motion.Load(int3(id.xy, 0));
+    float2 pick = own;
+    [branch] if (r.w > 0.5)
+    {
+        const float mine = Difference(int2(id.xy), own), other = Difference(int2(id.xy), r.xy * 2.0);
+        if (other < mine || min(mine, other) >= FITS_NOT) pick = r.xy * 2.0;
+    }
+    corrected[id.xy] = pick;
 }
 #endif
 )";
@@ -161,7 +194,7 @@ RWTexture2D<float2> corrected : register(u0);
 class GuideRepair
 {
     template <class T> using Com = Microsoft::WRL::ComPtr<T>;
-    static constexpr UINT kPasses = 4, kSrvs = 3, kViews = kSrvs + 1; // each pass: three SRVs and one UAV
+    static constexpr UINT kPasses = 5, kSrvs = 4, kViews = kSrvs + 1; // each pass: four SRVs and one UAV
 
   public:
     // Records this frame's `corrected`, the guide motion with the vectors around moving edges put right.
@@ -197,7 +230,11 @@ class GuideRepair
         Uav(device, 2, fill_.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
         Srv(device, 3, 0, motion, DXGI_FORMAT_R16G16_FLOAT);
         Srv(device, 3, 1, fill_.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
+        Srv(device, 3, 2, whole_[now].Get(), DXGI_FORMAT_R8_UNORM);
+        Srv(device, 3, 3, whole_[before].Get(), DXGI_FORMAT_R8_UNORM);
         Uav(device, 3, corrected, DXGI_FORMAT_R16G16_FLOAT);
+        Srv(device, 4, 0, colour, format);
+        Uav(device, 4, whole_[now].Get(), DXGI_FORMAT_R8_UNORM);
 
         ID3D12DescriptorHeap* heaps[] = { heap_.Get() };
         list->SetDescriptorHeaps(1, heaps);
@@ -210,6 +247,9 @@ class GuideRepair
             Dispatch(list, pass, w, h);
             Barrier(list, targets[pass], write, read);
         }
+        Barrier(list, whole_[now].Get(), read, write);
+        Dispatch(list, 4, width, height);
+        Barrier(list, whole_[now].Get(), write, read);
         Barrier(list, corrected, D3D12_RESOURCE_STATE_COMMON, write);
         Dispatch(list, 3, width, height);
         Barrier(list, corrected, write, D3D12_RESOURCE_STATE_COMMON);
@@ -223,6 +263,8 @@ class GuideRepair
     void Release()
     {
         for (auto& r : luma_)
+            r.Reset();
+        for (auto& r : whole_)
             r.Reset();
         fit_.Reset();
         fill_.Reset();
@@ -309,7 +351,7 @@ class GuideRepair
             FAILED(
                 device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root_))))
             return false;
-        const char* const names[] = { "LUMA", "FIT", "FILL", "APPLY" };
+        const char* const names[] = { "LUMA", "FIT", "FILL", "APPLY", "WHOLE" };
         for (UINT pass = 0; pass < kPasses; ++pass)
         {
             const D3D_SHADER_MACRO macros[] = { { names[pass], "1" }, {} };
@@ -330,14 +372,14 @@ class GuideRepair
         if (fill_ && width == width_ && height == height_)
             return true;
         Release();
-        const auto texture = [&](DXGI_FORMAT format, Com<ID3D12Resource>& out)
+        const auto texture = [&](DXGI_FORMAT format, Com<ID3D12Resource>& out, bool half = true)
         {
             D3D12_HEAP_PROPERTIES hp {};
             hp.Type = D3D12_HEAP_TYPE_DEFAULT;
             D3D12_RESOURCE_DESC rd {};
             rd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-            rd.Width = Half(width);
-            rd.Height = Half(height);
+            rd.Width = half ? Half(width) : width;
+            rd.Height = half ? Half(height) : height;
             rd.DepthOrArraySize = rd.MipLevels = 1;
             rd.Format = format;
             rd.SampleDesc.Count = 1;
@@ -347,7 +389,8 @@ class GuideRepair
                                                              IID_PPV_ARGS(&out)));
         };
         if (!texture(DXGI_FORMAT_R16_FLOAT, luma_[0]) || !texture(DXGI_FORMAT_R16_FLOAT, luma_[1]) ||
-            !texture(DXGI_FORMAT_R16G16B16A16_FLOAT, fit_) || !texture(DXGI_FORMAT_R16G16B16A16_FLOAT, fill_))
+            !texture(DXGI_FORMAT_R16G16B16A16_FLOAT, fit_) || !texture(DXGI_FORMAT_R16G16B16A16_FLOAT, fill_) ||
+            !texture(DXGI_FORMAT_R8_UNORM, whole_[0], false) || !texture(DXGI_FORMAT_R8_UNORM, whole_[1], false))
             return false;
         width_ = width;
         height_ = height;
@@ -357,7 +400,7 @@ class GuideRepair
     Com<ID3D12DescriptorHeap> heap_;
     Com<ID3D12RootSignature> root_;
     Com<ID3D12PipelineState> pipeline_[kPasses];
-    Com<ID3D12Resource> luma_[2], fit_, fill_;
+    Com<ID3D12Resource> luma_[2], whole_[2], fit_, fill_;
     UINT stride_ = 0, width_ = 0, height_ = 0, current_ = 0;
     bool ready_ = false, failed_ = false, seen_ = false;
 };
