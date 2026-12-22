@@ -1,0 +1,13 @@
+*.bin
+*.npz
+*.npy
+*.spv
+*.f32
+*.png
+*.jpg
+*.pt
+*.pth
+/check
+/local/
+__pycache__/
+.pytest_cache/
