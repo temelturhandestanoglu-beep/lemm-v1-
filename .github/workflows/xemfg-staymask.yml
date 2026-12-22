@@ -1,0 +1,13 @@
+name: XeMFG StayMask - isolated verification
+on:
+  push:
+    branches: ['work/lemmylevni-2.1.17-xemfg-staymask']
+permissions:
+  contents: read
+jobs:
+  recount:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/legacy_trails217.py
