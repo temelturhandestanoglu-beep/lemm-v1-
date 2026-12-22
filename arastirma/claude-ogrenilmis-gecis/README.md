@@ -15,7 +15,7 @@ On bir sınav sahnesi (S0, S1, S2), gerçek shader + gerçek ağ, yazılımsal V
 
 - Sade'nin iz şiddeti Gerçek 2'nin kendisiyle aynı düzeyde. Ortak Hızlı'dan 11 sahnenin 9'unda az iz bırakıyor. Kontrol yerindeki farkı ise %4 daha yüksek.
 - Sade shader'da iki küçük değişiklik ([sade.patch](shader/sade.patch)): ek ağ çağrısı, arabellek ve bekleme yok. Ağın girdisi ve cevabı 2.1.17 ile bit bit aynı.
-- **Ürüne eklenmedi. Oyunda ve RX 9070 XT'de denenmedi.**
+- **Ürüne eklenmedi. Oyunda ve RX 9070 XT'de denenmedi.** Oyun içi karşılaştırma için ayrı bir test paketi var. Ani ışıkta çıkan kare leke orada düzeltildi: [sade-test/ANI-ISIK.md](sade-test/ANI-ISIK.md).
 
 **Sınavda elenenler.** Her birinin kuralı sınavdan önce gönderildi.
 
