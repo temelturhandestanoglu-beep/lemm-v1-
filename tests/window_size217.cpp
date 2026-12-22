@@ -83,14 +83,13 @@ int main()
     Expect(bad.width != window.width && bad.height != window.height && bad.width < 16,
            "2.1.17: the game is left with the hidden window's size");
 
-    auto fixedReal = chain(hidden), fixedShown = chain(game);
+    // The same two chains (a window takes one flip swapchain at a time), the size found first.
     RECT client {};
     GetClientRect(game, &client);
-    const auto asked =
-        WindowSize217::Resolve({ 0, 0 }, { UINT(client.right), UINT(client.bottom) }, size(fixedShown.Get()));
-    Check(fixedReal->ResizeBuffers(0, asked.width, asked.height, DXGI_FORMAT_UNKNOWN, 0), "resize, size found first");
-    Check(fixedShown->ResizeBuffers(0, asked.width, asked.height, DXGI_FORMAT_UNKNOWN, 0), "resize, size found first");
-    const auto a = size(fixedReal.Get()), b = size(fixedShown.Get());
+    const auto asked = WindowSize217::Resolve({ 0, 0 }, { UINT(client.right), UINT(client.bottom) }, size(shown.Get()));
+    Check(real->ResizeBuffers(0, asked.width, asked.height, DXGI_FORMAT_UNKNOWN, 0), "resize, size found first");
+    Check(shown->ResizeBuffers(0, asked.width, asked.height, DXGI_FORMAT_UNKNOWN, 0), "resize, size found first");
+    const auto a = size(real.Get()), b = size(shown.Get());
     std::printf("size found first: %ux%u and %ux%u\n", a.width, a.height, b.width, b.height);
     Expect(a.width == 1280 && a.height == 720 && b.width == 1280 && b.height == 720,
            "both chains have the size of the game's window");
