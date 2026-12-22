@@ -1023,7 +1023,10 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
 
     LOG_TRACE("Count: {}, caller: {}", _refcount, Util::WhoIsTheCaller(_ReturnAddress()));
 
-    if (ret == 0)
+    if (ret != 0)
+        return ret;
+
+    // The guard must unlock the wrapper's own mutex before the wrapper is destroyed.
     {
 #ifdef USE_LOCAL_MUTEX
         OwnedLockGuard lock(_localMutex, 999);
@@ -1135,10 +1138,9 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
             LOG_INFO("Real swapchain released by the wrapper, {} references still held elsewhere", refCount);
         else
             LOG_DEBUG("Real swapchain released, refCount: {}", refCount);
-
-        delete this;
     }
 
+    delete this;
     return ret;
 }
 
