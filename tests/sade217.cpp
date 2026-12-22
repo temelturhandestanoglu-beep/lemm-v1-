@@ -368,12 +368,21 @@ try
     for (float strength : { 2.f, 3.f })
     {
         constexpr Setup light { "sudden light", false, false, 0, true };
-        const auto clip = play(gpu, net, tap, spv, std::vector<Choice>(Length, { Plain, strength }), 0, Length, light);
-        float before = 0, worst = 0;
-        for (unsigned i = 1; i < Length; ++i)
-            (i < unsigned(LightOn) ? before : worst) = std::max(i < unsigned(LightOn) ? before : worst, hardestStep(clip.rgb[i], clip.shown[i]));
-        std::printf("sudden light %.2f: hardest step %.2f codes before it, %.2f from it on\n", strength, before, worst);
-        require(before < 2.f && worst < 2.f, "sudden light: a plate with hard edges on a smooth wall");
+        // [rule][0 before the light, 1 from it on]. The network's own input holds the same fill for both rules (part 1), so
+        // the shared pair's step is what the network answers to it. Sade must not add one of its own.
+        float step[2][2] {};
+        for (const Rule rule : { Shared, Plain })
+        {
+            const auto clip = play(gpu, net, tap, spv, std::vector<Choice>(Length, { rule, strength }), 0, Length, light);
+            for (unsigned i = 1; i < Length; ++i)
+            {
+                float& worst = step[rule][i >= unsigned(LightOn)];
+                worst = std::max(worst, hardestStep(clip.rgb[i], clip.shown[i]));
+            }
+        }
+        std::printf("sudden light %.2f: hardest step before it / from it on, shared %.2f / %.2f, Sade %.2f / %.2f codes\n",
+                    strength, step[Shared][0], step[Shared][1], step[Plain][0], step[Plain][1]);
+        require(step[Plain][0] < 2.f && step[Plain][1] <= step[Shared][1] + .5f, "sudden light: a plate with hard edges on a smooth wall");
     }
     std::puts("PASS no plate on a smooth wall after a sudden light");
     std::puts("PASS Sade test: network input, method switches, fallback, sudden light on the real RenoDX stage, synthetic network");

@@ -910,7 +910,8 @@ jobs:
           7z x -y -oglslang glslang.zip > /dev/null
           popd > /dev/null
           export LEMMY_217_CI_ZIP="$RUNNER_TEMP/build/dist/$AD.zip"
-          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/ana.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/$TEST.zip" "$RUNNER_TEMP/glslang/bin/glslang.exe"
+          export LEMMY_217_GLSLANG="$RUNNER_TEMP/glslang/bin/glslang.exe"
+          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/ana.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/$TEST.zip" "$LEMMY_217_GLSLANG"
           python -B tools/zip-denetim.py "$RUNNER_TEMP/$TEST.zip"
           cd "$RUNNER_TEMP" && 7z x -y -oindir "$TEST.zip" > /dev/null
       # The artifact service zips the folder: the owner downloads one ZIP with KUR.bat at its root.

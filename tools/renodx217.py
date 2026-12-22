@@ -116,6 +116,10 @@ def check_full(new, problems):
     try:
         with zipfile.ZipFile(path) as ci:
             reference = ci_pair(ci)
+        compiler = os.environ.get('LEMMY_217_GLSLANG')
+        if compiler:   # an earlier build of the same DLL sources: the Sade shaders are this checkout's own
+            fresh = compile_fresh(compiler)
+            reference |= {n: fresh[n] for n in SADE}
         for name, expected in reference.items():
             if new.namelist().count(name) != 1 or new.read(name) != expected:
                 problems.append(f'2.1.17 shader differs from CI build: {name}')
