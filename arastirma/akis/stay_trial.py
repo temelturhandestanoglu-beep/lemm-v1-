@@ -22,9 +22,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT/'tests/motion')]
 import build
+import stay_fit
 import stay_scenes as s
 
 W, H = 2560, 1440
+RING = '--ring' in sys.argv       # the ring around what stays put (stay_fit.py), twelve frames
+LAST = 12 if RING else s.FRAMES
 
 
 def motions(exe, tmp, engine, mask, pictures):
@@ -77,7 +80,7 @@ def grow(mask, r):
 
 
 def main():
-    xefg, engine, out, names = Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve(), sys.argv[4:]
+    xefg, engine, out, names = Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve(), [n for n in sys.argv[4:] if n[0] != '-']
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as root:
         tmp, run = Path(root)/'build', Path(root)/'run'
@@ -86,7 +89,7 @@ def main():
                           defines=['STAY_WITH_FFX'])
         for name in names:
             scene = s.scene(name, W, H)
-            whole = [scene.picture(t) for t in range(s.FRAMES)]
+            whole = [scene.picture(t) for t in range(LAST)]
             pictures, truth, kinds = ([w[i] for w in whole] for i in range(3))
             plain, _ = motions(exe, run, engine, 'plain', pictures)
             masked, cuts = motions(exe, run, engine, 'mask', pictures)
@@ -97,6 +100,11 @@ def main():
             if engine == 'f5':
                 held = np.repeat(np.repeat(masked['age'] >= 8, 2, 1), 2, 2)
                 guides['eight'] = np.where(held[..., None], np.float16(0), plain['raw'])
+            if RING:
+                guides.pop('eight', None)
+                guides = dict(raw=guides['raw'], fit=stay_fit.repair(pictures, plain['raw']),
+                              fill=stay_fit.repair(pictures, plain['raw'], True),
+                              both=stay_fit.repair(pictures, masked['fixed'], True), true=guides['true'])
             row = {}
             first = 4
             for key, flow in guides.items():
@@ -107,7 +115,7 @@ def main():
                     if on.any():
                         e = error[on]
                         row[f'{key}/{s.NAMES[k]}'] = dict(n=int(on.sum()), px=float(e.mean()), far=float((e > 1).mean()))
-            print(f'motion error, pixels (mean | share over 1 px), frames {first}..{s.FRAMES-1}')
+            print(f'motion error, pixels (mean | share over 1 px), frames {first}..{LAST-1}')
             for k in s.NAMES:
                 cells = [f'{key} {row[f"{key}/{k}"]["px"]:7.3f} | {100*row[f"{key}/{k}"]["far"]:5.1f} %' for key in guides
                          if f'{key}/{k}' in row]
@@ -117,16 +125,16 @@ def main():
             on = np.repeat(np.repeat(masked['marks'] >= 128, 2, 1), 2, 2)
             speed = np.linalg.norm(np.array(truth, 'f'), axis=-1)
             share = [[round(100*float((on[t] & (kinds[t] == k) & (speed[t] > .5)).sum()/max(1, ((kinds[t] == k) & (speed[t] > .5)).sum())), 2)
-                      for t in range(s.FRAMES)] for k in (s.WORLD, s.NEAR, s.WALKER, s.WALL)]
+                      for t in range(LAST)] for k in (s.WORLD, s.NEAR, s.WALKER, s.WALL)]
             print('  marked % of moving world/near/walker/wall per frame', json.dumps(share), flush=True)
             print('  marked % of', {s.NAMES[k]: [round(100*float(on[t][kinds[t] == k].mean()), 1) if (kinds[t] == k).any() else -1
-                                                 for t in range(s.FRAMES)] for k in s.SCREEN}, flush=True)
-            half = [scene.picture(t+.5) for t in range(s.FRAMES-1)]
+                                                 for t in range(LAST)] for k in s.SCREEN}, flush=True)
+            half = [scene.picture(t+.5) for t in range(LAST-1)]
             print('generated frames, mean |error| in 8-bit codes: on it | the ring of 24 px around it')
             for key, flow in guides.items():
                 frames = between(xefg, run, pictures, flow)
                 total = {}
-                for t in range(first, s.FRAMES-1):
+                for t in range(first, LAST-1):
                     e = np.abs(frames[t].astype('i2')-half[t][0]).mean(-1).astype('f4')
                     total.setdefault('all', []).append((e.sum(), e.size))
                     screen = np.zeros((H, W), bool)

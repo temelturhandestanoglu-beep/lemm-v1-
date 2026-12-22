@@ -27,12 +27,12 @@ jobs:
         shell: cmd
         run: cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\window_size217.cpp /Fe:pencere.exe && pencere.exe
   trail:
-    if: contains(github.event.head_commit.message, '[iz-olc]')
+    if: contains(github.event.head_commit.message, '[iz-olc]') || contains(github.event.head_commit.message, '[halka]')
     strategy:
       fail-fast: false
       matrix:
         engine: [f5, ffx64]
-        scenes: ['play', 'wall slow', 'swap menu']
+        scenes: ${{ fromJSON(contains(github.event.head_commit.message, '[halka]') && '["play --ring", "slow --ring"]' || '["play", "wall slow", "swap menu"]') }}
     runs-on: windows-2025
     timeout-minutes: 70
     steps:
