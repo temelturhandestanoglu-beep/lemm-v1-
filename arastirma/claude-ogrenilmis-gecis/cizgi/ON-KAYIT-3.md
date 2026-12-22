@@ -2,7 +2,7 @@
 
 Sonuçlar görülmeden yazıldı. Kayıtlar bellek sınırı yüzünden bu yazıdan önce başladı; hiçbir çıktı karesi açılmadı ve puanlanmadı. Yalnız girdi resimlerine, sahneler bozuk mu diye bakıldı. Kural bundan sonra değişmez.
 
-**Kural:** `kural3.patch` (taban `14097c0b`), `il.comp` SHA-256 `a2b2c3d2f70744638e7bf13836619a6e87a11d32c37fe596d99c9bef134a947a`. İkinci sınavdaki kurala göre üç fark var:
+**Kural:** `kural3.patch` (taban `14097c0b`), `il.comp` SHA-256 `a2b2c3d2f70744638e7bf13836619a6e87a11d32c37fe596d99c9bef134a947a`. Derlenmiş hali `renodx_il_sade.spv` `1fe0a6298fd45e0a092cf98ce9fe18172c2b1b619beebeb6774d2d1e6f0de759`. İkinci sınavdaki kurala göre üç fark var:
 
 1. Yeni açılan yerin tonu, piramit dolgusundan değil, 18 ve 30 piksel ötedeki aynı renkli ve güvenilen duvardan geliyor. Ani ışıktan sonra kapalı.
 2. 2,00 üstündeki ek güç, çevrenin ortalama güvenine tam bağlı (eskiden yarısı bağlıydı).
@@ -28,3 +28,5 @@ Sonuçlar görülmeden yazıldı. Kayıtlar bellek sınırı yüzünden bu yazı
 3,00 için Gerçek 2'nin 3,00 karşılığı yok; çizgide yine 2,00'lik Gerçek 2 sınırı kullanılıyor. Bu daha sıkı bir sınır.
 
 Bir sınır bile aşılırsa kural sınavdan kalmış sayılır ve öyle yazılır.
+
+**Not (02:22, puanlamadan önce):** kaynak denetimi, bloğun sonunda boş bir `#else` satırı istiyor. O satırla `il.comp` SHA-256 `779d26f8d53681888f96f34f83736760745ab35ab1b05d1984bdeaa4a5733d9e` oldu. Derlenmiş shader bayt bayt aynı.
