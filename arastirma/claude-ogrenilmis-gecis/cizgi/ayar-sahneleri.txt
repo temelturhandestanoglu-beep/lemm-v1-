@@ -1,0 +1,6 @@
+ad       | sahne 0: baski  cizgi (olagan) | sahne 1: baski  cizgi (olagan) | sahne 2: baski  cizgi (olagan) | cizgi-olagan ort
+S2       |        0.033   0.72  (0.41)  |        0.038   0.76  (0.50)  |        0.091   1.47  (1.17)  | 0.69
+u.2      |        0.024   0.38  (0.38)  |        0.024   0.37  (0.39)  |        0.067   1.06  (1.09)  | 0.02
+             G2 rms    genis isik rms       dE  ayrinti     uyum   oynama tek/cift
+S2            4.410    3.971    7.107    1.837    0.990    0.971    2.032    0.809
+u             4.329    3.900    8.375    1.810    0.989    0.970    1.857    0.728

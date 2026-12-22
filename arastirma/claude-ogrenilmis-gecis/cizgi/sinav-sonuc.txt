@@ -1,0 +1,34 @@
+            cizgi    baski   G2 rms  ayrinti       dE   oynama tek/cift
+S2          0.304    0.121    2.915    0.995    0.976    1.176    0.646
+S3          0.157    0.162    3.560    1.007    1.444    1.278    0.684
+O2          0.147    0.142    3.234    0.997    1.124    1.361    0.874
+O3          0.147    0.183    3.864    1.010    1.588    1.455    0.906
+G2          0.096    0.108    0.000    1.000    0.000    0.000    0.000
+u2          0.094    0.103    2.864    0.992    0.970    1.181    0.640
+u3          0.105    0.114    3.514    1.005    1.461    1.263    0.697
+
+u2 / S2 sahne sahne
+  dur           cizgi 0.00->0.00  baski 0.000->0.000  rms 0.61->0.61  ayrinti 0.996->0.996  oynama 0.19->0.19  tek/cift 0.09->0.09  L/a/b +0.00/+0.00/-0.00  gecti
+  gren-koyu     cizgi 0.00->0.00  baski 0.040->0.017  rms 1.39->1.30  ayrinti 1.049->1.043  oynama 0.64->0.56  tek/cift 0.35->0.29  L/a/b -0.00/-0.00/-0.00  gecti
+  titrek        cizgi 0.00->0.00  baski 0.000->0.000  rms 2.65->2.62  ayrinti 0.998->0.995  oynama 1.10->1.07  tek/cift 0.62->0.60  L/a/b -0.01/+0.00/-0.00  gecti
+  3sahis-donus  cizgi 1.04->0.00  baski 0.143->0.129  rms 4.97->4.85  ayrinti 0.963->0.960  oynama 1.49->1.49  tek/cift 0.79->0.77  L/a/b -0.01/+0.00/-0.00  gecti
+  hizli-cit     cizgi 0.00->0.00  baski 0.080->0.060  rms 8.45->8.44  ayrinti 1.067->1.066  oynama 4.16->4.14  tek/cift 2.13->2.10  L/a/b +0.00/-0.00/+0.00  gecti
+  silah-blok    cizgi 0.00->0.00  baski 0.078->0.061  rms 2.95->2.63  ayrinti 0.944->0.938  oynama 1.21->1.13  tek/cift 0.62->0.57  L/a/b -0.03/-0.02/-0.03  gecti
+  parcacik      cizgi 0.00->0.00  baski 0.000->0.000  rms 1.83->1.84  ayrinti 0.983->0.983  oynama 0.63->0.69  tek/cift 0.33->0.34  L/a/b -0.01/-0.00/+0.00  gecti
+  isik          cizgi 0.00->0.00  baski 0.258->0.234  rms 2.95->2.93  ayrinti 0.944->0.940  oynama 1.15->1.22  tek/cift 1.02->1.07  L/a/b -0.00/-0.00/+0.00  gecti
+  ileri         cizgi 0.00->0.00  baski 0.210->0.205  rms 1.81->1.84  ayrinti 0.975->0.976  oynama 0.69->0.79  tek/cift 0.31->0.35  L/a/b -0.00/+0.00/+0.00  gecti
+  cok-koyu      cizgi 1.09->0.66  baski 0.037->0.011  rms 1.54->1.57  ayrinti 1.027->1.027  oynama 0.49->0.53  tek/cift 0.20->0.22  L/a/b -0.01/-0.00/-0.00  gecti
+  GENEL: cizgi ort <= %50 gecti, baski ort <= %60 KALDI, ayrinti ort >= .985 gecti, oynama ort <= Sade KALDI, tek/cift ort <= Sade gecti, uzaklik ort <= 1.01 gecti | SAHNE KALAN: yok
+
+u3 / S3 sahne sahne
+  dur           cizgi 0.00->0.00  baski 0.000->0.000  rms 1.44->1.44  ayrinti 1.019->1.019  oynama 0.21->0.21  tek/cift 0.09->0.09  L/a/b -0.00/-0.00/+0.00  gecti
+  gren-koyu     cizgi 0.00->0.00  baski 0.040->0.021  rms 1.44->1.28  ayrinti 1.045->1.037  oynama 0.66->0.57  tek/cift 0.36->0.29  L/a/b +0.00/+0.03/+0.02  gecti
+  titrek        cizgi 0.00->0.00  baski 0.000->0.000  rms 4.06->4.05  ayrinti 1.017->1.014  oynama 1.13->1.11  tek/cift 0.63->0.62  L/a/b -0.01/+0.00/-0.01  gecti
+  3sahis-donus  cizgi 0.00->0.00  baski 0.141->0.143  rms 5.57->5.54  ayrinti 1.007->1.011  oynama 1.78->1.80  tek/cift 0.83->0.83  L/a/b +0.04/+0.02/-0.03  gecti
+  hizli-cit     cizgi 0.00->0.00  baski 0.083->0.068  rms 8.60->8.52  ayrinti 1.064->1.046  oynama 4.39->4.28  tek/cift 2.17->2.44  L/a/b +0.00/-0.06/-0.12  titreme
+  silah-blok    cizgi 0.00->0.00  baski 0.077->0.077  rms 3.57->3.34  ayrinti 0.974->0.969  oynama 1.33->1.22  tek/cift 0.69->0.64  L/a/b -0.04/-0.03/-0.05  gecti
+  parcacik      cizgi 0.00->0.00  baski 0.000->0.000  rms 2.66->2.64  ayrinti 0.964->0.963  oynama 0.70->0.73  tek/cift 0.37->0.36  L/a/b -0.03/-0.01/-0.02  gecti
+  isik          cizgi 0.00->0.00  baski 0.259->0.264  rms 2.99->3.00  ayrinti 0.963->0.975  oynama 1.31->1.26  tek/cift 1.16->1.07  L/a/b +0.07/+0.01/-0.02  gecti
+  ileri         cizgi 0.00->0.00  baski 0.495->0.214  rms 3.70->3.72  ayrinti 0.997->0.995  oynama 0.75->0.87  tek/cift 0.34->0.39  L/a/b +0.00/+0.00/-0.01  titreme
+  cok-koyu      cizgi 1.10->0.74  baski 0.036->0.014  rms 1.56->1.61  ayrinti 1.020->1.022  oynama 0.53->0.59  tek/cift 0.21->0.24  L/a/b +0.01/-0.01/+0.00  gecti
+  GENEL: cizgi ort <= %50 KALDI, baski ort <= %60 KALDI, ayrinti ort >= .985 gecti, oynama ort <= Sade gecti, tek/cift ort <= Sade KALDI | SAHNE KALAN: [('hizli-cit', 'titreme'), ('ileri', 'titreme')]
