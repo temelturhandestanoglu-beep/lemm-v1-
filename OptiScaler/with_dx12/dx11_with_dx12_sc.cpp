@@ -3,6 +3,7 @@
 
 #include <with_dx12/with_dx12.h>
 #include <with_dx12/dx11_with_dx12_sync.h>
+#include <with_dx12/WindowSize217.h>
 
 #include <hooks/FG_Hooks.h>
 #include <menu/menu_overlay_dx.h>
@@ -170,6 +171,27 @@ void WaitForFgBackBuffers(IDXGISwapChain* swapchain)
         Sleep(2);
     }
     LOG_WARN("XeFG still holds a back buffer after 500 ms");
+}
+
+// 0 for the width or the height is the window's: the game's window, not the hidden one its own chain sits on.
+void SizeOfWindow(IDXGISwapChain* swapchain, HWND window, UINT& width, UINT& height)
+{
+    if (width != 0 && height != 0)
+        return;
+
+    RECT client {};
+    WindowSize217::Size shown, chain;
+    if (window != nullptr && GetClientRect(window, &client))
+        shown = { UINT(client.right - client.left), UINT(client.bottom - client.top) };
+    DXGI_SWAP_CHAIN_DESC desc {};
+    if (swapchain != nullptr && SUCCEEDED(swapchain->GetDesc(&desc)))
+        chain = { desc.BufferDesc.Width, desc.BufferDesc.Height };
+
+    const auto size = WindowSize217::Resolve({ width, height }, shown, chain);
+    LOG_INFO("Dx11wDx12SC resize to {}x{}: window {}x{}, swapchain {}x{}, taken as {}x{}", width, height, shown.width,
+             shown.height, chain.width, chain.height, size.width, size.height);
+    width = size.width;
+    height = size.height;
 }
 
 bool IsSame(IDXGISwapChain* swapchain, UINT bufferCount, UINT width, UINT height, DXGI_FORMAT format, UINT flags)
@@ -711,6 +733,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
     LOG_DEBUG("Dx11wDx12SC ResizeBuffers: count {}, size {}x{}, format {}, flags {:X}", BufferCount, Width, Height,
               (UINT) NewFormat, SwapChainFlags);
     NewFormat = FlipFormat(NewFormat);
+    SizeOfWindow(_fgSwapChain, _handle, Width, Height);
 
     const bool skipFgResize = IsSame(_fgSwapChain, BufferCount, Width, Height, NewFormat, SwapChainFlags);
     const bool synchronizeXeFGPresent = skipFgResize && State::Instance().activeFgOutput == FGOutput::XeFG &&
@@ -983,6 +1006,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
 
     if (_real3 == nullptr)
         return ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags);
+    SizeOfWindow(_fgSwapChain, _handle, Width, Height);
 
     const bool skipFgResize = IsSame(_fgSwapChain, BufferCount, Width, Height, Format, SwapChainFlags);
     const bool synchronizeXeFGPresent = skipFgResize && State::Instance().activeFgOutput == FGOutput::XeFG &&

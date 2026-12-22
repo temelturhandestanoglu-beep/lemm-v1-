@@ -5,6 +5,27 @@ on:
 permissions:
   contents: read
 jobs:
+  # The crash and memory fixes taken over: each probe was red on 470134b9.
+  cokme:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          for probe in tests/dx11_*.py tests/dxgi_release*.py tests/window_size217.py tests/lemmylevni2/test_fsr4_intrinsics.py tests/lemmylevni2/test_ffx_versions.py; do
+            echo "== $probe"
+            python3 -B "$probe"
+          done
+  pencere:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: 0 x 0 resize on the hidden window (D3D11 WARP)
+        shell: cmd
+        run: cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\window_size217.cpp /Fe:pencere.exe && pencere.exe
   trail:
     if: contains(github.event.head_commit.message, '[iz-olc]')
     strategy:
