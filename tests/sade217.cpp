@@ -21,6 +21,7 @@ struct Setup
     bool dropouts = false; // frames without motion vectors
     unsigned style = 0;
     bool light = false; // drawLight() in place of the fixture's scenes
+    int wall = 0;       // drawWall(): 1 the wall alone, 2 with a figure in front of it
 };
 // A smooth still wall. Two frames of a light over all of it, but for one small lamp that stays as it was: the only
 // place whose reprojected increments are still usable then.
@@ -40,6 +41,46 @@ void drawLight(Frame& colour, Frame& motion, unsigned i)
             std::memcpy(colour.mapped + y * colour.pitch + x * 4, rgb, 4);
             std::memcpy(motion.mapped + y * motion.pitch + x * 4, still, 4);
         }
+}
+// A turning camera: an almost plain wall slides by, a bright figure in front of it stays where it is on the screen (a
+// character seen from behind, a weapon). The wall that comes out from behind it looks the same in place as a frame ago.
+constexpr int Slide = 11, FigureX = 58, FigureY = 36;
+bool figure(int x, int y, int grow = 0)
+{
+    const int dx = x - FigureX, dy = y - FigureY, a = 13 + grow, b = 20 + grow;
+    return dx * dx * b * b + dy * dy * a * a < a * a * b * b;
+}
+void drawWall(Frame& colour, Frame& motion, Frame& depth, unsigned i, bool withFigure)
+{
+    const int t = int(i) % int(Length);
+    for (int y = 0; y < int(H); ++y)
+        for (int x = 0; x < int(W); ++x)
+        {
+            const bool front = withFigure && figure(x, y), knob = (x / 4 + y / 5) % 3 == 0;
+            const float wall = 61.f + .06f * float(x + Slide * t) + .05f * float(y);
+            const uint8_t rgb[4] { uint8_t(front ? (knob ? 236 : 168) : wall), uint8_t(front ? (knob ? 232 : 121) : wall * .71f),
+                                   uint8_t(front ? (knob ? 214 : 190) : wall * .62f), 255 };
+            const _Float16 back[2] { static_cast<_Float16>(front || !t ? 0 : Slide), 0 };
+            const float z = front ? .18f : .82f;
+            std::memcpy(colour.mapped + y * colour.pitch + x * 4, rgb, 4);
+            std::memcpy(motion.mapped + y * motion.pitch + x * 4, back, 4);
+            std::memcpy(depth.mapped + y * depth.pitch + x * 4, &z, 4);
+        }
+}
+// The largest difference a figure makes to the picture of the wall, away from where it stands and from the border the
+// wall comes in at. The network looks one pixel around: nothing of the figure belongs there.
+float markOnTheWall(const Image& with, const Image& without)
+{
+    float worst = 0;
+    for (int y = 2; y < int(H) - 2; ++y)
+        for (int x = 2; x < int(W) - Slide - 12; ++x)
+            if (!figure(x, y, 3))
+                for (int c = 0; c < 3; ++c)
+                {
+                    const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
+                    worst = std::max(worst, std::abs(float(with[at]) - float(without[at])));
+                }
+    return worst;
 }
 // The hardest step in what the pass added (output - input), over 4 pixels, away from the lamp and the border.
 float hardestStep(const Image& out, const Image& in)
@@ -163,6 +204,8 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         draw(colour, motion, depth, i, scene);
         if (setup.light)
             drawLight(colour, motion, i);
+        if (setup.wall)
+            drawWall(colour, motion, depth, i, setup.wall == 2);
         out.shown.emplace_back();
         for (unsigned y = 0; y < H; ++y)
             for (unsigned x = 0; x < W; ++x)
@@ -385,7 +428,25 @@ try
         require(step[Plain][0] < 2.f && step[Plain][1] <= step[Shared][1] + .5f, "sudden light: a plate with hard edges on a smooth wall");
     }
     std::puts("PASS no plate on a smooth wall after a sudden light");
-    std::puts("PASS Sade test: network input, method switches, fallback, sudden light on the real RenoDX stage, synthetic network");
+    // 6. A figure that stays on the screen leaves nothing of itself on the wall that slides out from behind it, at 3.00 with
+    // the depth guide as well: neither its increments nor the outline of where they were found unusable.
+    for (float strength : { 2.f, 3.f })
+    {
+        constexpr Setup alone { "wall", true, false, 0, false, 1 }, before { "figure", true, false, 0, false, 2 };
+        float mark[2] {};
+        for (const Rule rule : { Shared, Plain })
+        {
+            const std::vector<Choice> plan(Length, { rule, strength });
+            const auto wall = play(gpu, net, tap, spv, plan, 0, Length, alone), both = play(gpu, net, tap, spv, plan, 0, Length, before);
+            for (unsigned i = 2; i < Length; ++i)
+                mark[rule] = std::max(mark[rule], markOnTheWall(both.rgb[i], wall.rgb[i]));
+        }
+        std::printf("figure before a sliding wall %.2f: largest mark left on the wall, shared %.0f, Sade %.0f codes\n", strength,
+                    mark[Shared], mark[Plain]);
+        require(mark[Plain] <= 2.f, "a figure leaves its outline on the wall behind it");
+    }
+    std::puts("PASS no outline of a figure on the wall it uncovers");
+    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall on the real RenoDX stage, synthetic network");
     return 0;
 }
 catch (const std::exception& e)

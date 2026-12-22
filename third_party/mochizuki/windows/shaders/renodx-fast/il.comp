@@ -24,7 +24,7 @@ layout(local_size_x = 16, local_size_y = 16) in;
 // all of them takes the registers of the heaviest - the fill's - and every step runs at its occupancy). Unspecialised:
 // the push block's mode.
 layout(constant_id = 0) const uint kStep = 0xFFFFu;
-// LEMMY_SADE (renodx_il_sade*.spv, 2.1.17 Sade test): step 1 alone with the plain display rule. The network's input,
+// LEMMY_SADE (renodx_il_sade*.spv, 2.1.17 Sade test): step 1 with the plain display rule, and step 7 before it. The network's input,
 // the increments, their trust and the fill are written by the shared pair's own steps, so they are the same for both.
 #ifdef LEMMY_SADE
 #define STEP 1u
@@ -52,7 +52,11 @@ layout(set = 0, binding = 16, rgba16f) uniform image2D D4;
 layout(set = 0, binding = 17, rgba16f) uniform image2D D5;
 layout(set = 0, binding = 18, rgba16f) uniform image2D D6;
 layout(set = 0, binding = 19, rgba16f) uniform image2D D7;
+#ifdef LEMMY_SADE
+layout(set = 0, binding = 20, rgba16f) uniform image2D Hist;   // (free once the network has read it: step 7 writes it, step 1 reads it)
+#else
 layout(set = 0, binding = 20, rgba16f) uniform writeonly image2D Hist;
+#endif
 // last frame's Base (Base is a pair: this frame's is written while last frame's is read)
 layout(set = 0, binding = 21) uniform texture2D BasePrev;
 // how far the moved increments are to be trusted at this pixel (mode 0 -> mode 1)
@@ -519,10 +523,63 @@ vec3 pair_strength(vec3 first, vec3 pair, float offset, float confidence) {
     return pair_boost(b, d * gain, offset * confidence);
 }
 
+#ifdef LEMMY_SADE
+// Step 7: what step 1 needs to read around a pixel, set aside before step 1 writes over it - this frame's measurement and
+// how far last frame's increments were usable here (Hist), this pass's own old increment (D2: a pair has no third slot).
+void set_aside(ivec2 ip) {
+    const vec3 zin = (pc.flags & 268435456u) != 0u ? imageLoad(Base, ip).rgb : imageLoad(Proxy, ip).rgb;
+    imageStore(Hist, ip, vec4(imageLoad(Answer, ip).rgb - zin, clamp(imageLoad(Trust, ip).r, 0.0, 1.0)));
+    imageStore(D2, ip, vec4(ld(pc.slot, ip), 0.0));
+}
+// The share of the pass that was not measured in this frame. All that is known of it is a frame old: its own increment,
+// this pass's old one beside it, and the test that says where the two still belong. Taken pixel by pixel they draw what is
+// gone - the outline of a figure on the wall it has just uncovered, the edge of a light that went out. So they count only
+// as means over the like-coloured places around, and every line, edge and grain comes from this frame's own measurement:
+//   mean(other) + slope * (fresh - mean(fresh))                       slope: the other pass on this one, fitted around here
+//   + .6 * (mean(fresh) - mean(this pass's old increment))            as far as the old increments were not usable
+vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
+    const bool keep = (pc.flags & 268435456u) != 0u;
+    const ivec2 ip = ivec2(px), last = ivec2(pc.size) - 1;
+    const vec2 p = vec2(px) + 0.5;
+    const uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
+    const float speed = length(texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale);
+    const bool slow = speed < 0.75;
+    const bool usable = imageLoad(Hist, ip).a >= 0.999 && lvb(3u, other, p, false, vec4(0.0)).a > 0.998;   // (all around here)
+    vec3 m = vec3(0.0), f = vec3(0.0), old = vec3(0.0);
+    float sum = 0.0, mf = 0.0, ff = 0.0, used = 0.0, change = 0.0;
+    for (int k = 0; k < 9; ++k) {   // the pixel, four places 4 pixels off across, four 9 pixels off along the axes
+        const ivec2 off = k == 0 ? ivec2(0) : k < 5 ? ivec2((k & 1) == 0 ? 4 : -4, (k & 2) == 0 ? 4 : -4)
+                                                    : ivec2(k == 5 ? 9 : k == 6 ? -9 : 0, k == 7 ? 9 : k == 8 ? -9 : 0);
+        const ivec2 c = clamp(ip + off, ivec2(0), last);
+        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here;
+        const vec4 now = imageLoad(Hist, c);
+        const vec3 was = ld(other, c);
+        const float w = (k == 0 ? 1.0 : k < 5 ? 0.7788 : 0.5311) * (exp(-dot(d, d) / 0.0016) + 1e-4);
+        m += w * was; f += w * now.rgb; sum += w;
+        mf += w * dot(was, now.rgb); ff += w * dot(now.rgb, now.rgb);
+        if (!usable) { old += w * imageLoad(D2, c).rgb; used += w * now.a; }
+        if (slow && k < 5) { const vec3 e = abs(colour - texelFetch(BasePrev, c, 0).rgb); change = max(change, max(e.r, max(e.g, e.b))); }
+    }
+    m /= sum; f /= sum; old /= sum; used = usable ? 1.0 : used / sum;
+    const float slope = clamp((mf / sum - dot(m, f)) / (max(ff / sum - dot(f, f), 0.0) + 4e-6), 0.0, 2.0);
+    // A sudden light leaves a wide area without one usable increment, where the fill is a few stray pixels spread over a
+    // block of 64 (a plate with hard edges), or nothing: there the old increments count only as far as there are any.
+    const float some = usable ? 1.0 : mix(smoothstep(0.02, 0.25, lvb(6u, other, p, false, vec4(0.0)).a), 1.0, used);
+    const vec3 share = m * some + mix(0.6, slope, used) * (fresh - f) + (1.0 - used) * 0.6 * (f - old * some);
+    // Nothing moves and nothing has changed around here: both passes have measured this very picture.
+    const float still = slow ? (1.0 - smoothstep(0.25, 0.75, speed)) * (1.0 - smoothstep(0.75 / 255.0, 2.5 / 255.0, change)) : 0.0;
+    return mix(share, old_share, still);
+}
+#else
+#endif
 void body(uvec2 px);
 void main() {
     const uvec2 px = gl_GlobalInvocationID.xy;
     const bool live = all(lessThan(px, pc.size));
+#ifdef LEMMY_SADE
+    if (pc.mode == 7u) { if (live) set_aside(ivec2(px)); return; }
+#else
+#endif
     if(STEP==6u){stable_reduce(px,live);return;}
     if (STEP == 0u && (pc.flags & 536870912u) != 0u) {   // (every invocation of the group: the barriers)
         if (live) body(px);
@@ -763,20 +820,10 @@ void body(uvec2 px) {
             if(i==(pc.slot+1u)%pc.n)display_age=value.a<-.5?clamp(-value.a-1,0,kMature1):kMature1;
             // kept: the next frames start clean
             if (i != pc.slot && trust < 1.0) { v = mix(fresh, v, trust); st(i, ip, v); }
-            if (i != pc.slot && repair > 0.0)
 #ifdef LEMMY_SADE
-            {
-                // The missing pass where reprojection failed: its neighbours' fill (their tone) stays, and what this
-                // frame measured here beyond the same fill of its own slot (the fine detail) is added. The neighbours
-                // count only as far as there are any: a sudden light leaves a wide area without one usable increment,
-                // where the fill is a few stray pixels spread over a block of 64 (a plate with hard edges), or nothing.
-                const float used = clamp(imageLoad(Trust, ip).r, 0.0, 1.0);
-                const float near = mix(smoothstep(.02, .25, lvb(6u, i, vec2(px) + .5, false, vec4(0.0)).a), 1.0, used);
-                v = v * near + (1.0 - used) * .6 * (fresh - ld(pc.slot, ip) * near);
-                // Reprojected, but this slot's own last answer does not fit any more (it can be such a plate): the shared rule.
-                v = mix(v, predict_other(fresh), max(repair - (1.0 - used), 0.0));
-            }
+            if (i != pc.slot && pc.n == 2u && (pc.flags & 65536u) != 0u) v = joined(i, px, v, fresh, b.rgb);
 #else
+            if (i != pc.slot && repair > 0.0)
                 v = mix(v, predict_other(fresh), repair);
 #endif
             o = post(i, o, o + v);
@@ -786,9 +833,15 @@ void body(uvec2 px) {
         if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);
 #endif
         if (pc.n == 2u && pc.strength_delta != 0.0) {
+#ifdef LEMMY_SADE
+            // The joined share holds no line of last frame's, so more of it needs no veto by depth or by reprojection: those
+            // two would draw the outline of what stood here.
+            float confidence = pc.strength_delta > 0.0 ? pair_detail(ip, b.rgb) : 1.0;
+#else
             float confidence = trust * (1.0 - repair);
             if (pc.strength_delta > 0.0)
                 confidence *= pair_detail(ip, b.rgb) * boost_depth(ip);
+#endif
             o = pair_strength(first, o, pc.strength_delta, confidence);
         }
         // (flags & 262144, research NR_IL_DEBUG=1: mode 0's trust shown - not used = red)

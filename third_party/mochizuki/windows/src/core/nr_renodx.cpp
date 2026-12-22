@@ -2663,7 +2663,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 }
                 static const bool prof_modes = [] { const char* e = std::getenv("NR_IL_PROFMODES"); return e && e[0] == '1'; }();
                 if (prof_modes) m.mark_name = "il" + std::to_string(mode);
-                const auto program = mode == 1u ? il_display : il_program;   // (Sade's holds step 1 only: its base pipeline)
+                const auto program = mode == 1u || mode == 7u ? il_display : il_program;   // (Sade's holds these two only: its base pipeline)
+                if (program != il_program) v[14] = m.il_inc[o][0].view;   // (step 7 -> step 1: last frame's increments, all moved by now)
                 m.step_pipeline = mode < 8 ? m.programs[program].steps[mode] : VK_NULL_HANDLE;
                 m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, nx, ny);
                 m.step_pipeline = VK_NULL_HANDLE;
@@ -2729,6 +2730,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 m.network_motion = {};
                 after_network();
                 if (stable && !sade) { m.il_lfcur ^= 1u; il(6u, slot, false); m.il_lf_valid = true; }
+                if (sade) il(7u, slot, false);   // (step 1 writes in place: what it reads around a pixel is set aside first)
                 il(1u, slot, false);
                 m.il_last[slot] = m.il_frame++;
             }
