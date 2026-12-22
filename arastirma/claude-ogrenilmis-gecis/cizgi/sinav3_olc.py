@@ -1,7 +1,7 @@
 """sinav3_olc.py : ucuncu sinavin tek puanlamasi. Y: dondurulmus kural, S: ilk paketteki Sade, N: bir onceki kural (14097c0b), O: Ortak Hizli, G2: Gercek 2 (2,00). Sinirlar ON-KAYIT-3.md'de."""
 import sys,json,numpy as np; import olcgen as o
-D='/dev/shm/'; Y=lambda a:[f'{D}u3a-{a}.raw',f'{D}u3b-{a}.raw']
-S=o.Sinav([D+'y3a.bin',D+'y3b.bin'],{a+g:Y(a+g) for a in 'YSNO' for g in '23'},[D+'g3a-G2.raw',D+'g3b-G2.raw',D+'g3c-G2.raw'],meta=D+'yeni3.bin')
+D='/dev/shm/'; Y=lambda a:[f'{D}u3{p}-{a}.raw' for p in 'abc']
+S=o.Sinav([D+f'y3{p}.bin' for p in 'abc'],{a+g:Y(a+g) for a in 'YSNO' for g in '23'},[D+'g3a-G2.raw',D+'g3b-G2.raw',D+'g3c-G2.raw'],meta=D+'yeni3.bin')
 if __name__=='__main__':
     ad=[a+g for g in '23' for a in 'YNSO']+['G2']; T=o.tablo(S,ad); json.dump(dict(ad=S.AD,olcu=T),open(D+'yeni3-ozet.json','w'),indent=0)
     m=lambda a,q:float(np.mean([r[q] for r in T[a] if q in r])); kaldi=[]
