@@ -236,8 +236,23 @@ for file, (before, after, edits) in REVIEW_SADE.items():
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
 
+# The last Release of the wrapped swapchain unlocks the object's own mutex before the object is deleted (it was unlocked in
+# freed memory). Owner's order of 23 Dec 2026, item 10. tests/dxgi_release_lifetime.py is red on the older blob.
+REVIEW_RELEASE = {
+    'OptiScaler/wrapped/wrapped_swapchain.cpp': ('0f8ef7318720b1a30964b65965fa0e2426d96caf', 'fc8ef3e9b0a8f23670a3442a9b7ba7c9a02a1aa2', (
+        (1025, 1029, b'    if (ret == 0)\n'),
+        (1140, 1140, b'\n        delete this;\n'),
+        (1142, 1143, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_RELEASE.items():
+    if file in REVIEW:
+        raise ValueError("Unexpected Release parent " + file)
+    REVIEW[file] = (before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data
