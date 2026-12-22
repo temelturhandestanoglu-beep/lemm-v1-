@@ -1,0 +1,43 @@
+#version 450
+// 0..2 x, 3..4 filtered backward flow, 5..7 Sade, 8 age, 9..11 FP16 local style.
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) buffer Replay { uint data[]; };
+layout(push_constant) uniform Params { int stage; int start; } pc;
+const int W=256, F=W*W, P=10*F;
+const ivec2 dirs[8]=ivec2[8](ivec2(0,1),ivec2(0,-1),ivec2(1,0),ivec2(-1,0),
+    ivec2(1,1),ivec2(-1,-1),ivec2(1,-1),ivec2(-1,1));
+const int radii[4]=int[4](4,12,24,40);
+float get(int plane,int i) { return uintBitsToFloat(data[plane*P+i]); }
+vec3 rgb(int c,int i) {return vec3(get(c,i),get(c+1,i),get(c+2,i));}
+vec2 mv(int i){return vec2(get(3,i),get(4,i));}
+void main(){
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    int t=pc.start+int(gl_GlobalInvocationID.z);
+    int i=t*F+p.y*W+p.x;
+    uint age=data[8*P+i];
+    vec3 s=rgb(5,i);
+    precise vec3 val=s;
+    if (age==1u || age==2u){
+        precise vec3 accum=vec3(0);
+        precise float mass=0;
+        vec3 x=rgb(0,i);
+        for(int r=0;r<4;++r) for(int k=0;k<8;++k) {
+            ivec2 q=p+radii[r]*dirs[k];
+            if(any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,ivec2(W))))continue;
+            int j=t*F+q.y*W+q.x;
+            if(data[8*P+j]!=0u || any(greaterThanEqual(abs(mv(i)-mv(j)),vec2(1))))continue;
+            vec3 neighbor=rgb(0,j);
+            vec3 d=abs(neighbor-x);
+            precise float wt=max(1.0-max(d.r,max(d.g,d.b))/(48.0/255.0),0.0);
+            wt*=wt;
+            accum+=wt*(rgb(5,j)-neighbor);
+            mass+=wt;
+        }
+        precise vec3 delta=(accum-mass*(s-x))/(mass+1.0);
+        val=clamp(s+(age==1u ? .75 : .375)*delta,0.0,1.0);
+    }
+    vec3 h=vec3(unpackHalf2x16(packHalf2x16(val.rg)),unpackHalf2x16(packHalf2x16(vec2(val.b,0))).x);
+    data[9*P+i]=floatBitsToUint(h.x);
+    data[10*P+i]=floatBitsToUint(h.y);
+    data[11*P+i]=floatBitsToUint(h.z);
+}

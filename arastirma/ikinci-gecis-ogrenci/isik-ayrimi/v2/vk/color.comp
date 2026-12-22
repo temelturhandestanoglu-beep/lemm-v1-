@@ -1,0 +1,72 @@
+#version 450
+// balanced.refine alone, causal dispatch per frame. 0..2 source RGB,
+// 3..4 filtered motion, 5..7 Sade, 8 age (uint), 9..11 local_style,
+// 12..14 transported previous RGB, 15..17 result.
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) buffer Replay { uint data[]; };
+layout(push_constant) uniform Params { int stage; int start; } pc;
+const int W=256, F=W*W, P=10*F;
+
+float get(int c,int i) { return uintBitsToFloat(data[c*P+i]); }
+vec3 rgb(int c,int i) { return vec3(get(c,i),get(c+1,i),get(c+2,i)); }
+void put(int c,int i,vec3 v) {
+    data[c*P+i] = floatBitsToUint(v.r);
+    data[(c+1)*P+i] = floatBitsToUint(v.g);
+    data[(c+2)*P+i] = floatBitsToUint(v.b);
+}
+vec3 toHalf(vec3 v) {
+    return vec3(unpackHalf2x16(packHalf2x16(v.rg)),
+                unpackHalf2x16(packHalf2x16(vec2(v.b,0))).x);
+}
+float max3(vec3 v) { return max(max(v.x,v.y),v.z); }
+float min3(vec3 v) { return min(min(v.x,v.y),v.z); }
+float magnitude(vec3 v) { return max3(abs(v))*255.0; }
+float curve(float a,float b,float v) {
+    precise float z = clamp((v-a)/(b-a),0.0,1.0);
+    precise float s = z*z*(3.0-2.0*z);
+    return s;
+}
+vec3 ycc(vec3 v) {
+    precise float y = .2126*v.r + .7152*v.g + .0722*v.b;
+    return vec3(y,v.r-y,v.b-y);
+}
+float product(vec3 a,vec3 b) {
+    precise float v = a.x*b.x + a.y*b.y + a.z*b.z;
+    return v;
+}
+float along(vec3 v,vec3 d) { return product(ycc(v),d)*255.0; }
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    int t = pc.start + int(gl_GlobalInvocationID.z);
+    int i = t*F + p.y*W + p.x;
+    vec3 base = rgb(5,i);
+    if (t == 0) { put(15,i,base); return; }
+    ivec2 a = p + ivec2(roundEven(vec2(get(3,i),get(4,i))));
+    ivec2 q = clamp(a,ivec2(0),ivec2(W-1));
+    int j = (t-1)*F + q.y*W + q.x;
+    uint age = data[8*P+i];
+    vec3 prior = age == 1u ? rgb(0,j) : rgb(12,j);
+    put(12,i,prior);
+    if (age == 0u || age > 2u || any(notEqual(q,a))) {
+        put(15,i,base);
+        return;
+    }
+
+    vec3 c = rgb(0,i);
+    vec3 change = rgb(9,i)-base;
+    vec3 fresh = base-c;
+    precise vec3 d = ycc(prior-c);
+    d /= max(sqrt(product(d,d)),1e-5);
+    float signal = magnitude(fresh);
+    float mid = curve(.02,.08,min(max3(c),1.0-min3(c)));
+    precise float guard = max(curve(-.25,1.25,-along(change,d)),
+                              curve(12.0,36.0,signal)*mid);
+    float quiet = max(curve(1.5,5.0,magnitude(change)),curve(6.0,12.0,signal));
+    precise vec3 transfer = change*guard*quiet;
+    precise float amount = curve(.45,.70,max3(c)-min3(c))*curve(5.0,18.0,along(fresh,d));
+    amount *= 1.0-curve(24.0,52.0,signal);
+    amount *= age == 1u ? .30 : .195;
+    precise vec3 result = base+transfer-amount*(fresh+transfer);
+    put(15,i,toHalf(clamp(result,0.0,1.0)));
+}
