@@ -1,0 +1,6 @@
+sahne n_gecis nesneli + nesnesiz es, HDR FP16 dogrusal, 16 kare
+yontem | Gercek 2'ye fark: rms, dE ort, >=2,3 % | ort kayma RGB | cift iz: alan %, siddet | titreme / G2 (nesnesiz)
+v217   | 1.150  0.427  0.20 | +0.28 +0.21 +0.24 | 3.29  0.227 | 0.777
+SADE   | 0.984  0.388  0.15 | +0.17 +0.11 +0.13 | 1.10  0.079 | 0.820
+Sade - 2.1.17: ort 0.389 en buyuk 9.0
+tam siyah / tam beyaz piksel payi {'v217': (0.0, 0.0), 'SADE': (0.0, 0.0), 'G2': (0.0, 0.0)}

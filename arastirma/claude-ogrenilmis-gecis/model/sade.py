@@ -46,7 +46,7 @@ class Sade:
         s = Sade(); ekran = s.kare(x, mv, ag)        # sıfırlamada s = Sade()
 
     İkinci geçişin girdisi x + doldurulmuş A'dır. Yani bozuk A ağa verilmez, çevresinden gelen A verilir. Üründe de böyledir."""
-    def __init__(self): self.t=0; self.x=self.mv=None; self.y=None
+    def __init__(self,sapma=False): self.t=0; self.x=self.mv=None; self.y=None; self.sapma=sapma   # True: gerçek shader'daki ek kural (repair'in "disagreement" kısmı)
     def kare(self,x,mv,ag):
         x=np.asarray(x,np.float32); mv=np.asarray(mv,np.float32)
         if self.t==0: A=ag(x,1)-x; g=np.clip(x+A,0,255); B=ag(g,2)-g; self.y=[A,B]; o=x+A+B
@@ -54,5 +54,8 @@ class Sade:
             (A,B),T=hazirla(x,self.x,mv,self.mv,self.y); T=T[...,None]
             if self.t%2==0: f=ag(x,1)-x; eski,diger=A,B; self.y=[f,B]
             else: g=np.clip(x+A,0,255); f=ag(g,2)-g; eski,diger=B,A; self.y=[A,f]
-            o=x+f+diger+(1-T)*PAY*(f-eski)
+            pay=1-T
+            if self.sapma:   # aynı geçişin yeni ölçümü eskisinden belirgin ayrıldıysa, güven tam olsa da farkın bir payı eksik geçişe eklenir
+                n=lambda a:np.sqrt((a*a).sum(-1,keepdims=True))/255; d=n(eski-f); pay=np.maximum(pay,.65*_s(.012,.075,d)*_s(.3,1.1,d/(.006+np.maximum(n(eski),n(f)))))
+            o=x+f+diger+pay*PAY*(f-eski)
         self.x,self.mv,self.t=x,mv,self.t+1; return np.clip(o,0,255)

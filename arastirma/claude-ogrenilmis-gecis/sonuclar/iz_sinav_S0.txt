@@ -1,0 +1,18 @@
+kar nesne yok, atlandi
+piksel-kare {'witcher3': 112868, 'satranc': 32536, 'alien': 21032, 'waw_renk': 135682}
+                | gorunur iz alani % (Gercek 2'den fazla)        | siddet                                  | OZ iz alani %, siddet
+                |   witcher3   satranc     alien  waw_renk   esit agirlik |   witcher3   satranc     alien  waw_renk   esit agirlik |
+Gercek 2        |       0.00      0.00      0.00      0.00      0.00      |      0.000     0.000     0.000     0.000     0.000      |  53.52 2.707
+Gercek 1        |       5.44     68.65     28.76      8.22     27.77      |      0.215     2.907     1.011     0.386     1.129      |  30.13 1.243
+Ekstrapolasyon  |       1.07     48.81      5.64      5.53     15.26      |      0.054     1.438     0.318     0.262     0.518      |  50.15 2.089
+GPT 57          |       1.12     52.74      6.98      4.61     16.36      |      0.055     1.524     0.353     0.250     0.545      |  51.95 2.174
+F4t             |       7.35     47.59     25.44      3.93     21.08      |      0.262     1.651     0.821     0.214     0.737      |  57.55 2.958
+SADE            |       2.83     23.14      9.49      3.44      9.73      |      0.137     1.303     0.378     0.196     0.504      |  55.49 2.763
+v217            |       4.82     41.32     22.22     11.01     19.85      |      0.225     1.797     0.768     0.426     0.804      |  59.14 2.870
+Gercek 2         Ortak Hizliya gore: alan +100%  siddet +100%
+Gercek 1         Ortak Hizliya gore: alan -40%  siddet -40%
+Ekstrapolasyon   Ortak Hizliya gore: alan +23%  siddet +36%
+GPT 57           Ortak Hizliya gore: alan +18%  siddet +32%
+F4t              Ortak Hizliya gore: alan -6%  siddet +8%
+SADE             Ortak Hizliya gore: alan +51%  siddet +37%
+v217             Ortak Hizliya gore: alan +0%  siddet +0%
