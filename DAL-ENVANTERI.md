@@ -38,6 +38,15 @@ Sade’nin benek düzeltmesi ile Ton ve renk eşleme tek test paketinde birleşt
 
 **Duruyor:** güncel paket 17661644974 ve derlemesi 17660049452, oyunda denenen ilk Sade paketi 17589543215, derleme ve test günlüklerinin tamamı. Eski ara derlemeler 30 günde kendiliğinden silinir.
 
+| Kayıt | Önce | Sonra |
+|---|---:|---:|
+| Dal | 45 | 44 |
+| Etiket | 29 | 29 |
+| Yayın | 6 | 6 |
+| Geçici derleme dosyası | 810 | 807 |
+
+Sonuç aynı gün ayrıca denetlendi: eksilen üç dosya listedekilerle aynı, kalan 807 dosyanın kimliği temizlikten önceki listeyle birebir. Öbür dallar aynı kayıtta. Ayrıca `ana` dalının eski ucu yeni ucun atası.
+
 Dalı geri getirmek için `git push origin 7bfb6e344dec238fccc323af269e2dd655d854ad:refs/heads/work/lemmylevni-2.1.17-renk`.
 
 ## 23 Aralık 2026 · Depo düzeni
@@ -69,7 +78,7 @@ Bir dalı geri getirmek için `git push origin <son kayıt>:refs/heads/<dal>`.
 <details>
 <summary>Silinen 119 geçici dosya, 2.656.746.673 bayt</summary>
 
-Derleme günlükleri kaldı. Ölçüm dosyalarındaki sayılar günlüklerde ve raporda da var. Eski paketler ve ara derlemeler kendi kaydından yeniden üretilebilir. İlk Sade paketi (17589543215), güncel paket (17633070735) ve onun derlemesi (17632341303) duruyor.
+Derleme günlükleri kaldı. Ölçüm dosyalarındaki sayılar günlüklerde ve raporda da var. Eski paketler ve ara derlemeler kendi kaydından yeniden üretilebilir. İlk Sade paketi (17589543215) duruyor. O sabahın paketi (17633070735) ve derlemesi (17632341303) de o zaman bırakılmıştı, aynı gün 16:01’de [silindi](#23-aralık-2026--renk-çalışması-sade-dalına-alındı).
 
 | Çalışma | Ne | Dosya kimlikleri | Bayt |
 |---|---|---|---:|
