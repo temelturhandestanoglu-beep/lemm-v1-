@@ -149,6 +149,8 @@ float3 Shift(float3 c,float2 at){
  float y=dot(c,L);float3 p=float3(at,(Step(y)+.5)/STEPS);
  return C0.SampleLevel(linearClamp,p,0).rgb+(c.r-y)*C1.SampleLevel(linearClamp,p,0).rgb+(c.b-y)*C2.SampleLevel(linearClamp,p,0).rgb;
 }
+// The nearest value the FP16 target can hold: a store drops the rest on some hardware, and with it a whole 10 bit code.
+float3 Near(float3 v){return asfloat((asuint(v)+0x1000u)&~0x1fffu);}
 [numthreads(8,8,1)]void Match(uint3 id:SV_DispatchThreadID){
  if(any(id.xy>=size))return;
  float4 game=A0.Load(int3(id.xy,0)),src=A1.Load(int3(id.xy,0));
@@ -173,7 +175,7 @@ float3 Shift(float3 c,float2 at){
   if(v<k)v=k*exp((v-k)/max(k,.001/255));
   e=min(v,ay)-ay;
  }
- O0[id.xy]=float4(saturate(a+strength*(c+e-d)),src.a);
+ O0[id.xy]=float4(Near(saturate(a+strength*(c+e-d))),src.a);
 }
 )";
 
