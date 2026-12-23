@@ -7,6 +7,9 @@
 
 namespace
 {
+// The scenes below are drawn for a picture 128 pixels wide. They are judged on one five times that size, S: at 128 an 8 x 8 block,
+// for which the settled wall is worked out (il.comp, step 2), is as wide as all it is read from. No game is that small.
+constexpr int S = int(W) / 128;
 enum Rule { Shared, Plain, Extrapolated };
 struct Choice
 {
@@ -26,7 +29,7 @@ struct Setup
 };
 // A smooth still wall. Two frames of a light over all of it, but for one small lamp that stays as it was: the only
 // place whose reprojected increments are still usable then.
-constexpr int LightOn = 5, LightOff = 7, LampX = 20, LampY = 24, LampSize = 6;
+constexpr int LightOn = 5, LightOff = 7, LampX = 20 * S, LampY = 24 * S, LampSize = 6 * S;
 bool lamp(int x, int y) { return x >= LampX && x < LampX + LampSize && y >= LampY && y < LampY + LampSize; }
 void drawLight(Frame& colour, Frame& motion, unsigned i)
 {
@@ -35,7 +38,7 @@ void drawLight(Frame& colour, Frame& motion, unsigned i)
     for (int y = 0; y < int(H); ++y)
         for (int x = 0; x < int(W); ++x)
         {
-            const float wall = (74.f + .12f * float(x) + .1f * float(y)) * gain;
+            const float wall = (74.f + (.12f * float(x) + .1f * float(y)) / float(S)) * gain;
             const uint8_t rgb[4] { uint8_t(lamp(x, y) ? 128 : wall), uint8_t(lamp(x, y) ? 122 : wall * .96f),
                                    uint8_t(lamp(x, y) ? 131 : wall * .9f), 255 };
             const _Float16 still[2] {};
@@ -45,10 +48,10 @@ void drawLight(Frame& colour, Frame& motion, unsigned i)
 }
 // A turning camera: an almost plain wall slides by, a bright figure in front of it stays where it is on the screen (a
 // character seen from behind, a weapon). The wall that comes out from behind it looks the same in place as a frame ago.
-constexpr int Slide = 11, FigureX = 58, FigureY = 36;
+constexpr int Slide = 11 * S, FigureX = 58 * S, FigureY = 36 * S, Apart = 3 * S; // (Apart: how far from a figure its marks are looked for)
 bool figure(int x, int y, int grow = 0)
 {
-    const int dx = x - FigureX, dy = y - FigureY, a = 13 + grow, b = 20 + grow;
+    const long long dx = x - FigureX, dy = y - FigureY, a = 13 * S + grow, b = 20 * S + grow;
     return dx * dx * b * b + dy * dy * a * a < a * a * b * b;
 }
 void drawWall(Frame& colour, Frame& motion, Frame& depth, unsigned i, bool withFigure)
@@ -57,8 +60,8 @@ void drawWall(Frame& colour, Frame& motion, Frame& depth, unsigned i, bool withF
     for (int y = 0; y < int(H); ++y)
         for (int x = 0; x < int(W); ++x)
         {
-            const bool front = withFigure && figure(x, y), knob = (x / 4 + y / 5) % 3 == 0;
-            const float wall = 61.f + .06f * float(x + Slide * t) + .05f * float(y);
+            const bool front = withFigure && figure(x, y), knob = (x / (4 * S) + y / (5 * S)) % 3 == 0;
+            const float wall = 61.f + (.06f * float(x + Slide * t) + .05f * float(y)) / float(S);
             const uint8_t rgb[4] { uint8_t(front ? (knob ? 236 : 168) : wall), uint8_t(front ? (knob ? 232 : 121) : wall * .71f),
                                    uint8_t(front ? (knob ? 214 : 190) : wall * .62f), 255 };
             const _Float16 back[2] { static_cast<_Float16>(front || !t ? 0 : Slide), 0 };
@@ -90,7 +93,7 @@ void drawPan(Frame& colour, Frame& motion, Frame& depth, unsigned i)
 }
 // A figure runs along a still wall. What it uncovers showed the figure a frame ago: no old increment is usable there, and
 // the nearest ones around are partly the figure's own.
-constexpr int Run = 7, RunFrom = 22;
+constexpr int Run = 7 * S, RunFrom = 22 * S;
 bool runner(int x, int y, int t, int grow = 0) { return figure(x - (RunFrom + Run * t) + FigureX, y, grow); }
 void drawRun(Frame& colour, Frame& motion, Frame& depth, unsigned i, bool withFigure)
 {
@@ -99,7 +102,7 @@ void drawRun(Frame& colour, Frame& motion, Frame& depth, unsigned i, bool withFi
         for (int x = 0; x < int(W); ++x)
         {
             const bool front = withFigure && runner(x, y, t);
-            const float wall = 118.f + .05f * float(x) + .04f * float(y);
+            const float wall = 118.f + (.05f * float(x) + .04f * float(y)) / float(S);
             const uint8_t rgb[4] { uint8_t(front ? 30 : wall), uint8_t(front ? 208 : wall * .93f),
                                    uint8_t(front ? 226 : wall * .84f), 255 };
             const _Float16 back[2] { static_cast<_Float16>(front && t ? -Run : 0), 0 };
@@ -116,7 +119,7 @@ float trailOnTheWall(const Image& with, const Image& without, int t)
     size_t count = 0;
     for (int y = 2; y < int(H) - 2; ++y)
         for (int x = 2; x < int(W) - 2; ++x)
-            if (runner(x, y, t - 1) && !runner(x, y, t, 3))
+            if (runner(x, y, t - 1) && !runner(x, y, t, Apart))
                 for (int c = 0; c < 3; ++c, ++count)
                 {
                     const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
@@ -172,7 +175,7 @@ float unevenStrength(const Image& with3, const Image& with2, const Image& wall3,
     size_t count = 0;
     for (int y = 2; y < int(H) - 2; ++y)
         for (int x = 2; x < int(W) - 2; ++x)
-            if (uncovered(x, y, t, 3))
+            if (uncovered(x, y, t, Apart))
                 for (int c = 0; c < 3; ++c, ++count)
                 {
                     const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
@@ -188,7 +191,7 @@ float wrongTone(const Image& with, const Image& without, int t)
     size_t count = 0;
     for (int y = 2; y < int(H) - 2; ++y)
         for (int x = 2; x < int(W) - 2; ++x)
-            if (uncovered(x, y, t, 3))
+            if (uncovered(x, y, t, Apart))
                 for (int c = 0; c < 3; ++c, ++count)
                 {
                     const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
@@ -208,7 +211,7 @@ float oldOutlines(const Image& with, const Image& without, int t)
     for (int k = 1; k <= Unsettled + 1 && k <= t; ++k)
         for (int y = 3; y < int(H) - 3; ++y)
             for (int x = 3; x < int(W) - 3; ++x)
-                if (runner(x, y, t - k) && !runner(x - 1, y, t - k) && !runner(x + 1, y, t, 3))
+                if (runner(x, y, t - k) && !runner(x - 1, y, t - k) && !runner(x + 1, y, t, Apart))
                 {
                     sum += std::abs(off(x + 1, y) - off(x - 2, y));
                     ++count;
@@ -221,8 +224,8 @@ float markOnTheWall(const Image& with, const Image& without)
 {
     float worst = 0;
     for (int y = 2; y < int(H) - 2; ++y)
-        for (int x = 2; x < int(W) - Slide - 12; ++x)
-            if (!figure(x, y, 3))
+        for (int x = 2; x < int(W) - Slide - 12 * S; ++x)
+            if (!figure(x, y, Apart))
                 for (int c = 0; c < 3; ++c)
                 {
                     const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
@@ -230,7 +233,7 @@ float markOnTheWall(const Image& with, const Image& without)
                 }
     return worst;
 }
-// The hardest step in what the pass added (output - input), over 4 pixels, away from the lamp and the border.
+// The hardest step in what the pass added (output - input), over 4 pixels of the scene, away from the lamp and the border.
 float hardestStep(const Image& out, const Image& in)
 {
     const auto edit = [&](int x, int y, int c)
@@ -245,16 +248,17 @@ float hardestStep(const Image& out, const Image& in)
         return sum / 9.f;
     };
     const auto far = [](int x, int y)
-    { return x < LampX - 8 || x >= LampX + LampSize + 8 || y < LampY - 8 || y >= LampY + LampSize + 8; };
+    { return x < LampX - 8 * S || x >= LampX + LampSize + 8 * S || y < LampY - 8 * S || y >= LampY + LampSize + 8 * S; };
     float worst = 0;
-    for (int y = 4; y < int(H) - 8; ++y)
-        for (int x = 4; x < int(W) - 8; ++x)
+    constexpr int step = 4 * S;
+    for (int y = 4; y < int(H) - 2 * step; ++y)
+        for (int x = 4; x < int(W) - 2 * step; ++x)
             for (int c = 0; c < 3; ++c)
             {
-                if (far(x, y) && far(x + 4, y))
-                    worst = std::max(worst, std::abs(edit(x + 4, y, c) - edit(x, y, c)));
-                if (far(x, y) && far(x, y + 4))
-                    worst = std::max(worst, std::abs(edit(x, y + 4, c) - edit(x, y, c)));
+                if (far(x, y) && far(x + step, y))
+                    worst = std::max(worst, std::abs(edit(x + step, y, c) - edit(x, y, c)));
+                if (far(x, y) && far(x, y + step))
+                    worst = std::max(worst, std::abs(edit(x, y + step, c) - edit(x, y, c)));
             }
     return worst;
 }
@@ -474,8 +478,9 @@ try
     const std::string spv = argv[2];
     if (argc == 5)
     {
-        // The settled wall's places are read once for a whole group of pixels (il.comp, gather). The picture is, to the
-        // bit, the one of a shader whose pixels all read for themselves. One place off is seen in every one of them.
+        // The settled wall's places are read once for a whole group of blocks (il.comp, gather), step 1's nine places once for
+        // a group of pixels (read_around). The picture is, to the bit, the one of a shader that reads them one by one. One
+        // place off is seen in every one of them.
         for (const Setup setup : { Setup { "figure", true, false, 0, false, 5 }, Setup { "figure without depth", false, false, 0, false, 5 },
                                    Setup { "unsettled", true, false, 0, false, 5, true }, Setup { "unsettled without depth", false, false, 0, false, 5, true } })
             for (float strength : { 2.f, 3.f })
@@ -491,11 +496,13 @@ try
                     off += now[i] != shifted[i];
                 }
                 require(off, at(setup, "the scene never reads the settled wall", 0));
-                std::printf("PASS %s %.2f: %ux%u, %u frames equal to pixel by pixel reads, one place off seen on %u\n", setup.name,
+                std::printf("PASS %s %.2f: %ux%u, %u frames equal to reads one by one, one place off seen on %u\n", setup.name,
                             strength, W, H, Length, off);
             }
         return 0;
     }
+    if (S == 1)
+    {
     constexpr Setup setups[] = { { "plain" }, { "guided", true }, { "dropouts", true, true }, { "natural", true, false, 1 } };
 
     // 1. The rule changes the display only: the network is shown the same bytes, on the same frames, in the same slots.
@@ -599,6 +606,9 @@ try
         require(std::find(fallback.plain.begin(), fallback.plain.end(), true) == fallback.plain.end(),
                 "Missing Sade files reported as Sade");
         std::puts("PASS missing Sade shaders fall back to the shared pair, bit for bit");
+    }
+    std::puts("PASS Sade test: network input, method switches, fallback on the real RenoDX stage, synthetic network");
+    return 0;
     }
     // 5. A sudden light leaves no usable increment over a wide area but for a few stray pixels. Their increments must
     // not be spread over a block of 64 pixels: on a smooth wall the picture stays smooth, during the light and after it.
@@ -716,7 +726,7 @@ try
             require(line[Plain] <= 1.3f, "old outlines of a running figure are lines on the wall");
         }
     std::puts("PASS the settled wall's tone behind a running figure, no old outlines");
-    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall, steady wall, running figure, unsettled network, old outlines on the real RenoDX stage, synthetic network");
+    std::puts("PASS Sade test: sudden light, uncovered wall, steady wall, running figure, unsettled network, old outlines on the real RenoDX stage, synthetic network");
     return 0;
 }
 catch (const std::exception& e)

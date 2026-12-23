@@ -13,6 +13,10 @@
 //    frame's BasePrev; mode 3 is not run)
 #extension GL_EXT_samplerless_texture_functions : require
 #extension GL_GOOGLE_include_directive : require
+#ifdef LEMMY_SADE
+#extension GL_EXT_control_flow_attributes : require
+#else
+#endif
 // NR_STYLE_GRADE_CLOSED ([Network] Style Grade Acceleration, the *_ga programs): the grade in closed form
 #ifdef NR_STYLE_GRADE_CLOSED
 #include "../rdna4/include/nr_style_grade_closed.glsl"
@@ -23,11 +27,15 @@ layout(local_size_x = 16, local_size_y = 16) in;
 // The step as a specialization constant: each step its own pipeline, compiled for its own path only (one pipeline for
 // all of them takes the registers of the heaviest - the fill's - and every step runs at its occupancy). Unspecialised:
 // the push block's mode.
-layout(constant_id = 0) const uint kStep = 0xFFFFu;
-// LEMMY_SADE (renodx_il_sade*.spv, 2.1.17 Sade test): step 1 with the plain display rule, and step 7 before it. The network's input,
-// the increments, their trust and the fill are written by the shared pair's own steps, so they are the same for both.
 #ifdef LEMMY_SADE
-#define STEP 1u
+layout(constant_id = 0) const uint kStep = 1u;   // (steps 0, 4 and 7 are always specialised)
+#else
+layout(constant_id = 0) const uint kStep = 0xFFFFu;
+#endif
+// LEMMY_SADE (renodx_il_sade*.spv, 2.1.17 Sade test): step 1 with the plain display rule, and step 7 before it. The network's input,
+// the increments, their trust and the fill are the shared pair's: steps 0 and 4 work out the same values with fewer reads.
+#ifdef LEMMY_SADE
+#define STEP kStep
 #define STABLE_APPLY 0
 #else
 #define STEP (kStep != 0xFFFFu ? kStep : pc.mode)
@@ -314,7 +322,7 @@ const int kShownWide = 4;
 const float kYoungN = 24.0, kYoungU0 = 0.3, kYoungU1 = 0.7, kYoungLead = 0.0;
 
 #ifdef LEMMY_SADE
-shared vec4 s_c17jump[1];shared vec2 s_c17stay[1];   // (steps 6 and 0 never run here: their group memory is left to s_place)
+shared vec4 s_c17jump[1];shared vec2 s_c17stay[1];   // (step 6 never runs here)
 #else
 shared vec4 s_c17jump[256];shared vec2 s_c17stay[256];
 #endif
@@ -448,7 +456,12 @@ layout(set = 0, binding = 44, rgba16f) uniform writeonly image2D L1Out;
 layout(set = 0, binding = 45, rg32f) uniform writeonly image2D DP1Out;
 #ifdef LEMMY_SADE
 shared vec4 s_pp[1];
-shared vec2 s_dp[1];
+shared vec2 s_dp[1];   // (pyramid_first)
+// Group memory, as much as each step needs of it: step 0 this frame's and last frame's pixels around the group and the pyramid's
+// first level, step 1 the pixels around the group that its nine places reach, step 2 the places, blocks and colours it works on, step 4
+// the pyramid's texels around the group.
+const uint kMem = kStep == 2u ? 5402u : kStep == 0u ? 6060u : kStep == 4u ? 676u : kStep == 1u ? 7152u : 1u;
+shared uint s_mem[kMem];
 #else
 shared vec4 s_pp[256];
 shared vec2 s_dp[256];
@@ -533,12 +546,37 @@ vec3 pair_strength(vec3 first, vec3 pair, float offset, float confidence) {
 }
 
 #ifdef LEMMY_SADE
+shared uint s_flag[64];   // (step 7: for each 8 x 8 block of the group; step 2: for each block; steps 1 and 4: the first, for the group)
+// How far the stored increments are usable around p, levels 3, 4 and 6 of the fill's pyramid (lvb's alpha): a group lies between
+// 4 x 4, 3 x 3 and 2 x 2 of their places, read once for all of it.
+shared float s_usable[29];
+int alpha_from(uint l) { return l == 3u ? 0 : l == 4u ? 16 : 25; }
+int alpha_wide(uint l) { return l == 3u ? 4 : l == 4u ? 3 : 2; }
+ivec2 alpha_first(uint l) { return ivec2(floor((vec2(gl_WorkGroupID.xy * 16u) + 0.5) / float(1u << l) - 0.5)); }
+void read_usable(texture2D L, uint l) {
+    const ivec2 k = ivec2(gl_LocalInvocationID.xy);
+    const int n = alpha_wide(l);
+    if (any(greaterThanEqual(k, ivec2(n)))) return;
+    uvec2 w = pc.size;
+    for (uint i = 0u; i < l; ++i) w = (w + 1u) / 2u;
+    const float a = texelFetch(L, clamp(alpha_first(l) + k, ivec2(0), ivec2(w) - 1) + ivec2(int((1u - pc.slot) * w.x), 0), 0).a;
+    s_usable[alpha_from(l) + n * k.y + k.x] = a;
+    if (l == 3u && a < 1.0) atomicOr(s_flag[0], 1u);   // (not all of the group is)
+}
+float usable_around(uint l, vec2 p) {
+    const vec2 f = p / float(1u << l) - 0.5, b0 = floor(f), t = f - b0;
+    const ivec2 at = ivec2(b0) - alpha_first(l);
+    const int n = alpha_wide(l), i = alpha_from(l) + n * at.y + at.x;
+    return mix(mix(s_usable[i], s_usable[i + 1], t.x), mix(s_usable[i + n], s_usable[i + n + 1], t.x), t.y);
+}
+bool known_here(ivec2 ip, float me);
+vec4 known_at(int t);
 // How lately this place came out from behind something nearer: 1 in this frame, falling to 0 over six frames, so that it
 // draws no border anywhere. By the depth guide: did something nearer stand a frame ago where this place was then? If not,
 // what last frame had for the place is taken along with it (the alpha of the slot it measured, st_meta in step 1), whatever
 // moved: the camera, the figure or both. A game without depth: a place counts as uncovered where last frame's increments
 // could not be followed though they could around it (a light over all of the picture leaves none around).
-float lately(ivec2 ip) {
+float lately(ivec2 ip, float trust, float stays) {
     const vec2 p = vec2(ip) + 0.5;
     const uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
     const vec2 q = p + texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
@@ -549,17 +587,19 @@ float lately(ivec2 ip) {
     const float before = clamp(max(src(1u - pc.slot, at).a, max(src(1u - pc.slot, min(at + 2, end)).a, src(1u - pc.slot, max(at - 2, ivec2(0))).a)) - 1.0 / 6.0, 0.0, 1.0);
     if ((pc.flags & 2147483648u) != 0u)
         return texelFetch(DepthPrev, ivec2(q), 0).r > 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7) ? 1.0 : before;
-    const float lost = max(1.0 - smoothstep(0.25, 0.75, imageLoad(Trust, ip).r),
-                           smoothstep(0.25, 0.75, ld4(pc.slot, ip).a) * smoothstep(0.5, 2.0, distance(p, q)));
-    return lost > before ? max(before, lost * smoothstep(0.05, 0.3, lvb(6u, 1u - pc.slot, p, false, vec4(0.0)).a)) : before;
+    const float lost = max(1.0 - smoothstep(0.25, 0.75, trust), smoothstep(0.25, 0.75, stays) * smoothstep(0.5, 2.0, distance(p, q)));
+    return lost > before ? max(before, lost * smoothstep(0.05, 0.3, usable_around(6u, p))) : before;
 }
 // Step 7: what step 1 needs to read around a pixel, set aside before step 1 writes over it - this frame's measurement and
 // how far last frame's increments were usable here (Hist), this pass's own old increment (D2: a pair has no third slot)
 // and how lately the place was uncovered (D2's alpha).
 void set_aside(ivec2 ip) {
     const vec3 zin = (pc.flags & 268435456u) != 0u ? imageLoad(Base, ip).rgb : imageLoad(Proxy, ip).rgb;
-    imageStore(Hist, ip, vec4(imageLoad(Answer, ip).rgb - zin, clamp(imageLoad(Trust, ip).r, 0.0, 1.0)));
-    imageStore(D2, ip, vec4(ld(pc.slot, ip), lately(ip)));
+    const vec4 mine = pc.slot == 0u ? imageLoad(D0, ip) : imageLoad(D1, ip);
+    const float trust = imageLoad(Trust, ip).r, late = lately(ip, trust, mine.a);
+    imageStore(Hist, ip, vec4(imageLoad(Answer, ip).rgb - zin, clamp(trust, 0.0, 1.0)));
+    imageStore(D2, ip, vec4(mine.rgb, late));
+    if (late > 0.0) atomicOr(s_flag[2u * (gl_LocalInvocationID.y >> 3) + (gl_LocalInvocationID.x >> 3)], 1u);
 }
 // The share of the pass that was not measured in this frame. All that is known of it is a frame old: its own increment,
 // this pass's old one beside it, and the test that says where the two still belong. Taken pixel by pixel they draw what is
@@ -583,23 +623,57 @@ vec3 g_fill = vec3(0.0);
 vec4 g_answer, g_frame;
 vec3 g_fresh, g_first, g_both, g_shown[2];
 vec3 pair_ld(uint i, ivec2 c) { return i == 0u ? imageLoad(D0, c).rgb : imageLoad(D1, c).rgb; }   // (ld, where only a pair can be)
+// The nine places of all the pixels of a group lie in its own 16 lines from 9 pixels before it to 9 after it (34 wide), and in the 9 lines
+// above and below those from 4 before to 4 after (24 wide): 976 pixels, read once for the group (seven words each: this frame's
+// measurement and the trust, this pass's old increment and how lately uncovered, the picture, the other pass's increment).
+void read_one(ivec2 t, uint at) {
+    const ivec2 c = clamp(ivec2(gl_WorkGroupID.xy * 16u) + t, ivec2(0), ivec2(pc.size) - 1);
+    const vec4 now = imageLoad(Hist, c), own = imageLoad(D2, c);
+    const vec3 colour = (pc.flags & 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, was = pair_ld(1u - pc.slot, c);
+    s_mem[at] = packHalf2x16(now.rg); s_mem[at + 1u] = packHalf2x16(now.ba); s_mem[at + 2u] = packHalf2x16(own.rg); s_mem[at + 3u] = packHalf2x16(own.ba);
+    s_mem[at + 4u] = packHalf2x16(colour.rg); s_mem[at + 5u] = packHalf2x16(vec2(colour.b, was.r)); s_mem[at + 6u] = packHalf2x16(was.gb);
+}
+void read_around() {
+    const uvec2 l = gl_LocalInvocationID.xy;
+    const uint own = 34u * l.y + l.x;
+    read_one(ivec2(l) - ivec2(9, 0), 7u * own);
+    read_one(ivec2(l) + ivec2(7, 0), 7u * own + 112u);
+    if (l.x < 2u) read_one(ivec2(l) + ivec2(23, 0), 7u * own + 224u);   // (the last two of the 34)
+    for (uint k = gl_LocalInvocationIndex; k < 432u; k += 256u) {
+        const uint v = (k * 2731u) >> 16, u = k - 24u * v;   // (k / 24)
+        read_one(ivec2(int(u) - 4, v < 9u ? int(v) - 9 : int(v) + 7), 7u * (544u + k));
+    }
+}
+// Where the nine places of this pixel lie there (kAround).
+uint g_place[9];
+uint line_at(int y) { return y >= 0 && y < 16 ? 34u * uint(y) + 9u : 548u + 24u * uint(y < 0 ? y + 9 : y - 7); }
+void find_around() {
+    const ivec2 l = ivec2(gl_LocalInvocationID.xy);
+    const uint x = uint(l.x), own = 34u * uint(l.y) + 9u + x, up = line_at(l.y - 4) + x, down = line_at(l.y + 4) + x;
+    g_place = uint[9](7u * own, 7u * up - 28u, 7u * up + 28u, 7u * down - 28u, 7u * down + 28u, 7u * own + 63u, 7u * own - 63u, 7u * (line_at(l.y + 9) + x), 7u * (line_at(l.y - 9) + x));
+}
+vec4 now_at(uint at) { return vec4(unpackHalf2x16(s_mem[at]), unpackHalf2x16(s_mem[at + 1u])); }
+vec4 own_at(uint at) { return vec4(unpackHalf2x16(s_mem[at + 2u]), unpackHalf2x16(s_mem[at + 3u])); }
+void seen_at(uint at, out vec3 colour, out vec3 was) {
+    const vec2 b = unpackHalf2x16(s_mem[at + 5u]);
+    colour = vec3(unpackHalf2x16(s_mem[at + 4u]), b.x); was = vec3(b.y, unpackHalf2x16(s_mem[at + 6u]));
+}
 vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
     const bool keep = (pc.flags & 268435456u) != 0u;
     const ivec2 ip = ivec2(px), last = ivec2(pc.size) - 1;
     const vec2 p = vec2(px) + 0.5;
-    vec4 now[9];   // this frame's measurement, and the trust
-    vec3 own[9];   // this pass's old increment
-    const bool usable = imageLoad(Hist, ip).a >= 0.999 && lvb(3u, other, p, false, vec4(0.0)).a > 0.998;   // (all around here)
+    find_around();
+    const bool usable = now_at(g_place[0]).a >= 0.999 && usable_around(3u, p) > 0.998;   // (all around here)
     float fits = 0.0;
     {
         vec3 f = vec3(0.0), gap = vec3(0.0);
         float ff = 0.0, gg = 0.0;
-        for (int k = 0; k < 5; ++k) {
-            const ivec2 c = clamp(ip + kAround[k], ivec2(0), last);
-            const vec4 set = imageLoad(D2, c);
-            now[k] = imageLoad(Hist, c); own[k] = set.rgb; g_late += 0.2 * set.a; if (k == 0) g_here = set.a;
-            const vec3 g = own[k] - now[k].rgb;
-            f += 0.2 * now[k].rgb; gap += 0.2 * g; ff += 0.2 * dot(now[k].rgb, now[k].rgb); gg += 0.2 * dot(g, g);
+        [[unroll]] for (int k = 0; k < 5; ++k) {
+            const uint at = g_place[k];
+            const vec4 set = own_at(at);   // (this pass's old increment)
+            const vec3 now = now_at(at).rgb, g = set.rgb - now;
+            g_late += 0.2 * set.a; if (k == 0) g_here = set.a;
+            f += 0.2 * now; gap += 0.2 * g; ff += 0.2 * dot(now, now); gg += 0.2 * dot(g, g);
         }
         // What the pass's two answers differ by, beside a common shift, against the detail there is.
         if (usable) fits = 1.0 - smoothstep(0.3, 1.2, max(gg - dot(gap, gap), 0.0) / (max(ff - dot(f, f), 0.0) + 2e-6));
@@ -611,37 +685,48 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
     const bool slow = speed < 0.75;
     vec3 m = vec3(0.0), f = vec3(0.0), old = vec3(0.0), tm = vec3(0.0), tf = vec3(0.0);
     float sum = 0.0, mf = 0.0, ff = 0.0, used = 0.0, change = 0.0, tsum = 0.0, tmf = 0.0, tff = 0.0;   // (t..: trusted places)
-    for (int k = 0; k < 9; ++k) {   // the pixel, four places 4 pixels off across, four 9 pixels off along the axes
-        const ivec2 c = clamp(ip + kAround[k], ivec2(0), last);
-        if (k >= 5) { now[k] = imageLoad(Hist, c); own[k] = imageLoad(D2, c).rgb; }
-        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, was = pair_ld(other, c);
-        const float w = (k == 0 ? 1.0 : k < 5 ? 0.7788 : 0.5311) * (exp(-dot(d, d) / 0.0016) + 1e-4), t = w * now[k].a * now[k].a;
-        const float a = dot(was, now[k].rgb), b = dot(now[k].rgb, now[k].rgb);
-        m += w * was; f += w * now[k].rgb; mf += w * a; ff += w * b; sum += w;
-        tm += t * was; tf += t * now[k].rgb; tmf += t * a; tff += t * b; tsum += t;
-        old += w * own[k]; used += w * now[k].a;
-        if (slow && k < 5) { const vec3 e = abs(colour - texelFetch(BasePrev, c, 0).rgb); change = max(change, max(e.r, max(e.g, e.b))); }
+    if (usable && s_flag[0] == 0u) {   // (all of the group is: the same sums, without what only the rest of this needs)
+        [[unroll]] for (int k = 0; k < 9; ++k) {
+            const uint at = g_place[k];
+            vec3 colour, was;
+            seen_at(at, colour, was);
+            const vec3 n = now_at(at).rgb, d = colour - here;
+            const float w = (k == 0 ? 1.0 : k < 5 ? 0.7788 : 0.5311) * (exp(-dot(d, d) / 0.0016) + 1e-4);
+            m += w * was; f += w * n; mf += w * dot(was, n); ff += w * dot(n, n); sum += w;
+            if (slow && k < 5) { const vec3 e = abs(colour - texelFetch(BasePrev, clamp(ip + kAround[k], ivec2(0), last), 0).rgb); change = max(change, max(e.r, max(e.g, e.b))); }
+        }
+        m /= sum; f /= sum;
+        const float slope = clamp((mf / sum - dot(m, f)) / (max(ff / sum - dot(f, f), 0.0) + 4e-6), 0.0, 2.0);
+        const float still = slow ? (1.0 - smoothstep(0.25, 0.75, speed)) * (1.0 - smoothstep(0.75 / 255.0, 2.5 / 255.0, change)) : 0.0;
+        g_fill = m + slope * (fresh - f);
+        return mix(g_fill, old_share, max(still, fits));
+    }
+    [[unroll]] for (int k = 0; k < 9; ++k) {   // the pixel, four places 4 pixels off across, four 9 pixels off along the axes
+        const uint at = g_place[k];
+        vec3 colour, was;
+        seen_at(at, colour, was);
+        const vec4 now = now_at(at);   // (this frame's measurement, and the trust)
+        const vec3 d = colour - here;
+        const float w = (k == 0 ? 1.0 : k < 5 ? 0.7788 : 0.5311) * (exp(-dot(d, d) / 0.0016) + 1e-4), t = w * now.a * now.a;
+        const float a = dot(was, now.rgb), b = dot(now.rgb, now.rgb);
+        m += w * was; f += w * now.rgb; mf += w * a; ff += w * b; sum += w;
+        tm += t * was; tf += t * now.rgb; tmf += t * a; tff += t * b; tsum += t;
+        old += w * own_at(at).rgb; used += w * now.a;
+        if (slow && k < 5) { const vec3 e = abs(colour - texelFetch(BasePrev, clamp(ip + kAround[k], ivec2(0), last), 0).rgb); change = max(change, max(e.r, max(e.g, e.b))); }
     }
     m /= sum; f /= sum; old /= sum; g_used = used = usable ? 1.0 : used / sum;
     const float slope = clamp((mf / sum - dot(m, f)) / (max(ff / sum - dot(f, f), 0.0) + 4e-6), 0.0, 2.0);
     // A sudden light leaves a wide area without one usable increment, where the fill is a few stray pixels spread over a
     // block of 64 (a plate with hard edges), or nothing: there the old increments count only as far as there are any. For
     // the strength over 2.00 a place is new behind something that moves, not under a light over all of the picture.
-    const float area = usable ? 1.0 : lvb(6u, other, p, false, vec4(0.0)).a, wide = smoothstep(0.02, 0.25, area);
-    if (!usable) g_new = max(g_new, wide * max(1.0 - used, min(2.0 * (1.0 - lvb(4u, other, p, false, vec4(0.0)).a), 1.0)));
+    const float area = usable ? 1.0 : usable_around(6u, p), wide = smoothstep(0.02, 0.25, area);
+    if (!usable) g_new = max(g_new, wide * max(1.0 - used, min(2.0 * (1.0 - usable_around(4u, p)), 1.0)));
     const float some = mix(wide, 1.0, used);
     vec3 share = m * some + mix(0.6, slope, used) * (fresh - f) + (1.0 - used) * 0.6 * (f - old * some);
     g_fill = share;
-    if (used < 0.98 && area > 0.3) {
-        for (int k = 0; k < 16; ++k) {   // two rings, 18 and 30 pixels off
-            const float a = 0.7853982 * float(k & 7) + (k < 8 ? 0.0 : 0.3927);
-            const ivec2 c = clamp(ip + ivec2(round((k < 8 ? 18.0 : 30.0) * vec2(cos(a), sin(a)))), ivec2(0), last);
-            const vec4 n = imageLoad(Hist, c);
-            if (n.a < 0.5) continue;
-            const vec3 d = (keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb) - here, was = pair_ld(other, c);
-            const float t = 0.6 * exp(-dot(d, d) / 0.0016) * n.a * n.a;
-            tm += t * was; tf += t * n.rgb; tmf += t * dot(was, n.rgb); tff += t * dot(n.rgb, n.rgb); tsum += t;
-        }
+    if (used < 0.98 && area > 0.3 && known_here(ip, dot(here, vec3(.2126, .7152, .0722)))) {
+        const vec4 a = known_at(8), b = known_at(9);   // (two rings, 18 and 30 pixels off, as step 2 found them)
+        tm += a.a * a.rgb; tf += a.a * b.rgb; tmf += a.a * (b.a + dot(a.rgb, b.rgb)); tff += a.a * (known_at(6).a + dot(b.rgb, b.rgb)); tsum += a.a;
         const float known = smoothstep(0.01, 0.15, tsum) * smoothstep(0.3, 0.7, area);
         if (known > 0.0) {
             tm /= tsum; tf /= tsum;
@@ -658,105 +743,127 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
 // and the figure, count for nothing. It stands in for a share that is not known. For one that is known it does so only where
 // the whole wall in sight has one tone: on any other, far places tell little about the network's own shading here, and where
 // few are alike the edge of what they reach would show as a spot.
-struct Line { vec3 F, O, FI, OI, SS; float I, II, sum, fo, ff, ww; };   // the sums over the places: this frame's pass, the other one, both by brightness, their square
-void none(out Line s) { s.F = s.O = s.FI = s.OI = s.SS = vec3(0.0); s.I = s.II = s.sum = s.fo = s.ff = s.ww = 0.0; }
-void add(inout Line s, float w, vec3 n, vec3 was, float l) {
-    s.F += w * n; s.O += w * was; s.FI += w * l * n; s.OI += w * l * was; s.I += w * l; s.II += w * l * l; s.sum += w; s.ww += w * w;
-    s.fo += w * dot(n, was); s.ff += w * dot(n, n); s.SS += w * (n + was) * (n + was);
+// Step 2 works this out, not for every pixel: all of it changes slowly over the picture (the smallest window is a fortieth of
+// its width) and smoothly with the pixel's colour. So for each block of 16 x 16 pixels (8 x 8 in a small picture) it is worked
+// out for a few colours, evenly spaced in brightness from the block's darkest to its lightest along the line its colours lie on,
+// and step 1 reads each pixel's value between the two nearest. Step 1 finds the block's darkest, the spacing and their number in
+// StableCur, the values in D3.
+struct Line { vec3 F, O, FI, OI; float I, II, sum, qq, ww; };   // the sums over the places: this frame's pass, the other one, both by brightness, both passes' square
+void none(out Line s) { s.F = s.O = s.FI = s.OI = vec3(0.0); s.I = s.II = s.sum = s.qq = s.ww = 0.0; }
+void add(inout Line s, float w, vec3 n, vec3 was, float l, float qq) {
+    const float wl = w * l;
+    s.F += w * n; s.O += w * was; s.FI += wl * n; s.OI += wl * was; s.I += wl; s.II += wl * l; s.sum += w; s.qq += w * qq; s.ww += w * w;
 }
-// This frame's pass, the other one; the other pass on this one; how much such wall there is; the network's own detail on it, in
-// codes squared; 1 where all of it has one tone, to within a fraction of a code.
-struct Wall { vec3 own, oth; float s, found, rest, one; };
+// This frame's pass, the other one; how much such wall there is; the network's own detail on it, in codes squared; 1 where all
+// of it has one tone, to within a fraction of a code.
+struct Wall { vec3 own, oth; float found, rest, one; };
 Wall read(Line t, float me) {
-    Wall r; r.own = r.oth = vec3(0.0); r.s = r.found = r.rest = r.one = 0.0;
+    Wall r; r.own = r.oth = vec3(0.0); r.found = r.rest = r.one = 0.0;
     if (t.sum < 1e-3) return r;
     const float k = 1.0 / t.sum, I = t.I * k, v = max(t.II * k - I * I, 0.0) + 4e-5;
     const vec3 F = t.F * k, O = t.O * k, sf = clamp((t.FI * k - F * I) / v, vec3(-1.0), vec3(1.0)), so = clamp((t.OI * k - O * I) / v, vec3(-1.0), vec3(1.0));
     r.own = F + sf * (me - I); r.oth = O + so * (me - I);
-    r.s = clamp((t.fo * k - dot(F, O) + 0.6e-5) / (max(t.ff * k - dot(F, F), 0.0) + 1e-5), 0.0, 1.5);
     r.found = smoothstep(0.1, 1.5, t.sum);
-    r.rest = 65025.0 * dot(max(t.SS * k - (F + O) * (F + O) - (sf + so) * (sf + so) * (v - 4e-5), vec3(0.0)), vec3(1.0 / 3.0));
+    r.rest = 65025.0 / 3.0 * max(t.qq * k - dot(F + O, F + O) - dot(sf + so, sf + so) * (v - 4e-5), 0.0);
     const float e = (r.rest + t.ww * k * k) / 0.6, e2 = e * e;   // (few places prove little)
     r.one = r.found / (1.0 + e2 * e2);
     return r;
 }
 // The places the wall is read from stand still on the screen, on five grids: four for the settled wall, each wider than the last
-// one, and a fine one for what lies right beside. The pixels of a group share nearly all of them, so each place is read once for
-// the group (main: s_ask, gather) and kept here, 8 x 8 of a grid. A picture too small for that reads them pixel by pixel.
-struct Place { vec4 n, colour, was; };   // the measurement, its trust; the picture, how lately uncovered; the other pass's increment, the depth
-shared vec4 s_n[320], s_colour[320], s_was[320];
-shared uint s_ask;        // some pixel of the group needs them
-shared uint s_good[10];   // a bit for every place that counts: in the picture; for the settled wall also usable, and seen settled by both passes
-shared ivec4 s_first[5];  // each grid's place nearest to the group's first pixel (xy): worked out once, where it lies just between two all must take the same
+// one, and a fine one for what lies right beside. A group of 8 x 8 blocks shares nearly all of them: each is read once for the
+// group and kept here. A picture too small for that reads them for every colour.
+struct Place { vec4 n; vec3 colour, was; float late, near; };   // the measurement, its trust; the picture; the other pass's increment; how lately uncovered; the depth
+// s_mem: 453 places of 9 words (before them: the blocks' sums), 64 blocks of 12, 512 colours to work out, 45 rows of places that count
+shared ivec4 s_first[5];   // each grid's place nearest to the group's first block (xy): worked out once, where it lies just between two all must take the same
+shared uint s_total;
+const uint kBlocks = 4077u, kTasks = 4845u, kRows = 5357u;
+const int kWide[5] = int[5](11, 8, 6, 6, 14), kPlace[5] = int[5](0, 121, 185, 221, 257), kRow[5] = int[5](0, 11, 19, 25, 31);
+int side() { return pc.size.x >= 1440u ? 16 : 8; }   // (a block's)
 float cell_of(int g) {
     const vec4 cells = max(round(vec4(0.015, 0.045, 0.13, 0.3) * float(pc.size.x)), vec4(3.0, 6.0, 12.0, 24.0));
     return g < 4 ? cells[g] : max(round(0.0094 * float(pc.size.x)), 2.0);
 }
-bool together(float cell) { return cell >= 5.0; }   // (then a group of 16 pixels lies beside four places at most, on either axis)
+bool together(int g) { return ceil(float(7 * side()) / cell_of(g)) + 5.0 <= float(kWide[g]); }   // (as far as the middles of a group's blocks lie apart)
 Place place_at(ivec2 c) {
     Place q;
     q.n = imageLoad(Hist, c);
-    q.colour = vec4((pc.flags & 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, imageLoad(D2, c).a);
-    q.was = vec4(pair_ld(1u - pc.slot, c), (pc.flags & 2147483648u) != 0u ? imageLoad(DepthCur, c).r : 0.0);
+    q.colour = (pc.flags & 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb;
+    q.late = imageLoad(D2, c).a;
+    q.was = pair_ld(1u - pc.slot, c);
+    q.near = (pc.flags & 2147483648u) != 0u ? imageLoad(DepthCur, c).r : 0.0;
     return q;
 }
 void gather() {
     const ivec2 last = ivec2(pc.size) - 1;
-    for (uint j = gl_LocalInvocationIndex; j < 320u; j += 256u) {
-        const float cell = cell_of(int(j >> 6));
-        const ivec2 i = ivec2(j & 7u, (j >> 3) & 7u) - 2, c = ivec2(cell * vec2(s_first[j >> 6].xy + i));
-        // (only what lies within reach of the group's last pixel)
-        if (!together(cell) || any(greaterThan(cell * vec2(s_first[j >> 6].xy + i), vec2(gl_WorkGroupID.xy * 16u + 15u) + 2.5 * cell))) continue;
-        if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
+    for (int j = int(gl_LocalInvocationIndex); j < 453; j += 256) {
+        const int g = j < 121 ? 0 : j < 185 ? 1 : j < 221 ? 2 : j < 257 ? 3 : 4, k = j - kPlace[g], n = kWide[g];
+        const float cell = cell_of(g);
+        const ivec2 i = ivec2(k % n, k / n), c = ivec2(cell * vec2(s_first[g].xy + i - 2));
+        if (!together(g) || any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
         const Place q = place_at(c);
-        s_n[j] = q.n; s_colour[j] = q.colour; s_was[j] = q.was;
-        if (j >= 256u || (q.n.a >= 0.5 && q.colour.a < 0.5)) atomicOr(s_good[j >> 5], 1u << (j & 31u));
+        const uint at = 9u * uint(j);
+        s_mem[at] = packHalf2x16(q.n.rg); s_mem[at + 1u] = packHalf2x16(q.n.ba);
+        s_mem[at + 2u] = packHalf2x16(q.colour.rg); s_mem[at + 3u] = packHalf2x16(vec2(q.colour.b, q.late));
+        s_mem[at + 4u] = packHalf2x16(q.was.rg); s_mem[at + 5u] = floatBitsToUint(q.was.b);
+        s_mem[at + 6u] = floatBitsToUint(q.near); s_mem[at + 7u] = floatBitsToUint(dot(q.colour, vec3(.2126, .7152, .0722)));
+        s_mem[at + 8u] = floatBitsToUint(dot(q.n.rgb + q.was, q.n.rgb + q.was));
+        // (a bit for every place that counts: in the picture; for the settled wall also usable, and seen settled by both passes)
+        if (g == 4 || (q.n.a >= 0.5 && q.late < 0.5)) atomicOr(s_mem[kRows + uint(kRow[g] + i.y)], 1u << i.x);
     }
 }
-// The 5 x 5 places of grid g around the pixel, from its place `mid` of the group's 8 x 8 on: a bit for each that counts, row by row.
+Place kept_at(int j, out float l, out float qq) {
+    const uint at = 9u * uint(j);
+    Place q;
+    q.n = vec4(unpackHalf2x16(s_mem[at]), unpackHalf2x16(s_mem[at + 1u]));
+    const vec2 b = unpackHalf2x16(s_mem[at + 3u]);
+    q.colour = vec3(unpackHalf2x16(s_mem[at + 2u]), b.x); q.late = b.y;
+    q.was = vec3(unpackHalf2x16(s_mem[at + 4u]), uintBitsToFloat(s_mem[at + 5u])); q.near = uintBitsToFloat(s_mem[at + 6u]);
+    l = uintBitsToFloat(s_mem[at + 7u]); qq = uintBitsToFloat(s_mem[at + 8u]);
+    return q;
+}
+// The 5 x 5 places of grid g around a block's middle, from its place `mid` of the group's on: a bit for each that counts, row by row.
 uint window(int g, ivec2 mid) {
     uint m = 0u;
-    for (int y = 0; y < 5; ++y) m |= bitfieldExtract(s_good[2 * g + ((mid.y + y) >> 2)], 8 * ((mid.y + y) & 3) + mid.x, 5) << (5 * y);
+    for (int y = 0; y < 5; ++y) m |= bitfieldExtract(s_mem[kRows + uint(kRow[g] + mid.y + y)], mid.x, 5) << (5 * y);
     return m;
 }
+struct Sums { Line a, b; vec4 beside; float fo, ff; };   // the wall of this colour; that of roughly this colour, and how far the other pass lies from .6 of this one there; the other pass on this one
 // One more place for the two walls, `win` how near it is: 0 at the edge of the window.
-void weigh(inout Line a, inout Line b, inout vec4 beside, float part, float partb, float win, Place q, vec3 here) {
-    const float known = win * win * q.n.a * max(1.0 - 2.0 * q.colour.a, 0.0);   // (none before both passes have seen it settled)
+void weigh(inout Sums s, float part, float partb, float win, Place q, float l, float qq, vec3 here) {
+    const float known = win * win * q.n.a * max(1.0 - 2.0 * q.late, 0.0);   // (none before both passes have seen it settled)
     if (known <= 0.0) return;
-    const vec3 colour = q.colour.rgb, d = colour - here, was = q.was.rgb;
-    const float dd = dot(d, d), v = known * exp(-dd / 0.0144), l = dot(colour, vec3(.2126, .7152, .0722));
-    beside += part * v * vec4(was - 0.6 * q.n.rgb, 1.0);
-    add(a, part * known * exp(-dd / 0.0016), q.n.rgb, was, l);
-    if (partb > 0.0) add(b, partb * v, q.n.rgb, was, l);
+    const vec3 gap = q.colour - here;
+    const float dd = dot(gap, gap), v = known * exp(-dd / 0.0144), w = part * known * exp(-dd / 0.0016);
+    s.beside += part * v * vec4(q.was - 0.6 * q.n.rgb, 1.0);
+    add(s.a, w, q.n.rgb, q.was, l, qq);
+    s.fo += w * dot(q.n.rgb, q.was); s.ff += w * dot(q.n.rgb, q.n.rgb);
+    if (partb > 0.0) add(s.b, partb * v, q.n.rgb, q.was, l, qq);
 }
-// The wall of this colour, that of roughly this colour, and in the latter how far the other pass lies from .6 of this one
-// (the alpha: how much of it there is).
-void wall_at(ivec2 ip, vec3 here, out Wall like, out Wall rough, out vec4 beside) {
+// All of it at one place for one colour (brightness `me`, nearness `mine`), as step 1 needs it.
+struct Known { vec3 own, its, f, o, like_own, like_its; vec4 beside, ring_was, ring_now; float s, found, known, kept, one, pf, po, usual, of_it, ring_own; };
+void walls(ivec2 ip, vec3 here, float mine, float me, inout Known r) {
     const bool depth = (pc.flags & 2147483648u) != 0u;
     const ivec2 last = ivec2(pc.size) - 1;
-    const vec3 Y = vec3(.2126, .7152, .0722);
-    const float mine = depth ? imageLoad(DepthCur, ip).r : 0.0, me = dot(here, Y);
-    Line a, b; none(a); none(b);
-    beside = vec4(0.0);
+    Sums t; none(t.a); none(t.b); t.beside = vec4(0.0); t.fo = t.ff = 0.0;
     // Four grids that stand still on the screen, each through a window that ends in 0: neighbours read the same places, so the
     // estimate has no pattern of its own. The next, wider one counts as far as the nearer ones found too little.
     for (int g = 0; g < 4; ++g) {
-        const float part = max(1.0 - 0.5 * a.sum, 0.0), partb = max(1.0 - 0.5 * b.sum, 0.0);
+        const float part = max(1.0 - 0.5 * t.a.sum, 0.0), partb = max(1.0 - 0.5 * t.b.sum, 0.0);
         if (part <= 0.0) break;
         const float cell = cell_of(g);
         const ivec2 near = ivec2(round(vec2(ip) / cell));
-        if (together(cell)) {
-            const ivec2 mid = clamp(near - s_first[g].xy, 0, 3);
+        if (together(g)) {
+            const ivec2 mid = clamp(near - s_first[g].xy, 0, kWide[g] - 5);
             const vec2 corner = cell * vec2(s_first[g].xy + mid - 2) - vec2(ip);
-            const uint at = uint(64 * g + 8 * mid.y + mid.x);
+            const int at = kPlace[g] + kWide[g] * mid.y + mid.x;
             for (uint left = window(g, mid); left != 0u; left &= left - 1u) {
-                const uint k = uint(findLSB(left)) & 31u, y = (13u * k) >> 6;   // (k / 5)
-                const vec2 off = (corner + cell * vec2(k - 5u * y, y)) / (2.5 * cell);
+                const uint k = uint(findLSB(left)) & 31u, y = (13u * k) >> 6, x = k - 5u * y;   // (k / 5)
+                const vec2 off = (corner + cell * vec2(x, y)) / (2.5 * cell);
                 const float win = 1.0 - dot(off, off);
                 if (win <= 0.0) continue;
-                const uint j = at + k + 3u * y;
-                const Place q = Place(s_n[j], s_colour[j], s_was[j]);
-                if (!depth || q.was.a <= 1.12 * mine) weigh(a, b, beside, part, partb, win, q, here);
+                float l, qq;
+                const Place q = kept_at(at + kWide[g] * int(y) + int(x), l, qq);
+                if (!depth || q.near <= 1.12 * mine) weigh(t, part, partb, win, q, l, qq, here);
             }
         } else for (int k = 0; k < 25; ++k) {
             const ivec2 c = ivec2(cell * vec2(near + ivec2(k % 5 - 2, k / 5 - 2)));
@@ -764,28 +871,36 @@ void wall_at(ivec2 ip, vec3 here, out Wall like, out Wall rough, out vec4 beside
             const float win = 1.0 - dot(off, off);
             if (win <= 0.0 || any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
             const Place q = place_at(c);
-            if (q.n.a >= 0.5 && (!depth || q.was.a <= 1.12 * mine)) weigh(a, b, beside, part, partb, win, q, here);
+            if (q.n.a >= 0.5 && q.late < 0.5 && (!depth || q.near <= 1.12 * mine)) weigh(t, part, partb, win, q, dot(q.colour, vec3(.2126, .7152, .0722)), dot(q.n.rgb + q.was, q.n.rgb + q.was), here);
         }
     }
-    like = read(a, me); rough = read(b, me);
-    beside = vec4(beside.rgb / max(beside.a, 1e-3), smoothstep(0.1, 1.0, beside.a));
+    const Wall like = read(t.a, me), rough = read(t.b, me);
+    r.like_own = like.own; r.like_its = like.oth; r.found = like.found; r.known = max(like.found, rough.found);
+    const float k = 1.0 / max(t.a.sum, 1e-3);
+    r.s = t.a.sum < 1e-3 ? 0.0 : clamp((t.fo * k - dot(t.a.F, t.a.O) * k * k + 0.6e-5) / (max(t.ff * k - dot(t.a.F, t.a.F) * k * k, 0.0) + 1e-5), 0.0, 1.5);
+    // On a wall of one tone, the wall's (too few places of this very colour, a stain or an edge: the line of the roughly like ones).
+    r.own = mix(rough.own, like.own, like.found); r.its = mix(rough.oth, like.oth, like.found);
+    r.one = mix(rough.one, min(rough.one, like.one), like.found);
+    // How much detail of the network's own belongs to this wall is seen on its settled part.
+    const float rest = mix(rough.rest, like.rest, like.found);
+    r.kept = rest * rest / (rest * rest + 9.0);
+    r.beside = vec4(t.beside.rgb / max(t.beside.a, 1e-3), smoothstep(0.1, 1.0, t.beside.a));
 }
 // The network's first answers on a place just uncovered are not settled: they hold a faint line along every outline the figure
-// had in the last frames, and the display has them twice, once from each pass. What the picture does not explain is held here
+// had in the last frames, and the display has them twice, once from each pass. What the picture does not explain is held in step 1
 // against the like-coloured places right beside this one, of any age: both shares as a line over their brightness, read at this
 // pixel's. A line through the wall spreads into its surroundings; every line, edge and tone the picture itself has stays.
-// Returned: how far the places differ from that by themselves, 0 on a plain wall, 1 on a texture. By their usual difference, not
-// by its square: a line is a few places that differ much, a texture all of them.
-float beside_at(ivec2 ip, vec3 here, vec3 fresh, vec3 oth, out vec3 f, out vec3 o) {
-    const bool depth = (pc.flags & 2147483648u) != 0u;
+// pf, po: how far either line counts against the pixel itself, a tenth of a place: by how many places it is sure of its value here,
+// fewer the farther this brightness lies from theirs. usual: how far the places differ from the lines by themselves, in codes, by
+// their usual difference, not by its square: a line is a few places that differ much, a texture all of them (of_it: the pixel's part).
+void right_beside(ivec2 ip, vec3 here, float mine, float me, inout Known r) {
+    const bool depth = (pc.flags & 2147483648u) != 0u, ready = together(4);
     const ivec2 last = ivec2(pc.size) - 1;
     const vec3 Y = vec3(.2126, .7152, .0722);
-    const float cell = cell_of(4), mine = depth ? imageLoad(DepthCur, ip).r : 0.0, me = dot(here, Y);
-    vec3 F = 0.1 * fresh, O = 0.1 * oth, FI = F * me, OI = O * me;
-    vec3 own = 0.1 * vec3(1.0, me, me * me), old = own;   // (weight, brightness, its square: for either share)
+    const float cell = cell_of(4);
+    vec3 F = vec3(0.0), O = F, FI = F, OI = F, own = 1e-5 * vec3(1.0, me, me * me), old = own;   // (weight, brightness, its square: for either share)
     vec3 seen[25];   // both shares together, brightness, weight
-    const ivec2 near = ivec2(round(vec2(ip) / cell)), mid = clamp(near - s_first[4].xy, 0, 3);
-    const bool ready = together(cell);
+    const ivec2 near = ivec2(round(vec2(ip) / cell)), mid = clamp(near - s_first[4].xy, 0, kWide[4] - 5);
     const vec2 corner = cell * vec2((ready ? s_first[4].xy + mid : near) - 2) - vec2(ip);
     const uint there = ready ? window(4, mid) : 0x1FFFFFFu;
     for (int k = 0; k < 25; ++k) {
@@ -795,32 +910,359 @@ float beside_at(ivec2 ip, vec3 here, vec3 fresh, vec3 oth, out vec3 f, out vec3 
         const float win = 1.0 - dot(off, off);
         if (win <= 0.0) continue;
         Place q;
-        if (ready) {
-            const int i = 256 + 8 * (mid.y + k / 5) + mid.x + k % 5;
-            q.n = s_n[i]; q.colour = s_colour[i]; q.was = s_was[i];
-        } else {
+        float l, qq;
+        if (ready) q = kept_at(kPlace[4] + kWide[4] * (mid.y + k / 5) + mid.x + k % 5, l, qq);
+        else {
             const ivec2 c = ip + ivec2(corner + cell * vec2(k % 5, k / 5));
             if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
-            q = place_at(c);
+            q = place_at(c); l = dot(q.colour, Y);
         }
-        if (depth && q.was.a > 1.12 * mine) continue;
-        const vec3 colour = q.colour.rgb, d = colour - here, was = q.was.rgb;
-        const vec4 n = q.n;
-        const float w = win * win * exp(-dot(d, d) / 0.0016), t = w * n.a * n.a, l = dot(colour, Y);   // (t: what last frame had for the place belongs to it)
-        F += w * n.rgb; FI += w * l * n.rgb; own += w * vec3(1.0, l, l * l);
-        O += t * was; OI += t * l * was; old += t * vec3(1.0, l, l * l);
-        seen[k] = vec3(dot(n.rgb + was, Y), l, t);
+        if (depth && q.near > 1.12 * mine) continue;
+        const vec3 gap = q.colour - here;
+        const float w = win * win * exp(-dot(gap, gap) / 0.0016), t = w * q.n.a * q.n.a, wl = w * l, tl = t * l;   // (t: what last frame had for the place belongs to it)
+        F += w * q.n.rgb; FI += wl * q.n.rgb; own += vec3(w, wl, wl * l);
+        O += t * q.was; OI += tl * q.was; old += vec3(t, tl, tl * l);
+        seen[k] = vec3(dot(q.n.rgb + q.was, Y), l, t);
     }
     F /= own.x; own.yz /= own.x; O /= old.x; old.yz /= old.x;
-    const vec3 sf = clamp((FI / own.x - F * own.y) / (max(own.z - own.y * own.y, 0.0) + 4e-5), vec3(-1.0), vec3(1.0)),
-               so = clamp((OI / old.x - O * old.y) / (max(old.z - old.y * old.y, 0.0) + 4e-5), vec3(-1.0), vec3(1.0));
-    f = F + sf * (me - own.y); o = O + so * (me - old.y);
-    const float at = dot(f + o, Y) - dot(sf + so, Y) * me, up = dot(sf + so, Y);   // both lines together
-    float usual = 0.1 * abs(dot(fresh + oth, Y) - at - up * me);
+    const float vf = max(own.z - own.y * own.y, 0.0) + 4e-5, vo = max(old.z - old.y * old.y, 0.0) + 4e-5, df = me - own.y, dO = me - old.y;
+    const vec3 sf = clamp((FI / own.x - F * own.y) / vf, vec3(-1.0), vec3(1.0)), so = clamp((OI / old.x - O * old.y) / vo, vec3(-1.0), vec3(1.0));
+    r.f = F + sf * df; r.o = O + so * dO; r.pf = own.x / (1.0 + df * df / vf); r.po = old.x / (1.0 + dO * dO / vo);
+    r.pf /= 0.1 + r.pf; r.po /= 0.1 + r.po;
+    const float at = dot(r.f + r.o, Y) - dot(sf + so, Y) * me, up = dot(sf + so, Y);   // both lines together
+    float usual = 0.0;
     for (int k = 0; k < 25; ++k) usual += seen[k].z * abs(seen[k].x - at - up * seen[k].y);
-    usual *= 255.0 / old.x;
-    const float rest = 1.57 * usual * usual;   // (in codes; 1.57: the mean square, where they are spread evenly)
-    return rest * rest / (rest * rest + 2.56);
+    r.usual = 255.0 * usual / (0.1 + old.x); r.of_it = 25.5 / (0.1 + old.x);
+}
+// The like-coloured places on two rings around, 18 and 30 pixels off, whose old increments were usable: what step 1 adds to its own
+// nine for the other pass's line on this one. Their means, how the two passes vary together and this one by itself, and the weight.
+const ivec2 kRing[16] = ivec2[16](ivec2(18, 0), ivec2(13, 13), ivec2(0, 18), ivec2(-13, 13), ivec2(-18, 0), ivec2(-13, -13), ivec2(0, -18), ivec2(13, -13),
+                                  ivec2(28, 11), ivec2(11, 28), ivec2(-11, 28), ivec2(-28, 11), ivec2(-28, -11), ivec2(-11, -28), ivec2(11, -28), ivec2(28, -11));
+void trusted_around(ivec2 ip, vec3 here, inout Known r) {
+    const bool keep = (pc.flags & 268435456u) != 0u;
+    const ivec2 last = ivec2(pc.size) - 1;
+    vec3 m = vec3(0.0), f = vec3(0.0);
+    float mf = 0.0, ff = 0.0, sum = 0.0;
+    for (int k = 0; k < 16; ++k) {
+        const ivec2 c = clamp(ip + kRing[k], ivec2(0), last);
+        const vec4 n = imageLoad(Hist, c);
+        if (n.a < 0.5) continue;
+        const vec3 d = (keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb) - here, was = pair_ld(1u - pc.slot, c);
+        const float t = 0.6 * exp(-dot(d, d) / 0.0016) * n.a * n.a;
+        m += t * was; f += t * n.rgb; mf += t * dot(was, n.rgb); ff += t * dot(n.rgb, n.rgb); sum += t;
+    }
+    const float each = 1.0 / max(sum, 1e-6);
+    m *= each; f *= each;
+    r.ring_was = vec4(m, sum); r.ring_now = vec4(f, mf * each - dot(m, f)); r.ring_own = max(ff * each - dot(f, f), 0.0);
+}
+// Step 2, for a group of 8 x 8 blocks. A block whose pixels all have both increments, and were not uncovered lately, has no use for it.
+const float kApart = 12.0 / 255.0;   // the brightnesses it is worked out for lie no farther apart, but for a block that spans more than seven of these
+int most() { return side() == 16 ? 8 : 4; }   // (a block keeps 16 texels of its own for each: a line of it, or two)
+ivec2 texel(int k, int t) { return side() == 16 ? ivec2(t, k) : ivec2(t & 7, 2 * k + (t >> 3)); }
+ivec2 blocks() { return max(ivec2(pc.size) / side(), ivec2(1)); }   // (a rest at the right and lower edge belongs to the last one)
+ivec2 block_of(uint b) { return ivec2(gl_WorkGroupID.xy * 8u) + ivec2(b & 7u, b >> 3); }
+bool wanted(ivec2 at) {
+    uvec2 w = pc.size;
+    for (int i = 0; i < 4; ++i) w = (w + 1u) / 2u;
+    const int n = side() / 8;
+    const ivec2 last4 = ivec2(w) - 1, row = (ivec2(pc.size) + 7) / 8;
+    float usable = 1.0, late = 0.0;
+    for (int k = 0; k < 9; ++k) usable = min(usable, texelFetch(L4, clamp(at * n / 2 + ivec2(k % 3, k / 3) - 1, ivec2(0), last4), 0).a);
+    for (int k = 0; k < (n + 2) * (n + 2); ++k) late = max(late, imageLoad(StableCur, clamp(at * n + ivec2(k % (n + 2), k / (n + 2)) - 1, ivec2(0), row - 1) + ivec2(row.x, 0)).a);
+    return usable < 1.0 || late > 0.0;
+}
+void work_out() {
+    const uint li = gl_LocalInvocationIndex;
+    const bool keep = (pc.flags & 268435456u) != 0u, depth = (pc.flags & 2147483648u) != 0u;
+    const ivec2 last = ivec2(pc.size) - 1;
+    const vec3 Y = vec3(.2126, .7152, .0722);
+    if (li < 64u) s_flag[li] = all(lessThan(block_of(li), blocks())) && wanted(block_of(li)) ? 1u : 0u;
+    if (li < 45u) s_mem[kRows + li] = 0u;
+    const int wide_ = side(), some = wide_ * wide_ / 4;   // (a quarter of a block)
+    if (li < 5u) s_first[li] = ivec4(round(vec2(ivec2(gl_WorkGroupID.xy) * 8 * wide_ + wide_ / 2) / cell_of(int(li))), 0, 0);
+    if (li == 0u) s_total = 0u;
+    barrier();
+    // each block's darkest and lightest, and the line its colours lie on: a quarter of the block an invocation
+    if (s_flag[li >> 2] != 0u) {
+        const ivec2 from = wide_ * block_of(li >> 2) + ivec2(0, (wide_ / 4) * int(li & 3u));
+        vec4 lohi = vec4(9.0, -9.0, 0.0, 0.0);   // (and the brightness, its square)
+        vec4 sum = vec4(0.0), by = vec4(0.0);    // (the colour and the nearness; both by brightness)
+        for (int k = 0; k < some; ++k) {
+            const ivec2 c = min(from + ivec2(k % wide_, k / wide_), last);
+            const vec4 q = vec4(keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, depth ? imageLoad(DepthCur, c).r : 0.0);
+            const float l = dot(q.rgb, Y);
+            lohi = vec4(min(lohi.x, l), max(lohi.y, l), lohi.z + l, lohi.w + l * l); sum += q; by += l * q;
+        }
+        for (int k = 0; k < 4; ++k) { s_mem[12u * li + uint(k)] = floatBitsToUint(lohi[k]); s_mem[12u * li + 4u + uint(k)] = floatBitsToUint(sum[k]); s_mem[12u * li + 8u + uint(k)] = floatBitsToUint(by[k]); }
+    }
+    barrier();
+    if (li < 64u) {
+        vec4 told = vec4(0.0);
+        if (s_flag[li] != 0u) {
+            vec4 lohi = vec4(9.0, -9.0, 0.0, 0.0), sum = vec4(0.0), by = vec4(0.0);
+            for (uint q = 0u; q < 4u; ++q) {
+                const uint at = 12u * (4u * li + q);
+                vec4 a, b, c;
+                for (int k = 0; k < 4; ++k) { a[k] = uintBitsToFloat(s_mem[at + uint(k)]); b[k] = uintBitsToFloat(s_mem[at + 4u + uint(k)]); c[k] = uintBitsToFloat(s_mem[at + 8u + uint(k)]); }
+                lohi = vec4(min(lohi.x, a.x), max(lohi.y, a.y), lohi.zw + a.zw); sum += b; by += c;
+            }
+            const float each = 1.0 / float(4 * some);
+            lohi.zw *= each; sum *= each; by *= each;
+            const float wide = lohi.y - lohi.x, v = max(lohi.w - lohi.z * lohi.z, 0.0);
+            const vec4 up = (by - lohi.z * sum + vec4(1e-6, 1e-6, 1e-6, 0.0)) / (v + 1e-6);
+            const int n = clamp(int(ceil(wide / kApart)), 1, most() - 1);
+            told = vec4(unpackHalf2x16(packHalf2x16(vec2(lohi.x, float(n) / max(wide, 1e-3)))), float(n), 0.0);   // (as step 1 reads it)
+            const vec4 dark = sum + up * (told.x - lohi.z);
+            const uint at = kBlocks + 12u * li;
+            for (int k = 0; k < 4; ++k) { s_mem[at + uint(k)] = floatBitsToUint(dark[k]); s_mem[at + 4u + uint(k)] = floatBitsToUint(up[k]); }
+            s_mem[at + 8u] = floatBitsToUint(told.x); s_mem[at + 9u] = floatBitsToUint(1.0 / told.y);
+            s_flag[li] = uint(n) + 1u;
+        }
+        if (all(lessThan(block_of(li), blocks()))) imageStore(StableCur, block_of(li), told);
+    }
+    barrier();
+    gather();
+    if (li < 64u) {
+        uint from = 0u;
+        for (uint b = 0u; b < li; ++b) from += s_flag[b];
+        for (uint k = 0u; k < s_flag[li]; ++k) s_mem[kTasks + from + k] = li | k << 8;
+        if (li == 63u) s_total = from + s_flag[63];
+    }
+    barrier();
+    for (uint i = li; i < s_total; i += 256u) {
+        const uint b = s_mem[kTasks + i] & 255u, k = s_mem[kTasks + i] >> 8, at = kBlocks + 12u * b;
+        vec4 dark, up;
+        for (int c = 0; c < 4; ++c) { dark[c] = uintBitsToFloat(s_mem[at + uint(c)]); up[c] = uintBitsToFloat(s_mem[at + 4u + uint(c)]); }
+        const float more = float(k) * uintBitsToFloat(s_mem[at + 9u]), me = uintBitsToFloat(s_mem[at + 8u]) + more;
+        const vec4 here = dark + up * more;
+        const ivec2 to = wide_ * block_of(b), mid = wide_ * block_of(b) + wide_ / 2;
+        Known r;
+        walls(min(mid, last), here.rgb, max(here.a, 0.0), me, r);
+        right_beside(min(mid, last), here.rgb, max(here.a, 0.0), me, r);
+        trusted_around(min(mid, last), here.rgb, r);
+        const vec4 all[10] = vec4[10](vec4(r.own, r.s), vec4(r.its, r.known), vec4(r.f, r.kept), vec4(r.o, r.one), vec4(r.pf, r.po, r.usual, r.of_it), vec4(r.like_own, r.found), vec4(r.like_its, r.ring_own), r.beside, r.ring_was, r.ring_now);
+        for (int t = 0; t < 10; ++t) imageStore(D3, to + texel(int(k), t), all[t]);
+    }
+}
+// Step 1: what step 2 worked out for the group's one block, or its 2 x 2, read once for all of its pixels; for a pixel, what lies
+// between the two brightnesses beside its own.
+const uint kKnown = 6832u;
+shared vec4 s_told[4];
+int each_way() { return 16 / side(); }   // (the group's blocks)
+ivec2 known_block(int b) { return min(ivec2(gl_WorkGroupID.xy) * each_way() + ivec2(b % each_way(), b / each_way()), blocks() - 1); }
+void read_told() { const int b = int(gl_LocalInvocationIndex); if (b < each_way() * each_way()) s_told[b] = imageLoad(StableCur, known_block(b)); }
+void read_known() {
+    for (int j = int(gl_LocalInvocationIndex); j < each_way() * each_way() * most() * 10; j += 256) {
+        const int b = j / (most() * 10), k = j / 10 - most() * b;
+        if (s_told[b].z < 0.5 || float(k) > s_told[b].z) continue;
+        const vec4 v = imageLoad(D3, side() * known_block(b) + texel(k, j % 10));
+        s_mem[kKnown + 2u * uint(j)] = packHalf2x16(v.rg); s_mem[kKnown + 2u * uint(j) + 1u] = packHalf2x16(v.ba);
+    }
+}
+uint g_from;
+int g_line = -1;   // (-1: not looked up yet)
+float g_part;
+bool known_here(ivec2 ip, float me) {
+    if (g_line >= 0) return g_line > 0;
+    const ivec2 l = ivec2(gl_LocalInvocationID.xy) / side();
+    const int b = l.y * each_way() + l.x;
+    const vec4 told = s_told[b];
+    g_line = told.z < 0.5 ? 0 : 1;
+    if (told.z < 0.5) return false;
+    const float u = clamp((me - told.x) * told.y, 0.0, told.z), i = min(floor(u), told.z - 1.0);
+    g_from = kKnown + 20u * uint(most() * b + int(i)); g_part = u - i;
+    return true;
+}
+vec4 known_at(int t) {
+    const uint a = g_from + 2u * uint(t), b = a + 20u;
+    return mix(vec4(unpackHalf2x16(s_mem[a]), unpackHalf2x16(s_mem[a + 1u])), vec4(unpackHalf2x16(s_mem[b]), unpackHalf2x16(s_mem[b + 1u])), g_part);
+}
+#else
+#endif
+#ifdef LEMMY_SADE
+// Step 4's pull() for both passes at once. A group lies between 10 x 10, 6 x 6, 4 x 4, 3 x 3, 2 x 2 and 2 x 2 places of the pyramid's
+// levels, 169 a pass: read once for all of it (two halves a word). A level's four places around a pixel and their weights
+// are the same for the two. `plain`: without the weights by nearness, for a hole that has nothing at its own depth.
+const int kLevelWide[6] = int[6](10, 6, 4, 3, 2, 2), kLevelFrom[6] = int[6](0, 100, 136, 152, 161, 165);
+ivec2 level_size(int l) {
+    uvec2 w = pc.size;
+    for (int i = 0; i < l; ++i) w = (w + 1u) / 2u;
+    return ivec2(w);
+}
+ivec2 level_first(int l) { return ivec2(floor((vec2(gl_WorkGroupID.xy * 16u) + 0.5) / float(1 << l) - 0.5)); }
+void read_level(texture2D L, int l) {
+    const ivec2 k = ivec2(gl_LocalInvocationID.xy), size = level_size(l);
+    const int n = kLevelWide[l - 1], j = 2 * (kLevelFrom[l - 1] + n * k.y + k.x);
+    if (any(greaterThanEqual(k, ivec2(n)))) return;
+    const ivec2 c = clamp(level_first(l) + k, ivec2(0), size - 1);
+    const vec4 a = texelFetch(L, c, 0), b = texelFetch(L, c + ivec2(size.x, 0), 0);
+    s_mem[j] = packHalf2x16(a.rg); s_mem[j + 1] = packHalf2x16(a.ba);
+    s_mem[338 + j] = packHalf2x16(b.rg); s_mem[339 + j] = packHalf2x16(b.ba);
+}
+void read_levels() { read_level(L1, 1); read_level(L2, 2); read_level(L3, 3); read_level(L4, 4); read_level(L5, 5); read_level(L6, 6); }
+vec4 level_at(int j) { return vec4(unpackHalf2x16(s_mem[2 * j]), unpackHalf2x16(s_mem[2 * j + 1])); }
+void level_both(texture2D D, int l, float scale, vec2 p, bool bil, float near, out vec4 m[2], out vec4 plain[2]) {
+    const vec2 f = p * scale - 0.5, b0 = floor(f), t = f - b0;
+    vec4 wb = vec4(0.0);
+    if (bil) {
+        const ivec2 size = level_size(l), a = clamp(ivec2(b0), ivec2(0), size - 1), b = clamp(ivec2(b0) + 1, ivec2(0), size - 1);
+        const ivec2 c[4] = ivec2[4](a, ivec2(b.x, a.y), ivec2(a.x, b.y), b);
+        wb = vec4((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y);
+        for (int k = 0; k < 4; ++k) {
+            const vec2 dn = texelFetch(D, c[k], 0).rg;
+            const float nk = dn.y > 1e-6 ? dn.x / dn.y : -1.0;
+            const float rel = nk < 0.0 ? 1.0 : abs(nk - near) / max(max(nk, near), 1e-7);
+            wb[k] *= 1.0 - smoothstep(0.05, 0.2, rel);
+        }
+    }
+    const float sw = wb.x + wb.y + wb.z + wb.w;
+    const ivec2 at = ivec2(b0) - level_first(l);
+    const int n = kLevelWide[l - 1], j = kLevelFrom[l - 1] + n * at.y + at.x;
+    for (int i = 0; i < 2; ++i) {
+        const vec4 q0 = level_at(169 * i + j), q1 = level_at(169 * i + j + 1), q2 = level_at(169 * i + j + n), q3 = level_at(169 * i + j + n + 1);
+        plain[i] = mix(mix(q0, q1, t.x), mix(q2, q3, t.x), t.y);
+        m[i] = !bil ? plain[i] : sw > 1e-4 ? (q0 * wb.x + q1 * wb.y + q2 * wb.z + q3 * wb.w) / sw * min(sw * 4.0, 1.0) : vec4(0.0);
+    }
+}
+void pull_both(vec2 p, bool bil, float near, out vec3 e[2]) {
+    vec4 m[2], plain[2];
+    level_both(DP6, 6, 1.0 / 64.0, p, bil, near, m, plain);
+    for (int i = 0; i < 2; ++i) {
+        const vec4 top = m[i].a > 1e-4 ? m[i] : plain[i];   // (nothing at its depth even at the top: the plain mean)
+        e[i] = top.a > 1e-4 ? top.rgb / top.a : vec3(0.0);
+    }
+    level_both(DP5, 5, 1.0 / 32.0, p, bil, near, m, plain); e[0] = m[0].rgb + (1.0 - m[0].a) * e[0]; e[1] = m[1].rgb + (1.0 - m[1].a) * e[1];
+    level_both(DP4, 4, 1.0 / 16.0, p, bil, near, m, plain); e[0] = m[0].rgb + (1.0 - m[0].a) * e[0]; e[1] = m[1].rgb + (1.0 - m[1].a) * e[1];
+    level_both(DP3, 3, 1.0 / 8.0, p, bil, near, m, plain); e[0] = m[0].rgb + (1.0 - m[0].a) * e[0]; e[1] = m[1].rgb + (1.0 - m[1].a) * e[1];
+    level_both(DP2, 2, 1.0 / 4.0, p, bil, near, m, plain); e[0] = m[0].rgb + (1.0 - m[0].a) * e[0]; e[1] = m[1].rgb + (1.0 - m[1].a) * e[1];
+    level_both(DP1, 1, 1.0 / 2.0, p, bil, near, m, plain); e[0] = m[0].rgb + (1.0 - m[0].a) * e[0]; e[1] = m[1].rgb + (1.0 - m[1].a) * e[1];
+}
+void body(uvec2 px);
+void fill_group(ivec2 ip, bool live) {
+    if (gl_LocalInvocationIndex == 0u) s_flag[0] = 0u;
+    barrier();
+    if (live && imageLoad(Trust, ip).r < 1.0) atomicOr(s_flag[0], 1u);
+    barrier();
+    if (s_flag[0] != 0u) read_levels();
+    barrier();
+    if (live && s_flag[0] != 0u) body(uvec2(ip));
+}
+// Where last frame's increments and picture come from, for a whole group: the vectors of a group hardly differ, so the places of
+// its pixels lie in 22 x 22 of last frame's, read once (six words each: the picture and the two increments, as stored). A pixel
+// whose own vector leads out of them reads its places itself.
+const int kBox = 22;
+const uint kMoved = 1620u, kScratch = 4524u;
+shared ivec2 s_box[4];   // (how far four of the group's pixels are moved)
+vec2 vector_at(uvec2 px) {
+    uvec2 t = pc.mbase + min(uvec2((vec2(px) + 0.5) * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
+    const vec2 mv = texelFetch(Motion, ivec2(t), 0).xy * pc.mscale;
+    return valid_move(mv) ? mv : vec2(0.0);
+}
+void find_box() {
+    const uvec2 l = gl_LocalInvocationID.xy, k = (l - 2u) / 11u;
+    if (all(equal(l, 2u + 11u * k))) s_box[2u * k.y + k.x] = ivec2(floor(vector_at(min(gl_GlobalInvocationID.xy, pc.size - 1u))));
+}
+ivec2 box_first() {   // (one vector needs 19 x 19 of them: one more column and line before, two after)
+    const ivec2 a = min(min(s_box[0], s_box[1]), min(s_box[2], s_box[3])), b = max(max(s_box[0], s_box[1]), max(s_box[2], s_box[3]));
+    return ivec2(gl_WorkGroupID.xy * 16u) + (a + b - 2) / 2 - 1;
+}
+void read_box() {
+    const ivec2 first = box_first();
+    for (uint j = gl_LocalInvocationIndex; j < uint(kBox * kBox); j += 256u) {
+        const ivec2 c = clamp(first + ivec2(j % uint(kBox), j / uint(kBox)), ivec2(0), ivec2(pc.size) - 1);
+        const vec3 base = texelFetch(BasePrev, c, 0).rgb;
+        const vec4 s0 = texelFetch(S0, c, 0), s1 = texelFetch(S1, c, 0);
+        const uint at = kMoved + 6u * j;
+        s_mem[at] = packHalf2x16(base.rg); s_mem[at + 1u] = packHalf2x16(vec2(base.b, 0.0));
+        s_mem[at + 2u] = packHalf2x16(s0.rg); s_mem[at + 3u] = packHalf2x16(s0.ba); s_mem[at + 4u] = packHalf2x16(s1.rg); s_mem[at + 5u] = packHalf2x16(s1.ba);
+    }
+}
+bool in_box(ivec2 at, int n) { return all(greaterThanEqual(at, ivec2(0))) && all(lessThanEqual(at + n, ivec2(kBox))); }   // (n x n places from `at` on, counted from the corner)
+vec3 box_base(ivec2 at) { const uint i = kMoved + 6u * uint(kBox * at.y + at.x); return vec3(unpackHalf2x16(s_mem[i]), unpackHalf2x16(s_mem[i + 1u]).x); }
+vec4 box_slot(uint i, ivec2 at) { const uint k = kMoved + 6u * uint(kBox * at.y + at.x) + 2u + 2u * i; return vec4(unpackHalf2x16(s_mem[k]), unpackHalf2x16(s_mem[k + 1u])); }
+vec4 moved_slot(uint i, vec2 p) {   // bil, bil_meta: slot i's last increment at p, with its alpha
+    const vec2 f = p - 0.5, b0 = floor(f), w = f - b0;
+    const ivec2 i0 = ivec2(b0), at = i0 - box_first();
+    if (in_box(at, 2)) return mix(mix(box_slot(i, at), box_slot(i, at + ivec2(1, 0)), w.x), mix(box_slot(i, at + ivec2(0, 1)), box_slot(i, at + ivec2(1, 1)), w.x), w.y);
+    const ivec2 hi = ivec2(pc.size) - 1;
+    return mix(mix(src(i, clamp(i0, ivec2(0), hi)), src(i, clamp(i0 + ivec2(1, 0), ivec2(0), hi)), w.x),
+               mix(src(i, clamp(i0 + ivec2(0, 1), ivec2(0), hi)), src(i, clamp(i0 + ivec2(1, 1), ivec2(0), hi)), w.x), w.y);
+}
+// Step 0's 3 x 3: this frame's pixels and last frame's in the same place are read once for the group and its border of one
+// (five words each: rgb and luma, last frame's luma); last frame's at the moved place are nine bilinear samples one pixel
+// apart, which share 4 x 4 of its pixels.
+void look_around() {
+    const bool keep = (pc.flags & 268435456u) != 0u;
+    const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
+    for (uint j = gl_LocalInvocationIndex; j < 324u; j += 256u) {
+        const ivec2 c = clamp(ivec2(gl_WorkGroupID.xy * 16u) + ivec2(j % 18u, j / 18u) - 1, ivec2(0), ivec2(pc.size) - 1);
+        const vec3 cb = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb;
+        s_mem[4u * j] = floatBitsToUint(cb.r); s_mem[4u * j + 1u] = floatBitsToUint(cb.g); s_mem[4u * j + 2u] = floatBitsToUint(cb.b); s_mem[4u * j + 3u] = floatBitsToUint(dot(cb, lw));
+        s_mem[1296u + j] = floatBitsToUint(dot(texelFetch(BasePrev, c, 0).rgb, lw));
+    }
+}
+// Step 0's end, pyr1's own: the fill's pyramid's first level.
+void pyramid_first(uvec2 px, bool live) {
+    const ivec2 ip = ivec2(px);
+    const uvec2 l = gl_LocalInvocationID.xy;
+    const uint li = gl_LocalInvocationIndex, from = kScratch, near = kScratch + 1024u;
+    const bool lead = live && (l.x & 1u) == 0u && (l.y & 1u) == 0u, depth = (pc.flags & 1073741824u) != 0u;
+    const uint dw = (pc.size.x + 1u) / 2u;
+    const float w = live ? imageLoad(Trust, ip).r : 0.0;
+    for (uint i = 0u; i < pc.n; ++i) {
+        const vec4 mine = live ? vec4(ld(i, ip) * w, w) : vec4(0.0);
+        for (uint k = 0u; k < 4u; ++k) s_mem[from + 4u * li + k] = floatBitsToUint(mine[k]);
+        if (i == 0u && depth) { const vec2 z = live ? vec2(imageLoad(DepthCur, ip).r * w, w) : vec2(0.0); s_mem[near + 2u * li] = floatBitsToUint(z.x); s_mem[near + 2u * li + 1u] = floatBitsToUint(z.y); }
+        barrier();
+        if (lead) {
+            vec4 s = vec4(0.0);
+            vec2 dn = vec2(0.0);
+            for (uint q = 0u; q < 4u; ++q) {   // (in pyr1's order)
+                if (((q & 1u) != 0u && px.x + 1u >= pc.size.x) || (q > 1u && px.y + 1u >= pc.size.y)) continue;
+                const uint at = li + (q & 1u) + 16u * (q >> 1);
+                s += vec4(uintBitsToFloat(s_mem[from + 4u * at]), uintBitsToFloat(s_mem[from + 4u * at + 1u]), uintBitsToFloat(s_mem[from + 4u * at + 2u]), uintBitsToFloat(s_mem[from + 4u * at + 3u]));
+                if (i == 0u && depth) dn += vec2(uintBitsToFloat(s_mem[near + 2u * at]), uintBitsToFloat(s_mem[near + 2u * at + 1u]));
+            }
+            const ivec2 to = ip / 2;
+            imageStore(L1Out, ivec2(uint(to.x) + i * dw, to.y), s * 0.25);
+            if (i == 0u && depth) imageStore(DP1Out, to, vec4(dn * 0.25, 0.0, 0.0));
+        }
+        barrier();
+    }
+}
+void around(ivec2 ip, vec2 q, out float l, out float em, out float es, out vec3 lo, out vec3 hi, out vec3 pq) {
+    const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
+    const uint at = 18u * gl_LocalInvocationID.y + gl_LocalInvocationID.x;
+    l = 0.0; em = 0.0; es = 0.0; lo = vec3(1e9); hi = vec3(-1e9);
+    for (uint y = 0u; y < 3u; ++y)
+        for (uint x = 0u; x < 3u; ++x) {
+            const uint j = at + 18u * y + x;
+            const vec3 n = vec3(uintBitsToFloat(s_mem[4u * j]), uintBitsToFloat(s_mem[4u * j + 1u]), uintBitsToFloat(s_mem[4u * j + 2u]));
+            l += uintBitsToFloat(s_mem[4u * j + 3u]); es += uintBitsToFloat(s_mem[1296u + j]);
+            lo = min(lo, n); hi = max(hi, n);
+        }
+    if (all(equal(q, vec2(ip) + 0.5))) { em = es; pq = texelFetch(BasePrev, ip, 0).rgb; return; }   // (nothing moves: the samples are the pixels)
+    // (prevb(q + vec2(x, y)): each sample's own weights, a row's two halves shared by the samples above and below it)
+    const vec3 fx = q.x + vec3(-1.0, 0.0, 1.0) - 0.5, fy = q.y + vec3(-1.0, 0.0, 1.0) - 0.5, wx = fx - floor(fx), wy = fy - floor(fy);
+    const ivec2 i0 = ivec2(floor(vec2(fx.x, fy.x))), last = ivec2(pc.size) - 1, k0 = i0 - box_first();
+    const bool near_by = in_box(k0, 4);
+    vec3 above[3];
+    for (int y = 0; y < 4; ++y) {
+        vec3 a, b, c, d;
+        if (near_by) { a = box_base(k0 + ivec2(0, y)); b = box_base(k0 + ivec2(1, y)); c = box_base(k0 + ivec2(2, y)); d = box_base(k0 + ivec2(3, y)); }
+        else {
+            a = texelFetch(BasePrev, clamp(i0 + ivec2(0, y), ivec2(0), last), 0).rgb; b = texelFetch(BasePrev, clamp(i0 + ivec2(1, y), ivec2(0), last), 0).rgb;
+            c = texelFetch(BasePrev, clamp(i0 + ivec2(2, y), ivec2(0), last), 0).rgb; d = texelFetch(BasePrev, clamp(i0 + ivec2(3, y), ivec2(0), last), 0).rgb;
+        }
+        const vec3 row[3] = vec3[3](mix(a, b, wx.x), mix(b, c, wx.y), mix(c, d, wx.z));
+        if (y > 0)
+            for (int x = 0; x < 3; ++x) {
+                const vec3 pm = mix(above[x], row[x], wy[y - 1]);
+                em += dot(pm, lw);
+                if (x == 1 && y == 2) pq = pm;
+            }
+        above = row;
+    }
 }
 #else
 #endif
@@ -833,16 +1275,32 @@ void main() {
     const uvec2 px = gl_GlobalInvocationID.xy;
     const bool live = all(lessThan(px, pc.size));
 #ifdef LEMMY_SADE
-    if ((kStep != 0xFFFFu ? kStep : pc.mode) == 7u) { if (live) set_aside(ivec2(px)); return; }
-    if (gl_LocalInvocationIndex == 0u) s_ask = 0u;
-    if (gl_LocalInvocationIndex < 10u) s_good[gl_LocalInvocationIndex] = 0u;
-    if (gl_LocalInvocationIndex < 5u) s_first[gl_LocalInvocationIndex] = ivec4(round(vec2(gl_WorkGroupID.xy * 16u) / cell_of(int(gl_LocalInvocationIndex))), 0, 0);
+    if (kStep == 7u) {   // (and for each block whether any of it was uncovered lately)
+        const uint li = gl_LocalInvocationIndex;
+        if (li < 4u) s_flag[li] = 0u;
+        read_usable(L6, 6u);
+        barrier();
+        if (live) set_aside(ivec2(px));
+        barrier();
+        const ivec2 row = (ivec2(pc.size) + 7) / 8, at = ivec2(gl_WorkGroupID.xy * 2u) + ivec2(li & 1u, li >> 1);
+        if (li < 4u && all(lessThan(at, row))) imageStore(StableCur, at + ivec2(row.x, 0), vec4(0.0, 0.0, 0.0, float(s_flag[li])));
+        return;
+    }
+    if (kStep == 2u) { work_out(); return; }
+    if (kStep == 4u) { fill_group(ivec2(px), live); return; }
+    if (kStep == 0u) {
+        if ((pc.flags & 1u) != 0u) { look_around(); find_box(); barrier(); read_box(); barrier(); }
+        if (live) body(px);
+        if ((pc.flags & 536870912u) != 0u) pyramid_first(px, live);
+        return;
+    }
+    const bool joins = pc.n == 2u && (pc.flags & 65536u) != 0u;
+    if (gl_LocalInvocationIndex == 0u) s_flag[0] = 0u;
+    if (joins) read_told();
+    barrier();
+    if (joins) { read_usable(L3, 3u); read_usable(L4, 4u); read_usable(L6, 6u); read_around(); read_known(); }
     barrier();
     if (live) body(px);
-    if (live && pc.n == 2u && g_new > 0.0) atomicOr(s_ask, 1u);
-    barrier();
-    if (s_ask != 0u) gather();
-    barrier();
     if (live) display(px);
     return;
 #else
@@ -869,17 +1327,28 @@ void body(uvec2 px) {
         const float trust = imageLoad(Trust, ip).r;
         if (trust >= 1.0) return;   // (all used: mode 0's input and increments stand)
         const bool bil = (pc.flags & 67108864u) != 0u;
+#ifdef LEMMY_SADE
+        vec3 fill[2];
+        pull_both(vec2(px) + 0.5, bil, bil ? imageLoad(DepthCur, ip).r : 0.0, fill);
+#else
         vec4 wl[6];
         if (bil) {
             const float near = imageLoad(DepthCur, ip).r;
             for (uint l = 1u; l <= 6u; ++l) wl[l - 1u] = lvw(l, vec2(px) + 0.5, near);
         }
+#endif
         const bool keep = (pc.flags & 268435456u) != 0u;
         vec3 z = keep ? imageLoad(Proxy, ip).rgb : imageLoad(Base, ip).rgb;
         for (uint i = 0u; i < pc.n; ++i) {
+#ifdef LEMMY_SADE
+            const vec4 old = i == 0u ? imageLoad(D0, ip) : imageLoad(D1, ip);
+            const vec3 v = mix(fill[i], old.rgb, trust);
+            if (i == 0u) imageStore(D0, ip, vec4(v, old.a)); else imageStore(D1, ip, vec4(v, old.a));
+#else
             const vec4 old=ld4(i,ip);
             const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);
             st_meta(i,ip,v,old.a);
+#endif
             if (i < pc.slot) z = post(i, z, z + v);
         }
         if (keep) imageStore(Base, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Proxy, ip).a));
@@ -936,6 +1405,9 @@ void body(uvec2 px) {
             // 3 x 3 means of luma (film grain does not trip it): this frame's, last frame's moved, last frame's in place
             const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
             float l = 0.0, em = 0.0, es = 0.0;
+#ifdef LEMMY_SADE
+            around(ip, q, l, em, es, lo, hi, pq);
+#else
             for (int y = -1; y <= 1; ++y)
                 for (int x = -1; x <= 1; ++x) {
                     const ivec2 c = clamp(ip + ivec2(x, y), ivec2(0), ivec2(pc.size) - 1);
@@ -946,6 +1418,7 @@ void body(uvec2 px) {
                     lo = min(lo, cb); hi = max(hi, cb);   // (the box test's range)
                     if (x == 0 && y == 0) pq = pm;
                 }
+#endif
             em = abs(l - em) / 9.0; es = abs(l - es) / 9.0;
             stay = smoothstep(0.0, 0.03, em - es);
             if (pc.n == 2u && (pc.flags & 652u) != 0u) {
@@ -986,7 +1459,11 @@ void body(uvec2 px) {
                 // the test allows on a still wall. The vector there is predicted from this pixel's by the field's local
                 // gradient (2 motion texels either side); only what that does not explain - an edge, a disocclusion -
                 // counts. (the correction kept under half the move: a gradient taken across an object's edge)
+#ifdef LEMMY_SADE
+                if (neighbour_ok && (pc.flags & 524288u) != 0u && dv > 0.5 + 0.05 * lv) {   // (nearer than that it counts for nothing below)
+#else
                 if (neighbour_ok && (pc.flags & 524288u) != 0u) {
+#endif
                     const ivec2 tc = ivec2(pc.mbase + min(uvec2((vec2(px) + 0.5) * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u));
                     const vec2 gp = grad_v(tc, v);
                     const float cmax = 0.5 * lv;
@@ -1033,7 +1510,12 @@ void body(uvec2 px) {
         if ((pc.flags & 652u) != 0u) imageStore(Trust, ip, vec4(trust));
         if ((pc.flags & 2097152u) != 0u) imageStore(TrustDbg, ip, vec4(trust, t_v, t_b, t_d));
         vec3 z = b.rgb;
+#ifdef LEMMY_SADE
+        vec3 cached = vec3(0.0);
+        if (inside) { if ((pc.flags & 1u) != 0u) { const vec4 v = moved_slot(pc.slot, q); cached = v.rgb; g_prev_alpha = v.a; } else cached = src(pc.slot, ip).rgb; }
+#else
         vec3 cached=!inside?vec3(0):(pc.flags&1u)!=0u?bil_meta(pc.slot,q):src(pc.slot,ip).rgb;
+#endif
         if((pc.flags&1u)==0u)g_prev_alpha=src(pc.slot,ip).a;
         if(stay>0) {cached=mix(cached,src(pc.slot,ip).rgb,stay);g_prev_alpha=mix(g_prev_alpha,src(pc.slot,ip).a,stay);}
         float age=kMature1;
@@ -1044,7 +1526,11 @@ void body(uvec2 px) {
         if((pc.flags&2u)!=0u && !raw_inside)age=0;
         for (uint i = 0u; i < pc.n; ++i) {
             // moved: bilinear at the previous position; off the picture: no increment (the pass starts over there)
+#ifdef LEMMY_SADE
+            vec3 v = i == pc.slot ? cached : !inside ? vec3(0.0) : (pc.flags & 1u) != 0u ? moved_slot(i, q).rgb : src(i, ip).rgb;
+#else
             vec3 v=i==pc.slot?cached:!inside?vec3(0):(pc.flags&1u)!=0u?bil(i,q):src(i,ip).rgb;
+#endif
             if(stay>0 && i!=pc.slot)v=mix(v,src(i,ip).rgb,stay);
             st_meta(i,ip,v,i==pc.slot?stay:i==(pc.slot+1u)%pc.n?-(age+1):0);
             if (i < pc.slot) z = post(i, z, z + trust * v);
@@ -1115,27 +1601,30 @@ void display(uvec2 px) {
         const vec4 a = g_answer, b = g_frame;
         const vec3 fresh = g_fresh;
         vec3 first = g_first, o = g_both, shown[2] = g_shown, more = vec3(0.0);   // (more: the settled wall's second share, for the strength over 2.00)
+        const vec3 Y = vec3(.2126, .7152, .0722);
+        if (pc.n == 2u && g_new > 0.0 && !known_here(ip, dot(b.rgb, Y))) g_new = 0.0;
         if (pc.n == 2u && g_new > 0.0) {   // (three frames in full, then less over three more)
             const uint other = 1u - pc.slot;
-            Wall like, rough;
-            vec4 beside;
-            wall_at(ip, b.rgb, like, rough, beside);
-            // Nothing stored belongs here: the other pass from the wall's own relation between the two. Where no such wall is
-            // found, what the stored ones around give, no farther than 2 codes from what roughly like places have.
-            const vec3 near = 0.6 * fresh + beside.rgb, reach = vec3(2.0 / 255.0);
-            const vec3 lone = mix(g_fill, near + clamp(g_fill - near, -reach, reach), beside.a);
-            const vec3 oth = mix(shown[other], mix(lone, like.oth + like.s * (fresh - like.own), like.found), min(1.5 * g_late, 1.0) * (1.0 - g_used));
-            // Both shares without the lines the picture does not have. How much detail of the network's own belongs to this wall
-            // is seen on its settled part; where there is none, on the places right beside.
-            const float known = max(like.found, rough.found), rest = mix(rough.rest, like.rest, like.found);
-            vec3 f, o2;
-            const float kept = mix(beside_at(ip, b.rgb, fresh, oth, f, o2), rest * rest / (rest * rest + 9.0), known);
-            f = mix(f, fresh, kept); o2 = mix(o2, oth, kept);
-            // On a wall of one tone, the wall's (too few places of this very colour, a stain or an edge: the line of the roughly like ones).
-            const vec3 own = mix(rough.own, like.own, like.found), its = mix(rough.oth, like.oth, like.found);
-            const float t = g_new * mix(rough.one, min(rough.one, like.one), like.found);
-            shown[pc.slot] = mix(mix(fresh, f, g_new), own, t);
-            shown[other] = mix(mix(oth, mix(oth + like.s * (f - fresh), o2, g_used), g_new), its, t);
+            const vec4 k0 = known_at(0), k1 = known_at(1), k2 = known_at(2), k3 = known_at(3), k4 = known_at(4);
+            vec3 oth = shown[other];
+            const float unknown = min(1.5 * g_late, 1.0) * (1.0 - g_used);
+            if (unknown > 0.0) {
+                // Nothing stored belongs here: the other pass from the wall's own relation between the two. Where no such wall is
+                // found, what the stored ones around give, no farther than 2 codes from what roughly like places have.
+                const vec4 mine = known_at(5), beside = known_at(7);
+                const vec3 near = 0.6 * fresh + beside.rgb, reach = vec3(2.0 / 255.0);
+                const vec3 lone = mix(g_fill, near + clamp(g_fill - near, -reach, reach), beside.a);
+                oth = mix(oth, mix(lone, known_at(6).rgb + k0.a * (fresh - mine.rgb), mine.a), unknown);
+            }
+            // Both shares without the lines the picture does not have (the pixel itself counts as a tenth of a place beside it). How
+            // much detail of the network's own belongs to this wall is seen on its settled part; where there is none, on the places right beside.
+            const float known = k1.a;
+            const vec3 to_f = k2.rgb - fresh, to_o = k3.rgb - oth;
+            const float usual = k4.z + k4.w * abs(k4.x * dot(to_f, Y) + k4.y * dot(to_o, Y)), rest = 1.57 * usual * usual, rest2 = rest * rest;   // (in codes; 1.57: the mean square, where they are spread evenly)
+            const float open = g_new * (1.0 - mix(rest2 / (rest2 + 2.56), k2.a, known)), t = g_new * k3.a;
+            const vec3 own = k0.rgb, its = k1.rgb;
+            shown[pc.slot] = mix(fresh + (open * k4.x) * to_f, own, t);
+            shown[other] = mix(oth + (open * k4.x * k0.a * (1.0 - g_used)) * to_f + (open * k4.y * g_used) * to_o, its, t);
             first = clamp(post(0u, b.rgb, b.rgb + shown[0]), 0.0, 1.0);
             o = clamp(post(1u, first, first + shown[1]), 0.0, 1.0);
             more = g_new * mix(0.25 * shown[1], pc.slot == 0u ? its : own, known);

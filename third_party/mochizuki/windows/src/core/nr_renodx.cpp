@@ -740,8 +740,9 @@ struct Stage::Impl {
         if (p.pipeline) return true;
         if (sade_missing) return false;
         try {
-            if (closed_grade) load(p, "il_sade_ga", 96, 0, stop);
-            else load(p, "il_sade", 96, 0, stop);
+            // (its base pipeline is step 1; steps 0, 2, 4 and 7 are specialised)
+            if (closed_grade) load(p, "il_sade_ga", 96, 0x95u, stop);
+            else load(p, "il_sade", 96, 0x95u, stop);
             return true;
         } catch (const std::exception& e) {
             if (stop && stop->load(std::memory_order_relaxed)) return false;   // (a cancelled warm-up, not a missing file)
@@ -2631,7 +2632,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (stable && (mode == 6u || mode == 1u) && m.il_lf_valid ? 16u : 0u) |
                            // Step 5 stores the current guide. Only a matched pair can affect step 6 or display gain.
                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
-                           ((mode == 1u && il_moved && gain_only && paired) || (mode == 7u && paired) ? 0x80000000u : 0u) |
+                           ((mode == 1u && il_moved && gain_only && paired) || ((mode == 2u || mode == 7u) && paired) ? 0x80000000u : 0u) |
                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
                            (il_fill && il_moved ? 64u : 0u) | (move && il_box ? 128u : 0u) |
                            (mode == 0u && il_fill && il_moved ? 536870912u : 0u) |
@@ -2663,10 +2664,13 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 }
                 static const bool prof_modes = [] { const char* e = std::getenv("NR_IL_PROFMODES"); return e && e[0] == '1'; }();
                 if (prof_modes) m.mark_name = "il" + std::to_string(mode);
-                const auto program = mode == 1u || mode == 7u ? il_display : il_program;   // (Sade's holds these two only: its base pipeline)
-                if (program != il_program) v[14] = m.il_inc[o][slot].view;   // (step 7 -> step 1: last frame's increments of this slot, moved by now)
+                // (Sade's holds steps 0, 1, 2, 4 and 7: 0 and 4 give the shared pair's values with fewer reads)
+                const auto program = mode == 0u || mode == 1u || mode == 2u || mode == 4u || mode == 7u ? il_display : il_program;
+                if (program != il_program && (mode == 1u || mode == 2u || mode == 7u)) v[14] = m.il_inc[o][slot].view;   // (step 7 -> steps 2 and 1: last frame's increments of this slot, moved by now)
+                if (program != il_program && (mode == 1u || mode == 2u)) v[15] = m.il_inc[o][slot ^ 1u].view;   // (step 2 -> step 1: last frame's of the other slot, moved by now too)
                 m.step_pipeline = mode < 8 ? m.programs[program].steps[mode] : VK_NULL_HANDLE;
-                m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, nx, ny);
+                const bool wide = mode == 2u;   // (a group for 64 x 64 pixels)
+                m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, wide ? (NW + 63) / 64 : nx, wide ? (NH + 63) / 64 : ny);
                 m.step_pipeline = VK_NULL_HANDLE;
                 m.mark_name.clear();
             };
@@ -2730,7 +2734,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 m.network_motion = {};
                 after_network();
                 if (stable && !sade) { m.il_lfcur ^= 1u; il(6u, slot, false); m.il_lf_valid = true; }
-                if (sade) il(7u, slot, false);   // (step 1 writes in place: what it reads around a pixel is set aside first)
+                if (sade) { il(7u, slot, false); il(2u, slot, false); }   // (step 1 writes in place: what it reads around a pixel is set aside first; step 2: the wall around, block by block)
                 il(1u, slot, false);
                 m.il_last[slot] = m.il_frame++;
             }
