@@ -158,3 +158,14 @@ Silinen bir dalı geri getirmek için: `git push origin <commit>:refs/heads/<dal
 | `work/v237-legacy-fsr-warp-20261124` | `732c23fc5e1b6c456e1f423da113d01b5976da95` | 2026-11-24 |
 | `work/v2381-recovery-20261125` | `2a7d6adcd7184a10a48b148ea6cada7327ea998d` | 2026-11-25 |
 | `work/v2382-fixes-20261125` | `29ee8821483b6e8553e17c11ecb14e7f021746cd` | 2026-11-25 |
+
+## 23 Aralık 2026
+
+2.1.17 sonrası hızlı geçiş ve eski oyun denemeleri. Üç uç da bu dalın geçmişinde.
+
+| Dal | Son commit | Tarih | İçerik |
+|---|---|---|---|
+| `arastirma/ikinci-gecis-ogrenci` | `49b0a007b64ca12822bfe3ea8df495c885d352de` | 2026-12-22 | ChatGPT: tek çağrılı modeller, dönüşümlü tahmin, Komşu 1 ve 2 |
+| `work/lemmylevni-2.1.17-sabit-maske` | `7eadf98427a4775d7ef91c50da8215de9798b8f5` | 2026-12-23 | Claude: eski oyunlarda XeFG ölçümleri, StayMask denemesi, kenar onarımı 1 ve 2 |
+| `work/lemmylevni-2.1.17-staymask` | `6b708be733795008c0091eed0dce1b190faaaf68` | 2026-12-23 | ChatGPT: çökme düzeltmeleri ve StayMask ölçüm hazırlığı |
+| `work/lemmylevni-2.1.17-xemfg-staymask` | `6b708be733795008c0091eed0dce1b190faaaf68` | 2026-12-23 | Öncekiyle aynı commit |
