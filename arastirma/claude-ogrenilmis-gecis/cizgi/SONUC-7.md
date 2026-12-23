@@ -40,8 +40,8 @@ Eski payı hiç göstermeyince de aynı: leke ağın kendi cevabında. İkinci g
 Ortalama kenar izi 2,578 (sınır 2,836), açık duvar 0,225 (1,000), kask arkası ton 0,951 (1,351).
 
 ## Ayarda görülen kümeler, 3,00 kenar izi
-Altıncı sınavın on sahnesi: 1,88 (Ekstrapolasyon 2,14, Gerçek 2 2,29, önceki paket 2,03). `acik-duvar3` 0,44 (Ekstrapolasyon 1,48).
-`d-acik` (beneğin çıktığı sahne): tek pikselde en büyük sıçrama 22,7 → 7,1; leke 4,8 → 3,4; Ekstrapolasyon 9,8 ve 1,5.
+Altıncı sınavın on sahnesi: 1,86 (Ekstrapolasyon 2,14, Gerçek 2 2,29, önceki paket 2,03). `acik-duvar3` 0,39 (Ekstrapolasyon 1,48).
+`d-acik` (beneğin çıktığı sahne): tek pikselde en büyük sıçrama 22,7 → 7,2; leke 4,8 → 3,4; Ekstrapolasyon 9,8 ve 1,5.
 
 ## Maliyet
 Ek ağ çağrısı, bellek ve bekleme yok. Bütün resimde piksel başına iki ek okuma (yeni açılma işaretinin iki komşusu). Yeni açılan yerde uzak duvar okuması önceki paketteki gibi; ayrıntı okuması (75) yerine yerel çizgi okuması (en çok 100). **Ekran kartı süresi ölçülmedi.**
