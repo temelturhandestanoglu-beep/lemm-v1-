@@ -10,7 +10,9 @@ Sorun: eski oyunlarda NR açılınca siyah seviyesi, ton eğrisi ve renkler oyun
 - `olcum.py <klasör>`: oyundan gelen NR öncesi/sonrası çiftlerini (`giris/nr/cikis-NNN.png`) ölçer: siyah seviyesi,
   ton farkı, doygunluk, ton kayması, kaba ΔE, ayrıntı, bantlaşma, HUD, titreşim, hale.
 - `seviye-esleme/`: 2.1.16 renk adayı (bilateral ızgara ile seviye eşleme). Simülasyon, sonuçlar ve yayımlamama kararı
-  ([README](seviye-esleme/README.md)). Oyun koduna eklenmedi.
+  ([README](seviye-esleme/README.md)). 2.1.16 ve 2.1.17'deki tek ortak kayma kuralının kaydı da burada.
+- `ton-esleme/`: menüdeki **Ton ve renk eşleme**nin şimdiki yöntemi. Referans, ölçüler, sınavlar ([SINAV](ton-esleme/SINAV.md)) ve ürünle
+  karşılaştırma (`warp.py`).
 
 ## Yöntem
 

@@ -128,7 +128,7 @@ int main(int argc, char** argv)
         return 40;
     s.temporal = (mode & 2) != 0;
     s.halo = (mode & 8) != 0;
-    // 2.1.16 (arastirma/renk/seviye-esleme/warp216.py): the tone and colour match strength as an optional tenth
+    // The tone and colour match (arastirma/renk/ton-esleme/warp.py): its strength as an optional tenth
     // argument; mode 65536 also asks for both retired scene steps, which the match must replace.
     const auto match = [](auto& settings, float strength, bool retired)
     {

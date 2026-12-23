@@ -27,6 +27,12 @@ def restore(path, blob):
                    b'; Experimental pre-SR vertical cuts. Requires explicit opt-in.\nMochizukiContinuity=false\n')
     if path == 'OptiScaler/Config.h':
         blob = one(blob, b'    // Auto lets the pre-SR bridge check each transition. Explicit false in older profiles stays off.\n    CustomOptional<bool> MochizukiContinuity { true };\n', b'')
+        # 23 Dec 2026: the tone and colour match works area by area. Its description only, no value or option changed.
+        blob = one(blob, b'default. Tone and colour match 0..1 (ToneMatch.h) takes back NR\'s average shift in light and colour, area by\n'
+                         b'    // area. It is opt-in even when an earlier profile has corrections enabled. HUD guard 0..1 restores the game\'s\n'
+                         b'    // HUD pixels.\n',
+                   b'default. Tone and colour match 0..1 (2.1.16) corrects only a common RGB offset across the frame. It is\n'
+                   b'    // opt-in even when an earlier profile has corrections enabled. HUD guard 0..1 restores the game\'s HUD pixels.\n')
         comment = b'    // Anything else is auto.\n    CustomOptional<std::string> MochizukiDynamicResolution'
         return one(blob, comment, comment.replace(b'    CustomOptional<std::string>',
                    b'    CustomOptional<bool> MochizukiContinuity { false };\n    CustomOptional<std::string>'))
