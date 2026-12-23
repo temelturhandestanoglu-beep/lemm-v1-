@@ -138,11 +138,12 @@ def main():
             if GPU:
                 done, cuts2 = motions(exe, run, engine, 'repair', pictures)
                 assert np.array_equal(plain['raw'], done['raw']) and cuts2 == cuts, 'NR\'s motion changed'
-                model = stay_fit.repair(pictures, plain['raw'], True)
+                model = stay_fit.repair(pictures, plain['raw'], **stay_fit.PRODUCT)
                 apart = np.linalg.norm(done['fixed'].astype('f')-model, axis=-1)
                 print('  D3D12 pass and numpy model: %.2f %% of the pixels within 0.1 px, %.2f %% over 2 px; changed by the pass %.2f %%'
                       % (100*(apart < .1).mean(), 100*(apart > 2).mean(), 100*(done['fixed'] != plain['raw']).any(-1).mean()), flush=True)
-                guides = dict(raw=guides['raw'], fill=model, gpu=done['fixed'], true=guides['true'])
+                guides = dict(raw=guides['raw'], first=stay_fit.repair(pictures, plain['raw'], **stay_fit.FIRST), fill=model, gpu=done['fixed'],
+                              true=guides['true'])
             if MORE:
                 fit = lambda **k: stay_fit.repair(pictures, plain['raw'], True, **k)
                 best = dict(wide_too=True, far=(.35, 4.), steps=2., flash=True, colour=1., rings=(28, 40), pull=(3., .1), own_too=3.)

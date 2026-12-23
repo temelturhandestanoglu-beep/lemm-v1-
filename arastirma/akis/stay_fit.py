@@ -53,7 +53,7 @@ def cross(now, before, v, grid, gain=1.):
 WIDE = [(d*x, d*y) for d in (26, 52) for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (.7, -.7), (-.7, .7), (-.7, -.7))]
 
 
-def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=False, far=(1., 1e9), turns=1, refine=(), truth=None, colour=0., pull=(1.5, .15), rings=(), most=40., trust=1e9, flash=False, own_too=0., slack=0., keep=0.):
+def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=False, far=(1., 1e9), turns=1, refine=(), truth=None, colour=0., pull=(1.5, .15), rings=(), most=40., trust=1e9, flash=False, own_too=0., slack=0., keep=0., far_last=False):
     """flows: previous minus current, full-size pixels. Returns the same for every frame.
     wide_too: asks 16 places farther off as well. far: such a vector counts only where it leaves less than this share of the
     own difference and at most this many steps. turns: the search again over what it has put right. refine: steps of a
@@ -63,7 +63,8 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=Fal
     that leaves more steps than this is a chance match on ground just uncovered: the fill decides there. flash: differences are taken after light().
     own_too: a place's own vector stands for itself in the fill, at this much a step of its misfit.
     slack: this share of the slope around does not count as misfit there (a vector a fraction of a texel off, a zoom).
-    keep: a pixel whose own vector leaves less than this keeps it unless the new one fits better."""
+    keep: a pixel whose own vector leaves less than this keeps it unless the new one fits better.
+    far_last: farther places are asked only where nothing close by fits."""
     out = [np.array(flows[0], 'f4')]
     before = half(pictures[0])
     h, w = before.shape
@@ -81,8 +82,10 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=Fal
             for n, c in enumerate(near+[moved(seen, *s) for s in (WIDE if wide_too else [])]):
                 e = cost(now, before, c, grid, gain)
                 m = e < best
+                if n == len(near):
+                    found = best < bad if far_last else np.zeros((h, w), bool)
                 if n >= len(near):
-                    m &= (e < far[0]*own) & (e <= far[1])
+                    m &= (e < far[0]*own) & (e <= far[1]) & ~found
                 best[m] = e[m]
                 pick[m] = c[m]
             for step in (refine or ()) if turn == turns-1 else ():
@@ -134,3 +137,9 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=Fal
         out.append(np.where(big[..., None], new, full))
         before = now
     return np.array(out, 'f4')
+
+
+# What the product's D3D12 pass does (OptiScaler/dlssnr/amd/GuideRepair.h), and what it did in the first version.
+FIRST = dict(fill=True)
+PRODUCT = dict(fill=True, wide_too=True, far=(.35, 4.), far_last=True, steps=2., bad=2., flash=True, colour=1., rings=(28, 40),
+               pull=(3., .1), own_too=3.)

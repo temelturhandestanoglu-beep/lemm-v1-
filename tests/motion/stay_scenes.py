@@ -267,8 +267,8 @@ def scene(name, W=2560, H=1440):
             out.append((*lines, (0., 0.), TEXT))
         out.append((*count, (0., 0.), TEXT))
         if name == 'flash':
-            k = lit(t)
-            out = [(c * k if what in (WORLD, NEAR, WEAPON) else c, a, move, what) for c, a, move, what in out]
+            bright = lit(t)
+            out = [(c * bright if what in (WORLD, NEAR, WEAPON) else c, a, move, what) for c, a, move, what in out]
         return out
 
     return Scene(W, H, paint)

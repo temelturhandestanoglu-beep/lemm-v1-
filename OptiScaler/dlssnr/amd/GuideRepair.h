@@ -8,10 +8,13 @@
 // Measured on D3D12 WARP with XeFG's own frames (branch work/lemmylevni-2.1.17-sabit-maske, arastirma/akis): putting
 // the thing itself right (MFG Unlocker's stay mask) changes nothing that can be seen, the rim around it does.
 //
+// Light: how much brighter each part of the picture is than a frame ago (a muzzle flash, a flickering lamp). Every
+// comparison below allows for it: without that a flash made a fifth of the picture take a wrong vector.
 // Fit: each half-size texel asks the picture whether the frame before shows, where its vector points, what is here. If
-// not, the vectors of 16 places around it and no motion at all are asked too; one that fits clearly better is taken.
-// Fill: where nothing fits (ground uncovered in this frame), it moves as the most alike place around does whose own
-// vector does fit.
+// not, no motion at all and the vectors of 32 places around are asked too; one that fits clearly better is taken, from
+// farther off only one that fits very well.
+// Fill: where nothing fits well (ground uncovered in this frame, where a chance match is no proof), it moves as the most
+// alike place around does whose own vector does fit.
 // Apply: of a texel's four pixels only those take the new vector that it fits better than their own, asked in full
 // size; at a silhouette the four belong to two things. Everything else keeps its vector, bit for bit.
 //
@@ -55,15 +58,12 @@ RWTexture2D<unorm float> lumaOut : register(u0);
 }
 #endif
 
-#define FITS_NOT 6.0   // a mean difference of this many steps: the picture before does not show this place
+#define FITS_NOT 2.0   // a mean difference of this many steps: the picture before does not show this place
 
-#ifdef FIT
+#if defined(LIGHT) || defined(FIT)
 Texture2D<float2> motion : register(t0);
 Texture2D<float> lumaNow : register(t1);
 Texture2D<float> lumaBefore : register(t2);
-RWTexture2D<float4> fitOut : register(u0);   // the vector in half-size texels, what is left of the difference, taken
-static const float WEIGHT[3] = { 0.5230, 0.2385, 0.2385 };
-
 // The guide's vector around texel `at`: the mean of the four pixels under it, in half-size texels.
 float2 Guide(int2 at)
 {
@@ -72,8 +72,52 @@ float2 Guide(int2 at)
     return (motion.Load(int3(min(a, last), 0)) + motion.Load(int3(min(a + int2(1, 0), last), 0)) +
             motion.Load(int3(min(a + int2(0, 1), last), 0)) + motion.Load(int3(min(a + 1, last), 0))) * 0.125;
 }
+#endif
+
+#ifdef LIGHT
+// One value per 32x32 half-size texels: this frame's brightness over the frame before's, moved by the guide, and of 3x3
+// of them the middle one, so that what a weapon or a figure covers does not pass for a change of light.
+RWTexture2D<float> lightOut : register(u0);
+float Gain(int2 tile, int2 tiles)
+{
+    const float2 size = float2(halfWidth, halfHeight), span = size / float2(tiles);
+    tile = clamp(tile, int2(0, 0), tiles - 1);
+    float now = 128.0, before = 128.0;   // two steps of each of the 64 places
+    [loop] for (uint k = 0u; k < 64u; ++k)
+    {
+        const float2 at = (float2(tile) + (float2(k & 7u, k >> 3) + 0.5) / 8.0) * span;
+        now += lumaNow.SampleLevel(linearClamp, at / size, 0.0);
+        before += lumaBefore.SampleLevel(linearClamp, (at + Guide(int2(at))) / size, 0.0);
+    }
+    return clamp(now / before, 0.4, 2.5);
+}
+void Order(inout float a, inout float b) { const float low = min(a, b); b = max(a, b); a = low; }
+[numthreads(8, 8, 1)] void main(uint3 id : SV_DispatchThreadID)
+{
+    const int2 tiles = int2((uint2(halfWidth, halfHeight) + 31u) / 32u);
+    if (any(int2(id.xy) >= tiles)) return;
+    float middle = 1.0;
+    [branch] if (hasBefore != 0u)
+    {
+        float v[9];
+        [unroll] for (int i = 0; i < 9; ++i) v[i] = Gain(int2(id.xy) + int2(i % 3, i / 3) - 1, tiles);
+        Order(v[1], v[2]); Order(v[4], v[5]); Order(v[7], v[8]); Order(v[0], v[1]); Order(v[3], v[4]); Order(v[6], v[7]);
+        Order(v[1], v[2]); Order(v[4], v[5]); Order(v[7], v[8]); Order(v[0], v[3]); Order(v[5], v[8]); Order(v[4], v[7]);
+        Order(v[3], v[6]); Order(v[1], v[4]); Order(v[2], v[5]); Order(v[4], v[7]); Order(v[4], v[2]); Order(v[6], v[4]);
+        Order(v[4], v[2]);
+        middle = v[4];
+    }
+    lightOut[id.xy] = middle;
+}
+#endif
+
+#ifdef FIT
+Texture2D<float> light : register(t3);
+RWTexture2D<float4> fitOut : register(u0);   // the vector in half-size texels, what is left of the difference, taken
+static const float WEIGHT[3] = { 0.5230, 0.2385, 0.2385 };
+
 // The 3x3 texels around `at` against the frame before, moved by `way`.
-float Difference(int2 at, float2 way)
+float Difference(int2 at, float2 way, float gain)
 {
     const float2 size = float2(halfWidth, halfHeight);
     const int2 last = int2(halfWidth, halfHeight) - 1;
@@ -83,7 +127,7 @@ float Difference(int2 at, float2 way)
         {
             const int2 c = clamp(at + int2(x, y), int2(0, 0), last);
             sum += WEIGHT[abs(x)] * WEIGHT[abs(y)] *
-                   abs(lumaNow.Load(int3(c, 0)) - lumaBefore.SampleLevel(linearClamp, (float2(c) + 0.5 + way) / size, 0.0));
+                   abs(lumaNow.Load(int3(c, 0)) - gain * lumaBefore.SampleLevel(linearClamp, (float2(c) + 0.5 + way) / size, 0.0));
         }
     return sum;
 }
@@ -92,38 +136,42 @@ float Difference(int2 at, float2 way)
     if (id.x >= halfWidth || id.y >= halfHeight) return;
     const int2 at = int2(id.xy);
     const float2 own = Guide(at);
-    const float first = hasBefore != 0u ? Difference(at, own) : 0.0;
+    const float gain = light.SampleLevel(linearClamp, (float2(at) + 0.5) / float2(halfWidth, halfHeight), 0.0);
+    const float first = hasBefore != 0u ? Difference(at, own, gain) : 0.0;
     float2 pick = own;
     float best = first;
-    [branch] if (first >= 3.0)
+    [branch] if (first >= 2.0)
     {
-        const float still = Difference(at, float2(0.0, 0.0));
+        const float still = Difference(at, float2(0.0, 0.0), gain);
         if (still < best) { best = still; pick = float2(0.0, 0.0); }
-        static const int2 WAYS[16] = { int2(6, 0), int2(-6, 0), int2(0, 6), int2(0, -6), int2(4, 4), int2(4, -4), int2(-4, 4), int2(-4, -4),
-                                       int2(13, 0), int2(-13, 0), int2(0, 13), int2(0, -13), int2(9, 9), int2(9, -9), int2(-9, 9), int2(-9, -9) };
-        [loop] for (uint k = 0u; k < 16u; ++k)
+        static const int2 WAYS[32] = { int2(6, 0), int2(-6, 0), int2(0, 6), int2(0, -6), int2(4, 4), int2(4, -4), int2(-4, 4), int2(-4, -4),
+                                       int2(13, 0), int2(-13, 0), int2(0, 13), int2(0, -13), int2(9, 9), int2(9, -9), int2(-9, 9), int2(-9, -9),
+                                       int2(26, 0), int2(-26, 0), int2(0, 26), int2(0, -26), int2(18, 18), int2(18, -18), int2(-18, 18), int2(-18, -18),
+                                       int2(52, 0), int2(-52, 0), int2(0, 52), int2(0, -52), int2(36, 36), int2(36, -36), int2(-36, 36), int2(-36, -36) };
+        [loop] for (uint k = 0u; k < 32u; ++k)
         {
+            if (k == 16u && best < FITS_NOT) break;   // (found close by: farther off is not asked)
             const float2 other = Guide(at + WAYS[k]);
-            const float e = Difference(at, other);
-            if (e < best) { best = e; pick = other; }
+            const float e = Difference(at, other, gain);
+            if (e < best && (k < 16u || (e < 0.35 * first && e <= 4.0))) { best = e; pick = other; }
         }
     }
-    const bool taken = best < 0.5 * first && first - best >= 3.0;
+    const bool taken = best < 0.5 * first && first - best >= 2.0;
     fitOut[id.xy] = taken ? float4(pick, best, 1.0) : float4(own, first, 0.0);
 }
 #endif
 
 #ifdef FILL
 Texture2D<float4> fit : register(t0);
-Texture2D<float> lumaNow : register(t1);
+Texture2D<float4> picture : register(t1);
 RWTexture2D<float4> fillOut : register(u0);
-float Shade(float2 at)   // the mean of 3x3 texels
+float3 Tint(float2 at)   // the picture's colour over 3x3 texels, in steps
 {
     const float2 one = 1.0 / float2(halfWidth, halfHeight), uv = (at + 0.5) * one;
-    return 0.25 * (lumaNow.SampleLevel(linearClamp, uv + float2(-0.6, -0.6) * one, 0.0) +
-                   lumaNow.SampleLevel(linearClamp, uv + float2(0.6, -0.6) * one, 0.0) +
-                   lumaNow.SampleLevel(linearClamp, uv + float2(-0.6, 0.6) * one, 0.0) +
-                   lumaNow.SampleLevel(linearClamp, uv + float2(0.6, 0.6) * one, 0.0));
+    return 63.75 * (picture.SampleLevel(linearClamp, uv + float2(-0.75, -0.75) * one, 0.0).rgb +
+                    picture.SampleLevel(linearClamp, uv + float2(0.75, -0.75) * one, 0.0).rgb +
+                    picture.SampleLevel(linearClamp, uv + float2(-0.75, 0.75) * one, 0.0).rgb +
+                    picture.SampleLevel(linearClamp, uv + float2(0.75, 0.75) * one, 0.0).rgb);
 }
 [numthreads(8, 8, 1)] void main(uint3 id : SV_DispatchThreadID)
 {
@@ -132,24 +180,25 @@ float Shade(float2 at)   // the mean of 3x3 texels
     float4 here = fit.Load(int3(at, 0));
     [branch] if (here.z >= FITS_NOT)
     {
-        static const int2 WAYS[20] = { int2(6, 0), int2(-6, 0), int2(0, 6), int2(0, -6), int2(4, 4), int2(4, -4), int2(-4, 4), int2(-4, -4),
+        static const int2 WAYS[36] = { int2(6, 0), int2(-6, 0), int2(0, 6), int2(0, -6), int2(4, 4), int2(4, -4), int2(-4, 4), int2(-4, -4),
                                        int2(13, 0), int2(-13, 0), int2(0, 13), int2(0, -13), int2(9, 9), int2(9, -9), int2(-9, 9), int2(-9, -9),
-                                       int2(20, 0), int2(-20, 0), int2(0, 20), int2(0, -20) };
-        const float shade = Shade(float2(at));
+                                       int2(20, 0), int2(-20, 0), int2(0, 20), int2(0, -20),
+                                       int2(28, 0), int2(-28, 0), int2(0, 28), int2(0, -28), int2(20, 20), int2(20, -20), int2(-20, 20), int2(-20, -20),
+                                       int2(40, 0), int2(-40, 0), int2(0, 40), int2(0, -40), int2(28, 28), int2(28, -28), int2(-28, 28), int2(-28, -28) };
+        const float3 tint = Tint(float2(at));
         float2 pick = here.xy;
-        float best = 40.0;
-        [loop] for (uint k = 0u; k < 20u; ++k)
+        float best = min(3.0 * here.z, 40.0);   // its own vector, by how badly it fits
+        [loop] for (uint k = 0u; k < 36u; ++k)
         {
             const int2 c = clamp(at + WAYS[k], int2(0, 0), last);
             const float4 there = fit.Load(int3(c, 0));
-            if (there.z < FITS_NOT)
+            [branch] if (there.z < FITS_NOT)
             {
-                const float score = abs(Shade(float2(c)) - shade) + 1.5 * there.z + 0.15 * length(float2(WAYS[k]));
-                if (score < best) { best = score; pick = there.xy; }
+                const float score = dot(abs(Tint(float2(c)) - tint), 1.0 / 3.0) + 3.0 * there.z + 0.1 * length(float2(WAYS[k]));
+                if (score < best) { best = score; pick = there.xy; here.w = 1.0; }
             }
         }
-        if (best < 40.0)
-            here = float4(pick, here.z, 1.0);
+        here.xy = pick;
     }
     fillOut[id.xy] = here;
 }
@@ -160,9 +209,10 @@ Texture2D<float2> motion : register(t0);
 Texture2D<float4> repaired : register(t1);
 Texture2D<float> wholeNow : register(t2);
 Texture2D<float> wholeBefore : register(t3);
+Texture2D<float> light : register(t4);
 RWTexture2D<float2> corrected : register(u0);
 // The pixel and the four beside it against the frame before, moved by `way`.
-float Difference(int2 at, float2 way)
+float Difference(int2 at, float2 way, float gain)
 {
     static const int2 CROSS[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
     const int2 last = int2(width, height) - 1;
@@ -171,7 +221,7 @@ float Difference(int2 at, float2 way)
     {
         const int2 c = clamp(at + CROSS[k], int2(0, 0), last);
         sum += (k == 0u ? 0.4 : 0.15) * abs(wholeNow.Load(int3(c, 0)) -
-               wholeBefore.SampleLevel(linearClamp, (float2(c) + 0.5 + way) / float2(width, height), 0.0));
+               gain * wholeBefore.SampleLevel(linearClamp, (float2(c) + 0.5 + way) / float2(width, height), 0.0));
     }
     return 255.0 * sum;
 }
@@ -183,7 +233,8 @@ float Difference(int2 at, float2 way)
     float2 pick = own;
     [branch] if (r.w > 0.5)
     {
-        const float mine = Difference(int2(id.xy), own), other = Difference(int2(id.xy), r.xy * 2.0);
+        const float gain = light.SampleLevel(linearClamp, (float2(id.xy) + 0.5) / float2(width, height), 0.0);
+        const float mine = Difference(int2(id.xy), own, gain), other = Difference(int2(id.xy), r.xy * 2.0, gain);
         if (other < mine || min(mine, other) >= FITS_NOT) pick = r.xy * 2.0;
     }
     corrected[id.xy] = pick;
@@ -194,7 +245,7 @@ float Difference(int2 at, float2 way)
 class GuideRepair
 {
     template <class T> using Com = Microsoft::WRL::ComPtr<T>;
-    static constexpr UINT kPasses = 5, kSrvs = 4, kViews = kSrvs + 1; // each pass: four SRVs and one UAV
+    static constexpr UINT kPasses = 6, kSrvs = 5, kViews = kSrvs + 1; // each pass: five SRVs and one UAV
 
   public:
     // Records this frame's `corrected`, the guide motion with the vectors around moving edges put right.
@@ -224,32 +275,43 @@ class GuideRepair
         Srv(device, 1, 0, motion, DXGI_FORMAT_R16G16_FLOAT);
         Srv(device, 1, 1, luma_[now].Get(), DXGI_FORMAT_R16_FLOAT);
         Srv(device, 1, 2, luma_[before].Get(), DXGI_FORMAT_R16_FLOAT);
+        Srv(device, 1, 3, light_.Get(), DXGI_FORMAT_R16_FLOAT);
         Uav(device, 1, fit_.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
         Srv(device, 2, 0, fit_.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
-        Srv(device, 2, 1, luma_[now].Get(), DXGI_FORMAT_R16_FLOAT);
+        Srv(device, 2, 1, colour, format);
         Uav(device, 2, fill_.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
         Srv(device, 3, 0, motion, DXGI_FORMAT_R16G16_FLOAT);
         Srv(device, 3, 1, fill_.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
         Srv(device, 3, 2, whole_[now].Get(), DXGI_FORMAT_R8_UNORM);
         Srv(device, 3, 3, whole_[before].Get(), DXGI_FORMAT_R8_UNORM);
+        Srv(device, 3, 4, light_.Get(), DXGI_FORMAT_R16_FLOAT);
         Uav(device, 3, corrected, DXGI_FORMAT_R16G16_FLOAT);
         Srv(device, 4, 0, colour, format);
         Uav(device, 4, whole_[now].Get(), DXGI_FORMAT_R8_UNORM);
+        Srv(device, 5, 0, motion, DXGI_FORMAT_R16G16_FLOAT);
+        Srv(device, 5, 1, luma_[now].Get(), DXGI_FORMAT_R16_FLOAT);
+        Srv(device, 5, 2, luma_[before].Get(), DXGI_FORMAT_R16_FLOAT);
+        Uav(device, 5, light_.Get(), DXGI_FORMAT_R16_FLOAT);
 
         ID3D12DescriptorHeap* heaps[] = { heap_.Get() };
         list->SetDescriptorHeaps(1, heaps);
         list->SetComputeRootSignature(root_.Get());
         list->SetComputeRoot32BitConstants(1, UINT(std::size(constants)), constants, 0);
-        ID3D12Resource* const targets[] = { luma_[now].Get(), fit_.Get(), fill_.Get() };
-        for (UINT pass = 0; pass < 3; ++pass)
+        const struct
         {
-            Barrier(list, targets[pass], read, write);
-            Dispatch(list, pass, w, h);
-            Barrier(list, targets[pass], write, read);
+            ID3D12Resource* target;
+            UINT pass, width, height;
+        } steps[] = { { luma_[now].Get(), 0, w, h },
+                      { light_.Get(), 5, Tiles(w), Tiles(h) },
+                      { fit_.Get(), 1, w, h },
+                      { fill_.Get(), 2, w, h },
+                      { whole_[now].Get(), 4, width, height } };
+        for (const auto& step : steps)
+        {
+            Barrier(list, step.target, read, write);
+            Dispatch(list, step.pass, step.width, step.height);
+            Barrier(list, step.target, write, read);
         }
-        Barrier(list, whole_[now].Get(), read, write);
-        Dispatch(list, 4, width, height);
-        Barrier(list, whole_[now].Get(), write, read);
         Barrier(list, corrected, D3D12_RESOURCE_STATE_COMMON, write);
         Dispatch(list, 3, width, height);
         Barrier(list, corrected, write, D3D12_RESOURCE_STATE_COMMON);
@@ -268,6 +330,7 @@ class GuideRepair
             r.Reset();
         fit_.Reset();
         fill_.Reset();
+        light_.Reset();
         width_ = height_ = 0;
         seen_ = false;
     }
@@ -275,6 +338,7 @@ class GuideRepair
 
   private:
     static UINT Half(UINT size) { return std::max(1u, (size + 1) / 2); }
+    static UINT Tiles(UINT half) { return (half + 31) / 32; }
     static void Barrier(ID3D12GraphicsCommandList* list, ID3D12Resource* resource, D3D12_RESOURCE_STATES from,
                         D3D12_RESOURCE_STATES to)
     {
@@ -351,7 +415,7 @@ class GuideRepair
             FAILED(
                 device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root_))))
             return false;
-        const char* const names[] = { "LUMA", "FIT", "FILL", "APPLY", "WHOLE" };
+        const char* const names[] = { "LUMA", "FIT", "FILL", "APPLY", "WHOLE", "LIGHT" };
         for (UINT pass = 0; pass < kPasses; ++pass)
         {
             const D3D_SHADER_MACRO macros[] = { { names[pass], "1" }, {} };
@@ -372,14 +436,14 @@ class GuideRepair
         if (fill_ && width == width_ && height == height_)
             return true;
         Release();
-        const auto texture = [&](DXGI_FORMAT format, Com<ID3D12Resource>& out, bool half = true)
+        const auto texture = [&](DXGI_FORMAT format, Com<ID3D12Resource>& out, UINT w, UINT h)
         {
             D3D12_HEAP_PROPERTIES hp {};
             hp.Type = D3D12_HEAP_TYPE_DEFAULT;
             D3D12_RESOURCE_DESC rd {};
             rd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-            rd.Width = half ? Half(width) : width;
-            rd.Height = half ? Half(height) : height;
+            rd.Width = w;
+            rd.Height = h;
             rd.DepthOrArraySize = rd.MipLevels = 1;
             rd.Format = format;
             rd.SampleDesc.Count = 1;
@@ -388,9 +452,13 @@ class GuideRepair
                                                              D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr,
                                                              IID_PPV_ARGS(&out)));
         };
-        if (!texture(DXGI_FORMAT_R16_FLOAT, luma_[0]) || !texture(DXGI_FORMAT_R16_FLOAT, luma_[1]) ||
-            !texture(DXGI_FORMAT_R16G16B16A16_FLOAT, fit_) || !texture(DXGI_FORMAT_R16G16B16A16_FLOAT, fill_) ||
-            !texture(DXGI_FORMAT_R8_UNORM, whole_[0], false) || !texture(DXGI_FORMAT_R8_UNORM, whole_[1], false))
+        const UINT hw = Half(width), hh = Half(height);
+        if (!texture(DXGI_FORMAT_R16_FLOAT, luma_[0], hw, hh) || !texture(DXGI_FORMAT_R16_FLOAT, luma_[1], hw, hh) ||
+            !texture(DXGI_FORMAT_R16G16B16A16_FLOAT, fit_, hw, hh) ||
+            !texture(DXGI_FORMAT_R16G16B16A16_FLOAT, fill_, hw, hh) ||
+            !texture(DXGI_FORMAT_R8_UNORM, whole_[0], width, height) ||
+            !texture(DXGI_FORMAT_R8_UNORM, whole_[1], width, height) ||
+            !texture(DXGI_FORMAT_R16_FLOAT, light_, Tiles(hw), Tiles(hh)))
             return false;
         width_ = width;
         height_ = height;
@@ -400,7 +468,7 @@ class GuideRepair
     Com<ID3D12DescriptorHeap> heap_;
     Com<ID3D12RootSignature> root_;
     Com<ID3D12PipelineState> pipeline_[kPasses];
-    Com<ID3D12Resource> luma_[2], whole_[2], fit_, fill_;
+    Com<ID3D12Resource> luma_[2], whole_[2], fit_, fill_, light_;
     UINT stride_ = 0, width_ = 0, height_ = 0, current_ = 0;
     bool ready_ = false, failed_ = false, seen_ = false;
 };
