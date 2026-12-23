@@ -1,0 +1,73 @@
+name: Dört arşivlenmiş dalı kaldır (23 Aralık 2026)
+on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/dort-biten-dal-20261223.yml']
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+  issues: read
+jobs:
+  arsiv-kontrol:
+    if: github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.event.before == 'e54671de9cb3006cbaef966e5c0a2c8ad6141dc9' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Uçları ve açık işleri doğrula, dört dalı tek işlemde sil
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json, os, pathlib, subprocess, tempfile
+          repo = "temelturhandestanoglu-beep/lemm-v1-"
+          archive = "arsiv/tum-dallar-20261130"
+          backup = "f870bf1ee4e85d17d32399f68de1278c9f4a086b"
+          target = {
+              "arastirma/ikinci-gecis-ogrenci": "49b0a007b64ca12822bfe3ea8df495c885d352de",
+              "work/lemmylevni-2.1.17-staymask": "6b708be733795008c0091eed0dce1b190faaaf68",
+              "work/lemmylevni-2.1.17-xemfg-staymask": "6b708be733795008c0091eed0dce1b190faaaf68",
+              "work/lemmylevni-2.1.17-sabit-maske": "7eadf98427a4775d7ef91c50da8215de9798b8f5",
+          }
+          def api(path):
+              return json.loads(subprocess.check_output(["gh", "api", "repos/" + repo + "/" + path]))
+          def check(ok, problem):
+              if not ok:
+                  raise SystemExit(problem)
+          def branches():
+              return {b["name"]:b["commit"]["sha"] for b in api("branches?per_page=100")}
+          def stopped():
+              for state in ("in_progress", "queued", "waiting", "pending", "requested"):
+                  runs = api("actions/runs?status=" + state + "&per_page=100")
+                  check(runs["total_count"] <= len(runs["workflow_runs"]), "More runs than expected")
+                  for run in runs["workflow_runs"]:
+                      check(run["head_branch"] not in target, str(run["id"]))
+          check(os.environ["GITHUB_REF"] == "refs/heads/ana", "ana")
+          check([p["sha"] for p in api("git/commits/" + os.environ["GITHUB_SHA"])["parents"]] == ["e54671de9cb3006cbaef966e5c0a2c8ad6141dc9"], "parent")
+          check(set(target.values()) <= {p["sha"] for p in api("git/commits/" + backup)["parents"]}, "parents")
+          check(len(api("git/matching-refs/tags/")) == 29 and len(api("releases?per_page=100")) == 6, "tags/releases")
+          check(not api("issues?state=open&per_page=1") and not api("pulls?state=open&per_page=1"), "open issue/PR")
+          stopped()
+          before = branches()
+          check(len(before) == 48 and before.get("ana") == os.environ["GITHUB_SHA"] and before.get(archive) == backup, "refs")
+          check(all(before.get(b) == sha for b, sha in target.items()), "branch tip changed")
+          # Git provides the exact old object ID for each deletion in the same push.
+          wanted = {"refs/heads/" + b: sha for b, sha in target.items()}
+          with tempfile.TemporaryDirectory() as directory:
+              subprocess.run(["git", "init", "--bare", "--quiet", directory], check=True)
+              hook = pathlib.Path(directory, "hooks", "pre-push")
+              hook.write_text("""#!/usr/bin/env python3
+          import sys
+          wanted = """ + repr(wanted) + """
+          for line in sys.stdin:
+              local, new, ref, old = line.split()
+              if local != "(delete)" or new != "0" * 40 or wanted.pop(ref, None) != old:
+                  sys.exit("Unexpected ref or SHA: " + ref)
+          if wanted:
+              sys.exit("Missing ref")
+          """)
+              hook.chmod(0o700)
+              subprocess.run(["git", "-c", "credential.helper=!gh auth git-credential",
+                              "push", "--atomic", "--delete", "https://github.com/" + repo + ".git", *wanted],
+                             cwd=directory, check=True)
+          print("Deleted exactly four archived branches.")
