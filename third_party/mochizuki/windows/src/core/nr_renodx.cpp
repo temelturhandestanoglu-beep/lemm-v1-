@@ -2631,7 +2631,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (stable && (mode == 6u || mode == 1u) && m.il_lf_valid ? 16u : 0u) |
                            // Step 5 stores the current guide. Only a matched pair can affect step 6 or display gain.
                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
-                           (mode == 1u && il_moved && gain_only && paired ? 0x80000000u : 0u) |
+                           ((mode == 1u && il_moved && gain_only && paired) || (mode == 7u && paired) ? 0x80000000u : 0u) |
                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
                            (il_fill && il_moved ? 64u : 0u) | (move && il_box ? 128u : 0u) |
                            (mode == 0u && il_fill && il_moved ? 536870912u : 0u) |
@@ -2664,7 +2664,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 static const bool prof_modes = [] { const char* e = std::getenv("NR_IL_PROFMODES"); return e && e[0] == '1'; }();
                 if (prof_modes) m.mark_name = "il" + std::to_string(mode);
                 const auto program = mode == 1u || mode == 7u ? il_display : il_program;   // (Sade's holds these two only: its base pipeline)
-                if (program != il_program) v[14] = m.il_inc[o][0].view;   // (step 7 -> step 1: last frame's increments, all moved by now)
+                if (program != il_program) v[14] = m.il_inc[o][slot].view;   // (step 7 -> step 1: last frame's increments of this slot, moved by now)
                 m.step_pipeline = mode < 8 ? m.programs[program].steps[mode] : VK_NULL_HANDLE;
                 m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, nx, ny);
                 m.step_pipeline = VK_NULL_HANDLE;

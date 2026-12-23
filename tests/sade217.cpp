@@ -22,6 +22,7 @@ struct Setup
     unsigned style = 0;
     bool light = false; // drawLight() in place of the fixture's scenes
     int wall = 0; // drawWall(): 1 the wall alone, 2 with a figure in front of it; 3 drawPan(); drawRun(): 4 alone, 5 figure
+    bool unsettled = false; // unsettle()
 };
 // A smooth still wall. Two frames of a light over all of it, but for one small lamp that stays as it was: the only
 // place whose reprojected increments are still usable then.
@@ -120,6 +121,62 @@ float trailOnTheWall(const Image& with, const Image& without, int t)
                 {
                     const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
                     sum += std::abs(float(with[at]) - float(without[at]));
+                }
+    return count ? float(sum / double(count)) : 0.f;
+}
+// The real network needs a few frames for a place it has not seen before. A stand-in for that: in what the runner has
+// uncovered within three frames the answer is what the network was shown, without its effect.
+constexpr int Unsettled = 3;
+bool uncovered(int x, int y, int t, int grow = 0)
+{
+    for (int k = 1; k <= Unsettled && k <= t; ++k)
+        if (runner(x, y, t - k))
+            return !runner(x, y, t, grow);
+    return false;
+}
+void unsettle(Gpu& gpu, const nr::ColourFrame& shown, const nr::ColourFrame& answer, int t)
+{
+    std::vector<VkImageCopy> rows;
+    for (int y = 0; y < int(H); ++y)
+        for (int x = 0, from = -1; x <= int(W); ++x)
+        {
+            const bool in = x < int(W) && uncovered(x, y, t);
+            if (in && from < 0)
+                from = x;
+            if (!in && from >= 0)
+            {
+                VkImageCopy c {};
+                c.srcSubresource = c.dstSubresource = layer;
+                c.srcOffset = c.dstOffset = { from, y, 0 };
+                c.extent = { uint32_t(x - from), 1, 1 };
+                rows.push_back(c);
+                from = -1;
+            }
+        }
+    if (rows.empty())
+        return;
+    VkMemoryBarrier b { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+    b.srcAccessMask = rw;
+    b.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(gpu.cmd, all, transfer, 0, 1, &b, 0, nullptr, 0, nullptr);
+    vkCmdCopyImage(gpu.cmd, shown.image, VK_IMAGE_LAYOUT_GENERAL, answer.image, VK_IMAGE_LAYOUT_GENERAL, uint32_t(rows.size()), rows.data());
+    b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    b.dstAccessMask = rw;
+    vkCmdPipelineBarrier(gpu.cmd, transfer, all, 0, 1, &b, 0, nullptr, 0, nullptr);
+}
+// What 3.00 adds to 2.00 on the wall the runner has just uncovered, against the wall without a runner: the mean
+// difference, in codes.
+float unevenStrength(const Image& with3, const Image& with2, const Image& wall3, const Image& wall2, int t)
+{
+    double sum = 0;
+    size_t count = 0;
+    for (int y = 2; y < int(H) - 2; ++y)
+        for (int x = 2; x < int(W) - 2; ++x)
+            if (uncovered(x, y, t, 3))
+                for (int c = 0; c < 3; ++c, ++count)
+                {
+                    const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
+                    sum += std::abs((float(with3[at]) - float(with2[at])) - (float(wall3[at]) - float(wall2[at])));
                 }
     return count ? float(sum / double(count)) : 0.f;
 }
@@ -317,6 +374,8 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
             tap.take(calls++, p.image);
             out.restarts.back().push_back(reset);
             net.record(p, n);
+            if (setup.unsettled)
+                unsettle(gpu, p, n, int(i) % int(Length));
         };
         require(stage.record(cmd, f, network) == calls, "Wrong recorded network count");
         out.plain.push_back(stage.sade_active());
@@ -551,7 +610,29 @@ try
         require(trail[Plain] <= .3f, "a running figure leaves its tone on the wall");
     }
     std::puts("PASS no soft trail behind a running figure");
-    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall, steady wall, running figure on the real RenoDX stage, synthetic network");
+    // 9. The network's first answers in a place it has not seen are not settled. 2.00 shows them as they are; what 3.00 adds
+    // to them is the settled wall's, so that it draws no band of its own as wide as the figure's way.
+    {
+        constexpr Setup alone { "still wall", true, false, 0, false, 4, false }, before { "unsettled", true, false, 0, false, 5, true };
+        float uneven[2] {};
+        for (const Rule rule : { Shared, Plain })
+        {
+            Clip shown[2][2];
+            for (int over = 0; over < 2; ++over)
+            {
+                const std::vector<Choice> plan(Length, { rule, over ? 3.f : 2.f });
+                shown[0][over] = play(gpu, net, tap, spv, plan, 0, Length, alone).rgb;
+                shown[1][over] = play(gpu, net, tap, spv, plan, 0, Length, before).rgb;
+            }
+            for (unsigned i = 2; i + 1 < Length; ++i)
+                uneven[rule] += unevenStrength(shown[1][1][i], shown[1][0][i], shown[0][1][i], shown[0][0][i], int(i)) / float(Length - 3);
+        }
+        std::printf("a network unsettled for %d frames: what 3.00 adds there against the wall around, shared %.2f, Sade %.2f codes off\n",
+                    Unsettled, uneven[Shared], uneven[Plain]);
+        require(uneven[Plain] <= 1.f, "3.00 draws a band where the network is not settled");
+    }
+    std::puts("PASS 3.00 has its strength where the network is not settled");
+    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall, steady wall, running figure, unsettled network on the real RenoDX stage, synthetic network");
     return 0;
 }
 catch (const std::exception& e)
