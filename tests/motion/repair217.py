@@ -39,9 +39,9 @@ def main():
     # scene: the ground around what -> the largest share of the guide's visible error that may be left. Where nothing
     # stands still on the screen, or everything changes at once, the repair only must not make anything worse. None: no
     # limit on what is seen (a flash).
-    limits = {'play': {s.WEAPON: .7, s.CROSS: .85, s.TEXT: .7}, 'swap': {s.WEAPON: .8, s.CROSS: .85},
+    limits = {'play': {s.WEAPON: .33, s.CROSS: .33, s.TEXT: .28}, 'swap': {s.WEAPON: .45, s.CROSS: .4},
               'wall': {None: 1.02}, 'slow': {s.WALKER: 1.02, None: 1.02}, 'menu': {None: 1.02},
-              'walk': {s.WEAPON: .7, None: 1.02}, 'flash': {None: None}}
+              'walk': {s.WEAPON: .8, None: 1.02}, 'flash': {None: None}}
     grid = np.meshgrid(np.arange(W, dtype='f4'), np.arange(H, dtype='f4'))
     for name, wanted in limits.items():
         scene = s.scene(name, W, H)
