@@ -26,7 +26,7 @@ Yeni paket Latest olarak doğrulandı. 2.2 yayını 491696824 kaldırıldı. 2.2
 
 Sade’nin benek düzeltmesi ile Ton ve renk eşleme tek test paketinde birleşti: [`ea986d71`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71), [durum ve paket](evidence/2.1.17-sade/README.md). Renk dalının bütün kayıtları bu birleştirmenin atası, ayrı arşiv gerekmiyor.
 
-**Silinmek üzere yazıldı, depo sahibinin onayını bekliyor.** Silinince bu satır güncellenir.
+23 Aralık 2026’da, Türkiye saatiyle 16:00:59 ile 16:01:02 arasında depo sahibinin onayıyla `work/lemmylevni-2.1.17-renk` dalı, aşağıdaki üç geçici dosya ve “Renk - hizli deneme” iş akışının iki çalışması [silindi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51338440032).
 
 | Ne | Kimlik | Neden |
 |---|---|---|
