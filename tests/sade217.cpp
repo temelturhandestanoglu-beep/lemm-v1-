@@ -462,7 +462,7 @@ std::string at(const Setup& setup, const char* what, unsigned frame)
 int main(int argc, char** argv)
 try
 {
-    require(argc == 3, "Usage: sade217 surrogate.spv current-spv");
+    require(argc == 3 || argc == 5, "Usage: sade217 surrogate.spv current-spv [apart-spv shifted-spv]");
     option("NR_RENODX_ROBUST", "1");
     option("NR_RDX_CD", "0");
     option("NR_RENODX_PROF", "0");
@@ -472,6 +472,30 @@ try
     Surrogate net(gpu, argv[1]);
     Tap tap(gpu);
     const std::string spv = argv[2];
+    if (argc == 5)
+    {
+        // The settled wall's places are read once for a whole group of pixels (il.comp, gather). The picture is, to the
+        // bit, the one of a shader whose pixels all read for themselves. One place off is seen in every one of them.
+        for (const Setup setup : { Setup { "figure", true, false, 0, false, 5 }, Setup { "figure without depth", false, false, 0, false, 5 },
+                                   Setup { "unsettled", true, false, 0, false, 5, true }, Setup { "unsettled without depth", false, false, 0, false, 5, true } })
+            for (float strength : { 2.f, 3.f })
+            {
+                const auto shown = [&](const char* shaders) {
+                    return play(gpu, net, tap, shaders, std::vector<Choice>(Length, { Plain, strength }), 0, Length, setup).rgb;
+                };
+                const auto now = shown(argv[2]), apart = shown(argv[3]), shifted = shown(argv[4]);
+                unsigned off = 0;
+                for (unsigned i = 0; i < Length; ++i)
+                {
+                    require(now[i] == apart[i], at(setup, "a group's shared reads changed the picture", i));
+                    off += now[i] != shifted[i];
+                }
+                require(off, at(setup, "the scene never reads the settled wall", 0));
+                std::printf("PASS %s %.2f: %ux%u, %u frames equal to pixel by pixel reads, one place off seen on %u\n", setup.name,
+                            strength, W, H, Length, off);
+            }
+        return 0;
+    }
     constexpr Setup setups[] = { { "plain" }, { "guided", true }, { "dropouts", true, true }, { "natural", true, false, 1 } };
 
     // 1. The rule changes the display only: the network is shown the same bytes, on the same frames, in the same slots.

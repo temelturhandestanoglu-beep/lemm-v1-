@@ -883,7 +883,7 @@ jobs:
     env:
       PYTHONUTF8: '1'
       AD: Lemmylevni-2.1.17
-      TEST: Lemmylevni-2.1.17-Sade-Renk-Test-Tam-Kurulum
+      TEST: Lemmylevni-2.1.17-Sade-Hizli-Test-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
         with:

@@ -313,7 +313,11 @@ const int kShownWide = 4;
 // An outline that moves a pixel or two a frame (hair) uncovers slivers: not young, the correction stays.
 const float kYoungN = 24.0, kYoungU0 = 0.3, kYoungU1 = 0.7, kYoungLead = 0.0;
 
+#ifdef LEMMY_SADE
+shared vec4 s_c17jump[1];shared vec2 s_c17stay[1];   // (steps 6 and 0 never run here: their group memory is left to s_place)
+#else
 shared vec4 s_c17jump[256];shared vec2 s_c17stay[256];
+#endif
 void stable_reduce(uvec2 px,bool live) {
     uint li=gl_LocalInvocationIndex;uvec2 loc=gl_LocalInvocationID.xy;
     vec4 j=vec4(0);vec2 st=vec2(0);
@@ -442,8 +446,13 @@ void stable_reduce(uvec2 px,bool live) {
 // DP1Out - from the values as stored (read back after this invocation's own stores), summed in il_pp's order
 layout(set = 0, binding = 44, rgba16f) uniform writeonly image2D L1Out;
 layout(set = 0, binding = 45, rg32f) uniform writeonly image2D DP1Out;
+#ifdef LEMMY_SADE
+shared vec4 s_pp[1];
+shared vec2 s_dp[1];
+#else
 shared vec4 s_pp[256];
 shared vec2 s_dp[256];
+#endif
 void pyr1(uvec2 px, bool live) {
     const ivec2 ip = ivec2(px);
     const uvec2 l = gl_LocalInvocationID.xy;
@@ -570,6 +579,10 @@ const ivec2 kAround[9] = ivec2[9](ivec2(0), ivec2(-4, -4), ivec2(4, -4), ivec2(-
 // around were usable, and the share they alone give (the second form above).
 float g_here = 0.0, g_late = 0.0, g_new = 0.0, g_used = 1.0;
 vec3 g_fill = vec3(0.0);
+// Step 1's first half for its second: the answer, the frame, this frame's measurement, the picture after the first share and after both, the two shares.
+vec4 g_answer, g_frame;
+vec3 g_fresh, g_first, g_both, g_shown[2];
+vec3 pair_ld(uint i, ivec2 c) { return i == 0u ? imageLoad(D0, c).rgb : imageLoad(D1, c).rgb; }   // (ld, where only a pair can be)
 vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
     const bool keep = (pc.flags & 268435456u) != 0u;
     const ivec2 ip = ivec2(px), last = ivec2(pc.size) - 1;
@@ -601,7 +614,7 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
     for (int k = 0; k < 9; ++k) {   // the pixel, four places 4 pixels off across, four 9 pixels off along the axes
         const ivec2 c = clamp(ip + kAround[k], ivec2(0), last);
         if (k >= 5) { now[k] = imageLoad(Hist, c); own[k] = imageLoad(D2, c).rgb; }
-        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, was = ld(other, c);
+        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, was = pair_ld(other, c);
         const float w = (k == 0 ? 1.0 : k < 5 ? 0.7788 : 0.5311) * (exp(-dot(d, d) / 0.0016) + 1e-4), t = w * now[k].a * now[k].a;
         const float a = dot(was, now[k].rgb), b = dot(now[k].rgb, now[k].rgb);
         m += w * was; f += w * now[k].rgb; mf += w * a; ff += w * b; sum += w;
@@ -625,7 +638,7 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
             const ivec2 c = clamp(ip + ivec2(round((k < 8 ? 18.0 : 30.0) * vec2(cos(a), sin(a)))), ivec2(0), last);
             const vec4 n = imageLoad(Hist, c);
             if (n.a < 0.5) continue;
-            const vec3 d = (keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb) - here, was = ld(other, c);
+            const vec3 d = (keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb) - here, was = pair_ld(other, c);
             const float t = 0.6 * exp(-dot(d, d) / 0.0016) * n.a * n.a;
             tm += t * was; tf += t * n.rgb; tmf += t * dot(was, n.rgb); tff += t * dot(n.rgb, n.rgb); tsum += t;
         }
@@ -667,13 +680,61 @@ Wall read(Line t, float me) {
     r.one = r.found / (1.0 + e2 * e2);
     return r;
 }
+// The places the wall is read from stand still on the screen, on five grids: four for the settled wall, each wider than the last
+// one, and a fine one for what lies right beside. The pixels of a group share nearly all of them, so each place is read once for
+// the group (main: s_ask, gather) and kept here, 8 x 8 of a grid. A picture too small for that reads them pixel by pixel.
+struct Place { vec4 n, colour, was; };   // the measurement, its trust; the picture, how lately uncovered; the other pass's increment, the depth
+shared vec4 s_n[320], s_colour[320], s_was[320];
+shared uint s_ask;        // some pixel of the group needs them
+shared uint s_good[10];   // a bit for every place that counts: in the picture; for the settled wall also usable, and seen settled by both passes
+shared ivec4 s_first[5];  // each grid's place nearest to the group's first pixel (xy): worked out once, where it lies just between two all must take the same
+float cell_of(int g) {
+    const vec4 cells = max(round(vec4(0.015, 0.045, 0.13, 0.3) * float(pc.size.x)), vec4(3.0, 6.0, 12.0, 24.0));
+    return g < 4 ? cells[g] : max(round(0.0094 * float(pc.size.x)), 2.0);
+}
+bool together(float cell) { return cell >= 5.0; }   // (then a group of 16 pixels lies beside four places at most, on either axis)
+Place place_at(ivec2 c) {
+    Place q;
+    q.n = imageLoad(Hist, c);
+    q.colour = vec4((pc.flags & 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, imageLoad(D2, c).a);
+    q.was = vec4(pair_ld(1u - pc.slot, c), (pc.flags & 2147483648u) != 0u ? imageLoad(DepthCur, c).r : 0.0);
+    return q;
+}
+void gather() {
+    const ivec2 last = ivec2(pc.size) - 1;
+    for (uint j = gl_LocalInvocationIndex; j < 320u; j += 256u) {
+        const float cell = cell_of(int(j >> 6));
+        const ivec2 i = ivec2(j & 7u, (j >> 3) & 7u) - 2, c = ivec2(cell * vec2(s_first[j >> 6].xy + i));
+        // (only what lies within reach of the group's last pixel)
+        if (!together(cell) || any(greaterThan(cell * vec2(s_first[j >> 6].xy + i), vec2(gl_WorkGroupID.xy * 16u + 15u) + 2.5 * cell))) continue;
+        if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
+        const Place q = place_at(c);
+        s_n[j] = q.n; s_colour[j] = q.colour; s_was[j] = q.was;
+        if (j >= 256u || (q.n.a >= 0.5 && q.colour.a < 0.5)) atomicOr(s_good[j >> 5], 1u << (j & 31u));
+    }
+}
+// The 5 x 5 places of grid g around the pixel, from its place `mid` of the group's 8 x 8 on: a bit for each that counts, row by row.
+uint window(int g, ivec2 mid) {
+    uint m = 0u;
+    for (int y = 0; y < 5; ++y) m |= bitfieldExtract(s_good[2 * g + ((mid.y + y) >> 2)], 8 * ((mid.y + y) & 3) + mid.x, 5) << (5 * y);
+    return m;
+}
+// One more place for the two walls, `win` how near it is: 0 at the edge of the window.
+void weigh(inout Line a, inout Line b, inout vec4 beside, float part, float partb, float win, Place q, vec3 here) {
+    const float known = win * win * q.n.a * max(1.0 - 2.0 * q.colour.a, 0.0);   // (none before both passes have seen it settled)
+    if (known <= 0.0) return;
+    const vec3 colour = q.colour.rgb, d = colour - here, was = q.was.rgb;
+    const float dd = dot(d, d), v = known * exp(-dd / 0.0144), l = dot(colour, vec3(.2126, .7152, .0722));
+    beside += part * v * vec4(was - 0.6 * q.n.rgb, 1.0);
+    add(a, part * known * exp(-dd / 0.0016), q.n.rgb, was, l);
+    if (partb > 0.0) add(b, partb * v, q.n.rgb, was, l);
+}
 // The wall of this colour, that of roughly this colour, and in the latter how far the other pass lies from .6 of this one
 // (the alpha: how much of it there is).
 void wall_at(ivec2 ip, vec3 here, out Wall like, out Wall rough, out vec4 beside) {
-    const bool keep = (pc.flags & 268435456u) != 0u, depth = (pc.flags & 2147483648u) != 0u;
+    const bool depth = (pc.flags & 2147483648u) != 0u;
     const ivec2 last = ivec2(pc.size) - 1;
     const vec3 Y = vec3(.2126, .7152, .0722);
-    const vec4 cells = max(round(vec4(0.015, 0.045, 0.13, 0.3) * float(pc.size.x)), vec4(3.0, 6.0, 12.0, 24.0));
     const float mine = depth ? imageLoad(DepthCur, ip).r : 0.0, me = dot(here, Y);
     Line a, b; none(a); none(b);
     beside = vec4(0.0);
@@ -682,20 +743,28 @@ void wall_at(ivec2 ip, vec3 here, out Wall like, out Wall rough, out vec4 beside
     for (int g = 0; g < 4; ++g) {
         const float part = max(1.0 - 0.5 * a.sum, 0.0), partb = max(1.0 - 0.5 * b.sum, 0.0);
         if (part <= 0.0) break;
-        for (int k = 0; k < 25; ++k) {
-            const ivec2 c = ivec2(cells[g] * (round(vec2(ip) / cells[g]) + vec2(k % 5 - 2, k / 5 - 2)));
-            const vec2 off = vec2(c - ip) / (2.5 * cells[g]);
+        const float cell = cell_of(g);
+        const ivec2 near = ivec2(round(vec2(ip) / cell));
+        if (together(cell)) {
+            const ivec2 mid = clamp(near - s_first[g].xy, 0, 3);
+            const vec2 corner = cell * vec2(s_first[g].xy + mid - 2) - vec2(ip);
+            const uint at = uint(64 * g + 8 * mid.y + mid.x);
+            for (uint left = window(g, mid); left != 0u; left &= left - 1u) {
+                const uint k = uint(findLSB(left)) & 31u, y = (13u * k) >> 6;   // (k / 5)
+                const vec2 off = (corner + cell * vec2(k - 5u * y, y)) / (2.5 * cell);
+                const float win = 1.0 - dot(off, off);
+                if (win <= 0.0) continue;
+                const uint j = at + k + 3u * y;
+                const Place q = Place(s_n[j], s_colour[j], s_was[j]);
+                if (!depth || q.was.a <= 1.12 * mine) weigh(a, b, beside, part, partb, win, q, here);
+            }
+        } else for (int k = 0; k < 25; ++k) {
+            const ivec2 c = ivec2(cell * vec2(near + ivec2(k % 5 - 2, k / 5 - 2)));
+            const vec2 off = vec2(c - ip) / (2.5 * cell);
             const float win = 1.0 - dot(off, off);
             if (win <= 0.0 || any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
-            const vec4 n = imageLoad(Hist, c);
-            if (n.a < 0.5 || (depth && imageLoad(DepthCur, c).r > 1.12 * mine)) continue;
-            const float known = win * win * n.a * max(1.0 - 2.0 * imageLoad(D2, c).a, 0.0);   // (none before both passes have seen it settled)
-            if (known <= 0.0) continue;
-            const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, was = ld(1u - pc.slot, c);
-            const float dd = dot(d, d), v = known * exp(-dd / 0.0144), l = dot(colour, Y);
-            beside += part * v * vec4(was - 0.6 * n.rgb, 1.0);
-            add(a, part * known * exp(-dd / 0.0016), n.rgb, was, l);
-            if (partb > 0.0) add(b, partb * v, n.rgb, was, l);
+            const Place q = place_at(c);
+            if (q.n.a >= 0.5 && (!depth || q.was.a <= 1.12 * mine)) weigh(a, b, beside, part, partb, win, q, here);
         }
     }
     like = read(a, me); rough = read(b, me);
@@ -708,22 +777,35 @@ void wall_at(ivec2 ip, vec3 here, out Wall like, out Wall rough, out vec4 beside
 // Returned: how far the places differ from that by themselves, 0 on a plain wall, 1 on a texture. By their usual difference, not
 // by its square: a line is a few places that differ much, a texture all of them.
 float beside_at(ivec2 ip, vec3 here, vec3 fresh, vec3 oth, out vec3 f, out vec3 o) {
-    const bool keep = (pc.flags & 268435456u) != 0u, depth = (pc.flags & 2147483648u) != 0u;
+    const bool depth = (pc.flags & 2147483648u) != 0u;
     const ivec2 last = ivec2(pc.size) - 1;
     const vec3 Y = vec3(.2126, .7152, .0722);
-    const float cell = max(round(0.0094 * float(pc.size.x)), 2.0), mine = depth ? imageLoad(DepthCur, ip).r : 0.0, me = dot(here, Y);
+    const float cell = cell_of(4), mine = depth ? imageLoad(DepthCur, ip).r : 0.0, me = dot(here, Y);
     vec3 F = 0.1 * fresh, O = 0.1 * oth, FI = F * me, OI = O * me;
     vec3 own = 0.1 * vec3(1.0, me, me * me), old = own;   // (weight, brightness, its square: for either share)
     vec3 seen[25];   // both shares together, brightness, weight
+    const ivec2 near = ivec2(round(vec2(ip) / cell)), mid = clamp(near - s_first[4].xy, 0, 3);
+    const bool ready = together(cell);
+    const vec2 corner = cell * vec2((ready ? s_first[4].xy + mid : near) - 2) - vec2(ip);
+    const uint there = ready ? window(4, mid) : 0x1FFFFFFu;
     for (int k = 0; k < 25; ++k) {
         seen[k] = vec3(0.0);
-        const ivec2 c = ivec2(cell * (round(vec2(ip) / cell) + vec2(k % 5 - 2, k / 5 - 2)));
-        const vec2 off = vec2(c - ip) / (2.5 * cell);
+        if ((there & (1u << k)) == 0u) continue;
+        const vec2 off = (corner + cell * vec2(k % 5, k / 5)) / (2.5 * cell);
         const float win = 1.0 - dot(off, off);
-        if (win <= 0.0 || any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
-        if (depth && imageLoad(DepthCur, c).r > 1.12 * mine) continue;
-        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, was = ld(1u - pc.slot, c);
-        const vec4 n = imageLoad(Hist, c);
+        if (win <= 0.0) continue;
+        Place q;
+        if (ready) {
+            const int i = 256 + 8 * (mid.y + k / 5) + mid.x + k % 5;
+            q.n = s_n[i]; q.colour = s_colour[i]; q.was = s_was[i];
+        } else {
+            const ivec2 c = ip + ivec2(corner + cell * vec2(k % 5, k / 5));
+            if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
+            q = place_at(c);
+        }
+        if (depth && q.was.a > 1.12 * mine) continue;
+        const vec3 colour = q.colour.rgb, d = colour - here, was = q.was.rgb;
+        const vec4 n = q.n;
         const float w = win * win * exp(-dot(d, d) / 0.0016), t = w * n.a * n.a, l = dot(colour, Y);   // (t: what last frame had for the place belongs to it)
         F += w * n.rgb; FI += w * l * n.rgb; own += w * vec3(1.0, l, l * l);
         O += t * was; OI += t * l * was; old += t * vec3(1.0, l, l * l);
@@ -743,11 +825,26 @@ float beside_at(ivec2 ip, vec3 here, vec3 fresh, vec3 oth, out vec3 f, out vec3 
 #else
 #endif
 void body(uvec2 px);
+#ifdef LEMMY_SADE
+void display(uvec2 px);   // step 1's second half
+#else
+#endif
 void main() {
     const uvec2 px = gl_GlobalInvocationID.xy;
     const bool live = all(lessThan(px, pc.size));
 #ifdef LEMMY_SADE
-    if (pc.mode == 7u) { if (live) set_aside(ivec2(px)); return; }
+    if ((kStep != 0xFFFFu ? kStep : pc.mode) == 7u) { if (live) set_aside(ivec2(px)); return; }
+    if (gl_LocalInvocationIndex == 0u) s_ask = 0u;
+    if (gl_LocalInvocationIndex < 10u) s_good[gl_LocalInvocationIndex] = 0u;
+    if (gl_LocalInvocationIndex < 5u) s_first[gl_LocalInvocationIndex] = ivec4(round(vec2(gl_WorkGroupID.xy * 16u) / cell_of(int(gl_LocalInvocationIndex))), 0, 0);
+    barrier();
+    if (live) body(px);
+    if (live && pc.n == 2u && g_new > 0.0) atomicOr(s_ask, 1u);
+    barrier();
+    if (s_ask != 0u) gather();
+    barrier();
+    if (live) display(px);
+    return;
 #else
 #endif
     if(STEP==6u){stable_reduce(px,live);return;}
@@ -985,7 +1082,7 @@ void body(uvec2 px) {
         vec3 first = b.rgb;
         vec3 o = b.rgb;float display_age=kMature1;
 #ifdef LEMMY_SADE
-        vec3 shown[2], more = vec3(0.0);   // the two passes' shares as displayed; the settled wall's second one, for the strength over 2.00
+        vec3 shown[2];   // the two passes' shares as displayed
 #else
 #endif
         for (uint i = 0u; i < pc.n; ++i) {
@@ -1008,6 +1105,16 @@ void body(uvec2 px) {
         if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);
 #endif
 #ifdef LEMMY_SADE
+        g_answer = a; g_frame = b; g_fresh = fresh; g_first = first; g_both = o; g_shown = shown;
+    }
+}
+void display(uvec2 px) {
+    const ivec2 ip = ivec2(px);
+    {
+        const bool keep = (pc.flags & 268435456u) != 0u;
+        const vec4 a = g_answer, b = g_frame;
+        const vec3 fresh = g_fresh;
+        vec3 first = g_first, o = g_both, shown[2] = g_shown, more = vec3(0.0);   // (more: the settled wall's second share, for the strength over 2.00)
         if (pc.n == 2u && g_new > 0.0) {   // (three frames in full, then less over three more)
             const uint other = 1u - pc.slot;
             Wall like, rough;
