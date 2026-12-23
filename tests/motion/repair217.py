@@ -2,7 +2,8 @@
 
 Two measures: the distance to the true motion, and what a wrong vector shows - the difference between the ground here and
 the ground the vector points to in the frame before, in 8-bit steps. The repair asks the picture, so on a plain wall it
-leaves a wrong vector that nobody can see; the limits are on what is seen, and the distance must not grow.
+leaves a wrong vector that nobody can see; the limits are on what is seen, and the distance must not grow. Under a muzzle
+flash the frame before is darker everywhere: there the distance alone counts.
 
 Drawn scenes with known true motion (old_scenes217.py), the product's F5 engine and the product's repair on the D3D12
 software device. No game picture, no physical GPU, no frame generation: what XeFG makes of the difference was measured
@@ -36,9 +37,11 @@ def main():
     exe, bad = Path(sys.argv[1]).resolve(), []
     subprocess.run([exe, 'resize'], check=True, timeout=600)
     # scene: the ground around what -> the largest share of the guide's visible error that may be left. Where nothing
-    # stands still on the screen, or everything changes at once, the repair only must not make anything worse.
-    limits = {'play': {s.WEAPON: .7, s.CROSS: .85, s.TEXT: .7}, 'swap': {s.WEAPON: .8, s.CROSS: .85},
-              'wall': {None: 1.02}, 'slow': {s.WALKER: 1.02, None: 1.02}, 'menu': {None: 1.02}}
+    # stands still on the screen, or everything changes at once, the repair only must not make anything worse. None: no
+    # limit on what is seen (a flash).
+    limits = {'play': {s.WEAPON: .33, s.CROSS: .33, s.TEXT: .28}, 'swap': {s.WEAPON: .45, s.CROSS: .4},
+              'wall': {None: 1.02}, 'slow': {s.WALKER: 1.02, None: 1.02}, 'menu': {None: 1.02},
+              'walk': {s.WEAPON: .8, None: 1.02}, 'flash': {None: None}}
     grid = np.meshgrid(np.arange(W, dtype='f4'), np.arange(H, dtype='f4'))
     for name, wanted in limits.items():
         scene = s.scene(name, W, H)
@@ -58,7 +61,7 @@ def main():
         shown = lambda t, m: np.abs(luma[t]-cv2.remap(luma[t-1], grid[0]+m[..., 0], grid[1]+m[..., 1], cv2.INTER_LINEAR,
                                                       borderMode=cv2.BORDER_REPLICATE))
         # Only ground the frame before shows: what was behind the weapon then has no right vector.
-        seen = {t: shown(t, frames[t][1]) < 4 for t in range(FIRST, LAST)}
+        seen = {t: shown(t, frames[t][1]) < (4 if name != 'flash' else 256) for t in range(FIRST, LAST)}
         for what, limit in wanted.items():
             total, visible = np.zeros(2), np.zeros(2)
             for t in range(FIRST, LAST):
@@ -72,13 +75,14 @@ def main():
                 total += [e[t][where].mean() for e in far]
                 visible += [shown(t, m[t])[where].mean() for m in (guide, read)]
             (before, after), (was, now) = total/(LAST-FIRST), visible/(LAST-FIRST)
-            ok = now <= limit*was and after <= 1.02*before
+            ok = (limit is None or now <= limit*was) and after <= 1.02*before
             print(f"{'PASS' if ok else 'FAIL'} {name:5s} {'all of it' if what is None else 'ground around the '+s.NAMES[what]:28s}"
-                  f" visible error {was:.3f} -> {now:.3f} (x {now/was:.2f}, at most {limit:.2f}); vectors {before:.3f} -> {after:.3f} px",
+                  f" visible error {was:.3f} -> {now:.3f} (x {now/was:.2f}, at most {limit or np.inf:.2f});"
+                  f" vectors {before:.3f} -> {after:.3f} px",
                   flush=True)
             bad += [] if ok else [(name, what)]
     assert not bad, bad
-    print('PASS the repair: weapon, crosshair, subtitle, plain wall, slow figure, weapon change, menu; NR reads the same bytes')
+    print('PASS the repair: weapon, crosshair, subtitle, plain wall, slow figure, weapon change, menu, walking, muzzle flash; NR reads the same bytes')
 
 
 if __name__ == '__main__':
