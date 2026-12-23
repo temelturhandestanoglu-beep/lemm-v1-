@@ -8,11 +8,11 @@ Menü ve kurulum testleriyle yazılımsal görüntü deneyleri [ana paketin rapo
 
 [Çalışma arşivi](arsiv/README.md) · [Kaynak ve yayın kayıtları](../DAL-ENVANTERI.md)
 
-## 2.1.17 · Sade (test) · Yayımlanmadı
+## 2.1.17 · Sade ve Ton ve renk eşleme (test) · Yayımlanmadı
 
 [Durum ve paketler](2.1.17-sade/README.md) · [Sınavlar ve elenen yöntemler](2.1.17-sade/ARASTIRMA.md) · [Eski oyunlarda XeFG](2.1.17-sade/ESKI-OYUNLAR.md) · [Oyun kayıtları](2.1.17-sade/oyun-analizi/README.md)
 
-Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Güncel test paketi oyun denemesi bekliyor.
+Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Aynı pakette NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alan [Ton ve renk eşleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea986d71/arastirma/renk/ton-esleme/SINAV.md) var, kapalı gelir. Güncel test paketi oyun denemesi bekliyor.
 
 <details>
 <summary>Önceki 2.1 testleri</summary>

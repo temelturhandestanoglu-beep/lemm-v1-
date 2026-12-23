@@ -15,12 +15,30 @@ Yeni paket Latest olarak doğrulandı. 2.2 yayını 491696824 kaldırıldı. 2.2
 
 | Amaç | Konum |
 |---|---|
-| Süren çalışma | [Sade (test) dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test) · [Durum ve paket](evidence/2.1.17-sade/README.md) |
+| Süren çalışma | [Sade ve Ton ve renk eşleme (test) dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test) · [Durum ve paket](evidence/2.1.17-sade/README.md) |
 | Sade’nin ölçümleri | [Ön kayıtlar, sınavlar ve ham sonuçlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/arastirma/claude-ogrenilmis-gecis/arastirma/claude-ogrenilmis-gecis) |
 | Yayımlanan sürümün dalı | [Ortak Hızlı ve Ekstrapolasyon](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-ekstrapolasyon) |
 | Oyun raporları ve testler | [Rapor dizini](evidence/README.md) |
 | Kurulum karşılaştırması | [İlk 2.1.17](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17) ve [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.16) |
 | Önceki paketler | [2.1.15](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.15) · [2.1.14](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.14) · [2.1.9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.9) |
+
+## 23 Aralık 2026 · Renk çalışması Sade dalına alındı
+
+Sade’nin benek düzeltmesi ile Ton ve renk eşleme tek test paketinde birleşti: [`ea986d71`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71), [durum ve paket](evidence/2.1.17-sade/README.md). Renk dalının bütün kayıtları bu birleştirmenin atası, ayrı arşiv gerekmiyor.
+
+**Silinmek üzere yazıldı, depo sahibinin onayını bekliyor.** Silinince bu satır güncellenir.
+
+| Ne | Kimlik | Neden |
+|---|---|---|
+| Dal `work/lemmylevni-2.1.17-renk` | [`7bfb6e344dec238fccc323af269e2dd655d854ad`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/7bfb6e344dec238fccc323af269e2dd655d854ad) | `work/lemmylevni-2.1.17-sade-test` içinde |
+| Ara derleme, `b226c853` | 17647954785 · 282.285.354 bayt · [çalışma](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51300148896) | Renk dalının paketi hiç çıkmadı |
+| Eski Sade paketi, `fb3ff0e1` | 17633070735 · 414.919.862 bayt · [çalışma](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51258750216) | Hızlı dönüşte koyu benek. Yanlışlıkla kurulmasın |
+| Onun derlemesi, `fb3ff0e1` | 17632341303 · 282.411.708 bayt · aynı çalışma | Paketiyle birlikte |
+| Geçici iş akışı “Renk - hizli deneme”, iki çalışma | 51303813498 (başarısız), 51308808424 (başarılı) | Dosyası birleştirmede kaldırıldı. Başarısız olan, 10 bit renkte yuvarlama hatasını buldu (528 yerine 527,48); `7bfb6e34` düzeltti |
+
+**Duruyor:** güncel paket 17661644974 ve derlemesi 17660049452, oyunda denenen ilk Sade paketi 17589543215, derleme ve test günlüklerinin tamamı. Eski ara derlemeler 30 günde kendiliğinden silinir.
+
+Dalı geri getirmek için `git push origin 7bfb6e344dec238fccc323af269e2dd655d854ad:refs/heads/work/lemmylevni-2.1.17-renk`.
 
 ## 23 Aralık 2026 · Depo düzeni
 
