@@ -14,32 +14,40 @@ Menüdeki "Restore opaque HUD" katmanı da bu sahnelerde bir şey değiştirmedi
 
 ## 3. Kenar onarımı: `GuideRepair.h`
 
-Zeminin yanlış vektörünü resme sorarak düzeltiyor: önceki kare vektörün gösterdiği yerde aynı şeyi göstermiyorsa çevredeki 16 yerin vektörü ve sıfır deneniyor; hiçbiri uymuyorsa en benzer komşununki alınıyor. Yalnız XeFG'ye giden kopyaya yazıyor.
+Zeminin yanlış vektörünü resme sorarak düzeltiyor: önceki kare vektörün gösterdiği yerde aynı şeyi göstermiyorsa çevredeki 16 yerin vektörü ve sıfır deneniyor; hiçbiri uymuyorsa en benzer komşununki alınıyor. Sonra her piksel, kendi vektörüyle yenisini tam boyda karşılaştırıp uyanı tutuyor. Yalnız XeFG'ye giden kopyaya yazıyor.
 
-XeFG'nin ara karelerinde ortalama hata (8 bit kod), 24 px'lik halkada, ham rehber → onarılmış (kusursuz vektör):
+XeFG'nin ara karelerinde ortalama hata (8 bit kod), 24 px'lik halkada, ham rehber → onarılmış (kusursuz vektör). Son sürüm, `a4c89600`:
 
 | Sahne | FidelityFX | F5 |
 |---|---|---|
-| Oyun, silahın çevresi | 2,372 → 1,517 (0,986) | 2,526 → 1,651 (0,986) |
-| Oyun, altyazının çevresi | 3,005 → 2,085 (1,021) | 2,241 → 1,405 (1,021) |
-| Oyun, nişangâhın çevresi | 1,217 → 1,012 (0,876) | 1,559 → 1,257 (0,876) |
-| Silah değiştirme, silahın çevresi | 3,824 → 2,902 (1,680) | 3,433 → 2,559 (1,680) |
-| Yavaş yürüyen figürün çevresi | 0,716 → 0,692 (0,643) | 0,682 → 0,679 (0,643) |
+| Oyun, silahın çevresi | 2,372 → 1,566 (0,986) | 2,526 → 1,736 (0,986) |
+| Oyun, altyazının çevresi | 3,005 → 2,097 (1,021) | 2,241 → 1,451 (1,021) |
+| Oyun, nişangâhın çevresi | 1,217 → 1,025 (0,876) | 1,559 → 1,273 (0,876) |
+| Silah değiştirme, silahın çevresi | 3,824 → 2,997 (1,680) | 3,433 → 2,649 (1,680) |
+| Yavaş yürüyen figürün çevresi | 0,716 → 0,687 (0,643) | 0,682 → 0,678 (0,643) |
 
 Bütün resimde ortalama hata, on koşunun hiçbirinde artmadı:
 
 | Sahne | FidelityFX | F5 |
 |---|---|---|
-| Oyun | 0,767 → 0,717 | 0,738 → 0,702 |
-| Silah değiştirme | 0,866 → 0,834 | 0,865 → 0,851 |
-| Menü açma kapama | 3,627 → 3,535 | 3,695 → 3,554 |
-| Yavaş figür | 0,674 → 0,667 | 0,666 → 0,665 |
-| Düz duvar | 0,192 → 0,184 | 0,192 → 0,192 |
+| Oyun | 0,767 → 0,716 | 0,738 → 0,703 |
+| Silah değiştirme | 0,866 → 0,833 | 0,865 → 0,851 |
+| Menü açma kapama | 3,627 → 3,537 | 3,695 → 3,548 |
+| Yavaş figür | 0,674 → 0,666 | 0,666 → 0,664 |
+| Düz duvar | 0,192 → 0,185 | 0,192 → 0,191 |
 
-NR'nin okuduğu hareket her koşuda bayt bayt aynı. D3D12 geçişi ile numpy modeli piksellerin %97,2–99,8'inde 0,1 px içinde aynı.
+NR'nin okuduğu hareket her koşuda bayt bayt aynı. D3D12 geçişi ile numpy modeli piksellerin %97,3–99,9'unda 0,1 px içinde aynı.
 
-**Zayıf yanları:** menü açılıp kapanırken F5'te uzak vektör ortalaması büyüyor (dünya 2,22 → 3,69 px); ara karelerin hatası yine de azalıyor. Nişangâhın kendisi düzelmiyor, yalnız çevresi. Ekran kartı süresi ölçülmedi. Üründe varsayılan kapalı: `[DlssNr] LegacyFlowRepair`.
+**Zayıf yanları:** nişangâhın kendisi düzelmiyor, yalnız çevresi. Ekran kartı süresi ölçülmedi. Üründe varsayılan kapalı: `[DlssNr] LegacyFlowRepair`.
 
-## 4. Sınamada bir ölçü değişti
+## 4. Ürün sınaması ve elenen ara sürümler
 
-Ürün sınaması (`tests/motion/repair217.py`) önce yalnız vektör uzaklığına bakıyordu, sınır 0,80'di. Silah 4,384 → 2,726 px ve altyazı 5,276 → 2,272 px ile geçti, nişangâh 4,080 → 3,629 px ile kaldı. Kalan yanlış vektörler düz duvarda ve hiçbir şey göstermiyor. Sınama şimdi yanlış vektörün gösterdiği farkı ölçüyor; vektör uzaklığının büyümemesi ayrıca şart.
+`tests/motion/repair217.py`, 1920×1080, F5. İlk ölçü yalnız vektör uzaklığıydı, sınır 0,80: silah 4,384 → 2,726 px ve altyazı 5,276 → 2,272 px geçti, nişangâh 4,080 → 3,629 px kaldı. Kalan yanlış vektörler düz duvarda ve hiçbir şey göstermiyor. Sınama şimdi yanlış vektörün gösterdiği farkı ölçüyor; vektör uzaklığının büyümemesi ayrıca şart.
+
+| Sürüm | Silah | Nişangâh | Altyazı | Yavaş figürün çevresi (sınır × 1,02) |
+|---|---|---|---|---|
+| Yarım boy karar | × 0,39 | × 0,41 | × 0,36 | 0,872 → 0,944, kaldı |
+| 2 pikselden az farka dokunma | × 0,43 | × 0,47 | × 0,39 | 0,872 → 0,919, kaldı |
+| Her piksel tam boyda karar veriyor | × 0,37 | × 0,35 | × 0,34 | 0,872 → 0,814, geçti |
+
+Boyut değişimi, D3D12 hata ayıklama katmanı ve GPU doğrulaması altında temiz (`404d86b1`).
