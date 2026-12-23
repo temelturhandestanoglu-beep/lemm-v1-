@@ -118,3 +118,30 @@ Sabit kayan kesitler (10): araba2, gi_yansima, helmet, waw_renk ikişer, orman v
 çalışmasında kullanılmadı. Yerler yine bakmadan, aynı kuralla seçildi (ikincisi birinciyle örtüşmeyenlerin en büyüğü). Dört yöntem:
 40 kayıt. Hareketli sahneler (10): kask-siva, kask-panel, duvar-iki, silah-dar, kosu-karanlik, direk, egilme, arac, namlu,
 gece-yuruyus; Sade 2,00 ve 3,00: 20 kayıt.
+
+---
+
+## İkinci sınavın sonucu: GEÇTİ (14/14)
+
+Yöntemin `1835c64b` kaydındaki biçimi, 40 + 20 kayıt, bir kez puanlandı. Bütün sayılar [`sinav2.json`](sinav2.json).
+
+| No | Sınır | Sonuç |
+|---|---|---|
+| 1 | İnce ve orta ayrıntı ≥ 0,980, bugünkü ayardan düşük değil | 0,998 0,999 0,999 0,997 (bugünkü ayar 0,990 0,993 0,993 0,993) |
+| 2 | İri ayrıntı ≥ 0,970 | 0,989 0,981 (bugünkü ayar 0,994 0,996) |
+| 3 | En düşük kayıt ≥ 0,950 | 0,993 (helmet, Ekstrapolasyon 3,00) |
+| 4 | Işık sapması | 8,63 → 3,86 (−%55; bugünkü ayar 7,52, ondan −%49) |
+| 5 | Renk sapması | 13,54 → 4,82 (−%64; bugünkü ayar 11,66) |
+| 6 | Doygunluk 0,95–1,08 | 1,007 (NR 0,800, bugünkü ayar 0,827) |
+| 7 | Koyu / parlak kayma | +6,3 → −0,1 / −12,1 → −0,1 |
+| 8 | En kötü ışık oranı | waw_koyu 9,88 → 6,38 |
+| 9 | Geniş tonda kötüleşen alan | %0,37 / %0,001 |
+| 10 | Kenar çevresi | %0,45 |
+| 11 | Titreme | 0,520 → 0,462; en kötü 1,00 katı |
+| 12 | Siyaha yapışan | %0,03 |
+| 13 | Hareketli sahneler | ince 0,683 → 0,567, geniş 0,603 → 0,417 |
+| 14 | NR değiştirmediyse aynı | 0 |
+
+Görünen kusurlar: en iri gölgelerde (32 pikselin üstü) NR'nin payının yaklaşık %2'si gider; NR'nin tek bir küçük yüzeyde yaptığı farklı
+kayma (World at War'da pencerenin maviliği, lambanın parlaklığı) tam geri dönmez; ince beyaz HUD çizgileri NR'deki gri hâliyle kalır,
+onu HUD koruması onarır.
