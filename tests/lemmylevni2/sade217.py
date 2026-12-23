@@ -1,5 +1,5 @@
-"""Make the 2.1.17 Sade test package: the published 2.1.17 + Extrapolation installer with two tested DLLs replaced and
-the test's two shaders added. Every other file stays byte for byte the published one. Not a release.
+"""Make the 2.1.17 test package with Sade and the tone and colour match: the published 2.1.17 + Extrapolation installer with
+two tested DLLs replaced and Sade's two shaders added. Every other file stays byte for byte the published one. Not a release.
 
   python sade217.py PUBLISHED_ZIP CI_ZIP OUT_ZIP [GLSLANG]    make it and check every entry. With GLSLANG the test's two
                                                 shaders are compiled from this checkout, not taken from CI_ZIP: for an
@@ -31,13 +31,17 @@ AFTER = 'dlssnr-amd/shaders/renodx/renodx_il_pp.spv'
 # What only the test's builds hold, and what both of them must still hold.
 NEW = {
     'OptiScaler.dll': (b'MochizukiRenoFastSade',
-                       b'Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0Plain Fast 2 Pass (test)\0'),
+                       b'Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0Plain Fast 2 Pass (test)\0',
+                       # 23 Dec 2026, the owner: both tests in one package. The match is in this DLL alone (ToneMatch.h).
+                       b'Takes back the average shift NR makes in light and colour',
+                       'NR\'nin ışıkta ve renkte bölge bölge'.encode()),
     'MochizukiNrRuntime.dll': (b'il_sade_ga', b'Fast 2 display rule: %s'),
 }
+GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.',)   # the rule the match replaces
 KEPT = {
     'OptiScaler.dll': (b'MochizukiRenoFastUseExtrapolation', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin',
                        b'MochizukiNrCanKeep', b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue',
-                       b'MochizukiNrDestroyAtExit', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
+                       b'MochizukiNrDestroyAtExit', b'LemmyLevelMatch', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
     'MochizukiNrRuntime.dll': (b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin', b'MochizukiNrCanKeep',
                                b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue', b'MochizukiNrDestroyAtExit',
                                b'LEMMY_217_ADAPTIVE_VRAM'),
@@ -79,6 +83,8 @@ def from_ci(path, base, compiler=None):
                 require(marker in data and marker not in base.read(name), f'{name}: not a Sade test build, {marker!r}')
             for marker in KEPT[name]:
                 require(marker in data, f'{name}: missing {marker!r}')
+        for marker in GONE:
+            require(marker not in files['OptiScaler.dll'], f'The old colour rule is still there: {marker!r}')
         if compiler:
             fresh = renodx217.compile_fresh(compiler)
             require(all(fresh[n] == shaders[n] for n in renodx217.PAIR), 'This glslang does not make the CI shaders')

@@ -270,9 +270,26 @@ for file, (before, after, edits) in REVIEW_REPAIR.items():
         raise ValueError("Unexpected repair parent " + file)
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
+# 23 Dec 2026: what the tone and colour slider says it does (ToneMatch.h). Its help text only, in three places.
+REVIEW_RENK = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('261a8d9faa8a7719e6e55cf59c03559e928dd7f3', '9af6ee39c6a51631b5e06e1d4aa4b640921d625d', (
+        (260, 262, b'        HelpMarker("Corrects only a constant RGB shift that is safe across the whole frame."\n                   "\\nA channel is left unchanged if its pixels disagree. Set to zero to turn off."\n'),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('6b349f61c97f1310081c68743fecec61249d54d9', '3f6a3179c0f66d4e25a6deeaa5b7109536e3104b', (
+        (292, 293, b'"Corrects only a constant RGB shift that is safe across the whole frame.\\nA channel is left unchanged if its pixels disagree. Set to zero to turn off.\\nWorks without upscaling in 8-bit SDR or full-range 10-bit SDR (Rec.709, gamma 2.2).",\n'),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('b8481fe05c842b1d90cb8e1c3bbebf3a019db30e', '39f5ba0fa655a351eeb1c0c3856e4d13b9b78248', (
+        (291, 292, b'{ "Corrects only a constant RGB shift that is safe across the whole frame.\\nA channel is left unchanged if its pixels disagree. Set to zero to turn off.\\nWorks without upscaling in 8-bit SDR or full-range 10-bit SDR (Rec.709, gamma 2.2).", "Yaln\xc4\xb1zca t\xc3\xbcm karede g\xc3\xbcvenle d\xc3\xbczeltilebilen sabit RGB kaymas\xc4\xb1n\xc4\xb1 giderir.\\nPikseller aras\xc4\xb1nda uyu\xc5\x9fmazl\xc4\xb1k varsa ilgili kanal de\xc4\x9fi\xc5\x9fmez. S\xc4\xb1f\xc4\xb1rda kapan\xc4\xb1r.\\nY\xc3\xbckseltmesiz 8 bit SDR veya tam aral\xc4\xb1kl\xc4\xb1 10 bit SDR (Rec.709, gama 2,2) ile \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1r." },\n'),
+    )),
+}
+for file, (before, after, edits) in REVIEW_RENK.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected tone and colour parent " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
 
 def reverse(path, data):
-    for layer in (REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

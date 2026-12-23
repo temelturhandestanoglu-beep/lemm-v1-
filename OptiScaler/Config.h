@@ -364,8 +364,9 @@ class Config
     // the screen; the fall-off is a share of its height, the edge a density 0.2-1).
     CustomOptional<int> NrFoveation { 0 };
     // Lemmylevni 2.1: NR without upscaling's image guard (dlssnr/amd/GoruntuKoruma.h), after the runtime. All off by
-    // default. Tone and colour match 0..1 (2.1.16) corrects only a common RGB offset across the frame. It is
-    // opt-in even when an earlier profile has corrections enabled. HUD guard 0..1 restores the game's HUD pixels.
+    // default. Tone and colour match 0..1 (ToneMatch.h) takes back NR's average shift in light and colour, area by
+    // area. It is opt-in even when an earlier profile has corrections enabled. HUD guard 0..1 restores the game's
+    // HUD pixels.
     // Dither reduces banding.
     CustomOptional<float> LemmyLevelMatch { 0.0f };
     // Keep all original strengths and flags independent until the user edits the new slider.

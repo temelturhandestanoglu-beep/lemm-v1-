@@ -1,5 +1,7 @@
 # Seviye eşleme: 2.1.16 "Ton ve renk eşleme"
 
+**Bu kural üründen çıktı.** Yerine [ton-esleme](../ton-esleme/SINAV.md) geçti. Bütün karede tek bir ortak kayma aradığı için gerçek oyun karelerinde neredeyse hiç çalışmıyordu. Bu klasördeki WARP ve kabul sınavları eski gölgelendiriciyi okur; çalıştırmak için `470134b9` kaydını kullan. Yeni sınav yalnız sahnelerini ve 10 bitlik paketini buradan alır (`warp216.py`, `warp10_216.py`).
+
 [Güncel yöntem ve kabul testleri](../../../evidence/2.1.16/renk-ayrinti.md) tek bir ortak RGB kaymasını sınar. Bu sayfadaki yerel ızgara ve geçmiş kare karışımı araştırma kaydıdır. Güncel CPU karşılığı `gpu_ref.integer_match` işlevidir.
 
 **İlk adayın tarihsel durumu (19 Aralık 2026)** 2.1.16 adayında ürüne girdi: `GoruntuKoruma.h` bayrak 2048, menüde "Ton ve renk eşleme", varsayılan kapalı. Aşağıdaki [2.1.16 bölümü](#2116-ürüne-alındı-ton-ve-renk-eşleme) neden ve nasıl olduğunu anlatır. 18 Aralık'taki "yayımlanmadı" kararı ve gerekçesi kayıt olarak altta duruyor.

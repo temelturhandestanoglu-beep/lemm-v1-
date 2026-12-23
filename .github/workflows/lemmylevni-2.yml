@@ -27,7 +27,7 @@ jobs:
       - name: 2.1.17 timing, input, history, memory, DRS and driver preparation
         run: |
           set -euo pipefail
-          for suite in baseline hitch history creation display budget restore drs warm input bridge fsr dx9_overlap olcum sdr_quality fast_controls; do
+          for suite in baseline hitch history creation display budget restore drs warm input bridge fsr dx9_overlap olcum fast_controls; do
             python3 -B "tests/lemmylevni2/${suite}217.py"
           done
           g++ -std=c++20 -no-pie -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity217.cpp -o "$RUNNER_TEMP/continuity217"
@@ -596,32 +596,13 @@ jobs:
           python -X utf8 -I -B arastirma/renk/sahne/quality213.py before-213.h
           python -X utf8 -I -B tests/lemmylevni2/halo213.py
           python -X utf8 -I -B arastirma/renk/sahne/sdr10_213.py
-      # 2.1.16: the tone and colour match (GoruntuKoruma flag 2048) against its CPU reference on WARP, frame by frame.
-      - name: 2.1.16 ton ve renk esleme, gecisler ve 4K, WARP ile islemci karsilastirmasi
+      # The tone and colour match (ToneMatch.h) against its CPU reference on WARP: 8 and 10 bit, 1x1 to 3840x2160.
+      - name: Ton ve renk esleme, WARP ile sayisal referans karsilastirmasi
         if: matrix.height == 1440
         shell: bash
         env:
           OPENBLAS_NUM_THREADS: 1
-        run: |
-          set -euo pipefail
-          git fetch -q --no-tags --depth 1 origin 0ec005974e906bce3d1b3566ca3c0e9a44d7ff1f
-          python -X utf8 -I -B arastirma/renk/seviye-esleme/warp216.py
-          python -X utf8 -I -B tests/lemmylevni2/sdr_quality217.py --warp
-      - name: 2.1.16 RGB8 ve RGB10, tek kodluk ayrinti, koyu dokular ve karisik renkler
-        if: matrix.height == 2160
-        shell: bash
-        env:
-          OPENBLAS_NUM_THREADS: 1
-        run: |
-          set -euo pipefail
-          python -X utf8 -I -B arastirma/renk/seviye-esleme/quality216.py --summary
-          python -X utf8 -I -B arastirma/renk/seviye-esleme/cost216.py
-          python -X utf8 -I -B arastirma/renk/seviye-esleme/strict216.py
-          # Offline negative controls: keep the mixed-scene regression out of the game.
-          python -X utf8 -I -B arastirma/renk/seviye-esleme/regional_check216.py
-          python -X utf8 -I -B arastirma/renk/seviye-esleme/regional_stress216.py
-          python -X utf8 -I -B arastirma/renk/seviye-esleme/regional_eval216.py
-          python -X utf8 -I -B arastirma/renk/seviye-esleme/warp10_216.py
+        run: python -X utf8 -I -B arastirma/renk/ton-esleme/warp.py
       - name: 2.1.14 D3D12 debug katmani (DirectX Agility SDK 1.615.1, imzali, yalniz test)
         if: matrix.height == 2160
         shell: pwsh
@@ -637,6 +618,19 @@ jobs:
           git show b78b5356fda0624f7f3f0bdeec8029e1e37f2f0c:OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-214.h
           python -X utf8 -I -B tests/lemmylevni2/guard214.py before-214.h
           python -X utf8 -I -B tests/lemmylevni2/references216.py --warp
+      # The match inside the guard: order, late references, sizes, one failure of every device object. Built with the
+      # shaders compiled at run time, then with the embedded bytecode, each program checked against the compiler's.
+      - name: Ton ve renk esleme korumanin icinde (WARP, debug layer + GPU-based validation)
+        if: matrix.height == 2160
+        shell: cmd
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\gen_nr_guard.ps1 -OutputDirectory "%RUNNER_TEMP%\guardtone" || exit /b 1
+          mkdir "%RUNNER_TEMP%\tone\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\tone\D3D12\" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\tone_match_warp.cpp /Fe:"%RUNNER_TEMP%\tone\tone.exe" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /DLEMMY_VERIFY_GUARD_DXBC /I"%RUNNER_TEMP%\guardtone" tests\tone_match_warp.cpp /Fe:"%RUNNER_TEMP%\tone\tone-dxbc.exe" || exit /b 1
+          "%RUNNER_TEMP%\tone\tone.exe" || exit /b 1
+          "%RUNNER_TEMP%\tone\tone-dxbc.exe" || exit /b 1
       - name: Verify all embedded Present programs against runtime compiler and WARP
         if: matrix.height == 1440
         shell: cmd
@@ -874,9 +868,10 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'original.zip') -From217
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-  # 2.1.17 Sade test: a complete installer for the owner's own game comparison. No release, tag or published file is
-  # made or changed. It is the published 2.1.17 + Extrapolation package with the two DLLs built above and the test's two
-  # shaders (tests/lemmylevni2/sade217.py). Its models are the published package's own, already public there.
+  # 2.1.17 test of Sade and of the tone and colour match (off by default), both in one package as the owner asked on
+  # 23 Dec 2026: a complete installer for his own game comparison. No release, tag or published file is made or changed.
+  # It is the published 2.1.17 + Extrapolation package with the two DLLs built above and Sade's two shaders
+  # (tests/lemmylevni2/sade217.py). Its models are the published package's own, already public there.
   sade:
     if: >-
       github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' &&
@@ -888,7 +883,7 @@ jobs:
     env:
       PYTHONUTF8: '1'
       AD: Lemmylevni-2.1.17
-      TEST: Lemmylevni-2.1.17-Sade-Test-Tam-Kurulum
+      TEST: Lemmylevni-2.1.17-Sade-Renk-Test-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
         with:

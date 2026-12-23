@@ -70,8 +70,14 @@ $present = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../OptiScaler/dlssnr
 $stabilizer = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../OptiScaler/dlssnr/amd/ResidualStabilizer.h')).Replace("`r`n", "`n")
 $residual = [regex]::Matches($stabilizer, '(?s)inline constexpr char ResidualStabilizerShader\[\] =\s*R"\((.*?)\)";')
 if ($residual.Count -ne 1) { throw 'Expected one ResidualStabilizerShader literal.' }
+$toneSource = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../OptiScaler/dlssnr/amd/ToneMatch.h')).Replace("`r`n", "`n")
+$tone = [regex]::Matches($toneSource, '(?s)inline constexpr char ToneMatchShader\[\] =\s*R"\((.*?)\)";')
+if ($tone.Count -ne 1) { throw 'Expected one ToneMatchShader literal.' }
+if ([Text.Encoding]::UTF8.GetByteCount($tone[0].Groups[1].Value) -gt 16380) { throw 'MSVC shader literal too long.' }
+$tonePasses = @('Measure', 'Across', 'Down', 'Gather', 'Whole', 'Fit', 'Match')
 $programs = [ordered]@{ PresentCompose='cs_5_0'; PresentDensify='cs_5_0'; PresentVS='vs_5_0'; PresentPS='ps_5_0'; PresentDepth='ps_5_0' }
-foreach ($variant in (@('Surface', 'Blocks', 'Changes', 'Share', 'Apply', 'Scene', 'Grid', 'Cells', 'MatchApply', 'ResidualStabilizer') + @($programs.Keys))) {
+foreach ($variant in (@('Surface', 'Blocks', 'Changes', 'Share', 'Apply', 'Scene', 'ResidualStabilizer') + @($tonePasses | ForEach-Object { 'Tone' + $_ }) +
+                      @($programs.Keys))) {
     $scene = $variant -eq 'Scene'
     $entry = if ($scene) { 'Apply' } else { $variant }
     $name = switch ($variant) {
@@ -83,6 +89,10 @@ foreach ($variant in (@('Surface', 'Blocks', 'Changes', 'Share', 'Apply', 'Scene
         # Match sizeof(ResidualStabilizerShader), including the trailing zero, and the runtime flags.
         $sourceBytes = [Text.Encoding]::UTF8.GetBytes($residual[0].Groups[1].Value + [char]0)
         $code = [NrGuardCompiler]::Compile($sourceBytes, 'main', 'AMD stabilizer', $false, 'cs_5_0')
+    } elseif ($variant -clike 'Tone*') {
+        $entry = $variant.Substring(4)
+        $sourceBytes = [Text.Encoding]::UTF8.GetBytes($tone[0].Groups[1].Value + [char]0)
+        $code = [NrGuardCompiler]::Compile($sourceBytes, $entry, 'Lemmylevni tone match: ' + $entry, $false, 'cs_5_0')
     } elseif ($programs.Contains($variant)) {
         $raw = [regex]::Matches($present, ('(?s)inline constexpr char ' + $variant + '\[\] =\s*R"\((.*?)\)";'))
         if ($raw.Count -ne 1) { throw "Missing or duplicate source: $variant" }

@@ -221,7 +221,7 @@ if __name__ == '__main__':
         # Exercise the fifth variant (LEMMY_SCENE_SDR) on the same 8-bit input.
         subprocess.run([runner, temp, '40', '25', '2', '0', '0', '0', '0', str(SDR | warp.BLACK)],
                        cwd=temp, check=True, timeout=180)
-        # A standalone match must compile Grid, Cells and MatchApply. No other effect can hide a failure.
+        # The match alone runs its seven programs (ToneMatch.h). No other effect can hide a failure.
         subprocess.run([runner, temp, '40', '25', '2', '0', '0', '0', '0', '0', '1'],
                        cwd=temp, check=True, timeout=180)
-        print('PASS embedded guard bytecode matches D3DCompile for all nine variants', flush=True)
+        print('PASS embedded guard bytecode matches D3DCompile for all six guard and seven match programs', flush=True)

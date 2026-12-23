@@ -30,6 +30,12 @@ def restore(path, blob):
         # Owner's order of 23 Dec 2026, items 3 and 4: one option, off, for frame generation's copy of the guide motion.
         blob = one(blob, b"    // 2.1.17 test: frame generation reads a repaired copy of either engine's motion (amd/GuideRepair.h). NR never does.\n"
                          b'    CustomOptional<bool> LegacyFlowRepair { false };\n', b'')
+        # 23 Dec 2026: the tone and colour match works area by area. Its description only, no value or option changed.
+        blob = one(blob, b'default. Tone and colour match 0..1 (ToneMatch.h) takes back NR\'s average shift in light and colour, area by\n'
+                         b'    // area. It is opt-in even when an earlier profile has corrections enabled. HUD guard 0..1 restores the game\'s\n'
+                         b'    // HUD pixels.\n',
+                   b'default. Tone and colour match 0..1 (2.1.16) corrects only a common RGB offset across the frame. It is\n'
+                   b'    // opt-in even when an earlier profile has corrections enabled. HUD guard 0..1 restores the game\'s HUD pixels.\n')
         comment = b'    // Anything else is auto.\n    CustomOptional<std::string> MochizukiDynamicResolution'
         return one(blob, comment, comment.replace(b'    CustomOptional<std::string>',
                    b'    CustomOptional<bool> MochizukiContinuity { false };\n    CustomOptional<std::string>'))

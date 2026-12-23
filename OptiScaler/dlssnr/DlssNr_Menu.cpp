@@ -258,8 +258,8 @@ static void GoruntuKorumaControls(Config* config)
         float match = std::clamp(config->LemmyLevelMatch.value_or_default(), 0.f, 1.f) * 100.f;
         if (ImGui::SliderFloat("Tone and colour match", &match, 0.f, 100.f, "%.0f%%"))
             config->ChooseLevelMatch(std::clamp(match, 0.f, 100.f) / 100.f);
-        HelpMarker("Corrects only a constant RGB shift that is safe across the whole frame."
-                   "\nA channel is left unchanged if its pixels disagree. Set to zero to turn off."
+        HelpMarker("Takes back the average shift NR makes in light and colour, area by area. The detail NR adds stays."
+                   "\nAt zero it is off. The higher it is, the closer to the game's own light and colour."
                    "\nWorks without upscaling in 8-bit SDR or full-range 10-bit SDR (Rec.709, gamma 2.2).");
         const auto format = State::Instance().currentSwapchainDesc.BufferDesc.Format;
         const bool ten = format == DXGI_FORMAT_R10G10B10A2_UNORM;

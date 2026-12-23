@@ -49,7 +49,9 @@ void CheckOutput(const std::vector<unsigned char>& bytes, UINT target, bool alph
         }
         const float value = std::ldexp(float(1024 + (h & 1023)), int(h >> 10) - 25);
         if (UINT(std::lround(value * (ten ? 1023 : 255))) != target)
-            Fail("wrong reference or bypass at frame " + std::to_string(id));
+            Fail("wrong reference or bypass at frame " + std::to_string(id) + ", " + (ten ? "RGB10" : "RGB8") +
+                 ", texel " + std::to_string(p / 8) + ": " + std::to_string(value * (ten ? 1023 : 255)) +
+                 " instead of " + std::to_string(target));
     }
 }
 

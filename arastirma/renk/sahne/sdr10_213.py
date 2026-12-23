@@ -144,8 +144,6 @@ void Test() {
         assert(s.temporal == (!pause && !ten && c.LemmyGuardTemporal.v));
         assert(s.lateReference == late);
         assert(s.levelMatch == (!pause && modern ? c.LemmyLevelMatch.v : 0.f));
-        assert(s.detail217 == (!ten && interleaved && !mayLag && modern && (mask & 2) &&
-                                strength > 2.f && strength <= 3.f));
         const bool compat = !pause && legacy;
         assert(s.tone == (compat ? c.LemmyToneFidelity.v : 0.f));
         assert(s.colour == (compat ? c.LemmyColourFidelity.v : 0.f));
