@@ -180,6 +180,41 @@ float unevenStrength(const Image& with3, const Image& with2, const Image& wall3,
                 }
     return count ? float(sum / double(count)) : 0.f;
 }
+// How far the wall the runner has uncovered within the last frames is from the same wall without a runner, in codes; and the
+// line along each of the outlines it had then: how much that difference changes across it, over a pixel on either side.
+float wrongTone(const Image& with, const Image& without, int t)
+{
+    double sum = 0;
+    size_t count = 0;
+    for (int y = 2; y < int(H) - 2; ++y)
+        for (int x = 2; x < int(W) - 2; ++x)
+            if (uncovered(x, y, t, 3))
+                for (int c = 0; c < 3; ++c, ++count)
+                {
+                    const size_t at = (size_t(y) * W + size_t(x)) * 3 + size_t(c);
+                    sum += std::abs(float(with[at]) - float(without[at]));
+                }
+    return count ? float(sum / double(count)) : 0.f;
+}
+float oldOutlines(const Image& with, const Image& without, int t)
+{
+    const auto off = [&](int x, int y)
+    {
+        const size_t at = (size_t(y) * W + size_t(x)) * 3;
+        return float(with[at + 1]) - float(without[at + 1]);
+    };
+    double sum = 0;
+    size_t count = 0;
+    for (int k = 1; k <= Unsettled + 1 && k <= t; ++k)
+        for (int y = 3; y < int(H) - 3; ++y)
+            for (int x = 3; x < int(W) - 3; ++x)
+                if (runner(x, y, t - k) && !runner(x - 1, y, t - k) && !runner(x + 1, y, t, 3))
+                {
+                    sum += std::abs(off(x + 1, y) - off(x - 2, y));
+                    ++count;
+                }
+    return count ? float(sum / double(count)) : 0.f;
+}
 // The largest difference a figure makes to the picture of the wall, away from where it stands and from the border the
 // wall comes in at. The network looks one pixel around: nothing of the figure belongs there.
 float markOnTheWall(const Image& with, const Image& without)
@@ -634,7 +669,30 @@ try
         require(uneven[Plain] <= 1.f, "3.00 draws a band where the network is not settled");
     }
     std::puts("PASS 3.00 has its strength where the network is not settled");
-    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall, steady wall, running figure, unsettled network on the real RenoDX stage, synthetic network");
+    // 10. Nor does what 2.00 shows there draw the figure's way: the wall it uncovered has the settled wall's tone while the
+    // network makes up its mind, and none of the outlines of the last frames is a line on it.
+    for (const bool guides : { true, false })
+        for (float strength : { 2.f, 3.f })
+        {
+            const Setup alone { "still wall", guides, false, 0, false, 4, false }, before { "unsettled", guides, false, 0, false, 5, true };
+            float tone[2] {}, line[2] {};
+            for (const Rule rule : { Shared, Plain })
+            {
+                const std::vector<Choice> plan(Length, { rule, strength });
+                const auto wall = play(gpu, net, tap, spv, plan, 0, Length, alone).rgb, both = play(gpu, net, tap, spv, plan, 0, Length, before).rgb;
+                for (unsigned i = 3; i + 1 < Length; ++i)
+                {
+                    tone[rule] += wrongTone(both[i], wall[i], int(i)) / float(Length - 4);
+                    line[rule] += oldOutlines(both[i], wall[i], int(i)) / float(Length - 4);
+                }
+            }
+            std::printf("a network unsettled for %d frames, %s depth %.2f: tone off, shared %.2f, Sade %.2f; step at the old outlines, shared %.2f, Sade %.2f codes\n",
+                        Unsettled, guides ? "with" : "without", strength, tone[Shared], tone[Plain], line[Shared], line[Plain]);
+            require(tone[Plain] <= 2.5f, "the wall behind a running figure shows the network's unsettled answer");
+            require(line[Plain] <= 1.3f, "old outlines of a running figure are lines on the wall");
+        }
+    std::puts("PASS the settled wall's tone behind a running figure, no old outlines");
+    std::puts("PASS Sade test: network input, method switches, fallback, sudden light, uncovered wall, steady wall, running figure, unsettled network, old outlines on the real RenoDX stage, synthetic network");
     return 0;
 }
 catch (const std::exception& e)
