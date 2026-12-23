@@ -1,6 +1,8 @@
+diff --git a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+index 7df696d4..b5e550ce 100644
 --- a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
 +++ b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
-@@ -534,7 +534,10 @@
+@@ -534,7 +534,10 @@ float lately(ivec2 ip) {
      const uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
      const vec2 q = p + texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
      if (!(all(greaterThanEqual(q, vec2(0.0))) && all(lessThan(q, vec2(pc.size))))) return 0.0;
@@ -12,7 +14,7 @@
      if ((pc.flags & 2147483648u) != 0u)
          return texelFetch(DepthPrev, ivec2(q), 0).r > 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7) ? 1.0 : before;
      const float lost = max(1.0 - smoothstep(0.25, 0.75, imageLoad(Trust, ip).r),
-@@ -637,28 +640,43 @@
+@@ -637,28 +640,48 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
      const float still = slow ? (1.0 - smoothstep(0.25, 0.75, speed)) * (1.0 - smoothstep(0.75 / 255.0, 2.5 / 255.0, change)) : 0.0;
      return mix(share, old_share, max(still, fits));
  }
@@ -27,17 +29,20 @@
 -Wall wall_at(ivec2 ip, vec3 here) {
 +// The settled wall around a place just uncovered: what the two passes make of the same wall is known from its like-coloured
 +// places farther off, a line over their brightness for each pass, read at this pixel's. Places uncovered lately themselves,
-+// and the figure, count for nothing. It stands in for a share that is not known, never for one that is: far places tell
-+// little about the network's own shading here, and where few are alike the edge of what they reach would show as a spot.
-+struct Line { vec3 F, O, FI, OI, SS; float I, II, sum, fo, ff; };   // the sums over the places: this frame's pass, the other one, both by brightness, their square
-+void none(out Line s) { s.F = s.O = s.FI = s.OI = s.SS = vec3(0.0); s.I = s.II = s.sum = s.fo = s.ff = 0.0; }
++// and the figure, count for nothing. It stands in for a share that is not known. For one that is known it does so only where
++// the whole wall in sight has one tone: on any other, far places tell little about the network's own shading here, and where
++// few are alike the edge of what they reach would show as a spot.
++struct Line { vec3 F, O, FI, OI, SS; float I, II, sum, fo, ff, ww; };   // the sums over the places: this frame's pass, the other one, both by brightness, their square
++void none(out Line s) { s.F = s.O = s.FI = s.OI = s.SS = vec3(0.0); s.I = s.II = s.sum = s.fo = s.ff = s.ww = 0.0; }
 +void add(inout Line s, float w, vec3 n, vec3 was, float l) {
-+    s.F += w * n; s.O += w * was; s.FI += w * l * n; s.OI += w * l * was; s.I += w * l; s.II += w * l * l; s.sum += w;
++    s.F += w * n; s.O += w * was; s.FI += w * l * n; s.OI += w * l * was; s.I += w * l; s.II += w * l * l; s.sum += w; s.ww += w * w;
 +    s.fo += w * dot(n, was); s.ff += w * dot(n, n); s.SS += w * (n + was) * (n + was);
 +}
-+struct Wall { vec3 own, oth; float s, found, rest; };   // this frame's pass, the other one; the other pass on this one; how much such wall there is; the network's own detail on it, in codes squared
++// This frame's pass, the other one; the other pass on this one; how much such wall there is; the network's own detail on it, in
++// codes squared; 1 where all of it has one tone, to within a fraction of a code.
++struct Wall { vec3 own, oth; float s, found, rest, one; };
 +Wall read(Line t, float me) {
-+    Wall r; r.own = r.oth = vec3(0.0); r.s = r.found = r.rest = 0.0;
++    Wall r; r.own = r.oth = vec3(0.0); r.s = r.found = r.rest = r.one = 0.0;
 +    if (t.sum < 1e-3) return r;
 +    const float k = 1.0 / t.sum, I = t.I * k, v = max(t.II * k - I * I, 0.0) + 4e-5;
 +    const vec3 F = t.F * k, O = t.O * k, sf = clamp((t.FI * k - F * I) / v, vec3(-1.0), vec3(1.0)), so = clamp((t.OI * k - O * I) / v, vec3(-1.0), vec3(1.0));
@@ -45,6 +50,8 @@
 +    r.s = clamp((t.fo * k - dot(F, O) + 0.6e-5) / (max(t.ff * k - dot(F, F), 0.0) + 1e-5), 0.0, 1.5);
 +    r.found = smoothstep(0.1, 1.5, t.sum);
 +    r.rest = 65025.0 * dot(max(t.SS * k - (F + O) * (F + O) - (sf + so) * (sf + so) * (v - 4e-5), vec3(0.0)), vec3(1.0 / 3.0));
++    const float e = (r.rest + t.ww * k * k) / 0.6, e2 = e * e;   // (few places prove little)
++    r.one = r.found / (1.0 + e2 * e2);
 +    return r;
 +}
 +// The wall of this colour, that of roughly this colour, and in the latter how far the other pass lies from .6 of this one
@@ -69,7 +76,7 @@
          for (int k = 0; k < 25; ++k) {
              const ivec2 c = ivec2(cells[g] * (round(vec2(ip) / cells[g]) + vec2(k % 5 - 2, k / 5 - 2)));
              const vec2 off = vec2(c - ip) / (2.5 * cells[g]);
-@@ -666,55 +684,55 @@
+@@ -666,55 +689,56 @@ Wall wall_at(ivec2 ip, vec3 here) {
              if (win <= 0.0 || any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
              const vec4 n = imageLoad(Hist, c);
              if (n.a < 0.5 || (depth && imageLoad(DepthCur, c).r > 1.12 * mine)) continue;
@@ -128,7 +135,7 @@
 -    float I = 0.1 * dot(here, Y), sum = 0.1;
 +    const float cell = max(round(0.0094 * float(pc.size.x)), 2.0), mine = depth ? imageLoad(DepthCur, ip).r : 0.0, me = dot(here, Y);
 +    vec3 F = 0.1 * fresh, O = 0.1 * oth, FI = F * me, OI = O * me;
-+    float I = 0.1 * me, II = 0.1 * me * me, sum = 0.1;
++    vec3 own = 0.1 * vec3(1.0, me, me * me), old = own;   // (weight, brightness, its square: for either share)
 +    vec3 seen[25];   // both shares together, brightness, weight
      for (int k = 0; k < 25; ++k) {
 +        seen[k] = vec3(0.0);
@@ -142,27 +149,28 @@
 -        const float w = win * win * same * exp(-dot(d, d) / 0.0016);
 -        N += w * imageLoad(Hist, c).rgb; I += w * dot(colour, Y); sum += w;
 +        if (depth && imageLoad(DepthCur, c).r > 1.12 * mine) continue;
-+        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, n = imageLoad(Hist, c).rgb, was = ld(1u - pc.slot, c);
-+        const float w = win * win * exp(-dot(d, d) / 0.0016), l = dot(colour, Y);
-+        F += w * n; O += w * was; FI += w * l * n; OI += w * l * was; I += w * l; II += w * l * l; sum += w;
-+        seen[k] = vec3(dot(n + was, Y), l, w);
++        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, was = ld(1u - pc.slot, c);
++        const vec4 n = imageLoad(Hist, c);
++        const float w = win * win * exp(-dot(d, d) / 0.0016), t = w * n.a * n.a, l = dot(colour, Y);   // (t: what last frame had for the place belongs to it)
++        F += w * n.rgb; FI += w * l * n.rgb; own += w * vec3(1.0, l, l * l);
++        O += t * was; OI += t * l * was; old += t * vec3(1.0, l, l * l);
++        seen[k] = vec3(dot(n.rgb + was, Y), l, t);
      }
 -    return fresh - N / sum - slope * (dot(here, Y) - I / sum);
-+    const float q = 1.0 / sum;
-+    F *= q; O *= q; I *= q;
-+    const float v = max(II * q - I * I, 0.0) + 4e-5;
-+    const vec3 sf = clamp((FI * q - F * I) / v, vec3(-1.0), vec3(1.0)), so = clamp((OI * q - O * I) / v, vec3(-1.0), vec3(1.0));
-+    f = F + sf * (me - I); o = O + so * (me - I);
-+    const float y = dot(F + O, Y), ys = dot(sf + so, Y);
-+    float usual = 0.1 * abs(dot(fresh + oth, Y) - y - ys * (me - I));
-+    for (int k = 0; k < 25; ++k) usual += seen[k].z * abs(seen[k].x - y - ys * (seen[k].y - I));
-+    usual *= 255.0 * q;
++    F /= own.x; own.yz /= own.x; O /= old.x; old.yz /= old.x;
++    const vec3 sf = clamp((FI / own.x - F * own.y) / (max(own.z - own.y * own.y, 0.0) + 4e-5), vec3(-1.0), vec3(1.0)),
++               so = clamp((OI / old.x - O * old.y) / (max(old.z - old.y * old.y, 0.0) + 4e-5), vec3(-1.0), vec3(1.0));
++    f = F + sf * (me - own.y); o = O + so * (me - old.y);
++    const float at = dot(f + o, Y) - dot(sf + so, Y) * me, up = dot(sf + so, Y);   // both lines together
++    float usual = 0.1 * abs(dot(fresh + oth, Y) - at - up * me);
++    for (int k = 0; k < 25; ++k) usual += seen[k].z * abs(seen[k].x - at - up * seen[k].y);
++    usual *= 255.0 / old.x;
 +    const float rest = 1.57 * usual * usual;   // (in codes; 1.57: the mean square, where they are spread evenly)
 +    return rest * rest / (rest * rest + 2.56);
  }
  #else
  #endif
-@@ -985,25 +1003,28 @@
+@@ -985,25 +1009,29 @@ void body(uvec2 px) {
  #endif
  #ifdef LEMMY_SADE
          if (pc.n == 2u && g_new > 0.0) {   // (three frames in full, then less over three more)
@@ -194,14 +202,15 @@
 +            vec3 f, o2;
 +            const float kept = mix(beside_at(ip, b.rgb, fresh, oth, f, o2), rest * rest / (rest * rest + 9.0), known);
 +            f = mix(f, fresh, kept); o2 = mix(o2, oth, kept);
-+            shown[pc.slot] = mix(fresh, f, g_new);
-+            shown[other] = mix(oth, mix(oth + like.s * (f - fresh), o2, g_used), g_new);
++            // On a wall of one tone, the wall's (too few places of this very colour, a stain or an edge: the line of the roughly like ones).
++            const vec3 own = mix(rough.own, like.own, like.found), its = mix(rough.oth, like.oth, like.found);
++            const float t = g_new * mix(rough.one, min(rough.one, like.one), like.found);
++            shown[pc.slot] = mix(mix(fresh, f, g_new), own, t);
++            shown[other] = mix(mix(oth, mix(oth + like.s * (f - fresh), o2, g_used), g_new), its, t);
              first = clamp(post(0u, b.rgb, b.rgb + shown[0]), 0.0, 1.0);
              o = clamp(post(1u, first, first + shown[1]), 0.0, 1.0);
 -            more = g_new * mix(0.25 * shown[1], pc.slot == 0u ? wall.oth : wall.own, wall.found);
-+            // (too few places of this very colour, a stain or an edge: the line of the roughly like ones)
-+            const vec3 settled = pc.slot == 0u ? mix(rough.oth, like.oth, like.found) : mix(rough.own, like.own, like.found);
-+            more = g_new * mix(0.25 * shown[1], settled, known);
++            more = g_new * mix(0.25 * shown[1], pc.slot == 0u ? its : own, known);
          }
  #else
  #endif

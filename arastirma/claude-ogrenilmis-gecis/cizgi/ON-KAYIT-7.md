@@ -33,3 +33,15 @@ Ayarda görülen kümeler: `cr`, `dr`, `ac` (Cronos yolu) ve üçüncü, dördü
 8. Her sahnenin en kötü karesi gözle, karşıtlığı artırılmış olarak incelenir. Ekstrapolasyon ve Gerçek 2'de olmayan leke, benek ya da çizgi hata sayılır.
 
 Ölçü: `sinav7_olc.py`. Yazılımsal ölçümdür; oyun ve RX 9070 XT değildir.
+
+## Ek (15:12): kural, hiçbir yeni sahne puanlanmadan önce değişti
+Sınırlar aynı. Değişen: `kural7.patch` artık ürün kaydı `5e9d1709`.
+
+Ürünün kendi sınaması (`tests/sade217.cpp`) dondurduğum ilk hâli kabul etmedi: kayan duvarda tek pikselde 3 kod (sınır 2), koşan figürün arkasında 0,68 kod (sınır 0,30) iz. Sınama gevşetilmedi, kural düzeltildi:
+
+- Yandaki yerlerin saklanan payı, yalnız o yere ait olduğu ölçüde sayılır.
+- Görünen bütün duvar tek tonsa (artık değişinti + yer azlığı payı, 0,6 kod kare; dördüncü kuvvetle keskin) duvarın tonu alınır. Lekeli ya da ağın kendi gölgesi olan duvarda bu adım çalışmaz.
+
+Denenip bırakılanlar: komşunun çekişini 4 ve 8 kodla sınırlamak (iz 0,56 / 0,68), cevaba göre de ağırlık vermek (iz 0,35, çizgi 2,54), ikinci payı yalnız birinciye bağlamak (`ac` 3,00 çizgi 0,53 yerine 0,76), farkın büyüklüğüne bakarak ton almak (`d-acik` leke 8,3; benekler geri geldi).
+
+Ağ koşuları bir kez bellek yetmediği için durdu. Biten sahneler tutuldu, kalanlar (`gr`: Gerçek 2 son dört sahne, Sade son sahne, Ekstrapolasyon; `hr` bütünü) yeniden koşuldu. Ağın girdisi gösterim kuralına bağlı olmadığı için kayıtlar yeni kuralla da geçerli.
