@@ -1,0 +1,27 @@
+diff --git a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+index f911d68c..64a1df7e 100644
+--- a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
++++ b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+@@ -527,14 +527,19 @@ vec3 pair_strength(vec3 first, vec3 pair, float offset, float confidence) {
+ // How lately this place came out from behind something nearer: 1 in this frame, falling to 0 over six frames, so that it
+ // draws no border anywhere. By the depth guide: did something nearer stand a frame ago where this place was then? If not,
+ // what last frame had for the place is taken along with it (the alpha of the slot it measured, st_meta in step 1), whatever
+-// moved: the camera, the figure or both. 0 without a guide.
++// moved: the camera, the figure or both. A game without depth: a place counts as uncovered where last frame's increments
++// could not be followed though they could around it (a light over all of the picture leaves none around).
+ float lately(ivec2 ip) {
+     const vec2 p = vec2(ip) + 0.5;
+     const uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
+     const vec2 q = p + texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
+     if (!(all(greaterThanEqual(q, vec2(0.0))) && all(lessThan(q, vec2(pc.size))))) return 0.0;
+-    if ((pc.flags & 2147483648u) != 0u && texelFetch(DepthPrev, ivec2(q), 0).r > 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7)) return 1.0;
+-    return clamp(src(1u - pc.slot, ivec2(q)).a - 1.0 / 6.0, 0.0, 1.0);
++    const float before = clamp(src(1u - pc.slot, ivec2(q)).a - 1.0 / 6.0, 0.0, 1.0);
++    if ((pc.flags & 2147483648u) != 0u)
++        return texelFetch(DepthPrev, ivec2(q), 0).r > 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7) ? 1.0 : before;
++    const float lost = max(1.0 - smoothstep(0.25, 0.75, imageLoad(Trust, ip).r),
++                           smoothstep(0.25, 0.75, ld4(pc.slot, ip).a) * smoothstep(0.5, 2.0, distance(p, q)));
++    return lost > before ? max(before, lost * smoothstep(0.05, 0.3, lvb(6u, 1u - pc.slot, p, false, vec4(0.0)).a)) : before;
+ }
+ // Step 7: what step 1 needs to read around a pixel, set aside before step 1 writes over it - this frame's measurement and
+ // how far last frame's increments were usable here (Hist), this pass's own old increment (D2: a pair has no third slot)
