@@ -23,9 +23,25 @@ def restore(path, blob):
         return text.replace(old, new)
 
     if path == 'OptiScaler.ini':
+        # 23 Dec 2026, the owner: OpenFG and OpenSR as in OpenNR 0.8.1. Two keys with their notes, and the note of a third.
+        blob = one(blob, b"; With ReShade loaded by OptiScaler (LoadReShade): OptiScaler presents and paces 2X and 3X too, as it does 4X and up\n"
+                         b"; (Streamline's 2X/3X generated frames did not reach the screen in Cyberpunk). false = Streamline paces 2X/3X.\n"
+                         b"; true or false - Default (auto) is true\nOpenFGPacerWithReShade=auto\n", b'')
+        blob = one(blob, b"; Diagnostics. L and M: the previous frames kept in textures and read through the hardware filter, 4 to 10% faster\n"
+                         b"; than in buffers, the same quality against NVIDIA's image (not the same bits). Used on RX 9000 in D3D12 games with\n"
+                         b"; HistoryFilter=false; elsewhere (RX 7000, HistoryFilter=true) the history stays in buffers and the OpenSR log says why.\n"
+                         b"; false keeps it in buffers everywhere. Not in the Ins menu.\n; true or false - Default (auto) is true\nHistoryTexture=auto\n\n", b'')
+        blob = one(blob, b'; true or false - Default (auto) is true for 32-bit games (OptiScaler64), false in the others\nOpenFGFinalImage=auto\n',
+                   b'; true or false - Default (auto) is false\nOpenFGFinalImage=auto\n')
         return one(blob, b'; Auto keeps a ready NR network on compatible native DX12 pre-SR transitions. Set false to disable.\nMochizukiContinuity=auto\n',
                    b'; Experimental pre-SR vertical cuts. Requires explicit opt-in.\nMochizukiContinuity=false\n')
     if path == 'OptiScaler/Config.h':
+        # OpenNR 0.8.1's two options, both off the picker, and the note on when the final image's OpenFG is on by itself.
+        blob = one(blob, b'    // L and M on RX 9000: the previous frames in textures, read through the hardware filter (faster, the same quality)\n'
+                         b'    CustomOptional<bool> OpenSrHistoryTexture { true };\n', b'')
+        blob = one(blob, b'    // With ReShade loaded by OptiScaler: it presents and paces 2X and 3X itself too, as it does 4X and up\n'
+                         b'    CustomOptional<bool> OpenFGPacerWithReShade { true };\n', b'')
+        blob = one(blob, b" depth XeFG gets there. Unset, DllMain turns it on for the 32-bit games' host\n", b' depth XeFG gets there\n')
         blob = one(blob, b'    // Auto lets the pre-SR bridge check each transition. Explicit false in older profiles stays off.\n    CustomOptional<bool> MochizukiContinuity { true };\n', b'')
         # Owner's order of 23 Dec 2026, items 3 and 4: one option, off, for frame generation's copy of the guide motion.
         blob = one(blob, b"    // 2.1.17 test: frame generation reads a repaired copy of either engine's motion (amd/GuideRepair.h). NR never does.\n"
@@ -40,6 +56,11 @@ def restore(path, blob):
         return one(blob, comment, comment.replace(b'    CustomOptional<std::string>',
                    b'    CustomOptional<bool> MochizukiContinuity { false };\n    CustomOptional<std::string>'))
     if path == 'OptiScaler/Config.cpp':
+        for section, key, name in ((b'FrameGen', b'OpenFGPacerWithReShade', b'OpenFGPacerWithReShade'),
+                                   (b'OpenSR', b'HistoryTexture', b'OpenSrHistoryTexture')):
+            blob = one(blob, b'            %b.set_from_config(readBool("%b", "%b"));\n' % (name, section, key), b'')
+            blob = one(blob, b'        ini.SetValue("%b", "%b",\n                     GetBoolValue(Instance()->%b.value_for_config()).c_str());\n'
+                             % (section, key, name), b'')
         blob = one(blob, b'            LegacyFlowRepair.set_from_config(readBool("DlssNr", "LegacyFlowRepair"));\n', b'')
         return one(blob, b'        ini.SetValue("DlssNr", "LegacyFlowRepair",\n'
                          b'                     GetBoolValue(Instance()->LegacyFlowRepair.value_for_config()).c_str());\n', b'')
@@ -79,4 +100,4 @@ def original(entry):
 reviewed = b''.join(original(e) for e in entries.split(b'\0') if e)
 if hashlib.sha256(reviewed).hexdigest() != pinned or git('diff', '--name-only', '--', *paths):
     raise SystemExit('Unreviewed timing, FG, DX9, configuration or installer change against 2.1.16')
-print('PASS baseline217:', entries.count(bytes(1)), 'blobs against 2.1.16. Continuity defaults, release titles and two checked DX9 readback files, one option for the motion repair')
+print('PASS baseline217:', entries.count(bytes(1)), 'blobs against 2.1.16. Continuity defaults, release titles and two checked DX9 readback files, one option for the motion repair, OpenNR 0.8.1 OpenFG and OpenSR keys')
