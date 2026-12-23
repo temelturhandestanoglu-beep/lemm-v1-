@@ -1,0 +1,55 @@
+=== d
+kask-donus       SIFIR
+duz-duvar        SIFIR
+kapi             SIFIR
+iki-nesne        SIFIR
+yavas            SIFIR
+yaklasma-silah   SIFIR
+kar              SIFIR
+arayuz           SIFIR
+titrek-isik      DOKUNUR 0 21697 0 28497 40835 46123 0 2693 10642
+dusus            SIFIR
+=== e
+kask-karsi       SIFIR
+kosan            SIFIR
+sokak-silah      SIFIR
+kapak            SIFIR
+kalabalik        SIFIR
+cit-donus        SIFIR
+acik-duvar       SIFIR
+tavan            SIFIR
+simsek           DOKUNUR 0 0 0 0 243788 242590 0 0 0
+dur-kalk         SIFIR
+=== f
+kask-koyu        SIFIR
+kask-tugla       SIFIR
+kask-yavas       SIFIR
+acik-duvar2      SIFIR
+kamyon           DOKUNUR 0 0 0 0 0 2819 2438 0 0
+capraz           SIFIR
+sutun            SIFIR
+sis              SIFIR
+patlama          DOKUNUR 0 222899 229259 243770 236682 222086 234599 191380 14675
+asagi            SIFIR
+=== h
+kask-siva        SIFIR
+kask-panel       SIFIR
+duvar-iki        SIFIR
+silah-dar        SIFIR
+kosu-karanlik    SIFIR
+direk            SIFIR
+egilme           SIFIR
+arac             SIFIR
+namlu            DOKUNUR 0 0 0 0 33321 33584 0 38502 38354
+gece-yuruyus     SIFIR
+=== i
+kask-gri         SIFIR
+kask-lamba       SIFIR
+acik-duvar3      SIFIR
+uc-direk         SIFIR
+kapi-ac          SIFIR
+silah-hizli      SIFIR
+zipla            SIFIR
+kovalama         SIFIR
+cakma            DOKUNUR 0 0 0 172086 167527 80312 167506 173477 0
+uzak             SIFIR

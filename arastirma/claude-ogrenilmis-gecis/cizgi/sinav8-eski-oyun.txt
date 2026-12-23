@@ -1,0 +1,104 @@
+== duvar lekesi, ortalama
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        1.82    2.11    0.86    1.06    0.49    0.75
+o-ates         6.92    6.76    5.70    5.68    5.49    8.74
+o-lamba        1.10    1.15    0.69    1.22    0.60    0.39
+o-kosu         2.59    2.29    1.67    1.26    0.99    1.51
+ORTALAMA       3.11    3.08    2.23    2.30    1.89    2.85
+== duvar lekesi, en kotu kare
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        2.99    2.98    1.25    1.87    0.85    1.41
+o-ates        13.67   14.18    9.96    8.47    9.75   18.59
+o-lamba        1.74    1.57    1.01    1.91    1.14    0.63
+o-kosu         4.52    4.35    2.83    1.97    1.29    2.14
+ORTALAMA       5.73    5.77    3.76    3.56    3.26    5.69
+== siluet lekesi, ortalama
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        2.92    3.37    0.89    1.11    0.58    0.81
+o-ates         7.44    7.67    5.48    5.65    6.38    9.51
+o-lamba        1.57    1.64    0.83    1.38    0.57    0.56
+o-kosu         2.85    2.66    1.71    1.43    1.00    1.41
+ORTALAMA       3.70    3.84    2.23    2.39    2.13    3.07
+== siluet lekesi, en kotu kare
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        5.19    6.08    1.16    1.50    0.99    1.42
+o-ates        18.95   19.66    8.59   10.05   12.29   21.57
+o-lamba        2.86    2.78    1.15    2.18    1.26    1.09
+o-kosu         5.58    5.61    3.21    2.27    1.50    2.27
+ORTALAMA       8.15    8.53    3.53    4.00    4.01    6.59
+== yesil fazlaligi, en kotu kare
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        2.15    2.47    0.87    0.90    0.66    0.68
+o-ates         4.82    5.27    3.62    4.12    2.06    2.71
+o-lamba        1.36    1.53    1.08    1.83    0.62    0.73
+o-kosu         1.32    1.13    1.29    1.08    0.51    0.51
+ORTALAMA       2.41    2.60    1.71    1.98    0.96    1.15
+== siluette yesil, en kotu kare
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        1.66    1.82    1.05    1.03    0.66    0.75
+o-ates         5.09    5.61    3.64    4.32    2.35    3.14
+o-lamba        1.64    1.85    1.02    1.68    0.63    0.55
+o-kosu         0.87    1.07    0.84    1.42    0.55    1.16
+ORTALAMA       2.32    2.59    1.63    2.11    1.05    1.40
+== renk lekesi, en kotu kare
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        0.71    0.97    0.35    0.51    0.22    0.41
+o-ates         3.44    3.76    3.24    3.46    2.80    5.10
+o-lamba        0.42    0.57    0.45    0.89    0.43    0.31
+o-kosu         0.57    0.53    0.47    0.70    0.23    0.74
+ORTALAMA       1.28    1.46    1.13    1.39    0.92    1.64
+== govde, ortalama
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        3.57    3.97    3.62    4.25    3.04    3.64
+o-ates         2.78    2.84    2.86    2.88    4.77    7.45
+o-lamba        1.66    1.96    2.45    2.73    2.20    3.57
+o-kosu         3.62    3.87    3.94    4.25    2.69    4.71
+ORTALAMA       2.91    3.16    3.22    3.53    3.18    4.84
+== govde, en kotu kare
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        6.00    6.11    5.28    6.34    3.60    4.39
+o-ates         3.97    4.09    3.84    3.52    6.29    8.72
+o-lamba        2.98    3.39    3.75    4.25    3.18    5.18
+o-kosu         4.69    5.23    5.35    5.71    4.37   10.70
+ORTALAMA       4.41    4.70    4.56    4.96    4.36    7.25
+== ince ayrinti / Gercek 2
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        0.84    0.98    0.89    1.03    0.81    0.95
+o-ates         0.96    1.09    0.98    1.14    0.91    1.12
+o-lamba        0.72    0.83    0.78    0.90    0.83    0.98
+o-kosu         0.84    0.98    0.85    1.00    0.84    1.00
+ORTALAMA       0.84    0.97    0.88    1.02    0.85    1.01
+== titreme
+                S:2     S:3     Y:2     Y:3     E:2     E:3
+o-cakim        2.05    2.50    1.14    1.46    0.67    1.45
+o-ates         6.85    7.72    5.41    5.81    4.94    9.06
+o-lamba        0.98    1.21    0.76    0.99    0.57    0.57
+o-kosu         1.02    1.05    0.88    0.92    0.43    0.76
+ORTALAMA       2.72    3.12    2.05    2.30    1.65    2.96
+gecti 2,00 2. ilk isik degisiminden onceki kareler bit bit ayni  hepsi
+KALDI 2,00 3a. yesil, en kotu kare, ort <= 0,6 x simdiki  1.71 / 2.41  (Ekstrapolasyon 0.96)
+gecti 2,00 3b. yesil hicbir sahnede artmiyor (%15 ya da 0,3)  hepsi
+gecti 2,00 4a. duvar lekesi ort <= 0.85 x simdiki  2.23 / 3.11  (Ekstrapolasyon 1.89)
+gecti 2,00 4b. duvar lekesi hicbir sahnede %10 + 0.1 kottan fazla artmiyor (ortalama ve en kotu kare)  hepsi
+gecti 2,00 5a. siluet lekesi ort <= 0.85 x simdiki  2.23 / 3.70  (Ekstrapolasyon 2.13)
+gecti 2,00 5b. siluet lekesi hicbir sahnede %10 + 0.1 kottan fazla artmiyor (ortalama ve en kotu kare)  hepsi
+KALDI 2,00 6a. govde ort <= 1.0 x simdiki  3.22 / 2.91  (Ekstrapolasyon 3.18)
+KALDI 2,00 6b. govde hicbir sahnede %10 + 0.2 kottan fazla artmiyor (ortalama ve en kotu kare)  ['o-lamba 2.45/1.66', 'o-lamba 3.75/2.98']
+KALDI 2,00 7a. renk lekesi ort <= 0.8 x simdiki  0.71 / 0.81  (Ekstrapolasyon 0.64)
+gecti 2,00 7b. renk lekesi hicbir sahnede %10 + 0.05 kottan fazla artmiyor (ortalama ve en kotu kare)  hepsi
+gecti 2,00 8. titreme ort <= 1,02 x simdiki  2.048 / 2.720  (Ekstrapolasyon 1.653)
+gecti 2,00 9. ince ayrinti her sahnede >= 0,95 x simdiki  hepsi
+gecti 3,00 2. ilk isik degisiminden onceki kareler bit bit ayni  hepsi
+KALDI 3,00 3a. yesil, en kotu kare, ort <= 0,6 x simdiki  1.98 / 2.60  (Ekstrapolasyon 1.15)
+KALDI 3,00 3b. yesil hicbir sahnede artmiyor (%15 ya da 0,3)  ['o-kosu 1.42/1.07']
+gecti 3,00 4a. duvar lekesi ort <= 0.85 x simdiki  2.30 / 3.08  (Ekstrapolasyon 2.85)
+KALDI 3,00 4b. duvar lekesi hicbir sahnede %10 + 0.1 kottan fazla artmiyor (ortalama ve en kotu kare)  ['o-lamba 1.91/1.57']
+gecti 3,00 5a. siluet lekesi ort <= 0.85 x simdiki  2.39 / 3.84  (Ekstrapolasyon 3.07)
+gecti 3,00 5b. siluet lekesi hicbir sahnede %10 + 0.1 kottan fazla artmiyor (ortalama ve en kotu kare)  hepsi
+KALDI 3,00 6a. govde ort <= 1.0 x simdiki  3.53 / 3.16  (Ekstrapolasyon 4.84)
+KALDI 3,00 6b. govde hicbir sahnede %10 + 0.2 kottan fazla artmiyor (ortalama ve en kotu kare)  ['o-lamba 2.73/1.96', 'o-lamba 4.25/3.39']
+KALDI 3,00 7a. renk lekesi ort <= 0.8 x simdiki  0.89 / 0.91  (Ekstrapolasyon 0.99)
+KALDI 3,00 7b. renk lekesi hicbir sahnede %10 + 0.05 kottan fazla artmiyor (ortalama ve en kotu kare)  ['o-lamba 0.58/0.41', 'o-kosu 0.48/0.35', 'o-lamba 0.89/0.57', 'o-kosu 0.70/0.53']
+gecti 3,00 8. titreme ort <= 1,02 x simdiki  2.295 / 3.122  (Ekstrapolasyon 2.959)
+gecti 3,00 9. ince ayrinti her sahnede >= 0,95 x simdiki  hepsi
+KALAN SINIR: ['2,00 3a. yesil, en kotu kare, ort <= 0,6 x simdiki', '2,00 6a. govde ort <= 1.0 x simdiki', '2,00 6b. govde hicbir sahnede %10 + 0.2 kottan fazla artmiyor (ortalama ve en kotu kare)', '2,00 7a. renk lekesi ort <= 0.8 x simdiki', '3,00 3a. yesil, en kotu kare, ort <= 0,6 x simdiki', '3,00 3b. yesil hicbir sahnede artmiyor (%15 ya da 0,3)', '3,00 4b. duvar lekesi hicbir sahnede %10 + 0.1 kottan fazla artmiyor (ortalama ve en kotu kare)', '3,00 6a. govde ort <= 1.0 x simdiki', '3,00 6b. govde hicbir sahnede %10 + 0.2 kottan fazla artmiyor (ortalama ve en kotu kare)', '3,00 7a. renk lekesi ort <= 0.8 x simdiki', '3,00 7b. renk lekesi hicbir sahnede %10 + 0.05 kottan fazla artmiyor (ortalama ve en kotu kare)']
