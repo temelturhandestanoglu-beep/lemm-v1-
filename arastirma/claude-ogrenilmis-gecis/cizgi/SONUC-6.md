@@ -15,7 +15,7 @@ Yazılımsal ölçüm: Mochi'nin büyük ağı, 640×384, 10 görülmemiş sahne
 | 3,00 kask, düz gri duvar | 1,853 | 0,558 | **0,305** | 0,654 | 0,596 |
 | 2,00 ince hata (tarak) | 1,452 | 1,503 | **1,385** | – | – |
 
-**Kalan sınır:** `kask-gri` 3,00 ton farkı 0,619, sınır (ilk Sade) 0,536. Aynı şerit çevresinden 3,00'te ortalama 0,60 kod ayrılıyor; önceki pakette 1,06, ilk Sade'de 0,56, Gerçek 2'de 0,81.
+**Kalan sınır:** `kask-gri` 3,00 ton farkı 0,619, sınır (ilk Sade) 0,536. Ölçü Gerçek 2'ye göre ve Gerçek 2 orada kendisi iz bırakıyor. Şeridin çevresinden farkı (`serit6.py`) şimdi 0,50; önceki pakette 0,93, ilk Sade'de 0,65, Gerçek 2'de 0,99.
 
 **2,00'ta Ekstrapolasyon ortalamada hâlâ önde** (1,735 / 1,919). On sahnenin beşinde Sade önde: düz duvarlar ve kayan kapı. Dokulu zeminde Ekstrapolasyon'un değeri, iz olmayan yerlerde de düşük (`taban.py`, `kask-tugla` 3,00: 2,43; Sade 2,85): dokuyu daha az işliyor.
 
@@ -36,9 +36,13 @@ Ayar sırasında ara sürüm üçüncü sınavın bütün sınırlarını geçiy
 | kask-panel | 8,51 | 7,79 | **6,66** | 7,86 |
 | duz-duvar | 8,26 | 8,82 | **4,54** | 12,82 |
 | duvar-iki | 3,96 | 3,45 | **1,18** | 1,28 |
+| kask-koyu | 1,27 | 1,09 | **0,89** | 0,91 |
+| kask-tugla | **5,27** | 5,66 | 5,42 | 5,46 |
+| kask-gri (altıncı sınav) | 0,65 | 0,93 | **0,50** | 0,99 |
+| kask-lamba (altıncı sınav) | 6,53 | 7,26 | 6,80 | **6,03** |
 
 ## Maliyet
-Ek ağ çağrısı, bellek ve bekleme yok. Yeni açılan yerde piksel başına 210–270 ek resim okuması var; çok hızlı yedi sınav sahnesinde bütün resme yayılınca ortalama 63 (en çok 117). Oyunlarda hareket genelde daha yavaş, alan daha küçük. Önceki paket 3,00'te aynı yerlerde 130 dolayında okuyordu, 2,00'ta okumuyordu. **Ekran kartı süresi ölçülmedi.**
+Ek ağ çağrısı, bellek ve bekleme yok. Yeni açılan yerde piksel başına 210–270 ek resim okuması var; çok hızlı yedi sınav sahnesinde bütün resme yayılınca ortalama 63 (en çok 117). Oyunlarda hareket genelde daha yavaş, alan daha küçük. Önceki paket 3,00'te aynı yerlerde en çok 130 dolayında okuyordu, 2,00'ta okumuyordu. **Ekran kartı süresi ölçülmedi.**
 
 ## Yeni ölçüler
 - `eskicizgi.py`: siluetin iki ve üç kare önceki sınırları da ölçülür. Önceki ölçü yalnız son sınıra bakıyordu ve yankıyı görmedi.
