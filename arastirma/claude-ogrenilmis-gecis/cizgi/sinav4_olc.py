@@ -15,7 +15,7 @@ if __name__=='__main__':
     e=lambda k:float(np.mean([E[s][k] for s in sah])); u='3,00 '; print('== uc zorunlu olcu')
     sinir(u+'ortalama kenar izi <= Gercek 2',m(Y,'3','hat')<=m('G2','2','hat'),f"{m(Y,'3','hat'):.3f} / {m('G2','2','hat'):.3f}  (ilk Sade {m(S0,'3','hat'):.3f})")
     for s in sah:
-        if ad[s].startswith('acik-duvar'): sinir(u+ad[s]+' izi <= 1,000',r(Y,'3',s,'hat')<=1.,f"{r(Y,'3',s,'hat'):.3f}  (ilk Sade {r(S0,'3',s,'hat'):.3f}, Gercek 2 {r('G2','2',s,'hat'):.3f})")
+        if ad[s].startswith(('acik-duvar','duvar-iki')): sinir(u+ad[s]+' izi <= 1,000',r(Y,'3',s,'hat')<=1.,f"{r(Y,'3',s,'hat'):.3f}  (ilk Sade {r(S0,'3',s,'hat'):.3f}, Gercek 2 {r('G2','2',s,'hat'):.3f})")
         if ad[s].startswith('kask'): sinir(u+ad[s]+' ton farki <= ilk Sade',r(Y,'3',s,'ton')<=r(S0,'3',s,'ton'),f"{r(Y,'3',s,'ton'):.3f} / {r(S0,'3',s,'ton'):.3f}")
     print('== goruntu korunuyor mu'); sinir(u+'etkisi >= ilk Sade',e(Y+'etki')>=e(S0+'etki'),f"{e(Y+'etki'):.3f} / {e(S0+'etki'):.3f}")
     for g in '23':

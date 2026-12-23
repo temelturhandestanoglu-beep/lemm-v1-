@@ -1,0 +1,39 @@
+== uc zorunlu olcu
+gecti 3,00 ortalama kenar izi <= Gercek 2  1.433 / 1.456  (ilk Sade 2.421)
+gecti 3,00 kask-siva ton farki <= ilk Sade  0.454 / 0.514
+gecti 3,00 kask-panel ton farki <= ilk Sade  1.063 / 1.325
+KALDI 3,00 duvar-iki izi <= 1,000  1.145  (ilk Sade 4.662, Gercek 2 1.031)
+== goruntu korunuyor mu
+gecti 3,00 etkisi >= ilk Sade  1.227 / 1.159
+gecti 2,00 ortalama kenar izi <= Gercek 2  1.341 / 1.456  (ilk Sade 2.120)
+gecti 2,00 Gercek 2 uzakligi <= 1,01 x ilk Sade  2.389 / 2.406
+gecti 2,00 baski ort <= ilk Sade  0.085 / 0.121
+gecti 2,00 ayrinti ort >= 0,985 x ilk Sade  0.992 / 0.991
+gecti 2,00 ayrinti sahne sahne >= 0,95  yok
+gecti 2,00 oynama ort <= ilk Sade  0.722 / 0.726
+gecti 2,00 oynama sahne sahne  yok
+gecti 2,00 tek/cift ort <= ilk Sade  0.408 / 0.413
+gecti 2,00 tek/cift sahne sahne  yok
+gecti 2,00 renk ve isik sahne sahne < 0,5  yok
+gecti 2,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9997 .. 1.0051
+gecti 3,00 baski ort <= ilk Sade  0.086 / 0.122
+gecti 3,00 ayrinti ort >= 0,985 x ilk Sade  0.982 / 0.983
+gecti 3,00 ayrinti sahne sahne >= 0,95  yok
+gecti 3,00 oynama ort <= ilk Sade  0.765 / 0.783
+gecti 3,00 oynama sahne sahne  yok
+gecti 3,00 tek/cift ort <= ilk Sade  0.428 / 0.434
+gecti 3,00 tek/cift sahne sahne  yok
+gecti 3,00 renk ve isik sahne sahne < 0,5  yok
+gecti 3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9909 .. 1.0085
+== kenar izi 3,00, sahne sahne: ilk / yeni / Gercek 2 (2,00)
+   kask-siva     1.324 / 0.676 / 1.021    ton 0.514 / 0.454
+   kask-panel    2.073 / 0.824 / 0.684    ton 1.325 / 1.063
+   duvar-iki     4.662 / 1.145 / 1.031    ton 3.627 / 3.176
+   silah-dar     2.429 / 1.858 / 1.589    ton 3.783 / 3.959
+   kosu-karanlik 3.327 / 2.507 / 2.462    ton 5.024 / 4.413
+   direk         4.499 / 3.681 / 3.589    ton 6.588 / 6.515
+   egilme        1.557 / 1.009 / 0.954    ton 1.113 / 1.118
+   arac          0.626 / 0.505 / 0.939    ton 1.098 / 1.036
+   namlu         nan / nan / nan    ton nan / nan
+   gece-yuruyus  1.293 / 0.690 / 0.835    ton 1.517 / 1.407
+KALAN SINIR: ['3,00 duvar-iki izi <= 1,000']

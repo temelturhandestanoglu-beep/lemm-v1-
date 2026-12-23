@@ -1,4 +1,4 @@
-# Ön kayıt 5: derinlik vermeyen eski oyunlarda Sade 3,00 (23 Aralık 2026, 05:58)
+# Ön kayıt 5: derinlik vermeyen eski oyunlarda Sade 3,00 (23 Aralık 2026, 05:55)
 
 Sonuçlar görülmeden yazıldı. Ağ kayıtları sürüyor; hiçbir çıktı karesi açılmadı ve puanlanmadı. Yalnız girdi resimlerine, sahneler bozuk mu diye bakıldı.
 
