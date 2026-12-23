@@ -18,7 +18,7 @@ def half(picture):
 
 def moved(a, dx, dy):
     dx, dy = int(round(dx)), int(round(dy))
-    p = 24
+    p = 56
     b = cv2.copyMakeBorder(a, p, p, p, p, cv2.BORDER_REPLICATE)
     return b[p+dy:p+dy+a.shape[0], p+dx:p+dx+a.shape[1]]
 
@@ -37,8 +37,13 @@ def cross(now, before, v, grid):
     return cv2.filter2D(d, -1, np.array([[0, .15, 0], [.15, .4, .15], [0, .15, 0]], 'f4'), borderType=cv2.BORDER_REPLICATE)
 
 
-def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6.):
-    """flows: previous minus current, full-size pixels. Returns the same for every frame."""
+WIDE = [(d*x, d*y) for d in (26, 52) for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (.7, -.7), (-.7, .7), (-.7, -.7))]
+
+
+def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=False, turns=1, refine=False, truth=None):
+    """flows: previous minus current, full-size pixels. Returns the same for every frame.
+    wide_too: asks 16 places farther off as well. turns: the search again over what it has put right. refine: the chosen
+    vector's own surroundings, half a texel around. truth: a bound, the true vector wherever the search looks at all."""
     out = [np.array(flows[0], 'f4')]
     before = half(pictures[0])
     h, w = before.shape
@@ -49,15 +54,31 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6.):
         v = cv2.resize(full, (w, h), interpolation=cv2.INTER_AREA)*.5
         own = cost(now, before, v, grid)
         best, pick = own.copy(), v.copy()
-        fields = [np.zeros_like(v)]+[moved(v, *s) for s in STEPS]
-        for c in fields:
-            e = cost(now, before, c, grid)
-            m = e < best
-            best[m] = e[m]
-            pick[m] = c[m]
-        take = (best < share*own) & (own-best >= steps)
-        v2 = np.where(take[..., None], pick, v)
-        if fill:
+        seen, taken = v, np.zeros((h, w), bool)
+        for turn in range(turns):
+            fields = ([np.zeros_like(v)] if not turn else [])+[moved(seen, *s) for s in STEPS+(WIDE if wide_too else [])]
+            for c in fields:
+                e = cost(now, before, c, grid)
+                m = e < best
+                best[m] = e[m]
+                pick[m] = c[m]
+            if refine and turn == turns-1:
+                base = pick.copy()
+                for s in ((.5, 0), (-.5, 0), (0, .5), (0, -.5), (.5, .5), (.5, -.5), (-.5, .5), (-.5, -.5)):
+                    c = base+np.array(s, 'f4')
+                    e = cost(now, before, c, grid)
+                    m = e < best-.25
+                    best[m] = e[m]
+                    pick[m] = c[m]
+            taken = (best < share*own) & (own-best >= steps)
+            seen = np.where(taken[..., None], pick, v)
+        take = taken
+        v2 = seen
+        if truth is not None:
+            take = own >= steps
+            v2 = np.where(take[..., None], cv2.resize(np.asarray(truth[t], 'f4'), (w, h), interpolation=cv2.INTER_AREA)*.5, v)
+            best = np.where(take, 0, best)
+        if fill and truth is None:
             left = np.where(take, best, own)
             lost = left >= bad
             score = np.full((h, w), 1e9, 'f4')

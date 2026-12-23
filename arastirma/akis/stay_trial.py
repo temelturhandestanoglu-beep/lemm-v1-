@@ -10,6 +10,8 @@ stay    the same guide through the stay mask
 eight   F5 only: nothing where F5's still age is 8 or more, the old rule used as a mask
 true    the true motion: what XeFG makes of a perfect guide
 gpu     --gpu: the ring repair as the product's own D3D12 pass (GuideRepair.h) beside its numpy model (fill)
+wide, twice, both, fine, bound   --more: the model with farther places, a second search, the two together, a last half
+        texel around the choice, and the true vector wherever the search looks (what a perfect choice would give)
 layer   --hud: the raw guide, and the menu's "Restore opaque HUD on generated frames" (both: with the mask as well)"""
 import json
 from pathlib import Path
@@ -31,7 +33,8 @@ W, H = 2560, 1440
 RING = '--ring' in sys.argv       # the ring around what stays put (stay_fit.py), twelve frames
 HUD = '--hud' in sys.argv        # the product's still-HUD layer (LEMMY_HUD213) beside the mask, fourteen frames
 GPU = '--gpu' in sys.argv        # the D3D12 pass, twelve frames
-LAST = 12 if RING or GPU else 14 if HUD else s.FRAMES
+MORE = '--more' in sys.argv      # what the repair could still gain, twelve frames
+LAST = 12 if RING or GPU or MORE else 14 if HUD else s.FRAMES
 
 
 def motions(exe, tmp, engine, mask, pictures):
@@ -117,6 +120,23 @@ def main():
                 print('  D3D12 pass and numpy model: %.2f %% of the pixels within 0.1 px, %.2f %% over 2 px; changed by the pass %.2f %%'
                       % (100*(apart < .1).mean(), 100*(apart > 2).mean(), 100*(done['fixed'] != plain['raw']).any(-1).mean()), flush=True)
                 guides = dict(raw=guides['raw'], fill=model, gpu=done['fixed'], true=guides['true'])
+            if MORE:
+                fit = lambda **k: stay_fit.repair(pictures, plain['raw'], True, **k)
+                guides = dict(raw=guides['raw'], fill=fit(), wide=fit(wide_too=True), twice=fit(turns=2), both=fit(wide_too=True, turns=2),
+                              fine=fit(wide_too=True, turns=2, refine=True), bound=fit(truth=guides['true']), true=guides['true'])
+                luma = [stay_fit.whole(p) for p in pictures]
+                grid = np.meshgrid(np.arange(W, dtype='f4'), np.arange(H, dtype='f4'))
+                print('  the ring of 24 px around what stays put: vector error, share over 1 px, and what it shows (luma steps)')
+                for key, flow in guides.items():
+                    sums = np.zeros(4)
+                    for t in range(4, LAST):
+                        on = np.isin(kinds[t], s.SCREEN)
+                        ring = grow(on, 24) & ~grow(on, 3)
+                        at = lambda v: cv2.remap(luma[t-1], grid[0]+v[..., 0], grid[1]+v[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+                        a, b = np.asarray(flow[t], 'f4'), np.asarray(truth[t], 'f4')
+                        px = np.linalg.norm(a-b, axis=-1)[ring]
+                        sums += (px.sum(), (px > 1).sum(), np.abs(at(a)-at(b))[ring].sum(), ring.sum())
+                    print(f'    {key:6s} {sums[0]/max(sums[3], 1):7.3f} px  {100*sums[1]/max(sums[3], 1):5.1f} %  {sums[2]/max(sums[3], 1):6.3f}', flush=True)
             if HUD:
                 guides = dict(raw=guides['raw'], layer=guides['raw'], stay=guides['stay'], both=guides['stay'])
             row = {}
