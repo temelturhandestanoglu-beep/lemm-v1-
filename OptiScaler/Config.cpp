@@ -170,6 +170,7 @@ bool Config::Reload(std::filesystem::path iniPath)
                 OpenFGPreset.set_from_config(*preset == "a" ? 1 : 0);
             OpenFGMaxGenerated.set_from_config(readInt("FrameGen", "OpenFGMaxGenerated"));
             OpenFGOwnPacing.set_from_config(readBool("FrameGen", "OpenFGOwnPacing"));
+            OpenFGPacerWithReShade.set_from_config(readBool("FrameGen", "OpenFGPacerWithReShade"));
             OpenFGMultiplier.set_from_config(readInt("FrameGen", "OpenFGMultiplier"));
             OpenFGAntiLagAt4X.set_from_config(readBool("FrameGen", "OpenFGAntiLagAt4X"));
             OpenFGFrameBrake.set_from_config(readInt("FrameGen", "OpenFGFrameBrake"));
@@ -503,6 +504,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             OpenSrPreset.set_from_config(readString("OpenSR", "Preset", true));
             OpenSrHistoryFilter.set_from_config(readBool("OpenSR", "HistoryFilter"));
             OpenSrFast.set_from_config(readBool("OpenSR", "Fast"));
+            OpenSrHistoryTexture.set_from_config(readBool("OpenSR", "HistoryTexture"));
             OpenNrRrEnabled.set_from_config(readBool("OpenNR-RR", "Enabled"));
             // "loop" is gone; an ini that still has it gets display
             OpenNrRrNrOnDenoised.set_from_config(
@@ -1421,6 +1423,8 @@ bool Config::SaveIni()
                      GetIntValue(Instance()->OpenFGMaxGenerated.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGOwnPacing",
                      GetBoolValue(Instance()->OpenFGOwnPacing.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGPacerWithReShade",
+                     GetBoolValue(Instance()->OpenFGPacerWithReShade.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGMultiplier",
                      GetIntValue(Instance()->OpenFGMultiplier.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGAntiLagAt4X",
@@ -1839,6 +1843,8 @@ bool Config::SaveIni()
         ini.SetValue("OpenSR", "HistoryFilter",
                      GetBoolValue(Instance()->OpenSrHistoryFilter.value_for_config()).c_str());
         ini.SetValue("OpenSR", "Fast", GetBoolValue(Instance()->OpenSrFast.value_for_config()).c_str());
+        ini.SetValue("OpenSR", "HistoryTexture",
+                     GetBoolValue(Instance()->OpenSrHistoryTexture.value_for_config()).c_str());
         ini.SetValue("OpenNR-RR", "Enabled", GetBoolValue(Instance()->OpenNrRrEnabled.value_for_config()).c_str());
         ini.SetValue("OpenNR-RR", "NrOnDenoised",
                      Instance()->OpenNrRrNrOnDenoised.value_for_config().value_or("auto").c_str());

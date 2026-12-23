@@ -1882,6 +1882,12 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         Config::Instance()->CheckForUpdate.set_volatile_value(false);
 #endif
 
+        // The host that presents a 32-bit game's frames never sees an upscaler: OpenFG can only run on the final image
+        // there, so choosing it is enough unless the INI says no.
+        if (!Config::Instance()->OpenFGFinalImage.has_value() &&
+            GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr))
+            Config::Instance()->OpenFGFinalImage.set_volatile_value(true);
+
         // image's optical-flow guides as their input.
         const auto finalImageFgOutput = Config::Instance()->FGOutput.value_or_default();
         const bool finalImageFgCapable =

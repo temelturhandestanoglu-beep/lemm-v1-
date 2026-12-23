@@ -1105,6 +1105,8 @@ class Config
     // cheaper approximation (about 0.4 ms less at 1080p Quality on an RX 9070 XT)
     CustomOptional<bool> OpenSrHistoryFilter { false };
     CustomOptional<bool> OpenSrFast { true };
+    // L and M on RX 9000: the previous frames in textures, read through the hardware filter (faster, the same quality)
+    CustomOptional<bool> OpenSrHistoryTexture { true };
 
     // FSR-RR
     CustomOptional<int> FfxDenoiserIndex { 0 };
@@ -1350,6 +1352,8 @@ class Config
     // With OpenFGMaxGenerated >= 3: OptiScaler presents and paces 4X and up itself (Streamline is told 2X), the
     // OpenFG pacer under Streamline's swapchain (framegen/openfg/OpenFG_Pacer.h); false = Streamline's own MFG pacing
     CustomOptional<bool> OpenFGOwnPacing { true };
+    // With ReShade loaded by OptiScaler: it presents and paces 2X and 3X itself too, as it does 4X and up
+    CustomOptional<bool> OpenFGPacerWithReShade { true };
     // FG Input Upscaler / FSR FG (OpenFG on the FSR FG swapchain): output frames per real one, 2..6 (2X..6X). 3 and up
     // at the swapchain's creation put the OpenFG pacer under the FFX swapchain (it presents the frames, FFX only feeds
     // them); with it there the multiplier changes live, 2X included. Default 2: the FFX swapchain alone, as before
@@ -1394,7 +1398,7 @@ class Config
     // built. Only with OpenFGSharpWarp on: without it the DLSS-FG chain runs as is
     CustomOptional<bool> OpenFGReflectionGuard { true };
     // OpenFG with final-image NR (PresentWithoutUpscaler, games without an upscaler): FSR FG's swapchain takes the
-    // optical-flow motion and depth XeFG gets there
+    // optical-flow motion and depth XeFG gets there. Unset, DllMain turns it on for the 32-bit games' host
     CustomOptional<bool> OpenFGFinalImage { false };
     // OpenFG on the FSR FG swapchain of a Vulkan game (the game's device gets the runtime's features; OpenFGMultiplier
     // 3..6 at its creation: OpenFG_VkMulti presents the extra frames between FFX's presents); off = FSR FG

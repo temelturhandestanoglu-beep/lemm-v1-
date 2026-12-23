@@ -287,9 +287,85 @@ for file, (before, after, edits) in REVIEW_RENK.items():
         raise ValueError("Unexpected tone and colour parent " + file)
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
+# 23 Dec 2026, the owner: OpenFG as today's OpenNR (0.8.1) has it, for old games. Its bridge files as they are upstream, and
+# upstream's three fixes to the 32-bit bridge: hooks that a refused Reset or BeginStateBlock wrote over come back, the hooks'
+# module stays loaded, and the mouse is hooked in the system's dinput8.dll.
+REVIEW_OPENNR081 = {
+    'OptiScaler/framegen/openfg/OpenFG_Bridge.cpp': ('9d8c80883bf5ad1a9e3de634b4025a09e126e708', '11b74f17e476a4befbc5755541a304d5e76f6e16', (
+        (8, 9, b''),
+        (89, 94, b''),
+        (287, 288, b'void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORMAT format)\n'),
+        (350, 367, b''),
+        (368, 369, b'        [device, width, height, format, dlssg, id, shaderDir, preset = s_preset, guard = s_guard, hdr10 = s_hdr10, sharp = s_sharp, uiRecompose = s_uiRecompose, estimate]()\n'),
+        (370, 371, b'            OfgCreateInfo ci {};\n'),
+        (391, 398, b'            const auto result = s_create(&ci, &ctx);\n'),
+        (562, 563, b'        StartBuild(device, width, height, format);\n'),
+        (574, 575, b'            StartBuild(device, width, height, format);\n'),
+        (588, 604, b'    fi.hudless = { in.hudless, (uint32_t) in.hudlessState };\n'),
+        (619, 620, b'    const auto result = s_inputs(s_ctx, list, slot, &fi);\n'),
+        (724, 725, b'    return Finish(s_generate(s_ctx, list, slot, &d, &interpolated), d.count, true);\n'),
+        (751, 753, b'    return Finish(s_indexed(s_ctx, list, slot, &bb, &out, index, std::min<uint32_t>(count, OFG_MAX_GENERATED),\n                            &interpolated),\n'),
+        (779, 781, b'        return Finish(s_generate(s_ctx, list, slot, &d, &interpolated), d.count, true);\n'),
+        (785, 788, b'    return Finish(s_each(s_ctx, list, slot, &d, &interpolated, after, const_cast<PacerFrame*>(&frame)), d.count, true);\n'),
+    )),
+    'OptiScaler/framegen/openfg/OpenFG_Pacer.cpp': ('3cdba45c9481ffa4ea8f158736148edc082ece71', 'aaadfb0c6aee00ce42873aa7a65798be6bd4a1b5', (
+        (216, 220, b'    HANDLE e = CreateEventW(nullptr, FALSE, FALSE, nullptr);\n'),
+        (221, 229, b'    WaitForSingleObject(e, ms);\n    CloseHandle(e);\n'),
+        (2955, 2966, b''),
+        (2981, 2982, b'           config->OpenFGMaxGenerated.value_or_default() >= 3;\n'),
+        (3065, 3068, b''),
+        (3080, 3081, b''),
+        (3086, 3089, b'                 fed           ? "the pacer presents them (FFX swapchain)"\n                 : frames >= 3 ? "OptiScaler presents them (Streamline is told 1)"\n                               : "Streamline presents");\n'),
+        (3091, 3092, b'    return fed || frames < 3 ? frames : 1;\n'),
+        (3097, 3100, b'    return s_installed.load() && frames >= (s_fed.load() || s_dynamic.load() ? 1u : 3u) ? std::min(frames, MaxGen) : 0;\n'),
+    )),
+    'OptiScaler/framegen/openfg/OpenFG_Pacer.h': ('dbee0064b791b4f64ad33481a53df1a0d27197b8', 'cd7b36b55d3623e75b57d20550f358ae4c5e3a40', (
+        (23, 25, b''),
+    )),
+    'OptiScaler/framegen/openfg/OpenFG_StallWatch.cpp': ('1f7c49bc06811dce878a8d61264f9478f489764b', 'd10b59fed7575cc3e561bbef864917376a1e353f', (
+        (24, 32, b''),
+        (229, 229, b"    static std::mutex copyMutex; // the watch thread and the pacer's snapshots\n    std::scoped_lock lock(copyMutex);\n"),
+        (403, 405, b'void Report(DWORD stuck, double ms, bool everyone)\n'),
+        (429, 431, b'            if (te.th32OwnerProcessID == pid && te.th32ThreadID != self && te.th32ThreadID != stuck)\n'),
+        (449, 468, b''),
+        (478, 481, b'        Sleep(5);\n'),
+        (512, 517, b''),
+        (521, 522, b'    std::call_once(s_started, [] { std::thread(Watch).detach(); });\n'),
+        (531, 531, b'    static std::mutex m;\n'),
+        (533, 535, b'    std::scoped_lock lock(m);\n'),
+        (536, 538, b'    if (count >= 6 && Clock::now() - last < std::chrono::seconds(60))\n'),
+        (541, 545, b'    last = Clock::now();\n    LOG_WARN("OpenFG stall: {} (thread {}), call stacks of the threads in swapchain / Streamline / driver modules follow",\n             why, GetCurrentThreadId());\n    Report(0, 0.0, true);\n'),
+    )),
+    'OptiScaler/framegen/openfg/OpenFG_StallWatch.h': ('18d95adc97322b58848ba2afc82e71a353a5d1a6', '40f9c9e1c47f6576b089557a15145e87e7353b6b', (
+        (11, 13, b'// The other threads now (something waited too long elsewhere: `why`). Few per session.\n'),
+    )),
+    'OptiScaler/framegen/openfg/openfg_api.h': ('f4794b6d2f8e19e3f6acd32a0ecbd83ab583e8f1', '075248ddcca64eb80fd2a76712ba31728180212a', (
+        (41, 42, b'#define OFG_RUNTIME_VERSION "0.1.1"\n'),
+        (121, 127, b''),
+    )),
+    'tools/dx9-x86/bridge.h': ('04b7501e3ae46e3ab24adae4745155386cfb7814', 'c50f7a013340f01fc3da042f6425eecd5522ca6b', (
+        (482, 487, b'    const HMODULE dinput = GetModuleHandleW(L"dinput8.dll");\n'),
+        (543, 548, b''),
+        (556, 558, b'        const DWORD thread = GetWindowThreadProcessId(target, nullptr);\n'),
+        (560, 564, b'        if (SetWindowsHookExW(WH_GETMESSAGE, MessageHook, self, thread))\n'),
+    )),
+    'tools/dx9-x86/proxy.cpp': ('82956dbc8e4dc6a70b7d86cb3e8d05871c485d40', '3312f22e9335736230d25f811763c236696de30f', (
+        (35, 36, b''),
+        (43, 44, b''),
+        (489, 505, b''),
+        (508, 509, b'    return reset9(device, params);\n'),
+        (513, 519, b'    return reset9Ex(device, params, params && params->Windowed ? nullptr : mode);\n'),
+        (529, 530, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_OPENNR081.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected OpenNR 0.8.1 parent " + file)
+    REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
+
 
 def reverse(path, data):
-    for layer in (REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

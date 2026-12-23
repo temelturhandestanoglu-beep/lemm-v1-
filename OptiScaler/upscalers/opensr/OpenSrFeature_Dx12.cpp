@@ -212,6 +212,7 @@ bool Usable(LUID adapter)
         }
         {
             ScopedSkipVulkanHooks skipVulkanHooks {};
+            ScopedNoReShadeLayer noReShadeLayer {};
             ScopedCreatingD3DDevice creatingDevice {};
             ScopedSkipSpoofingGlobal skipSpoofing {};
             rc = s_api.Check(&adapter, path);
@@ -419,10 +420,12 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
     // the runtime reads its L / M history filter from the process environment at Create
     SetEnvironmentVariableA("OSR_RRL_FILTER", Config::Instance()->OpenSrHistoryFilter.value_or_default() ? "1" : "0");
     SetEnvironmentVariableA("OSR_RRL_FAST", Config::Instance()->OpenSrFast.value_or_default() ? "1" : "0");
+    SetEnvironmentVariableA("OSR_RRL_TEX", Config::Instance()->OpenSrHistoryTexture.value_or_default() ? "1" : "0");
 
     int32_t rc;
     {
         ScopedSkipVulkanHooks skipVulkanHooks {};
+        ScopedNoReShadeLayer noReShadeLayer {};
         ScopedCreatingD3DDevice creatingDevice {};
         ScopedSkipSpoofingGlobal skipSpoofing {};
         rc = s_api.Create(&info, &_context);

@@ -6,6 +6,7 @@
 #include <State.h>
 #include <Util.h>
 #include <misc/SkipSpoof.h>
+#include <dlssnr/submission/InteropList.h>
 
 #include <dxgi1_4.h>
 
@@ -86,6 +87,11 @@ uint32_t UiRecompose()
     return v.has_value() ? (v.value() ? 1u : 0u) : 3u;
 }
 bool s_slotReady[OFG_SLOTS] {};
+// The runtime starts over whenever the HUD-less comes or goes, as the DLSS-FG does, and holds the real frame that time.
+// HUDFix finds it only on some frames in some games: left out until it was there HudlessSteady frames in a row.
+constexpr uint32_t HudlessSteady = 30;
+uint32_t s_hudlessWait = 0;
+bool s_hudlessUsed = false;
 
 // A/B timing: means of the runtime's GPU timestamps over ~300 real frames
 uint32_t s_timedFrames = 0;
@@ -279,7 +285,7 @@ DXGI_FORMAT RuntimeFormat(DXGI_FORMAT format)
 }
 
 // Caller holds s_mutex
-void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORMAT format)
+void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORMAT format, const FrameInputs& in)
 {
     if (s_ctx != nullptr)
     {
@@ -342,10 +348,27 @@ void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORM
             shaderDir = dir.wstring();
     }
 
-    std::thread(
-        [device, width, height, format, dlssg, id, shaderDir, preset = s_preset, guard = s_guard, hdr10 = s_hdr10, sharp = s_sharp, uiRecompose = s_uiRecompose, estimate]()
+    // The inputs as this frame gives them: the runtime makes their buffers while it builds, not at the first frames on
+    // the game's thread with its list open (Pragmata: 55 ms there, right before Streamline failed to close that list)
+    OfgCreateInfo pre {};
+    ID3D12Resource* const inputs[4] = { in.depth, in.motionVectors, in.hudless, in.ui };
+
+    for (int i = 0; i < 4; ++i)
+    {
+        if (inputs[i] != nullptr)
         {
-            OfgCreateInfo ci {};
+            const auto d = inputs[i]->GetDesc();
+            pre.inputs[i] = { (uint32_t) d.Format, (uint32_t) d.Width, d.Height };
+        }
+    }
+
+    pre.render_width = in.renderWidth;
+    pre.render_height = in.renderHeight;
+
+    std::thread(
+        [device, width, height, format, dlssg, id, shaderDir, pre, preset = s_preset, guard = s_guard, hdr10 = s_hdr10, sharp = s_sharp, uiRecompose = s_uiRecompose, estimate]()
+        {
+            OfgCreateInfo ci = pre;
             ci.size = sizeof(ci);
             ci.device = device;
             ci.width = width;
@@ -366,7 +389,13 @@ void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORM
             ci.candidate_pick = guard ? 0.2f : 0.f;
 
             OfgContext* ctx = nullptr;
-            const auto result = s_create(&ci, &ctx);
+            OfgResult result;
+            {
+                ScopedNoReShadeLayer noReShadeLayer {};
+                // on Proton the runtime checks the GPU through Vulkan: the real one, on this thread only
+                ScopedSkipSpoofingThread skipSpoofing {};
+                result = s_create(&ci, &ctx);
+            }
             const LUID luid = device->GetAdapterLuid();
             IDXGIAdapter3* adapter = nullptr;
 
@@ -531,7 +560,7 @@ bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_
     if (s_ctx == nullptr || device != s_device || width != s_width || height != s_height || format != s_format ||
         PresetFor(height) != s_preset || ConfigGuard() != s_guard || Hdr10(format) != s_hdr10)
     {
-        StartBuild(device, width, height, format);
+        StartBuild(device, width, height, format, in);
         return false;
     }
 
@@ -543,7 +572,7 @@ bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_
     {
         if (s_setOptions == nullptr)
         {
-            StartBuild(device, width, height, format);
+            StartBuild(device, width, height, format, in);
             return false;
         }
 
@@ -557,7 +586,22 @@ bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_
     fi.size = sizeof(fi);
     fi.depth = { in.depth, (uint32_t) in.depthState };
     fi.motion_vectors = { in.motionVectors, (uint32_t) in.motionVectorsState };
-    fi.hudless = { in.hudless, (uint32_t) in.hudlessState };
+
+    if (in.hudless == nullptr)
+    {
+        if (s_hudlessUsed || s_hudlessWait > 0)
+            s_hudlessWait = HudlessSteady;
+    }
+    else if (s_hudlessWait > 0)
+    {
+        --s_hudlessWait;
+    }
+
+    s_hudlessUsed = in.hudless != nullptr && s_hudlessWait == 0;
+
+    if (s_hudlessUsed)
+        fi.hudless = { in.hudless, (uint32_t) in.hudlessState };
+
     fi.ui = { in.ui, (uint32_t) in.uiState };
     fi.render_width = in.renderWidth;
     fi.render_height = in.renderHeight;
@@ -573,7 +617,7 @@ bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_
     fi.depth_inverted = in.invertedDepth ? 1 : 0;
     fi.reset = in.reset ? 1 : 0;
 
-    const auto result = s_inputs(s_ctx, list, slot, &fi);
+    const auto result = s_inputs(s_ctx, DlssNr::Submission::InteropList(list), slot, &fi);
 
     if (result == OFG_OK)
     {
@@ -678,7 +722,7 @@ bool Generate(ID3D12GraphicsCommandList* list, uint32_t slot, ID3D12Resource* ba
         d.outputs[i] = { outputs[i], (uint32_t) outputStates[i] };
 
     uint32_t interpolated = 0;
-    return Finish(s_generate(s_ctx, list, slot, &d, &interpolated), d.count, true);
+    return Finish(s_generate(s_ctx, DlssNr::Submission::InteropList(list), slot, &d, &interpolated), d.count, true);
 }
 
 bool GenerateIndexed(ID3D12GraphicsCommandList* list, uint32_t slot, uint32_t index, uint32_t count,
@@ -705,8 +749,8 @@ bool GenerateIndexed(ID3D12GraphicsCommandList* list, uint32_t slot, uint32_t in
     const OfgTexture bb { backbuffer, (uint32_t) backbufferState };
     const OfgTexture out { output, (uint32_t) outputState };
     uint32_t interpolated = 0;
-    return Finish(s_indexed(s_ctx, list, slot, &bb, &out, index, std::min<uint32_t>(count, OFG_MAX_GENERATED),
-                            &interpolated),
+    return Finish(s_indexed(s_ctx, DlssNr::Submission::InteropList(list), slot, &bb, &out, index,
+                            std::min<uint32_t>(count, OFG_MAX_GENERATED), &interpolated),
                   count, index == 1);
 }
 
@@ -733,12 +777,15 @@ bool GenerateForPacer(ID3D12GraphicsCommandList* list, uint32_t slot, ID3D12Reso
     uint32_t interpolated = 0;
 
     if (s_each == nullptr || d.count < 2 || !Config::Instance()->OpenFGEarlyStart.value_or_default())
-        return Finish(s_generate(s_ctx, list, slot, &d, &interpolated), d.count, true);
+        return Finish(s_generate(s_ctx, DlssNr::Submission::InteropList(list), slot, &d, &interpolated), d.count,
+                      true);
 
     auto after = [](void* user, void* cl, uint32_t k)
     { PacerMarkOne(static_cast<ID3D12GraphicsCommandList*>(cl), *static_cast<const PacerFrame*>(user), k); };
 
-    return Finish(s_each(s_ctx, list, slot, &d, &interpolated, after, const_cast<PacerFrame*>(&frame)), d.count, true);
+    return Finish(s_each(s_ctx, DlssNr::Submission::InteropList(list), slot, &d, &interpolated, after,
+                         const_cast<PacerFrame*>(&frame)),
+                  d.count, true);
 }
 
 bool VkUsed();

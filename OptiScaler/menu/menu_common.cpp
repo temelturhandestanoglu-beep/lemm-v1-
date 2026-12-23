@@ -6715,7 +6715,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         // swapchain with OpenFGVulkanNative
         const bool openFgFinalImage =
             (config->OpenFGFinalImage.value_or_default() &&
-             ((state.swapchainApi == API::DX12 && state.swapchainInteropApi == SwapchainInteropApi::None) ||
+             (((state.swapchainApi == API::DX12 || state.swapchainApi == API::DX11) &&
+               state.swapchainInteropApi == SwapchainInteropApi::None) ||
               state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 ||
               (state.swapchainApi == API::Vulkan && config->OpenFGVulkanFinalImage.value_or_default()))) ||
             (state.swapchainApi == API::Vulkan && config->OpenFGVulkanNative.value_or_default());
@@ -6910,6 +6911,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             else
             {
                 configFgOutput = FGOutput::FSRFG;
+
+                // As DllMain sets it: without an upscaler the final image's own motion is the input
+                if (configFgInput == FGInput::NoFG && config->DlssNrPresent.value_or_default() &&
+                    config->OpenFGFinalImage.value_or_default())
+                    configFgInput = FGInput::Upscaler;
             }
         }
 
