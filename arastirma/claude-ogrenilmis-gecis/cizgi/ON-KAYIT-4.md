@@ -34,3 +34,23 @@ Sonuçlar görülmeden yazıldı. Sınavın ağ kayıtları bitti ya da sürüyo
 | Kontrast (parlaklığın standart sapması) | sahne başına ilk Sade'nin 0,99–1,01 katı |
 
 Bir sınır bile aşılırsa sınavdan kalmış sayılır ve öyle yazılır.
+
+## Değişiklik (04:22, hâlâ puanlamadan önce)
+
+Kural bir kez daha değişti; dördüncü sınavın tek bir çıktısı açılmadı, puanlanmadı. Sınırlar aynı.
+
+**Neden:** ürün sınamasına yeni bir bölüm eklendi: ağ, koşan figürün açtığı duvarda üç kare oturmamış cevap veriyor. Önceki kural (03:55) burada kaldı: 3,00'ün eklediği güç şeritte çevresinden 2,57 kod sapıyordu. "Ne kadar yeni açıldı" bilgisi yalnız dönen kamerayı izliyordu, yürüyen nesnenin arkasını ilk kareden sonra unutuyordu.
+
+**Ne değişti:** bu bilgi artık kareden kareye taşınıyor, ne hareket ederse etsin. Yeni bir görüntü belleği yok; Sade'de boş duran bir kanal kullanılıyor. Yalnız 2,00'nin üstünde çalışıyor. Aynı sınamada sapma 0,85 kod (Ortak Hızlı 2,69, üçüncü sınavın kuralı 3,30).
+
+**Sınava giren kural:** `il.comp` SHA-256 `f92a40048cf8d40147b964b9041f03c9a2eacd659bc26af3bb61b609bb484c75`, derlenmiş `renodx_il_sade.spv` `033c32be6cd982592af296e46d5576d0d7ade17adb10579496eefaed4456f6e5`, `nr_renodx.cpp` iki satır; hepsi `kural4.patch`.
+
+**Seçim (görülmüş 20 sahne, 3,00):** denenen sekiz ayardan bütün sınırları her iki kümede geçen tek ayar seçildi. Kenar izi daha düşük olan bir ayar vardı (2,777), parmaklık sahnesinde 3,00'ün kontrastını %1,3 düşürdüğü için alınmadı.
+
+| 3,00 | Üçüncü sınavın 10 sahnesi | İkinci sınavın 10 sahnesi |
+|---|---|---|
+| Ortalama kenar izi (sınır Gerçek 2) | 2,815 / 2,836 | 2,957 / 3,018 |
+| Açık/düz duvar (sınır 1,000) | 0,866 | 0,995 |
+| Kask arkası ton (sınır ilk Sade) | 1,322 / 1,351 | 1,360 / 1,365 |
+
+Paylar dar. 2,00 çıktısı üçüncü sınavın 10 sahnesinde önceki kuralla bayt bayt aynı.

@@ -5,7 +5,7 @@ on,ad=sys.argv[1],sys.argv[2].split(','); sah=sorted(int(os.path.basename(x)[len
 def oyna(x):
     a,s=x; o=f'/dev/shm/v-{on}{s}-{a}'
     if os.path.exists(o+'-3.raw'): return
-    Q,spv=('q2_640','/home/claude/sade/yeni_spv') if a=='s0' else ('q3_640',f'../cizgi/spv/{a}')
+    Q,spv=('q2_640','/home/claude/sade/yeni_spv') if a=='s0' else ('q3_640' if a in('O','p7','p11','p15') else 'q4_640',f'../cizgi/spv/{a}')
     g='O2,O3' if a=='O' else 'S2,S3'; spv='../cizgi/spv/p7' if a=='O' else spv
     r=subprocess.run(['./oyna.sh',spv,o,'1',g],cwd='/home/claude/sade/kal',env=dict(os.environ,KAY=f'/dev/shm/{on}{s}.kayit',BIN=f'/dev/shm/{on}{s}.bin',Q=Q,L='10'),capture_output=True,text=True); assert 'BITTI' in r.stdout and 'girdisi=10' in r.stdout,(x,r.stdout,r.stderr)
     for k in '23': os.rename(f'{o}-{g[0]}{k}.raw',f'{o}-{k}.raw')

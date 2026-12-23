@@ -1,26 +1,22 @@
 diff --git a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
-index 475f7135..277517f3 100644
+index 475f7135..f911d68c 100644
 --- a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
 +++ b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
-@@ -524,12 +524,29 @@ vec3 pair_strength(vec3 first, vec3 pair, float offset, float confidence) {
+@@ -524,12 +524,25 @@ vec3 pair_strength(vec3 first, vec3 pair, float offset, float confidence) {
  }
  
  #ifdef LEMMY_SADE
 +// How lately this place came out from behind something nearer: 1 in this frame, falling to 0 over six frames, so that it
-+// draws no border anywhere. The depth guide is asked along the place's own way over the screen: where it was k frames ago,
-+// did something nearer stand there a frame ago? 0 without a guide.
++// draws no border anywhere. By the depth guide: did something nearer stand a frame ago where this place was then? If not,
++// what last frame had for the place is taken along with it (the alpha of the slot it measured, st_meta in step 1), whatever
++// moved: the camera, the figure or both. 0 without a guide.
 +float lately(ivec2 ip) {
 +    const vec2 p = vec2(ip) + 0.5;
 +    const uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
-+    const vec2 way = texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
-+    const float here = imageLoad(DepthCur, ip).r;
-+    if (!(here > 1e-7)) return 0.0;
-+    for (int k = 1; k <= 6; ++k) {
-+        const vec2 q = p + float(k) * way;
-+        if (!(all(greaterThanEqual(q, vec2(0.0))) && all(lessThan(q, vec2(pc.size))))) return 0.0;
-+        if (texelFetch(DepthPrev, ivec2(q), 0).r > 1.12 * here) return 1.0 - float(k - 1) / 6.0;
-+    }
-+    return 0.0;
++    const vec2 q = p + texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
++    if (!(all(greaterThanEqual(q, vec2(0.0))) && all(lessThan(q, vec2(pc.size))))) return 0.0;
++    if ((pc.flags & 2147483648u) != 0u && texelFetch(DepthPrev, ivec2(q), 0).r > 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7)) return 1.0;
++    return clamp(src(1u - pc.slot, ivec2(q)).a - 1.0 / 6.0, 0.0, 1.0);
 +}
  // Step 7: what step 1 needs to read around a pixel, set aside before step 1 writes over it - this frame's measurement and
 -// how far last frame's increments were usable here (Hist), this pass's own old increment (D2: a pair has no third slot).
@@ -34,32 +30,33 @@ index 475f7135..277517f3 100644
  }
  // The share of the pass that was not measured in this frame. All that is known of it is a frame old: its own increment,
  // this pass's old one beside it, and the test that says where the two still belong. Taken pixel by pixel they draw what is
-@@ -545,7 +562,7 @@ void set_aside(ivec2 ip) {
+@@ -545,7 +558,8 @@ void set_aside(ivec2 ip) {
  //      the figure beside it. There the same line is fitted through places farther off that were: the wall's own tone,
  //      nothing of the figure's. Not after a sudden light, whose few stray places left tell nothing about the rest.
  const ivec2 kAround[9] = ivec2[9](ivec2(0), ivec2(-4, -4), ivec2(4, -4), ivec2(-4, 4), ivec2(4, 4), ivec2(9, 0), ivec2(-9, 0), ivec2(0, 9), ivec2(0, -9));
 -float g_sure = 1.0;   // how far last frame may be leant on around here, a mean: main's strength over 2.00
-+float g_late = 0.0, g_new = 0.0;   // means around the place: how lately uncovered, how new to the passes (main's strength over 2.00)
++// For the strength over 2.00: how lately this place was uncovered, the mean of it around, how new it is to the two passes.
++float g_here = 0.0, g_late = 0.0, g_new = 0.0;
  vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
      const bool keep = (pc.flags & 268435456u) != 0u;
      const ivec2 ip = ivec2(px), last = ivec2(pc.size) - 1;
-@@ -559,12 +576,14 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
+@@ -559,12 +573,14 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
          float ff = 0.0, gg = 0.0;
          for (int k = 0; k < 5; ++k) {
              const ivec2 c = clamp(ip + kAround[k], ivec2(0), last);
 -            now[k] = imageLoad(Hist, c); own[k] = imageLoad(D2, c).rgb;
 +            const vec4 set = imageLoad(D2, c);
-+            now[k] = imageLoad(Hist, c); own[k] = set.rgb; g_late += 0.2 * set.a;
++            now[k] = imageLoad(Hist, c); own[k] = set.rgb; g_late += 0.2 * set.a; if (k == 0) g_here = set.a;
              const vec3 g = own[k] - now[k].rgb;
              f += 0.2 * now[k].rgb; gap += 0.2 * g; ff += 0.2 * dot(now[k].rgb, now[k].rgb); gg += 0.2 * dot(g, g);
          }
          // What the pass's two answers differ by, beside a common shift, against the detail there is.
          if (usable) fits = 1.0 - smoothstep(0.3, 1.2, max(gg - dot(gap, gap), 0.0) / (max(ff - dot(f, f), 0.0) + 2e-6));
-+        g_new = g_late;
++        g_new = min(1.5 * g_late, 1.0);   // (three frames in full: each pass measures every other one)
          if (fits >= 1.0) return old_share;
      }
      const uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
-@@ -586,10 +605,10 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
+@@ -586,10 +602,10 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
      m /= sum; f /= sum; old /= sum; used = usable ? 1.0 : used / sum;
      const float slope = clamp((mf / sum - dot(m, f)) / (max(ff / sum - dot(f, f), 0.0) + 4e-6), 0.0, 2.0);
      // A sudden light leaves a wide area without one usable increment, where the fill is a few stray pixels spread over a
@@ -73,7 +70,7 @@ index 475f7135..277517f3 100644
      const float some = mix(wide, 1.0, used);
      vec3 share = m * some + mix(0.6, slope, used) * (fresh - f) + (1.0 - used) * 0.6 * (f - old * some);
      if (used < 0.98 && area > 0.3) {
-@@ -607,13 +626,40 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
+@@ -607,13 +623,41 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
              tm /= tsum; tf /= tsum;
              const float s = clamp((tmf / tsum - dot(tm, tf) + 0.6e-5) / (max(tff / tsum - dot(tf, tf), 0.0) + 1e-5), 0.0, 1.5);
              share = mix(share, tm + s * (fresh - tf), known * (1.0 - used));
@@ -86,8 +83,9 @@ index 475f7135..277517f3 100644
  }
 +// The second pass's share as the settled wall around has it. The strength over 2.00 adds half of that share once more, and
 +// in a place just uncovered it would add half of the network's first, unsettled answer: a shade behind the figure, darker
-+// than the wall and bounded by where the figure stood. Tone from like-coloured places farther off that are not new
-+// themselves, detail as far as this frame's picture has it. a: how much of such a wall was found.
++// than the wall and bounded by where the figure stood. Tone from like-coloured places farther off, those that are not new
++// themselves first (where all is new, a mean around still draws no border and keeps the strength), detail as far as this
++// frame's picture has it. a: how much of such a wall was found.
 +vec4 settled(ivec2 ip, vec3 here) {
 +    const bool keep = (pc.flags & 268435456u) != 0u;
 +    const ivec2 last = ivec2(pc.size) - 1;
@@ -100,7 +98,7 @@ index 475f7135..277517f3 100644
 +        const ivec2 c = ip + ivec2(round(reach[k >> 3] * vec2(cos(a), sin(a))));
 +        if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
 +        const vec4 n = imageLoad(Hist, c);
-+        const float known = (pc.slot == 1u ? 1.0 : n.a) * (1.0 - imageLoad(D2, c).a);
++        const float known = (pc.slot == 1u ? 1.0 : n.a) * (1.0 - 0.85 * imageLoad(D2, c).a);
 +        if (known <= 0.0 || (pc.slot != 1u && n.a < 0.5)) continue;
 +        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here;
 +        const vec3 share = pc.slot == 1u ? n.rgb : ld(1u, c);
@@ -110,12 +108,12 @@ index 475f7135..277517f3 100644
 +    if (sum < 1e-3) return vec4(0.0);
 +    B /= sum; BI /= sum; I /= sum; II /= sum;
 +    const vec3 slope = clamp((BI - B * I) / (max(II - I * I, 0.0) + 4e-5), vec3(-1.0), vec3(1.0));
-+    return vec4(B + slope * (dot(here, Y) - I), smoothstep(0.05, 0.6, sum));
++    return vec4(B + slope * (dot(here, Y) - I), smoothstep(0.02, 0.25, sum));
 +}
  #else
  #endif
  void body(uvec2 px);
-@@ -879,8 +925,15 @@ void body(uvec2 px) {
+@@ -879,8 +923,15 @@ void body(uvec2 px) {
          if (pc.n == 2u && pc.strength_delta != 0.0) {
  #ifdef LEMMY_SADE
              // The joined share holds no line of last frame's, so more of it needs no veto by depth or by reprojection: those
@@ -133,3 +131,37 @@ index 475f7135..277517f3 100644
  #else
              float confidence = trust * (1.0 - repair);
              if (pc.strength_delta > 0.0)
+@@ -898,7 +949,11 @@ void body(uvec2 px) {
+             const vec4 t = imageLoad(TrustDbg, ip);
+             o = mix(o, vec3(1.0 - t.g, 1.0 - t.b, 1.0 - t.a), 0.7 * (1.0 - min(t.g, min(t.b, t.a))));
+         } else if ((pc.flags & 262144u) != 0u) o = mix(o, vec3(1.0, 0.0, 0.0), 0.7 * (1.0 - imageLoad(Trust, ip).r));
++#ifdef LEMMY_SADE
++        st_meta(pc.slot,ip,fresh,g_here);   // (the shared rule's lead, unused and 0, had this place)
++#else
+         st_meta(pc.slot,ip,fresh,history_lead);
++#endif
+         imageStore(Answer, ip, vec4(clamp(o, 0.0, 1.0), a.a));
+         if (keep) imageStore(Base, ip, b);
+         else imageStore(Proxy, ip, b);
+diff --git a/third_party/mochizuki/windows/src/core/nr_renodx.cpp b/third_party/mochizuki/windows/src/core/nr_renodx.cpp
+index 547eed92..ea65ef02 100644
+--- a/third_party/mochizuki/windows/src/core/nr_renodx.cpp
++++ b/third_party/mochizuki/windows/src/core/nr_renodx.cpp
+@@ -2631,7 +2631,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+                            (stable && (mode == 6u || mode == 1u) && m.il_lf_valid ? 16u : 0u) |
+                            // Step 5 stores the current guide. Only a matched pair can affect step 6 or display gain.
+                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
+-                           (mode == 1u && il_moved && gain_only && paired ? 0x80000000u : 0u) |
++                           ((mode == 1u && il_moved && gain_only && paired) || (mode == 7u && paired) ? 0x80000000u : 0u) |
+                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
+                            (il_fill && il_moved ? 64u : 0u) | (move && il_box ? 128u : 0u) |
+                            (mode == 0u && il_fill && il_moved ? 536870912u : 0u) |
+@@ -2664,7 +2664,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+                 static const bool prof_modes = [] { const char* e = std::getenv("NR_IL_PROFMODES"); return e && e[0] == '1'; }();
+                 if (prof_modes) m.mark_name = "il" + std::to_string(mode);
+                 const auto program = mode == 1u || mode == 7u ? il_display : il_program;   // (Sade's holds these two only: its base pipeline)
+-                if (program != il_program) v[14] = m.il_inc[o][0].view;   // (step 7 -> step 1: last frame's increments, all moved by now)
++                if (program != il_program) v[14] = m.il_inc[o][slot].view;   // (step 7 -> step 1: last frame's increments of this slot, moved by now)
+                 m.step_pipeline = mode < 8 ? m.programs[program].steps[mode] : VK_NULL_HANDLE;
+                 m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, nx, ny);
+                 m.step_pipeline = VK_NULL_HANDLE;
