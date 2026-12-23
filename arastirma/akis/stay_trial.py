@@ -39,8 +39,9 @@ RING = '--ring' in sys.argv       # the ring around what stays put (stay_fit.py)
 HUD = '--hud' in sys.argv        # the product's still-HUD layer (LEMMY_HUD213) beside the mask, fourteen frames
 GPU = '--gpu' in sys.argv        # the D3D12 pass, twelve frames
 DUMP = '--dump' in sys.argv      # only the engine's own guide, printed
+PICK = '--pick' in sys.argv      # the repair as it is and four ways to fill uncovered ground better, twelve frames
 LESS = '--far' in sys.argv       # which farther places to believe, twelve frames
-MORE = LESS or '--more' in sys.argv      # what the repair could still gain, twelve frames
+MORE = PICK or LESS or '--more' in sys.argv      # what the repair could still gain, twelve frames
 UI = '--ui' in sys.argv          # what stays put as XeFG's UI texture, twelve frames
 LAST = 12 if RING or GPU or MORE or UI or DUMP else 14 if HUD else s.FRAMES
 
@@ -144,7 +145,9 @@ def main():
                 guides = dict(raw=guides['raw'], fill=model, gpu=done['fixed'], true=guides['true'])
             if MORE:
                 fit = lambda **k: stay_fit.repair(pictures, plain['raw'], True, **k)
-                guides = dict(fill=fit(), wide=fit(wide_too=True), far35=fit(wide_too=True, far=(.35, 4.)), far25=fit(wide_too=True, far=(.25, 3.)),
+                best = dict(wide_too=True, far=(.35, 4.), steps=2., flash=True, colour=1., rings=(28, 40), pull=(3., .1), own_too=3.)
+                guides = dict(raw=guides['raw'], fill=fit(), k2=fit(**best, bad=2.), k25=fit(**best, bad=2.5), s1=fit(**best, bad=2., slack=.1),
+                              q4=fit(**best, bad=2., keep=4.), true=guides['true']) if PICK else dict(fill=fit(), wide=fit(wide_too=True), far35=fit(wide_too=True, far=(.35, 4.)), far25=fit(wide_too=True, far=(.25, 3.)),
                               early=fit(wide_too=True, far=(.35, 4.), steps=2.)) if LESS else dict(
                               raw=guides['raw'], fill=fit(), wide=fit(wide_too=True), twice=fit(turns=2), both=fit(wide_too=True, turns=2),
                               fine=fit(wide_too=True, turns=2, refine=(.5,)), bound=fit(truth=guides['true']), true=guides['true'])

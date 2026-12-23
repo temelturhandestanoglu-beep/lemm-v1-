@@ -166,7 +166,7 @@ class Scene:
             else:
                 out += (colour - out) * alpha[..., None]
                 on = alpha > .5
-                flow[on] = move
+                flow[on] = move[on] if isinstance(move, np.ndarray) else move
                 kind[on] = what
         return np.rint(np.clip(out, 0, 255)).astype('u1'), flow, kind
 
@@ -215,7 +215,30 @@ def scene(name, W=2560, H=1440):
         wide[:, int(250 * k):int(262 * k)] = (70, 66, 60)
         wide[:, int((W + 120) * 1.):int((W + 134) * 1.)] = (70, 66, 60)
 
+    # walk: forwards, 1.2 % nearer a frame, turning a little. flash: the weapon lights the street up for a frame, twice, and
+    # a lamp flickers over all of it. The half frame has half of the light.
+    grown = lambda t: 1.012 ** t
+    centre = lambda t: (base + .5 * W + .3 * cam(t), 40 + .52 * H + .4 * pitch(t))
+    gy, gx = np.mgrid[:H, :W].astype('f4')
+    fire = np.exp(-(((gx - .74 * W) / (.3 * W)) ** 2 + ((gy - .72 * H) / (.38 * H)) ** 2))[..., None]
+
+    def lit(t):
+        at = lambda q: .1 * np.sin(2.2 * q) + (1.1 * fire if q in (6, 9) else 0.)
+        a, b = int(np.floor(t)), int(np.ceil(t))
+        return 1 + (at(a) + at(b)) / 2 if a != b else 1 + at(a)
+
     def paint(t):
+        if name == 'walk':
+            z, (cx, cy) = grown(t), centre(t)
+            m = np.float32([[1 / z, 0, cx - .5 * W / z], [0, 1 / z, cy - .5 * H / z]])
+            world = cv2.warpAffine(back, m, (W, H), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT)
+            flow = np.zeros((H, W, 2), 'f4')
+            if t > 0:
+                z0, (ox, oy) = grown(t - 1), centre(t - 1)
+                flow[..., 0] = (m[0, 0] * gx + m[0, 2] - ox) * z0 + .5 * W - gx
+                flow[..., 1] = (m[1, 1] * gy + m[1, 2] - oy) * z0 + .5 * H - gy
+            c, a = guns[0]
+            return [(world, None, flow, WORLD), (c, a, (0., 0.), WEAPON), (*cross, (0., 0.), CROSS), (*count, (0., 0.), TEXT)]
         x, y = base + cam(t), 40 + pitch(t)
         if name == 'wall':
             wall = shift(wide, x, y, W, H) * (.34 + .72 * glow)[..., None]
@@ -240,12 +263,15 @@ def scene(name, W=2560, H=1440):
             out.append((*cross, (0., 0.), CROSS))
         if menu and 5 <= t < 11:
             out.append((*menu, (0., 0.), PANEL))
-        if name == 'play':
+        if name in ('play', 'flash'):
             out.append((*lines, (0., 0.), TEXT))
         out.append((*count, (0., 0.), TEXT))
+        if name == 'flash':
+            k = lit(t)
+            out = [(c * k if what in (WORLD, NEAR, WEAPON) else c, a, move, what) for c, a, move, what in out]
         return out
 
     return Scene(W, H, paint)
 
 
-SCENES = ('play', 'wall', 'slow', 'swap', 'menu')
+SCENES = ('play', 'wall', 'slow', 'swap', 'menu', 'walk', 'flash')
