@@ -65,3 +65,56 @@ Sade ve Ekstrapolasyon, 2,00 ve 3,00: 56 kayıt. Hareketli nesneli sahneler (5):
 3,00: 10 kayıt.
 
 Oyun resimleri depoya girmez. Ağ yazılımsal sürücüde koştu; bu sayfadaki hiçbir sayı RX 9070 XT hızı ya da oyun sonucu değildir.
+
+---
+
+## Birinci sınavın sonucu: KALDI (11/14)
+
+Yöntemin `88e11f1b` kaydındaki biçimi, 56 + 10 kayıt, bir kez puanlandı. Bütün sayılar [`sinav1.json`](sinav1.json).
+
+| No | Sınır | Sonuç | |
+|---|---|---|---|
+| 1 | İnce ve orta ayrıntı ≥ 0,980, bugünkü ayardan düşük değil | 0,974 0,978 0,982 0,984 (bugünkü ayar 0,987 0,991 0,993 0,995) | **kaldı** |
+| 2 | İri ayrıntı ≥ 0,970 | 0,987 0,992 | geçti |
+| 3 | En düşük kayıt ≥ 0,950 | 0,886 (World at War menüsü, Ekstrapolasyon 3,00) | **kaldı** |
+| 4 | Işık sapması | 9,60 → 3,68 (−%62; bugünkü ayar 7,57, ondan −%51) | geçti |
+| 5 | Renk sapması | 12,95 → 4,42 (−%66; bugünkü ayar 10,23) | geçti |
+| 6 | Doygunluk 0,95–1,08 | 2,14 (NR 2,09) | **kaldı**, ölçü hatalı |
+| 7 | Koyu / parlak kayma | +6,3 → −0,2 / −12,2 → −1,5 | geçti |
+| 8 | En kötü ışık oranı | gemi 8,64 → 5,72 | geçti |
+| 9 | Geniş tonda kötüleşen alan | %0,70 / %0,001 | geçti |
+| 10 | Kenar çevresi | %0,46 | geçti |
+| 11 | Titreme | 0,542 → 0,438; en kötü 1,11 katı | geçti |
+| 12 | Siyaha yapışan | %0,03 | geçti |
+| 13 | Hareketli sahneler | ince 0,900 → 0,582, geniş 0,791 → 0,411 | geçti |
+| 14 | NR değiştirmediyse aynı | 0 | geçti |
+
+**Neden kaldı.** NR genelde karşıtlığı düşürür (koyuyu açar, parlağı söndürür), bu yüzden düzeltme karşıtlığı geri verir. Ama yazıda
+ve mermer dokusunda NR karşıtlığı **artırıyor**. Orada ortalamayı geri almak NR'nin keskinleştirdiğini de geri alıyordu. Zorunlu şart
+çiğnendiği için bu biçim ürüne girmedi.
+
+6. sınırın ölçüsü yanlıştı: World at War menüsünün neredeyse hiç rengi yok, orana sıfıra yakın bir sayıyla bölünüyor. Sınır yine de
+"kaldı" sayıldı; ikinci sınavda ölçü bütün kayıtların toplamından hesaplanır.
+
+## Değişen tek şey: karşıtlık kuralı
+
+Düzeltmenin bir yüzey içinde değişen payı NR'nin yerel karşıtlığını artırıyorsa alınır, azaltıyorsa atılır (`ton_esleme.py`, `duzeltme`).
+Görülmüş 24 sahnede (Sade ve Ekstrapolasyon 3,00), ince ve orta dört ölçeğin payı:
+
+| | kuralsız | kuralla | bugünkü ayar |
+|---|---|---|---|
+| Ayar sahneleri | 0,989 0,991 0,991 0,988 | 0,992 0,994 0,994 0,992 | 0,980 0,982 0,983 0,981 |
+| Birinci sınavın oyun sahneleri | 0,983 0,985 0,989 0,991 | 0,995 0,996 0,997 0,996 | 0,985 0,992 0,995 0,997 |
+| World at War menüleri | 0,903 0,918 0,928 0,935 | 0,998 0,999 0,998 0,994 | 0,989 0,985 0,982 0,980 |
+
+Işık sapması aynı sahnelerde 4,96 → 5,02, 4,46 → 4,39 ve 1,52 → 1,74 kod; yani kural ışık düzeltmesinden neredeyse bir şey almıyor.
+
+## İkinci sınav
+
+Sınırlar birinciyle aynı, yalnız 6. maddenin ölçüsü değişti: **doygunluk = bütün kayıtlarda (en büyük − en küçük kanal) toplamının
+oyununkine oranı, 0,95–1,08.** 14 madde, bir kez puanlanır.
+
+Sabit kayan kesitler (10): araba2, gi_yansima, helmet, waw_renk ikişer, orman ve waw_koyu birer kesit. Bu resimlerin hiçbiri renk
+çalışmasında kullanılmadı. Yerler yine bakmadan, aynı kuralla seçildi (ikincisi birinciyle örtüşmeyenlerin en büyüğü). Dört yöntem:
+40 kayıt. Hareketli sahneler (10): kask-siva, kask-panel, duvar-iki, silah-dar, kosu-karanlik, direk, egilme, arac, namlu,
+gece-yuruyus; Sade 2,00 ve 3,00: 20 kayıt.

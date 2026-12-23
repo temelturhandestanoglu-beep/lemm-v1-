@@ -5,10 +5,13 @@ yüzey renginin fonksiyonudur; NR'nin o ortalamadan ayrılan her şeyi (doku, ç
 
 Durumsuzdur: önceki kareden hiçbir şey okumaz. Sıra, ekran kartının adımlarıyla aynıdır:
   1 çeyrek ölçü   oyun (f), NR (a) 4x4 ortalamaları; oyunun kare toplamı; ikisinin en büyük kanal farkı
-  2 yüzey         z = alfa*f + beta (yönlendirilmiş süzgeç): dokuda çevre ortalaması, güçlü kenarda pikselin kendisi
+  2 yüzey         z = M + alfa*(f - M) (yönlendirilmiş süzgeç): dokuda çevre ortalaması M, güçlü kenarda pikselin kendisi
   3 toplamlar     64 piksellik bölge x 10 parlaklık kovası; f - a'nın yüzey rengine göre doğrusal bağı
   4 çözüm         komşu bölgelerle 1-2-1, az örnekte bütün resmin bağına yaslanır
-  5 uygulama      piksel başına üç yönde doğrusal okuma ve sınırlar
+  5 uygulama      piksel başına üç yönde doğrusal okuma, karşıtlık kuralı ve sınırlar
+
+Karşıtlık kuralı: düzeltmenin bir yüzey içinde değişen payı NR'nin yerel karşıtlığını artırıyorsa alınır, azaltıyorsa atılır.
+NR'nin keskinleştirdiği doku ve yazı bu yüzden hiçbir zaman yumuşatılmaz; geniş ton yine de yerine gelir.
 
 f, a: (h, w, 3) float32, 0..255 (görüntü kodu). s: kaydırıcı, 0..1. 0'da çıktı a'nın kendisidir.
 """
@@ -23,6 +26,7 @@ BUT_SABIT, BUT_RENK = 8., .08
 KAT = 1.5         # düzeltme, NR'nin o çevrede gerçekten yaptığı değişikliğin bu katını geçmez
 ASIM = 8.         # kod: yüzey, oyunun kendi seviyesini en çok bu kadar geçer
 PAY = .7          # yüzey, oyun ile NR'nin koyu olanının bu katından koyu (açıkta: beyaza uzaklık) olmaz
+YUMUSAK = 6.      # kod: karşıtlık kuralının iki yanı arasındaki geçiş
 DIP = 6.          # kod: oyundaki piksel bundan açıksa, bunun altında çizgiler siyaha yapışmaz, sıkışır
 
 
@@ -67,7 +71,7 @@ def _ozellik(c):
 
 
 def yuzey(f, a):
-    """1 ve 2: çeyrek ölçülü yüzey rengi Z, F - A, ve piksele büyütülecek altı kanal (beta 3, alfa, NR'nin betası, değişiklik)."""
+    """1 ve 2: çeyrek ölçülü yüzey rengi Z, F - A, ve piksele büyütülecek altı kanal (M 3, alfa, NR'nin parlaklık ortalaması, değişiklik)."""
     p2 = _kutu(_pad(f, CEYREK), CEYREK // 2)
     A, F = _kutu(_pad(a, CEYREK), CEYREK), _kutu(p2, 2)
     # ikinci kuvvet 127,5 çevresinde saklanır: yarım duyarlıkta fark kaybolmasın
@@ -77,9 +81,9 @@ def yuzey(f, a):
     M = _cadir(F)
     v = np.maximum(_cadir(K) - ((M - 127.5) ** 2).sum(-1), 0) / (3 * KENAR * KENAR)
     al = (v / (v + 1)).astype('f4')
-    beta, betaA, act = M * (1 - al)[..., None], _cadir(A @ LUMA) * (1 - al), _cadir(E)
-    Q = np.dstack([_fp16(beta, 1 / 255.), _fp16(al), _fp16(betaA, 1 / 255.), _fp16(act, 1 / 255.)])
-    return Q[..., :3] + Q[..., 3:4] * F, F - A, Q
+    act, MA = _cadir(E), _cadir(A @ LUMA)
+    Q = np.dstack([_fp16(M, 1 / 255.), _fp16(al), _fp16(MA, 1 / 255.), _fp16(act, 1 / 255.)])
+    return Q[..., :3] + Q[..., 3:4] * (F - Q[..., :3]), F - A, Q
 
 
 def toplamlar(Z, D):
@@ -159,12 +163,19 @@ def duzeltme(f, a):
     Z, D, Q = yuzey(f, a)
     B = cozum(toplamlar(Z, D))
     q = buyut(Q, h, w)
-    z = q[..., :3] + q[..., 3:4] * f
+    M, al = q[..., :3], q[..., 3:4]
+    z = M + al * (f - M)
     ay, zy = a @ LUMA, z @ LUMA
-    an = q[..., 4] + q[..., 3] * ay
+    an = q[..., 4] + q[..., 3] * (ay - q[..., 4])
     c = dilim(B, z)
     c = c * np.minimum(1, KAT * q[..., 5] / (np.abs(c).max(-1) + .01))[..., None]
     d = c @ LUMA
+    # karşıtlık kuralı: d0 çevrenin ortak kayması, t yüzey içinde değişen pay
+    d0 = np.clip(dilim(B, M) @ LUMA, -KAT * q[..., 5], KAT * q[..., 5])
+    t = d - d0
+    x = np.clip(.5 + .5 * (ay - q[..., 4]) * np.sign(t) / YUMUSAK, 0, 1)
+    e = d0 + t * x * x * (3 - 2 * x)
+    c, d = c + (e - d)[..., None], e
     g = zy - an
     e = np.clip(d, np.minimum(g, 0) - ASIM, np.maximum(g, 0) + ASIM)
     e = np.clip(e, np.minimum(PAY * np.minimum(zy, an) - an, 0),
