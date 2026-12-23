@@ -15,6 +15,25 @@ Yazılımsal ölçüm: Mochi'nin büyük ağı, 640×384, 16 görülmemiş sahne
 
 Şeritte Gerçek 2'ye renk uzaklığı (dE), Sade / ilk Sade: 0,582 / 0,595 ve 0,632 / 0,650 (Cronos yolu), 0,476 / 0,484 ve 0,576 / 0,643 (eski oyun yolu). Titreme ilk Sade'den fazla değil.
 
+## Dört yöntem yan yana (15:51)
+Aynı 16 sahne, sahne ağırlıklı ortalama. Ortak Hızlı sonradan, aynı kayıtlı ağ cevabıyla ölçüldü; sınırların parçası değildi. Ham çıktı `dortlu-cronos.txt`, `dortlu-eski-oyun.txt`.
+
+| 3,00 | Ortak Hızlı | ilk Sade | Sade | Ekstrapolasyon |
+|---|---|---|---|---|
+| Çizgi izi, ortalama | 2,01 | 1,77 | 0,42 | 0,73 |
+| Çizgi izi, en kötü kare | 3,05 | 2,55 | 0,61 | 1,01 |
+| Ton lekesi, en kötü kare | 2,66 | 2,18 | 1,68 | 0,93 |
+| Renk farkı (Gerçek 2’ye) | 0,75 | 0,65 | 0,61 | 0,52 |
+| Titreme | 0,77 | 0,72 | 0,67 | 0,59 |
+
+| 2,00 | Ortak Hızlı | ilk Sade | Sade | Ekstrapolasyon |
+|---|---|---|---|---|
+| Çizgi izi, ortalama | 1,60 | 1,46 | 0,40 | 0,58 |
+| Çizgi izi, en kötü kare | 2,36 | 2,07 | 0,58 | 0,81 |
+| Ton lekesi, en kötü kare | 1,95 | 1,82 | 1,41 | 0,69 |
+| Renk farkı (Gerçek 2’ye) | 0,63 | 0,55 | 0,54 | 0,43 |
+| Titreme | 0,71 | 0,67 | 0,65 | 0,47 |
+
 ## Geçmeyen yedi sınır
 - **`direk`, NR ayrıntısı, 2,00 ve 3,00**: 0,29 / 0,46 (ilk Sade) / 0,35 (Ekstrapolasyon) ve 0,32 / 0,55 / 0,40. Sahneyi "dokulu" yazmıştım; duvarı aslında düz ve lekeli. Yanındaki oturmuş duvara oranı 0,78 ve 0,73. Sınıfı sonradan değiştirmedim, kaldı olarak duruyor.
 - **`parlak`, leke, 3,00**: 3,32, sınır 2,92. Önceki paket 4,42, Ekstrapolasyon 1,03. Büyütülmüş karede benek ya da çizgi yok; şeridin tonu Gerçek 2'den geniş ve yumuşak farklı.
