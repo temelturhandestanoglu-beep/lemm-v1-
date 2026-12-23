@@ -15,10 +15,59 @@ Yeni paket Latest olarak doğrulandı. 2.2 yayını 491696824 kaldırıldı. 2.2
 
 | Amaç | Konum |
 |---|---|
-| Güncel geliştirme | [Ortak Hızlı ve Ekstrapolasyon](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-ekstrapolasyon) |
+| Süren çalışma | [Sade (test) dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test) · [Durum ve paket](evidence/2.1.17-sade/README.md) |
+| Sade’nin ölçümleri | [Ön kayıtlar, sınavlar ve ham sonuçlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/arastirma/claude-ogrenilmis-gecis/arastirma/claude-ogrenilmis-gecis) |
+| Yayımlanan sürümün dalı | [Ortak Hızlı ve Ekstrapolasyon](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-ekstrapolasyon) |
 | Oyun raporları ve testler | [Rapor dizini](evidence/README.md) |
 | Kurulum karşılaştırması | [İlk 2.1.17](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17) ve [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.16) |
 | Önceki paketler | [2.1.15](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.15) · [2.1.14](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.14) · [2.1.9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.9) |
+
+## 23 Aralık 2026 · Depo düzeni
+
+Raporlar [evidence/2.1.17-sade](evidence/2.1.17-sade/README.md) altında toplandı, [rapor dizinine](evidence/README.md) ve [çalışma arşivine](evidence/arsiv/README.md) bağlandı. Biten dört dalın bütün kayıtları [arşiv dalına](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arsiv/tum-dallar-20261130/DALLAR.md) eklendi. Arşivdeki eski kayıtlar değişmedi. Yayınlar, etiketler ve `kaynak/*` dalları aynı.
+
+**Silmeler depo sahibinin onayını bekliyor.**
+
+| Biten dal | Son kayıt | Sonucu nerede |
+|---|---|---|
+| `arastirma/ikinci-gecis-ogrenci` | [`49b0a007b64ca12822bfe3ea8df495c885d352de`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/49b0a007b64ca12822bfe3ea8df495c885d352de) | [Elenen yöntemler](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) |
+| `work/lemmylevni-2.1.17-sabit-maske` | [`7eadf98427a4775d7ef91c50da8215de9798b8f5`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/7eadf98427a4775d7ef91c50da8215de9798b8f5) | [Eski oyunlarda XeFG](evidence/2.1.17-sade/ESKI-OYUNLAR.md). Kenar onarımı Sade test dalında |
+| `work/lemmylevni-2.1.17-staymask` | [`6b708be733795008c0091eed0dce1b190faaaf68`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/6b708be733795008c0091eed0dce1b190faaaf68) | Beş çökme ve bellek düzeltmesi Sade test dalında |
+| `work/lemmylevni-2.1.17-xemfg-staymask` | aynı kayıt | aynı |
+
+Bir dalı geri getirmek için `git push origin <son kayıt>:refs/heads/<dal>`.
+
+Listede ayrıca 22–23 Aralık’ın 75 kırmızı `clang-format Check` çalışması var. Bu denetim üst kaynak kodu yüzünden her push’ta başarısız oluyor. Kapatılması da onay bekliyor.
+
+<details>
+<summary>Gereksiz 119 geçici dosya, 2.656.746.673 bayt</summary>
+
+Derleme günlükleri kalır. Ölçüm dosyalarındaki sayılar günlüklerde ve raporda da var. Eski paketler ve ara derlemeler kendi kaydından yeniden üretilebilir. İlk Sade paketi (17589543215), güncel paket (17633070735) ve onun derlemesi (17632341303) listede yok.
+
+| Çalışma | Ne | Dosya kimlikleri | Bayt |
+|---|---|---|---:|
+| [51145289751](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51145289751) | Ara derleme çıktısı, `9c678db4` | 17586680606 | 282.369.856 |
+| [51157411547](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51157411547) | Ara derleme çıktısı, `53c9bb8d` | 17590931054 | 282.370.676 |
+| [51175486335](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51175486335) | Ara derleme çıktısı, `543836c3` | 17596349039 | 282.373.885 |
+| [51175486335](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51175486335) | Eski Sade test paketi, `543836c3` | 17598965299 | 414.886.842 |
+| [51218668883](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51218668883) | Ara derleme çıktısı, `8044a9ec` | 17616170840 | 282.405.425 |
+| [51218668883](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51218668883) | Eski Sade test paketi, `8044a9ec` | 17614934243 | 414.910.215 |
+| [51233752527](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51233752527) | Ara derleme çıktısı, `54c89277` | 17622037403 | 282.406.339 |
+| [51233752527](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51233752527) | Eski Sade test paketi, `54c89277` | 17621638603 | 414.910.059 |
+| [51180214366](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51180214366) | StayMask ve kenar onarımı ölçümleri, JSON | 17600495126, 17597424274, 17600286839, 17599577929, 17601675209, 17599912561 | 7.334 |
+| [51184267966](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51184267966) | StayMask ve kenar onarımı ölçümleri, JSON | 17600013034, 17598569768, 17599074237, 17602375872 | 3.721 |
+| [51184366271](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51184366271) | StayMask ve kenar onarımı ölçümleri, JSON | 17598449952, 17600283515, 17600829295, 17602470685, 17601581364, 17601652989 | 5.113 |
+| [51189301231](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51189301231) | StayMask ve kenar onarımı ölçümleri, JSON | 17601953810, 17602671985, 17603368191, 17603203461, 17602467420, 17601699800, 17602922871, 17603790908, 17603937240, 17601694098 | 8.284 |
+| [51197131242](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51197131242) | StayMask ve kenar onarımı ölçümleri, JSON | 17605408468, 17606782011, 17605503275, 17607296216, 17607740317, 17607575232, 17607356362, 17607012556, 17607021200, 17606571925 | 8.296 |
+| [51199075577](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51199075577) | StayMask ve kenar onarımı ölçümleri, JSON | 17607841391, 17607452811, 17607193582, 17606748011, 17605948695, 17606828213, 17606828224, 17606834973, 17605649564, 17607483886 | 8.305 |
+| [51220183234](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51220183234) | StayMask ve kenar onarımı ölçümleri, JSON | 17617065431, 17616101482, 17614534620, 17615163979, 17616970951, 17617325033, 17615319503, 17616152193, 17616891431, 17617026255 | 14.277 |
+| [51221653073](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51221653073) | StayMask ve kenar onarımı ölçümleri, JSON | 17616841509, 17616069726, 17616488643, 17616283710, 17616432646 | 3.701 |
+| [51222839394](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51222839394) | StayMask ve kenar onarımı ölçümleri, JSON | 17617346483, 17617796299, 17618470017, 17616459107, 17617326781, 17618026789, 17617516531, 17616762840, 17617807757, 17616199954 | 9.854 |
+| [51227329006](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51227329006) | StayMask ve kenar onarımı ölçümleri, JSON | 17618159253, 17617614521, 17618278975, 17620440699, 17620540546, 17620376112, 17619262905, 17620310792, 17619068333, 17618823878, 17619283172, 17619912705 | 16.410 |
+| [51229717079](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51229717079) | StayMask ve kenar onarımı ölçümleri, JSON | 17619474854, 17619402545, 17620815618, 17619402926, 17619482875, 17620681046, 17620062192, 17621170042, 17621295143, 17619204547, 17620129661, 17620950760, 17620975818, 17620477035 | 14.053 |
+| [51231485610](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51231485610) | StayMask ve kenar onarımı ölçümleri, JSON | 17619179353, 17620681949, 17621540332, 17621546214, 17620198226, 17620637724, 17621480516, 17621088006, 17619154838, 17621860489, 17621805875, 17619943645, 17621186321, 17620852923 | 14.028 |
+
+</details>
 
 ## 22 Aralık 2026 · Depo düzeni
 

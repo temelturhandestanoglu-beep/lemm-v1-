@@ -1,0 +1,184 @@
+{
+ "tarih": "2026-12-22",
+ "kart": "Radeon RX 9070 XT",
+ "surucu": "26.12.1",
+ "ekran": [2560, 1440],
+ "paket": "53c9bb8d",
+ "dll": "9c678db4",
+ "aciklama": "NR perf penceresi basina GPU suresi (D3D12 zaman damgasi). Ekstrapolasyon secimi gunluge yazilmaz.",
+ "oyunlar": [
+  {
+   "oyun": "Call of Duty 2",
+   "kayit": [
+    "23:25:03.417",
+    "23:28:50.381"
+   ],
+   "yol": "DX9 köprüsü",
+   "ag_boyutu": [2560, 1440],
+   "gpu_ornek": 13762,
+   "gpu_ortalama_ms": 12.018,
+   "gpu_tepe_ms": 41.143,
+   "xefg": [
+    {"saat": "23:25:04.147", "carpan": 3},
+    {"saat": "23:25:26.193", "carpan": 2}
+   ],
+   "kip_olaylari": [
+    {"saat": "23:25:18.578", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:25:18.578", "olay": "Sade"},
+    {"saat": "23:25:32.287", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:25:32.288", "olay": "Sade"},
+    {"saat": "23:26:35.428", "olay": "Gerçek 2"},
+    {"saat": "23:26:41.583", "olay": "kare başına bir çağrı"},
+    {"saat": "23:26:46.126", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:26:46.126", "olay": "Ortak Hızlı"},
+    {"saat": "23:26:49.807", "olay": "Sade"},
+    {"saat": "23:27:18.336", "olay": "Gerçek 2"},
+    {"saat": "23:27:20.660", "olay": "kare başına bir çağrı"},
+    {"saat": "23:27:20.674", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:27:22.894", "olay": "Ortak Hızlı"},
+    {"saat": "23:27:27.570", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:27:27.571", "olay": "Sade"},
+    {"saat": "23:28:21.093", "olay": "Gerçek 2"},
+    {"saat": "23:28:23.771", "olay": "Gerçek 3"},
+    {"saat": "23:28:27.429", "olay": "kare başına bir çağrı"},
+    {"saat": "23:28:31.377", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:28:31.377", "olay": "Sade"},
+    {"saat": "23:28:43.479", "olay": "Gerçek 3"},
+    {"saat": "23:28:45.407", "olay": "kare başına bir çağrı"},
+    {"saat": "23:28:48.577", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:28:48.577", "olay": "Sade"}
+   ],
+   "nr_pencereleri": [
+    {"baslangic": "23:25:03.919", "bitis": "23:25:18.919", "ornek": 15, "ortalama_ms": 8.457, "tepe_ms": 18.896},
+    {"baslangic": "23:25:18.919", "bitis": "23:25:33.928", "ornek": 911, "ortalama_ms": 7.929, "tepe_ms": 41.143},
+    {"baslangic": "23:25:33.928", "bitis": "23:25:49.026", "ornek": 799, "ortalama_ms": 10.943, "tepe_ms": 19.978},
+    {"baslangic": "23:25:49.026", "bitis": "23:26:04.037", "ornek": 1077, "ortalama_ms": 11.294, "tepe_ms": 20.41},
+    {"baslangic": "23:26:04.037", "bitis": "23:26:19.042", "ornek": 999, "ortalama_ms": 11.684, "tepe_ms": 20.743},
+    {"baslangic": "23:26:19.042", "bitis": "23:26:34.050", "ornek": 1032, "ortalama_ms": 12.262, "tepe_ms": 20.556},
+    {"baslangic": "23:26:34.050", "bitis": "23:26:49.059", "ornek": 887, "ortalama_ms": 14.01, "tepe_ms": 29.74},
+    {"baslangic": "23:26:49.059", "bitis": "23:27:04.065", "ornek": 1030, "ortalama_ms": 12.28, "tepe_ms": 20.701},
+    {"baslangic": "23:27:04.065", "bitis": "23:27:19.074", "ornek": 1049, "ortalama_ms": 11.87, "tepe_ms": 20.577},
+    {"baslangic": "23:27:19.074", "bitis": "23:27:34.076", "ornek": 1023, "ortalama_ms": 12.117, "tepe_ms": 32.559},
+    {"baslangic": "23:27:34.076", "bitis": "23:27:49.086", "ornek": 1046, "ortalama_ms": 12.067, "tepe_ms": 20.403},
+    {"baslangic": "23:27:49.086", "bitis": "23:28:04.092", "ornek": 1051, "ortalama_ms": 11.701, "tepe_ms": 20.355},
+    {"baslangic": "23:28:04.092", "bitis": "23:28:19.100", "ornek": 1060, "ortalama_ms": 11.853, "tepe_ms": 19.865},
+    {"baslangic": "23:28:19.100", "bitis": "23:28:34.102", "ornek": 834, "ortalama_ms": 15.319, "tepe_ms": 33.861},
+    {"baslangic": "23:28:34.102", "bitis": "23:28:49.115", "ornek": 949, "ortalama_ms": 13.307, "tepe_ms": 34.16}
+   ],
+   "xefg_giris_araliklari": [
+    {"bitis": "23:25:34.067", "aralik": 1633, "p99_ust_ms": 21.75, "p999_ust_ms": 51.0, "50ms_ustu": 2},
+    {"bitis": "23:26:04.065", "aralik": 1868, "p99_ust_ms": 20.75, "p999_ust_ms": 1142.406, "50ms_ustu": 9},
+    {"bitis": "23:26:34.079", "aralik": 2106, "p99_ust_ms": 15.0, "p999_ust_ms": 22.75, "50ms_ustu": 0},
+    {"bitis": "23:27:04.079", "aralik": 1916, "p99_ust_ms": 23.75, "p999_ust_ms": 27.0, "50ms_ustu": 0},
+    {"bitis": "23:27:34.090", "aralik": 2072, "p99_ust_ms": 23.0, "p999_ust_ms": 27.0, "50ms_ustu": 0},
+    {"bitis": "23:28:04.092", "aralik": 2096, "p99_ust_ms": 15.25, "p999_ust_ms": 23.0, "50ms_ustu": 1},
+    {"bitis": "23:28:34.102", "aralik": 1894, "p99_ust_ms": 33.0, "p999_ust_ms": 37.75, "50ms_ustu": 0}
+   ]
+  },
+  {
+   "oyun": "Cronos The New Dawn",
+   "kayit": [
+    "23:29:32.093",
+    "23:33:40.910"
+   ],
+   "yol": "DX12, yükseltme öncesi",
+   "ag_boyutu": [1708, 960],
+   "gpu_ornek": 7336,
+   "gpu_ortalama_ms": 5.458,
+   "gpu_tepe_ms": 14.616,
+   "xefg": [
+    {"saat": "23:30:10.474", "carpan": 5},
+    {"saat": "23:30:48.173", "carpan": 2}
+   ],
+   "kip_olaylari": [
+    {"saat": "23:30:12.250", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:30:12.250", "olay": "Sade"},
+    {"saat": "23:31:01.382", "olay": "Ortak Hızlı"},
+    {"saat": "23:31:10.735", "olay": "Gerçek 3"},
+    {"saat": "23:31:17.657", "olay": "kare başına bir çağrı"},
+    {"saat": "23:31:26.183", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:31:26.184", "olay": "Sade"},
+    {"saat": "23:33:10.253", "olay": "Gerçek 3"},
+    {"saat": "23:33:12.809", "olay": "kare başına bir çağrı"},
+    {"saat": "23:33:13.927", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:33:13.928", "olay": "Sade"},
+    {"saat": "23:33:27.192", "olay": "Ortak Hızlı"}
+   ],
+   "nr_pencereleri": [
+    {"baslangic": "23:30:10.977", "bitis": "23:30:25.977", "ornek": 149, "ortalama_ms": 8.25, "tepe_ms": 14.522},
+    {"baslangic": "23:30:25.977", "bitis": "23:30:40.981", "ornek": 407, "ortalama_ms": 5.978, "tepe_ms": 13.983},
+    {"baslangic": "23:30:40.981", "bitis": "23:30:55.991", "ornek": 527, "ortalama_ms": 5.116, "tepe_ms": 6.023},
+    {"baslangic": "23:30:55.991", "bitis": "23:31:10.994", "ornek": 607, "ortalama_ms": 5.634, "tepe_ms": 14.616},
+    {"baslangic": "23:31:10.994", "bitis": "23:31:26.006", "ornek": 562, "ortalama_ms": 7.811, "tepe_ms": 13.395},
+    {"baslangic": "23:31:26.006", "bitis": "23:31:41.021", "ornek": 618, "ortalama_ms": 5.138, "tepe_ms": 8.89},
+    {"baslangic": "23:31:41.021", "bitis": "23:31:56.023", "ornek": 616, "ortalama_ms": 5.154, "tepe_ms": 9.115},
+    {"baslangic": "23:31:56.023", "bitis": "23:32:11.046", "ornek": 630, "ortalama_ms": 5.133, "tepe_ms": 5.45},
+    {"baslangic": "23:32:11.046", "bitis": "23:32:26.064", "ornek": 637, "ortalama_ms": 4.647, "tepe_ms": 4.874},
+    {"baslangic": "23:32:26.064", "bitis": "23:32:41.078", "ornek": 654, "ortalama_ms": 4.656, "tepe_ms": 4.853},
+    {"baslangic": "23:32:41.078", "bitis": "23:32:56.090", "ornek": 657, "ortalama_ms": 4.654, "tepe_ms": 4.878},
+    {"baslangic": "23:32:56.090", "bitis": "23:33:11.099", "ornek": 630, "ortalama_ms": 5.466, "tepe_ms": 14.362},
+    {"baslangic": "23:33:11.099", "bitis": "23:33:26.114", "ornek": 642, "ortalama_ms": 5.886, "tepe_ms": 13.318}
+   ],
+   "xefg_giris_araliklari": [
+    {"bitis": "23:30:40.331", "aralik": 603, "p99_ust_ms": 4315.319, "p999_ust_ms": 4315.319, "50ms_ustu": 27},
+    {"bitis": "23:31:10.334", "aralik": 1132, "p99_ust_ms": 40.25, "p999_ust_ms": 86.75, "50ms_ustu": 3},
+    {"bitis": "23:31:40.321", "aralik": 1172, "p99_ust_ms": 37.25, "p999_ust_ms": 43.75, "50ms_ustu": 0},
+    {"bitis": "23:32:10.337", "aralik": 1244, "p99_ust_ms": 34.5, "p999_ust_ms": 38.25, "50ms_ustu": 1},
+    {"bitis": "23:32:40.343", "aralik": 1289, "p99_ust_ms": 33.0, "p999_ust_ms": 35.5, "50ms_ustu": 0},
+    {"bitis": "23:33:10.374", "aralik": 1296, "p99_ust_ms": 32.25, "p999_ust_ms": 34.75, "50ms_ustu": 0}
+   ]
+  },
+  {
+   "oyun": "Call of Duty World at War",
+   "kayit": [
+    "23:34:29.895",
+    "23:37:30.547"
+   ],
+   "yol": "DX9 köprüsü",
+   "ag_boyutu": [2560, 1440],
+   "gpu_ornek": 10619,
+   "gpu_ortalama_ms": 13.418,
+   "gpu_tepe_ms": 134.232,
+   "xefg": [
+    {"saat": "23:34:30.774", "carpan": 2}
+   ],
+   "kip_olaylari": [
+    {"saat": "23:34:31.813", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:34:39.523", "olay": "Sade"},
+    {"saat": "23:35:03.935", "olay": "Gerçek 2"},
+    {"saat": "23:35:13.246", "olay": "Gerçek 3"},
+    {"saat": "23:35:15.922", "olay": "kare başına bir çağrı"},
+    {"saat": "23:35:16.789", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:35:16.789", "olay": "Sade"},
+    {"saat": "23:35:29.129", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:36:04.496", "olay": "Gerçek 3"},
+    {"saat": "23:36:06.474", "olay": "kare başına bir çağrı"},
+    {"saat": "23:36:07.331", "olay": "dönüşümlü yol başladı"},
+    {"saat": "23:36:13.818", "olay": "Sade"},
+    {"saat": "23:36:24.717", "olay": "dönüşümlü yol başladı"}
+   ],
+   "nr_pencereleri": [
+    {"baslangic": "23:34:30.380", "bitis": "23:34:45.380", "ornek": 633, "ortalama_ms": 12.209, "tepe_ms": 134.232},
+    {"baslangic": "23:34:45.380", "bitis": "23:35:00.386", "ornek": 885, "ortalama_ms": 13.389, "tepe_ms": 22.098},
+    {"baslangic": "23:35:00.386", "bitis": "23:35:15.415", "ornek": 647, "ortalama_ms": 19.803, "tepe_ms": 33.901},
+    {"baslangic": "23:35:15.415", "bitis": "23:35:30.425", "ornek": 944, "ortalama_ms": 12.72, "tepe_ms": 38.655},
+    {"baslangic": "23:35:30.425", "bitis": "23:35:45.439", "ornek": 923, "ortalama_ms": 13.007, "tepe_ms": 21.348},
+    {"baslangic": "23:35:45.439", "bitis": "23:36:00.449", "ornek": 950, "ortalama_ms": 12.723, "tepe_ms": 13.035},
+    {"baslangic": "23:36:00.449", "bitis": "23:36:15.454", "ornek": 839, "ortalama_ms": 14.747, "tepe_ms": 38.813},
+    {"baslangic": "23:36:15.454", "bitis": "23:36:30.466", "ornek": 964, "ortalama_ms": 12.276, "tepe_ms": 29.964},
+    {"baslangic": "23:36:30.466", "bitis": "23:36:45.470", "ornek": 994, "ortalama_ms": 12.956, "tepe_ms": 13.522},
+    {"baslangic": "23:36:45.470", "bitis": "23:37:00.482", "ornek": 997, "ortalama_ms": 13.012, "tepe_ms": 21.111},
+    {"baslangic": "23:37:00.482", "bitis": "23:37:15.486", "ornek": 923, "ortalama_ms": 12.961, "tepe_ms": 20.584},
+    {"baslangic": "23:37:15.486", "bitis": "23:37:30.498", "ornek": 920, "ortalama_ms": 13.014, "tepe_ms": 21.407}
+   ],
+   "xefg_giris_araliklari": [
+    {"bitis": "23:35:00.513", "aralik": 1572, "p99_ust_ms": 25.5, "p999_ust_ms": 106.0, "50ms_ustu": 6},
+    {"bitis": "23:35:30.527", "aralik": 1589, "p99_ust_ms": 35.0, "p999_ust_ms": 51.0, "50ms_ustu": 2},
+    {"bitis": "23:36:00.527", "aralik": 1872, "p99_ust_ms": 17.75, "p999_ust_ms": 25.0, "50ms_ustu": 0},
+    {"bitis": "23:36:30.532", "aralik": 1802, "p99_ust_ms": 34.5, "p999_ust_ms": 40.5, "50ms_ustu": 0},
+    {"bitis": "23:37:00.547", "aralik": 492, "p99_ust_ms": 17.0, "p999_ust_ms": 22054.939, "50ms_ustu": 1},
+    {"bitis": "23:37:30.547", "aralik": 1842, "p99_ust_ms": 17.0, "p999_ust_ms": 24.75, "50ms_ustu": 0}
+   ]
+  }
+ ]
+}

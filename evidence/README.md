@@ -4,9 +4,15 @@
 
 [Ortak Hızlı ve Ekstrapolasyon](2.1.17-ekstrapolasyon/README.md) · [Kurulum ve 2.2’den dönüş](2.1.17-ekstrapolasyon/kurulum.md) · [Deney yöntemi](2.1.17-ekstrapolasyon/YONTEM.md) · [Ölçümler](2.1.17-ekstrapolasyon/sonuc.json)
 
-Menü ve kurulum testleriyle yazılımsal görüntü deneyleri [ana paketin raporunda](2.1.17-ekstrapolasyon/README.md) yer alır. Aşağıdaki oyun kayıtları önceki sürümlere aittir.
+Menü ve kurulum testleriyle yazılımsal görüntü deneyleri [ana paketin raporunda](2.1.17-ekstrapolasyon/README.md) yer alır. Bu paketin kendisiyle alınmış oyun kaydı yok. Aşağıdaki kayıtlar Sade testine ve önceki sürümlere aittir.
 
 [Çalışma arşivi](arsiv/README.md) · [Kaynak ve yayın kayıtları](../DAL-ENVANTERI.md)
+
+## 2.1.17 · Sade (test) · Yayımlanmadı
+
+[Durum ve paketler](2.1.17-sade/README.md) · [Sınavlar ve elenen yöntemler](2.1.17-sade/ARASTIRMA.md) · [Eski oyunlarda XeFG](2.1.17-sade/ESKI-OYUNLAR.md) · [Oyun kayıtları](2.1.17-sade/oyun-analizi/README.md)
+
+Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Güncel test paketi oyun denemesi bekliyor.
 
 <details>
 <summary>Önceki 2.1 testleri</summary>
@@ -44,9 +50,9 @@ Menü ve kurulum testleriyle yazılımsal görüntü deneyleri [ana paketin rapo
 
 ## Oyun analizleri
 
-**17 rapor · Kasım ve Aralık 2026**
+**18 rapor · Kasım ve Aralık 2026**
 
-Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni oyun kayıtları [2.1.16 raporunda](2.1.16/oyun-analizi/README.md).
+Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni kayıtlar [Sade’nin ilk test paketinden](2.1.17-sade/oyun-analizi/README.md), en yeni yayımlanmış sürüm kaydı [2.1.16’dan](2.1.16/oyun-analizi/README.md).
 
 **Grafikleri açmak için** HTML dosyasını indirip tarayıcıda açın. Yazılı raporları doğrudan GitHub’da okuyabilirsiniz.
 
@@ -54,6 +60,7 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 | Sürüm ve rapor | Oyunlar | Ne ölçüldü? |
 |---|---|---|
+| [2.1.17 Sade (test) · İlk paket](2.1.17-sade/oyun-analizi/README.md) · [Ölçümler](2.1.17-sade/oyun-analizi/olcumler.json) | Call of Duty 2, Cronos, World at War | RX 9070 XT’de NR süreleri, Cronos’ta Sade ve Ekstrapolasyon, hızlı dönüşte kaskın arkasındaki iz |
 | [2.1.16](2.1.16/oyun-analizi/README.md) · [Ölçümler](2.1.16/oyun-analizi/olcumler.json) | Call of Duty 2, Black Flag Resynced, Cronos, World at War | RX 9070 XT’de NR süreleri ve XeFG, 74 biçim geçişi, 63.600 DX9 aktarımı, 25 SDR kare karşılaştırması |
 | [2.1.15](2.1.15/oyun-analizi/README.md) | World at War, Cronos, Call of Duty 2, Space Marine | NR GPU süresi ve kaynak kare hızı, siyah seviyesi, orta tonlar ve renk farkı, Cronos'ta biçim değişimi takılmaları, 2.1.15 GPU sayaçları |
 | [2.1.10](arsiv/2.1/2.1.10/oyun-analizi/README.md) · [HTML](arsiv/2.1/2.1.10/oyun-analizi/Lemmylevni-2.1.10-Oyun-Analizi.html) | Cronos, Black Flag Resynced, World at War | 87.922 NR karesi, 4× zamanlama aralıkları, Streamline kayıt yükü ve SDR koruması |

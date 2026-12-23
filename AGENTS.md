@@ -43,12 +43,14 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Güncel temel · 22 Aralık 2026
+## 4b. Güncel temel · 23 Aralık 2026
 
 - [2.1.17 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon) için sabit dal `kaynak/2.1.17-ekstrapolasyon`, etiket `lemmylevni-2.1.17-ekstrapolasyon`. İkisi de [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57) kaydını gösterir.
 - Geliştirme dalı `work/lemmylevni-2.1.17-ekstrapolasyon`. Üründe Gerçek geçişler, Ortak Hızlı 2 Geçiş ve Ekstrapolasyon bulunur.
 - [Testler](evidence/2.1.17-ekstrapolasyon/README.md) · [Kurulum](evidence/2.1.17-ekstrapolasyon/kurulum.md) · [Dal envanteri](DAL-ENVANTERI.md) · [Geçmiş çalışmalar](evidence/arsiv/README.md)
 - [Derleme akışı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/470134b9f015f512f67a7b077c7961140f268a57/.github/workflows/lemmylevni-2.yml) karşılaştırma için ilk 2.1.17 ve 2.1.16 kurulumlarını kullanır. `ana` üzerindeki yayın akışı ilk 2.1.17 ZIP’ini temel alır.
+- **Süren çalışma:** `work/lemmylevni-2.1.17-sade-test`. Sade (test) ve eski oyunlar için kenar onarımı. Yayımlanmadı. [Durum](evidence/2.1.17-sade/README.md). Ölçümleri `arastirma/claude-ogrenilmis-gecis` dalında. İki dala da Claude yazar.
+- **Yeni bir hızlı geçiş denemeden önce** [elenen yöntemlere](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) bak.
 - 2.2 serisi yayından kaldırıldı. [İlk 2.2 deneyi](evidence/arsiv/2.2/01-ilk-surum/README.md) ile diğer 2.2 kayıtları arşivdedir.
 
 ### 17 Aralık 2026’daki işleyiş ve geçmiş denetimler

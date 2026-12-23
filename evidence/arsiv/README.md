@@ -1,6 +1,16 @@
 # Lemmylevni · Çalışma arşivi
 
-[Güncel 2.1.17](../2.1.17-ekstrapolasyon/README.md) · [Kurulum ve geri dönüş](../2.1.17-ekstrapolasyon/kurulum.md) · [Oyun analizleri](../README.md#oyun-analizleri) · [Dal envanteri](../../DAL-ENVANTERI.md)
+[Güncel 2.1.17](../2.1.17-ekstrapolasyon/README.md) · [Süren çalışma: Sade](../2.1.17-sade/README.md) · [Kurulum ve geri dönüş](../2.1.17-ekstrapolasyon/kurulum.md) · [Oyun analizleri](../README.md#oyun-analizleri) · [Dal envanteri](../../DAL-ENVANTERI.md)
+
+## 2.1.17 sonrası araştırmalar
+
+| Konu | Sonuç | Kayıt |
+|---|---|---|
+| Tek çağrıyla ikinci geçişi tahmin eden modeller, Komşu ve Komşu 2 (ChatGPT) | Elendi | [Nedenleri](../2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) |
+| Yeni yüzey modu, Bölgesel, Sade 2, öğrenen birleştirici (Claude) | Elendi | [Nedenleri](../2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) |
+| StayMask, eski oyunlarda XeFG (ChatGPT ve Claude) | Elendi, yerine kenar onarımı | [Rapor](../2.1.17-sade/ESKI-OYUNLAR.md) |
+
+Kodları ve ham sonuçları [arşiv dalında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arsiv/tum-dallar-20261130/DALLAR.md).
 
 ## 2.1 serisi
 
