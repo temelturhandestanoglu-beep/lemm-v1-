@@ -1,7 +1,7 @@
 """sinav4_olc.py ONEK [YENI ILK] : dorduncu sinavin sinirlari. skor.py'nin puanlarini (ONEK-puan.json) ve cikti karelerini okur. Sinirlar ON-KAYIT-4.md'de."""
 import sys,json,os,numpy as np,olcgen as o
 from multiprocessing import get_context
-on=sys.argv[1]; Y,S0=(sys.argv[2:4] if len(sys.argv)>3 else ('p15','s0')); D=json.load(open(f'/dev/shm/{on}-puan.json')); sah=sorted({int(k.split('|')[2]) for k in D if k.startswith(Y+'|')})
+on=sys.argv[1]; Y,S0=(sys.argv[2:4] if len(sys.argv)>3 else ('p20','s0')); D=json.load(open(f'/dev/shm/{on}-puan.json')); sah=sorted({int(k.split('|')[2]) for k in D if k.startswith(Y+'|')})
 ad={s:D[f'G2|2|{s}'][0] for s in sah}; r=lambda a,g,s,q:D[f'{a}|{g}|{s}'][1].get(q,np.nan); m=lambda a,g,q:float(np.nanmean([r(a,g,s,q) for s in sah])); kaldi=[]
 def ek(s):
     """3,00'un etkisi (|3,00-2,00| parlaklik) ve kontrast (parlakligin standart sapmasi), butun resim"""

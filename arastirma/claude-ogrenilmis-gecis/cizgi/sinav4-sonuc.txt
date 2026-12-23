@@ -1,0 +1,40 @@
+== uc zorunlu olcu
+KALDI 3,00 ortalama kenar izi <= Gercek 2  1.860 / 1.808  (ilk Sade 2.830)
+gecti 3,00 kask-koyu ton farki <= ilk Sade  1.198 / 1.584
+KALDI 3,00 kask-tugla ton farki <= ilk Sade  1.588 / 1.242
+KALDI 3,00 kask-yavas ton farki <= ilk Sade  nan / nan
+gecti 3,00 acik-duvar2 izi <= 1,000  0.890  (ilk Sade 2.563, Gercek 2 0.920)
+== goruntu korunuyor mu
+gecti 3,00 etkisi >= ilk Sade  1.139 / 0.981
+gecti 2,00 ortalama kenar izi <= Gercek 2  1.768 / 1.808  (ilk Sade 2.373)
+gecti 2,00 Gercek 2 uzakligi <= 1,01 x ilk Sade  2.411 / 2.422
+gecti 2,00 baski ort <= ilk Sade  0.097 / 0.129
+gecti 2,00 ayrinti ort >= 0,985 x ilk Sade  1.000 / 0.995
+gecti 2,00 ayrinti sahne sahne >= 0,95  yok
+gecti 2,00 oynama ort <= ilk Sade  0.532 / 0.542
+gecti 2,00 oynama sahne sahne  yok
+gecti 2,00 tek/cift ort <= ilk Sade  0.284 / 0.295
+gecti 2,00 tek/cift sahne sahne  yok
+gecti 2,00 renk ve isik sahne sahne < 0,5  yok
+gecti 2,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9978 .. 1.0001
+gecti 3,00 baski ort <= ilk Sade  0.101 / 0.115
+gecti 3,00 ayrinti ort >= 0,985 x ilk Sade  1.010 / 1.004
+gecti 3,00 ayrinti sahne sahne >= 0,95  yok
+gecti 3,00 oynama ort <= ilk Sade  0.578 / 0.589
+gecti 3,00 oynama sahne sahne  yok
+gecti 3,00 tek/cift ort <= ilk Sade  0.295 / 0.302
+gecti 3,00 tek/cift sahne sahne  yok
+gecti 3,00 renk ve isik sahne sahne < 0,5  yok
+KALDI 3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9947 .. 1.0103
+== kenar izi 3,00, sahne sahne: ilk / yeni / Gercek 2 (2,00)
+   kask-koyu     1.783 / 0.731 / 0.818    ton 1.584 / 1.198
+   kask-tugla    3.709 / 2.851 / 3.074    ton 1.242 / 1.588
+   kask-yavas    nan / nan / nan    ton nan / nan
+   acik-duvar2   2.563 / 0.890 / 0.920    ton 1.363 / 0.755
+   kamyon        0.987 / 0.476 / 0.478    ton 2.145 / 1.767
+   capraz        2.871 / 1.895 / 1.820    ton 2.642 / 3.045
+   sutun         6.909 / 5.986 / 5.172    ton 3.554 / 2.999
+   sis           1.291 / 0.409 / 0.603    ton 1.140 / 0.710
+   patlama       nan / nan / nan    ton 8.542 / 8.468
+   asagi         2.526 / 1.643 / 1.581    ton 2.603 / 2.113
+KALAN SINIR: ['3,00 ortalama kenar izi <= Gercek 2', '3,00 kask-tugla ton farki <= ilk Sade', '3,00 kask-yavas ton farki <= ilk Sade', '3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade']

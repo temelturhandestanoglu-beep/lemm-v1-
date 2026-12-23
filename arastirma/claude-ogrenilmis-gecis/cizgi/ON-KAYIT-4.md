@@ -35,7 +35,7 @@ Sonuçlar görülmeden yazıldı. Sınavın ağ kayıtları bitti ya da sürüyo
 
 Bir sınır bile aşılırsa sınavdan kalmış sayılır ve öyle yazılır.
 
-## Değişiklik (04:22, hâlâ puanlamadan önce)
+## Değişiklik (04:19, hâlâ puanlamadan önce)
 
 Kural bir kez daha değişti; dördüncü sınavın tek bir çıktısı açılmadı, puanlanmadı. Sınırlar aynı.
 
