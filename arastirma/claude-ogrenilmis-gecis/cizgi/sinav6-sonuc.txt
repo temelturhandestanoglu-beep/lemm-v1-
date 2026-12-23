@@ -1,0 +1,62 @@
+== uc zorunlu olcu
+gecti 3,00 ortalama kenar izi <= Gercek 2  2.032 / 2.288  (ilk Sade 3.122)
+KALDI 3,00 kask-gri ton farki <= ilk Sade  0.619 / 0.536
+gecti 3,00 kask-lamba ton farki <= ilk Sade  1.942 / 2.341
+gecti 3,00 acik-duvar3 izi <= 1,000  0.857  (ilk Sade 2.482, Gercek 2 1.577)
+== goruntu korunuyor mu
+gecti 3,00 etkisi >= ilk Sade  1.493 / 1.419
+gecti 2,00 ortalama kenar izi <= Gercek 2  1.919 / 2.288  (ilk Sade 2.789)
+gecti 2,00 Gercek 2 uzakligi <= 1,01 x ilk Sade  2.869 / 2.900
+gecti 2,00 baski ort <= ilk Sade  0.105 / 0.137
+gecti 2,00 ayrinti ort >= 0,985 x ilk Sade  1.012 / 1.013
+gecti 2,00 ayrinti sahne sahne >= 0,95  yok
+gecti 2,00 oynama ort <= ilk Sade  0.906 / 0.908
+gecti 2,00 oynama sahne sahne  yok
+gecti 2,00 tek/cift ort <= ilk Sade  0.510 / 0.514
+gecti 2,00 tek/cift sahne sahne  yok
+gecti 2,00 renk ve isik sahne sahne < 0,5  yok
+gecti 2,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9980 .. 1.0010
+gecti 3,00 baski ort <= ilk Sade  0.113 / 0.126
+gecti 3,00 ayrinti ort >= 0,985 x ilk Sade  1.003 / 1.006
+gecti 3,00 ayrinti sahne sahne >= 0,95  yok
+gecti 3,00 oynama ort <= ilk Sade  0.973 / 0.996
+gecti 3,00 oynama sahne sahne  yok
+gecti 3,00 tek/cift ort <= ilk Sade  0.543 / 0.564
+gecti 3,00 tek/cift sahne sahne  yok
+gecti 3,00 renk ve isik sahne sahne < 0,5  yok
+gecti 3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9926 .. 1.0002
+== kenar izi 3,00, sahne sahne: ilk / yeni / Gercek 2 (2,00)
+   kask-gri      1.853 / 0.305 / 0.654    ton 0.536 / 0.619
+   kask-lamba    2.891 / 1.474 / 1.106    ton 2.341 / 1.942
+   acik-duvar3   2.482 / 0.857 / 1.577    ton 1.144 / 1.230
+   uc-direk      5.163 / 4.370 / 3.829    ton 9.518 / 8.666
+   kapi-ac       3.227 / 2.458 / 3.833    ton 7.647 / 7.272
+   silah-hizli   3.173 / 1.501 / 1.999    ton 1.993 / 1.808
+   zipla         4.613 / 3.093 / 2.932    ton 1.858 / 2.601
+   kovalama      5.752 / 5.594 / 6.051    ton 6.189 / 6.280
+   cakma         0.926 / 0.356 / 0.439    ton 2.592 / 1.973
+   uzak          1.143 / 0.314 / 0.465    ton 0.999 / 0.633
+KALAN SINIR: ['3,00 kask-gri ton farki <= ilk Sade']
+gecti 2,00 1 kare onceki sinir <= onceki paket ve <= Gercek 2  1.919 / 2.083 / 2.288  (ilk Sade 2.789, Ekstrapolasyon 1.735)
+gecti 2,00 2 kare onceki sinir <= onceki paket ve <= Gercek 2  1.596 / 1.668 / 1.873  (ilk Sade 1.717, Ekstrapolasyon 1.457)
+gecti 2,00 3 kare onceki sinir <= onceki paket ve <= Gercek 2  1.752 / 1.827 / 1.906  (ilk Sade 1.855, Ekstrapolasyon 1.511)
+gecti 2,00 acik-duvar3 uc sinir ort <= Ekstrapolasyon  0.519 / 0.663  (onceki paket 0.798, Gercek 2 0.899)
+gecti 3,00 1 kare onceki sinir <= onceki paket ve <= Gercek 2  2.032 / 2.178 / 2.288  (ilk Sade 3.122, Ekstrapolasyon 2.139)
+gecti 3,00 2 kare onceki sinir <= onceki paket ve <= Gercek 2  1.674 / 1.781 / 1.873  (ilk Sade 1.953, Ekstrapolasyon 1.794)
+gecti 3,00 3 kare onceki sinir <= onceki paket ve <= Gercek 2  1.841 / 1.932 / 1.906  (ilk Sade 2.104, Ekstrapolasyon 1.866)
+gecti 3,00 acik-duvar3 uc sinir ort <= Ekstrapolasyon  0.551 / 0.812  (onceki paket 0.839, Gercek 2 0.899)
+gecti 2,00 ince hata (tarak) <= onceki paket  1.385 / 1.503  (ilk Sade 1.452)
+gecti 3,00 ortalama kenar izi <= Ekstrapolasyon 3,00  2.032 / 2.139
+bilgi  2,00 ortalama kenar izi: Sade 1.919, onceki paket 2.083, Gercek 2 2.288, Ekstrapolasyon 1.735
+== kenar izi sahne sahne: 2,00 ilk/onceki/SIMDI | Gercek 2 | E2  ||  3,00 ilk/onceki/SIMDI | E3
+   kask-gri      1.245/0.536/0.308 | 0.654 | 0.494  ||  1.853/0.558/0.305 | 0.596
+   kask-lamba    2.066/1.300/1.279 | 1.106 | 0.893  ||  2.891/1.645/1.474 | 1.112
+   acik-duvar3   2.474/1.407/0.839 | 1.577 | 1.204  ||  2.482/1.434/0.857 | 1.481
+   uc-direk      5.091/4.307/4.143 | 3.829 | 3.135  ||  5.163/4.417/4.370 | 3.847
+   kapi-ac       3.080/2.208/2.265 | 3.833 | 2.518  ||  3.227/2.471/2.458 | 2.986
+   silah-hizli   2.625/1.635/1.468 | 1.999 | 0.944  ||  3.173/1.735/1.501 | 1.123
+   zipla         4.146/3.232/2.949 | 2.932 | 2.283  ||  4.613/3.190/3.093 | 2.860
+   kovalama      5.395/5.307/5.291 | 6.051 | 5.086  ||  5.752/5.417/5.594 | 6.405
+   cakma         0.805/0.445/0.365 | 0.439 | 0.391  ||  0.926/0.451/0.356 | 0.490
+   uzak          0.962/0.452/0.282 | 0.465 | 0.406  ||  1.143/0.466/0.314 | 0.489
+KALAN SINIR: yok

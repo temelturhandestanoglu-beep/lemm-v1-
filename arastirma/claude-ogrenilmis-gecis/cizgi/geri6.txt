@@ -1,0 +1,287 @@
+######## d
+--- 2,00        hat     ton     rms      hf      dE     oyn      tc       L       a       b
+w8x          2.729   4.170   2.600   1.004   0.837   0.813   0.512   0.029   0.036  -0.038
+s0           3.279   3.657   2.564   1.004   0.841   0.861   0.561   0.020   0.038  -0.039
+G2           3.018   0.000   0.000   1.000   0.000   0.000   0.000   0.000   0.000   0.000
+--- 3,00        hat     ton     rms      hf      dE     oyn      tc       L       a       b
+w8x          2.916   4.127   3.384   1.014   1.278   0.894   0.571   0.136  -0.120  -0.044
+s0           3.688   3.658   3.354   1.015   1.292   0.976   0.652   0.122  -0.127  -0.037
+G2           3.018   0.000   0.000   1.000   0.000   0.000   0.000   0.000   0.000   0.000
+== hat 3,00: w8x s0 | G2
+   kask-donus       1.235   1.522 |   1.612
+   duz-duvar        0.785   2.970 |   0.613
+   kapi             2.020   2.310 |   2.250
+   iki-nesne        5.151   5.349 |   5.439
+   yavas              nan     nan |     nan
+   yaklasma-silah     nan     nan |     nan
+   kar              4.645   5.299 |   4.617
+   arayuz             nan     nan |     nan
+   titrek-isik        nan     nan |     nan
+   dusus            3.658   4.676 |   3.575
+== ton 3,00: w8x s0 | G2
+   kask-donus       2.025   1.365 |   0.000
+   duz-duvar       11.339   8.556 |   0.000
+   kapi             3.953   3.966 |   0.000
+   iki-nesne        2.580   2.633 |   0.000
+   yavas              nan     nan |     nan
+   yaklasma-silah     nan     nan |     nan
+   kar              3.411   3.613 |   0.000
+   arayuz             nan     nan |     nan
+   titrek-isik      3.612   3.467 |   0.000
+   dusus            1.971   2.003 |   0.000
+== uc zorunlu olcu
+gecti 3,00 ortalama kenar izi <= Gercek 2  2.916 / 3.018  (ilk Sade 3.688)
+KALDI 3,00 kask-donus ton farki <= ilk Sade  2.025 / 1.365
+== goruntu korunuyor mu
+gecti 3,00 etkisi >= ilk Sade  1.423 / 1.406
+gecti 2,00 ortalama kenar izi <= Gercek 2  2.729 / 3.018  (ilk Sade 3.279)
+KALDI 2,00 Gercek 2 uzakligi <= 1,01 x ilk Sade  2.600 / 2.564
+gecti 2,00 baski ort <= ilk Sade  0.125 / 0.138
+gecti 2,00 ayrinti ort >= 0,985 x ilk Sade  1.004 / 1.004
+gecti 2,00 ayrinti sahne sahne >= 0,95  yok
+gecti 2,00 oynama ort <= ilk Sade  0.813 / 0.861
+gecti 2,00 oynama sahne sahne  yok
+gecti 2,00 tek/cift ort <= ilk Sade  0.512 / 0.561
+gecti 2,00 tek/cift sahne sahne  yok
+gecti 2,00 renk ve isik sahne sahne < 0,5  yok
+gecti 2,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9964 .. 1.0017
+gecti 3,00 baski ort <= ilk Sade  0.132 / 0.141
+gecti 3,00 ayrinti ort >= 0,985 x ilk Sade  1.014 / 1.015
+gecti 3,00 ayrinti sahne sahne >= 0,95  yok
+gecti 3,00 oynama ort <= ilk Sade  0.894 / 0.976
+gecti 3,00 oynama sahne sahne  yok
+gecti 3,00 tek/cift ort <= ilk Sade  0.571 / 0.652
+gecti 3,00 tek/cift sahne sahne  yok
+gecti 3,00 renk ve isik sahne sahne < 0,5  yok
+gecti 3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9914 .. 1.0005
+== kenar izi 3,00, sahne sahne: ilk / yeni / Gercek 2 (2,00)
+   kask-donus    1.522 / 1.235 / 1.612    ton 1.365 / 2.025
+   duz-duvar     2.970 / 0.785 / 0.613    ton 8.556 / 11.339
+   kapi          2.310 / 2.020 / 2.250    ton 3.966 / 3.953
+   iki-nesne     5.349 / 5.151 / 5.439    ton 2.633 / 2.580
+   yavas         nan / nan / nan    ton nan / nan
+   yaklasma-silah nan / nan / nan    ton nan / nan
+   kar           5.299 / 4.645 / 4.617    ton 3.613 / 3.411
+   arayuz        nan / nan / nan    ton nan / nan
+   titrek-isik   nan / nan / nan    ton 3.467 / 3.612
+   dusus         4.676 / 3.658 / 3.575    ton 2.003 / 1.971
+KALAN SINIR: ['3,00 kask-donus ton farki <= ilk Sade', '2,00 Gercek 2 uzakligi <= 1,01 x ilk Sade']
+######## h
+--- 2,00        hat     ton     rms      hf      dE     oyn      tc       L       a       b
+w8xd         1.141   2.395   2.341   0.992   0.721   0.730   0.412  -0.006  -0.037  -0.031
+s0d          2.120   2.754   2.406   0.991   0.734   0.726   0.413  -0.013  -0.035  -0.028
+G2           1.456   0.000   0.000   1.000   0.000   0.000   0.000   0.000   0.000   0.000
+--- 3,00        hat     ton     rms      hf      dE     oyn      tc       L       a       b
+w8xd         1.212   2.285   2.986   0.982   1.092   0.772   0.431  -0.020  -0.071  -0.078
+s0d          2.299   2.783   3.077   0.983   1.120   0.780   0.437  -0.031  -0.066  -0.075
+G2           1.456   0.000   0.000   1.000   0.000   0.000   0.000   0.000   0.000   0.000
+== hat 3,00: w8xd s0d | G2
+   kask-siva        0.408   1.365 |   1.021
+   kask-panel       0.622   1.640 |   0.684
+   duvar-iki        0.545   4.674 |   1.031
+   silah-dar        1.721   2.033 |   1.589
+   kosu-karanlik    2.587   3.008 |   2.462
+   direk            3.066   4.558 |   3.589
+   egilme           0.988   1.490 |   0.954
+   arac             0.319   0.626 |   0.939
+   namlu              nan     nan |     nan
+   gece-yuruyus     0.655   1.294 |   0.835
+== ton 3,00: w8xd s0d | G2
+   kask-siva        0.679   0.529 |   0.000
+   kask-panel       1.728   1.405 |   0.000
+   duvar-iki        1.172   3.755 |   0.000
+   silah-dar        3.284   3.679 |   0.000
+   kosu-karanlik    3.776   5.174 |   0.000
+   direk            6.588   6.620 |   0.000
+   egilme           1.093   1.155 |   0.000
+   arac             0.982   1.098 |   0.000
+   namlu              nan     nan |     nan
+   gece-yuruyus     1.259   1.628 |   0.000
+== uc zorunlu olcu
+gecti 3,00 ortalama kenar izi <= Gercek 2  1.212 / 1.456  (ilk Sade 2.299)
+KALDI 3,00 kask-siva ton farki <= ilk Sade  0.679 / 0.529
+KALDI 3,00 kask-panel ton farki <= ilk Sade  1.728 / 1.405
+gecti 3,00 duvar-iki izi <= 1,000  0.545  (ilk Sade 4.674, Gercek 2 1.031)
+== goruntu korunuyor mu
+KALDI 3,00 etkisi >= ilk Sade  1.160 / 1.176
+gecti 2,00 ortalama kenar izi <= Gercek 2  1.141 / 1.456  (ilk Sade 2.120)
+gecti 2,00 Gercek 2 uzakligi <= 1,01 x ilk Sade  2.341 / 2.406
+gecti 2,00 baski ort <= ilk Sade  0.066 / 0.121
+gecti 2,00 ayrinti ort >= 0,985 x ilk Sade  0.992 / 0.991
+gecti 2,00 ayrinti sahne sahne >= 0,95  yok
+KALDI 2,00 oynama ort <= ilk Sade  0.730 / 0.726
+gecti 2,00 oynama sahne sahne  yok
+gecti 2,00 tek/cift ort <= ilk Sade  0.412 / 0.413
+gecti 2,00 tek/cift sahne sahne  yok
+gecti 2,00 renk ve isik sahne sahne < 0,5  yok
+gecti 2,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9979 .. 1.0052
+gecti 3,00 baski ort <= ilk Sade  0.069 / 0.120
+gecti 3,00 ayrinti ort >= 0,985 x ilk Sade  0.982 / 0.983
+gecti 3,00 ayrinti sahne sahne >= 0,95  yok
+gecti 3,00 oynama ort <= ilk Sade  0.772 / 0.780
+gecti 3,00 oynama sahne sahne  yok
+gecti 3,00 tek/cift ort <= ilk Sade  0.431 / 0.437
+gecti 3,00 tek/cift sahne sahne  yok
+gecti 3,00 renk ve isik sahne sahne < 0,5  yok
+gecti 3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9966 .. 1.0085
+== kenar izi 3,00, sahne sahne: ilk / yeni / Gercek 2 (2,00)
+   kask-siva     1.365 / 0.408 / 1.021    ton 0.529 / 0.679
+   kask-panel    1.640 / 0.622 / 0.684    ton 1.405 / 1.728
+   duvar-iki     4.674 / 0.545 / 1.031    ton 3.755 / 1.172
+   silah-dar     2.033 / 1.721 / 1.589    ton 3.679 / 3.284
+   kosu-karanlik 3.008 / 2.587 / 2.462    ton 5.174 / 3.776
+   direk         4.558 / 3.066 / 3.589    ton 6.620 / 6.588
+   egilme        1.490 / 0.988 / 0.954    ton 1.155 / 1.093
+   arac          0.626 / 0.319 / 0.939    ton 1.098 / 0.982
+   namlu         nan / nan / nan    ton nan / nan
+   gece-yuruyus  1.294 / 0.655 / 0.835    ton 1.628 / 1.259
+KALAN SINIR: ['3,00 kask-siva ton farki <= ilk Sade', '3,00 kask-panel ton farki <= ilk Sade', '3,00 etkisi >= ilk Sade', '2,00 oynama ort <= ilk Sade']
+######## f
+--- 2,00        hat     ton     rms      hf      dE     oyn      tc       L       a       b
+w8x          1.590   2.524   2.409   0.998   0.924   0.535   0.284  -0.034  -0.013   0.063
+s0           2.373   2.589   2.422   0.995   0.928   0.542   0.295  -0.041  -0.012   0.062
+G2           1.808   0.000   0.000   1.000   0.000   0.000   0.000   0.000   0.000   0.000
+--- 3,00        hat     ton     rms      hf      dE     oyn      tc       L       a       b
+w8x          1.703   2.510   2.955   1.007   1.202   0.583   0.298   0.053  -0.111  -0.014
+s0           2.830   2.757   2.958   1.004   1.217   0.589   0.302   0.048  -0.102   0.023
+G2           1.808   0.000   0.000   1.000   0.000   0.000   0.000   0.000   0.000   0.000
+== hat 3,00: w8x s0 | G2
+   kask-koyu        0.305   1.783 |   0.818
+   kask-tugla       3.026   3.709 |   3.074
+   kask-yavas         nan     nan |     nan
+   acik-duvar2      0.573   2.563 |   0.920
+   kamyon           0.322   0.987 |   0.478
+   capraz           1.850   2.871 |   1.820
+   sutun            5.733   6.909 |   5.172
+   sis              0.273   1.291 |   0.603
+   patlama            nan     nan |     nan
+   asagi            1.541   2.526 |   1.581
+== ton 3,00: w8x s0 | G2
+   kask-koyu        0.709   1.584 |   0.000
+   kask-tugla       1.271   1.242 |   0.000
+   kask-yavas         nan     nan |     nan
+   acik-duvar2      0.965   1.363 |   0.000
+   kamyon           2.161   2.145 |   0.000
+   capraz           2.632   2.642 |   0.000
+   sutun            3.520   3.554 |   0.000
+   sis              0.687   1.140 |   0.000
+   patlama          8.189   8.542 |   0.000
+   asagi            2.453   2.603 |   0.000
+== uc zorunlu olcu
+gecti 3,00 ortalama kenar izi <= Gercek 2  1.703 / 1.808  (ilk Sade 2.830)
+gecti 3,00 kask-koyu ton farki <= ilk Sade  0.709 / 1.584
+KALDI 3,00 kask-tugla ton farki <= ilk Sade  1.271 / 1.242
+KALDI 3,00 kask-yavas ton farki <= ilk Sade  nan / nan
+gecti 3,00 acik-duvar2 izi <= 1,000  0.573  (ilk Sade 2.563, Gercek 2 0.920)
+== goruntu korunuyor mu
+gecti 3,00 etkisi >= ilk Sade  1.111 / 0.981
+gecti 2,00 ortalama kenar izi <= Gercek 2  1.590 / 1.808  (ilk Sade 2.373)
+gecti 2,00 Gercek 2 uzakligi <= 1,01 x ilk Sade  2.409 / 2.422
+gecti 2,00 baski ort <= ilk Sade  0.087 / 0.129
+gecti 2,00 ayrinti ort >= 0,985 x ilk Sade  0.998 / 0.995
+gecti 2,00 ayrinti sahne sahne >= 0,95  yok
+gecti 2,00 oynama ort <= ilk Sade  0.535 / 0.542
+gecti 2,00 oynama sahne sahne  yok
+gecti 2,00 tek/cift ort <= ilk Sade  0.284 / 0.295
+gecti 2,00 tek/cift sahne sahne  yok
+gecti 2,00 renk ve isik sahne sahne < 0,5  yok
+gecti 2,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9947 .. 1.0057
+gecti 3,00 baski ort <= ilk Sade  0.089 / 0.115
+gecti 3,00 ayrinti ort >= 0,985 x ilk Sade  1.007 / 1.004
+gecti 3,00 ayrinti sahne sahne >= 0,95  yok
+gecti 3,00 oynama ort <= ilk Sade  0.583 / 0.589
+gecti 3,00 oynama sahne sahne  yok
+gecti 3,00 tek/cift ort <= ilk Sade  0.298 / 0.302
+gecti 3,00 tek/cift sahne sahne  yok
+gecti 3,00 renk ve isik sahne sahne < 0,5  yok
+KALDI 3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9929 .. 1.0140
+== kenar izi 3,00, sahne sahne: ilk / yeni / Gercek 2 (2,00)
+   kask-koyu     1.783 / 0.305 / 0.818    ton 1.584 / 0.709
+   kask-tugla    3.709 / 3.026 / 3.074    ton 1.242 / 1.271
+   kask-yavas    nan / nan / nan    ton nan / nan
+   acik-duvar2   2.563 / 0.573 / 0.920    ton 1.363 / 0.965
+   kamyon        0.987 / 0.322 / 0.478    ton 2.145 / 2.161
+   capraz        2.871 / 1.850 / 1.820    ton 2.642 / 2.632
+   sutun         6.909 / 5.733 / 5.172    ton 3.554 / 3.520
+   sis           1.291 / 0.273 / 0.603    ton 1.140 / 0.687
+   patlama       nan / nan / nan    ton 8.542 / 8.189
+   asagi         2.526 / 1.541 / 1.581    ton 2.603 / 2.453
+KALAN SINIR: ['3,00 kask-tugla ton farki <= ilk Sade', '3,00 kask-yavas ton farki <= ilk Sade', '3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade']
+KABA (ton)             yas0   yas1   yas2 yas3-5   eski   yas0 sahne: kask-koyu kask-tugla acik-duvar2 capraz sutun asagi
+G2:2                   3.35   3.42   3.88   4.11   2.96     0.89   1.56   1.87   3.81   6.16   5.80
+E:2                    3.76   3.41   3.59   3.71   2.73     1.31   2.75   3.15   4.09   7.42   3.83
+w8x:2                  3.25   3.45   3.73   4.21   3.11     1.33   1.83   1.04   4.62   5.03   5.63
+INCE (cizgi, benek)    yas0   yas1   yas2 yas3-5   eski   yas0 sahne: kask-koyu kask-tugla acik-duvar2 capraz sutun asagi
+G2:2                   1.27   1.34   1.28   1.15   1.13     0.70   1.47   1.15   1.36   1.36   1.59
+E:2                    1.38   1.42   1.33   1.27   1.16     0.56   1.88   1.22   1.55   1.71   1.36
+w8x:2                  1.34   1.43   1.31   1.23   1.19     0.55   1.85   0.75   1.64   1.83   1.41
+######## e
+--- 2,00        hat     ton     rms      hf      dE     oyn      tc       L       a       b
+w8x          2.533   2.939   2.744   0.991   0.961   0.903   0.421   0.020   0.027   0.014
+s0           3.251   3.258   2.746   0.992   0.964   0.881   0.416   0.020   0.034   0.014
+G2           2.836   0.000   0.000   1.000   0.000   0.000   0.000   0.000   0.000   0.000
+--- 3,00        hat     ton     rms      hf      dE     oyn      tc       L       a       b
+w8x          2.676   2.967   3.551   1.000   1.447   0.931   0.418   0.137  -0.091  -0.053
+s0           3.728   3.468   3.593   1.002   1.470   0.958   0.444   0.149  -0.077  -0.068
+G2           2.836   0.000   0.000   1.000   0.000   0.000   0.000   0.000   0.000   0.000
+== hat 3,00: w8x s0 | G2
+   kask-karsi       0.350   1.292 |   0.533
+   kosan            2.565   5.052 |   3.149
+   sokak-silah      1.400   2.406 |   0.934
+   kapak            2.379   2.641 |   2.115
+   kalabalik        4.608   5.086 |   4.453
+   cit-donus        6.733   7.311 |   7.376
+   acik-duvar       0.509   1.879 |   0.894
+   tavan              nan     nan |     nan
+   simsek           1.674   2.389 |   1.996
+   dur-kalk         3.862   5.501 |   4.075
+== ton 3,00: w8x s0 | G2
+   kask-karsi       1.081   1.351 |   0.000
+   kosan            4.963   8.148 |   0.000
+   sokak-silah      2.896   2.719 |   0.000
+   kapak            3.003   2.724 |   0.000
+   kalabalik        2.582   3.098 |   0.000
+   cit-donus        5.137   5.482 |   0.000
+   acik-duvar       0.877   0.949 |   0.000
+   tavan              nan     nan |     nan
+   simsek           2.783   2.783 |   0.000
+   dur-kalk         3.383   3.961 |   0.000
+== uc zorunlu olcu
+gecti 3,00 ortalama kenar izi <= Gercek 2  2.676 / 2.836  (ilk Sade 3.728)
+gecti 3,00 kask-karsi ton farki <= ilk Sade  1.081 / 1.351
+gecti 3,00 acik-duvar izi <= 1,000  0.509  (ilk Sade 1.879, Gercek 2 0.894)
+== goruntu korunuyor mu
+gecti 3,00 etkisi >= ilk Sade  1.537 / 1.458
+gecti 2,00 ortalama kenar izi <= Gercek 2  2.533 / 2.836  (ilk Sade 3.251)
+gecti 2,00 Gercek 2 uzakligi <= 1,01 x ilk Sade  2.744 / 2.746
+gecti 2,00 baski ort <= ilk Sade  0.193 / 0.227
+gecti 2,00 ayrinti ort >= 0,985 x ilk Sade  0.991 / 0.992
+gecti 2,00 ayrinti sahne sahne >= 0,95  yok
+KALDI 2,00 oynama ort <= ilk Sade  0.903 / 0.881
+KALDI 2,00 oynama sahne sahne  ['cit-donus']
+KALDI 2,00 tek/cift ort <= ilk Sade  0.421 / 0.416
+KALDI 2,00 tek/cift sahne sahne  ['cit-donus']
+gecti 2,00 renk ve isik sahne sahne < 0,5  yok
+gecti 2,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9965 .. 1.0029
+gecti 3,00 baski ort <= ilk Sade  0.202 / 0.240
+gecti 3,00 ayrinti ort >= 0,985 x ilk Sade  1.000 / 1.002
+gecti 3,00 ayrinti sahne sahne >= 0,95  yok
+gecti 3,00 oynama ort <= ilk Sade  0.931 / 0.958
+gecti 3,00 oynama sahne sahne  yok
+gecti 3,00 tek/cift ort <= ilk Sade  0.418 / 0.444
+gecti 3,00 tek/cift sahne sahne  yok
+gecti 3,00 renk ve isik sahne sahne < 0,5  yok
+gecti 3,00 kontrast sahne sahne 0,99-1,01 x ilk Sade  0.9970 .. 1.0065
+== kenar izi 3,00, sahne sahne: ilk / yeni / Gercek 2 (2,00)
+   kask-karsi    1.292 / 0.350 / 0.533    ton 1.351 / 1.081
+   kosan         5.052 / 2.565 / 3.149    ton 8.148 / 4.963
+   sokak-silah   2.406 / 1.400 / 0.934    ton 2.719 / 2.896
+   kapak         2.641 / 2.379 / 2.115    ton 2.724 / 3.003
+   kalabalik     5.086 / 4.608 / 4.453    ton 3.098 / 2.582
+   cit-donus     7.311 / 6.733 / 7.376    ton 5.482 / 5.137
+   acik-duvar    1.879 / 0.509 / 0.894    ton 0.949 / 0.877
+   tavan         nan / nan / nan    ton nan / nan
+   simsek        2.389 / 1.674 / 1.996    ton 2.783 / 2.783
+   dur-kalk      5.501 / 3.862 / 4.075    ton 3.961 / 3.383
+KALAN SINIR: ['2,00 oynama ort <= ilk Sade', '2,00 oynama sahne sahne', '2,00 tek/cift ort <= ilk Sade', '2,00 tek/cift sahne sahne']
+BITTI 09:14:55

@@ -1,0 +1,331 @@
+--- /home/claude/sade/t9/il-p22.comp	2026-12-23 08:08:22.503462629 +0300
++++ /home/claude/sade/cizgi/src6/renodx-fast/il.comp	2026-12-23 07:05:33.306741738 +0300
+@@ -547,7 +547,13 @@
+ void set_aside(ivec2 ip) {
+     const vec3 zin = (pc.flags & 268435456u) != 0u ? imageLoad(Base, ip).rgb : imageLoad(Proxy, ip).rgb;
+     imageStore(Hist, ip, vec4(imageLoad(Answer, ip).rgb - zin, clamp(imageLoad(Trust, ip).r, 0.0, 1.0)));
+-    imageStore(D2, ip, vec4(ld(pc.slot, ip), pc.strength_delta > 0.0 ? lately(ip) : 0.0));
++    imageStore(D2, ip, vec4(ld(pc.slot, ip), 
++#if defined(WK) || defined(ME) || defined(WD)
++        lately(ip)
++#else
++        pc.strength_delta > 0.0 ? lately(ip) : 0.0
++#endif
++        ));
+ }
+ // The share of the pass that was not measured in this frame. All that is known of it is a frame old: its own increment,
+ // this pass's old one beside it, and the test that says where the two still belong. Taken pixel by pixel they draw what is
+@@ -565,6 +571,9 @@
+ const ivec2 kAround[9] = ivec2[9](ivec2(0), ivec2(-4, -4), ivec2(4, -4), ivec2(-4, 4), ivec2(4, 4), ivec2(9, 0), ivec2(-9, 0), ivec2(0, 9), ivec2(0, -9));
+ // For the strength over 2.00: how lately this place was uncovered, the mean of it around, how new it is to the two passes.
+ float g_here = 0.0, g_late = 0.0, g_new = 0.0;
++#ifdef ME
++float g_s = 0.0, g_st = 1.0;   // how much of this frame's own measurement, and of the stored increment, is in the other pass's share
++#endif
+ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
+     const bool keep = (pc.flags & 268435456u) != 0u;
+     const ivec2 ip = ivec2(px), last = ivec2(pc.size) - 1;
+@@ -628,10 +637,16 @@
+             tm /= tsum; tf /= tsum;
+             const float s = clamp((tmf / tsum - dot(tm, tf) + 0.6e-5) / (max(tff / tsum - dot(tf, tf), 0.0) + 1e-5), 0.0, 1.5);
+             share = mix(share, tm + s * (fresh - tf), known * (1.0 - used));
++#ifdef ME
++            g_s = known * (1.0 - used) * s;
++#endif
+         }
+     }
+     // Nothing moves and nothing has changed around here: both passes have measured this very picture.
+     const float still = slow ? (1.0 - smoothstep(0.25, 0.75, speed)) * (1.0 - smoothstep(0.75 / 255.0, 2.5 / 255.0, change)) : 0.0;
++#ifdef ME
++    g_st = mix(used, 1.0, max(still, fits)); g_s *= 1.0 - max(still, fits);
++#endif
+     return mix(share, old_share, max(still, fits));
+ }
+ // The second pass's share as the settled wall around has it. The strength over 2.00 adds half of that share once more, and
+@@ -639,6 +654,200 @@
+ // than the wall and bounded by where the figure stood. Tone from like-coloured places farther off, those that are not new
+ // themselves first (where all is new, a mean around still draws no border and keeps the strength), detail as far as this
+ // frame's picture has it. a: how much of such a wall was found.
++#ifdef WK
++#ifndef REACH
++#define REACH vec4(0.028, 0.047, 0.1, 0.2)
++#endif
++#ifndef WN
++#define WN 1.0
++#endif
++#ifndef WS
++#define WS 0.0016
++#endif
++// both passes' shares as the settled wall around has them
++float g_err = 0.0;   // variance of a place's share about the wall's line
++float both(ivec2 ip, vec3 here, out vec3 A, out vec3 B) {
++    const bool keep = (pc.flags & 268435456u) != 0u;
++    const ivec2 last = ivec2(pc.size) - 1;
++    const vec3 Y = vec3(.2126, .7152, .0722);
++    const vec4 reach = REACH * float(pc.size.x);
++    A = B = vec3(0.0); vec3 AI = vec3(0.0), BI = vec3(0.0), SS = vec3(0.0); float W2 = 0.0;
++    float I = 0.0, II = 0.0, sum = 0.0;
++    for (int k = g_late >= 1.0 ? 16 : 0; k < 32; ++k) {
++        const float a = 0.7853982 * float(k & 7) + ((k & 8) == 0 ? 0.0 : 0.3927);
++        const ivec2 c = ip + ivec2(round(reach[k >> 3] * vec2(cos(a), sin(a))));
++        if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
++        const vec4 n = imageLoad(Hist, c);
++        if (n.a < 0.5) continue;
++        const float known = n.a * (1.0 - 0.85 * imageLoad(D2, c).a);
++        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, was = ld(1u - pc.slot, c);
++        const float t = (k < 16 ? 2.0 * (1.0 - g_late) : 1.0) * exp(-dot(d, d) / WS) * known, l = dot(colour, Y);
++        const vec3 sa = pc.slot == 0u ? n.rgb : was, sb = pc.slot == 0u ? was : n.rgb;
++        A += t * sa; AI += t * l * sa; B += t * sb; BI += t * l * sb; I += t * l; II += t * l * l; sum += t; SS += t * (sa + sb) * (sa + sb); W2 += t * t;
++    }
++    if (sum < 1e-3) return 0.0;
++    A /= sum; AI /= sum; B /= sum; BI /= sum; I /= sum; II /= sum;
++    const float v = max(II - I * I, 0.0) + 4e-5, dl = dot(here, Y) - I;
++    float sure = 1.0;
++#ifdef WQ
++    {
++        const vec3 M = A + B, sl = clamp((AI + BI - M * I) / v, vec3(-2.0), vec3(2.0));
++        const vec3 res = max(SS / sum - M * M - sl * sl * max(II - I * I, 0.0), vec3(0.0));
++        g_err = dot(res, vec3(1.0 / 3.0)) * (WN + W2 / (sum * sum)) + 1.5e-6;
++    }
++#endif
++#ifdef WT
++    {
++        const vec3 M = A + B, sl = clamp((AI + BI - M * I) / v, vec3(-2.0), vec3(2.0));
++        const vec3 res = max(SS / sum - M * M - sl * sl * max(II - I * I, 0.0), vec3(0.0));   // what the line leaves of the places' own differences
++        const float e = dot(res, vec3(1.0 / 3.0)) * (WN + W2 / (sum * sum)), T = WT / 255.0;
++        sure = T * T / (T * T + e);
++    }
++#endif
++    A += clamp((AI - A * I) / v, vec3(-1.0), vec3(1.0)) * dl;
++    B += clamp((BI - B * I) / v, vec3(-1.0), vec3(1.0)) * dl;
++    return sure * smoothstep(0.02, 0.25, sum);
++}
++#endif
++#ifdef ME
++#ifndef MS
++#define MS 0.0016
++#endif
++#ifndef MH
++#define MH 0.01
++#endif
++#ifndef MQ
++#define MQ 0.0
++#endif
++#ifndef MR
++#define MR vec3(0.0063, 0.0141, 0.025)
++#endif
++#ifndef MW
++#define MW vec4(0.028, 0.047, 0.1, 0.2)
++#endif
++// How far the two passes' shares are off, as a whole, in a place just uncovered: the new places around the pixel against
++// settled ones of the same colours farther off. A mean over many pairs: no pixel's own grain or detail is in it.
++float off_by(ivec2 ip, vec3 here, out vec3 Eown, out vec3 Eoth) {
++    const bool keep = (pc.flags & 268435456u) != 0u, depth = (pc.flags & 2147483648u) != 0u;
++    const ivec2 last = ivec2(pc.size) - 1;
++    const uint other = 1u - pc.slot;
++    vec3 yc[17], yo[17], yt[17]; float yw[17], yr[17]; float W = 0.0, WW = 0.0;
++    for (int j = 0; j < 17; ++j) {
++        const float a = 0.7853982 * float((j - 1) & 7) + (j > 8 ? 0.3927 : 0.0), r = j == 0 ? 0.0 : j <= 8 ? ((j & 1) != 0 ? MR.x : MR.y) : MR.z;
++        const ivec2 c = clamp(ip + ivec2(round(r * float(pc.size.x) * vec2(cos(a), sin(a)))), ivec2(0), last);
++        const vec4 n = imageLoad(Hist, c);
++        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here;
++        const float late = min(1.5 * imageLoad(D2, c).a, 1.0);
++        yc[j] = colour; yo[j] = n.rgb; yt[j] = ld(other, c); yr[j] = n.a;
++        yw[j] = late * exp(-dot(d, d) / MH) * (j == 0 ? 1.0 : j <= 8 ? 0.8 : 0.5); W += yw[j]; WW += yw[j] * yw[j];
++    }
++    Eown = Eoth = vec3(0.0); float So = 0.0, St = 0.0, U = 0.0, UU = 0.0; vec3 Q = vec3(0.0);
++    if (W < 1e-3) return 0.0;
++    const float mine = imageLoad(DepthCur, ip).r;
++    const vec4 reach = MW * float(pc.size.x);
++    for (int k = 0; k < 32; ++k) {
++        const float a = 0.7853982 * float(k & 7) + ((k & 8) == 0 ? 0.0 : 0.3927);
++        const ivec2 c = ip + ivec2(round(reach[k >> 3] * vec2(cos(a), sin(a))));
++        if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
++        const vec4 n = imageLoad(Hist, c);
++        if (n.a < 0.5) continue;
++        if (depth && imageLoad(DepthCur, c).r > 1.12 * mine) continue;   // (the figure itself)
++        const float late = min(1.5 * imageLoad(D2, c).a, 1.0), u = n.a * (1.0 - late) * (k < 16 ? 2.0 : 1.0);
++        if (u <= 0.0) continue;
++        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, was = ld(other, c);
++        float kk = 0.0;
++        for (int j = 0; j < 17; ++j) {
++            const vec3 d = yc[j] - colour;
++            const float t = u * yw[j] * exp(-dot(d, d) / MS); kk += t;
++            const vec3 g = yo[j] - n.rgb; Eown += t * g; Q += t * g * g; So += t;
++            Eoth += t * yr[j] * (yt[j] - was); St += t * yr[j];
++        }
++        U += kk; UU += kk * kk;
++    }
++    const float conf = smoothstep(0.02, 0.25, So / W);
++    if (So < 1e-5) return 0.0;
++    Eown /= So; Q = max(Q / So - Eown * Eown, vec3(0.0)); Eoth /= max(St, 1e-5);
++    const float err = dot(Q, vec3(1.0 / 3.0)) * (WW / (W * W) + UU / (U * U)) + 1e-7, e2 = dot(Eown, Eown) / 3.0;
++    return conf * (MQ > 0.0 ? max(1.0 - MQ * err / max(e2, 1e-9), 0.0) : 1.0);
++}
++#endif
++#ifdef WD
++#ifndef DT
++#define DT 1.0
++#endif
++#ifndef DR
++#define DR vec3(0.0063, 0.0141, 0.025)
++#endif
++#ifndef DS
++#define DS 0.0016
++#endif
++#ifndef DG
++#define DG 1.0
++#endif
++// A place just uncovered, both passes' shares: tone from the settled wall around, detail from this frame's own measurement
++// against the places around that came out in the same frame. (d: that detail, for the strength over 2.00)
++float renew(ivec2 ip, vec3 here, vec3 fresh, out vec3 A, out vec3 B) {
++    const bool keep = (pc.flags & 268435456u) != 0u, depth = (pc.flags & 2147483648u) != 0u;
++    const ivec2 last = ivec2(pc.size) - 1;
++    const vec3 Y = vec3(.2126, .7152, .0722);
++    const uint other = 1u - pc.slot;
++    const float me = dot(here, Y);
++    // the places uncovered together with this one
++    vec3 N = 0.25 * fresh; float nl = 0.25 * me, ns = 0.25, nn = 0.0625;
++    for (int j = 1; j < 25; ++j) {
++        const float a = 0.7853982 * float((j - 1) & 7) + ((j - 1) / 8 == 1 ? 0.3927 : 0.0);
++        const ivec2 c = ip + ivec2(round(DR[(j - 1) / 8] * float(pc.size.x) * vec2(cos(a), sin(a))));
++        if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
++        const float age = 1.0 - 6.0 * abs(imageLoad(D2, c).a - g_here);
++        if (age <= 0.0) continue;
++        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here;
++        const float w = age * exp(-dot(d, d) / DS);
++        N += w * imageLoad(Hist, c).rgb; nl += w * dot(colour, Y); ns += w; nn += w * w;
++    }
++    N /= ns; nl /= ns; nn /= ns * ns;
++    // the settled wall
++    const float mine = imageLoad(DepthCur, ip).r;
++    const vec4 reach = vec4(0.028, 0.047, 0.1, 0.2) * float(pc.size.x);
++    vec3 F = vec3(0.0), O = vec3(0.0), FI = vec3(0.0), OI = vec3(0.0), SS = vec3(0.0);
++    float I = 0.0, II = 0.0, sum = 0.0, W2 = 0.0, fo = 0.0, ff = 0.0;
++    vec4 gs[2]; gs[0] = gs[1] = vec4(0.0); vec4 gw[2]; gw[0] = gw[1] = vec4(0.0);   // (means by quarter, near and far)
++    for (int k = 0; k < 32; ++k) {
++        const float a = 0.7853982 * float(k & 7) + ((k & 8) == 0 ? 0.0 : 0.3927);
++        const ivec2 c = ip + ivec2(round(reach[k >> 3] * vec2(cos(a), sin(a))));
++        if (any(lessThan(c, ivec2(0))) || any(greaterThan(c, last))) continue;
++        const vec4 n = imageLoad(Hist, c);
++        if (n.a < 0.5) continue;
++        if (depth && imageLoad(DepthCur, c).r > 1.12 * mine) continue;   // (the figure itself)
++        const float late = imageLoad(D2, c).a, known = n.a * (1.0 - min(1.5 * late, 0.97));
++        const vec3 colour = keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, d = colour - here, was = ld(other, c);
++        const float w = (k < 16 ? 2.0 : 1.0) * exp(-dot(d, d) / 0.0016) * known, l = dot(colour, Y);
++        F += w * n.rgb; O += w * was; FI += w * l * n.rgb; OI += w * l * was; I += w * l; II += w * l * l; sum += w; W2 += w * w;
++        const vec3 s = n.rgb + was; SS += w * s * s; fo += w * dot(n.rgb, was); ff += w * dot(n.rgb, n.rgb);
++        gs[k >> 4][(k & 7) >> 1] += w * dot(s, vec3(1.0 / 3.0)); gw[k >> 4][(k & 7) >> 1] += w;
++    }
++    if (sum < 1e-3) return 0.0;
++    F /= sum; O /= sum; FI /= sum; OI /= sum; I /= sum; II /= sum; SS /= sum; fo /= sum; ff /= sum; W2 /= sum * sum;
++    const float vl = max(II - I * I, 0.0);
++    const vec3 sf = clamp((FI - F * I) / (vl + 4e-5), vec3(-1.0), vec3(1.0)), so = clamp((OI - O * I) / (vl + 4e-5), vec3(-1.0), vec3(1.0));
++    const float s = clamp((fo - dot(F, O) + 0.6e-5) / (max(ff - dot(F, F), 0.0) + 1e-5), 0.0, 1.5);
++    const vec3 M = F + O, res = max(SS - M * M - (sf + so) * (sf + so) * vl, vec3(0.0));
++    const float r2 = dot(res, vec3(1.0 / 3.0)), mm = dot(M, vec3(1.0 / 3.0));
++    // how much the wall's tone differs from place to place: the quarters' means about the whole's, less what their grain explains
++    float between = 0.0, bw = 0.0;
++    for (int g = 0; g < 2; ++g) for (int q = 0; q < 4; ++q) if (gw[g][q] > 0.02 * sum) { const float z = gs[g][q] / gw[g][q] - mm; between += gw[g][q] * z * z; bw += gw[g][q]; }
++    between = bw > 0.0 ? between / bw : r2;
++    const float e = r2 * (W2 + nn) + DG * max(between - 0.25 * r2, 0.0), T = DT / 255.0;
++    // no more detail that the picture does not explain than the settled wall itself shows (a plain wall has none: what is there is an outline)
++#ifdef DK
++    const float kd = DK / 255.0; const vec3 detail = (fresh - (N + sf * (me - nl))) * (r2 / (r2 + kd * kd));
++#else
++    const vec3 detail = fresh - (N + sf * (me - nl));
++#endif
++    const vec3 own = F + sf * (me - I) + detail, oth = O + so * (me - I) + s * detail;
++    A = pc.slot == 0u ? own : oth; B = pc.slot == 0u ? oth : own;
++    return smoothstep(0.02, 0.25, sum) * T * T / (T * T + e);
++}
++#endif
+ vec4 settled(ivec2 ip, vec3 here) {
+     const bool keep = (pc.flags & 268435456u) != 0u;
+     const ivec2 last = ivec2(pc.size) - 1;
+@@ -907,6 +1116,12 @@
+         float history_lead=0; // fresh store deferred; same RGB, lead metadata only
+         vec3 first = b.rgb;
+         vec3 o = b.rgb;float display_age=kMature1;
++#ifdef DBG
++        vec3 dbg_o = vec3(0.0); const vec3 dbg_w = ld(1u - pc.slot, ip);
++#endif
++#ifdef ME
++        vec3 shown[2];
++#endif
+         for (uint i = 0u; i < pc.n; ++i) {
+             const vec4 value=i==pc.slot?vec4(fresh,0):ld4(i,ip);
+             vec3 v=value.rgb;
+@@ -915,6 +1130,12 @@
+             if (i != pc.slot && trust < 1.0) { v = mix(fresh, v, trust); st(i, ip, v); }
+ #ifdef LEMMY_SADE
+             if (i != pc.slot && pc.n == 2u && (pc.flags & 65536u) != 0u) v = joined(i, px, v, fresh, b.rgb);
++#ifdef ME
++            shown[i & 1u] = v;
++#endif
++#ifdef DBG
++            if (i != pc.slot) dbg_o = v;
++#endif
+ #else
+             if (i != pc.slot && repair > 0.0)
+                 v = mix(v, predict_other(fresh), repair);
+@@ -925,6 +1146,37 @@
+ #if STABLE_APPLY
+         if((pc.flags&16u)!=0u)o+=(1.0-repair)*stable_at(vec2(px)+.5);
+ #endif
++#if defined(LEMMY_SADE) && defined(WK)
++        vec3 wallA, wallB; float wfound = 0.0; vec3 own_d = clamp(o, 0.0, 1.0) - clamp(first, 0.0, 1.0);
++        if (pc.n == 2u && g_new > 0.0) {
++            wfound = both(ip, b.rgb, wallA, wallB);
++            float w = WK * g_new * wfound;
++#ifdef WQ
++            {
++                const vec3 gap = (o - b.rgb) - (wallA + wallB);
++                w *= max(1.0 - WQ * g_err / max(dot(gap, gap) / 3.0, 1e-9), 0.0);
++            }
++#endif
++            const vec3 o1 = clamp(post(0u, b.rgb, b.rgb + wallA), 0.0, 1.0), o2 = clamp(post(1u, o1, o1 + wallB), 0.0, 1.0);
++            o = mix(clamp(o, 0.0, 1.0), o2, w); first = mix(clamp(first, 0.0, 1.0), o1, w);
++        }
++#endif
++#ifdef ME
++        if (pc.n == 2u && g_new > 0.0) {
++            vec3 e_own, e_oth;
++            const float w = ME * g_new * off_by(ip, b.rgb, e_own, e_oth);
++            shown[pc.slot] -= w * e_own; shown[1u - pc.slot] -= w * (g_s * e_own + g_st * e_oth);
++            first = post(0u, b.rgb, b.rgb + shown[0]); o = post(1u, first, first + shown[1]);
++        }
++#endif
++#ifdef WD
++        vec3 wall2 = vec3(0.0); float wsure = 0.0;
++        if (pc.n == 2u && g_new > 0.0) {
++            vec3 A, B; wsure = renew(ip, b.rgb, fresh, A, B); const float w = WD * g_new * wsure; wall2 = B;
++            const vec3 o1 = clamp(post(0u, b.rgb, b.rgb + A), 0.0, 1.0), o2 = clamp(post(1u, o1, o1 + B), 0.0, 1.0);
++            o = mix(clamp(o, 0.0, 1.0), o2, w); first = mix(clamp(first, 0.0, 1.0), o1, w);
++        }
++#endif
+         if (pc.n == 2u && pc.strength_delta != 0.0) {
+ #ifdef LEMMY_SADE
+             // The joined share holds no line of last frame's, so more of it needs no veto by depth or by reprojection: those
+@@ -935,7 +1187,11 @@
+                 const vec4 wall = settled(ip, b.rgb);
+                 const float own_part = (1.0 - g_new) * (1.0 - g_new);
+                 o = clamp(o, 0.0, 1.0);
++#ifdef WK
++                first = o - own_part * own_d - g_new * wall.a * wall.rgb;
++#else
+                 first = o - own_part * (o - clamp(first, 0.0, 1.0)) - g_new * wall.a * wall.rgb;
++#endif
+             }
+ #else
+             float confidence = trust * (1.0 - repair);
+@@ -944,6 +1200,9 @@
+ #endif
+             o = pair_strength(first, o, pc.strength_delta, confidence);
+         }
++#ifdef DBG
++        o = b.rgb + (DBG == 1 ? fresh : DBG == 2 ? dbg_w : dbg_o);   // 1: this frame's own, 2: the stored other as it is, 3: the other as joined
++#endif
+         // (flags & 262144, research NR_IL_DEBUG=1: mode 0's trust shown - not used = red)
+         // (with flags & 2097152, NR_IL_DEBUG=2: each test in its colour - vectors red, box green, depth blue; flags & 4194304,
+         // NR_IL_DEBUG=3: the game's nearness as IL reads it, log scale, and last frame's at the moved place in red)
