@@ -611,9 +611,11 @@ try
     }
     std::puts("PASS no soft trail behind a running figure");
     // 9. The network's first answers in a place it has not seen are not settled. 2.00 shows them as they are; what 3.00 adds
-    // to them is the settled wall's, so that it draws no band of its own as wide as the figure's way.
+    // to them is the settled wall's, so that it draws no band of its own as wide as the figure's way. With the depth guide,
+    // and in a game that has none.
+    for (const bool guides : { true, false })
     {
-        constexpr Setup alone { "still wall", true, false, 0, false, 4, false }, before { "unsettled", true, false, 0, false, 5, true };
+        const Setup alone { "still wall", guides, false, 0, false, 4, false }, before { "unsettled", guides, false, 0, false, 5, true };
         float uneven[2] {};
         for (const Rule rule : { Shared, Plain })
         {
@@ -627,8 +629,8 @@ try
             for (unsigned i = 2; i + 1 < Length; ++i)
                 uneven[rule] += unevenStrength(shown[1][1][i], shown[1][0][i], shown[0][1][i], shown[0][0][i], int(i)) / float(Length - 3);
         }
-        std::printf("a network unsettled for %d frames: what 3.00 adds there against the wall around, shared %.2f, Sade %.2f codes off\n",
-                    Unsettled, uneven[Shared], uneven[Plain]);
+        std::printf("a network unsettled for %d frames, %s depth: what 3.00 adds there against the wall around, shared %.2f, Sade %.2f codes off\n",
+                    Unsettled, guides ? "with" : "without", uneven[Shared], uneven[Plain]);
         require(uneven[Plain] <= 1.f, "3.00 draws a band where the network is not settled");
     }
     std::puts("PASS 3.00 has its strength where the network is not settled");
