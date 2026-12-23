@@ -34,6 +34,24 @@ Bu kural 3,00'te, sekiz sahnenin sekizinde de gerçek üç geçişten az iz bır
 
 Tuğla duvarda ton ölçüsü 2,00'lik görüntüye göre alınıyor. İlk Sade orada şeridi 2,00 gücünde bırakıyordu; ton farkı az, şeridin çizgisi fazlaydı (3,709). Gerçek üç geçişe göre ölçülünce bu kural 4,639, ilk Sade 5,524. Sekiz sahnenin ortalaması 3,195 ve 3,551; yalnız `kask-koyu`'da ilk Sade önde (2,731 / 2,883). Bu da sınavın sınırını değiştirmiyor.
 
+## Ekstrapolasyon'a göre (puanlamadan sonra ölçüldü)
+
+Hedef yalnız Gerçek 2'yi değil, Ekstrapolasyon'u da geçmekti. Aynı sekiz sahnede kenar izi:
+
+| Sahne | Sade 2,00 | Ekstrapolasyon 2,00 | Sade 3,00 | Ekstrapolasyon 3,00 |
+|---|---|---|---|---|
+| kask-koyu | **0,735** | 0,751 | **0,731** | 0,872 |
+| kask-tugla | 2,674 | **2,318** | **2,851** | 2,895 |
+| acik-duvar2 | **0,820** | 0,918 | **0,890** | 1,187 |
+| kamyon | 0,477 | **0,376** | 0,476 | **0,440** |
+| capraz | 1,765 | **1,428** | 1,895 | **1,737** |
+| sutun | 5,694 | **3,874** | 5,986 | **4,576** |
+| sis | **0,415** | 0,419 | **0,409** | 0,504 |
+| asagi | 1,564 | **1,241** | 1,643 | **1,619** |
+| **Ortalama** | 1,768 | **1,416** | 1,860 | **1,729** |
+
+Ortalamada Ekstrapolasyon önde: 2,00'de %20, 3,00'te %7. Kask ve düz duvarda Sade önde ya da eşit; fark en çok hızlı geçen sütunlardan geliyor (3,00'te o sahne çıkınca Sade 1,271, Ekstrapolasyon 1,322). Görüntüde Sade önde: 2,00'de Gerçek 2'ye uzaklık 1,743 ve 2,538 kod, renk farkı 0,621 ve 0,933.
+
 ## 2,00'nin üstünde ne kaldı
 
 En kötü sahne `sutun`: üç yakın sütun arka plandan hızlı kayıyor, her karede 36 piksellik şeritler açılıyor. 2,00 de orada Gerçek 2'nin üstünde (5,69 / 5,17).
