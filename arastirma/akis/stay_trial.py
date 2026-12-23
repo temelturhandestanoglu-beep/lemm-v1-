@@ -15,7 +15,9 @@ none, still8, mark12.., soft, known   --ui: the repaired guide, and what stays p
 wide, twice, both, fine, bound   --more: the model with farther places, a second search, the two together, a last half
         texel around the choice, and the true vector wherever the search looks (what a perfect choice would give)
 layer   --hud: the raw guide, and the menu's "Restore opaque HUD on generated frames" (both: with the mask as well)"""
+import base64
 import json
+import lzma
 from pathlib import Path
 import subprocess
 import sys
@@ -36,10 +38,11 @@ W, H = 2560, 1440
 RING = '--ring' in sys.argv       # the ring around what stays put (stay_fit.py), twelve frames
 HUD = '--hud' in sys.argv        # the product's still-HUD layer (LEMMY_HUD213) beside the mask, fourteen frames
 GPU = '--gpu' in sys.argv        # the D3D12 pass, twelve frames
+DUMP = '--dump' in sys.argv      # only the engine's own guide, printed
 LESS = '--far' in sys.argv       # which farther places to believe, twelve frames
 MORE = LESS or '--more' in sys.argv      # what the repair could still gain, twelve frames
 UI = '--ui' in sys.argv          # what stays put as XeFG's UI texture, twelve frames
-LAST = 12 if RING or GPU or MORE or UI else 14 if HUD else s.FRAMES
+LAST = 12 if RING or GPU or MORE or UI or DUMP else 14 if HUD else s.FRAMES
 
 
 def motions(exe, tmp, engine, mask, pictures):
@@ -109,6 +112,15 @@ def main():
             whole = [scene.picture(t) for t in range(LAST)]
             pictures, truth, kinds = ([w[i] for w in whole] for i in range(3))
             plain, _ = motions(exe, run, engine, 'plain', pictures)
+            if DUMP:
+                # The engine's guide at half size, 1/16 pixel steps, through the log: the repair can then be tried anywhere.
+                for t in range(LAST):
+                    v = plain['raw'][t].astype('f4')
+                    v = np.rint(16*(v[::2, ::2]+v[1::2, ::2]+v[::2, 1::2]+v[1::2, 1::2])/4).astype('<i2')
+                    text = base64.b85encode(lzma.compress(np.diff(v, axis=1, prepend=np.int16(0)).tobytes(), preset=6)).decode()
+                    for i in range(0, len(text), 16000):
+                        print(f'DOK {engine} {name} {t} {i//16000} {text[i:i+16000]}', flush=True)
+                continue
             masked, cuts = motions(exe, run, engine, 'mask', pictures)
             same = np.array_equal(plain['raw'], masked['raw']) and np.array_equal(plain['raw'], plain['fixed'])
             print(f'## {engine} {name}: NR\'s motion with and without the mask identical={same}, cuts {cuts}', flush=True)
