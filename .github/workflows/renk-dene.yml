@@ -1,0 +1,32 @@
+# Temporary: only the two Windows tests of the tone and colour match, for a quick answer. Removed before the test package.
+name: Renk - hizli deneme
+on:
+  push:
+    branches: ['work/lemmylevni-2.1.17-renk']
+    paths: ['.github/workflows/renk-dene.yml', 'tests/tone_match_warp.cpp', 'tests/references216_win.cpp', 'OptiScaler/dlssnr/amd/ToneMatch.h']
+permissions:
+  contents: read
+jobs:
+  dene:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: pwsh
+        run: tools\warp214-agility.ps1
+      - shell: bash
+        run: python -X utf8 -I -B tests/lemmylevni2/references216.py --warp
+      - if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\gen_nr_guard.ps1 -OutputDirectory "%RUNNER_TEMP%\guardtone" || exit /b 1
+          mkdir "%RUNNER_TEMP%\tone\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\tone\D3D12\" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\tone_match_warp.cpp /Fe:"%RUNNER_TEMP%\tone\tone.exe" || exit /b 1
+          "%RUNNER_TEMP%\tone\tone.exe" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /DLEMMY_VERIFY_GUARD_DXBC /I"%RUNNER_TEMP%\guardtone" tests\tone_match_warp.cpp /Fe:"%RUNNER_TEMP%\tone\tone-dxbc.exe" || exit /b 1
+          "%RUNNER_TEMP%\tone\tone-dxbc.exe" || exit /b 1
