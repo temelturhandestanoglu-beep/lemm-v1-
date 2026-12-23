@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.17 · Sade (test)
+# Lemmylevni 2.1.17 · Sade ve Ton ve renk eşleme (test)
 
 > Yayımlanmadı. Son paket oyunda henüz denenmedi. Aşağıdaki görüntü ölçümleri yazılımsaldır, RX 9070 XT sonucu değildir.
 
@@ -6,11 +6,14 @@
 
 **Sade**, iki geçişi sırayla ölçen Ortak Hızlı’nın verisini kullanır, ekrana başka bir kuralla yazar. Amaç Gerçek 2 Geçiş’e yakın görüntü ve daha az hareket izi. Menüde **Geçiş modu** listesinde geçici dördüncü seçenektir. Kare başına bir ağ çağrısı yapılır, yeni arabellek ve bekleme yoktur. Ağın girdisi 2.1.17 ile bayt bayt aynıdır.
 
+**Ton ve renk eşleme**, NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alır, eklediği ayrıntıya dokunmaz. Var olan kaydırıcının içi değişti, yeni menü öğesi yok. Kapalı gelir. Yalnız yükseltme kullanmayan SDR oyunlarda çalışır (World at War, Call of Duty 2), Cronos’ta etkisi yoktur. [Sınavları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-2.1.17-sade-test/arastirma/renk/ton-esleme/SINAV.md)
+
 ## Paketler
 
 | Derleme bitişi | Kayıt | Durum |
 |---|---|---|
-| **23 Aralık, 09:05** | [fb3ff0e1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/fb3ff0e11e07aa08b1b4d45511e83739f7a5ae01) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51258750216) | **Güncel.** Oyun denemesi bekleniyor |
+| **23 Aralık, 15:35** | [ea986d71](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51328926902) | **Güncel.** Benek düzeltmesi, Ton ve renk eşleme aynı pakette. Oyun denemesi bekleniyor |
+| 23 Aralık, 09:05 | [fb3ff0e1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/fb3ff0e11e07aa08b1b4d45511e83739f7a5ae01) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51258750216) | Çok hızlı dönüşte, lekeli parlak duvarda karakterin yanında 2–3 karelik koyu benekler çiziyordu. Oyunda denenmedi, yerini güncel paket aldı |
 | 23 Aralık, 06:29 | [54c89277](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/54c8927736a3481ed7aa7e2e95b742ba453c0386) · [derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51233752527) | Önceki kural. Yerini güncel paket aldı, paketi silindi |
 | 23 Aralık, 04:51 | [8044a9ec](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8044a9ecbd614b80f4b0cd98f4024cfbf062fd93) | Kenar onarımı namlu parlamasında XeFG karelerini bozuyordu. Paketi silindi |
 | 23 Aralık, 00:51 | [543836c3](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/543836c31f01e2c0b22e6ad23c07950406f7dcf6) | Ara paket. Son paket denetimi dosya indirmede kaldı. Paketi silindi |
@@ -20,33 +23,33 @@
 
 ## Güncel paketin sonucu
 
-Hiç görülmemiş 10 sahne, Mochizuki’nin büyük modeli, 640 × 384. Kenar izi, düşük daha iyi:
+Hiç görülmemiş 16 sahne, Mochizuki’nin büyük modeli, 640 × 384. Bu kez gren, lekeli duvar, karede 69 piksele varan dönüş ve ani ışık da var. Kenar izi, düşük daha iyi:
 
-| | İlk Sade | 06:29 paketi | Güncel | Gerçek 2 (2,00) | Ekstrapolasyon |
+| | İlk Sade | 09:05 paketi | Güncel | Gerçek 2 (2,00) | Ekstrapolasyon |
 |---|---:|---:|---:|---:|---:|
-| 2,00 ortalama | 2,789 | 2,083 | 1,919 | 2,288 | **1,735** |
-| 3,00 ortalama | 3,122 | 2,178 | **2,032** | 2,288 | 2,139 |
-| 3,00 açık duvar | 2,482 | 1,434 | **0,857** | 1,577 | 1,481 |
-| 3,00 kask, düz gri duvar | 1,853 | 0,558 | **0,305** | 0,654 | 0,596 |
+| Cronos yolu, 2,00 | 1,547 | 0,539 | **0,442** | 0,686 | 0,59 |
+| Cronos yolu, 3,00 | 1,876 | 0,576 | **0,478** | 0,686 | 0,742 |
+| Eski oyun yolu, 2,00 | 1,304 | 0,442 | **0,325** | 0,620 | 0,56 |
+| Eski oyun yolu, 3,00 | 1,591 | 0,457 | **0,325** | 0,620 | 0,697 |
 
-Önceden yazılan 35 sınırın 34’ü geçti. [Ham sonuç](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/349ecb0d1fbe7b3a9d8ff602014df0fb05305dab/arastirma/claude-ogrenilmis-gecis/cizgi/SONUC-6.md)
+Önceden yazılan 42 sınırın 35’i geçti. Koyu benekler hiçbir sahnede çıkmadı. Beneğin bulunduğu sahnede tek pikseldeki en büyük sıçrama 22,7 koddan 7,2’ye indi (Ekstrapolasyon 9,8). [Ham sonuç ve geçmeyen yedi sınır](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/claude-ogrenilmis-gecis/cizgi/SONUC-7.md)
 
 **Depo sahibinin üç zorunlu ölçüsü**, 3,00, sınırların geldiği sahneler:
 
 | Ölçü | Sınır | Güncel |
 |---|---:|---:|
-| Ortalama kenar izi | 2,836 | 2,676 |
-| Açık duvar izi | 1,000 | 0,509 |
-| Kask arkasındaki ton farkı | 1,351 | 1,081 |
+| Ortalama kenar izi | 2,836 | 2,578 |
+| Açık duvar izi | 1,000 | 0,225 |
+| Kask arkasındaki ton farkı | 1,351 | 0,951 |
 
 ## Bilinen eksikler
 
-- 2,00’ta Ekstrapolasyon ortalama izde hâlâ önde. Fark dokulu zeminden geliyor, düz duvarda Sade önde.
+- **Ani ışıkta lekeli duvarda hafif açık ve yeşilimsi lekeler**, birkaç kare. Ağın kendi cevabından geliyor, Ortak Hızlı da aynı girdiyi kullanıyor. Depo sahibi Black Flag Resynced’de iki yöntemde de karakterin siluetinde yeşilimsi leke gördüğünü söyledi. Aynı sebep olup olmadığı doğrulanmadı. Ayrı iş olarak ele alınacak.
+- Yeni açılan yerde NR’nin ince ayrıntısı iki sahnede sınırın altında: ince direkler ve eski oyunda yürüyen karakter. Değerler 0,22–0,32 kod.
+- Parlak duvarda 3,00’te şeridin tonu Gerçek 2’den 3,3 kod farklı, sınır 2,9. Önceki pakette 4,4.
+- Altıncı sınavın dokulu sahnelerinde 2,00’ta Ekstrapolasyon ortalama izde çok az önde (1,735 / 1,773).
 - Kameranın önünden hızla geçen yakın sütunlarda iz sürüyor.
-- Yeni sahnelerde bir kask sahnesinin ton farkı 0,619, sınır 0,536.
-- Önceki sınavların sahnelerinde de aşılan sınırlar var. 3,00’te dört kask sahnesinin ton farkı, en büyüğü 2,025, sınır 1,365. 2,00’ta parmaklık önünde dönerken oynama 0,903, sınır 0,881. Ötekiler küçük, hepsi ham sonuçta yazılı.
-- Ton farkı Gerçek 2’ye göre ölçülüyor ve Gerçek 2 o şeritte kendi gölgesini bırakıyor. Şeridin çevresinden farkı dokuz sahnenin yedisinde ilk Sade’den az. Bu bir açıklama, sınırı geçti saymak için gerekçe değil.
-- FPS, gecikme ve ekran kartı süresi güncel pakette ölçülmedi. Yeni açılan yerlerde piksel başına okuma arttı.
+- FPS, gecikme ve ekran kartı süresi güncel pakette ölçülmedi. Yeni açılan yerlerde piksel başına okuma 2.1.17’den fazla.
 
 ## Pakette ayrıca
 
@@ -57,6 +60,7 @@ Hiç görülmemiş 10 sahne, Mochizuki’nin büyük modeli, 640 × 384. Kenar i
 
 1. Cronos’ta aynı yer, düz duvar önünde kamera dönüşü. 2,00, sonra 3,00. Ekstrapolasyon ile karşılaştırma.
 2. Aynı sahnede FPS, Sade ve Ortak Hızlı.
-3. World at War veya Call of Duty 2’de kenar onarımı açık ve kapalı.
+3. World at War veya Call of Duty 2’de **Ton ve renk eşleme** 0 ve 1, sonra kenar onarımı açık ve kapalı.
+4. Ani ışıktaki yeşilimsi leke.
 
 Sade’nin kalıcı seçenek olup olmayacağına bu denemeden sonra depo sahibi karar verir.
