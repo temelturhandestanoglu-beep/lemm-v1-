@@ -468,10 +468,28 @@ jobs:
           OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp
           /Fe:"%TEMP%\f5-warp.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
           && python -X utf8 -I tests\motion\f5_warp.py "%TEMP%\f5-warp.exe"
+      - name: 2.1.17 frame generation's motion beside a weapon, a crosshair and subtitles (F5, WARP)
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: >-
+          python -m pip install --quiet numpy==2.2.6 opencv-python-headless==4.12.0.88 &&
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX tests\motion\repair217.cpp
+          OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp
+          OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp
+          /Fe:"%TEMP%\repair217.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib
+          && python -X utf8 -I tests\motion\repair217.py "%TEMP%\repair217.exe"
       # 2.1.14 P0: the D3D12 debug layer for the WARP tests below (test only; nothing enters a build or package).
       - name: 2.1.14 D3D12 debug katmani (DirectX Agility SDK 1.615.1, imzali, yalniz test)
         shell: pwsh
         run: tools\warp214-agility.ps1
+      - name: 2.1.17 frame generation's motion repair under the debug layer and GPU-based validation
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\r217\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\r217\D3D12\" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX /DREPAIR_DEBUG tests\motion\repair217.cpp OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp /Fe:"%RUNNER_TEMP%\r217\r217.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib || exit /b 1
+          "%RUNNER_TEMP%\r217\r217.exe" resize
       - name: 2.1.14 D, urundeki Compose/ComposeCopies ile 2.1.13'e karsi (WARP, debug layer + GPU-based validation)
         if: ${{ !cancelled() }}
         shell: bash

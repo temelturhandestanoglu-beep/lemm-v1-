@@ -40,7 +40,7 @@ struct Config{
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
-CustomOptional<bool> DlssNrEnabled{true},DlssNrPresent{true},MochizukiPreprocess{false},LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
+CustomOptional<bool> DlssNrEnabled{true},DlssNrPresent{true},MochizukiPreprocess{false},LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true},LegacyFlowRepair{false};
 CustomOptional<bool> MochizukiTemporal{true},NrPersonPartition{false},MochizukiJitterHistory{false};
 CustomOptional<int> NrFoveation{0};
 CustomOptional<std::string> MochizukiDynamicResolution{"auto"};

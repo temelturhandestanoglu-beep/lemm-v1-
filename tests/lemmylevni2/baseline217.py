@@ -27,9 +27,16 @@ def restore(path, blob):
                    b'; Experimental pre-SR vertical cuts. Requires explicit opt-in.\nMochizukiContinuity=false\n')
     if path == 'OptiScaler/Config.h':
         blob = one(blob, b'    // Auto lets the pre-SR bridge check each transition. Explicit false in older profiles stays off.\n    CustomOptional<bool> MochizukiContinuity { true };\n', b'')
+        # Owner's order of 23 Dec 2026, items 3 and 4: one option, off, for frame generation's copy of the guide motion.
+        blob = one(blob, b"    // 2.1.17 test: frame generation reads a repaired copy of either engine's motion (amd/GuideRepair.h). NR never does.\n"
+                         b'    CustomOptional<bool> LegacyFlowRepair { false };\n', b'')
         comment = b'    // Anything else is auto.\n    CustomOptional<std::string> MochizukiDynamicResolution'
         return one(blob, comment, comment.replace(b'    CustomOptional<std::string>',
                    b'    CustomOptional<bool> MochizukiContinuity { false };\n    CustomOptional<std::string>'))
+    if path == 'OptiScaler/Config.cpp':
+        blob = one(blob, b'            LegacyFlowRepair.set_from_config(readBool("DlssNr", "LegacyFlowRepair"));\n', b'')
+        return one(blob, b'        ini.SetValue("DlssNr", "LegacyFlowRepair",\n'
+                         b'                     GetBoolValue(Instance()->LegacyFlowRepair.value_for_config()).c_str());\n', b'')
     if path == 'lemmylevni/Kur.ps1':
         return one(blob, b'Lemmylevni 2.1.17', b'Lemmylevni 2.1.16', 3)
     raise ValueError(path)
@@ -56,7 +63,7 @@ def original(entry):
         if oid != accepted:
             raise SystemExit('Unreviewed DX9 update ' + path)
         meta = prefix + b' ' + previous
-    if path in ('OptiScaler.ini', 'OptiScaler/Config.h', 'lemmylevni/Kur.ps1'):
+    if path in ('OptiScaler.ini', 'OptiScaler/Config.h', 'OptiScaler/Config.cpp', 'lemmylevni/Kur.ps1'):
         prefix, oid = meta.rsplit(b' ', 1)
         data = restore(path, git('cat-file', 'blob', oid.decode()))
         meta = prefix + b' ' + subprocess.check_output(['git', 'hash-object', '--stdin'], input=data, cwd=root).strip()
@@ -66,4 +73,4 @@ def original(entry):
 reviewed = b''.join(original(e) for e in entries.split(b'\0') if e)
 if hashlib.sha256(reviewed).hexdigest() != pinned or git('diff', '--name-only', '--', *paths):
     raise SystemExit('Unreviewed timing, FG, DX9, configuration or installer change against 2.1.16')
-print('PASS baseline217:', entries.count(bytes(1)), 'blobs against 2.1.16. Continuity defaults, release titles and two checked DX9 readback files')
+print('PASS baseline217:', entries.count(bytes(1)), 'blobs against 2.1.16. Continuity defaults, release titles and two checked DX9 readback files, one option for the motion repair')

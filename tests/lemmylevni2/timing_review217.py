@@ -250,9 +250,29 @@ for file, (before, after, edits) in REVIEW_RELEASE.items():
         raise ValueError("Unexpected Release parent " + file)
     REVIEW[file] = (before, after, edits)
 
+# The repair of frame generation's copy of the guide motion (GuideRepair.h): its one checkbox and the texts of it. Owner's
+# order of 23 Dec 2026, items 3 and 4: off by default, no new section, nothing NR reads. tests/motion/repair217.py.
+REVIEW_REPAIR = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('ef6e5122ab79e6ee444f050de40e38bf13f2958d', '261a8d9faa8a7719e6e55cf59c03559e928dd7f3', (
+        (831, 836, b''),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('de0f5060016f2e58717c7053104b9bee4513c550', '6b349f61c97f1310081c68743fecec61249d54d9', (
+        (695, 696, b''),
+        (1262, 1263, b''),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('9bc89ca2a8b502c8da291625a230b4ec36860ced', 'b8481fe05c842b1d90cb8e1c3bbebf3a019db30e', (
+        (693, 694, b''),
+        (1260, 1261, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_REPAIR.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected repair parent " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
 
 def reverse(path, data):
-    for layer in (REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

@@ -392,6 +392,8 @@ class Config
     CustomOptional<bool> LegacyFlowEdges { true };
     CustomOptional<bool> LegacyFlowStillHud { true };
     CustomOptional<bool> LegacyFlowBackground { true };
+    // 2.1.17 test: frame generation reads a repaired copy of either engine's motion (amd/GuideRepair.h). NR never does.
+    CustomOptional<bool> LegacyFlowRepair { false };
     CustomOptional<float> NrFoveationCentreWidth { 0.5f };
     CustomOptional<float> NrFoveationCentreHeight { 0.6f };
     CustomOptional<float> NrFoveationFalloff { 0.12f };

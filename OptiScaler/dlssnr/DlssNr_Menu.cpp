@@ -829,6 +829,11 @@ static void MotionEngineControls(Config* config, bool advanced)
                "\nFidelityFX Optical Flow: OpenNR's default."
                "\nF5: janblade's block matching with a camera model, still-HUD and"
                "\nuncovered-background handling. If F5 cannot start, FidelityFX is used.");
+    bool repair = config->LegacyFlowRepair.value_or_default();
+    if (ImGui::Checkbox("Repair motion at edges (test)", &repair))
+        config->LegacyFlowRepair = repair;
+    HelpMarker("Frame generation only: the ground beside a weapon, a subtitle or a post gets its own motion back."
+               "\nNR, real frames and latency settings stay as they are. Costs some GPU time.");
     if (!advanced)
         return;
     // Lemmylevni 2.1.3: XeFG's opaque HUD layer (framegen/xefg/XeFG_Dx12.cpp, LEMMY_HUD213), the 32-bit bridge only.

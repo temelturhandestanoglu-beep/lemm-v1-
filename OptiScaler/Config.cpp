@@ -654,6 +654,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             LegacyFlowEdges.set_from_config(readBool("DlssNr", "LegacyFlowEdges"));
             LegacyFlowStillHud.set_from_config(readBool("DlssNr", "LegacyFlowStillHud"));
             LegacyFlowBackground.set_from_config(readBool("DlssNr", "LegacyFlowBackground"));
+            LegacyFlowRepair.set_from_config(readBool("DlssNr", "LegacyFlowRepair"));
             NrFoveationCentreWidth.set_from_config(readFloat("DlssNr", "FoveationCentreWidth"));
             NrFoveationCentreHeight.set_from_config(readFloat("DlssNr", "FoveationCentreHeight"));
             NrFoveationFalloff.set_from_config(readFloat("DlssNr", "FoveationFalloff"));
@@ -2008,6 +2009,8 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->LegacyFlowStillHud.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowBackground",
                      GetBoolValue(Instance()->LegacyFlowBackground.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LegacyFlowRepair",
+                     GetBoolValue(Instance()->LegacyFlowRepair.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationCentreWidth",
                      GetFloatValue(Instance()->NrFoveationCentreWidth.value_for_config()).c_str());
         ini.SetValue("DlssNr", "FoveationCentreHeight",

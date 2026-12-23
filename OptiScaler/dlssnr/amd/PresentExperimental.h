@@ -14,6 +14,7 @@
 #include "AmdPreSr.h"
 #include "Foveation.h"
 #include "F5Flow.h"
+#include "GuideRepair.h"
 #include "ResidualStabilizer.h"
 #include "StallWatch.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
@@ -182,6 +183,8 @@ struct Context
     // a failed one stays failed and FidelityFX Optical Flow makes the guides from then on (F5Flow.h).
     std::unique_ptr<F5Flow> f5;
     bool f5Reported = false, f5WasValid = false, lastUsedF5 = false;
+    // [DlssNr] LegacyFlowRepair: frame generation reads a repaired copy of `motion`. Everything else reads `motion`.
+    RepairedGuide fgMotion;
     // mochizuki (NrBackend=mochizuki): its network runs on a Vulkan device between two lists of ours, the producer
     // with the inputs and the consumer with the result (MochizukiBackend's own lists). The second list is made on first
     // use.
@@ -1097,6 +1100,10 @@ struct Context
         // Motion is cleared in RecordMotion where no engine writes all of it.
         bool flowValid = false, sceneCut = false, flowJustValid = false, usedF5 = false;
         RecordMotion(realDepth, flowValid, sceneCut, flowJustValid, usedF5);
+        if (!fgMotion.Frame(device.Get(), cmd.Get(), input.Get(), format, motion.Get(), width, height, serial,
+                            guides && flowValid && Config::Instance()->LegacyFlowRepair.value_or_default(),
+                            sceneCut || flowJustValid))
+            LOG_WARN("NR without upscaling: no motion repair for frame generation; it reads the guide as it is");
         auto grid = FoveationGrid();
         // Keep processing each fresh frame on the old grid until its replacement is ready.
         // The swap, history reset and new warp happen together.
@@ -1798,7 +1805,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                        terminal);
         if (guides && !context->stopped && context->lastFlowValid)
         {
-            guides->motion = context->motion;
+            guides->motion = context->fgMotion.Of(context->motion);
             guides->depth = context->depth;
             guides->width = context->width;
             guides->height = context->height;
@@ -1840,7 +1847,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             context->TimedOut("on NR's frame");
         if (guides && !context->stopped && context->lastFlowValid)
         {
-            guides->motion = context->motion;
+            guides->motion = context->fgMotion.Of(context->motion);
             guides->depth = context->depth;
             guides->width = context->width;
             guides->height = context->height;
@@ -2575,7 +2582,7 @@ inline Guides LastGuides()
     Guides guides;
     if (context)
     {
-        guides.motion = context->motion;
+        guides.motion = context->fgMotion.Of(context->motion);
         guides.depth = context->depth;
     }
     return guides;
