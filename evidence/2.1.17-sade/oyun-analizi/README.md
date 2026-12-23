@@ -33,6 +33,17 @@ Call of Duty 2’de yalnız Sade’nin açık olduğu yedi pencerenin ortalamas�
 
 Cronos, 3,00 güç, XeFG 2×. Oyuncu iki video gönderdi, biri Sade, öbürü Ekstrapolasyon. Sade’de hızlı kamera dönüşünde kaskın bir kare önceki dış çizgisi karanlık duvarda kalıyor. Çizginin uzaklığı kamera hızıyla değişiyor, birikmiyor. Ekstrapolasyon videosunda görülmedi. Oyuncunun notu: “Bunun dışında görüntü çok güzel.” [Neden ve ilk düzeltme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/349ecb0d1fbe7b3a9d8ff602014df0fb05305dab/arastirma/claude-ogrenilmis-gecis/cizgi/SONUC.md) · [Sonraki sınavlar](../ARASTIRMA.md)
 
+## Renk, oyunun kendi karesine göre
+
+Günlük 30 saniyede bir oyunun karesini, ham NR’yi ve ekrana gideni ölçüyor. Değerler 0–255 parlaklık, nokta sayısına göre ağırlıklı. Koyu 32 ve altı, parlak 192 ve üstü.
+
+| Oyun ve ayar | Kare | Koyu, oyun → NR → ekran | Orta | Parlak |
+|---|---:|---:|---:|---:|
+| World at War, güç 3,00, **Ton ve renk eşleme** %100 | 5 | 21,9 → 31,9 → 31,9 | 89,5 → 87,4 → 87,4 | 210,3 → 173,5 → 176,8 |
+| Call of Duty 2, güç 2,00’dan başlayıp artırıldı, yalnız hale koruması açık | 7 | 17,1 → 17,6 → 17,6 | 65,3 → 59,9 → 59,9 | 220,7 → 173,0 → 173,0 |
+
+World at War’da 3,00 güç koyu yerleri 10 basamak açıyor, parlak yerleri 37 basamak kısıyor. Ton ve renk eşleme en yüksekteyken bunun yalnız 0,1 ve 3,4 basamağını geri alıyor. World at War’da güç ilk üç karede günlükte yazılı, son ikisinde seçim kayıtlı değil. Call of Duty 2’de parlak bant yedi karede toplam 491 nokta, o sütun zayıf kanıt. Oyunlar ayrı sahnelerde ölçüldü, birbiriyle karşılaştırılamaz.
+
 ## Kare teslimi
 
 XeFG’ye 50 ms’den uzun arayla gelen kareler:

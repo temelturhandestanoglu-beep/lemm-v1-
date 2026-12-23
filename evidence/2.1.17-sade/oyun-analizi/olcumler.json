@@ -73,6 +73,64 @@
     {"bitis": "23:27:34.090", "aralik": 2072, "p99_ust_ms": 23.0, "p999_ust_ms": 27.0, "50ms_ustu": 0},
     {"bitis": "23:28:04.092", "aralik": 2096, "p99_ust_ms": 15.25, "p999_ust_ms": 23.0, "50ms_ustu": 1},
     {"bitis": "23:28:34.102", "aralik": 1894, "p99_ust_ms": 33.0, "p999_ust_ms": 37.75, "50ms_ustu": 0}
+   ],
+   "renk": [
+    {
+     "saat": "23:25:33",
+     "koyu": {"nokta": 25301, "oyun": 11.84, "nr": 14.02, "ekran": 14.02},
+     "orta": {"nokta": 11315, "oyun": 102.21, "nr": 91.04, "ekran": 91.03},
+     "parlak": {"nokta": 248, "oyun": 220.31, "nr": 186.46, "ekran": 186.42},
+     "dE_nr": 0.03153,
+     "dE_ekran": 0.03149
+    },
+    {
+     "saat": "23:26:03",
+     "koyu": {"nokta": 27440, "oyun": 18.92, "nr": 19.21, "ekran": 19.21},
+     "orta": {"nokta": 9390, "oyun": 60.28, "nr": 57.0, "ekran": 56.99},
+     "parlak": {"nokta": 34, "oyun": 210.27, "nr": 137.99, "ekran": 138.08},
+     "dE_nr": 0.0222,
+     "dE_ekran": 0.02218
+    },
+    {
+     "saat": "23:26:33",
+     "koyu": {"nokta": 24580, "oyun": 18.57, "nr": 20.71, "ekran": 20.7},
+     "orta": {"nokta": 12239, "oyun": 57.39, "nr": 49.35, "ekran": 49.33},
+     "parlak": {"nokta": 45, "oyun": 212.18, "nr": 150.21, "ekran": 150.32},
+     "dE_nr": 0.03373,
+     "dE_ekran": 0.03372
+    },
+    {
+     "saat": "23:27:03",
+     "koyu": {"nokta": 30175, "oyun": 18.53, "nr": 18.9, "ekran": 18.89},
+     "orta": {"nokta": 6631, "oyun": 50.37, "nr": 46.9, "ekran": 46.89},
+     "parlak": {"nokta": 58, "oyun": 221.92, "nr": 153.88, "ekran": 153.94},
+     "dE_nr": 0.02442,
+     "dE_ekran": 0.02441
+    },
+    {
+     "saat": "23:27:33",
+     "koyu": {"nokta": 30711, "oyun": 13.43, "nr": 12.51, "ekran": 12.5},
+     "orta": {"nokta": 6122, "oyun": 54.76, "nr": 51.1, "ekran": 51.1},
+     "parlak": {"nokta": 31, "oyun": 248.92, "nr": 183.49, "ekran": 183.48},
+     "dE_nr": 0.02459,
+     "dE_ekran": 0.02458
+    },
+    {
+     "saat": "23:28:03",
+     "koyu": {"nokta": 19755, "oyun": 20.23, "nr": 19.87, "ekran": 19.87},
+     "orta": {"nokta": 17041, "oyun": 67.47, "nr": 65.65, "ekran": 65.64},
+     "parlak": {"nokta": 68, "oyun": 219.0, "nr": 171.26, "ekran": 171.29},
+     "dE_nr": 0.03605,
+     "dE_ekran": 0.03599
+    },
+    {
+     "saat": "23:28:33",
+     "koyu": {"nokta": 28571, "oyun": 18.69, "nr": 19.01, "ekran": 19.01},
+     "orta": {"nokta": 8286, "oyun": 47.67, "nr": 41.05, "ekran": 41.04},
+     "parlak": {"nokta": 7, "oyun": 219.46, "nr": 138.97, "ekran": 138.92},
+     "dE_nr": 0.03528,
+     "dE_ekran": 0.03526
+    }
    ]
   },
   {
@@ -178,6 +236,48 @@
     {"bitis": "23:36:30.532", "aralik": 1802, "p99_ust_ms": 34.5, "p999_ust_ms": 40.5, "50ms_ustu": 0},
     {"bitis": "23:37:00.547", "aralik": 492, "p99_ust_ms": 17.0, "p999_ust_ms": 22054.939, "50ms_ustu": 1},
     {"bitis": "23:37:30.547", "aralik": 1842, "p99_ust_ms": 17.0, "p999_ust_ms": 24.75, "50ms_ustu": 0}
+   ],
+   "renk": [
+    {
+     "saat": "23:35:16",
+     "koyu": {"nokta": 10741, "oyun": 22.59, "nr": 33.99, "ekran": 33.94},
+     "orta": {"nokta": 25629, "oyun": 80.9, "nr": 75.43, "ekran": 75.5},
+     "parlak": {"nokta": 494, "oyun": 215.43, "nr": 165.13, "ekran": 168.09},
+     "dE_nr": 0.07136,
+     "dE_ekran": 0.07044
+    },
+    {
+     "saat": "23:35:46",
+     "koyu": {"nokta": 2049, "oyun": 22.79, "nr": 32.57, "ekran": 32.47},
+     "orta": {"nokta": 33500, "oyun": 95.63, "nr": 95.85, "ekran": 95.61},
+     "parlak": {"nokta": 1315, "oyun": 208.54, "nr": 172.21, "ekran": 173.69},
+     "dE_nr": 0.07057,
+     "dE_ekran": 0.0691
+    },
+    {
+     "saat": "23:36:16",
+     "koyu": {"nokta": 1866, "oyun": 23.1, "nr": 33.15, "ekran": 33.06},
+     "orta": {"nokta": 33515, "oyun": 95.07, "nr": 95.69, "ekran": 95.38},
+     "parlak": {"nokta": 1483, "oyun": 209.41, "nr": 177.16, "ekran": 177.62},
+     "dE_nr": 0.0635,
+     "dE_ekran": 0.06185
+    },
+    {
+     "saat": "23:36:46",
+     "koyu": {"nokta": 9140, "oyun": 21.16, "nr": 30.74, "ekran": 30.68},
+     "orta": {"nokta": 26588, "oyun": 88.54, "nr": 84.76, "ekran": 85.22},
+     "parlak": {"nokta": 1136, "oyun": 209.09, "nr": 172.62, "ekran": 182.55},
+     "dE_nr": 0.07718,
+     "dE_ekran": 0.07444
+    },
+    {
+     "saat": "23:37:16",
+     "koyu": {"nokta": 7684, "oyun": 21.36, "nr": 30.02, "ekran": 29.87},
+     "orta": {"nokta": 28751, "oyun": 84.23, "nr": 81.05, "ekran": 81.12},
+     "parlak": {"nokta": 429, "oyun": 215.72, "nr": 176.17, "ekran": 178.41},
+     "dE_nr": 0.06852,
+     "dE_ekran": 0.0672
+    }
    ]
   }
  ]

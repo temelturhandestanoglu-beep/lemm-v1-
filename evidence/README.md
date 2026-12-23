@@ -60,7 +60,7 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 | Sürüm ve rapor | Oyunlar | Ne ölçüldü? |
 |---|---|---|
-| [2.1.17 Sade (test) · İlk paket](2.1.17-sade/oyun-analizi/README.md) · [Ölçümler](2.1.17-sade/oyun-analizi/olcumler.json) | Call of Duty 2, Cronos, World at War | RX 9070 XT’de NR süreleri, Cronos’ta Sade ve Ekstrapolasyon, hızlı dönüşte kaskın arkasındaki iz |
+| [2.1.17 Sade (test) · İlk paket](2.1.17-sade/oyun-analizi/README.md) · [Ölçümler](2.1.17-sade/oyun-analizi/olcumler.json) | Call of Duty 2, Cronos, World at War | RX 9070 XT’de NR süreleri, Cronos’ta Sade ve Ekstrapolasyon, hızlı dönüşte kaskın arkasındaki iz, iki eski oyunda renk farkı |
 | [2.1.16](2.1.16/oyun-analizi/README.md) · [Ölçümler](2.1.16/oyun-analizi/olcumler.json) | Call of Duty 2, Black Flag Resynced, Cronos, World at War | RX 9070 XT’de NR süreleri ve XeFG, 74 biçim geçişi, 63.600 DX9 aktarımı, 25 SDR kare karşılaştırması |
 | [2.1.15](2.1.15/oyun-analizi/README.md) | World at War, Cronos, Call of Duty 2, Space Marine | NR GPU süresi ve kaynak kare hızı, siyah seviyesi, orta tonlar ve renk farkı, Cronos'ta biçim değişimi takılmaları, 2.1.15 GPU sayaçları |
 | [2.1.10](arsiv/2.1/2.1.10/oyun-analizi/README.md) · [HTML](arsiv/2.1/2.1.10/oyun-analizi/Lemmylevni-2.1.10-Oyun-Analizi.html) | Cronos, Black Flag Resynced, World at War | 87.922 NR karesi, 4× zamanlama aralıkları, Streamline kayıt yükü ve SDR koruması |
