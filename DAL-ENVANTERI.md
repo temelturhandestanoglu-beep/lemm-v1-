@@ -28,14 +28,14 @@ Raporlar [evidence/2.1.17-sade](evidence/2.1.17-sade/README.md) altında topland
 
 | Kayıt | Önce | Sonra |
 |---|---:|---:|
-| Dal | 48 | 48 |
+| Dal | 48 | 44 |
 | Etiket | 29 | 29 |
 | Yayın | 6 | 6 |
 | Geçici derleme dosyası | 926 | 807 |
 
 Depo sahibi silmeleri 23 Aralık 2026, 10:30’da onayladı. Geçici dosyalar ve kırmızı denetim kayıtları silindi.
 
-**Dört dal silinmeyi bekliyor.** Claude oturumu dal silemiyor, GitHub isteği 403 ile dönüyor.
+**Dört dal 23 Aralık 2026’da silindi.**
 
 | Biten dal | Son kayıt | Sonucu nerede |
 |---|---|---|
