@@ -26,7 +26,16 @@ Yeni paket Latest olarak doğrulandı. 2.2 yayını 491696824 kaldırıldı. 2.2
 
 Raporlar [evidence/2.1.17-sade](evidence/2.1.17-sade/README.md) altında toplandı, [rapor dizinine](evidence/README.md) ve [çalışma arşivine](evidence/arsiv/README.md) bağlandı. Biten dört dalın bütün kayıtları [arşiv dalına](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arsiv/tum-dallar-20261130/DALLAR.md) eklendi. Arşivdeki eski kayıtlar değişmedi. Yayınlar, etiketler ve `kaynak/*` dalları aynı.
 
-**Silmeler depo sahibinin onayını bekliyor.**
+| Kayıt | Önce | Sonra |
+|---|---:|---:|
+| Dal | 48 | 48 |
+| Etiket | 29 | 29 |
+| Yayın | 6 | 6 |
+| Geçici derleme dosyası | 926 | 807 |
+
+Depo sahibi silmeleri 23 Aralık 2026, 10:30’da onayladı. Geçici dosyalar ve kırmızı denetim kayıtları silindi.
+
+**Dört dal silinmeyi bekliyor.** Claude oturumu dal silemiyor, GitHub isteği 403 ile dönüyor.
 
 | Biten dal | Son kayıt | Sonucu nerede |
 |---|---|---|
@@ -37,12 +46,12 @@ Raporlar [evidence/2.1.17-sade](evidence/2.1.17-sade/README.md) altında topland
 
 Bir dalı geri getirmek için `git push origin <son kayıt>:refs/heads/<dal>`.
 
-Listede ayrıca 22–23 Aralık’ın 75 kırmızı `clang-format Check` çalışması var. Bu denetim üst kaynak kodu yüzünden her push’ta başarısız oluyor. Kapatılması da onay bekliyor.
+22–23 Aralık’ın 75 kırmızı `clang-format Check` çalışması silindi ve bu denetim Actions ayarından kapatıldı. Üst kaynak kodu yüzünden her push’ta başarısız oluyordu. Dosyası duruyor, yeniden açılabilir.
 
 <details>
-<summary>Gereksiz 119 geçici dosya, 2.656.746.673 bayt</summary>
+<summary>Silinen 119 geçici dosya, 2.656.746.673 bayt</summary>
 
-Derleme günlükleri kalır. Ölçüm dosyalarındaki sayılar günlüklerde ve raporda da var. Eski paketler ve ara derlemeler kendi kaydından yeniden üretilebilir. İlk Sade paketi (17589543215), güncel paket (17633070735) ve onun derlemesi (17632341303) listede yok.
+Derleme günlükleri kaldı. Ölçüm dosyalarındaki sayılar günlüklerde ve raporda da var. Eski paketler ve ara derlemeler kendi kaydından yeniden üretilebilir. İlk Sade paketi (17589543215), güncel paket (17633070735) ve onun derlemesi (17632341303) duruyor.
 
 | Çalışma | Ne | Dosya kimlikleri | Bayt |
 |---|---|---|---:|

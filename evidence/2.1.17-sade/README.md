@@ -11,9 +11,9 @@
 | Derleme bitişi | Kayıt | Durum |
 |---|---|---|
 | **23 Aralık, 09:05** | [fb3ff0e1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/fb3ff0e11e07aa08b1b4d45511e83739f7a5ae01) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51258750216) | **Güncel.** Oyun denemesi bekleniyor |
-| 23 Aralık, 06:29 | [54c89277](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/54c8927736a3481ed7aa7e2e95b742ba453c0386) · [derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51233752527) | Önceki kural. Yerini güncel paket aldı |
-| 23 Aralık, 04:51 | [8044a9ec](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8044a9ecbd614b80f4b0cd98f4024cfbf062fd93) | Kullanmayın. Kenar onarımı namlu parlamasında XeFG karelerini bozuyordu |
-| 23 Aralık, 00:51 | [543836c3](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/543836c31f01e2c0b22e6ad23c07950406f7dcf6) | Ara paket. Son paket denetimi dosya indirmede kaldı |
+| 23 Aralık, 06:29 | [54c89277](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/54c8927736a3481ed7aa7e2e95b742ba453c0386) · [derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51233752527) | Önceki kural. Yerini güncel paket aldı, paketi silindi |
+| 23 Aralık, 04:51 | [8044a9ec](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8044a9ecbd614b80f4b0cd98f4024cfbf062fd93) | Kenar onarımı namlu parlamasında XeFG karelerini bozuyordu. Paketi silindi |
+| 23 Aralık, 00:51 | [543836c3](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/543836c31f01e2c0b22e6ad23c07950406f7dcf6) | Ara paket. Son paket denetimi dosya indirmede kaldı. Paketi silindi |
 | 22 Aralık, 23:27 | [53c9bb8d](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/53c9bb8d5310e22d76755636c6bec05806841698) | İlk paket. Oyunda denenen tek paket, karşılaştırma için duruyor |
 
 **İlk paketin oyun denemesi, 22 Aralık, RX 9070 XT.** Cronos’ta 3,00 güçte, hızlı kamera dönüşünde kaskın bir önceki sınırı duvarda görünüyordu. “Bunun dışında görüntü çok güzel.” Ekstrapolasyon videosunda görülmedi. Üç oyunun günlüğünde NR veya XeFG hatası yok. [Oyun kayıtları](oyun-analizi/README.md)
