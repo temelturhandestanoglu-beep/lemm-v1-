@@ -219,7 +219,7 @@ jobs:
           git worktree add "$RUNNER_TEMP/base" "$base"
           python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
 
-  # OpenFG 0.1.1 and OpenSR 0.1.2 (OpenNeuralRendering, GPL-3.0-or-later), built here from their sources at pinned
+  # OpenFG 0.1.3 and OpenSR 0.1.4 (OpenNeuralRendering, GPL-3.0-or-later), built here from their sources at pinned
   # commits. NVIDIA's nvngx_dlssg.dll (Streamline 2.12.0, pinned SHA-256) is read at build time only, to list the
   # network shapes OpenFG's kernels are made for; it never enters the artifact or a package. The runtimes read the
   # weights from the game's own NVIDIA files on the player's PC.
@@ -227,12 +227,12 @@ jobs:
   open-runtimes:
     if: >-
       !contains(github.event.head_commit.message, '[tests only]') &&
-      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon')
+      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test')
     runs-on: windows-2022
     timeout-minutes: 90
     env:
-      OPENFG_SHA: 83ca4ddbc925d7bc2553e3961b847516f45b02fa
-      OPENSR_SHA: 582d0f6f7c6fc3694a21f60316bfeeb35ba96517
+      OPENFG_SHA: 127df876c3449bc1260220ac81df0737f2b129ee
+      OPENSR_SHA: e689b860dda5d9590f188ed22f83f99f8fe43d1e
       SL_URL: https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.12.0/streamline-sdk-v2.12.0.zip
       SL_SHA: F5C0A3D870707DDDC3570FB4BCD3655CF48A8A68C3A9D342910CFA21B77DCF48
       DLSSG_SHA: 135EAF0733C1E37381A8C28ABCF7A862404A54132B81787C04E35D09EFC5E36F
@@ -262,7 +262,7 @@ jobs:
       - name: OpenFG derlemesi
         shell: cmd
         run: |
-          cmake -S "%RUNNER_TEMP%\OpenFG\runtime" -B "%RUNNER_TEMP%\OpenFG\runtime\build" -G "Visual Studio 17 2022" -A x64 || exit /b 1
+          cmake -S "%RUNNER_TEMP%\OpenFG\runtime" -B "%RUNNER_TEMP%\OpenFG\runtime\build" -G "Visual Studio 17 2022" -A x64 -DOPENFG_ASI=OFF -DOPENFG_ASI_LEGACY=OFF || exit /b 1
           cmake --build "%RUNNER_TEMP%\OpenFG\runtime\build" --config Release --target OpenFgRuntime ofg_net_names -- /m /v:minimal || exit /b 1
           dir "%RUNNER_TEMP%\OpenFG\runtime\build\stage"
       - name: OpenFG cekirdekleri (NVIDIA dosyasi yalniz derlemede okunur)
@@ -284,7 +284,7 @@ jobs:
       - name: OpenSR derlemesi
         shell: cmd
         run: |
-          cmake -S "%RUNNER_TEMP%\OpenSR\runtime" -B "%RUNNER_TEMP%\OpenSR\out\rt\build" -G "Visual Studio 17 2022" -A x64 || exit /b 1
+          cmake -S "%RUNNER_TEMP%\OpenSR\runtime" -B "%RUNNER_TEMP%\OpenSR\out\rt\build" -G "Visual Studio 17 2022" -A x64 -DOSR_ASI=OFF -DOSR_ASI_LEGACY=OFF || exit /b 1
           cmake --build "%RUNNER_TEMP%\OpenSR\out\rt\build" --config Release --target OpenSrRuntime -- /m /v:minimal || exit /b 1
           dir "%RUNNER_TEMP%\OpenSR\out\rt\build\stage"
       - name: Calisma zamanlarini topla ve denetle
@@ -868,22 +868,23 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'original.zip') -From217
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-  # 2.1.17 test of Sade and of the tone and colour match (off by default), both in one package as the owner asked on
-  # 23 Dec 2026: a complete installer for his own game comparison. No release, tag or published file is made or changed.
-  # It is the published 2.1.17 + Extrapolation package with the two DLLs built above and Sade's two shaders
-  # (tests/lemmylevni2/sade217.py). Its models are the published package's own, already public there.
+  # 2.1.17 test of Sade, of the tone and colour match (off by default) and of OpenNR 0.8.1's OpenFG and OpenSR, all in one
+  # package as the owner asked on 23 Dec 2026: a complete installer for his own game comparison. No release, tag or published
+  # file is made or changed. It is the published 2.1.17 + Extrapolation package with the DLLs and the runtimes built above,
+  # OptiScaler.ini and Sade's two shaders (tests/lemmylevni2/sade217.py). Its models are the published package's own, already
+  # public there.
   sade:
     if: >-
       github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' &&
       !contains(github.event.head_commit.message, '[tests only]')
     # The owner waits for the package: it is made as soon as this commit's build is there. The other tests run beside it.
-    needs: build
+    needs: [build, open-runtimes]
     runs-on: windows-2022
     timeout-minutes: 60
     env:
       PYTHONUTF8: '1'
       AD: Lemmylevni-2.1.17
-      TEST: Lemmylevni-2.1.17-Sade-Hizli-Test-Tam-Kurulum
+      TEST: Lemmylevni-2.1.17-Sade-OpenFG-Test-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
         with:
@@ -892,6 +893,10 @@ jobs:
         with:
           name: lemmylevni-2-build
           path: ${{ runner.temp }}/build
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-runtimes
+          path: ${{ runner.temp }}/open-runtimes
       - name: Download and verify the published 2.1.17 + Extrapolation installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -907,12 +912,12 @@ jobs:
             sleep $((attempt * 10))
           done
           exit 1
-      - name: Replace the two DLLs, add the two shaders, verify every entry
+      - name: Replace the DLLs, the runtimes and the ini, add the two shaders, verify every entry
         shell: bash
         run: |
           set -euo pipefail
           export LEMMY_217_CI_ZIP="$RUNNER_TEMP/build/dist/$AD.zip"
-          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/ana.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/$TEST.zip"
+          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/ana.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/open-runtimes" "$RUNNER_TEMP/$TEST.zip"
           python -B tools/zip-denetim.py "$RUNNER_TEMP/$TEST.zip"
           cd "$RUNNER_TEMP" && 7z x -y -oindir "$TEST.zip" > /dev/null
       # The artifact service zips the folder: the owner downloads one ZIP with KUR.bat at its root.
