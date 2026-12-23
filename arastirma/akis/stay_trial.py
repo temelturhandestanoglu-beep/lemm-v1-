@@ -36,7 +36,8 @@ W, H = 2560, 1440
 RING = '--ring' in sys.argv       # the ring around what stays put (stay_fit.py), twelve frames
 HUD = '--hud' in sys.argv        # the product's still-HUD layer (LEMMY_HUD213) beside the mask, fourteen frames
 GPU = '--gpu' in sys.argv        # the D3D12 pass, twelve frames
-MORE = '--more' in sys.argv      # what the repair could still gain, twelve frames
+LESS = '--far' in sys.argv       # which farther places to believe, twelve frames
+MORE = LESS or '--more' in sys.argv      # what the repair could still gain, twelve frames
 UI = '--ui' in sys.argv          # what stays put as XeFG's UI texture, twelve frames
 LAST = 12 if RING or GPU or MORE or UI else 14 if HUD else s.FRAMES
 
@@ -131,7 +132,9 @@ def main():
                 guides = dict(raw=guides['raw'], fill=model, gpu=done['fixed'], true=guides['true'])
             if MORE:
                 fit = lambda **k: stay_fit.repair(pictures, plain['raw'], True, **k)
-                guides = dict(raw=guides['raw'], fill=fit(), wide=fit(wide_too=True), twice=fit(turns=2), both=fit(wide_too=True, turns=2),
+                guides = dict(fill=fit(), wide=fit(wide_too=True), far35=fit(wide_too=True, far=(.35, 4.)), far25=fit(wide_too=True, far=(.25, 3.)),
+                              early=fit(wide_too=True, far=(.35, 4.), steps=2.)) if LESS else dict(
+                              raw=guides['raw'], fill=fit(), wide=fit(wide_too=True), twice=fit(turns=2), both=fit(wide_too=True, turns=2),
                               fine=fit(wide_too=True, turns=2, refine=(.5,)), bound=fit(truth=guides['true']), true=guides['true'])
                 luma = [stay_fit.whole(p) for p in pictures]
                 grid = np.meshgrid(np.arange(W, dtype='f4'), np.arange(H, dtype='f4'))
