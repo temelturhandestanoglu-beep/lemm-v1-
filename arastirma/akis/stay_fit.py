@@ -40,10 +40,10 @@ def cross(now, before, v, grid):
 WIDE = [(d*x, d*y) for d in (26, 52) for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (.7, -.7), (-.7, .7), (-.7, -.7))]
 
 
-def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=False, turns=1, refine=False, truth=None):
+def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=False, turns=1, refine=(), truth=None):
     """flows: previous minus current, full-size pixels. Returns the same for every frame.
-    wide_too: asks 16 places farther off as well. turns: the search again over what it has put right. refine: the chosen
-    vector's own surroundings, half a texel around. truth: a bound, the true vector wherever the search looks at all."""
+    wide_too: asks 16 places farther off as well. turns: the search again over what it has put right. refine: steps of a
+    last search around the chosen vector, in half-size texels. truth: a bound, the true vector wherever the search looks at all."""
     out = [np.array(flows[0], 'f4')]
     before = half(pictures[0])
     h, w = before.shape
@@ -62,10 +62,10 @@ def repair(pictures, flows, fill=False, share=.5, steps=3., bad=6., wide_too=Fal
                 m = e < best
                 best[m] = e[m]
                 pick[m] = c[m]
-            if refine and turn == turns-1:
+            for step in (refine or ()) if turn == turns-1 else ():
                 base = pick.copy()
-                for s in ((.5, 0), (-.5, 0), (0, .5), (0, -.5), (.5, .5), (.5, -.5), (-.5, .5), (-.5, -.5)):
-                    c = base+np.array(s, 'f4')
+                for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                    c = base+np.array((step*x, step*y), 'f4')
                     e = cost(now, before, c, grid)
                     m = e < best-.25
                     best[m] = e[m]

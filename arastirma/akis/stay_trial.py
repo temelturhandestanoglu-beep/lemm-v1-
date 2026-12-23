@@ -10,6 +10,8 @@ stay    the same guide through the stay mask
 eight   F5 only: nothing where F5's still age is 8 or more, the old rule used as a mask
 true    the true motion: what XeFG makes of a perfect guide
 gpu     --gpu: the ring repair as the product's own D3D12 pass (GuideRepair.h) beside its numpy model (fill)
+none, still8, mark12.., soft, known   --ui: the repaired guide, and what stays put handed to XeFG as its own UI texture: found from the
+        game's frames (stay_layer.py) or known from the drawing (a bound)
 wide, twice, both, fine, bound   --more: the model with farther places, a second search, the two together, a last half
         texel around the choice, and the true vector wherever the search looks (what a perfect choice would give)
 layer   --hud: the raw guide, and the menu's "Restore opaque HUD on generated frames" (both: with the mask as well)"""
@@ -27,6 +29,7 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT/'tests/motion')]
 import build
 import stay_fit
+import stay_layer
 import stay_scenes as s
 
 W, H = 2560, 1440
@@ -34,7 +37,8 @@ RING = '--ring' in sys.argv       # the ring around what stays put (stay_fit.py)
 HUD = '--hud' in sys.argv        # the product's still-HUD layer (LEMMY_HUD213) beside the mask, fourteen frames
 GPU = '--gpu' in sys.argv        # the D3D12 pass, twelve frames
 MORE = '--more' in sys.argv      # what the repair could still gain, twelve frames
-LAST = 12 if RING or GPU or MORE else 14 if HUD else s.FRAMES
+UI = '--ui' in sys.argv          # what stays put as XeFG's UI texture, twelve frames
+LAST = 12 if RING or GPU or MORE or UI else 14 if HUD else s.FRAMES
 
 
 def motions(exe, tmp, engine, mask, pictures):
@@ -60,8 +64,13 @@ def motions(exe, tmp, engine, mask, pictures):
     return out, cuts
 
 
-def between(exe, tmp, pictures, flow):
-    """XeFG's own frames between each pair."""
+def between(exe, tmp, pictures, flow, layers=None):
+    """XeFG's own frames between each pair. layers: per frame, how much of each pixel is handed over as UI (0..1)."""
+    (tmp/'ui.bin').unlink(missing_ok=True)
+    if layers is not None:
+        with (tmp/'ui.bin').open('wb') as f:
+            for p, a in zip(pictures, layers):
+                np.dstack([np.rint(p*a[..., None]), np.rint(255*a)]).astype('u1').tofile(f)
     for p in list(tmp.glob('rgba-*.bin'))+list(tmp.glob('buffer-*.u8')):
         p.unlink()
     with (tmp/'planes.bin').open('wb') as f:
@@ -123,7 +132,7 @@ def main():
             if MORE:
                 fit = lambda **k: stay_fit.repair(pictures, plain['raw'], True, **k)
                 guides = dict(raw=guides['raw'], fill=fit(), wide=fit(wide_too=True), twice=fit(turns=2), both=fit(wide_too=True, turns=2),
-                              fine=fit(wide_too=True, turns=2, refine=True), bound=fit(truth=guides['true']), true=guides['true'])
+                              fine=fit(wide_too=True, turns=2, refine=(.5,)), bound=fit(truth=guides['true']), true=guides['true'])
                 luma = [stay_fit.whole(p) for p in pictures]
                 grid = np.meshgrid(np.arange(W, dtype='f4'), np.arange(H, dtype='f4'))
                 print('  the ring of 24 px around what stays put: vector error, share over 1 px, and what it shows (luma steps)')
@@ -137,6 +146,17 @@ def main():
                         px = np.linalg.norm(a-b, axis=-1)[ring]
                         sums += (px.sum(), (px > 1).sum(), np.abs(at(a)-at(b))[ring].sum(), ring.sum())
                     print(f'    {key:6s} {sums[0]/max(sums[3], 1):7.3f} px  {100*sums[1]/max(sums[3], 1):5.1f} %  {sums[2]/max(sums[3], 1):6.3f}', flush=True)
+            layers = {}
+            if UI:
+                fixed = stay_fit.repair(pictures, plain['raw'], True)
+                layers = dict(still8=stay_layer.found(pictures, 8), mark12=stay_layer.marked(pictures, masked['marks'], 12),
+                              mark30=stay_layer.marked(pictures, masked['marks'], 30), soft=stay_layer.marked(pictures, masked['marks'], 8, 40))
+                layers['known'] = [np.isin(k, (s.CROSS, s.TEXT)).astype('f4') for k in kinds]
+                guides = dict(none=fixed, **{key: fixed for key in layers})
+                for key, v in layers.items():
+                    on = np.array(v[4:]) > .5
+                    print(f'  {key}: handed over', {s.NAMES[k]: round(100*float(on[np.array(kinds[4:]) == k].mean()), 1)
+                                                     for k in np.unique(kinds[4:])}, flush=True)
             if HUD:
                 guides = dict(raw=guides['raw'], layer=guides['raw'], stay=guides['stay'], both=guides['stay'])
             row = {}
@@ -166,7 +186,7 @@ def main():
             half = [scene.picture(t+.5) for t in range(LAST-1)]
             print('generated frames, mean |error| in 8-bit codes: on it | the ring of 24 px around it')
             for key, flow in guides.items():
-                frames = between(xefg.with_name('check-hud.exe') if HUD and key in ('layer', 'both') else xefg, run, pictures, flow)
+                frames = between(xefg.with_name('check-hud.exe') if HUD and key in ('layer', 'both') else xefg, run, pictures, flow, layers.get(key))
                 total = {}
                 for t in range(first, LAST-1):
                     e = np.abs(frames[t].astype('i2')-half[t][0]).mean(-1).astype('f4')

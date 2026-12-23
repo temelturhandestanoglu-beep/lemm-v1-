@@ -90,6 +90,25 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
         xefgSwapChainSetUiCompositionState(ctx, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED) !=
         XEFG_SWAPCHAIN_RESULT_SUCCESS) return 41;
 #endif
+    // ui.bin (research): one R8G8B8A8 plane per frame, colour times alpha and alpha, handed over as the UI texture.
+    std::ifstream uiInput;
+    ComPtr<ID3D12Resource> uiPlane, uiStaging;
+    if (replay) uiInput.open("ui.bin",std::ios::binary);
+    const bool withUi = replay && uiInput.good();
+    if (withUi) {
+        D3D12_RESOURCE_DESC ud=rd;
+        ud.Format=DXGI_FORMAT_R8G8B8A8_UNORM; ud.Flags=D3D12_RESOURCE_FLAG_NONE;
+        D3D12_HEAP_PROPERTIES upload {D3D12_HEAP_TYPE_UPLOAD};
+        D3D12_RESOURCE_DESC buf {};
+        buf.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;
+        buf.Width=plane; buf.Height=buf.DepthOrArraySize=buf.MipLevels=buf.SampleDesc.Count=1;
+        buf.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        if (FAILED(d->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&ud,read,nullptr,IID_PPV_ARGS(&uiPlane))) ||
+            FAILED(d->CreateCommittedResource(&upload,D3D12_HEAP_FLAG_NONE,&buf,D3D12_RESOURCE_STATE_GENERIC_READ,
+                                              nullptr,IID_PPV_ARGS(&uiStaging))) ||
+            xefgSwapChainSetUiCompositionState(ctx, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED) !=
+                XEFG_SWAPCHAIN_RESULT_SUCCESS) return 45;
+    }
     unsigned pairs=0;
     for (UINT i=1;i<=(replay?frames:12u);++i)
     {
@@ -151,6 +170,25 @@ static int present(HWND window, ID3D12Device* d, ID3D12CommandQueue* q, IDXGISwa
             info.validity=XEFG_SWAPCHAIN_RV_ONLY_NOW;
             info.resourceSize={w,h}; info.pResource=guide[m].Get(); info.incomingState=read;
             if (xefgSwapChainD3D12TagFrameResource(ctx,list.Get(),i,&info)<0) return 14;
+        }
+        if (withUi) {
+            void* ptr=nullptr;
+            D3D12_RANGE none {0,0};
+            if (FAILED(uiStaging->Map(0,&none,&ptr))) return 46;
+            uiInput.read(static_cast<char*>(ptr),plane);
+            uiStaging->Unmap(0,nullptr);
+            if (!uiInput) return 47;
+            change(uiPlane.Get(),read,D3D12_RESOURCE_STATE_COPY_DEST);
+            D3D12_TEXTURE_COPY_LOCATION src {}, to {};
+            src.pResource=uiStaging.Get(); src.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+            src.PlacedFootprint={0,{DXGI_FORMAT_R8G8B8A8_UNORM,w,h,1,w*4}};
+            to.pResource=uiPlane.Get(); to.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            list->CopyTextureRegion(&to,0,0,0,&src,nullptr);
+            change(uiPlane.Get(),D3D12_RESOURCE_STATE_COPY_DEST,read);
+            xefg_swapchain_d3d12_resource_data_t info {};
+            info.type=XEFG_SWAPCHAIN_RES_UI; info.validity=XEFG_SWAPCHAIN_RV_ONLY_NOW;
+            info.resourceSize={w,h}; info.pResource=uiPlane.Get(); info.incomingState=read;
+            if (xefgSwapChainD3D12TagFrameResource(ctx,list.Get(),i,&info)<0) return 48;
         }
 #ifdef HUD_LIVE_213
         if (cycle && i == 4)
