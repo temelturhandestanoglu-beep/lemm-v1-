@@ -53,6 +53,15 @@ jobs:
             $env:ACILIS_DEBUG = '1'
           }
           Get-ChildItem (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler') | ForEach-Object { Write-Host $_.FullName $_.Length }
+          $zip = Join-Path $env:RUNNER_TEMP 'warp.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'warp')
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp') -Recurse -File | ForEach-Object { Write-Host $_.FullName $_.Length }
+          $warp = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp') -Recurse -File -Filter d3d10warp.dll | Where-Object { $_.FullName -match '[\\/]x64[\\/]|amd64' } | Select-Object -First 1
+          $imza = Get-AuthenticodeSignature -LiteralPath $warp.FullName
+          Write-Host $warp.FullName $warp.VersionInfo.FileVersion $imza.Status $imza.SignerCertificate.Subject
+          if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'WARP signature' }
+          Copy-Item $warp.FullName $oyun
           $kod = 0
           foreach ($ne in 'dx11') {
             & (Join-Path $oyun 'acilis217.exe') 1 $ne
