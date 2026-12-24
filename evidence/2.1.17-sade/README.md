@@ -12,7 +12,8 @@
 
 | Derleme bitişi | Kayıt | Durum |
 |---|---|---|
-| **24 Aralık, 05:59** | [f62a7741](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f62a7741) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51491238099) | **Güncel.** Sade daha az işle aynı görüntüyü veriyor. OpenNR 0.8.1’in OpenFG 0.1.3 ve OpenSR 0.1.4’ü aynı pakette. Oyun denemesi bekleniyor |
+| **24 Aralık, 07:15** | [73ec940f](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/73ec940f) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51503515988) | **Güncel.** Bir önceki paketle bit bit aynı görüntü, ekran kartı belleği daha az bekliyor. OpenFG 0.1.3 ve OpenSR 0.1.4 aynı. Oyun denemesi bekleniyor |
+| 24 Aralık, 05:59 | [f62a7741](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f62a7741) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51491238099) | Sade daha az işle aynı görüntüyü veriyor. OpenNR 0.8.1’in OpenFG 0.1.3 ve OpenSR 0.1.4’ü ilk kez bu pakette. Oyunda denenmedi, yerini güncel paket aldı |
 | 23 Aralık, 15:35 | [ea986d71](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51328926902) | 23 Aralık akşamı üç oyunda denendi: görüntü beğenildi, eski oyunlarda FPS belirgin düştü. Görüntünün ölçüsü bu paket, karşılaştırma için duruyor |
 | 23 Aralık, 09:05 | [fb3ff0e1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/fb3ff0e11e07aa08b1b4d45511e83739f7a5ae01) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51258750216) | Çok hızlı dönüşte, lekeli parlak duvarda karakterin yanında 2–3 karelik koyu benekler çiziyordu. Oyunda denenmedi, yerini sonraki paket aldı. Paketi silindi |
 | 23 Aralık, 06:29 | [54c89277](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/54c8927736a3481ed7aa7e2e95b742ba453c0386) · [derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51233752527) | Önceki kural. Yerini sonraki paket aldı, paketi silindi |
@@ -32,7 +33,8 @@ Sade’nin yeni açılan yeri tamamlayan bölümü her pikselde yüzü aşkın y
 
 - **Görüntü:** önceki paketle karşılaştırıldı. Ağın girdisi bit bit aynı. Hiç görülmemiş yedi sahnede piksellerin en çok %0,19’u 255 basamakta 2’den çok ayrılıyor. 2560 × 1440’ta sekiz gerçek görüntüde en çok %0,34.
 - **Yolda iki sınav kaldı, iki hata bulundu ve giderildi:** düz duvarda 9,5 basamağa varan blok kenarı ve küçük resimde ayrıntı kaybı. [Sınavlar, hatalar, denenip alınmayanlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/claude-ogrenilmis-gecis/cizgi/HIZ-SONUC.md)
-- **Hız ölçülmedi.** Hesaba göre ilk paketin düzeyinde. Ekstrapolasyon’a kalan fark kapanmadı: 1440p’de tahminen 0,6–1 ms.
+- **Bellek bekleme:** ekran kartının çalışma grupları okuyup hesaplıyor, sonra yeniden okuyup bekliyordu. Güncel pakette okuyacaklarını baştan birlikte istiyorlar. Hesap aynı, görüntü bir önceki paketle bit bit aynı. AMD’nin açık derleyicisine göre ekrana yazan adımın gecikmesi 30.528 çevrimden 8.940’a iniyor (döngüler tahminî tartılır, süre ölçümü değildir).
+- **Hız ölçülmedi.** Hesaba göre ilk paketin düzeyinde ya da biraz altında. Ekstrapolasyon’a kalan fark kapanmadı: 1440p’de tahminen 0,5–1 ms.
 - **Kare yeniden kullanım** hızlı yöntemlerle durur. Ekstrapolasyon ile birlikte denendi: ağın yükü yarıya indi, ama eski sınırlar iz olarak geri geldi ve ani ışıkta renk bozuldu. Alınmadı.
 
 ## Görüntünün ölçüsü (23 Aralık paketi)
