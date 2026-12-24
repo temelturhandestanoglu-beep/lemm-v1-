@@ -30,8 +30,8 @@ Oyunda denenen [5dba0cd5](https://github.com/temelturhandestanoglu-beep/lemm-v1-
 İşlem öncesinde 44 dal, 29 etiket, 6 yayın, 1.654 çalışma ve 833 Actions dosyası vardı. Aday dalıyla birlikte dal sayısı 45 oldu.
 
 - Silinecek eski test paketleri `17753178081`, `17766331975`, `17768507276`, `17770629846`, `17773617365`, `17780757029`, `17782705828`. İlk beşinde açılış hatası var. Son ikisi aynı ürünün yeniden paketlenmiş kopyaları. Oyunda kullanılan `17775763972` korunacak.
-- Çalışma kayıtları için başlangıçtaki 44 dalın uçları esas alındı (`ana` → `740c016c`). 24 Aralık 2026 saat 20.30 TSİ öncesindeki kayıtlar arasından `lemmylevni-2.yml`, `surum-yayimla.yml`, `smooth.yml`, `just_build*.yml` ve `release_debug.yml` çıkarıldı. On bir haneli kimliği herhangi bir metin dosyasında geçen kayıtlar da çıkarıldı. Kalan 1.065 kaydın 256’sı `clang-format.yml`, 809’u diğer işler. 330 çalışmanın 446 bağlı dosyası var. Bağlı dosyalar için ayrıca onay gelmedikçe yalnız dosyasız 735 kayıt silinecek.
-- Aşağıdaki uçlar `arsiv/tum-dallar-20261130` geçmişine eklenecek. Arşivde yalnız `DALLAR.md` değişecek. Her birinin arşivde bulunduğu ve dal ucunun değişmediği doğrulanınca üç dal silinecek.
+- Çalışma kayıtları için başlangıçtaki 44 dalın uçları esas alındı (`ana` → `740c016c`). 24 Aralık 2026 saat 20.30 TSİ öncesindeki kayıtlar arasından `lemmylevni-2.yml`, `surum-yayimla.yml`, `smooth.yml`, `just_build*.yml` ve `release_debug.yml` çıkarıldı. On bir haneli kimliği herhangi bir metin dosyasında geçen kayıtlar da çıkarıldı. Kalan 1.065 kaydın 256’sı `clang-format.yml`, 809’u diğer işler. 330 çalışmanın 446 bağlı dosyası var. Depo sahibi 1.065 kaydın tümünün ve bu kayıtlarla birlikte kaldırılacak 446 bağlı dosyanın silinmesini ayrıca onayladı. Diğer 735 kayıtta dosya yok.
+- Aşağıdaki uçlar `arsiv/tum-dallar-20261130` geçmişine [203033a0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/203033a00b499bd3af9b42950ee201640e5f0822) ile eklendi. Yalnız `DALLAR.md` değişti. Üç uç da `git merge-base --is-ancestor` sınamasını geçti. Uçlar değişmemişse üç dal silinecek.
 
 | Dal | Son kayıt |
 |---|---|
