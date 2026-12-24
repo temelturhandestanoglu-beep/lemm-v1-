@@ -114,7 +114,8 @@ struct Frame {
 }
 namespace DlssNr::Backend { enum class Kind { Mochizuki }; }
 struct State {
-    struct Feature { int GetFeatureFlags(){return 0;} } *currentFeature=nullptr;
+    struct Feature { UINT w=0,h=0; int GetFeatureFlags(){return 0;} UINT DisplayWidth(){return w;} UINT DisplayHeight(){return h;} }
+        *currentFeature=nullptr;
     static State& Instance(){static State s; return s;}
 };
 std::atomic<bool> historyBreak=false;
@@ -189,6 +190,27 @@ void inputs(){
     check(grid(0,0),"FFX high resolution metadata does not change render MV");
     flags=1;p.activeWidth=p.activeHeight=0;
     check(grid(3840,2160),"no active override retains NGX display extent");
+    // GetOptimalSettings left the render size in the evaluate block (OpenNR 0.8.1's fault, The Witcher 3).
+    State::Feature upscaler;upscaler.w=3840;upscaler.h=2160;
+    p.v[NVSDK_NGX_Parameter_OutWidth]=1920;p.v[NVSDK_NGX_Parameter_OutHeight]=1080;
+    check(grid(1920,1080),"no upscaler of ours: the block is all there is");
+    State::Instance().currentFeature=&upscaler;
+    check(grid(3840,2160),"display MV at the upscaler's output, not at the overwritten size");
+    m.desc.Width=1920;m.desc.Height=1080;
+    check(grid(1920,1080),"a motion texture of the render size stays so");
+    m.desc.Width=4096;m.desc.Height=2176;upscaler.w=1920;upscaler.h=1080;
+    check(grid(1920,1080),"native AA: render and output are one size");
+    upscaler.w=3840;upscaler.h=2160;flags=3;
+    check(grid(0,0),"render resolution MV are not touched");flags=1;
+    {
+        ID3D12Resource out;out.desc.Width=3840;out.desc.Height=2160;
+        AmdPreSr::Frame f;f.colour=&out;f.motion=&m;
+        check(!Bypass(&p,f,true)&&f.width==3840&&f.height==2160&&f.guideWidth==1920,"post-SR frame is the whole output");
+    }
+    p.v[NVSDK_NGX_Parameter_OutWidth]=2560;p.v[NVSDK_NGX_Parameter_OutHeight]=1440;
+    check(grid(2560,1440),"another output size the block names is kept");
+    p.v[NVSDK_NGX_Parameter_OutWidth]=3840;p.v[NVSDK_NGX_Parameter_OutHeight]=2160;
+    State::Instance().currentFeature=nullptr;
     c.desc.Width=4096;c.desc.Height=2176;
     check(attempt(true)==2,"post-SR display MV");
     m.desc.Width=1920;m.desc.Height=1080;flags=3;

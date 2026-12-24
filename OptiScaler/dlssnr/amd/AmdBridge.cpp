@@ -675,10 +675,27 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     UINT renderWidth = 0, renderHeight = 0;
     params->Get(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width, &renderWidth);
     params->Get(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height, &renderHeight);
+    // GetOptimalSettings writes the render size to the block's OutWidth/OutHeight, and Streamline calls it on the block it
+    // also evaluates with (The Witcher 3 in a cutscene, OpenNR 0.8.1): NR after the upscaler then ran on the top left corner
+    // of the output, and full resolution vectors were read at the render size. The upscaler knows its output.
+    const auto outputSize = [&](ID3D12Resource* on, UINT& width, UINT& height)
+    {
+        params->Get(NVSDK_NGX_Parameter_OutWidth, &width);
+        params->Get(NVSDK_NGX_Parameter_OutHeight, &height);
+        auto* upscaler = State::Instance().currentFeature;
+        if (!on || !upscaler || !width || !height || width != renderWidth || height != renderHeight)
+            return;
+        const UINT displayWidth = upscaler->DisplayWidth(), displayHeight = upscaler->DisplayHeight();
+        const auto held = on->GetDesc();
+        if (displayWidth > width && displayHeight > height && displayWidth <= held.Width && displayHeight <= held.Height)
+        {
+            width = displayWidth;
+            height = displayHeight;
+        }
+    };
     if (afterUpscale)
     {
-        params->Get(NVSDK_NGX_Parameter_OutWidth, &f.width);
-        params->Get(NVSDK_NGX_Parameter_OutHeight, &f.height);
+        outputSize(f.colour, f.width, f.height);
         f.guideWidth = renderWidth;
         f.guideHeight = renderHeight;
     }
@@ -752,8 +769,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     bool displayMotionDeclared = false;
     if (haveFlags && !(flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) && f.motion)
     {
-        params->Get(NVSDK_NGX_Parameter_OutWidth, &f.motionWidth);
-        params->Get(NVSDK_NGX_Parameter_OutHeight, &f.motionHeight);
+        outputSize(f.motion, f.motionWidth, f.motionHeight);
         displayMotionDeclared = f.motionWidth && f.motionHeight;
         // FFX can advertise its maximum output in OutWidth/Height and bind a smaller active
         // rectangle per dispatch. Read both axes together. Padding is never an active guide.
