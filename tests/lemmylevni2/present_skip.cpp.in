@@ -12,6 +12,18 @@ bool trip;
 bool StandDownIfTripped() { return trip; }
 std::string StandDownNote() { return "hold"; }
 } // namespace DlssNr::AmdBridge
+// NR's beat for a 32-bit game (FrameBeat219.h): told once for every frame that waited for the one before it, with the
+// time from before that wait, and for no other.
+namespace DlssNr::Beat219
+{
+long long clock, waited, told, wrong;
+long long Now() { return ++clock; }
+void Tell(long long ready)
+{
+    ++told;
+    wrong += ready >= waited;
+}
+} // namespace DlssNr::Beat219
 namespace AmdPreSr
 {
 struct GoruntuKoruma
@@ -80,7 +92,13 @@ struct Context
     ResizeWatch resizeWatch {};
     std::string status;
     bool Resume() { return true; }
-    bool WaitForFrame() { return true; }
+    int waits = 0;
+    bool WaitForFrame()
+    {
+        ++waits;
+        DlssNr::Beat219::waited = DlssNr::Beat219::Now();
+        return true;
+    }
     void TimedOut(const char*) {}
     void MeterBegin() {}
 
@@ -124,6 +142,8 @@ int main()
             State::Instance().outputColorSpace.dxgiColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
             c.frame(&b);
             DlssNr::AmdBridge::trip = (scenario == 0 || scenario == 5);
+            const auto told = DlssNr::Beat219::told;
+            const int waits = c.waits;
             if (scenario == 1)
                 b.Format = 100;
             if (scenario == 2)
@@ -142,6 +162,8 @@ int main()
             }
             const bool remade = !c.input;
             const bool output = c.frame(&b, true, scenario == 5);
+            if (DlssNr::Beat219::told - told != c.waits - waits || DlssNr::Beat219::wrong || (scenario == 7 && c.waits == waits))
+                return 11;
             // A frame that made new guide textures must clear the new depth again (2.1.14).
             if (remade && c.input && c.depthHalf)
                 ++stale;
