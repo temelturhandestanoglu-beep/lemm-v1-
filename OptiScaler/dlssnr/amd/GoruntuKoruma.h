@@ -257,7 +257,8 @@ float3 EdgeLine(int2 p,float3 f,float3 e,bool hdr){
  gb/=wb;zb/=wb;
  float whole=(1-smoothstep(2.25,3.,near))*(1-smoothstep(2.4,3.4,far))*smoothstep(20./255.,32./255.,gap)*smoothstep(.5,1.5,wb);
  float over=whole*max(0.,z-zb-max(0.,y-gb)-2./255.);
- [branch]if(!(over>0))return e;
+ // An infinite highlight stays as it is: scaling it to zero would make an invalid pixel for the upscaler.
+ [branch]if(!(over>0&&over<1e30))return e;
  // Only a line is taken back: not below the brightest 3x3 patch of NR's picture this pixel belongs to (an opening).
  // Light wider than two pixels stays as NR made it, and a pixel does not sink below its surroundings. Few pixels come here.
  float v[25];

@@ -185,6 +185,41 @@ if __name__ == '__main__':
                 assert changed <= (1. if name == 'texture' else 0.), (mode, name, changed)
         print('PASS edge_line217', mode, flush=True)
 
+    def check_special(tmp, exe):
+        # Infinite, invalid, negative and huge light, in the game's picture and in NR's: a valid pixel stays valid, an
+        # infinite one stays infinite (scaled to zero it would reach the upscaler as an invalid pixel).
+        rng = np.random.default_rng(1600)
+        made = []
+        for name, game, nr in scenes()[:8]:
+            d = np.abs(over_both(game, nr, nr, name)[1])
+            pair = []
+            for img in (game, nr):
+                a = np.ones((*img.shape[:2], 4), '<f2')
+                a[..., :3] = 3 * img ** 2.2
+                at = (d < 9) & (rng.random(d.shape) < .04)
+                a[at, :3] = rng.choice([np.inf, -np.inf, np.nan, -.01, -5, 65504, 0], (at.sum(), 1))
+                one = (d < 9) & (rng.random(d.shape) < .02)
+                a[one, rng.integers(3)] = np.inf
+                pair.append(a)
+            made.append(pair)
+        for i, (game, nr) in enumerate(made):
+            game.tofile(tmp / f'giris-{i:03d}.rgba')
+            nr.tofile(tmp / f'nr-{i:03d}.rgba')
+            (tmp / f'cikis-{i:03d}.f16').unlink(missing_ok=True)
+        h, w = nr.shape[:2]
+        subprocess.run([exe, tmp, str(w), str(h), str(len(made)), '0', '0', '0', '0', str(ref.FP16 | SADE)],
+                       cwd=tmp, check=True, timeout=240)
+        bad = 0
+        for i, (_, nr) in enumerate(made):
+            out = np.fromfile(tmp / f'cikis-{i:03d}.f16', '<f2').reshape(h, w, 4)
+            valid = np.isfinite(nr[..., :3]).all(-1)
+            assert np.isfinite(out[valid]).all(), (i, 'a valid pixel became invalid')
+            np.testing.assert_array_equal(out[~valid], nr[~valid])
+            y, z = (np.nan_to_num(v[..., :3].astype('f')) @ LUMA for v in (nr, out))
+            assert (z <= np.maximum(y, 0) * 1.002 + 1e-5)[valid & (y >= 0)].all(), (i, 'brighter than NR')
+            bad += int((~valid).sum())
+        print(f'PASS edge_line217 special values: {bad} infinite or invalid pixels kept, none made', flush=True)
+
     with TemporaryDirectory() as folder:
         temp = Path(folder)
         subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
@@ -195,3 +230,4 @@ if __name__ == '__main__':
             runner = warp.compile_test(temp, False)
         for flag in (ref.SDR, SURFACE8, ref.FP16, ref.R11):
             check(temp, runner, flag)
+        check_special(temp, runner)
