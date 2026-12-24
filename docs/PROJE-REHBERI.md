@@ -1,12 +1,14 @@
 # Lemmylevni — proje rehberi
 
-## Güncel temel · 2.1.17
+## Güncel temel · 2.1.18
 
-[İndirme ve kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17-ekstrapolasyon) · [Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-ekstrapolasyon) · [Test raporu](../evidence/2.1.17-ekstrapolasyon/README.md)
+[Kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Geliştirme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.18) · [Testler ve açık bulgular](../evidence/2.1.18/README.md)
 
-22 Aralık 2026 itibarıyla temel kayıt [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57). Bu pakette **Ortak Hızlı 2 Geçiş** ve **Ekstrapolasyon** ayrı seçeneklerdir. Önceki 2.2 serisi arşivdedir.
+[4f4caf75](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/4f4caf75cc7c102290cd331e74d5c32c5a9f095f) kaydında üç geçiş modu var. Gerçek geçişler varsayılandır. `MochizukiRenoPassesMode=1` ve `MochizukiRenoFastUseExtrapolation=false` Sade’yi seçer. İkinci değerin açık olması Ekstrapolasyon’u seçer. Parlak kenar koruması Sade’deki yeni kuralla, diğer iki yöntemde önceki süzgeçle çalışır.
 
-- **Süren çalışma:** [Sade (test)](../evidence/2.1.17-sade/README.md). Dalı [work/lemmylevni-2.1.17-sade-test](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test). Yayımlanmadı. 24 Aralık’ta oyunda denendi, 2.1.18 adayı bunun üstüne hazırlanıyor.
+- [2.1.17 Ekstrapolasyon](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57) ve [Sade testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea48b704de73912175f1dfc24855f71175c049ae) sabit kaynak geçmişindedir.
+- [Önceki oyun kayıtları](../evidence/2.1.17-sade/oyun-analizi/24-aralik.md) ve [2.1.18 dosya farkları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/4f4caf75cc7c102290cd331e74d5c32c5a9f095f/tests/lemmylevni2/delta218.tsv)
+
 - [Denenip elenen yöntemler](../evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler). Yeni bir hızlı geçiş denemeden önce okuyun.
 - [Geliştirme kuralları](../AGENTS.md) ve [dal envanteri](../DAL-ENVANTERI.md)
 - [Oyun analizleri](../evidence/README.md) ve [önceki çalışmalar](../evidence/arsiv/README.md)

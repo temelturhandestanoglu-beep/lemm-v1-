@@ -35,4 +35,4 @@ Yedi sahne ve iki motorun hiçbirinde resmin tamamı kötüleşmedi. İlk onarı
 | Yarım piksellik ek arama | Yeni açılan zeminde yanlış eşleşme buluyor |
 | Aramayı iki kez yapmak | Kazanç yok |
 
-Kod `OptiScaler/dlssnr/amd/GuideRepair.h`, testi `tests/motion/repair217.py`, ikisi de [test dalında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test).
+Kod `OptiScaler/dlssnr/amd/GuideRepair.h`, testi `tests/motion/repair217.py`, ikisi de [test kaydında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea48b704de73912175f1dfc24855f71175c049ae).

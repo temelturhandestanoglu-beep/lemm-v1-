@@ -1,8 +1,8 @@
 # Lemmylevni 2.1.17 · Sade V1, V2 ve V3, Ton ve renk eşleme, OpenFG 0.1.3 (test)
 
-> Yayımlanmadı. Son paket 24 Aralık akşamı iki oyunda denendi, 2.1.18 adayı bunun üstüne hazırlanıyor. Aşağıdaki görüntü ölçümleri yazılımsaldır, RX 9070 XT sonucu değildir.
+> Bu deneme ayrı bir sürüm olarak yayımlanmadı. Sade V3, [2.1.18](../2.1.18/README.md) içinde Sade adıyla yer alıyor. İki oyunun kayıtları önceki test paketine aittir.
 
-24 Aralık 2026 · [Kaynak dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test) · [Sınavlar ve elenen yöntemler](ARASTIRMA.md) · [Eski oyunlarda XeFG](ESKI-OYUNLAR.md) · [Oyun kayıtları](oyun-analizi/README.md) · [Temel sürüm](../2.1.17-ekstrapolasyon/README.md)
+24 Aralık 2026 · [Kaynak kaydı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea48b704de73912175f1dfc24855f71175c049ae) · [Sınavlar ve elenen yöntemler](ARASTIRMA.md) · [Eski oyunlarda XeFG](ESKI-OYUNLAR.md) · [Oyun kayıtları](oyun-analizi/README.md) · [Temel sürüm](../2.1.17-ekstrapolasyon/README.md)
 
 **Sade**, iki geçişi sırayla ölçen Ortak Hızlı’nın verisini kullanır, ekrana başka bir kuralla yazar. Amaç Gerçek 2 Geçiş’e yakın görüntü ve daha az hareket izi. Kare başına bir ağ çağrısı yapılır, yeni bekleme yoktur. Ağın girdisi 2.1.17 ile bayt bayt aynıdır. Menüde **Geçiş modu** listesinde üç geçici seçenek:
 
@@ -14,7 +14,7 @@
 
 Eski test paketinin kayıtlı Sade ayarı V2 olarak açılır. V2 ve V3 açıkken ek bir resim tutulur (1440p’de 29,5 MB). Üç sürüm de NR hazırlanırken arka planda derlenir, oyunda geçiş yaparken görüntü donmaz; bu yüzden ilk açılışta NR birkaç saniye geç gelir. 22 Aralık’ın ilk Sade’si pakette yok.
 
-**Ton ve renk eşleme**, NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alır, eklediği ayrıntıya dokunmaz. Var olan kaydırıcının içi değişti, yeni menü öğesi yok. Kapalı gelir. Yalnız yükseltme kullanmayan SDR oyunlarda çalışır (World at War, Call of Duty 2), Cronos’ta etkisi yoktur. [Sınavları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-2.1.17-sade-test/arastirma/renk/ton-esleme/SINAV.md)
+**Ton ve renk eşleme**, NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alır, eklediği ayrıntıya dokunmaz. Var olan kaydırıcının içi değişti, yeni menü öğesi yok. Kapalı gelir. Yalnız yükseltme kullanmayan SDR oyunlarda çalışır (World at War, Call of Duty 2), Cronos’ta etkisi yoktur. [Sınavları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea48b704de73912175f1dfc24855f71175c049ae/arastirma/renk/ton-esleme/SINAV.md)
 
 ## Paketler
 

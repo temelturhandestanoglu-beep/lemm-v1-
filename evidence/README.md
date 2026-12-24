@@ -1,18 +1,18 @@
 # Lemmylevni · Testler ve oyun analizleri
 
-## 2.1.17 · Ana paket
+## 2.1.18 · Ana paket
 
-[Ortak Hızlı ve Ekstrapolasyon](2.1.17-ekstrapolasyon/README.md) · [Kurulum ve 2.2’den dönüş](2.1.17-ekstrapolasyon/kurulum.md) · [Deney yöntemi](2.1.17-ekstrapolasyon/YONTEM.md) · [Ölçümler](2.1.17-ekstrapolasyon/sonuc.json)
+[Kaynak, yayın, kurulum ve görüntü testleri](2.1.18/README.md) · [Dal envanteri](../DAL-ENVANTERI.md) · [Çalışma arşivi](arsiv/README.md)
 
-Menü ve kurulum testleriyle yazılımsal görüntü deneyleri [ana paketin raporunda](2.1.17-ekstrapolasyon/README.md) yer alır. Bu paketin kendisiyle alınmış oyun kaydı yok. Aşağıdaki kayıtlar Sade testine ve önceki sürümlere aittir.
+## 2.1.17 · Ekstrapolasyon
 
-[Çalışma arşivi](arsiv/README.md) · [Kaynak ve yayın kayıtları](../DAL-ENVANTERI.md)
+[Önceki ana paket](2.1.17-ekstrapolasyon/README.md) · [Kurulum ve 2.2’den dönüş](2.1.17-ekstrapolasyon/kurulum.md) · [Deney yöntemi](2.1.17-ekstrapolasyon/YONTEM.md) · [Ölçümler](2.1.17-ekstrapolasyon/sonuc.json)
 
 ## 2.1.17 · Sade V1, V2 ve V3, Ton ve renk eşleme, OpenFG 0.1.3 (test) · Yayımlanmadı
 
 [Durum ve paketler](2.1.17-sade/README.md) · [Sınavlar ve elenen yöntemler](2.1.17-sade/ARASTIRMA.md) · [Eski oyunlarda XeFG](2.1.17-sade/ESKI-OYUNLAR.md) · [Oyun kayıtları](2.1.17-sade/oyun-analizi/README.md)
 
-Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Aynı pakette NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alan [Ton ve renk eşleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea986d71/arastirma/renk/ton-esleme/SINAV.md) var, kapalı gelir. 24 Aralık’ın toplu paketinde Sade’nin üç sürümü yan yana: V1 oyunda denenen, V2 ve V3 aynı görüntüyü daha az işle veren. OpenNR 0.8.1’in OpenFG 0.1.3 ile OpenSR 0.1.4’ü de içinde. Oyun denemesi bekliyor.
+[24 Aralık 2026 oyun kayıtları](2.1.17-sade/oyun-analizi/24-aralik.md) Sade V3 denemesine aittir. [Son test kaydı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea48b704de73912175f1dfc24855f71175c049ae) 2.1.18’in temelidir.
 
 <details>
 <summary>Önceki 2.1 testleri</summary>

@@ -1,29 +1,24 @@
 # Lemmylevni depo envanteri
 
-## 22 Aralık 2026 · Lemmylevni 2.1.17 · Ana sürüm
+## Lemmylevni 2.1.18 · Ana sürüm
 
-[Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.17-ekstrapolasyon/Lemmylevni-2.1.17-Tam-Kurulum.zip) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.17-ekstrapolasyon) · [Derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50884838852) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/50897779156) · [Testler](evidence/2.1.17-ekstrapolasyon/README.md)
+[Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.18/Lemmylevni-2.1.18-Tam-Kurulum.zip) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.18) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Geliştirme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.18) · [Doğrulama](evidence/2.1.18/README.md)
 
-Sonraki çalışmaların temeli `kaynak/2.1.17-ekstrapolasyon`. `lemmylevni-2.1.17-ekstrapolasyon` etiketiyle aynı [`470134b9f015f512f67a7b077c7961140f268a57`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.17-ekstrapolasyon`. Yayın 491862533, dosya 917897971, boyut 417.640.888 bayt.
+`kaynak/2.1.18` ve `lemmylevni-2.1.18` aynı [`4f4caf75cc7c102290cd331e74d5c32c5a9f095f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/4f4caf75cc7c102290cd331e74d5c32c5a9f095f) kaydındadır. Yayın 496593199, dosya 936683679, boyut 417.782.672 bayt.
 
-- ZIP SHA-256 `75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617`
-- SHA256SUMS.txt SHA-256 `f8ddf66ca13f67a957e797d1c82a7500030e889ba0e85ef69a51865c6385ae48`
+- ZIP SHA-256 `f2f120f0f3abd3eb7fe7f795ecaaa9c724c8fbc8675544bf11fe2e74cdbaffc8`
+- [Derleme ve testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51662921592)
+- [Önceki ana sürüm](evidence/2.1.17-ekstrapolasyon/README.md) · [Geri dönüş](evidence/2.1.17-ekstrapolasyon/kurulum.md) · [Sade testleri](evidence/2.1.17-sade/README.md) · [Oyun kayıtları](evidence/README.md)
+- [Sade’nin ölçümleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/f8ceb5e4eb660f53576ce871d9aca957a57d6743/arastirma/claude-ogrenilmis-gecis) · [2.1.17 envanteri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/8186f276bccb40721a25bcdc5402d9ceeb4d0957/DAL-ENVANTERI.md)
 
-Yeni paket Latest olarak doğrulandı. 2.2 yayını 491696824 kaldırıldı. 2.2 kaynak dalı ve etiketi, eski test kayıtları ve [ilk 2.1.17](evidence/2.1.17/README.md) korundu. [Geri dönüş ve kurulum deneyi](evidence/2.1.17-ekstrapolasyon/kurulum.md)
+## 2.1.18 sonrası dal temizliği
 
-## Çalışma alanı
+İki dalın uçları `kaynak/2.1.18` geçmişinde doğrulandı. Silme öncesinde uçlar kayda alındı. Sabit kaynak dalları ve etiketler korunur.
 
-| Amaç | Konum |
+| Kapatılacak dal | Son kayıt |
 |---|---|
-| 2.1.18 adayı | [Geliştirme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.18) · Başlangıç `ea48b704` · Yayın için ayrı onay bekleniyor |
-| Oyunda denenen temel | [Sade ve Ton ve renk eşleme (test) dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test) · [Durum ve paket](evidence/2.1.17-sade/README.md) |
-| Sade’nin ölçümleri | [Ön kayıtlar, sınavlar ve ham sonuçlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/arastirma/claude-ogrenilmis-gecis/arastirma/claude-ogrenilmis-gecis) |
-| Yayımlanan sürümün dalı | [Ortak Hızlı ve Ekstrapolasyon](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-ekstrapolasyon) |
-| Oyun raporları ve testler | [Rapor dizini](evidence/README.md) |
-| Kurulum karşılaştırması | [İlk 2.1.17](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17) ve [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.16) |
-| Önceki paketler | [2.1.15](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.15) · [2.1.14](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.14) · [2.1.9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.9) |
-
-Oyunda denenen [5dba0cd5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/5dba0cd57ce243dc2ac42d4a2297559881c7886e) paketinin [24 Aralık ölçümleri](evidence/2.1.17-sade/oyun-analizi/24-aralik.md) bu adaya ait değildir.
+| `work/lemmylevni-2.1.17-ekstrapolasyon` | [`470134b9f015f512f67a7b077c7961140f268a57`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57) |
+| `work/lemmylevni-2.1.17-sade-test` | [`ea48b704de73912175f1dfc24855f71175c049ae`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea48b704de73912175f1dfc24855f71175c049ae) |
 
 ## 24 Aralık 2026 · Temizlik sonucu
 

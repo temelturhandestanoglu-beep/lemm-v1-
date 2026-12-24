@@ -43,15 +43,14 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Güncel temel · 24 Aralık 2026
+## 4b. Güncel temel · 2.1.18
 
-- [2.1.17 ana paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17-ekstrapolasyon) için sabit dal `kaynak/2.1.17-ekstrapolasyon`, etiket `lemmylevni-2.1.17-ekstrapolasyon`. İkisi de [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57) kaydını gösterir.
-- Geliştirme dalı `work/lemmylevni-2.1.17-ekstrapolasyon`. Üründe Gerçek geçişler, Ortak Hızlı 2 Geçiş ve Ekstrapolasyon bulunur.
-- [Testler](evidence/2.1.17-ekstrapolasyon/README.md) · [Kurulum](evidence/2.1.17-ekstrapolasyon/kurulum.md) · [Dal envanteri](DAL-ENVANTERI.md) · [Geçmiş çalışmalar](evidence/arsiv/README.md)
-- [Derleme akışı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/470134b9f015f512f67a7b077c7961140f268a57/.github/workflows/lemmylevni-2.yml) karşılaştırma için ilk 2.1.17 ve 2.1.16 kurulumlarını kullanır. `ana` üzerindeki yayın akışı ilk 2.1.17 ZIP’ini temel alır.
-- **Süren çalışma: 2.1.18 adayı.** Depo sahibi 24 Aralık 2026’da işi ChatGPT’ye verdi. Yeni dal `work/lemmylevni-2.1.18`, temeli `work/lemmylevni-2.1.17-sade-test` dalının ucu [ea48b704](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea48b704de73912175f1dfc24855f71175c049ae). Oyunda denenen paket [5dba0cd5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/5dba0cd57ce243dc2ac42d4a2297559881c7886e). `work/lemmylevni-2.1.18` ve `ana` dallarına yalnız ChatGPT yazar; Claude bu iki dala push yapmaz. [Durum](evidence/2.1.17-sade/README.md). Ölçümler `arastirma/claude-ogrenilmis-gecis` dalında.
-- **Yeni bir hızlı geçiş denemeden önce** [elenen yöntemlere](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) bak.
-- 2.2 serisi yayından kaldırıldı. [İlk 2.2 deneyi](evidence/arsiv/2.2/01-ilk-surum/README.md) ile diğer 2.2 kayıtları arşivdedir.
+- [Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.18) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Testler](evidence/2.1.18/README.md) · [Dal envanteri](DAL-ENVANTERI.md)
+- `kaynak/2.1.18` ve `lemmylevni-2.1.18` aynı [`4f4caf75cc7c102290cd331e74d5c32c5a9f095f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/4f4caf75cc7c102290cd331e74d5c32c5a9f095f) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.18`.
+- Varsayılan Gerçek geçişlerdir. Sade, eski Ortak Hızlı ve Sade profillerini V3 görüntüsüyle açar. Ekstrapolasyon ayrı seçilir. Sade’nin derinlik adımı için normal `renodx_il.spv` ve `renodx_il_ga.spv` dosyalarını da koruyun.
+- 2.1.18’in [14 CI işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796) geçti. Modeller 2.1.17 Ekstrapolasyon paketinden geldi. [Oyun ölçümleri](evidence/2.1.17-sade/oyun-analizi/24-aralik.md) önceki test paketine aittir.
+- Yeni çalışmalara sabit kaynaktan başlayın. [Elenen yöntemleri](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) ve [açık kalan bulguları](evidence/2.1.18/README.md) inceleyin.
+- [Yayını](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51662921592) yalnız depo sahibi elle başlatır. Sonraki sürüme geçerken 2.1.18’e özel belge ve dal kapatma işini kaldırın. Bu işi başka sürüm için tekrarlamayın.
 
 ### 17 Aralık 2026’daki işleyiş ve geçmiş denetimler
 - **O tarihteki geliştirme dalı** `work/lemmylevni-mochizuki-only` (kaldırıldı). 2.1.15’in sabit kaynağı `kaynak/2.1.15`, commit `263491d175b034449427062ef6c476620940c03a`.
