@@ -39,5 +39,5 @@ Bu kurulumlar yayından kaldırıldı. Aynı numarayla yapılan farklı denemele
 ## Önceki kayıtlar
 
 - [Kasım 2026 oyun raporları](../README.md#kasım-2026) · [Dosyalar](kasim-2026/)
-- [Önceki dal kayıtları](../../ESKI-DALLAR.md) · [Yayın envanterleri](../../docs/arsiv/)
+- [Önceki dal kayıtları](../../docs/arsiv/ESKI-DALLAR.md) · [Yayın envanterleri](../../docs/arsiv/)
 - [Düzenlemeden önceki klasörler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/67b195ec8049a7e3ad455d994958c5c3de5cea43/evidence)
