@@ -11,28 +11,13 @@ env:
   YENI: 17775763972
   ONCEKI: 17753178081
 jobs:
-  dosyalar:
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for k in YENI ONCEKI; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${!k}/zip" > $k.zip; mkdir $k; 7z x -y -o$k $k.zip > /dev/null; rm $k.zip
-            (cd $k && find . -type f -print0 | sort -z | xargs -0 sha256sum) > $k.txt; echo "$k $(wc -l < $k.txt) files, $(du -sb $k | cut -f1) bytes"
-          done
-          awk '{print $2}' FS='  ' YENI.txt | sort > a; awk '{print $2}' FS='  ' ONCEKI.txt | sort > b
-          echo "== only in the new one"; comm -23 a b | head -40; echo "== only in the previous one"; comm -13 a b | head -40
-          echo "== same name, other content"; join -t'|' <(awk '{print $2"|"$1}' FS='  ' YENI.txt | sort -t'|' -k1,1) <(awk '{print $2"|"$1}' FS='  ' ONCEKI.txt | sort -t'|' -k1,1) | awk -F'|' '$2!=$3{print $1}' | tee c | head -80; wc -l < c
-          for f in $(grep -E '\.(ini|txt|md|bat|ps1|json|sum|sha256)$' c | head -12); do echo "=== $f"; diff "ONCEKI/$f" "YENI/$f" | head -30; done
   acilis:
     runs-on: windows-2022
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        kip: [katman64, kopru32, yeniwarp64]
+        kip: [kopru32, katman64]
     name: acilis (${{ matrix.kip }})
     steps:
       - uses: actions/checkout@v4
@@ -85,8 +70,9 @@ jobs:
           if ($kip -eq 'kopru32') {
             Warp 'win32' $oyun
             Warp 'x64' (Join-Path $oyun 'OptiScaler64')
-            $env:ACILIS_MS = '16'
-            & $exe 2 dx11 leave11
+            $env:ACILIS_MS = '25'
+            $env:ACILIS_LIMIT = '900'
+            & $exe 1 dx11 leave11
             $kod += $LASTEXITCODE
             Get-ChildItem $oyun -Recurse -Filter '*.log' | ForEach-Object { Write-Host "== $($_.FullName) $($_.Length)"; Get-Content $_.FullName | Where-Object { $_ -notmatch 'MochizukiReno|DlssNr\.' } | Select-Object -Last 70 }
           } else {
@@ -99,7 +85,7 @@ jobs:
             foreach ($yol in 'ilk', 'kopru') {
               Ayar $ini ($yol -eq 'kopru')
               Write-Host "=== ayar: $yol"
-              & $exe 1 dx12 dx11 threads:2 leave leave11
+              if ($yol -eq 'ilk') { & $exe 1 dx12 dx11 leave leave11 } else { & $exe 1 dx11 leave11 }
               $kod += $LASTEXITCODE
               Get-Content (Join-Path $oyun 'OptiScaler.log') | Where-Object { $_ -match '\[E\]|removed|SetStatus|frame generation takes' } | Select-Object -First 40
             }

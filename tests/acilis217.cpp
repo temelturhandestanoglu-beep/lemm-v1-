@@ -6,6 +6,9 @@
 //     leave       ends in the middle of play with the device, the swapchain and the frames in flight alive, as games do (leave11: D3D11)
 // The settings file beside the program is the package's own. Exit code 0 only when every start ended with 0 and OptiScaler.log names
 // no hook that could not be installed. "threads:8" makes eight starts of that one.
+// Settings from outside: ACILIS_MS so many milliseconds a frame, ACILIS_TIMES the 120 frames so many times over (the 32-bit
+// bridge's second process needs about a second to come up), ACILIS_LIMIT so many seconds for one start, ACILIS_DEBUG=1 the D3D12
+// debug layer (d3d12SDKLayers.dll beside the D3D12Core.dll in use); then every error it reports fails the start.
 #define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
@@ -115,6 +118,11 @@ static HWND Window(int width, int height)
     if (!w)
         Fail("no window", HRESULT_FROM_WIN32(GetLastError()));
     return w;
+}
+static int Number(const char* name, int otherwise)
+{
+    const char* text = std::getenv(name);
+    return text ? std::atoi(text) : otherwise;
 }
 static void Messages()
 {
@@ -386,10 +394,8 @@ struct Play11
 
 template <typename Play> static void Run(bool leave)
 {
-    // ACILIS_MS: so many milliseconds a frame, 120 frames six times over (the 32-bit bridge's host needs a second to come up)
-    const char* pace = std::getenv("ACILIS_MS");
-    const DWORD wait = pace ? DWORD(std::atoi(pace)) : 0;
-    const unsigned times = wait ? 6 : 1;
+    const DWORD wait = DWORD(Number("ACILIS_MS", 0));
+    const unsigned times = unsigned(Number("ACILIS_TIMES", 1));
     auto play = std::make_unique<Play>();
     play->Begin();
     for (unsigned at = 0; at < 120 * times; ++at)
@@ -439,8 +445,8 @@ static int Child(const std::string& what)
 {
     SetUnhandledExceptionFilter(Crash);
     Load();
-    if (const char* level = std::getenv("ACILIS_DEBUG"))
-        Debug(std::atoi(level));
+    if (const int level = Number("ACILIS_DEBUG", 0))
+        Debug(level);
     std::vector<std::thread> others;
     if (what == "threads")
     {
@@ -539,14 +545,14 @@ int main(int argc, char** argv)
         for (int i = 0; i < times; ++i)
         {
             std::wstring command = L"\"" + std::wstring(self) + L"\" --child " + std::wstring(what.begin(), what.end());
-            const auto listener = std::getenv("ACILIS_DEBUG") ? std::make_unique<Listener>() : nullptr;
+            const auto listener = Number("ACILIS_DEBUG", 0) ? std::make_unique<Listener>() : nullptr;
             STARTUPINFOW s { sizeof(s) };
             PROCESS_INFORMATION p {};
             const auto began = GetTickCount64();
             if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &s, &p))
                 return 2;
             DWORD code = 0;
-            if (WaitForSingleObject(p.hProcess, 120000) != WAIT_OBJECT_0)
+            if (WaitForSingleObject(p.hProcess, DWORD(Number("ACILIS_LIMIT", 120)) * 1000) != WAIT_OBJECT_0)
             {
                 TerminateProcess(p.hProcess, 0xDEAD);
                 WaitForSingleObject(p.hProcess, 10000);
