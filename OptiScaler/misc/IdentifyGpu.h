@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <nvapi.h>
 #include <proxies/D3D12_Proxy.h>
 #include <device_info/device_info.hpp>
@@ -85,7 +86,12 @@ inline constexpr bool IsEqualLUID(LUID luid1, LUID luid2)
 
 class IdentifyGpu
 {
-    inline static bool hasD3d12Capabilities = false;
+    inline static std::atomic<bool> hasD3d12Capabilities { false }; // Or a thread is on it, d3d12ProbeThread
+    inline static std::atomic<DWORD> d3d12ProbeThread { 0 };        // 0 once they are in the cache
+    inline static std::atomic<ULONGLONG> d3d12ProbeLimit { 0 };     // Nobody waits for it past this tick
+    // Someone creates a device without having waited for the probe to end: it can't undo references anymore
+    inline static std::atomic<bool> d3d12DeviceInUse { false };
+    inline static std::mutex d3d12ReferencesMutex {};
     inline static std::mutex mutex {};
     inline static std::vector<GpuInformation> cache {};
 
@@ -104,7 +110,12 @@ class IdentifyGpu
     static bool gameUsesDxvk();
     static bool gameUsesVkd3dProton();
 
+    // Goes before every D3D12 device creation, waits for a probe running on another thread
     static void updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3D12CreateDevice = nullptr);
+    // D3D12 returns the same device for an adapter, and the probe counts its references to undo amdxc64's leak: a device
+    // made meanwhile would be freed in use. Until 2 s into the probe at most, the caller can hold a lock it needs.
+    // (OpenNR 0.8.1)
+    static void waitD3d12Probe();
     static void updateInt8Support(bool sdkSupportsInt8, bool driverSupportsInt8);
 
     static bool queryAmdAsicInfo(LUID luid, uint32_t vendorId, uint32_t deviceId, uint32_t& family, uint32_t& revision);

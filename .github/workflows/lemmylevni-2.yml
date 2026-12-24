@@ -137,6 +137,11 @@ jobs:
           done
           python3 -B tests/lemmylevni2/profile_rollback216.py --legacy-config "$old"
           python3 -B tests/lemmylevni2/auto_cont217.py
+      - name: Start and exit of the process, settings read under the names they are saved by (previous package red)
+        run: |
+          set -euo pipefail
+          python3 -I -B tests/lemmylevni2/process217.py
+          python3 -I -B tests/lemmylevni2/process217.py --base e143090658ef37dcadbd8b1a906966315286cb93 --expect-red
       - name: 2.1.13 bridge, XeFG, frame intervals, cache, retirement and image history
         run: |
           set -euo pipefail

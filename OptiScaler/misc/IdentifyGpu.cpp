@@ -466,7 +466,7 @@ bool IdentifyGpu::gameUsesVkd3dProton() { return State::Instance().api == DX12 &
 void IdentifyGpu::updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3D12CreateDevice)
 {
     if (hasD3d12Capabilities)
-        return;
+        return waitD3d12Probe();
 
     // Making sure the cache is filled
     getAllGpus();
@@ -478,11 +478,21 @@ void IdentifyGpu::updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3
     D3d12Proxy::Init(d3d12Module);
 
     {
-        std::scoped_lock lock(mutex);
+        std::unique_lock lock(mutex);
         if (hasD3d12Capabilities)
-            return;
+        {
+            lock.unlock();
+            return waitD3d12Probe(); // Another thread got here first
+        }
+        d3d12ProbeLimit = GetTickCount64() + 2000;
+        d3d12ProbeThread = GetCurrentThreadId();
         hasD3d12Capabilities = true;
     }
+
+    struct ProbeEnd
+    {
+        ~ProbeEnd() { d3d12ProbeThread = 0; }
+    } probeEnd;
 
     struct D3d12Result
     {
@@ -624,11 +634,13 @@ void IdentifyGpu::updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3
                                 amdExtD3DFactory->Release();
                             }
 
+                            std::scoped_lock referencesLock(d3d12ReferencesMutex);
                             localDevice->AddRef();
                             auto post = localDevice->Release();
 
-                            // Prevent amdxc64 leaking the d3d12 device
-                            while (post > 0 && post > pre)
+                            // Prevent amdxc64 leaking the d3d12 device. With others already on it (pre above 1) the
+                            // difference can be theirs
+                            while (!d3d12DeviceInUse && pre == 1 && post > pre)
                             {
                                 localDevice->Release();
                                 post--;
@@ -809,6 +821,19 @@ void IdentifyGpu::updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3
 
         // Config::Instance()->DxgiSpoofing.set_volatile_value(true);
     }
+}
+
+void IdentifyGpu::waitD3d12Probe()
+{
+    while (d3d12ProbeThread != 0 && d3d12ProbeThread != GetCurrentThreadId() && GetTickCount64() < d3d12ProbeLimit)
+        Sleep(1);
+
+    if (hasD3d12Capabilities && (d3d12ProbeThread == 0 || d3d12ProbeThread == GetCurrentThreadId()))
+        return;
+
+    std::scoped_lock lock(d3d12ReferencesMutex);
+    if (!d3d12DeviceInUse.exchange(true))
+        LOG_WARN("D3D12 device created before the GPU probe ended");
 }
 
 void IdentifyGpu::updateInt8Support(bool sdkSupportsInt8, bool driverSupportsInt8)

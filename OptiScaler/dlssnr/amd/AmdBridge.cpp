@@ -83,9 +83,13 @@ uint64_t runSerial = 0;
 // render thread owns the cadence, jitter and loss state under frameMutex.
 std::atomic<bool> historyBreak { false };
 
+// The bridge's D3D12 passes, for the process's life: static destructors run at its exit, when the driver's threads are
+// already gone and a resource can no longer be released: the game ended with 0xC0000409 (OpenNR 0.8.1).
+template <typename T> std::unique_ptr<T>& Kept() { return *new std::unique_ptr<T>; }
+
 // GPU time of everything Record puts on the game's list: the input copies, the wait for the model
 // and the applied result, every pass together. Used under frameMutex; the menu reads neuralMsNow.
-std::unique_ptr<GpuTime_Dx12> neuralTimer;
+auto& neuralTimer = Kept<GpuTime_Dx12>();
 std::atomic<float> neuralMsNow { 0 };
 // The last reading as it was, and when, for the FPS overlay's line and graph; and the runtime the
 // backend was built for, named once (the overlay draws every frame).
@@ -97,23 +101,23 @@ std::string runtimeLabel;
 
 // The residual stabilizer between the runtime and SR (pre-SR, Mochizuki), made with the backend; the
 // last Run it filtered and when. Used under frameMutex, except Invalidate.
-std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
+auto& stabilizer = Kept<AmdPreSr::ResidualStabilizer>();
 uint64_t lastStabilizedSerial = 0;
 ULONGLONG lastStabilizedTick = 0;
 bool stabilizerFailed = false;
-std::unique_ptr<AmdPreSr::GoruntuKoruma> edgeGuard;
+auto& edgeGuard = Kept<AmdPreSr::GoruntuKoruma>();
 bool edgeGuardFailed = false, edgeGuardReported = false;
 // Person protection (NrPersonPartition) between the runtime and the stabilizer, mochizuki before SR, made
 // with the backend; the last Run it composed and when. Record and Idle under frameMutex; Submitted on the submitting
 // thread.
-std::unique_ptr<DlssNr::Person::Partition> person;
+auto& person = Kept<DlssNr::Person::Partition>();
 uint64_t lastPersonSerial = 0;
 ULONGLONG lastPersonTick = 0;
 // Foveated NR before SR ([DlssNr] Foveation, Foveation.h), mochizuki: the runtime gets a warped copy of the render
 // frame and its change goes back on the render grid before the stabilizer and SR. The grid at the fixed extent (the
 // colour allocation under dynamic resolution) decides the textures, the log and the history; the jitter step is
 // folded into the warped vectors with MochizukiJitterHistory. Made with the backend, used under frameMutex.
-std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
+auto& foveation = Kept<AmdPreSr::Foveation::Passes>();
 AmdPreSr::Foveation::Grid foveationGrid;
 float foveationJitterX = 0, foveationJitterY = 0;
 bool foveationJitter = false, foveationFailed = false;

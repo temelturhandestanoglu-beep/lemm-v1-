@@ -77,7 +77,7 @@ static D3d12Proxy::PFN_D3D12SerializeRootSignature o_D3D12SerializeRootSignature
 static D3d12Proxy::PFN_D3D12SerializeVersionedRootSignature o_D3D12SerializeVersionedRootSignature = nullptr;
 static PFN_Release o_D3D12DeviceRelease = nullptr;
 
-static bool _creatingD3D12Device = false;
+static thread_local bool _creatingD3D12Device = false; // only the creates nested in ours, not another thread's
 static bool _d3d12Captured = false;
 static LUID _lastAdapterLuid = {};
 
@@ -2148,6 +2148,7 @@ static HRESULT hkD3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL Minimum
     if (GLHooks::CalledFromDriver())
     {
         LOG_INFO("The OpenGL driver creates a D3D12 device of its own to present; left unhooked");
+        IdentifyGpu::waitD3d12Probe();
         return o_D3D12CreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
     }
 
@@ -2393,6 +2394,8 @@ static HRESULT hkCreateDevice(ID3D12DeviceFactory* pFactory, IUnknown* pAdapter,
         ScopedCreatingD3DDevice skipCreatingD3DDevice {};
         return o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
     }
+
+    IdentifyGpu::waitD3d12Probe();
 
     HRESULT result;
     if (desc.VendorId == VendorId::Intel)

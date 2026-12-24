@@ -61,6 +61,15 @@ def restore(path, blob):
             blob = one(blob, b'            %b.set_from_config(readBool("%b", "%b"));\n' % (name, section, key), b'')
             blob = one(blob, b'        ini.SetValue("%b", "%b",\n                     GetBoolValue(Instance()->%b.value_for_config()).c_str());\n'
                              % (section, key, name), b'')
+        # 24 Dec 2026, general test: four settings were read under another name, or into another field, than they are saved from
+        # (process217.py). As in OptiScaler's own later source.
+        for new, old in ((b'readBool("Anisotropy", "ModifyComparison")', b'readBool("Anisotropy", "AFModifyComparison")'),
+                         (b'readBool("Anisotropy", "ModifyMinMax")', b'readBool("Anisotropy", "AFModifyMinMax")'),
+                         (b'XeFGLibrary.set_from_config(readWString("Libraries", "XeFGPath"))',
+                          b'XeSSLibrary.set_from_config(readWString("Libraries", "XeFGPath"))'),
+                         (b'XeLLLibrary.set_from_config(readWString("Libraries", "XeLLPath"))',
+                          b'XeSSLibrary.set_from_config(readWString("Libraries", "XeLLPath"))')):
+            blob = one(blob, new, old)
         blob = one(blob, b'            LegacyFlowRepair.set_from_config(readBool("DlssNr", "LegacyFlowRepair"));\n', b'')
         return one(blob, b'        ini.SetValue("DlssNr", "LegacyFlowRepair",\n'
                          b'                     GetBoolValue(Instance()->LegacyFlowRepair.value_for_config()).c_str());\n', b'')

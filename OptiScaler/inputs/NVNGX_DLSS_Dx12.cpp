@@ -38,7 +38,8 @@
 #include <misc/IdentifyGpu.h>
 #include "plugins/PluginApi.h"
 
-static ankerl::unordered_dense::map<unsigned int, ContextData<IFeature_Dx12>> Dx12Contexts;
+// Never destroyed: at the process's exit the driver can no longer release what a live feature holds (OpenNR 0.8.1).
+static auto& Dx12Contexts = *new ankerl::unordered_dense::map<unsigned int, ContextData<IFeature_Dx12>>;
 static std::unordered_map<unsigned int, NVSDK_NGX_Feature> HandleToFeature;
 
 static ID3D12Device* D3D12Device = nullptr;
