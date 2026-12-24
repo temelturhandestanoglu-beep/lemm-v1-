@@ -755,6 +755,18 @@ struct Stage::Impl {
             return false;
         }
     }
+    // The black-level restore's Auto by the pixel. Without its two files (a shader folder of an older version) Auto goes by
+    // the block, as it did, and NR runs on.
+    bool dark_missing = false;
+    void load_dark(uint32_t push_bytes) {
+        try {
+            load(programs[kReduceDark], "legacy_dark_reduce", push_bytes);
+            load(programs[kDecodeDark], "legacy_dark_decode", push_bytes);
+        } catch (const std::exception& e) {
+            dark_missing = true;
+            nr::logf("[nr] RenoDX stage: the black-level restore by the pixel is unavailable, by the block instead: %s", e.what());
+        }
+    }
     template<class F> void each_il_image(F f) {
         for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist, &il_put}) f(*i);
         for (Image& i : il_lf) f(i);
@@ -1574,8 +1586,7 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
         m.load(m.programs[Impl::kReduceLUnshaped], "legacy_reduce_unshaped", lg);
         m.load(m.programs[Impl::kApplyL], "legacy_apply", lg);
         m.load(m.programs[Impl::kDecodeReduceL], "legacy_decode_reduce", lg);
-        m.load(m.programs[Impl::kReduceDark], "legacy_dark_reduce", lg);
-        m.load(m.programs[Impl::kDecodeDark], "legacy_dark_decode", lg);
+        m.load_dark(lg);
         if (const char* e = std::getenv("NR_RDX_CD"); e && e[0] == '1') m.load(m.programs[Impl::kComposeDecode], "look_compose_decode", sizeof(look::Constants));   // tried, off
     }
     m.load(m.programs[Impl::kCompose], "look_compose", sizeof(look::Constants));
@@ -2874,7 +2885,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         const float restore_mode = float(s.sdr_black_restore);   // the apply's: 1 every block, 2 smooth
         // Auto (3) goes by the pixel (legacy_dark.hlsli): the measure reads the untouched frame and the model's own answer,
         // so it runs first on every route, and the decode takes the lift back before it rounds. No apply.
-        const bool restore_dark = sdr_restore && s.sdr_black_restore == 3u;
+        const bool restore_dark = sdr_restore && s.sdr_black_restore == 3u && !m.dark_missing;
         const bool fuse_cd = sdr_inplace && cd_on && sdr_restore && !restore_dark && NW == W && NH == H && look::dispatched(ls, false);
         Impl::ComposeDecode cd;
         if (fuse_cd) {

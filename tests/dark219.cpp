@@ -3,6 +3,7 @@
 //   dark219 net.spv shaders OUT record      every mode, method and frame into OUT, bit for bit
 //   dark219 net.spv shaders OUT check       the same, and what Auto must hold
 //   dark219 net.spv shaders OUT expect-red  Auto as it was: it must fail the first of them
+//   dark219 net.spv shaders OUT missing     shaders without Auto's two files: it goes by the block, as it did, and NR runs on
 //   dark219 net.spv shaders OUT black       Extrapolation alone, the restore off: black stays under the dark around it
 //   dark219 net.spv shaders OUT black-red   Extrapolation as it was: it must fail that
 #include "fast217_fixture.inc"
@@ -319,7 +320,7 @@ void black(Gpu& gpu, Surrogate& net, const char* shaders, std::ofstream& stream,
 int main(int argc, char** argv)
 try
 {
-    require(argc == 5, "net.spv shaders OUT record|check|expect-red|black|black-red");
+    require(argc == 5, "net.spv shaders OUT record|check|expect-red|missing|black|black-red");
     const std::string what = argv[4];
     const char* place = std::getenv("NR_RDX_SDR_INPLACE");
     const bool inPlace = !place || *place != '0';
@@ -331,6 +332,14 @@ try
     Surrogate net(gpu, argv[1]);
     std::ofstream stream(argv[3], std::ios::binary);
     stream.exceptions(std::ios::failbit | std::ios::badbit);
+    if (what == "missing")
+    {
+        const Played off = play(gpu, net, argv[2], Cases[0], Off, false), clip = play(gpu, net, argv[2], Cases[0], Auto, false);
+        const int step = hardestStep(off, clip);
+        std::printf("Real, without Auto's files: hardest step on the flat dark wall %d code(s)\n", step);
+        require(step >= 3, "without its files Auto does not go by the block");
+        return 0;
+    }
     if (what == "black" || what == "black-red")
     {
         black(gpu, net, argv[2], stream, what == "black-red");

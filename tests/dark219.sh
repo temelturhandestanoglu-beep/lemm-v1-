@@ -54,6 +54,11 @@ for place in 1 0; do
     echo "PASS in place=$place: Off, Every block and Smooth draw what they drew"
 done
 cmp "$tmp/now-1.bin" "$tmp/now-0.bin"
+cp -r "$tmp/now/spv" "$tmp/now/spv-older"
+rm "$tmp"/now/spv-older/renodx_legacy_dark_{reduce,decode}.spv
+"$tmp/now/dark219" "$tmp/net.spv" "$tmp/now/spv-older" "$tmp/missing.bin" missing 2>&1 | tee -a "$tmp/log"
+grep -q 'the black-level restore by the pixel is unavailable' "$tmp/log"
+echo "PASS a shader folder without Auto's files"
 "$tmp/before/dark219" "$tmp/net.spv" "$tmp/before/spv-own" "$tmp/black-before.bin" black-red 2>&1 | tee -a "$tmp/log"
 "$tmp/now/dark219" "$tmp/net.spv" "$tmp/now/spv" "$tmp/black-now.bin" black 2>&1 | tee -a "$tmp/log"
 test -s "$tmp/black-now.bin"
