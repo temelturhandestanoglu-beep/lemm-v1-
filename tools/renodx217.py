@@ -15,7 +15,7 @@ import zipfile
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
     # With the Sade test's lines. IL_217 is c12944ec, unchanged at eb486681, and is checked without them.
-    'renodx-fast/il.comp': '38c1c4188e46fa368c5680ac558c1844a22e57ef3415244e7daf6b0fc0fe54a5',
+    'renodx-fast/il.comp': 'a773dabb37c7b670c35a4a3b24b482ed94f0e75f3e2cf19d10b3fe7b26463ee8',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '121fe0e412b48f6dc3ec5b034e7d7c45452f8119578bcdc67856b07cbba01f24',
     'renodx-fast/st_math.glsl': '89ca6b890a068984188de8fdf6f42c9ab35d07f711b272f6286d5193c942c146',

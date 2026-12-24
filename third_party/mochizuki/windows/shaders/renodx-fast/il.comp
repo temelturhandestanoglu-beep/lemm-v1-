@@ -28,11 +28,11 @@ layout(local_size_x = 16, local_size_y = 16) in;
 // all of them takes the registers of the heaviest - the fill's - and every step runs at its occupancy). Unspecialised:
 // the push block's mode.
 #ifdef LEMMY_SADE
-layout(constant_id = 0) const uint kStep = 1u;   // (steps 0, 4 and 7 are always specialised)
+layout(constant_id = 0) const uint kStep = 1u;   // (steps 0, 2, 4 and 6 are always specialised)
 #else
 layout(constant_id = 0) const uint kStep = 0xFFFFu;
 #endif
-// LEMMY_SADE (renodx_il_sade*.spv, 2.1.17 Sade test): step 1 with the plain display rule, and step 7 before it. The network's input,
+// LEMMY_SADE (renodx_il_sade*.spv, 2.1.17 Sade test): step 1 with the plain display rule, and step 2 before it. The network's input,
 // the increments, their trust and the fill are the shared pair's: steps 0 and 4 work out the same values with fewer reads.
 #ifdef LEMMY_SADE
 #define STEP kStep
@@ -60,10 +60,16 @@ layout(set = 0, binding = 16, rgba16f) uniform image2D D4;
 layout(set = 0, binding = 17, rgba16f) uniform image2D D5;
 layout(set = 0, binding = 18, rgba16f) uniform image2D D6;
 layout(set = 0, binding = 19, rgba16f) uniform image2D D7;
-#ifdef LEMMY_SADE
-layout(set = 0, binding = 20, rgba16f) uniform image2D Hist;   // (free once the network has read it: step 7 writes it, step 1 reads it)
-#else
 layout(set = 0, binding = 20, rgba16f) uniform writeonly image2D Hist;
+#ifdef LEMMY_SADE
+// In a normal frame of the pair (kSplit) what the shared pair writes over itself stays apart, so that step 1 can read around a pixel
+// while it writes: the network's input (Put; Base holds the frame itself from step 0 on), the network's answer as it came (Raw;
+// the picture shown goes to Answer) and this frame's measurement (Kept: this slot's increment for the next frame).
+#define Put D4
+#define Raw D5
+#define Kept D6
+const uint kSplit = 4096u, kSame = 8192u;   // (kSame: the first pass's turn, and the frame is in 0..1 as it is: Base serves as its input)
+#else
 #endif
 // last frame's Base (Base is a pair: this frame's is written while last frame's is read)
 layout(set = 0, binding = 21) uniform texture2D BasePrev;
@@ -123,6 +129,14 @@ float near_at(uvec2 mt) {   // the game's nearness at motion texel mt (its place
     if (!(d >= 0.0 && d <= 1.0)) return 0.0;
     return (pc.flags & 1024u) != 0u ? d : 1.0 - d;
 }
+#ifdef LEMMY_SADE
+// (cut to a half, as a picture of halves takes it)
+vec4 as_stored(vec4 v) {
+    return mix(uintBitsToFloat(floatBitsToUint(v) & 0xFFFFE000u), trunc(v * 16777216.0) / 16777216.0, lessThan(abs(v), vec4(6.103515625e-5)));
+}
+vec4 g_moved[2];   // step 0's results for its pyramid: the increments moved here, and in alpha how far they are to be trusted
+#else
+#endif
 // Reject non-finite and extreme sentinels before any float-to-integer address
 // conversion. Ordinary off-screen motion keeps its original border behavior.
 bool valid_move(vec2 v) {
@@ -460,7 +474,7 @@ shared vec2 s_dp[1];   // (pyramid_first)
 // Group memory, as much as each step needs of it: step 0 this frame's and last frame's pixels around the group and the pyramid's
 // first level, step 1 the pixels around the group that its nine places reach, step 2 the places, blocks and colours it works on, step 4
 // the pyramid's texels around the group.
-const uint kMem = kStep == 2u ? 5402u : kStep == 0u ? 6060u : kStep == 4u ? 676u : kStep == 1u ? 7152u : 1u;
+const uint kMem = kStep == 2u ? 5402u : kStep == 0u ? 4524u : kStep == 4u ? 676u : kStep == 1u ? 7152u : kStep == 6u ? 2048u : 1u;
 shared uint s_mem[kMem];
 #else
 shared vec4 s_pp[256];
@@ -546,13 +560,13 @@ vec3 pair_strength(vec3 first, vec3 pair, float offset, float confidence) {
 }
 
 #ifdef LEMMY_SADE
-shared uint s_flag[64];   // (step 7: for each 8 x 8 block of the group; step 2: for each block; steps 1 and 4: the first, for the group)
+shared uint s_flag[64];   // (step 0: for each 8 x 8 block of the group; step 2: for each block; steps 1 and 4: the first, for the group)
 // How far the stored increments are usable around p, levels 3, 4 and 6 of the fill's pyramid (lvb's alpha): a group lies between
-// 4 x 4, 3 x 3 and 2 x 2 of their places, read once for all of it.
-shared float s_usable[29];
+// 4 x 4 and 3 x 3 of the first two's places, with 9 pixels around it between 3 x 3 of the last one's, read once for all of it.
+shared float s_usable[34];
 int alpha_from(uint l) { return l == 3u ? 0 : l == 4u ? 16 : 25; }
-int alpha_wide(uint l) { return l == 3u ? 4 : l == 4u ? 3 : 2; }
-ivec2 alpha_first(uint l) { return ivec2(floor((vec2(gl_WorkGroupID.xy * 16u) + 0.5) / float(1u << l) - 0.5)); }
+int alpha_wide(uint l) { return l == 3u ? 4 : 3; }
+ivec2 alpha_first(uint l) { return ivec2(floor((vec2(gl_WorkGroupID.xy * 16u) + (l == 6u ? -8.5 : 0.5)) / float(1u << l) - 0.5)); }
 void read_usable(texture2D L, uint l) {
     const ivec2 k = ivec2(gl_LocalInvocationID.xy);
     const int n = alpha_wide(l);
@@ -562,6 +576,7 @@ void read_usable(texture2D L, uint l) {
     const float a = texelFetch(L, clamp(alpha_first(l) + k, ivec2(0), ivec2(w) - 1) + ivec2(int((1u - pc.slot) * w.x), 0), 0).a;
     s_usable[alpha_from(l) + n * k.y + k.x] = a;
     if (l == 3u && a < 1.0) atomicOr(s_flag[0], 1u);   // (not all of the group is)
+    if (l == 4u && a < 1.0) atomicOr(s_flag[1], 1u);   // (nor all of it and 16 pixels around: the levels are cut, never rounded up to 1)
 }
 float usable_around(uint l, vec2 p) {
     const vec2 f = p / float(1u << l) - 0.5, b0 = floor(f), t = f - b0;
@@ -573,34 +588,17 @@ bool known_here(ivec2 ip, float me);
 vec4 known_at(int t);
 // How lately this place came out from behind something nearer: 1 in this frame, falling to 0 over six frames, so that it
 // draws no border anywhere. By the depth guide: did something nearer stand a frame ago where this place was then? If not,
-// what last frame had for the place is taken along with it (the alpha of the slot it measured, st_meta in step 1), whatever
-// moved: the camera, the figure or both. A game without depth: a place counts as uncovered where last frame's increments
-// could not be followed though they could around it (a light over all of the picture leaves none around).
-float lately(ivec2 ip, float trust, float stays) {
-    const vec2 p = vec2(ip) + 0.5;
-    const uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
-    const vec2 q = p + texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
-    if (!(all(greaterThanEqual(q, vec2(0.0))) && all(lessThan(q, vec2(pc.size))))) return 0.0;
-    // (the two places beside it as well: a game may widen its vectors over the outline of what is nearer, and the line of
-    // the wall that took the figure's vector would pass for settled)
-    const ivec2 at = ivec2(q), end = ivec2(pc.size) - 1;
-    const float before = clamp(max(src(1u - pc.slot, at).a, max(src(1u - pc.slot, min(at + 2, end)).a, src(1u - pc.slot, max(at - 2, ivec2(0))).a)) - 1.0 / 6.0, 0.0, 1.0);
-    if ((pc.flags & 2147483648u) != 0u)
-        return texelFetch(DepthPrev, ivec2(q), 0).r > 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7) ? 1.0 : before;
-    const float lost = max(1.0 - smoothstep(0.25, 0.75, trust), smoothstep(0.25, 0.75, stays) * smoothstep(0.5, 2.0, distance(p, q)));
-    return lost > before ? max(before, lost * smoothstep(0.05, 0.3, usable_around(6u, p))) : before;
-}
-// Step 7: what step 1 needs to read around a pixel, set aside before step 1 writes over it - this frame's measurement and
-// how far last frame's increments were usable here (Hist), this pass's own old increment (D2: a pair has no third slot)
-// and how lately the place was uncovered (D2's alpha).
-void set_aside(ivec2 ip) {
-    const vec3 zin = (pc.flags & 268435456u) != 0u ? imageLoad(Base, ip).rgb : imageLoad(Proxy, ip).rgb;
-    const vec4 mine = pc.slot == 0u ? imageLoad(D0, ip) : imageLoad(D1, ip);
-    const float trust = imageLoad(Trust, ip).r, late = lately(ip, trust, mine.a);
-    imageStore(Hist, ip, vec4(imageLoad(Answer, ip).rgb - zin, clamp(trust, 0.0, 1.0)));
-    imageStore(D2, ip, vec4(mine.rgb, late));
-    if (late > 0.0) atomicOr(s_flag[2u * (gl_LocalInvocationID.y >> 3) + (gl_LocalInvocationID.x >> 3)], 1u);
-}
+// what last frame had for the place is taken along with it (the alpha of the slot it measured, Kept), whatever moved: the
+// camera, the figure or both. A game without depth: a place counts as uncovered where last frame's increments could not be
+// followed though they could around it (a light over all of the picture leaves none around).
+// Step 0 finds both parts, where it has last frame's pictures at hand (lately): what the place brings along goes into the
+// alpha of this pass's increment, what this frame's tests say into the other pass's. Here the two are joined.
+float joined_late(float before, float lost, float usable) { return lost > before ? max(before, lost * smoothstep(0.05, 0.3, usable)) : before; }
+vec4 pair_at(uint i, ivec2 c) { return i == 0u ? imageLoad(D0, c) : imageLoad(D1, c); }   // (where only a pair can be)
+// (rounded as the group's memory rounds them; `none` is 0, which the compiler cannot know: it would take the rounding out)
+vec4 halves(vec4 v) { const uint none = pc.n ^ 2u; return vec4(unpackHalf2x16(packHalf2x16(v.rg) ^ none), unpackHalf2x16(packHalf2x16(v.ba) ^ none)); }
+// This frame's measurement at a place of this colour: the network's answer less its input, which for the first pass is the frame.
+vec3 measured(ivec2 c, vec3 colour) { return imageLoad(Raw, c).rgb - (pc.slot == 0u ? clamp(colour, 0.0, 1.0) : imageLoad(Put, c).rgb); }
 // The share of the pass that was not measured in this frame. All that is known of it is a frame old: its own increment,
 // this pass's old one beside it, and the test that says where the two still belong. Taken pixel by pixel they draw what is
 // gone - the outline of a figure on the wall it has just uncovered, the edge of a light that went out.
@@ -622,14 +620,15 @@ vec3 g_fill = vec3(0.0);
 // Step 1's first half for its second: the answer, the frame, this frame's measurement, the picture after the first share and after both, the two shares.
 vec4 g_answer, g_frame;
 vec3 g_fresh, g_first, g_both, g_shown[2];
-vec3 pair_ld(uint i, ivec2 c) { return i == 0u ? imageLoad(D0, c).rgb : imageLoad(D1, c).rgb; }   // (ld, where only a pair can be)
 // The nine places of all the pixels of a group lie in its own 16 lines from 9 pixels before it to 9 after it (34 wide), and in the 9 lines
 // above and below those from 4 before to 4 after (24 wide): 976 pixels, read once for the group (seven words each: this frame's
 // measurement and the trust, this pass's old increment and how lately uncovered, the picture, the other pass's increment).
 void read_one(ivec2 t, uint at) {
     const ivec2 c = clamp(ivec2(gl_WorkGroupID.xy * 16u) + t, ivec2(0), ivec2(pc.size) - 1);
-    const vec4 now = imageLoad(Hist, c), own = imageLoad(D2, c);
-    const vec3 colour = (pc.flags & 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, was = pair_ld(1u - pc.slot, c);
+    const vec3 colour = imageLoad(Proxy, c).rgb;
+    const vec4 now = vec4(measured(c, colour), s_flag[1] == 0u ? 1.0 : clamp(imageLoad(Trust, c).r, 0.0, 1.0)), was = pair_at(1u - pc.slot, c);
+    vec4 own = pair_at(pc.slot, c);
+    if (was.a > own.a) own.a = joined_late(own.a, was.a, usable_around(6u, vec2(c) + 0.5));
     s_mem[at] = packHalf2x16(now.rg); s_mem[at + 1u] = packHalf2x16(now.ba); s_mem[at + 2u] = packHalf2x16(own.rg); s_mem[at + 3u] = packHalf2x16(own.ba);
     s_mem[at + 4u] = packHalf2x16(colour.rg); s_mem[at + 5u] = packHalf2x16(vec2(colour.b, was.r)); s_mem[at + 6u] = packHalf2x16(was.gb);
 }
@@ -784,12 +783,21 @@ float cell_of(int g) {
     return g < 4 ? cells[g] : max(round(0.0094 * float(pc.size.x)), 2.0);
 }
 bool together(int g) { return ceil(float(7 * side()) / cell_of(g)) + 5.0 <= float(kWide[g]); }   // (as far as the middles of a group's blocks lie apart)
+float usable_there(ivec2 c) {   // (usable_around(6u, ..) for any place)
+    uvec2 w = pc.size;
+    for (int i = 0; i < 6; ++i) w = (w + 1u) / 2u;
+    const vec2 f = (vec2(c) + 0.5) / 64.0 - 0.5, b0 = floor(f), t = f - b0;
+    const ivec2 a = clamp(ivec2(b0), ivec2(0), ivec2(w) - 1), b = clamp(ivec2(b0) + 1, ivec2(0), ivec2(w) - 1), from = ivec2(int((1u - pc.slot) * w.x), 0);
+    return mix(mix(texelFetch(L6, from + a, 0).a, texelFetch(L6, from + ivec2(b.x, a.y), 0).a, t.x),
+               mix(texelFetch(L6, from + ivec2(a.x, b.y), 0).a, texelFetch(L6, from + b, 0).a, t.x), t.y);
+}
 Place place_at(ivec2 c) {
     Place q;
-    q.n = imageLoad(Hist, c);
-    q.colour = (pc.flags & 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb;
-    q.late = imageLoad(D2, c).a;
-    q.was = pair_ld(1u - pc.slot, c);
+    q.colour = imageLoad(Proxy, c).rgb;
+    q.n = halves(vec4(measured(c, q.colour), clamp(imageLoad(Trust, c).r, 0.0, 1.0)));   // (as the group keeps them)
+    const vec4 own = pair_at(pc.slot, c), other = pair_at(1u - pc.slot, c);
+    q.was = other.rgb;
+    q.late = halves(vec4(other.a > own.a ? joined_late(own.a, other.a, usable_there(c)) : own.a)).x;
     q.near = (pc.flags & 2147483648u) != 0u ? imageLoad(DepthCur, c).r : 0.0;
     return q;
 }
@@ -939,17 +947,16 @@ void right_beside(ivec2 ip, vec3 here, float mine, float me, inout Known r) {
 const ivec2 kRing[16] = ivec2[16](ivec2(18, 0), ivec2(13, 13), ivec2(0, 18), ivec2(-13, 13), ivec2(-18, 0), ivec2(-13, -13), ivec2(0, -18), ivec2(13, -13),
                                   ivec2(28, 11), ivec2(11, 28), ivec2(-11, 28), ivec2(-28, 11), ivec2(-28, -11), ivec2(-11, -28), ivec2(11, -28), ivec2(28, -11));
 void trusted_around(ivec2 ip, vec3 here, inout Known r) {
-    const bool keep = (pc.flags & 268435456u) != 0u;
     const ivec2 last = ivec2(pc.size) - 1;
     vec3 m = vec3(0.0), f = vec3(0.0);
     float mf = 0.0, ff = 0.0, sum = 0.0;
     for (int k = 0; k < 16; ++k) {
         const ivec2 c = clamp(ip + kRing[k], ivec2(0), last);
-        const vec4 n = imageLoad(Hist, c);
-        if (n.a < 0.5) continue;
-        const vec3 d = (keep ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb) - here, was = pair_ld(1u - pc.slot, c);
-        const float t = 0.6 * exp(-dot(d, d) / 0.0016) * n.a * n.a;
-        m += t * was; f += t * n.rgb; mf += t * dot(was, n.rgb); ff += t * dot(n.rgb, n.rgb); sum += t;
+        const float trust = clamp(imageLoad(Trust, c).r, 0.0, 1.0);
+        if (trust < 0.5) continue;
+        const vec3 colour = imageLoad(Proxy, c).rgb, n = measured(c, colour), d = colour - here, was = pair_at(1u - pc.slot, c).rgb;
+        const float t = 0.6 * exp(-dot(d, d) / 0.0016) * trust * trust;
+        m += t * was; f += t * n; mf += t * dot(was, n); ff += t * dot(n, n); sum += t;
     }
     const float each = 1.0 / max(sum, 1e-6);
     m *= each; f *= each;
@@ -1139,19 +1146,17 @@ void pull_both(vec2 p, bool bil, float near, out vec3 e[2]) {
 }
 void body(uvec2 px);
 void fill_group(ivec2 ip, bool live) {
-    if (gl_LocalInvocationIndex == 0u) s_flag[0] = 0u;
+    // (a group is one place of level 4, whose alpha is 1 only where all of its increments are used: the levels are cut, never rounded up)
+    const bool holes = texelFetch(L4, ivec2(gl_WorkGroupID.xy), 0).a < 1.0;
+    if (holes) read_levels();
     barrier();
-    if (live && imageLoad(Trust, ip).r < 1.0) atomicOr(s_flag[0], 1u);
-    barrier();
-    if (s_flag[0] != 0u) read_levels();
-    barrier();
-    if (live && s_flag[0] != 0u) body(uvec2(ip));
+    if (live && holes) body(uvec2(ip));
 }
 // Where last frame's increments and picture come from, for a whole group: the vectors of a group hardly differ, so the places of
 // its pixels lie in 22 x 22 of last frame's, read once (six words each: the picture and the two increments, as stored). A pixel
 // whose own vector leads out of them reads its places itself.
 const int kBox = 22;
-const uint kMoved = 1620u, kScratch = 4524u;
+const uint kMoved = 1620u;
 shared ivec2 s_box[4];   // (how far four of the group's pixels are moved)
 vec2 vector_at(uvec2 px) {
     uvec2 t = pc.mbase + min(uvec2((vec2(px) + 0.5) * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
@@ -1188,6 +1193,23 @@ vec4 moved_slot(uint i, vec2 p) {   // bil, bil_meta: slot i's last increment at
     return mix(mix(src(i, clamp(i0, ivec2(0), hi)), src(i, clamp(i0 + ivec2(1, 0), ivec2(0), hi)), w.x),
                mix(src(i, clamp(i0 + ivec2(0, 1), ivec2(0), hi)), src(i, clamp(i0 + ivec2(1, 1), ivec2(0), hi)), w.x), w.y);
 }
+// The two parts of how lately this place was uncovered (joined_late). With the depth guide the first is all of it.
+float box_late(ivec2 at) { return unpackHalf2x16(s_mem[kMoved + 6u * uint(kBox * at.y + at.x) + 3u + 2u * (1u - pc.slot)]).y; }
+vec2 lately(ivec2 ip, float trust, float stays) {
+    const vec2 p = vec2(ip) + 0.5;
+    const uvec2 mt = pc.mbase + min(uvec2(p * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
+    const vec2 q = p + texelFetch(Motion, ivec2(mt), 0).xy * pc.mscale;
+    if (!(all(greaterThanEqual(q, vec2(0.0))) && all(lessThan(q, vec2(pc.size))))) return vec2(0.0);
+    // (the two places beside it as well: a game may widen its vectors over the outline of what is nearer, and the line of
+    // the wall that took the figure's vector would pass for settled)
+    const uint other = 1u - pc.slot;
+    const ivec2 at = ivec2(q), end = ivec2(pc.size) - 1, k = at - box_first();
+    const float had = in_box(k - 2, 5) ? max(box_late(k), max(box_late(k + 2), box_late(k - 2)))
+                                       : max(src(other, at).a, max(src(other, min(at + 2, end)).a, src(other, max(at - 2, ivec2(0))).a));
+    const float before = clamp(had - 1.0 / 6.0, 0.0, 1.0);
+    if ((pc.flags & 2147483648u) != 0u) return vec2(texelFetch(DepthPrev, at, 0).r > 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7) ? 1.0 : before, 0.0);
+    return vec2(before, max(1.0 - smoothstep(0.25, 0.75, trust), smoothstep(0.25, 0.75, stays) * smoothstep(0.5, 2.0, distance(p, q))));
+}
 // Step 0's 3 x 3: this frame's pixels and last frame's in the same place are read once for the group and its border of one
 // (five words each: rgb and luma, last frame's luma); last frame's at the moved place are nine bilinear samples one pixel
 // apart, which share 4 x 4 of its pixels.
@@ -1201,34 +1223,79 @@ void look_around() {
         s_mem[1296u + j] = floatBitsToUint(dot(texelFetch(BasePrev, c, 0).rgb, lw));
     }
 }
-// Step 0's end, pyr1's own: the fill's pyramid's first level.
+// The fill's pyramid, both passes at once: levels 1 to 4 at the end of step 0 (a group is one place of the fourth), 5 and 6 in
+// step 6. Each place is a quarter of the sum of four places of the level before, as stored there: pyr1's and il_pp.comp's values.
+#define L2Out D2
+#define L3Out D3
+#define L4Out D7
+#define L5Out D2
+#define L6Out D3
+vec4 pyr_get(uint i, uint li) { const uint a = 4u * (256u * i + li); return vec4(uintBitsToFloat(s_mem[a]), uintBitsToFloat(s_mem[a + 1u]), uintBitsToFloat(s_mem[a + 2u]), uintBitsToFloat(s_mem[a + 3u])); }
+void pyr_put(uint i, uint li, vec4 v) { const uint a = 4u * (256u * i + li); for (uint k = 0u; k < 4u; ++k) s_mem[a + k] = floatBitsToUint(v[k]); }
+// The mean of the four places of a level of this size under one of the next, `c` the first of them, `gap` invocations of the group apart.
+vec4 pyr_four(uint i, uint li, uint gap, uvec2 c, uvec2 size) {
+    vec4 s = pyr_get(i, li);   // (in pyr1's order)
+    if (c.x + 1u < size.x) s += pyr_get(i, li + gap);
+    if (c.y + 1u < size.y) { s += pyr_get(i, li + 16u * gap); if (c.x + 1u < size.x) s += pyr_get(i, li + 17u * gap); }
+    return as_stored(s * 0.25);
+}
 void pyramid_first(uvec2 px, bool live) {
     const ivec2 ip = ivec2(px);
     const uvec2 l = gl_LocalInvocationID.xy;
-    const uint li = gl_LocalInvocationIndex, from = kScratch, near = kScratch + 1024u;
-    const bool lead = live && (l.x & 1u) == 0u && (l.y & 1u) == 0u, depth = (pc.flags & 1073741824u) != 0u;
-    const uint dw = (pc.size.x + 1u) / 2u;
-    const float w = live ? imageLoad(Trust, ip).r : 0.0;
-    for (uint i = 0u; i < pc.n; ++i) {
-        const vec4 mine = live ? vec4(ld(i, ip) * w, w) : vec4(0.0);
-        for (uint k = 0u; k < 4u; ++k) s_mem[from + 4u * li + k] = floatBitsToUint(mine[k]);
-        if (i == 0u && depth) { const vec2 z = live ? vec2(imageLoad(DepthCur, ip).r * w, w) : vec2(0.0); s_mem[near + 2u * li] = floatBitsToUint(z.x); s_mem[near + 2u * li + 1u] = floatBitsToUint(z.y); }
-        barrier();
-        if (lead) {
-            vec4 s = vec4(0.0);
-            vec2 dn = vec2(0.0);
-            for (uint q = 0u; q < 4u; ++q) {   // (in pyr1's order)
-                if (((q & 1u) != 0u && px.x + 1u >= pc.size.x) || (q > 1u && px.y + 1u >= pc.size.y)) continue;
-                const uint at = li + (q & 1u) + 16u * (q >> 1);
-                s += vec4(uintBitsToFloat(s_mem[from + 4u * at]), uintBitsToFloat(s_mem[from + 4u * at + 1u]), uintBitsToFloat(s_mem[from + 4u * at + 2u]), uintBitsToFloat(s_mem[from + 4u * at + 3u]));
-                if (i == 0u && depth) dn += vec2(uintBitsToFloat(s_mem[near + 2u * at]), uintBitsToFloat(s_mem[near + 2u * at + 1u]));
+    const uint li = gl_LocalInvocationIndex, near = 2048u;
+    const bool depth = (pc.flags & 1073741824u) != 0u;
+    const float w = live ? g_moved[0].a : 0.0;
+    barrier();   // (from here on s_mem holds the pyramid)
+    pyr_put(0u, li, live ? vec4(g_moved[0].rgb * w, w) : vec4(0.0)); pyr_put(1u, li, live ? vec4(g_moved[1].rgb * w, w) : vec4(0.0));
+    if (depth) { const vec2 z = live ? vec2(imageLoad(DepthCur, ip).r * w, w) : vec2(0.0); s_mem[near + 2u * li] = floatBitsToUint(z.x); s_mem[near + 2u * li + 1u] = floatBitsToUint(z.y); }
+    barrier();
+    uvec2 size = pc.size;   // (the level's before)
+    for (uint k = 1u; k <= 4u; ++k) {
+        const uint gap = 1u << (k - 1u), wide = (size.x + 1u) / 2u;
+        if (live && all(equal(l & (2u * gap - 1u), uvec2(0u)))) {
+            const uvec2 c = px >> (k - 1u);
+            for (uint i = 0u; i < 2u; ++i) {
+                const vec4 v = pyr_four(i, li, gap, c, size);
+                const ivec2 to = ivec2((c.x >> 1) + i * wide, c.y >> 1);
+                if (k == 1u) imageStore(L1Out, to, v); else if (k == 2u) imageStore(L2Out, to, v); else if (k == 3u) imageStore(L3Out, to, v); else imageStore(L4Out, to, v);
+                pyr_put(i, li, v);
             }
-            const ivec2 to = ip / 2;
-            imageStore(L1Out, ivec2(uint(to.x) + i * dw, to.y), s * 0.25);
-            if (i == 0u && depth) imageStore(DP1Out, to, vec4(dn * 0.25, 0.0, 0.0));
+            if (depth && k == 1u) {
+                vec2 dn = vec2(0.0);
+                for (uint q = 0u; q < 4u; ++q) {
+                    if (((q & 1u) != 0u && px.x + 1u >= pc.size.x) || (q > 1u && px.y + 1u >= pc.size.y)) continue;
+                    const uint at = near + 2u * (li + (q & 1u) + 16u * (q >> 1));
+                    dn += vec2(uintBitsToFloat(s_mem[at]), uintBitsToFloat(s_mem[at + 1u]));
+                }
+                imageStore(DP1Out, ip / 2, vec4(dn * 0.25, 0.0, 0.0));
+            }
         }
         barrier();
+        size = (size + 1u) / 2u;
     }
+}
+// Step 6, for 16 x 16 places of level 5 a group.
+void pyramid_last() {
+    const uvec2 c = gl_GlobalInvocationID.xy, l = gl_LocalInvocationID.xy;
+    const uint li = gl_LocalInvocationIndex;
+    uvec2 four = pc.size;
+    for (int k = 0; k < 4; ++k) four = (four + 1u) / 2u;
+    const uvec2 five = (four + 1u) / 2u, six = (five + 1u) / 2u;
+    for (uint i = 0u; i < 2u; ++i) {
+        vec4 v = vec4(0.0);
+        if (all(lessThan(c, five))) {
+            for (uint q = 0u; q < 4u; ++q) {
+                const uvec2 t = 2u * c + uvec2(q & 1u, q >> 1);
+                if (all(lessThan(t, four))) v += texelFetch(L4, ivec2(t.x + i * four.x, t.y), 0);
+            }
+            v = as_stored(v * 0.25);
+            imageStore(L5Out, ivec2(c.x + i * five.x, c.y), v);
+        }
+        pyr_put(i, li, v);
+    }
+    barrier();
+    if (all(lessThan(c, five)) && all(equal(l & 1u, uvec2(0u))))
+        for (uint i = 0u; i < 2u; ++i) imageStore(L6Out, ivec2((c.x >> 1) + i * six.x, c.y >> 1), pyr_four(i, li, 1u, c, five));
 }
 void around(ivec2 ip, vec2 q, out float l, out float em, out float es, out vec3 lo, out vec3 hi, out vec3 pq) {
     const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
@@ -1275,30 +1342,29 @@ void main() {
     const uvec2 px = gl_GlobalInvocationID.xy;
     const bool live = all(lessThan(px, pc.size));
 #ifdef LEMMY_SADE
-    if (kStep == 7u) {   // (and for each block whether any of it was uncovered lately)
-        const uint li = gl_LocalInvocationIndex;
-        if (li < 4u) s_flag[li] = 0u;
-        read_usable(L6, 6u);
-        barrier();
-        if (live) set_aside(ivec2(px));
-        barrier();
-        const ivec2 row = (ivec2(pc.size) + 7) / 8, at = ivec2(gl_WorkGroupID.xy * 2u) + ivec2(li & 1u, li >> 1);
-        if (li < 4u && all(lessThan(at, row))) imageStore(StableCur, at + ivec2(row.x, 0), vec4(0.0, 0.0, 0.0, float(s_flag[li])));
-        return;
-    }
     if (kStep == 2u) { work_out(); return; }
+    if (kStep == 6u) { pyramid_last(); return; }
     if (kStep == 4u) { fill_group(ivec2(px), live); return; }
     if (kStep == 0u) {
-        if ((pc.flags & 1u) != 0u) { look_around(); find_box(); barrier(); read_box(); barrier(); }
+        const uint li = gl_LocalInvocationIndex;
+        if (li < 4u) s_flag[li] = 0u;
+        if ((pc.flags & 1u) != 0u) { look_around(); find_box(); barrier(); read_box(); }
+        barrier();
         if (live) body(px);
         if ((pc.flags & 536870912u) != 0u) pyramid_first(px, live);
+        if ((pc.flags & kSplit) != 0u) {   // for each 8 x 8 block: was any of it uncovered lately?
+            barrier();
+            const ivec2 row = (ivec2(pc.size) + 7) / 8, at = ivec2(gl_WorkGroupID.xy * 2u) + ivec2(li & 1u, li >> 1);
+            if (li < 4u && all(lessThan(at, row))) imageStore(StableCur, at + ivec2(row.x, 0), vec4(0.0, 0.0, 0.0, float(s_flag[li])));
+        }
         return;
     }
     const bool joins = pc.n == 2u && (pc.flags & 65536u) != 0u;
-    if (gl_LocalInvocationIndex == 0u) s_flag[0] = 0u;
-    if (joins) read_told();
+    if (gl_LocalInvocationIndex < 2u) s_flag[gl_LocalInvocationIndex] = 0u;
     barrier();
-    if (joins) { read_usable(L3, 3u); read_usable(L4, 4u); read_usable(L6, 6u); read_around(); read_known(); }
+    if (joins) { read_told(); read_usable(L3, 3u); read_usable(L4, 4u); read_usable(L6, 6u); }
+    barrier();
+    if (joins) { read_around(); read_known(); }
     barrier();
     if (live) body(px);
     if (live) display(px);
@@ -1351,8 +1417,12 @@ void body(uvec2 px) {
 #endif
             if (i < pc.slot) z = post(i, z, z + v);
         }
+#ifdef LEMMY_SADE
+        if (pc.slot != 0u) imageStore(Put, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Proxy, ip).a));   // (the first pass's holds no increment)
+#else
         if (keep) imageStore(Base, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Proxy, ip).a));
         else imageStore(Proxy, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Base, ip).a));
+#endif
         return;
     }
     if (STEP == 0u) {
@@ -1524,6 +1594,12 @@ void body(uvec2 px) {
             if((pc.flags&512u)!=0u && raw_depth<.5)age=0;
         }
         if((pc.flags&2u)!=0u && !raw_inside)age=0;
+#ifdef LEMMY_SADE
+        const bool apart = (pc.flags & kSplit) != 0u;
+        const vec2 since = apart ? lately(ip, trust, stay) : vec2(0.0);
+        if (since.x > 0.0 || since.y > 0.0) atomicOr(s_flag[2u * (gl_LocalInvocationID.y >> 3) + (gl_LocalInvocationID.x >> 3)], 1u);
+#else
+#endif
         for (uint i = 0u; i < pc.n; ++i) {
             // moved: bilinear at the previous position; off the picture: no increment (the pass starts over there)
 #ifdef LEMMY_SADE
@@ -1532,16 +1608,33 @@ void body(uvec2 px) {
             vec3 v=i==pc.slot?cached:!inside?vec3(0):(pc.flags&1u)!=0u?bil(i,q):src(i,ip).rgb;
 #endif
             if(stay>0 && i!=pc.slot)v=mix(v,src(i,ip).rgb,stay);
+#ifdef LEMMY_SADE
+            if (i < 2u) g_moved[i] = as_stored(vec4(v, trust));
+            if (apart) { if (i == 0u) imageStore(D0, ip, vec4(v, pc.slot == 0u ? since.x : since.y)); else imageStore(D1, ip, vec4(v, pc.slot == 0u ? since.y : since.x)); }
+            else
+#else
+#endif
             st_meta(i,ip,v,i==pc.slot?stay:i==(pc.slot+1u)%pc.n?-(age+1):0);
             if (i < pc.slot) z = post(i, z, z + trust * v);
         }
+#ifdef LEMMY_SADE
+        if (apart && (pc.flags & kSame) == 0u) imageStore(Put, ip, vec4(clamp(z, 0.0, 1.0), b.a));
+        imageStore(Base, ip, apart ? b : vec4(clamp(z, 0.0, 1.0), b.a));
+#else
         if (keep) imageStore(Base, ip, vec4(clamp(z, 0.0, 1.0), b.a));
         else imageStore(Proxy, ip, vec4(clamp(z, 0.0, 1.0), b.a));
+#endif
     } else {
         const bool keep = (pc.flags & 268435456u) != 0u;
+#ifdef LEMMY_SADE
+        const bool apart = (pc.flags & kSplit) != 0u;
+        const vec4 a = apart ? imageLoad(Raw, ip) : imageLoad(Answer, ip), b = imageLoad(Proxy, ip);
+        const vec3 fresh = a.rgb - (!apart ? imageLoad(Base, ip).rgb : pc.slot == 0u ? clamp(b.rgb, 0.0, 1.0) : imageLoad(Put, ip).rgb);
+#else
         const vec4 a = imageLoad(Answer, ip), zin = keep ? imageLoad(Base, ip) : imageLoad(Proxy, ip),
                    b = keep ? imageLoad(Proxy, ip) : imageLoad(Base, ip);
         const vec3 fresh = a.rgb - zin.rgb;
+#endif
         // (flags & 65536: mode 0 wrote Trust this frame - mode 1 runs without the move flags; filled: used as they are)
         float trust = (pc.flags & 65536u) != 0u && (pc.flags & 64u) == 0u ? imageLoad(Trust, ip).r : 1.0;
         // The network as the judge (flags & 32): this slot's own increment, moved here like the others, against what the
@@ -1660,12 +1753,16 @@ void display(uvec2 px) {
             o = mix(o, vec3(1.0 - t.g, 1.0 - t.b, 1.0 - t.a), 0.7 * (1.0 - min(t.g, min(t.b, t.a))));
         } else if ((pc.flags & 262144u) != 0u) o = mix(o, vec3(1.0, 0.0, 0.0), 0.7 * (1.0 - imageLoad(Trust, ip).r));
 #ifdef LEMMY_SADE
-        st_meta(pc.slot,ip,fresh,g_here);   // (the shared rule's lead, unused and 0, had this place)
+        if ((pc.flags & kSplit) != 0u) imageStore(Kept, ip, vec4(fresh, g_here));   // (Base holds the frame since step 0)
+        else { st_meta(pc.slot, ip, fresh, g_here); imageStore(Base, ip, b); }
 #else
         st_meta(pc.slot,ip,fresh,history_lead);
 #endif
         imageStore(Answer, ip, vec4(clamp(o, 0.0, 1.0), a.a));
+#ifdef LEMMY_SADE
+#else
         if (keep) imageStore(Base, ip, b);
         else imageStore(Proxy, ip, b);
+#endif
     }
 }

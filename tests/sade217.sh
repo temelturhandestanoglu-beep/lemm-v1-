@@ -15,15 +15,17 @@ build() {   # width height: the test on pictures of that size
 for key in ${!NR_IL_@}; do unset "$key"; done
 export NR_RDX_DIRECT_READBACK=1
 glslangValidator -V --target-env vulkan1.3 tests/fast217.comp -o "$tmp/net.spv"
-# What the network is shown, method switches and missing files on the fixture's own size; the scenes on one five times that.
-for size in '128 72' '640 360'; do
+# What the network is shown, method switches and missing files on the fixture's own size and on an odd one (step 0's pyramid
+# ends in the middle of a group there, on every level); the scenes on one five times the fixture's.
+for size in '128 72' '131 75' '640 360'; do
     read -r width height <<< "$size"
     build "$width" "$height"
     "$tmp/sade217-$width" "$tmp/net.spv" "$1" 2>&1 | tee -a "$tmp/log"
 done
 # The settled wall's places are read once for a group of blocks, and step 1's nine places once for a group of pixels. At sizes
 # with all five grids in use, with blocks of 8 and of 16 pixels: the same picture as with a shader that reads them one by one
-# (apart), and another one where the group's places are mixed up (shifted).
+# (apart: step 2's in place of the group's; step 1's beside them, a value that is not the same to the bit spoils the picture),
+# and another one where the group's places are mixed up (shifted).
 fast=third_party/mochizuki/windows/shaders/renodx-fast
 make_kind() {
     local kind=$1; shift
@@ -40,10 +42,10 @@ make_kind() {
 }
 spv=$1
 make_kind apart 's/^bool together(int g) { return .*; }/bool together(int g) { return false; }/' \
-    's/^vec4 now_at(uint at) { .*}$/ivec2 place_of(uint at) { for (int k = 0; k < 9; ++k) if (at == g_place[k]) return clamp(ivec2(gl_GlobalInvocationID.xy) + kAround[k], ivec2(0), ivec2(pc.size) - 1); return ivec2(0); }\nvec4 now_at(uint at) { return imageLoad(Hist, place_of(at)); }/' \
-    's/^vec4 own_at(uint at) { .*}$/vec4 own_at(uint at) { return imageLoad(D2, place_of(at)); }/' \
-    's/^    const vec2 b = unpackHalf2x16(s_mem\[at + 5u\]);$/    const ivec2 c = place_of(at);/' \
-    's/^    colour = vec3(unpackHalf2x16(s_mem\[at + 4u\]), b\.x); was = .*$/    colour = (pc.flags \& 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb; was = pair_ld(1u - pc.slot, c);/'
+    's/^uint g_place\[9\];$/uint g_place[9];\nivec2 place_of(uint at) { for (int k = 0; k < 9; ++k) if (at == g_place[k]) return clamp(ivec2(gl_GlobalInvocationID.xy) + kAround[k], ivec2(0), ivec2(pc.size) - 1); return ivec2(0); }\nfloat usable_there(ivec2 c);/' \
+    's/^vec4 now_at(uint at) { return \(.*\); }$/vec4 now_at(uint at) { const vec4 kept = \1; const ivec2 c = place_of(at); return kept == halves(vec4(measured(c, imageLoad(Proxy, c).rgb), clamp(imageLoad(Trust, c).r, 0.0, 1.0))) ? kept : vec4(5.0); }/' \
+    's/^vec4 own_at(uint at) { return \(.*\); }$/vec4 own_at(uint at) { const vec4 kept = \1; const ivec2 c = place_of(at); vec4 own = pair_at(pc.slot, c); const float lost = pair_at(1u - pc.slot, c).a; if (lost > own.a) own.a = joined_late(own.a, lost, usable_there(c)); return kept == halves(own) ? kept : vec4(5.0); }/' \
+    's/^    colour = vec3(unpackHalf2x16(s_mem\[at + 4u\]), b\.x); was = .*$/&\n    const ivec2 c = place_of(at); if (colour != imageLoad(Proxy, c).rgb || was != pair_at(1u - pc.slot, c).rgb) colour = was = vec3(5.0);/'
 make_kind shifted 's/^        const uint at = 9u \* uint(j);$/        const uint at = 9u * uint(j > 255 ? j - 1 : j);/'
 for size in '704 400' '1472 480'; do
     read -r width height <<< "$size"

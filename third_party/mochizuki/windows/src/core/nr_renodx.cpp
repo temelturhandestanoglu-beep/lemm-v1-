@@ -650,6 +650,7 @@ struct Stage::Impl {
     int il_grade_form = 0;   // the Style grade's form last said in the log (1 step by step, 2 closed form)
     Image il_tdbg;   // (research NR_IL_DEBUG=2: each test's own answer; 1 x 1 unless that view is on)
     Image il_base, il_base2, il_trust, il_inc[2][kIlSlots], il_ring[3], il_comp, il_hist;
+    Image il_put;   // (Sade alone: the network's input, apart from the frame Base keeps for the next one)
     uint32_t il_cur = 0, il_frame = 0, il_ring_cur = 0, il_last[kIlSlots] = {}, il_slots = 0, il_bcur = 0;
     bool il_valid = false;
     bool il_depth_const = false;   // (il_depth[il_dcur] holds the constant nearness of a frame without the game's depth)
@@ -740,9 +741,9 @@ struct Stage::Impl {
         if (p.pipeline) return true;
         if (sade_missing) return false;
         try {
-            // (its base pipeline is step 1; steps 0, 2, 4 and 7 are specialised)
-            if (closed_grade) load(p, "il_sade_ga", 96, 0x95u, stop);
-            else load(p, "il_sade", 96, 0x95u, stop);
+            // (its base pipeline is step 1; steps 0, 2, 4 and 6 are specialised)
+            if (closed_grade) load(p, "il_sade_ga", 96, 0x55u, stop);
+            else load(p, "il_sade", 96, 0x55u, stop);
             return true;
         } catch (const std::exception& e) {
             if (stop && stop->load(std::memory_order_relaxed)) return false;   // (a cancelled warm-up, not a missing file)
@@ -752,7 +753,7 @@ struct Stage::Impl {
         }
     }
     template<class F> void each_il_image(F f) {
-        for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist}) f(*i);
+        for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist, &il_put}) f(*i);
         for (Image& i : il_lf) f(i);
         for (Image& i : il_pyr) f(i);
         for (Image& i : il_dpyr) f(i);
@@ -2571,6 +2572,14 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             const bool sade = stable && il_n == 2u && s.fast_sade && m.ensure_sade(il_program == Impl::kIlGa);
             const auto il_display = !sade ? il_program : il_program == Impl::kIlGa ? Impl::kIlSadeGa : Impl::kIlSade;
             m.facts.sade = sade;
+            // (the first pass's input is the frame as encoded, cut to 0..1: the HDR encoders never leave that range, nor does
+            // an SDR frame of whole numbers)
+            const bool in_range = !m.prep_on && (m.hdr || m.frame_fmt == VK_FORMAT_R8G8B8A8_UNORM || m.frame_fmt == VK_FORMAT_B8G8R8A8_UNORM ||
+                                                 m.frame_fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || m.frame_fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32);
+            if (sade && !m.il_put.handle) {
+                m.il_put = m.make_image(NW, NH, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
+                m.init_fresh(cmd);
+            } else if (!sade && m.il_put.handle) m.retire(m.il_put);
             if (m.sade_said != int(sade)) {
                 if (sade || m.sade_said >= 0)
                     nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", sade ? "Sade (test)" : "shared");
@@ -2632,7 +2641,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (stable && (mode == 6u || mode == 1u) && m.il_lf_valid ? 16u : 0u) |
                            // Step 5 stores the current guide. Only a matched pair can affect step 6 or display gain.
                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
-                           ((mode == 1u && il_moved && gain_only && paired) || ((mode == 2u || mode == 7u) && paired) ? 0x80000000u : 0u) |
+                           (((mode == 1u && il_moved && gain_only) || mode == 2u || (mode == 0u && sade && il_moved)) && paired ? 0x80000000u : 0u) |
+                           (sade && il_moved ? 4096u : 0u) |   // (what the shared pair writes over itself stays apart: v[14] to v[18] below)
+                           (sade && il_moved && slot == 0u && in_range ? 8192u : 0u) |   // (il_put not needed: the input is the frame)
                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
                            (il_fill && il_moved ? 64u : 0u) | (move && il_box ? 128u : 0u) |
                            (mode == 0u && il_fill && il_moved ? 536870912u : 0u) |
@@ -2664,13 +2675,20 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 }
                 static const bool prof_modes = [] { const char* e = std::getenv("NR_IL_PROFMODES"); return e && e[0] == '1'; }();
                 if (prof_modes) m.mark_name = "il" + std::to_string(mode);
-                // (Sade's holds steps 0, 1, 2, 4 and 7: 0 and 4 give the shared pair's values with fewer reads)
-                const auto program = mode == 0u || mode == 1u || mode == 2u || mode == 4u || mode == 7u ? il_display : il_program;
-                if (program != il_program && (mode == 1u || mode == 2u || mode == 7u)) v[14] = m.il_inc[o][slot].view;   // (step 7 -> steps 2 and 1: last frame's increments of this slot, moved by now)
-                if (program != il_program && (mode == 1u || mode == 2u)) v[15] = m.il_inc[o][slot ^ 1u].view;   // (step 2 -> step 1: last frame's of the other slot, moved by now too)
+                // (Sade's holds steps 0, 1, 2, 4 and 6: 0, 4 and 6 give the shared pair's values with fewer reads)
+                const auto program = mode == 0u || mode == 1u || mode == 2u || mode == 4u || (mode == 6u && sade) ? il_display : il_program;
+                if (sade && il_moved) {
+                    // Last frame's increments are free once step 0 has moved them: the network's answer goes into the other
+                    // slot's, this frame's measurement into this slot's. The network's history is free once it has run.
+                    v[16] = m.il_put.view; v[17] = m.il_inc[o][slot ^ 1u].view; v[18] = m.il_inc[o][slot].view;
+                    if (mode == 1u || mode == 2u) v[15] = m.il_hist.view;   // (step 2 -> step 1)
+                    if (mode == 0u) { v[14] = m.il_pyr[1].view; v[15] = m.il_pyr[2].view; v[19] = m.il_pyr[3].view; }   // (the pyramid's levels 2 to 4)
+                    if (mode == 6u) { v[14] = m.il_pyr[4].view; v[15] = m.il_pyr[5].view; }   // (5 and 6)
+                }
                 m.step_pipeline = mode < 8 ? m.programs[program].steps[mode] : VK_NULL_HANDLE;
-                const bool wide = mode == 2u;   // (a group for 64 x 64 pixels)
-                m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, wide ? (NW + 63) / 64 : nx, wide ? (NH + 63) / 64 : ny);
+                // (Sade: a group for 64 x 64 pixels in step 2, for 512 x 512 in step 6)
+                const uint32_t across = mode == 2u ? 64u : mode == 6u && sade ? 512u : 16u;
+                m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, (NW + across - 1) / across, (NH + across - 1) / across);
                 m.step_pipeline = VK_NULL_HANDLE;
                 m.mark_name.clear();
             };
@@ -2709,7 +2727,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                     // the pyramid of the usable moved increments (this frame's, written by mode 0), then the fill
                     const bool dfill = il_dfill && scene_depth;
                     uint32_t sw = NW, sh = NH;
-                    for (uint32_t l = 0; l < 6; ++l) {
+                    if (sade && !dfill) il(6u, slot, false);   // (Sade's step 0 made levels 1 to 4)
+                    else for (uint32_t l = 0; l < 6; ++l) {
                         const uint32_t dw = (sw + 1) / 2, dh = (sh + 1) / 2;
                         if (l == 0) { sw = dw; sh = dh; continue; }   // (step 0 made the first level)
                         struct { uint32_t ssize[2], dsize[2], mode, n, flags; } pp{{sw, sh}, {dw, dh}, l ? 1u : 0u, il_n, dfill ? 1u : 0u};
@@ -2729,13 +2748,19 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 ColourFrame hist = comp;
                 hist.image = m.il_hist.handle; hist.format = VK_FORMAT_R16G16B16A16_SFLOAT;
                 m.network_motion = il_fresh_history ? Stage::NetworkMotion{false, {}, hist, il_graded} : Stage::NetworkMotion{true, comp, {}, il_graded};
-                invoke_network(slot, il_input(), n, false);
+                if (sade) {
+                    ColourFrame in = il_input(), raw = n;
+                    if (slot != 0u || !in_range) in.image = m.il_put.handle;
+                    raw.image = m.il_inc[m.il_cur ^ 1u][slot ^ 1u].handle;
+                    invoke_network(slot, in, raw, false);
+                } else invoke_network(slot, il_input(), n, false);
                 m.mark(cmd, "network-il");   // (NR_RENODX_PROF: the network apart from the slots' steps around it)
                 m.network_motion = {};
                 after_network();
                 if (stable && !sade) { m.il_lfcur ^= 1u; il(6u, slot, false); m.il_lf_valid = true; }
-                if (sade) { il(7u, slot, false); il(2u, slot, false); }   // (step 1 writes in place: what it reads around a pixel is set aside first; step 2: the wall around, block by block)
+                if (sade) il(2u, slot, false);   // (the wall around, block by block)
                 il(1u, slot, false);
+                if (sade) std::swap(m.il_inc[0][slot], m.il_inc[1][slot]);   // (this frame's measurement, for the next frame to move)
                 m.il_last[slot] = m.il_frame++;
             }
             if (depth_view) m.last_depth = grid;
