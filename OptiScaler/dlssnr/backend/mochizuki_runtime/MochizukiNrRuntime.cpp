@@ -5129,12 +5129,13 @@ struct Session
                 lock.unlock();
             if (made && made->reno && key.maxPasses == 1 && !abandon)
             {
-                bool fast = false, styled = false, sade = false;
+                bool fast = false, styled = false;
+                uint32_t sade = 0;
                 {
                     std::lock_guard snapshot(controlsMutex);
                     const auto& rs = controls.reno;
                     fast = rs.passes_mode == 1;
-                    sade = fast && rs.fast_sade;
+                    sade = fast ? rs.fast_sade : 0u;
                     styled = controls.styleGrade && controls.styleGradeAccel &&
                              (rs.style || (!rs.pass_follow[0] && rs.pass_style[0]));
                 }
@@ -5946,7 +5947,7 @@ struct Session
         }
         infoFrameCalls.store(calls, std::memory_order_relaxed);
         // Menu only: everything else treats the Sade test as the temporal pair it is.
-        infoSade.store(path == 2 && runtime->reno->sade_active(), std::memory_order_relaxed);
+        infoSade.store(path == 2 ? runtime->reno->sade_active() : 0u, std::memory_order_relaxed);
         infoPassPath.store(path, std::memory_order_relaxed);
         return consumed;
     }
@@ -7323,8 +7324,8 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         info.failed = s->failed;
         info.network_dispatches = s->dispatches;
         info.pass_path = s->infoPassPath;
-        if (info.pass_path == 2 && s->infoSade)
-            info.pass_path = 5;
+        if (const uint32_t sade = s->infoSade; info.pass_path == 2 && sade)
+            info.pass_path = 4u + sade;
         info.depth_path = s->infoDepthPath;
         info.frame_calls = s->infoFrameCalls;
         info.preprocess_ev = s->infoPrepEv;

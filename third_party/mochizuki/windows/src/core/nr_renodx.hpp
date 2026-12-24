@@ -50,8 +50,9 @@ struct Settings {
     float fast_edit_strength = 2.0f;    // NRFastEditStrength 0..4: Edit strength's stops x (the look's Edit strength)
     float fast_strength = 2.0f;         // 1..3, display only. Excluded from the history and network keys.
     // 2.1.17 Sade test: how the two-slot pair (Interleaved 2, preset 2) is put together for the display. The network's
-    // work is the same. Switching restarts both slots, so neither rule ever shows the other's history.
-    bool fast_sade = false;
+    // work is the same. Switching restarts both slots, so no rule ever shows another's history. 0 the shared rule, 1 to 3
+    // Sade V1 to V3: V2 is V1's picture to within a few codes with less work, V3 is V2's picture again with less still.
+    uint32_t fast_sade = 0;
     // Interleaved: legacy passes 2..8, one of them a frame in turn, each with its own history (needs motion vectors:
     // without them it does not run - one network pass)
     uint32_t fast_interleaved_passes = 3;   // NRFastInterleavedPasses 2..8
@@ -254,9 +255,9 @@ public:
     // The settings for the next frame (read once per frame).
     void set(const Settings&);
     // Builder only, before publication. Compiles programs but creates no frame images or commands.
-    // `sade`: also the Sade test's last step, when it is the saved choice.
+    // `sade`: also the programs of the Sade test's version (Settings::fast_sade), when it is the saved choice.
     bool prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested = true,
-                      bool sade = false) noexcept;
+                      uint32_t sade = 0) noexcept;
     // Optional on an unpublished Fast 2 stage. The caller reserves frame buffers and safety margin first.
     // No command submission. Failure leaves the normal first-record allocation path intact.
     bool prepare_fast_images(const std::atomic<bool>& stop, uint64_t available_bytes) noexcept;
@@ -312,15 +313,15 @@ public:
         bool il_depth_used = false;   // dispatched a comparison against a compatible previous guide
         bool stable_inputs = false;
         uint32_t descriptor_hits = 0;
-        bool sade = false;            // the pair was put together with the Sade test's display rule
+        uint32_t sade = 0;            // the Sade test's display rule the pair was put together with, as Settings::fast_sade
     };
     Facts facts() const;
     // Recording thread only. Last path without touching the HDR probe: normal, temporal or spatial.
     uint32_t pass_path() const noexcept;
     // Same thread. 0 unused, 1 guide bound, 2 guide compared against the previous frame.
     uint32_t depth_path() const noexcept;
-    // Same thread. The last recording ran the temporal pair with the Sade test's display rule.
-    bool sade_active() const noexcept;
+    // Same thread. The Sade test's display rule the last recording ran the temporal pair with, as Settings::fast_sade.
+    uint32_t sade_active() const noexcept;
     bool idle_budget_needed() const noexcept;
 
 private:

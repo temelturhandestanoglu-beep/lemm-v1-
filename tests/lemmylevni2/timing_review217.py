@@ -363,9 +363,49 @@ for file, (before, after, edits) in REVIEW_OPENNR081.items():
         raise ValueError("Unexpected OpenNR 0.8.1 parent " + file)
     REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
 
+# 24 Dec 2026, the owner: the versions of Sade in one package: the picker's fifth and sixth choices, their
+# key, what the control becomes and the texts.
+REVIEW_SADE_VERSIONS = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('9af6ee39c6a51631b5e06e1d4aa4b640921d625d', '0d0610d252bf444e9aeacae1c0ef8e5c6dac8ccc', (
+        (426, 433, b'        ImGui::TextDisabled("Last NR path: Plain Fast 2 Pass (test)");\n'),
+        (482, 483, b'// The picker has three choices, and a fourth in the Sade test build. The runtime still receives only Real or Fast.\n'),
+        (488, 490, b'    int mode = fast ? (extrapolate ? 2 : sade ? 3 : 1) : 0;\n'),
+        (491, 493, b'                     "Real passes\\0Shared Fast 2 Pass\\0Fast extrapolation\\0Plain Fast 2 Pass (test)\\0"))\n'),
+        (496, 500, b'        if (sade != (mode == 3))\n            config->MochizukiRenoFastSade = (mode == 3);\n'),
+        (504, 506, b'               "single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test).");\n'),
+        (519, 520, b'            key == "MochizukiRenoFastSade")\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('6639fa92a242a1f6b04bfd01244c17a3861bd749', '478108e81bcd22aba03d5e75234c09addd9b09b8', (
+        (162, 164, b''),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('4a47216303b45a1d4089b7ee8d1d9770c35be823', '6e83fa859697d2eefd7aad2664d32251baf5d811', (
+        (167, 168, b'      " Plain puts the two stages of Shared Fast 2 Pass together another way (test).")\n'),
+        (169, 170, b'MZR_B(MochizukiRenoFastSade, false, 0, 1, 2, "Plain Fast 2 Pass (test)", reno_fast_sade,\n'),
+        (175, 178, b''),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('3f6a3179c0f66d4e25a6deeaa5b7109536e3104b', 'b5ed264feec7d725dbe32be3e75b26b0181dd375', (
+        (852, 855, b'"Last NR path: Plain Fast 2 Pass (test)",\n'),
+        (1152, 1155, b'"Plain Fast 2 Pass (test)",\n'),
+        (1237, 1238, b'"Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test).",\n'),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('39f5ba0fa655a351eeb1c0c3856e4d13b9b78248', '879617c4feca4f1353402e9c012520eade68c4c3', (
+        (850, 853, b'{ "Last NR path: Plain Fast 2 Pass (test)", "Son NR i\xc5\x9fleminde Sade (test) kullan\xc4\xb1ld\xc4\xb1." },\n'),
+        (1150, 1153, b'{ "Plain Fast 2 Pass (test)", "Sade (test)" },\n'),
+        (1235, 1236, b'{ "Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test).", "Ger\xc3\xa7ek ge\xc3\xa7i\xc5\x9fler modeli art arda \xc3\xa7al\xc4\xb1\xc5\x9ft\xc4\xb1r\xc4\xb1r. Ortak H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f iki a\xc5\x9famay\xc4\xb1 d\xc3\xb6n\xc3\xbc\xc5\x9f\xc3\xbcml\xc3\xbc yeniler. Ekstrapolasyon tek ge\xc3\xa7i\xc5\x9fin etkisini art\xc4\xb1r\xc4\xb1r. Sade, Ortak H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f ile ayn\xc4\xb1 iki a\xc5\x9famay\xc4\xb1 farkl\xc4\xb1 bi\xc3\xa7imde birle\xc5\x9ftirir. Yaln\xc4\xb1z bu test paketinde bulunur." },\n'),
+    )),
+    'OptiScaler/menu/i18n/tr_runtime.inl': ('d2e01bf710133ae82cabfde8debe44a0941a9453', '249a681706820e92ab411b1cc5047494ee555645', (
+        (102, 104, b''),
+        (172, 173, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_SADE_VERSIONS.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected Sade version parent " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
 
 def reverse(path, data):
-    for layer in (REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

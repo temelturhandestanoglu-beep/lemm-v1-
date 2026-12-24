@@ -573,7 +573,7 @@ struct Stage::Impl {
              kIl, kIlMv,   // Passes (fast) Interleaved: the slots' increments, the vectors for a slot's older history
              kIl0, kIlPp,   // Interleaved preset 1 (0.0.8.4's method): its own program, its fill's pyramid
              kIlGa, kIl0Ga,   // kIl / kIl0 with the Style grade in closed form ([Network] Style Grade Acceleration)
-             kIlSade, kIlSadeGa,   // kIl's / kIlGa's step 1 alone with the Sade test's display rule (il.comp, LEMMY_SADE)
+             kIlSade1, kIlSade1Ga, kIlSade2, kIlSade2Ga, kIlSade3, kIlSade3Ga,   // the Sade test's V1 to V3 for kIl / kIlGa
              kCount };
     Program programs[kCount];
 
@@ -650,8 +650,8 @@ struct Stage::Impl {
     int il_grade_form = 0;   // the Style grade's form last said in the log (1 step by step, 2 closed form)
     Image il_tdbg;   // (research NR_IL_DEBUG=2: each test's own answer; 1 x 1 unless that view is on)
     Image il_base, il_base2, il_trust, il_inc[2][kIlSlots], il_ring[3], il_comp, il_hist;
-    Image il_put;   // (Sade alone: the second pass's network input, apart from the frame)
-    bool il_frame_kept = false;   // (Sade: the frame before lies in the proxy, not in a copy)
+    Image il_put;   // (Sade V2 and V3 alone: the second pass's network input, apart from the frame)
+    bool il_frame_kept = false;   // (Sade V2 and V3: the frame before lies in the proxy, not in a copy)
     uint32_t il_cur = 0, il_frame = 0, il_ring_cur = 0, il_last[kIlSlots] = {}, il_slots = 0, il_bcur = 0;
     bool il_valid = false;
     bool il_depth_const = false;   // (il_depth[il_dcur] holds the constant nearness of a frame without the game's depth)
@@ -734,23 +734,27 @@ struct Stage::Impl {
         if (program == kIlGa) load(programs[kIlGa], "il_ga", 96, 0x7Bu, stop);
         else load(programs[kIl0Ga], "il0_ga", 96, 0x3Bu, stop);
     }
-    // The Sade test's step 1. A package without its files keeps the shared pair: said once, never a failed frame.
-    bool sade_missing = false;
+    // The Sade test's programs, `version` 1 to 3 as in Settings::fast_sade: il_sade1.comp, il_sade2.comp, il.comp's LEMMY_SADE
+    // lines. A package without the files of one keeps the shared pair for it: said once, never a failed frame.
+    bool sade_missing[4]{};
     int sade_said = -1;   // the display rule last said in the log
-    bool ensure_sade(bool closed_grade, const std::atomic<bool>* stop = nullptr) {
-        Program& p = programs[closed_grade ? kIlSadeGa : kIlSade];
+    static P sade_program(uint32_t version, bool closed_grade) { return P(kIlSade1 + 2u * (version - 1u) + (closed_grade ? 1u : 0u)); }
+    bool ensure_sade(uint32_t version, bool closed_grade, const std::atomic<bool>* stop = nullptr) {
+        Program& p = programs[sade_program(version, closed_grade)];
         if (p.pipeline) return true;
-        if (sade_missing) return false;
+        if (sade_missing[version]) return false;
         try {
-            // (its base pipeline is step 1; steps 0, 2, 4 and 6 are specialised; all of them for the size of step 2's blocks)
-            const uint32_t side = cfg.nr_width >= 1440u ? 16u : 8u;
-            if (closed_grade) load(p, "il_sade_ga", 96, 0x55u, stop, side);
-            else load(p, "il_sade", 96, 0x55u, stop, side);
+            const char* names[4][2] = {{}, {"il_sade1", "il_sade1_ga"}, {"il_sade2", "il_sade2_ga"}, {"il_sade", "il_sade_ga"}};
+            const char* name = names[version][closed_grade];
+            // (V1: steps 1 and 7 in one pipeline)
+            if (version == 1u) load(p, name, 96, 0, stop);
+            // (V2, V3: the base pipeline is step 1; steps 0, 2, 4 and 6 are specialised; all of them for the size of step 2's blocks)
+            else load(p, name, 96, 0x55u, stop, cfg.nr_width >= 1440u ? 16u : 8u);
             return true;
         } catch (const std::exception& e) {
             if (stop && stop->load(std::memory_order_relaxed)) return false;   // (a cancelled warm-up, not a missing file)
-            sade_missing = true;
-            nr::logf("[nr] RenoDX stage: Sade test unavailable, the shared Fast 2 pair runs: %s", e.what());
+            sade_missing[version] = true;
+            nr::logf("[nr] RenoDX stage: Sade V%u unavailable, the shared Fast 2 pair runs: %s", version, e.what());
             return false;
         }
     }
@@ -1615,7 +1619,7 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
     }
 }
 
-bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested, bool sade) noexcept {
+bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested, uint32_t sade) noexcept {
     const char* option = std::getenv("LEMMY_217_FAST_WARMUP");
     if (stop.load(std::memory_order_relaxed) || (option ? std::strcmp(option, "1") != 0 : !requested)) return false;
     auto& m = *impl_;
@@ -1626,7 +1630,7 @@ bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, 
         m.load_st(false, true, &stop);
         if (accelerated_style) m.ensure_il_ga(Impl::kIlGa, &stop);
         // A saved Sade test choice. Missing files are no warm-up failure: the shared pair runs instead.
-        if (sade && !m.ensure_sade(accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
+        if (sade && !m.ensure_sade(sade, accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
             throw std::runtime_error("warmup cancelled");
         nr::logf("[nr] RenoDX fast warmup: interleaved %.3f ms, spatial+style %.3f ms (CPU, style=%d)",
                  double(stable - start) / 1e6, double(now_ns() - stable) / 1e6, int(accelerated_style));
@@ -1751,7 +1755,7 @@ uint32_t Stage::pass_path() const noexcept {
     if (f.interleaved) return 2u;
     return f.il_missing && f.fast_fallback ? 3u : 1u;
 }
-bool Stage::sade_active() const noexcept { return impl_->facts.interleaved && impl_->facts.sade; }
+uint32_t Stage::sade_active() const noexcept { return impl_->facts.interleaved ? impl_->facts.sade : 0u; }
 uint32_t Stage::depth_path() const noexcept {
     const auto& f = impl_->facts;
     return f.il_depth_used ? 2u : f.il_depth_bound ? 1u : 0u;
@@ -2316,7 +2320,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     if (reset_all || !fast_feedback) m.st_valid = false;
     m.history_reset = false;
     m.recreate = false;
-    // Sade keeps the frame where it lies: last frame's becomes the kept one (Base), and what was kept before takes this one.
+    // Sade V2 and V3 keep the frame where it lies: last frame's becomes the kept one (Base), and what was kept before takes this one.
     if (m.il_frame_kept) std::swap(m.proxy, m.il_bcur ? m.il_base2 : m.il_base);
     m.il_frame_kept = false;
     ColourFrame p;
@@ -2579,9 +2583,12 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             }
             // Sade (test): the pair's last step with the plain display rule, from the same increments. It never reads the
             // display's own stabilizer, so step 6 does not run for it and leaves no history behind (il_lf_valid).
-            const bool sade = stable && il_n == 2u && s.fast_sade && m.ensure_sade(il_program == Impl::kIlGa);
-            const auto il_display = !sade ? il_program : il_program == Impl::kIlGa ? Impl::kIlSadeGa : Impl::kIlSade;
-            m.facts.sade = sade;
+            // V1 runs around the shared pair's steps, V2 and V3 (`sade` from here on) have steps and images of their own.
+            const uint32_t sade_wanted = std::min(s.fast_sade, 3u);
+            const uint32_t sade_version = stable && il_n == 2u && sade_wanted && m.ensure_sade(sade_wanted, il_program == Impl::kIlGa) ? sade_wanted : 0u;
+            const bool sade1 = sade_version == 1u, sade = sade_version >= 2u;
+            const auto il_display = sade_version ? Impl::sade_program(sade_version, il_program == Impl::kIlGa) : il_program;
+            m.facts.sade = sade_version;
             // (the first pass's input is the frame as encoded, cut to 0..1: the HDR encoders never leave that range, nor does
             // an SDR frame of whole numbers. The frame itself is that input then, and stays in the proxy for the next one.)
             const bool in_range = !m.prep_on && (m.hdr || m.frame_fmt == VK_FORMAT_R8G8B8A8_UNORM || m.frame_fmt == VK_FORMAT_B8G8R8A8_UNORM ||
@@ -2590,10 +2597,10 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 m.il_put = m.make_image(NW, NH, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
                 m.init_fresh(cmd);
             } else if (!sade && m.il_put.handle) m.retire(m.il_put);
-            if (m.sade_said != int(sade)) {
-                if (sade || m.sade_said >= 0)
-                    nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", sade ? "Sade (test)" : "shared");
-                m.sade_said = int(sade);
+            if (m.sade_said != int(sade_version)) {
+                static const char* const names[4] = {"shared", "Sade V1 (test)", "Sade V2 (test)", "Sade V3 (test)"};
+                if (sade_version || m.sade_said >= 0) nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", names[sade_version]);
+                m.sade_said = int(sade_version);
             }
             if (il_styled && m.il_grade_form != (fr.style_grade_accel ? 2 : 1)) {
                 m.il_grade_form = fr.style_grade_accel ? 2 : 1;
@@ -2652,7 +2659,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (stable && (mode == 6u || mode == 1u) && m.il_lf_valid ? 16u : 0u) |
                            // Step 5 stores the current guide. Only a matched pair can affect step 6 or display gain.
                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
-                           (((mode == 1u && il_moved && gain_only) || mode == 2u || (mode == 0u && sade && il_moved)) && paired ? 0x80000000u : 0u) |
+                           (((mode == 1u && il_moved && gain_only) || mode == 2u || mode == 7u || (mode == 0u && sade && il_moved)) && paired ? 0x80000000u : 0u) |
                            (sade && il_moved ? 4096u : 0u) |   // (what the shared pair writes over itself stays apart: v[14] to v[18] below)
                            (stays ? 8192u : 0u) |   // (the frame is the first pass's input itself, and is not copied)
                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
@@ -2686,8 +2693,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 }
                 static const bool prof_modes = [] { const char* e = std::getenv("NR_IL_PROFMODES"); return e && e[0] == '1'; }();
                 if (prof_modes) m.mark_name = "il" + std::to_string(mode);
-                // (Sade's holds steps 0, 1, 2, 4 and 6: 0, 4 and 6 give the shared pair's values with fewer reads)
-                const auto program = mode == 0u || mode == 1u || mode == 2u || mode == 4u || (mode == 6u && sade) ? il_display : il_program;
+                // (V2's and V3's hold steps 0, 1, 2, 4 and 6: 0, 4 and 6 give the shared pair's values with fewer reads. V1's: 1 and 7)
+                const auto program = mode == 1u || mode == 7u || (sade && (mode == 0u || mode == 2u || mode == 4u || mode == 6u)) ? il_display : il_program;
+                if (sade1 && program != il_program) v[14] = m.il_inc[o][slot].view;   // (step 7 -> step 1: last frame's increments of this slot, moved by now)
                 if (sade && il_moved) {
                     // Last frame's increments are free once step 0 has moved them: the network's answer goes into the other
                     // slot's, this frame's measurement into this slot's. The network's history is free once it has run.
@@ -2697,8 +2705,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                     if (mode == 6u) { v[14] = m.il_pyr[4].view; v[15] = m.il_pyr[5].view; }   // (5 and 6)
                 }
                 m.step_pipeline = mode < 8 ? m.programs[program].steps[mode] : VK_NULL_HANDLE;
-                // (Sade: a group for 8 x 8 blocks in step 2, of 16 pixels or 8 as in ensure_sade, for 512 x 512 pixels in step 6)
-                const uint32_t across = mode == 2u ? (NW >= 1440u ? 128u : 64u) : mode == 6u && sade ? 512u : 16u;
+                // (V2: a group for 64 x 64 pixels in step 2; V3: for 8 x 8 blocks, of 16 pixels or 8 as in ensure_sade. Both: for 512 x 512
+                // pixels in step 6)
+                const uint32_t across = mode == 2u ? (sade_version == 3u && NW >= 1440u ? 128u : 64u) : mode == 6u && sade ? 512u : 16u;
                 m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, (NW + across - 1) / across, (NH + across - 1) / across);
                 m.step_pipeline = VK_NULL_HANDLE;
                 m.mark_name.clear();
@@ -2739,7 +2748,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                     // the pyramid of the usable moved increments (this frame's, written by mode 0), then the fill
                     const bool dfill = il_dfill && scene_depth;
                     uint32_t sw = NW, sh = NH;
-                    if (sade && !dfill) il(6u, slot, false);   // (Sade's step 0 made levels 1 to 4)
+                    if (sade && !dfill) il(6u, slot, false);   // (V2's and V3's step 0 made levels 1 to 4)
                     else for (uint32_t l = 0; l < 6; ++l) {
                         const uint32_t dw = (sw + 1) / 2, dh = (sh + 1) / 2;
                         if (l == 0) { sw = dw; sh = dh; continue; }   // (step 0 made the first level)
@@ -2769,7 +2778,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 m.mark(cmd, "network-il");   // (NR_RENODX_PROF: the network apart from the slots' steps around it)
                 m.network_motion = {};
                 after_network();
-                if (stable && !sade) { m.il_lfcur ^= 1u; il(6u, slot, false); m.il_lf_valid = true; }
+                if (stable && !sade_version) { m.il_lfcur ^= 1u; il(6u, slot, false); m.il_lf_valid = true; }
+                if (sade1) il(7u, slot, false);   // (step 1 writes in place: what it reads around a pixel is set aside first)
                 if (sade) il(2u, slot, false);   // (the wall around, block by block)
                 il(1u, slot, false);
                 if (sade) {

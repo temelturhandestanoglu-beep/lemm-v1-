@@ -20,7 +20,7 @@ function CheckNrCopies([string]$base, [string]$arch) {
         Check ((Hash (Join-Path $nr $shader)) -eq (Hash (Join-Path $packageNr $shader))) "$arch verified $shader"
     }
     $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
-    $wanted = if ($Sade) { 2090 } else { 2088 }   # the test adds two shaders
+    $wanted = if ($Sade) { 2094 } else { 2088 }   # the test adds two shaders for each of Sade's three versions
     Check ($total -eq $wanted) "$arch NR tree contains $wanted files (found $total)"
     $seen = @{}
     $bad = @()
@@ -60,7 +60,9 @@ Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
 $copyList = Join-Path $Package 'kurulum\nr-copies.txt'
 $packageNr = Join-Path $Package 'dlssnr-amd'
 $fastShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv', 'shaders\renodx\renodx_st_apply.spv')
-$sadeShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv')
+$sadeShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv',
+                  'shaders\renodx\renodx_il_sade1.spv', 'shaders\renodx\renodx_il_sade1_ga.spv',
+                  'shaders\renodx\renodx_il_sade2.spv', 'shaders\renodx\renodx_il_sade2_ga.spv')
 $listBytes = [IO.File]::ReadAllBytes($copyList)
 $listHash = Hash $copyList
 foreach ($fault in @('missing', 'modified')) {

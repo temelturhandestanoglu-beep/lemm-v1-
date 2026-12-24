@@ -1,7 +1,8 @@
 """2.1.17 fast pass. Recompile the staged shaders, then compare full installers to that CI build.
 
-The Sade test adds two shaders made from il.comp's LEMMY_SADE lines. The three published ones must not notice: il.comp
-without those lines is still the source approved for 2.1.17 and they still compile to the published bytes.
+The Sade test adds six shaders: V3's two from il.comp's LEMMY_SADE lines, V1's and V2's from il_sade1.comp and il_sade2.comp.
+The three published ones must not notice: il.comp without those lines is still the source approved for 2.1.17 and they still
+compile to the published bytes. V1's and V2's compile to the bytes of the test packages the owner already has.
 """
 from hashlib import sha256
 import os
@@ -16,6 +17,8 @@ SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/s
 SOURCES = {
     # With the Sade test's lines. IL_217 is c12944ec, unchanged at eb486681, and is checked without them.
     'renodx-fast/il.comp': '1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053',
+    'renodx-fast/il_sade1.comp': '4d1077636cc33b8dd0d7bbd2d91550fe57ca98e8ee83d1eb2c857a4a4f56ebb3',
+    'renodx-fast/il_sade2.comp': '462c442b44f377bb83eb526aa2b70005f8af92a2b808792181ebd185ee8334f0',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '121fe0e412b48f6dc3ec5b034e7d7c45452f8119578bcdc67856b07cbba01f24',
     'renodx-fast/st_math.glsl': '89ca6b890a068984188de8fdf6f42c9ab35d07f711b272f6286d5193c942c146',
@@ -32,12 +35,24 @@ PAIR = {
 SADE = {
     'dlssnr-amd/shaders/renodx/renodx_il_sade.spv': ('-DLEMMY_SADE',),
     'dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv': ('-DLEMMY_SADE', '-DNR_STYLE_GRADE_CLOSED'),
+    'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': ('-DLEMMY_SADE',),
+    'dlssnr-amd/shaders/renodx/renodx_il_sade1_ga.spv': ('-DLEMMY_SADE', '-DNR_STYLE_GRADE_CLOSED'),
+    'dlssnr-amd/shaders/renodx/renodx_il_sade2.spv': ('-DLEMMY_SADE',),
+    'dlssnr-amd/shaders/renodx/renodx_il_sade2_ga.spv': ('-DLEMMY_SADE', '-DNR_STYLE_GRADE_CLOSED'),
 }
 # The bytes in the published 2.1.17 installers (Lemmylevni-2.1.17-Tam-Kurulum.zip, both releases).
 PUBLISHED = {
     'dlssnr-amd/shaders/renodx/renodx_st_apply.spv': '6d2f144b4a5ad7f91390f81f3f2fc1f5ce011ae9494534c8af278bf7c00b56ad',
     'dlssnr-amd/shaders/renodx/renodx_il.spv': '5b6308c9ba5e3b67781ad6774dc88cfb038a50590e5a0ed1c891045a303fb52f',
     'dlssnr-amd/shaders/renodx/renodx_il_ga.spv': 'e9c51a666c2cfe7e243a5a226f5b6f2400e6ec1f54e4f6c25bc550e2c9ef5bb7',
+}
+# Sade V1 and V2: the bytes of renodx_il_sade.spv and renodx_il_sade_ga.spv in ea986d71's package (23 December 2026, tried in
+# games) and in f62a7741's (24 December, 05:59).
+GIVEN = {
+    'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': '944dcf70c381da5c1765b2d6405aab89795aece0afb9c6917f26d9642304aa9d',
+    'dlssnr-amd/shaders/renodx/renodx_il_sade1_ga.spv': '36eef1243fd8d22043affb33f136cd26aa1d888da1a84d7b6456f3185aa43a9e',
+    'dlssnr-amd/shaders/renodx/renodx_il_sade2.spv': 'b76fe6406af1450d40279f7bf4c02ec6e4d9fe6c4d51e186c6fecea060f36af2',
+    'dlssnr-amd/shaders/renodx/renodx_il_sade2_ga.spv': 'f2611213f3b2d3759b77cfe9cf6cee9378e92fde80d4d4b7af75e26683e9a3de',
 }
 
 
@@ -72,6 +87,8 @@ def compile_fresh(compiler):
             out[rel] = dst.read_bytes()
             if rel in PUBLISHED and sha256(out[rel]).hexdigest() != PUBLISHED[rel]:
                 raise ValueError(f'the Sade test changed a published 2.1.17 shader: {rel}')
+            if rel in GIVEN and sha256(out[rel]).hexdigest() != GIVEN[rel]:
+                raise ValueError(f'Sade V1 or V2 is no longer the shader of the package it is named after: {rel}')
     return out
 
 

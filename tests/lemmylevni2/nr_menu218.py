@@ -84,7 +84,7 @@ template<class T> bool Combo(const char* n,int* v,const T& items) {
     ++modeDraws;
     shownMode=*v;
     // The final implicit NUL must follow the explicit terminator of item four.
-    constexpr char choices[]="Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0Plain Fast 2 Pass (test)\0";
+    constexpr char choices[]="Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0Plain V1 (test)\0Plain V2, fast (test)\0Plain V3, faster (test)\0";
     if constexpr (sizeof(items)==sizeof(choices))
         modeLabels=modeLabels && !memcmp(items,choices,sizeof(choices));
     else
@@ -175,8 +175,8 @@ int run()
         MochizukiRenoGroup(&cfg, 2);
         if (controls != 2 || modeDraws != 1 || legacyBoxes || !modeLabels || shownMode != 1 ||
             cfg.MochizukiRenoPassesMode.writes || cfg.MochizukiRenoFastUseExtrapolation.writes ||
-            cfg.MochizukiRenoFastSade.writes || strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes) {
-            std::cerr << "FAIL expected one four-item selector and one slider, method=" << method
+            cfg.MochizukiRenoFastSade.writes || cfg.MochizukiRenoFastSadeVersion.writes || strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes) {
+            std::cerr << "FAIL expected one six-item selector and one slider, method=" << method
                       << " controls=" << controls << " modeDraws=" << modeDraws << " labels=" << modeLabels
                       << " legacyBoxes=" << legacyBoxes << "\n"; return 4;
         }
@@ -193,8 +193,8 @@ int run()
     }
     Config ui;
     const char* paths[] = {"Waiting", "real passes", "with motion", "current frame only", "Frame Reuse",
-                           "Plain Fast 2 Pass (test)", "Waiting"};
-    for (unsigned code=0; code<7; ++code) {
+                           "Plain V1 (test)", "Plain V2, fast (test)", "Plain V3, faster (test)", "Waiting"};
+    for (unsigned code=0; code<9; ++code) {
         live={sizeof(live),0,0,code};
         PassStatus217(&ui);
         check(observed && strstr(observed,paths[code]), "last observed path");
@@ -226,7 +226,7 @@ int run()
     edit=false;
     if(enc.MochizukiFrameReuseMode.writes || enc.MochizukiFrameReuseFrames.writes) return 7;
     expand = false;
-    std::cout << "PASS separate Real, Shared Fast, Extrapolation and Sade test choices, 3 inherited and independent pass panels, no duplicate Frame Reuse\n";
+    std::cout << "PASS separate Real, Shared Fast, Extrapolation, Sade V1, V2 and V3 test choices, 3 inherited and independent pass panels, no duplicate Frame Reuse\n";
     Config x;
     x.MochizukiRenoPasses.v = 9;
     RenderBasicMenu(&x);
@@ -253,15 +253,18 @@ int run()
 
     // Each menu must preserve a loaded profile and the other menu must immediately reflect a selection.
     for (bool advanced : {false,true})
-    for (int from : {0,1,2,3})
-    for (int to : {0,1,2,3}) {
+    for (int from : {0,1,2,3,4,5})
+    for (int to : {0,1,2,3,4,5}) {
         Config c;
         auto& fast=c.MochizukiRenoPassesMode;
         auto& extrap=c.MochizukiRenoFastUseExtrapolation;
         auto& sade=c.MochizukiRenoFastSade;
+        auto& version=c.MochizukiRenoFastSadeVersion;
         fast.v=from!=0;
         extrap.v=from==2;
-        sade.v=from==3;
+        sade.v=from>=3;
+        if (from>=3) version.v=unsigned(from-2);
+        const unsigned saved=version.v;
         c.MochizukiRenoFastMethod.v=from==2 ? 4u : 0u;
         c.MochizukiRenoFastStrength.v=2.45f;
         c.MochizukiRenoPasses.v=3;
@@ -279,16 +282,19 @@ int run()
                   "both Fast methods share one strength slider");
         };
         show(advanced,from,-1);
-        check(!fast.writes && !extrap.writes && !sade.writes,"unchanged profile on first view");
+        check(!fast.writes && !extrap.writes && !sade.writes && !version.writes,"unchanged profile on first view");
         show(advanced,from,to);
-        check(fast.v==unsigned(to!=0) && extrap.v==(to==2) && sade.v==(to==3),"store method without exporting modes 2 and 3");
+        check(fast.v==unsigned(to!=0) && extrap.v==(to==2) && sade.v==(to>=3) &&
+              version.v==(to>=3 ? unsigned(to-2) : saved),"store method without exporting modes 2 to 5");
         check(fast.writes==int((from==0)!=(to==0)) && extrap.writes==int((from==2)!=(to==2)) &&
-              sade.writes==int((from==3)!=(to==3)),"only persist modified settings");
-        const int fw=fast.writes, ew=extrap.writes, sw=sade.writes;
+              sade.writes==int((from>=3)!=(to>=3)) &&
+              version.writes==int(to>=3 && saved!=unsigned(to-2)),"only persist modified settings");
+        const int fw=fast.writes, ew=extrap.writes, sw=sade.writes, vw=version.writes;
         show(!advanced,to,-1);
-        check(fast.writes==fw && extrap.writes==ew && sade.writes==sw,"switching menus is read-only");
+        check(fast.writes==fw && extrap.writes==ew && sade.writes==sw && version.writes==vw,"switching menus is read-only");
         show(!advanced,to,from);
-        check(fast.v==unsigned(from!=0) && extrap.v==(from==2) && sade.v==(from==3),"opposite menu restores original mode");
+        check(fast.v==unsigned(from!=0) && extrap.v==(from==2) && sade.v==(from>=3) &&
+              (from<3 || version.v==unsigned(from-2)),"opposite menu restores original mode");
         check(c.MochizukiRenoFastMethod.v==(from==2 ? 4u : 0u) &&
               c.MochizukiRenoFastStrength.v==2.45f && c.MochizukiRenoPasses.v==3 &&
               c.MochizukiRenoFastExtrapolationPasses.v==6.f && c.MochizukiFrameReuse.v,"preserve saved values");
@@ -300,10 +306,10 @@ int run()
 #undef MZR_B
 #undef MZR_U
 #undef MZR_F
-        check(unrelated==fast.writes+extrap.writes+sade.writes,"no assignments to unrelated NR settings");
+        check(unrelated==fast.writes+extrap.writes+sade.writes+version.writes,"no assignments to unrelated NR settings");
     }
     // Hand-edited INI with both switches on: Extrapolation runs, is shown, and any choice repairs the pair.
-    for (int to : {1,3}) {
+    for (int to : {1,3,4,5}) {
         Config c;
         c.MochizukiRenoPassesMode.v=1;
         c.MochizukiRenoFastUseExtrapolation.v=c.MochizukiRenoFastSade.v=true;
@@ -311,8 +317,28 @@ int run()
         shownMode=-1;
         BasicPasses(&c);
         requestedMode=-1;
-        check(shownMode==2 && !c.MochizukiRenoFastUseExtrapolation.v && c.MochizukiRenoFastSade.v==(to==3),
-              "conflicting saved switches resolve to one method");
+        check(shownMode==2 && !c.MochizukiRenoFastUseExtrapolation.v && c.MochizukiRenoFastSade.v==(to>=3) &&
+              (to<3 || c.MochizukiRenoFastSadeVersion.v==unsigned(to-2)),"conflicting saved switches resolve to one method");
+    }
+    // An earlier test build's profile has the switch alone: V2. A version alone is the shared pair, one out of range the
+    // nearest, as the runtime has them.
+    {
+        Config c;
+        c.MochizukiRenoPassesMode.v=1;
+        c.MochizukiRenoFastSade.v=true;
+        shownMode=-1;
+        BasicPasses(&c);
+        check(shownMode==4,"an earlier profile shows the first fast version");
+    }
+    for (bool sade : {false,true}) for (unsigned version : {0u,1u,2u,3u,4u,99u}) {
+        Config c;
+        c.MochizukiRenoPassesMode.v=1;
+        c.MochizukiRenoFastSade.v=sade;
+        c.MochizukiRenoFastSadeVersion.v=version;
+        shownMode=-1;
+        BasicPasses(&c);
+        check(shownMode==(sade ? 2+int(std::clamp(version,1u,3u)) : 1) && !c.MochizukiRenoFastSade.writes &&
+              !c.MochizukiRenoFastSadeVersion.writes,"a saved choice of any version is shown as it runs");
     }
     // Both menus share the Fast strength without editing any legacy values.
     for (int mode = -1; mode < 5; ++mode)
@@ -511,6 +537,7 @@ int main() {
     c.MochizukiRenoFastStrength = 2.35f;
     c.MochizukiRenoFastUseExtrapolation = true;
     c.MochizukiRenoFastSade = true;
+    c.MochizukiRenoFastSadeVersion = 3u;
     c.LegacyFlowEngine = 1u;
     c.AmdGraphicsWait = 3;
     c.MochizukiPlacement = "after";
@@ -524,6 +551,7 @@ int main() {
         assert(!c.MochizukiFrameReuse.value_or_default());
         assert(!c.MochizukiRenoFastUseExtrapolation.has_value() && !c.MochizukiRenoFastUseExtrapolation.value_or_default());
         assert(!c.MochizukiRenoFastSade.has_value() && !c.MochizukiRenoFastSade.value_or_default());
+        assert(!c.MochizukiRenoFastSadeVersion.has_value() && c.MochizukiRenoFastSadeVersion.value_or_default() == 2u);
         assert(!c.MochizukiRenoFastStrength.has_value() && c.MochizukiRenoFastStrength.value_or_default() == 2.f);
         assert(c.LegacyFlowEngine == 1u && c.AmdGraphicsWait == 3);
         assert(!c.MochizukiPlacement && !c.MochizukiAco && !c.MochizukiRdna2Int8);

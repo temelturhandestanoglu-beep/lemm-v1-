@@ -160,6 +160,8 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
         c.reno_fast_interleaved_passes = 2u;
         c.reno_fast_interleaved_preset = 2u;
         c.reno_fast_interleaved_depth = 1u;
+        if (c.reno_fast_sade)
+            c.reno_fast_sade = std::clamp(cfg.MochizukiRenoFastSadeVersion.value_or_default(), 1u, 3u);
         if (cfg.MochizukiRenoFastUseExtrapolation.value_or_default())
         {
             // API 0 selects RenoDX method 1. No change to the runtime ABI or saved legacy values.

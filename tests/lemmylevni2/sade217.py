@@ -1,6 +1,6 @@
-"""Make the 2.1.17 test package with Sade, the tone and colour match and OpenNR 0.8.1's OpenFG and OpenSR: the published
-2.1.17 + Extrapolation installer with the two tested DLLs, the three 32-bit proxies, OptiScaler.ini and the two open runtimes
-replaced and Sade's two shaders added. Every other file stays byte for byte the published one. Not a release.
+"""Make the 2.1.17 test package with Sade V1 to V3, the tone and colour match and OpenNR 0.8.1's OpenFG and OpenSR: the
+published 2.1.17 + Extrapolation installer with the two tested DLLs, the three 32-bit proxies, OptiScaler.ini and the two open
+runtimes replaced and Sade's six shaders added. Every other file stays byte for byte the published one. Not a release.
 
   python sade217.py PUBLISHED_ZIP CI_ZIP RUNTIMES_FOLDER OUT_ZIP    make it and check every entry (RUNTIMES_FOLDER: what the
                                                 open-runtimes job built from the two pinned sources)
@@ -31,14 +31,18 @@ SUMS = 'SHA256SUMS.txt'
 AFTER = 'dlssnr-amd/shaders/renodx/renodx_il_pp.spv'
 # What only the test's builds hold, and what both of them must still hold.
 NEW = {
-    'OptiScaler.dll': (b'MochizukiRenoFastSade',
-                       b'Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0Plain Fast 2 Pass (test)\0',
+    'OptiScaler.dll': (b'MochizukiRenoFastSade', b'MochizukiRenoFastSadeVersion',
+                       # 24 Dec 2026, the owner: the versions of Sade in one package.
+                       b'Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0'
+                       b'Plain V1 (test)\0Plain V2, fast (test)\0Plain V3, faster (test)\0',
+                       'Sade V2, hızlı (test)'.encode(), 'Sade V3, daha hızlı (test)'.encode(),
                        # 23 Dec 2026, the owner: both tests in one package. The match is in this DLL alone (ToneMatch.h).
                        b'Takes back the average shift NR makes in light and colour',
                        'NR\'nin ışıkta ve renkte bölge bölge'.encode(),
                        # 23 Dec 2026, the owner: OpenFG and OpenSR as in OpenNR 0.8.1.
                        b'OpenFGPacerWithReShade', b'OSR_RRL_TEX'),
-    'MochizukiNrRuntime.dll': (b'il_sade_ga', b'Fast 2 display rule: %s'),
+    'MochizukiNrRuntime.dll': (b'il_sade_ga', b'il_sade1_ga', b'il_sade2_ga', b'Fast 2 display rule: %s', b'Sade V1 (test)',
+                               b'Sade V2 (test)', b'Sade V3 (test)'),
 }
 GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.',)   # the rule the match replaces
 KEPT = {

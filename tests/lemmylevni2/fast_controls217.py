@@ -16,9 +16,12 @@ assert "in.fastMotionAvailable = flowValid;" in present
 assert "next.fastMotionAvailable = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION) == 0;" in runtime
 assert "sf.fast_motion_available = job.fastMotionAvailable;" in runtime
 # 2.1.17 Sade test: reported only for the temporal pair, and only when the stage really ran the rule.
-assert "infoSade.store(path == 2 && runtime->reno->sade_active()" in runtime
-assert "if (info.pass_path == 2 && s->infoSade)\n            info.pass_path = 5;" in runtime
-assert "prepare_fast(abandon, styled, fast || replacing, sade)" in runtime and "sade = fast && rs.fast_sade;" in runtime
+assert "infoSade.store(path == 2 ? runtime->reno->sade_active() : 0u" in runtime
+assert "if (const uint32_t sade = s->infoSade; info.pass_path == 2 && sade)\n            info.pass_path = 4u + sade;" in runtime
+assert "prepare_fast(abandon, styled, fast || replacing, sade)" in runtime and "sade = fast ? rs.fast_sade : 0u;" in runtime
+# Every version reaches the stage: the control is a number there, cut to the ones it knows.
+options = (backend / "mochizuki_runtime/MochizukiRenoOptions.inc").read_text()
+assert "RDX_U(reno_fast_sade, fast_sade, 0u, 0, 3)" in options and "out.reno.field = std::clamp(c.member, uint32_t(low), uint32_t(high));" in runtime
 code = r"""
 #include <algorithm>
 #include <cassert>
@@ -60,10 +63,21 @@ int main() {
         cfg.MochizukiFrameReuse.v=true;
         MochizukiNrControls off{}, on{};
         fill(cfg,off);
-        cfg.MochizukiRenoFastSade.v=true;
+        cfg.MochizukiRenoFastSade.v=true;   // (a profile of an earlier test build has no version: the first fast one)
         fill(cfg,on);
         assert(!std::memcmp(&off,&on,offsetof(MochizukiNrControls,reno_fast_sade)) && !off.reno_fast_sade);
-        assert(on.reno_fast_sade==(!real && !extrapolate ? 1u : 0u));
+        assert(on.reno_fast_sade==(!real && !extrapolate ? 2u : 0u));
+        for (unsigned version : {0u,1u,2u,3u,4u,99u}) {
+            MochizukiNrControls c{}, alone{};
+            cfg.MochizukiRenoFastSadeVersion.v=version;
+            cfg.MochizukiRenoFastSade.v=true;
+            fill(cfg,c);
+            assert(!std::memcmp(&off,&c,offsetof(MochizukiNrControls,reno_fast_sade)));
+            assert(c.reno_fast_sade==(!real && !extrapolate ? std::clamp(version,1u,3u) : 0u));
+            cfg.MochizukiRenoFastSade.v=false;   // (a version without Sade is the shared pair)
+            fill(cfg,alone);
+            assert(!std::memcmp(&off,&alone,sizeof(off)));
+        }
     }
     // Only a new explicit opt-in may override the pair, never a historic Fast method.
     for (unsigned saved : {0u,1u,2u,3u,4u,5u,99u}) {

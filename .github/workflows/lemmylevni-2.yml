@@ -868,11 +868,11 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'original.zip') -From217
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-  # 2.1.17 test of Sade, of the tone and colour match (off by default) and of OpenNR 0.8.1's OpenFG and OpenSR, all in one
-  # package as the owner asked on 23 Dec 2026: a complete installer for his own game comparison. No release, tag or published
-  # file is made or changed. It is the published 2.1.17 + Extrapolation package with the DLLs and the runtimes built above,
-  # OptiScaler.ini and Sade's two shaders (tests/lemmylevni2/sade217.py). Its models are the published package's own, already
-  # public there.
+  # 2.1.17 test of Sade V1 to V3, of the tone and colour match (off by default) and of OpenNR 0.8.1's OpenFG and OpenSR, all in
+  # one package as the owner asked on 23 and 24 Dec 2026: a complete installer for his own game comparison. No release, tag or
+  # published file is made or changed. It is the published 2.1.17 + Extrapolation package with the DLLs and the runtimes built
+  # above, OptiScaler.ini and Sade's six shaders (tests/lemmylevni2/sade217.py). Its models are the published package's own,
+  # already public there.
   sade:
     if: >-
       github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' &&
@@ -884,7 +884,7 @@ jobs:
     env:
       PYTHONUTF8: '1'
       AD: Lemmylevni-2.1.17
-      TEST: Lemmylevni-2.1.17-Sade-OpenFG-Test-Tam-Kurulum
+      TEST: Lemmylevni-2.1.17-Toplu-Test-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
         with:
@@ -912,7 +912,7 @@ jobs:
             sleep $((attempt * 10))
           done
           exit 1
-      - name: Replace the DLLs, the runtimes and the ini, add the two shaders, verify every entry
+      - name: Replace the DLLs, the runtimes and the ini, add Sade's six shaders, verify every entry
         shell: bash
         run: |
           set -euo pipefail

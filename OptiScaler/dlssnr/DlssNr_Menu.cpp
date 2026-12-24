@@ -424,7 +424,13 @@ static void PassStatus217(Config* config)
         ImGui::TextDisabled("Last NR path: Frame Reuse");
         break;
     case 5:
-        ImGui::TextDisabled("Last NR path: Plain Fast 2 Pass (test)");
+        ImGui::TextDisabled("Last NR path: Plain V1 (test)");
+        break;
+    case 6:
+        ImGui::TextDisabled("Last NR path: Plain V2, fast (test)");
+        break;
+    case 7:
+        ImGui::TextDisabled("Last NR path: Plain V3, faster (test)");
         break;
     default:
         ImGui::TextDisabled("Waiting for NR pass data.");
@@ -474,25 +480,30 @@ static void FastStrengthSlider(const char* label, CustomOptional<float>& option,
         option = bounded(value);
 }
 
-// The picker has three choices, and a fourth in the Sade test build. The runtime still receives only Real or Fast.
+// The picker has three choices, and Sade's three versions in the test build. The runtime still receives only Real or Fast.
 static int PassMode217(Config* config)
 {
     const bool fast = config->MochizukiRenoPassesMode.value_or_default() != 0;
     const bool extrapolate = config->MochizukiRenoFastUseExtrapolation.value_or_default();
     const bool sade = config->MochizukiRenoFastSade.value_or_default();
-    int mode = fast ? (extrapolate ? 2 : sade ? 3 : 1) : 0;
+    const uint32_t version = std::clamp(config->MochizukiRenoFastSadeVersion.value_or_default(), 1u, 3u);
+    int mode = fast ? (extrapolate ? 2 : sade ? 2 + int(version) : 1) : 0;
     if (ImGui::Combo("Passes mode", &mode,
-                     "Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0Plain Fast 2 Pass (test)\0"))
+                     "Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0"
+                     "Plain V1 (test)\0Plain V2, fast (test)\0Plain V3, faster (test)\0"))
     {
         if (extrapolate != (mode == 2))
             config->MochizukiRenoFastUseExtrapolation = (mode == 2);
-        if (sade != (mode == 3))
-            config->MochizukiRenoFastSade = (mode == 3);
+        if (sade != (mode >= 3))
+            config->MochizukiRenoFastSade = (mode >= 3);
+        if (mode >= 3 && version != uint32_t(mode - 2))
+            config->MochizukiRenoFastSadeVersion = uint32_t(mode - 2);
         if (fast != (mode != 0))
             config->MochizukiRenoPassesMode = mode == 0 ? 0u : 1u;
     }
     HelpMarker("Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a "
-               "single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test).");
+               "single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test). V2 and V3 "
+               "do V1's work in shorter ways.");
     return mode;
 }
 
@@ -506,7 +517,7 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     const auto shown = [&](std::string_view key, int group)
     {
         if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation" ||
-            key == "MochizukiRenoFastSade")
+            key == "MochizukiRenoFastSade" || key == "MochizukiRenoFastSadeVersion")
             return false; // These settings belong to the single pass-mode picker.
         if (!only.empty())
             return key == only;
