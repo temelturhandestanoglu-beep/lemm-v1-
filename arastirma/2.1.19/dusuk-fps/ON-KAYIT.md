@@ -21,3 +21,5 @@ XeFG'nin kendi dosyası, 3840×2160, 33,33 ms, 2×. Karşılaştırılan: Fideli
 6. Tek bir ara karenin hatası %5'ten fazla artmaz.
 
 Sınırlar sonradan değişmez. Sonuç yazılımsal aygıttandır: RX 9070 XT, FPS ve OpenFG ölçülmez.
+
+**Sonuç:** geçmedi (1, 2 ve 6. sınır). Ayrıntı `SONUC.md`'de.
