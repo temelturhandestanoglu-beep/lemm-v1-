@@ -56,6 +56,19 @@ jobs:
           cl /nologo /W4 /EHsc /std:c++20 /O2 /utf-8 tools\TraceCreation217.cpp /Fe:"%RUNNER_TEMP%\TraceCreation217.exe" || exit /b 1
           "%RUNNER_TEMP%\TraceCreation217.exe" --self-test || exit /b 1
           python -X utf8 -I -B tests/lemmylevni2/wait217_warp.py || exit /b 1
+  karsilastirma:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compare three methods to the published and game-tested revisions on Vulkan
+        run: |
+          set -euo pipefail
+          source tests/ci_vulkan218.sh
+          bash tests/compare218.sh 2>&1 | tee "$RUNNER_TEMP/compare218.log"
+          if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/compare218.log"; then exit 1; fi
   testler:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -68,33 +81,10 @@ jobs:
           set -euo pipefail
           python3 -I -B tests/lemmylevni2/stack218.py --base ea48b704de73912175f1dfc24855f71175c049ae --expect-red
           python3 -I -B tests/lemmylevni2/stack218.py
-      - name: Vulkan-Headers (sabit commit; Frame Reuse capa testi icin)
-        run: |
-          set -euo pipefail
-          d="$RUNNER_TEMP/vulkan-headers"
-          git init -q "$d"
-          git -C "$d" fetch -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
-          git -C "$d" checkout -q FETCH_HEAD
-          test "$(git -C "$d" rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
-          echo "LEMMYLEVNI_VULKAN_HEADERS=$d/include" >> "$GITHUB_ENV"
       - name: 2.1.16 real RenoDX kernels, direct and staged Vulkan pixels (software device)
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 glslang-tools vulkan-validationlayers
-          sdk="$RUNNER_TEMP/slang216"
-          mkdir -p "$sdk"
-          curl -fsSL --retry 3 -o "$sdk/slang.tar.gz" https://github.com/shader-slang/slang/releases/download/v2026.19/slang-2026.19-linux-x86_64-glibc-2.28.tar.gz
-          echo "bd7afcb0956dee9304f44ed115e9aaa7140704271b5c3294bcb237e3ae67adc7  $sdk/slang.tar.gz" | sha256sum -c -
-          tar -xzf "$sdk/slang.tar.gz" -C "$sdk"
-          compiler=$(find "$sdk" -name slangc -type f -print -quit)
-          test -x "$compiler"
-          bin=$(dirname "$compiler")
-          export PATH="$bin:$PATH" LD_LIBRARY_PATH="$bin/../lib:$bin:${LD_LIBRARY_PATH:-}"
-          export VK_DRIVER_FILES=$(find /usr/share/vulkan/icd.d/ -name 'lvp*.json' -print -quit)
-          test -f "$VK_DRIVER_FILES"
-          export VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation
-          export VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT
+          source tests/ci_vulkan218.sh
           python3 -I -B tests/lemmylevni2/fast_warm217.py
           python3 -I -B tests/lemmylevni2/lifetime217.py
           python3 -I -B tests/lemmylevni2/input_reuse217.py
@@ -103,7 +93,6 @@ jobs:
           python3 -I -B tests/lemmylevni2/reuse217.py
           python3 -I -B tests/lemmylevni2/keep217_vk.py
           bash tests/lemmylevni2/reno_gpu216_vk.sh 2>&1 | tee "$RUNNER_TEMP/reno216.log"
-          bash tests/compare218.sh 2>&1 | tee -a "$RUNNER_TEMP/reno216.log"
           if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/reno216.log"; then exit 1; fi
       - name: NR continuity gate, load and budget limits
         run: |
@@ -774,13 +763,16 @@ jobs:
   # The two models come exclusively from the hash-pinned published installer, never from git.
   # The separate release workflow remains responsible for public releases.
   tam-paket:
+    permissions:
+      contents: read
+      actions: read
     if: >-
       always() && !cancelled() && !contains(github.event.head_commit.message, '[tests only]') &&
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
-      needs.testler.result == 'success' && needs.build.result == 'success' &&
+      needs.testler.result == 'success' && needs.karsilastirma.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
       (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || ((github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.18') && needs['mochizuki-kaynak'].result == 'success'))
-    needs: [test217, check217, testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
+    needs: [test217, check217, testler, karsilastirma, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
     env:
@@ -873,6 +865,8 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/player.zip"
+          ZIP_SHA="${ZIP_SHA#sha256:}"
+          [[ $ZIP_SHA =~ ^[[:xdigit:]]{64}$ ]]
           for attempt in {1..10}; do
             if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$PACKAGE_ID/zip" > "$out" &&
                echo "$ZIP_SHA *$out" | sha256sum -c -; then break; fi
@@ -890,6 +884,9 @@ jobs:
   #            D3D11 bridge, NR's motion guides and XeFG run
   #   kopru32  a 32-bit D3D11 program through the bridge and its 64-bit second process
   acilis:
+    permissions:
+      contents: read
+      actions: read
     if: >-
       always() && !cancelled() && needs['tam-paket'].result == 'success' && github.ref == 'refs/heads/work/lemmylevni-2.1.18' &&
       !contains(github.event.head_commit.message, '[tests only]')
