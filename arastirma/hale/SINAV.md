@@ -19,3 +19,15 @@ Depo sahibinin üç kıstası (14:27): görüntü bozulmayacak, başka bozulma o
 | 9 | Piksel başına ek okuma | bugünkü filtreninkinden çok değil (eski oyun yolu) |
 
 Yazılımsal ölçümdür; oyun ve RX 9070 XT değildir.
+
+## İlk puanlama (14:49): 5. sınır tutmadı
+
+Çizilmiş dört sahnede 1–4 ve 6 tuttu, **5 tutmadı**: `h-gok`'ta 2,00'da 8, 3,00'da 15 piksel, çevresinin en koyusundan 11 basamağa kadar koyu çıktı.
+Neden: figürün üstünde beyaz ve sarı şerit yan yana. Oyunda parlaklıkları eşit, NR beyazı daha çok açıyor. Kural "parlak yan" diye ikisinin
+ortalamasını alınca beyazın sınırı fazla kısıldı. Gözle küçük kırık benekler olarak seçiliyor, yani gerçek kusur.
+
+Düzeltme: parlak yandaki örnekler grenden (8 basamak) çok ayrılıyorsa parlak olanı sınır alınır; ayrıca sonuç, NR'nin 5×5 çevresindeki en koyu
+pikselden aşağı inemez. Gerçek resimler (`gs`) bu sırada henüz ağdan geçiyordu ve puanlanmamıştı.
+
+**İkinci sınav:** `h-*` artık ayar sahnesi sayılır. Yerine, bu kusura özellikle bakan dört yeni çizilmiş sahne (`yeni_veri2.py`: iki renk şerit, kar, gece ve
+parlak figür, boyalı duvar önünde koşan kişi) × 6 kare. Sınırlar aynı. Bu bölüm sahneler ağdan geçmeden yazıldı.
