@@ -1,9 +1,9 @@
 // Start, play and exit with the packaged OptiScaler.dll as dxgi.dll beside this program, on WARP (no graphics card): what the
 // source tests cannot see. No NR, no upscaler and no frame generation runs here: those need the card.
-//   acilis217.exe <times> <dx12|dx11|threads|leave> ...   runs itself once for every start and reads its exit code
+//   acilis217.exe <times> <dx12|dx11|threads|leave|leave11> ...   runs itself once for every start and reads its exit code
 //     dx12, dx11  a window, a swapchain, 120 frames, the menu opened and closed, two resizes, a second swapchain, everything released
 //     threads     the same on D3D12 while three other threads list the adapters and make devices of their own, as loading threads do
-//     leave       ends in the middle of play with the device, the swapchain and the frames in flight alive, as games do
+//     leave       ends in the middle of play with the device, the swapchain and the frames in flight alive, as games do (leave11: D3D11)
 // The settings file beside the program is the package's own. Exit code 0 only when every start ended with 0 and OptiScaler.log names
 // no hook that could not be installed. "threads:8" makes eight starts of that one.
 #define NOMINMAX
@@ -426,8 +426,8 @@ static int Child(const std::string& what)
         others.emplace_back(MakeDevices, true);
         others.emplace_back(MakeDevices, false);
     }
-    if (what == "dx11")
-        Run<Play11>(false);
+    if (what == "dx11" || what == "leave11")
+        Run<Play11>(what == "leave11");
     else
         Run<Play12>(what == "leave");
     stop = true;

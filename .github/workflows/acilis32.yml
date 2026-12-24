@@ -1,0 +1,46 @@
+# Trial: the 32-bit bridge in a real 32-bit D3D11 program on WARP
+name: Acilis 32 bit denemesi
+on:
+  push:
+    branches: [work/lemmylevni-2.1.17-sade-test]
+    paths: ['.github/workflows/acilis32.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acilis32:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { paket: yeni, id: 17773617365 }
+          - { paket: onceki, id: 17753178081 }
+    name: acilis32 (${{ matrix.paket }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64_x86
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.id }}/zip" > "$RUNNER_TEMP/paket.zip"
+          7z x -y -o"$RUNNER_TEMP/paket" "$RUNNER_TEMP/paket.zip" > /dev/null
+          rm "$RUNNER_TEMP/paket.zip"; mkdir "$RUNNER_TEMP/oyun"
+          cl -nologo -std:c++20 -EHsc -O2 -W3 -utf-8 tests/acilis217.cpp "-Fe:$(cygpath -w "$RUNNER_TEMP/oyun/acilis217.exe")" "-Fo:$(cygpath -w "$RUNNER_TEMP/acilis217.obj")" -link user32.lib
+      - shell: powershell
+        run: |
+          $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
+          & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Api dxgi -Motor mochizuki -Sessiz | Select-Object -Last 8
+          Get-ChildItem $oyun, (Join-Path $oyun 'OptiScaler64') -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer } | ForEach-Object { Write-Host $_.FullName $_.Length }
+          & (Join-Path $oyun 'acilis217.exe') 2 dx11 leave11
+          $kod = $LASTEXITCODE
+          Get-ChildItem $oyun -Recurse -Filter '*.log' | ForEach-Object { Write-Host "== $($_.FullName) $($_.Length)"; Get-Content $_.FullName -Tail 45 }
+          Get-Process | Where-Object { $_.ProcessName -like 'OptiScaler*' } | Format-Table | Out-String | Write-Host
+          exit $kod
