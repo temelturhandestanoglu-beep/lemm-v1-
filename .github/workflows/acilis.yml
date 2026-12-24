@@ -38,6 +38,7 @@ jobs:
         shell: pwsh
         run: |
           $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
+          Remove-Item Env:PSModulePath   # (PowerShell 7's own: Windows PowerShell started below it finds no Get-FileHash with it)
           & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 12
           if ($LASTEXITCODE -ne 0) { throw 'KUR.bat' }
           $ini = Join-Path $oyun 'OptiScaler.ini'
