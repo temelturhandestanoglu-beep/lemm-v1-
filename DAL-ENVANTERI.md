@@ -22,6 +22,35 @@ Yeni paket Latest olarak doğrulandı. 2.2 yayını 491696824 kaldırıldı. 2.2
 | Kurulum karşılaştırması | [İlk 2.1.17](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17) ve [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.16) |
 | Önceki paketler | [2.1.15](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.15) · [2.1.14](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.14) · [2.1.9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.9) |
 
+## 24 Aralık 2026 · Toplu test paketi
+
+Sade’nin üç sürümü tek pakette birleşti: [`e1430906`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/e1430906), [derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51548093906), paket dosyası 17753178081 (418.066.574 bayt, 7 Ocak 2027’de kendiliğinden silinir). [Durum ve son test](evidence/2.1.17-sade/README.md)
+
+| Menüdeki ad | Geldiği kayıt | O paketin derlemesi |
+|---|---|---|
+| Sade V1 | [`ea986d71`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71) | [51328926902](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51328926902) |
+| Sade V2 | [`f62a7741`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f62a7741) | [51491238099](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51491238099) |
+| Sade V3 | [`b744cd7f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/b744cd7f) | [51513784348](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51513784348) |
+
+Üç kayıt da `work/lemmylevni-2.1.17-sade-test` dalında. Yeni dal, etiket ve yayın açılmadı: 44 dal, 29 etiket, 6 yayın; açık PR yok. `kaynak/*` dalları ve yayımlanan 2.1.17 aynı kayıtta.
+
+### Onay bekleyen silme listesi
+
+Yerini toplu pakete bırakan derlemelerin geçici dosyaları, 20 dosya, 4,27 GB. **Henüz silinmedi, depo sahibinin onayı bekleniyor.** Kaynak kayıtları, derleme ve test günlükleri kalır; dosyalar geri getirilemez, gerekirse aynı kayıttan yeniden derlenir.
+
+| Kayıt | Çalışma | Paket | Derleme | open-runtimes | Neden |
+|---|---|---|---|---|---|
+| [`e52d3d5e`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/e52d3d5e) | [51434552791](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51434552791) | 17705863852 | 17705708392 | 17706835529 | Yeni açılan duvarda blok kenarı sıçrıyor. Yanlışlıkla kurulmasın |
+| [`dcecebc9`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/dcecebc9) | [51471269032](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51471269032) | 17722505551 | 17721357133 | 17722155268 | Aynı kusur. Yanlışlıkla kurulmasın |
+| [`3d5421a7`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/3d5421a7) | [51481040059](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51481040059) | 17725548460 | 17724369636 | 17725034465 | Küçük resimde ayrıntı kayması. Yanlışlıkla kurulmasın |
+| [`f62a7741`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f62a7741) | [51491238099](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51491238099) | 17730651158 | 17730446947 | 17730261468 | Sade V2 olarak toplu pakette |
+| [`73ec940f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/73ec940f) | [51503515988](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51503515988) | 17735700812 | 17735606032 | 17733554786 | Ara adım, yerini V3 aldı |
+| [`b744cd7f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/b744cd7f) | [51513784348](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51513784348) | 17739856203 | 17738732940 | 17739300357 | Sade V3 olarak toplu pakette |
+| [`f22768a4`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f22768a4) | [51545716291](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51545716291) | – | – | 17751857451 | Yarıda durdurulan derleme |
+| [`76d1cbbd`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/76d1cbbd) | [51546704032](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51546704032) | – | – | 17751762410 | Yarıda durdurulan derleme |
+
+**Duracaklar:** toplu paket 17753178081 ve derlemesi 17753366730, 17751878598; oyunda denenen iki Sade paketi 17661644974 (derlemesi 17660049452) ve 17589543215.
+
 ## 23 Aralık 2026 · Renk çalışması Sade dalına alındı
 
 Sade’nin benek düzeltmesi ile Ton ve renk eşleme tek test paketinde birleşti: [`ea986d71`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71), [durum ve paket](evidence/2.1.17-sade/README.md). Renk dalının bütün kayıtları bu birleştirmenin atası, ayrı arşiv gerekmiyor.

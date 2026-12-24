@@ -1,10 +1,18 @@
-# Lemmylevni 2.1.17 · Sade, Ton ve renk eşleme, OpenFG 0.1.3 (test)
+# Lemmylevni 2.1.17 · Sade V1, V2 ve V3, Ton ve renk eşleme, OpenFG 0.1.3 (test)
 
 > Yayımlanmadı. Son paket oyunda henüz denenmedi. Aşağıdaki görüntü ölçümleri yazılımsaldır, RX 9070 XT sonucu değildir.
 
 24 Aralık 2026 · [Kaynak dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test) · [Sınavlar ve elenen yöntemler](ARASTIRMA.md) · [Eski oyunlarda XeFG](ESKI-OYUNLAR.md) · [Oyun kayıtları](oyun-analizi/README.md) · [Temel sürüm](../2.1.17-ekstrapolasyon/README.md)
 
-**Sade**, iki geçişi sırayla ölçen Ortak Hızlı’nın verisini kullanır, ekrana başka bir kuralla yazar. Amaç Gerçek 2 Geçiş’e yakın görüntü ve daha az hareket izi. Menüde **Geçiş modu** listesinde geçici dördüncü seçenektir. Kare başına bir ağ çağrısı yapılır, yeni bekleme yoktur. Yalnız Sade açıkken ek bir resim tutulur (1440p’de 29,5 MB). Ağın girdisi 2.1.17 ile bayt bayt aynıdır.
+**Sade**, iki geçişi sırayla ölçen Ortak Hızlı’nın verisini kullanır, ekrana başka bir kuralla yazar. Amaç Gerçek 2 Geçiş’e yakın görüntü ve daha az hareket izi. Kare başına bir ağ çağrısı yapılır, yeni bekleme yoktur. Ağın girdisi 2.1.17 ile bayt bayt aynıdır. Menüde **Geçiş modu** listesinde üç geçici seçenek:
+
+| Seçenek | Nedir | Gölgelendirici |
+|---|---|---|
+| **Sade V1** | 23 Aralık akşamı üç oyunda denenen. Görüntü beğenildi, FPS düştü. Karşılaştırma için | [`ea986d71`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71) paketiyle bayt bayt aynı |
+| **Sade V2, hızlı** | V1’in görüntüsü birkaç basamak içinde, yazılım sürücüsünde üçte bir daha az iş | [`f62a7741`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f62a7741) paketiyle bayt bayt aynı |
+| **Sade V3, daha hızlı** | V2’nin görüntüsü, belleği daha az bekler ve daha az hesap yapar | [`b744cd7f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/b744cd7f) paketiyle bayt bayt aynı |
+
+Eski test paketinin kayıtlı Sade ayarı V2 olarak açılır. V2 ve V3 açıkken ek bir resim tutulur (1440p’de 29,5 MB). Üç sürüm de NR hazırlanırken arka planda derlenir, oyunda geçiş yaparken görüntü donmaz; bu yüzden ilk açılışta NR birkaç saniye geç gelir. 22 Aralık’ın ilk Sade’si pakette yok.
 
 **Ton ve renk eşleme**, NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alır, eklediği ayrıntıya dokunmaz. Var olan kaydırıcının içi değişti, yeni menü öğesi yok. Kapalı gelir. Yalnız yükseltme kullanmayan SDR oyunlarda çalışır (World at War, Call of Duty 2), Cronos’ta etkisi yoktur. [Sınavları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/lemmylevni-2.1.17-sade-test/arastirma/renk/ton-esleme/SINAV.md)
 
@@ -12,10 +20,11 @@
 
 | Derleme bitişi | Kayıt | Durum |
 |---|---|---|
-| **24 Aralık, 08:33** | [b744cd7f](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/b744cd7f) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51513784348) | **Güncel.** Aynı görüntü, aynı değerler daha az hesapla. OpenFG 0.1.3 ve OpenSR 0.1.4 içinde. Oyun denemesi bekleniyor |
-| 24 Aralık, 07:15 | [73ec940f](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/73ec940f) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51503515988) | Aynı görüntü, ekran kartı belleği daha az bekliyor. Oyunda denenmedi, yerini güncel paket aldı |
-| 24 Aralık, 05:59 | [f62a7741](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f62a7741) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51491238099) | Sade daha az işle aynı görüntüyü veriyor. OpenNR 0.8.1’in OpenFG 0.1.3 ve OpenSR 0.1.4’ü ilk kez bu pakette. Oyunda denenmedi, yerini sonraki paket aldı |
-| 23 Aralık, 15:35 | [ea986d71](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51328926902) | 23 Aralık akşamı üç oyunda denendi: görüntü beğenildi, eski oyunlarda FPS belirgin düştü. Görüntünün ölçüsü bu paket, karşılaştırma için duruyor |
+| **24 Aralık, 12:03** | [e1430906](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/e1430906) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51548093906) | **Güncel, toplu paket.** Sade V1, V2 ve V3 aynı menüde; Ton ve renk eşleme, OpenFG 0.1.3 ve OpenSR 0.1.4 içinde. Oyun denemesi bekleniyor |
+| 24 Aralık, 08:33 | [b744cd7f](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/b744cd7f) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51513784348) | Sade V3’ün geldiği paket: aynı görüntü, aynı değerler daha az hesapla. Oyunda denenmedi, yerini toplu paket aldı |
+| 24 Aralık, 07:15 | [73ec940f](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/73ec940f) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51503515988) | Aynı görüntü, ekran kartı belleği daha az bekliyor. Oyunda denenmedi, yerini sonraki paket aldı |
+| 24 Aralık, 05:59 | [f62a7741](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f62a7741) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51491238099) | Sade V2’nin geldiği paket: daha az işle aynı görüntü. OpenNR 0.8.1’in OpenFG 0.1.3 ve OpenSR 0.1.4’ü ilk kez bu pakette. Oyunda denenmedi, yerini sonraki paket aldı |
+| 23 Aralık, 15:35 | [ea986d71](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea986d71) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51328926902) | Sade V1’in geldiği paket. 23 Aralık akşamı üç oyunda denendi: görüntü beğenildi, eski oyunlarda FPS belirgin düştü. Görüntünün ölçüsü bu paket, karşılaştırma için duruyor |
 | 23 Aralık, 09:05 | [fb3ff0e1](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/fb3ff0e11e07aa08b1b4d45511e83739f7a5ae01) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51258750216) | Çok hızlı dönüşte, lekeli parlak duvarda karakterin yanında 2–3 karelik koyu benekler çiziyordu. Oyunda denenmedi, yerini sonraki paket aldı. Paketi silindi |
 | 23 Aralık, 06:29 | [54c89277](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/54c8927736a3481ed7aa7e2e95b742ba453c0386) · [derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51233752527) | Önceki kural. Yerini sonraki paket aldı, paketi silindi |
 | 23 Aralık, 04:51 | [8044a9ec](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/8044a9ecbd614b80f4b0cd98f4024cfbf062fd93) | Kenar onarımı namlu parlamasında XeFG karelerini bozuyordu. Paketi silindi |
@@ -24,9 +33,26 @@
 
 24 Aralık gecesinin ara derlemeleri kullanılmasın: [e52d3d5e](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/e52d3d5e), [dcecebc9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/dcecebc9) ve [3d5421a7](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/3d5421a7). İlk ikisinde yeni açılan duvarda blok kenarları sıçrıyor, üçüncüsünde küçük resimde ayrıntı kayıyor.
 
-**23 Aralık akşamı, güncelden önceki paket, RX 9070 XT.** “Görüntü harika ama FPS düşüyor.” World at War’da NR 12,9 ms’den 16,0 ms’ye, gerçek kare 62’den 51’e. [Oyun kaydı ve neden](oyun-analizi/23-aralik.md)
+**23 Aralık akşamı, bugünkü Sade V1, RX 9070 XT.** “Görüntü harika ama FPS düşüyor.” World at War’da NR 12,9 ms’den 16,0 ms’ye, gerçek kare 62’den 51’e. [Oyun kaydı ve neden](oyun-analizi/23-aralik.md)
 
 **İlk paketin oyun denemesi, 22 Aralık, RX 9070 XT.** Cronos’ta 3,00 güçte, hızlı kamera dönüşünde kaskın bir önceki sınırı duvarda görünüyordu. “Bunun dışında görüntü çok güzel.” Ekstrapolasyon videosunda görülmedi. Üç oyunun günlüğünde NR veya XeFG hatası yok. [Oyun kayıtları](oyun-analizi/README.md)
+
+## Toplu paketin son testi, 24 Aralık
+
+Sınırlar sahneler puanlanmadan önce yazıldı. Hiç görülmemiş on sahne, Mochizuki’nin gerçek büyük modeli, 640 × 384. Yazılımsal. [Sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/claude-ogrenilmis-gecis/cizgi/SON-SINAV.md) · [Sonuç ve ham çıktılar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/claude-ogrenilmis-gecis/cizgi/SON-SINAV-SONUC.md)
+
+| Çizgi izi, düşük daha iyi | V1 | V2 = V3 | Gerçek 2 (2,00) | Ekstrapolasyon | Ortak Hızlı |
+|---|---:|---:|---:|---:|---:|
+| Cronos yolu, 2,00 | 0,38 | **0,38** | 0,62 | 0,55 | 1,68 |
+| Cronos yolu, 3,00 | 0,41 | **0,40** | 0,62 | 0,68 | 2,08 |
+| Eski oyun yolu, 2,00 | 0,30 | **0,28** | 0,60 | 0,53 | 1,48 |
+| Eski oyun yolu, 3,00 | 0,31 | **0,29** | 0,60 | 0,65 | 1,91 |
+
+- **Görüntü:** V1, 23 Aralık akşamının paketiyle bit bit aynı. V2’nin V1’den ayrılığı en çok olan sahnede ortalama 0,03 basamak. V3 ile V2 arasında 165 milyon değerden biri 1 basamak farklı.
+- **Ekstrapolasyon’un önde olduğu yer:** ton lekesi (en kötü kare 0,58–0,79, Sade V2 0,91–1,36), renk uzaklığı ve Cronos yolunda titreme.
+- **72 sınırın 68’i geçti.** Kalan dördü tek ölçü, tek sahne: koşan figürün arkasında NR’nin ince oynaması V2 ve V3’te V1’in 0,95’inin altında (0,28 / 0,32 basamak). Ayrıştırınca gerçek ayrıntı aynı çıktı (0,124 / 0,125), azalan V1’in hatası. Gölgelendiriciye dokunulmadı.
+- **Stabilite:** beş yöntem arasındaki yirmi geçiş, her karede yöntem değişimi, eksik dosya, bozuk ve eksik hareket vektörü, ani ışık ve kesme. 6000 karelik koşuda ve 90 çözünürlük değişiminde hata yok, bellek büyümüyor. Vulkan doğrulaması uyarısız. Üç Sade kendi paketinin, Ortak Hızlı ve Ekstrapolasyon yayımlanan 2.1.17’nin motoruyla bit bit aynı.
+- **Bulunan ve düzeltilen:** V2 ve V3’ün programları ilk seçildiklerinde oyunun çizim işinde derlenecekti, oyun saniyelerce donardı. Üçü de NR hazırlanırken arka planda derleniyor.
 
 ## 24 Aralık: aynı görüntü, daha az iş
 
@@ -34,11 +60,11 @@ Sade’nin yeni açılan yeri tamamlayan bölümü her pikselde yüzü aşkın y
 
 - **Görüntü:** önceki paketle karşılaştırıldı. Ağın girdisi bit bit aynı. Hiç görülmemiş yedi sahnede piksellerin en çok %0,19’u 255 basamakta 2’den çok ayrılıyor. 2560 × 1440’ta sekiz gerçek görüntüde en çok %0,34.
 - **Yolda iki sınav kaldı, iki hata bulundu ve giderildi:** düz duvarda 9,5 basamağa varan blok kenarı ve küçük resimde ayrıntı kaybı. [Sınavlar, hatalar, denenip alınmayanlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/claude-ogrenilmis-gecis/cizgi/HIZ-SONUC.md)
-- **Bellek bekleme ve hesap:** ekran kartının çalışma grupları okuyup hesaplıyor, sonra yeniden okuyup bekliyordu. Artık okuyacaklarını baştan birlikte istiyorlar (07:15). Aynı değerler daha az işlemle bulunuyor (güncel). Üç paketin görüntüsü bit bit aynı; tek ayrılık 1280 × 720, 3,00’te 19 milyon değerden birinin 1 basamak oynaması.
-- **Hız ölçülmedi.** Hesaba göre ilk paketin düzeyinde; hesap yolları birbirini tam tutmuyor (yazılım sürücüsünde %21 ağır, bellek trafiğinde eşit ya da hafif). Ekstrapolasyon’a kalan fark kapanmadı: 1440p’de tahminen 0,5–1 ms.
+- **Bellek bekleme ve hesap:** ekran kartının çalışma grupları okuyup hesaplıyor, sonra yeniden okuyup bekliyordu. Artık okuyacaklarını baştan birlikte istiyorlar (07:15). Aynı değerler daha az işlemle bulunuyor (08:33, Sade V3). Üç paketin görüntüsü bit bit aynı; tek ayrılık 1280 × 720, 3,00’te 19 milyon değerden birinin 1 basamak oynaması.
+- **Hız ölçülmedi.** Hesaba göre V3 ilk paketin düzeyinde; hesap yolları birbirini tam tutmuyor (yazılım sürücüsünde %21 ağır, bellek trafiğinde eşit ya da hafif). V2, V3’ten yazılım sürücüsünde %11 ağır. Ekstrapolasyon’a kalan fark kapanmadı: 1440p’de tahminen 0,5–1 ms.
 - **Kare yeniden kullanım** hızlı yöntemlerle durur. Ekstrapolasyon ile birlikte denendi: ağın yükü yarıya indi, ama eski sınırlar iz olarak geri geldi ve ani ışıkta renk bozuldu. Alınmadı.
 
-## Görüntünün ölçüsü (23 Aralık paketi)
+## Görüntünün ölçüsü (23 Aralık paketi, bugünkü V1)
 
 Hiç görülmemiş 16 sahne, Mochizuki’nin büyük modeli, 640 × 384. Bu kez gren, lekeli duvar, karede 69 piksele varan dönüş ve ani ışık da var. Kenar izi, düşük daha iyi:
 
@@ -53,11 +79,11 @@ Hiç görülmemiş 16 sahne, Mochizuki’nin büyük modeli, 640 × 384. Bu kez 
 
 **Depo sahibinin üç zorunlu ölçüsü**, 3,00, sınırların geldiği sahneler:
 
-| Ölçü | Sınır | Güncel |
-|---|---:|---:|
-| Ortalama kenar izi | 2,836 | 2,570 |
-| Açık duvar izi | 1,000 | 0,217 |
-| Kask arkasındaki ton farkı | 1,351 | 0,952 |
+| Ölçü | Sınır | V1 | V2 = V3 |
+|---|---:|---:|---:|
+| Ortalama kenar izi | 2,836 | 2,578 | 2,570 |
+| Açık duvar izi | 1,000 | 0,225 | 0,217 |
+| Kask arkasındaki ton farkı | 1,351 | 0,951 | 0,952 |
 
 ## Bilinen eksikler
 
@@ -67,7 +93,7 @@ Hiç görülmemiş 16 sahne, Mochizuki’nin büyük modeli, 640 × 384. Bu kez 
 - Altıncı sınavın dokulu sahnelerinde 2,00’ta Ekstrapolasyon ortalama izde çok az önde (1,735 / 1,773).
 - Kameranın önünden hızla geçen yakın sütunlarda iz sürüyor.
 - FPS, gecikme ve ekran kartı süresi güncel pakette ölçülmedi.
-- Genişliği 1440’tan küçük resimde (yükseltmenin performans kipi gibi) çok yoğun ayrıntıda önceki paketten fark en büyük: bir sahnede piksellerin %0,54’ü 2 basamaktan çok.
+- Genişliği 1440’tan küçük resimde (yükseltmenin performans kipi gibi) çok yoğun ayrıntıda V2 ve V3’ün V1’den farkı en büyük: bir sahnede piksellerin %0,54’ü 2 basamaktan çok.
 
 ## Pakette ayrıca
 
@@ -78,9 +104,9 @@ Hiç görülmemiş 16 sahne, Mochizuki’nin büyük modeli, 640 × 384. Bu kez 
 
 ## Sıradaki adım
 
-1. World at War ve Call of Duty 2’de aynı yerde FPS: Sade, sonra Ekstrapolasyon.
+1. World at War ve Call of Duty 2’de aynı yerde FPS: Sade V1, V2, V3, sonra Ekstrapolasyon.
 2. Aynı oyunlarda OpenFG: menüde **FG Output → OpenFG**, kaydet, oyunu yeniden başlat.
-3. Cronos’ta dünkü duvar, 3,00: görüntü önceki paketle aynı mı?
+3. Cronos’ta dünkü duvar, 3,00: V2 ve V3’ün görüntüsü V1’le aynı mı?
 4. Ani ışıktaki yeşilimsi leke. Çalışma depo sahibinin isteğiyle durdu.
 
-Sade’nin kalıcı seçenek olup olmayacağına bu denemeden sonra depo sahibi karar verir.
+Sade’nin kalıcı seçenek olup olmayacağına ve hangi sürümün kalacağına bu denemeden sonra depo sahibi karar verir. Öbür iki sürüm o zaman menüden ve paketten çıkar.

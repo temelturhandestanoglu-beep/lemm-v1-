@@ -8,11 +8,11 @@ Menü ve kurulum testleriyle yazılımsal görüntü deneyleri [ana paketin rapo
 
 [Çalışma arşivi](arsiv/README.md) · [Kaynak ve yayın kayıtları](../DAL-ENVANTERI.md)
 
-## 2.1.17 · Sade, Ton ve renk eşleme, OpenFG 0.1.3 (test) · Yayımlanmadı
+## 2.1.17 · Sade V1, V2 ve V3, Ton ve renk eşleme, OpenFG 0.1.3 (test) · Yayımlanmadı
 
 [Durum ve paketler](2.1.17-sade/README.md) · [Sınavlar ve elenen yöntemler](2.1.17-sade/ARASTIRMA.md) · [Eski oyunlarda XeFG](2.1.17-sade/ESKI-OYUNLAR.md) · [Oyun kayıtları](2.1.17-sade/oyun-analizi/README.md)
 
-Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Aynı pakette NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alan [Ton ve renk eşleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea986d71/arastirma/renk/ton-esleme/SINAV.md) var, kapalı gelir. 24 Aralık paketi Sade’yi aynı görüntüyle daha az işe indiriyor ve OpenNR 0.8.1’in OpenFG 0.1.3 ile OpenSR 0.1.4’ünü getiriyor. Oyun denemesi bekliyor.
+Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Aynı pakette NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alan [Ton ve renk eşleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea986d71/arastirma/renk/ton-esleme/SINAV.md) var, kapalı gelir. 24 Aralık’ın toplu paketinde Sade’nin üç sürümü yan yana: V1 oyunda denenen, V2 ve V3 aynı görüntüyü daha az işle veren. OpenNR 0.8.1’in OpenFG 0.1.3 ile OpenSR 0.1.4’ü de içinde. Oyun denemesi bekliyor.
 
 <details>
 <summary>Önceki 2.1 testleri</summary>
