@@ -113,6 +113,16 @@ int main() {
         ++checked;
     }
     assert(checked==7560);
+    // Verify the out-of-range rows in the WARP probe against the actual host converter, too.
+    for (unsigned mode : {2u, 99u, 0xffffffffu}) for (bool extrap : {false,true}) {
+        Config cfg{};
+        cfg.MochizukiRenoPassesMode.v=mode;
+        cfg.MochizukiRenoFastUseExtrapolation.v=extrap;
+        MochizukiNrControls c{};
+        fill(cfg,c);
+        assert(c.reno_passes_mode==1u && c.reno_fast_sade==(extrap ? 0u : 3u));
+        assert(SadeRuns(cfg)==!extrap);
+    }
     // Only a new explicit opt-in may override the pair, never a historic Fast method.
     for (unsigned saved : {0u,1u,2u,3u,4u,5u,99u}) {
         Config cfg{};

@@ -141,6 +141,7 @@ void Test() {
         assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, verified, valid, mayLag));
         assert(warning == (pause && requested));
         assert(s.halo == (!pause && c.LemmyGuardHalo.v));
+        assert(s.sade == (!pause && (mask & 2) && interleaved));
         assert(s.hud == (!pause ? c.LemmyHudGuard.v : 0.f));
         assert(s.temporal == (!pause && !ten && c.LemmyGuardTemporal.v));
         assert(s.lateReference == late);
@@ -175,6 +176,14 @@ void Test() {
         }
     }
     // Sade's own edge rule: only with the option on, and only while Sade really composes the passes.
+    // Bit 2 is the obsolete Sade flag. Both values must give the same answer. The engine
+    // clamps a manually entered mode 2 to the same pair as mode 1 (FillMochizukiControls).
+    enum class Method { Real, Sade, Extrapolation };
+    constexpr Method byProfile[3][2] = {
+        {Method::Real, Method::Real},
+        {Method::Sade, Method::Extrapolation},
+        {Method::Sade, Method::Extrapolation}
+    };
     for (int m = 0; m < 32; ++m) for (unsigned passes : {0u, 1u, 2u}) for (bool mayLag : {false, true}) {
         Config c;
         c.LemmyGuardHalo.v = (m & 1) != 0;
@@ -187,7 +196,8 @@ void Test() {
         Settings s;
         assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, false, true, mayLag));
         assert(s.halo == (!mayLag && (m & 1)));
-        assert(s.sade == (s.halo && passes == 1u && (m & 2) && !(m & 4)));
+        const auto method = byProfile[passes][(m & 4) != 0];
+        assert(s.sade == (!mayLag && (m & 1) && method == Method::Sade));
         ++checked;
     }
     std::printf("PASS: %u SDR / Frame Reuse selection and delayed-warning cases\n", checked);
