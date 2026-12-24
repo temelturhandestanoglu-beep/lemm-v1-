@@ -160,8 +160,7 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
         c.reno_fast_interleaved_passes = 2u;
         c.reno_fast_interleaved_preset = 2u;
         c.reno_fast_interleaved_depth = 1u;
-        if (c.reno_fast_sade)
-            c.reno_fast_sade = std::clamp(cfg.MochizukiRenoFastSadeVersion.value_or_default(), 1u, 3u);
+        c.reno_fast_sade = 3u; // Fixed ABI code of the tested Sade renderer, including profiles without a Sade key.
         if (cfg.MochizukiRenoFastUseExtrapolation.value_or_default())
         {
             // API 0 selects RenoDX method 1. No change to the runtime ABI or saved legacy values.
@@ -326,10 +325,11 @@ void MochizukiBackend::SendControls()
     if (n <= 10 || n % 100 == 0)
         LOG_INFO("mochizuki: controls intensity={:.2f} style={} tone={:.2f} structure={:.2f} skin={:.2f} mask={} "
                  "guard={:.2f} history={:.2f} white={:.2f} apply={} linear={} drs={} pass2={} pass3={} "
-                 "fast={} strength={:.2f} method={} sade={} (#{})",
+                 "fast={} strength={:.2f} method={} mode={} (#{})",
                  c.intensity, c.style, c.local_tone, c.local_structure, c.skin_structure, c.automatic_mask, c.max_ratio,
                  c.history_strength, c.white_point, c.apply_model, c.linear_input, c.drs_mode, c.pass[0].used,
-                 c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, c.reno_fast_method, c.reno_fast_sade, n);
+                 c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, c.reno_fast_method,
+                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);
 }
 
 MochizukiBackend::MochizukiBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::filesystem::path& dir,

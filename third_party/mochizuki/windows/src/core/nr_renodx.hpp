@@ -49,9 +49,7 @@ struct Settings {
     float fast_fine[3] = {0.0f, 1.0f, 1.0f};         // 0..2: the strengthening's fine-detail part, x (1: as made)
     float fast_edit_strength = 2.0f;    // NRFastEditStrength 0..4: Edit strength's stops x (the look's Edit strength)
     float fast_strength = 2.0f;         // 1..3, display only. Excluded from the history and network keys.
-    // 2.1.17 Sade test: how the two-slot pair (Interleaved 2, preset 2) is put together for the display. The network's
-    // work is the same. Switching restarts both slots, so no rule ever shows another's history. 0 the shared rule, 1 to 3
-    // Sade V1 to V3: V2 is V1's picture to within a few codes with less work, V3 is V2's picture again with less still.
+    // 3 selects Sade. Zero keeps the original two-slot rule for old runtime callers.
     uint32_t fast_sade = 0;
     // Interleaved: legacy passes 2..8, one of them a frame in turn, each with its own history (needs motion vectors:
     // without them it does not run - one network pass)
@@ -312,14 +310,14 @@ public:
         bool il_depth_used = false;   // dispatched a comparison against a compatible previous guide
         bool stable_inputs = false;
         uint32_t descriptor_hits = 0;
-        uint32_t sade = 0;            // the Sade test's display rule the pair was put together with, as Settings::fast_sade
+        uint32_t sade = 0;            // 3 when the temporal pair was composed by Sade, 0 otherwise
     };
     Facts facts() const;
     // Recording thread only. Last path without touching the HDR probe: normal, temporal or spatial.
     uint32_t pass_path() const noexcept;
     // Same thread. 0 unused, 1 guide bound, 2 guide compared against the previous frame.
     uint32_t depth_path() const noexcept;
-    // Same thread. The Sade test's display rule the last recording ran the temporal pair with, as Settings::fast_sade.
+    // Same thread. Whether Sade ran on the last recording, as Settings::fast_sade.
     uint32_t sade_active() const noexcept;
     bool idle_budget_needed() const noexcept;
 

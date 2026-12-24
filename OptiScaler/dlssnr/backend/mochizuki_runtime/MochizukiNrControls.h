@@ -225,8 +225,7 @@ extern "C"
         uint32_t reno_frame_reuse_frames;
         /* Display only. Older 616-byte callers retain the original 2.00 result. */
         float reno_fast_strength;
-        /* 2.1.17 Sade test: the display rule the two-slot Fast pair is put together with. 0 the shared one (the default,
-         * also for older 620-byte callers), 1 to 3 Sade V1 to V3. A change restarts both slots. */
+        /* 3 selects Sade. Keep this suffix for the test ABI. Older 620-byte callers default to 0. */
         uint32_t reno_fast_sade;
     } MochizukiNrControls;
 
@@ -267,8 +266,7 @@ extern "C"
         uint32_t optimized;
         uint32_t rdna2_int8; /* 1: the RX 6000 network runs its INT8 form (shaders-rdna2-int8) */
         /* Former tail padding. Only valid when struct_size >= 368. Last recorded path,
-         * 0 unknown, 1 normal, 2 temporal pair, 3 spatial estimate, 4 Frame Reuse, 5 to 7 temporal pair with the
-         * display rule of Sade V1 to V3 (test). */
+         * 0 unknown, 1 normal, 2 temporal pair, 3 spatial estimate, 4 Frame Reuse, 7 Sade (5 and 6 reserved for older runtimes). */
         uint32_t pass_path;
         /* Optional 2.1.17 suffix. Actual per-record RenoDX decisions, not configured preferences. */
         uint32_t depth_path;  /* 0 unused, 1 first compatible input, 2 compared for extra strength */

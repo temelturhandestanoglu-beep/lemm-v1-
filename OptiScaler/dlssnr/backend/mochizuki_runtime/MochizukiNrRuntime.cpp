@@ -5944,7 +5944,7 @@ struct Session
                                                                                                        : "unused");
         }
         infoFrameCalls.store(calls, std::memory_order_relaxed);
-        // Menu only: everything else treats the Sade test as the temporal pair it is.
+        // Menu only: everything else treats Sade as the temporal pair it is.
         infoSade.store(path == 2 ? runtime->reno->sade_active() : 0u, std::memory_order_relaxed);
         infoPassPath.store(path, std::memory_order_relaxed);
         return consumed;

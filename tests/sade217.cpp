@@ -1,4 +1,4 @@
-// 2.1.17 Sade test: the in-game choices Shared Fast 2 Pass, Sade V1 to V3 (test) and Extrapolation on the real RenoDX stage.
+// 2.1.18: Real, Sade and Extrapolation on the real RenoDX stage. Shared is the ABI fallback and input reference.
 // fast217.cpp's fixture (scenes, uploads, deterministic surrogate) is reused, its main renamed by sade217.sh. No
 // trained weights, no physical GPU and no game are involved.
 #include "fast217_fixture.inc"
@@ -10,10 +10,10 @@ namespace
 // The scenes below are drawn for a picture 128 pixels wide. They are judged on one five times that size, S: at 128 an 8 x 8 block,
 // for which the settled wall is worked out (il.comp, step 2), is as wide as all it is read from. No game is that small.
 constexpr int S = int(W) / 128;
-enum Rule { Shared, V1, V2, V3, Extrapolated };
-constexpr Rule Pairs[] = { Shared, V1, V2, V3 };
-constexpr Rule Sade[] = { V1, V2, V3 };
-constexpr const char* Names[] = { "the shared pair", "Sade V1", "Sade V2", "Sade V3", "Extrapolation" };
+enum Rule { Shared, Real, Extrapolated, V3 };
+constexpr Rule Pairs[] = { Shared, V3 };
+constexpr Rule Sade[] = { V3 };
+constexpr const char* Names[] = { "the shared pair", "Real", "Extrapolation", "Sade" };
 struct Choice
 {
     Rule rule = Shared;
@@ -313,44 +313,12 @@ float hardestStep(const Image& out, const Image& in)
             }
     return worst;
 }
-// V2 is V1's picture with less work: how far apart the two are, in codes, and that they stay as close as the limits the real
-// network's scenes were judged by allow (set before the first of them). V3 is V2's with less still: the same picture, but for
-// a step of rounding in one value of a million.
-void near(const Clip& a, const Clip& b, Rule which, const char* name, float strength)
-{
-    double sum = 0;
-    size_t count = 0, over0 = 0, over1 = 0, over2 = 0, over4 = 0;
-    for (size_t i = 0; i < a.size(); ++i)
-        for (size_t k = 0; k < a[i].size(); k += 3, ++count)
-        {
-            int worst = 0;
-            for (size_t c = 0; c < 3; ++c)
-            {
-                const int d = std::abs(int(a[i][k + c]) - int(b[i][k + c]));
-                sum += d / 3.;
-                worst = std::max(worst, d);
-                over0 += d > 0;
-            }
-            over1 += worst > 1;
-            over2 += worst > 2;
-            over4 += worst > 4;
-        }
-    const double mean = sum / double(count), two = 100. * double(over2) / double(count), four = 100. * double(over4) / double(count);
-    if (which == V3)
-    {
-        std::printf("%s %.2f: V3 differs from V2 in %zu of %zu values\n", name, strength, over0, 3 * count);
-        require(!over1 && double(over0) <= 1e-6 * double(3 * count), "V3 shows another picture than V2");
-        return;
-    }
-    std::printf("%s %.2f: V2 is %.3f codes from V1 on average, more than 2 on %.3f %% of the pixels, more than 4 on %.3f %%\n", name, strength, mean, two, four);
-    require(mean <= .4 && two <= .6 && four <= .2, "V2 shows another picture than V1");
-}
 struct Played
 {
     Clip rgb, shown; // the picture, and the game's frame it was made from
     std::vector<std::vector<Image>> inputs; // what each network call was shown, bit for bit
     std::vector<std::vector<bool>> restarts; // the reset flag each call got
-    std::vector<uint32_t> version; // of Sade, that the stage says it ran: 0 none, 1 to 3 V1 to V3
+    std::vector<uint32_t> version; // as reported by the stage: 0 none, 3 Sade
 };
 // How much of what the stage adds to a place of that wall changes from one frame to the next, in codes.
 float flicker(const Played& clip, unsigned from)
@@ -443,13 +411,14 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         const Choice now = plan[i];
         // FillMochizukiControls: the same pair settings for both rules, API 0 with the strength for Extrapolation.
         auto s = cfg.settings;
-        s.passes_mode = 1;
+        s.passes = 2;
+        s.passes_mode = now.rule == Real ? 0u : 1u;
         s.fast_method = now.rule == Extrapolated ? 1u : 0u;
         s.fast_interleaved_passes = s.fast_interleaved_preset = 2;
         s.fast_strength = now.strength;
         if (now.rule == Extrapolated)
             s.fast_passes[0] = now.strength;
-        s.fast_sade = now.rule == Extrapolated ? 0u : uint32_t(now.rule);
+        s.fast_sade = now.rule == V3 ? 3u : 0u;
         s.style = setup.style;
         stage.set(s);
         draw(colour, motion, depth, i, scene);
@@ -478,7 +447,7 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         f.reset = resetFrame(i) || i == first;
         f.after_upscale = false;
         f.output = f.colour = upload(colour);
-        if (setup.guides && now.strength > 2.f && now.rule != Extrapolated)
+        if (setup.guides && now.strength > 2.f && (now.rule == Shared || now.rule == V3))
             f.depth = upload(depth);
         f.depth_gain_only = true;
         const bool valid = scene.hasMotion(i);
@@ -500,6 +469,9 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
                 unsettle(gpu, p, n, int(i) % int(Length));
         };
         require(stage.record(cmd, f, network) == calls, "Wrong recorded network count");
+        if (now.rule == Real || now.rule == Extrapolated)
+            require(stage.pass_path() == 1 && !stage.sade_active() && calls == (now.rule == Real ? 2u : 1u),
+                    "Expected real passes or one extrapolated pass");
         out.version.push_back(stage.sade_active());
         transition(cmd, colour.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, all,
                    VK_ACCESS_MEMORY_WRITE_BIT, transfer, VK_ACCESS_TRANSFER_READ_BIT);
@@ -563,8 +535,7 @@ try
     {
         // The settled wall's places are read once for a whole group of blocks (il.comp, gather), step 1's nine places once for
         // a group of pixels (read_group). The picture is, to the bit, the one of a shader that reads them one by one. One
-        // place off is seen in every one of them. (V3's shader. V1 reads one by one, V2 was held to it when it was made, and
-        // is compared with V3 here.)
+        // place off is seen in every one of them.
         for (const Setup setup : { Setup { "figure", true, false, 0, false, 5 }, Setup { "figure without depth", false, false, 0, false, 5 },
                                    Setup { "unsettled", true, false, 0, false, 5, true }, Setup { "unsettled without depth", false, false, 0, false, 5, true } })
             for (float strength : { 2.f, 3.f })
@@ -582,7 +553,6 @@ try
                 require(off, at(setup, "the scene never reads the settled wall", 0));
                 std::printf("PASS %s %.2f: %ux%u, %u frames equal to reads one by one, one place off seen on %u\n", setup.name,
                             strength, W, H, Length, off);
-                near(shown(argv[2], V2), now, V3, setup.name, strength);
                 if (setup.unsettled && W >= 1440)   // (blocks of 16 pixels; those of 8 below)
                 {
                     const auto wall = play(gpu, net, tap, spv, std::vector<Choice>(Length, { V3, strength }), 0, Length,
@@ -604,7 +574,6 @@ try
         for (float strength : { 2.f, 3.f })
         {
             const auto shared = play(gpu, net, tap, spv, std::vector<Choice>(N, { Shared, strength }), 0, N, setup);
-            Clip before;
             for (const Rule rule : Sade)
             {
                 const auto plain = play(gpu, net, tap, spv, std::vector<Choice>(N, { rule, strength }), 0, N, setup);
@@ -623,20 +592,17 @@ try
                 require(differs && active == (setup.dropouts ? N / 2 : N), at(setup, "Sade did not run", active));
                 std::printf("PASS %s %.2f, %s: identical network input on %u frames, display differs on %u\n", setup.name,
                             strength, Names[rule], N, differs);
-                if (rule == V3)
-                    near(before, plain.rgb, V3, setup.name, strength);
-                before = plain.rgb;
             }
         }
     if (W != 128)   // (an odd size: the rest does not depend on it)
         return 0;
 
     // 2. After every switch the picture equals a stage that was made at that frame: nothing of the previous method, of
-    // its strength or of the shared pair's display stabilizer is left. 13 and 7 frames: switches at both slots.
-    // The tour goes from every method to every other one once: 20 switches, in three clips.
-    constexpr Rule tour[] = { Shared, V1, V2, V3, Extrapolated, Shared, V2, Extrapolated, V1, V3, Shared,
-                              V3, V1, Extrapolated, V2, Shared, Extrapolated, V3, V2, V1, Shared };
-    unsigned seen[5][5] {};
+    // its strength or of the shared pair's display stabilizer is left. Alternating 6 and 9 frames switches at both slots.
+    // Every directed pair of the three shipping choices, plus every directed pair with the ABI fallback.
+    constexpr Rule tour[] = { Shared, Real, Extrapolated, V3, Shared, Extrapolated, Real,
+                              V3, Real, Shared, V3, Extrapolated, Shared };
+    unsigned seen[4][4] {};
     for (unsigned clip = 0; clip < 3; ++clip)
     for (const auto& setup : setups)
     {
@@ -651,7 +617,7 @@ try
                 ++k;
             }
             const unsigned at = 9 * clip + k - 1;
-            plan[i] = { tour[at < std::size(tour) ? at : at - std::size(tour) + 1], (k + clip) % 3 ? 3.f : 2.f };
+            plan[i] = { tour[at % (std::size(tour) - 1)], (k + clip) % 3 ? 3.f : 2.f };
             if (i && plan[i].rule != plan[i - 1].rule)
                 ++seen[plan[i - 1].rule][plan[i].rule];
         }
@@ -673,6 +639,7 @@ try
             restarted += unsigned(live.restarts[from].size());
             for (unsigned i = from; i < end; ++i, ++checked)
             {
+                require(live.restarts[i] == cold.restarts[i - from], at(setup, "history flags after a switch", i));
                 require(live.inputs[i] == cold.inputs[i - from], at(setup, "old network input after a switch", i));
                 require(live.rgb[i] == cold.rgb[i - from], at(setup, "old picture after a switch", i));
                 require(live.version[i] == cold.version[i - from], at(setup, "wrong method after a switch", i));
@@ -682,15 +649,15 @@ try
         std::printf("PASS %s: %u method segments, %u frames equal a stage started at the switch, %u fresh network runs\n",
                     setup.name, unsigned(starts.size()), checked, restarted);
     }
-    for (int from = 0; from < 5; ++from)
-        for (int to = 0; to < 5; ++to)
+    for (int from = 0; from < 4; ++from)
+        for (int to = 0; to < 4; ++to)
             require(from == to || seen[from][to] >= std::size(setups), "a switch between two methods was not tried");
 
     // 3. A choice changed on every frame: always a fresh picture of that choice, no pool or set runs out.
     {
         std::vector<Choice> plan(3 * N);
         for (unsigned i = 0; i < plan.size(); ++i)
-            plan[i] = { Rule(i % 5), i / 5 % 2 ? 3.f : 2.f };
+            plan[i] = { tour[i % (std::size(tour) - 1)], i / 5 % 2 ? 3.f : 2.f };
         // The clip repeats: frame i shows scene frame i % N, which play() draws from the frame number.
         for (unsigned round = 0; round < 3; ++round)
         {
@@ -703,15 +670,13 @@ try
         std::puts("PASS a new choice on each of 216 frames");
     }
 
-    // 4. A package without the shaders of one version shows the shared pair for it and says so, and the other versions still
-    // run. No frame fails.
+    // 4. A damaged package falls back to the shared pair and says so. Neither other choice should be affected.
     for (const Rule rule : Sade)
     {
         namespace fs = std::filesystem;
         const auto its = [&](const std::string& name)
         {
-            const size_t k = name.find("il_sade");
-            return k != std::string::npos && (name[k + 7] == '1' ? V1 : name[k + 7] == '2' ? V2 : V3) == rule;
+            return name == "renodx_il_sade.spv" || name == "renodx_il_sade_ga.spv";
         };
         unsigned gone = 0;
         const auto bare = fs::temp_directory_path() / ("sade217-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -725,13 +690,13 @@ try
         const std::vector<Choice> wanted(N, { rule, 3.f }), instead(N, { Shared, 3.f });
         const auto fallback = play(gpu, net, tap, bare.string(), wanted, 0, N, setups[1]);
         const auto shared = play(gpu, net, tap, spv, instead, 0, N, setups[1]);
-        for (const Rule other : Sade)
+        for (const Rule other : { Real, Extrapolated })
         {
             const std::vector<Choice> there(N, { other, 3.f });
-            const auto left = other != rule ? play(gpu, net, tap, bare.string(), there, 0, N, setups[1]) : Played {};
-            require(other == rule || (left.rgb == play(gpu, net, tap, spv, there, 0, N, setups[1]).rgb &&
-                                      std::count(left.version.begin(), left.version.end(), uint32_t(other)) == N),
-                    "One version's missing files stopped another");
+            const auto left = play(gpu, net, tap, bare.string(), there, 0, N, setups[1]);
+            const auto intact = play(gpu, net, tap, spv, there, 0, N, setups[1]);
+            require(left.rgb == intact.rgb && left.inputs == intact.inputs && left.restarts == intact.restarts,
+                    "Missing Sade files changed another method");
         }
         fs::remove_all(bare);
         require(fallback.rgb == shared.rgb && fallback.inputs == shared.inputs, "Missing Sade files changed the picture");
@@ -758,8 +723,8 @@ try
                 worst = std::max(worst, hardestStep(clip.rgb[i], clip.shown[i]));
             }
         }
-        std::printf("sudden light %.2f: hardest step before it / from it on, shared %.2f / %.2f, V1 %.2f / %.2f, V2 %.2f / %.2f, V3 %.2f / %.2f codes\n",
-                    strength, step[Shared][0], step[Shared][1], step[V1][0], step[V1][1], step[V2][0], step[V2][1], step[V3][0], step[V3][1]);
+        std::printf("sudden light %.2f: hardest step before it / from it on, shared %.2f / %.2f, Sade %.2f / %.2f codes\n",
+                    strength, step[Shared][0], step[Shared][1], step[V3][0], step[V3][1]);
         for (const Rule rule : Sade)
             require(step[rule][0] < 2.f && step[rule][1] <= step[Shared][1] + .5f, "sudden light: a plate with hard edges on a smooth wall");
     }
@@ -777,8 +742,8 @@ try
             for (unsigned i = 2; i < Length; ++i)
                 mark[rule] = std::max(mark[rule], markOnTheWall(both.rgb[i], wall.rgb[i]));
         }
-        std::printf("figure before a sliding wall %.2f: largest mark left on the wall, shared %.0f, V1 %.0f, V2 %.0f, V3 %.0f codes\n", strength,
-                    mark[Shared], mark[V1], mark[V2], mark[V3]);
+        std::printf("figure before a sliding wall %.2f: largest mark left on the wall, shared %.0f, Sade %.0f codes\n", strength,
+                    mark[Shared], mark[V3]);
         for (const Rule rule : Sade)
             require(mark[rule] <= 2.f, "a figure leaves its outline on the wall behind it");
     }
@@ -790,8 +755,8 @@ try
         float moved[4] {};
         for (const Rule rule : Pairs)
             moved[rule] = flicker(play(gpu, net, tap, spv, std::vector<Choice>(Length, { rule, strength }), 0, Length, pan), 6);
-        std::printf("a wall followed over %u frames %.2f: change of the effect from frame to frame, shared %.3f, V1 %.3f, V2 %.3f, V3 %.3f codes\n",
-                    unsigned(Length), strength, moved[Shared], moved[V1], moved[V2], moved[V3]);
+        std::printf("a wall followed over %u frames %.2f: change of the effect from frame to frame, shared %.3f, Sade %.3f codes\n",
+                    unsigned(Length), strength, moved[Shared], moved[V3]);
         for (const Rule rule : Sade)
             require(moved[rule] <= .05f, "a wall that is followed rightly flickers");
     }
@@ -808,8 +773,8 @@ try
             for (unsigned i = 2; i + 1 < Length; ++i)
                 trail[rule] += trailOnTheWall(both.rgb[i], wall.rgb[i], int(i)) / float(Length - 3);
         }
-        std::printf("figure running along a wall %.2f: left on the wall it uncovers, shared %.2f, V1 %.2f, V2 %.2f, V3 %.2f codes\n", strength,
-                    trail[Shared], trail[V1], trail[V2], trail[V3]);
+        std::printf("figure running along a wall %.2f: left on the wall it uncovers, shared %.2f, Sade %.2f codes\n", strength,
+                    trail[Shared], trail[V3]);
         for (const Rule rule : Sade)
             require(trail[rule] <= .3f, "a running figure leaves its tone on the wall");
     }
@@ -833,8 +798,8 @@ try
             for (unsigned i = 2; i + 1 < Length; ++i)
                 uneven[rule] += unevenStrength(shown[1][1][i], shown[1][0][i], shown[0][1][i], shown[0][0][i], int(i)) / float(Length - 3);
         }
-        std::printf("a network unsettled for %d frames, %s depth: what 3.00 adds there against the wall around, shared %.2f, V1 %.2f, V2 %.2f, V3 %.2f codes off\n",
-                    Unsettled, guides ? "with" : "without", uneven[Shared], uneven[V1], uneven[V2], uneven[V3]);
+        std::printf("a network unsettled for %d frames, %s depth: what 3.00 adds there against the wall around, shared %.2f, Sade %.2f codes off\n",
+                    Unsettled, guides ? "with" : "without", uneven[Shared], uneven[V3]);
         for (const Rule rule : Sade)
             require(uneven[rule] <= 1.f, "3.00 draws a band where the network is not settled");
     }
@@ -847,7 +812,6 @@ try
             const Setup alone { "still wall", guides, false, 0, false, 4, false }, before { "unsettled", guides, false, 0, false, 5, true };
             float tone[4] {}, line[4] {};
             Edges edges;
-            Clip shown[4];
             for (const Rule rule : Pairs)
             {
                 const std::vector<Choice> plan(Length, { rule, strength });
@@ -856,20 +820,17 @@ try
                 {
                     tone[rule] += wrongTone(both[i], wall[i], int(i)) / float(Length - 4);
                     line[rule] += oldOutlines(both[i], wall[i], int(i)) / float(Length - 4);
-                    if (rule == V3)   // (V1 has no blocks, V2 has the same)
+                    if (rule == V3)
                         edges.add(both[i], wall[i], int(i));
                 }
-                shown[rule] = both;
             }
-            std::printf("a network unsettled for %d frames, %s depth %.2f: tone off, shared %.2f, V1 %.2f, V2 %.2f, V3 %.2f; step at the old outlines, shared %.2f, V1 %.2f, V2 %.2f, V3 %.2f codes\n",
-                        Unsettled, guides ? "with" : "without", strength, tone[Shared], tone[V1], tone[V2], tone[V3], line[Shared], line[V1], line[V2], line[V3]);
+            std::printf("a network unsettled for %d frames, %s depth %.2f: tone off, shared %.2f, Sade %.2f; step at the old outlines, shared %.2f, Sade %.2f codes\n",
+                        Unsettled, guides ? "with" : "without", strength, tone[Shared], tone[V3], line[Shared], line[V3]);
             for (const Rule rule : Sade)
             {
                 require(tone[rule] <= 2.5f, "the wall behind a running figure shows the network's unsettled answer");
                 require(line[rule] <= 1.3f, "old outlines of a running figure are lines on the wall");
             }
-            for (const Rule rule : { V2, V3 })
-                near(shown[rule - 1], shown[rule], rule, guides ? "unsettled" : "unsettled without depth", strength);
             edges.check(guides ? "unsettled" : "unsettled without depth", strength);
         }
     std::puts("PASS the settled wall's tone behind a running figure, no old outlines, no step from block to block");

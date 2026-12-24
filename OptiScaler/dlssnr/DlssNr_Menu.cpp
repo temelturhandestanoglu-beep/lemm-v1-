@@ -410,27 +410,23 @@ static void PassStatus217(Config* config)
         break;
     case 2:
         if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path && info.depth_path == 2)
-            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion and depth protection");
+            ImGui::TextDisabled("Last NR path: temporal fallback with motion and depth protection");
         else if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path &&
                  info.depth_path == 1)
-            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion, priming depth");
+            ImGui::TextDisabled("Last NR path: temporal fallback with motion, priming depth");
         else
-            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion");
+            ImGui::TextDisabled("Last NR path: temporal fallback with motion");
         break;
     case 3:
-        ImGui::TextDisabled("Last NR path: Fast 2 Pass using the current frame only");
+        ImGui::TextDisabled("Last NR path: Sade using the current frame only");
         break;
     case 4:
         ImGui::TextDisabled("Last NR path: Frame Reuse");
         break;
     case 5:
-        ImGui::TextDisabled("Last NR path: Plain V1 (test)");
-        break;
     case 6:
-        ImGui::TextDisabled("Last NR path: Plain V2, fast (test)");
-        break;
     case 7:
-        ImGui::TextDisabled("Last NR path: Plain V3, faster (test)");
+        ImGui::TextDisabled("Last NR path: Sade");
         break;
     default:
         ImGui::TextDisabled("Waiting for NR pass data.");
@@ -480,30 +476,20 @@ static void FastStrengthSlider(const char* label, CustomOptional<float>& option,
         option = bounded(value);
 }
 
-// The picker has three choices, and Sade's three versions in the test build. The runtime still receives only Real or Fast.
+// Both menus use the saved Real/Fast flag and the explicit Extrapolation switch. Only a selection may write either.
 static int PassMode217(Config* config)
 {
     const bool fast = config->MochizukiRenoPassesMode.value_or_default() != 0;
     const bool extrapolate = config->MochizukiRenoFastUseExtrapolation.value_or_default();
-    const bool sade = config->MochizukiRenoFastSade.value_or_default();
-    const uint32_t version = std::clamp(config->MochizukiRenoFastSadeVersion.value_or_default(), 1u, 3u);
-    int mode = fast ? (extrapolate ? 2 : sade ? 2 + int(version) : 1) : 0;
-    if (ImGui::Combo("Passes mode", &mode,
-                     "Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0"
-                     "Plain V1 (test)\0Plain V2, fast (test)\0Plain V3, faster (test)\0"))
+    int mode = fast ? (extrapolate ? 2 : 1) : 0;
+    if (ImGui::Combo("Passes mode", &mode, "Real passes\0Sade\0Fast extrapolation\0"))
     {
         if (extrapolate != (mode == 2))
             config->MochizukiRenoFastUseExtrapolation = (mode == 2);
-        if (sade != (mode >= 3))
-            config->MochizukiRenoFastSade = (mode >= 3);
-        if (mode >= 3 && version != uint32_t(mode - 2))
-            config->MochizukiRenoFastSadeVersion = uint32_t(mode - 2);
         if (fast != (mode != 0))
             config->MochizukiRenoPassesMode = mode == 0 ? 0u : 1u;
     }
-    HelpMarker("Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a "
-               "single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test). V2 and V3 "
-               "do V1's work in shorter ways.");
+    HelpMarker("Real passes run in sequence. Sade alternates two stages. Extrapolation strengthens a single pass.");
     return mode;
 }
 
@@ -516,9 +502,8 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     // One control per setting. Frame Reuse has its own named, mode-aware controls in Model.
     const auto shown = [&](std::string_view key, int group)
     {
-        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation" ||
-            key == "MochizukiRenoFastSade" || key == "MochizukiRenoFastSadeVersion")
-            return false; // These settings belong to the single pass-mode picker.
+        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")
+            return false; // Both settings belong to the single pass-mode picker.
         if (!only.empty())
             return key == only;
         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))

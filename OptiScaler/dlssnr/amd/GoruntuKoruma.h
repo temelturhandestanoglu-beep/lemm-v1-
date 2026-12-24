@@ -1017,10 +1017,10 @@ class GoruntuKoruma
         Prepare(plan, match);
     }
 #endif
-    // Sade (Plain) composes the two passes now, by the settings the backend hands to the runtime (MochizukiBackend.cpp).
+    // Same gate as FillMochizukiControls. The former shared pair and all Sade profiles now use Sade.
     template <class Options> static bool SadeRuns(const Options& cfg)
     {
-        return cfg.MochizukiRenoPassesMode.value_or_default() == 1u && cfg.MochizukiRenoFastSade.value_or_default() &&
+        return cfg.MochizukiRenoPassesMode.value_or_default() != 0u &&
                !cfg.MochizukiRenoFastUseExtrapolation.value_or_default();
     }
     // Separate instance from Present. Both inputs describe the same render rect at (0,0).

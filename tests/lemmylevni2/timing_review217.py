@@ -421,9 +421,70 @@ for file, (before, after, edits) in REVIEW_EDGE_LINE.items():
         raise ValueError("Unexpected edge line parent " + file)
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
+# 2.1.18. Keep the timing review intact. Reverse only the three-item picker, the two retired keys,
+# the fixed ABI selection, its log and the translations before checking the earlier layers.
+REVIEW_218_SADE = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('6842e0e34e6419323df5ce03b89d1fcae2270a93', '69a4fb6323d443a5544a57ccb45b9c226422f970', (
+        (412, 413, b'            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion and depth protection");\n'),
+        (415, 416, b'            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion, priming depth");\n'),
+        (417, 418, b'            ImGui::TextDisabled("Last NR path: Fast 2 Pass with motion");\n'),
+        (420, 421, b'        ImGui::TextDisabled("Last NR path: Fast 2 Pass using the current frame only");\n'),
+        (426, 426, b'        ImGui::TextDisabled("Last NR path: Plain V1 (test)");\n        break;\n'),
+        (427, 427, b'        ImGui::TextDisabled("Last NR path: Plain V2, fast (test)");\n        break;\n'),
+        (428, 429, b'        ImGui::TextDisabled("Last NR path: Plain V3, faster (test)");\n'),
+        (478, 479, b"// The picker has three choices, and Sade's three versions in the test build. The runtime still receives only Real or Fast.\n"),
+        (483, 485, b'    const bool sade = config->MochizukiRenoFastSade.value_or_default();\n    const uint32_t version = std::clamp(config->MochizukiRenoFastSadeVersion.value_or_default(), 1u, 3u);\n    int mode = fast ? (extrapolate ? 2 : sade ? 2 + int(version) : 1) : 0;\n    if (ImGui::Combo("Passes mode", &mode,\n                     "Real passes\\0Shared Fast 2 Pass\\0Fast extrapolation\\0"\n                     "Plain V1 (test)\\0Plain V2, fast (test)\\0Plain V3, faster (test)\\0"))\n'),
+        (488, 488, b'        if (sade != (mode >= 3))\n            config->MochizukiRenoFastSade = (mode >= 3);\n        if (mode >= 3 && version != uint32_t(mode - 2))\n            config->MochizukiRenoFastSadeVersion = uint32_t(mode - 2);\n'),
+        (491, 492, b'    HelpMarker("Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a "\n               "single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test). V2 and V3 "\n               "do V1\'s work in shorter ways.");\n'),
+        (504, 506, b'        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation" ||\n            key == "MochizukiRenoFastSade" || key == "MochizukiRenoFastSadeVersion")\n            return false; // These settings belong to the single pass-mode picker.\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('478108e81bcd22aba03d5e75234c09addd9b09b8', 'c341277934dd5cf12d658267174ff7d2e1ceca8e', (
+        (162, 163, b'        if (c.reno_fast_sade)\n            c.reno_fast_sade = std::clamp(cfg.MochizukiRenoFastSadeVersion.value_or_default(), 1u, 3u);\n'),
+        (327, 328, b'                 "fast={} strength={:.2f} method={} sade={} (#{})",\n'),
+        (330, 332, b'                 c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, c.reno_fast_method, c.reno_fast_sade, n);\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('6e83fa859697d2eefd7aad2664d32251baf5d811', 'f265976a61d0a6f2d2d1a522aa829c2526dcf23f', (
+        (166, 167, b'      "Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass."\n      " Plain puts the two stages of Shared Fast 2 Pass together another way (test). V2 and V3 do V1\'s work in shorter ways.")\n// 2.1.17 Sade test: chosen in the pass-mode picker. The runtime uses it with the two-slot pair only.\nMZR_B(MochizukiRenoFastSade, false, 0, 1, 2, "Plain (test)", reno_fast_sade,\n      "The two stages of Shared Fast 2 Pass, put together another way. For comparison in this test build only.")\n'),
+        (171, 171, b'// Which of Sade\'s versions MochizukiRenoFastSade is. A profile of an earlier test build has no version: the first fast one.\nMZR_U(MochizukiRenoFastSadeVersion, 2u, 1, 3, 2, "Plain version", host_only,\n      "V1 as first tried, V2 its picture within a few steps of 255 with less work for the GPU, V3 the same as V2 with less still.")\n'),
+        (173, 174, b'      "2.00 keeps the original Fast 2 Pass look. Lower values soften the second stage. Higher values add a limited boost without a third model run.")\n'),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('2165fa33332c12dc27f2b02f1351adde1e276365', '75eb70124dd34154eea9b538fbf04104f0cd5f56', (
+        (292, 292, b'"Takes back the average shift NR makes in light and colour, area by area. The detail NR adds stays.\\nAt zero it is off. The higher it is, the closer to the game\'s own light and colour.\\nWorks without upscaling in 8-bit SDR or full-range 10-bit SDR (Rec.709, gamma 2.2).",\n'),
+        (846, 846, b'"Last NR path: Fast 2 Pass using the current frame only",\n"Last NR path: Fast 2 Pass with motion",\n"Last NR path: Fast 2 Pass with motion and depth protection",\n"Last NR path: Fast 2 Pass with motion, priming depth",\n'),
+        (847, 849, b'"Last NR path: Plain V1 (test)",\n"Last NR path: Plain V2, fast (test)",\n"Last NR path: Plain V3, faster (test)",\n'),
+        (850, 853, b''),
+        (1149, 1149, b'"Plain V1 (test)",\n"Plain V2, fast (test)",\n"Plain V3, faster (test)",\n'),
+        (1231, 1232, b'"Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test). V2 and V3 do V1\'s work in shorter ways.",\n'),
+        (1318, 1319, b''),
+        (1356, 1356, b'"Shared Fast 2 Pass",\n'),
+        (1435, 1436, b''),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('73cb111a7fbf886fd65a53c92f268079fb2cafa6', '3c1245c164f82f7acd09a8330b01ccc2f1b9072a', (
+        (291, 291, b'{ "Takes back the average shift NR makes in light and colour, area by area. The detail NR adds stays.\\nAt zero it is off. The higher it is, the closer to the game\'s own light and colour.\\nWorks without upscaling in 8-bit SDR or full-range 10-bit SDR (Rec.709, gamma 2.2).", "NR\'nin \xc4\xb1\xc5\x9f\xc4\xb1kta ve renkte b\xc3\xb6lge b\xc3\xb6lge yapt\xc4\xb1\xc4\x9f\xc4\xb1 ortalama kaymay\xc4\xb1 geri al\xc4\xb1r. NR\'nin ekledi\xc4\x9fi ayr\xc4\xb1nt\xc4\xb1 kal\xc4\xb1r.\\nS\xc4\xb1f\xc4\xb1rda kapal\xc4\xb1d\xc4\xb1r. Y\xc3\xbckseldik\xc3\xa7e g\xc3\xb6r\xc3\xbcnt\xc3\xbc oyunun kendi \xc4\xb1\xc5\x9f\xc4\xb1\xc4\x9f\xc4\xb1na ve rengine yakla\xc5\x9f\xc4\xb1r.\\nY\xc3\xbckseltmesiz 8 bit SDR veya tam aral\xc4\xb1kl\xc4\xb1 10 bit SDR (Rec.709, gama 2,2) ile \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1r." },\n'),
+        (844, 844, b'{ "Last NR path: Fast 2 Pass using the current frame only", "Son NR i\xc5\x9fleminde H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f yaln\xc4\xb1zca g\xc3\xbcncel kareyi kulland\xc4\xb1." },\n{ "Last NR path: Fast 2 Pass with motion", "Son NR i\xc5\x9fleminde H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f hareket verisini kulland\xc4\xb1." },\n{ "Last NR path: Fast 2 Pass with motion and depth protection", "Son NR i\xc5\x9fleminde ek ge\xc3\xa7i\xc5\x9f g\xc3\xbcc\xc3\xbc hareket ve derinlikle korundu." },\n{ "Last NR path: Fast 2 Pass with motion, priming depth", "Son NR i\xc5\x9fleminde hareket kullan\xc4\xb1ld\xc4\xb1. Derinlik kar\xc5\x9f\xc4\xb1la\xc5\x9ft\xc4\xb1rmas\xc4\xb1 haz\xc4\xb1rlan\xc4\xb1yor." },\n'),
+        (845, 847, b'{ "Last NR path: Plain V1 (test)", "Son NR i\xc5\x9fleminde Sade V1 (test) kullan\xc4\xb1ld\xc4\xb1." },\n{ "Last NR path: Plain V2, fast (test)", "Son NR i\xc5\x9fleminde Sade V2 (test) kullan\xc4\xb1ld\xc4\xb1." },\n{ "Last NR path: Plain V3, faster (test)", "Son NR i\xc5\x9fleminde Sade V3 (test) kullan\xc4\xb1ld\xc4\xb1." },\n'),
+        (848, 851, b''),
+        (1147, 1147, b'{ "Plain V1 (test)", "Sade V1 (test)" },\n{ "Plain V2, fast (test)", "Sade V2, h\xc4\xb1zl\xc4\xb1 (test)" },\n{ "Plain V3, faster (test)", "Sade V3, daha h\xc4\xb1zl\xc4\xb1 (test)" },\n'),
+        (1229, 1230, b'{ "Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass. Plain puts the two stages of Shared Fast 2 Pass together another way (test). V2 and V3 do V1\'s work in shorter ways.", "Ger\xc3\xa7ek ge\xc3\xa7i\xc5\x9fler modeli art arda \xc3\xa7al\xc4\xb1\xc5\x9ft\xc4\xb1r\xc4\xb1r. Ortak H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f iki a\xc5\x9famay\xc4\xb1 d\xc3\xb6n\xc3\xbc\xc5\x9f\xc3\xbcml\xc3\xbc yeniler. Ekstrapolasyon tek ge\xc3\xa7i\xc5\x9fin etkisini art\xc4\xb1r\xc4\xb1r. Sade, Ortak H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f ile ayn\xc4\xb1 iki a\xc5\x9famay\xc4\xb1 farkl\xc4\xb1 bi\xc3\xa7imde birle\xc5\x9ftirir. Yaln\xc4\xb1z bu test paketinde bulunur. V2 ve V3, V1\'in i\xc5\x9fini daha k\xc4\xb1sa yoldan yapar." },\n'),
+        (1316, 1317, b''),
+        (1354, 1354, b'{ "Shared Fast 2 Pass", "Ortak H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f" },\n'),
+        (1433, 1434, b''),
+    )),
+    'OptiScaler/menu/i18n/tr_runtime.inl': ('249a681706820e92ab411b1cc5047494ee555645', '5c78eecfb6e625d80b5dea8f708e1c63544d2492', (
+        (2, 3, b'{ "2.00 keeps the original Fast 2 Pass look. Lower values soften the second stage. Higher values add a limited boost without a third model run.", "2,00 de\xc4\x9feri H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f\'in \xc3\xb6zg\xc3\xbcn g\xc3\xb6r\xc3\xbcn\xc3\xbcm\xc3\xbcn\xc3\xbc korur. Daha d\xc3\xbc\xc5\x9f\xc3\xbck de\xc4\x9ferler ikinci ge\xc3\xa7i\xc5\x9fin etkisini azalt\xc4\xb1r. Daha y\xc3\xbcksek de\xc4\x9ferler modeli \xc3\xbc\xc3\xa7\xc3\xbcnc\xc3\xbc kez \xc3\xa7al\xc4\xb1\xc5\x9ft\xc4\xb1rmadan etkiyi s\xc4\xb1n\xc4\xb1rl\xc4\xb1 \xc3\xb6l\xc3\xa7\xc3\xbcde art\xc4\xb1r\xc4\xb1r." },\n'),
+        (102, 102, b'{ "Plain (test)", "Sade (test)" },\n{ "Plain version", "Sade s\xc3\xbcr\xc3\xbcm\xc3\xbc" },\n'),
+        (155, 155, b'{ "The two stages of Shared Fast 2 Pass, put together another way. For comparison in this test build only.", "Ortak H\xc4\xb1zl\xc4\xb1 2 Ge\xc3\xa7i\xc5\x9f ile ayn\xc4\xb1 iki a\xc5\x9famay\xc4\xb1 farkl\xc4\xb1 bi\xc3\xa7imde birle\xc5\x9ftirir. Yaln\xc4\xb1z bu test paketinde, kar\xc5\x9f\xc4\xb1la\xc5\x9ft\xc4\xb1rma i\xc3\xa7in bulunur." },\n'),
+        (169, 169, b'{ "V1 as first tried, V2 its picture within a few steps of 255 with less work for the GPU, V3 the same as V2 with less still.", "V1 ilk denenen s\xc3\xbcr\xc3\xbcmd\xc3\xbcr. V2 neredeyse ayn\xc4\xb1 g\xc3\xb6r\xc3\xbcnt\xc3\xbcy\xc3\xbc daha az i\xc5\x9flemle verir. V3, V2 ile ayn\xc4\xb1 g\xc3\xb6r\xc3\xbcnt\xc3\xbcy\xc3\xbc daha da az i\xc5\x9flemle verir." },\n'),
+    )),
+}
+for file, (before, after, edits) in REVIEW_218_SADE.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected 2.1.18 Sade parent " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
 
 def reverse(path, data):
-    for layer in (REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

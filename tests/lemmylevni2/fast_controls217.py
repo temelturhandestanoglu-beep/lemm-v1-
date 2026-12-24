@@ -15,13 +15,21 @@ present = (backend.parent / "amd/PresentExperimental.h").read_text()
 assert "in.fastMotionAvailable = flowValid;" in present
 assert "next.fastMotionAvailable = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION) == 0;" in runtime
 assert "sf.fast_motion_available = job.fastMotionAvailable;" in runtime
-# 2.1.17 Sade test: reported only for the temporal pair, and only when the stage really ran the rule.
+# Sade: reported only for the temporal pair, and only when the stage really ran the rule.
 assert "infoSade.store(path == 2 ? runtime->reno->sade_active() : 0u" in runtime
 assert "if (const uint32_t sade = s->infoSade; info.pass_path == 2 && sade)\n            info.pass_path = 4u + sade;" in runtime
 assert "prepare_fast(abandon, styled, fast || replacing)" in runtime
-# Every version reaches the stage: the control is a number there, cut to the ones it knows.
+# The ABI is unchanged. The host always sends code 3 for Sade.
 options = (backend / "mochizuki_runtime/MochizukiRenoOptions.inc").read_text()
 assert "RDX_U(reno_fast_sade, fast_sade, 0u, 0, 3)" in options and "out.reno.field = std::clamp(c.member, uint32_t(low), uint32_t(high));" in runtime
+guard = (backend.parent / 'amd/GoruntuKoruma.h').read_text()
+predicate = guard[guard.index('template <class Options> static bool SadeRuns'):guard.index('// Separate instance from Present.')]
+assert "guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);" in present
+assert 'AmdPreSr::GoruntuKoruma::SadeRuns(cfg)' in (backend.parent / 'amd/AmdBridge.cpp').read_text()
+assert 's.halo && s.sade ? 2048u : 0u' in guard and '(sade ? 2u : 0u)' in guard
+config = (root/'OptiScaler/Config.cpp').read_text()
+start = config.index('#define MZR_F', config.index('MochizukiPreprocessInverse.set_from_config'))
+load = config[start:config.index('#undef MZR_B', start)+len('#undef MZR_B')].replace('dlssnr/backend/', '')
 code = r"""
 #include <algorithm>
 #include <cassert>
@@ -30,7 +38,16 @@ code = r"""
 #include <cstring>
 #include <initializer_list>
 #include "mochizuki_runtime/MochizukiNrControls.h"
-template<class T> struct Option { T v; T value_or_default() const { return v; } };
+#include <map>
+#include <string>
+#include <optional>
+template<class T> struct Option {
+    T v;
+    T value_or_default() const { return v; }
+    template<class U> void set_from_config(std::optional<U> x) { if(x) v=T(*x); }
+};
+using Profile = std::map<std::string,float>;
+""" + predicate + r"""
 struct Config {
 #define MZR_F(name, def, lo, hi, group, label, member, help) Option<float> name{def};
 #define MZR_U(name, def, lo, hi, group, label, member, help) Option<uint32_t> name{def};
@@ -39,6 +56,16 @@ struct Config {
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+    void read(const Profile& profile) {
+        auto readFloat = [&](const std::string& section, const std::string& key)->std::optional<float> {
+            assert(section=="DlssNr" && !key.starts_with("MochizukiRenoFastSade"));
+            if (profile.contains(key)) return profile.at(key);
+            return {};
+        };
+        auto readUInt = readFloat;
+        auto readBool = readFloat;
+""" + load + r"""
+    }
 };
 """ + host[host.index("float MzSetting("):host.index("// What mochizuki takes with each frame")] + info + r"""
 void fill(const Config& cfg, MochizukiNrControls& c) {
@@ -52,33 +79,40 @@ int main() {
         assert((written >= 376)==(n >= 376));
         if (n>=364 && n<368) assert(written==364);
     }
-    // The Sade test's field is a suffix. Every byte a 2.1.17 runtime reads stays, and only the shared pair gets it.
+    // Compile the production Config table, host mapping and edge rule together. Missing keys, old versions, an
+    // old FastMethod without an explicit choice, and even conflicting manual edits must all pick one method.
     static_assert(offsetof(MochizukiNrControls,reno_fast_sade)==620 && sizeof(MochizukiNrControls)==624);
-    for (bool real : {false,true}) for (bool extrapolate : {false,true}) for (float strength : {1.f,2.f,3.f}) {
+    unsigned checked = 0;
+    for (int mode : {-1,0,1})
+    for (int extrap : {-1,0,1})
+    for (int oldSade : {-1,0,1})
+    for (int version : {-1,0,1,2,3,4,99})
+    for (int method : {-1,0,1,2,3,4,5,99})
+    for (float strength : {1.f,1.37f,2.f,2.45f,3.f}) {
+        Profile profile{{"MochizukiRenoFastStrength",strength}};
+        if (mode>=0) profile["MochizukiRenoPassesMode"]=float(mode);
+        if (extrap>=0) profile["MochizukiRenoFastUseExtrapolation"]=float(extrap);
+        if (method>=0) profile["MochizukiRenoFastMethod"]=float(method);
+        Config ref{};
+        ref.read(profile);
+        MochizukiNrControls expected{};
+        fill(ref,expected);
+        if (oldSade>=0) profile["MochizukiRenoFastSade"]=float(oldSade);
+        if (version>=0) profile["MochizukiRenoFastSadeVersion"]=float(version);
         Config cfg{};
-        assert(!cfg.MochizukiRenoFastSade.v);
-        cfg.MochizukiRenoPassesMode.v=real?0u:1u;
-        cfg.MochizukiRenoFastUseExtrapolation.v=extrapolate;
-        cfg.MochizukiRenoFastStrength.v=strength;
-        cfg.MochizukiFrameReuse.v=true;
-        MochizukiNrControls off{}, on{};
-        fill(cfg,off);
-        cfg.MochizukiRenoFastSade.v=true;   // (a profile of an earlier test build has no version: the first fast one)
-        fill(cfg,on);
-        assert(!std::memcmp(&off,&on,offsetof(MochizukiNrControls,reno_fast_sade)) && !off.reno_fast_sade);
-        assert(on.reno_fast_sade==(!real && !extrapolate ? 2u : 0u));
-        for (unsigned version : {0u,1u,2u,3u,4u,99u}) {
-            MochizukiNrControls c{}, alone{};
-            cfg.MochizukiRenoFastSadeVersion.v=version;
-            cfg.MochizukiRenoFastSade.v=true;
-            fill(cfg,c);
-            assert(!std::memcmp(&off,&c,offsetof(MochizukiNrControls,reno_fast_sade)));
-            assert(c.reno_fast_sade==(!real && !extrapolate ? std::clamp(version,1u,3u) : 0u));
-            cfg.MochizukiRenoFastSade.v=false;   // (a version without Sade is the shared pair)
-            fill(cfg,alone);
-            assert(!std::memcmp(&off,&alone,sizeof(off)));
-        }
+        cfg.read(profile);
+        MochizukiNrControls c{};
+        fill(cfg,c);
+        assert(!std::memcmp(&expected,&c,sizeof c));
+        const bool sade=mode==1 && extrap!=1;
+        assert(c.reno_passes_mode==unsigned(mode==1) && c.reno_fast_sade==(sade ? 3u : 0u));
+        assert(SadeRuns(cfg)==sade);
+        assert(cfg.MochizukiRenoFastStrength.v==strength && c.reno_fast_strength==(mode==1 ? strength : 2.f));
+        if (sade) assert(c.reno_fast_method==4 && c.reno_fast_interleaved_preset==2 && c.reno_fast_interleaved_passes==2);
+        if (mode==1 && !sade) assert(!c.reno_fast_method && c.reno_fast_passes_0==strength && !c.reno_frame_reuse);
+        ++checked;
     }
+    assert(checked==7560);
     // Only a new explicit opt-in may override the pair, never a historic Fast method.
     for (unsigned saved : {0u,1u,2u,3u,4u,5u,99u}) {
         Config cfg{};
@@ -152,6 +186,6 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I', backend,
                     '-x', 'c++', '-', '-o', exe], input=code, text=True, check=True)
     subprocess.run([exe], check=True)
-print("PASS 2240 real/Fast/real round trips, 67200 strength edits, 63 explicit extrapolation round trips, 616-byte prefix and 4097 info sizes")
+print("PASS 7560 saved profiles and halo routes, 2240 real/Fast/real round trips, 67200 strength edits, 63 explicit extrapolation round trips, 616-byte prefix and 4097 info sizes")
 
 subprocess.run(['python3', '-I', '-B', Path(__file__).with_name('stage217.py')], check=True)

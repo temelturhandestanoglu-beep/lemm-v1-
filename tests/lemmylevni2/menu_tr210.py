@@ -14,9 +14,12 @@ main = i18n.read_table('tr')
 extra = i18n.read_table('tr_runtime')
 src = (root / 'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc').read_text(encoding='utf-8')
 reno = {key for key, _, stack in i18n.literals(src) if key and any(s.startswith('MZR_') for s in stack)}
-assert len(reno) >= 163
+assert len(reno) == 167
+assert not any(word in src for word in ("MochizukiRenoFastSade", "Shared Fast 2 Pass", "Plain version"))
+assert not any(word in key or word in value for key, value in {**main, **extra}.items()
+               for word in ("Sade V", "Ortak Hızlı", "Shared Fast 2 Pass", "Plain V", "Hızlı 2 Geçiş"))
 assert 'Pass strength' in reno
-assert '2.00 keeps the original Fast 2 Pass look. Lower values soften the second stage. Higher values add a limited boost without a third model run.' in reno
+assert '2.00 keeps the original Sade look. Lower values soften the second stage. Higher values add a limited boost without a third model run.' in reno
 missing = sorted(reno - main.keys() - extra.keys())
 assert not missing, f'{len(missing)} missing RenoDX strings, e.g. {missing[:4]}'
 assert not set(main).intersection(extra)
@@ -108,14 +111,9 @@ int main() {
     check(extra);
     assert(std::string(Text("Passes mode")) == "Geçiş modu");
     assert(std::string(Text("Real passes")) == "Gerçek geçişler");
-    assert(std::string(Text("Shared Fast 2 Pass")) == "Ortak Hızlı 2 Geçiş");
+    assert(std::string(Text("Sade")) == "Sade");
     assert(std::string(Text("Fast extrapolation")) == "Ekstrapolasyon");
-    assert(std::string(Text("Plain V1 (test)")) == "Sade V1 (test)");
-    assert(std::string(Text("Plain V2, fast (test)")) == "Sade V2, hızlı (test)");
-    assert(std::string(Text("Plain V3, faster (test)")) == "Sade V3, daha hızlı (test)");
-    assert(std::string(Text("Last NR path: Plain V1 (test)")).find("Sade V1 (test)") != std::string::npos);
-    assert(std::string(Text("Last NR path: Plain V2, fast (test)")).find("Sade V2 (test)") != std::string::npos);
-    assert(std::string(Text("Last NR path: Plain V3, faster (test)")).find("Sade V3 (test)") != std::string::npos);
+    assert(std::string(Text("Last NR path: Sade")) == "Son NR işleminde Sade kullanıldı.");
     assert(std::string(Label("Pass strength")) == "Geçiş gücü###Pass strength");
     assert(std::string(Label("Shadows##x")) == "Gölgeler###Shadows##x");
     assert(std::string(Label("Shadows###x")) == "Gölgeler###x");

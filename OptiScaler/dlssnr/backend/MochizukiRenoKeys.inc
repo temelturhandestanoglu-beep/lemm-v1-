@@ -164,21 +164,14 @@ MZR_F(MochizukiRenoMVecScaleX, 1.0f, -2.0f, 2.0f, 10, "Motion vector scale X", r
 MZR_F(MochizukiRenoMVecScaleY, 1.0f, -2.0f, 2.0f, 10, "Motion vector scale Y", reno_mvec_scale_y,
       "Scales the game's motion vectors; -1 flips a game whose vectors point the other way.")
 MZR_U(MochizukiRenoPassesMode, 0u, 0, 1, 2, "Passes mode", reno_passes_mode,
-      "Real passes run in sequence. Shared Fast 2 Pass alternates two stages. Extrapolation strengthens a single pass."
-      " Plain puts the two stages of Shared Fast 2 Pass together another way (test). V2 and V3 do V1's work in shorter ways.")
-// 2.1.17 Sade test: chosen in the pass-mode picker. The runtime uses it with the two-slot pair only.
-MZR_B(MochizukiRenoFastSade, false, 0, 1, 2, "Plain (test)", reno_fast_sade,
-      "The two stages of Shared Fast 2 Pass, put together another way. For comparison in this test build only.")
+      "Real passes run in sequence. Sade alternates two stages. Extrapolation strengthens a single pass.")
 // A separate, host-only preference. Older profiles saved FastMethod=0 even for the shared pair.
 #ifndef MZR_RUNTIME_FIELDS_ONLY
 MZR_B(MochizukiRenoFastUseExtrapolation, false, 0, 1, 2, "Fast extrapolation", host_only,
       "Use one model run and strengthen its change with the pass strength slider.")
-// Which of Sade's versions MochizukiRenoFastSade is. A profile of an earlier test build has no version: the first fast one.
-MZR_U(MochizukiRenoFastSadeVersion, 2u, 1, 3, 2, "Plain version", host_only,
-      "V1 as first tried, V2 its picture within a few steps of 255 with less work for the GPU, V3 the same as V2 with less still.")
 #endif
 MZR_F(MochizukiRenoFastStrength, 2.0f, 1.0f, 3.0f, 2, "Pass strength", reno_fast_strength,
-      "2.00 keeps the original Fast 2 Pass look. Lower values soften the second stage. Higher values add a limited boost without a third model run.")
+      "2.00 keeps the original Sade look. Lower values soften the second stage. Higher values add a limited boost without a third model run.")
 MZR_U(MochizukiRenoFastMethod, 0u, 0, 4, 2, "Fast method", reno_fast_method,
       "Passes (fast): Extrapolation, Feedback, Hybrid, Edit strength or Interleaved. Feedback, Hybrid and"
       "\nInterleaved need motion vectors; without them Interleaved runs one plain pass.")
