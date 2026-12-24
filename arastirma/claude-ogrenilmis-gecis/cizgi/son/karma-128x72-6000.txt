@@ -1,0 +1,2 @@
+128x72, tohum 5, 6000 kare, derinlikli: yontem, guc, stil rastgele degisir (parca 1-38 kare); bozuk vektor, eksik vektor, ani isik, kesme. Hata yok, aga gecersiz sayi girmedi.
+Bellek (kare:MB) 100:352 600:352 700:495 1200:495 1300:524 2800:524 3000:510 3500:499 4000:497 4500:496 5000:496 5500:495 6000:494  (artislar bir yontemin ya da stilin ilk kullanimi: yazilim surucusunun derledigi program)

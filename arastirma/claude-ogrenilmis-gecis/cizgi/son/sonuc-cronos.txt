@@ -1,0 +1,134 @@
+== cizgi izi
+            G2:2    E:2    E:3    O:2    O:3   V1:2   V1:3   V2:2   V2:3   V3:2   V3:3
+pas         0.34   0.28   0.34   1.31   1.59   0.33   0.35   0.33   0.33   0.33   0.33
+seramik     0.80   0.83   1.08   1.62   2.14   0.66   0.70   0.67   0.71   0.67   0.71
+gece        0.21   0.20   0.20   0.44   0.57   0.13   0.11   0.14   0.11   0.14   0.11
+beyaz       1.21   1.03   1.28   2.58   3.02   0.38   0.43   0.35   0.40   0.35   0.40
+kosan       0.35   0.29   0.35   2.12   2.77   0.41   0.42   0.40   0.41   0.40   0.41
+geri        0.82   0.66   0.85   2.01   2.40   0.40   0.45   0.37   0.42   0.37   0.42
+ORTALAMA    0.62   0.55   0.68   1.68   2.08   0.38   0.41   0.38   0.40   0.38   0.40
+== cizgi izi, EN KOTU kare
+            G2:2    E:2    E:3    O:2    O:3   V1:2   V1:3   V2:2   V2:3   V3:2   V3:3
+pas         0.47   0.41   0.52   1.97   2.08   0.46   0.48   0.48   0.42   0.48   0.42
+seramik     1.11   1.26   1.64   2.41   3.24   1.01   1.13   1.08   1.18   1.08   1.18
+gece        0.29   0.25   0.34   0.76   0.85   0.17   0.15   0.17   0.18   0.17   0.18
+beyaz       1.69   1.43   1.69   3.48   3.85   0.47   0.53   0.44   0.50   0.44   0.50
+kosan       0.41   0.35   0.42   2.90   3.94   0.58   0.59   0.60   0.60   0.60   0.60
+geri        1.33   0.89   1.15   2.86   3.57   0.59   0.77   0.54   0.71   0.54   0.71
+ORTALAMA    0.88   0.76   0.96   2.40   2.92   0.55   0.61   0.55   0.60   0.55   0.60
+== ton lekesi, EN KOTU kare (%99)
+            G2:2    E:2    E:3    O:2    O:3   V1:2   V1:3   V2:2   V2:3   V3:2   V3:3
+pas         0.00   0.34   0.49   1.35   1.70   0.78   1.01   0.76   0.98   0.76   0.98
+seramik     0.00   0.84   1.18   1.33   1.88   0.94   1.29   0.94   1.27   0.94   1.27
+gece        0.00   0.26   0.27   0.57   0.64   0.42   0.45   0.43   0.47   0.43   0.47
+beyaz       0.00   0.73   1.00   1.35   1.60   1.08   1.23   1.11   1.25   1.11   1.25
+kosan       0.00   0.47   0.62   1.56   2.15   1.86   2.41   1.85   1.91   1.85   1.91
+geri        0.00   0.79   1.07   2.49   2.72   1.78   2.35   1.66   2.25   1.66   2.25
+ORTALAMA    0.00   0.57   0.77   1.44   1.78   1.14   1.46   1.12   1.36   1.12   1.36
+== tek piksel sicramasi, EN BUYUK
+            G2:2    E:2    E:3    O:2    O:3   V1:2   V1:3   V2:2   V2:3   V3:2   V3:3
+pas         2.72   2.00   2.79   4.86   5.28   2.21   2.14   2.14   2.21   2.14   2.21
+seramik    13.36   9.36  10.00  12.72  12.72  12.72  12.72  12.64  12.43  12.64  12.43
+gece        2.00   1.72   2.00   2.36   2.36   1.86   1.00   1.86   1.50   1.86   1.50
+beyaz      10.93   9.72  11.22  13.72  13.72   6.00   8.79   6.00   8.79   6.00   8.79
+kosan       4.72   3.72   3.86  14.79  14.79   4.93   5.65   4.86   4.86   4.86   4.86
+geri        9.00   7.79  11.50   9.57  14.07   9.50  10.29   6.93   7.72   6.93   7.72
+ORTALAMA    7.12   5.72   6.89   9.67  10.49   6.20   6.76   5.74   6.25   5.74   6.25
+== renk uzakligi (dE, Gercek 2)
+            G2:2    E:2    E:3    O:2    O:3   V1:2   V1:3   V2:2   V2:3   V3:2   V3:3
+pas         0.00   0.40   0.30   0.51   0.58   0.46   0.53   0.46   0.53   0.46   0.53
+seramik     0.00   0.36   0.53   0.60   0.70   0.53   0.58   0.53   0.58   0.53   0.58
+gece        0.00   0.18   0.16   0.34   0.37   0.34   0.40   0.34   0.40   0.34   0.40
+beyaz       0.00   0.43   0.49   0.57   0.58   0.54   0.52   0.54   0.51   0.54   0.51
+kosan       0.00   0.31   0.28   0.58   0.74   0.42   0.44   0.42   0.44   0.42   0.44
+geri        0.00   0.44   0.64   0.85   0.74   0.78   0.58   0.78   0.58   0.78   0.58
+ORTALAMA    0.00   0.35   0.40   0.57   0.62   0.51   0.51   0.51   0.51   0.51   0.51
+== NR ince ayrintisi, seritte
+            G2:2    E:2    E:3    O:2    O:3   V1:2   V1:3   V2:2   V2:3   V3:2   V3:3
+pas         0.43   0.30   0.32   0.41   0.46   0.27   0.30   0.27   0.29   0.27   0.29
+seramik     1.55   1.13   1.33   1.49   1.64   1.40   1.60   1.39   1.58   1.39   1.58
+gece        0.23   0.18   0.19   0.21   0.22   0.15   0.15   0.15   0.14   0.15   0.14
+beyaz       1.60   1.22   1.55   1.15   1.35   0.70   0.88   0.70   0.88   0.70   0.88
+kosan       0.46   0.34   0.36   0.53   0.61   0.29   0.32   0.27   0.28   0.27   0.28
+geri        1.06   0.79   0.99   0.83   0.93   0.62   0.73   0.60   0.70   0.60   0.70
+ORTALAMA    0.89   0.66   0.79   0.77   0.87   0.57   0.66   0.56   0.65   0.56   0.65
+== NR ince ayrintisi, uzak duvarda
+            G2:2    E:2    E:3    O:2    O:3   V1:2   V1:3   V2:2   V2:3   V3:2   V3:3
+pas         0.43   0.30   0.31   0.37   0.43   0.32   0.37   0.32   0.37   0.32   0.37
+seramik     1.58   1.13   1.33   1.32   1.55   1.37   1.55   1.36   1.54   1.36   1.54
+gece        0.20   0.15   0.18   0.18   0.19   0.16   0.17   0.16   0.17   0.16   0.17
+beyaz       1.78   1.37   1.71   1.09   1.35   1.01   1.23   1.01   1.24   1.01   1.24
+kosan       0.48   0.33   0.35   0.39   0.48   0.34   0.40   0.34   0.40   0.34   0.40
+geri        1.28   0.91   1.13   0.75   0.89   0.69   0.82   0.69   0.82   0.69   0.82
+ORTALAMA    0.96   0.70   0.84   0.68   0.82   0.65   0.76   0.65   0.76   0.65   0.76
+== titreme
+            G2:2    E:2    E:3    O:2    O:3   V1:2   V1:3   V2:2   V2:3   V3:2   V3:3
+pas         0.00   0.27   0.29   0.38   0.42   0.35   0.36   0.34   0.36   0.34   0.36
+seramik     0.00   0.51   0.74   0.82   0.88   0.74   0.76   0.74   0.76   0.74   0.76
+gece        0.00   0.16   0.20   0.27   0.30   0.25   0.29   0.25   0.28   0.25   0.28
+beyaz       0.00   0.47   0.63   0.78   0.85   0.72   0.70   0.72   0.69   0.72   0.69
+kosan       0.00   0.37   0.48   0.63   0.67   0.56   0.58   0.56   0.58   0.56   0.58
+geri        0.00   0.58   0.76   0.92   0.94   0.80   0.77   0.80   0.76   0.80   0.76
+ORTALAMA    0.00   0.39   0.52   0.63   0.68   0.57   0.58   0.57   0.57   0.57   0.57
+== V2'nin V1'den, V3'un V2'den ayriligi: ortalama, >2 %, >4 %, kanal kaymasi, en cok, farkli deger
+V1:2 V2:2 pas       0.008 0.000 0.000 0.000 4 69706/8847360
+V1:2 V2:2 seramik   0.031 0.008 0.001 0.004 8 268576/8847360
+V1:2 V2:2 gece      0.010 0.005 0.000 0.001 6 88925/8847360
+V1:2 V2:2 beyaz     0.027 0.048 0.010 0.005 17 226430/8847360
+V1:2 V2:2 kosan     0.013 0.017 0.003 0.000 13 108984/8847360
+V1:2 V2:2 geri      0.023 0.019 0.002 0.003 8 196365/8847360
+V1:3 V2:3 pas       0.009 0.000 0.000 0.000 6 77604/8847360
+V1:3 V2:3 seramik   0.020 0.005 0.001 0.003 9 174485/8847360
+V1:3 V2:3 gece      0.013 0.013 0.001 0.002 8 108080/8847360
+V1:3 V2:3 beyaz     0.031 0.035 0.007 0.005 16 262641/8847360
+V1:3 V2:3 kosan     0.016 0.021 0.002 0.001 15 132731/8847360
+V1:3 V2:3 geri      0.023 0.015 0.001 0.003 8 202158/8847360
+V2:2 V3:2 pas       0.000 0.000 0.000 0.000 0 0/8847360
+V2:2 V3:2 seramik   0.000 0.000 0.000 0.000 0 0/8847360
+V2:2 V3:2 gece      0.000 0.000 0.000 0.000 0 0/8847360
+V2:2 V3:2 beyaz     0.000 0.000 0.000 0.000 0 0/8847360
+V2:2 V3:2 kosan     0.000 0.000 0.000 0.000 0 0/8847360
+V2:2 V3:2 geri      0.000 0.000 0.000 0.000 1 1/8847360
+V2:3 V3:3 pas       0.000 0.000 0.000 0.000 0 0/8847360
+V2:3 V3:3 seramik   0.000 0.000 0.000 0.000 0 0/8847360
+V2:3 V3:3 gece      0.000 0.000 0.000 0.000 0 0/8847360
+V2:3 V3:3 beyaz     0.000 0.000 0.000 0.000 0 0/8847360
+V2:3 V3:3 kosan     0.000 0.000 0.000 0.000 0 0/8847360
+V2:3 V3:3 geri      0.000 0.000 0.000 0.000 0 0/8847360
+gecti 2,00 2. V3 = V2 (en cok 1 kod, milyonda 1 deger)  1 / 53084160 deger, en cok 1
+gecti 2,00 3. V2, V1'e yakin (ort 0,40; >2 %0,60; >4 %0,20; kayma 0,10)  en cok 0.031 / 0.048 / 0.010 / 0.005
+gecti 2,00 V2 5a. cizgi ort <= Gercek 2 ve <= V1 + 0,05  0.376 / 0.623 / 0.384  (Ekstrapolasyon 0.551, Ortak Hizli 1.679)
+gecti 2,00 V2 5b. cizgi her sahnede <= max(1,00 ; 1,1 x Gercek 2 ; V1 + 0,05)  hepsi
+gecti 2,00 V2 6. leke, en kotu kare, her sahnede <= max(V1 + 0,3 ; 1,25 x Ekstrapolasyon)  hepsi
+gecti 2,00 V2 7. tek piksel sicramasi her sahnede <= 1,15 x max(V1 ; Ekstrapolasyon)  hepsi
+gecti 2,00 V2 8a. renk uzakligi ort <= 1,02 x V1  0.512 / 0.511  (Ekstrapolasyon 0.353, Ortak Hizli 0.574)
+gecti 2,00 V2 8b. L, a, b kaymasi her sahnede V1 + 0,1 icinde  hepsi
+KALDI 2,00 V2 9. ince ayrinti her sahnede >= 0,95 x V1  ['kosan ince 0.27/0.29']
+gecti 2,00 V2 10. titreme ort <= 1,02 x V1  0.569 / 0.570  (Ekstrapolasyon 0.393, Ortak Hizli 0.632)
+gecti 2,00 V3 5a. cizgi ort <= Gercek 2 ve <= V1 + 0,05  0.376 / 0.623 / 0.384  (Ekstrapolasyon 0.551, Ortak Hizli 1.679)
+gecti 2,00 V3 5b. cizgi her sahnede <= max(1,00 ; 1,1 x Gercek 2 ; V1 + 0,05)  hepsi
+gecti 2,00 V3 6. leke, en kotu kare, her sahnede <= max(V1 + 0,3 ; 1,25 x Ekstrapolasyon)  hepsi
+gecti 2,00 V3 7. tek piksel sicramasi her sahnede <= 1,15 x max(V1 ; Ekstrapolasyon)  hepsi
+gecti 2,00 V3 8a. renk uzakligi ort <= 1,02 x V1  0.512 / 0.511  (Ekstrapolasyon 0.353, Ortak Hizli 0.574)
+gecti 2,00 V3 8b. L, a, b kaymasi her sahnede V1 + 0,1 icinde  hepsi
+KALDI 2,00 V3 9. ince ayrinti her sahnede >= 0,95 x V1  ['kosan ince 0.27/0.29']
+gecti 2,00 V3 10. titreme ort <= 1,02 x V1  0.569 / 0.570  (Ekstrapolasyon 0.393, Ortak Hizli 0.632)
+gecti 3,00 2. V3 = V2 (en cok 1 kod, milyonda 1 deger)  0 / 53084160 deger, en cok 0
+gecti 3,00 3. V2, V1'e yakin (ort 0,40; >2 %0,60; >4 %0,20; kayma 0,10)  en cok 0.031 / 0.035 / 0.007 / 0.005
+gecti 3,00 V2 5a. cizgi ort <= Gercek 2 ve <= V1 + 0,05  0.398 / 0.623 / 0.410  (Ekstrapolasyon 0.685, Ortak Hizli 2.082)
+gecti 3,00 V2 5b. cizgi her sahnede <= max(1,00 ; 1,1 x Gercek 2 ; V1 + 0,05)  hepsi
+gecti 3,00 V2 6. leke, en kotu kare, her sahnede <= max(V1 + 0,3 ; 1,25 x Ekstrapolasyon)  hepsi
+gecti 3,00 V2 7. tek piksel sicramasi her sahnede <= 1,15 x max(V1 ; Ekstrapolasyon)  hepsi
+gecti 3,00 V2 8a. renk uzakligi ort <= 1,02 x V1  0.506 / 0.509  (Ekstrapolasyon 0.401, Ortak Hizli 0.619)
+gecti 3,00 V2 8b. L, a, b kaymasi her sahnede V1 + 0,1 icinde  hepsi
+KALDI 3,00 V2 9. ince ayrinti her sahnede >= 0,95 x V1  ['kosan ince 0.28/0.32']
+gecti 3,00 V2 10. titreme ort <= 1,02 x V1  0.573 / 0.575  (Ekstrapolasyon 0.518, Ortak Hizli 0.676)
+gecti 3,00 V3 5a. cizgi ort <= Gercek 2 ve <= V1 + 0,05  0.398 / 0.623 / 0.410  (Ekstrapolasyon 0.685, Ortak Hizli 2.082)
+gecti 3,00 V3 5b. cizgi her sahnede <= max(1,00 ; 1,1 x Gercek 2 ; V1 + 0,05)  hepsi
+gecti 3,00 V3 6. leke, en kotu kare, her sahnede <= max(V1 + 0,3 ; 1,25 x Ekstrapolasyon)  hepsi
+gecti 3,00 V3 7. tek piksel sicramasi her sahnede <= 1,15 x max(V1 ; Ekstrapolasyon)  hepsi
+gecti 3,00 V3 8a. renk uzakligi ort <= 1,02 x V1  0.506 / 0.509  (Ekstrapolasyon 0.401, Ortak Hizli 0.619)
+gecti 3,00 V3 8b. L, a, b kaymasi her sahnede V1 + 0,1 icinde  hepsi
+KALDI 3,00 V3 9. ince ayrinti her sahnede >= 0,95 x V1  ['kosan ince 0.28/0.32']
+gecti 3,00 V3 10. titreme ort <= 1,02 x V1  0.573 / 0.575  (Ekstrapolasyon 0.518, Ortak Hizli 0.676)
+KALAN SINIR: ['2,00 V2 9. ince ayrinti her sahnede >= 0,95 x V1', '2,00 V3 9. ince ayrinti her sahnede >= 0,95 x V1', '3,00 V2 9. ince ayrinti her sahnede >= 0,95 x V1', '3,00 V3 9. ince ayrinti her sahnede >= 0,95 x V1']

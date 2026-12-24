@@ -1,0 +1,19 @@
+Cozunurluk degisimi (boyut.cpp): 426x240, 640x360, 704x400, 853x480, 1280x720, 1472x480; ayni aygitta sahne yok edilip yeniden kurulur, yontem, guc ve stil rastgele
+acilis 10: bellek 435 MB, yinelenen 3 / hepsi ayni, ilk kez 7
+acilis 20: bellek 436 MB, yinelenen 9 / hepsi ayni, ilk kez 11
+acilis 30: bellek 436 MB, yinelenen 15 / hepsi ayni, ilk kez 15
+acilis 40: bellek 437 MB, yinelenen 23 / hepsi ayni, ilk kez 17
+acilis 50: bellek 437 MB, yinelenen 32 / hepsi ayni, ilk kez 18
+acilis 60: bellek 437 MB, yinelenen 42 / hepsi ayni, ilk kez 18
+acilis 70: bellek 458 MB, yinelenen 52 / hepsi ayni, ilk kez 18
+acilis 80: bellek 458 MB, yinelenen 62 / hepsi ayni, ilk kez 18
+acilis 90: bellek 458 MB, yinelenen 72 / hepsi ayni, ilk kez 18
+TAMAM 90 acilis, 72 cift yinelendi ve ayni cikti, 18 ilk
+
+Ayni kosu, 20 acilis, Khronos dogrulama katmani 1.3.275 + esitleme denetimi: uyari 0
+acilis 10: bellek 475 MB, yinelenen 3 / hepsi ayni, ilk kez 7
+acilis 20: bellek 477 MB, yinelenen 9 / hepsi ayni, ilk kez 11
+TAMAM 20 acilis, 9 cift yinelendi ve ayni cikti, 11 ilk
+
+Karma kosu, 128x72, 2 x 1200 kare (derinlikli, derinliksiz), ayni dogrulama katmani: uyari 0
+Katmanin calistigi bilerek yapilan iki hatayla sinandi (gecersiz tampon boyu, eksik bariyer): ikisini de bildirdi

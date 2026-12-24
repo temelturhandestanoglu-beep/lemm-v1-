@@ -1,0 +1,92 @@
+PASS plain 2.00, Sade V1: identical network input on 72 frames, display differs on 47
+PASS plain 2.00, Sade V2: identical network input on 72 frames, display differs on 47
+PASS plain 2.00, Sade V3: identical network input on 72 frames, display differs on 47
+plain 2.00: V3 differs from V2 in 0 of 1990656 values
+PASS plain 3.00, Sade V1: identical network input on 72 frames, display differs on 47
+PASS plain 3.00, Sade V2: identical network input on 72 frames, display differs on 47
+PASS plain 3.00, Sade V3: identical network input on 72 frames, display differs on 47
+plain 3.00: V3 differs from V2 in 0 of 1990656 values
+PASS guided 2.00, Sade V1: identical network input on 72 frames, display differs on 47
+PASS guided 2.00, Sade V2: identical network input on 72 frames, display differs on 47
+PASS guided 2.00, Sade V3: identical network input on 72 frames, display differs on 47
+guided 2.00: V3 differs from V2 in 0 of 1990656 values
+PASS guided 3.00, Sade V1: identical network input on 72 frames, display differs on 47
+PASS guided 3.00, Sade V2: identical network input on 72 frames, display differs on 47
+PASS guided 3.00, Sade V3: identical network input on 72 frames, display differs on 47
+guided 3.00: V3 differs from V2 in 0 of 1990656 values
+PASS dropouts 2.00, Sade V1: identical network input on 72 frames, display differs on 6
+PASS dropouts 2.00, Sade V2: identical network input on 72 frames, display differs on 6
+PASS dropouts 2.00, Sade V3: identical network input on 72 frames, display differs on 6
+dropouts 2.00: V3 differs from V2 in 0 of 1990656 values
+PASS dropouts 3.00, Sade V1: identical network input on 72 frames, display differs on 6
+PASS dropouts 3.00, Sade V2: identical network input on 72 frames, display differs on 6
+PASS dropouts 3.00, Sade V3: identical network input on 72 frames, display differs on 6
+dropouts 3.00: V3 differs from V2 in 0 of 1990656 values
+PASS natural 2.00, Sade V1: identical network input on 72 frames, display differs on 33
+PASS natural 2.00, Sade V2: identical network input on 72 frames, display differs on 33
+PASS natural 2.00, Sade V3: identical network input on 72 frames, display differs on 33
+natural 2.00: V3 differs from V2 in 0 of 1990656 values
+PASS natural 3.00, Sade V1: identical network input on 72 frames, display differs on 33
+PASS natural 3.00, Sade V2: identical network input on 72 frames, display differs on 33
+PASS natural 3.00, Sade V3: identical network input on 72 frames, display differs on 33
+natural 3.00: V3 differs from V2 in 0 of 1990656 values
+PASS plain: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS guided: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS dropouts: 10 method segments, 72 frames equal a stage started at the switch, 14 fresh network runs
+PASS natural: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS plain: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS guided: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS dropouts: 10 method segments, 72 frames equal a stage started at the switch, 14 fresh network runs
+PASS natural: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS plain: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS guided: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS dropouts: 10 method segments, 72 frames equal a stage started at the switch, 15 fresh network runs
+PASS natural: 10 method segments, 72 frames equal a stage started at the switch, 18 fresh network runs
+PASS a new choice on each of 216 frames
+PASS missing shaders of Sade V1 fall back to the shared pair, bit for bit, the other two still run
+PASS missing shaders of Sade V2 fall back to the shared pair, bit for bit, the other two still run
+PASS missing shaders of Sade V3 fall back to the shared pair, bit for bit, the other two still run
+PASS Sade test: network input, method switches, fallback on the real RenoDX stage, synthetic network
+
+real	12m1.933s
+user	6m47.602s
+sys	0m1.248s
+cikis=0
+sudden light 2.00: hardest step before it / from it on, shared 1.00 / 9.22, V1 1.00 / 4.00, V2 1.00 / 4.00, V3 1.00 / 4.00 codes
+sudden light 3.00: hardest step before it / from it on, shared 1.00 / 13.00, V1 1.00 / 4.78, V2 1.00 / 4.78, V3 1.00 / 4.78 codes
+PASS no plate on a smooth wall after a sudden light
+figure before a sliding wall 2.00: largest mark left on the wall, shared 1, V1 1, V2 1, V3 1 codes
+figure before a sliding wall 3.00: largest mark left on the wall, shared 5, V1 2, V2 2, V3 2 codes
+PASS no outline of a figure on the wall it uncovers
+a wall followed over 12 frames 2.00: change of the effect from frame to frame, shared 0.011, V1 0.000, V2 0.000, V3 0.000 codes
+a wall followed over 12 frames 3.00: change of the effect from frame to frame, shared 0.004, V1 0.000, V2 0.000, V3 0.000 codes
+PASS no flicker on a wall that is followed rightly
+figure running along a wall 2.00: left on the wall it uncovers, shared 1.12, V1 0.12, V2 0.11, V3 0.11 codes
+figure running along a wall 3.00: left on the wall it uncovers, shared 3.16, V1 0.05, V2 0.04, V3 0.04 codes
+PASS no soft trail behind a running figure
+a network unsettled for 3 frames, with depth: what 3.00 adds there against the wall around, shared 2.68, V1 0.97, V2 0.94, V3 0.94 codes off
+a network unsettled for 3 frames, without depth: what 3.00 adds there against the wall around, shared 2.68, V1 0.31, V2 0.31, V3 0.31 codes off
+PASS 3.00 has its strength where the network is not settled
+a network unsettled for 3 frames, with depth 2.00: tone off, shared 15.97, V1 1.54, V2 1.53, V3 1.53; step at the old outlines, shared 2.93, V1 0.48, V2 0.47, V3 0.47 codes
+unsettled 2.00: V2 is 0.013 codes from V1 on average, more than 2 on 0.056 % of the pixels, more than 4 on 0.029 %
+unsettled 2.00: V3 differs from V2 in 0 of 8294400 values
+unsettled 2.00, 640x360: mean step at the edge of a block 0.0434, through its middle 0.0426, largest at an edge 1.21 codes (3935 edges)
+a network unsettled for 3 frames, with depth 3.00: tone off, shared 18.58, V1 1.10, V2 1.11, V3 1.11; step at the old outlines, shared 3.29, V1 0.34, V2 0.34, V3 0.34 codes
+unsettled 3.00: V2 is 0.009 codes from V1 on average, more than 2 on 0.002 % of the pixels, more than 4 on 0.001 %
+unsettled 3.00: V3 differs from V2 in 1 of 8294400 values
+unsettled 3.00, 640x360: mean step at the edge of a block 0.0266, through its middle 0.0268, largest at an edge 0.93 codes (3935 edges)
+a network unsettled for 3 frames, without depth 2.00: tone off, shared 15.97, V1 1.54, V2 1.53, V3 1.53; step at the old outlines, shared 2.93, V1 0.48, V2 0.47, V3 0.47 codes
+unsettled without depth 2.00: V2 is 0.013 codes from V1 on average, more than 2 on 0.056 % of the pixels, more than 4 on 0.029 %
+unsettled without depth 2.00: V3 differs from V2 in 0 of 8294400 values
+unsettled without depth 2.00, 640x360: mean step at the edge of a block 0.0434, through its middle 0.0426, largest at an edge 1.21 codes (3935 edges)
+a network unsettled for 3 frames, without depth 3.00: tone off, shared 18.58, V1 1.56, V2 1.56, V3 1.56; step at the old outlines, shared 3.29, V1 0.45, V2 0.44, V3 0.44 codes
+unsettled without depth 3.00: V2 is 0.013 codes from V1 on average, more than 2 on 0.056 % of the pixels, more than 4 on 0.029 %
+unsettled without depth 3.00: V3 differs from V2 in 0 of 8294400 values
+unsettled without depth 3.00, 640x360: mean step at the edge of a block 0.0414, through its middle 0.0393, largest at an edge 1.21 codes (3935 edges)
+PASS the settled wall's tone behind a running figure, no old outlines, no step from block to block
+PASS Sade test: sudden light, uncovered wall, steady wall, running figure, unsettled network, old outlines on the real RenoDX stage, synthetic network
+
+real	10m11.121s
+user	6m10.556s
+sys	0m1.097s
+cikis=0

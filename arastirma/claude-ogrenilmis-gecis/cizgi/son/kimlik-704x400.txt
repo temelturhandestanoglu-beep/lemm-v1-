@@ -1,0 +1,7 @@
+V1 704: 14 dizinin hepsi bit bit ayni (e1 motoru = yeni motor)
+V2 704: 14 dizinin hepsi bit bit ayni (e2 motoru = yeni motor)
+V3 704: 14 dizinin hepsi bit bit ayni (e3 motoru = yeni motor)
+Ortak 704: 14 dizinin hepsi bit bit ayni (p motoru = yeni motor)
+Ekstra 704: 14 dizinin hepsi bit bit ayni (p motoru = yeni motor)
+V2 = V3 (yeni motor, 704): 0 dizi farkli
+12:34:10

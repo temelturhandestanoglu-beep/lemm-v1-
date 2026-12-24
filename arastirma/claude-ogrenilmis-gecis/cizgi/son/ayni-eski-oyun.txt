@@ -1,0 +1,8 @@
+kr V1 2,00: yeni paket = 23 Aralik aksami paketi, bit bit
+kr V1 2,00: gercek ag kosusu = kayittan oynatma
+kr 2,00: V3 = V2 bit bit
+kr V1 3,00: yeni paket = 23 Aralik aksami paketi, bit bit
+kr V1 3,00: gercek ag kosusu = kayittan oynatma
+kr 3,00: V3 = V2 bit bit
+ag girdisi: eski=8fcd07e047b45cce V1=8fcd07e047b45cce V2=8fcd07e047b45cce V3=8fcd07e047b45cce O=8fcd07e047b45cce 
+11:37:51

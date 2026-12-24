@@ -1,0 +1,8 @@
+V1 1472: 14 dizinin hepsi bit bit ayni (e1 motoru = yeni motor)
+V2 1472: 14 dizinin hepsi bit bit ayni (e2 motoru = yeni motor)
+V3 1472: 14 dizinin hepsi bit bit ayni (e3 motoru = yeni motor)
+Ortak 1472: 14 dizinin hepsi bit bit ayni (p motoru = yeni motor)
+Ekstra 1472: 14 dizinin hepsi bit bit ayni (p motoru = yeni motor)
+V2 = V3 (yeni motor, 1472): 2 dizi farkli
+12:40:47
+Ayri cikan iki dizi (fark1472.cpp): runner 2,00 ve unsettled-derinliksiz 3,00; ikisinde de V2 ile V3 arasinda 25.436.160 degerden 1'i 1 basamak farkli

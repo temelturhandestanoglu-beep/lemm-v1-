@@ -1,0 +1,7 @@
+100:436 MB 200:487 MB 300:535 MB 400:537 MB 500:533 MB 600:533 MB BITTI 
+100:416 MB 200:465 MB 300:551 MB 400:552 MB 500:548 MB 600:549 MB BITTI 
+kare 600 | yontem degisimi 20 | gecis turu 13 / 20 | yontem basina kare [121 137 141 122  79]
+V2 ile V3 yer degistirince: farkli deger 1 / 414720000 , en cok 1 | aga giren resim ayni 600 / 600
+100:397 MB 200:482 MB 300:485 MB 400:485 MB 500:483 MB 600:554 MB BITTI 
+V1 ile V2 yer degistirince (278 kare): ort 0.040, >2 ort %0.123 en kotu kare %0.61, >4 ort %0.022 en kotu %0.15 | oteki yontemlerde farkli deger 0 | aga giren resim ayni 600 / 600
+12:39:59

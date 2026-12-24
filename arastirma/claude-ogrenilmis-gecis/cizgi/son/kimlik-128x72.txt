@@ -1,0 +1,5 @@
+Ekstra 128: 65 dizinin hepsi bit bit ayni (p motoru = yeni motor)
+Ortak 128: 65 dizinin hepsi bit bit ayni (p motoru = yeni motor)
+V1 128: 65 dizinin hepsi bit bit ayni (e1 motoru = yeni motor)
+V2 128: 65 dizinin hepsi bit bit ayni (e2 motoru = yeni motor)
+V3 128: 65 dizinin hepsi bit bit ayni (e3 motoru = yeni motor)

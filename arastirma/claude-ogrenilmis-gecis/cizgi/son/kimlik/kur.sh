@@ -1,6 +1,6 @@
 #!/bin/bash
-# kur.sh W H : bes motorla kimlik programlari (/dev/shm/kim/AD-W); eski: 470134b9 p, ea986d71 e1, f62a7741 e2, b744cd7f e3; yeni agac y
-. /home/claude/hiz/ortam.sh; K=/dev/shm/kim; mkdir -p $K; W=$1; H=$2; A=/home/claude/sade/kaynak; cd $A
+# kur.sh W H : bes motorla kimlik programlari (/home/claude/son9/prog/kim/AD-W); eski: 470134b9 p, ea986d71 e1, f62a7741 e2, b744cd7f e3; yeni agac y
+. /home/claude/hiz/ortam.sh; K=/home/claude/son9/prog/kim; mkdir -p $K; W=$1; H=$2; A=/home/claude/sade/kaynak; cd $A
 for v in p:470134b9 e1:ea986d71 e2:f62a7741 e3:b744cd7f; do a=${v%%:*}; [ -d $K/k-$a ] || { mkdir -p $K/k-$a; git archive ${v#*:} third_party/mochizuki/windows/src | tar -x -C $K/k-$a; }; done
 mkdir -p $K/f$W; sed -e "s/^constexpr unsigned W = 128, H = 72,/constexpr unsigned W = $W, H = $H,/" -e "s/W==128 \&\& H==72/W==$W \&\& H==$H/" -e 's/^int main(/int fast217Main(/' tests/fast217.cpp > $K/f$W/fast217_fixture.inc
 for a in ${3:-p e1 e2 e3 y}; do c=$K/k-$a/third_party/mochizuki/windows/src/core; [ $a = y ] && c=$A/third_party/mochizuki/windows/src/core; ek=; [ $a = p ] && ek="-DYAYIN"

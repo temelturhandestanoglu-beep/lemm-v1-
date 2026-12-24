@@ -1,0 +1,8 @@
+jr V1 2,00: yeni paket = 23 Aralik aksami paketi, bit bit
+jr V1 2,00: gercek ag kosusu = kayittan oynatma
+jr 2,00: V3, V2'den FARKLI (sayisi puanlamada)
+jr V1 3,00: yeni paket = 23 Aralik aksami paketi, bit bit
+jr V1 3,00: gercek ag kosusu = kayittan oynatma
+jr 3,00: V3 = V2 bit bit
+ag girdisi: eski=8de4b52d098a5e0d V1=8de4b52d098a5e0d V2=8de4b52d098a5e0d V3=8de4b52d098a5e0d O=8de4b52d098a5e0d 
+12:17:10
