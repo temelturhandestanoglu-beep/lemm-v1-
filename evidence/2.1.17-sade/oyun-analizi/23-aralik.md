@@ -18,7 +18,7 @@ Aynı oyunlar, bir akşam arayla. Yalnız Sade’nin açık, menünün kapalı o
 
 Süre, NR yolunun ekran kartı zamanıdır. Ağın kendi süresi değişmedi (Cronos’ta 4,13 ms, iki akşam da). Duran görüntüde fark yok: Call of Duty 2’nin ana menüsünde 11,86 ms.
 
-**Sebep:** Sade’nin, yeni açılan yerin arkasındaki oturmuş duvarı arayan bölümü. Hareket vektörü vermeyen oyunlarda hareket tahmin ediliyor. Tahmin biraz şaşınca ekranın çoğu yeni açılmış sayılıyor ve bu bölüm neredeyse her yerde çalışıyor. Benzetimde ekranın %62–92’si, hareket tam bilinince %21. [24 Aralık paketinde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/73ec940f) bu bölüm piksel başına değil, 16 × 16’lık blok başına bir kez çalışıyor. Oyunda henüz ölçülmedi.
+**Sebep:** Sade’nin, yeni açılan yerin arkasındaki oturmuş duvarı arayan bölümü. Hareket vektörü vermeyen oyunlarda hareket tahmin ediliyor. Tahmin biraz şaşınca ekranın çoğu yeni açılmış sayılıyor ve bu bölüm neredeyse her yerde çalışıyor. Benzetimde ekranın %62–92’si, hareket tam bilinince %21. [24 Aralık paketinde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/b744cd7f) bu bölüm piksel başına değil, 16 × 16’lık blok başına bir kez çalışıyor. Oyunda henüz ölçülmedi.
 
 ## Oturumlar
 
