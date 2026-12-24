@@ -3,7 +3,10 @@
 1. The GPU probe on the startup thread undoes the device references amdxc64 leaks. D3D12 gives one device per adapter: a device
    the game, or the D3D11 bridge, made meanwhile on another thread lost its reference and was freed in use (OpenNR 0.8.1).
 2. Static destructors run at the process's exit, when the driver can no longer release a resource: nothing they reach may own one.
-3. Every setting is read back under the name, and into the field, it is saved from."""
+3. Every setting is read back under the name, and into the field, it is saved from.
+4. A flag that a thread raises around a nested call of its own does not count for the game's other threads, and does not stay up
+   when two of them overlap; State needs no storage of the thread's own once it is made (OpenNR 0.8.1).
+5. Two tables that two threads can reach at once, the FFX contexts and the D3D11 device's hooks, are locked."""
 import argparse
 from pathlib import Path
 import re
@@ -140,7 +143,49 @@ lost = [f'{s}.{k}' for s, k in sorted(saved) if (s, k) not in every]
 expect('settings: read into the field they are saved from', not wrong, '; '.join(wrong))
 expect('settings: every saved name is read', not lost, ', '.join(lost))
 
+# 4 ----------------------------------------------------------------------------------------------------------------------
+state = text('State.h')
+flags = ('skipDxgiLoadChecks', 'skipParentWrapping', 'vulkanSkipHooks', 'vulkanCreatingSC')
+scopes = ('ScopedSkipDxgiLoadChecks', 'ScopedSkipParentWrapping', 'ScopedSkipVulkanHooks', 'ScopedVulkanCreatingSC')
+instance = cut(state, '    static State& Instance()\n', '\n    }\n')
+once = cut(state, '    inline static constinit std::atomic<State*> _instance', '\n    }\n') if 'InitializeInstance' in state else ''
+program = '#include <atomic>\n#include <cstdio>\n#include <semaphore>\n#include <thread>\n#define __declspec(x) __attribute__((x))\nclass State\n{\n  public:\n'
+program += instance + '\n'.join(re.search(rf'^ *(?:inline static thread_local )?bool {f} = false;$', state, re.M)[0] for f in flags)
+program += '\n  private:\n' + once + '\n    State() = default;\n};\n' + '\n'.join(cut(state, f'class {s}\n', '\n};\n') for s in scopes)
+program += "\nstatic int other, stuck;\n"
+for flag, scope in zip(flags, scopes):
+    program += f'static void {scope}Test() {{ std::binary_semaphore a {{ 0 }}, b {{ 0 }}, c {{ 0 }};\n' \
+               f'  std::thread one([&] {{ {{ {scope} s; a.release(); b.acquire(); }} c.release(); }});\n' \
+               f'  std::thread two([&] {{ a.acquire(); other += State::Instance().{flag}; {{ {scope} s; b.release(); c.acquire(); }}\n' \
+               f'    stuck += State::Instance().{flag}; }});\n  one.join(); two.join(); State::Instance().{flag} = false; }}\n'
+program += 'int main() { ' + ' '.join(f'{s}Test();' for s in scopes) + ' std::printf("%d %d\\n", other, stuck); }\n'
+with tempfile.TemporaryDirectory() as folder:
+    exe = Path(folder) / 'flags'
+    built = subprocess.run(['g++', '-std=c++20', '-O1', '-pthread', '-w', '-x', 'c++', '-', '-o', exe], input=program, text=True,
+                           capture_output=True)
+    assert built.returncode == 0, built.stderr[:3000]
+    other, stuck = map(int, subprocess.check_output([exe], text=True, timeout=60).split())
+    expect('flags: up only for the thread that raised them', other == 0, f'{other} of {len(flags)} seen by another thread')
+    expect('flags: down again after two threads overlapped', stuck == 0, f'{stuck} of {len(flags)} stayed up')
+    # The object code of Instance() itself: no call that guards a static
+    code = 'class State { public: ' + instance + ' int x; private: ' + once + ' State() : x(rand()) {} };\nint use() { return State::Instance().x; }\n'
+    built = subprocess.run(['g++', '-std=c++20', '-O2', '-S', '-w', '-D__declspec(x)=__attribute__((x))', '-include', 'atomic', '-include',
+                            'cstdlib', '-x', 'c++', '-', '-o', '-'], input=code, text=True, capture_output=True)
+    assert built.returncode == 0, built.stderr[:3000]
+    use = cut(built.stdout, '_Z3usev:', '.size')
+    expect('State: ready without the guard of a static', '__cxa_guard' not in use and '_ZGV' not in use)
+
+# 5 ----------------------------------------------------------------------------------------------------------------------
+ffx, d3d11 = text('proxies/FfxApi_Proxy.h'), text('hooks/D3D11_Hooks.cpp')
+places = [m.start() for m in re.finditer(r'contextToType(?:\[|\.contains|\.erase|\.find|\.extract)', ffx)]
+bare = [p for p in places if 'std::scoped_lock lock(contextToTypeMutex);' not in ffx[max(0, p - 420):p]]
+expect('threads: the FFX context table is locked', places and not bare, f'{len(bare)} of {len(places)} uses bare')
+hook = cut(d3d11, 'static void HookToDeviceLocal(ID3D11Device* InDevice)\n{', '\n}\n')
+expect('threads: one thread at a time hooks the D3D11 device',
+       'std::scoped_lock' in hook and hook.index('std::scoped_lock') < hook.index('o_CreateSamplerState != nullptr'))
+expect('threads: a nested D3D11 creation is known by its thread', 'static thread_local bool _skipDx11Create' in d3d11)
+
 if args.expect_red:
     print('RED:', failed)
-    sys.exit(0 if len(failed) >= 4 else 1)
+    sys.exit(0 if len(failed) >= 10 else 1)
 sys.exit(1 if failed else 0)

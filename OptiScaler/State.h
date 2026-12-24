@@ -8,6 +8,7 @@
 #include <inputs/FG/Streamline_Inputs.h>
 #include <inputs/FG/Streamline_Inputs_Sl1_Dx12.h>
 
+#include <atomic>
 #include <chrono>
 #include <set>
 #include <deque>
@@ -169,10 +170,15 @@ typedef struct CapturedHudlessInfo
 class State
 {
   public:
+    // DllMain makes State before the hooks go in. From then on this must not touch the compiler's guard of a static in a
+    // function, which lives in the thread's own storage: some threads of the Windows loader have none, and a dll freed on
+    // one crashed the game at its start. (OpenNR 0.8.1)
     static State& Instance()
     {
-        static State instance;
-        return instance;
+        auto* instance = _instance.load(std::memory_order_acquire);
+        if (instance == nullptr)
+            return InitializeInstance();
+        return *instance;
     }
 
     std::string gameExe;
@@ -349,8 +355,10 @@ class State
 
     // Spoofing
     // For DXVK, it calls DXGI which cause softlock
-    bool skipDxgiLoadChecks = false;
-    bool skipParentWrapping = false;
+    // Both per thread (OpenNR 0.8.1): while GPU detection had the first on, the game got adapters without our hooks and
+    // read the real GPU; another thread making a swapchain left the game with unwrapped factories.
+    inline static thread_local bool skipDxgiLoadChecks = false;
+    inline static thread_local bool skipParentWrapping = false;
 
     // quirks
     std::vector<std::string> detectedQuirks {};
@@ -391,11 +399,13 @@ class State
     WorkingMode workingMode = WorkingMode::Other;
 
     // Vulkan stuff
-    bool vulkanCreatingSC = false;
+    // Per thread: a flag of the whole process made other threads' D3D12 swapchains look like Vulkan ones (OpenNR 0.8.1)
+    inline static thread_local bool vulkanCreatingSC = false;
     // Per thread, it's only meant for the call chain of the thread creating the device
     // and overlapping ScopedCreatingD3DDevice from different threads could leave it stuck
     inline static thread_local bool creatingD3DDevice = false;
-    bool vulkanSkipHooks = false;
+    // Per thread as well: the devices the game makes on another thread meanwhile are still its own
+    inline static thread_local bool vulkanSkipHooks = false;
     // The AMD NR seam splits the game's command buffers at a native Vulkan upscaler's evaluate (dlssnr/amd/VulkanSeam),
     // so Vulkan_wDx12's state tracker follows them as it does for a w/Dx12 upscaler.
     bool vulkanSeamTracking = false;
@@ -577,6 +587,18 @@ class State
 
     inline static bool _serveOriginal = false;
     inline static UINT _serveOwner = 0;
+
+    // Set once the object is complete. It stays a static of the function, so it is still destroyed with the dll.
+    inline static constinit std::atomic<State*> _instance { nullptr };
+    static_assert(std::atomic<State*>::is_always_lock_free);
+
+    // Not inlined, so the guard never comes back into Instance(), whole program optimization included
+    static __declspec(noinline) State& InitializeInstance()
+    {
+        static State instance;
+        _instance.store(&instance, std::memory_order_release);
+        return instance;
+    }
 
     State() = default;
 };

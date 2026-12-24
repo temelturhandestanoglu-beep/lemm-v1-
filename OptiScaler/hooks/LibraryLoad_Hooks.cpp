@@ -79,8 +79,9 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibF
     to_lower_in_place(normalizedPath);
 
     // Before the path checks below, which touch the file system: some callers load this dll every frame.
-    if ((State::Instance().workingMode != WorkingMode::Dxgi || !State::Instance().skipDxgiLoadChecks) &&
-        CheckDllNameW(&libName, &dllNamesW))
+    // The name first: skipDxgiLoadChecks is per thread, and some threads of the Windows loader have no such storage.
+    if (CheckDllNameW(&libName, &dllNamesW) &&
+        (State::Instance().workingMode != WorkingMode::Dxgi || !State::Instance().skipDxgiLoadChecks))
     {
         if (!State::Instance().ServeOriginal())
         {
@@ -456,7 +457,7 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibF
         return module;
     }
 
-    if (!State::Instance().skipDxgiLoadChecks && CheckDllNameW(&libName, &dxgiNamesW))
+    if (CheckDllNameW(&libName, &dxgiNamesW) && !State::Instance().skipDxgiLoadChecks)
     {
         auto module = NtdllProxy::LoadLibraryExW_Ldr(libName.c_str(), NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
 

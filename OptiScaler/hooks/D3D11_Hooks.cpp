@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <mutex>
 #include "D3D11_Hooks.h"
 
 #include <Util.h>
