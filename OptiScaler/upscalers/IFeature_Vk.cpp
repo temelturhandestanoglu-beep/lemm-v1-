@@ -1,4 +1,5 @@
 #include <pch.h>
+#include <Util.h>
 
 #include <algorithm>
 #include <functional>
@@ -235,7 +236,7 @@ bool IFeature_Vk::Init(VkInstance InInstance, VkPhysicalDevice InPD, VkDevice In
     GIPA = InGIPA;
     GDPA = InGDPA;
 
-    auto result = InitInternal(InCmdBuffer, InParameters);
+    auto result = Util::RunWithStackHeadroom([&] { return InitInternal(InCmdBuffer, InParameters); });
 
     if (result)
     {

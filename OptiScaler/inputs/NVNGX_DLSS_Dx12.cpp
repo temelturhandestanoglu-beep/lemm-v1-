@@ -1004,7 +1004,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
         {
             LOG_INFO("Passthrough to native NGX CreateFeature for feature {}", (int) InFeatureID);
 
-            NVSDK_NGX_Result res = NVNGXProxy::D3D12_CreateFeature()(InCmdList, InFeatureID, InParameters, OutHandle);
+            NVSDK_NGX_Result res = Util::RunWithStackHeadroom(
+                [&] { return NVNGXProxy::D3D12_CreateFeature()(InCmdList, InFeatureID, InParameters, OutHandle); });
 
             if (*OutHandle)
             {

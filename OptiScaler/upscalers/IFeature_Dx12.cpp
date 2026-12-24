@@ -1,4 +1,5 @@
 #include <pch.h>
+#include <Util.h>
 
 #include <functional>
 #include <vector>
@@ -133,7 +134,7 @@ bool IFeature_Dx12::Init(ID3D12Device* InDevice, ID3D12GraphicsCommandList* InCo
 {
     Device = InDevice;
 
-    auto result = InitInternal(InCommandList, InParameters);
+    auto result = Util::RunWithStackHeadroom([&] { return InitInternal(InCommandList, InParameters); });
 
     if (result)
     {

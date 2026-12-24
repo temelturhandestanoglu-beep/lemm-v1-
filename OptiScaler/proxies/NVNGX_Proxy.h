@@ -764,17 +764,26 @@ class NVNGXProxy
         {
             LOG_DEBUG("_module.D3D11_Init_ProjectID!");
 
-            nvResult = _module.D3D11_Init_ProjectID(
-                State::Instance().NVNGX_ProjectId.c_str(), State::Instance().NVNGX_Engine,
-                State::Instance().NVNGX_EngineVersion.c_str(), State::Instance().NVNGX_ApplicationDataPath.c_str(),
-                InDevice, State::Instance().NVNGX_Version, &fcInfo);
+            nvResult = Util::RunWithStackHeadroom(
+                [&]
+                {
+                    return _module.D3D11_Init_ProjectID(
+                        State::Instance().NVNGX_ProjectId.c_str(), State::Instance().NVNGX_Engine,
+                        State::Instance().NVNGX_EngineVersion.c_str(),
+                        State::Instance().NVNGX_ApplicationDataPath.c_str(), InDevice,
+                        State::Instance().NVNGX_Version, &fcInfo);
+                });
         }
         else if (_module.D3D11_Init_Ext != nullptr)
         {
             LOG_DEBUG("_module.D3D11_Init_Ext!");
-            nvResult = _module.D3D11_Init_Ext(State::Instance().NVNGX_ApplicationId,
-                                              State::Instance().NVNGX_ApplicationDataPath.c_str(), InDevice,
-                                              State::Instance().NVNGX_Version, &fcInfo);
+            nvResult = Util::RunWithStackHeadroom(
+                [&]
+                {
+                    return _module.D3D11_Init_Ext(
+                        State::Instance().NVNGX_ApplicationId, State::Instance().NVNGX_ApplicationDataPath.c_str(),
+                        InDevice, State::Instance().NVNGX_Version, &fcInfo);
+                });
         }
 
         LOG_DEBUG("result: {0:X}", (UINT) nvResult);
@@ -874,17 +883,26 @@ class NVNGXProxy
         {
             LOG_INFO("_module.D3D12_Init_ProjectID!");
 
-            nvResult = _module.D3D12_Init_ProjectID(
-                State::Instance().NVNGX_ProjectId.c_str(), State::Instance().NVNGX_Engine,
-                State::Instance().NVNGX_EngineVersion.c_str(), State::Instance().NVNGX_ApplicationDataPath.c_str(),
-                InDevice, State::Instance().NVNGX_Version, &fcInfo);
+            nvResult = Util::RunWithStackHeadroom(
+                [&]
+                {
+                    return _module.D3D12_Init_ProjectID(
+                        State::Instance().NVNGX_ProjectId.c_str(), State::Instance().NVNGX_Engine,
+                        State::Instance().NVNGX_EngineVersion.c_str(),
+                        State::Instance().NVNGX_ApplicationDataPath.c_str(), InDevice,
+                        State::Instance().NVNGX_Version, &fcInfo);
+                });
         }
         else if (_module.D3D12_Init_Ext != nullptr)
         {
             LOG_INFO("_module.D3D12_Init_Ext!");
-            nvResult = _module.D3D12_Init_Ext(State::Instance().NVNGX_ApplicationId,
-                                              State::Instance().NVNGX_ApplicationDataPath.c_str(), InDevice,
-                                              State::Instance().NVNGX_Version, &fcInfo);
+            nvResult = Util::RunWithStackHeadroom(
+                [&]
+                {
+                    return _module.D3D12_Init_Ext(
+                        State::Instance().NVNGX_ApplicationId, State::Instance().NVNGX_ApplicationDataPath.c_str(),
+                        InDevice, State::Instance().NVNGX_Version, &fcInfo);
+                });
         }
 
         LOG_INFO("result: {0:X}", (UINT) nvResult);
@@ -984,17 +1002,26 @@ class NVNGXProxy
         if (State::Instance().NVNGX_ProjectId != "" && _module.VULKAN_Init_ProjectID != nullptr)
         {
             LOG_DEBUG("_module.VULKAN_Init_ProjectID!");
-            nvResult = _module.VULKAN_Init_ProjectID(
-                State::Instance().NVNGX_ProjectId.c_str(), State::Instance().NVNGX_Engine,
-                State::Instance().NVNGX_EngineVersion.c_str(), State::Instance().NVNGX_ApplicationDataPath.c_str(),
-                InInstance, InPD, InDevice, State::Instance().NVNGX_Version, &fcInfo);
+            nvResult = Util::RunWithStackHeadroom(
+                [&]
+                {
+                    return _module.VULKAN_Init_ProjectID(
+                        State::Instance().NVNGX_ProjectId.c_str(), State::Instance().NVNGX_Engine,
+                        State::Instance().NVNGX_EngineVersion.c_str(),
+                        State::Instance().NVNGX_ApplicationDataPath.c_str(), InInstance, InPD, InDevice,
+                        State::Instance().NVNGX_Version, &fcInfo);
+                });
         }
         else if (_module.VULKAN_Init_Ext != nullptr)
         {
             LOG_DEBUG("_module.VULKAN_Init_Ext!");
-            nvResult = _module.VULKAN_Init_Ext(State::Instance().NVNGX_ApplicationId,
-                                               State::Instance().NVNGX_ApplicationDataPath.c_str(), InInstance, InPD,
-                                               InDevice, State::Instance().NVNGX_Version, &fcInfo);
+            nvResult = Util::RunWithStackHeadroom(
+                [&]
+                {
+                    return _module.VULKAN_Init_Ext(
+                        State::Instance().NVNGX_ApplicationId, State::Instance().NVNGX_ApplicationDataPath.c_str(),
+                        InInstance, InPD, InDevice, State::Instance().NVNGX_Version, &fcInfo);
+                });
         }
 
         LOG_DEBUG("result: {0:X}", (UINT) nvResult);
