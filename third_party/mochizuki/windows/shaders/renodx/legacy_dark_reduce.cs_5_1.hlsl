@@ -17,11 +17,11 @@ void main(uint3 group_id : SV_GroupID, uint3 group_thread : SV_GroupThreadID) {
       const uint2 pixel = base + uint2(x, y);
       if (all(pixel < Size)) {
         const float3 original = OutputOriginal.Load(int3(pixel, 0)).rgb;
-        const float untouched = Luminance(max(original, 0.0));
+        const float untouched = Luminance(max(Original.Load(int3(pixel, 0)).rgb, 0.0));
         const float weight = DarkWeight(untouched);
         if (weight > 0.0) {
           const float lift = Luminance(ResolvePixel(pixel, original)) - untouched;
-          sum += float2(clamp(lift, -DarkCap, DarkCap), 1.0) * weight;
+          sum += float2(clamp(lift, -DarkCap(), DarkCap()), 1.0) * weight;
         }
       }
     }

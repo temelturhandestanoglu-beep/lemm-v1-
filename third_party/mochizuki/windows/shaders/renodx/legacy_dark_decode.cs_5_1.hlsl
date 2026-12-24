@@ -10,7 +10,7 @@ void main(uint3 dispatch_id : SV_DispatchThreadID) {
   if (any(pixel >= Size)) return;
   const float4 source = OutputOriginal.Load(int3(pixel, 0));
   float3 result = ResolvePixel(pixel, source.rgb);
-  const float untouched = Luminance(max(source.rgb, 0.0));
+  const float untouched = Luminance(max(Original.Load(int3(pixel, 0)).rgb, 0.0));
   const float weight = DarkWeight(untouched);
   if (weight > 0.0) {
     // Bilinear between the block centres, as legacy_apply's: the sums first, their quotient after, so a block with few
@@ -22,7 +22,7 @@ void main(uint3 dispatch_id : SV_DispatchThreadID) {
     const float2 f = saturate(block_pos - float2(b0));
     const float2 m = lerp(lerp(BlockMean.Load((int2)b0).xy, BlockMean.Load((int2)int2(b1.x, b0.y)).xy, f.x),
                           lerp(BlockMean.Load((int2)int2(b0.x, b1.y)).xy, BlockMean.Load((int2)b1).xy, f.x), f.y);
-    const float lift = clamp(m.x / max(m.y, DarkShare), 0.0, DarkCap) * weight;
+    const float lift = clamp(m.x / max(m.y, DarkShare), 0.0, DarkCap()) * weight;
     const float shown = Luminance(result);
     const float kept = max(shown - lift, min(shown, max(untouched - DarkSlack, 0.0)));
     // Its colour stays the model's own: every channel by the same share. But in a deep blue or red the strong channel is many

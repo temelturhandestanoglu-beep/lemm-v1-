@@ -281,8 +281,9 @@ void check(const Played& off, const Played& dark, const Case& what)
     require(lifted > 1.5, "the stand-in no longer lifts the wall");
     require(step <= 1, "Auto draws an edge on a flat dark wall");
     require(jump <= 1, "Auto's amount moves with the lamp");
-    // (A quarter of it stays at 5 codes, on purpose: legacy_dark.hlsli's ramp. Two real passes leave it twice, and round twice.)
-    require(kept < (what.method == Real ? .55 : what.shape == Shaped ? .5 : .4) * lifted, "Auto leaves the lift on the darkest wall");
+    // (A quarter of it stays at 5 codes, on purpose: legacy_dark.hlsli's ramp. Two real passes no more than one: it is taken once,
+    // off what both of them made.)
+    require(kept < (what.shape == Shaped ? .5 : .4) * lifted, "Auto leaves the lift on the darkest wall");
     require(below <= 2, "Auto goes below the game's own black");
     // (Off enlarges and decodes in one pass, unlike every restore: there a value may round to the other side.)
     require(above > 1000 && most <= (what.shape == Small ? 1 : 0), "Auto changed a pixel above its gate");

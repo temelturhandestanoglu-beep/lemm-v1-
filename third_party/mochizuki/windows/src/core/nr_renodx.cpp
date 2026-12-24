@@ -2888,7 +2888,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         const float restore_mode = float(s.sdr_black_restore);   // the apply's: 1 every block, 2 smooth
         // Auto (3) goes by the pixel (legacy_dark.hlsli): the measure reads the untouched frame and the model's own answer,
         // so it runs first on every route, and the decode takes the lift back before it rounds. No apply.
-        const bool restore_dark = sdr_restore && s.sdr_black_restore == 3u && !m.dark_missing;
+        // Several passes: after the last one, against the game's own frame, which nothing has written yet.
+        const bool dark = sdr_restore && s.sdr_black_restore == 3u && !m.dark_missing;
+        const bool restore_dark = dark && k + 1 == passes;
         const bool fuse_cd = sdr_inplace && cd_on && sdr_restore && !restore_dark && NW == W && NH == H && look::dispatched(ls, false);
         Impl::ComposeDecode cd;
         if (fuse_cd) {
@@ -3021,14 +3023,19 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             c.paper_white_scale = s.paper_white_scale; c.transfer_strength = transfer; c.color_strength = color;
             c.hdr = 0; c.diffuse_white_nits = s.diffuse_white_nits;
             if (restore_dark) {   // (as on the in-place route above)
+                const VkImageView game = read_in_place ? borrow->in : m.original.view;
+                const auto SG = [&](Impl::P prog, const std::map<uint32_t, VkImageView>& v) {
+                    return read_in_place ? m.set_for(m.programs[prog], v, {}, borrow->pool) : m.S(prog, v);
+                };
+                c.padding[0] = float(passes);
                 LegacyConstants r = c;
                 r.proxy_size[0] = r.neural_size[0] = NW; r.proxy_size[1] = r.neural_size[1] = NH;
                 m.dispatch(cmd, Impl::kReduceDark,
-                           SR(Impl::kReduceDark, {{0, ref_view}, {1, m.proxy.view}, {2, m.neural.view}, {3, ref_view},
+                           SG(Impl::kReduceDark, {{0, game}, {1, m.proxy.view}, {2, m.neural.view}, {3, ref_view},
                                                   {5, m.block_mean.view}}),
                            &r, sizeof r, (W + 31) / 32, (H + 31) / 32);
                 m.dispatch(cmd, Impl::kDecodeDark,
-                           SR(Impl::kDecodeDark, {{0, ref_view}, {1, rp}, {2, rn}, {3, ref_view}, {4, write.view},
+                           SG(Impl::kDecodeDark, {{0, game}, {1, rp}, {2, rn}, {3, ref_view}, {4, write.view},
                                                   {5, m.block_mean.view}}),
                            &c, sizeof c, gx, gy);
             } else if (decode_up) {
@@ -3044,7 +3051,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             // RunBlackLevelRestore (in RenoDX on D3D12 and on D3D11 through its D3D12 bridge; its Vulkan path runs the
             // legacy pair alone, no restore; kept here on every route): the reduce on the pass's codec set at the
             // network's extent, the unshaped one when the look shaped the answer, then the apply.
-            if (sdr_restore && !restore_dark) {
+            if (sdr_restore && !dark) {
                 c.proxy_size[0] = c.neural_size[0] = NW; c.proxy_size[1] = c.neural_size[1] = NH;
                 const std::map<uint32_t, VkImageView> set{{0, ref_view}, {1, m.proxy.view}, {2, m.neural.view},
                                                           {3, ref_view}, {4, write.view}, {5, m.block_mean.view}};

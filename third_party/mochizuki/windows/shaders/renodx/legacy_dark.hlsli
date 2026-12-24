@@ -10,14 +10,21 @@
 // luminance and its colour stays the model's own, so a surface that crosses the gate does not change its tint on the way.
 // It is taken before the result is rounded to the frame's 8 bits (legacy_apply took it off the rounded value, one more
 // rounding and its own contour lines), and in the decode itself: one pass over the frame less than before.
+//
+// Several real passes: once, after the last of them, against the game's own frame (Original, t0; OutputOriginal, t3, is the
+// picture that pass started from; with one pass they are the same). Taken after every pass, the next one read a darker
+// picture and answered with other bright parts too: 8 codes at the brightest behind a silhouette, with three.
 #include "legacy_common.hlsli"
 
 // The gate of the block rule (0.061 of the encoded luminance, 15.6 / 255) stays: nothing above it changes. The whole lift
 // goes from black, nothing at the gate, and between them the gentlest ramp there is room for: a steeper one is seen as
 // contrast the picture did not have.
 static const float DarkGate = 0.061;
-// As legacy_apply's: the most that is ever taken back. Also the most one pixel can tell the block's measure.
-static const float DarkCap = 0.025;
+// As legacy_apply's: the most that is ever taken back, for each pass that lifted. Also the most one pixel can tell the
+// block's measure. Padding.x: the passes (0: one).
+float DarkCap() {
+  return 0.025 * max(Padding.x, 1.0);
+}
 // Fewer near-black pixels around than this share of a block measure too little: what they say fades out with them.
 static const float DarkShare = 1.0 / 16.0;
 // The most one channel gives, as a multiple of what the luminance gives.
