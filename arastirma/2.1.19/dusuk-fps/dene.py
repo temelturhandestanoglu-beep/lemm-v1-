@@ -28,10 +28,12 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE)]
 import build
 import sahne as s
+import sahne_sinav as exam
 
 W, H = 3840, 2160
 N, FIRST = s.FRAMES, 3            # frames, and the first one counted (the engines keep a history)
 ONLY = os.environ.get('YALNIZ', '').split()
+EXAM = ('true', 'ffx', 'f5', 'ffx_on', 'f5_on')      # (the exam set, ON-KAYIT.md: these five alone)
 
 
 def farther(text):
@@ -107,7 +109,8 @@ def main():
         for name in names:
             t0 = time.time()
             what, fast = name.split(':')
-            scene = s.scene(what, W, H, float(fast))
+            sat = what in exam.SCENES
+            scene = (exam if sat else s).scene(what, W, H, float(fast))
             whole = [scene.picture(t) for t in range(N)]
             pictures, truth, kinds = ([w[i] for w in whole] for i in range(3))
             half = [scene.picture(t+.5) for t in range(N-1)]
@@ -115,13 +118,16 @@ def main():
             print(f'## {name}: drawn in {time.time()-t0:.0f} s; the street moves', [round(float(np.linalg.norm(truth[t][H//4, W//2]))) for t in range(N)], 'pixels', flush=True)
             guides, cuts = dict(true=np.array(truth, 'f2')), {}
             guides['ffx'], cuts['ffx'] = motions(exe, run, 'ffx', pictures)
-            small, cuts['ffx2'] = motions(exe, run, 'ffx', [cv2.resize(p, (W//2, H//2), interpolation=cv2.INTER_AREA) for p in pictures])
-            guides['ffx2'] = np.array([2*cv2.resize(v.astype('f4'), (W, H), interpolation=cv2.INTER_LINEAR) for v in small], 'f2')
+            if not sat:
+                small, cuts['ffx2'] = motions(exe, run, 'ffx', [cv2.resize(p, (W//2, H//2), interpolation=cv2.INTER_AREA) for p in pictures])
+                guides['ffx2'] = np.array([2*cv2.resize(v.astype('f4'), (W, H), interpolation=cv2.INTER_LINEAR) for v in small], 'f2')
             guides['f5'], cuts['f5'] = motions(exe, run, 'f5', pictures)
-            for key in ('ffx', 'ffx2', 'f5'):
+            for key in ('ffx', 'f5') if sat else ('ffx', 'ffx2', 'f5'):
                 guides[key+' on'], _ = motions(exe, run, 'given', pictures, True, guides[key])
-                guides[key+' uzak'], _ = motions(far, run, 'given', pictures, True, guides[key])
-            guides['zero'] = np.zeros_like(guides['true'])
+                if not sat:
+                    guides[key+' uzak'], _ = motions(far, run, 'given', pictures, True, guides[key])
+            if not sat:
+                guides['zero'] = np.zeros_like(guides['true'])
             print(f'  guides after {time.time()-t0:.0f} s; scene cuts found:', cuts, flush=True)
             # What stands in this frame and stood in the one before, and what has just been uncovered.
             old = [None]+[seen(kinds[t], kinds[t-1], truth[t]) for t in range(1, N)]
@@ -145,7 +151,7 @@ def main():
                 for q in np.unique(k):
                     on = kinds[t+1] == q
                     way[k == q] = truth[t+1][on].mean(0) if on.any() else 0
-                if what == 'walk':
+                if what in ('walk', 'oda'):                           # (their ground does not move as one piece)
                     way[k == s.WORLD] = truth[t+1][k == s.WORLD]
                 both = seen(k, kinds[t], .5*way) & seen(k, kinds[t+1], -.5*way)
                 still = np.isin(k, s.SCREEN)
@@ -154,7 +160,7 @@ def main():
             runs = [(key, None) for key in ('true', 'ffx', 'f5', 'ffx on', 'f5 on', 'ffx uzak', 'f5 uzak', 'ffx2', 'ffx2 on', 'ffx2 uzak', 'zero')]+[('true', depth), ('ffx on', depth), ('f5 on', depth)]
             for key, z in runs:
                 label = key+(' z' if z is not None else '')
-                if ONLY and label.replace(' ', '_') not in ONLY:
+                if (sat and label.replace(' ', '_') not in EXAM) or (ONLY and label.replace(' ', '_') not in ONLY):
                     continue
                 t1 = time.time()
                 frames = between(xefg, run, pictures, guides[key], z)
