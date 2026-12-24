@@ -31,3 +31,14 @@ pikselden aşağı inemez. Gerçek resimler (`gs`) bu sırada henüz ağdan geç
 
 **İkinci sınav:** `h-*` artık ayar sahnesi sayılır. Yerine, bu kusura özellikle bakan dört yeni çizilmiş sahne (`yeni_veri2.py`: iki renk şerit, kar, gece ve
 parlak figür, boyalı duvar önünde koşan kişi) × 6 kare. Sınırlar aynı. Bu bölüm sahneler ağdan geçmeden yazıldı.
+
+### Ek sınır (14:55, `gs` ve yeni çizilmiş sahneler puanlanmadan)
+
+Ayar sahnelerinde kuralın kendisi de benek doğurabiliyor: bir piksel kısılıp yanındaki kısılmayınca. Sayı `benek.py` ile: 3×3 ortancasından en az 8 basamak
+ayrılan ve filtresizde öyle olmayan piksel. Bunun üzerine kural değişti: sonuç, pikselin içinde olduğu 3×3 parçaların en aydınlığının altına inemiyor (açma
+işlemi), yani yalnız iki pikselden ince çizgi geri alınıyor, geniş ışıma olduğu gibi kalıyor. İki malzeme için ayrı kurala gerek kalmadı.
+
+| | Ölçü | Sınır |
+|---|---|---|
+| 10 | Kuralın doğurduğu yeni koyu benek | sildiği beneklerin en çok 1/20'si |
+| 11 | Kısılmadan kalmış parlak benek | sildiğinden az |
