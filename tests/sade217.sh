@@ -15,8 +15,8 @@ build() {   # width height: the test on pictures of that size
 for key in ${!NR_IL_@}; do unset "$key"; done
 export NR_RDX_DIRECT_READBACK=1
 glslangValidator -V --target-env vulkan1.3 tests/fast217.comp -o "$tmp/net.spv"
-# What the network is shown, method switches and missing files on the fixture's own size and on an odd one (step 0's pyramid
-# ends in the middle of a group there, on every level); the scenes on one five times the fixture's.
+# What the network is shown, method switches and missing files on the fixture's own size, the first of them on an odd one too (step
+# 0's pyramid ends in the middle of a group there, on every level); the scenes on one five times the fixture's.
 for size in '128 72' '131 75' '640 360'; do
     read -r width height <<< "$size"
     build "$width" "$height"

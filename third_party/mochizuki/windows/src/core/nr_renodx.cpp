@@ -650,7 +650,8 @@ struct Stage::Impl {
     int il_grade_form = 0;   // the Style grade's form last said in the log (1 step by step, 2 closed form)
     Image il_tdbg;   // (research NR_IL_DEBUG=2: each test's own answer; 1 x 1 unless that view is on)
     Image il_base, il_base2, il_trust, il_inc[2][kIlSlots], il_ring[3], il_comp, il_hist;
-    Image il_put;   // (Sade alone: the network's input, apart from the frame Base keeps for the next one)
+    Image il_put;   // (Sade alone: the second pass's network input, apart from the frame)
+    bool il_frame_kept = false;   // (Sade: the frame before lies in the proxy, not in a copy)
     uint32_t il_cur = 0, il_frame = 0, il_ring_cur = 0, il_last[kIlSlots] = {}, il_slots = 0, il_bcur = 0;
     bool il_valid = false;
     bool il_depth_const = false;   // (il_depth[il_dcur] holds the constant nearness of a frame without the game's depth)
@@ -2309,6 +2310,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     if (reset_all || !fast_feedback) m.st_valid = false;
     m.history_reset = false;
     m.recreate = false;
+    // Sade keeps the frame where it lies: last frame's becomes the kept one (Base), and what was kept before takes this one.
+    if (m.il_frame_kept) std::swap(m.proxy, m.il_bcur ? m.il_base2 : m.il_base);
+    m.il_frame_kept = false;
     ColourFrame p;
     p.image_width = m.proxy.w; p.image_height = m.proxy.h;
     p.image = m.proxy.handle; p.format = m.proxy.format; p.width = NW; p.height = NH;
@@ -2573,7 +2577,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             const auto il_display = !sade ? il_program : il_program == Impl::kIlGa ? Impl::kIlSadeGa : Impl::kIlSade;
             m.facts.sade = sade;
             // (the first pass's input is the frame as encoded, cut to 0..1: the HDR encoders never leave that range, nor does
-            // an SDR frame of whole numbers)
+            // an SDR frame of whole numbers. The frame itself is that input then, and stays in the proxy for the next one.)
             const bool in_range = !m.prep_on && (m.hdr || m.frame_fmt == VK_FORMAT_R8G8B8A8_UNORM || m.frame_fmt == VK_FORMAT_B8G8R8A8_UNORM ||
                                                  m.frame_fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || m.frame_fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32);
             if (sade && !m.il_put.handle) {
@@ -2626,8 +2630,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 if (mode == 3u) m.il_bcur ^= 1u;   // (Base: this frame's written, last frame's read)
                 if (mode == 3u) return;   // (the proxy kept, il.comp flags & 268435456: no Base copy - the pair's turn only)
                 if (mode == 0u) m.il_cur ^= 1u;
-                const Image& base = m.il_bcur ? m.il_base2 : m.il_base;
-                const Image& base_prev = m.il_bcur ? m.il_base : m.il_base2;
+                const bool stays = sade && il_moved && in_range;   // (nothing written to Base: il_bcur is still last frame's)
+                const Image& base = (m.il_bcur != 0u) != stays ? m.il_base2 : m.il_base;
+                const Image& base_prev = (m.il_bcur != 0u) != stays ? m.il_base : m.il_base2;
                 const uint32_t d = m.il_cur, o = d ^ 1u;
                 // NR_IL_TRUST=1 (research, off: no gain on the test sets): the moved increments not used where neither last
                 // frame's moved picture nor the one in place fits this frame's
@@ -2643,7 +2648,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
                            (((mode == 1u && il_moved && gain_only) || mode == 2u || (mode == 0u && sade && il_moved)) && paired ? 0x80000000u : 0u) |
                            (sade && il_moved ? 4096u : 0u) |   // (what the shared pair writes over itself stays apart: v[14] to v[18] below)
-                           (sade && il_moved && slot == 0u && in_range ? 8192u : 0u) |   // (il_put not needed: the input is the frame)
+                           (stays ? 8192u : 0u) |   // (the frame is the first pass's input itself, and is not copied)
                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
                            (il_fill && il_moved ? 64u : 0u) | (move && il_box ? 128u : 0u) |
                            (mode == 0u && il_fill && il_moved ? 536870912u : 0u) |
@@ -2721,7 +2726,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             } else {
                 const uint32_t slot = m.il_frame % il_n, age = std::min(m.il_frame - m.il_last[slot], 3u);   // (age: NR_IL_HIST=0 only)
                 if (!il_fresh_history) vectors(1u, age);
-                il(3u, slot, true); il_moved = true;
+                if (!sade || !in_range) il(3u, slot, true);
+                il_moved = true;
                 il(0u, slot, true);
                 if (il_fill) {
                     // the pyramid of the usable moved increments (this frame's, written by mode 0), then the fill
@@ -2749,7 +2755,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 hist.image = m.il_hist.handle; hist.format = VK_FORMAT_R16G16B16A16_SFLOAT;
                 m.network_motion = il_fresh_history ? Stage::NetworkMotion{false, {}, hist, il_graded} : Stage::NetworkMotion{true, comp, {}, il_graded};
                 if (sade) {
-                    ColourFrame in = il_input(), raw = n;
+                    ColourFrame in = p, raw = n;   // (the first pass's input: the frame)
                     if (slot != 0u || !in_range) in.image = m.il_put.handle;
                     raw.image = m.il_inc[m.il_cur ^ 1u][slot ^ 1u].handle;
                     invoke_network(slot, in, raw, false);
@@ -2760,7 +2766,10 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 if (stable && !sade) { m.il_lfcur ^= 1u; il(6u, slot, false); m.il_lf_valid = true; }
                 if (sade) il(2u, slot, false);   // (the wall around, block by block)
                 il(1u, slot, false);
-                if (sade) std::swap(m.il_inc[0][slot], m.il_inc[1][slot]);   // (this frame's measurement, for the next frame to move)
+                if (sade) {
+                    std::swap(m.il_inc[0][slot], m.il_inc[1][slot]);   // (this frame's measurement, for the next frame to move)
+                    m.il_frame_kept = in_range;
+                }
                 m.il_last[slot] = m.il_frame++;
             }
             if (depth_view) m.last_depth = grid;

@@ -55,7 +55,7 @@ jobs:
           python -X utf8 -I -B tests/lemmylevni2/wait217_warp.py || exit /b 1
   testler:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:

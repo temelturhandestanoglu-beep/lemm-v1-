@@ -63,12 +63,12 @@ layout(set = 0, binding = 19, rgba16f) uniform image2D D7;
 layout(set = 0, binding = 20, rgba16f) uniform writeonly image2D Hist;
 #ifdef LEMMY_SADE
 // In a normal frame of the pair (kSplit) what the shared pair writes over itself stays apart, so that step 1 can read around a pixel
-// while it writes: the network's input (Put; Base holds the frame itself from step 0 on), the network's answer as it came (Raw;
+// while it writes: the network's input (Put; the frame itself stays in Proxy), the network's answer as it came (Raw;
 // the picture shown goes to Answer) and this frame's measurement (Kept: this slot's increment for the next frame).
 #define Put D4
 #define Raw D5
 #define Kept D6
-const uint kSplit = 4096u, kSame = 8192u;   // (kSame: the first pass's turn, and the frame is in 0..1 as it is: Base serves as its input)
+const uint kSplit = 4096u, kSame = 8192u;   // (kSame: the frame is in 0..1 as it is: it is the first pass's input itself, and is kept where it lies for the next frame; else Base gets a copy)
 #else
 #endif
 // last frame's Base (Base is a pair: this frame's is written while last frame's is read)
@@ -474,7 +474,7 @@ shared vec2 s_dp[1];   // (pyramid_first)
 // Group memory, as much as each step needs of it: step 0 this frame's and last frame's pixels around the group and the pyramid's
 // first level, step 1 the pixels around the group that its nine places reach, step 2 the places, blocks and colours it works on, step 4
 // the pyramid's texels around the group.
-const uint kMem = kStep == 2u ? 5402u : kStep == 0u ? 4524u : kStep == 4u ? 676u : kStep == 1u ? 7152u : kStep == 6u ? 2048u : 1u;
+const uint kMem = kStep == 2u ? 5402u : kStep == 0u ? 4524u : kStep == 4u ? 676u : kStep == 1u ? 7954u : kStep == 6u ? 2048u : 1u;
 shared uint s_mem[kMem];
 #else
 shared vec4 s_pp[256];
@@ -584,8 +584,8 @@ float usable_around(uint l, vec2 p) {
     const int n = alpha_wide(l), i = alpha_from(l) + n * at.y + at.x;
     return mix(mix(s_usable[i], s_usable[i + 1], t.x), mix(s_usable[i + n], s_usable[i + n + 1], t.x), t.y);
 }
-bool known_here(ivec2 ip, float me);
-vec4 known_at(int t);
+bool known_here(ivec2 ip, vec3 here);
+void rings_here(out vec4 was, out vec4 now, out float own);
 // How lately this place came out from behind something nearer: 1 in this frame, falling to 0 over six frames, so that it
 // draws no border anywhere. By the depth guide: did something nearer stand a frame ago where this place was then? If not,
 // what last frame had for the place is taken along with it (the alpha of the slot it measured, Kept), whatever moved: the
@@ -723,9 +723,10 @@ vec3 joined(uint other, uvec2 px, vec3 old_share, vec3 fresh, vec3 here) {
     const float some = mix(wide, 1.0, used);
     vec3 share = m * some + mix(0.6, slope, used) * (fresh - f) + (1.0 - used) * 0.6 * (f - old * some);
     g_fill = share;
-    if (used < 0.98 && area > 0.3 && known_here(ip, dot(here, vec3(.2126, .7152, .0722)))) {
-        const vec4 a = known_at(8), b = known_at(9);   // (two rings, 18 and 30 pixels off, as step 2 found them)
-        tm += a.a * a.rgb; tf += a.a * b.rgb; tmf += a.a * (b.a + dot(a.rgb, b.rgb)); tff += a.a * (known_at(6).a + dot(b.rgb, b.rgb)); tsum += a.a;
+    if (used < 0.98 && area > 0.3 && known_here(ip, here)) {
+        vec4 a, b; float bb;
+        rings_here(a, b, bb);
+        tm += a.a * a.rgb; tf += a.a * b.rgb; tmf += a.a * (b.a + dot(a.rgb, b.rgb)); tff += a.a * (bb + dot(b.rgb, b.rgb)); tsum += a.a;
         const float known = smoothstep(0.01, 0.15, tsum) * smoothstep(0.3, 0.7, area);
         if (known > 0.0) {
             tm /= tsum; tf /= tsum;
@@ -1047,42 +1048,108 @@ void work_out() {
         walls(min(mid, last), here.rgb, max(here.a, 0.0), me, r);
         right_beside(min(mid, last), here.rgb, max(here.a, 0.0), me, r);
         trusted_around(min(mid, last), here.rgb, r);
-        const vec4 all[10] = vec4[10](vec4(r.own, r.s), vec4(r.its, r.known), vec4(r.f, r.kept), vec4(r.o, r.one), vec4(r.pf, r.po, r.usual, r.of_it), vec4(r.like_own, r.found), vec4(r.like_its, r.ring_own), r.beside, r.ring_was, r.ring_now);
-        for (int t = 0; t < 10; ++t) imageStore(D3, to + texel(int(k), t), all[t]);
+        const vec4 all[11] = vec4[11](vec4(r.own, r.s), vec4(r.its, r.known), vec4(r.f, r.kept), vec4(r.o, r.one), vec4(r.pf, r.po, r.usual, r.of_it), vec4(r.like_own, r.found), vec4(r.like_its, r.ring_own), r.beside, r.ring_was, r.ring_now, here);
+        for (int t = 0; t < 11; ++t) imageStore(D3, to + texel(int(k), t), all[t]);
     }
 }
-// Step 1: what step 2 worked out for the group's one block, or its 2 x 2, read once for all of its pixels; for a pixel, what lies
-// between the two brightnesses beside its own.
-const uint kKnown = 6832u;
-shared vec4 s_told[4];
+// Step 1: what step 2 worked out for the group's one block, or its 2 x 2, and for those around them, read once for all of its pixels.
+// A pixel takes it from the four blocks whose middles lie around it, so that nothing jumps where one block ends and the next begins:
+// from each at the pixel's own brightness, and less the farther the colour it was worked out for is from the pixel's.
+const uint kKnown = 6832u, kEach = 22u;   // (a line of a block: eleven texels)
+const int kLines = 51;
+shared vec4 s_told[16];
+shared uint s_line[16];   // where a block's lines begin (kLines: it has none here)
 int each_way() { return 16 / side(); }   // (the group's blocks)
-ivec2 known_block(int b) { return min(ivec2(gl_WorkGroupID.xy) * each_way() + ivec2(b % each_way(), b / each_way()), blocks() - 1); }
-void read_told() { const int b = int(gl_LocalInvocationIndex); if (b < each_way() * each_way()) s_told[b] = imageLoad(StableCur, known_block(b)); }
+int beside_way() { return each_way() + 2; }   // (with those around)
+ivec2 known_from() { return ivec2(gl_WorkGroupID.xy) * each_way() - 1; }
+void read_told() {
+    const int b = int(gl_LocalInvocationIndex), n = beside_way();
+    if (b >= n * n) return;
+    const ivec2 at = known_from() + ivec2(b % n, b / n);
+    s_told[b] = all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, blocks())) ? imageLoad(StableCur, at) : vec4(0.0);
+}
+int own_block(ivec2 ip) { const ivec2 at = min(ip / side(), blocks() - 1) - known_from(); return beside_way() * at.y + at.x; }
+// The group's own blocks first, then those beside, then the corners: should there not be room for all, a corner is left out.
 void read_known() {
-    for (int j = int(gl_LocalInvocationIndex); j < each_way() * each_way() * most() * 10; j += 256) {
-        const int b = j / (most() * 10), k = j / 10 - most() * b;
-        if (s_told[b].z < 0.5 || float(k) > s_told[b].z) continue;
-        const vec4 v = imageLoad(D3, side() * known_block(b) + texel(k, j % 10));
-        s_mem[kKnown + 2u * uint(j)] = packHalf2x16(v.rg); s_mem[kKnown + 2u * uint(j) + 1u] = packHalf2x16(v.ba);
+    const int n = beside_way(), li = int(gl_LocalInvocationIndex);
+    if (li < n * n) s_line[li] = uint(kLines);
+    bool needed = false;
+    for (int b = 0; b < each_way() * each_way(); ++b)
+        needed = needed || s_told[own_block(min(ivec2(gl_WorkGroupID.xy * 16u) + side() * ivec2(b % each_way(), b / each_way()), ivec2(pc.size) - 1))].z >= 0.5;
+    if (!needed) return;
+    int total = 0, j = li;
+    for (int i = 0; i < n * n; ++i) {
+        const int b = int((n == 3 ? (i < 8 ? 0x62075314u : 0x8u) : i < 8 ? 0x7421A965u : 0xFC30EDB8u) >> (4 * (i & 7))) & 15, lines = int(s_told[b].z) + 1;
+        if (lines < 2 || total + lines > kLines) continue;
+        if (li == b) s_line[b] = uint(total);
+        for (; j < 11 * (total + lines); j += 256) {
+            const vec4 v = imageLoad(D3, side() * (known_from() + ivec2(b % n, b / n)) + texel(j / 11 - total, j % 11));
+            s_mem[kKnown + 2u * uint(j)] = packHalf2x16(v.rg); s_mem[kKnown + 2u * uint(j) + 1u] = packHalf2x16(v.ba);
+        }
+        total += lines;
     }
 }
-uint g_from;
 int g_line = -1;   // (-1: not looked up yet)
-float g_part;
-bool known_here(ivec2 ip, float me) {
+uint g_from[4];
+vec2 g_part[4];    // the four blocks: how far each counts, at the line below and the one above the pixel's brightness
+vec4 kept_line(uint a) { return vec4(unpackHalf2x16(s_mem[a]), unpackHalf2x16(s_mem[a + 1u])); }
+bool known_here(ivec2 ip, vec3 here) {
     if (g_line >= 0) return g_line > 0;
-    const ivec2 l = ivec2(gl_LocalInvocationID.xy) / side();
-    const int b = l.y * each_way() + l.x;
-    const vec4 told = s_told[b];
-    g_line = told.z < 0.5 ? 0 : 1;
-    if (told.z < 0.5) return false;
-    const float u = clamp((me - told.x) * told.y, 0.0, told.z), i = min(floor(u), told.z - 1.0);
-    g_from = kKnown + 20u * uint(most() * b + int(i)); g_part = u - i;
+    g_line = s_told[own_block(ip)].z < 0.5 ? 0 : 1;
+    if (g_line == 0) return false;
+    const float me = dot(here, vec3(.2126, .7152, .0722));
+    const vec2 f = (vec2(ip) + 0.5) / float(side()) - 0.5, t = fract(f);
+    float sum = 0.0;
+    for (int k = 0; k < 4; ++k) {
+        const ivec2 o = ivec2(k & 1, k >> 1), at = clamp(ivec2(floor(f)) + o, ivec2(0), blocks() - 1) - known_from();
+        const int b = beside_way() * at.y + at.x;
+        const vec4 told = s_told[b];
+        g_from[k] = kKnown; g_part[k] = vec2(0.0);
+        if (s_line[b] >= uint(kLines)) continue;
+        const float u = clamp((me - told.x) * told.y, 0.0, told.z), i = min(floor(u), told.z - 1.0);
+        g_from[k] = kKnown + kEach * (s_line[b] + uint(i));
+        const vec3 gap = mix(kept_line(g_from[k] + 20u).rgb, kept_line(g_from[k] + kEach + 20u).rgb, u - i) - here;
+        const vec2 near = mix(1.0 - t, t, vec2(o));
+        const float w = near.x * near.y * (exp(-dot(gap, gap) / 0.0016) + 0.02);
+        g_part[k] = w * vec2(1.0 - (u - i), u - i); sum += w;
+    }
+    for (int k = 0; k < 4; ++k) g_part[k] /= max(sum, 1e-6);
     return true;
 }
-vec4 known_at(int t) {
-    const uint a = g_from + 2u * uint(t), b = a + 20u;
-    return mix(vec4(unpackHalf2x16(s_mem[a]), unpackHalf2x16(s_mem[a + 1u])), vec4(unpackHalf2x16(s_mem[b]), unpackHalf2x16(s_mem[b + 1u])), g_part);
+// Each value counts by what it was worked out from: the settled wall by how much of it was found, a line by its places, a ring by its weight.
+struct Told { vec3 own, its, f, o, like_own, like_its, beside; float s, known, kept, one, pf, po, usual, of_it, found, by; };
+Told wall_here() {
+    vec4 own = vec4(0.0), its = own, f = own, o = own, p = own, like_own = own, like_its = own, beside = own;   // (sums; in the fourth what they count by, or a value of its own)
+    float s = 0.0, one = 0.0, kept = 0.0;
+    for (int k = 0; k < 4; ++k) {
+        if (g_part[k].x + g_part[k].y < 0.002) continue;
+        for (int l = 0; l < 2; ++l) {
+            const uint a = g_from[k] + kEach * uint(l);
+            const float w = g_part[k][l];
+            const vec4 k0 = kept_line(a), k1 = kept_line(a + 2u), k2 = kept_line(a + 4u), k3 = kept_line(a + 6u), k4 = kept_line(a + 8u), k5 = kept_line(a + 10u), k7 = kept_line(a + 14u);
+            const vec3 l6 = kept_line(a + 12u).rgb;
+            const float known = w * k1.a, found = w * k5.a, by = w * k7.a;
+            own += known * vec4(k0.rgb, 1.0); its.rgb += known * k1.rgb; kept += known * k2.a;
+            f += w * k4.x * vec4(k2.rgb, 1.0); o += w * k4.y * vec4(k3.rgb, 1.0); one += w * k3.a; p.zw += w * k4.zw;
+            like_own += found * vec4(k5.rgb, 1.0); like_its.rgb += found * l6; s += found * k0.a;
+            beside += by * vec4(k7.rgb, 1.0);
+        }
+    }
+    const float known = 1.0 / (own.a + 1e-7), found = 1.0 / (like_own.a + 1e-7);
+    return Told(own.rgb * known, its.rgb * known, f.rgb / (f.a + 1e-7), o.rgb / (o.a + 1e-7), like_own.rgb * found, like_its.rgb * found, beside.rgb / (beside.a + 1e-7),
+                s * found, own.a, kept * known, one, f.a, o.a, p.z, p.w, like_own.a, beside.a);
+}
+// (the two rings, 18 and 30 pixels off: the other pass's mean, this one's, how they vary together, this one by itself, the weight)
+void rings_here(out vec4 was, out vec4 now, out float own) {
+    was = now = vec4(0.0); own = 0.0;
+    for (int k = 0; k < 8; ++k) {
+        const uint a = g_from[k >> 1] + kEach * uint(k & 1);
+        const vec4 k8 = kept_line(a + 16u), k9 = kept_line(a + 18u);
+        const float by = g_part[k >> 1][k & 1] * k8.a;
+        was += by * vec4(k8.rgb, 1.0); now += by * k9; own += by * kept_line(a + 12u).a;
+    }
+    const float each = 1.0 / (was.a + 1e-7);
+    was.rgb *= each; now *= each; own *= each;
 }
 #else
 #endif
@@ -1618,8 +1685,9 @@ void body(uvec2 px) {
             if (i < pc.slot) z = post(i, z, z + trust * v);
         }
 #ifdef LEMMY_SADE
-        if (apart && (pc.flags & kSame) == 0u) imageStore(Put, ip, vec4(clamp(z, 0.0, 1.0), b.a));
-        imageStore(Base, ip, apart ? b : vec4(clamp(z, 0.0, 1.0), b.a));
+        const bool same = apart && (pc.flags & kSame) != 0u;
+        if (apart && !(same && pc.slot == 0u)) imageStore(Put, ip, vec4(clamp(z, 0.0, 1.0), b.a));
+        if (!same) imageStore(Base, ip, apart ? b : vec4(clamp(z, 0.0, 1.0), b.a));
 #else
         if (keep) imageStore(Base, ip, vec4(clamp(z, 0.0, 1.0), b.a));
         else imageStore(Proxy, ip, vec4(clamp(z, 0.0, 1.0), b.a));
@@ -1695,29 +1763,28 @@ void display(uvec2 px) {
         const vec3 fresh = g_fresh;
         vec3 first = g_first, o = g_both, shown[2] = g_shown, more = vec3(0.0);   // (more: the settled wall's second share, for the strength over 2.00)
         const vec3 Y = vec3(.2126, .7152, .0722);
-        if (pc.n == 2u && g_new > 0.0 && !known_here(ip, dot(b.rgb, Y))) g_new = 0.0;
+        if (pc.n == 2u && g_new > 0.0 && !known_here(ip, b.rgb)) g_new = 0.0;
         if (pc.n == 2u && g_new > 0.0) {   // (three frames in full, then less over three more)
             const uint other = 1u - pc.slot;
-            const vec4 k0 = known_at(0), k1 = known_at(1), k2 = known_at(2), k3 = known_at(3), k4 = known_at(4);
+            const Told wall = wall_here();
             vec3 oth = shown[other];
             const float unknown = min(1.5 * g_late, 1.0) * (1.0 - g_used);
             if (unknown > 0.0) {
                 // Nothing stored belongs here: the other pass from the wall's own relation between the two. Where no such wall is
                 // found, what the stored ones around give, no farther than 2 codes from what roughly like places have.
-                const vec4 mine = known_at(5), beside = known_at(7);
-                const vec3 near = 0.6 * fresh + beside.rgb, reach = vec3(2.0 / 255.0);
-                const vec3 lone = mix(g_fill, near + clamp(g_fill - near, -reach, reach), beside.a);
-                oth = mix(oth, mix(lone, known_at(6).rgb + k0.a * (fresh - mine.rgb), mine.a), unknown);
+                const vec3 near = 0.6 * fresh + wall.beside, reach = vec3(2.0 / 255.0);
+                const vec3 lone = mix(g_fill, near + clamp(g_fill - near, -reach, reach), wall.by);
+                oth = mix(oth, mix(lone, wall.like_its + wall.s * (fresh - wall.like_own), wall.found), unknown);
             }
             // Both shares without the lines the picture does not have (the pixel itself counts as a tenth of a place beside it). How
             // much detail of the network's own belongs to this wall is seen on its settled part; where there is none, on the places right beside.
-            const float known = k1.a;
-            const vec3 to_f = k2.rgb - fresh, to_o = k3.rgb - oth;
-            const float usual = k4.z + k4.w * abs(k4.x * dot(to_f, Y) + k4.y * dot(to_o, Y)), rest = 1.57 * usual * usual, rest2 = rest * rest;   // (in codes; 1.57: the mean square, where they are spread evenly)
-            const float open = g_new * (1.0 - mix(rest2 / (rest2 + 2.56), k2.a, known)), t = g_new * k3.a;
-            const vec3 own = k0.rgb, its = k1.rgb;
-            shown[pc.slot] = mix(fresh + (open * k4.x) * to_f, own, t);
-            shown[other] = mix(oth + (open * k4.x * k0.a * (1.0 - g_used)) * to_f + (open * k4.y * g_used) * to_o, its, t);
+            const float known = wall.known;
+            const vec3 to_f = wall.f - fresh, to_o = wall.o - oth;
+            const float usual = wall.usual + wall.of_it * abs(wall.pf * dot(to_f, Y) + wall.po * dot(to_o, Y)), rest = 1.57 * usual * usual, rest2 = rest * rest;   // (in codes; 1.57: the mean square, where they are spread evenly)
+            const float open = g_new * (1.0 - mix(rest2 / (rest2 + 2.56), wall.kept, known)), t = g_new * wall.one;
+            const vec3 own = wall.own, its = wall.its;
+            shown[pc.slot] = mix(fresh + (open * wall.pf) * to_f, own, t);
+            shown[other] = mix(oth + (open * wall.pf * wall.s * (1.0 - g_used)) * to_f + (open * wall.po * g_used) * to_o, its, t);
             first = clamp(post(0u, b.rgb, b.rgb + shown[0]), 0.0, 1.0);
             o = clamp(post(1u, first, first + shown[1]), 0.0, 1.0);
             more = g_new * mix(0.25 * shown[1], pc.slot == 0u ? its : own, known);
@@ -1753,7 +1820,7 @@ void display(uvec2 px) {
             o = mix(o, vec3(1.0 - t.g, 1.0 - t.b, 1.0 - t.a), 0.7 * (1.0 - min(t.g, min(t.b, t.a))));
         } else if ((pc.flags & 262144u) != 0u) o = mix(o, vec3(1.0, 0.0, 0.0), 0.7 * (1.0 - imageLoad(Trust, ip).r));
 #ifdef LEMMY_SADE
-        if ((pc.flags & kSplit) != 0u) imageStore(Kept, ip, vec4(fresh, g_here));   // (Base holds the frame since step 0)
+        if ((pc.flags & kSplit) != 0u) imageStore(Kept, ip, vec4(fresh, g_here));
         else { st_meta(pc.slot, ip, fresh, g_here); imageStore(Base, ip, b); }
 #else
         st_meta(pc.slot,ip,fresh,history_lead);

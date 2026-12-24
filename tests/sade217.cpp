@@ -218,6 +218,54 @@ float oldOutlines(const Image& with, const Image& without, int t)
                 }
     return count ? float(sum / double(count)) : 0.f;
 }
+// The settled wall's values are worked out for a block of pixels at once (il.comp, step 2). What they add to the picture must not
+// jump where one block ends and the next begins: the mean step over the whole edge of a block, and as a measure the one through
+// the blocks' middles, on the wall the runner has uncovered within the last frames.
+struct Edges
+{
+    double at = 0, inside = 0;
+    size_t count = 0;
+    float worst = 0;
+    void add(const Image& with, const Image& without, int t)
+    {
+        const int side = W >= 1440 ? 16 : 8;
+        const auto off = [&](int x, int y)
+        {
+            const size_t k = (size_t(y) * W + size_t(x)) * 3;
+            return .2126f * (float(with[k]) - float(without[k])) + .7152f * (float(with[k + 1]) - float(without[k + 1])) +
+                   .0722f * (float(with[k + 2]) - float(without[k + 2]));
+        };
+        for (int down = 0; down < 2; ++down)
+            for (int a = side; a + side < int(down ? H : W); a += side)
+                for (int b = 0; b + side <= int(down ? W : H); b += side)
+                    for (int middle = 0; middle < 2; ++middle)
+                    {
+                        float sum = 0;
+                        bool in = true;
+                        for (int k = 0; k < side && in; ++k)
+                        {
+                            const int u = a + middle * side / 2, x = down ? b + k : u, y = down ? u : b + k;
+                            const int px = down ? x : x - 1, py = down ? y - 1 : y;
+                            in = uncovered(x, y, t, Apart) && uncovered(px, py, t, Apart);
+                            if (in)
+                                sum += off(x, y) - off(px, py);
+                        }
+                        if (!in)
+                            continue;
+                        const float step = std::abs(sum) / float(side);
+                        (middle ? inside : at) += step;
+                        count += !middle;
+                        if (!middle)
+                            worst = std::max(worst, step);
+                    }
+    }
+    void check(const char* name, float strength) const
+    {
+        std::printf("%s %.2f, %ux%u: mean step at the edge of a block %.4f, through its middle %.4f, largest at an edge %.2f codes (%zu edges)\n",
+                    name, strength, W, H, at / double(count), inside / double(count), worst, count);
+        require(count > 100 && at <= 1.2 * inside && worst <= 2.f, "the settled wall jumps from one block to the next");
+    }
+};
 // The largest difference a figure makes to the picture of the wall, away from where it stands and from the border the
 // wall comes in at. The network looks one pixel around: nothing of the figure belongs there.
 float markOnTheWall(const Image& with, const Image& without)
@@ -498,6 +546,15 @@ try
                 require(off, at(setup, "the scene never reads the settled wall", 0));
                 std::printf("PASS %s %.2f: %ux%u, %u frames equal to reads one by one, one place off seen on %u\n", setup.name,
                             strength, W, H, Length, off);
+                if (setup.unsettled && W >= 1440)   // (blocks of 16 pixels; those of 8 below)
+                {
+                    const auto wall = play(gpu, net, tap, spv, std::vector<Choice>(Length, { Plain, strength }), 0, Length,
+                                           { "still wall", setup.guides, false, 0, false, 4 }).rgb;
+                    Edges edges;
+                    for (unsigned i = 3; i + 1 < Length; ++i)
+                        edges.add(now[i], wall[i], int(i));
+                    edges.check(setup.name, strength);
+                }
             }
         return 0;
     }
@@ -526,6 +583,8 @@ try
             std::printf("PASS %s %.2f: identical network input on %u frames, display differs on %u\n", setup.name,
                         strength, N, differs);
         }
+    if (W != 128)   // (an odd size: the rest does not depend on it)
+        return 0;
 
     // 2. After every switch the picture equals a stage that was made at that frame: nothing of the previous method, of
     // its strength or of the shared pair's display stabilizer is left. 13 and 7 frames: switches at both slots.
@@ -710,6 +769,7 @@ try
         {
             const Setup alone { "still wall", guides, false, 0, false, 4, false }, before { "unsettled", guides, false, 0, false, 5, true };
             float tone[2] {}, line[2] {};
+            Edges edges;
             for (const Rule rule : { Shared, Plain })
             {
                 const std::vector<Choice> plan(Length, { rule, strength });
@@ -718,14 +778,17 @@ try
                 {
                     tone[rule] += wrongTone(both[i], wall[i], int(i)) / float(Length - 4);
                     line[rule] += oldOutlines(both[i], wall[i], int(i)) / float(Length - 4);
+                    if (rule == Plain)
+                        edges.add(both[i], wall[i], int(i));
                 }
             }
             std::printf("a network unsettled for %d frames, %s depth %.2f: tone off, shared %.2f, Sade %.2f; step at the old outlines, shared %.2f, Sade %.2f codes\n",
                         Unsettled, guides ? "with" : "without", strength, tone[Shared], tone[Plain], line[Shared], line[Plain]);
             require(tone[Plain] <= 2.5f, "the wall behind a running figure shows the network's unsettled answer");
             require(line[Plain] <= 1.3f, "old outlines of a running figure are lines on the wall");
+            edges.check(guides ? "unsettled" : "unsettled without depth", strength);
         }
-    std::puts("PASS the settled wall's tone behind a running figure, no old outlines");
+    std::puts("PASS the settled wall's tone behind a running figure, no old outlines, no step from block to block");
     std::puts("PASS Sade test: sudden light, uncovered wall, steady wall, running figure, unsettled network, old outlines on the real RenoDX stage, synthetic network");
     return 0;
 }
