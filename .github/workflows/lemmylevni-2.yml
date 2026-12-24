@@ -1,13 +1,13 @@
-name: Lemmylevni 2.1.17 - Pass selector and full installer tests
+name: Lemmylevni 2.1.18 - Sade and full installer tests
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test', 'work/lemmylevni-2.1.18']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   # Scope the build queue to this release. Artifacts and comparisons are isolated by run ID.
-  group: ${{ github.workflow }}-${{ github.ref }}-2.1.17
+  group: ${{ github.workflow }}-${{ github.ref }}-2.1.18
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
@@ -47,6 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: OptiScaler 1379 - narrow Windows thread and nested fiber
+        shell: cmd
+        run: python -X utf8 -I -B tests/lemmylevni2/stack218.py || exit /b 1
       - name: 2.1.17 DX12 creation analysis
         shell: cmd
         run: |
@@ -60,6 +63,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: OptiScaler 1379 - reproduce on the original tree and verify the fix
+        run: |
+          set -euo pipefail
+          python3 -I -B tests/lemmylevni2/stack218.py --base ea48b704de73912175f1dfc24855f71175c049ae --expect-red
+          python3 -I -B tests/lemmylevni2/stack218.py
       - name: Vulkan-Headers (sabit commit; Frame Reuse capa testi icin)
         run: |
           set -euo pipefail
@@ -95,7 +103,8 @@ jobs:
           python3 -I -B tests/lemmylevni2/reuse217.py
           python3 -I -B tests/lemmylevni2/keep217_vk.py
           bash tests/lemmylevni2/reno_gpu216_vk.sh 2>&1 | tee "$RUNNER_TEMP/reno216.log"
-          if grep -Eq 'Validation Error|SYNC-HAZARD' "$RUNNER_TEMP/reno216.log"; then exit 1; fi
+          bash tests/compare218.sh 2>&1 | tee -a "$RUNNER_TEMP/reno216.log"
+          if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/reno216.log"; then exit 1; fi
       - name: NR continuity gate, load and budget limits
         run: |
           g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_guard.cpp -o "$RUNNER_TEMP/guard"
@@ -137,6 +146,7 @@ jobs:
           done
           python3 -B tests/lemmylevni2/profile_rollback216.py --legacy-config "$old"
           python3 -B tests/lemmylevni2/auto_cont217.py
+          python3 -B tests/lemmylevni2/profile218.py
       - name: Start and exit of the process, settings read under the names they are saved by (previous package red)
         run: |
           set -euo pipefail
@@ -232,7 +242,7 @@ jobs:
   open-runtimes:
     if: >-
       !contains(github.event.head_commit.message, '[tests only]') &&
-      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test')
+      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.18')
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -332,7 +342,7 @@ jobs:
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
-    if: github.ref == 'refs/heads/work/lemmylevni-2.1' && !contains(github.event.head_commit.message, '[tests only]')
+    if: (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.18') && !contains(github.event.head_commit.message, '[tests only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
@@ -723,41 +733,45 @@ jobs:
             Write-Host "PASS $name"
           }
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1' && !contains(github.event.head_commit.message, '[tests only]')
+        if: (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.18') && !contains(github.event.head_commit.message, '[tests only]')
         with:
           name: lemmylevni-frame-reuse-runtime-development
           path: |
             exports/mochizuki-runtime/MochizukiNrRuntime.dll
             exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
           if-no-files-found: error
+      - name: A broken Sade shader must stop the 2.1.18 package
+        shell: powershell
+        run: tests\lemmylevni2\paket218_bozuk.ps1
       - name: Paket (OpenNR PACKAGE_RELEASE)
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.18')
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.17-lemmylevni -Name Lemmylevni-2.1.17
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.18-lemmylevni -Name Lemmylevni-2.1.18
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.18')
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.17.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.18.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.18')
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.17.zip
+            dist/Lemmylevni-2.1.18.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
 
-  # Verify the final installer without putting the models in git or Actions artifacts.
+  # The two models come exclusively from the hash-pinned published installer, never from git.
   # The separate release workflow remains responsible for public releases.
   tam-paket:
     if: >-
@@ -765,21 +779,20 @@ jobs:
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
       needs.testler.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
-      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || (github.ref == 'refs/heads/work/lemmylevni-2.1' && needs['mochizuki-kaynak'].result == 'success'))
+      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || ((github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.18') && needs['mochizuki-kaynak'].result == 'success'))
     needs: [test217, check217, testler, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      # 2.1.17 candidate: the published 2.1.16 full installer (its models, verified by SHA-256) is both the model source
-      # and the installation the upgrade test starts from.
-      ONCEKI_ETIKET: lemmylevni-2.1.16
-      ONCEKI_ZIP: Lemmylevni-2.1.16-Tam-Kurulum.zip
-      ONCEKI_SHA: 8c4e26aa0e1f3637a2d6592381d204520b5cf6f3e5512ead1b16517217d95775
-      ONCEKI_SURUM: 2.1.16-lemmylevni
-      YENI_SURUM: 2.1.17-lemmylevni
-      AD: Lemmylevni-2.1.17
+      ONCEKI_ETIKET: lemmylevni-2.1.17-ekstrapolasyon
+      ONCEKI_ZIP: Lemmylevni-2.1.17-Tam-Kurulum.zip
+      ONCEKI_SHA: 75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617
+      ONCEKI_SURUM: 2.1.17-lemmylevni
+      TEST: Lemmylevni-2.1.18-Tam-Kurulum
+      YENI_SURUM: 2.1.18-lemmylevni
+      AD: Lemmylevni-2.1.18
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -788,7 +801,9 @@ jobs:
           name: lemmylevni-2-build
           path: ${{ runner.temp }}/build
       - shell: pwsh
-        run: '"LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV'
+        run: |
+          "LEMMY_218_RUNTIMES=$env:RUNNER_TEMP\open-runtimes" >> $env:GITHUB_ENV
+          "LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV
       - uses: actions/download-artifact@v4
         with:
           name: open-runtimes
@@ -807,22 +822,23 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.1.16 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.17 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
-          { printf '## Tam paket: 2.1.16 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-          # 2.1.16: each version-specific check rejects a deliberately broken copy of this package.
+          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/open-runtimes" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
+          { printf '## Tam paket: 2.1.17 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          # 2.1.18: each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.16'dan yukseltme dahil
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.17'dan yukseltme dahil
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip')
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Sade
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash
@@ -833,128 +849,39 @@ jobs:
           # 2.1.14: every entry's CRC, SHA256SUMS.txt against every file, the two models (identical to the previous package).
           python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/onceki.zip" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  ekstrapolasyon:
-    if: github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon'
-    needs: [build, test217, check217]
-    runs-on: windows-2022
-    timeout-minutes: 45
-    env:
-      PYTHONUTF8: '1'
-      AD: Lemmylevni-2.1.17
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: lemmylevni-2-build
-          path: ${{ runner.temp }}/build
-      - name: Download and verify the original full 2.1.17 installer
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Extract the verified installer into a clean directory
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          for attempt in 1 2 3 4; do
-            if gh release download lemmylevni-2.1.17 -R "$GITHUB_REPOSITORY" --pattern "$AD-Tam-Kurulum.zip" --output original.zip --clobber &&
-               echo "e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e *original.zip" | sha256sum -c -; then
-              exit 0
-            fi
-            sleep $((attempt * 10))
-          done
-          exit 1
-      - name: Replace only the core and its checksum, verify all entries
-        shell: bash
-        run: |
-          set -euo pipefail
-          export LEMMY_217_CI_ZIP="$RUNNER_TEMP/build/dist/$AD.zip"
-          python -B tests/lemmylevni2/extrapolation217.py "$RUNNER_TEMP/original.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/$AD-Tam-Kurulum.zip"
-          python -B tools/zip-denetim.py "$RUNNER_TEMP/$AD-Tam-Kurulum.zip"
-      - name: Test clean install, upgrade from 2.1.17, repair and uninstall on x86 and x64
-        shell: pwsh
-        run: |
-          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'original.zip') -From217
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
-  # 2.1.17 test of Sade V1 to V3, of the tone and colour match (off by default) and of OpenNR 0.8.1's OpenFG and OpenSR, all in
-  # one package as the owner asked on 23 and 24 Dec 2026: a complete installer for his own game comparison. No release, tag or
-  # published file is made or changed. It is the published 2.1.17 + Extrapolation package with the DLLs and the runtimes built
-  # above, OptiScaler.ini and Sade's six shaders (tests/lemmylevni2/sade217.py). Its models are the published package's own,
-  # already public there.
-  sade:
-    if: >-
-      github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' &&
-      !contains(github.event.head_commit.message, '[tests only]')
-    # The owner waits for the package: it is made as soon as this commit's build is there. The other tests run beside it.
-    needs: [build, open-runtimes]
-    runs-on: windows-2022
-    timeout-minutes: 60
-    env:
-      PYTHONUTF8: '1'
-      AD: Lemmylevni-2.1.17
-      TEST: Lemmylevni-2.1.17-Toplu-Test-Tam-Kurulum
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: lemmylevni-2-build
-          path: ${{ runner.temp }}/build
-      - uses: actions/download-artifact@v4
-        with:
-          name: open-runtimes
-          path: ${{ runner.temp }}/open-runtimes
-      - name: Download and verify the published 2.1.17 + Extrapolation installer
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          for attempt in 1 2 3 4; do
-            if gh release download lemmylevni-2.1.17-ekstrapolasyon -R "$GITHUB_REPOSITORY" --pattern "$AD-Tam-Kurulum.zip" --output ana.zip --clobber &&
-               echo "75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617 *ana.zip" | sha256sum -c -; then
-              exit 0
-            fi
-            sleep $((attempt * 10))
-          done
-          exit 1
-      - name: Replace the DLLs, the runtimes and the ini, add Sade's six shaders, verify every entry
-        shell: bash
-        run: |
-          set -euo pipefail
-          export LEMMY_217_CI_ZIP="$RUNNER_TEMP/build/dist/$AD.zip"
-          python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/ana.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/open-runtimes" "$RUNNER_TEMP/$TEST.zip"
-          python -B tools/zip-denetim.py "$RUNNER_TEMP/$TEST.zip"
-          cd "$RUNNER_TEMP" && 7z x -y -oindir "$TEST.zip" > /dev/null
-      # The artifact service zips the folder: the owner downloads one ZIP with KUR.bat at its root.
-      - uses: actions/upload-artifact@v4
+          7z x -y -oindir "out/$TEST.zip" > /dev/null
+          test -f indir/KUR.bat
+      - name: Single test download with KUR.bat at the root
+        uses: actions/upload-artifact@v4
+        id: package
         with:
           name: ${{ env.TEST }}
           path: ${{ runner.temp }}/indir/
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
-      # Run 51175486335: the service did not list the finished upload in the same second.
-      - shell: bash
-        run: sleep 45
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ env.TEST }}
-          path: ${{ runner.temp }}/geri
-      - name: The downloaded copy matches its SHA256SUMS.txt
+      - name: Fetch the artifact by its exact id and verify the ZIP the player gets
         shell: bash
-        run: python -B tests/lemmylevni2/sade217.py --folder "$RUNNER_TEMP/geri"
-      - name: Test clean install, upgrade from the published package and back, repair and uninstall on x86 and x64
-        shell: pwsh
+        env:
+          PACKAGE_ID: ${{ steps.package.outputs.artifact-id }}
+          ZIP_SHA: ${{ steps.package.outputs.artifact-digest }}
         run: |
-          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "$env:TEST.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'ana.zip') -Sade
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          set -euo pipefail
+          out="$RUNNER_TEMP/player.zip"
+          for attempt in {1..10}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$PACKAGE_ID/zip" > "$out" &&
+               echo "$ZIP_SHA *$out" | sha256sum -c -; then break; fi
+            sleep 10
+          done
+          echo "$ZIP_SHA *$out" | sha256sum -c -
+          python -X utf8 -B tools/zip-denetim.py "$out" "$RUNNER_TEMP/onceki.zip"
+          python -X utf8 -B tests/lemmylevni2/sade217.py --download "$out" "$RUNNER_TEMP/out/$TEST.zip"
+          echo "Actions ZIP SHA-256 $ZIP_SHA" >> "$GITHUB_STEP_SUMMARY"
 
   # The package in a real process on WARP: installed as a player does, started, played and left. No graphics card: neither NR nor an
   # upscaler runs here (tests/acilis217.cpp).
@@ -964,9 +891,9 @@ jobs:
   #   kopru32  a 32-bit D3D11 program through the bridge and its 64-bit second process
   acilis:
     if: >-
-      github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' &&
+      always() && !cancelled() && needs['tam-paket'].result == 'success' && github.ref == 'refs/heads/work/lemmylevni-2.1.18' &&
       !contains(github.event.head_commit.message, '[tests only]')
-    needs: [build, open-runtimes]
+    needs: [tam-paket]
     runs-on: windows-2022
     timeout-minutes: 45
     strategy:
@@ -975,7 +902,7 @@ jobs:
         kip: [sistem, katman, kopru32]
     name: acilis (${{ matrix.kip }})
     env:
-      TEST: Lemmylevni-2.1.17-Toplu-Test-Tam-Kurulum
+      TEST: Lemmylevni-2.1.18-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
         with:

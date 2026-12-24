@@ -1,10 +1,8 @@
-"""Make the 2.1.17 test package with Sade V1 to V3, the tone and colour match and OpenNR 0.8.1's OpenFG and OpenSR: the
-published 2.1.17 + Extrapolation installer with the two tested DLLs, the three 32-bit proxies, OptiScaler.ini and the two open
-runtimes replaced and Sade's six shaders added. Every other file stays byte for byte the published one. Not a release.
+"""Audit the standard full 2.1.18 installer and the Actions download, independently of the assembler.
 
-  python sade217.py PUBLISHED_ZIP CI_ZIP RUNTIMES_FOLDER OUT_ZIP    make it and check every entry (RUNTIMES_FOLDER: what the
-                                                open-runtimes job built from the two pinned sources)
-  python sade217.py --folder FOLDER                 check an extracted or downloaded copy against its SHA256SUMS.txt
+  python sade217.py PUBLISHED_ZIP CI_ZIP RUNTIMES_FOLDER FULL_ZIP
+  python sade217.py --download ACTIONS_ZIP FULL_ZIP
+  python sade217.py --folder EXTRACTED_FOLDER
 """
 from difflib import SequenceMatcher
 from hashlib import sha256
@@ -28,23 +26,17 @@ BASE = {
     'MochizukiNrRuntime.dll': 'd6ff48ae57ccb6a4fdf4ea6cc24d070c819e455d04b579384d36749e58b511a3',
 }
 SUMS = 'SHA256SUMS.txt'
-AFTER = 'dlssnr-amd/shaders/renodx/renodx_il_pp.spv'
-# What only the test's builds hold, and what both of them must still hold.
+# New host and runtime features, absent from the published ZIP. The older display modes must not survive.
 NEW = {
-    'OptiScaler.dll': (b'MochizukiRenoFastSade', b'MochizukiRenoFastSadeVersion',
-                       # 24 Dec 2026, the owner: the versions of Sade in one package.
-                       b'Real passes\0Shared Fast 2 Pass\0Fast extrapolation\0'
-                       b'Plain V1 (test)\0Plain V2, fast (test)\0Plain V3, faster (test)\0',
-                       'Sade V2, hızlı (test)'.encode(), 'Sade V3, daha hızlı (test)'.encode(),
-                       # 23 Dec 2026, the owner: both tests in one package. The match is in this DLL alone (ToneMatch.h).
+    'OptiScaler.dll': (b'Real passes\0Sade\0Fast extrapolation\0', b'Last NR path: Sade',
                        b'Takes back the average shift NR makes in light and colour',
-                       'NR\'nin ışıkta ve renkte bölge bölge'.encode(),
-                       # 23 Dec 2026, the owner: OpenFG and OpenSR as in OpenNR 0.8.1.
-                       b'OpenFGPacerWithReShade', b'OSR_RRL_TEX'),
-    'MochizukiNrRuntime.dll': (b'il_sade_ga', b'il_sade1_ga', b'il_sade2_ga', b'Fast 2 display rule: %s', b'Sade V1 (test)',
-                               b'Sade V2 (test)', b'Sade V3 (test)'),
+                       "NR'nin ışıkta ve renkte bölge bölge".encode(), b'OpenFGPacerWithReShade', b'OSR_RRL_TEX',
+                       b'Only {} KB of stack left'),
+    'MochizukiNrRuntime.dll': (b'il_sade_ga', b'Fast 2 display rule: %s', b'Sade'),
 }
-GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.',)   # the rule the match replaces
+GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.', b'MochizukiRenoFastSade',
+        b'Shared Fast 2 Pass', b'Plain V1', b'Plain V2', b'Plain V3', b'Sade V1', b'Sade V2', b'Sade V3',
+        b'il_sade1', b'il_sade2')
 KEPT = {
     'OptiScaler.dll': (b'MochizukiRenoFastUseExtrapolation', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin',
                        b'MochizukiNrCanKeep', b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue',
@@ -53,10 +45,9 @@ KEPT = {
                                b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue', b'MochizukiNrDestroyAtExit',
                                b'LEMMY_217_ADAPTIVE_VRAM'),
 }
-# The 32-bit proxies with OpenNR 0.8.1's three fixes (tools/dx9-x86/bridge.h, proxy.cpp). Their host is unchanged: CI builds it
-# again with a new timestamp, the package keeps the published copy, so it is not compared.
+# The standard job rebuilds all three 32-bit proxies and their x64 host.
 PROXIES = ('x86/d3d9.dll', 'x86/dxgi.dll', 'x86/opengl32.dll')
-REBUILT = {'x86/OptiScalerDx9Host.exe'}
+REBUILT = {'x86/OptiScalerDx9Host.exe', 'KUR.bat', 'kurulum/Kur.ps1', 'OKU.md'}
 INI = 'OptiScaler.ini'
 INI_GONE = ['; true or false - Default (auto) is false']   # OpenFGFinalImage's
 INI_KEYS = {'OpenFGPacerWithReShade', 'HistoryTexture'}
@@ -110,6 +101,8 @@ def from_runtimes(folder, base):
 
 def new_ini(old, new):
     # Two new keys with their notes, and one note of an old key. Nothing the published file sets may change.
+    require(old.count(b'; Product 2.1.17-lemmylevni') == 1, 'old product version')
+    old = old.replace(b'; Product 2.1.17-lemmylevni', b'; Product 2.1.18-lemmylevni')
     was, now = (t.decode('utf-8-sig').replace('\r\n', '\n').split('\n') for t in (old, new))
     values = [[line for line in t if line and not line.startswith(';')] for t in (was, now)]
     added = [line for line in values[1] if line.split('=')[0].strip() in INI_KEYS]
@@ -131,11 +124,19 @@ def from_ci(path, base):
             pe = int.from_bytes(data[60:64], 'little')
             require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86', f'Invalid x64 build: {name}')
             for marker in NEW[name]:
-                require(marker in data and marker not in base.read(name), f'{name}: not a Sade test build, {marker!r}')
+                require(marker in data and marker not in base.read(name), f'{name}: missing 2.1.18 marker, {marker!r}')
             for marker in KEPT[name]:
                 require(marker in data, f'{name}: missing {marker!r}')
         for marker in GONE:
-            require(marker not in files['OptiScaler.dll'], f'The old colour rule is still there: {marker!r}')
+            require(all(marker not in data for data in files.values()), f'Removed marker: {marker!r}')
+        for name in REBUILT:
+            files[name] = ci.read(name)
+        for name in ('KUR.bat', 'kurulum/Kur.ps1', 'OKU.md'):
+            source = TOOLS.parent / 'lemmylevni' / Path(name).name
+            require(files[name].replace(b'\r\n', b'\n') == source.read_bytes().replace(b'\r\n', b'\n'), name)
+        host = files['x86/OptiScalerDx9Host.exe']
+        offset = int.from_bytes(host[60:64], 'little')
+        require(host[:2] == b'MZ' and host[offset:offset+6] == b'PE\0\0\x64\x86', 'x64 bridge host')
         for name in PROXIES:
             files[name] = ci.read(name)
             pe = int.from_bytes(files[name][60:64], 'little')
@@ -166,45 +167,50 @@ def from_ci(path, base):
     return files
 
 
-def make(base_path, ci_path, runtimes, out):
+def verify(base_path, ci_path, runtimes, out):
     require(digest(base_path.read_bytes()) == BASE_SHA, 'Wrong published 2.1.17 + Extrapolation ZIP')
-    with zipfile.ZipFile(base_path) as base:
-        names = base.namelist()
-        manifest = base.read(SUMS)
-        require(digest(manifest) == LIST_SHA and len(names) == len({n.casefold() for n in names}), 'Wrong published contents')
+    with zipfile.ZipFile(base_path) as base, zipfile.ZipFile(out) as final:
+        names = set(base.namelist())
+        require(digest(base.read(SUMS)) == LIST_SHA, 'Published manifest')
         for name, value in BASE.items():
             require(digest(base.read(name)) == value, f'Wrong published {name}')
         files = from_ci(ci_path, base)
-        added = sorted(set(files) - set(names))
-        require(added == sorted(renodx217.SADE) and set(files) - set(added) == {*BASE, *PROXIES, INI}, 'Unexpected package change')
-        opened = from_runtimes(runtimes, base)
-        gone = {n for n in names if is_runtime(n)} - set(opened)
-        files |= opened
-        listed = {n: v for n, v in rows(manifest).items() if n not in gone}
-        listed.update({name: digest(data) for name, data in files.items()})
-        # The published manifest is sorted by name, in the same format.
-        new_manifest = ''.join(f'{listed[n].upper()} *{n}\n' for n in sorted(listed)).encode()
-        before = {line for line in manifest.splitlines() if line.partition(b' *')[2].decode() not in {*files, *gone}}
-        order = [n for n in names if n not in gone]
-        order[order.index(AFTER)+1:order.index(AFTER)+1] = added
-        order += sorted(set(opened) - set(order))
-        require(before <= set(new_manifest.splitlines()) and set(listed) == set(order) - {SUMS}, 'Manifest changed')
-        with zipfile.ZipFile(out, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as dst:
-            for name in order:
-                dst.writestr(name, new_manifest if name == SUMS else files.get(name) or base.read(name))
-        with zipfile.ZipFile(out) as final:
-            require(final.namelist() == order and final.testzip() is None, 'Damaged package')
-            changed = [n for n in names if n not in gone and final.read(n) != base.read(n)]
-            require({n for n in changed if not is_runtime(n)} == {*BASE, *PROXIES, INI, SUMS}, f'Unexpected change {changed}')
-            check(final.namelist(), final.read)
-        print('PUBLISHED_IDENTICAL_FILES', len(names) - len(gone) - len(changed), 'CHANGED', len(changed), 'ADDED',
-              len(order) - len(names) + len(gone), 'GONE', len(gone))
-        for name in sorted(n for n in files if not n.startswith(('openfg/', 'opensr/', 'Licenses/'))):
-            print('SADE_FILE', name, digest(files[name]))
-        print('SADE_MANIFEST_SHA256', digest(new_manifest))
+        files.update(from_runtimes(runtimes, base))
+        require(final.testzip() is None, 'Damaged package')
+        check(final.namelist(), final.read)
+        # Lines describe every changed and added file. No deletions or unreviewed deltas, even in openfg/opensr/.
+        expected = {}
+        for row in Path(__file__).with_name('delta218.tsv').read_text(encoding='utf8').splitlines():
+            kind, value, name = row.split('\t')
+            require(name not in expected and kind in ('+', '~'), row)
+            expected[name] = (kind, value)
+        actual = set(final.namelist())
+        require(not names - actual, f'Deleted: {sorted(names - actual)}')
+        changed = {n: ('~' if n in names else '+') for n in actual if n not in names or final.read(n) != base.read(n)}
+        require(changed == {n: k for n, (k, _) in expected.items()},
+                f'Unexpected or missing differences: {sorted(set(changed.items()) ^ {(n,k) for n,(k,_) in expected.items()})}')
+        for name, data in files.items():
+            require(final.read(name) == data, f'Does not match this CI build: {name}')
+        for name, (kind, value) in sorted(expected.items()):
+            body = final.read(name)
+            require(name in files or name == SUMS, f'No source for {name}')
+            require(value == 'build' or digest(body) == value, f'Unexpected content for {name}')
+            print('DELTA', kind, name, digest(body))
+        print('PUBLISHED_IDENTICAL_FILES', len(actual)-len(changed), 'CHANGED', len(names & changed.keys()),
+              'ADDED', len(actual-names), 'GONE', 0)
+
+
+def download(copy, full_path):
+    with zipfile.ZipFile(copy) as a, zipfile.ZipFile(full_path) as b:
+        paths = [n for n in a.namelist() if not n.endswith('/')]
+        require('KUR.bat' in paths and set(paths) == set(b.namelist()), 'Wrong download layout')
+        require(a.read(SUMS) == b.read(SUMS), 'Manifest differs from tested ZIP')
+        check(paths, a.read)
+        print('PASS download verified against tested installer', digest(a.read(SUMS)))
 
 
 def check(names, read):
+    require(len(names) == len({n.casefold() for n in names}), "Ambiguous entry")
     listed = rows(read(SUMS))
     require(set(names) - {SUMS} == set(listed), 'SHA256SUMS.txt and the package list different files')
     wrong = [n for n in listed if digest(read(n)) != listed[n]]
@@ -223,6 +229,8 @@ if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--folder':
         check_folder(Path(sys.argv[2]))
     elif len(sys.argv) == 5:
-        make(*(Path(x) for x in sys.argv[1:5]))
+        verify(*(Path(x) for x in sys.argv[1:5]))
+    elif len(sys.argv) == 4 and sys.argv[1] == '--download':
+        download(*sys.argv[2:])
     else:
         sys.exit(__doc__)
