@@ -1,0 +1,85 @@
+# Research only (arastirma/2.1.19/dusuk-fps). Builds nothing that is shipped and publishes nothing.
+name: Old games at 4K with 30 real frames - motion engines and XeFG on WARP
+on:
+  push:
+    branches: ['arastirma/claude-ogrenilmis-gecis']
+    paths: ['arastirma/2.1.19/dusuk-fps/**', '.github/workflows/dusuk-fps.yml']
+permissions:
+  contents: read
+jobs:
+  dene:
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: ['turn:64', 'turn:160', 'turn:256', 'walk:64', 'run:128']
+    runs-on: windows-2025
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ar
+      - uses: actions/checkout@v4
+        with:
+          ref: f7ac410b3dbd4019e39461ad14eef8be7b81489d
+          path: u
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: The unmodified XeFG library the product pins
+        shell: bash
+        working-directory: u
+        run: |
+          set -euo pipefail
+          rev=$(git rev-parse HEAD:external/xess)
+          git init -q external/xess
+          git -C external/xess fetch -q --no-tags --depth 1 https://github.com/intel/xess.git "$rev"
+          git -C external/xess checkout -q --detach FETCH_HEAD
+          test "$(git -C external/xess rev-parse HEAD)" = "$rev"
+          sha256sum external/xess/bin/libxess_fg.dll
+      - name: The two FidelityFX revisions the product pins
+        shell: bash
+        working-directory: u
+        run: |
+          set -eu
+          for path in external/FidelityFX-SDK-v2 external/FidelityFX-SDK; do
+            commit=$(git rev-parse HEAD:"$path")
+            git init -q "$path"
+            git -C "$path" remote add origin https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK.git
+            git -C "$path" sparse-checkout init --cone
+            if [[ $path == *-v2 ]]; then
+              git -C "$path" sparse-checkout set Kits/FidelityFX/api Kits/FidelityFX/backend/dx12 Kits/FidelityFX/framegeneration/fsr3
+            else
+              git -C "$path" sparse-checkout set sdk/libs/pix
+            fi
+            git -C "$path" fetch -q --no-tags --depth 1 --filter=blob:none origin "$commit"
+            git -C "$path" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$path" rev-parse HEAD)" = "$commit"
+          done
+      - name: The study into the product's tree
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p u/arastirma/akis
+          cp ar/arastirma/2.1.19/dusuk-fps/lab/* ar/arastirma/2.1.19/dusuk-fps/*.py u/arastirma/akis/
+      - name: XeFG on the software adapter
+        shell: cmd
+        working-directory: u
+        run: >-
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DOBSERVE_RGBA /DNOMINMAX /Iexternal\xess\inc\xess_fg /Iexternal\xess\inc\xell
+          arastirma\akis\xefg_warp.cpp /Fe:external\xess\bin\check.exe
+          /link user32.lib external\xess\lib\libxell.lib dxgi.lib d3d12.lib external\xess\lib\libxess_fg.lib
+      - name: Guides and the frames in between
+        shell: cmd
+        working-directory: u
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          python -m pip install --quiet numpy==2.2.6 opencv-python-headless==4.12.0.88 || exit /b 1
+          python -X utf8 -I -B arastirma\akis\dene.py external\xess\bin\check.exe scores ${{ matrix.scene }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: dusuk-fps-${{ strategy.job-index }}
+          path: u/scores/
+          if-no-files-found: warn
