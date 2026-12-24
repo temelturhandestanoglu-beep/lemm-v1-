@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -424,10 +425,22 @@ template <typename Play> static void Run(bool leave)
     Messages();
 }
 
+// ACILIS_DEBUG=1: the D3D12 debug layer watches every device of the program, OptiScaler's own too (2: on the GPU's side as well)
+static void Debug(int level)
+{
+    Com<ID3D12Debug1> debug;
+    const auto get = reinterpret_cast<PFN_D3D12_GET_DEBUG_INTERFACE>(GetProcAddress(GetModuleHandleW(L"d3d12.dll"), "D3D12GetDebugInterface"));
+    Check(get ? get(__uuidof(ID3D12Debug1), debug.Void()) : E_NOINTERFACE, "the D3D12 debug layer");
+    debug->EnableDebugLayer();
+    debug->SetEnableGPUBasedValidation(level > 1);
+}
+
 static int Child(const std::string& what)
 {
     SetUnhandledExceptionFilter(Crash);
     Load();
+    if (const char* level = std::getenv("ACILIS_DEBUG"))
+        Debug(std::atoi(level));
     std::vector<std::thread> others;
     if (what == "threads")
     {
@@ -464,6 +477,48 @@ static int Errors()
     return hooks;
 }
 
+// What the debug layers say (OutputDebugString of any process of this session), each kind of message once with its count
+struct Listener
+{
+    HANDLE ready = CreateEventW(nullptr, FALSE, FALSE, L"DBWIN_BUFFER_READY"), data = CreateEventW(nullptr, FALSE, FALSE, L"DBWIN_DATA_READY");
+    HANDLE map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, L"DBWIN_BUFFER");
+    const char* view = map ? static_cast<const char*>(MapViewOfFile(map, FILE_MAP_READ, 0, 0, 4096)) : nullptr;
+    std::map<std::string, std::pair<int, std::string>> said;
+    std::atomic<bool> enough { false };
+    std::thread thread;
+    Listener() : thread([this] { Listen(); }) {}
+    void Listen()
+    {
+        if (!ready || !data || !view)
+            return;
+        while (!enough)
+        {
+            SetEvent(ready);
+            if (WaitForSingleObject(data, 200) != WAIT_OBJECT_0)
+                continue;
+            const std::string text(view + 4, strnlen(view + 4, 4091));
+            if (text.rfind("D3D12", 0) && text.rfind("D3D11", 0) && text.rfind("DXGI", 0) && text.rfind("ID3D", 0))
+                continue;
+            const auto id = text.rfind("[ ");   // "[ STATE_CREATION ERROR #123: NAME]"
+            auto& one = said[id == std::string::npos ? text.substr(0, 60) : text.substr(id)];
+            if (!one.first++)
+                one.second = text;
+        }
+    }
+    int Report()
+    {
+        enough = true;
+        thread.join();
+        int errors = 0;
+        for (const auto& [id, one] : said)
+        {
+            errors += id.find("ERROR") != std::string::npos || id.find("CORRUPTION") != std::string::npos || one.second.find("Removing Device") != std::string::npos;
+            std::printf("  layer, %d times: %.900s\n", one.first, one.second.c_str());
+        }
+        return errors;
+    }
+};
+
 int main(int argc, char** argv)
 {
     if (argc == 3 && !std::strcmp(argv[1], "--child"))
@@ -480,6 +535,7 @@ int main(int argc, char** argv)
         for (int i = 0; i < times; ++i)
         {
             std::wstring command = L"\"" + std::wstring(self) + L"\" --child " + std::wstring(what.begin(), what.end());
+            const auto listener = std::getenv("ACILIS_DEBUG") ? std::make_unique<Listener>() : nullptr;
             STARTUPINFOW s { sizeof(s) };
             PROCESS_INFORMATION p {};
             const auto began = GetTickCount64();
@@ -494,8 +550,8 @@ int main(int argc, char** argv)
             GetExitCodeProcess(p.hProcess, &code);
             CloseHandle(p.hProcess);
             CloseHandle(p.hThread);
-            const int hooks = Errors();
-            const bool good = !code && !hooks;
+            const int hooks = Errors(), errors = listener ? listener->Report() : 0;
+            const bool good = !code && !hooks && !errors;
             std::printf("%s %s %d: exit code 0x%08lX, %d hooks missing, %.1f s\n", good ? "PASS" : "FAIL", what.c_str(), i + 1, code, hooks,
                         double(GetTickCount64() - began) / 1000.);
             std::fflush(stdout);
