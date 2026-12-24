@@ -1,8 +1,7 @@
 name: Lemmylevni surum yayimla (elle calistirilir)
 # Actions > Run workflow, ana dali, YAYIMLA. Ayni surum yeniden yayimlanamaz.
-# Yeni surum icin COMMIT ve hedef surum bilgilerini guncelleyin. ONCEKI_* ozgun 2.1.17 paketini tanimlar.
-# Sadece basarili CI dosyalari ile kurulum ZIP'i uretilir. Modeller git'e veya CI artifact'lerine girmez.
-# Mevcut taslaklar, yayimlanmis surumler ve baska bir commit'teki etiketler degistirilmez.
+# 2.1.18: ayni CI ZIP'ini indir, bagimsiz birlestirilen kurulumla dogrula, tam olarak indirilen ZIP'i yayimla.
+# Eski dallarin envanteri ve kaldirilmasi yalnizca dogrulanmis yayin ve kaynak dali sonrasinda calisir.
 on:
   workflow_dispatch:
     inputs:
@@ -23,15 +22,26 @@ jobs:
     timeout-minutes: 90
     env:
       PYTHONUTF8: '1'
-      COMMIT: '470134b9f015f512f67a7b077c7961140f268a57'
-      DAL: work/lemmylevni-2.1.17-ekstrapolasyon
-      ETIKET: lemmylevni-2.1.17-ekstrapolasyon
-      BASLIK: Lemmylevni 2.1.17
-      AD: Lemmylevni-2.1.17
-      KAYNAK_DALI: kaynak/2.1.17-ekstrapolasyon
-      ONCEKI_ETIKET: lemmylevni-2.1.17
+      COMMIT: '4f4caf75cc7c102290cd331e74d5c32c5a9f095f'
+      DAL: work/lemmylevni-2.1.18
+      ETIKET: lemmylevni-2.1.18
+      BASLIK: Lemmylevni 2.1.18
+      AD: Lemmylevni-2.1.18
+      KAYNAK_DALI: kaynak/2.1.18
+      RUN: '51640513796'
+      ZIP_ID: '17795529967'
+      ZIP_SHA: f2f120f0f3abd3eb7fe7f795ecaaa9c724c8fbc8675544bf11fe2e74cdbaffc8
+      ZIP_BYTES: '417782672'
+      MANIFEST_SHA: 25e45ebb0cb746cabacfa52512e1ee23dc8a05acf9173e79625669b3f2ac7673
+      ONCEKI_ETIKET: lemmylevni-2.1.17-ekstrapolasyon
       ONCEKI_ZIP: Lemmylevni-2.1.17-Tam-Kurulum.zip
-      ONCEKI_SHA: e9aecd6c230df40e8aa04636d447c92cff1534e7b620bffb83d07a9749eaa28e
+      ONCEKI_SHA: 75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617
+      ONCEKI_SURUM: 2.1.17-lemmylevni
+      YENI_SURUM: 2.1.18-lemmylevni
+      LEMMYLEVNI_RUNTIMES: '1'
+    outputs:
+      release_id: ${{ steps.source.outputs.release_id }}
+      asset_id: ${{ steps.source.outputs.asset_id }}
     steps:
       - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
         env:
@@ -41,38 +51,49 @@ jobs:
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
           test "$R" = temelturhandestanoglu-beep/lemm-v1-
-          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          [[ "f8ddf66ca13f67a957e797d1c82a7500030e889ba0e85ef69a51865c6385ae48" =~ ^[0-9a-f]{64}$ ]]
-          if [ "$ETIKET" = "$ONCEKI_ETIKET" ]; then
-            echo "::error::$ETIKET model kaynagi olarak korunuyor. Yeni surum ve commit belirlenmeden yayimlama yapilmaz."
-            exit 1
-          fi
-          run=$(gh api "repos/$R/actions/workflows/lemmylevni-2.yml/runs?branch=$DAL&head_sha=$COMMIT&status=success&per_page=20" \
-            --jq '[.workflow_runs[] | select(.event=="push")] | .[0].id // empty')
-          if ! [[ "$run" =~ ^[0-9]+$ ]]; then echo "::error::$COMMIT icin basarili CI calismasi yok"; exit 1; fi
-          test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="tam-paket" and .conclusion=="success")] | length')" = 1
-          test "$run" = "50884838852"
-          meta=$(gh api "repos/$R/actions/runs/$run" --jq '"\(.event) \(.head_branch) \(.head_sha) \(.conclusion)"')
-          test "$meta" = "push $DAL $COMMIT success"
-          jobs=$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion=="success") | .name' | tr -d '\r')
-          for job in ekstrapolasyon test217 check217 testler open-runtimes hareket 'renk-sahne (1440)' 'renk-sahne (2160)' build tam-paket; do
-            grep -Fxq "$job" <<< "$jobs"
-          done
+          test "$ETIKET" != "$ONCEKI_ETIKET"
+          test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "lemmylevni-2.1.17-ekstrapolasyon"
-          test "$(gh api "repos/$R/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name=="ekstrapolasyon" and .conclusion=="success")] | length')" = 1
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
+          cd "$RUNNER_TEMP"
+          gh api "repos/$R/actions/runs/$RUN" > run.json
+          gh api "repos/$R/actions/runs/$RUN/jobs?per_page=100" > jobs.json
+          gh api "repos/$R/actions/runs/$RUN/artifacts?per_page=100" > files.json
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          def read(name):
+              return json.loads(Path(name + '.json').read_bytes())
+          def require(ok, msg):
+              if not ok:
+                  raise SystemExit(msg)
+          e = os.environ
+          run = read('run')
+          require((run['id'], run['path'], run['event'], run['head_branch'], run['head_sha'],
+                   run['status'], run['conclusion']) ==
+                  (int(e['RUN']), '.github/workflows/lemmylevni-2.yml', 'push', e['DAL'], e['COMMIT'],
+                   'completed', 'success'), 'Wrong CI run or incomplete checks')
+          required = {'test217', 'check217', 'testler', 'karsilastirma', 'mochizuki-kaynak',
+                      'open-runtimes', 'hareket', 'renk-sahne (1440)', 'renk-sahne (2160)',
+                      'build', 'tam-paket', 'acilis (sistem)', 'acilis (katman)', 'acilis (kopru32)'}
+          jobs = read('jobs')
+          require(jobs['total_count'] == len(jobs['jobs']) == len(required) and
+                  {j['name'] for j in jobs['jobs'] if j['conclusion'] == 'success'} == required,
+                  'All 14 candidate checks must pass')
+          files = read('files')['artifacts']
+          for name, aid, digest in [
+              ('lemmylevni-2-build', 17792138568, '51e19b5b942e301fabe8bcd937b7ddbc09f1e9c9f6c9aca1b56216305067c9c5'),
+              ('open-runtimes', 17792705369, 'df6fde492e797478aae0dcb727c7713289fcba938f641f4cf1f91fb17b877c6e'),
+              (e['AD'] + '-Tam-Kurulum', int(e['ZIP_ID']), e['ZIP_SHA'])
+          ]:
+              hits = [f for f in files if f['name'] == name]
+              require(len(hits) == 1 and hits[0]['id'] == aid and not hits[0]['expired'] and
+                      hits[0]['digest'] == 'sha256:' + digest, 'Missing, stale or changed artifact: ' + name)
+          print('14 jobs and 3 pinned artifacts verified')
+          PY
           preexisting=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
           test -z "$preexisting" || test "$preexisting" = "$COMMIT"
-          echo "RUN=$run" >> "$GITHUB_ENV"
-          echo "CI calismasi: $GITHUB_SERVER_URL/$R/actions/runs/$run"
-          n=$(gh api "repos/$R/actions/runs/$run/artifacts?per_page=100" \
-            --jq '[.artifacts[] | select((.name=="lemmylevni-2-build" or .name=="open-runtimes") and .expired==false)] | length')
-          if [ "$n" != 2 ]; then
-            echo "::error::CI calismasinin derleme dosyalarinin suresi dolmus. Ayni commit icin CI calismasini tekrarlayin."
-            exit 1
-          fi
-          behind=$(gh api "repos/$R/compare/$COMMIT...$DAL" --jq .behind_by)
-          if [ "$behind" != 0 ]; then echo "::error::$COMMIT $DAL dalinda degil"; exit 1; fi
+          echo "CI $GITHUB_SERVER_URL/$R/actions/runs/$RUN"
           if gh api "repos/$R/releases/tags/$ETIKET" > /dev/null 2>&1; then
             echo "::error::$ETIKET zaten yayimlanmis; hicbir sey degistirilmedi"; exit 1
           fi
@@ -96,9 +117,17 @@ jobs:
           path: ${{ runner.temp }}/build
           github-token: ${{ github.token }}
           run-id: ${{ env.RUN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-runtimes
+          path: ${{ runner.temp }}/open-runtimes
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN }}
       - shell: pwsh
-        run: '"LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV'
-      - name: Yayindaki model paketini indir ve SHA-256 ile dogrula
+        run: |
+          "LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV
+          "LEMMY_218_RUNTIMES=$env:RUNNER_TEMP\open-runtimes" >> $env:GITHUB_ENV
+      - name: 2.1.17 Ekstrapolasyon ve 2.1.18 test paketlerini indir ve dogrula
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -106,29 +135,49 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$COMMIT"
           cd "$RUNNER_TEMP"
+          mkdir -p out
+          zip="out/$AD-Tam-Kurulum.zip"
           for attempt in 1 2 3 4 5; do
             if gh release download "$ONCEKI_ETIKET" -R "$GITHUB_REPOSITORY" --pattern "$ONCEKI_ZIP" --output onceki.zip --clobber &&
-               echo "$ONCEKI_SHA *onceki.zip" | sha256sum -c -; then
+               echo "$ONCEKI_SHA *onceki.zip" | sha256sum -c - &&
+               gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ZIP_ID/zip" > "$zip" &&
+               echo "$ZIP_SHA *$zip" | sha256sum -c -; then
               exit 0
             fi
             sleep $((attempt * 10))
           done
-          echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
+          echo "::error::Paket indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.1.17 ile karsilastir
+      - name: Bagimsiz kurulumla karsilastir, tum dosyalari ve fark listesini dogrula
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
-          python -B tests/lemmylevni2/extrapolation217.py "$RUNNER_TEMP/onceki.zip" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
-          # Compare the independently rebuilt manifest with the accepted full installer.
-          test "$(python -B -c 'import sys,hashlib,zipfile;print(hashlib.sha256(zipfile.ZipFile(sys.argv[1]).read("SHA256SUMS.txt")).hexdigest())' "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip")" = "f8ddf66ca13f67a957e797d1c82a7500030e889ba0e85ef69a51865c6385ae48"
+          old="$RUNNER_TEMP/onceki.zip"
+          rebuilt="$RUNNER_TEMP/rebuilt.zip"
+          zip="$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
+          echo "$ONCEKI_SHA *$old" | sha256sum -c -
+          echo "$ZIP_SHA *$zip" | sha256sum -c -
+          test "$(wc -c < "$zip")" -eq "$ZIP_BYTES"
+          python -B tools/lemmylevni-tam-paket.py assemble "$LEMMY_217_CI_ZIP" "$old" "$rebuilt" "$RUNNER_TEMP/open-runtimes"
+          python -B tools/lemmylevni-tam-paket.py compare "$old" "$rebuilt" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
+          python -B tests/lemmylevni2/sade217.py "$old" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/open-runtimes" "$rebuilt"
+          python -B tests/lemmylevni2/sade217.py --download "$zip" "$rebuilt"
+          python -B - "$zip" "$MANIFEST_SHA" <<'PY'
+          import hashlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              if len(z.namelist()) != 1740 or 'KUR.bat' not in z.namelist():
+                  raise SystemExit('Unexpected package layout')
+              if hashlib.sha256(z.read('SHA256SUMS.txt')).hexdigest() != sys.argv[2]:
+                  raise SystemExit('Manifest does not match the tested installer')
+          PY
+          cat "$RUNNER_TEMP/karsilastirma.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -From217
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Sade
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash
@@ -136,7 +185,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/out"
           python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
-          python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/onceki.zip" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Taslak olustur
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,37 +195,101 @@ jobs:
           R="$GITHUB_REPOSITORY"
           out="$RUNNER_TEMP/out"
           sum=$(sha256sum < "$out/$AD-Tam-Kurulum.zip" | cut -d' ' -f1)
+          test "$sum" = "$ZIP_SHA"
+          test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
           {
             cat <<'NOTES'
-          ## Lemmylevni 2.1.17 · Ana sürüm
+          ## Lemmylevni 2.1.18 — Sade ve görüntü iyileştirmeleri
 
-          Özgün 2.1.17’ye yalnızca **Ekstrapolasyon** seçeneği eklendi. İki hızlı yöntemi oyun içinde ayrı ayrı seçebilirsiniz. Otomatik geçiş yoktur.
+          Lemmylevni 2.1.18 ile Ortak Hızlı'nın yerini Sade alıyor. Hareket sırasında oluşan izler azalıyor. Parlak kenar koruması, bölgesel renk eşleme ve eski oyunlara yönelik hareket düzeltmeleri ekleniyor. OpenFG ve OpenSR güncelleniyor. Mevcut görüntü ve gecikme ayarlarınız korunuyor.
 
-          ### Geçiş modu nasıl seçilir?
+          ### Öne çıkanlar
 
-          **Insert → NR → Geçiş modu** listesini açın. Gelişmiş görünümde bu liste **Geçişler** bölümündedir.
+          - **Sade** — Model normal akışta kare başına bir kez çalışır. Görüntü iki gerçek geçişe yaklaşır. Yazılımsal testlerde hareket izi Ortak Hızlı'nın yarısından azdır.
+          - **Parlak kenar halelerini azalt** — Sade kullanırken karakterle arka plan arasında oluşan ince beyaz çizgileri azaltır.
+          - **Ton ve renk eşleme** — NR'nin görüntünün farklı bölgelerinde değiştirdiği ışığı ve rengi geri alır. Eklenen ayrıntıları korur. World at War ve Call of Duty 2 gibi yükseltme kullanılmayan SDR oyunlar içindir.
+          - **Kenar hareketini onar (test)** — Hareket verisi sunmayan eski oyunlarda XeFG'nin silah, nişangâh ve altyazı çevresinde oluşturduğu bozulmaları hedefler.
+          - **OpenFG 0.1.3 ve OpenSR 0.1.4** — Önceki sürümdeki 0.1.1 ve 0.1.2 güncellendi. OpenFG artık 32 bit oyunlarda da menüden seçilebilir. Her ikisi de oyuncunun kendi NVIDIA dosyalarını gerektirir.
 
-          - **Gerçek geçişler** modeli seçilen geçiş sayısı kadar çalıştırır.
-          - **Ortak Hızlı 2 Geçiş** ilk 2.1.17’deki gibi iki aşamayı dönüşümlü yeniler. Eski Hızlı profilleri bu seçenekle açılır.
-          - **Ekstrapolasyon** modeli bir kez çalıştırır. 1,00 gücünde ek güçlendirme yoktur. 2,00 ve 3,00 aynı geçişin etkisini artırır. Renk ve ayrıntılar Ortak Hızlı yöntemden farklı görünebilir.
+          Yeni görüntü koruma seçenekleri kapalı gelir.
 
-          İki hızlı seçenek aynı **Geçiş gücü** değerini (1,00–3,00) kullanır. Sonraki açılışta seçiminizi korumak için **Ayarları kaydet** seçeneğini kullanın. Gecikme, VSync, kuyruk ve çarpan ayarları değişmedi.
+          ### Hangi geçiş modunu kullanmalıyım?
 
-          Eski ve yeni ZIP’in adı aynı. Güncel paketi `lemmylevni-2.1.17-ekstrapolasyon` etiketi ve aşağıdaki SHA-256 değeriyle ayırt edebilirsiniz.
+          | Geçiş modu | Ne zaman tercih edilmeli? |
+          |---|---|
+          | Gerçek geçişler | Modelin görüntüyü art arda işlemesini istediğinizde. Yeni kurulumun varsayılanıdır. |
+          | **Sade** | Ayrıntıyı korurken hareket izini azaltmak istediğinizde. |
+          | Ekstrapolasyon | Özellikle koyu yüzeylerde Sade'nin bıraktığı kısa süreli izleri gördüğünüzde. |
 
-          ### Kurulum
+          ### Ölçümler
 
-          1. **İlk kurulum veya 2.1.17’den güncelleme** için ZIP’i oyun dışında boş bir klasöre çıkarın. **KUR.bat → 1 · Kur / güncelle** seçin.
-          2. **2.2’den dönüş** için oyunu kapatın. Ayarlarınızı oyun klasörü dışına yedekleyin. Eski 2.2 paketinin **KUR.bat → 3 · Kaldır** seçeneğinde oyun klasörünü seçip **2 · Kaldır** ile onaylayın. Bu işlem mod ayarlarını da kaldırır. Ardından yeni ZIP’i ayrı bir klasöre çıkarıp kurun. 2.2’ye özgü AMD MFG bu pakette yoktur.
+          **Oyun sonuçları**
 
-          ### Doğrulama
+          RX 9070 XT, 1440p, Sade 3,00. Ölçümler 2.1.18'e temel olan Sade V3 test paketinden alınmıştır.
 
-          İlk 2.1.17 tam kurulumundaki dosyalardan yalnızca `OptiScaler.dll` ile onun özetini içeren `SHA256SUMS.txt` değişti. İki Mochizuki modeli, çalışma zamanı, gölgelendiriciler, kurucu ve varsayılan profil ilk 2.1.17 ile birebir aynı. ZIP içindeki OKU.md ilk 2.1.17’ye aittir. Güncel geçiş listesini yukarıda bulabilirsiniz.
+          | Oyun | NR süresi | Gerçek FPS | Kare üretimi |
+          |---|---:|---:|---|
+          | World at War | 13,2 ms | 60–62 | XeFG 3× |
+          | Cronos | 5,5 ms | 51 | Kapalı |
 
-          Menü, ayar geçişleri, x86 ve x64 kurulumları ve iki sürüm arasındaki dosya farkı sınandı. Yazılımsal Vulkan deneylerinde eğitimli ağın yerini deneme filtreleri aldı. Gerçek oyunda renk, iz ve performans ölçülmedi.
+          2.1.17 ile aynı sahnede FPS karşılaştırması yapılmadı.
+
+          **Yazılımsal hareket izi testi**
+
+          Düşük değer daha iyi sonucu gösterir. Bunlar oyun içi ölçümler değildir.
+
+          | Yöntem | 2,00 güç | 3,00 güç |
+          |---|---:|---:|
+          | **Sade** | **1,06** | **1,10** |
+          | Ekstrapolasyon | 1,21 | 1,51 |
+          | Ortak Hızlı | 2,34 | 2,78 |
+
+          Gerçek iki geçişin referans değeri 1,52.
+
+          ### Düzeltilen hatalar
+
+          - Oyun açılırken ve oyundan çıkarken yaşanan bazı çökmeler.
+          - DX11 oyunlarındaki çeşitli çökme sorunları.
+          - Yükseltici başlatılırken yetersiz iş parçacığı belleğinden kaynaklanan çökmeler. OptiScaler [#1379](https://github.com/optiscaler/OptiScaler/pull/1379).
+          - FSR 4 bellek sızıntısı.
+          - Kaydedildikten sonra geri yüklenmeyen dört ayar.
+          - Bazı Streamline oyunlarında NR'nin yalnızca ekranın sol üst köşesinde çalışması.
+
+          ### Kurulum ve 2.1.17'den geçiş
+
+          1. Oyunu kapatın.
+          2. ZIP dosyasını oyun klasörünün dışında boş bir klasöre çıkarın.
+          3. `KUR.bat` dosyasını çalıştırın.
+          4. **Kur / güncelle** seçeneğini kullanarak oyununuzu seçin.
+
+          Mevcut kurulumun üzerine yükleyebilirsiniz.
+
+          Eski Ortak Hızlı ve Sade profilleri otomatik olarak Sade ile açılır. Gerçek geçişler, Ekstrapolasyon ve geçiş gücü ayarlarınız korunur.
+
+          2.1.17'ye dönmek için önceki Ekstrapolasyon paketinin `KUR.bat` dosyasını çalıştırıp aynı oyunu seçin.
+
+          ### Bilinen eksikler
+
+          - Eski oyunlarda karakter veya silah çok koyu bir yüzeyin önünden çekildiğinde yaklaşık üç kare açık gri şerit kalabilir. Ekstrapolasyon'da bu sorun görülmez.
+          - Ani ışık değişimlerinde duvarda birkaç karelik açık veya yeşilimsi leke oluşabilir.
+          - Parlak kenar koruması geniş ve yumuşak ışımaları gidermez.
+          - OpenSR ilk seçildiğinde oyun yaklaşık 4 saniye donabilir.
+
+          ### Teşekkürler
+
+          OptiScaler, OpenNR-OptiScaler, Mochizuki, RenoDX, OpenFG ve OpenSR geliştiricilerine, ayrıca #1379 düzeltmesi için Shiko_Tre ve TheRazerMD'ye teşekkürler.
+
+          ### Test raporları
+
+          - [World at War ve Cronos oyun ölçümleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/740c016c8766c2dd77238923f9b4569bef11c3ed/evidence/2.1.17-sade/oyun-analizi/24-aralik.md)
+          - [Sade görüntü kalitesi ve karşılaştırmalı testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/f8ceb5e4eb660f53576ce871d9aca957a57d6743/arastirma/genel/GENEL-SONUC.md)
+          - [2.1.18 derleme ve kurulum testleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796)
+
+          **SHA-256 — Lemmylevni-2.1.18-Tam-Kurulum.zip**
           NOTES
-            printf '\n[Ekstrapolasyon ve test raporu](%s/%s/blob/%s/evidence/2.1.17-ekstrapolasyon/README.md) · [Kaynak](%s/%s/tree/%s) · [Testler](%s/%s/actions/runs/%s) · [Yayın denetimi](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$R" "ana" "$GITHUB_SERVER_URL" "$R" "$COMMIT" "$GITHUB_SERVER_URL" "$R" "$RUN" "$GITHUB_SERVER_URL" "$R" "$GITHUB_RUN_ID"
-            printf '\n**SHA-256**  \n    %s\n' "$sum"
+            printf '\n    %s\n' "$sum"
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$ETIKET" -R "$R" --draft --target "$COMMIT" --title "$BASLIK" --notes-file "$RUNNER_TEMP/notes.md" \
             "$out/$AD-Tam-Kurulum.zip"
@@ -210,9 +323,13 @@ jobs:
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "lemmylevni-2.1.17-ekstrapolasyon"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
           info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.tag_name) \(.target_commitish) \(.author.login) \(.assets | length) \(.assets[0].id)"')
           test "$info" = "true $ETIKET $COMMIT github-actions[bot] 1 $DRAFT_ASSET"
+          test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
+          tag=$(gh api "repos/$R/git/matching-refs/tags/$ETIKET" --jq ".[] | select(.ref==\"refs/tags/$ETIKET\") | .object.sha")
+          test -z "$tag" || test "$tag" = "$COMMIT"
+          test "$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets[0].digest')" = "sha256:$ZIP_SHA"
           gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -F prerelease=false -f make_latest=true > /dev/null
           info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.prerelease) \(.tag_name)"')
           test "$info" = "false false $ETIKET"
@@ -232,6 +349,7 @@ jobs:
           test "$current" = "$TASLAK_ID"
           echo "Yayimlandi: $GITHUB_SERVER_URL/$R/releases/tag/$ETIKET" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Kaynak dalini ac
+        id: source
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -246,3 +364,351 @@ jobs:
             echo "::error::$KAYNAK_DALI baska bir commit'te ($cur)"; exit 1
           fi
           test "$(gh api "repos/$R/git/ref/heads/$KAYNAK_DALI" --jq .object.sha)" = "$COMMIT"
+          echo "release_id=$TASLAK_ID" >> "$GITHUB_OUTPUT"
+          echo "asset_id=$DRAFT_ASSET" >> "$GITHUB_OUTPUT"
+
+  belgeler:
+    name: 2.1.18 yayinini belgele ve iki eski calisma dalini kapat
+    needs: yayimla
+    if: >-
+      needs.yayimla.result == 'success' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/ana' && github.event.inputs.onay == 'YAYIMLA'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_ID: ${{ needs.yayimla.outputs.release_id }}
+      ASSET_ID: ${{ needs.yayimla.outputs.asset_id }}
+      TARGET: '4f4caf75cc7c102290cd331e74d5c32c5a9f095f'
+      EXPECTED_ZIP: f2f120f0f3abd3eb7fe7f795ecaaa9c724c8fbc8675544bf11fe2e74cdbaffc8
+      OLD_A: work/lemmylevni-2.1.17-ekstrapolasyon
+      SHA_A: '470134b9f015f512f67a7b077c7961140f268a57'
+      OLD_B: work/lemmylevni-2.1.17-sade-test
+      SHA_B: 'ea48b704de73912175f1dfc24855f71175c049ae'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+      - name: Yayini, kaynak dalini ve iki eski dalin gecmisini dogrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          test "$R" = temelturhandestanoglu-beep/lemm-v1-
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ && "$ASSET_ID" =~ ^[0-9]+$ ]]
+          verify_release() {
+            local info
+            info=$(gh api "repos/$R/releases/latest" --jq '[.id, .tag_name, .draft, .prerelease, (.assets | length), .assets[0].id, .assets[0].name, .assets[0].size, .assets[0].digest] | map(tostring) | join(" ")')
+            test "$info" = "$RELEASE_ID lemmylevni-2.1.18 false false 1 $ASSET_ID Lemmylevni-2.1.18-Tam-Kurulum.zip 417782672 sha256:$EXPECTED_ZIP"
+            test "$(gh api "repos/$R/git/ref/tags/lemmylevni-2.1.18" --jq .object.sha)" = "$TARGET"
+            test "$(gh api "repos/$R/git/ref/heads/kaynak/2.1.18" --jq .object.sha)" = "$TARGET"
+          }
+          verify_release
+          test "$(git rev-parse origin/ana)" = "$GITHUB_SHA"
+          test "$(git rev-parse origin/kaynak/2.1.18)" = "$TARGET"
+          test "$(git rev-parse "origin/$OLD_A")" = "$SHA_A"
+          test "$(git rev-parse "origin/$OLD_B")" = "$SHA_B"
+          git merge-base --is-ancestor "$SHA_A" origin/kaynak/2.1.18
+          git merge-base --is-ancestor "$SHA_B" origin/kaynak/2.1.18
+      - name: Kurulum kilavuzunu ve test raporunu hazirla
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e evidence/2.1.18
+          mkdir evidence/2.1.18
+          cat > README.md <<'README218'
+          # Lemmylevni 2.1.18
+
+          **[Lemmylevni-2.1.18-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.18/Lemmylevni-2.1.18-Tam-Kurulum.zip)** · 417.782.672 bayt · 64 bit Windows
+
+          [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.18) · [Kurulum](#kurulum) · [Ayar kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.18/lemmylevni/OKU.md) · [Test raporu](evidence/2.1.18/README.md)
+
+          Lemmylevni, AMD Radeon kartlarda Mochizuki ile DLSS 5 Neural Rendering (NR) görüntü işlemesini ve Intel XeFG ile ara kare üretimini bir araya getirir. Türkçe menü ve kurucu içerir. *Call of Duty: World at War* gibi DLSS veya FSR desteği olmayan 32 bit oyunlarda da kullanabilirsiniz.
+
+          > **Çevrim içi veya hile korumalı oyunlarda kullanmayın.** Hile koruma yazılımı modu algılarsa hesabınız yasaklanabilir.
+
+          ZIP dosyasının SHA-256 özeti `f2f120f0f3abd3eb7fe7f795ecaaa9c724c8fbc8675544bf11fe2e74cdbaffc8`
+
+          ## Kurulum
+
+          1. Oyunu kapatın. ZIP’in tamamını oyun klasörünün dışında boş bir klasöre çıkarın. Dosyaları oyuna elle kopyalamayın.
+          2. **KUR.bat → 1 · Kur / güncelle** yolunu izleyin. Oyunun kendi EXE dosyasının bulunduğu klasörü seçin. Kurucu 32 veya 64 bit olduğunu belirler.
+          3. İki Mochizuki modeli pakette. Yalnız NR ve XeFG kullanacaksanız NVIDIA dosyaları sorulduğunda **Enter** ile atlayın. OpenFG ve OpenSR kendi NVIDIA dosyalarınızı gerektirir.
+          4. Oyunu açın. **Insert → NR** sayfasında **NR’yi aç** seçeneğini etkinleştirin. Seçimlerinizi korumak için **Ayarları kaydet** düğmesine basın.
+
+          Paketi saklayın. **KUR.bat** içindeki **2 · Mochizuki modellerini onar** eksik veya bozuk modelleri yeniler. **3 · Kaldır** modu kaldırır. **2.1.17’ye dönmek için** oyunu kapatıp önceki Ekstrapolasyon paketinin **KUR.bat** dosyasında aynı oyunu seçin.
+
+          **2.2’den dönüyorsanız** önce `OptiScaler.ini` dosyasını oyun klasörü dışına yedekleyin. 32 bit oyunlarda dosya `OptiScaler64` içindedir. 2.2’nin kendi paketinden **KUR.bat → 3 · Kaldır** yolunu izleyin. Kaldırma bitince 2.1.18’i kurup yedeğinize bakarak ayarlarınızı yeniden seçin.
+
+          ## Geçiş modu
+
+          **Insert → NR → Geçiş modu** listesinden seçin. Gelişmiş görünümde liste **Geçişler** başlığındadır.
+
+          | Seçim | Ne zaman kullanmalı? |
+          |---|---|
+          | **Gerçek geçişler** | Yeni kurulumun varsayılanı. Model her kareyi seçtiğiniz sayıda işler. Diğer yöntemleri bununla karşılaştırabilirsiniz. |
+          | **Sade** | İki geçişe yakın görüntü istiyorsanız deneyin. Başlangıçta ve geçmiş sıfırlandığında iki geçişi birlikte hesaplar. Ardından hareket verisiyle her karede birini yeniler. |
+          | **Ekstrapolasyon** | Koyu zeminde silahın veya karakterin arkasında açık gri bir şerit görüyorsanız deneyin. Tek geçişin etkisini artırır. |
+
+          Ortak Hızlı ve eski Sade profilleri artık **Sade** ile açılır. Gerçek geçişler ve Ekstrapolasyon seçiminiz, geçiş sayısı ve gücü korunur. Menüyü açmak ayar dosyasını değiştirmez.
+
+          ## Bilinen sınırlar
+
+          - Karakterin çevresinde ince beyaz çizgi varsa Sade’de **Parlak kenar halelerini azalt** seçeneğini açın. Geniş ışımalar kalabilir.
+          - Yükseltmesiz SDR oyunlarında ışık veya renk kayıyorsa **Ton ve renk eşleme** ile bölge bölge düzeltmeyi deneyin.
+          - XeFG ara karelerinde silah, nişangâh veya altyazı bozuluyorsa hareket verisi vermeyen eski oyunlarda **Kenar hareketini onar (test)** seçeneğini deneyin.
+
+          Üç ayar da yeni kurulumda kapalıdır. Sade’de ani ışık değişiminden sonra duvarda birkaç kare leke kalabilir. OpenSR’yi ilk seçtiğinizde oyun yaklaşık dört saniye donabilir.
+
+          Ana hedef RX 9000 serisidir. RX 6000 ve 7000 desteği deneyseldir. Yazılım testleri oyun performansını ölçmez. [Oyun kayıtları](evidence/README.md) · [Önceki ayrıntılı kılavuz](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/8186f276bccb40721a25bcdc5402d9ceeb4d0957/README.md)
+
+          ## Kullanılan projeler ve teşekkürler
+
+          OptiScaler, OpenNR ve Mochizuki başta olmak üzere aşağıdaki projelerin geliştiricilerine ve katkıda bulunan herkese teşekkürler.
+
+          <details>
+          <summary>Projeler, geliştiriciler ve lisanslar</summary>
+
+          | Projeler ve katkıda bulunanlar | Lisans |
+          |---|---|
+          | [OptiScaler](https://github.com/optiscaler/OptiScaler) (cdozdil ve katkıcılar), [OpenNR OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler) | GPL-3.0 |
+          | [Mochizuki DLSSNR-AMD](https://gitlab.com/mochizuki0323/DLSSNR-AMD) (mochizuki0323), [DLSSNR-RDNA3](https://github.com/mauri870/DLSSNR-RDNA3) (mauri870) | MIT |
+          | [OpenFG](https://github.com/OpenNeuralRendering/OpenFG), [OpenSR](https://github.com/OpenNeuralRendering/OpenSR) | GPL-3.0-or-later |
+          | [janblade/F5](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass), [Dagherbou/OptiScaler_DLSSNR](https://github.com/Dagherbou/OptiScaler_DLSSNR), [wilsjo2/PreSR-Multipass](https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass) | GPL-3.0 |
+          | DLSS5-Feeder (Jean-Laurent ROUZIES ve NIGos), Kien | MIT |
+          | [MatheusGViana](https://github.com/MatheusGViana/dlss-5-amd-project) | Belirtilmemiş |
+          | [TheAutomatic](https://github.com/TheAutomatic/dlss-5-amd-project) (OpenNR’nin yararlandığı zamanlama çalışmaları) | PolyForm NC |
+          | [OptiScalerDp4aUnlock](https://github.com/Coldwood1026/OptiScalerDp4aUnlock) (Coldwood1026 ve YiBoF), burak113/OptiScaler, [NRLive](https://github.com/Caliel666/NRLive) | GPL-3.0 |
+          | [RenoDX](https://github.com/clshortfuse/renodx) (clshortfuse), PEQHUB/RenoDX-DLSS5-Generic, [FoveatedDLSS5](https://github.com/maximedgoulet/FoveatedDLSS5), Dear ImGui | MIT |
+          | AMD FidelityFX SDK, [AMD Display Library](https://github.com/GPUOpen-LibrariesAndSDKs/display-library) | SDK lisansları, MIT başlık dosyaları |
+          | Intel XeSS SDK | Intel Simplified Software License |
+          | Microsoft DirectX Agility SDK | Microsoft lisansı |
+          | FreeType | FTL |
+
+          </details>
+
+          ## Lisans
+
+          Lemmylevni [GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.18/LICENSE), [Mochizuki](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.18/third_party/mochizuki/LICENSE) MIT, [F5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.18/OptiScaler/legacy_motion/LICENSE) GPL-3.0 lisanslıdır. Diğer lisans ve atıflar kaynakta ve paketin `Licenses` klasöründedir.
+
+          Lemmylevni’nin NVIDIA, AMD veya Intel ile resmî bağlantısı yoktur. DLSS, FSR ve XeSS ilgili şirketlerin ticari markalarıdır.
+
+          ## Geliştirme
+
+          [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.18) · [Proje rehberi](docs/PROJE-REHBERI.md) · [Dal envanteri](DAL-ENVANTERI.md)
+          README218
+          cat > evidence/2.1.18/README.md <<'REPORT218'
+          # Lemmylevni 2.1.18 · Kaynak ve test sonuçları
+
+          [Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.18/Lemmylevni-2.1.18-Tam-Kurulum.zip) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.18) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/4f4caf75cc7c102290cd331e74d5c32c5a9f095f) · [Yayın çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/@YAYIN_RUN@)
+
+          **[Derleme ve testlerde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796) 14 işin tamamı geçti.** WARP denetimlerinden biri ilk denemede hata verdi. 2.1.18 paketinin fiziksel ekran kartında ve oyunda çalıştığı henüz doğrulanmadı.
+
+          ## Paket kimliği
+
+          | Kayıt | Değer |
+          |---|---|
+          | Etiket ve sabit dal | `lemmylevni-2.1.18` · `kaynak/2.1.18` |
+          | Kaynak kaydı | `4f4caf75cc7c102290cd331e74d5c32c5a9f095f` |
+          | GitHub yayın ve dosya numaraları | `@RELEASE_ID@` · `@ASSET_ID@` |
+          | ZIP | `Lemmylevni-2.1.18-Tam-Kurulum.zip` · 417.782.672 bayt |
+          | ZIP SHA-256 | `f2f120f0f3abd3eb7fe7f795ecaaa9c724c8fbc8675544bf11fe2e74cdbaffc8` |
+
+          İndirilen ZIP’in CRC denetimi geçti. `SHA256SUMS.txt` içindeki 1.739 dosya doğrulandı. İki Mochizuki modeli [2.1.17 Ekstrapolasyon](../2.1.17-ekstrapolasyon/README.md) paketiyle aynı. Önceki paketle 1.523 dosya aynı kaldı. Özet listesi dahil 82 dosya değişti, 135 dosya eklendi. Çıkarılan dosya yok. [İzin verilen farklar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/4f4caf75cc7c102290cd331e74d5c32c5a9f095f/tests/lemmylevni2/delta218.tsv)
+
+          ## Doğrulanan davranışlar
+
+          - [4.608 profil denemesinde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796/job/159645465628) seçim, güç, kayıt ve yeniden açma sınandı. Ortak Hızlı ve eski Sade profilleri Sade ile açılıyor. Yeni kurulumda Gerçek geçişler seçili. Parlak kenar koruması yalnız Sade’de yeni kuralı kullanıyor.
+          - [Windows kurucu testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796/job/159663471573) x86 ve x64’te temiz kurulum, 2.1.17’den yükseltme, geri dönüş, onarım ve kaldırmayı kapsıyor. Denetimler bilerek bozulan 25 paketi reddetti. Sistem, hata ayıklama katmanı ve 32 bit köprüyle açılış testleri de geçti.
+          - [OptiScaler #1379](https://github.com/optiscaler/OptiScaler/commit/be683657fe27881c91f7ed1d900cefa8e280c5bf) için eski kodda dar yığın testi başarısız oldu. [Windows denemesinde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796/job/159645525750) düzeltme sonrası dar ve normal yığın, iç içe çağrı ve istisna aktarımı geçti.
+
+          ## Görüntü karşılaştırması
+
+          [Vulkan deneyi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796/job/159645523493) gerçek RenoDX kodunu, yazılım sürücüsünü ve yapay bir ağı kullandı. Ağ girdileri, geçmiş sıfırlama işaretleri ve RGB çıktıları bit bit eşleşti. Gerçek geçişler ve Ekstrapolasyon için referans [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57), Sade için [5dba0cd5’teki V3](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/5dba0cd57ce243dc2ac42d4a2297559881c7886e) idi.
+
+          Ayrı yerel denemede özel derlenmiş lavapipe üzerinde eğitimli büyük Mochizuki modeli kullanıldı. Sade 3,00 gücünde, 320 × 320 boyutunda dört karede beş ağ çağrısının giriş ve çıkışları, sıfırlama işaretleri ve son RGB kareleri V3 ile birebir eşleşti. Bu kısa deneme [5786ab30](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/5786ab306631e7324c5387cec684c1f9da29b45f) üzerinde yapıldı. [Sonraki değişiklikler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/5786ab306631e7324c5387cec684c1f9da29b45f...4f4caf75cc7c102290cd331e74d5c32c5a9f095f) yalnız test ve iş akışı dosyalarında.
+
+          ## Açık kalan WARP hatası
+
+          [İlk çalışmada](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796/job/159634858418) `renk-sahne (2160)` işi durdu. Bu işin 97 × 65 boyutlu referans testinde D3D12 doğrulama katmanı ton eşlemenin `Down` adımında iki dokunun yazma durumuyla ilgili 1358 hatası verdi.
+
+          [Aynı kod ve test ayarlarıyla tekrarda](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796/job/159645463536) doğrulama açıkken 96 kare geçti. Hatanın nedeni belirlenemedi. Tekrarın geçmesi sorunun giderildiğini kanıtlamıyor.
+
+          ## Önceki test paketinin ölçümleri
+
+          [24 Aralık oyun kaydı](../2.1.17-sade/oyun-analizi/24-aralik.md) yalnız `5dba0cd5` paketine ait. RX 9070 XT, 1440p ve Sade V3 3,00 kullanıldı. Gerçek FPS, kare üretiminden önceki hızı gösteriyor.
+
+          | Oyun | NR süresi | Gerçek FPS | Kare üretimi |
+          |---|---:|---:|---|
+          | World at War | 13,2 ms | 60–62 | XeFG 3× |
+          | Cronos | 5,5 ms | 51 | Kapalı |
+
+          [Önceki yazılımsal testte](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/f8ceb5e4eb660f53576ce871d9aca957a57d6743/arastirma/genel/GENEL-SONUC.md) 2,00 ve 3,00 güçte çizgi izi Sade için 1,06 ve 1,10, Ortak Hızlı için 2,34 ve 2,78 çıktı. Düşük değer daha iyi. Koyu yüzeyde gri şerit ve ani ışıkta yeşilimsi leke görülebiliyor. 2.1.17 ile aynı sahnede FPS karşılaştırması yapılmadı.
+          REPORT218
+      - name: Envanteri ve kalici baglantilari guncelle
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY218'
+          import os, re
+          from pathlib import Path
+          from urllib.parse import urlparse, unquote
+
+          e = os.environ
+          repo = 'https://github.com/' + e['GITHUB_REPOSITORY']
+          commit = e['TARGET']
+          run = e['GITHUB_RUN_ID']
+          release, asset = e['RELEASE_ID'], e['ASSET_ID']
+          previous = [(e['OLD_A'], e['SHA_A']), (e['OLD_B'], e['SHA_B'])]
+
+          def edit(file, begin, end, new):
+              p = Path(file)
+              s = p.read_text()
+              if s.count(begin) != 1:
+                  raise SystemExit('Unexpected section in ' + file)
+              i = s.index(begin)
+              j = s.index(end, i + len(begin))
+              p.write_text(s[:i] + new.strip() + '\n\n' + s[j:])
+
+          report = Path('evidence/2.1.18/README.md')
+          report.write_text(report.read_text().replace('@YAYIN_RUN@', run).replace('@RELEASE_ID@', release).replace('@ASSET_ID@', asset))
+
+          edit('AGENTS.md', '## 4b. Güncel temel', '### 17 Aralık', f"""
+          ## 4b. Güncel temel · 2.1.18
+
+          - [Ana paket]({repo}/releases/tag/lemmylevni-2.1.18) · [Sabit kaynak]({repo}/tree/kaynak/2.1.18) · [Testler](evidence/2.1.18/README.md) · [Dal envanteri](DAL-ENVANTERI.md)
+          - `kaynak/2.1.18` ve `lemmylevni-2.1.18` aynı [`{commit}`]({repo}/commit/{commit}) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.18`.
+          - Varsayılan Gerçek geçişlerdir. Sade, eski Ortak Hızlı ve Sade profillerini V3 görüntüsüyle açar. Ekstrapolasyon ayrı seçilir. Sade’nin derinlik adımı için normal `renodx_il.spv` ve `renodx_il_ga.spv` dosyalarını da koruyun.
+          - 2.1.18’in [14 CI işi]({repo}/actions/runs/51640513796) geçti. Modeller 2.1.17 Ekstrapolasyon paketinden geldi. [Oyun ölçümleri](evidence/2.1.17-sade/oyun-analizi/24-aralik.md) önceki test paketine aittir.
+          - Yeni çalışmalara sabit kaynaktan başlayın. [Elenen yöntemleri](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) ve [açık kalan bulguları](evidence/2.1.18/README.md) inceleyin.
+          - [Yayını]({repo}/actions/runs/{run}) yalnız depo sahibi elle başlatır. Sonraki sürüme geçerken 2.1.18’e özel belge ve dal kapatma işini kaldırın. Bu işi başka sürüm için tekrarlamayın.
+          """)
+          edit('docs/PROJE-REHBERI.md', '## Güncel temel', '- [Denenip elenen yöntemler]', f"""
+          ## Güncel temel · 2.1.18
+
+          [Kurulum](../README.md#kurulum) · [Kaynak]({repo}/tree/kaynak/2.1.18) · [Geliştirme]({repo}/tree/work/lemmylevni-2.1.18) · [Testler ve açık bulgular](../evidence/2.1.18/README.md)
+
+          [4f4caf75]({repo}/commit/{commit}) kaydında üç geçiş modu var. Gerçek geçişler varsayılandır. `MochizukiRenoPassesMode=1` ve `MochizukiRenoFastUseExtrapolation=false` Sade’yi seçer. İkinci değerin açık olması Ekstrapolasyon’u seçer. Parlak kenar koruması Sade’deki yeni kuralla, diğer iki yöntemde önceki süzgeçle çalışır.
+
+          - [2.1.17 Ekstrapolasyon]({repo}/commit/{previous[0][1]}) ve [Sade testleri]({repo}/commit/{previous[1][1]}) sabit kaynak geçmişindedir.
+          - [Önceki oyun kayıtları](../evidence/2.1.17-sade/oyun-analizi/24-aralik.md) ve [2.1.18 dosya farkları]({repo}/blob/{commit}/tests/lemmylevni2/delta218.tsv)
+          """)
+          edit('evidence/README.md', '## 2.1.17 · Ana paket', '## 2.1.17 · Sade V1', """
+          ## 2.1.18 · Ana paket
+
+          [Kaynak, yayın, kurulum ve görüntü testleri](2.1.18/README.md) · [Dal envanteri](../DAL-ENVANTERI.md) · [Çalışma arşivi](arsiv/README.md)
+
+          ## 2.1.17 · Ekstrapolasyon
+
+          [Önceki ana paket](2.1.17-ekstrapolasyon/README.md) · [Kurulum ve 2.2’den dönüş](2.1.17-ekstrapolasyon/kurulum.md) · [Deney yöntemi](2.1.17-ekstrapolasyon/YONTEM.md) · [Ölçümler](2.1.17-ekstrapolasyon/sonuc.json)
+          """)
+          edit('evidence/README.md', 'Gerçek 2 Geçiş’e yakın,', '<details>', f"""
+          [24 Aralık 2026 oyun kayıtları](2.1.17-sade/oyun-analizi/24-aralik.md) Sade V3 denemesine aittir. [Son test kaydı]({repo}/commit/{previous[1][1]}) 2.1.18’in temelidir.
+          """)
+          edit('evidence/2.1.17-sade/README.md', '> Yayımlanmadı.', '24 Aralık 2026 · [Kaynak dalı]', """
+          > Bu deneme ayrı bir sürüm olarak yayımlanmadı. Sade V3, [2.1.18](../2.1.18/README.md) içinde Sade adıyla yer alıyor. İki oyunun kayıtları önceki test paketine aittir.
+          """)
+          edit('DAL-ENVANTERI.md', '## 22 Aralık 2026 · Lemmylevni 2.1.17', '## 24 Aralık 2026 · Temizlik sonucu', f"""
+          ## Lemmylevni 2.1.18 · Ana sürüm
+
+          [Tam kurulum]({repo}/releases/download/lemmylevni-2.1.18/Lemmylevni-2.1.18-Tam-Kurulum.zip) · [Yayın]({repo}/releases/tag/lemmylevni-2.1.18) · [Sabit kaynak]({repo}/tree/kaynak/2.1.18) · [Geliştirme]({repo}/tree/work/lemmylevni-2.1.18) · [Doğrulama](evidence/2.1.18/README.md)
+
+          `kaynak/2.1.18` ve `lemmylevni-2.1.18` aynı [`{commit}`]({repo}/commit/{commit}) kaydındadır. Yayın {release}, dosya {asset}, boyut 417.782.672 bayt.
+
+          - ZIP SHA-256 `{e['EXPECTED_ZIP']}`
+          - [Derleme ve testler]({repo}/actions/runs/51640513796) · [Yayın denetimi]({repo}/actions/runs/{run})
+          - [Önceki ana sürüm](evidence/2.1.17-ekstrapolasyon/README.md) · [Geri dönüş](evidence/2.1.17-ekstrapolasyon/kurulum.md) · [Sade testleri](evidence/2.1.17-sade/README.md) · [Oyun kayıtları](evidence/README.md)
+          - [Sade’nin ölçümleri]({repo}/tree/f8ceb5e4eb660f53576ce871d9aca957a57d6743/arastirma/claude-ogrenilmis-gecis) · [2.1.17 envanteri]({repo}/blob/8186f276bccb40721a25bcdc5402d9ceeb4d0957/DAL-ENVANTERI.md)
+
+          ## 2.1.18 sonrası dal temizliği
+
+          İki dalın uçları `kaynak/2.1.18` geçmişinde doğrulandı. Silme öncesinde uçlar kayda alındı. Sabit kaynak dalları ve etiketler korunur.
+
+          | Kapatılacak dal | Son kayıt |
+          |---|---|
+          | `{previous[0][0]}` | [`{previous[0][1]}`]({repo}/commit/{previous[0][1]}) |
+          | `{previous[1][0]}` | [`{previous[1][1]}`]({repo}/commit/{previous[1][1]}) |
+          """)
+          for path in ['evidence/2.1.17-sade/README.md', 'evidence/2.1.17-sade/ESKI-OYUNLAR.md']:
+              p = Path(path)
+              text = p.read_text().replace('[Kaynak dalı]', '[Kaynak kaydı]').replace('[test dalında]', '[test kaydında]')
+              for name, sha in previous:
+                  text = text.replace('/tree/' + name + ')', '/commit/' + sha + ')').replace('/blob/' + name + '/', '/blob/' + sha + '/')
+              p.write_text(text)
+          for p in Path('.').rglob('*.md'):
+              text = re.sub(r'^```.*?^```.*?$', '', p.read_text(encoding='utf-8-sig'), flags=re.S|re.M)
+              for raw in re.findall(r'\]\(([^)]+)\)', text):
+                  u = urlparse(unquote(raw))
+                  if any('/' + name in u.path for name, sha in previous):
+                      raise SystemExit(f'Old branch link in {p}: {raw}')
+                  if not u.scheme and u.path and not (p.parent/u.path).exists():
+                      raise SystemExit(f'Missing link in {p}: {raw}')
+          PY218
+      - name: Uclari kaydet ve yalniz onayli iki dali birlikte kapat
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          test "$R" = temelturhandestanoglu-beep/lemm-v1-
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ && "$ASSET_ID" =~ ^[0-9]+$ ]]
+          verify_release() {
+            local info
+            info=$(gh api "repos/$R/releases/latest" --jq '[.id, .tag_name, .draft, .prerelease, (.assets | length), .assets[0].id, .assets[0].name, .assets[0].size, .assets[0].digest] | map(tostring) | join(" ")')
+            test "$info" = "$RELEASE_ID lemmylevni-2.1.18 false false 1 $ASSET_ID Lemmylevni-2.1.18-Tam-Kurulum.zip 417782672 sha256:$EXPECTED_ZIP"
+            test "$(gh api "repos/$R/git/ref/tags/lemmylevni-2.1.18" --jq .object.sha)" = "$TARGET"
+            test "$(gh api "repos/$R/git/ref/heads/kaynak/2.1.18" --jq .object.sha)" = "$TARGET"
+          }
+          verify_release
+          test "$(git rev-parse origin/ana)" = "$GITHUB_SHA"
+          test "$(git rev-parse origin/kaynak/2.1.18)" = "$TARGET"
+          test "$(git rev-parse "origin/$OLD_A")" = "$SHA_A"
+          test "$(git rev-parse "origin/$OLD_B")" = "$SHA_B"
+          git merge-base --is-ancestor "$SHA_A" origin/kaynak/2.1.18
+          git merge-base --is-ancestor "$SHA_B" origin/kaynak/2.1.18
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- README.md AGENTS.md DAL-ENVANTERI.md docs/PROJE-REHBERI.md evidence/README.md evidence/2.1.18/README.md evidence/2.1.17-sade/{README,ESKI-OYUNLAR}.md
+          git diff --cached --check
+          git diff --cached --stat
+          git commit -m '2.1.18 yayınını belgele, iki eski dalın uçlarını kaydet ve bağlantıları sabitle [skip ci]'
+          export INVENTORY="$(git rev-parse HEAD)"
+          test "$(git ls-remote origin refs/heads/ana | cut -f1)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/ana
+          test "$(git ls-remote origin refs/heads/ana | cut -f1)" = "$INVENTORY"
+          for sha in "$SHA_A" "$SHA_B"; do
+            git show "$INVENTORY:DAL-ENVANTERI.md" | grep -F "$sha" > /dev/null
+          done
+          verify_release
+          # Refuse both deletions unless the server itself still advertises all three pinned heads.
+          hooks="$RUNNER_TEMP/heads-218"
+          mkdir -p "$hooks"
+          cat > "$hooks/pre-push" <<'HOOK'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          a=0 b=0 docs=0
+          while read -r local_ref new remote_ref old; do
+            case "$remote_ref" in
+              "refs/heads/$OLD_A") [[ "$new" =~ ^0{40}$ && "$old" == "$SHA_A" ]] || exit 1; a=1 ;;
+              "refs/heads/$OLD_B") [[ "$new" =~ ^0{40}$ && "$old" == "$SHA_B" ]] || exit 1; b=1 ;;
+              refs/heads/ana) [[ "$old" == "$INVENTORY" && "$new" == "$(git rev-parse HEAD)" ]] || exit 1; docs=1 ;;
+              *) exit 1 ;;
+            esac
+          done
+          test "$a$b$docs" = 111
+          HOOK
+          chmod +x "$hooks/pre-push"
+          sed -i -e 's/^| Kapatılacak dal |/| Kapatılan dal |/' -e 's/Silme öncesinde uçlar kayda alındı\./Uçları kayda alındıktan sonra iki çalışma dalı kaldırıldı./' DAL-ENVANTERI.md
+          git add -- DAL-ENVANTERI.md
+          git commit -m '2.1.18 geçmişindeki iki eski çalışma dalının kapanışını kaydet [skip ci]'
+          git -c core.hooksPath="$hooks" push --atomic origin HEAD:refs/heads/ana ":refs/heads/$OLD_A" ":refs/heads/$OLD_B"
+          remaining=$(git ls-remote --heads origin "refs/heads/$OLD_A" "refs/heads/$OLD_B")
+          test -z "$remaining"
+          test "$(git ls-remote origin refs/heads/ana | cut -f1)" = "$(git rev-parse HEAD)"
+          verify_release
+          echo "2.1.18 belgeleri ve dal envanteri doğrulandı. İki eski çalışma dalı kapatıldı." >> "$GITHUB_STEP_SUMMARY"
