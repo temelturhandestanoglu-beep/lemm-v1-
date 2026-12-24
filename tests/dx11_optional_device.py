@@ -8,16 +8,23 @@ import tempfile
 def main():
     root = Path(__file__).resolve().parents[1]
     src = (root / "OptiScaler/hooks/D3D11_Hooks.cpp").read_text(encoding="utf-8-sig")
+    # The device lists as they are in State.h, behind their own lock
+    state = (root / "OptiScaler/State.h").read_text(encoding="utf-8-sig")
+    lists = state[state.index("    void AddD3D12Device(ID3D12Device* device)"):]
+    lists = lists[:lists.index("std::mutex _devicesMutex;") + len("std::mutex _devicesMutex;")].replace("private:", "public:")
     parts = [r"""
+#include <algorithm>
 #include <cassert>
+#include <mutex>
 #include <vector>
 #define LOG_INFO(...)
 #define LOG_FUNC_RESULT(...)
 constexpr int S_OK = 0;
 struct ID3D11Device {};
+struct ID3D12Device {};
 struct State {
     ID3D11Device *currentD3D12Device = nullptr;
-    std::vector<ID3D11Device*> d3d11Devices;
+""" + lists + r"""
     static State& Instance() { static State s; return s; }
 };
 int captured;
@@ -46,18 +53,20 @@ int main(int argc, char** argv) {
                 for (bool dx12 : {false, true}) {
                     state.currentD3D12Device = dx12 ? &device : nullptr;
                     captured = 0;
-                    state.d3d11Devices.clear();
+                    state._d3d11Devices.clear();
                     assert(entry(result, out, rtss) == result);
                     const bool have = result == S_OK && out == &valid;
-                    assert(state.d3d11Devices.size() == unsigned(have));
-                    if (have) assert(state.d3d11Devices.front() == &device);
+                    assert(state._d3d11Devices.size() == unsigned(have) && state._d3d12Devices.empty());
+                    if (have) assert(state._d3d11Devices.front() == &device);
+                    assert(state.IsD3D11Device(&device) == have);
+                    assert(state.LastD3D11Device() == (have ? &device : nullptr));
                     assert(captured == int(have && !dx12 && !(rtss && entry == On12CreateDevice)));
                 }
 }
 """)
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / "optional-device"
-        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-fsanitize=undefined",
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-fsanitize=undefined",
                         "-fno-sanitize-recover=all", "-x", "c++", "-", "-o", exe],
                        input="\n".join(parts), text=True, check=True)
         failed = []
