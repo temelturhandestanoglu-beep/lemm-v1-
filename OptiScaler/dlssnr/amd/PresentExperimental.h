@@ -2,6 +2,7 @@
 #include "AmdBridge.h"
 #include <dlssnr/Performance212.h>
 #include <dlssnr/FrameEvents213.h>
+#include <dlssnr/FrameBeat219.h>
 #ifndef LEMMY_GUARD_DXBC
 #include "PresentShaders212.h"
 #endif
@@ -972,11 +973,13 @@ struct Context
             neural = false;
         }
         // The previous frame ran on the GPU while the game prepared this one; its list and descriptors are reused now.
+        const auto ready219 = DlssNr::Beat219::Now();
         if (!WaitForFrame())
         {
             TimedOut("on the previous frame");
             return false;
         }
+        DlssNr::Beat219::Tell(ready219);
         heldBack.Reset();
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());

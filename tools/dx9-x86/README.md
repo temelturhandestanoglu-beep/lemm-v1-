@@ -98,12 +98,14 @@ With `Pipelined=true` (the default) the game side hands a frame over and returns
 which renders its next frame while the host presents; the host's answer is collected at the next
 Present, before the shared copy is written again. `Pipelined=false` waits for the host at every Present.
 
-With NR the game is ready long before that answer: it spends most of the frame waiting for it, with a
-finished frame made from mouse and keys it read before the wait. *Lower latency in old games* in the menu
-(`Game32LateStart` under `[DlssNr]`, off by default) holds the game after its Present for most of that
-time instead, so it reads them later and still hands the frame over at the same moment
-(`Latency219.h`; `dx9-x86.log` says once in 3600 frames how long). `Pipelined=false` gets there too, but
-costs frames wherever the game or its drawing needs more than the time NR leaves.
+With NR a frame waits twice: finished, in the game, for that answer, and in the host until the card is done
+with the frame before. *Lower latency in old games* in the menu (`Game32LateStart` under `[DlssNr]`, off by
+default) begins the game's next frame as late as it still is there when the card is free for it, so the mouse
+and keys in it are that much younger. The host tells with every answer when the card was free for that frame
+and how long the frame had lain ready; the start is measured from that and moves with it (`Latency219.h`;
+`dx9-x86.log` says once in 3600 frames how long the game was held). A stutter of the game that the two waits
+used to hide can then be seen. `Pipelined=false` takes only the first of the two away, and costs frames
+wherever the game or its drawing needs more than the time NR leaves.
 
 The host presents at the interval the game asked for. At interval 0 it presents with tearing allowed,
 so a game without vsync is not held to the display's rate.

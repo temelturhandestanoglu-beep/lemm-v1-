@@ -81,6 +81,7 @@ struct Host
     Handle pipe, game;
     HWND window = nullptr, surface = nullptr;
     uint32_t (*overlayState)() = nullptr;
+    void (*frameBeat)(int64_t*, int64_t*) = nullptr;
     void (*addText)(const wchar_t*, uint32_t) = nullptr;
     ComPtr<IDXGIFactory2> factory;
     ComPtr<ID3D11Device> device;
@@ -107,7 +108,7 @@ struct Host
         section.reset();
     }
 
-    bool Reply(Kind kind, Result result, uint32_t error = 0, uint64_t frame = 0, uint32_t state = 0)
+    bool Reply(Kind kind, Result result, uint32_t error = 0, uint64_t frame = 0, uint32_t state = 0, uint32_t freed = 0)
     {
         Ack ack;
         ack.header.kind = kind;
@@ -117,6 +118,7 @@ struct Host
         ack.generation = build.generation;
         ack.frame = frame;
         ack.state = state;
+        ack.freed = freed;
         return Send(pipe.value, game.value, &ack, sizeof(ack));
     }
 
@@ -313,12 +315,23 @@ struct Host
         }
         if (!shared && SUCCEEDED(hr))
             transfer.HostFrame(frame.generation, frame.id, presentStart, presentEnd, transfer.Stamp());
-        const uint32_t state = overlayState ? overlayState() : 0;
+        uint32_t state = overlayState ? overlayState() & StateBits : 0, freed = 0;
+        // For the game side's late start (Latency219.h): when the card was free for this frame, how long it lay ready.
+        if ((state & StateHold) && frameBeat)
+        {
+            int64_t at = 0, lay = 0;
+            frameBeat(&at, &lay);
+            if (at)
+            {
+                freed = std::max(static_cast<uint32_t>(Microseconds(at)), 1u);
+                state |= static_cast<uint32_t>(std::clamp<int64_t>(Microseconds(lay), 0, 0xFFFFFF)) << StateReady;
+            }
+        }
         if (++presented == 1 || presented % 600 == 0)
             Log("frame %llu presented (%llu so far) at interval %u, Present %08lX, menu %u, frame generation %u",
                 frame.id, presented, frame.syncInterval, hr, state & StateMenu, (state & StateFrameGen) >> 1);
         return Reply(Kind::Frame, FAILED(hr) ? Result::Failed : Result::Presented, static_cast<uint32_t>(hr), frame.id,
-                     state);
+                     state, freed);
     }
 
     int Run()
@@ -394,6 +407,7 @@ int wmain(int argc, wchar_t** argv)
         return 66;
     host.overlayState = reinterpret_cast<uint32_t (*)()>(GetProcAddress(opti, "OptiScalerOverlayState"));
     host.addText = reinterpret_cast<void (*)(const wchar_t*, uint32_t)>(GetProcAddress(opti, "OptiScalerAddText"));
+    host.frameBeat = reinterpret_cast<void (*)(int64_t*, int64_t*)>(GetProcAddress(opti, "OptiScalerFrameBeat"));
     WaitForOptiScalerThreads(opti);
     host.pipe.reset(
         CreateFileW(argv[1], GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));

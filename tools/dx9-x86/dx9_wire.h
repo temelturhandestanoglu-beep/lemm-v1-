@@ -42,8 +42,22 @@ enum class Transport : uint32_t
     SharedMemory = 2
 };
 // Ack::state, OptiScaler's own state read by the host after each Present. StateHooked: OptiScaler
-// wrapped a swap chain. StateHold: [DlssNr] Game32LateStart is on (Latency219.h, 2.1.19).
-constexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4, StateHold = 8;
+// wrapped a swap chain. StateHold: [DlssNr] Game32LateStart is on (Latency219.h, 2.1.19). With it, above the
+// low eight bits, how long the frame lay ready in the host before the card was free for it, in microseconds.
+constexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4, StateHold = 8, StateBits = 0xFF;
+constexpr unsigned StateReady = 8;
+
+// The performance counter in microseconds: one clock for both processes.
+inline int64_t Microseconds(int64_t ticks)
+{
+    static const int64_t frequency = []
+    {
+        LARGE_INTEGER f {};
+        QueryPerformanceFrequency(&f);
+        return f.QuadPart;
+    }();
+    return ticks / frequency * 1000000 + ticks % frequency * 1000000 / frequency;
+}
 
 #pragma pack(push, 1)
 struct Header
@@ -81,7 +95,8 @@ struct Ack
     Result result = Result::Failed;
     uint32_t error = 0;
     uint64_t generation = 0, frame = 0;
-    uint32_t state = 0, reserved = 0;
+    // freed: with StateHold, when the card was free for this frame: Microseconds, the low 32 bits; 0: not known.
+    uint32_t state = 0, freed = 0;
 };
 #pragma pack(pop)
 static_assert(sizeof(Header) == 16 && sizeof(Hello) == 16 && sizeof(Build) == 40 && sizeof(Frame) == 56);

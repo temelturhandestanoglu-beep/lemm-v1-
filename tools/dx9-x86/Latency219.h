@@ -1,19 +1,23 @@
 #pragma once
-// 2.1.19: lets the 32-bit game begin its next frame later, by time it would only have spent waiting (bridge.h, Present).
+// 2.1.19: lets the 32-bit game begin its next frame later, by time that frame would only have spent waiting (bridge.h, Present).
 //
-// With NR the graphics card is the slowest link. The game hands a frame over, goes on at once, has the next one ready after
-// 1 to 3 ms and then waits at its Present for the answer to the frame before: 13 of 14 to 16 ms (World at War with XeFG and
-// Call of Duty 2 with OpenFG, 24 December 2026), holding a finished frame made from mouse and keys it read before that wait.
-// Held for most of that time before it goes on, it reads them that much later and still hands the frame over at the same
-// moment. The host, NR and frame generation see no difference, nor does the frame rate.
+// With NR the graphics card is the slowest link, and a frame waits twice for it: in the game, finished, for the answer to the
+// frame before (13 of 14 to 16 ms in World at War with XeFG and Call of Duty 2 with OpenFG, 24 December 2026), and in the host
+// until the card is done with that frame. All of it is made from mouse and keys the game read before the first of the two waits.
 //
-// How long comes from measurement. `idle` is the time the game had nothing to do in a frame: what it waited for the answer and
-// what it had been held. It is held for the idle time all but the three shortest of the last 64 frames had, less Spare. The
-// hold grows slowly. A frame that comes late anyway (it did not have to wait for the answer) cuts it by a quarter at once.
+// Begun later, a frame reads them later and still is there when the card can take it. The moment that counts is the one the card
+// comes free, and the host tells it: with every answer, when the card was free for that frame (`freed`) and how long the frame had
+// lain ready by then (`behind`). It comes round with NR's own beat, so the game's next frame is begun a set time (After) behind
+// the last one told. How long comes from measurement: behind the moment before it, a frame could have begun as late as it did
+// begin, plus what it waited for the answer, plus what it lay ready in the host. All but the shortest of the last 64 such times,
+// less a reserve of a fifth of a frame for what comes unforeseen, is where the start moves to, a tenth of a millisecond a frame.
 //
-// The card can use that time up unseen: it may not get to the game's drawing while it works on NR, and the copy of the game's
-// frame is ready later then. The host has the frame before still in hand, which covers a few milliseconds of that (Slack).
-// Beyond it the hold is cut, and that length is not tried again for a while.
+// Where the card runs out of work (the host did not have to wait at all) the reserve was not enough: the start moves back by one
+// at once, and three such frames in a row end the hold for a while, for twice as long each time. A game that is slower than NR, or
+// a host that waits for something else (vertical sync), never has a frame lying ready: there nothing is held at all. Nor above 83
+// frames a second, where little is won and a reserve is soon used up.
+//
+// What it gives away: a stutter of the game longer than the reserve used to be hidden by the two waits and now is seen.
 //
 // Times in microseconds. No Windows calls: tests/latency219.cpp runs it on a model of the whole chain.
 #include <algorithm>
@@ -22,61 +26,73 @@
 
 namespace latency219
 {
-class Hold
+class Start
 {
   public:
-    static constexpr int Window = 64, Shortest = 3;   // of the window, how many short ones are passed over
-    static constexpr int64_t Spare = 2000;            // the game still waits this long for the answer
-    static constexpr int64_t Begin = 8000, End = 6500; // idle time a hold needs to begin, and to go on
-    static constexpr int64_t Rise = 50, Fall = 500;   // a frame
-    static constexpr int64_t Late = 300;              // waited less than this for the answer: the frame came late
-    static constexpr int64_t Longest = 30000;
-    static constexpr int64_t MostSlack = 3500, SlackFrom = 6000;
-    static constexpr int Bad = 20, TooBad = 60;       // one frame copied too late weighs as much as 20 good ones
-    static constexpr int Again = 1200;                // frames until a length the card did not allow is tried again
+    static constexpr int Window = 64;
+    static constexpr int64_t Rise = 100, Fall = 500;                  // a frame
+    static constexpr int64_t LeastReserve = 3000, MostReserve = 7000; // a fifth of a frame, within these
+    static constexpr int64_t Empty = 300;                             // lay ready less than this: the card waited for it
+    static constexpr int64_t Longest = 60000;                         // a hold
+    static constexpr int64_t Shortest = 12000;                        // a frame, for it to be worth it
+    static constexpr int Lost = 3, FirstRest = 300, LongestRest = 20000, Good = 2000; // frames
 
-    int64_t Length() const { return length; }
+    // The game's next frame is begun this long after the moment last told; 0: at once.
+    int64_t After() const { return after; }
     void Reset() { *this = {}; }
 
-    // One frame: how long the game waited for the answer to the one before, how long it then took to hand its own over, and
-    // how long it had been held before it began it.
-    void Frame(int64_t waited, int64_t handing, int64_t held)
+    // One frame, once its answer is here: how long after the moment told before it the game began it, how long the game then
+    // waited for the answer to the one before, how long the frame lay ready in the host, the time since the last hand-over,
+    // and whether the game had been held for it.
+    void Frame(int64_t began, int64_t waited, int64_t behind, int64_t period, bool held)
     {
-        waited = std::max<int64_t>(waited, 0);
-        handing = std::max<int64_t>(handing, 0);
-        held = std::max<int64_t>(held, 0);
-        quickest = std::min(quickest, handing);
-        idle[at] = int32_t(std::min<int64_t>(waited + held, INT32_MAX));
+        period = std::clamp<int64_t>(period, 0, 200000);
+        mean = mean ? mean + (period - mean) / 32 : period;
+        const int64_t reserve = Reserve();
+        const bool empty = behind < Empty;
+        latest[at] = began + std::max<int64_t>(waited, 0) + (empty ? -reserve : behind);
         at = (at + 1) % Window;
         seen = std::min(seen + 1, Window);
-        ++since;
-        if (held > Late && waited < Late)
-            length = std::min(length, held - held / 4);
-        if (seen < Window)
+        if (!empty)
+            lost = 0;
+        else if (held)
+        {
+            after = std::max<int64_t>(after - reserve, 0);
+            if (++lost >= Lost)
+            {
+                after = at = seen = lost = good = 0;
+                rest = pause;
+                pause = std::min(2 * pause, LongestRest);
+                return;
+            }
+        }
+        if (held && ++good >= Good)
+        {
+            good = 0;
+            pause = FirstRest;
+        }
+        if (rest)
+        {
+            --rest;
             return;
-        auto sorted = idle;
-        std::nth_element(sorted.begin(), sorted.begin() + Shortest, sorted.end());
-        const int64_t usual = sorted[Shortest];
-        const int64_t slack = std::clamp((usual - SlackFrom) / 2, int64_t(0), MostSlack);
-        bad = std::max(bad - 1, 0) + (held > Late && handing - quickest > slack ? Bad : 0);
-        if (bad >= TooBad)
-        {
-            ceiling = std::max<int64_t>(held - 1000, 0);
-            length = std::min(length, ceiling);
-            bad = since = 0;
         }
-        else if (since > Again)
-        {
-            ceiling = std::min(ceiling + 500, Longest);
-            since = 0;
-        }
-        const int64_t wanted = usual >= (length ? End : Begin) ? std::min(usual - Spare, ceiling) : 0;
-        length = wanted > length ? std::min(wanted, length + Rise) : std::max(wanted, length - Fall);
+        if (mean < Shortest)
+            after = std::max<int64_t>(after - Fall, 0);
+        if (seen < Window || mean < Shortest)
+            return;
+        auto sorted = latest;
+        std::nth_element(sorted.begin(), sorted.begin() + 1, sorted.end());
+        const int64_t wanted = sorted[1] - reserve;
+        if (!after) // from where the game begins its frames by itself
+            after = std::clamp<int64_t>(began, 0, std::max<int64_t>(wanted, 0));
+        after = std::max<int64_t>(wanted > after ? std::min(wanted, after + Rise) : std::max(wanted, after - Fall), 0);
     }
 
   private:
-    std::array<int32_t, Window> idle {};
-    int at = 0, seen = 0, bad = 0, since = 0;
-    int64_t length = 0, quickest = INT32_MAX, ceiling = Longest;
+    int64_t Reserve() const { return std::clamp(mean / 5, LeastReserve, MostReserve); }
+
+    std::array<int64_t, Window> latest {};
+    int64_t after = 0, mean = 0;
+    int at = 0, seen = 0, lost = 0, good = 0, rest = 0, pause = FirstRest;
 };
 } // namespace latency219

@@ -103,15 +103,9 @@ bool Setting(const wchar_t* key, bool fallback)
 // Microseconds.
 int64_t Clock()
 {
-    static const int64_t frequency = []
-    {
-        LARGE_INTEGER f {};
-        QueryPerformanceFrequency(&f);
-        return f.QuadPart;
-    }();
     LARGE_INTEGER now {};
     QueryPerformanceCounter(&now);
-    return now.QuadPart / frequency * 1000000 + now.QuadPart % frequency * 1000000 / frequency;
+    return Microseconds(now.QuadPart);
 }
 
 // Holds this thread for about that long. Only on a high-resolution timer (Windows 10 1803 and later): the ordinary one may
@@ -732,17 +726,34 @@ template <class Api> struct Bridge
     // A frame posted to the host whose answer is collected at the next Present (or before anything
     // else uses the pipe), so the game renders its next frame while the host presents this one.
     uint64_t pending = 0;
-    // 2.1.19, with the option on (StateHold): the game begins its next frame later by time it would only wait for that
-    // answer. heldFor: how long it was held after its last Present. tally: what the log says once a minute or so.
-    latency219::Hold hold;
+    // 2.1.19, with the option on (StateHold): the game begins its next frame a set time after the moment the card was
+    // last free for one (Latency219.h). heldFor: how long it was held for that after its last Present. told, ready:
+    // what the last answer said of its frame (when the card was free for it, 0: not known; how long it had lain ready).
+    // anchor: the moment the frame the game is making was begun from, began: how long after it. flight: the frame
+    // whose answer comes next, as far as this side measured it. tally: what the log says once a minute or so.
+    latency219::Start start;
     Rest rest;
-    int64_t heldFor = 0;
+    int64_t heldFor = 0, anchor = 0, began = 0, handedAt = 0;
+    uint32_t told = 0, ready = 0;
     bool holding = false;
     struct
     {
+        int64_t began = 0, waited = 0, period = 0;
+        bool held = false, known = false;
+    } flight;
+    struct
+    {
         uint32_t frames = 0, late = 0;
-        int64_t held = 0, waited = 0, handing = 0;
+        int64_t held = 0, waited = 0, ready = 0;
     } tally;
+    void Forget()
+    {
+        start.Reset();
+        heldFor = anchor = began = handedAt = 0;
+        told = ready = 0;
+        flight = {};
+        tally = {};
+    }
     // The host starts on its own thread while the game presents natively, then takes the window.
     enum class Link
     {
@@ -779,7 +790,7 @@ template <class Api> struct Bridge
         link = Link::Down;
         built = false;
         pending = 0;
-        hold.Reset();
+        Forget();
         MenuChanged(false);
     }
 
@@ -1104,38 +1115,53 @@ template <class Api> struct Bridge
         pending = frame;
         if (!pipelined)
             return Answer();
-        LetGo(answered - arrived, answered, held);
+        LetGo(answered - arrived, held);
         return true;
     }
 
-    // The frame is handed over and the game goes on: at once, or with the option on (StateHold) after the time it would
-    // otherwise have waited for the answer with its next frame already finished (Latency219.h).
-    void LetGo(int64_t waited, int64_t answered, int64_t held)
+    // The frame is handed over and the game goes on: at once, or with the option on (StateHold) as late as its next frame
+    // may begin and still be there when the card is free for it (Latency219.h).
+    void LetGo(int64_t waited, int64_t held)
     {
         const bool on = (status.state & StateHold) != 0;
         if (on != holding)
         {
             holding = on;
-            hold.Reset();
-            tally = {};
+            Forget();
             Log("late start %s", on ? "on" : "off");
         }
         if (!on)
             return;
         const int64_t handed = Clock();
-        hold.Frame(waited, handed - answered, held);
-        tally.held += held;
-        tally.waited += waited;
-        tally.handing += handed - answered;
-        tally.late += held && waited < latency219::Hold::Late ? 1 : 0;
-        if (++tally.frames == 3600)
+        if (flight.known && told)
         {
-            Log("late start: held %.2f ms a frame, then waited %.2f ms for the host, handing over %.2f ms, %u of %u late",
-                tally.held / 3.6e6, tally.waited / 3.6e6, tally.handing / 3.6e6, tally.late, tally.frames);
-            tally = {};
+            start.Frame(flight.began, flight.waited, ready, flight.period, flight.held);
+            tally.held += held;
+            tally.waited += waited;
+            tally.ready += ready;
+            tally.late += flight.held && ready < latency219::Start::Empty ? 1 : 0;
+            if (++tally.frames == 3600)
+            {
+                Log("late start: held %.2f ms a frame, then waited %.2f ms for the host, ready %.2f ms before the card was free, "
+                    "%u of %u too late",
+                    tally.held / 3.6e6, tally.waited / 3.6e6, tally.ready / 3.6e6, tally.late, tally.frames);
+                tally = {};
+            }
         }
-        rest.For(hold.Length() - (Clock() - handed));
-        heldFor = hold.Length() ? Clock() - handed : 0;
+        // (a pause of the game, a loading screen, says nothing about its frames)
+        const int64_t period = handed - handedAt;
+        flight = { began, waited, period, held > 0, anchor && handedAt && period < 250000 };
+        handedAt = handed;
+        anchor = told ? handed - static_cast<int64_t>(static_cast<uint32_t>(handed) - told) : 0;
+        told = 0;
+        const int64_t until =
+            anchor && start.After() ? std::min(anchor + start.After(), handed + latency219::Start::Longest) : 0;
+        if (until > handed)
+        {
+            rest.For(until - Clock());
+            heldFor = Clock() - handed;
+        }
+        began = anchor ? Clock() - anchor : 0;
     }
 
     // Collects the answer to the frame in flight; false when the host failed it.
@@ -1163,7 +1189,9 @@ template <class Api> struct Bridge
             return false;
         }
         TraceFrame(&stage, ack.generation, id, false);
-        status.state = ack.state;
+        status.state = ack.state & StateBits;
+        told = ack.freed;
+        ready = ack.state >> StateReady;
         MenuChanged((ack.state & StateMenu) != 0);
         status.menuFrames += menuOpen ? 1 : 0;
         ++sinceStart;

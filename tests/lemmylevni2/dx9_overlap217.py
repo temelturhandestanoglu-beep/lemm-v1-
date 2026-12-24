@@ -52,8 +52,8 @@ cpp = (f'#define LATE {int(late)}\n' + (f'#include "{root}/tools/dx9-x86/Latency
 // A tick is a millisecond here. H: the game is held, for as long as asked.
 int64_t Clock() { return int64_t(nowTick) * 1000; }
 struct Rest { void For(int64_t us) { if (us > 0) { ops+='H'; nowTick += unsigned((us + 999) / 1000); } } };
-constexpr unsigned StateHold=8;
-unsigned stateOnAck=0;
+constexpr unsigned StateHold=8, StateBits=0xFF, StateReady=8;
+unsigned stateOnAck=0, freedOnAck=0;
 using ULONGLONG = uint64_t;
 struct Stage;
 struct Api {
@@ -83,7 +83,7 @@ enum class Result { Presented, Failed, DeviceLost };
 namespace dx9wire {
 struct Frame { uint64_t generation,id; unsigned syncInterval,textCount; wchar_t text[16]; };
 }
-struct Ack { Result result=Result::Presented; uint64_t frame=0; unsigned state=0,error=0; uint64_t generation=42; };
+struct Ack { Result result=Result::Presented; uint64_t frame=0; unsigned state=0,freed=0,error=0; uint64_t generation=42; };
 uint64_t sent=0;
 int fail=0;
 Packed snapshot{};
@@ -92,7 +92,7 @@ bool Collect(int,int,Kind,Ack& a,unsigned timeout) {
     assert(timeout==30000 && view==snapshot); // Never overwrite the prior host source before ACK.
     nowTick=std::max(nowTick,hostReady);
     a.frame=sent+(fail==2);
-    a.state=stateOnAck;
+    a.state=stateOnAck; a.freed=freedOnAck;
     if(fail==3) a.result=Result::DeviceLost;
     if(deviceLostOnAck) Api::lost=true;
     return fail!=1;
@@ -192,13 +192,14 @@ int main() {
         assert(nowTick==(on&&!late ? std::max(gpu,host) : gpu+host));
     }
 #if LATE
-    // A game that needs `own` ticks for a frame, and a host that answers `busy` ticks after the last answer it could give.
-    // When each frame is handed over, and when the game began it.
-    struct Times { std::vector<unsigned> handed, began; size_t holds=0; };
+    // A game that needs `own` ticks for a frame, and a card that needs `busy` for NR on it. The host has the frame when it is
+    // handed over, waits for the card, tells when it was free and how long the frame lay ready, and answers a tick later.
+    // When the card took each frame, and when the game began it.
+    struct Times { std::vector<unsigned> taken, began; size_t holds=0; };
     const auto session=[&](unsigned state,unsigned own,unsigned busy,int frames) {
-        reset(); nowTick=hostReady=0; gpuTicks=0; deferred=false; stateOnAck=state; status={};
+        reset(); nowTick=100; hostReady=0; gpuTicks=0; deferred=false; stateOnAck=state; freedOnAck=0; status={};
         Times t;
-        unsigned from=0;
+        unsigned free=0;
         for(int i=0;i<frames;++i) {
             t.began.push_back(nowTick);
             nowTick+=own;
@@ -207,26 +208,32 @@ int main() {
             assert(call(&d));
             assert(ops.substr(0,i?6:5)==(i?"SRALUT":"SRLUT") && ops.size()<=size_t(i?7:6)); // The same order, the hold last.
             t.holds+=ops.back()=='H';
-            const unsigned back=ops.back()=='H' ? nowTick-unsigned((bridge.heldFor+999)/1000) : nowTick;
-            t.handed.push_back(back);
-            hostReady=std::max(back,from)+busy;
-            from=hostReady-busy;
+            const unsigned handed=ops.back()=='H' ? nowTick-unsigned((bridge.heldFor+999)/1000) : nowTick, got=std::max(handed,free);
+            t.taken.push_back(got);
+            free=got+busy; hostReady=got+1;
+            stateOnAck=state|((got-handed)*1000)<<StateReady; freedOnAck=got*1000;
         }
         return t;
     };
     const auto off=session(0,2,15,4000), on=session(StateHold,2,15,4000);
-    assert(!off.holds && on.holds>3900 && off.handed==on.handed);  // Not a frame is handed over later.
-    assert(on.began.back()>=off.began.back()+10);                  // What the game reads is 10 ms and more younger.
-    const auto slow=session(StateHold,14,15,1000), waiting=session(StateHold,2,8,1000);
-    assert(!slow.holds && !waiting.holds);                         // No time to spare: the game is left alone.
+    assert(!off.holds && on.holds>3800 && off.taken==on.taken);    // Not a frame reaches the card later.
+    assert(on.began.back()>=off.began.back()+20);                  // What the game reads is 20 ms and more younger.
+    const auto near=session(StateHold,14,15,4000), nearOff=session(0,14,15,4000);
+    assert(near.taken==nearOff.taken && near.began.back()>=nearOff.began.back()+8); // Also of a game that waits for nothing itself.
+    const auto slow=session(StateHold,16,15,1000), fast=session(StateHold,2,8,1000);
+    assert(!slow.holds && !fast.holds);                            // Slower than NR, or fast enough already: left alone.
+    // A host that tells nothing (NR off): left alone too. The next frame NR takes begins the measuring again.
+    session(StateHold,2,15,400);
+    assert(bridge.heldFor>0);
+    freedOnAck=0; hostReady=nowTick; ops.clear(); assert(call(&d) && ops=="SRALUT" && !bridge.heldFor && !bridge.anchor);
     // The option goes off, or the host is lost: at once as before.
     session(StateHold,2,15,400);
     assert(bridge.heldFor>0);
-    stateOnAck=0; hostReady=nowTick+20; ops.clear(); assert(call(&d) && ops=="SRALUT" && !bridge.heldFor);
+    stateOnAck=0; hostReady=nowTick+20; ops.clear(); assert(call(&d) && ops=="SRALUT" && !bridge.heldFor && !bridge.start.After());
     session(StateHold,2,15,400);
     fail=1; ops.clear(); assert(!call(&d) && ops=="SRA" && !bridge.heldFor);
     fail=0; bridge.pipelined=false; stateOnAck=StateHold; bridge.pending=0; ops.clear(); assert(call(&d) && ops=="SRLUTA" && !bridge.heldFor);
-    reset(); stateOnAck=0; hostReady=0;
+    reset(); stateOnAck=freedOnAck=0; hostReady=0;
 #endif
     std::puts("PASS DX9 overlap: 4096 fresh frames, 64 delay cases, ACK ownership, partial borders, opt-out, shared, direct, errors and transitions");
 }

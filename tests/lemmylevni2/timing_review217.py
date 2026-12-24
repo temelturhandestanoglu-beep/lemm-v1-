@@ -486,22 +486,32 @@ for file, (before, after, edits) in REVIEW_218_SADE.items():
 # hold the game after its Present for time it would only wait (Latency219.h, tests/latency219.cpp, dx9_overlap217.py). One
 # option, off: then the bridge does what it did.
 REVIEW_219 = {
-    'tools/dx9-x86/bridge.h': ('c50f7a013340f01fc3da042f6425eecd5522ca6b', '550b25aa1890dd93e82c2876a4c4ffad69d72dbc', (
+    'tools/dx9-x86/bridge.h': ('c50f7a013340f01fc3da042f6425eecd5522ca6b', 'dd7dd1b8b71216b19daa493c085b9ff9b609b720', (
         (22, 23, b''),
         (24, 25, b''),
-        (101, 135, b''),
-        (734, 745, b''),
-        (781, 782, b''),
-        (996, 998, b''),
-        (1044, 1045, b''),
-        (1047, 1048, b''),
-        (1104, 1138, b'        return pipelined || Answer();\n'),
+        (101, 129, b''),
+        (728, 756, b''),
+        (792, 793, b''),
+        (1007, 1009, b''),
+        (1055, 1056, b''),
+        (1058, 1059, b''),
+        (1115, 1164, b'        return pipelined || Answer();\n'),
+        (1191, 1194, b'        status.state = ack.state;\n'),
     )),
-    'tools/dx9-x86/dx9_wire.h': ('77d6ae70d29854cce07abb8eb12303d79f9165f5', '8279da405054291bc4b02eb6bbdbeb9f149d8b6d', (
-        (44, 46, b'// wrapped a swap chain.\nconstexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4;\n'),
+    'tools/dx9-x86/dx9_wire.h': ('77d6ae70d29854cce07abb8eb12303d79f9165f5', '1875bcdd6e16809578b6e76af9a9923906bef3df', (
+        (44, 60, b'// wrapped a swap chain.\nconstexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4;\n'),
+        (97, 99, b'    uint32_t state = 0, reserved = 0;\n'),
     )),
-    'tools/dx9-x86/README.md': ('7bf65c0338c32de1c16a87e1a688e19abe449f95', '69ae726b295bb0c1d7ff74b3c66377762cbd7ced', (
-        (99, 107, b''),
+    'tools/dx9-x86/host.cpp': ('d73c323daa908a7a4523778f34cd3af93a2a8380', 'ec821561fa7836cf4fd6726f71883c7edd7df861', (
+        (83, 84, b''),
+        (110, 111, b'    bool Reply(Kind kind, Result result, uint32_t error = 0, uint64_t frame = 0, uint32_t state = 0)\n'),
+        (120, 121, b''),
+        (317, 329, b'        const uint32_t state = overlayState ? overlayState() : 0;\n'),
+        (333, 334, b'                     state);\n'),
+        (409, 410, b''),
+    )),
+    'tools/dx9-x86/README.md': ('7bf65c0338c32de1c16a87e1a688e19abe449f95', 'a55b68e6b829affb4a0fbd3f56822cc1b167fdee', (
+        (99, 109, b''),
     )),
     'OptiScaler/menu/i18n/keys.inl': ('75eb70124dd34154eea9b538fbf04104f0cd5f56', '74020e4ea128a37424911d77fb1c9f34dfda76b9', (
         (899, 900, b''),

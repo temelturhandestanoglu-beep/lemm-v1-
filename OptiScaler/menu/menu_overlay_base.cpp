@@ -4,6 +4,7 @@
 
 #include <Config.h>
 #include <State.h>
+#include <dlssnr/FrameBeat219.h>
 #include <framegen/IFGFeature_Dx12.h>
 #include <menu/input/input_system.h>
 #include <Logger.h>
@@ -64,6 +65,13 @@ extern "C" __declspec(dllexport) uint32_t OptiScalerOverlayState()
     if (Config::Instance()->Game32LateStart.value_or_default())
         state |= 8u;
     return state;
+}
+
+// With bit 3 set, read by the same host after each Present: when the graphics card was free for the frame it presented and
+// how long that frame had lain ready by then, in ticks of the performance counter. 0: NR did not take the frame.
+extern "C" __declspec(dllexport) void OptiScalerFrameBeat(int64_t* freed, int64_t* ready)
+{
+    DlssNr::Beat219::Take(freed, ready);
 }
 
 // Text typed into the 32-bit game's window while the menu is open, passed on by the same host:
