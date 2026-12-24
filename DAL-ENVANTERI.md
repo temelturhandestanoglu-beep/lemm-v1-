@@ -13,9 +13,9 @@
 
 ## 2.1.18 sonrası dal temizliği
 
-İki dalın uçları `kaynak/2.1.18` geçmişinde doğrulandı. Silme öncesinde uçlar kayda alındı. Sabit kaynak dalları ve etiketler korunur.
+İki dalın uçları `kaynak/2.1.18` geçmişinde doğrulandı. Uçları kayda alındıktan sonra iki çalışma dalı kaldırıldı. Sabit kaynak dalları ve etiketler korunur.
 
-| Kapatılacak dal | Son kayıt |
+| Kapatılan dal | Son kayıt |
 |---|---|
 | `work/lemmylevni-2.1.17-ekstrapolasyon` | [`470134b9f015f512f67a7b077c7961140f268a57`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57) |
 | `work/lemmylevni-2.1.17-sade-test` | [`ea48b704de73912175f1dfc24855f71175c049ae`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ea48b704de73912175f1dfc24855f71175c049ae) |
