@@ -588,6 +588,7 @@ struct Stage::Impl {
     // stand-in for the binding slots of images not made, slots their programs do not read in that configuration.
     VkFormat frame_fmt = VK_FORMAT_UNDEFINED, decoded_fmt = VK_FORMAT_UNDEFINED;
     Image ph16;
+    Image no_history, no_history_z;   // 1x1, of the look history's own integer formats: bound where Detail stability is off
     void ensure(VkCommandBuffer cmd, Image& im, uint32_t w, uint32_t h, VkFormat f, VkImageUsageFlags usage) {
         if (im.handle) return;
         im = make_image(w, h, f, usage);
@@ -1457,10 +1458,10 @@ struct Stage::Impl {
         look::Constants lc = look::make_constants(shaping, lf);
         const VkImageView mv = motion.view ? motion.view : original.view ? original.view : ph16.view;
         const bool motion_borrowed = borrow && borrow->motion;
-        const VkImageView hist_out = temporal ? pl.history[pl.hist.written ^ 1u].view : look_out.view;
-        const VkImageView hist_in = temporal ? pl.history[pl.hist.written].view : look_out.view;
-        const VkImageView hist_out_z = temporal ? pl.history_z[pl.hist.written ^ 1u].view : look_out.view;
-        const VkImageView hist_in_z = temporal ? pl.history_z[pl.hist.written].view : look_out.view;
+        const VkImageView hist_out = temporal ? pl.history[pl.hist.written ^ 1u].view : no_history.view;
+        const VkImageView hist_in = temporal ? pl.history[pl.hist.written].view : no_history.view;
+        const VkImageView hist_out_z = temporal ? pl.history_z[pl.hist.written ^ 1u].view : no_history_z.view;
+        const VkImageView hist_in_z = temporal ? pl.history_z[pl.hist.written].view : no_history_z.view;
         const VkImageView upp = up_proxy.handle ? up_proxy.view : look_out.view;
         const VkImageView upn = up_neural.handle ? up_neural.view : look_out.view;
         const VkImageView ba = band_a.handle ? band_a.view : look_out.view, bb = band_b.handle ? band_b.view : look_out.view;
@@ -1610,6 +1611,8 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
     m.neural = m.make_image(NW, NH, VK_FORMAT_R16G16B16A16_SFLOAT, rw);
     m.block_mean = m.make_image((W + 31) / 32, (H + 31) / 32, VK_FORMAT_R32G32B32A32_SFLOAT, rw);
     m.ph16 = m.make_image(1, 1, VK_FORMAT_R16G16B16A16_SFLOAT, rw);
+    m.no_history = m.make_image(1, 1, VK_FORMAT_R32G32_UINT, VK_IMAGE_USAGE_STORAGE_BIT);
+    m.no_history_z = m.make_image(1, 1, VK_FORMAT_R32_UINT, VK_IMAGE_USAGE_STORAGE_BIT);
     if (m.hdr) {
         m.scale = m.make_image(1, 1, VK_FORMAT_R32G32B32A32_SFLOAT, rw);
         m.commit = m.make_image(1, 1, VK_FORMAT_R32G32B32A32_SFLOAT, rw);
@@ -1695,7 +1698,7 @@ Stage::~Stage() {
     for (Image* im : {&m.original, &m.work0, &m.work_a, &m.work_b, &m.proxy, &m.neural, &m.look_out, &m.decoded,
                       &m.decoded_alt, &m.block_mean, &m.scale, &m.commit, &m.motion, &m.exposure, &m.up_proxy,
                       &m.up_neural, &m.band_a, &m.band_b, &m.band_max_a, &m.band_max_b, &m.work_p, &m.prep_keep,
-                      &m.first_out, &m.ph16})
+                      &m.first_out, &m.ph16, &m.no_history, &m.no_history_z})
         m.destroy(*im);
     for (Image* im : {&m.st_fineh, &m.st_fbadd, &m.st_d0, &m.st_d1, &m.st_t0, &m.st_t1, &m.st_g0, &m.st_g1, &m.st_f0[0], &m.st_f0[1], &m.st_f1[0], &m.st_f1[1]}) m.destroy(*im);
     m.each_il_image([&](Image& i) { m.destroy(i); });
