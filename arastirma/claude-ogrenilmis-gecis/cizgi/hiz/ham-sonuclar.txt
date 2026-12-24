@@ -1,0 +1,55 @@
+23 Aralik 23:36 h14 (h14b ayni kod, yorumlar duzeltildi)
+- uc zorunlu deger (3,00, ucuncu sinavin on sahnesi): kenar izi 2,562 (sinir 2,836; y1 2,578), acik duvar 0,243 (1,000; y1 0,225), kask arkasi ton 0,953 (1,351; y1 0,951)
+- 1. bolum (c7, on sahne): ag girdisi ayni; en kotu ort 0,151 (sinir 0,40), >2 kod 0,24 % (0,60), >4 0,063 % (0,20), kanal kaymasi 0,010 (0,10)  GECTI
+- 2. bolum (gp, hp; dogru sirali kayit): en kotu ort 0,285, >2 0,39 %, >4 0,163 %, kayma 0,012  GECTI
+- 2. bolumun ILK olcumu gecersizdi: Gercek 2'nin kare basina iki cevapli kaydi Sade'nin tek cevapli sirasina oynatilmisti (h12: >4 en cok 2,0 %)
+- h12 ile fark: guvenilir cizgi paketteki gibi dokuz yakin yeri piksel piksel sayiyor (h13); h14 = h13 bit bit
+
+24 Aralik 00:51 h18 (h14b'den: 7. adim kalkti, agin girdisi/cevabi/bu karenin olcumu ayri resimlerde; piramit 0. adimda + tek kucuk adim 6; ilk gecisin girdisi karenin kendisi; guven okumasi yalniz gerekli grupta)
+- h14b ile fark: c1 S2/S3 deger basina %0,001, h1 %0,006 / %0,011; en cok 1 kod. Ag girdisi bit bit ayni.
+- 1. bolum (c7): en kotu ort 0,151, >2 0,24 %, >4 0,063 %, kayma 0,010  GECTI
+- 2. bolum (gp, hp): en kotu ort 0,285, >2 0,39 %, >4 0,163 %, kayma 0,012  GECTI
+- resim trafigi hesabi (1440p, piksel basina bayt): h14b 223, h18 ~150, Ekstrapolasyon ~55
+- urun testindeki "bir bir okuyan" karsilastirma artik degerleri kendisi karsilastiriyor (derleyici, ayni degerden 1 kodluk farkli resim cikarabiliyordu; deger farki yok)
+- 3. bolum (2560x1440 dort gercek resim, kaba vektor), 24 Aralik 00:51-00:56: ort 0,039 / 0,041 / 0,045 / 0,043; >2 en cok 0,18 %, >4 en cok 0,064 %; kare kare degisim y1 ile ayni (1,528/1,529; 1,492/1,494; 1,686/1,685; 1,246/1,248). Blok siniri orani 1,13 / 1,01 / 1,17 / 1,11: ucuncu resim (cas) siniri (1,15) ASIYOR  -> 3. BOLUM KALDI (03:29'da fark edildi; ilk yazdigim 'en cok 1,13, gecti' yanlisti)
+- 213x117 (tek sayili boy): ag girdisi iki guc, dort duzende bit bit ayni
+- Uc zorunlu olcu (h18, 24 Aralik 03:13): ortalama kenar izi 2,562 (sinir 2,836), acik duvar 0,243 (1,000), kask arkasi ton 0,953 (1,351)  GECTI; h14 ile ayni
+- 131x75 ve 213x117 (tek sayili): ag girdisi, yontem gecisleri, eksik dosya  GECTI
+- "Bir bir okuyan" karsilastirma yanlis yeri ve yanlis adresi yakaliyor (ikisi de kirmizi)
+- 1920x1080 gercek resim derinliksiz: 2,00 ort 0,061 >2 0,23 % >4 0,067 %; 3,00 ort 0,082 >2 0,28 % >4 0,082 %
+- yerel Linux testleri: hepsi gecti (listede kalan sdr_quality217 diye bir dosya hic yoktu, liste hatasi)
+- 1920x1080 uzaktaki kucuk figurler: KUCUK .12 derinlikli 2,00 ort 0,063 >2 0,29 % >4 0,078 %; 3,00 0,023 / 0,08 / 0,027; KUCUK .05 derinliksiz 2,00 0,060 / 0,28 / 0,075; 3,00 0,086 / 0,33 / 0,087
+- 1920x1080 hybrid derinlikli: 2,00 0,065 / 0,27 / 0,070; 3,00 0,026 / 0,10 / 0,034
+- cozunurluk degisimi (ayni surec ve aygit, 640x360 <-> 1024x576, dort tur): ayri surectekiyle bit bit ayni
+
+24 Aralik 03:30-04:00  h18'de KUSUR bulundu ve giderildi
+- blok kenari: acilan duvarin degeri blok basina bir kez hesaplaniyor, piksel yalniz kendi blogunu okuyordu; duz duvarda blok kenarinda ort 0,29, en cok 9,5 kod sicrama (y1: 0,047 / 4,0). Ilk sinavin 3. bolumunde cas resmi 1,17 (sinir 1,15) ile bunu gosteriyordu.
+- h19: dort bloktan, renge ve dayanaga gore agirlikli okuma; h21: tek turda toplama; h22: satir yerlesimi tek tur. cas: 1,17 -> 0,95; ort 0,045 -> 0,042. Duz duvar: 0,044 / 1,2.
+- h23: karenin resmi kopyalanmiyor (motor m.proxy ile il_base'i degistiriyor), -8 bayt/piksel; goruntu ve ag girdisi h22 ile bit bit ayni (gp HDR, hp SDR).
+- AMD acik derleyicisi, 1. adim ters verim: h18 7451, h19 8737, h21 8371, h22 7932
+- uzun kosu (h18, 900 kare: bozuk/eksik vektor, isik, kesme): ag girdisi y1 ve Ortak Hizli ile 900/900 ayni, fark zamanla buyumuyor, bellek sabit (301 MB)
+- h18'in GitHub kosusu 51471269032: hepsi yesil (Vulkan dogrulama katmani dahil)
+- h23 1. bolum (c7): en kotu ort 0,138, >2 0,19 %, >4 0,054 %, kayma 0,008  GECTI
+- h23 2. bolum (gp, hp): en kotu ort 0,244, >2 0,32 %, >4 0,115 %, kayma 0,009  GECTI
+
+24 Aralik 04:00-05:05  h23, ikinci sinav (HIZ-SINAV-2.md)
+- 2560x1440 eski dort: ort 0,037-0,042, >2 en cok 0,16 %, >4 0,042 %, blok 0,91-0,95, %99,9 orani en cok 1,02  GECTI
+- 2560x1440 yeni dort (S2 derinliksiz, S3 derinlikli): ort en cok 0,090, >2 0,34 %, >4 0,095 %, blok en cok 0,98, %99,9 orani en cok 1,12, kayma 0,033, kare kare en cok 1,000 kat  GECTI
+- yeni bes Cronos sahnesi (640x384, gercek ag): c-duz, c-acik, c-fener gecti; c-koridor 2,00: >2 1,09 %, >4 0,231 %; 3,00: >2 1,95 %, >4 0,643 %; c-doku 3,00: >2 0,81 %  KALDI (sinir 0,60 / 0,20). Fark dagilmis tek piksel, cizgi yok.
+- neden: kucuk resimde (genislik < 1440) blok basina en cok 4 parlaklik degeri; genis kontrastli blokta aralik 85 koda cikiyor. Buyuk resimde 8.
+- ayni yogun sahne turu gercek boyda: 1728x972 dort resim (uydurma cevap) >2 en cok 0,16 %, >4 0,049 %; 1728x972 GERCEK ag, madenci: 2,00 >2 0,11 %, >4 0,021 %; 3,00 0,08 / 0,022
+- uc zorunlu (h23): kenar 2,552, acik duvar 0,213, kask ton 0,950  GECTI
+- uzun kosu 900 kare, 3,00 derinlikli ve 2,00 derinliksiz: ag girdisi y1 ve Ortak Hizli ile 900/900 ayni, fark buyumuyor, bellek sabit
+- cozunurluk degisimi iki ayarla sekiz tur: bit bit ayni
+- 1920x1080 (uc ayar), 1280x720, 2560x1440 kucuk figur: hepsi sinirlarin icinde (en cok >2 0,38 %, >4 0,114 %)
+- GitHub 51481040059: hepsi yesil
+- kare yeniden kullanim + Ekstrapolasyon: teknik calisiyor (20 karede 10 ag cagrisi) ama figurun eski siniri iz olarak donuyor, ani isikta renk bozuluyor -> pakete girmez
+
+24 Aralik 05:10-05:25  h29
+- h25: blok boyu ozellestirme sabiti (kSide), 8'lik blokta 11 satir; h26: halkalar pikselin yerinden (8'lik); h28: 14 satir; h29: satir rengi blogun kendi piksellerinden (8'lik). 16'lik blokta h29 = h23 bit bit (1728x972 gercek ag, goruntu + ag girdisi)
+- AMD acik derleyicisi 1. adim: komut h23 6734 -> h29 6129, ters verim 7932 -> 7632
+- 3. sinav (HIZ-SINAV-3.md), yedi yeni sahne: ort en cok 0,306 (i-orman), >2 en cok 0,19 %, >4 en cok 0,018 %, kayma 0,007  GECTI
+- gorulmus sahneler h29: c7 ort en cok 0,119, >2 0,06 %, >4 0,014 %; gp/hp ort 0,218, >2 0,07 %, >4 0,024 %; c5 >2 0,54 %, >4 0,100 %
+- uc zorunlu h29: 2,570 / 0,217 / 0,952  GECTI
+- halkalari buyuk resimde de pikselden okumak (h27): 1. adimin ters verimi 7632 -> 12735; gercek boyda fark zaten kucuk (>2 0,11 %), alinmadi
+- yarim duyarlikli islem (h24): AMD derleyicisinde kazanc yok, alinmadi
