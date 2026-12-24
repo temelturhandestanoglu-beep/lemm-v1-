@@ -385,11 +385,20 @@ struct Play11
 
 template <typename Play> static void Run(bool leave)
 {
+    // ACILIS_MS: so many milliseconds a frame, 120 frames six times over (the 32-bit bridge's host needs a second to come up)
+    const char* pace = std::getenv("ACILIS_MS");
+    const DWORD wait = pace ? DWORD(std::atoi(pace)) : 0;
+    const unsigned times = wait ? 6 : 1;
     auto play = std::make_unique<Play>();
     play->Begin();
-    for (unsigned n = 0; n < 120; ++n)
+    for (unsigned at = 0; at < 120 * times; ++at)
     {
-        play->Frame(n);
+        play->Frame(at);
+        if (wait)
+            Sleep(wait);
+        if (at % times)
+            continue;
+        const unsigned n = at / times;
         if (n == 20 || n == 40)
             Key(play->window, VK_INSERT); // the menu, open and closed
         if (n == 60)

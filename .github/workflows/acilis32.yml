@@ -39,8 +39,9 @@ jobs:
           $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
           & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Api dxgi -Motor mochizuki -Sessiz | Select-Object -Last 8
           Get-ChildItem $oyun, (Join-Path $oyun 'OptiScaler64') -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer } | ForEach-Object { Write-Host $_.FullName $_.Length }
+          $env:ACILIS_MS = '16'
           & (Join-Path $oyun 'acilis217.exe') 2 dx11 leave11
           $kod = $LASTEXITCODE
-          Get-ChildItem $oyun -Recurse -Filter '*.log' | ForEach-Object { Write-Host "== $($_.FullName) $($_.Length)"; Get-Content $_.FullName -Tail 45 }
+          Get-ChildItem $oyun -Recurse -Filter '*.log' | ForEach-Object { Write-Host "== $($_.FullName) $($_.Length)"; Get-Content $_.FullName -Tail 60 }
           Get-Process | Where-Object { $_.ProcessName -like 'OptiScaler*' } | Format-Table | Out-String | Write-Host
           exit $kod
