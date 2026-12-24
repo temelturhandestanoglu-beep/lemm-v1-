@@ -43,7 +43,7 @@ işlemi), yani yalnız iki pikselden ince çizgi geri alınıyor, geniş ışım
 | 10 | Kuralın doğurduğu yeni koyu benek | sildiği beneklerin en çok 1/20'si |
 | 11 | Kısılmadan kalmış parlak benek | sildiğinden az |
 
-## Sonuç (24 Aralık, 15:05)
+## Sonuç (24 Aralık, 14:57)
 
 Ürünün son metni (`de58ac9a`), Sade V3. Gerçek resimler ve ikinci çizilmiş küme, kuralın son hâline göre bir kez puanlandı.
 
@@ -73,3 +73,10 @@ aynı ya da 2 fazla (8,7/11,0/3,6/3,5 → 9,7/11,0/5,8/5,3).
 denemeler ince demirlerde koyu çizgi yaptı, bırakıldı. İnce direklerin kendi parlaması da kalıyor.
 
 Ekran kartı süresi ölçülmedi. Oyunda denenmedi.
+
+## Puanlamadan sonra (24 Aralık, 15:28–16:13)
+
+- **Sonsuz değer.** 30,7 milyon piksel sonsuz, geçersiz, eksi ve çok büyük değerlerle denendi. NR’nin cevabı sınırdaki bir pikselde sonsuzsa kural geçersiz sayı üretiyordu (1007 piksel). Artık öyle pikselde kural çalışmıyor (`27c214ca`), sonuç 0. Geçerli piksellerin hepsi bit bit aynı.
+- **Öbür düzeltmelerle birlikte** (`edge_mix217.py`, WARP): HUD koruması, titreşim azaltma, titretme, ton ve renk eşleme, eski iki güç, tek tek ve birlikte. Kapalıyken ve Sade değilken 83.589.120 değerin hepsi 12:03 paketiyle aynı. Açıkken çizgi 38 → 2,9 ve 42 → 4,7 basamak.
+- **Rastgele değişen ayarlar** (`edge_fuzz217.py`): 160 karede aygıt hatası ve geçersiz sayı yok.
+- **Yeni sahnelerde** (`arastirma/genel`): göze çarpan sınır pikseli 1793 → 570 ve 2347 → 671. Orada yazılan %25 sınırı tutmadı.
