@@ -527,7 +527,7 @@ try
     if (argc == 5)
     {
         // The settled wall's places are read once for a whole group of blocks (il.comp, gather), step 1's nine places once for
-        // a group of pixels (read_around). The picture is, to the bit, the one of a shader that reads them one by one. One
+        // a group of pixels (read_group). The picture is, to the bit, the one of a shader that reads them one by one. One
         // place off is seen in every one of them.
         for (const Setup setup : { Setup { "figure", true, false, 0, false, 5 }, Setup { "figure without depth", false, false, 0, false, 5 },
                                    Setup { "unsettled", true, false, 0, false, 5, true }, Setup { "unsettled without depth", false, false, 0, false, 5, true } })

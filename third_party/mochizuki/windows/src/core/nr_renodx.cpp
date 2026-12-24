@@ -2697,8 +2697,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                     if (mode == 6u) { v[14] = m.il_pyr[4].view; v[15] = m.il_pyr[5].view; }   // (5 and 6)
                 }
                 m.step_pipeline = mode < 8 ? m.programs[program].steps[mode] : VK_NULL_HANDLE;
-                // (Sade: a group for 64 x 64 pixels in step 2, for 512 x 512 in step 6)
-                const uint32_t across = mode == 2u ? 64u : mode == 6u && sade ? 512u : 16u;
+                // (Sade: a group for 8 x 8 blocks in step 2, of 16 pixels or 8 as in ensure_sade, for 512 x 512 pixels in step 6)
+                const uint32_t across = mode == 2u ? (NW >= 1440u ? 128u : 64u) : mode == 6u && sade ? 512u : 16u;
                 m.dispatch(cmd, program, set_of(program, v), &ip, sizeof ip, (NW + across - 1) / across, (NH + across - 1) / across);
                 m.step_pipeline = VK_NULL_HANDLE;
                 m.mark_name.clear();

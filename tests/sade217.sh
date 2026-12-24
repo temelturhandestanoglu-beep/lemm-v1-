@@ -24,7 +24,8 @@ for size in '128 72' '131 75' '640 360'; do
 done
 # The settled wall's places are read once for a group of blocks, and step 1's nine places once for a group of pixels. At sizes
 # with all five grids in use, with blocks of 8 and of 16 pixels: the same picture as with a shader that reads them one by one
-# (apart: step 2's in place of the group's; step 1's beside them, a value that is not the same to the bit spoils the picture),
+# (apart: step 2's in place of the group's; step 1's, the blocks' lines and what a pixel reads at its own place beside them: a value
+# that is not the same to the bit spoils the picture),
 # and another one where the group's places are mixed up (shifted).
 fast=third_party/mochizuki/windows/shaders/renodx-fast
 make_kind() {
@@ -45,8 +46,14 @@ make_kind apart 's/^bool together(int g) { return .*; }/bool together(int g) { r
     's/^uint g_place\[9\];$/uint g_place[9];\nivec2 place_of(uint at) { for (int k = 0; k < 9; ++k) if (at == g_place[k]) return clamp(ivec2(gl_GlobalInvocationID.xy) + kAround[k], ivec2(0), ivec2(pc.size) - 1); return ivec2(0); }\nfloat usable_there(ivec2 c);/' \
     's/^vec4 now_at(uint at) { return \(.*\); }$/vec4 now_at(uint at) { const vec4 kept = \1; const ivec2 c = place_of(at); return kept == halves(vec4(measured(c, imageLoad(Proxy, c).rgb), clamp(imageLoad(Trust, c).r, 0.0, 1.0))) ? kept : vec4(5.0); }/' \
     's/^vec4 own_at(uint at) { return \(.*\); }$/vec4 own_at(uint at) { const vec4 kept = \1; const ivec2 c = place_of(at); vec4 own = pair_at(pc.slot, c); const float lost = pair_at(1u - pc.slot, c).a; if (lost > own.a) own.a = joined_late(own.a, lost, usable_there(c)); return kept == halves(own) ? kept : vec4(5.0); }/' \
-    's/^    colour = vec3(unpackHalf2x16(s_mem\[at + 4u\]), b\.x); was = .*$/&\n    const ivec2 c = place_of(at); if (colour != imageLoad(Proxy, c).rgb || was != pair_at(1u - pc.slot, c).rgb) colour = was = vec3(5.0);/'
-make_kind shifted 's/^        const uint at = 9u \* uint(j);$/        const uint at = 9u * uint(j > 255 ? j - 1 : j);/'
+    's/^    colour = vec3(unpackHalf2x16(s_mem\[at + 4u\]), b\.x); was = .*$/&\n    const ivec2 c = place_of(at); if (colour != imageLoad(Proxy, c).rgb || was != pair_at(1u - pc.slot, c).rgb) colour = was = vec3(5.0);/' \
+    's/^    const float speed = length(g_moves \* pc\.mscale);$/    const float speed = length((g_moves == texelFetch(Motion, ivec2(pc.mbase + min(uvec2(p * vec2(pc.mgrid) \/ vec2(pc.size)), pc.mgrid - 1u)), 0).xy ? g_moves : vec2(5.0)) * pc.mscale);/' \
+    's/^            a = g_raw; .*$/&\n            if (g_raw != imageLoad(Raw, ip) || (pc.slot != 0u \&\& g_into != imageLoad(Put, ip).rgb)) a = vec4(5.0);/' \
+    's/in_group() ? detail_here(b\.rgb) : pair_detail(ip, b\.rgb)/in_group() \&\& abs(detail_here(b.rgb) - pair_detail(ip, b.rgb)) > 1e-4 ? 5.0 : pair_detail(ip, b.rgb)/' \
+    's/^vec2 g_part\[4\];.*$/&\nivec3 g_direct[4];/' \
+    's/^        g_from\[k\] = side() == 16 ? .*$/&\n        g_direct[k] = ivec3(16 * block, int(i));/' \
+    's/^    return vec4(unpackHalf2x16(s_mem\[a\]), unpackHalf2x16(s_mem\[a + 1u\]));$/    const vec4 kept = vec4(unpackHalf2x16(s_mem[a]), unpackHalf2x16(s_mem[a + 1u])); return kept == line_kept(g_direct[k].xy, g_direct[k].z + l, t) ? kept : vec4(5.0);/'
+make_kind shifted 's/^        const uint at = 9u \* (gl_LocalInvocationIndex + 256u \* uint(k));$/        const uint at = 9u * (gl_LocalInvocationIndex + 255u * uint(k));/'
 for size in '704 400' '1472 480'; do
     read -r width height <<< "$size"
     build "$width" "$height"
