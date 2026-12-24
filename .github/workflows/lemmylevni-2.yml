@@ -1046,13 +1046,12 @@ jobs:
           $yeni = (Get-Content $ini) | ForEach-Object {
             if ($_ -match '^\[(.+)\]') { $bolum = $Matches[1] }
             $satir = $_
-            if ($bolum -eq 'DlssNr' -and $_ -match '^(Enabled|PresentWithoutUpscaler)=') { $satir = "$($Matches[1])=true"; $degisen++ }
-            elseif ($bolum -eq 'FrameGen' -and $_ -match '^Enabled=') { $satir = 'Enabled=true'; $degisen++ }
+            if ($bolum -eq 'FrameGen' -and $_ -match '^Enabled=') { $satir = 'Enabled=true'; $degisen++ }
             elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGInput=') { $satir = 'FGInput=upscaler'; $degisen++ }
             elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGOutput=') { $satir = 'FGOutput=xefg'; $degisen++ }
             $satir
           }
-          if ($degisen -ne 5) { throw "$degisen settings of five" }
+          if ($degisen -ne 3) { throw "$degisen settings of three" }   # NR on the final image is on already in a new installation
           $yeni | Set-Content $ini
           & $exe 1 dx11 leave11
           $kod += $LASTEXITCODE
