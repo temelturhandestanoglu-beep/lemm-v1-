@@ -8,11 +8,11 @@ Menü ve kurulum testleriyle yazılımsal görüntü deneyleri [ana paketin rapo
 
 [Çalışma arşivi](arsiv/README.md) · [Kaynak ve yayın kayıtları](../DAL-ENVANTERI.md)
 
-## 2.1.17 · Sade ve Ton ve renk eşleme (test) · Yayımlanmadı
+## 2.1.17 · Sade, Ton ve renk eşleme, OpenFG 0.1.3 (test) · Yayımlanmadı
 
 [Durum ve paketler](2.1.17-sade/README.md) · [Sınavlar ve elenen yöntemler](2.1.17-sade/ARASTIRMA.md) · [Eski oyunlarda XeFG](2.1.17-sade/ESKI-OYUNLAR.md) · [Oyun kayıtları](2.1.17-sade/oyun-analizi/README.md)
 
-Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Aynı pakette NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alan [Ton ve renk eşleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea986d71/arastirma/renk/ton-esleme/SINAV.md) var, kapalı gelir. Güncel test paketi oyun denemesi bekliyor.
+Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Aynı pakette NR’nin bölgeden bölgeye değişen ışık ve renk kaymasını geri alan [Ton ve renk eşleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ea986d71/arastirma/renk/ton-esleme/SINAV.md) var, kapalı gelir. 24 Aralık paketi Sade’yi aynı görüntüyle daha az işe indiriyor ve OpenNR 0.8.1’in OpenFG 0.1.3 ile OpenSR 0.1.4’ünü getiriyor. Oyun denemesi bekliyor.
 
 <details>
 <summary>Önceki 2.1 testleri</summary>
@@ -50,9 +50,9 @@ Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Aynı pa
 
 ## Oyun analizleri
 
-**18 rapor · Kasım ve Aralık 2026**
+**19 rapor · Kasım ve Aralık 2026**
 
-Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni kayıtlar [Sade’nin ilk test paketinden](2.1.17-sade/oyun-analizi/README.md), en yeni yayımlanmış sürüm kaydı [2.1.16’dan](2.1.16/oyun-analizi/README.md).
+Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni kayıtlar [Sade’nin 23 Aralık paketinden](2.1.17-sade/oyun-analizi/23-aralik.md), en yeni yayımlanmış sürüm kaydı [2.1.16’dan](2.1.16/oyun-analizi/README.md).
 
 **Grafikleri açmak için** HTML dosyasını indirip tarayıcıda açın. Yazılı raporları doğrudan GitHub’da okuyabilirsiniz.
 
@@ -60,6 +60,7 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 | Sürüm ve rapor | Oyunlar | Ne ölçüldü? |
 |---|---|---|
+| [2.1.17 Sade (test) · 23 Aralık paketi](2.1.17-sade/oyun-analizi/23-aralik.md) | World at War, Cronos, Call of Duty 2 | RX 9070 XT’de NR süresi ve gerçek kare, ilk paketle karşılaştırma, FPS düşüşünün nedeni, Ton ve renk eşlemenin oyundaki ilk ölçümü |
 | [2.1.17 Sade (test) · İlk paket](2.1.17-sade/oyun-analizi/README.md) · [Ölçümler](2.1.17-sade/oyun-analizi/olcumler.json) | Call of Duty 2, Cronos, World at War | RX 9070 XT’de NR süreleri, Cronos’ta Sade ve Ekstrapolasyon, hızlı dönüşte kaskın arkasındaki iz, iki eski oyunda renk farkı |
 | [2.1.16](2.1.16/oyun-analizi/README.md) · [Ölçümler](2.1.16/oyun-analizi/olcumler.json) | Call of Duty 2, Black Flag Resynced, Cronos, World at War | RX 9070 XT’de NR süreleri ve XeFG, 74 biçim geçişi, 63.600 DX9 aktarımı, 25 SDR kare karşılaştırması |
 | [2.1.15](2.1.15/oyun-analizi/README.md) | World at War, Cronos, Call of Duty 2, Space Marine | NR GPU süresi ve kaynak kare hızı, siyah seviyesi, orta tonlar ve renk farkı, Cronos'ta biçim değişimi takılmaları, 2.1.15 GPU sayaçları |
