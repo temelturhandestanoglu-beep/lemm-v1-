@@ -109,8 +109,12 @@ def main(prior):
                 for i, (_, _, d) in enumerate(seq):
                     p, q = light(off[i]), light(on[i])
                     away = np.abs(d) > 7
-                    if any(mix):
+                    if any(mix[:5]):
                         np.testing.assert_array_equal(on[i][away], off[i][away], err_msg=f'{name} {i}: changed away from the outline')
+                    elif any(mix):
+                        # The match alone writes the picture itself. With any other option the last pass follows and takes it to
+                        # linear light and back: one step of a half float, 0.03 of an 8-bit code.
+                        np.testing.assert_allclose(on[i][away].astype('i4'), off[i][away].astype('i4'), atol=1, rtol=0, err_msg=name)
                     else:
                         np.testing.assert_allclose(q[away], p[away], atol=.3)
                     assert (q <= p + 1.01).all(), (name, i, 'brighter', (q - p).max())
