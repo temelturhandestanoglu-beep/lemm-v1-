@@ -5130,18 +5130,16 @@ struct Session
             if (made && made->reno && key.maxPasses == 1 && !abandon)
             {
                 bool fast = false, styled = false;
-                uint32_t sade = 0;
                 {
                     std::lock_guard snapshot(controlsMutex);
                     const auto& rs = controls.reno;
                     fast = rs.passes_mode == 1;
-                    sade = fast ? rs.fast_sade : 0u;
                     styled = controls.styleGrade && controls.styleGradeAccel &&
                              (rs.style || (!rs.pass_follow[0] && rs.pass_style[0]));
                 }
                 // Leave a cold regular startup alone. A live 2 -> 1 replacement often precedes
                 // choosing the fast route. Prepare it while the previous network can still serve.
-                made->pairReady = made->reno->prepare_fast(abandon, styled, fast || replacing, sade);
+                made->pairReady = made->reno->prepare_fast(abandon, styled, fast || replacing);
                 preparePair = made->pairReady && fast;
             }
         }

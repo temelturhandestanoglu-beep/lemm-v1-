@@ -18,7 +18,7 @@ assert "sf.fast_motion_available = job.fastMotionAvailable;" in runtime
 # 2.1.17 Sade test: reported only for the temporal pair, and only when the stage really ran the rule.
 assert "infoSade.store(path == 2 ? runtime->reno->sade_active() : 0u" in runtime
 assert "if (const uint32_t sade = s->infoSade; info.pass_path == 2 && sade)\n            info.pass_path = 4u + sade;" in runtime
-assert "prepare_fast(abandon, styled, fast || replacing, sade)" in runtime and "sade = fast ? rs.fast_sade : 0u;" in runtime
+assert "prepare_fast(abandon, styled, fast || replacing)" in runtime
 # Every version reaches the stage: the control is a number there, cut to the ones it knows.
 options = (backend / "mochizuki_runtime/MochizukiRenoOptions.inc").read_text()
 assert "RDX_U(reno_fast_sade, fast_sade, 0u, 0, 3)" in options and "out.reno.field = std::clamp(c.member, uint32_t(low), uint32_t(high));" in runtime

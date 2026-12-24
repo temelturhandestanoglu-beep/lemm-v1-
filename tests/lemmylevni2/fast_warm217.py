@@ -112,7 +112,18 @@ int main(){
         const auto before=nontrivial;
         assert(draw(stage,false)==1);
         assert(nontrivial==before); // mode 10 only uses P and N, no full-sized filter intermediates
-        assert(builds==warm && cold+10==warm);
+        assert(builds==warm && cold+10+11==warm); // the pair's ten, and Sade's: V1 has one, V2 and V3 have five each
+        // Every version of the Sade test is ready: a switch in game makes no pipeline, whatever was on before.
+        for (unsigned i=0, was=0;i<64;i++) {
+            auto test=options;
+            test.fast_sade=(was+1+(i+i/5)%3)%4;   // (each of them after each other one)
+            stage.set(test);
+            assert(draw(stage,true)==2 && stage.sade_active()==test.fast_sade && builds==warm);   // (a fresh start of both slots)
+            assert(draw(stage,true)==1 && stage.sade_active()==test.fast_sade && builds==warm);
+            was=test.fast_sade;
+        }
+        stage.set(options);
+        assert(draw(stage,false)==1);
         auto initial=images;
         for(unsigned i=0;i<128;i++) {
             assert(draw(stage,true)==2); // missing vectors must not preserve temporal history
@@ -237,7 +248,10 @@ assert "fast || replacing" in code[ready:ready+90]
 
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
-    for shader in re.findall(r'load\([^\n]*?, "([a-z0-9_]+)",', stage.read_text()):
+    text = stage.read_text()
+    sade = re.findall(r'"(il_sade[0-9]?(?:_ga)?)"', text)
+    assert sorted(sade) == ['il_sade', 'il_sade1', 'il_sade1_ga', 'il_sade2', 'il_sade2_ga', 'il_sade_ga']
+    for shader in re.findall(r'load\([^\n]*?, "([a-z0-9_]+)",', text) + sade:
         (work / f'renodx_{shader}.spv').write_bytes(struct.pack("<5I", 0x07230203, 0, 0, 0, 0))
     (work / 'test.cpp').write_text(cpp)
     subprocess.run(['g++', '-O0', '-std=c++20', '-fno-sanitize-recover=all', '-fsanitize=address,undefined',

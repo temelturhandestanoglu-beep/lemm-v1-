@@ -255,9 +255,8 @@ public:
     // The settings for the next frame (read once per frame).
     void set(const Settings&);
     // Builder only, before publication. Compiles programs but creates no frame images or commands.
-    // `sade`: also the programs of the Sade test's version (Settings::fast_sade), when it is the saved choice.
-    bool prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested = true,
-                      uint32_t sade = 0) noexcept;
+    // The Sade test's three versions are among them, so that none is first compiled in the middle of a game.
+    bool prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested = true) noexcept;
     // Optional on an unpublished Fast 2 stage. The caller reserves frame buffers and safety margin first.
     // No command submission. Failure leaves the normal first-record allocation path intact.
     bool prepare_fast_images(const std::atomic<bool>& stop, uint64_t available_bytes) noexcept;

@@ -1619,7 +1619,7 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
     }
 }
 
-bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested, uint32_t sade) noexcept {
+bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, bool requested) noexcept {
     const char* option = std::getenv("LEMMY_217_FAST_WARMUP");
     if (stop.load(std::memory_order_relaxed) || (option ? std::strcmp(option, "1") != 0 : !requested)) return false;
     auto& m = *impl_;
@@ -1629,11 +1629,14 @@ bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, 
         const auto stable = now_ns();
         m.load_st(false, true, &stop);
         if (accelerated_style) m.ensure_il_ga(Impl::kIlGa, &stop);
-        // A saved Sade test choice. Missing files are no warm-up failure: the shared pair runs instead.
-        if (sade && !m.ensure_sade(sade, accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
-            throw std::runtime_error("warmup cancelled");
-        nr::logf("[nr] RenoDX fast warmup: interleaved %.3f ms, spatial+style %.3f ms (CPU, style=%d)",
-                 double(stable - start) / 1e6, double(now_ns() - stable) / 1e6, int(accelerated_style));
+        const auto graded = now_ns();
+        // Every version of the Sade test: they are compared by switching in game, where a version that is not made yet would
+        // hold the picture for as long as the driver takes. Missing files are no warm-up failure: the shared pair runs instead.
+        for (uint32_t version = 1; version <= 3u; ++version)
+            if (!m.ensure_sade(version, accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
+                throw std::runtime_error("warmup cancelled");
+        nr::logf("[nr] RenoDX fast warmup: interleaved %.3f ms, spatial+style %.3f ms, Sade V1 to V3 %.3f ms (CPU, style=%d)",
+                 double(stable - start) / 1e6, double(graded - stable) / 1e6, double(now_ns() - graded) / 1e6, int(accelerated_style));
         return true;
     } catch (const std::exception& e) {
         nr::logf("[nr] RenoDX fast warmup incomplete: %s", e.what());
