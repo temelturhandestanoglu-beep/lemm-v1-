@@ -22,7 +22,8 @@
 
 #pragma intrinsic(_ReturnAddress)
 
-bool _skipDx11Create = false;
+// Per thread: only the creates nested in ours pass, not another thread's (OpenNR 0.8.1)
+static thread_local bool _skipDx11Create = false;
 
 // DirectX
 using PFN_CreateSamplerState = rewrite_signature<decltype(&ID3D11Device::CreateSamplerState)>::type;
@@ -94,6 +95,10 @@ static void HookToDeviceLocal(ID3D11Device* InDevice)
 {
     if (InDevice == nullptr)
         return;
+
+    // Two threads making their first devices: the second took the hooked function for the original, or cleared it
+    static std::mutex hookMutex;
+    std::scoped_lock lock(hookMutex);
 
     if (o_CreateSamplerState != nullptr)
         return;

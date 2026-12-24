@@ -24,6 +24,7 @@
 #include <magic_enum.hpp>
 // BISECT bridge: fork-only wide-log macros used by the fork proxy body
 #include <spdlog/spdlog.h>
+#include <mutex>
 #include <string>
 #define WLOG_DEBUG(...) spdlog::debug(__VA_ARGS__)
 #define WLOG_INFO(...) spdlog::info(__VA_ARGS__)
@@ -111,6 +112,9 @@ class FfxApiProxy
     inline static FfxModule radiance_dx12_hooked;
     inline static FfxModule main_vk_hooked;
 
+    // A context can be destroyed on Util::DelayedDestroy's thread while the game's makes another. The lock is never held
+    // while calling a module. (OpenNR 0.8.1)
+    inline static std::mutex contextToTypeMutex;
     inline static ankerl::unordered_dense::map<ffxContext, FFXStructType> contextToType;
 
     inline static bool _skipDestroyCalls = false;
@@ -632,7 +636,10 @@ class FfxApiProxy
         const auto recordContextType = [context, type](ffxReturnCode_t result)
         {
             if (result == FFX_API_RETURN_OK && context && *context)
+            {
+                std::scoped_lock lock(contextToTypeMutex);
                 contextToType[*context] = type;
+            }
 
             return result;
         };
@@ -704,15 +711,18 @@ class FfxApiProxy
         ffxReturnCode_t result = FFX_API_RETURN_ERROR;
         auto type = FFXStructType::Unknown;
 
-        if (contextToType.contains(*context))
         {
-            type = contextToType[*context];
-            LOG_DEBUG("Found context type mapping: {}", magic_enum::enum_name(type));
-            contextToType.erase(*context);
-        }
-        else
-        {
-            LOG_DEBUG("No context type mapping found, defaulting to Unknown");
+            std::scoped_lock lock(contextToTypeMutex);
+            if (contextToType.contains(*context))
+            {
+                type = contextToType[*context];
+                LOG_DEBUG("Found context type mapping: {}", magic_enum::enum_name(type));
+                contextToType.erase(*context);
+            }
+            else
+            {
+                LOG_DEBUG("No context type mapping found, defaulting to Unknown");
+            }
         }
 
         // Normal destructor routing
