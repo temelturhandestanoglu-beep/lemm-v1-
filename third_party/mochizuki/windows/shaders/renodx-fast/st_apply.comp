@@ -182,8 +182,8 @@ vec3 strengthened(uvec2 px, vec4 n, vec3 p) {
     vec3 o = n.rgb;
     if (pc.mode == 9u) {   // (Hybrid: hybrid_begin / hybrid_end)
         const vec3 O = A.O;
-        const float dL = O.x - X.x;
-        const float B = st_gfq(CA, CB, vec2(px) + 0.5, X.x, pc.low, mI, vI).r;
+        const float shown = st_shown(X.x), dL = st_shown(O.x) - shown;   // (as st_prep took it)
+        const float B = st_gfq(CA, CB, vec2(px) + 0.5, shown, pc.low, mI, vI).r;
         const float F = texelFetch(FineH, ivec2(px), 0).r;
         const float amp = pc.base * B + pc.fine * F + (pc.nohalo > 0.5 ? 0.0 : pc.halo) * (dL - B - F);
         const vec2 dab = O.yz - X.yz;

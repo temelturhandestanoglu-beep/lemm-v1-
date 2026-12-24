@@ -3,6 +3,8 @@
 //   dark219 net.spv shaders OUT record      every mode, method and frame into OUT, bit for bit
 //   dark219 net.spv shaders OUT check       the same, and what Auto must hold
 //   dark219 net.spv shaders OUT expect-red  Auto as it was: it must fail the first of them
+//   dark219 net.spv shaders OUT black       Extrapolation alone, the restore off: black stays under the dark around it
+//   dark219 net.spv shaders OUT black-red   Extrapolation as it was: it must fail that
 #include "fast217_fixture.inc"
 #include <cmath>
 
@@ -20,6 +22,8 @@ struct Case
     const char* name;
     Method method;
     Shape shape;
+    float strength = 2.f;
+    bool patches = false;   // Patches instead of Scene
 };
 constexpr Case Cases[] = { { "Real", Real, Plain }, { "Extrapolation", Extrapolated, Plain }, { "Sade", Sade, Plain },
                            { "Sade, network at 2/3", Sade, Small }, { "Sade, shaped", Sade, Shaped } };
@@ -48,6 +52,18 @@ struct Scene
         if (x >= int(W) * 3 / 4)
             return { uint8_t(70 + (x * 7 + y * 3) % 90), uint8_t(64 + (x * 5 + y) % 80), uint8_t(52 + (x + y * 5) % 70), 255 };
         return { 6, 5, 4, 255 };
+    }
+};
+// Four flat patches of 0, 1, 2 and 3 codes beside a textured wall. Reach: how far Extrapolation's guided filter carries what
+// it sees in one place (nine cells of four pixels and the cell itself, and two pixels of its fine part).
+struct Patches
+{
+    static constexpr int Wide = 40, Dark = 4 * Wide, Reach = 48;
+    static std::array<uint8_t, 4> at(int x, int y)
+    {
+        if (x < Dark)
+            return { uint8_t(x / Wide), uint8_t(x / Wide), uint8_t(x / Wide), 255 };
+        return { uint8_t(24 + (x * 7 + y * 3) % 130), uint8_t(20 + (x * 5 + y) % 120), uint8_t(16 + (x + y * 5) % 110), 255 };
     }
 };
 struct Played
@@ -119,7 +135,7 @@ Played play(Gpu& gpu, Surrogate& net, const char* shaders, const Case& what, uin
     s.fast_interleaved_passes = s.fast_interleaved_preset = 2;
     s.fast_sade = method == Sade ? 3u : 0u;
     if (method == Extrapolated)
-        s.fast_passes[0] = 2.f;
+        s.fast_passes[0] = what.strength;
     s.sdr_black_restore = restore;
     if (what.shape == Shaped)
     {
@@ -134,8 +150,8 @@ Played play(Gpu& gpu, Surrogate& net, const char* shaders, const Case& what, uin
         for (int y = 0; y < int(H); ++y)
             for (int x = 0; x < int(W); ++x)
             {
-                const auto rgb = Scene::at(x, y, t);
-                const _Float16 back[2] { static_cast<_Float16>(t && Scene::lamp(x, y, t) ? -9 : 0), 0 };
+                const auto rgb = what.patches ? Patches::at(x, y) : Scene::at(x, y, t);
+                const _Float16 back[2] { static_cast<_Float16>(t && !what.patches && Scene::lamp(x, y, t) ? -9 : 0), 0 };
                 std::memcpy(colour.mapped + y * colour.pitch + x * 4, rgb.data(), 4);
                 std::memcpy(motion.mapped + y * motion.pitch + x * 4, back, 4);
                 std::memcpy(game.data() + (size_t(y) * W + size_t(x)) * 3, rgb.data(), 3);
@@ -270,12 +286,40 @@ void check(const Played& off, const Played& dark, const Case& what)
     // (Off enlarges and decodes in one pass, unlike every restore: there a value may round to the other side.)
     require(above > 1000 && most <= (what.shape == Small ? 1 : 0), "Auto changed a pixel above its gate");
 }
+// Extrapolation carries the network's lift further in OKLab's lightness, where one code above black is a long way: the black
+// patch came out brighter than the one a code above it. Away from the dark patches nothing may change: written out, to compare.
+void black(Gpu& gpu, Surrogate& net, const char* shaders, std::ofstream& stream, bool red)
+{
+    for (const float strength : { 2.f, 3.f })
+    {
+        const Played clip = play(gpu, net, shaders, { "Extrapolation", Extrapolated, Plain, strength, true }, Off, false);
+        double mean[4] {};
+        const Image& image = clip.shown.back();
+        size_t count = 0;
+        for (int y = 12; y < int(H) - 12; ++y)
+            for (int x = 12; x < Patches::Wide - 12; ++x, ++count)
+                for (int i = 0; i < 4; ++i)
+                    mean[i] += luma(&image[(size_t(y) * W + size_t(x + i * Patches::Wide)) * 3]);
+        for (double& one : mean)
+            one /= double(count);
+        std::printf("Extrapolation %.2f%s: patches of 0, 1, 2 and 3 codes come out at %.2f, %.2f, %.2f and %.2f\n", strength,
+                    red ? ", as before" : "", mean[0], mean[1], mean[2], mean[3]);
+        if (red)
+            require(mean[0] > mean[1] + 3, "the old Extrapolation no longer draws black brighter than the dark beside it");
+        else
+            require(mean[0] < mean[1] && mean[0] < 8, "Extrapolation draws black brighter than the dark beside it");
+        for (const Image& shown : clip.shown)
+            for (size_t y = 0; y < H; ++y)
+                stream.write(reinterpret_cast<const char*>(&shown[(y * W + Patches::Dark + Patches::Reach) * 3]),
+                             std::streamsize((W - Patches::Dark - Patches::Reach) * 3));
+    }
+}
 } // namespace
 
 int main(int argc, char** argv)
 try
 {
-    require(argc == 5, "net.spv shaders OUT record|check|expect-red");
+    require(argc == 5, "net.spv shaders OUT record|check|expect-red|black|black-red");
     const std::string what = argv[4];
     const char* place = std::getenv("NR_RDX_SDR_INPLACE");
     const bool inPlace = !place || *place != '0';
@@ -287,6 +331,12 @@ try
     Surrogate net(gpu, argv[1]);
     std::ofstream stream(argv[3], std::ios::binary);
     stream.exceptions(std::ios::failbit | std::ios::badbit);
+    if (what == "black" || what == "black-red")
+    {
+        black(gpu, net, argv[2], stream, what == "black-red");
+        stream.close();
+        return 0;
+    }
     for (const Case& one : Cases)
     {
         Played off;

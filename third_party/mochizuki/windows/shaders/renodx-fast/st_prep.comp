@@ -22,7 +22,9 @@ void main() {
     for (uint i = gl_LocalInvocationIndex; i < 400u; i += 256u) {
         const ivec2 t = clamp(org - 2 + ivec2(i % 20u, i / 20u), ivec2(0), ivec2(pc.size) - 1);
         const float ln = st_lab(texelFetch(N, t, 0).rgb).x, lp = st_lab(texelFetch(P, t, 0).rgb).x;
-        s_dl[i / 20u][i % 20u] = ln - lp; s_ln[i / 20u][i % 20u] = ln; s_lp[i / 20u][i % 20u] = lp;
+        const bool lightness = pc.src == 0u;   // (Extrapolation: st_shown)
+        s_dl[i / 20u][i % 20u] = lightness ? st_shown(ln) - st_shown(lp) : ln - lp;
+        s_ln[i / 20u][i % 20u] = ln; s_lp[i / 20u][i % 20u] = lightness ? st_shown(lp) : lp;
     }
     const ivec2 px = org + lid;
     const bool inside = all(lessThan(px, ivec2(pc.size)));

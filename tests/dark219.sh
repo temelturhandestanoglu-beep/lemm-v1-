@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Linux, from the repository root: the SDR black-level restore of this checkout against the one tested in 5dba0cd5.
+# Linux, from the repository root: near-black of this checkout against what was tested in 5dba0cd5 - the SDR black-level
+# restore's Auto, and Extrapolation's own black.
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -35,6 +36,15 @@ build.main('third_party/mochizuki', 'spv', 'scratch', sys.argv[2])
 PY
     )
 done
+# Extrapolation's black (st_shown) is looked at apart, below: for the restore both engines draw it the new way.
+cp -r "$tmp/before/spv" "$tmp/before/spv-own"
+for part in prep apply; do
+    if cmp -s "$tmp/before/spv/renodx_st_$part.spv" "$tmp/now/spv/renodx_st_$part.spv"; then
+        echo "renodx_st_$part.spv did not change" >&2
+        exit 1
+    fi
+    cp "$tmp/now/spv/renodx_st_$part.spv" "$tmp/before/spv/"
+done
 # The frame decoded where it lies, and into an image of its own: both routes, one after the other.
 for place in 1 0; do
     export NR_RDX_SDR_INPLACE=$place
@@ -44,6 +54,11 @@ for place in 1 0; do
     echo "PASS in place=$place: Off, Every block and Smooth draw what they drew"
 done
 cmp "$tmp/now-1.bin" "$tmp/now-0.bin"
+"$tmp/before/dark219" "$tmp/net.spv" "$tmp/before/spv-own" "$tmp/black-before.bin" black-red 2>&1 | tee -a "$tmp/log"
+"$tmp/now/dark219" "$tmp/net.spv" "$tmp/now/spv" "$tmp/black-now.bin" black 2>&1 | tee -a "$tmp/log"
+test -s "$tmp/black-now.bin"
+cmp "$tmp/black-before.bin" "$tmp/black-now.bin"
+echo "PASS Extrapolation: black stays under the dark around it, and away from it nothing changed"
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then
     echo 'Vulkan validation reported errors' >&2
     exit 1

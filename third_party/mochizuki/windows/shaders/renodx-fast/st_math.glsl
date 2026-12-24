@@ -20,6 +20,10 @@ vec3 st_lin(vec3 lab) {
                 dot(lms, vec3(-1.2684380046, 2.6097574011, -0.3413193965)),
                 dot(lms, vec3(-0.0041960863, -0.7034186147, 1.7076147010)));
 }
+// The lightness Extrapolation takes a difference from. OKLab's is a cube root: one 8-bit code lies as far from black as code 35
+// from code 20, so the edit of a black pixel came out larger than that of its neighbour one code up, and the black drawn
+// brighter than the dark around it. Up to that one code (a grey of 1/255) every lightness counts as the same.
+float st_shown(float lightness) { return max(lightness, 0.0672); }
 bool st_in(vec3 l) { return all(greaterThanEqual(l, vec3(-1e-6))) && all(lessThanEqual(l, vec3(1.0 + 1e-6))); }
 vec3 st_at(vec3 X, vec3 O, vec2 h, float t) {
     const float lx = clamp(X.x, 1e-4, 1.0 - 1e-4), lo = clamp(O.x, 1e-4, 1.0 - 1e-4);
