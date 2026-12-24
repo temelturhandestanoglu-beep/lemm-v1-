@@ -21,3 +21,11 @@
 7. Düzeltmenin kareden kareye değişimi (p99,9), her sahnede bugünkünün en çok 0,3 kod üstünde.
 
 Tutmayan sınır gizlenmez; nedeni bulunur.
+
+## Birinci sınavdan sonra (21.45)
+
+Aday (rampa 3,9–15,6 kod) birinci sınavda basamağı bugünkünün %1'ine indirdi ama dört yerde sınırı tutmadı: motor sahnesinde 3 kodluk 41 piksel (sınır 20) ve yerel kontrast 1,128 kat (sınır 1,12), kol-2'de kontrast 1,122 (Sade 2,00'de 1,145), yeşil barda kareden kareye 0,39 kod (sınır 0,30; bugünkü kural o sahnede hiç çalışmıyor).
+
+Rampa geliştirme sahnelerinde yeniden tartıldı: 0–15,6 kodluk en yumuşak rampada basamak 156'dan 32'ye, kontrast artışı üçte bir azaldı, siyahın kendisi (0–4 kod) aynı kaldı. Yeni aday budur. Birinci sınavda yalnız bir sınırı tutmuyor (kol-2, koyu renk uzaklığı 18,15; bugünkü 15,55). Sınav görüldüğü için bu sayı kanıt sayılmaz.
+
+**İkinci sınav:** `sinav2_veri.py`, altı yeni sahne, aynı yedi sınır. Aday bundan sonra değiştirilmez.
