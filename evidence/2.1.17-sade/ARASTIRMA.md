@@ -17,6 +17,8 @@ Soru şuydu: kare başına bir ağ çağrısıyla Gerçek 2 Geçiş’e yakın, 
 | 5 | Derinlik vermeyen eski oyunlar | 25 sınırın 24’ü geçti. Düz duvar 1,125, sınır 1,000 | [Sonuç](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/349ecb0d1fbe7b3a9d8ff602014df0fb05305dab/arastirma/claude-ogrenilmis-gecis/cizgi/SONUC-5.md) |
 | 6 | Eski sınırların yankısı ve tarak çizgileri | 35 sınırın 34’ü geçti. **Güncel pakette bu kural var** | [Sonuç](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/349ecb0d1fbe7b3a9d8ff602014df0fb05305dab/arastirma/claude-ogrenilmis-gecis/cizgi/SONUC-6.md) |
 
+**24 Aralık:** beyaz çizgi koruması ayrı bir sınavdan geçti: [sınırlar, ilk kuralın hatası, sonuç](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/hale/SINAV.md). Paketin tamamı için [genel sınav ve sonucu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/genel/GENEL-SONUC.md).
+
 ## Elenen yöntemler
 
 Yeniden denemeden önce buraya bakın. Hiçbiri ürüne girmedi.
@@ -27,6 +29,7 @@ Yeniden denemeden önce buraya bakın. Hiçbiri ürüne girmedi.
 | Dönüşümlü A/B tahmincisi, 486 parametre (ChatGPT) | Birinci geçiş ölçülünce hata %28 düştü, ikinci ölçülünce yaklaşık %80 arttı | [Rapor](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/49b0a007b64ca12822bfe3ea8df495c885d352de/arastirma/ikinci-gecis-ogrenci/alternating/README.md) |
 | Sade ekran rengi (ChatGPT) | Sekiz koşulun beşini geçemedi. Hızlı ışıkta renk bozuldu, titreme yaklaşık %11 arttı | [Rapor](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/49b0a007b64ca12822bfe3ea8df495c885d352de/arastirma/ikinci-gecis-ogrenci/alternating/RENK.md) |
 | Komşu ve Komşu 2 (ChatGPT) | İlki Ekstrapolasyon’u geçemedi. İkincisinde ters renk hatası 2,21 puan arttı, sınır 1. Claude’un sahnelerinde Sade’den ayrılmadı | [Rapor](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/49b0a007b64ca12822bfe3ea8df495c885d352de/arastirma/ikinci-gecis-ogrenci/isik-ayrimi/v2/README.md) · [İkinci sınav](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/349ecb0d1fbe7b3a9d8ff602014df0fb05305dab/arastirma/claude-ogrenilmis-gecis/komsu2/SONUC.md) |
+| Koyu yüzeydeki açık şerit için iki düzeltme (Claude, 24 Aralık) | İlki şeridi azaltmadı (6,43 → 6,67). İkincisi o sahneyi düzeltip başkasını bozdu (3,36 → 3,79 ve 4,12 → 4,63) | [Rapor](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/genel/GENEL-SONUC.md) |
 | Yeni yüzey modu F, G, H (Claude) | Seçim sahnelerinde iz alanı %66–76 azaldı, sınavda %6 arttı | [Rapor](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/349ecb0d1fbe7b3a9d8ff602014df0fb05305dab/arastirma/claude-ogrenilmis-gecis/README.md) |
 | Öğrenen birleştirici, 65 bin parametre (Claude) | Sınavda Sade’yi geçemedi, 43,28 ve 43,35 dB | Aynı rapor |
 | Sade 2 ve temiz geçmiş (Claude) | Sade 2: seçimde iz alanı %9,7 → %8,7, yeni sahnelerde %27,0 → %27,8. Temiz geçmiş: %31 → %35, sınava girmedi | [Kural](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/349ecb0d1fbe7b3a9d8ff602014df0fb05305dab/arastirma/claude-ogrenilmis-gecis/sade2/KURAL.md) |

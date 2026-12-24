@@ -22,6 +22,23 @@ Yeni paket Latest olarak doğrulandı. 2.2 yayını 491696824 kaldırıldı. 2.2
 | Kurulum karşılaştırması | [İlk 2.1.17](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.17) ve [2.1.16](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.16) |
 | Önceki paketler | [2.1.15](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.15) · [2.1.14](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.14) · [2.1.9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.9) |
 
+## 24 Aralık 2026 · Güncel test paketi
+
+Toplu paketin üstüne Sade’nin beyaz çizgi koruması ve genel testin düzeltmeleri: [`5dba0cd5`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/5dba0cd57ce243dc2ac42d4a2297559881c7886e), [derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51605872792), paket dosyası 17775763972 (418.097.667 bayt, 7 Ocak 2027’de kendiliğinden silinir). Dal aynı: `work/lemmylevni-2.1.17-sade-test`. Yeni dal, etiket ve yayın açılmadı: 44 dal, 29 etiket, 6 yayın; açık PR yok. `kaynak/*` dalları ve yayımlanan 2.1.17 aynı kayıtta. [Durum ve genel test](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ana/evidence/2.1.17-sade/README.md)
+
+Aynı günün verilmeyen derlemeleri. Paketleri kurulmasın; hepsi 7 Ocak 2027’ye kadar kendiliğinden silinir.
+
+| Kayıt | Derleme | Paket | Neden verilmedi |
+|---|---|---|---|
+| [`de58ac9a`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/de58ac9a) | [51579698161](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51579698161) | – | Eski bir sınama yeni ayarı tanımadı, durduruldu |
+| [`edf3f8fa`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/edf3f8fa) | [51583650261](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51583650261) | 17768507276 | Genel test bitmeden verilmedi. Açılış çökmesi var |
+| [`27c214ca`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/27c214ca) | [51590346187](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51590346187) | – | Yerini sonraki kayıt aldı, durduruldu |
+| [`386e0509`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/386e0509) | [51592332214](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51592332214) | 17770629846 | Yerini sonraki kayıt aldı. Açılış çökmesi var |
+| [`e27f0c6f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/e27f0c6f) | [51595760519](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51595760519) | 17773617365 | Gerçek program sınamasında açılış çökmesi bulundu |
+| [`892c5b1f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/892c5b1f) | [51604740222](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51604740222) | – | Çökme düzeltildi, eski bir sınama yeni adı tanımadı, durduruldu |
+
+5dba0cd5 sonrasındaki kayıtlar yalnız sınama; ürün kodu değişmedi. Denemeler için açılan `acilis.yml` ve `acilis32.yml` iş akışları kaldırıldı, sınamaları ana iş akışının `acilis` işine alındı.
+
 ## 24 Aralık 2026 · Toplu test paketi
 
 Sade’nin üç sürümü tek pakette birleşti: [`e1430906`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/e1430906), [derleme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51548093906), paket dosyası 17753178081 (418.066.574 bayt, 7 Ocak 2027’de kendiliğinden silinir). [Durum ve son test](evidence/2.1.17-sade/README.md)

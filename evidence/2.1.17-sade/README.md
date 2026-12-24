@@ -20,7 +20,8 @@ Eski test paketinin kayıtlı Sade ayarı V2 olarak açılır. V2 ve V3 açıkke
 
 | Derleme bitişi | Kayıt | Durum |
 |---|---|---|
-| **24 Aralık, 12:03** | [e1430906](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/e1430906) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51548093906) | **Güncel, toplu paket.** Sade V1, V2 ve V3 aynı menüde; Ton ve renk eşleme, OpenFG 0.1.3 ve OpenSR 0.1.4 içinde. Oyun denemesi bekleniyor |
+| **24 Aralık, 18:12** | [5dba0cd5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/5dba0cd57ce243dc2ac42d4a2297559881c7886e) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51605872792) | **Güncel paket.** 12:03 paketinin üstüne Sade’nin beyaz çizgi koruması ve genel testte bulunan sekiz düzeltme. Oyun denemesi bekleniyor |
+| 24 Aralık, 12:03 | [e1430906](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/e1430906) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51548093906) | Toplu paket. Sade V1, V2 ve V3 aynı menüde; Ton ve renk eşleme, OpenFG 0.1.3 ve OpenSR 0.1.4 içinde. Oyunda denenmedi, yerini sonraki paket aldı |
 | 24 Aralık, 08:33 | [b744cd7f](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/b744cd7f) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51513784348) | Sade V3’ün geldiği paket: aynı görüntü, aynı değerler daha az hesapla. Oyunda denenmedi, yerini toplu paket aldı. Paketi silindi |
 | 24 Aralık, 07:15 | [73ec940f](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/73ec940f) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51503515988) | Aynı görüntü, ekran kartı belleği daha az bekliyor. Oyunda denenmedi, yerini sonraki paket aldı. Paketi silindi |
 | 24 Aralık, 05:59 | [f62a7741](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f62a7741) · [derleme ve kurulum testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51491238099) | Sade V2’nin geldiği paket: daha az işle aynı görüntü. OpenNR 0.8.1’in OpenFG 0.1.3 ve OpenSR 0.1.4’ü ilk kez bu pakette. Oyunda denenmedi, yerini sonraki paket aldı. Paketi silindi |
@@ -36,6 +37,34 @@ Eski test paketinin kayıtlı Sade ayarı V2 olarak açılır. V2 ve V3 açıkke
 **23 Aralık akşamı, bugünkü Sade V1, RX 9070 XT.** “Görüntü harika ama FPS düşüyor.” World at War’da NR 12,9 ms’den 16,0 ms’ye, gerçek kare 62’den 51’e. [Oyun kaydı ve neden](oyun-analizi/23-aralik.md)
 
 **İlk paketin oyun denemesi, 22 Aralık, RX 9070 XT.** Cronos’ta 3,00 güçte, hızlı kamera dönüşünde kaskın bir önceki sınırı duvarda görünüyordu. “Bunun dışında görüntü çok güzel.” Ekstrapolasyon videosunda görülmedi. Üç oyunun günlüğünde NR veya XeFG hatası yok. [Oyun kayıtları](oyun-analizi/README.md)
+
+## Genel test, 24 Aralık
+
+Depo sahibinin isteği: genel test, hata testi, görüntü testi, özellikler birlikte çalışıyor mu. Sınırlar puanlamadan önce yazıldı. Yazılımsal, oyunda denenmedi. [Sonucun tamamı, tutmayan sınırlar dahil](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/genel/GENEL-SONUC.md)
+
+| Ortalama, düşük daha iyi | Sade V3 2,00 | Sade V3 3,00 | Ekstrapolasyon 2,00 / 3,00 | Ortak Hızlı 2,00 / 3,00 | Gerçek 2 |
+|---|---:|---:|---:|---:|---:|
+| Çizgi izi | **1,06** | **1,10** | 1,21 / 1,51 | 2,34 / 2,78 | 1,52 |
+| Renk uzaklığı | **0,67** | **0,99** | 0,84 / 1,10 | 0,78 / 1,08 | – |
+| Ton lekesi, en kötü kare | 2,59 | 3,31 | **1,22 / 1,60** | 3,58 / 4,53 | – |
+
+- **Görüntü:** on sekiz yeni kesitte gözle görülen yeni kusur yok. Ton lekesi, tek karelik bir benek, düz duvardaki gren ve gerçek bir silah kesitindeki ayrıntı önceden yazılan sınırı aştı. En belirgini aşağıdaki açık gri şerit.
+- **Açılışta çökme bulundu ve düzeltildi.** Oyun birkaç iş parçacığında aynı anda ekran kartını yoklarsa süreç çöküyordu. Paketin DLL’iyle gerçek bir programda, zorlama koşusunda 12:03 paketi 6’da 6 çöktü, bu paket 10’da 10 açıldı. OpenNR 0.8.1’de de var. Oyunda görülmüş bir çökme değil.
+- **Aynı turda yedi düzeltme daha:** eksik kalan kancalar, FFX ve D3D11 kilitleri, iş parçacıkları arasında sızan işaretler, oyundan çıkışta çökme, ekran kartı yoklamasıyla yarış, geri gelmeyen dört ayar, Streamline’da yanlış NR boyutu.
+- **Eski oyun yolu ilk kez gerçek bir programda baştan sona sınandı:** 32 bit köprü, hareket kılavuzu ve XeFG çalıştı, hata yok. Aynı yol 64 bit programda D3D12 hata ayıklama katmanı altında da hatasız.
+- **Dayanıklılık:** dört uzun karma koşu ve 60 çözünürlük değişiminde hata yok, bellek büyümüyor. Eski ayar dosyaları açılıyor, hiçbir seçenek kendiliğinden açılmıyor.
+
+## Beyaz çizgi koruması, 24 Aralık
+
+Depo sahibinin isteği: köşelerde, karakterle dünya arasındaki parlak beyaz çizgi gitsin; görüntü bozulmasın, başka bozulma çıkmasın, FPS düşmesin.
+
+- **Nasıl açılır:** Sade seçiliyken **Parlak kenar halelerini azalt**. Yeni menü öğesi yok. Aynı seçenek öbür yöntemlerde eski filtreyi çalıştırır. Kapalı gelir.
+- **Neden:** iki geçiş üst üste gelince, sınırı yumuşatan pikseller hem figürden hem duvardan parlak çıkıyor. Eski filtre temiz ve düz bir çevre aradığı için gerçek NR görüntüsünde neredeyse hiç çalışmıyor.
+- **Kural:** oyunun kendi karesinde figür sınırı bulunursa, piksel NR’nin parlak yana verdiğinden daha parlak olamaz. Yalnız iki pikselden ince çizgi ve yalnız parlaklık geri alınır.
+- **Sonuç, 3,00:** çizginin göründüğü iki sahnede 6 basamaktan parlak piksel payı %1,5 → %0,1 ve %0,9 → %0. Sekiz gerçek resimde piksellerin en çok %0,54’ü 2 basamaktan çok değişti, ince ayrıntının en az %98,9’u yerinde. Kapalıyken ve Sade değilken görüntü 12:03 paketiyle bit bit aynı.
+- **Tutmayan sınırlar:** 11 ölçünün ikisi iki sahnede; genel testte göze çarpan sınır pikseli dörtte bire değil, üçte bire indi. Kalanlar renkli dokunun kendi pikselleri, görünen beyaz çizgi yok. [Sınırlar, ilk hata ve sonuç](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/arastirma/claude-ogrenilmis-gecis/arastirma/hale/SINAV.md)
+- **Yük:** eski oyunlarda piksel başına okuma bugünkü filtreninkinin üçte birinden az. Cronos yolunda aynı ya da 2 fazla. Ekran kartı süresi ölçülmedi.
+- **Almadığı:** iki pikselden geniş yumuşak ışıma ve ince direklerin parlaması. Işımayı da alan denemeler koyu çizgi yaptı.
 
 ## Toplu paketin son testi, 24 Aralık
 
@@ -87,6 +116,8 @@ Hiç görülmemiş 16 sahne, Mochizuki’nin büyük modeli, 640 × 384. Bu kez 
 
 ## Bilinen eksikler
 
+- **Eski oyunlarda koyu yüzeyde açık gri şerit.** Çok koyu bir yerin önünden figür ya da silah çekilince arkasında yaklaşık üç kare kalıyor (255 üzerinden olması gereken 9, görünen 25). Sade’nin üç sürümünde ve yayımlanan Ortak Hızlı’da var, Ekstrapolasyon’da yok. Denenen iki düzeltme başka sahneleri bozdu, alınmadı.
+- DX12’de kare üretimi açıkken oyun aynı pencereye yeni bir komut kuyruğuyla ikinci bir görüntü zinciri kurarsa, kare üretimi eski kuyrukta kalıyor. OptiScaler’dan geliyor. Depo sahibinin günlüklerinde bu yolun izi yok.
 - **Ani ışıkta lekeli duvarda hafif açık ve yeşilimsi lekeler**, birkaç kare. Ağın kendi cevabından geliyor, Ortak Hızlı da aynı girdiyi kullanıyor. Depo sahibi Black Flag Resynced’de iki yöntemde de karakterin siluetinde yeşilimsi leke gördüğünü söyledi. Aynı sebep olup olmadığı doğrulanmadı. Ayrı iş olarak ele alınacak.
 - Yeni açılan yerde NR’nin ince ayrıntısı iki sahnede sınırın altında: ince direkler ve eski oyunda yürüyen karakter. Değerler 0,22–0,32 kod.
 - Parlak duvarda 3,00’te şeridin tonu Gerçek 2’den 3,3 kod farklı, sınır 2,9. Önceki pakette 4,4.
@@ -104,9 +135,14 @@ Hiç görülmemiş 16 sahne, Mochizuki’nin büyük modeli, 640 × 384. Bu kez 
 
 ## Sıradaki adım
 
+0. Sade V3’te **Parlak kenar halelerini azalt** açık ve kapalı, aynı köşede.
 1. World at War ve Call of Duty 2’de aynı yerde FPS: Sade V1, V2, V3, sonra Ekstrapolasyon.
 2. Aynı oyunlarda OpenFG: menüde **FG Output → OpenFG**, kaydet, oyunu yeniden başlat.
 3. Cronos’ta dünkü duvar, 3,00: V2 ve V3’ün görüntüsü V1’le aynı mı?
 4. Ani ışıktaki yeşilimsi leke. Çalışma depo sahibinin isteğiyle durdu.
+
+**Her şey oyunda stabil çıkarsa (depo sahibi, 24 Aralık 14:47):** Sade V1, V2 ve Ortak Hızlı çıkar, V3 tek Sade olarak kalır, öbür özellikler ana sürüme katılır ve 2.1.18 olarak yayımlanır. Yayımlama depo sahibinin ayrı onayıyla.
+
+**2.1.18 için aday:** OptiScaler’ın 23 Aralık’taki çökme düzeltmesi, [`be683657`](https://github.com/optiscaler/OptiScaler/commit/be683657fe27881c91f7ed1d900cefa8e280c5bf) (#1379). Yükselticiyi dar yığınlı iş parçacığında başlatan oyunlar açılışta çöküyor. GPL-3.0, bizde yok.
 
 Sade’nin kalıcı seçenek olup olmayacağına ve hangi sürümün kalacağına bu denemeden sonra depo sahibi karar verir. Öbür iki sürüm o zaman menüden ve paketten çıkar.
