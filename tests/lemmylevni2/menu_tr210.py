@@ -1,5 +1,6 @@
 """Check Turkish macro-generated menu text and run the real lookup/format code without Win32 or a GPU."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,15 @@ for key, text in {**main, **extra}.items():
 for key in reno | {'Upscaler', 'Paper white', 'Floor Filter', 'Frame Reuse mode', 'Preset', 'ON', 'OFF',
                    'Running.%s', 'Search...', 'Stabilizer', 'DLSS NR : OFF', 'Foveated NR (experimental)'}:
     assert {**main, **extra}[key] != key, key
+
+# 2.1.19: the section headings. ScopedCollapsingHeader is in menu_common.h, read before MenuLocaleImGui.h shadows ImGui, and
+# showed them in English (the owner's photo of 24 December 2026). It translates its own label.
+common = (root / 'OptiScaler/menu/menu_common.h').read_text(encoding='utf-8')
+assert 'ImGui::CollapsingHeader(MenuLocale::Label(label), flags)' in common
+titles = {title.split('##')[0] for file in ('menu/menu_common.cpp', 'dlssnr/DlssNr_Menu.cpp')
+          for title in re.findall(r'ScopedCollapsingHeader\("([^"]+)"', (root / 'OptiScaler' / file).read_text(encoding='utf-8'))}
+names = {'OpenRR', 'OpenSR', 'FSR-RR'}   # products: the same in every language
+assert len(titles) > 20 and not titles - names - main.keys() - extra.keys(), titles - names - main.keys() - extra.keys()
 
 cpp = (i18n.I18N / 'MenuLocale.cpp').read_text(encoding='utf-8')
 # Same production lookup/validation. Only Win32 fonts, other locales and the hash-map dependency are omitted.
