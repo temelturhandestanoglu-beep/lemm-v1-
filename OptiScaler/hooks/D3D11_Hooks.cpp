@@ -98,7 +98,7 @@ static void HookToDeviceLocal(ID3D11Device* InDevice)
         return;
 
     // Two threads making their first devices: the second took the hooked function for the original, or cleared it
-    static std::mutex hookMutex;
+    static std::recursive_mutex hookMutex;
     std::scoped_lock lock(hookMutex);
 
     if (o_CreateSamplerState != nullptr)
@@ -190,7 +190,7 @@ static HRESULT hkD3D11On12CreateDevice(IUnknown* pDevice, UINT Flags, const D3D_
     }
 
     if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr)
-        State::Instance().d3d11Devices.push_back(*ppDevice);
+        State::Instance().AddD3D11Device(*ppDevice);
 
     LOG_FUNC_RESULT(result);
 
@@ -294,7 +294,7 @@ static HRESULT hkD3D11CreateDevice(IDXGIAdapter* pAdapter, D3D_DRIVER_TYPE Drive
     LOG_FUNC_RESULT(result);
 
     if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr)
-        State::Instance().d3d11Devices.push_back(*ppDevice);
+        State::Instance().AddD3D11Device(*ppDevice);
 
     return result;
 }
@@ -493,7 +493,7 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
     }
 
     if (result == S_OK && ppDevice != nullptr && *ppDevice != nullptr)
-        State::Instance().d3d11Devices.push_back(*ppDevice);
+        State::Instance().AddD3D11Device(*ppDevice);
 
     LOG_FUNC_RESULT(result);
     return result;

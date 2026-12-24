@@ -941,6 +941,33 @@ extern "C"
 #endif // DETOURS_INTERNAL
 #endif // __cplusplus
 
+#if defined(__cplusplus) && !defined(DETOURS_INTERNAL)
+// Lemmylevni: Detours has one transaction for the whole process and refuses another thread's meanwhile with
+// ERROR_INVALID_OPERATION. Hardly a caller looks at it: that thread's hooks were missing for the whole session. Here the second one
+// waits its turn, half a second at most (the first can need the loader's lock, which the second may hold).
+#include <atomic>
+inline std::atomic<DWORD> g_detourTransactionOwner { 0 };
+inline LONG DetourTransactionBeginInTurn()
+{
+    const DWORD me = GetCurrentThreadId();
+    const ULONGLONG until = GetTickCount64() + 500;
+    for (int own = 0;;)
+    {
+        const LONG result = DetourTransactionBegin();
+        if (result == NO_ERROR)
+        {
+            g_detourTransactionOwner = me;
+            return result;
+        }
+        // (inside a transaction of this very thread nothing is to be waited for; the name of another's may be a moment late)
+        if (result != ERROR_INVALID_OPERATION || GetTickCount64() >= until || (g_detourTransactionOwner == me && ++own > 3))
+            return result;
+        Sleep(1);
+    }
+}
+#define DetourTransactionBegin DetourTransactionBeginInTurn
+#endif
+
 #endif // _DETOURS_H_
 //
 ////////////////////////////////////////////////////////////////  End of File.

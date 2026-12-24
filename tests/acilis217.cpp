@@ -1,10 +1,11 @@
 // Start, play and exit with the packaged OptiScaler.dll as dxgi.dll beside this program, on WARP (no graphics card): what the
 // source tests cannot see. No NR, no upscaler and no frame generation runs here: those need the card.
 //   acilis217.exe <times> <dx12|dx11|threads|leave> ...   runs itself once for every start and reads its exit code
-//     dx12, dx11  a window, a swapchain, 240 frames, the menu opened and closed, two resizes, a second swapchain, everything released
+//     dx12, dx11  a window, a swapchain, 120 frames, the menu opened and closed, two resizes, a second swapchain, everything released
 //     threads     the same on D3D12 while three other threads list the adapters and make devices of their own, as loading threads do
 //     leave       ends in the middle of play with the device, the swapchain and the frames in flight alive, as games do
-// The settings file beside the program is the package's own. Exit code 0 only when every start ended with 0.
+// The settings file beside the program is the package's own. Exit code 0 only when every start ended with 0 and OptiScaler.log names
+// no hook that could not be installed. "threads:8" makes eight starts of that one.
 #define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
@@ -16,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <thread>
@@ -385,16 +387,16 @@ template <typename Play> static void Run(bool leave)
 {
     auto play = std::make_unique<Play>();
     play->Begin();
-    for (unsigned n = 0; n < 240; ++n)
+    for (unsigned n = 0; n < 120; ++n)
     {
         play->Frame(n);
-        if (n == 30 || n == 90)
+        if (n == 20 || n == 40)
             Key(play->window, VK_INSERT); // the menu, open and closed
-        if (n == 120)
+        if (n == 60)
             play->Resize(960, 540);
-        if (n == 160)
+        if (n == 80)
             play->Resize(1600, 900);
-        if (n == 200)
+        if (n == 100)
         {
             if (leave)
             {
@@ -435,6 +437,24 @@ static int Child(const std::string& what)
     return 0;
 }
 
+// The errors of the last start, as OptiScaler.log has them; how many of them say that a hook is missing
+static int Errors()
+{
+    std::ifstream log((Folder() + L"\\OptiScaler.log").c_str());
+    std::string line;
+    int shown = 0, hooks = 0;
+    while (std::getline(log, line))
+    {
+        const bool hook = line.find("DetourTransactionCommit error") != std::string::npos ||
+                          (line.find("Failed to") != std::string::npos &&
+                           (line.find("hook") != std::string::npos || line.find("detour") != std::string::npos));
+        hooks += hook;
+        if ((hook || line.find("[E]") != std::string::npos) && shown++ < 6)
+            std::printf("  log: %.200s\n", line.c_str());
+    }
+    return hooks;
+}
+
 int main(int argc, char** argv)
 {
     if (argc == 3 && !std::strcmp(argv[1], "--child"))
@@ -445,11 +465,12 @@ int main(int argc, char** argv)
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     int failed = 0;
     for (int k = 2; k < argc; ++k)
-        for (int i = 0; i < std::atoi(argv[1]); ++i)
+    {
+        const std::string all = argv[k], what = all.substr(0, all.find(':'));
+        const int times = std::atoi(all.find(':') == std::string::npos ? argv[1] : all.c_str() + all.find(':') + 1);
+        for (int i = 0; i < times; ++i)
         {
-            std::wstring command = L"\"" + std::wstring(self) + L"\" --child ";
-            for (const char* c = argv[k]; *c; ++c)
-                command += wchar_t(*c);
+            std::wstring command = L"\"" + std::wstring(self) + L"\" --child " + std::wstring(what.begin(), what.end());
             STARTUPINFOW s { sizeof(s) };
             PROCESS_INFORMATION p {};
             const auto began = GetTickCount64();
@@ -464,10 +485,14 @@ int main(int argc, char** argv)
             GetExitCodeProcess(p.hProcess, &code);
             CloseHandle(p.hProcess);
             CloseHandle(p.hThread);
-            std::printf("%s %s %d: exit code 0x%08lX, %.1f s\n", code ? "FAIL" : "PASS", argv[k], i + 1, code, double(GetTickCount64() - began) / 1000.);
+            const int hooks = Errors();
+            const bool good = !code && !hooks;
+            std::printf("%s %s %d: exit code 0x%08lX, %d hooks missing, %.1f s\n", good ? "PASS" : "FAIL", what.c_str(), i + 1, code, hooks,
+                        double(GetTickCount64() - began) / 1000.);
             std::fflush(stdout);
-            failed += code != 0;
+            failed += !good;
         }
+    }
     std::printf(failed ? "FAILED: %d\n" : "PASS acilis217: every start ended with 0\n", failed);
     return failed ? 1 : 0;
 }

@@ -2294,7 +2294,7 @@ static HRESULT hkD3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL Minimum
         HookToDevice(State::Instance().currentD3D12Device);
         _d3d12Captured = true;
 
-        State::Instance().d3d12Devices.push_back((ID3D12Device*) *ppDevice);
+        State::Instance().AddD3D12Device((ID3D12Device*) *ppDevice);
 
 #ifdef ENABLE_DEBUG_LAYER_DX12
         if (infoQueue != nullptr)
@@ -2432,7 +2432,7 @@ static HRESULT hkCreateDevice(ID3D12DeviceFactory* pFactory, IUnknown* pAdapter,
         HookToDevice(State::Instance().currentD3D12Device);
         _d3d12Captured = true;
 
-        State::Instance().d3d12Devices.push_back((ID3D12Device*) *ppDevice);
+        State::Instance().AddD3D12Device((ID3D12Device*) *ppDevice);
 
 #ifdef ENABLE_DEBUG_LAYER_DX12
         if (infoQueue != nullptr)
@@ -3010,6 +3010,10 @@ static HRESULT hkD3D12GetInterface(REFCLSID rclsid, REFIID riid, void** ppvDebug
 
 static void HookToDevice(ID3D12Device* InDevice)
 {
+    // Two threads making their first devices: the second took the hooked functions for the original ones
+    static std::recursive_mutex hookMutex;
+    std::scoped_lock lock(hookMutex);
+
     if (o_CreateSampler != nullptr || InDevice == nullptr)
         return;
 

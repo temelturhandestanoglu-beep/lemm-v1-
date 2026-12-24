@@ -8,9 +8,13 @@
 #include <inputs/FG/Streamline_Inputs.h>
 #include <inputs/FG/Streamline_Inputs_Sl1_Dx12.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <map>
 #include <set>
+#include <string>
+#include <vector>
 #include <deque>
 #include <mutex>
 #include <sl_dlss_g.h>
@@ -483,9 +487,6 @@ class State
     VkDevice currentVkDevice = nullptr;
     DXGI_SWAP_CHAIN_DESC currentSwapchainDesc {};
 
-    std::vector<ID3D12Device*> d3d12Devices;
-    std::vector<ID3D11Device*> d3d11Devices;
-
     // The FG output of whichever API the game uses
     IFGFeature* CurrentFG() const
     {
@@ -515,8 +516,8 @@ class State
 
     static UINT GetOwner()
     {
-        _lastOwner++;
-        return _lastOwner;
+        std::scoped_lock lock(_checksMutex);
+        return ++_lastOwner;
     }
 
     // Moved checks here to prevent circular includes
@@ -524,68 +525,100 @@ class State
     /// Enables skipping of LoadLibrary checks
     /// </summary>
     /// <param name="dllName">Lower case dll name without `.dll` at the end. Leave blank for skipping all dll's</param>
+    // Every DXGI factory the game makes comes through here, on any of its threads, and every LoadLibrary reads it: without the
+    // lock two threads broke the table and the heap with it (tests/acilis217.cpp: six starts of six).
     static void DisableChecks(UINT owner, std::string dllName = "")
     {
-        // if (_skipOwner == 0 || _skipOwner < owner)
-        //{
+        std::scoped_lock lock(_checksMutex);
+        _skipDllName[owner] = std::move(dllName);
         _skipOwner = owner;
         _skipChecks = true;
-        _skipDllName[_skipOwner] = dllName;
-        //}
     };
 
     static void EnableChecks(UINT owner)
     {
-        _skipDllName.erase(_skipOwner);
-
-        // if (_skipOwner == owner)
-        //{
-        if (_skipDllName.size() > 0)
-        {
-            // loop in reverse to get the last added owner
-            _skipOwner = _skipDllName.rbegin()->first;
-        }
-        else
-        {
-            _skipOwner = 0;
-        }
-
-        _skipChecks = (_skipOwner != 0);
-        //}
+        std::scoped_lock lock(_checksMutex);
+        _skipDllName.erase(owner);
+        // the last added owner of those left
+        _skipOwner = _skipDllName.empty() ? 0 : _skipDllName.rbegin()->first;
+        _skipChecks = _skipOwner != 0;
     };
 
     static void DisableServeOriginal(UINT owner)
     {
+        std::scoped_lock lock(_checksMutex);
         if (_serveOwner == 0 || _serveOwner == owner)
         {
             _serveOriginal = false;
-            _skipOwner = 0;
+            _serveOwner = 0;
         }
     };
 
     static void EnableServeOriginal(UINT owner)
     {
+        std::scoped_lock lock(_checksMutex);
         if (_serveOwner == 0 || _serveOwner == owner)
         {
             _serveOriginal = true;
-            _skipOwner = owner;
+            _serveOwner = owner;
         }
     };
 
     static bool SkipDllChecks() { return _skipChecks; }
     static std::string SkipDllName()
     {
-        return _skipOwner == 0 ? "" : (_skipDllName.contains(_skipOwner) ? _skipDllName[_skipOwner] : "");
+        std::scoped_lock lock(_checksMutex);
+        const auto it = _skipDllName.find(_skipOwner);
+        return it != _skipDllName.end() ? it->second : "";
     }
     static bool ServeOriginal() { return _serveOriginal; }
 
+    // The game's D3D12 and D3D11 devices, made on any of its threads, the last one made at the end (OpenNR 0.8.1)
+    void AddD3D12Device(ID3D12Device* device)
+    {
+        std::scoped_lock lock(_devicesMutex);
+        std::erase(_d3d12Devices, device);
+        _d3d12Devices.push_back(device);
+    }
+    void AddD3D11Device(ID3D11Device* device)
+    {
+        std::scoped_lock lock(_devicesMutex);
+        std::erase(_d3d11Devices, device);
+        _d3d11Devices.push_back(device);
+    }
+    bool IsD3D12Device(ID3D12Device* device)
+    {
+        std::scoped_lock lock(_devicesMutex);
+        return std::find(_d3d12Devices.begin(), _d3d12Devices.end(), device) != _d3d12Devices.end();
+    }
+    bool IsD3D11Device(ID3D11Device* device)
+    {
+        std::scoped_lock lock(_devicesMutex);
+        return std::find(_d3d11Devices.begin(), _d3d11Devices.end(), device) != _d3d11Devices.end();
+    }
+    ID3D12Device* LastD3D12Device()
+    {
+        std::scoped_lock lock(_devicesMutex);
+        return _d3d12Devices.empty() ? nullptr : _d3d12Devices.back();
+    }
+    ID3D11Device* LastD3D11Device()
+    {
+        std::scoped_lock lock(_devicesMutex);
+        return _d3d11Devices.empty() ? nullptr : _d3d11Devices.back();
+    }
+
   private:
-    inline static bool _skipChecks = false;
+    std::vector<ID3D12Device*> _d3d12Devices;
+    std::vector<ID3D11Device*> _d3d11Devices;
+    std::mutex _devicesMutex;
+
+    inline static std::mutex _checksMutex;
+    inline static std::atomic<bool> _skipChecks { false };
     inline static std::map<UINT, std::string> _skipDllName;
     inline static UINT _skipOwner = 0;
     inline static UINT _lastOwner = 0;
 
-    inline static bool _serveOriginal = false;
+    inline static std::atomic<bool> _serveOriginal { false };
     inline static UINT _serveOwner = 0;
 
     // Set once the object is complete. It stays a static of the function, so it is still destroyed with the dll.

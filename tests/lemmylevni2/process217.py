@@ -6,7 +6,8 @@
 3. Every setting is read back under the name, and into the field, it is saved from.
 4. A flag that a thread raises around a nested call of its own does not count for the game's other threads, and does not stay up
    when two of them overlap; State needs no storage of the thread's own once it is made (OpenNR 0.8.1).
-5. Two tables that two threads can reach at once, the FFX contexts and the D3D11 device's hooks, are locked."""
+5. Tables that two threads can reach at once are locked: the FFX contexts, the device's hooks, the game's devices, and the names whose
+   loading is not looked at, which every DXGI factory changes. A hook installation waits for another thread's to end."""
 import argparse
 from pathlib import Path
 import re
@@ -185,7 +186,92 @@ expect('threads: one thread at a time hooks the D3D11 device',
        'std::scoped_lock' in hook and hook.index('std::scoped_lock') < hook.index('o_CreateSamplerState != nullptr'))
 expect('threads: a nested D3D11 creation is known by its thread', 'static thread_local bool _skipDx11Create' in d3d11)
 
+first = state.index('    static UINT GetOwner()\n')
+last = state.index('    static bool ServeOriginal() { return _serveOriginal; }\n')
+members = [m[0] for m in re.finditer(r'^    inline static [^\n]*\b(?:_checksMutex|_skipChecks|_skipDllName|_skipOwner|_lastOwner|_serveOriginal|_serveOwner)\b[^\n]*;$', state, re.M)]
+program = ('#include <atomic>\n#include <cstdio>\n#include <cstdlib>\n#include <map>\n#include <mutex>\n#include <string>\n#include <thread>\n#include <vector>\nusing UINT = unsigned;\nclass State\n{\n  public:\n'
+           + state[first:last] + '  private:\n' + '\n'.join(members) + r"""
+};
+int main(int argc, char** argv)
+{
+    if (argc > 1)   // one thread, two uses that overlap: a factory being made while ReShade is loaded beside OptiScaler
+    {
+        const UINT owner = State::GetOwner();
+        State::DisableChecks(owner, "dxgi"); State::EnableServeOriginal(201); const std::string during = State::SkipDllName(); State::DisableServeOriginal(201); State::EnableChecks(owner);
+        std::printf("%d %s\n", int(State::SkipDllChecks()), during.c_str());
+        return 0;
+    }
+    std::vector<std::thread> threads;
+    for (int k = 0; k < 4; ++k)
+        threads.emplace_back([] {
+            for (int i = 0; i < 40000; ++i)
+            {
+                const UINT owner = State::GetOwner();
+                State::DisableChecks(owner, "a name long enough for memory of its own");
+                if (State::SkipDllName().size() > 100) std::abort();
+                State::EnableChecks(owner);
+            }
+        });
+    for (auto& t : threads) t.join();
+    std::printf("%d\n", int(State::SkipDllChecks()));
+}
+""")
+with tempfile.TemporaryDirectory() as folder:
+    exe = Path(folder) / 'names'
+    built = subprocess.run(['g++', '-std=c++20', '-O1', '-pthread', '-w', '-x', 'c++', '-', '-o', exe], input=program, text=True, capture_output=True)
+    assert built.returncode == 0, built.stderr[:3000]
+    runs = [subprocess.run([exe], capture_output=True, text=True, timeout=120) for _ in range(3)]
+    good = all(r.returncode == 0 and r.stdout.strip() == '0' for r in runs)
+    expect('threads: factories made on four threads leave the table of names whole and empty', good, str([(r.returncode, r.stdout.strip()) for r in runs]))
+    said = subprocess.run([exe, 'overlap'], capture_output=True, text=True, timeout=60).stdout.split()
+    expect('names: another use that overlaps neither hides the name nor leaves the checks off', said == ['0', 'dxgi'], str(said))
+hooks12 = text('hooks/D3D12_Hooks.cpp')
+direct = [f for f in ('hooks/D3D12_Hooks.cpp', 'hooks/D3D11_Hooks.cpp', 'inputs/FSR2_Dx12.cpp', 'inputs/FSR3_Dx12.cpp', 'inputs/FSR2_Dx11.cpp')
+          if re.search(r'd3d1[12]Devices\b', text(f))]
+locked = all(re.search(rf'{name}\([^)]*\)\n    \{{\n        std::scoped_lock lock\(_devicesMutex\);', state) for name in
+             ('AddD3D12Device', 'AddD3D11Device', 'IsD3D12Device', 'IsD3D11Device', 'LastD3D12Device', 'LastD3D11Device'))
+expect("threads: the game's devices are kept under a lock", not direct and locked, ', '.join(direct))
+hook = cut(hooks12, 'static void HookToDevice(ID3D12Device* InDevice)\n{', '\n}\n')
+expect('threads: one thread at a time hooks the D3D12 device',
+       'std::scoped_lock' in hook and hook.index('std::scoped_lock') < hook.index('o_CreateSampler != nullptr'))
+detours = text('include/detours/detours.h')
+turn = cut(detours, 'inline std::atomic<DWORD> g_detourTransactionOwner', '\n}\n') if 'g_detourTransactionOwner' in detours else ''
+program = r"""
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <thread>
+using DWORD = unsigned; using LONG = long; using ULONGLONG = unsigned long long;
+constexpr LONG NO_ERROR = 0, ERROR_INVALID_OPERATION = 4317;
+static ULONGLONG GetTickCount64() { return ULONGLONG(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); }
+static DWORD GetCurrentThreadId() { static std::atomic<DWORD> next { 1 }; thread_local DWORD id = next++; return id; }
+static void Sleep(DWORD ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+static std::atomic<DWORD> pending { 0 };
+static LONG DetourTransactionBegin() { DWORD none = 0; return pending.compare_exchange_strong(none, GetCurrentThreadId()) ? NO_ERROR : ERROR_INVALID_OPERATION; }
+static LONG DetourTransactionCommit() { if (pending != GetCurrentThreadId()) return ERROR_INVALID_OPERATION; pending = 0; return NO_ERROR; }
+""" + (turn + '\n#define DetourTransactionBegin DetourTransactionBeginInTurn\n' if turn else '') + r"""
+int main()
+{
+    std::atomic<int> lost { 0 };
+    auto install = [&](int hold) { for (int i = 0; i < 40; ++i) { const LONG a = DetourTransactionBegin(); Sleep(hold); lost += a != NO_ERROR || DetourTransactionCommit() != NO_ERROR; } };
+    std::thread one(install, 1), two(install, 2);
+    one.join(); two.join();
+    DetourTransactionBegin();
+    const ULONGLONG at = GetTickCount64(); const LONG nested = DetourTransactionBegin(); const ULONGLONG took = GetTickCount64() - at;
+    LONG stuck = 0; ULONGLONG waited = 0;
+    std::thread([&] { const ULONGLONG t = GetTickCount64(); stuck = DetourTransactionBegin(); waited = GetTickCount64() - t; }).join();
+    std::printf("%d %ld %d %ld %d\n", lost.load(), nested, int(took < 100), stuck, int(waited < 2000));
+}
+"""
+with tempfile.TemporaryDirectory() as folder:
+    exe = Path(folder) / 'turn'
+    built = subprocess.run(['g++', '-std=c++20', '-O1', '-pthread', '-w', '-x', 'c++', '-', '-o', exe], input=program, text=True, capture_output=True)
+    assert built.returncode == 0, built.stderr[:3000]
+    lost, nested, quick, stuck, ended = map(int, subprocess.check_output([exe], text=True, timeout=60).split())
+    expect("threads: no hook installation is lost to another thread's", lost == 0, f'{lost} of 80 lost')
+    expect('threads: a nested one is refused at once, one that never ends does not stop the game', nested and quick and stuck and ended)
+
 if args.expect_red:
     print('RED:', failed)
-    sys.exit(0 if len(failed) >= 10 else 1)
+    sys.exit(0 if len(failed) >= 15 else 1)
 sys.exit(1 if failed else 0)
