@@ -42,8 +42,8 @@ enum class Transport : uint32_t
     SharedMemory = 2
 };
 // Ack::state, OptiScaler's own state read by the host after each Present. StateHooked: OptiScaler
-// wrapped a swap chain.
-constexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4;
+// wrapped a swap chain. StateHold: [DlssNr] Game32LateStart is on (Latency219.h, 2.1.19).
+constexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4, StateHold = 8;
 
 #pragma pack(push, 1)
 struct Header

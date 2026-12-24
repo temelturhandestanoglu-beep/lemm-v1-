@@ -9351,6 +9351,18 @@ void MenuCommon::RenderLowLatencySettings(RenderMenuContext& ctx)
     // Low Latency ---------------------------
     SectionTitle("Low Latency");
 
+    // Lemmylevni 2.1.19: only for the host of a 32-bit game. The game side reads it from the answer to each frame.
+    static const bool game32 = GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr);
+    if (game32)
+    {
+        bool late = config->Game32LateStart.value_or_default();
+        if (ImGui::Checkbox("Lower latency in old games", &late))
+            config->Game32LateStart = late;
+        ShowHelpMarker("The game begins each frame later, by time it would only spend waiting for NR."
+                       "\nIt reads the mouse and keys that much later. The frame rate stays as it is."
+                       "\nIt measures that time itself and does nothing in games that have none to spare.");
+    }
+
     static std::vector<MenuOption<LowLatencyInput>> lowLatencyInput = {
         { LowLatencyInput::None, "None" },
         { LowLatencyInput::Auto, "Default" },

@@ -51,7 +51,8 @@ void MenuOverlayBase::ApplyThemeStyle() { MenuCommon::ApplyThemeStyle(); }
 
 // Read by tools/dx9-x86's 64-bit host after each Present it makes for a 32-bit D3D9 game, so the
 // game side can hold the game's input while the menu is open. Bit 0: menu visible. Bit 1: frame
-// generation active. Bit 2: OptiScaler wrapped a swap chain (its DXGI hooks are in place).
+// generation active. Bit 2: OptiScaler wrapped a swap chain (its DXGI hooks are in place). Bit 3: the game side
+// may let the game begin its frames later ([DlssNr] Game32LateStart).
 extern "C" __declspec(dllexport) uint32_t OptiScalerOverlayState()
 {
     uint32_t state = MenuCommon::IsVisible() ? 1u : 0u;
@@ -60,6 +61,8 @@ extern "C" __declspec(dllexport) uint32_t OptiScalerOverlayState()
         state |= 2u;
     if (State::Instance().currentWrappedSwapchain != nullptr)
         state |= 4u;
+    if (Config::Instance()->Game32LateStart.value_or_default())
+        state |= 8u;
     return state;
 }
 

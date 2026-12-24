@@ -31,6 +31,9 @@ stage = (stage[:stage.index('        bool Wait9(')] +
          stage[stage.index('        // source and dest'):])
 pack = cut(source('GpuCopy213.h'), 'inline void CopyPackedRows', '} // namespace dx9wire')
 present = cut(bridge, '    bool Present(Device* game', '\n};\n\n} // namespace')
+# 2.1.19: the game may begin its next frame later (Latency219.h). Older bridges have neither the members nor the header.
+late = 'LetGo(' in present
+members = cut(bridge, '    // 2.1.19, with the option on (StateHold)', '    // The host starts on its own thread') if late else ''
 invoke = cut(proxy, '    inPresent = true;\n', '    if (!done)\n')
 # Use the same plain D3D9 doubles as the standalone Stage test.
 base = runpy.run_path(str(here / 'bridge_wait216.py'))['CPP'].split('@STAGE@')[0]
@@ -42,9 +45,15 @@ unsigned nowTick=0, gpuTicks=0, gpuReady=0, hostReady=0;
 bool deferred=false;''')
 base = base.replace("ops+='L';", "ops+='L'; nowTick=deferred?nowTick+gpuTicks:std::max(nowTick,gpuReady);")
 base = base.replace("ops+=src==", "gpuReady=nowTick+gpuTicks; ops+=src==")
-cpp = base + r"""
+cpp = (f'#define LATE {int(late)}\n' + (f'#include "{root}/tools/dx9-x86/Latency219.h"\n' if late else '') + base + r"""
 #include <mutex>
+#include <utility>
 #include <vector>
+// A tick is a millisecond here. H: the game is held, for as long as asked.
+int64_t Clock() { return int64_t(nowTick) * 1000; }
+struct Rest { void For(int64_t us) { if (us > 0) { ops+='H'; nowTick += unsigned((us + 999) / 1000); } } };
+constexpr unsigned StateHold=8;
+unsigned stateOnAck=0;
 using ULONGLONG = uint64_t;
 struct Stage;
 struct Api {
@@ -83,6 +92,7 @@ bool Collect(int,int,Kind,Ack& a,unsigned timeout) {
     assert(timeout==30000 && view==snapshot); // Never overwrite the prior host source before ACK.
     nowTick=std::max(nowTick,hostReady);
     a.frame=sent+(fail==2);
+    a.state=stateOnAck;
     if(fail==3) a.result=Result::DeviceLost;
     if(deviceLostOnAck) Api::lost=true;
     return fail!=1;
@@ -101,6 +111,7 @@ struct Fixture {
     bool disabled=false, pipelined=true, built=true, lost=false;
     HWND window=&view, surface=&view;
     uint64_t frame=0, generation=42, pending=0, sinceStart=0, windowPresentedAt=0, retryAt=0;
+@MEMBERS@
     enum class Link { Up, Down, Starting } link=Link::Up;
     struct { LinkHandle pipe,process; } host;
     unsigned faults=0;
@@ -180,10 +191,47 @@ int main() {
         check(on ? "SRALUT" : "ASRLUT");
         assert(nowTick==(on&&!late ? std::max(gpu,host) : gpu+host));
     }
+#if LATE
+    // A game that needs `own` ticks for a frame, and a host that answers `busy` ticks after the last answer it could give.
+    // When each frame is handed over, and when the game began it.
+    struct Times { std::vector<unsigned> handed, began; size_t holds=0; };
+    const auto session=[&](unsigned state,unsigned own,unsigned busy,int frames) {
+        reset(); nowTick=hostReady=0; gpuTicks=0; deferred=false; stateOnAck=state; status={};
+        Times t;
+        unsigned from=0;
+        for(int i=0;i<frames;++i) {
+            t.began.push_back(nowTick);
+            nowTick+=own;
+            for(unsigned k=0;k<Pitch*H;++k) d.back.pixels[k]=unsigned(i)*2654435761u+k;
+            ops.clear();
+            assert(call(&d));
+            assert(ops.substr(0,i?6:5)==(i?"SRALUT":"SRLUT") && ops.size()<=size_t(i?7:6)); // The same order, the hold last.
+            t.holds+=ops.back()=='H';
+            const unsigned back=ops.back()=='H' ? nowTick-unsigned((bridge.heldFor+999)/1000) : nowTick;
+            t.handed.push_back(back);
+            hostReady=std::max(back,from)+busy;
+            from=hostReady-busy;
+        }
+        return t;
+    };
+    const auto off=session(0,2,15,4000), on=session(StateHold,2,15,4000);
+    assert(!off.holds && on.holds>3900 && off.handed==on.handed);  // Not a frame is handed over later.
+    assert(on.began.back()>=off.began.back()+10);                  // What the game reads is 10 ms and more younger.
+    const auto slow=session(StateHold,14,15,1000), waiting=session(StateHold,2,8,1000);
+    assert(!slow.holds && !waiting.holds);                         // No time to spare: the game is left alone.
+    // The option goes off, or the host is lost: at once as before.
+    session(StateHold,2,15,400);
+    assert(bridge.heldFor>0);
+    stateOnAck=0; hostReady=nowTick+20; ops.clear(); assert(call(&d) && ops=="SRALUT" && !bridge.heldFor);
+    session(StateHold,2,15,400);
+    fail=1; ops.clear(); assert(!call(&d) && ops=="SRA" && !bridge.heldFor);
+    fail=0; bridge.pipelined=false; stateOnAck=StateHold; bridge.pending=0; ops.clear(); assert(call(&d) && ops=="SRLUTA" && !bridge.heldFor);
+    reset(); stateOnAck=0; hostReady=0;
+#endif
     std::puts("PASS DX9 overlap: 4096 fresh frames, 64 delay cases, ACK ownership, partial borders, opt-out, shared, direct, errors and transitions");
 }
-"""
-cpp = cpp.replace('@STAGE@', stage).replace('@PRESENT@', present).replace('@INVOKE@', invoke)
+""")
+cpp = cpp.replace('@STAGE@', stage).replace('@PRESENT@', present).replace('@INVOKE@', invoke).replace('@MEMBERS@', members)
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / 'dx9-overlap'
     subprocess.run(['g++', '-x', 'c++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O2', '-no-pie',

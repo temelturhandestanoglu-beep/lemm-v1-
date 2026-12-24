@@ -395,6 +395,8 @@ class Config
     CustomOptional<bool> LegacyFlowBackground { true };
     // 2.1.17 test: frame generation reads a repaired copy of either engine's motion (amd/GuideRepair.h). NR never does.
     CustomOptional<bool> LegacyFlowRepair { false };
+    // 2.1.19, 32-bit games: the game begins each frame later by time it would only wait for NR (tools/dx9-x86/Latency219.h).
+    CustomOptional<bool> Game32LateStart { false };
     CustomOptional<float> NrFoveationCentreWidth { 0.5f };
     CustomOptional<float> NrFoveationCentreHeight { 0.6f };
     CustomOptional<float> NrFoveationFalloff { 0.12f };

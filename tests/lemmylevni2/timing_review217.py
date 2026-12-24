@@ -482,9 +482,44 @@ for file, (before, after, edits) in REVIEW_218_SADE.items():
         raise ValueError("Unexpected 2.1.18 Sade parent " + file)
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
+# 2.1.19, the owner's order of 24 Dec 2026: a latency reducer for old games, for OpenFG as for XeFG. The 32-bit side may
+# hold the game after its Present for time it would only wait (Latency219.h, tests/latency219.cpp, dx9_overlap217.py). One
+# option, off: then the bridge does what it did.
+REVIEW_219 = {
+    'tools/dx9-x86/bridge.h': ('c50f7a013340f01fc3da042f6425eecd5522ca6b', '550b25aa1890dd93e82c2876a4c4ffad69d72dbc', (
+        (22, 23, b''),
+        (24, 25, b''),
+        (101, 135, b''),
+        (734, 745, b''),
+        (781, 782, b''),
+        (996, 998, b''),
+        (1044, 1045, b''),
+        (1047, 1048, b''),
+        (1104, 1138, b'        return pipelined || Answer();\n'),
+    )),
+    'tools/dx9-x86/dx9_wire.h': ('77d6ae70d29854cce07abb8eb12303d79f9165f5', '8279da405054291bc4b02eb6bbdbeb9f149d8b6d', (
+        (44, 46, b'// wrapped a swap chain.\nconstexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4;\n'),
+    )),
+    'tools/dx9-x86/README.md': ('7bf65c0338c32de1c16a87e1a688e19abe449f95', '69ae726b295bb0c1d7ff74b3c66377762cbd7ced', (
+        (99, 107, b''),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('75eb70124dd34154eea9b538fbf04104f0cd5f56', '74020e4ea128a37424911d77fb1c9f34dfda76b9', (
+        (899, 900, b''),
+        (1464, 1465, b''),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('3c1245c164f82f7acd09a8330b01ccc2f1b9072a', '1bda48d35fa9a2a4b265548d9031280d62e0a0da', (
+        (897, 898, b''),
+        (1462, 1463, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_219.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected 2.1.19 parent " + file)
+    REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
+
 
 def reverse(path, data):
-    for layer in (REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

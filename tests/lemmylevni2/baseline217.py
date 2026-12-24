@@ -52,6 +52,9 @@ def restore(path, blob):
                          b'    // HUD pixels.\n',
                    b'default. Tone and colour match 0..1 (2.1.16) corrects only a common RGB offset across the frame. It is\n'
                    b'    // opt-in even when an earlier profile has corrections enabled. HUD guard 0..1 restores the game\'s HUD pixels.\n')
+        # 2.1.19: the old games' latency option, off (tools/dx9-x86/Latency219.h).
+        blob = one(blob, b'    // 2.1.19, 32-bit games: the game begins each frame later by time it would only wait for NR (tools/dx9-x86/Latency219.h).\n'
+                         b'    CustomOptional<bool> Game32LateStart { false };\n', b'')
         comment = b'    // Anything else is auto.\n    CustomOptional<std::string> MochizukiDynamicResolution'
         return one(blob, comment, comment.replace(b'    CustomOptional<std::string>',
                    b'    CustomOptional<bool> MochizukiContinuity { false };\n    CustomOptional<std::string>'))
@@ -70,6 +73,9 @@ def restore(path, blob):
                          (b'XeLLLibrary.set_from_config(readWString("Libraries", "XeLLPath"))',
                           b'XeSSLibrary.set_from_config(readWString("Libraries", "XeLLPath"))')):
             blob = one(blob, new, old)
+        blob = one(blob, b'            Game32LateStart.set_from_config(readBool("DlssNr", "Game32LateStart"));\n', b'')
+        blob = one(blob, b'        ini.SetValue("DlssNr", "Game32LateStart",\n'
+                         b'                     GetBoolValue(Instance()->Game32LateStart.value_for_config()).c_str());\n', b'')
         blob = one(blob, b'            LegacyFlowRepair.set_from_config(readBool("DlssNr", "LegacyFlowRepair"));\n', b'')
         return one(blob, b'        ini.SetValue("DlssNr", "LegacyFlowRepair",\n'
                          b'                     GetBoolValue(Instance()->LegacyFlowRepair.value_for_config()).c_str());\n', b'')
@@ -86,9 +92,17 @@ dx9 = {
 }
 
 
+# 2.1.19: the hold's own file. Everything it changes elsewhere is reversed line by line.
+added = {'tools/dx9-x86/Latency219.h': b"6d937015d88979e93ea165d560dd0fc494fb47be"}
+
+
 def original(entry):
     meta, name = entry.split(b'\t', 1)
     path = name.decode()
+    if path in added:
+        if meta.rsplit(b' ', 1)[1] != added[path]:
+            raise SystemExit('Unreviewed ' + path)
+        return b''
     if path in review['REVIEW']:
         prefix, current = meta.rsplit(b' ', 1)
         data = review['reverse'](path, git('cat-file', 'blob', current.decode()))

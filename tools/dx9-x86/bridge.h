@@ -20,7 +20,9 @@
 #include <filesystem>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
+#include "Latency219.h"
 #include "dx9_wire.h"
 
 using Microsoft::WRL::ComPtr;
@@ -97,6 +99,40 @@ bool Setting(const wchar_t* key, bool fallback)
         return false;
     return fallback;
 }
+
+// Microseconds.
+int64_t Clock()
+{
+    static const int64_t frequency = []
+    {
+        LARGE_INTEGER f {};
+        QueryPerformanceFrequency(&f);
+        return f.QuadPart;
+    }();
+    LARGE_INTEGER now {};
+    QueryPerformanceCounter(&now);
+    return now.QuadPart / frequency * 1000000 + now.QuadPart % frequency * 1000000 / frequency;
+}
+
+// Holds this thread for about that long. Only on a high-resolution timer (Windows 10 1803 and later): the ordinary one may
+// be 15 ms late, and then the thread is not held at all.
+struct Rest
+{
+    Handle timer;
+    bool made = false;
+    void For(int64_t us)
+    {
+        if (us <= 0)
+            return;
+        if (!std::exchange(made, true))
+            timer.reset(CreateWaitableTimerExW(nullptr, nullptr, 0x2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */,
+                                               TIMER_MODIFY_STATE | SYNCHRONIZE));
+        LARGE_INTEGER due {};
+        due.QuadPart = -10 * us;
+        if (timer && SetWaitableTimer(timer.value, &due, 0, nullptr, nullptr, FALSE))
+            WaitForSingleObject(timer.value, static_cast<DWORD>(us / 1000) + 5);
+    }
+};
 
 // The host presents into a child window of the game's window, never into the game's window itself.
 // A flip swap chain whose process ends without releasing it leaves its window unable to take another
@@ -696,6 +732,17 @@ template <class Api> struct Bridge
     // A frame posted to the host whose answer is collected at the next Present (or before anything
     // else uses the pipe), so the game renders its next frame while the host presents this one.
     uint64_t pending = 0;
+    // 2.1.19, with the option on (StateHold): the game begins its next frame later by time it would only wait for that
+    // answer. heldFor: how long it was held after its last Present. tally: what the log says once a minute or so.
+    latency219::Hold hold;
+    Rest rest;
+    int64_t heldFor = 0;
+    bool holding = false;
+    struct
+    {
+        uint32_t frames = 0, late = 0;
+        int64_t held = 0, waited = 0, handing = 0;
+    } tally;
     // The host starts on its own thread while the game presents natively, then takes the window.
     enum class Link
     {
@@ -732,6 +779,7 @@ template <class Api> struct Bridge
         link = Link::Down;
         built = false;
         pending = 0;
+        hold.Reset();
         MenuChanged(false);
     }
 
@@ -946,6 +994,8 @@ template <class Api> struct Bridge
     // True when the host presented this frame and the game's Present must be skipped.
     bool Present(Device* game, Back* back, const RECT* source, const RECT* dest)
     {
+        // Whatever becomes of this frame, it is the one that began late.
+        const int64_t held = std::exchange(heldFor, 0);
         if (disabled || !back)
             return false;
         UINT width = 0, height = 0;
@@ -992,8 +1042,10 @@ template <class Api> struct Bridge
             }
             link = Link::Starting;
         }
+        const int64_t arrived = Clock();
         if (!Started() || !Answer())
             return false;
+        const int64_t answered = Clock();
         // A game that releases its window and device and makes new ones: the host's swap chain is on a
         // child of the old window, so the new window gets a new host.
         if (now != window)
@@ -1050,7 +1102,40 @@ template <class Api> struct Bridge
             return false;
         }
         pending = frame;
-        return pipelined || Answer();
+        if (!pipelined)
+            return Answer();
+        LetGo(answered - arrived, answered, held);
+        return true;
+    }
+
+    // The frame is handed over and the game goes on: at once, or with the option on (StateHold) after the time it would
+    // otherwise have waited for the answer with its next frame already finished (Latency219.h).
+    void LetGo(int64_t waited, int64_t answered, int64_t held)
+    {
+        const bool on = (status.state & StateHold) != 0;
+        if (on != holding)
+        {
+            holding = on;
+            hold.Reset();
+            tally = {};
+            Log("late start %s", on ? "on" : "off");
+        }
+        if (!on)
+            return;
+        const int64_t handed = Clock();
+        hold.Frame(waited, handed - answered, held);
+        tally.held += held;
+        tally.waited += waited;
+        tally.handing += handed - answered;
+        tally.late += held && waited < latency219::Hold::Late ? 1 : 0;
+        if (++tally.frames == 3600)
+        {
+            Log("late start: held %.2f ms a frame, then waited %.2f ms for the host, handing over %.2f ms, %u of %u late",
+                tally.held / 3.6e6, tally.waited / 3.6e6, tally.handing / 3.6e6, tally.late, tally.frames);
+            tally = {};
+        }
+        rest.For(hold.Length() - (Clock() - handed));
+        heldFor = hold.Length() ? Clock() - handed : 0;
     }
 
     // Collects the answer to the frame in flight; false when the host failed it.
