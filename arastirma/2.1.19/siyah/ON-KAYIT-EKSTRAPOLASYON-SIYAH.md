@@ -21,3 +21,7 @@
 7. SDR siyah "Otomatik"in yeni kuralıyla birlikte, oyunun düz olduğu yerde 3 kod ve üstü basamak toplamı bugünkü otomatik + bugünkü Ekstrapolasyon'dan fazla değil.
 
 Tutmayan sınır gizlenmez; nedeni bulunur.
+
+## Ek, 22.35 (sınav resimlerine bakılmadan)
+
+Ölçü programı geliştirme sahnelerinde (k9) denendi. Orada iki sınır tutmadı: siluet-kopru'da 6 kod üstünde p99,9 5,0 kod (sınır 4), siluet-orman'da parlama 4,8 kod (sınır 1,5). İkisi de siyahın bitişiğindeki pikseller: bugünkü kural siyah komşunun abartılı farkını onlara da taşıyor. O piksellerde iki gerçek geçişe uzaklık 5,45'ten 2,61'e ve 3,90'dan 2,61'e iniyor. Aday ve sınırlar değiştirilmedi. Sınavda bu iki sınır tutmazsa yanına, değişen piksellerin iki gerçek geçişe uzaklığı da yazılacak.
