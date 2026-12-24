@@ -11,7 +11,7 @@ from unittest.mock import patch
 import numpy as np
 
 LUMA = np.array([.2126, .7152, .0722], 'f')
-SADE = 131072
+SADE = 262144
 NEAR = [(3, 0), (2, 2), (0, 3), (-2, 2), (-3, 0), (-2, -2), (0, -3), (2, -2)]
 FAR = [(7, 0), (5, 5), (0, 7), (-5, 5), (-7, 0), (-5, -5), (0, -7), (5, -5)]
 
@@ -110,9 +110,9 @@ if __name__ == '__main__':
         src = ref.harness().replace('const bool surface = mode == 64', 'const bool surface = mode == 256 || mode == 64')
         for old, new, n in [
                 ('const int mode = argc > 9 ? std::atoi(argv[9]) : 0;',
-                 'const int asked = argc > 9 ? std::atoi(argv[9]) : 0;\n    const bool sade = (asked & 131072) != 0;\n'
-                 '    const int mode = asked & 131071;', 1),
-                ('s.halo = (mode & 8) != 0;', 's.halo = (mode & 8) != 0;\n    s.sade = sade;', 1),
+                 'const int asked = argc > 9 ? std::atoi(argv[9]) : 0;\n    const bool sade = (asked & 262144) != 0;\n'
+                 '    const int mode = asked & 262143;', 1),
+                ('own(s, (mode & 262144) != 0)', 'own(s, sade)', 1),
                 ('answer.Get(), 3u)', 'answer.Get(), 3u, sade)', 1), ('answer.Get(), 0u)', 'answer.Get(), 0u, sade)', 3)]:
             assert src.count(old) == n, (old, src.count(old))
             src = src.replace(old, new)

@@ -128,6 +128,18 @@ int main(int argc, char** argv)
         return 40;
     s.temporal = (mode & 2) != 0;
     s.halo = (mode & 8) != 0;
+    // Mode 262144: Sade composes the passes (its own edge rule). Older headers have no such setting.
+    const auto own = [](auto& settings, bool on)
+    {
+        if constexpr (requires { settings.sade; })
+        {
+            settings.sade = on;
+            return true;
+        }
+        return !on;
+    };
+    if (!own(s, (mode & 262144) != 0))
+        return 43;
     // The tone and colour match (arastirma/renk/ton-esleme/warp.py): its strength as an optional tenth
     // argument; mode 65536 also asks for both retired scene steps, which the match must replace.
     const auto match = [](auto& settings, float strength, bool retired)
