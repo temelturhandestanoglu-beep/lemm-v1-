@@ -1,7 +1,7 @@
 name: Lemmylevni 2.1.18 - Sade and full installer tests
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test', 'work/lemmylevni-2.1.18']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test', 'work/lemmylevni-2.1.18', 'work/lemmylevni-2.1.19']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +34,12 @@ jobs:
           "$RUNNER_TEMP/continuity217"
           g++ -std=c++20 -no-pie -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/continuity_il217.cpp -o "$RUNNER_TEMP/continuity_il217"
           "$RUNNER_TEMP/continuity_il217"
+      - name: 2.1.19 the hold for 32-bit games on a model of their frame chain (the answer taken at once is red)
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/latency219.cpp -o "$RUNNER_TEMP/latency219"
+          "$RUNNER_TEMP/latency219"
+          if "$RUNNER_TEMP/latency219" answer; then echo 'The answer taken at once must fail' >&2; exit 1; fi
       - name: 2.1.17 crash and memory fixes, each red on 470134b9
         run: |
           set -euo pipefail
@@ -69,6 +75,18 @@ jobs:
           source tests/ci_vulkan218.sh
           bash tests/compare218.sh 2>&1 | tee "$RUNNER_TEMP/compare218.log"
           if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/compare218.log"; then exit 1; fi
+  siyah219:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 2.1.19 near-black - the SDR restore's Auto and Extrapolation, each red on 5dba0cd5
+        run: |
+          set -euo pipefail
+          source tests/ci_vulkan218.sh
+          bash tests/dark219.sh
   testler:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -769,10 +787,10 @@ jobs:
     if: >-
       always() && !cancelled() && !contains(github.event.head_commit.message, '[tests only]') &&
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
-      needs.testler.result == 'success' && needs.karsilastirma.result == 'success' && needs.build.result == 'success' &&
+      needs.testler.result == 'success' && needs.karsilastirma.result == 'success' && needs.siyah219.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
       (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || ((github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.18') && needs['mochizuki-kaynak'].result == 'success'))
-    needs: [test217, check217, testler, karsilastirma, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
+    needs: [test217, check217, testler, karsilastirma, siyah219, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
     env:
