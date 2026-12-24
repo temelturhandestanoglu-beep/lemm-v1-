@@ -48,7 +48,7 @@ done
 # The frame decoded where it lies, and into an image of its own: both routes, one after the other.
 for place in 1 0; do
     export NR_RDX_SDR_INPLACE=$place
-    "$tmp/before/dark219" "$tmp/net.spv" "$tmp/before/spv" "$tmp/before-$place.bin" expect-red 2>&1 | tee -a "$tmp/log"
+    "$tmp/before/dark219" "$tmp/net.spv" "$tmp/before/spv" "$tmp/before-$place.bin" expect-red 2>&1 | tee -a "$tmp/log-before"
     "$tmp/now/dark219" "$tmp/net.spv" "$tmp/now/spv" "$tmp/now-$place.bin" check 2>&1 | tee -a "$tmp/log"
     cmp "$tmp/before-$place.bin" "$tmp/now-$place.bin"
     echo "PASS in place=$place: Off, Every block and Smooth draw what they drew"
@@ -59,11 +59,17 @@ rm "$tmp"/now/spv-older/renodx_legacy_dark_{reduce,decode}.spv
 "$tmp/now/dark219" "$tmp/net.spv" "$tmp/now/spv-older" "$tmp/missing.bin" missing 2>&1 | tee -a "$tmp/log"
 grep -q 'the black-level restore by the pixel is unavailable' "$tmp/log"
 echo "PASS a shader folder without Auto's files"
-"$tmp/before/dark219" "$tmp/net.spv" "$tmp/before/spv-own" "$tmp/black-before.bin" black-red 2>&1 | tee -a "$tmp/log"
+"$tmp/before/dark219" "$tmp/net.spv" "$tmp/before/spv-own" "$tmp/black-before.bin" black-red 2>&1 | tee -a "$tmp/log-before"
 "$tmp/now/dark219" "$tmp/net.spv" "$tmp/now/spv" "$tmp/black-now.bin" black 2>&1 | tee -a "$tmp/log"
 test -s "$tmp/black-now.bin"
 cmp "$tmp/black-before.bin" "$tmp/black-now.bin"
 echo "PASS Extrapolation: black stays under the dark around it, and away from it nothing changed"
+# This checkout's engine alone. The older one binds a colour image to the look's integer history where Detail stability is off
+# (VUID-vkCmdDispatch-format-07753); nothing else may be wrong with it, or the comparison above is worth nothing.
+if grep -E 'VUID-|SYNC-HAZARD' "$tmp/log-before" | grep -Fqv 'VUID-vkCmdDispatch-format-07753'; then
+    echo 'the older engine raises other Vulkan validation errors too' >&2
+    exit 1
+fi
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then
     echo 'Vulkan validation reported errors' >&2
     exit 1
