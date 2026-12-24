@@ -957,7 +957,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
   # The package in a real process on WARP: installed as a player does, started, played and left. No graphics card: neither NR nor an
-  # upscaler nor frame generation runs here (tests/acilis217.cpp).
+  # upscaler runs here (tests/acilis217.cpp).
+  #   sistem   Windows' own WARP, with other threads listing adapters and making devices at the start
+  #   katman   Microsoft's newest WARP under the D3D12 debug layer; also with the settings KUR.bat writes for an old game, where the
+  #            D3D11 bridge, NR's motion guides and XeFG run
+  #   kopru32  a 32-bit D3D11 program through the bridge and its 64-bit second process
   acilis:
     if: >-
       github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' &&
@@ -965,6 +969,11 @@ jobs:
     needs: [build, open-runtimes]
     runs-on: windows-2022
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        kip: [sistem, katman, kopru32]
+    name: acilis (${{ matrix.kip }})
     env:
       TEST: Lemmylevni-2.1.17-Toplu-Test-Tam-Kurulum
     steps:
@@ -972,6 +981,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.kip == 'kopru32' && 'amd64_x86' || 'amd64' }}
       - name: The package this run makes, and the program
         shell: bash
         env:
@@ -991,6 +1002,7 @@ jobs:
           7z x -y -o"$RUNNER_TEMP/paket" "$RUNNER_TEMP/paket.zip" > /dev/null
           rm "$RUNNER_TEMP/paket.zip"
       - name: Install it, then start, play and exit
+        if: matrix.kip == 'sistem'
         shell: powershell
         run: |
           $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
@@ -1001,4 +1013,69 @@ jobs:
           & (Join-Path $oyun 'acilis217.exe') 2 dx12 dx11 threads:10 leave:3
           $kod = $LASTEXITCODE
           Get-Content (Join-Path $oyun 'OptiScaler.log') -Tail 25
+          exit $kod
+      # Windows Server 2022's own WARP loses its device when D3D11 and D3D12 share a texture; the one on NuGet does not. Signed by
+      # Microsoft, for the test only.
+      - name: The newest WARP and the debug layer
+        if: matrix.kip != 'sistem'
+        shell: powershell
+        run: |
+          tools\warp214-agility.ps1
+          $zip = Join-Path $env:RUNNER_TEMP 'warp.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP/1.0.23' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'warp')
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin') -Recurse -Filter d3d10warp.dll | ForEach-Object {
+            $imza = Get-AuthenticodeSignature -LiteralPath $_.FullName
+            if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "signature of $($_.FullName)" }
+          }
+      - name: Start, play and exit under the debug layer, a new game's settings and an old game's
+        if: matrix.kip == 'katman'
+        shell: powershell
+        run: |
+          $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
+          & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 12
+          if ($LASTEXITCODE -ne 0) { throw 'KUR.bat' }
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin\x64\d3d10warp.dll') $oyun
+          Copy-Item (Join-Path $env:WARP214_AGILITY_DIR 'd3d12SDKLayers.dll') (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler')
+          $env:ACILIS_DEBUG = '1'
+          $exe = Join-Path $oyun 'acilis217.exe'
+          & $exe 1 dx12 dx11 leave leave11
+          $kod = $LASTEXITCODE
+          $ini = Join-Path $oyun 'OptiScaler.ini'
+          $bolum = ''; $degisen = 0
+          $yeni = (Get-Content $ini) | ForEach-Object {
+            if ($_ -match '^\[(.+)\]') { $bolum = $Matches[1] }
+            $satir = $_
+            if ($bolum -eq 'DlssNr' -and $_ -match '^(Enabled|PresentWithoutUpscaler)=') { $satir = "$($Matches[1])=true"; $degisen++ }
+            elseif ($bolum -eq 'FrameGen' -and $_ -match '^Enabled=') { $satir = 'Enabled=true'; $degisen++ }
+            elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGInput=') { $satir = 'FGInput=upscaler'; $degisen++ }
+            elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGOutput=') { $satir = 'FGOutput=xefg'; $degisen++ }
+            $satir
+          }
+          if ($degisen -ne 5) { throw "$degisen settings of five" }
+          $yeni | Set-Content $ini
+          & $exe 1 dx11 leave11
+          $kod += $LASTEXITCODE
+          if (-not (Select-String -LiteralPath (Join-Path $oyun 'OptiScaler.log') -SimpleMatch 'frame generation takes optical-flow motion' -Quiet)) {
+            Write-Host 'The old game''s path did not run'; $kod++
+          }
+          exit $kod
+      - name: The 32-bit bridge from start to exit
+        if: matrix.kip == 'kopru32'
+        shell: powershell
+        run: |
+          $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
+          & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Api dxgi -Motor mochizuki -Sessiz | Select-Object -Last 12
+          if ($LASTEXITCODE -ne 0) { throw 'KUR.bat' }
+          $alt = Join-Path $oyun 'OptiScaler64'
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin\win32\d3d10warp.dll') $oyun
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin\x64\d3d10warp.dll') $alt
+          $env:ACILIS_MS = '25'
+          $env:ACILIS_LIMIT = '900'
+          & (Join-Path $oyun 'acilis217.exe') 1 dx11 leave11
+          $kod = $LASTEXITCODE
+          Get-Content (Join-Path $alt 'dxgi-x86.log'), (Join-Path $alt 'dx9-host.log')
+          $kopru = Get-Content (Join-Path $alt 'dxgi-x86.log')
+          # Every picture went over the bridge: both sizes and the second swapchain, and the program never had to present by itself.
+          if (@($kopru -match 'stage \d+: .*: ready').Count -lt 7 -or ($kopru -match 'host lost|failed|natively')) { Write-Host 'The bridge did not carry the frames'; $kod++ }
           exit $kod
