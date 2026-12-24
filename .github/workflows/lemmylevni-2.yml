@@ -595,6 +595,7 @@ jobs:
           git show "$previous":OptiScaler/dlssnr/amd/GoruntuKoruma.h > before-213.h
           python -X utf8 -I -B arastirma/renk/sahne/quality213.py before-213.h
           python -X utf8 -I -B tests/lemmylevni2/halo213.py
+          python -X utf8 -I -B tests/lemmylevni2/edge_line217.py
           python -X utf8 -I -B arastirma/renk/sahne/sdr10_213.py
       # The tone and colour match (ToneMatch.h) against its CPU reference on WARP: 8 and 10 bit, 1x1 to 3840x2160.
       - name: Ton ve renk esleme, WARP ile sayisal referans karsilastirmasi

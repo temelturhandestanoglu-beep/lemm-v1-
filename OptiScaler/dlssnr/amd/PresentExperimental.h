@@ -1297,6 +1297,7 @@ struct Context
             const bool match10 = rgb10 && State::Instance().outputColorSpace.valid && !legacy;
             guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
             guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
+            guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);
             // Profiles without an explicit level match keep all four independent 2.1.15 settings.
             const float match = legacy ? 0.f : std::clamp(cfg.LemmyLevelMatch.value_or_default(), 0.f, 1.f);
             using namespace DlssNr::Backend;

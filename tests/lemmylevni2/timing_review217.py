@@ -403,9 +403,27 @@ for file, (before, after, edits) in REVIEW_SADE_VERSIONS.items():
         raise ValueError("Unexpected Sade version parent " + file)
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
+# 24 Dec 2026, the owner: Sade's own rule for the white line between a character and the world. The existing option
+# turns it on; only its help text changes here (the rule is in amd/GoruntuKoruma.h, tested by edge_line217.py).
+REVIEW_EDGE_LINE = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('0d0610d252bf444e9aeacae1c0ef8e5c6dac8ccc', '6842e0e34e6419323df5ce03b89d1fcae2270a93', (
+        (736, 738, b'    HelpMarker("Targets bright lines added by NR while trying to preserve the game\'s own lighting.");\n'),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('b5ed264feec7d725dbe32be3e75b26b0181dd375', '2165fa33332c12dc27f2b02f1351adde1e276365', (
+        (1444, 1445, b'"Targets bright lines added by NR while trying to preserve the game\'s own lighting.",\n'),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('879617c4feca4f1353402e9c012520eade68c4c3', '73cb111a7fbf886fd65a53c92f268079fb2cafa6', (
+        (1442, 1443, b'{ "Targets bright lines added by NR while trying to preserve the game\'s own lighting.", "NR\'nin ekledi\xc4\x9fi parlak \xc3\xa7izgileri azalt\xc4\xb1r. Oyunun kendi \xc4\xb1\xc5\x9f\xc4\xb1klar\xc4\xb1n\xc4\xb1 korumaya \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1r." },\n'),
+    )),
+}
+for file, (before, after, edits) in REVIEW_EDGE_LINE.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected edge line parent " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
 
 def reverse(path, data):
-    for layer in (REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

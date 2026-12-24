@@ -1440,7 +1440,7 @@
 { "Takes the game's GBuffer.SpecularMvec for how reflections move, as DLSS-RR does,\ninstead of deriving it from depth, normals and the hit distance.\nDiagnostic: turn it off to see whether reflections smear or lag.", "Yansımaların hareketi için, onu derinlik, normaller ve isabet mesafesinden\ntüretmek yerine DLSS-RR gibi oyunun GBuffer.SpecularMvec'ini alır.\nTanılama: yansımalar bulaşıyor veya geride kalıyor mu görmek için kapatın." },
 { "Takes the transparency layer's own opacity and motion vectors when the game gives them, as DLSS-RR does.\nDiagnostic: turn it off to see whether particles or transparent effects change.", "Oyun verdiğinde, saydamlık katmanının kendi opaklığını ve hareket vektörlerini DLSS-RR'nin yaptığı gibi alır.\nTanılama: parçacıkların veya saydam efektlerin değişip değişmediğini görmek için kapatın." },
 { "Target FPS", "Hedef FPS" },
-{ "Targets bright lines added by NR while trying to preserve the game's own lighting.", "NR'nin eklediği parlak çizgileri azaltır. Oyunun kendi ışıklarını korumaya çalışır." },
+{ "Targets bright lines added by NR while trying to preserve the game's own lighting.\nWhile Sade is chosen, its own rule takes back the white line between a character and the world.", "NR'nin eklediği parlak çizgileri azaltır. Oyunun kendi ışıklarını korumaya çalışır.\nSade seçiliyken Sade'nin kendi kuralı, karakterle dünya arasındaki beyaz çizgiyi geri alır." },
 { "Teal", "Turkuaz" },
 { "Temporal", "Zamansal" },
 { "Temporal HUD pin", "Zamansal HUD sabitleme" },

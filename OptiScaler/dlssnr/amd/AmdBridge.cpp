@@ -1338,7 +1338,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         try
         {
             auto guarded =
-                edgeGuard->RecordSurface(cmd, f, replacement, cfg.MochizukiRenoSourceEncoding.value_or_default());
+                edgeGuard->RecordSurface(cmd, f, replacement, cfg.MochizukiRenoSourceEncoding.value_or_default(),
+                                         AmdPreSr::GoruntuKoruma::SadeRuns(cfg));
             if (guarded != replacement && !edgeGuardReported)
             {
                 edgeGuardReported = true;

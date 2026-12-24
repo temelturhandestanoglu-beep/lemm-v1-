@@ -218,6 +218,58 @@ float3 ReduceHalo(int2 p,float3 f,float3 e,bool hdr){
 }
 // HALO_END
 )"
+    R"(// EDGELINE_BEGIN
+// Sade's own rule for the bright line along a silhouette. The pixels that smooth an edge get both passes' light from both sides
+// and end up brighter than either. Beside an edge the ring of the game's samples around a pixel falls into one bright and one
+// dark arc; leaves, letters and texture do not. A pixel there may not be brighter than NR leaves the brighter side, beyond what
+// stands out in the game itself. Only brightness is taken back, NR's colour stays, and nothing away from an edge changes.
+int2 Ring(int k,int r){
+ int q=r==3?2:5;
+ return int2(k==0?r:k==4?-r:(k==1||k==7)?q:(k==3||k==5)?-q:0,k==2?r:k==6?-r:(k==1||k==3)?q:(k==5||k==7)?-q:0);
+}
+// Linear light is compared on a display-like curve against the brightest sample of the near ring.
+float Code(float v,float scale){return scale>0?.75*pow(max(v*scale,0.),1/2.2):v;}
+float3 EdgeLine(int2 p,float3 f,float3 e,bool hdr){
+ const float3 luma=float3(.2126,.7152,.0722);
+ float y=dot(f,luma),z=dot(e,luma);
+ float g[8];float lo=y,hi=y;int k;
+ [unroll]for(k=0;k<8;k+=2){g[k]=dot(frame.Load(int3(clamp(p+Ring(k,3),0,int2(w-1,h-1)),0)).rgb,luma);lo=min(lo,g[k]);hi=max(hi,g[k]);}
+ // Most of the picture leaves here, after four reads.
+ [branch]if(!(hi-lo>(hdr?.14*hi:13./255.)))return e;
+ [unroll]for(k=1;k<8;k+=2){g[k]=dot(frame.Load(int3(clamp(p+Ring(k,3),0,int2(w-1,h-1)),0)).rgb,luma);lo=min(lo,g[k]);hi=max(hi,g[k]);}
+ float scale=hdr?1/max(hi,1e-6):0.;
+ y=Code(y,scale);z=Code(z,scale);lo=Code(lo,scale);hi=Code(hi,scale);
+ float gap=hi-lo,near=0,far=0;
+ float s[8];
+ [unroll]for(k=0;k<8;++k)s[k]=smoothstep(.25,.75,(Code(g[k],scale)-lo)/max(gap,1e-6));
+ [unroll]for(k=0;k<8;++k)near+=abs(s[k]-s[(k+1)&7]);
+ [branch]if(!(gap>20./255.&&near<3.))return e;
+ float gb=0,zb=0,wb=1e-6;
+ [unroll]for(k=0;k<8;++k){
+  int2 q=clamp(p+Ring(k,7),0,int2(w-1,h-1));
+  float a=Code(dot(frame.Load(int3(q,0)).rgb,luma),scale),c=Code(dot(answer.Load(int3(q,0)).rgb,luma),scale);
+  float at=(a-lo)/gap;
+  s[k]=smoothstep(.25,.75,at);
+  // The bright side itself: a sample that touches the outline carries the line, too.
+  float b=smoothstep(.78,.92,at);gb+=b*a;zb+=b*c;wb+=b;
+ }
+ [unroll]for(k=0;k<8;++k)far+=abs(s[k]-s[(k+1)&7]);
+ gb/=wb;zb/=wb;
+ float whole=(1-smoothstep(2.25,3.,near))*(1-smoothstep(2.4,3.4,far))*smoothstep(20./255.,32./255.,gap)*smoothstep(.5,1.5,wb);
+ float over=whole*max(0.,z-zb-max(0.,y-gb)-2./255.);
+ [branch]if(!(over>0))return e;
+ // Only a line is taken back: not below the brightest 3x3 patch of NR's picture this pixel belongs to (an opening).
+ // Light wider than two pixels stays as NR made it, and a pixel does not sink below its surroundings. Few pixels come here.
+ float v[25];
+ [unroll]for(k=0;k<25;++k)v[k]=Code(dot(answer.Load(int3(clamp(p+int2(k%5-2,k/5-2),0,int2(w-1,h-1)),0)).rgb,luma),scale);
+ float least=0;
+ [unroll]for(k=0;k<9;++k){int o=k%3+5*(k/3);
+  least=max(least,min(min(min(v[o],v[o+1]),min(v[o+2],v[o+5])),min(min(v[o+6],v[o+7]),min(v[o+10],min(v[o+11],v[o+12])))));}
+ float keep=saturate(max(z-over,least)/max(z,1e-5));
+ return e*(hdr?pow(keep,2.2):keep);
+}
+// EDGELINE_END
+)"
     R"(// Preserve NR's alpha and padding. Only the top-left active rect is a valid image.
 [numthreads(8,8,1)]
 void Surface(uint3 id:SV_DispatchThreadID){
@@ -225,7 +277,8 @@ void Surface(uint3 id:SV_DispatchThreadID){
  float4 a=answer.Load(int3(id.xy,0));
  if(id.x<w&&id.y<h){
   float3 f=frame.Load(int3(id.xy,0)).rgb;
-  a.rgb=ReduceHalo(int2(id.xy),f,a.rgb,(flags&1)!=0);
+  [branch]if(flags&2)a.rgb=EdgeLine(int2(id.xy),f,a.rgb,(flags&1)!=0);
+  else a.rgb=ReduceHalo(int2(id.xy),f,a.rgb,(flags&1)!=0);
  }
  output[id.xy]=a;
 }
@@ -403,7 +456,13 @@ groupshared float gS[256];
  }
  float3 e=L2S(res);
  // SDR edge halos only. Shadow correction uses the scene-aware path below.
- if(flags&128){
+ // Sade: judged on NR's own answer, as its neighbours are, and applied to what the steps above made of it. Not on the HUD.
+ [branch]if(flags&2048){
+  const float3 luma=float3(.2126,.7152,.0722);
+  float before=dot(a.rgb,luma),after=dot(EdgeLine(int2(id.xy),f,a.rgb,false),luma);
+  e*=lerp(after/max(before,1e-4),1,hudMix);
+ }
+ else if(flags&128){
   float3 luma=float3(.2126,.7152,.0722);
   float y=dot(f,luma),z=dot(e,luma);
   // Measure the source range without flattening dark texture.
@@ -564,6 +623,7 @@ class GoruntuKoruma
     {
         float tone = 0, colour = 0, hud = 0;
         bool dither = false, temporal = false, halo = false;
+        bool sade = false; // halo by Sade's own rule (EdgeLine), while Sade composes the passes
         bool adaptiveBlack = false, lightColour = false;
         // Tone and colour match 0..1 (0 off), ToneMatch.h. With it the adaptive black and highlight steps do not run.
         float levelMatch = 0;
@@ -956,9 +1016,16 @@ class GoruntuKoruma
         Prepare(plan, match);
     }
 #endif
+    // Sade (Plain) composes the two passes now, by the settings the backend hands to the runtime (MochizukiBackend.cpp).
+    template <class Options> static bool SadeRuns(const Options& cfg)
+    {
+        return cfg.MochizukiRenoPassesMode.value_or_default() == 1u && cfg.MochizukiRenoFastSade.value_or_default() &&
+               !cfg.MochizukiRenoFastUseExtrapolation.value_or_default();
+    }
     // Separate instance from Present. Both inputs describe the same render rect at (0,0).
     // The result is already readable. As in ResidualStabilizer, retain old allocations for pending lists.
-    ID3D12Resource* RecordSurface(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, UINT encoding)
+    ID3D12Resource* RecordSurface(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, UINT encoding,
+                                  bool sade = false)
     {
         if (!c || !result || !f.colour || result == f.colour || !f.width || !f.height || f.terminalImage ||
             encoding > 2u || broken || apply)
@@ -1038,7 +1105,7 @@ class GoruntuKoruma
         u.Format = fp16;
         u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
         device->CreateUnorderedAccessView(output.Get(), nullptr, &u, cpu);
-        UINT k[12] = { f.width, f.height, width, height, 0, 0, 0, 0, hdr ? 1u : 0u };
+        UINT k[12] = { f.width, f.height, width, height, 0, 0, 0, 0, (hdr ? 1u : 0u) | (sade ? 2u : 0u) };
         ID3D12DescriptorHeap* heaps[] = { heap.Get() };
         Barrier(c, f.colour, f.colourState, read);
         Barrier(c, output.Get(), read, write);
@@ -1184,8 +1251,8 @@ class GoruntuKoruma
         const bool hudReset = invalidated || !hudHistory || reset || last.temporal != s.temporal ||
                               last.tone != s.tone || last.colour != s.colour || last.hud != s.hud ||
                               last.adaptiveBlack != s.adaptiveBlack || last.lightColour != s.lightColour ||
-                              last.halo != s.halo || last.dither != s.dither || last.levelMatch != s.levelMatch ||
-                              last.lateReference != s.lateReference;
+                              last.halo != s.halo || last.sade != s.sade || last.dither != s.dither ||
+                              last.levelMatch != s.levelMatch || last.lateReference != s.lateReference;
         last = s;
         hudHistory = hudOn;
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -1265,7 +1332,7 @@ class GoruntuKoruma
         const UINT flags = (s.tone > 0 || s.colour > 0 ? 1u : 0u) | (s.dither ? 2u : 0u) | (hudOn ? 4u : 0u) |
                            (hudOn && hudReset ? 8u : 0u) | (bits10 ? 32u : 0u) | (s.halo ? 128u : 0u) |
                            (s.temporal ? 256u : 0u) | (s.adaptiveBlack ? 512u : 0u) | (s.lightColour ? 1024u : 0u) |
-                           (s.lateReference ? 8192u : 0u);
+                           (s.halo && s.sade ? 2048u : 0u) | (s.lateReference ? 8192u : 0u);
         struct
         {
             UINT w, h, bw, bh;

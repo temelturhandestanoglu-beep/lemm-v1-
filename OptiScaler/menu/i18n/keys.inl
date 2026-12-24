@@ -1442,7 +1442,7 @@
 "Takes the game's GBuffer.SpecularMvec for how reflections move, as DLSS-RR does,\ninstead of deriving it from depth, normals and the hit distance.\nDiagnostic: turn it off to see whether reflections smear or lag.",
 "Takes the transparency layer's own opacity and motion vectors when the game gives them, as DLSS-RR does.\nDiagnostic: turn it off to see whether particles or transparent effects change.",
 "Target FPS",
-"Targets bright lines added by NR while trying to preserve the game's own lighting.",
+"Targets bright lines added by NR while trying to preserve the game's own lighting.\nWhile Sade is chosen, its own rule takes back the white line between a character and the world.",
 "Teal",
 "Temporal",
 "Temporal HUD pin",

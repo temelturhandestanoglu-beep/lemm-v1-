@@ -734,7 +734,8 @@ static void MochizukiNetworkControls(Config* config)
     bool haloGuard = config->LemmyGuardHalo.value_or_default();
     if (ImGui::Checkbox("Reduce bright edge halos", &haloGuard))
         config->LemmyGuardHalo = haloGuard;
-    HelpMarker("Targets bright lines added by NR while trying to preserve the game's own lighting.");
+    HelpMarker("Targets bright lines added by NR while trying to preserve the game's own lighting."
+               "\nWhile Sade is chosen, its own rule takes back the white line between a character and the world.");
 }
 
 static void ResetMochizuki(Config* c)
