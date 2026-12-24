@@ -169,3 +169,13 @@ Silinen bir dalı geri getirmek için: `git push origin <commit>:refs/heads/<dal
 | `work/lemmylevni-2.1.17-sabit-maske` | `7eadf98427a4775d7ef91c50da8215de9798b8f5` | 2026-12-23 | Claude: eski oyunlarda XeFG ölçümleri, StayMask denemesi, kenar onarımı 1 ve 2 |
 | `work/lemmylevni-2.1.17-staymask` | `6b708be733795008c0091eed0dce1b190faaaf68` | 2026-12-23 | ChatGPT: çökme düzeltmeleri ve StayMask ölçüm hazırlığı |
 | `work/lemmylevni-2.1.17-xemfg-staymask` | `6b708be733795008c0091eed0dce1b190faaaf68` | 2026-12-23 | Öncekiyle aynı commit |
+
+## 24 Aralık 2026
+
+Biten çalışmaların üç ucu bu birleştirmenin doğrudan ebeveynleridir.
+
+| Dal | Son commit |
+|---|---|
+| `work/latency-212` | `9e646f829d9e07571339341cbda979b306fd0c4f` |
+| `work/lemmylevni-1.1.7.3` | `687b1ad80a1e0c8fcd95bc159c9f616049d287cf` |
+| `work/lemmylevni-1.1.8` | `61cc70bb006323d4c0de9a2bf0bab8ef504830af` |
