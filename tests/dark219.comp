@@ -1,0 +1,15 @@
+#version 450
+// A stand-in for the network, the same on every call: it does to near-black what the real one does there. Two passes, or one at
+// strength 2.00, lift it by about 4 codes of 255, with a tint of their own, and darken nothing. What is bright gets a small edit.
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0,binding=0,rgba16f) uniform readonly image2D src;
+layout(set=0,binding=1,rgba16f) uniform writeonly image2D dst;
+void main() {
+    const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p,imageSize(src)))) return;
+    const vec4 x = imageLoad(src,p);
+    const vec3 base = clamp(x.rgb,0.,1.);
+    const float y = dot(base,vec3(.2126,.7152,.0722));
+    const vec3 lift = vec3(.0084,.0078,.0058) * exp(-y * 5.) + base * vec3(.05,.04,-.01) * (1. - y);
+    imageStore(dst,p,vec4(clamp(base + lift,0.,1.),x.a));
+}

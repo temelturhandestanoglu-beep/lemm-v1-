@@ -16,7 +16,7 @@ from pathlib import Path
 KERNELS = ('v6_linearize v6_autoscale v6_exposure_scale v6_encode v6_resolve '
            'v6_pedestal_reduce v6_pedestal_reduce_unshaped v6_commit v6_commit_exposure '
            'v6_resolve_commit v6_resolve_commit_up legacy_encode legacy_decode legacy_decode_up legacy_reduce legacy_reduce_unshaped '
-           'legacy_apply legacy_decode_reduce look_compose look_upsample look_band').split()
+           'legacy_apply legacy_decode_reduce legacy_dark_reduce legacy_dark_decode look_compose look_upsample look_band').split()
 PREP_RESOLVE = 'v6_resolve v6_resolve_commit v6_pedestal_reduce_unshaped'.split()
 FAST = 'st_fb_in st_prep st_box st_apply il il0 il_mv il_pp'.split()
 SLANG = 'https://github.com/shader-slang/slang/releases/download/v2026.19/slang-2026.19-windows-x86_64.zip'

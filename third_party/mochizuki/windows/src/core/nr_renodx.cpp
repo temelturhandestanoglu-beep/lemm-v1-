@@ -565,6 +565,7 @@ struct Stage::Impl {
              // the resolve when [Preprocess] made the proxy (NR_PREP_RESOLVE builds, linux/shaders/renodx-prep/prep_resolve.hlsli)
              kResolve6Prep, kResolveCommit6Prep, kReduce6UnshapedPrep,
              kDecodeReduceL,   // legacy_decode + the black-level reduce in one pass (the SDR frame in place)
+             kReduceDark, kDecodeDark,   // the black-level restore's Auto by the pixel (legacy_dark.hlsli): its measure, then the decode with it
              kComposeDecode,   // look_compose + legacy_decode + the reduce (SDR, the network at the frame's extent)
              kStFbIn, kStPrep, kStBox, kStApply,
              kDecodeUpL,   // look_upsample + legacy_decode (SDR, the network below the frame's extent)
@@ -1573,6 +1574,8 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
         m.load(m.programs[Impl::kReduceLUnshaped], "legacy_reduce_unshaped", lg);
         m.load(m.programs[Impl::kApplyL], "legacy_apply", lg);
         m.load(m.programs[Impl::kDecodeReduceL], "legacy_decode_reduce", lg);
+        m.load(m.programs[Impl::kReduceDark], "legacy_dark_reduce", lg);
+        m.load(m.programs[Impl::kDecodeDark], "legacy_dark_decode", lg);
         if (const char* e = std::getenv("NR_RDX_CD"); e && e[0] == '1') m.load(m.programs[Impl::kComposeDecode], "look_compose_decode", sizeof(look::Constants));   // tried, off
     }
     m.load(m.programs[Impl::kCompose], "look_compose", sizeof(look::Constants));
@@ -2868,8 +2871,11 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         // the compose loses its occupancy - so it stays apart; NR_RDX_CD=1 runs the fused one)
         // RunBlackLevelRestore: on every codec but Classic, unless NRSdrBlackRestore is Off (0, the default)
         const bool sdr_restore = s.codec_mode != 0u && s.sdr_black_restore != 0u;
-        const float restore_mode = float(s.sdr_black_restore == 3u ? 0u : s.sdr_black_restore);   // the apply's: 0 auto, 1, 2
-        const bool fuse_cd = sdr_inplace && cd_on && sdr_restore && NW == W && NH == H && look::dispatched(ls, false);
+        const float restore_mode = float(s.sdr_black_restore);   // the apply's: 1 every block, 2 smooth
+        // Auto (3) goes by the pixel (legacy_dark.hlsli): the measure reads the untouched frame and the model's own answer,
+        // so it runs first on every route, and the decode takes the lift back before it rounds. No apply.
+        const bool restore_dark = sdr_restore && s.sdr_black_restore == 3u;
+        const bool fuse_cd = sdr_inplace && cd_on && sdr_restore && !restore_dark && NW == W && NH == H && look::dispatched(ls, false);
         Impl::ComposeDecode cd;
         if (fuse_cd) {
             cd.out = store_in_place ? borrow->out : write.view;
@@ -2927,7 +2933,18 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             };
             if (!store_prepared) prepare_store();
             store_prepared = true;
-            if (route.fused_decode) {   // decoded and measured by the compose: the apply
+            if (restore_dark) {
+                LegacyConstants r = c;   // (the measure: the unshaped answer at the network's extent)
+                r.proxy_size[0] = r.neural_size[0] = NW; r.proxy_size[1] = r.neural_size[1] = NH;
+                m.dispatch(cmd, Impl::kReduceDark,
+                           SB(Impl::kReduceDark, {{0, ref_view}, {1, m.proxy.view}, {2, m.neural.view}, {3, ref_view},
+                                                  {5, m.block_mean.view}}),
+                           &r, sizeof r, (W + 31) / 32, (H + 31) / 32);
+                m.dispatch(cmd, Impl::kDecodeDark,
+                           SB(Impl::kDecodeDark, {{0, ref_view}, {1, rp}, {2, rn}, {3, ref_view}, {4, out_view},
+                                                  {5, m.block_mean.view}}),
+                           &c, sizeof c, gx, gy);
+            } else if (route.fused_decode) {   // decoded and measured by the compose: the apply
                 LegacyConstants a = c;
                 a.proxy_size[0] = a.neural_size[0] = NW; a.proxy_size[1] = a.neural_size[1] = NH;
                 a.padding[0] = s.sdr_black_restore == 1u ? 2.f : 0.061f;
@@ -2989,7 +3006,18 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             c.proxy_size[0] = c.neural_size[0] = pw; c.proxy_size[1] = c.neural_size[1] = ph;
             c.paper_white_scale = s.paper_white_scale; c.transfer_strength = transfer; c.color_strength = color;
             c.hdr = 0; c.diffuse_white_nits = s.diffuse_white_nits;
-            if (decode_up) {
+            if (restore_dark) {   // (as on the in-place route above)
+                LegacyConstants r = c;
+                r.proxy_size[0] = r.neural_size[0] = NW; r.proxy_size[1] = r.neural_size[1] = NH;
+                m.dispatch(cmd, Impl::kReduceDark,
+                           SR(Impl::kReduceDark, {{0, ref_view}, {1, m.proxy.view}, {2, m.neural.view}, {3, ref_view},
+                                                  {5, m.block_mean.view}}),
+                           &r, sizeof r, (W + 31) / 32, (H + 31) / 32);
+                m.dispatch(cmd, Impl::kDecodeDark,
+                           SR(Impl::kDecodeDark, {{0, ref_view}, {1, rp}, {2, rn}, {3, ref_view}, {4, write.view},
+                                                  {5, m.block_mean.view}}),
+                           &c, sizeof c, gx, gy);
+            } else if (decode_up) {
                 LegacyConstants u = c;
                 u.proxy_size[0] = u.neural_size[0] = NW; u.proxy_size[1] = u.neural_size[1] = NH;
                 m.dispatch(cmd, Impl::kDecodeUpL,
@@ -3002,7 +3030,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             // RunBlackLevelRestore (in RenoDX on D3D12 and on D3D11 through its D3D12 bridge; its Vulkan path runs the
             // legacy pair alone, no restore; kept here on every route): the reduce on the pass's codec set at the
             // network's extent, the unshaped one when the look shaped the answer, then the apply.
-            if (sdr_restore) {
+            if (sdr_restore && !restore_dark) {
                 c.proxy_size[0] = c.neural_size[0] = NW; c.proxy_size[1] = c.neural_size[1] = NH;
                 const std::map<uint32_t, VkImageView> set{{0, ref_view}, {1, m.proxy.view}, {2, m.neural.view},
                                                           {3, ref_view}, {4, write.view}, {5, m.block_mean.view}};
