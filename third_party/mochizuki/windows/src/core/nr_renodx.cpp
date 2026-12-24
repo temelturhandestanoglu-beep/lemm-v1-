@@ -742,9 +742,10 @@ struct Stage::Impl {
         if (p.pipeline) return true;
         if (sade_missing) return false;
         try {
-            // (its base pipeline is step 1; steps 0, 2, 4 and 6 are specialised)
-            if (closed_grade) load(p, "il_sade_ga", 96, 0x55u, stop);
-            else load(p, "il_sade", 96, 0x55u, stop);
+            // (its base pipeline is step 1; steps 0, 2, 4 and 6 are specialised; all of them for the size of step 2's blocks)
+            const uint32_t side = cfg.nr_width >= 1440u ? 16u : 8u;
+            if (closed_grade) load(p, "il_sade_ga", 96, 0x55u, stop, side);
+            else load(p, "il_sade", 96, 0x55u, stop, side);
             return true;
         } catch (const std::exception& e) {
             if (stop && stop->load(std::memory_order_relaxed)) return false;   // (a cancelled warm-up, not a missing file)
@@ -916,8 +917,9 @@ struct Stage::Impl {
         p = {};
     }
 
+    // (`second`: the specialization constant 1 of all of its pipelines; 0: it has none)
     void load(Program& p, const std::string& name, uint32_t push_bytes, uint32_t steps = 0,
-              const std::atomic<bool>* stop = nullptr) try {
+              const std::atomic<bool>* stop = nullptr, uint32_t second = 0) try {
         const auto check_stop = [stop] {
             if (stop && stop->load(std::memory_order_relaxed)) throw std::runtime_error("warmup cancelled");
         };
@@ -958,7 +960,7 @@ struct Stage::Impl {
         // Only explicit builder warm-up supplies a stop flag. Do not touch the file
         // system from a live frame, even for a late shader or a device transition.
         if (stop && !recordings && !stop->load(std::memory_order_relaxed))
-            cache.open(device, physical, name, code, push_bytes, steps, pipeline_robustness);
+            cache.open(device, physical, name, code, push_bytes, steps | second << 16, pipeline_robustness);
         // Cold-path diagnostics only. Measure the driver call, excluding shader IO, reflection and logging.
         const char* option = std::getenv("LEMMY_217_TRACE");
         const bool trace = option && std::strcmp(option, "1") == 0;
@@ -975,12 +977,16 @@ struct Stage::Impl {
             check(result, name.c_str());
         };
         check_stop();
+        uint32_t constants[2]{second, 0};   // (1, then 0)
+        const VkSpecializationMapEntry entries[2]{{1, 0, sizeof(uint32_t)}, {0, sizeof(uint32_t), sizeof(uint32_t)}};
+        const VkSpecializationInfo base{1, entries, sizeof(uint32_t), constants};
+        if (second) ci.stage.pSpecializationInfo = &base;
         create(p.pipeline, -1);
         for (uint32_t k = 0; k < 8; ++k) {   // the steps `steps` names (bit k: step k), specialised
             if (!(steps >> k & 1u)) continue;
             check_stop();
-            const VkSpecializationMapEntry me{0, 0, sizeof(uint32_t)};
-            const VkSpecializationInfo sp{1, &me, sizeof(uint32_t), &k};
+            constants[1] = k;
+            const VkSpecializationInfo sp{second ? 2u : 1u, second ? entries : entries + 1, sizeof constants, constants};
             ci.stage.pSpecializationInfo = &sp;
             create(p.steps[k], int(k));
         }
