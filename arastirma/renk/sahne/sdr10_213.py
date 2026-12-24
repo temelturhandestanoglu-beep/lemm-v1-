@@ -54,6 +54,7 @@ struct Config {
     Value<float> MochizukiRenoFastStrength{2.f};
     Value<float> LemmyLevelMatch, LemmyHudGuard, LemmyToneFidelity, LemmyColourFidelity;
     Value<bool> LemmyAdaptiveBlack, LemmyLightColour, LemmyDither, LemmyGuardTemporal, LemmyGuardHalo, MochizukiFrameReuse;
+    Value<bool> MochizukiRenoFastSade, MochizukiRenoFastUseExtrapolation;
     Value<unsigned> MochizukiRenoSourceEncoding, MochizukiFrameReuseMode, MochizukiRenoPassesMode, MochizukiRenoFastMethod;
 };
 """ + predicate + '\n' + fields + r"""
@@ -173,10 +174,33 @@ void Test() {
             assert(s.adaptiveBlack == scene && s.lightColour == scene);
         }
     }
+    // Sade's own edge rule: only with the option on, and only while Sade really composes the passes.
+    for (int m = 0; m < 32; ++m) for (unsigned passes : {0u, 1u, 2u}) for (bool mayLag : {false, true}) {
+        Config c;
+        c.LemmyGuardHalo.v = (m & 1) != 0;
+        c.MochizukiRenoFastSade.v = (m & 2) != 0;
+        c.MochizukiRenoFastUseExtrapolation.v = (m & 4) != 0;
+        c.LemmyHudGuard.v = (m & 8) ? .45f : 0.f;
+        c.MochizukiRenoPassesMode.v = passes;
+        const auto f = (m & 16) ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
+        bool warning = false;
+        Settings s;
+        assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, false, true, mayLag));
+        assert(s.halo == (!mayLag && (m & 1)));
+        assert(s.sade == (s.halo && passes == 1u && (m & 2) && !(m & 4)));
+        ++checked;
+    }
     std::printf("PASS: %u SDR / Frame Reuse selection and delayed-warning cases\n", checked);
 }
 }
 """
+
+
+def rule():
+    # The CPU build has no D3D12 header: the product's own SadeRuns, cut out of the guard.
+    guard = (AMD / 'GoruntuKoruma.h').read_text(encoding='utf-8-sig')
+    start = guard.index('    template <class Options> static bool SadeRuns(')
+    return 'namespace AmdPreSr { struct GoruntuKoruma {\n' + guard[start:guard.index('\n    }', start) + 6] + '\n}; }\n'
 
 
 def harness():
@@ -317,7 +341,7 @@ using DXGI_FORMAT = int;
 enum { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM,
        DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020,
        DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P709 };
-""" + gate() + '\nint main() { Admission213::Test(); }'
+""" + rule() + gate() + '\nint main() { Admission213::Test(); }'
             subprocess.run(['g++','-std=c++20','-Wall','-Wextra','-Werror','-I'+str(AMD),'-x','c++','-',
                             '-o',work/'gate'],input=code,text=True,check=True)
             subprocess.run([work/'gate'],check=True)
