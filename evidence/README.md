@@ -50,9 +50,9 @@ Gerçek 2 Geçiş’e yakın, daha az iz bırakan yeni hızlı geçiş. Aynı pa
 
 ## Oyun analizleri
 
-**19 rapor · Kasım ve Aralık 2026**
+**20 rapor · Kasım ve Aralık 2026**
 
-Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni kayıtlar [Sade’nin 23 Aralık paketinden](2.1.17-sade/oyun-analizi/23-aralik.md), en yeni yayımlanmış sürüm kaydı [2.1.16’dan](2.1.16/oyun-analizi/README.md).
+Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incelemeler ve açık kalan sorular. En yeni kayıtlar [Sade’nin 24 Aralık paketinden](2.1.17-sade/oyun-analizi/24-aralik.md), en yeni yayımlanmış sürüm kaydı [2.1.16’dan](2.1.16/oyun-analizi/README.md).
 
 **Grafikleri açmak için** HTML dosyasını indirip tarayıcıda açın. Yazılı raporları doğrudan GitHub’da okuyabilirsiniz.
 
@@ -60,6 +60,7 @@ Oyun oturumlarından alınan ölçümler, aynı kayıtlara dayalı teknik incele
 
 | Sürüm ve rapor | Oyunlar | Ne ölçüldü? |
 |---|---|---|
+| [2.1.17 Sade V3 (test) · 24 Aralık paketi](2.1.17-sade/oyun-analizi/24-aralik.md) | World at War, Cronos | RX 9070 XT’de V3’ün süresi ve gerçek kare, önceki iki akşamla karşılaştırma, OpenFG 0.1.3 ve OpenSR 0.1.4’ün oyundaki ilk kaydı |
 | [2.1.17 Sade (test) · 23 Aralık paketi](2.1.17-sade/oyun-analizi/23-aralik.md) | World at War, Cronos, Call of Duty 2 | RX 9070 XT’de NR süresi ve gerçek kare, ilk paketle karşılaştırma, FPS düşüşünün nedeni, Ton ve renk eşlemenin oyundaki ilk ölçümü |
 | [2.1.17 Sade (test) · İlk paket](2.1.17-sade/oyun-analizi/README.md) · [Ölçümler](2.1.17-sade/oyun-analizi/olcumler.json) | Call of Duty 2, Cronos, World at War | RX 9070 XT’de NR süreleri, Cronos’ta Sade ve Ekstrapolasyon, hızlı dönüşte kaskın arkasındaki iz, iki eski oyunda renk farkı |
 | [2.1.16](2.1.16/oyun-analizi/README.md) · [Ölçümler](2.1.16/oyun-analizi/olcumler.json) | Call of Duty 2, Black Flag Resynced, Cronos, World at War | RX 9070 XT’de NR süreleri ve XeFG, 74 biçim geçişi, 63.600 DX9 aktarımı, 25 SDR kare karşılaştırması |

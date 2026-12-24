@@ -30,7 +30,7 @@ Aynı günün verilmeyen derlemeleri. Paketleri kurulmasın; hepsi 7 Ocak 2027�
 
 | Kayıt | Derleme | Paket | Neden verilmedi |
 |---|---|---|---|
-| [`de58ac9a`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/de58ac9a) | [51579698161](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51579698161) | – | Eski bir sınama yeni ayarı tanımadı, durduruldu |
+| [`de58ac9a`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/de58ac9a) | [51579698161](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51579698161) | 17766331975 | Eski bir sınama yeni ayarı tanımadı, durduruldu. Açılış çökmesi var |
 | [`edf3f8fa`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/edf3f8fa) | [51583650261](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51583650261) | 17768507276 | Genel test bitmeden verilmedi. Açılış çökmesi var |
 | [`27c214ca`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/27c214ca) | [51590346187](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51590346187) | – | Yerini sonraki kayıt aldı, durduruldu |
 | [`386e0509`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/386e0509) | [51592332214](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51592332214) | 17770629846 | Yerini sonraki kayıt aldı. Açılış çökmesi var |

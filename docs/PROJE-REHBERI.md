@@ -6,7 +6,7 @@
 
 22 Aralık 2026 itibarıyla temel kayıt [470134b9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/470134b9f015f512f67a7b077c7961140f268a57). Bu pakette **Ortak Hızlı 2 Geçiş** ve **Ekstrapolasyon** ayrı seçeneklerdir. Önceki 2.2 serisi arşivdedir.
 
-- **Süren çalışma:** [Sade (test)](../evidence/2.1.17-sade/README.md). Dalı [work/lemmylevni-2.1.17-sade-test](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test). Yayımlanmadı, oyun denemesi bekliyor.
+- **Süren çalışma:** [Sade (test)](../evidence/2.1.17-sade/README.md). Dalı [work/lemmylevni-2.1.17-sade-test](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.17-sade-test). Yayımlanmadı. 24 Aralık’ta oyunda denendi, 2.1.18 adayı bunun üstüne hazırlanıyor.
 - [Denenip elenen yöntemler](../evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler). Yeni bir hızlı geçiş denemeden önce okuyun.
 - [Geliştirme kuralları](../AGENTS.md) ve [dal envanteri](../DAL-ENVANTERI.md)
 - [Oyun analizleri](../evidence/README.md) ve [önceki çalışmalar](../evidence/arsiv/README.md)

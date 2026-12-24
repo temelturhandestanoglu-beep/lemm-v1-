@@ -4,7 +4,7 @@
 
 [Sade durumu](../README.md) · [Ölçüm tabloları](olcumler.json) · [2.1.16 oyun analizi](../../2.1.16/oyun-analizi/README.md) · [Oyun arşivi](../../README.md)
 
-**Sade üç oyunda da çalıştı. NR veya XeFG hatası kaydedilmedi. Cronos’ta hızlı kamera dönüşünde kaskın arkasında iz görüldü.** Bu iz sonraki paketlerin konusu oldu. **[Bir sonraki akşam, 23 Aralık paketi](23-aralik.md):** görüntü beğenildi, eski oyunlarda FPS düştü.
+**Sade üç oyunda da çalıştı. NR veya XeFG hatası kaydedilmedi. Cronos’ta hızlı kamera dönüşünde kaskın arkasında iz görüldü.** Bu iz sonraki paketlerin konusu oldu. **[Bir sonraki akşam, 23 Aralık paketi](23-aralik.md):** görüntü beğenildi, eski oyunlarda FPS düştü. **[24 Aralık, V3](24-aralik.md):** FPS geri geldi.
 
 Oturumlar kısa ve yöntemler arasında geçilerek oynandı. Aynı sahne aynı ayarla tekrarlanmadı. Aşağıdaki süreler FPS kazancı veya giriş gecikmesi göstermez.
 
