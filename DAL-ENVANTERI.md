@@ -34,9 +34,9 @@ Sade’nin üç sürümü tek pakette birleşti: [`e1430906`](https://github.com
 
 Üç kayıt da `work/lemmylevni-2.1.17-sade-test` dalında. Yeni dal, etiket ve yayın açılmadı: 44 dal, 29 etiket, 6 yayın; açık PR yok. `kaynak/*` dalları ve yayımlanan 2.1.17 aynı kayıtta.
 
-### Onay bekleyen silme listesi
+### Silinen geçici dosyalar
 
-Yerini toplu pakete bırakan derlemelerin geçici dosyaları, 20 dosya, 4,27 GB. **Henüz silinmedi, depo sahibinin onayı bekleniyor.** Kaynak kayıtları, derleme ve test günlükleri kalır; dosyalar geri getirilemez, gerekirse aynı kayıttan yeniden derlenir.
+Yerini toplu pakete bırakan derlemelerin geçici dosyaları, 20 dosya, 4,27 GB. 24 Aralık 2026’da, Türkiye saatiyle 13:03:44 ile 13:04:08 arasında depo sahibinin onayıyla silindi. Kaynak kayıtları, derleme ve test günlükleri duruyor; bir paket gerekirse aynı kayıttan yeniden derlenir.
 
 | Kayıt | Çalışma | Paket | Derleme | open-runtimes | Neden |
 |---|---|---|---|---|---|
@@ -49,7 +49,16 @@ Yerini toplu pakete bırakan derlemelerin geçici dosyaları, 20 dosya, 4,27 GB.
 | [`f22768a4`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f22768a4) | [51545716291](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51545716291) | – | – | 17751857451 | Yarıda durdurulan derleme |
 | [`76d1cbbd`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/76d1cbbd) | [51546704032](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51546704032) | – | – | 17751762410 | Yarıda durdurulan derleme |
 
-**Duracaklar:** toplu paket 17753178081 ve derlemesi 17753366730, 17751878598; oyunda denenen iki Sade paketi 17661644974 (derlemesi 17660049452) ve 17589543215.
+**Duruyor:** toplu paket 17753178081 ve derlemesi 17753366730, 17751878598; oyunda denenen iki Sade paketi 17661644974 (derlemesi 17660049452) ve 17589543215.
+
+| Kayıt | Önce | Sonra |
+|---|---:|---:|
+| Dal | 44 | 44 |
+| Etiket | 29 | 29 |
+| Yayın | 6 | 6 |
+| Geçici derleme dosyası | 830 | 810 |
+
+Silmeden sonra denetlendi: eksilen 20 dosya listedekilerle aynı, kalan 810 dosyanın kaydı öncekiyle birebir.
 
 ## 23 Aralık 2026 · Renk çalışması Sade dalına alındı
 
