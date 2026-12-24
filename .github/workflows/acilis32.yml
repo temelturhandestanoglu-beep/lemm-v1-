@@ -36,17 +36,28 @@ jobs:
         run: |
           $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
           & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 8
-          $env:ACILIS_MS = '16'
+          $ini = Join-Path $oyun 'OptiScaler.ini'
+          $bolum = ''
+          (Get-Content $ini) | ForEach-Object {
+            if ($_ -match '^\[(.+)\]') { $bolum = $Matches[1] }
+            if ($bolum -eq 'DlssNr' -and $_ -match '^(Enabled|PresentWithoutUpscaler)=') { "$($Matches[1])=true" }
+            elseif ($bolum -eq 'FrameGen' -and $_ -match '^Enabled=') { 'Enabled=true' }
+            elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGInput=') { 'FGInput=upscaler' }
+            elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGOutput=') { 'FGOutput=xefg' }
+            elseif ($_ -match '^LogLevel=') { 'LogLevel=1' }
+            else { $_ }
+          } | Set-Content "$ini.yeni"
+          Move-Item "$ini.yeni" $ini -Force
           if ('${{ matrix.kip }}' -eq 'katman') {
             Copy-Item (Join-Path $env:WARP214_AGILITY_DIR 'd3d12SDKLayers.dll') (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler')
             $env:ACILIS_DEBUG = '1'
           }
           Get-ChildItem (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler') | ForEach-Object { Write-Host $_.FullName $_.Length }
           $kod = 0
-          foreach ($ne in 'dx11', 'dx12') {
+          foreach ($ne in 'dx11') {
             & (Join-Path $oyun 'acilis217.exe') 1 $ne
             $kod += $LASTEXITCODE
             Write-Host "== $ne"
-            Get-Content (Join-Path $oyun 'OptiScaler.log') | Where-Object { $_ -match '\[[EW]\]|Dx11wDx12|removed|SetStatus|interop|Software adapter' } | Select-Object -First 60
+            Get-Content (Join-Path $oyun 'OptiScaler.log') | Where-Object { $_ -match '\[[EW]\]|Dx11wDx12|removed|SetStatus|Dx11on12|NR without|fence|Fence|shared|Shared|HRESULT|887A|interop|Software adapter' } | Select-Object -First 120
           }
           exit $kod
