@@ -1,10 +1,29 @@
-# Lemmylevni 2.1.17
+# Lemmylevni 2.1.18
 
 ## NR geçiş modu
 
-- **Gerçek geçişler** bölümünde 2 seçildiğinde model her kareyi art arda iki kez işler. Görüntü karşılaştırması için bu seçeneği kullanın.
-- **Hızlı 2 Geçiş** hareket verisi uygunsa iki aşamayı dönüşümlü yeniler. Başlangıçta ve geçmiş sıfırlandığında ikisini birlikte hesaplar. Hareket bilgisi kesilirse yalnız güncel kareyi kullanır. Eski beş hızlı yöntemden hangisi kayıtlı olursa olsun hızlı mod bu tek seçeneği çalıştırır. Gerçek geçiş sayınız korunur.
-- Hızlı modda kare yeniden kullanımı beklemeye alınır ve kayıtlı tercih korunur. Daha önce kare atlayarak işlem yükünü azaltan bir profil kullandıysanız GPU yükü artabilir. Geçiş modu altında son işlenen karenin yolu gösterilir. Otomatik NR sürekliliği ayrıca son bir saniyede koruma uygulayıp uygulamadığını bildirir.
+**Insert → NR → Geçiş modu** altında üç seçenek var.
+
+| Yöntem | Ne zaman seçmeli? |
+|---|---|
+| **Gerçek geçişler** | Yeni kurulumun varsayılanı. İki geçiş seçerseniz model her kareyi art arda iki kez işler. Diğer yöntemleri karşılaştırırken bunu kullanın. |
+| **Sade** | Model her karede bir kez çalışır. İki gerçek geçişe yakın görüntü ve hareket sırasında daha az iz istiyorsanız buradan başlayın. |
+| **Ekstrapolasyon** | Karanlık bir zeminde karakterin veya silahın arkasında açık gri bir şerit görürseniz bu yöntemi deneyin. |
+
+**2.1.17’den geçişte** Ortak Hızlı ve önceki Sade denemeleri, son test paketindeki Sade V3 görüntüsüyle açılır. Menüdeki adı **Sade**. Gerçek geçişler ve Ekstrapolasyon seçimleriniz, geçiş sayısı ve güç ayarınız korunur. Menüyü açmak ayar dosyasına yazmaz.
+
+Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır. Kayıtlı tercih korunur. Geçiş modu altında son işlenen karede kullanılan yöntem görünür.
+
+## 2.1.18 değişiklikleri
+
+- **Parlak kenar halelerini azalt** Sade’de karakterle arka plan arasındaki ince beyaz çizgiyi azaltır. Geniş, yumuşak ışımayı gidermez. Diğer yöntemler önceki süzgeci kullanır.
+- **Ton ve renk eşleme** NR’nin değiştirdiği ışık ve rengi bölge bölge düzeltir. NR’nin eklediği ince ayrıntıyı korur. Yalnız yükseltme kullanmayan SDR oyunlarında çalışır. World at War ve Call of Duty 2 buna örnektir.
+- **Kenar hareketini onar (test)** hareket verisi vermeyen eski oyunlarda XeFG’nin silah, nişangâh ve altyazı çevresinde yaptığı hataları azaltmayı hedefler. Yalnız kare üretimine gönderilen hareket verisini düzeltir.
+- Bu üç ayar temiz kurulumda kapalıdır. **OpenFG 0.1.3** ve **OpenSR 0.1.4** de isteğe bağlıdır. OpenFG’yi artık 32 bit oyunlarda da kare üretimi menüsünden seçebilirsiniz. Ayarı kaydedip oyunu yeniden başlatın.
+- Açılışta, çıkışta ve bazı DX11 oyunlarında görülen çökme nedenleri giderildi. FSR 4 bellek sızıntısı ve kaydedildiği hâlde geri gelmeyen dört ayar düzeltildi. Bazı Streamline oyunlarında NR yalnız sol üst köşeye uygulanıyordu. Bu sorun da düzeltildi.
+- Gecikme, VSync, kuyruk, FPS sınırı ve kare çarpanı ayarları korunur.
+
+**Bilinen eksikler.** Çok koyu bir yüzeyin önünden karakter veya silah çekildiğinde Sade’de yaklaşık üç kare açık gri şerit kalabilir. Ani ışık değişimlerinde duvarda birkaç kare açık veya yeşilimsi leke görülebilir. OpenSR ilk seçildiğinde oyun yaklaşık dört saniye donabilir.
 
 ## Kurulum ve güncelleme
 
@@ -14,9 +33,11 @@
 4. OpenFG ve OpenSR için kendi NVIDIA dosyalarınızı eklemek istemiyorsanız Enter ile atlayın. Mochizuki ve XeFG için bu dosyalar gerekmez.
 5. 32 bit oyunda kurucu gerekirse grafik API’sini sorar. 64 bit oyunda önerilen bağlantı dosyasını Enter ile seçebilirsiniz. Başka bir mod o dosyayı kullanıyorsa farklı bir ad seçin.
 
+**2.1.17’ye dönmek için** oyunu kapatın. Önceki Ekstrapolasyon paketinin KUR.bat dosyasını çalıştırıp aynı oyunu seçin.
+
 **64 bit güncellemede** değişmemiş dosyalar SHA-256 ile tanınır. Aynı dosyaların tekrar yedeği alınmaz. Daha önce oluşturulmuş yedekler korunur. 64 bit kaldırma sırasında yeni kurucunun eklediği model ve bağımlılıkların içeriği doğrulanır. Sonradan değiştirilmiş dosyalar ile eski kayıtlarda kimin kurduğu belirsiz modeller ve bağımlılıklar korunur.
 
-**İki Mochizuki modeli dahildir.** Aynı içeriğe sahip 863 ACO ve INT4 dosyasını kurucu paketteki doğrulanmış kopyadan gerekli dizinlere yazar. Kurulum için ZIP içeriğini el ile oyuna kopyalamayın. Kurulan 2.088 NR dosyası ve oyun içindeki dizin yapısı korunur. 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
+**İki Mochizuki modeli dahildir.** Aynı içeriğe sahip 863 ACO ve INT4 dosyasını kurucu paketteki doğrulanmış kopyadan gerekli dizinlere yazar. Kurulum için ZIP içeriğini el ile oyuna kopyalamayın. Kurulumdan sonra NR dizininde 2.090 dosya bulunur. 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
 
 - **2 · Mochizuki modellerini onar** ile eksik veya bozulmuş modelleri paketten yenileyebilirsiniz.
 - **3 · Kaldır** ile kurulum kaydına göre modu kaldırabilirsiniz. Önce oyun klasörünü ve işlemi doğrulayın. 32 bit kurulumda ilk kurulum öncesi yedeklenen dosyalar geri yüklenir. 64 bit kurulumda yedek klasörleri korunur. 32 bit yedekler `Lemmylevni-yedek-*`, 64 bit yedekler `backup-amd-presr-*` altındadır.
@@ -32,7 +53,6 @@
 
 ## 2.1.17 değişiklikleri
 
-- **Hızlı 2 Geçiş** için varsayılan güç 2.00. Black Flag karşılaştırmasında kullanılan görüntü yolu korunuyor. Hareket bilgisi kesilince geçersiz geçmiş atılır. Bellek bütçesi elverirse ayrılmış dokular sonraki kullanım için kısa süre tutulabilir.
 - **Vulkan kaynakları** uygun karelerde aynı görüntü görünümlerini ve bağlama kümelerini yeniden kullanır. Deneysel disk önbelleği kapalıdır. Ekran süreleri çevrimdışı olarak kaynak depodaki araçlarla incelenebilir.
 - **XeFG** sonsuz görüş mesafesini normal ve ters derinlikte doğru hesaplar. D3D12 Streamline yolunda hareket ve derinlik dokularının kullanılan bölümü sol üst köşeden başlamadığında başlangıç konumu korunur.
 - **XeLL** eski bir beklemenin kaydını yeni karenin kaydı saymaz. **Anti-Lag 2** için XeFG tek kareye düştüğünü ilk sunumdan önce bildirirse bu kare gerçek olarak işaretlenir. Rapor beklenmez. Çoklu sunum sırası, FPS sınırı ve gecikme ayarları korunur.
@@ -51,8 +71,6 @@ Karşılaştırma yaparken oyunu başlatmadan önce `LEMMY_217_ADAPTIVE_VRAM=0` 
 - **Deneysel DX9 doğrudan okuma** varsayılan olarak kapalı. Uygun paylaşımlı bellek yolunda bir ara kopyayı atlar. Desteklenmeyen biçimlerde eski yöntem sürer. Normal kurulumda ayar değişikliği gerekmez.
 - **Ayrıntı korumasının sınırı** RGB basamaklarını korumak algılanan kontrastın her zaman aynı kalacağını garanti etmez. Karma sahnelerde yerel düzeltme deneyi bir piksel değiştiğinde uzaktaki renkleri de etkileyebildiği için oyun sürümüne alınmadı. Frame Warp bu sürümde yok.
 
-- **Ton ve renk eşleme** yeni kurulumda ve 2.1.15’ten geçişte kapalıdır. Açmak için **NR › Gelişmiş › Model › Lemmylevni görüntü koruması (eski oyunlar)** bölümünde kaydırıcıyı artırın. Yükseltmesiz 8 bit SDR veya tam aralıklı olduğu doğrulanmış 10 bit SDR (Rec.709, gama 2,2) gerekir.
-- **Kaydırıcı ne yapar?** Her RGB kanalını ayrı değerlendirir. Tüm pikseller aynı yönde düzeltme gerektiriyorsa kanala sabit bir değer ekler veya çıkarır. Tek bir piksel bile kaynakla aynıysa veya ters yönde düzeltme gerektiriyorsa o kanal değişmez. %100’de bile bazı kareler olduğu gibi kalabilir. %0 yeni eşlemeyi kapatır.
 - **Eski profillerde** ton, renk, siyah ve parlak renk ayarları eski güçleriyle ve desteklendikleri biçimlerde çalışmaya devam eder. Yeni eşlemeye geçmeden bunları kapatmak için **Eski renk düzeltmelerini kapat** düğmesini kullanın. Kaydırıcıyı değiştirirseniz yeni tercihiniz öncelik kazanır. INI’deki eski satırlar 2.1.15’e dönüş için saklanır. Önceki bir geliştirme paketinde sayısal `LemmyLevelMatch` kaydedildiyse sıfır dahil bu değer geçerlidir.
 - **Frame Reuse** gecikmiş NR karesini gösterirken yeni eşleme yalnızca o karenin kaynağı doğrulanırsa çalışır. Kaynak bulunamadığında o karede kaynak gerektiren düzeltmeler atlanır ve menüde uyarı görünür.
 - **Karşılaştırma için tek kare kaydet** aynı menüde bulunur. Bir kez bastığınızda oyun, ham NR ve son görüntü bilgisayara kaydedilir. Oyun arayüzü de görünür. Dosyalar gönderilmez. Windows Gezgini'nde `%LOCALAPPDATA%\Lemmylevni\Kareler` yolunu açın. Yeni alt klasörde `karsilastir.html` ile üç görüntü arasında geçiş yapın. Yükseltmesiz 8 bit SDR gerekir. Foveation ve görüntüyü geciktiren kare yeniden kullanımıyla kayıt yapılmaz. Tek seferlik okuma ve kayıt ek yük oluşturabilir.
@@ -150,7 +168,7 @@ Karşılaştırma yaparken oyunu başlatmadan önce `LEMMY_217_ADAPTIVE_VRAM=0` 
 
 - Koruma yerel DX12’de yükseltmeden önce, dinamik çözünürlük Otomatik ve zamansal işleme açıkken çalışabilir. 32 bit DX9 köprüsü ve yükseltmesiz NR kapsam dışındadır.
 - Desteklenen geçişler yükseklik, genişlik veya her iki boyutun yaklaşık aynı oranda küçülmesi ve geri dönüşüdür. İki boyut da küçülür ve yeni boyut 30 saniye sürerse koruma kararı normal dinamik çözünürlük yönetimine bırakır. Hareket vektörlerinin işleme veya çıkış çözünürlüğünde geldiği doğrulanmalı ve biçimleri RG16F olmalıdır. Giriş değiştiğinde önceki geçişe ait geçmiş yeniden kullanılmaz.
-- Kare yeniden kullanımı açıksa tek yönlü modlar desteklenir. Gerçek geçişlerde bölünmüş mod tek ağ geçişi gerektirir. Hızlı 2 Geçiş, kare yeniden kullanımı kapalıyken veya kayıtlı tek yönlü mod beklemedeyken sürekliliği kullanabilir. Çift yönlü modlar seçiliyse koruma devreye girmez. Uyumsuz ayarlarınız otomatik değiştirilmez.
+- Kare yeniden kullanımı açıksa tek yönlü modlar desteklenir. Gerçek geçişlerde bölünmüş mod tek ağ geçişi gerektirir. Sade ve Ekstrapolasyon, kare yeniden kullanımı kapalıyken veya kayıtlı tek yönlü mod beklemedeyken sürekliliği kullanabilir. Çift yönlü modlar seçiliyse koruma devreye girmez. Uyumsuz ayarlarınız otomatik değiştirilmez.
 - Karar kaynak kareleri kullanır. 30 FPS oyunda 2× kare üretimi, korumaya saniyede 30 yeni kaynak kare verir. GPU süresi, bellek payı, hazır ağ veya girişler uygun değilse koruma geri çekilir. Oyun NR girdisi göndermiyorsa bu aralık doldurulamaz. Büyük bir ağın korunması GPU süresini veya bellek kullanımını artırabilir.
 
 Günlükteki `NR continuity: selected` satırı seçeneğin durumunu gösterir. `enter`, `leave` ve `bypass` satırları korumanın ne zaman başladığını, sonlandığını veya neden atlandığını gösterir.
@@ -158,7 +176,7 @@ Günlükteki `NR continuity: selected` satırı seçeneğin durumunu gösterir. 
 ## 2.1.7 değişiklikleri
 
 - **Tek NR motoru Mochizuki.** Eski motor seçimleri Mochizuki'ye taşınır. NR'yi daha önce kapattıysanız kapalı kalır. Önceki kurulumdan kalan mod dosyaları için kurucu günlüğünü ve yedeği koruyun.
-- **2.1.7’de deneysel süreklilik koruması** varsayılan olarak kapalıydı. 2.1.17’nin güncel davranışı yukarıda açıklanıyor.
+- **2.1.7’de deneysel süreklilik koruması** varsayılan olarak kapalıydı. 2.1.18’in güncel davranışı yukarıda açıklanıyor.
 - Uyumlu DX12 oyunlarında yükseltmeden önce, genişlik sabitken görüntü yüksekliği küçülürse hazır ağı kullanmayı dener. İki geçişte de sahne geçmişini temizler. Önceki kareyi göstermez. Video oynatılırken oyun NR girdisi göndermiyorsa bu yöntem o aralığı dolduramaz.
 - İlk sürümde dinamik çözünürlüğün Auto, zamansal işlemenin açık ve Frame Reuse’un kapalı olması gerekiyordu. İlk kapsam doğrusal R11G11B10 veya RGBA16F renk, RG16F hareket ve standart Foveation ayarlarıdır. Kişi koruması, özel ön işleme, özel Foveation, jitter düzeltmesi veya uyumsuz ayarlar kullanıldığında normal yol korunur. Ayarlarınız otomatik değiştirilmez.
 - Koruma en son 32 geçerli süre örneğini, Foveation ızgarasının uyumunu ve bellek payını denetler. Ara sahne daha düşük bir FPS değerine kilitlenirse koruma bunu yük artışı olarak yorumlayıp devreye girmeyebilir. İkinci model yüklemez. Büyük ağın açık kalması, daha küçük modele geçmeye kıyasla işlem süresini ve o sahnedeki bellek kullanımını artırabilir. Ölçümler kötüleşirse koruma geri çekilir. Gerçek oyunda FPS, VRAM ve kesintisiz geçiş garantisi yoktur. Çekirdeği ve Mochizuki çalışma dosyasını birlikte güncelleyin.
@@ -198,6 +216,7 @@ Hepsi kapalı gelir. Yalnız eski oyunlardaki "Upscaling olmadan NR" yolunda ve 
 
 Yükseltmesiz görüntü için diğer seçeneklere **Insert → NR → Gelişmiş → Model → Lemmylevni görüntü koruması (eski oyunlar)** yoluyla ulaşabilirsiniz. Bu korumalar NR’den sonra ve kare üretiminden önce çalışır. Oyunu yeniden başlatmadan açıp kapatabilirsiniz.
 
+- **Ton ve renk eşleme** için kaydırıcıyı artırın. Düzeltme, aynı karedeki farklı bölgelerin ışık ve renk kaymasına ayrı ayrı uygulanır. Yüzde sıfırda kapanır. Yükseltmesiz 8 bit SDR veya tam aralıklı olduğu doğrulanmış 10 bit SDR (Rec.709, gama 2,2) gerekir.
 - **Ton sadakati (0–1):** NR'nin kaydırdığı siyah seviyesini ve genel parlaklık dengesini oyunun kendi karesine geri çeker. NR'nin ince ayrıntısı kalır.
 - **Renk sadakati (0–1):** Aynısını doygunluk ve renk tonu için yapar.
 - **HUD koruması (0–1):** Kamera hareket ederken hiç değişmeyen arayüz piksellerine (harita, cephane, yazı) oyunun kendi pikselini koyar.
@@ -206,7 +225,7 @@ Yükseltmesiz görüntü için diğer seçeneklere **Insert → NR → Gelişmi�
 - **Sahneye göre siyah seviyesini koru (deneysel):** NR'den sonra açılan ya da kararan düz, koyu alanları kaynağa doğru düzeltir. Sınır 5 tondur. 3×3 alandaki ortalama kayma 12 tonu geçerse komşu renkler de hesaba katılır.
 - **Parlak bölgeleri ve renkleri geri kazan (deneysel):** Parlaklık kaybı düşükken düzeltme en fazla 10 seviyedir. Düz ve parlak bölgelerde yerel kayıp 24 seviyeyi aşarsa üst sınır kademeli olarak 26 seviyeye çıkar. Renk düzeltmesinin üst sınırı 7 seviyedir.
 
-Ton veya renk kayması görürseniz önce yalnız ilgili sadakat ayarını kullanın. Sadece koyu veya parlak bölgelerde sorun varsa ilgili sahne ayarını seçin. Sahne ayarları yükseltme, gecikmeli kare kullanımı ve uygun olmayan renk kodlaması sırasında atlanır. Yükseltmesiz 8 bit SDR yolunda çift yönlü kare yeniden kullanımı eski bir görüntü döndürebiliyorsa ton, renk ve hale düzeltmeleri de o karede atlanır. Kayıtlı seçimleriniz değişmez.
+Ton veya renk kayması görürseniz önce Ton ve renk eşlemeyi tek başına deneyin. Sadece koyu veya parlak bölgelerde sorun varsa ilgili sahne ayarını seçin. Sahne ayarları yükseltme, gecikmeli kare kullanımı ve uygun olmayan renk kodlaması sırasında atlanır. Yükseltmesiz 8 bit SDR yolunda çift yönlü kare yeniden kullanımı eski bir görüntü döndürebiliyorsa ton, renk ve hale düzeltmeleri de o karede atlanır. Kayıtlı seçimleriniz değişmez.
 
 ### Kare üretimi (XeFG)
 
@@ -232,7 +251,7 @@ Ton veya renk kayması görürseniz önce yalnız ilgili sadakat ayarını kulla
 ## Korunanlar
 
 - OpenNR 0.7.2 kare üretimi çekirdeği ve isteğe bağlı HUD düzeltmesi korunur. 2.1.6'daki XeFG kontrolleri Streamline girişinde çalışır.
-- F5 hareket motoru (Smooth düzeltmesi dışında), Mochizuki Frame Reuse, Mochizuki 0.1.1-alpha-hotfix düzeltmeleri, OpenFG 0.1.1, OpenSR 0.1.2, Türkçe kurucu.
+- F5 hareket motoru (Smooth düzeltmesi dışında), Mochizuki Frame Reuse, Mochizuki 0.1.1-alpha-hotfix düzeltmeleri, Türkçe kurucu.
 - Gecikme, VSync ve kuyruk ayarları 2.0.6 ile aynı. Çarpanın varsayılanı da aynı; yalnız seçtiğiniz çarpan artık doğru kaydedilir.
 
 ## OpenFG ve OpenSR (isteğe bağlı)

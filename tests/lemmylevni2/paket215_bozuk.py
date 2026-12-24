@@ -13,6 +13,8 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import os
+from unittest.mock import patch
 import sys
 import tempfile
 import zipfile
@@ -55,7 +57,9 @@ def main(old, new, old_ver, new_ver):
              ('an executable line of Kur.ps1', script, 'installer script differs from the previous full installer: Kur.ps1'),
              ('an OptiScaler.ini line beyond the version', ini, f'{new_ver} must preserve the complete {old_ver} INI'),
              ('kurulum/NrCopies.ps1', copies, 'installer script changed: NrCopies.ps1')]
-    if (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni'):
+    candidate = (old_ver, new_ver) == ('2.1.17-lemmylevni', '2.1.18-lemmylevni')
+    if candidate or (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni'):
+        previous, current = old_ver.split('-')[0], new_ver.split('-')[0]
         def replace(path, old_bytes, new_bytes):
             def change(c):
                 assert old_bytes in c[path], path
@@ -74,9 +78,9 @@ def main(old, new, old_ver, new_ver):
                           'continuity must be auto'))
         for dll, marker in (('OptiScaler.dll', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
                             ('MochizukiNrRuntime.dll', b'LEMMY_217_ADAPTIVE_VRAM')):
-            cases.append((f'old {dll}', restore(dll), f'stale 2.1.16 binary: {dll}'))
-            cases.append((f'no 2.1.17 marker in {dll}', replace(dll, marker, bytes(len(marker))),
-                          f'missing 2.1.17 build marker in {dll}'))
+            cases.append((f'old {dll}', restore(dll), f'stale {previous} binary: {dll}'))
+            cases.append((f'no {current} marker in {dll}', replace(dll, marker, bytes(len(marker))),
+                          f'missing {current} build marker in {dll}'))
 
         def change_shader(path):
             def change(c):
@@ -85,8 +89,18 @@ def main(old, new, old_ver, new_ver):
             return change
 
         for shader in tam.renodx217.PAIR:
-            cases.append((f'old {shader}', restore(shader), f'stale or missing 2.1.17 shader: {shader}'))
-            cases.append((f'modified {shader}', change_shader(shader), f'2.1.17 shader differs from CI build: {shader}'))
+            if not candidate:
+                cases.append((f'old {shader}', restore(shader), f'stale or missing 2.1.17 shader: {shader}'))
+            cases.append((f'modified {shader}', change_shader(shader), f'{current} shader differs from CI build: {shader}'))
+        if candidate:
+            for shader in tam.renodx217.SADE:
+                cases.append((f'missing {shader}', lambda c, path=shader: c.pop(path), 'installed file list changed'))
+                cases.append((f'modified {shader}', change_shader(shader), f'{current} shader differs from CI build: {shader}'))
+            cases.append(('retired Sade V1', lambda c: c.update({'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': b'old'}),
+                          'installed file list changed'))
+            cases.append(('altered OpenFG', change_shader('OpenFgRuntime.dll'), 'differs from open-runtimes: OpenFgRuntime.dll'))
+            cases.append(('obsolete title', replace('OKU.md', b'# Lemmylevni 2.1.18', b'# Lemmylevni 2.1.17'),
+                          'wrong 2.1.18 installer guide'))
         other = 'dlssnr-amd/shaders/renodx/renodx_il0.spv'
         cases.append(('unrelated shader', change_shader(other), f'dlssnr-amd changed: {other}'))
         cases.append(('changed XeFG pacing', replace('OptiScaler.ini', b'ExtraPacing=auto', b'ExtraPacing=true'),
@@ -95,9 +109,38 @@ def main(old, new, old_ver, new_ver):
                                                    b'MochizukiNrBadFrameOrigin'),
                       'missing paired API in MochizukiNrRuntime.dll: MochizukiNrGetFrameOrigin'))
         cases.append(('changed license', lambda c: c.update({'Licenses/F5_LICENSE.txt': b'bad'}),
-                      'unexpected 2.1.17 change: Licenses/F5_LICENSE.txt'))
+                      f'unexpected {current} change: Licenses/F5_LICENSE.txt'))
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
+        if candidate:
+            # All three checks see re-sealed files. A failed CRC or stale manifest would not test the shader gates.
+            shader = next(iter(tam.renodx217.SADE))
+            broken = Path(tmp) / 'broken.zip'
+            mutate(os.environ['LEMMY_217_CI_ZIP'], broken, change_shader(shader))
+            try:
+                tam.assemble(broken, old, Path(tmp) / 'must-not-install.zip', os.environ['LEMMY_218_RUNTIMES'])
+            except ValueError as error:
+                if str(error) != f'unapproved CI shader: {shader}':
+                    raise
+                print('PASS assemble rejected a re-sealed CI ZIP with a one-bit Sade change')
+            else:
+                raise AssertionError('assemble accepted a changed Sade shader')
+            spec = importlib.util.spec_from_file_location('audit', ROOT / 'tools/zip-denetim.py')
+            audit = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(audit)
+            mutate(new, broken, change_shader(shader))
+            for linked in (True, False):
+                # With no environment variable, the ZIP itself must still trigger validation.
+                with patch.dict(os.environ):
+                    if not linked:
+                        os.environ.pop('LEMMY_217_CI_ZIP', None)
+                    output = io.StringIO()
+                    with contextlib.redirect_stdout(output):
+                        code = audit.main(['zip-denetim.py', str(broken), str(old)])
+                    expected = f'shader differs from CI build: {shader}' if linked else 'LEMMY_217_CI_ZIP must point'
+                    if code != 1 or expected not in output.getvalue():
+                        raise AssertionError(f'ZIP shader gate missed ({linked=}): {output.getvalue()}')
+                    print(f'PASS zip-denetim rejected a re-sealed full ZIP ({linked=}): {expected}')
         for name, change, expected in cases:
             dst = Path(tmp) / 'bozuk.zip'
             mutate(new, dst, change)

@@ -74,7 +74,7 @@ def restore(path, blob):
         return one(blob, b'        ini.SetValue("DlssNr", "LegacyFlowRepair",\n'
                          b'                     GetBoolValue(Instance()->LegacyFlowRepair.value_for_config()).c_str());\n', b'')
     if path == 'lemmylevni/Kur.ps1':
-        return one(blob, b'Lemmylevni 2.1.17', b'Lemmylevni 2.1.16', 3)
+        return one(blob, b'Lemmylevni 2.1.18', b'Lemmylevni 2.1.16', 3)
     raise ValueError(path)
 
 

@@ -429,11 +429,10 @@ $reuse = @(Get-ChildItem (Join-Path $mz 'dlssnr-amd/shaders/frame-reuse') -Filte
 if ($reuse.Count -ne 32) { throw "Expected 32 Frame Reuse shaders, got $($reuse.Count)" }
 Copy-Item -LiteralPath (Join-Path $mz 'MochizukiNrRuntime.dll') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $mz 'dlssnr-amd') -Destination $stage -Recurse
-if ($Version -eq '2.1.17-lemmylevni') {
-    $compiler = Join-Path $root 'third_party/mochizuki/toolchain/glslang/bin/glslang.exe'
-    python -I -B (Join-Path $PSScriptRoot 'renodx217.py') $stage $compiler
-    if ($LASTEXITCODE -ne 0) { throw '2.1.17 RenoDX shader verification failed' }
-}
+# The staged RenoDX programs must match a fresh compile, independently of the package label.
+$compiler = Join-Path $root 'third_party/mochizuki/toolchain/glslang/bin/glslang.exe'
+python -I -B (Join-Path $PSScriptRoot 'renodx217.py') $stage $compiler
+if ($LASTEXITCODE -ne 0) { throw "$Version RenoDX shader verification failed" }
 Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/LICENSE') -Destination (Join-Path $stage 'Licenses/Mochizuki-LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/LICENSE-rdna3') -Destination (Join-Path $stage 'Licenses/Mochizuki-RDNA3-LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'third_party/mochizuki/windows/shaders/renodx/LICENSE') -Destination (Join-Path $stage 'Licenses/Mochizuki-RenoDX-LICENSE.txt')

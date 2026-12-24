@@ -1,8 +1,6 @@
-"""2.1.17 fast pass. Recompile the staged shaders, then compare full installers to that CI build.
+"""Verify the 2.1.17 shared/depth programs and the two Sade programs shipped in 5dba0cd5.
 
-The Sade test adds six shaders: V3's two from il.comp's LEMMY_SADE lines, V1's and V2's from il_sade1.comp and il_sade2.comp.
-The three published ones must not notice: il.comp without those lines is still the source approved for 2.1.17 and they still
-compile to the published bytes. V1's and V2's compile to the bytes of the test packages the owner already has.
+All five binaries must match both the reviewed SHA-256 digests and the Windows build.
 """
 from hashlib import sha256
 import os
@@ -17,8 +15,6 @@ SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/s
 SOURCES = {
     # With the Sade test's lines. IL_217 is c12944ec, unchanged at eb486681, and is checked without them.
     'renodx-fast/il.comp': '1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053',
-    'renodx-fast/il_sade1.comp': '4d1077636cc33b8dd0d7bbd2d91550fe57ca98e8ee83d1eb2c857a4a4f56ebb3',
-    'renodx-fast/il_sade2.comp': '462c442b44f377bb83eb526aa2b70005f8af92a2b808792181ebd185ee8334f0',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '121fe0e412b48f6dc3ec5b034e7d7c45452f8119578bcdc67856b07cbba01f24',
     'renodx-fast/st_math.glsl': '89ca6b890a068984188de8fdf6f42c9ab35d07f711b272f6286d5193c942c146',
@@ -35,10 +31,6 @@ PAIR = {
 SADE = {
     'dlssnr-amd/shaders/renodx/renodx_il_sade.spv': ('-DLEMMY_SADE',),
     'dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv': ('-DLEMMY_SADE', '-DNR_STYLE_GRADE_CLOSED'),
-    'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': ('-DLEMMY_SADE',),
-    'dlssnr-amd/shaders/renodx/renodx_il_sade1_ga.spv': ('-DLEMMY_SADE', '-DNR_STYLE_GRADE_CLOSED'),
-    'dlssnr-amd/shaders/renodx/renodx_il_sade2.spv': ('-DLEMMY_SADE',),
-    'dlssnr-amd/shaders/renodx/renodx_il_sade2_ga.spv': ('-DLEMMY_SADE', '-DNR_STYLE_GRADE_CLOSED'),
 }
 # The bytes in the published 2.1.17 installers (Lemmylevni-2.1.17-Tam-Kurulum.zip, both releases).
 PUBLISHED = {
@@ -46,13 +38,10 @@ PUBLISHED = {
     'dlssnr-amd/shaders/renodx/renodx_il.spv': '5b6308c9ba5e3b67781ad6774dc88cfb038a50590e5a0ed1c891045a303fb52f',
     'dlssnr-amd/shaders/renodx/renodx_il_ga.spv': 'e9c51a666c2cfe7e243a5a226f5b6f2400e6ec1f54e4f6c25bc550e2c9ef5bb7',
 }
-# Sade V1 and V2: the bytes of renodx_il_sade.spv and renodx_il_sade_ga.spv in ea986d71's package (23 December 2026, tried in
-# games) and in f62a7741's (24 December, 05:59).
+# 5dba0cd5, tested on 24 December. Only the il.comp variant remains.
 GIVEN = {
-    'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': '944dcf70c381da5c1765b2d6405aab89795aece0afb9c6917f26d9642304aa9d',
-    'dlssnr-amd/shaders/renodx/renodx_il_sade1_ga.spv': '36eef1243fd8d22043affb33f136cd26aa1d888da1a84d7b6456f3185aa43a9e',
-    'dlssnr-amd/shaders/renodx/renodx_il_sade2.spv': 'b76fe6406af1450d40279f7bf4c02ec6e4d9fe6c4d51e186c6fecea060f36af2',
-    'dlssnr-amd/shaders/renodx/renodx_il_sade2_ga.spv': 'f2611213f3b2d3759b77cfe9cf6cee9378e92fde80d4d4b7af75e26683e9a3de',
+    'dlssnr-amd/shaders/renodx/renodx_il_sade.spv': '9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea',
+    'dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv': '78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71',
 }
 
 
@@ -88,7 +77,7 @@ def compile_fresh(compiler):
             if rel in PUBLISHED and sha256(out[rel]).hexdigest() != PUBLISHED[rel]:
                 raise ValueError(f'the Sade test changed a published 2.1.17 shader: {rel}')
             if rel in GIVEN and sha256(out[rel]).hexdigest() != GIVEN[rel]:
-                raise ValueError(f'Sade V1 or V2 is no longer the shader of the package it is named after: {rel}')
+                raise ValueError(f'Sade differs from the 5dba0cd5 build: {rel}')
     return out
 
 
@@ -97,51 +86,59 @@ def check_stage(stage, compiler):
     # Windows glslang recompiles every shader in a fresh directory before PACKAGE_RELEASE.
     for rel, expected in compile_fresh(compiler).items():
         if (Path(stage) / rel).read_bytes() != expected:
-            raise ValueError(f'2.1.17 staged shader differs from fresh compilation: {rel}')
+            raise ValueError(f'2.1.18 staged shader differs from fresh compilation: {rel}')
         print(f'PASS {rel} SHA256={sha256(expected).hexdigest()}')
 
 
-def ci_pair(ci):
+def ci_pair(ci, version="2.1.18"):
     check_sources()
     names = ci.namelist()
     if len(names) != len({n.casefold() for n in names}) or any(n in names for n in
             ('dlssnr-amd/dlssnr.bin', 'dlssnr-amd/dlssnr-small.bin')):
         raise ValueError('expected the model-free CI build ZIP with distinct entries')
-    if ci.read('OKU.md').decode('utf-8-sig').splitlines()[:1] != ['# Lemmylevni 2.1.17']:
-        raise ValueError('expected a 2.1.17 CI build')
+    if ci.read('OKU.md').decode('utf-8-sig').splitlines()[:1] != [f'# Lemmylevni {version}']:
+        raise ValueError(f'expected a {version} CI build')
+    approved = PUBLISHED if version == '2.1.17' else PUBLISHED | GIVEN
+    if {n for n in names if '/renodx_il_sade' in n} != set(approved) - set(PUBLISHED):
+        raise ValueError('unexpected Sade shader list')
     manifest = ci.read('SHA256SUMS.txt').decode('utf-8-sig').splitlines()
     pair = {}
-    for name in (*PAIR, *SADE):
+    for name, expected in approved.items():
         body = ci.read(name)
         if len(body) < 20 or len(body) % 4 or body[:4] != b'\x03\x02\x23\x07':
             raise ValueError(f'invalid CI SPIR-V header: {name}')
         digests = [line.partition(' *')[0].lower() for line in manifest if line.partition(' *')[2] == name]
         if digests != [sha256(body).hexdigest()]:
-            raise ValueError(f'2.1.17 CI manifest does not verify {name}')
+            raise ValueError(f'{version} CI manifest does not verify {name}')
+        if sha256(body).hexdigest() != expected:
+            raise ValueError(f'unapproved CI shader: {name}')
         pair[name] = body
-    if len(set(pair.values())) != len(PAIR) + len(SADE):
-        raise ValueError('2.1.17 CI shaders are identical')
+    if len(set(pair.values())) != len(approved):
+        raise ValueError(f'{version} CI shaders are identical')
     return pair
 
 
-def check_full(new, problems):
+def check_full(new, problems, version='2.1.18'):
     # A full installer with a regenerated manifest must not be its own source of truth.
     path = os.environ.get('LEMMY_217_CI_ZIP')
     if not path:
-        problems.append('LEMMY_217_CI_ZIP must point to the verified model-free 2.1.17 build')
+        problems.append(f'LEMMY_217_CI_ZIP must point to the verified model-free {version} build')
         return
     try:
         with zipfile.ZipFile(path) as ci:
-            reference = ci_pair(ci)
+            reference = ci_pair(ci, version)
+        names = new.namelist()
+        if {n for n in names if '/renodx_il_sade' in n} != set(reference) - set(PUBLISHED):
+            problems.append('unexpected Sade shader list')
         compiler = os.environ.get('LEMMY_217_GLSLANG')
-        if compiler:   # an earlier build of the same DLL sources: the Sade shaders are this checkout's own
+        if compiler and version == '2.1.18':
             fresh = compile_fresh(compiler)
             reference |= {n: fresh[n] for n in SADE}
         for name, expected in reference.items():
             if new.namelist().count(name) != 1 or new.read(name) != expected:
-                problems.append(f'2.1.17 shader differs from CI build: {name}')
+                problems.append(f'{version} shader differs from CI build: {name}')
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
-        problems.append(f'2.1.17 shader verification failed: {error}')
+        problems.append(f'{version} shader verification failed: {error}')
 
 
 if __name__ == '__main__':
