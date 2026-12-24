@@ -1,4 +1,4 @@
-# Trial: the 32-bit bridge in a real 32-bit D3D11 program on WARP
+# Trial on the package that is to be handed over: the old games' path on Microsoft's newest WARP, watched by the D3D12 debug layer
 name: Acilis 32 bit denemesi
 on:
   push:
@@ -7,26 +7,46 @@ on:
 permissions:
   contents: read
   actions: read
+env:
+  YENI: 17775763972
+  ONCEKI: 17753178081
 jobs:
-  acilis32:
+  dosyalar:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for k in YENI ONCEKI; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${!k}/zip" > $k.zip; mkdir $k; 7z x -y -o$k $k.zip > /dev/null; rm $k.zip
+            (cd $k && find . -type f -print0 | sort -z | xargs -0 sha256sum) > $k.txt; echo "$k $(wc -l < $k.txt) files, $(du -sb $k | cut -f1) bytes"
+          done
+          awk '{print $2}' FS='  ' YENI.txt | sort > a; awk '{print $2}' FS='  ' ONCEKI.txt | sort > b
+          echo "== only in the new one"; comm -23 a b | head -40; echo "== only in the previous one"; comm -13 a b | head -40
+          echo "== same name, other content"; join -t'|' <(awk '{print $2"|"$1}' FS='  ' YENI.txt | sort -t'|' -k1,1) <(awk '{print $2"|"$1}' FS='  ' ONCEKI.txt | sort -t'|' -k1,1) | awk -F'|' '$2!=$3{print $1}' | tee c | head -80; wc -l < c
+          for f in $(grep -E '\.(ini|txt|md|bat|ps1|json|sum|sha256)$' c | head -12); do echo "=== $f"; diff "ONCEKI/$f" "YENI/$f" | head -30; done
+  acilis:
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        kip: [katman, duz]
-    name: acilis64 (${{ matrix.kip }})
+        kip: [katman64, kopru32, yeniwarp64]
+    name: acilis (${{ matrix.kip }})
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.kip == 'kopru32' && 'amd64_x86' || 'amd64' }}
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17773617365/zip" > "$RUNNER_TEMP/paket.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$YENI/zip" > "$RUNNER_TEMP/paket.zip"
           7z x -y -o"$RUNNER_TEMP/paket" "$RUNNER_TEMP/paket.zip" > /dev/null
           rm "$RUNNER_TEMP/paket.zip"; mkdir "$RUNNER_TEMP/oyun"
           cl -nologo -std:c++20 -EHsc -O2 -W4 -utf-8 tests/acilis217.cpp "-Fe:$(cygpath -w "$RUNNER_TEMP/oyun/acilis217.exe")" "-Fo:$(cygpath -w "$RUNNER_TEMP/acilis217.obj")" -link user32.lib
@@ -34,39 +54,54 @@ jobs:
         run: tools\warp214-agility.ps1
       - shell: powershell
         run: |
+          $kip = '${{ matrix.kip }}'
           $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
-          & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 8
-          $ini = Join-Path $oyun 'OptiScaler.ini'
-          $bolum = ''
-          (Get-Content $ini) | ForEach-Object {
-            if ($_ -match '^\[(.+)\]') { $bolum = $Matches[1] }
-            if ($bolum -eq 'DlssNr' -and $_ -match '^(Enabled|PresentWithoutUpscaler)=') { "$($Matches[1])=true" }
-            elseif ($bolum -eq 'FrameGen' -and $_ -match '^Enabled=') { 'Enabled=true' }
-            elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGInput=') { 'FGInput=upscaler' }
-            elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGOutput=') { 'FGOutput=xefg' }
-            elseif ($_ -match '^LogLevel=') { 'LogLevel=1' }
-            else { $_ }
-          } | Set-Content "$ini.yeni"
-          Move-Item "$ini.yeni" $ini -Force
-          if ('${{ matrix.kip }}' -eq 'katman') {
-            Copy-Item (Join-Path $env:WARP214_AGILITY_DIR 'd3d12SDKLayers.dll') (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler')
-            $env:ACILIS_DEBUG = '1'
-          }
-          Get-ChildItem (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler') | ForEach-Object { Write-Host $_.FullName $_.Length }
+          $kur = Join-Path $env:RUNNER_TEMP 'paket\KUR.bat'
+          if ($kip -eq 'kopru32') { & $kur -OyunKlasoru $oyun -Exe acilis217.exe -Api dxgi -Motor mochizuki -Sessiz | Select-Object -Last 8 }
+          else { & $kur -OyunKlasoru $oyun -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 8 }
           $zip = Join-Path $env:RUNNER_TEMP 'warp.zip'
-          Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP' -OutFile $zip
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP/1.0.23' -OutFile $zip
           Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'warp')
-          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp') -Recurse -File | ForEach-Object { Write-Host $_.FullName $_.Length }
-          $warp = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp') -Recurse -File -Filter d3d10warp.dll | Where-Object { $_.FullName -match '[\\/]x64[\\/]|amd64' } | Select-Object -First 1
-          $imza = Get-AuthenticodeSignature -LiteralPath $warp.FullName
-          Write-Host $warp.FullName $warp.VersionInfo.FileVersion $imza.Status $imza.SignerCertificate.Subject
-          if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'WARP signature' }
-          Copy-Item $warp.FullName $oyun
+          function Warp([string]$mimari, [string]$nereye) {
+            $dll = Join-Path $env:RUNNER_TEMP "warp\build\native\bin\$mimari\d3d10warp.dll"
+            $imza = Get-AuthenticodeSignature -LiteralPath $dll
+            if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'WARP signature' }
+            Copy-Item $dll $nereye
+          }
+          function Ayar([string]$ini, [bool]$kopru) {
+            $script:bolum = ''
+            (Get-Content $ini) | ForEach-Object {
+              if ($_ -match '^\[(.+)\]') { $script:bolum = $Matches[1] }
+              if ($kopru -and $script:bolum -eq 'DlssNr' -and $_ -match '^(Enabled|PresentWithoutUpscaler)=') { "$($Matches[1])=true" }
+              elseif ($kopru -and $script:bolum -eq 'FrameGen' -and $_ -match '^Enabled=') { 'Enabled=true' }
+              elseif ($kopru -and $script:bolum -eq 'FrameGen' -and $_ -match '^FGInput=') { 'FGInput=upscaler' }
+              elseif ($kopru -and $script:bolum -eq 'FrameGen' -and $_ -match '^FGOutput=') { 'FGOutput=xefg' }
+              else { $_ }
+            } | Set-Content "$ini.yeni"
+            Move-Item "$ini.yeni" $ini -Force
+          }
           $kod = 0
-          foreach ($ne in 'dx11') {
-            & (Join-Path $oyun 'acilis217.exe') 1 $ne
+          $exe = Join-Path $oyun 'acilis217.exe'
+          if ($kip -eq 'kopru32') {
+            Warp 'win32' $oyun
+            Warp 'x64' (Join-Path $oyun 'OptiScaler64')
+            $env:ACILIS_MS = '16'
+            & $exe 2 dx11 leave11
             $kod += $LASTEXITCODE
-            Write-Host "== $ne"
-            Get-Content (Join-Path $oyun 'OptiScaler.log') | Where-Object { $_ -match '\[[EW]\]|Dx11wDx12|removed|SetStatus|Dx11on12|NR without|fence|Fence|shared|Shared|HRESULT|887A|interop|Software adapter' } | Select-Object -First 120
+            Get-ChildItem $oyun -Recurse -Filter '*.log' | ForEach-Object { Write-Host "== $($_.FullName) $($_.Length)"; Get-Content $_.FullName | Where-Object { $_ -notmatch 'MochizukiReno|DlssNr\.' } | Select-Object -Last 70 }
+          } else {
+            Warp 'x64' $oyun
+            if ($kip -eq 'katman64') {
+              Copy-Item (Join-Path $env:WARP214_AGILITY_DIR 'd3d12SDKLayers.dll') (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler')
+              $env:ACILIS_DEBUG = '1'
+            }
+            $ini = Join-Path $oyun 'OptiScaler.ini'
+            foreach ($yol in 'ilk', 'kopru') {
+              Ayar $ini ($yol -eq 'kopru')
+              Write-Host "=== ayar: $yol"
+              & $exe 1 dx12 dx11 threads:2 leave leave11
+              $kod += $LASTEXITCODE
+              Get-Content (Join-Path $oyun 'OptiScaler.log') | Where-Object { $_ -match '\[E\]|removed|SetStatus|frame generation takes' } | Select-Object -First 40
+            }
           }
           exit $kod

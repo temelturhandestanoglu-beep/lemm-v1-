@@ -512,8 +512,12 @@ struct Listener
         int errors = 0;
         for (const auto& [id, one] : said)
         {
-            errors += id.find("ERROR") != std::string::npos || id.find("CORRUPTION") != std::string::npos || one.second.find("Removing Device") != std::string::npos;
-            std::printf("  layer, %d times: %.900s\n", one.first, one.second.c_str());
+            // MISCELLANEOUS ERROR #80 of DXGI: a software adapter has no output of its own, so GetContainingOutput finds none.
+            // STATE_CREATION WARNING #0: what a game that ends without releasing anything leaves behind.
+            const bool known = id.find("MISCELLANEOUS ERROR #80") != std::string::npos || id.find("STATE_CREATION WARNING #0") != std::string::npos;
+            errors += !known && (id.find("ERROR") != std::string::npos || id.find("CORRUPTION") != std::string::npos ||
+                                 one.second.find("Removing Device") != std::string::npos);
+            std::printf("  layer%s, %d times: %.900s\n", known ? " (known)" : "", one.first, one.second.c_str());
         }
         return errors;
     }
