@@ -46,3 +46,14 @@ henüz oturmamış olmasını görüyor. "Sade'nin yarısı" sınırını (7,8 v
 - Karar: düzeltme 2.1.19'a ancak h3'ün altı sınırı ve h2'nin 3-6. sınırları tutarsa girer. h2'nin 1. ya da 2. sınırı kalırsa rapora "kaldı" diye girer.
 - Aday, sınavdan önce donduruldu: `d933bd29` (`il.comp` `7d02f983ca7ea491…`). Yukarıdaki tarifin 3×3 çekirdeği yerine 5×5 (1-2-3-2-1); renk farkı
   0,07'yi geçen komşunun payı kısılır. Geliştirme sahnelerinde (`h-sis`, `h-ic`, `h-kumas`, `h-duvar`) altı sınır iki güçte de tutuyor.
+
+## Ek 2 (25 Aralık, 05.32; aday hâlâ hiçbir sınav sahnesinden geçmedi)
+
+h3 geçerlilik şartını tutmuyor ve kural gereği hayalet sınavı sayılmıyor. İlk üç sahnesinde yalnız `k-kum` izli (Sade 3,4 / 1,2);
+`k-gok` ve `k-beton`'da 2.1.18'in Sade'si de iz bırakmıyor, 3,00'te Ekstrapolasyon'un payı (0,2 / 1,4 / 2,3) sınırın üstünde.
+Dayanakların bütün sahnelerde söylediği: iz, kıvrımlı zeminde çıkıyor (`h-kumas` 3,2, `g-perde` 6,2, `k-kum` 3,4); düz zeminde ağ yanlış geçmişi kendisi atıyor.
+
+- Yeni küme h4: altı kıvrımlı zemin (`m-yesil`, `m-mavi`, `m-tugla`, `m-gri`, `m-koyu`, `m-hardal`), farklı renk, kıvrım boyu, figür ve hareket.
+  Geçerlilik, aday çalışmadan: iki güçte de Sade'nin ortalama payı en az 1 ve Ekstrapolasyon 1. sınırı kendisi tutuyor (payı Sade'nin yarısından az).
+- Karar: düzeltme 2.1.19'a ancak h4'ün altı sınırı ve h2'nin 3-6. sınırları tutarsa girer. Sınırlar aynı.
+- Aday h3'ten de geçirilir; sonucu karara girmez, olduğu gibi yazılır.
