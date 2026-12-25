@@ -65,8 +65,9 @@ Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
 $copyList = Join-Path $Package 'kurulum\nr-copies.txt'
 $packageNr = Join-Path $Package 'dlssnr-amd'
 $fastShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv')   # as published
-$changedShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv', 'shaders\renodx\renodx_st_apply.spv', 'shaders\renodx\renodx_st_prep.spv')
-$addedShaders = @('shaders\renodx\renodx_legacy_dark_decode.spv', 'shaders\renodx\renodx_legacy_dark_reduce.spv')
+$keptShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv')   # Sade as published: its option has programs of its own
+$changedShaders = @('shaders\renodx\renodx_st_apply.spv', 'shaders\renodx\renodx_st_prep.spv')
+$addedShaders = @('shaders\renodx\renodx_legacy_dark_decode.spv', 'shaders\renodx\renodx_legacy_dark_reduce.spv', 'shaders\renodx\renodx_il_sade_ghost.spv', 'shaders\renodx\renodx_il_sade_ghost_ga.spv')
 $listBytes = [IO.File]::ReadAllBytes($copyList)
 $listHash = Hash $copyList
 foreach ($fault in @('missing', 'modified')) {
@@ -398,6 +399,11 @@ if ($PreviousZip) {
             Check ((Hash (Join-Path $packageNr $shader)) -eq $prior) "$arch keeps the published $shader"
         }
         if ($Aday) {
+            foreach ($shader in $keptShaders) {
+                $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
+                Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
+                Check ((Hash (Join-Path $packageNr $shader)) -eq $prior) "$arch keeps the published $shader"
+            }
             foreach ($shader in $changedShaders) {
                 $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
                 Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
