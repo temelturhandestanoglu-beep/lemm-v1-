@@ -256,6 +256,8 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
     InParameters->Get("DLSSG.MVecs", &motionVectors);
     InParameters->Get("DLSSG.OutputInterpolated", &output);
 
+    ClearDisableInterpolation(InCmdList, InParameters);
+
     auto outputFfx = ffxApiGetResourceDX12(output, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
 
     uint32_t depthInverted = 0;

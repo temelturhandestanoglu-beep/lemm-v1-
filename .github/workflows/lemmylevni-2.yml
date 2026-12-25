@@ -247,7 +247,7 @@ jobs:
           git worktree add "$RUNNER_TEMP/base" "$base"
           python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
 
-  # OpenFG 0.1.3 and OpenSR 0.1.4 (OpenNeuralRendering, GPL-3.0-or-later), built here from their sources at pinned
+  # OpenFG 0.1.4 and OpenSR 0.1.5 (OpenNeuralRendering, GPL-3.0-or-later), built here from their sources at pinned
   # commits. NVIDIA's nvngx_dlssg.dll (Streamline 2.12.0, pinned SHA-256) is read at build time only, to list the
   # network shapes OpenFG's kernels are made for; it never enters the artifact or a package. The runtimes read the
   # weights from the game's own NVIDIA files on the player's PC.
@@ -259,8 +259,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 90
     env:
-      OPENFG_SHA: 127df876c3449bc1260220ac81df0737f2b129ee
-      OPENSR_SHA: e689b860dda5d9590f188ed22f83f99f8fe43d1e
+      OPENFG_SHA: fcb10ea58c360b28fa00697aba4c79db11f03344
+      OPENSR_SHA: c692928016efdf9a438ea34c052ed47355a4f378
       SL_URL: https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.12.0/streamline-sdk-v2.12.0.zip
       SL_SHA: F5C0A3D870707DDDC3570FB4BCD3655CF48A8A68C3A9D342910CFA21B77DCF48
       DLSSG_SHA: 135EAF0733C1E37381A8C28ABCF7A862404A54132B81787C04E35D09EFC5E36F

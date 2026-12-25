@@ -42,6 +42,9 @@ class OpenSrFeatureDx12 : public IFeature_Dx12
 
   private:
     void* _context = nullptr;
+    OsrCreateInfo _createInfo {};
+    std::wstring _dlssPath;
+    bool _cannotGrow = false;
     uint32_t _maxRenderWidth = 0;
     uint32_t _maxRenderHeight = 0;
     bool _fellBack = false;
@@ -50,5 +53,6 @@ class OpenSrFeatureDx12 : public IFeature_Dx12
 
     bool OsrAutoExposure() const;
 
+    void Grow();
     void FallBack(const std::string& why);
 };

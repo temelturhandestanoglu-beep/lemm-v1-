@@ -13,6 +13,7 @@
 #include "Nvngx_Combo.h"
 #include "Nvngx_OpenFG.h"
 #include <imgui/ImGuiNotify.hpp>
+#include <misc/DeferredRelease.h>
 #include <nvsdk_ngx_vk.h>
 
 IFGNvngx* Nvngx_FG::getProvider()
@@ -336,6 +337,58 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_GetFeatureRequirements(IDXGIAdapter* Adapter,
         return NVSDK_NGX_Result_Fail;
 
     return provider->D3D12_GetFeatureRequirements(Adapter, FeatureDiscoveryInfo, OutSupported);
+}
+
+void ClearDisableInterpolation(ID3D12GraphicsCommandList* list, NVSDK_NGX_Parameter* params)
+{
+    constexpr UINT64 Size = 256;
+    static std::mutex mutex;
+    static ID3D12Resource* zeros = nullptr;
+    static ID3D12Device* zerosDevice = nullptr;
+
+    ID3D12Resource* flag = nullptr;
+    Microsoft::WRL::ComPtr<ID3D12Device> device;
+
+    if (params->Get("DLSSG.OutputDisableInterpolation", &flag) != NVSDK_NGX_Result_Success || flag == nullptr ||
+        flag->GetDesc().Dimension != D3D12_RESOURCE_DIMENSION_BUFFER || FAILED(list->GetDevice(IID_PPV_ARGS(&device))))
+        return;
+
+    std::scoped_lock lock(mutex);
+
+    if (zeros == nullptr || zerosDevice != device.Get())
+    {
+        DeferredRelease::Release(zeros);
+
+        const CD3DX12_HEAP_PROPERTIES heap(D3D12_HEAP_TYPE_UPLOAD);
+        const auto desc = CD3DX12_RESOURCE_DESC::Buffer(Size);
+
+        if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                   nullptr, IID_PPV_ARGS(&zeros))))
+            return;
+
+        // Written: the memory came with garbage in Cyberpunk
+        void* data = nullptr;
+        const D3D12_RANGE none {};
+
+        if (FAILED(zeros->Map(0, &none, &data)))
+        {
+            zeros->Release();
+            zeros = nullptr;
+            return;
+        }
+
+        memset(data, 0, Size);
+        zeros->Unmap(0, nullptr);
+        zerosDevice = device.Get();
+    }
+
+    auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(flag, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                                        D3D12_RESOURCE_STATE_COPY_DEST);
+    list->ResourceBarrier(1, &barrier);
+    list->CopyBufferRegion(flag, 0, zeros, 0, std::min(flag->GetDesc().Width, Size));
+    barrier = CD3DX12_RESOURCE_BARRIER::Transition(flag, D3D12_RESOURCE_STATE_COPY_DEST,
+                                                   D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    list->ResourceBarrier(1, &barrier);
 }
 
 NVSDK_NGX_Result Nvngx_FG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCmdList,

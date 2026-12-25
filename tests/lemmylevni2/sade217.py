@@ -47,9 +47,9 @@ KEPT = {
 PROXIES = ('x86/d3d9.dll', 'x86/dxgi.dll', 'x86/opengl32.dll')
 REBUILT = {'x86/OptiScalerDx9Host.exe', 'KUR.bat', 'kurulum/Kur.ps1', 'OKU.md'}
 INI = 'OptiScaler.ini'
-# OpenFG and OpenSR, built from their sources at these commits (the open-runtimes job; upstream's 0.1.3 and 0.1.4).
-RUNTIMES = {'OpenFgRuntime.dll': b'0.1.3', 'OpenSrRuntime.dll': b'0.1.4'}
-SOURCES = 'OpenFG 127df876c3449bc1260220ac81df0737f2b129ee\nOpenSR e689b860dda5d9590f188ed22f83f99f8fe43d1e\n'
+# OpenFG and OpenSR, built from their sources at these commits (the open-runtimes job; upstream's 0.1.4 and 0.1.5).
+RUNTIMES = {'OpenFgRuntime.dll': b'0.1.4', 'OpenSrRuntime.dll': b'0.1.5'}
+SOURCES = 'OpenFG fcb10ea58c360b28fa00697aba4c79db11f03344\nOpenSR c692928016efdf9a438ea34c052ed47355a4f378\n'
 SOURCE_LIST = 'Licenses/OpenFG_OpenSR_KAYNAK.txt'
 
 

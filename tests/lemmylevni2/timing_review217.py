@@ -586,6 +586,32 @@ REVIEW_219_ONR = {
         (1263, 1264, b''),
         (1312, 1313, b''),
     )),
+    'OptiScaler/framegen/nvngx/IFGNvngx.h': ('458fd7a6e5fd27f10efe1f75de82722bb92a7691', '2254aa60b03aee7b4372cc7124abb0415e7e0808', (
+        (9, 13, b''),
+    )),
+    'OptiScaler/framegen/nvngx/Nvngx_FFX.cpp': ('b54d583e1ae1cac56d0ee42d3f75f2c0305a1e9e', '4dab3352a7a12ad6317ba469eeed2770ae2b4522', (
+        (257, 259, b''),
+    )),
+    'OptiScaler/framegen/nvngx/Nvngx_FG.cpp': ('d7eaaad8ba1b960eda1c6a140134c03903075acd', '5640dbd9a7c9c50fd97e527e2c6d5847eea9cebc', (
+        (15, 16, b''),
+        (339, 391, b''),
+    )),
+    'OptiScaler/framegen/nvngx/Nvngx_OpenFG.cpp': ('bbb474502b3ad6db2dce540b3a08d72b87108996', 'f2e6d46da1426fa2840d15cc09c445aee61b5860', (
+        (193, 195, b''),
+        (250, 251, b''),
+    )),
+    'OptiScaler/framegen/openfg/OpenFG_Bridge.cpp': ('11b74f17e476a4befbc5755541a304d5e76f6e16', 'b61dbcab4edd4a23621f0e3dd51db705a90790ec', (
+        (366, 367, b''),
+        (619, 620, b''),
+    )),
+    'OptiScaler/framegen/openfg/OpenFG_Bridge.h': ('b5578f51b16c985f6d35133c73a3141f7cc11541', 'b799cac77122f5cd99b190c957306e169a921d49', (
+        (45, 46, b''),
+    )),
+    'OptiScaler/framegen/openfg/openfg_api.h': ('075248ddcca64eb80fd2a76712ba31728180212a', '1b83d632f4a585c743a6ccac9a5b5e5bb9a914b9', (
+        (41, 42, b'#define OFG_RUNTIME_VERSION "0.1.3"\n'),
+        (127, 128, b''),
+        (142, 146, b''),
+    )),
     'OptiScaler/hooks/DxgiFactory_Hooks.cpp': ('c03f80c990559e142c5d25d2e43d5f85b2b5e38b', '49dfe7b52a97c9992762a31edf0b77a46d7c9d24', (
         (2145, 2149, b''),
         (2196, 2200, b''),
