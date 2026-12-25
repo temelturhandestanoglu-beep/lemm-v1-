@@ -47,7 +47,7 @@ henüz oturmamış olmasını görüyor. "Sade'nin yarısı" sınırını (7,8 v
 - Aday, sınavdan önce donduruldu: `d933bd29` (`il.comp` `7d02f983ca7ea491…`). Yukarıdaki tarifin 3×3 çekirdeği yerine 5×5 (1-2-3-2-1); renk farkı
   0,07'yi geçen komşunun payı kısılır. Geliştirme sahnelerinde (`h-sis`, `h-ic`, `h-kumas`, `h-duvar`) altı sınır iki güçte de tutuyor.
 
-## Ek 2 (25 Aralık, 05.32; aday hâlâ hiçbir sınav sahnesinden geçmedi)
+## Ek 2 (25 Aralık, 05.29; aday hâlâ hiçbir sınav sahnesinden geçmedi)
 
 h3 geçerlilik şartını tutmuyor ve kural gereği hayalet sınavı sayılmıyor. İlk üç sahnesinde yalnız `k-kum` izli (Sade 3,4 / 1,2);
 `k-gok` ve `k-beton`'da 2.1.18'in Sade'si de iz bırakmıyor, 3,00'te Ekstrapolasyon'un payı (0,2 / 1,4 / 2,3) sınırın üstünde.
@@ -57,3 +57,14 @@ Dayanakların bütün sahnelerde söylediği: iz, kıvrımlı zeminde çıkıyor
   Geçerlilik, aday çalışmadan: iki güçte de Sade'nin ortalama payı en az 1 ve Ekstrapolasyon 1. sınırı kendisi tutuyor (payı Sade'nin yarısından az).
 - Karar: düzeltme 2.1.19'a ancak h4'ün altı sınırı ve h2'nin 3-6. sınırları tutarsa girer. Sınırlar aynı.
 - Aday h3'ten de geçirilir; sonucu karara girmez, olduğu gibi yazılır.
+
+## Ek 3 (25 Aralık, 06.37): derinlik istemeyen kural
+
+h2'nin 4. ve 6. sınırları tutmadı; h4 de geçersiz çıktı (Sade 0,92 / 1,04, Ekstrapolasyon 0,78 / 2,47). `d933bd29` Sade'ye girmedi.
+Sonra ürünün kendisine bakınca daha önemli bir kusur çıktı: Cronos'ta derinlik motora hiç ulaşmıyor (vektörler 2560×1440, kare 1705×960, derinlik R32G8X24).
+Düzeltme orada hiçbir şey yapmayacaktı. Laboratuvarın "Cronos yolu" derinliği varsayıyordu; bu varsayım yanlıştı.
+
+- Yeni kural (`1a4c3323`): aynı karenin iki pikseli farklı vektörlerle geçen karenin aynı yerinden geliyorsa biri gizliydi; orada görülene benzeyen görünendi.
+  Derinlik kullanmaz. Kapalı gelen seçenek olarak duruyor (`Hayalet izini azalt (test)`); kapalıyken programlar 2.1.18'dekiyle bayt bayt aynı.
+- Ölçü: h2'nin altı sahnesi, bu kez hiçbir yönteme derinlik verilmeden. Bu kural o sahnelerin hiçbirinden geçmedi. Aynı betik, aynı altı sınır.
+- Seçenek kapalı geldiği için sonuç paketi durdurmaz, olduğu gibi yazılır. 3-6. sınırlar tutarsa ilerideki bir sürümde açık gelmesi önerilebilir, tutmazsa test olarak kalır.
