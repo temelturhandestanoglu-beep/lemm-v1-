@@ -1,0 +1,92 @@
+# Research only (arastirma/2.1.19/acilis). Builds nothing that is shipped and publishes nothing.
+# 2.1.19's package and the published 2.1.18 on the same machine, in turns: how long an old game's start, 120 frames and exit take
+# on WARP under the debug layer (the job "acilis (katman)" gives them 120 seconds).
+name: Old game start on one machine, 2.1.18 and 2.1.19 in turns
+on:
+  push:
+    branches: ['arastirma/claude-ogrenilmis-gecis']
+    paths: ['.github/workflows/acilis-kars.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  kars:
+    strategy:
+      fail-fast: false
+      matrix:
+        makine: [1, 2, 3]
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2ea1420320fd0d850d0132201f5fa8a884534851
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Both packages and the program
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cl -nologo -std:c++20 -EHsc -O2 -W4 -utf-8 tests/acilis217.cpp "-Fe:$(cygpath -w "$RUNNER_TEMP/acilis217.exe")" "-Fo:$(cygpath -w "$RUNNER_TEMP/acilis217.obj")" -link user32.lib
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17829360298/zip" > "$RUNNER_TEMP/yeni.zip"
+          gh release download lemmylevni-2.1.18 -R "$GITHUB_REPOSITORY" -p '*.zip' -O "$RUNNER_TEMP/eski.zip"
+          for p in eski yeni; do 7z x -y -o"$RUNNER_TEMP/paket-$p" "$RUNNER_TEMP/$p.zip" > /dev/null; rm "$RUNNER_TEMP/$p.zip"; done
+          head -1 "$RUNNER_TEMP"/paket-*/OKU.md
+      - name: The newest WARP and the debug layer
+        shell: powershell
+        run: |
+          tools\warp214-agility.ps1
+          $zip = Join-Path $env:RUNNER_TEMP 'warp.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP/1.0.23' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'warp')
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin') -Recurse -Filter d3d10warp.dll | ForEach-Object {
+            $imza = Get-AuthenticodeSignature -LiteralPath $_.FullName
+            if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "signature of $($_.FullName)" }
+          }
+      - name: In turns
+        shell: powershell
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed | Format-List
+          $t = $env:RUNNER_TEMP
+          foreach ($p in 'eski', 'yeni') {
+            $oyun = Join-Path $t "oyun-$p"
+            New-Item -ItemType Directory $oyun | Out-Null
+            Copy-Item (Join-Path $t 'acilis217.exe') $oyun
+            & (Join-Path $t "paket-$p\KUR.bat") -OyunKlasoru $oyun -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 3
+            if ($LASTEXITCODE -ne 0) { throw 'KUR.bat' }
+            Copy-Item (Join-Path $t 'warp\build\native\bin\x64\d3d10warp.dll') $oyun
+            Copy-Item (Join-Path $env:WARP214_AGILITY_DIR 'd3d12SDKLayers.dll') (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler')
+            $ini = Join-Path $oyun 'OptiScaler.ini'
+            $bolum = ''; $degisen = 0
+            $yeni = (Get-Content $ini) | ForEach-Object {
+              if ($_ -match '^\[(.+)\]') { $bolum = $Matches[1] }
+              $satir = $_
+              if ($bolum -eq 'FrameGen' -and $_ -match '^Enabled=') { $satir = 'Enabled=true'; $degisen++ }
+              elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGInput=') { $satir = 'FGInput=upscaler'; $degisen++ }
+              elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGOutput=') { $satir = 'FGOutput=xefg'; $degisen++ }
+              $satir
+            }
+            if ($degisen -ne 3) { throw "$degisen settings of three" }
+            $yeni | Set-Content $ini
+          }
+          $env:ACILIS_DEBUG = '1'
+          $env:ACILIS_LIMIT = '600'   # a measurement: nothing here passes or fails by it
+          New-Item -ItemType Directory (Join-Path $t 'gunluk') | Out-Null
+          $sira = 0
+          foreach ($p in 'eski', 'yeni', 'yeni', 'eski', 'eski', 'yeni') {
+            $sira++
+            Write-Host "== $sira $p"
+            $oyun = Join-Path $t "oyun-$p"
+            Remove-Item (Join-Path $oyun 'OptiScaler.log') -ErrorAction SilentlyContinue
+            & (Join-Path $oyun 'acilis217.exe') 1 dx11 leave11 | Select-String 'PASS|FAIL'
+            Copy-Item (Join-Path $oyun 'OptiScaler.log') (Join-Path $t "gunluk\$sira-$p.log") -ErrorAction SilentlyContinue
+          }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acilis-kars-${{ matrix.makine }}
+          path: ${{ runner.temp }}/gunluk
+          retention-days: 7
