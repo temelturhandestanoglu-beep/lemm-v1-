@@ -1,4 +1,4 @@
-"""2.1.18 clean profiles and old choices, using Config.cpp and SimpleIni. No GPU required."""
+"""2.1.19 clean profiles and old choices, using Config.cpp and SimpleIni. No GPU required."""
 import argparse
 import re
 import subprocess
@@ -69,10 +69,10 @@ def templates():
         assert 'MochizukiContinuity=auto' in src.split('\n[DlssNr]\n', 1)[1].split('\n[', 1)[0], rel
     for rel in ('lemmylevni/KUR.bat', 'lemmylevni/Kur.ps1', 'lemmylevni/OKU.md'):
         title = (ROOT / rel).read_text(encoding='utf-8-sig')
-        assert 'Lemmylevni 2.1.18' in title and 'Lemmylevni 2.1.17' not in title, rel
+        assert 'Lemmylevni 2.1.19' in title and 'Lemmylevni 2.1.18' not in title, rel
     header = (ROOT / 'OptiScaler/resource.h').read_text(encoding='utf-8-sig')
-    assert '#define VER_LEMMYLEVNI_VERSION "2.1.18"' in header
-    assert '#define VER_FORK_TAG "-opennr+lemmylevni-2.1.18"' in header
+    assert '#define VER_LEMMYLEVNI_VERSION "2.1.19"' in header
+    assert '#define VER_FORK_TAG "-opennr+lemmylevni-2.1.19"' in header
     assert 'Hızlı 2 Geçiş' not in title and all(x in title for x in ('**Sade**', '**Ekstrapolasyon**', 'bölge bölge'))
     print('PASS clean INI and distribution templates, installer version')
 

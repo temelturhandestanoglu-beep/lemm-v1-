@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.18
+# Lemmylevni 2.1.19
 
 ## NR geçiş modu
 
@@ -10,9 +10,18 @@
 | **Sade** | Model her karede bir kez çalışır. İki gerçek geçişe yakın görüntü ve hareket sırasında daha az iz istiyorsanız buradan başlayın. |
 | **Ekstrapolasyon** | Karanlık bir zeminde karakterin veya silahın arkasında açık gri bir şerit görürseniz bu yöntemi deneyin. |
 
-**2.1.17’den geçişte** Ortak Hızlı ve önceki Sade denemeleri, son test paketindeki Sade V3 görüntüsüyle açılır. Menüdeki adı **Sade**. Gerçek geçişler ve Ekstrapolasyon seçimleriniz, geçiş sayısı ve güç ayarınız korunur. Menüyü açmak ayar dosyasına yazmaz.
+**2.1.18’den geçişte** bütün seçimleriniz korunur. **2.1.17’den geçişte** Ortak Hızlı ve önceki Sade denemeleri, son test paketindeki Sade V3 görüntüsüyle açılır. Menüdeki adı **Sade**. Gerçek geçişler ve Ekstrapolasyon seçimleriniz, geçiş sayısı ve güç ayarınız korunur. Menüyü açmak ayar dosyasına yazmaz.
 
 Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır. Kayıtlı tercih korunur. Geçiş modu altında son işlenen karede kullanılan yöntem görünür.
+
+## 2.1.19 değişiklikleri
+
+- **Sade’de hayalet izi.** Karakter yana kayınca arkasından açılan duvarda birkaç kare kafa veya kask biçiminde iz kalabiliyordu. Artık model o yeni açılan yerde karakterin eski görüntüsünü geçmiş olarak almıyor. Düzeltme yalnız yeni açılan yerde çalışır. Ayarı yoktur. Gerçek geçişler ve Ekstrapolasyon değişmedi.
+- **Eski oyunlarda koyu ton basamakları.** **SDR black restore** ayarı **Otomatik** konumundayken siyaha yakın yerleri kare kare bloklar yerine piksel piksel düzeltir. Koyu kumaşta ve kolda görünen basamaklı lekeler azalır. Aydınlıkla karanlığın karıştığı sahnelerde siyahlar öncekinden biraz daha koyu, oyunun kendi siyahına daha yakın görünür. **Her blok**, **Yumuşak** ve **Kapalı** aynı kalır.
+- **Ekstrapolasyon’da siyah.** Oyunun tam siyahı, yanındaki koyu tondan parlak çıkmaz. Karanlık sahnelerde parlak yazı ve ışık çevresindeki gri veya yeşilimsi hale azalır.
+- **Eski oyunlarda gecikmeyi azalt.** 32 bit oyunlar için yeni seçenektir ve kapalı gelir. **Insert → FG → Gelişmiş → Düşük gecikme** altındadır. XeFG ve OpenFG ile çalışır. Oyun yeni karesine, yalnız NR’yi bekleyeceği süre kadar geç başlar. Fareyi ve tuşları o kadar geç okur. Boşta süresi olmayan oyunda bir şey yapmaz. Oyunun kendi anlık takılmaları daha belirgin olabilir. Öyle olursa kapatın.
+- Gecikme, VSync, kuyruk, FPS sınırı ve kare çarpanı ayarları korunur. OpenFG ve OpenSR sürümleri aynıdır.
+- **Ölçüm sınırı.** Testler yazılımsal grafik sürücülerinde ve gerçek NR modeliyle çizilmiş sahnelerde yapıldı. Gerçek ekran kartında FPS, gecikme ve görüntü henüz denenmedi.
 
 ## 2.1.18 değişiklikleri
 
@@ -33,11 +42,11 @@ Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır. 
 4. OpenFG ve OpenSR için kendi NVIDIA dosyalarınızı eklemek istemiyorsanız Enter ile atlayın. Mochizuki ve XeFG için bu dosyalar gerekmez.
 5. 32 bit oyunda kurucu gerekirse grafik API’sini sorar. 64 bit oyunda önerilen bağlantı dosyasını Enter ile seçebilirsiniz. Başka bir mod o dosyayı kullanıyorsa farklı bir ad seçin.
 
-**2.1.17’ye dönmek için** oyunu kapatın. Önceki Ekstrapolasyon paketinin KUR.bat dosyasını çalıştırıp aynı oyunu seçin.
+**2.1.18’e dönmek için** oyunu kapatın. 2.1.18 paketinin KUR.bat dosyasını çalıştırıp aynı oyunu seçin.
 
 **64 bit güncellemede** değişmemiş dosyalar SHA-256 ile tanınır. Aynı dosyaların tekrar yedeği alınmaz. Daha önce oluşturulmuş yedekler korunur. 64 bit kaldırma sırasında yeni kurucunun eklediği model ve bağımlılıkların içeriği doğrulanır. Sonradan değiştirilmiş dosyalar ile eski kayıtlarda kimin kurduğu belirsiz modeller ve bağımlılıklar korunur.
 
-**İki Mochizuki modeli dahildir.** Aynı içeriğe sahip 863 ACO ve INT4 dosyasını kurucu paketteki doğrulanmış kopyadan gerekli dizinlere yazar. Kurulum için ZIP içeriğini el ile oyuna kopyalamayın. Kurulumdan sonra NR dizininde 2.090 dosya bulunur. 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
+**İki Mochizuki modeli dahildir.** Aynı içeriğe sahip 863 ACO ve INT4 dosyasını kurucu paketteki doğrulanmış kopyadan gerekli dizinlere yazar. Kurulum için ZIP içeriğini el ile oyuna kopyalamayın. Kurulumdan sonra NR dizininde 2.092 dosya bulunur. 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
 
 - **2 · Mochizuki modellerini onar** ile eksik veya bozulmuş modelleri paketten yenileyebilirsiniz.
 - **3 · Kaldır** ile kurulum kaydına göre modu kaldırabilirsiniz. Önce oyun klasörünü ve işlemi doğrulayın. 32 bit kurulumda ilk kurulum öncesi yedeklenen dosyalar geri yüklenir. 64 bit kurulumda yedek klasörleri korunur. 32 bit yedekler `Lemmylevni-yedek-*`, 64 bit yedekler `backup-amd-presr-*` altındadır.
@@ -176,7 +185,7 @@ Günlükteki `NR continuity: selected` satırı seçeneğin durumunu gösterir. 
 ## 2.1.7 değişiklikleri
 
 - **Tek NR motoru Mochizuki.** Eski motor seçimleri Mochizuki'ye taşınır. NR'yi daha önce kapattıysanız kapalı kalır. Önceki kurulumdan kalan mod dosyaları için kurucu günlüğünü ve yedeği koruyun.
-- **2.1.7’de deneysel süreklilik koruması** varsayılan olarak kapalıydı. 2.1.18’in güncel davranışı yukarıda açıklanıyor.
+- **2.1.7’de deneysel süreklilik koruması** varsayılan olarak kapalıydı. Güncel davranış yukarıda açıklanıyor.
 - Uyumlu DX12 oyunlarında yükseltmeden önce, genişlik sabitken görüntü yüksekliği küçülürse hazır ağı kullanmayı dener. İki geçişte de sahne geçmişini temizler. Önceki kareyi göstermez. Video oynatılırken oyun NR girdisi göndermiyorsa bu yöntem o aralığı dolduramaz.
 - İlk sürümde dinamik çözünürlüğün Auto, zamansal işlemenin açık ve Frame Reuse’un kapalı olması gerekiyordu. İlk kapsam doğrusal R11G11B10 veya RGBA16F renk, RG16F hareket ve standart Foveation ayarlarıdır. Kişi koruması, özel ön işleme, özel Foveation, jitter düzeltmesi veya uyumsuz ayarlar kullanıldığında normal yol korunur. Ayarlarınız otomatik değiştirilmez.
 - Koruma en son 32 geçerli süre örneğini, Foveation ızgarasının uyumunu ve bellek payını denetler. Ara sahne daha düşük bir FPS değerine kilitlenirse koruma bunu yük artışı olarak yorumlayıp devreye girmeyebilir. İkinci model yüklemez. Büyük ağın açık kalması, daha küçük modele geçmeye kıyasla işlem süresini ve o sahnedeki bellek kullanımını artırabilir. Ölçümler kötüleşirse koruma geri çekilir. Gerçek oyunda FPS, VRAM ve kesintisiz geçiş garantisi yoktur. Çekirdeği ve Mochizuki çalışma dosyasını birlikte güncelleyin.

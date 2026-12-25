@@ -4,10 +4,10 @@ of the real 2.1.15 full installer (run in CI's tam-paket job, after the real com
 
 Copies have one change and a rebuilt SHA256SUMS.txt so that the target check must catch it.
   a file added to the installed list, an executable line of kurulum/Kur.ps1, an OptiScaler.ini line beyond the
-  version, and kurulum/NrCopies.ps1. For 2.1.17 also reject wrong clean defaults, stale DLLs,
-  missing build markers, stale or tampered fast shaders and unexpected file changes.
+  version, and kurulum/NrCopies.ps1. For 2.1.19 also reject wrong clean defaults, stale DLLs,
+  missing build markers, stale, missing or tampered shaders and unexpected file changes.
 
-  python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.14-lemmylevni 2.1.15-lemmylevni
+  python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.18-lemmylevni 2.1.19-lemmylevni
 """
 import contextlib
 import hashlib
@@ -57,8 +57,8 @@ def main(old, new, old_ver, new_ver):
              ('an executable line of Kur.ps1', script, 'installer script differs from the previous full installer: Kur.ps1'),
              ('an OptiScaler.ini line beyond the version', ini, f'{new_ver} must preserve the complete {old_ver} INI'),
              ('kurulum/NrCopies.ps1', copies, 'installer script changed: NrCopies.ps1')]
-    candidate = (old_ver, new_ver) == ('2.1.17-lemmylevni', '2.1.18-lemmylevni')
-    if candidate or (old_ver, new_ver) == ('2.1.16-lemmylevni', '2.1.17-lemmylevni'):
+    candidate = (old_ver, new_ver) == ('2.1.18-lemmylevni', '2.1.19-lemmylevni')
+    if candidate:
         previous, current = old_ver.split('-')[0], new_ver.split('-')[0]
         def replace(path, old_bytes, new_bytes):
             def change(c):
@@ -88,19 +88,17 @@ def main(old, new, old_ver, new_ver):
                 c[path] = body[:-1] + bytes([body[-1] ^ 1])
             return change
 
-        for shader in tam.renodx217.PAIR:
-            if not candidate:
-                cases.append((f'old {shader}', restore(shader), f'stale or missing 2.1.17 shader: {shader}'))
+        for shader in (*tam.renodx217.PAIR, *tam.renodx217.CHANGED, *tam.renodx217.ADDED):
             cases.append((f'modified {shader}', change_shader(shader), f'{current} shader differs from CI build: {shader}'))
-        if candidate:
-            for shader in tam.renodx217.SADE:
-                cases.append((f'missing {shader}', lambda c, path=shader: c.pop(path), 'installed file list changed'))
-                cases.append((f'modified {shader}', change_shader(shader), f'{current} shader differs from CI build: {shader}'))
-            cases.append(('retired Sade V1', lambda c: c.update({'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': b'old'}),
-                          'installed file list changed'))
-            cases.append(('altered OpenFG', change_shader('OpenFgRuntime.dll'), 'differs from open-runtimes: OpenFgRuntime.dll'))
-            cases.append(('obsolete title', replace('OKU.md', b'# Lemmylevni 2.1.18', b'# Lemmylevni 2.1.17'),
-                          'wrong 2.1.18 installer guide'))
+        for shader in tam.renodx217.CHANGED:
+            cases.append((f'old {shader}', restore(shader), f'stale or missing {current} shader: {shader}'))
+        for shader in tam.renodx217.ADDED:
+            cases.append((f'missing {shader}', lambda c, path=shader: c.pop(path), 'installed file list changed'))
+        cases.append(('retired Sade V1', lambda c: c.update({'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': b'old'}),
+                      'installed file list changed'))
+        cases.append(('altered OpenFG', change_shader('OpenFgRuntime.dll'), 'differs from open-runtimes: OpenFgRuntime.dll'))
+        cases.append(('obsolete title', replace('OKU.md', b'# Lemmylevni 2.1.19', b'# Lemmylevni 2.1.18'),
+                      f'wrong {current} installer guide'))
         other = 'dlssnr-amd/shaders/renodx/renodx_il0.spv'
         cases.append(('unrelated shader', change_shader(other), f'dlssnr-amd changed: {other}'))
         cases.append(('changed XeFG pacing', replace('OptiScaler.ini', b'ExtraPacing=auto', b'ExtraPacing=true'),
@@ -114,7 +112,7 @@ def main(old, new, old_ver, new_ver):
     with tempfile.TemporaryDirectory() as tmp:
         if candidate:
             # All three checks see re-sealed files. A failed CRC or stale manifest would not test the shader gates.
-            shader = next(iter(tam.renodx217.SADE))
+            shader = next(iter(tam.renodx217.CHANGED))
             broken = Path(tmp) / 'broken.zip'
             mutate(os.environ['LEMMY_217_CI_ZIP'], broken, change_shader(shader))
             try:

@@ -12,9 +12,9 @@ try {
     [IO.File]::WriteAllBytes($source, $bad)
     $rejected = $false
     try {
-        & (Join-Path $root 'tools/PACKAGE_RELEASE.ps1') -Version '2.1.18-lemmylevni' -Name 'broken' -OutDir $out
+        & (Join-Path $root 'tools/PACKAGE_RELEASE.ps1') -Version '2.1.19-lemmylevni' -Name 'broken' -OutDir $out
     } catch {
-        if ($_.Exception.Message -ne '2.1.18-lemmylevni RenoDX shader verification failed') { throw }
+        if ($_.Exception.Message -ne '2.1.19-lemmylevni RenoDX shader verification failed') { throw }
         $rejected = $true
     }
     if (-not $rejected -or (Test-Path -LiteralPath (Join-Path $dest 'broken.zip'))) {
@@ -24,5 +24,5 @@ try {
     [IO.File]::WriteAllBytes($source, $good)
     if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
 }
-Write-Host 'PASS 2.1.18 PACKAGE_RELEASE.ps1 rejected a one-bit Sade mutation before writing a ZIP'
+Write-Host 'PASS 2.1.19 PACKAGE_RELEASE.ps1 rejected a one-bit Sade mutation before writing a ZIP'
 exit 0

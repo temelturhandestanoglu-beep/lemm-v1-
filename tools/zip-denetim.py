@@ -3,7 +3,7 @@
 Every entry's CRC (zipfile.testzip), entry names unique ignoring case, the inner SHA256SUMS.txt verified against
 every file, the SHA-256 of the two Mochizuki models and, given the previous full installer, that both models are
 byte-identical to its. Prints the entry count, the model hashes and the ZIP's own SHA-256 and size. Exit 1 on any
-problem. All shared and Sade shaders must match the model-free Windows build in LEMMY_217_CI_ZIP.
+problem. Lemmylevni's own shaders must match the model-free Windows build in LEMMY_217_CI_ZIP.
 
   python tools/zip-denetim.py NEW_TAM_ZIP [PREVIOUS_TAM_ZIP]
 """
@@ -35,13 +35,12 @@ def main(argv):
         if len(names) != len({n.casefold() for n in names}):
             problems.append('entry names repeat (ignoring case)')
         title = z.read('OKU.md').decode('utf-8-sig').splitlines()[:1] if 'OKU.md' in names else []
-        candidate = title == ['# Lemmylevni 2.1.18']
-        fast = candidate or title == ['# Lemmylevni 2.1.17']
-        if not fast and (os.environ.get('LEMMY_217_CI_ZIP') or any('/renodx_il_sade' in n for n in names)):
+        candidate = title == ['# Lemmylevni 2.1.19']
+        if not candidate and (os.environ.get('LEMMY_217_CI_ZIP') or renodx217.own(names)):
             problems.append('missing or unrecognized installer version')
-        if fast:
-            renodx217.check_full(z, problems, '2.1.18' if candidate else '2.1.17')
-            for name in (*renodx217.PAIR, *renodx217.SADE):
+        if candidate:
+            renodx217.check_full(z, problems)
+            for name in (*renodx217.PAIR, *renodx217.CHANGED, *renodx217.ADDED):
                 if name in names:
                     print(f'FAST_SHADER {name} SHA256={sha(z.read(name))}')
         listed = {}
@@ -70,13 +69,12 @@ def main(argv):
                     for n in renodx217.PAIR:
                         if n not in old.namelist() or n not in names or old.read(n) != z.read(n):
                             problems.append(f'changed or missing published shader: {n}')
-                    for n in renodx217.SADE:
-                        if n in old.namelist() or n not in names:
-                            problems.append(f'expected a new Sade shader: {n}')
-                elif fast:
-                    for n in renodx217.PAIR:
+                    for n in renodx217.CHANGED:
                         if n not in old.namelist() or n not in names or old.read(n) == z.read(n):
-                            problems.append(f'stale or missing 2.1.17 shader: {n}')
+                            problems.append(f'stale or missing 2.1.19 shader: {n}')
+                    for n in renodx217.ADDED:
+                        if n in old.namelist() or n not in names:
+                            problems.append(f'expected a new shader: {n}')
         print(f'ENTRY_COUNT={len(names)} FILES={len(files)} CRC=ok')
     with open(path, 'rb') as f:
         whole = sha(f.read())

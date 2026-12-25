@@ -1,10 +1,9 @@
-"""Audit the standard full 2.1.18 installer and the Actions download, independently of the assembler.
+"""Audit the standard full 2.1.19 installer and the Actions download, independently of the assembler.
 
   python sade217.py PUBLISHED_ZIP CI_ZIP RUNTIMES_FOLDER FULL_ZIP
   python sade217.py --download ACTIONS_ZIP FULL_ZIP
   python sade217.py --folder EXTRACTED_FOLDER
 """
-from difflib import SequenceMatcher
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -19,20 +18,17 @@ _spec = spec_from_file_location('lemmylevni_tam_paket', TOOLS / 'lemmylevni-tam-
 full = module_from_spec(_spec)
 _spec.loader.exec_module(full)
 
-BASE_SHA = '75558fefbe540597f057a036d81c46296d581f3fa17085d40e44993d67d2a617'
-LIST_SHA = 'f8ddf66ca13f67a957e797d1c82a7500030e889ba0e85ef69a51865c6385ae48'
+BASE_SHA = 'f2f120f0f3abd3eb7fe7f795ecaaa9c724c8fbc8675544bf11fe2e74cdbaffc8'
+LIST_SHA = '25e45ebb0cb746cabacfa52512e1ee23dc8a05acf9173e79625669b3f2ac7673'
 BASE = {
-    'OptiScaler.dll': 'ebe5891e19b8010e2c281cc2c3a2aa52d9f3a927535a9779fcf905bb71a55aea',
-    'MochizukiNrRuntime.dll': 'd6ff48ae57ccb6a4fdf4ea6cc24d070c819e455d04b579384d36749e58b511a3',
+    'OptiScaler.dll': '9de44c45022e7a743a491546d1340c6fa9c321f91b9607d5a3f3a7900789b112',
+    'MochizukiNrRuntime.dll': '0d5d5aef58f289f7c6e8cef4ae91317878eb9111554e8d7640b4b6021ac722fe',
 }
 SUMS = 'SHA256SUMS.txt'
-# New host and runtime features, absent from the published ZIP. The older display modes must not survive.
+# New in 2.1.19, absent from the published ZIP. The older display modes must not come back.
 NEW = {
-    'OptiScaler.dll': (b'Real passes\0Sade\0Fast extrapolation\0', b'Last NR path: Sade',
-                       b'Takes back the average shift NR makes in light and colour',
-                       "NR'nin ışıkta ve renkte bölge bölge".encode(), b'OpenFGPacerWithReShade', b'OSR_RRL_TEX',
-                       b'Only {} KB of stack left'),
-    'MochizukiNrRuntime.dll': (b'il_sade_ga', b'Fast 2 display rule: %s', b'Sade'),
+    'OptiScaler.dll': (b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode()),
+    'MochizukiNrRuntime.dll': (b'legacy_dark_decode', b'legacy_dark_reduce'),
 }
 GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.', b'MochizukiRenoFastSade',
         b'Shared Fast 2 Pass', b'Plain V1', b'Plain V2', b'Plain V3', b'Sade V1', b'Sade V2', b'Sade V3',
@@ -40,8 +36,9 @@ GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame
 KEPT = {
     'OptiScaler.dll': (b'MochizukiRenoFastUseExtrapolation', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin',
                        b'MochizukiNrCanKeep', b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue',
-                       b'MochizukiNrDestroyAtExit', b'LemmyLevelMatch', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
-    'MochizukiNrRuntime.dll': (b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin', b'MochizukiNrCanKeep',
+                       b'MochizukiNrDestroyAtExit', b'LemmyLevelMatch', 'LEMMY_GUARD_WARMUP'.encode('utf-16le'),
+                       b'Real passes\0Sade\0Fast extrapolation\0', b'Last NR path: Sade', b'OpenFGPacerWithReShade', b'OSR_RRL_TEX'),
+    'MochizukiNrRuntime.dll': (b'il_sade_ga', b'Fast 2 display rule: %s', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin', b'MochizukiNrCanKeep',
                                b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue', b'MochizukiNrDestroyAtExit',
                                b'LEMMY_217_ADAPTIVE_VRAM'),
 }
@@ -49,8 +46,6 @@ KEPT = {
 PROXIES = ('x86/d3d9.dll', 'x86/dxgi.dll', 'x86/opengl32.dll')
 REBUILT = {'x86/OptiScalerDx9Host.exe', 'KUR.bat', 'kurulum/Kur.ps1', 'OKU.md'}
 INI = 'OptiScaler.ini'
-INI_GONE = ['; true or false - Default (auto) is false']   # OpenFGFinalImage's
-INI_KEYS = {'OpenFGPacerWithReShade', 'HistoryTexture'}
 # OpenFG and OpenSR, built from their sources at these commits (the open-runtimes job; upstream's 0.1.3 and 0.1.4).
 RUNTIMES = {'OpenFgRuntime.dll': b'0.1.3', 'OpenSrRuntime.dll': b'0.1.4'}
 SOURCES = 'OpenFG 127df876c3449bc1260220ac81df0737f2b129ee\nOpenSR e689b860dda5d9590f188ed22f83f99f8fe43d1e\n'
@@ -100,16 +95,10 @@ def from_runtimes(folder, base):
 
 
 def new_ini(old, new):
-    # Two new keys with their notes, and one note of an old key. Nothing the published file sets may change.
-    require(old.count(b'; Product 2.1.17-lemmylevni') == 1, 'old product version')
-    old = old.replace(b'; Product 2.1.17-lemmylevni', b'; Product 2.1.18-lemmylevni')
-    was, now = (t.decode('utf-8-sig').replace('\r\n', '\n').split('\n') for t in (old, new))
-    values = [[line for line in t if line and not line.startswith(';')] for t in (was, now)]
-    added = [line for line in values[1] if line.split('=')[0].strip() in INI_KEYS]
-    require([line for line in values[1] if line not in added] == values[0], 'OptiScaler.ini: a published setting changed')
-    require(sorted(added) == [f'{key}=auto' for key in sorted(INI_KEYS)], f'OptiScaler.ini: unexpected new keys {added}')
-    gone = [line for tag, i, j, _, _ in SequenceMatcher(None, was, now, False).get_opcodes() if tag != 'equal' for line in was[i:j]]
-    require(gone == INI_GONE, f'OptiScaler.ini: lines gone {gone}')
+    # The version line alone. The menu's new option writes its key when it is used.
+    require(old.count(b'; Product 2.1.18-lemmylevni') == 1, 'old product version')
+    old = old.replace(b'; Product 2.1.18-lemmylevni', b'; Product 2.1.19-lemmylevni')
+    require(old.replace(b'\r\n', b'\n') == new.replace(b'\r\n', b'\n'), 'OptiScaler.ini: more than the version changed')
 
 
 def from_ci(path, base):
@@ -124,7 +113,7 @@ def from_ci(path, base):
             pe = int.from_bytes(data[60:64], 'little')
             require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86', f'Invalid x64 build: {name}')
             for marker in NEW[name]:
-                require(marker in data and marker not in base.read(name), f'{name}: missing 2.1.18 marker, {marker!r}')
+                require(marker in data and marker not in base.read(name), f'{name}: missing 2.1.19 marker, {marker!r}')
             for marker in KEPT[name]:
                 require(marker in data, f'{name}: missing {marker!r}')
         for marker in GONE:
@@ -143,7 +132,7 @@ def from_ci(path, base):
             require(files[name][pe:pe+6] == b'PE\0\0\x4c\x01', f'Not a 32-bit build: {name}')
         files[INI] = ci.read(INI)
         new_ini(base.read(INI), files[INI])
-        files |= {name: shaders[name] for name in renodx217.SADE}
+        files |= {name: shaders[name] for name in (*renodx217.CHANGED, *renodx217.ADDED)}
         # The new runtime must run beside the published shaders: everything else CI made for it is the same bytes.
         # The published package holds identical shaders once, the installer writes the copies its index lists.
         old, copies, same, wrong = set(base.namelist()), full.aliases(base), 0, []
@@ -168,7 +157,7 @@ def from_ci(path, base):
 
 
 def verify(base_path, ci_path, runtimes, out):
-    require(digest(base_path.read_bytes()) == BASE_SHA, 'Wrong published 2.1.17 + Extrapolation ZIP')
+    require(digest(base_path.read_bytes()) == BASE_SHA, 'Wrong published 2.1.18 ZIP')
     with zipfile.ZipFile(base_path) as base, zipfile.ZipFile(out) as final:
         names = set(base.namelist())
         require(digest(base.read(SUMS)) == LIST_SHA, 'Published manifest')
@@ -180,7 +169,7 @@ def verify(base_path, ci_path, runtimes, out):
         check(final.namelist(), final.read)
         # Lines describe every changed and added file. No deletions or unreviewed deltas, even in openfg/opensr/.
         expected = {}
-        for row in Path(__file__).with_name('delta218.tsv').read_text(encoding='utf8').splitlines():
+        for row in Path(__file__).with_name('delta219.tsv').read_text(encoding='utf8').splitlines():
             kind, value, name = row.split('\t')
             require(name not in expected and kind in ('+', '~'), row)
             expected[name] = (kind, value)
@@ -215,7 +204,8 @@ def check(names, read):
     require(set(names) - {SUMS} == set(listed), 'SHA256SUMS.txt and the package list different files')
     wrong = [n for n in listed if digest(read(n)) != listed[n]]
     require(not wrong, f'{len(wrong)} damaged file(s), first {wrong[:1]}')
-    require(set(renodx217.SADE) <= set(listed) and all(listed[n] != v for n, v in BASE.items()), 'Not the Sade test package')
+    require(all(listed.get(n) == v for n, v in (renodx217.PUBLISHED | renodx217.GIVEN).items()) and
+            all(listed[n] != v for n, v in BASE.items()), 'Not the 2.1.19 package')
     print('VERIFIED_FILES', len(listed))
 
 
