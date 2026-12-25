@@ -11,6 +11,12 @@
 - [Önceki ana sürüm](evidence/2.1.17-ekstrapolasyon/README.md) · [Geri dönüş](evidence/2.1.17-ekstrapolasyon/kurulum.md) · [Sade testleri](evidence/2.1.17-sade/README.md) · [Oyun kayıtları](evidence/README.md)
 - [Sade’nin ölçümleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/f8ceb5e4eb660f53576ce871d9aca957a57d6743/arastirma/claude-ogrenilmis-gecis) · [2.1.17 envanteri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/8186f276bccb40721a25bcdc5402d9ceeb4d0957/DAL-ENVANTERI.md)
 
+## 2.1.19 hazırlığı · 25 Aralık 2026
+
+[Temizlik koşusu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51842762436) başarısız veya iptal edilmiş 17 çalışmadan **34 geçici çıktı** kaldırdı. Toplam **2.980.773.793 bayt**. 10 ara derleme, 17 OpenFG ve OpenSR derlemesi, 7 Frame Reuse geliştirme dosyası. 21 çıktı 2.1.19, 3 çıktı 2.1.18 ve 10 çıktı 2.1.17 Sade denemesine aitti.
+
+Her kimlik kayıtlı boyut, SHA-256 ve daha yeni bir başarılı çalışmayla doğrulandı. [Silinen dosyalar ve başarılı karşılıkları](evidence/2.1.19/gecici-dosyalar.tsv) aynı amaçla üretilmişti. İçerik özetleri farklıydı. İşlemden sonra 17 çalışmadaki diğer dosyalar ve beş başarılı çalışmanın çıktıları yeniden kontrol edildi. Koşu kayıtları, tam kurulumlar, araştırma ve kaynak arşivleri, dallar, etiketler ve sürümler korundu. Geçici temizlik akışı kaldırıldı.
+
 ## 2.1.18 sonrası dal temizliği
 
 İki dalın uçları `kaynak/2.1.18` geçmişinde doğrulandı. Uçları kayda alındıktan sonra iki çalışma dalı kaldırıldı. Sabit kaynak dalları ve etiketler korunur.
