@@ -19,7 +19,7 @@ Sade ağa taklit bir geçmiş veriyor: önceki karenin resmi + taşınan artış
 ## Çözüm (seçenek açıkken)
 
 1. Geçmiş adım 0'da, ağın kendi okuma kuralıyla (beş noktalı Catmull-Rom) taşınır. Ağa 1×1 hareketsiz vektör verilir. Böylece geçmiş yalnız istenen pikselde değiştirilebilir; başka her yerde ağın bugün okuyacağı değerin aynısıdır.
-2. **Orası geçen karede örtülü müydü?** Bu karenin iki pikseli farklı vektörlerle geçen karenin aynı yerinden geliyorsa biri o sırada gizliydi. Orada görülene hangisi benziyorsa görünen odur. Öteki pikselin vektörü önce o yerin kendisinde, sonra çevredeki halkalarda (3, 7,5, 19, 47, 117, 293 piksel; sekiz yön) aranır. Yalnız renklerin uymadığı pikselde sorulur: geliştirme sahnelerinde piksellerin %0,5-8'i.
+2. **Orası geçen karede örtülü müydü?** Bu karenin iki pikseli farklı vektörlerle geçen karenin aynı yerinden geliyorsa biri o sırada gizliydi. Orada görülene hangisi benziyorsa görünen odur. Öteki pikselin vektörü önce o yerin kendisinde, sonra çevredeki halkalarda (3, 7,5, 19, 47, 117, 293 piksel; sekiz yön) aranır. Yalnız renklerin uymadığı pikselde sorulur: geliştirme sahnelerinde piksellerin %3-7'si, sert dokuda %13-39'u.
 3. Öyleyse geçmişe bu karenin 5×5 yumuşatılmışı ve çevresindeki artışlar konur. Figürün kenar rengi yumuşatmaya her kontrastta en çok birkaç kod girer.
 4. İkinci geçişin dolgusu da orada önce aynı renkli güvenilir yerlerden gelir.
 
@@ -101,10 +101,10 @@ Ne anlatıyor:
 
 `1a4c3323`'ün kayıt metnindeki "figürün ayrıntısı en az 0,998, duvarınki en az 0,995" yalnız `h-kumas` ve `h-duvar` içindir; `h-sis` daha düşük.
 
-- Kural piksellerin %0,5-8'inde soruluyor. Açılan yerin hepsini buluyor; yanlış alarm figürün içinde %0,02-0,2, duvarda yok.
+- Kural açılan yerin hepsini buluyor; yanlış alarm figürün içinde %0,02-0,2, duvarda yok.
 - `ghost219` (yerine geçen ağ, sınırlar aynı): en zor yer 1,93 kod, uzakta en çok 1,24; 2.1.18'in motoru 45 koda çıkıyor.
 - Hiçbir şeyin açılmadığı resimde 2.1.18'den en çok 1 kod farklı.
-- **Yükü (hesap, `okuma.py`; kartta ölçülmedi):** kural piksel başına ortalama 4-9 doku okuması ekliyor, sert dokulu sahnelerde 14-33 (`g-kar` 33, `g-sponza` 21, `g-mermer` 18, `g-gece` 14), tek pikselde en çok 480. Öykünme rengin uymadığı her pikselde soruyor, gerçek programda soru biraz daha seyrek. Seçenek açıkken NR süresinin ne kadar uzadığı ancak oyunda görülür.
+- **Yükü (hesap, `okuma.py`; kartta ölçülmedi):** kural geliştirme sahnelerinde piksellerin %3-7'sinde soruluyor ve piksel başına ortalama 3-4,5 doku okuması ekliyor. Sert dokulu dört sahnede %13-39 ve 9-27 okuma; tek pikselde en çok 480. NR süresinin ne kadar uzadığı ancak oyunda görülür.
 
 ### h2'nin altı sahnesi, derinliksiz (Ek 3)
 
@@ -169,6 +169,18 @@ Orada alacak iz neredeyse yok, figürün ince ayrıntısı ise azalıyor. Sebebi
 | fp16, titretmesiz | ×0,962 / ×0,973 |
 
 Sebep titretme: kare pikselin bir parçası kadar kaydırılmıyorsa ağ geçmişe daha çok güveniyor ve figürü yumuşatıyor. **Karar (`26862356`):** seçenek yalnız oyunun yükselticisine çizilen karelerde çalışır. Yükseltmesiz NR'de, Present'te ve yükselticiden sonra açık olsa da yayımlanan Sade çalışır; 32 bit oyunda menüde görünmez.
+
+### Denenen hafifletme (Ek 5): alınmadı
+
+Soruyu yalnız uymazlık bu karenin 3×3 parlaklık aralığının onda üçünü geçince sormak. Sorulan piksel sert dokuda 2,5-7 kat azalıyor (`g-kar` %39 → 5, `g-sponza` 21 → 5, `g-mermer` 17 → 6, `g-gece` 15 → 6). `ghost219` aynı sınırlarla geçti (1,93 kod), üç zorunlu sınır tuttu (2,105 / 0,131 / 1,259). Ama önceden yazılan alınma şartlarından üçü tutmadı:
+
+| Şart | Sonuç |
+|---|---|
+| `g-perde`'de iz en çok 0,3 puan artar | 3,00'te 1,95 → 2,27 (+0,32) |
+| Tutan sınır bozulmaz | `g-duz` 2,00: NR etkisi ×0,917 → ×0,883, sınır bozuldu |
+| Tutan sınır bozulmaz | `g-duz` 3,00: duvarın ayrıntısı ×0,981 → ×0,975, sınır bozuldu |
+
+İyi yanları da var: `h-sis`'te duvarın ayrıntısı 3,00'te ×0,974 → ×0,981, figürünki ×0,989 → ×0,994. Kart yükü oyunda görülür çıkarsa buradan devam edilir (oran 0,3 yerine 0,15-0,2, yeni sahnelerle). Seçenek `2ea14203`'teki hâliyle kaldı.
 
 ## Yolda elenenler
 

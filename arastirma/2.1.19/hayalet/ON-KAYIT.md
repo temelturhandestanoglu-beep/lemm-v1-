@@ -82,3 +82,5 @@ Sebep, Mustafa'nın "FPS'i düşürmeyecek" şartı. Kuralın yükü sayıldı (
 - **Öykünme (`doku.py`, ağ yok):** sorulan piksel `g-kar` %39 → 5, `g-sponza` 21 → 5, `g-mermer` 17 → 6, `g-gece` 15 → 6, `h-sis` 8 → 4. Gerçekten açılan yerin sorulan payı düz ve kıvrımlı zeminde %100, sert dokuda %93-99.
 - **Ölçü:** h1'in dört sahnesi, h2'nin altı sahnesi (artık görülmemiş değiller, bu bir sınav değil, gerileme denetimi), üç zorunlu Sade sınırı, `ghost219`. Hepsi derinliksiz, 2,00 ve 3,00.
 - **Alınma şartı:** `ghost219` değişmeyen sınırlarla geçer; üç zorunlu sınır tutar; bugünkü seçeneğin tuttuğu hiçbir sınır bozulmaz; `h-kumas` ve `g-perde`'de iz bugünkü seçenekten en çok 0,3 puan fazla olur. Biri tutmazsa seçenek `2ea14203`'teki hâliyle kalır.
+
+**Sonuç (08.36):** alınmadı. `ghost219` ve üç zorunlu sınır tuttu; `g-perde` 3,00'te +0,32 puan, `g-duz`'de iki sınır bozuldu. Ayrıntı `SONUC.md`'de.

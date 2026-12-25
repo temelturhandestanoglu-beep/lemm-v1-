@@ -71,7 +71,8 @@ Değişen dosyalar: `git diff --stat 4f4caf75 2ea14203` (61 dosya, +2.730 / −5
 | 51718012834 | `1a4c3323` | kaldı: `tam-paket`. Kurucu sınavı Sade'nin iki programının değişmesini bekliyordu, artık değişmiyorlar (`1257a63e`). Öbür 11 iş yeşil |
 | 51726489991 | `31a1d01d` | iptal (yerine `ce9d8580`) |
 | 51727033153 | `ce9d8580` | iptal (yerine `2ea14203`) |
-| 51727847287 | `2ea14203` | sürüyor |
+| 51727847287 | `2ea14203` | yeşil, dördüncü denemede: **bu koşunun paketi dağıtılır**. `acilis (katman)` ilk ve üçüncü denemede 120 saniyelik süreye yetişmedi, ikinci ve dördüncüde geçti. Sebep GitHub'ın yavaş makineleri: 2.1.18 aynı makinede aynı sürede açılıyor ([acilis](acilis/SONUC.md)) |
+| 51740140877 | araştırma dalı | iki paketin açılışı aynı makinede yan yana (yalnız ölçüm) |
 
 ## Tutmayan ölçüler
 
@@ -92,6 +93,7 @@ Hiçbir sınır sonradan değişmedi.
 ## Açık riskler
 
 - Gecikme seçeneği: kart, NR bitmeden oyunun hiçbir işini yapmıyorsa modelde FPS %1,9'a kadar düşüyor. Mustafa'nın Call of Duty 2 günlüğü bunu dışlıyor, başka oyunlar için bilinmiyor.
-- Hayalet izi seçeneği: kural piksel başına ortalama 4-9 doku okuması ekliyor, sert dokulu sahnede 14-33. Kart süresi bilinmiyor; oyunda NR süresi seçenek açık ve kapalıyken karşılaştırılmalı.
+- Hayalet izi seçeneği: kural piksel başına ortalama 3-4,5 doku okuması ekliyor, sert dokulu sahnede 9-27. Kart süresi bilinmiyor; oyunda NR süresi seçenek açık ve kapalıyken karşılaştırılmalı. Soruyu sert dokuda 2,5-7 kat seyrelten bir hâli denendi, görüntü şartlarını tutmadı.
+- `acilis (katman)` yavaş makinede 120 saniyenin sınırında; 2.1.18 için de öyle. Süre değiştirilmedi.
 - `renk-sahne (2160)`: `51664260439`'da bir kez GPU tabanlı doğrulama hatası çıktı, sonraki bütün koşularda yok. Nedeni bulunamadı.
 - Bilinen, düzelmedi: çok koyu yüzeyde Sade'nin açık gri şeridi; ani ışıkta renk kayması; DX12'de kare üretimiyle ikinci takas zinciri.
