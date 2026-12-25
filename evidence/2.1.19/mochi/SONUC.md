@@ -43,3 +43,30 @@ harekette titreme, FPS ve süre farkını ölçemedim. Önceki hızlı ağlar i�
 çalışan süreci izleyemedi. Yerelde adres ve tanımsız davranış denetimleri, açık
 tahsis sayaçları ve Vulkan doğrulaması kullanıldı. CI'da sızıntı denetimi korunuyor.
 Önceki test paketinin kayıt ve özet bilgileri UPSTREAM.md sonunda.
+
+## Sade ile doğrulama
+
+**Sade + CC_SMALL_FP8_OPTIMIZED ve CC_SILVER_AARDWOLD_OPTIMIZED görüntüsünü ölçemedim.**
+Mesa 26.0.8 yazılım aygıtı 32 şeritli işlemleri destekliyor. VK_EXT_shader_float8
+ve VK_KHR_pipeline_binary desteği yok. İki hızlı ağın aynı modelde Gerçek 2 karşılığı,
+üç sınırı, renk, ince ayrıntı, hareketli sahne ve ağ değişiminde siyah kare sonucu
+bu yüzden bilinmiyor. Hızlı ağlarla kumaş ve duvar deneyleri de yapılamadı.
+Yalnız yeni ağırlıkları FP16 çekirdeklerine takmak geçerli bir karşılaştırma olmaz.
+Örneğin Small'da 255 girdinin 41'i değişti. C32 hesaplarında çıkış matrisi
+değer projeksiyonuna katıldı. Etkinleştirme işlevleri ve son dikkat katmanının
+hesabı da değişti. Bu üç işlemi standart programlar farklı yapıyor.
+
+[İşlemci testi](../../../tests/lemmylevni2/rdna4_modes219.py) iki yeni ağ seçimi arasında
+Sade, Ekstrapolasyon, Gerçek 2 ve Gerçek 3 için yüzer kez geçiş yaptı. 400 değişim
+ve 800 temsili karede ilk kare geçmişi reddetti, ikinci kare yeni geçmişi aldı.
+Sade kararında `Fast 2 display rule: Sade` görüldü, `fallback` görülmedi.
+Menü eşlemesi, ağ numarası, geçmişi silme ve kip seçimine bilerek eklenen sekiz
+hata yakalandı. Başarılı aygıt ve program yüklemesi burada temsilîdir.
+Windows SDK'nın `small` makrosunun tanımlı olduğu derleme denemesi ilkinde
+başarısız oldu. Değişken adı düzeltildi. Makro varken 320 ayar deneyi ve iki
+ağırlık üretimi de geçti.
+
+Standart Silver ile ilk denetim [iz raporunda](../hayalet/SONUC.md).
+Standart Small ayrı çalıştırılır. Her Sade görüntüsü yalnız aynı ağın,
+aynı girişle ayrı hesapladığı Gerçek 2 sonucu ile karşılaştırılır. Standart Sade
+ve hızlı ağ seçimi birbirinden bağımsızdır. Kılavuzda ölçülemeyen durum belirtildi.
