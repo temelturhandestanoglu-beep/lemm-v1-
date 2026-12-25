@@ -22,7 +22,10 @@ struct NetworkKey {
 };
 struct Geometry { UINT width=3840; bool operator==(const Geometry&) const = default; };
 struct ID3D12Resource {};
+static int live = 0;
 struct ProductRuntime {
+    ProductRuntime() { ++live; }
+    ~ProductRuntime() { --live; }
     void* reno=nullptr;
     int model_width() { return 3840; }
     int model_height() { return 2160; }
@@ -114,6 +117,22 @@ struct Session {
 int main() {
     NetworkKey k{3840,2160,1};
     std::string why;
+    {
+        Session s;
+        s.vram.usage = 2000;
+        for (int i=1; i<=100; ++i) {
+            NetworkKey next{3840,2160,i%4};
+            auto* old = s.runtime.get();
+            s.building = s.buildDone = true;
+            s.buildKey = next;
+            s.built = std::make_unique<ProductRuntime>();
+            assert(s.EnsureNetwork(next, {}, nullptr, why));
+            assert(s.net == next && s.retired.get() == old && s.retiredAt == 987 && live == 2);
+            s.retired.reset();  // simulate completion at the recorded fence
+            assert(live == 1 && !s.drains && !s.waits);
+        }
+    }
+    assert(!live);
     for (int queue : {1,2}) {
         for (bool pendingNetwork : {false,true}) {
             Session s;

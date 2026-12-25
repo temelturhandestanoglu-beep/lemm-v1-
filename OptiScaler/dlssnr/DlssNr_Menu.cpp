@@ -634,9 +634,7 @@ static bool MochizukiInt8()
            info.struct_size >= offsetof(MochizukiNrInfo, rdna2_int8) + sizeof info.rdna2_int8 && info.rdna2_int8;
 }
 
-// mochizuki's network, chosen the way its own NR Control does: one list of the networks by the names in NVIDIA's DLL,
-// with the optimized one's level under it. They map onto MochizukiOriginalModel, MochizukiExperimental and
-// MochizukiInt4, so older INIs keep their choice. A network this card or install can't run is greyed out with why.
+// Old INIs retain the network selection. RDNA4 no longer has per-network layer presets.
 static void MochizukiNetworkControls(Config* config)
 {
     std::string fp16Off;
@@ -647,10 +645,9 @@ static void MochizukiNetworkControls(Config* config)
     std::error_code ec;
     const auto data = Util::DllPath().parent_path() / L"dlssnr-amd";
     const bool smallModel = std::filesystem::exists(data / L"dlssnr-small.bin", ec);
-    const bool experimentalFiles =
-        smallModel &&
-        std::filesystem::exists(data / L"aco" / L"small-optimized" / L"shaders" / L"fixed-attention.txt", ec);
-    const bool optimizedFiles = std::filesystem::exists(data / L"aco" / L"optimized" / L"dlssnr-optimized.delta", ec);
+    const bool experimentalFiles = smallModel &&
+        std::filesystem::exists(data / L"aco" / L"r4-small" / L"shaders" / L"block-routes.txt", ec);
+    const bool optimizedFiles = std::filesystem::exists(data / L"aco" / L"r4-silver" / L"shaders" / L"block-routes.txt", ec);
 
     const bool int4 = config->MochizukiInt4.value_or_default();
     const bool original = config->MochizukiOriginalModel.value_or_default();
@@ -668,17 +665,17 @@ static void MochizukiNetworkControls(Config* config)
         { "CC_SMALL_FP8_OPTIMIZED", fp16Net ? "Runs FP8 matrices, which only an RX 9000 has."
                                     : !aco  ? "Needs ACO machine code (Performance and advanced)."
                                     : !experimentalFiles
-                                        ? "Needs dlssnr-amd\\aco\\small-optimized and the 310.9.16 model."
+                                        ? "Missing Small network files."
                                         : nullptr },
         { "CC_SILVER_AARDWOLD", nullptr },
         { "CC_SILVER_AARDWOLD_OPTIMIZED", fp16Net ? "Made for the RX 9000 only."
                                           : !aco  ? "Needs ACO machine code (Performance and advanced)."
                                           : !optimizedFiles
-                                              ? "Needs dlssnr-amd\\aco\\optimized (update the game in the installer)."
+                                              ? "Missing Silver network files."
                                               : nullptr },
     };
     if (choices[current].why)
-        current = smallModel && !original && !(int4 && aco) ? 0 : 2; // what runs when the chosen one can't
+        current = smallModel && !original && !int4 ? 0 : 2; // what runs when the chosen one can't
     if (ImGui::BeginCombo("Network", choices[current].name))
     {
         for (int i = 0; i < 4; ++i)
@@ -695,36 +692,8 @@ static void MochizukiNetworkControls(Config* config)
         }
         ImGui::EndCombo();
     }
-    HelpMarker("The network NR runs, by its name in NVIDIA's DLL, as mochizuki's NR Control lists them."
-               "\nCC_SMALL_FP8: the model of 310.9.16, the default and fastest."
-               "\nCC_SMALL_FP8_OPTIMIZED: that model made faster by mochizuki; its picture differs somewhat."
-               "\nCC_SILVER_AARDWOLD: the model of 310.8."
-               "\nCC_SILVER_AARDWOLD_OPTIMIZED: the 310.8 model made faster by mochizuki, its picture very close."
-               "\nThe two faster ones need ACO on an RX 9000; their weights are made from the installed model the"
-               "\nfirst time. Switching builds the other network in a few seconds while the current one keeps"
-               "\nrunning; no restart.");
-    if (current == 1)
-    {
-        // Quality, Performance, Ultra Performance: MochizukiSmallOptimizedLayers 0, 2, 3 (1, Balanced, runs Quality)
-        const uint32_t v = config->MochizukiSmallOptimizedLayers.value_or_default();
-        int layers = v >= 3 ? 2 : v == 2 ? 1 : 0;
-        if (ImGui::Combo("Optimized layers##small", &layers, "Quality\0Performance\0Ultra Performance\0"))
-            config->MochizukiSmallOptimizedLayers = layers == 2 ? 3u : layers == 1 ? 2u : 0u;
-        HelpMarker("How far CC_SMALL_FP8_OPTIMIZED goes. Quality (default): as before. Performance: fixed"
-                   "\nattention on the first block and, at 4K-class frames, fewer keys in some attention heads."
-                   "\nUltra Performance (the fastest): also int4 layers in the middle of the network. The picture"
-                   "\nmoves a little further from CC_SMALL_FP8's at each level. A change rebuilds the network.");
-    }
-    if (current == 3)
-    {
-        int layers = int(std::min(config->MochizukiOptimizedLayers.value_or_default(), 3u));
-        if (ImGui::Combo("Optimized layers", &layers, "Quality\0Balanced\0Performance\0Ultra Performance\0"))
-            config->MochizukiOptimizedLayers = uint32_t(layers);
-        HelpMarker("How far CC_SILVER_AARDWOLD_OPTIMIZED goes; every level stays close to CC_SILVER_AARDWOLD's"
-                   "\npicture. Quality: no int4 layers. Balanced: int4 on some encoder, attention and feed-forward"
-                   "\nlayers. Performance: also fixed attention on the first full-resolution layers. Ultra"
-                   "\nPerformance (default, the fastest): also more int4 layers. A change rebuilds the network.");
-    }
+    HelpMarker("CC_SMALL_FP8 is the default. On RX 9000, OPTIMIZED requires ACO."
+               "\nThe first use builds weights locally. Image detail may differ from the standard network.");
 
     bool haloGuard = config->LemmyGuardHalo.value_or_default();
     if (ImGui::Checkbox("Reduce bright edge halos", &haloGuard))
@@ -1414,17 +1383,10 @@ void RenderMenu(Config* config, float menuResScale)
                                     info.model_w, info.model_h, info.frame_w, info.frame_h, info.max_passes);
                     if (info.struct_size >= offsetof(MochizukiNrInfo, experimental) + sizeof info.experimental &&
                         info.experimental)
-                        ImGui::Text("Running CC_SMALL_FP8_OPTIMIZED, Optimized layers: %s",
-                                    MenuLocale::Text(info.experimental >= 4   ? "Ultra Performance"
-                                                     : info.experimental == 3 ? "Performance"
-                                                                              : "Quality"));
+                        ImGui::Text("Running CC_SMALL_FP8_OPTIMIZED");
                     if (info.struct_size >= offsetof(MochizukiNrInfo, optimized) + sizeof info.optimized &&
                         info.optimized)
-                        ImGui::Text("Running the optimized network, Optimized layers: %s",
-                                    MenuLocale::Text(info.optimized == 1   ? "Quality"
-                                                     : info.optimized == 2 ? "Balanced"
-                                                     : info.optimized == 3 ? "Performance"
-                                                                           : "Ultra Performance"));
+                        ImGui::Text("Running CC_SILVER_AARDWOLD_OPTIMIZED");
                     if (info.gpu_ms_median > 0)
                         ImGui::Text("Network GPU time %.2f ms median, %.2f ms p95", info.gpu_ms_median,
                                     info.gpu_ms_p95);

@@ -95,15 +95,10 @@ MochizukiFrameSettings MochizukiFrame(const Config& cfg)
     MochizukiFrameSettings s {};
     s.passes = std::clamp(cfg.MochizukiRenoPasses.value_or_default(), 1u,
                           cfg.MochizukiRenoUnlockPasses.value_or_default() ? 30u : 4u);
-    // MochizukiInt4: int4 mixed then, CC_SILVER_AARDWOLD_OPTIMIZED since upstream 0.0.8.3 (at
-    // MochizukiOptimizedLayers), as ACO's machine code only: without ACO the runtime would build the default network
-    // anyway.
-    const bool int4 = cfg.MochizukiInt4.value_or_default() && cfg.MochizukiAco.value_or_default();
-    // It is made from the 310.8 model only.
+    // Keep the request, including the base family, until the builder can check the live device.
+    const bool int4 = cfg.MochizukiInt4.value_or_default();
     const bool original = int4 || cfg.MochizukiOriginalModel.value_or_default();
-    // The new model's faster variant, likewise ACO only; the runtime checks the card and the files.
-    const bool experimental =
-        !original && cfg.MochizukiExperimental.value_or_default() && cfg.MochizukiAco.value_or_default();
+    const bool experimental = !original && cfg.MochizukiExperimental.value_or_default();
     // Cascade detail, anti-halo and the pass 3 estimate do nothing in the RenoDX stage; they go as before.
     s.flags = (int4 ? MZ_NR_FRAME_FLAG_INT4 : 0) | (original ? MZ_NR_FRAME_FLAG_ORIGINAL_MODEL : 0) |
               (experimental ? MZ_NR_FRAME_FLAG_EXPERIMENTAL : 0) |

@@ -46,6 +46,7 @@ bool failClose=false;
 int closeOutput(FILE* f) { int code=std::fclose(f); return failClose ? EOF : code; }
 // Stand in for BCrypt. Python independently checks every output byte and SHA-256.
 std::string Sha256Hex(const Bytes&) { return std::string(64,'a'); }
+std::string WeightFileHash(const fs::path&) { assert(false); return {}; }
 """ + make + r"""
 int main(int argc,char** argv) {
     assert(argc==2);

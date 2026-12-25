@@ -1951,12 +1951,18 @@ static std::string WeightFileHash(const std::filesystem::path& path)
 // mochizuki is uninstalled. Made here, at first use, because the difference is all a release ships: none of NVIDIA's
 // weights. False, with the reason logged; the core then builds the network the weights were made from.
 static bool MakeWeights(const char* what, const std::filesystem::path& model, const std::filesystem::path& dir,
-                        const wchar_t* deltaName, const wchar_t* hashName, const std::filesystem::path& out)
+                        const wchar_t* deltaName, const wchar_t* hashName, const std::filesystem::path& out,
+                        const char* pinned = nullptr)
 {
     namespace fs = std::filesystem;
     std::error_code ec;
     if (fs::is_regular_file(out, ec))
-        return true;
+    {
+        if (!pinned || WeightFileHash(out) == pinned)
+            return true;
+        nr::logf("[mochizuki] %s cache SHA-256 mismatch, using the standard network", what);
+        return false;
+    }
     fs::create_directories(out.parent_path(), ec);
     const std::string modelName = model.filename().string();
     const auto fail = [what](const std::string& why)
@@ -2097,7 +2103,8 @@ static bool MakeWeights(const char* what, const std::filesystem::path& model, co
     for (const auto& edit : changed)
         for (size_t i = 0; i < edit.source.size; ++i)
             pack[grow + edit.source.offset + i] ^= delta[edit.deltaOffset + i];
-    if (Sha256Hex(pack).compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))
+    const std::string digest = Sha256Hex(pack);
+    if ((pinned && digest != pinned) || digest.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))
         return fail(mismatch + " (SHA-256)");
     const fs::path tmp = out.wstring() + L".tmp"; // a .nrb.tmp, which an uninstall takes too
     FILE* f = _wfopen(tmp.c_str(), L"wb");
@@ -2236,6 +2243,49 @@ static bool MakeOptimizedWeights(bool& int4)
     nr::logf("[mochizuki] CC_SILVER_AARDWOLD_OPTIMIZED's int4 weights made in %.1f s",
              std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
     return true;
+}
+
+// Verify on the builder thread only. The two networks share records but never use the
+// pre-0.1.2 pack, old per-layer switches or another architecture's SPIR-V.
+static int PrepareRdna4(const std::filesystem::path& data, int request, bool rdna4, bool enabled)
+{
+    if (request != 2 && request != 3)
+        return request;
+    const bool small = request == 2;
+    const int standard = small ? 1 : 0;
+    const char* name = small ? "CC_SMALL_FP8_OPTIMIZED" : "CC_SILVER_AARDWOLD_OPTIMIZED";
+    const auto fallback = [&](const char* why)
+    {
+        nr::logf("[mochizuki] %s unavailable (%s), using the standard network", name, why);
+        return standard;
+    };
+    if (!rdna4 || !enabled)
+        return fallback(!rdna4 ? "requires RX 9000" : "ACO disabled");
+    const char* off = std::getenv("NR_NO_PERSIST");
+    const char* levels = std::getenv("NR_PERSIST_LEVELS");
+    if (small && ((off && *off) || (levels && *levels)))
+        return fallback("persistent kernels overridden");
+
+    struct Input { const char* path; const char* hash; };
+    static constexpr Input files[] = {
+#include "Rdna4Files.inc"
+    };
+    for (const auto& file : files)
+    {
+        if (std::strncmp(file.path, small ? "aco/r4-silver/" : "aco/r4-small/", small ? 14 : 13) == 0)
+            continue;
+        if (WeightFileHash(data / file.path) != file.hash)
+            return fallback(file.path);
+    }
+    // Pin the result independently of the hash file installed with the XOR difference.
+    const auto dir = data / "aco" / (small ? "r4-small" : "r4-silver");
+    const auto out = data / "aco-cache" / (small ? "r4-small.nrb" : "r4-silver.nrb");
+    const std::wstring stem = small ? L"CC_SMALL_FP8_OPTIMIZED" : L"CC_SILVER_AARDWOLD_OPTIMIZED";
+    const char* pinned = small ? "d0e0a91cb3b399dbc006805b4a17ec63141d27f71922a031383c9909216d2829"
+                               : "b9825303819d493e6ee007675ddef382f0326952570595a1b9b56084e0b3b649";
+    return MakeWeights(name, data / (small ? "dlssnr-small.bin" : "dlssnr.bin"), dir,
+                       (stem + L".delta").c_str(), (stem + L".bin.sha256").c_str(), out, pinned)
+               ? request : standard;
 }
 
 // What a network is built for: the frame extent (the bucket, with dynamic resolution), colour format, model scale
@@ -4830,20 +4880,10 @@ struct Session
             config.arch = vk.arch;
             // The new model goes back to the 310.8 one by itself when dlssnr-small.bin is missing, and logs it.
             config.network = key.original ? 0 : 1;
-            // CC_SMALL_FP8_OPTIMIZED at its level; its weights are made on the builder thread (Build), and the core
-            // falls back by itself without them.
-            if (key.experimental && !vk.Fp16())
+            if (key.experimental || key.int4)
             {
-                config.network = 2;
-                config.layers = int(key.layers);
-            }
-            // int4 mixed's successor (upstream 0.0.8.3): CC_SILVER_AARDWOLD_OPTIMIZED at its Optimized layers level;
-            // its weights are made on the builder thread (Build), and the core falls back by itself without them. The
-            // FP16 networks have neither.
-            if (key.int4 && !vk.Fp16())
-            {
-                config.network = 3;
-                config.layers = int(key.layers);
+                config.network = key.int4 ? 3 : 2;
+                config.layers = 0;
             }
             config.cascade_detail_only = key.cascade;
             config.first_pass_output = key.firstPass;
@@ -5067,16 +5107,10 @@ struct Session
                     throw std::runtime_error("stopped: the session is being destroyed");
             gateMs = lap();
             nr::RuntimeConfig made_config = config;
-            if (config.network == 2 && !MakeSmallOptimizedWeights(made_config.layers))
-                made_config.network = 1;
-            if (config.network == 3)
-            {
-                bool int4 = config.layers > 0;
-                if (!MakeOptimizedWeights(int4))
-                    made_config.network = 0;
-                else if (!int4)
-                    made_config.layers = 0;
-            }
+            if (config.network == 2 || config.network == 3)
+                made_config.network = PrepareRdna4(std::filesystem::path(DataDirectory()) / L"dlssnr-amd",
+                    config.network, vk.arch == nr::Arch::rdna4,
+                    aco && !nr::binary::directory().empty() && nr::binary::enabled(host.device));
             weightsMs = lap();
             // Builds and frames on one queue: the frames wait for the build, as they always did.
             std::unique_lock lock(submitMutex, std::defer_lock);
@@ -5106,7 +5140,18 @@ struct Session
                 const nr::BuildCancelScope cancel(&abandon);
                 try
                 {
-                    made = std::make_unique<ProductRuntime>(host, made_config, temporal, key, vk);
+                    try
+                    {
+                        made = std::make_unique<ProductRuntime>(host, made_config, temporal, key, vk);
+                    }
+                    catch (const nr::binary::Error& e)
+                    {
+                        if (abandon || (made_config.network != 2 && made_config.network != 3))
+                            throw;
+                        nr::logf("[mochizuki] optimized import failed (%s), retrying standard ACO", e.what());
+                        made_config.network = made_config.network == 2 ? 1 : 0;
+                        made = std::make_unique<ProductRuntime>(host, made_config, temporal, key, vk);
+                    }
                 }
                 catch (const nr::binary::Error& e)
                 {
@@ -6625,7 +6670,6 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             float history = 1.f, white = 1.f;
             uint32_t linearMode = 0, maxPassesSetting = 0, drsMode = 0;
             bool renodx = false, styleGrade = true, styleGradeAccel = true, historyF16 = true;
-            uint32_t optimizedLayers = 3, smallLayers = 0;
             nr::renodx::Settings reno;
             const float exposure = s->gameExposure.load(std::memory_order_relaxed);
             {
@@ -6643,8 +6687,6 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 styleGrade = s->controls.styleGrade;
                 styleGradeAccel = s->controls.styleGradeAccel;
                 historyF16 = s->controls.historyF16;
-                optimizedLayers = s->controls.optimizedLayers;
-                smallLayers = s->controls.smallLayers;
             }
             // The RenoDX stage runs its own stack, whatever the frame asks for.
             const uint32_t passes = renodx ? nr::renodx::stack_passes(reno) : framePasses;
@@ -6772,8 +6814,8 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             NetworkKey key { g.width,       g.height, netVk,   scale,    maxPasses, linear,
                              s->prepWanted, int4,     cascade, original, firstPass, historyF16 };
             key.experimental = !original && !int4 && (info->flags & MZ_NR_FRAME_FLAG_EXPERIMENTAL) != 0;
-            // Balanced is CC_SMALL_FP8_OPTIMIZED's Quality: one network for both.
-            key.layers = int4 ? optimizedLayers : key.experimental && smallLayers >= 2 ? smallLayers : 0;
+            // Keep both legacy INI layer fields readable without rebuilding a single-preset network.
+            key.layers = 0;
             // The RenoDX stage: its own extent, pass count, preprocess and units; the model scale and the pass extras
             // are the native route's.
             if (renodx)
