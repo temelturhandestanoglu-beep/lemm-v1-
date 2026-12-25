@@ -703,8 +703,33 @@ for file, (before, after, edits) in REVIEW_219_ONR.items():
     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
 
 
+# 2.1.19: the option against ghost trails does nothing where NR's change around is not even; its texts say so
+REVIEW_219_EVEN = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('67ea4c7b152b8b7cb01a5394837d5dc9ba208fab', 'ed50e06a493c5d96cc5add281bb13c9d69f0604b', (
+        (431, 432, b'        ImGui::TextDisabled("Last NR path: Sade, ghost trail reduced");\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('8b91f81cc1f285f52fa48979732fe627809671f7', '500af7c62492a2929de0dc2341566641bfdb3ea0', (
+        (171, 172, b'// 2.1.19, Sade alone: the history it hands the model holds nothing of a figure on the ground it has just left.\n'),
+        (173, 176, b'      "Sade: where a character has just moved away, the model no longer gets its old picture as history."\n      "\\nFine texture and tone can differ a little where the background has just come into view."\n      "\\nFor games with an upscaler. Without one Sade stays as it is.")\n'),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('a52b5040a2c4340af79ef1bd1cfeadab35ace649', 'cf1c8c5061e41e6282dabb1c5f6dc25cb68fd288', (
+        (849, 850, b'"Last NR path: Sade, ghost trail reduced",\n'),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('f18c33c63a8759dc7e053718db07ba35699c090d', '84f8e79c94ce156dd9e7172753b7657b9f664b85', (
+        (847, 848, b'{ "Last NR path: Sade, ghost trail reduced", "Son NR i\xc5\x9fleminde Sade hayalet izini azaltt\xc4\xb1." },\n'),
+    )),
+    'OptiScaler/menu/i18n/tr_runtime.inl': ('b5d445ec78b54ae264f5e52a48ad140182f3de3d', '3621f9ecf115499b1a7503e7703a7da1df3942ab', (
+        (110, 111, b'{ "Sade: where a character has just moved away, the model no longer gets its old picture as history.\\nFine texture and tone can differ a little where the background has just come into view.\\nFor games with an upscaler. Without one Sade stays as it is.", "Sade: karakterin az \xc3\xb6nce \xc3\xa7ekildi\xc4\x9fi yerde model art\xc4\xb1k onun eski g\xc3\xb6r\xc3\xbcnt\xc3\xbcs\xc3\xbcn\xc3\xbc ge\xc3\xa7mi\xc5\x9f olarak almaz.\\nYeni a\xc3\xa7\xc4\xb1lan yerde ince doku ve ton biraz farkl\xc4\xb1 olabilir.\\nY\xc3\xbckselticisi olan oyunlar i\xc3\xa7indir. Y\xc3\xbckseltici yoksa Sade oldu\xc4\x9fu gibi kal\xc4\xb1r." },\n'),
+    )),
+}
+for file, (before, after, edits) in REVIEW_219_EVEN.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of a reviewed change " + file)
+    REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_219_ONR, REVIEW_219_GHOST, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_219_EVEN, REVIEW_219_ONR, REVIEW_219_GHOST, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

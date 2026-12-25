@@ -429,7 +429,7 @@ static void PassStatus217(Config* config)
         ImGui::TextDisabled("Last NR path: Sade");
         break;
     case 8:
-        ImGui::TextDisabled("Last NR path: Sade, ghost trail reduced");
+        ImGui::TextDisabled("Last NR path: Sade, ghost trail option on");
         break;
     default:
         ImGui::TextDisabled("Waiting for NR pass data.");

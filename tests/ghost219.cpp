@@ -3,6 +3,7 @@
 // on the wall it has just left, the two pictures must be one. fast217.cpp's fixture, its main renamed by ghost219.sh.
 //   ghost219 net.spv shaders OUT check        no ghost; the scenes without a figure into OUT, and those with a pattern on it
 //   ghost219 net.spv shaders OUT expect-red   Sade as it was: the figure's shape must be seen
+//   ghost219 net.spv shaders - mosaic         a wall whose patches the network edits each in its own way: the option leaves it alone
 //   ghost219 A B compare                      two of those files: the same picture where nothing is uncovered, and on the figure
 #include "fast217_fixture.inc"
 #include <cmath>
@@ -19,6 +20,7 @@ struct Scene
     bool depth;      // (whether the game's depth reaches the stage: the rule asks for none, and must do as well without)
     bool pattern;    // (three pixels wide, moved by parts of a pixel: no colour test knows it again, and it is not uncovered)
     float gain = 0.f;   // (pixels a frame by which the camera's speed grows)
+    bool mosaic = false;   // (patches of many colours, and what the network does to each: what lies around says nothing of a place)
 };
 constexpr Scene Scenes[] = { { "still camera, 2.00", 0.f, 16.f, 2.f, true, false },
                              { "still camera, 3.00", 0.f, 16.f, 3.f, true, false },
@@ -29,6 +31,8 @@ constexpr Scene Scenes[] = { { "still camera, 2.00", 0.f, 16.f, 2.f, true, false
                              { "patterned figure, 3.00", 2.f, 7.4f, 3.f, true, true },
                              { "patterned figure without depth, 3.00", 2.5f, 7.4f, 3.f, false, true },
                              { "camera gathers speed, no depth, 3.00", 1.f, 9.f, 3.f, false, false, 1.2f } };
+constexpr Scene Mosaics[] = { { "mosaic, still camera, 3.00", 0.f, 16.f, 3.f, true, false, 0.f, true },
+                              { "mosaic, camera turns, 2.00", 7.f, 4.f, 2.f, false, false, 0.f, true } };
 float place(const Scene& s, int t) { return float(W) / 4 + s.figure * float(t <= Frames / 2 ? t : Frames - t); }
 bool covers(const Scene& s, int x, int y, int t, float more = 0.f)
 {
@@ -42,6 +46,12 @@ float luma(const uint8_t* p) { return .2126f * p[0] + .7152f * p[1] + .0722f * p
 std::array<uint8_t, 3> wall(const Scene& s, int x, int y, int t)
 {
     const float u = float(x) + gone(s, t), v = float(y);   // (the camera turns right: the wall goes left)
+    if (s.mosaic)
+    {
+        constexpr std::array<uint8_t, 3> Patch[] = { { 206, 188, 150 }, { 96, 34, 28 }, { 60, 92, 138 }, { 150, 150, 154 }, { 222, 214, 204 }, { 118, 138, 66 }, { 176, 104, 52 } };
+        const int a = int(std::floor(u / 22.f)) + 64, b = int(std::floor(v / 18.f));
+        return Patch[size_t((a * 5 + b * 3 + a * b) % 7)];
+    }
     const float tone = 146.f + 9.f * std::sin(u / 23.f) + 6.f * std::sin(v / 17.f + u / 61.f);
     return { uint8_t(std::lround(tone * 1.04f)), uint8_t(std::lround(tone)), uint8_t(std::lround(tone * .9f)) };
 }
@@ -151,7 +161,7 @@ struct Network
     }
 };
 unsigned version = 0;   // (Sade's, as the engine says it: 3, or 4 with the option)
-std::vector<Image> play(Gpu& gpu, Network& net, const char* shaders, const Scene& s, bool figure)
+std::vector<Image> play(Gpu& gpu, Network& net, const char* shaders, const Scene& s, bool figure, unsigned sade = 4)
 {
     StageConfig cfg {};
     cfg.shaders = shaders;
@@ -168,7 +178,7 @@ std::vector<Image> play(Gpu& gpu, Network& net, const char* shaders, const Scene
     cfg.settings.passes_mode = 1;
     cfg.settings.fast_method = 0;
     cfg.settings.fast_interleaved_passes = cfg.settings.fast_interleaved_preset = 2;
-    cfg.settings.fast_sade = 4u;   // (2.1.18's engine knows one Sade, and takes this for it)
+    cfg.settings.fast_sade = sade;   // (4: 2.1.18's engine knows one Sade, and takes this for it)
     cfg.settings.fast_strength = s.strength;
     Stage stage(gpu, cfg);
     std::vector<Image> shown;
@@ -302,6 +312,39 @@ void look(const Scene& s, const std::vector<Image>& with, const std::vector<Imag
     else
         require(worst <= 2 && away <= 1.5, "the figure's shape stays on the wall");
 }
+// NR does something else to every patch of the wall, so a guess from around would put a wrong edit on the ground just uncovered,
+// and leave more of a shape there than the history it replaces. With the option on the picture is the one without it.
+void alone(Gpu& gpu, Network& net, const char* shaders)
+{
+    double worst = 0;
+    for (const Scene& s : Mosaics)
+    {
+        const auto on = play(gpu, net, shaders, s, true, 4);
+        require(version == 4u, "the option's own program did not run");
+        const auto off = play(gpu, net, shaders, s, true, 3);
+        require(version == 3u, "another version of Sade ran");
+        int most = 0;
+        size_t two = 0, asked = 0;
+        for (int t = 0; t < Frames; ++t)
+            for (int y = 0; y < int(H); ++y)
+                for (int x = 16; x < int(W) - 16; ++x)
+                {
+                    asked += t && uncovered(s, x, y, t) == 1;
+                    for (size_t k = 0; k < 3; ++k)
+                    {
+                        const size_t at = (size_t(y) * W + size_t(x)) * 3 + k;
+                        const int d = std::abs(int(on[size_t(t)][at]) - int(off[size_t(t)][at]));
+                        most = std::max(most, d);
+                        two += d > 1;
+                    }
+                }
+        std::printf("%s: %zu pixels uncovered, %zu values differ from Sade without the option by more than a code, by %d at most\n", s.name, asked, two, most);
+        require(asked > 5000, "nothing was uncovered");
+        worst = std::max(worst, double(most));
+    }
+    require(worst <= 1, "the option changes a wall it can say nothing about");
+    std::puts("PASS a wall NR does not edit evenly stays as it is without the option");
+}
 int compare(const char* a, const char* b)
 {
     std::ifstream f(a, std::ios::binary), g(b, std::ios::binary);
@@ -365,7 +408,7 @@ try
 {
     if (argc == 4 && std::string(argv[3]) == "compare")
         return compare(argv[1], argv[2]);
-    require(argc == 5, "net.spv shaders OUT check|expect-red");
+    require(argc == 5, "net.spv shaders OUT check|expect-red|mosaic");
     const bool red = std::string(argv[4]) == "expect-red";
     option("NR_RENODX_ROBUST", "1");
     option("NR_RDX_CD", "0");
@@ -373,6 +416,11 @@ try
     Gpu gpu;
     gpu.open(false);
     Network net(gpu, argv[1]);
+    if (std::string(argv[4]) == "mosaic")
+    {
+        alone(gpu, net, argv[2]);
+        return 0;
+    }
     std::ofstream stream(argv[3], std::ios::binary);
     std::vector<Image> figures;
     for (const Scene& s : Scenes)

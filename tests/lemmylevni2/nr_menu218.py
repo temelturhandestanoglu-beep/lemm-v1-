@@ -198,7 +198,7 @@ int run()
     }
     Config ui;
     const char* paths[] = {"Waiting", "real passes", "with motion", "current frame only", "Frame Reuse",
-                           "Sade", "Sade", "Sade", "Sade, ghost trail reduced", "Waiting"};
+                           "Sade", "Sade", "Sade", "Sade, ghost trail option on", "Waiting"};
     for (unsigned code=0; code<10; ++code) {
         live={sizeof(live),0,0,code};
         PassStatus217(&ui);
