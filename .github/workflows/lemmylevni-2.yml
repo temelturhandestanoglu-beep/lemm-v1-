@@ -88,11 +88,6 @@ jobs:
           set -euo pipefail
           source tests/ci_vulkan218.sh
           bash tests/dark219.sh
-      - name: 2.1.19 Sade's history - a figure leaves nothing on the wall it uncovers, red on 2.1.18
-        run: |
-          set -euo pipefail
-          source tests/ci_vulkan218.sh
-          bash tests/ghost219.sh
   testler:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

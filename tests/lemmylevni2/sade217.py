@@ -28,13 +28,13 @@ BASE = {
 SUMS = 'SHA256SUMS.txt'
 # New in 2.1.19, absent from the published ZIP. The older display modes must not come back.
 NEW = {
-    'OptiScaler.dll': (b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode(),
-                       b'MochizukiRenoFastLessGhost', b'Reduce ghost trail (test)', 'Hayalet izini azalt (test)'.encode()),
-    'MochizukiNrRuntime.dll': (b'legacy_dark_decode', b'legacy_dark_reduce', b'il_sade_ghost_ga'),
+    'OptiScaler.dll': (b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode()),
+    'MochizukiNrRuntime.dll': (b'legacy_dark_decode', b'legacy_dark_reduce'),
 }
 GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.', b'MochizukiRenoFastSade',
         b'Shared Fast 2 Pass', b'Plain V1', b'Plain V2', b'Plain V3', b'Sade V1', b'Sade V2', b'Sade V3',
-        b'il_sade1', b'il_sade2')
+        b'il_sade1', b'il_sade2',
+        b'MochizukiRenoFastLessGhost', b'il_sade_ghost')   # tried for 2.1.19, failed its exam: arastirma/2.1.19/hayalet
 KEPT = {
     'OptiScaler.dll': (b'MochizukiRenoFastUseExtrapolation', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin',
                        b'MochizukiNrCanKeep', b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue',

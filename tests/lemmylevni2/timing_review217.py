@@ -534,53 +534,8 @@ for file, (before, after, edits) in REVIEW_219.items():
         raise ValueError("Unexpected 2.1.19 parent " + file)
     REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
 
-# 2.1.19: one option of Sade's, off: the history it hands the model holds nothing of a figure on the ground it has just left
-# (ghost219.sh, sade217.cpp part 1b, nr_menu218.py, fast_controls217.py); and one sentence of the tip of the old games' late start.
-REVIEW_219_GHOST = {
-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('69a4fb6323d443a5544a57ccb45b9c226422f970', '2e87222ef413f528dc039b8f0605e66240a32ccf', (
-        (430, 433, b''),
-        (509, 513, b''),
-        (520, 524, b'                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;\n'),
-        (893, 894, b''),
-        (895, 898, b''),
-    )),
-    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('c341277934dd5cf12d658267174ff7d2e1ceca8e', '1f60a1b1dde0b4911e257b103ccc8613bf3de36c', (
-        (3, 4, b''),
-        (163, 165, b'        c.reno_fast_sade = 3u; // Fixed ABI code of the tested Sade renderer, including profiles without a Sade key.\n'),
-        (194, 206, b''),
-        (296, 297, b'    MochizukiNrControls requested = api->controlDefaults;\n    FillMochizukiControls(*Config::Instance(), requested);\n'),
-        (314, 315, b'    MochizukiNrControls c = api->controlDefaults;\n    FillMochizukiControls(*Config::Instance(), c);\n'),
-        (343, 348, b'                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);\n'),
-    )),
-    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('f265976a61d0a6f2d2d1a522aa829c2526dcf23f', '8b91f81cc1f285f52fa48979732fe627809671f7', (
-        (171, 176, b''),
-    )),
-    'OptiScaler/menu/i18n/keys.inl': ('74020e4ea128a37424911d77fb1c9f34dfda76b9', 'a52b5040a2c4340af79ef1bd1cfeadab35ace649', (
-        (849, 850, b''),
-        (1465, 1466, b'"The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.",\n'),
-    )),
-    'OptiScaler/menu/i18n/tr.inl': ('1bda48d35fa9a2a4b265548d9031280d62e0a0da', 'f18c33c63a8759dc7e053718db07ba35699c090d', (
-        (847, 848, b''),
-        (1463, 1464, b'{ "The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.", "Oyun her kareye, zaten NR\'yi bekleyerek ge\xc3\xa7irece\xc4\x9fi s\xc3\xbcre kadar ge\xc3\xa7 ba\xc5\x9flar.\\nFare ve tu\xc5\x9flar\xc4\xb1 o kadar ge\xc3\xa7 okur. FPS ayn\xc4\xb1 kal\xc4\xb1r.\\nBu s\xc3\xbcreyi kendisi \xc3\xb6l\xc3\xa7er, bo\xc5\x9f s\xc3\xbcresi olmayan oyunda hi\xc3\xa7bir \xc5\x9fey yapmaz." },\n'),
-    )),
-    'OptiScaler/menu/i18n/tr_runtime.inl': ('5c78eecfb6e625d80b5dea8f708e1c63544d2492', 'b5d445ec78b54ae264f5e52a48ad140182f3de3d', (
-        (104, 105, b''),
-        (110, 111, b''),
-    )),
-}
-for file, (before, after, edits) in REVIEW_219_GHOST.items():
-    if before != REVIEW[file][1]:
-        raise ValueError("Unexpected parent of 2.1.19's option " + file)
-    REVIEW[file] = (REVIEW[file][0], after, edits)
-
-
-# 2.1.19: the fixes taken from OpenNR 0.8.2 (the 32-bit bridge's window, settings and joystick; the adapter list; two Streamline files; Anti-Lag 2 beside FSR frame generation; OpenFG 0.1.4), and three lines of the NR menu
+# 2.1.19: the fixes taken from OpenNR 0.8.2 (the 32-bit bridge's window, settings and joystick; the adapter list; two Streamline files; Anti-Lag 2 beside FSR frame generation; OpenFG 0.1.4)
 REVIEW_219_ONR = {
-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('2e87222ef413f528dc039b8f0605e66240a32ccf', '67ea4c7b152b8b7cb01a5394837d5dc9ba208fab', (
-        (680, 681, b"        current = 2; // what actually runs when the chosen one can't\n"),
-        (1222, 1224, b'                PersonProtectionControls(config, UINT(std::clamp(renoPasses, 1u, 30u)));\n'),
-        (1267, 1268, b''),
-    )),
     'OptiScaler/framegen/ffx/FSRFG_Dx12.cpp': ('28a69a68ff5eceac1b34b0bfe5642523a7f83a9c', 'c834f92dad578e6db4803ebccc475c7514f80079', (
         (11, 13, b''),
         (1263, 1264, b''),
@@ -703,26 +658,30 @@ for file, (before, after, edits) in REVIEW_219_ONR.items():
     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
 
 
-# 2.1.19: the option against ghost trails does nothing where NR's change around is not even; its texts say so
-REVIEW_219_EVEN = {
-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('67ea4c7b152b8b7cb01a5394837d5dc9ba208fab', 'ed50e06a493c5d96cc5add281bb13c9d69f0604b', (
-        (431, 432, b'        ImGui::TextDisabled("Last NR path: Sade, ghost trail reduced");\n'),
-    )),
-    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('8b91f81cc1f285f52fa48979732fe627809671f7', '500af7c62492a2929de0dc2341566641bfdb3ea0', (
-        (171, 172, b'// 2.1.19, Sade alone: the history it hands the model holds nothing of a figure on the ground it has just left.\n'),
-        (173, 176, b'      "Sade: where a character has just moved away, the model no longer gets its old picture as history."\n      "\\nFine texture and tone can differ a little where the background has just come into view."\n      "\\nFor games with an upscaler. Without one Sade stays as it is.")\n'),
-    )),
-    'OptiScaler/menu/i18n/keys.inl': ('a52b5040a2c4340af79ef1bd1cfeadab35ace649', 'cf1c8c5061e41e6282dabb1c5f6dc25cb68fd288', (
-        (849, 850, b'"Last NR path: Sade, ghost trail reduced",\n'),
-    )),
-    'OptiScaler/menu/i18n/tr.inl': ('f18c33c63a8759dc7e053718db07ba35699c090d', '84f8e79c94ce156dd9e7172753b7657b9f664b85', (
-        (847, 848, b'{ "Last NR path: Sade, ghost trail reduced", "Son NR i\xc5\x9fleminde Sade hayalet izini azaltt\xc4\xb1." },\n'),
-    )),
-    'OptiScaler/menu/i18n/tr_runtime.inl': ('b5d445ec78b54ae264f5e52a48ad140182f3de3d', '3621f9ecf115499b1a7503e7703a7da1df3942ab', (
-        (110, 111, b'{ "Sade: where a character has just moved away, the model no longer gets its old picture as history.\\nFine texture and tone can differ a little where the background has just come into view.\\nFor games with an upscaler. Without one Sade stays as it is.", "Sade: karakterin az \xc3\xb6nce \xc3\xa7ekildi\xc4\x9fi yerde model art\xc4\xb1k onun eski g\xc3\xb6r\xc3\xbcnt\xc3\xbcs\xc3\xbcn\xc3\xbc ge\xc3\xa7mi\xc5\x9f olarak almaz.\\nYeni a\xc3\xa7\xc4\xb1lan yerde ince doku ve ton biraz farkl\xc4\xb1 olabilir.\\nY\xc3\xbckselticisi olan oyunlar i\xc3\xa7indir. Y\xc3\xbckseltici yoksa Sade oldu\xc4\x9fu gibi kal\xc4\xb1r." },\n'),
+# 2.1.19: three lines of the NR menu, fixes taken from OpenNR 0.8.2
+REVIEW_219_NR_MENU = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('69a4fb6323d443a5544a57ccb45b9c226422f970', 'dcc1b1db60d2f77efea824da146b4267fd43fd27', (
+        (670, 671, b"        current = 2; // what actually runs when the chosen one can't\n"),
+        (1208, 1210, b'                PersonProtectionControls(config, UINT(std::clamp(renoPasses, 1u, 30u)));\n'),
+        (1253, 1254, b''),
     )),
 }
-for file, (before, after, edits) in REVIEW_219_EVEN.items():
+for file, (before, after, edits) in REVIEW_219_NR_MENU.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of a reviewed change " + file)
+    REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
+
+
+# 2.1.19: one sentence in the tip of the old games' late start
+REVIEW_219_TIP = {
+    'OptiScaler/menu/i18n/keys.inl': ('74020e4ea128a37424911d77fb1c9f34dfda76b9', 'ccd255cb7a2a01f8773565099ace282a4ed2b95c', (
+        (1464, 1465, b'"The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.",\n'),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('1bda48d35fa9a2a4b265548d9031280d62e0a0da', 'bd79212c55f8c732489bc091a6835387371ab7b9', (
+        (1462, 1463, b'{ "The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.", "Oyun her kareye, zaten NR\'yi bekleyerek ge\xc3\xa7irece\xc4\x9fi s\xc3\xbcre kadar ge\xc3\xa7 ba\xc5\x9flar.\\nFare ve tu\xc5\x9flar\xc4\xb1 o kadar ge\xc3\xa7 okur. FPS ayn\xc4\xb1 kal\xc4\xb1r.\\nBu s\xc3\xbcreyi kendisi \xc3\xb6l\xc3\xa7er, bo\xc5\x9f s\xc3\xbcresi olmayan oyunda hi\xc3\xa7bir \xc5\x9fey yapmaz." },\n'),
+    )),
+}
+for file, (before, after, edits) in REVIEW_219_TIP.items():
     if file in REVIEW and before != REVIEW[file][1]:
         raise ValueError("Unexpected parent of a reviewed change " + file)
     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
@@ -730,41 +689,41 @@ for file, (before, after, edits) in REVIEW_219_EVEN.items():
 
 # RDNA4 network selection and diagnostics only. Restore the exact pre-0.1.2 menu and host.
 REVIEW_219_RDNA4 = {
-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('ed50e06a493c5d96cc5add281bb13c9d69f0604b', '9dab98ebccc14c7a7c0238d209b9b3b7d0925224', (
-        (636, 637, b"// mochizuki's network, chosen the way its own NR Control does: one list of the networks by the names in NVIDIA's DLL,\n// with the optimized one's level under it. They map onto MochizukiOriginalModel, MochizukiExperimental and\n// MochizukiInt4, so older INIs keep their choice. A network this card or install can't run is greyed out with why.\n"),
-        (647, 650, b'    const bool experimentalFiles =\n        smallModel &&\n        std::filesystem::exists(data / L"aco" / L"small-optimized" / L"shaders" / L"fixed-attention.txt", ec);\n    const bool optimizedFiles = std::filesystem::exists(data / L"aco" / L"optimized" / L"dlssnr-optimized.delta", ec);\n'),
-        (667, 668, b'                                        ? "Needs dlssnr-amd\\\\aco\\\\small-optimized and the 310.9.16 model."\n'),
-        (673, 674, b'                                              ? "Needs dlssnr-amd\\\\aco\\\\optimized (update the game in the installer)."\n'),
-        (677, 678, b"        current = smallModel && !original && !(int4 && aco) ? 0 : 2; // what runs when the chosen one can't\n"),
-        (694, 696, b'    HelpMarker("The network NR runs, by its name in NVIDIA\'s DLL, as mochizuki\'s NR Control lists them."\n               "\\nCC_SMALL_FP8: the model of 310.9.16, the default and fastest."\n               "\\nCC_SMALL_FP8_OPTIMIZED: that model made faster by mochizuki; its picture differs somewhat."\n               "\\nCC_SILVER_AARDWOLD: the model of 310.8."\n               "\\nCC_SILVER_AARDWOLD_OPTIMIZED: the 310.8 model made faster by mochizuki, its picture very close."\n               "\\nThe two faster ones need ACO on an RX 9000; their weights are made from the installed model the"\n               "\\nfirst time. Switching builds the other network in a few seconds while the current one keeps"\n               "\\nrunning; no restart.");\n    if (current == 1)\n    {\n        // Quality, Performance, Ultra Performance: MochizukiSmallOptimizedLayers 0, 2, 3 (1, Balanced, runs Quality)\n        const uint32_t v = config->MochizukiSmallOptimizedLayers.value_or_default();\n        int layers = v >= 3 ? 2 : v == 2 ? 1 : 0;\n        if (ImGui::Combo("Optimized layers##small", &layers, "Quality\\0Performance\\0Ultra Performance\\0"))\n            config->MochizukiSmallOptimizedLayers = layers == 2 ? 3u : layers == 1 ? 2u : 0u;\n        HelpMarker("How far CC_SMALL_FP8_OPTIMIZED goes. Quality (default): as before. Performance: fixed"\n                   "\\nattention on the first block and, at 4K-class frames, fewer keys in some attention heads."\n                   "\\nUltra Performance (the fastest): also int4 layers in the middle of the network. The picture"\n                   "\\nmoves a little further from CC_SMALL_FP8\'s at each level. A change rebuilds the network.");\n    }\n    if (current == 3)\n    {\n        int layers = int(std::min(config->MochizukiOptimizedLayers.value_or_default(), 3u));\n        if (ImGui::Combo("Optimized layers", &layers, "Quality\\0Balanced\\0Performance\\0Ultra Performance\\0"))\n            config->MochizukiOptimizedLayers = uint32_t(layers);\n        HelpMarker("How far CC_SILVER_AARDWOLD_OPTIMIZED goes; every level stays close to CC_SILVER_AARDWOLD\'s"\n                   "\\npicture. Quality: no int4 layers. Balanced: int4 on some encoder, attention and feed-forward"\n                   "\\nlayers. Performance: also fixed attention on the first full-resolution layers. Ultra"\n                   "\\nPerformance (default, the fastest): also more int4 layers. A change rebuilds the network.");\n    }\n'),
-        (1385, 1386, b'                        ImGui::Text("Running CC_SMALL_FP8_OPTIMIZED, Optimized layers: %s",\n                                    MenuLocale::Text(info.experimental >= 4   ? "Ultra Performance"\n                                                     : info.experimental == 3 ? "Performance"\n                                                                              : "Quality"));\n'),
-        (1388, 1389, b'                        ImGui::Text("Running the optimized network, Optimized layers: %s",\n                                    MenuLocale::Text(info.optimized == 1   ? "Quality"\n                                                     : info.optimized == 2 ? "Balanced"\n                                                     : info.optimized == 3 ? "Performance"\n                                                                           : "Ultra Performance"));\n'),
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('dcc1b1db60d2f77efea824da146b4267fd43fd27', '49ca824feb76a614112528cb388ddbb76d5c4859', (
+        (626, 627, b"// mochizuki's network, chosen the way its own NR Control does: one list of the networks by the names in NVIDIA's DLL,\n// with the optimized one's level under it. They map onto MochizukiOriginalModel, MochizukiExperimental and\n// MochizukiInt4, so older INIs keep their choice. A network this card or install can't run is greyed out with why.\n"),
+        (637, 640, b'    const bool experimentalFiles =\n        smallModel &&\n        std::filesystem::exists(data / L"aco" / L"small-optimized" / L"shaders" / L"fixed-attention.txt", ec);\n    const bool optimizedFiles = std::filesystem::exists(data / L"aco" / L"optimized" / L"dlssnr-optimized.delta", ec);\n'),
+        (657, 658, b'                                        ? "Needs dlssnr-amd\\\\aco\\\\small-optimized and the 310.9.16 model."\n'),
+        (663, 664, b'                                              ? "Needs dlssnr-amd\\\\aco\\\\optimized (update the game in the installer)."\n'),
+        (667, 668, b"        current = smallModel && !original && !(int4 && aco) ? 0 : 2; // what runs when the chosen one can't\n"),
+        (684, 686, b'    HelpMarker("The network NR runs, by its name in NVIDIA\'s DLL, as mochizuki\'s NR Control lists them."\n               "\\nCC_SMALL_FP8: the model of 310.9.16, the default and fastest."\n               "\\nCC_SMALL_FP8_OPTIMIZED: that model made faster by mochizuki; its picture differs somewhat."\n               "\\nCC_SILVER_AARDWOLD: the model of 310.8."\n               "\\nCC_SILVER_AARDWOLD_OPTIMIZED: the 310.8 model made faster by mochizuki, its picture very close."\n               "\\nThe two faster ones need ACO on an RX 9000; their weights are made from the installed model the"\n               "\\nfirst time. Switching builds the other network in a few seconds while the current one keeps"\n               "\\nrunning; no restart.");\n    if (current == 1)\n    {\n        // Quality, Performance, Ultra Performance: MochizukiSmallOptimizedLayers 0, 2, 3 (1, Balanced, runs Quality)\n        const uint32_t v = config->MochizukiSmallOptimizedLayers.value_or_default();\n        int layers = v >= 3 ? 2 : v == 2 ? 1 : 0;\n        if (ImGui::Combo("Optimized layers##small", &layers, "Quality\\0Performance\\0Ultra Performance\\0"))\n            config->MochizukiSmallOptimizedLayers = layers == 2 ? 3u : layers == 1 ? 2u : 0u;\n        HelpMarker("How far CC_SMALL_FP8_OPTIMIZED goes. Quality (default): as before. Performance: fixed"\n                   "\\nattention on the first block and, at 4K-class frames, fewer keys in some attention heads."\n                   "\\nUltra Performance (the fastest): also int4 layers in the middle of the network. The picture"\n                   "\\nmoves a little further from CC_SMALL_FP8\'s at each level. A change rebuilds the network.");\n    }\n    if (current == 3)\n    {\n        int layers = int(std::min(config->MochizukiOptimizedLayers.value_or_default(), 3u));\n        if (ImGui::Combo("Optimized layers", &layers, "Quality\\0Balanced\\0Performance\\0Ultra Performance\\0"))\n            config->MochizukiOptimizedLayers = uint32_t(layers);\n        HelpMarker("How far CC_SILVER_AARDWOLD_OPTIMIZED goes; every level stays close to CC_SILVER_AARDWOLD\'s"\n                   "\\npicture. Quality: no int4 layers. Balanced: int4 on some encoder, attention and feed-forward"\n                   "\\nlayers. Performance: also fixed attention on the first full-resolution layers. Ultra"\n                   "\\nPerformance (default, the fastest): also more int4 layers. A change rebuilds the network.");\n    }\n'),
+        (1371, 1372, b'                        ImGui::Text("Running CC_SMALL_FP8_OPTIMIZED, Optimized layers: %s",\n                                    MenuLocale::Text(info.experimental >= 4   ? "Ultra Performance"\n                                                     : info.experimental == 3 ? "Performance"\n                                                                              : "Quality"));\n'),
+        (1374, 1375, b'                        ImGui::Text("Running the optimized network, Optimized layers: %s",\n                                    MenuLocale::Text(info.optimized == 1   ? "Quality"\n                                                     : info.optimized == 2 ? "Balanced"\n                                                     : info.optimized == 3 ? "Performance"\n                                                                           : "Ultra Performance"));\n'),
     )),
-    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('1f60a1b1dde0b4911e257b103ccc8613bf3de36c', '7f73962545979b37fead2cbd32f77a5c19e09550', (
-        (97, 99, b"    // MochizukiInt4: int4 mixed then, CC_SILVER_AARDWOLD_OPTIMIZED since upstream 0.0.8.3 (at\n    // MochizukiOptimizedLayers), as ACO's machine code only: without ACO the runtime would build the default network\n    // anyway.\n    const bool int4 = cfg.MochizukiInt4.value_or_default() && cfg.MochizukiAco.value_or_default();\n    // It is made from the 310.8 model only.\n"),
-        (100, 101, b"    // The new model's faster variant, likewise ACO only; the runtime checks the card and the files.\n    const bool experimental =\n        !original && cfg.MochizukiExperimental.value_or_default() && cfg.MochizukiAco.value_or_default();\n"),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('c341277934dd5cf12d658267174ff7d2e1ceca8e', 'a1b2c4221222705f337785e8794b077bd2e8b129', (
+        (96, 98, b"    // MochizukiInt4: int4 mixed then, CC_SILVER_AARDWOLD_OPTIMIZED since upstream 0.0.8.3 (at\n    // MochizukiOptimizedLayers), as ACO's machine code only: without ACO the runtime would build the default network\n    // anyway.\n    const bool int4 = cfg.MochizukiInt4.value_or_default() && cfg.MochizukiAco.value_or_default();\n    // It is made from the 310.8 model only.\n"),
+        (99, 100, b"    // The new model's faster variant, likewise ACO only; the runtime checks the card and the files.\n    const bool experimental =\n        !original && cfg.MochizukiExperimental.value_or_default() && cfg.MochizukiAco.value_or_default();\n"),
     )),
-    'OptiScaler/menu/i18n/keys.inl': ('cf1c8c5061e41e6282dabb1c5f6dc25cb68fd288', '2f5a4772f7c6da8d18f6fab5383ffeb6e35797c7', (
+    'OptiScaler/menu/i18n/keys.inl': ('ccd255cb7a2a01f8773565099ace282a4ed2b95c', '54f91026c6c50ccbc0deed2220740a462d47853f', (
         (219, 220, b''),
         (762, 762, b'"How far CC_SILVER_AARDWOLD_OPTIMIZED goes; every level stays close to CC_SILVER_AARDWOLD\'s\\npicture. Quality: no int4 layers. Balanced: int4 on some encoder, attention and feed-forward\\nlayers. Performance: also fixed attention on the first full-resolution layers. Ultra\\nPerformance (default, the fastest): also more int4 layers. A change rebuilds the network.",\n"How far CC_SMALL_FP8_OPTIMIZED goes. Quality (default): as before. Performance: fixed\\nattention on the first block and, at 4K-class frames, fewer keys in some attention heads.\\nUltra Performance (the fastest): also int4 layers in the middle of the network. The picture\\nmoves a little further from CC_SMALL_FP8\'s at each level. A change rebuilds the network.",\n'),
-        (936, 938, b''),
-        (978, 978, b'"Needs dlssnr-amd\\\\aco\\\\optimized (update the game in the installer).",\n"Needs dlssnr-amd\\\\aco\\\\small-optimized and the 310.9.16 model.",\n'),
-        (1075, 1075, b'"Optimized layers",\n'),
-        (1305, 1307, b'"Running CC_SMALL_FP8_OPTIMIZED, Optimized layers: %s",\n'),
-        (1309, 1309, b'"Running the optimized network, Optimized layers: %s",\n'),
-        (1473, 1473, b'"The network NR runs, by its name in NVIDIA\'s DLL, as mochizuki\'s NR Control lists them.\\nCC_SMALL_FP8: the model of 310.9.16, the default and fastest.\\nCC_SMALL_FP8_OPTIMIZED: that model made faster by mochizuki; its picture differs somewhat.\\nCC_SILVER_AARDWOLD: the model of 310.8.\\nCC_SILVER_AARDWOLD_OPTIMIZED: the 310.8 model made faster by mochizuki, its picture very close.\\nThe two faster ones need ACO on an RX 9000; their weights are made from the installed model the\\nfirst time. Switching builds the other network in a few seconds while the current one keeps\\nrunning; no restart.",\n'),
-        (1737, 1737, b'"small-optimized",\n'),
+        (935, 937, b''),
+        (977, 977, b'"Needs dlssnr-amd\\\\aco\\\\optimized (update the game in the installer).",\n"Needs dlssnr-amd\\\\aco\\\\small-optimized and the 310.9.16 model.",\n'),
+        (1074, 1074, b'"Optimized layers",\n'),
+        (1304, 1306, b'"Running CC_SMALL_FP8_OPTIMIZED, Optimized layers: %s",\n'),
+        (1308, 1308, b'"Running the optimized network, Optimized layers: %s",\n'),
+        (1472, 1472, b'"The network NR runs, by its name in NVIDIA\'s DLL, as mochizuki\'s NR Control lists them.\\nCC_SMALL_FP8: the model of 310.9.16, the default and fastest.\\nCC_SMALL_FP8_OPTIMIZED: that model made faster by mochizuki; its picture differs somewhat.\\nCC_SILVER_AARDWOLD: the model of 310.8.\\nCC_SILVER_AARDWOLD_OPTIMIZED: the 310.8 model made faster by mochizuki, its picture very close.\\nThe two faster ones need ACO on an RX 9000; their weights are made from the installed model the\\nfirst time. Switching builds the other network in a few seconds while the current one keeps\\nrunning; no restart.",\n'),
+        (1736, 1736, b'"small-optimized",\n'),
     )),
-    'OptiScaler/menu/i18n/tr.inl': ('84f8e79c94ce156dd9e7172753b7657b9f664b85', 'b2bf77f502964adc4873c9fb7fe21cd012134909', (
+    'OptiScaler/menu/i18n/tr.inl': ('bd79212c55f8c732489bc091a6835387371ab7b9', 'cfdbfc02104ab7ca121b9ce148681077172e96b6', (
         (218, 219, b''),
         (760, 760, b'{ "How far CC_SILVER_AARDWOLD_OPTIMIZED goes; every level stays close to CC_SILVER_AARDWOLD\'s\\npicture. Quality: no int4 layers. Balanced: int4 on some encoder, attention and feed-forward\\nlayers. Performance: also fixed attention on the first full-resolution layers. Ultra\\nPerformance (default, the fastest): also more int4 layers. A change rebuilds the network.", "CC_SILVER_AARDWOLD_OPTIMIZED modelinin i\xc5\x9flem d\xc3\xbczeyini se\xc3\xa7er. Her d\xc3\xbczeyde g\xc3\xb6r\xc3\xbcnt\xc3\xbc\\nCC_SILVER_AARDWOLD modeline yak\xc4\xb1n kal\xc4\xb1r. Kalite ayar\xc4\xb1nda INT4 katman\xc4\xb1 yoktur.\\nDengeli ayar\xc4\xb1nda baz\xc4\xb1 kodlay\xc4\xb1c\xc4\xb1, dikkat ve ileri besleme katmanlar\xc4\xb1 INT4 kullan\xc4\xb1r.\\nPerformans ayar\xc4\xb1 ilk tam \xc3\xa7\xc3\xb6z\xc3\xbcn\xc3\xbcrl\xc3\xbckl\xc3\xbc katmanlarda sabit dikkat kullan\xc4\xb1r.\\nVarsay\xc4\xb1lan Ultra performans daha fazla INT4 katman\xc4\xb1yla \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1r. Se\xc3\xa7imi de\xc4\x9fi\xc5\x9ftirmek a\xc4\x9f\xc4\xb1 yeniden derler." },\n{ "How far CC_SMALL_FP8_OPTIMIZED goes. Quality (default): as before. Performance: fixed\\nattention on the first block and, at 4K-class frames, fewer keys in some attention heads.\\nUltra Performance (the fastest): also int4 layers in the middle of the network. The picture\\nmoves a little further from CC_SMALL_FP8\'s at each level. A change rebuilds the network.", "CC_SMALL_FP8_OPTIMIZED\'in ne kadar ileri gidece\xc4\x9fi. Kalite (varsay\xc4\xb1lan): eskisi gibi. Performans: ilk blokta\\nsabit dikkat ve 4K s\xc4\xb1n\xc4\xb1f\xc4\xb1 karelerde baz\xc4\xb1 dikkat ba\xc5\x9fl\xc4\xb1klar\xc4\xb1nda daha az anahtar.\\nUltra Performans (en h\xc4\xb1zl\xc4\xb1s\xc4\xb1): a\xc4\x9f\xc4\xb1n ortas\xc4\xb1nda int4 katmanlar da. Her seviyede g\xc3\xb6r\xc3\xbcnt\xc3\xbc\\nCC_SMALL_FP8\'inkinden biraz daha uzakla\xc5\x9f\xc4\xb1r. De\xc4\x9fi\xc5\x9fiklik a\xc4\x9f\xc4\xb1 yeniden olu\xc5\x9fturur." },\n'),
-        (934, 936, b''),
-        (976, 976, b'{ "Needs dlssnr-amd\\\\aco\\\\optimized (update the game in the installer).", "dlssnr-amd\\\\aco\\\\optimized gerekir (oyunu y\xc3\xbckleyicide g\xc3\xbcncelleyin)." },\n{ "Needs dlssnr-amd\\\\aco\\\\small-optimized and the 310.9.16 model.", "dlssnr-amd\\\\aco\\\\small-optimized ve 310.9.16 modeli gerekir." },\n'),
-        (1073, 1073, b'{ "Optimized layers", "Optimize katmanlar" },\n'),
-        (1303, 1305, b'{ "Running CC_SMALL_FP8_OPTIMIZED, Optimized layers: %s", "CC_SMALL_FP8_OPTIMIZED \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1yor, optimize katmanlar: %s" },\n'),
-        (1307, 1307, b'{ "Running the optimized network, Optimized layers: %s", "Optimize a\xc4\x9f \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1yor, Optimize katmanlar: %s" },\n'),
-        (1471, 1471, b'{ "The network NR runs, by its name in NVIDIA\'s DLL, as mochizuki\'s NR Control lists them.\\nCC_SMALL_FP8: the model of 310.9.16, the default and fastest.\\nCC_SMALL_FP8_OPTIMIZED: that model made faster by mochizuki; its picture differs somewhat.\\nCC_SILVER_AARDWOLD: the model of 310.8.\\nCC_SILVER_AARDWOLD_OPTIMIZED: the 310.8 model made faster by mochizuki, its picture very close.\\nThe two faster ones need ACO on an RX 9000; their weights are made from the installed model the\\nfirst time. Switching builds the other network in a few seconds while the current one keeps\\nrunning; no restart.", "NR\'nin \xc3\xa7al\xc4\xb1\xc5\x9ft\xc4\xb1rd\xc4\xb1\xc4\x9f\xc4\xb1 a\xc4\x9f; NVIDIA\'n\xc4\xb1n DLL\'indeki ad\xc4\xb1yla, mochizuki\'nin NR Control\'\xc3\xbcn\xc3\xbcn listeledi\xc4\x9fi gibi.\\nCC_SMALL_FP8: 310.9.16\'n\xc4\xb1n modeli, varsay\xc4\xb1lan ve en h\xc4\xb1zl\xc4\xb1s\xc4\xb1.\\nCC_SMALL_FP8_OPTIMIZED: o modelin mochizuki taraf\xc4\xb1ndan h\xc4\xb1zland\xc4\xb1r\xc4\xb1lm\xc4\xb1\xc5\x9f\xc4\xb1; g\xc3\xb6r\xc3\xbcnt\xc3\xbcs\xc3\xbc biraz farkl\xc4\xb1d\xc4\xb1r.\\nCC_SILVER_AARDWOLD: 310.8\'in modeli.\\nCC_SILVER_AARDWOLD_OPTIMIZED: 310.8 modelinin mochizuki taraf\xc4\xb1ndan h\xc4\xb1zland\xc4\xb1r\xc4\xb1lm\xc4\xb1\xc5\x9f\xc4\xb1; g\xc3\xb6r\xc3\xbcnt\xc3\xbcs\xc3\xbc \xc3\xa7ok yak\xc4\xb1nd\xc4\xb1r.\\n\xc4\xb0ki h\xc4\xb1zl\xc4\xb1 olan RX 9000\'de ACO gerektirir; a\xc4\x9f\xc4\xb1rl\xc4\xb1klar\xc4\xb1 ilk seferde kurulu modelden\\n\xc3\xbcretilir. Ge\xc3\xa7i\xc5\x9f yap\xc4\xb1ld\xc4\xb1\xc4\x9f\xc4\xb1nda di\xc4\x9fer a\xc4\x9f birka\xc3\xa7 saniyede derlenir, bu s\xc4\xb1rada mevcut olan\\n\xc3\xa7al\xc4\xb1\xc5\x9fmaya devam eder; yeniden ba\xc5\x9flatma yok." },\n'),
-        (1735, 1735, b'{ "small-optimized", "small-optimized" },\n'),
+        (933, 935, b''),
+        (975, 975, b'{ "Needs dlssnr-amd\\\\aco\\\\optimized (update the game in the installer).", "dlssnr-amd\\\\aco\\\\optimized gerekir (oyunu y\xc3\xbckleyicide g\xc3\xbcncelleyin)." },\n{ "Needs dlssnr-amd\\\\aco\\\\small-optimized and the 310.9.16 model.", "dlssnr-amd\\\\aco\\\\small-optimized ve 310.9.16 modeli gerekir." },\n'),
+        (1072, 1072, b'{ "Optimized layers", "Optimize katmanlar" },\n'),
+        (1302, 1304, b'{ "Running CC_SMALL_FP8_OPTIMIZED, Optimized layers: %s", "CC_SMALL_FP8_OPTIMIZED \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1yor, optimize katmanlar: %s" },\n'),
+        (1306, 1306, b'{ "Running the optimized network, Optimized layers: %s", "Optimize a\xc4\x9f \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1yor, Optimize katmanlar: %s" },\n'),
+        (1470, 1470, b'{ "The network NR runs, by its name in NVIDIA\'s DLL, as mochizuki\'s NR Control lists them.\\nCC_SMALL_FP8: the model of 310.9.16, the default and fastest.\\nCC_SMALL_FP8_OPTIMIZED: that model made faster by mochizuki; its picture differs somewhat.\\nCC_SILVER_AARDWOLD: the model of 310.8.\\nCC_SILVER_AARDWOLD_OPTIMIZED: the 310.8 model made faster by mochizuki, its picture very close.\\nThe two faster ones need ACO on an RX 9000; their weights are made from the installed model the\\nfirst time. Switching builds the other network in a few seconds while the current one keeps\\nrunning; no restart.", "NR\'nin \xc3\xa7al\xc4\xb1\xc5\x9ft\xc4\xb1rd\xc4\xb1\xc4\x9f\xc4\xb1 a\xc4\x9f; NVIDIA\'n\xc4\xb1n DLL\'indeki ad\xc4\xb1yla, mochizuki\'nin NR Control\'\xc3\xbcn\xc3\xbcn listeledi\xc4\x9fi gibi.\\nCC_SMALL_FP8: 310.9.16\'n\xc4\xb1n modeli, varsay\xc4\xb1lan ve en h\xc4\xb1zl\xc4\xb1s\xc4\xb1.\\nCC_SMALL_FP8_OPTIMIZED: o modelin mochizuki taraf\xc4\xb1ndan h\xc4\xb1zland\xc4\xb1r\xc4\xb1lm\xc4\xb1\xc5\x9f\xc4\xb1; g\xc3\xb6r\xc3\xbcnt\xc3\xbcs\xc3\xbc biraz farkl\xc4\xb1d\xc4\xb1r.\\nCC_SILVER_AARDWOLD: 310.8\'in modeli.\\nCC_SILVER_AARDWOLD_OPTIMIZED: 310.8 modelinin mochizuki taraf\xc4\xb1ndan h\xc4\xb1zland\xc4\xb1r\xc4\xb1lm\xc4\xb1\xc5\x9f\xc4\xb1; g\xc3\xb6r\xc3\xbcnt\xc3\xbcs\xc3\xbc \xc3\xa7ok yak\xc4\xb1nd\xc4\xb1r.\\n\xc4\xb0ki h\xc4\xb1zl\xc4\xb1 olan RX 9000\'de ACO gerektirir; a\xc4\x9f\xc4\xb1rl\xc4\xb1klar\xc4\xb1 ilk seferde kurulu modelden\\n\xc3\xbcretilir. Ge\xc3\xa7i\xc5\x9f yap\xc4\xb1ld\xc4\xb1\xc4\x9f\xc4\xb1nda di\xc4\x9fer a\xc4\x9f birka\xc3\xa7 saniyede derlenir, bu s\xc4\xb1rada mevcut olan\\n\xc3\xa7al\xc4\xb1\xc5\x9fmaya devam eder; yeniden ba\xc5\x9flatma yok." },\n'),
+        (1734, 1734, b'{ "small-optimized", "small-optimized" },\n'),
     )),
 }
 for file, (before, after, edits) in REVIEW_219_RDNA4.items():
@@ -774,7 +733,7 @@ for file, (before, after, edits) in REVIEW_219_RDNA4.items():
 
 
 def reverse(path, data):
-    for layer in (REVIEW_219_RDNA4, REVIEW_219_EVEN, REVIEW_219_ONR, REVIEW_219_GHOST, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

@@ -1,4 +1,4 @@
-"""Verify the RenoDX programs of 2.1.19: the four of Fast 2 and Sade are the published ones, six are this version's own.
+"""Verify the RenoDX programs of 2.1.19: the four of Fast 2 and Sade are the published ones, four are this version's own.
 
 Each must match both its reviewed SHA-256 digest and the Windows build.
 """
@@ -14,7 +14,7 @@ import zipfile
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
     # With Sade's lines. IL_217 is c12944ec, unchanged at eb486681, and is checked without them.
-    'renodx-fast/il.comp': '5619263a91b6d600dd67ec9b5a9a786033f7b6560bffabfc3ae67dca040a5ce4',
+    'renodx-fast/il.comp': '1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '91559c665eee54ea90b46063ad5bf84e7f8534c92077f50f826d2503e2a68bb0',
     'renodx-fast/st_prep.comp': '3b47498901b3658c1f42a743402acc24236d135979104e9748decb25d75dfa5f',
@@ -34,12 +34,8 @@ CHANGED = {   # replaced in 2.1.19: the black of Extrapolation (tests/dark219.sh
     'dlssnr-amd/shaders/renodx/renodx_st_apply.spv': (),
     'dlssnr-amd/shaders/renodx/renodx_st_prep.spv': (),
 }
-GHOST = {   # new in 2.1.19: Sade with its option on, which is off (tests/ghost219.sh)
-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv': ('-DLEMMY_SADE', '-DLEMMY_SADE_GHOST'),
-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv': ('-DLEMMY_SADE', '-DLEMMY_SADE_GHOST', '-DNR_STYLE_GRADE_CLOSED'),
-}
-# New in 2.1.19 as well, HLSL built by Slang (tools/build-mochizuki-renodx.py): the black of the real passes (tests/dark219.sh).
-ADDED = (*GHOST, 'dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv',
+# New in 2.1.19, HLSL built by Slang (tools/build-mochizuki-renodx.py): the black of the real passes (tests/dark219.sh).
+ADDED = ('dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv',
          'dlssnr-amd/shaders/renodx/renodx_legacy_dark_reduce.spv')
 # The bytes in the published 2.1.18 installer (Lemmylevni-2.1.18-Tam-Kurulum.zip).
 PUBLISHED = {
@@ -50,8 +46,6 @@ PUBLISHED = {
 }
 # The bytes measured for 2.1.19 (branch arastirma/claude-ogrenilmis-gecis, arastirma/2.1.19).
 GIVEN = {
-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv': '8f93494194b32ef2dd79037eb4304b168e09526b31c6bc989e81abb4f0a5b09b',
-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv': '136b14fdf440348a6aef4bf7f72ac87270d17de08d0e1a1126c446cca9d620de',
     'dlssnr-amd/shaders/renodx/renodx_st_apply.spv': 'ee9e24de74f23b9b8f41d680bba0dd7188b0d298d3b4906659c13e6940e2b301',
     'dlssnr-amd/shaders/renodx/renodx_st_prep.spv': 'a0d391c24baf5ccce4634c8132d509f448346a829239fd9d11197dc072a1f5af',
     'dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv': '69a826292b5e5018b46313fcb9007e032f390d0d979bc9cbfbf798ee00842e3d',
@@ -60,27 +54,9 @@ GIVEN = {
 
 
 def without_sade(text):
-    # What the preprocessor leaves of il.comp when neither LEMMY_SADE nor LEMMY_SADE_GHOST is defined, and the comment that goes with it.
-    out, open_ = [], []   # for each open condition: None for another's, else whether its lines are kept
-    for line in text.splitlines(True):
-        word = line.strip()
-        if word.startswith('#if'):
-            open_.append(False if word in ('#ifdef LEMMY_SADE', '#ifdef LEMMY_SADE_GHOST') else None)
-            if open_[-1] is False:
-                continue
-        elif word.startswith(('#else', '#elif', '#endif')) and open_[-1] is not None:
-            if word == '#endif':
-                open_.pop()
-            elif word in ('#else', '#elif defined(LEMMY_SADE)'):
-                open_[-1] = word == '#else'
-            else:
-                raise ValueError(f'unexpected condition in il.comp: {word}')
-            continue
-        elif word.startswith('#endif'):
-            open_.pop()
-        if False not in open_:
-            out.append(line)
-    text = re.sub(r'// LEMMY_SADE \(.*\n// the increments.*\n', '', ''.join(out))
+    # What the preprocessor leaves of il.comp when LEMMY_SADE is not defined, and the comment that goes with it.
+    text = re.sub(r'#ifdef LEMMY_SADE\n(?:(?!#(?:else|endif)).*\n)*#else\n((?:(?!#endif).*\n)*)#endif\n', r'\1', text)
+    text = re.sub(r'// LEMMY_SADE \(.*\n// the increments.*\n', '', text)
     if 'LEMMY_SADE' in text:
         raise ValueError('unexpected LEMMY_SADE line in il.comp')
     return text
@@ -105,9 +81,9 @@ def compile_fresh(compiler):
     check_sources()
     fast, out = SHADERS / 'renodx-fast', {}
     with tempfile.TemporaryDirectory() as tmp:
-        for rel, defines in {**PAIR, **CHANGED, **GHOST}.items():
+        for rel, defines in {**PAIR, **CHANGED}.items():
             dst = Path(tmp) / Path(rel).name
-            source = Path(rel).stem.removeprefix('renodx_').removesuffix('_ga').removesuffix('_ghost').removesuffix('_sade')
+            source = Path(rel).stem.removeprefix('renodx_').removesuffix('_ga').removesuffix('_sade')
             subprocess.run([compiler, '-V', '--target-env', 'vulkan1.3', *defines, '-I' + str(fast),
                             str(fast / (source + '.comp')), '-o', str(dst)], check=True)
             out[rel] = dst.read_bytes()

@@ -8,11 +8,6 @@ backend = root / "OptiScaler/dlssnr/backend"
 host = (backend / "MochizukiBackend.cpp").read_text()
 runtime = (backend / "mochizuki_runtime/MochizukiNrRuntime.cpp").read_text()
 snippet = host[host.index("#define MZR_F", host.index("void FillMochizukiControls(")):host.index("// The live mochizuki session")]
-# 2.1.19's option reaches a session whose frames come from the game's upscaler, and no other: both senders go through this.
-session = host[host.index("MochizukiNrControls SessionControls("):]
-session = session[:session.index("\n}") + 2]
-assert host.count("SessionControls(api->controlDefaults, ownLists)") == 2
-assert host.count("FillMochizukiControls(") == 2, "a sender goes past SessionControls"
 info = runtime[runtime.index("static_assert(alignof(MochizukiNrControls)"):runtime.index("// Never fails the session:")]
 assert "info.pass_path = s->infoPassPath;" in runtime
 assert "runtime->reno->pass_path()" in runtime
@@ -24,9 +19,9 @@ assert "sf.fast_motion_available = job.fastMotionAvailable;" in runtime
 assert "infoSade.store(path == 2 ? runtime->reno->sade_active() : 0u" in runtime
 assert "if (const uint32_t sade = s->infoSade; info.pass_path == 2 && sade)\n            info.pass_path = 4u + sade;" in runtime
 assert "prepare_fast(abandon, styled, fast || replacing)" in runtime
-# The ABI is unchanged. The host sends code 3 for Sade, and 4 for it with 2.1.19's option, which is off.
+# The ABI is unchanged. The host always sends code 3 for Sade.
 options = (backend / "mochizuki_runtime/MochizukiRenoOptions.inc").read_text()
-assert "RDX_U(reno_fast_sade, fast_sade, 0u, 0, 4)" in options and "out.reno.field = std::clamp(c.member, uint32_t(low), uint32_t(high));" in runtime
+assert "RDX_U(reno_fast_sade, fast_sade, 0u, 0, 3)" in options and "out.reno.field = std::clamp(c.member, uint32_t(low), uint32_t(high));" in runtime
 guard = (backend.parent / 'amd/GoruntuKoruma.h').read_text()
 predicate = guard[guard.index('template <class Options> static bool SadeRuns'):guard.index('// Separate instance from Present.')]
 assert "guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);" in present
@@ -61,8 +56,6 @@ struct Config {
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
-    inline static const Config* now = nullptr;
-    static const Config* Instance() { return now; }
     void read(const Profile& profile) {
         auto readFloat = [&](const std::string& section, const std::string& key)->std::optional<float> {
             assert(section=="DlssNr" && !key.starts_with("MochizukiRenoFastSade"));
@@ -77,11 +70,6 @@ struct Config {
 """ + host[host.index("float MzSetting("):host.index("// What mochizuki takes with each frame")] + info + r"""
 void fill(const Config& cfg, MochizukiNrControls& c) {
 """ + snippet + r"""
-enum class MochizukiPlace { BeforeSr, AfterSr, Present };
-MochizukiPlace place = MochizukiPlace::BeforeSr;
-MochizukiPlace MochizukiPlacementNow() { return place; }
-#define FillMochizukiControls fill
-""" + session + r"""
 int main() {
     for (size_t n=0; n<=4096; ++n) {
         const auto written=InfoBytes(n);
@@ -122,24 +110,6 @@ int main() {
         assert(cfg.MochizukiRenoFastStrength.v==strength && c.reno_fast_strength==(mode==1 ? strength : 2.f));
         if (sade) assert(c.reno_fast_method==4 && c.reno_fast_interleaved_preset==2 && c.reno_fast_interleaved_passes==2);
         if (mode==1 && !sade) assert(!c.reno_fast_method && c.reno_fast_passes_0==strength && !c.reno_frame_reuse);
-        // The option changes Sade's code and nothing else, whatever else the profile holds.
-        profile["MochizukiRenoFastLessGhost"]=1.f;
-        Config less{};
-        less.read(profile);
-        MochizukiNrControls lc{};
-        fill(less,lc);
-        assert(lc.reno_fast_sade==(sade ? 4u : 0u) && SadeRuns(less)==sade);
-        // Frames without the upscaler's sub-pixel shift keep plain Sade (ownLists: NR without upscaling, NR at Present).
-        for (const Config* asked : {&cfg,&less}) for (bool own : {false,true})
-        for (MochizukiPlace at : {MochizukiPlace::BeforeSr,MochizukiPlace::AfterSr,MochizukiPlace::Present}) {
-            Config::now=asked;
-            place=at;
-            const MochizukiNrControls sent=SessionControls(MochizukiNrControls{},own);
-            const bool takes=asked==&less && !own && at!=MochizukiPlace::AfterSr;
-            assert(!std::memcmp(&sent,takes ? &lc : &c,sizeof sent));
-        }
-        lc.reno_fast_sade=c.reno_fast_sade;
-        assert(!std::memcmp(&lc,&c,sizeof c));
         ++checked;
     }
     assert(checked==7560);

@@ -428,9 +428,6 @@ static void PassStatus217(Config* config)
     case 7:
         ImGui::TextDisabled("Last NR path: Sade");
         break;
-    case 8:
-        ImGui::TextDisabled("Last NR path: Sade, ghost trail option on");
-        break;
     default:
         ImGui::TextDisabled("Waiting for NR pass data.");
         break;
@@ -507,10 +504,6 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     {
         if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")
             return false; // Both settings belong to the single pass-mode picker.
-        // A 32-bit game has no upscaler, and there the option does nothing (MochizukiBackend.cpp, SessionControls).
-        if (key == "MochizukiRenoFastLessGhost" &&
-            GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr))
-            return false;
         if (!only.empty())
             return key == only;
         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))
@@ -518,10 +511,7 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
         if (group == 2)
         {
             if (key.starts_with("MochizukiRenoFast"))
-                return (key == "MochizukiRenoFastStrength" ||
-                        (key == "MochizukiRenoFastLessGhost" &&
-                         !config->MochizukiRenoFastUseExtrapolation.value_or_default())) &&
-                       config->MochizukiRenoPassesMode.value_or_default() != 0;
+                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;
             if (config->MochizukiRenoPassesMode.value_or_default() != 0)
                 return false;
         }
@@ -860,11 +850,7 @@ static void BasicPasses(Config* config)
                    "\nin Legacy each one costs another run of the network.");
     }
     else
-    {
         MochizukiRenoGroup(config, 2, "MochizukiRenoFastStrength");
-        if (mode == 1)
-            MochizukiRenoGroup(config, 2, "MochizukiRenoFastLessGhost");
-    }
 }
 
 void RenderBasicMenu(Config* config)

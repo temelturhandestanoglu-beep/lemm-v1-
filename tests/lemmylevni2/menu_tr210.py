@@ -15,7 +15,7 @@ main = i18n.read_table('tr')
 extra = i18n.read_table('tr_runtime')
 src = (root / 'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc').read_text(encoding='utf-8')
 reno = {key for key, _, stack in i18n.literals(src) if key and any(s.startswith('MZR_') for s in stack)}
-assert len(reno) == 169   # 2.1.19: the ghost option and what it says
+assert len(reno) == 167
 assert not any(word in src for word in ("MochizukiRenoFastSade", "Shared Fast 2 Pass", "Plain version"))
 assert not any(word in key or word in value for key, value in {**main, **extra}.items()
                for word in ("Sade V", "Ortak Hızlı", "Shared Fast 2 Pass", "Plain V", "Hızlı 2 Geçiş"))

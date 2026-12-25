@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "MochizukiBackend.h"
 #include "MochizukiQueueDrain.h"
-#include "Selector.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_frame_reuse_policy.hpp"
 #include <cstring>
 #include "../submission/SubmissionTls.h"
@@ -156,8 +155,7 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
         c.reno_fast_interleaved_passes = 2u;
         c.reno_fast_interleaved_preset = 2u;
         c.reno_fast_interleaved_depth = 1u;
-        // Fixed ABI codes of the tested Sade renderer, including profiles without a Sade key, and of 2.1.19's option.
-        c.reno_fast_sade = cfg.MochizukiRenoFastLessGhost.value_or_default() ? 4u : 3u;
+        c.reno_fast_sade = 3u; // Fixed ABI code of the tested Sade renderer, including profiles without a Sade key.
         if (cfg.MochizukiRenoFastUseExtrapolation.value_or_default())
         {
             // API 0 selects RenoDX method 1. No change to the runtime ABI or saved legacy values.
@@ -187,18 +185,6 @@ InfoSlot& LastInfo()
 {
     static InfoSlot slot;
     return slot;
-}
-
-// The controls of one session. "Reduce ghost trail" is for the frames a game draws for its upscaler, each shifted by a
-// part of a pixel: in those Sade leaves the trail. Frames without that shift (ownLists: NR without upscaling, NR at
-// Present; and NR after the upscaler) hardly show it, and the option would only take fine detail from the figures.
-MochizukiNrControls SessionControls(const MochizukiNrControls& defaults, bool ownLists)
-{
-    MochizukiNrControls c = defaults;
-    FillMochizukiControls(*Config::Instance(), c);
-    if (c.reno_fast_sade == 4u && (ownLists || MochizukiPlacementNow() == MochizukiPlace::AfterSr))
-        c.reno_fast_sade = 3u;
-    return c;
 }
 
 // The backend MochizukiBackend::OnListRecycled routes to. The product constructs one and never destroys it.
@@ -289,7 +275,8 @@ bool MochizukiBackend::CanKeepNetwork(ID3D12CommandQueue* q)
     std::unique_lock pending(jobMutex, std::try_to_lock);
     if (!pending || pendingJobInfo.job || cancelling || migrateTo)
         return false;
-    const MochizukiNrControls requested = SessionControls(api->controlDefaults, ownLists);
+    MochizukiNrControls requested = api->controlDefaults;
+    FillMochizukiControls(*Config::Instance(), requested);
     return std::memcmp(&requested, &api->controlsSent, sizeof requested) == 0 && api->canKeep(session) == 1;
 }
 
@@ -307,7 +294,8 @@ void MochizukiBackend::SendControls()
 {
     if (!session || !api->setControls)
         return;
-    const MochizukiNrControls c = SessionControls(api->controlDefaults, ownLists);
+    MochizukiNrControls c = api->controlDefaults;
+    FillMochizukiControls(*Config::Instance(), c);
     if (api->controlsSentValid && std::memcmp(&c, &api->controlsSent, sizeof c) == 0)
         return;
     const int32_t rc = api->setControls(session, &c);
@@ -336,11 +324,7 @@ void MochizukiBackend::SendControls()
                  c.intensity, c.style, c.local_tone, c.local_structure, c.skin_structure, c.automatic_mask, c.max_ratio,
                  c.history_strength, c.white_point, c.apply_model, c.linear_input, c.drs_mode, c.pass[0].used,
                  c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, c.reno_fast_method,
-                 !c.reno_passes_mode       ? "Real passes"
-                 : c.reno_fast_sade == 4u ? "Sade, less ghosting"
-                 : c.reno_fast_sade       ? "Sade"
-                                          : "Extrapolation",
-                 n);
+                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);
 }
 
 MochizukiBackend::MochizukiBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::filesystem::path& dir,

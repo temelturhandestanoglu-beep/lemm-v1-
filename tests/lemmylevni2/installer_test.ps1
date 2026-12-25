@@ -25,7 +25,7 @@ function CheckNrCopies([string]$base, [string]$arch) {
         }
     }
     $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
-    $wanted = 2326   # 2090 published + 2 black-level + 2 ghost + 232 reviewed RDNA4 files
+    $wanted = 2324   # 2090 published + 2 black-level + 232 reviewed RDNA4 files
     Check ($total -eq $wanted) "$arch NR tree contains $wanted files (found $total)"
     $seen = @{}
     $bad = @()
@@ -65,9 +65,9 @@ Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
 $copyList = Join-Path $Package 'kurulum\nr-copies.txt'
 $packageNr = Join-Path $Package 'dlssnr-amd'
 $fastShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv')   # as published
-$keptShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv')   # Sade as published: its option has programs of its own
+$keptShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv')   # Sade as published
 $changedShaders = @('shaders\renodx\renodx_st_apply.spv', 'shaders\renodx\renodx_st_prep.spv')
-$addedShaders = @('shaders\renodx\renodx_legacy_dark_decode.spv', 'shaders\renodx\renodx_legacy_dark_reduce.spv', 'shaders\renodx\renodx_il_sade_ghost.spv', 'shaders\renodx\renodx_il_sade_ghost_ga.spv')
+$addedShaders = @('shaders\renodx\renodx_legacy_dark_decode.spv', 'shaders\renodx\renodx_legacy_dark_reduce.spv')
 $listBytes = [IO.File]::ReadAllBytes($copyList)
 $listHash = Hash $copyList
 foreach ($fault in @('missing', 'modified')) {

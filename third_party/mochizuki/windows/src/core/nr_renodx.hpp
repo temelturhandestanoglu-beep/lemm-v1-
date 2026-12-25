@@ -49,8 +49,7 @@ struct Settings {
     float fast_fine[3] = {0.0f, 1.0f, 1.0f};         // 0..2: the strengthening's fine-detail part, x (1: as made)
     float fast_edit_strength = 2.0f;    // NRFastEditStrength 0..4: Edit strength's stops x (the look's Edit strength)
     float fast_strength = 2.0f;         // 1..3, display only. Excluded from the history and network keys.
-    // 3 selects Sade, 4 Sade with a history that holds nothing of a figure on the ground it has just left. Zero keeps the
-    // original two-slot rule for old runtime callers.
+    // 3 selects Sade. Zero keeps the original two-slot rule for old runtime callers.
     uint32_t fast_sade = 0;
     // Interleaved: legacy passes 2..8, one of them a frame in turn, each with its own history (needs motion vectors:
     // without them it does not run - one network pass)
@@ -311,7 +310,7 @@ public:
         bool il_depth_used = false;   // dispatched a comparison against a compatible previous guide
         bool stable_inputs = false;
         uint32_t descriptor_hits = 0;
-        uint32_t sade = 0;            // 3 or 4 when the temporal pair was composed by Sade, 0 otherwise
+        uint32_t sade = 0;            // 3 when the temporal pair was composed by Sade, 0 otherwise
     };
     Facts facts() const;
     // Recording thread only. Last path without touching the HDR probe: normal, temporal or spatial.
