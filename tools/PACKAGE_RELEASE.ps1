@@ -473,8 +473,8 @@ foreach ($name in @('install-amd-presr.ps1', 'uninstall-amd-presr.ps1')) {
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination (Join-Path $stage 'Licenses/OpenNR_README.md') -Force
 
 # 绊线：这些文件名一旦出现在 stage 里就拒绝打包（含子目录，例如 Agility 误扫入 version.dll）。
-$forbidden = '(?i)^(Lmxxf.*|Rdna2NrRuntime.*|nvngx.*\.dll|dlssnr_amd_pass.*\.dll|dlssnr_on_amd_weights\.bin|version(-[0-9.]+)?\.dll|dlssnr_on_amd_setup\.exe|neuralhub_host\.dll|neuralhub_stub\.dll|neuralhub.*\.exe|dlssnr(-small)?\.bin|CC_(SILVER_AARDWOLD|SMALL_FP8)[A-Za-z0-9_]*\.bin)$'
-$forbiddenDir = '(?i)(^|[\\/])(dlssnr_amd_host|Daniel010|DanielMFG|lmxxf-modules[^\\/]*)([\\/]|$)'
+$forbidden = '(?i)^(.*\.nrb(?:\.tmp)?|Lmxxf.*|Rdna2NrRuntime.*|nvngx.*\.dll|dlssnr_amd_pass.*\.dll|dlssnr_on_amd_weights\.bin|version(-[0-9.]+)?\.dll|dlssnr_on_amd_setup\.exe|neuralhub_host\.dll|neuralhub_stub\.dll|neuralhub.*\.exe|dlssnr(-small)?\.bin|CC_(SILVER_AARDWOLD|SMALL_FP8)[A-Za-z0-9_]*\.bin)$'
+$forbiddenDir = '(?i)(^|[\\/])(aco-cache|dlssnr_amd_host|Daniel010|DanielMFG|lmxxf-modules[^\\/]*)([\\/]|$)'
 $badAll = Get-ChildItem -LiteralPath $stage -Recurse -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -match $forbidden -or $_.FullName.Substring($stage.Length) -match $forbiddenDir }
 if ($badAll) {
