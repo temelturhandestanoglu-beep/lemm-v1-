@@ -574,8 +574,49 @@ for file, (before, after, edits) in REVIEW_219_GHOST.items():
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
 
+# 2.1.19: the fixes taken from OpenNR 0.8.2 (the 32-bit bridge's window, settings and joystick; the adapter list; two Streamline files; Anti-Lag 2 beside FSR frame generation; OpenFG 0.1.4), and three lines of the NR menu
+REVIEW_219_ONR = {
+    'tools/dx9-x86/README.md': ('cad143830620443e0d7230ba4a1a2a9f8f216e6a', '9f6d145f8a41344a7845521f5c888a1cd14b99e5', (
+        (36, 37, b'  (`glReadPixels`). A swap from another context than the one the copy was made in makes a new copy, and\n'),
+        (42, 44, b'opts out). While the menu is open, DirectInput 8 devices read as untouched as well (state zeroed, buffered data\nkeeps only releases), for games that read the mouse there. `tools\\test-dx10-x86.cmd` and\n'),
+    )),
+    'tools/dx9-x86/bridge.h': ('9f2b3281c43031b230ce8011c2340191e25d384b', 'bd86f0328b8dc8fa8ab1207b4961c031322de287', (
+        (22, 23, b''),
+        (211, 214, b''),
+        (215, 217, b''),
+        (221, 222, b''),
+        (236, 238, b''),
+        (243, 257, b'        SetWindowLongPtrW(window, GWL_STYLE, restyled.style);\n        SetWindowLongPtrW(window, GWL_EXSTYLE, restyled.exStyle);\n'),
+        (259, 268, b'                     SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);\n'),
+        (507, 509, b'// The ANSI and wide devices have tables of their own; every device of a kind shares one.\n'),
+        (513, 532, b''),
+        (535, 558, b'    if (menuOpen && SUCCEEDED(result) && data)\n        std::memset(data, 0, size);\n'),
+        (567, 575, b'    DIDEVCAPS caps { sizeof(caps) };\n    const bool mouse =\n        SUCCEEDED(device->GetCapabilities(&caps)) && GET_DIDEVICE_TYPE(caps.dwDevType) == DI8DEVTYPE_MOUSE;\n'),
+        (581, 582, b'        const bool button = !mouse || (item->dwOfs >= DIMOFS_BUTTON0 && item->dwOfs <= DIMOFS_BUTTON7);\n        if (button && !(item->dwData & 0x80))\n'),
+    )),
+    'tools/dx9-x86/proxy.cpp': ('3312f22e9335736230d25f811763c236696de30f', '7fa32794f321a4a62481dc22d0819f8e5b804b14', (
+        (477, 492, b''),
+        (522, 523, b''),
+        (528, 529, b''),
+        (571, 572, b''),
+        (582, 583, b''),
+    )),
+    'tools/dx9-x86/proxy_dxgi.cpp': ('9419d9b80057ee7c91d28cdcab0dfff6ebf7fa52', 'f96da49ba0805ca2db05fc29430082e4e5001d7a', (
+        (374, 377, b'    // A new swap chain at the address of one the game released: the copy belongs to the old device.\n    if (bridge.stage.owner && bridge.stage.owner.Get() != device.Get())\n'),
+        (448, 450, b''),
+    )),
+    'tools/dx9-x86/proxy_gl.cpp': ('78d518b4dd45a0587e5ec44a3760302dd16071dd', 'd909347584061065e8f6adb7428ee7164ad3d01b', (
+        (508, 511, b"    // A stage made in another context: its GL objects are that context's.\n    if (bridge.stage.context && bridge.stage.context != context)\n"),
+    )),
+}
+for file, (before, after, edits) in REVIEW_219_ONR.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of a reviewed change " + file)
+    REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_219_GHOST, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_219_ONR, REVIEW_219_GHOST, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data
