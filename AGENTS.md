@@ -43,14 +43,14 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Güncel temel · 2.1.18
+## 4b. Güncel temel · 2.1.19
 
-- [Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.18) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Testler](evidence/2.1.18/README.md) · [Dal envanteri](DAL-ENVANTERI.md)
-- `kaynak/2.1.18` ve `lemmylevni-2.1.18` aynı [`4f4caf75cc7c102290cd331e74d5c32c5a9f095f`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/4f4caf75cc7c102290cd331e74d5c32c5a9f095f) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.18`.
-- Varsayılan Gerçek geçişlerdir. Sade, eski Ortak Hızlı ve Sade profillerini V3 görüntüsüyle açar. Ekstrapolasyon ayrı seçilir. Sade’nin derinlik adımı için normal `renodx_il.spv` ve `renodx_il_ga.spv` dosyalarını da koruyun.
-- 2.1.18’in [14 CI işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51640513796) geçti. Modeller 2.1.17 Ekstrapolasyon paketinden geldi. [Oyun ölçümleri](evidence/2.1.17-sade/oyun-analizi/24-aralik.md) önceki test paketine aittir.
-- Yeni çalışmalara sabit kaynaktan başlayın. [Elenen yöntemleri](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) ve [açık kalan bulguları](evidence/2.1.18/README.md) inceleyin.
-- [Yayını](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51662921592) yalnız depo sahibi elle başlatır. Sonraki sürüme geçerken 2.1.18’e özel belge ve dal kapatma işini kaldırın. Bu işi başka sürüm için tekrarlamayın.
+- [Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.19) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.19) · [Testler ve açık bulgular](evidence/2.1.19/README.md) · [Dal envanteri](DAL-ENVANTERI.md)
+- `kaynak/2.1.19` ve `lemmylevni-2.1.19` aynı [`08e6440e1a0250d5216ef05683cd36f4d92cb896`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/08e6440e1a0250d5216ef05683cd36f4d92cb896) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.19`.
+- Varsayılan standart Small ve Gerçek geçişlerdir. RX 9000'de ACO ile iki OPTIMIZED ağ isteğe bağlıdır. Sade ve Fast 2 için korunan dört geçiş programı 2.1.18 özetlerine bağlıdır. Deneysel iz seçeneği 2.1.19 paketinden çıkarıldı. [Gerekçe](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/hayalet/SONUC.md)
+- [15 CI işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51842246547) geçti. İki standart model 2.1.18 tam kurulumundan alınmıştır. Bu sonuçlar fiziksel RX 9070 XT sonuçları değildir. [Sade ve yeni ağlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/mochi/SONUC.md)
+- Yeni çalışmalara sabit kaynaktan başlayın. [Elenen yöntemleri](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) ve [açık bulguları](evidence/2.1.19/README.md) inceleyin.
+- [2.1.19 yayını](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51850975285) için depo sahibi tek seferlik otomatik başlatmaya izin verdi. Otomatik başlatma ve 2.1.18’e özgü dal kapatma adımı kaldırıldı. Sonraki sürümlerde yayın yine depo sahibinin elle başlatmasıyla yapılır.
 
 ### 17 Aralık 2026’daki işleyiş ve geçmiş denetimler
 - **O tarihteki geliştirme dalı** `work/lemmylevni-mochizuki-only` (kaldırıldı). 2.1.15’in sabit kaynağı `kaynak/2.1.15`, commit `263491d175b034449427062ef6c476620940c03a`.

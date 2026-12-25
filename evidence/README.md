@@ -1,6 +1,10 @@
 # Lemmylevni · Testler ve oyun analizleri
 
-## 2.1.18 · Ana paket
+## 2.1.19 · Ana paket
+
+[Kurulum ve test sonuçları](2.1.19/README.md) · [Mochizuki ve Sade](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/mochi/SONUC.md) · [İz denemesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/hayalet/SONUC.md) · [Temizlik listesi](2.1.19/gecici-dosyalar.tsv)
+
+## 2.1.18 · Önceki paket
 
 [Kaynak, yayın, kurulum ve görüntü testleri](2.1.18/README.md) · [Dal envanteri](../DAL-ENVANTERI.md) · [Çalışma arşivi](arsiv/README.md)
 
