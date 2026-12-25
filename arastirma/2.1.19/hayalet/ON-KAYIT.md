@@ -1,0 +1,48 @@
+# Hayalet izi: ön kayıt
+
+Yazıldı: 25 Aralık 2026, sınav sahneleri ağdan geçmeden önce. Sınırlar bir kez uygulanır, sonradan değişmez.
+
+## Neyi ölçüyoruz
+
+Sahneler eşli çizilir: aynı kamera, aynı gren, bir kez figürle bir kez figürsüz. İkisinin farkı, figürün arkasında bıraktığıdır.
+Ölçü gösterilen resimden alınır, ağın içinden değil. NR gerçek ağ, 640×384, Cronos yolu (titretme, derinlik, genişletilmiş vektör), güç 2,00 ve 3,00.
+
+- **hayalet:** figürün bir önceki dış çizgisi boyunca, içi ile dışı arasındaki basamak. Çizgi boyunca ortalanır (σ 12 piksel): dokunun rastgele farkı söner, kafanın biçimi kalır. Açıldıktan sonraki 1.-3. kare. `pay` 2 kodu geçen çizginin yüzdesi.
+- **titreme:** kamera hareketiyle taşınmış iki kare arasındaki fark (3×3), figürün yakınında (4-40 piksel), uzağında, figürsüz resimde.
+- **ayrıntı:** çıktının ince ayrıntısının grensiz sahneninkine oranı, duvarda ve figürün içinde.
+- **ton ve etki:** NR'nin duvardaki ortalama farkı ve geniş alandaki etkisinin sapması.
+
+## Aday
+
+Sade'nin ağa verdiği geçmiş adım 0'da, ağın kendi okuma kuralıyla taşınır; ağa hareketsiz bir vektör verilir. Geçmiş her yerde ağın bugün okuyacağı değerin aynısıdır, bir yer dışında: iki karenin derinliği "vektörün gösterdiği yerde daha yakın bir şey duruyordu" diyor ve renkler de uymuyorsa. Orada geçmiş, bu karenin 3×3 yumuşatılmışı ve çevresindeki artışlardır. İkinci geçişin dolgusu da orada önce aynı renkli güvenilir yerlerden gelir.
+
+Derinlik yoksa (eski oyunlar) Sade önceki gibi kalır.
+
+## Sınav: altı görülmemiş sahne
+
+`hayalet_veri.py … h2`: g-kar, g-mermer, g-sponza, g-perde, g-gece, g-duz. Kaynakların hiçbiri bu aday için kullanılmadı.
+
+## Sınırlar (2,00 ve 3,00 ayrı ayrı; karşılaştırma yayımlanan 2.1.18 Sade'si)
+
+1. Hayalet payı: ortalama, Sade'nin yarısından az ve Ekstrapolasyon + 0,2 puandan az.
+2. Hiçbir sahnede hayalet artmaz (pay +0,2 puan, ortalama basamak +0,05 kod).
+3. Titreme: figürün yakınında ve uzağında ortalama artmaz; figürsüz resimde en çok ×1,01; hiçbir sahnede ×1,03'ü geçmez.
+4. İnce ayrıntı, duvarda ve figürde, her sahnede en az ×0,98.
+5. Ton: figürden uzakta ortalama fark en çok 0,3 kod, bir sahnede en çok 0,6; figürsüz resimde en çok 0,15.
+6. NR'nin etkisi her sahnede en az ×0,97 (0,1 koddan küçük mutlak fark sayılmaz: 255 kodda görünmez).
+
+Bir sınır tutmazsa yazılır, gevşetilmez.
+
+## Ek (25 Aralık, 05.10; aday sınav sahnelerinin hiçbirinden geçmeden önce)
+
+Yalnız dayanaklar (yayımlanan 2.1.18 Sade'si ve Ekstrapolasyon) h2'den geçti ve 1. ile 2. sınırın bu kümede hayaleti ölçmediği görüldü.
+İz bırakmayan Ekstrapolasyon'un payı 2,00'de 11,0, 3,00'te 16,2 (Sade 15,5 ve 17,6). Sert dokulu duvarda ölçü, yeni açılan dokunun
+henüz oturmamış olmasını görüyor. "Sade'nin yarısı" sınırını (7,8 ve 8,8) da, "hiçbir sahnede artmaz" sınırını da Ekstrapolasyon'un kendisi tutamıyor.
+
+- Hiçbir sınır değişmedi. h2'nin altı sınırı yazıldığı gibi uygulanır, sonucu yazıldığı gibi verilir.
+- Hayaletin kendisi için ikinci küme eklendi: h3 (`k-gok`, `k-beton`, `k-kum`, `k-koridor`, `k-pus`, `k-boya`), altı yeni az dokulu sahne.
+  Aynı betik, aynı altı sınır. Kümenin geçerli sayılması için, aday çalışmadan: Sade'nin ortalama payı en az 1, Ekstrapolasyon'unki en çok 0,3
+  olmalı (iki güçte de). Olmazsa küme kullanılmaz, yenisi çizilir ve bu da yazılır.
+- Karar: düzeltme 2.1.19'a ancak h3'ün altı sınırı ve h2'nin 3-6. sınırları tutarsa girer. h2'nin 1. ya da 2. sınırı kalırsa rapora "kaldı" diye girer.
+- Aday, sınavdan önce donduruldu: `d933bd29` (`il.comp` `7d02f983ca7ea491…`). Yukarıdaki tarifin 3×3 çekirdeği yerine 5×5 (1-2-3-2-1); renk farkı
+  0,07'yi geçen komşunun payı kısılır. Geliştirme sahnelerinde (`h-sis`, `h-ic`, `h-kumas`, `h-duvar`) altı sınır iki güçte de tutuyor.
