@@ -429,10 +429,7 @@ static void PassStatus217(Config* config)
         ImGui::TextDisabled("Last NR path: Sade");
         break;
     case 8:
-        if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path && info.depth_path == 2)
-            ImGui::TextDisabled("Last NR path: Sade, ghost trail reduced");
-        else
-            ImGui::TextDisabled("Last NR path: Sade, no depth to reduce the ghost trail");
+        ImGui::TextDisabled("Last NR path: Sade, ghost trail reduced");
         break;
     default:
         ImGui::TextDisabled("Waiting for NR pass data.");

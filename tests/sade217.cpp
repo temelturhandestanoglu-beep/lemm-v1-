@@ -447,7 +447,7 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         f.reset = resetFrame(i) || i == first;
         f.after_upscale = false;
         f.output = f.colour = upload(colour);
-        if (setup.guides && (now.rule == Less || (now.strength > 2.f && (now.rule == Shared || now.rule == V3))))
+        if (setup.guides && now.strength > 2.f && (now.rule == Shared || now.rule == V3 || now.rule == Less))
             f.depth = upload(depth);
         f.depth_gain_only = true;
         const bool valid = scene.hasMotion(i);
@@ -594,8 +594,9 @@ try
                             strength, Names[rule], N, differs);
             }
         }
-    // 1b. With less ghosting, of Sade's own picture and input: the same bytes without depth. With it the second pass's input is
-    // another one where ground was just uncovered, and nowhere else.
+    // 1b. With less ghosting: the second pass's input is another one where the scene's vectors say that ground was just uncovered,
+    // and the same bytes in most of the picture. (Which places those are, and what the network's history holds: ghost219.cpp.)
+    size_t touched = 0;
     for (const auto& setup : setups)
         for (float strength : { 2.f, 3.f })
         {
@@ -615,13 +616,13 @@ try
                     for (size_t from = 0; from + pixel <= a.size(); from += pixel, ++all)
                         filled += !std::equal(a.begin() + long(from), a.begin() + long(from + pixel), b.begin() + long(from));
                 }
-                require(setup.guides || sade.rgb[i] == less.rgb[i], at(setup, "without depth it is not Sade as it was", i));
             }
-            require(setup.guides ? filled && double(filled) < .25 * double(all) : !filled,
-                    at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
+            require(double(filled) < .25 * double(all), at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
+            touched += filled;
             std::printf("PASS %s %.2f, %s: another network input in %.2f %% of the pixels\n", setup.name, strength, Names[Less],
                         100. * double(filled) / double(all));
         }
+    require(touched, "the option did nothing in any scene");
     if (W != 128)   // (an odd size: the rest does not depend on it)
         return 0;
 

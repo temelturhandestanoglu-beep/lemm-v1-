@@ -846,7 +846,6 @@
 { "Last NR path: Sade", "Son NR işleminde Sade kullanıldı." },
 { "Last NR path: Sade using the current frame only", "Son NR işleminde Sade yalnızca güncel kareyi kullandı." },
 { "Last NR path: Sade, ghost trail reduced", "Son NR işleminde Sade hayalet izini azalttı." },
-{ "Last NR path: Sade, no depth to reduce the ghost trail", "Son NR işleminde Sade kullanıldı. Oyun derinlik vermediği için hayalet izi azaltılamadı." },
 { "Last NR path: real passes", "Son NR işlemi gerçek geçişlerle yapıldı." },
 { "Last NR path: temporal fallback with motion", "Son NR işleminde yedek yöntem hareket verisini kullandı." },
 { "Last NR path: temporal fallback with motion and depth protection", "Son NR işleminde ek geçiş gücü hareket ve derinlikle korundu." },

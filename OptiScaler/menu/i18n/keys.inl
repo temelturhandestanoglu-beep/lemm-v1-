@@ -848,7 +848,6 @@
 "Last NR path: Sade",
 "Last NR path: Sade using the current frame only",
 "Last NR path: Sade, ghost trail reduced",
-"Last NR path: Sade, no depth to reduce the ghost trail",
 "Last NR path: real passes",
 "Last NR path: temporal fallback with motion",
 "Last NR path: temporal fallback with motion and depth protection",

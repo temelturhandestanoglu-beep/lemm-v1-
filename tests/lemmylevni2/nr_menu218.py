@@ -196,7 +196,7 @@ int run()
     }
     Config ui;
     const char* paths[] = {"Waiting", "real passes", "with motion", "current frame only", "Frame Reuse",
-                           "Sade", "Sade", "Sade", "Sade, no depth", "Waiting"};
+                           "Sade", "Sade", "Sade", "Sade, ghost trail reduced", "Waiting"};
     for (unsigned code=0; code<10; ++code) {
         live={sizeof(live),0,0,code};
         PassStatus217(&ui);
@@ -205,12 +205,6 @@ int run()
         PassStatus217(&ui);
         check(observed && strstr(observed,"Waiting"), "old runtime has no status");
     }
-    live={sizeof(live),0,0,8,2};
-    PassStatus217(&ui);
-    check(observed && strstr(observed,"ghost trail reduced"), "the option says that it has depth");
-    live.struct_size=offsetof(MochizukiNrInfo,depth_path);
-    PassStatus217(&ui);
-    check(observed && strstr(observed,"no depth"), "a runtime that does not tell of depth");
     live={sizeof(live),0,0,1};
     ui.MochizukiRenoFastUseExtrapolation.v=true;
     ui.MochizukiRenoPassesMode.v=1;

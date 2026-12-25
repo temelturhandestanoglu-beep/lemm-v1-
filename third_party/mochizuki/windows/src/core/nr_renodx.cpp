@@ -2554,9 +2554,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 : fr.depth.format == VK_FORMAT_D32_SFLOAT_S8_UINT || fr.depth.format == VK_FORMAT_D24_UNORM_S8_UINT || fr.depth.format == VK_FORMAT_D16_UNORM_S8_UINT
                     ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
             const bool gain_only = fr.depth_gain_only;
-            // (fast_sade 4 asks it at every strength: did something nearer stand where this ground was a frame ago. Its display
-            // rule reads it above 2.00 only, as the shared pair's.)
-            const bool want_depth = !gain_only || (stable && il_n == 2u && (pair_delta > 0.f || s.fast_sade == 4u));
+            const bool want_depth = !gain_only || (stable && il_n == 2u && pair_delta > 0.f);
             const bool region_ok = fr.depth.width && fr.depth.height &&
                 (!fr.depth.image_width || uint64_t(fr.depth_x) + fr.depth.width <= fr.depth.image_width) &&
                 (!fr.depth.image_height || uint64_t(fr.depth_y) + fr.depth.height <= fr.depth.image_height);
@@ -2683,9 +2681,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (stable && (mode == 6u || mode == 1u) && m.il_lf_valid ? 16u : 0u) |
                            // Step 5 stores the current guide. Only a matched pair can affect step 6 or display gain.
                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
-                           (((mode == 1u && il_moved && gain_only) || mode == 2u || (mode == 0u && sade && il_moved)) && paired &&
-                                    (!gain_only || pair_delta > 0.f) ? 0x80000000u : 0u) |
-                           (mode == 0u && ghost && il_moved && paired ? 16384u : 0u) |   // (two frames' depth, for the network's history)
+                           (((mode == 1u && il_moved && gain_only) || mode == 2u || (mode == 0u && sade && il_moved)) && paired ? 0x80000000u : 0u) |
                            (sade && il_moved ? 4096u : 0u) |   // (what the shared pair writes over itself stays apart: v[14] to v[18] below)
                            (stays ? 8192u : 0u) |   // (the frame is the first pass's input itself, and is not copied)
                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
