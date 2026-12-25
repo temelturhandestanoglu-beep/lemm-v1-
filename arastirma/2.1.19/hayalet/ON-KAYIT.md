@@ -68,3 +68,8 @@ Düzeltme orada hiçbir şey yapmayacaktı. Laboratuvarın "Cronos yolu" derinli
   Derinlik kullanmaz. Kapalı gelen seçenek olarak duruyor (`Hayalet izini azalt (test)`); kapalıyken programlar 2.1.18'dekiyle bayt bayt aynı.
 - Ölçü: h2'nin altı sahnesi, bu kez hiçbir yönteme derinlik verilmeden. Bu kural o sahnelerin hiçbirinden geçmedi. Aynı betik, aynı altı sınır.
 - Seçenek kapalı geldiği için sonuç paketi durdurmaz, olduğu gibi yazılır. 3-6. sınırlar tutarsa ilerideki bir sürümde açık gelmesi önerilebilir, tutmazsa test olarak kalır.
+
+## Ek 4 (25 Aralık, 07.45): eski oyunlar
+
+Yukarıda "derinlik yoksa (eski oyunlar) Sade önceki gibi kalır" yazıyor. Ek 3'ün kuralı derinlik istemediği için bunu bozuyordu: eski oyun yolunda figürün ayrıntısı ×0,93-0,99.
+Ölçü ve sebep `SONUC.md`'de. Seçenek yükselticisi olmayan oyunlarda artık çalışmıyor (`26862356`), yani o cümle yeniden doğru. h2'nin sonucu değişmedi; o sahneler titretmeli.
