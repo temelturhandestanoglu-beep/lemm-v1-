@@ -85,7 +85,7 @@ Sebep, Mustafa'nın "FPS'i düşürmeyecek" şartı. Kuralın yükü sayıldı (
 
 **Sonuç (08.36):** alınmadı. `ghost219` ve üç zorunlu sınır tuttu; `g-perde` 3,00'te +0,32 puan, `g-duz`'de iki sınır bozuldu. Ayrıntı `SONUC.md`'de.
 
-## Ek 6 (25 Aralık, 14.07; aday aşağıdaki görülmemiş sahnelerin hiçbirinden geçmeden önce): iz hiçbir yerde yükselmeyecek
+## Ek 6 (25 Aralık, 14.05; aday aşağıdaki görülmemiş sahnelerin hiçbirinden geçmeden önce): iz hiçbir yerde yükselmeyecek
 
 İstek (11.47): "Hayalet izinin bazı yerlerde yükselmesini beğenmedim, ya düzelt yada bu haliyle teslim etme." Söz (11.50 ve 12.25): hiçbir sahnede yükseltmeyen
 bir hâli bulunmazsa seçenek 2.1.19'dan bütünüyle çıkar.
@@ -126,3 +126,21 @@ sınır **gevşetilmiyor**, onun yerine şu iki kural koşudan önce yazılıyor
 5. `ghost219` değişmeyen sınırlarla.
 
 Sınır 1, sınır 3'ün ortalama ölçüsü ve sınır 6 olduğu gibi yazılır, karara girmez (Ek 3'teki gibi: tutmazsa seçenek test olarak kalır, açık gelmesi önerilmez).
+
+**Sonuç (15.24): kaldı.** Şart 1, 2, 3 ve 5 tuttu (18 sahnenin hiçbirinde iz yükselmedi). Şart 4 tutmadı: seçenek açıkken kaskın arkasındaki ton 3,25 kod, sınır 1,351
+(yayımlanan 0,58, bir önceki seçenek 1,25). `k3` 2.1.19'a girmez. İkinci koşular yarıda kesildi, sonuçları yok.
+
+## Ek 7 (25 Aralık, 15.46; yeni aday h6'nın hiçbir sahnesinden geçmeden önce): ya hep ya hiç
+
+**Sebep**, yalnız `kask-karsi` sahnesinde arandı (`ton_kk.py`): yarım açılmak. Pay %55-70 arasındayken ağa yarısı figürün, yarısı tahmin olan bir geçmiş gidiyordu. Resme
+güvenilecek kadar benzediği için ağ onu alıyor ve figürün tonu kalıyor. Hep açık program 1,24, tek eşikli program 1,14 veriyor. İkinci sebep renk kısayolu: 10 koddan az ayrılan
+piksel sorulmayınca orada figürün geçmişi kalıyor (tek eşikle birlikte 1,38).
+
+**Aday** `k9` = `b6de8325` (`il.comp` `5619263a91b6d600…`): bir yer ya bütünüyle açılır (pay > %55) ya da yayımlanan geçmiş bit bit kalır. Renk kısayolu yok, yani sorulan piksel sabahki seçenekteki kadar.
+
+- **Yeni küme h6** (bu aday ve hiçbir yöntem bu sahnelerden geçmedi): `t-gemi`, `t-isin`, `t-savas` (yeni oyun resimleri), `t-pus` (parlak figür, 30 piksele çıkan dönüş, puslu duvar: tonun bozulduğu tür),
+  `t-ortu` (kıvrımlı örtü), `t-boya` (düz boya). h2, h4 ve h5 artık görülmüş kümeler: gerileme denetimi.
+- **Şartlar Ek 6'nınkiler**, h6 eklenerek: sınır 2 dört kümenin her sahnesinde; `g-perde`'de pay en çok yarı; sınır 3'ün sahne ölçüsü, 4 ve 5; üç zorunlu sınır; `ghost219`.
+- Bu kez ikinci koşu yok: açılan sahne tek koşuyla, yazıldığı gibi puanlanır. Dayanak kapalı program (h2'de yayımlananın kendisi).
+- Biri tutmazsa seçenek 2.1.19'dan çıkar.
+
