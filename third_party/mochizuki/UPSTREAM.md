@@ -1097,3 +1097,39 @@ Exact upstream engine sources staged: `nr_frame_reuse.cpp` (`365b6cd287890a8c544
 - Also in 2.0.2, from OpenNR v0.7.2-opennr: `5bcde34` (the runtime recovers after a wait runs out, `NR_WAIT_RECOVER=0`
   turns it off) in `nr_runtime.cpp`.
 - Not verified on a GPU.
+
+## 2.1.19 · v0.1.2-alpha · 25 Aralık 2026
+
+GitLab etiketi `561258f55ab1e220933597a01c2b7dd179d35269` kaydında,
+ağacı `f78709d47344953851eb9fec07bb2f6130a3c0d7`. Önceki kayıt
+`94190508acf079c8aa330c7bd2d778fdc0ca24b9`. Üçlü karşılaştırmada eski çekirdek
+tabanı `c538883`, 0.1.1 parçalarında `94190508`, yerel taban `b6de8325`.
+LICENSE MIT. THIRD_PARTY.md iki RDNA4 farkını linux/data altında tarif ediyor.
+TheAutomatic ortak yazar olarak geçiyor. Ona atfedilen ayrı projeden kod alınmıyor.
+[470 değişikliğin tek tek dosya, işlem ve nesne listesi](../../evidence/2.1.19/mochi/kaynak.tsv)
+aşağıdaki karar tablosunun parçasıdır.
+
+| Grup | Değişiklik | RX 9070 XT ve yerel karşılık | Aktarım kararı ve gerekçe |
+|---|---|---|---|
+| A1 | FP8 Swin, attention, FFN, GEMM, ViT, JSON ve derleme | ACO, eski çok seviyeli ağlar | Yalnız iki OPTIMIZED hedefi ayrı derle. Standart programların kaynak ve çıktıları sabit. Yeni seviye yok. |
+| A2 | İki RDNA4 farkı ve doğrulama değeri | MakeWeights, eski önbellek | Al. Kurulu modelden üret. Eski dosyayla karışmayı ve bozuk önbelleği önle. |
+| A3 | ACO, kabuk eşlemeleri ve eski INT4 kayıtlarının kalkması | PAL, Vulkan ikili hatları | Yalnız yeni SPIR-V ile eşleşen kayıtları ve gereken eşlemeleri al. Standart kayıtlar ve kurucunun 863 kopyalık dizini korunur. |
+| C1 | Yönlendirilmiş C32, ViT dolgusu, başlık maskesi, Silver 1080→1152 | nr_graph ve nr_native_plan | Yalnız yeni programlar. Standart Silver 1088 kalır. |
+| C2 | Çıkış programının 2048 baytlık sabit tablosu | Yerel PAL okuyucu | Yalnız beklenen uzunluk ve özetle al. Mevcut dolgu denetimi sürer. |
+| C3 | Ağ ve dosya seçimi, geçersiz geçmiş çiftleri, API değişiklikleri | OptiScaler INI, iki sabit geçmiş yuvası | Ağ gereksinimini elle taşı. Üst kaynağın değişken yuvaları ve slot_pairs burada yok. Eksik veride standart ağ seçilir. |
+| X1 | RDNA3, 3.5, eski INT4 tabloları | Ayrı yerel FP16 yolu | Alma. RX 7000 ve RX 6000 uygulamaları aynı kalır. |
+| X2 | D3D12 Direct plan, dış ACO, katman başına tablo | Yerel yol Vulkan | İleride ayrı çalışma. |
+| X3 | RenoDX bant süzgeci döngüsünü sekizli açma | Yerel görünüm | Alma. İşlem sırasını koruyan bir hız iyileştirmesi. Görünüm dosyaları kilitli. |
+| X4 | Köprüde komut listesi, cihaz kaybı, farklı kuyruk kopyaları, Vulkan instance ve kullanım bayrakları, DXVK, ReShade, sayaçlar, menü | Üst kaynağın ASI ve ReShade barındırıcıları yok | Alma. Yerel bekleme ve zamanlamaya müdahale yok. |
+| X5 | Linux INT4 katmanı, Proton, kurulum, paralel derleme ve Linux çekirdeği | Windows ürünü | Alma. Linux tarafında yalnız A1 ve A2 girdileri gerekli. |
+| X6 | Windows paket, yükleyici, INT4 aracı, ACO üretim kontrolleri, paralel derleme | Bizim kurucu ve derleme | Resmî kaynak kontrolünde doğrula. Ürün kurucusu, HUD ve yeniden kullanım algoritması aynı kalır. |
+| D1 | Sürüm, mimari, bağımlılıklar ve Vulkan-Headers 1.4.363 | Kaynak denetimi | Sabit kimlikleri doğrula. NGX karşılaştırması standart ağlara ait. |
+
+Frame Reuse kaynakları, çift ve zincir başlıkları, 11 gölgelendirici aynı.
+Linux üzerinde RX 9070 XT için üst kaynağın bildirdiği 1440p ağ süreleri Small için
+5,33 ve 4,17 ms, Silver için 9,05 ve 7,61 ms. Lemmylevni FPS ölçümü yapılmadı.
+
+Geri dönüş için çalışma dalının `b6de8325027c6d2926cdf799ec077fd70da8f07a` kaydı,
+[51786668369](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51786668369)
+koşusunun 15 işi geçti. Actions çıktısı `17852161211`, 418739859 bayt, dış arşiv SHA-256
+`48f11d5f09bd17fbfe04bc5322125b80334be54b9c3693e7564471c72840e85b`.
