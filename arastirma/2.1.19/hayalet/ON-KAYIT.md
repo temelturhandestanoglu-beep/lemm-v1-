@@ -84,3 +84,45 @@ Sebep, Mustafa'nın "FPS'i düşürmeyecek" şartı. Kuralın yükü sayıldı (
 - **Alınma şartı:** `ghost219` değişmeyen sınırlarla geçer; üç zorunlu sınır tutar; bugünkü seçeneğin tuttuğu hiçbir sınır bozulmaz; `h-kumas` ve `g-perde`'de iz bugünkü seçenekten en çok 0,3 puan fazla olur. Biri tutmazsa seçenek `2ea14203`'teki hâliyle kalır.
 
 **Sonuç (08.36):** alınmadı. `ghost219` ve üç zorunlu sınır tuttu; `g-perde` 3,00'te +0,32 puan, `g-duz`'de iki sınır bozuldu. Ayrıntı `SONUC.md`'de.
+
+## Ek 6 (25 Aralık, 14.07; aday aşağıdaki görülmemiş sahnelerin hiçbirinden geçmeden önce): iz hiçbir yerde yükselmeyecek
+
+İstek (11.47): "Hayalet izinin bazı yerlerde yükselmesini beğenmedim, ya düzelt yada bu haliyle teslim etme." Söz (11.50 ve 12.25): hiçbir sahnede yükseltmeyen
+bir hâli bulunmazsa seçenek 2.1.19'dan bütünüyle çıkar.
+
+**Neden yükseliyordu.** Seçenek, yeni açılan yerde ağa geçmiş olarak bir tahmin veriyor: NR'nin orada yapacağı değişiklik çevreden alınıyor. Çevrede NR tek bir şey
+yapıyorsa (düz duvar, kumaş) tahmin doğru. Yapmıyorsa (mozaik, güneş vuran şerit, tuğla) yanlış, ve yanlış tahmin yayımlanan Sade'nin bıraktığından büyük bir basamak
+bırakıyor. İkinci sebep: "yerinde duran" görüntüyü geçmiş sayan kural, mermerde açılan piksellerin %46'sına başka bir taşın görüntüsünü koyuyordu.
+
+**Aday** (`il.comp` `5d642f24d05a84a8…`, laboratuvarda `k3`):
+
+- Adım 0 yayımlanan geçmişi olduğu gibi yazar, değişikliği yalnız alfada bekletir. Açılan dört pikselden biri çevresine bakar: geçen karenin artışları, aynı yüzeyde 24 yer.
+  NR'nin orada yaptığı değişikliğin ayrışması 2 kodun altındaysa "denk", 3'ün üstündeyse değil.
+- Adım 6 denk olanların payını 128×128'lik bölgelerde toplar. Adım 4, çevredeki bölgelerin payı %55'i geçtikçe açar, %70'te tam açıktır. Altında geçmiş, yayımlanan Sade'ninkidir.
+- Gizleyen ile gizlenen 10 koddan az ayrılıyorsa hiç sorulmaz (kartın yükü): sert dokulu sahnelerde sorulan piksel %20-29'dan %7-8'e iner.
+- `ghost219` değişmeyen sınırlarla (2 ve 1,5 kod) geçiyor: en zor yer 1,93, uzakta 1,24.
+
+**Ölçünün kendi dağılımı.** Yayımlanan program iki kez, ikincisinde her dizinin ilk karesinde tek pikselin tek kanalı bir kod farklı: pay `g-perde` 9,9 → 17,6,
+`g-mermer` 37,0 → 35,8, `g-sponza` 19,1 → 18,3, `g-gece` 18,0 → 17,5. Ağ girdideki en küçük farkı bütün resme yayıyor. Sınır 2'nin payı (+0,2) bu dağılımın çok altında;
+sınır **gevşetilmiyor**, onun yerine şu iki kural koşudan önce yazılıyor:
+
+1. **"Kapalı" sahne.** Bir sahnenin figürlü ve figürsüz bütün kareleri iki güçte de, aynı programın eşiği hiç geçmeyen hâliyle (`k3k`) bit bit aynıysa seçenek orada hiçbir şey
+   yapmamıştır. O sahnenin ölçüsü yayımlananınkidir ve iz yükselmemiştir.
+2. **Açılan sahne.** Aday ve kapalı hâli ikişer kez koşar (ikincisi tek kodu oynatılmış girdiyle); karşılaştırma iki koşunun ortalamasıyladır. Sınır aynı: pay en çok +0,2 puan,
+   basamak en çok +0,05 kod.
+
+**Sahneler**, derinliksiz, 2,00 ve 3,00, 12 kare:
+
+- **h5**, altı oyun resmi: `r-witcher`, `r-orman`, `r-kemer`, `r-uzay`, `r-mezar`, `r-lamba`. Hiçbir hayalet kümesinde kullanılmadı, hiçbir yöntem bunlardan geçmedi.
+- **h4**, altı kıvrımlı zemin. Bu kural o sahnelerden geçmedi (yayımlanan Sade ve Ekstrapolasyon geçti).
+- **h2**, itiraz edilen tablo. Artık görülmüş sahneler: sınav değil, gerileme denetimi. Yayımlananın eski ölçüsüyle de karşılaştırılır.
+
+**Şartlar.** Biri tutmazsa seçenek 2.1.19'dan bütünüyle çıkar (menü, INI anahtarı, motor, program, sınama), araştırma kaydı kalır. Bu kümelerle ikinci bir deneme yapılmaz.
+
+1. Sınır 2, üç kümenin her sahnesinde, iki güçte.
+2. `g-perde` ve `h-kumas`'ta pay yayımlananın en çok yarısı.
+3. Sınır 3'ün sahne ölçüsü (×1,03), sınır 4 ve sınır 5, üç kümede.
+4. Üç zorunlu Sade sınırı, seçenek açıkken: 2,836 / 1,000 / 1,351.
+5. `ghost219` değişmeyen sınırlarla.
+
+Sınır 1, sınır 3'ün ortalama ölçüsü ve sınır 6 olduğu gibi yazılır, karara girmez (Ek 3'teki gibi: tutmazsa seçenek test olarak kalır, açık gelmesi önerilmez).

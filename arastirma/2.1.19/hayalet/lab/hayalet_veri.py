@@ -1,11 +1,11 @@
 """hayalet_veri.py CIKTI [KUME] : figurlu / figursuz ESLI sahneler, Cronos yolu (titretme, gren, yumusatmasiz ornekleme, genisletilmis vektor, derinlik).
 Her sahne iki kez yazilir: figurlu ve ayni kameranin, ayni grenin, figursuz hali. Ikisinin farki, figurun arkasinda biraktigi hayalettir.
-h1: ayar kumesi. h2: sinav kumesi (kural donmadan puanlanmaz). h3: ikinci sinav kumesi, az dokulu zeminler (ON-KAYIT.md, Ek). h4: ucuncu, hayaletin ciktigi turden kivrimli zeminler (Ek 2).ESKI=1 ortami: eski oyun yolu (titretme ve genisletme yok, alan ortalamasi, az gren, derinlik verilmez)."""
+h1: ayar kumesi. h2: sinav kumesi (kural donmadan puanlanmaz). h3: ikinci sinav kumesi, az dokulu zeminler (ON-KAYIT.md, Ek). h4: ucuncu, hayaletin ciktigi turden kivrimli zeminler (Ek 2). h5: dorduncu, duvar yerine hic kullanilmamis alti oyun resmi (Ek 6).ESKI=1 ortami: eski oyun yolu (titretme ve genisletme yok, alan ortalamasi, az gren, derinlik verilmez)."""
 import sys,os
 EO=bool(os.environ.get("ESKI"))
 KUME=sys.argv[2] if len(sys.argv)>2 else 'h1'; out=sys.argv[1]
 src=open('/home/claude/renk/cronos_veri.py').read(); ns=src[src.index('import sys'):src.index("B={'c-duz'")]
-ns=ns.replace("sys.argv[2].split(',') if len(sys.argv)>2 else TUM","TUM").replace('default_rng(2077)','default_rng(%d)'%{'h1':31415,'h2':27182,'h3':16180,'h4':14142}[KUME]).replace('GW,GH=W3+2400,H3+400','GW,GH=W3+4200,H3+500'); exec(ns)
+ns=ns.replace("sys.argv[2].split(',') if len(sys.argv)>2 else TUM","TUM").replace('default_rng(2077)','default_rng(%d)'%{'h1':31415,'h2':27182,'h3':16180,'h4':14142,'h5':17320}[KUME]).replace('GW,GH=W3+2400,H3+400','GW,GH=W3+4200,H3+500'); exec(ns)
 GX,GY=np.meshgrid(np.arange(GW,dtype='f4'),np.arange(GH,dtype='f4')); bulut=lambda sy,sx: cv2.resize(rg.normal(0,1,(sy,sx)).astype('f4'),(GW,GH),interpolation=cv2.INTER_CUBIC); renk=lambda q,c:np.dstack([q*k for k in c]).astype('f4')
 def agaclar(n,kal,koyu):   # sis icinde soluk dal ve parmaklik
     m=np.zeros((GH,GW),'f4')
@@ -56,6 +56,13 @@ if KUME=='h4':   # hayaletin ciktigi tur: kivrimli kumas, perde, kumul; yavas ya
          'm-koyu':x_(0,2,3,3,1,0,-2,-3,-3,-1,0,2),'m-hardal':x_(0,1,3,5,5,3,1,-1,-3,-5,-4,-2)}
     FY={'m-yesil':[0,7,13,17,14,6,-4,-12,-18,-15,-7,3],'m-mavi':[0,-5,-10,-15,-18,-12,-2,8,15,18,10,0],'m-tugla':[0,6,12,18,20,11,0,-9,-16,-19,-10,1],'m-gri':[0,8,16,19,13,4,-7,-15,-20,-13,-5,6],
         'm-koyu':[0,-7,-13,-16,-14,-6,4,12,17,14,7,-2],'m-hardal':[0,5,11,15,17,10,2,-8,-14,-17,-12,-3]}
+if KUME=='h5':   # dorduncu sinav (Ek 6): arka plan olarak hicbir hayalet kumesinde kullanilmamis alti oyun resmi; biri koyu zeminde acik figur
+    B={'r-witcher':buyuk('witcher3',4200),'r-orman':buyuk('orman',4800),'r-kemer':buyuk('kemer',4000),'r-uzay':buyuk('bilimkurgu',4200)*.8,'r-mezar':buyuk('tombraider',4200),'r-lamba':buyuk('lamba',4200)}
+    T={'r-witcher':('helmet',.5),'r-orman':('neon',.9),'r-kemer':('motor',.45),'r-uzay':('mermer',1.),'r-mezar':('gi_renk',.6),'r-lamba':('kar',.35)}
+    YOL={'r-witcher':[(0,0),(2,0),(3,0),(4,0),(3,0),(1,0),(0,0),(-2,0),(-3,0),(-2,0),(0,0),(1,0)],'r-orman':[(0,0)]*12,'r-kemer':[(0,0),(8,0),(17,0),(25,1),(28,0),(19,-1),(7,0),(-4,0),(-14,0),(-22,0),(-12,0),(-3,0)],
+         'r-uzay':[(0,0),(0,0),(1,0),(1,0),(2,0),(1,0),(0,0),(0,0),(-1,0),(-2,0),(-1,0),(0,0)],'r-mezar':[(0,0),(-5,0),(-9,0),(-14,1),(-17,0),(-11,0),(-4,0),(3,0),(9,0),(15,0),(10,-1),(2,0)],'r-lamba':[(0,0),(0,0),(0,0),(0,0),(1,0),(3,0),(5,0),(5,0),(3,0),(1,0),(0,0),(0,0)]}
+    FY={'r-witcher':[0,8,15,19,16,8,-3,-12,-19,-17,-8,2],'r-orman':[0,-7,-14,-19,-16,-7,5,13,20,17,8,-2],'r-kemer':[0,5,9,13,12,6,-2,-9,-14,-13,-6,3],
+        'r-uzay':[0,9,16,18,12,3,-8,-16,-19,-12,-3,7],'r-mezar':[0,-4,-9,-13,-12,-5,4,11,14,12,5,-3],'r-lamba':[0,6,13,19,20,11,-1,-12,-20,-16,-6,5]}
 AD=list(B); PR=os.environ.get('PARCA',''); YAZ=AD if not PR else AD[:len(AD)//2] if PR=='a' else AD[len(AD)//2:]; A2=[x for a in YAZ for x in(a,a+'-bos')]   # PARCA=a|b: yalniz yarisi yazilir, cekilen rastgele sayilar ayni
 o=open(out,'wb'); K=open(out+'.kat','wb'); TZ=open(out+'.temiz','wb')   # temiz: grensiz kare (yalniz olcum icin)
 def genislet(mv,dep):
@@ -65,7 +72,7 @@ def genislet(mv,dep):
             M=np.float32([[1,0,i],[0,1,j]]); d=cv2.warpAffine(dep,M,(W,H),flags=cv2.INTER_NEAREST|cv2.WARP_INVERSE_MAP,borderMode=cv2.BORDER_REPLICATE); v=cv2.warpAffine(mv,M,(W,H),flags=cv2.INTER_NEAREST|cv2.WARP_INVERSE_MAP,borderMode=cv2.BORDER_REPLICATE); b=d<e-1e-4; e[b]=d[b]; r[b]=v[b]
     return r
 for a in AD:
-    cx=800. if YOL[a][2][0]<0 else 420.; cx=min(cx,B[a].shape[1]/S-W-160) if a[0]=='g' else cx; cy=60.; fx=0.; FA=(buyuk(T[a][0],2600)*T[a][1]).astype('f4'); yaz=[[],[]]; kt=[[],[]]; tz=[[],[]]
+    cx=800. if YOL[a][2][0]<0 else 420.; cx=min(cx,B[a].shape[1]/S-W-160) if a[0] in 'gr' else cx; cy=60.; fx=0.; FA=(buyuk(T[a][0],2600)*T[a][1]).astype('f4'); yaz=[[],[]]; kt=[[],[]]; tz=[[],[]]
     for t in range(L):
         vx,vy=YOL[a][t]; cx+=vx; cy+=vy; f=pen(B[a],cx,cy); mv=np.zeros((H3,W3,2),'f4'); mv[...,0],mv[...,1]=(vx,vy) if t else (0,0); dep=np.full((H3,W3),.75,'f4'); kat=np.zeros((H3,W3),'u1')
         s,s0=1.4*np.sin(.9*t+.5),1.4*np.sin(.9*(t-1)+.5); fx+=FY[a][t]; m=omuz(310+fx,262+s,150)>0; g=pen(FA,240-fx,170-s); f2=f.copy(); f2[m]=g[m]; mv2=mv.copy(); mv2[m]=(-FY[a][t],-(s-s0)) if t else 0; dep2=dep.copy(); dep2[m]=.2; kat2=kat.copy(); kat2[m]=1

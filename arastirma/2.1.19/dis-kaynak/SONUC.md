@@ -59,6 +59,16 @@ satırı yok; günlüğün bir çökmeyi yazmamış olması da mümkün.
 ## Sınama
 
 - Burada (Linux): iş akışının Linux'taki bütün sınamaları. Eski kodda kırmızı olanlar: `sr_lifetime`, `dxgi_release_lifetime`, `exposure_hold`, `upscaler_time_api`.
-- Windows'ta: `tools/test-x86-bridge.cmd`, `tools/test-onr082.cmd`, `tools/test-mochizuki-list-split.cmd` (ürün dalının iş akışı). Aynı sınamalar düzeltmeden önceki
-  kodda: `.github/workflows/onr082-kirmizi.yml`. Sonuçlar aşağıya eklenecek.
+- Windows'ta, aynı sınamalar düzeltmeden önceki kodda ve düzeltilmiş kodda (`.github/workflows/onr082-kirmizi.yml`, koşu 51765376655 ve 51766103395):
+
+  | Sınama | Önceki kod | Yeni kod |
+  |---|---|---|
+  | Bağdaştırıcı listesinin sonu | hata | URUN_LISTE |
+  | İki `sl.interposer.dll` (ayrıca `dlssg` girdisiyle) | erişim hatası, iki koşuda da | URUN_SL |
+  | Anti-Lag 2, her sunuşta yeniden yazma | `amd_fidelityfx_framegeneration_dx12.dll+0x7c25`'te çöküş (10697. ve 509. kare) | bir kez yazılınca 6/6 sağlam |
+  | 32-bit köprü ve gizli pencere | 11 satır hata | geçti |
+  | Aynı anda açık iki ayrık geçiş | "one split transition still open" | geçti |
+
+- İlk laboratuvar koşusu (51764613652) sınamaların kendi üç kusurunu gösterdi: eksik `dxgi1_4.h`; "v1" aramasının depo adındaki `lemm-v1-` ile eşleşmesi;
+  koşucunun Windows'unda olmayan `ID3D12GraphicsCommandList7` ve üstünün istenmesi. Üçü düzeltildi, beklentiler gevşetilmedi.
 - Porttaki bir hata burada yakalandı: kişi korumasının görüntüsü bizde olmayan iki alanla isteniyordu (`capW`, `capH`); `nrgpu216` derlemedi, düzeltildi.

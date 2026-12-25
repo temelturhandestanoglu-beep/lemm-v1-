@@ -2,6 +2,8 @@
 
 24 Aralık 2026. İstek: "Aynı XeMFG gibi OpenFG'de de eski oyunlarda gecikme düşürücü ne yapabilirsin." Model sonucudur; oyunda ve RX 9070 XT'de denenmedi.
 
+**Kural 25 Aralık'ta değişti (`798feb7f`).** Aşağıdaki "Kural" ve "Model sonucu" bölümleri ilk hâli anlatır; bugünküsü en alttaki "Canlı kural".
+
 ## Sebep
 
 32 bit oyun kareyi köprüye verip hemen devam ediyor, yenisini 1–3 ms'de bitiriyor, sonra bir sonraki Present'te bir önceki karenin cevabını bekliyor. Bekleme fareyi okuduktan **sonra** olduğu için elindeki bitmiş kare o kadar yaşlanıyor.
@@ -66,3 +68,35 @@ Aralık, kartın oyunla NR'yi nasıl paylaştığına göredir (altı durum). Se
 ## Oyunda bakılacak
 
 `dx9-x86.log` 3.600 karede bir yazar: `late start: held … ms a frame, then waited … ms for the host, ready … ms before the card was free, … of … too late`. Beklenen: FPS aynı, geç kalan kare %1'in altı.
+
+## Canlı kural (`798feb7f`, 25 Aralık)
+
+ChatGPT'nin 2.1.19 incelemesi (11.22) şunu söyledi: tutma, önceki karelerin ölçümünden **tahmin** edilen bir ana göre yapılıyor. Yük birden değişirse ya da bir ölçüm kaybolursa sıradaki kareler geç kalır. Doğru. Köprünün gerçek kodu sahte saatle koşturulup (`dx9_overlap217.py`) eski kuralda üretildi:
+
+| Geçiş | Eski kural: geç kare / en uzunu | Yeni kural |
+|---|---:|---:|
+| Yükleme biter, kare 33 → 16 ms | 2 / 28 ms | 0 |
+| Bir ölçüm kaybolur | 2 / 21 ms | 0 |
+| 60 ölçüm kaybolur | 2 / 28 ms | 0 |
+| Yük birden ağırlaşır | 3 / 17 ms | 2 / 11 ms |
+
+**Nasıl çalışıyor.** Host, kart bir kareye **başladığı anda** bunu paylaşılan belleğe yazıyor (`dx9wire::Beat`). Oyunun sıradaki karesi o canlı işaretten sabit bir süre sonra başlıyor. Böylece her NR'nin yanına tam bir oyun çizimi düşüyor ve kare üretimi oyunun çiziminin arkasında beklemiyor. İşaret 3 kare gelmezse tutma bırakılıyor.
+
+- **Yer denemesi (`Early`):** ilk tutmadan önce oyun her karede 0,2 ms daha geç bırakılıyor. Cevaptan sonraki okuma dört kez üst üste 1 ms'den fazla uzarsa yer yok demek; 3.600 kare dinleniyor, sonra aralık 20.000'e kadar katlanıyor.
+- 11 ms'den kısa karede bırakıyor, 12 ms'nin üstünde yeniden başlıyor. CoD2 83 FPS dolayında açılıp kapanmıyor.
+
+| Yük | Kapalı | Açık |
+|---|---:|---:|
+| World at War, 1440p | 48,0–57,1 ms | 31,9–42,1 ms |
+| Call of Duty 2, 1440p | 41,0–46,4 ms | 27,1–35,9 ms |
+| 4K, 30 FPS, hafif oyun | 102,6–120,1 ms | 63,9–76,7 ms |
+
+FPS en kötü −%0,076; ağır oyunlarda 24 oturumun ortalaması −%0,04. Oyunun kendi çizimi 8 ms olduğunda kare aralığının dalgası (art arda erken ve geç) eski kuralda 17 ve 14,8 ms'ydi, şimdi seçenek kapalıyken neyse o.
+
+**Vazgeçilen kazanç:** oyunun kendi işi neredeyse NR kadar uzunsa (14 ms'ye 15 ms) artık tutulmuyor. Orada kazanç vardı ama kareler düzensizleşiyordu.
+
+**Sınama:** `tests/latency219.cpp` yeniden yazıldı: beş ağır çizim yükü, sekiz değişen oturum, dalga sınırı. İki bilerek bozuk hâl kırmızı: cevabı hemen toplamak (48 ihlal), başlangıcı son cevaptan saymak (88). Oyunda ve ekran kartında denenmedi.
+
+**Düzeltmeler.** 11.30'daki mesajda World at War'ın ve CoD2'nin kendi çizimi "1 ms'nin altında" diye kesin yazılmıştı; 0,9 ve 0,6 ms modelin varsayımı. 4K ağır oyundaki takılma "3–4 dakikada bir" değil, 2–4 dakikada bir.
+
+Betikler: `canli/` (`model.h` + `Canli.h` yeni kural, `Eski.h` önceki kural).
