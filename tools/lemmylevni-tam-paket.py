@@ -25,6 +25,7 @@ from pathlib import Path
 import re
 import sys
 import zipfile
+import rdna4_219
 import renodx217
 
 MODELS = {
@@ -98,6 +99,9 @@ COPY_PATH = re.compile(r'(?:aco|int4(?:-ultra|-performance)?)/(?:[A-Za-z0-9_-]+/
 def compact(contents):
     seen, rows = {}, []
     for n in sorted(contents):
+        # Keep each reviewed RDNA4 asset explicit, preserving the 863 published copy targets.
+        if n in rdna4_219.FILES:
+            continue
         if not n.startswith('dlssnr-amd/') or not COPY_PATH.fullmatch(n[11:]):
             continue
         h = sha(contents[n])
@@ -146,6 +150,7 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
             sys.exit(f'CI package already holds {clash}: PACKAGE_RELEASE.ps1 must refuse models')
         # This checkout builds 2.1.19. A missing, stale or edited guide cannot turn verification off.
         renodx217.ci_pair(ci)
+        rdna4_219.verify_files(names, ci.read)
         contents = {n: ci.read(n) for n in names if n != 'SHA256SUMS.txt'}
         contents.update(models)
         if runtimes:
@@ -200,7 +205,7 @@ def check_runtimes(old, new, added, removed, problems):
     prior = {n for n in old.namelist() if runtime(n)}
     if not required <= set(outputs) or not all(runtime(n) for n in outputs):
         problems.append('unexpected open-runtimes artifact contents')
-    if set(added) != (set(outputs) - prior) | set(renodx217.ADDED) or set(removed) != prior - set(outputs):
+    if set(added) != (set(outputs) - prior) | set(renodx217.ADDED) | set(rdna4_219.FILES) or set(removed) != prior - set(outputs):
         problems.append(f'installed file list changed: {added=} {removed=}')
     names = set(new.namelist())
     for name, path in outputs.items():
@@ -226,6 +231,10 @@ def check_fast_build(new, changed, problems, current, previous, runtimes):
     for name in sorted(set(changed) - allowed):
         problems.append(f'unexpected {current} change: {name}')
     renodx217.check_full(new, problems, current)
+    try:
+        rdna4_219.verify_files(new.namelist(), new.read)
+    except (ValueError, KeyError) as exc:
+        problems.append(str(exc))
     for name, required in markers.items():
         if name not in changed:
             problems.append(f'stale {previous} binary: {name}')
@@ -404,7 +413,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         lines += [
             f'- ZIP içinde {packed_count} dosya. {len(new_map)} kopya kurulum sırasında oluşturulur.',
             f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
-            (f'- `dlssnr-amd/` içindeki {len(dl)} dosyadan {len(renodx217.CHANGED)} tanesi değişir, {len(renodx217.ADDED)} tanesi eklenir. '
+            (f'- `dlssnr-amd/` içindeki {len(dl)} dosyadan {len(renodx217.CHANGED)} tanesi değişir, {len(renodx217.ADDED) + len(rdna4_219.FILES)} tanesi eklenir. '
              'Diğer bütün dosyalar 2.1.18 ile aynıdır.'
              if upgrade_2119 else
              f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '

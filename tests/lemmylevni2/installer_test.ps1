@@ -25,7 +25,7 @@ function CheckNrCopies([string]$base, [string]$arch) {
         }
     }
     $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
-    $wanted = 2094   # 2090 of 2.1.18, the two of the black-level restore and the two of Sade's option
+    $wanted = 2326   # 2090 published + 2 black-level + 2 ghost + 232 reviewed RDNA4 files
     Check ($total -eq $wanted) "$arch NR tree contains $wanted files (found $total)"
     $seen = @{}
     $bad = @()

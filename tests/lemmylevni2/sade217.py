@@ -12,6 +12,7 @@ import zipfile
 
 TOOLS = Path(__file__).resolve().parents[2] / 'tools'
 sys.path.insert(0, str(TOOLS))
+import rdna4_219
 import renodx217  # noqa: E402
 
 _spec = spec_from_file_location('lemmylevni_tam_paket', TOOLS / 'lemmylevni-tam-paket.py')
@@ -137,6 +138,8 @@ def from_ci(path, base):
         files[INI] = ci.read(INI)
         new_ini(base.read(INI), files[INI])
         files |= {name: shaders[name] for name in (*renodx217.CHANGED, *renodx217.ADDED)}
+        rdna4_219.verify_files(names, ci.read)
+        files.update({name: ci.read(name) for name in rdna4_219.FILES})
         # The new runtime must run beside the published shaders: everything else CI made for it is the same bytes.
         # The published package holds identical shaders once, the installer writes the copies its index lists.
         old, copies, same, wrong = set(base.namelist()), full.aliases(base), 0, []
@@ -203,6 +206,7 @@ def download(copy, full_path):
 
 
 def check(names, read):
+    rdna4_219.verify_files(names, read)
     require(len(names) == len({n.casefold() for n in names}), "Ambiguous entry")
     listed = rows(read(SUMS))
     require(set(names) - {SUMS} == set(listed), 'SHA256SUMS.txt and the package list different files')

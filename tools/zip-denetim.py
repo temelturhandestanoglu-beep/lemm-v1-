@@ -11,6 +11,7 @@ import hashlib
 import os
 import sys
 import zipfile
+import rdna4_219
 import renodx217
 
 MODELS = ('dlssnr-amd/dlssnr.bin', 'dlssnr-amd/dlssnr-small.bin')
@@ -40,6 +41,10 @@ def main(argv):
             problems.append('missing or unrecognized installer version')
         if candidate:
             renodx217.check_full(z, problems)
+            try:
+                rdna4_219.verify_files(names, z.read)
+            except (ValueError, KeyError) as exc:
+                problems.append(str(exc))
             for name in (*renodx217.PAIR, *renodx217.CHANGED, *renodx217.ADDED):
                 if name in names:
                     print(f'FAST_SHADER {name} SHA256={sha(z.read(name))}')

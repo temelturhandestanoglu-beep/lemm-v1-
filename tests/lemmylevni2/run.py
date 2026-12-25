@@ -363,9 +363,18 @@ def check_mochizuki_hotfix(root):
     up = read(root, 'third_party/mochizuki/UPSTREAM.md') or ''
     if '94190508acf079c8aa330c7bd2d778fdc0ca24b9' not in up:
         return 'UPSTREAM.md does not record the hotfix pin'
+    target = '561258f55ab1e220933597a01c2b7dd179d35269'
+    tree = 'f78709d47344953851eb9fec07bb2f6130a3c0d7'
+    if target not in up or tree not in up:
+        return 'UPSTREAM.md does not record the v0.1.2-alpha commit and tree'
     wf = read(root, '.github/workflows/lemmylevni-2.yml') or ''
-    if 'sha=94190508acf079c8aa330c7bd2d778fdc0ca24b9' not in wf:
-        return 'the upstream build is not pinned to the hotfix'
+    job = cut(wf, '  mochizuki-kaynak:', '  hareket:') or ''
+    for pin in ("NR_VERSION: '0.1.2-alpha'", 'sha=' + target,
+                'base_sha=94190508acf079c8aa330c7bd2d778fdc0ca24b9',
+                'test "$(git -C "$src" rev-parse HEAD^)" = "$base_sha"',
+                'test "$(git -C "$src" rev-parse HEAD^{tree})" = ' + tree):
+        if pin not in (line.strip() for line in job.splitlines()):
+            return 'mochizuki-kaynak is missing its upstream pin: ' + pin
     return None
 
 

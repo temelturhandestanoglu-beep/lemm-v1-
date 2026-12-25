@@ -109,6 +109,15 @@ jobs:
         run: |
           set -euo pipefail
           source tests/ci_vulkan218.sh
+          bash tests/mochi_core219.sh
+          python3 -B tests/lemmylevni2/rdna4_219.py
+          curl -fsSL --retry 3 https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-linux-x86_64-release.tar.gz -o "$RUNNER_TEMP/glslang219.tar.gz"
+          echo "b9b1f96acb898a62251b171f7695efcecfc206a530299054071919b06820f657  $RUNNER_TEMP/glslang219.tar.gz" | sha256sum -c -
+          mkdir -p third_party/mochizuki/toolchain/glslang
+          tar -xzf "$RUNNER_TEMP/glslang219.tar.gz" -C third_party/mochizuki/toolchain/glslang
+          python3 -B tools/rdna4_219.py build "$RUNNER_TEMP/dlssnr-amd"
+          g++ -std=c++20 -O0 -ffunction-sections -fdata-sections -Wl,--gc-sections -I. -I"$LEMMYLEVNI_VULKAN_HEADERS" -Ithird_party/mochizuki/windows/src/core tests/rdna4_switch219.cpp -l:libvulkan.so.1 -lcrypto -o "$RUNNER_TEMP/switch219"
+          env -u VK_INSTANCE_LAYERS "$RUNNER_TEMP/switch219" "$RUNNER_TEMP/dlssnr-amd"
           python3 -I -B tests/lemmylevni2/fast_warm217.py
           python3 -I -B tests/lemmylevni2/lifetime217.py
           python3 -I -B tests/lemmylevni2/input_reuse217.py
@@ -362,7 +371,7 @@ jobs:
       contents: read
     env:
       GIT_TERMINAL_PROMPT: '0'
-      NR_VERSION: '0.1.1-alpha-hotfix'
+      NR_VERSION: '0.1.2-alpha'
       NR_GE_PROTON: 'GE-Proton11-17'
     steps:
       - uses: actions/checkout@v4
@@ -373,27 +382,32 @@ jobs:
       - name: Sabit MIT kaynak agacini al ve dogrula
         run: |
           set -euo pipefail
-          src="$RUNNER_TEMP/mochizuki011"
-          out="$RUNNER_TEMP/mochizuki011-out"
+          src="$RUNNER_TEMP/mochizuki012"
+          out="$RUNNER_TEMP/mochizuki012-out"
           mkdir "$src" "$out"
           git -C "$src" init -q
-          sha=94190508acf079c8aa330c7bd2d778fdc0ca24b9
-          git -C "$src" fetch --no-tags --depth=1 https://gitlab.com/mochizuki0323/DLSSNR-AMD.git "$sha"
+          sha=561258f55ab1e220933597a01c2b7dd179d35269
+          base_sha=94190508acf079c8aa330c7bd2d778fdc0ca24b9
+          git -C "$src" fetch --no-tags --depth=2 https://gitlab.com/mochizuki0323/DLSSNR-AMD.git "$sha"
           git -C "$src" checkout --detach FETCH_HEAD
           test "$(git -C "$src" rev-parse HEAD)" = "$sha"
-          test "$(git -C "$src" rev-parse HEAD^{tree})" = c47fe9e0cd1b26c2f00ff6787d2614f8d5e9490f
-          test "$(git -C "$src" rev-parse HEAD:windows)" = 4e8ab0bea54a3ff4df07926a477813a589d4d07e
-          test "$(git -C "$src" rev-parse HEAD:linux)" = 9b230306333adf310c1be1d21baecf3f358699fa
+          test "$(git -C "$src" rev-parse HEAD^)" = "$base_sha"
+          test "$(git -C "$src" rev-parse HEAD^{tree})" = f78709d47344953851eb9fec07bb2f6130a3c0d7
+          test "$(git -C "$src" rev-parse HEAD:windows)" = 9bd8eb45e5a88e672be701a4c2ce8d0e92fd7cca
+          test "$(git -C "$src" rev-parse HEAD:linux)" = d50d2f49b3a34e326deb503f56ba89e27155d977
           test "$(git -C "$src" rev-parse HEAD:LICENSE)" = 9c35cf6e7eed65947fea020e4252bf1462914fde
-          test "$(git -C "$src" rev-parse HEAD:fetch_deps.sh)" = 665e1da2626f537d0107e8481485624d9451d179
-          test "$(git -C "$src" rev-parse HEAD:THIRD_PARTY.md)" = d2ecd8eacf1c3a6cde137000bb8e6062c5339809
+          test "$(git -C "$src" rev-parse HEAD:fetch_deps.sh)" = 2e0e36a760193be95620271370080450352cf893
+          test "$(git -C "$src" rev-parse HEAD:THIRD_PARTY.md)" = 26c6e8bff812a7f8c1912b9ca2b940f66ccbeeca
           test "$(git rev-parse HEAD:third_party/mochizuki/windows/shaders/frame-reuse)" = "$(git -C "$src" rev-parse HEAD:windows/shaders/frame-reuse)"
-          test "$(git rev-parse HEAD:third_party/mochizuki/windows/build/build_frame_reuse.sh)" = "$(git -C "$src" rev-parse HEAD:windows/build/build_frame_reuse.sh)"
+          # Upstream parallelized the build. Keep the local serial script pinned to the hotfix and compare all outputs.
+          test "$(git rev-parse HEAD:third_party/mochizuki/windows/build/build_frame_reuse.sh)" = "$(git -C "$src" rev-parse HEAD^:windows/build/build_frame_reuse.sh)"
+          test "$(git -C "$src" rev-parse HEAD:windows/build/build_frame_reuse.sh)" = 48b387c20b110d339e67d80c99a01166ec85c8b9
+          test "$(git -C "$src" rev-parse HEAD:windows/build/parallel.sh)" = dd47e8a8480327b9ec4b30cbec00cc9a63388f2c
           # The local C++ implementation adds one explicit Vulkan flags conversion for MSVC C2397.
           src_core=windows/src/core
           aspect='aspects(f.format)&VK_IMAGE_ASPECT_DEPTH_BIT?VK_IMAGE_ASPECT_DEPTH_BIT:VK_IMAGE_ASPECT_COLOR_BIT'
           sed "s/${aspect}/VkImageAspectFlags(&)/" "$src/$src_core/nr_frame_reuse.cpp" | cmp - "third_party/mochizuki/$src_core/nr_frame_reuse.cpp"
-          for f in nr_frame_reuse.hpp nr_frame_chain.hpp; do
+          for f in nr_frame_reuse.hpp nr_frame_chain.hpp nr_frame_pair.hpp; do
             test "$(git rev-parse "HEAD:third_party/mochizuki/windows/src/core/$f")" = "$(git -C "$src" rev-parse "HEAD:windows/src/core/$f")"
           done
           git -C "$src" archive --format=tar.gz --prefix="DLSSNR-AMD-$NR_VERSION/" -o "$out/Mochizuki-$NR_VERSION-source.tar.gz" "$sha"
@@ -406,29 +420,35 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ca-certificates git curl cmake ninja-build mingw-w64 g++ python3 p7zip-full openssl osslsigncode
-          cd "$RUNNER_TEMP/mochizuki011"
+          cd "$RUNNER_TEMP/mochizuki012"
           export NR_JOBS=$(nproc) NR_SIGN=0 NR_INT4=1
           unset NR_MODEL_SILVER_AARDWOLD NR_MODEL_SMALL_FP8
           bash fetch_deps.sh --windows
           bash windows/build/build_package.sh
+          NR_GLSLANG="$PWD/toolchain/glslang/bin/glslang" bash "$GITHUB_WORKSPACE/third_party/mochizuki/windows/build/build_frame_reuse.sh" "$RUNNER_TEMP/frame-local"
+          diff -r "$RUNNER_TEMP/frame-local" artifacts/windows/package-build/package/dlssnr-amd/shaders/frame-reuse
           for a in x86_64 i686; do
-            z=(windows/package/DLSSNR-AMD-Vulkan-Windows-*-"$a".zip); test "${#z[@]}" = 1 && test -f "${z[0]}"
-            cp "${z[0]}" "$RUNNER_TEMP/mochizuki011-out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-$a.zip"
+            z=(windows/package/DLSSNR-AMD-Vulkan-Windows-*-"$a".zip)
+            test "${#z[@]}" = 1
+            test "${z[0]}" = "windows/package/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-$a.zip"
+            test -f "${z[0]}"
+            cp "${z[0]}" "$RUNNER_TEMP/mochizuki012-out/"
           done
           git diff --exit-code
-          cp artifacts/ref/dxvk-ge/ge-proton "$RUNNER_TEMP/mochizuki011-out/dxvk-ge-proton.txt"
-          cp artifacts/ref/dxvk-ge/version "$RUNNER_TEMP/mochizuki011-out/dxvk-version.txt"
+          cp artifacts/ref/dxvk-ge/ge-proton "$RUNNER_TEMP/mochizuki012-out/dxvk-ge-proton.txt"
+          cp artifacts/ref/dxvk-ge/version "$RUNNER_TEMP/mochizuki012-out/dxvk-version.txt"
       - name: Mimari, shader, ACO, lisans ve model dislama denetimi
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/mochizuki011-out"
-          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-x86_64.zip" 64
-          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-i686.zip" 32
+          out="$RUNNER_TEMP/mochizuki012-out"
+          build="$RUNNER_TEMP/mochizuki012/artifacts/windows/package-build"
+          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-x86_64.zip" 64 --staged "$build/package"
+          python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-i686.zip" 32 --staged "$build/package-i686"
           (cd "$out" && sha256sum -- *.zip *.tar.gz *.txt *.md > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: mochizuki-011-upstream-development-only
-          path: ${{ runner.temp }}/mochizuki011-out/
+          name: mochizuki-012-upstream-development-only
+          path: ${{ runner.temp }}/mochizuki012-out/
           if-no-files-found: error
           retention-days: 1
 
