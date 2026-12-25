@@ -3,6 +3,7 @@
 #include "DlssNr_ExposureScan.h"
 
 #include <Config.h>
+#include <dlssnr/backend/Selector.h>
 #include <Util.h>
 
 #include <algorithm>
@@ -301,9 +302,18 @@ void Adopt(ID3D12Resource* resource, const std::string& shape, unsigned int byte
     LOG_INFO("DLSS-NR exposure scan: candidate {} -- {}", g_scan.tracked.size(), shape);
 }
 
+// Whether anything will ever read what is recorded. Only NVIDIA's pass does (Tick). With mochizuki's engine the scan
+// held up to 64 of the game's own buffers for nothing, and looked at every resource and view the game made (after F5's
+// fix for its issue 480, where copying them hung a game; that copy never ran with this engine).
+bool Recording()
+{
+    return Config::Instance()->DlssNrEnabled.value_or_default() &&
+           Backend::ActiveKindFromConfig() != Backend::Kind::Mochizuki;
+}
+
 void NoteResource(const D3D12_RESOURCE_DESC* desc, ID3D12Resource* resource)
 {
-    if (!Config::Instance()->DlssNrEnabled.value_or_default())
+    if (!Recording())
         return;
 
     if (desc == nullptr || resource == nullptr)
@@ -357,7 +367,7 @@ void NoteUav(ID3D12Resource* resource, const D3D12_UNORDERED_ACCESS_VIEW_DESC* d
     //
     // Recording is a resource description and a pointer. What is genuinely risky -- reading a buffer
     // the game owns, on an assumption about its state -- lives in Tick, and that is still gated.
-    if (!Config::Instance()->DlssNrEnabled.value_or_default())
+    if (!Recording())
         return;
 
     if (resource == nullptr)

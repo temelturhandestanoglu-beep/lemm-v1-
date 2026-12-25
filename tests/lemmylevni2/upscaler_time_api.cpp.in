@@ -1,0 +1,54 @@
+// The present of a D3D12 frame generation swapchain reads the upscaler's GPU time. A D3D11 upscaler takes the pointer for a
+// D3D11 context, so it must never get the D3D12 queue (F5 0.1.44 #494: Skyrim with a mod's own D3D12 swapchain).
+#include <cassert>
+#include <optional>
+#include <string>
+#include <vector>
+enum class API { DX11, DX12 };
+enum class SwapchainInteropApi { None, Dx11wDx12 };
+struct ID3D11DeviceContext { void Release() {} };
+struct ID3D11Device
+{
+    ID3D11DeviceContext context;
+    void GetImmediateContext(ID3D11DeviceContext** out) { *out = &context; }
+};
+struct ID3D12CommandQueue {};
+struct DetailedGpuTime { std::string name; double ms; bool total; };
+struct Feature
+{
+    API api;
+    void* got = nullptr;
+    API Api() const { return api; }
+    std::optional<double> ReadUpscalerTime(void* p) { got = p; return 1.0; }
+    void ReadDetailedGpuTimes(void* p, std::vector<DetailedGpuTime>&) { assert(p == got); }
+};
+struct Fg
+{
+    int reads = 0;
+    std::optional<double> ReadGpuTime(ID3D12CommandQueue*) { ++reads; return 2.0; }
+    const char* Name() { return "FG"; }
+} fgObject, *fg = &fgObject;
+struct
+{
+    SwapchainInteropApi swapchainInteropApi {};
+    ID3D11Device* currentD3D11Device {};
+    ID3D12CommandQueue* currentCommandQueue {};
+    std::vector<DetailedGpuTime> detailedGpuTimes;
+} state;
+std::optional<double> Present(Feature* currentFeature)
+{
+    @READ@
+    return upscalerTimeOpt;
+}
+int main()
+{
+    ID3D11Device device;
+    ID3D12CommandQueue queue;
+    state.currentCommandQueue = &queue;
+    Feature dx12 { API::DX12 }, dx11 { API::DX11 };
+    assert(Present(&dx12) && dx12.got == &queue && fg->reads == 1);
+    assert(!Present(&dx11) && !dx11.got && fg->reads == 2); // frame generation's own time still counts
+    state.swapchainInteropApi = SwapchainInteropApi::Dx11wDx12;
+    state.currentD3D11Device = &device;
+    assert(Present(&dx11) && dx11.got == &device.context && fg->reads == 2);
+}

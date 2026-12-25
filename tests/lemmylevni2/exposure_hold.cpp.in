@@ -1,0 +1,68 @@
+// The search for the exposure a game keeps to itself is read by NVIDIA's pass alone. With mochizuki's engine it must not
+// hold the game's buffers. (F5 0.1.44 #489/#491: the search hung a game; ours never copied them, but held 64 in Cronos.)
+#include <algorithm>
+#include <cassert>
+#include <mutex>
+#include <string>
+#include <vector>
+#define LOG_INFO(...) ((void) 0)
+#define LOG_WARN(...) ((void) 0)
+enum DXGI_FORMAT { DXGI_FORMAT_UNKNOWN };
+enum { D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS = 4 };
+struct D3D12_RESOURCE_DESC { int Dimension = 1; unsigned Width = 16, Height = 1, DepthOrArraySize = 1; DXGI_FORMAT Format {}; int Flags = 4; };
+struct D3D12_UNORDERED_ACCESS_VIEW_DESC {};
+struct ID3D12Resource
+{
+    D3D12_RESOURCE_DESC desc {};
+    int refs = 1, asked = 0;
+    void AddRef() { ++refs; }
+    D3D12_RESOURCE_DESC GetDesc() { ++asked; return desc; }
+};
+struct Option { bool value; bool value_or_default() const { return value; } };
+struct Config
+{
+    Option DlssNrEnabled { true };
+    static Config* Instance() { static Config config; return &config; }
+};
+namespace DlssNr
+{
+namespace Backend
+{
+enum class Kind { Mochizuki, Off };
+Kind active = Kind::Mochizuki;
+Kind ActiveKindFromConfig() { return active; }
+}
+namespace ExposureScan
+{
+constexpr size_t kMaxCandidates = 64;
+struct Tracked { ID3D12Resource* resource {}; std::string shape; bool isBuffer {}; unsigned bytes = 4; DXGI_FORMAT texFormat {}; };
+struct { unsigned examined = 0; std::vector<Tracked> tracked; bool complained = false; unsigned nearMissLogged = 0; } g_scan;
+std::mutex g_scanMutex;
+bool LooksLikeANumber(const D3D12_RESOURCE_DESC& rd, std::string*, unsigned*, bool*, DXGI_FORMAT*) { return rd.Width <= 128; }
+@NOTE@
+}
+}
+int main()
+{
+    using namespace DlssNr;
+    const D3D12_UNORDERED_ACCESS_VIEW_DESC view {};
+    std::vector<ID3D12Resource> game(100);
+    for (auto& r : game)
+    {
+        ExposureScan::NoteResource(&r.desc, &r);
+        ExposureScan::NoteUav(&r, &view);
+    }
+    for (const auto& r : game)
+        assert(r.refs == 1 && !r.asked);
+    assert(ExposureScan::g_scan.tracked.empty());
+    // Any other route still records them, before anybody asks for the search.
+    Backend::active = Backend::Kind::Off;
+    for (auto& r : game)
+        ExposureScan::NoteUav(&r, &view);
+    assert(ExposureScan::g_scan.tracked.size() == 64 && game[0].refs == 2 && game[99].refs == 1);
+    ExposureScan::g_scan.tracked.clear();
+    Config::Instance()->DlssNrEnabled.value = false;
+    for (auto& r : game)
+        ExposureScan::NoteUav(&r, &view);
+    assert(ExposureScan::g_scan.tracked.empty());
+}

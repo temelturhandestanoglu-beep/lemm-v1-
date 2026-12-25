@@ -68,6 +68,13 @@ EXTRACTS = {
         '@ERASE@': ('OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp',
                     '// Remove feature from context map', '// Fallback Error Handling'),
     },
+    'exposure_hold.cpp.in': {
+        '@NOTE@': ('OptiScaler/dlssnr/DlssNr_ExposureScan.cpp', 'void Adopt(ID3D12Resource* resource', 'void Tick(ID3D12Device* device'),
+    },
+    'upscaler_time_api.cpp.in': {
+        '@READ@': ('OptiScaler/hooks/FG_Hooks.cpp', '            std::optional<double> upscalerTimeOpt {};',
+                   '            if (upscalerTimeOpt.has_value())\n            {\n                auto upscalerTime'),
+    },
     'streamline_tags.cpp.in': {
         '@TAGS@': ('OptiScaler/inputs/FG/Streamline_Inputs.cpp',
                    'void Sl_Inputs::reportTagState(', 'bool Sl_Inputs::reportResource('),

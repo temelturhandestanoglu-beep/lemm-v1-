@@ -1281,10 +1281,15 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             }
             else if (state.swapchainInteropApi == SwapchainInteropApi::None && state.currentCommandQueue != nullptr)
             {
-                if (upscalerTimeOpt = currentFeature->ReadUpscalerTime(state.currentCommandQueue);
-                    upscalerTimeOpt.has_value())
+                // A D3D11 upscaler takes this pointer for a D3D11 context: a D3D11 game that presents through a D3D12
+                // swapchain of a mod's own (Skyrim with Community Shaders) crashed here.
+                if (currentFeature->Api() != API::DX11)
                 {
-                    currentFeature->ReadDetailedGpuTimes(state.currentCommandQueue, state.detailedGpuTimes);
+                    if (upscalerTimeOpt = currentFeature->ReadUpscalerTime(state.currentCommandQueue);
+                        upscalerTimeOpt.has_value())
+                    {
+                        currentFeature->ReadDetailedGpuTimes(state.currentCommandQueue, state.detailedGpuTimes);
+                    }
                 }
 
                 if (auto fgGpuTime = fg->ReadGpuTime(state.currentCommandQueue))
