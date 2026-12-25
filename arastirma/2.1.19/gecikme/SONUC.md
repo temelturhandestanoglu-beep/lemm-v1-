@@ -111,3 +111,19 @@ Kod okuması (`08e6440e`): işaret (`Beat219::Tell`) kare üretiminden önce, ik
 2. Tutma çalışıyor, kazanç OpenFG'nin gösterme sırasında geri gidiyor.
 
 Ayıran satırlar `dx9-x86.log`'da: `late start: held/let go` ve 3.600 karede bir `late start: … frames held, … ms a frame`.
+
+## Takılı kalan deneme beklemesi (ChatGPT buldu, 26 Aralık'ta üretildi)
+
+`Latency219.h`, 2.1.19'da duruyor. Yer denemesi (`Early`) sürerken ortalama kare 12 ms'nin altına inerse `Frame` erken dönüyor ve `early` sıfırlanmıyor. Oyun her karede o kadar geç bırakılmaya devam ediyor; kare 12 ms'nin üstüne çıkana, duraklama olana ya da NR kapanana kadar.
+
+Gerçek başlıkla ve basit bir döngüyle (`canli/erken-takilir.cpp`; `Latency219.h` yanına konur):
+
+| Oyunun işi | Kart, önce → sonra | Takılan bekleme | FPS | Olması gereken |
+|---|---|---:|---:|---:|
+| 2 ms | 14 → 9 ms | 4,5 ms | 111 | 111 |
+| 5 ms | 12,5 → 9 ms | 4,5 ms | 105 | 111 |
+| 4 ms | 12,5 → 8 ms | 4,5 ms | 118 | 125 |
+| 7 ms | 12,5 → 9 ms | yok | 111 | 111 |
+
+Yalnız 83 gerçek FPS'in üstüne, tam yarım saniyelik deneme sırasında çıkılırsa olur. Mustafa'nın günlüklerindeki oyunlar 48–77 gerçek FPS'te. Düzeltme tek satır: tutma yokken de ortalama eşiğin altındaysa denemeyi sıfırla (`Gap()`); aynı döngüde bekleme 0'a iniyor. Ürün koduna konmadı.
+
