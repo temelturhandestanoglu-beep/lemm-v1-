@@ -2257,9 +2257,9 @@ static int PrepareRdna4(const std::filesystem::path& data, int request, bool rdn
 {
     if (request != 2 && request != 3)
         return request;
-    const bool small = request == 2;
-    const int standard = small ? 1 : 0;
-    const char* name = small ? "CC_SMALL_FP8_OPTIMIZED" : "CC_SILVER_AARDWOLD_OPTIMIZED";
+    const bool isSmall = request == 2;
+    const int standard = isSmall ? 1 : 0;
+    const char* name = isSmall ? "CC_SMALL_FP8_OPTIMIZED" : "CC_SILVER_AARDWOLD_OPTIMIZED";
     const auto fallback = [&](const char* why)
     {
         nr::logf("[mochizuki] %s unavailable (%s), using the standard network", name, why);
@@ -2269,7 +2269,7 @@ static int PrepareRdna4(const std::filesystem::path& data, int request, bool rdn
         return fallback(!rdna4 ? "requires RX 9000" : "ACO disabled");
     const char* off = std::getenv("NR_NO_PERSIST");
     const char* levels = std::getenv("NR_PERSIST_LEVELS");
-    if (small && ((off && *off) || (levels && *levels)))
+    if (isSmall && ((off && *off) || (levels && *levels)))
         return fallback("persistent kernels overridden");
 
     struct Input { const char* path; const char* hash; };
@@ -2278,18 +2278,18 @@ static int PrepareRdna4(const std::filesystem::path& data, int request, bool rdn
     };
     for (const auto& file : files)
     {
-        if (std::strncmp(file.path, small ? "aco/r4-silver/" : "aco/r4-small/", small ? 14 : 13) == 0)
+        if (std::strncmp(file.path, isSmall ? "aco/r4-silver/" : "aco/r4-small/", isSmall ? 14 : 13) == 0)
             continue;
         if (WeightFileHash(data / file.path) != file.hash)
             return fallback(file.path);
     }
     // Pin the result independently of the hash file installed with the XOR difference.
-    const auto dir = data / "aco" / (small ? "r4-small" : "r4-silver");
-    const auto out = data / "aco-cache" / (small ? "r4-small.nrb" : "r4-silver.nrb");
-    const std::wstring stem = small ? L"CC_SMALL_FP8_OPTIMIZED" : L"CC_SILVER_AARDWOLD_OPTIMIZED";
-    const char* pinned = small ? "d0e0a91cb3b399dbc006805b4a17ec63141d27f71922a031383c9909216d2829"
+    const auto dir = data / "aco" / (isSmall ? "r4-small" : "r4-silver");
+    const auto out = data / "aco-cache" / (isSmall ? "r4-small.nrb" : "r4-silver.nrb");
+    const std::wstring stem = isSmall ? L"CC_SMALL_FP8_OPTIMIZED" : L"CC_SILVER_AARDWOLD_OPTIMIZED";
+    const char* pinned = isSmall ? "d0e0a91cb3b399dbc006805b4a17ec63141d27f71922a031383c9909216d2829"
                                : "b9825303819d493e6ee007675ddef382f0326952570595a1b9b56084e0b3b649";
-    return MakeWeights(name, data / (small ? "dlssnr-small.bin" : "dlssnr.bin"), dir,
+    return MakeWeights(name, data / (isSmall ? "dlssnr-small.bin" : "dlssnr.bin"), dir,
                        (stem + L".delta").c_str(), (stem + L".bin.sha256").c_str(), out, pinned)
                ? request : standard;
 }

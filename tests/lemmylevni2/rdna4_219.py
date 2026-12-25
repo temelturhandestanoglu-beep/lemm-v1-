@@ -36,6 +36,8 @@ src = r'''
 #include <unordered_set>
 #include <vector>
 #include <openssl/sha.h>
+// Windows rpcndr.h can expose this macro via d3d12.h.
+#define small char
 namespace fs=std::filesystem;
 namespace nr { int logs; void logf(const char*,...){ ++logs; } }
 std::string Hex(unsigned char* hash) {
