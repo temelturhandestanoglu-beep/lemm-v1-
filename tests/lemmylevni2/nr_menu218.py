@@ -58,6 +58,7 @@ namespace Backend { struct MochizukiBackend {
 namespace AmdBridge{std::string StandDownNote(){return "";}}
 bool edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
 int requestedMode=-1, shownMode=-1, modeDraws=0, legacyBoxes=0;
+int ghostBoxes=0; bool ghostShown=false, tick=false;   // 2.1.19's option
 bool modeLabels=true;
 int controls = 0;
 int strengthDraws = 0;
@@ -94,6 +95,7 @@ template<class T> bool Combo(const char* n,int* v,const T& items) {
     return true;
 }
 bool Checkbox(const char*n,bool*v){++controls;if(!strcmp(n,"Fast extrapolation")) ++legacyBoxes;
+if(!strcmp(n,"Reduce ghost trail (test)")){++ghostBoxes;ghostShown=*v;if(tick){*v=!*v;return true;}}
 if(!strncmp(n,"F5 ",3)||!strncmp(n,"Restore",7))details++;if(lock&&!strcmp(n,"Unlock passes")){*v=false;return true;}return false;}
 ImGuiID GetID(const char*){return 4;}
 bool SliderInt(const char*,int*v,int lo,int hi){++controls;if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
@@ -171,14 +173,15 @@ int run()
         Config cfg;
         cfg.MochizukiRenoPassesMode.v = 1;
         cfg.MochizukiRenoFastMethod.v = method;
-        controls = strengthDraws = modeDraws = legacyBoxes = 0;
+        controls = strengthDraws = modeDraws = legacyBoxes = ghostBoxes = 0;
         MochizukiRenoGroup(&cfg, 2);
-        if (controls != 2 || modeDraws != 1 || legacyBoxes || !modeLabels || shownMode != 1 ||
+        if (controls != 3 || modeDraws != 1 || legacyBoxes || !modeLabels || shownMode != 1 ||
             cfg.MochizukiRenoPassesMode.writes || cfg.MochizukiRenoFastUseExtrapolation.writes ||
-            strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes) {
-            std::cerr << "FAIL expected one three-item selector and one slider, method=" << method
+            strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes ||
+            ghostBoxes != 1 || ghostShown || cfg.MochizukiRenoFastLessGhost.writes) {
+            std::cerr << "FAIL expected one three-item selector, one slider and Sade's one option, off, method=" << method
                       << " controls=" << controls << " modeDraws=" << modeDraws << " labels=" << modeLabels
-                      << " legacyBoxes=" << legacyBoxes << "\n"; return 4;
+                      << " legacyBoxes=" << legacyBoxes << " ghostBoxes=" << ghostBoxes << "\n"; return 4;
         }
     }
     for (int p = 3; p <= 5; ++p) {
@@ -193,8 +196,8 @@ int run()
     }
     Config ui;
     const char* paths[] = {"Waiting", "real passes", "with motion", "current frame only", "Frame Reuse",
-                           "Sade", "Sade", "Sade", "Waiting"};
-    for (unsigned code=0; code<9; ++code) {
+                           "Sade", "Sade", "Sade", "Sade, no depth", "Waiting"};
+    for (unsigned code=0; code<10; ++code) {
         live={sizeof(live),0,0,code};
         PassStatus217(&ui);
         check(observed && strstr(observed,paths[code]), "last observed path");
@@ -202,6 +205,12 @@ int run()
         PassStatus217(&ui);
         check(observed && strstr(observed,"Waiting"), "old runtime has no status");
     }
+    live={sizeof(live),0,0,8,2};
+    PassStatus217(&ui);
+    check(observed && strstr(observed,"ghost trail reduced"), "the option says that it has depth");
+    live.struct_size=offsetof(MochizukiNrInfo,depth_path);
+    PassStatus217(&ui);
+    check(observed && strstr(observed,"no depth"), "a runtime that does not tell of depth");
     live={sizeof(live),0,0,1};
     ui.MochizukiRenoFastUseExtrapolation.v=true;
     ui.MochizukiRenoPassesMode.v=1;
@@ -267,15 +276,16 @@ int run()
         c.MochizukiRenoFastExtrapolationPasses.v=6.f;
         c.MochizukiFrameReuse.v=true;
         auto show=[&](bool detailed,int before,int request) {
-            modeDraws=legacyBoxes=strengthDraws=controls=0;
+            modeDraws=legacyBoxes=strengthDraws=controls=ghostBoxes=0;
             shownMode=-1;
             requestedMode=request;
             if (detailed) MochizukiRenoGroup(&c,2); else BasicPasses(&c);
             requestedMode=-1;
             check(modeLabels && modeDraws==1 && !legacyBoxes && shownMode==before,"one selector, current mode and exact choices");
             const int visible=request<0 ? before : request;
-            check(strengthDraws==(visible!=0) && (!visible || (controls==2 && strengthShown==2.45f)),
+            check(strengthDraws==(visible!=0) && (!visible || (controls==2+(visible==1) && strengthShown==2.45f)),
                   "both Fast methods share one strength slider");
+            check(ghostBoxes==(visible==1), "the ghost option belongs to Sade alone");
         };
         show(advanced,from,-1);
         check(!fast.writes && !extrap.writes,"unchanged profile on first view");
@@ -300,6 +310,22 @@ int run()
 #undef MZR_U
 #undef MZR_F
         check(unrelated==fast.writes+extrap.writes,"no assignments to unrelated NR settings");
+    }
+    // 2.1.19's option: off in a profile that does not have it, written by a click alone, and by it nothing else.
+    for (bool advanced : {false,true}) for (bool saved : {false,true}) {
+        Config c;
+        check(!c.MochizukiRenoFastLessGhost.v, "the ghost option starts off");
+        c.MochizukiRenoPassesMode.v=1;
+        c.MochizukiRenoFastLessGhost.v=saved;
+        auto show=[&] { ghostBoxes=0; if (advanced) MochizukiRenoGroup(&c,2); else BasicPasses(&c); };
+        show();
+        check(ghostBoxes==1 && ghostShown==saved && !c.MochizukiRenoFastLessGhost.writes, "viewing leaves the ghost option");
+        tick=true;
+        show();
+        tick=false;
+        check(c.MochizukiRenoFastLessGhost.v==!saved && c.MochizukiRenoFastLessGhost.writes==1 &&
+              !c.MochizukiRenoPassesMode.writes && !c.MochizukiRenoFastUseExtrapolation.writes &&
+              !c.MochizukiRenoFastStrength.writes, "a click writes the ghost option alone");
     }
     // A saved Extrapolation flag must be dormant in Real. Opening either panel must preserve it and the strength.
     for (bool advanced : {false,true}) for (int fast : {0,1}) for (bool extrap : {false,true})

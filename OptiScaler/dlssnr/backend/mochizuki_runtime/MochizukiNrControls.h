@@ -266,7 +266,7 @@ extern "C"
         uint32_t optimized;
         uint32_t rdna2_int8; /* 1: the RX 6000 network runs its INT8 form (shaders-rdna2-int8) */
         /* Former tail padding. Only valid when struct_size >= 368. Last recorded path,
-         * 0 unknown, 1 normal, 2 temporal pair, 3 spatial estimate, 4 Frame Reuse, 7 Sade (5 and 6 reserved for older runtimes). */
+         * 0 unknown, 1 normal, 2 temporal pair, 3 spatial estimate, 4 Frame Reuse, 7 Sade, 8 Sade with less ghosting (5 and 6 reserved for older runtimes). */
         uint32_t pass_path;
         /* Optional 2.1.17 suffix. Actual per-record RenoDX decisions, not configured preferences. */
         uint32_t depth_path;  /* 0 unused, 1 first compatible input, 2 compared for extra strength */
