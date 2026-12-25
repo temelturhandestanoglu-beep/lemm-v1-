@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "MochizukiBackend.h"
 #include "MochizukiQueueDrain.h"
+#include "Selector.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_frame_reuse_policy.hpp"
 #include <cstring>
 #include "../submission/SubmissionTls.h"
@@ -193,6 +194,18 @@ InfoSlot& LastInfo()
     return slot;
 }
 
+// The controls of one session. "Reduce ghost trail" is for the frames a game draws for its upscaler, each shifted by a
+// part of a pixel: in those Sade leaves the trail. Frames without that shift (ownLists: NR without upscaling, NR at
+// Present; and NR after the upscaler) hardly show it, and the option would only take fine detail from the figures.
+MochizukiNrControls SessionControls(const MochizukiNrControls& defaults, bool ownLists)
+{
+    MochizukiNrControls c = defaults;
+    FillMochizukiControls(*Config::Instance(), c);
+    if (c.reno_fast_sade == 4u && (ownLists || MochizukiPlacementNow() == MochizukiPlace::AfterSr))
+        c.reno_fast_sade = 3u;
+    return c;
+}
+
 // The backend MochizukiBackend::OnListRecycled routes to. The product constructs one and never destroys it.
 std::atomic<MochizukiBackend*> g_recycleTarget { nullptr };
 
@@ -281,8 +294,7 @@ bool MochizukiBackend::CanKeepNetwork(ID3D12CommandQueue* q)
     std::unique_lock pending(jobMutex, std::try_to_lock);
     if (!pending || pendingJobInfo.job || cancelling || migrateTo)
         return false;
-    MochizukiNrControls requested = api->controlDefaults;
-    FillMochizukiControls(*Config::Instance(), requested);
+    const MochizukiNrControls requested = SessionControls(api->controlDefaults, ownLists);
     return std::memcmp(&requested, &api->controlsSent, sizeof requested) == 0 && api->canKeep(session) == 1;
 }
 
@@ -300,8 +312,7 @@ void MochizukiBackend::SendControls()
 {
     if (!session || !api->setControls)
         return;
-    MochizukiNrControls c = api->controlDefaults;
-    FillMochizukiControls(*Config::Instance(), c);
+    const MochizukiNrControls c = SessionControls(api->controlDefaults, ownLists);
     if (api->controlsSentValid && std::memcmp(&c, &api->controlsSent, sizeof c) == 0)
         return;
     const int32_t rc = api->setControls(session, &c);

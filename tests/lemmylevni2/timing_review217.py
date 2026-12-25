@@ -530,18 +530,23 @@ for file, (before, after, edits) in REVIEW_219.items():
 # 2.1.19: one option of Sade's, off: the history it hands the model holds nothing of a figure on the ground it has just left
 # (ghost219.sh, sade217.cpp part 1b, nr_menu218.py, fast_controls217.py).
 REVIEW_219_GHOST = {
-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('69a4fb6323d443a5544a57ccb45b9c226422f970', '7072a339661f619c73bbcce1849e228a073b2c46', (
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('69a4fb6323d443a5544a57ccb45b9c226422f970', '2e87222ef413f528dc039b8f0605e66240a32ccf', (
         (430, 433, b''),
-        (516, 520, b'                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;\n'),
-        (889, 890, b''),
-        (891, 894, b''),
+        (509, 513, b''),
+        (520, 524, b'                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;\n'),
+        (893, 894, b''),
+        (895, 898, b''),
     )),
-    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('c341277934dd5cf12d658267174ff7d2e1ceca8e', 'eef3ae192727ade39062566a19330af7600613fd', (
-        (162, 164, b'        c.reno_fast_sade = 3u; // Fixed ABI code of the tested Sade renderer, including profiles without a Sade key.\n'),
-        (332, 337, b'                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);\n'),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('c341277934dd5cf12d658267174ff7d2e1ceca8e', '1f60a1b1dde0b4911e257b103ccc8613bf3de36c', (
+        (3, 4, b''),
+        (163, 165, b'        c.reno_fast_sade = 3u; // Fixed ABI code of the tested Sade renderer, including profiles without a Sade key.\n'),
+        (194, 206, b''),
+        (296, 297, b'    MochizukiNrControls requested = api->controlDefaults;\n    FillMochizukiControls(*Config::Instance(), requested);\n'),
+        (314, 315, b'    MochizukiNrControls c = api->controlDefaults;\n    FillMochizukiControls(*Config::Instance(), c);\n'),
+        (343, 348, b'                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);\n'),
     )),
-    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('f265976a61d0a6f2d2d1a522aa829c2526dcf23f', '76b10239d05ad28204a7750cfa8b1bf06dadfcf3', (
-        (171, 175, b''),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('f265976a61d0a6f2d2d1a522aa829c2526dcf23f', '8b91f81cc1f285f52fa48979732fe627809671f7', (
+        (171, 176, b''),
     )),
     'OptiScaler/menu/i18n/keys.inl': ('74020e4ea128a37424911d77fb1c9f34dfda76b9', '9109b0de0b3bb826426b997d37ba4f7214a6e0ed', (
         (849, 850, b''),
@@ -549,7 +554,7 @@ REVIEW_219_GHOST = {
     'OptiScaler/menu/i18n/tr.inl': ('1bda48d35fa9a2a4b265548d9031280d62e0a0da', '62455ceea1630f03d6883bfbb0dd1b6049a80386', (
         (847, 848, b''),
     )),
-    'OptiScaler/menu/i18n/tr_runtime.inl': ('5c78eecfb6e625d80b5dea8f708e1c63544d2492', '56ca787f203c0ab9a248898179d2fa81c0aa6e7e', (
+    'OptiScaler/menu/i18n/tr_runtime.inl': ('5c78eecfb6e625d80b5dea8f708e1c63544d2492', 'b5d445ec78b54ae264f5e52a48ad140182f3de3d', (
         (104, 105, b''),
         (110, 111, b''),
     )),

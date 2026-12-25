@@ -172,7 +172,8 @@ MZR_B(MochizukiRenoFastUseExtrapolation, false, 0, 1, 2, "Fast extrapolation", h
 // 2.1.19, Sade alone: the history it hands the model holds nothing of a figure on the ground it has just left.
 MZR_B(MochizukiRenoFastLessGhost, false, 0, 1, 2, "Reduce ghost trail (test)", host_only,
       "Sade: where a character has just moved away, the model no longer gets its old picture as history."
-      "\nFine texture and tone can differ a little where the background has just come into view.")
+      "\nFine texture and tone can differ a little where the background has just come into view."
+      "\nFor games with an upscaler. Without one Sade stays as it is.")
 #endif
 MZR_F(MochizukiRenoFastStrength, 2.0f, 1.0f, 3.0f, 2, "Pass strength", reno_fast_strength,
       "2.00 keeps the original Sade look. Lower values soften the second stage. Higher values add a limited boost without a third model run.")

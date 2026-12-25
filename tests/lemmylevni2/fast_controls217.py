@@ -8,6 +8,11 @@ backend = root / "OptiScaler/dlssnr/backend"
 host = (backend / "MochizukiBackend.cpp").read_text()
 runtime = (backend / "mochizuki_runtime/MochizukiNrRuntime.cpp").read_text()
 snippet = host[host.index("#define MZR_F", host.index("void FillMochizukiControls(")):host.index("// The live mochizuki session")]
+# 2.1.19's option reaches a session whose frames come from the game's upscaler, and no other: both senders go through this.
+session = host[host.index("MochizukiNrControls SessionControls("):]
+session = session[:session.index("\n}") + 2]
+assert host.count("SessionControls(api->controlDefaults, ownLists)") == 2
+assert host.count("FillMochizukiControls(") == 2, "a sender goes past SessionControls"
 info = runtime[runtime.index("static_assert(alignof(MochizukiNrControls)"):runtime.index("// Never fails the session:")]
 assert "info.pass_path = s->infoPassPath;" in runtime
 assert "runtime->reno->pass_path()" in runtime
@@ -56,6 +61,8 @@ struct Config {
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+    inline static const Config* now = nullptr;
+    static const Config* Instance() { return now; }
     void read(const Profile& profile) {
         auto readFloat = [&](const std::string& section, const std::string& key)->std::optional<float> {
             assert(section=="DlssNr" && !key.starts_with("MochizukiRenoFastSade"));
@@ -70,6 +77,11 @@ struct Config {
 """ + host[host.index("float MzSetting("):host.index("// What mochizuki takes with each frame")] + info + r"""
 void fill(const Config& cfg, MochizukiNrControls& c) {
 """ + snippet + r"""
+enum class MochizukiPlace { BeforeSr, AfterSr, Present };
+MochizukiPlace place = MochizukiPlace::BeforeSr;
+MochizukiPlace MochizukiPlacementNow() { return place; }
+#define FillMochizukiControls fill
+""" + session + r"""
 int main() {
     for (size_t n=0; n<=4096; ++n) {
         const auto written=InfoBytes(n);
@@ -117,6 +129,15 @@ int main() {
         MochizukiNrControls lc{};
         fill(less,lc);
         assert(lc.reno_fast_sade==(sade ? 4u : 0u) && SadeRuns(less)==sade);
+        // Frames without the upscaler's sub-pixel shift keep plain Sade (ownLists: NR without upscaling, NR at Present).
+        for (const Config* asked : {&cfg,&less}) for (bool own : {false,true})
+        for (MochizukiPlace at : {MochizukiPlace::BeforeSr,MochizukiPlace::AfterSr,MochizukiPlace::Present}) {
+            Config::now=asked;
+            place=at;
+            const MochizukiNrControls sent=SessionControls(MochizukiNrControls{},own);
+            const bool takes=asked==&less && !own && at!=MochizukiPlace::AfterSr;
+            assert(!std::memcmp(&sent,takes ? &lc : &c,sizeof sent));
+        }
         lc.reno_fast_sade=c.reno_fast_sade;
         assert(!std::memcmp(&lc,&c,sizeof c));
         ++checked;

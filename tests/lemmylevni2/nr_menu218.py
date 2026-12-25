@@ -46,7 +46,8 @@ CustomOptional<int> NrFoveation{0};
 CustomOptional<std::string> MochizukiDynamicResolution{"auto"};
 CustomOptional<uint32_t> LegacyFlowEngine{1},MochizukiPreprocessExposure{1};
 };
-int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
+int dx9Host = 1; // 1: this process is the DX9 host. 0: a 64-bit game, which has no module of that name.
+int GetModuleHandleW(const wchar_t* name) { return name ? dx9Host : 1; }
 namespace LemmyHud213{std::atomic<uint64_t> session{};}
 namespace MenuLocale { std::string StatusText(std::string_view note) { return std::string(note); } }
 namespace DlssNr {
@@ -169,6 +170,7 @@ int run()
     }
     std::cout << "PASS 1024 continuity settings and 120 Frame Reuse combinations, at most one blocking reason\n";
     expand = true;
+    dx9Host = 0;
     for (int method = 0; method <= 5; ++method) {
         Config cfg;
         cfg.MochizukiRenoPassesMode.v = 1;
@@ -312,6 +314,10 @@ int run()
         c.MochizukiRenoPassesMode.v=1;
         c.MochizukiRenoFastLessGhost.v=saved;
         auto show=[&] { ghostBoxes=0; if (advanced) MochizukiRenoGroup(&c,2); else BasicPasses(&c); };
+        dx9Host=1;
+        show();
+        check(!ghostBoxes && !c.MochizukiRenoFastLessGhost.writes, "a 32-bit game is not offered the ghost option");
+        dx9Host=0;
         show();
         check(ghostBoxes==1 && ghostShown==saved && !c.MochizukiRenoFastLessGhost.writes, "viewing leaves the ghost option");
         tick=true;

@@ -507,6 +507,10 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     {
         if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")
             return false; // Both settings belong to the single pass-mode picker.
+        // A 32-bit game has no upscaler, and there the option does nothing (MochizukiBackend.cpp, SessionControls).
+        if (key == "MochizukiRenoFastLessGhost" &&
+            GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr))
+            return false;
         if (!only.empty())
             return key == only;
         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))
