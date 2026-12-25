@@ -68,8 +68,9 @@ def main(upstream, out, scratch, glslang):
     for kernel in ('il', 'il0'):
         subprocess.run([str(glslang), '-V', '--target-env', 'vulkan1.3', '-DNR_STYLE_GRADE_CLOSED', '-I' + str(fast),
                         str(fast / (kernel + '.comp')), '-o', str(out / ('renodx_' + kernel + '_ga.spv'))], check=True)
-    # Sade, with both Style grades. The ordinary il pair above is still needed for depth.
-    for ending, defines in (('', []), ('_ga', ['-DNR_STYLE_GRADE_CLOSED'])):
+    # Sade, with both Style grades, and with less ghosting. The ordinary il pair above is still needed for depth.
+    for ending, defines in (('', []), ('_ga', ['-DNR_STYLE_GRADE_CLOSED']), ('_ghost', ['-DLEMMY_SADE_GHOST']),
+                            ('_ghost_ga', ['-DLEMMY_SADE_GHOST', '-DNR_STYLE_GRADE_CLOSED'])):
         subprocess.run([str(glslang), '-V', '--target-env', 'vulkan1.3', '-DLEMMY_SADE', *defines, '-I' + str(fast),
                         str(fast / 'il.comp'), '-o', str(out / ('renodx_il_sade' + ending + '.spv'))], check=True)
     (out / 'RenoDX-LICENSE.txt').write_bytes((source / 'LICENSE').read_bytes())

@@ -232,6 +232,33 @@ int main(){
         assert(replacement.pass_path()==1);
     }
     assert(live.empty() && allocated.empty());
+    {
+        // 2.1.19's option, on when the session starts: its programs are ready with the pair's, and the first frame builds none.
+        auto on=cfg;
+        on.settings=options;
+        on.settings.fast_sade=4u;
+        Stage stage(host,on);
+        const auto cold=builds;
+        assert(stage.prepare_fast(stop,false) && builds==cold+10+5);
+        auto less=options, plain=options;
+        less.fast_sade=4u;
+        plain.fast_sade=3u;
+        stage.set(less);
+        assert(draw(stage,true)==2 && stage.sade_active()==4u && builds==cold+15);
+        // Off and on again in the running game: Sade's own five programs once, then nothing more, and no image piles up.
+        stage.set(plain);
+        assert(draw(stage,true)==2 && stage.sade_active()==3u && builds==cold+20);
+        for(unsigned i=0;i<70;i++) assert(draw(stage,true)==1);
+        const auto held=allocated.size();
+        for (unsigned i=0;i<64;i++) {
+            stage.set(i%2 ? plain : less);
+            assert(draw(stage,true)==2 && stage.sade_active()==(i%2 ? 3u : 4u) && builds==cold+20);
+            assert(draw(stage,true)==1 && stage.sade_active()==(i%2 ? 3u : 4u));
+        }
+        for(unsigned i=0;i<70;i++) assert(draw(stage,true)==1);
+        assert(allocated.size()==held && builds==cold+20);
+    }
+    assert(live.empty() && allocated.empty());
     const char* trace = std::getenv("LEMMY_217_TRACE");
     if(trace && std::strcmp(trace, "1")==0) assert(traces==builds && special>0 && errors==2);
     else assert(!traces);
@@ -248,8 +275,8 @@ assert "fast || replacing" in code[ready:ready+90]
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
     text = stage.read_text()
-    sade = re.findall(r'"(il_sade[0-9]?(?:_ga)?)"', text)
-    assert sorted(sade) == ['il_sade', 'il_sade_ga']
+    sade = re.findall(r'"(il_sade[0-9]?(?:_ghost)?(?:_ga)?)"', text)
+    assert sorted(sade) == ['il_sade', 'il_sade_ga', 'il_sade_ghost', 'il_sade_ghost_ga']
     for shader in re.findall(r'load\([^\n]*?, "([a-z0-9_]+)",', text) + sade:
         (work / f'renodx_{shader}.spv').write_bytes(struct.pack("<5I", 0x07230203, 0, 0, 0, 0))
     (work / 'test.cpp').write_text(cpp)

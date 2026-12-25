@@ -367,9 +367,7 @@ try
             }
             else if (restore == Auto && what == "check")
                 check(off, clip, one);
-            // (Sade's own pictures are another engine's since 2.1.19: compare218.sh and ghost219.sh look at them. The restore is
-            // the same code for every method.)
-            if (restore != Auto && one.method != Sade)
+            if (restore != Auto)
                 for (const Image& image : clip.shown)
                     stream.write(reinterpret_cast<const char*>(image.data()), std::streamsize(image.size()));
         }

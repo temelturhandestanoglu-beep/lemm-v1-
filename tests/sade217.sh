@@ -15,6 +15,18 @@ build() {   # width height: the test on pictures of that size
 for key in ${!NR_IL_@}; do unset "$key"; done
 export NR_RDX_DIRECT_READBACK=1
 glslangValidator -V --target-env vulkan1.3 tests/fast217.comp -o "$tmp/net.spv"
+# What the network is shown, method switches and missing files on the fixture's own size, the first of them on an odd one too (step
+# 0's pyramid ends in the middle of a group there, on every level); the scenes on one five times the fixture's.
+for size in '128 72' '131 75' '640 360'; do
+    read -r width height <<< "$size"
+    build "$width" "$height"
+    "$tmp/sade217-$width" "$tmp/net.spv" "$1" 2>&1 | tee -a "$tmp/log"
+done
+# The settled wall's places are read once for a group of blocks, and step 1's nine places once for a group of pixels. At sizes
+# with all five grids in use, with blocks of 8 and of 16 pixels: the same picture as with a shader that reads them one by one
+# (apart: step 2's in place of the group's; step 1's, the blocks' lines and what a pixel reads at its own place beside them: a value
+# that is not the same to the bit spoils the picture),
+# and another one where the group's places are mixed up (shifted).
 fast=third_party/mochizuki/windows/shaders/renodx-fast
 make_kind() {
     local kind=$1; shift
@@ -30,20 +42,6 @@ make_kind() {
     glslangValidator -V --target-env vulkan1.3 -DLEMMY_SADE -DNR_STYLE_GRADE_CLOSED "-I$fast" "$tmp/$kind/il.comp" -o "$tmp/$kind/renodx_il_sade_ga.spv"
 }
 spv=$1
-# The fill as the shared pair has it: with it Sade must show the network the pair's own input.
-make_kind pyramid 's/^const int kRings = 24;/const int kRings = 0;/'
-# What the network is shown, method switches and missing files on the fixture's own size, the first of them on an odd one too (step
-# 0's pyramid ends in the middle of a group there, on every level); the scenes on one five times the fixture's.
-for size in '128 72' '131 75' '640 360'; do
-    read -r width height <<< "$size"
-    build "$width" "$height"
-    "$tmp/sade217-$width" "$tmp/net.spv" "$1" "$tmp/pyramid" 2>&1 | tee -a "$tmp/log"
-done
-# The settled wall's places are read once for a group of blocks, and step 1's nine places once for a group of pixels. At sizes
-# with all five grids in use, with blocks of 8 and of 16 pixels: the same picture as with a shader that reads them one by one
-# (apart: step 2's in place of the group's; step 1's, the blocks' lines and what a pixel reads at its own place beside them: a value
-# that is not the same to the bit spoils the picture),
-# and another one where the group's places are mixed up (shifted).
 make_kind apart 's/^bool together(int g) { return .*; }/bool together(int g) { return false; }/' \
     's/^uint g_place\[9\];$/uint g_place[9];\nivec2 place_of(uint at) { for (int k = 0; k < 9; ++k) if (at == g_place[k]) return clamp(ivec2(gl_GlobalInvocationID.xy) + kAround[k], ivec2(0), ivec2(pc.size) - 1); return ivec2(0); }\nfloat usable_there(ivec2 c);/' \
     's/^vec4 now_at(uint at) { return \(.*\); }$/vec4 now_at(uint at) { const vec4 kept = \1; const ivec2 c = place_of(at); return kept == halves(vec4(measured(c, imageLoad(Proxy, c).rgb), clamp(imageLoad(Trust, c).r, 0.0, 1.0))) ? kept : vec4(5.0); }/' \

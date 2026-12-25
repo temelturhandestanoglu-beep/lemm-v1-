@@ -61,7 +61,7 @@ layout(set = 0, binding = 16, rgba16f) uniform image2D D4;
 layout(set = 0, binding = 17, rgba16f) uniform image2D D5;
 layout(set = 0, binding = 18, rgba16f) uniform image2D D6;
 layout(set = 0, binding = 19, rgba16f) uniform image2D D7;
-#ifdef LEMMY_SADE
+#ifdef LEMMY_SADE_GHOST
 layout(set = 0, binding = 20, rgba16f) uniform image2D Hist;   // (step 4 completes what step 0 leaves in it)
 #else
 layout(set = 0, binding = 20, rgba16f) uniform writeonly image2D Hist;
@@ -1361,7 +1361,9 @@ void pull_both(vec2 p, bool bil, float near, out vec3 e[2]) {
 }
 void body(uvec2 px);
 float g_trust;   // (the pixel's, read with the levels)
-const int kRings = 24;   // (like-coloured places step 4 looks at, 18, 30 and 60 pixels off; 0: the pyramid alone, as 2.1.18)
+#ifdef LEMMY_SADE_GHOST
+const int kRings = 24;   // (like-coloured places step 4 looks at, 18, 30 and 60 pixels off; 0: the pyramid alone, as LEMMY_SADE)
+#endif
 void fill_group(ivec2 ip, bool live) {
     // (a group is one place of level 4, whose alpha is 1 only where all of its increments are used: the levels are cut, never rounded up)
     const bool holes = texelFetch(L4, ivec2(gl_WorkGroupID.xy), 0).a < 1.0;
@@ -1559,9 +1561,11 @@ void pyramid_last() {
     if (all(lessThan(c, five)) && all(equal(l & 1u, uvec2(0u))))
         for (uint i = 0u; i < 2u; ++i) imageStore(L6Out, ivec2((c.x >> 1) + i * six.x, c.y >> 1), pyr_four(0u, i, li, 16u, c, five));
 }
+#ifdef LEMMY_SADE_GHOST
 // What this slot's network would have written last frame: last frame's picture with the increments up to this slot.
 vec3 had_of(vec3 base, vec3 one, vec3 two) { return clamp(base + one + (pc.slot != 0u ? two : vec3(0.0)), 0.0, 1.0); }
 vec3 had_here() { return had_of(g_prev, g_stood[0].rgb, g_stood[1].rgb); }
+#endif
 // Nine bilinear samples one pixel apart, of 4 x 4 pixels: the sum of their brightness, and the one in the middle.
 void nine_moved(vec3 near[16], vec3 wx, vec3 wy, out float em, out vec3 pq) {
     const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
@@ -1579,7 +1583,11 @@ void nine_moved(vec3 near[16], vec3 wx, vec3 wy, out float em, out vec3 pq) {
         above = row;
     }
 }
+#ifdef LEMMY_SADE_GHOST
 void around(ivec2 ip, vec2 q, out float l, out float em, out float es, out vec3 lo, out vec3 hi, out vec3 pq, out vec3 had) {
+#else
+void around(ivec2 ip, vec2 q, out float l, out float em, out float es, out vec3 lo, out vec3 hi, out vec3 pq) {
+#endif
     const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
     const uint at = 18u * gl_LocalInvocationID.y + gl_LocalInvocationID.x;
     l = 0.0; em = 0.0; es = 0.0; lo = vec3(1e9); hi = vec3(-1e9);
@@ -1590,33 +1598,51 @@ void around(ivec2 ip, vec2 q, out float l, out float em, out float es, out vec3 
             l += uintBitsToFloat(s_mem[4u * j + 3u]); es += uintBitsToFloat(s_mem[1296u + j]);
             lo = min(lo, n); hi = max(hi, n);
         }
+#ifdef LEMMY_SADE_GHOST
     if (all(equal(q, vec2(ip) + 0.5))) { em = es; pq = g_prev; had = had_here(); return; }   // (nothing moves: the samples are the pixels)
+#else
+    if (all(equal(q, vec2(ip) + 0.5))) { em = es; pq = g_prev; return; }   // (nothing moves: the samples are the pixels)
+#endif
     // (prevb(q + vec2(x, y)): each sample's own weights, a row's two halves shared by the samples above and below it)
     const vec3 fx = q.x + vec3(-1.0, 0.0, 1.0) - 0.5, fy = q.y + vec3(-1.0, 0.0, 1.0) - 0.5, wx = fx - floor(fx), wy = fy - floor(fy);
     const ivec2 i0 = ivec2(floor(vec2(fx.x, fy.x))), last = ivec2(pc.size) - 1, k0 = i0 - g_box;
+#ifdef LEMMY_SADE_GHOST
     // (had: the network's history at the place itself as the network reads it there - five taps of a Catmull-Rom, the 4 x 4 pixels
     // without the corners)
     const vec2 t = vec2(wx.y, wy.y), t2 = t * t, t3 = t2 * t, a0 = (t + t3) * -0.5 + t2, a1 = 1.5 * t3 - 2.5 * t2 + 1.0, a3 = 0.5 * (t3 - t2), a2 = 1.0 - a0 - a1 - a3, mid = a1 + a2;
     const vec4 ax = vec4(a0.x, a1.x, a2.x, a3.x), ay = vec4(a0.y, a1.y, a2.y, a3.y);
+#endif
     vec3 near[16];
+#ifdef LEMMY_SADE_GHOST
     had = vec3(0.0);
+#endif
     if (in_box(k0, 4)) {
         const uint first = box_at(k0);
+#ifdef LEMMY_SADE_GHOST
         [[unroll]] for (uint k = 0u; k < 16u; ++k) {
             const uint a = first + 6u * (k & 3u) + kLine * (k >> 2);
             near[k] = box_base(a);
             if ((0x9009u >> k & 1u) == 0u) had += ax[k & 3u] * ay[k >> 2] * had_of(near[k], box_slot(a + 2u).rgb, box_slot(a + 4u).rgb);
         }
+#else
+        [[unroll]] for (uint k = 0u; k < 16u; ++k) near[k] = box_base(first + 6u * (k & 3u) + kLine * (k >> 2));
+#endif
         nine_moved(near, wx, wy, em, pq);
     } else {
+#ifdef LEMMY_SADE_GHOST
         [[unroll]] for (int k = 0; k < 16; ++k) {
             const ivec2 c = clamp(i0 + ivec2(k & 3, k >> 2), ivec2(0), last);
             near[k] = texelFetch(BasePrev, c, 0).rgb;
             if ((0x9009u >> k & 1u) == 0u) had += ax[k & 3] * ay[k >> 2] * had_of(near[k], texelFetch(S0, c, 0).rgb, texelFetch(S1, c, 0).rgb);
         }
+#else
+        [[unroll]] for (int k = 0; k < 16; ++k) near[k] = texelFetch(BasePrev, clamp(i0 + ivec2(k & 3, k >> 2), ivec2(0), last), 0).rgb;
+#endif
         nine_moved(near, wx, wy, em, pq);
     }
+#ifdef LEMMY_SADE_GHOST
     had /= mid.x + mid.y - mid.x * mid.y;
+#endif
 }
 #else
 #endif
@@ -1692,6 +1718,7 @@ void body(uvec2 px) {
         if (pc.slot != 0u) frame = imageLoad(Proxy, ip);   // (the first pass's input holds no increment: nothing to write again)
         vec3 fill[2];
         pull_both(vec2(px) + 0.5, bil, bil ? imageLoad(DepthCur, ip).r : 0.0, fill);
+#ifdef LEMMY_SADE_GHOST
         const vec4 had = imageLoad(Hist, ip);
         if (had.a < 1.0) {   // (just uncovered: half of what the pyramid holds there is the figure's - like-coloured places on rings around first)
             const vec3 here = pc.slot != 0u ? frame.rgb : imageLoad(Proxy, ip).rgb;
@@ -1708,6 +1735,7 @@ void body(uvec2 px) {
             const float known = smoothstep(0.2, 1.5, sum) * (1.0 - had.a);
             fill[0] = mix(fill[0], s0 / max(sum, 1e-4), known); fill[1] = mix(fill[1], s1 / max(sum, 1e-4), known);
         }
+#endif
 #else
         vec4 wl[6];
         if (bil) {
@@ -1736,6 +1764,7 @@ void body(uvec2 px) {
         }
 #ifdef LEMMY_SADE
         if (pc.slot != 0u) imageStore(Put, ip, vec4(clamp(z, 0.0, 1.0), frame.a));   // (the first pass's holds no increment)
+#ifdef LEMMY_SADE_GHOST
         if (had.a < 1.0) {
             const uint i = pc.slot & 1u;
             // (the frame a little softened, as an answer of the network's would be: where its history is the frame to the grain
@@ -1752,6 +1781,7 @@ void body(uvec2 px) {
             const vec3 h = (i == 0u ? here : z) + soft / part - here + mix(fill[i], stood[i].rgb, trust);
             imageStore(Hist, ip, vec4(mix(clamp(h, 0.0, 1.0), had.rgb, had.a), 1.0));
         }
+#endif
 #else
         if (keep) imageStore(Base, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Proxy, ip).a));
         else imageStore(Proxy, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Base, ip).a));
@@ -1765,7 +1795,7 @@ void body(uvec2 px) {
 #else
         const vec4 b = keep ? imageLoad(Proxy, ip) : imageLoad(Base, ip);
 #endif
-#ifdef LEMMY_SADE
+#ifdef LEMMY_SADE_GHOST
         if ((pc.flags & (2u | kSplit)) == 2u) {   // (apart: below, where it is moved)
 #else
         if ((pc.flags & 2u) != 0u) {
@@ -1832,17 +1862,18 @@ void body(uvec2 px) {
         float stay = 0.0, trust = 1.0;
         float t_v = 1.0, t_b = 1.0, t_d = 1.0;   // (each test's own answer, kept in TrustDbg for NR_IL_DEBUG=2)
         vec3 lo = vec3(1e9), hi = vec3(-1e9), pq = vec3(0.0);
-#ifdef LEMMY_SADE
+#ifdef LEMMY_SADE_GHOST
         vec3 had = had_here();   // (the network's history where this pixel comes from)
         float looks = 1.0;       // (what the colours alone say of it)
-#else
 #endif
         if ((pc.flags & 1u) != 0u) {
             // 3 x 3 means of luma (film grain does not trip it): this frame's, last frame's moved, last frame's in place
             const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
             float l = 0.0, em = 0.0, es = 0.0;
-#ifdef LEMMY_SADE
+#ifdef LEMMY_SADE_GHOST
             around(ip, q, l, em, es, lo, hi, pq, had);
+#elif defined(LEMMY_SADE)
+            around(ip, q, l, em, es, lo, hi, pq);
 #else
             for (int y = -1; y <= 1; ++y)
                 for (int x = -1; x <= 1; ++x) {
@@ -1874,9 +1905,8 @@ void body(uvec2 px) {
             // Neither fits (the vectors are wrong here: object edges, hair, disocclusion): the moved increments belong
             // to what was here, not to this - not used (flags & 4); after the network this slot's own takes their place.
             if ((pc.flags & 4u) != 0u) trust = min(trust, 1.0 - smoothstep(0.015, 0.05, min(em, es)));
-#ifdef LEMMY_SADE
+#ifdef LEMMY_SADE_GHOST
             looks = trust;
-#else
 #endif
             // Disocclusion (flags & 8): what is now where this pixel's content was last frame moves differently from it
             // (a character the camera follows, the room sliding out from behind it): last frame that place showed the
@@ -1953,9 +1983,8 @@ void body(uvec2 px) {
 #endif
             t_b = 1.0 - smoothstep(pc.k0, pc.k1, max(o.r, max(o.g, o.b)));
             trust = min(trust, t_b);
-#ifdef LEMMY_SADE
+#ifdef LEMMY_SADE_GHOST
             looks = min(looks, t_b);
-#else
 #endif
         }
         // Disocclusion by depth (flags & 512, FSR2/3): last frame, where this pixel's content comes from, something nearer
@@ -2006,6 +2035,7 @@ void body(uvec2 px) {
 #ifdef LEMMY_SADE
         if (apart) {   // (the pair, without the loop; it always moves)
             vec3 w = !inside ? vec3(0.0) : moved_slot(1u - pc.slot, q).rgb;
+#ifdef LEMMY_SADE_GHOST
             // The network's history, one frame old, moved here already: it is given no vectors, and this is what it would have
             // read by them. But on ground just uncovered they lead to what stood in front, and the network's answer would hold
             // that thing's shape for some frames. Two frames' depth say where: something nearer stood there. What was in place
@@ -2024,6 +2054,7 @@ void body(uvec2 px) {
                 had += post(0u, from, plain) - plain;
             }
             imageStore(Hist, ip, vec4(clamp(had, 0.0, 1.0), keeps));
+#endif
             if (stay > 0.0) w = mix(w, g_stood[1u - pc.slot].rgb, stay);
             const vec4 one = vec4(pc.slot == 0u ? cached : w, pc.slot == 0u ? since.x : since.y), two = vec4(pc.slot == 0u ? w : cached, pc.slot == 0u ? since.y : since.x);
             g_moved[0] = as_stored(vec4(one.rgb, trust)); g_moved[1] = as_stored(vec4(two.rgb, trust));

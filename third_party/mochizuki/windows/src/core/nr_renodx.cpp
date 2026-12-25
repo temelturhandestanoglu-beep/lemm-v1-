@@ -575,6 +575,7 @@ struct Stage::Impl {
              kIl0, kIlPp,   // Interleaved preset 1 (0.0.8.4's method): its own program, its fill's pyramid
              kIlGa, kIl0Ga,   // kIl / kIl0 with the Style grade in closed form ([Network] Style Grade Acceleration)
              kIlSade, kIlSadeGa,   // il.comp with LEMMY_SADE
+             kIlSadeGhost, kIlSadeGhostGa,   // and with LEMMY_SADE_GHOST (Settings::fast_sade 4)
              kCount };
     Program programs[kCount];
 
@@ -653,7 +654,7 @@ struct Stage::Impl {
     Image il_tdbg;   // (research NR_IL_DEBUG=2: each test's own answer; 1 x 1 unless that view is on)
     Image il_base, il_base2, il_trust, il_inc[2][kIlSlots], il_ring[3], il_comp, il_hist;
     Image il_put;   // (Sade alone: the second pass's network input, apart from the frame)
-    Image il_still;   // (Sade alone: one texel of no motion - the history it hands the network is moved already)
+    Image il_still;   // (fast_sade 4 alone: one texel of no motion - the history it hands the network is moved already)
     bool il_frame_kept = false;   // (Sade: the frame before lies in the proxy, not in a copy)
     uint32_t il_cur = 0, il_frame = 0, il_ring_cur = 0, il_last[kIlSlots] = {}, il_slots = 0, il_bcur = 0;
     bool il_valid = false;
@@ -738,22 +739,26 @@ struct Stage::Impl {
         else load(programs[kIl0Ga], "il0_ga", 96, 0x3Bu, stop);
     }
     // Keep the ordinary IL programs for depth and as a fallback if Sade's shader files are missing.
-    bool sade_missing = false;
+    // Without the two files of fast_sade 4 it is Sade as it was.
+    bool sade_missing = false, ghost_missing = false;
     int sade_said = -1;
-    static P sade_program(bool closed_grade) { return closed_grade ? kIlSadeGa : kIlSade; }
-    bool ensure_sade(bool closed_grade, const std::atomic<bool>* stop = nullptr) {
-        Program& p = programs[sade_program(closed_grade)];
+    static P sade_program(bool closed_grade, bool ghost = false) {
+        return ghost ? closed_grade ? kIlSadeGhostGa : kIlSadeGhost : closed_grade ? kIlSadeGa : kIlSade;
+    }
+    bool ensure_sade(bool closed_grade, const std::atomic<bool>* stop = nullptr, bool ghost = false) {
+        Program& p = programs[sade_program(closed_grade, ghost)];
         if (p.pipeline) return true;
-        if (sade_missing) return false;
+        bool& missing = ghost ? ghost_missing : sade_missing;
+        if (missing) return false;
         try {
             // Step 1 is the base pipeline. Specialize steps 0, 2, 4 and 6 and the size of step 2's blocks.
-            const char* name = closed_grade ? "il_sade_ga" : "il_sade";
+            const char* name = ghost ? closed_grade ? "il_sade_ghost_ga" : "il_sade_ghost" : closed_grade ? "il_sade_ga" : "il_sade";
             load(p, name, 96, 0x55u, stop, cfg.nr_width >= 1440u ? 16u : 8u);
             return true;
         } catch (const std::exception& e) {
             if (stop && stop->load(std::memory_order_relaxed)) return false;   // (a cancelled warm-up, not a missing file)
-            sade_missing = true;
-            nr::logf("[nr] RenoDX stage: Sade unavailable, using fallback: %s", e.what());
+            missing = true;
+            nr::logf("[nr] RenoDX stage: Sade%s unavailable, using %s: %s", ghost ? " with less ghosting" : "", ghost ? "Sade" : "fallback", e.what());
             return false;
         }
     }
@@ -1645,7 +1650,8 @@ bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style, 
         if (accelerated_style) m.ensure_il_ga(Impl::kIlGa, &stop);
         const auto graded = now_ns();
         // Prepare Sade on the builder, before a live switch. Missing shaders keep the usual fallback.
-        if (!m.ensure_sade(accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
+        const bool ghost = m.cfg.settings.fast_sade == 4u && m.ensure_sade(accelerated_style, &stop, true);
+        if (!ghost && !m.ensure_sade(accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
             throw std::runtime_error("warmup cancelled");
         nr::logf("[nr] RenoDX fast warmup: interleaved %.3f ms, spatial+style %.3f ms, Sade %.3f ms (CPU, style=%d)",
                  double(stable - start) / 1e6, double(graded - stable) / 1e6, double(now_ns() - graded) / 1e6, int(accelerated_style));
@@ -2548,9 +2554,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 : fr.depth.format == VK_FORMAT_D32_SFLOAT_S8_UINT || fr.depth.format == VK_FORMAT_D24_UNORM_S8_UINT || fr.depth.format == VK_FORMAT_D16_UNORM_S8_UINT
                     ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
             const bool gain_only = fr.depth_gain_only;
-            // (Sade asks it at every strength: did something nearer stand where this ground was a frame ago. Its display
+            // (fast_sade 4 asks it at every strength: did something nearer stand where this ground was a frame ago. Its display
             // rule reads it above 2.00 only, as the shared pair's.)
-            const bool want_depth = !gain_only || (stable && il_n == 2u && (pair_delta > 0.f || s.fast_sade));
+            const bool want_depth = !gain_only || (stable && il_n == 2u && (pair_delta > 0.f || s.fast_sade == 4u));
             const bool region_ok = fr.depth.width && fr.depth.height &&
                 (!fr.depth.image_width || uint64_t(fr.depth_x) + fr.depth.width <= fr.depth.image_width) &&
                 (!fr.depth.image_height || uint64_t(fr.depth_y) + fr.depth.height <= fr.depth.image_height);
@@ -2599,21 +2605,26 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 m.ensure_il_ga(il_program);
             }
             // Sade uses the same network inputs. It has its own composition and never reads the old display stabilizer.
-            const bool sade = stable && il_n == 2u && s.fast_sade && m.ensure_sade(il_program == Impl::kIlGa);
-            const auto il_display = sade ? Impl::sade_program(il_program == Impl::kIlGa) : il_program;
-            m.facts.sade = sade ? 3u : 0u;
+            const bool ghost = stable && il_n == 2u && s.fast_sade == 4u && m.ensure_sade(il_program == Impl::kIlGa, nullptr, true);
+            const bool sade = ghost || (stable && il_n == 2u && s.fast_sade && m.ensure_sade(il_program == Impl::kIlGa));
+            const auto il_display = sade ? Impl::sade_program(il_program == Impl::kIlGa, ghost) : il_program;
+            m.facts.sade = ghost ? 4u : sade ? 3u : 0u;
             // (the first pass's input is the frame as encoded, cut to 0..1: the HDR encoders never leave that range, nor does
             // an SDR frame of whole numbers. The frame itself is that input then, and stays in the proxy for the next one.)
             const bool in_range = !m.prep_on && (m.hdr || m.frame_fmt == VK_FORMAT_R8G8B8A8_UNORM || m.frame_fmt == VK_FORMAT_B8G8R8A8_UNORM ||
                                                  m.frame_fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || m.frame_fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32);
             if (sade && !m.il_put.handle) {
                 m.il_put = m.make_image(NW, NH, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
+                m.init_fresh(cmd);
+            } else if (!sade && m.il_put.handle) m.retire(m.il_put);
+            if (ghost && !m.il_still.handle) {
                 m.il_still = m.make_image(1, 1, VK_FORMAT_R16G16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
                 m.init_fresh(cmd);
-            } else if (!sade && m.il_put.handle) { m.retire(m.il_put); m.retire(m.il_still); }
-            if (m.sade_said != int(sade)) {
-                if (sade || m.sade_said >= 0) nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", sade ? "Sade" : "fallback");
-                m.sade_said = int(sade);
+            } else if (!ghost && m.il_still.handle) m.retire(m.il_still);
+            if (const int says = int(sade) + int(ghost); m.sade_said != says) {
+                if (sade || m.sade_said >= 0)
+                    nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", ghost ? "Sade with less ghosting" : sade ? "Sade" : "fallback");
+                m.sade_said = says;
             }
             if (il_styled && m.il_grade_form != (fr.style_grade_accel ? 2 : 1)) {
                 m.il_grade_form = fr.style_grade_accel ? 2 : 1;
@@ -2674,7 +2685,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
                            (((mode == 1u && il_moved && gain_only) || mode == 2u || (mode == 0u && sade && il_moved)) && paired &&
                                     (!gain_only || pair_delta > 0.f) ? 0x80000000u : 0u) |
-                           (mode == 0u && sade && il_moved && paired ? 16384u : 0u) |   // (two frames' depth, for the network's history)
+                           (mode == 0u && ghost && il_moved && paired ? 16384u : 0u) |   // (two frames' depth, for the network's history)
                            (sade && il_moved ? 4096u : 0u) |   // (what the shared pair writes over itself stays apart: v[14] to v[18] below)
                            (stays ? 8192u : 0u) |   // (the frame is the first pass's input itself, and is not copied)
                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
@@ -2742,7 +2753,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             }
             if (reset || !m.il_valid) {
                 m.il_lf_valid = false;
-                if (sade) {   // (again at every start: a recording that was never submitted has cleared nothing)
+                if (ghost) {   // (again at every start: a recording that was never submitted has cleared nothing)
                     const VkClearColorValue none{};
                     const VkImageSubresourceRange texel{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
                     vkCmdClearColorImage(cmd, m.il_still.handle, VK_IMAGE_LAYOUT_GENERAL, &none, 1, &texel);
@@ -2789,11 +2800,13 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 ColourFrame hist = comp;
                 hist.image = m.il_hist.handle; hist.format = VK_FORMAT_R16G16B16A16_SFLOAT;
                 m.network_motion = il_fresh_history ? Stage::NetworkMotion{false, {}, hist, il_graded} : Stage::NetworkMotion{true, comp, {}, il_graded};
-                if (sade) {
+                if (ghost) {
                     // The history is moved already, and holds nothing of a figure where ground was just uncovered.
                     ColourFrame still = comp;
                     still.image = m.il_still.handle; still.width = still.height = 1; still.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
                     m.network_motion = Stage::NetworkMotion{true, still, hist, il_graded};
+                }
+                if (sade) {
                     ColourFrame in = p, raw = n;   // (the first pass's input: the frame)
                     if (slot != 0u || !in_range) in.image = m.il_put.handle;
                     raw.image = m.il_inc[m.il_cur ^ 1u][slot ^ 1u].handle;

@@ -146,6 +146,7 @@ struct Network
         sync();
     }
 };
+unsigned version = 0;   // (Sade's, as the engine says it: 3, or 4 with the option)
 std::vector<Image> play(Gpu& gpu, Network& net, const char* shaders, const Scene& s, bool figure)
 {
     StageConfig cfg {};
@@ -163,7 +164,7 @@ std::vector<Image> play(Gpu& gpu, Network& net, const char* shaders, const Scene
     cfg.settings.passes_mode = 1;
     cfg.settings.fast_method = 0;
     cfg.settings.fast_interleaved_passes = cfg.settings.fast_interleaved_preset = 2;
-    cfg.settings.fast_sade = 3u;
+    cfg.settings.fast_sade = 4u;   // (2.1.18's engine knows one Sade, and takes this for it)
     cfg.settings.fast_strength = s.strength;
     Stage stage(gpu, cfg);
     std::vector<Image> shown;
@@ -206,6 +207,9 @@ std::vector<Image> play(Gpu& gpu, Network& net, const char* shaders, const Scene
         const uint32_t ran = stage.record(cmd, f, [&](uint32_t, const auto& p, const auto& n, bool reset)
                                           { ++calls; net.record(p, n, f.motion, stage.network_motion(), reset); });
         require(ran == calls && calls == (t ? 1u : 2u), "Sade ran another number of passes");
+        version = stage.sade_active();
+        if (version == 4u && t > 1)   // (what the menu shows)
+            require(stage.depth_path() == (s.depth ? 2u : 0u), "it does not say whether the game gave depth");
         transition(cmd, colour.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, all, VK_ACCESS_MEMORY_WRITE_BIT,
                    transfer, VK_ACCESS_TRANSFER_READ_BIT);
         VkBufferImageCopy c {};
@@ -375,6 +379,7 @@ try
     {
         const auto without = play(gpu, net, argv[2], s, false);
         auto with = play(gpu, net, argv[2], s, true);
+        require(version == (red ? 3u : 4u), "another version of Sade ran");
         look(s, with, without, red);
         for (const Image& i : without)
             stream.write(reinterpret_cast<const char*>(i.data()), std::streamsize(i.size()));

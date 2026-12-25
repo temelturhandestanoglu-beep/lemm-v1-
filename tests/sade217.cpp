@@ -10,10 +10,10 @@ namespace
 // The scenes below are drawn for a picture 128 pixels wide. They are judged on one five times that size, S: at 128 an 8 x 8 block,
 // for which the settled wall is worked out (il.comp, step 2), is as wide as all it is read from. No game is that small.
 constexpr int S = int(W) / 128;
-enum Rule { Shared, Real, Extrapolated, V3 };
+enum Rule { Shared, Real, Extrapolated, V3, Less };   // (Less: 2.1.19's option, fast_sade 4)
 constexpr Rule Pairs[] = { Shared, V3 };
 constexpr Rule Sade[] = { V3 };
-constexpr const char* Names[] = { "the shared pair", "Real", "Extrapolation", "Sade" };
+constexpr const char* Names[] = { "the shared pair", "Real", "Extrapolation", "Sade", "Sade with less ghosting" };
 struct Choice
 {
     Rule rule = Shared;
@@ -23,7 +23,7 @@ struct Choice
 struct Setup
 {
     const char* name;
-    bool guides = false;  // the product's depth guide: the shared pair takes it above 2.00 only, Sade (for its history) always
+    bool guides = false;  // the product's depth guide, bound above 2.00 only
     bool dropouts = false; // frames without motion vectors
     unsigned style = 0;
     bool light = false; // drawLight() in place of the fixture's scenes
@@ -418,7 +418,7 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         s.fast_strength = now.strength;
         if (now.rule == Extrapolated)
             s.fast_passes[0] = now.strength;
-        s.fast_sade = now.rule == V3 ? 3u : 0u;
+        s.fast_sade = now.rule == V3 ? 3u : now.rule == Less ? 4u : 0u;
         s.style = setup.style;
         stage.set(s);
         draw(colour, motion, depth, i, scene);
@@ -447,7 +447,7 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         f.reset = resetFrame(i) || i == first;
         f.after_upscale = false;
         f.output = f.colour = upload(colour);
-        if (setup.guides && (now.rule == V3 || (now.rule == Shared && now.strength > 2.f)))
+        if (setup.guides && (now.rule == Less || (now.strength > 2.f && (now.rule == Shared || now.rule == V3))))
             f.depth = upload(depth);
         f.depth_gain_only = true;
         const bool valid = scene.hasMotion(i);
@@ -521,7 +521,7 @@ std::string at(const Setup& setup, const char* what, unsigned frame)
 int main(int argc, char** argv)
 try
 {
-    require(argc == 4 || argc == 5, "Usage: sade217 surrogate.spv current-spv [pyramid-spv | apart-spv shifted-spv]");
+    require(argc == 3 || argc == 5, "Usage: sade217 surrogate.spv current-spv [apart-spv shifted-spv]");
     option("NR_RENODX_ROBUST", "1");
     option("NR_RDX_CD", "0");
     option("NR_RENODX_PROF", "0");
@@ -569,36 +569,19 @@ try
     {
     constexpr Setup setups[] = { { "plain" }, { "guided", true }, { "dropouts", true, true }, { "natural", true, false, 1 } };
 
-    // 1. But for one thing the rule changes the display only: where two frames' depth say that ground was just uncovered, the first
-    // pass's part of the second's input is taken from like-coloured places around (il.comp, step 4). With the pyramid alone, as the
-    // shared pair fills it (kRings 0), and with the shipped program wherever there is no depth, the network is shown the same bytes,
-    // on the same frames, in the same slots.
-    const std::string pyramid = argv[3];
+    // 1. The rule changes the display only: the network is shown the same bytes, on the same frames, in the same slots.
     for (const auto& setup : setups)
         for (float strength : { 2.f, 3.f })
         {
             const auto shared = play(gpu, net, tap, spv, std::vector<Choice>(N, { Shared, strength }), 0, N, setup);
             for (const Rule rule : Sade)
             {
-                const auto plain = play(gpu, net, tap, pyramid, std::vector<Choice>(N, { rule, strength }), 0, N, setup);
-                const auto ours = play(gpu, net, tap, spv, std::vector<Choice>(N, { rule, strength }), 0, N, setup);
+                const auto plain = play(gpu, net, tap, spv, std::vector<Choice>(N, { rule, strength }), 0, N, setup);
                 unsigned differs = 0, active = 0;
-                size_t filled = 0, all = 0;
                 for (unsigned i = 0; i < N; ++i)
                 {
                     require(shared.inputs[i] == plain.inputs[i], at(setup, "Sade changed the network's input", i));
-                    require(shared.restarts[i] == plain.restarts[i] && shared.restarts[i] == ours.restarts[i], at(setup, "Sade changed a history restart", i));
-                    require(shared.inputs[i].size() == ours.inputs[i].size(), at(setup, "another number of inputs", i));
-                    for (size_t k = 0; k < shared.inputs[i].size(); ++k)
-                    {
-                        const auto &a = shared.inputs[i][k], &b = ours.inputs[i][k];
-                        require(a.size() == b.size(), at(setup, "an input of another size", i));
-                        if (resetFrame(i))
-                            require(a == b, at(setup, "a fresh pair's input depends on the fill", i));
-                        const size_t pixel = a.size() / (size_t(W) * H);
-                        for (size_t at_ = 0; at_ + pixel <= a.size(); at_ += pixel, ++all)
-                            filled += !std::equal(a.begin() + long(at_), a.begin() + long(at_ + pixel), b.begin() + long(at_));
-                    }
+                    require(shared.restarts[i] == plain.restarts[i], at(setup, "Sade changed a history restart", i));
                     require(!shared.version[i], at(setup, "the shared pair reports Sade", i));
                     require(!plain.version[i] || plain.version[i] == uint32_t(rule), at(setup, "the other version of Sade ran", i));
                     active += plain.version[i] != 0;
@@ -607,11 +590,37 @@ try
                     differs += shared.rgb[i] != plain.rgb[i];
                 }
                 require(differs && active == (setup.dropouts ? N / 2 : N), at(setup, "Sade did not run", active));
-                require(setup.guides ? double(filled) < .25 * double(all) : !filled,
-                        at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
-                std::printf("PASS %s %.2f, %s: identical network input on %u frames, display differs on %u; the new fill is in %.2f %% of what the "
-                            "network is shown\n", setup.name, strength, Names[rule], N, differs, 100. * double(filled) / double(all));
+                std::printf("PASS %s %.2f, %s: identical network input on %u frames, display differs on %u\n", setup.name,
+                            strength, Names[rule], N, differs);
             }
+        }
+    // 1b. With less ghosting, of Sade's own picture and input: the same bytes without depth. With it the second pass's input is
+    // another one where ground was just uncovered, and nowhere else.
+    for (const auto& setup : setups)
+        for (float strength : { 2.f, 3.f })
+        {
+            const auto sade = play(gpu, net, tap, spv, std::vector<Choice>(N, { V3, strength }), 0, N, setup);
+            const auto less = play(gpu, net, tap, spv, std::vector<Choice>(N, { Less, strength }), 0, N, setup);
+            size_t filled = 0, all = 0;
+            for (unsigned i = 0; i < N; ++i)
+            {
+                require(sade.restarts[i] == less.restarts[i], at(setup, "less ghosting changed a history restart", i));
+                require(less.version[i] == (sade.version[i] ? uint32_t(Less) : 0u), at(setup, "another version ran", i));
+                require(sade.inputs[i].size() == less.inputs[i].size(), at(setup, "another number of inputs", i));
+                for (size_t k = 0; k < sade.inputs[i].size(); ++k)
+                {
+                    const auto &a = sade.inputs[i][k], &b = less.inputs[i][k];
+                    require(a.size() == b.size() && (!resetFrame(i) || a == b), at(setup, "a fresh pair's input", i));
+                    const size_t pixel = a.size() / (size_t(W) * H);
+                    for (size_t from = 0; from + pixel <= a.size(); from += pixel, ++all)
+                        filled += !std::equal(a.begin() + long(from), a.begin() + long(from + pixel), b.begin() + long(from));
+                }
+                require(setup.guides || sade.rgb[i] == less.rgb[i], at(setup, "without depth it is not Sade as it was", i));
+            }
+            require(setup.guides ? filled && double(filled) < .25 * double(all) : !filled,
+                    at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
+            std::printf("PASS %s %.2f, %s: another network input in %.2f %% of the pixels\n", setup.name, strength, Names[Less],
+                        100. * double(filled) / double(all));
         }
     if (W != 128)   // (an odd size: the rest does not depend on it)
         return 0;
@@ -621,8 +630,10 @@ try
     // Every directed pair of the three shipping choices, plus every directed pair with the ABI fallback.
     constexpr Rule tour[] = { Shared, Real, Extrapolated, V3, Shared, Extrapolated, Real,
                               V3, Real, Shared, V3, Extrapolated, Shared };
-    unsigned seen[4][4] {};
-    for (unsigned clip = 0; clip < 3; ++clip)
+    // A clip of its own for the option: from it to each of the others and back.
+    constexpr Rule option_tour[] = { Less, V3, Less, Real, Less, Extrapolated, Less, Shared, Less };
+    unsigned seen[5][5] {};
+    for (unsigned clip = 0; clip < 4; ++clip)
     for (const auto& setup : setups)
     {
         std::vector<Choice> plan(N);
@@ -636,7 +647,8 @@ try
                 ++k;
             }
             const unsigned at = 9 * clip + k - 1;
-            plan[i] = { tour[at % (std::size(tour) - 1)], (k + clip) % 3 ? 3.f : 2.f };
+            plan[i] = { clip < 3 ? tour[at % (std::size(tour) - 1)] : option_tour[(k - 1) % (std::size(option_tour) - 1)],
+                        (k + clip) % 3 ? 3.f : 2.f };
             if (i && plan[i].rule != plan[i - 1].rule)
                 ++seen[plan[i - 1].rule][plan[i].rule];
         }
@@ -668,8 +680,8 @@ try
         std::printf("PASS %s: %u method segments, %u frames equal a stage started at the switch, %u fresh network runs\n",
                     setup.name, unsigned(starts.size()), checked, restarted);
     }
-    for (int from = 0; from < 4; ++from)
-        for (int to = 0; to < 4; ++to)
+    for (int from = 0; from < 5; ++from)
+        for (int to = 0; to < 5; ++to)
             require(from == to || seen[from][to] >= std::size(setups), "a switch between two methods was not tried");
 
     // 3. A choice changed on every frame: always a fresh picture of that choice, no pool or set runs out.
@@ -689,13 +701,15 @@ try
         std::puts("PASS a new choice on each of 216 frames");
     }
 
-    // 4. A damaged package falls back to the shared pair and says so. Neither other choice should be affected.
-    for (const Rule rule : Sade)
+    // 4. A damaged package falls back to the shared pair and says so - without the option's own two files to Sade as it was.
+    // Neither other choice should be affected.
+    for (const Rule rule : { V3, Less })
     {
         namespace fs = std::filesystem;
         const auto its = [&](const std::string& name)
         {
-            return name == "renodx_il_sade.spv" || name == "renodx_il_sade_ga.spv";
+            return rule == Less ? name == "renodx_il_sade_ghost.spv" || name == "renodx_il_sade_ghost_ga.spv"
+                                : name == "renodx_il_sade.spv" || name == "renodx_il_sade_ga.spv";
         };
         unsigned gone = 0;
         const auto bare = fs::temp_directory_path() / ("sade217-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -706,7 +720,7 @@ try
             else
                 ++gone;
         require(gone == 2, "Not two shaders of this version");
-        const std::vector<Choice> wanted(N, { rule, 3.f }), instead(N, { Shared, 3.f });
+        const std::vector<Choice> wanted(N, { rule, 3.f }), instead(N, { rule == Less ? V3 : Shared, 3.f });
         const auto fallback = play(gpu, net, tap, bare.string(), wanted, 0, N, setups[1]);
         const auto shared = play(gpu, net, tap, spv, instead, 0, N, setups[1]);
         for (const Rule other : { Real, Extrapolated })
@@ -719,8 +733,8 @@ try
         }
         fs::remove_all(bare);
         require(fallback.rgb == shared.rgb && fallback.inputs == shared.inputs, "Missing Sade files changed the picture");
-        require(std::count(fallback.version.begin(), fallback.version.end(), 0u) == N, "Missing Sade files reported as Sade");
-        std::printf("PASS missing shaders of %s fall back to the shared pair, bit for bit, the other two still run\n", Names[rule]);
+        require(fallback.version == shared.version, "Missing Sade files reported as Sade");
+        std::printf("PASS missing shaders of %s fall back to %s, bit for bit, the other two still run\n", Names[rule], Names[instead[0].rule]);
     }
     std::puts("PASS Sade test: network input, method switches, fallback on the real RenoDX stage, synthetic network");
     return 0;

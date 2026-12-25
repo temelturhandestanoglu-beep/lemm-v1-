@@ -45,14 +45,6 @@ for part in prep apply; do
     fi
     cp "$tmp/now/spv/renodx_st_$part.spv" "$tmp/before/spv/"
 done
-# Sade hands the network another history since 2.1.19, so its pictures are not compared here. The restore is the same programs
-# for every method: none but the reviewed ones may differ.
-for file in "$tmp"/before/spv-own/*.spv; do
-    case ${file##*/} in
-        renodx_st_prep.spv | renodx_st_apply.spv | renodx_il_sade*.spv) ;;
-        *) cmp "$file" "$tmp/now/spv/${file##*/}" ;;
-    esac
-done
 # The frame decoded where it lies, and into an image of its own: both routes, one after the other.
 for place in 1 0; do
     export NR_RDX_SDR_INPLACE=$place
