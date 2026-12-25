@@ -678,7 +678,7 @@ static void MochizukiNetworkControls(Config* config)
                                               : nullptr },
     };
     if (choices[current].why)
-        current = 2; // what actually runs when the chosen one can't
+        current = smallModel && !original && !(int4 && aco) ? 0 : 2; // what runs when the chosen one can't
     if (ImGui::BeginCombo("Network", choices[current].name))
     {
         for (int i = 0; i < 4; ++i)
@@ -1220,7 +1220,8 @@ void RenderMenu(Config* config, float menuResScale)
             if (auto section = ScopedCollapsingHeader("Person protection##mzsection"); section.IsHeaderOpen())
             {
                 ScopedIndent indent {};
-                PersonProtectionControls(config, UINT(std::clamp(renoPasses, 1u, 30u)));
+                const bool fast = config->MochizukiRenoPassesMode.value_or_default() != 0;
+                PersonProtectionControls(config, fast ? 1u : UINT(std::clamp(renoPasses, 1u, 30u)));
             }
             if (auto section = ScopedCollapsingHeader("Encoding and exposure##mzsection"); section.IsHeaderOpen())
             {
@@ -1264,6 +1265,7 @@ void RenderMenu(Config* config, float menuResScale)
                         config->MochizukiPreprocessCurve = 3u;
                         config->MochizukiPreprocessContrast = 1.0f;
                         config->MochizukiPreprocessSaturation = 1.0f;
+                        config->MochizukiPreprocessInverse = true;
                     }
                     ImGui::TreePop();
                 }

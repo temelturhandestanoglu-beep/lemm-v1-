@@ -576,6 +576,11 @@ for file, (before, after, edits) in REVIEW_219_GHOST.items():
 
 # 2.1.19: the fixes taken from OpenNR 0.8.2 (the 32-bit bridge's window, settings and joystick; the adapter list; two Streamline files; Anti-Lag 2 beside FSR frame generation; OpenFG 0.1.4), and three lines of the NR menu
 REVIEW_219_ONR = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('2e87222ef413f528dc039b8f0605e66240a32ccf', '67ea4c7b152b8b7cb01a5394837d5dc9ba208fab', (
+        (680, 681, b"        current = 2; // what actually runs when the chosen one can't\n"),
+        (1222, 1224, b'                PersonProtectionControls(config, UINT(std::clamp(renoPasses, 1u, 30u)));\n'),
+        (1267, 1268, b''),
+    )),
     'OptiScaler/framegen/ffx/FSRFG_Dx12.cpp': ('28a69a68ff5eceac1b34b0bfe5642523a7f83a9c', 'c834f92dad578e6db4803ebccc475c7514f80079', (
         (11, 13, b''),
         (1263, 1264, b''),
