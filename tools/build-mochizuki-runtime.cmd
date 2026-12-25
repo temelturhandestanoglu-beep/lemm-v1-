@@ -146,6 +146,9 @@ if exist "%OUT%\dlssnr-amd\aco\small-optimized-ultra" rmdir /s /q "%OUT%\dlssnr-
 xcopy /e /i /q /y "%UP%\linux\data\CC_SMALL_FP8_OPTIMIZED-ultra\rdna4" "%OUT%\dlssnr-amd\aco\small-optimized-ultra" >nul || goto fail
 python "%UP%\linux\build\build_network.py" rdna4 --network CC_SMALL_FP8_OPTIMIZED-ultra --out "%OUT%\dlssnr-amd\aco\small-optimized-ultra\shaders" || goto fail
 
+rem RDNA 4 v0.1.2 OPTIMIZED only. Build and verify all additions before packaging.
+python -B tools\rdna4_219.py build "%OUT%\dlssnr-amd" || goto fail
+
 rem Upstream's install-time int4 weights generator, for tests: dlssnr-int4-weights.exe --network <codename> [--sink]
 rem <its FP8 pack> <its int4 folder> <out> writes what the DLL makes in aco-cache.
 cl %CFLAGS% %NR_DEFINES% %INCLUDES% /c "%UP%\windows\src\tools\nr_int4_weights.cpp" /Fo"%OBJ%\nr_int4_weights.obj" || goto fail

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the Linux network for one GPU architecture from linux/shaders/<arch>/pipelines.json.
 
+    build_network.py rdna4-012 --network NAME --out DIR   (0.1.2 RDNA 4 OPTIMIZED only)
     build_network.py <arch> [--network NAME] [--out DIR] [--check DIR]
 
 Writes (default build/linux/<arch>/network, with --network build/linux/<arch>/network-NAME):
@@ -78,6 +79,13 @@ def glslang(*a, **k):
 def _compile(arch, src, defines, out):
     cmd = [str(R / 'toolchain/glslang/bin/glslang'), '-V', '--target-env', 'vulkan1.3',
            '-I' + str(R / 'linux/shaders' / arch / 'include'), '-I' + str(R / 'linux/shaders/passes/include')]
+    if arch == 'rdna4-012':
+        # Only the changed kernels live in this overlay. Shared includes
+        # and unchanged sources come from the pinned standard network.
+        standard = R / 'linux/shaders/rdna4'
+        if not src.is_file():
+            src = standard / src.name
+        cmd.insert(-1, '-I' + str(standard / 'include'))
     cmd += ['-D' + d for d in defines] + [str(src), '-o', str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
@@ -93,6 +101,9 @@ def main():
     a = ap.parse_args()
     table = json.loads((R / 'linux/shaders' / a.arch / 'pipelines.json').read_text())
     overlay = a.network or ''
+    fast = a.arch == 'rdna4-012'
+    if fast and overlay not in ('CC_SMALL_FP8_OPTIMIZED', 'CC_SILVER_AARDWOLD_OPTIMIZED'):
+        ap.error('rdna4-012 requires an OPTIMIZED network without an INT4 level')
     if overlay:
         i4 = json.loads((R / 'linux/shaders' / a.arch / f'pipelines-{overlay}.json').read_text())
         default = table['pipelines']
@@ -103,6 +114,9 @@ def main():
         # a new pipeline: a base pipeline's source and defines plus "add", or a source of its own with its own defines
         table['pipelines'].update({k: dict(source=c['source'], defines=list(c['defines'])) if 'source' in c
                                    else derive(default[c['base']], c) for k, c in i4['new'].items()})
+        if fast:
+            for name in i4.get('omit', []):
+                del table['pipelines'][name]
         table['markers'].update(i4.get('markers', {}))
     out = a.out or R / 'build/linux' / a.arch / (f'network-{overlay}' if overlay else 'network')
     if out.exists():
@@ -133,7 +147,8 @@ def main():
             base = pipelines[table['variants'][name]['base']]
             glslang(a.arch, R / 'linux/shaders' / a.arch / base['source'],
                     base['defines'] + table['variants'][name]['add'] + add, out / 'temporal' / f'{name}{suffix}.spv')
-    for k in MOTION:
+    motion = [] if fast else MOTION
+    for k in motion:
         glslang(a.arch, R / 'linux/shaders/passes' / f'{k}.comp', [], out / 'temporal' / f'{k}.spv')
     shutil.copy2(out / 'shader-constants.txt', out / 'temporal' / 'shader-constants.txt')
     if overlay in SILVER_AARDWOLD_INT4 or overlay == 'CC_SMALL_FP8_OPTIMIZED-ultra':
@@ -144,7 +159,8 @@ def main():
         (out / 'hs-pipelines.txt').write_text('\n'.join(hs) + '\n')
     if overlay:
         fixp = sorted(k for k, e in pipelines.items() if 'NR_FIXP=1' in e['defines'])
-        (out / 'fixed-attention.txt').write_text('\n'.join(fixp) + '\n')
+        if not fast or fixp or overlay == 'CC_SILVER_AARDWOLD_OPTIMIZED':
+            (out / 'fixed-attention.txt').write_text('\n'.join(fixp) + '\n')
         consth = sorted(k for k, e in pipelines.items() if 'NR_CONSTH=1' in e['defines'])
         if consth:
             (out / 'const-heads.txt').write_text('\n'.join(consth) + '\n')
@@ -164,7 +180,7 @@ def main():
             glslang(a.arch, R / 'linux/shaders/passes' / f'{k}.comp', [], out / 'runtime' / f'{k}.spv')
     run_queued()
     print(f'{out}: {len(pipelines) + len(grade["pipelines"])} network pipelines, '
-          f'{len(table["variants"]) + len(grade["variants"]) + len(MOTION)} temporal, '
+          f'{len(table["variants"]) + len(grade["variants"]) + len(motion)} temporal, '
           f'{0 if overlay else len(RUNTIME)} runtime')
 
     if a.check:
