@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4bf74a4ffd9e2b3ecb4f77623f23c3d3743b70d6
+          ref: 1a75b9f8d51badba9a2cb64257ecb0fc906dc9f8
           fetch-depth: 0
           persist-credentials: false
       - uses: ilammy/msvc-dev-cmd@v1
