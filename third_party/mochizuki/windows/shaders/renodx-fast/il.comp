@@ -1386,7 +1386,9 @@ void even_last() {
     if (li < 16u && all(lessThan(at, row)))
         imageStore(StableCur, at + ivec2(row.x, 0), vec4(0.0, float(s_flag[li]) / 16.0, float(s_flag[16u + li]) / 16.0, imageLoad(StableCur, at + ivec2(row.x, 0)).a));
 }
-float even_here(ivec2 ip) {   // (each region counts the less the farther it lies: no edge anywhere)
+// All or nothing: a history half the figure's and half the guess is neither, yet close enough to the picture for the network to
+// trust it, and leaves the figure's tone behind.
+bool even_here(ivec2 ip) {   // (each region counts the less the farther it lies)
     const ivec2 row = block_rows(), many = (row + 15) / 16;
     const vec2 at = (vec2(ip) + 0.5) / 128.0 - 0.5;
     vec2 n = vec2(0.0);
@@ -1396,7 +1398,7 @@ float even_here(ivec2 ip) {   // (each region counts the less the farther it lie
         const vec2 d = max(1.0 - 0.5 * abs(vec2(r) - at), vec2(0.0));
         n += d.x * d.y * imageLoad(StableCur, 16 * r + ivec2(row.x, 0)).gb;
     }
-    return smoothstep(0.55, 0.7, n.x / max(n.y, 1e-3));
+    return n.x > 0.55 * n.y;
 }
 #endif
 void fill_group(ivec2 ip, bool live) {
@@ -1821,14 +1823,15 @@ void body(uvec2 px) {
         // (asked, as step 0 left it: alpha is how much of the history here stays, and 2 for each seventh of what was in place then)
         vec4 had = imageLoad(Hist, ip);
         if (had.a != 1.0) {
-            const float share = even_here(ip), still = floor(0.5 * had.a) / 7.0, keeps = had.a - 2.0 * floor(0.5 * had.a);
-            if (share > 0.0 && still > 0.0) {
+            const bool open = even_here(ip);
+            const float still = floor(0.5 * had.a) / 7.0, keeps = had.a - 2.0 * floor(0.5 * had.a);
+            if (open && still > 0.0) {
                 const vec3 base = texelFetch(BasePrev, ip, 0).rgb, one = texelFetch(S0, ip, 0).rgb;
                 vec3 was = had_of(base, one, texelFetch(S1, ip, 0).rgb);
                 if (pc.slot != 0u && (pc.flags & 2048u) != 0u) was += post(0u, base, base + one) - base - one;
-                had.rgb = mix(had.rgb, clamp(was, 0.0, 1.0), still * share);
+                had.rgb = mix(had.rgb, clamp(was, 0.0, 1.0), still);
             }
-            had.a = 1.0 - share * (1.0 - keeps);
+            had.a = open ? keeps : 1.0;
             if (had.a == 1.0) imageStore(Hist, ip, had);
         }
         if (trust >= 1.0 && had.a == 1.0) return;   // (all used: mode 0's input and increments stand)
@@ -2174,13 +2177,10 @@ void body(uvec2 px) {
             // read by them. But on ground just uncovered they lead to what stood in front, and the network's answer would hold
             // that thing's shape for some frames. Step 4 puts what was in place then (stay), or the frame itself with the
             // increments around, where NR's change around is even; this only leaves in alpha how much of either (see there). The
-            // colours alone do not say where: they take a fine moving pattern for uncovered ground. And where what was seen there
-            // hardly differs from this there is nothing to leave behind, and nothing to ask.
+            // colours alone do not say where: they take a fine moving pattern for uncovered ground.
             float keeps = 1.0;
-            const vec3 lw = vec3(0.2126, 0.7152, 0.0722), unlike = pq - b.rgb, off = abs(vec3((was - own) / 9.0) + unlike - dot(unlike, lw));
-            const float far = smoothstep(10.0 / 255.0, 20.0 / 255.0, max(off.r, max(off.g, off.b)));
-            if ((looks < 1.0 || stay > 0.0) && inside && far > 0.0 && abs(own - was) > 0.09 && hidden(vec2(ip) + 0.5, q, was, own)) {
-                keeps = 1.0 - far * (1.0 - smoothstep(0.5, 1.0, looks)) + 2.0 * floor(7.0 * far * stay + 0.5);
+            if ((looks < 1.0 || stay > 0.0) && inside && abs(own - was) > 0.09 && hidden(vec2(ip) + 0.5, q, was, own)) {
+                keeps = smoothstep(0.5, 1.0, looks) + 2.0 * floor(7.0 * stay + 0.5);
                 if (((ip.x | ip.y) & 1) == 0) {
                     const uint k = 4u + 2u * (gl_LocalInvocationID.y >> 3) + (gl_LocalInvocationID.x >> 3);
                     atomicAdd(s_flag[k], 16u); atomicAdd(s_flag[k + 4u], uint(16.0 * even(ip, q - vec2(ip) - 0.5) + 0.5));

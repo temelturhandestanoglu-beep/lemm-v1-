@@ -42,7 +42,7 @@ done
 # The same engine, but the option asks nothing of the surroundings (as it was at 2ea14203): the mosaic must show it.
 fast=third_party/mochizuki/windows/shaders/renodx-fast
 cp -r "$tmp/now/spv" "$tmp/open"
-sed 's/^    return smoothstep(0\.55, 0\.7, n\.x \/ max(n\.y, 1e-3));$/    return 1.0;/' "$fast/il.comp" > "$tmp/il.comp"
+sed 's/^    return n\.x > 0\.55 \* n\.y;$/    return true;/' "$fast/il.comp" > "$tmp/il.comp"
 if cmp -s "$fast/il.comp" "$tmp/il.comp"; then echo 'The control changed nothing' >&2; exit 1; fi
 glslangValidator -V --target-env vulkan1.3 -DLEMMY_SADE -DLEMMY_SADE_GHOST -I"$fast" "$tmp/il.comp" -o "$tmp/open/renodx_il_sade_ghost.spv"
 glslangValidator -V --target-env vulkan1.3 -DLEMMY_SADE -DLEMMY_SADE_GHOST -DNR_STYLE_GRADE_CLOSED -I"$fast" "$tmp/il.comp" -o "$tmp/open/renodx_il_sade_ghost_ga.spv"

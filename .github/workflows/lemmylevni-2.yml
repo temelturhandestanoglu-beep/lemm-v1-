@@ -573,7 +573,8 @@ jobs:
   # the earlier guards and an independent scene, and the routes that may use them. Formerly hud213.yml scene-sdr.
   renk-sahne:
     runs-on: windows-2025
-    timeout-minutes: 50
+    # (2160 took 41 minutes in one run and was cut off at 50 in the next, on a slower machine: time to finish, no check is another)
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

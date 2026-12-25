@@ -14,7 +14,7 @@ import zipfile
 SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
 SOURCES = {
     # With Sade's lines. IL_217 is c12944ec, unchanged at eb486681, and is checked without them.
-    'renodx-fast/il.comp': '5d642f24d05a84a8e71d0b0478b33def225f444625c9cd92e1ed5dbbf504f7b4',
+    'renodx-fast/il.comp': '5619263a91b6d600dd67ec9b5a9a786033f7b6560bffabfc3ae67dca040a5ce4',
     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
     'renodx-fast/st_apply.comp': '91559c665eee54ea90b46063ad5bf84e7f8534c92077f50f826d2503e2a68bb0',
     'renodx-fast/st_prep.comp': '3b47498901b3658c1f42a743402acc24236d135979104e9748decb25d75dfa5f',
@@ -50,8 +50,8 @@ PUBLISHED = {
 }
 # The bytes measured for 2.1.19 (branch arastirma/claude-ogrenilmis-gecis, arastirma/2.1.19).
 GIVEN = {
-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv': '6a920b9847c4e2fb841af5f20056b7f89cee9735291fcba692d1d94de653c2e9',
-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv': '231b9e2d9671afd8ef8a4bb87fa3fb607a507dbb77ea5517ef4b08593894458c',
+    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv': '8f93494194b32ef2dd79037eb4304b168e09526b31c6bc989e81abb4f0a5b09b',
+    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv': '136b14fdf440348a6aef4bf7f72ac87270d17de08d0e1a1126c446cca9d620de',
     'dlssnr-amd/shaders/renodx/renodx_st_apply.spv': 'ee9e24de74f23b9b8f41d680bba0dd7188b0d298d3b4906659c13e6940e2b301',
     'dlssnr-amd/shaders/renodx/renodx_st_prep.spv': 'a0d391c24baf5ccce4634c8132d509f448346a829239fd9d11197dc072a1f5af',
     'dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv': '69a826292b5e5018b46313fcb9007e032f390d0d979bc9cbfbf798ee00842e3d',

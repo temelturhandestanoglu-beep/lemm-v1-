@@ -8,8 +8,8 @@
 ~	build	OptiScaler.dll
 ~	build	OptiScaler.ini
 ~	build	SHA256SUMS.txt
-+	6a920b9847c4e2fb841af5f20056b7f89cee9735291fcba692d1d94de653c2e9	dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv
-+	231b9e2d9671afd8ef8a4bb87fa3fb607a507dbb77ea5517ef4b08593894458c	dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv
++	8f93494194b32ef2dd79037eb4304b168e09526b31c6bc989e81abb4f0a5b09b	dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv
++	136b14fdf440348a6aef4bf7f72ac87270d17de08d0e1a1126c446cca9d620de	dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv
 +	69a826292b5e5018b46313fcb9007e032f390d0d979bc9cbfbf798ee00842e3d	dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv
 +	926286e170906a986a6431c78fc8e91f70040ced5d2d6e57ce53d9d349077430	dlssnr-amd/shaders/renodx/renodx_legacy_dark_reduce.spv
 ~	ee9e24de74f23b9b8f41d680bba0dd7188b0d298d3b4906659c13e6940e2b301	dlssnr-amd/shaders/renodx/renodx_st_apply.spv
