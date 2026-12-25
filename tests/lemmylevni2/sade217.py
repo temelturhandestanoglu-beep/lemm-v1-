@@ -51,6 +51,8 @@ INI = 'OptiScaler.ini'
 RUNTIMES = {'OpenFgRuntime.dll': b'0.1.4', 'OpenSrRuntime.dll': b'0.1.5'}
 SOURCES = 'OpenFG fcb10ea58c360b28fa00697aba4c79db11f03344\nOpenSR c692928016efdf9a438ea34c052ed47355a4f378\n'
 SOURCE_LIST = 'Licenses/OpenFG_OpenSR_KAYNAK.txt'
+# Shaders OpenFG 0.1.4 no longer has: neither their sources nor a name in its runtime are left. Exactly these, no other file, may go.
+DROPPED = {f'openfg/{n}.spv' for n in ('close', 'comb', 'downsample', 'downsample4', 'downsample_a', 'imp', 'pack_out', 'prod', 'pushstep', 'q16', 'top')}
 
 
 def require(ok, message):
@@ -86,6 +88,7 @@ def from_runtimes(folder, base):
         pe = int.from_bytes(data[60:64], 'little')
         require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86' and version in data, f'Invalid {name}')
     require({n for n in old if n.startswith('Licenses/')} <= set(files), 'A licence of OpenFG / OpenSR is missing')
+    require(old - set(files) == DROPPED, f'OpenFG / OpenSR: other files went than reviewed: {sorted((old - set(files)) ^ DROPPED)}')
     for part in ('openfg/', 'opensr/'):
         kernels = [n for n in files if n.startswith(part) and n.endswith('.spv')]
         before = [n for n in old if n.startswith(part) and n.endswith('.spv')]
@@ -168,14 +171,14 @@ def verify(base_path, ci_path, runtimes, out):
         files.update(from_runtimes(runtimes, base))
         require(final.testzip() is None, 'Damaged package')
         check(final.namelist(), final.read)
-        # Lines describe every changed and added file. No deletions or unreviewed deltas, even in openfg/opensr/.
+        # Lines describe every changed and added file. No deletions but the reviewed ones, no unreviewed deltas, even in openfg/opensr/.
         expected = {}
         for row in Path(__file__).with_name('delta219.tsv').read_text(encoding='utf8').splitlines():
             kind, value, name = row.split('\t')
             require(name not in expected and kind in ('+', '~'), row)
             expected[name] = (kind, value)
         actual = set(final.namelist())
-        require(not names - actual, f'Deleted: {sorted(names - actual)}')
+        require(names - actual == DROPPED, f'Deleted: {sorted((names - actual) ^ DROPPED)}')
         changed = {n: ('~' if n in names else '+') for n in actual if n not in names or final.read(n) != base.read(n)}
         require(changed == {n: k for n, (k, _) in expected.items()},
                 f'Unexpected or missing differences: {sorted(set(changed.items()) ^ {(n,k) for n,(k,_) in expected.items()})}')
@@ -187,7 +190,7 @@ def verify(base_path, ci_path, runtimes, out):
             require(value == 'build' or digest(body) == value, f'Unexpected content for {name}')
             print('DELTA', kind, name, digest(body))
         print('PUBLISHED_IDENTICAL_FILES', len(actual)-len(changed), 'CHANGED', len(names & changed.keys()),
-              'ADDED', len(actual-names), 'GONE', 0)
+              'ADDED', len(actual-names), 'GONE', len(names-actual))
 
 
 def download(copy, full_path):

@@ -459,6 +459,9 @@ if ($PreviousZip) {
         if ($Aday) {
             $left = @($changedShaders + $addedShaders | Where-Object { Test-Path -LiteralPath (Join-Path $live "dlssnr-amd\$_") })
             Check ($left.Count -eq 0) "$arch no shader of its own left after removal"
+            # OpenFG 0.1.4 has eleven shaders less: those of the version before are in the record, and go with the rest.
+            $left = @('openfg', 'opensr' | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $live $_) -Recurse -File -ErrorAction SilentlyContinue })
+            Check ($left.Count -eq 0) "$arch no OpenFG or OpenSR file left after removal"
         }
         Check ((Hash $gameExe) -eq (Hash $stub)) "$arch game executable retained"
     }
