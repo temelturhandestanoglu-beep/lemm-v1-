@@ -27,8 +27,9 @@ BASE = {
 SUMS = 'SHA256SUMS.txt'
 # New in 2.1.19, absent from the published ZIP. The older display modes must not come back.
 NEW = {
-    'OptiScaler.dll': (b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode()),
-    'MochizukiNrRuntime.dll': (b'legacy_dark_decode', b'legacy_dark_reduce'),
+    'OptiScaler.dll': (b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode(),
+                       b'MochizukiRenoFastLessGhost', b'Reduce ghost trail (test)', 'Hayalet izini azalt (test)'.encode()),
+    'MochizukiNrRuntime.dll': (b'legacy_dark_decode', b'legacy_dark_reduce', b'il_sade_ghost_ga'),
 }
 GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.', b'MochizukiRenoFastSade',
         b'Shared Fast 2 Pass', b'Plain V1', b'Plain V2', b'Plain V3', b'Sade V1', b'Sade V2', b'Sade V3',

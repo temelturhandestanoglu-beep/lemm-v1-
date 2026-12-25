@@ -527,9 +527,41 @@ for file, (before, after, edits) in REVIEW_219.items():
         raise ValueError("Unexpected 2.1.19 parent " + file)
     REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
 
+# 2.1.19: one option of Sade's, off: the history it hands the model holds nothing of a figure on the ground it has just left
+# (ghost219.sh, sade217.cpp part 1b, nr_menu218.py, fast_controls217.py).
+REVIEW_219_GHOST = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('69a4fb6323d443a5544a57ccb45b9c226422f970', 'd701d808863634aa5b06a33c8b679bbfeb0c5534', (
+        (430, 436, b''),
+        (519, 523, b'                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;\n'),
+        (892, 893, b''),
+        (894, 897, b''),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('c341277934dd5cf12d658267174ff7d2e1ceca8e', 'eef3ae192727ade39062566a19330af7600613fd', (
+        (162, 164, b'        c.reno_fast_sade = 3u; // Fixed ABI code of the tested Sade renderer, including profiles without a Sade key.\n'),
+        (332, 337, b'                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('f265976a61d0a6f2d2d1a522aa829c2526dcf23f', '644a9c3b3ade539f6f9302bbd1a543aa9d3b4bf8', (
+        (171, 176, b''),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('74020e4ea128a37424911d77fb1c9f34dfda76b9', 'ddc2d3df15ca9d2eb777f2ab95ae56339d34087b', (
+        (849, 851, b''),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('1bda48d35fa9a2a4b265548d9031280d62e0a0da', '152c072fa6d8f9eae3f9ba5da5a8d4928e99bda2', (
+        (847, 849, b''),
+    )),
+    'OptiScaler/menu/i18n/tr_runtime.inl': ('5c78eecfb6e625d80b5dea8f708e1c63544d2492', '46ccb24d35803079e1e03f5903886fedc28475b3', (
+        (104, 105, b''),
+        (110, 111, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_219_GHOST.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of 2.1.19's option " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
 
 def reverse(path, data):
-    for layer in (REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_219_GHOST, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

@@ -120,9 +120,9 @@ def main(old, new, old_ver, new_ver):
             except ValueError as error:
                 if str(error) != f'unapproved CI shader: {shader}':
                     raise
-                print('PASS assemble rejected a re-sealed CI ZIP with a one-bit Sade change')
+                print('PASS assemble rejected a re-sealed CI ZIP with one bit of a shader changed')
             else:
-                raise AssertionError('assemble accepted a changed Sade shader')
+                raise AssertionError('assemble accepted a changed shader')
             spec = importlib.util.spec_from_file_location('audit', ROOT / 'tools/zip-denetim.py')
             audit = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(audit)
