@@ -143,6 +143,14 @@ Mustafa Sade'yi yeni ağla birlikte kullanmak istiyor. Sade'nin kodu hangi ağı
 - **Ölçemezsen** kılavuza "Sade ile birlikte görüntüsü ölçülmedi" yaz.
 - Hayalet izi seçeneğinin sınavı standart ağla yapılır. Yeni ağla da en az bir kumaş ve bir düz duvar sahnesinde bak.
 
+### Mustafa'nın bugünkü ağı (25 Aralık 21.31'de eklendi)
+
+Üç oyunun ayar dosyasında da aynı: `MochizukiOriginalModel=true`, `MochizukiInt4=true`, `MochizukiOptimizedLayers=0`, yani **eski CC_SILVER_AARDWOLD_OPTIMIZED, Quality**. Standart ağı kullanmıyor. Eski ayar tek hızlı ağa eşlendiği için yeni paketi kurduğu an, bir şey seçmeden, Mochizuki'nin yeni ağına geçer ve görüntüsü değişebilir.
+
+- Yeni ağı yalnız standart ağla değil, onun bugün kullandığı bu ağla da karşılaştır. Ölçemiyorsan "ölçülmedi" yaz.
+- Kılavuza ve son rapora açıkça yaz: hızlı ağ seçiliyse yeni paket ilk açılışta yeni ağa geçer, görüntü değişebilir. Geri dönüş, `b6de8325` paketini ya da 2.1.18'i üstüne kurmaktır.
+- Kendi günlüğündeki ağ süreleri, 1440p girdi: eski hızlı ağ 9,4–10,5 ms, CC_SMALL_FP8 6,2 ms. Kazancı bunlara göre söyle, Mochizuki'nin Linux tablosuna göre değil.
+
 ## 10. Takılırsan
 
 - Yeni ağlar güvenle alınamıyorsa (eksik kayıt, lisans, uyuşmayan özet) yarım bırakma: o kısmı çıkar, düzeltmeleri al, nedenini yaz.

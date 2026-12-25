@@ -108,7 +108,7 @@ Ne anlatıyor:
 - Kural açılan yerin hepsini buluyor; yanlış alarm figürün içinde %0,02-0,2, duvarda yok.
 - `ghost219` (yerine geçen ağ, sınırlar aynı): en zor yer 1,93 kod, uzakta en çok 1,24; 2.1.18'in motoru 45 koda çıkıyor.
 - Hiçbir şeyin açılmadığı resimde 2.1.18'den en çok 1 kod farklı.
-- **Yükü (hesap, `okuma.py`; kartta ölçülmedi):** kural geliştirme sahnelerinde piksellerin %3-7'sinde soruluyor ve piksel başına ortalama 3-4,5 doku okuması ekliyor. Sert dokulu dört sahnede %13-39 ve 9-27 okuma; tek pikselde en çok 480. NR süresinin ne kadar uzadığı ancak oyunda görülür.
+- **Yükü (hesap, `okuma.py`; kartta ölçülmedi):** kural geliştirme sahnelerinde piksellerin %3-7'sinde soruluyor ve piksel başına ortalama 3-4,5 doku okuması ekliyor. Sert dokulu dört sahnede %13-39 ve 9-27 okuma; tek pikselde en çok 480. NR süresinin ne kadar uzadığı ancak oyunda görülür (ölçüldü: **+1,1 ms**, bu dosyanın sonunda).
 
 ### h2'nin altı sahnesi, derinliksiz (Ek 3)
 
@@ -310,3 +310,7 @@ Betikler: `lab/kapanan/nerede.py`, `lab/kapanan/dagilim.py`.
 | Renk + derinlik, yumuşatmadan (y11) | İz gidiyor; figürün ayrıntısı iki karede bir %4-8 düşüyor (yukarıdaki tablo) |
 
 Bu kusurları sınavdan önce, sınavın kendi ölçüm betiği geliştirme sahnelerinde yakaladı.
+
+## Oyunda (Cronos, 25 Aralık akşamı)
+
+Seçenek ilk kez gerçek kartta çalıştı. NR 5,4–5,5 ms'den 6,6 ms'ye çıktı (+1,1 ms, %20), iki gerçek kare arası 24,3 ms'den 25,3 ms'ye. Oyun sırasında açıldığı an oyun 1,66 saniye dondu. **"FPS'i düşürmeyecek" şartı tutmuyor.** Bu hâliyle 2.1.19'a girmemeli. İzin gözle azalıp azalmadığı günlükten okunmaz. Ayrıntı: [oyun raporu](../oyun-2026-12-25-aksam.md).

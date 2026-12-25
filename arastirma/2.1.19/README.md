@@ -1,8 +1,8 @@
 # 2.1.19: ne istendi, ne yapıldı, ne ölçüldü, ne kaldı
 
-25 Aralık 2026. **Durum:** ikinci test paketi. Yayımlanmadı. Ürün dalı `work/lemmylevni-2.1.19`, son kayıt `b6de8325`, paket koşusu `51786668369`. Temel: yayımlanan 2.1.18 (`4f4caf75`). Sabahki paket (`2ea14203`, koşu `51727847287`) eskidi.
+25 Aralık 2026. **Durum:** ikinci test paketi, üç oyunda denendi ([rapor](oyun-2026-12-25-aksam.md)). Yayımlanmadı. Ürün dalı `work/lemmylevni-2.1.19`, son kayıt `b6de8325`, paket koşusu `51786668369`. Temel: yayımlanan 2.1.18 (`4f4caf75`). Sabahki paket (`2ea14203`, koşu `51727847287`) eskidi.
 
-**Hiçbiri oyunda ya da RX 9070 XT'de denenmedi.** Fiziksel ekran kartına erişim yoktu: sayılar yazılımsal aygıtlardan (WARP, lavapipe), gerçek NR ağıyla çizilmiş sahnelerden ve gecikme modelinden gelir.
+**Oyunda ilk çalışma 25 Aralık akşamı:** World at War, Call of Duty 2 ve Cronos'ta çökme yok. Hayalet izi seçeneği RX 9070 XT'de NR'yi 1,1 ms uzattı ve FPS şartında kaldı. Gecikme seçeneği ve OpenFG denenmedi. Benim fiziksel ekran kartına erişimim yok; aşağıdaki öbür sayılar yazılımsal aygıtlardan (WARP, lavapipe), gerçek NR ağıyla çizilmiş sahnelerden ve gecikme modelinden gelir.
 
 ## İstekler
 
@@ -24,7 +24,7 @@
 | Siyah, Otomatik | 15,6 kod ve üstü bit bit aynı; Her blok, Yumuşak, Kapalı aynı | basamak Sade'de %98-100, Ekstrapolasyon'da %92, iki gerçek geçişte %81, üç gerçek geçişte %21 az | bir tam ekran geçişi eksik | iki dosya eksikse eski kural çalışır |
 | Ekstrapolasyon siyahı | siyah olmayan resim bit bit aynı | iki gerçek geçişe uzaklık %79 az; siyaha bitişik piksellerde üç sınır tutmadı | piksel başına iki işlem | menüde yeni ayar yok |
 | Gecikme seçeneği | görüntüye dokunmaz | oyunun kendi 3-7 ms üstü takılmaları görünür olur | modelde en çok %0,12 az | kart boş kalırsa kendisi bırakır |
-| Hayalet izi seçeneği | kapalıyken Sade'nin programları bayt bayt aynı; açıkken desenli yerde resim bit bit seçeneksizle aynı; düz duvarda (`g-duz`, 3,00) ince ayrıntı ×0,978, sınır 0,98 | perdede iz %6,2 → 0,9; 24 sahnenin birinde arttı (`r-lamba`, %1,15 → 1,74) | kart yükü ölçülmedi; hesaba göre piksel başına ortalama 3,6-21,5 doku okuması | dosyaları eksikse Sade çalışır; eski oyunlarda hiç devreye girmez |
+| Hayalet izi seçeneği | kapalıyken Sade'nin programları bayt bayt aynı; açıkken desenli yerde resim bit bit seçeneksizle aynı; düz duvarda (`g-duz`, 3,00) ince ayrıntı ×0,978, sınır 0,98 | perdede iz %6,2 → 0,9; 24 sahnenin birinde arttı (`r-lamba`, %1,15 → 1,74) | **tutmadı:** Cronos'ta NR 5,5 → 6,6 ms, gerçek FPS 41,2 → 39,5 | dosyaları eksikse Sade çalışır; eski oyunlarda hiç devreye girmez |
 | OpenNR 0.8.2 ve F5 düzeltmeleri | NR'nin iki düzeltmesi görüntüye dokunur: odaklı NR'nin kenarı, kişi korumasının ilk geçişi | yok | yük eklemiyor; oyunun tamponları daha kısa tutuluyor | çökmeler eski kodda üretildi, yenisinde yok (yazılımsal kart) |
 
 ## Kayıtlar (`4f4caf75` üstüne)
@@ -109,15 +109,15 @@ Hiçbir sınır sonradan değişmedi.
 
 ## Yapılmayan testler
 
-- RX 9070 XT'de FPS, kart süresi, gecikme ve görüntü: hiçbiri.
-- Oyun: Cronos, Black Flag Resynced, World at War, Call of Duty 2, Space Marine, BO2: hiçbirinde 2.1.19 çalışmadı.
+- RX 9070 XT'de gecikme ve görüntü karşılaştırması. FPS ve kart süresi için tek kayıt [oyun raporu](oyun-2026-12-25-aksam.md).
+- Oyun: Black Flag Resynced, Space Marine ve BO2'de 2.1.19 çalışmadı. Denenen üç oyunda gecikme seçeneği ve OpenFG açılmadı.
 - OpenFG'nin kendi kareleri: yazılımsal aygıtta çalışmıyor, yalnız gecikme yolu modellendi.
 - F5'in 4K'daki kart yükü.
 
 ## Açık riskler
 
 - Gecikme seçeneği: kart, NR bitmeden oyunun hiçbir işini yapmıyorsa modelde FPS %1,9'a kadar düşüyor. Mustafa'nın Call of Duty 2 günlüğü bunu dışlıyor, başka oyunlar için bilinmiyor.
-- Hayalet izi seçeneği sınavı geçmedi ve pakette kapalı duruyor. Açılırsa piksel başına ortalama 3,6-21,5 doku okuması ekliyor; kart süresi bilinmiyor.
+- Hayalet izi seçeneği sınavı geçmedi ve pakette kapalı duruyor. Açılırsa NR'yi 1,1 ms uzatıyor (RX 9070 XT, 1705×960) ve oyun sırasında ilk açılışta oyun 1,66 saniye dondu.
 - Hayalet izi seçeneği dokuz oyun resminin yedisinde hiç açılmadı, birinde neredeyse hiçbir şey değiştirmedi, birinde sınavda artış ölçüldü (sonradan bakınca ölçünün oynaması içinde). Kazancı düz ve kıvrımlı zeminde. Cronos'ta ne yapacağı oyunda görülür.
 - 0.8.2'den gelen 24 değişiklik seçenek değil, hep açık. Hiçbiri gerçek kartta denenmedi. Bir oyun bozulursa 2.1.18'in kurucusu üstüne kurulunca geri dönülüyor (kurulum sınaması bunu deniyor).
 - `acilis (katman)` yavaş makinede 120 saniyenin sınırında; 2.1.18 için de öyle. Süre değiştirilmedi.

@@ -91,7 +91,7 @@ Kalırsa kalan yere göre ilerle. Bunlar öneri, **hiçbiri sınanmadı**:
 - **Kazanç olmayan yerde açılıyorsa:** kararı pikselde değil bölgede ver. Yayımlanan geçmiş ile önerilen geçmiş bölge genelinde az ayrılıyorsa bölge kapalı kalsın. Piksel düzeyindeki kısayol, açık bölgenin içinde karakterin geçmişini bıraktığı için tonu bozdu; bölge düzeyinde bu karışım olmaz.
 - **Bir sahnede iz gerçekten artarsa:** kapının kareden kareye titremesine bak. `r-lamba`'da payın ortancası 1-6. karelerde %33-55, 7-10'da %62-82, 11'de %44. Eşiği yükseltmek bunu ayırmaz, çünkü perdeninki de %67-97. Birkaç karelik geçmişe bakan bir karar denenmedi. Araç: `lab/kapanan/nerede.py`.
 
-Ek yük artmasın: seçenek oyun resimlerinde piksel başına ortalama 3,6-21,5 doku okuması ekliyor. Kural genel olsun, sahne adına, oyuna ya da kaska özel koşul yazma.
+Ek yük artmasın (kartta ölçüldü, 8a'ya bak): seçenek oyun resimlerinde piksel başına ortalama 3,6-21,5 doku okuması ekliyor. Kural genel olsun, sahne adına, oyuna ya da kaska özel koşul yazma.
 
 ## 8. Sınav
 
@@ -123,6 +123,25 @@ Mustafa'nın şartları, kendi sözleriyle: "Ghosting'i azaltmak için görünt�
 Ölçü programı `lab/sinav_h2.py`, zorunlu sınırlar `lab/zorunlu.py`, koşturan `lab/hayalet.cpp` ve `lab/agk.sh`. Betiklerdeki `/home/claude/...` yolları benim çalışma alanımındır, kendine göre değiştir. Bir koşu yaklaşık 2,3 GB bellek ister; iki çekirdekte, iki koşu yan yana, 48 kare 6 dakika sürdü.
 
 Modeli depoya koyma. Yazılımsal sürücü sonucunu RX 9070 XT ya da oyun sonucu gibi yazma.
+
+## 8a. Oyunda ölçülen bedel (25 Aralık 21.31'de eklendi)
+
+Mustafa `b6de8325` paketini Cronos'ta denedi ve seçeneği oyun sırasında açtı. [Rapor](../oyun-2026-12-25-aksam.md).
+
+| RX 9070 XT, girdi 1705×960, Sade 3,00 | Kapalı | Açık |
+|---|---|---|
+| NR, ekran kartı, yaklaşık 600 karelik ortalamalar | 5,37 / 5,46 / 5,51 ms | 6,56 / 6,56 ms |
+| İki gerçek kare arası | 24,3 ms | 25,3 ms |
+
+İki şart eklendi. Görüntü sınırları olduğu gibi kalır.
+
+1. **Bedel.** Seçenek açıkken NR, yayımlanan Sade'ye göre en çok 0,15 ms uzar. Bu, aynı oturumdaki kapalı blokların kendi oynaması ve Mustafa'nın "FPS'i düşürmeyecek" şartının karşılığı. Bugünkü program 1,1 ms uzatıyor, yani **birinci aday görüntü sınavını geçse de bu şartta kalıyor**.
+   - Doku okuması bunu açıklamıyor: piksel başına ortalama 3-4,5 okuma bu çözünürlükte kartın doku hızıyla 0,1 ms'nin altında. İlk şüpheli dal ayrışması: tek piksel 480 okumaya kadar çıkıyor, aynı gruptaki pikseller onu bekliyor. Kanıtlanmadı, önce bunu ayır.
+   - Denenebilecek yol: ucuz bir ilk geçiş, kuralın gerçekten sorulacağı karoları bulsun; pahalı program yalnız onlarda çalışsın (dolaylı dağıtım). Öbür karolar yayımlanan Sade programını koşar ve resim orada bit bit aynı kalır.
+   - Gerçek kartın yok, bu şartı ölçemezsin. Rapora pahalı programın çalıştığı karo payını ve karo başına okuma sayısını yaz, "geçti" yazma. Son sözü Mustafa'nın günlüğündeki `NR perf per thread … gpu=` alanı söyler.
+2. **Donma.** Seçenek oyun sırasında açılınca oyun 1,66 saniye dondu. `Stage::prepare_fast` hayalet programını yalnız açılışta seçenek açıksa hazırlıyor; sonradan açılınca sürücü programı ilk karede derliyor. Seçenek kalacaksa program arka planda hazırlansın, hazır olana kadar yayımlanan Sade çizsin. Sınaması: oyun sırasında açınca hiçbir kare derlemeyi beklemez.
+
+**Mustafa'nın gözü:** izin oyunda azalıp azalmadığını henüz söylemedi. Fark görmediyse hızlandırmaya başlama, seçeneği çıkar (bölüm 9).
 
 ## 9. Karar
 
