@@ -528,7 +528,7 @@ for file, (before, after, edits) in REVIEW_219.items():
     REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
 
 # 2.1.19: one option of Sade's, off: the history it hands the model holds nothing of a figure on the ground it has just left
-# (ghost219.sh, sade217.cpp part 1b, nr_menu218.py, fast_controls217.py).
+# (ghost219.sh, sade217.cpp part 1b, nr_menu218.py, fast_controls217.py); and one sentence of the tip of the old games' late start.
 REVIEW_219_GHOST = {
     'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('69a4fb6323d443a5544a57ccb45b9c226422f970', '2e87222ef413f528dc039b8f0605e66240a32ccf', (
         (430, 433, b''),
@@ -548,11 +548,13 @@ REVIEW_219_GHOST = {
     'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('f265976a61d0a6f2d2d1a522aa829c2526dcf23f', '8b91f81cc1f285f52fa48979732fe627809671f7', (
         (171, 176, b''),
     )),
-    'OptiScaler/menu/i18n/keys.inl': ('74020e4ea128a37424911d77fb1c9f34dfda76b9', '9109b0de0b3bb826426b997d37ba4f7214a6e0ed', (
+    'OptiScaler/menu/i18n/keys.inl': ('74020e4ea128a37424911d77fb1c9f34dfda76b9', 'a52b5040a2c4340af79ef1bd1cfeadab35ace649', (
         (849, 850, b''),
+        (1465, 1466, b'"The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.",\n'),
     )),
-    'OptiScaler/menu/i18n/tr.inl': ('1bda48d35fa9a2a4b265548d9031280d62e0a0da', '62455ceea1630f03d6883bfbb0dd1b6049a80386', (
+    'OptiScaler/menu/i18n/tr.inl': ('1bda48d35fa9a2a4b265548d9031280d62e0a0da', 'f18c33c63a8759dc7e053718db07ba35699c090d', (
         (847, 848, b''),
+        (1463, 1464, b'{ "The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.", "Oyun her kareye, zaten NR\'yi bekleyerek ge\xc3\xa7irece\xc4\x9fi s\xc3\xbcre kadar ge\xc3\xa7 ba\xc5\x9flar.\\nFare ve tu\xc5\x9flar\xc4\xb1 o kadar ge\xc3\xa7 okur. FPS ayn\xc4\xb1 kal\xc4\xb1r.\\nBu s\xc3\xbcreyi kendisi \xc3\xb6l\xc3\xa7er, bo\xc5\x9f s\xc3\xbcresi olmayan oyunda hi\xc3\xa7bir \xc5\x9fey yapmaz." },\n'),
     )),
     'OptiScaler/menu/i18n/tr_runtime.inl': ('5c78eecfb6e625d80b5dea8f708e1c63544d2492', 'b5d445ec78b54ae264f5e52a48ad140182f3de3d', (
         (104, 105, b''),

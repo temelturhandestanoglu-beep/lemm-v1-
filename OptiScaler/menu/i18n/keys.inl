@@ -1463,7 +1463,7 @@
 "The current NGX parameter table cannot be safely enumerated.",
 "The data source to be used for FG\nThe native FG which the game supports",
 "The filter that averages the model's above-native answer back to display size --\nthis is what turns supersampling into LESS noise rather than more. Sharper\nfilters (Lanczos3, Kaiser3) keep the most detail; softer ones (Bicubic,\nCatmull-Rom) are gentler on ringing. Independent of the Output Scaling\ndownscaler, so the two can differ and run at the same time.",
-"The game begins each frame later, by time it would only spend waiting for NR.\nIt reads the mouse and keys that much later. The frame rate stays as it is.\nIt measures that time itself and does nothing in games that have none to spare.",
+"The game begins each frame later, by time it would only spend waiting for NR.\nIt reads the mouse and keys that much later. The frame rate should not change.\nIt measures that time itself and does nothing in games that have none to spare.",
 "The game doesn't send it",
 "The game's DLSS-FG is running; set it in the game",
 "The game's motion vectors (DXGI format %u) are not supported: running\nwithout history.",

@@ -9359,7 +9359,7 @@ void MenuCommon::RenderLowLatencySettings(RenderMenuContext& ctx)
         if (ImGui::Checkbox("Lower latency in old games", &late))
             config->Game32LateStart = late;
         ShowHelpMarker("The game begins each frame later, by time it would only spend waiting for NR."
-                       "\nIt reads the mouse and keys that much later. The frame rate stays as it is."
+                       "\nIt reads the mouse and keys that much later. The frame rate should not change."
                        "\nIt measures that time itself and does nothing in games that have none to spare.");
     }
 
