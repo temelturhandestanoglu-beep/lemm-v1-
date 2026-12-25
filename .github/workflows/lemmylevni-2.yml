@@ -465,6 +465,10 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\sr_retirement_warp.cpp
           /Fe:"%TEMP%\retire-warp.exe" /link d3d12.lib dxgi.lib
           && "%TEMP%\retire-warp.exe" ${{ contains(github.event.head_commit.message, '[warp-long]') && '--long' || '' }}
+      # OpenNR 0.8.2's fix: two split transitions open at once were counted as one, and NR went in between them.
+      - name: 2.1.19 the game's command list cut in two, with split transitions open (WARP)
+        shell: cmd
+        run: call tools\test-mochizuki-list-split.cmd "%RUNNER_TEMP%"
       - name: 2.1.17 a 0 x 0 resize on the DX11 bridge's hidden window (D3D11 WARP)
         shell: cmd
         run: >-
@@ -704,6 +708,10 @@ jobs:
       - name: 32-bit kopru (d3d9, dxgi, opengl32, OptiScalerDx9Host)
         shell: cmd
         run: call tools\build-dx9-x86.cmd
+      # The fixes taken from OpenNR 0.8.2, by upstream's own tests. No GPU and no game.
+      - name: 2.1.19 OpenNR 0.8.2's fixes, the 32-bit bridge's window, settings and joystick, a hidden window
+        shell: cmd
+        run: call tools\test-x86-bridge.cmd
       # 2.1.14 candidate A is in locked bridge files: this probe only reports whether a plain D3D9 device lets a
       # system-memory texture wrap the shared section (product code unchanged). It never gates the build.
       - name: 2.1.14 A adayi yoklamasi, DX9 sistem bellegi dogrudan okuma (urun kodu degil)
@@ -717,6 +725,9 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: 2.1.19 OpenNR 0.8.2's fixes, the adapter list, two Streamline files, Anti-Lag 2 beside frame generation
+        shell: cmd
+        run: call tools\test-onr082.cmd
       - name: Mochizuki Frame Reuse motoru (MSVC x64)
         shell: cmd
         run: >-

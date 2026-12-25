@@ -63,7 +63,10 @@ static ID3D12Fence* resizeFence = nullptr;
 static UINT64 resizeFenceValue = 0;
 static HANDLE resizeFenceEvent = nullptr;
 
-static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)
+// The swapchain the output color space came from
+static IDXGISwapChain* colorSpaceOwner = nullptr;
+
+static void UpdateOutputColorSpace(IDXGISwapChain* owner, DXGI_COLOR_SPACE_TYPE colorSpace)
 {
     auto& state = State::Instance();
 
@@ -176,6 +179,7 @@ static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)
     }
 
     state.outputColorSpace = info;
+    colorSpaceOwner = owner;
 
     LOG_INFO("Output color space updated: DXGI: {}, Transfer: {}, Primaries: {}, Range: {}, Model: {}, Valid: {}",
              magic_enum::enum_name(info.dxgiColorSpace), magic_enum::enum_name(info.transfer),
@@ -568,7 +572,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         if (State::Instance().activeFgOutput == FGOutput::FSRFG || State::Instance().activeFgOutput == FGOutput::XeFG)
         {
             auto fgIsActive = fg != nullptr && fg->IsActive() && !fg->IsPaused();
-            InputAntiLag2::injectAl2Context(pSwapChain, fgIsActive);
+            InputAntiLag2::setFsrFgActive(fgIsActive);
 
             // For the Reflex output (and AntiLag 2 with XeFG), the generated and real frames' presents as DLSSG
             // reports them
@@ -1039,6 +1043,13 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
 
         CleanupMenu(this, _handle);
 
+        // The next one starts in its default color space
+        if (colorSpaceOwner == this)
+        {
+            colorSpaceOwner = nullptr;
+            State::Instance().outputColorSpace = {};
+        }
+
         if (State::Instance().currentSwapchain == this)
             State::Instance().currentSwapchain = nullptr;
 
@@ -1147,6 +1158,9 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
 //
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetPrivateData(REFGUID Name, UINT DataSize, const void* pData)
 {
+    if (InputAntiLag2::dropsPrivateData(Name, DataSize, pData))
+        return S_OK;
+
     return _real->SetPrivateData(Name, DataSize, pData);
 }
 
@@ -1462,6 +1476,10 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
                         LOG_ERROR("SetColorSpace1 error: {:X}", (UINT) result);
                         break;
                     }
+
+                    // (past the wrapper's own SetColorSpace1: the menu, NR and the captures have to know)
+                    UpdateOutputColorSpace(this, hdrCS);
+                    MenuOverlayDx::ApplyThemeStyle();
                 }
 
                 LOG_INFO("HDR format and color space are set");
@@ -1704,7 +1722,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetColorSpace1(DXGI_COLOR_SPAC
 
     if (SUCCEEDED(result))
     {
-        UpdateOutputColorSpace(ColorSpace);
+        UpdateOutputColorSpace(this, ColorSpace);
 
         CheckForHdrOutput();
 
@@ -1933,6 +1951,10 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
                         LOG_ERROR("SetColorSpace1 error: {:X}", (UINT) result);
                         break;
                     }
+
+                    // (past the wrapper's own SetColorSpace1: the menu, NR and the captures have to know)
+                    UpdateOutputColorSpace(this, hdrCS);
+                    MenuOverlayDx::ApplyThemeStyle();
                 }
 
                 LOG_INFO("HDR format and color space are set");

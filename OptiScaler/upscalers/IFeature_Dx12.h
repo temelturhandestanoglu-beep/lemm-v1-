@@ -60,6 +60,8 @@ class IFeature_Dx12 : public virtual IFeature
         retiring = true;
         return Device;
     }
+    // Drops the menu now for a feature destroyed later, when the menu may already be the next feature's
+    void ReleaseMenu();
     bool Init(ID3D12Device* InDevice, ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX_Parameter* InParameters);
     bool Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX_Parameter* InParameters);
 

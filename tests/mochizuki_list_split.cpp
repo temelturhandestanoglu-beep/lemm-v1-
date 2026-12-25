@@ -49,6 +49,13 @@ static ID3D12Device *MakeDevice()
         adapter->Release();
         adapter = nullptr;
     }
+    // A machine without a GPU (the build runner): the software adapter runs the same lists and barriers.
+    if (!device && SUCCEEDED(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter))))
+    {
+        std::puts("no D3D12 GPU: on the software adapter (WARP)");
+        D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&device));
+        adapter->Release();
+    }
     factory->Release();
     return device;
 }
@@ -367,6 +374,46 @@ int main()
         sraw->Release();
         sqh->Release();
         sa->Release();
+    }
+
+    // Two split transitions, begun and ended apart: the cut waits for both, and is allowed after them.
+    {
+        ID3D12Resource *res[2] {};
+        for (auto &r : res)
+            r = MakeBuffer(device, 256, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_COMMON);
+        ID3D12CommandAllocator *a = nullptr;
+        Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a)), "sb_a");
+        ID3D12GraphicsCommandList *raw = nullptr;
+        Check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, a, nullptr, IID_PPV_ARGS(&raw)), "sb_raw");
+        DlssNr::Submission::CommandListProxy *px = nullptr;
+        Check(DlssNr::Submission::CommandListProxy::Create(device, a, raw, &px), "sb_proxy");
+        D3D12_RESOURCE_BARRIER b[2] {};
+        for (int i = 0; i < 2; ++i)
+            b[i].Transition = {res[i], D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_COPY_DEST,
+                               D3D12_RESOURCE_STATE_COPY_SOURCE};
+        const auto flags = [&](D3D12_RESOURCE_BARRIER_FLAGS f) { b[0].Flags = b[1].Flags = f; };
+        D3D12_RESOURCE_BARRIER start[2] {b[0], b[1]};
+        for (auto &s : start)
+        {
+            s.Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
+            s.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+        }
+        px->ResourceBarrier(2, start);
+        flags(D3D12_RESOURCE_BARRIER_FLAG_BEGIN_ONLY);
+        px->ResourceBarrier(2, b);
+        flags(D3D12_RESOURCE_BARRIER_FLAG_END_ONLY);
+        px->ResourceBarrier(1, &b[0]);
+        Require(std::strcmp(px->SplitRejectionReason(), "open_split_barrier") == 0, "one split transition still open");
+        px->ResourceBarrier(1, &b[1]);
+        Require(!px->IsSplitIneligible(), "both split transitions ended permit split");
+        Check(px->SplitSegments(), "split after two split transitions");
+        Check(px->ExecuteOn(queue), "execute after two split transitions");
+        WaitIdle(device, queue);
+        px->Release();
+        raw->Release();
+        a->Release();
+        for (auto *r : res)
+            r->Release();
     }
 
     // Enhanced barriers (Forza Horizon 6) permit the cut; only a split barrier open across it refuses.

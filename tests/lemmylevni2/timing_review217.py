@@ -576,6 +576,63 @@ for file, (before, after, edits) in REVIEW_219_GHOST.items():
 
 # 2.1.19: the fixes taken from OpenNR 0.8.2 (the 32-bit bridge's window, settings and joystick; the adapter list; two Streamline files; Anti-Lag 2 beside FSR frame generation; OpenFG 0.1.4), and three lines of the NR menu
 REVIEW_219_ONR = {
+    'OptiScaler/framegen/ffx/FSRFG_Dx12.cpp': ('28a69a68ff5eceac1b34b0bfe5642523a7f83a9c', 'c834f92dad578e6db4803ebccc475c7514f80079', (
+        (11, 13, b''),
+        (1263, 1264, b''),
+        (1312, 1313, b''),
+    )),
+    'OptiScaler/hooks/DxgiFactory_Hooks.cpp': ('c03f80c990559e142c5d25d2e43d5f85b2b5e38b', '49dfe7b52a97c9992762a31edf0b77a46d7c9d24', (
+        (2145, 2149, b''),
+        (2196, 2200, b''),
+    )),
+    'OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp': ('ae2c64528411016740e8158a79ac96a00a3642c7', 'a354c7de3a7ac0158ae99a3c76a0a03ccf6df75f', (
+        (929, 933, b''),
+        (977, 981, b''),
+    )),
+    'OptiScaler/hooks/Streamline_Hooks.cpp': ('4e0cb16ff5a125e8d7949e34e00acac2d3d554de', '23b967d9ef99cdafde93e7ea87fc9836c8138584', (
+        (3196, 3209, b''),
+        (3219, 3221, b'    if (o_slSetTag)\n        DetourDetach(&(PVOID&) o_slSetTag, hkslSetTag);\n\n    if (o_slSetTagForFrame)\n        DetourDetach(&(PVOID&) o_slSetTagForFrame, hkslSetTagForFrame);\n\n    if (o_slSetConstants)\n        DetourDetach(&(PVOID&) o_slSetConstants, hkslSetConstants);\n\n    if (o_slEvaluateFeature)\n        DetourDetach(&(PVOID&) o_slEvaluateFeature, hkslEvaluateFeature);\n\n    if (o_slSetTagForFrame)\n    {\n        DetourDetach(&(PVOID&) o_slSetTagForFrame, hkslSetTagForFrame);\n        o_slSetTagForFrame = nullptr;\n    }\n\n    if (o_slInit)\n        DetourDetach(&(PVOID&) o_slInit, hkslInit);\n\n    if (o_slInit_sl1)\n        DetourDetach(&(PVOID&) o_slInit_sl1, hkslInit_sl1);\n\n    if (o_slSetTag_sl1)\n        DetourDetach(&(PVOID&) o_slSetTag_sl1, hkslSetTag_sl1);\n\n    if (o_slSetConstants_interposer_sl1)\n        DetourDetach(&(PVOID&) o_slSetConstants_interposer_sl1, hkslSetConstants_sl1);\n\n    if (o_slEvaluateFeature_sl1)\n        DetourDetach(&(PVOID&) o_slEvaluateFeature_sl1, hkslEvaluateFeature_sl1);\n\n    // if (o_logCallback)\n    //     DetourDetach(&(PVOID&) o_logCallback, streamlineLogCallback);\n    // else if (o_logCallback_sl1)\n    //     DetourDetach(&(PVOID&) o_logCallback_sl1, streamlineLogCallback);\n'),
+        (3224, 3224, b'    {\n'),
+        (3225, 3225, b'    }\n'),
+        (3226, 3227, b'    {\n        o_slInit = nullptr;\n        o_slInit_sl1 = nullptr;\n        o_slSetTag = nullptr;\n        o_slSetTagForFrame = nullptr;\n        o_slEvaluateFeature = nullptr;\n        o_slSetConstants = nullptr;\n        o_slSetTag_sl1 = nullptr;\n        o_slSetConstants_interposer_sl1 = nullptr;\n        o_slEvaluateFeature_sl1 = nullptr;\n        o_logCallback = nullptr;\n        o_logCallback_sl1 = nullptr;\n        hookedInterposerModule = nullptr;\n        hookedInterposerInit = nullptr;\n        hookedInterposerPath.clear();\n    }\n'),
+        (3232, 3233, b''),
+        (3359, 3360, b'                DetourAttach(&(PVOID&) o_slInit, hkslInit);\n'),
+        (3364, 3366, b'                if (o_slSetTag != nullptr)\n                    DetourAttach(&(PVOID&) o_slSetTag, hkslSetTag);\n\n                if (o_slSetTagForFrame != nullptr)\n                    DetourAttach(&(PVOID&) o_slSetTagForFrame, hkslSetTagForFrame);\n'),
+        (3368, 3370, b'                if (o_slSetConstants != nullptr)\n                    DetourAttach(&(PVOID&) o_slSetConstants, hkslSetConstants);\n\n                if (o_slEvaluateFeature != nullptr)\n                    DetourAttach(&(PVOID&) o_slEvaluateFeature, hkslEvaluateFeature);\n'),
+        (3373, 3381, b'                    if (o_slIsFeatureSupported != nullptr)\n                        DetourAttach(&(PVOID&) o_slIsFeatureSupported, hkslIsFeatureSupported);\n\n                    if (o_slIsFeatureLoaded != nullptr)\n                        DetourAttach(&(PVOID&) o_slIsFeatureLoaded, hkslIsFeatureLoaded);\n\n                    if (o_slGetFeatureRequirements != nullptr)\n                        DetourAttach(&(PVOID&) o_slGetFeatureRequirements, hkslGetFeatureRequirements);\n\n                    if (o_slGetFeatureVersion != nullptr)\n                        DetourAttach(&(PVOID&) o_slGetFeatureVersion, hkslGetFeatureVersion);\n\n                    if (o_slGetFeatureFunction != nullptr)\n                        DetourAttach(&(PVOID&) o_slGetFeatureFunction, hkslGetFeatureFunction);\n\n                    if (o_slSetFeatureLoaded != nullptr)\n                        DetourAttach(&(PVOID&) o_slSetFeatureLoaded, hkslSetFeatureLoaded);\n\n                    if (o_slAllocateResources != nullptr)\n                        DetourAttach(&(PVOID&) o_slAllocateResources, hkslAllocateResources);\n\n                    if (o_slFreeResources != nullptr)\n                        DetourAttach(&(PVOID&) o_slFreeResources, hkslFreeResources);\n'),
+        (3393, 3394, b''),
+        (3434, 3435, b'                if (o_slInit_sl1)\n                    DetourAttach(&(PVOID&) o_slInit_sl1, hkslInit_sl1);\n'),
+        (3438, 3441, b'                    if (o_slSetTag_sl1)\n                        DetourAttach(&(PVOID&) o_slSetTag_sl1, hkslSetTag_sl1);\n\n                    if (o_slSetConstants_interposer_sl1)\n                        DetourAttach(&(PVOID&) o_slSetConstants_interposer_sl1, hkslSetConstants_sl1);\n\n                    if (o_slEvaluateFeature_sl1)\n                        DetourAttach(&(PVOID&) o_slEvaluateFeature_sl1, hkslEvaluateFeature_sl1);\n'),
+        (3447, 3448, b''),
+    )),
+    'OptiScaler/low_latency/input/input_antilag2.cpp': ('be3d6c66e61dd64351a6a966367f5665fdac8d8d', 'ea32f054362dc5fa462832b1495112eb2827baa0', (
+        (7, 10, b''),
+        (153, 157, b'// Inform AntiLag 2 when present of interpolated frames starts\nvoid InputAntiLag2::injectAl2Context(IDXGISwapChain* pSwapChain, bool fg_state)\n'),
+        (158, 159, b'    if (State::Instance().activeFgOutput != FGOutput::FSRFG)\n'),
+        (161, 162, b'    if (fg_state)\n'),
+        (163, 168, b'        // Starting with FSR 3.1.1 we can provide an AntiLag 2 context to FSR FG\n        // and it will call SetFrameGenFrameType for us\n        auto static ffxApiVersion = FfxApiProxy::VersionDx12();\n        constexpr feature_version requiredVersion = { 3, 1, 1 };\n        if (ffxApiVersion >= requiredVersion)\n        {\n            if (!antiLag2DataForFG.context)\n                antiLag2DataForFG.context = new AMD::AntiLag2DX12::Context();\n'),
+        (169, 172, b'            if (antiLag2DataForFG.context && !antiLag2DataForFG.context->m_pAntiLagAPI)\n            {\n                AmdExtAntiLagApi* context = new AmdExtAntiLagApi();\n                context->inputContext.localContext = true;\n'),
+        (173, 175, b'                antiLag2DataForFG.context->m_pAntiLagAPI = context;\n                antiLag2DataForFG.enabled = true; // Should be fine?\n            }\n'),
+        (176, 185, b"            pSwapChain->SetPrivateData(IID_IFfxAntiLag2Data, sizeof(antiLag2DataForFG), &antiLag2DataForFG);\n        }\n        // No fallbacks for older versions\n    }\n    else\n    {\n        // Remove it or other FG mods won't work with AL2\n        pSwapChain->SetPrivateData(IID_IFfxAntiLag2Data, 0, nullptr);\n    }\n}"),
+    )),
+    'OptiScaler/low_latency/input/input_antilag2.h': ('174e22f49b6fb489801b5e38a0f7ad99b17e5c7c', '9b38b0fc208253b217ccae4b09730fcd4ec1a704', (
+        (24, 25, b''),
+        (42, 43, b''),
+        (48, 51, b'    static void injectAl2Context(IDXGISwapChain* pSwapChain, bool fg_state);\n'),
+    )),
+    'OptiScaler/low_latency/input/input_common.cpp': ('3182ec77fc4c7a50edb7b7179d14bf0aa7446345', 'c3f67bbffd2f1f64f61aca8ff8956f54a017ed3b', (
+        (1130, 1131, b'    // (InputAntiLag2::injectAl2Context).\n'),
+    )),
+    'OptiScaler/wrapped/wrapped_swapchain.cpp': ('fc8ef3e9b0a8f23670a3442a9b7ba7c9a02a1aa2', '9c7cffacd692f585e15a8e469d8a0a22ee53d5d0', (
+        (65, 69, b'static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)\n'),
+        (181, 182, b''),
+        (574, 575, b'            InputAntiLag2::injectAl2Context(pSwapChain, fgIsActive);\n'),
+        (1045, 1052, b''),
+        (1160, 1163, b''),
+        (1478, 1482, b''),
+        (1724, 1725, b'        UpdateOutputColorSpace(ColorSpace);\n'),
+        (1953, 1957, b''),
+    )),
     'tools/dx9-x86/README.md': ('cad143830620443e0d7230ba4a1a2a9f8f216e6a', '9f6d145f8a41344a7845521f5c888a1cd14b99e5', (
         (36, 37, b'  (`glReadPixels`). A swap from another context than the one the copy was made in makes a new copy, and\n'),
         (42, 44, b'opts out). While the menu is open, DirectInput 8 devices read as untouched as well (state zeroed, buffered data\nkeeps only releases), for games that read the mouse there. `tools\\test-dx10-x86.cmd` and\n'),

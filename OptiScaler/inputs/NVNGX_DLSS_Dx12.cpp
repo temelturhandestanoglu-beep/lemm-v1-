@@ -1203,6 +1203,15 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
                      State::Instance().currentFeature && deviceContext->GetUpscalerType() == Upscaler::FFX)
                 RetireFfx(std::move(entry.feature), handleId);
 
+            // Streamline before 2.9 releases on a resize with the last frames still on the GPU. A real NGX feature
+            // goes now, before the game can shut NGX down.
+            if (entry.feature && !shutdown && entry.feature->GetUpscalerType() != Upscaler::DLSS &&
+                entry.feature->GetUpscalerType() != Upscaler::DLSSD)
+            {
+                entry.feature->ReleaseMenu();
+                DeferredRelease::Enqueue([feature = entry.feature.release()]() { delete feature; });
+            }
+
             // The obsolete handle disappears immediately, even if its GPU resources are still in flight.
             Dx12Contexts.erase(it);
             if (!shutdown)

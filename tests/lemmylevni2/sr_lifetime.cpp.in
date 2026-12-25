@@ -1,14 +1,25 @@
 // Exercise the real ReleaseFeature ownership transfer. The WARP test covers the fence.
 #include <cassert>
+#include <functional>
 #include <map>
 #include <memory>
 #include <utility>
-enum class Upscaler { FFX, Other };
+#include <vector>
+enum class Upscaler { FFX, DLSS, DLSSD, Other };
 enum class API { DX12 };
+int alive = 0, menusDropped = 0;
 struct Feature {
     Upscaler kind = Upscaler::FFX;
+    Feature() { ++alive; }
+    ~Feature() { --alive; }
     Upscaler GetUpscalerType() const { return kind; }
+    void ReleaseMenu() { ++menusDropped; }
 };
+// What waits for the card. (A std::function has to be copyable, as in the product.)
+namespace DeferredRelease {
+std::vector<std::function<void()>> waiting;
+void Enqueue(std::function<void()> destroy) { waiting.push_back(std::move(destroy)); }
+}
 struct Entry { std::unique_ptr<Feature> feature = std::make_unique<Feature>(); };
 struct State {
     API api = API::DX12;
@@ -33,12 +44,35 @@ int main() {
     assert(current == next && !Dx12Contexts.contains(1000001));
     assert(held.get() == old);
     held.reset();
-    Release(1000002);
-    assert(!current && !held);
+    // The game changes its resolution: the feature in use goes first, with its last frames still on the card (Streamline before
+    // 2.9), and the next one is made after it. Nothing is destroyed inside the call, whatever upscales.
+    auto& waiting = DeferredRelease::waiting;
+    for (const auto kind : { Upscaler::FFX, Upscaler::Other })
+    {
+        current = Dx12Contexts[1000002].feature.get();
+        Dx12Contexts[1000002].feature->kind = kind;
+        const int before = alive, menus = menusDropped;
+        Release(1000002);
+        assert(!current && !held && !Dx12Contexts.contains(1000002));
+        assert(alive == before && waiting.size() == 1 && menusDropped == menus + 1);
+        waiting[0]();
+        waiting.clear();
+        assert(alive == before - 1);
+    }
     Dx12Contexts[1].feature->kind = Upscaler::Other;
     current = Dx12Contexts[2].feature.get();
     Release(1);
-    assert(!held && current);
-    Release(2);
-    assert(!current);
+    assert(!held && current && waiting.size() == 1);
+    waiting[0]();
+    waiting.clear();
+    // NVIDIA's own go at once, before the game can shut NGX down; so does everything when the game ends.
+    for (const auto kind : { Upscaler::DLSS, Upscaler::DLSSD })
+    {
+        Dx12Contexts[3].feature->kind = kind;
+        const int before = alive;
+        Release(3);
+        assert(alive == before - 1 && waiting.empty());
+    }
+    Release(2, true);
+    assert(!current && waiting.empty() && !alive);
 }

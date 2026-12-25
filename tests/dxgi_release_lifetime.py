@@ -44,8 +44,10 @@ struct Generator {
 struct State {
     Chain *currentSwapchain{}, *currentRealSwapchain{}, *currentWrappedSwapchain{}, *currentFGSwapchain{};
     Generator* currentFG{};
+    int outputColorSpace{};
     static State& Instance() { static State state; return state; }
 };
+Chain* colorSpaceOwner = nullptr;
 void BufferReferences(Chain*, std::string&) {}
 void CleanupMenu(Chain*, int) {}
 int destroyed = 0;
@@ -79,6 +81,15 @@ int main() {
         assert(p->Release() == 0 && destroyed == i + 1);
         assert(real.releases == (i % 2 == 0) && foreign.releases == (i % 2 != 0));
     }
+    // (OpenNR 0.8.2) An HDR swapchain that goes takes its color space with it: the next one starts in the default one.
+    // Another swapchain's end leaves it.
+    Chain real;
+    auto *hdr = new WrappedIDXGISwapChain4(&real, nullptr), *other = new WrappedIDXGISwapChain4(&real, nullptr);
+    hdr->_refcount = other->_refcount = 1;
+    colorSpaceOwner = hdr;
+    State::Instance().outputColorSpace = 12;
+    assert(other->Release() == 0 && State::Instance().outputColorSpace == 12 && colorSpaceOwner == hdr);
+    assert(hdr->Release() == 0 && !State::Instance().outputColorSpace && !colorSpaceOwner);
 }
 """)
-    print("PASS 2048 DXGI wrapper lifetimes, ASan/UBSan")
+    print("PASS 2048 DXGI wrapper lifetimes and the color space's, ASan/UBSan")
