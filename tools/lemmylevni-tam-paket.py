@@ -11,7 +11,7 @@ Only the full installer distributed for game tests contains them.
 
 compare fails when:
 - a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer. For 2.1.19 the two
-  shaders of renodx217.CHANGED must and the four of renodx217.ADDED may, each compared to its reviewed digest.
+  shaders of renodx217.CHANGED, two of renodx217.ADDED and the explicit RDNA4 list are checked separately.
   LEMMY_217_CI_ZIP is this run's model-free ZIP and LEMMY_218_RUNTIMES its open-runtimes directory.
 - a frame generation binary (OptiScaler/*fg*, *framegeneration*, *xell*) or any prebuilt OptiScaler/ dependency
   differs,

@@ -48,7 +48,7 @@ Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır. 
 
 **64 bit güncellemede** değişmemiş dosyalar SHA-256 ile tanınır. Aynı dosyaların tekrar yedeği alınmaz. Daha önce oluşturulmuş yedekler korunur. 64 bit kaldırma sırasında yeni kurucunun eklediği model ve bağımlılıkların içeriği doğrulanır. Sonradan değiştirilmiş dosyalar ile eski kayıtlarda kimin kurduğu belirsiz modeller ve bağımlılıklar korunur.
 
-**İki Mochizuki modeli dahildir.** Aynı içeriğe sahip 863 ACO ve INT4 dosyasını kurucu paketteki doğrulanmış kopyadan gerekli dizinlere yazar. Kurulum için ZIP içeriğini el ile oyuna kopyalamayın. Kurulumdan sonra NR dizininde 2.094 dosya bulunur. 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
+**İki Mochizuki modeli dahildir.** Aynı içeriğe sahip 863 ACO ve INT4 dosyasını kurucu paketteki doğrulanmış kopyadan gerekli dizinlere yazar. Kurulum için ZIP içeriğini el ile oyuna kopyalamayın. Kurulumdan sonra NR dizininde 2.324 dosya bulunur. 32 bit D3D9, D3D10, D3D11 ve OpenGL oyunlarında 64 bit bileşenler `OptiScaler64` altına kurulur. 64 bit kurulumda ikinci bir sihirbaz açılmaz. Kaldırma ve onarım için bu paketi saklayın.
 
 - **2 · Mochizuki modellerini onar** ile eksik veya bozulmuş modelleri paketten yenileyebilirsiniz.
 - **3 · Kaldır** ile kurulum kaydına göre modu kaldırabilirsiniz. Önce oyun klasörünü ve işlemi doğrulayın. 32 bit kurulumda ilk kurulum öncesi yedeklenen dosyalar geri yüklenir. 64 bit kurulumda yedek klasörleri korunur. 32 bit yedekler `Lemmylevni-yedek-*`, 64 bit yedekler `backup-amd-presr-*` altındadır.

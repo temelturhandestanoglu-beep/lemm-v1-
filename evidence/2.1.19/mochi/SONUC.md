@@ -66,7 +66,29 @@ Windows SDK'nın `small` makrosunun tanımlı olduğu derleme denemesi ilkinde
 başarısız oldu. Değişken adı düzeltildi. Makro varken 320 ayar deneyi ve iki
 ağırlık üretimi de geçti.
 
-Standart Silver ile ilk denetim [iz raporunda](../hayalet/SONUC.md).
-Standart Small ayrı çalıştırılır. Her Sade görüntüsü yalnız aynı ağın,
-aynı girişle ayrı hesapladığı Gerçek 2 sonucu ile karşılaştırılır. Standart Sade
-ve hızlı ağ seçimi birbirinden bağımsızdır. Kılavuzda ölçülemeyen durum belirtildi.
+## Standart ağlarla ek denetim
+
+Aşağıda her Sade görüntüsünün referansı **aynı standart ağın kendi Gerçek 2
+çıktısıdır**. [Standart Silver ölçümü](../hayalet/SONUC.md) ile aynı on ikame
+sahne ve onar kare kullanıldı. 640×384 yazılımsal Vulkan. Üç sınır güç 3,00
+içindir. Güç 2,00 yalnız karşılaştırma için yer alıyor.
+
+| Standart ağ | Derinlik | Güç | Kenar izi | Açık duvar | Kask arkası ton | Titreme | İnce ayrıntı | Renk ΔE |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Small | Yok | 2,00 | 1,459 | 0,138 | 1,949 | 0,799 | 1,006 | 0,990 |
+| Small | Var | 2,00 | 1,459 | 0,138 | 1,949 | 0,799 | 1,006 | 0,990 |
+| Small | Yok | 3,00 | 1,534 | 0,146 | 2,039 | 0,842 | 1,011 | 1,162 |
+| Small | Var | 3,00 | 1,528 | 0,155 | 1,895 | 0,838 | 1,011 | 1,165 |
+| Silver | Yok | 2,00 | 1,557 | 0,134 | 0,672 | 0,590 | 1,017 | 1,271 |
+| Silver | Yok | 3,00 | 1,615 | 0,140 | 0,748 | 0,621 | 1,019 | 1,525 |
+| Üst sınır | | 3,00 | 2,836 | 1,000 | 1,351 | | | |
+
+Standart Small ile kask arkasındaki ton farkı Silver için belirlenen
+1,351 sınırını derinliksiz 0,688 ve derinlikli 0,544 kod aştı.
+Bu gözlem mevcut Sade ve standart modelle ilgili. Yeni hızlı ağlara
+genellenemez. Sade bu sonuçlara göre değiştirilmedi.
+
+Her iki OPTIMIZED isteği de desteklenmeyen aygıtta kendi standart ağına
+döndü. İlk üç karede Gerçek 2, Sade 2,00 ve 3,00 standart referanslarıyla
+bayt bayt eşleşti. Ekstrapolasyon ve Gerçek 3 için aynı denetimde tamamen
+siyah kare yoktu. Hızlı ağın gerçek çıkarımı burada yapılmadı.
