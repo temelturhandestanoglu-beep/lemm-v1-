@@ -122,7 +122,8 @@ static std::vector<uint8_t> RunCopy(ID3D12Device *device, ID3D12CommandQueue *qu
         Check(proxy->QueryInterface(__uuidof(DlssNr::Submission::ILogicalCommandList),
                                     reinterpret_cast<void **>(&logical)),
               "logical qi");
-        // List1..10 must QI on the proxy (full forward). Producer may or may not support each IID.
+        // List1..10 must QI on the proxy wherever the producer has them (full forward). A GPU's driver on a current Windows
+        // has them all; an older D3D12 runtime (the build runner's) has fewer.
         static const IID kListIids[] = {
             __uuidof(ID3D12GraphicsCommandList1),  __uuidof(ID3D12GraphicsCommandList2),
             __uuidof(ID3D12GraphicsCommandList3),  __uuidof(ID3D12GraphicsCommandList4),
@@ -132,7 +133,13 @@ static std::vector<uint8_t> RunCopy(ID3D12Device *device, ID3D12CommandQueue *qu
         };
         for (const IID &iid : kListIids)
         {
-            IUnknown *unk = nullptr;
+            IUnknown *unk = nullptr, *own = nullptr;
+            if (FAILED(list->QueryInterface(iid, reinterpret_cast<void **>(&own))))
+            {
+                std::printf("this D3D12 has no ID3D12GraphicsCommandList%d\n", int(&iid - kListIids) + 1);
+                continue;
+            }
+            own->Release();
             Require(proxy->QueryInterface(iid, reinterpret_cast<void **>(&unk)) == S_OK, "listN qi");
             Require(unk != nullptr, "listN ptr");
             unk->Release();

@@ -2,6 +2,7 @@
 // frame back, and the client area still ends at the size asked. Built for x86 with the DXGI proxy inside, on WARP; the
 // windows are on a desktop of their own, so nothing shows. tools\test-x86-bridge.cmd runs it.
 #include "../tools/dx9-x86/proxy_dxgi.cpp"
+#include <dxgi1_4.h>
 
 namespace
 {

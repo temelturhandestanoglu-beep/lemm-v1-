@@ -116,7 +116,7 @@ int main(int argc, char** argv)
     const char* names[2] { "first", "second" };
     for (int i = 0; i < 2; i++)
     {
-        v1[i] = strstr(argv[1 + i], "v1") != nullptr;
+        v1[i] = strstr(argv[1 + i], "\\v1\\") != nullptr; // its folder, not a part of another one's name
         modules[i] = LoadLibraryA(argv[1 + i]);
         if (!modules[i])
             return 2;
