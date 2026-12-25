@@ -1,8 +1,10 @@
 # Sade'nin hayalet izi (Cronos)
 
-25 Aralık 2026. **Durum:** 2.1.19'da kapalı gelen bir seçenek: `Hayalet izini azalt (test)` (`1a4c3323`, eski oyunlarda susması `26862356`). Kapalıyken Sade'nin programları yayımlanan 2.1.18'dekiyle bayt bayt aynı. Oyunda ve RX 9070 XT'de denenmedi.
+25 Aralık 2026. **Durum: KALDI.** `Hayalet izini azalt (test)` 2.1.19'un test paketinde (`b6de8325`, koşu 51786668369) kapalı gelen bir seçenek. Dördüncü ve son hâli, önceden yazılan sınavda iki sınırı tutmadı ([aşağıda](#sınav-ek-7-24-sahne)). Sonradan bakınca iki kalış da ölçünün kendi oynaması içinde çıktı ([teşhis](#sınavdan-sonra-iki-kalışın-sebebi)); bu, sonucu değiştirmiyor, yeni bir sınav gerekiyor. Mustafa paketi bu hâliyle istedi (16.39) ve düzeltmeyi ChatGPT'nin denemesini söyledi (16.44): [iş emri](GPT-IS-EMRI-2.md). Düzelirse kalır, düzelmezse [hazır yamayla](secenegi-sok.patch) çıkar.
 
-İki kural denendi. İlki açılan yeri oyunun derinliğinden buluyordu; görülmemiş sahnelerdeki sınavda kaldı ve Cronos'ta zaten çalışmayacaktı. İkincisi derinlik istemiyor.
+Kapalıyken Sade'nin programları yayımlanan 2.1.18'dekiyle bayt bayt aynı. Oyunda ve RX 9070 XT'de denenmedi.
+
+Dört hâl denendi. İlki açılan yeri oyunun derinliğinden buluyordu; görülmemiş sahnelerdeki sınavda kaldı ve Cronos'ta zaten çalışmayacaktı. İkincisi derinlik istemiyor, ama sert dokuda izi artırıyordu. Üçüncüsü ve dördüncüsü yalnız NR'nin çevrede tek bir şey yaptığı yerde açılıyor.
 
 Mustafa'nın gördüğü: karakterin kafasının çevresinde, arkasından açılan yerde kafa biçimli iz. Sade'de var; Ekstrapolasyon'da ve Gerçek geçişlerde yok. Laboratuvar gerçek NR ağıdır, 640×384, yazılımsal Vulkan.
 
@@ -17,6 +19,8 @@ Sade ağa taklit bir geçmiş veriyor: önceki karenin resmi + taşınan artış
 `h-kumas` sahnesi izi yeniden üretir: eski dış çizginin 2 kodu geçen payı Sade'de %3,2, Ekstrapolasyon'da 0.
 
 ## Çözüm (seçenek açıkken)
+
+Bu tarif ikinci hâlinki. Son hâl aynı geçmişi yalnız çevre denkse koyuyor, başka yerde yayımlanan Sade'nin geçmişini bit bit bırakıyor.
 
 1. Geçmiş adım 0'da, ağın kendi okuma kuralıyla (beş noktalı Catmull-Rom) taşınır. Ağa 1×1 hareketsiz vektör verilir. Böylece geçmiş yalnız istenen pikselde değiştirilebilir; başka her yerde ağın bugün okuyacağı değerin aynısıdır.
 2. **Orası geçen karede örtülü müydü?** Bu karenin iki pikseli farklı vektörlerle geçen karenin aynı yerinden geliyorsa biri o sırada gizliydi. Orada görülene hangisi benziyorsa görünen odur. Öteki pikselin vektörü önce o yerin kendisinde, sonra çevredeki halkalarda (3, 7,5, 19, 47, 117, 293 piksel; sekiz yön) aranır. Yalnız renklerin uymadığı pikselde sorulur: geliştirme sahnelerinde piksellerin %3-7'si, sert dokuda %13-39'u.
@@ -181,6 +185,118 @@ Soruyu yalnız uymazlık bu karenin 3×3 parlaklık aralığının onda üçün�
 | Tutan sınır bozulmaz | `g-duz` 3,00: duvarın ayrıntısı ×0,981 → ×0,975, sınır bozuldu |
 
 İyi yanları da var: `h-sis`'te duvarın ayrıntısı 3,00'te ×0,974 → ×0,981, figürünki ×0,989 → ×0,994. Kart yükü oyunda görülür çıkarsa buradan devam edilir (oran 0,3 yerine 0,15-0,2, yeni sahnelerle). Seçenek `2ea14203`'teki hâliyle kaldı.
+
+## Üçüncü hâl: yumuşak kapı (`d6025561`, `e1ccdf85`, Ek 6): kaldı
+
+Mustafa, 25 Aralık 11.47: "Hayalet izinin bazı yerlerde yükselmesini beğenmedim, ya düzelt yada bu haliyle teslim etme."
+
+### Neden yükseliyordu
+
+Seçenek, yeni açılan yerde ağa geçmiş olarak bir **tahmin** verir: bu kare + NR'nin orada yapacağı değişiklik, çevreden alınmış. İki yerde yanlıştı:
+
+1. **Tahmin, çevre denk değilse yanlış.** Mermerin ortasındaki beyaz mozaik, güneş vuran şerit, tuğla: NR her parçaya başka bir şey yapıyor. Yanlış tahmin, yayımlanan Sade'nin
+   bıraktığından büyük bir basamak bırakıyor. Yayımlanan Sade'de ağ figürün resmini kendisi reddediyor ve orada değişikliğinin ~%47'sini koruyor; tahminle ~%26'ya iniyordu.
+2. **"Yerinde duran" kuralı.** Kamera dönerken açılan pikselin ekrandaki aynı yerinde geçen kare duvarın başka bir parçası vardı ve parlaklığı yakındı. Mermerde açılan piksellerin
+   %46'sında o parça geçmiş sayılıyordu, renkleri uysa da uymasa da. Tek başına bu kural mermerdeki basamağı 2,29'dan 2,76'ya çıkarıyor (`zd` denemesi).
+
+### Kural ve sonuç
+
+- Adım 0 yayımlanan geçmişi olduğu gibi yazar, değişikliği yalnız alfada bekletir. Açılan dört pikselden biri çevresine bakar: geçen karenin artışları, aynı yüzeyde 24 yer. Değişikliğin ayrışması 2 kodun altındaysa denk sayılır, 3'ün üstündeyse sayılmaz.
+- Adım 6 denk olanların payını 128×128'lik bölgelerde toplar, adım 4 çevredeki bölgelerin (yumuşak ağırlıkla) payına göre açar: %55'in altında kapalı, %70'in üstünde tam açık, arada yarım. 10 koddan az ayrılan piksel hiç sorulmaz.
+- 18 sahnenin (h2, h4, h5) hiçbirinde iz yükselmedi. Ama zorunlu üçüncü sınır kaldı: **kaskın arkasındaki ton 3,25 kod, sınır 1,351.**
+- Sebep yarım açılmak: yarısı karakterin, yarısı tahmin olan geçmiş resme yeterince benziyor, model ona güveniyor ve karakterin tonu kalıyor. Hep açık program 1,24, tek eşikli program 1,14 veriyor. Renk kısayolu da payını ekliyor: tek eşikle birlikte 1,38. Kısayol 30-45 kodda `ghost219`'u da bozuyor (2,11).
+
+### Ölçünün kendi dağılımı
+
+Yayımlanan program iki kez, ikincisinde her dizinin ilk karesinde tek pikselin tek kanalı bir kod farklı (2,00 / 3,00):
+
+| Sahne | Birinci koşu | İkinci koşu | Aynı motor, seçenek hep kapalı |
+|---|---:|---:|---:|
+| `g-perde` | 9,9 / 11,5 | **17,6 / 18,0** | 5,5 / 6,6 |
+| `g-mermer` | 37,0 / 37,5 | 35,8 / 36,1 | 34,8 / 36,2 |
+| `g-sponza` | 19,1 / 23,0 | 18,3 / 22,0 | 15,7 / 19,9 |
+| `g-gece` | 18,0 / 19,8 | 17,5 / 19,2 | 19,0 / 20,9 |
+
+Ağ girdideki en küçük farkı bütün resme yayıyor. Eski tablolardaki 1-2 puanlık farkların bir kısmı buydu; mermerdeki artış değildi (ortalama basamak üç koşuda 2,18-2,29, eski seçenekle 2,97).
+Bu yüzden "seçenek orada bir şey yapmıyor" sözü sayı benzerliğine değil, çıktının bit bit aynı olmasına dayanıyor.
+
+## Dördüncü hâl: ya hep ya hiç (`b6de8325`, Ek 7): kaldı
+
+- Bir yer ya bütünüyle açılır (pay %55'in üstünde) ya da yayımlanan geçmiş bit bit kalır. Renk kısayolu yok.
+- Eklenen doku okuması piksel başına ortalama 3,6-21,5 (altı oyun resmi, hesap; kartta ölçülmedi).
+- Üç zorunlu sınır tuttu: kenar izi 2,138 (≤ 2,836), açık duvar izi 0,130 (≤ 1,000), kask arkasındaki ton 1,135 (≤ 1,351).
+- `ghost219` aynı sınırlarla geçti (CI, `siyah219`, doğrulama katmanlarıyla). Mozaik sahnesinde resim seçeneksizle bit bit aynı; ölçüsü çıkarılmış program 116 koda kadar ayrılıyor.
+
+### Sınav (Ek 7): 24 sahne
+
+Derinliksiz, 12 kare, her sahne bir kez puanlandı (15.46-16.36). Dayanak kapalı program, h2'de yayımlananın kendisi. "Azaldı": ortalama basamak iki güçte de düştü.
+
+| Sahne | Küme | İz payı %, 2,00 / 3,00 | Ortalama basamak (kod) | Seçenek |
+|---|---|---|---|---|
+| `g-kar` | h2 | 19,85 / 22,45 | 1,274 / 1,345 | hiç açılmadı |
+| `g-mermer` | h2 | 32,73 / 34,56 | 1,903 / 2,049 | hiç açılmadı |
+| `g-sponza` | h2 | 22,61 / 25,99 | 1,305 / 1,446 | hiç açılmadı |
+| `g-perde` | h2 | 6,22 → 0,90 / 7,22 → 1,02 | 0,698 → 0,262 / 0,729 → 0,317 | azaldı |
+| `g-gece` | h2 | 11,71 / 13,91 | 0,790 / 0,925 | hiç açılmadı |
+| `g-duz` | h2 | 0,00 → 0,00 / 0,00 → 0,00 | 0,279 → 0,166 / 0,277 → 0,169 | azaldı |
+| `m-yesil` | h4 | 0,66 → 0,06 / 0,64 → 0,74 | 0,455 → 0,331 / 0,475 → 0,351 | azaldı |
+| `m-mavi` | h4 | 0,00 → 0,00 / 0,00 → 0,00 | 0,210 → 0,154 / 0,224 → 0,174 | azaldı |
+| `m-tugla` | h4 | 0,40 → 0,00 / 0,37 → 0,00 | 0,394 → 0,295 / 0,404 → 0,294 | azaldı |
+| `m-gri` | h4 | 0,00 → 0,00 / 0,00 → 0,00 | 0,228 → 0,147 / 0,244 → 0,159 | azaldı |
+| `m-koyu` | h4 | 0,00 → 0,00 / 0,00 → 0,00 | 0,252 → 0,203 / 0,249 → 0,196 | azaldı |
+| `m-hardal` | h4 | 2,88 → 2,69 / 4,06 → 3,12 | 0,587 → 0,542 / 0,654 → 0,603 | azaldı |
+| `r-witcher` | h5 | 10,16 / 11,57 | 0,805 / 0,847 | hiç açılmadı |
+| `r-orman` | h5 | 11,13 / 15,11 | 0,886 / 0,979 | hiç açılmadı |
+| `r-kemer` | h5 | 7,01 → 7,01 / 7,95 → 7,95 | 0,566 → 0,570 / 0,638 → 0,642 | neredeyse aynı |
+| `r-uzay` | h5 | 0,28 / 0,47 | 0,246 / 0,272 | hiç açılmadı |
+| `r-mezar` | h5 | 16,73 / 17,70 | 1,124 / 1,289 | hiç açılmadı |
+| `r-lamba` | h5 | 1,15 → 1,74 / 1,21 → 1,26 | 0,460 → 0,441 / 0,508 → 0,487 | **arttı** |
+| `t-gemi` | h6, yeni | 6,44 / 7,81 | 0,746 / 0,838 | hiç açılmadı |
+| `t-isin` | h6, yeni | 12,25 / 14,61 | 0,947 / 1,045 | hiç açılmadı |
+| `t-pus` | h6, yeni | 0,00 → 0,00 / 0,00 → 0,00 | 0,219 → 0,228 / 0,287 → 0,294 | neredeyse aynı |
+| `t-savas` | h6, yeni | 9,36 / 11,05 | 0,668 / 0,783 | hiç açılmadı |
+| `t-ortu` | h6, yeni | 0,89 → 0,15 / 1,05 → 0,09 | 0,389 → 0,320 / 0,397 → 0,318 | azaldı |
+| `t-boya` | h6, yeni | 0,00 → 0,00 / 0,00 → 0,00 | 0,178 → 0,157 / 0,181 → 0,162 | azaldı |
+
+| Şart | Sonuç |
+|---|---|
+| Sınır 2, iz hiçbir sahnede artmaz | **kaldı**: `r-lamba` 2,00'de pay 1,15 → 1,74 (izin +0,20). Basamak düştü |
+| `g-perde`'de pay en çok yarı | geçti |
+| Sınır 3'ün sahne ölçüsü, titreme ×1,03 | geçti, dört kümede |
+| Sınır 4, ince ayrıntı ×0,98 | **kaldı**: `g-duz` 3,00'te duvar ×0,978 |
+| Sınır 5, ton | geçti, dört kümede |
+| Üç zorunlu sınır, `ghost219` | geçti |
+
+Karara girmeyenler: sınır 1 dört kümede de tutmadı (kapalı sahneler ortalamayı yerinde tutuyor). Sınır 3'ün ortalaması h5'te iki güçte, h6'da 3,00'te kıl payı kaldı. Sınır 6 `g-perde`, `g-duz` (3,00) ve `m-tugla`'da kaldı.
+
+Seçenek 2.1.19'dan çıkacaktı ve sökülmüş hâli hazırlandı ([yama](secenegi-sok.patch)). Mustafa paketi beklemeden istediği için paket seçenekle birlikte, kapalı olarak verildi.
+
+### Sınavdan sonra: iki kalışın sebebi
+
+Artışın tamamı tek karede, tek çizgi parçasındaydı: 11. kare, 754 noktanın 161'i 2 kod çizgisini kıl payı geçmişti, parçanın ortalama basamağı 1,46 → 1,49 koddu. Benzetime göre seçenek o karede orayı açmamıştı.
+
+Aynı sahne iki kez daha koştu; ilk karenin tek pikselinde tek kanal bir kod farklıydı, başka hiçbir şey. İz payı (%):
+
+| `r-lamba` | 1. koşu | 2. koşu | 3. koşu | Ortalama |
+|---|---:|---:|---:|---:|
+| 2,00, kapalı | 1,145 | 1,493 | 1,968 | 1,535 |
+| 2,00, açık | 1,742 | 1,423 | 1,397 | 1,521 |
+| 3,00, kapalı | 1,208 | 1,127 | 1,734 | 1,356 |
+| 3,00, açık | 1,264 | 1,219 | 1,545 | 1,343 |
+
+Kapalı program tek başına 1,15 ile 1,97 arasında oynuyor. Sınavdaki artış bu oynamanın içinde. Ortalama basamak üç koşuda da düştü (2,00'de 0,460 → 0,441, 0,455 → 0,435, 0,493 → 0,473).
+**Bu, sonradan bakılmış bir teşhistir ve sınavın sonucunu değiştirmez.** Ek 7'de ikinci koşu bilerek yoktu. Sonraki sınav üçer koşunun ortalamasıyla kurulmalı; sınır aynı kalır.
+
+`g-duz` da ikişer kez daha koştu. Duvarın ince ayrıntısı, açık / kapalı:
+
+| `g-duz` | 1. koşu | 2. koşu | 3. koşu | Ortalama |
+|---|---:|---:|---:|---:|
+| 2,00 | ×0,9875 | ×0,9905 | ×0,9925 | ×0,990 |
+| 3,00 | ×0,9843 | ×0,9880 | ×0,9896 | ×0,987 |
+
+Sınavdaki ×0,978, yayımlanan programın eski koşusuna göreydi (0,6716). Yayımlanan programın o koşusu ile kapalı programın üç koşusu 0,6669-0,6716 arasında. Kayıp gerçek ama küçük, %1 civarı.
+
+Betikler: `lab/kapanan/nerede.py`, `lab/kapanan/dagilim.py`.
 
 ## Yolda elenenler
 

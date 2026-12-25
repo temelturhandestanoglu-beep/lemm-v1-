@@ -144,3 +144,6 @@ piksel sorulmayınca orada figürün geçmişi kalıyor (tek eşikle birlikte 1,
 - Bu kez ikinci koşu yok: açılan sahne tek koşuyla, yazıldığı gibi puanlanır. Dayanak kapalı program (h2'de yayımlananın kendisi).
 - Biri tutmazsa seçenek 2.1.19'dan çıkar.
 
+**Sonuç (16.36): kaldı.** İki şart tutmadı: sınır 2 `r-lamba`'da 2,00'de (pay 1,145 → 1,742, izin +0,2) ve sınır 4 `g-duz`'da 3,00'te (duvarın ince ayrıntısı ×0,978, sınır 0,98).
+Öbür şartlar tuttu. Kural gereği seçenek çıkacaktı; Mustafa 16.39'da paketi bu hâliyle istedi, 16.44'te düzeltmeyi ChatGPT'nin denemesini söyledi. Ana sürümde ya yeni bir sınavı geçmiş hâliyle bulunur ya hiç bulunmaz.
+Sınavdan sonraki teşhis (iki sahnenin ikişer koşusu daha) SONUC.md'de. Bu sonucu değiştirmez.

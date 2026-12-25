@@ -1,0 +1,2026 @@
+diff --git a/.github/workflows/lemmylevni-2.yml b/.github/workflows/lemmylevni-2.yml
+index 747d4b2e..d50ad971 100644
+--- a/.github/workflows/lemmylevni-2.yml
++++ b/.github/workflows/lemmylevni-2.yml
+@@ -88,11 +88,6 @@ jobs:
+           set -euo pipefail
+           source tests/ci_vulkan218.sh
+           bash tests/dark219.sh
+-      - name: 2.1.19 Sade's history - a figure leaves nothing on the wall it uncovers, red on 2.1.18
+-        run: |
+-          set -euo pipefail
+-          source tests/ci_vulkan218.sh
+-          bash tests/ghost219.sh
+   testler:
+     runs-on: ubuntu-24.04
+     timeout-minutes: 45
+diff --git a/OptiScaler/dlssnr/DlssNr_Menu.cpp b/OptiScaler/dlssnr/DlssNr_Menu.cpp
+index ed50e06a..dcc1b1db 100644
+--- a/OptiScaler/dlssnr/DlssNr_Menu.cpp
++++ b/OptiScaler/dlssnr/DlssNr_Menu.cpp
+@@ -428,9 +428,6 @@ static void PassStatus217(Config* config)
+     case 7:
+         ImGui::TextDisabled("Last NR path: Sade");
+         break;
+-    case 8:
+-        ImGui::TextDisabled("Last NR path: Sade, ghost trail option on");
+-        break;
+     default:
+         ImGui::TextDisabled("Waiting for NR pass data.");
+         break;
+@@ -507,10 +504,6 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
+     {
+         if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")
+             return false; // Both settings belong to the single pass-mode picker.
+-        // A 32-bit game has no upscaler, and there the option does nothing (MochizukiBackend.cpp, SessionControls).
+-        if (key == "MochizukiRenoFastLessGhost" &&
+-            GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr))
+-            return false;
+         if (!only.empty())
+             return key == only;
+         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))
+@@ -518,10 +511,7 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
+         if (group == 2)
+         {
+             if (key.starts_with("MochizukiRenoFast"))
+-                return (key == "MochizukiRenoFastStrength" ||
+-                        (key == "MochizukiRenoFastLessGhost" &&
+-                         !config->MochizukiRenoFastUseExtrapolation.value_or_default())) &&
+-                       config->MochizukiRenoPassesMode.value_or_default() != 0;
++                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;
+             if (config->MochizukiRenoPassesMode.value_or_default() != 0)
+                 return false;
+         }
+@@ -891,11 +881,7 @@ static void BasicPasses(Config* config)
+                    "\nin Legacy each one costs another run of the network.");
+     }
+     else
+-    {
+         MochizukiRenoGroup(config, 2, "MochizukiRenoFastStrength");
+-        if (mode == 1)
+-            MochizukiRenoGroup(config, 2, "MochizukiRenoFastLessGhost");
+-    }
+ }
+ 
+ void RenderBasicMenu(Config* config)
+diff --git a/OptiScaler/dlssnr/backend/MochizukiBackend.cpp b/OptiScaler/dlssnr/backend/MochizukiBackend.cpp
+index 1f60a1b1..c3412779 100644
+--- a/OptiScaler/dlssnr/backend/MochizukiBackend.cpp
++++ b/OptiScaler/dlssnr/backend/MochizukiBackend.cpp
+@@ -1,7 +1,6 @@
+ #include "pch.h"
+ #include "MochizukiBackend.h"
+ #include "MochizukiQueueDrain.h"
+-#include "Selector.h"
+ #include "../../../third_party/mochizuki/windows/src/core/nr_frame_reuse_policy.hpp"
+ #include <cstring>
+ #include "../submission/SubmissionTls.h"
+@@ -161,8 +160,7 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
+         c.reno_fast_interleaved_passes = 2u;
+         c.reno_fast_interleaved_preset = 2u;
+         c.reno_fast_interleaved_depth = 1u;
+-        // Fixed ABI codes of the tested Sade renderer, including profiles without a Sade key, and of 2.1.19's option.
+-        c.reno_fast_sade = cfg.MochizukiRenoFastLessGhost.value_or_default() ? 4u : 3u;
++        c.reno_fast_sade = 3u; // Fixed ABI code of the tested Sade renderer, including profiles without a Sade key.
+         if (cfg.MochizukiRenoFastUseExtrapolation.value_or_default())
+         {
+             // API 0 selects RenoDX method 1. No change to the runtime ABI or saved legacy values.
+@@ -194,18 +192,6 @@ InfoSlot& LastInfo()
+     return slot;
+ }
+ 
+-// The controls of one session. "Reduce ghost trail" is for the frames a game draws for its upscaler, each shifted by a
+-// part of a pixel: in those Sade leaves the trail. Frames without that shift (ownLists: NR without upscaling, NR at
+-// Present; and NR after the upscaler) hardly show it, and the option would only take fine detail from the figures.
+-MochizukiNrControls SessionControls(const MochizukiNrControls& defaults, bool ownLists)
+-{
+-    MochizukiNrControls c = defaults;
+-    FillMochizukiControls(*Config::Instance(), c);
+-    if (c.reno_fast_sade == 4u && (ownLists || MochizukiPlacementNow() == MochizukiPlace::AfterSr))
+-        c.reno_fast_sade = 3u;
+-    return c;
+-}
+-
+ // The backend MochizukiBackend::OnListRecycled routes to. The product constructs one and never destroys it.
+ std::atomic<MochizukiBackend*> g_recycleTarget { nullptr };
+ 
+@@ -294,7 +280,8 @@ bool MochizukiBackend::CanKeepNetwork(ID3D12CommandQueue* q)
+     std::unique_lock pending(jobMutex, std::try_to_lock);
+     if (!pending || pendingJobInfo.job || cancelling || migrateTo)
+         return false;
+-    const MochizukiNrControls requested = SessionControls(api->controlDefaults, ownLists);
++    MochizukiNrControls requested = api->controlDefaults;
++    FillMochizukiControls(*Config::Instance(), requested);
+     return std::memcmp(&requested, &api->controlsSent, sizeof requested) == 0 && api->canKeep(session) == 1;
+ }
+ 
+@@ -312,7 +299,8 @@ void MochizukiBackend::SendControls()
+ {
+     if (!session || !api->setControls)
+         return;
+-    const MochizukiNrControls c = SessionControls(api->controlDefaults, ownLists);
++    MochizukiNrControls c = api->controlDefaults;
++    FillMochizukiControls(*Config::Instance(), c);
+     if (api->controlsSentValid && std::memcmp(&c, &api->controlsSent, sizeof c) == 0)
+         return;
+     const int32_t rc = api->setControls(session, &c);
+@@ -341,11 +329,7 @@ void MochizukiBackend::SendControls()
+                  c.intensity, c.style, c.local_tone, c.local_structure, c.skin_structure, c.automatic_mask, c.max_ratio,
+                  c.history_strength, c.white_point, c.apply_model, c.linear_input, c.drs_mode, c.pass[0].used,
+                  c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, c.reno_fast_method,
+-                 !c.reno_passes_mode       ? "Real passes"
+-                 : c.reno_fast_sade == 4u ? "Sade, less ghosting"
+-                 : c.reno_fast_sade       ? "Sade"
+-                                          : "Extrapolation",
+-                 n);
++                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);
+ }
+ 
+ MochizukiBackend::MochizukiBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::filesystem::path& dir,
+diff --git a/OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc b/OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc
+index 500af7c6..f265976a 100644
+--- a/OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc
++++ b/OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc
+@@ -169,11 +169,6 @@ MZR_U(MochizukiRenoPassesMode, 0u, 0, 1, 2, "Passes mode", reno_passes_mode,
+ #ifndef MZR_RUNTIME_FIELDS_ONLY
+ MZR_B(MochizukiRenoFastUseExtrapolation, false, 0, 1, 2, "Fast extrapolation", host_only,
+       "Use one model run and strengthen its change with the pass strength slider.")
+-// 2.1.19, Sade alone: the history it hands the model holds nothing of a figure on the plain ground it has just left.
+-MZR_B(MochizukiRenoFastLessGhost, false, 0, 1, 2, "Reduce ghost trail (test)", host_only,
+-      "Sade: where a character has just moved away from a plain background, the model no longer gets its old picture as history."
+-      "\nFine texture and tone can differ a little where that background has just come into view."
+-      "\nOn a patterned background, and in a game without an upscaler, Sade stays as it is.")
+ #endif
+ MZR_F(MochizukiRenoFastStrength, 2.0f, 1.0f, 3.0f, 2, "Pass strength", reno_fast_strength,
+       "2.00 keeps the original Sade look. Lower values soften the second stage. Higher values add a limited boost without a third model run.")
+diff --git a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h
+index bc4e5750..b5a4a751 100644
+--- a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h
++++ b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h
+@@ -266,7 +266,7 @@ extern "C"
+         uint32_t optimized;
+         uint32_t rdna2_int8; /* 1: the RX 6000 network runs its INT8 form (shaders-rdna2-int8) */
+         /* Former tail padding. Only valid when struct_size >= 368. Last recorded path,
+-         * 0 unknown, 1 normal, 2 temporal pair, 3 spatial estimate, 4 Frame Reuse, 7 Sade, 8 Sade with less ghosting (5 and 6 reserved for older runtimes). */
++         * 0 unknown, 1 normal, 2 temporal pair, 3 spatial estimate, 4 Frame Reuse, 7 Sade (5 and 6 reserved for older runtimes). */
+         uint32_t pass_path;
+         /* Optional 2.1.17 suffix. Actual per-record RenoDX decisions, not configured preferences. */
+         uint32_t depth_path;  /* 0 unused, 1 first compatible input, 2 compared for extra strength */
+diff --git a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiRenoOptions.inc b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiRenoOptions.inc
+index 988492c3..8bc53ec2 100644
+--- a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiRenoOptions.inc
++++ b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiRenoOptions.inc
+@@ -105,4 +105,4 @@ RDX_B(reno_frame_reuse, frame_reuse, 0u, 0, 1)
+ RDX_U(reno_frame_reuse_mode, frame_reuse_mode, 0u, 0, 3)
+ RDX_U(reno_frame_reuse_frames, frame_reuse_frames, 1u, 1, 7)
+ RDX_F(reno_fast_strength, fast_strength, 2.0f, 1.0f, 3.0f)
+-RDX_U(reno_fast_sade, fast_sade, 0u, 0, 4)
++RDX_U(reno_fast_sade, fast_sade, 0u, 0, 3)
+diff --git a/OptiScaler/menu/i18n/keys.inl b/OptiScaler/menu/i18n/keys.inl
+index cf1c8c50..ccd255cb 100644
+--- a/OptiScaler/menu/i18n/keys.inl
++++ b/OptiScaler/menu/i18n/keys.inl
+@@ -847,7 +847,6 @@
+ "Last NR path: Frame Reuse",
+ "Last NR path: Sade",
+ "Last NR path: Sade using the current frame only",
+-"Last NR path: Sade, ghost trail option on",
+ "Last NR path: real passes",
+ "Last NR path: temporal fallback with motion",
+ "Last NR path: temporal fallback with motion and depth protection",
+diff --git a/OptiScaler/menu/i18n/tr.inl b/OptiScaler/menu/i18n/tr.inl
+index 84f8e79c..bd79212c 100644
+--- a/OptiScaler/menu/i18n/tr.inl
++++ b/OptiScaler/menu/i18n/tr.inl
+@@ -845,7 +845,6 @@
+ { "Last NR path: Frame Reuse", "Son NR işleminde kare yeniden kullanıldı." },
+ { "Last NR path: Sade", "Son NR işleminde Sade kullanıldı." },
+ { "Last NR path: Sade using the current frame only", "Son NR işleminde Sade yalnızca güncel kareyi kullandı." },
+-{ "Last NR path: Sade, ghost trail option on", "Son NR işleminde Sade, hayalet izi seçeneği açık çalıştı." },
+ { "Last NR path: real passes", "Son NR işlemi gerçek geçişlerle yapıldı." },
+ { "Last NR path: temporal fallback with motion", "Son NR işleminde yedek yöntem hareket verisini kullandı." },
+ { "Last NR path: temporal fallback with motion and depth protection", "Son NR işleminde ek geçiş gücü hareket ve derinlikle korundu." },
+diff --git a/OptiScaler/menu/i18n/tr_runtime.inl b/OptiScaler/menu/i18n/tr_runtime.inl
+index 3621f9ec..5c78eecf 100644
+--- a/OptiScaler/menu/i18n/tr_runtime.inl
++++ b/OptiScaler/menu/i18n/tr_runtime.inl
+@@ -102,13 +102,11 @@
+ { "Passes 2 and later keep a history of their own. Off, they start again every frame.", "İkinci ve sonraki geçişler ayrı geçmiş tutar. Kapalıysa her karede sıfırdan başlarlar." },
+ { "Proxy anchor (nits)", "Ara görüntü referansı (nit)" },
+ { "Raises the pass limit from 4 to 30. Passes 5 and later take pass 4's controls.", "Geçiş sınırını 4'ten 30'a yükseltir. Beşinci ve sonraki geçişler dördüncünün ayarlarını kullanır." },
+-{ "Reduce ghost trail (test)", "Hayalet izini azalt (test)" },
+ { "Release (stops/s)", "Karanlığa uyum (EV/sn)" },
+ { "Resolution scale", "Çözünürlük ölçeği" },
+ { "Running.%s", "Çalışıyor.%s" },
+ { "SDR black restore", "SDR siyah düzeyini geri yükle" },
+ { "SDR: puts back the game's black level the model lifted. Auto, in every block, smoothed, or off (upstream's default since 0.0.8.3).", "Modelin yükselttiği siyah düzeyini SDR'de geri alır. Otomatik, her blokta, yumuşatılmış veya kapalı seçilebilir.\nÖzgün sürümde 0.0.8.3'ten beri varsayılan seçim kapalıdır." },
+-{ "Sade: where a character has just moved away from a plain background, the model no longer gets its old picture as history.\nFine texture and tone can differ a little where that background has just come into view.\nOn a patterned background, and in a game without an upscaler, Sade stays as it is.", "Sade: karakter düz bir zeminin önünden çekilince model orada artık onun eski görüntüsünü geçmiş olarak almaz.\nYeni açılan o yerde ince doku ve ton biraz farklı olabilir.\nDesenli zeminde ve yükselticisi olmayan oyunda Sade olduğu gibi kalır." },
+ { "Same as pass 1", "İlk geçişle aynı" },
+ { "Scales PQ colour before it is encoded for the model.", "PQ rengini model için kodlamadan önce ölçekler." },
+ { "Scales the game's motion vectors; -1 flips a game whose vectors point the other way.", "Oyunun hareket vektörlerini ölçekler. Ters yönlü vektörlerde -1 yönü düzeltir." },
+diff --git a/lemmylevni/OKU.md b/lemmylevni/OKU.md
+index 91ed0b0c..f17c4d40 100644
+--- a/lemmylevni/OKU.md
++++ b/lemmylevni/OKU.md
+@@ -16,7 +16,6 @@ Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır.
+ 
+ ## 2.1.19 değişiklikleri
+ 
+-- **Hayalet izini azalt (test).** Sade için yeni seçenektir ve kapalı gelir. **Insert → NR → Geçiş modu** altında, **Sade** seçiliyken görünür. Karakter düz bir zeminin (duvar, kumaş) önünden çekilince arkasında birkaç kare kalan kafa veya kask biçimindeki izi azaltmayı hedefler. Model orada karakterin eski görüntüsünü geçmiş olarak almaz. Desenli veya çok dokulu zeminde bir şey yapmaz, orada görüntü seçenek kapalıymış gibi kalır. Açılan yer oyunun hareket verisinden bulunur. Derinlik gerekmez, bu yüzden Cronos gibi derinliği NR’ye ulaşmayan oyunlarda da devreye girer. Yalnız yükselticisi (DLSS, FSR, XeSS) olan oyunlar içindir. 32 bit oyunda menüde görünmez. Yan etkisi: yeni açılan düz yerde ince doku ve ton biraz farklı olabilir. Oyunda henüz denenmedi. Kapalıyken Sade 2.1.18’dekiyle aynıdır.
+ - **Eski oyunlarda koyu ton basamakları.** **SDR siyah düzeyini geri yükle** ayarı (**Insert → NR → Gelişmiş → Kompozisyon**) **Otomatik** konumundayken siyaha yakın yerleri blok blok değil piksel piksel düzeltir. Daha önce **Her blok** seçtiyseniz yeni kuralı görmek için **Otomatik**’e dönün. Koyu kumaşta ve kolda görünen basamaklı lekeler azalır. Aydınlıkla karanlığın karıştığı sahnelerde siyahlar öncekinden biraz daha koyu, oyunun kendi siyahına daha yakın görünür. **Her blok**, **Yumuşak** ve **Kapalı** aynı kalır.
+ - **Ekstrapolasyon’da siyah.** Oyunun tam siyahı, yanındaki koyu tondan parlak çıkmaz. Karanlık sahnelerde parlak yazı ve ışık çevresindeki gri veya yeşilimsi hale azalır.
+ - **Eski oyunlarda gecikmeyi azalt.** 32 bit oyunlar için yeni seçenektir ve kapalı gelir. **Insert → FG → Gelişmiş → Düşük gecikme** altındadır. XeFG ile de OpenFG ile de kullanılabilir. Oyun yeni karesine, yalnız NR’yi bekleyeceği süre kadar geç başlar. Fareyi ve tuşları o kadar geç okur. Boşta süresi olmayan oyunda bir şey yapmaz. Oyunun kendi anlık takılmaları daha belirgin olabilir. Öyle olursa kapatın.
+diff --git a/tests/ghost219.comp b/tests/ghost219.comp
+deleted file mode 100644
+index 2d5572f0..00000000
+--- a/tests/ghost219.comp
++++ /dev/null
+@@ -1,36 +0,0 @@
+-#version 450
+-#extension GL_EXT_samplerless_texture_functions : require
+-// The network's stand-in for ghost219.cpp: a tone edit of the pixel's own, and a quarter of what its history shows where the
+-// vector leads, read as the network reads it (temporal_history.glsl: five taps of a Catmull-Rom). The real one weighs its
+-// history by the pixel; on ground just uncovered it still lets some of it through.
+-layout(local_size_x = 8, local_size_y = 8) in;
+-layout(set = 0, binding = 0, rgba16f) uniform readonly image2D src;
+-layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D dst;
+-layout(set = 0, binding = 2) uniform texture2D history;
+-layout(set = 0, binding = 3) uniform texture2D motion;
+-layout(push_constant) uniform Push { vec2 scale; float weight; } pc;   // (vectors to pixels; 0: no history yet)
+-
+-void main() {
+-    const ivec2 p = ivec2(gl_GlobalInvocationID.xy), size = imageSize(src);
+-    if (any(greaterThanEqual(p, size))) return;
+-    const vec4 x = imageLoad(src, p);
+-    const vec3 base = clamp(x.rgb, 0.0, 1.0);
+-    vec3 made = base + base * (1.0 - base) * (vec3(0.14, 0.09, -0.08) + 0.3 * (base.gbr - 0.5));
+-    if (pc.weight > 0.0) {
+-        const vec2 move = texelFetch(motion, min(p * textureSize(motion, 0) / size, textureSize(motion, 0) - 1), 0).xy * pc.scale;
+-        const vec2 q = vec2(p) + move, b = floor(q), t = q - b, t2 = t * t, t3 = t2 * t;
+-        const vec2 w0 = (t + t3) * -0.5 + t2, w1 = 1.5 * t3 - 2.5 * t2 + 1.0, w3 = 0.5 * (t3 - t2), w2 = 1.0 - w0 - w1 - w3;
+-        const vec4 wx = vec4(w0.x, w1.x, w2.x, w3.x), wy = vec4(w0.y, w1.y, w2.y, w3.y);
+-        vec3 sum = vec3(0.0);
+-        float weights = 0.0;
+-        for (int y = 0; y < 4; ++y)
+-            for (int x = 0; x < 4; ++x) {
+-                if ((x == 0 || x == 3) && (y == 0 || y == 3)) continue;
+-                const float w = wx[x] * wy[y];
+-                sum += w * texelFetch(history, clamp(ivec2(b) + ivec2(x, y) - 1, ivec2(0), size - 1), 0).rgb;
+-                weights += w;
+-            }
+-        made = mix(made, sum / weights, pc.weight);
+-    }
+-    imageStore(dst, p, vec4(clamp(made, 0.0, 1.0), x.a));
+-}
+diff --git a/tests/ghost219.cpp b/tests/ghost219.cpp
+deleted file mode 100644
+index cd78d56c..00000000
+--- a/tests/ghost219.cpp
++++ /dev/null
+@@ -1,447 +0,0 @@
+-// 2.1.19: what Sade hands the network as its history, on the real RenoDX stage. A dark figure moves in front of a wall; the
+-// stand-in for the network keeps a quarter of what its history shows. Every scene is drawn twice, with the figure and without:
+-// on the wall it has just left, the two pictures must be one. fast217.cpp's fixture, its main renamed by ghost219.sh.
+-//   ghost219 net.spv shaders OUT check        no ghost; the scenes without a figure into OUT, and those with a pattern on it
+-//   ghost219 net.spv shaders OUT expect-red   Sade as it was: the figure's shape must be seen
+-//   ghost219 net.spv shaders - mosaic         a wall whose patches the network edits each in its own way: the option leaves it alone
+-//   ghost219 A B compare                      two of those files: the same picture where nothing is uncovered, and on the figure
+-#include "fast217_fixture.inc"
+-#include <cmath>
+-
+-namespace
+-{
+-constexpr int Frames = 12, Seen = 6;
+-struct Scene
+-{
+-    const char* name;
+-    float camera;    // how far the wall goes a frame, in pixels
+-    float figure;    // and the figure, across the screen (it turns back halfway)
+-    float strength;
+-    bool depth;      // (whether the game's depth reaches the stage: the rule asks for none, and must do as well without)
+-    bool pattern;    // (three pixels wide, moved by parts of a pixel: no colour test knows it again, and it is not uncovered)
+-    float gain = 0.f;   // (pixels a frame by which the camera's speed grows)
+-    bool mosaic = false;   // (patches of many colours, and what the network does to each: what lies around says nothing of a place)
+-};
+-constexpr Scene Scenes[] = { { "still camera, 2.00", 0.f, 16.f, 2.f, true, false },
+-                             { "still camera, 3.00", 0.f, 16.f, 3.f, true, false },
+-                             { "camera turns, 2.00", 7.f, 4.f, 2.f, true, false },
+-                             { "camera turns, 3.00", 7.f, 4.f, 3.f, true, false },
+-                             { "camera creeps, 3.00", 2.5f, 11.f, 3.f, true, false },
+-                             { "patterned figure, 2.00", 0.f, 7.4f, 2.f, true, true },
+-                             { "patterned figure, 3.00", 2.f, 7.4f, 3.f, true, true },
+-                             { "patterned figure without depth, 3.00", 2.5f, 7.4f, 3.f, false, true },
+-                             { "camera gathers speed, no depth, 3.00", 1.f, 9.f, 3.f, false, false, 1.2f } };
+-constexpr Scene Mosaics[] = { { "mosaic, still camera, 3.00", 0.f, 16.f, 3.f, true, false, 0.f, true },
+-                              { "mosaic, camera turns, 2.00", 7.f, 4.f, 2.f, false, false, 0.f, true } };
+-float place(const Scene& s, int t) { return float(W) / 4 + s.figure * float(t <= Frames / 2 ? t : Frames - t); }
+-bool covers(const Scene& s, int x, int y, int t, float more = 0.f)
+-{
+-    const float dx = float(x) - place(s, t), dy = float(y) - float(H) / 3;
+-    const float r = 30.f + more;
+-    return dx * dx + dy * dy < r * r || (dy > 24.f - more && std::abs(dx) < 44.f + more);
+-}
+-// How far the wall has gone to the left by frame t: at the camera's speed, or at one that grows by `gain` each frame.
+-float gone(const Scene& s, int t) { return s.camera * float(t) + s.gain * float(t * (t - 1) / 2); }
+-float luma(const uint8_t* p) { return .2126f * p[0] + .7152f * p[1] + .0722f * p[2]; }
+-std::array<uint8_t, 3> wall(const Scene& s, int x, int y, int t)
+-{
+-    const float u = float(x) + gone(s, t), v = float(y);   // (the camera turns right: the wall goes left)
+-    if (s.mosaic)
+-    {
+-        constexpr std::array<uint8_t, 3> Patch[] = { { 206, 188, 150 }, { 96, 34, 28 }, { 60, 92, 138 }, { 150, 150, 154 }, { 222, 214, 204 }, { 118, 138, 66 }, { 176, 104, 52 } };
+-        const int a = int(std::floor(u / 22.f)) + 64, b = int(std::floor(v / 18.f));
+-        return Patch[size_t((a * 5 + b * 3 + a * b) % 7)];
+-    }
+-    const float tone = 146.f + 9.f * std::sin(u / 23.f) + 6.f * std::sin(v / 17.f + u / 61.f);
+-    return { uint8_t(std::lround(tone * 1.04f)), uint8_t(std::lround(tone)), uint8_t(std::lround(tone * .9f)) };
+-}
+-struct Network
+-{
+-    Gpu& gpu;
+-    VkDescriptorSetLayout layout {};
+-    VkPipelineLayout pl {};
+-    VkShaderModule module {};
+-    VkPipeline pipeline {};
+-    VkDescriptorPool pool {};
+-    std::vector<VkImageView> views;
+-    Network(Gpu& g, const char* path) : gpu(g)
+-    {
+-        std::ifstream file(path, std::ios::binary);
+-        const std::string code((std::istreambuf_iterator<char>(file)), {});
+-        require(code.size() > 20 && code.size() % 4 == 0, "the stand-in's shader");
+-        std::vector<uint32_t> words(code.size() / 4);
+-        std::memcpy(words.data(), code.data(), code.size());
+-        VkDescriptorSetLayoutBinding b[4] {};
+-        for (uint32_t i = 0; i < 4; ++i)
+-            b[i] = { i, i < 2 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr };
+-        VkDescriptorSetLayoutCreateInfo li { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+-        li.bindingCount = 4;
+-        li.pBindings = b;
+-        VK_OK(vkCreateDescriptorSetLayout(gpu.device, &li, nullptr, &layout));
+-        const VkPushConstantRange push { VK_SHADER_STAGE_COMPUTE_BIT, 0, 12 };
+-        VkPipelineLayoutCreateInfo pi { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+-        pi.setLayoutCount = 1;
+-        pi.pSetLayouts = &layout;
+-        pi.pushConstantRangeCount = 1;
+-        pi.pPushConstantRanges = &push;
+-        VK_OK(vkCreatePipelineLayout(gpu.device, &pi, nullptr, &pl));
+-        VkShaderModuleCreateInfo mi { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
+-        mi.codeSize = code.size();
+-        mi.pCode = words.data();
+-        VK_OK(vkCreateShaderModule(gpu.device, &mi, nullptr, &module));
+-        VkComputePipelineCreateInfo ci { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
+-        ci.stage = { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_COMPUTE_BIT, module, "main", nullptr };
+-        ci.layout = pl;
+-        VK_OK(vkCreateComputePipelines(gpu.device, VK_NULL_HANDLE, 1, &ci, nullptr, &pipeline));
+-        const VkDescriptorPoolSize sizes[] = { { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 16 }, { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 16 } };
+-        VkDescriptorPoolCreateInfo di { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+-        di.maxSets = 8;
+-        di.poolSizeCount = 2;
+-        di.pPoolSizes = sizes;
+-        VK_OK(vkCreateDescriptorPool(gpu.device, &di, nullptr, &pool));
+-    }
+-    ~Network()
+-    {
+-        clear();
+-        vkDestroyDescriptorPool(gpu.device, pool, nullptr);
+-        vkDestroyPipeline(gpu.device, pipeline, nullptr);
+-        vkDestroyShaderModule(gpu.device, module, nullptr);
+-        vkDestroyPipelineLayout(gpu.device, pl, nullptr);
+-        vkDestroyDescriptorSetLayout(gpu.device, layout, nullptr);
+-    }
+-    void clear()
+-    {
+-        for (VkImageView v : views)
+-            vkDestroyImageView(gpu.device, v, nullptr);
+-        views.clear();
+-    }
+-    void record(const nr::ColourFrame& in, const nr::ColourFrame& out, const nr::ColourFrame& given, const Stage::NetworkMotion& nm, bool reset)
+-    {
+-        const bool has = !reset && nm.history.image;
+-        const nr::ColourFrame& motion = nm.use ? nm.motion : given;
+-        const nr::ColourFrame* const image[4] = { &in, &out, has ? &nm.history : &in, &motion };
+-        VkDescriptorSetAllocateInfo ai { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+-        ai.descriptorPool = pool;
+-        ai.descriptorSetCount = 1;
+-        ai.pSetLayouts = &layout;
+-        VkDescriptorSet set {};
+-        VK_OK(vkAllocateDescriptorSets(gpu.device, &ai, &set));
+-        for (uint32_t i = 0; i < 4; ++i)
+-        {
+-            VkImageViewCreateInfo vi { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+-            vi.image = image[i]->image;
+-            vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+-            vi.format = image[i]->format;
+-            vi.subresourceRange = range;
+-            VkDescriptorImageInfo info {};
+-            info.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+-            VK_OK(vkCreateImageView(gpu.device, &vi, nullptr, &info.imageView));
+-            views.push_back(info.imageView);
+-            VkWriteDescriptorSet w { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+-            w.dstSet = set;
+-            w.dstBinding = i;
+-            w.descriptorCount = 1;
+-            w.descriptorType = i < 2 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+-            w.pImageInfo = &info;
+-            vkUpdateDescriptorSets(gpu.device, 1, &w, 0, nullptr);
+-        }
+-        const auto sync = [&]
+-        {
+-            VkMemoryBarrier b { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+-            b.srcAccessMask = b.dstAccessMask = rw;
+-            vkCmdPipelineBarrier(gpu.cmd, all, all, 0, 1, &b, 0, nullptr, 0, nullptr);
+-        };
+-        const float push[3] = { nm.use ? float(in.width) : 1.f, nm.use ? float(in.height) : 1.f, has ? .25f : 0.f };
+-        sync();
+-        vkCmdBindPipeline(gpu.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
+-        vkCmdBindDescriptorSets(gpu.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pl, 0, 1, &set, 0, nullptr);
+-        vkCmdPushConstants(gpu.cmd, pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof push, push);
+-        vkCmdDispatch(gpu.cmd, (in.width + 7) / 8, (in.height + 7) / 8, 1);
+-        sync();
+-    }
+-};
+-unsigned version = 0;   // (Sade's, as the engine says it: 3, or 4 with the option)
+-std::vector<Image> play(Gpu& gpu, Network& net, const char* shaders, const Scene& s, bool figure, unsigned sade = 4)
+-{
+-    StageConfig cfg {};
+-    cfg.shaders = shaders;
+-    cfg.width = cfg.nr_width = W;
+-    cfg.height = cfg.nr_height = H;
+-    Frame colour { gpu }, motion { gpu }, depth { gpu };
+-    cfg.frame_format = VK_FORMAT_R16G16_SFLOAT;
+-    motion.create(cfg, cfg.frame_format);
+-    cfg.frame_format = VK_FORMAT_R32_SFLOAT;
+-    depth.create(cfg, cfg.frame_format);
+-    cfg.frame_format = VK_FORMAT_R8G8B8A8_UNORM;
+-    colour.create(cfg, cfg.frame_format);
+-    cfg.settings.passes = 2;
+-    cfg.settings.passes_mode = 1;
+-    cfg.settings.fast_method = 0;
+-    cfg.settings.fast_interleaved_passes = cfg.settings.fast_interleaved_preset = 2;
+-    cfg.settings.fast_sade = sade;   // (4: 2.1.18's engine knows one Sade, and takes this for it)
+-    cfg.settings.fast_strength = s.strength;
+-    Stage stage(gpu, cfg);
+-    std::vector<Image> shown;
+-    for (int t = 0; t < Frames; ++t)
+-    {
+-        for (int y = 0; y < int(H); ++y)
+-            for (int x = 0; x < int(W); ++x)
+-            {
+-                const bool on = figure && covers(s, x, y, t);
+-                const auto w = wall(s, x, y, t);
+-                const float wave = s.pattern ? 40.f * (1.f + std::sin((float(x) - place(s, t)) * 2.1f) * std::sin(float(y) * 1.9f)) : 0.f;
+-                const uint8_t lit = uint8_t(std::lround(wave));
+-                const uint8_t px[4] = { on ? uint8_t(34 + (y / 9) % 2 * 10 + lit) : w[0], on ? uint8_t(31 + lit) : w[1],
+-                                        on ? uint8_t(29 + lit) : w[2], 255 };
+-                const float back = !t ? 0.f : on ? place(s, t - 1) - place(s, t) : gone(s, t) - gone(s, t - 1), far = on ? .2f : .75f;
+-                const _Float16 mv[2] { static_cast<_Float16>(back), 0 };
+-                std::memcpy(colour.mapped + y * colour.pitch + x * 4, px, 4);
+-                std::memcpy(motion.mapped + y * motion.pitch + x * 4, mv, 4);
+-                std::memcpy(depth.mapped + y * depth.pitch + x * 4, &far, 4);
+-            }
+-        const auto cmd = gpu.cmd;
+-        VK_OK(vkResetCommandBuffer(cmd, 0));
+-        VK_OK(vkResetDescriptorPool(gpu.device, net.pool, 0));
+-        VkCommandBufferBeginInfo bi { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+-        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+-        VK_OK(vkBeginCommandBuffer(cmd, &bi));
+-        StageFrame f {};
+-        f.reset = !t;
+-        f.after_upscale = false;
+-        f.output = f.colour = upload(colour);
+-        f.motion = upload(motion);
+-        if (s.depth)
+-            f.depth = upload(depth);
+-        f.depth_inverted = false;
+-        f.depth_gain_only = true;   // (as MochizukiNrRuntime.cpp hands it over)
+-        f.fast_motion_available = true;
+-        f.motion_scale_x = 1.f / float(W);
+-        f.motion_scale_y = 1.f / float(H);
+-        unsigned calls = 0;
+-        const uint32_t ran = stage.record(cmd, f, [&](uint32_t, const auto& p, const auto& n, bool reset)
+-                                          { ++calls; net.record(p, n, f.motion, stage.network_motion(), reset); });
+-        require(ran == calls && calls == (t ? 1u : 2u), "Sade ran another number of passes");
+-        version = stage.sade_active();
+-        transition(cmd, colour.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, all, VK_ACCESS_MEMORY_WRITE_BIT,
+-                   transfer, VK_ACCESS_TRANSFER_READ_BIT);
+-        VkBufferImageCopy c {};
+-        c.bufferOffset = colour.plane;
+-        c.bufferRowLength = colour.pitch / 4;
+-        c.bufferImageHeight = H;
+-        c.imageExtent = { W, H, 1 };
+-        c.imageSubresource = layer;
+-        vkCmdCopyImageToBuffer(cmd, colour.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, colour.staging, 1, &c);
+-        VkMemoryBarrier visible { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+-        visible.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+-        visible.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+-        vkCmdPipelineBarrier(cmd, transfer, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &visible, 0, nullptr, 0, nullptr);
+-        VK_OK(vkEndCommandBuffer(cmd));
+-        VkSubmitInfo si { VK_STRUCTURE_TYPE_SUBMIT_INFO };
+-        si.commandBufferCount = 1;
+-        si.pCommandBuffers = &cmd;
+-        VK_OK(vkQueueSubmit(gpu.queue, 1, &si, VK_NULL_HANDLE));
+-        VK_OK(vkQueueWaitIdle(gpu.queue));
+-        net.clear();
+-        Image out(size_t(W) * H * 3);
+-        for (size_t y = 0; y < H; ++y)
+-            for (size_t x = 0; x < W; ++x)
+-                std::memcpy(out.data() + (y * W + x) * 3, colour.mapped + colour.plane + y * colour.pitch + x * 4, 3);
+-        shown.push_back(std::move(out));
+-    }
+-    return shown;
+-}
+-// How long ago the figure stood where this pixel's piece of wall was: 0 now, up to Seen frames; 99 longer, or never.
+-int uncovered(const Scene& s, int x, int y, int t)
+-{
+-    for (int k = 0; k <= std::min(t, Seen); ++k)
+-        if (covers(s, int(std::lround(float(x) + gone(s, t) - gone(s, t - k))), y, t - k))
+-            return k;
+-    return 99;
+-}
+-// The hardest and the mean difference the figure leaves on the wall it has uncovered, by how long ago (means of 5 x 5, 4 pixels
+-// and more from the figure), and the hardest farther away.
+-void look(const Scene& s, const std::vector<Image>& with, const std::vector<Image>& without, bool red)
+-{
+-    double sum[Seen + 1] {}, most[Seen + 1] {}, away = 0;
+-    size_t count[Seen + 1] {};
+-    for (int t = 3; t < Frames; ++t)
+-        for (int y = 6; y < int(H) - 6; ++y)
+-            for (int x = 40; x < int(W) - 40; ++x)
+-            {
+-                const int age = uncovered(s, x, y, t);
+-                if (!age)
+-                    continue;
+-                bool clear = true;
+-                for (int dy = -6; dy <= 6 && clear; dy += 3)
+-                    for (int dx = -6; dx <= 6 && clear; dx += 3)
+-                        clear = !covers(s, x + dx, y + dy, t);
+-                if (!clear)
+-                    continue;
+-                double d = 0;
+-                for (int dy = -2; dy <= 2; ++dy)
+-                    for (int dx = -2; dx <= 2; ++dx)
+-                    {
+-                        const size_t at = (size_t(y + dy) * W + size_t(x + dx)) * 3;
+-                        d += luma(&with[size_t(t)][at]) - luma(&without[size_t(t)][at]);
+-                    }
+-                d = std::abs(d / 25);
+-                if (age > Seen)
+-                    away = std::max(away, d);
+-                else
+-                {
+-                    sum[age] += d;
+-                    most[age] = std::max(most[age], d);
+-                    ++count[age];
+-                }
+-            }
+-    double worst = 0;
+-    std::printf("%s%s: what the figure leaves on the wall, mean (hardest) in codes by frames since:", s.name, red ? ", as it was" : "");
+-    for (int k = 1; k <= Seen; ++k)
+-    {
+-        if (!count[k])
+-            continue;
+-        worst = std::max(worst, most[k]);
+-        std::printf("  %d: %.2f (%.2f)", k, sum[k] / double(count[k]), most[k]);
+-    }
+-    std::printf("; farther away %.2f\n", away);
+-    require(count[1] > 500, "nothing was uncovered");
+-    if (red && s.pattern)
+-        return;   // (there for the figure's sake)
+-    if (red)
+-        require(worst > 6, "Sade as it was leaves no ghost here: the test shows nothing");
+-    else
+-        require(worst <= 2 && away <= 1.5, "the figure's shape stays on the wall");
+-}
+-// NR does something else to every patch of the wall, so a guess from around would put a wrong edit on the ground just uncovered,
+-// and leave more of a shape there than the history it replaces. With the option on the picture is the one without it.
+-void alone(Gpu& gpu, Network& net, const char* shaders)
+-{
+-    double worst = 0;
+-    for (const Scene& s : Mosaics)
+-    {
+-        const auto on = play(gpu, net, shaders, s, true, 4);
+-        require(version == 4u, "the option's own program did not run");
+-        const auto off = play(gpu, net, shaders, s, true, 3);
+-        require(version == 3u, "another version of Sade ran");
+-        int most = 0;
+-        size_t two = 0, asked = 0;
+-        for (int t = 0; t < Frames; ++t)
+-            for (int y = 0; y < int(H); ++y)
+-                for (int x = 16; x < int(W) - 16; ++x)
+-                {
+-                    asked += t && uncovered(s, x, y, t) == 1;
+-                    for (size_t k = 0; k < 3; ++k)
+-                    {
+-                        const size_t at = (size_t(y) * W + size_t(x)) * 3 + k;
+-                        const int d = std::abs(int(on[size_t(t)][at]) - int(off[size_t(t)][at]));
+-                        most = std::max(most, d);
+-                        two += d > 1;
+-                    }
+-                }
+-        std::printf("%s: %zu pixels uncovered, %zu values differ from Sade without the option by more than a code, by %d at most\n", s.name, asked, two, most);
+-        require(asked > 5000, "nothing was uncovered");
+-        worst = std::max(worst, double(most));
+-    }
+-    require(worst <= 1, "the option changes a wall it can say nothing about");
+-    std::puts("PASS a wall NR does not edit evenly stays as it is without the option");
+-}
+-int compare(const char* a, const char* b)
+-{
+-    std::ifstream f(a, std::ios::binary), g(b, std::ios::binary);
+-    const std::string x((std::istreambuf_iterator<char>(f)), {}), y((std::istreambuf_iterator<char>(g)), {});
+-    const size_t one = size_t(W) * H * 3 * Frames;
+-    size_t patterns = 0;
+-    for (const Scene& s : Scenes)
+-        patterns += s.pattern;
+-    require(x.size() == y.size() && x.size() == one * (std::size(Scenes) + patterns), "two records of different scenes");
+-    size_t extra = std::size(Scenes);
+-    for (size_t i = 0; i < std::size(Scenes); ++i)
+-    {
+-        int most = 0;
+-        size_t changed = 0, two = 0;
+-        for (size_t t = 0; t < size_t(Frames); ++t)
+-            for (size_t r = 0; r < H; ++r)
+-                for (size_t c = 16 * 3; c < (W - 16) * 3; ++c)   // (not what comes in from outside the picture)
+-                {
+-                    const size_t at = i * one + ((t * H + r) * W) * 3 + c;
+-                    const int d = std::abs(int(uint8_t(x[at])) - int(uint8_t(y[at])));
+-                    most = std::max(most, d);
+-                    changed += d != 0;
+-                    two += d > 1;
+-                }
+-        std::printf("%s, no figure: %zu values differ from Sade as it was, by %d code(s) at most\n", Scenes[i].name, changed, most);
+-        require(!two, "the wall is drawn differently where nothing was uncovered");
+-        if (!Scenes[i].pattern)
+-            continue;
+-        // The figure itself, 14 pixels and more inside its outline: nothing stood in front of it. (Nearer to it the network's
+-        // five taps bring in the wall beside it, which is another one now, a quarter of it each frame.)
+-        most = 0;
+-        changed = two = 0;
+-        size_t seen = 0;
+-        for (int t = 0; t < Frames; ++t)
+-            for (int r = 0; r < int(H) - 8; ++r)
+-                for (int c = 0; c < int(W); ++c)
+-                {
+-                    if (!covers(Scenes[i], c, r, t, -14.f))
+-                        continue;
+-                    for (size_t k = 0; k < 3; ++k)
+-                    {
+-                        const size_t at = extra * one + ((size_t(t) * H + size_t(r)) * W + size_t(c)) * 3 + k;
+-                        const int d = std::abs(int(uint8_t(x[at])) - int(uint8_t(y[at])));
+-                        most = std::max(most, d);
+-                        changed += d != 0;
+-                        two += d > 1;
+-                        ++seen;
+-                    }
+-                }
+-        ++extra;
+-        std::printf("%s: %zu of %zu values on the figure differ, by %d code(s) at most\n", Scenes[i].name, changed, seen, most);
+-        require(seen > 100000 && !two, "the picture is another one, though nothing says that something was uncovered");
+-    }
+-    std::puts("PASS where nothing is uncovered the picture is the one it was");
+-    return 0;
+-}
+-} // namespace
+-
+-int main(int argc, char** argv)
+-try
+-{
+-    if (argc == 4 && std::string(argv[3]) == "compare")
+-        return compare(argv[1], argv[2]);
+-    require(argc == 5, "net.spv shaders OUT check|expect-red|mosaic");
+-    const bool red = std::string(argv[4]) == "expect-red";
+-    option("NR_RENODX_ROBUST", "1");
+-    option("NR_RDX_CD", "0");
+-    option("NR_RENODX_PROF", "0");
+-    Gpu gpu;
+-    gpu.open(false);
+-    Network net(gpu, argv[1]);
+-    if (std::string(argv[4]) == "mosaic")
+-    {
+-        alone(gpu, net, argv[2]);
+-        return 0;
+-    }
+-    std::ofstream stream(argv[3], std::ios::binary);
+-    std::vector<Image> figures;
+-    for (const Scene& s : Scenes)
+-    {
+-        const auto without = play(gpu, net, argv[2], s, false);
+-        auto with = play(gpu, net, argv[2], s, true);
+-        require(version == (red ? 3u : 4u), "another version of Sade ran");
+-        look(s, with, without, red);
+-        for (const Image& i : without)
+-            stream.write(reinterpret_cast<const char*>(i.data()), std::streamsize(i.size()));
+-        if (s.pattern)
+-            for (Image& i : with)
+-                figures.push_back(std::move(i));
+-    }
+-    for (const Image& i : figures)
+-        stream.write(reinterpret_cast<const char*>(i.data()), std::streamsize(i.size()));
+-    std::puts(red ? "PASS Sade as it was leaves the figure's shape on the wall" : "PASS the figure leaves nothing on the wall it uncovers");
+-    return 0;
+-}
+-catch (const std::exception& e)
+-{
+-    std::fprintf(stderr, "FAIL %s\n", e.what());
+-    return 1;
+-}
+diff --git a/tests/ghost219.sh b/tests/ghost219.sh
+deleted file mode 100755
+index 08737894..00000000
+--- a/tests/ghost219.sh
++++ /dev/null
+@@ -1,53 +0,0 @@
+-#!/usr/bin/env bash
+-# Linux, from the repository root: the history Sade hands the network, this checkout's engine against 2.1.18's (4f4caf75).
+-set -euo pipefail
+-tmp=$(mktemp -d)
+-trap 'rm -rf -- "$tmp"' EXIT
+-core=third_party/mochizuki/windows/src/core
+-old=4f4caf75cc7c102290cd331e74d5c32c5a9f095f
+-for key in ${!NR_IL_@}; do unset "$key"; done
+-glslangValidator -V --target-env vulkan1.3 tests/ghost219.comp -o "$tmp/net.spv"
+-sed -e 's/^constexpr unsigned W = 128, H = 72,/constexpr unsigned W = 384, H = 216,/' \
+-    -e 's/W==128 \&\& H==72/W==384 \&\& H==216/' -e 's/^int main(/int fast217Main(/' tests/fast217.cpp > "$tmp/fast217_fixture.inc"
+-grep -q '^constexpr unsigned W = 384, H = 216,' "$tmp/fast217_fixture.inc"
+-for build in before now; do
+-    root="$tmp/$build"
+-    mkdir -p "$root"
+-    if [[ $build == before ]]; then
+-        git archive "$old" -- "$core" third_party/mochizuki/windows/shaders/{rdna4/include,renodx,renodx-prep,renodx-fast} \
+-            tools/build-mochizuki-renodx.py | tar -x -C "$root"
+-    else
+-        ln -s "$PWD/third_party" "$root/third_party"
+-        ln -s "$PWD/tools" "$root/tools"
+-    fi
+-    "${CXX:-g++}" -std=c++20 -O2 -pthread -I"${LEMMYLEVNI_VULKAN_HEADERS:-/usr/include}" -I"$root/$core" -I"$tmp" -Itests \
+-        tests/ghost219.cpp "$root/$core/nr_renodx.cpp" -l:libvulkan.so.1 -o "$root/ghost219"
+-    (
+-        cd "$root"
+-        python3 -I -B - "$(command -v slangc)" "$(command -v glslangValidator)" <<'PY'
+-from pathlib import Path
+-import importlib.util, sys
+-spec = importlib.util.spec_from_file_location('engine', 'tools/build-mochizuki-renodx.py')
+-build = importlib.util.module_from_spec(spec)
+-spec.loader.exec_module(build)
+-build.slangc = lambda _: Path(sys.argv[1])
+-build.main('third_party/mochizuki', 'spv', 'scratch', sys.argv[2])
+-PY
+-    )
+-done
+-"$tmp/before/ghost219" "$tmp/net.spv" "$tmp/before/spv" "$tmp/before.bin" expect-red
+-"$tmp/now/ghost219" "$tmp/net.spv" "$tmp/now/spv" "$tmp/now.bin" check 2>&1 | tee "$tmp/log"
+-"$tmp/now/ghost219" "$tmp/before.bin" "$tmp/now.bin" compare
+-"$tmp/now/ghost219" "$tmp/net.spv" "$tmp/now/spv" - mosaic 2>&1 | tee -a "$tmp/log"
+-# The same engine, but the option asks nothing of the surroundings (as it was at 2ea14203): the mosaic must show it.
+-fast=third_party/mochizuki/windows/shaders/renodx-fast
+-cp -r "$tmp/now/spv" "$tmp/open"
+-sed 's/^    return n\.x > 0\.55 \* n\.y;$/    return true;/' "$fast/il.comp" > "$tmp/il.comp"
+-if cmp -s "$fast/il.comp" "$tmp/il.comp"; then echo 'The control changed nothing' >&2; exit 1; fi
+-glslangValidator -V --target-env vulkan1.3 -DLEMMY_SADE -DLEMMY_SADE_GHOST -I"$fast" "$tmp/il.comp" -o "$tmp/open/renodx_il_sade_ghost.spv"
+-glslangValidator -V --target-env vulkan1.3 -DLEMMY_SADE -DLEMMY_SADE_GHOST -DNR_STYLE_GRADE_CLOSED -I"$fast" "$tmp/il.comp" -o "$tmp/open/renodx_il_sade_ghost_ga.spv"
+-if "$tmp/now/ghost219" "$tmp/net.spv" "$tmp/open" - mosaic; then echo 'Without the measure of what lies around the mosaic must fail' >&2; exit 1; fi
+-if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then
+-    echo 'Vulkan validation reported errors' >&2
+-    exit 1
+-fi
+diff --git a/tests/lemmylevni2/delta219.tsv b/tests/lemmylevni2/delta219.tsv
+index a3c6ec18..a6e267d2 100644
+--- a/tests/lemmylevni2/delta219.tsv
++++ b/tests/lemmylevni2/delta219.tsv
+@@ -8,8 +8,6 @@
+ ~	build	OptiScaler.dll
+ ~	build	OptiScaler.ini
+ ~	build	SHA256SUMS.txt
+-+	8f93494194b32ef2dd79037eb4304b168e09526b31c6bc989e81abb4f0a5b09b	dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv
+-+	136b14fdf440348a6aef4bf7f72ac87270d17de08d0e1a1126c446cca9d620de	dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv
+ +	69a826292b5e5018b46313fcb9007e032f390d0d979bc9cbfbf798ee00842e3d	dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv
+ +	926286e170906a986a6431c78fc8e91f70040ced5d2d6e57ce53d9d349077430	dlssnr-amd/shaders/renodx/renodx_legacy_dark_reduce.spv
+ ~	ee9e24de74f23b9b8f41d680bba0dd7188b0d298d3b4906659c13e6940e2b301	dlssnr-amd/shaders/renodx/renodx_st_apply.spv
+diff --git a/tests/lemmylevni2/fast_controls217.py b/tests/lemmylevni2/fast_controls217.py
+index 62f48f86..8f35e501 100644
+--- a/tests/lemmylevni2/fast_controls217.py
++++ b/tests/lemmylevni2/fast_controls217.py
+@@ -8,11 +8,6 @@ backend = root / "OptiScaler/dlssnr/backend"
+ host = (backend / "MochizukiBackend.cpp").read_text()
+ runtime = (backend / "mochizuki_runtime/MochizukiNrRuntime.cpp").read_text()
+ snippet = host[host.index("#define MZR_F", host.index("void FillMochizukiControls(")):host.index("// The live mochizuki session")]
+-# 2.1.19's option reaches a session whose frames come from the game's upscaler, and no other: both senders go through this.
+-session = host[host.index("MochizukiNrControls SessionControls("):]
+-session = session[:session.index("\n}") + 2]
+-assert host.count("SessionControls(api->controlDefaults, ownLists)") == 2
+-assert host.count("FillMochizukiControls(") == 2, "a sender goes past SessionControls"
+ info = runtime[runtime.index("static_assert(alignof(MochizukiNrControls)"):runtime.index("// Never fails the session:")]
+ assert "info.pass_path = s->infoPassPath;" in runtime
+ assert "runtime->reno->pass_path()" in runtime
+@@ -24,9 +19,9 @@ assert "sf.fast_motion_available = job.fastMotionAvailable;" in runtime
+ assert "infoSade.store(path == 2 ? runtime->reno->sade_active() : 0u" in runtime
+ assert "if (const uint32_t sade = s->infoSade; info.pass_path == 2 && sade)\n            info.pass_path = 4u + sade;" in runtime
+ assert "prepare_fast(abandon, styled, fast || replacing)" in runtime
+-# The ABI is unchanged. The host sends code 3 for Sade, and 4 for it with 2.1.19's option, which is off.
++# The ABI is unchanged. The host always sends code 3 for Sade.
+ options = (backend / "mochizuki_runtime/MochizukiRenoOptions.inc").read_text()
+-assert "RDX_U(reno_fast_sade, fast_sade, 0u, 0, 4)" in options and "out.reno.field = std::clamp(c.member, uint32_t(low), uint32_t(high));" in runtime
++assert "RDX_U(reno_fast_sade, fast_sade, 0u, 0, 3)" in options and "out.reno.field = std::clamp(c.member, uint32_t(low), uint32_t(high));" in runtime
+ guard = (backend.parent / 'amd/GoruntuKoruma.h').read_text()
+ predicate = guard[guard.index('template <class Options> static bool SadeRuns'):guard.index('// Separate instance from Present.')]
+ assert "guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);" in present
+@@ -61,8 +56,6 @@ struct Config {
+ #undef MZR_F
+ #undef MZR_U
+ #undef MZR_B
+-    inline static const Config* now = nullptr;
+-    static const Config* Instance() { return now; }
+     void read(const Profile& profile) {
+         auto readFloat = [&](const std::string& section, const std::string& key)->std::optional<float> {
+             assert(section=="DlssNr" && !key.starts_with("MochizukiRenoFastSade"));
+@@ -77,11 +70,6 @@ struct Config {
+ """ + host[host.index("float MzSetting("):host.index("// What mochizuki takes with each frame")] + info + r"""
+ void fill(const Config& cfg, MochizukiNrControls& c) {
+ """ + snippet + r"""
+-enum class MochizukiPlace { BeforeSr, AfterSr, Present };
+-MochizukiPlace place = MochizukiPlace::BeforeSr;
+-MochizukiPlace MochizukiPlacementNow() { return place; }
+-#define FillMochizukiControls fill
+-""" + session + r"""
+ int main() {
+     for (size_t n=0; n<=4096; ++n) {
+         const auto written=InfoBytes(n);
+@@ -122,24 +110,6 @@ int main() {
+         assert(cfg.MochizukiRenoFastStrength.v==strength && c.reno_fast_strength==(mode==1 ? strength : 2.f));
+         if (sade) assert(c.reno_fast_method==4 && c.reno_fast_interleaved_preset==2 && c.reno_fast_interleaved_passes==2);
+         if (mode==1 && !sade) assert(!c.reno_fast_method && c.reno_fast_passes_0==strength && !c.reno_frame_reuse);
+-        // The option changes Sade's code and nothing else, whatever else the profile holds.
+-        profile["MochizukiRenoFastLessGhost"]=1.f;
+-        Config less{};
+-        less.read(profile);
+-        MochizukiNrControls lc{};
+-        fill(less,lc);
+-        assert(lc.reno_fast_sade==(sade ? 4u : 0u) && SadeRuns(less)==sade);
+-        // Frames without the upscaler's sub-pixel shift keep plain Sade (ownLists: NR without upscaling, NR at Present).
+-        for (const Config* asked : {&cfg,&less}) for (bool own : {false,true})
+-        for (MochizukiPlace at : {MochizukiPlace::BeforeSr,MochizukiPlace::AfterSr,MochizukiPlace::Present}) {
+-            Config::now=asked;
+-            place=at;
+-            const MochizukiNrControls sent=SessionControls(MochizukiNrControls{},own);
+-            const bool takes=asked==&less && !own && at!=MochizukiPlace::AfterSr;
+-            assert(!std::memcmp(&sent,takes ? &lc : &c,sizeof sent));
+-        }
+-        lc.reno_fast_sade=c.reno_fast_sade;
+-        assert(!std::memcmp(&lc,&c,sizeof c));
+         ++checked;
+     }
+     assert(checked==7560);
+diff --git a/tests/lemmylevni2/fast_warm217.py b/tests/lemmylevni2/fast_warm217.py
+index 2a97f610..7fc1467d 100644
+--- a/tests/lemmylevni2/fast_warm217.py
++++ b/tests/lemmylevni2/fast_warm217.py
+@@ -232,33 +232,6 @@ int main(){
+         assert(replacement.pass_path()==1);
+     }
+     assert(live.empty() && allocated.empty());
+-    {
+-        // 2.1.19's option, on when the session starts: its programs are ready with the pair's, and the first frame builds none.
+-        auto on=cfg;
+-        on.settings=options;
+-        on.settings.fast_sade=4u;
+-        Stage stage(host,on);
+-        const auto cold=builds;
+-        assert(stage.prepare_fast(stop,false) && builds==cold+10+5);
+-        auto less=options, plain=options;
+-        less.fast_sade=4u;
+-        plain.fast_sade=3u;
+-        stage.set(less);
+-        assert(draw(stage,true)==2 && stage.sade_active()==4u && builds==cold+15);
+-        // Off and on again in the running game: Sade's own five programs once, then nothing more, and no image piles up.
+-        stage.set(plain);
+-        assert(draw(stage,true)==2 && stage.sade_active()==3u && builds==cold+20);
+-        for(unsigned i=0;i<70;i++) assert(draw(stage,true)==1);
+-        const auto held=allocated.size();
+-        for (unsigned i=0;i<64;i++) {
+-            stage.set(i%2 ? plain : less);
+-            assert(draw(stage,true)==2 && stage.sade_active()==(i%2 ? 3u : 4u) && builds==cold+20);
+-            assert(draw(stage,true)==1 && stage.sade_active()==(i%2 ? 3u : 4u));
+-        }
+-        for(unsigned i=0;i<70;i++) assert(draw(stage,true)==1);
+-        assert(allocated.size()==held && builds==cold+20);
+-    }
+-    assert(live.empty() && allocated.empty());
+     const char* trace = std::getenv("LEMMY_217_TRACE");
+     if(trace && std::strcmp(trace, "1")==0) assert(traces==builds && special>0 && errors==2);
+     else assert(!traces);
+@@ -275,8 +248,8 @@ assert "fast || replacing" in code[ready:ready+90]
+ with tempfile.TemporaryDirectory() as tmp:
+     work = Path(tmp)
+     text = stage.read_text()
+-    sade = re.findall(r'"(il_sade[0-9]?(?:_ghost)?(?:_ga)?)"', text)
+-    assert sorted(sade) == ['il_sade', 'il_sade_ga', 'il_sade_ghost', 'il_sade_ghost_ga']
++    sade = re.findall(r'"(il_sade[0-9]?(?:_ga)?)"', text)
++    assert sorted(sade) == ['il_sade', 'il_sade_ga']
+     for shader in re.findall(r'load\([^\n]*?, "([a-z0-9_]+)",', text) + sade:
+         (work / f'renodx_{shader}.spv').write_bytes(struct.pack("<5I", 0x07230203, 0, 0, 0, 0))
+     (work / 'test.cpp').write_text(cpp)
+diff --git a/tests/lemmylevni2/installer_test.ps1 b/tests/lemmylevni2/installer_test.ps1
+index f64879f6..c4818beb 100644
+--- a/tests/lemmylevni2/installer_test.ps1
++++ b/tests/lemmylevni2/installer_test.ps1
+@@ -25,7 +25,7 @@ function CheckNrCopies([string]$base, [string]$arch) {
+         }
+     }
+     $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
+-    $wanted = 2094   # 2090 of 2.1.18, the two of the black-level restore and the two of Sade's option
++    $wanted = 2092   # 2090 of 2.1.18 and the two of the black-level restore
+     Check ($total -eq $wanted) "$arch NR tree contains $wanted files (found $total)"
+     $seen = @{}
+     $bad = @()
+@@ -65,9 +65,9 @@ Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
+ $copyList = Join-Path $Package 'kurulum\nr-copies.txt'
+ $packageNr = Join-Path $Package 'dlssnr-amd'
+ $fastShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv')   # as published
+-$keptShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv')   # Sade as published: its option has programs of its own
++$keptShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv')   # Sade as published
+ $changedShaders = @('shaders\renodx\renodx_st_apply.spv', 'shaders\renodx\renodx_st_prep.spv')
+-$addedShaders = @('shaders\renodx\renodx_legacy_dark_decode.spv', 'shaders\renodx\renodx_legacy_dark_reduce.spv', 'shaders\renodx\renodx_il_sade_ghost.spv', 'shaders\renodx\renodx_il_sade_ghost_ga.spv')
++$addedShaders = @('shaders\renodx\renodx_legacy_dark_decode.spv', 'shaders\renodx\renodx_legacy_dark_reduce.spv')
+ $listBytes = [IO.File]::ReadAllBytes($copyList)
+ $listHash = Hash $copyList
+ foreach ($fault in @('missing', 'modified')) {
+diff --git a/tests/lemmylevni2/menu_tr210.py b/tests/lemmylevni2/menu_tr210.py
+index 4ccdae17..263eac7e 100644
+--- a/tests/lemmylevni2/menu_tr210.py
++++ b/tests/lemmylevni2/menu_tr210.py
+@@ -15,7 +15,7 @@ main = i18n.read_table('tr')
+ extra = i18n.read_table('tr_runtime')
+ src = (root / 'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc').read_text(encoding='utf-8')
+ reno = {key for key, _, stack in i18n.literals(src) if key and any(s.startswith('MZR_') for s in stack)}
+-assert len(reno) == 169   # 2.1.19: the ghost option and what it says
++assert len(reno) == 167
+ assert not any(word in src for word in ("MochizukiRenoFastSade", "Shared Fast 2 Pass", "Plain version"))
+ assert not any(word in key or word in value for key, value in {**main, **extra}.items()
+                for word in ("Sade V", "Ortak Hızlı", "Shared Fast 2 Pass", "Plain V", "Hızlı 2 Geçiş"))
+diff --git a/tests/lemmylevni2/nr_menu218.py b/tests/lemmylevni2/nr_menu218.py
+index 1b224101..14684cda 100644
+--- a/tests/lemmylevni2/nr_menu218.py
++++ b/tests/lemmylevni2/nr_menu218.py
+@@ -46,8 +46,7 @@ CustomOptional<int> NrFoveation{0};
+ CustomOptional<std::string> MochizukiDynamicResolution{"auto"};
+ CustomOptional<uint32_t> LegacyFlowEngine{1},MochizukiPreprocessExposure{1};
+ };
+-int dx9Host = 1; // 1: this process is the DX9 host. 0: a 64-bit game, which has no module of that name.
+-int GetModuleHandleW(const wchar_t* name) { return name ? dx9Host : 1; }
++int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
+ namespace LemmyHud213{std::atomic<uint64_t> session{};}
+ namespace MenuLocale { std::string StatusText(std::string_view note) { return std::string(note); } }
+ namespace DlssNr {
+@@ -59,7 +58,6 @@ namespace Backend { struct MochizukiBackend {
+ namespace AmdBridge{std::string StandDownNote(){return "";}}
+ bool edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
+ int requestedMode=-1, shownMode=-1, modeDraws=0, legacyBoxes=0;
+-int ghostBoxes=0; bool ghostShown=false, tick=false;   // 2.1.19's option
+ bool modeLabels=true;
+ int controls = 0;
+ int strengthDraws = 0;
+@@ -96,7 +94,6 @@ template<class T> bool Combo(const char* n,int* v,const T& items) {
+     return true;
+ }
+ bool Checkbox(const char*n,bool*v){++controls;if(!strcmp(n,"Fast extrapolation")) ++legacyBoxes;
+-if(!strcmp(n,"Reduce ghost trail (test)")){++ghostBoxes;ghostShown=*v;if(tick){*v=!*v;return true;}}
+ if(!strncmp(n,"F5 ",3)||!strncmp(n,"Restore",7))details++;if(lock&&!strcmp(n,"Unlock passes")){*v=false;return true;}return false;}
+ ImGuiID GetID(const char*){return 4;}
+ bool SliderInt(const char*,int*v,int lo,int hi){++controls;if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
+@@ -170,20 +167,18 @@ int run()
+     }
+     std::cout << "PASS 1024 continuity settings and 120 Frame Reuse combinations, at most one blocking reason\n";
+     expand = true;
+-    dx9Host = 0;
+     for (int method = 0; method <= 5; ++method) {
+         Config cfg;
+         cfg.MochizukiRenoPassesMode.v = 1;
+         cfg.MochizukiRenoFastMethod.v = method;
+-        controls = strengthDraws = modeDraws = legacyBoxes = ghostBoxes = 0;
++        controls = strengthDraws = modeDraws = legacyBoxes = 0;
+         MochizukiRenoGroup(&cfg, 2);
+-        if (controls != 3 || modeDraws != 1 || legacyBoxes || !modeLabels || shownMode != 1 ||
++        if (controls != 2 || modeDraws != 1 || legacyBoxes || !modeLabels || shownMode != 1 ||
+             cfg.MochizukiRenoPassesMode.writes || cfg.MochizukiRenoFastUseExtrapolation.writes ||
+-            strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes ||
+-            ghostBoxes != 1 || ghostShown || cfg.MochizukiRenoFastLessGhost.writes) {
+-            std::cerr << "FAIL expected one three-item selector, one slider and Sade's one option, off, method=" << method
++            strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes) {
++            std::cerr << "FAIL expected one three-item selector and one slider, method=" << method
+                       << " controls=" << controls << " modeDraws=" << modeDraws << " labels=" << modeLabels
+-                      << " legacyBoxes=" << legacyBoxes << " ghostBoxes=" << ghostBoxes << "\n"; return 4;
++                      << " legacyBoxes=" << legacyBoxes << "\n"; return 4;
+         }
+     }
+     for (int p = 3; p <= 5; ++p) {
+@@ -198,8 +193,8 @@ int run()
+     }
+     Config ui;
+     const char* paths[] = {"Waiting", "real passes", "with motion", "current frame only", "Frame Reuse",
+-                           "Sade", "Sade", "Sade", "Sade, ghost trail option on", "Waiting"};
+-    for (unsigned code=0; code<10; ++code) {
++                           "Sade", "Sade", "Sade", "Waiting"};
++    for (unsigned code=0; code<9; ++code) {
+         live={sizeof(live),0,0,code};
+         PassStatus217(&ui);
+         check(observed && strstr(observed,paths[code]), "last observed path");
+@@ -272,16 +267,15 @@ int run()
+         c.MochizukiRenoFastExtrapolationPasses.v=6.f;
+         c.MochizukiFrameReuse.v=true;
+         auto show=[&](bool detailed,int before,int request) {
+-            modeDraws=legacyBoxes=strengthDraws=controls=ghostBoxes=0;
++            modeDraws=legacyBoxes=strengthDraws=controls=0;
+             shownMode=-1;
+             requestedMode=request;
+             if (detailed) MochizukiRenoGroup(&c,2); else BasicPasses(&c);
+             requestedMode=-1;
+             check(modeLabels && modeDraws==1 && !legacyBoxes && shownMode==before,"one selector, current mode and exact choices");
+             const int visible=request<0 ? before : request;
+-            check(strengthDraws==(visible!=0) && (!visible || (controls==2+(visible==1) && strengthShown==2.45f)),
++            check(strengthDraws==(visible!=0) && (!visible || (controls==2 && strengthShown==2.45f)),
+                   "both Fast methods share one strength slider");
+-            check(ghostBoxes==(visible==1), "the ghost option belongs to Sade alone");
+         };
+         show(advanced,from,-1);
+         check(!fast.writes && !extrap.writes,"unchanged profile on first view");
+@@ -307,26 +301,6 @@ int run()
+ #undef MZR_F
+         check(unrelated==fast.writes+extrap.writes,"no assignments to unrelated NR settings");
+     }
+-    // 2.1.19's option: off in a profile that does not have it, written by a click alone, and by it nothing else.
+-    for (bool advanced : {false,true}) for (bool saved : {false,true}) {
+-        Config c;
+-        check(!c.MochizukiRenoFastLessGhost.v, "the ghost option starts off");
+-        c.MochizukiRenoPassesMode.v=1;
+-        c.MochizukiRenoFastLessGhost.v=saved;
+-        auto show=[&] { ghostBoxes=0; if (advanced) MochizukiRenoGroup(&c,2); else BasicPasses(&c); };
+-        dx9Host=1;
+-        show();
+-        check(!ghostBoxes && !c.MochizukiRenoFastLessGhost.writes, "a 32-bit game is not offered the ghost option");
+-        dx9Host=0;
+-        show();
+-        check(ghostBoxes==1 && ghostShown==saved && !c.MochizukiRenoFastLessGhost.writes, "viewing leaves the ghost option");
+-        tick=true;
+-        show();
+-        tick=false;
+-        check(c.MochizukiRenoFastLessGhost.v==!saved && c.MochizukiRenoFastLessGhost.writes==1 &&
+-              !c.MochizukiRenoPassesMode.writes && !c.MochizukiRenoFastUseExtrapolation.writes &&
+-              !c.MochizukiRenoFastStrength.writes, "a click writes the ghost option alone");
+-    }
+     // A saved Extrapolation flag must be dormant in Real. Opening either panel must preserve it and the strength.
+     for (bool advanced : {false,true}) for (int fast : {0,1}) for (bool extrap : {false,true})
+     for (unsigned legacy : {0u,1u,2u,3u,4u,5u,99u}) for (float strength : {1.f,1.37f,2.f,2.45f,3.f}) {
+diff --git a/tests/lemmylevni2/sade217.py b/tests/lemmylevni2/sade217.py
+index 04fe695c..e904c75a 100644
+--- a/tests/lemmylevni2/sade217.py
++++ b/tests/lemmylevni2/sade217.py
+@@ -27,13 +27,13 @@ BASE = {
+ SUMS = 'SHA256SUMS.txt'
+ # New in 2.1.19, absent from the published ZIP. The older display modes must not come back.
+ NEW = {
+-    'OptiScaler.dll': (b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode(),
+-                       b'MochizukiRenoFastLessGhost', b'Reduce ghost trail (test)', 'Hayalet izini azalt (test)'.encode()),
+-    'MochizukiNrRuntime.dll': (b'legacy_dark_decode', b'legacy_dark_reduce', b'il_sade_ghost_ga'),
++    'OptiScaler.dll': (b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode()),
++    'MochizukiNrRuntime.dll': (b'legacy_dark_decode', b'legacy_dark_reduce'),
+ }
+ GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.', b'MochizukiRenoFastSade',
+         b'Shared Fast 2 Pass', b'Plain V1', b'Plain V2', b'Plain V3', b'Sade V1', b'Sade V2', b'Sade V3',
+-        b'il_sade1', b'il_sade2')
++        b'il_sade1', b'il_sade2',
++        b'MochizukiRenoFastLessGhost', b'il_sade_ghost')   # tried for 2.1.19, failed its exam: arastirma/2.1.19/hayalet
+ KEPT = {
+     'OptiScaler.dll': (b'MochizukiRenoFastUseExtrapolation', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin',
+                        b'MochizukiNrCanKeep', b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue',
+diff --git a/tests/lemmylevni2/timing_review217.py b/tests/lemmylevni2/timing_review217.py
+index 008aba7a..28b451db 100644
+--- a/tests/lemmylevni2/timing_review217.py
++++ b/tests/lemmylevni2/timing_review217.py
+@@ -534,53 +534,8 @@ for file, (before, after, edits) in REVIEW_219.items():
+         raise ValueError("Unexpected 2.1.19 parent " + file)
+     REVIEW[file] = (REVIEW.get(file, (before,))[0], after, edits)
+ 
+-# 2.1.19: one option of Sade's, off: the history it hands the model holds nothing of a figure on the ground it has just left
+-# (ghost219.sh, sade217.cpp part 1b, nr_menu218.py, fast_controls217.py); and one sentence of the tip of the old games' late start.
+-REVIEW_219_GHOST = {
+-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('69a4fb6323d443a5544a57ccb45b9c226422f970', '2e87222ef413f528dc039b8f0605e66240a32ccf', (
+-        (430, 433, b''),
+-        (509, 513, b''),
+-        (520, 524, b'                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;\n'),
+-        (893, 894, b''),
+-        (895, 898, b''),
+-    )),
+-    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('c341277934dd5cf12d658267174ff7d2e1ceca8e', '1f60a1b1dde0b4911e257b103ccc8613bf3de36c', (
+-        (3, 4, b''),
+-        (163, 165, b'        c.reno_fast_sade = 3u; // Fixed ABI code of the tested Sade renderer, including profiles without a Sade key.\n'),
+-        (194, 206, b''),
+-        (296, 297, b'    MochizukiNrControls requested = api->controlDefaults;\n    FillMochizukiControls(*Config::Instance(), requested);\n'),
+-        (314, 315, b'    MochizukiNrControls c = api->controlDefaults;\n    FillMochizukiControls(*Config::Instance(), c);\n'),
+-        (343, 348, b'                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);\n'),
+-    )),
+-    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('f265976a61d0a6f2d2d1a522aa829c2526dcf23f', '8b91f81cc1f285f52fa48979732fe627809671f7', (
+-        (171, 176, b''),
+-    )),
+-    'OptiScaler/menu/i18n/keys.inl': ('74020e4ea128a37424911d77fb1c9f34dfda76b9', 'a52b5040a2c4340af79ef1bd1cfeadab35ace649', (
+-        (849, 850, b''),
+-        (1465, 1466, b'"The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.",\n'),
+-    )),
+-    'OptiScaler/menu/i18n/tr.inl': ('1bda48d35fa9a2a4b265548d9031280d62e0a0da', 'f18c33c63a8759dc7e053718db07ba35699c090d', (
+-        (847, 848, b''),
+-        (1463, 1464, b'{ "The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.", "Oyun her kareye, zaten NR\'yi bekleyerek ge\xc3\xa7irece\xc4\x9fi s\xc3\xbcre kadar ge\xc3\xa7 ba\xc5\x9flar.\\nFare ve tu\xc5\x9flar\xc4\xb1 o kadar ge\xc3\xa7 okur. FPS ayn\xc4\xb1 kal\xc4\xb1r.\\nBu s\xc3\xbcreyi kendisi \xc3\xb6l\xc3\xa7er, bo\xc5\x9f s\xc3\xbcresi olmayan oyunda hi\xc3\xa7bir \xc5\x9fey yapmaz." },\n'),
+-    )),
+-    'OptiScaler/menu/i18n/tr_runtime.inl': ('5c78eecfb6e625d80b5dea8f708e1c63544d2492', 'b5d445ec78b54ae264f5e52a48ad140182f3de3d', (
+-        (104, 105, b''),
+-        (110, 111, b''),
+-    )),
+-}
+-for file, (before, after, edits) in REVIEW_219_GHOST.items():
+-    if before != REVIEW[file][1]:
+-        raise ValueError("Unexpected parent of 2.1.19's option " + file)
+-    REVIEW[file] = (REVIEW[file][0], after, edits)
+-
+-
+-# 2.1.19: the fixes taken from OpenNR 0.8.2 (the 32-bit bridge's window, settings and joystick; the adapter list; two Streamline files; Anti-Lag 2 beside FSR frame generation; OpenFG 0.1.4), and three lines of the NR menu
++# 2.1.19: the fixes taken from OpenNR 0.8.2 (the 32-bit bridge's window, settings and joystick; the adapter list; two Streamline files; Anti-Lag 2 beside FSR frame generation; OpenFG 0.1.4)
+ REVIEW_219_ONR = {
+-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('2e87222ef413f528dc039b8f0605e66240a32ccf', '67ea4c7b152b8b7cb01a5394837d5dc9ba208fab', (
+-        (680, 681, b"        current = 2; // what actually runs when the chosen one can't\n"),
+-        (1222, 1224, b'                PersonProtectionControls(config, UINT(std::clamp(renoPasses, 1u, 30u)));\n'),
+-        (1267, 1268, b''),
+-    )),
+     'OptiScaler/framegen/ffx/FSRFG_Dx12.cpp': ('28a69a68ff5eceac1b34b0bfe5642523a7f83a9c', 'c834f92dad578e6db4803ebccc475c7514f80079', (
+         (11, 13, b''),
+         (1263, 1264, b''),
+@@ -703,33 +658,37 @@ for file, (before, after, edits) in REVIEW_219_ONR.items():
+     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
+ 
+ 
+-# 2.1.19: the option against ghost trails does nothing where NR's change around is not even; its texts say so
+-REVIEW_219_EVEN = {
+-    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('67ea4c7b152b8b7cb01a5394837d5dc9ba208fab', 'ed50e06a493c5d96cc5add281bb13c9d69f0604b', (
+-        (431, 432, b'        ImGui::TextDisabled("Last NR path: Sade, ghost trail reduced");\n'),
+-    )),
+-    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('8b91f81cc1f285f52fa48979732fe627809671f7', '500af7c62492a2929de0dc2341566641bfdb3ea0', (
+-        (171, 172, b'// 2.1.19, Sade alone: the history it hands the model holds nothing of a figure on the ground it has just left.\n'),
+-        (173, 176, b'      "Sade: where a character has just moved away, the model no longer gets its old picture as history."\n      "\\nFine texture and tone can differ a little where the background has just come into view."\n      "\\nFor games with an upscaler. Without one Sade stays as it is.")\n'),
+-    )),
+-    'OptiScaler/menu/i18n/keys.inl': ('a52b5040a2c4340af79ef1bd1cfeadab35ace649', 'cf1c8c5061e41e6282dabb1c5f6dc25cb68fd288', (
+-        (849, 850, b'"Last NR path: Sade, ghost trail reduced",\n'),
++# 2.1.19: three lines of the NR menu, fixes taken from OpenNR 0.8.2
++REVIEW_219_NR_MENU = {
++    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('69a4fb6323d443a5544a57ccb45b9c226422f970', 'dcc1b1db60d2f77efea824da146b4267fd43fd27', (
++        (670, 671, b"        current = 2; // what actually runs when the chosen one can't\n"),
++        (1208, 1210, b'                PersonProtectionControls(config, UINT(std::clamp(renoPasses, 1u, 30u)));\n'),
++        (1253, 1254, b''),
+     )),
+-    'OptiScaler/menu/i18n/tr.inl': ('f18c33c63a8759dc7e053718db07ba35699c090d', '84f8e79c94ce156dd9e7172753b7657b9f664b85', (
+-        (847, 848, b'{ "Last NR path: Sade, ghost trail reduced", "Son NR i\xc5\x9fleminde Sade hayalet izini azaltt\xc4\xb1." },\n'),
++}
++for file, (before, after, edits) in REVIEW_219_NR_MENU.items():
++    if file in REVIEW and before != REVIEW[file][1]:
++        raise ValueError("Unexpected parent of a reviewed change " + file)
++    REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
++
++
++# 2.1.19: one sentence in the tip of the old games' late start
++REVIEW_219_TIP = {
++    'OptiScaler/menu/i18n/keys.inl': ('74020e4ea128a37424911d77fb1c9f34dfda76b9', 'ccd255cb7a2a01f8773565099ace282a4ed2b95c', (
++        (1464, 1465, b'"The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.",\n'),
+     )),
+-    'OptiScaler/menu/i18n/tr_runtime.inl': ('b5d445ec78b54ae264f5e52a48ad140182f3de3d', '3621f9ecf115499b1a7503e7703a7da1df3942ab', (
+-        (110, 111, b'{ "Sade: where a character has just moved away, the model no longer gets its old picture as history.\\nFine texture and tone can differ a little where the background has just come into view.\\nFor games with an upscaler. Without one Sade stays as it is.", "Sade: karakterin az \xc3\xb6nce \xc3\xa7ekildi\xc4\x9fi yerde model art\xc4\xb1k onun eski g\xc3\xb6r\xc3\xbcnt\xc3\xbcs\xc3\xbcn\xc3\xbc ge\xc3\xa7mi\xc5\x9f olarak almaz.\\nYeni a\xc3\xa7\xc4\xb1lan yerde ince doku ve ton biraz farkl\xc4\xb1 olabilir.\\nY\xc3\xbckselticisi olan oyunlar i\xc3\xa7indir. Y\xc3\xbckseltici yoksa Sade oldu\xc4\x9fu gibi kal\xc4\xb1r." },\n'),
++    'OptiScaler/menu/i18n/tr.inl': ('1bda48d35fa9a2a4b265548d9031280d62e0a0da', 'bd79212c55f8c732489bc091a6835387371ab7b9', (
++        (1462, 1463, b'{ "The game begins each frame later, by time it would only spend waiting for NR.\\nIt reads the mouse and keys that much later. The frame rate stays as it is.\\nIt measures that time itself and does nothing in games that have none to spare.", "Oyun her kareye, zaten NR\'yi bekleyerek ge\xc3\xa7irece\xc4\x9fi s\xc3\xbcre kadar ge\xc3\xa7 ba\xc5\x9flar.\\nFare ve tu\xc5\x9flar\xc4\xb1 o kadar ge\xc3\xa7 okur. FPS ayn\xc4\xb1 kal\xc4\xb1r.\\nBu s\xc3\xbcreyi kendisi \xc3\xb6l\xc3\xa7er, bo\xc5\x9f s\xc3\xbcresi olmayan oyunda hi\xc3\xa7bir \xc5\x9fey yapmaz." },\n'),
+     )),
+ }
+-for file, (before, after, edits) in REVIEW_219_EVEN.items():
++for file, (before, after, edits) in REVIEW_219_TIP.items():
+     if file in REVIEW and before != REVIEW[file][1]:
+         raise ValueError("Unexpected parent of a reviewed change " + file)
+     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
+ 
+ 
+ def reverse(path, data):
+-    for layer in (REVIEW_219_EVEN, REVIEW_219_ONR, REVIEW_219_GHOST, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
++    for layer in (REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+         if path in layer:
+             data = undo(path, data, layer[path])
+     return data
+diff --git a/tests/sade217.cpp b/tests/sade217.cpp
+index 99e48c7d..3119e705 100644
+--- a/tests/sade217.cpp
++++ b/tests/sade217.cpp
+@@ -10,10 +10,10 @@ namespace
+ // The scenes below are drawn for a picture 128 pixels wide. They are judged on one five times that size, S: at 128 an 8 x 8 block,
+ // for which the settled wall is worked out (il.comp, step 2), is as wide as all it is read from. No game is that small.
+ constexpr int S = int(W) / 128;
+-enum Rule { Shared, Real, Extrapolated, V3, Less };   // (Less: 2.1.19's option, fast_sade 4)
++enum Rule { Shared, Real, Extrapolated, V3 };
+ constexpr Rule Pairs[] = { Shared, V3 };
+ constexpr Rule Sade[] = { V3 };
+-constexpr const char* Names[] = { "the shared pair", "Real", "Extrapolation", "Sade", "Sade with less ghosting" };
++constexpr const char* Names[] = { "the shared pair", "Real", "Extrapolation", "Sade" };
+ struct Choice
+ {
+     Rule rule = Shared;
+@@ -418,7 +418,7 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
+         s.fast_strength = now.strength;
+         if (now.rule == Extrapolated)
+             s.fast_passes[0] = now.strength;
+-        s.fast_sade = now.rule == V3 ? 3u : now.rule == Less ? 4u : 0u;
++        s.fast_sade = now.rule == V3 ? 3u : 0u;
+         s.style = setup.style;
+         stage.set(s);
+         draw(colour, motion, depth, i, scene);
+@@ -447,7 +447,7 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
+         f.reset = resetFrame(i) || i == first;
+         f.after_upscale = false;
+         f.output = f.colour = upload(colour);
+-        if (setup.guides && now.strength > 2.f && (now.rule == Shared || now.rule == V3 || now.rule == Less))
++        if (setup.guides && now.strength > 2.f && (now.rule == Shared || now.rule == V3))
+             f.depth = upload(depth);
+         f.depth_gain_only = true;
+         const bool valid = scene.hasMotion(i);
+@@ -594,36 +594,6 @@ try
+                             strength, Names[rule], N, differs);
+             }
+         }
+-    // 1b. With less ghosting: the second pass's input is another one where the scene's vectors say that ground was just uncovered
+-    // in front of something NR edits evenly, and the same bytes in most of the picture. The runner's wall is even: there the option
+-    // has to act. (Which places those are, what the network's history holds, and a wall the option leaves alone: ghost219.cpp.)
+-    constexpr Setup lessSetups[] = { setups[0], setups[1], setups[2], setups[3], { "runner", false, false, 0, false, 5 } };
+-    for (const auto& setup : lessSetups)
+-        for (float strength : { 2.f, 3.f })
+-        {
+-            const unsigned frames = setup.wall ? Length : N;
+-            const auto sade = play(gpu, net, tap, spv, std::vector<Choice>(frames, { V3, strength }), 0, frames, setup);
+-            const auto less = play(gpu, net, tap, spv, std::vector<Choice>(frames, { Less, strength }), 0, frames, setup);
+-            size_t filled = 0, all = 0;
+-            for (unsigned i = 0; i < frames; ++i)
+-            {
+-                require(sade.restarts[i] == less.restarts[i], at(setup, "less ghosting changed a history restart", i));
+-                require(less.version[i] == (sade.version[i] ? uint32_t(Less) : 0u), at(setup, "another version ran", i));
+-                require(sade.inputs[i].size() == less.inputs[i].size(), at(setup, "another number of inputs", i));
+-                for (size_t k = 0; k < sade.inputs[i].size(); ++k)
+-                {
+-                    const auto &a = sade.inputs[i][k], &b = less.inputs[i][k];
+-                    require(a.size() == b.size() && (!resetFrame(i) || a == b), at(setup, "a fresh pair's input", i));
+-                    const size_t pixel = a.size() / (size_t(W) * H);
+-                    for (size_t from = 0; from + pixel <= a.size(); from += pixel, ++all)
+-                        filled += !std::equal(a.begin() + long(from), a.begin() + long(from + pixel), b.begin() + long(from));
+-                }
+-            }
+-            require(double(filled) < .25 * double(all), at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
+-            require(filled || !setup.wall, at(setup, "the option did nothing before a wall NR edits evenly", 0));
+-            std::printf("PASS %s %.2f, %s: another network input in %.2f %% of the pixels\n", setup.name, strength, Names[Less],
+-                        100. * double(filled) / double(all));
+-        }
+     if (W != 128)   // (an odd size: the rest does not depend on it)
+         return 0;
+ 
+@@ -632,10 +602,8 @@ try
+     // Every directed pair of the three shipping choices, plus every directed pair with the ABI fallback.
+     constexpr Rule tour[] = { Shared, Real, Extrapolated, V3, Shared, Extrapolated, Real,
+                               V3, Real, Shared, V3, Extrapolated, Shared };
+-    // A clip of its own for the option: from it to each of the others and back.
+-    constexpr Rule option_tour[] = { Less, V3, Less, Real, Less, Extrapolated, Less, Shared, Less };
+-    unsigned seen[5][5] {};
+-    for (unsigned clip = 0; clip < 4; ++clip)
++    unsigned seen[4][4] {};
++    for (unsigned clip = 0; clip < 3; ++clip)
+     for (const auto& setup : setups)
+     {
+         std::vector<Choice> plan(N);
+@@ -649,8 +617,7 @@ try
+                 ++k;
+             }
+             const unsigned at = 9 * clip + k - 1;
+-            plan[i] = { clip < 3 ? tour[at % (std::size(tour) - 1)] : option_tour[(k - 1) % (std::size(option_tour) - 1)],
+-                        (k + clip) % 3 ? 3.f : 2.f };
++            plan[i] = { tour[at % (std::size(tour) - 1)], (k + clip) % 3 ? 3.f : 2.f };
+             if (i && plan[i].rule != plan[i - 1].rule)
+                 ++seen[plan[i - 1].rule][plan[i].rule];
+         }
+@@ -682,8 +649,8 @@ try
+         std::printf("PASS %s: %u method segments, %u frames equal a stage started at the switch, %u fresh network runs\n",
+                     setup.name, unsigned(starts.size()), checked, restarted);
+     }
+-    for (int from = 0; from < 5; ++from)
+-        for (int to = 0; to < 5; ++to)
++    for (int from = 0; from < 4; ++from)
++        for (int to = 0; to < 4; ++to)
+             require(from == to || seen[from][to] >= std::size(setups), "a switch between two methods was not tried");
+ 
+     // 3. A choice changed on every frame: always a fresh picture of that choice, no pool or set runs out.
+@@ -703,15 +670,13 @@ try
+         std::puts("PASS a new choice on each of 216 frames");
+     }
+ 
+-    // 4. A damaged package falls back to the shared pair and says so - without the option's own two files to Sade as it was.
+-    // Neither other choice should be affected.
+-    for (const Rule rule : { V3, Less })
++    // 4. A damaged package falls back to the shared pair and says so. Neither other choice should be affected.
++    for (const Rule rule : Sade)
+     {
+         namespace fs = std::filesystem;
+         const auto its = [&](const std::string& name)
+         {
+-            return rule == Less ? name == "renodx_il_sade_ghost.spv" || name == "renodx_il_sade_ghost_ga.spv"
+-                                : name == "renodx_il_sade.spv" || name == "renodx_il_sade_ga.spv";
++            return name == "renodx_il_sade.spv" || name == "renodx_il_sade_ga.spv";
+         };
+         unsigned gone = 0;
+         const auto bare = fs::temp_directory_path() / ("sade217-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+@@ -722,7 +687,7 @@ try
+             else
+                 ++gone;
+         require(gone == 2, "Not two shaders of this version");
+-        const std::vector<Choice> wanted(N, { rule, 3.f }), instead(N, { rule == Less ? V3 : Shared, 3.f });
++        const std::vector<Choice> wanted(N, { rule, 3.f }), instead(N, { Shared, 3.f });
+         const auto fallback = play(gpu, net, tap, bare.string(), wanted, 0, N, setups[1]);
+         const auto shared = play(gpu, net, tap, spv, instead, 0, N, setups[1]);
+         for (const Rule other : { Real, Extrapolated })
+@@ -735,8 +700,8 @@ try
+         }
+         fs::remove_all(bare);
+         require(fallback.rgb == shared.rgb && fallback.inputs == shared.inputs, "Missing Sade files changed the picture");
+-        require(fallback.version == shared.version, "Missing Sade files reported as Sade");
+-        std::printf("PASS missing shaders of %s fall back to %s, bit for bit, the other two still run\n", Names[rule], Names[instead[0].rule]);
++        require(std::count(fallback.version.begin(), fallback.version.end(), 0u) == N, "Missing Sade files reported as Sade");
++        std::printf("PASS missing shaders of %s fall back to the shared pair, bit for bit, the other two still run\n", Names[rule]);
+     }
+     std::puts("PASS Sade test: network input, method switches, fallback on the real RenoDX stage, synthetic network");
+     return 0;
+diff --git a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+index 72816f55..866abe0b 100644
+--- a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
++++ b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+@@ -61,11 +61,7 @@ layout(set = 0, binding = 16, rgba16f) uniform image2D D4;
+ layout(set = 0, binding = 17, rgba16f) uniform image2D D5;
+ layout(set = 0, binding = 18, rgba16f) uniform image2D D6;
+ layout(set = 0, binding = 19, rgba16f) uniform image2D D7;
+-#ifdef LEMMY_SADE_GHOST
+-layout(set = 0, binding = 20, rgba16f) uniform image2D Hist;   // (step 4 completes what step 0 leaves in it)
+-#else
+ layout(set = 0, binding = 20, rgba16f) uniform writeonly image2D Hist;
+-#endif
+ #ifdef LEMMY_SADE
+ // In a normal frame of the pair (kSplit) what the shared pair writes over itself stays apart, so that step 1 can read around a pixel
+ // while it writes: the network's input (Put; the frame itself stays in Proxy), the network's answer as it came (Raw;
+@@ -1361,59 +1357,9 @@ void pull_both(vec2 p, bool bil, float near, out vec3 e[2]) {
+ }
+ void body(uvec2 px);
+ float g_trust;   // (the pixel's, read with the levels)
+-#ifdef LEMMY_SADE_GHOST
+-const int kRings = 24;   // (like-coloured places step 4 looks at, 18, 30 and 60 pixels off; 0: the pyramid alone, as LEMMY_SADE)
+-// What is put in place of the network's history on ground just uncovered is a guess: NR's change there is taken from around. It
+-// holds where NR does one and the same to all that lies around, a plain wall or cloth. Elsewhere (a mosaic, a lit strip, bricks)
+-// it left more of a trail than the history it replaced, so there that history stays, to the bit. Step 0 asks one of four of the
+-// pixels just uncovered and leaves two counts for each 8 x 8 block beside StableCur's flags (g: all around even, b: asked); step 6
+-// adds them up over 128 x 128, at the first block's place; step 4 goes by the regions around.
+-ivec2 block_rows() { return (ivec2(pc.size) + 7) / 8; }
+-void even_last() {
+-    const uint li = gl_LocalInvocationIndex;
+-    const ivec2 row = block_rows(), l = ivec2(gl_LocalInvocationID.xy), first = 64 * ivec2(gl_WorkGroupID.xy), at = first + 16 * ivec2(li & 3u, li >> 2);
+-    barrier();
+-    if (li < 32u) s_flag[li] = 0u;
+-    barrier();
+-    vec2 n = vec2(0.0);
+-    for (int k = 0; k < 16; ++k) {
+-        const ivec2 c = first + 4 * l + ivec2(k & 3, k >> 2);
+-        if (all(lessThan(c, row))) n += imageLoad(StableCur, c + ivec2(row.x, 0)).gb;
+-    }
+-    const uint one = uint(l.y >> 2) * 4u + uint(l.x >> 2);
+-    atomicAdd(s_flag[one], uint(16.0 * n.x + 0.5)); atomicAdd(s_flag[16u + one], uint(16.0 * n.y + 0.5));
+-    barrier();
+-    if (li < 16u && all(lessThan(at, row)))
+-        imageStore(StableCur, at + ivec2(row.x, 0), vec4(0.0, float(s_flag[li]) / 16.0, float(s_flag[16u + li]) / 16.0, imageLoad(StableCur, at + ivec2(row.x, 0)).a));
+-}
+-// All or nothing: a history half the figure's and half the guess is neither, yet close enough to the picture for the network to
+-// trust it, and leaves the figure's tone behind.
+-bool even_here(ivec2 ip) {   // (each region counts the less the farther it lies)
+-    const ivec2 row = block_rows(), many = (row + 15) / 16;
+-    const vec2 at = (vec2(ip) + 0.5) / 128.0 - 0.5;
+-    vec2 n = vec2(0.0);
+-    for (int k = 0; k < 16; ++k) {
+-        const ivec2 r = ivec2(floor(at)) - 1 + ivec2(k & 3, k >> 2);
+-        if (any(lessThan(r, ivec2(0))) || any(greaterThanEqual(r, many))) continue;
+-        const vec2 d = max(1.0 - 0.5 * abs(vec2(r) - at), vec2(0.0));
+-        n += d.x * d.y * imageLoad(StableCur, 16 * r + ivec2(row.x, 0)).gb;
+-    }
+-    return n.x > 0.55 * n.y;
+-}
+-#endif
+ void fill_group(ivec2 ip, bool live) {
+     // (a group is one place of level 4, whose alpha is 1 only where all of its increments are used: the levels are cut, never rounded up)
+-#ifdef LEMMY_SADE_GHOST
+-    const uint li = gl_LocalInvocationIndex;   // (or something of it was asked for the network's history)
+-    if (li < 4u) {
+-        const ivec2 at = 2 * ivec2(gl_WorkGroupID.xy) + ivec2(li & 1u, li >> 1);
+-        s_flag[li] = all(lessThan(at, block_rows())) && imageLoad(StableCur, at + ivec2(block_rows().x, 0)).b > 0.0 ? 1u : 0u;
+-    }
+-    barrier();
+-    const bool holes = texelFetch(L4, ivec2(gl_WorkGroupID.xy), 0).a < 1.0 || (s_flag[0] | s_flag[1] | s_flag[2] | s_flag[3]) != 0u;
+-#else
+     const bool holes = texelFetch(L4, ivec2(gl_WorkGroupID.xy), 0).a < 1.0;
+-#endif
+     if (holes) { g_trust = imageLoad(Trust, min(ip, ivec2(pc.size) - 1)).r; read_levels(); }
+     barrier();
+     if (live && holes) body(uvec2(ip));
+@@ -1608,61 +1554,6 @@ void pyramid_last() {
+     if (all(lessThan(c, five)) && all(equal(l & 1u, uvec2(0u))))
+         for (uint i = 0u; i < 2u; ++i) imageStore(L6Out, ivec2((c.x >> 1) + i * six.x, c.y >> 1), pyr_four(0u, i, li, 16u, c, five));
+ }
+-#ifdef LEMMY_SADE_GHOST
+-// What this slot's network would have written last frame: last frame's picture with the increments up to this slot.
+-vec3 had_of(vec3 base, vec3 one, vec3 two) { return clamp(base + one + (pc.slot != 0u ? two : vec3(0.0)), 0.0, 1.0); }
+-vec3 had_here() { return had_of(g_prev, g_stood[0].rgb, g_stood[1].rgb); }
+-// Was something else seen last frame where this pixel's content comes from? Then another pixel of this frame comes from the same
+-// place by another vector, and what was seen there looks like that one. Every vector is this frame's: a camera that gathers speed
+-// changes nothing. No depth is asked for: many games give none this stage can take. The other vector is looked for at that place
+-// itself (a camera turning around a figure), then on rings around: what uncovers ground stands beside it.
+-const int kLooks = 48;
+-const vec2 kWay[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(0.7, 0.7), vec2(-0.7, -0.7), vec2(0.7, -0.7), vec2(-0.7, 0.7));
+-vec2 goes(vec2 p) { return texelFetch(Motion, ivec2(moves_at(clamp(p, vec2(0.0), vec2(pc.size) - 0.001))), 0).xy * pc.mscale; }
+-bool hidden(vec2 p, vec2 q, float was, float own) {   // (was, own: the brightness of nine places, summed - last frame's there, this frame's here)
+-    const vec2 v = q - p;
+-    const float other = 1.0 + 0.05 * length(v);
+-    float reach = 3.0;
+-    for (int look = -1; look < kLooks; ++look) {
+-        if (look > 0 && (look & 7) == 0) reach *= 2.5;
+-        vec2 u = goes(look < 0 ? q : p + reach * kWay[look & 7]);
+-        if (!valid_move(u) || distance(u, v) < other) continue;
+-        const vec2 again = goes(q - u);
+-        if (valid_move(again) && distance(again, v) >= other) u = again;
+-        // (the pixel itself, or one beside it: the history is read over a few)
+-        for (int i = 0; i < 5; ++i) {
+-            const vec2 s = q - u + (i == 0 ? vec2(0.0) : vec2((i & 1) != 0 ? -1.0 : 1.0, i < 3 ? -1.0 : 1.0)), its = goes(s);
+-            if (!valid_move(its) || distance(its, v) < other || distance(s + its, q) > 1.5) continue;
+-            if (any(lessThan(s, vec2(0.0))) || any(greaterThan(s, vec2(pc.size)))) continue;
+-            float sum = 0.0;
+-            [[unroll]] for (int k = 0; k < 9; ++k) {
+-                const ivec2 c = clamp(ivec2(s) + ivec2(k % 3, k / 3) - 1, ivec2(0), ivec2(pc.size) - 1);
+-                sum += dot((pc.flags & 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, vec3(0.2126, 0.7152, 0.0722));
+-            }
+-            const float share = (was - own) / (abs(sum - own) < 1e-4 ? 1e-4 : sum - own);   // (how far what was seen lies from this one towards that one)
+-            if (share > 0.25 && share < 4.0) return true;
+-            break;
+-        }
+-    }
+-    return false;
+-}
+-// Has NR done one and the same to all that lies around on the surface moving by v? Last frame's increments, 24 places seen then as now.
+-float even(ivec2 ip, vec2 v) {
+-    vec3 all_ = vec3(0.0);   // (how many, their change, its square)
+-    for (int k = 0; k < 24; ++k) {
+-        const ivec2 c = ip + (k < 16 ? kRing[k] : 2 * kRing[k - 8]), from = ivec2(floor(vec2(c) + 0.5 + v));
+-        if (any(lessThan(min(c, from), ivec2(0))) || any(greaterThanEqual(max(c, from), ivec2(pc.size)))) continue;
+-        if (distance(goes(vec2(c) + 0.5), v) >= 1.0 + 0.05 * length(v)) continue;   // (it moves otherwise: another thing)
+-        const vec3 now = (pc.flags & 268435456u) != 0u ? imageLoad(Proxy, c).rgb : imageLoad(Base, c).rgb, off = abs(now - texelFetch(BasePrev, from, 0).rgb);
+-        if (max(off.r, max(off.g, off.b)) > 0.12) continue;   // (hidden a frame ago as well)
+-        const float d = dot(texelFetch(S0, from, 0).rgb + texelFetch(S1, from, 0).rgb, vec3(0.2126, 0.7152, 0.0722));
+-        all_ += (k < 16 ? 1.0 : 0.5) * vec3(1.0, d, d * d);
+-    }
+-    if (all_.x < 2.0) return 0.0;
+-    const float mean = all_.y / all_.x;
+-    return 1.0 - smoothstep(2.0 / 255.0, 3.0 / 255.0, sqrt(max(all_.z / all_.x - mean * mean, 0.0)));
+-}
+-#endif
+ // Nine bilinear samples one pixel apart, of 4 x 4 pixels: the sum of their brightness, and the one in the middle.
+ void nine_moved(vec3 near[16], vec3 wx, vec3 wy, out float em, out vec3 pq) {
+     const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
+@@ -1680,11 +1571,7 @@ void nine_moved(vec3 near[16], vec3 wx, vec3 wy, out float em, out vec3 pq) {
+         above = row;
+     }
+ }
+-#ifdef LEMMY_SADE_GHOST
+-void around(ivec2 ip, vec2 q, out float l, out float em, out float es, out vec3 lo, out vec3 hi, out vec3 pq, out vec3 had) {
+-#else
+ void around(ivec2 ip, vec2 q, out float l, out float em, out float es, out vec3 lo, out vec3 hi, out vec3 pq) {
+-#endif
+     const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
+     const uint at = 18u * gl_LocalInvocationID.y + gl_LocalInvocationID.x;
+     l = 0.0; em = 0.0; es = 0.0; lo = vec3(1e9); hi = vec3(-1e9);
+@@ -1695,51 +1582,19 @@ void around(ivec2 ip, vec2 q, out float l, out float em, out float es, out vec3
+             l += uintBitsToFloat(s_mem[4u * j + 3u]); es += uintBitsToFloat(s_mem[1296u + j]);
+             lo = min(lo, n); hi = max(hi, n);
+         }
+-#ifdef LEMMY_SADE_GHOST
+-    if (all(equal(q, vec2(ip) + 0.5))) { em = es; pq = g_prev; had = had_here(); return; }   // (nothing moves: the samples are the pixels)
+-#else
+     if (all(equal(q, vec2(ip) + 0.5))) { em = es; pq = g_prev; return; }   // (nothing moves: the samples are the pixels)
+-#endif
+     // (prevb(q + vec2(x, y)): each sample's own weights, a row's two halves shared by the samples above and below it)
+     const vec3 fx = q.x + vec3(-1.0, 0.0, 1.0) - 0.5, fy = q.y + vec3(-1.0, 0.0, 1.0) - 0.5, wx = fx - floor(fx), wy = fy - floor(fy);
+     const ivec2 i0 = ivec2(floor(vec2(fx.x, fy.x))), last = ivec2(pc.size) - 1, k0 = i0 - g_box;
+-#ifdef LEMMY_SADE_GHOST
+-    // (had: the network's history at the place itself as the network reads it there - five taps of a Catmull-Rom, the 4 x 4 pixels
+-    // without the corners)
+-    const vec2 t = vec2(wx.y, wy.y), t2 = t * t, t3 = t2 * t, a0 = (t + t3) * -0.5 + t2, a1 = 1.5 * t3 - 2.5 * t2 + 1.0, a3 = 0.5 * (t3 - t2), a2 = 1.0 - a0 - a1 - a3, mid = a1 + a2;
+-    const vec4 ax = vec4(a0.x, a1.x, a2.x, a3.x), ay = vec4(a0.y, a1.y, a2.y, a3.y);
+-#endif
+     vec3 near[16];
+-#ifdef LEMMY_SADE_GHOST
+-    had = vec3(0.0);
+-#endif
+     if (in_box(k0, 4)) {
+         const uint first = box_at(k0);
+-#ifdef LEMMY_SADE_GHOST
+-        [[unroll]] for (uint k = 0u; k < 16u; ++k) {
+-            const uint a = first + 6u * (k & 3u) + kLine * (k >> 2);
+-            near[k] = box_base(a);
+-            if ((0x9009u >> k & 1u) == 0u) had += ax[k & 3u] * ay[k >> 2] * had_of(near[k], box_slot(a + 2u).rgb, box_slot(a + 4u).rgb);
+-        }
+-#else
+         [[unroll]] for (uint k = 0u; k < 16u; ++k) near[k] = box_base(first + 6u * (k & 3u) + kLine * (k >> 2));
+-#endif
+         nine_moved(near, wx, wy, em, pq);
+     } else {
+-#ifdef LEMMY_SADE_GHOST
+-        [[unroll]] for (int k = 0; k < 16; ++k) {
+-            const ivec2 c = clamp(i0 + ivec2(k & 3, k >> 2), ivec2(0), last);
+-            near[k] = texelFetch(BasePrev, c, 0).rgb;
+-            if ((0x9009u >> k & 1u) == 0u) had += ax[k & 3] * ay[k >> 2] * had_of(near[k], texelFetch(S0, c, 0).rgb, texelFetch(S1, c, 0).rgb);
+-        }
+-#else
+         [[unroll]] for (int k = 0; k < 16; ++k) near[k] = texelFetch(BasePrev, clamp(i0 + ivec2(k & 3, k >> 2), ivec2(0), last), 0).rgb;
+-#endif
+         nine_moved(near, wx, wy, em, pq);
+     }
+-#ifdef LEMMY_SADE_GHOST
+-    had /= mid.x + mid.y - mid.x * mid.y;
+-#endif
+ }
+ #else
+ #endif
+@@ -1753,19 +1608,11 @@ void main() {
+     const bool live = all(lessThan(px, pc.size));
+ #ifdef LEMMY_SADE
+     if (kStep == 2u) { work_out(); return; }
+-#ifdef LEMMY_SADE_GHOST
+-    if (kStep == 6u) { pyramid_last(); even_last(); return; }
+-#else
+     if (kStep == 6u) { pyramid_last(); return; }
+-#endif
+     if (kStep == 4u) { fill_group(ivec2(px), live); return; }
+     if (kStep == 0u) {
+         const uint li = gl_LocalInvocationIndex;
+-#ifdef LEMMY_SADE_GHOST
+-        if (li < 12u) s_flag[li] = 0u;   // (lately uncovered, asked, even among them: four blocks each)
+-#else
+         if (li < 4u) s_flag[li] = 0u;
+-#endif
+         const ivec2 own = min(ivec2(px), ivec2(pc.size) - 1);
+         look_around(own);
+         if ((pc.flags & 1u) != 0u) { barrier(); read_box(own); }
+@@ -1775,11 +1622,7 @@ void main() {
+         if ((pc.flags & kSplit) != 0u) {   // for each 8 x 8 block: was any of it uncovered lately?
+             barrier();
+             const ivec2 row = (ivec2(pc.size) + 7) / 8, at = ivec2(gl_WorkGroupID.xy * 2u) + ivec2(li & 1u, li >> 1);
+-#ifdef LEMMY_SADE_GHOST
+-            if (li < 4u && all(lessThan(at, row))) imageStore(StableCur, at + ivec2(row.x, 0), vec4(0.0, float(s_flag[8u + li]) / 16.0, float(s_flag[4u + li]) / 16.0, float(s_flag[li])));
+-#else
+             if (li < 4u && all(lessThan(at, row))) imageStore(StableCur, at + ivec2(row.x, 0), vec4(0.0, 0.0, 0.0, float(s_flag[li])));
+-#endif
+         }
+         return;
+     }
+@@ -1819,25 +1662,7 @@ void body(uvec2 px) {
+ #else
+         const float trust = imageLoad(Trust, ip).r;
+ #endif
+-#ifdef LEMMY_SADE_GHOST
+-        // (asked, as step 0 left it: alpha is how much of the history here stays, and 2 for each seventh of what was in place then)
+-        vec4 had = imageLoad(Hist, ip);
+-        if (had.a != 1.0) {
+-            const bool open = even_here(ip);
+-            const float still = floor(0.5 * had.a) / 7.0, keeps = had.a - 2.0 * floor(0.5 * had.a);
+-            if (open && still > 0.0) {
+-                const vec3 base = texelFetch(BasePrev, ip, 0).rgb, one = texelFetch(S0, ip, 0).rgb;
+-                vec3 was = had_of(base, one, texelFetch(S1, ip, 0).rgb);
+-                if (pc.slot != 0u && (pc.flags & 2048u) != 0u) was += post(0u, base, base + one) - base - one;
+-                had.rgb = mix(had.rgb, clamp(was, 0.0, 1.0), still);
+-            }
+-            had.a = open ? keeps : 1.0;
+-            if (had.a == 1.0) imageStore(Hist, ip, had);
+-        }
+-        if (trust >= 1.0 && had.a == 1.0) return;   // (all used: mode 0's input and increments stand)
+-#else
+         if (trust >= 1.0) return;   // (all used: mode 0's input and increments stand)
+-#endif
+         const bool bil = (pc.flags & 67108864u) != 0u;
+ #ifdef LEMMY_SADE
+         const vec4 stood[2] = vec4[2](imageLoad(D0, ip), imageLoad(D1, ip));
+@@ -1845,23 +1670,6 @@ void body(uvec2 px) {
+         if (pc.slot != 0u) frame = imageLoad(Proxy, ip);   // (the first pass's input holds no increment: nothing to write again)
+         vec3 fill[2];
+         pull_both(vec2(px) + 0.5, bil, bil ? imageLoad(DepthCur, ip).r : 0.0, fill);
+-#ifdef LEMMY_SADE_GHOST
+-        if (had.a < 1.0) {   // (just uncovered: half of what the pyramid holds there is the figure's - like-coloured places on rings around first)
+-            const vec3 here = pc.slot != 0u ? frame.rgb : imageLoad(Proxy, ip).rgb;
+-            const ivec2 end = ivec2(pc.size) - 1;
+-            vec3 s0 = vec3(0.0), s1 = vec3(0.0);
+-            float sum = 0.0;
+-            for (int k = 0; k < kRings; ++k) {
+-                const ivec2 c = clamp(ip + (k < 16 ? kRing[k] : 2 * kRing[k - 8]), ivec2(0), end);
+-                if (imageLoad(Trust, c).r < 1.0) continue;   // (and step 4 writes none of the others)
+-                const vec3 gap = imageLoad(Proxy, c).rgb - here;
+-                const float w = exp(-dot(gap, gap) / 0.0016) * (k < 16 ? 1.0 : 0.5);
+-                s0 += w * imageLoad(D0, c).rgb; s1 += w * imageLoad(D1, c).rgb; sum += w;
+-            }
+-            const float known = smoothstep(0.2, 1.5, sum) * (1.0 - had.a);
+-            fill[0] = mix(fill[0], s0 / max(sum, 1e-4), known); fill[1] = mix(fill[1], s1 / max(sum, 1e-4), known);
+-        }
+-#endif
+ #else
+         vec4 wl[6];
+         if (bil) {
+@@ -1880,11 +1688,7 @@ void body(uvec2 px) {
+ #ifdef LEMMY_SADE
+             const vec4 old = stood[i & 1u];
+             const vec3 v = mix(fill[i], old.rgb, trust);
+-#ifdef LEMMY_SADE_GHOST
+-            if (trust < 1.0) { if (i == 0u) imageStore(D0, ip, vec4(v, old.a)); else imageStore(D1, ip, vec4(v, old.a)); }
+-#else
+             if (i == 0u) imageStore(D0, ip, vec4(v, old.a)); else imageStore(D1, ip, vec4(v, old.a));
+-#endif
+ #else
+             const vec4 old=ld4(i,ip);
+             const vec3 v=mix(pull(i,vec2(px)+0.5,bil,wl),old.rgb,trust);
+@@ -1893,29 +1697,7 @@ void body(uvec2 px) {
+             if (i < pc.slot) z = post(i, z, z + v);
+         }
+ #ifdef LEMMY_SADE
+-#ifdef LEMMY_SADE_GHOST
+-        if (pc.slot != 0u && trust < 1.0) imageStore(Put, ip, vec4(clamp(z, 0.0, 1.0), frame.a));   // (the first pass's holds no increment)
+-#else
+         if (pc.slot != 0u) imageStore(Put, ip, vec4(clamp(z, 0.0, 1.0), frame.a));   // (the first pass's holds no increment)
+-#endif
+-#ifdef LEMMY_SADE_GHOST
+-        if (had.a < 1.0) {
+-            const uint i = pc.slot & 1u;
+-            // (the frame a little softened, as an answer of the network's would be: where its history is the frame to the grain
+-            // it trusts it all around as well, and draws the figure beside softer)
+-            const vec3 here = imageLoad(Proxy, ip).rgb;
+-            vec3 soft = vec3(0.0);
+-            float part = 0.0;
+-            [[unroll]] for (int k = 0; k < 25; ++k) {   // (of the figure's edge no more than a few codes, however it differs)
+-                const ivec2 d = ivec2(k % 5, k / 5) - 2;
+-                const vec3 beside = imageLoad(Proxy, clamp(ip + d, ivec2(0), ivec2(pc.size) - 1)).rgb, gap = beside - here;
+-                const float w = float((3 - abs(d.x)) * (3 - abs(d.y))) * min(1.0, 0.07 / max(length(gap), 1e-6));
+-                soft += w * beside; part += w;
+-            }
+-            const vec3 h = (i == 0u ? here : z) + soft / part - here + mix(fill[i], stood[i].rgb, trust);
+-            imageStore(Hist, ip, vec4(mix(clamp(h, 0.0, 1.0), had.rgb, had.a), 1.0));
+-        }
+-#endif
+ #else
+         if (keep) imageStore(Base, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Proxy, ip).a));
+         else imageStore(Proxy, ip, vec4(clamp(z, 0.0, 1.0), imageLoad(Base, ip).a));
+@@ -1929,11 +1711,7 @@ void body(uvec2 px) {
+ #else
+         const vec4 b = keep ? imageLoad(Proxy, ip) : imageLoad(Base, ip);
+ #endif
+-#ifdef LEMMY_SADE_GHOST
+-        if ((pc.flags & (2u | kSplit)) == 2u) {   // (apart: below, where it is moved)
+-#else
+         if ((pc.flags & 2u) != 0u) {
+-#endif
+ #ifdef LEMMY_SADE
+             vec3 h = g_prev;
+ #else
+@@ -1996,17 +1774,11 @@ void body(uvec2 px) {
+         float stay = 0.0, trust = 1.0;
+         float t_v = 1.0, t_b = 1.0, t_d = 1.0;   // (each test's own answer, kept in TrustDbg for NR_IL_DEBUG=2)
+         vec3 lo = vec3(1e9), hi = vec3(-1e9), pq = vec3(0.0);
+-#ifdef LEMMY_SADE_GHOST
+-        vec3 had = had_here();   // (the network's history where this pixel comes from)
+-        float looks = 1.0, was = 0.0, own = 0.0;   // (what the colours alone say of it; the brightness of nine places, last frame's there and this frame's here)
+-#endif
+         if ((pc.flags & 1u) != 0u) {
+             // 3 x 3 means of luma (film grain does not trip it): this frame's, last frame's moved, last frame's in place
+             const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
+             float l = 0.0, em = 0.0, es = 0.0;
+-#ifdef LEMMY_SADE_GHOST
+-            around(ip, q, l, em, es, lo, hi, pq, had);
+-#elif defined(LEMMY_SADE)
++#ifdef LEMMY_SADE
+             around(ip, q, l, em, es, lo, hi, pq);
+ #else
+             for (int y = -1; y <= 1; ++y)
+@@ -2019,9 +1791,6 @@ void body(uvec2 px) {
+                     lo = min(lo, cb); hi = max(hi, cb);   // (the box test's range)
+                     if (x == 0 && y == 0) pq = pm;
+                 }
+-#endif
+-#ifdef LEMMY_SADE_GHOST
+-            was = em; own = l;
+ #endif
+             em = abs(l - em) / 9.0; es = abs(l - es) / 9.0;
+             stay = smoothstep(0.0, 0.03, em - es);
+@@ -2042,9 +1811,6 @@ void body(uvec2 px) {
+             // Neither fits (the vectors are wrong here: object edges, hair, disocclusion): the moved increments belong
+             // to what was here, not to this - not used (flags & 4); after the network this slot's own takes their place.
+             if ((pc.flags & 4u) != 0u) trust = min(trust, 1.0 - smoothstep(0.015, 0.05, min(em, es)));
+-#ifdef LEMMY_SADE_GHOST
+-            looks = trust;
+-#endif
+             // Disocclusion (flags & 8): what is now where this pixel's content was last frame moves differently from it
+             // (a character the camera follows, the room sliding out from behind it): last frame that place showed the
+             // other thing, so the increments moved from there belong to it - not used.
+@@ -2120,9 +1886,6 @@ void body(uvec2 px) {
+ #endif
+             t_b = 1.0 - smoothstep(pc.k0, pc.k1, max(o.r, max(o.g, o.b)));
+             trust = min(trust, t_b);
+-#ifdef LEMMY_SADE_GHOST
+-            looks = min(looks, t_b);
+-#endif
+         }
+         // Disocclusion by depth (flags & 512, FSR2/3): last frame, where this pixel's content comes from, something nearer
+         // stood (the nearest of the 2 x 2 there) - what comes out from behind it now; the increments there were its.
+@@ -2172,26 +1935,6 @@ void body(uvec2 px) {
+ #ifdef LEMMY_SADE
+         if (apart) {   // (the pair, without the loop; it always moves)
+             vec3 w = !inside ? vec3(0.0) : moved_slot(1u - pc.slot, q).rgb;
+-#ifdef LEMMY_SADE_GHOST
+-            // The network's history, one frame old, moved here already: it is given no vectors, and this is what it would have
+-            // read by them. But on ground just uncovered they lead to what stood in front, and the network's answer would hold
+-            // that thing's shape for some frames. Step 4 puts what was in place then (stay), or the frame itself with the
+-            // increments around, where NR's change around is even; this only leaves in alpha how much of either (see there). The
+-            // colours alone do not say where: they take a fine moving pattern for uncovered ground.
+-            float keeps = 1.0;
+-            if ((looks < 1.0 || stay > 0.0) && inside && abs(own - was) > 0.09 && hidden(vec2(ip) + 0.5, q, was, own)) {
+-                keeps = smoothstep(0.5, 1.0, looks) + 2.0 * floor(7.0 * stay + 0.5);
+-                if (((ip.x | ip.y) & 1) == 0) {
+-                    const uint k = 4u + 2u * (gl_LocalInvocationID.y >> 3) + (gl_LocalInvocationID.x >> 3);
+-                    atomicAdd(s_flag[k], 16u); atomicAdd(s_flag[k + 4u], uint(16.0 * even(ip, q - vec2(ip) - 0.5) + 0.5));
+-                }
+-            }
+-            if (pc.slot != 0u && (pc.flags & 2048u) != 0u) {   // (the first pass's grade; of one sample, bilinear)
+-                const vec3 plain = pq + w;
+-                had += post(0u, pq, plain) - plain;
+-            }
+-            imageStore(Hist, ip, vec4(clamp(had, 0.0, 1.0), keeps));
+-#endif
+             if (stay > 0.0) w = mix(w, g_stood[1u - pc.slot].rgb, stay);
+             const vec4 one = vec4(pc.slot == 0u ? cached : w, pc.slot == 0u ? since.x : since.y), two = vec4(pc.slot == 0u ? w : cached, pc.slot == 0u ? since.y : since.x);
+             g_moved[0] = as_stored(vec4(one.rgb, trust)); g_moved[1] = as_stored(vec4(two.rgb, trust));
+diff --git a/third_party/mochizuki/windows/src/core/nr_renodx.cpp b/third_party/mochizuki/windows/src/core/nr_renodx.cpp
+index ac5b6c2c..e3c78af9 100644
+--- a/third_party/mochizuki/windows/src/core/nr_renodx.cpp
++++ b/third_party/mochizuki/windows/src/core/nr_renodx.cpp
+@@ -575,7 +575,6 @@ struct Stage::Impl {
+              kIl0, kIlPp,   // Interleaved preset 1 (0.0.8.4's method): its own program, its fill's pyramid
+              kIlGa, kIl0Ga,   // kIl / kIl0 with the Style grade in closed form ([Network] Style Grade Acceleration)
+              kIlSade, kIlSadeGa,   // il.comp with LEMMY_SADE
+-             kIlSadeGhost, kIlSadeGhostGa,   // and with LEMMY_SADE_GHOST (Settings::fast_sade 4)
+              kCount };
+     Program programs[kCount];
+ 
+@@ -654,7 +653,6 @@ struct Stage::Impl {
+     Image il_tdbg;   // (research NR_IL_DEBUG=2: each test's own answer; 1 x 1 unless that view is on)
+     Image il_base, il_base2, il_trust, il_inc[2][kIlSlots], il_ring[3], il_comp, il_hist;
+     Image il_put;   // (Sade alone: the second pass's network input, apart from the frame)
+-    Image il_still;   // (fast_sade 4 alone: one texel of no motion - the history it hands the network is moved already)
+     bool il_frame_kept = false;   // (Sade: the frame before lies in the proxy, not in a copy)
+     uint32_t il_cur = 0, il_frame = 0, il_ring_cur = 0, il_last[kIlSlots] = {}, il_slots = 0, il_bcur = 0;
+     bool il_valid = false;
+@@ -739,26 +737,22 @@ struct Stage::Impl {
+         else load(programs[kIl0Ga], "il0_ga", 96, 0x3Bu, stop);
+     }
+     // Keep the ordinary IL programs for depth and as a fallback if Sade's shader files are missing.
+-    // Without the two files of fast_sade 4 it is Sade as it was.
+-    bool sade_missing = false, ghost_missing = false;
++    bool sade_missing = false;
+     int sade_said = -1;
+-    static P sade_program(bool closed_grade, bool ghost = false) {
+-        return ghost ? closed_grade ? kIlSadeGhostGa : kIlSadeGhost : closed_grade ? kIlSadeGa : kIlSade;
+-    }
+-    bool ensure_sade(bool closed_grade, const std::atomic<bool>* stop = nullptr, bool ghost = false) {
+-        Program& p = programs[sade_program(closed_grade, ghost)];
++    static P sade_program(bool closed_grade) { return closed_grade ? kIlSadeGa : kIlSade; }
++    bool ensure_sade(bool closed_grade, const std::atomic<bool>* stop = nullptr) {
++        Program& p = programs[sade_program(closed_grade)];
+         if (p.pipeline) return true;
+-        bool& missing = ghost ? ghost_missing : sade_missing;
+-        if (missing) return false;
++        if (sade_missing) return false;
+         try {
+             // Step 1 is the base pipeline. Specialize steps 0, 2, 4 and 6 and the size of step 2's blocks.
+-            const char* name = ghost ? closed_grade ? "il_sade_ghost_ga" : "il_sade_ghost" : closed_grade ? "il_sade_ga" : "il_sade";
++            const char* name = closed_grade ? "il_sade_ga" : "il_sade";
+             load(p, name, 96, 0x55u, stop, cfg.nr_width >= 1440u ? 16u : 8u);
+             return true;
+         } catch (const std::exception& e) {
+             if (stop && stop->load(std::memory_order_relaxed)) return false;   // (a cancelled warm-up, not a missing file)
+-            missing = true;
+-            nr::logf("[nr] RenoDX stage: Sade%s unavailable, using %s: %s", ghost ? " with less ghosting" : "", ghost ? "Sade" : "fallback", e.what());
++            sade_missing = true;
++            nr::logf("[nr] RenoDX stage: Sade unavailable, using fallback: %s", e.what());
+             return false;
+         }
+     }
+@@ -775,7 +769,7 @@ struct Stage::Impl {
+         }
+     }
+     template<class F> void each_il_image(F f) {
+-        for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist, &il_put, &il_still}) f(*i);
++        for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist, &il_put}) f(*i);
+         for (Image& i : il_lf) f(i);
+         for (Image& i : il_pyr) f(i);
+         for (Image& i : il_dpyr) f(i);
+@@ -1650,8 +1644,7 @@ bool Stage::prepare_fast(const std::atomic<bool>& stop, bool accelerated_style,
+         if (accelerated_style) m.ensure_il_ga(Impl::kIlGa, &stop);
+         const auto graded = now_ns();
+         // Prepare Sade on the builder, before a live switch. Missing shaders keep the usual fallback.
+-        const bool ghost = m.cfg.settings.fast_sade == 4u && m.ensure_sade(accelerated_style, &stop, true);
+-        if (!ghost && !m.ensure_sade(accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
++        if (!m.ensure_sade(accelerated_style, &stop) && stop.load(std::memory_order_relaxed))
+             throw std::runtime_error("warmup cancelled");
+         nr::logf("[nr] RenoDX fast warmup: interleaved %.3f ms, spatial+style %.3f ms, Sade %.3f ms (CPU, style=%d)",
+                  double(stable - start) / 1e6, double(graded - stable) / 1e6, double(now_ns() - graded) / 1e6, int(accelerated_style));
+@@ -2601,10 +2594,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+                 m.ensure_il_ga(il_program);
+             }
+             // Sade uses the same network inputs. It has its own composition and never reads the old display stabilizer.
+-            const bool ghost = stable && il_n == 2u && s.fast_sade == 4u && m.ensure_sade(il_program == Impl::kIlGa, nullptr, true);
+-            const bool sade = ghost || (stable && il_n == 2u && s.fast_sade && m.ensure_sade(il_program == Impl::kIlGa));
+-            const auto il_display = sade ? Impl::sade_program(il_program == Impl::kIlGa, ghost) : il_program;
+-            m.facts.sade = ghost ? 4u : sade ? 3u : 0u;
++            const bool sade = stable && il_n == 2u && s.fast_sade && m.ensure_sade(il_program == Impl::kIlGa);
++            const auto il_display = sade ? Impl::sade_program(il_program == Impl::kIlGa) : il_program;
++            m.facts.sade = sade ? 3u : 0u;
+             // (the first pass's input is the frame as encoded, cut to 0..1: the HDR encoders never leave that range, nor does
+             // an SDR frame of whole numbers. The frame itself is that input then, and stays in the proxy for the next one.)
+             const bool in_range = !m.prep_on && (m.hdr || m.frame_fmt == VK_FORMAT_R8G8B8A8_UNORM || m.frame_fmt == VK_FORMAT_B8G8R8A8_UNORM ||
+@@ -2613,14 +2605,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+                 m.il_put = m.make_image(NW, NH, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
+                 m.init_fresh(cmd);
+             } else if (!sade && m.il_put.handle) m.retire(m.il_put);
+-            if (ghost && !m.il_still.handle) {
+-                m.il_still = m.make_image(1, 1, VK_FORMAT_R16G16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+-                m.init_fresh(cmd);
+-            } else if (!ghost && m.il_still.handle) m.retire(m.il_still);
+-            if (const int says = int(sade) + int(ghost); m.sade_said != says) {
+-                if (sade || m.sade_said >= 0)
+-                    nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", ghost ? "Sade with less ghosting" : sade ? "Sade" : "fallback");
+-                m.sade_said = says;
++            if (m.sade_said != int(sade)) {
++                if (sade || m.sade_said >= 0) nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", sade ? "Sade" : "fallback");
++                m.sade_said = int(sade);
+             }
+             if (il_styled && m.il_grade_form != (fr.style_grade_accel ? 2 : 1)) {
+                 m.il_grade_form = fr.style_grade_accel ? 2 : 1;
+@@ -2747,13 +2734,6 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+             }
+             if (reset || !m.il_valid) {
+                 m.il_lf_valid = false;
+-                if (ghost) {   // (again at every start: a recording that was never submitted has cleared nothing)
+-                    const VkClearColorValue none{};
+-                    const VkImageSubresourceRange texel{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+-                    vkCmdClearColorImage(cmd, m.il_still.handle, VK_IMAGE_LAYOUT_GENERAL, &none, 1, &texel);
+-                    Impl::memory_barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+-                                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+-                }
+                 if (depth_view) depth_layout(false);   // (the game's depth back before the network reads it)
+                 m.network_motion = Stage::NetworkMotion{false, {}, {}, il_graded};
+                 for (uint32_t j = 0; j < il_n; ++j) {
+@@ -2794,12 +2774,6 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+                 ColourFrame hist = comp;
+                 hist.image = m.il_hist.handle; hist.format = VK_FORMAT_R16G16B16A16_SFLOAT;
+                 m.network_motion = il_fresh_history ? Stage::NetworkMotion{false, {}, hist, il_graded} : Stage::NetworkMotion{true, comp, {}, il_graded};
+-                if (ghost) {
+-                    // The history is moved already, and holds nothing of a figure where ground was just uncovered.
+-                    ColourFrame still = comp;
+-                    still.image = m.il_still.handle; still.width = still.height = 1; still.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
+-                    m.network_motion = Stage::NetworkMotion{true, still, hist, il_graded};
+-                }
+                 if (sade) {
+                     ColourFrame in = p, raw = n;   // (the first pass's input: the frame)
+                     if (slot != 0u || !in_range) in.image = m.il_put.handle;
+diff --git a/third_party/mochizuki/windows/src/core/nr_renodx.hpp b/third_party/mochizuki/windows/src/core/nr_renodx.hpp
+index ca8a91e5..fcffbe10 100644
+--- a/third_party/mochizuki/windows/src/core/nr_renodx.hpp
++++ b/third_party/mochizuki/windows/src/core/nr_renodx.hpp
+@@ -49,8 +49,7 @@ struct Settings {
+     float fast_fine[3] = {0.0f, 1.0f, 1.0f};         // 0..2: the strengthening's fine-detail part, x (1: as made)
+     float fast_edit_strength = 2.0f;    // NRFastEditStrength 0..4: Edit strength's stops x (the look's Edit strength)
+     float fast_strength = 2.0f;         // 1..3, display only. Excluded from the history and network keys.
+-    // 3 selects Sade, 4 Sade with a history that holds nothing of a figure on the ground it has just left. Zero keeps the
+-    // original two-slot rule for old runtime callers.
++    // 3 selects Sade. Zero keeps the original two-slot rule for old runtime callers.
+     uint32_t fast_sade = 0;
+     // Interleaved: legacy passes 2..8, one of them a frame in turn, each with its own history (needs motion vectors:
+     // without them it does not run - one network pass)
+@@ -311,7 +310,7 @@ public:
+         bool il_depth_used = false;   // dispatched a comparison against a compatible previous guide
+         bool stable_inputs = false;
+         uint32_t descriptor_hits = 0;
+-        uint32_t sade = 0;            // 3 or 4 when the temporal pair was composed by Sade, 0 otherwise
++        uint32_t sade = 0;            // 3 when the temporal pair was composed by Sade, 0 otherwise
+     };
+     Facts facts() const;
+     // Recording thread only. Last path without touching the HDR probe: normal, temporal or spatial.
+diff --git a/tools/build-mochizuki-renodx.py b/tools/build-mochizuki-renodx.py
+index 83337fcc..3f38d1c7 100644
+--- a/tools/build-mochizuki-renodx.py
++++ b/tools/build-mochizuki-renodx.py
+@@ -68,9 +68,8 @@ def main(upstream, out, scratch, glslang):
+     for kernel in ('il', 'il0'):
+         subprocess.run([str(glslang), '-V', '--target-env', 'vulkan1.3', '-DNR_STYLE_GRADE_CLOSED', '-I' + str(fast),
+                         str(fast / (kernel + '.comp')), '-o', str(out / ('renodx_' + kernel + '_ga.spv'))], check=True)
+-    # Sade, with both Style grades, and with less ghosting. The ordinary il pair above is still needed for depth.
+-    for ending, defines in (('', []), ('_ga', ['-DNR_STYLE_GRADE_CLOSED']), ('_ghost', ['-DLEMMY_SADE_GHOST']),
+-                            ('_ghost_ga', ['-DLEMMY_SADE_GHOST', '-DNR_STYLE_GRADE_CLOSED'])):
++    # Sade, with both Style grades. The ordinary il pair above is still needed for depth.
++    for ending, defines in (('', []), ('_ga', ['-DNR_STYLE_GRADE_CLOSED'])):
+         subprocess.run([str(glslang), '-V', '--target-env', 'vulkan1.3', '-DLEMMY_SADE', *defines, '-I' + str(fast),
+                         str(fast / 'il.comp'), '-o', str(out / ('renodx_il_sade' + ending + '.spv'))], check=True)
+     (out / 'RenoDX-LICENSE.txt').write_bytes((source / 'LICENSE').read_bytes())
+diff --git a/tools/renodx217.py b/tools/renodx217.py
+index 1a2829ac..59462dfe 100644
+--- a/tools/renodx217.py
++++ b/tools/renodx217.py
+@@ -1,4 +1,4 @@
+-"""Verify the RenoDX programs of 2.1.19: the four of Fast 2 and Sade are the published ones, six are this version's own.
++"""Verify the RenoDX programs of 2.1.19: the four of Fast 2 and Sade are the published ones, four are this version's own.
+ 
+ Each must match both its reviewed SHA-256 digest and the Windows build.
+ """
+@@ -14,7 +14,7 @@ import zipfile
+ SHADERS = Path(__file__).resolve().parents[1] / 'third_party/mochizuki/windows/shaders'
+ SOURCES = {
+     # With Sade's lines. IL_217 is c12944ec, unchanged at eb486681, and is checked without them.
+-    'renodx-fast/il.comp': '5619263a91b6d600dd67ec9b5a9a786033f7b6560bffabfc3ae67dca040a5ce4',
++    'renodx-fast/il.comp': '1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053',
+     'renodx-fast/pair_boost.glsl': '05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6',
+     'renodx-fast/st_apply.comp': '91559c665eee54ea90b46063ad5bf84e7f8534c92077f50f826d2503e2a68bb0',
+     'renodx-fast/st_prep.comp': '3b47498901b3658c1f42a743402acc24236d135979104e9748decb25d75dfa5f',
+@@ -34,12 +34,8 @@ CHANGED = {   # replaced in 2.1.19: the black of Extrapolation (tests/dark219.sh
+     'dlssnr-amd/shaders/renodx/renodx_st_apply.spv': (),
+     'dlssnr-amd/shaders/renodx/renodx_st_prep.spv': (),
+ }
+-GHOST = {   # new in 2.1.19: Sade with its option on, which is off (tests/ghost219.sh)
+-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv': ('-DLEMMY_SADE', '-DLEMMY_SADE_GHOST'),
+-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv': ('-DLEMMY_SADE', '-DLEMMY_SADE_GHOST', '-DNR_STYLE_GRADE_CLOSED'),
+-}
+-# New in 2.1.19 as well, HLSL built by Slang (tools/build-mochizuki-renodx.py): the black of the real passes (tests/dark219.sh).
+-ADDED = (*GHOST, 'dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv',
++# New in 2.1.19, HLSL built by Slang (tools/build-mochizuki-renodx.py): the black of the real passes (tests/dark219.sh).
++ADDED = ('dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv',
+          'dlssnr-amd/shaders/renodx/renodx_legacy_dark_reduce.spv')
+ # The bytes in the published 2.1.18 installer (Lemmylevni-2.1.18-Tam-Kurulum.zip).
+ PUBLISHED = {
+@@ -50,8 +46,6 @@ PUBLISHED = {
+ }
+ # The bytes measured for 2.1.19 (branch arastirma/claude-ogrenilmis-gecis, arastirma/2.1.19).
+ GIVEN = {
+-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost.spv': '8f93494194b32ef2dd79037eb4304b168e09526b31c6bc989e81abb4f0a5b09b',
+-    'dlssnr-amd/shaders/renodx/renodx_il_sade_ghost_ga.spv': '136b14fdf440348a6aef4bf7f72ac87270d17de08d0e1a1126c446cca9d620de',
+     'dlssnr-amd/shaders/renodx/renodx_st_apply.spv': 'ee9e24de74f23b9b8f41d680bba0dd7188b0d298d3b4906659c13e6940e2b301',
+     'dlssnr-amd/shaders/renodx/renodx_st_prep.spv': 'a0d391c24baf5ccce4634c8132d509f448346a829239fd9d11197dc072a1f5af',
+     'dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv': '69a826292b5e5018b46313fcb9007e032f390d0d979bc9cbfbf798ee00842e3d',
+@@ -60,27 +54,9 @@ GIVEN = {
+ 
+ 
+ def without_sade(text):
+-    # What the preprocessor leaves of il.comp when neither LEMMY_SADE nor LEMMY_SADE_GHOST is defined, and the comment that goes with it.
+-    out, open_ = [], []   # for each open condition: None for another's, else whether its lines are kept
+-    for line in text.splitlines(True):
+-        word = line.strip()
+-        if word.startswith('#if'):
+-            open_.append(False if word in ('#ifdef LEMMY_SADE', '#ifdef LEMMY_SADE_GHOST') else None)
+-            if open_[-1] is False:
+-                continue
+-        elif word.startswith(('#else', '#elif', '#endif')) and open_[-1] is not None:
+-            if word == '#endif':
+-                open_.pop()
+-            elif word in ('#else', '#elif defined(LEMMY_SADE)'):
+-                open_[-1] = word == '#else'
+-            else:
+-                raise ValueError(f'unexpected condition in il.comp: {word}')
+-            continue
+-        elif word.startswith('#endif'):
+-            open_.pop()
+-        if False not in open_:
+-            out.append(line)
+-    text = re.sub(r'// LEMMY_SADE \(.*\n// the increments.*\n', '', ''.join(out))
++    # What the preprocessor leaves of il.comp when LEMMY_SADE is not defined, and the comment that goes with it.
++    text = re.sub(r'#ifdef LEMMY_SADE\n(?:(?!#(?:else|endif)).*\n)*#else\n((?:(?!#endif).*\n)*)#endif\n', r'\1', text)
++    text = re.sub(r'// LEMMY_SADE \(.*\n// the increments.*\n', '', text)
+     if 'LEMMY_SADE' in text:
+         raise ValueError('unexpected LEMMY_SADE line in il.comp')
+     return text
+@@ -105,9 +81,9 @@ def compile_fresh(compiler):
+     check_sources()
+     fast, out = SHADERS / 'renodx-fast', {}
+     with tempfile.TemporaryDirectory() as tmp:
+-        for rel, defines in {**PAIR, **CHANGED, **GHOST}.items():
++        for rel, defines in {**PAIR, **CHANGED}.items():
+             dst = Path(tmp) / Path(rel).name
+-            source = Path(rel).stem.removeprefix('renodx_').removesuffix('_ga').removesuffix('_ghost').removesuffix('_sade')
++            source = Path(rel).stem.removeprefix('renodx_').removesuffix('_ga').removesuffix('_sade')
+             subprocess.run([compiler, '-V', '--target-env', 'vulkan1.3', *defines, '-I' + str(fast),
+                             str(fast / (source + '.comp')), '-o', str(dst)], check=True)
+             out[rel] = dst.read_bytes()

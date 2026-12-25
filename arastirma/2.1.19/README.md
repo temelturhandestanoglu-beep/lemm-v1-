@@ -1,6 +1,6 @@
 # 2.1.19: ne istendi, ne yapıldı, ne ölçüldü, ne kaldı
 
-25 Aralık 2026. **Durum:** test paketi. Yayımlanmadı. Ürün dalı `work/lemmylevni-2.1.19`, son kayıt `2ea14203`, paket koşusu `51727847287`. Temel: yayımlanan 2.1.18 (`4f4caf75`).
+25 Aralık 2026. **Durum:** ikinci test paketi. Yayımlanmadı. Ürün dalı `work/lemmylevni-2.1.19`, son kayıt `b6de8325`, paket koşusu `51786668369`. Temel: yayımlanan 2.1.18 (`4f4caf75`). Sabahki paket (`2ea14203`, koşu `51727847287`) eskidi.
 
 **Hiçbiri oyunda ya da RX 9070 XT'de denenmedi.** Fiziksel ekran kartına erişim yoktu: sayılar yazılımsal aygıtlardan (WARP, lavapipe), gerçek NR ağıyla çizilmiş sahnelerden ve gecikme modelinden gelir.
 
@@ -11,8 +11,11 @@
 | Eski oyunlarda koyuda ton basamakları | SDR siyah geri alma, "Otomatik": blok yerine piksel | açık (ayarın varsayılanı Otomatik) | [siyah](siyah/SONUC.md) |
 | Black Flag'de yeşillenme | Ekstrapolasyon'da tam siyah yanındaki koyudan parlak çıkmıyor; Otomatik'in basamaklı yaması gitti. Laboratuvarda üretildi, oyunda kanıtlanmadı | açık | [siyah](siyah/SONUC.md) |
 | Eski oyunlarda XeMFG gibi OpenFG'de de gecikme düşürücü | "Eski oyunlarda gecikmeyi azalt", iki kare üretiminde de | **kapalı gelir** | [gecikme](gecikme/SONUC.md) |
-| Cronos'ta hafif hayalet izi | "Hayalet izini azalt (test)", yalnız Sade | **kapalı gelir** | [hayalet](hayalet/SONUC.md) |
+| Cronos'ta hafif hayalet izi | "Hayalet izini azalt (test)", yalnız Sade. 25 Aralık'ta yeniden yapıldı: yalnız düz ve kıvrımlı zeminde açılıyor. **Sınavda kaldı** (24 sahnenin birinde iz, birinde ince ayrıntı). Mustafa paketi bu hâliyle istedi; [ChatGPT düzeltecek ya da çıkaracak](hayalet/GPT-IS-EMRI-2.md) | **kapalı gelir** | [hayalet](hayalet/SONUC.md) |
 | 4K, 30 → 60 FPS, eski oyunlar: artifakt ve gecikme | "Kenar hareketini onar (test)" doğrulandı (2.1.18'de var). F5 + onarım sınavda kaldı. Gecikme için yukarıdaki seçenek | değişmedi | [dusuk-fps](dusuk-fps/SONUC.md) |
+| ChatGPT'nin gecikme incelemesi (25 Aralık) | Bulgu doğruydu: tutma tahmine göreydi. Artık kartın NR'ye gerçekten başladığı ana göre (`798feb7f`) | gecikme seçeneğinin içinde | [gecikme](gecikme/SONUC.md) |
+| OpenNR 0.8.2'de işe yarar bir şey (25 Aralık) | 24 değişiklik alındı: çökmeler, eski oyunların penceresi, NR'nin dört düzeltmesi, OpenFG 0.1.4, OpenSR 0.1.5 | açık (düzeltmeler) | [dis-kaynak](dis-kaynak/SONUC.md) |
+| OptiScaler-F5 0.1.44 (25 Aralık) | İki düzeltme alındı | açık (düzeltmeler) | [dis-kaynak](dis-kaynak/SONUC.md) |
 
 ## Mustafa'nın dört şartı
 
@@ -21,7 +24,8 @@
 | Siyah, Otomatik | 15,6 kod ve üstü bit bit aynı; Her blok, Yumuşak, Kapalı aynı | basamak Sade'de %98-100, Ekstrapolasyon'da %92, iki gerçek geçişte %81, üç gerçek geçişte %21 az | bir tam ekran geçişi eksik | iki dosya eksikse eski kural çalışır |
 | Ekstrapolasyon siyahı | siyah olmayan resim bit bit aynı | iki gerçek geçişe uzaklık %79 az; siyaha bitişik piksellerde üç sınır tutmadı | piksel başına iki işlem | menüde yeni ayar yok |
 | Gecikme seçeneği | görüntüye dokunmaz | oyunun kendi 3-7 ms üstü takılmaları görünür olur | modelde en çok %0,12 az | kart boş kalırsa kendisi bırakır |
-| Hayalet izi seçeneği | kapalıyken Sade'nin programları bayt bayt aynı | kıvrımlı kumaşta iz üçte birinin altına iniyor; sert dokulu iki sahnede az artıyor | kart yükü ölçülmedi | dosyaları eksikse Sade çalışır; eski oyunlarda hiç devreye girmez |
+| Hayalet izi seçeneği | kapalıyken Sade'nin programları bayt bayt aynı; açıkken desenli yerde resim bit bit seçeneksizle aynı; düz duvarda (`g-duz`, 3,00) ince ayrıntı ×0,978, sınır 0,98 | perdede iz %6,2 → 0,9; 24 sahnenin birinde arttı (`r-lamba`, %1,15 → 1,74) | kart yükü ölçülmedi; hesaba göre piksel başına ortalama 3,6-21,5 doku okuması | dosyaları eksikse Sade çalışır; eski oyunlarda hiç devreye girmez |
+| OpenNR 0.8.2 ve F5 düzeltmeleri | NR'nin iki düzeltmesi görüntüye dokunur: odaklı NR'nin kenarı, kişi korumasının ilk geçişi | yok | yük eklemiyor; oyunun tamponları daha kısa tutuluyor | çökmeler eski kodda üretildi, yenisinde yok (yazılımsal kart) |
 
 ## Kayıtlar (`4f4caf75` üstüne)
 
@@ -51,10 +55,21 @@
 | `31a1d01d` | Rehber ve ipucu: oyunda ölçülmemiş iki söz düzeltildi |
 | `ce9d8580` | Rehber: siyah düzeyi ayarının Türkçe adı ve yeri |
 | `2ea14203` | acilis (kopru32): paket, gecikme seçeneği açıkken de baştan sona çalışsın |
+| `798feb7f` | Eski oyunlarda geç başlatma: tahmine değil, kartın gerçekten başladığı ana göre |
+| `d7b333e5` | Eski oyunlar: pencere, ayar yapısı, joystick ve ikinci pencere (OpenNR 0.8.2) |
+| `57437546` | Çökme düzeltmeleri: Anti-Lag 2, iki Streamline dosyası, bırakılan yükseltici, bağdaştırıcı listesi (OpenNR 0.8.2) |
+| `599cd58d` | NR: kişi korumasının ilk geçişi, yeni kaynak kodlaması, odaklı NR'nin kenarı, menüdeki ağ adı (OpenNR 0.8.2) |
+| `26e935b8` | OpenFG 0.1.4 ve OpenSR 0.1.5 |
+| `4fc56a78` | F5 0.1.44: oyunun tamponları boşuna tutulmuyor, D3D11 yükselticisine D3D12 kuyruğu verilmiyor |
+| `4bf74a4f`, `1a75b9f8` | baseline217'nin yeni özeti; sınamalarda koşucunun Windows'u ve deponun adı |
+| `d6025561` | Hayalet izi seçeneği yalnız NR'nin çevrede tek bir şey yaptığı yerde açılıyor |
+| `5fd1730a` | Kılavuz |
+| `cc942c2c`, `e1ccdf85` | Paket denetimi: yeni çalışma zamanlarının dosyaları tek tek, seçeneğin yeni programı; sade217'ye seçeneğin çalışması gereken bir sahne |
+| `b6de8325` | Hayalet izi seçeneği ya hep ya hiç açılıyor; `renk-sahne` işinin süresi 50 → 90 dakika |
 
 `00ae2c09`, `4a534628` ve `d933bd29` Sade'nin kendisini değiştiriyordu. `51478764` Sade'yi yayımlandığı hâline döndürdü; düzeltme o günden beri ayrı program ve kapalı seçenek.
 
-Değişen dosyalar: `git diff --stat 4f4caf75 2ea14203` (61 dosya, +2.730 / −571).
+Değişen dosyalar: `git diff --stat 4f4caf75 b6de8325` (110 dosya, +5.306 / −780).
 
 ## CI koşuları
 
@@ -73,6 +88,15 @@ Değişen dosyalar: `git diff --stat 4f4caf75 2ea14203` (61 dosya, +2.730 / −5
 | 51727033153 | `ce9d8580` | iptal (yerine `2ea14203`) |
 | 51727847287 | `2ea14203` | yeşil, dördüncü denemede: **bu koşunun paketi dağıtılır**. `acilis (katman)` ilk ve üçüncü denemede 120 saniyelik süreye yetişmedi, ikinci ve dördüncüde geçti. Sebep GitHub'ın yavaş makineleri: 2.1.18 aynı makinede aynı sürede açılıyor ([acilis](acilis/SONUC.md)) |
 | 51740140877 | araştırma dalı | iki paketin açılışı aynı makinede yan yana (yalnız ölçüm) |
+| 51764613652 | araştırma dalı | kaldı: 0.8.2 sınamalarının kendi üç kusuru |
+| 51765376655 | araştırma dalı | 0.8.2'nin sınamaları düzeltmeden önceki kodda: hepsi kırmızı (istenen) |
+| 51766103395 | araştırma dalı | aynı sınamalar düzeltilmiş kodda: yeşil |
+| 51764502480 | `4bf74a4f` | kaldı: `build`, `hareket` (sınamaların aynı kusurları) |
+| 51769112270 | `1a75b9f8` | kaldı: `tam-paket` (OpenFG 0.1.4'ün 11 eksilen dosyası listede yoktu); öbür işlerin hepsi yeşil |
+| 51775680967 | `5fd1730a` | iptal (yerine `cc942c2c`) |
+| 51776101119 | `cc942c2c` | kaldı: `build` (seçeneğin yeni programının özeti), `testler` (sade217 seçeneğin eski sahnelerde bir şey yapmasını bekliyordu); kalanı iptal |
+| 51778807004 | `e1ccdf85` | kaldı: `renk-sahne (2160)` 50 dakikalık iş süresinde kesildi, paket üretilmedi |
+| 51786668369 | `b6de8325` | **bu koşunun paketi verildi.** Derleme, sınamalar, `tam-paket`, `acilis (sistem)` ve `acilis (kopru32)` yeşil. `acilis (katman)` ilk denemede iki DX11 açılışında 120 saniyeye yetişmedi, ikinci denemede geçti |
 
 ## Tutmayan ölçüler
 
@@ -81,7 +105,7 @@ Hiçbir sınır sonradan değişmedi.
 - **Siyah:** gerçek geçişlerde basamak %10'a inecekti; 2 geçişte %19'a, 3 geçişte %79'a indi (3 geçişte siluette ağ 3-8 kodu 41'e kaldırıyor). İlk sınavda 4, ikinci sınavda 1 sınır (0,31'e karşı 0,30).
 - **Ekstrapolasyon siyahı:** `hangar`'da iki, `waw-duraklat-2`'de bir sınır; hepsi siyaha bitişik pikseller.
 - **F5 + onarım:** altı sınırın üçü. Öneri FidelityFX + onarım olarak kaldı.
-- **Hayalet izi:** ilk kural (derinlik) sınavda kaldı ve Cronos'ta çalışmayacaktı, bırakıldı. İkinci kural görülmemiş altı sahnede altı sınırın ikisini tuttu (ayrıntı, ton), dördünü tutmadı (iz ortalaması, sahne sahne iz, titreme binde birin altında, NR etkisi). Bu yüzden açık gelmiyor. Üç zorunlu Sade sınırını seçenek açıkken de tutuyor.
+- **Hayalet izi:** ilk kural (derinlik) sınavda kaldı ve Cronos'ta çalışmayacaktı, bırakıldı. İkinci kural iki sahnede izi yükseltiyordu, Mustafa bu hâliyle istemedi. Üçüncü hâl kaskın arkasındaki tonda kaldı (3,25, sınır 1,351). Dördüncü hâl 24 sahnenin birinde izi, birinde ince ayrıntıyı sınırın dışına çıkardı; ikisi de ölçünün oynaması içinde. Ayrıntılar [hayalet](hayalet/SONUC.md)'te.
 
 ## Yapılmayan testler
 
@@ -93,7 +117,9 @@ Hiçbir sınır sonradan değişmedi.
 ## Açık riskler
 
 - Gecikme seçeneği: kart, NR bitmeden oyunun hiçbir işini yapmıyorsa modelde FPS %1,9'a kadar düşüyor. Mustafa'nın Call of Duty 2 günlüğü bunu dışlıyor, başka oyunlar için bilinmiyor.
-- Hayalet izi seçeneği: kural piksel başına ortalama 3-4,5 doku okuması ekliyor, sert dokulu sahnede 9-27. Kart süresi bilinmiyor; oyunda NR süresi seçenek açık ve kapalıyken karşılaştırılmalı. Soruyu sert dokuda 2,5-7 kat seyrelten bir hâli denendi, görüntü şartlarını tutmadı.
+- Hayalet izi seçeneği sınavı geçmedi ve pakette kapalı duruyor. Açılırsa piksel başına ortalama 3,6-21,5 doku okuması ekliyor; kart süresi bilinmiyor.
+- Hayalet izi seçeneği dokuz oyun resminin yedisinde hiç açılmadı, birinde neredeyse hiçbir şey değiştirmedi, birinde sınavda artış ölçüldü (sonradan bakınca ölçünün oynaması içinde). Kazancı düz ve kıvrımlı zeminde. Cronos'ta ne yapacağı oyunda görülür.
+- 0.8.2'den gelen 24 değişiklik seçenek değil, hep açık. Hiçbiri gerçek kartta denenmedi. Bir oyun bozulursa 2.1.18'in kurucusu üstüne kurulunca geri dönülüyor (kurulum sınaması bunu deniyor).
 - `acilis (katman)` yavaş makinede 120 saniyenin sınırında; 2.1.18 için de öyle. Süre değiştirilmedi.
 - `renk-sahne (2160)`: `51664260439`'da bir kez GPU tabanlı doğrulama hatası çıktı, sonraki bütün koşularda yok. Nedeni bulunamadı.
 - Bilinen, düzelmedi: çok koyu yüzeyde Sade'nin açık gri şeridi; ani ışıkta renk kayması; DX12'de kare üretimiyle ikinci takas zinciri.

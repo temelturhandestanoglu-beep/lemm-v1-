@@ -22,10 +22,9 @@ En değerli yenilik, RDNA4 için yeniden yapılan iki hızlı ağ. Mochizuki'nin
 - Dal: `work/lemmylevni-2.1.19`. Beklenen uç: `b6de8325`. Uçta başka bir kayıt varsa önce `git log b6de8325..origin/work/lemmylevni-2.1.19` ile ne olduğuna bak; tanımadığın bir iş varsa dur ve yaz.
 - Claude bu dalı sana devrediyor. Bundan sonra dala yalnız sen yazarsın. Yeni dal, PR, RC ya da yama paketi açma.
 - Temel: yayımlanan 2.1.18, etiket `lemmylevni-2.1.18`, kaynak `4f4caf75`. `kaynak/*` dallarına, etiketlere ve yayınlara dokunma.
-- CI koşusu `51786668369` bugünkü test paketini üretiyor. **O koşu bitmeden push yapma.** Paketi, geri dönülecek nokta olarak kaydet.
+- CI koşusu `51786668369` bugünkü test paketini üretti ve bütün işleri yeşil. Paketi, geri dönülecek nokta olarak kaydet.
 - Araştırma dalı `arastirma/claude-ogrenilmis-gecis`: yalnız oku. 2.1.19'un raporu `arastirma/2.1.19/README.md`.
-- "Hayalet izini azalt (test)" seçeneği için `arastirma/2.1.19/hayalet/SONUC.md`'nin en üstündeki duruma bak. "Geçti" yazıyorsa seçeneğe dokunma. "Kaldı" yazıyorsa ilk işin onu bütünüyle çıkarmaktır
-  (menü, INI anahtarı, `fast_sade` 4, `LEMMY_SADE_GHOST` blokları, `ghost219`, `sade217`'nin ilgili kısmı, paket listeleri, kılavuz).
+- "Hayalet izini azalt (test)" seçeneği sınavda kaldı. Onun için ayrı bir iş emri var: `arastirma/2.1.19/hayalet/GPT-IS-EMRI-2.md`. Yeniden sınanır; geçerse kalır, geçemezse çıkar. Önce bu iş emrini yap, sonra onu; ikisi tek pakette teslim edilir.
 
 ### Önce şunları oku
 
@@ -111,7 +110,7 @@ Dosya eklemek ya da çıkarmak şu denetimlere takılır. Hepsi bilerek katıdı
 | `tests/lemmylevni2/delta219.tsv` | 2.1.18'e göre değişen (`~`) ve eklenen (`+`) her dosya için bir satır: tür, SHA-256 ya da `build`, yol |
 | `tests/lemmylevni2/sade217.py` | `from_ci()` pakette olmayan ağ dosyasını reddeder. `DROPPED` yalnız OpenFG'nin 11 dosyasına izin verir. Eklenen ve çıkarılan ağ dosyaları için ayrı, açık listeler yaz |
 | `tools/renodx217.py` | `il.comp` ve RenoDX programlarının özetleri. Bunlar değişmemeli |
-| `tests/lemmylevni2/installer_test.ps1` | NR klasöründe 2094 dosya, 863 kopya |
+| `tests/lemmylevni2/installer_test.ps1` | NR klasöründe 2094 dosya (hayalet izi seçeneği çıkarsa 2092), 863 kopya. Yeni ağların dosyaları bu sayıyı değiştirir |
 | `tests/lemmylevni2/timing_review217.py`, `fg-korunan.txt` | Korunan dosyalarda her değişiklik için en üste yeni bir inceleme katmanı. `smooth_lock.py` commit'lenmiş hâli okur, commit'ten sonra çalıştır |
 | `tests/lemmylevni2/menu_tr210.py`, `nr_menu218.py`, `menu_pages.py` | Her menü yazısı `keys.inl`'de sıralı, Türkçesi `tr.inl` ya da `tr_runtime.inl`'de |
 | `mochizuki-kaynak` işi, `tools/validate-mochizuki011.py` | Sabitlenmiş SHA, ağaç kimliği ve gölgelendirici sayıları. Yeni uca göre güncelle |
