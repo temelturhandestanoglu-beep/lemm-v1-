@@ -74,6 +74,12 @@ extern "C" __declspec(dllexport) void OptiScalerFrameBeat(int64_t* freed, int64_
     DlssNr::Beat219::Take(freed, ready);
 }
 
+// The first of the two as it comes, on the presenting thread: the game side holds the game's next frame until then.
+extern "C" __declspec(dllexport) void OptiScalerOnFrameBeat(void (*tell)(int64_t))
+{
+    DlssNr::Beat219::heard = tell;
+}
+
 // Text typed into the 32-bit game's window while the menu is open, passed on by the same host:
 // OptiScaler cannot hook a window procedure in another process, so its text fields get it here.
 extern "C" __declspec(dllexport) void OptiScalerAddText(const wchar_t* text, uint32_t count)

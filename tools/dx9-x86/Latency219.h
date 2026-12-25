@@ -5,19 +5,31 @@
 // frame before (13 of 14 to 16 ms in World at War with XeFG and Call of Duty 2 with OpenFG, 24 December 2026), and in the host
 // until the card is done with that frame. All of it is made from mouse and keys the game read before the first of the two waits.
 //
-// Begun later, a frame reads them later and still is there when the card can take it. The moment that counts is the one the card
-// comes free, and the host tells it: with every answer, when the card was free for that frame (`freed`) and how long the frame had
-// lain ready by then (`behind`). It comes round with NR's own beat, so the game's next frame is begun a set time (After) behind
-// the last one told. How long comes from measurement: behind the moment before it, a frame could have begun as late as it did
-// begin, plus what it waited for the answer, plus what it lay ready in the host. All but the shortest of the last 64 such times,
-// less a reserve of a fifth of a frame for what comes unforeseen, is where the start moves to, a tenth of a millisecond a frame.
+// Begun later, a frame reads them later and still is there when the card can take it. The game is held after its Present until
+// the card has really begun with the frame just handed over (the host writes that moment down as it comes, dx9wire::Beat), and a
+// set time (After) beyond it. So beside every NR the card draws one frame of the game, begun after that NR did and done before
+// it ends. Frame generation, which runs between one NR and the next, then never stands behind the game's drawing; a card that
+// stumbles holds the start back by as much; and a loading screen leaves nothing behind that no longer fits.
+// (Reckoned from the last answer, two beats back, as this was at first, the start of a game that draws for long fell now before
+// that moment and now after it: a frame came late and the next one early, on and on.)
 //
-// Where the card runs out of work (the host did not have to wait at all) the reserve was not enough: the start moves back by one
-// at once, and three such frames in a row end the hold for a while, for twice as long each time. A game that is slower than NR, or
-// a host that waits for something else (vertical sync), never has a frame lying ready: there nothing is held at all. Nor above 83
-// frames a second, where little is won and a reserve is soon used up.
+// How long After is comes from measurement: behind the beat before it, a frame could have begun as late as it did begin, plus
+// what it waited for the answer, plus what it lay ready in the host. All but the shortest of the last 64 such times, less a
+// reserve of a fifth of a frame for what comes unforeseen, is where the start moves to, a tenth of a millisecond a frame. Where
+// that leaves nothing, the game draws or thinks for as long as NR runs, and it is not held at all.
 //
-// What it gives away: a stutter of the game longer than the reserve used to be hidden by the two waits and now is seen.
+// Before the first hold the room is tried, since a game that waits for the answer hides how long the card still draws for it: the
+// game is let go a little later from frame to frame (Early), up to somewhat more than the reserve. Where the frame then has to be
+// waited for beyond the answer, the card was still drawing: there is no room, and nothing was lost by asking.
+//
+// Where the card runs out of work (the host did not have to wait) the reserve was not enough: the start moves back by one at
+// once, all the way with the next such frame, and a third ends the hold for a while, for twice as long each time. A first held
+// frame that comes too late ends it too. A game that is slower than NR, or a host that waits for something else (vertical sync),
+// never has a frame lying ready: there nothing is held. Nor above 83 frames a second, where little is won and a reserve is soon
+// used up.
+//
+// What it gives away: a stutter of the game longer than the reserve used to be hidden by the two waits and now is seen. And where
+// the hold begins or ends, the game's clock makes one step that is longer or shorter than the others.
 //
 // Times in microseconds. No Windows calls: tests/latency219.cpp runs it on a model of the whole chain.
 #include <algorithm>
@@ -33,66 +45,128 @@ class Start
     static constexpr int64_t Rise = 100, Fall = 500;                  // a frame
     static constexpr int64_t LeastReserve = 3000, MostReserve = 7000; // a fifth of a frame, within these
     static constexpr int64_t Empty = 300;                             // lay ready less than this: the card waited for it
-    static constexpr int64_t Longest = 60000;                         // a hold
+    static constexpr int64_t Tight = 500;                             // held at the beat itself, and no more than this to spare
+    static constexpr int64_t Longest = 100000;                        // a hold
     static constexpr int64_t Shortest = 12000;                        // a frame, for it to be worth it
+    static constexpr int64_t Pause = 250000;                          // between two frames: a loading screen, not a frame
     static constexpr int Lost = 3, FirstRest = 300, LongestRest = 20000, Good = 2000; // frames
+    // A trial that found no room, or a hold that ended before it had held for this long: the next one waits a minute at 60 frames
+    // a second.
+    static constexpr int Proof = 600, Doubt = 3600;
+    // Trying the room: this much later from frame to frame, up to this much more than the reserve, and so for this many frames.
+    // Reading that takes this much longer than it did, so many times in a row: the card was still drawing.
+    static constexpr int64_t Step = 200, Beyond = 1500, Longer = 1000;
+    static constexpr int Tries = 16, Shown = 4;
 
-    // The game's next frame is begun this long after the moment last told; 0: at once.
+    // Whether the game's next frame is held, and then how long beyond the moment the card begins with the one handed over.
+    bool Held() const { return holding; }
     int64_t After() const { return after; }
+    // Where it is not: how long after the hand-over the game is let go.
+    int64_t Early() const { return early; }
     void Reset() { *this = {}; }
 
-    // One frame, once its answer is here: how long after the moment told before it the game began it, how long the game then
-    // waited for the answer to the one before, how long the frame lay ready in the host, the time since the last hand-over,
-    // and whether the game had been held for it.
-    void Frame(int64_t began, int64_t waited, int64_t behind, int64_t period, bool held)
+    // What was measured says nothing about what comes: a pause, or a frame the host tells nothing of. A rest goes on.
+    void Gap()
+    {
+        holding = false;
+        after = early = at = seen = lost = proven = tries = shown = 0;
+    }
+    // The card did not begin with the frame within the longest hold.
+    void Miss() { Drop(); }
+
+    // One frame, once its answer is here. could: how long after the beat before it the game could have begun it; behind: how
+    // long it lay ready in the host; reading: from the answer to the frame before until it was handed over, which is how long
+    // the card still drew it and the copy took; period: the time since the last hand-over; held: the After it was begun by,
+    // less than 0 for one that was not held to a beat.
+    void Frame(int64_t could, int64_t behind, int64_t reading, int64_t period, int64_t held)
     {
         period = std::clamp<int64_t>(period, 0, 200000);
         mean = mean ? mean + (period - mean) / 32 : period;
-        const int64_t reserve = Reserve();
+        const int64_t reserve = std::clamp(mean / 5, LeastReserve, MostReserve);
         const bool empty = behind < Empty;
-        latest[at] = began + std::max<int64_t>(waited, 0) + (empty ? -reserve : behind);
+        latest[at] = !empty ? could : held < 0 ? 0 : could - reserve;
+        readings[at] = reading;
         at = (at + 1) % Window;
         seen = std::min(seen + 1, Window);
         if (!empty)
             lost = 0;
-        else if (held)
+        else if (holding && held >= 0)
         {
-            after = std::max<int64_t>(after - reserve, 0);
-            if (++lost >= Lost)
-            {
-                after = at = seen = lost = good = 0;
-                rest = pause;
-                pause = std::min(2 * pause, LongestRest);
-                return;
-            }
+            // (the frame after this one was begun by the same time already)
+            after = ++lost > 1 ? 0 : std::clamp<int64_t>(held - reserve, 0, after);
+            if (lost >= Lost || !held)
+                return Drop();
         }
-        if (held && ++good >= Good)
+        if (held >= 0)
         {
-            good = 0;
-            pause = FirstRest;
+            ++proven;
+            if (++good >= Good)
+            {
+                good = 0;
+                pause = FirstRest;
+            }
         }
         if (rest)
         {
             --rest;
             return;
         }
-        if (mean < Shortest)
-            after = std::max<int64_t>(after - Fall, 0);
-        if (seen < Window || mean < Shortest)
+        if (mean < (holding ? Shortest - 1000 : Shortest))
+        {
+            if (holding)
+                Gap();
+            return;
+        }
+        if (seen < Window)
             return;
         auto sorted = latest;
         std::nth_element(sorted.begin(), sorted.begin() + 1, sorted.end());
-        const int64_t wanted = sorted[1] - reserve;
-        if (!after) // from where the game begins its frames by itself
-            after = std::clamp<int64_t>(began, 0, std::max<int64_t>(wanted, 0));
-        after = std::max<int64_t>(wanted > after ? std::min(wanted, after + Rise) : std::max(wanted, after - Fall), 0);
+        const int64_t spare = sorted[1], wanted = std::max<int64_t>(spare - reserve, 0);
+        if (!holding)
+            Try(spare >= reserve, reading, reserve + Beyond);
+        else if (spare < Tight)
+            Drop();
+        else
+            after = wanted > after ? std::min(wanted, after + Rise) : std::max(wanted, after - Fall);
     }
 
   private:
-    int64_t Reserve() const { return std::clamp(mean / 5, LeastReserve, MostReserve); }
+    // Not held yet, and by what was seen there is room: is there?
+    void Try(bool room, int64_t reading, int64_t enough)
+    {
+        if (!early)
+        {
+            auto sorted = readings;
+            std::nth_element(sorted.begin(), sorted.begin() + Window / 2, sorted.end());
+            usual = sorted[Window / 2];
+        }
+        shown = room && reading > usual + Longer ? shown + 1 : 0;
+        if (!room)
+            early = tries = 0;
+        else if (shown >= Shown)
+            Drop();
+        else if (early < enough)
+            early = std::min(early + Step, enough);
+        else if (++tries >= Tries)
+        {
+            holding = true;
+            after = early = proven = tries = shown = 0;
+        }
+    }
 
-    std::array<int64_t, Window> latest {};
-    int64_t after = 0, mean = 0;
-    int at = 0, seen = 0, lost = 0, good = 0, rest = 0, pause = FirstRest;
+    void Drop()
+    {
+        if (proven < Proof)
+            pause = std::max(pause, Doubt);
+        rest = pause;
+        pause = std::min(2 * pause, LongestRest);
+        good = 0;
+        Gap();
+    }
+
+    std::array<int64_t, Window> latest {}, readings {};
+    int64_t after = 0, early = 0, mean = 0, usual = 0;
+    int at = 0, seen = 0, lost = 0, good = 0, proven = 0, tries = 0, shown = 0, rest = 0, pause = FirstRest;
+    bool holding = false;
 };
 } // namespace latency219

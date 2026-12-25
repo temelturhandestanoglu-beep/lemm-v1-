@@ -44,6 +44,14 @@ void Log(const char* format, ...)
     }
 }
 
+// Where the game side reads when the card begins with a frame (dx9wire::Beat). OptiScaler calls Began on the presenting thread.
+Handle beats;
+Beat* beat = nullptr;
+void Began(int64_t at)
+{
+    InterlockedExchange(&beat->freed, static_cast<LONG>(std::max(static_cast<uint32_t>(Microseconds(at)), 1u)));
+}
+
 // OptiScaler starts a thread of its own when it loads (getGpuInfo: it makes a DXGI factory, which
 // OptiScaler hooks, and hooks amdxc64). Detours runs one transaction at a time, so a DXGI factory made
 // here at the same moment can leave OptiScaler without its factory hooks ("Failed to hook IDXGIFactory:
@@ -293,6 +301,11 @@ struct Host
             }
             context->End(copied.Get());
         }
+        if (beat)
+        {
+            InterlockedExchange(&beat->freed, 0);
+            InterlockedExchange(&beat->frame, static_cast<LONG>(frame.id));
+        }
         const auto presentStart = shared ? 0 : transfer.Stamp();
         const HRESULT hr =
             swap->Present(frame.syncInterval, tearing && !frame.syncInterval ? DXGI_PRESENT_ALLOW_TEARING : 0);
@@ -408,6 +421,14 @@ int wmain(int argc, wchar_t** argv)
     host.overlayState = reinterpret_cast<uint32_t (*)()>(GetProcAddress(opti, "OptiScalerOverlayState"));
     host.addText = reinterpret_cast<void (*)(const wchar_t*, uint32_t)>(GetProcAddress(opti, "OptiScalerAddText"));
     host.frameBeat = reinterpret_cast<void (*)(int64_t*, int64_t*)>(GetProcAddress(opti, "OptiScalerFrameBeat"));
+    if (const auto hear =
+            reinterpret_cast<void (*)(void (*)(int64_t))>(GetProcAddress(opti, "OptiScalerOnFrameBeat")))
+    {
+        beats.reset(OpenFileMappingW(FILE_MAP_WRITE, FALSE, BeatName(argv[1]).c_str()));
+        beat = beats ? static_cast<Beat*>(MapViewOfFile(beats.value, FILE_MAP_WRITE, 0, 0, sizeof(Beat))) : nullptr;
+        if (beat)
+            hear(Began);
+    }
     WaitForOptiScalerThreads(opti);
     host.pipe.reset(
         CreateFileW(argv[1], GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));

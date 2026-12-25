@@ -40,6 +40,7 @@ jobs:
           g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/latency219.cpp -o "$RUNNER_TEMP/latency219"
           "$RUNNER_TEMP/latency219"
           if "$RUNNER_TEMP/latency219" answer; then echo 'The answer taken at once must fail' >&2; exit 1; fi
+          if "$RUNNER_TEMP/latency219" two; then echo 'The start reckoned from the last answer must fail' >&2; exit 1; fi
       - name: 2.1.17 crash and memory fixes, each red on 470134b9
         run: |
           set -euo pipefail
@@ -1037,5 +1038,5 @@ jobs:
           $kopru = @(Get-Content (Join-Path $alt 'dxgi-x86.log') | Select-Object -Skip $once)
           $kopru
           if (@($kopru -match 'stage \d+: .*: ready').Count -lt 7 -or ($kopru -match 'host lost|failed|natively')) { Write-Host 'The bridge did not carry the frames with the late start on'; $kod++ }
-          if (@($kopru -match 'late start on').Count -lt 1) { Write-Host 'The late start did not reach the game side'; $kod++ }
+          if (@($kopru -match 'late start on\s*$').Count -lt 1) { Write-Host 'The late start did not reach the game side'; $kod++ }
           exit $kod

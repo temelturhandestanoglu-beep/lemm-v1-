@@ -114,16 +114,20 @@ struct Rest
 {
     Handle timer;
     bool made = false;
-    void For(int64_t us)
+    bool Able()
     {
-        if (us <= 0)
-            return;
         if (!std::exchange(made, true))
             timer.reset(CreateWaitableTimerExW(nullptr, nullptr, 0x2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */,
                                                TIMER_MODIFY_STATE | SYNCHRONIZE));
+        return static_cast<bool>(timer);
+    }
+    void For(int64_t us)
+    {
+        if (us <= 0 || !Able())
+            return;
         LARGE_INTEGER due {};
         due.QuadPart = -10 * us;
-        if (timer && SetWaitableTimer(timer.value, &due, 0, nullptr, nullptr, FALSE))
+        if (SetWaitableTimer(timer.value, &due, 0, nullptr, nullptr, FALSE))
             WaitForSingleObject(timer.value, static_cast<DWORD>(us / 1000) + 5);
     }
 };
@@ -619,10 +623,31 @@ struct Host
     Handle pipe, process, job;
     // An ended host and its job, until it has left: the next host waits for it (Retire).
     Handle retired, retiredJob;
+    // Where the host writes down when the card begins with a frame, for the late start (dx9wire::Beat).
+    Handle beats;
+    Beat* beat = nullptr;
+
+    // Whether it does (from the first frame it presents on), and when the card began with this frame: Microseconds, the low
+    // 32 bits; 0: not yet.
+    bool Tells() const { return beat && beat->frame; }
+    uint32_t Began(uint64_t id) const
+    {
+        return static_cast<uint32_t>(beat->frame) == static_cast<uint32_t>(id) ? static_cast<uint32_t>(beat->freed) : 0;
+    }
+    // The answer to the frame in flight is there to be read, or nobody is left to give one.
+    bool Answered() const
+    {
+        DWORD there = 0;
+        return !PeekNamedPipe(pipe.value, nullptr, 0, nullptr, &there, nullptr) || there;
+    }
 
     // Closing the pipe asks the host to release its swap chain and leave.
     void Stop()
     {
+        if (beat)
+            UnmapViewOfFile(beat);
+        beat = nullptr;
+        beats.reset();
         pipe.reset();
         if (process)
         {
@@ -653,6 +678,10 @@ struct Host
         Handle connected(CreateEventW(nullptr, TRUE, FALSE, nullptr));
         if (!pipe || !connected)
             return false;
+        // (without it the late start holds nothing)
+        beats.reset(CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Beat),
+                                       BeatName(name.c_str()).c_str()));
+        beat = beats ? static_cast<Beat*>(MapViewOfFile(beats.value, FILE_MAP_READ, 0, 0, sizeof(Beat))) : nullptr;
         OVERLAPPED overlap {};
         overlap.hEvent = connected.value;
         const bool pending = !ConnectNamedPipe(pipe.value, &overlap) && GetLastError() == ERROR_IO_PENDING;
@@ -726,31 +755,34 @@ template <class Api> struct Bridge
     // A frame posted to the host whose answer is collected at the next Present (or before anything
     // else uses the pipe), so the game renders its next frame while the host presents this one.
     uint64_t pending = 0;
-    // 2.1.19, with the option on (StateHold): the game begins its next frame a set time after the moment the card was
-    // last free for one (Latency219.h). heldFor: how long it was held for that after its last Present. told, ready:
-    // what the last answer said of its frame (when the card was free for it, 0: not known; how long it had lain ready).
-    // anchor: the moment the frame the game is making was begun from, began: how long after it. flight: the frame
-    // whose answer comes next, as far as this side measured it. tally: what the log says once a minute or so.
+    // 2.1.19, with the option on (StateHold): the game begins its next frame a set time after the card has begun with the
+    // one it handed over (Latency219.h). heldFor: how long it was held for that after its last Present. told, ready: what
+    // the last answer said of its frame (when the card was free for it, 0: not known; how long it had lain ready), before:
+    // the same moment of the frame before that one. begun: when the game began the frame it is making, by: the time
+    // beyond the beat it was held to, less than 0: not held. flight: the frame whose answer comes next, as far as this side
+    // measured it. tally: what the log says once a minute or so.
     latency219::Start start;
     Rest rest;
-    int64_t heldFor = 0, anchor = 0, began = 0, handedAt = 0;
-    uint32_t told = 0, ready = 0;
+    int64_t heldFor = 0, handedAt = 0, begun = 0, by = -1;
+    uint32_t told = 0, before = 0, ready = 0;
+    unsigned turns = 0;
     bool holding = false;
     struct
     {
-        int64_t began = 0, waited = 0, period = 0;
-        bool held = false, known = false;
+        int64_t begun = 0, waited = 0, reading = 0, period = 0, by = -1;
+        bool known = false;
     } flight;
     struct
     {
-        uint32_t frames = 0, late = 0;
+        uint32_t frames = 0, holds = 0, late = 0;
         int64_t held = 0, waited = 0, ready = 0;
     } tally;
     void Forget()
     {
         start.Reset();
-        heldFor = anchor = began = handedAt = 0;
-        told = ready = 0;
+        heldFor = handedAt = begun = 0;
+        by = -1;
+        told = before = ready = 0;
         flight = {};
         tally = {};
     }
@@ -1115,53 +1147,88 @@ template <class Api> struct Bridge
         pending = frame;
         if (!pipelined)
             return Answer();
-        LetGo(answered - arrived, held);
+        LetGo(arrived, answered, held);
         return true;
     }
 
     // The frame is handed over and the game goes on: at once, or with the option on (StateHold) as late as its next frame
-    // may begin and still be there when the card is free for it (Latency219.h).
-    void LetGo(int64_t waited, int64_t held)
+    // may begin and still be there when the card is free for it (Latency219.h). When the game came with this frame, when the
+    // answer to the one before was here, and how long the game had been held before it made this one.
+    void LetGo(int64_t arrived, int64_t answered, int64_t held)
     {
-        const bool on = (status.state & StateHold) != 0;
+        const bool on = (status.state & StateHold) != 0, able = on && host.Tells() && rest.Able();
         if (on != holding)
         {
             holding = on;
             Forget();
-            Log("late start %s", on ? "on" : "off");
+            Log("late start %s", !on ? "off" : able ? "on" : "on, but nothing is held: no beat or no timer to begin by");
         }
-        if (!on)
+        if (!able)
             return;
-        const int64_t handed = Clock();
-        if (flight.known && told)
+        const int64_t handed = Clock(), period = handed - handedAt;
+        const bool paused = !handedAt || period >= latency219::Start::Pause, was = start.Held();
+        if (flight.known && told && before)
         {
-            start.Frame(flight.began, flight.waited, ready, flight.period, flight.held);
+            start.Frame(static_cast<int32_t>(static_cast<uint32_t>(flight.begun) - before) + flight.waited + ready, ready,
+                        flight.reading, flight.period, flight.by);
+            tally.holds += flight.by >= 0 ? 1 : 0;
             tally.held += held;
-            tally.waited += waited;
+            tally.waited += answered - arrived;
             tally.ready += ready;
-            tally.late += flight.held && ready < latency219::Start::Empty ? 1 : 0;
+            tally.late += flight.by >= 0 && ready < latency219::Start::Empty ? 1 : 0;
             if (++tally.frames == 3600)
             {
-                Log("late start: held %.2f ms a frame, then waited %.2f ms for the host, ready %.2f ms before the card was free, "
-                    "%u of %u too late",
-                    tally.held / 3.6e6, tally.waited / 3.6e6, tally.ready / 3.6e6, tally.late, tally.frames);
+                Log("late start: %u of %u frames held, %.2f ms a frame, then waited %.2f ms for the host, ready %.2f ms before "
+                    "the card was free, %u too late",
+                    tally.holds, tally.frames, tally.held / 3.6e6, tally.waited / 3.6e6, tally.ready / 3.6e6, tally.late);
                 tally = {};
             }
         }
-        // (a pause of the game, a loading screen, says nothing about its frames)
-        const int64_t period = handed - handedAt;
-        flight = { began, waited, period, held > 0, anchor && handedAt && period < 250000 };
+        // (a pause of the game, a loading screen, or a frame the host tells nothing of)
+        if (paused || !told)
+            start.Gap();
+        flight = { begun, answered - arrived, handed - answered, period, by, !paused };
+        before = std::exchange(told, 0);
         handedAt = handed;
-        anchor = told ? handed - static_cast<int64_t>(static_cast<uint32_t>(handed) - told) : 0;
-        told = 0;
-        const int64_t until =
-            anchor && start.After() ? std::min(anchor + start.After(), handed + latency219::Start::Longest) : 0;
-        if (until > handed)
+        by = -1;
+        if (start.Held())
         {
-            rest.For(until - Clock());
+            const int64_t limit = handed + latency219::Start::Longest;
+            if (const int64_t began = Began(limit))
+            {
+                by = start.After();
+                rest.For(std::min(began + by, limit) - Clock());
+            }
             heldFor = Clock() - handed;
         }
-        began = anchor ? Clock() - anchor : 0;
+        else if (start.Early())
+        {
+            rest.For(start.Early());
+            heldFor = Clock() - handed;
+        }
+        if (start.Held() != was && turns < 40)
+            Log("late start: %s from frame %llu (%u)", was ? "let go" : "held", frame, ++turns);
+        begun = Clock();
+    }
+
+    // Waits for the card to begin with the frame just handed over, and gives that moment; 0 where the host answers without one (NR
+    // left the frame alone) or none comes by `limit`.
+    int64_t Began(int64_t limit)
+    {
+        for (int64_t now = Clock(); now < limit; now = Clock())
+        {
+            const bool answered = host.Answered();
+            if (const uint32_t at = host.Began(frame))
+                return now - static_cast<int32_t>(static_cast<uint32_t>(now) - at);
+            if (answered)
+            {
+                start.Gap();
+                return 0;
+            }
+            rest.For(500);
+        }
+        start.Miss();
+        return 0;
     }
 
     // Collects the answer to the frame in flight; false when the host failed it.

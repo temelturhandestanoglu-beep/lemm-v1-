@@ -486,32 +486,39 @@ for file, (before, after, edits) in REVIEW_218_SADE.items():
 # hold the game after its Present for time it would only wait (Latency219.h, tests/latency219.cpp, dx9_overlap217.py). One
 # option, off: then the bridge does what it did.
 REVIEW_219 = {
-    'tools/dx9-x86/bridge.h': ('c50f7a013340f01fc3da042f6425eecd5522ca6b', 'dd7dd1b8b71216b19daa493c085b9ff9b609b720', (
+    'tools/dx9-x86/bridge.h': ('c50f7a013340f01fc3da042f6425eecd5522ca6b', '9f2b3281c43031b230ce8011c2340191e25d384b', (
         (22, 23, b''),
         (24, 25, b''),
-        (101, 129, b''),
-        (728, 756, b''),
-        (792, 793, b''),
-        (1007, 1009, b''),
-        (1055, 1056, b''),
-        (1058, 1059, b''),
-        (1115, 1164, b'        return pipelined || Answer();\n'),
-        (1191, 1194, b'        status.state = ack.state;\n'),
+        (101, 133, b''),
+        (625, 642, b''),
+        (646, 650, b''),
+        (680, 684, b''),
+        (757, 788, b''),
+        (824, 825, b''),
+        (1039, 1041, b''),
+        (1087, 1088, b''),
+        (1090, 1091, b''),
+        (1147, 1231, b'        return pipelined || Answer();\n'),
+        (1258, 1261, b'        status.state = ack.state;\n'),
     )),
-    'tools/dx9-x86/dx9_wire.h': ('77d6ae70d29854cce07abb8eb12303d79f9165f5', '1875bcdd6e16809578b6e76af9a9923906bef3df', (
-        (44, 60, b'// wrapped a swap chain.\nconstexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4;\n'),
-        (97, 99, b'    uint32_t state = 0, reserved = 0;\n'),
+    'tools/dx9-x86/dx9_wire.h': ('77d6ae70d29854cce07abb8eb12303d79f9165f5', '2daec9221c79eed3f08e4448dbe143ede5792f38', (
+        (8, 10, b''),
+        (46, 62, b'// wrapped a swap chain.\nconstexpr uint32_t StateMenu = 1, StateFrameGen = 2, StateHooked = 4;\n'),
+        (99, 101, b'    uint32_t state = 0, reserved = 0;\n'),
+        (103, 115, b''),
     )),
-    'tools/dx9-x86/host.cpp': ('d73c323daa908a7a4523778f34cd3af93a2a8380', 'ec821561fa7836cf4fd6726f71883c7edd7df861', (
-        (83, 84, b''),
-        (110, 111, b'    bool Reply(Kind kind, Result result, uint32_t error = 0, uint64_t frame = 0, uint32_t state = 0)\n'),
-        (120, 121, b''),
-        (317, 329, b'        const uint32_t state = overlayState ? overlayState() : 0;\n'),
-        (333, 334, b'                     state);\n'),
-        (409, 410, b''),
+    'tools/dx9-x86/host.cpp': ('d73c323daa908a7a4523778f34cd3af93a2a8380', '45e35eb4318ead5fd18039045587a51410812548', (
+        (46, 54, b''),
+        (91, 92, b''),
+        (118, 119, b'    bool Reply(Kind kind, Result result, uint32_t error = 0, uint64_t frame = 0, uint32_t state = 0)\n'),
+        (128, 129, b''),
+        (303, 308, b''),
+        (330, 342, b'        const uint32_t state = overlayState ? overlayState() : 0;\n'),
+        (346, 347, b'                     state);\n'),
+        (422, 431, b''),
     )),
-    'tools/dx9-x86/README.md': ('7bf65c0338c32de1c16a87e1a688e19abe449f95', 'a55b68e6b829affb4a0fbd3f56822cc1b167fdee', (
-        (99, 109, b''),
+    'tools/dx9-x86/README.md': ('7bf65c0338c32de1c16a87e1a688e19abe449f95', 'cad143830620443e0d7230ba4a1a2a9f8f216e6a', (
+        (99, 111, b''),
     )),
     'OptiScaler/menu/i18n/keys.inl': ('75eb70124dd34154eea9b538fbf04104f0cd5f56', '74020e4ea128a37424911d77fb1c9f34dfda76b9', (
         (899, 900, b''),

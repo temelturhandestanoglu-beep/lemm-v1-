@@ -6,6 +6,8 @@
 #include <windows.h>
 #include <cstddef>
 #include <cstdint>
+#include <cwchar>
+#include <string>
 #include <type_traits>
 
 namespace dx9wire
@@ -99,6 +101,18 @@ struct Ack
     uint32_t state = 0, freed = 0;
 };
 #pragma pack(pop)
+
+// The same moment as it comes, before the answer is made: a small section named after the pipe, made by the game side and written
+// by the host while it presents. frame: the low 32 bits of the id of the frame it presents, set once freed is 0 again.
+struct Beat
+{
+    volatile LONG frame, freed;
+};
+inline std::wstring BeatName(const wchar_t* pipe)
+{
+    const wchar_t* name = std::wcsrchr(pipe, L'\\');
+    return std::wstring(L"Local\\") + (name ? name + 1 : pipe) + L"-beat";
+}
 static_assert(sizeof(Header) == 16 && sizeof(Hello) == 16 && sizeof(Build) == 40 && sizeof(Frame) == 56);
 static_assert(sizeof(Ack) == 48 && offsetof(Ack, state) == 40);
 static_assert(std::is_trivially_copyable_v<Build> && std::is_trivially_copyable_v<Ack>);
