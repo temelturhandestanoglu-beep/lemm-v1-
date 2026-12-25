@@ -52,7 +52,14 @@ std::vector<uint8_t> ReadWhole(const fs::path& p){
 std::string Sha256Hex(const std::vector<uint8_t>& b) {
     unsigned char h[32]; SHA256(b.data(),b.size(),h);return Hex(h);
 }
-std::string WeightFileHash(const fs::path& p) { return Sha256Hex(ReadWhole(p)); }
+bool damageWrite=false;
+std::string WeightFileHash(const fs::path& p) {
+    if(damageWrite && p.extension()==".tmp"){
+        damageWrite=false;
+        fs::resize_file(p,fs::file_size(p)-1);
+    }
+    return Sha256Hex(ReadWhole(p));
+}
 FILE* _wfopen(const char* p,const wchar_t*) {return std::fopen(p,"wb");}
 unsigned arch, writes, item, target=9;
 struct Flag { bool b=false; bool value_or_default()const{return b;}
@@ -99,8 +106,11 @@ int main(int argc,char**argv){
         int base=3-n;
         test(false,base);
         assert(PrepareRdna4(root,n,false,true)==base);
-        test(true,n);test(true,n);
         auto file=root/"aco-cache"/(n==2?"r4-small.nrb":"r4-silver.nrb");
+        damageWrite=true;
+        test(true,base);
+        assert(!damageWrite && !fs::exists(file) && !fs::exists(file.string()+".tmp"));
+        test(true,n);test(true,n);
         auto damage=[&](const fs::path& p){
             std::fstream f(p,std::ios::in|std::ios::out|std::ios::binary);
             char c; f.get(c);assert(f);f.seekp(0);f.put(c^1);f.flush();assert(f);

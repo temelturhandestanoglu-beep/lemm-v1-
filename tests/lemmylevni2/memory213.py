@@ -378,7 +378,9 @@ int main() {
     std::printf("PASS INT4 readback: %zu bytes covered, largest block %zu bytes, three CNG failures\n",total,peak);
 }
 """
-assert src.count("WeightFileHash(tmp)") == 2, "both INT4 paths must use the bounded readback"
+assert src[src.index("static bool MakeInt4Weights("):].count("WeightFileHash(tmp)") == 2, "both INT4 paths must use the bounded readback"
+assert src.count("WeightFileHash(tmp)") == 3 and "written && pinned && WeightFileHash(tmp) != pinned" in src
+assert "WeightFileHash(out) == pinned" in src
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)
     exe=folder/"digest"

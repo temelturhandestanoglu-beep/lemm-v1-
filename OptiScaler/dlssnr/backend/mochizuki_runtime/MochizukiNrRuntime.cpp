@@ -2111,6 +2111,12 @@ static bool MakeWeights(const char* what, const std::filesystem::path& model, co
     bool written = f && std::fwrite(pack.data(), 1, pack.size(), f) == pack.size();
     if (f && std::fclose(f) != 0)
         written = false; // the last buffered write can fail on close
+    // Authenticate what reached disk before promoting it to the installed cache.
+    if (written && pinned && WeightFileHash(tmp) != pinned)
+    {
+        fs::remove(tmp, ec);
+        return fail("cache readback SHA-256 mismatch");
+    }
     if (written)
         fs::rename(tmp, out, ec);
     if (!written || ec)
