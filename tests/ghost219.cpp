@@ -16,19 +16,17 @@ struct Scene
     float camera;    // how far the wall goes a frame, in pixels
     float figure;    // and the figure, across the screen (it turns back halfway)
     float strength;
-    bool depth;      // (the game's depth is there: both frames of it say what is uncovered)
+    bool depth;      // (the game's depth is there: two frames of it say what is uncovered. Without it Sade is as it was)
     bool pattern;    // (three pixels wide, moved by parts of a pixel: no colour test knows it again, and it is not uncovered)
 };
-constexpr Scene Scenes[] = { { "still camera, 2.00", 0.f, 16.f, 2.f, false, false },
-                             { "still camera, 3.00", 0.f, 16.f, 3.f, false, false },
-                             { "camera turns, 2.00", 7.f, 4.f, 2.f, false, false },
-                             { "camera turns, 3.00", 7.f, 4.f, 3.f, false, false },
-                             { "camera creeps, 3.00", 2.5f, 11.f, 3.f, false, false },
-                             { "still camera, depth, 2.00", 0.f, 16.f, 2.f, true, false },
-                             { "camera turns, depth, 3.00", 7.f, 4.f, 3.f, true, false },
-                             { "camera creeps, depth, 3.00", 2.5f, 11.f, 3.f, true, false },
-                             { "patterned figure, depth, 2.00", 0.f, 7.4f, 2.f, true, true },
-                             { "patterned figure, depth, 3.00", 2.f, 7.4f, 3.f, true, true } };
+constexpr Scene Scenes[] = { { "still camera, 2.00", 0.f, 16.f, 2.f, true, false },
+                             { "still camera, 3.00", 0.f, 16.f, 3.f, true, false },
+                             { "camera turns, 2.00", 7.f, 4.f, 2.f, true, false },
+                             { "camera turns, 3.00", 7.f, 4.f, 3.f, true, false },
+                             { "camera creeps, 3.00", 2.5f, 11.f, 3.f, true, false },
+                             { "patterned figure, 2.00", 0.f, 7.4f, 2.f, true, true },
+                             { "patterned figure, 3.00", 2.f, 7.4f, 3.f, true, true },
+                             { "patterned figure without depth, 3.00", 2.5f, 7.4f, 3.f, false, true } };
 float place(const Scene& s, int t) { return float(W) / 4 + s.figure * float(t <= Frames / 2 ? t : Frames - t); }
 bool covers(const Scene& s, int x, int y, int t, float more = 0.f)
 {
@@ -291,7 +289,7 @@ void look(const Scene& s, const std::vector<Image>& with, const std::vector<Imag
     }
     std::printf("; farther away %.2f\n", away);
     require(count[1] > 500, "nothing was uncovered");
-    if (red && s.pattern)
+    if (!s.depth || (red && s.pattern))
         return;   // (there for the figure's sake)
     if (red)
         require(worst > 6, "Sade as it was leaves no ghost here: the test shows nothing");
@@ -327,15 +325,16 @@ int compare(const char* a, const char* b)
         if (!Scenes[i].pattern)
             continue;
         // The figure itself, 14 pixels and more inside its outline: nothing stood in front of it. (Nearer to it the network's
-        // five taps bring in the wall beside it, which is another one now, a quarter of it each frame.)
+        // five taps bring in the wall beside it, which is another one now, a quarter of it each frame.) Without depth the whole
+        // picture, the wall it uncovers with it.
         most = 0;
         changed = two = 0;
         size_t seen = 0;
         for (int t = 0; t < Frames; ++t)
-            for (int r = 0; r < int(H) - 8; ++r)
+            for (int r = 0; r < int(H) - (Scenes[i].depth ? 8 : 0); ++r)
                 for (int c = 0; c < int(W); ++c)
                 {
-                    if (!covers(Scenes[i], c, r, t, -14.f))
+                    if (Scenes[i].depth && !covers(Scenes[i], c, r, t, -14.f))
                         continue;
                     for (size_t k = 0; k < 3; ++k)
                     {
@@ -348,8 +347,9 @@ int compare(const char* a, const char* b)
                     }
                 }
         ++extra;
-        std::printf("%s: %zu of %zu values on the figure differ, by %d code(s) at most\n", Scenes[i].name, changed, seen, most);
-        require(seen > 100000 && !two, "the figure is drawn differently, though nothing uncovered it");
+        std::printf("%s: %zu of %zu values %s differ, by %d code(s) at most\n", Scenes[i].name, changed, seen,
+                    Scenes[i].depth ? "on the figure" : "of the picture", most);
+        require(seen > 100000 && !two, "the picture is another one, though nothing says that something was uncovered");
     }
     std::puts("PASS where nothing is uncovered the picture is the one it was");
     return 0;

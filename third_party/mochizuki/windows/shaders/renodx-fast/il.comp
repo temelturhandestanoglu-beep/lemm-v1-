@@ -1738,7 +1738,19 @@ void body(uvec2 px) {
         if (pc.slot != 0u) imageStore(Put, ip, vec4(clamp(z, 0.0, 1.0), frame.a));   // (the first pass's holds no increment)
         if (had.a < 1.0) {
             const uint i = pc.slot & 1u;
-            const vec3 h = (i == 0u ? imageLoad(Proxy, ip).rgb : z) + mix(fill[i], stood[i].rgb, trust);
+            // (the frame a little softened, as an answer of the network's would be: where its history is the frame to the grain
+            // it trusts it all around as well, and draws the figure beside softer)
+            const vec3 here = imageLoad(Proxy, ip).rgb;
+            vec3 soft = vec3(0.0);
+            float part = 0.0;
+            [[unroll]] for (int k = 0; k < 9; ++k) {
+                const ivec2 d = ivec2(k % 3, k / 3) - 1;
+                const vec3 beside = imageLoad(Proxy, clamp(ip + d, ivec2(0), ivec2(pc.size) - 1)).rgb, gap = beside - here;
+                const float w = float((2 - abs(d.x)) * (2 - abs(d.y))) * min(1.0, 0.1 / max(length(gap), 1e-6));   // (a few codes of
+                                                                                                                  // the figure's edge)
+                soft += w * beside; part += w;
+            }
+            const vec3 h = (i == 0u ? here : z) + soft / part - here + mix(fill[i], stood[i].rgb, trust);
             imageStore(Hist, ip, vec4(mix(clamp(h, 0.0, 1.0), had.rgb, had.a), 1.0));
         }
 #else
@@ -1995,25 +2007,24 @@ void body(uvec2 px) {
 #ifdef LEMMY_SADE
         if (apart) {   // (the pair, without the loop; it always moves)
             vec3 w = !inside ? vec3(0.0) : moved_slot(1u - pc.slot, q).rgb;
-            // The network's history, one frame old, moved here already: it is given no vectors. On ground just uncovered they
-            // would lead it to what stood in front, and its answer would hold that thing's shape for some frames. There what
-            // was in place stays, if it fits (stay), else step 4 puts the frame itself with the increments around in (alpha: how
-            // much of this stays). Where two frames' depth say that nothing nearer stood there, however the colours differ - a
-            // fine pattern between its pixels - it is what the network would have read by the vectors.
-            bool same = false;
+            // The network's history, one frame old, moved here already: it is given no vectors, and this is what it would have
+            // read by them. But on ground just uncovered they lead to what stood in front, and the network's answer would hold
+            // that thing's shape for some frames. Two frames' depth say where: something nearer stood there. What was in place
+            // then stays, if it fits (stay), else step 4 puts the frame itself with the increments around in (alpha: how much of
+            // this stays). Without depth it is left as it is: the colours alone take a fine moving pattern for uncovered ground.
+            float still = 0.0, keeps = 1.0;
             if ((looks < 1.0 || stay > 0.0) && inside && (pc.flags & 16384u) != 0u) {
                 const ivec2 b0 = ivec2(floor(q - 0.5)), end = ivec2(pc.size) - 1;
                 float near = 0.0;
                 [[unroll]] for (int k = 0; k < 4; ++k) near = max(near, texelFetch(DepthPrev, clamp(b0 + ivec2(k & 1, k >> 1), ivec2(0), end), 0).r);
-                same = near <= 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7);
+                if (near > 1.12 * max(imageLoad(DepthCur, ip).r, 1e-7)) { still = stay; keeps = smoothstep(0.5, 1.0, looks); }
             }
-            const float still = same ? 0.0 : stay;
             if (still > 0.0) had = mix(had, had_here(), still);
             if (pc.slot != 0u && (pc.flags & 2048u) != 0u) {   // (the first pass's grade; of one sample, bilinear)
                 const vec3 from = mix(pq, g_prev, still), plain = from + mix(w, g_stood[0].rgb, still);
                 had += post(0u, from, plain) - plain;
             }
-            imageStore(Hist, ip, vec4(clamp(had, 0.0, 1.0), same ? 1.0 : inside ? smoothstep(0.5, 1.0, looks) : 0.0));
+            imageStore(Hist, ip, vec4(clamp(had, 0.0, 1.0), keeps));
             if (stay > 0.0) w = mix(w, g_stood[1u - pc.slot].rgb, stay);
             const vec4 one = vec4(pc.slot == 0u ? cached : w, pc.slot == 0u ? since.x : since.y), two = vec4(pc.slot == 0u ? w : cached, pc.slot == 0u ? since.y : since.x);
             g_moved[0] = as_stored(vec4(one.rgb, trust)); g_moved[1] = as_stored(vec4(two.rgb, trust));

@@ -23,7 +23,7 @@ struct Choice
 struct Setup
 {
     const char* name;
-    bool guides = false;  // the product's depth guide, bound above 2.00 only
+    bool guides = false;  // the product's depth guide: the shared pair takes it above 2.00 only, Sade (for its history) always
     bool dropouts = false; // frames without motion vectors
     unsigned style = 0;
     bool light = false; // drawLight() in place of the fixture's scenes
@@ -447,7 +447,7 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         f.reset = resetFrame(i) || i == first;
         f.after_upscale = false;
         f.output = f.colour = upload(colour);
-        if (setup.guides && now.strength > 2.f && (now.rule == Shared || now.rule == V3))
+        if (setup.guides && (now.rule == V3 || (now.rule == Shared && now.strength > 2.f)))
             f.depth = upload(depth);
         f.depth_gain_only = true;
         const bool valid = scene.hasMotion(i);
@@ -569,9 +569,10 @@ try
     {
     constexpr Setup setups[] = { { "plain" }, { "guided", true }, { "dropouts", true, true }, { "natural", true, false, 1 } };
 
-    // 1. But for one thing the rule changes the display only: where ground was just uncovered, the first pass's part of the second's
-    // input is taken from like-coloured places around (il.comp, step 4). With the pyramid alone, as the shared pair fills it
-    // (kRings 0), the network is shown the same bytes, on the same frames, in the same slots; with them, the rest of the picture.
+    // 1. But for one thing the rule changes the display only: where two frames' depth say that ground was just uncovered, the first
+    // pass's part of the second's input is taken from like-coloured places around (il.comp, step 4). With the pyramid alone, as the
+    // shared pair fills it (kRings 0), and with the shipped program wherever there is no depth, the network is shown the same bytes,
+    // on the same frames, in the same slots.
     const std::string pyramid = argv[3];
     for (const auto& setup : setups)
         for (float strength : { 2.f, 3.f })
@@ -606,7 +607,8 @@ try
                     differs += shared.rgb[i] != plain.rgb[i];
                 }
                 require(differs && active == (setup.dropouts ? N / 2 : N), at(setup, "Sade did not run", active));
-                require(filled && double(filled) < .25 * double(all), at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
+                require(setup.guides ? double(filled) < .25 * double(all) : !filled,
+                        at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
                 std::printf("PASS %s %.2f, %s: identical network input on %u frames, display differs on %u; the new fill is in %.2f %% of what the "
                             "network is shown\n", setup.name, strength, Names[rule], N, differs, 100. * double(filled) / double(all));
             }
