@@ -594,16 +594,18 @@ try
                             strength, Names[rule], N, differs);
             }
         }
-    // 1b. With less ghosting: the second pass's input is another one where the scene's vectors say that ground was just uncovered,
-    // and the same bytes in most of the picture. (Which places those are, and what the network's history holds: ghost219.cpp.)
-    size_t touched = 0;
-    for (const auto& setup : setups)
+    // 1b. With less ghosting: the second pass's input is another one where the scene's vectors say that ground was just uncovered
+    // in front of something NR edits evenly, and the same bytes in most of the picture. The runner's wall is even: there the option
+    // has to act. (Which places those are, what the network's history holds, and a wall the option leaves alone: ghost219.cpp.)
+    constexpr Setup lessSetups[] = { setups[0], setups[1], setups[2], setups[3], { "runner", false, false, 0, false, 5 } };
+    for (const auto& setup : lessSetups)
         for (float strength : { 2.f, 3.f })
         {
-            const auto sade = play(gpu, net, tap, spv, std::vector<Choice>(N, { V3, strength }), 0, N, setup);
-            const auto less = play(gpu, net, tap, spv, std::vector<Choice>(N, { Less, strength }), 0, N, setup);
+            const unsigned frames = setup.wall ? Length : N;
+            const auto sade = play(gpu, net, tap, spv, std::vector<Choice>(frames, { V3, strength }), 0, frames, setup);
+            const auto less = play(gpu, net, tap, spv, std::vector<Choice>(frames, { Less, strength }), 0, frames, setup);
             size_t filled = 0, all = 0;
-            for (unsigned i = 0; i < N; ++i)
+            for (unsigned i = 0; i < frames; ++i)
             {
                 require(sade.restarts[i] == less.restarts[i], at(setup, "less ghosting changed a history restart", i));
                 require(less.version[i] == (sade.version[i] ? uint32_t(Less) : 0u), at(setup, "another version ran", i));
@@ -618,11 +620,10 @@ try
                 }
             }
             require(double(filled) < .25 * double(all), at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
-            touched += filled;
+            require(filled || !setup.wall, at(setup, "the option did nothing before a wall NR edits evenly", 0));
             std::printf("PASS %s %.2f, %s: another network input in %.2f %% of the pixels\n", setup.name, strength, Names[Less],
                         100. * double(filled) / double(all));
         }
-    require(touched, "the option did nothing in any scene");
     if (W != 128)   // (an odd size: the rest does not depend on it)
         return 0;
 
