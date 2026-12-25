@@ -100,6 +100,7 @@ Bunlara ek olarak:
 - Eski INI değerlerinin her birinin yeni ağa eşlenmesi; menüyü açmanın dosyaya yazmaması.
 - Eksik dosya, ACO kapalı, RX 7000: standart ağa dönüş.
 - Ağ değiştirme: 100 kez, bellek artmıyor, doğrulama katmanı hatasız.
+- **Sade ile birlikte:** Sade, Ekstrapolasyon ve Gerçek 2. ile 3. geçiş iki yeni ağın her biriyle çalışır. Günlükte `Fast 2 display rule: Sade` görünür, `fallback` görünmez. Sade açıkken ağ değiştirince eski ağın geçmişi yeni ağın ilk karesine karışmaz, siyah kare çıkmaz.
 
 ### CI'da kırılacağını bildiğimiz yerler
 
@@ -132,6 +133,16 @@ Yeni ağların ağırlıkları değişmiş ve mochizuki görüntü farkını yaz
 - Ölçemezsen "ölçemedim" yaz. Karar oyunda verilir.
 - Yazılımsal sürücüdeki sonucu RX 9070 XT ya da oyun sonucu gibi gösterme.
 
+### Sade yeni ağla (25 Aralık 18.40'ta eklendi)
+
+Mustafa Sade'yi yeni ağla birlikte kullanmak istiyor. Sade'nin kodu hangi ağın çalıştığına bakmıyor, ama ayarı ve bütün sınavları standart `CC_SMALL_FP8` ile yapıldı. Sade modeli bir kez çalıştırır, ikinci geçişi hesapla taklit eder. Ağırlıkları değişmiş bir ağda bu hesabın tuttuğu bilinmiyor; eski hızlı ağla da hiç ölçülmedi.
+
+- Gerçek modelle, yeni `CC_SMALL_FP8_OPTIMIZED` üzerinde ölç: ortalama kenar izi ≤ 2,836, açık duvar izi ≤ 1,000, kask arkasındaki ton ≤ 1,351, ayrıca titreme, ince ayrıntı ve renk. Referans **aynı ağın kendi Gerçek 2. geçişi**. Yanına aynı sahnelerde standart ağın değerlerini koy.
+- **Tutarsa** rapora yaz.
+- **Tutmazsa** Sade'yi yeni ağa uydurmak için değiştirme; Sade bayt bayt aynı kalır. Standart ağ varsayılan kalır. Yeni ağın ipucuna ve kılavuza "Sade ile görüntüsü farklı olabilir" cümlesini ekle, hangi ölçünün ne kadar kaçtığını yaz.
+- **Ölçemezsen** kılavuza "Sade ile birlikte görüntüsü ölçülmedi" yaz.
+- Hayalet izi seçeneğinin sınavı standart ağla yapılır. Yeni ağla da en az bir kumaş ve bir düz duvar sahnesinde bak.
+
 ## 10. Takılırsan
 
 - Yeni ağlar güvenle alınamıyorsa (eksik kayıt, lisans, uyuşmayan özet) yarım bırakma: o kısmı çıkar, düzeltmeleri al, nedenini yaz.
@@ -147,5 +158,6 @@ Kısa, sade Türkçe:
 2. Mochizuki'nin hangi sürümü ve SHA'sı alındı.
 3. Alınan ve alınmayan değişikliklerin tablosu, nedenleriyle.
 4. Geçen, kalan ve yapılamayan sınamalar. CI sonucunu oyun testi gibi yazma.
-5. Oyunda bakılacak en çok beş madde. İlki: Cronos'ta aynı yerde standart ağ ile yeni hızlı ağın NR süresi, FPS'i ve görüntüsü.
-6. Açık riskler ve önceki pakete nasıl dönüleceği.
+5. Sade + yeni ağ: ölçülen değerler ya da "ölçemedim".
+6. Oyunda bakılacak en çok beş madde. İlki: Cronos'ta **Sade açıkken** aynı yerde standart ağ ile yeni hızlı ağın NR süresi, FPS'i ve görüntüsü.
+7. Açık riskler ve önceki pakete nasıl dönüleceği.
