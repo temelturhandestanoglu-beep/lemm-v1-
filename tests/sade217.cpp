@@ -521,7 +521,7 @@ std::string at(const Setup& setup, const char* what, unsigned frame)
 int main(int argc, char** argv)
 try
 {
-    require(argc == 3 || argc == 5, "Usage: sade217 surrogate.spv current-spv [apart-spv shifted-spv]");
+    require(argc == 4 || argc == 5, "Usage: sade217 surrogate.spv current-spv [pyramid-spv | apart-spv shifted-spv]");
     option("NR_RENODX_ROBUST", "1");
     option("NR_RDX_CD", "0");
     option("NR_RENODX_PROF", "0");
@@ -569,19 +569,35 @@ try
     {
     constexpr Setup setups[] = { { "plain" }, { "guided", true }, { "dropouts", true, true }, { "natural", true, false, 1 } };
 
-    // 1. The rule changes the display only: the network is shown the same bytes, on the same frames, in the same slots.
+    // 1. But for one thing the rule changes the display only: where ground was just uncovered, the first pass's part of the second's
+    // input is taken from like-coloured places around (il.comp, step 4). With the pyramid alone, as the shared pair fills it
+    // (kRings 0), the network is shown the same bytes, on the same frames, in the same slots; with them, the rest of the picture.
+    const std::string pyramid = argv[3];
     for (const auto& setup : setups)
         for (float strength : { 2.f, 3.f })
         {
             const auto shared = play(gpu, net, tap, spv, std::vector<Choice>(N, { Shared, strength }), 0, N, setup);
             for (const Rule rule : Sade)
             {
-                const auto plain = play(gpu, net, tap, spv, std::vector<Choice>(N, { rule, strength }), 0, N, setup);
+                const auto plain = play(gpu, net, tap, pyramid, std::vector<Choice>(N, { rule, strength }), 0, N, setup);
+                const auto ours = play(gpu, net, tap, spv, std::vector<Choice>(N, { rule, strength }), 0, N, setup);
                 unsigned differs = 0, active = 0;
+                size_t filled = 0, all = 0;
                 for (unsigned i = 0; i < N; ++i)
                 {
                     require(shared.inputs[i] == plain.inputs[i], at(setup, "Sade changed the network's input", i));
-                    require(shared.restarts[i] == plain.restarts[i], at(setup, "Sade changed a history restart", i));
+                    require(shared.restarts[i] == plain.restarts[i] && shared.restarts[i] == ours.restarts[i], at(setup, "Sade changed a history restart", i));
+                    require(shared.inputs[i].size() == ours.inputs[i].size(), at(setup, "another number of inputs", i));
+                    for (size_t k = 0; k < shared.inputs[i].size(); ++k)
+                    {
+                        const auto &a = shared.inputs[i][k], &b = ours.inputs[i][k];
+                        require(a.size() == b.size(), at(setup, "an input of another size", i));
+                        if (resetFrame(i))
+                            require(a == b, at(setup, "a fresh pair's input depends on the fill", i));
+                        const size_t pixel = a.size() / (size_t(W) * H);
+                        for (size_t at_ = 0; at_ + pixel <= a.size(); at_ += pixel, ++all)
+                            filled += !std::equal(a.begin() + long(at_), a.begin() + long(at_ + pixel), b.begin() + long(at_));
+                    }
                     require(!shared.version[i], at(setup, "the shared pair reports Sade", i));
                     require(!plain.version[i] || plain.version[i] == uint32_t(rule), at(setup, "the other version of Sade ran", i));
                     active += plain.version[i] != 0;
@@ -590,8 +606,9 @@ try
                     differs += shared.rgb[i] != plain.rgb[i];
                 }
                 require(differs && active == (setup.dropouts ? N / 2 : N), at(setup, "Sade did not run", active));
-                std::printf("PASS %s %.2f, %s: identical network input on %u frames, display differs on %u\n", setup.name,
-                            strength, Names[rule], N, differs);
+                require(filled && double(filled) < .25 * double(all), at(setup, "the new fill reaches too far", unsigned(100 * filled / all)));
+                std::printf("PASS %s %.2f, %s: identical network input on %u frames, display differs on %u; the new fill is in %.2f %% of what the "
+                            "network is shown\n", setup.name, strength, Names[rule], N, differs, 100. * double(filled) / double(all));
             }
         }
     if (W != 128)   // (an odd size: the rest does not depend on it)

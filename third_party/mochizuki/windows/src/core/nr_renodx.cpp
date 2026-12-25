@@ -653,6 +653,7 @@ struct Stage::Impl {
     Image il_tdbg;   // (research NR_IL_DEBUG=2: each test's own answer; 1 x 1 unless that view is on)
     Image il_base, il_base2, il_trust, il_inc[2][kIlSlots], il_ring[3], il_comp, il_hist;
     Image il_put;   // (Sade alone: the second pass's network input, apart from the frame)
+    Image il_still;   // (Sade alone: one texel of no motion - the history it hands the network is moved already)
     bool il_frame_kept = false;   // (Sade: the frame before lies in the proxy, not in a copy)
     uint32_t il_cur = 0, il_frame = 0, il_ring_cur = 0, il_last[kIlSlots] = {}, il_slots = 0, il_bcur = 0;
     bool il_valid = false;
@@ -769,7 +770,7 @@ struct Stage::Impl {
         }
     }
     template<class F> void each_il_image(F f) {
-        for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist, &il_put}) f(*i);
+        for (Image* i : {&il_base, &il_base2, &il_trust, &il_tdbg, &il_comp, &il_hist, &il_put, &il_still}) f(*i);
         for (Image& i : il_lf) f(i);
         for (Image& i : il_pyr) f(i);
         for (Image& i : il_dpyr) f(i);
@@ -2547,7 +2548,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 : fr.depth.format == VK_FORMAT_D32_SFLOAT_S8_UINT || fr.depth.format == VK_FORMAT_D24_UNORM_S8_UINT || fr.depth.format == VK_FORMAT_D16_UNORM_S8_UINT
                     ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
             const bool gain_only = fr.depth_gain_only;
-            const bool want_depth = !gain_only || (stable && il_n == 2u && pair_delta > 0.f);
+            // (Sade asks it at every strength: did something nearer stand where this ground was a frame ago. Its display
+            // rule reads it above 2.00 only, as the shared pair's.)
+            const bool want_depth = !gain_only || (stable && il_n == 2u && (pair_delta > 0.f || s.fast_sade));
             const bool region_ok = fr.depth.width && fr.depth.height &&
                 (!fr.depth.image_width || uint64_t(fr.depth_x) + fr.depth.width <= fr.depth.image_width) &&
                 (!fr.depth.image_height || uint64_t(fr.depth_y) + fr.depth.height <= fr.depth.image_height);
@@ -2605,8 +2608,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                                                  m.frame_fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || m.frame_fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32);
             if (sade && !m.il_put.handle) {
                 m.il_put = m.make_image(NW, NH, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
+                m.il_still = m.make_image(1, 1, VK_FORMAT_R16G16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
                 m.init_fresh(cmd);
-            } else if (!sade && m.il_put.handle) m.retire(m.il_put);
+            } else if (!sade && m.il_put.handle) { m.retire(m.il_put); m.retire(m.il_still); }
             if (m.sade_said != int(sade)) {
                 if (sade || m.sade_said >= 0) nr::logf("[nr] RenoDX stage: Fast 2 display rule: %s", sade ? "Sade" : "fallback");
                 m.sade_said = int(sade);
@@ -2668,7 +2672,9 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                            (stable && (mode == 6u || mode == 1u) && m.il_lf_valid ? 16u : 0u) |
                            // Step 5 stores the current guide. Only a matched pair can affect step 6 or display gain.
                            (stable && depth_view && (mode == 5u || (paired && !gain_only)) ? 131072u : 0u) |
-                           (((mode == 1u && il_moved && gain_only) || mode == 2u || (mode == 0u && sade && il_moved)) && paired ? 0x80000000u : 0u) |
+                           (((mode == 1u && il_moved && gain_only) || mode == 2u || (mode == 0u && sade && il_moved)) && paired &&
+                                    (!gain_only || pair_delta > 0.f) ? 0x80000000u : 0u) |
+                           (mode == 0u && sade && il_moved && paired ? 16384u : 0u) |   // (two frames' depth, for the network's history)
                            (sade && il_moved ? 4096u : 0u) |   // (what the shared pair writes over itself stays apart: v[14] to v[18] below)
                            (stays ? 8192u : 0u) |   // (the frame is the first pass's input itself, and is not copied)
                            (move && il_vtrust ? 8u : 0u) | (mode == 1u && il_judge.first && il_moved ? 32u : 0u) |
@@ -2736,6 +2742,13 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             }
             if (reset || !m.il_valid) {
                 m.il_lf_valid = false;
+                if (sade) {   // (again at every start: a recording that was never submitted has cleared nothing)
+                    const VkClearColorValue none{};
+                    const VkImageSubresourceRange texel{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+                    vkCmdClearColorImage(cmd, m.il_still.handle, VK_IMAGE_LAYOUT_GENERAL, &none, 1, &texel);
+                    Impl::memory_barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+                                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+                }
                 if (depth_view) depth_layout(false);   // (the game's depth back before the network reads it)
                 m.network_motion = Stage::NetworkMotion{false, {}, {}, il_graded};
                 for (uint32_t j = 0; j < il_n; ++j) {
@@ -2777,6 +2790,10 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
                 hist.image = m.il_hist.handle; hist.format = VK_FORMAT_R16G16B16A16_SFLOAT;
                 m.network_motion = il_fresh_history ? Stage::NetworkMotion{false, {}, hist, il_graded} : Stage::NetworkMotion{true, comp, {}, il_graded};
                 if (sade) {
+                    // The history is moved already, and holds nothing of a figure where ground was just uncovered.
+                    ColourFrame still = comp;
+                    still.image = m.il_still.handle; still.width = still.height = 1; still.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
+                    m.network_motion = Stage::NetworkMotion{true, still, hist, il_graded};
                     ColourFrame in = p, raw = n;   // (the first pass's input: the frame)
                     if (slot != 0u || !in_range) in.image = m.il_put.handle;
                     raw.image = m.il_inc[m.il_cur ^ 1u][slot ^ 1u].handle;

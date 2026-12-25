@@ -42,9 +42,21 @@ build.slangc = lambda _: Path(sys.argv[1])
 build.main('third_party/mochizuki', 'spv', 'scratch', sys.argv[2])
 PY
         glslangValidator -V --target-env vulkan1.3 tests/fast217.comp -o net.spv
+        if [[ $build == candidate ]]; then
+            # 2.1.19 changes two things of Sade: the history it hands the network, which this stand-in does not read (ghost219.sh does),
+            # and what it puts where ground was just uncovered (kRings). Without the second the rest must be what was tested, to the bit.
+            fast=third_party/mochizuki/windows/shaders/renodx-fast
+            sed 's/^const int kRings = 24;/const int kRings = 0;/' "$fast/il.comp" > il218.comp
+            if cmp -s "$fast/il.comp" il218.comp; then echo 'il.comp has no kRings to switch off' >&2; exit 1; fi
+            cp -r spv spv218
+            glslangValidator -V --target-env vulkan1.3 -DLEMMY_SADE "-I$fast" il218.comp -o spv218/renodx_il_sade.spv
+            glslangValidator -V --target-env vulkan1.3 -DLEMMY_SADE -DNR_STYLE_GRADE_CLOSED "-I$fast" il218.comp -o spv218/renodx_il_sade_ga.spv
+        fi
         for mode in Real Extrapolation Sade; do
             if [[ $build == released && $mode == Sade || $build == tested && $mode != Sade ]]; then continue; fi
-            ./check net.spv "$root/spv" "$mode.bin" "$mode"
+            shaders=$root/spv
+            if [[ $build == candidate && $mode == Sade ]]; then shaders=$root/spv218; fi
+            ./check net.spv "$shaders" "$mode.bin" "$mode"
         done
     )
 done
