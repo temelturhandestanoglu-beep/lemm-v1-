@@ -74,3 +74,7 @@ Kusursuz hareketle ulaşılabilecek hata: 2,086 / 1,158 / 1,364 / 0,553.
 ## Ölçülemeyen
 
 F5'in 4K'da karta yükü. Mustafa'nın 1440p World at War günlüklerinde kart süresi F5'le (22 Aralık) 13,0–14,7 ms, FidelityFX + onarımla (24 Aralık) 13,0–13,5 ms, ama NR sürümü de değişti; karar verdirmez.
+
+## Akıcılık: ekranın tazeleme hızı (aritmetik, ölçüm değil)
+
+Saniyede 60 kare, değişken tazeleme (FreeSync) kapalıyken 144 Hz ekranda eşit aralıkla gösterilemez: 144 / 60 = 2,4, yani kareler sırayla 2 ve 3 tazeleme (13,9 ve 20,8 ms) ekranda kalır. 120 Hz'de her kare tam 2 tazeleme (16,7 ms) kalır. 30 gerçek FPS'te 2× için ya FreeSync açık olmalı ya da ekran 120 Hz'e alınmalı. 4× (120 FPS) için de 120 Hz tam oturur.

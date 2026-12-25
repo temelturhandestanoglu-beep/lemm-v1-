@@ -73,3 +73,12 @@ Düzeltme orada hiçbir şey yapmayacaktı. Laboratuvarın "Cronos yolu" derinli
 
 Yukarıda "derinlik yoksa (eski oyunlar) Sade önceki gibi kalır" yazıyor. Ek 3'ün kuralı derinlik istemediği için bunu bozuyordu: eski oyun yolunda figürün ayrıntısı ×0,93-0,99.
 Ölçü ve sebep `SONUC.md`'de. Seçenek yükselticisi olmayan oyunlarda artık çalışmıyor (`26862356`), yani o cümle yeniden doğru. h2'nin sonucu değişmedi; o sahneler titretmeli.
+
+## Ek 5 (25 Aralık, 08.12; aday gerçek ağdan geçmeden önce): soruyu dokuya göre kısmak
+
+Sebep, Mustafa'nın "FPS'i düşürmeyecek" şartı. Kuralın yükü sayıldı (`okuma.py`): soru sert dokulu sahnelerde piksellerin %13-39'unda soruluyor ve piksel başına ortalama 9-27 doku okuması ekliyor. Titretilen ince doku hiçbir zaman tam uymadığı için.
+
+- **Aday:** soru yalnız geçen karede görülen, bu karenin 3×3 parlaklık aralığının onda üçünden fazla sapıyorsa sorulur (`|own-was| > max(0.09, 2.7 * aralık)`). Başka hiçbir şey değişmez.
+- **Öykünme (`doku.py`, ağ yok):** sorulan piksel `g-kar` %39 → 5, `g-sponza` 21 → 5, `g-mermer` 17 → 6, `g-gece` 15 → 6, `h-sis` 8 → 4. Gerçekten açılan yerin sorulan payı düz ve kıvrımlı zeminde %100, sert dokuda %93-99.
+- **Ölçü:** h1'in dört sahnesi, h2'nin altı sahnesi (artık görülmemiş değiller, bu bir sınav değil, gerileme denetimi), üç zorunlu Sade sınırı, `ghost219`. Hepsi derinliksiz, 2,00 ve 3,00.
+- **Alınma şartı:** `ghost219` değişmeyen sınırlarla geçer; üç zorunlu sınır tutar; bugünkü seçeneğin tuttuğu hiçbir sınır bozulmaz; `h-kumas` ve `g-perde`'de iz bugünkü seçenekten en çok 0,3 puan fazla olur. Biri tutmazsa seçenek `2ea14203`'teki hâliyle kalır.

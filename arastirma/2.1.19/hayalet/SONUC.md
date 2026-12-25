@@ -104,6 +104,7 @@ Ne anlatıyor:
 - Kural piksellerin %0,5-8'inde soruluyor. Açılan yerin hepsini buluyor; yanlış alarm figürün içinde %0,02-0,2, duvarda yok.
 - `ghost219` (yerine geçen ağ, sınırlar aynı): en zor yer 1,93 kod, uzakta en çok 1,24; 2.1.18'in motoru 45 koda çıkıyor.
 - Hiçbir şeyin açılmadığı resimde 2.1.18'den en çok 1 kod farklı.
+- **Yükü (hesap, `okuma.py`; kartta ölçülmedi):** kural piksel başına ortalama 4-9 doku okuması ekliyor, sert dokulu sahnelerde 14-33 (`g-kar` 33, `g-sponza` 21, `g-mermer` 18, `g-gece` 14), tek pikselde en çok 480. Öykünme rengin uymadığı her pikselde soruyor, gerçek programda soru biraz daha seyrek. Seçenek açıkken NR süresinin ne kadar uzadığı ancak oyunda görülür.
 
 ### h2'nin altı sahnesi, derinliksiz (Ek 3)
 
