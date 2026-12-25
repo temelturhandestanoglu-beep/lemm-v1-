@@ -48,8 +48,8 @@ REQUIRED = [*SCRIPTS.values(), 'kurulum/NrCopies.ps1', 'kurulum/nr-copies.txt', 
             'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv'] + list(MODELS)
 # Required once the package carries them (LEMMYLEVNI_RUNTIMES=1): OpenFG and OpenSR, built from source in CI.
 RUNTIME_FILES = ['OpenFgRuntime.dll', 'OpenSrRuntime.dll', 'Licenses/OpenFG_LICENSE.txt', 'Licenses/OpenSR_LICENSE.txt']
-FORBIDDEN = re.compile(r'(?i)(^|/)(nvngx[^/]*\.dll|neuralhub[^/]*|dlssnr_amd_pass[^/]*\.dll|dlssnr_on_amd_weights\.bin|'
-                       r'version(-[0-9.]+)?\.dll)$|(^|/)(?:dlssnr_amd_host|Daniel010|DanielMFG|lmxxf-modules[^/]*)/|(^|/)(?:Lmxxf|LmxFF|Daniel|NeuralHub|dlssnr_amd_host|Rdna2NrRuntime)[^/]*(?:/|$)')
+FORBIDDEN = re.compile(r'(?i)(^|/)([^/]*\.nrb(?:\.tmp)?|nvngx[^/]*\.dll|neuralhub[^/]*|dlssnr_amd_pass[^/]*\.dll|dlssnr_on_amd_weights\.bin|'
+                       r'version(-[0-9.]+)?\.dll)$|(^|/)(?:aco-cache|dlssnr_amd_host|Daniel010|DanielMFG|lmxxf-modules[^/]*)/|(^|/)(?:Lmxxf|LmxFF|Daniel|NeuralHub|dlssnr_amd_host|Rdna2NrRuntime)[^/]*(?:/|$)')
 FG = re.compile(r'(?i)(fg|framegeneration|xell|reflex|antilag)[^/]*\.dll$')
 # Built in CI from this repository: expected to change between builds.
 BUILT = re.compile(r'(?i)^(OptiScaler\.dll|MochizukiNrRuntime\.dll|x86/.*|'
@@ -145,7 +145,7 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
             models[name] = data
     with zipfile.ZipFile(ci_zip) as ci, zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         names = files(ci)
-        clash = [n for n in MODELS if n in names]
+        clash = [n for n in names if n in MODELS or FORBIDDEN.search(n)]
         if clash:
             sys.exit(f'CI package already holds {clash}: PACKAGE_RELEASE.ps1 must refuse models')
         # This checkout builds 2.1.19. A missing, stale or edited guide cannot turn verification off.

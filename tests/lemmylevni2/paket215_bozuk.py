@@ -88,6 +88,12 @@ def main(old, new, old_ver, new_ver):
                 c[path] = body[:-1] + bytes([body[-1] ^ 1])
             return change
 
+        for kind in ('.spv', '.nrp', '.delta'):
+            asset = next(n for n in tam.rdna4_219.FILES if n.endswith(kind))
+            cases.append((f'modified {asset}', change_shader(asset), 'RDNA 4 SHA-256 mismatch: ' + asset))
+            cases.append((f'missing {asset}', lambda c, path=asset: c.pop(path), 'RDNA 4 inventory mismatch'))
+        for entry in ('dlssnr-amd/aco-cache/r4-small.nrb', 'dlssnr-amd/partial.nrb.tmp'):
+            cases.append(('local weights', lambda c, path=entry: c.update({path: b'local'}), 'forbidden: ' + entry))
         for shader in (*tam.renodx217.PAIR, *tam.renodx217.CHANGED, *tam.renodx217.ADDED):
             cases.append((f'modified {shader}', change_shader(shader), f'{current} shader differs from CI build: {shader}'))
         for shader in tam.renodx217.CHANGED:

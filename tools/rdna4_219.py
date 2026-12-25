@@ -88,7 +88,13 @@ def _record(data, key, shader):
 
 def verify_files(names, read):
     """Audit the exact inventory in a full installer, CI ZIP or local build."""
-    paths = [n for n in names if n.casefold().startswith(PREFIXES) and not n.endswith('/')]
+    paths = []
+    for n in names:
+        lower = n.casefold()
+        if 'aco-cache' in lower.split('/') or lower.endswith(('.nrb', '.nrb.tmp')):
+            raise ValueError('Local cache in package: ' + n)
+        if lower.startswith(PREFIXES) and not n.endswith('/'):
+            paths.append(n)
     if len(paths) != len(FILES) or set(paths) != set(FILES):
         raise ValueError(f'RDNA 4 inventory mismatch: {sorted(set(paths) ^ set(FILES))[:3]}')
     records, shaders = {}, {}
