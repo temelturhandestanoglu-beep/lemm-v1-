@@ -63,3 +63,30 @@ Bu sahneler yeni sınavın sekiz sahnesine katılmaz.
 
 Başarısızlıkta farklı sahnelerle en çok iki yeni aday önceden kaydedilir.
 Gerçek model çalıştırılamazsa sonuç üretilmez, seçenek değiştirilmez ve kapalı kalır.
+
+## İkinci aday · 25 Aralık 2026
+
+İlk aday yeni sekizli içinde kumaş pozitif kontrolünü kanıtlayamadı. Kayıtlı
+kumaşta iki kodu aşan iz iki tarafta da sıfırdı. Bu satır aynen korunuyor.
+Gerilemede g-perde üçlü ortalaması hem iz hem titreme sınırını, g-gece de iz
+sınırını aştı. İlk aday elendi. Kalan gerileme kümeleri ayrıca sürüyor.
+
+İkinci aday yalnız LEMMY_SADE_GHOST içinde adım 4'teki
+`smoothstep(0.2, 1.5, sum) * (1.0 - had.a)` ifadesinde 1.5 yerine 1.0 kullanır.
+Böylece güvenilir çevre örneklerinin toplam ağırlığı bir tam örneğe ulaştığında
+karakterden pay taşıyabilen piramit bilgisini bırakır. Amaç, geçiş anında yanlış
+renk kalmasını azaltmak. Ek doku okuması yok. Yayınlanmış Sade, güç ve bölge
+kararı değişmez. Deneysel il.comp SHA-256 değeri
+`199f0cb23dd1c94c1a4d3358cc659ad8c4ce54559a7f26c7e3ccf6012adb5e8b`.
+Deney ayrı çalışma dizininde yürütülür. İlk adayın derleme kaydı korunur.
+
+İkinci adayın [sekiz tarifi](y2.py) ve [ek kaynakları](sahneler-y2.tsv)
+önceden donduruldu. Tohum 251220. Kule, viraj ve arena karışık oyun zeminleri,
+kil ve grafit düz duvar, pus sis, keten kumaş ve ızgara sert doku.
+İlk adayın sekiz sınırı, derinliksiz gerçek standart Silver modeli, iki güç,
+12'şer kare, çift çizim ve tek piksellik üç müdahale aynen geçerli. Her etkin
+sahnede üç, K ile birebir eşit olanlarda bir tekrar. Keten kumaş pozitif kontrolü.
+g-perde ve g-gece dahil daha önce görülen sahnelerin hiçbiri yeni sınava katılmaz.
+Bir gerileme sınırında kalan aday, yeni sekizliyi geçse bile elenir.
+Aynı girdi ve aynı programın daha önce hesaplanmış karşılaştırmaları, girdinin
+ve programın eşliği doğrulanarak tekrar kullanılabilir.
